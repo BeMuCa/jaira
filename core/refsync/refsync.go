@@ -1308,7 +1308,7 @@ func (y *Syncer) bringUp(file *ticket.Ticket) (*Pulled, error) {
 // push, the next write here reads as stale and is refused as unsent (pull
 // refuses too) until the remote is reachable again.
 func (y *Syncer) BringUp(t *ticket.Ticket) (string, error) {
-	if y == nil || t == nil || y.Store == nil || y.Usable() != nil {
+	if y == nil || t == nil || y.Usable() != nil {
 		return "", nil
 	}
 	got, err := y.bringUp(t)

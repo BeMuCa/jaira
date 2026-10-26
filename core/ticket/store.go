@@ -204,9 +204,9 @@ func (s *Store) recordFiled(id, path string) error {
 	return nil
 }
 
-// Refresher is what a Recorder implements when it can do more than refuse a
-// stale file: bring it up to its ref. Optional, and it runs before the write
-// because Record runs after it and must never veto it.
+// Refresher is what a Recorder implements when it can bring a stale file up to
+// its ref. Optional, and it runs before the write because Record runs after it
+// and must never veto it.
 type Refresher interface {
 	// BringUp returns the file's path after bringing it up to the ticket's ref,
 	// or "" when it was already current. A title changed on the ref changes the
@@ -237,9 +237,6 @@ func (s *Store) BringUp(t *Ticket) (*Ticket, error) {
 
 // bringUp is BringUp for a caller that already holds the ticket's lock.
 func (s *Store) bringUp(t *Ticket) (*Ticket, error) {
-	if t == nil || t.ReadOnly {
-		return t, nil
-	}
 	if r, ok := s.Recorder.(Refresher); ok {
 		path, err := r.BringUp(t)
 		if err != nil || path == "" {
