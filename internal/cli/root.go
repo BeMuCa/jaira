@@ -127,10 +127,6 @@ func report(err error) int {
 			// away, so it gets the gate's exit code rather than the
 			// unexpected-error one.
 			code, reason = ExitValidation, "on_ref_only"
-		case errors.Is(err, ticket.ErrLaneChanged):
-			// The file said one lane and the ref says another; filing was
-			// refused so nothing was filed from a state nobody checked.
-			code, reason = ExitValidation, "lane_changed"
 		case errors.Is(err, refsync.ErrUnsent):
 			// The file is behind its ref and holds a write the ref cannot
 			// contain, so it was left alone — the same refusal pull gives.

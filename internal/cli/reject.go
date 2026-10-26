@@ -49,7 +49,7 @@ rejects with a one-line reason; in a shell, a person passes --force.
 			if err != nil {
 				return err
 			}
-			t, err := loadForWrite(s, args[0])
+			t, err := s.Load(args[0])
 			if err != nil {
 				return err
 			}

@@ -315,7 +315,7 @@ func (m *taskMap) remember(task Task, ticketID string) {
 // update refreshes the mirrored fields of an existing ticket, and reports
 // whether anything actually changed.
 func (m *taskMap) update(s *ticket.Store, id string, task Task) (bool, error) {
-	cur, err := s.Load(id)
+	cur, err := loadForWrite(s, id)
 	if err != nil {
 		return false, err
 	}
@@ -376,7 +376,7 @@ func (m *taskMap) linkDependencies(s *ticket.Store, tasks []Task) error {
 		if len(deps) == 0 {
 			continue
 		}
-		cur, err := s.Load(id)
+		cur, err := loadForWrite(s, id)
 		if err != nil {
 			continue
 		}

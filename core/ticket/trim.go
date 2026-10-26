@@ -101,12 +101,13 @@ func (s *Store) TrimLane(lane string, keep int, folder, newest string) ([]Trimme
 // was written. derive may be nil, the same "no derivation on offer" convention
 // core/gate uses.
 func (s *Store) StampCommits(t *Ticket, derive func(*Ticket) []string) ([]string, error) {
-	var derived []string
-	if derive != nil {
-		derived = derive(t)
-	}
-	merged := MergeCommits(derived, t.Commits)
+	var merged []string
 	if _, err := s.Mutate(t.ID, func(t *Ticket) error {
+		var derived []string
+		if derive != nil {
+			derived = derive(t)
+		}
+		merged = MergeCommits(derived, t.Commits)
 		return t.Doc().SetList(FieldCommits, merged)
 	}); err != nil {
 		return nil, err
@@ -167,6 +168,12 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Tr
 	})
 	var out []Trimmed
 	for _, t := range ts {
+		// Bring the file up before prepare: prepare writes, a write brings the
+		// file up itself, and Logbook would then compare two equal lanes.
+		if _, err := s.bringUpInLane(t); err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %v", Handle(t.ID), err))
+			continue
+		}
 		if prepare != nil {
 			if err := prepare(t); err != nil {
 				problems = append(problems, fmt.Sprintf("%s: %v", Handle(t.ID), err))

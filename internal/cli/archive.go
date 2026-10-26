@@ -73,7 +73,7 @@ should never have existed. It asks for the handle typed back first.`,
 				return nil
 			}
 
-			t, err := loadForWrite(s, args[0])
+			t, err := s.Load(args[0])
 			if err != nil {
 				return err
 			}

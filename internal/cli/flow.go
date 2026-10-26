@@ -54,11 +54,10 @@ one the real move would have returned.`,
 				return fail(ExitUsage, "usage", "--to is required")
 			}
 			// A dry run writes nothing, so it judges the file as it is.
-			load := loadForWrite
-			if dryRun {
-				load = func(s *ticket.Store, id string) (*ticket.Ticket, error) { return s.Load(id) }
+			t, err := s.Load(args[0])
+			if err == nil && !dryRun {
+				t, err = s.BringUp(t)
 			}
-			t, err := load(s, args[0])
 			if err != nil {
 				return err
 			}

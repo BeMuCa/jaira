@@ -196,3 +196,117 @@ func TestMoveWhatOnAStaleInProgressFileKeepsTheOutcomeOnTheRef(t *testing.T) {
 		t.Errorf("the implementer's outcome did not survive on the ref:\n%s", got)
 	}
 }
+
+func TestLogbookAllOnADoneFileWhoseRefIsNotDoneFilesNothingAndNamesIt(t *testing.T) {
+	clone, h, path, putBack := staleBoard(t)
+	if out, err := runCLI(t, clone, "move", h, "--to", "todo", "--force"); err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	flushRefs()
+	putBack(setStatusLine("done"))
+
+	out, err := runCLI(t, clone, "logbook", "--all")
+	if _, serr := os.Stat(path); serr != nil {
+		t.Errorf("the ticket left the board: %v\n%s", serr, out)
+	}
+	if m, _ := filepath.Glob(filepath.Join(clone, ".jaira", "logbook", "*", "*")); len(m) != 0 {
+		t.Errorf("logbook --all filed a ticket whose ref is in todo: %v", m)
+	}
+	if !strings.Contains(out+errString(err), h) {
+		t.Errorf("logbook --all did not name %s:\n%s %v", h, out, err)
+	}
+}
+
+func errString(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
+func TestSyncUpdateOnAStaleFileWithoutGoalKeepsTheRefsGoal(t *testing.T) {
+	clone, h, path, _ := staleBoard(t)
+	prev := g.dir
+	g.dir = clone
+	t.Cleanup(func() { g.dir = prev })
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Mutate(h, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(sourceField, sourceAgentTask)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	flushRefs()
+	old, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Mutate(h, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(ticket.FieldGoal, "the ref's goal")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	flushRefs()
+	var lines []string
+	for _, line := range strings.Split(string(old), "\n") {
+		if strings.HasPrefix(line, "updated-at:") {
+			line = "updated-at: 2026-09-10T08:00:00Z"
+		}
+		lines = append(lines, line)
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tk, err := s.Load(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &taskMap{ByTaskID: map[string]string{}, ByHash: map[string]string{}}
+	if _, err := m.update(s, tk.ID, Task{ID: "1", Subject: tk.Title, Description: "from the task list"}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.Load(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Goal != "the ref's goal" {
+		t.Errorf("sync replaced the ref's goal: %q", after.Goal)
+	}
+}
+
+func TestStampCommitsFromAStaleFileKeepsACommitOnlyTheRefHas(t *testing.T) {
+	clone, h, path, putBack := staleBoard(t)
+	prev := g.dir
+	g.dir = clone
+	t.Cleanup(func() { g.dir = prev })
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Mutate(h, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetList(ticket.FieldCommits, []string{"abc1234"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	flushRefs()
+	putBack(func(l string) string { return l })
+	tk, err := s.Load(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tk.Commits) != 0 {
+		t.Fatalf("setup: the stale file already has commits %v (%s)", tk.Commits, path)
+	}
+	if _, err := s.StampCommits(tk, nil); err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.Load(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Commits) != 1 || after.Commits[0] != "abc1234" {
+		t.Errorf("stamp from a stale file lost the ref's commit: %v", after.Commits)
+	}
+}
