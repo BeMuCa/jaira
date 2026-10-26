@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -119,15 +120,67 @@ func Remove(s *ticket.Store, id string) error {
 
 // DefaultID prefers an identifier supplied by the harness, falling back to
 // something stable for the shell so repeated calls update one record rather than
-// littering the directory.
+// littering the directory. The fallback is a random per-machine token plus the
+// parent pid: ids end up in a ticket's claimed-by, which is committed, so they
+// must never carry the machine's name.
 func DefaultID() string {
 	for _, k := range []string{"CLAUDE_SESSION_ID", "JAIRA_SESSION_ID", "TERM_SESSION_ID"} {
 		if v := os.Getenv(k); v != "" {
 			return sanitize(v)
 		}
 	}
-	host, _ := os.Hostname()
-	return sanitize(fmt.Sprintf("%s-%d", host, os.Getppid()))
+	return sanitize(fmt.Sprintf("%s-%d", machineToken(), os.Getppid()))
+}
+
+// machineToken is a random 6-character token created once per machine and kept
+// in the per-user jaira directory ($JAIRA_HOME, else ~/.jaira), in `machine-id`.
+// When it cannot be stored, a fixed word keeps ids stable within the process tree.
+func machineToken() string {
+	const fallback = "local"
+	dir := os.Getenv("JAIRA_HOME")
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return fallback
+		}
+		dir = filepath.Join(home, ".jaira")
+	}
+	path := filepath.Join(dir, "machine-id")
+	if b, err := os.ReadFile(path); err == nil {
+		if tok := strings.TrimSpace(string(b)); len(tok) == 6 && sanitize(tok) == tok {
+			return tok
+		}
+	}
+	// The last six characters of a ULID are random Crockford base32.
+	tok := ticket.NewID(time.Now())[20:]
+	if os.MkdirAll(dir, 0o755) != nil || os.WriteFile(path, []byte(tok+"\n"), 0o644) != nil {
+		return fallback
+	}
+	return tok
+}
+
+// LegacyLocal reports whether id is the hostname-based form an older build wrote
+// for this machine (`<hostname>-<digits>`). It only compares; no id is built
+// from the hostname any more.
+func LegacyLocal(id string) bool {
+	host, err := os.Hostname()
+	if err != nil || host == "" {
+		return false
+	}
+	prefix := sanitize(host + "-")
+	if len(prefix) >= 48 { // sanitize cut the id short: nothing but the prefix is left
+		return id == prefix[:48]
+	}
+	digits := strings.TrimPrefix(id, prefix)
+	if digits == id || digits == "" {
+		return false
+	}
+	for _, r := range digits {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func sanitize(s string) string {

@@ -1,0 +1,1 @@
+- Rely on claims and session ids carrying a random per-machine token (kept in `~/.jaira/machine-id`, or `$JAIRA_HOME/machine-id` when set) instead of the machine's name, so no hostname lands in a committed ticket; a claim this machine wrote under the old name before the update is taken over by the next `jaira claim` without `--steal`.

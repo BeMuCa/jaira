@@ -26,8 +26,10 @@ func ClaimActive(t *ticket.Ticket, sessionID string) (holder string, active bool
 	if t.ClaimedBy == "" || t.ClaimedBy == sessionID {
 		return "", false
 	}
-	if t.ClaimedAt.IsZero() || time.Since(t.ClaimedAt) > ClaimTTL {
-		return t.ClaimedBy, false // stale: treat as abandoned
+	if t.ClaimedAt.IsZero() || time.Since(t.ClaimedAt) > ClaimTTL || session.LegacyLocal(t.ClaimedBy) {
+		// stale: treat as abandoned. A hostname-based id from this machine is
+		// orphaned — this build no longer writes that form, so nobody renews it.
+		return t.ClaimedBy, false
 	}
 	return t.ClaimedBy, true
 }
@@ -42,6 +44,14 @@ func ClaimActive(t *ticket.Ticket, sessionID string) (holder string, active bool
 func StaleClaim(t *ticket.Ticket, sessionID string) (holder string, since time.Duration, stale bool) {
 	if t.ClaimedBy == "" || t.ClaimedBy == sessionID {
 		return "", 0, false
+	}
+	if session.LegacyLocal(t.ClaimedBy) {
+		// Orphaned by the move to a machine token; see ClaimActive.
+		var d time.Duration
+		if !t.ClaimedAt.IsZero() {
+			d = time.Since(t.ClaimedAt)
+		}
+		return t.ClaimedBy, d, true
 	}
 	if t.ClaimedAt.IsZero() {
 		// A claim with no timestamp cannot be aged, so it is treated as
