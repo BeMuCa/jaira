@@ -883,6 +883,49 @@ func TestPullLeavesAStaleFileWithAnUnsentWriteAlone(t *testing.T) {
 	}
 }
 
+// A write on a file that is behind its ref and holds an unsent write is
+// refused, the file is untouched, the refusal names the reason, and it does not
+// send the reader to 'jaira pull' — which would refuse the same file.
+func TestAWriteOnAStaleFileWithAnUnsentWriteIsRefusedWithItsReason(t *testing.T) {
+	ada, _, _ := twoSides(t)
+	id := create(t, ada, "unsent write refused")
+	if _, err := ada.store.Mutate(id, func(*ticket.Ticket) error { return nil }); err != nil {
+		t.Fatalf("mutate: %v", err)
+	}
+	if _, err := ada.syncer.Flush(); err != nil {
+		t.Fatalf("flush: %v", err)
+	}
+	tk, err := ada.store.Mutate(id, func(tk *ticket.Ticket) error {
+		return ticket.AppendNote(tk.Doc(), "not sent yet", time.Now(), "ada")
+	})
+	if err != nil {
+		t.Fatalf("mutate: %v", err)
+	}
+	raw, err := os.ReadFile(tk.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := olderStamp(string(raw))
+	if err := os.WriteFile(tk.Path, []byte(stale), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = ada.store.Mutate(id, func(tk *ticket.Ticket) error {
+		return ticket.AppendNote(tk.Doc(), "must not land", time.Now(), "ada")
+	})
+	if !errors.Is(err, refsync.ErrUnsent) {
+		t.Fatalf("the write over an unsent write was not refused as unsent: %v", err)
+	}
+	if strings.Contains(err.Error(), "jaira pull") {
+		t.Errorf("the refusal sends the reader to a pull that refuses too: %v", err)
+	}
+	if !strings.Contains(err.Error(), "has not been sent") {
+		t.Errorf("the refusal does not name its reason: %v", err)
+	}
+	if got, _ := os.ReadFile(tk.Path); string(got) != stale {
+		t.Error("the refused write changed the file")
+	}
+}
+
 // A ref-only ticket whose ref has not moved is not read or decoded again, and a
 // ref that moved is.
 func TestExtraSkipsUnchangedRefs(t *testing.T) {

@@ -22,6 +22,7 @@ import (
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/release"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -126,6 +127,10 @@ func report(err error) int {
 			// away, so it gets the gate's exit code rather than the
 			// unexpected-error one.
 			code, reason = ExitValidation, "on_ref_only"
+		case errors.Is(err, refsync.ErrUnsent):
+			// The file is behind its ref and holds a write the ref cannot
+			// contain, so it was left alone — the same refusal pull gives.
+			code, reason = ExitValidation, "unsent"
 		case errors.Is(err, ticket.ErrStale):
 			// The same kind of refusal: nothing is wrong with the ticket, the
 			// copy here is behind, and 'jaira pull' brings it up.

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,37 +64,81 @@ func staleOnDisk(t *testing.T) (clone, h, path, sha string) {
 
 // The accident itself: move read the stale file, --force overrode the gate's
 // refusals that were all symptoms of it, and the old state went onto the ref.
-// Now the move is refused before the gate, with both states named, and the ref
-// is where it was.
-func TestMoveRefusesAFileOlderThanItsRefEvenWithForce(t *testing.T) {
-	clone, h, path, sha := staleOnDisk(t)
-	before, _ := os.ReadFile(path)
+// Now the file is brought up to the ref before the gate reads it, the move
+// lands on top of the ref's state, and the old state never reaches the ref.
+func TestMoveOnAFileOlderThanItsRefBringsItUpFirstEvenWithForce(t *testing.T) {
+	clone, h, path, _ := staleOnDisk(t)
 
-	out, err := runCLI(t, clone, "move", h, "--to", "done", "--force")
-	if !errors.Is(err, ticket.ErrStale) {
-		t.Fatalf("move --force on a stale file was not refused as stale: %v\n%s", err, out)
+	var out string
+	var err error
+	stdout, stderr := captureStdio(t, func() {
+		out, err = runCLI(t, clone, "move", h, "--to", "done", "--force")
+	})
+	if err != nil {
+		t.Fatalf("move --force on a stale file: %v\n%s", err, out)
 	}
-	msg := err.Error()
-	for _, want := range []string{"file: backlog, updated 2026-09-10 08:00 UTC", "ref:  todo", "jaira pull " + h} {
-		if !strings.Contains(msg, want) {
-			t.Errorf("the refusal does not say %q:\n%s", want, msg)
+	for _, want := range []string{h + " was behind its ref and was brought up before writing", "was: backlog", "now: todo"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("the notice on stderr does not say %q:\n%s", want, stderr)
 		}
 	}
-	id := ticket.IDFromFilename(filepath.Base(path))
-	if got, _ := (&gitref.Repo{Dir: clone}).SHA(id); got != sha {
-		t.Errorf("the ref moved: %s, was %s", got, sha)
+	if strings.Contains(stdout, "brought up") {
+		t.Errorf("the notice is on stdout:\n%s", stdout)
 	}
-	if after, _ := os.ReadFile(path); string(after) != string(before) {
-		t.Error("the refused move changed the file")
+	// What runs after every command in production; runCLI stops short of it.
+	flushRefs()
+	id := ticket.IDFromFilename(filepath.Base(path))
+	raw, _, err := (&gitref.Repo{Dir: clone}).Read(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The ref's own state survived the write: the note it carried is still
+	// there, which the old file never had.
+	if !strings.Contains(string(raw), "the review found nothing") {
+		t.Errorf("the old state landed on the ref over the current one:\n%s", raw)
+	}
+	if !strings.Contains(string(raw), "status: done") {
+		t.Errorf("the move did not land on the ref:\n%s", raw)
 	}
 }
 
-// Every write reads the file and puts it on the ref, so a note is refused the
-// same way — the move is only where it was noticed.
-func TestANoteOnAStaleFileIsRefusedToo(t *testing.T) {
+// Every write reads the file and puts it on the ref, so a note brings the file
+// up the same way — the move is only where it was noticed.
+func TestANoteOnAStaleFileBringsItUpAndSaysSo(t *testing.T) {
+	clone, h, path, _ := staleOnDisk(t)
+	var out string
+	var err error
+	_, stderr := captureStdio(t, func() { out, err = runCLI(t, clone, "note", h, "kept") })
+	if err != nil {
+		t.Fatalf("a note on a stale file: %v\n%s", err, out)
+	}
+	if !strings.Contains(stderr, "was behind its ref and was brought up before writing") {
+		t.Errorf("no notice on stderr:\n%s", stderr)
+	}
+	got, _ := os.ReadFile(path)
+	if !strings.Contains(string(got), "the review found nothing") || !strings.Contains(string(got), "kept") {
+		t.Errorf("the file lost the ref's state or the new note:\n%s", got)
+	}
+	id := ticket.IDFromFilename(filepath.Base(path))
+	ref, _, err := (&gitref.Repo{Dir: clone}).Read(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(ref), "updated-at: 2026-09-10") {
+		t.Error("the old state landed on the ref")
+	}
+}
+
+// 'jaira fetch <id>' is what agents guess; it is refused in one line that names
+// the command meant.
+func TestFetchWithATicketIdPointsAtPull(t *testing.T) {
 	clone, h, _, _ := staleOnDisk(t)
-	if _, err := runCLI(t, clone, "note", h, "lost"); !errors.Is(err, ticket.ErrStale) {
-		t.Fatalf("a note on a stale file was not refused as stale: %v", err)
+	out, err := runCLI(t, clone, "fetch", h)
+	if err == nil {
+		t.Fatalf("fetch <id> was accepted:\n%s", out)
+	}
+	if !strings.Contains(err.Error(), "jaira pull "+h) || strings.Contains(err.Error(), "\n") {
+		t.Errorf("not one line naming pull: %q", err.Error())
 	}
 }
 

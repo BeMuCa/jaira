@@ -60,7 +60,12 @@ that ends it (--json: milestones_twins); nothing is refused for it.
 
 A ticket newly assigned to you also raises a desktop notification, unless
 notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
-		Args: noArgs(),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return fail(ExitUsage, "usage", "fetch takes no ticket id - it fetches every ref; to bring a ticket file here up to its ref, run 'jaira pull %s'", args[0])
+			}
+			return nil
+		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			s, err := openStore()
 			if err != nil {

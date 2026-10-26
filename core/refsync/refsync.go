@@ -54,6 +54,11 @@ type Syncer struct {
 	// hold a second opinion.
 	IsMine func(assignee string) bool
 
+	// OnBroughtUp, when set, is told each time a write found its file older
+	// than the ref and brought it up first. Nil keeps the syncer quiet, which
+	// is what a caller with no stderr to speak to — the TUI — wants.
+	OnBroughtUp func(*Pulled)
+
 	// SeenPath records which ref SHA was last reported for each ticket, so
 	// being handed a ticket is announced once instead of on every fetch.
 	SeenPath string
@@ -1282,10 +1287,17 @@ var ErrUnsent = errors.New("refsync: the ticket has a write here that has not be
 // The fetch is best effort: offline, the local ref is still the newest state
 // this clone knows of, and a repeated pull has always worked without a network.
 func (y *Syncer) refresh(id, path string) (*Pulled, error) {
-	out := &Pulled{ID: id, Path: path, AlreadyHere: true}
 	if err := y.Repo.Fetch(); err != nil && !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoGit) {
 		return nil, err
 	}
+	return y.bringUp(id, path)
+}
+
+// bringUp is refresh without the fetch: it brings a file that is older than the
+// LOCAL ref up to it. A write goes through here too, and a write stays off the
+// network.
+func (y *Syncer) bringUp(id, path string) (*Pulled, error) {
+	out := &Pulled{ID: id, Path: path, AlreadyHere: true}
 	file, err := y.Store.Load(id)
 	if err != nil {
 		return nil, err
@@ -1314,6 +1326,34 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	out.Path, out.Title = dst, ref.Title
 	out.Was, out.Now = stateOf(file), stateOf(ref)
 	return out, nil
+}
+
+// BringUp satisfies ticket.Refresher: a write that finds its file older than the
+// local ref brings the file up to the ref itself and then goes on, instead of
+// refusing and sending the reader to 'jaira pull'. It returns the file's path
+// when it did bring it up ("" when the file was current), and says so through
+// OnBroughtUp. A file that holds an unsent write is refused with ErrUnsent and
+// left untouched: the ref cannot contain that write, and pull refuses the same
+// file, so the refusal does not point there.
+func (y *Syncer) BringUp(t *ticket.Ticket) (string, error) {
+	if y == nil || t == nil || y.Store == nil || y.Usable() != nil {
+		return "", nil
+	}
+	got, err := y.bringUp(t.ID, t.Path)
+	if err != nil {
+		if errors.Is(err, ErrUnsent) {
+			return "", fmt.Errorf("%s: %w\n  the file here is not lost; to take the ref's state instead, move the file aside and pull again",
+				ticket.Handle(t.ID), err)
+		}
+		return "", err
+	}
+	if got.AlreadyHere {
+		return "", nil
+	}
+	if y.OnBroughtUp != nil {
+		y.OnBroughtUp(got)
+	}
+	return got.Path, nil
 }
 
 // Pull takes a ticket that lives on its ref and makes it this clone's to work

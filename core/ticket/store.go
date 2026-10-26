@@ -220,15 +220,46 @@ type FreshnessChecker interface {
 	CheckFresh(t *Ticket) error
 }
 
-// CheckFresh refuses a ticket whose file is older than its ref. Mutate calls it
-// on every write; a caller that judges the ticket before writing — the gate in
-// a move — calls it first, so the refusals it reads are not the stale file's.
-func (s *Store) CheckFresh(t *Ticket) error {
-	c, ok := s.Recorder.(FreshnessChecker)
-	if !ok || t == nil || t.ReadOnly {
-		return nil
+// Refresher is what a Recorder implements when it can do more than refuse a
+// stale file: bring it up to its ref. Optional, like FreshnessChecker, and it
+// runs before the write for the same reason.
+type Refresher interface {
+	// BringUp returns the file's path after bringing it up to the ticket's ref,
+	// or "" when it was already current. A title changed on the ref changes the
+	// filename, so the path can differ from t.Path. It returns an error and
+	// leaves the file alone when bringing it up would lose something.
+	BringUp(t *Ticket) (string, error)
+}
+
+// BringUp returns the ticket as it must be written: t itself when its file is
+// current, otherwise the ticket re-read from the file after it was brought up
+// to its ref (its Path is then the file's new path). Mutate calls it on every
+// write; a caller that judges the ticket before writing — the gate in a move —
+// calls it first, so the refusals it reads are not the stale file's. A Recorder
+// that can only check refuses with ErrStale instead.
+func (s *Store) BringUp(t *Ticket) (*Ticket, error) {
+	if t == nil || t.ReadOnly {
+		return t, nil
 	}
-	return c.CheckFresh(t)
+	if r, ok := s.Recorder.(Refresher); ok {
+		path, err := r.BringUp(t)
+		if err != nil || path == "" {
+			return t, err
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		d, err := ParseDoc(raw)
+		if err != nil {
+			return nil, err
+		}
+		return Decode(d, path)
+	}
+	if c, ok := s.Recorder.(FreshnessChecker); ok {
+		return t, c.CheckFresh(t)
+	}
+	return t, nil
 }
 
 func (s *Store) record(id string, content []byte) error {
@@ -309,7 +340,7 @@ func (s *Store) Archive(id string) (string, error) {
 	}
 	// Filing puts the file's last state on the ref, so a stale file would
 	// file away the old ticket over the current one.
-	if err := s.CheckFresh(t); err != nil {
+	if t, err = s.BringUp(t); err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(s.ArchiveDir(), 0o755); err != nil {
@@ -453,7 +484,7 @@ func (s *Store) Logbook(id, folder string) (string, error) {
 	}
 	// Filing puts the file's last state on the ref, so a stale file would
 	// file away the old ticket over the current one.
-	if err := s.CheckFresh(t); err != nil {
+	if t, err = s.BringUp(t); err != nil {
 		return "", err
 	}
 	dir := filepath.Join(s.LogbookDir(), filepath.Base(folder))
@@ -1458,10 +1489,13 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 		return nil, err
 	}
 	// Checked against the bytes just read under the lock, before fn changes
-	// anything: after Touch the file would always look newest.
-	if err := s.CheckFresh(t); err != nil {
+	// anything: after Touch the file would always look newest. A file behind
+	// its ref is brought up first, and fn then sees — and the write goes to —
+	// what is on disk after that, which a changed title puts under a new name.
+	if t, err = s.BringUp(t); err != nil {
 		return nil, err
 	}
+	path = t.Path
 	if err := fn(t); err != nil {
 		return nil, err
 	}
