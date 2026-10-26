@@ -15,7 +15,8 @@ func TestDefaultIDCarriesNoHostname(t *testing.T) {
 	t.Setenv("JAIRA_HOME", home)
 
 	id := DefaultID()
-	if host, _ := os.Hostname(); len(host) >= 4 && strings.Contains(strings.ToLower(id), strings.ToLower(host)) {
+	name, _ := os.Hostname()
+	if host := sanitize(name); len(host) >= 4 && strings.Contains(strings.ToLower(id), strings.ToLower(host)) {
 		t.Errorf("id %q contains the hostname", id)
 	}
 	b, err := os.ReadFile(home + "/machine-id")

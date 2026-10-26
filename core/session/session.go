@@ -151,8 +151,7 @@ func machineToken() string {
 			return tok
 		}
 	}
-	// The last six characters of a ULID are random Crockford base32.
-	tok := ticket.NewID(time.Now())[20:]
+	tok := ticket.Handle(ticket.NewID(time.Now()))
 	if os.MkdirAll(dir, 0o755) != nil || os.WriteFile(path, []byte(tok+"\n"), 0o644) != nil {
 		return fallback
 	}

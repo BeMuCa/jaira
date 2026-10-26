@@ -45,20 +45,13 @@ func StaleClaim(t *ticket.Ticket, sessionID string) (holder string, since time.D
 	if t.ClaimedBy == "" || t.ClaimedBy == sessionID {
 		return "", 0, false
 	}
-	if session.LegacyLocal(t.ClaimedBy) {
-		// Orphaned by the move to a machine token; see ClaimActive.
-		var d time.Duration
-		if !t.ClaimedAt.IsZero() {
-			d = time.Since(t.ClaimedAt)
-		}
-		return t.ClaimedBy, d, true
-	}
 	if t.ClaimedAt.IsZero() {
 		// A claim with no timestamp cannot be aged, so it is treated as
 		// abandoned by ClaimActive. Report it as such rather than saying "0m".
 		return t.ClaimedBy, 0, true
 	}
-	if d := time.Since(t.ClaimedAt); d > ClaimTTL {
+	// LegacyLocal: orphaned by the move to a machine token; see ClaimActive.
+	if d := time.Since(t.ClaimedAt); d > ClaimTTL || session.LegacyLocal(t.ClaimedBy) {
 		return t.ClaimedBy, d, true
 	}
 	return "", 0, false
