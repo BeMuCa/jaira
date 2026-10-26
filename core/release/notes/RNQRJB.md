@@ -1,0 +1,1 @@
+- Expect the "board was set up by an older version of jaira" hint once per board and jaira version instead of before every command; after that, run `jaira update` to see the previous version and what changed.

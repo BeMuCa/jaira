@@ -212,3 +212,51 @@ func TestUpdateLeavesASharedBoardShared(t *testing.T) {
 		t.Errorf("update changed .gitignore:\n before %q\n after  %q", before, string(after))
 	}
 }
+
+func TestNudgeIfStaleShowsOncePerBoardAndVersion(t *testing.T) {
+	setCurrent(t, "1.0.0")
+	_, s := updateTestStore(t)
+
+	_, first := captureStdio(t, func() { nudgeIfStale(s) })
+	if !strings.Contains(first, "jaira update") {
+		t.Fatalf("first call stderr = %q, want the hint", first)
+	}
+	stdout, second := captureStdio(t, func() { nudgeIfStale(s) })
+	if stdout != "" || second != "" {
+		t.Fatalf("second call nudged: stdout=%q stderr=%q", stdout, second)
+	}
+
+	setCurrent(t, "1.1.0")
+	_, third := captureStdio(t, func() { nudgeIfStale(s) })
+	if !strings.Contains(third, "jaira update") {
+		t.Fatalf("new binary version stderr = %q, want the hint again", third)
+	}
+}
+
+func TestUpdateAfterShownHintStillReportsPreviousAndStamps(t *testing.T) {
+	setCurrent(t, "1.0.0")
+	dir, s := updateTestStore(t)
+	if err := release.Stamp(s.StateDir()); err != nil {
+		t.Fatal(err)
+	}
+	setCurrent(t, "1.1.0")
+	captureStdio(t, func() { nudgeIfStale(s) })
+	if release.Nudged(s.StateDir()) != "1.1.0" {
+		t.Fatalf("hint not remembered: %q", release.Nudged(s.StateDir()))
+	}
+
+	out, err := runUpdate(t, dir, "--json")
+	if err != nil {
+		t.Fatalf("jaira update --json: %v\n%s", err, out)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(out), &payload); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, out)
+	}
+	if payload["previous"] != "1.0.0" {
+		t.Errorf("previous = %#v, want %q", payload["previous"], "1.0.0")
+	}
+	if got := release.Stamped(s.StateDir()); got != "1.1.0" {
+		t.Errorf("Stamped after update = %q, want 1.1.0", got)
+	}
+}

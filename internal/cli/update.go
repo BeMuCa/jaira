@@ -17,8 +17,11 @@ import (
 // itself.
 var updateInProgress bool
 
-// nudgeIfStale prints one line on stderr when the running binary is newer
-// than the version stamped on this board — the same hook bindDriverIfShared
+// nudgeIfStale prints one line on stderr, once per board and binary version,
+// when the running binary is newer than the version stamped on this board.
+// The "nudged" marker beside the version stamp remembers it was shown; after
+// that the staleness surfaces only through 'jaira update' itself, which
+// reports the previous version and what changed. It is the same hook bindDriverIfShared
 // (internal/cli/share.go) uses for "this clone needs one-time setup" on the
 // one path every command takes.
 //
@@ -50,7 +53,12 @@ func nudgeIfStale(s *ticket.Store) {
 	if release.Stamped(dir) == release.Current {
 		return
 	}
+	if release.Nudged(dir) == release.Current {
+		return
+	}
 	fmt.Fprintf(os.Stderr, "jaira: this board was set up by an older version of jaira — run 'jaira update' to bring it up to date\n")
+	// A marker that cannot be written only means the hint shows again.
+	_ = release.MarkNudged(dir)
 }
 
 func newUpdateCmd() *cobra.Command {
