@@ -21,9 +21,9 @@ var updateInProgress bool
 // when the running binary is newer than the version stamped on this board.
 // The "nudged" marker beside the version stamp remembers it was shown; after
 // that the staleness surfaces only through 'jaira update' itself, which
-// reports the previous version and what changed. It is the same hook bindDriverIfShared
-// (internal/cli/share.go) uses for "this clone needs one-time setup" on the
-// one path every command takes.
+// reports the previous version and what changed. It is the same hook
+// bindDriverIfShared (internal/cli/share.go) uses for "this clone needs
+// one-time setup" on the one path every command takes.
 //
 // A dev build's version says nothing about what is actually in it, so it
 // never nudges: nagging a developer about their own build on every invocation

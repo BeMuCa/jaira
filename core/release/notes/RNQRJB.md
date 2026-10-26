@@ -1,1 +1,1 @@
-- Expect the "board was set up by an older version of jaira" hint once per board and jaira version instead of before every command; after that, run `jaira update` to see the previous version and what changed.
+- Expect the "board was set up by an older version of jaira" hint only once per board and jaira version, not before every command: run `jaira update` when you see it, because it will not remind you again.
