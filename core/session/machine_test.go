@@ -40,7 +40,11 @@ func TestLegacyLocal(t *testing.T) {
 	if !LegacyLocal(sanitize(host + "-1234")) {
 		t.Error("this machine's old-format id not recognised")
 	}
-	for _, id := range []string{"host-a-1234", "", sanitize(host + "-"), sanitize(host + "-12x4"), "ABC234-4242"} {
+	negatives := []string{"host-a-1234", "", "ABC234-4242"}
+	if len(sanitize(host)) <= 43 { // a longer host is cut so short that these become the accepted form
+		negatives = append(negatives, sanitize(host+"-"), sanitize(host+"-12x4"))
+	}
+	for _, id := range negatives {
 		if LegacyLocal(id) {
 			t.Errorf("LegacyLocal(%q) = true, want false", id)
 		}

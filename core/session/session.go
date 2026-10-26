@@ -168,7 +168,7 @@ func LegacyLocal(id string) bool {
 	}
 	prefix := sanitize(host + "-")
 	if len(prefix) >= 48 { // sanitize cut the id short: nothing but the prefix is left
-		return id == prefix[:48]
+		return id == prefix
 	}
 	digits := strings.TrimPrefix(id, prefix)
 	if digits == id || digits == "" {
