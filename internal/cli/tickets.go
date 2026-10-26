@@ -1034,7 +1034,7 @@ its end. Review fields keep their history across loop rounds that way.`,
 			// A ticket in a lane this installation does not have is read-only, and
 			// that has to hold for every mutation path. Enforcing it only in `move`
 			// would leave the rule true in name and false in practice.
-			cur, err := s.Load(id)
+			cur, err := loadForWrite(s, id)
 			if err != nil {
 				return err
 			}

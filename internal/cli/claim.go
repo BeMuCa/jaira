@@ -98,7 +98,7 @@ another session is actively renewing is refused.`,
 			if sessionID == "" {
 				sessionID = session.DefaultID()
 			}
-			t, err := s.Load(args[0])
+			t, err := loadForWrite(s, args[0])
 			if err != nil {
 				return err
 			}

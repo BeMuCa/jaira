@@ -280,6 +280,12 @@ func logbookOut(s *ticket.Store, idArg string, w io.Writer) error {
 		}
 		return err
 	}
+	// Before the done check: it must read the lane the ref has, since that is
+	// what gets filed. Apart from the load so a refusal here is not mistaken
+	// for "not a ticket" above.
+	if t, err = s.BringUp(t); err != nil {
+		return err
+	}
 	env, err := envFor(s, t)
 	if err != nil {
 		return err
@@ -397,6 +403,11 @@ func logbookMilestone(s *ticket.Store, key, name string, w io.Writer) error {
 			// Already off the board — filed or archived — which is as finished
 			// as this can ask for.
 			continue
+		}
+		// Judged on the ref's lane, not the file's: filing the milestone
+		// then writes the members the check passed.
+		if t, err = s.BringUp(t); err != nil {
+			return err
 		}
 		if t.Status != term.ID {
 			open = append(open, fmt.Sprintf("%s (%s)", ticket.Handle(id), t.Status))

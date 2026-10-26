@@ -1,0 +1,198 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// staleBoard pulls a fresh ticket and returns what a stale checkout holds: the
+// ticket's file, and a function that puts the file's earlier bytes back —
+// after edit has changed them — stamped well before the ref's last write.
+func staleBoard(t *testing.T) (clone, h, path string, putBack func(edit func(line string) string)) {
+	t.Helper()
+	t.Setenv("JAIRA_USER", "ada")
+	clone = cloneWithRemotes(t, "origin")
+	h = ticketIn(t, clone, "stale checks")
+	if out, err := runCLI(t, clone, "pull", h); err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	s, err := ticket.At(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, err := s.Load(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path = tk.Path
+	old, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putBack = func(edit func(line string) string) {
+		t.Helper()
+		var lines []string
+		for _, line := range strings.Split(string(old), "\n") {
+			if strings.HasPrefix(line, "updated-at:") {
+				line = "updated-at: 2026-09-10T08:00:00Z"
+			}
+			lines = append(lines, edit(line))
+		}
+		if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return clone, h, path, putBack
+}
+
+func refBytes(t *testing.T, clone, path string) string {
+	t.Helper()
+	raw, _, err := (&gitref.Repo{Dir: clone}).Read(ticket.IDFromFilename(filepath.Base(path)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func setStatusLine(to string) func(string) string {
+	return func(line string) string {
+		if strings.HasPrefix(line, "status:") {
+			return "status: " + to
+		}
+		return line
+	}
+}
+
+// The file says done, the ref says todo. The done check read the file, so the
+// ticket was filed with a lane it never reached; it reads the ref's lane now
+// and files nothing.
+func TestLogbookOnADoneFileWhoseRefIsNotDoneRefusesAndFilesNothing(t *testing.T) {
+	clone, h, path, putBack := staleBoard(t)
+	if out, err := runCLI(t, clone, "move", h, "--to", "todo", "--force"); err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	flushRefs()
+	putBack(setStatusLine("done"))
+
+	out, err := runCLI(t, clone, "logbook", h)
+	if err == nil {
+		t.Fatalf("logbook filed a ticket whose ref is in todo:\n%s", out)
+	}
+	if !strings.Contains(err.Error(), "todo") {
+		t.Errorf("the refusal does not name the ref's lane: %v", err)
+	}
+	if _, serr := os.Stat(path); serr != nil {
+		t.Errorf("the ticket left the board: %v", serr)
+	}
+	if m, _ := filepath.Glob(filepath.Join(clone, ".jaira", "logbook", "*", "*")); len(m) != 0 {
+		t.Errorf("something was filed: %v", m)
+	}
+	flushRefs()
+	if !strings.Contains(refBytes(t, clone, path), "status: todo") {
+		t.Error("the ref no longer says todo")
+	}
+}
+
+// Filing picks a ticket by the lane its file is in — logbook --all, a trim. If
+// the ref has it elsewhere, Store.Logbook refuses and names the lane.
+func TestStoreLogbookRefusesATicketWhoseRefIsInAnotherLane(t *testing.T) {
+	clone, h, path, putBack := staleBoard(t)
+	if out, err := runCLI(t, clone, "move", h, "--to", "todo", "--force"); err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	flushRefs()
+	putBack(setStatusLine("done"))
+	prev := g.dir
+	g.dir = clone
+	t.Cleanup(func() { g.dir = prev })
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, err := s.Load(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tk.Status != "done" {
+		t.Fatalf("setup: the file says %q", tk.Status)
+	}
+	if _, err := s.Logbook(tk.ID, "ada-test"); err == nil || !strings.Contains(err.Error(), "todo") {
+		t.Fatalf("Logbook on a ticket moved on its ref: %v", err)
+	}
+	if _, serr := os.Stat(path); serr != nil {
+		t.Errorf("the ticket left the board: %v", serr)
+	}
+}
+
+// The file holds no claim, the ref holds another session's. Reading the file
+// gave session B the claim without --steal; it reads the ref's claim now.
+func TestClaimOnAFileWithoutAClaimWhoseRefIsClaimedRefusesWithoutSteal(t *testing.T) {
+	clone, h, path, putBack := staleBoard(t)
+	if out, err := runCLI(t, clone, "claim", h, "--session", "session-a"); err != nil {
+		t.Fatalf("claim: %v\n%s", err, out)
+	}
+	flushRefs()
+	putBack(func(line string) string { return line })
+
+	out, err := runCLI(t, clone, "claim", h, "--session", "session-b")
+	if err == nil {
+		t.Fatalf("session b took session a's claim:\n%s", out)
+	}
+	if !strings.Contains(err.Error(), "session-a") {
+		t.Errorf("the refusal does not name the holder: %v", err)
+	}
+	flushRefs()
+	if got := refBytes(t, clone, path); !strings.Contains(got, "claimed-by: session-a") {
+		t.Errorf("the ref lost session a's claim:\n%s", got)
+	}
+}
+
+// The file is an in-progress ticket without an outcome, the ref has it in
+// critique with the implementer's. A reviewer's --what must not replace it, and
+// the refusal must come before the staging that would write it onto the ref.
+func TestMoveWhatOnAStaleInProgressFileKeepsTheOutcomeOnTheRef(t *testing.T) {
+	clone, h, path, putBack := staleBoard(t)
+	if out, err := runCLI(t, clone, "move", h, "--to", "in-progress", "--force"); err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	flushRefs()
+	s, err := ticket.At(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, err := s.Load(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inProgress, err := os.ReadFile(tk.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, clone, "move", h, "--to", "critique", "--force",
+		"--what", "IMPLEMENTER-WHAT", "--why", "IMPLEMENTER-WHY", "--resolves", "IMPLEMENTER-RES"); err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	flushRefs()
+	if err := os.WriteFile(path, inProgress, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	putBack(setStatusLine("in-progress"))
+
+	out, err := runCLI(t, clone, "move", h, "--to", "optimize", "--what", "REVIEWER-WHAT")
+	if err == nil {
+		t.Fatalf("the reviewer's --what was accepted:\n%s", out)
+	}
+	if !strings.Contains(err.Error(), "outcome-what") {
+		t.Errorf("the refusal is not the outcome guard's: %v", err)
+	}
+	flushRefs()
+	got := refBytes(t, clone, path)
+	if !strings.Contains(got, "IMPLEMENTER-WHAT") || strings.Contains(got, "REVIEWER-WHAT") {
+		t.Errorf("the implementer's outcome did not survive on the ref:\n%s", got)
+	}
+}

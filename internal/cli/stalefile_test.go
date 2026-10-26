@@ -142,9 +142,9 @@ func TestFetchWithATicketIdPointsAtPull(t *testing.T) {
 	}
 }
 
-// pull was a no-op as soon as any file existed, so it could not repair the
-// state the refusal points at. It brings the file up to the ref now, and the
-// move that was refused goes through afterwards.
+// pull fetches and then brings a file behind its ref up to it, which is what a
+// write does on its own without the fetch; a write after the pull finds the
+// file current and says nothing.
 func TestPullBringsAStaleFileUpToItsRef(t *testing.T) {
 	clone, h, path, sha := staleOnDisk(t)
 

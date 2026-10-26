@@ -313,7 +313,7 @@ colour cannot be meant for several.`,
 			// A ticket in a lane this installation does not have is read-only on
 			// every mutation path, tagging included — the same rule 'jaira set'
 			// enforces, for the same reason.
-			cur, err := s.Load(args[0])
+			cur, err := loadForWrite(s, args[0])
 			if err != nil {
 				return err
 			}

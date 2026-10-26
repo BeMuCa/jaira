@@ -235,6 +235,26 @@ func (s *Store) BringUp(t *Ticket) (*Ticket, error) {
 	return s.bringUp(t)
 }
 
+// ErrLaneChanged means the ticket's ref had it in another lane than the file
+// the caller chose it by, so filing it would file something nobody judged.
+var ErrLaneChanged = errors.New("ticket: its ref has it in another lane than the file here")
+
+// bringUpInLane is BringUp for filing: a caller that picked the ticket by its
+// lane — a list, a trim — must not file it when bringing it up shows it moved.
+// Nothing is filed; the error names the lane the ref has.
+func (s *Store) bringUpInLane(t *Ticket) (*Ticket, error) {
+	was := t.Status
+	nt, err := s.BringUp(t)
+	if err != nil {
+		return nil, err
+	}
+	if nt.Status != was {
+		return nil, fmt.Errorf("%s: %w: the file says %q, the ref says %q; nothing was filed, look at it again",
+			Handle(t.ID), ErrLaneChanged, was, nt.Status)
+	}
+	return nt, nil
+}
+
 // bringUp is BringUp for a caller that already holds the ticket's lock.
 func (s *Store) bringUp(t *Ticket) (*Ticket, error) {
 	if r, ok := s.Recorder.(Refresher); ok {
@@ -333,7 +353,7 @@ func (s *Store) Archive(id string) (string, error) {
 	}
 	// Filing puts the file's last state on the ref, so a stale file would
 	// file away the old ticket over the current one.
-	if t, err = s.BringUp(t); err != nil {
+	if t, err = s.bringUpInLane(t); err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(s.ArchiveDir(), 0o755); err != nil {
@@ -477,7 +497,7 @@ func (s *Store) Logbook(id, folder string) (string, error) {
 	}
 	// Filing puts the file's last state on the ref, so a stale file would
 	// file away the old ticket over the current one.
-	if t, err = s.BringUp(t); err != nil {
+	if t, err = s.bringUpInLane(t); err != nil {
 		return "", err
 	}
 	dir := filepath.Join(s.LogbookDir(), filepath.Base(folder))

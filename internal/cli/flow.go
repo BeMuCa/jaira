@@ -53,7 +53,12 @@ one the real move would have returned.`,
 			if to == "" {
 				return fail(ExitUsage, "usage", "--to is required")
 			}
-			t, err := s.Load(args[0])
+			// A dry run writes nothing, so it judges the file as it is.
+			load := loadForWrite
+			if dryRun {
+				load = func(s *ticket.Store, id string) (*ticket.Ticket, error) { return s.Load(id) }
+			}
+			t, err := load(s, args[0])
 			if err != nil {
 				return err
 			}
@@ -784,6 +789,18 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		}
 	}
 	return nil
+}
+
+// loadForWrite loads a ticket the command is about to check and then write. The
+// file may be behind its ref, and a check that reads it judges a state the
+// write will not land on, so the file is brought up first — the same step
+// Store.Mutate takes — and the checks read what the ref has.
+func loadForWrite(s *ticket.Store, id string) (*ticket.Ticket, error) {
+	t, err := s.Load(id)
+	if err != nil {
+		return nil, err
+	}
+	return s.BringUp(t)
 }
 
 // guardOutcome refuses a move that would replace an outcome field the lane

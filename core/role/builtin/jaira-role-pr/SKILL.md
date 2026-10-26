@@ -192,9 +192,11 @@ git commit -m "chore(<ID>): file the ticket away with its commits stamped"
 
 `jaira pull` first, every time: the move into done may have been written in
 another checkout — the cockpit's Accept moves a ticket wherever its file was —
-so the file in this worktree can be older than the ticket's ref, and `jaira
-logbook` refuses an older file. Pull brings it up to the ref, and is a no-op
-where it already is.
+so the file in this worktree can be older than the ticket's ref. `jaira
+logbook` brings an older file up to the ref itself, but it checks the ticket is
+in done on the ref's lane and refuses when it is not; pull fetches first, so the
+ref it brings the file up to is the current one, and is a no-op where the file
+already is.
 
 By path, never `.jaira/` whole: the pathspec takes this ticket's file twice —
 gone from `tickets/`, new under `logbook/`, both named after its id — and

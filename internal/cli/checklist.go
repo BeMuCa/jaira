@@ -129,7 +129,7 @@ line rather than stacking a second one.`,
 			if err != nil {
 				return err
 			}
-			cur, err := s.Load(args[0])
+			cur, err := loadForWrite(s, args[0])
 			if err != nil {
 				return err
 			}
