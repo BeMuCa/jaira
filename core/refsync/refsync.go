@@ -1165,24 +1165,7 @@ func (y *Syncer) Reconcile(id string, lanes *lane.Set) (*Reconciled, error) {
 	return out, nil
 }
 
-// StaleError is the refusal for a ticket file that is older than its ref. It
-// names both states, because "your file is stale" alone does not tell anyone
-// what writing it would have thrown away.
-type StaleError struct {
-	ID        string
-	File, Ref *ticket.Ticket
-}
-
-func (e *StaleError) Error() string {
-	h := ticket.Handle(e.ID)
-	return fmt.Sprintf("%s: the ticket file here is older than its ref; writing it would put that old state back on the ref\n"+
-		"  file: %s\n  ref:  %s\n  run 'jaira pull %s' to bring the file up to the ref, then run this again",
-		h, stateOf(e.File), stateOf(e.Ref), h)
-}
-
-func (e *StaleError) Unwrap() error { return ticket.ErrStale }
-
-// stateOf is one side of a StaleError: the lane and when it was last written.
+// stateOf is one side of a state change: the lane and when it was last written.
 func stateOf(t *ticket.Ticket) string {
 	return fmt.Sprintf("%s, updated %s", t.Status, t.UpdatedAt.UTC().Format("2006-01-02 15:04 UTC"))
 }
@@ -1210,30 +1193,6 @@ func (y *Syncer) refTicket(id string) (*ticket.Ticket, []byte) {
 func isStale(file, ref *ticket.Ticket) bool {
 	return ref != nil && !file.UpdatedAt.IsZero() && !ref.UpdatedAt.IsZero() &&
 		ref.UpdatedAt.After(file.UpdatedAt)
-}
-
-// CheckFresh refuses a write whose file is older than the ticket's ref. It
-// satisfies ticket.FreshnessChecker, so every write through the store asks it.
-//
-// The local ref is the yardstick, not the remote: it is exactly the state a
-// queued write leases against, so a file older than it is a file whose write
-// the compare-and-swap would accept — and that is the whole problem. A file
-// read from an older branch carries a perfectly current lease. Reading the
-// local ref also keeps a write off the network.
-//
-// The comparison trusts clocks, and skew between machines can refuse a write
-// that is in fact current: a teammate whose clock runs ahead writes the ref,
-// this clone then writes offline with an earlier stamp, and since the local ref
-// only moves after a push, the next write here reads as stale — and pull
-// refuses too, over the unsent write — until the remote is reachable again.
-func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
-	if y == nil || t == nil || y.Usable() != nil {
-		return nil
-	}
-	if ref, _ := y.refTicket(t.ID); isStale(t, ref) {
-		return &StaleError{ID: t.ID, File: t, Ref: ref}
-	}
-	return nil
 }
 
 // ErrTaken means the ticket on the ref already belongs to somebody else.
@@ -1290,18 +1249,19 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	if err := y.Repo.Fetch(); err != nil && !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoGit) {
 		return nil, err
 	}
-	return y.bringUp(id, path)
+	file, err := y.Store.Load(id)
+	if err != nil {
+		return nil, err
+	}
+	return y.bringUp(file)
 }
 
 // bringUp is refresh without the fetch: it brings a file that is older than the
 // LOCAL ref up to it. A write goes through here too, and a write stays off the
 // network.
-func (y *Syncer) bringUp(id, path string) (*Pulled, error) {
+func (y *Syncer) bringUp(file *ticket.Ticket) (*Pulled, error) {
+	id, path := file.ID, file.Path
 	out := &Pulled{ID: id, Path: path, AlreadyHere: true}
-	file, err := y.Store.Load(id)
-	if err != nil {
-		return nil, err
-	}
 	out.Title = file.Title
 	ref, content := y.refTicket(id)
 	if !isStale(file, ref) {
@@ -1335,11 +1295,23 @@ func (y *Syncer) bringUp(id, path string) (*Pulled, error) {
 // OnBroughtUp. A file that holds an unsent write is refused with ErrUnsent and
 // left untouched: the ref cannot contain that write, and pull refuses the same
 // file, so the refusal does not point there.
+//
+// The local ref is the yardstick, not the remote: it is exactly the state a
+// queued write leases against, so a file older than it is a file whose write
+// the compare-and-swap would accept — and that is the whole problem. A file
+// read from an older branch carries a perfectly current lease. Reading the
+// local ref also keeps a write off the network.
+//
+// The comparison trusts clocks, and skew between machines can misjudge a file:
+// a teammate whose clock runs ahead writes the ref, this clone then writes
+// offline with an earlier stamp, and since the local ref only moves after a
+// push, the next write here reads as stale and is refused as unsent (pull
+// refuses too) until the remote is reachable again.
 func (y *Syncer) BringUp(t *ticket.Ticket) (string, error) {
 	if y == nil || t == nil || y.Store == nil || y.Usable() != nil {
 		return "", nil
 	}
-	got, err := y.bringUp(t.ID, t.Path)
+	got, err := y.bringUp(t)
 	if err != nil {
 		if errors.Is(err, ErrUnsent) {
 			return "", fmt.Errorf("%s: %w\n  the file here is not lost; to take the ref's state instead, move the file aside and pull again",

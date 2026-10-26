@@ -204,25 +204,9 @@ func (s *Store) recordFiled(id, path string) error {
 	return nil
 }
 
-// ErrStale means the ticket file on this disk is older than the ticket's ref.
-// Writing it would put the old state back on the ref, over everything the team
-// recorded since — which is how a review, its proofs and nine notes once left a
-// ticket in one 'move --force'.
-var ErrStale = errors.New("ticket: the file on your disk is older than its ref; pull it first")
-
-// FreshnessChecker is what a Recorder implements when it can tell a stale file
-// from a current one. It is a separate, optional interface because Record runs
-// after the write and must never veto it; this runs before.
-type FreshnessChecker interface {
-	// CheckFresh returns an error wrapping ErrStale when what the ticket's ref
-	// says is newer than the file t was read from, and nil otherwise —
-	// including when there is no ref to compare with.
-	CheckFresh(t *Ticket) error
-}
-
 // Refresher is what a Recorder implements when it can do more than refuse a
-// stale file: bring it up to its ref. Optional, like FreshnessChecker, and it
-// runs before the write for the same reason.
+// stale file: bring it up to its ref. Optional, and it runs before the write
+// because Record runs after it and must never veto it.
 type Refresher interface {
 	// BringUp returns the file's path after bringing it up to the ticket's ref,
 	// or "" when it was already current. A title changed on the ref changes the
@@ -235,9 +219,24 @@ type Refresher interface {
 // current, otherwise the ticket re-read from the file after it was brought up
 // to its ref (its Path is then the file's new path). Mutate calls it on every
 // write; a caller that judges the ticket before writing — the gate in a move —
-// calls it first, so the refusals it reads are not the stale file's. A Recorder
-// that can only check refuses with ErrStale instead.
+// calls it first, so the refusals it reads are not the stale file's.
+//
+// It writes the file, so it takes the ticket's lock and releases it before
+// returning; Mutate already holds that lock and calls bringUp instead.
 func (s *Store) BringUp(t *Ticket) (*Ticket, error) {
+	if t == nil || t.ReadOnly {
+		return t, nil
+	}
+	unlock, err := s.lock(t.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	return s.bringUp(t)
+}
+
+// bringUp is BringUp for a caller that already holds the ticket's lock.
+func (s *Store) bringUp(t *Ticket) (*Ticket, error) {
 	if t == nil || t.ReadOnly {
 		return t, nil
 	}
@@ -255,9 +254,6 @@ func (s *Store) BringUp(t *Ticket) (*Ticket, error) {
 			return nil, err
 		}
 		return Decode(d, path)
-	}
-	if c, ok := s.Recorder.(FreshnessChecker); ok {
-		return t, c.CheckFresh(t)
 	}
 	return t, nil
 }
@@ -1492,7 +1488,7 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	// anything: after Touch the file would always look newest. A file behind
 	// its ref is brought up first, and fn then sees — and the write goes to —
 	// what is on disk after that, which a changed title puts under a new name.
-	if t, err = s.BringUp(t); err != nil {
+	if t, err = s.bringUp(t); err != nil {
 		return nil, err
 	}
 	path = t.Path

@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-23T15:25:49Z
-updated-at: 2026-10-26T19:29:41Z
+updated-at: 2026-10-26T19:41:04Z
 assignee: BeMuCa
 updated-by: BeMuCa
 claimed-by: fix-1K3RA8
@@ -24,6 +24,10 @@ claimed-at: 2026-10-26T19:12:16Z
 outcome-what: "Schreibbefehle (Mutate, Archive, Logbook, move) holen eine Ticketdatei hinter ihrem lokalen Ref selbst nach (Store.BringUp, Syncer.BringUp, kein Netz), melden das auf stderr mit was/now und schreiben dann; 'jaira fetch <id>' lehnt in einer Zeile ab und nennt 'jaira pull <id>'."
 outcome-why: "Jede Ablehnung mit 'pull zuerst' kostete eine Runde, und Agenten rieten dabei 'jaira fetch <id>'; das Nachholen im Store nimmt die ganze Klasse weg, fuer jeden Schreibbefehl und die TUI."
 outcome-resolves: "DoD 1: Datei hinter dem Ref wird nachgeholt und beschrieben, Tests bauen den Fall (stalefile_test.go). DoD 2: ungesendeter Schreibvorgang bleibt Ablehnung mit Grund (reason unsent), Datei unberuehrt (refsync_test.go). DoD 3: fetch <id> sagt in einer Zeile pull <id>. DoD 4: Release-Notiz geschrieben; race-Suite laeuft vor dem PR."
+review-summary: |-
+  core/refsync/refsync.go:1299 bringUp(id, path) loads the ticket again with y.Store.Load(id), although Syncer.BringUp (:1338) is handed the ticket its caller just decoded; in the CLI (no header cache) Load -> resolve -> idIndex reads the frontmatter of every ticket file, so every write now scans the board once more (a move twice more: move.go:96 and Mutate), where CheckFresh judged t directly - give bringUp the decoded file (bringUp(file *ticket.Ticket), using file.ID and file.Path), let refresh do the y.Store.Load(id) it needs and pass the result in, and let Syncer.BringUp pass t; the isStale and Pending lines K6BGB0 edits stay untouched
+  core/ticket/store.go:259 the FreshnessChecker fallback is unreachable: the only Recorder with CheckFresh is *refsync.Syncer, which now implements Refresher and is matched first (store.go:244); with it this change left Syncer.CheckFresh (refsync.go:1215-1235), StaleError and its Unwrap (refsync.go:1168-1183), ticket.FreshnessChecker (store.go:213-221), ticket.ErrStale (store.go:207-211) and the stale_file case (internal/cli/root.go:134-137) with no caller in production or tests - delete them and the sentence 'A Recorder that can only check refuses with ErrStale instead' (store.go:238-239); move CheckFresh's paragraph on the local ref as yardstick and on clock skew (refsync.go:1218-1228) onto Syncer.BringUp, where skew now ends in the unsent refusal. Cost against K6BGB0: one modify/delete hunk on the CheckFresh isStale line, resolved by deleting it; K6BGB0's tests that assert ticket.ErrStale assert the refusal this ticket removes and need rewriting on merge either way
+round: 2
 ---
 
 # Ein Schreibbefehl holt den Ref selbst nach, statt mit 'pull zuerst' abzulehnen
@@ -107,3 +111,15 @@ jaira fetch <id>:
 - Nachfolger, sobald K6BGB0 auf master ist: das Nachholen lehnt Dateien ab, deren Bytes der Ref nie hatte (Repo.Had). Beim Maintainer nachfragen.
 - Nicht auf isStale/refresh-Zeilen umbauen, die K6BGB0 auch aendert, ausser es geht nicht anders - Konflikt klein halten.
 - **2026-10-26 19:24 · BeMuCa** — in-progress: Weg A gebaut. Store.BringUp (Refresher, optional) ersetzt Store.CheckFresh in Mutate/Archive/Logbook/move; Syncer.BringUp = bringUp ohne Fetch. FreshnessChecker bleibt als Fallback fuer Recorder ohne Refresher. Notice via Syncer.OnBroughtUp, nur in cli/refs.go gesetzt (TUI nil).
+- **2026-10-26 19:30 · BeMuCa** — Driver: Commit 5562a3c8 traegt Code und Ticket. Der Move nach critique wurde vom Ref zunaechst abgewiesen (Ref stand auf dem letzten Schreibvorgang des in-progress-Agenten, 19:26:39); kein Outbox-Eintrag blieb liegen. Diese Notiz schickt den Stand neu.
+- **2026-10-26 19:37 · BeMuCa** — critique: two findings, back to in-progress.
+- (1) refsync.go:1299 bringUp loads the ticket again via y.Store.Load(id); in the CLI that is a scan of every ticket file's frontmatter (Load -> resolve -> idIndex, no header cache outside the TUI) on every write, twice more for a move. Fix: bringUp takes the decoded file; refresh keeps its Store.Load (the earlier critique on 4QED6Y wanted Store.Load there) and passes it in; Syncer.BringUp passes t. The plan's 'bringUp(id, path)' was a sketch, not a decided trade-off, and the isStale/Pending lines K6BGB0 edits stay untouched.
+- (2) store.go:259 the FreshnessChecker fallback cannot run: Syncer is the only Recorder with CheckFresh and is matched as Refresher first. So CheckFresh, StaleError, FreshnessChecker, ErrStale and root.go's stale_file case are orphans of this change. Remove them (user rule: remove what your change made unused); move CheckFresh's yardstick and clock-skew paragraph onto Syncer.BringUp. The K6BGB0 cost is one modify/delete hunk; its ErrStale tests need rewriting on merge either way, because they assert the refusal this ticket removes. The note 'Konflikt klein halten' is honoured.
+- Left alone: the re-read in Store.BringUp (store.go:250-258). The same ReadFile/ParseDoc/Decode is inline in Load, in the filed lookup and in Mutate, there is no helper, and it runs only on the brought-up path.
+- Left alone: OnBroughtUp is the same func-field pattern as IsMine (refsync.go:51, set in refs.go:39); plan step 5 settles nil for the TUI.
+- Left alone: the inline fetch Args matches archive.go:33 and logbook.go:74; Brainstorm 3/4 keeps noArgs() for the rest.
+- Left alone: the unsent hint text in core follows StaleError.Error, and Brainstorm 3/4 asked for pull.go:69's wording.
+- Left alone: auto bring-up, the unsent refusal and no Had guard (Brainstorm 3/4, Driver-Entscheidung).
+- For review, not a design question: move.go:96, Archive and Logbook now write the file outside the per-ticket lock, the same way pull's refresh already does.
+- **2026-10-26 19:38 · BeMuCa** — Driver zu critique (L5, mit in Runde 2): move.go:96, Archive und Logbook rufen Store.BringUp ausserhalb des Ticket-Locks - und BringUp SCHREIBT jetzt (vorher las CheckFresh nur). Ein paralleles Mutate auf dasselbe Ticket kann so zwischen Load und WriteAtomic seinen Stand schreiben und einreihen, der dann von den Ref-Bytes ueberschrieben wird; der naechste Schreibvorgang reiht dann einen Stand ohne diese Aenderung ein. Fix: exportiertes Store.BringUp nimmt s.lock(id) selbst; Mutate (haelt den Lock schon) ruft eine unexportierte Variante. Der Lock ist nicht reentrant.
+- **2026-10-26 19:40 · BeMuCa** — in-progress Runde 2: bringUp nimmt das dekodierte Ticket (kein Load mehr im Schreibweg; nur refresh laedt nach dem Fetch). Entfernt: CheckFresh, StaleError, FreshnessChecker, ErrStale, stale_file-Case, Fallback in Store.BringUp; stateOf bleibt (wird von bringUp genutzt). Lock-Check: s.lock(id) hat nur einen Ticket-Aufrufer (Mutate); alle anderen Lock(name)-Aufrufer nehmen Namen (milestone, epic, tags), nie eine Ticket-ID. Keine Mutate-Closure ruft Move/Archive/Logbook; Reject, StampCommits und Trim rufen Mutate und Archive/Logbook nacheinander, nie geschachtelt. Kein Deadlock-Pfad gefunden. Exportiertes Store.BringUp nimmt den Lock, Mutate ruft bringUp.
