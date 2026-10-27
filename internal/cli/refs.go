@@ -41,10 +41,11 @@ func attachRefs(s *ticket.Store) {
 	}
 	// A write that finds its file behind the ref brings it up first; this is
 	// where that is said, on stderr, so a command's stdout stays its result.
-	refs.OnBroughtUp = func(p *refsync.Pulled) {
+	refs.OnBroughtUp = func(p *refsync.Pulled) error {
 		warnRef(map[string]any{"brought_up": map[string]any{"id": p.ID, "was": p.Was, "now": p.Now, "path": p.Path}},
 			"jaira: %s was behind its ref and was brought up before writing\n  was: %s\n  now: %s",
 			ticket.Handle(p.ID), p.Was, p.Now)
+		return nil
 	}
 	s.Recorder = refs
 	// And the same syncer supplies what the board can see without having a

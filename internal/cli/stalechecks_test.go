@@ -346,3 +346,39 @@ func TestSyncLinkDependenciesOnAFileWithAnUnsentWriteRefuses(t *testing.T) {
 		t.Errorf("the error does not name the unsent write: %v", err)
 	}
 }
+
+// The file is behind its ref and holds a merge conflict: the parked
+// conflict-theirs value is something the ref never had. Bringing the file up
+// first dropped it and then printed "Resolved 1 field(s)"; the write is
+// refused now, with the file and its parked value untouched.
+func TestResolveTakeTheirsOnAStaleFileWithConflictsRefusesAndKeepsTheParkedValue(t *testing.T) {
+	clone, h, path, putBack := staleBoard(t)
+	if out, err := runCLI(t, clone, "move", h, "--to", "todo", "--force"); err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	flushRefs()
+	putBack(func(line string) string {
+		if strings.HasPrefix(line, "title:") {
+			return line + "\nmerge-conflicts: [title]\nconflict-theirs-title: parked value"
+		}
+		return line
+	})
+
+	out, err := runCLI(t, clone, "resolve", h, "--take-theirs")
+	if err == nil {
+		t.Fatalf("resolve wrote on a stale file with conflicts:\n%s", out)
+	}
+	if !errors.Is(err, refsync.ErrMergeConflicts) || !strings.Contains(err.Error(), "move the file aside and pull again") {
+		t.Errorf("the refusal does not say why or what to do: %v", err)
+	}
+	if got := report(err); got != ExitValidation {
+		t.Errorf("exit code %d, want %d", got, ExitValidation)
+	}
+	raw, rerr := os.ReadFile(path)
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	if !strings.Contains(string(raw), "conflict-theirs-title: parked value") || !strings.Contains(string(raw), "merge-conflicts") {
+		t.Errorf("the parked value or the conflict list is gone:\n%s", raw)
+	}
+}

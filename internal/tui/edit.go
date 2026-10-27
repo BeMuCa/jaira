@@ -70,6 +70,7 @@ func (m *Model) commitEdit() {
 	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
 		return t.Doc().SetScalar(f.field, val)
 	}); err != nil {
+		m.refreshDetail(id)
 		m.notify(err.Error(), true)
 		return
 	}

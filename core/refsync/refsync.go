@@ -55,9 +55,12 @@ type Syncer struct {
 	IsMine func(assignee string) bool
 
 	// OnBroughtUp, when set, is told each time a write found its file older
-	// than the ref and brought it up first. Nil keeps the syncer quiet, which
-	// is what a caller with no stderr to speak to — the TUI — wants.
-	OnBroughtUp func(*Pulled)
+	// than the ref and brought it up first. Nil keeps the syncer quiet. An
+	// error it returns ends the write: the file stays brought up, and BringUp
+	// hands the error back so the caller's own change does not land. A caller
+	// that wrote from a state it had already shown — the TUI — refuses this
+	// way, because what it displayed is not what the write would sit on.
+	OnBroughtUp func(*Pulled) error
 
 	// SeenPath records which ref SHA was last reported for each ticket, so
 	// being handed a ticket is announced once instead of on every fetch.
@@ -1231,6 +1234,11 @@ type Pulled struct {
 	TakenFrom string `json:"taken-from,omitempty"`
 }
 
+// ErrMergeConflicts means the file here holds merge conflicts nobody has
+// resolved, so bringing it up to the ref would overwrite the parked values:
+// the ref never had them.
+var ErrMergeConflicts = errors.New("refsync: the ticket file has unresolved merge conflicts")
+
 // ErrUnsent means the file here holds a write that has not reached the remote,
 // so bringing it up to the ref would throw that write away.
 var ErrUnsent = errors.New("refsync: the ticket has a write here that has not been sent")
@@ -1253,19 +1261,26 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	if err != nil {
 		return nil, err
 	}
-	return y.bringUp(file)
+	return y.bringUp(file, false)
 }
 
 // bringUp is refresh without the fetch: it brings a file that is older than the
 // LOCAL ref up to it. A write goes through here too, and a write stays off the
-// network.
-func (y *Syncer) bringUp(file *ticket.Ticket) (*Pulled, error) {
+// network. A write passes refuseConflicts: a file with unresolved merge
+// conflicts holds values the ref never had, which only pull's overwrite may
+// drop, and pull is the one that says so.
+func (y *Syncer) bringUp(file *ticket.Ticket, refuseConflicts bool) (*Pulled, error) {
 	id, path := file.ID, file.Path
 	out := &Pulled{ID: id, Path: path, AlreadyHere: true}
 	out.Title = file.Title
 	ref, content := y.refTicket(id)
 	if !isStale(file, ref) {
 		return out, nil
+	}
+	if refuseConflicts {
+		if fields, _ := file.Doc().List(merge.FieldConflicts); len(fields) > 0 {
+			return out, ErrMergeConflicts
+		}
 	}
 	if _, pending := y.Pending(id); pending {
 		return out, fmt.Errorf("%w: nothing was overwritten, and the ref has moved on since (%s here, %s on the ref)",
@@ -1311,8 +1326,12 @@ func (y *Syncer) BringUp(t *ticket.Ticket) (string, error) {
 	if y == nil || t == nil || y.Usable() != nil {
 		return "", nil
 	}
-	got, err := y.bringUp(t)
+	got, err := y.bringUp(t, true)
 	if err != nil {
+		if errors.Is(err, ErrMergeConflicts) {
+			return "", fmt.Errorf("%s: %w\n  nothing was overwritten; to take the ref's state instead, move the file aside and pull again",
+				ticket.Handle(t.ID), err)
+		}
 		if errors.Is(err, ErrUnsent) {
 			return "", fmt.Errorf("%s: %w\n  the file here is not lost; to take the ref's state instead, move the file aside and pull again",
 				ticket.Handle(t.ID), err)
@@ -1323,7 +1342,9 @@ func (y *Syncer) BringUp(t *ticket.Ticket) (string, error) {
 		return "", nil
 	}
 	if y.OnBroughtUp != nil {
-		y.OnBroughtUp(got)
+		if err := y.OnBroughtUp(got); err != nil {
+			return "", err
+		}
 	}
 	return got.Path, nil
 }

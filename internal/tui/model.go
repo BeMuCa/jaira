@@ -404,6 +404,17 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 // measurable. Reading from disk each time, rather than applying events to the
 // view, keeps edits made entirely outside this process (a git pull, another
 // session, a hand edit) on the same path as our own.
+// refreshDetail shows a ticket again from its file after a write was refused
+// because the file was behind its ref.
+func (m *Model) refreshDetail(id string) {
+	_ = m.reload()
+	if m.detail != nil && m.detail.ID == id {
+		if t, err := m.store.Load(id); err == nil {
+			m.detail = t
+		}
+	}
+}
+
 func (m *Model) reload() error {
 	lanes, err := lane.LoadBoard(m.store.Root, m.boardName)
 	if errors.Is(err, lane.ErrNoSuchBoard) {
@@ -1113,14 +1124,19 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, waitForChange(m.watch)
 
 	case editorDoneMsg:
-		defer os.RemoveAll(msg.dir)
 		if msg.err != nil {
+			os.RemoveAll(msg.dir)
 			m.notify(msg.err.Error(), true)
 			return m, nil
 		}
 		if err := m.applyExternalEdit(msg.id, msg.path); err != nil {
-			m.notify(err.Error(), true)
+			// The edited text is the one thing a refused write would lose, so
+			// the file stays and the message says where.
+			m.refreshDetail(msg.id)
+			m.notify(err.Error()+"\n\nYour edited text is kept in "+msg.path, true)
+			return m, nil
 		}
+		os.RemoveAll(msg.dir)
 		return m, nil
 
 	case boardEditorDoneMsg:
@@ -2291,10 +2307,19 @@ func (m *Model) confirmReject() {
 	// Stamped before the ticket leaves the board, as 'jaira reject' does:
 	// a rejected ticket's commits are the record of what was tried.
 	// Best-effort, like there — finding none must not stop the rejection.
-	_, _ = m.store.StampCommits(t, m.gateEnv().DeriveCommits)
+	// A stale file is the one failure that must not be ignored: the stamp
+	// brought it up, and rejecting what the ref has moved on is not what was
+	// asked.
+	if _, err := m.store.StampCommits(t, m.gateEnv().DeriveCommits); errors.As(err, new(*broughtUpError)) {
+		m.mode = m.returnTo
+		m.refreshDetail(t.ID)
+		m.notify(err.Error(), true)
+		return
+	}
 	dst, err := m.store.Reject(t.ID, ticket.RejectWontfix, why, "", time.Now())
 	if err != nil {
 		m.mode = m.returnTo
+		m.refreshDetail(t.ID)
 		m.notify(err.Error(), true)
 		return
 	}

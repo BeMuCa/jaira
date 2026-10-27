@@ -190,6 +190,7 @@ func (m *Model) accept() {
 		Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
 	if err != nil {
+		m.refreshDetail(id)
 		m.notify(err.Error(), true)
 		return
 	}

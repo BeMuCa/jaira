@@ -43,8 +43,22 @@ func newSyncer(s *ticket.Store, me string) *refsync.Syncer {
 	y.IsMine = func(assignee string) bool {
 		return assignee != "" && identity.IsMe(s.Root, assignee)
 	}
+	// The TUI writes from the state it displayed. A write that finds that file
+	// behind its ref has brought it up, and the change on top of the old view
+	// must not land; the caller reports this and shows the file again.
+	y.OnBroughtUp = func(p *refsync.Pulled) error {
+		return &broughtUpError{id: p.ID}
+	}
 	s.Source = y
 	return y
+}
+
+// broughtUpError is the refusal a TUI write gets when its ticket's file was
+// behind the ref: the file is current now, the write did not happen.
+type broughtUpError struct{ id string }
+
+func (e *broughtUpError) Error() string {
+	return ticket.Handle(e.id) + " was behind its ref and has been brought up to it; nothing was changed — look at it again"
 }
 
 // refMarks is the local, network-free half: which tickets hold a write that has

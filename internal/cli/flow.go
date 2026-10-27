@@ -43,7 +43,9 @@ command is safe to retry.
 
 --dry-run answers "would this be refused, and why" without writing anything: the
 same fields are staged in memory, the same gates run, and the exit code is the
-one the real move would have returned.`,
+one the real move would have returned. It judges the file as it is on disk: when
+that file is behind its ref, the real move brings it up first and can answer
+differently.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -280,7 +282,7 @@ one the real move would have returned.`,
 	f.StringVar(&resolves, "resolves", "", "outcome: how the change satisfies the definition of done")
 	f.StringSliceVar(&commits, "commits", nil, "commit SHAs produced for this ticket")
 	f.BoolVar(&force, "force", false, "override gate refusals; recorded in the output")
-	f.BoolVar(&dryRun, "dry-run", false, "run the gates and report, writing nothing")
+	f.BoolVar(&dryRun, "dry-run", false, "run the gates on the file as it is on disk and report, writing nothing (a file behind its ref is brought up by the real move, which can answer differently)")
 	f.StringVar(&fromLane, "from-lane", "",
 		"read this lane's structured output as JSON on stdin and validate it against the lane's contract")
 	return cmd
