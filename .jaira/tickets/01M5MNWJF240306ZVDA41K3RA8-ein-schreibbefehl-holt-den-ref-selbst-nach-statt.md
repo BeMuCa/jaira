@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-23T15:25:49Z
-updated-at: 2026-10-27T01:09:52Z
+updated-at: 2026-10-27T01:14:09Z
 assignee: BeMuCa
 updated-by: BeMuCa
 claimed-by: fix-1K3RA8
@@ -24,11 +24,8 @@ claimed-at: 2026-10-26T19:12:16Z
 outcome-what: "Schreibbefehle (Mutate, Archive, Logbook, move) holen eine Ticketdatei hinter ihrem lokalen Ref selbst nach (Store.BringUp, Syncer.BringUp, kein Netz), melden das auf stderr mit was/now und schreiben dann; 'jaira fetch <id>' lehnt in einer Zeile ab und nennt 'jaira pull <id>'."
 outcome-why: "Jede Ablehnung mit 'pull zuerst' kostete eine Runde, und Agenten rieten dabei 'jaira fetch <id>'; das Nachholen im Store nimmt die ganze Klasse weg, fuer jeden Schreibbefehl und die TUI."
 outcome-resolves: "DoD 1: Datei hinter dem Ref wird nachgeholt und beschrieben, Tests bauen den Fall (stalefile_test.go). DoD 2: ungesendeter Schreibvorgang bleibt Ablehnung mit Grund (reason unsent), Datei unberuehrt (refsync_test.go). DoD 3: fetch <id> sagt in einer Zeile pull <id>. DoD 4: Release-Notiz geschrieben; race-Suite laeuft vor dem PR."
-review-summary: |-
-  internal/tui/model.go:2023 (applyMove) and :2078 (forceMove): the move error branches only notify. A move opened from the detail view (m, model.go:1567) on a stale file is refused with 'look at it again', but m.detail keeps the old file (measured in a scratch copy: detail says todo without the ref-only line, the file says in-progress, the message returns to the detail view). Fix: call m.refreshDetail(full.ID) / m.refreshDetail(p.ticketID) before notify, as signoff.go:193 does; add m and f cases to internal/tui/stalewrite_test.go; release note line 5 lists 'a save, an accept or a reject' - add moves (m, f) and archive (x), which are refused too
-  core/release/notes/1K3RA8.md:6: 'resolve the conflicts first' cannot be followed. jaira resolve --take-ours/--take-theirs is a write and gets the same refusal (TestResolveTakeTheirsOnAStaleFileWithConflictsRefusesAndKeepsTheParkedValue, ran it). A hand resolution on a stale file is overwritten by the next write's bring-up. Fix: drop 'resolve the conflicts first, or' and keep only what the error itself says (refsync.go Syncer.BringUp): move the file aside and run jaira pull <id> to take the ref's state
-  internal/tui/model.go:407-416: refreshDetail sits between reload's doc comment (:398-406) and func reload (:418), so that comment now documents refreshDetail and reload has none. Fix: move refreshDetail and its comment below reload's closing brace
-round: 8
+review-summary: "core/release/notes/1K3RA8.md:6: 'and `jaira resolve` is refused the same way' is false for the bare command, which the same line says lists the conflicts. Bare 'jaira resolve <id>' reads with s.Load (internal/cli/mergedriver.go:210, no bring-up); ran it on a stale file with merge-conflicts in a scratch copy: exit 0, lists the field. Only --take-ours/--take-theirs write (Mutate, mergedriver.go:224) and are refused. Fix: write 'and `jaira resolve --take-ours`/`--take-theirs` is refused the same way'."
+round: 9
 review-gaps: |-
   1. DATENVERLUST in der TUI, neu: Taste E gibt dem Editor den Body der alten Datei (internal/tui/external.go:58, m.detail); beim Speichern holt Mutate still nach und schreibt den alten Body darueber (external.go:91). Notizen, DoD-Haken, Proofs, die nur der Ref hatte, sind weg und gehen mit dem naechsten Befehl auf den Remote. Mit Binary nachgestellt; Basis 13aaa578 lehnte ab. Taste e gleiches Muster, schwaecher (internal/tui/edit.go:70). Im Ablauf Worktree pro Ticket ist das der Normalfall.
   2. TUI entscheidet auf dem alten Stand und schreibt still den des Refs, neu: Abnahme a (internal/tui/signoff.go:177 prueft m.detail, move.Move :187 holt nach) - Datei signoff, Ref zurueck nach in-progress -> landet in done, Meldung nur 'Accepted ... into Done.'. Ablehnen R (internal/tui/model.go:2294): StampCommits holt nach, Reject ohne Lane-Pruefung - Datei todo, Ref done -> abgelehnt und archiviert. Beide mit Tests gemessen; Basis lehnte ab.
@@ -219,3 +216,9 @@ jaira fetch <id>:
 - Left alone: the reason merge_conflicts next to the merge driver's merge_conflict (mergedriver.go:82). The driver's reason only shows with --json, and git never passes that.
 - Left alone: a TUI settle skips stale other tickets with the brought-up message (driver note 00:53: every TUI write path). E keeps the temp file on any error (plan item 17).
 - Stood on: critique 1 (19:37) to 6 (00:24) left-alones; round-3 note (20:12); round-4 note (20:25); optimize 2 (00:15); driver notes 20:08, 00:18, 00:53.
+- **2026-10-27 01:13 · BeMuCa** — critique 8: one finding on a34a7548; read only that commit.
+- (1) core/release/notes/1K3RA8.md:6 says 'and `jaira resolve` is refused the same way'. False for the bare command, which the same line says lists the conflicts: bare 'jaira resolve <id>' uses s.Load (internal/cli/mergedriver.go:210) and brings nothing up. Ran it in a scratch copy on a stale file with merge-conflicts: exit 0, lists the field. Only --take-ours/--take-theirs (Mutate, :224) are refused. Fix: 'and `jaira resolve --take-ours`/`--take-theirs` is refused the same way'.
+- Repaired, checked: critique 7 (1) applyMove/forceMove (and archiveSelected) call refreshDetail before notify, as accept does (signoff.go:193). With the three calls removed in a scratch copy, TestStaleFile{Move,ForceMove,Archive}IsRefusedAndKeepsTheRefsState fail ('the board still shows the old state'); with them all six TestStaleFile tests pass.
+- Repaired, checked: critique 7 (3) refreshDetail now sits below reload (model.go:470), reload's comment is directly above it again.
+- Repaired, checked: line 5 now names move and archive; the quoted text matches internal/tui/refs.go:61. 'resolve the conflicts first' is gone from line 6; its 'move the file aside and run jaira pull <id>' matches refsync.go:1332. All seven lines are single '- ' lines; gofmt and vet on internal/tui clean.
+- Stood on: critique 7 (01:06) left-alones; critique 1 (19:37) to 6 (00:24) left-alones; round-3 note (20:12); round-4 note (20:25); optimize 2 (00:15); driver notes 20:08, 00:18, 00:53.
