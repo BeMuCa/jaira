@@ -12,7 +12,7 @@ import (
 
 // staleModel is a board whose open ticket was read from a file that is behind
 // its ref: the ref says refStatus and holds a body line the file never had.
-func staleModel(t *testing.T, fileStatus, refStatus string, gated bool) (*Model, *ticket.Store, string) {
+func staleModel(t *testing.T, fileStatus, refStatus string, gated bool) (*Model, string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not on PATH")
@@ -43,9 +43,6 @@ func staleModel(t *testing.T, fileStatus, refStatus string, gated bool) (*Model,
 			t.Doc().SetBody("# x\n\n## Definition of Done\n\n- [x] it works\n  proof: shipped\n")
 			return nil
 		}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := y.Flush(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -85,15 +82,15 @@ func staleModel(t *testing.T, fileStatus, refStatus string, gated bool) (*Model,
 	if m.detail, err = s.Load(id); err != nil {
 		t.Fatal(err)
 	}
-	return m, s, id
+	return m, id
 }
 
-func requireRefused(t *testing.T, m *Model, s *ticket.Store, id, wantStatus string) {
+func requireRefused(t *testing.T, m *Model, id, wantStatus string) {
 	t.Helper()
 	if !m.isErr || !strings.Contains(m.message, "brought up to it; nothing was changed") {
 		t.Errorf("the refusal is not on the status line: %q", m.message)
 	}
-	got, err := s.Load(id)
+	got, err := m.store.Load(id)
 	if err != nil {
 		t.Fatalf("the ticket left the board: %v", err)
 	}
@@ -109,14 +106,14 @@ func requireRefused(t *testing.T, m *Model, s *ticket.Store, id, wantStatus stri
 }
 
 func TestStaleFileExternalEditIsRefusedAndKeepsTheRefsState(t *testing.T) {
-	m, s, id := staleModel(t, "todo", "todo", false)
+	m, id := staleModel(t, "todo", "todo", false)
 	path := filepath.Join(t.TempDir(), "edit.md")
 	if err := os.WriteFile(path, []byte("# stale in the board\nEDITED\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(editorDoneMsg{id: id, path: path, dir: filepath.Dir(path)})
-	requireRefused(t, m, s, id, "todo")
-	if got, _ := s.Load(id); strings.Contains(got.Doc().Body(), "EDITED") {
+	requireRefused(t, m, id, "todo")
+	if got, _ := m.store.Load(id); strings.Contains(got.Doc().Body(), "EDITED") {
 		t.Error("the stale edit landed on top of the ref's state")
 	}
 	if _, err := os.Stat(path); err != nil || !strings.Contains(m.message, path) {
@@ -125,47 +122,36 @@ func TestStaleFileExternalEditIsRefusedAndKeepsTheRefsState(t *testing.T) {
 }
 
 func TestStaleFileAcceptIsRefusedAndKeepsTheRefsState(t *testing.T) {
-	m, s, id := staleModel(t, "signoff", "todo", true)
+	m, id := staleModel(t, "signoff", "todo", true)
 	m.accept()
-	requireRefused(t, m, s, id, "todo")
+	requireRefused(t, m, id, "todo")
 }
 
 func TestStaleFileRejectIsRefusedAndKeepsTheRefsState(t *testing.T) {
-	m, s, id := staleModel(t, "todo", "done", false)
+	m, id := staleModel(t, "todo", "done", false)
 	m.rejecting, m.input = m.detail, "not wanted"
 	m.confirmReject()
-	requireRefused(t, m, s, id, "done")
+	requireRefused(t, m, id, "done")
 }
 
 func TestStaleFileMoveIsRefusedAndKeepsTheRefsState(t *testing.T) {
-	m, s, id := staleModel(t, "todo", "todo", false)
-	m.laneIdx, m.cardIdx = laneIndex(t, m, "todo"), 0
-	m.moveTarget = lanesPos(t, m, "backlog")
+	m, id := staleModel(t, "todo", "todo", false)
+	m.selectByID(id)
+	m.moveTarget = laneOrder(t, m, "backlog")
 	m.applyMove()
-	requireRefused(t, m, s, id, "todo")
+	requireRefused(t, m, id, "todo")
 }
 
 func TestStaleFileForceMoveIsRefusedAndKeepsTheRefsState(t *testing.T) {
-	m, s, id := staleModel(t, "todo", "todo", false)
-	m.pending = &pendingMove{ticketID: id, target: m.lanes.Lanes[lanesPos(t, m, "backlog")], actor: "ada"}
+	m, id := staleModel(t, "todo", "todo", false)
+	m.pending = &pendingMove{ticketID: id, target: m.lanes.Lanes[laneOrder(t, m, "backlog")], actor: "ada"}
 	m.forceMove()
-	requireRefused(t, m, s, id, "todo")
+	requireRefused(t, m, id, "todo")
 }
 
 func TestStaleFileArchiveIsRefusedAndKeepsTheRefsState(t *testing.T) {
-	m, s, id := staleModel(t, "todo", "todo", false)
-	m.laneIdx, m.cardIdx = laneIndex(t, m, "todo"), 0
+	m, id := staleModel(t, "todo", "todo", false)
+	m.selectByID(id)
 	m.archiveSelected()
-	requireRefused(t, m, s, id, "todo")
-}
-
-func lanesPos(t *testing.T, m *Model, name string) int {
-	t.Helper()
-	for i, l := range m.lanes.Lanes {
-		if l.ID == name {
-			return i
-		}
-	}
-	t.Fatalf("no lane %q", name)
-	return 0
+	requireRefused(t, m, id, "todo")
 }
