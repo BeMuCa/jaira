@@ -136,3 +136,36 @@ func TestStaleFileRejectIsRefusedAndKeepsTheRefsState(t *testing.T) {
 	m.confirmReject()
 	requireRefused(t, m, s, id, "done")
 }
+
+func TestStaleFileMoveIsRefusedAndKeepsTheRefsState(t *testing.T) {
+	m, s, id := staleModel(t, "todo", "todo", false)
+	m.laneIdx, m.cardIdx = laneIndex(t, m, "todo"), 0
+	m.moveTarget = lanesPos(t, m, "backlog")
+	m.applyMove()
+	requireRefused(t, m, s, id, "todo")
+}
+
+func TestStaleFileForceMoveIsRefusedAndKeepsTheRefsState(t *testing.T) {
+	m, s, id := staleModel(t, "todo", "todo", false)
+	m.pending = &pendingMove{ticketID: id, target: m.lanes.Lanes[lanesPos(t, m, "backlog")], actor: "ada"}
+	m.forceMove()
+	requireRefused(t, m, s, id, "todo")
+}
+
+func TestStaleFileArchiveIsRefusedAndKeepsTheRefsState(t *testing.T) {
+	m, s, id := staleModel(t, "todo", "todo", false)
+	m.laneIdx, m.cardIdx = laneIndex(t, m, "todo"), 0
+	m.archiveSelected()
+	requireRefused(t, m, s, id, "todo")
+}
+
+func lanesPos(t *testing.T, m *Model, name string) int {
+	t.Helper()
+	for i, l := range m.lanes.Lanes {
+		if l.ID == name {
+			return i
+		}
+	}
+	t.Fatalf("no lane %q", name)
+	return 0
+}

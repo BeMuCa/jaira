@@ -404,17 +404,6 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 // measurable. Reading from disk each time, rather than applying events to the
 // view, keeps edits made entirely outside this process (a git pull, another
 // session, a hand edit) on the same path as our own.
-// refreshDetail shows a ticket again from its file after a write was refused
-// because the file was behind its ref.
-func (m *Model) refreshDetail(id string) {
-	_ = m.reload()
-	if m.detail != nil && m.detail.ID == id {
-		if t, err := m.store.Load(id); err == nil {
-			m.detail = t
-		}
-	}
-}
-
 func (m *Model) reload() error {
 	lanes, err := lane.LoadBoard(m.store.Root, m.boardName)
 	if errors.Is(err, lane.ErrNoSuchBoard) {
@@ -476,6 +465,17 @@ func (m *Model) reload() error {
 	m.refreshLiveBoards()
 	m.refreshLayer()
 	return nil
+}
+
+// refreshDetail shows a ticket again from its file after a write was refused
+// because the file was behind its ref.
+func (m *Model) refreshDetail(id string) {
+	_ = m.reload()
+	if m.detail != nil && m.detail.ID == id {
+		if t, err := m.store.Load(id); err == nil {
+			m.detail = t
+		}
+	}
 }
 
 // refreshLiveBoards recomputes which recorded boards, this one included, have
@@ -2021,6 +2021,7 @@ func (m *Model) applyMove() {
 		ClaimOnPull: true, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
 	if err != nil {
+		m.refreshDetail(full.ID)
 		m.notify(err.Error(), true)
 		return
 	}
@@ -2076,6 +2077,7 @@ func (m *Model) forceMove() {
 		Force: true, ClaimOnPull: true, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
 	if err != nil {
+		m.refreshDetail(p.ticketID)
 		m.notify(err.Error(), true)
 		return
 	}
@@ -2266,6 +2268,7 @@ func (m *Model) archiveSelected() {
 	}
 	dst, err := m.store.Archive(t.ID)
 	if err != nil {
+		m.refreshDetail(t.ID)
 		m.notify(err.Error(), true)
 		return
 	}
