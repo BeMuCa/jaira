@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -309,5 +312,61 @@ func TestStampCommitsFromAStaleFileKeepsACommitOnlyTheRefHas(t *testing.T) {
 	}
 	if len(after.Commits) != 1 || after.Commits[0] != "abc1234" {
 		t.Errorf("stamp from a stale file lost the ref's commit: %v", after.Commits)
+	}
+}
+
+// A task gaining a blocked-by on a file that is behind its ref and holds an
+// unsent write: bringing it up is refused, and the sync says so instead of
+// skipping the link without a word.
+func TestSyncLinkDependenciesOnAFileWithAnUnsentWriteRefuses(t *testing.T) {
+	clone, h, path, _ := staleBoard(t)
+	prev := g.dir
+	g.dir = clone
+	t.Cleanup(func() { g.dir = prev })
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Mutate(h, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(sourceField, sourceAgentTask)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	flushRefs()
+	old, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Mutate(h, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(ticket.FieldGoal, "the ref's goal")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	flushRefs()
+	var lines []string
+	for _, line := range strings.Split(string(old), "\n") {
+		if strings.HasPrefix(line, "updated-at:") {
+			line = "updated-at: 2026-09-10T08:00:00Z"
+		}
+		lines = append(lines, line)
+	}
+	content := []byte(strings.Join(lines, "\n"))
+	if err := os.WriteFile(path, content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tk, err := s.Load(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := refs.Box.Queue(tk.ID, outbox.OpWrite, content, "", "ada"); err != nil {
+		t.Fatal(err)
+	}
+	m := &taskMap{ByTaskID: map[string]string{"1": tk.ID, "2": "BLOCKR"}, ByHash: map[string]string{}}
+	err = m.linkDependencies(s, []Task{{ID: "1", Subject: tk.Title, BlockedBy: []string{"2"}}})
+	if err == nil {
+		t.Fatal("linkDependencies skipped the link silently")
+	}
+	if !errors.Is(err, refsync.ErrUnsent) || !strings.Contains(err.Error(), "not been sent") {
+		t.Errorf("the error does not name the unsent write: %v", err)
 	}
 }

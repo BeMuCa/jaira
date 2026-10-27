@@ -376,9 +376,14 @@ func (m *taskMap) linkDependencies(s *ticket.Store, tasks []Task) error {
 		if len(deps) == 0 {
 			continue
 		}
-		cur, err := loadForWrite(s, id)
+		cur, err := s.Load(id)
 		if err != nil {
 			continue
+		}
+		// Apart from the load: an id that does not load is skipped, a file
+		// that cannot be brought up to its ref (an unsent write) is not.
+		if cur, err = s.BringUp(cur); err != nil {
+			return err
 		}
 		merged := append([]string{}, cur.BlockedBy...)
 		var added bool
