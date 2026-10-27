@@ -228,7 +228,11 @@ func errString(err error) string {
 	return err.Error()
 }
 
-func TestSyncUpdateOnAStaleFileWithoutGoalKeepsTheRefsGoal(t *testing.T) {
+// staleSyncedTicket opens the store on a ticket sync owns, whose file is stamped
+// behind a ref that has since gained a goal, and returns the file's bytes.
+// putBack cannot build it: the bytes it keeps predate the source field.
+func staleSyncedTicket(t *testing.T) (s *ticket.Store, h string, stale []byte) {
+	t.Helper()
 	clone, h, path, _ := staleBoard(t)
 	prev := g.dir
 	g.dir = clone
@@ -260,9 +264,15 @@ func TestSyncUpdateOnAStaleFileWithoutGoalKeepsTheRefsGoal(t *testing.T) {
 		}
 		lines = append(lines, line)
 	}
-	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
+	stale = []byte(strings.Join(lines, "\n"))
+	if err := os.WriteFile(path, stale, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	return s, h, stale
+}
+
+func TestSyncUpdateOnAStaleFileWithoutGoalKeepsTheRefsGoal(t *testing.T) {
+	s, h, _ := staleSyncedTicket(t)
 	tk, err := s.Load(h)
 	if err != nil {
 		t.Fatal(err)
@@ -319,46 +329,12 @@ func TestStampCommitsFromAStaleFileKeepsACommitOnlyTheRefHas(t *testing.T) {
 // unsent write: bringing it up is refused, and the sync says so instead of
 // skipping the link without a word.
 func TestSyncLinkDependenciesOnAFileWithAnUnsentWriteRefuses(t *testing.T) {
-	clone, h, path, _ := staleBoard(t)
-	prev := g.dir
-	g.dir = clone
-	t.Cleanup(func() { g.dir = prev })
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Mutate(h, func(tk *ticket.Ticket) error {
-		return tk.Doc().SetScalar(sourceField, sourceAgentTask)
-	}); err != nil {
-		t.Fatal(err)
-	}
-	flushRefs()
-	old, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Mutate(h, func(tk *ticket.Ticket) error {
-		return tk.Doc().SetScalar(ticket.FieldGoal, "the ref's goal")
-	}); err != nil {
-		t.Fatal(err)
-	}
-	flushRefs()
-	var lines []string
-	for _, line := range strings.Split(string(old), "\n") {
-		if strings.HasPrefix(line, "updated-at:") {
-			line = "updated-at: 2026-09-10T08:00:00Z"
-		}
-		lines = append(lines, line)
-	}
-	content := []byte(strings.Join(lines, "\n"))
-	if err := os.WriteFile(path, content, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	s, h, stale := staleSyncedTicket(t)
 	tk, err := s.Load(h)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := refs.Box.Queue(tk.ID, outbox.OpWrite, content, "", "ada"); err != nil {
+	if err := refs.Box.Queue(tk.ID, outbox.OpWrite, stale, "", "ada"); err != nil {
 		t.Fatal(err)
 	}
 	m := &taskMap{ByTaskID: map[string]string{"1": tk.ID, "2": "BLOCKR"}, ByHash: map[string]string{}}
