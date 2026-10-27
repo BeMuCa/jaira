@@ -404,8 +404,9 @@ func logbookMilestone(s *ticket.Store, key, name string, w io.Writer) error {
 			// as this can ask for.
 			continue
 		}
-		// Judged on the ref's lane, not the file's: filing the milestone
-		// then writes the members the check passed.
+		// Judged on the ref's lane, not the file's, as a single ticket's done
+		// check is: a stale file could hold back a member the ref has in done,
+		// or pass one the ref has moved back.
 		if t, err = s.BringUp(t); err != nil {
 			return err
 		}

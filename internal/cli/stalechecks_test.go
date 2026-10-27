@@ -12,7 +12,8 @@ import (
 
 // staleBoard pulls a fresh ticket and returns what a stale checkout holds: the
 // ticket's file, and a function that puts the file's earlier bytes back —
-// after edit has changed them — stamped well before the ref's last write.
+// after edit has changed them — stamped well before the ref's last write, so a
+// test does not hinge on two writes landing in different seconds.
 func staleBoard(t *testing.T) (clone, h, path string, putBack func(edit func(line string) string)) {
 	t.Helper()
 	t.Setenv("JAIRA_USER", "ada")

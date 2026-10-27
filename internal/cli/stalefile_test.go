@@ -16,25 +16,7 @@ import (
 // handle, the file's path and the ref's SHA once the ref is ahead.
 func staleOnDisk(t *testing.T) (clone, h, path, sha string) {
 	t.Helper()
-	t.Setenv("JAIRA_USER", "ada")
-	clone = cloneWithRemotes(t, "origin")
-	h = ticketIn(t, clone, "stale file")
-	if out, err := runCLI(t, clone, "pull", h); err != nil {
-		t.Fatalf("pull: %v\n%s", err, out)
-	}
-	s, err := ticket.At(clone)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tk, err := s.Load(h)
-	if err != nil {
-		t.Fatal(err)
-	}
-	path = tk.Path
-	old, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	clone, h, path, putBack := staleBoard(t)
 	if out, err := runCLI(t, clone, "move", h, "--to", "todo", "--force"); err != nil {
 		t.Fatalf("move: %v\n%s", err, out)
 	}
@@ -43,19 +25,8 @@ func staleOnDisk(t *testing.T) (clone, h, path, sha string) {
 	}
 	// What runs after every command in production; runCLI stops short of it.
 	flushRefs()
-	// The earlier bytes go back, stamped well before the ref's last write so
-	// the test does not hinge on two writes landing in different seconds.
-	var lines []string
-	for _, line := range strings.Split(string(old), "\n") {
-		if strings.HasPrefix(line, "updated-at:") {
-			line = "updated-at: 2026-09-10T08:00:00Z"
-		}
-		lines = append(lines, line)
-	}
-	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	sha, err = (&gitref.Repo{Dir: clone}).SHA(tk.ID)
+	putBack(func(line string) string { return line })
+	sha, err := (&gitref.Repo{Dir: clone}).SHA(ticket.IDFromFilename(filepath.Base(path)))
 	if err != nil {
 		t.Fatal(err)
 	}
