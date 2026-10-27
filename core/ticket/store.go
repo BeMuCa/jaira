@@ -235,10 +235,6 @@ func (s *Store) BringUp(t *Ticket) (*Ticket, error) {
 	return s.bringUp(t)
 }
 
-// ErrLaneChanged means the ticket's ref had it in another lane than the file
-// the caller chose it by, so filing it would file something nobody judged.
-var ErrLaneChanged = errors.New("ticket: its ref has it in another lane than the file here")
-
 // bringUpInLane is BringUp for filing: a caller that picked the ticket by its
 // lane — a list, a trim — must not file it when bringing it up shows it moved.
 // Nothing is filed; the error names the lane the ref has.
@@ -249,8 +245,8 @@ func (s *Store) bringUpInLane(t *Ticket) (*Ticket, error) {
 		return nil, err
 	}
 	if nt.Status != was {
-		return nil, fmt.Errorf("%s: %w: the file says %q, the ref says %q; nothing was filed, look at it again",
-			Handle(t.ID), ErrLaneChanged, was, nt.Status)
+		return nil, fmt.Errorf("%s: its ref has it in another lane than the file here: the file says %q, the ref says %q; nothing was filed, look at it again",
+			Handle(t.ID), was, nt.Status)
 	}
 	return nt, nil
 }

@@ -171,7 +171,7 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Tr
 		// Bring the file up before prepare: prepare writes, a write brings the
 		// file up itself, and Logbook would then compare two equal lanes.
 		if _, err := s.bringUpInLane(t); err != nil {
-			problems = append(problems, fmt.Sprintf("%s: %v", Handle(t.ID), err))
+			problems = append(problems, err.Error())
 			continue
 		}
 		if prepare != nil {
