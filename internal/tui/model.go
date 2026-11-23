@@ -527,10 +527,7 @@ func (m *Model) workingTrees() []string {
 		return m.trees
 	}
 	m.treesAt = time.Now()
-	trees, err := gitrepo.Worktrees(m.store.Root)
-	if err != nil {
-		trees = nil
-	}
+	trees, _ := gitrepo.Worktrees(m.store.Root)
 	m.trees = trees
 	return m.trees
 }

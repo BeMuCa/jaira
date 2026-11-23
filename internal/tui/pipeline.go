@@ -238,7 +238,6 @@ func (m *Model) switchToProject(n int) tea.Cmd {
 	return m.switchBoard(m.projects[i].Root)
 }
 
-// renderPipeline is the compact overview: the whole flow on one screen.
 // workerLines names each live worker that holds a ticket on this board: the
 // name of its working tree (never the path), the ticket handle, the lane the
 // board has the ticket in, and the model when the session names one.
@@ -268,6 +267,7 @@ func (m *Model) workerLines() []string {
 	return out
 }
 
+// renderPipeline is the compact overview: the whole flow on one screen.
 func (m *Model) renderPipeline() string {
 	var b strings.Builder
 
