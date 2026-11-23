@@ -57,3 +57,30 @@ func (l *Lane) OnPath(t *ticket.Ticket) bool {
 	}
 	return l.RequiresOption == "" || t.OptionSet(l.RequiresOption)
 }
+
+// UnchosenAhead lists the optional lanes ahead of this ticket that its Options
+// leave unticked, in board order — the steps Next walks past without saying
+// so. A driver that reads only next_lane never learns a plan step was there to
+// choose; this names them while ticking the option can still put them on the
+// path. Empty where Next has no answer because the ticket is parked, waiting on
+// a question, finished or in an unknown lane, and nothing past a terminal lane.
+func (s *Set) UnchosenAhead(t *ticket.Ticket) []*Lane {
+	from := s.Index(t.Status)
+	if from < 0 {
+		return nil
+	}
+	if cur, ok := s.Get(t.Status); ok &&
+		(cur.Terminal || cur.RequiresBlockedReason || cur.RequiresQuestion) {
+		return nil
+	}
+	var out []*Lane
+	for _, l := range s.Lanes[from+1:] {
+		if l.Terminal {
+			break
+		}
+		if l.RequiresOption != "" && !t.OptionSet(l.RequiresOption) {
+			out = append(out, l)
+		}
+	}
+	return out
+}

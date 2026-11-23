@@ -314,6 +314,9 @@ func laneSection(facts []LaneFact) string {
 		"has answered. The next lane is `next_lane` in `jaira show <id> --json`: it\n" +
 		"passes a lane that only takes a question by, so a ticket with nothing to\n" +
 		"decide goes on to the model review and reaches a person once, at the end.\n" +
+		"It also walks past an optional lane whose option the ticket leaves unticked;\n" +
+		"`unchosen_lanes` beside it names each one and the `jaira dod <id> --option <name>`\n" +
+		"that puts it on the path.\n" +
 		"Told an agent should work it, hand it to a subagent that babysits the ticket\n" +
 		"through the same route.")
 	return b.String()

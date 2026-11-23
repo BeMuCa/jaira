@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/lane"
@@ -152,6 +153,46 @@ func TestTicketJSONNamesTheNextLane(t *testing.T) {
 		tk := &ticket.Ticket{ID: "01KZTT3XZ2YQBX93TTSR7BVRCT", Title: "t", Status: c.status}
 		if got := ticketJSON(tk, lanes)["next_lane"]; got != c.want {
 			t.Errorf("from %s: next_lane = %v, want %q", c.status, got, c.want)
+		}
+	}
+}
+
+// next_lane walks past an unticked optional lane in silence; unchosen_lanes
+// names it and the command that puts it back on the path.
+func TestTicketJSONNamesTheUnchosenOptionalLanes(t *testing.T) {
+	lanes, err := lane.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := "01KZTT3XZ2YQBX93TTSR7BVRCT"
+	planning := []ticket.DoDItem{{Text: "planning", State: ticket.StateDone}}
+	for _, c := range []struct {
+		name, status string
+		options      []ticket.DoDItem
+		want         []string
+	}{
+		{"backlog, nothing ticked", "backlog", nil, []string{"brainstorm", "pre-process"}},
+		{"todo, nothing ticked", "todo", nil, []string{"pre-process"}},
+		{"todo, planning ticked", "todo", planning, []string{}},
+		{"past the optional lanes", "in-progress", nil, []string{}},
+		{"done", "done", nil, []string{}},
+	} {
+		tk := &ticket.Ticket{ID: id, Title: "t", Status: c.status, Options: c.options}
+		got, ok := ticketJSON(tk, lanes)["unchosen_lanes"].([]map[string]string)
+		if !ok {
+			t.Fatalf("%s: unchosen_lanes missing or wrong type", c.name)
+		}
+		var ids []string
+		for _, s := range got {
+			ids = append(ids, s["lane"])
+		}
+		if strings.Join(ids, ",") != strings.Join(c.want, ",") {
+			t.Errorf("%s: unchosen_lanes = %v, want %v", c.name, ids, c.want)
+		}
+		for _, s := range got {
+			if want := "jaira dod " + ticket.Handle(id) + " --option " + s["option"]; s["enable"] != want {
+				t.Errorf("%s: enable = %q, want %q", c.name, s["enable"], want)
+			}
 		}
 	}
 }
