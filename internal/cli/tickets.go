@@ -221,7 +221,9 @@ already know it is yours; --assignee wins over it.
 --milestone <name> puts the new ticket into a milestone in the same call, as
 'jaira milestone add' would. The milestone must exist already: a name no
 milestone carries, or one two carry, refuses the create (exit 3) and nothing is
-written. 'jaira milestone ls' lists them.`,
+written. 'jaira milestone ls' lists them. A milestone renamed or filed between
+that check and the write leaves the ticket created and in no milestone, with a
+warning that names the 'jaira milestone add' to run.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -292,7 +294,9 @@ written. 'jaira milestone ls' lists them.`,
 			// written. Creating the milestone from here is not offered: a
 			// typo would start a second round of work.
 			msKey := ""
-			if strings.TrimSpace(msArg) != "" {
+			// Changed, not non-empty: --milestone "$M" with M unset must
+			// refuse, not file the ticket into no milestone without a word.
+			if cmd.Flags().Changed("milestone") {
 				if err := migrateMilestones(s); err != nil {
 					return err
 				}
@@ -417,13 +421,18 @@ written. 'jaira milestone ls' lists them.`,
 			onRefOnly, why := fileOnRefOnly(t)
 			firePlugins("create", s, t, "", lanes)
 			var ms *milestone.Milestone
+			msErr := ""
 			if msKey != "" {
 				if ms, _, err = editMilestone(s, msKey, []string{t.ID}, true); err != nil {
-					// Only a milestone that went away between the check and
-					// now gets here; the ticket stands, set up in full, and the
-					// reader must know it does.
-					return fmt.Errorf("created %s, but it is in no milestone: %w — 'jaira milestone add %s %s' puts it in",
-						ticket.Handle(t.ID), createMilestoneRefusal(err), msKey, ticket.Handle(t.ID))
+					// Only a milestone renamed, filed or removed between the
+					// check and now gets here. The ticket is written and
+					// stands, so this is a warning and the create succeeds:
+					// an exit code that read as a refusal would make a retry
+					// file the ticket twice.
+					msErr = err.Error()
+					warnRef(map[string]any{"ticket": t.ID, "milestone": msKey, "error": msErr},
+						"jaira: warning: %s was created but is in no milestone: %s — 'jaira milestone add %s %s' puts it in",
+						ticket.Handle(t.ID), msErr, msKey, ticket.Handle(t.ID))
 				}
 			}
 			targetLane, _ := lanes.Get(target)
@@ -433,6 +442,9 @@ written. 'jaira milestone ls' lists them.`,
 				payload["on-ref-only"] = onRefOnly
 				if ms != nil {
 					payload["milestone"] = milestoneLabel(s.Root, ms)
+				}
+				if msErr != "" {
+					payload["milestone_error"] = msErr
 				}
 				if fromBranch != "" {
 					payload["follows_from_branch"] = fromBranch

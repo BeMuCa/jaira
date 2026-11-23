@@ -1076,7 +1076,8 @@ func TestFetchWarnsOnTwinnedMilestoneNames(t *testing.T) {
 
 // 'jaira create --milestone' is 'milestone add' in the same call: the ticket
 // lands in the file, and a name the board cannot write to — nobody carries it,
-// two carry it, it is filed — refuses the create with exit 3 and no ticket.
+// two carry it, it is filed — refuses the create with exit 3 and no ticket; a
+// blank one with exit 2.
 func TestCreateWithMilestonePutsTheTicketInOrRefusesWholly(t *testing.T) {
 	dir := emptyStore(t)
 	if out, err := runCLI(t, dir, "milestone", "create", "round-one"); err != nil {
@@ -1120,11 +1121,16 @@ func TestCreateWithMilestonePutsTheTicketInOrRefusesWholly(t *testing.T) {
 		{"no-such", "jaira milestone ls"},
 		{"dup", "dup-ZZZZZ9"},
 		{"gone", milestone.StatusFiled},
+		{"  ", ""},
 	} {
 		title := "refused " + tc.name
 		_, err := runCLI(t, dir, "create", title, "--milestone", tc.name)
-		if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), tc.says) {
-			t.Errorf("--milestone %s: want exit 3 saying %q, got %v", tc.name, tc.says, err)
+		want := ExitValidation
+		if strings.TrimSpace(tc.name) == "" {
+			want = ExitUsage // a blank name is a malformed one, as for 'milestone add'
+		}
+		if exitCode(err) != want || !strings.Contains(errText(err), tc.says) {
+			t.Errorf("--milestone %q: want exit %d saying %q, got %v", tc.name, want, tc.says, err)
 		}
 		s, _ := ticket.At(dir)
 		all, _ := s.List()
