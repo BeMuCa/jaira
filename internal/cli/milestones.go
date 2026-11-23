@@ -520,11 +520,20 @@ func editMilestone(s *ticket.Store, name string, ids []string, add bool) (*miles
 // --milestone' gives it: the same words, but a name nobody carries refuses the
 // create with exit 3, as a name two carry does, rather than add's 5.
 func createMilestoneRefusal(err error) error {
-	var ce *codedError
-	if errors.As(err, &ce) && ce.reason == "no_such_milestone" {
+	if ce := noSuchMilestone(err); ce != nil {
 		return &codedError{code: ExitValidation, reason: ce.reason, message: ce.message}
 	}
 	return err
+}
+
+// noSuchMilestone is editRefusal's answer for a name no milestone carries, or
+// nil when err is another refusal.
+func noSuchMilestone(err error) *codedError {
+	var ce *codedError
+	if errors.As(err, &ce) && ce.reason == "no_such_milestone" {
+		return ce
+	}
+	return nil
 }
 
 func newMilestoneLsCmd() *cobra.Command {

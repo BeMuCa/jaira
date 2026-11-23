@@ -2,7 +2,6 @@ package cli
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -435,8 +434,7 @@ warning that says so.`,
 					// case is worded here; its cause stays in the JSON.
 					msErr = err.Error()
 					cause := msErr
-					var ce *codedError
-					if errors.As(err, &ce) && ce.reason == "no_such_milestone" {
+					if noSuchMilestone(err) != nil {
 						cause = fmt.Sprintf("%q was renamed or removed meanwhile", msKey)
 					}
 					warnRef(map[string]any{"ticket": t.ID, "milestone": msKey, "error": msErr},

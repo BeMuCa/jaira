@@ -1,7 +1,7 @@
 ---
 id: 01M5ZJ5128A90Z67PZ2YHPFD7D
 title: jaira create --milestone legt das Ticket gleich in einen Milestone
-status: critique
+status: testing
 ready: true
 creator: BeMuCa
 goal: "jaira create nimmt --milestone <name> an und traegt das neue Ticket in die Milestone-Datei ein, wie jaira milestone add es taete; ein unbekannter Name wird mit Exit 3 abgelehnt und nennt jaira milestone ls."
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:10Z
-updated-at: 2026-11-23T01:21:45Z
+updated-at: 2026-11-23T01:22:13Z
 assignee: BeMuCa
 updated-by: BeMuCa
 claimed-by: worker-hpfd7d
@@ -25,8 +25,8 @@ claimed-at: 2026-11-23T01:10:10Z
 outcome-what: "jaira create takes --milestone <name>: the milestone is checked through the milestone-add write (editMilestone, extracted from editMembers) before the ticket exists, and the new ticket is added through the same write after it; a name nobody carries refuses with exit 3 (re-coded from add's 5), ambiguous and filed names refuse as add does; create help, agent block (announce.go, CLAUDE.md, AGENTS.md) and a release note name it."
 outcome-why: Filing a ticket into a milestone took a second call and remembering the new id (feedback L321/L330/O20).
 outcome-resolves: HPFD7D
-review-summary: "none — round 2 (a7310e36b) changes only the post-create failure to a warning via the existing warnRef (internal/cli/refs.go), the shape warnIfRecordOnly already uses for a write that succeeded with a side step missing, and checks the flag by Changed; standing on the round-2 note for why a warning and not a distinct exit code."
-review-gaps: "none removed. Round 2: msErr is read twice (warning and JSON payload); createMilestoneRefusal now has one caller (the pre-check) and stays a named helper because it carries the reason for the exit-3 re-code; nothing orphaned by the fix."
+review-summary: "none — round 3 (1dc56e4c7) only rewords the post-create warning; the shape from rounds 1-2 stands (see the critique summaries before). The repeated reason check is optimize's to fold."
+review-gaps: "Folded the reason check repeated in create's warning and createMilestoneRefusal into noSuchMilestone (internal/cli/milestones.go), dropping the errors import it had added to tickets.go. Nothing else removed: editMilestone has three callers, msErr two readers."
 test-verdict: "fail: gates gofmt/vet/build green (go test not run, house rule); round-2 fix exercised (40 creates vs rename loop: every non-zero exit wrote nothing); hunt found the warning's remedy names the vanished name"
 hunt-verdict: "fail: 1 change finding (not a blocker): the warning's 'jaira milestone add <typed name>' cannot work on this path"
 round: 3
