@@ -1,0 +1,2 @@
+- A lane file may say `agents: <n>` (a whole number from 1 to 9, default 1) to run its prompt with n agents at once; never put it on a lane whose `output-produces` names `outcome-what` or `plan`, because jaira now refuses such a lane when it loads.
+- Read `agents` from `jaira show <id> --for-lane <lane> --json` and from `jaira lanes show <lane> --json`; the text output names it only when it is above 1, and then the agent starts that many agents on the prompt and writes one result and one verdict.

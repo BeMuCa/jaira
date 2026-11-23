@@ -1520,7 +1520,7 @@ func newLanesShowCmd() *cobra.Command {
 					"input_requires": l.InputRequires, "output_produces": l.OutputProduces,
 					"source": src, "prompt": l.Prompt, "creator": l.Creator,
 					"after": l.After, "description": l.Description, "overrides": l.Overrides,
-					"rejects_to": l.RejectsTo, "max_rounds": l.MaxRounds, "holds": l.Holds,
+					"rejects_to": l.RejectsTo, "max_rounds": l.MaxRounds, "agents": l.Agents, "holds": l.Holds,
 					"context": l.Context, "context_implied": l.ContextImplied, "context_invalid": l.ContextInvalid,
 					"human_exit": l.RequiresHumanExit,
 				})
@@ -1540,6 +1540,9 @@ func newLanesShowCmd() *cobra.Command {
 			// Anchor, above, and never this number.
 			fmt.Fprintf(w, "Merge rank:  %d\n", l.Precedence)
 			fmt.Fprintf(w, "Tier:        %s\n", dash(l.ModelTier))
+			if l.Agents > 1 {
+				fmt.Fprintf(w, "Agents:      %d in parallel, unite their findings into one result\n", l.Agents)
+			}
 			if l.ContextImplied {
 				fmt.Fprintf(w, "Context:     fresh — %s\n", impliedContextNote)
 			} else if l.ContextInvalid != "" {

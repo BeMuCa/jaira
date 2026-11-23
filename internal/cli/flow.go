@@ -720,6 +720,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			"ticket_id":  t.ID,
 			"lane":       l.ID,
 			"model_tier": l.ModelTier,
+			"agents":     l.Agents,
 			// mode sits beside model_tier rather than inside input, because
 			// this half of the payload says HOW the lane is to be run and
 			// input says what with. Routing it through a lane's
@@ -813,6 +814,10 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	}
 	if left, limited := l.RoundsLeft(t); limited {
 		fmt.Fprintf(w, "max-rounds %d: %d send-back(s) left from this lane before the teamlead decides, or a person\n", l.MaxRounds, left)
+	}
+	// Only above 1: a lane that says nothing runs one agent, as it always did.
+	if l.Agents > 1 {
+		fmt.Fprintf(w, "agents: %d — start %d agents on this prompt, then unite their findings into one result and one verdict\n", l.Agents, l.Agents)
 	}
 	fmt.Fprintln(w)
 	if l.Prompt != "" {

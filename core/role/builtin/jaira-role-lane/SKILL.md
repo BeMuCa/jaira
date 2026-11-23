@@ -340,6 +340,16 @@ So write it as the last line in your pane, with only the status line (see
 dispatcher reads your pane when its wait comes back without the lane having
 moved.
 
+## A lane with several agents
+
+When the lane you were handed says `agents: N` above 1, its prompt is run by N
+agents, not one. Give each the same bounded input. Run `free -h` before each start;
+under 2 GiB available, run them one after another, and never more than 4 at once.
+When they are all done, unite the findings: check each against the code, drop the
+duplicates and the wrong ones, and write ONE result and ONE verdict to the ticket,
+not one per agent. Do not count votes; a finding only one agent made stands when
+the code shows it.
+
 ## Boundaries
 
 - **This lane only.** A problem you spot outside it is a `jaira note` or a new
