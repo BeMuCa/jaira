@@ -68,11 +68,13 @@ func Load(s *ticket.Store) ([]Session, error) {
 	return out, nil
 }
 
-// Worker is a session together with the working tree whose sessions directory
-// holds it.
+// Worker is a session together with the working tree that holds it, and the
+// board directory whose sessions directory holds it. The two differ only for a
+// board in a subdirectory of its tree.
 type Worker struct {
 	Session
-	Tree string
+	Tree string // top of the working tree
+	Root string // the board directory the session was read from
 }
 
 // LoadAll reads the sessions of s's own working tree and of every tree in trees,
@@ -80,15 +82,15 @@ type Worker struct {
 // once even when its tree is named twice, and a tree that cannot be read is
 // skipped, so a board never fails for want of a worker's state.
 func LoadAll(s *ticket.Store, trees []string) []Worker {
-	sub := subdirOf(s.Root, trees)
-	roots := []string{s.Root}
-	for _, top := range trees {
-		roots = append(roots, filepath.Join(top, sub))
+	top, sub := splitTree(s.Root, trees)
+	boards := []Worker{{Tree: top, Root: s.Root}}
+	for _, t := range trees {
+		boards = append(boards, Worker{Tree: t, Root: filepath.Join(t, sub)})
 	}
 	seen := map[string]bool{}
 	var out []Worker
-	for _, tree := range roots {
-		st, err := ticket.At(tree)
+	for _, b := range boards {
+		st, err := ticket.At(b.Root)
 		if err != nil {
 			continue
 		}
@@ -98,31 +100,31 @@ func LoadAll(s *ticket.Store, trees []string) []Worker {
 				continue
 			}
 			seen[x.ID] = true
-			out = append(out, Worker{Session: x, Tree: tree})
+			out = append(out, Worker{Session: x, Tree: b.Tree, Root: b.Root})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt > out[j].UpdatedAt })
 	return out
 }
 
-// subdirOf is where root sits inside the working tree that holds it, as a path
-// relative to that tree's top. It is "." when root is a tree's top or when no
-// tree in trees holds it.
-func subdirOf(root string, trees []string) string {
-	top := ""
+// splitTree names the working tree that holds root, the longest of trees that
+// is root or one of its parents, and root's place inside it as a path relative
+// to that tree's top. Without such a tree, root is its own tree, at ".".
+func splitTree(root string, trees []string) (top, sub string) {
+	found := ""
 	for _, t := range trees {
-		if (root == t || strings.HasPrefix(root, t+string(filepath.Separator))) && len(t) > len(top) {
-			top = t
+		if (root == t || strings.HasPrefix(root, t+string(filepath.Separator))) && len(t) > len(found) {
+			found = t
 		}
 	}
-	if top == "" {
-		return "."
+	if found == "" {
+		return root, "."
 	}
-	rel, err := filepath.Rel(top, root)
+	rel, err := filepath.Rel(found, root)
 	if err != nil {
-		return "."
+		return root, "."
 	}
-	return rel
+	return found, rel
 }
 
 // Stale reports whether a session has gone quiet.

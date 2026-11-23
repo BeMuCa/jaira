@@ -507,7 +507,7 @@ func (m *Model) reload() error {
 	m.workers = session.LoadAll(m.store, m.workingTrees())
 	m.sessions = nil
 	for _, w := range m.workers {
-		if w.Tree == m.store.Root {
+		if w.Root == m.store.Root {
 			m.sessions = append(m.sessions, w.Session)
 		}
 	}

@@ -22,16 +22,16 @@ follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits:
   - 389d800b7 711ba0502
 created-at: 2026-11-23T22:43:44Z
-updated-at: 2026-11-23T23:15:13Z
+updated-at: 2026-11-23T23:16:06Z
 updated-by: BeMuCa
 claimed-by: worker-3adc5s
 claimed-at: 2026-11-23T23:08:09Z
 outcome-what: "The compact view counts and lists the workers of every git worktree of the repository; core/session.LoadAll reads each tree's sessions; gitrepo.Worktrees is the one worktree lister"
 outcome-why: "A worker in another worktree of the same repo was invisible on the board, so parallel workers could not be seen in one place"
 outcome-resolves: compact view blind to other worktrees; duplicate worktree lister in core/board
-review-summary: "none"
-round: 3
-back-from: testing
+review-summary: "core/session/session.go LoadAll: Worker.Tree is now the board directory filepath.Join(top, sub), not the working tree's top. For a board in a subdirectory the Workers list (internal/tui/pipeline.go workerLines, filepath.Base(w.Tree)) then shows 'sub' instead of the worktree's directory name, which the DoD asks for. Fix: keep Tree = the working tree top, and add a field Root = the board directory that was read; internal/tui/model.go reload must compare w.Root == m.store.Root where it now compares w.Tree; the sub test expects Tree == linked and Root == linked/sub."
+round: 4
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "removed: reload read the own tree's sessions twice (session.Load for m.sessions and again inside session.LoadAll); m.sessions is now the own-tree part of m.workers. Duplication: none; gitrepo.Worktrees is the only git worktree listing in core and internal; session.Load callers in internal/tui/home.go and internal/cli/session.go are other boards or CLI and stay. Dead code: none added or orphaned. Left: workerLines builds a ticket map on each render, a few entries, not worth a cache; LoadAll sorts by UpdatedAt for a stable Workers order, kept on purpose. Pre-existing and not touched: pipelineSteps agentOn loop is O(workers x tickets), small lists."
@@ -82,3 +82,5 @@ Reihenfolge: baut auf dem Zweig von R68J0X auf (beide aendern renderPipeline).
 - **2026-11-23 23:14 · BeMuCa** — optimize: reload now derives m.sessions from m.workers (one read of the own tree per tick, was two). Not covered by a dedicated test; the TUI pipeline tests and the session LoadAll tests pass.
 - **2026-11-23 23:15 · BeMuCa** — bughunt: change: blocker: core/session/session.go:84 - class: a board that sits in a subdirectory of its worktree (Discover walks up to the .jaira, so Root is that subdirectory) reads the other trees at their top, but their sessions are saved under the same subdirectory's stateKey, so a worker there is invisible; example: main/sub and linked/sub both have a board, a session saved in linked/sub, LoadAll(main/sub store, Worktrees(main)) returns 0 workers; ran: scratch test in core/session (TestScratchSubBoard, logged workers=0; file removed again)
 - **2026-11-23 23:15 · BeMuCa** — testing round 1: fail on one blocker (sub-directory boards). Sending back to in-progress with the finding; the fix needs a test for a subdirectory board first.
+- **2026-11-23 23:15 · BeMuCa** — in-progress: fixed the sub-board blocker (session.LoadAll reads each tree at the same subdirectory as the board; subdirOf). New test TestLoadAllFindsAWorkerOfABoardInASubdirectory was red before the fix.
+- **2026-11-23 23:16 · BeMuCa** — critique round 2: the sub-board fix is right, but it moved Worker.Tree from the worktree top to the board directory, so the Workers list shows 'sub' for a subdirectory board. Fix as in review-summary: Tree stays the top, Root carries the board directory.

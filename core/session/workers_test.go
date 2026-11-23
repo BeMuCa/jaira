@@ -116,7 +116,7 @@ func TestLoadAllFindsAWorkerOfABoardInASubdirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := LoadAll(mainStore, trees)
-	if len(got) != 1 || got[0].ID != "other-1" || got[0].Tree != filepath.Join(linked, "sub") {
-		t.Fatalf("LoadAll = %+v, want other-1 in %s", got, filepath.Join(linked, "sub"))
+	if len(got) != 1 || got[0].ID != "other-1" || got[0].Tree != linked || got[0].Root != filepath.Join(linked, "sub") {
+		t.Fatalf("LoadAll = %+v, want other-1 in tree %s, board %s", got, linked, filepath.Join(linked, "sub"))
 	}
 }
