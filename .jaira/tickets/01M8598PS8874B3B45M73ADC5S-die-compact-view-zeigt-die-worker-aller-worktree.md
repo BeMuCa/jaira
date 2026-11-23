@@ -22,18 +22,21 @@ follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits:
   - 389d800b7 711ba0502
 created-at: 2026-11-23T22:43:44Z
-updated-at: 2026-11-23T23:13:04Z
+updated-at: 2026-11-23T23:15:13Z
 updated-by: BeMuCa
 claimed-by: worker-3adc5s
 claimed-at: 2026-11-23T23:08:09Z
 outcome-what: "The compact view counts and lists the workers of every git worktree of the repository; core/session.LoadAll reads each tree's sessions; gitrepo.Worktrees is the one worktree lister"
 outcome-why: "A worker in another worktree of the same repo was invisible on the board, so parallel workers could not be seen in one place"
 outcome-resolves: compact view blind to other worktrees; duplicate worktree lister in core/board
-review-summary: "internal/tui/pipeline.go: the doc comment '// renderPipeline is the compact overview...' now sits above workerLines; move workerLines above it so renderPipeline keeps its comment. internal/tui/model.go workingTrees: the 'if err != nil { trees = nil }' branch is a no-op because gitrepo.Worktrees already returns nil on error; use 'trees, _ := gitrepo.Worktrees(...)' and keep the comment that says nil when git cannot say."
-round: 2
-back-from: critique
+review-summary: "none"
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "removed: reload read the own tree's sessions twice (session.Load for m.sessions and again inside session.LoadAll); m.sessions is now the own-tree part of m.workers. Duplication: none; gitrepo.Worktrees is the only git worktree listing in core and internal; session.Load callers in internal/tui/home.go and internal/cli/session.go are other boards or CLI and stay. Dead code: none added or orphaned. Left: workerLines builds a ticket map on each render, a few entries, not worth a cache; LoadAll sorts by UpdatedAt for a stable Workers order, kept on purpose. Pre-existing and not touched: pipelineSteps agentOn loop is O(workers x tickets), small lists."
+test-verdict: "fail: gates green (go build ./... no output; go vet clean on session, gitrepo, board, tui; go test -run TestLoadAll on core/session ok; StaleEntry|DropStaleEntry on core/board ok; TestPipeline|TestHelp on internal/tui ok). DoD 2 and 3 verified in the tree (workers_test.go tests and core/release/notes/3ADC5S.md present). DoD 4 and plan item 'seen by a person' left open for the person. Function: the main-checkout case works in tests; a board inside a subdirectory of its worktree sees no workers of other trees (bughunt change finding, blocker). Writes: LoadAll and Worktrees write nothing; TUI pipeline writes nothing; no two-writer test applies. Failure path: a tree that cannot be read is skipped (TestLoadAllWithoutGitKeepsOwnWorkers covers no-repo); exit codes of the tests 0. Not run: the TUI by hand, the full suite (per brief)."
+hunt-verdict: "fail: hunted by the testing lane itself (no background agent, per brief). 1 change finding, blocker: sub-directory boards see no workers of other trees (core/session/session.go:84). Modules read: core/session, core/gitrepo/worktrees.go, core/board/gitignore.go (StaleEntry), internal/tui model.go and pipeline.go (workers, workingTrees, workerLines) with their callers. Closing bughunt line to follow after the fix commit."
 ---
 
 # Die Compact View zeigt die Worker aller Worktrees eines Boards gebuendelt: Ticket, Lane, Worktree
@@ -75,3 +78,7 @@ Reihenfolge: baut auf dem Zweig von R68J0X auf (beide aendern renderPipeline).
 - **2026-11-23 23:10 · BeMuCa** — in-progress: core/session LoadAll and gitrepo.Worktrees committed. Session dir per tree is ticket.At(tree).SessionsDir(); no new Store method needed.
 - **2026-11-23 23:12 · BeMuCa** — in-progress: TUI commit done. Other m.sessions users keep OWN-tree only on purpose: session panel (view.go renderSessions, sessionPanelHeight), and refreshLiveBoards (board liveness). Only the compact view's count and the Workers list read m.workers. Help line shortened to keep TestHelpExplainsEveryCardMark green (longer text pushed the marks off the page).
 - **2026-11-23 23:13 · BeMuCa** — critique round 1: two findings (misplaced renderPipeline doc comment in pipeline.go; redundant nil branch in model.go workingTrees). Everything else read and accepted: LoadAll dedupe by session id, ticket.At(tree) as the per-tree store, gitrepo.Worktrees home, the 30 s cache, Workers list only for tickets on this board.
+- **2026-11-23 23:13 · BeMuCa** — critique round 1 findings fixed in one commit: doc comment order in pipeline.go, redundant err branch in model.go.
+- **2026-11-23 23:14 · BeMuCa** — optimize: reload now derives m.sessions from m.workers (one read of the own tree per tick, was two). Not covered by a dedicated test; the TUI pipeline tests and the session LoadAll tests pass.
+- **2026-11-23 23:15 · BeMuCa** — bughunt: change: blocker: core/session/session.go:84 - class: a board that sits in a subdirectory of its worktree (Discover walks up to the .jaira, so Root is that subdirectory) reads the other trees at their top, but their sessions are saved under the same subdirectory's stateKey, so a worker there is invisible; example: main/sub and linked/sub both have a board, a session saved in linked/sub, LoadAll(main/sub store, Worktrees(main)) returns 0 workers; ran: scratch test in core/session (TestScratchSubBoard, logged workers=0; file removed again)
+- **2026-11-23 23:15 · BeMuCa** — testing round 1: fail on one blocker (sub-directory boards). Sending back to in-progress with the finding; the fix needs a test for a subdirectory board first.

@@ -83,3 +83,40 @@ func TestLoadAllWithoutGitKeepsOwnWorkers(t *testing.T) {
 		t.Fatalf("LoadAll = %+v, want own-1 in %s", got, dir)
 	}
 }
+
+// A board that sits in a subdirectory of its working tree keeps its sessions
+// under that subdirectory, so the same subdirectory of another tree holds that
+// tree's copy of the board.
+func TestLoadAllFindsAWorkerOfABoardInASubdirectory(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	main := t.TempDir()
+	gitIn(t, main, "init", "-q")
+	gitIn(t, main, "commit", "-q", "--allow-empty", "-m", "init")
+	linked := filepath.Join(t.TempDir(), "jAIra-3adc5s")
+	gitIn(t, main, "worktree", "add", "-q", "-b", "feat/3adc5s", linked)
+	for _, d := range []string{main, linked} {
+		if err := os.MkdirAll(filepath.Join(d, "sub"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mainStore, err := ticket.At(filepath.Join(main, "sub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	linkedStore, err := ticket.At(filepath.Join(linked, "sub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(linkedStore, Session{ID: "other-1", TicketID: "01M8598PS8874B3B45M73ADC5S", UpdatedAt: "2026-11-24T10:05:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	trees, err := gitrepo.Worktrees(main)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := LoadAll(mainStore, trees)
+	if len(got) != 1 || got[0].ID != "other-1" || got[0].Tree != filepath.Join(linked, "sub") {
+		t.Fatalf("LoadAll = %+v, want other-1 in %s", got, filepath.Join(linked, "sub"))
+	}
+}

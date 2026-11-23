@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -79,9 +80,14 @@ type Worker struct {
 // once even when its tree is named twice, and a tree that cannot be read is
 // skipped, so a board never fails for want of a worker's state.
 func LoadAll(s *ticket.Store, trees []string) []Worker {
+	sub := subdirOf(s.Root, trees)
+	roots := []string{s.Root}
+	for _, top := range trees {
+		roots = append(roots, filepath.Join(top, sub))
+	}
 	seen := map[string]bool{}
 	var out []Worker
-	for _, tree := range append([]string{s.Root}, trees...) {
+	for _, tree := range roots {
 		st, err := ticket.At(tree)
 		if err != nil {
 			continue
@@ -97,6 +103,26 @@ func LoadAll(s *ticket.Store, trees []string) []Worker {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt > out[j].UpdatedAt })
 	return out
+}
+
+// subdirOf is where root sits inside the working tree that holds it, as a path
+// relative to that tree's top. It is "." when root is a tree's top or when no
+// tree in trees holds it.
+func subdirOf(root string, trees []string) string {
+	top := ""
+	for _, t := range trees {
+		if (root == t || strings.HasPrefix(root, t+string(filepath.Separator))) && len(t) > len(top) {
+			top = t
+		}
+	}
+	if top == "" {
+		return "."
+	}
+	rel, err := filepath.Rel(top, root)
+	if err != nil {
+		return "."
+	}
+	return rel
 }
 
 // Stale reports whether a session has gone quiet.
