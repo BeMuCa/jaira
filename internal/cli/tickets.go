@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -223,7 +224,7 @@ already know it is yours; --assignee wins over it.
 milestone carries, or one two carry, refuses the create (exit 3) and nothing is
 written. 'jaira milestone ls' lists them. A milestone renamed or filed between
 that check and the write leaves the ticket created and in no milestone, with a
-warning that names the 'jaira milestone add' to run.`,
+warning that says so.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -424,15 +425,23 @@ warning that names the 'jaira milestone add' to run.`,
 			msErr := ""
 			if msKey != "" {
 				if ms, _, err = editMilestone(s, msKey, []string{t.ID}, true); err != nil {
-					// Only a milestone renamed, filed or removed between the
-					// check and now gets here. The ticket is written and
-					// stands, so this is a warning and the create succeeds:
-					// an exit code that read as a refusal would make a retry
-					// file the ticket twice.
+					// The ticket is written and stands, so this is a warning
+					// and the create succeeds: an exit code that read as a
+					// refusal would make a retry file the ticket twice.
+					// Mostly the milestone was renamed, filed or removed
+					// since the check. The name typed is then no longer the
+					// one to give 'milestone add', and the refusal's own
+					// advice (create it) would start a second one, so that
+					// case is worded here; its cause stays in the JSON.
 					msErr = err.Error()
+					cause := msErr
+					var ce *codedError
+					if errors.As(err, &ce) && ce.reason == "no_such_milestone" {
+						cause = fmt.Sprintf("%q was renamed or removed meanwhile", msKey)
+					}
 					warnRef(map[string]any{"ticket": t.ID, "milestone": msKey, "error": msErr},
-						"jaira: warning: %s was created but is in no milestone: %s — 'jaira milestone add %s %s' puts it in",
-						ticket.Handle(t.ID), msErr, msKey, ticket.Handle(t.ID))
+						"jaira: warning: %s was created but is in no milestone: %s — 'jaira milestone ls' shows where it went, 'jaira milestone add <name> %s' puts it in",
+						ticket.Handle(t.ID), cause, ticket.Handle(t.ID))
 				}
 			}
 			targetLane, _ := lanes.Get(target)

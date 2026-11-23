@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:10Z
-updated-at: 2026-11-23T01:18:21Z
+updated-at: 2026-11-23T01:21:45Z
 assignee: BeMuCa
 updated-by: BeMuCa
 claimed-by: worker-hpfd7d
@@ -25,14 +25,14 @@ claimed-at: 2026-11-23T01:10:10Z
 outcome-what: "jaira create takes --milestone <name>: the milestone is checked through the milestone-add write (editMilestone, extracted from editMembers) before the ticket exists, and the new ticket is added through the same write after it; a name nobody carries refuses with exit 3 (re-coded from add's 5), ambiguous and filed names refuse as add does; create help, agent block (announce.go, CLAUDE.md, AGENTS.md) and a release note name it."
 outcome-why: Filing a ticket into a milestone took a second call and remembering the new id (feedback L321/L330/O20).
 outcome-resolves: HPFD7D
-review-summary: "none — shape checked: one helper (editMilestone) extracted from editMembers and used by add/rm and create, no second write path; the pre-check is a no-op Edit so every refusal is add's own wording (standing on the first note for the exit-3 re-code, a deliberate deviation from add's 5 that the DoD demands); a repeated --milestone flag keeping only the last is accepted — the ticket asks for one milestone, a list would be speculative."
-review-gaps: "none removed. Duplication: the milestone write is the one extracted helper editMilestone (internal/cli/milestones.go), add/rm and create call it; no other place re-codes a codedError by reason, so createMilestoneRefusal stays local. Dead code: nothing orphaned — editMembers keeps its output, editRefusal its single caller. Fluff: msKey is used three times; createMilestoneRefusal has two callers. Cost: --milestone adds one no-op locked Edit before the create, the same migrate/catch-up add pays, only when the flag is given."
-test-verdict: "fail: gates gofmt/vet/build green (go test not run, house rule); DoD 1-4 verified in the tree and on a scratch board; 6 parallel creates --milestone all landed in r1; filed milestone refused exit 3, no ticket; but the hunt found two change findings"
-hunt-verdict: "fail: 2 change findings (1 blocker: post-create milestone failure exits 3 like a refusal; blank --milestone silently ignored)"
-round: 2
+review-summary: "none — round 2 (a7310e36b) changes only the post-create failure to a warning via the existing warnRef (internal/cli/refs.go), the shape warnIfRecordOnly already uses for a write that succeeded with a side step missing, and checks the flag by Changed; standing on the round-2 note for why a warning and not a distinct exit code."
+review-gaps: "none removed. Round 2: msErr is read twice (warning and JSON payload); createMilestoneRefusal now has one caller (the pre-check) and stays a named helper because it carries the reason for the exit-3 re-code; nothing orphaned by the fix."
+test-verdict: "fail: gates gofmt/vet/build green (go test not run, house rule); round-2 fix exercised (40 creates vs rename loop: every non-zero exit wrote nothing); hunt found the warning's remedy names the vanished name"
+hunt-verdict: "fail: 1 change finding (not a blocker): the warning's 'jaira milestone add <typed name>' cannot work on this path"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # jaira create --milestone legt das Ticket gleich in einen Milestone
@@ -65,3 +65,6 @@ back-count: 1
 - **2026-11-23 01:16 · BeMuCa** — bughunt: done at 2a27f8afd - 2 findings (2 change, 1 of them blocker; 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/board/announce.go core/release/notes/HPFD7D.md internal/cli/milestones.go internal/cli/milestones_test.go internal/cli/tickets.go
 - **2026-11-23 01:17 · BeMuCa** — Round 2 fix for both bughunt findings: (1) a milestone that goes away between check and add is now a stderr warning (warnRef, JSON: ticket/milestone/error) plus milestone_error in the --json payload, and create exits 0 - the ticket is written, and a non-zero code would make a retry file it twice. Chosen over a distinct non-zero code because the create did succeed and a caller must not repeat it. (2) --milestone is checked when the flag is Changed, so a blank value goes through milestoneKey and refuses with exit 2 (bad_milestone), as 'milestone add ""' does, nothing written.
 - **2026-11-23 01:18 · BeMuCa** — Round 2 verified on a scratch board: 40 creates --milestone m against 100 rename m<->n loops: 35 exit 0 (35 ticket files), 5 exit 3 with no file, 6 of the 35 warned 'was created but is in no milestone' (29 in milestone) - every non-zero exit wrote nothing. Blank --milestone '  ' and '' exit 2, no file.
+- **2026-11-23 01:20 · BeMuCa** — bughunt: change: internal/cli/tickets.go:433 (help text :224) - class: the remedy in the 'created but is in no milestone' warning names the milestone by the name the user typed, which by construction no longer resolves in every case that reaches this path (renamed, filed, removed), so the command it tells you to run always fails; example: create --milestone r1 while r1 is renamed to r3 -> warning says run 'jaira milestone add r1 <id>' -> that exits 5 and its own message then suggests 'jaira milestone create r1', which starts a second milestone under the old name (what the comment at tickets.go:291-295 says create must not invite); not a blocker - the ticket stands, exit 0 is consistent and milestone_error is set; ran: 40 creates against a rename loop on a scratch board (29 in milestone, 6 exit 0 + milestone_error + stderr warning, 5 exit 3 with no ticket - all consistent), then 'milestone rename r1 r3; milestone add r1 <id>' (exit 5)
+- **2026-11-23 01:20 · BeMuCa** — bughunt: done at a7310e36b - 1 finding (1 change, not a blocker; 0 pre-existing) in 2 modules, follow-up hunt since 2a27f8afd (diff of internal/cli/tickets.go and internal/cli/milestones_test.go, with editMilestone/editRefusal/milestone.Edit/saveAll/warnRef followed); concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/board/announce.go core/release/notes/HPFD7D.md internal/cli/milestones.go internal/cli/milestones_test.go internal/cli/tickets.go
+- **2026-11-23 01:21 · BeMuCa** — Round 3 fix for the round-2 hunt finding: the warning no longer tells the reader to 'milestone add' the vanished name, nor repeats the refusal's 'milestone create <name>' advice: for no_such_milestone it says '"m" was renamed or removed meanwhile', otherwise it quotes the refusal (filed, ambiguous after a rename); then 'jaira milestone ls' and 'jaira milestone add <name> <id>'. The full refusal stays in the JSON warning and milestone_error. Verified: 40 creates vs rename loop, 17 warnings, all in the new wording. The round-2 hunt notes were written locally only (ref said HPFD7D was written first by the worker); they ride in this commit's ticket file.
