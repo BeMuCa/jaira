@@ -503,10 +503,14 @@ func (m *Model) reload() error {
 		}
 	}
 	m.loadLogbook()
-	if sess, err := session.Load(m.store); err == nil {
-		m.sessions = sess
-	}
+	// Own sessions are read once, as the own-tree part of the workers.
 	m.workers = session.LoadAll(m.store, m.workingTrees())
+	m.sessions = nil
+	for _, w := range m.workers {
+		if w.Tree == m.store.Root {
+			m.sessions = append(m.sessions, w.Session)
+		}
+	}
 	m.refMarks()
 	m.refreshLiveClaims()
 	m.rebuild()
