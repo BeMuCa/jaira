@@ -46,6 +46,15 @@ func laneWho(l *lane.Lane) string {
 	return ""
 }
 
+// loopLimit is a loop's max-rounds as the compact view writes it, "×3", or ""
+// when the lane sets no limit.
+func loopLimit(s pipelineStep) string {
+	if s.loopMax > 0 {
+		return fmt.Sprintf("×%d", s.loopMax)
+	}
+	return ""
+}
+
 // loopTargetIndex is the step a focused loop lane sends work back to, or -1 when
 // the focused step is no loop or its target is not on the board.
 func loopTargetIndex(steps []pipelineStep, focus int) int {
@@ -156,21 +165,25 @@ func renderStep(s pipelineStep, focused, target bool) string {
 	if tail != "" {
 		body += "  " + tail
 	}
-	// The third line says who runs the lane and, for a loop, its limit. Both
-	// fit the box together ("strong ↺ ×3"), so a cell is the same height as it
-	// was before loops were drawn.
-	var who []string
-	if s.who != "" {
-		who = append(who, s.who)
-	}
+	// The third line says who runs the lane and, for a loop, its limit. The
+	// limit is kept whole and the tier gives way first, so a cell is the same
+	// height as before loops were drawn and "×12" is never cut to "×…".
+	mark := ""
 	if len(s.loopTo) > 0 {
-		mark := "↺"
-		if s.loopMax > 0 {
-			mark += fmt.Sprintf(" ×%d", s.loopMax)
+		mark = "↺"
+		if l := loopLimit(s); l != "" {
+			mark += " " + l
 		}
-		who = append(who, mark)
 	}
-	body += "\n" + styMeta.Render(truncate(strings.Join(who, " "), inner-2))
+	room := inner - 2
+	if mark != "" {
+		room -= lipgloss.Width(mark) + 1
+	}
+	who := truncate(s.who, room)
+	if who != "" && mark != "" {
+		who += " "
+	}
+	body += "\n" + styMeta.Render(who+mark)
 	return box.Render(body)
 }
 
@@ -307,8 +320,8 @@ func (m *Model) renderPipeline() string {
 			continue
 		}
 		item := "↺ " + s.name + " → " + strings.Join(s.loopTo, ", ")
-		if s.loopMax > 0 {
-			item += fmt.Sprintf(" ×%d", s.loopMax)
+		if l := loopLimit(s); l != "" {
+			item += " " + l
 		}
 		loops = append(loops, item)
 	}

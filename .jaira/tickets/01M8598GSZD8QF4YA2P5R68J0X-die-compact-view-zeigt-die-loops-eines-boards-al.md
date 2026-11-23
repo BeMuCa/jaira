@@ -22,13 +22,18 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-11-23T22:43:38Z
-updated-at: 2026-11-23T22:52:06Z
+updated-at: 2026-11-23T22:53:17Z
 updated-by: BeMuCa
 claimed-by: worker-r68j0x
 claimed-at: 2026-11-23T22:44:53Z
 outcome-what: "The compact view (v) shows who runs each lane (tier, or Person) on the box's third line, marks each loop with its max-rounds, lists every loop in a legend under the graph, and, when a loop lane is focused, draws its target with a double border and names the loop in a line under the graph. Display only: no lane file is written."
 outcome-why: "Lane files were the only place to see who runs a lane and where a send-back goes; Berk wants that in the graph (WFHPZT part 1). Checked: concurrency (none: render reads in-memory lanes and tickets); error paths (a rejects-to naming a missing lane is still named, highlights nothing); unusual input (empty model-tier, loop without max-rounds, lane name longer than the box, widths 40 to 200): all covered by tests in pipeline_test.go; permissions (none: display only)."
 outcome-resolves: "Berk cannot read a lane's runner or its loop limit off the compact view; he had to open the lane file."
+review-summary: "internal/tui/pipeline.go renderStep: the third line is cut to 11 columns, so max-rounds 12 shows as 'strong ↺ ×…' and the limit is lost; build the loop mark first and cut the tier, never the x-n. Also internal/tui/pipeline.go: the x-n text is built in renderStep and again in the legend; one helper for both."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Die Compact View zeigt die Loops eines Boards als Kanten mit ihrer Grenze und je Lane, wer sie laeuft
@@ -80,3 +85,5 @@ outcome-resolves: "Berk cannot read a lane's runner or its loop limit off the co
 
 ## Progress
 - **2026-11-23 22:46 · BeMuCa** — Design: 4-line box (name / dots+agents / who / loop mark). The graph has no room for a back edge drawn across the snake; loops are marked in the box, named in a legend line under the graph, and the focused loop highlights its target. Not shown: the goal's 'frischer Agent' word, since the DoD asks for tier and Person only and the 11-column box cannot hold 'strong fresh'. Lane ids longer than the box are truncated (no wrap).
+- **2026-11-23 22:52 · BeMuCa** — critique: (1) pipeline.go renderStep: the who line truncates the loop limit, max-rounds 12 renders 'strong ↺ ×…' (verified by rendering). Fix: keep the ×n whole, cut the tier first; add a test with max-rounds 12. (2) pipeline.go: the '×n' text is built in renderStep and again in the legend item; one helper (loopLimit) used by both.
+- **2026-11-23 22:53 · BeMuCa** — in-progress round 2: critique finding (1) fixed: the tier now gives way and the limit stays whole ('strong ↺ ×12' cut to 'stro… ↺ ×12'); test TestPipelineLoopLimitIsNeverCut. Finding (2) fixed: loopLimit() is the one place that writes ×n; the legend and the box use it.

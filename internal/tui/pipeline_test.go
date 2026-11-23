@@ -339,3 +339,16 @@ func TestPipelineLoopsFitEightyColumns(t *testing.T) {
 		}
 	}
 }
+
+// The tier gives way before the loop limit does: a max-rounds of 12 keeps its
+// number in the box.
+func TestPipelineLoopLimitIsNeverCut(t *testing.T) {
+	s := pipelineStep{id: "x", name: "Review", who: "strong", loopTo: []string{"in-progress"}, loopMax: 12}
+	out := stripANSI(renderStep(s, false, false))
+	if !strings.Contains(out, "↺ ×12") {
+		t.Errorf("the limit of 12 is cut in the box:\n%s", out)
+	}
+	if lipgloss.Height(renderStep(s, false, false)) != 5 {
+		t.Errorf("the box changed height with a two-digit limit")
+	}
+}
