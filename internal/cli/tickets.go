@@ -19,6 +19,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
+	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/release"
 	"github.com/BeMuCa/jaira/core/tag"
@@ -191,6 +192,7 @@ func newCreateCmd() *cobra.Command {
 		blockedBy, tags, related, dods                                               []string
 		ready                                                                        bool
 		mine                                                                         bool
+		msArg                                                                        string
 	)
 	cmd := &cobra.Command{
 		Use:   "create <title>",
@@ -214,7 +216,12 @@ after the first two.
 A new ticket belongs to nobody. Capturing and claiming are two acts, and the
 claim is what happens when someone pulls the ticket into work — moving an
 unassigned ticket assigns the mover. --mine is the opt-in for the case where you
-already know it is yours; --assignee wins over it.`,
+already know it is yours; --assignee wins over it.
+
+--milestone <name> puts the new ticket into a milestone in the same call, as
+'jaira milestone add' would. The milestone must exist already: a name no
+milestone carries, or one two carry, refuses the create (exit 3) and nothing is
+written. 'jaira milestone ls' lists them.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -278,6 +285,23 @@ already know it is yours; --assignee wins over it.`,
 					return err
 				}
 				relatedIDs = append(relatedIDs, full)
+			}
+			// The milestone is asked before the ticket exists, through the
+			// very write 'jaira milestone add' makes, so a name nobody
+			// carries — or two carry — refuses the create with nothing
+			// written. Creating the milestone from here is not offered: a
+			// typo would start a second round of work.
+			msKey := ""
+			if strings.TrimSpace(msArg) != "" {
+				if err := migrateMilestones(s); err != nil {
+					return err
+				}
+				if msKey, err = milestoneKey(msArg); err != nil {
+					return err
+				}
+				if _, _, err := editMilestone(s, msKey, nil, true); err != nil {
+					return createMilestoneRefusal(err)
+				}
 			}
 
 			now := time.Now()
@@ -392,11 +416,24 @@ already know it is yours; --assignee wins over it.`,
 			// fileOnRefOnly for why.
 			onRefOnly, why := fileOnRefOnly(t)
 			firePlugins("create", s, t, "", lanes)
+			var ms *milestone.Milestone
+			if msKey != "" {
+				if ms, _, err = editMilestone(s, msKey, []string{t.ID}, true); err != nil {
+					// Only a milestone that went away between the check and
+					// now gets here; the ticket stands, set up in full, and the
+					// reader must know it does.
+					return fmt.Errorf("created %s, but it is in no milestone: %w — 'jaira milestone add %s %s' puts it in",
+						ticket.Handle(t.ID), createMilestoneRefusal(err), msKey, ticket.Handle(t.ID))
+				}
+			}
 			targetLane, _ := lanes.Get(target)
 			skipped, emptyInputs := skippedByCreate(lanes, t, targetLane)
 			if g.jsonOut {
 				payload := ticketJSON(t, lanes)
 				payload["on-ref-only"] = onRefOnly
+				if ms != nil {
+					payload["milestone"] = milestoneLabel(s.Root, ms)
+				}
 				if fromBranch != "" {
 					payload["follows_from_branch"] = fromBranch
 				}
@@ -420,6 +457,9 @@ already know it is yours; --assignee wins over it.`,
 				fmt.Fprintln(cmd.OutOrStdout(), n)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Created %s  %s\n", ticket.Handle(t.ID), t.Title)
+			if ms != nil {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s added to %q\n", ticket.Handle(t.ID), milestoneLabel(s.Root, ms))
+			}
 			if fromBranch != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "Follows %s, from branch %s; --follows %s leaves it off\n",
 					ticket.Handle(followsID), fromBranch, followsNone)
@@ -486,6 +526,7 @@ already know it is yours; --assignee wins over it.`,
 	f.StringVar(&follows, "follows", "", "id of the ticket this one follows on from (default: the ticket the branch is named after; 'none' for no link)")
 	f.StringVar(&parent, "parent", "", "id of the ticket this one is a part of")
 	f.StringSliceVar(&related, "related", nil, "ticket ids this one merely has to do with")
+	f.StringVar(&msArg, "milestone", "", "milestone to put the ticket into, as 'jaira milestone add' would; it must exist — run 'jaira milestone ls' first")
 	f.BoolVar(&ready, "ready", false, "unused; readiness is derived from the gate")
 	_ = f.MarkHidden("ready")
 	return cmd

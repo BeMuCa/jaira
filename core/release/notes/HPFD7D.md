@@ -1,0 +1,1 @@
+- File a new ticket straight into a milestone with `jaira create <title> --milestone <name>` instead of a second `jaira milestone add` call; the milestone must already exist, and a name no milestone carries, two carry, or a filed one refuses the create with exit 3 and writes nothing.

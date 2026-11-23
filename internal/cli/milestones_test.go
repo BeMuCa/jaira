@@ -1073,3 +1073,65 @@ func TestFetchWarnsOnTwinnedMilestoneNames(t *testing.T) {
 		t.Errorf("fetch --json: stdout %s stderr %q", out, stderr)
 	}
 }
+
+// 'jaira create --milestone' is 'milestone add' in the same call: the ticket
+// lands in the file, and a name the board cannot write to — nobody carries it,
+// two carry it, it is filed — refuses the create with exit 3 and no ticket.
+func TestCreateWithMilestonePutsTheTicketInOrRefusesWholly(t *testing.T) {
+	dir := emptyStore(t)
+	if out, err := runCLI(t, dir, "milestone", "create", "round-one"); err != nil {
+		t.Fatalf("milestone create: %v\n%s", err, out)
+	}
+	out, err := runCLI(t, dir, "create", "into it", "--goal", "g", "--context", "c", "--dod", "d", "--milestone", "round-one")
+	if err != nil || !strings.Contains(out, `added to "round-one"`) {
+		t.Fatalf("create --milestone: %v\n%s", err, out)
+	}
+	h := firstTitledHandle(t, dir, "into it")
+	ms, err := milestone.Load(dir, "round-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := ms.Members(); len(m) != 1 || !strings.HasSuffix(m[0], h) {
+		t.Errorf("milestone holds %v, want %s", m, h)
+	}
+	if out, _ := runCLI(t, dir, "milestone", "ls"); !strings.Contains(out, "round-one") || !strings.Contains(out, "1") {
+		t.Errorf("ls does not count it:\n%s", out)
+	}
+
+	twin := filepath.Join(milestone.Dir(dir), "dup-ZZZZZ9.md")
+	if out, err := runCLI(t, dir, "milestone", "create", "dup"); err != nil {
+		t.Fatalf("milestone create: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(twin, []byte("---\ncolor: 99\ncreated-at: 2026-10-01T10:00:00Z\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, dir, "milestone", "create", "gone"); err != nil {
+		t.Fatalf("milestone create: %v\n%s", err, out)
+	}
+	gone, err := milestone.Load(dir, "gone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone.SetStatus(milestone.StatusFiled)
+	if err := gone.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, says string }{
+		{"no-such", "jaira milestone ls"},
+		{"dup", "dup-ZZZZZ9"},
+		{"gone", milestone.StatusFiled},
+	} {
+		title := "refused " + tc.name
+		_, err := runCLI(t, dir, "create", title, "--milestone", tc.name)
+		if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), tc.says) {
+			t.Errorf("--milestone %s: want exit 3 saying %q, got %v", tc.name, tc.says, err)
+		}
+		s, _ := ticket.At(dir)
+		all, _ := s.List()
+		for _, tk := range all {
+			if tk.Title == title {
+				t.Errorf("--milestone %s was refused but wrote %s", tc.name, tk.ID)
+			}
+		}
+	}
+}

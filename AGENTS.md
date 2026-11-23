@@ -41,7 +41,9 @@ Capturing and picking work:
   `<name>-<ID>` — a command that writes refuses a name two carry (exit 3) and
   names both forms, while `jaira list --milestone <name>` shows both.
   `jaira milestone create|set <name> --after <a,b>` places it on the Milestone
-  Roadmap, and `jaira milestone set <name> --no-roadmap` takes it off again
+  Roadmap, and `jaira milestone set <name> --no-roadmap` takes it off again.
+  `jaira create --milestone <name>` files a new ticket straight into one
+  that exists
 - `jaira epic ls` — the features this board is built out of, each with done X of Y
   (follow-ups counted); an epic is a description plus a ticket list on its own
   ref, not a ticket. `jaira epic show <name>` lists its tickets, `jaira epic add

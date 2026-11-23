@@ -74,7 +74,9 @@ const agentNote = "## Task tracking: jaira\n" +
 	"  `<name>-<ID>` — a command that writes refuses a name two carry (exit 3) and\n" +
 	"  names both forms, while `jaira list --milestone <name>` shows both.\n" +
 	"  `jaira milestone create|set <name> --after <a,b>` places it on the Milestone\n" +
-	"  Roadmap, and `jaira milestone set <name> --no-roadmap` takes it off again\n" +
+	"  Roadmap, and `jaira milestone set <name> --no-roadmap` takes it off again.\n" +
+	"  `jaira create --milestone <name>` files a new ticket straight into one\n" +
+	"  that exists\n" +
 	"- `jaira epic ls` — the features this board is built out of, each with done X of Y\n" +
 	"  (follow-ups counted); an epic is a description plus a ticket list on its own\n" +
 	"  ref, not a ticket. `jaira epic show <name>` lists its tickets, `jaira epic add\n" +

@@ -462,22 +462,8 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 		return err
 	}
 
-	var touched []string
-	ms, err := milestone.Edit(s.Root, s, refs, name, func(ms *milestone.Milestone) error {
-		for _, id := range ids {
-			changed := false
-			if add {
-				changed = ms.Add(id)
-			} else {
-				changed = ms.Remove(id)
-			}
-			if changed {
-				touched = append(touched, id)
-			}
-		}
-		return nil
-	})
-	if err := editRefusal(s, name, err, ", and then tickets can go in and out of it again"); err != nil {
+	ms, touched, err := editMilestone(s, name, ids, add)
+	if err != nil {
 		return err
 	}
 
@@ -501,6 +487,44 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 	}
 	fmt.Fprintf(w, "%s now holds %d ticket(s).\n", label, len(ms.Members()))
 	return nil
+}
+
+// editMilestone is the write of add and rm — and of 'jaira create
+// --milestone' — under the milestone lock, with every refusal worded the way
+// those commands word it. It returns the ids whose line moved. With no ids it
+// writes nothing and only answers whether the milestone could be written,
+// which is how create asks before it writes a ticket.
+func editMilestone(s *ticket.Store, name string, ids []string, add bool) (*milestone.Milestone, []string, error) {
+	var touched []string
+	ms, err := milestone.Edit(s.Root, s, refs, name, func(ms *milestone.Milestone) error {
+		for _, id := range ids {
+			changed := false
+			if add {
+				changed = ms.Add(id)
+			} else {
+				changed = ms.Remove(id)
+			}
+			if changed {
+				touched = append(touched, id)
+			}
+		}
+		return nil
+	})
+	if err := editRefusal(s, name, err, ", and then tickets can go in and out of it again"); err != nil {
+		return nil, nil, err
+	}
+	return ms, touched, nil
+}
+
+// createMilestoneRefusal is editMilestone's refusal as 'jaira create
+// --milestone' gives it: the same words, but a name nobody carries refuses the
+// create with exit 3, as a name two carry does, rather than add's 5.
+func createMilestoneRefusal(err error) error {
+	var ce *codedError
+	if errors.As(err, &ce) && ce.reason == "no_such_milestone" {
+		return &codedError{code: ExitValidation, reason: ce.reason, message: ce.message}
+	}
+	return err
 }
 
 func newMilestoneLsCmd() *cobra.Command {
