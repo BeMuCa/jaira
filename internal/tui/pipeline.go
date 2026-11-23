@@ -40,7 +40,7 @@ func laneWho(l *lane.Lane) string {
 	switch {
 	case l.Agentic:
 		return l.ModelTier
-	case l.RequiresHumanExit:
+	case l.RequiresHumanExit, l.RequiresQuestion:
 		return "Person"
 	}
 	return ""
@@ -55,18 +55,20 @@ func loopLimit(s pipelineStep) string {
 	return ""
 }
 
-// loopTargetIndex is the step a focused loop lane sends work back to, or -1 when
-// the focused step is no loop or its target is not on the board.
-func loopTargetIndex(steps []pipelineStep, focus int) int {
-	if focus < 0 || focus >= len(steps) || len(steps[focus].loopTo) == 0 {
-		return -1
+// loopTargets are the steps a focused loop lane sends work back to, in board
+// order. It is empty when the focused step is no loop or no target is on the
+// board.
+func loopTargets(steps []pipelineStep, focus int) []int {
+	if focus < 0 || focus >= len(steps) {
+		return nil
 	}
+	var out []int
 	for i, s := range steps {
 		if slices.Contains(steps[focus].loopTo, s.id) {
-			return i
+			out = append(out, i)
 		}
 	}
-	return -1
+	return out
 }
 
 func (m *Model) pipelineSteps() []pipelineStep {
@@ -258,7 +260,7 @@ func (m *Model) renderPipeline() string {
 	const cellW, arrowW = 15, 5
 	perRow := max(1, (m.width+arrowW)/(cellW+arrowW))
 
-	target := loopTargetIndex(steps, m.laneIdx)
+	targets := loopTargets(steps, m.laneIdx)
 
 	var rows []string
 	for start := 0; start < len(steps); start += perRow {
@@ -293,7 +295,7 @@ func (m *Model) renderPipeline() string {
 				}
 				parts = append(parts, lipgloss.NewStyle().MarginTop(1).Render(arrow))
 			}
-			parts = append(parts, renderStep(steps[i], i == m.laneIdx, i == target))
+			parts = append(parts, renderStep(steps[i], i == m.laneIdx, slices.Contains(targets, i)))
 		}
 		row := lipgloss.JoinHorizontal(lipgloss.Center, parts...)
 		rows = append(rows, row)
@@ -323,7 +325,8 @@ func (m *Model) renderPipeline() string {
 		if l := loopLimit(s); l != "" {
 			item += " " + l
 		}
-		loops = append(loops, item)
+		// A lane name is the board's own text and can be longer than the terminal.
+		loops = append(loops, truncate(item, m.width))
 	}
 	if len(loops) > 0 {
 		for _, l := range wrapHints(loops, max(1, m.width)) {
@@ -349,7 +352,8 @@ func (m *Model) renderPipeline() string {
 			if st.loopMax > 0 {
 				limit = fmt.Sprintf("at most %d in a row", st.loopMax)
 			}
-			b.WriteString(styMeta.Render(fmt.Sprintf("%s sends work back to %s, %s", st.name, strings.Join(st.loopTo, ", "), limit)) + "\n")
+			line := fmt.Sprintf("%s sends work back to %s, %s", st.name, strings.Join(st.loopTo, ", "), limit)
+			b.WriteString(styMeta.Render(truncate(line, m.width)) + "\n")
 		}
 	}
 

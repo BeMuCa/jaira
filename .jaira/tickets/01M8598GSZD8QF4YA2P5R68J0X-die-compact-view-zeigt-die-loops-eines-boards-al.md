@@ -1,7 +1,7 @@
 ---
 id: 01M8598GSZD8QF4YA2P5R68J0X
 title: "Die Compact View zeigt die Loops eines Boards als Kanten mit ihrer Grenze und je Lane, wer sie laeuft"
-status: critique
+status: in-progress
 ready: true
 creator: BeMuCa
 assignee: BeMuCa
@@ -22,18 +22,37 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-11-23T22:43:38Z
-updated-at: 2026-11-23T22:53:17Z
+updated-at: 2026-11-23T22:56:46Z
 updated-by: BeMuCa
 claimed-by: worker-r68j0x
 claimed-at: 2026-11-23T22:44:53Z
 outcome-what: "The compact view (v) shows who runs each lane (tier, or Person) on the box's third line, marks each loop with its max-rounds, lists every loop in a legend under the graph, and, when a loop lane is focused, draws its target with a double border and names the loop in a line under the graph. Display only: no lane file is written."
 outcome-why: "Lane files were the only place to see who runs a lane and where a send-back goes; Berk wants that in the graph (WFHPZT part 1). Checked: concurrency (none: render reads in-memory lanes and tickets); error paths (a rejects-to naming a missing lane is still named, highlights nothing); unusual input (empty model-tier, loop without max-rounds, lane name longer than the box, widths 40 to 200): all covered by tests in pipeline_test.go; permissions (none: display only)."
 outcome-resolves: "Berk cannot read a lane's runner or its loop limit off the compact view; he had to open the lane file."
-review-summary: "internal/tui/pipeline.go renderStep: the third line is cut to 11 columns, so max-rounds 12 shows as 'strong ↺ ×…' and the limit is lost; build the loop mark first and cut the tier, never the x-n. Also internal/tui/pipeline.go: the x-n text is built in renderStep and again in the legend; one helper for both."
-round: 2
-back-from: critique
+review-summary: "Each box of the compact view got a third line: the tier of an agentic lane or Person for a lane only a person leaves, and for a lane with rejects-to the mark ↺ with ×max-rounds. Under the graph a legend lists every loop with its target lanes and limit. Focusing a loop lane draws its target with a double border and adds a sentence naming the loop. Display only; nothing is written to lane files. Read by the teamlead session, which did not write the code."
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-gaps: |-
+  blocker: goal - the human lane (requires-question, a person answers there) shows nobody: laneWho in internal/tui/pipeline.go only knows RequiresHumanExit; show Person for RequiresQuestion too, with a test
+  note: wrong result with several targets - loopTargetIndex returns only the first rejects-to target, the sentence below names all; highlight every target (a set of indices) and test it
+  note: convention - core/release/notes/R68J0X.md is German; every other note is English and written as an instruction; rewrite the one line in English
+  note: overflow - a legend item or the sends-work-back sentence longer than the terminal is not cut; apply the truncation from the testing note and its test
+  note: known limit - the goal names a fresh-context lane as a fourth kind; the box has no room and no DoD item asks for it
+  note: known limit - boxes are one line taller, so 14 lanes at 80x24 overflow by more than before
+hunt-verdict: "pass: bughunt done at 588cbee9a, 0 change blocker, 1 change small edge (note, patch in scratchpad), 1 pre-existing (note)"
+test-verdict: "pass (targeted only, per brief): go build ./... ok, go vet ./internal/tui clean, go test -run 'TestPipeline|TestHelp' 25 PASS; whole suite and race NOT run by this worker; DoD 1-5 and 8-11 ticked with test proofs and rechecked; DoD 6-7 'seen by a person' left open; function: renders checked at 80x24 and 30 cols via fixtures, missing rejects-to target highlights nothing; change writes no files so no two-writer check"
+review-verdict: "send-back: the human lane shows nobody although a person answers there; three small edges ride along"
+review-round: 2
+review-verdict-gaps: |-
+  blocker: goal - the human lane (requires-question, a person answers there) shows nobody: laneWho in internal/tui/pipeline.go only knows RequiresHumanExit; show Person for RequiresQuestion too, with a test
+  note: wrong result with several targets - loopTargetIndex returns only the first rejects-to target, the sentence below names all; highlight every target (a set of indices) and test it
+  note: convention - core/release/notes/R68J0X.md is German; every other note is English and written as an instruction; rewrite the one line in English
+  note: overflow - a legend item or the sends-work-back sentence longer than the terminal is not cut; apply the truncation from the testing note and its test
+  note: known limit - the goal names a fresh-context lane as a fourth kind; the box has no room and no DoD item asks for it
+  note: known limit - boxes are one line taller, so 14 lanes at 80x24 overflow by more than before
+review-check: "1. cd /home/berk/git/.worktrees/jAIra-r68j0x && go build -o /tmp/jaira-r68j0x ./cmd/jaira  2. on a copy of a board with its remote removed run /tmp/jaira-r68j0x and press v  3. every box has a third line: strong or cheap on agent lanes, Person on HITL and Human Review  4. Critique, Optimize and Testing show ↺ ×3, and a line under the graph lists each loop with its target  5. move the focus onto Critique: the In Progress box gets a double border and a sentence says Critique sends work back to in-progress, at most 3 in a row  6. shrink the terminal to 80 columns: all boxes of a row stay the same height"
 ---
 
 # Die Compact View zeigt die Loops eines Boards als Kanten mit ihrer Grenze und je Lane, wer sie laeuft
@@ -87,3 +106,8 @@ back-count: 1
 - **2026-11-23 22:46 · BeMuCa** — Design: 4-line box (name / dots+agents / who / loop mark). The graph has no room for a back edge drawn across the snake; loops are marked in the box, named in a legend line under the graph, and the focused loop highlights its target. Not shown: the goal's 'frischer Agent' word, since the DoD asks for tier and Person only and the 11-column box cannot hold 'strong fresh'. Lane ids longer than the box are truncated (no wrap).
 - **2026-11-23 22:52 · BeMuCa** — critique: (1) pipeline.go renderStep: the who line truncates the loop limit, max-rounds 12 renders 'strong ↺ ×…' (verified by rendering). Fix: keep the ×n whole, cut the tier first; add a test with max-rounds 12. (2) pipeline.go: the '×n' text is built in renderStep and again in the legend item; one helper (loopLimit) used by both.
 - **2026-11-23 22:53 · BeMuCa** — in-progress round 2: critique finding (1) fixed: the tier now gives way and the limit stays whole ('strong ↺ ×12' cut to 'stro… ↺ ×12'); test TestPipelineLoopLimitIsNeverCut. Finding (2) fixed: loopLimit() is the one place that writes ×n; the legend and the box use it.
+- **2026-11-23 22:53 · BeMuCa** — critique pass 2: both findings of pass 1 are repaired in 588cbee9a (limit kept whole, loopLimit helper). Nothing else raised; the rest of the diff stands on pass 1, which found nothing more.
+- **2026-11-23 22:54 · BeMuCa** — bughunt: change: small edge, not a blocker. A long lane name (user text) pushes the loop legend line and the 'X sends work back to' line past the terminal width (30 cols: 54-col line). Class: any board text in the legend or the focus line. Fix ready as a patch at /tmp/claude-1000/-home-berk-git-jAIra/e0c6dbcb-3d6b-4b91-8984-f3059ad16422/scratchpad/r68j0x-overflow.patch (truncate legend items and the focus sentence to m.width, test TestPipelineLoopTextNeverOverflows). Not applied: the testing lane changes no code; a person or the next code round decides.
+- **2026-11-23 22:54 · BeMuCa** — bughunt: pre-existing: the focused step's title line (pipeline.go renderPipeline, 'styLaneTitle.Render(st.name)') is not cut to the width either; a long lane name makes it overflow. Not this change; the same class as the note above.
+- **2026-11-23 22:54 · BeMuCa** — bughunt: done at 588cbee9a (hunt by the testing agent itself, no background hunter started: brief forbids it; read pipeline.go as a reader; concurrency: none, render is pure; error paths: missing lane and empty tier handled; unusual input: widths 30-80 and long names checked).
+- **2026-11-23 22:56 · BeMuCa** — review: the human lane shows nobody although a person answers there (laneWho ignores RequiresQuestion). Along with it: highlight every rejects-to target, not only the first; release note in English as an instruction; cut the loop legend and the loop sentence to the terminal width.

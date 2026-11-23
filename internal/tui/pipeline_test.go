@@ -216,6 +216,42 @@ func TestPipelineStepsNameWhoRunsTheLane(t *testing.T) {
 	}
 }
 
+// A lane a person answers in is a lane a person runs, as much as one a person
+// leaves.
+func TestPipelineQuestionLaneShowsPerson(t *testing.T) {
+	m := pipelineModel(t, 130, 34)
+	h := pipelineLane(t, m, "human")
+	h.RequiresHumanExit = false
+	h.RequiresQuestion = true
+	for _, s := range m.pipelineSteps() {
+		if s.id == "human" && s.who != "Person" {
+			t.Errorf("human lane with requires-question: who = %q, want Person", s.who)
+		}
+	}
+}
+
+// A loop may name several lanes; every one of them is highlighted.
+func TestPipelineFocusedLoopHighlightsEveryTarget(t *testing.T) {
+	m := pipelineModel(t, 130, 34)
+	pipelineLane(t, m, "review").RejectsTo = []string{"in-progress", "todo"}
+	for i, l := range m.lanes.Lanes {
+		if l.ID == "review" {
+			m.laneIdx = i
+		}
+	}
+	steps := m.pipelineSteps()
+	var ids []string
+	for _, i := range loopTargets(steps, m.laneIdx) {
+		ids = append(ids, steps[i].id)
+	}
+	if strings.Join(ids, ",") != "todo,in-progress" {
+		t.Errorf("loop targets = %q, want todo,in-progress (board order)", ids)
+	}
+	if n := strings.Count(m.renderPipeline(), "╔"); n != 2 {
+		t.Errorf("%d boxes drawn as the loop target, want 2", n)
+	}
+}
+
 // A loop lane names its target and its limit. Without max-rounds there is no
 // number, only the arrow.
 func TestPipelineStepsCarryTheLoop(t *testing.T) {
@@ -266,9 +302,9 @@ func TestPipelineFocusedLoopHighlightsTarget(t *testing.T) {
 		}
 	}
 	steps := m.pipelineSteps()
-	target := loopTargetIndex(steps, m.laneIdx)
-	if target < 0 || steps[target].id != "in-progress" {
-		t.Fatalf("loop target index = %d, want the in-progress step", target)
+	targets := loopTargets(steps, m.laneIdx)
+	if len(targets) != 1 || steps[targets[0]].id != "in-progress" {
+		t.Fatalf("loop targets = %v, want the in-progress step", targets)
 	}
 	out := stripANSI(m.renderPipeline())
 	if !strings.Contains(out, "Review sends work back to in-progress, at most 3 in a row") {
@@ -276,8 +312,8 @@ func TestPipelineFocusedLoopHighlightsTarget(t *testing.T) {
 	}
 
 	m.laneIdx = 0 // backlog is no loop
-	if got := loopTargetIndex(m.pipelineSteps(), m.laneIdx); got != -1 {
-		t.Errorf("a non-loop focus highlights step %d", got)
+	if got := loopTargets(m.pipelineSteps(), m.laneIdx); len(got) != 0 {
+		t.Errorf("a non-loop focus highlights steps %v", got)
 	}
 }
 
@@ -319,8 +355,8 @@ func TestPipelineLoopToMissingLaneIsStillNamed(t *testing.T) {
 			m.laneIdx = i
 		}
 	}
-	if got := loopTargetIndex(m.pipelineSteps(), m.laneIdx); got != -1 {
-		t.Errorf("a loop to a missing lane highlights step %d", got)
+	if got := loopTargets(m.pipelineSteps(), m.laneIdx); len(got) != 0 {
+		t.Errorf("a loop to a missing lane highlights steps %v", got)
 	}
 }
 
@@ -350,5 +386,28 @@ func TestPipelineLoopLimitIsNeverCut(t *testing.T) {
 	}
 	if lipgloss.Height(renderStep(s, false, false)) != 5 {
 		t.Errorf("the box changed height with a two-digit limit")
+	}
+}
+
+// A lane name is the board's own text. A long one must not push the loop
+// legend or the line under the graph past the terminal's width. (The focused
+// step's title line is not covered: it already overflowed before loops.)
+func TestPipelineLoopTextNeverOverflows(t *testing.T) {
+	m := pipelineModel(t, 30, 30)
+	l := pipelineLane(t, m, "review")
+	l.RejectsTo = []string{"in-progress"}
+	l.MaxRounds = 3
+	l.Name = "A very long review lane name indeed"
+	m.laneIdx = 0
+	for i, x := range m.lanes.Lanes {
+		if x.ID == "review" {
+			m.laneIdx = i
+		}
+	}
+	for _, line := range strings.Split(stripANSI(m.renderPipeline()), "\n") {
+		loop := strings.Contains(line, "↺") || strings.Contains(line, "sends work back")
+		if loop && lipgloss.Width(line) > 30 {
+			t.Errorf("line is %d cols: %q", lipgloss.Width(line), line)
+		}
 	}
 }
