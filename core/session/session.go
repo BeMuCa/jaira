@@ -67,6 +67,38 @@ func Load(s *ticket.Store) ([]Session, error) {
 	return out, nil
 }
 
+// Worker is a session together with the working tree whose sessions directory
+// holds it.
+type Worker struct {
+	Session
+	Tree string
+}
+
+// LoadAll reads the sessions of s's own working tree and of every tree in trees,
+// the working trees of s's repository as git lists them. A session is counted
+// once even when its tree is named twice, and a tree that cannot be read is
+// skipped, so a board never fails for want of a worker's state.
+func LoadAll(s *ticket.Store, trees []string) []Worker {
+	seen := map[string]bool{}
+	var out []Worker
+	for _, tree := range append([]string{s.Root}, trees...) {
+		st, err := ticket.At(tree)
+		if err != nil {
+			continue
+		}
+		sess, _ := Load(st)
+		for _, x := range sess {
+			if seen[x.ID] {
+				continue
+			}
+			seen[x.ID] = true
+			out = append(out, Worker{Session: x, Tree: tree})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt > out[j].UpdatedAt })
+	return out
+}
+
 // Stale reports whether a session has gone quiet.
 func (s Session) Stale() bool {
 	t, err := time.Parse(time.RFC3339, s.UpdatedAt)

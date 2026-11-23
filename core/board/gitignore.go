@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -311,7 +312,7 @@ func StaleEntry(root string) (exclude, line string) {
 	}
 	// info/exclude belongs to the git directory every worktree shares, so
 	// the line may be the entry of a board in sub of any of them.
-	tops, err := worktrees(root)
+	tops, err := gitrepo.Worktrees(root)
 	if err != nil {
 		return "", ""
 	}
@@ -326,25 +327,6 @@ func StaleEntry(root string) (exclude, line string) {
 		}
 	}
 	return exclude, line
-}
-
-// worktrees is the top of every working tree of root's repository, the
-// main one and each linked one, as 'git worktree list' names them.
-func worktrees(root string) ([]string, error) {
-	out, err := exec.Command("git", "-C", root, "worktree", "list", "--porcelain").Output()
-	if err != nil {
-		return nil, err
-	}
-	var tops []string
-	for _, l := range strings.Split(string(out), "\n") {
-		if top, ok := strings.CutPrefix(strings.TrimSuffix(l, "\r"), "worktree "); ok {
-			tops = append(tops, filepath.FromSlash(top))
-		}
-	}
-	if len(tops) == 0 {
-		return nil, errors.New("git worktree list named no working tree")
-	}
-	return tops, nil
 }
 
 // ownEntry reports whether line stands in path, and every time with jaira's
