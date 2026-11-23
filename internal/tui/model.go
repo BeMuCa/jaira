@@ -262,6 +262,13 @@ type Model struct {
 	// board's view of agent memory.
 	sessions []session.Session
 
+	// workers is every session of every working tree of this repository, each
+	// with its tree (session.LoadAll). trees is the working trees git lists for
+	// it, refreshed at most every workTreesEvery: reload runs on every tick.
+	workers []session.Worker
+	trees   []string
+	treesAt time.Time
+
 	// refSync carries tickets on their own git refs: it queues every write
 	// this board makes and, on its own slower timer, fetches what other
 	// clones wrote. Held here so the board can also show what it knows
@@ -499,12 +506,33 @@ func (m *Model) reload() error {
 	if sess, err := session.Load(m.store); err == nil {
 		m.sessions = sess
 	}
+	m.workers = session.LoadAll(m.store, m.workingTrees())
 	m.refMarks()
 	m.refreshLiveClaims()
 	m.rebuild()
 	m.refreshLiveBoards()
 	m.refreshLayer()
 	return nil
+}
+
+// workTreesEvery is how often git is asked which working trees this repository
+// has. A tree does not come or go between two ticks, and reload runs on every
+// one of them.
+const workTreesEvery = 30 * time.Second
+
+// workingTrees is the working trees of this repository as git lists them, or
+// nil when git cannot say: the board then reads its own sessions only.
+func (m *Model) workingTrees() []string {
+	if !m.treesAt.IsZero() && time.Since(m.treesAt) < workTreesEvery {
+		return m.trees
+	}
+	m.treesAt = time.Now()
+	trees, err := gitrepo.Worktrees(m.store.Root)
+	if err != nil {
+		trees = nil
+	}
+	m.trees = trees
+	return m.trees
 }
 
 // refreshLiveBoards recomputes which recorded boards, this one included, have

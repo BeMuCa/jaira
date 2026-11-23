@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -79,8 +80,9 @@ func (m *Model) pipelineSteps() []pipelineStep {
 	}
 	// Sessions say which ticket each agent is on, which is how a step knows an
 	// agent is working in it rather than merely having tickets parked there.
+	// Workers are read from every working tree, not only this one.
 	agentOn := map[string]int{}
-	for _, s := range m.sessions {
+	for _, s := range m.workers {
 		if s.Stale() || s.TicketID == "" {
 			continue
 		}
@@ -237,6 +239,35 @@ func (m *Model) switchToProject(n int) tea.Cmd {
 }
 
 // renderPipeline is the compact overview: the whole flow on one screen.
+// workerLines names each live worker that holds a ticket on this board: the
+// name of its working tree (never the path), the ticket handle, the lane the
+// board has the ticket in, and the model when the session names one.
+func (m *Model) workerLines() []string {
+	byID := make(map[string]*ticket.Ticket, len(m.tickets))
+	for _, t := range m.tickets {
+		byID[t.ID] = t
+	}
+	var out []string
+	for _, w := range m.workers {
+		t, ok := byID[w.TicketID]
+		if !ok || w.Stale() {
+			continue
+		}
+		laneName := t.Status
+		for _, l := range m.lanes.Lanes {
+			if l.ID == t.Status {
+				laneName = l.Name
+			}
+		}
+		line := fmt.Sprintf("  %s  %s  %s", filepath.Base(w.Tree), ticket.Handle(t.ID), laneName)
+		if w.Model != "" {
+			line += "  " + w.Model
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
 func (m *Model) renderPipeline() string {
 	var b strings.Builder
 
@@ -354,6 +385,13 @@ func (m *Model) renderPipeline() string {
 			}
 			line := fmt.Sprintf("%s sends work back to %s, %s", st.name, strings.Join(st.loopTo, ", "), limit)
 			b.WriteString(styMeta.Render(truncate(line, m.width)) + "\n")
+		}
+	}
+
+	if lines := m.workerLines(); len(lines) > 0 {
+		b.WriteString("\n" + styMeta.Render("Workers") + "\n")
+		for _, l := range lines {
+			b.WriteString(styMeta.Render(truncate(l, m.width)) + "\n")
 		}
 	}
 

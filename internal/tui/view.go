@@ -1786,7 +1786,7 @@ func (m *Model) renderHelp() string {
 			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, and how many days of the logbook the terminal lane shows"},
 		}},
 		{"Compact view", [][2]string{
-			{"v", "the whole flow at a glance: agents per step, who runs each (tier or Person), loops ↺ ×n with a double-bordered target"},
+			{"v", "the whole flow at a glance: agents per step, all worktrees, who runs each (tier or Person), loops ↺ ×n with a double-bordered target"},
 			{"q esc", "leave it, as q leaves the board"},
 			{"enter", "open the highlighted step: one lane, filling the screen"},
 			{"h l ← →", "in that view, next / previous lane, without leaving it"},
