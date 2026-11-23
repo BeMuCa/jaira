@@ -2,12 +2,14 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -24,9 +26,38 @@ type pipelineStep struct {
 	name    string
 	tickets int
 	agents  int
-	waiting bool // stopped, needs a person
-	asking  bool // stopped, needs an answer
-	fresh   bool // something arrived here just now
+	waiting bool     // stopped, needs a person
+	asking  bool     // stopped, needs an answer
+	fresh   bool     // something arrived here just now
+	who     string   // tier of the agent that runs the lane, or "Person"
+	loopTo  []string // rejects-to: where a send-back from this lane goes
+	loopMax int      // max-rounds: send-backs in a row before a person decides; 0 = no limit
+}
+
+// laneWho says who runs a lane: the model tier for an agentic lane, Person for
+// a lane a person leaves, and nothing for a lane with no agent step.
+func laneWho(l *lane.Lane) string {
+	switch {
+	case l.Agentic:
+		return l.ModelTier
+	case l.RequiresHumanExit:
+		return "Person"
+	}
+	return ""
+}
+
+// loopTargetIndex is the step a focused loop lane sends work back to, or -1 when
+// the focused step is no loop or its target is not on the board.
+func loopTargetIndex(steps []pipelineStep, focus int) int {
+	if focus < 0 || focus >= len(steps) || len(steps[focus].loopTo) == 0 {
+		return -1
+	}
+	for i, s := range steps {
+		if slices.Contains(steps[focus].loopTo, s.id) {
+			return i
+		}
+	}
+	return -1
 }
 
 func (m *Model) pipelineSteps() []pipelineStep {
@@ -52,7 +83,7 @@ func (m *Model) pipelineSteps() []pipelineStep {
 	var out []pipelineStep
 	for _, l := range m.lanes.Lanes {
 		ts := byLane[l.ID]
-		st := pipelineStep{id: l.ID, name: l.Name, tickets: len(ts), agents: agentOn[l.ID]}
+		st := pipelineStep{id: l.ID, name: l.Name, tickets: len(ts), agents: agentOn[l.ID], who: laneWho(l), loopTo: l.RejectsTo, loopMax: l.MaxRounds}
 		st.waiting = l.RequiresHumanExit && len(ts) > 0
 		st.asking = l.RequiresQuestion && len(ts) > 0
 		for _, t := range ts {
@@ -86,7 +117,7 @@ func stepStyle(s pipelineStep, focused bool) lipgloss.Style {
 
 // renderStep draws one step as a rounded cell: name, a dot per ticket, and the
 // agent count when any are working in it.
-func renderStep(s pipelineStep, focused bool) string {
+func renderStep(s pipelineStep, focused, target bool) string {
 	const inner = 13
 	sty := stepStyle(s, focused)
 
@@ -106,19 +137,40 @@ func renderStep(s pipelineStep, focused bool) string {
 		tail = styAgentic.Render(fmt.Sprintf("◆%d", s.agents))
 	}
 
+	// A loop's target is drawn with a double border, the one mark that stays
+	// readable in a monochrome terminal.
 	border := lipgloss.RoundedBorder()
+	if target {
+		border = lipgloss.DoubleBorder()
+	}
 	box := lipgloss.NewStyle().Border(border).Width(inner).Align(lipgloss.Center)
-	if focused {
+	if focused || target {
 		box = box.BorderForeground(colAccent)
 	} else {
 		box = box.BorderForeground(colFaint)
 	}
 	// The name must never wrap: a two-line cell is taller than its neighbours and
-	// the whole row stops lining up.
+	// the whole row stops lining up. Every cell is three lines of content, with
+	// an empty third line when the lane carries nothing, so the row stays level.
 	body := sty.Render(truncate(s.name, inner-2)) + "\n" + dots
 	if tail != "" {
 		body += "  " + tail
 	}
+	// The third line says who runs the lane and, for a loop, its limit. Both
+	// fit the box together ("strong ↺ ×3"), so a cell is the same height as it
+	// was before loops were drawn.
+	var who []string
+	if s.who != "" {
+		who = append(who, s.who)
+	}
+	if len(s.loopTo) > 0 {
+		mark := "↺"
+		if s.loopMax > 0 {
+			mark += fmt.Sprintf(" ×%d", s.loopMax)
+		}
+		who = append(who, mark)
+	}
+	body += "\n" + styMeta.Render(truncate(strings.Join(who, " "), inner-2))
 	return box.Render(body)
 }
 
@@ -193,6 +245,8 @@ func (m *Model) renderPipeline() string {
 	const cellW, arrowW = 15, 5
 	perRow := max(1, (m.width+arrowW)/(cellW+arrowW))
 
+	target := loopTargetIndex(steps, m.laneIdx)
+
 	var rows []string
 	for start := 0; start < len(steps); start += perRow {
 		end := min(len(steps), start+perRow)
@@ -226,7 +280,7 @@ func (m *Model) renderPipeline() string {
 				}
 				parts = append(parts, lipgloss.NewStyle().MarginTop(1).Render(arrow))
 			}
-			parts = append(parts, renderStep(steps[i], i == m.laneIdx))
+			parts = append(parts, renderStep(steps[i], i == m.laneIdx, i == target))
 		}
 		row := lipgloss.JoinHorizontal(lipgloss.Center, parts...)
 		rows = append(rows, row)
@@ -244,6 +298,26 @@ func (m *Model) renderPipeline() string {
 	}
 	b.WriteString(strings.Join(rows, "\n") + "\n")
 
+	// Every loop in one legend under the graph, so a send-back path is visible
+	// without focusing its lane. The arrows are not drawn: a line back across the
+	// snake would cost more than the graph has room for.
+	var loops []string
+	for _, s := range steps {
+		if len(s.loopTo) == 0 {
+			continue
+		}
+		item := "↺ " + s.name + " → " + strings.Join(s.loopTo, ", ")
+		if s.loopMax > 0 {
+			item += fmt.Sprintf(" ×%d", s.loopMax)
+		}
+		loops = append(loops, item)
+	}
+	if len(loops) > 0 {
+		for _, l := range wrapHints(loops, max(1, m.width)) {
+			b.WriteString(styMeta.Render(l) + "\n")
+		}
+	}
+
 	if st := m.focusedStep(steps); st != nil {
 		b.WriteString("\n" + styLaneTitle.Render(st.name) + " ")
 		b.WriteString(styMeta.Render(fmt.Sprintf("· %d ticket(s)", st.tickets)))
@@ -257,6 +331,13 @@ func (m *Model) renderPipeline() string {
 			b.WriteString(styAsks.Render(" · needs an answer"))
 		}
 		b.WriteString("\n")
+		if len(st.loopTo) > 0 {
+			limit := "no limit"
+			if st.loopMax > 0 {
+				limit = fmt.Sprintf("at most %d in a row", st.loopMax)
+			}
+			b.WriteString(styMeta.Render(fmt.Sprintf("%s sends work back to %s, %s", st.name, strings.Join(st.loopTo, ", "), limit)) + "\n")
+		}
 	}
 
 	body := b.String()

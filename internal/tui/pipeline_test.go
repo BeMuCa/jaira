@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/project"
 )
 
@@ -176,5 +177,165 @@ func TestPipelineSnakesBackOnTheSecondRow(t *testing.T) {
 	}
 	if !strings.Contains(out, "▼") {
 		t.Errorf("no connector between rows:\n%s", out)
+	}
+}
+
+// pipelineLane returns the lane with the given id from the model's lanes, so a
+// test can set the fields the compact view reads.
+func pipelineLane(t *testing.T, m *Model, id string) *lane.Lane {
+	t.Helper()
+	for _, l := range m.lanes.Lanes {
+		if l.ID == id {
+			return l
+		}
+	}
+	t.Fatalf("no lane %q in the fixture", id)
+	return nil
+}
+
+// Each box names who runs its lane: the tier for an agentic lane, Person for a
+// lane a person leaves, and nothing for a lane with no agent step.
+func TestPipelineStepsNameWhoRunsTheLane(t *testing.T) {
+	m := pipelineModel(t, 130, 34)
+	pipelineLane(t, m, "in-progress").Agentic = true
+	pipelineLane(t, m, "in-progress").ModelTier = "cheap"
+	pipelineLane(t, m, "review").ModelTier = "" // agentic with no tier: shows nothing
+	pipelineLane(t, m, "human").RequiresHumanExit = true
+	pipelineLane(t, m, "backlog").Agentic = false
+	pipelineLane(t, m, "backlog").RequiresHumanExit = false
+
+	who := map[string]string{}
+	for _, s := range m.pipelineSteps() {
+		who[s.id] = s.who
+	}
+	want := map[string]string{"in-progress": "cheap", "review": "", "human": "Person", "backlog": ""}
+	for id, w := range want {
+		if who[id] != w {
+			t.Errorf("lane %q: who = %q, want %q", id, who[id], w)
+		}
+	}
+}
+
+// A loop lane names its target and its limit. Without max-rounds there is no
+// number, only the arrow.
+func TestPipelineStepsCarryTheLoop(t *testing.T) {
+	m := pipelineModel(t, 130, 34)
+	c := pipelineLane(t, m, "review")
+	c.RejectsTo = []string{"in-progress"}
+	c.MaxRounds = 3
+	o := pipelineLane(t, m, "pre-process")
+	o.RejectsTo = []string{"in-progress"}
+
+	for _, s := range m.pipelineSteps() {
+		switch s.id {
+		case "review":
+			if strings.Join(s.loopTo, ",") != "in-progress" || s.loopMax != 3 {
+				t.Errorf("review loop = %q x%d, want in-progress x3", s.loopTo, s.loopMax)
+			}
+		case "pre-process":
+			if strings.Join(s.loopTo, ",") != "in-progress" || s.loopMax != 0 {
+				t.Errorf("pre-process loop = %q x%d, want in-progress with no limit", s.loopTo, s.loopMax)
+			}
+		case "backlog":
+			if len(s.loopTo) != 0 {
+				t.Errorf("backlog has no rejects-to but loopTo = %q", s.loopTo)
+			}
+		}
+	}
+	out := stripANSI(m.renderPipeline())
+	for _, want := range []string{"↺ ×3", "Review → in-progress ×3", "Pre-process → in-progress"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("compact view does not show %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "Pre-process → in-progress ×") {
+		t.Errorf("optimize has no max-rounds but shows a number:\n%s", out)
+	}
+}
+
+// Focusing a loop lane lights its target and names the loop in words under the
+// graph.
+func TestPipelineFocusedLoopHighlightsTarget(t *testing.T) {
+	m := pipelineModel(t, 130, 34)
+	c := pipelineLane(t, m, "review")
+	c.RejectsTo = []string{"in-progress"}
+	c.MaxRounds = 3
+	for i, l := range m.lanes.Lanes {
+		if l.ID == "review" {
+			m.laneIdx = i
+		}
+	}
+	steps := m.pipelineSteps()
+	target := loopTargetIndex(steps, m.laneIdx)
+	if target < 0 || steps[target].id != "in-progress" {
+		t.Fatalf("loop target index = %d, want the in-progress step", target)
+	}
+	out := stripANSI(m.renderPipeline())
+	if !strings.Contains(out, "Review sends work back to in-progress, at most 3 in a row") {
+		t.Errorf("the line under the graph does not name the loop:\n%s", out)
+	}
+
+	m.laneIdx = 0 // backlog is no loop
+	if got := loopTargetIndex(m.pipelineSteps(), m.laneIdx); got != -1 {
+		t.Errorf("a non-loop focus highlights step %d", got)
+	}
+}
+
+// Every box in a row must be as tall as its neighbours, whatever it carries.
+func TestPipelineEveryBoxIsTheSameHeight(t *testing.T) {
+	m := pipelineModel(t, 130, 34)
+	pipelineLane(t, m, "review").RejectsTo = []string{"in-progress"}
+	pipelineLane(t, m, "review").MaxRounds = 3
+	pipelineLane(t, m, "in-progress").Agentic = true
+	pipelineLane(t, m, "in-progress").ModelTier = "cheap"
+	for _, s := range m.pipelineSteps() {
+		if h := lipgloss.Height(renderStep(s, false, false)); h != 5 {
+			t.Errorf("step %q is %d lines tall, want 5", s.id, h)
+		}
+	}
+}
+
+// A lane id longer than the box is cut, never wrapped, so the row stays level.
+func TestPipelineLongLaneNameStaysOneLine(t *testing.T) {
+	s := pipelineStep{id: "x", name: "a very long lane name that cannot fit", tickets: 1, who: "cheap", loopTo: []string{"elsewhere-entirely"}, loopMax: 12}
+	if h := lipgloss.Height(renderStep(s, false, false)); h != 5 {
+		t.Errorf("long name made the box %d lines tall, want 5", h)
+	}
+}
+
+// A rejects-to naming a lane that is not on the board is still named in the
+// legend, though no box is highlighted for it.
+func TestPipelineLoopToMissingLaneIsStillNamed(t *testing.T) {
+	m := pipelineModel(t, 130, 34)
+	c := pipelineLane(t, m, "review")
+	c.RejectsTo = []string{"nowhere"}
+	out := stripANSI(m.renderPipeline())
+	if !strings.Contains(out, "Review → nowhere") {
+		t.Errorf("the legend drops a loop to a missing lane:\n%s", out)
+	}
+	m.laneIdx = 0
+	for i, l := range m.lanes.Lanes {
+		if l.ID == "review" {
+			m.laneIdx = i
+		}
+	}
+	if got := loopTargetIndex(m.pipelineSteps(), m.laneIdx); got != -1 {
+		t.Errorf("a loop to a missing lane highlights step %d", got)
+	}
+}
+
+// The loop legend and the new marks stay inside 80 columns and the rows stay
+// level there too.
+func TestPipelineLoopsFitEightyColumns(t *testing.T) {
+	m := pipelineModel(t, 80, 30)
+	for _, id := range []string{"review", "pre-process", "brainstorm"} {
+		l := pipelineLane(t, m, id)
+		l.RejectsTo = []string{"in-progress"}
+		l.MaxRounds = 3
+	}
+	for _, line := range strings.Split(stripANSI(m.renderPipeline()), "\n") {
+		if lipgloss.Width(line) > 80 {
+			t.Errorf("line is %d cols: %q", lipgloss.Width(line), line)
+		}
 	}
 }
