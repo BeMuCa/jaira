@@ -82,15 +82,16 @@ type Worker struct {
 // once even when its tree is named twice, and a tree that cannot be read is
 // skipped, so a board never fails for want of a worker's state.
 func LoadAll(s *ticket.Store, trees []string) []Worker {
+	type board struct{ tree, root string }
 	top, sub := splitTree(s.Root, trees)
-	boards := []Worker{{Tree: top, Root: s.Root}}
+	boards := []board{{top, s.Root}}
 	for _, t := range trees {
-		boards = append(boards, Worker{Tree: t, Root: filepath.Join(t, sub)})
+		boards = append(boards, board{t, filepath.Join(t, sub)})
 	}
 	seen := map[string]bool{}
 	var out []Worker
 	for _, b := range boards {
-		st, err := ticket.At(b.Root)
+		st, err := ticket.At(b.root)
 		if err != nil {
 			continue
 		}
@@ -100,7 +101,7 @@ func LoadAll(s *ticket.Store, trees []string) []Worker {
 				continue
 			}
 			seen[x.ID] = true
-			out = append(out, Worker{Session: x, Tree: b.Tree, Root: b.Root})
+			out = append(out, Worker{Session: x, Tree: b.tree, Root: b.root})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt > out[j].UpdatedAt })

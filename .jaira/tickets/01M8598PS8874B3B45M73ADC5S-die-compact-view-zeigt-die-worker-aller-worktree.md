@@ -1,7 +1,7 @@
 ---
 id: 01M8598PS8874B3B45M73ADC5S
 title: "Die Compact View zeigt die Worker aller Worktrees eines Boards gebuendelt: Ticket, Lane, Worktree"
-status: in-progress
+status: optimize
 ready: true
 creator: BeMuCa
 assignee: BeMuCa
@@ -22,14 +22,14 @@ follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits:
   - 389d800b7 711ba0502
 created-at: 2026-11-23T22:43:44Z
-updated-at: 2026-11-23T23:16:06Z
+updated-at: 2026-11-23T23:16:37Z
 updated-by: BeMuCa
 claimed-by: worker-3adc5s
 claimed-at: 2026-11-23T23:08:09Z
 outcome-what: "The compact view counts and lists the workers of every git worktree of the repository; core/session.LoadAll reads each tree's sessions; gitrepo.Worktrees is the one worktree lister"
 outcome-why: "A worker in another worktree of the same repo was invisible on the board, so parallel workers could not be seen in one place"
 outcome-resolves: compact view blind to other worktrees; duplicate worktree lister in core/board
-review-summary: "core/session/session.go LoadAll: Worker.Tree is now the board directory filepath.Join(top, sub), not the working tree's top. For a board in a subdirectory the Workers list (internal/tui/pipeline.go workerLines, filepath.Base(w.Tree)) then shows 'sub' instead of the worktree's directory name, which the DoD asks for. Fix: keep Tree = the working tree top, and add a field Root = the board directory that was read; internal/tui/model.go reload must compare w.Root == m.store.Root where it now compares w.Tree; the sub test expects Tree == linked and Root == linked/sub."
+review-summary: "none"
 round: 4
 back-from: critique
 back-by: lane
@@ -84,3 +84,4 @@ Reihenfolge: baut auf dem Zweig von R68J0X auf (beide aendern renderPipeline).
 - **2026-11-23 23:15 · BeMuCa** — testing round 1: fail on one blocker (sub-directory boards). Sending back to in-progress with the finding; the fix needs a test for a subdirectory board first.
 - **2026-11-23 23:15 · BeMuCa** — in-progress: fixed the sub-board blocker (session.LoadAll reads each tree at the same subdirectory as the board; subdirOf). New test TestLoadAllFindsAWorkerOfABoardInASubdirectory was red before the fix.
 - **2026-11-23 23:16 · BeMuCa** — critique round 2: the sub-board fix is right, but it moved Worker.Tree from the worktree top to the board directory, so the Workers list shows 'sub' for a subdirectory board. Fix as in review-summary: Tree stays the top, Root carries the board directory.
+- **2026-11-23 23:16 · BeMuCa** — in-progress: Worker now has Tree (worktree top, shown) and Root (board dir read, used by the TUI own-session filter). Subdir test expects both.
