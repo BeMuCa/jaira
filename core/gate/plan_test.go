@@ -140,3 +140,22 @@ func TestMoveIntoNoSuchLaneRefused(t *testing.T) {
 		t.Fatalf("expected a %s violation, got %v", CodeNoSuchLane, vs)
 	}
 }
+
+// The refusal's enable command must paste as written: an option with a space
+// comes back as one quoted word.
+func TestStepNotChosenQuotesAnOptionWithASpace(t *testing.T) {
+	env := testEnv(t)
+	l, _ := env.Lanes.Get("pre-process")
+	l.RequiresOption = "deep plan"
+	tk := ticketWith("")
+	tk.Status = "todo"
+	for _, v := range CheckAdvance(env, tk, Request{To: "pre-process"}) {
+		if v.Code == CodeStepNotChosen {
+			if !strings.Contains(v.Message, "--option 'deep plan'") {
+				t.Errorf("message %q does not quote the option", v.Message)
+			}
+			return
+		}
+	}
+	t.Fatal("expected a step-not-chosen violation")
+}

@@ -196,3 +196,20 @@ func TestTicketJSONNamesTheUnchosenOptionalLanes(t *testing.T) {
 		}
 	}
 }
+
+// An option with a space must come back as one shell word in the enable line.
+func TestUnchosenLanesQuoteAnOptionWithASpace(t *testing.T) {
+	lanes, err := lane.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, _ := lanes.Get("pre-process")
+	l.RequiresOption = "deep plan"
+	id := "01KZTT3XZ2YQBX93TTSR7BVRCT"
+	tk := &ticket.Ticket{ID: id, Title: "t", Status: "todo"}
+	got := unchosenLanesJSON(tk, lanes)
+	want := "jaira dod " + ticket.Handle(id) + " --option 'deep plan'"
+	if len(got) != 1 || got[0]["enable"] != want {
+		t.Errorf("unchosen_lanes = %v, want enable %q", got, want)
+	}
+}

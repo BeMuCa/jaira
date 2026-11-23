@@ -295,7 +295,7 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 			Code: CodeStepNotChosen,
 			Message: fmt.Sprintf(
 				"this ticket does not use the %q step: its Options checklist does not tick %q. Skip to the next step, or tick the option with 'jaira dod %s --option %s'",
-				target.ID, target.RequiresOption, ticket.Handle(t.ID), target.RequiresOption),
+				target.ID, target.RequiresOption, ticket.Handle(t.ID), ticket.ShellWord(target.RequiresOption)),
 		})
 	}
 

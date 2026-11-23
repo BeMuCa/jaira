@@ -1723,7 +1723,7 @@ func unchosenLanesJSON(t *ticket.Ticket, lanes *lane.Set) []map[string]string {
 		out = append(out, map[string]string{
 			"lane":   l.ID,
 			"option": l.RequiresOption,
-			"enable": fmt.Sprintf("jaira dod %s --option %s", ticket.Handle(t.ID), l.RequiresOption),
+			"enable": fmt.Sprintf("jaira dod %s --option %s", ticket.Handle(t.ID), ticket.ShellWord(l.RequiresOption)),
 		})
 	}
 	return out

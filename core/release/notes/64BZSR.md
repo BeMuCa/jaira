@@ -1,2 +1,3 @@
 - Read `unchosen_lanes` in `jaira show <id> --json` before you drive a ticket: it lists the optional lanes (brainstorm, pre-process) that `next_lane` walks past because the ticket leaves their option unticked, each with the `jaira dod <id> --option <name>` that puts it on the path.
 - Run `jaira update` to get the agent-block sentence in CLAUDE.md and AGENTS.md that points drivers at `unchosen_lanes`.
+- The `jaira dod <id> --option <name>` line in `unchosen_lanes` and in a refused move now single-quotes an option with a space or other shell character, so paste it as printed.

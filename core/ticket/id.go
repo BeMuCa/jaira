@@ -104,3 +104,12 @@ func Handle(id string) string {
 }
 
 const handleLen = 6
+
+// ShellWord is s as one word a shell passes on unchanged: s itself when it
+// holds only [A-Za-z0-9._-], else wrapped in single quotes.
+func ShellWord(s string) string {
+	if s != "" && strings.Trim(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
