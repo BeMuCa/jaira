@@ -37,6 +37,16 @@ const (
 	FieldQuestion  = "question"
 	FieldClaimedBy = "claimed-by"
 
+	// FieldAssignedBy is who set the current assignee. It is stamped by the
+	// write path when the assignee changes to a name, so a handed-over ticket
+	// reads "alex -> berkc" and the receiver knows who to ask.
+	FieldAssignedBy = "assigned-by"
+	// FieldHandoverBranch and FieldHandoverCommit name the branch and commit
+	// a handover left behind, so the receiver can pull the work where it was
+	// left.
+	FieldHandoverBranch = "handover-branch"
+	FieldHandoverCommit = "handover-commit"
+
 	// FieldMode says how this ticket is to be worked, not what it contains.
 	// Empty is the default: lanes run autonomously. "conversational" says the
 	// dispatcher found open design decisions on it and a person is reading
@@ -275,7 +285,7 @@ func CanonicalStopAfterFix(v string) (string, bool) {
 // Existing files are never reordered; this only shapes files jaira creates.
 var canonicalOrder = []string{
 	FieldID, FieldTitle, FieldBoard, FieldStatus, FieldReady,
-	FieldCreator, FieldAssignee, FieldExecutedBy,
+	FieldCreator, FieldAssignee, FieldAssignedBy, FieldHandoverBranch, FieldHandoverCommit, FieldExecutedBy,
 	FieldGoal, FieldContext, FieldDoD,
 	FieldTags, FieldBlockedBy, FieldBlockedReason, FieldParent, FieldRelated, FieldFollows, FieldCommits, FieldModelTier,
 	FieldOutcomeWhat, FieldOutcomeWhy, FieldOutcomeResolves,
@@ -337,6 +347,13 @@ type Ticket struct {
 	// written by a version that did not record it, which reads as "unknown"
 	// rather than as anybody.
 	UpdatedBy string
+	// AssignedBy is who set the current assignee; empty on a ticket that was
+	// never assigned by someone else, or written before it was recorded.
+	AssignedBy string
+	// HandoverBranch and HandoverCommit are where the last handover left the
+	// work. Empty when nobody has handed the ticket over.
+	HandoverBranch string
+	HandoverCommit string
 
 	// Tags are the ticket's topic labels, normalized to lowercase kebab by the
 	// write path. Read here as written: a hand-edited file may carry anything,
@@ -775,6 +792,9 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.Ready = str(FieldReady) == "true"
 	t.Creator = str(FieldCreator)
 	t.Assignee = str(FieldAssignee)
+	t.AssignedBy = str(FieldAssignedBy)
+	t.HandoverBranch = str(FieldHandoverBranch)
+	t.HandoverCommit = str(FieldHandoverCommit)
 	t.ExecutedBy = str(FieldExecutedBy)
 	t.Goal = str(FieldGoal)
 	t.Context = str(FieldContext)

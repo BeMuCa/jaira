@@ -1539,6 +1539,10 @@ func (s *Store) Create(fields map[string]string, lists map[string][]string, body
 	if _, err := os.Stat(path); err == nil {
 		return nil, fmt.Errorf("ticket: %s already exists", filepath.Base(path))
 	}
+	// Handing a new ticket to someone else is an assignment by its creator.
+	if a := fields[FieldAssignee]; a != "" && a != fields[FieldCreator] && fields[FieldCreator] != "" {
+		fields[FieldAssignedBy] = fields[FieldCreator]
+	}
 	d := NewDoc(fields, lists, body)
 	if err := WriteAtomic(path, d.Bytes()); err != nil {
 		return nil, err
@@ -1595,8 +1599,16 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	if err := s.CheckFresh(t); err != nil {
 		return nil, err
 	}
+	before, _, _ := t.doc.Scalar(FieldAssignee)
 	if err := fn(t); err != nil {
 		return nil, err
+	}
+	// A name newly put in the assignee is recorded with who put it there, so
+	// the receiver reads "from -> to" and not just "to".
+	if after, _, _ := t.doc.Scalar(FieldAssignee); after != before && after != "" && s.Actor != "" {
+		if err := t.doc.SetScalar(FieldAssignedBy, s.Actor); err != nil {
+			return nil, err
+		}
 	}
 	if err := Touch(t.doc, time.Now()); err != nil {
 		return nil, err
