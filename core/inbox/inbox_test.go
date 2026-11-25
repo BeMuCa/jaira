@@ -1,0 +1,172 @@
+package inbox
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+)
+
+func entry(key, id string) Entry {
+	return Entry{Key: key, Kind: Assigned, ID: id, From: "alex", At: time.Now()}
+}
+
+func keysOf(t *testing.T, dir string) []string {
+	t.Helper()
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, e := range st.Entries {
+		keys = append(keys, e.Key)
+	}
+	return keys
+}
+
+func TestRecordThenLoadKeepsTheEntry(t *testing.T) {
+	dir := t.TempDir()
+	if err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
+		t.Fatal(err)
+	}
+	if got := keysOf(t, dir); len(got) != 1 || got[0] != "assigned:AAAAAA:1" {
+		t.Errorf("keys %v, want the one recorded", got)
+	}
+}
+
+func TestLoadOfAMissingInboxIsEmpty(t *testing.T) {
+	if got := keysOf(t, filepath.Join(t.TempDir(), "never")); len(got) != 0 {
+		t.Errorf("keys %v in an inbox never written, want none", got)
+	}
+}
+
+// The same key recorded twice (two fetches see the same change) is one entry.
+func TestRecordDoesNotDuplicateAKey(t *testing.T) {
+	dir := t.TempDir()
+	for i := 0; i < 2; i++ {
+		if err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := keysOf(t, dir); len(got) != 1 {
+		t.Errorf("keys %v after recording the same key twice, want one", got)
+	}
+}
+
+// An acked entry must not come back when another worktree fetches the same
+// ref again with an older seen-state.
+func TestAnAckedKeyDoesNotComeBack(t *testing.T) {
+	dir := t.TempDir()
+	if err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Ack(dir, "assigned:AAAAAA:1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
+		t.Fatal(err)
+	}
+	if got := keysOf(t, dir); len(got) != 0 {
+		t.Errorf("keys %v after ack and re-record, want none", got)
+	}
+}
+
+func TestAckTicketAcksOnlyThatTicket(t *testing.T) {
+	dir := t.TempDir()
+	if err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
+		t.Fatal(err)
+	}
+	if err := AckTicket(dir, "AAAAAA"); err != nil {
+		t.Fatal(err)
+	}
+	if got := keysOf(t, dir); len(got) != 1 || got[0] != "b" {
+		t.Errorf("keys %v after acking AAAAAA, want only b", got)
+	}
+}
+
+func TestAckAllEmptiesTheInbox(t *testing.T) {
+	dir := t.TempDir()
+	if err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
+		t.Fatal(err)
+	}
+	if err := AckAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := keysOf(t, dir); len(got) != 0 {
+		t.Errorf("keys %v after AckAll, want none", got)
+	}
+}
+
+// Two processes recording at once must not lose each other's entries: each
+// Record is a read-modify-write under the lock.
+func TestConcurrentRecordLosesNothing(t *testing.T) {
+	dir := t.TempDir()
+	const writers, each = 8, 10
+	var wg sync.WaitGroup
+	errs := make(chan error, writers*each)
+	for w := 0; w < writers; w++ {
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			for i := 0; i < each; i++ {
+				key := fmt.Sprintf("assigned:W%d:%d", w, i)
+				if err := Record(dir, entry(key, "AAAAAA")); err != nil {
+					errs <- err
+				}
+			}
+		}(w)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatal(err)
+	}
+	if got := keysOf(t, dir); len(got) != writers*each {
+		t.Errorf("%d entries after %d concurrent records, want %d", len(got), writers*each, writers*each)
+	}
+}
+
+// An ack older than thirty days no longer needs to block a re-record, so the
+// acked list is pruned on the next write.
+func TestAckedKeysOlderThanThirtyDaysArePruned(t *testing.T) {
+	dir := t.TempDir()
+	old := time.Now().Add(-31 * 24 * time.Hour)
+	raw, _ := json.Marshal(State{Acked: map[string]time.Time{"stale": old, "fresh": time.Now()}})
+	if err := os.WriteFile(filepath.Join(dir, FileName), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Record(dir, entry("x", "AAAAAA")); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := st.Acked["stale"]; ok {
+		t.Errorf("acked key older than 30 days was kept")
+	}
+	if _, ok := st.Acked["fresh"]; !ok {
+		t.Errorf("acked key from today was pruned")
+	}
+}
+
+// Text from a person reaches the terminal, so control characters and ANSI
+// escapes are removed and line breaks become spaces.
+func TestCleanStripsControlsAndANSI(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"plain text", "plain text"},
+		{"line one\nline two", "line one line two"},
+		{"tab\there", "tab here"},
+		{"\x1b[31mred\x1b[0m", "red"},
+		{"bell\x07and\x00nul", "bellandnul"},
+		{"  spaced  ", "spaced"},
+		{"ümlaut ok", "ümlaut ok"},
+	} {
+		if got := Clean(tc.in); got != tc.want {
+			t.Errorf("Clean(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

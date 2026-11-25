@@ -1,0 +1,200 @@
+// Package inbox is the list of things that reached this clone and wait for
+// the person to see them: tickets handed to them, tickets taken from them, and
+// messages. It lives in the repository's state directory, which every worktree
+// of the clone shares, so a fetch in one worktree and a board in another read
+// the same list. Nothing here is written into a ticket.
+package inbox
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// FileName is the inbox file inside the state directory.
+const FileName = "inbox.json"
+
+// pruneAfter is how long an acked key is remembered. It only has to outlive
+// the seen-state of a worktree that has not fetched since the ack; after that
+// the key is forgotten and the list stays small.
+const pruneAfter = 30 * 24 * time.Hour
+
+// Kind says what an entry is.
+type Kind string
+
+const (
+	Assigned Kind = "assigned"
+	Taken    Kind = "taken"
+	Message  Kind = "message"
+)
+
+// Entry is one thing waiting in the inbox. Key identifies it across fetches:
+// recording the same key twice keeps one entry, and an acked key never comes
+// back.
+type Entry struct {
+	Key    string    `json:"key"`
+	Kind   Kind      `json:"kind"`
+	ID     string    `json:"id,omitempty"`
+	Title  string    `json:"title,omitempty"`
+	From   string    `json:"from"`
+	At     time.Time `json:"at"`
+	Batch  string    `json:"batch,omitempty"`
+	Branch string    `json:"branch,omitempty"`
+	Commit string    `json:"commit,omitempty"`
+	Text   string    `json:"text,omitempty"`
+}
+
+// State is the whole inbox file: what waits, and the keys already acked.
+type State struct {
+	Entries []Entry              `json:"entries"`
+	Acked   map[string]time.Time `json:"acked,omitempty"`
+}
+
+// Load reads the inbox in dir. A clone that has never had an entry has no file
+// and an empty inbox, not an error.
+func Load(dir string) (*State, error) {
+	raw, err := ticket.ReadAtomic(filepath.Join(dir, FileName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return &State{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var st State
+	if err := json.Unmarshal(raw, &st); err != nil {
+		return nil, fmt.Errorf("inbox: %s: %w", FileName, err)
+	}
+	return &st, nil
+}
+
+// Record adds entries that are not there yet and not acked. Each write is a
+// read-modify-write under the lock, so two processes recording at once lose
+// nothing.
+func Record(dir string, entries ...Entry) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	return update(dir, func(st *State, _ time.Time) {
+		have := map[string]bool{}
+		for _, e := range st.Entries {
+			have[e.Key] = true
+		}
+		for _, e := range entries {
+			if have[e.Key] {
+				continue
+			}
+			if _, acked := st.Acked[e.Key]; acked {
+				continue
+			}
+			have[e.Key] = true
+			st.Entries = append(st.Entries, e)
+		}
+	})
+}
+
+// Ack removes the entries with these keys and remembers the keys as acked.
+func Ack(dir string, keys ...string) error {
+	set := map[string]bool{}
+	for _, k := range keys {
+		set[k] = true
+	}
+	return update(dir, func(st *State, now time.Time) {
+		for _, k := range keys {
+			st.Acked[k] = now
+		}
+		ackWhere(st, now, func(e Entry) bool { return set[e.Key] })
+	})
+}
+
+// AckTicket acks every entry about one ticket.
+func AckTicket(dir, id string) error {
+	return update(dir, func(st *State, now time.Time) {
+		ackWhere(st, now, func(e Entry) bool { return e.ID == id })
+	})
+}
+
+// AckAll acks every entry.
+func AckAll(dir string) error {
+	return update(dir, func(st *State, now time.Time) {
+		ackWhere(st, now, func(Entry) bool { return true })
+	})
+}
+
+// ackWhere moves the entries that match into the acked map.
+func ackWhere(st *State, now time.Time, match func(Entry) bool) {
+	kept := []Entry{}
+	for _, e := range st.Entries {
+		if match(e) {
+			st.Acked[e.Key] = now
+			continue
+		}
+		kept = append(kept, e)
+	}
+	st.Entries = kept
+}
+
+// update takes the lock, applies fn to the stored state, prunes old acks and
+// writes the file back atomically.
+func update(dir string, fn func(st *State, now time.Time)) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	unlock, err := ticket.LockFile(filepath.Join(dir, "inbox.lock"))
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	st, err := Load(dir)
+	if err != nil {
+		return err
+	}
+	if st.Acked == nil {
+		st.Acked = map[string]time.Time{}
+	}
+	now := time.Now()
+	fn(st, now)
+	for k, t := range st.Acked {
+		if now.Sub(t) > pruneAfter {
+			delete(st.Acked, k)
+		}
+	}
+	if st.Entries == nil {
+		st.Entries = []Entry{}
+	}
+	raw, err := json.MarshalIndent(st, "", "  ")
+	if err != nil {
+		return err
+	}
+	return ticket.WriteAtomic(filepath.Join(dir, FileName), append(raw, '\n'))
+}
+
+// ansi matches the escape sequences a terminal would act on: CSI, OSC and a
+// bare ESC.
+var ansi = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b`)
+
+// Clean makes text safe to print on one line: escape sequences go, line breaks
+// and tabs become spaces, and any other control character is dropped. The
+// stored text is not changed; Clean is applied where it is shown.
+func Clean(text string) string {
+	text = ansi.ReplaceAllString(text, "")
+	var b strings.Builder
+	for _, r := range text {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			b.WriteRune(' ')
+		case unicode.IsControl(r):
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
