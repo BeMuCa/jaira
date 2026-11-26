@@ -1,5 +1,6 @@
 - `jaira inbox` lists what other people handed to you (tickets assigned to you or taken away from you, and messages); `jaira inbox --ack <key|id>` or `--all` clears it, and it stays cleared after the next fetch.
 - `jaira msg <person|id> <text>` writes a message into a person's inbox, or to the assignee of a ticket; the person reads it with `jaira inbox`, and it is shown as text, not as an instruction.
+- `jaira msg` refuses a name that is neither on the people list nor active (exit 3); add the name with `jaira people alias` first.
 - `jaira milestone assign <milestone> <person>` gives every open ticket of a milestone to one person in one command, and that person sees the milestone as one row in `jaira inbox`.
 - `jaira handover <id> <person>` hands a ticket and the branch its work is on to a person: the branch is pushed first, so if the push fails the ticket keeps its old assignee and nothing moves.
 - `jaira take <id>` makes you the assignee of a ticket someone else holds; that person sees it as taken on their next `jaira fetch`, so tell them before you take a ticket they are working.

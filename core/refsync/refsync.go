@@ -1844,7 +1844,7 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	// taken-over ticket reads "from -> to", and the previous holder's 'taken'
 	// entry names the taker as its sender. Only when the name changed: a pull by
 	// the holder keeps the record of who handed the ticket over.
-	if holder != y.Actor {
+	if !y.isMe(holder) {
 		if err := d.SetScalar(ticket.FieldAssignedBy, y.Actor); err != nil {
 			return nil, err
 		}
