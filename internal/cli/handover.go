@@ -159,8 +159,12 @@ Taking a ticket you already hold does nothing.`,
 					prev = got.TakenFrom
 				}
 			}
+			wt := pullWorktree(s, id, true)
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), map[string]any{"id": ticket.Handle(id), "assignee": me, "from": shownName(prev)})
+			}
+			if wt != "" {
+				fmt.Fprintln(cmd.OutOrStdout(), wt)
 			}
 			if prev != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "%s taken over from %s\n", ticket.Handle(id), shownName(prev))

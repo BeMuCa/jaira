@@ -151,6 +151,56 @@ func TestPullChecksOutTheHandedBranchBesideTheClone(t *testing.T) {
 	}
 }
 
+// A plain pull trusts only the handover-branch a ticket carries. A remote branch
+// that merely carries the handle in its name is not guessed at by pull.
+func TestPlainPullMakesNoWorktreeFromAHandleNamedBranch(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace := twoBoards(t)
+	if out, err := runAndSend(t, ada, "create", "guessed branch"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	h := handleFromList(t, ada, "guessed branch")
+	gitRun(t, ada, "commit", "--allow-empty", "-q", "-m", "work on the guessed branch")
+	gitRun(t, ada, "push", "-q", "origin", "HEAD:refs/heads/feat/"+strings.ToLower(h))
+	// Grace has the branch as a remote-tracking ref, so only the pull's rule decides.
+	gitRun(t, grace, "fetch", "-q", "origin")
+
+	out, err := runAndSend(t, grace, "pull", h)
+	if err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	wt := filepath.Join(filepath.Dir(grace), filepath.Base(grace)+"-"+h)
+	if _, err := os.Stat(wt); err == nil {
+		t.Errorf("worktree %s made by a plain pull with no handover-branch; want none\n%s", wt, out)
+	}
+}
+
+// 'jaira take' is where the handle-named branch guess lives: it makes the
+// worktree a plain pull would not.
+func TestTakeMakesTheWorktreeFromAHandleNamedBranch(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace := twoBoards(t)
+	if out, err := runAndSend(t, ada, "create", "guessed take"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	h := handleFromList(t, ada, "guessed take")
+	gitRun(t, ada, "commit", "--allow-empty", "-q", "-m", "work on the guessed take")
+	gitRun(t, ada, "push", "-q", "origin", "HEAD:refs/heads/feat/"+strings.ToLower(h))
+	gitRun(t, grace, "fetch", "-q", "origin")
+
+	out, err := runAndSend(t, grace, "take", h)
+	if err != nil {
+		t.Fatalf("take: %v\n%s", err, out)
+	}
+	wt := filepath.Join(filepath.Dir(grace), filepath.Base(grace)+"-"+h)
+	if _, err := os.Stat(wt); err != nil {
+		t.Fatalf("no worktree at %s after take: %v\n%s", wt, err, out)
+	}
+	if !strings.Contains(out, "checked out in "+wt) {
+		t.Errorf("take output %q does not say where the branch went", out)
+	}
+}
+
 func TestHandoverWithNoRemoteWritesNothing(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	t.Setenv("JAIRA_HOME", t.TempDir())

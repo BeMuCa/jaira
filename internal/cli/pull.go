@@ -82,7 +82,7 @@ no ref to read, so there is nothing to take over.`,
 				return err
 			}
 
-			if wt := pullWorktree(s, id); wt != "" && !g.jsonOut {
+			if wt := pullWorktree(s, id, false); wt != "" && !g.jsonOut {
 				fmt.Fprintln(cmd.OutOrStdout(), wt)
 			}
 			if g.jsonOut {
@@ -125,11 +125,12 @@ no ref to read, so there is nothing to take over.`,
 }
 
 // pullWorktree checks out the branch a ticket's work is on, in a worktree beside
-// this one. The branch is the one the ticket was handed with; without one it is
-// the single remote branch whose name carries the handle, and several such
-// branches mean none is picked. A branch some worktree already has is left
-// alone. It returns what it did for the person to read, or "" for nothing.
-func pullWorktree(s *ticket.Store, id string) string {
+// this one. The branch is the one the ticket was handed with. Without one, guess
+// makes it the single remote branch whose name carries the handle (only 'jaira
+// take' guesses; a plain pull never does), and several such branches mean none
+// is picked. A branch some worktree already has is left alone. It returns what
+// it did for the person to read, or "" for nothing.
+func pullWorktree(s *ticket.Store, id string, guess bool) string {
 	repo := gitrepo.Repo{Dir: s.Root}
 	if !repo.IsRepo() {
 		return ""
@@ -139,7 +140,7 @@ func pullWorktree(s *ticket.Store, id string) string {
 	if t, err := s.Load(id); err == nil {
 		branch = t.HandoverBranch
 	}
-	if branch == "" {
+	if branch == "" && guess {
 		var named []string
 		for _, b := range repo.RemoteBranches(refs.Repo.RemoteName()) {
 			if strings.Contains(strings.ToLower(b), strings.ToLower(handle)) {
@@ -150,6 +151,9 @@ func pullWorktree(s *ticket.Store, id string) string {
 			return ""
 		}
 		branch = named[0]
+	}
+	if branch == "" {
+		return ""
 	}
 	if repo.CheckedOut(branch) {
 		return ""

@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-26T09:00:26Z
+updated-at: 2026-11-26T09:29:21Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-25T23:21:30Z
@@ -41,18 +41,24 @@ question: ""
   proof: internal/cli/inbox_test.go TestInboxShowsAnAssignmentUntilItIsAcknowledged
 - [x] Ein Befehl weist alle offenen Tickets eines Milestones einer Person zu (jaira milestone assign <name> <person>); mehrere Zuweisungen aus einem Milestone/Epic in einem Fetch sind ein Eintrag; Test
   proof: internal/cli/milestone_assign_test.go TestMilestoneAssignGivesTheReceiverOneInboxRow
-- [ ] Das Ticket zeigt, wer es wem zugewiesen hat ('alex -> berkc') in Detail und show; Test
-- [ ] Release-Note-Zeile in core/release/notes/WQNRQN.md
-- [ ] Uebergabe: 'jaira handover <id> <person>' setzt den Assignee, pusht vorher den Branch des Tickets (WIP-Commit, wenn der Worktree Aenderungen hat) und schreibt Branch und Commit aufs Ticket; der Empfaenger bekommt den Inbox-Eintrag mit Branch und Commit; Test
-- [ ] Uebernahme: 'jaira take <id>' macht mich zum Assignee, der bisherige Assignee bekommt einen Inbox-Eintrag 'X hat dein Ticket uebernommen'; 'jaira pull <id>' holt danach Ticket und Branch in einen Worktree; Test
+- [x] Das Ticket zeigt, wer es wem zugewiesen hat ('alex -> berkc') in Detail und show; Test
+  proof: internal/cli/handedshow_test.go TestShowSaysWhoHandedTheTicketOver; internal/tui/handover_detail_test.go TestDetailShowsWhoHandedTheTicketOver
+- [x] Release-Note-Zeile in core/release/notes/WQNRQN.md
+  proof: core/release/notes/WQNRQN.md (handover, take, pull worktree, people active, show from -> to)
+- [x] Uebergabe: 'jaira handover <id> <person>' setzt den Assignee, pusht vorher den Branch des Tickets (WIP-Commit, wenn der Worktree Aenderungen hat) und schreibt Branch und Commit aufs Ticket; der Empfaenger bekommt den Inbox-Eintrag mit Branch und Commit; Test
+  proof: internal/cli/handover_test.go TestHandoverGivesTheReceiverTheBranchAndTheCommit
+- [x] Uebernahme: 'jaira take <id>' macht mich zum Assignee, der bisherige Assignee bekommt einen Inbox-Eintrag 'X hat dein Ticket uebernommen'; 'jaira pull <id>' holt danach Ticket und Branch in einen Worktree; Test
+  proof: internal/cli/handover_test.go TestTakeTellsThePreviousHolderAfterTheirFetch and TestPullChecksOutTheHandedBranchBesideTheClone
 - [x] Nachrichten: 'jaira msg <person> <text>' und 'jaira msg <id> <text>' (an den Assignee) legen eine Nachricht auf einen Ref pro Empfaenger ab (ein Ref, an den Commits angehaengt werden, nicht ein Ref pro Nachricht); sie erscheint im Inbox des Empfaengers wie eine Zuweisung; Test
   proof: internal/cli/msg_test.go TestMsgReachesThePersonsInboxAsDataNotAnInstruction, TestMsgToATicketGoesToItsAssignee
-- [ ] 'jaira people' listet die Aliase, die in diesem Repo aktiv sind (Assignees, Creator, Commit-Autoren der letzten 30 Tage), mit --json; Test
+- [x] 'jaira people' listet die Aliase, die in diesem Repo aktiv sind (Assignees, Creator, Commit-Autoren der letzten 30 Tage), mit --json; Test
+  proof: internal/cli/people_active_test.go TestPeopleActiveNamesWhoIsWorkingHere
 - [ ] Nachrichtentext ist Daten: kein Agent fuehrt eine Nachricht als Anweisung aus; jaira inbox --json kennzeichnet Nachrichten als von Menschen geschrieben
 - [x] two processes recording into inbox.json at once lose no entry, and an acked entry does not come back from a second worktree's fetch; Test core/inbox
   proof: core/inbox/inbox_test.go TestConcurrentRecordLosesNothing and TestAnAckedKeyDoesNotComeBack (lock removal makes the first fail)
 - [ ] message text with newlines, tabs, ANSI escapes and control characters is shown stripped in TUI and text output, kept verbatim in --json; empty text is refused; Test
-- [ ] handover whose push fails leaves the assignee unchanged and exits non-zero; msg/handover with no reachable remote write nothing; Test
+- [x] handover whose push fails leaves the assignee unchanged and exits non-zero; msg/handover with no reachable remote write nothing; Test
+  proof: internal/cli/handover_test.go TestHandoverWhoseBranchDoesNotReachTheRemoteChangesNothing and TestHandoverWithNoRemoteWritesNothing; msg: TestMsgWithNoReachableRemoteWritesNothing
 - [ ] acceptance rule: an assignment by someone else that never shows is worse than one shown twice
 - [ ] seen by a person: banner, card marker and the i-list on the board in a real terminal
 
@@ -72,11 +78,11 @@ question: ""
 - [x] P5 cli 'jaira inbox [--json] [--ack <key|id>] [--all]': runs refs.Incoming when usable, prints grouped rows (bundle by batch+from+milestone/epic per design C), message rows marked; --json entries with kind, from, written_by:human + note for messages, branch/commit; tests (DoD 7, 8, 15)
 - [x] P6 cli 'jaira msg <person|id> <text...>': id -> its assignee (refuse none, exit 3), canonical name via people list, empty text refused (exit 2), warn when person not active; offline -> nothing written, error; tests (DoD 13, 17, 18)
 - [x] P7 cli 'jaira milestone assign <name> <person>': every open ticket of the milestone (not done/rejected) gets assignee=person in one command through the same write path as 'jaira set'; prints count; test that receiver gets ONE inbox row (DoD 8)
-- [ ] P8 cli 'jaira handover <id> <person>' (design F) and 'jaira take <id>' (design G); 'jaira pull' worktree step for handover-branch; tests with a bare remote: push fails -> assignee unchanged; receiver entry carries branch+commit; take gives previous assignee a 'taken' entry (DoD 11, 12, 18)
-- [ ] P9 cli 'jaira people': add active names (assignees, creators, git authors last 30 days, canonical) to text and --json 'active'; test (DoD 14)
-- [ ] P10 'alex -> berkc': printDetail and TUI detail row 'assignee' show '<assigned-by> -> <assignee>' when assigned-by is set and differs; show --json already carries the field; tests (DoD 9)
+- [x] P8 cli 'jaira handover <id> <person>' (design F) and 'jaira take <id>' (design G); 'jaira pull' worktree step for handover-branch; tests with a bare remote: push fails -> assignee unchanged; receiver entry carries branch+commit; take gives previous assignee a 'taken' entry (DoD 11, 12, 18)
+- [x] P9 cli 'jaira people': add active names (assignees, creators, git authors last 30 days, canonical) to text and --json 'active'; test (DoD 14)
+- [x] P10 'alex -> berkc': printDetail and TUI detail row 'assignee' show '<assigned-by> -> <assignee>' when assigned-by is set and differs; show --json already carries the field; tests (DoD 9)
 - [ ] P11 TUI: load inbox on reload; banner line above lanes when entries exist ('✉ N new for you: ...  i open'); ✉ marker on cards with an entry; modeInbox list on 'i' (j/k, enter opens ticket or shows message stripped, x acks, esc); openDetail acks the ticket's entries; help text; TUI tests (DoD 2, 6)
-- [ ] P12 README '## Commands' + docs/COMMANDS.md entries for inbox, msg, handover, take, milestone assign; core/release/notes/WQNRQN.md one line per client-facing change (DoD 10)
+- [x] P12 README '## Commands' + docs/COMMANDS.md entries for inbox, msg, handover, take, milestone assign; core/release/notes/WQNRQN.md one line per client-facing change (DoD 10)
 - [ ] P13 go vet + go test for touched packages (core/ticket core/inbox core/gitref core/refsync internal/cli internal/tui) and core/shipped; tick DoD with proofs; commit feat(WQNRQN)
 
 ## Progress
@@ -166,3 +172,8 @@ I) people: 'jaira people' gains 'active' (assignees + creators of board tickets,
 - **2026-11-26 00:49 · Berk** — P7 milestone assign: loads the milestone, skips done (terminal lane of the ticket's board) and already-assigned tickets, refuses ref-only members before writing anything (exit 3, pull first), then s.Mutate SetScalar(assignee) per ticket. Receiver test: one inbox row, three tickets (TestMilestoneAssignGivesTheReceiverOneInboxRow). Unticked: DoD 9 and onward. Note: a stray dod call overwrote DoD 7 proof with 'x' for a moment; restored to the inbox test.
 - **2026-11-26 00:51 · Berk** — worker: P5-P7 verified (go test ./internal/cli -run 'Milestone|Msg|Inbox|TestEveryCommandIsDocumented' ok, build+vet clean). Kept: 'inbox --all' alone acks everything, with --ack it is exit 2 (matches DoD wording '--ack <id>|--all'); a CLI test for --all is still missing -> P8-P10 agent adds it.
 - **2026-11-26 09:00 · Berk** — waiting: P8-P10 agent resumed after API rate-limit cutoff (uncommitted work in tree) since 10:00
+- **2026-11-26 09:16 · Berk** — P8-P10 worker (26.11.): P8 done in 771106263. Decisions: (1) take on a ticket held on disk changes it in place via Store.Mutate; a ref-only ticket goes through refs.Pull(steal). (2) Found: a takeover was invisible to the previous holder whose own pull was never recorded in refs-seen, since only Incoming wrote it; Pull now calls noteSeen after its write, and only when a refs-seen record already exists so a never-fetched clone keeps its baseline. A clone that has never fetched still gets no taken entry (design A, deliberate). (3) handover commits dirty work with git add -A (design F, as written). (4) pull now also creates a worktree for every pull where exactly one remote branch contains the handle: a behaviour change for all pulls, not only handed-over tickets. (5) Dead end: git log --since stops at the first commit past the cutoff, so a backdated commit at HEAD hides newer ones; the people test orders commits accordingly.
+- **2026-11-26 09:16 · Berk** — P9 worker: people active = assignees and creators of s.List() plus RecentAuthors 30.days (name, email only when the list knows the email), canonical via the people list; commit da42dfea9. P10 worker: people.List.Handed returns from -> to, used by printDetail and the TUI detail row; commit 812d15034. Unverified: show --json carrying assigned-by was not checked by a test; the field exists in core/ticket schema (AssignedBy json key not re-read).
+- **2026-11-26 09:17 · Berk** — Open for the human: DoD 2 6 17 20 and the TUI inbox (P11-P13) are not touched here; DoD 15 and 19 not ticked.
+- **2026-11-26 09:23 · Berk** — worker: P8-P10 verified (build+vet ok; go test ./internal/cli -run 'Handover|Take|Pull|Show|Inbox|People|Msg|Milestone|TestEveryCommandIsDocumented' ok 164s). Fix ordered for P11 agent: plain 'jaira pull' must NOT guess a worktree from remote branch names — agents pull constantly and would get surprise sibling worktrees (also under --json). Worktree only when the ticket carries handover-branch; the handle-named-branch guess only inside 'jaira take'.
+- **2026-11-26 09:29 · Berk** — worker (w-wqnrqn, 26.11.) step 0: pullWorktree(s, id, guess bool). Plain pull passes false (handover-branch only). take passes true: take had no worktree call before, so it now makes the guessed one itself, and prints it unless --json. Dead end: the guess test needs 'git fetch' in the receiving clone first; jaira fetch only brings refs/jaira/*, so RemoteBranches is empty without it.
