@@ -8,3 +8,4 @@
 - The board shows a line above the lanes while something waits for you: `i` opens the list, enter on a ticket opens it and clears it, `x` clears a row, and a `✉ new` on a card marks a ticket with something waiting.
 - `jaira people` also lists `active`, the names on this board's tickets and the git authors of the last 30 days; read it to find the name to assign a ticket to.
 - `jaira show <id>` and the TUI detail show `alex -> berkc` when someone else handed the ticket to the person named second; read the first name as the person who gave it to you.
+- Keep anything private out of `jaira msg`: messages travel on a git ref that every clone fetches, so anyone with this repository can read them.

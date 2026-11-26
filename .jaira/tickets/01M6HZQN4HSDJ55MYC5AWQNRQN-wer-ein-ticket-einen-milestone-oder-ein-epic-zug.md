@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-26T10:10:16Z
+updated-at: 2026-11-26T10:18:07Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-26T09:58:12Z
 question: ""
-outcome-what: "The board reads what waits for you (core/inbox): a banner above the lanes, a ✉ mark on cards, an i list where enter opens or reads and x acks; a plain pull makes a worktree only from a handover, and take makes the guessed one."
-outcome-why: "An assignment or message from a teammate must stay visible until the person looks at it, and a plain pull must not create worktrees nobody asked for."
-outcome-resolves: "DoD 2, 6, 15, 17 and 19 are ticked with the tests that prove them (internal/tui/inbox_test.go, internal/cli/msg_test.go, core/inbox); the pull and take worktree rules are covered by TestPlainPullMakesNoWorktreeFromAHandleNamedBranch and TestTakeMakesTheWorktreeFromAHandleNamedBranch; DoD 20 stays open for a person."
+outcome-what: "Fixes (a) take on a stale file checks the ref; (b) handover to the current holder records an entry; (c) a holder's pull keeps assigned-by; (h1) inbox refs carry a hash of the name (inbox.Slug); (h2) a send whose push landed is success; (h3) msg refuses a person name neither on the people list nor active here (exit 3, nothing written); (h4) msg help and release note say messages are readable by anyone with the repository"
+outcome-why: "Testing round 2 and bughunt found: take printed 'already yours' for a ticket the ref had given away; a re-handover to the current holder left no inbox entry; a pull rewrote assigned-by; 'Zoë' and 'Zo' shared one inbox; a send reported failed after the message landed; mail to a misspelt name was stored in an inbox nobody opens"
+outcome-resolves: "testing round 2 send-back items (a), (b), (c) and bughunt blockers slug collision, double send, unknown-name mail; the readable-inbox edge is documented, not changed"
 review-summary: none
 round: 3
 back-from: testing
@@ -217,3 +217,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-11-26 10:08 · Berk** — worker (w-wqnrqn, round 3): fix (a) done. take now runs refs.Pull first when a local file exists (refresh brings a stale file up to its ref; fetch inside), then judges already-yours on the file it just refreshed. ReadOnly tickets skip the refresh so the steal path still reports TakenFrom. Test TestTakeOnAStaleFileChecksTheRefNotTheFile failed before (said 'MY8SRZ is already yours'), passes after; Handover|Take|Pull group green.
 - **2026-11-26 10:09 · Berk** — worker (w-wqnrqn, round 3): fix (b) done. assignmentEntries also emits Assigned when the assignee stays me and HandoverCommit differs from the last-seen commit (sender check already returns early for my own writes). Test TestAHandoverToTheSameHolderRecordsAnEntry red before (only the first assignment entry), green after; core/refsync full package green. Not covered: a re-handover whose commit is byte-identical to the last-seen one, when the ticket moved away and back; no entry then. Kept to the spec; flagged for critique.
 - **2026-11-26 10:10 · Berk** — worker (w-wqnrqn, round 3): fix (c) done. refsync.Pull sets assigned-by only when the stored holder differs from the actor; a holder's own pull keeps who handed it over. Test TestAPullByTheHolderKeepsWhoHandedItOver red before (assigned-by grace), green after; core/refsync full package green.
+- **2026-11-26 10:17 · Berk** — worker (w-wqnrqn, round 3): h1 cc8297e8d (inbox.Slug = identity.Slug + 8 hex of sha1 of lowered trimmed name; refsync reader and msg sender both use it; identity.Slug untouched because lane shared dirs use it), h2 b98428b02 (Send treats a WriteInbox return with a non-empty commit as sent), h3 this commit (msg refuses a person name not on the list and not in activePeople, exit 3, nothing written; ticket ids skip the check). Existing msg tests that sent to grace now call knowPerson (people alias) first; that is the new rule, not weakened. Tests: inbox, refsync, gitref, identity green; cli -run TestMsg|TestInbox|TestPeople green.

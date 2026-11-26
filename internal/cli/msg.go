@@ -25,7 +25,10 @@ assignee, and the message says which ticket it is about. The text is kept as
 written; a reader sees it with control characters removed.
 
 Sending needs the remote. A message that cannot be pushed is not kept to be
-sent later, so the command fails and nothing is written.`,
+sent later, so the command fails and nothing is written.
+
+Messages travel on a git ref that every clone fetches, so anyone with this
+repository can read them.`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			text := strings.TrimSpace(strings.Join(args[1:], " "))
