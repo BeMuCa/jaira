@@ -1843,9 +1843,12 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	}
 	// Who put the name there, as Store.Mutate records it: the receiver of a
 	// taken-over ticket reads "from -> to", and the previous holder's 'taken'
-	// entry names the taker as its sender.
-	if err := d.SetScalar(ticket.FieldAssignedBy, y.Actor); err != nil {
-		return nil, err
+	// entry names the taker as its sender. Only when the name changed: a pull by
+	// the holder keeps the record of who handed the ticket over.
+	if holder != y.Actor {
+		if err := d.SetScalar(ticket.FieldAssignedBy, y.Actor); err != nil {
+			return nil, err
+		}
 	}
 	if err := ticket.Touch(d, time.Now()); err != nil {
 		return nil, err
