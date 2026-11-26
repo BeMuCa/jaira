@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-26T10:48:12Z
+updated-at: 2026-11-26T10:51:05Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-26T10:27:37Z
 question: ""
-outcome-what: "Fixes (a) take on a stale file checks the ref; (b) handover to the current holder records an entry; (c) a holder's pull keeps assigned-by; (h1) inbox refs carry a hash of the name (inbox.Slug); (h2) a send whose push landed is success; (h3) msg refuses a person name neither on the people list nor active here (exit 3, nothing written); (h4) msg help and release note say messages are readable by anyone with the repository"
-outcome-why: "Testing round 2 and bughunt found: take printed 'already yours' for a ticket the ref had given away; a re-handover to the current holder left no inbox entry; a pull rewrote assigned-by; 'Zoë' and 'Zo' shared one inbox; a send reported failed after the message landed; mail to a misspelt name was stored in an inbox nobody opens"
-outcome-resolves: "testing round 2 send-back items (a), (b), (c) and bughunt blockers slug collision, double send, unknown-name mail; the readable-inbox edge is documented, not changed"
+outcome-what: "Handover commits tracked changes only and lists untracked files as not handed over; a pull or take that finds a diverged local branch makes no worktree, and a behind one is fast-forwarded; the first-fetch baseline is per repository (inbox.json), so a second worktree's first fetch records assignments made after the clone's last fetch."
+outcome-why: "Testing round 2 showed handover pushing an untracked scratch-credentials.txt, a stale local branch checked out as success, and a new worktree dropping assignments made since the last fetch."
+outcome-resolves: "triage round 2 fixes (1), (3), (4). Left open for the person, per the triage: (2) ack of an entry recorded after the list was printed, take-back before fetch, a losing parallel take."
 review-summary: none
 round: 5
 back-from: testing
@@ -43,7 +43,8 @@ test-verdict: "fail: DoD item 3 is [-] with its proof present (core/release/note
   proof: Notiz 04.11.2026 Entscheidung berkc Option 1 + B1
 - [x] Nach einer Zuweisung durch jemand anderen zeigt das Board die Nachricht bis zum Gesehen; Test
   proof: internal/tui/inbox_test.go TestInboxBannerAndCardMarkerShowWhatWaits (banner and card mark after a reload; nothing marked before); TestOpeningATicketsDetailAcksItsEntries; the entry survives a reload from disk in core/inbox TestRecordThenLoadKeepsTheEntry
-- [-] Release-Notiz unter core/release/notes/
+- [x] Release-Notiz unter core/release/notes/
+  proof: core/release/notes/WQNRQN.md
 - [x] Eintrag nur bei Assignee-Wechsel auf mich durch jemand anderen; Notizen und eigene Zuweisung erzeugen keinen; Test core/refsync
   proof: core/refsync/inbox_test.go TestAnAssignmentByAnotherRecordsAnEntry, TestAReassignmentAwayRecordsATakenEntry, TestNotesAndSelfAssignmentsRecordNothing, TestTheFirstFetchIsABaseline
 - [x] Eintrag ueberlebt 'jaira fetch' aus einer anderen Session und einen Board-Neustart, bis gesehen; Test
@@ -241,3 +242,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-11-26 10:43 · Berk** — worker triage of testing round 2 (send-back 2 of 2, the last): fix (1) handover WIP commit takes tracked changes only (git add -u), untracked files are listed as not handed over — reverses design F's 'git add -A', which pushed an untracked secret; (3) pull/take worktree: a local branch that is an ancestor of the remote one is fast-forwarded, a diverged one is refused with a message, never silently reused; (4) first-fetch baseline only when the repo has no inbox.json yet (repo-level), not per worktree refs-seen. Not fixed, noted for the person: (2) inbox --ack/--all can ack an entry a background fetch recorded after the list was printed; take-back before fetch gives the previous holder no 'taken' entry; a losing parallel take says 'already yours'. DoD 3 ticked with the notes file as proof.
 - **2026-11-26 10:46 · Berk** — fix(1) handover: Dirty ignores untracked files; CommitAll renamed CommitTracked and runs git add -u; new Untracked lists git ls-files --others --exclude-standard; handover prints 'not handed over: <files>' (text) and not_handed_over (json). Test TestHandoverLeavesUntrackedFilesOutOfTheWipCommit red first (scratch-credentials.txt in wip commit), green after. TestHandoverGivesTheReceiverTheBranchAndTheCommit now stages its change, since an untracked file is no longer a wip commit.
 - **2026-11-26 10:48 · Berk** — fix(3) AddWorktree: local branch behind remote is fast-forwarded with update-ref (old value guarded); ahead is used as is; diverged or unrelated history is refused before any worktree is made (error says diverged). Tests core/gitrepo/addworktree_test.go: both red first (stale feat checked out as success; diverged returned nil), green after. Pull doc and release line say so.
+- **2026-11-26 10:50 · Berk** — fix(4) refsync baseline: the first fetch is a baseline while the repo-level inbox.json is missing (inbox.Exists on Store.RepoStateDir), not while this worktree's refs-seen.json is missing. The first successful fetch writes an empty inbox (inbox.Start) just before saveSeen, so the next fetch is not a baseline even when nothing was recorded. Trimmed the noteSeen comment clause 'its first fetch stays a baseline', now false. Test TestASecondWorktreesFirstFetchRecordsAnAssignmentMadeAfterTheFirst: red with 0 entries, green after. Not handled, for the person: a clone that already has refs-seen.json but no inbox.json baselines once more on its first fetch after this build, so an assignment made in that window is dropped. Triage items (2) ack race, take-back before fetch, parallel take left open as the triage said.

@@ -105,6 +105,23 @@ func Record(dir string, entries ...Entry) ([]Entry, error) {
 	return added, err
 }
 
+// Exists says whether the inbox in dir has been written yet. Every worktree of a
+// clone shares this file, so its absence means no fetch of the clone has
+// finished.
+func Exists(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, FileName))
+	return err == nil
+}
+
+// Start writes an empty inbox when there is none, so that the clone's first fetch
+// is the only one that is a baseline.
+func Start(dir string) error {
+	if Exists(dir) {
+		return nil
+	}
+	return update(dir, func(*State, time.Time) {})
+}
+
 // Ack removes the entries with these keys and remembers the keys as acked.
 func Ack(dir string, keys ...string) error {
 	set := map[string]bool{}

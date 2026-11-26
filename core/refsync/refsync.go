@@ -1294,10 +1294,11 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A clone that has never fetched has no seen-state. Its first fetch is a
-	// baseline: whatever is already assigned to it is not news, so no
-	// assignment entry is recorded for it.
-	seenBefore := y.seenExists()
+	// The inbox is shared by every worktree of the clone, so the first fetch is
+	// a baseline for the repository: decided by the inbox's existence, not by
+	// this worktree's seen-state. Whatever is already assigned to the clone is
+	// not news, so no assignment entry is recorded for it.
+	inboxBefore := y.Store != nil && inbox.Exists(y.Store.RepoStateDir())
 	known := y.loadSeen()
 	next := make(seen, len(ids))
 	var out []Arrival
@@ -1334,7 +1335,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		a.Assignee = y.name(a.Assignee)
 		a.Local = y.hasLocal(id)
 		out = append(out, a)
-		if seenBefore {
+		if inboxBefore {
 			entries = append(entries, y.assignmentEntries(id, known[id], content, sha, batch)...)
 		}
 	}
@@ -1373,6 +1374,12 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	}
 	for i := range out {
 		out[i].Recorded = newly[out[i].ID]
+	}
+	if !inboxBefore && y.Store != nil {
+		// The repository's first fetch is over: from now on an assignment is news.
+		if err := inbox.Start(y.Store.RepoStateDir()); err != nil {
+			return nil, err
+		}
 	}
 	y.saveSeen(next)
 	return out, nil
@@ -1448,7 +1455,7 @@ func (y *Syncer) loadSeen() seen {
 // noteSeen records the ref as this clone wrote it. Without this a takeover is
 // judged against the last fetch, which can predate this clone's own pull: the
 // previous holder would then never be told. A clone with no seen record keeps
-// none, so its first fetch stays a baseline.
+// none.
 func (y *Syncer) noteSeen(id, sha string) {
 	if !y.seenExists() {
 		return
