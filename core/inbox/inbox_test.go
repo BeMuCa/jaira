@@ -29,7 +29,7 @@ func keysOf(t *testing.T, dir string) []string {
 
 func TestRecordThenLoadKeepsTheEntry(t *testing.T) {
 	dir := t.TempDir()
-	if err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
+	if _, err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
 		t.Fatal(err)
 	}
 	if got := keysOf(t, dir); len(got) != 1 || got[0] != "assigned:AAAAAA:1" {
@@ -47,7 +47,7 @@ func TestLoadOfAMissingInboxIsEmpty(t *testing.T) {
 func TestRecordDoesNotDuplicateAKey(t *testing.T) {
 	dir := t.TempDir()
 	for i := 0; i < 2; i++ {
-		if err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
+		if _, err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -60,13 +60,13 @@ func TestRecordDoesNotDuplicateAKey(t *testing.T) {
 // ref again with an older seen-state.
 func TestAnAckedKeyDoesNotComeBack(t *testing.T) {
 	dir := t.TempDir()
-	if err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
+	if _, err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
 		t.Fatal(err)
 	}
 	if err := Ack(dir, "assigned:AAAAAA:1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
+	if _, err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
 		t.Fatal(err)
 	}
 	if got := keysOf(t, dir); len(got) != 0 {
@@ -76,7 +76,7 @@ func TestAnAckedKeyDoesNotComeBack(t *testing.T) {
 
 func TestAckTicketAcksOnlyThatTicket(t *testing.T) {
 	dir := t.TempDir()
-	if err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
+	if _, err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
 		t.Fatal(err)
 	}
 	if err := AckTicket(dir, "AAAAAA"); err != nil {
@@ -89,7 +89,7 @@ func TestAckTicketAcksOnlyThatTicket(t *testing.T) {
 
 func TestAckAllEmptiesTheInbox(t *testing.T) {
 	dir := t.TempDir()
-	if err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
+	if _, err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
 		t.Fatal(err)
 	}
 	if err := AckAll(dir); err != nil {
@@ -113,7 +113,7 @@ func TestConcurrentRecordLosesNothing(t *testing.T) {
 			defer wg.Done()
 			for i := 0; i < each; i++ {
 				key := fmt.Sprintf("assigned:W%d:%d", w, i)
-				if err := Record(dir, entry(key, "AAAAAA")); err != nil {
+				if _, err := Record(dir, entry(key, "AAAAAA")); err != nil {
 					errs <- err
 				}
 			}
@@ -138,7 +138,7 @@ func TestAckedKeysOlderThanThirtyDaysArePruned(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, FileName), raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := Record(dir, entry("x", "AAAAAA")); err != nil {
+	if _, err := Record(dir, entry("x", "AAAAAA")); err != nil {
 		t.Fatal(err)
 	}
 	st, err := Load(dir)

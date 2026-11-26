@@ -13,7 +13,7 @@ import (
 // what the board does on its timer after a fetch brought them.
 func recordInbox(t *testing.T, m *Model, entries ...inbox.Entry) {
 	t.Helper()
-	if err := inbox.Record(m.store.RepoStateDir(), entries...); err != nil {
+	if _, err := inbox.Record(m.store.RepoStateDir(), entries...); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.reload(); err != nil {

@@ -87,7 +87,7 @@ branch a person can take over.`,
 				if err := d.SetScalar(ticket.FieldHandoverCommit, head); err != nil {
 					return err
 				}
-				return ticket.AppendNote(d, fmt.Sprintf("%s handed this ticket to %s on %s at %s", s.Actor, who, branch, shortSHA(head)), time.Now(), s.Actor)
+				return ticket.AppendNote(d, fmt.Sprintf("%s handed this ticket to %s on %s at %s", s.Actor, who, branch, gitrepo.ShortSHA(head)), time.Now(), s.Actor)
 			}); err != nil {
 				return err
 			}
@@ -96,7 +96,7 @@ branch a person can take over.`,
 					"id": ticket.Handle(id), "to": who, "branch": branch, "commit": head,
 				})
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Handed %s to %s on %s at %s.\n", ticket.Handle(id), who, branch, shortSHA(head))
+			fmt.Fprintf(cmd.OutOrStdout(), "Handed %s to %s on %s at %s.\n", ticket.Handle(id), who, branch, gitrepo.ShortSHA(head))
 			return nil
 		},
 	}
@@ -175,12 +175,4 @@ Taking a ticket you already hold does nothing.`,
 			return nil
 		},
 	}
-}
-
-// shortSHA is the commit id as a person reads it.
-func shortSHA(sha string) string {
-	if len(sha) > 7 {
-		return sha[:7]
-	}
-	return sha
 }

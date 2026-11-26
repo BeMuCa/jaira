@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: critique
+status: testing
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,24 +17,20 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-26T09:52:06Z
+updated-at: 2026-11-26T09:57:29Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-11-26T09:44:16Z
+claimed-at: 2026-11-26T09:55:07Z
 question: ""
 outcome-what: "The board reads what waits for you (core/inbox): a banner above the lanes, a ✉ mark on cards, an i list where enter opens or reads and x acks; a plain pull makes a worktree only from a handover, and take makes the guessed one."
 outcome-why: "An assignment or message from a teammate must stay visible until the person looks at it, and a plain pull must not create worktrees nobody asked for."
 outcome-resolves: "DoD 2, 6, 15, 17 and 19 are ticked with the tests that prove them (internal/tui/inbox_test.go, internal/cli/msg_test.go, core/inbox); the pull and take worktree rules are covered by TestPlainPullMakesNoWorktreeFromAHandleNamedBranch and TestTakeMakesTheWorktreeFromAHandleNamedBranch; DoD 20 stays open for a person."
-review-summary: |-
-  core/refsync/refsync.go:1200 messageEntries re-reads the whole inbox ref on every fetch and core/inbox/inbox.go:29 forgets acked keys after 30 days, so every acked message comes back a month later (breaks DoD 16) - record messages only when the inbox ref tip moved since the last fetch (keep its sha in refs-seen like ticket refs), as Incoming already does for tickets
-  internal/tui/refs.go:181-188 announceArrivals still raises the desktop notification and the "is yours" flash on any ref move of a ticket of mine (the bug the brainstorm named: a colleague note re-announces) beside the new banner - drive both from the Assigned entries this fetch recorded, or drop them for the banner
-  internal/tui/inbox.go inboxGroups and inboxLine copy internal/cli/inbox.go inboxGroups, printInboxRow and verbFor by hand (the comment says so) - move the milestone/epic group map and the one-line row text into core/inbox (e.g. inbox.Groups(milestones, epics), inbox.Line(row, name)) and call it from both
-  core/inbox/inbox.go:155-163 retries ticket.LockFile 5x on top of its own timeout (up to 5x the wait) only to pass an 8-writer in-process test (note 2026-11-25 23:59) - drop the loop and shrink TestConcurrentRecordLosesNothing to the 2-3 processes that really contend
-  Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/take worktree rule per note 2026-11-26 09:23; first-fetch baseline per note 00:27.
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "removed internal/cli/handover.go shortSHA (copy of core/gitrepo shortSHA, now exported as gitrepo.ShortSHA); folded inbox.Record (forwarder with only test callers) and RecordNew into one Record returning what it added. Left: refsync decodeTicket (small, mirrors inline ParseDoc+Decode already repeated in refsync), inbox --all loading the file before AckAll and building groups it does not need (rare command, not a hot path), Arrival.Mine/Changed (still in fetch --json output), gitrepo CheckedOut vs core/board/gitignore.go:334 worktree list (different question), people active, milestone assign (peopleList is cached)"
 ---
 
 # Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht
@@ -202,3 +198,5 @@ internal/tui/inbox.go inboxGroups and inboxLine copy internal/cli/inbox.go inbox
 core/inbox/inbox.go:155-163 retries ticket.LockFile 5x on top of its own timeout (up to 5x the wait) only to pass an 8-writer in-process test (note 2026-11-25 23:59) - drop the loop and shrink TestConcurrentRecordLosesNothing to the 2-3 processes that really contend
 Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/take worktree rule per note 2026-11-26 09:23; first-fetch baseline per note 00:27.
 - **2026-11-26 09:52 · Berk** — in-progress send-back fixes (worker w-wqnrqn): (1) messages: refsync.messageEntries now keeps the last-seen inbox commit per slug in refs-seen as inbox:<slug>; a fetch returns only lines absent from the commit it last saw (keyed by line content), so a pruned ack does not come back; a first sight still records all lines. Old commit unreadable => every line counts as new (rare; history gc'd). (2) notifications: inbox.RecordNew returns what a fetch added; Arrival.Recorded marks an assigned entry that this fetch recorded. TUI announceArrivals and the CLI jaira fetch announceArrivals both notify only on Recorded; the TUI flash is gone (the banner replaces it). The CLI copy had the same bug as the TUI copy, so it is fixed in the same change. (3) grouping and row text: inbox.Groups and inbox.Line in core/inbox/rows.go; TUI and CLI call them. (4) lock: update takes ticket.LockFile once; TestConcurrentRecordLosesNothing is 3x5. Mutation check: disabling both tip guards makes TestAnAckedMessageDoesNotComeBackAfterPrune fail.
+- **2026-11-26 09:54 · Berk** — critique round 2 (w-wqnrqn, 26.11.): read only round-1 findings and their fixes 2a6ade45f, b24172b1a, 1d784d287. All four answered: (1) inbox tip kept in refs-seen as inbox:<slug>, lines diffed against last-seen commit; checked that Departed and the vanished-ref loop skip inbox: keys (both need a local ticket file), harmless. (2) flash gone, notify only on Arrival.Recorded in TUI and CLI fetch. (3) inbox.Groups/inbox.Line in core/inbox/rows.go used by both. (4) lock retry loop dropped, test 3x5. build+vet ok; go test core/inbox core/gitref core/refsync, tui -run Inbox|Arriv|Help, cli -run Inbox|Fetch|Msg all ok. review-summary=none.
+- **2026-11-26 09:57 · Berk** — optimize (w-wqnrqn, 26.11.): two behaviour-neutral cleanups, see review-gaps. Checked and kept: TUI flash removal left m.flash with other callers (refs.go:145, model.go:1124/1220), so nothing orphaned; peopleList() in the milestone-assign loop is cached (root.go:415). Tests: core/inbox gitrepo refsync full, cli -run Handover|Take|Pull|Inbox|Msg|Milestone|People|Show|Fetch|TestEveryCommandIsDocumented, tui -run Inbox|Handover|Arriv|Help|Detail all ok; build+vet clean.

@@ -78,17 +78,17 @@ func (r *Repo) Commits(shas []string) ([]Commit, error) {
 			continue
 		}
 		if !IsSHA(sha) {
-			out = append(out, Commit{SHA: sha, Short: shortSHA(sha)})
+			out = append(out, Commit{SHA: sha, Short: ShortSHA(sha)})
 			continue
 		}
 		line, err := r.run("show", "-s", "--format=%H%x1f%h%x1f%s%x1f%an%x1f%aI", sha)
 		if err != nil {
-			out = append(out, Commit{SHA: sha, Short: shortSHA(sha)})
+			out = append(out, Commit{SHA: sha, Short: ShortSHA(sha)})
 			continue
 		}
 		parts := strings.Split(strings.TrimSpace(line), "\x1f")
 		if len(parts) < 5 {
-			out = append(out, Commit{SHA: sha, Short: shortSHA(sha)})
+			out = append(out, Commit{SHA: sha, Short: ShortSHA(sha)})
 			continue
 		}
 		out = append(out, Commit{SHA: parts[0], Short: parts[1], Subject: parts[2], Author: parts[3], Date: parts[4]})
@@ -214,7 +214,8 @@ func IsSHA(s string) bool {
 	return true
 }
 
-func shortSHA(s string) string {
+// ShortSHA is a commit id as a person reads it.
+func ShortSHA(s string) string {
 	if len(s) > 7 {
 		return s[:7]
 	}

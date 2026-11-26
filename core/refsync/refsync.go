@@ -1360,7 +1360,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	// fetch reports the same change again, instead of it being forgotten here.
 	newly := map[string]bool{}
 	if y.Store != nil && len(entries) > 0 {
-		added, err := inbox.RecordNew(y.Store.RepoStateDir(), entries...)
+		added, err := inbox.Record(y.Store.RepoStateDir(), entries...)
 		if err != nil {
 			return nil, err
 		}

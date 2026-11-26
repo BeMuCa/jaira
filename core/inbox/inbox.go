@@ -76,17 +76,11 @@ func Load(dir string) (*State, error) {
 	return &st, nil
 }
 
-// Record adds entries that are not there yet and not acked. Each write is a
-// read-modify-write under the lock, so two processes recording at once lose
-// nothing.
-func Record(dir string, entries ...Entry) error {
-	_, err := RecordNew(dir, entries...)
-	return err
-}
-
-// RecordNew is Record and also returns the entries it added: what a fetch found
-// new, as opposed to what was already waiting.
-func RecordNew(dir string, entries ...Entry) ([]Entry, error) {
+// Record adds entries that are not there yet and not acked, and returns the
+// ones it added: what a fetch found new, as opposed to what was already
+// waiting. Each write is a read-modify-write under the lock, so two processes
+// recording at once lose nothing.
+func Record(dir string, entries ...Entry) ([]Entry, error) {
 	if len(entries) == 0 {
 		return nil, nil
 	}
