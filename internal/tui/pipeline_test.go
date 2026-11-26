@@ -450,7 +450,7 @@ func TestPipelineSetsTierAndAgentsInTheLaneFile(t *testing.T) {
 		t.Errorf("lane file is\n%s\nwant\n%s", got, want)
 	}
 	out := stripANSI(m.renderPipeline())
-	for _, s := range []string{"3×cheap", "runs on tier cheap with 3 agent(s) at once", "agents 3, written to " + filepath.Join(".jaira", "lanes", "review.md")} {
+	for _, s := range []string{"3×cheap", "runs on tier cheap with 3 agent(s) at once", "Review: tier cheap, 3 agent(s), written to " + filepath.Join(".jaira", "lanes", "review.md")} {
 		if !strings.Contains(out, s) {
 			t.Errorf("%q missing:\n%s", s, out)
 		}
@@ -459,6 +459,9 @@ func TestPipelineSetsTierAndAgentsInTheLaneFile(t *testing.T) {
 	m.pipelineKey("-")
 	m.pipelineKey("-")
 	m.pipelineKey("-") // already at 1: nothing to write, nothing to report
+	if m.tuned != "" || m.mode != modePipeline {
+		t.Errorf("a key that changed nothing reported %q, mode %v", m.tuned, m.mode)
+	}
 	m.pipelineKey("t")
 	if got, _ := os.ReadFile(l.Source); string(got) != string(before) {
 		t.Errorf("stepping back did not restore the file:\n%s", got)
@@ -472,6 +475,7 @@ func TestPipelineRefusedSettingSaysWhy(t *testing.T) {
 		{"in-progress", "+", "agents above 1"},
 		{"backlog", "t", "no agent step"},
 		{"backlog", "+", "no agent step"},
+		{"backlog", "-", "no agent step"},
 	} {
 		t.Run(c.lane+" "+c.key, func(t *testing.T) {
 			m := pipelineModel(t, 130, 40)

@@ -462,9 +462,8 @@ func (m *Model) pipelineKey(s string) (bool, tea.Cmd) {
 	case "v":
 		m.mode = modeBoard
 	case "t":
-		m.tuneLane(func(l *lane.Lane) (string, error) {
-			tier := nextTier(m.lanes.Lanes, l.ModelTier)
-			return "tier " + tier, lane.SetTier(l, tier)
+		m.tuneLane(func(l *lane.Lane) error {
+			return lane.SetTier(l, nextTier(m.lanes.Lanes, l.ModelTier))
 		})
 	case "+", "=":
 		m.stepAgents(1)
@@ -494,46 +493,44 @@ func nextTier(lanes []*lane.Lane, cur string) string {
 }
 
 // stepAgents moves the focused lane's agent count by delta within 1 to 9, the
-// range a lane file may name. At either end the key does nothing.
+// range a lane file may name.
 func (m *Model) stepAgents(delta int) {
-	m.tuneLane(func(l *lane.Lane) (string, error) {
-		n := min(max(l.Agents+delta, 1), 9)
-		if n == l.Agents {
-			return "", nil
-		}
-		return fmt.Sprintf("agents %d", n), lane.SetAgents(l, n)
+	m.tuneLane(func(l *lane.Lane) error {
+		return lane.SetAgents(l, min(max(l.Agents+delta, 1), 9))
 	})
 }
 
 // tuneLane applies set to the focused lane's file and reads the board again,
-// so the graph shows what the file now says rather than what was asked for.
-// A lane file that is also in the catalogue, byte for byte, is written through
-// as an E edit in the lane settings is; otherwise that screen would call the
-// lane drifted and R would pull the old copy back over the setting.
-func (m *Model) tuneLane(set func(*lane.Lane) (string, error)) {
+// so the graph and the line under it show what the file now says rather than
+// what was asked for. A lane file that is also in the catalogue, byte for
+// byte, is written through as an E edit in the lane settings is; otherwise
+// that screen would call the lane drifted and R would pull the old copy back
+// over the setting.
+func (m *Model) tuneLane(set func(*lane.Lane) error) {
 	if m.laneIdx < 0 || m.laneIdx >= len(m.lanes.Lanes) {
 		return
 	}
-	l := m.lanes.Lanes[m.laneIdx]
-	catPath, catBefore := catalogueTwin(l.Source, l.ID)
-	what, err := set(l)
-	if err == nil && what != "" {
+	was := m.lanes.Lanes[m.laneIdx]
+	catPath, catBefore := catalogueTwin(was.Source, was.ID)
+	err := set(was)
+	if err == nil {
 		err = m.reload()
 	}
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
 	}
-	if what == "" {
+	now, ok := m.lanes.Get(was.ID)
+	if !ok || (now.ModelTier == was.ModelTier && now.Agents == was.Agents) {
 		return
 	}
-	file := l.Source
+	file := now.Source
 	if rel, err := filepath.Rel(m.store.Root, file); err == nil {
 		file = rel
 	}
-	m.tuned = fmt.Sprintf("%s: %s, written to %s", l.Name, what, file)
+	m.tuned = fmt.Sprintf("%s: tier %s, %d agent(s), written to %s", now.Name, now.ModelTier, now.Agents, file)
 	if catPath != "" {
-		if msg, isErr := writeThrough(l.Source, catPath, catBefore); isErr {
+		if msg, isErr := writeThrough(now.Source, catPath, catBefore); isErr {
 			m.notify(msg, true)
 		} else if msg != "" {
 			m.tuned += " and " + catPath
