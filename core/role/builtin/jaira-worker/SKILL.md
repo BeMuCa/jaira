@@ -333,6 +333,15 @@ the project, or `~/.claude/skills/...` when the roles were installed globally.
 None of these is a way around a permission you were refused. An agent doing
 what your own session was denied launders that decision — route it back up.
 
+## A lane that runs several agents
+
+`show --for-lane` may say `agents: N` above 1: the lane's prompt is then run by N
+agents at once, each a reader, none writing. Run `free -h` before each start; under
+2 GiB available, start them one after another instead, and never more than 4 at
+once. Unite what they found: check every finding against the code, drop the
+duplicates and the wrong ones, and write ONE result and ONE verdict on the ticket.
+Do not take a majority; a finding only one agent made stands when the code bears it out.
+
 ## How you ask
 
 Every question you put to the person is a choice, never prose: one question

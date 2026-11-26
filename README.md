@@ -466,6 +466,13 @@ refusal.
 `--for-lane` hands on `max_rounds` and `rounds_left` for such a lane. The value
 must be a whole number above 0; anything else is refused when the lane loads.
 
+**A lane can run several agents.** `agents: <n>` (a whole number from 1 to 9,
+default 1) says how many agents run that lane's prompt at once. jaira starts none
+itself: `--for-lane` hands on `agents`, and the role skills tell the agent to
+unite the findings into one result and one verdict. Above 1 is refused when the
+lane loads on a lane whose `output-produces` names `outcome-what` or `plan`,
+because several agents would write one worktree.
+
 Both agent files (`CLAUDE.md`, `AGENTS.md`) carry a generated block naming this
 board's lanes in order, any loop a lane declares, and for each lane whether an
 agent may work it at all. It also says the thing that is easy to assume wrong:
