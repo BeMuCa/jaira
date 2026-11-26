@@ -11,6 +11,7 @@ func TestInboxAllAcksEverythingAndRefusesAck(t *testing.T) {
 	if out, err := runCLI(t, grace, "fetch"); err != nil {
 		t.Fatalf("baseline fetch: %v\n%s", err, out)
 	}
+	knowPerson(t, ada, "grace")
 	for _, text := range []string{"one", "two"} {
 		if out, err := runAndSend(t, ada, "msg", "grace", text); err != nil {
 			t.Fatalf("msg: %v\n%s", err, out)

@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,6 +45,17 @@ sent later, so the command fails and nothing is written.`,
 				who, ticketID = t.Assignee, t.ID
 			}
 			to := shownName(who)
+			if ticketID == "" && peopleList().Find(to) == nil {
+				// A name nobody here works under would fill an inbox nobody opens.
+				active, err := activePeople(s, peopleList())
+				if err != nil {
+					return err
+				}
+				if !slices.ContainsFunc(active, func(n string) bool { return strings.EqualFold(n, to) }) {
+					return fail(ExitValidation, "unknown_person",
+						"%s is not on this board's people list and nobody here works under that name; nothing was sent", to)
+				}
+			}
 			if peopleList().Find(to) == nil {
 				fmt.Fprintf(os.Stderr, "jaira: %s is not on this board's people list; the message is sent anyway\n", to)
 			}
