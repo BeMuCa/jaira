@@ -53,10 +53,13 @@ type Entry struct {
 	Text   string    `json:"text,omitempty"`
 }
 
-// State is the whole inbox file: what waits, and the keys already acked.
+// State is the whole inbox file: what waits, the keys already acked, and when
+// the clone last fetched. A worktree that has never seen a ticket reports an
+// assignment only when it was made at or after that fetch.
 type State struct {
-	Entries []Entry              `json:"entries"`
-	Acked   map[string]time.Time `json:"acked,omitempty"`
+	Entries   []Entry              `json:"entries"`
+	Acked     map[string]time.Time `json:"acked,omitempty"`
+	LastFetch time.Time            `json:"last_fetch,omitempty"`
 }
 
 // Load reads the inbox in dir. A clone that has never had an entry has no file
@@ -84,8 +87,18 @@ func Record(dir string, entries ...Entry) ([]Entry, error) {
 	if len(entries) == 0 {
 		return nil, nil
 	}
+	return RecordFetch(dir, time.Time{}, entries...)
+}
+
+// RecordFetch is Record for a fetch that finished at fetched: the same write
+// also sets LastFetch, so a fetch with nothing new still leaves the inbox
+// written. A zero fetched leaves LastFetch as it is.
+func RecordFetch(dir string, fetched time.Time, entries ...Entry) ([]Entry, error) {
 	var added []Entry
 	err := update(dir, func(st *State, _ time.Time) {
+		if !fetched.IsZero() {
+			st.LastFetch = fetched
+		}
 		have := map[string]bool{}
 		for _, e := range st.Entries {
 			have[e.Key] = true
@@ -111,15 +124,6 @@ func Record(dir string, entries ...Entry) ([]Entry, error) {
 func Exists(dir string) bool {
 	_, err := os.Stat(filepath.Join(dir, FileName))
 	return err == nil
-}
-
-// Start writes an empty inbox when there is none, so that the clone's first fetch
-// is the only one that is a baseline.
-func Start(dir string) error {
-	if Exists(dir) {
-		return nil
-	}
-	return update(dir, func(*State, time.Time) {})
 }
 
 // Ack removes the entries with these keys and remembers the keys as acked.
