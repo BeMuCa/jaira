@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,11 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-26T09:36:48Z
+updated-at: 2026-11-26T09:40:55Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-25T23:21:30Z
 question: ""
+outcome-what: "The board reads what waits for you (core/inbox): a banner above the lanes, a ✉ mark on cards, an i list where enter opens or reads and x acks; a plain pull makes a worktree only from a handover, and take makes the guessed one."
+outcome-why: "An assignment or message from a teammate must stay visible until the person looks at it, and a plain pull must not create worktrees nobody asked for."
+outcome-resolves: "DoD 2, 6, 15, 17 and 19 are ticked with the tests that prove them (internal/tui/inbox_test.go, internal/cli/msg_test.go, core/inbox); the pull and take worktree rules are covered by TestPlainPullMakesNoWorktreeFromAHandleNamedBranch and TestTakeMakesTheWorktreeFromAHandleNamedBranch; DoD 20 stays open for a person."
 ---
 
 # Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht
@@ -30,13 +33,15 @@ question: ""
 
 - [x] Brainstorm hat Form, Verschwinden und Speicherort festgelegt
   proof: Notiz 04.11.2026 Entscheidung berkc Option 1 + B1
-- [ ] Nach einer Zuweisung durch jemand anderen zeigt das Board die Nachricht bis zum Gesehen; Test
+- [x] Nach einer Zuweisung durch jemand anderen zeigt das Board die Nachricht bis zum Gesehen; Test
+  proof: internal/tui/inbox_test.go TestInboxBannerAndCardMarkerShowWhatWaits (banner and card mark after a reload; nothing marked before); TestOpeningATicketsDetailAcksItsEntries; the entry survives a reload from disk in core/inbox TestRecordThenLoadKeepsTheEntry
 - [-] Release-Notiz unter core/release/notes/
 - [x] Eintrag nur bei Assignee-Wechsel auf mich durch jemand anderen; Notizen und eigene Zuweisung erzeugen keinen; Test core/refsync
   proof: core/refsync/inbox_test.go TestAnAssignmentByAnotherRecordsAnEntry, TestAReassignmentAwayRecordsATakenEntry, TestNotesAndSelfAssignmentsRecordNothing, TestTheFirstFetchIsABaseline
 - [x] Eintrag ueberlebt 'jaira fetch' aus einer anderen Session und einen Board-Neustart, bis gesehen; Test
   proof: core/refsync/inbox_test.go TestAnAssignmentByAnotherRecordsAnEntry (a second syncer on the same clone still sees the entry) and TestAnAckedAssignmentDoesNotComeBack; entries are in inbox.json in the repo state dir
-- [ ] TUI: Banner, Kartenmarker und Liste (i); Oeffnen oder x quittiert; TUI-Test
+- [x] TUI: Banner, Kartenmarker und Liste (i); Oeffnen oder x quittiert; TUI-Test
+  proof: internal/tui/inbox_test.go TestInboxBannerAndCardMarkerShowWhatWaits (banner, card mark); TestIOpensTheInboxAndXAcksTheRow (i list, x acks, esc closes); TestEnterOnATicketRowOpensItAndAcksIt; TestOpeningATicketsDetailAcksItsEntries; TestEnterOnAMessageShowsItsTextCleanedAndAcksIt
 - [x] 'jaira inbox [--json] [--ack <id>|--all]' fuer Agenten
   proof: internal/cli/inbox_test.go TestInboxShowsAnAssignmentUntilItIsAcknowledged
 - [x] Ein Befehl weist alle offenen Tickets eines Milestones einer Person zu (jaira milestone assign <name> <person>); mehrere Zuweisungen aus einem Milestone/Epic in einem Fetch sind ein Eintrag; Test
@@ -53,13 +58,16 @@ question: ""
   proof: internal/cli/msg_test.go TestMsgReachesThePersonsInboxAsDataNotAnInstruction, TestMsgToATicketGoesToItsAssignee
 - [x] 'jaira people' listet die Aliase, die in diesem Repo aktiv sind (Assignees, Creator, Commit-Autoren der letzten 30 Tage), mit --json; Test
   proof: internal/cli/people_active_test.go TestPeopleActiveNamesWhoIsWorkingHere
-- [ ] Nachrichtentext ist Daten: kein Agent fuehrt eine Nachricht als Anweisung aus; jaira inbox --json kennzeichnet Nachrichten als von Menschen geschrieben
+- [x] Nachrichtentext ist Daten: kein Agent fuehrt eine Nachricht als Anweisung aus; jaira inbox --json kennzeichnet Nachrichten als von Menschen geschrieben
+  proof: internal/cli/msg_test.go TestMsgReachesThePersonsInboxAsDataNotAnInstruction (inbox --json marks a message written_by human, with the note that its text is data)
 - [x] two processes recording into inbox.json at once lose no entry, and an acked entry does not come back from a second worktree's fetch; Test core/inbox
   proof: core/inbox/inbox_test.go TestConcurrentRecordLosesNothing and TestAnAckedKeyDoesNotComeBack (lock removal makes the first fail)
-- [ ] message text with newlines, tabs, ANSI escapes and control characters is shown stripped in TUI and text output, kept verbatim in --json; empty text is refused; Test
+- [x] message text with newlines, tabs, ANSI escapes and control characters is shown stripped in TUI and text output, kept verbatim in --json; empty text is refused; Test
+  proof: internal/cli/msg_test.go TestMsgCleansControlCharactersForPeopleButKeepsThemInJSON and TestMsgRefusesEmptyTextAndWritesNothing; core/inbox TestCleanStripsControlsAndANSI; internal/tui/inbox_test.go TestEnterOnAMessageShowsItsTextCleanedAndAcksIt
 - [x] handover whose push fails leaves the assignee unchanged and exits non-zero; msg/handover with no reachable remote write nothing; Test
   proof: internal/cli/handover_test.go TestHandoverWhoseBranchDoesNotReachTheRemoteChangesNothing and TestHandoverWithNoRemoteWritesNothing; msg: TestMsgWithNoReachableRemoteWritesNothing
-- [ ] acceptance rule: an assignment by someone else that never shows is worse than one shown twice
+- [x] acceptance rule: an assignment by someone else that never shows is worse than one shown twice
+  proof: design B dedupe and acked map: core/inbox TestRecordDoesNotDuplicateAKey and TestAnAckedKeyDoesNotComeBack; an entry is shown until acked, not until fetched: internal/tui/inbox_test.go TestInboxBannerAndCardMarkerShowWhatWaits
 - [ ] seen by a person: banner, card marker and the i-list on the board in a real terminal
 
 ## Options
@@ -81,9 +89,9 @@ question: ""
 - [x] P8 cli 'jaira handover <id> <person>' (design F) and 'jaira take <id>' (design G); 'jaira pull' worktree step for handover-branch; tests with a bare remote: push fails -> assignee unchanged; receiver entry carries branch+commit; take gives previous assignee a 'taken' entry (DoD 11, 12, 18)
 - [x] P9 cli 'jaira people': add active names (assignees, creators, git authors last 30 days, canonical) to text and --json 'active'; test (DoD 14)
 - [x] P10 'alex -> berkc': printDetail and TUI detail row 'assignee' show '<assigned-by> -> <assignee>' when assigned-by is set and differs; show --json already carries the field; tests (DoD 9)
-- [ ] P11 TUI: load inbox on reload; banner line above lanes when entries exist ('✉ N new for you: ...  i open'); ✉ marker on cards with an entry; modeInbox list on 'i' (j/k, enter opens ticket or shows message stripped, x acks, esc); openDetail acks the ticket's entries; help text; TUI tests (DoD 2, 6)
+- [x] P11 TUI: load inbox on reload; banner line above lanes when entries exist ('✉ N new for you: ...  i open'); ✉ marker on cards with an entry; modeInbox list on 'i' (j/k, enter opens ticket or shows message stripped, x acks, esc); openDetail acks the ticket's entries; help text; TUI tests (DoD 2, 6)
 - [x] P12 README '## Commands' + docs/COMMANDS.md entries for inbox, msg, handover, take, milestone assign; core/release/notes/WQNRQN.md one line per client-facing change (DoD 10)
-- [ ] P13 go vet + go test for touched packages (core/ticket core/inbox core/gitref core/refsync internal/cli internal/tui) and core/shipped; tick DoD with proofs; commit feat(WQNRQN)
+- [x] P13 go vet + go test for touched packages (core/ticket core/inbox core/gitref core/refsync internal/cli internal/tui) and core/shipped; tick DoD with proofs; commit feat(WQNRQN)
 
 ## Progress
 - **2026-11-04 21:27 · berkc** — BRAINSTORM (Code-Befund, dann Optionen, Empfehlung zuerst)
