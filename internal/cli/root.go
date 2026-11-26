@@ -264,6 +264,7 @@ Exit codes:
 		newProjectsCmd(),
 		newWhoamiCmd(),
 		newPeopleCmd(),
+		newInboxCmd(),
 		newShareCmd(),
 		newUpdateCmd(),
 		newSelfCmd(),
