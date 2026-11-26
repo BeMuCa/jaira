@@ -18,6 +18,9 @@ type fakeInbox struct {
 	other   Mail
 	offline bool
 	writes  int
+	// localFail is a push that lands while the local update-ref after it fails,
+	// as gitref.publish reports it: the commit comes back with the error.
+	localFail bool
 }
 
 func (f *fakeInbox) Usable() error { return nil }
@@ -45,6 +48,9 @@ func (f *fakeInbox) WriteInbox(_ string, content []byte, lease string) (string, 
 		return "", gitref.ErrRaceLost
 	}
 	f.content, f.sha = content, f.sha+1
+	if f.localFail {
+		return fmt.Sprint(f.sha), errors.New("update-ref failed")
+	}
 	return fmt.Sprint(f.sha), nil
 }
 
@@ -88,6 +94,19 @@ func TestSendGivesUpWhenEveryRoundLoses(t *testing.T) {
 	r := &fakeInbox{races: 100, other: Mail{From: "carol", Text: "x"}}
 	if err := Send(r, "grace", Mail{From: "ada", Text: "hi"}); !errors.Is(err, ErrBusy) {
 		t.Fatalf("send against a constant race: %v, want ErrBusy", err)
+	}
+}
+
+// The push landed and only the local copy of the ref failed to move: the message
+// is on the remote, so the send is a success. A failure here would have the
+// caller send it again, and the message would arrive twice.
+func TestSendCountsAPushThatLandedAsSent(t *testing.T) {
+	r := &fakeInbox{localFail: true}
+	if err := Send(r, "grace", Mail{From: "ada", Text: "hi"}); err != nil {
+		t.Fatalf("send reported %v, but the message reached the remote", err)
+	}
+	if got, _ := Parse(r.content); len(got) != 1 {
+		t.Errorf("remote holds %d messages, want 1", len(got))
 	}
 }
 

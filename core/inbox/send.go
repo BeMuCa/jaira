@@ -72,8 +72,13 @@ func Send(r Repo, slug string, m Mail) error {
 			content = append(content, '\n')
 		}
 		next := append(append([]byte{}, content...), append(line, '\n')...)
-		_, err = r.WriteInbox(slug, next, lease)
+		commit, err := r.WriteInbox(slug, next, lease)
 		if err == nil {
+			return nil
+		}
+		// A commit with the error means the push landed and only the local copy
+		// of the ref failed to move: the message is on the remote.
+		if commit != "" {
 			return nil
 		}
 		if !errors.Is(err, gitref.ErrRaceLost) {
