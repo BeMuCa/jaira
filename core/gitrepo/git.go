@@ -462,3 +462,84 @@ func (r *Repo) huntedSpecs(commit string, paths []string) ([]string, error) {
 	}
 	return specs, nil
 }
+
+// Dirty reports whether the working tree has any change, staged or not.
+func (r *Repo) Dirty() (bool, error) {
+	out, err := r.run("status", "--porcelain")
+	return strings.TrimSpace(out) != "", err
+}
+
+// CommitAll stages every change in the working tree and commits it. It is the
+// one place a handover turns uncommitted work into a commit the receiver can
+// check out.
+func (r *Repo) CommitAll(message string) error {
+	if _, err := r.run("add", "-A"); err != nil {
+		return err
+	}
+	_, err := r.run("commit", "--quiet", "-m", message)
+	return err
+}
+
+// Push sends branch to remote and sets it as the branch's upstream. It fails
+// when the remote refuses, and nothing about the local branch changes then.
+func (r *Repo) Push(remote, branch string) error {
+	_, err := r.run("push", "--quiet", "-u", remote, branch)
+	return err
+}
+
+// RemoteBranches lists the branches remote has as last fetched, by bare name.
+func (r *Repo) RemoteBranches(remote string) []string {
+	out, err := r.run("for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/"+remote+"/")
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, n := range strings.Split(strings.TrimSpace(out), "\n") {
+		if n = strings.TrimSpace(n); n != "" && n != "HEAD" {
+			names = append(names, n)
+		}
+	}
+	return names
+}
+
+// CheckedOut reports whether some worktree of this repository has branch
+// checked out. git refuses a second checkout of one branch, so a new worktree
+// for it can only be made when this is false.
+func (r *Repo) CheckedOut(branch string) bool {
+	out, err := r.run("worktree", "list", "--porcelain")
+	return err == nil && strings.Contains(out, "\nbranch refs/heads/"+branch+"\n")
+}
+
+// AddWorktree fetches branch from remote and checks it out in a new worktree
+// at path. A local branch of that name is reused as it is; otherwise one is
+// created to track the remote's.
+func (r *Repo) AddWorktree(path, remote, branch string) error {
+	if _, err := r.run("fetch", "--quiet", remote, branch); err != nil {
+		return err
+	}
+	if _, err := r.run("show-ref", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
+		_, err = r.run("worktree", "add", path, branch)
+		return err
+	}
+	_, err := r.run("worktree", "add", "--track", "-b", branch, path, remote+"/"+branch)
+	return err
+}
+
+// Author is who wrote a commit, as git records it.
+type Author struct{ Name, Email string }
+
+// RecentAuthors lists the author of every commit since the given git date (for
+// example "30.days"), one entry per commit. A repository with no history has no
+// authors, and that is an answer, not an error.
+func (r *Repo) RecentAuthors(since string) []Author {
+	out, err := r.run("log", "--since="+since, "--format=%an%x1f%ae")
+	if err != nil || strings.TrimSpace(out) == "" {
+		return nil
+	}
+	var authors []Author
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		name, email, _ := strings.Cut(line, "\x1f")
+		authors = append(authors, Author{Name: name, Email: email})
+	}
+	return authors
+}

@@ -1,0 +1,181 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// handOverSetup is a board with a branch in ada's clone, one commit on it, and
+// a ticket ada has pulled, so the ticket's work is on that branch.
+func handOverSetup(t *testing.T) (ada, grace, h, branch string) {
+	t.Helper()
+	ada, grace = twoBoards(t)
+	branch = "feat/handed"
+	gitRun(t, ada, "checkout", "-q", "-b", branch)
+	gitRun(t, ada, "commit", "--allow-empty", "-q", "-m", "work on the ticket")
+	if out, err := runAndSend(t, ada, "create", "the handed work"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	h = handleFromList(t, ada, "the handed work")
+	// A fetch first, so ada's clone has seen state for her own pull to update.
+	if out, err := runCLI(t, ada, "fetch"); err != nil {
+		t.Fatalf("baseline fetch: %v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, ada, "pull", h); err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	return ada, grace, h, branch
+}
+
+func TestHandoverWhoseBranchDoesNotReachTheRemoteChangesNothing(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, _, h, _ := handOverSetup(t)
+	// The remote refuses every push, so the branch cannot arrive.
+	bare := gitOut(t, ada, "remote", "get-url", "origin")
+	hook := filepath.Join(strings.TrimSpace(bare), "hooks", "pre-receive")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho refused >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := runAndSend(t, ada, "handover", h, "grace")
+	if err == nil || exitCode(err) != ExitError {
+		t.Fatalf("handover with a refused push: err %v, want exit %d\n%s", err, ExitError, out)
+	}
+	got := jsonCLI(t, ada, "show", h)
+	if got["assignee"] != "ada" {
+		t.Errorf("assignee %v after a refused push, want it still ada", got["assignee"])
+	}
+	if got["handover-branch"] != nil && got["handover-branch"] != "" {
+		t.Errorf("handover-branch %v written after a refused push", got["handover-branch"])
+	}
+}
+
+func TestHandoverGivesTheReceiverTheBranchAndTheCommit(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace, h, branch := handOverSetup(t)
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("baseline fetch: %v\n%s", err, out)
+	}
+	// Uncommitted work goes into a wip commit, and that commit is what the
+	// receiver is handed.
+	if err := os.WriteFile(filepath.Join(ada, "notes.txt"), []byte("half done\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAndSend(t, ada, "handover", h, "grace"); err != nil {
+		t.Fatalf("handover: %v\n%s", err, out)
+	}
+	head := strings.TrimSpace(gitOut(t, ada, "rev-parse", "HEAD"))
+	if subject := strings.TrimSpace(gitOut(t, ada, "log", "-1", "--format=%s")); subject != "wip("+h+"): hand over to grace" {
+		t.Errorf("commit subject %q, want the wip commit for the handover", subject)
+	}
+
+	out, err := runCLI(t, grace, "inbox", "--json")
+	if err != nil {
+		t.Fatalf("inbox --json: %v\n%s", err, out)
+	}
+	var got struct {
+		Entries []struct {
+			Kind    string `json:"kind"`
+			Tickets []struct {
+				Branch string `json:"branch"`
+				Commit string `json:"commit"`
+			} `json:"tickets"`
+		} `json:"entries"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, r := range got.Entries {
+		if r.Kind != "assigned" || len(r.Tickets) != 1 {
+			continue
+		}
+		if r.Tickets[0].Branch != branch || r.Tickets[0].Commit != head {
+			t.Errorf("handover entry carries %+v, want branch %s at %s", r.Tickets[0], branch, head)
+		}
+		return
+	}
+	t.Fatalf("no assigned entry for the handover in %s", out)
+}
+
+func TestTakeTellsThePreviousHolderAfterTheirFetch(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace, h, _ := handOverSetup(t)
+	if out, err := runAndSend(t, grace, "take", h); err != nil {
+		t.Fatalf("take: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, ada, "fetch"); err != nil {
+		t.Fatalf("ada fetch: %v\n%s", err, out)
+	}
+	out, err := runCLI(t, ada, "inbox", "--json")
+	if err != nil {
+		t.Fatalf("inbox --json: %v\n%s", err, out)
+	}
+	var got struct {
+		Entries []struct {
+			Kind string `json:"kind"`
+		} `json:"entries"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, e := range got.Entries {
+		if e.Kind == "taken" {
+			return
+		}
+	}
+	t.Errorf("ada's inbox after the take %s, want a taken entry", out)
+}
+
+func TestPullChecksOutTheHandedBranchBesideTheClone(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace, h, branch := handOverSetup(t)
+	if out, err := runAndSend(t, ada, "handover", h, "grace"); err != nil {
+		t.Fatalf("handover: %v\n%s", err, out)
+	}
+	out, err := runAndSend(t, grace, "pull", h)
+	if err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	wt := filepath.Join(filepath.Dir(grace), filepath.Base(grace)+"-"+h)
+	if _, err := os.Stat(wt); err != nil {
+		t.Fatalf("no worktree at %s: %v\n%s", wt, err, out)
+	}
+	if list := gitOut(t, grace, "worktree", "list", "--porcelain"); !strings.Contains(list, "branch refs/heads/"+branch) {
+		t.Errorf("worktree list %q, want %s checked out", list, branch)
+	}
+	if !strings.Contains(out, branch+" is checked out in "+wt) {
+		t.Errorf("pull output %q does not say where the branch went", out)
+	}
+}
+
+func TestHandoverWithNoRemoteWritesNothing(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_LANES_DIR", filepath.Join(t.TempDir(), "no-lanes"))
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "--quiet")
+	gitRun(t, dir, "config", "user.name", "ada")
+	gitRun(t, dir, "config", "user.email", "ada@example.test")
+	if out, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatalf("init: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, dir, "create", "solo work"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	h := handleFromList(t, dir, "solo work")
+	before := gitOut(t, dir, "status", "--porcelain")
+
+	out, err := runCLI(t, dir, "handover", h, "grace")
+	if err == nil || exitCode(err) != ExitError {
+		t.Fatalf("handover with no remote: err %v, want exit %d\n%s", err, ExitError, out)
+	}
+	if after := gitOut(t, dir, "status", "--porcelain"); after != before {
+		t.Errorf("status changed from %q to %q; a refused handover must write nothing", before, after)
+	}
+	if got := jsonCLI(t, dir, "show", h); got["assignee"] != nil && got["assignee"] != "" {
+		t.Errorf("assignee %v after a refused handover, want none", got["assignee"])
+	}
+}

@@ -3,11 +3,15 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -78,6 +82,9 @@ no ref to read, so there is nothing to take over.`,
 				return err
 			}
 
+			if wt := pullWorktree(s, id); wt != "" && !g.jsonOut {
+				fmt.Fprintln(cmd.OutOrStdout(), wt)
+			}
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), got)
 			}
@@ -115,6 +122,50 @@ no ref to read, so there is nothing to take over.`,
 	}
 	cmd.Flags().BoolVar(&steal, "steal", false, "take a ticket somebody else has pulled")
 	return cmd
+}
+
+// pullWorktree checks out the branch a ticket's work is on, in a worktree beside
+// this one. The branch is the one the ticket was handed with; without one it is
+// the single remote branch whose name carries the handle, and several such
+// branches mean none is picked. A branch some worktree already has is left
+// alone. It returns what it did for the person to read, or "" for nothing.
+func pullWorktree(s *ticket.Store, id string) string {
+	repo := gitrepo.Repo{Dir: s.Root}
+	if !repo.IsRepo() {
+		return ""
+	}
+	handle := ticket.Handle(id)
+	branch := ""
+	if t, err := s.Load(id); err == nil {
+		branch = t.HandoverBranch
+	}
+	if branch == "" {
+		var named []string
+		for _, b := range repo.RemoteBranches(refs.Repo.RemoteName()) {
+			if strings.Contains(strings.ToLower(b), strings.ToLower(handle)) {
+				named = append(named, b)
+			}
+		}
+		if len(named) != 1 {
+			return ""
+		}
+		branch = named[0]
+	}
+	if repo.CheckedOut(branch) {
+		return ""
+	}
+	root, err := repo.Root()
+	if err != nil {
+		return ""
+	}
+	path := filepath.Join(filepath.Dir(root), filepath.Base(root)+"-"+handle)
+	if _, err := os.Stat(path); err == nil {
+		return fmt.Sprintf("%s: %s already exists, so no worktree was made for %s", handle, path, branch)
+	}
+	if err := repo.AddWorktree(path, refs.Repo.RemoteName(), branch); err != nil {
+		return fmt.Sprintf("%s: could not make a worktree for %s: %v", handle, branch, err)
+	}
+	return fmt.Sprintf("%s: %s is checked out in %s", handle, branch, path)
 }
 
 // holder names who the ticket belongs to, for the refusal that is about

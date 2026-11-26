@@ -1395,6 +1395,19 @@ func (y *Syncer) loadSeen() seen {
 	return s
 }
 
+// noteSeen records the ref as this clone wrote it. Without this a takeover is
+// judged against the last fetch, which can predate this clone's own pull: the
+// previous holder would then never be told. A clone with no seen record keeps
+// none, so its first fetch stays a baseline.
+func (y *Syncer) noteSeen(id, sha string) {
+	if !y.seenExists() {
+		return
+	}
+	s := y.loadSeen()
+	s[id] = sha
+	y.saveSeen(s)
+}
+
 // saveSeen records what was just reported. A failure here is silent on purpose:
 // the worst it costs is one repeated notification, and refusing a fetch over it
 // would cost the feature.
@@ -1777,6 +1790,12 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	if err := d.SetScalar(ticket.FieldAssignee, y.Actor); err != nil {
 		return nil, err
 	}
+	// Who put the name there, as Store.Mutate records it: the receiver of a
+	// taken-over ticket reads "from -> to", and the previous holder's 'taken'
+	// entry names the taker as its sender.
+	if err := d.SetScalar(ticket.FieldAssignedBy, y.Actor); err != nil {
+		return nil, err
+	}
 	if err := ticket.Touch(d, time.Now()); err != nil {
 		return nil, err
 	}
@@ -1785,7 +1804,8 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	}
 	taken := d.Bytes()
 
-	if _, err := y.Repo.Write(id, taken, lease); err != nil {
+	sha, err := y.Repo.Write(id, taken, lease)
+	if err != nil {
 		if errors.Is(err, gitref.ErrRaceLost) {
 			out := &Pulled{ID: id}
 			if w, wErr := y.winner(id); wErr == nil {
@@ -1795,6 +1815,7 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 		}
 		return nil, err
 	}
+	y.noteSeen(id, sha)
 
 	title, _, _ := d.Scalar(ticket.FieldTitle)
 	path := filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, title))
