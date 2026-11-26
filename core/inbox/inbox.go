@@ -53,13 +53,14 @@ type Entry struct {
 	Text   string    `json:"text,omitempty"`
 }
 
-// State is the whole inbox file: what waits, the keys already acked, and when
-// the clone last fetched. A worktree that has never seen a ticket reports an
-// assignment only when it was made at or after that fetch.
+// State is the whole inbox file: what waits, the keys already acked, and the
+// commit each ticket ref was at when a fetch last read it (Seen). Seen is shared
+// by every worktree of the clone, so a fetch in any of them classifies a ref
+// change against what the others already reported.
 type State struct {
-	Entries   []Entry              `json:"entries"`
-	Acked     map[string]time.Time `json:"acked,omitempty"`
-	LastFetch time.Time            `json:"last_fetch,omitempty"`
+	Entries []Entry              `json:"entries"`
+	Acked   map[string]time.Time `json:"acked,omitempty"`
+	Seen    map[string]string    `json:"seen,omitempty"`
 }
 
 // Load reads the inbox in dir. A clone that has never had an entry has no file
@@ -87,17 +88,21 @@ func Record(dir string, entries ...Entry) ([]Entry, error) {
 	if len(entries) == 0 {
 		return nil, nil
 	}
-	return RecordFetch(dir, time.Time{}, entries...)
+	return RecordFetch(dir, nil, entries...)
 }
 
-// RecordFetch is Record for a fetch that finished at fetched: the same write
-// also sets LastFetch, so a fetch with nothing new still leaves the inbox
-// written. A zero fetched leaves LastFetch as it is.
-func RecordFetch(dir string, fetched time.Time, entries ...Entry) ([]Entry, error) {
+// RecordFetch is Record for a fetch: the same write also merges seen into the
+// stored Seen map, so the inbox is written even when nothing is new, and the
+// next fetch in any worktree classifies against these commits. A nil seen
+// leaves Seen as it is.
+func RecordFetch(dir string, seen map[string]string, entries ...Entry) ([]Entry, error) {
 	var added []Entry
 	err := update(dir, func(st *State, _ time.Time) {
-		if !fetched.IsZero() {
-			st.LastFetch = fetched
+		if st.Seen == nil {
+			st.Seen = map[string]string{}
+		}
+		for id, sha := range seen {
+			st.Seen[id] = sha
 		}
 		have := map[string]bool{}
 		for _, e := range st.Entries {

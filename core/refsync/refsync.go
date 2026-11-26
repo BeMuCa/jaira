@@ -1148,23 +1148,17 @@ func (y *Syncer) seenExists() bool {
 // assignmentEntries says what one ref change hands to me or takes from me.
 // Only a change someone else made counts: my own writes, and notes on a ticket
 // that is already mine, record nothing. prevSHA is the commit this clone last
-// reported, "" when it never saw the ticket; the old state is read from it.
-// batch is the fetch that brought the change: every entry of one fetch carries
-// the same one, which lets the inbox show them as one row. since is the clone's
-// last fetch: a ticket this clone never saw is news only when it changed at or
-// after that, because anything older was already reported by the fetch before.
-func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batch string, since time.Time) []inbox.Entry {
+// reported, "" when no fetch of any worktree of the clone saw the ticket; the old
+// state is read from it. batch is the fetch that brought the change: every entry
+// of one fetch carries the same one, which lets the inbox show them as one row.
+// A ticket unseen so far is classified against nothing, so an assignment to me
+// by someone else is news whenever its ref first arrives, whatever updated-at says.
+func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batch string) []inbox.Entry {
 	if prevSHA == sha || y.IsMine == nil {
 		return nil
 	}
 	now, ok := decodeTicket(id, content)
 	if !ok {
-		return nil
-	}
-	// updated-at has one-second precision, so the fetch time is cut to the second
-	// too: a change in the same second as the fetch is news, as the acceptance
-	// rule prefers a repeat to a missed assignment.
-	if prevSHA == "" && now.UpdatedAt.Before(since.Truncate(time.Second)) {
 		return nil
 	}
 	oldAssignee, oldCommit := "", ""
@@ -1298,7 +1292,6 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		}
 		return nil, err
 	}
-	fetched := time.Now().UTC()
 	ids, err := y.Repo.List()
 	if err != nil {
 		return nil, err
@@ -1306,17 +1299,20 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	// The inbox is shared by every worktree of the clone, so the first fetch is
 	// a baseline for the repository: decided by the inbox's existence, not by
 	// this worktree's seen-state. Whatever is already assigned to the clone is
-	// not news, so no assignment entry is recorded for it.
+	// not news, so no assignment entry is recorded for it. Once the inbox exists,
+	// its Seen map says what each ticket ref was at when a fetch of any worktree
+	// last read it.
 	inboxBefore := y.Store != nil && inbox.Exists(y.Store.RepoStateDir())
-	var lastFetch time.Time
+	var prev map[string]string
 	if inboxBefore {
 		st, err := inbox.Load(y.Store.RepoStateDir())
 		if err != nil {
 			return nil, err
 		}
-		lastFetch = st.LastFetch
+		prev = st.Seen
 	}
 	known := y.loadSeen()
+	ticketSeen := make(map[string]string, len(ids))
 	next := make(seen, len(ids))
 	var out []Arrival
 	var entries []inbox.Entry
@@ -1329,6 +1325,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 			continue
 		}
 		next[id] = sha
+		ticketSeen[id] = sha
 		a := Arrival{ID: id, SHA: sha, Changed: known[id] != sha}
 		d, err := ticket.ParseDoc(content)
 		if err != nil {
@@ -1353,7 +1350,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		a.Local = y.hasLocal(id)
 		out = append(out, a)
 		if inboxBefore {
-			entries = append(entries, y.assignmentEntries(id, known[id], content, sha, batch, lastFetch)...)
+			entries = append(entries, y.assignmentEntries(id, prev[id], content, sha, batch)...)
 		}
 	}
 	// A ref that has vanished while a file for it is still here is unfinished
@@ -1379,9 +1376,9 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	// fetch reports the same change again, instead of it being forgotten here.
 	newly := map[string]bool{}
 	if y.Store != nil {
-		// Written on every fetch, even with nothing new, so the inbox's last
-		// fetch time is current for the next worktree's first fetch.
-		added, err := inbox.RecordFetch(y.Store.RepoStateDir(), fetched, entries...)
+		// Written on every fetch, even with nothing new: its Seen map is the
+		// baseline the next fetch of any worktree classifies against.
+		added, err := inbox.RecordFetch(y.Store.RepoStateDir(), ticketSeen, entries...)
 		if err != nil {
 			return nil, err
 		}
@@ -1467,9 +1464,14 @@ func (y *Syncer) loadSeen() seen {
 
 // noteSeen records the ref as this clone wrote it. Without this a takeover is
 // judged against the last fetch, which can predate this clone's own pull: the
-// previous holder would then never be told. A clone with no seen record keeps
+// previous holder would then never be told. The shared inbox view takes the
+// commit too, but only once the inbox exists: writing it first would make the
+// clone's first fetch look like a later one. A clone with no seen record keeps
 // none.
 func (y *Syncer) noteSeen(id, sha string) {
+	if y.Store != nil && inbox.Exists(y.Store.RepoStateDir()) {
+		_, _ = inbox.RecordFetch(y.Store.RepoStateDir(), map[string]string{id: sha})
+	}
 	if !y.seenExists() {
 		return
 	}

@@ -170,3 +170,27 @@ func TestCleanStripsControlsAndANSI(t *testing.T) {
 		}
 	}
 }
+
+// A fetch writes its entries and the commits it read in one go, and a fetch
+// with nothing new still writes the file: its Seen is the baseline the next
+// worktree reads.
+func TestRecordFetchWritesEntriesAndSeenTogether(t *testing.T) {
+	dir := t.TempDir()
+	added, err := RecordFetch(dir, map[string]string{"AAAAAA": "sha1"}, entry("a", "AAAAAA"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(added) != 1 {
+		t.Fatalf("added %d entries, want 1", len(added))
+	}
+	if _, err := RecordFetch(dir, map[string]string{"BBBBBB": "sha2"}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Entries) != 1 || st.Seen["AAAAAA"] != "sha1" || st.Seen["BBBBBB"] != "sha2" {
+		t.Errorf("state after two fetches: entries %d, seen %v; want one entry, both commits kept", len(st.Entries), st.Seen)
+	}
+}
