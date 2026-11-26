@@ -1126,6 +1126,10 @@ type Arrival struct {
 	// announcing it on every fetch would train the user to ignore the thing.
 	Changed bool `json:"changed"`
 
+	// Recorded says this fetch put a new assignment for this user in the inbox:
+	// the one moment it is news. A ticket that was already waiting there is not.
+	Recorded bool `json:"recorded"`
+
 	// Local says a ticket file for this id exists in the working tree. False
 	// means the ticket reached this clone only on its ref — the case a
 	// teammate's unmerged branch cannot deliver.
@@ -1195,10 +1199,19 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batc
 	return out
 }
 
+// inboxSeen is the refs-seen key of the inbox ref with this slug. Ticket ids
+// are the other keys, and no id has the prefix.
+func inboxSeen(slug string) string { return "inbox:" + slug }
+
 // messageEntries reads the inbox ref of each of my names and returns the
-// messages on it. An inbox nobody has written to is empty, not an error.
-func (y *Syncer) messageEntries() ([]inbox.Entry, error) {
+// messages that arrived since this clone last fetched it. A line already in the
+// inbox at the commit the clone last saw is not returned, so a message whose
+// acked key has been pruned does not come back. It also returns the commit each
+// inbox is at now, for the seen-state. An inbox nobody has written to is empty,
+// not an error.
+func (y *Syncer) messageEntries(known seen) ([]inbox.Entry, seen, error) {
 	var out []inbox.Entry
+	tips := seen{}
 	done := map[string]bool{}
 	for _, name := range y.Me {
 		slug := identity.Slug(name)
@@ -1206,22 +1219,45 @@ func (y *Syncer) messageEntries() ([]inbox.Entry, error) {
 			continue
 		}
 		done[slug] = true
-		content, _, err := y.Repo.ReadInbox(slug)
+		content, sha, err := y.Repo.ReadInbox(slug)
 		if errors.Is(err, gitref.ErrNoRef) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
+		}
+		tips[inboxSeen(slug)] = sha
+		prev := known[inboxSeen(slug)]
+		if prev == sha {
+			continue
 		}
 		msgs, err := inbox.Parse(content)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
+		}
+		// A first sight has no previous commit, so every line is new: they are
+		// addressed to this user. Lines are keyed by their content, so a line
+		// that was at prev is the same line now.
+		had := map[string]bool{}
+		if prev != "" {
+			if old, err := y.Repo.ReadInboxAt(slug, prev); err == nil {
+				// An old commit that does not parse counts as no lines: failing here
+				// would repeat on every fetch, since the seen-state is not saved.
+				if prior, err := inbox.Parse(old); err == nil {
+					for _, m := range prior {
+						had[m.Key] = true
+					}
+				}
+			}
 		}
 		for _, m := range msgs {
+			if had[m.Key] {
+				continue
+			}
 			out = append(out, inbox.Entry{Key: m.Key, Kind: inbox.Message, ID: m.Ticket, From: m.From, At: m.At, Text: m.Text})
 		}
 	}
-	return out, nil
+	return out, tips, nil
 }
 
 // decodeTicket reads a ticket file that a ref carries.
@@ -1312,17 +1348,30 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 			next[id] = sha
 		}
 	}
-	msgs, err := y.messageEntries()
+	msgs, tips, err := y.messageEntries(known)
 	if err != nil {
 		return nil, err
 	}
 	entries = append(entries, msgs...)
+	for k, v := range tips {
+		next[k] = v
+	}
 	// Recorded before the seen-state is saved: if the write fails the next
 	// fetch reports the same change again, instead of it being forgotten here.
+	newly := map[string]bool{}
 	if y.Store != nil && len(entries) > 0 {
-		if err := inbox.Record(y.Store.RepoStateDir(), entries...); err != nil {
+		added, err := inbox.RecordNew(y.Store.RepoStateDir(), entries...)
+		if err != nil {
 			return nil, err
 		}
+		for _, e := range added {
+			if e.Kind == inbox.Assigned {
+				newly[e.ID] = true
+			}
+		}
+	}
+	for i := range out {
+		out[i].Recorded = newly[out[i].ID]
 	}
 	y.saveSeen(next)
 	return out, nil

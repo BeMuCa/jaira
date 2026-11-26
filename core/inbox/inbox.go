@@ -80,10 +80,18 @@ func Load(dir string) (*State, error) {
 // read-modify-write under the lock, so two processes recording at once lose
 // nothing.
 func Record(dir string, entries ...Entry) error {
+	_, err := RecordNew(dir, entries...)
+	return err
+}
+
+// RecordNew is Record and also returns the entries it added: what a fetch found
+// new, as opposed to what was already waiting.
+func RecordNew(dir string, entries ...Entry) ([]Entry, error) {
 	if len(entries) == 0 {
-		return nil
+		return nil, nil
 	}
-	return update(dir, func(st *State, _ time.Time) {
+	var added []Entry
+	err := update(dir, func(st *State, _ time.Time) {
 		have := map[string]bool{}
 		for _, e := range st.Entries {
 			have[e.Key] = true
@@ -97,8 +105,10 @@ func Record(dir string, entries ...Entry) error {
 			}
 			have[e.Key] = true
 			st.Entries = append(st.Entries, e)
+			added = append(added, e)
 		}
 	})
+	return added, err
 }
 
 // Ack removes the entries with these keys and remembers the keys as acked.

@@ -215,16 +215,16 @@ func printFiledMilestones(w io.Writer, names []string) {
 	fmt.Fprintf(w, "Whoever filed one brings it back with 'jaira restore <file>' (the file name in the logbook).\n")
 }
 
-// announceArrivals raises one notification per ticket newly assigned to this
-// user. Only Mine and only Changed: a ticket that has been sitting there
-// assigned to me since last week is not news, and announcing it on every fetch
-// would teach the user to ignore the notification.
+// announceArrivals raises one notification per ticket this fetch put in the
+// inbox as assigned to this user. Only what this fetch recorded: a ticket that
+// was already waiting is not news, and announcing it on every fetch would teach
+// the user to ignore the notification.
 func announceArrivals(arrivals []refsync.Arrival) {
 	if !settings.Load().NotifyEnabled() {
 		return
 	}
 	for _, a := range arrivals {
-		if !a.Mine || !a.Changed {
+		if !a.Recorded {
 			continue
 		}
 		title := a.Title

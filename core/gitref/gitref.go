@@ -479,6 +479,12 @@ func (r *Repo) ReadInbox(slug string) ([]byte, string, error) {
 	return r.refRead(InboxRefName(slug), InboxFile)
 }
 
+// ReadInboxAt returns the messages file as it was at the inbox commit sha, so a
+// clone can tell which lines arrived after the commit it last saw.
+func (r *Repo) ReadInboxAt(slug, sha string) ([]byte, error) {
+	return r.readEntry(InboxRefName(slug), sha, InboxFile)
+}
+
 // WriteInbox puts the messages file on the inbox ref and pushes it, under the
 // same compare-and-swap as the people file.
 func (r *Repo) WriteInbox(slug string, content []byte, lease string) (string, error) {

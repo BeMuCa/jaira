@@ -1,7 +1,9 @@
 package refsync_test
 
 import (
+	"encoding/json"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -228,5 +230,91 @@ func TestOneFetchGivesItsEntriesOneBatch(t *testing.T) {
 	at, err := time.Parse(time.RFC3339, got[0].Batch)
 	if err != nil || at.Before(before) || at.After(after) {
 		t.Fatalf("batch %q is not the time of this fetch (%v to %v)", got[0].Batch, before, after)
+	}
+}
+
+// Only the fetch that records an assignment flags it: a later fetch with nothing
+// new says nothing about it again.
+func TestOnlyTheFetchThatRecordsAnAssignmentFlagsIt(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "handed over")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, id, "grace")
+	got, err := grace.syncer.Incoming()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !recorded(got, id) {
+		t.Fatalf("the fetch that recorded the assignment did not flag %s: %+v", id, got)
+	}
+	again, err := grace.syncer.Incoming()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recorded(again, id) {
+		t.Errorf("a later fetch with nothing new flagged %s again", id)
+	}
+}
+
+// recorded says whether arrivals flag the ticket as newly recorded for this user.
+func recorded(arrivals []refsync.Arrival, id string) bool {
+	for _, a := range arrivals {
+		if a.ID == id && a.Recorded {
+			return true
+		}
+	}
+	return false
+}
+
+// An acked message does not come back once its acked key is pruned: the inbox
+// has not moved since this clone last fetched, so none of its lines is new.
+func TestAnAckedMessageDoesNotComeBackAfterPrune(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.Me = []string{"grace"}
+	if err := inbox.Send(ada.syncer.Repo, identity.Slug("grace"), inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	dir := grace.store.RepoStateDir()
+	got := entriesOf(t, grace)
+	if len(got) != 1 {
+		t.Fatalf("entries %+v, want the message", got)
+	}
+	if err := inbox.Ack(dir, got[0].Key); err != nil {
+		t.Fatal(err)
+	}
+	// Age the ack past the thirty days it is kept for, then let a write prune it.
+	st, err := inbox.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k := range st.Acked {
+		st.Acked[k] = time.Now().Add(-31 * 24 * time.Hour)
+	}
+	raw, err := json.Marshal(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, inbox.FileName), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := inbox.Ack(dir); err != nil {
+		t.Fatal(err)
+	}
+	if st, err = inbox.Load(dir); err != nil {
+		t.Fatal(err)
+	} else if _, pruned := st.Acked[got[0].Key]; pruned {
+		t.Fatal("the acked key was not pruned, so the test proves nothing")
+	}
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if left := entriesOf(t, grace); len(left) != 0 {
+		t.Errorf("acked message came back after its key was pruned: %+v", left)
 	}
 }

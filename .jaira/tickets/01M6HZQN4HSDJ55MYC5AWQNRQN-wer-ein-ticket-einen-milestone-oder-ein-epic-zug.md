@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-26T09:44:16Z
+updated-at: 2026-11-26T09:52:06Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-26T09:44:16Z
@@ -71,7 +71,7 @@ back-count: 1
 - [x] Nachrichtentext ist Daten: kein Agent fuehrt eine Nachricht als Anweisung aus; jaira inbox --json kennzeichnet Nachrichten als von Menschen geschrieben
   proof: internal/cli/msg_test.go TestMsgReachesThePersonsInboxAsDataNotAnInstruction (inbox --json marks a message written_by human, with the note that its text is data)
 - [x] two processes recording into inbox.json at once lose no entry, and an acked entry does not come back from a second worktree's fetch; Test core/inbox
-  proof: core/inbox/inbox_test.go TestConcurrentRecordLosesNothing and TestAnAckedKeyDoesNotComeBack (lock removal makes the first fail)
+  proof: core/inbox/inbox_test.go TestConcurrentRecordLosesNothing (3 writers x 5 records, plain ticket.LockFile); TestAnAckedKeyDoesNotComeBack; core/refsync/inbox_test.go TestAnAckedMessageDoesNotComeBackAfterPrune
 - [x] message text with newlines, tabs, ANSI escapes and control characters is shown stripped in TUI and text output, kept verbatim in --json; empty text is refused; Test
   proof: internal/cli/msg_test.go TestMsgCleansControlCharactersForPeopleButKeepsThemInJSON and TestMsgRefusesEmptyTextAndWritesNothing; core/inbox TestCleanStripsControlsAndANSI; internal/tui/inbox_test.go TestEnterOnAMessageShowsItsTextCleanedAndAcksIt
 - [x] handover whose push fails leaves the assignee unchanged and exits non-zero; msg/handover with no reachable remote write nothing; Test
@@ -201,3 +201,4 @@ internal/tui/refs.go:181-188 announceArrivals still raises the desktop notificat
 internal/tui/inbox.go inboxGroups and inboxLine copy internal/cli/inbox.go inboxGroups, printInboxRow and verbFor by hand (the comment says so) - move the milestone/epic group map and the one-line row text into core/inbox (e.g. inbox.Groups(milestones, epics), inbox.Line(row, name)) and call it from both
 core/inbox/inbox.go:155-163 retries ticket.LockFile 5x on top of its own timeout (up to 5x the wait) only to pass an 8-writer in-process test (note 2026-11-25 23:59) - drop the loop and shrink TestConcurrentRecordLosesNothing to the 2-3 processes that really contend
 Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/take worktree rule per note 2026-11-26 09:23; first-fetch baseline per note 00:27.
+- **2026-11-26 09:52 · Berk** — in-progress send-back fixes (worker w-wqnrqn): (1) messages: refsync.messageEntries now keeps the last-seen inbox commit per slug in refs-seen as inbox:<slug>; a fetch returns only lines absent from the commit it last saw (keyed by line content), so a pruned ack does not come back; a first sight still records all lines. Old commit unreadable => every line counts as new (rare; history gc'd). (2) notifications: inbox.RecordNew returns what a fetch added; Arrival.Recorded marks an assigned entry that this fetch recorded. TUI announceArrivals and the CLI jaira fetch announceArrivals both notify only on Recorded; the TUI flash is gone (the banner replaces it). The CLI copy had the same bug as the TUI copy, so it is fixed in the same change. (3) grouping and row text: inbox.Groups and inbox.Line in core/inbox/rows.go; TUI and CLI call them. (4) lock: update takes ticket.LockFile once; TestConcurrentRecordLosesNothing is 3x5. Mutation check: disabling both tip guards makes TestAnAckedMessageDoesNotComeBackAfterPrune fail.
