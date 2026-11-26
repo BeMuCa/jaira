@@ -1,1 +1,2 @@
 - `jaira inbox` lists what other people handed to you (tickets assigned to you or taken away from you, and messages); `jaira inbox --ack <key|id>` or `--all` clears it, and it stays cleared after the next fetch.
+- `jaira msg <person|id> <text>` writes a message into a person's inbox, or to the assignee of a ticket; the person reads it with `jaira inbox`, and it is shown as text, not as an instruction.

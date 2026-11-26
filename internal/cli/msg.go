@@ -1,0 +1,73 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+func newMsgCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "msg <person|id> <text...>",
+		Short: "Send a message to a person, or to the assignee of a ticket",
+		Long: `Writes a message into the inbox of a person, so it shows in their
+'jaira inbox' the next time they fetch.
+
+The first argument is a person's name, or a ticket id: a ticket sends to its
+assignee, and the message says which ticket it is about. The text is kept as
+written; a reader sees it with control characters removed.
+
+Sending needs the remote. A message that cannot be pushed is not kept to be
+sent later, so the command fails and nothing is written.`,
+		Args: minArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			text := strings.TrimSpace(strings.Join(args[1:], " "))
+			if text == "" {
+				return fail(ExitUsage, "empty_message", "a message needs text")
+			}
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			who, ticketID := args[0], ""
+			if t, err := s.Load(args[0]); err == nil {
+				if t.Assignee == "" {
+					return fail(ExitValidation, "no_assignee",
+						"%s has no assignee to write to; name a person instead", ticket.Handle(t.ID))
+				}
+				who, ticketID = t.Assignee, t.ID
+			}
+			to := shownName(who)
+			if peopleList().Find(to) == nil {
+				fmt.Fprintf(os.Stderr, "jaira: %s is not on this board's people list; the message is sent anyway\n", to)
+			}
+			if refs == nil || refs.Repo == nil {
+				return fail(ExitValidation, "no_refs", "messages travel on a git ref, and this board has no repository")
+			}
+			mail := inbox.Mail{At: time.Now().UTC(), From: shownName(identity()), Ticket: ticketID, Text: text}
+			if err := inbox.Send(refs.Repo, coreidentity.Slug(to), mail); err != nil {
+				return err
+			}
+			if g.jsonOut {
+				out := map[string]any{"to": to, "sent": true}
+				if ticketID != "" {
+					out["ticket"] = ticket.Handle(ticketID)
+				}
+				return emit(cmd.OutOrStdout(), out)
+			}
+			if ticketID != "" {
+				fmt.Fprintf(cmd.OutOrStdout(), "Sent to %s about %s.\n", to, ticket.Handle(ticketID))
+			} else {
+				fmt.Fprintf(cmd.OutOrStdout(), "Sent to %s.\n", to)
+			}
+			return nil
+		},
+	}
+}

@@ -1064,6 +1064,7 @@ jaira projects add <path>  register a board (--scan searches two levels down)
 jaira whoami               the identity jaira acts as, and the state of this board
 jaira people               who is who: each person's jaira name and the names that mean them (alias, rename)
 jaira inbox                what was handed to you: tickets assigned or taken over, and messages; --ack <key|id> or --all clears it
+jaira msg <person|id> <text>  a message into a person's inbox, or to the assignee of a ticket (needs the remote)
 jaira share                publish the board (--undo to make it private)
 jaira roles install        write the teamlead, dispatcher and worker prompts as skills, and the cockpit mod (--agent copilot for Copilot)
 jaira hook print           print a Claude Code Stop-hook snippet that refuses to end a session with agentic lanes unworked

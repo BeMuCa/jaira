@@ -265,6 +265,7 @@ Exit codes:
 		newWhoamiCmd(),
 		newPeopleCmd(),
 		newInboxCmd(),
+		newMsgCmd(),
 		newShareCmd(),
 		newUpdateCmd(),
 		newSelfCmd(),
