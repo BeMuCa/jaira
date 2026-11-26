@@ -1,8 +1,13 @@
 package inbox
 
 import (
+	"fmt"
 	"strings"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/epic"
+	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // Row is what the inbox shows: one entry, or the assignments one fetch brought
@@ -41,4 +46,50 @@ func Rows(entries []Entry, group func(id string) string) []Row {
 		rows[i].Entries = append(rows[i].Entries, e)
 	}
 	return rows
+}
+
+// Groups names the milestone or epic each ticket belongs to, for Rows. A
+// milestone is named before an epic when a ticket is in both.
+func Groups(milestones []*milestone.Milestone, epics []*epic.Epic) func(id string) string {
+	groups := map[string]string{}
+	for _, m := range milestones {
+		for _, id := range m.Members() {
+			if _, ok := groups[id]; !ok {
+				groups[id] = m.Name
+			}
+		}
+	}
+	for _, e := range epics {
+		for _, id := range e.Members() {
+			if _, ok := groups[id]; !ok {
+				groups[id] = e.Name
+			}
+		}
+	}
+	return func(id string) string { return groups[id] }
+}
+
+// Line is one row as one line of text, for people. name is the sender as the
+// board shows it. Names and titles are cleaned of control characters here: the
+// text came from another person.
+func Line(r Row, name string) string {
+	from := Clean(name)
+	verb := "assigned to you by"
+	if r.Kind == Taken {
+		verb = "taken over by"
+	}
+	switch {
+	case r.Kind == Message:
+		e := r.Entries[0]
+		about := ""
+		if e.ID != "" {
+			about = " about " + ticket.Handle(e.ID)
+		}
+		return fmt.Sprintf("message from %s%s: %s", from, about, Clean(e.Text))
+	case r.Group != "" && len(r.Entries) > 1:
+		return fmt.Sprintf("%d tickets in %s %s %s", len(r.Entries), Clean(r.Group), verb, from)
+	default:
+		e := r.Entries[0]
+		return fmt.Sprintf("%s  %s %s: %s", ticket.Handle(e.ID), verb, from, Clean(e.Title))
+	}
 }

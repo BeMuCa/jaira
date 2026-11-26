@@ -28,60 +28,20 @@ func (m *Model) loadInbox() {
 			m.inboxMarked[e.ID] = true
 		}
 	}
-	m.inboxRows = inbox.Rows(st.Entries, m.inboxGroups())
+	var epics []*epic.Epic
+	if all, err := epic.LoadAll(m.refSync); err == nil {
+		epics = all
+	}
+	m.inboxRows = inbox.Rows(st.Entries, inbox.Groups(m.milestones, epics))
 	if m.inboxIdx >= len(m.inboxRows) {
 		m.inboxIdx = max(0, len(m.inboxRows)-1)
 	}
 }
 
-// inboxGroups names the milestone or epic each ticket belongs to, the way the
-// CLI's inbox does, so a bundle reads the same on both. A milestone is named
-// before an epic when a ticket is in both.
-func (m *Model) inboxGroups() func(string) string {
-	groups := map[string]string{}
-	for _, ms := range m.milestones {
-		for _, id := range ms.Members() {
-			if _, ok := groups[id]; !ok {
-				groups[id] = ms.Name
-			}
-		}
-	}
-	if epics, err := epic.LoadAll(m.refSync); err == nil {
-		for _, e := range epics {
-			for _, id := range e.Members() {
-				if _, ok := groups[id]; !ok {
-					groups[id] = e.Name
-				}
-			}
-		}
-	}
-	return func(id string) string { return groups[id] }
-}
-
-// inboxLine is one row as one line of text, cut to width. Names and titles are
-// cleaned of control characters and escapes: the text came from another person.
+// inboxLine is one row as one line of text, cut to width. The words are
+// inbox.Line's, so the board and jaira inbox read the same.
 func (m *Model) inboxLine(r inbox.Row, width int) string {
-	from := inbox.Clean(boardPeople.Load().Canonical(r.From))
-	verb := "assigned to you by"
-	if r.Kind == inbox.Taken {
-		verb = "taken over by"
-	}
-	var line string
-	switch {
-	case r.Kind == inbox.Message:
-		e := r.Entries[0]
-		about := ""
-		if e.ID != "" {
-			about = " about " + ticket.Handle(e.ID)
-		}
-		line = fmt.Sprintf("message from %s%s: %s", from, about, inbox.Clean(e.Text))
-	case r.Group != "" && len(r.Entries) > 1:
-		line = fmt.Sprintf("%d tickets in %s %s %s", len(r.Entries), inbox.Clean(r.Group), verb, from)
-	default:
-		e := r.Entries[0]
-		line = fmt.Sprintf("%s  %s %s: %s", ticket.Handle(e.ID), verb, from, inbox.Clean(e.Title))
-	}
-	return truncate(line, width)
+	return truncate(inbox.Line(r, boardPeople.Load().Canonical(r.From)), width)
 }
 
 // inboxBanner is the line above the lanes while something waits: how many rows,

@@ -99,26 +99,15 @@ Message text is shown with control characters and escape sequences removed. In
 // A milestone or epic that cannot be read names nothing and the tickets show
 // on their own rows.
 func inboxGroups(s *ticket.Store) func(id string) string {
-	groups := map[string]string{}
+	var ms []*milestone.Milestone
 	if all, err := milestone.LoadAll(s.Root); err == nil {
-		for _, m := range all {
-			for _, id := range m.Members() {
-				if _, ok := groups[id]; !ok {
-					groups[id] = m.Name
-				}
-			}
-		}
+		ms = all
 	}
-	if epics, err := epic.LoadAll(epicRefs()); err == nil {
-		for _, e := range epics {
-			for _, id := range e.Members() {
-				if _, ok := groups[id]; !ok {
-					groups[id] = e.Name
-				}
-			}
-		}
+	var epics []*epic.Epic
+	if all, err := epic.LoadAll(epicRefs()); err == nil {
+		epics = all
 	}
-	return func(id string) string { return groups[id] }
+	return inbox.Groups(ms, epics)
 }
 
 // ackInbox acknowledges what arg names: a row's key takes the whole row, a
@@ -171,32 +160,12 @@ func ackedReport(w io.Writer, n int) error {
 // printInboxRow writes one row for people. Titles and names are cleaned here;
 // --json is where the text comes through as written.
 func printInboxRow(w io.Writer, r inbox.Row) {
-	from := inbox.Clean(shownName(r.From))
-	switch {
-	case r.Kind == inbox.Message:
-		e := r.Entries[0]
-		about := ""
-		if e.ID != "" {
-			about = " about " + ticket.Handle(e.ID)
-		}
-		fmt.Fprintf(w, "message from %s%s: %s\n", from, about, inbox.Clean(e.Text))
-	case r.Group != "" && len(r.Entries) > 1:
-		fmt.Fprintf(w, "%d tickets in %s %s %s\n", len(r.Entries), inbox.Clean(r.Group), verbFor(r.Kind), from)
+	fmt.Fprintln(w, inbox.Line(r, shownName(r.From)))
+	if r.Group != "" && len(r.Entries) > 1 {
 		for _, e := range r.Entries {
 			fmt.Fprintf(w, "  %s  %s\n", ticket.Handle(e.ID), inbox.Clean(e.Title))
 		}
-	default:
-		e := r.Entries[0]
-		fmt.Fprintf(w, "%s  %s %s: %s\n", ticket.Handle(e.ID), verbFor(r.Kind), from, inbox.Clean(e.Title))
 	}
-}
-
-// verbFor is how an assignment or a take-over reads, up to the person's name.
-func verbFor(k inbox.Kind) string {
-	if k == inbox.Taken {
-		return "taken over by"
-	}
-	return "assigned to you by"
 }
 
 // inboxRowsJSON is what --json lists: each row's keys, the tickets it covers
