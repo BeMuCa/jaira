@@ -129,6 +129,25 @@ func TestTakeTellsThePreviousHolderAfterTheirFetch(t *testing.T) {
 	t.Errorf("ada's inbox after the take %s, want a taken entry", out)
 }
 
+func TestTakeOnAStaleFileChecksTheRefNotTheFile(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace, h, _ := handOverSetup(t)
+	if out, err := runAndSend(t, grace, "take", h); err != nil {
+		t.Fatalf("grace take: %v\n%s", err, out)
+	}
+	// ada's file still says she holds it; the ref says grace does.
+	out, err := runAndSend(t, ada, "take", h)
+	if err != nil {
+		t.Fatalf("ada take: %v\n%s", err, out)
+	}
+	if strings.Contains(out, "already yours") {
+		t.Errorf("ada's take said already yours while the ref names grace: %s", out)
+	}
+	if !strings.Contains(out, "taken over from") {
+		t.Errorf("ada's take did not take the ticket from grace: %s", out)
+	}
+}
+
 func TestPullChecksOutTheHandedBranchBesideTheClone(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	ada, grace, h, branch := handOverSetup(t)

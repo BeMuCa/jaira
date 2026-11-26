@@ -131,6 +131,14 @@ Taking a ticket you already hold does nothing.`,
 			id := resolveID(s, args[0])
 			me := s.Actor
 			var prev string
+			// A file here can be behind its ref: another clone may have taken the
+			// ticket since. Bring it up to the ref first, so the check below reads
+			// what the ref names, not this file.
+			if f, lerr := s.Load(id); lerr == nil && !f.ReadOnly {
+				if _, err := refs.Pull(id, true); err != nil {
+					return err
+				}
+			}
 			if t, lerr := s.Load(id); lerr == nil && !t.ReadOnly {
 				if peopleList().Same(t.Assignee, me) {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s is already yours\n", ticket.Handle(id))
