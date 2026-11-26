@@ -30,7 +30,7 @@ func SetAgents(l *Lane, n int) error {
 // before it is written, so a file the loader would refuse — and with it a lane
 // that vanishes from the board — never reaches the disk.
 func tune(l *Lane, change func(*ticket.Doc) error) error {
-	if l.Builtin || l.Unknown || l.Source == "" {
+	if l.Builtin {
 		return fmt.Errorf("lane %s has no file on this board to write to", l.ID)
 	}
 	if !l.Agentic {
