@@ -1,7 +1,7 @@
 ---
 id: 01M857RDEP36JX7Y3S52WFHPZT
 title: "Der Lane-Verlauf eines Boards ist als Graph zu sehen und einzustellen: Lanes als Knoten, Uebergaenge und Loops als Kanten, je Lane Agent, Modell und Anzahl Agenten"
-status: testing
+status: critique
 ready: true
 creator: BeMuCa
 goal: "Eine Person sieht den Ablauf eines Boards als Graph - jede Lane ein Knoten, jeder Uebergang und jeder Loop (critique/optimize/testing zurueck nach in-progress) eine Kante mit ihrer Grenze - und stellt je Knoten ein, welcher Agent bzw. welches Modell die Lane laeuft und wie viele Agenten sie gleichzeitig bearbeiten (Fan-out), ohne Lane-Dateien von Hand zu editieren."
@@ -23,7 +23,7 @@ related:
   - 01M58G28438KJJD3YDGM2B4KC9
 commits: []
 created-at: 2026-11-23T22:17:22Z
-updated-at: 2026-11-26T10:55:11Z
+updated-at: 2026-11-26T10:57:14Z
 assignee: BeMuCa
 updated-by: BeMuCa
 claimed-by: worker-wfhpzt
@@ -32,8 +32,8 @@ outcome-what: "The Compact View (v) sets a lane: t steps the focused lane's tier
 outcome-why: "The flow was visible (R68J0X) and the key existed (FSPJP9), but changing who runs a lane still meant opening the lane file by hand."
 outcome-resolves: "Concurrency: atomic write; a hand edit between read and write loses (noted). Error paths: a refused or failed write opens the REFUSED box and leaves the file alone; a reload error is shown, not dropped. Unusual input: tier taken from other lane files goes through SetScalar quoting; agents clamps at 1 and 9 and writes nothing there; lanes without agent step or without a file refuse. Permissions: writes only l.Source and, for a byte-equal custom lane, its catalogue twin as E does. Open: a shipped lane set this way is skipped by 'jaira update --lanes'."
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "removed from core/lane/tune.go the guards for an unknown lane and an empty source (neither loader yields an agentic lane without a file; an unknown lane is refused as having no agent step). Looked for an existing writer of one lane frontmatter key: corrections.go dropFrontmatterLine and share.go stampCreatorLine edit bytes for their one case, ticket.Doc is the general one and is what tune uses - left both alone. Left stepAgents (two callers) and the reload per key press (the board's own 2-second reload path)."
@@ -72,3 +72,4 @@ Schnitt in baubare Teile: 1. Folgeticket 'Loops und Besetzung anzeigen' (nur Ans
 - **2026-11-26 10:53 · BeMuCa** — in-progress: seen in a real terminal (tmux, scratch board without remote): t and + on Review wrote 'model-tier: cheap' and 'agents: 3' into .jaira/lanes/review.md, the step read '3×cheap'; + on Todo and HITL opened the REFUSED box. Measured: 'jaira update --lanes --dry-run' afterwards reports review.md as skipped (edited here). Had to find out: Doc.SetScalar writes a number quoted (agents: "3"), so the count goes through SetRaw. The help screen was exactly 60 rows in TestHelpExplainsEveryCardMark; one more help line pushed '@name' below the fold, so that test's terminal is 61 rows now (the help scrolls). Not done: no key for a loop's max-rounds - the brainstorm limits the view to model-tier and agents. Race left as it is: a hand edit of the same lane file between the view's read and its write is overwritten (the write itself is atomic).
 - **2026-11-26 10:54 · BeMuCa** — critique: internal/tui/pipeline.go tuneLane: the callbacks hand back a 'what' string and stepAgents returns early at the ends, so - on a lane without agent step does nothing while + on it is refused, and the line under the graph says what was asked for, not what the file says. Instead: callbacks return only the error, tuneLane reloads and writes the line from the reloaded lane (tier and agents), and says nothing when neither changed; stepAgents always calls lane.SetAgents with the clamped number.
 - **2026-11-26 10:54 · BeMuCa** — critique, second pass: the one finding is answered in c485a0cf0 (tuneLane reads tier and agents back from the reloaded lane; stepAgents always asks lane.SetAgents). Left standing on the worker note of 2026-11-26: keys t/+/-, tier list from the board's own files, key removed at 1, catalogue write-through as E, update --lanes skipping a lane set this way.
+- **2026-11-26 10:56 · BeMuCa** — testing: two writers lose a write. Two jaira boards open on one scratch board, + in one and t in the other sent at the same moment: review.md ended with 'model-tier: cheap' and no agents line - the + was gone, nothing said so. core/lane/tune.go reads, changes and writes without a lock; the atomic write keeps the file whole but not the other writer's line. Fix: take ticket.LockFile(<lane file>.lock) around the read-modify-write, as core/settings/settings.go does for its file. Passed before that: build, vet, gofmt clean; targeted -race tests of core/lane and internal/tui green; normal case (2×cheap, line names the file), + then - restores the bytes, unwritable lane directory shows REFUSED and leaves the file and no temp file.

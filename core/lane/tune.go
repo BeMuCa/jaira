@@ -36,6 +36,13 @@ func tune(l *Lane, change func(*ticket.Doc) error) error {
 	if !l.Agentic {
 		return fmt.Errorf("lane %s has no agent step: there is no tier and no agent count to set", l.ID)
 	}
+	// Two boards open on one repository may set the same lane at once; without
+	// the lock the second write carries the file as it was before the first.
+	unlock, err := ticket.LockFile(l.Source + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	before, err := os.ReadFile(l.Source)
 	if err != nil {
 		return err

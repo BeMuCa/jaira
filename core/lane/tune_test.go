@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -113,5 +114,33 @@ func TestTuneRefusesALaneWithoutAFile(t *testing.T) {
 			t.Fatalf("%s: err = %v", l.ID, err)
 		}
 		return
+	}
+}
+
+// Two boards open on one repository set the same lane at the same moment:
+// both settings must be in the file afterwards, whichever wrote last.
+func TestTuneKeepsBothOfTwoWritersAtOnce(t *testing.T) {
+	for range 20 {
+		l := tunable(t, tuneReviewer)
+		var wg sync.WaitGroup
+		errs := make([]error, 2)
+		wg.Add(2)
+		go func() { defer wg.Done(); errs[0] = SetTier(l, "cheap") }()
+		go func() { defer wg.Done(); errs[1] = SetAgents(l, 4) }()
+		wg.Wait()
+		if errs[0] != nil || errs[1] != nil {
+			t.Fatal(errs)
+		}
+		b, _ := os.ReadFile(l.Source)
+		got, err := Parse(b, l.Source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.ModelTier != "cheap" || got.Agents != 4 {
+			t.Fatalf("a write was lost: tier %q, agents %d\n%s", got.ModelTier, got.Agents, b)
+		}
+		if _, err := os.Stat(l.Source + ".lock"); !os.IsNotExist(err) {
+			t.Fatalf("the lock file was left behind: %v", err)
+		}
 	}
 }
