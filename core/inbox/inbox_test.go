@@ -203,3 +203,30 @@ func TestRecordFetchWritesEntriesAndSeenTogether(t *testing.T) {
 		t.Errorf("seen after NoteSeen: %v; want both commits", st.Seen)
 	}
 }
+
+// A garbage inbox.json is moved to inbox.json.corrupt, replacing an older one,
+// and Load reads it as an empty inbox instead of failing.
+func TestALoadOfAnUnreadableInboxMovesItAsideAndReplacesAnOlderOne(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, FileName)
+	if err := os.WriteFile(path+".corrupt", []byte("older"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load over an unreadable inbox: %v", err)
+	}
+	if len(st.Entries) != 0 || len(st.Seen) != 0 {
+		t.Errorf("Load returned %+v, want an empty inbox", st)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("unreadable inbox.json still in place: %v", err)
+	}
+	moved, err := os.ReadFile(path + ".corrupt")
+	if err != nil || string(moved) != "{not json" {
+		t.Errorf("inbox.json.corrupt holds %q, %v; want the garbage", moved, err)
+	}
+}

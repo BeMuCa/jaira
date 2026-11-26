@@ -8,7 +8,6 @@ package inbox
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -64,8 +63,39 @@ type State struct {
 }
 
 // Load reads the inbox in dir. A clone that has never had an entry has no file
-// and an empty inbox, not an error.
+// and an empty inbox, not an error. An inbox.json that does not parse is moved to
+// inbox.json.corrupt, replacing an older one, and read as empty, so a fetch goes
+// on. The move holds the inbox lock: a file another process has just written in
+// its place must not be moved.
 func Load(dir string) (*State, error) {
+	st, err := read(dir)
+	if !errors.Is(err, errUnreadable) {
+		return st, err
+	}
+	unlock, err := ticket.LockFile(filepath.Join(dir, "inbox.lock"))
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	return loadLocked(dir)
+}
+
+// loadLocked is Load for a caller that already holds the inbox lock.
+func loadLocked(dir string) (*State, error) {
+	st, err := read(dir)
+	if !errors.Is(err, errUnreadable) {
+		return st, err
+	}
+	path := filepath.Join(dir, FileName)
+	if err := os.Rename(path, path+".corrupt"); err != nil {
+		return nil, err
+	}
+	return &State{}, nil
+}
+
+var errUnreadable = errors.New("inbox: unreadable")
+
+func read(dir string) (*State, error) {
 	raw, err := ticket.ReadAtomic(filepath.Join(dir, FileName))
 	if errors.Is(err, fs.ErrNotExist) {
 		return &State{}, nil
@@ -75,7 +105,7 @@ func Load(dir string) (*State, error) {
 	}
 	var st State
 	if err := json.Unmarshal(raw, &st); err != nil {
-		return nil, fmt.Errorf("inbox: %s: %w", FileName, err)
+		return nil, errUnreadable
 	}
 	return &st, nil
 }
@@ -192,7 +222,7 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 		return err
 	}
 	defer unlock()
-	st, err := Load(dir)
+	st, err := loadLocked(dir)
 	if err != nil {
 		return err
 	}

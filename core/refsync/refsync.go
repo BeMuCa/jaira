@@ -1296,22 +1296,30 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The inbox is shared by every worktree of the clone, so the first fetch is
-	// a baseline for the repository: decided by the inbox's existence, not by
-	// this worktree's seen-state. Whatever is already assigned to the clone is
-	// not news, so no assignment entry is recorded for it. Once the inbox exists,
-	// its Seen map says what each ticket ref was at when a fetch of any worktree
-	// last read it.
-	inboxBefore := y.Store != nil && inbox.Exists(y.Store.RepoStateDir())
+	// The inbox is shared by every worktree of the clone, so the baseline is
+	// decided for the repository, not for this worktree. Its Seen map says what
+	// each ticket ref was at when a fetch of any worktree last read it. Without
+	// an inbox.json this worktree's refs-seen record says it instead (a build
+	// before the inbox kept only that). Only with neither is the clone fetching
+	// for the first time: whatever is already assigned to it is not news, so no
+	// assignment entry is recorded for it.
 	var prev map[string]string
-	if inboxBefore {
+	inboxBefore := false
+	if y.Store != nil && inbox.Exists(y.Store.RepoStateDir()) {
 		st, err := inbox.Load(y.Store.RepoStateDir())
 		if err != nil {
 			return nil, err
 		}
-		prev = st.Seen
+		// Load moves an unreadable inbox.json aside, so it is no longer there.
+		if inbox.Exists(y.Store.RepoStateDir()) {
+			prev, inboxBefore = st.Seen, true
+		}
 	}
 	known := y.loadSeen()
+	if !inboxBefore && y.seenExists() {
+		prev = known
+	}
+	baseline := !inboxBefore && !y.seenExists()
 	ticketSeen := make(map[string]string, len(ids))
 	next := make(seen, len(ids))
 	var out []Arrival
@@ -1353,7 +1361,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		a.Assignee = y.name(a.Assignee)
 		a.Local = y.hasLocal(id)
 		out = append(out, a)
-		if inboxBefore {
+		if !baseline {
 			entries = append(entries, y.assignmentEntries(id, prev[id], content, sha, batch)...)
 		}
 	}

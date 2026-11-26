@@ -187,7 +187,7 @@ func TestAnAckedAssignmentDoesNotComeBack(t *testing.T) {
 func TestAMessageArrivesInTheRecipientsInbox(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.Me = []string{"grace"}
-	if err := inbox.Send(ada.syncer.Repo, inbox.Slug("grace"),inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
+	if err := inbox.Send(ada.syncer.Repo, inbox.Slug("grace"), inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
@@ -306,7 +306,7 @@ func recorded(arrivals []refsync.Arrival, id string) bool {
 func TestAnAckedMessageDoesNotComeBackAfterPrune(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.Me = []string{"grace"}
-	if err := inbox.Send(ada.syncer.Repo, inbox.Slug("grace"),inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
+	if err := inbox.Send(ada.syncer.Repo, inbox.Slug("grace"), inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := grace.syncer.Incoming(); err != nil {
@@ -348,5 +348,105 @@ func TestAnAckedMessageDoesNotComeBackAfterPrune(t *testing.T) {
 	}
 	if left := entriesOf(t, grace); len(left) != 0 {
 		t.Errorf("acked message came back after its key was pruned: %+v", left)
+	}
+}
+
+// removeInbox deletes the clone's inbox.json, the state a build leaves when the
+// inbox never got written.
+func removeInbox(t *testing.T, s side) {
+	t.Helper()
+	if err := os.Remove(filepath.Join(s.store.RepoStateDir(), inbox.FileName)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A refs-seen record without an inbox.json means the clone has fetched before:
+// an assignment made since that fetch is news, not a baseline.
+func TestARefsSeenWithoutAnInboxStillRecordsWhatChangedSinceIt(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "known before grace's first fetch")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	removeInbox(t, grace)
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 1 || got[0].ID != id || got[0].Kind != inbox.Assigned || got[0].From != "ada" {
+		t.Fatalf("entries %+v, want one assignment of %s from ada", got, id)
+	}
+}
+
+// An inbox.json without a refs-seen record classifies against the inbox's own
+// Seen map, as it always has.
+func TestAnInboxWithoutARefsSeenRecordClassifiesFromItsSeen(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "known before grace's first fetch")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(grace.syncer.SeenPath); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 1 || got[0].ID != id || got[0].Kind != inbox.Assigned {
+		t.Fatalf("entries %+v, want one assignment of %s", got, id)
+	}
+}
+
+// With neither file the clone has nothing recorded, so the fetch is a baseline:
+// a ticket changed since then records no assignment entry.
+func TestWithNeitherFileTheFetchIsABaseline(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "known before grace's first fetch")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	removeInbox(t, grace)
+	if err := os.Remove(grace.syncer.SeenPath); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if got := entriesOf(t, grace); len(got) != 0 {
+		t.Errorf("baseline fetch recorded %+v, want no entries", got)
+	}
+}
+
+// An inbox.json that does not parse is moved aside and the fetch goes on from the
+// refs-seen record, so the assignment is still recorded.
+func TestAnUnreadableInboxIsMovedAsideAndTheFetchStillRecords(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "known before grace's first fetch")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	inboxPath := filepath.Join(grace.store.RepoStateDir(), inbox.FileName)
+	if err := os.WriteFile(inboxPath, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatalf("fetch over an unreadable inbox: %v", err)
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 1 || got[0].ID != id {
+		t.Errorf("entries %+v after the fetch, want one for %s", got, id)
+	}
+	moved, err := os.ReadFile(inboxPath + ".corrupt")
+	if err != nil || string(moved) != "{not json" {
+		t.Errorf("unreadable inbox not moved aside: %q, %v", moved, err)
 	}
 }
