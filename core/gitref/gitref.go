@@ -280,6 +280,13 @@ func (r *Repo) Read(id string) ([]byte, string, error) {
 	return content, sha, err
 }
 
+// ReadAt returns the ticket file as it was at the ref commit sha. A commit the
+// ref has moved past stays in the object database, so the state a clone last
+// saw can still be compared with the current one.
+func (r *Repo) ReadAt(id, sha string) ([]byte, error) {
+	return r.readEntry(RefName(id), sha, id+".md")
+}
+
 // ReadMilestone returns the file name the local ref carries its milestone
 // under, the file, and the SHA that is the lease for writing it back. The name
 // is read from the tree rather than derived from the key, because a milestone's

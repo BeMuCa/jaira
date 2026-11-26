@@ -1,0 +1,200 @@
+package refsync_test
+
+import (
+	"os"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// me is the IsMine answer for a side whose jaira name is name.
+func me(name string) func(string) bool {
+	return func(who string) bool { return who == name }
+}
+
+// assign makes the store's actor set the assignee of ticket id, as jaira set
+// does; the recorder pushes the ref.
+func assign(t *testing.T, s side, id, who string) {
+	t.Helper()
+	if _, err := s.store.Mutate(id, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(ticket.FieldAssignee, who)
+	}); err != nil {
+		t.Fatalf("assign %s to %s: %v", id, who, err)
+	}
+	flush(t, s)
+}
+
+// flush pushes what this side queued, as the CLI does after a write.
+func flush(t *testing.T, s side) {
+	t.Helper()
+	if _, err := s.syncer.Flush(); err != nil {
+		t.Fatalf("flush: %v", err)
+	}
+}
+
+// sent creates a ticket on this side and pushes it, so the other side can see it.
+func sent(t *testing.T, s side, title string) string {
+	t.Helper()
+	id := create(t, s, title)
+	flush(t, s)
+	return id
+}
+
+func entriesOf(t *testing.T, s side) []inbox.Entry {
+	t.Helper()
+	st, err := inbox.Load(s.store.RepoStateDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st.Entries
+}
+
+// A ticket already assigned to someone when a clone first fetches is a
+// baseline: nothing was handed over to be told about.
+func TestTheFirstFetchIsABaseline(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "already handed over")
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if got := entriesOf(t, grace); len(got) != 0 {
+		t.Errorf("first fetch recorded %d entries, want none", len(got))
+	}
+}
+
+// Someone else assigning a ticket to me, after my first fetch, is an entry from
+// them; the entry names the ticket and who did it.
+func TestAnAssignmentByAnotherRecordsAnEntry(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "handed over")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 1 || got[0].Kind != inbox.Assigned || got[0].ID != id || got[0].From != "ada" {
+		t.Fatalf("entries %+v, want one assignment of %s from ada", got, id)
+	}
+	// Kept until acked: another session (a new syncer on the same clone) fetches
+	// and the entry is still there.
+	again := refsync.New(grace.store, "origin", "grace")
+	again.IsMine = me("grace")
+	if _, err := again.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if left := entriesOf(t, grace); len(left) != 1 {
+		t.Errorf("entries %+v after another session's fetch, want the assignment kept", left)
+	}
+}
+
+// Someone else taking a ticket away from me is an entry from them, so I know
+// the work moved.
+func TestAReassignmentAwayRecordsATakenEntry(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "taken away")
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, id, "carol")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	var taken []inbox.Entry
+	for _, e := range entriesOf(t, grace) {
+		if e.Kind == inbox.Taken {
+			taken = append(taken, e)
+		}
+	}
+	if len(taken) != 1 || taken[0].ID != id || taken[0].From != "ada" {
+		t.Fatalf("taken entries %+v, want one from ada for %s", taken, id)
+	}
+}
+
+// A note by a colleague on a ticket already mine, and a ticket I assigned to
+// myself, are not handed over: they record nothing.
+func TestNotesAndSelfAssignmentsRecordNothing(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	mine := sent(t, grace, "mine already")
+	assign(t, grace, mine, "grace")
+	handed := sent(t, ada, "handed over")
+	assign(t, ada, handed, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	before := len(entriesOf(t, grace))
+	if _, err := ada.store.Mutate(handed, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(ticket.FieldGoal, "a note on it")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(entriesOf(t, grace)); got != before {
+		t.Errorf("entries went from %d to %d on a note and a self-assignment, want no change", before, got)
+	}
+}
+
+// An acked entry stays acked: a clone whose seen-state is lost fetches the same
+// ref again and the entry does not come back.
+func TestAnAckedAssignmentDoesNotComeBack(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "handed over")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 1 {
+		t.Fatalf("entries %+v, want the assignment", got)
+	}
+	if err := inbox.Ack(grace.store.RepoStateDir(), got[0].Key); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(grace.syncer.SeenPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if left := entriesOf(t, grace); len(left) != 0 {
+		t.Errorf("acked entry came back after the seen-state was lost: %+v", left)
+	}
+}
+
+// A message sent to a person's name reaches their inbox on the next fetch, once.
+func TestAMessageArrivesInTheRecipientsInbox(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.Me = []string{"grace"}
+	if err := inbox.Send(ada.syncer.Repo, identity.Slug("grace"), inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := grace.syncer.Incoming(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 1 || got[0].Kind != inbox.Message || got[0].Text != "look at this" || got[0].From != "ada" {
+		t.Fatalf("entries %+v, want one message from ada", got)
+	}
+}

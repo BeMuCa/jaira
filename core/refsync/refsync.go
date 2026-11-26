@@ -30,6 +30,8 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/merge"
 	"github.com/BeMuCa/jaira/core/milestone"
@@ -55,6 +57,10 @@ type Syncer struct {
 	// core/identity already knows how to answer it — this package should not
 	// hold a second opinion.
 	IsMine func(assignee string) bool
+
+	// Me is every name this user is known by. Incoming reads the inbox ref of
+	// each, so a message sent to any of them arrives here.
+	Me []string
 
 	// Name is the name a person stored on a ref is reported under: the jaira
 	// name the board's people list gives them, so a refusal says "Robert has
@@ -1126,6 +1132,106 @@ type Arrival struct {
 	Local bool `json:"local"`
 }
 
+// seenExists says whether this clone has fetched before: the seen-state file
+// is written by every fetch, so its absence means the first one.
+func (y *Syncer) seenExists() bool {
+	if y.SeenPath == "" {
+		return false
+	}
+	_, err := os.Stat(y.SeenPath)
+	return err == nil
+}
+
+// assignmentEntries says what one ref change hands to me or takes from me.
+// Only a change someone else made counts: my own writes, and notes on a ticket
+// that is already mine, record nothing. prevSHA is the commit this clone last
+// reported, "" when it never saw the ticket; the old state is read from it.
+func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha string) []inbox.Entry {
+	if prevSHA == sha || y.IsMine == nil {
+		return nil
+	}
+	now, ok := decodeTicket(id, content)
+	if !ok {
+		return nil
+	}
+	oldAssignee := ""
+	if prevSHA != "" {
+		if old, err := y.Repo.ReadAt(id, prevSHA); err == nil {
+			if t, ok := decodeTicket(id, old); ok {
+				oldAssignee = t.Assignee
+			}
+		}
+	}
+	mine := func(who string) bool { return who != "" && y.IsMine(who) }
+	sender := now.AssignedBy
+	if sender == "" {
+		sender = now.UpdatedBy
+	}
+	if mine(sender) {
+		return nil
+	}
+	entry := func(kind inbox.Kind) inbox.Entry {
+		return inbox.Entry{
+			Key:    string(kind) + ":" + id + ":" + sha,
+			Kind:   kind,
+			ID:     id,
+			Title:  now.Title,
+			From:   y.name(sender),
+			At:     now.UpdatedAt,
+			Batch:  now.UpdatedAt.UTC().Truncate(time.Minute).Format(time.RFC3339),
+			Branch: now.HandoverBranch,
+			Commit: now.HandoverCommit,
+		}
+	}
+	var out []inbox.Entry
+	if mine(now.Assignee) && !mine(oldAssignee) {
+		out = append(out, entry(inbox.Assigned))
+	}
+	if mine(oldAssignee) && now.Assignee != "" && !mine(now.Assignee) {
+		out = append(out, entry(inbox.Taken))
+	}
+	return out
+}
+
+// messageEntries reads the inbox ref of each of my names and returns the
+// messages on it. An inbox nobody has written to is empty, not an error.
+func (y *Syncer) messageEntries() ([]inbox.Entry, error) {
+	var out []inbox.Entry
+	done := map[string]bool{}
+	for _, name := range y.Me {
+		slug := identity.Slug(name)
+		if slug == "" || done[slug] {
+			continue
+		}
+		done[slug] = true
+		content, _, err := y.Repo.ReadInbox(slug)
+		if errors.Is(err, gitref.ErrNoRef) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		msgs, err := inbox.Parse(content)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range msgs {
+			out = append(out, inbox.Entry{Key: m.Key, Kind: inbox.Message, ID: m.Ticket, From: m.From, At: m.At, Text: m.Text})
+		}
+	}
+	return out, nil
+}
+
+// decodeTicket reads a ticket file that a ref carries.
+func decodeTicket(id string, content []byte) (*ticket.Ticket, bool) {
+	d, err := ticket.ParseDoc(content)
+	if err != nil {
+		return nil, false
+	}
+	t, err := ticket.Decode(d, id+".md")
+	return t, err == nil
+}
+
 // seen is the per-clone record of which ref SHA was last reported, so an
 // arrival is announced once rather than on every fetch.
 type seen map[string]string
@@ -1149,9 +1255,14 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A clone that has never fetched has no seen-state. Its first fetch is a
+	// baseline: whatever is already assigned to it is not news, so no
+	// assignment entry is recorded for it.
+	seenBefore := y.seenExists()
 	known := y.loadSeen()
 	next := make(seen, len(ids))
 	var out []Arrival
+	var entries []inbox.Entry
 	for _, id := range ids {
 		content, sha, err := y.Repo.Read(id)
 		if err != nil {
@@ -1183,6 +1294,9 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		a.Assignee = y.name(a.Assignee)
 		a.Local = y.hasLocal(id)
 		out = append(out, a)
+		if seenBefore {
+			entries = append(entries, y.assignmentEntries(id, known[id], content, sha)...)
+		}
 	}
 	// A ref that has vanished while a file for it is still here is unfinished
 	// business, not history: it is kept in the seen record so it can still be
@@ -1193,6 +1307,18 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	for id, sha := range known {
 		if _, stillThere := next[id]; !stillThere && local[id] {
 			next[id] = sha
+		}
+	}
+	msgs, err := y.messageEntries()
+	if err != nil {
+		return nil, err
+	}
+	entries = append(entries, msgs...)
+	// Recorded before the seen-state is saved: if the write fails the next
+	// fetch reports the same change again, instead of it being forgotten here.
+	if y.Store != nil && len(entries) > 0 {
+		if err := inbox.Record(y.Store.RepoStateDir(), entries...); err != nil {
+			return nil, err
 		}
 	}
 	y.saveSeen(next)
