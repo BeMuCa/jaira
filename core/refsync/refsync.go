@@ -1321,7 +1321,11 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		content, sha, err := y.Repo.Read(id)
 		if err != nil {
 			// A ref whose tree is not a ticket is not worth failing a fetch
-			// over; it is also not something this tool wrote.
+			// over; it is also not something this tool wrote. It still exists,
+			// so what the clone last saw of it stays.
+			if p, ok := prev[id]; ok {
+				ticketSeen[id] = p
+			}
 			continue
 		}
 		next[id] = sha
@@ -1470,7 +1474,7 @@ func (y *Syncer) loadSeen() seen {
 // none.
 func (y *Syncer) noteSeen(id, sha string) {
 	if y.Store != nil && inbox.Exists(y.Store.RepoStateDir()) {
-		_, _ = inbox.RecordFetch(y.Store.RepoStateDir(), map[string]string{id: sha})
+		_ = inbox.NoteSeen(y.Store.RepoStateDir(), id, sha)
 	}
 	if !y.seenExists() {
 		return

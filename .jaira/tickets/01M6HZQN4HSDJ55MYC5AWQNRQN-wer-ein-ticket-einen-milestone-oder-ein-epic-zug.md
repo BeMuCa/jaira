@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: critique
+status: testing
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,23 +17,23 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-26T14:06:20Z
+updated-at: 2026-11-26T14:12:41Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-11-26T13:59:50Z
+claimed-at: 2026-11-26T14:12:29Z
 question: ""
 outcome-what: "The inbox classifies a ticket ref change against a shared per-clone map of ticket SHAs (inbox.json seen), not against a time cutoff; a new worktree's first fetch replays nothing an earlier one saw, and an assignment whose ticket arrives late is recorded."
 outcome-why: "Critique round 6 found that the last_fetch cutoff dropped a never-seen assignment to me whenever its updated-at predated the clone's last fetch (late push, clock skew). The cutoff existed only to stop a new worktree replaying old assignments; the shared SHA map does that without a time gate."
 outcome-resolves: "round 6 finding: the since gate in refsync.assignmentEntries silently dropped an assignment to me whose ticket arrived after the clone's last fetch"
 review-summary: |-
-  core/refsync/refsync.go:1167 the since gate (prevSHA=="" && updated-at < last_fetch -> no entry) applies in EVERY worktree, not only one without refs-seen: a never-seen ticket assigned to me whose updated-at predates the clone last fetch (created offline and pushed later via the queued push, push latency of a second, or a teammate clock behind mine) is silently never reported - a missed assignment, introduced by 4fdbf8f9a (at 7966b6c5d it was recorded). Reproduced with a scratch test in core/refsync: established worktree, last_fetch set 1 min ahead, ada creates+assigns to grace, grace fetches -> 0 entries, want 1; same flow at 7966b6c5d -> 1. Do instead: apply the gate only when this worktree has no seen-state (y.seenExists() false, refsync.go:1140), as note 13:52 designed, and add that test.
-  core/gitrepo/git.go:537 AddWorktree CheckedOut refusal: finding 2 of round 5 addressed, right place; internal/cli/pull.go:158 keeps its own CheckedOut branch - let optimize judge whether it is now redundant.
-  Residual even after F1 fix, for the person, not a send-back: in a fresh worktree the same skew/late-push can still drop one assignment; over-report would need refs-seen seeding instead of a time floor.
+  core/refsync/refsync.go:1471 noteSeen now merges the pulled sha into the shared inbox Seen, so a pull that is itself the first read of an assignment by someone else marks it seen without an entry, now in every worktree, not only the one that pulled (pre-existing per-worktree, the delta widens it; non-blocking because whoever pulls already knows) - classify in Pull via assignmentEntries(id, prev[id], content, readSHA, ...) before noteSeen, or leave the ref sha unseen and let the next Incoming classify it
+  core/inbox/inbox.go:101 RecordFetch overwrites Seen[id] last-writer-wins: a slow fetch that read an older sha can rewind a newer one written by another worktree; the result is a replayed entry (deduped by key/acked), never a miss, so acceptable under the repeat-over-miss rule - keep as is, note only
+  core/inbox/inbox.go:63 Seen never drops ids whose ref is gone (logbooked or rejected tickets), so inbox.json grows with the board history - prune ids absent from ids in Incoming (ticketSeen is already the full current set: replace instead of merge when it is a full fetch)
 round: 7
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: "round 2: folded inbox.Send's two success returns into one (err == nil || commit != \"\"); msg.go computes listed once and uses people.List.Same instead of a local EqualFold closure; left the double s.Load in take (second read is after refs.Pull, needed); peopleList repeat calls are cached; no other inbox caller still uses identity.Slug"
+review-gaps: "Seen is replaced per fetch, not merged: vanished refs drop out (critique finding 3); noteSeen uses new inbox.NoteSeen for its one-id merge; test TestRecordFetchWritesEntriesAndSeenTogether updated. Left: pull.go:158 CheckedOut (not redundant, silent vs message); critique findings 1-2 (behaviour, not cleanup); pre-existing gofmt drift in core/refsync/inbox_test.go; handover/gitrepo delta has no duplication or dead code."
 hunt-verdict: "fail: bughunt done at aa08d9806, 4 change blockers: handover pushes untracked files (verified by run), AckAll acks unseen entries, AddWorktree reuses a stale local branch, first-fetch baseline per worktree drops assignments (last three by reading; hunter ran tests)"
 test-verdict: "fail: DoD item 3 is [-] with its proof present (core/release/notes/WQNRQN.md, one unwrapped line); gates green; items 1-19 verified, 20 left for the person"
 ---
@@ -256,3 +256,5 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-11-26 14:06 · Berk** — worker w-wqnrqn, found while testing: Seen alone broke TestTakeTellsThePreviousHolderAfterTheirFetch. Pull and take are own writes, not fetches, so the previous holder was judged against her pre-pull state. noteSeen now also merges its sha into Seen, but only when inbox.json already exists (otherwise the clone's first fetch stops being a baseline). Its failure is silent, as saveSeen already is, so a failed inbox write falls back to the last fetch.
 - **2026-11-26 14:06 · Berk** — worker w-wqnrqn, caveat, not changed: an inbox.json written by a build before this change has no Seen. Its next fetch classifies every ticket against nothing, so assignments to me by others that were already reported replay once. The feature is unreleased, so I did not add a legacy baseline. Say if you want one.
 - **2026-11-26 14:06 · Berk** — worker w-wqnrqn, unrelated: gofmt -l flags core/refsync/inbox_test.go, which this change does not touch; left as it is.
+- **2026-11-26 14:08 · Berk** — critique round 7 (delta 4fdbf8f9a..b0f65206a, budget spent, moved forward): the Seen map fixes the late-pushed miss. No wrong result, data loss or security hole introduced. Open, non-blocking: (1) Pull's noteSeen marks an unclassified incoming assignment as seen clone-wide (refsync.go:1471/1893), pre-existing per-worktree; (2) RecordFetch Seen merge is last-writer-wins, so a stale fetch causes a replay, never a miss; (3) Seen keeps ids of vanished refs, so it grows unbounded; Incoming could replace instead of merge. For optimize/review to weigh.
+- **2026-11-26 14:12 · Berk** — optimize round 7 (delta aa08d9806..b0f65206a): critique finding 3 taken. inbox.RecordFetch now REPLACES Seen with the refs the fetch listed (a gone ref leaves it), instead of merging; unreadable-but-listed refs keep their previous sha (refsync Incoming) so they are not re-classified against nothing. noteSeen's single-id merge moved to a new inbox.NoteSeen, since a replace there would wipe the map. Side effect, accepted: a ticket ref that vanishes and comes back (restore) is classified against nothing, i.e. an assignment to me by another is reported once more - matches the 'unseen ticket' rule. Left: internal/cli/pull.go:158 CheckedOut check is NOT redundant with AddWorktree's refusal - pull returns silently there, AddWorktree would print a 'could not make a worktree' line. Findings 1 and 2 (pull marking seen clone-wide, last-writer-wins) are behaviour, not cleanup; left for review.

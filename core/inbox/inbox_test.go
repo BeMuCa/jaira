@@ -173,7 +173,7 @@ func TestCleanStripsControlsAndANSI(t *testing.T) {
 
 // A fetch writes its entries and the commits it read in one go, and a fetch
 // with nothing new still writes the file: its Seen is the baseline the next
-// worktree reads.
+// worktree reads, and a ref the fetch no longer listed leaves it.
 func TestRecordFetchWritesEntriesAndSeenTogether(t *testing.T) {
 	dir := t.TempDir()
 	added, err := RecordFetch(dir, map[string]string{"AAAAAA": "sha1"}, entry("a", "AAAAAA"))
@@ -190,7 +190,16 @@ func TestRecordFetchWritesEntriesAndSeenTogether(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(st.Entries) != 1 || st.Seen["AAAAAA"] != "sha1" || st.Seen["BBBBBB"] != "sha2" {
-		t.Errorf("state after two fetches: entries %d, seen %v; want one entry, both commits kept", len(st.Entries), st.Seen)
+	if len(st.Entries) != 1 || len(st.Seen) != 1 || st.Seen["BBBBBB"] != "sha2" {
+		t.Errorf("state after two fetches: entries %d, seen %v; want one entry, only the ref the last fetch listed", len(st.Entries), st.Seen)
+	}
+	if err := NoteSeen(dir, "CCCCCC", "sha3"); err != nil {
+		t.Fatal(err)
+	}
+	if st, err = Load(dir); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Seen) != 2 || st.Seen["BBBBBB"] != "sha2" || st.Seen["CCCCCC"] != "sha3" {
+		t.Errorf("seen after NoteSeen: %v; want both commits", st.Seen)
 	}
 }

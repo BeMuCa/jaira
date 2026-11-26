@@ -91,18 +91,16 @@ func Record(dir string, entries ...Entry) ([]Entry, error) {
 	return RecordFetch(dir, nil, entries...)
 }
 
-// RecordFetch is Record for a fetch: the same write also merges seen into the
-// stored Seen map, so the inbox is written even when nothing is new, and the
-// next fetch in any worktree classifies against these commits. A nil seen
-// leaves Seen as it is.
+// RecordFetch is Record for a fetch: the same write also replaces the stored
+// Seen map with seen, the ticket refs this fetch listed, so the inbox is written
+// even when nothing is new, the next fetch in any worktree classifies against
+// these commits, and a ref that is gone leaves Seen with it. A nil seen leaves
+// Seen as it is.
 func RecordFetch(dir string, seen map[string]string, entries ...Entry) ([]Entry, error) {
 	var added []Entry
 	err := update(dir, func(st *State, _ time.Time) {
-		if st.Seen == nil {
-			st.Seen = map[string]string{}
-		}
-		for id, sha := range seen {
-			st.Seen[id] = sha
+		if seen != nil {
+			st.Seen = seen
 		}
 		have := map[string]bool{}
 		for _, e := range st.Entries {
@@ -121,6 +119,17 @@ func RecordFetch(dir string, seen map[string]string, entries ...Entry) ([]Entry,
 		}
 	})
 	return added, err
+}
+
+// NoteSeen records one ticket ref's commit in Seen, leaving the others as they
+// are: an own write between two fetches.
+func NoteSeen(dir, id, sha string) error {
+	return update(dir, func(st *State, _ time.Time) {
+		if st.Seen == nil {
+			st.Seen = map[string]string{}
+		}
+		st.Seen[id] = sha
+	})
 }
 
 // Exists says whether the inbox in dir has been written yet. Every worktree of a
