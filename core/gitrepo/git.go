@@ -530,8 +530,13 @@ func (r *Repo) CheckedOut(branch string) bool {
 // at path. A local branch of that name is brought up to the remote's first when
 // it is behind, and used as it is when it is ahead; a local branch that has
 // diverged is refused, and no worktree is made. Without a local branch of that
-// name, one is created to track the remote's.
+// name, one is created to track the remote's. A branch that is checked out in
+// some worktree already is refused before anything moves, so no caller can
+// move a checked-out branch under its worktree.
 func (r *Repo) AddWorktree(path, remote, branch string) error {
+	if r.CheckedOut(branch) {
+		return fmt.Errorf("branch %s is already checked out in a worktree, so no worktree was made for it", branch)
+	}
 	if _, err := r.run("fetch", "--quiet", remote, branch); err != nil {
 		return err
 	}

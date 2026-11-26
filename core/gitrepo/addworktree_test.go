@@ -96,3 +96,20 @@ func TestAddWorktreeRefusesADivergedLocalBranch(t *testing.T) {
 		t.Errorf("local feat moved from %s to %s on a refusal", before, got)
 	}
 }
+
+func TestAddWorktreeRefusesABranchCheckedOutElsewhere(t *testing.T) {
+	clone, _ := featureRig(t)
+	shell(t, clone, "checkout", "-q", "feat")
+	before := shell(t, clone, "rev-parse", "refs/heads/feat")
+	wt := filepath.Join(filepath.Dir(clone), "wt")
+
+	if err := (&Repo{Dir: clone}).AddWorktree(wt, "origin", "feat"); err == nil {
+		t.Fatal("AddWorktree of a branch checked out here returned nil, want an error")
+	}
+	if got := shell(t, clone, "rev-parse", "refs/heads/feat"); got != before {
+		t.Errorf("checked-out feat moved from %s to %s", before, got)
+	}
+	if _, err := os.Stat(wt); err == nil {
+		t.Errorf("worktree %s was made for a branch checked out elsewhere", wt)
+	}
+}
