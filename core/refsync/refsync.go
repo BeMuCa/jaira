@@ -1298,28 +1298,26 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	}
 	// The inbox is shared by every worktree of the clone, so the baseline is
 	// decided for the repository, not for this worktree. Its Seen map says what
-	// each ticket ref was at when a fetch of any worktree last read it. Without
-	// an inbox.json this worktree's refs-seen record says it instead (a build
-	// before the inbox kept only that). Only with neither is the clone fetching
-	// for the first time: whatever is already assigned to it is not news, so no
-	// assignment entry is recorded for it.
-	var prev map[string]string
-	inboxBefore := false
-	if y.Store != nil && inbox.Exists(y.Store.RepoStateDir()) {
+	// each ticket ref was at when a fetch of any worktree last read it; a nil
+	// Seen means no fetch has written one yet. Then this worktree's refs-seen
+	// record (a build before the inbox kept only that) gives the previous
+	// commits. Only with neither is the clone fetching for the first time:
+	// whatever is already assigned to it is not news, so no assignment entry is
+	// recorded for it.
+	var inboxSeen map[string]string
+	if y.Store != nil {
 		st, err := inbox.Load(y.Store.RepoStateDir())
 		if err != nil {
 			return nil, err
 		}
-		// Load moves an unreadable inbox.json aside, so it is no longer there.
-		if inbox.Exists(y.Store.RepoStateDir()) {
-			prev, inboxBefore = st.Seen, true
-		}
+		inboxSeen = st.Seen
 	}
 	known := y.loadSeen()
-	if !inboxBefore && y.seenExists() {
+	prev := inboxSeen
+	if prev == nil && y.seenExists() {
 		prev = known
 	}
-	baseline := !inboxBefore && !y.seenExists()
+	baseline := inboxSeen == nil && !y.seenExists()
 	ticketSeen := make(map[string]string, len(ids))
 	next := make(seen, len(ids))
 	var out []Arrival
@@ -1477,9 +1475,9 @@ func (y *Syncer) loadSeen() seen {
 // noteSeen records the ref as this clone wrote it. Without this a takeover is
 // judged against the last fetch, which can predate this clone's own pull: the
 // previous holder would then never be told. The shared inbox view takes the
-// commit too, but only once the inbox exists: writing it first would make the
-// clone's first fetch look like a later one. A clone with no seen record keeps
-// none.
+// commit too, but only once an inbox exists, so a pull does not create one, and
+// NoteSeen leaves an inbox no fetch has written as it is. A clone with no seen
+// record keeps none.
 func (y *Syncer) noteSeen(id, sha string) {
 	if y.Store != nil && inbox.Exists(y.Store.RepoStateDir()) {
 		_ = inbox.NoteSeen(y.Store.RepoStateDir(), id, sha)

@@ -59,7 +59,8 @@ type Entry struct {
 type State struct {
 	Entries []Entry              `json:"entries"`
 	Acked   map[string]time.Time `json:"acked,omitempty"`
-	Seen    map[string]string    `json:"seen,omitempty"`
+	// nil until a fetch has written it; a fetch that listed no ticket writes {}.
+	Seen map[string]string `json:"seen"`
 }
 
 // Load reads the inbox in dir. A clone that has never had an entry has no file
@@ -152,13 +153,13 @@ func RecordFetch(dir string, seen map[string]string, entries ...Entry) ([]Entry,
 }
 
 // NoteSeen records one ticket ref's commit in Seen, leaving the others as they
-// are: an own write between two fetches.
+// are: an own write between two fetches. A Seen that no fetch has written stays
+// nil, so an inbox that only holds acks still reads as never fetched.
 func NoteSeen(dir, id, sha string) error {
 	return update(dir, func(st *State, _ time.Time) {
-		if st.Seen == nil {
-			st.Seen = map[string]string{}
+		if st.Seen != nil {
+			st.Seen[id] = sha
 		}
-		st.Seen[id] = sha
 	})
 }
 

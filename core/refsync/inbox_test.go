@@ -450,3 +450,22 @@ func TestAnUnreadableInboxIsMovedAsideAndTheFetchStillRecords(t *testing.T) {
 		t.Errorf("unreadable inbox not moved aside: %q, %v", moved, err)
 	}
 }
+
+// An ack before the clone's first fetch writes an inbox.json with no Seen map.
+// That is not a fetch, so the first fetch is still a baseline: what is already
+// assigned to the clone records no entry.
+func TestAnAckBeforeTheFirstFetchLeavesItABaseline(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "assigned before grace's first fetch")
+	assign(t, ada, id, "grace")
+	if err := inbox.Ack(grace.store.RepoStateDir(), "some-key"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if got := entriesOf(t, grace); len(got) != 0 {
+		t.Errorf("first fetch after an ack recorded %+v, want no entries", got)
+	}
+}
