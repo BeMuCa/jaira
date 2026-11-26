@@ -20,10 +20,11 @@ func newHandoverCmd() *cobra.Command {
 		Long: `Makes <person> the assignee of a ticket and pushes the branch the ticket's
 work is on, so they can pick it up where it stands.
 
-The branch is the one checked out here. Uncommitted changes are committed
-first as "wip(<ID>): hand over to <person>". The branch is pushed before the
-ticket changes, so a push that fails leaves the ticket with its old assignee
-and exits non-zero. The ticket records the branch and the commit that was
+The branch is the one checked out here. Uncommitted changes to tracked files
+are committed first as "wip(<ID>): hand over to <person>". Untracked files are
+not committed and not pushed; they are listed as "not handed over". The branch
+is pushed before the ticket changes, so a push that fails leaves the ticket
+with its old assignee and exits non-zero. The ticket records the branch and the commit that was
 pushed; the person's next 'jaira fetch' shows them the handover with both.
 
 Refused on a detached HEAD and on the remote's default branch: neither is a
@@ -63,11 +64,15 @@ branch a person can take over.`,
 				return err
 			}
 			if dirty {
-				if err := repo.CommitAll(fmt.Sprintf("wip(%s): hand over to %s", ticket.Handle(id), who)); err != nil {
+				if err := repo.CommitTracked(fmt.Sprintf("wip(%s): hand over to %s", ticket.Handle(id), who)); err != nil {
 					return err
 				}
 			}
 			head, err := repo.HeadSHA()
+			if err != nil {
+				return err
+			}
+			untracked, err := repo.Untracked()
 			if err != nil {
 				return err
 			}
@@ -94,9 +99,13 @@ branch a person can take over.`,
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), map[string]any{
 					"id": ticket.Handle(id), "to": who, "branch": branch, "commit": head,
+					"not_handed_over": untracked,
 				})
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Handed %s to %s on %s at %s.\n", ticket.Handle(id), who, branch, gitrepo.ShortSHA(head))
+			if len(untracked) > 0 {
+				fmt.Fprintf(cmd.OutOrStdout(), "not handed over: %s\n", strings.Join(untracked, ", "))
+			}
 			return nil
 		},
 	}

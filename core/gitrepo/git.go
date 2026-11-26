@@ -464,21 +464,36 @@ func (r *Repo) huntedSpecs(commit string, paths []string) ([]string, error) {
 	return specs, nil
 }
 
-// Dirty reports whether the working tree has any change, staged or not.
+// Dirty reports whether a tracked file has a change, staged or not. Untracked
+// files do not count: a handover commits only what git already tracks.
 func (r *Repo) Dirty() (bool, error) {
-	out, err := r.run("status", "--porcelain")
+	out, err := r.run("status", "--porcelain", "--untracked-files=no")
 	return strings.TrimSpace(out) != "", err
 }
 
-// CommitAll stages every change in the working tree and commits it. It is the
+// CommitTracked stages the changes to tracked files and commits them. It is the
 // one place a handover turns uncommitted work into a commit the receiver can
-// check out.
-func (r *Repo) CommitAll(message string) error {
-	if _, err := r.run("add", "-A"); err != nil {
+// check out. Untracked files stay out: the handover pushes this commit, so a
+// file git was never told about (a scratch credentials file, say) must not
+// travel with it.
+func (r *Repo) CommitTracked(message string) error {
+	if _, err := r.run("add", "-u"); err != nil {
 		return err
 	}
 	_, err := r.run("commit", "--quiet", "-m", message)
 	return err
+}
+
+// Untracked lists the files git neither tracks nor ignores, relative to Dir.
+func (r *Repo) Untracked() ([]string, error) {
+	out, err := r.run("ls-files", "--others", "--exclude-standard")
+	files := []string{}
+	for _, f := range strings.Split(strings.TrimSpace(out), "\n") {
+		if f != "" {
+			files = append(files, f)
+		}
+	}
+	return files, err
 }
 
 // Push sends branch to remote and sets it as the branch's upstream. It fails

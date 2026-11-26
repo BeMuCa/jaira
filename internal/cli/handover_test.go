@@ -59,11 +59,12 @@ func TestHandoverGivesTheReceiverTheBranchAndTheCommit(t *testing.T) {
 	if out, err := runCLI(t, grace, "fetch"); err != nil {
 		t.Fatalf("baseline fetch: %v\n%s", err, out)
 	}
-	// Uncommitted work goes into a wip commit, and that commit is what the
-	// receiver is handed.
+	// Uncommitted work to tracked files goes into a wip commit, and that commit
+	// is what the receiver is handed.
 	if err := os.WriteFile(filepath.Join(ada, "notes.txt"), []byte("half done\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	gitRun(t, ada, "add", "notes.txt")
 	if out, err := runAndSend(t, ada, "handover", h, "grace"); err != nil {
 		t.Fatalf("handover: %v\n%s", err, out)
 	}
@@ -98,6 +99,39 @@ func TestHandoverGivesTheReceiverTheBranchAndTheCommit(t *testing.T) {
 		return
 	}
 	t.Fatalf("no assigned entry for the handover in %s", out)
+}
+
+func TestHandoverLeavesUntrackedFilesOutOfTheWipCommit(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, _, h, _ := handOverSetup(t)
+	if err := os.WriteFile(filepath.Join(ada, "tracked.txt"), []byte("v1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, ada, "add", "tracked.txt")
+	gitRun(t, ada, "commit", "-q", "-m", "add tracked")
+	// A tracked change goes into the wip commit; an untracked file must stay
+	// out of it and out of the push.
+	if err := os.WriteFile(filepath.Join(ada, "tracked.txt"), []byte("v2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ada, "scratch-credentials.txt"), []byte("SECRET=x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := runAndSend(t, ada, "handover", h, "grace")
+	if err != nil {
+		t.Fatalf("handover: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "not handed over:") || !strings.Contains(out, "scratch-credentials.txt") {
+		t.Errorf("output does not list the untracked file as not handed over:\n%s", out)
+	}
+	files := gitOut(t, ada, "show", "--name-only", "--format=", "HEAD")
+	if !strings.Contains(files, "tracked.txt") {
+		t.Errorf("wip commit files %q, want the tracked change", files)
+	}
+	if strings.Contains(files, "scratch-credentials.txt") {
+		t.Errorf("wip commit files %q carry the untracked file", files)
+	}
 }
 
 func TestTakeTellsThePreviousHolderAfterTheirFetch(t *testing.T) {
