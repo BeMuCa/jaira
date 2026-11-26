@@ -1160,11 +1160,11 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batc
 	if !ok {
 		return nil
 	}
-	oldAssignee := ""
+	oldAssignee, oldCommit := "", ""
 	if prevSHA != "" {
 		if old, err := y.Repo.ReadAt(id, prevSHA); err == nil {
 			if t, ok := decodeTicket(id, old); ok {
-				oldAssignee = t.Assignee
+				oldAssignee, oldCommit = t.Assignee, t.HandoverCommit
 			}
 		}
 	}
@@ -1190,7 +1190,9 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batc
 		}
 	}
 	var out []inbox.Entry
-	if mine(now.Assignee) && !mine(oldAssignee) {
+	// A handover to me again: the assignee stayed me, but a new branch and commit
+	// reached the ticket from someone else, and nothing else tells me.
+	if mine(now.Assignee) && (!mine(oldAssignee) || now.HandoverCommit != oldCommit) {
 		out = append(out, entry(inbox.Assigned))
 	}
 	if mine(oldAssignee) && now.Assignee != "" && !mine(now.Assignee) {

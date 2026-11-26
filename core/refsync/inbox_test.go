@@ -259,6 +259,39 @@ func TestOnlyTheFetchThatRecordsAnAssignmentFlagsIt(t *testing.T) {
 	}
 }
 
+// A handover to the person who already holds the ticket is an entry too: the
+// branch and commit are new to them, and nothing else tells them.
+func TestAHandoverToTheSameHolderRecordsAnEntry(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "handed over again")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ada.store.Mutate(id, func(tk *ticket.Ticket) error {
+		d := tk.Doc()
+		if err := d.SetScalar(ticket.FieldHandoverBranch, "feat/handed"); err != nil {
+			return err
+		}
+		return d.SetScalar(ticket.FieldHandoverCommit, "abc1234")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	flush(t, ada)
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 2 || got[1].Kind != inbox.Assigned || got[1].ID != id ||
+		got[1].Branch != "feat/handed" || got[1].Commit != "abc1234" {
+		t.Fatalf("entries %+v, want the handover to grace recorded with its branch and commit", got)
+	}
+}
+
 // recorded says whether arrivals flag the ticket as newly recorded for this user.
 func recorded(arrivals []refsync.Arrival, id string) bool {
 	for _, a := range arrivals {
