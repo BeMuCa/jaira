@@ -27,6 +27,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/milestone"
@@ -67,6 +68,7 @@ const (
 	modeUsers
 	modeLayer
 	modeReleaseNotes
+	modeInbox
 )
 
 // Model is the board's state.
@@ -286,6 +288,13 @@ type Model struct {
 	// unsent holds the ids whose write has not reached the remote yet,
 	// refreshed from disk on every reload, never from the network.
 	unsent map[string]bool
+
+	// inboxRows is what waits for this person (core/inbox), grouped for
+	// display, and inboxMarked the ids a card shows the ✉ mark for. Both are
+	// read from disk on every reload. inboxIdx is the cursor in the i list.
+	inboxRows   []inbox.Row
+	inboxMarked map[string]bool
+	inboxIdx    int
 
 	// flashMsg is a line about something that arrived on its own, shown on the
 	// board itself rather than as a screen to dismiss, and forgotten after
@@ -523,6 +532,7 @@ func (m *Model) reload() error {
 		m.sessions = sess
 	}
 	m.refMarks()
+	m.loadInbox()
 	m.refreshLiveClaims()
 	m.rebuild()
 	m.refreshLiveBoards()
@@ -1531,6 +1541,10 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.keyTicks(s, "M", m.milestoneNames())
 		return m, nil
 
+	case modeInbox:
+		m.keyInbox(s)
+		return m, nil
+
 	case modeLinks:
 		m.keyLinks(s)
 		return m, nil
@@ -1844,6 +1858,10 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		// The board's second view: the milestones as bubbles, what comes
 		// after what, and how far along each one is.
 		m.openLayer()
+	case "i":
+		// What was assigned to you, or handed over, and not looked at yet. x
+		// here stays archive; the list acks by its own keys.
+		m.openInbox()
 	case "/":
 		m.mode = modeFilter
 		m.input = m.filter
@@ -2021,7 +2039,7 @@ func (m *Model) notify(msg string, isErr bool) {
 	m.message, m.isErr = msg, isErr
 	switch m.mode {
 	case modeBoard, modePipeline, modeLaneFocus, modeDetail, modeLinks, modeLayer,
-		modeSettings, modeLanes, modeDefaultBoard, modeProjects:
+		modeSettings, modeLanes, modeDefaultBoard, modeProjects, modeInbox:
 		m.returnTo = m.mode
 	case modeMove, modeMessage:
 		// Leave returnTo alone.
@@ -2051,10 +2069,17 @@ func (m *Model) openDetail() {
 			return
 		}
 	}
+	m.showDetail(full)
+}
+
+// showDetail opens full's detail. Looking at the ticket is what acks what the
+// inbox held about it, so every way into the detail comes through here.
+func (m *Model) showDetail(full *ticket.Ticket) {
 	m.detail = full
 	m.detailFrom = m.mode
 	m.detailScroll = 0
 	m.mode = modeDetail
+	m.ackTicket(full.ID)
 }
 
 // isMe reports whether a recorded name is this person, under any of the names

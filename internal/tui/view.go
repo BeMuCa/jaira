@@ -151,6 +151,8 @@ func (m *Model) render() string {
 		return m.modal(m.notes.render(max(20, m.width-12), m.modalContent()))
 	case modeMilestones:
 		return m.modal(m.renderMilestones())
+	case modeInbox:
+		return m.modal(m.renderInbox())
 	case modeUsers:
 		return m.modal(m.renderUsers())
 	case modeLinks:
@@ -257,6 +259,11 @@ func (m *Model) renderBoard() string {
 	if panel := m.renderSessions(); panel != "" {
 		b.WriteString(panel)
 	}
+	// What waits for you sits above the lanes until you look at it.
+	banner := m.inboxBanner()
+	if banner != "" {
+		b.WriteString(banner + "\n")
+	}
 
 	if len(m.cols) == 0 {
 		b.WriteString("\n  No lanes are installed.\n")
@@ -273,6 +280,9 @@ func (m *Model) renderBoard() string {
 	// the identity block later costs the columns a row automatically instead
 	// of silently running off the bottom.
 	headLines := strings.Count(head, "\n") + 1
+	if banner != "" {
+		headLines++
+	}
 	// The status bar is rendered first because it may wrap onto several lines
 	// on a narrow terminal, and the columns get whatever height remains.
 	sb := m.statusBar()
@@ -816,6 +826,11 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	// offline case from looking like a lost write.
 	if m.unsent[t.ID] {
 		flags = append(flags, styMeta.Render("⇅ unsent"))
+	}
+	// Something was assigned to you, or handed over, about this ticket and has
+	// not been looked at yet. The i list is where it is acked.
+	if mark := m.inboxMarkFor(t.ID); mark != "" {
+		flags = append(flags, mark)
 	}
 	if n, total := checklistProgress(t.PlanItems); total > 0 {
 		flags = append(flags, styMeta.Render(fmt.Sprintf("Plan %d/%d", n, total)))
@@ -1773,6 +1788,7 @@ func (m *Model) renderHelp() string {
 			{"z", "draw lanes with no tickets thin (press again to widen them)"},
 			{"c", "stop or start the band running round the cards being worked on"},
 			{"L", "the milestone roadmap (its keys are further down)"},
+			{"i", "your inbox: what was assigned to you or handed over and not looked at yet; enter opens it, x acks it, esc closes"},
 		}},
 		{"Change things", [][2]string{
 			{"n", "create a ticket, then fill it in straight away"},
