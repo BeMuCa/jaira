@@ -549,3 +549,26 @@ func TestPipelineSettingReachesTheCatalogueTwin(t *testing.T) {
 		t.Errorf("the line does not name the catalogue copy: %q", m.tuned)
 	}
 }
+
+// The count belongs to an agent step. A lane file may say agents: 2 on a lane
+// a person works, and that step must not read "2×Person".
+func TestPipelineStepCountsAgentsOnlyOnAnAgentStep(t *testing.T) {
+	for _, c := range []struct {
+		step pipelineStep
+		want string
+		not  string
+	}{
+		{pipelineStep{name: "Review", who: "strong", agentic: true, planned: 2}, "2×strong", ""},
+		{pipelineStep{name: "Review", who: "strong", agentic: true, planned: 1}, "strong", "×"},
+		{pipelineStep{name: "Desk", who: "Person", planned: 2}, "Person", "×"},
+		{pipelineStep{name: "Loop", who: "strong", agentic: true, planned: 9, loopTo: []string{"x"}, loopMax: 12}, "9×", ""},
+	} {
+		out := stripANSI(renderStep(c.step, false, false))
+		if !strings.Contains(out, c.want) || (c.not != "" && strings.Contains(out, c.not)) {
+			t.Errorf("%+v renders\n%s", c.step, out)
+		}
+		if n := strings.Count(out, "\n"); n != 4 {
+			t.Errorf("%s is %d lines tall, want 5:\n%s", c.step.name, n+1, out)
+		}
+	}
+}

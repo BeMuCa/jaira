@@ -188,7 +188,7 @@ func renderStep(s pipelineStep, focused, target bool) string {
 	// The planned agent count stands in front of the tier and is kept whole
 	// too: "2×strong" may lose letters of the tier, never the number.
 	count := ""
-	if s.planned > 1 {
+	if s.agentic && s.planned > 1 {
 		count = fmt.Sprintf("%d×", s.planned)
 	}
 	who := count + truncate(s.who, room-lipgloss.Width(count))
