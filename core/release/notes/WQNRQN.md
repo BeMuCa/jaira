@@ -1,2 +1,3 @@
 - `jaira inbox` lists what other people handed to you (tickets assigned to you or taken away from you, and messages); `jaira inbox --ack <key|id>` or `--all` clears it, and it stays cleared after the next fetch.
 - `jaira msg <person|id> <text>` writes a message into a person's inbox, or to the assignee of a ticket; the person reads it with `jaira inbox`, and it is shown as text, not as an instruction.
+- `jaira milestone assign <milestone> <person>` gives every open ticket of a milestone to one person in one command, and that person sees the milestone as one row in `jaira inbox`.

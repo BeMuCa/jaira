@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -85,6 +86,7 @@ refused for it, but a command given the bare name exits 3.`,
 		newMilestoneSetCmd(),
 		newMilestoneRenameCmd(),
 		newMilestoneLsCmd(),
+		newMilestoneAssignCmd(),
 	)
 	return cmd
 }
@@ -501,6 +503,102 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 	}
 	fmt.Fprintf(w, "%s now holds %d ticket(s).\n", label, len(ms.Members()))
 	return nil
+}
+
+func newMilestoneAssignCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "assign <name> <person>",
+		Short: "Assign every open ticket of a milestone to a person",
+		Long: `Sets the assignee of every open ticket in the milestone to the person, in one
+command: the same write as 'jaira set <id> assignee=<person>', once per ticket.
+
+A done ticket is left alone, and one already assigned to that person is not
+written again. A ticket on its ref and not on this disk stops the command before
+anything is written: pull it first.
+
+The person's next 'jaira fetch' brings all of these assignments at once, so
+'jaira inbox' shows them as one row for the milestone.`,
+		Args: exactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			if err := migrateMilestones(s); err != nil {
+				return err
+			}
+			name, err := milestoneKey(args[0])
+			if err != nil {
+				return err
+			}
+			ms, err := milestone.Load(s.Root, name)
+			var amb *milestone.AmbiguousError
+			if errors.As(err, &amb) {
+				return refuseAmbiguous(amb)
+			}
+			if err != nil {
+				return err
+			}
+			who := peopleList().Canonical(args[1])
+
+			var open []*ticket.Ticket
+			boards := map[string]*lane.Set{}
+			for _, id := range ms.Members() {
+				t, err := s.Load(id)
+				if errors.Is(err, ticket.ErrNotFound) {
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				lanes, ok := boards[t.Board]
+				if !ok {
+					if lanes, err = boardLanes(s, t.Board); err != nil {
+						return err
+					}
+					boards[t.Board] = lanes
+				}
+				if term := lanes.Terminal(); term != nil && t.Status == term.ID {
+					continue
+				}
+				if t.ReadOnly {
+					return fail(ExitValidation, "on_ref_only",
+						"%s is on its ref and not on your disk; pull it first, nothing was assigned", ticket.Handle(t.ID))
+				}
+				if peopleList().Same(t.Assignee, who) {
+					continue
+				}
+				open = append(open, t)
+			}
+
+			for _, t := range open {
+				if _, err := s.Mutate(t.ID, func(tk *ticket.Ticket) error {
+					return tk.Doc().SetScalar(ticket.FieldAssignee, who)
+				}); err != nil {
+					return err
+				}
+			}
+
+			label := milestoneLabel(s.Root, ms)
+			w := cmd.OutOrStdout()
+			if g.jsonOut {
+				handles := make([]string, 0, len(open))
+				for _, t := range open {
+					handles = append(handles, ticket.Handle(t.ID))
+				}
+				return emit(w, map[string]any{"milestone": label, "assignee": who, "changed": strOrEmpty(handles)})
+			}
+			if len(open) == 0 {
+				fmt.Fprintf(w, "Nothing to do: no open ticket in %s is left for %s.\n", label, who)
+				return nil
+			}
+			fmt.Fprintf(w, "Assigned %d ticket(s) in %s to %s.\n", len(open), label, who)
+			for _, t := range open {
+				fmt.Fprintf(w, "%s assigned to %s\n", ticket.Handle(t.ID), who)
+			}
+			return nil
+		},
+	}
 }
 
 func newMilestoneLsCmd() *cobra.Command {

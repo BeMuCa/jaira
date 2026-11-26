@@ -1032,7 +1032,7 @@ jaira tags                 the tags this board uses; read it before you tag anyt
 jaira boards               the boards of this repository and what each is for; read it before you create
 jaira tag <id> <name>...   add tags to a ticket
 jaira milestone ls         the board's milestones; read it before you create one
-jaira milestone <cmd>      create, add, rm, set (--after: the Milestone Roadmap), rename (the name only)
+jaira milestone <cmd>      create, add, rm, set (--after: the Milestone Roadmap), rename (the name only), assign <name> <person> (every open ticket to one person)
 jaira epic ls              the features this board is built of, done X of Y; --unassigned the rest
 jaira epic <cmd>           create, add, rm, show — an epic lives on its own ref, not in a file
 jaira dod <id> <n>         mark a checklist item --doing / --done / --todo / --superseded
