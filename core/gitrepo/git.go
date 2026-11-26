@@ -527,18 +527,48 @@ func (r *Repo) CheckedOut(branch string) bool {
 }
 
 // AddWorktree fetches branch from remote and checks it out in a new worktree
-// at path. A local branch of that name is reused as it is; otherwise one is
-// created to track the remote's.
+// at path. A local branch of that name is brought up to the remote's first when
+// it is behind, and used as it is when it is ahead; a local branch that has
+// diverged is refused, and no worktree is made. Without a local branch of that
+// name, one is created to track the remote's.
 func (r *Repo) AddWorktree(path, remote, branch string) error {
 	if _, err := r.run("fetch", "--quiet", remote, branch); err != nil {
 		return err
 	}
 	if _, err := r.run("show-ref", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
+		if err := r.fastForward(branch, remote+"/"+branch); err != nil {
+			return err
+		}
 		_, err = r.run("worktree", "add", path, branch)
 		return err
 	}
 	_, err := r.run("worktree", "add", "--track", "-b", branch, path, remote+"/"+branch)
 	return err
+}
+
+// fastForward moves the local branch to upstream when the local branch is an
+// ancestor of it. A local branch that is ahead of upstream is left as it is; one
+// that has diverged from it is refused, and nothing is moved.
+func (r *Repo) fastForward(branch, upstream string) error {
+	localOut, err := r.run("rev-parse", "refs/heads/"+branch)
+	if err != nil {
+		return err
+	}
+	upstreamOut, err := r.run("rev-parse", upstream)
+	if err != nil {
+		return err
+	}
+	local, remote := strings.TrimSpace(localOut), strings.TrimSpace(upstreamOut)
+	baseOut, baseErr := r.run("merge-base", local, remote)
+	base := strings.TrimSpace(baseOut)
+	switch {
+	case baseErr != nil || (base != local && base != remote):
+		return fmt.Errorf("local branch %s has diverged from %s, so no worktree was made; move or delete the local branch and pull again", branch, upstream)
+	case base == local && local != remote:
+		_, err := r.run("update-ref", "refs/heads/"+branch, remote, local)
+		return err
+	}
+	return nil
 }
 
 // Author is who wrote a commit, as git records it.
