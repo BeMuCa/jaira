@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: critique
+status: testing
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,22 +17,20 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-26T10:22:03Z
+updated-at: 2026-11-26T10:26:48Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-11-26T10:20:41Z
+claimed-at: 2026-11-26T10:23:32Z
 question: ""
 outcome-what: "Fixes (a) take on a stale file checks the ref; (b) handover to the current holder records an entry; (c) a holder's pull keeps assigned-by; (h1) inbox refs carry a hash of the name (inbox.Slug); (h2) a send whose push landed is success; (h3) msg refuses a person name neither on the people list nor active here (exit 3, nothing written); (h4) msg help and release note say messages are readable by anyone with the repository"
 outcome-why: "Testing round 2 and bughunt found: take printed 'already yours' for a ticket the ref had given away; a re-handover to the current holder left no inbox entry; a pull rewrote assigned-by; 'Zoë' and 'Zo' shared one inbox; a send reported failed after the message landed; mail to a misspelt name was stored in an inbox nobody opens"
 outcome-resolves: "testing round 2 send-back items (a), (b), (c) and bughunt blockers slug collision, double send, unknown-name mail; the readable-inbox edge is documented, not changed"
-review-summary: |-
-  core/refsync/refsync.go:1848 'if holder != y.Actor' compares raw strings, while the steal check ten lines above uses y.isMe(holder) (aliases, case, spaces); a holder stored under an alias of the actor still gets assigned-by restamped to himself on pull, the class of testing finding (c) - use '!y.isMe(holder)' and add an alias case to TestAPullByTheHolderKeepsWhoHandedItOver
-  core/release/notes/WQNRQN.md has no line for the new refusal in internal/cli/msg.go:51-60 (exit 3 unknown_person, nothing sent); add one instruction line: 'jaira msg <person>' refuses a name that is neither on the people list nor active here, add it with 'jaira people alias' first
+review-summary: none
 round: 4
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: "removed internal/cli/handover.go shortSHA (copy of core/gitrepo shortSHA, now exported as gitrepo.ShortSHA); folded inbox.Record (forwarder with only test callers) and RecordNew into one Record returning what it added. Left: refsync decodeTicket (small, mirrors inline ParseDoc+Decode already repeated in refsync), inbox --all loading the file before AckAll and building groups it does not need (rare command, not a hot path), Arrival.Mine/Changed (still in fetch --json output), gitrepo CheckedOut vs core/board/gitignore.go:334 worktree list (different question), people active, milestone assign (peopleList is cached)"
+review-gaps: "round 2: folded inbox.Send's two success returns into one (err == nil || commit != \"\"); msg.go computes listed once and uses people.List.Same instead of a local EqualFold closure; left the double s.Load in take (second read is after refs.Pull, needed); peopleList repeat calls are cached; no other inbox caller still uses identity.Slug"
 hunt-verdict: "fail: bughunt done at 58e157861 (partial coverage, first hunt): 3 change blockers (identity slug collision, msg send double-delivery after push, msg to an unknown name goes to an unread inbox) and 1 edge (every clone fetches all inboxes); the hunter's claims were not run by testing"
 test-verdict: "fail: take on a stale local file reports 'already yours' (exit 0) while the ref names bob; a re-handover to a receiver who has not fetched since gives no inbox entry; a receiver's pull rewrites assigned-by (remote 7dddf77). Gates green RC=0 (build, vet, race tests on 9 packages); DoD 1-19 proofs exist and their packages pass; DoD 3 still [-] though its file exists; DoD 20 seen by a person left open for the person; no-remote msg exits 1 and writes nothing; two parallel msgs both land"
 ---
@@ -223,3 +221,5 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-11-26 10:18 · Berk** — worker (w-wqnrqn, round 3) done, moved to critique at bc3cdd3ee. Open for critique/testing: (1) no client release-note line for the take/pull/assigned-by behaviour changes (a)(b)(c); only h4 line added, per scope. (2) a re-handover with a byte-identical handover commit gives no entry (edge of fix b). (3) msg now refuses a teammate who is neither on the people list nor active here; they must be added with 'jaira people alias' or make a commit first. (4) jaira board says 'run jaira update' (board format, not a release); not run, it is outside this lane. Gates: build, vet core+internal, core inbox/refsync/gitref/identity, cli Inbox|Msg|Handover|Take|Pull|Milestone|People|Show|Fetch|TestEveryCommandIsDocumented green, tui Inbox|Arriv|Help green.
 - **2026-11-26 10:20 · Berk** — critique round 3 (later pass: read only the round-3 fixes ed1fd67ab..bc3cdd3ee against testing (a)(b)(c) and bughunt h1-h4). Addressed and left standing: (a) take - Pull with a local file goes to refresh and ignores steal, so steal=true before the check takes nothing; (b) handover commit compare; h1 inbox.Slug used by both send and read; h2 publish returns the commit when only update-ref fails (gitref.go:584), so the new branch in send.go is live; h4 doc line. Findings: 1) refsync.go:1848 'holder != y.Actor' should be '!y.isMe(holder)' like the steal check above it - an alias holder loses assigned-by on pull (class of testing c); add an alias case to TestAPullByTheHolderKeepsWhoHandedItOver. 2) release note line missing for msg refusing an unknown name (exit 3); one '- ' line telling the reader to add the name with 'jaira people alias' first. Let stand, not a finding: the worker-flagged edge of (b) - re-handover with a byte-identical handover-commit after the ticket left and came back gives no entry; closing it needs ref history between two shas (gitref.Repo has no log) or a new handover-at field; narrow (no new commit and receiver did not fetch in between), testing may re-judge it against its own class and DoD 19. Worker open item (1) no extra notes for (a)(b)(c): agreed, they fix features new in this unreleased ticket.
 - **2026-11-26 10:22 · Berk** — send-back 2 (critique finding 1): Pull set assigned-by when holder != Actor, so a ticket held under alias 'gracie' by grace restamped assigned-by to grace. Now !y.isMe(holder), as the steal check above it. Red before the fix, green after (TestAPullByTheHolderKeepsWhoHandedItOver, alias case). Finding 2: one release-note line for msg refusing an unknown name (exit 3). Not changed: the byte-identical re-handover edge, which critique let stand.
+- **2026-11-26 10:23 · Berk** — critique round 4 (later pass, reads only c8b2cbfc7 against round-3 findings 1-2): finding 1 addressed - refsync.go:1847 now !y.isMe(holder) like the steal check; alias case in TestAPullByTheHolderKeepsWhoHandedItOver passes (go test ./core/refsync -run that test, ok). Finding 2 addressed - core/release/notes/WQNRQN.md:3 one unwrapped instruction line for msg refusing an unknown name. No new finding. Still standing from round 3 (let stand, not reopened): byte-identical re-handover gives no entry. Send-back limit (2) reached for this run; moved on to optimize, optimize's passes not run in this lane.
+- **2026-11-26 10:26 · Berk** — optimize round 2 (delta 58e157861..c8b2cbfc7): folded the two early returns in inbox.Send into one; msg computes 'listed' once and matches active names with people.List.Same instead of a hand-rolled EqualFold. Left: take loads the ticket twice around refs.Pull (needed, the second read sees the pulled file); peopleList is cached so the repeated calls cost nothing; inbox.Slug hashing is its own idea, no existing helper hashes names. lanes.go identity.Slug callers are the shared-lane folder, not inbox, so unaffected.

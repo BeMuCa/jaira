@@ -48,18 +48,19 @@ repository can read them.`,
 				who, ticketID = t.Assignee, t.ID
 			}
 			to := shownName(who)
-			if ticketID == "" && peopleList().Find(to) == nil {
+			listed := peopleList().Find(to) != nil
+			if ticketID == "" && !listed {
 				// A name nobody here works under would fill an inbox nobody opens.
 				active, err := activePeople(s, peopleList())
 				if err != nil {
 					return err
 				}
-				if !slices.ContainsFunc(active, func(n string) bool { return strings.EqualFold(n, to) }) {
+				if !slices.ContainsFunc(active, func(n string) bool { return peopleList().Same(n, to) }) {
 					return fail(ExitValidation, "unknown_person",
 						"%s is not on this board's people list and nobody here works under that name; nothing was sent", to)
 				}
 			}
-			if peopleList().Find(to) == nil {
+			if !listed {
 				fmt.Fprintf(os.Stderr, "jaira: %s is not on this board's people list; the message is sent anyway\n", to)
 			}
 			if refs == nil || refs.Repo == nil {
