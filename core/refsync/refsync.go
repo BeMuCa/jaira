@@ -30,7 +30,6 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
-	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/merge"
@@ -1216,7 +1215,7 @@ func (y *Syncer) messageEntries(known seen) ([]inbox.Entry, seen, error) {
 	tips := seen{}
 	done := map[string]bool{}
 	for _, name := range y.Me {
-		slug := identity.Slug(name)
+		slug := inbox.Slug(name)
 		if slug == "" || done[slug] {
 			continue
 		}

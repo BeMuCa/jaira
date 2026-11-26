@@ -8,7 +8,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -52,7 +51,7 @@ sent later, so the command fails and nothing is written.`,
 				return fail(ExitValidation, "no_refs", "messages travel on a git ref, and this board has no repository")
 			}
 			mail := inbox.Mail{At: time.Now().UTC(), From: shownName(identity()), Ticket: ticketID, Text: text}
-			if err := inbox.Send(refs.Repo, coreidentity.Slug(to), mail); err != nil {
+			if err := inbox.Send(refs.Repo, inbox.Slug(to), mail); err != nil {
 				return err
 			}
 			if g.jsonOut {
