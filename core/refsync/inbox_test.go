@@ -3,6 +3,7 @@ package refsync_test
 import (
 	"os"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
@@ -196,5 +197,36 @@ func TestAMessageArrivesInTheRecipientsInbox(t *testing.T) {
 	got := entriesOf(t, grace)
 	if len(got) != 1 || got[0].Kind != inbox.Message || got[0].Text != "look at this" || got[0].From != "ada" {
 		t.Fatalf("entries %+v, want one message from ada", got)
+	}
+}
+
+// Every entry one fetch records carries that fetch's time as its batch, not the
+// time each ticket was last updated: two assignments from one fetch are one
+// batch, so the inbox can show them as one row.
+func TestOneFetchGivesItsEntriesOneBatch(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	first := sent(t, ada, "first handed over")
+	second := sent(t, ada, "second handed over")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, first, "grace")
+	assign(t, ada, second, "grace")
+	before := time.Now().UTC().Truncate(time.Second)
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	after := time.Now().UTC()
+	got := entriesOf(t, grace)
+	if len(got) != 2 {
+		t.Fatalf("entries %+v, want the two assignments", got)
+	}
+	if got[0].Batch != got[1].Batch {
+		t.Fatalf("batches %q and %q differ within one fetch", got[0].Batch, got[1].Batch)
+	}
+	at, err := time.Parse(time.RFC3339, got[0].Batch)
+	if err != nil || at.Before(before) || at.After(after) {
+		t.Fatalf("batch %q is not the time of this fetch (%v to %v)", got[0].Batch, before, after)
 	}
 }

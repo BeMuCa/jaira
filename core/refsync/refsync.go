@@ -1146,7 +1146,9 @@ func (y *Syncer) seenExists() bool {
 // Only a change someone else made counts: my own writes, and notes on a ticket
 // that is already mine, record nothing. prevSHA is the commit this clone last
 // reported, "" when it never saw the ticket; the old state is read from it.
-func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha string) []inbox.Entry {
+// batch is the fetch that brought the change: every entry of one fetch carries
+// the same one, which lets the inbox show them as one row.
+func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batch string) []inbox.Entry {
 	if prevSHA == sha || y.IsMine == nil {
 		return nil
 	}
@@ -1178,7 +1180,7 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha strin
 			Title:  now.Title,
 			From:   y.name(sender),
 			At:     now.UpdatedAt,
-			Batch:  now.UpdatedAt.UTC().Truncate(time.Minute).Format(time.RFC3339),
+			Batch:  batch,
 			Branch: now.HandoverBranch,
 			Commit: now.HandoverCommit,
 		}
@@ -1263,6 +1265,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	next := make(seen, len(ids))
 	var out []Arrival
 	var entries []inbox.Entry
+	batch := time.Now().UTC().Format(time.RFC3339)
 	for _, id := range ids {
 		content, sha, err := y.Repo.Read(id)
 		if err != nil {
@@ -1295,7 +1298,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		a.Local = y.hasLocal(id)
 		out = append(out, a)
 		if seenBefore {
-			entries = append(entries, y.assignmentEntries(id, known[id], content, sha)...)
+			entries = append(entries, y.assignmentEntries(id, known[id], content, sha, batch)...)
 		}
 	}
 	// A ref that has vanished while a file for it is still here is unfinished
