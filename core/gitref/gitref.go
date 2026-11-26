@@ -455,6 +455,29 @@ func (r *Repo) WritePeople(content []byte, lease string) (string, error) {
 	return r.refWrite(PeopleRef, PeopleFile, content, lease)
 }
 
+// InboxPrefix is where people's inboxes travel: one ref per person, named by
+// the slug of their name. A message is a write to the recipient's ref only, so
+// two senders contend on one ref and never on the others.
+const InboxPrefix = Root + "inbox/"
+
+// InboxFile is the one file an inbox ref carries: one JSON message per line.
+const InboxFile = "messages"
+
+// InboxRefName is the ref that carries the inbox of the person with this slug.
+func InboxRefName(slug string) string { return InboxPrefix + slug }
+
+// ReadInbox returns the messages file of the inbox with this slug, with its
+// lease. An inbox nobody has written to wraps ErrNoRef.
+func (r *Repo) ReadInbox(slug string) ([]byte, string, error) {
+	return r.refRead(InboxRefName(slug), InboxFile)
+}
+
+// WriteInbox puts the messages file on the inbox ref and pushes it, under the
+// same compare-and-swap as the people file.
+func (r *Repo) WriteInbox(slug string, content []byte, lease string) (string, error) {
+	return r.refWrite(InboxRefName(slug), InboxFile, content, lease)
+}
+
 // MigratedFromTrailer is the message trailer of the commit that moved a
 // milestone to its ID ref: the tip of the old name ref it came from, or "none".
 const MigratedFromTrailer = "Jaira-Migrated-From"
