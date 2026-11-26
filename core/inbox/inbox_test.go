@@ -204,6 +204,24 @@ func TestRecordFetchWritesEntriesAndSeenTogether(t *testing.T) {
 	}
 }
 
+// An inbox that holds only acks has not been fetched, and NoteSeen keeps it so.
+func TestNoteSeenOnAnAckOnlyInboxKeepsSeenNil(t *testing.T) {
+	dir := t.TempDir()
+	if err := Ack(dir, "some-key"); err != nil {
+		t.Fatal(err)
+	}
+	if err := NoteSeen(dir, "AAAAAA", "sha1"); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Seen != nil {
+		t.Errorf("seen after NoteSeen on an ack-only inbox: %v; want nil", st.Seen)
+	}
+}
+
 // A garbage inbox.json is moved to inbox.json.corrupt, replacing an older one,
 // and Load reads it as an empty inbox instead of failing.
 func TestALoadOfAnUnreadableInboxMovesItAsideAndReplacesAnOlderOne(t *testing.T) {

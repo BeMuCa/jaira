@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: critique
+status: testing
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,25 +17,20 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-26T14:34:09Z
+updated-at: 2026-11-26T14:37:29Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-11-26T14:31:37Z
+claimed-at: 2026-11-26T14:36:47Z
 question: ""
 outcome-what: "Seen is nil until a fetch writes it, so a zero-ticket fetch no longer looks like a first fetch and an ack-only inbox no longer looks fetched; first-fetch baseline decided from that Seen plus refs-seen"
 outcome-why: "optimize send-back: len(Seen)>0 broke a new worktree's first-fetch assignment (miss is worse than duplicate); an ack before the first fetch replayed every assignment"
 outcome-resolves: "optimize finding 1 (baseline decision, second inbox.Exists), finding 4 (ack before first fetch test), noteSeen writing Seen into an ack-only inbox"
-review-summary: |-
-  core/refsync/refsync.go:1308-1316 decides inboxBefore by calling inbox.Exists a second time after Load, because Load may have moved the file aside; another process can write a fresh inbox.json between Load and that check, and then prev is the empty Seen of the moved file. Simpler: drop the second Exists and set inboxBefore = len(st.Seen) > 0. A moved-aside file and an inbox.json made by an offline ack before any fetch both land on the refs-seen/baseline path. Today the ack case takes prev={} and records every current assignment as news (a flood of repeats, not a miss).
-  core/inbox/inbox.go:107 throws away the json error (errUnreadable), and nothing tells the user that inbox.json was moved aside, so the unacked entries it held disappear from the board without a word. Testing note 14:22 asked to report the corruption once. Return the parse error wrapped in errUnreadable and print one line on stderr in the fetch caller (or keep a Recovered flag on State).
-  core/inbox/inbox.go:91 renames over any older inbox.json.corrupt; a second corruption deletes the first one. Minor: keep it as is, or name the file inbox.json.corrupt-<unix time>.
-  core/refsync/inbox_test.go: testing note 14:2x listed four cases; the offline-ack-before-first-fetch case has no test. Add it next to TestWithNeitherFileTheFetchIsABaseline.
-  Left alone: the RecordFetch lost-update edge (triage note 14:23 accepted it: worst case is a repeat). Delta is 200 lines, so critique and optimize stay separate lanes. Send-back budget is spent; no blocker in this delta.
+review-summary: "core/inbox/inbox.go:155 NoteSeen's new nil-guard (ack-only inbox stays unfetched) has no test of its own; add one in core/inbox/inbox_test.go: Ack, NoteSeen, Load -> Seen nil | core/refsync/refsync.go:1312-1320 shape is right (Seen==nil is the one 'has fetched' marker, second inbox.Exists gone); no blocker; earlier findings 2 and 3 (silent .corrupt move, .corrupt overwrite) still open for the person per optimize note 14:31"
 round: 9
 back-from: optimize
 back-by: lane
 back-count: 1
-review-gaps: "Seen is replaced per fetch, not merged: vanished refs drop out (critique finding 3); noteSeen uses new inbox.NoteSeen for its one-id merge; test TestRecordFetchWritesEntriesAndSeenTogether updated. Left: pull.go:158 CheckedOut (not redundant, silent vs message); critique findings 1-2 (behaviour, not cleanup); pre-existing gofmt drift in core/refsync/inbox_test.go; handover/gitrepo delta has no duplication or dead code."
+review-gaps: "added TestNoteSeenOnAnAckOnlyInboxKeepsSeenNil (gap named by critique); nothing removed: delta has no duplication or orphans, inbox.Exists guard in refsync noteSeen kept (stops a pull creating inbox.json)"
 hunt-verdict: "fail: bughunt done at 80d62463c, delta since aa08d9806 (haiku): 1 change blocker (core/refsync/refsync.go:1305 baseline keyed on inbox.json, reproduced by testing), 2 change edges (lost update in core/inbox RecordFetch, corrupt inbox.json fails every fetch), 0 pre-existing"
 test-verdict: "fail: first fetch on a clone with snapshot.json but no inbox.json drops an assignment made since (by hand: ZV24NM assigned to alex, fetch rc=0, inbox entries []); gates green: go test -race -count=1 core packages RC=0 and internal/tui+internal/cli RC=0 with the three hangers skipped; DoD 1-19 proof test names exist in tree; DoD 20 left for the person; by hand: new worktree after ack replays nothing, late assignment J98HY7 recorded, two parallel msg writes both landed, unreachable remote msg exits 1 and sends nothing, missing ticket set exits 5"
 ---
@@ -272,3 +267,5 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-11-26 14:28 · Berk** — critique round (delta 80d62463c..7051f3d8d, budget spent, moved forward): no blocker. Findings for optimize/review: (1) refsync.go Incoming second inbox.Exists after Load can race with another writer; use len(st.Seen)>0 instead, which also stops an inbox.json made by an ack before any fetch from flooding repeat entries; (2) inbox.go read() drops the parse error and nothing reports that inbox.json was moved aside (testing note 14:22 asked for one report line); (3) the .corrupt rename overwrites an older .corrupt; (4) no test for the ack-before-first-fetch case.
 - **2026-11-26 14:31 · Berk** — optimize: critique finding (1) is not a cleanup, it changes behaviour. len(st.Seen)>0 in refsync Incoming turned TestASecondWorktreesFirstFetchRecordsAnAssignmentMadeAfterTheFirst (core/refsync/worktree_baseline_test.go) red: a first fetch that lists zero tickets writes Seen={}, which omitempty drops, so a new worktree (no refs-seen of its own) took its first fetch as a baseline and MISSED the assignment (rule 19: miss is worse than duplicate). Seen!=nil cannot tell the cases apart for the same reason (State.Seen json:"seen,omitempty", core/inbox/inbox.go:62). Reverted. Needs a format decision in in-progress: e.g. drop omitempty on Seen so a fetch always writes "seen": {} and baseline = st.Seen == nil (an ack-only inbox leaves it nil; old ack-only files stay nil); then the second inbox.Exists after Load goes too (Load of a moved-aside file returns Seen nil). Left uncommitted in core/refsync/inbox_test.go: TestAnAckBeforeTheFirstFetchLeavesItABaseline (critique finding 4), red today: an inbox.json made by inbox.Ack before the clone's first fetch replays every ticket already assigned. Related, not fixed: noteSeen (refsync.go:1484) also writes Seen into an ack-only inbox, which would make it look fetched. Findings 2 (silent .corrupt move, read() drops the parse error) and 3 (.corrupt overwrites older .corrupt, deliberate per Load doc and its test) left for the person: neither is one line.
 - **2026-11-26 14:34 · Berk** — in-progress (w-wqnrqn, 26.11.) optimize send-back: decision applied. (1) inbox.State.Seen tag drops omitempty: a fetch with zero tickets writes "seen": {}, an ack-only or never-fetched inbox stays nil (writes null). (2) refsync Incoming: baseline = inbox Seen nil AND no refs-seen; with Seen nil and refs-seen present, prev comes from refs-seen; second inbox.Exists removed, decided from the loaded state (Load moves a corrupt file aside, leaving Seen nil). (3) inbox.NoteSeen only writes when Seen != nil, under the lock; refsync noteSeen keeps its Exists guard so a pull does not create inbox.json. Verified: build, vet, gofmt clean; go test ./core/inbox ./core/refsync -count=1 ok; go test ./internal/cli -run 'Inbox|Fetch|Take|Handover' ok; the five named tests pass individually. Test TestAnAckBeforeTheFirstFetchLeavesItABaseline kept uncommitted-to-now, now in this commit.
+- **2026-11-26 14:35 · Berk** — critique round (delta 7051f3d8d..2e09f2d31, budget spent, moved forward): no wrong result, no data loss. Checked: refsync Incoming always calls RecordFetch with a non-nil ticketSeen (refsync.go:1389-1391), so after any fetch Seen is {} or fuller and never nil; Ack and Record (inbox.go:122, nil seen) leave it nil; JSON null reads back nil. noteSeen's inbox.Exists guard is still needed: NoteSeen via update() would otherwise create inbox.json. Gap for optimize/review: no direct test that NoteSeen on an ack-only inbox keeps Seen nil. Unreleased format, so inbox.json files from earlier WQNRQN builds without a seen key need no migration. go test ./core/inbox ./core/refsync ok.
+- **2026-11-26 14:37 · Berk** — optimize (delta 7051f3d8d..2e09f2d31): no duplication, dead code, fluff or hot-path cost in the delta. inbox.Exists still has a caller (refsync noteSeen) and its guard is load-bearing: NoteSeen goes through update(), which would create inbox.json on a pull. Added TestNoteSeenOnAnAckOnlyInboxKeepsSeenNil (core/inbox/inbox_test.go), the gap critique named. Not changed: nothing needed a behaviour change.
