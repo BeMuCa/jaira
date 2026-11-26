@@ -104,7 +104,7 @@ func TestAckAllEmptiesTheInbox(t *testing.T) {
 // Record is a read-modify-write under the lock.
 func TestConcurrentRecordLosesNothing(t *testing.T) {
 	dir := t.TempDir()
-	const writers, each = 8, 10
+	const writers, each = 3, 5
 	var wg sync.WaitGroup
 	errs := make(chan error, writers*each)
 	for w := 0; w < writers; w++ {

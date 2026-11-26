@@ -28,9 +28,6 @@ const FileName = "inbox.json"
 // the key is forgotten and the list stays small.
 const pruneAfter = 30 * 24 * time.Hour
 
-// lockAttempts is how many times update waits for the lock before it gives up.
-const lockAttempts = 5
-
 // Kind says what an entry is.
 type Kind string
 
@@ -151,16 +148,7 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	// The ticket lock gives up after its own wait. A writer queued behind
-	// several others can run out of that wait while the lock is still doing
-	// its job, so the lock is tried again before the write is given up.
-	var unlock func()
-	var err error
-	for attempt := 0; attempt < lockAttempts; attempt++ {
-		if unlock, err = ticket.LockFile(filepath.Join(dir, "inbox.lock")); err == nil {
-			break
-		}
-	}
+	unlock, err := ticket.LockFile(filepath.Join(dir, "inbox.lock"))
 	if err != nil {
 		return err
 	}
