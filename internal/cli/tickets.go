@@ -959,7 +959,11 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	if t.BehindRef {
 		row("behind", "the file here is older than its ref; this is the ref's state — run 'jaira pull "+ticket.Handle(t.ID)+"' before writing")
 	}
-	row("assignee", shownName(t.Assignee))
+	assignee := shownName(t.Assignee)
+	if from := peopleList().Handed(t.AssignedBy, t.Assignee); from != "" {
+		assignee = from
+	}
+	row("assignee", assignee)
 	row("creator", shownName(t.Creator))
 	row("updated by", shownName(t.UpdatedBy))
 	row("executed", t.ExecutedBy)

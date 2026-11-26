@@ -1335,7 +1335,11 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	} else {
 		row("lane", t.Status)
 	}
-	row("assignee", boardPeople.Load().Canonical(t.Assignee))
+	assignee := boardPeople.Load().Canonical(t.Assignee)
+	if from := boardPeople.Load().Handed(t.AssignedBy, t.Assignee); from != "" {
+		assignee = from
+	}
+	row("assignee", assignee)
 	row("creator", boardPeople.Load().Canonical(t.Creator))
 	// A ticket that sat in a lane for three weeks and one touched an hour ago look
 	// identical without this. The board is read to answer "where does this stand",
