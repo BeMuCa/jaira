@@ -282,6 +282,8 @@ toggle a result · `enter` add what is selected.
 Compact view: `a`/`d` or `←`/`→` move · `enter` open the step full width ·
 `1`-`9` switch project · `v` back to the board · `q`/`esc` leave it as `q`
 leaves the board.
+`t` steps the highlighted lane's tier, `+`/`-` set how many agents run it at
+once (1 to 9); both are written to the lane file as `model-tier` and `agents`.
 
 In an opened step: `jk` ticket · `gG` first/last · `hl` next/previous lane
 (stays in this view) · `enter` open ticket · `q`/`esc`/`v` back to the compact

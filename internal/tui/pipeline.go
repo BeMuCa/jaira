@@ -33,6 +33,8 @@ type pipelineStep struct {
 	who     string   // tier of the agent that runs the lane, or "Person"
 	loopTo  []string // rejects-to: where a send-back from this lane goes
 	loopMax int      // max-rounds: send-backs in a row before a person decides; 0 = no limit
+	agentic bool     // the lane has an agent step, so its tier and agent count can be set
+	planned int      // agents: how many agents the lane file asks for at once
 }
 
 // laneWho says who runs a lane: the model tier for an agentic lane, Person for
@@ -96,7 +98,7 @@ func (m *Model) pipelineSteps() []pipelineStep {
 	var out []pipelineStep
 	for _, l := range m.lanes.Lanes {
 		ts := byLane[l.ID]
-		st := pipelineStep{id: l.ID, name: l.Name, tickets: len(ts), agents: agentOn[l.ID], who: laneWho(l), loopTo: l.RejectsTo, loopMax: l.MaxRounds}
+		st := pipelineStep{id: l.ID, name: l.Name, tickets: len(ts), agents: agentOn[l.ID], who: laneWho(l), loopTo: l.RejectsTo, loopMax: l.MaxRounds, agentic: l.Agentic, planned: l.Agents}
 		st.waiting = l.RequiresHumanExit && len(ts) > 0
 		st.asking = l.RequiresQuestion && len(ts) > 0
 		for _, t := range ts {
@@ -183,7 +185,13 @@ func renderStep(s pipelineStep, focused, target bool) string {
 	if mark != "" {
 		room -= lipgloss.Width(mark) + 1
 	}
-	who := truncate(s.who, room)
+	// The planned agent count stands in front of the tier and is kept whole
+	// too: "2×strong" may lose letters of the tier, never the number.
+	count := ""
+	if s.planned > 1 {
+		count = fmt.Sprintf("%d×", s.planned)
+	}
+	who := count + truncate(s.who, room-lipgloss.Width(count))
 	if who != "" && mark != "" {
 		who += " "
 	}
@@ -378,6 +386,10 @@ func (m *Model) renderPipeline() string {
 			b.WriteString(styAsks.Render(" · needs an answer"))
 		}
 		b.WriteString("\n")
+		if st.agentic {
+			line := fmt.Sprintf("runs on tier %s with %d agent(s) at once", st.who, st.planned)
+			b.WriteString(styMeta.Render(truncate(line, m.width)) + "\n")
+		}
 		if len(st.loopTo) > 0 {
 			limit := "no limit"
 			if st.loopMax > 0 {
@@ -386,6 +398,10 @@ func (m *Model) renderPipeline() string {
 			line := fmt.Sprintf("%s sends work back to %s, %s", st.name, strings.Join(st.loopTo, ", "), limit)
 			b.WriteString(styMeta.Render(truncate(line, m.width)) + "\n")
 		}
+	}
+
+	if m.tuned != "" {
+		b.WriteString(styOK.Render(truncate(m.tuned, m.width)) + "\n")
 	}
 
 	if lines := m.workerLines(); len(lines) > 0 {
@@ -398,7 +414,7 @@ func (m *Model) renderPipeline() string {
 	body := b.String()
 	// Wrapped, never truncated: every key stays visible however narrow the
 	// terminal is.
-	lines := wrapHints([]string{"enter open step", "1-9 switch project", "v full board", "q/esc quit"}, max(1, m.width))
+	lines := wrapHints([]string{"enter open step", "t tier", "+/- agents", "1-9 switch project", "v full board", "q/esc quit"}, max(1, m.width))
 	for i, l := range lines {
 		lines[i] = styMeta.Render(l)
 	}
@@ -424,6 +440,7 @@ func (m *Model) focusedStep(steps []pipelineStep) *pipelineStep {
 // pipelineKey handles the compact view. Navigation is wasd as well as the arrow
 // keys, because this is the view you sit in with one hand.
 func (m *Model) pipelineKey(s string) (bool, tea.Cmd) {
+	m.tuned = ""
 	switch s {
 	case "a", "left", "h":
 		if m.laneIdx > 0 {
@@ -444,6 +461,15 @@ func (m *Model) pipelineKey(s string) (bool, tea.Cmd) {
 		m.mode = modeLaneFocus
 	case "v":
 		m.mode = modeBoard
+	case "t":
+		m.tuneLane(func(l *lane.Lane) (string, error) {
+			tier := nextTier(m.lanes.Lanes, l.ModelTier)
+			return "tier " + tier, lane.SetTier(l, tier)
+		})
+	case "+", "=":
+		m.stepAgents(1)
+	case "-":
+		m.stepAgents(-1)
 	default:
 		if len(s) == 1 && s[0] >= '1' && s[0] <= '9' {
 			return false, m.switchToProject(int(s[0] - '0'))
@@ -451,4 +477,66 @@ func (m *Model) pipelineKey(s string) (bool, tea.Cmd) {
 		return false, nil
 	}
 	return false, nil
+}
+
+// nextTier is the tier t steps to from cur: cheap, strong and every tier a lane
+// of this board already names, in alphabetical order, round and round. A tier
+// is a local alias with no fixed list, so the board's own files are the list.
+func nextTier(lanes []*lane.Lane, cur string) string {
+	tiers := []string{"cheap", "strong"}
+	for _, l := range lanes {
+		if l.ModelTier != "" && !slices.Contains(tiers, l.ModelTier) {
+			tiers = append(tiers, l.ModelTier)
+		}
+	}
+	slices.Sort(tiers)
+	return tiers[(slices.Index(tiers, cur)+1)%len(tiers)]
+}
+
+// stepAgents moves the focused lane's agent count by delta within 1 to 9, the
+// range a lane file may name. At either end the key does nothing.
+func (m *Model) stepAgents(delta int) {
+	m.tuneLane(func(l *lane.Lane) (string, error) {
+		n := min(max(l.Agents+delta, 1), 9)
+		if n == l.Agents {
+			return "", nil
+		}
+		return fmt.Sprintf("agents %d", n), lane.SetAgents(l, n)
+	})
+}
+
+// tuneLane applies set to the focused lane's file and reads the board again,
+// so the graph shows what the file now says rather than what was asked for.
+// A lane file that is also in the catalogue, byte for byte, is written through
+// as an E edit in the lane settings is; otherwise that screen would call the
+// lane drifted and R would pull the old copy back over the setting.
+func (m *Model) tuneLane(set func(*lane.Lane) (string, error)) {
+	if m.laneIdx < 0 || m.laneIdx >= len(m.lanes.Lanes) {
+		return
+	}
+	l := m.lanes.Lanes[m.laneIdx]
+	catPath, catBefore := catalogueTwin(l.Source, l.ID)
+	what, err := set(l)
+	if err == nil && what != "" {
+		err = m.reload()
+	}
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	if what == "" {
+		return
+	}
+	file := l.Source
+	if rel, err := filepath.Rel(m.store.Root, file); err == nil {
+		file = rel
+	}
+	m.tuned = fmt.Sprintf("%s: %s, written to %s", l.Name, what, file)
+	if catPath != "" {
+		if msg, isErr := writeThrough(l.Source, catPath, catBefore); isErr {
+			m.notify(msg, true)
+		} else if msg != "" {
+			m.tuned += " and " + catPath
+		}
+	}
 }

@@ -285,6 +285,9 @@ type Model struct {
 	// what the person just did, this one to what happened while they were
 	// doing it.
 	flashMsg string
+	// tuned says what the compact view last wrote into a lane file, until the
+	// next key there.
+	tuned string
 	// twinned is the twins the board last flashed about, so a reload that
 	// finds the same ones does not say it again.
 	twinned string

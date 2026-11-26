@@ -1787,6 +1787,7 @@ func (m *Model) renderHelp() string {
 		}},
 		{"Compact view", [][2]string{
 			{"v", "the whole flow at a glance: agents per step, all worktrees, who runs each (tier or Person), loops ↺ ×n with a double-bordered target"},
+			{"t + -", "set the highlighted lane in its lane file: t steps the tier, + and - the agents that run it at once (1 to 9)"},
 			{"q esc", "leave it, as q leaves the board"},
 			{"enter", "open the highlighted step: one lane, filling the screen"},
 			{"h l ← →", "in that view, next / previous lane, without leaving it"},

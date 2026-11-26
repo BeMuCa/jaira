@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -409,5 +411,137 @@ func TestPipelineLoopTextNeverOverflows(t *testing.T) {
 		if loop && lipgloss.Width(line) > 30 {
 			t.Errorf("line is %d cols: %q", lipgloss.Width(line), line)
 		}
+	}
+}
+
+// focusLane puts the compact view's focus on the lane with this id.
+func focusLane(t *testing.T, m *Model, id string) *lane.Lane {
+	t.Helper()
+	for i, l := range m.lanes.Lanes {
+		if l.ID == id {
+			m.laneIdx = i
+			return l
+		}
+	}
+	t.Fatalf("no lane %q on the test board", id)
+	return nil
+}
+
+// Setting a lane in the graph is an edit of its lane file: the key writes the
+// file, and the graph then shows what the file says.
+func TestPipelineSetsTierAndAgentsInTheLaneFile(t *testing.T) {
+	m := pipelineModel(t, 130, 40)
+	l := focusLane(t, m, "review")
+	before, err := os.ReadFile(l.Source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.ModelTier != "strong" || l.Agents != 1 {
+		t.Fatalf("the shipped review lane is tier %q with %d agents", l.ModelTier, l.Agents)
+	}
+
+	m.pipelineKey("t")
+	m.pipelineKey("+")
+	m.pipelineKey("=")
+	got, _ := os.ReadFile(l.Source)
+	want := strings.Replace(string(before), "model-tier: strong", "model-tier: cheap", 1)
+	want = strings.Replace(want, "\n---\n", "\nagents: 3\n---\n", 1)
+	if string(got) != want {
+		t.Errorf("lane file is\n%s\nwant\n%s", got, want)
+	}
+	out := stripANSI(m.renderPipeline())
+	for _, s := range []string{"3×cheap", "runs on tier cheap with 3 agent(s) at once", "agents 3, written to " + filepath.Join(".jaira", "lanes", "review.md")} {
+		if !strings.Contains(out, s) {
+			t.Errorf("%q missing:\n%s", s, out)
+		}
+	}
+
+	m.pipelineKey("-")
+	m.pipelineKey("-")
+	m.pipelineKey("-") // already at 1: nothing to write, nothing to report
+	m.pipelineKey("t")
+	if got, _ := os.ReadFile(l.Source); string(got) != string(before) {
+		t.Errorf("stepping back did not restore the file:\n%s", got)
+	}
+}
+
+// A setting the loader would refuse, or one on a lane nobody's agent runs,
+// says why and writes nothing.
+func TestPipelineRefusedSettingSaysWhy(t *testing.T) {
+	for _, c := range []struct{ lane, key, want string }{
+		{"in-progress", "+", "agents above 1"},
+		{"backlog", "t", "no agent step"},
+		{"backlog", "+", "no agent step"},
+	} {
+		t.Run(c.lane+" "+c.key, func(t *testing.T) {
+			m := pipelineModel(t, 130, 40)
+			l := focusLane(t, m, c.lane)
+			before, _ := os.ReadFile(l.Source)
+			m.pipelineKey(c.key)
+			if m.mode != modeMessage || !m.isErr || !strings.Contains(m.message, c.want) {
+				t.Errorf("mode %v, message %q; want an error naming %q", m.mode, m.message, c.want)
+			}
+			if got, _ := os.ReadFile(l.Source); string(got) != string(before) {
+				t.Errorf("a refused setting changed the file")
+			}
+		})
+	}
+}
+
+// Nine is the most a lane file may name; the key stops there instead of
+// writing a file that does not load.
+func TestPipelineAgentsStopAtNine(t *testing.T) {
+	m := pipelineModel(t, 130, 40)
+	focusLane(t, m, "review")
+	for range 12 {
+		m.pipelineKey("+")
+	}
+	if l := m.lanes.Lanes[m.laneIdx]; l.Agents != 9 || m.mode != modePipeline {
+		t.Errorf("agents %d, mode %v", l.Agents, m.mode)
+	}
+}
+
+func TestNextTierWalksTheBoardsOwnTiers(t *testing.T) {
+	lanes := []*lane.Lane{{ModelTier: "strong"}, {ModelTier: "local"}, {}}
+	for cur, want := range map[string]string{"cheap": "local", "local": "strong", "strong": "cheap", "gone": "cheap"} {
+		if got := nextTier(lanes, cur); got != want {
+			t.Errorf("after %q comes %q, want %q", cur, got, want)
+		}
+	}
+}
+
+// A lane of one's own that the catalogue holds byte for byte is set in both
+// files, as an E edit in the lane settings is; otherwise that screen calls the
+// lane drifted and R pulls the old copy back over the setting.
+func TestPipelineSettingReachesTheCatalogueTwin(t *testing.T) {
+	catalogue := catalogueHome(t)
+	s := initBoard(t)
+	own := strings.Replace(deployLane, "precedence: 41\n", "precedence: 41\nagentic: true\nmodel-tier: strong\n", 1)
+	board := filepath.Join(lane.ProjectLanesDir(s.Root), "deploy-check.md")
+	twin := filepath.Join(catalogue, "deploy-check.md")
+	if err := os.MkdirAll(catalogue, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{board, twin} {
+		if err := os.WriteFile(p, []byte(own), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.width, m.height, m.mode = 130, 40, modePipeline
+	focusLane(t, m, "deploy-check")
+
+	m.pipelineKey("t")
+	want := strings.Replace(own, "model-tier: strong", "model-tier: cheap", 1)
+	for _, p := range []string{board, twin} {
+		if got, _ := os.ReadFile(p); string(got) != want {
+			t.Errorf("%s is\n%s", p, got)
+		}
+	}
+	if !strings.Contains(m.tuned, twin) {
+		t.Errorf("the line does not name the catalogue copy: %q", m.tuned)
 	}
 }

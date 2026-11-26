@@ -1,0 +1,2 @@
+- In the compact view (v), highlight a lane and press t to step its tier or + and - to set how many agents run it at once (1 to 9); each press is written to that lane's file as `model-tier` or `agents`, and a step now shows the count in front of its tier, as in `3×cheap`.
+- ! Expect `jaira update --lanes` to skip a shipped lane you set this way, as it skips any lane file edited by hand: `jaira lanes use <id> --force` brings the shipped version back, and with it the shipped tier and one agent.

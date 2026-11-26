@@ -1117,6 +1117,8 @@ S         settings: lanes, the default board, days of logbook shown
 Compact view (v): the whole flow as steps with arrows, agents counted per step,
 an arrow lit when work just moved. ad/←→ pick a step, enter opens it full width,
 1-9 switch project, q/esc leave it as q leaves the board.
+t steps the highlighted lane's tier, +/- set how many agents run it at once
+(1 to 9); both are written to the lane file as model-tier and agents.
 
 In an opened step: jk ticket, gG first/last, hl next/previous lane (stays in
 this view), enter open ticket, q/esc/v back to the compact view.
