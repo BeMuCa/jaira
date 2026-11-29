@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-26T14:45:32Z
+updated-at: 2026-11-29T18:59:25Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-26T14:38:22Z
@@ -78,6 +78,7 @@ test-verdict: "pass: go build ./... RC=0; go test -race -count=1 RC=0 for core/t
 - [x] acceptance rule: an assignment by someone else that never shows is worse than one shown twice
   proof: design B dedupe and acked map: core/inbox TestRecordDoesNotDuplicateAKey and TestAnAckedKeyDoesNotComeBack; an entry is shown until acked, not until fetched: internal/tui/inbox_test.go TestInboxBannerAndCardMarkerShowWhatWaits
 - [ ] seen by a person: banner, card marker and the i-list on the board in a real terminal
+- [ ] 'jaira handover <id> <person> --message <text>' haengt eine Nachricht an die Uebergabe; der Empfaenger sieht sie im Inbox-Eintrag zusammen mit Branch und Commit; Test
 
 ## Options
 
