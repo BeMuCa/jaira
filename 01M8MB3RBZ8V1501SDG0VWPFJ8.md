@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T19:04:35Z
-updated-at: 2026-11-29T23:46:12Z
+updated-at: 2026-11-29T23:46:14Z
 updated-by: Berk
 ---
 
@@ -46,4 +46,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-29 23:46 · Berk** — Ideen berkc 30.11: (1) Nach jedem Einsatz einer Lektion bewertet der Agent in einer Zeile, ob sie geholfen hat (hilfreich/neutral/falsch); aus den Bewertungen folgt laufend: behalten, ueberarbeiten, entfernen. (2) Bei jedem jaira-Update werden die Lektionen gegen die neue Version geprueft: eine Lektion, die das Update selbst schon loest oder die einem neuen Lane-Prompt widerspricht, wird markiert - damit wir nicht 'verbessern', was eine Lektion schon behoben hat, und keine doppelten Regeln entstehen.
