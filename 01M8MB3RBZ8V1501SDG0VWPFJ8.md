@@ -21,7 +21,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T19:04:35Z
-updated-at: 2026-11-29T19:04:35Z
+updated-at: 2026-11-29T23:46:12Z
+updated-by: Berk
 ---
 
 # Lektionen v1: vorschlagen, von Hand annehmen, veraltete markieren, begrenzt einspeisen
