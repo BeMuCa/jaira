@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-11-29T23:41:16Z
+updated-at: 2026-11-29T23:41:20Z
 updated-by: Berk
 ---
 
@@ -52,4 +52,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-29 23:41 · Berk** — Entscheidung 30.11 (berkc): Ein Handover (jaira handover, inkl. --message aus WQNRQN DoD 21) erzeugt immer eine Benachrichtigung beim Empfaenger - Pflicht, gehoert zur Muss-Gruppe. Kombinierte Ideenliste: ~/.claude/jaira-agent/notif-combined.md; welche Punkte in V1 kommen, entscheidet berkc noch.
