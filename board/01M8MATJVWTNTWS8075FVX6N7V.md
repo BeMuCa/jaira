@@ -1,0 +1,54 @@
+---
+id: 01M8MATJVWTNTWS8075FVX6N7V
+title: "Comms-Block oben rechts: Benachrichtigungen und Chat"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Im Board oben rechts neben der Ticket-Anzahl einen Comms-Block zeigen: ungesehene Eintraege farbig mit Zahl; Taste B oeffnet Comms mit Tabs Notification (N) und Chat (C); der Block ersetzt die Banner-Zeile und die i-Liste aus WQNRQN."
+context: |-
+  Heute gibt es keinen einzigen Ort fuer Nachrichten im TUI. WQNRQN (Branch feat/WQNRQN-inbox, in progress) baut ein lokales Inbox-System: jaira inbox, jaira msg, handover/take, eine Banner-Zeile, ein Umschlag-Marker auf Karten und eine Liste auf Taste i. Dieses Ticket ersetzt die Banner-Zeile und die i-Liste durch einen Comms-Block. Es folgt auf WQNRQN.
+  Wunsch der Person (woertlich, deutsch):
+  "Damit man Benachrichtigungen sieht oder Sammeln kann, sollten wir rechts oben auf dem Board, rechts neben der Ticket Anzahl ein kleinen Block haben der für die Benachrichtigungen steht. Wenn Nachrichten drinne sind welche nicht gesehen wurden soll der block eine andere Farbe kriegen und eine Zahl drauf haben für die Anzahl der Berichtigungen. "B" Taste soll den Benachrichtigungs-Block aufklappen, um die Benachrichtigungen annzuzeigen. Rechts eine Liste mit den Benachrichtigungsblöcken als Preview und rechts die ausgewählte Benachrichtigung mit allen Infos. Mit der neusten Bencahrichtigung ganz oben. Wie wärs wenn wir das ganze Comms nennen, für communication und dort neben benachrichtigungen auch Nachrichten/Messages von Teamkollegen zu bekommen? Das heißt wir teilen es drinne auf zwischen den Tabs "(N) Notification" und "(C) Chat" (mit jeweils den buchstaben davor um zwischen beiden zu togglen). Wir sollten auch definieren was alles in Notification angezeigt wird. Vorerst nur Ticket zuweisungen, aber potentiell kann man auch mehr aufnehmen wie zb epic oder milestone creation etc."
+
+  Annahmen (nicht von der Person bestaetigt):
+  - "Rechts eine Liste" ist als "links" gelesen: Liste links, gewaehlte Benachrichtigung rechts.
+  - Notification zeigt vorerst nur Ticket-Zuweisungen. Epic- und Milestone-Meldungen kommen spaeter.
+  - Der Umschlag-Marker auf Karten aus WQNRQN wird nicht erwaehnt und bleibt.
+  - B2GKN7 setzt ein Nachrichten-Icon in die Cockpit-Anzeige. Pruefen, dass es nicht doppelt zum Comms-Block wird.
+  Offen: wie "gesehen" gespeichert wird (pro Person, pro Session) ist nicht entschieden. WQNRQN legt den Zustand an.
+definition-of-done: "Comms-Block steht oben rechts im Board, rechts neben der Ticket-Anzahl; Banner-Zeile und Taste-i-Liste aus WQNRQN sind weg"
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
+commits: []
+created-at: 2026-11-29T18:59:35Z
+updated-at: 2026-11-29T18:59:35Z
+---
+
+# Comms-Block oben rechts: Benachrichtigungen und Chat
+
+## Definition of Done
+
+- [ ] Comms-Block steht oben rechts im Board, rechts neben der Ticket-Anzahl; Banner-Zeile und Taste-i-Liste aus WQNRQN sind weg
+- [ ] Block zeigt die Zahl ungesehener Eintraege und hat eine andere Farbe, sobald mindestens einer ungesehen ist
+- [ ] Taste B oeffnet Comms
+- [ ] Comms hat die Tabs "(N) Notification" und "(C) Chat"; Taste N und Taste C schalten zwischen ihnen um
+- [ ] Notification: links die Liste, neuester Eintrag oben; rechts der gewaehlte Eintrag mit allen Feldern
+- [ ] Notification zeigt vorerst nur Ticket-Zuweisungen
+- [ ] Chat zeigt Nachrichten je Teamkollege aus jaira msg
+- [ ] core/release/notes/<handle>.md hat eine Zeile fuer die sichtbare Aenderung
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
