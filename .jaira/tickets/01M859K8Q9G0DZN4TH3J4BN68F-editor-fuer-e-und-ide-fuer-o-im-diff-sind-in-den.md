@@ -1,7 +1,7 @@
 ---
 id: 01M859K8Q9G0DZN4TH3J4BN68F
 title: Editor fuer E und IDE fuer o im Diff sind in den Settings einstellbar
-status: in-progress
+status: testing
 ready: true
 creator: berkc
 assignee: Berk
@@ -22,25 +22,19 @@ follows: 01M67RYAXEZG7QD2XJ37EH6Z0N
 commits:
   - 5343ff6936d48344258c3c15e3bab3a71111dce9
 created-at: 2026-11-23T22:49:30Z
-updated-at: 2026-11-29T23:54:33Z
+updated-at: 2026-11-29T23:58:54Z
 updated-by: Berk
 claimed-by: "w-4bn68f"
 claimed-at: 2026-11-29T23:48:20Z
-outcome-what: "S has two new rows: Editor and IDE (o in the diff). Editor is the editor jaira opens every file in (E on a ticket, lane and board files); IDE is a template with {file} and {line} that o starts, default code -g {file}:{line}. Both are stored as editor and ide in settings.json and typed in place. o falls back to the editor, without a line, when the IDE program is missing (exec.ErrNotFound), and the diff title says so."
-outcome-why: "o was hard-wired to VS Code and E to VISUAL, EDITOR or git core.editor with no way to see or change either; people without VS Code or with another IDE could not open a diff line."
-outcome-resolves: "Editor and IDE configurable in settings with the old defaults kept; template fill keeps paths with spaces as one argument; missing IDE (exec.ErrNotFound from openInCode) falls back to the editor with a title message; tests for template, default, fallback and the settings rows; release note 4BN68F.md. Pending: person check of the TUI (dod item 6)."
-review-summary: "Delta review from 5343ff693 (42+/25- lines, 2 files, no lock/parser). Closes the previous review's fix-now: openDiffRow (internal/tui/diffpane.go) now falls back to the editor when starting the IDE fails with exec.ErrNotFound (bare name not on PATH) or fs.ErrNotExist (a path to a missing program, e.g. ./ide or /opt/x/idea.sh); the missing-IDE test became one table test faking both errors through openInCode. Whole change as shipped: settings.json gains 'editor' (wins over VISUAL/EDITOR/core.editor for every file jaira opens) and 'ide' (template with {file}/{line}, default 'code -g {file}:{line}'), both editable on the S screen, with a release note."
+outcome-what: "IDE row in Settings lists the IDE programs found on PATH with a custom-command entry; o start errors show in a red footer line; editor fallback removed"
+outcome-why: "the IDE is per machine, and a missing IDE must say so rather than open nano"
+outcome-resolves: "no way to choose the IDE; missing IDE opened the editor"
+review-summary: "none"
 round: 4
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: |-
-  note: edge: internal/tui/diffpane.go openDiffRow - a missing diff worktree (m.diffDir) also makes Start fail with fs.ErrNotExist, so the title wrongly says '<prog> not found' and the editor fallback then fails in the same dir (its error is shown); fix: os.Stat(m.diffDir) before the fallback branch
-  note: edge: internal/tui/diffpane.go ideCommand - a filled-in {file} is rescanned for {line}, so a path containing a literal {line} opens a different file (bughunt note); fix: strings.NewReplacer for both placeholders in one pass
-  note: limit: IDE template and editor are split on whitespace with no quoting, so a program path with spaces cannot be given; error is shown, PATH name is the workaround
-  note: limit: fallback editor opens without a line number and the diff is not reloaded after it exits (pre-process decisions 4 and 7)
-  note: elsewhere: internal/tui/external.go:59-105 - body written back after E overwrites body writes made meanwhile (notes, ticks); before this ticket (1d0ef4aec)
-  note: elsewhere: core/settings/settings.go Update reports success when Path is empty (no HOME, no JAIRA_HOME); before this ticket (32f5f93fe)
+review-gaps: "folded the 'row whose template is in use' loop, written twice in settings.go openIDEPicker and renderPick, into one helper pickCurrent; left savePick beside saveText (different error field and close state, sharing would need a flag), knownIDE.name though it repeats the template's first word (explicit table reads better), and the stale DoD 3 proof text (superseded item, not code)"
 test-verdict: "pass: go build ./... and go vet ./internal/tui clean, go test ./internal/tui -count=1 ok (RC=0); DoD 1-5 proofs run and PASS in the tree, incl. both missing-IDE fallback cases; real exec errors probed (name not on PATH = exec.ErrNotFound, missing path = fs.ErrNotExist); function checked via unit table, not the TUI binary; failure path = missing IDE, falls back; change writes nothing new, so no two-writer check; DoD 6 left for the person (seen by a person)"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 3"
 review-verdict: "accept: fix-now closed (exec.ErrNotFound or fs.ErrNotExist fall back, both faked in a table test); DoD 1-5 met by the shipped code, DoD 6 left for the person; go vet and go test ./internal/tui -run 'OKey|IDE|Editor|Settings' ok at 43633f49e"
@@ -141,3 +135,7 @@ Let stand: editorChoice returning a source word (pre-process decision 5, setting
 - **2026-11-29 23:47 · Berk** — Programmtabelle und Belege: code/code-insiders '-g {file}:{line}' (code --help hier gelesen); cursor/windsurf: VS-Code-Forks mit derselben CLI, -g nicht an einer echten Installation geprueft (cursor-Doku nennt die Option nicht); subl '{file}:{line}' (sublimetext.com/docs/command_line.html); idea/goland/pycharm/webstorm '--line {line} {file}' (jetbrains.com/help/idea/opening-files-from-command-line.html). zed bleibt draussen: keine Doku fuer path:line gefunden (acceptance rule). Terminal-Editoren (vim, nano, nvim) bleiben draussen: o startet ohne Terminal und wartet nicht, ein Terminal-Editor wuerde die TUI zerschiessen. Fusszeile: nur der Fehler wandert in die Fusszeile (styErr-Zeile ueber den Tasten-Hinweisen); 'opening…'/'opened' bleibt im Diff-Titel wie in EH6Z0N.
 - **2026-11-29 23:47 · Berk** — waiting: in-progress (haiku subagent) since 00:47
 - **2026-11-29 23:54 · Berk** — in-progress (w-4bn68f): DoD 3 still says o falls back to the editor when the IDE is missing; the 2026-11-29 decision replaces that with an error in the footer, so DoD 3 cannot be ticked as written: it needs rewriting by a person. Not ticked.
+- **2026-11-29 23:55 · Berk** — waiting: critique (opus subagent) since 00:55
+- **2026-11-29 23:56 · Berk** — critique round 4 (first pass on cd83c8568, after signoff send-back): read the whole commit. No finding. Stood on: 2026-11-29 decision note (footer error, no editor fallback, IDE picker, nothing appended under WSL) and its table note (zed and terminal editors left out). Footer error line reuses styleLines(styErr, wrap(..)) as internal/tui/layerdraw.go:680 does and clears on the next key like the title reply; notify is a modal, so not the fit. lookPath seam in ide.go is needed for the listing (not the lookIDE duplicate round 1 removed). Left for optimize: settings.go openIDEPicker and renderPick each loop s.pick for the template equal to s.ideNow - one helper or a stored index. 395+/136- lines, so critique and optimize stay two lanes. Open for a person, not critique's: DoD 3 (editor fallback) contradicts DoD 10 and the 2026-11-29 decision; it needs rewriting or dropping before the done gate.
+- **2026-11-29 23:57 · Berk** — worker: DoD 3 (Editor-Rueckfall) ist seit 30.11 superseded [-] wegen der Entscheidung vom 29.11; blockiert das done-Gate nicht. waiting: optimize (opus subagent) since 00:57
+- **2026-11-29 23:58 · Berk** — optimize round 4 (cd83c8568): one cleanup, pickCurrent helper in settings.go replaces two copies of the in-use-template loop; no behaviour change. Checked: no other lookPath/installedIDEs-like PATH scan in internal/tui (lookIDE was removed in round 1); diffpane errors/fs imports and diffEditorDoneMsg already removed with the fallback; editorChoice still used by external.go and settings readText. gofmt, go vet ./internal/tui, go test ./internal/tui ./core/settings -count=1 all exit 0.

@@ -170,13 +170,18 @@ func (s *settingsScreen) openText(action string) {
 // in the list has it.
 func (s *settingsScreen) openIDEPicker() {
 	s.picking, s.pick, s.pickErr = true, installedIDEs(), ""
-	s.pickIdx = len(s.pick)
+	s.pickIdx = s.pickCurrent()
+}
+
+// pickCurrent is the row of the open IDE list whose template is the one in use,
+// or the 'custom command…' row after the programs when none of them has it.
+func (s *settingsScreen) pickCurrent() int {
 	for i, k := range s.pick {
 		if k.template == s.ideNow {
-			s.pickIdx = i
-			break
+			return i
 		}
 	}
+	return len(s.pick)
 }
 
 // pickKey drives the open IDE list: arrows move, enter saves the highlighted
@@ -222,14 +227,7 @@ func (s *settingsScreen) savePick() string {
 // renderPick is the IDE list under its row: each program with its template, the
 // template in use marked, then 'custom command…'.
 func (s *settingsScreen) renderPick(w int) string {
-	// The custom row marks a template no program in the list has.
-	current := len(s.pick)
-	for i, k := range s.pick {
-		if k.template == s.ideNow {
-			current = i
-			break
-		}
-	}
+	current := s.pickCurrent()
 	var sb strings.Builder
 	for i := 0; i <= len(s.pick); i++ {
 		name, tmpl := "custom command…", ""
