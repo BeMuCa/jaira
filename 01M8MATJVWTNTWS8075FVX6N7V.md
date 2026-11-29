@@ -25,7 +25,8 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-11-29T18:59:35Z
+updated-at: 2026-11-29T23:41:16Z
+updated-by: Berk
 ---
 
 # Comms-Block oben rechts: Benachrichtigungen und Chat
