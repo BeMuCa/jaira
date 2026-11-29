@@ -295,28 +295,6 @@ func TestOKeyConfirmsInTheDiffTitleWithoutAModal(t *testing.T) {
 	}
 }
 
-// An IDE that exits with an error shows the exit status and the last line of its
-// stderr in the title, in red, rather than saying nothing happened.
-func TestOKeyShowsTheIDEsFailureInTheTitle(t *testing.T) {
-	orig := openInCode
-	openInCode = func(string, []string) (func() error, error) {
-		return func() error { return errors.New("exit status 127: remote-cli/code: not found") }, nil
-	}
-	t.Cleanup(func() { openInCode = orig })
-
-	m := diffModel(t, 160, "signoff")
-	m.diffDir = "/repo/worktree"
-	m.render()
-	_, cmd := m.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
-	m.Update(cmd())
-	if m.mode != modeDetail || !m.diffOpenErr {
-		t.Fatalf("after a failed open mode=%v err=%v, want modeDetail and the error flag", m.mode, m.diffOpenErr)
-	}
-	if out := stripANSI(m.render()); !strings.Contains(out, "exit status 127: remote-cli/code: not found") {
-		t.Errorf("diff title misses the IDE's failure:\n%s", out)
-	}
-}
-
 // An IDE reply for another ticket must not write into the open ticket's title.
 func TestDiffOpenedForAnotherTicketLeavesDiffOpenedUnchanged(t *testing.T) {
 	m := diffModel(t, 160, "signoff")
@@ -325,27 +303,6 @@ func TestDiffOpenedForAnotherTicketLeavesDiffOpenedUnchanged(t *testing.T) {
 	m.Update(diffOpenedMsg{id: "ZZZZZZ", text: "opened internal/a.go:10"})
 	if m.diffOpened != "opening internal/a.go:10…" || m.diffOpenErr {
 		t.Errorf("diffOpened = %q err=%v after another ticket's reply, want it unchanged", m.diffOpened, m.diffOpenErr)
-	}
-}
-
-// A command that cannot be started at all, for a reason other than a missing
-// program, is reported in the title as well.
-func TestOKeyShowsALaunchErrorInTheTitle(t *testing.T) {
-	orig := openInCode
-	openInCode = func(string, []string) (func() error, error) {
-		return nil, errors.New("permission denied")
-	}
-	t.Cleanup(func() { openInCode = orig })
-
-	m := diffModel(t, 160, "signoff")
-	m.diffDir = "/repo/worktree"
-	m.render()
-	m.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
-	if m.mode != modeDetail {
-		t.Fatalf("mode = %v after a launch error, want modeDetail, not a modal", m.mode)
-	}
-	if out := stripANSI(m.render()); !strings.Contains(out, "permission denied") {
-		t.Errorf("diff title misses the launch error:\n%s", out)
 	}
 }
 
@@ -704,28 +661,34 @@ func TestIDECommandFillsTheTemplate(t *testing.T) {
 	}
 }
 
-// An IDE that is not installed must not be started: 'o' opens the file in the
-// editor instead, and the diff title says which program was missing. Start
-// reports a bare program name that is not on PATH as exec.ErrNotFound, and a
-// path to a missing program (./ide, /opt/x/idea.sh) as fs.ErrNotExist.
-func TestOKeyFallsBackToTheEditorWhenTheIDEIsMissing(t *testing.T) {
+// A failed open is shown in red in the footer above the key hints, and not in
+// the title. A start that fails opens nothing, so no command is returned and no
+// editor runs; a non-zero exit comes back through the wait command. Start reports
+// a bare program name that is not on PATH as exec.ErrNotFound, and a path to a
+// missing program (./ide, /opt/x/idea.sh) as fs.ErrNotExist.
+func TestOKeyShowsAFailedStartInTheFooterNotTheTitle(t *testing.T) {
 	cases := []struct {
 		name, prog string
-		err        func(prog string) error
+		err        error
+		// exitsLater: the start works and err is the exit status, reported by wait.
+		exitsLater bool
 	}{
-		{"not on PATH", "definitely-not-installed-xyz", func(p string) error { return &exec.Error{Name: p, Err: exec.ErrNotFound} }},
-		{"missing path", "/opt/definitely-not-installed-xyz/ide", func(p string) error {
-			return &fs.PathError{Op: "fork/exec", Path: p, Err: fs.ErrNotExist}
-		}},
+		{"not on PATH", "definitely-not-installed-xyz", &exec.Error{Name: "definitely-not-installed-xyz", Err: exec.ErrNotFound}, false},
+		{"missing path", "/opt/definitely-not-installed-xyz/ide", &fs.PathError{Op: "fork/exec", Path: "/opt/definitely-not-installed-xyz/ide", Err: fs.ErrNotExist}, false},
+		{"launch refused", "code", errors.New("permission denied"), false},
+		{"exit status", "code", errors.New("exit status 127: remote-cli/code: not found"), true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			orig := openInCode
 			openInCode = func(_ string, argv []string) (func() error, error) {
 				if argv[0] != c.prog {
-					t.Errorf("started %q, want the missing IDE", argv[0])
+					t.Errorf("started %q, want the IDE %q", argv[0], c.prog)
 				}
-				return nil, c.err(argv[0])
+				if c.exitsLater {
+					return func() error { return c.err }, nil
+				}
+				return nil, c.err
 			}
 			t.Cleanup(func() { openInCode = orig })
 
@@ -738,11 +701,30 @@ func TestOKeyFallsBackToTheEditorWhenTheIDEIsMissing(t *testing.T) {
 			m.diffDir = "/repo/worktree"
 			m.render()
 			_, cmd := m.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
-			if cmd == nil {
-				t.Fatal("no editor command was returned for the fallback")
+			if (cmd != nil) != c.exitsLater {
+				t.Fatalf("o returned a command = %v, want %v: a start that fails must not run an editor", cmd != nil, c.exitsLater)
 			}
-			if out := stripANSI(m.render()); !strings.Contains(out, c.prog+" not found — opened in ") {
-				t.Errorf("diff title does not say the IDE is missing:\n%s", out)
+			if cmd != nil {
+				m.Update(cmd())
+			}
+			if m.mode != modeDetail || !m.diffOpenErr {
+				t.Fatalf("after a failed open mode=%v err=%v, want modeDetail and the error flag", m.mode, m.diffOpenErr)
+			}
+			lines := strings.Split(stripANSI(m.render()), "\n")
+			errAt, hintAt := -1, -1
+			for i, l := range lines {
+				if strings.Contains(l, c.err.Error()) {
+					errAt = i
+				}
+				if strings.Contains(l, "o open in IDE") {
+					hintAt = i
+				}
+			}
+			if errAt < 0 || errAt >= hintAt {
+				t.Errorf("footer does not show %q above the key hints (error row %d, hints row %d):\n%s", c.err, errAt, hintAt, strings.Join(lines, "\n"))
+			}
+			if title := strings.SplitN(stripANSI(m.renderDiffPane(100, 10)), "\n", 2)[0]; strings.Contains(title, c.err.Error()) {
+				t.Errorf("the error is in the diff title, want it in the footer only: %q", title)
 			}
 		})
 	}

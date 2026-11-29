@@ -2,7 +2,9 @@ package tui
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +12,81 @@ import (
 
 	"github.com/BeMuCa/jaira/core/settings"
 )
+
+// fakePATH makes lookPath find exactly the named programs, for the test's length.
+func fakePATH(t *testing.T, found ...string) {
+	t.Helper()
+	orig := lookPath
+	lookPath = func(name string) (string, error) {
+		if slices.Contains(found, name) {
+			return "/usr/bin/" + name, nil
+		}
+		return "", exec.ErrNotFound
+	}
+	t.Cleanup(func() { lookPath = orig })
+}
+
+// Only the programs on PATH are offered, in the order of the table.
+func TestInstalledIDEsKeepsTheTableOrderAndOnlyFoundPrograms(t *testing.T) {
+	fakePATH(t, "subl", "code")
+	var got []string
+	for _, k := range installedIDEs() {
+		got = append(got, k.name)
+	}
+	if want := []string{"code", "subl"}; !slices.Equal(got, want) {
+		t.Fatalf("installedIDEs() = %q, want %q", got, want)
+	}
+}
+
+// The IDE row opens a list of the programs on PATH, with the template in use
+// marked. Picking one saves its template; esc leaves the setting as it was; and
+// 'custom command…' opens the typing field, filled with the template in use.
+func TestSettingsPicksAnIDEFromThePath(t *testing.T) {
+	fakePATH(t, "code", "idea")
+	m := newTestModel(t, 150, 40)
+	m.key(key("esc"))
+	m.key(key("S"))
+	for range 7 {
+		m.key(key("j"))
+	}
+	row := func() string {
+		t.Helper()
+		return stripANSI(m.settingsScreen.render(150, 40))
+	}
+
+	m.key(key("enter"))
+	if !m.settingsScreen.picking {
+		t.Fatal("enter on the IDE row did not open the list")
+	}
+	if got := row(); !strings.Contains(got, "✓ code") {
+		t.Fatalf("the list does not mark the template in use:\n%s", got)
+	}
+	m.key(key("j"))
+	m.key(key("enter"))
+	if got := settings.Load().IDE; got != "idea --line {line} {file}" {
+		t.Fatalf("settings.json ide = %q after picking idea", got)
+	}
+	if m.settingsScreen.picking {
+		t.Fatal("the list stayed open after a pick")
+	}
+
+	m.key(key("enter"))
+	if got := row(); !strings.Contains(got, "✓ idea") {
+		t.Fatalf("the list does not mark the new template:\n%s", got)
+	}
+	m.key(key("esc"))
+	if m.settingsScreen.picking || settings.Load().IDE != "idea --line {line} {file}" {
+		t.Fatalf("esc changed the setting: picking=%v ide=%q", m.settingsScreen.picking, settings.Load().IDE)
+	}
+
+	m.key(key("enter"))
+	m.key(key("j"))
+	m.key(key("enter"))
+	if s := m.settingsScreen; s.open != settingsActionIDE || s.picking || s.buf != "idea --line {line} {file}" {
+		t.Fatalf("custom command did not open the typing field: open=%q picking=%v buf=%q", s.open, s.picking, s.buf)
+	}
+	m.key(key("esc"))
+}
 
 // TestSettingsOpensFromBoardAndLNoLongerLanes asserts S is the one door to
 // settings, and that L does not reach the lane screen it used to open. L now
@@ -306,7 +383,14 @@ func TestSettingsWritesNeverWipeABrokenFile(t *testing.T) {
 func TestSettingsTypesTheEditorAndIDE(t *testing.T) {
 	t.Setenv("VISUAL", "")
 	t.Setenv("EDITOR", "")
+	fakePATH(t)
 	m := newTestModel(t, 150, 40)
+	// With no program on PATH the IDE list holds only 'custom command…', so enter on
+	// the row and enter again open the typing field.
+	openIDE := func() {
+		m.key(key("enter"))
+		m.key(key("enter"))
+	}
 	open := func(rows int) {
 		t.Helper()
 		m.key(key("esc"))
@@ -338,7 +422,7 @@ func TestSettingsTypesTheEditorAndIDE(t *testing.T) {
 	}
 
 	open(7)
-	m.key(key("enter"))
+	openIDE()
 	if got := row(); !strings.Contains(got, "IDE (o in the diff)  [_]") {
 		t.Fatalf("the IDE row does not open empty when none is set:\n%s", got)
 	}
@@ -348,14 +432,14 @@ func TestSettingsTypesTheEditorAndIDE(t *testing.T) {
 		t.Fatalf("esc did not leave the IDE as it was: open=%q ide=%q", m.settingsScreen.open, settings.Load().IDE)
 	}
 
-	m.key(key("enter"))
+	openIDE()
 	m.Update(tea.PasteMsg{Content: "idea --line {line} {file}"})
 	m.key(key("enter"))
 	if got := settings.Load().IDETemplate(); got != "idea --line {line} {file}" {
 		t.Fatalf("settings.json ide = %q", got)
 	}
 
-	m.key(key("enter"))
+	openIDE()
 	for range 40 {
 		m.key(key("backspace"))
 	}

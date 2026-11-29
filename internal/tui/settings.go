@@ -82,7 +82,7 @@ var settingsEntries = []settingsEntry{
 	},
 	{
 		name:   "IDE (o in the diff)",
-		desc:   "the program o opens a file from the diff in, at its line; {file} and {line} are filled in, e.g. 'code -g {file}:{line}'. jaira does not wait for it. enter types it, enter saves, an empty value means the default",
+		desc:   "the program o opens a file from the diff in, at its line. enter lists the IDEs jaira finds on this machine, and picking one saves it; 'custom command…' types a template with {file} and {line}, e.g. 'code -g {file}:{line}', and an empty one means the default. jaira does not wait for it",
 		action: settingsActionIDE,
 	},
 }
@@ -125,9 +125,18 @@ type settingsScreen struct {
 
 	// editor and ide are the two settings as settings.json has them now, "" for
 	// the default; editorNow is the editor that applies when editor is "", and
-	// where it comes from.
+	// where it comes from; ideNow is the template o uses.
 	editor, ide string
 	editorNow   string
+	ideNow      string
+
+	// picking is true while the IDE list is open under its row. pick is the
+	// programs it lists, pickIdx the highlighted row; the row after them is
+	// 'custom command…'. pickErr is what went wrong saving the last pick.
+	picking bool
+	pick    []knownIDE
+	pickIdx int
+	pickErr string
 }
 
 func newSettingsScreen(root string) *settingsScreen {
@@ -142,6 +151,7 @@ func newSettingsScreen(root string) *settingsScreen {
 // that applies when none is set.
 func (s *settingsScreen) readText(cur settings.Settings) {
 	s.editor, s.ide = cur.Editor, cur.IDE
+	s.ideNow = cur.IDETemplate()
 	argv, source := editorChoice(cur)
 	s.editorNow = strings.Join(argv, " ") + " (" + source + ")"
 }
@@ -153,6 +163,98 @@ func (s *settingsScreen) openText(action string) {
 	if action == settingsActionIDE {
 		s.buf = s.ide
 	}
+}
+
+// openIDEPicker opens the list of IDE programs on PATH under the IDE row, with
+// the row on the template in use now, or on 'custom command…' when no program
+// in the list has it.
+func (s *settingsScreen) openIDEPicker() {
+	s.picking, s.pick, s.pickErr = true, installedIDEs(), ""
+	s.pickIdx = len(s.pick)
+	for i, k := range s.pick {
+		if k.template == s.ideNow {
+			s.pickIdx = i
+			break
+		}
+	}
+}
+
+// pickKey drives the open IDE list: arrows move, enter saves the highlighted
+// program or opens the typing field for 'custom command…', esc closes the list
+// and changes nothing.
+func (s *settingsScreen) pickKey(k string) string {
+	switch k {
+	case "esc":
+		s.picking = false
+	case "j", "down":
+		if s.pickIdx < len(s.pick) {
+			s.pickIdx++
+		}
+	case "k", "up":
+		if s.pickIdx > 0 {
+			s.pickIdx--
+		}
+	case "enter":
+		if s.pickIdx == len(s.pick) {
+			s.picking = false
+			s.openText(settingsActionIDE)
+			return settingsActionNone
+		}
+		return s.savePick()
+	}
+	return settingsActionNone
+}
+
+// savePick writes the highlighted program's template as the IDE through
+// settings.Update, like saveText. The list stays open when the write fails.
+func (s *settingsScreen) savePick() string {
+	value := s.pick[s.pickIdx].template
+	now, err := settings.Update(func(cur *settings.Settings) { cur.IDE = value })
+	if err != nil {
+		s.pickErr = err.Error()
+		return settingsActionNone
+	}
+	s.readText(now)
+	s.picking, s.pickErr = false, ""
+	return settingsActionNone
+}
+
+// renderPick is the IDE list under its row: each program with its template, the
+// template in use marked, then 'custom command…'.
+func (s *settingsScreen) renderPick(w int) string {
+	// The custom row marks a template no program in the list has.
+	current := len(s.pick)
+	for i, k := range s.pick {
+		if k.template == s.ideNow {
+			current = i
+			break
+		}
+	}
+	var sb strings.Builder
+	for i := 0; i <= len(s.pick); i++ {
+		name, tmpl := "custom command…", ""
+		if i < len(s.pick) {
+			name, tmpl = s.pick[i].name, s.pick[i].template
+		}
+		lead, mark := "    ", "  "
+		if i == s.pickIdx {
+			lead, name = lead+stySelected.Render("▌ "), stySelected.Render(name)
+		} else {
+			lead += "  "
+		}
+		if i == current {
+			mark = "✓ "
+		}
+		line := lead + mark + name
+		if tmpl != "" {
+			line += "  " + styMeta.Render(tmpl)
+		}
+		sb.WriteString(truncate(line, w) + "\n")
+	}
+	if s.pickErr != "" {
+		sb.WriteString(styErr.Render("      "+s.pickErr) + "\n")
+	}
+	return sb.String()
 }
 
 // openKey drives the value while a row is open for typing: digits or text
@@ -334,6 +436,9 @@ func (s *settingsScreen) key(k string) string {
 	if s.open != "" {
 		return s.openKey(k)
 	}
+	if s.picking {
+		return s.pickKey(k)
+	}
 	switch k {
 	case "esc", "q":
 		return settingsActionBack
@@ -356,7 +461,11 @@ func (s *settingsScreen) key(k string) string {
 		if a == settingsActionLanguage {
 			return s.stepLanguage()
 		}
-		if a == settingsActionEditor || a == settingsActionIDE {
+		if a == settingsActionIDE {
+			s.openIDEPicker()
+			return settingsActionNone
+		}
+		if a == settingsActionEditor {
 			s.openText(a)
 			return settingsActionNone
 		}
@@ -402,6 +511,9 @@ func (s *settingsScreen) render(width, height int) string {
 		}
 		sb.WriteString(truncate(lead+name, w) + "\n")
 		sb.WriteString(styMeta.Render("      "+wrap(e.desc, max(10, w-6), 6)) + "\n")
+		if e.action == settingsActionIDE && s.picking {
+			sb.WriteString(s.renderPick(w))
+		}
 		if e.action == s.open && s.err != "" {
 			sb.WriteString(styErr.Render("      "+s.err) + "\n")
 		}
@@ -417,9 +529,11 @@ func (s *settingsScreen) render(width, height int) string {
 	}
 
 	hints := []string{"enter open", "esc back"}
-	switch s.open {
-	case "":
-	case settingsActionLogbookDays:
+	switch {
+	case s.picking:
+		hints = []string{"↑↓ choose", "enter pick", "esc cancel"}
+	case s.open == "":
+	case s.open == settingsActionLogbookDays:
 		hints = []string{"0-9 days", "enter save", "esc cancel"}
 	default:
 		hints = []string{"type", "enter save", "esc cancel"}

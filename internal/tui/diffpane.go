@@ -2,10 +2,8 @@ package tui
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"image/color"
-	"io/fs"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -106,10 +104,6 @@ func ideCommand(template, file string, line int) []string {
 	}
 	return argv
 }
-
-// diffEditorDoneMsg reports how the editor opened for a file the IDE does not
-// have ended.
-type diffEditorDoneMsg struct{ err error }
 
 // diffOpenedMsg reports how the IDE returned from opening text: err is nil when
 // it exited cleanly. id is the ticket the open was started from, so a reply that
@@ -580,29 +574,17 @@ func (m *Model) toggleDiffFile() {
 
 // openDiffRow opens the target row's file in the IDE from settings at its line.
 // The IDE is waited for in the returned command, which reports back as a
-// diffOpenedMsg, so the title says what happened without a modal. When the IDE's
-// program is not installed, the file opens in the editor instead, without a line:
-// +N means something different in every editor. That editor command is returned
-// too, and nil is returned when the IDE was started.
+// diffOpenedMsg, so the title says what happened without a modal. A start that
+// fails, a missing program included, is shown in the footer and nothing else
+// opens; nil is returned then.
 func (m *Model) openDiffRow() tea.Cmd {
 	if len(m.diffRows) == 0 {
 		return nil
 	}
 	r := m.diffRows[m.diffTargetRow()]
-	cur := settings.Load()
-	file := diffArg(r.path)
-	argv := ideCommand(cur.IDETemplate(), file, r.line)
+	argv := ideCommand(settings.Load().IDETemplate(), diffArg(r.path), r.line)
 	where := r.path + ":" + strconv.Itoa(r.line)
 	wait, err := openInCode(m.diffDir, argv)
-	// A bare program name fails Start with exec.ErrNotFound; a path to a missing
-	// program (./ide, /opt/x/idea.sh) fails with fs.ErrNotExist.
-	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
-		editor, _ := editorChoice(cur)
-		cmd := exec.Command(editor[0], append(editor[1:], file)...)
-		cmd.Dir = m.diffDir
-		m.diffOpened, m.diffOpenErr = argv[0]+" not found — opened in "+editor[0], false
-		return tea.ExecProcess(cmd, func(err error) tea.Msg { return diffEditorDoneMsg{err} })
-	}
 	if err != nil {
 		m.diffOpened, m.diffOpenErr = err.Error(), true
 		return nil
@@ -817,13 +799,10 @@ func (m *Model) renderDiffPane(width, height int) string {
 	left := []diffSeg{{mark, markSty}, {label, markSty}}
 	var right []diffSeg
 	switch {
-	case m.diffOpened != "":
+	case m.diffOpened != "" && !m.diffOpenErr:
 		// The reply replaces the counter; the title's left part is what gets cut.
-		sty := styOK
-		if m.diffOpenErr {
-			sty = styErr
-		}
-		right = []diffSeg{{truncate(m.diffOpened, width-1), sty}, {" ", lipgloss.NewStyle()}}
+		// An error is in the footer instead, see withDiff.
+		right = []diffSeg{{truncate(m.diffOpened, width-1), styOK}, {" ", lipgloss.NewStyle()}}
 	case files > 0:
 		right = []diffSeg{
 			{fmt.Sprintf("file %d/%d", m.diffSel+1, files), styMeta},
@@ -848,9 +827,14 @@ func (m *Model) renderDiffPane(width, height int) string {
 // list; the diff's keys are appended to it.
 func (m *Model) withDiff(left, hint string) string {
 	footer := wrapHints(strings.Split(hint+" · tab diff · ↑↓ file · enter open/close · ←→ scroll · o open in IDE", " · "), max(1, m.width))
+	// A failed open is shown in red above the key hints.
+	var openErr []string
+	if m.diffOpenErr {
+		openErr = strings.Split(styleLines(styErr, wrap(m.diffOpened, max(1, m.width), 0)), "\n")
+	}
 	// A pane costs a row top and bottom for its box, and a column each side and
 	// the space between them.
-	rows := max(1, m.height-len(footer)-2)
+	rows := max(1, m.height-len(footer)-len(openErr)-2)
 	leftPane, scroll := clipPane(left, m.diffLeft(), rows, m.detailScroll)
 	m.detailScroll = scroll
 	right := m.renderDiffPane(m.width-m.diffLeft()-5, rows)
@@ -859,6 +843,9 @@ func (m *Model) withDiff(left, hint string) string {
 	var b strings.Builder
 	b.WriteString(lipgloss.JoinHorizontal(lipgloss.Top,
 		splitPane(leftPane, !m.diffFocus), " ", splitPane(right, m.diffFocus)))
+	for _, l := range openErr {
+		b.WriteString("\n" + l)
+	}
 	for _, l := range footer {
 		b.WriteString("\n" + styMeta.Render(l))
 	}

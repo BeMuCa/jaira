@@ -1279,12 +1279,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	case diffEditorDoneMsg:
-		if msg.err != nil {
-			m.notify(msg.err.Error(), true)
-		}
-		return m, nil
-
 	case diffOpenedMsg:
 		if m.mode == modeDetail && m.detail != nil && m.detail.ID == msg.id {
 			m.diffOpened, m.diffOpenErr = msg.text, msg.err != nil
