@@ -19,7 +19,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T19:00:29Z
-updated-at: 2026-11-29T19:00:29Z
+updated-at: 2026-11-29T23:46:07Z
+updated-by: Berk
 ---
 
 # Ein Agent committet und pusht seinen Stand bei jeder Pause und legt seinen Kontext am Ticket ab, damit ein anderer nahtlos weitermacht
