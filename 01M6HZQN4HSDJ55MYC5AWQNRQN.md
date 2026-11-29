@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-29T18:59:25Z
+updated-at: 2026-11-29T18:59:27Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-26T14:38:22Z
@@ -278,3 +278,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-11-26 14:44 · Berk** — testing: note: edge: jaira pull NOSUCH exits 1 with 'gitref: no ref for this ticket' where jaira show NOSUCH exits 5, the documented no-such-ticket code (top-level help); not sent back, a wrong exit code only
 - **2026-11-26 14:44 · Berk** — testing: note: edge: not verified this round: RecordFetch replaces Seen as a whole (core/inbox/inbox.go around 133-135, from 80d62463c, outside this diff) and can drop a NoteSeen written between a fetch's read of the refs and its write; the hunt flagged it and it was not run
 - **2026-11-26 14:45 · Berk** — question for the person (worker, testing round 4): the hunt's 2 reproduced findings are REPEATED inbox entries after local state is destroyed (inbox.json corrupt + refs-seen deleted -> acked messages come back; refs-seen corrupt -> a baselined assignment is recorded once more). No miss, no data loss. Options: 1 (recommended) accept as edges under acceptance rule DoD 19 (a repeat is the lesser mistake) and go on to review; 2 fix the class 'unreadable state file read as empty' (keep acked keys and seen in a second place / refuse to fetch on corrupt state) - another in-progress round. Waiting for the answer; nothing else moves.
+- **2026-11-29 18:59 · Berk** — berkc 29.11.2026: 'Handover soll auch eine Nachricht mitanhängen können, ist beim befehl glaub ich nicht dabei.' -> DoD ergaenzt.
