@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:55:31Z
+updated-at: 2026-11-30T02:55:36Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -77,3 +77,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 02:52 · Berk** — critique round 1: internal/cli/flow.go:785 and :871 read Handovers and HandoversSeen twice, once per output branch, and call IsNew twice per entry; read them once above 'if g.jsonOut' (beside fields/missing) and let both branches use that. Rest let stand: receiver-side storage, note shape and handovers-seen are the plan note's decisions; move --json carries no new_handovers (stderr in both modes, like the DoD warning) - left on purpose.
 - **2026-11-30 02:52 · Berk** — critique round 2: the round-1 finding is closed - flow.go reads handovers and the stamp once (handovers, seen := ...) and both branches use it. Nothing else read, nothing left.
 - **2026-11-30 02:55 · Berk** — testing (worker-ya7kw7, round 1): pass, see test-verdict. hunt-verdict left empty on purpose: the teamlead starts a fresh agent for the bug hunt and the move on. Not verified: receiver in another worktree with a usable remote.
+- **2026-11-30 02:55 · Berk** — report: jaira handover + handovers in show --for-lane + move hint via handovers-seen; teamlead/worker skill text | testing, test-verdict pass, context unknown | open: hunt-verdict (fresh hunter), review, person: new frontmatter field handovers-seen and receiver-side storage are worker decisions (plan note)
