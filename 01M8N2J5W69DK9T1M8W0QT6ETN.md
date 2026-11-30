@@ -1,7 +1,7 @@
 ---
 id: 01M8N2J5W69DK9T1M8W0QT6ETN
 title: "jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt"
-status: signoff
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:32:21Z
+updated-at: 2026-11-30T02:32:24Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
@@ -27,9 +27,9 @@ outcome-what: "milestone rm: a name that is no ticket is matched against the mil
 outcome-why: "editMembers resolved every argument through resolveRef, which refuses an id with no ticket - right for add, wrong for rm, which left a milestone line to a deleted ticket removable only by hand."
 outcome-resolves: "rm <m> <id of a missing ticket> takes the line out, exits 0 and says the ticket was missing (TestRmTakesOutALineWhoseTicketIsGone; binary on a scratch board). Checked: concurrency - all matching happens inside milestone.Edit under its lock and touched/missing reset per call; error paths - a refused name aborts before the write (Edit returns before saving); input - handle in lower case, ambiguous handle refused; permissions n/a."
 review-summary: "internal/cli/milestones.go editMembers no longer resolves every argument up front for rm. Each argument is still looked up as a ticket (resolveRef); for add a miss is refused exactly as before (exit 3). For rm a miss is kept aside and, inside the locked milestone.Edit, matched against the milestone's own lines by full id or handle in any case (new memberNamed; two lines with the same handle are refused, not guessed). A match is removed in the same single write as the other ids and reported with '(its ticket is missing: no file, no ref, not filed)'; --json adds a 'missing' list (each id once) only when non-empty. An argument that matches neither a ticket nor a line still exits 3 no_such_ticket, and nothing is written. rm --help gained one sentence; release note is one unwrapped line. Test TestRmTakesOutALineWhoseTicketIsGone covers full id, handle, lower-case handle, the duplicate name and the typo refusal. milestone.Edit calls its closure once (core/milestone/write.go:144-193), so dropping the reset guard in baffe2652 is safe."
-round: 2
-back-from: critique
-back-by: lane
+round: 3
+back-from: signoff
+back-by: person
 back-count: 1
 review-gaps: |-
   note: edge: a gone line whose handle equals an existing ticket's handle - rm <m> <handle> resolves to the existing ticket, finds it not in the milestone and prints 'Nothing to do' (exit 0) while the dead line stays; the full id still removes it. Needs a handle collision, rare; fix would be to try memberNamed when the resolved ticket is not a member
