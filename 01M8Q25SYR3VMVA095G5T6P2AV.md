@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:32:30Z
+updated-at: 2026-11-30T20:32:33Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -36,7 +36,8 @@ claimed-at: 2026-11-30T20:26:55Z
 - [x] Bei 200 Spalten und 14 Lanes, davon 7 leer, sind mit z alle 14 Lanes sichtbar; ein Test zeigt es
   proof: internal/tui/lanewidth_test.go TestZShowsAllFourteenLanesAt200
 - [ ] seen by a person: Berk hat das Board in seinem Terminal mit und ohne z angesehen
-- [ ] Release-Notiz in core/release/notes/<ID>.md
+- [x] Release-Notiz in core/release/notes/<ID>.md
+  proof: core/release/notes/T6P2AV.md
 
 ## Options
 
