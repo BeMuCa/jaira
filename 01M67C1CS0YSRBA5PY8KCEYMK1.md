@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:41:21Z
+updated-at: 2026-11-30T03:41:23Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -52,7 +52,7 @@ claimed-at: 2026-11-30T03:34:29Z
 
 - [x] type folder core/lane/boardtypes/project-idea: description, order, options, ideas/sharpen/research/value/cut lanes, done.md without requires-commits
 - [x] options file: CreateBoard copies it, LoadBoard reads it, ResolveOptions ticks it
-- [ ] tests: create the type, value pre-ticked and deselectable, idea without commits reaches done
+- [x] tests: create the type, value pre-ticked and deselectable, idea without commits reaches done
 - [ ] release note, scratch-board walk-through
 
 ## Progress
