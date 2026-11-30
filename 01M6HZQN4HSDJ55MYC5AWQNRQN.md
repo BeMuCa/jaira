@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-30T23:23:49Z
+updated-at: 2026-11-30T23:27:53Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-30T23:13:32Z
@@ -102,7 +102,7 @@ test-verdict: "pass: go build ./... RC=0; go test -race -count=1 RC=0 for core/t
 - [x] P11 TUI: load inbox on reload; banner line above lanes when entries exist ('✉ N new for you: ...  i open'); ✉ marker on cards with an entry; modeInbox list on 'i' (j/k, enter opens ticket or shows message stripped, x acks, esc); openDetail acks the ticket's entries; help text; TUI tests (DoD 2, 6)
 - [x] P12 README '## Commands' + docs/COMMANDS.md entries for inbox, msg, handover, take, milestone assign; core/release/notes/WQNRQN.md one line per client-facing change (DoD 10)
 - [x] P13 go vet + go test for touched packages (core/ticket core/inbox core/gitref core/refsync internal/cli internal/tui) and core/shipped; tick DoD with proofs; commit feat(WQNRQN)
-- [ ] P14 core/gitref + core/inbox + core/refsync + cli msg: inbox ref per pair refs/jaira/inbox/<to>/<from>: InboxRefName(to, from), ReadInbox/ReadInboxAt/WriteInbox take (to, from), ListInboxSenders(to) via listNames(InboxPrefix+to+"/"); inbox.Send(r, to, from, m); refsync messageEntries walks every sender ref of each of my slugs, seen key inbox:<to>/<from>; jaira msg sends with from = slug of own shown name; tests updated (core/gitref/inbox_test.go two senders on two refs, refsync message tests)
+- [x] P14 core/gitref + core/inbox + core/refsync + cli msg: inbox ref per pair refs/jaira/inbox/<to>/<from>: InboxRefName(to, from), ReadInbox/ReadInboxAt/WriteInbox take (to, from), ListInboxSenders(to) via listNames(InboxPrefix+to+"/"); inbox.Send(r, to, from, m); refsync messageEntries walks every sender ref of each of my slugs, seen key inbox:<to>/<from>; jaira msg sends with from = slug of own shown name; tests updated (core/gitref/inbox_test.go two senders on two refs, refsync message tests)
 - [ ] P15 handover --message <text>: ticket field handover-message (core/ticket schema + canonical order after handover-commit, Ticket.HandoverMessage), set in handover's Mutate (whitespace collapsed; field removed when no --message), refsync assignmentEntries sets Entry.Text from it; inbox text output and TUI i-list show it with branch/commit; test in internal/cli/handover_test.go; help text, README/docs/COMMANDS.md line, release note line in core/release/notes/WQNRQN.md
 
 ## Progress
