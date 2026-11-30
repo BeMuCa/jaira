@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T01:56:10Z
+updated-at: 2026-11-30T01:58:04Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
@@ -42,4 +42,4 @@ claimed-at: 2026-11-30T01:56:10Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 01:58 · Berk** — Nachgestellt (tmux, Kopie des jAIra-Boards, Build von master 4a3a361f9): ein einfaches z oder ein Kitty-z ohne Basistaste (ESC[122u) macht leere Lanes schmal. Die Taste Z einer deutschen QWERTZ-Tastatur, wie ein Terminal mit Kitty-Tastaturprotokoll sie meldet (ESC[122::121u = Text z, PC-101-Basistaste y), aendert nichts. Ursache: internal/tui/keylayout.go:105-112 (physicalRune) nimmt Key.BaseCode auch fuer ASCII-Buchstaben; die Basistaste ist die US-Position, auf QWERTZ liegt dort y. cmdKey liefert also y statt z (und z statt y). jaira fordert ReportAlternateKeys an (internal/tui/view.go:115, home.go:426). Der Kommentar keylayout.go:32-33 sagt selbst: lateinische Layouts brauchen die Umrechnung nicht. Vermutlich dieselbe Ursache wie 2R6AX5 (y im Roadmap-Dialog).
