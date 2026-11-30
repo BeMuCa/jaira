@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:33:11Z
+updated-at: 2026-11-30T03:33:24Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -33,7 +33,6 @@ back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: core/ticket/handover.go:116 Store.Senders keeps From exactly as the note spelt it, so one sender appears under two names: a hand-typed 'handover from 01M8N78SEQ61HYHXABHR54EMVR: ...' is listed with from=<full ULID>, the command's own with from=<HANDLE> (ran: scratch board, show --for-lane --json). Class: sender identity not normalised; fix: when LoadAnywhere resolves, set h.From = ticket.Handle(t.ID); test a full-id and a lowercase hand note grouping with the command's handover.
   note: limit: known=true only says the named sender ticket exists in this checkout, not that its worker wrote the note: any hand-typed note in handover shape counts, and By is free text. A gate that asks "has X handed over to Y, how often" (DEGZ5T, VBYDNG) must count ticket.Handovers(Y.Body) through Store.Senders, group by the resolved ticket id (not the raw From), decide explicitly whether known=false entries count, and, if it needs authorship, check who wrote the note from git history of Y's ref rather than from the note text.
   note: limit: handovers live in Y's Progress notes, so editing or deleting a note by hand changes the count; and "new" compares the writer's clock with the handovers-seen minute (clock skew accepted by the teamlead).
   note: limit: board (TUI) moves do not stamp handovers-seen, so the next CLI move names again handovers the lane input already showed as new (by design, core/move/move.go:29).
