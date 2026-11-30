@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:37:58Z
+updated-at: 2026-11-30T20:38:05Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -29,6 +29,7 @@ outcome-resolves: "DoD 1-3 and 5; DoD 4 (seen by a person) is Berk's. Checked: c
 review-summary: none
 review-gaps: "removed nothing further: the change already deleted the stretch block (full, thinCells). fullColWidth kept as a helper - boardFit and two tests call it, and it carries the why. Left: lanewidth_test.go columnWidths reads the border row like TestBoardRowFillsTerminalWidth does inline; not merged, that test measures total row width, the helper per-column widths. No hot-path cost: one division per render."
 test-verdict: "pass: gofmt/vet/build clean; go test -race -p 2 ./internal/tui ./scripts/... RC=0 after clean testcache (no full ./... per house rule). DoD 1,2,3,5 verified: proof tests exist and pass (also shown failing on the old view.go). DoD 4 left for the person. Function: shotgen on a remote-less copy of the real 14-lane board - 200 cols 11 lanes of 18 without z, all 14 with z at 18; 300 cols 21; 500 cols capped at 28 with blank edge; 10/17/40 cols render without panic. Change writes nothing - no concurrency/failure-write path."
+hunt-verdict: "pass: bughunt done at 426e9607a, 0 findings (0 change, 0 pre-existing)"
 ---
 
 # Board-Lanes haben eine Mindest- und Hoechstbreite; in der kompakten Ansicht (z) bleiben offene Lanes so breit wie ohne z
