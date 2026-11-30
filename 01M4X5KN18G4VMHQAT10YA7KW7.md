@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:02:54Z
+updated-at: 2026-11-30T03:02:57Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -51,7 +51,8 @@ hunt-verdict: "pass: bughunt done at e8592d8d5, 0 blockers; 3 change (2 edge: fo
   proof: test TestHandoverRefusesWhatHandsOverNothing; hand-written note case in TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] A handover is always one line from the ticket that sent it: line breaks (LF, CRLF, CR) cannot forge another note, sender or heading; a hand-written handover naming no ticket, or the receiver, is not listed; parametrised Test
   proof: core/ticket/handover.go:42 HandoverText joins lines with ' / '; :70 Store.FromTickets; test TestHandoverTextCannotForgeOrBreakOut (fails 7x without the join)
-- [ ] Every move that stamps handovers-seen tells whoever drives it: CLI on stderr and in move --json (new_handovers); TUI moves do not stamp; Test
+- [x] Every move that stamps handovers-seen tells whoever drives it: CLI on stderr and in move --json (new_handovers); TUI moves do not stamp; Test
+  proof: core/move/move.go:189 ShowHandovers; internal/cli/flow.go:263 new_handovers; tests TestMoveStampsHandoversSeenOnlyWhereTheyAreShown, TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 
 ## Options
 
