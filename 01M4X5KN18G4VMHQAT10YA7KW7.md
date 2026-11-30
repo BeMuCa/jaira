@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:52:11Z
+updated-at: 2026-11-30T02:52:33Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -41,7 +41,7 @@ back-count: 1
 - [x] Der Teamlead legt fuer eine Bitte ueber zwei Boards zwei Tickets an, verlinkt sie und schreibt den Beruehrungspunkt (z.B. Endpunkt, Datenformat) auf beide
   proof: core/role/builtin/jaira-teamlead/SKILL.md:180 (two boards -> two tickets, --related, touch point note on both, handover)
 - [x] Ein Worker kann dem verlinkten Ticket eine Uebergabe schreiben (z.B. 'POST /api/import, multipart, Antwort {key}'), die der andere Worker beim naechsten Lane-Input sieht; Test
-  proof: internal/cli/resume.go:68 newHandoverCmd; internal/cli/flow.go:796 handovers in --for-lane; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
+  proof: internal/cli/resume.go:68 newHandoverCmd; internal/cli/flow.go:752 read once, :799 handovers in --for-lane; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] Aendert sich der Beruehrungspunkt, sieht der andere Worker das, bevor er weiterarbeitet; Test
   proof: core/move/move.go:183 StampHandoversSeen + flow.go move stderr 'new handover from'; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] Edges: handover refuses the same ticket on both ends, no text, and an unknown id; a hand-written note in the same shape ('handover from <HANDLE>: ...') counts as a handover; Test
