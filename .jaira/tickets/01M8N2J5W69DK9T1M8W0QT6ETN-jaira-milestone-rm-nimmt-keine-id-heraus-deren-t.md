@@ -19,13 +19,18 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:06:52Z
+updated-at: 2026-11-30T02:07:49Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
 outcome-what: "milestone rm: a name that is no ticket is matched against the milestone's own lines (full id or handle, any case, via memberNamed) and that line is removed; the output adds '(its ticket is missing ...)', --json adds 'missing'. A name that matches no single line is still refused, exit 3, with rm wording. add unchanged. Help text and release note."
 outcome-why: "editMembers resolved every argument through resolveRef, which refuses an id with no ticket - right for add, wrong for rm, which left a milestone line to a deleted ticket removable only by hand."
 outcome-resolves: "rm <m> <id of a missing ticket> takes the line out, exits 0 and says the ticket was missing (TestRmTakesOutALineWhoseTicketIsGone; binary on a scratch board). Checked: concurrency - all matching happens inside milestone.Edit under its lock and touched/missing reset per call; error paths - a refused name aborts before the write (Edit returns before saving); input - handle in lower case, ambiguous handle refused; permissions n/a."
+review-summary: "internal/cli/milestones.go:490 appends to missing once per argument, so 'rm m AK881R ak881r' lists the id twice under --json missing; append only when slices.Contains(missing, id) is false"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt
@@ -51,3 +56,4 @@ outcome-resolves: "rm <m> <id of a missing ticket> takes the line out, exits 0 a
 ## Progress
 - **2026-11-30 02:05 · Berk** — Ursache: internal/cli/milestones.go:461 editMembers ruft resolveAll (milestones.go:792) fuer add UND rm; resolveRef (internal/cli/tickets.go:1919-1925) lehnt jede ID ohne Ticket ab. Fuer rm ist das falsch: dort ist die Zeile im Milestone das Ziel, nicht das Ticket. Entscheidungen (ohne Rueckfrage, Default): rm nimmt ein Argument, das kein Ticket nennt, als Zeile, wenn es eine Member-ID voll oder als Handle (Gross/klein egal) trifft; trifft es keine Zeile, bleibt die Ablehnung (Tippfehler). --json bekommt 'missing' mit den Handles, nur wenn nicht leer. add bleibt unveraendert.
 - **2026-11-30 02:06 · Berk** — Geschwister: jaira epic rm (internal/cli/epics.go:202) hat denselben Fehler; nicht hier gefixt, weil core/epic.Assign nur fertige IDs nimmt und der Fix dort eine API-Aenderung waere - als QXGY2Q (follows QT6ETN) angelegt. milestone create <name> <ids> (milestones.go:134) bleibt bei resolveAll: dort ist es ein add. Mehrdeutiger Handle (zwei Zeilen mit gleichem Handle) wird abgelehnt statt geraten (memberNamed).
+- **2026-11-30 02:07 · Berk** — critique: milestones.go:490 - missing bekommt die ID je Argument; derselbe Name zweimal (AK881R ak881r) steht doppelt in --json missing. Nur anhaengen, wenn noch nicht drin. Sonst nichts: Ort (editMembers, einziger Pfad fuer add/rm) passt, memberNamed hat einen Aufrufer und gehoert zu dieser Entscheidung; resolveRef fasst schon heute jeden Fehler zu 'no ticket' zusammen, also geht keine Meldung verloren.

@@ -487,7 +487,9 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 					"%q names no ticket here and no single line of milestone %q", a, ms.Name)
 			}
 			all = append(all, id)
-			missing = append(missing, id)
+			if !slices.Contains(missing, id) {
+				missing = append(missing, id)
+			}
 		}
 		for _, id := range all {
 			changed := false

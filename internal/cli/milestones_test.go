@@ -1448,14 +1448,7 @@ func TestRmTakesOutALineWhoseTicketIsGone(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			f, err := os.OpenFile(ms.Path(dir), os.O_APPEND|os.O_WRONLY, 0)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := f.WriteString("- " + gone + "\n"); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
+			appendLine(t, ms.Path(dir), "- "+gone)
 
 			out, err := runCLI(t, dir, "milestone", "rm", "round-one", arg, h)
 			if err != nil {
@@ -1472,10 +1465,31 @@ func TestRmTakesOutALineWhoseTicketIsGone(t *testing.T) {
 				t.Errorf("milestone still holds %v", got)
 			}
 
+			// The same gone line named twice is one missing id, not two.
+			appendLine(t, ms.Path(dir), "- "+gone)
+			got := jsonCLI(t, dir, "milestone", "rm", "round-one", gone, "ak881r")
+			if m, _ := got["missing"].([]any); len(m) != 1 {
+				t.Errorf("missing = %v, want the one id once", got["missing"])
+			}
+
 			out, err = runCLI(t, dir, "milestone", "rm", "round-one", "ZZZZZZ")
 			if exitCode(err) != ExitValidation {
 				t.Errorf("rm of a name that is neither ticket nor line: exit %d, want %d\n%s", exitCode(err), ExitValidation, out)
 			}
 		})
+	}
+}
+
+// appendLine writes one line at the end of a file, the way a hand edit or an
+// older build leaves a milestone line behind.
+func appendLine(t *testing.T, path, line string) {
+	t.Helper()
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString(line + "\n"); err != nil {
+		t.Fatal(err)
 	}
 }
