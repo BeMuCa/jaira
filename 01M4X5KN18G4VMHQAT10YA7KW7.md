@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:52:06Z
+updated-at: 2026-11-30T02:52:08Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -68,3 +68,4 @@ review-summary: "internal/cli/flow.go:785 and :871 read Handovers and HandoversS
 3) 'seit dem letzten Lane-Start' gibt es im Code nicht (kein Zeitstempel fuer Lane-Eintritt). Neues Feld handovers-seen, nur auf Tickets mit Uebergaben, von jaira move gestempelt (Minute); was danach kam ist neu. Der Move selbst nennt auf stderr, was seit Eintritt in die Lane neu kam - so sieht der Worker eine Aenderung mitten in der Lane, bevor er weitergeht (DoD 3).
 4) --ticket <id> wie vom Teamlead vorgeschlagen: schreibt 'ticket <HANDLE> - <Titel>' als Text.
 Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, keine Lane-Arten. Ohne nutzbaren Remote reisen Uebergaben zwischen Worktrees nur ueber git, wie jede Notiz.
+- **2026-11-30 02:52 · Berk** — critique round 1: internal/cli/flow.go:785 and :871 read Handovers and HandoversSeen twice, once per output branch, and call IsNew twice per entry; read them once above 'if g.jsonOut' (beside fields/missing) and let both branches use that. Rest let stand: receiver-side storage, note shape and handovers-seen are the plan note's decisions; move --json carries no new_handovers (stderr in both modes, like the DoD warning) - left on purpose.
