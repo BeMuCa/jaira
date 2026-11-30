@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:23:46Z
+updated-at: 2026-11-30T21:23:49Z
 updated-by: Berk
 claimed-by: 8pse04-review
 claimed-at: 2026-11-30T21:20:39Z
@@ -120,3 +120,4 @@ review-check: "1. cd $(mktemp -d) && git init -q --bare remote.git && git init -
 - **2026-11-30 21:20 · Berk** — hunt report: 0 findings, nothing written beyond this report and the closing line | read as a diff since 0313cfed9: internal/cli/leftbehind_test.go (the only file changed; the other five unchanged since the last round) | nothing left unchecked: ran go test -race -p 2 -count=3 -run TestCommandsThatJudgeATicketSeeACopyLeftBehindAsFiled ./internal/cli/ (ok), and reproduced the scenario in a temp repo with a build of HEAD: re-filing the left-behind copy exits 3, logbook m4 exits 0 and moves the milestone into the logbook, the left-behind copy stays
 - **2026-11-30 21:20 · Berk** — bughunt: done at 458ce593e - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go internal/cli/leftbehind_test.go internal/cli/logbook.go internal/cli/root.go
 - **2026-11-30 21:20 · Berk** — waiting: review (fresh opus agent) since 22:20
+- **2026-11-30 21:23 · Berk** — review: done at 458ce593e
