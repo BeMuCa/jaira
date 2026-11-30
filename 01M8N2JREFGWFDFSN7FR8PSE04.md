@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:39:18Z
+updated-at: 2026-11-30T20:43:08Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -74,3 +74,4 @@ review-gaps: "removed: leftBehind re-read the board file's header although List 
 - **2026-11-30 20:37 · Berk** — critique: heldBefore laeuft bei jedem List (TUI alle 2 s) zweimal git (gemessen 0.16 s fuer PWAF22 im echten Repo). Antwort cachen wie refsync.hadBefore (hadCache je Inhaltspaar). Sonst nichts: einfachere Form gesucht - die Pruefung muss in List sitzen, weil list/next/Board/Task-Spiegel alle dort lesen; LoadAnywhere ist die zweite Lesestelle (show/web/links). Ref-History statt git-History waere das bestehende Muster (Repo.Had), hilft aber bei PWAF22 nicht: dessen Ref ist weg.
 - **2026-11-30 20:38 · Berk** — critique (2. Runde): nichts mehr. Cache sitzt; ein einmal gecachtes 'nein' bleibt bis zum Neustart, wie bei refsync.hadCache - akzeptiert.
 - **2026-11-30 20:39 · Berk** — waiting: bughunt (background agent) since 21:39
+- **2026-11-30 20:43 · Berk** — bughunt: change: blocker: core/ticket/store.go:1211 (leftBehind) with List at :1094 - class: a board copy changed concurrently with the filing is treated as left behind whenever its updated-at is earlier, though its content is not in the filed copy (an earlier stamp does not mean the filed copy contains it). This is exactly the documented rename-on-one-side, modify-on-the-other merge; clock skew between machines widens it. It is hidden from list and the board with no warning, show reads only the filed copy, and the release note tells users to delete the leftover. Example: filed copy stamped 11:00 without a note, board copy stamped 10:00 with a teammate's note; ran in a temp repo: jaira list -> 'No tickets match.' exit 0, no warning; jaira show <id> | grep -c note -> 0; grep on the board file -> 1
