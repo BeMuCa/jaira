@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:30:49Z
+updated-at: 2026-11-30T20:31:10Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -47,3 +47,14 @@ claimed-at: 2026-11-30T20:26:57Z
 ## Progress
 - **2026-11-30 11:47 · Berk** — Berk 30.11. fragt: muss man den Ticket-Stand ueberhaupt committen, der Ref ist doch immer aktuell? Antwort im Chat: Zwischenstaende nein - der Ref ist die Wahrheit; gebraucht wird der Datei-Commit nur (1) als Logbook-Eintrag beim Ablegen (dauerhaftes Archiv in git), (2) damit der PR-Diff Code und Ticket zusammen zeigt, (3) auf einem Board ohne Remote/nicht geteilt. Beim Bauen pruefen, ob (2) die Lane-Commits rechtfertigt oder der Logbook-Commit allein reicht.
 - **2026-11-30 20:26 · Berk** — Berk 30.11. (2): Das eigentliche Problem ist das Board im HAUPT-Checkout - dort sieht Berk veraltete (stale) und doppelte Tickets (z.B. PWAF22 einmal auf dem Board und einmal im Logbook), weil die Dateien dem Ref hinterherhinken. Ob die Dateien in den Agenten-Worktrees passen, ist egal. DoD 2 ist der Kern: das Haupt-Board zeigt den Ref-Stand ohne pull und ohne Duplikate. Idee dazu (Berk): Worker-Worktrees zuschneiden (git sparse-checkout), .jaira/ dort gar nicht auschecken - Worker schreiben ohnehin nur auf den Ref. Im Brainstorm pruefen: braucht jaira im Worktree .jaira/lanes (Lane-Dateien liest es heute aus dem Checkout) - Fallback auf den Haupt-Checkout ueber git-common-dir? Go-Build braucht den ganzen Quellbaum, also nur .jaira/ ausnehmen, nicht Code-Ordner.
+- **2026-11-30 20:31 · Berk** — Brainstorm (DoD 1), 30.11., nachgemessen auf einem Scratch-Repo mit Worktree:
+- Was heute schon geht: ein Worker bewegt ein Ticket im Worktree, 'jaira list' im Haupt-Checkout zeigt sofort die neue Lane. Die Refs liegen im gemeinsamen .git, und Store.List legt den Ref-Stand ueber eine aeltere Datei (K6BGB0, Store.newest, Marke '[behind ref: pull it]'). Ohne Datei zeigt Syncer.Extra den Ref.
+- Was kaputt ist: die Duplikate. Reproduziert: Ticket im Haupt-Checkout gepullt (ungetrackte Kopie), im Worktree abgelegt (logbook), Branch nach master gemergt. Danach liegt es zweimal im Haupt-Checkout: tickets/ (alte Kopie) und logbook/. List warnt 'one of the two has to go' und zeigt die Karte weiter in done. Genau PWAF22: kein Ref mehr, ungetrackte Kopie status done, Logbook-Datei aus dem Merge.
+- Die Kopie kommt nicht aus den Worker-Worktrees, sondern aus dem Haupt-Checkout selbst ('jaira pull' oder ein Schreibbefehl dort, der vorher pullen muss: ErrOnRefOnly).
+- Plan fuer DoD 2 (nur Leser, schreibt keine Datei): ist die Board-Kopie nicht neuer als die abgelegte Kopie (updated-at frueher, oder gleich und gleiche Bytes), ist sie ein Rest. List laesst sie still weg, LoadAnywhere/show zeigt die abgelegte Fassung. Ist die Board-Kopie neuer, bleibt die Warnung 'only you can say which' - dann hat wirklich jemand nach dem Ablegen weitergeschrieben.
+- 'Ticket reitet mit dem Code': bleibt wie es ist. Der Logbook-Commit traegt die Datei in den PR. Lesen nur vom Ref aendert daran nichts.
+- 1K3RA8 (Schreibbefehl holt Ref selbst nach): geht NICHT darin auf, das ist die Schreibseite. Bleibt eigenes Ticket.
+- DPSFGE (git status ohne Ticket-Kopien): geht NICHT darin auf. Die Rest-Kopie bleibt als ?? liegen und kann weiter einen Merge blockieren; sie ist nur nicht mehr sichtbar auf dem Board.
+- Sparse-Checkout ohne .jaira/ fuer Worker: NICHT empfohlen. (1) jaira hat den Fallback schon: Discover (core/ticket/store.go:289) nimmt das Board des Haupt-Checkouts, wenn der Worktree kein .jaira/tickets hat (per gitwt.MainCheckout). Dann schreibt der Worker seine Ticket-Dateien IN den Haupt-Checkout - im Scratch-Test passiert. (2) Dann kann die Ticket-Datei nicht mit dem Code im Branch committet werden, und 'jaira logbook' legt sie im Haupt-Checkout ab statt im PR-Branch. Das bricht 'the ticket rides with the code' und den PR-Ablauf. (3) Es hilft dem Haupt-Board nicht: dessen Duplikate entstehen im Haupt-Checkout.
+- Ganz auf Refs schreiben (Titel/Ziel dieses Tickets) ist groesser und hat schon ein Ideen-Ticket: AMJB8G. Hier gebaut wird nur, was DoD 2 verlangt (Berks Notiz 20:26).
+- Noch offen, nicht gebaut: Ref schon weg (gelandet), aber master im Haupt-Checkout noch nicht gezogen -> die alte Kopie zeigt noch die alte Karte, ohne Duplikat. Die Warnung dafuer gibt es in 'jaira fetch' (Departed).
