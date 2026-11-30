@@ -4,7 +4,7 @@ title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, N
 status: ideas
 ready: true
 creator: berkc
-assignee: berkc
+assignee: Berk
 goal: "Eine Projektidee laeuft durch ein eigenes Board: Recherche nach Aehnlichem, optional eine Nutzen-Pruefung, und was sonst noetig ist, bevor gebaut wird."
 context: |-
   Wunsch von berkc am 30.10.2026: 'We should create a Project Idea board ... take in a Projekt idea, then we do steps like researching similar ideas, validating the usefullness of the idea (this is a lane that we can skip, its asked while creating the ticket) and other steps necessary (start an agent to brainstorm this board idea a little)'.
@@ -20,8 +20,8 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-10-30T23:45:44Z
-updated-by: berkc
+updated-at: 2026-11-30T02:39:41Z
+updated-by: Berk
 ---
 
 # Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte
