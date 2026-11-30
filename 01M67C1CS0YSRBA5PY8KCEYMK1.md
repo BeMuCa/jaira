@@ -1,7 +1,7 @@
 ---
 id: 01M67C1CS0YSRBA5PY8KCEYMK1
 title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -20,12 +20,12 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:53:45Z
+updated-at: 2026-11-30T03:53:55Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
-outcome-what: "Ships board type project-idea (core/lane/boardtypes/project-idea: ideas, sharpen, research, value, cut + built-in human + done without requires-commits). A type may carry an 'options' file; boards create copies it, LoadBoard reads it into Set.Preticked, ResolveOptions ticks it. update --lanes counts a type's own lane file as unchanged instead of 'edited here'."
-outcome-why: "Ideas need their own route to a go/no-go; the built-in done demands commits an idea never has, and jaira had no per-board default for ticket Options. Checked: unusual input (existing board exit 3, Project-Idea exit 2, unknown option names in options filtered by ResolveOptions), error paths (missing options file = none), concurrency (no new shared writes beyond CreateBoard's), permissions (options file can only tick options a lane of the board requires)."
+outcome-what: "Ships board type project-idea (core/lane/boardtypes/project-idea: ideas, sharpen, research, value, cut of its own; built-in human and signoff; done without requires-commits), each lane its own rank. A type may carry an 'options' file that pre-ticks ticket Options on its boards. update --lanes counts a type's own lane file as unchanged. The gate refuses an agent's forward move that steps over a requires-human-exit lane, on every board."
+outcome-why: "Ideas need their own route to a go/no-go that a person takes in signoff; the built-in done demands commits an idea never has; jaira had no per-board default for ticket Options; and signoff only stopped moves out of it, not past it. Checked: unusual input (existing board exit 3, Project-Idea exit 2, unknown option names filtered), error paths (missing options file = none), parking exempt from the step-over rule, permissions (options can only tick options a lane requires)."
 outcome-resolves: "CEYMK1: 'jaira boards create <name> --type project-idea' builds the idea board; value on by default and deselectable; an idea reaches done without commits"
 review-summary: "Ships a second board type, project-idea, as a folder under core/lane/boardtypes/project-idea: five lanes of its own (ideas, sharpen, research, value, cut, English prompts), the built-in human lane untouched, and its own done.md, which is the built-in done with only requires-commits dropped, so an idea reaches done without commits on that board only (the default board's done still refuses without commits - checked on a scratch board). value carries requires-option: value; a new optional 'options' file in a type folder is copied by 'boards create' onto the board, LoadBoard reads it into Set.Preticked, and ResolveOptions ticks those options on every new ticket of that board (CLI create and TUI), filtered to options a lane of the board requires - so value starts on and 'jaira dod <id> --option value --todo' turns it off. 'jaira update --lanes' now counts a named board's lane that is byte-equal to a shipped type's file as unchanged (isTypeLane), while a hand-edited copy is still reported 'skipped (edited here)'. Full review at cc497726e, the merged Y2C9QN commit not judged."
 review-gaps: |-
