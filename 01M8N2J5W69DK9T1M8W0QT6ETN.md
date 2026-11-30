@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:37:05Z
+updated-at: 2026-11-30T02:37:08Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
@@ -92,3 +92,4 @@ review-check: |-
 - **2026-11-30 02:36 · Berk** — fix round 30.11.: rm resolves each name with LoadAnywhere itself (not resolveRef, which folds every error into no_such_ticket). NotFound/Ambiguous -> matched against the milestone's lines; any other read error -> refused exit 3 unreadable_ticket. A name whose ticket exists but is no line here is tried as a line handle first (DoD 4); if no line matches it stays 'Nothing to do' as before. A matched line is reported missing only if ticketGone: LoadAnywhere NotFound AND no file in .jaira/tickets whose name starts with the id - needed because idIndex skips a file whose frontmatter does not parse, so a header-broken file looks NotFound. Chose refusal (exit 3) over 'remove anyway with the error text': the line still points at a real file. Exit 3 not 1: nothing written, same as the other rm refusals.
 - **2026-11-30 02:36 · Berk** — critique (round after give-back, read the delta since baffe2652): one finding - memberNamed's comment is stale (names resolveRef, misses the shared-handle case). Let stand: the file-name scan in ticketGone (needed: idIndex skips header-broken files, so LoadAnywhere says NotFound); ErrAmbiguous treated like NotFound for rm (memberNamed narrows it to the milestone's lines); the 'declares no ticket id' branch (reachable by a hand edit that drops the id).
 - **2026-11-30 02:36 · Berk** — critique finding fixed: memberNamed comment rewritten.
+- **2026-11-30 02:37 · Berk** — critique pass 2: the one finding (memberNamed comment) is addressed in 2a8436498; nothing else read, none.
