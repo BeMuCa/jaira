@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:47:31Z
+updated-at: 2026-11-30T03:47:33Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -38,6 +38,16 @@ review-gaps: |-
   note: elsewhere: "jaira lanes show <id>" has no --board ("unknown flag: --board"), so a named board's lane cannot be shown - new ticket
 test-verdict: "pass: go build ./..., go vet core/lane internal/cli, targeted go test core/lane (Board|Refresh|Option|Default|Shipped), internal/cli (Board|Option|Update|Lanes), internal/tui (Option|Create|DefaultBoard), core/shipped - all ok, no -race (house rule: suite before PR). DoD 2-5 verified on the tree: TestProjectIdeaType, TestProjectIdeaRunsToDoneWithoutCommits. Scratch board (HOME/JAIRA_HOME under bin-ceymk1, no remote): boards create --type project-idea, two tickets walked ideas->sharpen->research->[value]->cut->human->done with value on and unticked, git log = 1 commit (init) - both reached done; no lane warning; update --lanes: 0 updated, 12 unchanged, 0 skipped; existing board exit 3; --type Project-Idea exit 2; board name Other2 exit 2. Left for a person: the TUI new-ticket dialog on a project-idea board (value pre-ticked) not tried by hand; no hunt-verdict (no hunter started, per teamlead brief)."
 hunt-verdict: "pass: bughunt done at cc497726e, 0 change blockers, 1 change edge (cut/human share precedence 40, note), 2 pre-existing (notes for the person)"
+review-verdict: "accept: every definition-of-done item holds (tests TestProjectIdeaType and TestProjectIdeaRunsToDoneWithoutCommits pass, scratch-board walk confirms); one fix-now edge (cut/human precedence tie) goes back once"
+review-round: 1
+review-verdict-gaps: |-
+  note: edge: fix-now: core/lane/boardtypes/project-idea/cut.md:5 - cut and human both have precedence 40 (merge rank); core/merge/merge.go:351 keeps ours on a tie, so a merge of research->cut against research->cut->human keeps cut and loses the move to human. Fix: cut precedence 35; extend TestProjectIdeaType to assert every lane of the type has a distinct precedence (the class, not just this pair)
+  note: edge: on a project-idea board nothing but the cut prompt stops an agent in human - verified: cut -> done with outcome and ticked DoD succeeds without a person, although the type says "a person decides". The 31.10. answer (reuse human and done as they are) rules out gating human; an option for the person is order ideas..cut, human, signoff, done (built-in signoff, requires-human-exit, unchanged) - a design choice, so not fix-now
+  note: edge: a typo in .jaira/boards/<name>/lanes/options (e.g. "valeu") is dropped silently by ResolveOptions and no command warns - jaira lanes --board / validate could name an option no lane requires, as Validate does for the per-user default board
+  note: limit: isTypeLane (core/lane/boardtypes.go:184) compares with the current type file only; once a release changes a type lane, boards made from the old version read as "edited here" (worker's critique note d)
+  note: limit: the options file acts only on tickets created on the board; a ticket moved onto it with "jaira set <id> board=" keeps its Options
+  note: elsewhere: core/validate/validate.go:342 says "cannot leave the backlog yet" for a ticket on a board without a backlog lane (ran: jaira validate on a project-idea board) - board types (Y2C9QN) or new ticket
+  note: elsewhere: "jaira lanes show <id>" has no --board ("unknown flag: --board"), so a named board's lane cannot be shown - new ticket
 ---
 
 # Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte
