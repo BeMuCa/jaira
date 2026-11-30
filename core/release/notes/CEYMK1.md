@@ -1,0 +1,2 @@
+- Put a project idea on a board of its own with `jaira boards create <name> --type project-idea --description "..."`: it runs ideas → sharpen → research → value → cut → human → done, research also searches your own logbooks and repositories, and an idea reaches done without any commits.
+- Untick the value check on an idea you do not want checked with `jaira dod <id> --option value --todo`; on a project-idea board every new ticket starts with it ticked, and deleting `.jaira/boards/<name>/lanes/options` switches that off for the whole board.

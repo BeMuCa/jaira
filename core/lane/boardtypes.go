@@ -18,6 +18,8 @@ import (
 //	description  one line saying what the type is for; 'jaira boards types' prints it
 //	order        the board's lane ids, one per line, in column order
 //	<id>.md      a lane of the type's own, optional
+//	options      ticket Options a new ticket on the board starts ticked, one
+//	             per line, optional; copied onto the board as it is
 //
 // An id in order with no file of the type's own is the built-in lane of that
 // id, so a type that only rearranges the shipped lanes ships no lane file,
@@ -168,5 +170,23 @@ func CreateBoard(root, name, typ, description string) (string, []string, error) 
 	if err := os.WriteFile(filepath.Join(dir, descriptionFileName), []byte(strings.TrimSpace(description)+"\n"), 0o644); err != nil {
 		return "", nil, err
 	}
+	if opts, err := fs.ReadFile(boardTypesFS, path.Join(boardTypesDir, typ, optionsFileName)); err == nil {
+		if err := os.WriteFile(filepath.Join(dir, optionsFileName), opts, 0o644); err != nil {
+			return "", nil, err
+		}
+	}
 	return dir, ids, nil
+}
+
+// isTypeLane reports whether raw is, byte for byte, the lane file id of a
+// shipped board type: a lane 'jaira boards create' wrote, not one a person
+// edited.
+func isTypeLane(id string, raw []byte) bool {
+	files, _ := fs.Glob(boardTypesFS, path.Join(boardTypesDir, "*", id+".md"))
+	for _, f := range files {
+		if b, err := fs.ReadFile(boardTypesFS, f); err == nil && string(b) == string(raw) {
+			return true
+		}
+	}
+	return false
 }

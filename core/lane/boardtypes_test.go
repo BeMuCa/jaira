@@ -101,3 +101,69 @@ func TestCreateBoardRefusesTodaysBoardAndUnknownTypes(t *testing.T) {
 		t.Errorf("a refused create left a board behind: %v", Boards(root))
 	}
 }
+
+// The project-idea type builds the board its ticket names, reuses the
+// built-in human lane as it ships, and takes done as the built-in lane with
+// only requires-commits dropped: an idea carries no commits. value is the
+// one step a ticket can opt out of, and a new ticket starts with it on.
+func TestProjectIdeaType(t *testing.T) {
+	root := newBoardRoot(t)
+	_, ids, err := CreateBoard(root, "ideas", "project-idea", "Ideas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"ideas", "sharpen", "research", "value", "cut", "human", "done"}; !slices.Equal(ids, want) {
+		t.Fatalf("lanes = %v, want %v", ids, want)
+	}
+	set, err := LoadBoard(root, "ideas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(set.Warnings) != 0 {
+		t.Errorf("a fresh project-idea board warns: %v", set.Warnings)
+	}
+
+	builtins, err := Builtins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shipped := indexByID(builtins)
+	humanFile, _ := os.ReadFile(filepath.Join(root, ".jaira", "boards", "ideas", "lanes", "human.md"))
+	if want, _ := Bytes(shipped["human"]); string(humanFile) != string(want) {
+		t.Error("human is not the built-in lane as it ships")
+	}
+	done, _ := set.Get("done")
+	b := shipped["done"]
+	if done.RequiresCommits || !done.Terminal || done.RequiresOutcome != b.RequiresOutcome ||
+		done.RequiresNonModelSignal != b.RequiresNonModelSignal || done.Name != b.Name {
+		t.Errorf("done = %+v; want the built-in done without requires-commits", done)
+	}
+	for _, l := range set.Lanes {
+		if l.ID != "done" && l.Terminal {
+			t.Errorf("a second terminal lane: %s", l.ID)
+		}
+	}
+
+	if v, _ := set.Get("value"); v.RequiresOption != "value" {
+		t.Errorf("value requires-option = %q, want value", v.RequiresOption)
+	}
+	opts := ResolveOptions(set, &DefaultBoard{})
+	if len(opts) != 1 || opts[0].Name != "value" || !opts[0].Ticked {
+		t.Errorf("a new ticket's options = %+v, want value ticked", opts)
+	}
+
+	// 'jaira update --lanes' leaves the type's done alone and calls it
+	// jaira's, not an edit of somebody's.
+	rs, err := RefreshShipped(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rs {
+		if r.Board == "ideas" && r.Action != RefreshUnchanged {
+			t.Errorf("refresh %s on the ideas board: %s, want %s", r.ID, r.Action, RefreshUnchanged)
+		}
+	}
+	if after, _ := os.ReadFile(done.Source); !isTypeLane("done", after) {
+		t.Error("refresh rewrote the type's done lane")
+	}
+}

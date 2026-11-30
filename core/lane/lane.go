@@ -206,6 +206,9 @@ type Set struct {
 	// is not installed, for instance) so the caller can surface them without
 	// failing to draw a board.
 	Warnings []string
+	// Preticked names the ticket Options a new ticket on this board starts
+	// ticked, from the board's options file; see ResolveOptions.
+	Preticked []string
 }
 
 // Get returns a lane by ID.

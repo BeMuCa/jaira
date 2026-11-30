@@ -349,3 +349,61 @@ func TestBoardsCreate(t *testing.T) {
 		t.Errorf("boards types: %v, want code with a description", types)
 	}
 }
+
+// An idea runs through a project-idea board into done without a single
+// commit — with the value check, which a new ticket starts with, and without
+// it once unticked.
+func TestProjectIdeaRunsToDoneWithoutCommits(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	dir := t.TempDir()
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, dir, "boards", "types"); err != nil || !strings.Contains(out, "project-idea") {
+		t.Fatalf("boards types: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, dir, "boards", "create", "ideas", "--type", "project-idea", "--description", "Ideas"); err != nil {
+		t.Fatalf("boards create: %v\n%s", err, out)
+	}
+	for _, value := range []bool{true, false} {
+		v := jsonCLI(t, dir, "create", "an idea", "--board", "ideas", "--context", "c")
+		h := v["handle"].(string)
+		if v["status"] != "ideas" {
+			t.Fatalf("created in %v, want ideas", v["status"])
+		}
+		step := func(args ...string) {
+			t.Helper()
+			if out, err := runCLI(t, dir, args...); err != nil {
+				t.Fatalf("value=%v: %v: %v\n%s", value, args, err, out)
+			}
+		}
+		if !value {
+			step("dod", h, "--option", "value", "--todo")
+		}
+		step("move", h, "--to", "sharpen")
+		step("set", h, "goal=g")
+		step("dod", h, "1", "--text", "checked: a")
+		step("move", h, "--to", "research")
+		step("set", h, "prior-art=none")
+		want := map[bool]string{true: "value", false: "cut"}[value]
+		if got := jsonCLI(t, dir, "show", h)["next_lane"]; got != want {
+			t.Fatalf("value=%v: next after research = %v, want %s", value, got, want)
+		}
+		if value {
+			step("move", h, "--to", "value")
+			step("set", h, "value-verdict=weak")
+		}
+		step("move", h, "--to", "cut")
+		step("dod", h, "1", "--done", "--proof", "held")
+		step("move", h, "--to", "human", "--what", "no-go", "--why", "exists", "--resolves", "a", "--question", "go?")
+		step("set", h, "question=")
+		step("move", h, "--to", "done")
+		if sh := jsonCLI(t, dir, "show", h); sh["status"] != "done" {
+			t.Errorf("value=%v: status %v, want done", value, sh["status"])
+		}
+	}
+}

@@ -101,7 +101,9 @@ func LoadBoard(root, name string) (*Set, error) {
 	}
 	lanes, warnings := readLaneDir(dir, nil, indexByID(builtins))
 	orderIDs, _ := readIDList(filepath.Join(dir, orderFileName))
-	return assemble(lanes, orderIDs, warnings), nil
+	set := assemble(lanes, orderIDs, warnings)
+	set.Preticked, _ = readIDList(filepath.Join(dir, optionsFileName))
+	return set, nil
 }
 
 // BoardOf is the board t runs on, "" for today's — however its board: line
@@ -124,6 +126,12 @@ func hasLaneFiles(dir string) bool {
 // teamlead reads to put a ticket on the board its subject belongs to. Plain
 // text for the same reason order is: a "*.md" file there would be a lane.
 const descriptionFileName = "description"
+
+// optionsFileName names, one per line beside the order file of a named
+// board, the ticket Options a new ticket on that board starts ticked — what a
+// board type such as project-idea switches on by default. Plain text for the
+// same reason order is.
+const optionsFileName = "options"
 
 // builtinDescription is what a board set up from the built-in lanes is for.
 const builtinDescription = "Changes to this repository's code: features, fixes, refactors, tests and docs."

@@ -88,6 +88,11 @@ func RefreshShipped(root string, dryRun bool) ([]Refreshed, error) {
 					return out, fmt.Errorf("lane %s: %w", l.ID, err)
 				}
 			}
+		case bl.board != "" && isTypeLane(l.ID, have):
+			// A board type's own version of a shipped lane — project-idea's
+			// done, which asks for no commits — is jaira's, not a person's
+			// edit, and the shipped lane must not replace it.
+			r.Action = RefreshUnchanged
 		default:
 			r.Action = RefreshSkipped
 		}

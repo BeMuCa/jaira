@@ -183,12 +183,13 @@ func Validate(board *DefaultBoard, set *Set) []string {
 
 // ResolveOptions turns a default board's option choices into the ticked/
 // unticked list a new ticket's Options checklist needs, against the options
-// this set's installed lanes actually declare. An option the board names
-// that no lane requires is silently dropped here — 'jaira lanes' reporting
-// that typo is Validate's job, not this function's.
+// this set's installed lanes actually declare. The set's own Preticked —
+// the board's options file — ticks too. An option either names that no lane
+// requires is silently dropped here — 'jaira lanes' reporting that typo is
+// Validate's job, not this function's.
 func ResolveOptions(set *Set, board *DefaultBoard) []ticket.BodyOption {
-	ticked := make(map[string]bool, len(board.Options))
-	for _, o := range board.Options {
+	ticked := make(map[string]bool, len(board.Options)+len(set.Preticked))
+	for _, o := range append(append([]string{}, board.Options...), set.Preticked...) {
 		ticked[o] = true
 	}
 	names := set.Options()
