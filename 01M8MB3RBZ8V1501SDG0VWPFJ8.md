@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T19:04:35Z
-updated-at: 2026-11-29T23:46:14Z
+updated-at: 2026-11-30T23:12:18Z
 updated-by: Berk
 ---
 
@@ -47,3 +47,4 @@ updated-by: Berk
 
 ## Progress
 - **2026-11-29 23:46 · Berk** — Ideen berkc 30.11: (1) Nach jedem Einsatz einer Lektion bewertet der Agent in einer Zeile, ob sie geholfen hat (hilfreich/neutral/falsch); aus den Bewertungen folgt laufend: behalten, ueberarbeiten, entfernen. (2) Bei jedem jaira-Update werden die Lektionen gegen die neue Version geprueft: eine Lektion, die das Update selbst schon loest oder die einem neuen Lane-Prompt widerspricht, wird markiert - damit wir nicht 'verbessern', was eine Lektion schon behoben hat, und keine doppelten Regeln entstehen.
+- **2026-11-30 23:12 · Berk** — berkc 01.12: Keine Selbstbewertung des Modells. Eine Lektion wird am Ergebnis gemessen: (a) verschwindet das Problem, fuer das sie geschrieben wurde (weniger Rueckgaben aus critique/testing/signoff zum selben Thema), (b) sinken Tokens pro Lane (braucht E27ZQC), (c) steigt die Qualitaet (weniger Funde in review/bughunt). Messen per lane-eval: dasselbe alte Ticket mit und ohne Lektionen, Kosten (Tokens fuer das Einspeisen) gegen Ersparnis.
