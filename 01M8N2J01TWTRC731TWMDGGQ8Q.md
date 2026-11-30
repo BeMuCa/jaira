@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T02:01:41Z
+updated-at: 2026-11-30T02:01:44Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
@@ -28,6 +28,7 @@ outcome-resolves: "z on a German keyboard draws empty lanes thin and a second z 
 review-summary: none
 review-gaps: "removed the Greek row from TestCmdKeyReadsALatinLetterAsTyped (TestCmdKeyPrefersTheTerminalsOwnBaseCode already covers it); nothing dead: usPosition still serves Cyrillic letters and the '.' entry; no duplicate of the Latin check elsewhere"
 test-verdict: "pass: go build ./... and go vet ./internal/tui green; go test -race ./internal/tui -run 'TestCmdKey|TestQwertzZThins|Cyrillic|TestZ|Lane|Thin|Layout' ok (full suite not run, brief: targeted only); DoD 1-4 verified (tests run, note present, release note line 1); DoD 5 left for the person; binary in tmux on a copy of the jAIra board: ESC[122::121u (QWERTZ Z) thins and widens again, ESC[1103::122u (Cyrillic я) still thins, ESC[121::122u (QWERTZ Y) no longer toggles; no failure path or writer exists in this change (key decoding only)"
+hunt-verdict: "pass: bughunt done at 5567f1207, 1 change edge (fullwidth Latin, not a blocker, note), 0 pre-existing; hunt run by the worker itself, not a fresh agent"
 ---
 
 # z macht leere Lanes nicht schmal, obwohl das Board leere Lanes hat
