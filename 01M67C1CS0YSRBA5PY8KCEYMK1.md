@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:53:37Z
+updated-at: 2026-11-30T03:53:40Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -75,7 +75,7 @@ back-count: 1
 - [x] Die Lane value ist abwaehlbar (requires-option) und auf einem neuen Board dieses Typs standardmaessig an; Test
   proof: project-idea/value.md requires-option: value; project-idea/options + core/lane/boards.go:105 + ResolveOptions (core/lane/defaultboard.go); TestProjectIdeaType, TestProjectIdeaRunsToSignoffWithoutCommits (value on and off)
 - [x] Ein Ticket ohne Commits erreicht auf diesem Board die terminale Lane; done und human sind die vorhandenen Lanes, keine neue gleicher Art; Test
-  proof: project-idea/done.md = built-in done minus requires-commits, human = built-in file; TestProjectIdeaRunsToDoneWithoutCommits; TestProjectIdeaType asserts human byte-equal and one terminal lane
+  proof: project-idea/done.md = built-in done minus requires-commits; human and signoff are the built-in files (byte-equal, TestProjectIdeaType); a person's signoff->done without commits passes the gate: TestAgentCannotStepOverAHumanExitLane (core/gate/humanexit_test.go:62)
 - [x] Prompts englisch; research sucht auch in .jaira/logbook und den eigenen Repos; Release-Note
   proof: core/lane/boardtypes/project-idea/research.md ('.jaira/logbook/', 'jaira projects'); core/release/notes/CEYMK1.md
 - [ ] An agent cannot move an idea into done: it passes signoff, which only a person leaves forward; Test (decision teamlead 2026-11-30)
