@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:21:29Z
+updated-at: 2026-11-30T03:21:32Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -111,3 +111,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:19 · Berk** — decision (teamlead 2026-11-30): three returns on one rule (what handover text may carry). The rule is closed at the one place every reader passes through, Handovers(), not per writer: what a reader gets is one line without control or format characters, whoever wrote the note. Loop goes on for this one fix.
 - **2026-11-30 03:20 · Berk** — round 4 (worker-ya7kw7): the cleanup is one function, ticket.oneLine (core/ticket/handover.go), called by Handovers() on the text AND the author for every reader - so a hand-typed note is cleaned like a written one. Now also drops Unicode format characters (category Cf: U+202E, U+200B ...). Write side kept: HandoverText calls the same oneLine, costs nothing, and keeps the file itself free of a forged note heading or '## ' line. Checked other note-derived strings printed beside the text: From is [0-9A-Za-z]+ by the regex, At is a parsed time - neither can carry such characters.
 - **2026-11-30 03:21 · Berk** — critique round 5 (after the third hunt's send-back): read only 68c1327e6 against the teamlead decision. Closed: oneLine is the one definition, Handovers applies it to text and author for every reader, HandoverText uses the same. No new finding.
+- **2026-11-30 03:21 · Berk** — testing round 4 (worker-ya7kw7): pass, see test-verdict. hunt-verdict untouched; it names the hunt at 71f3c2acf, so 68c1327e6 is not hunted.
