@@ -26,7 +26,7 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:39:59Z
+updated-at: 2026-11-30T02:40:07Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
@@ -80,3 +80,4 @@ back-count: 1
 - **2026-11-23 23:01 · BeMuCa** — critique: agents above 1 is only refused where output-produces names outcome-what or plan. optimize (core/lane/builtin/26-optimize.md) produces review-gaps and edits code ('Make the changes. This lane edits'), so the rule lets agents: N through on it. review and critique produce review-gaps/review-summary and only read, so output-produces cannot tell optimize apart from them. Left alone: the choice is a person's (see question). Everything else in the diff read and found sound: parser, equality, show JSON and text, lanes show, shipped manifest only appended.
 - **2026-11-23 23:01 · BeMuCa** — Teamlead zur offenen Frage: die Luecke ist echt (optimize liefert review-gaps und aendert trotzdem Code). Empfehlung (a) - im Schluessel-Text und in beiden Skills steht, dass agents > 1 nur fuer Lanes gilt, die keinen Code aendern; kein neuer Schluessel 'writes', solange nur optimize betroffen ist. Entscheidung liegt bei Berk.
 - **2026-11-30 02:32 · Berk** — Antwort Berk 30.11.2026 (woertlich): 'Koennte man nicht sagen dass bei nicht lesenden Lanes multiple agenten genutzt werden koennen, nur dass sie dann in loop einzeln laufen, erst agent 1 dann 2 dann 3.. Der User muss selber aufpassen ob es sinn macht.' Also: agents: N ist auf jeder Lane erlaubt (keine Sperre wie b/c). Auf einer Lane, die Code aendert, laufen die N Agenten nacheinander statt parallel; ob das Sinn ergibt, entscheidet die Person.
+- **2026-11-30 02:40 · BeMuCa** — decision for DoD 6 (worker 30.11.): jaira cannot tell whether a lane changes code (optimize produces only review-gaps), so it does not guess. Every place that names agents above 1 - show --for-lane text, lanes show text, both role skills, README, template - states both rules side by side: a lane that changes code runs the N agents one after another (1, then 2, then 3), each on the previous one's result; a lane that only reads runs them in parallel and unites the findings. The JSON keeps only agents: N (no new field) - the skills tell the agent how to read it. Also: the load refusal on outcome-what/plan lanes is removed (Berk: allowed on every lane); DoD 2 is marked superseded, not reworded, so his original criterion stays readable.
