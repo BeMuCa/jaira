@@ -22,8 +22,10 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:04:02Z
+updated-at: 2026-11-30T21:04:08Z
 updated-by: Berk
+claimed-by: 8pcty6-worker
+claimed-at: 2026-11-30T21:04:08Z
 ---
 
 # Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane
