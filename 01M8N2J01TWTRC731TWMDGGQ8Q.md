@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T02:01:51Z
+updated-at: 2026-11-30T02:01:52Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
@@ -60,3 +60,4 @@ hunt-verdict: "pass: bughunt done at 5567f1207, 1 change edge (fullwidth Latin, 
 - **2026-11-30 02:00 · Berk** — critique: nichts. Die Aenderung sitzt in der einen Funktion, durch die alle Tastenpfade laufen (cmdKey: model.go, layer.go, edit.go, home.go); kein zweiter Weg zu BaseCode im Code. Latin statt ASCII bleibt: haelt é/ö von Ziffer-/Satzzeichen-Kommandos fern.
 - **2026-11-30 02:01 · Berk** — bughunt: change: internal/tui/keylayout.go:106 - class: unicode.Latin also covers the fullwidth forms (U+FF21-FF5A); example: a Japanese IME in fullwidth mode types ｊ, which a Kitty terminal reports with BaseCode j - before this change that moved the cursor, now it is no command; not a blocker (fullwidth input already did nothing on terminals without BaseCode); fix if wanted: test typed <= unicode.MaxLatin1 or exclude unicode.Is(unicode.Latin) && width==2; ran: reasoning over unicode tables, not executed
 - **2026-11-30 02:01 · Berk** — bughunt: done at 5567f1207 - 1 finding (1 change, 0 pre-existing) in 1 module (internal/tui/keylayout.go, callers model.go/layer.go/edit.go/home.go read), first hunt, run by the worker itself after its passes (brief forbade subagents), so not a reader without the ticket; concurrency n/a (pure function), error paths n/a, input: shift/caps, Latin-1 letters, Cyrillic, punctuation checked, permissions n/a
+- **2026-11-30 02:01 · Berk** — report: Latin letters are the command as typed (keylayout.go:106), QWERTZ z/y no longer swapped | review, not run (brief: stop at review) | review lane needs a fresh agent; DoD 5 for Berk on his keyboard
