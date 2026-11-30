@@ -146,10 +146,11 @@ type Lane struct {
 	// so a person's send-back, or one from another lane, starts it again.
 	MaxRounds int
 
-	// Agents is how many agents run this lane's prompt at once, from agents: N.
-	// 1 when the key is absent. jaira starts no agents; the role skills read
-	// the number. Above 1 only on a lane that writes neither outcome-what nor
-	// plan, because N agents in one worktree would collide.
+	// Agents is how many agents run this lane's prompt, from agents: N. 1 when
+	// the key is absent. jaira starts no agents; the role skills read the
+	// number: on a lane that changes code they run one after another, each on
+	// the previous one's result, on a lane that only reads in parallel. jaira
+	// cannot tell the two apart, so it allows the key on every lane.
 	Agents int
 
 	// VerdictAccept and VerdictSendBack are the words review-verdict starts
@@ -441,9 +442,6 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 		n, err := strconv.Atoi(a)
 		if err != nil || n < 1 || n > 9 {
 			return nil, fmt.Errorf("lane %s: agents must be a whole number from 1 to 9, got %q", source, a)
-		}
-		if n > 1 && (slices.Contains(l.OutputProduces, ticket.FieldOutcomeWhat) || slices.Contains(l.OutputProduces, "plan")) {
-			return nil, fmt.Errorf("lane %s: agents above 1 is refused where output-produces names %s or plan — several agents in one worktree would write the same ticket", source, ticket.FieldOutcomeWhat)
 		}
 		l.Agents = n
 	}

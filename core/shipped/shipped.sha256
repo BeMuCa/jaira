@@ -1128,3 +1128,5 @@ ff3723b545abc2ca383efd8ea3ee8164f094912881a5051b732580015cb4c65e  core/role/jair
 d28b393b5e8d41a4e6b23814b179202bcad0c1e60086b37303e02f004ccb0c2d  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 56850635472c6098bbe02b5060c85f7bfa0f4a3e83cbf56b39d442f18fe705e6  core/role/builtin/jaira-role-lane/SKILL.md
 7d8f62dd36a593aff55d52283bec970e516eeecbcd52baf641fb277a6e9b840d  core/role/builtin/jaira-worker/SKILL.md
+1005e4d14f8a503775701836972b4cc9773b1117cf24907d5c7bbf8dfe40b81f  core/role/builtin/jaira-worker/SKILL.md
+82af6736d1e568cfb97b49dcd7801c3460e63b3520d9c0e2e6074d557861ed21  core/role/builtin/jaira-role-lane/SKILL.md

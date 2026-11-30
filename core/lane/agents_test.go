@@ -51,22 +51,19 @@ func TestParseAgents(t *testing.T) {
 	}
 }
 
-// Several agents on one lane are refused where the lane writes the ticket's
-// outcome or its plan: N agents in one worktree would collide.
-func TestParseAgentsRefusedOnWritingLane(t *testing.T) {
-	for _, produces := range []string{"[outcome-what, outcome-why, outcome-resolves]", "[plan]", "[review-summary, plan]"} {
-		src := "---\nid: writer\nname: Writer\nagents: 2\noutput-produces: " + produces + "\n---\n"
-		_, err := Parse([]byte(src), "writer.md")
-		if err == nil {
-			t.Errorf("output-produces %s: agents 2 accepted", produces)
+// agents above 1 loads on every lane, a lane that writes the ticket's outcome
+// or its plan included: there the agents run one after another, which the
+// role skills say, and jaira has nothing to refuse.
+func TestParseAgentsOnEveryLane(t *testing.T) {
+	for _, produces := range []string{"[outcome-what, outcome-why, outcome-resolves]", "[plan]", "[review-summary, review-gaps]"} {
+		src := "---\nid: lane\nname: Lane\nagents: 3\noutput-produces: " + produces + "\n---\n"
+		l, err := Parse([]byte(src), "lane.md")
+		if err != nil {
+			t.Errorf("output-produces %s: agents 3 refused: %v", produces, err)
 			continue
 		}
-		if !strings.Contains(err.Error(), "agents") || !strings.Contains(err.Error(), "writer.md") {
-			t.Errorf("output-produces %s: error does not name file and key: %v", produces, err)
+		if l.Agents != 3 {
+			t.Errorf("output-produces %s: Agents = %d, want 3", produces, l.Agents)
 		}
-	}
-	src := "---\nid: reader\nname: Reader\nagents: 5\noutput-produces: [review-summary, review-gaps]\n---\n"
-	if _, err := Parse([]byte(src), "reader.md"); err != nil {
-		t.Errorf("read-only lane with agents 5 refused: %v", err)
 	}
 }

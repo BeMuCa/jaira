@@ -1541,7 +1541,7 @@ func newLanesShowCmd() *cobra.Command {
 			fmt.Fprintf(w, "Merge rank:  %d\n", l.Precedence)
 			fmt.Fprintf(w, "Tier:        %s\n", dash(l.ModelTier))
 			if l.Agents > 1 {
-				fmt.Fprintf(w, "Agents:      %d in parallel, unite their findings into one result\n", l.Agents)
+				fmt.Fprintf(w, "Agents:      %d — one after another on a lane that changes code, each on the previous one's result; in parallel on a lane that only reads, findings united into one result\n", l.Agents)
 			}
 			if l.ContextImplied {
 				fmt.Fprintf(w, "Context:     fresh — %s\n", impliedContextNote)

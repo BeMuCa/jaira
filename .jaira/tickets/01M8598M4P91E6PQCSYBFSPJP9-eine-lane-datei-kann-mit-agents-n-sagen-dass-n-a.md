@@ -1,10 +1,10 @@
 ---
 id: 01M8598M4P91E6PQCSYBFSPJP9
 title: "Eine Lane-Datei kann mit agents: N sagen, dass N Agenten die Lane laufen; show --for-lane reicht es weiter"
-status: in-progress
+status: critique
 ready: true
 creator: BeMuCa
-assignee: BeMuCa
+assignee: Berk
 goal: "Eine lesende Lane laesst sich in ihrer Lane-Datei mit agents: N besetzen; jaira prueft den Wert, reicht ihn an den Agenten weiter, und die Rollen-Skills sagen, wie N Ergebnisse zu einem werden."
 context: |-
   Heute laeuft jede Lane mit genau einem Agenten; es gibt keinen Schluessel dafuer (ATDG74, Idee von Berk: 5x Haiku in critique).
@@ -23,12 +23,22 @@ tags:
 blocked-by: []
 related: []
 follows: 01M67K72RDJY2N2R2KQGATDG74
-commits: []
+commits:
+  - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-23T23:00:23Z
+updated-at: 2026-11-30T02:42:37Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
-claimed-at: 2026-11-23T22:56:02Z
+claimed-at: 2026-11-30T02:39:14Z
+outcome-what: "agents: N (1..9, default 1) is read from lane files on every lane and carried in show --for-lane and lanes show; above 1 the text output, both role skills, README and the lane template say: a lane that changes code runs the N agents one after another (1, then 2, then 3), each on the previous one's result; a lane that only reads runs them in parallel and unites the findings into one result and one verdict. The load refusal on outcome-what/plan lanes is gone."
+outcome-why: "Berk's answer 30.11.: allowed on every lane, sequential where the lane changes code, the person judges whether it makes sense; jaira cannot tell whether a lane writes (optimize produces only review-gaps), so it states both rules instead of guessing."
+outcome-resolves: "DoD 1, 3-6 met, DoD 2 superseded by Berk's answer; TestParseAgents, TestParseAgentsOnEveryLane, TestShowForLaneCarriesAgents, TestLanesShowCarriesAgents; shipped.sha256 two lines appended"
+review-summary: "core/lane/lane.go agents refusal checks output-produces for outcome-what or plan only; core/lane/builtin/26-optimize.md has output-produces [review-gaps] but says 'Make the changes. This lane edits', so agents: 3 on a copied optimize lane passes the load and three agents edit one worktree. The ticket's rule (read-only lanes only) is not enforced for it. Needs a person's choice, see the question."
+question: ""
+round: 2
+back-from: human
+back-by: person
+back-count: 1
 ---
 
 # Eine Lane-Datei kann mit agents: N sagen, dass N Agenten die Lane laufen; show --for-lane reicht es weiter
@@ -37,14 +47,16 @@ claimed-at: 2026-11-23T22:56:02Z
 
 - [x] agents: N in einer Lane-Datei wird gelesen; 0, negative Werte, mehr als 9 und Nicht-Zahlen werden beim Laden mit einer Meldung abgelehnt, die Datei und Schluessel nennt; Test in core/lane
   proof: core/lane/agents_test.go TestParseAgents; core/lane/lane.go Agents parser
-- [x] agents > 1 auf einer Lane, die outcome-what oder plan liefert, wird beim Laden abgelehnt; Test
-  proof: core/lane/agents_test.go TestParseAgentsRefusedOnWritingLane; core/lane/lane.go refusal
+- [-] agents > 1 auf einer Lane, die outcome-what oder plan liefert, wird beim Laden abgelehnt; Test
+  proof: Berk 30.11.: agents: N allowed on every lane; refusal removed from core/lane/lane.go, TestParseAgentsOnEveryLane loads agents 3 on outcome-what and plan lanes
 - [x] jaira show <id> --for-lane <lane> --json traegt agents (1 ohne Schluessel); die Textausgabe und jaira lanes show nennen es nur, wenn es groesser als 1 ist; Test in internal/cli
   proof: internal/cli/agents_test.go TestShowForLaneCarriesAgents, TestLanesShowCarriesAgents; internal/cli/flow.go, tickets.go
 - [x] jaira-worker und jaira-role-lane sagen, was bei agents > 1 zu tun ist: N Agenten, Speicherregel, Befunde vereinigen und am Code pruefen, ein Verdict
-  proof: core/role/builtin/jaira-worker/SKILL.md 'A lane that runs several agents'; core/role/builtin/jaira-role-lane/SKILL.md 'A lane with several agents'
+  proof: core/role/builtin/jaira-worker/SKILL.md 'A lane that runs several agents'; core/role/builtin/jaira-role-lane/SKILL.md 'A lane with several agents' (reading lanes: free -h, max 4, unite findings, one verdict)
 - [x] docs und Release-Notiz in core/release/notes/<ID>.md
   proof: README.md 'A lane can run several agents'; core/release/notes/FSPJP9.md; core/lane/template.go
+- [x] Auf einer Lane, die Code aendert, sagen show --for-lane und die Rollen-Skills: die N Agenten laufen nacheinander (1, dann 2, dann 3), jeder auf dem Stand des vorigen; lesende Lanes weiter parallel
+  proof: internal/cli/flow.go showForLane text line + internal/cli/tickets.go lanes show (TestShowForLaneCarriesAgents, TestLanesShowCarriesAgents check 'one after another' and 'in parallel'); core/role/builtin/jaira-worker/SKILL.md 'A lane that runs several agents', jaira-role-lane/SKILL.md 'A lane with several agents'
 
 ## Options
 
@@ -66,3 +78,7 @@ claimed-at: 2026-11-23T22:56:02Z
 
 ## Progress
 - **2026-11-23 22:57 · BeMuCa** — pre-process: agents has no runtime effect in jaira; facts.go left alone because the board note never shows lane agents. Default 1 is set in the parser so show prints 1 for an absent key. Lanes that write (outcome-what, plan) reject agents>1 at load, because N agents in one worktree collide.
+- **2026-11-23 23:01 · BeMuCa** — critique: agents above 1 is only refused where output-produces names outcome-what or plan. optimize (core/lane/builtin/26-optimize.md) produces review-gaps and edits code ('Make the changes. This lane edits'), so the rule lets agents: N through on it. review and critique produce review-gaps/review-summary and only read, so output-produces cannot tell optimize apart from them. Left alone: the choice is a person's (see question). Everything else in the diff read and found sound: parser, equality, show JSON and text, lanes show, shipped manifest only appended.
+- **2026-11-23 23:01 · BeMuCa** — Teamlead zur offenen Frage: die Luecke ist echt (optimize liefert review-gaps und aendert trotzdem Code). Empfehlung (a) - im Schluessel-Text und in beiden Skills steht, dass agents > 1 nur fuer Lanes gilt, die keinen Code aendern; kein neuer Schluessel 'writes', solange nur optimize betroffen ist. Entscheidung liegt bei Berk.
+- **2026-11-30 02:32 · Berk** — Antwort Berk 30.11.2026 (woertlich): 'Koennte man nicht sagen dass bei nicht lesenden Lanes multiple agenten genutzt werden koennen, nur dass sie dann in loop einzeln laufen, erst agent 1 dann 2 dann 3.. Der User muss selber aufpassen ob es sinn macht.' Also: agents: N ist auf jeder Lane erlaubt (keine Sperre wie b/c). Auf einer Lane, die Code aendert, laufen die N Agenten nacheinander statt parallel; ob das Sinn ergibt, entscheidet die Person.
+- **2026-11-30 02:40 · BeMuCa** — decision for DoD 6 (worker 30.11.): jaira cannot tell whether a lane changes code (optimize produces only review-gaps), so it does not guess. Every place that names agents above 1 - show --for-lane text, lanes show text, both role skills, README, template - states both rules side by side: a lane that changes code runs the N agents one after another (1, then 2, then 3), each on the previous one's result; a lane that only reads runs them in parallel and unites the findings. The JSON keeps only agents: N (no new field) - the skills tell the agent how to read it. Also: the load refusal on outcome-what/plan lanes is removed (Berk: allowed on every lane); DoD 2 is marked superseded, not reworded, so his original criterion stays readable.

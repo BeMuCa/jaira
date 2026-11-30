@@ -343,12 +343,21 @@ moved.
 ## A lane with several agents
 
 When the lane you were handed says `agents: N` above 1, its prompt is run by N
-agents, not one. Give each the same bounded input. Run `free -h` before each start;
-under 2 GiB available, run them one after another, and never more than 4 at once.
-When they are all done, unite the findings: check each against the code, drop the
-duplicates and the wrong ones, and write ONE result and ONE verdict to the ticket,
-not one per agent. Do not count votes; a finding only one agent made stands when
-the code shows it.
+agents, not one. jaira cannot tell whether a lane changes code, so you decide it
+from the prompt:
+
+- **The lane changes code** (it edits, implements, cleans up): run the agents one
+  after another — agent 1, then 2, then 3 — each on the previous one's result,
+  never two at once in one worktree. The last one's state is the lane's result.
+- **The lane only reads** (it judges, reviews, tests): give each the same bounded
+  input and run them in parallel. Run `free -h` before each start; under 2 GiB
+  available, run them one after another, and never more than 4 at once. When they
+  are all done, unite the findings: check each against the code, drop the
+  duplicates and the wrong ones, and write ONE result and ONE verdict to the
+  ticket, not one per agent. Do not count votes; a finding only one agent made
+  stands when the code shows it.
+
+Whether N agents make sense on a lane is the person's call, not yours.
 
 ## Boundaries
 

@@ -50,8 +50,12 @@ func TestShowForLaneCarriesAgents(t *testing.T) {
 	if got := jsonCLI(t, dir, "show", h, "--for-lane", "testing")["agents"]; got != float64(3) {
 		t.Errorf("agents: 3: agents %v, want 3", got)
 	}
-	if plain, _ := runCLI(t, dir, "show", h, "--for-lane", "testing"); !strings.Contains(plain, "agents: 3") {
+	plain, _ := runCLI(t, dir, "show", h, "--for-lane", "testing")
+	if !strings.Contains(plain, "agents: 3") {
 		t.Errorf("agents above 1 is not named in the brief:\n%s", plain)
+	}
+	if !strings.Contains(plain, "one after another") || !strings.Contains(plain, "in parallel") {
+		t.Errorf("the brief does not say how N agents run on a lane that changes code and one that reads:\n%s", plain)
 	}
 }
 
@@ -69,7 +73,7 @@ func TestLanesShowCarriesAgents(t *testing.T) {
 	if got := jsonCLI(t, dir, "lanes", "show", "testing")["agents"]; got != float64(4) {
 		t.Errorf("agents: 4: agents %v, want 4", got)
 	}
-	if out, _ := runCLI(t, dir, "lanes", "show", "testing"); !strings.Contains(out, "Agents:      4") {
+	if out, _ := runCLI(t, dir, "lanes", "show", "testing"); !strings.Contains(out, "Agents:      4") || !strings.Contains(out, "one after another") {
 		t.Errorf("agents above 1 is not named by lanes show:\n%s", out)
 	}
 }

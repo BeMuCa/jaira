@@ -817,7 +817,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	}
 	// Only above 1: a lane that says nothing runs one agent, as it always did.
 	if l.Agents > 1 {
-		fmt.Fprintf(w, "agents: %d — start %d agents on this prompt, then unite their findings into one result and one verdict\n", l.Agents, l.Agents)
+		fmt.Fprintf(w, "agents: %d — if this lane changes code, run them one after another (1, then 2, then 3), each on the previous one's result; if it only reads, run them in parallel and unite their findings into one result and one verdict\n", l.Agents)
 	}
 	fmt.Fprintln(w)
 	if l.Prompt != "" {
