@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:07:11Z
+updated-at: 2026-11-30T02:07:14Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
@@ -52,3 +52,4 @@ review-summary: "internal/cli/milestones.go:490 appends to missing once per argu
 ## Progress
 - **2026-11-30 02:05 · Berk** — Ursache: internal/cli/milestones.go:461 editMembers ruft resolveAll (milestones.go:792) fuer add UND rm; resolveRef (internal/cli/tickets.go:1919-1925) lehnt jede ID ohne Ticket ab. Fuer rm ist das falsch: dort ist die Zeile im Milestone das Ziel, nicht das Ticket. Entscheidungen (ohne Rueckfrage, Default): rm nimmt ein Argument, das kein Ticket nennt, als Zeile, wenn es eine Member-ID voll oder als Handle (Gross/klein egal) trifft; trifft es keine Zeile, bleibt die Ablehnung (Tippfehler). --json bekommt 'missing' mit den Handles, nur wenn nicht leer. add bleibt unveraendert.
 - **2026-11-30 02:06 · Berk** — Geschwister: jaira epic rm (internal/cli/epics.go:202) hat denselben Fehler; nicht hier gefixt, weil core/epic.Assign nur fertige IDs nimmt und der Fix dort eine API-Aenderung waere - als QXGY2Q (follows QT6ETN) angelegt. milestone create <name> <ids> (milestones.go:134) bleibt bei resolveAll: dort ist es ein add. Mehrdeutiger Handle (zwei Zeilen mit gleichem Handle) wird abgelehnt statt geraten (memberNamed).
+- **2026-11-30 02:07 · Berk** — critique: milestones.go:490 - missing bekommt die ID je Argument; derselbe Name zweimal (AK881R ak881r) steht doppelt in --json missing. Nur anhaengen, wenn noch nicht drin. Sonst nichts: Ort (editMembers, einziger Pfad fuer add/rm) passt, memberNamed hat einen Aufrufer und gehoert zu dieser Entscheidung; resolveRef fasst schon heute jeden Fehler zu 'no ticket' zusammen, also geht keine Meldung verloren.
