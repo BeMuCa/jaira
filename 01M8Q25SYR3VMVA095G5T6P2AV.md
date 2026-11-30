@@ -19,14 +19,14 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:43:17Z
+updated-at: 2026-11-30T20:44:21Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
 outcome-what: "boardFit sizes open lanes with fullColWidth: lanes that fit at minColWidth (18) share the terminal, capped at maxColWidth (28), computed without thin lanes; the window is fitted at that real width"
 outcome-why: "Berk: open lanes had grown fat (46 cols with z at 200) and z stretched them instead of showing more lanes"
 outcome-resolves: "DoD 1-3 and 5; DoD 4 (seen by a person) is Berk's. Checked: concurrency n/a (pure function on render), error paths n/a, unusual input: width below min (one lane, drawn at min as before), 0 lanes guarded by the early return, 300+ cols (cap, blank right edge); permissions n/a"
-review-summary: "none (fix round: 2 test lines from review fix-now; nothing to criticise)"
+review-summary: "Delta review from 426e9607a to 9c9ceaa37 (the fix-now round). The whole change: boardFit now sizes open lanes with fullColWidth - as many lanes as fit at minColWidth 18 share the terminal, capped at maxColWidth 28, and thin (z) lanes are left out of that sum, so z no longer stretches open lanes; it only frees room for more lanes, and leftover space stays blank at the right edge. This round changed two test lines only: TestZShowsAllFourteenLanesAt200 now fails (Fatalf) instead of logging when all 14 lanes already fit without z, so it can no longer pass without proving anything; and the Skipf text in TestZMakesRoomForLanesThatWereOffScreen now says 160 columns, matching the width the test runs at. Both findings of the previous review are answered."
 review-gaps: "fix round: nothing to remove - two test lines changed (Logf->Fatalf, Skipf text)"
 test-verdict: "pass (round 2, stop-after-fix): build/vet clean; go test -race -p 2 -count=1 ./internal/tui over the lane-width, fold and z tests RC=0; delta is 2 test lines; DoD 1-3,5 still hold, DoD 4 left for the person"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
