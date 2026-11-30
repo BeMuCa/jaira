@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T02:11:35Z
+updated-at: 2026-11-30T02:11:38Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
@@ -31,6 +31,11 @@ review-gaps: |-
   note: limit: on a Latin layout a command follows the letter printed on the key, not its US position (Dvorak users get hjkl by letter, not by place) - that is the original Z4W2BX intent (keylayout.go:33) and the ticket's DoD 4
 test-verdict: "pass: go build ./... and go vet ./internal/tui green; go test -race ./internal/tui -run 'TestCmdKey|TestQwertzZThins|Cyrillic|TestZ|Lane|Thin|Layout' ok (full suite not run, brief: targeted only); DoD 1-4 verified (tests run, note present, release note line 1); DoD 5 left for the person; binary in tmux on a copy of the jAIra board: ESC[122::121u (QWERTZ Z) thins and widens again, ESC[1103::122u (Cyrillic я) still thins, ESC[121::122u (QWERTZ Y) no longer toggles; no failure path or writer exists in this change (key decoding only)"
 hunt-verdict: "pass: bughunt done at 5567f1207, 1 change edge (fullwidth Latin, not a blocker, note), 0 pre-existing; hunt run by the worker itself, not a fresh agent"
+review-verdict: "accept: DoD 1-4 met in code and tests (go test -run TestCmdKey|TestQwertz passes); reproduced in tmux on a scratch board: ESC[122::121u (German Z on a Kitty terminal) now thins the empty lanes and a second one widens them; no blocker"
+review-round: 1
+review-verdict-gaps: |-
+  note: edge: unicode.Latin includes the fullwidth Latin forms (U+FF21-FF5A, checked with go run); a fullwidth j typed through an IME on a Kitty terminal with BaseCode j used to move the cursor and now does nothing - excluding that range in keylayout.go:106 would restore it, but whether any terminal reports BaseCode for IME text is unverified
+  note: limit: on a Latin layout a command follows the letter printed on the key, not its US position (Dvorak users get hjkl by letter, not by place) - that is the original Z4W2BX intent (keylayout.go:33) and the ticket's DoD 4
 ---
 
 # z macht leere Lanes nicht schmal, obwohl das Board leere Lanes hat
