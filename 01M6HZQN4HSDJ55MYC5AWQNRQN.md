@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-30T23:28:01Z
+updated-at: 2026-11-30T23:28:25Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-30T23:13:32Z
 question: ""
-outcome-what: "Seen is nil until a fetch writes it, so a zero-ticket fetch no longer looks like a first fetch and an ack-only inbox no longer looks fetched; first-fetch baseline decided from that Seen plus refs-seen"
-outcome-why: "optimize send-back: len(Seen)>0 broke a new worktree's first-fetch assignment (miss is worse than duplicate); an ack before the first fetch replayed every assignment"
-outcome-resolves: "optimize finding 1 (baseline decision, second inbox.Exists), finding 4 (ack before first fetch test), noteSeen writing Seen into an ack-only inbox"
+outcome-what: "Inbox is one ref per sender to recipient pair (refs/jaira/inbox/<to>/<from>); handover --message stores a collapsed handover-message on the ticket and the receiver's assigned entry carries it as text."
+outcome-why: "Two senders to one recipient no longer contend on one ref; a handover can say what the receiver must do first, and a handover without a message clears the old one."
+outcome-resolves: "P14 and P15 of the plan; DoD 13 and 21 ticked with tests; DoD 20 (real-terminal check) still open for a person."
 review-summary: "core/inbox/inbox.go:155 NoteSeen's new nil-guard (ack-only inbox stays unfetched) has no test of its own; add one in core/inbox/inbox_test.go: Ack, NoteSeen, Load -> Seen nil | core/refsync/refsync.go:1312-1320 shape is right (Seen==nil is the one 'has fetched' marker, second inbox.Exists gone); no blocker; earlier findings 2 and 3 (silent .corrupt move, .corrupt overwrite) still open for the person per optimize note 14:31"
 round: 10
 back-from: testing
