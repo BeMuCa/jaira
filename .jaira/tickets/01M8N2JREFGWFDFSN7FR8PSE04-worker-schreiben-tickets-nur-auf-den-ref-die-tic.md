@@ -1,0 +1,67 @@
+---
+id: 01M8N2JREFGWFDFSN7FR8PSE04
+title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
+status: critique
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Alle Sessions und Worker schreiben ein Ticket nur an einer Stelle - seinem Ref -, egal aus welchem Worktree; eine Ticket-Datei im Checkout ist nur noch eine Kopie, die jaira beim Commit oder Logbook frisch vom Ref zieht. Kein Checkout zeigt mehr einen veralteten Stand."
+context: |-
+  Was falsch ist: jede Ticket-Datei gibt es pro Worktree einmal plus auf dem Ref. Ein Worker schiebt das Ticket in seinem Worktree weiter, die Datei im Haupt-Checkout bleibt alt. Beispiel 26.11.2026: 3ADC5S stand im Haupt-Checkout auf backlog, war aber laut Ref schon in signoff ('[behind ref: pull it]').
+  Berks Vorschlag (24.11. und 30.11.2026): alle arbeiten auf dem Original-Board (dem Ref) statt auf Kopien; eine Kopie zieht man sich erst ganz am Ende.
+  Was es schon gibt, jeweils nur ein Teil: K6BGB0 (signoff) zeigt den Ref-Stand, wenn die Datei zurueckliegt; 1K3RA8 (human, wartet auf Berks A/B) holt den Ref vor einem Schreibbefehl selbst nach; DPSFGE (backlog) will Ticket-Kopien aus git status heraushalten. Prozessregel bisher: Board-Schreibbefehle nur aus dem Haupt-Checkout.
+  Offen: was 'die Datei reitet mit dem Code' (CLAUDE.md) dann heisst - der Commit nimmt die Datei, die jaira unmittelbar davor vom Ref schreibt; ob 1K3RA8 und DPSFGE darin aufgehen.
+definition-of-done: "Brainstorm: wie Schreiben nur auf den Ref und 'Ticket reitet mit dem Code' zusammengehen, und ob 1K3RA8/DPSFGE darin aufgehen; als Notiz"
+tags:
+  - concurrency
+blocked-by: []
+related:
+  - 01M5MNWJF240306ZVDA41K3RA8
+  - 01M4TRC37SNBER05X090DPSFGE
+  - 01M4TRC0ZE0GNWDWA1XDK6BGB0
+commits: []
+created-at: 2026-11-30T01:54:44Z
+updated-at: 2026-11-30T20:36:53Z
+updated-by: Berk
+claimed-by: 8pse04-worker
+claimed-at: 2026-11-30T20:26:57Z
+outcome-what: "Store.List laesst eine Ticket-Datei in tickets/ weg, die neben ihrer abgelegten Kopie (logbook/archive) liegt und nicht neuer ist; LoadAnywhere (show, web, links) liest dann die abgelegte Kopie. Nur eine nach dem Ablegen geschriebene Kopie loest weiter die Warnung 'one of the two has to go' aus."
+outcome-why: "Im Haupt-Checkout stand dasselbe Ticket doppelt (PWAF22: Karte in done plus Logbook, mit Warnung), weil eine alte ungetrackte Kopie liegenblieb, als das Ablegen per Merge ankam. Der Ref-Stand nach Worker-Moves wurde schon gezeigt (K6BGB0); die Duplikate waren der Rest."
+outcome-resolves: "DoD 2: Haupt-Board und jaira list zeigen ohne pull den Stand und kein Ticket doppelt. Gepruefte Kategorien: Nebenlaeufigkeit - nur Lesen, keine Datei wird geschrieben oder verschoben; Fehlerpfade - jede unlesbare Datei / fehlendes git / fehlender Stempel faellt auf die alte Warnung zurueck; Eingaben - CRLF, gleicher Stempel, neuerer Stempel, kein Stempel als Tabellentest; Rechte - nichts von aussen wird vertraut ausser git-Ausgabe im eigenen Repo."
+---
+
+# Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
+
+## Definition of Done
+
+- [x] Brainstorm: wie Schreiben nur auf den Ref und 'Ticket reitet mit dem Code' zusammengehen, und ob 1K3RA8/DPSFGE darin aufgehen; als Notiz
+  proof: jaira note 2026-11-30 'Brainstorm (DoD 1)' on 8PSE04
+- [x] Ein Worker in einem Worktree bewegt ein Ticket; jaira list und das Board im Haupt-Checkout zeigen den neuen Stand ohne pull
+  proof: core/ticket/store.go:1201 leftBehind via offBoardDuplicates/List + LoadAnywhere; TestABoardCopyLeftBehindItsFiledCopyIsOffTheBoard, TestABoardCopyTheFiledFileHeldInGitIsOffTheBoard; move from worktree already shown via Store.newest (TestListAndShowGiveTheRefStateOfAFileBehindIt); E2E scratch repo with worktree+merge
+- [x] Release-Notiz in core/release/notes/<ID>.md
+  proof: core/release/notes/8PSE04.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-11-30 11:47 · Berk** — Berk 30.11. fragt: muss man den Ticket-Stand ueberhaupt committen, der Ref ist doch immer aktuell? Antwort im Chat: Zwischenstaende nein - der Ref ist die Wahrheit; gebraucht wird der Datei-Commit nur (1) als Logbook-Eintrag beim Ablegen (dauerhaftes Archiv in git), (2) damit der PR-Diff Code und Ticket zusammen zeigt, (3) auf einem Board ohne Remote/nicht geteilt. Beim Bauen pruefen, ob (2) die Lane-Commits rechtfertigt oder der Logbook-Commit allein reicht.
+- **2026-11-30 20:26 · Berk** — Berk 30.11. (2): Das eigentliche Problem ist das Board im HAUPT-Checkout - dort sieht Berk veraltete (stale) und doppelte Tickets (z.B. PWAF22 einmal auf dem Board und einmal im Logbook), weil die Dateien dem Ref hinterherhinken. Ob die Dateien in den Agenten-Worktrees passen, ist egal. DoD 2 ist der Kern: das Haupt-Board zeigt den Ref-Stand ohne pull und ohne Duplikate. Idee dazu (Berk): Worker-Worktrees zuschneiden (git sparse-checkout), .jaira/ dort gar nicht auschecken - Worker schreiben ohnehin nur auf den Ref. Im Brainstorm pruefen: braucht jaira im Worktree .jaira/lanes (Lane-Dateien liest es heute aus dem Checkout) - Fallback auf den Haupt-Checkout ueber git-common-dir? Go-Build braucht den ganzen Quellbaum, also nur .jaira/ ausnehmen, nicht Code-Ordner.
+- **2026-11-30 20:31 · Berk** — Brainstorm (DoD 1), 30.11., nachgemessen auf einem Scratch-Repo mit Worktree:
+- Was heute schon geht: ein Worker bewegt ein Ticket im Worktree, 'jaira list' im Haupt-Checkout zeigt sofort die neue Lane. Die Refs liegen im gemeinsamen .git, und Store.List legt den Ref-Stand ueber eine aeltere Datei (K6BGB0, Store.newest, Marke '[behind ref: pull it]'). Ohne Datei zeigt Syncer.Extra den Ref.
+- Was kaputt ist: die Duplikate. Reproduziert: Ticket im Haupt-Checkout gepullt (ungetrackte Kopie), im Worktree abgelegt (logbook), Branch nach master gemergt. Danach liegt es zweimal im Haupt-Checkout: tickets/ (alte Kopie) und logbook/. List warnt 'one of the two has to go' und zeigt die Karte weiter in done. Genau PWAF22: kein Ref mehr, ungetrackte Kopie status done, Logbook-Datei aus dem Merge.
+- Die Kopie kommt nicht aus den Worker-Worktrees, sondern aus dem Haupt-Checkout selbst ('jaira pull' oder ein Schreibbefehl dort, der vorher pullen muss: ErrOnRefOnly).
+- Plan fuer DoD 2 (nur Leser, schreibt keine Datei): ist die Board-Kopie nicht neuer als die abgelegte Kopie (updated-at frueher, oder gleich und gleiche Bytes), ist sie ein Rest. List laesst sie still weg, LoadAnywhere/show zeigt die abgelegte Fassung. Ist die Board-Kopie neuer, bleibt die Warnung 'only you can say which' - dann hat wirklich jemand nach dem Ablegen weitergeschrieben.
+- 'Ticket reitet mit dem Code': bleibt wie es ist. Der Logbook-Commit traegt die Datei in den PR. Lesen nur vom Ref aendert daran nichts.
+- 1K3RA8 (Schreibbefehl holt Ref selbst nach): geht NICHT darin auf, das ist die Schreibseite. Bleibt eigenes Ticket.
+- DPSFGE (git status ohne Ticket-Kopien): geht NICHT darin auf. Die Rest-Kopie bleibt als ?? liegen und kann weiter einen Merge blockieren; sie ist nur nicht mehr sichtbar auf dem Board.
+- Sparse-Checkout ohne .jaira/ fuer Worker: NICHT empfohlen. (1) jaira hat den Fallback schon: Discover (core/ticket/store.go:289) nimmt das Board des Haupt-Checkouts, wenn der Worktree kein .jaira/tickets hat (per gitwt.MainCheckout). Dann schreibt der Worker seine Ticket-Dateien IN den Haupt-Checkout - im Scratch-Test passiert. (2) Dann kann die Ticket-Datei nicht mit dem Code im Branch committet werden, und 'jaira logbook' legt sie im Haupt-Checkout ab statt im PR-Branch. Das bricht 'the ticket rides with the code' und den PR-Ablauf. (3) Es hilft dem Haupt-Board nicht: dessen Duplikate entstehen im Haupt-Checkout.
+- Ganz auf Refs schreiben (Titel/Ziel dieses Tickets) ist groesser und hat schon ein Ideen-Ticket: AMJB8G. Hier gebaut wird nur, was DoD 2 verlangt (Berks Notiz 20:26).
+- Noch offen, nicht gebaut: Ref schon weg (gelandet), aber master im Haupt-Checkout noch nicht gezogen -> die alte Kopie zeigt noch die alte Karte, ohne Duplikat. Die Warnung dafuer gibt es in 'jaira fetch' (Departed).
+- **2026-11-30 20:36 · Berk** — in-progress: gebaut wie geplant, plus ein Fall aus dem echten Board: PWAF22 hat in beiden Kopien dasselbe updated-at, aber andere Bytes (Commit 2cfbea1d1 hat die abgelegte Datei ohne neuen Stempel geaendert). Darum: bei gleichem Stempel gilt die Board-Kopie auch als Rest, wenn die abgelegte Datei genau diese Bytes frueher in git hatte (git log --follow --raw, nur im Gleichstand). Mit dem neuen Binary read-only im Haupt-Checkout geprueft: 'jaira list' zeigt PWAF22 nicht mehr, keine Warnung, 'show PWAF22' liest die Logbook-Datei; git status dort unveraendert. Grenze: Gleichstand in derselben Sekunde mit Bytes, die nie committet wurden (nur im Scratch-Test moeglich) -> Warnung bleibt, wie vorher. Schreibbefehle auf die Rest-Datei sind unveraendert (Load sieht weiter die Datei) - vorher wie nachher.

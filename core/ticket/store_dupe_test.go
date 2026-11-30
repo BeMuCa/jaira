@@ -3,6 +3,7 @@ package ticket
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -84,5 +85,151 @@ func TestATicketOnTheBoardAndInTheArchiveIsReported(t *testing.T) {
 	}
 	if _, err := s.List(); err == nil {
 		t.Fatal("a ticket on the board and in the archive was not reported")
+	}
+}
+
+// 8PSE04: a board file no newer than its filed copy is a copy left behind —
+// pulled here before the ticket was filed elsewhere, the filing merged in
+// since. The board leaves it off and shows the filed ticket; only a board
+// copy written after the filing is still put to the person.
+func TestABoardCopyLeftBehindItsFiledCopyIsOffTheBoard(t *testing.T) {
+	const filedAt = "2026-11-30T10:00:00Z"
+	cases := []struct {
+		name      string
+		boardAt   string
+		boardBody string // "" means the filed body
+		crlf      bool
+		leftover  bool
+	}{
+		{name: "older", boardAt: "2026-11-29T10:00:00Z", boardBody: "older state", leftover: true},
+		{name: "same stamp, same bytes", boardAt: filedAt, leftover: true},
+		{name: "same stamp, same bytes but CRLF", boardAt: filedAt, crlf: true, leftover: true},
+		{name: "same stamp, other bytes", boardAt: filedAt, boardBody: "written beside it"},
+		{name: "newer", boardAt: "2026-11-30T11:00:00Z", boardBody: "written after the filing"},
+		{name: "no stamp", boardAt: "", boardBody: "older state"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			t.Setenv("JAIRA_HOME", filepath.Join(root, "home"))
+			s, _ := At(root)
+			if _, err := s.Init(); err != nil {
+				t.Fatal(err)
+			}
+			id := NewID(time.Now())
+			doc := func(at, body string) string {
+				stamp := ""
+				if at != "" {
+					stamp = "updated-at: " + at + "\n"
+				}
+				return "---\nid: " + id + "\ntitle: left behind\nstatus: done\n" + stamp + "---\n\n# left behind\n\n" + body + "\n"
+			}
+			filed := doc(filedAt, "filed state")
+			board := filed
+			if c.boardBody != "" || c.boardAt != filedAt {
+				board = doc(c.boardAt, c.boardBody)
+			}
+			if c.crlf {
+				board = strings.ReplaceAll(board, "\n", "\r\n")
+			}
+			if err := WriteAtomic(filepath.Join(s.TicketsDir(), Filename(id, "left behind")), []byte(board)); err != nil {
+				t.Fatal(err)
+			}
+			folder := filepath.Join(s.LogbookDir(), "grace-20261130")
+			if err := os.MkdirAll(folder, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			filedPath := filepath.Join(folder, Filename(id, "left behind"))
+			if err := WriteAtomic(filedPath, []byte(filed)); err != nil {
+				t.Fatal(err)
+			}
+
+			listed, err := s.List()
+			onBoard := false
+			for _, tk := range listed {
+				onBoard = onBoard || tk.ID == id
+			}
+			_, path, lerr := s.LoadAnywhere(Handle(id))
+			if lerr != nil {
+				t.Fatalf("LoadAnywhere: %v", lerr)
+			}
+			if c.leftover {
+				if err != nil || onBoard {
+					t.Errorf("a copy left behind is still on the board (on board %v, err %v)", onBoard, err)
+				}
+				if path != filedPath {
+					t.Errorf("show reads %s, want the filed copy %s", path, filedPath)
+				}
+				return
+			}
+			var pe *PartialError
+			if !errors.As(err, &pe) || !strings.Contains(strings.Join(pe.Problems, "\n"), "only you can say which") {
+				t.Errorf("a board copy that may hold work was not put to the person: %v", err)
+			}
+			if !onBoard || path == filedPath {
+				t.Errorf("a board copy that may hold work was taken off (on board %v, show reads %s)", onBoard, path)
+			}
+		})
+	}
+}
+
+// PWAF22 on Berk's board: a commit changed the filed ticket without restamping
+// it, so the copy left behind on the board carries the same updated-at and
+// other bytes. Those bytes are a state the filed file held earlier in git,
+// and that makes the board copy a leftover too.
+func TestABoardCopyTheFiledFileHeldInGitIsOffTheBoard(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("JAIRA_HOME", filepath.Join(root, "home"))
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	s, _ := At(root)
+	if _, err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	id := NewID(time.Now())
+	doc := func(body string) []byte {
+		return []byte("---\nid: " + id + "\ntitle: restamped\nstatus: done\nupdated-at: 2026-10-16T13:17:29Z\n---\n\n# restamped\n\n" + body + "\n")
+	}
+	folder := filepath.Join(s.LogbookDir(), "grace-20261016")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	filed := filepath.Join(folder, Filename(id, "restamped"))
+	if err := WriteAtomic(filed, doc("names another project")); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "-f", filed)
+	git("commit", "-qm", "filed")
+	if err := WriteAtomic(filed, doc("names nothing")); err != nil {
+		t.Fatal(err)
+	}
+	git("commit", "-qam", "drop the name")
+	board := filepath.Join(s.TicketsDir(), Filename(id, "restamped"))
+	if err := WriteAtomic(board, doc("names another project")); err != nil {
+		t.Fatal(err)
+	}
+
+	listed, err := s.List()
+	if err != nil {
+		t.Fatalf("the copy left behind was reported: %v", err)
+	}
+	for _, tk := range listed {
+		if tk.ID == id {
+			t.Fatal("the copy left behind is still on the board")
+		}
+	}
+
+	// Bytes the filed file never held stay a question for the person.
+	if err := WriteAtomic(board, doc("written here, never filed")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.List(); err == nil {
+		t.Fatal("a board copy the filed file never held was taken off without a word")
 	}
 }

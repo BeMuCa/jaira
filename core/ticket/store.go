@@ -1,6 +1,7 @@
 package ticket
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -1090,7 +1091,9 @@ func (s *Store) List() ([]*Ticket, error) {
 	if _, err := s.idIndex(); err == nil {
 		problems = append(problems, s.dupIDs...)
 	}
-	problems = append(problems, s.offBoardDuplicates(out)...)
+	dupes, leftovers := s.offBoardDuplicates(out)
+	problems = append(problems, dupes...)
+	out = slices.DeleteFunc(out, func(t *Ticket) bool { return leftovers[t.ID] })
 	s.newest(out)
 	// And then whatever the board can see without having a file for it. Added
 	// here rather than by each caller: list, next, the board and the task
@@ -1139,18 +1142,23 @@ func (s *Store) List() ([]*Ticket, error) {
 // within tickets/. Nothing here moves a file: which of the two copies is right
 // is a question for the person, and a tool that guessed would sometimes reopen
 // finished work.
-func (s *Store) offBoardDuplicates(onBoard []*Ticket) []string {
+//
+// One case needs no person: a board copy no newer than the filed one is a copy
+// left behind — pulled into this checkout before the ticket was filed
+// elsewhere, then the filing arrived with a merge (8PSE04). Those come back as
+// leftovers, unreported, for the caller to leave off the board; only a board
+// copy written after the filing is a question.
+func (s *Store) offBoardDuplicates(onBoard []*Ticket) (problems []string, leftovers map[string]bool) {
 	if len(onBoard) == 0 {
-		return nil
+		return nil, nil
 	}
-	here := make(map[string]string, len(onBoard))
+	here := make(map[string]*Ticket, len(onBoard))
 	for _, t := range onBoard {
 		if t.ReadOnly {
 			continue // no file here; there is nothing to be a duplicate of
 		}
-		here[t.ID] = filepath.Base(t.Path)
+		here[t.ID] = t
 	}
-	var problems []string
 	for _, dir := range s.filedAwayDirs() {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -1164,15 +1172,84 @@ func (s *Store) offBoardDuplicates(onBoard []*Ticket) []string {
 			if id == "" {
 				continue
 			}
-			if base, ok := here[id]; ok {
-				problems = append(problems, fmt.Sprintf(
-					"%s is on the board as %s and also filed away in %s — one of the two has to go, and only you can say which",
-					Handle(id), base, filepath.Join(filepath.Base(filepath.Dir(dir)), filepath.Base(dir), e.Name())))
+			t, ok := here[id]
+			if !ok {
+				continue
 			}
+			if leftBehind(t.Path, filepath.Join(dir, e.Name())) {
+				if leftovers == nil {
+					leftovers = map[string]bool{}
+				}
+				leftovers[id] = true
+				continue
+			}
+			problems = append(problems, fmt.Sprintf(
+				"%s is on the board as %s and also filed away in %s — one of the two has to go, and only you can say which",
+				Handle(id), filepath.Base(t.Path), filepath.Join(filepath.Base(filepath.Dir(dir)), filepath.Base(dir), e.Name())))
 		}
 	}
 	sort.Strings(problems)
-	return problems
+	return problems, leftovers
+}
+
+// leftBehind reports whether the board file at board is a stale copy of the
+// ticket filed away at filed: its updated-at is earlier, or the same with the
+// same bytes (line endings aside) or with bytes the filed file held earlier in
+// git — a commit can change a filed ticket without restamping it, as PWAF22's
+// did. A missing stamp on either side proves nothing, and nothing is decided
+// then.
+func leftBehind(board, filed string) bool {
+	b, err := LoadHeader(board)
+	if err != nil {
+		return false
+	}
+	f, err := LoadHeader(filed)
+	if err != nil {
+		return false
+	}
+	if b.UpdatedAt.IsZero() || f.UpdatedAt.IsZero() {
+		return false
+	}
+	if !b.UpdatedAt.Equal(f.UpdatedAt) {
+		return b.UpdatedAt.Before(f.UpdatedAt)
+	}
+	braw, err := os.ReadFile(board)
+	if err != nil {
+		return false
+	}
+	fraw, err := os.ReadFile(filed)
+	if err != nil {
+		return false
+	}
+	lf := bytes.ReplaceAll(braw, []byte("\r\n"), []byte("\n"))
+	if bytes.Equal(lf, bytes.ReplaceAll(fraw, []byte("\r\n"), []byte("\n"))) {
+		return true
+	}
+	return heldBefore(filed, lf) || (len(lf) != len(braw) && heldBefore(filed, braw))
+}
+
+// heldBefore reports whether content is a state the committed file at path
+// has held, following it across the rename that filed it. False when git
+// cannot answer.
+func heldBefore(path string, content []byte) bool {
+	dir := filepath.Dir(path)
+	hash := exec.Command("git", "-C", dir, "hash-object", "--stdin")
+	hash.Stdin = bytes.NewReader(content)
+	out, err := hash.Output()
+	want := strings.TrimSpace(string(out))
+	if err != nil || want == "" {
+		return false
+	}
+	out, err = exec.Command("git", "-C", dir, "log", "--follow", "--format=", "--raw", "--no-abbrev", "--", filepath.Base(path)).Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if slices.Contains(strings.Fields(line), want) {
+			return true
+		}
+	}
+	return false
 }
 
 // RejectedOffBoard returns the rejected tickets the last List left off the
@@ -1409,15 +1486,23 @@ func LoadHeader(path string) (*Ticket, error) {
 // it lives rather than implying it is still on the board.
 func (s *Store) LoadAnywhere(idOrPrefix string) (*Ticket, string, error) {
 	t, err := s.Load(idOrPrefix)
-	if err == nil {
-		return t, t.Path, nil
-	}
-	if !errors.Is(err, ErrNotFound) {
+	var path string
+	switch {
+	case err == nil:
+		// A board file left behind beside its filed copy is not the ticket:
+		// List leaves it off the board, and the filed one is what is shown.
+		filed, ok := s.FiledAwayIDs()[t.ID]
+		if !ok || t.Path == "" || !leftBehind(t.Path, filed) {
+			return t, t.Path, nil
+		}
+		path = filed
+	case !errors.Is(err, ErrNotFound):
 		return nil, "", err
-	}
-	path, ok := s.filedPath(idOrPrefix)
-	if !ok {
-		return nil, "", err
+	default:
+		var ok bool
+		if path, ok = s.filedPath(idOrPrefix); !ok {
+			return nil, "", err
+		}
 	}
 	raw, rerr := os.ReadFile(path)
 	if rerr != nil {
