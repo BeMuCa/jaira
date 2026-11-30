@@ -44,9 +44,18 @@ func TestSendersMarksButNeverDrops(t *testing.T) {
 	for i, c := range cases {
 		body.WriteString("- **2026-09-0" + string(rune('1'+i)) + " 10:00 · alex** — " + HandoverText(c.from, c.name) + "\n")
 	}
+	// The same sender spelt by full id and in lower case, as only a hand
+	// edit writes it: both list under its handle.
+	body.WriteString("- **2026-09-08 10:00 · alex** — handover from " + onDisk.ID + ": full id\n")
+	body.WriteString("- **2026-09-09 10:00 · alex** — handover from " + strings.ToLower(Handle(onDisk.ID)) + ": lower case\n")
 	got := map[string]Handover{}
 	for _, h := range s.Senders(Handovers(body.String()), rx.ID) {
 		got[h.Text] = h
+	}
+	for _, text := range []string{"on disk", "full id", "lower case"} {
+		if h := got[text]; h.From != Handle(onDisk.ID) || !h.Known {
+			t.Errorf("%s: listed from %q known %v, want %q known", text, h.From, h.Known, Handle(onDisk.ID))
+		}
 	}
 	for _, c := range cases {
 		h, listed := got[c.name]

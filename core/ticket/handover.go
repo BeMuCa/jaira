@@ -124,6 +124,12 @@ func (s *Store) Senders(hs []Handover, self string) []Handover {
 			continue
 		}
 		h.Known = err == nil
+		// One sender, one name: a hand-typed note may spell it as the full
+		// id or a longer prefix, and a gate that groups by From must not
+		// count it twice.
+		if h.Known {
+			h.From = Handle(t.ID)
+		}
 		out = append(out, h)
 	}
 	return out

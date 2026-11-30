@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: critique
+status: testing
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,21 +20,49 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:26:56Z
+updated-at: 2026-11-30T03:32:19Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
-outcome-what: "Round 5 (last on handover text, per teamlead decision): ticket.HandoverLine is the one cleanup for reader, writer and the command's emptiness check; jaira handover refuses text that is empty after cleaning (exit 2, nothing written); Handovers skips a note that cleans to nothing; cleanup narrowed to control characters, bidi embedding/override/isolate controls and a leading BOM - other format characters stay. Rounds 1-4 unchanged."
-outcome-why: "The fourth hunt showed control-only text accepted with exit 0 and written as an unreadable handover, and the blanket format-character removal broke ordinary text (emoji joiners, soft hyphens)."
-outcome-resolves: "DoD 1-7. Checked: input - control-, bidi-, BOM- and breaks-only text refused; emoji ZWJ and soft hyphen survive unchanged; U+202E/U+2066 gone. Concurrency and error paths unchanged."
-review-summary: "none"
-round: 6
-back-from: testing
+outcome-what: "Round 6 (review fix-now): Store.Senders names a resolved sender by its handle, so one sender has one name whatever the note spelt. Rounds 1-5 unchanged."
+outcome-why: "Review: a hand-typed note naming the sender by full id listed as from=<full id> beside the command's from=<handle>, so a gate grouping by from would count one sender twice."
+outcome-resolves: "DoD 1-7; review fix-now edge closed. Checked: full id, lower case, handle all list under the handle; an unresolved sender keeps its spelling (known=false)."
+review-summary: "Full review of origin/master...afd70e4b8. Adds 'jaira handover <from> --to <id> <text>' (--ticket <id> hands over a ticket): it writes one note 'handover from <HANDLE>: <text>' on the RECEIVING ticket, text cleaned to one line (line breaks joined by ' / ', control characters to spaces, bidi controls and a leading BOM removed) and refused with exit 2 when nothing is left; a receiver only on its ref is refused with exit 3 and the 'jaira pull <id>' line. Reading: ticket.Handovers parses every note of that shape (hand-typed ones too) and cleans text and author again; Store.Senders marks each sender known or not and drops only self-handovers. 'show --for-lane' lists them under handovers/handovers_new (plain text: a '## Handovers' section, unknown senders marked '[unverified: no such ticket here]'). A CLI move (only it: move.Request.ShowHandovers) stamps the new frontmatter field handovers-seen (UTC minute) and prints on stderr / in --json new_handovers every handover written since the last stamp, so one that arrived mid-lane is seen before the next lane. Teamlead skill gets the two-boards/two-tickets/touch-point/handover recipe, worker skill one line; README, COMMANDS.md, release note, shipped.sha256 updated."
+round: 7
+back-from: review
 back-by: lane
-back-count: "0"
-review-gaps: "round 4: none removed. HandoverText's loop moved into oneLine, now shared by writer and reader (one definition instead of the write-only copy). Considered: dropping the write-side call - kept, it costs nothing and keeps the file free of a forged heading. Rounds 1-3 gaps unchanged."
-test-verdict: "pass at 68c1327e6 (round 4): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0, incl. TestHandoverReadersGetNoControlOrFormatCharacters (hand-written notes: ESC sequence, BEL, NUL, U+202E, U+200B, VT in text and author; move stderr, plain and JSON lane input; 24 failures with the read cleanup removed). DoD 1-7 checked in the tree. Scratch board: the teamlead's repro 'jaira note B \"handover from A: <ESC>[2J<ESC>]0;pwned<BEL> hi <U+202E>evil<U+200B>\"' then move: stderr and lane input show '[2J ]0;pwned  hi  evil', cat -v finds no ESC, BEL or bidi byte. Earlier rounds' remote-board checks not repeated (write path unchanged). Not run: TUI by hand."
-hunt-verdict: "fail: bughunt done at 68c1327e6, 1 change blocker - control-only text passes the empty check and is reported as handed over but is no handover (DoD 4), see bughunt note"
+back-count: 1
+review-gaps: |-
+  note: edge: fix-now: core/ticket/handover.go:116 Store.Senders keeps From exactly as the note spelt it, so one sender appears under two names: a hand-typed 'handover from 01M8N78SEQ61HYHXABHR54EMVR: ...' is listed with from=<full ULID>, the command's own with from=<HANDLE> (ran: scratch board, show --for-lane --json). Class: sender identity not normalised; fix: when LoadAnywhere resolves, set h.From = ticket.Handle(t.ID); test a full-id and a lowercase hand note grouping with the command's handover.
+  note: limit: known=true only says the named sender ticket exists in this checkout, not that its worker wrote the note: any hand-typed note in handover shape counts, and By is free text. A gate that asks "has X handed over to Y, how often" (DEGZ5T, VBYDNG) must count ticket.Handovers(Y.Body) through Store.Senders, group by the resolved ticket id (not the raw From), decide explicitly whether known=false entries count, and, if it needs authorship, check who wrote the note from git history of Y's ref rather than from the note text.
+  note: limit: handovers live in Y's Progress notes, so editing or deleting a note by hand changes the count; and "new" compares the writer's clock with the handovers-seen minute (clock skew accepted by the teamlead).
+  note: limit: board (TUI) moves do not stamp handovers-seen, so the next CLI move names again handovers the lane input already showed as new (by design, core/move/move.go:29).
+  note: limit: text made only of kept invisible format characters (U+200B, LRM) is accepted and listed as a handover that shows nothing; teamlead decision of this round.
+  note: limit: Store.Senders does one LoadAnywhere per handover on every show --for-lane and CLI move (0.5s at 300 tickets x 32 handovers, accepted by the teamlead).
+  note: elsewhere: ref sync loses a write from another clone, and handovers take exactly that path because the sender writes the receiver's ticket: clone 1 'jaira note T "X"' (pushed), clone 2 'jaira note T "Y"' ("was not sent: rev wrote it first"), then clone 2 'jaira move T --to todo' exits 0 and pushes a ref without X (ran: bare remote + 2 clones, same with jaira handover). Pre-existing in the ref write path, not in this diff; related to 1K3RA8 (write command refreshes its ref) or a new ticket.
+test-verdict: "pass at afd70e4b8 (round 5): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0 (refusals incl. control-, bidi-, BOM-, breaks-only; TestHandoverKeepsOrdinaryFormatCharacters; TestHandoverReadersGetNoControlOrBidiCharacters). DoD 1-7 checked in the tree. Scratch board: the teamlead's repro handover of ESC+BEL exits 2, ticket file unchanged (md5); emoji with ZWJ and soft hyphen reach the lane input unchanged, U+202E removed. Not run: TUI by hand."
+hunt-verdict: "pass: bughunt done at afd70e4b8, 0 blockers, 1 change limit (invisible-only text accepted, per teamlead decision); earlier blockers fixed and re-run"
+review-verdict: "accept: DoD 1-7 met against the tree and their tests (all green, run); no blocker. One fix-now edge (sender From not normalised to the handle), limits for the later gates, and a pre-existing ref-sync write loss in another module that a person should weigh."
+review-round: 6
+review-verdict-gaps: |-
+  note: edge: fix-now: core/ticket/handover.go:116 Store.Senders keeps From exactly as the note spelt it, so one sender appears under two names: a hand-typed 'handover from 01M8N78SEQ61HYHXABHR54EMVR: ...' is listed with from=<full ULID>, the command's own with from=<HANDLE> (ran: scratch board, show --for-lane --json). Class: sender identity not normalised; fix: when LoadAnywhere resolves, set h.From = ticket.Handle(t.ID); test a full-id and a lowercase hand note grouping with the command's handover.
+  note: limit: known=true only says the named sender ticket exists in this checkout, not that its worker wrote the note: any hand-typed note in handover shape counts, and By is free text. A gate that asks "has X handed over to Y, how often" (DEGZ5T, VBYDNG) must count ticket.Handovers(Y.Body) through Store.Senders, group by the resolved ticket id (not the raw From), decide explicitly whether known=false entries count, and, if it needs authorship, check who wrote the note from git history of Y's ref rather than from the note text.
+  note: limit: handovers live in Y's Progress notes, so editing or deleting a note by hand changes the count; and "new" compares the writer's clock with the handovers-seen minute (clock skew accepted by the teamlead).
+  note: limit: board (TUI) moves do not stamp handovers-seen, so the next CLI move names again handovers the lane input already showed as new (by design, core/move/move.go:29).
+  note: limit: text made only of kept invisible format characters (U+200B, LRM) is accepted and listed as a handover that shows nothing; teamlead decision of this round.
+  note: limit: Store.Senders does one LoadAnywhere per handover on every show --for-lane and CLI move (0.5s at 300 tickets x 32 handovers, accepted by the teamlead).
+  note: elsewhere: ref sync loses a write from another clone, and handovers take exactly that path because the sender writes the receiver's ticket: clone 1 'jaira note T "X"' (pushed), clone 2 'jaira note T "Y"' ("was not sent: rev wrote it first"), then clone 2 'jaira move T --to todo' exits 0 and pushes a ref without X (ran: bare remote + 2 clones, same with jaira handover). Pre-existing in the ref write path, not in this diff; related to 1K3RA8 (write command refreshes its ref) or a new ticket.
+review-check: |-
+  1. cd /home/berk/git/.worktrees/jAIra-ya7kw7 && go build -o /tmp/j ./cmd/jaira
+  2. make a throwaway repo: mkdir /tmp/hb && cd /tmp/hb && git init -q && git commit -q --allow-empty -m i && /tmp/j init
+  3. /tmp/j create A --goal g --context c --dod d  and  /tmp/j create B --goal g --context c --dod d ; note both handles
+  4. /tmp/j handover <A> --to <B> "POST /api/import, multipart, answer {key}"  -> prints "Handed over from A to B."
+  5. /tmp/j show <B> --for-lane backlog  -> a "## Handovers" section with that line, marked "(new since this lane started)"
+  6. /tmp/j move <B> --to todo  -> stderr "new handover from <A> ...", and "handovers-seen:" now in the ticket file's frontmatter
+  7. /tmp/j handover <A> --to <B> "$(printf '\x1b\x07')" ; echo $?  -> 2, "hands over nothing"
+  8. /tmp/j note <B> "handover from QQQQQQ: forged" ; /tmp/j show <B> --for-lane todo  -> listed with "[unverified: no such ticket here]"
+  9. read core/role/builtin/jaira-teamlead/SKILL.md lines 180-192: two boards -> two linked tickets, touch point on both, handover
+  10. tests: go test -count=1 ./core/ticket ./core/move ./internal/cli -run 'Handover|Senders'  -> ok three times
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
@@ -118,3 +146,13 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:23 · Berk** — bughunt: done at 68c1327e6 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go core/ticket/handover_test.go
 - **2026-11-30 03:24 · Berk** — decision (teamlead 2026-11-30): last round on what handover text may carry. (1) Text that is empty after the cleanup is refused like no text (exit 2), nothing written. (2) I take back my own instruction to replace every Unicode format character: it breaks ordinary text (emoji joiners, right-to-left marks, soft hyphens). The cleanup removes control characters (Cc), the line/paragraph separators and the bidi embedding/override/isolate controls U+202A-U+202E and U+2066-U+2069, and a leading BOM; every other format character stays. Further findings about characters in handover text that lose no data and fake no sender are a known limit, not a return.
 - **2026-11-30 03:26 · Berk** — round 5 (worker-ya7kw7): oneLine is now the exported ticket.HandoverLine - one definition used by the reader (Handovers), the writer (HandoverText) and the command's emptiness check, which now runs on the cleaned text (resume.go), so control-, bidi- or BOM-only text exits 2 with nothing written. Handovers also skips a note whose text cleans to nothing. Narrowed per decision: Cc -> space; U+202A-U+202E and U+2066-U+2069 dropped; leading U+FEFF dropped; other Cf (ZWJ, soft hyphen, RLM) kept. Also replaced raw invisible characters that had slipped into two test files with \\u escapes.
+- **2026-11-30 03:27 · Berk** — critique round 6 (after the fourth hunt's send-back): read only afd70e4b8 against the teamlead decision. Closed: emptiness checked on HandoverLine's result at the one place; the cleanup removes exactly Cc, U+202A-202E, U+2066-2069 and a leading BOM. No new finding.
+- **2026-11-30 03:27 · Berk** — testing round 5 (worker-ya7kw7): pass, see test-verdict. hunt-verdict untouched; it names the hunt at 68c1327e6, so afd70e4b8 is not hunted.
+- **2026-11-30 03:28 · Berk** — bughunt: change: core/ticket/handover.go:61 (HandoverLine) - limit - class: text made only of invisible format characters that are kept (zero-width space U+200B, word joiner, LRM/RLM) passes the emptiness check and is listed as a handover that shows nothing; example: 'jaira handover 54EMVR --to ZJVY02 "$(printf "\\u200b")"' exits 0 and --for-lane lists text '<ZWSP>'. No data lost, no sender faked: a known limit per the teamlead decision of this round. ran: scratch board rv/c2
+- **2026-11-30 03:28 · Berk** — hunt report: 1 finding (1 change, limit), note on YA7KW7 | read as diff since 68c1327e6: core/ticket/handover.go, internal/cli/resume.go, core/release/notes/YA7KW7.md, tests | verified on rv/c2 with a binary from afd70e4b8: ESC+BEL-only, BOM-only and bidi-only text exit 2 with the 'hands over nothing' line; a hand-typed note that cleans to nothing is not listed; emoji joiners stay; --ticket alone still writes 'ticket <ID> - <title>'; HandoverLine twice (command then HandoverText) is idempotent by reading. Targeted tests Handover|Senders green, vet clean, gofmt clean
+- **2026-11-30 03:28 · Berk** — bughunt: done at afd70e4b8 - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go core/ticket/handover_test.go
+- **2026-11-30 03:30 · Berk** — review: done at afd70e4b8
+- **2026-11-30 03:30 · Berk** — review: fix-now: core/ticket/handover.go:116 Store.Senders - set h.From = ticket.Handle(t.ID) when the sender resolves, so a hand-typed full-id or lowercase sender groups with the command's handle; add both cases to TestSendersMarksButNeverDrops. Everything else in review-gaps is limit or elsewhere and goes to the person as it is.
+- **2026-11-30 03:32 · Berk** — round 6 (worker-ya7kw7, review fix-now): Store.Senders sets From to the resolved ticket's handle, so a hand-typed note naming the sender by full id or a longer prefix lists under the same name as the command's own. Test: TestSendersMarksButNeverDrops (full id and lower case; the full-id case fails without the line). Every note: limit and the elsewhere ref-sync finding (1K3RA8) left as they are.
+- **2026-11-30 03:32 · Berk** — critique round 7: read only the six-line fix in Store.Senders against the review's fix-now note; closed, no finding. review-summary and review-gaps left as the review wrote them (teamlead: do not touch the review fields); this note and the next are critique's and optimize's record.
+- **2026-11-30 03:32 · Berk** — optimize round 6: nothing to remove in the six-line fix.
