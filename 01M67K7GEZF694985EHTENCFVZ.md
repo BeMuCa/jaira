@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T20:06:56Z
+updated-at: 2026-11-30T20:07:07Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -37,19 +37,7 @@ review-gaps: |-
 test-verdict: "pass: build + vet green; go test -race -p 2 ./core/gate ./core/move ./core/lane ./internal/cli RC=0 (full suite left for before the PR, house rule); DoD 4/5/6/9 proofs opened and their tests run green; scratch board with script 'scripts/my send.sh': run line './scripts/my send.sh' quoted and bash ran it rc=0; send -> blocked -> human refused rc=3, back to send rc=0, after the receipt the same detour lands; two writers: 80 runs of 'jaira receipt' racing 'move --to in-progress' gave 71 receipts keyed r1 before the send-back, 9 refused, 0 receipts keyed to the new round"
 review-verdict: "accept: all ten DoD items hold in the diff (H6CD33 max-rounds already filed via PR #159, M5ABXE wait-for, artifacts on FCMP17); the three give-back findings are fixed and confirmed by hand; gofmt and go vet clean; go test -race -p 2 core/gate core/move core/lane core/board core/role core/shipped and the internal/cli receipt/for-lane/lanes-show/blocked tests pass. No blocker; two edges and a limit left for the person"
 review-round: 4
-review-check: |-
-  1. cd into a scratch git repo, run: jaira init
-  2. mkdir scripts; printf '#!/bin/sh\necho sent $JAIRA_IDEMPOTENCY_KEY\n' > scripts/send.sh; chmod +x scripts/send.sh
-  3. create .jaira/lanes/send.md with frontmatter id: send, name: Send, agentic: true, model-tier: cheap, script: scripts/send.sh, receipt: required, and body 'Send once.'
-  4. add a line 'send' right after 'in-progress' in .jaira/lanes/order
-  5. jaira lanes show send -> shows Script: and Receipt: required lines
-  6. jaira create x --goal g --context c --dod d --assignee me; then jaira move <id> --to send --force
-  7. jaira show <id> --for-lane send -> a '## Skill / script' block with a run line containing JAIRA_IDEMPOTENCY_KEY=<ULID>-send-r1
-  8. jaira move <id> --to review -> refused: lane "send" needs a receipt for round 1
-  9. jaira receipt <id> msg-1 -> 'Receipt for <id> in send: ...-send-r1 msg-1'; run it again -> refused, exit 3
-  10. jaira show <id> --for-lane send -> says the script already ran, do not run it again
-  11. jaira move <id> --to review -> succeeds
-  12. jaira move <id> --to send, then jaira show <id> --for-lane send -> key now ends -r2 and the run line is back
+review-check: "1. cd /home/berk/git/.worktrees/jAIra-encfvz && go build -o /tmp/j ./cmd/jaira  2. in an empty git repo (git init, one empty commit) run /tmp/j init  3. mkdir scripts; put a script 'scripts/my send.sh' that does: echo sent $JAIRA_IDEMPOTENCY_KEY; chmod +x it  4. write .jaira/lanes/send.md with frontmatter id: send, name: Send, agentic: true, model-tier: cheap, script: scripts/my send.sh, receipt: required, and one line of body text; add a line 'send' after 'in-progress' in .jaira/lanes/order  5. /tmp/j lanes show send - you see 'Script:' and 'Receipt: required'  6. /tmp/j create t --goal g --context c --dod d --assignee you, then /tmp/j move <id> --to send --force  7. /tmp/j show <id> --for-lane send --json - 'run' ends in './scripts/my send.sh' in single quotes; paste it into bash - it prints 'sent <ticketid>-send-r1'  8. /tmp/j move <id> --to human --question q - refused, exit 3, 'needs a receipt for round 1'  9. /tmp/j move <id> --to blocked --reason x, then /tmp/j move <id> --to human --question q - refused, exit 3, 'was parked from lane send'  10. /tmp/j move <id> --to send, then /tmp/j receipt <id> msg-1 - 'Receipt for ... msg-1'; run it again - refused, exit 3, 'already has its receipt'  11. --for-lane send --json again - run is empty, script_done is true  12. /tmp/j move <id> --to human --question q - exit 0"
 back-from: signoff
 back-by: person
 back-count: 1
