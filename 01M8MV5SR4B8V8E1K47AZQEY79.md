@@ -2,7 +2,7 @@
 id: 01M8MV5SR4B8V8E1K47AZQEY79
 title: "jaira fetch braucht 3 s CPU, auch wenn nichts Neues da ist; git fetch derselben Refs braucht 0,08 s"
 status: backlog
-ready: false
+ready: true
 creator: Berk
 goal: "Ein Fetch ohne Neuigkeiten kostet kaum mehr als der git-Aufruf selbst, damit Board und Chat die Refs oft (z.B. alle 30 s) holen koennen."
 context: |-
@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T23:45:20Z
-updated-at: 2026-11-30T23:12:10Z
+updated-at: 2026-11-30T23:12:12Z
 assignee: Berk
 updated-by: Berk
 ---
@@ -33,6 +33,7 @@ updated-by: Berk
 - [ ] Ein Profil (pprof oder strace -c) nennt, wofuer die 3 s draufgehen; Ergebnis als Note
 - [ ] jaira fetch ohne neue Refs braucht hoechstens 0,5 s CPU auf demselben Repo (gemessen mit /usr/bin/time, Wert in der Note)
 - [ ] Ein Fetch mit neuen Refs liefert weiter dieselben Ankuenfte (bestehende refsync-Tests gruen)
+- [ ] Board und Chat pollen per ls-remote alle 30 s (einstellbar); ohne Aenderung kostet das hoechstens 0,1 % eines Kerns, gemessen ueber 10 Minuten
 
 ## Options
 
