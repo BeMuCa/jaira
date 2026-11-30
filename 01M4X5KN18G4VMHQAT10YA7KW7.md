@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:09:11Z
+updated-at: 2026-11-30T03:09:13Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -95,3 +95,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:04 · Berk** — testing round 2 (worker-ya7kw7): pass, see test-verdict. hunt-verdict not rewritten (teamlead brief); it still names the hunt at e8592d8d5, so the fix 25da8e367 is not hunted yet.
 - **2026-11-30 03:09 · Berk** — bughunt: change: core/ticket/handover.go:70-78 (FromTickets) - edge - class: a real handover is kept or dropped by whether its sender still resolves in this checkout at read time; any LoadAnywhere error drops it silently from --for-lane input and from move's new_handovers/stderr, with no count or warning (the note itself stays in 'jaira show'): sender deleted, sender file unparseable, handle ambiguous, sender only on a branch/ref this checkout cannot see; example: 'jaira handover E --to B "from E"' then deleting E -> B's --for-lane lists D's handover but not E's. Senders filed to the logbook or archived are still listed (checked). ran: scratch board sb2, delete VMK2YM, show K5EQE2 --for-lane --json
 - **2026-11-30 03:09 · Berk** — bughunt: change: core/ticket/handover.go:72 (FromTickets) + internal/cli/flow.go:756, core/move/move.go:207 - limit - class: one full LoadAnywhere per handover (frontmatter index of every ticket on disk, plus ref and logbook lookup on a miss) on every 'show --for-lane' and CLI move, so cost grows handovers x tickets; example: 302 tickets, 32 handovers on one ticket: show --for-lane 0.54s vs 0.17s with 2. ran: time jaira show K5EQE2 --for-lane todo --json on scratch board
+- **2026-11-30 03:09 · Berk** — bughunt: change: core/ticket/handover.go:42-49 (HandoverText) + internal/cli/flow.go:248-251 - edge - class: only \\n and \\r are flattened; every other control character (ESC, VT, FF, NEL U+0085, U+2028) stays in the note and move prints it raw to the terminal on stderr; example: text 'three\\vfour\\ffive' reaches stderr verbatim (JSON escapes it); an ESC sequence would reach the terminal the same way (read). jaira's own note parser splits only on \\n, so none of these forge a note or end the Progress section (checked). The same raw print exists for every note in 'jaira show' (pre-existing). ran: scratch board move K5EQE2 --to todo --json 2>err
