@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:47:38Z
+updated-at: 2026-11-30T03:47:40Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -212,3 +212,4 @@ Offene Fragen an berkc:
 - **2026-11-30 03:46 · Berk** — hunt report: 3 findings (1 change edge, 2 pre-existing), all notes on CEYMK1, nothing filed | read whole: core/lane/boardtypes.go, refresh.go, the project-idea type folder; read around the change: boards.go LoadBoard/consts, defaultboard.go ResolveOptions, lane.go Set + lanesEquivalent/droppedProtections, callers tickets.go:395, tui/model.go:2450, merge.go mergeStatus; lane.go not read whole (1231 lines) | ran on a scratch board: default done still requires commits (refused), options never leak to the default board, junk options file (CRLF, blank, unknown, control char, 100k line, path-like) ticks only value, a missing options file ticks nothing, create twice exit 3, Project-Idea and ../project-idea exit 2, hand-edited type done.md still 'skipped (edited here)', value on/off both reach done without commits; merge tie not executed, read only
 - **2026-11-30 03:46 · Berk** — bughunt: done at cc497726e - 3 findings (1 change, 2 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/lane/boards.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/lane.go core/lane/refresh.go core/lane/boardtypes/project-idea
 - **2026-11-30 03:47 · Berk** — review: done at cc497726e
+- **2026-11-30 03:47 · Berk** — review: fix-now: core/lane/boardtypes/project-idea/cut.md:5 precedence 40 -> 35 so cut and human no longer tie in merge rank (core/merge/merge.go:351 keeps ours on a tie and loses a move to human); and in TestProjectIdeaType assert that every lane of the type has a distinct precedence. Verdict stays accept; after this one round the ticket goes on to signoff.
