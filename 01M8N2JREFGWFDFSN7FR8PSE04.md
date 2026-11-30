@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:43:26Z
+updated-at: 2026-11-30T20:44:59Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -34,6 +34,8 @@ back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "removed: leftBehind re-read the board file's header although List and LoadAnywhere already hold it - it takes the ticket now. left: CRLF normalising beside refsync.hadBefore (other package, other source: ref history vs. file history, so not shared); heldBefore's two git calls (cached); the sync.Map cache grows by one entry per distinct tied pair - tiny."
+test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/link ./internal/tui ./internal/cli ./core/refsync ./core/web all ok (RC=0). DoD 1-3 checked against the tree. Function: scratch repo with worktree - worker move shows in main without pull; filed+merged copy leaves list and show reads the logbook; real main checkout read-only: PWAF22 gone, no warning, git status unchanged. Failure path: unreadable filed copy -> old warning, rc 0. Writes: none, two parallel lists fine."
+hunt-verdict: "change: 3 findings at 39f62867f - blocker: an earlier stamp hides a board copy whose content the filed copy lacks (concurrent note); edge: writes still land on the hidden copy; edge: several copies per id decided from one pairing"
 ---
 
 # Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
