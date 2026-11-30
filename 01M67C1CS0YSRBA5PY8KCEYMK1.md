@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:58:54Z
+updated-at: 2026-11-30T03:58:56Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -51,15 +51,14 @@ review-verdict-gaps: |-
   note: elsewhere: core/validate/validate.go:342 says "cannot leave the backlog yet" for a ticket on a board without a backlog lane - Y2C9QN or new ticket
   note: elsewhere: "jaira lanes show <id>" has no --board ("unknown flag: --board") - new ticket
 review-check: |-
-  1. cd into a scratch git repo without a remote, run: jaira init
-  2. jaira boards types  -> a line "project-idea" with its description
-  3. jaira boards create ideas --type project-idea --description "Ideas"  -> "ideas -> sharpen -> research -> value -> cut -> human -> done"
-  4. jaira create "an idea" --board ideas --context c ; then jaira show <id>  -> under ## Options: "- [x] value"
-  5. jaira create "code" --context c ; jaira show <id>  -> Options show brainstorm and planning, no value
-  6. jaira lanes --board ideas  -> cut and human each with their own RANK (after the fix: 35 and 40)
-  7. jaira update --lanes --dry-run  -> "0 updated, N unchanged, 0 skipped"
-  8. edit .jaira/boards/ideas/lanes/done.md by hand (change one word), run jaira update --lanes --dry-run again -> it says "skipped ... (edited here)"
-  9. read the five prompts in core/lane/boardtypes/project-idea/*.md and decide on the open point: should an agent be able to move cut -> done without a person (today it can)?
+  1. In a scratch git repo without a remote: jaira init
+  2. jaira boards create ideas --type project-idea --description "Ideas"  -> "ideas -> sharpen -> research -> value -> cut -> human -> signoff -> done"
+  3. jaira create "an idea" --board ideas --context c ; jaira show <id>  -> under ## Options "- [x] value"
+  4. jaira lanes --board ideas  -> RANK 35 for cut and 40 for human
+  5. jaira create "code" --context c --goal g --dod d --assignee <you>; tick DoD 1 (jaira dod <id> 1 --done --proof p); jaira move <id> --to in-progress; then jaira move <id> --to done --what w --why y --resolves r  -> refused: lane "signoff" is a human checkpoint on the way to "done"
+  6. Decide: is that refusal on your normal board what you want? Also try it in the TUI: move a ticket from review to done with the move key - it is refused now; you must move it into signoff and press a
+  7. Optional: the same ticket via jaira move <id> --to blocked --reason x, then jaira move <id> --to done  -> it lands in done (the known gap)
+  8. Walk an idea to signoff (cut -> signoff with --what/--why/--resolves), open the TUI on board ideas, press a on it  -> it lands in done without any commits
 round: 2
 back-from: review
 back-by: lane
