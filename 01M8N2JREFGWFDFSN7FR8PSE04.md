@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:07:37Z
+updated-at: 2026-11-30T21:07:40Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -86,3 +86,4 @@ question: ""
 - **2026-11-30 20:45 · Berk** — report: Store.List blendet Rest-Kopien neben abgelegten Tickets aus, LoadAnywhere zeigt die abgelegte (3 Commits, PWAF22 im Haupt-Checkout read-only geprueft) | human, context unknown | wartet auf Berk: Option 1/2/3 zum Bughunt-Blocker; danach Kanten L2/L3 bauen, Review (fresh), signoff
 - **2026-11-30 21:01 · Berk** — decision (Berk 30.11., via teamlead): "8PSE04: umsetzen!" - gelesen als Option 1 = meine Empfehlung: Stempel entscheidet weiter (aelter = Rest); Schreiben auf eine ausgeblendete Kopie wird verweigert mit Hinweis auf die abgelegte; mehrere Kopien je ID werden einzeln beurteilt; Release-Notiz ohne 'Rest-Datei loeschen'.
 - **2026-11-30 21:07 · Berk** — in-progress Runde 2 (Option 1): (a) Store.CheckFresh verweigert jedes Schreiben auf eine Rest-Kopie (ErrLeftBehind, exit 3, reason left_behind) - sitzt dort, weil Mutate, Archive, Logbook und move alle CheckFresh rufen; Delete nicht, Reject geht ueber Mutate. (b) offBoardDuplicates urteilt je Board-Datei ueber alle abgelegten Kopien (filedCopies); Rest ist, was hinter irgendeiner Ablage liegt, und bekommt keine Warnung. (c) Release-Notiz ohne 'loeschen'. Unterwegs gefunden: der Rat 'jaira delete' waere falsch - delete nimmt auch den Ref weg, den eine abgelegte Datei bis zum Landen braucht; und restore verweigert, solange die Rest-Datei liegt. Darum sagt die Ablehnung: Datei von Hand entfernen, dann 'jaira restore <datei>'. Im Scratch-Repo geprueft: note/move exit 3, Datei unveraendert; rm + restore bringt das Ticket zurueck.
+- **2026-11-30 21:07 · Berk** — critique Runde 3: nichts. Die Sperre sitzt in Store.CheckFresh, der einen Stelle, die Mutate/Archive/Logbook/move schon teilen - kein neuer Pfad je Befehl. Delete bleibt bewusst offen (Aufraeumen), Restore verweigert selbst, solange die Rest-Datei liegt.
