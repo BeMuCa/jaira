@@ -4,7 +4,7 @@ title: "Settings bekommt eine Seite Boards: Liste wie im b-Fenster, Zweck, Lane-
 status: backlog
 ready: true
 creator: berkc
-assignee: berkc
+assignee: Berk
 goal: "Boards werden an einer Stelle in den Settings angesehen und angelegt, so wie Lanes: unter 'Lanes' steht 'Boards'."
 context: |-
   Wunsch von berkc am 30.10.2026 (ersetzt die Taste B auf der Lane-Seite aus 4G07X9):
@@ -24,7 +24,8 @@ related:
   - 01M5659DPY9FK72XVMZFY2C9QN
 commits: []
 created-at: 2026-10-30T21:39:13Z
-updated-at: 2026-10-30T21:39:13Z
+updated-at: 2026-11-30T02:39:39Z
+updated-by: Berk
 ---
 
 # Settings bekommt eine Seite Boards: Liste wie im b-Fenster, Zweck, Lane-Ansicht mit Prompts, und Board anlegen mit Lane-Schnellauswahl
