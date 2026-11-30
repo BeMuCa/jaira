@@ -1430,3 +1430,52 @@ func TestRestoreBesideAnOldRenamedToMarkerIsNotRefused(t *testing.T) {
 		t.Errorf("q4 not back on the board: %+v %v", ms, err)
 	}
 }
+
+// A milestone line whose ticket is gone — no file, no ref, not filed — is
+// still a line rm takes out, by full id or by handle in any case, and the
+// output says the ticket was missing. An argument that names neither a ticket
+// nor a line of the milestone is still refused: that is a typo, not a cleanup.
+func TestRmTakesOutALineWhoseTicketIsGone(t *testing.T) {
+	const gone = "01M4GMPVZQQHCG7HXEBXAK881R"
+	for _, arg := range []string{gone, "AK881R", "ak881r"} {
+		t.Run(arg, func(t *testing.T) {
+			dir := emptyStore(t)
+			h := mkTicket(t, dir, "still here")
+			if out, err := runCLI(t, dir, "milestone", "create", "round-one", h); err != nil {
+				t.Fatalf("create: %v\n%s", err, out)
+			}
+			ms, err := milestone.Load(dir, "round-one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			f, err := os.OpenFile(ms.Path(dir), os.O_APPEND|os.O_WRONLY, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.WriteString("- " + gone + "\n"); err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+
+			out, err := runCLI(t, dir, "milestone", "rm", "round-one", arg, h)
+			if err != nil {
+				t.Fatalf("rm %s: exit %d: %v\n%s", arg, exitCode(err), err, out)
+			}
+			if !strings.Contains(out, "AK881R") || !strings.Contains(out, "missing") {
+				t.Errorf("rm did not say the ticket was missing:\n%s", out)
+			}
+			ms, err = milestone.Load(dir, "round-one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := ms.Members(); len(got) != 0 {
+				t.Errorf("milestone still holds %v", got)
+			}
+
+			out, err = runCLI(t, dir, "milestone", "rm", "round-one", "ZZZZZZ")
+			if exitCode(err) != ExitValidation {
+				t.Errorf("rm of a name that is neither ticket nor line: exit %d, want %d\n%s", exitCode(err), ExitValidation, out)
+			}
+		})
+	}
+}

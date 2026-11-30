@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -236,7 +237,9 @@ func newMilestoneRmCmd() *cobra.Command {
 		Use:   "rm <name> <id>...",
 		Short: "Take tickets out of a milestone",
 		Long: `Removes one line per ticket from the milestone's file, in one write, leaving
-every other line exactly where it was.
+every other line exactly where it was. A line whose ticket no longer exists
+goes the same way, named by its id or handle, and the output says the ticket
+was missing.
 
 The milestone itself stays standing, even when its last ticket leaves. A
 milestone goes away on command and never on its own — an empty one is still a
@@ -457,14 +460,36 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 	if err != nil {
 		return err
 	}
-	ids, err := resolveAll(s, args[1:])
-	if err != nil {
-		return err
+	// add refuses a name that is no ticket: the line would point at nothing.
+	// rm is the way such a line goes again, so there a name that is no ticket
+	// is matched against the milestone's own lines instead.
+	var ids, gone []string
+	for _, a := range args[1:] {
+		id, err := resolveRef(s, a)
+		switch {
+		case err == nil:
+			ids = append(ids, id)
+		case add:
+			return err
+		default:
+			gone = append(gone, a)
+		}
 	}
 
-	var touched []string
+	var touched, missing []string
 	ms, err := milestone.Edit(s.Root, s, refs, name, func(ms *milestone.Milestone) error {
-		for _, id := range ids {
+		touched, missing = nil, nil
+		all := append([]string(nil), ids...)
+		for _, a := range gone {
+			id, ok := memberNamed(ms, a)
+			if !ok {
+				return fail(ExitValidation, "no_such_ticket",
+					"%q names no ticket here and no single line of milestone %q", a, ms.Name)
+			}
+			all = append(all, id)
+			missing = append(missing, id)
+		}
+		for _, id := range all {
 			changed := false
 			if add {
 				changed = ms.Add(id)
@@ -485,6 +510,9 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 	if g.jsonOut {
 		out := milestoneJSON(ms, s.Root, nil)
 		out["changed"] = strOrEmpty(touched)
+		if len(missing) > 0 {
+			out["missing"] = missing
+		}
 		return emit(w, out)
 	}
 	label := milestoneLabel(s.Root, ms)
@@ -497,7 +525,11 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 		return nil
 	}
 	for _, id := range touched {
-		fmt.Fprintf(w, "%s %s %q\n", ticket.Handle(id), verb, label)
+		note := ""
+		if slices.Contains(missing, id) {
+			note = " (its ticket is missing: no file, no ref, not filed)"
+		}
+		fmt.Fprintf(w, "%s %s %q%s\n", ticket.Handle(id), verb, label, note)
 	}
 	fmt.Fprintf(w, "%s now holds %d ticket(s).\n", label, len(ms.Members()))
 	return nil
@@ -785,6 +817,22 @@ func editRefusal(s *ticket.Store, name string, err error, inLogbook string) erro
 	default:
 		return err
 	}
+}
+
+// memberNamed finds the one line of ms that ref names, by full id or by
+// handle, in any case. It is how rm reaches a line whose ticket is gone, where
+// resolveRef has nothing left to look the name up in.
+func memberNamed(ms *milestone.Milestone, ref string) (string, bool) {
+	found := ""
+	for _, id := range ms.Members() {
+		if strings.EqualFold(id, ref) || strings.EqualFold(ticket.Handle(id), ref) {
+			if found != "" && found != id {
+				return "", false
+			}
+			found = id
+		}
+	}
+	return found, found != ""
 }
 
 // resolveAll turns handles, prefixes and full ids into full ids, refusing the

@@ -1,0 +1,1 @@
+- To clean a milestone line whose ticket no longer exists, run `jaira milestone rm <milestone> <id or handle>`: it now takes the line out, exits 0 and says the ticket was missing (with `--json`, its id is under `missing`), where it used to refuse the id.
