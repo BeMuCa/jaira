@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:44:21Z
+updated-at: 2026-11-30T20:44:24Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -27,7 +27,10 @@ outcome-what: "boardFit sizes open lanes with fullColWidth: lanes that fit at mi
 outcome-why: "Berk: open lanes had grown fat (46 cols with z at 200) and z stretched them instead of showing more lanes"
 outcome-resolves: "DoD 1-3 and 5; DoD 4 (seen by a person) is Berk's. Checked: concurrency n/a (pure function on render), error paths n/a, unusual input: width below min (one lane, drawn at min as before), 0 lanes guarded by the early return, 300+ cols (cap, blank right edge); permissions n/a"
 review-summary: "Delta review from 426e9607a to 9c9ceaa37 (the fix-now round). The whole change: boardFit now sizes open lanes with fullColWidth - as many lanes as fit at minColWidth 18 share the terminal, capped at maxColWidth 28, and thin (z) lanes are left out of that sum, so z no longer stretches open lanes; it only frees room for more lanes, and leftover space stays blank at the right edge. This round changed two test lines only: TestZShowsAllFourteenLanesAt200 now fails (Fatalf) instead of logging when all 14 lanes already fit without z, so it can no longer pass without proving anything; and the Skipf text in TestZMakesRoomForLanesThatWereOffScreen now says 160 columns, matching the width the test runs at. Both findings of the previous review are answered."
-review-gaps: "fix round: nothing to remove - two test lines changed (Logf->Fatalf, Skipf text)"
+review-gaps: |-
+  note: limit: with z the open lanes keep the width they had without z, so on a wide terminal where everything already fits (e.g. 252 columns, 13 lanes) z leaves a blank strip on the right; that is what the ticket asks for, and 18/28 are tuning values to be set with Berk at the running board (DoD 4)
+  note: elsewhere: internal/tui/lanefocus.go:44 comment still says a board column is clamped to 22-34 columns; wrong before this change too, now 18-28
+  note: elsewhere: on a terminal narrower than 18 columns a lane is still drawn 18 wide, wider than the screen (view.go max(minColWidth, ...)); the old code did the same at 22
 test-verdict: "pass (round 2, stop-after-fix): build/vet clean; go test -race -p 2 -count=1 ./internal/tui over the lane-width, fold and z tests RC=0; delta is 2 test lines; DoD 1-3,5 still hold, DoD 4 left for the person"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
 review-verdict: "accept: DoD 1-3 and 5 are met by the code and the new tests (go test -race ./internal/tui passes, gofmt/vet clean); DoD 4 is the person's to tick and correctly open; one small test gap goes back as fix-now"
