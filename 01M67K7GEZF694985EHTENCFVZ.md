@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T19:50:35Z
+updated-at: 2026-11-30T19:53:41Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -255,3 +255,4 @@ Offene Fragen an berkc
 - **2026-11-23 22:48 · BeMuCa** — bughunt: change: internal/cli/flow.go:603 (also printed at :852) - class: the lane's script path is interpolated into the run line unquoted, and core/lane/lane.go:435 accepts any filepath.IsLocal name, including spaces and shell metacharacters ($, ;, quotes); example: script: "scripts/my send.sh" gives run ".../my send.sh" and bash -c on it fails with './scripts/my: No such file or directory' (exit 127); ran: scratch board, show --for-lane send --json | json get run, then bash -c on it
 - **2026-11-23 22:48 · BeMuCa** — bughunt: done at 5b1bf7156 - 3 findings (3 change, 1 of them blocker, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; master conflicts in announce.go/gate.go/lanesection_test.go/jaira-worker SKILL.md are textual (both sides append) and hide no defect; files: .claude/skills/jaira/SKILL.md README.md core/board/announce.go core/board/lanesection_test.go core/gate/gate.go core/gate/receipt_test.go core/lane/facts.go core/lane/lane.go core/lane/lane_test.go core/release/notes/ENCFVZ.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/jaira/SKILL.md core/role/target.go core/role/target_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/flow.go internal/cli/receiptlane_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tickets.go
 - **2026-11-30 19:49 · Berk** — Given back from signoff: Berk 30.11. will ENCFVZ drin haben - (1) Blocker aus dem Bughunt vom 23.11.: internal/cli/resume.go:90-110 Quittung wird aus Lane/Runde geschrieben, die vor dem Lock gelesen wurden; (2) core/gate/gate.go:452 Receipt-Gate laesst sich ueber blocked umgehen; (3) internal/cli/flow.go:603/:852 Skriptpfad unquotiert in der run-Zeile.
+- **2026-11-30 19:53 · Berk** — in-progress round after signoff give-back: fix 1 - jaira receipt now writes through writeReceipt (internal/cli/resume.go), which refuses with receipt_moved (exit 3) when the fresh copy under the lock is in another lane or round than the copy read before; chose refuse over recompute-under-lock because recomputing would still stamp the new round, which is exactly the bug. fix 3 - run line quotes ./<script> with shellQuote (flow.go), plain paths stay unquoted so the existing output is unchanged.
