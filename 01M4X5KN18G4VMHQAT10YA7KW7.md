@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: in-progress
+status: critique
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -24,7 +24,7 @@ updated-at: 2026-11-30T02:52:33Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
-outcome-what: "New 'jaira handover <from> --to <id> [text] [--ticket <id>]' writes a note 'handover from <HANDLE>: <text>' on the receiving ticket. 'show --for-lane' lists them under handovers (from, by, at, text, new) with handovers_new; jaira move stamps handovers-seen on a ticket that has handovers and prints on stderr the ones that came since its last move. Teamlead skill: split a two-board request into two linked tickets with the touch point on both; worker skill: read handovers."
+outcome-what: "As round 1, plus: showForLane reads the handovers and the stamp once for both output branches (critique round 1). New 'jaira handover <from> --to <id> [text] [--ticket <id>]' writes a note 'handover from <HANDLE>: <text>' on the receiving ticket; 'show --for-lane' lists them under handovers with handovers_new; jaira move stamps handovers-seen and prints on stderr what came since the last move; teamlead and worker skill text."
 outcome-why: "A worker on one board had no way to tell the worker of a linked ticket on another board what it needs (endpoint, format), and show --for-lane carried nothing from linked tickets. Stored on the receiver so its lane input reads only its own ticket and a later join/handover gate can count handovers from X on Y."
 outcome-resolves: "DoD 1-4. Checked: concurrency - a handover is one Mutate under the per-ticket lock, same as a note; a receiver whose file lags the ref is refused on its next write and sees the handover after pull. Error paths - refusals before any write (self, no text, no --to, unknown ids; tested). Unusual input - multi-line text kept (regex (?s)), hand-written notes in the same shape count, a doc-less ticket reads no stamp. Permissions - none beyond writing a ticket, as note does. Not covered: without a usable remote handovers travel between worktrees only through git, like any note."
 review-summary: "internal/cli/flow.go:785 and :871 read Handovers and HandoversSeen twice, once per output branch, and call IsNew twice per entry; read them once above 'if g.jsonOut' (beside fields/missing) and let both branches use that"
