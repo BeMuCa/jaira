@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:23:43Z
+updated-at: 2026-11-30T21:23:46Z
 updated-by: Berk
 claimed-by: 8pse04-review
 claimed-at: 2026-11-30T21:20:39Z
@@ -54,6 +54,7 @@ review-verdict-gaps: |-
   note: limit: heldCache keeps a cached 'not held in git' answer until the process restarts, so a long-running TUI shows a tied leftover with the warning until restarted (accepted in critique, same as refsync.hadCache)
   note: elsewhere: internal/cli/logbook.go:402 - the milestone filing gate counts any Load error of a member (broken frontmatter, permission denied) as already filed, not only not-found; there before this change (b54bb3a5e / c08ecb911), found by the round-3 hunt
   note: elsewhere: a worktree with no .jaira/tickets falls back to the main checkout's board (Discover, core/ticket/store.go:289), so jaira pull/move/logbook run there write into the main checkout; reproduced again in this review's temp repo; known from the brainstorm note, not this change
+review-check: "1. cd $(mktemp -d) && git init -q --bare remote.git && git init -q -b master main && cd main && git remote add origin ../remote.git && git commit -q --allow-empty -m init && git push -q origin master && jaira init && jaira share && git add -A && git commit -qm board  2. jaira create demo --goal g --context c --dod d   (note the 6-letter handle, here H)  3. git worktree add ../wt -b feat/x && cd ../wt && mkdir -p .jaira/tickets && jaira pull H && git add .jaira/tickets && git commit -qm 'feat(H): take'  4. cd ../main && jaira pull H   (an untracked copy now sits in main)  5. cd ../wt && jaira move H --to done --force && jaira logbook H && git add -A .jaira && git commit -qm 'chore(H): file'  6. cd ../main && jaira list   -> H shows in Done with [behind ref: pull it]  7. git merge feat/x && jaira list   -> 'No tickets match.' and NO 'one of the two has to go' warning, though .jaira/tickets/ still holds the old copy  8. jaira show H   -> first line 'off the board: .../logbook/...'  9. jaira note H x; echo $?   -> refused 'this file is a copy left behind', exit 3  10. rm .jaira/tickets/*demo*.md && jaira restore <the file name from step 9>   -> the card is back on the board"
 ---
 
 # Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
