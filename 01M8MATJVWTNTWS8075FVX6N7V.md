@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-11-30T23:12:05Z
+updated-at: 2026-11-30T23:12:08Z
 updated-by: Berk
 ---
 
@@ -41,6 +41,7 @@ updated-by: Berk
 - [ ] Notification zeigt vorerst nur Ticket-Zuweisungen
 - [ ] Chat zeigt Nachrichten je Teamkollege aus jaira msg
 - [ ] core/release/notes/<handle>.md hat eine Zeile fuer die sichtbare Aenderung
+- [ ] Notification zeigt die V1-Typen aus der Note vom 01.12 (1,2,3,4,5,6,8,10+PR abgelehnt,17,18,20), jeder mit eigenem Test, nicht nur Ticket-Zuweisungen
 
 ## Options
 
