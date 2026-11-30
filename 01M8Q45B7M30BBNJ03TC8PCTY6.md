@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:18:22Z
+updated-at: 2026-11-30T21:18:25Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -36,13 +36,12 @@ review-gaps: |-
   note: elsewhere: a lane name with double-width runes (CJK, emoji) in a thin strip may overflow the 4-cell strip - internal/tui/view.go renderThinColumn, same before 4QMKAF, from the bughunt note, not reproduced
 test-verdict: "pass: go build/vet/gofmt clean, go test -race -count=1 ./internal/tui ok (192s, RC=0); DoD 1,2,3,4,6 verified in tree (TestZDrawsEveryEmptyLaneAsItsOwnStrip, TestZKeepsTheCursorLaneFullWhenEveryLaneIsEmpty, TestQwertzZThinsEmptyLanesAndWidensThemAgain); shotgen on scratch board without remote, 160x16: z = 9 own strips + HITL full, same shape as 05e92ab51; filter qqq + z = Backlog full, 9 strips (old: 10 strips); failure path: no lanes guarded by len(m.cols)>0; writes nothing, so no two-writer case. DoD 5 left for Berk."
 hunt-verdict: "pass: bughunt done at 35b7597d1, 0 change, 0 pre-existing"
-review-verdict: "accept: the change is an exact revert of 4QMKAF's view.go plus a 4-line all-thin rule, tests prove one strip per lane and a full cursor lane; no blocker - only DoD 2's tick is missing (fix-now)"
-review-round: 1
+review-verdict: "accept: delta review - no code change since 35b7597d1, the one fix-now (DoD 2 tick) is closed, go test -race ./internal/tui -run 'TestZ|Qwertz' passes; only DoD 5 (seen by a person) stays open for Berk"
+review-round: 2
 review-verdict-gaps: |-
-  note: edge: fix-now: DoD 2 is unticked although the code meets it - tick it with proof TestZDrawsEveryEmptyLaneAsItsOwnStrip (internal/tui/thinstrip_test.go:172); left open, the move to done is refused
   note: limit: full lanes still stretch to the terminal width and the line under a lane header stays - both were in the August board (ticket note DoD1 Herkunft); a width cap is T6P2AV
   note: limit: the branch carries DGGQ8Q's two commits (0400bf4fd, 5567f1207) via merge 17cff629a, so its pull request lands DGGQ8Q too
-  note: elsewhere: a lane name with double-width runes (CJK, emoji) in a thin strip may overflow the 4-cell strip - view.go renderThinColumn, same before 4QMKAF, from the bughunt note, not reproduced
+  note: elsewhere: a lane name with double-width runes (CJK, emoji) in a thin strip may overflow the 4-cell strip - internal/tui/view.go renderThinColumn, same before 4QMKAF, from the bughunt note, not reproduced
 review-check: "1. cd /home/berk/git/.worktrees/jAIra-8pcty6 && go build -o /tmp/jaira-8pcty6 ./cmd/jaira  2. copy a board you know to a scratch dir with no git remote (the TUI pushes refs), cd there and run /tmp/jaira-8pcty6  3. press z: every empty lane is its own thin strip with its whole name down it, one box per lane, no '─' lines between names inside a strip  4. press z again: all lanes normal width again  5. type a filter that matches nothing (e.g. / then xyzxyz), press z: the lane under the cursor stays full width with its name and '0', the rest are strips; h and l move the full lane along  6. DoD 5 (seen by a person): this is it - tick it if the board looks like the August one with and without z and with the filter  7. optional: go test -race ./internal/tui -run 'TestZ|Qwertz' -count=1 prints ok"
 round: 2
 back-from: review
