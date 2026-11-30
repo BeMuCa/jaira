@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -187,5 +188,64 @@ func TestLanesShowNamesTheSkillScriptAndReceipt(t *testing.T) {
 	got := jsonCLI(t, dir, "lanes", "show", "send")
 	if got["skill"] != "ponytail" || got["script"] != "scripts/send.sh" || got["receipt_required"] != true {
 		t.Errorf("lanes show --json = skill %v script %v receipt_required %v", got["skill"], got["script"], got["receipt_required"])
+	}
+}
+
+// A move that lands between reading the ticket and writing its receipt must not
+// get the receipt: sent back and moved into the lane again, the ticket is in a
+// new round whose script never ran, and a receipt keyed to that round would
+// let it leave without its side effect.
+func TestReceiptRefusedWhenTheTicketMovedBeforeTheWrite(t *testing.T) {
+	dir, h := receiptBoard(t, map[string]string{"send": sendLane}, "send")
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen, err := s.Load(h["send"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	lanes, err := lane.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, ok := lanes.Get("send")
+	if !ok {
+		t.Fatal("no send lane")
+	}
+	for _, to := range []string{"in-progress", "send"} {
+		if out, err := runCLI(t, dir, "move", h["send"], "--to", to, "--force"); err != nil {
+			t.Fatalf("move --to %s: %v\n%s", to, err, out)
+		}
+	}
+
+	_, _, err = writeReceipt(s, seen, l, "message 42")
+	if exitCode(err) != ExitValidation {
+		t.Errorf("a receipt read in round 1 and written in round 2: exit %d, want %d (%v)", exitCode(err), ExitValidation, err)
+	}
+	if got := jsonCLI(t, dir, "show", h["send"], "--for-lane", "send"); got["script_done"] != false {
+		t.Errorf("after the refused receipt script_done = %v, want false: this round's script has not run", got["script_done"])
+	}
+}
+
+// The run line is pasted into a shell as is, so a script path with a space, a
+// quote or a dollar sign must still name that one file.
+func TestForLaneRunLineQuotesTheScriptPath(t *testing.T) {
+	odd := strings.Replace(sendLane, "script: scripts/send.sh", `script: "scripts/it's my $send.sh"`, 1)
+	dir, h := receiptBoard(t, map[string]string{"send": odd}, "send")
+	script := filepath.Join(dir, "scripts", "it's my $send.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho ran \"$JAIRA_LANE\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got := jsonCLI(t, dir, "show", h["send"], "--for-lane", "send")
+	if got["script"] != "scripts/it's my $send.sh" {
+		t.Fatalf("script = %v, the lane file did not load the odd path", got["script"])
+	}
+	run, _ := got["run"].(string)
+	cmd := exec.Command("sh", "-c", run)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil || strings.TrimSpace(string(out)) != "ran send" {
+		t.Errorf("sh -c %q: %v\n%s", run, err, out)
 	}
 }

@@ -100,16 +100,7 @@ back into the lane is a new round, so it may write a receipt again.`,
 				return fail(ExitValidation, "no_receipt", "lane %q does not require a receipt", cur.Status)
 			}
 
-			var receipt string
-			t, err := s.Mutate(args[0], func(t *ticket.Ticket) error {
-				// Checked on the fresh copy, so two sessions writing at once cannot
-				// both pass the check.
-				if gate.HasReceipt(t, l.ID) {
-					return fail(ExitValidation, "receipt_exists", "lane %s already has its receipt for this round (%s); a second one would record the side effect twice", l.ID, ticket.Handle(t.ID))
-				}
-				receipt = gate.ReceiptKey(t, l.ID) + " " + result
-				return t.Doc().SetScalar(gate.ReceiptField(l.ID), receipt)
-			})
+			t, receipt, err := writeReceipt(s, cur, l, result)
 			if err != nil {
 				return err
 			}
@@ -120,6 +111,28 @@ back into the lane is a new round, so it may write a receipt again.`,
 			return nil
 		},
 	}
+}
+
+// writeReceipt writes the receipt for lane l, which seen — the copy the
+// caller read before taking the lock — was in. Lane and round are checked
+// again on the fresh copy under the lock: a move landing in between would
+// otherwise stamp the receipt with a round its script never ran in, and that
+// round's side effect would never happen.
+func writeReceipt(s *ticket.Store, seen *ticket.Ticket, l *lane.Lane, result string) (*ticket.Ticket, string, error) {
+	var receipt string
+	t, err := s.Mutate(seen.ID, func(t *ticket.Ticket) error {
+		if t.Status != seen.Status || ticket.CurrentRound(t) != ticket.CurrentRound(seen) {
+			return fail(ExitValidation, "receipt_moved", "%s moved from %s round %d to %s round %d while the receipt was written; read 'jaira show %s --for-lane %s' again", ticket.Handle(t.ID), seen.Status, ticket.CurrentRound(seen), t.Status, ticket.CurrentRound(t), ticket.Handle(t.ID), t.Status)
+		}
+		// Checked on the fresh copy, so two sessions writing at once cannot
+		// both pass the check.
+		if gate.HasReceipt(t, l.ID) {
+			return fail(ExitValidation, "receipt_exists", "lane %s already has its receipt for this round (%s); a second one would record the side effect twice", l.ID, ticket.Handle(t.ID))
+		}
+		receipt = gate.ReceiptKey(t, l.ID) + " " + result
+		return t.Doc().SetScalar(gate.ReceiptField(l.ID), receipt)
+	})
+	return t, receipt, err
 }
 
 func newResumeCmd() *cobra.Command {

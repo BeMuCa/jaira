@@ -600,10 +600,19 @@ func laneRunFor(root string, t *ticket.Ticket, l *lane.Lane) laneRun {
 			r.missing = append(r.missing, fmt.Sprintf("script %s (not found under the repository root)", l.Script))
 		}
 		if !r.scriptDone {
-			r.run = fmt.Sprintf("JAIRA_IDEMPOTENCY_KEY=%s JAIRA_TICKET=%s JAIRA_LANE=%s ./%s", r.key, ticket.Handle(t.ID), l.ID, l.Script)
+			r.run = fmt.Sprintf("JAIRA_IDEMPOTENCY_KEY=%s JAIRA_TICKET=%s JAIRA_LANE=%s %s", r.key, ticket.Handle(t.ID), l.ID, shellQuote("./"+l.Script))
 		}
 	}
 	return r
+}
+
+// shellQuote makes s one word for a POSIX shell: a script path may hold
+// spaces or shell metacharacters, and the run line is pasted into bash as is.
+func shellQuote(s string) string {
+	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // showForLane assembles the bounded input a lane's agent should receive.
