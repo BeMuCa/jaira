@@ -15,11 +15,11 @@ definition-of-done: jaira plugin ls zeigt den Katalog mit installierter und neue
 tags:
   - cli
 blocked-by:
-  - R6X6FH
+  - 01M8BQFBMS778FE9WK6YDAW7WP
 related: []
 commits: []
 created-at: 2026-11-05T09:47:08Z
-updated-at: 2026-11-30T01:54:47Z
+updated-at: 2026-11-30T01:54:49Z
 updated-by: Berk
 ---
 
