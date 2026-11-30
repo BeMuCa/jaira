@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T11:47:18Z
+updated-at: 2026-11-30T11:47:21Z
 updated-by: Berk
 ---
 
@@ -43,4 +43,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 11:47 · Berk** — Berk 30.11. fragt: muss man den Ticket-Stand ueberhaupt committen, der Ref ist doch immer aktuell? Antwort im Chat: Zwischenstaende nein - der Ref ist die Wahrheit; gebraucht wird der Datei-Commit nur (1) als Logbook-Eintrag beim Ablegen (dauerhaftes Archiv in git), (2) damit der PR-Diff Code und Ticket zusammen zeigt, (3) auf einem Board ohne Remote/nicht geteilt. Beim Bauen pruefen, ob (2) die Lane-Commits rechtfertigt oder der Logbook-Commit allein reicht.
