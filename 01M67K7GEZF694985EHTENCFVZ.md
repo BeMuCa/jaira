@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T20:08:25Z
+updated-at: 2026-11-30T20:08:28Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -269,3 +269,4 @@ Offene Fragen an berkc
 1. (recommended) discard them in the worktree: git checkout -- .jaira/lanes/critique.md .jaira/lanes/in-progress.md .jaira/lanes/optimize.md .jaira/lanes/pre-process.md .jaira/lanes/review.md .jaira/lanes/testing.md AGENTS.md CLAUDE.md, then jaira move ENCFVZ --to signoff; nothing is lost, master already holds the lane files and the block is regenerated - trade-off: the worktree runs the older lane files until master is merged
 2. merge origin/master into feat/ENCFVZ-skill-lane, run a delta bughunt, then move - trade-off: 1067 commits, textual conflicts in announce.go/gate.go/lanesection_test.go/jaira-worker SKILL.md (bughunt 23.11.), a new review round
 3. the person moves it with --force - trade-off: the gate is overridden instead of satisfied
+- **2026-11-30 20:08 · Berk** — report: round 4 fixed the three give-back findings (receipt race, blocked detour via parked-from, quoted script path), 3 commits ce8fafc4d..2a2791bfa, each fix with a test that fails without it; review accept | human, context unknown | open: the 8 pre-existing uncommitted board files block the signoff gate (question on the ticket, needs a person); review edges L parked-from never cleared, hand-set receipt/parked-from via jaira set; follow-up JRQQH4 filed
