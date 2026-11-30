@@ -19,14 +19,14 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:38:21Z
+updated-at: 2026-11-30T20:40:53Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
 outcome-what: "boardFit sizes open lanes with fullColWidth: lanes that fit at minColWidth (18) share the terminal, capped at maxColWidth (28), computed without thin lanes; the window is fitted at that real width"
 outcome-why: "Berk: open lanes had grown fat (46 cols with z at 200) and z stretched them instead of showing more lanes"
 outcome-resolves: "DoD 1-3 and 5; DoD 4 (seen by a person) is Berk's. Checked: concurrency n/a (pure function on render), error paths n/a, unusual input: width below min (one lane, drawn at min as before), 0 lanes guarded by the early return, 300+ cols (cap, blank right edge); permissions n/a"
-review-summary: none
+review-summary: "Open lanes now have a fixed width range of 18..28 cells (border included); before, the minimum was 22 and they stretched across the whole terminal. A new function fullColWidth (internal/tui/view.go:275) works the width out from the terminal width and the number of lanes only: as many lanes as fit at 18 share the terminal, capped at 28. Lanes drawn thin by z are left out of that sum, so pressing z no longer widens the open lanes; the room it frees shows more lanes, and anything left over stays blank on the right. boardFit budgets every open lane at that width before choosing the window, instead of choosing the window at the minimum and stretching afterwards. Result at 200 columns on a 14-lane board: 11 lanes fit without z (18 wide), all 14 with z. Tests: a new lanewidth_test.go (max width at 200/300, same width with and without z, 14 lanes at 200 with z) and four older tests changed from 'z widens' to 'z keeps the width'. Release note core/release/notes/T6P2AV.md. Full review of 7227395..426e960."
 review-gaps: "removed nothing further: the change already deleted the stretch block (full, thinCells). fullColWidth kept as a helper - boardFit and two tests call it, and it carries the why. Left: lanewidth_test.go columnWidths reads the border row like TestBoardRowFillsTerminalWidth does inline; not merged, that test measures total row width, the helper per-column widths. No hot-path cost: one division per render."
 test-verdict: "pass: gofmt/vet/build clean; go test -race -p 2 ./internal/tui ./scripts/... RC=0 after clean testcache (no full ./... per house rule). DoD 1,2,3,5 verified: proof tests exist and pass (also shown failing on the old view.go). DoD 4 left for the person. Function: shotgen on a remote-less copy of the real 14-lane board - 200 cols 11 lanes of 18 without z, all 14 with z at 18; 300 cols 21; 500 cols capped at 28 with blank edge; 10/17/40 cols render without panic. Change writes nothing - no concurrency/failure-write path."
 hunt-verdict: "pass: bughunt done at 426e9607a, 0 findings (0 change, 0 pre-existing)"
