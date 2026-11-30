@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:10:17Z
+updated-at: 2026-11-30T03:13:39Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -53,6 +53,7 @@ hunt-verdict: "pass: bughunt done at 25da8e367, 0 blockers; 4 change: 2 edge (Fr
   proof: core/ticket/handover.go:42 HandoverText joins lines with ' / '; :70 Store.FromTickets; test TestHandoverTextCannotForgeOrBreakOut (fails 7x without the join)
 - [x] Every move that stamps handovers-seen tells whoever drives it: CLI on stderr and in move --json (new_handovers); TUI moves do not stamp; Test
   proof: core/move/move.go:189 ShowHandovers; internal/cli/flow.go:263 new_handovers; tests TestMoveStampsHandoversSeenOnlyWhereTheyAreShown, TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
+- [ ] A handover is never dropped for its sender: on disk, filed away or only on its ref it is known; deleted, unreadable or a forged id it stays listed with known=false and a visible 'unverified'; only a self-handover is left out; a receiver only on its ref is refused with the exact 'jaira pull <id>' line and nothing written; no control character survives in handover text; parametrised Test
 
 ## Options
 
