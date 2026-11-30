@@ -19,14 +19,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:36:58Z
+updated-at: 2026-11-30T02:37:05Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
 outcome-what: "milestone rm: a name that is no ticket is matched against the milestone's own lines and removed with '(its ticket is missing ...)', --json 'missing'. Round 2: a handle whose ticket is no line here is tried as a line handle first, so a gone line sharing a handle with an existing ticket goes too; a ticket file that is there but cannot be read (body or frontmatter broken) refuses rm with exit 3 unreadable_ticket naming the read error, line kept. add unchanged."
 outcome-why: "editMembers resolved every argument through resolveRef, which refuses an id with no ticket and folds every read error into no_such_ticket - right for add, wrong for rm; Berk's give-back named the two edges the first round left."
 outcome-resolves: "DoD 1-5: TestRmTakesOutALineWhoseTicketIsGone, TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries, TestRmNamesTheReadErrorOfAnUnreadableTicket; binary on a scratch board: unreadable file -> exit 3 with the parse error"
-review-summary: "internal/cli/milestones.go memberNamed doc comment still says it is how rm reaches a line 'where resolveRef has nothing left' - rm no longer calls resolveRef and now also uses it when the name resolves to a ticket that is no line here; say that instead"
+review-summary: "none"
 round: 4
 back-from: critique
 back-by: lane
