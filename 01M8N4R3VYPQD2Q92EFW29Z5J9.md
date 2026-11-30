@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:50:31Z
+updated-at: 2026-11-30T02:50:54Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -52,3 +52,4 @@ review-gaps: "none: no new code, only names, prompts, docs, a test and two fixtu
 ## Progress
 - **2026-11-30 02:45 · Berk** — decisions (worker 30.11., no open question): (1) jaira update --lanes already does DoD 2 generically - core/lane/refresh.go RefreshShipped replaces a board lane file whose bytes are an older shipped version (core/shipped/shipped.sha256) and skips + reports an edited one; so the work is: change the shipped files, append their new hashes, and a test that pins the rename for signoff and human. (2) The prompts of 15-pre-process.md and 25-critique.md say 'HITL lane' - renamed to 'Question lane', same refresh path. (3) Left alone: the phrase 'the human review lane' in the generated agent block (core/board/announce.go:167, hence every board's CLAUDE.md/AGENTS.md) and in core/role/jaira/SKILL.md:384 - changing it regenerates CLAUDE.md on every board and is a descriptive phrase, not the display name; README/docs/AGENTS.md get 'signoff lane'. Person may want the block changed too -> say so at review. (4) README alt text of docs/img/board-main.png still says 'Human Review' because the picture shows it; regenerating the image is out of scope. (5) This repo's own .jaira/lanes/{signoff,human}.md are not edited on this branch: the main checkout has lane edits; 'jaira update --lanes' there after the merge renames them if untouched.
 - **2026-11-30 02:50 · Berk** — critique (first pass, whole diff): none. Fits: the rename rides the existing RefreshShipped path (core/lane/refresh.go) and its fixture pattern (core/lane/testdata/testing-catalogue-<sha>.md) instead of a rename step of its own. Let stand (see the decisions note): 'human review lane' in the generated agent block and the jaira skill; README alt text and docs/img/board-main.png (demoworld.sh renders it) still show the old names until the picture is regenerated; core/lane/next.go:26 and internal/tui/lanes.go:865 comments name HITL/human review as history of what was measured.
+- **2026-11-30 02:50 · Berk** — testing: note: edge: pre-existing - jaira update --lanes on a board whose signoff.md is garbage exits 0 and leaves it untouched without naming it in the lanes line; not this ticket's change.
