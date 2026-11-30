@@ -13,14 +13,16 @@ context: |-
 definition-of-done: "Brainstorm: Ausloeser (terminale Lane/Feld), wer die Folgetickets anlegt, wie der Teamlead die Kette sieht"
 tags:
   - concurrency
-blocked-by: []
+blocked-by:
+  - 01M67C1CS0YSRBA5PY8KCEYMK1
+  - 01M8N517284M0V6Z1YY8DEGZ5T
 related:
   - 01M4X5KN18G4VMHQAT10YA7KW7
   - 01M67C1CS0YSRBA5PY8KCEYMK1
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T23:44:53Z
-updated-at: 2026-11-30T02:40:55Z
+updated-at: 2026-11-30T02:40:56Z
 updated-by: Berk
 ---
 
