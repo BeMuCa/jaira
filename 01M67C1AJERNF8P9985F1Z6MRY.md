@@ -49,4 +49,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 02:39 · Berk** — Teamlead 2026-11-30: Basis. Braucht 4G07X9 (Katalog, boards create, Taste B) UND KVMG0K (aktive Boards, b-Fenster) - beide in signoff, nicht auf master, beide ueber 1000 Commits hinter master. Zweig feat/1z6mry von origin/master, dann origin/feat/4G07X9-boards-catalogue und origin/feat/KVMG0K-board-switch hineinmergen. Mit git merge-tree geprueft: 4G07X9 geht sauber; KVMG0K hat einen Konflikt in core/gitrepo/git.go. Der PR dieses Tickets zeigt deren Commits mit, bis sie gemergt sind. Zwei DoD-Punkte kommen aus 57TDND (boards zeigt aktiv, Teamlead nimmt nur aktive).
