@@ -16,7 +16,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T23:45:24Z
-updated-at: 2026-11-29T23:45:24Z
+updated-at: 2026-11-30T23:12:01Z
+assignee: Berk
+updated-by: Berk
 ---
 
 # ~/.jaira/metrics.csv ordnet Kosten nicht zu: Spalte ticket leer, lane immer teamlead, kein Modell
