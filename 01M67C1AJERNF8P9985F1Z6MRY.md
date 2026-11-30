@@ -24,7 +24,7 @@ related:
   - 01M5659DPY9FK72XVMZFY2C9QN
 commits: []
 created-at: 2026-10-30T21:39:13Z
-updated-at: 2026-11-30T02:39:51Z
+updated-at: 2026-11-30T02:39:54Z
 updated-by: Berk
 ---
 
@@ -37,6 +37,7 @@ updated-by: Berk
 - [ ] Die Taste B auf der Lane-Seite entfaellt
 - [ ] Release-Note-Zeile
 - [ ] 'jaira boards' zeigt je Board aktiv/inaktiv und '--json' gibt es aus (aus 57TDND uebernommen, Teamlead 2026-11-30); Test
+- [ ] jaira-teamlead ordnet neue Tickets nur aktiven Boards zu; ein Test pinnt den Skill-Text (aus 57TDND uebernommen, Teamlead 2026-11-30)
 
 ## Options
 
