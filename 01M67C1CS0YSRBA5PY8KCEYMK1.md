@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:41:23Z
+updated-at: 2026-11-30T03:41:26Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -53,7 +53,7 @@ claimed-at: 2026-11-30T03:34:29Z
 - [x] type folder core/lane/boardtypes/project-idea: description, order, options, ideas/sharpen/research/value/cut lanes, done.md without requires-commits
 - [x] options file: CreateBoard copies it, LoadBoard reads it, ResolveOptions ticks it
 - [x] tests: create the type, value pre-ticked and deselectable, idea without commits reaches done
-- [ ] release note, scratch-board walk-through
+- [x] release note, scratch-board walk-through
 
 ## Progress
 - **2026-10-30 21:42 · berkc** — Brainstorm YCVW0X (Agent, 30.10.2026) - Abgrenzung, Quellen, Ergebnisform, Empfehlung.
