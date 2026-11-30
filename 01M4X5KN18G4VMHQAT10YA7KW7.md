@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: in-progress
+status: critique
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,13 +20,13 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:20:18Z
+updated-at: 2026-11-30T03:20:59Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
-outcome-what: "Round 3: Store.Senders replaces FromTickets and never drops a handover for its sender - known when the sender is on disk, filed away or only on its ref, listed with known=false and '[unverified: no such ticket here]' when deleted, unreadable or forged; only a self-handover is left out. jaira handover refuses a receiver that is only on its ref with the exact 'jaira pull <id>' line, nothing written. HandoverText splits on every line break and turns every other control character into a space. Rounds 1-2 unchanged."
-outcome-why: "The second hunt showed handovers silently dropped when the sender could not be loaded here, and control characters other than CR/LF reaching move's stderr raw."
-outcome-resolves: "DoD 1-7. Checked: input - parametrised over LF CRLF CR VT FF NEL LS PS ESC TAB NUL BEL, heading and section lines; senders over disk, logbook, ref only, deleted, unparseable, forged, self. Error paths - ref-only receiver exit 3 with pull line, no file written. Concurrency unchanged. Verified on a bare-remote scratch board with two clones."
+outcome-what: "Round 4: the handover text rule lives at the one reader - ticket.Handovers runs text and author through oneLine (line breaks joined by ' / ', control and Unicode format characters to spaces), so a hand-typed note in handover shape reaches move stderr and both lane-input forms clean. HandoverText calls the same oneLine on writing. Rounds 1-3 unchanged."
+outcome-why: "The third hunt showed a hand-typed 'handover from A: <ESC>[2J...' note printed raw by move: the cleanup sat at the write command only, while hand-written notes count as handovers."
+outcome-resolves: "DoD 1-7. Checked: input - hand-written notes with ESC sequence, BEL, NUL, U+202E, U+200B, VT in text and author, asserted on move stderr, plain and JSON lane input (24 failures with the read cleanup removed). Concurrency and error paths unchanged."
 review-summary: "none"
 round: 5
 back-from: testing
