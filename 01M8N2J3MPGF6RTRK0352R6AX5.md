@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:23Z
-updated-at: 2026-11-30T02:02:07Z
+updated-at: 2026-11-30T02:02:58Z
 updated-by: Berk
 claimed-by: worker-2r6ax5
 claimed-at: 2026-11-30T02:02:07Z
@@ -42,4 +42,4 @@ claimed-at: 2026-11-30T02:02:07Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 02:02 · Berk** — Nachgestellt (tmux, Scratch-Board ohne Remote, Build von master 4a3a361f9): Milestone beta nach alpha, L, auf beta, x oeffnet den Dialog. Die Taste Y einer deutschen QWERTZ-Tastatur, wie ein Kitty-Terminal sie meldet (ESC[121::122u = Text y, PC-101-Basistaste z), tut nichts, after: bleibt. Ein einfaches y nimmt beta herunter (after:-Zeile weg) - der Schreibweg (layer.go:612 removeFromLayer, milestone.Edit) ist in Ordnung. Ursache: internal/tui/keylayout.go:101-111 (physicalRune) nimmt Key.BaseCode auch fuer lateinische Buchstaben; layer.go:175 liest die Taste ueber cmdKey, bekommt z statt y, und keyLayerRemove (layer.go:602-609) kennt kein z. Dieselbe Ursache wie DGGQ8Q (dort z statt y im Board); der Fix liegt dort schon: feat/dggq8q 0400bf4fd, keylayout.go:106.
