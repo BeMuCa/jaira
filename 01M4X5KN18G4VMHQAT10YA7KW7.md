@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:04:59Z
+updated-at: 2026-11-30T03:09:08Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -93,3 +93,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:02 · Berk** — round 2 decisions (worker-ya7kw7): (a) FLATTEN, not refuse: ticket.HandoverText (the one place every handover passes) joins the text's lines with ' / ' - a two-line endpoint+format is an ordinary handover and an agent should not have to retype it; nothing survives that starts a line, so no forged note heading, no '## ' section break. Sender check: Store.FromTickets drops a handover whose sender does not resolve (LoadAnywhere) to a ticket, or is the receiver itself; for-lane and move both read through it, a later gate should too. (b) TUI moves do NOT stamp: new move.Request.ShowHandovers, set only by the CLI move, which prints them on stderr and now in --json as new_handovers. Chosen over a TUI status line because the person moving in the board is not the worker who needs the handover; without the stamp the worker's next lane input still marks them new and its next move names them. No TUI code touched.
 - **2026-11-30 03:04 · Berk** — critique round 3 (after the hunt's send-back): read only the fix 25da8e367 against the two teamlead items. (a) closed: HandoverText is the single writer and joins lines; FromTickets filters every reader (for-lane, move). (b) closed: ShowHandovers set only by the CLI move; TUI sites pass nothing and so no longer stamp; move --json has new_handovers. No new finding.
 - **2026-11-30 03:04 · Berk** — testing round 2 (worker-ya7kw7): pass, see test-verdict. hunt-verdict not rewritten (teamlead brief); it still names the hunt at e8592d8d5, so the fix 25da8e367 is not hunted yet.
+- **2026-11-30 03:09 · Berk** — bughunt: change: core/ticket/handover.go:70-78 (FromTickets) - edge - class: a real handover is kept or dropped by whether its sender still resolves in this checkout at read time; any LoadAnywhere error drops it silently from --for-lane input and from move's new_handovers/stderr, with no count or warning (the note itself stays in 'jaira show'): sender deleted, sender file unparseable, handle ambiguous, sender only on a branch/ref this checkout cannot see; example: 'jaira handover E --to B "from E"' then deleting E -> B's --for-lane lists D's handover but not E's. Senders filed to the logbook or archived are still listed (checked). ran: scratch board sb2, delete VMK2YM, show K5EQE2 --for-lane --json
