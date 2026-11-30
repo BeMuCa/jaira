@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T20:07:07Z
+updated-at: 2026-11-30T20:07:10Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -263,3 +263,4 @@ Offene Fragen an berkc
 - **2026-11-30 20:01 · Berk** — bughunt: done at 2a2791bfa - 2 findings (1 change, 1 pre-existing) in 8 modules, follow-up hunt since 5b1bf7156; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/critique.md .jaira/lanes/in-progress.md .jaira/lanes/optimize.md .jaira/lanes/pre-process.md .jaira/lanes/review.md .jaira/lanes/testing.md AGENTS.md CLAUDE.md README.md core/board/announce.go core/board/lanesection_test.go core/gate/gate.go core/gate/receipt_test.go core/lane/facts.go core/lane/lane.go core/lane/lane_test.go core/move/move.go core/release/notes/ENCFVZ.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/jaira/SKILL.md core/role/target.go core/role/target_test.go core/shipped/shipped.sha256 core/ticket/schema.go docs/COMMANDS.md internal/cli/flow.go internal/cli/receiptlane_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tickets.go
 - **2026-11-30 20:02 · Berk** — testing: note: edge: bughunt 20:01 change finding - parked-from is never cleared when the ticket leaves the parking lane, so a later park that does not write it (an older build, or --force from a lane this board does not know) leaves a stale lane and the gate judges the exit against it; not a blocker (needs an old build or --force, refusal can be overridden); fix: clear parked-from in move.Move when the ticket leaves a parking lane, a few lines. Pre-existing produces detour (bughunt 20:01) filed as JRQQH4, follows ENCFVZ.
 - **2026-11-30 20:02 · Berk** — waiting: fresh review agent (lane review) since 21:02
+- **2026-11-30 20:07 · Berk** — review: done at 2a2791bfa
