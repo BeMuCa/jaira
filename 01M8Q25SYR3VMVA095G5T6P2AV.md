@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:27:29Z
+updated-at: 2026-11-30T20:27:38Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -45,4 +45,4 @@ claimed-at: 2026-11-30T20:26:55Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 20:27 · Berk** — decisions (worker): minColWidth 22->18, new maxColWidth 28. 18 not 16: at 200 cols 11 lanes fit instead of 9, card titles keep 14 inner cells, and lanes.go's settings board (laneColWidth 16) stays narrower than the main board as its comment says. 28 is the investigation's proposal. Width rule: colW = clamp(width / lanes-that-fit-at-min-without-z, min, max), computed WITHOUT thin lanes, so z never changes it; window then fitted with that real cost. Space left over (z, or a cap at max) stays blank at the right edge instead of stretching - that is what DoD 2 asks for. No open decision for Berk beyond tuning the two constants.
