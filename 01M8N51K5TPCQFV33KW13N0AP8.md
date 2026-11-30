@@ -20,7 +20,8 @@ related: []
 follows: 01M4X5KRHB3FMQDH04Z1YTE87T
 commits: []
 created-at: 2026-11-30T02:37:48Z
-updated-at: 2026-11-30T02:37:48Z
+updated-at: 2026-11-30T02:38:22Z
+updated-by: Berk
 ---
 
 # Board Map in der TUI: die Compact View zeigt alle aktiven Boards als Lane-Graphen und ihre Verbindungen
