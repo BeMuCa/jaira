@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:42:55Z
+updated-at: 2026-11-30T20:42:58Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -29,7 +29,7 @@ outcome-resolves: "DoD 1-3 and 5; DoD 4 (seen by a person) is Berk's. Checked: c
 review-summary: "none (fix round: 2 test lines from review fix-now; nothing to criticise)"
 review-gaps: "fix round: nothing to remove - two test lines changed (Logf->Fatalf, Skipf text)"
 test-verdict: "pass (round 2, stop-after-fix): build/vet clean; go test -race -p 2 -count=1 ./internal/tui over the lane-width, fold and z tests RC=0; delta is 2 test lines; DoD 1-3,5 still hold, DoD 4 left for the person"
-hunt-verdict: "pass: bughunt done at 426e9607a, 0 findings (0 change, 0 pre-existing)"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
 review-verdict: "accept: DoD 1-3 and 5 are met by the code and the new tests (go test -race ./internal/tui passes, gofmt/vet clean); DoD 4 is the person's to tick and correctly open; one small test gap goes back as fix-now"
 review-round: 1
 review-verdict-gaps: |-
