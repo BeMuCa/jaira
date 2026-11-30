@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:59:03Z
+updated-at: 2026-11-30T02:59:10Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -27,8 +27,8 @@ outcome-why: "'Human Review' carried the words of two other lanes (review, human
 outcome-resolves: "DoD 1-3: TestRefreshShippedRenamesThePersonsLanes; internal/tui, core/lane, core/board, core/shipped green with -race; scratch board update renamed signoff and skipped an edited human.md"
 review-summary: "none"
 review-gaps: "none: wording-only delta, nothing to remove"
-test-verdict: "pass: go test -race ./internal/tui ./core/lane ./core/board ./core/shipped green, ./internal/cli -run 'Lane|Update|Init|Show' green (targeted per house rule); DoD 1-3 verified; scratch board: update --lanes renamed signoff and human from the old shipped files, kept a hand-edited human.md and reported it skipped, release note shows as '!' in the update output; board TUI at 240 cols shows Question and Signoff, no HITL/Human Review; two parallel updates both exit 0 and land the new files"
-hunt-verdict: "pass: bughunt done at ad0ae0f7f, 0 change, 1 pre-existing (note for the person); run by the worker itself, not a fresh reader"
+test-verdict: "pass: go test -p 2 core/board core/shipped core/lane ok; core/role ok except TestReapClosesAParkedTab (time-based cache window), passes alone; shipped-history --check ok; CLAUDE.md/AGENTS.md carry the new line"
+hunt-verdict: "done by the worker itself (no subagents allowed): 0 change findings; delta is wording plus one appended manifest line"
 review-verdict: "send-back: DoD 1 - every board's generated CLAUDE.md/AGENTS.md block (core/board/announce.go:167) and core/role/jaira/SKILL.md:384 still say 'the human review lane', a name that no longer exists and that now reads as the human (Question) lane agents may leave; the rest is sound: targeted tests pass, and on a scratch board jaira update --lanes renamed an untouched old signoff.md to Signoff and kept an edited human.md (still HITL, reported)"
 review-round: 1
 review-verdict-gaps: |-
