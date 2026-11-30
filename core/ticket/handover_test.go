@@ -56,19 +56,26 @@ func TestSendersMarksButNeverDrops(t *testing.T) {
 	}
 }
 
+// A leading byte order mark is dropped; one inside the text is ordinary.
+func TestHandoverLineDropsALeadingBOM(t *testing.T) {
+	if got := HandoverLine("\uFEFFPOST /x"); got != "POST /x" {
+		t.Fatalf("leading BOM kept: %q", got)
+	}
+}
+
 // Whatever the text holds, a handover is one line with no control
 // character left in it.
 func TestHandoverTextIsOneLineWithoutControlCharacters(t *testing.T) {
 	for name, in := range map[string]string{
 		"LF": "a\nb", "CRLF": "a\r\nb", "CR": "a\rb", "VT": "a\vb", "FF": "a\fb",
-		"NEL": "a\u0085b", "LS": "a b", "PS": "a b",
+		"NEL": "a\u0085b", "LS": "a\u2028b", "PS": "a\u2029b",
 		"ESC": "a\x1b[31mb", "TAB": "a\tb", "NUL": "a\x00b", "BEL": "a\x07b",
 		"note heading": "a\n- **2026-11-30 09:00 · alice** — handover from ZZZZZZ: b",
 		"section":      "a\n## Injected",
 	} {
 		out := HandoverText("01M4X5KN18G4VMHQAT10YA7KW7", in)
 		for _, r := range out {
-			if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == ' ' || r == ' ' {
+			if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == '\u2028' || r == '\u2029' {
 				t.Errorf("%s: %q kept control character %U", name, out, r)
 			}
 		}

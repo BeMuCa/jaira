@@ -102,9 +102,11 @@ is the one that holds, and the earlier ones stay as its history.`,
 				if err != nil {
 					return err
 				}
-				text = strings.TrimSpace(fmt.Sprintf("ticket %s — %s\n%s", ticket.Handle(other.ID), other.Title, text))
+				text = fmt.Sprintf("ticket %s — %s\n%s", ticket.Handle(other.ID), other.Title, text)
 			}
-			if text == "" {
+			// Checked as the reader will get it: text of nothing but control
+			// characters would be written as a handover nobody can read.
+			if text = ticket.HandoverLine(text); text == "" {
 				return fail(ExitUsage, "usage", "a handover with no text and no --ticket hands over nothing")
 			}
 			who := identity()

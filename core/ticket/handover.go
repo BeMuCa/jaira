@@ -39,28 +39,34 @@ type Handover struct {
 var handoverText = regexp.MustCompile(`(?s)^handover from ([0-9A-Za-z]+): (.*)$`)
 
 // HandoverText is the note text a handover from the ticket from is written as.
-// The text goes through oneLine here too, so the file itself never holds a
+// The text goes through HandoverLine here too, so the file itself never holds a
 // second note heading or a "## " heading; Handovers cleans again on reading,
 // because a note in this shape may have been written by hand.
 func HandoverText(from, text string) string {
-	return "handover from " + Handle(from) + ": " + oneLine(text)
+	return "handover from " + Handle(from) + ": " + HandoverLine(text)
 }
 
-// oneLine is what a reader of a handover gets, whoever wrote the note: one
-// line, without control or format characters.
+// HandoverLine is what a reader of a handover gets, whoever wrote the note:
+// one line, without control characters or bidi controls. The handover
+// command checks its text through here too, so text that cleans to nothing
+// is refused rather than written.
 //
 // The lines are kept, joined by " / ", rather than refused: an endpoint and
-// its body format on two lines is an ordinary handover. Every other control
-// character (an escape sequence, a bell, NUL, a tab) and every format
-// character (a bidi override such as U+202E, a zero-width space) becomes a
-// space, so nothing in the text reaches a terminal raw, or reads in an order
-// other than the one it is stored in.
-func oneLine(text string) string {
+// its body format on two lines is an ordinary handover. Every control
+// character (an escape sequence, a bell, NUL, a tab) becomes a space, so
+// nothing reaches a terminal raw; the bidi embedding, override and isolate
+// controls are dropped, so the text reads in the order it is stored in; a
+// leading byte order mark is dropped. Every other format character stays —
+// an emoji joiner, a right-to-left mark or a soft hyphen is ordinary text.
+func HandoverLine(text string) string {
 	var lines []string
-	for _, l := range strings.FieldsFunc(text, isLineBreak) {
+	for _, l := range strings.FieldsFunc(strings.TrimPrefix(text, "\uFEFF"), isLineBreak) {
 		l = strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			switch {
+			case unicode.IsControl(r):
 				return ' '
+			case r >= '\u202A' && r <= '\u202E', r >= '\u2066' && r <= '\u2069':
+				return -1
 			}
 			return r
 		}, l)
@@ -91,7 +97,13 @@ func Handovers(body string) []Handover {
 		if m == nil {
 			continue
 		}
-		out = append(out, Handover{From: strings.ToUpper(m[1]), By: oneLine(n.Author), At: n.At, Text: oneLine(m[2])})
+		// A note that cleans to nothing hands over nothing, as the command
+		// refuses to write one.
+		text := HandoverLine(m[2])
+		if text == "" {
+			continue
+		}
+		out = append(out, Handover{From: strings.ToUpper(m[1]), By: HandoverLine(n.Author), At: n.At, Text: text})
 	}
 	return out
 }

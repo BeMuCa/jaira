@@ -133,6 +133,15 @@ func TestHandoverRefusesWhatHandsOverNothing(t *testing.T) {
 	t.Setenv("JAIRA_USER", "berk")
 	dir, id := dodTestStore(t)
 	h := ticket.Handle(id)
+	out, err := runCLI(t, dir, "create", "receiver", "--json")
+	if err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	var created struct{ Handle string }
+	if err := json.Unmarshal([]byte(out), &created); err != nil {
+		t.Fatalf("create --json: %v\n%s", err, out)
+	}
+	rx := created.Handle
 	for name, c := range map[string]struct {
 		args []string
 		code int
@@ -143,14 +152,22 @@ func TestHandoverRefusesWhatHandsOverNothing(t *testing.T) {
 		"unknown sender":   {[]string{"handover", "ZZZZZZ", "--to", h, "x"}, ExitNotFound},
 		"unknown target":   {[]string{"handover", h, "--to", "ZZZZZZ", "x"}, ExitNotFound},
 		"unknown --ticket": {[]string{"handover", h, "--to", h, "--ticket", "ZZZZZZ"}, ExitNotFound},
+		// Text that cleans to nothing is no text, checked before anything is
+		// written - to a real receiver, so the refusal is not the self check.
+		"control only": {[]string{"handover", h, "--to", rx, "\x1b\x07\x00\t"}, ExitUsage},
+		"bidi only":    {[]string{"handover", h, "--to", rx, "\u202E\u2066\u202A"}, ExitUsage},
+		"BOM only":     {[]string{"handover", h, "--to", rx, "\uFEFF"}, ExitUsage},
+		"breaks only":  {[]string{"handover", h, "--to", rx, "\n\r\u2028"}, ExitUsage},
 	} {
 		out, err := runCLI(t, dir, c.args...)
 		if code, _ := classify(err); err == nil || code != c.code {
 			t.Errorf("%s: exit %d (%v), want %d\n%s", name, code, err, c.code, out)
 		}
 	}
-	if got, err := runCLI(t, dir, "show", h); err != nil || strings.Contains(got, "handover from") {
-		t.Fatalf("a refused handover wrote something: %v\n%s", err, got)
+	for _, tk := range []string{h, rx} {
+		if got, err := runCLI(t, dir, "show", tk); err != nil || strings.Contains(got, "handover from") {
+			t.Fatalf("a refused handover wrote something: %v\n%s", err, got)
+		}
 	}
 }
 
@@ -235,8 +252,8 @@ func TestHandoverTextCannotForgeOrBreakOut(t *testing.T) {
 
 // What a reader gets is one clean line, whoever wrote the note: a note typed
 // by hand in handover shape reaches move's stderr and both lane-input forms
-// without a control or format character, in its text or its author.
-func TestHandoverReadersGetNoControlOrFormatCharacters(t *testing.T) {
+// without a control character or bidi control, in its text or its author.
+func TestHandoverReadersGetNoControlOrBidiCharacters(t *testing.T) {
 	t.Setenv("JAIRA_USER", "berk")
 	dir := t.TempDir()
 	s, err := ticket.At(dir)
@@ -256,7 +273,8 @@ func TestHandoverReadersGetNoControlOrFormatCharacters(t *testing.T) {
 	bad := func(out string) []rune {
 		var found []rune
 		for _, r := range out {
-			if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == ' ' || r == ' ') {
+			if r != '\n' && (unicode.IsControl(r) || r == '\u2028' || r == '\u2029' ||
+				(r >= '\u202A' && r <= '\u202E') || (r >= '\u2066' && r <= '\u2069')) {
 				found = append(found, r)
 			}
 		}
@@ -266,8 +284,8 @@ func TestHandoverReadersGetNoControlOrFormatCharacters(t *testing.T) {
 		"ESC sequence": "\x1b[2J\x1b]0;pwned\x07",
 		"BEL":          "ring\x07ring",
 		"NUL":          "nul\x00nul",
-		"U+202E":       "abc‮def",
-		"U+200B":       "zero​width",
+		"U+202E":       "abc\u202Edef",
+		"U+2066":       "iso\u2066late\u2069d",
 		"VT":           "vertical\vtab",
 	} {
 		rx, err := s.Create(map[string]string{
@@ -320,5 +338,33 @@ func TestHandoverReadersGetNoControlOrFormatCharacters(t *testing.T) {
 				t.Errorf("%s: %v prints %q", name, args, r)
 			}
 		}
+	}
+}
+
+// The cleanup takes only what fakes order or reaches the terminal: an emoji
+// joined with ZWJ and a soft hyphen reach the reader unchanged, and a note
+// in handover shape whose text cleans to nothing is no handover.
+func TestHandoverKeepsOrdinaryFormatCharacters(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	dir, id := dodTestStore(t)
+	out, err := runCLI(t, dir, "create", "sender", "--json")
+	if err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	var sender struct{ Handle string }
+	if err := json.Unmarshal([]byte(out), &sender); err != nil {
+		t.Fatal(err)
+	}
+	h := ticket.Handle(id)
+	keep := "dev \U0001F469\u200D\U0001F4BB soft\u00ADhyphen"
+	if out, err := runCLI(t, dir, "handover", sender.Handle, "--to", h, keep); err != nil {
+		t.Fatalf("handover: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, dir, "note", h, "handover from "+sender.Handle+": \x1b\x07\u202E"); err != nil {
+		t.Fatalf("note: %v\n%s", err, out)
+	}
+	p := forLaneHandovers(t, dir, h)
+	if len(p.Handovers) != 1 || p.Handovers[0].Text != keep {
+		t.Fatalf("want exactly the ordinary handover, unchanged; got %+v", p)
 	}
 }
