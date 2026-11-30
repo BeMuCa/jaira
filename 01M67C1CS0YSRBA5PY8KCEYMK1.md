@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:47:41Z
+updated-at: 2026-11-30T03:48:37Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -217,3 +217,4 @@ Offene Fragen an berkc:
 - **2026-11-30 03:46 · Berk** — bughunt: done at cc497726e - 3 findings (1 change, 2 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/lane/boards.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/lane.go core/lane/refresh.go core/lane/boardtypes/project-idea
 - **2026-11-30 03:47 · Berk** — review: done at cc497726e
 - **2026-11-30 03:47 · Berk** — review: fix-now: core/lane/boardtypes/project-idea/cut.md:5 precedence 40 -> 35 so cut and human no longer tie in merge rank (core/merge/merge.go:351 keeps ours on a tie and loses a move to human); and in TestProjectIdeaType assert that every lane of the type has a distinct precedence. Verdict stays accept; after this one round the ticket goes on to signoff.
+- **2026-11-30 03:48 · Berk** — decision (teamlead 2026-11-30): an agent must not be able to take an idea from cut to done without a person's go. The board type gets the existing signoff lane, unchanged, between human and done: order ideas, sharpen, research, value, cut, human, signoff, done. Go/no-go is an acceptance, which is what signoff is for; human stays for open questions and is passed by without one. No new lane of the same kind (the person's answer of 2026-10-31), human and done stay as they are. The person sees this in the report and can take it back.
