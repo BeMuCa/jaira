@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:47:33Z
+updated-at: 2026-11-30T03:47:36Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -48,6 +48,16 @@ review-verdict-gaps: |-
   note: limit: the options file acts only on tickets created on the board; a ticket moved onto it with "jaira set <id> board=" keeps its Options
   note: elsewhere: core/validate/validate.go:342 says "cannot leave the backlog yet" for a ticket on a board without a backlog lane (ran: jaira validate on a project-idea board) - board types (Y2C9QN) or new ticket
   note: elsewhere: "jaira lanes show <id>" has no --board ("unknown flag: --board"), so a named board's lane cannot be shown - new ticket
+review-check: |-
+  1. cd into a scratch git repo without a remote, run: jaira init
+  2. jaira boards types  -> a line "project-idea" with its description
+  3. jaira boards create ideas --type project-idea --description "Ideas"  -> "ideas -> sharpen -> research -> value -> cut -> human -> done"
+  4. jaira create "an idea" --board ideas --context c ; then jaira show <id>  -> under ## Options: "- [x] value"
+  5. jaira create "code" --context c ; jaira show <id>  -> Options show brainstorm and planning, no value
+  6. jaira lanes --board ideas  -> cut and human each with their own RANK (after the fix: 35 and 40)
+  7. jaira update --lanes --dry-run  -> "0 updated, N unchanged, 0 skipped"
+  8. edit .jaira/boards/ideas/lanes/done.md by hand (change one word), run jaira update --lanes --dry-run again -> it says "skipped ... (edited here)"
+  9. read the five prompts in core/lane/boardtypes/project-idea/*.md and decide on the open point: should an agent be able to move cut -> done without a person (today it can)?
 ---
 
 # Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte
