@@ -5,7 +5,7 @@ status: brainstorm
 ready: true
 creator: berkc
 assignee: Berk
-goal: "Begruendet entschieden, ob Ticket-, Archiv- und Logbook-Dateien im Repo bleiben oder nur noch auf refs/jaira/* liegen."
+goal: "Entschieden und begruendet: offene Tickets leben nur auf ihrem Ref, abgelegte (logbook, archive) bleiben Dateien im Repo; die Folge-Tickets fuer Ereignis-Board, Sessions, lokalen Ref, dateilose Schreibbefehle, Migration und jaira edit sind angelegt."
 context: |-
   Frage von berkc am 19.10.2026: warum muss das Archivieren in git gepusht werden? Wenn wir mit Refs arbeiten, koennen die Tickets nicht ganz aus dem Repo raus, und jeder neue Nutzer liest nur die Refs?
   Stand (geprueft): jaira archive verschiebt die Datei nach .jaira/archive/ im Repo - das braucht einen Commit. Der Ref bleibt und bekommt den Endstand (core/refsync/refsync.go:191 RecordFiled = Record). Nur jaira delete loescht den Ref (recordDelete). GWK31K (Human Review) schreibt beim Archivieren zusaetzlich eine Zeile 'archived:' auf den Ref, damit jedes Board das Ticket sofort ausblendet - ohne Commit.
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-11-30T22:37:58Z
+updated-at: 2026-11-30T22:38:01Z
 updated-by: Berk
 claimed-by: fable-amjb8g
 claimed-at: 2026-11-30T22:37:23Z
