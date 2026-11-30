@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:23:38Z
+updated-at: 2026-11-30T21:23:41Z
 updated-by: Berk
 claimed-by: 8pse04-review
 claimed-at: 2026-11-30T21:20:39Z
@@ -33,7 +33,14 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "removed: nothing more. left: the milestone loop asks LeftBehind for an error it only tests for nil - one formatted string per filed member, a milestone at a time; not worth a second exported bool."
+review-gaps: |-
+  note: edge: jaira delete <id> on a left-behind copy is not refused (Store.Delete, core/ticket/store.go:509, does not go through CheckFresh) - it removes the file AND the ticket's ref, which a filed ticket keeps until it lands; it asks to type the handle first and was possible before this change, and the implementer left it open on purpose; a refusal pointing at rm would be a new rule, so not fix-now
+  note: edge: jaira show <id> --for-lane <lane> on a left-behind copy still builds its payload from the board copy (stale lane, prompt and input) while plain show reads the filed copy; every write that follows is refused left_behind, so nothing is damaged, but an agent gets a payload for a ticket the board does not show
+  note: limit: the stamp decides (Berk 30.11., option 1): a board copy edited concurrently with the filing but stamped earlier is hidden without a warning, and its edit is visible only in the file itself
+  note: limit: the goal (all writes only to the ref, file pulled fresh at commit/logbook) is not built; this ticket builds DoD 2 only, per Berk's note 20:26, and the larger part is idea ticket AMJB8G
+  note: limit: heldCache keeps a cached 'not held in git' answer until the process restarts, so a long-running TUI shows a tied leftover with the warning until restarted (accepted in critique, same as refsync.hadCache)
+  note: elsewhere: internal/cli/logbook.go:402 - the milestone filing gate counts any Load error of a member (broken frontmatter, permission denied) as already filed, not only not-found; there before this change (b54bb3a5e / c08ecb911), found by the round-3 hunt
+  note: elsewhere: a worktree with no .jaira/tickets falls back to the main checkout's board (Discover, core/ticket/store.go:289), so jaira pull/move/logbook run there write into the main checkout; reproduced again in this review's temp repo; known from the brainstorm note, not this change
 test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/move ./internal/cli ok (RC=0) at 0313cfed9, earlier round also core/link core/refsync core/web internal/tui ok. DoD 1-3 checked. Function: scratch repo - worker move shows in main without pull; filed+merged copy off list, show reads logbook; note/move on the copy exit 3 left_behind, file unchanged; rm + restore brings it back; unreadable filed copy -> old warning. Real main checkout read-only: PWAF22 gone, no warning. Writes: the change only adds refusals; two parallel lists fine."
 hunt-verdict: "pass: round 3 at 0313cfed9 - 0 change findings; 1 pre-existing (milestone filing gate counts an unreadable member as filed, internal/cli/logbook.go:401) left as a note for a follow-up ticket"
 question: ""
