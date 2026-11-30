@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T19:04:35Z
-updated-at: 2026-11-30T23:12:18Z
+updated-at: 2026-11-30T23:12:20Z
 updated-by: Berk
 ---
 
@@ -35,6 +35,7 @@ updated-by: Berk
 - [ ] show --for-lane liefert bei 'lessons' in input-requires hoechstens 3 accepted, nicht stale Lektionen, Pfad vor Tag, gerahmt mit Quelle und Datum, hoechstens 1 KB; Lanes ohne die Angabe bekommen keine; Test
 - [ ] "lessons": "off" in ~/.jaira/settings.json -> keine Lektion in irgendeiner Lane-Eingabe; Test
 - [ ] Builtin pre-process und critique nennen lessons; der critique-Prompt fordert zu lesson add auf; Release-Note core/release/notes/<ID>.md
+- [ ] Ein lane-eval-Lauf vergleicht mindestens 3 alte Tickets mit und ohne Lektionen: Tokens, Rueckgaben und Richter-Urteil als Note; erst danach werden Lektionen standardmaessig eingespeist
 
 ## Options
 
