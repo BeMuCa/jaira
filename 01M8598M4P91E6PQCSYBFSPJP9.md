@@ -26,7 +26,7 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:42:32Z
+updated-at: 2026-11-30T02:42:35Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
@@ -52,7 +52,7 @@ back-count: 1
 - [x] jaira show <id> --for-lane <lane> --json traegt agents (1 ohne Schluessel); die Textausgabe und jaira lanes show nennen es nur, wenn es groesser als 1 ist; Test in internal/cli
   proof: internal/cli/agents_test.go TestShowForLaneCarriesAgents, TestLanesShowCarriesAgents; internal/cli/flow.go, tickets.go
 - [x] jaira-worker und jaira-role-lane sagen, was bei agents > 1 zu tun ist: N Agenten, Speicherregel, Befunde vereinigen und am Code pruefen, ein Verdict
-  proof: core/role/builtin/jaira-worker/SKILL.md 'A lane that runs several agents'; core/role/builtin/jaira-role-lane/SKILL.md 'A lane with several agents'
+  proof: core/role/builtin/jaira-worker/SKILL.md 'A lane that runs several agents'; core/role/builtin/jaira-role-lane/SKILL.md 'A lane with several agents' (reading lanes: free -h, max 4, unite findings, one verdict)
 - [x] docs und Release-Notiz in core/release/notes/<ID>.md
   proof: README.md 'A lane can run several agents'; core/release/notes/FSPJP9.md; core/lane/template.go
 - [x] Auf einer Lane, die Code aendert, sagen show --for-lane und die Rollen-Skills: die N Agenten laufen nacheinander (1, dann 2, dann 3), jeder auf dem Stand des vorigen; lesende Lanes weiter parallel
