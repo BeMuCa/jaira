@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T03:03:16Z
+updated-at: 2026-11-30T03:04:13Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -82,3 +82,4 @@ back-count: 1
 - **2026-11-30 02:58 · Berk** — round 2: announce.go:167, SKILL.md:384 (+ .claude/skills copy), CLAUDE.md/AGENTS.md, README:992/997 now say signoff; one hash appended to shipped.sha256 (append only; shipped-history --check ok). Remaining 'HITL' hits are test fixtures/comments about history; core/release notes untouched.
 - **2026-11-30 03:02 · Berk** — review: done at aeb6dc4a4
 - **2026-11-30 03:03 · Berk** — review: accept at aeb6dc4a4, move to signoff refused by the bughunt gate (last hunt at ad0ae0f7f, HEAD aeb6dc4a4); round-2 delta is 8 lines of wording plus one manifest hash, no code path changed. Needs a bughunt covering HEAD, then: jaira move 29Z5J9 --to signoff
+- **2026-11-30 03:04 · Berk** — hunt report: 0 findings | follow-up hunt: read as diff since ad0ae0f7f: announce.go, core/role/jaira/SKILL.md (+ .claude copy, identical), shipped.sha256, README/AGENTS/CLAUDE wording; lane files unchanged since the last round | not checked: full update path in a scratch board (unchanged since last round); ran go test core/shipped core/board: ok; manifest holds previous and new SKILL hash
