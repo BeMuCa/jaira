@@ -26,7 +26,7 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:43:37Z
+updated-at: 2026-11-30T02:43:39Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
@@ -40,6 +40,7 @@ back-from: human
 back-by: person
 back-count: 1
 review-gaps: "none: removed the load refusal and its test (no caller left, no leftover strings - grepped *.go and *.md for the old wording); slices/ticket imports in lane.go still used elsewhere; nothing duplicated"
+test-verdict: "pass: go vet + go test -race ./core/lane ./core/shipped and ./internal/cli -run 'Agents|Template|Roles|Lanes' green; ./core/role green without -race, one -race run failed TestCloseTab* on a timing line ('cache warm for 1 more min') unrelated to this change, rerun green; targeted only per house rule. DoD 1,3-6 verified, 2 superseded. Scratch board: agents: 3 on the adopted in-progress lane loads; show --for-lane text and lanes show name it with both rules, --json agents 3; agents: 0 refused naming file and key. The change writes nothing, so no two-writer case."
 ---
 
 # Eine Lane-Datei kann mit agents: N sagen, dass N Agenten die Lane laufen; show --for-lane reicht es weiter
