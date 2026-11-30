@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T02:00:26Z
+updated-at: 2026-11-30T02:00:41Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
@@ -26,6 +26,7 @@ outcome-what: "internal/tui/keylayout.go physicalRune: a letter of the Latin scr
 outcome-why: "jaira asks for alternate key reporting; a Kitty terminal then reports the US-PC-101 position, which on QWERTZ is y for the key labelled Z. cmdKey read y, so z toggled nothing (and y confirmed nothing)."
 outcome-resolves: "z on a German keyboard draws empty lanes thin and a second z widens them (TestQwertzZThinsEmptyLanesAndWidensThemAgain; tmux with ESC[122::121u on the binary)."
 review-summary: none
+review-gaps: "removed the Greek row from TestCmdKeyReadsALatinLetterAsTyped (TestCmdKeyPrefersTheTerminalsOwnBaseCode already covers it); nothing dead: usPosition still serves Cyrillic letters and the '.' entry; no duplicate of the Latin check elsewhere"
 ---
 
 # z macht leere Lanes nicht schmal, obwohl das Board leere Lanes hat
