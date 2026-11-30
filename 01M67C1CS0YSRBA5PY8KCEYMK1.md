@@ -20,13 +20,14 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:42:08Z
+updated-at: 2026-11-30T03:42:11Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
 outcome-what: "Ships board type project-idea (core/lane/boardtypes/project-idea: ideas, sharpen, research, value, cut + built-in human + done without requires-commits). A type may carry an 'options' file; boards create copies it, LoadBoard reads it into Set.Preticked, ResolveOptions ticks it. update --lanes counts a type's own lane file as unchanged instead of 'edited here'."
 outcome-why: "Ideas need their own route to a go/no-go; the built-in done demands commits an idea never has, and jaira had no per-board default for ticket Options. Checked: unusual input (existing board exit 3, Project-Idea exit 2, unknown option names in options filtered by ResolveOptions), error paths (missing options file = none), concurrency (no new shared writes beyond CreateBoard's), permissions (options file can only tick options a lane of the board requires)."
 outcome-resolves: "CEYMK1: 'jaira boards create <name> --type project-idea' builds the idea board; value on by default and deselectable; an idea reaches done without commits"
+review-summary: none
 ---
 
 # Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte
