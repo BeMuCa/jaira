@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:26:11Z
+updated-at: 2026-11-30T03:26:13Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -48,7 +48,7 @@ hunt-verdict: "fail: bughunt done at 68c1327e6, 1 change blocker - control-only 
 - [x] Aendert sich der Beruehrungspunkt, sieht der andere Worker das, bevor er weiterarbeitet; Test
   proof: core/move/move.go:190 StampHandoversSeen + internal/cli/flow.go:249 move stderr 'new handover from'; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] Edges: handover refuses the same ticket on both ends, no text, text that is empty after the cleanup (control, bidi or BOM only), and an unknown id - nothing written; a hand-written note in the same shape ('handover from <HANDLE>: ...') counts as a handover, one that cleans to nothing does not; Test
-  proof: test TestHandoverRefusesWhatHandsOverNothing; hand-written note case in TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
+  proof: internal/cli/resume.go:109 refusal after cleaning; core/ticket/handover.go:93 134 Handovers skips empty; tests TestHandoverRefusesWhatHandsOverNothing, TestHandoverKeepsOrdinaryFormatCharacters
 - [x] A handover is always one line from the ticket that sent it: line breaks (LF, CRLF, CR) cannot forge another note, sender or heading; a hand-written handover from the receiver itself is not listed (unknown senders: item 7); parametrised Test
   proof: core/ticket/handover.go:45 HandoverText; test TestHandoverTextCannotForgeOrBreakOut, TestHandoverTextIsOneLineWithoutControlCharacters
 - [x] Every move that stamps handovers-seen tells whoever drives it: CLI on stderr and in move --json (new_handovers); TUI moves do not stamp; Test
