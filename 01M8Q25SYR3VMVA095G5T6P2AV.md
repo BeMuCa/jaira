@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:32:27Z
+updated-at: 2026-11-30T20:32:30Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -33,7 +33,8 @@ claimed-at: 2026-11-30T20:26:55Z
   proof: internal/tui/lanewidth_test.go TestOpenLaneNeverWiderThanMax (200 and 300 cols, 10 and 14 lanes, with/without z)
 - [x] Mit z haben offene Lanes dieselbe Breite wie ohne z; ein Test vergleicht beide
   proof: internal/tui/lanewidth_test.go TestZKeepsOpenLaneWidth; view.go fullColWidth ignores thin lanes
-- [ ] Bei 200 Spalten und 14 Lanes, davon 7 leer, sind mit z alle 14 Lanes sichtbar; ein Test zeigt es
+- [x] Bei 200 Spalten und 14 Lanes, davon 7 leer, sind mit z alle 14 Lanes sichtbar; ein Test zeigt es
+  proof: internal/tui/lanewidth_test.go TestZShowsAllFourteenLanesAt200
 - [ ] seen by a person: Berk hat das Board in seinem Terminal mit und ohne z angesehen
 - [ ] Release-Notiz in core/release/notes/<ID>.md
 
