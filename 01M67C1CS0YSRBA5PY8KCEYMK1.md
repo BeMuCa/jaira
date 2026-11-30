@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:42:13Z
+updated-at: 2026-11-30T03:42:22Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -28,6 +28,7 @@ outcome-what: "Ships board type project-idea (core/lane/boardtypes/project-idea:
 outcome-why: "Ideas need their own route to a go/no-go; the built-in done demands commits an idea never has, and jaira had no per-board default for ticket Options. Checked: unusual input (existing board exit 3, Project-Idea exit 2, unknown option names in options filtered by ResolveOptions), error paths (missing options file = none), concurrency (no new shared writes beyond CreateBoard's), permissions (options file can only tick options a lane of the board requires)."
 outcome-resolves: "CEYMK1: 'jaira boards create <name> --type project-idea' builds the idea board; value on by default and deselectable; an idea reaches done without commits"
 review-summary: none
+review-gaps: "nothing removed: isTypeLane (core/lane/boardtypes.go:184) is the only byte-compare against the type FS and has one caller, refresh.go:91; the options copy in CreateBoard reuses optionsFileName and readIDList (order.go:33) rather than a parser of its own; ResolveOptions takes the board's options beside the per-user ones instead of a second resolver. No dead code, no loop cost (one glob per lane id per refresh)."
 ---
 
 # Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte
