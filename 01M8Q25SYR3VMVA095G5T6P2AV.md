@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:32:33Z
+updated-at: 2026-11-30T20:32:37Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -50,3 +50,4 @@ claimed-at: 2026-11-30T20:26:55Z
 
 ## Progress
 - **2026-11-30 20:27 · Berk** — decisions (worker): minColWidth 22->18, new maxColWidth 28. 18 not 16: at 200 cols 11 lanes fit instead of 9, card titles keep 14 inner cells, and lanes.go's settings board (laneColWidth 16) stays narrower than the main board as its comment says. 28 is the investigation's proposal. Width rule: colW = clamp(width / lanes-that-fit-at-min-without-z, min, max), computed WITHOUT thin lanes, so z never changes it; window then fitted with that real cost. Space left over (z, or a cap at max) stays blank at the right edge instead of stretching - that is what DoD 2 asks for. No open decision for Berk beyond tuning the two constants.
+- **2026-11-30 20:32 · Berk** — shotgen on a remote-less copy of the real board (14 lanes): 200 cols without z 11 lanes of 18, with z all 14 (9x18 + 5 strips); 300 cols all 14 at 21. v (pipeline) unaffected - it never calls boardFit. At 18 card titles truncate around 12 chars ('Boards laufe…'); if Berk finds that too tight, raise minColWidth (view.go) - every test reads the constants. Tests changed on purpose: TestZDrawsEmptyLanesThinAndKeepsThemAll now wants equal colW, TestFoldGivesItsWidthToFullLanes became TestFoldSavesWidthWithoutWideningFullLanes, TestBoardRowFillsTerminalWidth allows the blank edge when all lanes show or at the cap, TestZMakesRoom... runs at 160 since 10 lanes now fit 200. No golden files exist in this repo; shotgen has none.
