@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:49:47Z
+updated-at: 2026-11-30T02:49:51Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -32,7 +32,8 @@ claimed-at: 2026-11-30T02:44:01Z
   proof: core/lane/builtin/45-signoff.md name: Signoff, 30-human.md name: Question; prompts 15-pre-process.md:134, 25-critique.md:62 say 'Question lane'; README.md lane diagram + line 987, docs/AGENTS.md:223, scripts/demoworld.sh:158; TUI tests TestPipelineShowsEveryStepInOrder, TestBoardRenders, lanewindow/lanefold tests read the new names
 - [x] jaira update benennt sie auf einem bestehenden Board um, wenn die Datei sonst unveraendert ist; eine von Hand geaenderte bleibt und wird gemeldet
   proof: core/lane/refresh_test.go TestRefreshShippedRenamesThePersonsLanes (older shipped file -> renamed; hand-edited -> skipped, untouched); core/shipped/shipped.sha256 four lines appended; scratch board: jaira update --lanes renamed signoff, kept edited human.md and reported it skipped
-- [ ] Release-Notiz in core/release/notes/<ID>.md
+- [x] Release-Notiz in core/release/notes/<ID>.md
+  proof: core/release/notes/29Z5J9.md (one '- ! ' line for the rename, one for the prompts)
 
 ## Options
 
