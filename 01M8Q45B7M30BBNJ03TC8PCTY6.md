@@ -22,14 +22,14 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:17:24Z
+updated-at: 2026-11-30T21:18:19Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
 outcome-what: "Under z every empty lane is again its own thin strip with its full name (4QMKAF fold reverted in internal/tui/view.go, lanefold_test.go removed); when every lane would be thin (a filter with no hits) the cursor lane stays full."
 outcome-why: "Berk 30.11.: the folded strips with '─' between names read worse than the August board; z with a no-hit filter left only strips."
 outcome-resolves: "8PCTY6 DoD 2, 3, 4, 6; DoD 1 as ticket note"
-review-summary: "Full review at 35b7597d1. Takes back 4QMKAF's z-fold: internal/tui/view.go boardFit no longer groups neighbouring empty lanes into one strip and renderThinColumn draws exactly one lane per strip with its full name (no '─' row between names, no initials) - view.go is now identical to its state before c6f605bd4 except for one new 7-line rule: when z would make every lane thin (e.g. a filter with no hits), the cursor lane stays full width so it shows its header and '0'. lanefold_test.go (tests of the fold) is deleted; thinstrip_test.go adds two tests for one-strip-per-lane and the all-empty case. The branch also merges feat/dggq8q (Kitty/QWERTZ z key fix, keylayout.go) unchanged. Release note core/release/notes/8PCTY6.md says z looks as before 0.6.9."
+review-summary: "Delta review from 35b7597d1 (round 2): no code changed since the first full review - git diff 35b7597d1..HEAD is empty outside .jaira and nothing is untracked. The only open point from that review (fix-now: tick DoD 2) is closed - DoD 2 is ticked with proof TestZDrawsEveryEmptyLaneAsItsOwnStrip. What ships is unchanged: internal/tui/view.go boardFit/renderThinColumn are back to their state before 4QMKAF (c6f605bd4), so with z every empty lane is again its own thin strip with its full name and no '─' between names; one new rule keeps the cursor lane full width when z would make every lane thin (filter with no hits). lanefold_test.go is removed, thinstrip_test.go adds the two tests, DGGQ8Q's key fix arrives via merge 17cff629a, release note core/release/notes/8PCTY6.md."
 review-gaps: |-
   note: edge: fix-now: DoD 2 is unticked although the code meets it - tick it with proof TestZDrawsEveryEmptyLaneAsItsOwnStrip (internal/tui/thinstrip_test.go:172); left open, the move to done is refused
   note: limit: full lanes still stretch to the terminal width and the line under a lane header stays - both were in the August board (ticket note DoD1 Herkunft); a width cap is T6P2AV
@@ -88,3 +88,4 @@ stop-after-fix: "true"
 - **2026-11-30 21:16 · Berk** — review: done at 35b7597d1
 - **2026-11-30 21:16 · Berk** — review: fix-now: tick DoD 2 - the code meets it (one strip per empty lane, full name, no '─'): jaira dod 8PCTY6 2 --done --proof 'TestZDrawsEveryEmptyLaneAsItsOwnStrip (internal/tui/thinstrip_test.go:172)'. No code change needed; verdict stays accept.
 - **2026-11-30 21:17 · Berk** — fix-now closed: DoD 2 ticked (proof TestZDrawsEveryEmptyLaneAsItsOwnStrip); no code change since 35b7597d1; stop-after-fix=true set by worker (0 changed lines).
+- **2026-11-30 21:17 · Berk** — round 2 (stop-after-fix): critique/optimize/testing had nothing to judge - no code changed since 35b7597d1 (git diff HEAD empty outside .jaira/tickets), earlier verdicts stand; hunt-verdict: pass: stop-after-fix, no hunt in round 2.
