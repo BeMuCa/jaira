@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:36:12Z
+updated-at: 2026-11-30T02:36:15Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
@@ -89,3 +89,4 @@ review-check: |-
 - **2026-11-30 02:09 · Berk** — report: milestone rm takes out a line whose ticket is gone and says so | review, not run (brief: stop at review) | review needs a fresh agent; QXGY2Q (epic rm) filed
 - **2026-11-30 02:13 · Berk** — review: done at baffe2652
 - **2026-11-30 02:32 · Berk** — Given back from signoff: Berk 30.11.2026 'QT6ETN: fixen' - die beiden Randfaelle aus dem Review: (1) eine verschwundene Zeile mit derselben Kurz-ID wie ein bestehendes Ticket bleibt stehen (rm <handle> sagt 'Nothing to do'); (2) eine Ticket-Datei, die existiert, aber nicht lesbar ist, wird als 'fehlt' entfernt mit dem falschen Text 'no file, no ref, not filed'.
+- **2026-11-30 02:36 · Berk** — fix round 30.11.: rm resolves each name with LoadAnywhere itself (not resolveRef, which folds every error into no_such_ticket). NotFound/Ambiguous -> matched against the milestone's lines; any other read error -> refused exit 3 unreadable_ticket. A name whose ticket exists but is no line here is tried as a line handle first (DoD 4); if no line matches it stays 'Nothing to do' as before. A matched line is reported missing only if ticketGone: LoadAnywhere NotFound AND no file in .jaira/tickets whose name starts with the id - needed because idIndex skips a file whose frontmatter does not parse, so a header-broken file looks NotFound. Chose refusal (exit 3) over 'remove anyway with the error text': the line still points at a real file. Exit 3 not 1: nothing written, same as the other rm refusals.
