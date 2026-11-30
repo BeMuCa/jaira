@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:51:03Z
+updated-at: 2026-11-30T02:51:10Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -27,6 +27,7 @@ outcome-why: "'Human Review' carried the words of two other lanes (review, human
 outcome-resolves: "DoD 1-3: TestRefreshShippedRenamesThePersonsLanes; internal/tui, core/lane, core/board, core/shipped green with -race; scratch board update renamed signoff and skipped an edited human.md"
 review-summary: none
 review-gaps: "none: no new code, only names, prompts, docs, a test and two fixtures; the test reuses setUpBoard/builtinByID/refreshAction from refresh_test.go; manifest lines appended, cross-checked against scripts/shipped-history.sh output (same set)"
+test-verdict: "pass: go test -race ./internal/tui ./core/lane ./core/board ./core/shipped green, ./internal/cli -run 'Lane|Update|Init|Show' green (targeted per house rule); DoD 1-3 verified; scratch board: update --lanes renamed signoff and human from the old shipped files, kept a hand-edited human.md and reported it skipped, release note shows as '!' in the update output; board TUI at 240 cols shows Question and Signoff, no HITL/Human Review; two parallel updates both exit 0 and land the new files"
 ---
 
 # Die Lane signoff heisst auch so, und die human-Lane heisst Question statt HITL
