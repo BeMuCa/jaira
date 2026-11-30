@@ -1,7 +1,7 @@
 ---
 id: 01M8N4R3VYPQD2Q92EFW29Z5J9
 title: "Die Lane signoff heisst auch so, und die human-Lane heisst Question statt HITL"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:56:19Z
+updated-at: 2026-11-30T02:56:22Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -52,6 +52,10 @@ review-check: |-
   7. grep -n 'human review' CLAUDE.md - after the fix round this prints nothing; the line reads 'out of the signoff lane'
   8. cat /home/berk/git/.worktrees/jAIra-29z5j9/core/release/notes/29Z5J9.md - the first line starts '- ! ', each change is one line
   Wrong if: step 5 shows 'Human Review' for signoff or the edited human.md was overwritten, step 6 still shows HITL/Human Review, or step 7 prints a line.
+round: 2
+back-from: review
+back-by: lane
+back-count: 1
 ---
 
 # Die Lane signoff heisst auch so, und die human-Lane heisst Question statt HITL
