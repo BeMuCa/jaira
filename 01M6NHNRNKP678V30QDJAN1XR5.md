@@ -4,7 +4,7 @@ title: jaira plugin ls/install/rm holt Plugins aus dem Katalog panda-bobr/jaira-
 status: backlog
 ready: true
 creator: Alexander Sacharov
-assignee: Berk
+assignee: Sascha
 goal: "Eine Person installiert, aktualisiert und entfernt ein Plugin aus dem Katalog mit einem Befehl, und ein Binary mit falscher Pruefsumme wird nicht installiert."
 context: |-
   Heute gibt es keinen Befehl dafuer. Katalog: plugins.json in https://github.com/panda-bobr/jaira-releases (Format: R6X6FH).
@@ -19,7 +19,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-11-05T09:47:08Z
-updated-at: 2026-11-30T01:54:49Z
+updated-at: 2026-11-30T01:55:10Z
 updated-by: Berk
 ---
 
