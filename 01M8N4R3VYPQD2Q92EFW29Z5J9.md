@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:56:12Z
+updated-at: 2026-11-30T02:56:14Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -42,6 +42,16 @@ review-verdict-gaps: |-
   note: limit: README.md:23 alt text and docs/img/board-main.png still show 'Human Review' until the picture is regenerated with scripts/demoworld.sh - the worker drew this line on purpose
   note: limit: this repo's own .jaira/lanes/signoff.md and human.md are not renamed on the branch; jaira update --lanes in the main checkout after the merge does it if they are untouched
   note: elsewhere: jaira update --lanes on a board whose signoff.md is garbage exits 0 and does not name it (pre-existing, RefreshShipped) - new ticket
+review-check: |-
+  1. cd /home/berk/git/.worktrees/jAIra-29z5j9 && go build -o /tmp/jz ./cmd/jaira
+  2. mkdir /tmp/zz && cd /tmp/zz && git init && git commit --allow-empty -m init && /tmp/jz init
+  3. cp /home/berk/git/.worktrees/jAIra-29z5j9/core/lane/testdata/signoff-human-review-592326d7.md .jaira/lanes/signoff.md ; cp /home/berk/git/.worktrees/jAIra-29z5j9/core/lane/testdata/human-hitl-672f47cd.md .jaira/lanes/human.md ; echo 'Ask in German.' >> .jaira/lanes/human.md
+  4. /tmp/jz update --lanes - the last line says some files were edited here and left alone
+  5. grep ^name .jaira/lanes/signoff.md .jaira/lanes/human.md - you see 'name: Signoff' and 'name: HITL' (the edited one kept)
+  6. /tmp/jz (TUI) - the columns read Question and Signoff where they read HITL and Human Review; q to quit
+  7. grep -n 'human review' CLAUDE.md - after the fix round this prints nothing; the line reads 'out of the signoff lane'
+  8. cat /home/berk/git/.worktrees/jAIra-29z5j9/core/release/notes/29Z5J9.md - the first line starts '- ! ', each change is one line
+  Wrong if: step 5 shows 'Human Review' for signoff or the edited human.md was overwritten, step 6 still shows HITL/Human Review, or step 7 prints a line.
 ---
 
 # Die Lane signoff heisst auch so, und die human-Lane heisst Question statt HITL
