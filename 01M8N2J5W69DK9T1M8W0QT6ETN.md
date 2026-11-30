@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:38:13Z
+updated-at: 2026-11-30T02:38:22Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
@@ -32,7 +32,7 @@ back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "none: no existing helper finds a ticket file by its name prefix or refuses an unreadable ticket (grepped core/ and internal/); resolveAll still has its caller (milestone create); ticketGone's Paths scan runs only for a matched gone line, not per argument"
-test-verdict: "pass: go build ./..., go vet ./internal/cli green; go test -race ./internal/cli -run 'TestRm|Milestone' ok (full suite not run, brief: targeted only); DoD 1-3 verified (test run, release note line 1); binary on a scratch board: rm by handle exit 0 with 'its ticket is missing', rm of a good gone line plus an unknown name exit 3 and nothing written, two parallel rm of two gone lines both land"
+test-verdict: "pass: go vet + go test -race ./internal/cli -run 'Milestone|TestRm' RC=0 (targeted per house rule; full suite is the main session's before the PR); DoD 1-5 verified in the tree and by test; scratch board: rm <handle> of a gone line sharing a handle with an existing ticket outside the milestone -> removed, 'missing', exit 0; repeat -> Nothing to do exit 0; unreadable file -> exit 3 with the parse error, line kept; two parallel rm on one milestone both landed"
 hunt-verdict: "pass: bughunt done at baffe2652, 0 change, 1 pre-existing filed as QXGY2Q (epic rm); hunt run by the worker itself, not a fresh agent"
 review-verdict: "accept: DoD 1-3 met; targeted tests pass; reproduced on a scratch board (rm by handle exit 0 with the missing note, --json missing listed once, typo and second rm exit 3, add of a gone id still exit 3); two rare edges noted, no blocker"
 review-round: 2
