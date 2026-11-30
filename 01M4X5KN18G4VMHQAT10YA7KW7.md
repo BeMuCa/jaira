@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:30:34Z
+updated-at: 2026-11-30T03:32:00Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -153,3 +153,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:28 · Berk** — bughunt: done at afd70e4b8 - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go core/ticket/handover_test.go
 - **2026-11-30 03:30 · Berk** — review: done at afd70e4b8
 - **2026-11-30 03:30 · Berk** — review: fix-now: core/ticket/handover.go:116 Store.Senders - set h.From = ticket.Handle(t.ID) when the sender resolves, so a hand-typed full-id or lowercase sender groups with the command's handle; add both cases to TestSendersMarksButNeverDrops. Everything else in review-gaps is limit or elsewhere and goes to the person as it is.
+- **2026-11-30 03:32 · Berk** — round 6 (worker-ya7kw7, review fix-now): Store.Senders sets From to the resolved ticket's handle, so a hand-typed note naming the sender by full id or a longer prefix lists under the same name as the command's own. Test: TestSendersMarksButNeverDrops (full id and lower case; the full-id case fails without the line). Every note: limit and the elsewhere ref-sync finding (1K3RA8) left as they are.
