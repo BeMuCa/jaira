@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:04:08Z
+updated-at: 2026-11-30T21:06:09Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -49,4 +49,4 @@ claimed-at: 2026-11-30T21:04:08Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 21:06 · Berk** — DoD1 Herkunft (gerendert mit 05e92ab51 vom 31.08. und HEAD, Board-Kopie ohne Remote, shotgen 160x16): (a) zusammengelegte Streifen mit Anfangsbuchstaben/Namen: c6f605bd4 2026-11-26 feat(4QMKAF) 'z folds neighbouring empty lanes into one strip' + 7f5513ad6 2026-11-26 fix(4QMKAF) unknown-lane initial; gemergt mit PR #266 (f3002aee3). Ticket 4QMKAF (Alex/Sascha, Anlass: Maintainer-Screenshot 23.11.). (b) Strich zwischen Lane-Namen im Streifen ('─'-Zeile, view.go renderThinColumn): ebenfalls c6f605bd4 (4QMKAF). Die Linie unter dem Lane-Kopf (view.go:589) ist aelter: 9e229f911 2026-08-11 (kein Ticket) und im alten Stand 31.08. genauso da - bleibt. (c) gestreckte Einzel-Lane: Deckel entfernt in d8e026c2b 2026-08-17 (kein Ticket), duenne Streifen bd5b2eec3 2026-08-27 (QPJNQP), +2-Rand weg fa8e3aa10 2026-10-18 (X3A8RZ); gestreckt war auch der alte Stand (HITL 102 von 160 Spalten alt, 150 neu) - neu breiter nur weil 4QMKAF 9 Streifen zu 2 zusammenlegt. (d) Filter ohne Treffer + z: alle Lanes duenn, Cursor-Lane auch - so schon im alten Stand (bd5b2eec3). Lane-Fokus (lanefocus.go, b4a7bae05 2026-08-13) ist nicht die Ansicht der Screenshots und bleibt unberuehrt.
