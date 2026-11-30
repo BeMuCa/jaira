@@ -1225,8 +1225,20 @@ func leftBehind(board, filed string) bool {
 	if bytes.Equal(lf, bytes.ReplaceAll(fraw, []byte("\r\n"), []byte("\n"))) {
 		return true
 	}
-	return heldBefore(filed, lf) || (len(lf) != len(braw) && heldBefore(filed, braw))
+	b32, f32 := sha256.Sum256(braw), sha256.Sum256(fraw)
+	key := filed + "\x00" + string(b32[:]) + string(f32[:])
+	if v, ok := heldCache.Load(key); ok {
+		return v.(bool)
+	}
+	v := heldBefore(filed, lf) || (len(lf) != len(braw) && heldBefore(filed, braw))
+	heldCache.Store(key, v)
+	return v
 }
+
+// heldCache remembers heldBefore's answer per filed path and pair of contents:
+// List runs on the board's two-second refresh, and asking git twice per tied
+// copy on every refresh is a cost nobody sees the reason for.
+var heldCache sync.Map
 
 // heldBefore reports whether content is a state the committed file at path
 // has held, following it across the rename that filed it. False when git

@@ -21,13 +21,18 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:36:53Z
+updated-at: 2026-11-30T20:38:20Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
 outcome-what: "Store.List laesst eine Ticket-Datei in tickets/ weg, die neben ihrer abgelegten Kopie (logbook/archive) liegt und nicht neuer ist; LoadAnywhere (show, web, links) liest dann die abgelegte Kopie. Nur eine nach dem Ablegen geschriebene Kopie loest weiter die Warnung 'one of the two has to go' aus."
 outcome-why: "Im Haupt-Checkout stand dasselbe Ticket doppelt (PWAF22: Karte in done plus Logbook, mit Warnung), weil eine alte ungetrackte Kopie liegenblieb, als das Ablegen per Merge ankam. Der Ref-Stand nach Worker-Moves wurde schon gezeigt (K6BGB0); die Duplikate waren der Rest."
 outcome-resolves: "DoD 2: Haupt-Board und jaira list zeigen ohne pull den Stand und kein Ticket doppelt. Gepruefte Kategorien: Nebenlaeufigkeit - nur Lesen, keine Datei wird geschrieben oder verschoben; Fehlerpfade - jede unlesbare Datei / fehlendes git / fehlender Stempel faellt auf die alte Warnung zurueck; Eingaben - CRLF, gleicher Stempel, neuerer Stempel, kein Stempel als Tabellentest; Rechte - nichts von aussen wird vertraut ausser git-Ausgabe im eigenen Repo."
+review-summary: "core/ticket/store.go heldBefore runs two git processes (hash-object + log --follow, ~0.16s on the real repo) on every List for each tied duplicate, and List runs on the board's two-second refresh; cache the answer per (filed path, board bytes, filed bytes) the way refsync.hadBefore caches per content pair (core/refsync/refsync.go hadCache)"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
@@ -65,3 +70,4 @@ outcome-resolves: "DoD 2: Haupt-Board und jaira list zeigen ohne pull den Stand 
 - Ganz auf Refs schreiben (Titel/Ziel dieses Tickets) ist groesser und hat schon ein Ideen-Ticket: AMJB8G. Hier gebaut wird nur, was DoD 2 verlangt (Berks Notiz 20:26).
 - Noch offen, nicht gebaut: Ref schon weg (gelandet), aber master im Haupt-Checkout noch nicht gezogen -> die alte Kopie zeigt noch die alte Karte, ohne Duplikat. Die Warnung dafuer gibt es in 'jaira fetch' (Departed).
 - **2026-11-30 20:36 · Berk** — in-progress: gebaut wie geplant, plus ein Fall aus dem echten Board: PWAF22 hat in beiden Kopien dasselbe updated-at, aber andere Bytes (Commit 2cfbea1d1 hat die abgelegte Datei ohne neuen Stempel geaendert). Darum: bei gleichem Stempel gilt die Board-Kopie auch als Rest, wenn die abgelegte Datei genau diese Bytes frueher in git hatte (git log --follow --raw, nur im Gleichstand). Mit dem neuen Binary read-only im Haupt-Checkout geprueft: 'jaira list' zeigt PWAF22 nicht mehr, keine Warnung, 'show PWAF22' liest die Logbook-Datei; git status dort unveraendert. Grenze: Gleichstand in derselben Sekunde mit Bytes, die nie committet wurden (nur im Scratch-Test moeglich) -> Warnung bleibt, wie vorher. Schreibbefehle auf die Rest-Datei sind unveraendert (Load sieht weiter die Datei) - vorher wie nachher.
+- **2026-11-30 20:37 · Berk** — critique: heldBefore laeuft bei jedem List (TUI alle 2 s) zweimal git (gemessen 0.16 s fuer PWAF22 im echten Repo). Antwort cachen wie refsync.hadBefore (hadCache je Inhaltspaar). Sonst nichts: einfachere Form gesucht - die Pruefung muss in List sitzen, weil list/next/Board/Task-Spiegel alle dort lesen; LoadAnywhere ist die zweite Lesestelle (show/web/links). Ref-History statt git-History waere das bestehende Muster (Repo.Had), hilft aber bei PWAF22 nicht: dessen Ref ist weg.
