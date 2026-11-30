@@ -1,7 +1,7 @@
 ---
 id: 01M8Q45B7M30BBNJ03TC8PCTY6
 title: "Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane"
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:14:04Z
+updated-at: 2026-11-30T21:14:46Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -32,6 +32,7 @@ outcome-resolves: "8PCTY6 DoD 2, 3, 4, 6; DoD 1 as ticket note"
 review-summary: none
 review-gaps: "none - the change is a revert of 4QMKAF's view.go hunks plus a 4-line rule; lanefold_test.go went with the code it tested. Left alone: thin strips taller than a short column (name longer than the body height) overflow below the full columns - pre-existing, same on 05e92ab51."
 test-verdict: "pass: go build/vet/gofmt clean, go test -race -count=1 ./internal/tui ok (192s, RC=0); DoD 1,2,3,4,6 verified in tree (TestZDrawsEveryEmptyLaneAsItsOwnStrip, TestZKeepsTheCursorLaneFullWhenEveryLaneIsEmpty, TestQwertzZThinsEmptyLanesAndWidensThemAgain); shotgen on scratch board without remote, 160x16: z = 9 own strips + HITL full, same shape as 05e92ab51; filter qqq + z = Backlog full, 9 strips (old: 10 strips); failure path: no lanes guarded by len(m.cols)>0; writes nothing, so no two-writer case. DoD 5 left for Berk."
+hunt-verdict: "pass: bughunt done at 35b7597d1, 0 change, 0 pre-existing"
 ---
 
 # Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane
