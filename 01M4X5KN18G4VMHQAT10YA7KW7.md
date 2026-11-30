@@ -20,14 +20,14 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:33:24Z
+updated-at: 2026-11-30T03:33:26Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
 outcome-what: "Round 6 (review fix-now): Store.Senders names a resolved sender by its handle, so one sender has one name whatever the note spelt. Rounds 1-5 unchanged."
 outcome-why: "Review: a hand-typed note naming the sender by full id listed as from=<full id> beside the command's from=<handle>, so a gate grouping by from would count one sender twice."
 outcome-resolves: "DoD 1-7; review fix-now edge closed. Checked: full id, lower case, handle all list under the handle; an unresolved sender keeps its spelling (known=false)."
-review-summary: "Full review of origin/master...afd70e4b8. Adds 'jaira handover <from> --to <id> <text>' (--ticket <id> hands over a ticket): it writes one note 'handover from <HANDLE>: <text>' on the RECEIVING ticket, text cleaned to one line (line breaks joined by ' / ', control characters to spaces, bidi controls and a leading BOM removed) and refused with exit 2 when nothing is left; a receiver only on its ref is refused with exit 3 and the 'jaira pull <id>' line. Reading: ticket.Handovers parses every note of that shape (hand-typed ones too) and cleans text and author again; Store.Senders marks each sender known or not and drops only self-handovers. 'show --for-lane' lists them under handovers/handovers_new (plain text: a '## Handovers' section, unknown senders marked '[unverified: no such ticket here]'). A CLI move (only it: move.Request.ShowHandovers) stamps the new frontmatter field handovers-seen (UTC minute) and prints on stderr / in --json new_handovers every handover written since the last stamp, so one that arrived mid-lane is seen before the next lane. Teamlead skill gets the two-boards/two-tickets/touch-point/handover recipe, worker skill one line; README, COMMANDS.md, release note, shipped.sha256 updated."
+review-summary: "Delta review from afd70e4b8 to 126ac1d3b: Store.Senders now names a resolved sender by its handle, so a hand-typed full-id or lowercase sender groups with the command's own handover - the one fix-now edge of the previous review, closed. The rest as reviewed in full at afd70e4b8: 'jaira handover <from> --to <id> <text>' writes one cleaned note 'handover from <HANDLE>: <text>' on the receiving ticket (empty-after-cleanup text exit 2, ref-only receiver exit 3 with the pull line); ticket.Handovers reads every note of that shape and cleans it again; Store.Senders marks known/unverified and drops only self-handovers; 'show --for-lane' lists handovers/handovers_new; a CLI move stamps the new frontmatter field handovers-seen and prints new handovers on stderr and in --json new_handovers; teamlead and worker skills, README, COMMANDS.md, release note, shipped.sha256 updated."
 round: 7
 back-from: review
 back-by: lane
