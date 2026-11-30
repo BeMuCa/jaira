@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:40:56Z
+updated-at: 2026-11-30T20:40:59Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -34,6 +34,13 @@ review-gaps: |-
   note: elsewhere: on a terminal narrower than 18 columns a lane is still drawn 18 wide, wider than the screen (view.go:277 max(minColWidth, …)); the old code did the same at 22
 test-verdict: "pass: gofmt/vet/build clean; go test -race -p 2 ./internal/tui ./scripts/... RC=0 after clean testcache (no full ./... per house rule). DoD 1,2,3,5 verified: proof tests exist and pass (also shown failing on the old view.go). DoD 4 left for the person. Function: shotgen on a remote-less copy of the real 14-lane board - 200 cols 11 lanes of 18 without z, all 14 with z at 18; 300 cols 21; 500 cols capped at 28 with blank edge; 10/17/40 cols render without panic. Change writes nothing - no concurrency/failure-write path."
 hunt-verdict: "pass: bughunt done at 426e9607a, 0 findings (0 change, 0 pre-existing)"
+review-verdict: "accept: DoD 1-3 and 5 are met by the code and the new tests (go test -race ./internal/tui passes, gofmt/vet clean); DoD 4 is the person's to tick and correctly open; one small test gap goes back as fix-now"
+review-round: 1
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/tui/lanewidth_test.go:159 TestZShowsAllFourteenLanesAt200 only logs (t.Logf) when all 14 lanes already fit without z, so the claim in its comment "without z not all fit" is never checked; make it t.Fatalf so a fixture change cannot make the test prove nothing. In the same round, the Skipf text at lanewindow_test.go:222 still says "at 200 columns" after the test moved to 160
+  note: limit: with z the open lanes keep the width they had without z, so on a wide terminal where everything already fits (e.g. 252 columns, 13 lanes, 19 wide) z leaves a wide blank strip on the right; that is the behaviour the ticket asks for, and 18/28 are tuning values meant to be set with Berk at the running board (DoD 4)
+  note: elsewhere: internal/tui/lanefocus.go:44 comment still says a board column is clamped to 22-34 columns; it was already wrong before this change and is now 18-28
+  note: elsewhere: on a terminal narrower than 18 columns a lane is still drawn 18 wide, wider than the screen (view.go:277 max(minColWidth, …)); the old code did the same at 22
 ---
 
 # Board-Lanes haben eine Mindest- und Hoechstbreite; in der kompakten Ansicht (z) bleiben offene Lanes so breit wie ohne z
