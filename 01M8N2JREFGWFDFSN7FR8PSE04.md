@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:43:17Z
+updated-at: 2026-11-30T20:43:26Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -78,3 +78,4 @@ review-gaps: "removed: leftBehind re-read the board file's header although List 
 - **2026-11-30 20:43 · Berk** — bughunt: change: core/ticket/store.go:1494-1506 (LoadAnywhere) vs Load/resolve/Mutate - class: reads now redirect a left-behind id to the filed copy, but every write path (note, move, claim, set, dod, tag, logbook, archive, delete) still resolves to the hidden board copy. The write succeeds on a copy that show calls off the board, stamps it newer, and brings the ticket back onto the board with the 'one of the two has to go' warning. Example: show <id> prints 'off the board: .jaira/logbook/...', then jaira note <id> x -> 'Noted on ...' exit 0, the note lands in tickets/ (grep 1) and not in the logbook copy (grep 0), and the next jaira list shows the card again in backlog with the warning; ran in a temp repo
 - **2026-11-30 20:43 · Berk** — bughunt: change: core/ticket/store.go:1155-1185,1096 (offBoardDuplicates + DeleteFunc by id) - class: with more than one copy on either side, the hide is decided per id from one pairing. (a) Two board files with one id: here[id] keeps the last path, but DeleteFunc drops every file with that id, so a copy written after the filing is hidden too. Ran: tickets/<id>-a-newer.md stamped 2031 and <id>-z-old.md equal to the logbook copy -> jaira list 'No tickets match.' with only the declared-by-both warning, while show still shows 'newer work'. (b) Filed in both archive and logbook: a tie with one filed copy hides the card, while the other filed copy reports 'is on the board as ...'. Ran: archive copy stamped 2020, logbook copy identical -> the warning says on the board, and list says 'No tickets match.'
 - **2026-11-30 20:43 · Berk** — hunt report: 3 findings, all change (1 blocker), as notes on 8PSE04 | read whole: core/ticket/store.go, core/ticket/store_dupe_test.go, core/release/notes/8PSE04.md; read the refsync Extra filter (core/refsync/refsync.go:1849-1885) and the LoadAnywhere callers by grep only; no diff-only reads (first hunt) | not checked: the rest of package core/ticket beyond store.go (about 6k lines); heldBefore against a real merge history with git rename detection (only reasoned, nothing found); TUI not run, per instructions
+- **2026-11-30 20:43 · Berk** — bughunt: done at 39f62867f - 3 findings (3 change, 0 pre-existing) in 1 module, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go
