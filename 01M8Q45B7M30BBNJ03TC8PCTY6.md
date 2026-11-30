@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:16:44Z
+updated-at: 2026-11-30T21:17:01Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -57,7 +57,8 @@ back-count: 1
 
 - [x] Notiz am Ticket: welche Commits/Tickets die zusammengelegten Streifen, die Strich-Unterteilung und die gestreckte Einzel-Lane eingefuehrt haben, mit Datum und sha
   proof: ticket note 'DoD1 Herkunft' (c6f605bd4/7f5513ad6 4QMKAF, 9e229f911, d8e026c2b, bd5b2eec3 QPJNQP)
-- [ ] Mit z zeigt das Board jede leere Lane als eigenen duennen Streifen wie im alten Stand, keine zusammengelegten Streifen mit Strichen; ein Test zeigt es
+- [x] Mit z zeigt das Board jede leere Lane als eigenen duennen Streifen wie im alten Stand, keine zusammengelegten Streifen mit Strichen; ein Test zeigt es
+  proof: internal/tui/view.go:208 boardFit (4QMKAF fold reverted); TestZDrawsEveryEmptyLaneAsItsOwnStrip
 - [x] Die Strich-Unterteilung aus Berks Screenshot ist weg; ein Test zeigt es
   proof: renderThinColumn one lane per strip, no '─' row; TestZDrawsEveryEmptyLaneAsItsOwnStrip
 - [x] Der Tastatur-Fix aus DGGQ8Q bleibt erhalten
