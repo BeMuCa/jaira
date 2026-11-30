@@ -26,14 +26,14 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:43:47Z
+updated-at: 2026-11-30T02:54:53Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
 outcome-what: "agents: N (1..9, default 1) is read from lane files on every lane and carried in show --for-lane and lanes show; above 1 the text output, both role skills, README and the lane template say: a lane that changes code runs the N agents one after another (1, then 2, then 3), each on the previous one's result; a lane that only reads runs them in parallel and unites the findings into one result and one verdict. The load refusal on outcome-what/plan lanes is gone."
 outcome-why: "Berk's answer 30.11.: allowed on every lane, sequential where the lane changes code, the person judges whether it makes sense; jaira cannot tell whether a lane writes (optimize produces only review-gaps), so it states both rules instead of guessing."
 outcome-resolves: "DoD 1, 3-6 met, DoD 2 superseded by Berk's answer; TestParseAgents, TestParseAgentsOnEveryLane, TestShowForLaneCarriesAgents, TestLanesShowCarriesAgents; shipped.sha256 two lines appended"
-review-summary: "none"
+review-summary: "Full review of 71f812811 and f1ee778db. A lane file may now say agents: N. core/lane/lane.go parses it as a whole number from 1 to 9, defaults to 1 and refuses anything else at load, naming the file and the key. The round-2 commit removed the earlier refusal of agents above 1 on lanes that write: Berk decided on 30.11. that every lane may have it. lanesEquivalent compares Agents, so an adopted lane with a different agents value counts as changed. show --for-lane --json always carries agents, and so does lanes show --json. Their text outputs print a line only above 1, and that line says both rules: if the lane changes code, run the agents one after another, each on the previous one's result; if it only reads, run them in parallel and unite the findings into one result and one verdict. jaira starts no agents itself. jaira-worker and jaira-role-lane each get a section saying the same. Readers also get free -h, at most 4 at once, check every finding against the code and write one verdict with no majority vote, and the person judges whether N makes sense. README, the lane template comment and two release-note lines say the same. shipped.sha256 only gains 4 lines at the end: the two skill files as of each commit, and the HEAD hashes match the files."
 question: ""
 round: 2
 back-from: human
