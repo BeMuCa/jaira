@@ -457,7 +457,33 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 		})
 	}
 
+	// A parked ticket goes back to work from the lane it parked from, so the
+	// move out of the parking lane is judged against that lane's receipt: else
+	// send -> blocked -> human leaves the send unrecorded.
+	if cur, ok := env.Lanes.Get(t.Status); ok && cur.RequiresBlockedReason && !parking {
+		if pf, ok := env.Lanes.Get(parkedFrom(t)); ok && to > env.Lanes.Index(pf.ID) && pf.ReceiptRequired && !skipped(pf, t) && !HasReceipt(t, pf.ID) {
+			vs = append(vs, Violation{
+				Code:    CodeNeedsReceipt,
+				Field:   ReceiptField(pf.ID),
+				Message: fmt.Sprintf("%s was parked from lane %q, which needs a receipt for round %d before the ticket can move past it: move it back to %s, run its script there and write 'jaira receipt %s <result>' (key %s)", ticket.Handle(t.ID), pf.ID, ticket.CurrentRound(t), pf.ID, ticket.Handle(t.ID), ReceiptKey(t, pf.ID)),
+			})
+		}
+	}
+
 	return vs
+}
+
+// parkedFrom is the lane the ticket was parked from, empty when it was never
+// parked or was parked by a build that did not record it.
+func parkedFrom(t *ticket.Ticket) string {
+	if t.Doc() == nil {
+		return ""
+	}
+	raw, _, err := t.Doc().Scalar(ticket.FieldParkedFrom)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(raw)
 }
 
 // ReceiptField is the ticket field a lane's receipt is written to.

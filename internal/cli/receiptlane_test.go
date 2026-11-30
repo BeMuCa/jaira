@@ -149,7 +149,7 @@ func TestReceiptRefusedWhereTheLaneDoesNotRequireOne(t *testing.T) {
 	dir, h := receiptBoard(t, map[string]string{"send": sendLane}, "in-progress")
 	out, err := runCLI(t, dir, "receipt", h["in-progress"], "message 42")
 	if exitCode(err) != ExitValidation {
-		t.Errorf("a receipt on in-progress: exit %d, want %d:\n%s", exitCode(err), ExitValidation, out)
+		t.Errorf("a receipt on in-progress: exit %d, want %d (%v):\n%s", exitCode(err), ExitValidation, err, out)
 	}
 }
 
@@ -247,5 +247,32 @@ func TestForLaneRunLineQuotesTheScriptPath(t *testing.T) {
 	out, err := cmd.CombinedOutput()
 	if err != nil || strings.TrimSpace(string(out)) != "ran send" {
 		t.Errorf("sh -c %q: %v\n%s", run, err, out)
+	}
+}
+
+// The detour the gate must not allow: parked out of the receipt lane and moved
+// on from blocked, the ticket is refused for the receipt exactly as a direct
+// move is.
+func TestBlockedIsNoWayAroundTheReceipt(t *testing.T) {
+	dir, h := receiptBoard(t, map[string]string{"send": sendLane}, "send")
+	// The board's order file names every lane; send goes in after in-progress,
+	// so human is a lane past it.
+	order := filepath.Join(lane.ProjectLanesDir(dir), "order")
+	b, err := os.ReadFile(order)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(order, []byte(strings.Replace(string(b), "in-progress\n", "in-progress\nsend\n", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, dir, "move", h["send"], "--to", "blocked", "--reason", "x"); err != nil {
+		t.Fatalf("move --to blocked: %v\n%s", err, out)
+	}
+	out, err := runCLI(t, dir, "move", h["send"], "--to", "human", "--question", "q")
+	if exitCode(err) != ExitValidation || err == nil || !strings.Contains(err.Error(), "parked from lane \"send\"") {
+		t.Errorf("send -> blocked -> human without a receipt: exit %d, want %d (%v):\n%s", exitCode(err), ExitValidation, err, out)
+	}
+	if out, err := runCLI(t, dir, "move", h["send"], "--to", "send"); err != nil {
+		t.Errorf("back from blocked to send was refused: %v\n%s", err, out)
 	}
 }
