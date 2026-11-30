@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:42:24Z
+updated-at: 2026-11-30T03:43:02Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -29,6 +29,7 @@ outcome-why: "Ideas need their own route to a go/no-go; the built-in done demand
 outcome-resolves: "CEYMK1: 'jaira boards create <name> --type project-idea' builds the idea board; value on by default and deselectable; an idea reaches done without commits"
 review-summary: none
 review-gaps: "nothing removed: isTypeLane (core/lane/boardtypes.go:184) is the only byte-compare against the type FS and has one caller, refresh.go:91; the options copy in CreateBoard reuses optionsFileName and readIDList (order.go:33) rather than a parser of its own; ResolveOptions takes the board's options beside the per-user ones instead of a second resolver. No dead code, no loop cost (one glob per lane id per refresh)."
+test-verdict: "pass: go build ./..., go vet core/lane internal/cli, targeted go test core/lane (Board|Refresh|Option|Default|Shipped), internal/cli (Board|Option|Update|Lanes), internal/tui (Option|Create|DefaultBoard), core/shipped - all ok, no -race (house rule: suite before PR). DoD 2-5 verified on the tree: TestProjectIdeaType, TestProjectIdeaRunsToDoneWithoutCommits. Scratch board (HOME/JAIRA_HOME under bin-ceymk1, no remote): boards create --type project-idea, two tickets walked ideas->sharpen->research->[value]->cut->human->done with value on and unticked, git log = 1 commit (init) - both reached done; no lane warning; update --lanes: 0 updated, 12 unchanged, 0 skipped; existing board exit 3; --type Project-Idea exit 2; board name Other2 exit 2. Left for a person: the TUI new-ticket dialog on a project-idea board (value pre-ticked) not tried by hand; no hunt-verdict (no hunter started, per teamlead brief)."
 ---
 
 # Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte
