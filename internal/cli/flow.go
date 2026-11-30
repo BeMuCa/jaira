@@ -746,6 +746,11 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		}
 	}
 
+	// Beside mode rather than through input-requires, for the reason mode
+	// is: every lane's worker has to see what another ticket handed it, and
+	// an input key would mean editing every board's lane files.
+	handovers, seen := ticket.Handovers(t.Body), ticket.HandoversSeen(t.Doc())
+
 	if g.jsonOut {
 		payload := map[string]any{
 			"ticket_id":  t.ID,
@@ -778,18 +783,16 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			"missing":        missing,
 			"complete":       len(missing) == 0,
 		}
-		// Beside mode rather than through input-requires, for the reason
-		// mode is: every lane's worker has to see what another ticket handed
-		// it, and an input key would mean editing every board's lane files.
 		// Only when there are any, as worktree_diff below.
-		if hs, seen := ticket.Handovers(t.Body), ticket.HandoversSeen(t.Doc()); len(hs) > 0 {
+		if len(handovers) > 0 {
 			var list []map[string]any
 			fresh := 0
-			for _, h := range hs {
+			for _, h := range handovers {
+				isNew := h.IsNew(seen)
 				list = append(list, map[string]any{
-					"from": h.From, "by": h.By, "at": ticket.FormatTime(h.At), "text": h.Text, "new": h.IsNew(seen),
+					"from": h.From, "by": h.By, "at": ticket.FormatTime(h.At), "text": h.Text, "new": isNew,
 				})
-				if h.IsNew(seen) {
+				if isNew {
 					fresh++
 				}
 			}
@@ -868,9 +871,9 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		fmt.Fprintf(w, "%s\n\n", l.Prompt)
 	}
 	fmt.Fprintf(w, "## Ticket %s — %s\n\n", ticket.Handle(t.ID), t.Title)
-	if hs, seen := ticket.Handovers(t.Body), ticket.HandoversSeen(t.Doc()); len(hs) > 0 {
+	if len(handovers) > 0 {
 		fmt.Fprintf(w, "## Handovers\n\n")
-		for _, h := range hs {
+		for _, h := range handovers {
 			mark := ""
 			if h.IsNew(seen) {
 				mark = " (new since this lane started)"

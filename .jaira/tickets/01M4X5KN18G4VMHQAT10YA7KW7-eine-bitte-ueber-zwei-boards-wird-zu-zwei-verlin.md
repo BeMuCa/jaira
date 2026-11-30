@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: critique
+status: testing
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,13 +20,19 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:51:33Z
+updated-at: 2026-11-30T02:53:04Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
-outcome-what: "New 'jaira handover <from> --to <id> [text] [--ticket <id>]' writes a note 'handover from <HANDLE>: <text>' on the receiving ticket. 'show --for-lane' lists them under handovers (from, by, at, text, new) with handovers_new; jaira move stamps handovers-seen on a ticket that has handovers and prints on stderr the ones that came since its last move. Teamlead skill: split a two-board request into two linked tickets with the touch point on both; worker skill: read handovers."
+outcome-what: "As round 1, plus: showForLane reads the handovers and the stamp once for both output branches (critique round 1). New 'jaira handover <from> --to <id> [text] [--ticket <id>]' writes a note 'handover from <HANDLE>: <text>' on the receiving ticket; 'show --for-lane' lists them under handovers with handovers_new; jaira move stamps handovers-seen and prints on stderr what came since the last move; teamlead and worker skill text."
 outcome-why: "A worker on one board had no way to tell the worker of a linked ticket on another board what it needs (endpoint, format), and show --for-lane carried nothing from linked tickets. Stored on the receiver so its lane input reads only its own ticket and a later join/handover gate can count handovers from X on Y."
 outcome-resolves: "DoD 1-4. Checked: concurrency - a handover is one Mutate under the per-ticket lock, same as a note; a receiver whose file lags the ref is refused on its next write and sees the handover after pull. Error paths - refusals before any write (self, no text, no --to, unknown ids; tested). Unusual input - multi-line text kept (regex (?s)), hand-written notes in the same shape count, a doc-less ticket reads no stamp. Permissions - none beyond writing a ticket, as note does. Not covered: without a usable remote handovers travel between worktrees only through git, like any note."
+review-summary: "none"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
+review-gaps: "none removed. Considered: newHandoverCmd beside newNoteCmd (resume.go) - shares AppendNote, differs by the two-ticket checks, kept apart; Handovers reuses Notes (body.go) instead of a parser of its own; HandoverText has one caller but is the writer half of the regex in handover.go, kept beside it; the minute layout '2006-01-02 15:04' now appears in flow.go twice and body.go once - left, three short literals; cost: one Notes parse per for-lane and per move, nothing in a loop."
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
@@ -36,7 +42,7 @@ outcome-resolves: "DoD 1-4. Checked: concurrency - a handover is one Mutate unde
 - [x] Der Teamlead legt fuer eine Bitte ueber zwei Boards zwei Tickets an, verlinkt sie und schreibt den Beruehrungspunkt (z.B. Endpunkt, Datenformat) auf beide
   proof: core/role/builtin/jaira-teamlead/SKILL.md:180 (two boards -> two tickets, --related, touch point note on both, handover)
 - [x] Ein Worker kann dem verlinkten Ticket eine Uebergabe schreiben (z.B. 'POST /api/import, multipart, Antwort {key}'), die der andere Worker beim naechsten Lane-Input sieht; Test
-  proof: internal/cli/resume.go:68 newHandoverCmd; internal/cli/flow.go:796 handovers in --for-lane; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
+  proof: internal/cli/resume.go:68 newHandoverCmd; internal/cli/flow.go:752 read once, :799 handovers in --for-lane; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] Aendert sich der Beruehrungspunkt, sieht der andere Worker das, bevor er weiterarbeitet; Test
   proof: core/move/move.go:183 StampHandoversSeen + flow.go move stderr 'new handover from'; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] Edges: handover refuses the same ticket on both ends, no text, and an unknown id; a hand-written note in the same shape ('handover from <HANDLE>: ...') counts as a handover; Test
@@ -67,3 +73,5 @@ outcome-resolves: "DoD 1-4. Checked: concurrency - a handover is one Mutate unde
 3) 'seit dem letzten Lane-Start' gibt es im Code nicht (kein Zeitstempel fuer Lane-Eintritt). Neues Feld handovers-seen, nur auf Tickets mit Uebergaben, von jaira move gestempelt (Minute); was danach kam ist neu. Der Move selbst nennt auf stderr, was seit Eintritt in die Lane neu kam - so sieht der Worker eine Aenderung mitten in der Lane, bevor er weitergeht (DoD 3).
 4) --ticket <id> wie vom Teamlead vorgeschlagen: schreibt 'ticket <HANDLE> - <Titel>' als Text.
 Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, keine Lane-Arten. Ohne nutzbaren Remote reisen Uebergaben zwischen Worktrees nur ueber git, wie jede Notiz.
+- **2026-11-30 02:52 · Berk** — critique round 1: internal/cli/flow.go:785 and :871 read Handovers and HandoversSeen twice, once per output branch, and call IsNew twice per entry; read them once above 'if g.jsonOut' (beside fields/missing) and let both branches use that. Rest let stand: receiver-side storage, note shape and handovers-seen are the plan note's decisions; move --json carries no new_handovers (stderr in both modes, like the DoD warning) - left on purpose.
+- **2026-11-30 02:52 · Berk** — critique round 2: the round-1 finding is closed - flow.go reads handovers and the stamp once (handovers, seen := ...) and both branches use it. Nothing else read, nothing left.
