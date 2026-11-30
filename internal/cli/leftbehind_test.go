@@ -55,8 +55,8 @@ func TestCommandsThatJudgeATicketSeeACopyLeftBehindAsFiled(t *testing.T) {
 	if _, err := runCLI(t, dir, "logbook", h); !errors.Is(err, ticket.ErrLeftBehind) {
 		t.Errorf("filing the copy left behind was not refused as left behind: %v", err)
 	}
-	if out, err := runCLI(t, dir, "logbook", "m4"); err != nil && strings.Contains(err.Error(), "still holds work") {
-		t.Errorf("the milestone counts its filed ticket as unfinished: %v\n%s", err, out)
+	if out, err := runCLI(t, dir, "logbook", "m4"); err != nil {
+		t.Errorf("the milestone holding only its filed ticket was not filed: %v\n%s", err, out)
 	}
 	if _, err := os.Stat(tk.Path); err != nil {
 		t.Errorf("the copy left behind went: %v", err)

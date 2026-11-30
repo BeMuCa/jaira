@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: critique
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:16:01Z
+updated-at: 2026-11-30T21:19:03Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -33,9 +33,9 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "removed: FiledAwayIDs' own directory walk (it reads filedCopies now); the 'where is it filed' path expression written twice (filedPlace). left: CRLF normalising beside refsync.hadBefore (other source); heldBefore's git calls (cached); filedCopies scans the logbook folders once per write in CheckFresh - a few ms, on a write path only."
-test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/link ./internal/tui ./internal/cli ./core/refsync ./core/web all ok (RC=0). DoD 1-3 checked against the tree. Function: scratch repo with worktree - worker move shows in main without pull; filed+merged copy leaves list and show reads the logbook; real main checkout read-only: PWAF22 gone, no warning, git status unchanged. Failure path: unreadable filed copy -> old warning, rc 0. Writes: none, two parallel lists fine."
-hunt-verdict: "change: 3 findings at 39f62867f - blocker: an earlier stamp hides a board copy whose content the filed copy lacks (concurrent note); edge: writes still land on the hidden copy; edge: several copies per id decided from one pairing"
+review-gaps: "removed: nothing more. left: the milestone loop asks LeftBehind for an error it only tests for nil - one formatted string per filed member, a milestone at a time; not worth a second exported bool."
+test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/move ./internal/cli ok (RC=0) at 0313cfed9, earlier round also core/link core/refsync core/web internal/tui ok. DoD 1-3 checked. Function: scratch repo - worker move shows in main without pull; filed+merged copy off list, show reads logbook; note/move on the copy exit 3 left_behind, file unchanged; rm + restore brings it back; unreadable filed copy -> old warning. Real main checkout read-only: PWAF22 gone, no warning. Writes: the change only adds refusals; two parallel lists fine."
+hunt-verdict: "pass: round 3 at 0313cfed9 - 0 change findings; 1 pre-existing (milestone filing gate counts an unreadable member as filed, internal/cli/logbook.go:401) left as a note for a follow-up ticket"
 question: ""
 ---
 
@@ -92,3 +92,9 @@ question: ""
 - **2026-11-30 21:14 · Berk** — hunt report: 1 finding, 1 change (blocker), as a note on 8PSE04 | read as a diff since 39f62867f: core/ticket/store.go, core/ticket/store_dupe_test.go, core/release/notes/8PSE04.md; new to the list and read for its change (classify) plus callers: internal/cli/root.go; followed CheckFresh callers (Mutate, Archive, Logbook, move.go), Restore, refsync extra(), logbook.go | could not check epic progress counts with a left-behind member (epics need a remote, temp repo had none); targeted tests ran green: go test -race -p 2 ./core/ticket ./core/move, ./internal/cli -run Classif|LeftBehind|Exit
 - **2026-11-30 21:14 · Berk** — bughunt: done at a8bbd8529 - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go internal/cli/root.go
 - **2026-11-30 21:15 · Berk** — testing Runde 2: Gates + Suites gruen (core/ticket, core/move, core/link, core/refsync, core/web, internal/tui, internal/cli, -race -p 2). Bughunt-Blocker (logbook <id> sagt not_terminal mit unmoeglichem Rat; logbook <milestone> zaehlt den abgelegten Ticket als offen) gehoert zu diesem Ticket - erst das Ausblenden + Sperren macht es zur Sackgasse. Zurueck nach in-progress; behoben: Store.LeftBehind (von CheckFresh genutzt) wird in logbookOut vor der Lane-Pruefung gefragt und in der Milestone-Mitgliederschleife als 'schon abgelegt' gezaehlt. Test zuerst rot: TestCommandsThatJudgeATicketSeeACopyLeftBehindAsFiled. Geschwister gesucht: epic/milestone zaehlen ueber List, nicht Load; move ruft CheckFresh schon vor dem Gate; reject auf einer Rest-Kopie mit Archiv-Ablage meldet 'already exists in the archive' - Ablehnung, nur unscharf, gelassen.
+- **2026-11-30 21:16 · Berk** — critique Runde 4: nichts - LeftBehind ist die eine Frage, die CheckFresh und die zwei Logbook-Gates teilen.
+- **2026-11-30 21:16 · Berk** — waiting: bughunt round 3 (background agent) since 22:16
+- **2026-11-30 21:17 · Berk** — bughunt: pre-existing: internal/cli/logbook.go:401-405 - class: the milestone filing gate reads every Load error of a member as 'already off the board', not only not-found; a member whose file is on the board but cannot be read (invalid frontmatter, permission denied, I/O error) counts as finished; example: a milestone holding one backlog ticket whose frontmatter is 'id: [broken' is filed with exit 0 while the ticket file stays in .jaira/tickets/; blame: b54bb3a5e / c08ecb911 (before the ticket; 0313cfed9 only added the LeftBehind clause to the same condition); ran: temp repo, jaira create + milestone create m1 + corrupt ticket file + jaira logbook m1 (exit 0, milestone moved to logbook/*/milestones, ticket still on board)
+- **2026-11-30 21:17 · Berk** — hunt report: 1 finding, 0 change, 1 pre-existing, as a note on 8PSE04 | read whole: internal/cli/logbook.go, internal/cli/leftbehind_test.go (new to the list); read as a diff since a8bbd8529: core/ticket/store.go (LeftBehind extracted from CheckFresh), core/release/notes/8PSE04.md, core/ticket/store_dupe_test.go, internal/cli/root.go (no diff in the last three) | nothing left unchecked; the new leftbehind test only fails the milestone half when the error says 'still holds work', so a different milestone failure would pass it - a test weakness, not a defect
+- **2026-11-30 21:17 · Berk** — bughunt: done at 0313cfed9 - 1 finding (0 change, 1 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go internal/cli/leftbehind_test.go internal/cli/logbook.go internal/cli/root.go
+- **2026-11-30 21:19 · Berk** — testing Runde 3: gruen. Pre-existing Fund des Hunts (Milestone-Gate zaehlt unlesbares Mitglied als abgelegt) ist ein anderes Thema - kein Ticket angelegt, um das echte Board nicht ohne Auftrag zu beschreiben; fuer den Teamlead zum Anlegen mit --follows 8PSE04. Test-Schwaeche aus dem Hunt geschlossen: der Milestone-Teil verlangt jetzt Erfolg.
