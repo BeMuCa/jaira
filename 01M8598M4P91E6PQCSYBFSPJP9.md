@@ -26,7 +26,7 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:42:57Z
+updated-at: 2026-11-30T02:43:00Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
@@ -82,3 +82,4 @@ back-count: 1
 - **2026-11-23 23:01 · BeMuCa** — Teamlead zur offenen Frage: die Luecke ist echt (optimize liefert review-gaps und aendert trotzdem Code). Empfehlung (a) - im Schluessel-Text und in beiden Skills steht, dass agents > 1 nur fuer Lanes gilt, die keinen Code aendern; kein neuer Schluessel 'writes', solange nur optimize betroffen ist. Entscheidung liegt bei Berk.
 - **2026-11-30 02:32 · Berk** — Antwort Berk 30.11.2026 (woertlich): 'Koennte man nicht sagen dass bei nicht lesenden Lanes multiple agenten genutzt werden koennen, nur dass sie dann in loop einzeln laufen, erst agent 1 dann 2 dann 3.. Der User muss selber aufpassen ob es sinn macht.' Also: agents: N ist auf jeder Lane erlaubt (keine Sperre wie b/c). Auf einer Lane, die Code aendert, laufen die N Agenten nacheinander statt parallel; ob das Sinn ergibt, entscheidet die Person.
 - **2026-11-30 02:40 · BeMuCa** — decision for DoD 6 (worker 30.11.): jaira cannot tell whether a lane changes code (optimize produces only review-gaps), so it does not guess. Every place that names agents above 1 - show --for-lane text, lanes show text, both role skills, README, template - states both rules side by side: a lane that changes code runs the N agents one after another (1, then 2, then 3), each on the previous one's result; a lane that only reads runs them in parallel and unites the findings. The JSON keeps only agents: N (no new field) - the skills tell the agent how to read it. Also: the load refusal on outcome-what/plan lanes is removed (Berk: allowed on every lane); DoD 2 is marked superseded, not reworded, so his original criterion stays readable.
+- **2026-11-30 02:43 · BeMuCa** — critique (round after Berk's answer, read f1ee778db): none. Let stand: the rule is stated in six places (show text, lanes show text, two skills, README, template) - each is a place a reader meets agents: N, DoD 6 names two of them; the example '(1, then 2, then 3)' is Berk's own and is printed for agents: 2 as well - an illustration, not a count; no JSON field for the order - jaira cannot know it, the skills tell the agent.
