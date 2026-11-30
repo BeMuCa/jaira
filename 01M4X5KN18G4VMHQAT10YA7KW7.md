@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:53:04Z
+updated-at: 2026-11-30T02:55:29Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -33,6 +33,7 @@ back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "none removed. Considered: newHandoverCmd beside newNoteCmd (resume.go) - shares AppendNote, differs by the two-ticket checks, kept apart; Handovers reuses Notes (body.go) instead of a parser of its own; HandoverText has one caller but is the writer half of the regex in handover.go, kept beside it; the minute layout '2006-01-02 15:04' now appears in flow.go twice and body.go once - left, three short literals; cost: one Notes parse per for-lane and per move, nothing in a loop."
+test-verdict: "pass at e8592d8d5: no full suite per teamlead brief; go vet ./core/ticket ./core/move ./internal/cli RC=0; go test core/ticket core/move core/shipped RC=0, core/role RC=0 (after shipped.sha256 lines), internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0. DoD 1-4 checked in the tree (teamlead SKILL.md:180, resume.go newHandoverCmd, flow.go handovers, move.go stamp, both tests). Scratch board (no remote): handover lands, for-lane marks it new; after a move it is not new; a changed touch point is new and the move out of the lane prints 'new handover from ...'; --ticket writes 'ticket <H> - <title>'; to a ticket on board ui works; refusals exit 2 (self, no text, no --to) and 5 (unknown sender/target/--ticket) with no ticket file changed; 4 parallel handovers + a note + a move on one ticket all landed. Not verified: two worktrees with a remote (ref lag, ErrStale on the receiver's next write)."
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
