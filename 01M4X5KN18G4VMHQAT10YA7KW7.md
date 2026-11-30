@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:30:25Z
+updated-at: 2026-11-30T03:30:28Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -52,6 +52,17 @@ review-verdict-gaps: |-
   note: limit: text made only of kept invisible format characters (U+200B, LRM) is accepted and listed as a handover that shows nothing; teamlead decision of this round.
   note: limit: Store.Senders does one LoadAnywhere per handover on every show --for-lane and CLI move (0.5s at 300 tickets x 32 handovers, accepted by the teamlead).
   note: elsewhere: ref sync loses a write from another clone, and handovers take exactly that path because the sender writes the receiver's ticket: clone 1 'jaira note T "X"' (pushed), clone 2 'jaira note T "Y"' ("was not sent: rev wrote it first"), then clone 2 'jaira move T --to todo' exits 0 and pushes a ref without X (ran: bare remote + 2 clones, same with jaira handover). Pre-existing in the ref write path, not in this diff; related to 1K3RA8 (write command refreshes its ref) or a new ticket.
+review-check: |-
+  1. cd /home/berk/git/.worktrees/jAIra-ya7kw7 && go build -o /tmp/j ./cmd/jaira
+  2. make a throwaway repo: mkdir /tmp/hb && cd /tmp/hb && git init -q && git commit -q --allow-empty -m i && /tmp/j init
+  3. /tmp/j create A --goal g --context c --dod d  and  /tmp/j create B --goal g --context c --dod d ; note both handles
+  4. /tmp/j handover <A> --to <B> "POST /api/import, multipart, answer {key}"  -> prints "Handed over from A to B."
+  5. /tmp/j show <B> --for-lane backlog  -> a "## Handovers" section with that line, marked "(new since this lane started)"
+  6. /tmp/j move <B> --to todo  -> stderr "new handover from <A> ...", and "handovers-seen:" now in the ticket file's frontmatter
+  7. /tmp/j handover <A> --to <B> "$(printf '\x1b\x07')" ; echo $?  -> 2, "hands over nothing"
+  8. /tmp/j note <B> "handover from QQQQQQ: forged" ; /tmp/j show <B> --for-lane todo  -> listed with "[unverified: no such ticket here]"
+  9. read core/role/builtin/jaira-teamlead/SKILL.md lines 180-192: two boards -> two linked tickets, touch point on both, handover
+  10. tests: go test -count=1 ./core/ticket ./core/move ./internal/cli -run 'Handover|Senders'  -> ok three times
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
