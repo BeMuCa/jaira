@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T20:06:53Z
+updated-at: 2026-11-30T20:06:56Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -35,8 +35,8 @@ review-gaps: |-
   note: elsewhere: the output-produces check is still bypassed through blocked (pre-existing, filed as JRQQH4)
   note: elsewhere: the worktree holds uncommitted board regeneration (.jaira/lanes/*.md max-rounds and hunt-verdict, CLAUDE.md, AGENTS.md jaira:version 0.6.1) that has nothing to do with ENCFVZ; it must not ride along in this ticket's commits
 test-verdict: "pass: build + vet green; go test -race -p 2 ./core/gate ./core/move ./core/lane ./internal/cli RC=0 (full suite left for before the PR, house rule); DoD 4/5/6/9 proofs opened and their tests run green; scratch board with script 'scripts/my send.sh': run line './scripts/my send.sh' quoted and bash ran it rc=0; send -> blocked -> human refused rc=3, back to send rc=0, after the receipt the same detour lands; two writers: 80 runs of 'jaira receipt' racing 'move --to in-progress' gave 71 receipts keyed r1 before the send-back, 9 refused, 0 receipts keyed to the new round"
-review-verdict: "the diff meets all nine DoD items; no defects found. go vet clean; go test core/lane core/gate core/role core/board core/shipped and the internal/cli receipt/for-lane/lanes-show tests pass; hand run on a scratch board confirmed refusal without receipt, receipt write, second receipt refused, script_done, new key after send-back. Four notes, none blocking"
-review-round: 3
+review-verdict: "accept: all ten DoD items hold in the diff (H6CD33 max-rounds already filed via PR #159, M5ABXE wait-for, artifacts on FCMP17); the three give-back findings are fixed and confirmed by hand; gofmt and go vet clean; go test -race -p 2 core/gate core/move core/lane core/board core/role core/shipped and the internal/cli receipt/for-lane/lanes-show/blocked tests pass. No blocker; two edges and a limit left for the person"
+review-round: 4
 review-check: |-
   1. cd into a scratch git repo, run: jaira init
   2. mkdir scripts; printf '#!/bin/sh\necho sent $JAIRA_IDEMPOTENCY_KEY\n' > scripts/send.sh; chmod +x scripts/send.sh
@@ -54,6 +54,12 @@ back-from: signoff
 back-by: person
 back-count: 1
 hunt-verdict: "pass: bughunt done at 2a2791bfa, 1 change (stale parked-from, not a blocker, note for review/person), 1 pre-existing filed as JRQQH4"
+review-verdict-gaps: |-
+  note: edge: core/move/move.go:130 - parked-from is written on entry into blocked but never cleared on the way out, so a later park that does not write it (an older build, or --force from a lane this board does not know) leaves a stale lane and core/gate/gate.go:463 judges the exit against it; fix: clear parked-from when the ticket leaves the parking lane, so a missing field means unknown (found by the bughunt 30.11., needs an old build or --force, the refusal can be overridden)
+  note: edge: internal/cli/tickets.go newSetCmd refuses only id and status, so 'jaira set <id> receipt-<lane>=...' or 'parked-from=' writes past both new checks; the gate guards against mistakes, not a deliberate write; refusing them in set needs a rule for which fields are jaira-owned
+  note: limit: jaira never runs the script; a session that dies between the send and the receipt runs the script again with the same key, and only a provider that honours JAIRA_IDEMPOTENCY_KEY refuses the repeat (README says so)
+  note: elsewhere: the output-produces check is still bypassed through blocked (pre-existing, filed as JRQQH4)
+  note: elsewhere: the worktree holds uncommitted board regeneration (.jaira/lanes/*.md max-rounds and hunt-verdict, CLAUDE.md, AGENTS.md jaira:version 0.6.1) that has nothing to do with ENCFVZ; it must not ride along in this ticket's commits
 ---
 
 # Neue Lane-Arten: eine Lane, die nur einen Skill startet, und Automations-Lanes (Artefakte, E-Mail, API-Aufrufe, Telegram senden/empfangen, Video-Upload)
