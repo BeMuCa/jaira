@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:56:09Z
+updated-at: 2026-11-30T02:56:12Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -34,6 +34,14 @@ review-gaps: |-
   note: elsewhere: jaira update --lanes on a board whose signoff.md is garbage exits 0 and does not name it (pre-existing, RefreshShipped) - new ticket
 test-verdict: "pass: go test -race ./internal/tui ./core/lane ./core/board ./core/shipped green, ./internal/cli -run 'Lane|Update|Init|Show' green (targeted per house rule); DoD 1-3 verified; scratch board: update --lanes renamed signoff and human from the old shipped files, kept a hand-edited human.md and reported it skipped, release note shows as '!' in the update output; board TUI at 240 cols shows Question and Signoff, no HITL/Human Review; two parallel updates both exit 0 and land the new files"
 hunt-verdict: "pass: bughunt done at ad0ae0f7f, 0 change, 1 pre-existing (note for the person); run by the worker itself, not a fresh reader"
+review-verdict: "send-back: DoD 1 - every board's generated CLAUDE.md/AGENTS.md block (core/board/announce.go:167) and core/role/jaira/SKILL.md:384 still say 'the human review lane', a name that no longer exists and that now reads as the human (Question) lane agents may leave; the rest is sound: targeted tests pass, and on a scratch board jaira update --lanes renamed an untouched old signoff.md to Signoff and kept an edited human.md (still HITL, reported)"
+review-round: 1
+review-verdict-gaps: |-
+  blocker: DoD 1 (help and docs name the new names) - the generated agent block, core/board/announce.go:167 'An agent cannot move work on out of the human review lane', which every board's CLAUDE.md/AGENTS.md carries, and core/role/jaira/SKILL.md:384 'The human review lane cannot be left forward' still name a lane that no longer exists; after the rename an agent reads 'human' as the lane with id human (now Question), which the same block says it MAY move on out of - fix: say 'the signoff lane' in both, append the SKILL.md hash to shipped.sha256, and regenerate this repo's CLAUDE.md/AGENTS.md block
+  note: edge: fix-now: README.md:992 'A ticket in human review opens to...' and README.md:997 alt 'The human review view' still use the old name - say signoff
+  note: limit: README.md:23 alt text and docs/img/board-main.png still show 'Human Review' until the picture is regenerated with scripts/demoworld.sh - the worker drew this line on purpose
+  note: limit: this repo's own .jaira/lanes/signoff.md and human.md are not renamed on the branch; jaira update --lanes in the main checkout after the merge does it if they are untouched
+  note: elsewhere: jaira update --lanes on a board whose signoff.md is garbage exits 0 and does not name it (pre-existing, RefreshShipped) - new ticket
 ---
 
 # Die Lane signoff heisst auch so, und die human-Lane heisst Question statt HITL
