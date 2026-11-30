@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-30T23:14:33Z
+updated-at: 2026-11-30T23:14:35Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-30T23:13:32Z
@@ -282,3 +282,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-11-29 23:41 · Berk** — Entscheidung 30.11 (berkc): Postfach als Ref pro Paar Absender->Empfaenger (refs/jaira/inbox/<empfaenger>/<absender> o.ae.), jaira fuehrt eingehend+ausgehend zu einem Chat zusammen. Ersetzt den einen Ref pro Empfaenger. Inhalt bleibt vorerst unverschluesselt (Idee dazu: ZQS9X7).
 - **2026-11-30 23:12 · Berk** — berkc 01.12: asap fertigstellen und danach VX6N7V. Die 2 Bughunt-Kanten (doppelte Inbox-Eintraege nach zerstoertem lokalen Zustand) werden als limit akzeptiert - acceptance rule 'lieber doppelt als nie'. Neu: Postfach-Refs pro Paar Absender->Empfaenger (Note 30.11).
 - **2026-11-30 23:14 · Berk** — worker w-wqnrqn 01.12: the 2 bughunt blockers of 26.11 14:42 (acked messages / a baselined assignment recorded again after inbox.json is corrupt and refs-seen is missing or corrupt) are ACCEPTED by berkc 01.12 as a limit, not fixed: they repeat an entry after local state was destroyed, they never lose one (acceptance rule DoD 19, rather twice than never). Same for the RecordFetch lost-update edge (worst case a repeated entry).
+- **2026-11-30 23:14 · Berk** — worker w-wqnrqn 01.12 decisions for the last round: (a) mailbox refs per pair: refs/jaira/inbox/<recipient-slug>/<sender-slug>, one ref per sender->recipient, commits appended; a fetch reads every ref under refs/jaira/inbox/<my-slug>/ for each of my names; refs-seen key inbox:<to>/<from>. No migration: the per-recipient format never shipped and origin has no refs/jaira/inbox/* (ls-remote empty 01.12). (b) merging incoming+outgoing into one chat per person is NOT built here: nothing on this ticket shows a conversation; it is built with the Chat tab of VX6N7V (same branch), where it has a caller. (c) handover --message: stored on the ticket as frontmatter field handover-message beside handover-branch/commit, written in the same Mutate, so the receiver's assignment entry carries Text with branch and commit, and the ticket keeps why it was handed over. A handover without --message removes the field, so an old message never rides on a new handover. Whitespace incl. newlines is collapsed to single spaces before storing (frontmatter scalar); empty after trim = no message.
