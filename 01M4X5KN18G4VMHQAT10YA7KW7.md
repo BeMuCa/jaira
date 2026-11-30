@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: testing
+status: in-progress
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:18:10Z
+updated-at: 2026-11-30T03:18:12Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -28,10 +28,10 @@ outcome-what: "Round 3: Store.Senders replaces FromTickets and never drops a han
 outcome-why: "The second hunt showed handovers silently dropped when the sender could not be loaded here, and control characters other than CR/LF reaching move's stderr raw."
 outcome-resolves: "DoD 1-7. Checked: input - parametrised over LF CRLF CR VT FF NEL LS PS ESC TAB NUL BEL, heading and section lines; senders over disk, logbook, ref only, deleted, unparseable, forged, self. Error paths - ref-only receiver exit 3 with pull line, no file written. Concurrency unchanged. Verified on a bare-remote scratch board with two clones."
 review-summary: "none"
-round: 4
-back-from: review
+round: 5
+back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 review-gaps: "round 3: none removed. unverified() is the one wording for plain lane input and move stderr; Senders replaced FromTickets in place (both callers). Considered: the Handle(self) check before LoadAnywhere skips a load for the common hand-written self case and keeps a self note out even when the receiver cannot be loaded; isLineBreak as a named func because two readers (FieldsFunc and the doc) need its list. Rounds 1-2 gaps unchanged."
 test-verdict: "pass at 71f3c2acf (round 3): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0 (incl. TestSendersMarksButNeverDrops over disk/logbook/ref-only/deleted/unparseable/forged/self and TestHandoverTextIsOneLineWithoutControlCharacters over LF CRLF CR VT FF NEL LS PS ESC TAB NUL BEL); internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0. DoD 1-7 checked in the tree. Remote scratch board (bare repo + 2 clones under bin-ya7kw7): receiver only on its ref -> exit 3 'run jaira pull ZYQ1W6 first', no file written; after pull, sender only on its ref -> handover lands, known=true; clone 1 reads it off the ref; ESC/VT/U+2028 reach move stderr as spaces and ' / '. Local scratch: deleted sender stays listed known=false with '[unverified: no such ticket here]'. Not run: TUI by hand."
 hunt-verdict: "fail: bughunt done at 71f3c2acf, 1 change blocker - hand-written handovers keep control characters on read (DoD 7 unmet), see bughunt note"
