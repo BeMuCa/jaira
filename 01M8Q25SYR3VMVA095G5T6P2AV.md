@@ -1,0 +1,45 @@
+---
+id: 01M8Q25SYR3VMVA095G5T6P2AV
+title: Board-Lanes haben eine Mindest- und Hoechstbreite; in der kompakten Ansicht (z) bleiben offene Lanes so breit wie ohne z
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Auf dem Board passen wieder fast alle Lanes nebeneinander: eine offene Lane ist nie schmaler als eine Mindest- und nie breiter als eine Hoechstbreite, und z aendert die Breite der offenen Lanes nicht."
+context: |-
+  Berk 30.11.: frueher (Ende August) waren offene Lanes schmaler und man sah fast alle Lanes, auch die eingeklappten. Heute sind offene Lanes 'dick'.
+  Untersucht (Agent, 30.11., Bericht nicht im Repo): die Formel hat sich seit 27.08. nicht geaendert. Heute: internal/tui/view.go:81 minColWidth=22, view.go:87 thinColWidth=4, view.go:207-237 boardFit. Volle Lanes werden auf die ganze Terminalbreite gestreckt (view.go:232-234). Mit z (model.go:1845 toggleEmptyLanes) werden leere Lanes 4 breit, und der frei werdende Platz geht an die offenen Lanes - die werden dadurch noch breiter (bei 200 Spalten: 46 statt 22).
+  Warum es voller wirkt: Standard-Board hat seit VSC1GW (19.09.) 13 statt 10 Lanes, Berks Board 14; Karten sind hoeher geworden (NJPQWE, QQ3EX4, S1VM40).
+  Berks Wunsch: (1) Mindestbreite UND Hoechstbreite pro offener Lane; (2) mit z bleiben die offenen Lanes so breit wie ohne z - der gewonnene Platz zeigt weitere Lanes statt die vorhandenen zu strecken. Vorschlag aus der Untersuchung: Minimum ca. 16-18, Maximum ca. 28; endgueltige Werte am laufenden Board mit Berk festlegen.
+definition-of-done: Eine offene Lane ist nie breiter als die Hoechstbreite; ein Test bei 200 und 300 Spalten zeigt es
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01M8N2J01TWTRC731TWMDGGQ8Q
+commits: []
+created-at: 2026-11-30T20:26:09Z
+updated-at: 2026-11-30T20:26:09Z
+---
+
+# Board-Lanes haben eine Mindest- und Hoechstbreite; in der kompakten Ansicht (z) bleiben offene Lanes so breit wie ohne z
+
+## Definition of Done
+
+- [ ] Eine offene Lane ist nie breiter als die Hoechstbreite; ein Test bei 200 und 300 Spalten zeigt es
+- [ ] Mit z haben offene Lanes dieselbe Breite wie ohne z; ein Test vergleicht beide
+- [ ] Bei 200 Spalten und 14 Lanes, davon 7 leer, sind mit z alle 14 Lanes sichtbar; ein Test zeigt es
+- [ ] seen by a person: Berk hat das Board in seinem Terminal mit und ohne z angesehen
+- [ ] Release-Notiz in core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
