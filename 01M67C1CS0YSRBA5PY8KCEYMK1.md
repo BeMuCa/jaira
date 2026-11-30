@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:46:10Z
+updated-at: 2026-11-30T03:46:12Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -180,3 +180,4 @@ Offene Fragen an berkc:
 - **2026-11-30 03:43 · Berk** — report: project-idea board type + per-board options file + refresh treats type lanes as unchanged | testing (not moved on: teamlead runs the hunt/review), context unknown | open: hunt-verdict, fresh review; person to weigh critique note (c): only the cut prompt stops an agent in human before done
 - **2026-11-30 03:46 · Berk** — bughunt: change: core/lane/boardtypes/project-idea/cut.md:5 - class: two lanes of one board share a precedence (merge rank), so core/merge/merge.go:351 (pt > po, a tie keeps ours) cannot tell which is further along; example: cut and human both rank 40 on a project-idea board - one branch moves an idea research->cut, another research->cut->human, the ticket-file merge keeps 'cut' and the move to human is lost; also sortByProgress (internal/cli/flow.go:567) cannot order them. Not a blocker: needs both branches to change the status differently. Fix: cut precedence 35 (between value 30 and human 40); a test that a type's lanes have distinct precedences would cover the class. read (merge.go:351-357, lanes --board ideas shows RANK 40 for both)
 - **2026-11-30 03:46 · Berk** — bughunt: pre-existing: core/validate/validate.go:342 - class: validate words the requires-specified warning as 'cannot leave the backlog' on any board; example: 'jaira validate' on a project-idea board says SD96MR 'cannot leave the backlog yet' for a ticket in lane ideas on a board with no backlog lane. ran: jaira validate on a scratch board (exit shows 1 problem). Not this ticket's code; belongs to board types (Y2C9QN) or its own ticket - for the person to file
+- **2026-11-30 03:46 · Berk** — bughunt: pre-existing: internal/cli (lanes show) - class: 'jaira lanes show <id>' has no --board, so a named board's lane cannot be shown; example: 'jaira lanes show done --board ideas' -> 'unknown flag: --board' (exit non-zero), while 'jaira lanes --board ideas' works. Not this ticket's code - for the person to file
