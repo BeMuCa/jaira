@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -229,5 +230,95 @@ func TestHandoverTextCannotForgeOrBreakOut(t *testing.T) {
 	text, err := runCLI(t, dir, "show", ticket.Handle(rx.ID), "--for-lane", "in-progress")
 	if err != nil || !strings.Contains(text, "from ZZZZZZ [unverified") || strings.Contains(text, "- from "+ticket.Handle(rx.ID)) {
 		t.Fatalf("plain lane input does not mark the unknown sender: %v\n%s", err, text[strings.Index(text, "## Ticket"):])
+	}
+}
+
+// What a reader gets is one clean line, whoever wrote the note: a note typed
+// by hand in handover shape reaches move's stderr and both lane-input forms
+// without a control or format character, in its text or its author.
+func TestHandoverReadersGetNoControlOrFormatCharacters(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	dir := t.TempDir()
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	sender, err := s.Create(map[string]string{
+		ticket.FieldID:    ticket.NewID(time.Date(2026, 9, 5, 8, 0, 0, 0, time.UTC)),
+		ticket.FieldTitle: "sender", ticket.FieldStatus: "backlog",
+	}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := func(out string) []rune {
+		var found []rune
+		for _, r := range out {
+			if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == ' ' || r == ' ') {
+				found = append(found, r)
+			}
+		}
+		return found
+	}
+	for name, payload := range map[string]string{
+		"ESC sequence": "\x1b[2J\x1b]0;pwned\x07",
+		"BEL":          "ring\x07ring",
+		"NUL":          "nul\x00nul",
+		"U+202E":       "abc‮def",
+		"U+200B":       "zero​width",
+		"VT":           "vertical\vtab",
+	} {
+		rx, err := s.Create(map[string]string{
+			ticket.FieldID:    ticket.NewID(time.Now()),
+			ticket.FieldTitle: "rx", ticket.FieldStatus: "backlog",
+			ticket.FieldGoal: "g", ticket.FieldContext: "c", ticket.FieldDoD: "d", ticket.FieldAssignee: "berk",
+		}, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, from := ticket.Handle(rx.ID), ticket.Handle(sender.ID)
+		// Typed with 'jaira note', and once more with the author itself
+		// carrying the payload, as only a hand edit of the file can.
+		if out, err := runCLI(t, dir, "note", h, "handover from "+from+": "+payload+" MARK"); err != nil {
+			t.Fatalf("%s: note: %v\n%s", name, err, out)
+		}
+		if _, err := s.Mutate(rx.ID, func(t *ticket.Ticket) error {
+			t.Doc().SetBody(t.Body + "- **2026-11-30 09:00 · ev" + payload + "il** — handover from " + from + ": AUTHOR\n")
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range [][]string{
+			{"show", h, "--for-lane", "review"},
+			{"show", h, "--for-lane", "review", "--json"},
+			{"move", h, "--to", "todo"},
+		} {
+			out, err := runCLI(t, dir, args...)
+			if err != nil {
+				t.Fatalf("%s: %v: %v\n%s", name, args, err, out)
+			}
+			if !strings.Contains(out, "MARK") || !strings.Contains(out, "AUTHOR") {
+				t.Errorf("%s: %v does not show both handovers:\n%s", name, args, out)
+			}
+			// The JSON form escapes what it carries, so it is checked on
+			// the decoded strings; the text forms on what they print.
+			if args[len(args)-1] == "--json" {
+				p := handoverPayload{}
+				if err := json.Unmarshal([]byte(out), &p); err != nil {
+					t.Fatal(err)
+				}
+				for _, ho := range p.Handovers {
+					if r := bad(ho.Text + ho.By); len(r) > 0 {
+						t.Errorf("%s: lane input JSON carries %q", name, r)
+					}
+				}
+				continue
+			}
+			if r := bad(out); len(r) > 0 {
+				t.Errorf("%s: %v prints %q", name, args, r)
+			}
+		}
 	}
 }

@@ -39,20 +39,27 @@ type Handover struct {
 var handoverText = regexp.MustCompile(`(?s)^handover from ([0-9A-Za-z]+): (.*)$`)
 
 // HandoverText is the note text a handover from the ticket from is written as.
-//
-// One line, always: every handover passes through here, and a line break in
-// the text would let it write a second note heading — another sender, another
-// author, another time — or a "## " heading that ends the Progress section.
-// The lines are kept, joined by " / ", rather than refused: an endpoint and
-// its body format on two lines is an ordinary handover, and the worker that
-// sends it should not have to retype it. Every other control character — an
-// escape sequence, a tab — becomes a space, so nothing in the text reaches a
-// terminal raw when a move prints it.
+// The text goes through oneLine here too, so the file itself never holds a
+// second note heading or a "## " heading; Handovers cleans again on reading,
+// because a note in this shape may have been written by hand.
 func HandoverText(from, text string) string {
+	return "handover from " + Handle(from) + ": " + oneLine(text)
+}
+
+// oneLine is what a reader of a handover gets, whoever wrote the note: one
+// line, without control or format characters.
+//
+// The lines are kept, joined by " / ", rather than refused: an endpoint and
+// its body format on two lines is an ordinary handover. Every other control
+// character (an escape sequence, a bell, NUL, a tab) and every format
+// character (a bidi override such as U+202E, a zero-width space) becomes a
+// space, so nothing in the text reaches a terminal raw, or reads in an order
+// other than the one it is stored in.
+func oneLine(text string) string {
 	var lines []string
 	for _, l := range strings.FieldsFunc(text, isLineBreak) {
 		l = strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
+			if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 				return ' '
 			}
 			return r
@@ -61,7 +68,7 @@ func HandoverText(from, text string) string {
 			lines = append(lines, l)
 		}
 	}
-	return "handover from " + Handle(from) + ": " + strings.Join(lines, " / ")
+	return strings.Join(lines, " / ")
 }
 
 // isLineBreak is every rune that ends a line for some reader: LF, CR, VT, FF,
@@ -74,7 +81,9 @@ func isLineBreak(r rune) bool {
 	return false
 }
 
-// Handovers reads the handovers out of a body, oldest first.
+// Handovers reads the handovers out of a body, oldest first. Every reader
+// passes through here, so this is where the text and the author are made
+// one clean line: a note in handover shape may have been typed by hand.
 func Handovers(body string) []Handover {
 	var out []Handover
 	for _, n := range Notes(body) {
@@ -82,7 +91,7 @@ func Handovers(body string) []Handover {
 		if m == nil {
 			continue
 		}
-		out = append(out, Handover{From: strings.ToUpper(m[1]), By: n.Author, At: n.At, Text: strings.TrimSpace(m[2])})
+		out = append(out, Handover{From: strings.ToUpper(m[1]), By: oneLine(n.Author), At: n.At, Text: oneLine(m[2])})
 	}
 	return out
 }
