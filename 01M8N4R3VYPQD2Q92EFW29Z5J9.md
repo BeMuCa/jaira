@@ -18,14 +18,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:59:19Z
+updated-at: 2026-11-30T03:02:45Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
 outcome-what: "Shipped lane signoff is named 'Signoff' (was 'Human Review') and human 'Question' (was 'HITL'); the pre-process and critique prompts say 'Question lane'; README diagram and text, docs/AGENTS.md and demoworld.sh follow; the four new file versions are appended to core/shipped/shipped.sha256, so jaira update --lanes renames an untouched lane file and keeps and reports an edited one (existing RefreshShipped path, now pinned by a test with the old files as fixtures). TUI tests read the new names."
 outcome-why: "'Human Review' carried the words of two other lanes (review, human) and Berk mixed signoff up with review; he chose Signoff and Question on 30.11."
 outcome-resolves: "DoD 1-3: TestRefreshShippedRenamesThePersonsLanes; internal/tui, core/lane, core/board, core/shipped green with -race; scratch board update renamed signoff and skipped an edited human.md"
-review-summary: "none"
+review-summary: "Delta review from ad0ae0f7f (8+/7- lines). The shipped lanes signoff and human are renamed Signoff and Question; jaira update --lanes renames an untouched board file and keeps and reports an edited one. Round 2 closes the previous blocker: the generated agent block (core/board/announce.go:167), the jaira skill (core/role/jaira/SKILL.md:384 and its .claude/skills copy, byte-identical) and README.md:992/997 now say 'signoff lane' instead of 'human review lane'; the new SKILL.md hash is appended to core/shipped/shipped.sha256 (old hash already listed, nothing removed). CLAUDE.md/AGENTS.md equal what the branch binary generates: jaira update in a scratch clone rewrote a tampered line back to the committed text, body otherwise unchanged."
 review-gaps: "none: wording-only delta, nothing to remove"
 test-verdict: "pass: go test -p 2 core/board core/shipped core/lane ok; core/role ok except TestReapClosesAParkedTab (time-based cache window), passes alone; shipped-history --check ok; CLAUDE.md/AGENTS.md carry the new line"
 hunt-verdict: "done by the worker itself (no subagents allowed): 0 change findings; delta is wording plus one appended manifest line"
