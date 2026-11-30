@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:28:20Z
+updated-at: 2026-11-30T03:28:22Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -34,7 +34,7 @@ back-by: lane
 back-count: "0"
 review-gaps: "round 5: none removed. HandoverLine (was oneLine) is exported because the command needs the cleaned text for its emptiness check - one definition, three callers. Rounds 1-4 gaps unchanged."
 test-verdict: "pass at afd70e4b8 (round 5): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0 (refusals incl. control-, bidi-, BOM-, breaks-only; TestHandoverKeepsOrdinaryFormatCharacters; TestHandoverReadersGetNoControlOrBidiCharacters). DoD 1-7 checked in the tree. Scratch board: the teamlead's repro handover of ESC+BEL exits 2, ticket file unchanged (md5); emoji with ZWJ and soft hyphen reach the lane input unchanged, U+202E removed. Not run: TUI by hand."
-hunt-verdict: "fail: bughunt done at 68c1327e6, 1 change blocker - control-only text passes the empty check and is reported as handed over but is no handover (DoD 4), see bughunt note"
+hunt-verdict: "pass: bughunt done at afd70e4b8, 0 blockers, 1 change limit (invisible-only text accepted, per teamlead decision); earlier blockers fixed and re-run"
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
