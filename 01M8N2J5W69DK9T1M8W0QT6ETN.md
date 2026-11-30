@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:32:15Z
+updated-at: 2026-11-30T02:32:17Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
@@ -84,3 +84,4 @@ review-check: |-
 - **2026-11-30 02:09 · Berk** — bughunt: done at baffe2652 - 1 finding (0 change, 1 pre-existing) in 1 module (internal/cli/milestones.go editMembers/memberNamed), first hunt, run by the worker itself (brief forbade subagents), so not a reader without the ticket; concurrency: two parallel rm on one milestone both landed; error paths: a refused name aborts inside milestone.Edit before the write (good name in the same call not removed); input: handle any case, duplicate name, ambiguous handle refused; edge not filed: a handle of a gone line that also resolves to another existing ticket takes the ticket path and leaves the line (needs a handle collision, rare); permissions n/a
 - **2026-11-30 02:09 · Berk** — report: milestone rm takes out a line whose ticket is gone and says so | review, not run (brief: stop at review) | review needs a fresh agent; QXGY2Q (epic rm) filed
 - **2026-11-30 02:13 · Berk** — review: done at baffe2652
+- **2026-11-30 02:32 · Berk** — Given back from signoff: Berk 30.11.2026 'QT6ETN: fixen' - die beiden Randfaelle aus dem Review: (1) eine verschwundene Zeile mit derselben Kurz-ID wie ein bestehendes Ticket bleibt stehen (rm <handle> sagt 'Nothing to do'); (2) eine Ticket-Datei, die existiert, aber nicht lesbar ist, wird als 'fehlt' entfernt mit dem falschen Text 'no file, no ref, not filed'.
