@@ -18,7 +18,7 @@ related:
   - 01M658C7SP4V29E95574CXH98W
 commits: []
 created-at: 2026-10-30T23:44:42Z
-updated-at: 2026-11-26T10:46:20Z
+updated-at: 2026-11-30T01:57:04Z
 updated-by: Berk
 ---
 
@@ -38,4 +38,7 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 01:57 · Berk** — Brainstorm (Teamlead, 2026-11-30). Stand am Code: die Idee ist gebaut, aber nicht gemergt. FSPJP9 (human, Commit 71f812811, Zweig feat/fspjp9): Schluessel agents: N (1-9) in der Lane-Datei, abgelehnt auf Lanes mit outcome-what oder plan, show --for-lane gibt ihn aus. Die Skills jaira-worker und jaira-role-lane sagen: N Leser, vor jedem Start free -h, unter 2 GiB nacheinander, nie mehr als 4 zugleich, Befunde vereinigen, jeden am Code pruefen, EIN Ergebnis und EIN Verdict, keine Mehrheit (gelesen auf feat/wfhpzt, jaira-worker/SKILL.md Zeile 336-343). WFHPZT (signoff, Zweig feat/wfhpzt): + und - in der Compact View schreiben agents in die Lane-Datei, t das Tier. Damit sind alle vier Punkte der DoD beantwortet: welche Lanes = lesende (critique, testing, review); zusammenfuehren = Vereinigung plus Pruefung am Code; Speicher = Regel im Skill-Text, jaira startet nichts; '5x Haiku' = agents: 5 plus model-tier cheap.
+Was uebrig ist: (1) die offene Frage an FSPJP9 (optimize schreibt, liefert aber nur review-gaps, der Check sieht es nicht) - liegt schon bei Berk, hier nicht doppelt. (2) Kosten gegen Nutzen ist nicht gemessen: ob 5x cheap in critique mehr findet als 1x strong, weiss niemand; N Agenten kosten N-mal Tokens.
+Wege: A) nichts mehr bauen, ATDG74 ablegen sobald FSPJP9 und WFHPZT angenommen sind. Kostet nichts. B) wie A, dazu ein eigenes Ticket, das mit dem Skill lane-eval (docs/LANE-EVAL.md) 1x strong gegen 5x cheap in critique auf den Golden-Tickets misst. Kostet einen Messlauf (Tokens, etwa ein Abend), gibt eine Zahl statt einer Vermutung. C) jaira startet und zaehlt die N Agenten selbst und prueft den Speicher im Binary. Bricht 'kein Daemon, kein Runner' und waere ein anderes Projekt - nicht empfohlen.
+Empfehlung: A. B nur, wenn Berk den Schwarm wirklich nutzen will. Ob die Idee damit erledigt ist, entscheidet Berk - deshalb human. Nicht geprueft: ob ein Worker die Skill-Regel bei agents > 1 in einem echten Lauf einhaelt (kein Lauf gemacht).
