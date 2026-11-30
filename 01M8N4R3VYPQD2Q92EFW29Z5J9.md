@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:56:17Z
+updated-at: 2026-11-30T02:56:19Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -81,3 +81,4 @@ review-check: |-
 - **2026-11-30 02:51 · Berk** — bughunt: done at ad0ae0f7f - 0 change, 1 pre-existing (the garbage lane edge above, note for the person). Run by the worker itself (brief forbids subagents), not a reader without the ticket. Read: the four shipped lane files, the manifest append (cross-checked with scripts/shipped-history.sh), RefreshShipped's known/unknown split. Concurrency: two parallel 'jaira update --lanes' on old files both exit 0, final files are the new versions (WriteAtomic). Error paths: hand-edited human.md kept and reported skipped.
 - **2026-11-30 02:51 · Berk** — report: shipped lanes renamed Signoff and Question, prompts and docs follow, update --lanes renames untouched board files and reports edited ones | review, not run (brief: stop at review) | review needs a fresh agent; person: generated agent block still says 'human review lane', board-main.png shows old names
 - **2026-11-30 02:56 · Berk** — review: done at ad0ae0f7f
+- **2026-11-30 02:56 · Berk** — review: blocker DoD 1 - core/board/announce.go:167 (every board's CLAUDE.md/AGENTS.md block) and core/role/jaira/SKILL.md:384 still say 'the human review lane'; after the rename that names no lane and reads as the human (Question) lane, which agents may leave. Fix: 'the signoff lane' in both, append SKILL.md hash, regenerate this repo's block. Same round: README.md:992 and :997 'human review' -> signoff.
