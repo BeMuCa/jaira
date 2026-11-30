@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:41:05Z
+updated-at: 2026-11-30T20:41:08Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -77,3 +77,4 @@ review-check: "1. cd /home/berk/git/.worktrees/jAIra-t6p2av && go build -o /tmp/
 - **2026-11-30 20:37 · Berk** — bughunt: done at 426e9607a - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; delta 7227395f5..426e9607a in internal/tui/view.go is comment-only; concurrency, error paths, input, permissions checked; files: core/release/notes/T6P2AV.md internal/tui/lanefold_test.go internal/tui/lanewidth_test.go internal/tui/lanewindow_test.go internal/tui/view.go
 - **2026-11-30 20:38 · Berk** — waiting: review lane agent (opus subagent) since 21:38
 - **2026-11-30 20:41 · Berk** — review: done at 426e9607a
+- **2026-11-30 20:41 · Berk** — review: fix-now: lanewidth_test.go:159 turn the t.Logf precondition (all 14 lanes already fit without z) into t.Fatalf so TestZShowsAllFourteenLanesAt200 cannot pass vacuously; fix the Skipf text at lanewindow_test.go:222 that still says 200 columns. Nothing else blocks; verdict stays accept.
