@@ -19,17 +19,17 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:36:22Z
+updated-at: 2026-11-30T02:36:58Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
 outcome-what: "milestone rm: a name that is no ticket is matched against the milestone's own lines and removed with '(its ticket is missing ...)', --json 'missing'. Round 2: a handle whose ticket is no line here is tried as a line handle first, so a gone line sharing a handle with an existing ticket goes too; a ticket file that is there but cannot be read (body or frontmatter broken) refuses rm with exit 3 unreadable_ticket naming the read error, line kept. add unchanged."
 outcome-why: "editMembers resolved every argument through resolveRef, which refuses an id with no ticket and folds every read error into no_such_ticket - right for add, wrong for rm; Berk's give-back named the two edges the first round left."
 outcome-resolves: "DoD 1-5: TestRmTakesOutALineWhoseTicketIsGone, TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries, TestRmNamesTheReadErrorOfAnUnreadableTicket; binary on a scratch board: unreadable file -> exit 3 with the parse error"
-review-summary: "internal/cli/milestones.go editMembers no longer resolves every argument up front for rm. Each argument is still looked up as a ticket (resolveRef); for add a miss is refused exactly as before (exit 3). For rm a miss is kept aside and, inside the locked milestone.Edit, matched against the milestone's own lines by full id or handle in any case (new memberNamed; two lines with the same handle are refused, not guessed). A match is removed in the same single write as the other ids and reported with '(its ticket is missing: no file, no ref, not filed)'; --json adds a 'missing' list (each id once) only when non-empty. An argument that matches neither a ticket nor a line still exits 3 no_such_ticket, and nothing is written. rm --help gained one sentence; release note is one unwrapped line. Test TestRmTakesOutALineWhoseTicketIsGone covers full id, handle, lower-case handle, the duplicate name and the typo refusal. milestone.Edit calls its closure once (core/milestone/write.go:144-193), so dropping the reset guard in baffe2652 is safe."
-round: 3
-back-from: signoff
-back-by: person
+review-summary: "internal/cli/milestones.go memberNamed doc comment still says it is how rm reaches a line 'where resolveRef has nothing left' - rm no longer calls resolveRef and now also uses it when the name resolves to a ticket that is no line here; say that instead"
+round: 4
+back-from: critique
+back-by: lane
 back-count: 1
 review-gaps: |-
   note: edge: a gone line whose handle equals an existing ticket's handle - rm <m> <handle> resolves to the existing ticket, finds it not in the milestone and prints 'Nothing to do' (exit 0) while the dead line stays; the full id still removes it. Needs a handle collision, rare; fix would be to try memberNamed when the resolved ticket is not a member
@@ -90,3 +90,5 @@ review-check: |-
 - **2026-11-30 02:13 · Berk** — review: done at baffe2652
 - **2026-11-30 02:32 · Berk** — Given back from signoff: Berk 30.11.2026 'QT6ETN: fixen' - die beiden Randfaelle aus dem Review: (1) eine verschwundene Zeile mit derselben Kurz-ID wie ein bestehendes Ticket bleibt stehen (rm <handle> sagt 'Nothing to do'); (2) eine Ticket-Datei, die existiert, aber nicht lesbar ist, wird als 'fehlt' entfernt mit dem falschen Text 'no file, no ref, not filed'.
 - **2026-11-30 02:36 · Berk** — fix round 30.11.: rm resolves each name with LoadAnywhere itself (not resolveRef, which folds every error into no_such_ticket). NotFound/Ambiguous -> matched against the milestone's lines; any other read error -> refused exit 3 unreadable_ticket. A name whose ticket exists but is no line here is tried as a line handle first (DoD 4); if no line matches it stays 'Nothing to do' as before. A matched line is reported missing only if ticketGone: LoadAnywhere NotFound AND no file in .jaira/tickets whose name starts with the id - needed because idIndex skips a file whose frontmatter does not parse, so a header-broken file looks NotFound. Chose refusal (exit 3) over 'remove anyway with the error text': the line still points at a real file. Exit 3 not 1: nothing written, same as the other rm refusals.
+- **2026-11-30 02:36 · Berk** — critique (round after give-back, read the delta since baffe2652): one finding - memberNamed's comment is stale (names resolveRef, misses the shared-handle case). Let stand: the file-name scan in ticketGone (needed: idIndex skips header-broken files, so LoadAnywhere says NotFound); ErrAmbiguous treated like NotFound for rm (memberNamed narrows it to the milestone's lines); the 'declares no ticket id' branch (reachable by a hand edit that drops the id).
+- **2026-11-30 02:36 · Berk** — critique finding fixed: memberNamed comment rewritten.

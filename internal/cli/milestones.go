@@ -883,8 +883,9 @@ func unreadableTicket(name string, err error) error {
 }
 
 // memberNamed finds the one line of ms that ref names, by full id or by
-// handle, in any case. It is how rm reaches a line whose ticket is gone, where
-// resolveRef has nothing left to look the name up in.
+// handle, in any case. It is how rm reaches a line whose ticket is gone: the
+// name finds no ticket, or finds another ticket with the same handle that is
+// no line of ms.
 func memberNamed(ms *milestone.Milestone, ref string) (string, bool) {
 	found := ""
 	for _, id := range ms.Members() {
