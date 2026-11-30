@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-11-30T23:17:27Z
+updated-at: 2026-11-30T23:17:30Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-30T23:16:44Z
@@ -40,7 +40,8 @@ claimed-at: 2026-11-30T23:16:44Z
 - [ ] Taste B oeffnet Comms
 - [ ] Comms hat die Tabs "(N) Notification" und "(C) Chat"; Taste N und Taste C schalten zwischen ihnen um
 - [ ] Notification: links die Liste, neuester Eintrag oben; rechts der gewaehlte Eintrag mit allen Feldern
-- [ ] Notification zeigt vorerst nur Ticket-Zuweisungen
+- [-] Notification zeigt vorerst nur Ticket-Zuweisungen
+  proof: superseded by DoD 9: berkc 01.12 chose the V1 notification types (note 30.11 23:12), not ticket assignments only
 - [ ] Chat zeigt Nachrichten je Teamkollege aus jaira msg
 - [ ] core/release/notes/<handle>.md hat eine Zeile fuer die sichtbare Aenderung
 - [ ] Notification zeigt die V1-Typen aus der Note vom 01.12 (1,2,3,4,5,6,8,10+PR abgelehnt,17,18,20), jeder mit eigenem Test, nicht nur Ticket-Zuweisungen
