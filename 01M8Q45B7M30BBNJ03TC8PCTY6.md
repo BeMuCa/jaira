@@ -1,7 +1,7 @@
 ---
 id: 01M8Q45B7M30BBNJ03TC8PCTY6
 title: "Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -22,10 +22,13 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:08:51Z
+updated-at: 2026-11-30T21:08:55Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
+outcome-what: "Under z every empty lane is again its own thin strip with its full name (4QMKAF fold reverted in internal/tui/view.go, lanefold_test.go removed); when every lane would be thin (a filter with no hits) the cursor lane stays full."
+outcome-why: "Berk 30.11.: the folded strips with '─' between names read worse than the August board; z with a no-hit filter left only strips."
+outcome-resolves: "8PCTY6 DoD 2, 3, 4, 6; DoD 1 as ticket note"
 ---
 
 # Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane
