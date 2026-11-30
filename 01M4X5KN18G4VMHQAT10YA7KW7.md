@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:13:39Z
+updated-at: 2026-11-30T03:13:58Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -49,7 +49,7 @@ hunt-verdict: "pass: bughunt done at 25da8e367, 0 blockers; 4 change: 2 edge (Fr
   proof: core/move/move.go:190 StampHandoversSeen + internal/cli/flow.go:249 move stderr 'new handover from'; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] Edges: handover refuses the same ticket on both ends, no text, and an unknown id; a hand-written note in the same shape ('handover from <HANDLE>: ...') counts as a handover; Test
   proof: test TestHandoverRefusesWhatHandsOverNothing; hand-written note case in TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
-- [x] A handover is always one line from the ticket that sent it: line breaks (LF, CRLF, CR) cannot forge another note, sender or heading; a hand-written handover naming no ticket, or the receiver, is not listed; parametrised Test
+- [x] A handover is always one line from the ticket that sent it: line breaks (LF, CRLF, CR) cannot forge another note, sender or heading; a hand-written handover from the receiver itself is not listed (unknown senders: item 7); parametrised Test
   proof: core/ticket/handover.go:42 HandoverText joins lines with ' / '; :70 Store.FromTickets; test TestHandoverTextCannotForgeOrBreakOut (fails 7x without the join)
 - [x] Every move that stamps handovers-seen tells whoever drives it: CLI on stderr and in move --json (new_handovers); TUI moves do not stamp; Test
   proof: core/move/move.go:189 ShowHandovers; internal/cli/flow.go:263 new_handovers; tests TestMoveStampsHandoversSeenOnlyWhereTheyAreShown, TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
