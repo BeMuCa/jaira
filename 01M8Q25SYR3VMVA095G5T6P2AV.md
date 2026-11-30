@@ -1,7 +1,7 @@
 ---
 id: 01M8Q25SYR3VMVA095G5T6P2AV
 title: Board-Lanes haben eine Mindest- und Hoechstbreite; in der kompakten Ansicht (z) bleiben offene Lanes so breit wie ohne z
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:41:08Z
+updated-at: 2026-11-30T20:41:11Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -42,6 +42,10 @@ review-verdict-gaps: |-
   note: elsewhere: internal/tui/lanefocus.go:44 comment still says a board column is clamped to 22-34 columns; it was already wrong before this change and is now 18-28
   note: elsewhere: on a terminal narrower than 18 columns a lane is still drawn 18 wide, wider than the screen (view.go:277 max(minColWidth, …)); the old code did the same at 22
 review-check: "1. cd /home/berk/git/.worktrees/jAIra-t6p2av && go build -o /tmp/jaira-t6p2av ./cmd/jaira   2. copy a board WITHOUT a git remote (never one with a remote: the TUI pushes refs), e.g. git clone --no-local of a repo and git remote remove origin, then cd into it   3. resize the terminal to about 200 columns and run /tmp/jaira-t6p2av   4. look: every lane with tickets is about 18 cells wide and about 11 lanes are side by side (before it was 9 and 22 wide)   5. press z: empty lanes become thin strips, the lanes with tickets keep exactly the same width, and more lanes appear to the right   6. press z again: back to step 4   7. widen the terminal to about 300 columns: no lane with tickets gets wider than 28 cells; any leftover space stays blank on the right   8. DoD 4 (seen by a person): this look at the board with and without z is that item - tick it if the widths feel right, or say which min/max you want instead of 18/28"
+round: 2
+back-from: review
+back-by: lane
+back-count: 1
 ---
 
 # Board-Lanes haben eine Mindest- und Hoechstbreite; in der kompakten Ansicht (z) bleiben offene Lanes so breit wie ohne z
