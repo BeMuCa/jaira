@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:09:26Z
+updated-at: 2026-11-30T02:09:28Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
@@ -33,6 +33,7 @@ back-by: lane
 back-count: 1
 review-gaps: "removed the per-call reset of touched/missing and the copy of ids inside the milestone.Edit callback: Edit calls fn exactly once (core/milestone/write.go:159), so both guarded against a retry that cannot happen; kept memberNamed (one caller, but it is the rule 'id or handle, any case, one line only' named once); kept the new appendLine test helper (no existing one in internal/cli tests); pre-existing: none touched"
 test-verdict: "pass: go build ./..., go vet ./internal/cli green; go test -race ./internal/cli -run 'TestRm|Milestone' ok (full suite not run, brief: targeted only); DoD 1-3 verified (test run, release note line 1); binary on a scratch board: rm by handle exit 0 with 'its ticket is missing', rm of a good gone line plus an unknown name exit 3 and nothing written, two parallel rm of two gone lines both land"
+hunt-verdict: "pass: bughunt done at baffe2652, 0 change, 1 pre-existing filed as QXGY2Q (epic rm); hunt run by the worker itself, not a fresh agent"
 ---
 
 # jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt
