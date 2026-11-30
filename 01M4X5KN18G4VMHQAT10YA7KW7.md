@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:09:34Z
+updated-at: 2026-11-30T03:10:15Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -99,3 +99,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:09 · Berk** — bughunt: change: core/move/move.go:189 (ShowHandovers) - limit - class: TUI moves (internal/tui/model.go:2253, :2325, internal/tui/signoff.go:187) no longer stamp, so after a person moves the ticket in the board the next CLI move names again every handover since the last CLI move, including ones that lane's input already showed as new - the stderr line then reads as 'came in mid-lane' when it did not. Nothing is lost; never stamped only if no CLI move ever follows. By design per move.go:29-34. read (TUI not run)
 - **2026-11-30 03:09 · Berk** — hunt report: 4 findings, all change (2 edge, 2 limit, 0 blockers), 0 pre-existing; notes on YA7KW7 | read as diff since e8592d8d5: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go core/release/notes/YA7KW7.md, plus LoadAnywhere/filedPath/fromSource and every move.Move caller; no new files | not verified: sender only on a ref (scratch boards have no remote, so fromSource was not exercised); TUI not driven by hand. Checked clean: U+2028/NEL/VT/FF/CR-only/CRLF stay one note; forged heading on the same line is one handover; whitespace-only text exits 2; hand note from ZZZZZZ/self dropped; refused move writes no stamp; second move announces nothing; zero handovers: move --json has no new_handovers key
 - **2026-11-30 03:09 · Berk** — bughunt: done at 25da8e367 - 4 findings (4 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go
+- **2026-11-30 03:10 · Berk** — Given back from review (teamlead 2026-11-30): beheben: (a) a real handover is dropped when its sender is only on its ref, deleted or unreadable - never drop silently; (b) control characters other than CR/LF reach move's stderr raw. angenommen: one LoadAnywhere per handover (0.5s at 300 tickets); board moves do not stamp handovers-seen.
