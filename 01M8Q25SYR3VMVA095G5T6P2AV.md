@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:37:25Z
+updated-at: 2026-11-30T20:37:58Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -61,3 +61,4 @@ test-verdict: "pass: gofmt/vet/build clean; go test -race -p 2 ./internal/tui ./
 - **2026-11-30 20:33 · Berk** — waiting: bughunt agent (sonnet subagent) since 21:33
 - **2026-11-30 20:37 · Berk** — hunt report: 0 findings | read whole: internal/tui/view.go layout path (boardFit, fullColWidth, fitWindow, renderBoard) plus the three test files and the release note; no other file uses minColWidth/colW | not checked: real-terminal rendering (TUI not run); go test -race -p 2 ./internal/tui passed (ok, 175s)
 - **2026-11-30 20:37 · Berk** — bughunt: done at 7227395f5 - 0 findings (0 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/T6P2AV.md internal/tui/lanefold_test.go internal/tui/lanewidth_test.go internal/tui/lanewindow_test.go internal/tui/view.go
+- **2026-11-30 20:37 · Berk** — bughunt: done at 426e9607a - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; delta 7227395f5..426e9607a in internal/tui/view.go is comment-only; concurrency, error paths, input, permissions checked; files: core/release/notes/T6P2AV.md internal/tui/lanefold_test.go internal/tui/lanewidth_test.go internal/tui/lanewindow_test.go internal/tui/view.go
