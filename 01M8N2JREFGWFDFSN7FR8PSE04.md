@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: testing
+status: human
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:45:01Z
+updated-at: 2026-11-30T20:45:04Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -36,6 +36,7 @@ back-count: 1
 review-gaps: "removed: leftBehind re-read the board file's header although List and LoadAnywhere already hold it - it takes the ticket now. left: CRLF normalising beside refsync.hadBefore (other package, other source: ref history vs. file history, so not shared); heldBefore's two git calls (cached); the sync.Map cache grows by one entry per distinct tied pair - tiny."
 test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/link ./internal/tui ./internal/cli ./core/refsync ./core/web all ok (RC=0). DoD 1-3 checked against the tree. Function: scratch repo with worktree - worker move shows in main without pull; filed+merged copy leaves list and show reads the logbook; real main checkout read-only: PWAF22 gone, no warning, git status unchanged. Failure path: unreadable filed copy -> old warning, rc 0. Writes: none, two parallel lists fine."
 hunt-verdict: "change: 3 findings at 39f62867f - blocker: an earlier stamp hides a board copy whose content the filed copy lacks (concurrent note); edge: writes still land on the hidden copy; edge: several copies per id decided from one pairing"
+question: "Bughunt-Blocker: eine Rest-Kopie in tickets/ mit AELTEREM Stempel als die abgelegte Kopie wird versteckt - auch wenn sie Inhalt traegt, den die abgelegte nicht hat (z.B. Notiz eines Teammitglieds, parallel zum Ablegen; selten, braucht ungefetchte Refs). Nichts wird geloescht, aber man sieht es nicht mehr. Optionen: (1, empfohlen) Stempel entscheidet wie jetzt, dazu: Schreiben auf eine versteckte Kopie wird verweigert mit Hinweis auf die abgelegte, mehrere Kopien je ID werden einzeln beurteilt, Release-Notiz sagt nicht mehr 'loeschen'. Loest PWAF22 und den Normalfall sicher; der seltene Parallelfall bleibt unsichtbar. (2) Nur Inhalt entscheidet: verstecken nur, wenn die Bytes gleich sind oder nachweislich frueher in git (Datei-History) bzw. im Ref standen. Nie etwas Ungesehenes versteckt, aber eine Kopie, die nur vom Ref gepullt und nie committet wurde, warnt nach dem Landen (Ref weg) wieder - das Haupt-Board zeigt dann oft weiter Duplikate, DoD 2 nur halb. (3) Wie 1, aber zusaetzlich eine leise Zeile in jaira list: 'N alte Ticket-Kopien in tickets/ ausgeblendet' mit den Dateinamen - sichtbar ohne Warnton. Antwort: 1, 2 oder 3."
 ---
 
 # Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
