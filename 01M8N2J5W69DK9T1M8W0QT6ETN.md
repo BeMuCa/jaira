@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:12:50Z
+updated-at: 2026-11-30T02:12:53Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
@@ -31,7 +31,10 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: "removed the per-call reset of touched/missing and the copy of ids inside the milestone.Edit callback: Edit calls fn exactly once (core/milestone/write.go:159), so both guarded against a retry that cannot happen; kept memberNamed (one caller, but it is the rule 'id or handle, any case, one line only' named once); kept the new appendLine test helper (no existing one in internal/cli tests); pre-existing: none touched"
+review-gaps: |-
+  note: edge: a gone line whose handle equals an existing ticket's handle - rm <m> <handle> resolves to the existing ticket, finds it not in the milestone and prints 'Nothing to do' (exit 0) while the dead line stays; the full id still removes it. Needs a handle collision, rare; fix would be to try memberNamed when the resolved ticket is not a member
+  note: edge: rm treats ANY resolveRef failure as 'gone' (resolveRef folds every LoadAnywhere error into no_such_ticket, tickets.go:1919-1925) - a ticket file that exists but fails to parse has its line removed with the text 'no file, no ref, not filed', which is then untrue; fix: check errors.Is(err, ticket.ErrNotFound) from s.LoadAnywhere before taking the gone path
+  note: elsewhere: jaira epic rm has the same refusal for a gone ticket (internal/cli/epics.go:202), already filed as QXGY2Q
 test-verdict: "pass: go build ./..., go vet ./internal/cli green; go test -race ./internal/cli -run 'TestRm|Milestone' ok (full suite not run, brief: targeted only); DoD 1-3 verified (test run, release note line 1); binary on a scratch board: rm by handle exit 0 with 'its ticket is missing', rm of a good gone line plus an unknown name exit 3 and nothing written, two parallel rm of two gone lines both land"
 hunt-verdict: "pass: bughunt done at baffe2652, 0 change, 1 pre-existing filed as QXGY2Q (epic rm); hunt run by the worker itself, not a fresh agent"
 ---
