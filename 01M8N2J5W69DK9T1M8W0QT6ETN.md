@@ -19,14 +19,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:36:22Z
+updated-at: 2026-11-30T02:36:43Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
 outcome-what: "milestone rm: a name that is no ticket is matched against the milestone's own lines and removed with '(its ticket is missing ...)', --json 'missing'. Round 2: a handle whose ticket is no line here is tried as a line handle first, so a gone line sharing a handle with an existing ticket goes too; a ticket file that is there but cannot be read (body or frontmatter broken) refuses rm with exit 3 unreadable_ticket naming the read error, line kept. add unchanged."
 outcome-why: "editMembers resolved every argument through resolveRef, which refuses an id with no ticket and folds every read error into no_such_ticket - right for add, wrong for rm; Berk's give-back named the two edges the first round left."
 outcome-resolves: "DoD 1-5: TestRmTakesOutALineWhoseTicketIsGone, TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries, TestRmNamesTheReadErrorOfAnUnreadableTicket; binary on a scratch board: unreadable file -> exit 3 with the parse error"
-review-summary: "internal/cli/milestones.go editMembers no longer resolves every argument up front for rm. Each argument is still looked up as a ticket (resolveRef); for add a miss is refused exactly as before (exit 3). For rm a miss is kept aside and, inside the locked milestone.Edit, matched against the milestone's own lines by full id or handle in any case (new memberNamed; two lines with the same handle are refused, not guessed). A match is removed in the same single write as the other ids and reported with '(its ticket is missing: no file, no ref, not filed)'; --json adds a 'missing' list (each id once) only when non-empty. An argument that matches neither a ticket nor a line still exits 3 no_such_ticket, and nothing is written. rm --help gained one sentence; release note is one unwrapped line. Test TestRmTakesOutALineWhoseTicketIsGone covers full id, handle, lower-case handle, the duplicate name and the typo refusal. milestone.Edit calls its closure once (core/milestone/write.go:144-193), so dropping the reset guard in baffe2652 is safe."
+review-summary: "internal/cli/milestones.go memberNamed doc comment still says it is how rm reaches a line 'where resolveRef has nothing left' - rm no longer calls resolveRef and now also uses it when the name resolves to a ticket that is no line here; say that instead"
 round: 3
 back-from: signoff
 back-by: person
