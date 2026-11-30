@@ -147,6 +147,10 @@ func classify(err error) (code int, reason string) {
 		// away, so it gets the gate's exit code rather than the
 		// unexpected-error one.
 		return ExitValidation, "on_ref_only"
+	case errors.Is(err, ticket.ErrLeftBehind):
+		// Refused the same way: the ticket is filed away, and the copy here
+		// is not what the board shows.
+		return ExitValidation, "left_behind"
 	case errors.Is(err, ticket.ErrStale):
 		// The same kind of refusal: nothing is wrong with the ticket, the
 		// copy here is behind, and 'jaira pull' brings it up.
