@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:20:15Z
+updated-at: 2026-11-30T03:20:18Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -109,3 +109,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:18 · Berk** — hunt report: 1 finding (1 change, blocker), note on YA7KW7 | read as diff since 25da8e367: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go core/release/notes/YA7KW7.md | verified on bare remote + 2 clones: sender only on its ref -> known=true; receiver only on its ref -> exit 3 with the pull line (also --json reason on_ref_only), ref unchanged, no file written; lowercase/full-id self notes left out; forged/ambiguous senders listed known=false with '[unverified'; ESC, C1 runes, NEL, U+2028, TAB and invalid UTF-8 cleaned by jaira handover. Targeted tests Handover|Senders green in core/ticket core/move internal/cli. Not checked: deleted/unparseable sender by hand (unit test covers it)
 - **2026-11-30 03:18 · Berk** — bughunt: done at 71f3c2acf - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go core/ticket/handover_test.go
 - **2026-11-30 03:19 · Berk** — decision (teamlead 2026-11-30): three returns on one rule (what handover text may carry). The rule is closed at the one place every reader passes through, Handovers(), not per writer: what a reader gets is one line without control or format characters, whoever wrote the note. Loop goes on for this one fix.
+- **2026-11-30 03:20 · Berk** — round 4 (worker-ya7kw7): the cleanup is one function, ticket.oneLine (core/ticket/handover.go), called by Handovers() on the text AND the author for every reader - so a hand-typed note is cleaned like a written one. Now also drops Unicode format characters (category Cf: U+202E, U+200B ...). Write side kept: HandoverText calls the same oneLine, costs nothing, and keeps the file itself free of a forged note heading or '## ' line. Checked other note-derived strings printed beside the text: From is [0-9A-Za-z]+ by the regex, At is a parsed time - neither can carry such characters.
