@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:37:22Z
+updated-at: 2026-11-30T02:38:13Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
@@ -90,3 +90,4 @@ review-check: |-
 - **2026-11-30 02:36 · Berk** — critique (round after give-back, read the delta since baffe2652): one finding - memberNamed's comment is stale (names resolveRef, misses the shared-handle case). Let stand: the file-name scan in ticketGone (needed: idIndex skips header-broken files, so LoadAnywhere says NotFound); ErrAmbiguous treated like NotFound for rm (memberNamed narrows it to the milestone's lines); the 'declares no ticket id' branch (reachable by a hand edit that drops the id).
 - **2026-11-30 02:36 · Berk** — critique finding fixed: memberNamed comment rewritten.
 - **2026-11-30 02:37 · Berk** — critique pass 2: the one finding (memberNamed comment) is addressed in 2a8436498; nothing else read, none.
+- **2026-11-30 02:38 · Berk** — bughunt: done at 2a8436498 - 0 change, 0 pre-existing new in internal/cli/milestones.go editMembers/ticketGone/unreadableTicket/memberNamed; run by the worker itself (brief forbids subagents), so not a reader without the ticket. Checked: concurrency - all line matching and the file scan run inside milestone.Edit's lock, two parallel rm on one milestone both landed; error paths - an unreadable ticket aborts inside Edit before the save (line kept, test); input - id prefix scan uses the full 26-char id so no other file can match; handle any case. Edge, not a blocker, same as round 1: an ambiguous handle that matches two lines is refused with 'names no ticket here and no single line' - wording says 'no ticket' though two exist.
