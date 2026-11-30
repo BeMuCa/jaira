@@ -19,8 +19,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:03:14Z
+updated-at: 2026-11-30T02:03:16Z
 updated-by: Berk
+claimed-by: worker-qt6etn
+claimed-at: 2026-11-30T02:03:16Z
 ---
 
 # jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt
