@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T02:39:57Z
+updated-at: 2026-11-30T02:39:59Z
 updated-by: Berk
 ---
 
@@ -29,6 +29,7 @@ updated-by: Berk
 ## Definition of Done
 
 - [ ] Brainstorm: Lanes mit Zweck, Prompt-Skizze und welche abwaehlbar sind
+- [ ] 'jaira boards create <name> --type project-idea' legt ein Board mit den Lanes ideas, sharpen, research, value, cut, human, done an; 'jaira boards types' listet den Typ; Test
 
 ## Options
 
