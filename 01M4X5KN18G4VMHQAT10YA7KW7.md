@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:32:19Z
+updated-at: 2026-11-30T03:32:30Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -40,7 +40,7 @@ review-gaps: |-
   note: limit: text made only of kept invisible format characters (U+200B, LRM) is accepted and listed as a handover that shows nothing; teamlead decision of this round.
   note: limit: Store.Senders does one LoadAnywhere per handover on every show --for-lane and CLI move (0.5s at 300 tickets x 32 handovers, accepted by the teamlead).
   note: elsewhere: ref sync loses a write from another clone, and handovers take exactly that path because the sender writes the receiver's ticket: clone 1 'jaira note T "X"' (pushed), clone 2 'jaira note T "Y"' ("was not sent: rev wrote it first"), then clone 2 'jaira move T --to todo' exits 0 and pushes a ref without X (ran: bare remote + 2 clones, same with jaira handover). Pre-existing in the ref write path, not in this diff; related to 1K3RA8 (write command refreshes its ref) or a new ticket.
-test-verdict: "pass at afd70e4b8 (round 5): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0 (refusals incl. control-, bidi-, BOM-, breaks-only; TestHandoverKeepsOrdinaryFormatCharacters; TestHandoverReadersGetNoControlOrBidiCharacters). DoD 1-7 checked in the tree. Scratch board: the teamlead's repro handover of ESC+BEL exits 2, ticket file unchanged (md5); emoji with ZWJ and soft hyphen reach the lane input unchanged, U+202E removed. Not run: TUI by hand."
+test-verdict: "pass at 126ac1d3b (round 6, review fix-now): no full suite per teamlead brief; go vet core/ticket internal/cli RC=0; go test core/ticket core/move RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0; TestSendersMarksButNeverDrops now pins full id and lower case under the handle (full-id case fails without the fix). Scratch board: a hand-typed 'handover from <full id>: ...' lists as from=0S757B known=true beside the command's own. Not run: TUI by hand."
 hunt-verdict: "pass: bughunt done at afd70e4b8, 0 blockers, 1 change limit (invisible-only text accepted, per teamlead decision); earlier blockers fixed and re-run"
 review-verdict: "accept: DoD 1-7 met against the tree and their tests (all green, run); no blocker. One fix-now edge (sender From not normalised to the handle), limits for the later gates, and a pre-existing ref-sync write loss in another module that a person should weigh."
 review-round: 6
