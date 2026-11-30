@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T19:58:04Z
+updated-at: 2026-11-30T20:00:59Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -29,7 +29,7 @@ outcome-resolves: |-
 review-summary: "none"
 round: 4
 review-gaps: "round 4: folded the nil-document guard + Scalar read of HasReceipt and the new parked-from lookup into one docScalar helper in core/gate/gate.go (parkedFrom was a third copy of it); left fieldFilled's default branch (gate.go, pre-existing, same three lines) alone; no dead code, shellQuote and writeReceipt each have their callers; no hot-path cost."
-test-verdict: "pass: touched packages green (RC=0, three hangers skipped in internal/cli), DoD 1-9 verified in the tree, receipt gate and show payload exercised on a scratch board"
+test-verdict: "pass: build + vet green; go test -race -p 2 ./core/gate ./core/move ./core/lane ./internal/cli RC=0 (full suite left for before the PR, house rule); DoD 4/5/6/9 proofs opened and their tests run green; scratch board with script 'scripts/my send.sh': run line './scripts/my send.sh' quoted and bash ran it rc=0; send -> blocked -> human refused rc=3, back to send rc=0, after the receipt the same detour lands; two writers: 80 runs of 'jaira receipt' racing 'move --to in-progress' gave 71 receipts keyed r1 before the send-back, 9 refused, 0 receipts keyed to the new round"
 review-verdict: "the diff meets all nine DoD items; no defects found. go vet clean; go test core/lane core/gate core/role core/board core/shipped and the internal/cli receipt/for-lane/lanes-show tests pass; hand run on a scratch board confirmed refusal without receipt, receipt write, second receipt refused, script_done, new key after send-back. Four notes, none blocking"
 review-round: 3
 review-check: |-
