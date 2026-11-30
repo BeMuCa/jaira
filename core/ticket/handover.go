@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // FieldHandoversSeen is when the ticket last moved while it carried
@@ -27,6 +28,12 @@ type Handover struct {
 	By   string // who wrote it
 	At   time.Time
 	Text string
+	// Known says the sender resolved to a ticket — on the board, on a ref
+	// nobody pulled, or filed away — when Store.Senders checked it. A sender
+	// that did not (deleted, unreadable, a name typed by hand) stays listed,
+	// marked, because losing a real handover silently is worse than showing
+	// one nobody can vouch for.
+	Known bool
 }
 
 var handoverText = regexp.MustCompile(`(?s)^handover from ([0-9A-Za-z]+): (.*)$`)
@@ -38,15 +45,33 @@ var handoverText = regexp.MustCompile(`(?s)^handover from ([0-9A-Za-z]+): (.*)$`
 // author, another time — or a "## " heading that ends the Progress section.
 // The lines are kept, joined by " / ", rather than refused: an endpoint and
 // its body format on two lines is an ordinary handover, and the worker that
-// sends it should not have to retype it.
+// sends it should not have to retype it. Every other control character — an
+// escape sequence, a tab — becomes a space, so nothing in the text reaches a
+// terminal raw when a move prints it.
 func HandoverText(from, text string) string {
 	var lines []string
-	for _, l := range strings.FieldsFunc(text, func(r rune) bool { return r == '\n' || r == '\r' }) {
+	for _, l := range strings.FieldsFunc(text, isLineBreak) {
+		l = strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return ' '
+			}
+			return r
+		}, l)
 		if l = strings.TrimSpace(l); l != "" {
 			lines = append(lines, l)
 		}
 	}
 	return "handover from " + Handle(from) + ": " + strings.Join(lines, " / ")
+}
+
+// isLineBreak is every rune that ends a line for some reader: LF, CR, VT, FF,
+// NEL and the Unicode line and paragraph separators.
+func isLineBreak(r rune) bool {
+	switch r {
+	case '\n', '\r', '\v', '\f', '\u0085', '\u2028', '\u2029':
+		return true
+	}
+	return false
 }
 
 // Handovers reads the handovers out of a body, oldest first.
@@ -62,18 +87,22 @@ func Handovers(body string) []Handover {
 	return out
 }
 
-// FromTickets keeps the handovers whose sender is a ticket this store knows,
-// other than self. Handovers reads note text, and a note can be written by
-// hand: "handover from ABC123: ..." names a sender nobody checked. Every
+// Senders checks who each handover names as its sender and sets Known. Every
 // reader that tells a worker or a gate who handed something over goes
-// through here, so a name that is no ticket is never listed as one.
-func (s *Store) FromTickets(hs []Handover, self string) []Handover {
+// through here. A handover from self is left out — the command refuses one,
+// so only a hand-written note can say it; every other one stays, Known or
+// not.
+func (s *Store) Senders(hs []Handover, self string) []Handover {
 	var out []Handover
 	for _, h := range hs {
-		t, _, err := s.LoadAnywhere(h.From)
-		if err != nil || t.ID == self {
+		if h.From == Handle(self) {
 			continue
 		}
+		t, _, err := s.LoadAnywhere(h.From)
+		if err == nil && t.ID == self {
+			continue
+		}
+		h.Known = err == nil
 		out = append(out, h)
 	}
 	return out

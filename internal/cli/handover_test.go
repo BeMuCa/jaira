@@ -13,7 +13,7 @@ import (
 type handoverPayload struct {
 	Handovers []struct {
 		From, By, At, Text string
-		New                bool
+		New, Known         bool
 	}
 	HandoversNew int `json:"handovers_new"`
 }
@@ -210,18 +210,24 @@ func TestHandoverTextCannotForgeOrBreakOut(t *testing.T) {
 		}
 	}
 
-	// Hand-written notes in the handover shape: an unknown sender and the
-	// receiver itself are not listed; a real ticket, in lower case, is.
+	// Hand-written notes in the handover shape: the receiver itself is left
+	// out; an unknown sender stays listed, marked unverified in both outputs;
+	// a real ticket, in lower case, is known.
 	rx := mk(3, "")
 	body := "## Progress\n\n" +
 		"- **2026-09-01 10:00 · alex** — handover from ZZZZZZ: nobody\n" +
-		"- **2026-09-01 10:01 · alex** — handover from " + ticket.Handle(rx.ID) + ": itself\n" +
+		"- **2026-09-01 10:01 · alex** — handover from " + ticket.Handle(rx.ID) + ": SELFNOTE\n" +
 		"- **2026-09-01 10:02 · alex** — handover from " + strings.ToLower(ticket.Handle(other.ID)) + ": real\n"
 	if _, err := s.Mutate(rx.ID, func(t *ticket.Ticket) error { t.Doc().SetBody(body); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	p := forLaneHandovers(t, dir, ticket.Handle(rx.ID))
-	if len(p.Handovers) != 1 || p.Handovers[0].Text != "real" || p.Handovers[0].From != ticket.Handle(other.ID) {
-		t.Fatalf("handovers from no ticket were listed: %+v", p)
+	if len(p.Handovers) != 2 || p.Handovers[0].Text != "nobody" || p.Handovers[0].Known ||
+		p.Handovers[1].Text != "real" || !p.Handovers[1].Known || p.Handovers[1].From != ticket.Handle(other.ID) {
+		t.Fatalf("want the unknown sender listed unverified and the real one known: %+v", p)
+	}
+	text, err := runCLI(t, dir, "show", ticket.Handle(rx.ID), "--for-lane", "in-progress")
+	if err != nil || !strings.Contains(text, "from ZZZZZZ [unverified") || strings.Contains(text, "- from "+ticket.Handle(rx.ID)) {
+		t.Fatalf("plain lane input does not mark the unknown sender: %v\n%s", err, text[strings.Index(text, "## Ticket"):])
 	}
 }

@@ -204,7 +204,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		return nil, err
 	}
 
-	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), NewHandovers: s.FromTickets(fresh, t.ID)}
+	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), NewHandovers: s.Senders(fresh, t.ID)}
 	if req.Force && len(vs) > 0 {
 		res.Overrode = vs
 	}

@@ -246,8 +246,8 @@ one the real move would have returned.`,
 			// lane was worked was never in its input, and this is the last
 			// moment before the next lane builds on what it replaced.
 			for _, h := range res.NewHandovers {
-				fmt.Fprintf(cmd.ErrOrStderr(), "new handover from %s (%s, %s): %s\n",
-					h.From, h.By, h.At.Format("2006-01-02 15:04"), h.Text)
+				fmt.Fprintf(cmd.ErrOrStderr(), "new handover from %s%s (%s, %s): %s\n",
+					h.From, unverified(h), h.By, h.At.Format("2006-01-02 15:04"), h.Text)
 			}
 
 			if g.jsonOut {
@@ -753,7 +753,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	// Beside mode rather than through input-requires, for the reason mode
 	// is: every lane's worker has to see what another ticket handed it, and
 	// an input key would mean editing every board's lane files.
-	handovers, seen := s.FromTickets(ticket.Handovers(t.Body), t.ID), ticket.HandoversSeen(t.Doc())
+	handovers, seen := s.Senders(ticket.Handovers(t.Body), t.ID), ticket.HandoversSeen(t.Doc())
 
 	if g.jsonOut {
 		payload := map[string]any{
@@ -877,7 +877,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			if h.IsNew(seen) {
 				mark = " (new since this lane started)"
 			}
-			fmt.Fprintf(w, "- from %s (%s, %s)%s: %s\n", h.From, h.By, h.At.Format("2006-01-02 15:04"), mark, h.Text)
+			fmt.Fprintf(w, "- from %s%s (%s, %s)%s: %s\n", h.From, unverified(h), h.By, h.At.Format("2006-01-02 15:04"), mark, h.Text)
 		}
 		fmt.Fprintln(w)
 	}
@@ -926,6 +926,16 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	return nil
 }
 
+// unverified is the word beside a sender that is no ticket this checkout
+// can find: the handover is shown, and the reader is told whom it cannot
+// vouch for.
+func unverified(h ticket.Handover) string {
+	if h.Known {
+		return ""
+	}
+	return " [unverified: no such ticket here]"
+}
+
 // handoversJSON is the shape a handover has in every payload: the lane
 // input's, against the ticket's stamp, and a move's, whose handovers are all
 // new — the zero seen says so.
@@ -933,7 +943,7 @@ func handoversJSON(hs []ticket.Handover, seen time.Time) []map[string]any {
 	var list []map[string]any
 	for _, h := range hs {
 		list = append(list, map[string]any{
-			"from": h.From, "by": h.By, "at": ticket.FormatTime(h.At), "text": h.Text, "new": h.IsNew(seen),
+			"from": h.From, "known": h.Known, "by": h.By, "at": ticket.FormatTime(h.At), "text": h.Text, "new": h.IsNew(seen),
 		})
 	}
 	return list

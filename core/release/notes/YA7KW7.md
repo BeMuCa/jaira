@@ -1,5 +1,6 @@
-- Tell the worker of a linked ticket what it needs from yours with `jaira handover <from> --to <id> "<text>"` (or `--ticket <id>`); it lands as one note on the receiving ticket, with line breaks in the text joined by " / ".
+- Tell the worker of a linked ticket what it needs from yours with `jaira handover <from> --to <id> "<text>"` (or `--ticket <id>`); it lands as one note on the receiving ticket, with line breaks in the text joined by " / " and other control characters turned into spaces.
 - Read `handovers` in `jaira show <id> --for-lane <lane>`: every handover to the ticket, with the ones written since it entered its lane marked `new` and counted in `handovers_new`.
 - Read the `new handover from ...` lines `jaira move` prints on stderr, or `new_handovers` in `jaira move --json`: a handover that came in while the lane was worked, which the lane's input never showed.
 - Expect a `handovers-seen` field on tickets that received a handover; `jaira move` stamps it, and handovers after it count as new. A move made in the board (TUI) does not stamp it, so the worker's next move still names them.
-- Do not rely on a hand-written `handover from <HANDLE>: ...` note naming a ticket that does not exist: lane input and moves leave it out.
+- Check `known` on each handover (and `[unverified: no such ticket here]` in plain text): a sender this checkout cannot find - deleted, unreadable, typed by hand - is still listed but not vouched for; one on its ref only counts as known.
+- Pull the receiving ticket first when `jaira handover` says `run 'jaira pull <id>' first`: the receiver is written, so it must be a file here; the sender may stay on its ref.

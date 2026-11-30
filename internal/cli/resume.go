@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -113,6 +114,11 @@ is the one that holds, and the earlier ones stay as its history.`,
 				}
 				return ticket.AppendNote(t.Doc(), ticket.HandoverText(from.ID, text), time.Now(), who)
 			})
+			// The receiver is written, so it has to be a file here; the
+			// sender is only read and may stay on its ref.
+			if errors.Is(err, ticket.ErrOnRefOnly) {
+				return fail(ExitValidation, "on_ref_only", "%s is on its ref and not on your disk; run 'jaira pull %s' first, then hand over again", to, to)
+			}
 			if err != nil {
 				return err
 			}
