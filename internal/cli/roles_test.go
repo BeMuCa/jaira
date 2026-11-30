@@ -147,6 +147,47 @@ func TestRolesListReportsTheBoardsRelease(t *testing.T) {
 	}
 }
 
+// jaira-role-pr reads who opens a pull request off 'roles list': the board's
+// .jaira/pr and .jaira/pr-reviewer, a person and no reviewer without them.
+func TestRolesListReportsTheBoardsPR(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	board := lanesTestProject(t)
+	read := func() map[string]any {
+		t.Helper()
+		out, err := runCLI(t, board, "--json", "roles", "list")
+		var p map[string]any
+		if err != nil || json.Unmarshal([]byte(out), &p) != nil {
+			t.Fatalf("roles list --json on a board: %v\n%s", err, out)
+		}
+		return p
+	}
+	if p := read(); p["pr"] != "person" || !strings.HasPrefix(fmt.Sprint(p["pr_source"]), "the default") || p["pr_reviewer"] != "" {
+		t.Errorf("no .jaira/pr: pr=%v source=%v reviewer=%v, want person, the default, none", p["pr"], p["pr_source"], p["pr_reviewer"])
+	}
+	if err := os.WriteFile(settings.BoardPRPath(board), []byte("agent\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings.BoardPRReviewerPath(board), []byte("copilot\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if p := read(); p["pr"] != "agent" || !strings.Contains(fmt.Sprint(p["pr_source"]), ".jaira/pr") || p["pr_reviewer"] != "copilot" {
+		t.Errorf("pr=%v source=%v reviewer=%v, want agent from .jaira/pr, copilot", p["pr"], p["pr_source"], p["pr_reviewer"])
+	}
+	if p := read(); p["pr_when"] != "done" || p["pr_when_source"] != "the default" {
+		t.Errorf("no .jaira/pr-when: pr_when=%v source=%v, want done, the default", p["pr_when"], p["pr_when_source"])
+	}
+	if err := os.WriteFile(settings.BoardPRWhenPath(board), []byte("signoff\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if p := read(); p["pr_when"] != "signoff" || !strings.Contains(fmt.Sprint(p["pr_when_source"]), ".jaira/pr-when") {
+		t.Errorf("pr_when=%v source=%v, want signoff from .jaira/pr-when", p["pr_when"], p["pr_when_source"])
+	}
+	out, err := runCLI(t, board, "roles", "list")
+	if err != nil || !strings.Contains(out, "pr: agent") || !strings.Contains(out, "reviewer: copilot") || !strings.Contains(out, "opens in: signoff") {
+		t.Errorf("roles list does not say who opens a pull request, and when: %v\n%s", err, out)
+	}
+}
+
 // --project with no agent directory in the repository still lands somewhere an
 // agent looks: .claude/skills.
 func TestRolesInstallProjectWritesSevenRoles(t *testing.T) {
@@ -425,5 +466,34 @@ func TestRolesListReportsThePythonCommand(t *testing.T) {
 	t.Setenv(settings.PythonEnv, "py -3")
 	if got := python(); got != "py -3" {
 		t.Errorf("JAIRA_PYTHON must win: python = %q, want py -3", got)
+	}
+}
+
+// A role file an older jaira wrote is not an edit: a second install replaces it
+// without --force and says so, instead of exiting 3 on files nobody touched.
+func TestRolesInstallUpdatesAnOlderShippedFileWithoutForce(t *testing.T) {
+	dir := lanesTestProject(t)
+	if out, err := runCLI(t, dir, "roles", "install", "--project"); err != nil {
+		t.Fatalf("first install: %v\n%s", err, out)
+	}
+	old, err := os.ReadFile(filepath.Join("..", "..", "core", "role", "testdata", "jaira-role-acceptance-SKILL-v0.4.0.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(dir, ".claude", "skills", "jaira-role-acceptance", "SKILL.md")
+	if err := os.WriteFile(dst, old, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := runCLI(t, dir, "roles", "install", "--project")
+	if code := exitCode(err); code != ExitOK {
+		t.Fatalf("exited %d, want %d\n%s", code, ExitOK, out)
+	}
+	if !strings.Contains(out, "updated "+dst) || !strings.Contains(out, "1 updated") {
+		t.Errorf("output did not report the update:\n%s", out)
+	}
+	want, _ := role.File("jaira-role-acceptance", "SKILL.md")
+	if b, _ := os.ReadFile(dst); string(b) != string(want) {
+		t.Error("the older shipped file was not replaced")
 	}
 }
