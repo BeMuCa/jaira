@@ -20,8 +20,10 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:41:52Z
+updated-at: 2026-11-30T02:41:57Z
 updated-by: Berk
+claimed-by: worker-ya7kw7
+claimed-at: 2026-11-30T02:41:57Z
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
