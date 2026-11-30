@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: testing
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:15:57Z
+updated-at: 2026-11-30T21:16:07Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -29,9 +29,9 @@ outcome-what: "Store.List laesst eine Ticket-Datei in tickets/ weg, die neben ih
 outcome-why: "Im Haupt-Checkout stand dasselbe Ticket doppelt (PWAF22: Karte in done plus Logbook, mit Warnung), weil eine alte ungetrackte Kopie liegenblieb, als das Ablegen per Merge ankam. Der Ref-Stand nach Worker-Moves wurde schon gezeigt (K6BGB0); die Duplikate waren der Rest."
 outcome-resolves: "DoD 2: Haupt-Board und jaira list zeigen ohne pull den Stand und kein Ticket doppelt. Gepruefte Kategorien: Nebenlaeufigkeit - nur Lesen, keine Datei wird geschrieben oder verschoben; Fehlerpfade - jede unlesbare Datei / fehlendes git / fehlender Stempel faellt auf die alte Warnung zurueck; Eingaben - CRLF, gleicher Stempel, neuerer Stempel, kein Stempel als Tabellentest; Rechte - nichts von aussen wird vertraut ausser git-Ausgabe im eigenen Repo."
 review-summary: "none"
-round: 3
-back-from: human
-back-by: person
+round: 4
+back-from: testing
+back-by: lane
 back-count: 1
 review-gaps: "removed: FiledAwayIDs' own directory walk (it reads filedCopies now); the 'where is it filed' path expression written twice (filedPlace). left: CRLF normalising beside refsync.hadBefore (other source); heldBefore's git calls (cached); filedCopies scans the logbook folders once per write in CheckFresh - a few ms, on a write path only."
 test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/link ./internal/tui ./internal/cli ./core/refsync ./core/web all ok (RC=0). DoD 1-3 checked against the tree. Function: scratch repo with worktree - worker move shows in main without pull; filed+merged copy leaves list and show reads the logbook; real main checkout read-only: PWAF22 gone, no warning, git status unchanged. Failure path: unreadable filed copy -> old warning, rc 0. Writes: none, two parallel lists fine."
