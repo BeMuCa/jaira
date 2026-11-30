@@ -24,8 +24,10 @@ related:
   - 01M5659DPY9FK72XVMZFY2C9QN
 commits: []
 created-at: 2026-10-30T21:39:13Z
-updated-at: 2026-11-30T04:00:33Z
+updated-at: 2026-11-30T04:00:39Z
 updated-by: Berk
+claimed-by: worker-1z6mry
+claimed-at: 2026-11-30T04:00:39Z
 ---
 
 # Settings bekommt eine Seite Boards: Liste wie im b-Fenster, Zweck, Lane-Ansicht mit Prompts, und Board anlegen mit Lane-Schnellauswahl
