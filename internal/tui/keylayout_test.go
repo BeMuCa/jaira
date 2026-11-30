@@ -175,3 +175,58 @@ func TestCmdKeyIgnoresTheLockStates(t *testing.T) {
 		}
 	}
 }
+
+// A Latin layout types the letter the key is labelled with, and that letter is
+// the command. A Kitty terminal still reports the PC-101 key underneath, which
+// on QWERTZ is y for the key labelled Z and z for the key labelled Y — reading
+// that turned z into y and y into z, so z toggled nothing and y confirmed
+// nothing. Non-Latin layouts keep following the reported key.
+func TestCmdKeyReadsALatinLetterAsTyped(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		k    tea.KeyPressMsg
+		want string
+	}{
+		{"QWERTZ z", tea.KeyPressMsg{Code: 'z', Text: "z", BaseCode: 'y'}, "z"},
+		{"QWERTZ y", tea.KeyPressMsg{Code: 'y', Text: "y", BaseCode: 'z'}, "y"},
+		{"QWERTZ shift+Z", tea.KeyPressMsg{Code: 'z', Text: "Z", BaseCode: 'y', Mod: tea.ModShift}, "Z"},
+		{"AZERTY a", tea.KeyPressMsg{Code: 'a', Text: "a", BaseCode: 'q'}, "a"},
+		{"AZERTY q", tea.KeyPressMsg{Code: 'q', Text: "q", BaseCode: 'a'}, "q"},
+		{"Dvorak j", tea.KeyPressMsg{Code: 'j', Text: "j", BaseCode: 'c'}, "j"},
+		{"US j", tea.KeyPressMsg{Code: 'j', Text: "j", BaseCode: 'j'}, "j"},
+		{"QWERTZ ö", tea.KeyPressMsg{Code: 'ö', Text: "ö", BaseCode: ';'}, "ö"},
+		{"AZERTY é", tea.KeyPressMsg{Code: 'é', Text: "é", BaseCode: '2'}, "é"},
+		{"Cyrillic о", tea.KeyPressMsg{Code: 'о', Text: "о", BaseCode: 'j'}, "j"},
+		{"Greek ξ", tea.KeyPressMsg{Code: 'ξ', Text: "ξ", BaseCode: 'j'}, "j"},
+	} {
+		if got := cmdKey(tc.k); got != tc.want {
+			t.Errorf("%s: cmdKey(%q with BaseCode %q) = %q, want %q", tc.name, tc.k.Text, tc.k.BaseCode, got, tc.want)
+		}
+	}
+}
+
+// The reported fault end to end: on a board with empty lanes, the key labelled
+// Z on a German keyboard, as a Kitty terminal reports it, draws them thin, and
+// a second press widens them again.
+func TestQwertzZThinsEmptyLanesAndWidensThemAgain(t *testing.T) {
+	m := newTestModel(t, 240, 40)
+	empty := -1
+	for i, c := range m.cols {
+		if len(c.tickets) == 0 && i != m.laneIdx {
+			empty = i
+			break
+		}
+	}
+	if empty < 0 {
+		t.Fatal("the fixture has no empty lane")
+	}
+	qwertzZ := tea.KeyPressMsg{Code: 'z', Text: "z", BaseCode: 'y'}
+	m.key(qwertzZ)
+	if !m.boardFit(240).thin[empty] {
+		t.Fatalf("lane %q is not thin after the QWERTZ z", m.cols[empty].lane.ID)
+	}
+	m.key(qwertzZ)
+	if m.boardFit(240).thin[empty] {
+		t.Errorf("lane %q is still thin after the second QWERTZ z", m.cols[empty].lane.ID)
+	}
+}

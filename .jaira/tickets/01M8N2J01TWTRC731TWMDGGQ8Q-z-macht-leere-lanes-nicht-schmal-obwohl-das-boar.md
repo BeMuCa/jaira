@@ -1,0 +1,55 @@
+---
+id: 01M8N2J01TWTRC731TWMDGGQ8Q
+title: "z macht leere Lanes nicht schmal, obwohl das Board leere Lanes hat"
+status: critique
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Im Board macht z jede Lane ohne Ticket schmal und ein zweites z wieder breit, sichtbar sofort."
+context: |-
+  Berk, 30.11.2026, jaira 0.6.6: das Board hat leere Lanes, z druecken aendert nichts.
+  Laut Code (v0.6.6): z schaltet thinEmpty in internal/tui/model.go:1812-1814 um, gilt nur in der Board-Ansicht (nicht v); boardFit prueft len(c.tickets)==0 in internal/tui/view.go:214; Schalter nur pro Sitzung, Start AUS (model.go:312-319).
+  Noch nicht nachgestellt; Vermutungen: die Breite wird woanders gerechnet als gezeichnet, die Taste wird von einem anderen Modus geschluckt, oder 'leer' heisst im Code etwas anderes (z.B. Tickets nach Filter).
+  Verwandt: NDE933 (signoff, unmerged) dreht z auf standardmaessig an.
+definition-of-done: "Ein Test baut ein Board mit mindestens einer leeren Lane, drueckt z und sieht die Lane schmal; zweites z wieder breit"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-11-30T01:54:19Z
+updated-at: 2026-11-30T01:59:59Z
+updated-by: Berk
+claimed-by: worker-dggq8q
+claimed-at: 2026-11-30T01:56:10Z
+outcome-what: "internal/tui/keylayout.go physicalRune: a letter of the Latin script is the command as typed; the Kitty BaseCode is read only for other scripts. Tests over QWERTZ/AZERTY/Dvorak/US/Cyrillic/Greek plus an end-to-end QWERTZ-z board test; release note."
+outcome-why: "jaira asks for alternate key reporting; a Kitty terminal then reports the US-PC-101 position, which on QWERTZ is y for the key labelled Z. cmdKey read y, so z toggled nothing (and y confirmed nothing)."
+outcome-resolves: "z on a German keyboard draws empty lanes thin and a second z widens them (TestQwertzZThinsEmptyLanesAndWidensThemAgain; tmux with ESC[122::121u on the binary)."
+---
+
+# z macht leere Lanes nicht schmal, obwohl das Board leere Lanes hat
+
+## Definition of Done
+
+- [x] Ein Test baut ein Board mit mindestens einer leeren Lane, drueckt z und sieht die Lane schmal; zweites z wieder breit
+  proof: internal/tui/keylayout_test.go:211 TestQwertzZThinsEmptyLanesAndWidensThemAgain
+- [x] Ursache als Notiz am Ticket (Datei:Zeile)
+  proof: note: internal/tui/keylayout.go physicalRune, BaseCode branch (fix at keylayout.go:106)
+- [x] Release-Notiz in core/release/notes/<ID>.md
+  proof: core/release/notes/DGGQ8Q.md:1
+- [x] Klasse: jeder ASCII-Buchstabe, den ein lateinisches Layout (QWERTZ, AZERTY, Dvorak) tippt, ist das Kommando selbst, auch wenn das Terminal per Kitty-Protokoll eine andere PC-101-Basistaste meldet; nicht-lateinische Layouts (Kyrillisch, Griechisch) folgen weiter der Basistaste. Ein Test ueber diese Eingabeklassen
+  proof: internal/tui/keylayout_test.go:184 TestCmdKeyReadsALatinLetterAsTyped; keylayout.go:106
+- [ ] seen by a person: auf der deutschen Tastatur im eigenen Terminal macht z im Board leere Lanes schmal, ein zweites z wieder breit
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-11-30 01:58 · Berk** — Nachgestellt (tmux, Kopie des jAIra-Boards, Build von master 4a3a361f9): ein einfaches z oder ein Kitty-z ohne Basistaste (ESC[122u) macht leere Lanes schmal. Die Taste Z einer deutschen QWERTZ-Tastatur, wie ein Terminal mit Kitty-Tastaturprotokoll sie meldet (ESC[122::121u = Text z, PC-101-Basistaste y), aendert nichts. Ursache: internal/tui/keylayout.go:105-112 (physicalRune) nimmt Key.BaseCode auch fuer ASCII-Buchstaben; die Basistaste ist die US-Position, auf QWERTZ liegt dort y. cmdKey liefert also y statt z (und z statt y). jaira fordert ReportAlternateKeys an (internal/tui/view.go:115, home.go:426). Der Kommentar keylayout.go:32-33 sagt selbst: lateinische Layouts brauchen die Umrechnung nicht. Vermutlich dieselbe Ursache wie 2R6AX5 (y im Roadmap-Dialog).
+- **2026-11-30 01:59 · Berk** — Fix: physicalRune gibt fuer jeden Buchstaben der lateinischen Schrift (unicode.Latin, also auch ö/é) (0,false) zurueck, bevor BaseCode gelesen wird. Warum Latin statt nur ASCII: mit BaseCode wurde é (AZERTY, Position 2) zum Kommando 2 = Board wechseln, ö (QWERTZ) zu ';'. Geprueft im Binary: tmux, ESC[122::121u schaltet jetzt schmal und wieder breit. Nicht geprueft: welches Terminal Berk benutzt; keylayout.go:29 behauptet, Windows Terminal melde keine BaseCode — trifft das zu, muss Berks Terminal ein anderes sein (oder WT spricht inzwischen Kitty). Kategorien: Nebenlaeufigkeit n/a (reine Funktion), Fehlerpfade n/a, ungewoehnliche Eingabe: Grossbuchstaben/Shift (Test), nicht-lateinische Schriften unveraendert (Kyrillisch/Griechisch-Tests gruen), Berechtigungen n/a. Folge fuer 2R6AX5: dieselbe Ursache (y auf QWERTZ kam als z an).
