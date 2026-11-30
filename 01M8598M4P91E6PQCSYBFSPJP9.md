@@ -26,14 +26,14 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:42:37Z
+updated-at: 2026-11-30T02:42:57Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
 outcome-what: "agents: N (1..9, default 1) is read from lane files on every lane and carried in show --for-lane and lanes show; above 1 the text output, both role skills, README and the lane template say: a lane that changes code runs the N agents one after another (1, then 2, then 3), each on the previous one's result; a lane that only reads runs them in parallel and unites the findings into one result and one verdict. The load refusal on outcome-what/plan lanes is gone."
 outcome-why: "Berk's answer 30.11.: allowed on every lane, sequential where the lane changes code, the person judges whether it makes sense; jaira cannot tell whether a lane writes (optimize produces only review-gaps), so it states both rules instead of guessing."
 outcome-resolves: "DoD 1, 3-6 met, DoD 2 superseded by Berk's answer; TestParseAgents, TestParseAgentsOnEveryLane, TestShowForLaneCarriesAgents, TestLanesShowCarriesAgents; shipped.sha256 two lines appended"
-review-summary: "core/lane/lane.go agents refusal checks output-produces for outcome-what or plan only; core/lane/builtin/26-optimize.md has output-produces [review-gaps] but says 'Make the changes. This lane edits', so agents: 3 on a copied optimize lane passes the load and three agents edit one worktree. The ticket's rule (read-only lanes only) is not enforced for it. Needs a person's choice, see the question."
+review-summary: "none"
 question: ""
 round: 2
 back-from: human
