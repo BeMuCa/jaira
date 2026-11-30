@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T23:45:20Z
-updated-at: 2026-11-30T23:11:59Z
+updated-at: 2026-11-30T23:12:10Z
 assignee: Berk
 updated-by: Berk
 ---
@@ -44,4 +44,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 23:12 · Berk** — Entscheidung berkc 01.12: Budget hoechstens 0,1 % CPU (ein Kern) fuer das Pollen; mehr Arbeit nur, wenn sich etwas geaendert hat. Rechnung: git ls-remote kostet ~0,03 s CPU -> alle 30 s = 0,1 %; git fetch ~0,08 s -> erst ab 80 s im Budget. Plan: alle 30 s ls-remote auf refs/jaira/*, nur bei geaenderten Hashes gezielt git fetch dieser Refs, und jaira verarbeitet nur die geaenderten Tickets/Nachrichten. 'Alle paar Sekunden' passt nicht ins Budget (5 s = ~0,6 %).
