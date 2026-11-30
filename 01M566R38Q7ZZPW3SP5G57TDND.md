@@ -4,7 +4,7 @@ title: "In den Einstellungen waehlt man, welche Boards der Teamlead fuer neue Ti
 status: backlog
 ready: true
 creator: berkc
-assignee: BeMuCa
+assignee: Berk
 goal: "Der Mensch schaltet in den Einstellungen Boards fuer den Teamlead an oder aus; der Teamlead ordnet neue Tickets nur aktiven Boards zu, nach Name und Beschreibung."
 context: |-
   Berk am 18.10.: 'Der Teamlead soll entscheiden, welches Board fuer welche Aufgabe genommen wird. Die Boards brauchen eine Beschreibung, die dem Agenten sagt, ob ein Ticket dorthin gehoert. Und der User kann in den Einstellungen auswaehlen, welche Boards fuer den Teamlead aktiv sind. Wir koennen z.B. zwei Boards fuer UI-Tickets haben, dann waehlt man eins davon aus.'
@@ -19,7 +19,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-18T00:31:52Z
-updated-at: 2026-10-18T00:31:52Z
+updated-at: 2026-11-30T02:39:36Z
+updated-by: Berk
 ---
 
 # In den Einstellungen waehlt man, welche Boards der Teamlead fuer neue Tickets nehmen darf
