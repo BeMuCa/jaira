@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T19:56:12Z
+updated-at: 2026-11-30T19:56:25Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -63,7 +63,7 @@ back-count: 1
 - [x] A lane file may declare 'script: <path>' relative to the repository root; the loader refuses an absolute path, a path leaving the repository, and a script on a lane that is not agentic. Parser test covers it.
   proof: core/lane/lane.go parse() Script checks; lane_test.go TestScriptIsParsed, TestScriptRefusesAPathOutsideTheRepository, TestScriptNeedsAnAgenticLane
 - [x] 'receipt: required' on a lane: a forward move out of it is refused (code needs_receipt, field receipt-<lane>) unless the ticket field receipt-<lane> is '<key> <result>' with key = <ticket-id>-<lane>-r<round>; a receipt from an earlier round does not count; any other receipt: value fails the load. Gate test covers it.
-  proof: core/gate/gate.go CheckAdvance receipt block, HasReceipt; core/gate/receipt_test.go TestReceiptRequiredRefusesWithoutAReceipt, TestReceiptForThisRoundPasses, TestEarlierRoundReceiptIsRefused, TestSendBackNeedsNoReceipt
+  proof: core/gate/gate.go CheckAdvance receipt block + parked-from check, HasReceipt, parkedFrom; core/move/move.go parksFrom; core/gate/receipt_test.go TestReceiptRequiredRefusesWithoutAReceipt, TestReceiptForThisRoundPasses, TestEarlierRoundReceiptIsRefused, TestSendBackNeedsNoReceipt, TestParkingDoesNotWalkAroundTheReceipt; internal/cli/receiptlane_test.go TestBlockedIsNoWayAroundTheReceipt
 - [x] 'jaira show <id> --for-lane <lane> --json' carries skill, skill_path (found in the skills directories jaira roles installs into, else listed under missing), script, idempotency_key, receipt_required, receipt and a run line passing JAIRA_IDEMPOTENCY_KEY to the script; when the current key already has a receipt the run line is empty and script_done is true, so the script is not run again. The text output says the same. CLI test covers it.
   proof: internal/cli/flow.go laneRunFor + showForLane payload keys; internal/cli/receiptlane_test.go TestForLaneNamesTheSkillScriptAndKey, TestForLaneOfAPlainLaneHasNoSkillKeys, TestForLaneReportsAMissingSkillAndScript
 - [x] 'jaira receipt <id> <result>' writes receipt-<lane> = '<key> <result>' for the ticket's current lane; it refuses with exit 3 when the lane does not require a receipt and when the current key already has one. CLI test covers it.
