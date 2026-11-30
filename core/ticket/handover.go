@@ -32,8 +32,21 @@ type Handover struct {
 var handoverText = regexp.MustCompile(`(?s)^handover from ([0-9A-Za-z]+): (.*)$`)
 
 // HandoverText is the note text a handover from the ticket from is written as.
+//
+// One line, always: every handover passes through here, and a line break in
+// the text would let it write a second note heading — another sender, another
+// author, another time — or a "## " heading that ends the Progress section.
+// The lines are kept, joined by " / ", rather than refused: an endpoint and
+// its body format on two lines is an ordinary handover, and the worker that
+// sends it should not have to retype it.
 func HandoverText(from, text string) string {
-	return "handover from " + Handle(from) + ": " + strings.TrimSpace(text)
+	var lines []string
+	for _, l := range strings.FieldsFunc(text, func(r rune) bool { return r == '\n' || r == '\r' }) {
+		if l = strings.TrimSpace(l); l != "" {
+			lines = append(lines, l)
+		}
+	}
+	return "handover from " + Handle(from) + ": " + strings.Join(lines, " / ")
 }
 
 // Handovers reads the handovers out of a body, oldest first.
@@ -45,6 +58,23 @@ func Handovers(body string) []Handover {
 			continue
 		}
 		out = append(out, Handover{From: strings.ToUpper(m[1]), By: n.Author, At: n.At, Text: strings.TrimSpace(m[2])})
+	}
+	return out
+}
+
+// FromTickets keeps the handovers whose sender is a ticket this store knows,
+// other than self. Handovers reads note text, and a note can be written by
+// hand: "handover from ABC123: ..." names a sender nobody checked. Every
+// reader that tells a worker or a gate who handed something over goes
+// through here, so a name that is no ticket is never listed as one.
+func (s *Store) FromTickets(hs []Handover, self string) []Handover {
+	var out []Handover
+	for _, h := range hs {
+		t, _, err := s.LoadAnywhere(h.From)
+		if err != nil || t.ID == self {
+			continue
+		}
+		out = append(out, h)
 	}
 	return out
 }

@@ -209,9 +209,10 @@ one the real move would have returned.`,
 				Reload: func() (gate.Env, error) {
 					return envFor(s, t)
 				},
-				ByPerson:    atATerminal(),
-				ClaimOnPull: false,
-				Folder:      logbookFolder(),
+				ByPerson:      atATerminal(),
+				ShowHandovers: true,
+				ClaimOnPull:   false,
+				Folder:        logbookFolder(),
 				Prepare: func(tk *ticket.Ticket) error {
 					_, err := s.StampCommits(tk, env.DeriveCommits)
 					return err
@@ -257,6 +258,9 @@ one the real move would have returned.`,
 				}
 				if res.Filed {
 					out["filed_on_entry"] = true
+				}
+				if len(res.NewHandovers) > 0 {
+					out["new_handovers"] = handoversJSON(res.NewHandovers, time.Time{})
 				}
 				if res.SettleErr != nil {
 					out["trim_error"] = res.SettleErr.Error()
@@ -749,7 +753,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	// Beside mode rather than through input-requires, for the reason mode
 	// is: every lane's worker has to see what another ticket handed it, and
 	// an input key would mean editing every board's lane files.
-	handovers, seen := ticket.Handovers(t.Body), ticket.HandoversSeen(t.Doc())
+	handovers, seen := s.FromTickets(ticket.Handovers(t.Body), t.ID), ticket.HandoversSeen(t.Doc())
 
 	if g.jsonOut {
 		payload := map[string]any{
@@ -785,18 +789,13 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		}
 		// Only when there are any, as worktree_diff below.
 		if len(handovers) > 0 {
-			var list []map[string]any
 			fresh := 0
 			for _, h := range handovers {
-				isNew := h.IsNew(seen)
-				list = append(list, map[string]any{
-					"from": h.From, "by": h.By, "at": ticket.FormatTime(h.At), "text": h.Text, "new": isNew,
-				})
-				if isNew {
+				if h.IsNew(seen) {
 					fresh++
 				}
 			}
-			payload["handovers"] = list
+			payload["handovers"] = handoversJSON(handovers, seen)
 			payload["handovers_new"] = fresh
 		}
 		// Only for a lane that declares max-rounds: a "rounds_left" beside a
@@ -925,6 +924,19 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		}
 	}
 	return nil
+}
+
+// handoversJSON is the shape a handover has in every payload: the lane
+// input's, against the ticket's stamp, and a move's, whose handovers are all
+// new — the zero seen says so.
+func handoversJSON(hs []ticket.Handover, seen time.Time) []map[string]any {
+	var list []map[string]any
+	for _, h := range hs {
+		list = append(list, map[string]any{
+			"from": h.From, "by": h.By, "at": ticket.FormatTime(h.At), "text": h.Text, "new": h.IsNew(seen),
+		})
+	}
+	return list
 }
 
 // guardOutcome refuses a move that would replace an outcome field the lane

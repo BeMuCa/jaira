@@ -26,6 +26,12 @@ type Request struct {
 	To           string
 	Actor        string
 	ActorAliases []string
+	// ShowHandovers says the caller shows Result.NewHandovers to whoever
+	// drives the move. Only then is handovers-seen stamped: a stamp written
+	// where nobody was told would take the "new" mark off a handover the
+	// ticket's worker has not seen. The board's moves leave it off; the
+	// worker's own move then names them.
+	ShowHandovers bool
 	// Interactive marks a human pressing a key — the one thing an agent
 	// cannot claim, and the signal requires-human-exit listens for.
 	Interactive bool
@@ -180,11 +186,13 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		if err := t.Doc().SetScalar(ticket.FieldStatus, req.To); err != nil {
 			return err
 		}
-		hs, err := ticket.StampHandoversSeen(t.Doc(), time.Now())
-		if err != nil {
-			return err
+		if req.ShowHandovers {
+			hs, err := ticket.StampHandoversSeen(t.Doc(), time.Now())
+			if err != nil {
+				return err
+			}
+			fresh = hs
 		}
-		fresh = hs
 		if note := strings.TrimSpace(req.Note); note != "" {
 			if err := ticket.AppendNote(t.Doc(), note, time.Now(), req.Actor); err != nil {
 				return err
@@ -196,7 +204,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		return nil, err
 	}
 
-	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), NewHandovers: fresh}
+	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), NewHandovers: s.FromTickets(fresh, t.ID)}
 	if req.Force && len(vs) > 0 {
 		res.Overrode = vs
 	}

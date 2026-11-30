@@ -73,7 +73,8 @@ func newHandoverCmd() *cobra.Command {
 		Long: `Writes a note on the ticket --to names, saying what the ticket <from> hands
 over to it: an endpoint, a data format, a decision — 'POST /api/import,
 multipart, answer {key}'. --ticket <id> hands over a ticket instead of text,
-or beside it.
+or beside it. A handover is one line: line breaks in the text are joined by
+' / '.
 
 The receiver's 'jaira show <id> --for-lane <lane>' lists every handover under
 handovers, and marks the ones written since the ticket entered its lane as
