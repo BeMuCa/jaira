@@ -1,0 +1,45 @@
+---
+id: 01M8N2JREFGWFDFSN7FR8PSE04
+title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Alle Sessions und Worker schreiben ein Ticket nur an einer Stelle - seinem Ref -, egal aus welchem Worktree; eine Ticket-Datei im Checkout ist nur noch eine Kopie, die jaira beim Commit oder Logbook frisch vom Ref zieht. Kein Checkout zeigt mehr einen veralteten Stand."
+context: |-
+  Was falsch ist: jede Ticket-Datei gibt es pro Worktree einmal plus auf dem Ref. Ein Worker schiebt das Ticket in seinem Worktree weiter, die Datei im Haupt-Checkout bleibt alt. Beispiel 26.11.2026: 3ADC5S stand im Haupt-Checkout auf backlog, war aber laut Ref schon in signoff ('[behind ref: pull it]').
+  Berks Vorschlag (24.11. und 30.11.2026): alle arbeiten auf dem Original-Board (dem Ref) statt auf Kopien; eine Kopie zieht man sich erst ganz am Ende.
+  Was es schon gibt, jeweils nur ein Teil: K6BGB0 (signoff) zeigt den Ref-Stand, wenn die Datei zurueckliegt; 1K3RA8 (human, wartet auf Berks A/B) holt den Ref vor einem Schreibbefehl selbst nach; DPSFGE (backlog) will Ticket-Kopien aus git status heraushalten. Prozessregel bisher: Board-Schreibbefehle nur aus dem Haupt-Checkout.
+  Offen: was 'die Datei reitet mit dem Code' (CLAUDE.md) dann heisst - der Commit nimmt die Datei, die jaira unmittelbar davor vom Ref schreibt; ob 1K3RA8 und DPSFGE darin aufgehen.
+definition-of-done: "Brainstorm: wie Schreiben nur auf den Ref und 'Ticket reitet mit dem Code' zusammengehen, und ob 1K3RA8/DPSFGE darin aufgehen; als Notiz"
+tags:
+  - concurrency
+blocked-by: []
+related:
+  - 01M5MNWJF240306ZVDA41K3RA8
+  - 01M4TRC37SNBER05X090DPSFGE
+  - 01M4TRC0ZE0GNWDWA1XDK6BGB0
+commits: []
+created-at: 2026-11-30T01:54:44Z
+updated-at: 2026-11-30T01:54:44Z
+---
+
+# Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
+
+## Definition of Done
+
+- [ ] Brainstorm: wie Schreiben nur auf den Ref und 'Ticket reitet mit dem Code' zusammengehen, und ob 1K3RA8/DPSFGE darin aufgehen; als Notiz
+- [ ] Ein Worker in einem Worktree bewegt ein Ticket; jaira list und das Board im Haupt-Checkout zeigen den neuen Stand ohne pull
+- [ ] Release-Notiz in core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
