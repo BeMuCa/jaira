@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T02:39:41Z
+updated-at: 2026-11-30T02:39:57Z
 updated-by: Berk
 ---
 
@@ -152,3 +152,4 @@ Offene Fragen an berkc:
 5. Soll recherche auch die eigenen Repos und alten Ideen/Logbuecher durchsuchen, nicht nur das Web?
 6. Lane-Prompts auf Englisch wie die eingebauten, oder Deutsch?
 - **2026-10-30 23:45 · berkc** — Antworten berkc 31.10.2026: Der Board-Typ gefaellt. Vorhandene Lanes wiederverwenden statt neuer gleicher Art: done statt 'abgelegt', HITL (human) statt 'entscheidung' (siehe CNARZN, Duplikate vermeiden). Frage 1: nutzen per Default AN. Frage 5: Recherche auch ueber die eigenen Logbooks und Repos. Frage 6: Lane-Prompts auf Englisch. Frage 4/Kette: Uebergang Idee -> Mini-MVP auf anderen Boards ist CDGJV3.
+- **2026-11-30 02:39 · Berk** — Teamlead 2026-11-30: wird jetzt gebaut. Berk hat am 31.10. zugestimmt (Typ gefaellt; done und human wiederverwenden; nutzen Standard AN; Recherche auch in eigenen Logbooks und Repos; Prompts englisch). Entscheidung Teamlead: der Typ heisst project-idea und die Lane-Ids sind englisch wie alle ausgelieferten (ideas, sharpen, research, value, cut, human, done) - der deutsche Name war nur der Arbeitstitel. Basis: feat/ceymk1 von origin/master plus Merge von origin/feat/Y2C9QN-boards-create (Board-Typen als Ordner core/lane/boardtypes/<typ>/; merge-tree sauber). Offen fuer die Plan-Lane: die eingebaute done-Lane verlangt Commits und Outcome, eine Idee hat keine - loesen ohne eine zweite Lane gleicher Art zu erfinden (CNARZN), sonst Frage in human. Was bei 'go' passiert, ist CDGJV3.
