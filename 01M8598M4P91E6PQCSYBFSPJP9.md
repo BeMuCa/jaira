@@ -26,7 +26,7 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:43:02Z
+updated-at: 2026-11-30T02:43:08Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
@@ -39,6 +39,7 @@ round: 2
 back-from: human
 back-by: person
 back-count: 1
+review-gaps: "none: removed the load refusal and its test (no caller left, no leftover strings - grepped *.go and *.md for the old wording); slices/ticket imports in lane.go still used elsewhere; nothing duplicated"
 ---
 
 # Eine Lane-Datei kann mit agents: N sagen, dass N Agenten die Lane laufen; show --for-lane reicht es weiter
