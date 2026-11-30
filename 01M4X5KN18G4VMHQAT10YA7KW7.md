@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:32:30Z
+updated-at: 2026-11-30T03:33:03Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -156,3 +156,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:32 · Berk** — round 6 (worker-ya7kw7, review fix-now): Store.Senders sets From to the resolved ticket's handle, so a hand-typed note naming the sender by full id or a longer prefix lists under the same name as the command's own. Test: TestSendersMarksButNeverDrops (full id and lower case; the full-id case fails without the line). Every note: limit and the elsewhere ref-sync finding (1K3RA8) left as they are.
 - **2026-11-30 03:32 · Berk** — critique round 7: read only the six-line fix in Store.Senders against the review's fix-now note; closed, no finding. review-summary and review-gaps left as the review wrote them (teamlead: do not touch the review fields); this note and the next are critique's and optimize's record.
 - **2026-11-30 03:32 · Berk** — optimize round 6: nothing to remove in the six-line fix.
+- **2026-11-30 03:33 · Berk** — hunt report: 0 findings | read as diff since afd70e4b8: core/ticket/handover.go (Store.Senders, 6 lines) and its test | ran on scratch board rv/c2 with a binary from 126ac1d3b: hand notes 'handover from <full ULID>:' and 'handover from 54emvr:' both listed and printed by move as from=54EMVR known=true; forged QQQQQQ stays known=false with its own name. Targeted tests Handover|Senders green, vet and gofmt clean
