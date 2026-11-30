@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T23:44:53Z
-updated-at: 2026-11-30T02:39:44Z
+updated-at: 2026-11-30T02:40:47Z
 updated-by: Berk
 ---
 
@@ -40,4 +40,10 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 02:40 · Berk** — Brainstorm (Teamlead, 2026-11-30). Antwort auf Berks Frage vom 31.10.: heute nein - nichts merkt sich, dass nach dem 'go' einer Idee noch Tickets auf anderen Boards entstehen muessen.
+Ausloeser: nicht die terminale Lane. Ein Ticket in done ist fuer jede Liste erledigt, da schaut niemand mehr hin. Stattdessen steht das Ideen-Ticket nach dem 'go' in einer Uebergabe-Lane (Lane-Art aus DEGZ5T, handover-to) und kommt erst nach done, wenn es an Tickets auf den Bau-Boards uebergeben hat. 'Kette offen' = ein Ticket steht in dieser Lane.
+Wer legt die Folgetickets an: der Teamlead, in seinem normalen Durchgang. Er liest ohnehin 'jaira next --per-lane --json' je Board; ein Ticket in der Uebergabe-Lane ist dort Arbeit wie jede andere. Er legt je Plan-Schritt aus der Lane cut ein Ticket an ('jaira create --board <bau-board> --follows <idee>'), schreibt die Uebergabe und zieht die Idee nach done. jaira startet nichts selbst.
+Wie der Teamlead die Kette sieht: ueber follows (gibt es) und spaeter 'jaira boards map' (8469F5). Kein Gedaechtnis im Teamlead noetig - es steht auf dem Board, auch nach einem Sessionwechsel.
+Kosten: eine Lane mehr im Typ project-idea (CEYMK1) und ein Absatz in core/role/builtin/jaira-teamlead/SKILL.md. Kein neues Kommando. Braucht von DEGZ5T, dass handover-to auch 'irgendein anderes Board' sagen kann (dort als Notiz).
+Verworfen: A) ein Hook oder Daemon, der beim Erreichen von done Tickets anlegt - bricht 'kein Runner'. B) 'jaira list --no-followers' als Suchbefehl - ein Befehl mehr, und niemand ruft ihn auf, wenn er nicht weiss, dass er soll. C) nur Skill-Text 'merk dir die Kette' - ueberlebt keinen Sessionwechsel.
+Haengt an: CEYMK1 (Typ), DEGZ5T (Lane-Art Uebergabe), und damit an Berks Freigabe des Schnitts in YTE87T.
