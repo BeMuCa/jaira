@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T20:07:40Z
+updated-at: 2026-11-30T20:07:43Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -48,6 +48,7 @@ review-verdict-gaps: |-
   note: limit: jaira never runs the script; a session that dies between the send and the receipt runs the script again with the same key, and only a provider that honours JAIRA_IDEMPOTENCY_KEY refuses the repeat (README says so)
   note: elsewhere: the output-produces check is still bypassed through blocked (pre-existing, filed as JRQQH4)
   note: elsewhere: the worktree holds uncommitted board regeneration (.jaira/lanes/*.md max-rounds and hunt-verdict, CLAUDE.md, AGENTS.md jaira:version 0.6.1) that has nothing to do with ENCFVZ; it must not ride along in this ticket's commits
+question: "Review accepts ENCFVZ, but the move to signoff is refused over 8 uncommitted board files in the worktree (master's lane files + generated CLAUDE.md/AGENTS.md block): discard them (recommended), merge master, or force?"
 ---
 
 # Neue Lane-Arten: eine Lane, die nur einen Skill startet, und Automations-Lanes (Artefakte, E-Mail, API-Aufrufe, Telegram senden/empfangen, Video-Upload)
