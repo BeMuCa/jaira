@@ -261,7 +261,7 @@ func (s *Store) CheckFresh(t *Ticket) error {
 		// Removing the copy is a plain rm, not 'jaira delete': that also takes
 		// the ticket's ref down, which a filed ticket keeps until it lands.
 		return fmt.Errorf("%s: %w in %s — remove %s by hand; to work on the ticket again, then 'jaira restore %s'",
-			Handle(t.ID), ErrLeftBehind, filepath.Join(filepath.Base(filepath.Dir(filepath.Dir(filed))), filepath.Base(filepath.Dir(filed))), t.Path, filepath.Base(filed))
+			Handle(t.ID), ErrLeftBehind, filepath.Dir(filedPlace(filed)), t.Path, filepath.Base(filed))
 	}
 	c, ok := s.Recorder.(FreshnessChecker)
 	if !ok || t == nil || t.ReadOnly {
@@ -1181,11 +1181,17 @@ func (s *Store) offBoardDuplicates(onBoard []*Ticket) (problems []string, leftov
 		for _, f := range filed[t.ID] {
 			problems = append(problems, fmt.Sprintf(
 				"%s is on the board as %s and also filed away in %s — one of the two has to go, and only you can say which",
-				Handle(t.ID), filepath.Base(t.Path), filepath.Join(filepath.Base(filepath.Dir(filepath.Dir(f))), filepath.Base(filepath.Dir(f)), filepath.Base(f))))
+				Handle(t.ID), filepath.Base(t.Path), filedPlace(f)))
 		}
 	}
 	sort.Strings(problems)
 	return problems, leftovers
+}
+
+// filedPlace names a filed ticket file by its last three path elements —
+// logbook/<folder>/<file> or .jaira/archive/<file> — as the warnings say it.
+func filedPlace(f string) string {
+	return filepath.Join(filepath.Base(filepath.Dir(filepath.Dir(f))), filepath.Base(filepath.Dir(f)), filepath.Base(f))
 }
 
 // filedCopies maps each ticket id filed away here to every file holding it —

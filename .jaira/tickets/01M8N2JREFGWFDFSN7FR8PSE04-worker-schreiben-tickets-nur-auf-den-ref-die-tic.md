@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: in-progress
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:07:21Z
+updated-at: 2026-11-30T21:08:04Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -33,7 +33,7 @@ round: 3
 back-from: human
 back-by: person
 back-count: 1
-review-gaps: "removed: leftBehind re-read the board file's header although List and LoadAnywhere already hold it - it takes the ticket now. left: CRLF normalising beside refsync.hadBefore (other package, other source: ref history vs. file history, so not shared); heldBefore's two git calls (cached); the sync.Map cache grows by one entry per distinct tied pair - tiny."
+review-gaps: "removed: FiledAwayIDs' own directory walk (it reads filedCopies now); the 'where is it filed' path expression written twice (filedPlace). left: CRLF normalising beside refsync.hadBefore (other source); heldBefore's git calls (cached); filedCopies scans the logbook folders once per write in CheckFresh - a few ms, on a write path only."
 test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/link ./internal/tui ./internal/cli ./core/refsync ./core/web all ok (RC=0). DoD 1-3 checked against the tree. Function: scratch repo with worktree - worker move shows in main without pull; filed+merged copy leaves list and show reads the logbook; real main checkout read-only: PWAF22 gone, no warning, git status unchanged. Failure path: unreadable filed copy -> old warning, rc 0. Writes: none, two parallel lists fine."
 hunt-verdict: "change: 3 findings at 39f62867f - blocker: an earlier stamp hides a board copy whose content the filed copy lacks (concurrent note); edge: writes still land on the hidden copy; edge: several copies per id decided from one pairing"
 question: ""
@@ -86,3 +86,4 @@ question: ""
 - **2026-11-30 20:45 · Berk** — report: Store.List blendet Rest-Kopien neben abgelegten Tickets aus, LoadAnywhere zeigt die abgelegte (3 Commits, PWAF22 im Haupt-Checkout read-only geprueft) | human, context unknown | wartet auf Berk: Option 1/2/3 zum Bughunt-Blocker; danach Kanten L2/L3 bauen, Review (fresh), signoff
 - **2026-11-30 21:01 · Berk** — decision (Berk 30.11., via teamlead): "8PSE04: umsetzen!" - gelesen als Option 1 = meine Empfehlung: Stempel entscheidet weiter (aelter = Rest); Schreiben auf eine ausgeblendete Kopie wird verweigert mit Hinweis auf die abgelegte; mehrere Kopien je ID werden einzeln beurteilt; Release-Notiz ohne 'Rest-Datei loeschen'.
 - **2026-11-30 21:07 · Berk** — in-progress Runde 2 (Option 1): (a) Store.CheckFresh verweigert jedes Schreiben auf eine Rest-Kopie (ErrLeftBehind, exit 3, reason left_behind) - sitzt dort, weil Mutate, Archive, Logbook und move alle CheckFresh rufen; Delete nicht, Reject geht ueber Mutate. (b) offBoardDuplicates urteilt je Board-Datei ueber alle abgelegten Kopien (filedCopies); Rest ist, was hinter irgendeiner Ablage liegt, und bekommt keine Warnung. (c) Release-Notiz ohne 'loeschen'. Unterwegs gefunden: der Rat 'jaira delete' waere falsch - delete nimmt auch den Ref weg, den eine abgelegte Datei bis zum Landen braucht; und restore verweigert, solange die Rest-Datei liegt. Darum sagt die Ablehnung: Datei von Hand entfernen, dann 'jaira restore <datei>'. Im Scratch-Repo geprueft: note/move exit 3, Datei unveraendert; rm + restore bringt das Ticket zurueck.
+- **2026-11-30 21:07 · Berk** — critique Runde 3: nichts. Die Sperre sitzt in Store.CheckFresh, der einen Stelle, die Mutate/Archive/Logbook/move schon teilen - kein neuer Pfad je Befehl. Delete bleibt bewusst offen (Aufraeumen), Restore verweigert selbst, solange die Rest-Datei liegt.
