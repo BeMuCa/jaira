@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:17:53Z
+updated-at: 2026-11-30T21:18:58Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -34,8 +34,8 @@ back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "removed: nothing more. left: the milestone loop asks LeftBehind for an error it only tests for nil - one formatted string per filed member, a milestone at a time; not worth a second exported bool."
-test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/link ./internal/tui ./internal/cli ./core/refsync ./core/web all ok (RC=0). DoD 1-3 checked against the tree. Function: scratch repo with worktree - worker move shows in main without pull; filed+merged copy leaves list and show reads the logbook; real main checkout read-only: PWAF22 gone, no warning, git status unchanged. Failure path: unreadable filed copy -> old warning, rc 0. Writes: none, two parallel lists fine."
-hunt-verdict: "change: 3 findings at 39f62867f - blocker: an earlier stamp hides a board copy whose content the filed copy lacks (concurrent note); edge: writes still land on the hidden copy; edge: several copies per id decided from one pairing"
+test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/move ./internal/cli ok (RC=0) at 0313cfed9, earlier round also core/link core/refsync core/web internal/tui ok. DoD 1-3 checked. Function: scratch repo - worker move shows in main without pull; filed+merged copy off list, show reads logbook; note/move on the copy exit 3 left_behind, file unchanged; rm + restore brings it back; unreadable filed copy -> old warning. Real main checkout read-only: PWAF22 gone, no warning. Writes: the change only adds refusals; two parallel lists fine."
+hunt-verdict: "pass: round 3 at 0313cfed9 - 0 change findings; 1 pre-existing (milestone filing gate counts an unreadable member as filed, internal/cli/logbook.go:401) left as a note for a follow-up ticket"
 question: ""
 ---
 
