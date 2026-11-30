@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:23:06Z
+updated-at: 2026-11-30T03:24:03Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -116,3 +116,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:22 · Berk** — bughunt: change: core/ticket/handover.go:62 (oneLine, unicode.Cf) - edge - class: every format character becomes a space, including ones that are part of ordinary text: ZWJ U+200D in emoji sequences, LRM/RLM U+200E/F in right-to-left text, soft hyphen U+00AD; and the write side stores the changed text, so the original is gone from the file; example: 'family <man>ZWJ<woman> ok' is stored and shown as 'family <man> <woman> ok'. Not a blocker: no wrong field, nothing beyond those characters lost. If it matters: map only the bidi controls (U+202A-202E, U+2066-2069) and zero-width space on read, and keep the stored text as given. ran: scratch board rv/c2
 - **2026-11-30 03:22 · Berk** — hunt report: 2 findings (2 change: 1 blocker, 1 edge), notes on YA7KW7 | read as diff since 71f3c2acf: core/ticket/handover.go, core/release/notes/YA7KW7.md, internal/cli/handover_test.go (new tests read), plus the empty check in internal/cli/resume.go that now meets oneLine | verified: hand-written ESC/OSC/BEL/U+202E note now prints clean on move stderr and plain lane input; author cleaned; JSON lane input unchanged in shape. Not checked: jaira show still prints raw notes (pre-existing, round 1 note)
 - **2026-11-30 03:23 · Berk** — bughunt: done at 68c1327e6 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go core/ticket/handover_test.go
+- **2026-11-30 03:24 · Berk** — decision (teamlead 2026-11-30): last round on what handover text may carry. (1) Text that is empty after the cleanup is refused like no text (exit 2), nothing written. (2) I take back my own instruction to replace every Unicode format character: it breaks ordinary text (emoji joiners, right-to-left marks, soft hyphens). The cleanup removes control characters (Cc), the line/paragraph separators and the bidi embedding/override/isolate controls U+202A-U+202E and U+2066-U+2069, and a leading BOM; every other format character stays. Further findings about characters in handover text that lose no data and fake no sender are a known limit, not a return.
