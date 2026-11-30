@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:12:53Z
+updated-at: 2026-11-30T02:12:55Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
@@ -37,6 +37,12 @@ review-gaps: |-
   note: elsewhere: jaira epic rm has the same refusal for a gone ticket (internal/cli/epics.go:202), already filed as QXGY2Q
 test-verdict: "pass: go build ./..., go vet ./internal/cli green; go test -race ./internal/cli -run 'TestRm|Milestone' ok (full suite not run, brief: targeted only); DoD 1-3 verified (test run, release note line 1); binary on a scratch board: rm by handle exit 0 with 'its ticket is missing', rm of a good gone line plus an unknown name exit 3 and nothing written, two parallel rm of two gone lines both land"
 hunt-verdict: "pass: bughunt done at baffe2652, 0 change, 1 pre-existing filed as QXGY2Q (epic rm); hunt run by the worker itself, not a fresh agent"
+review-verdict: "accept: DoD 1-3 met; targeted tests pass; reproduced on a scratch board (rm by handle exit 0 with the missing note, --json missing listed once, typo and second rm exit 3, add of a gone id still exit 3); two rare edges noted, no blocker"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: a gone line whose handle equals an existing ticket's handle - rm <m> <handle> resolves to the existing ticket, finds it not in the milestone and prints 'Nothing to do' (exit 0) while the dead line stays; the full id still removes it. Needs a handle collision, rare; fix would be to try memberNamed when the resolved ticket is not a member
+  note: edge: rm treats ANY resolveRef failure as 'gone' (resolveRef folds every LoadAnywhere error into no_such_ticket, tickets.go:1919-1925) - a ticket file that exists but fails to parse has its line removed with the text 'no file, no ref, not filed', which is then untrue; fix: check errors.Is(err, ticket.ErrNotFound) from s.LoadAnywhere before taking the gone path
+  note: elsewhere: jaira epic rm has the same refusal for a gone ticket (internal/cli/epics.go:202), already filed as QXGY2Q
 ---
 
 # jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt
