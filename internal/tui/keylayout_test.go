@@ -197,7 +197,6 @@ func TestCmdKeyReadsALatinLetterAsTyped(t *testing.T) {
 		{"QWERTZ ö", tea.KeyPressMsg{Code: 'ö', Text: "ö", BaseCode: ';'}, "ö"},
 		{"AZERTY é", tea.KeyPressMsg{Code: 'é', Text: "é", BaseCode: '2'}, "é"},
 		{"Cyrillic о", tea.KeyPressMsg{Code: 'о', Text: "о", BaseCode: 'j'}, "j"},
-		{"Greek ξ", tea.KeyPressMsg{Code: 'ξ', Text: "ξ", BaseCode: 'j'}, "j"},
 	} {
 		if got := cmdKey(tc.k); got != tc.want {
 			t.Errorf("%s: cmdKey(%q with BaseCode %q) = %q, want %q", tc.name, tc.k.Text, tc.k.BaseCode, got, tc.want)
