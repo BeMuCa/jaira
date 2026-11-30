@@ -19,7 +19,7 @@ related:
   - 01M4X5JKRN4AV3KX56SES0EG0M
 commits: []
 created-at: 2026-10-14T12:18:51Z
-updated-at: 2026-11-30T04:00:13Z
+updated-at: 2026-11-30T11:45:10Z
 updated-by: Berk
 claimed-by: teamlead-lane-graph
 claimed-at: 2026-11-23T22:45:37Z
@@ -92,3 +92,4 @@ Was dagegen spricht: fuenf neue Lane-Schluessel und zwei Kommandos sind viel fue
 
 Nicht geprueft: wie sich zwei Sessions vertragen, die fast gleichzeitig auf dieselbe Ticket-Datei schreiben (Uebergabe auf dem Sender- oder dem Empfaenger-Ticket ablegen) - das klaert die Plan-Lane von YA7KW7 am Code.
 - **2026-11-30 04:00 · Berk** — Teamlead 2026-11-30, Nachtrag nach dem Bau von YA7KW7: Der Reviewer hat mit einem Bare-Remote und zwei Klonen ausgefuehrt, dass ein 'jaira move' aus Klon 2 einen Ref pusht, der eine zuvor aus Klon 1 gepushte Notiz desselben Tickets verliert. Das gab es vor YA7KW7 (verwandt: 1K3RA8, Schreibbefehl holt den Ref selbst nach). Es trifft den ganzen Schnitt hier, weil jede Uebergabe auf das Ticket des Empfaengers schreibt - also zwei Sessions auf einer Datei. Bevor Join- und Diskussions-Lanes gebaut werden, sollte 1K3RA8 gemergt sein oder dieser Fall dort ausdruecklich geprueft werden.
+- **2026-11-30 11:45 · Berk** — Berk 30.11.: Kind-Tickets sind der Weg. Die Abhaengigkeit wird beim Anlegen festgelegt: Ticket A bekommt mit, dass es auf Ticket B wartet (z.B. blocked-by/depends-on B), und die Join-Lane laesst A erst weiter, wenn B die geforderte Lane erreicht hat. Pruefen, ob das vorhandene blocked-by dafuer reicht, statt ein neues Feld zu bauen.
