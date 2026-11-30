@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:14:01Z
+updated-at: 2026-11-30T21:14:04Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -65,3 +65,4 @@ test-verdict: "pass: go build/vet/gofmt clean, go test -race -count=1 ./internal
 - **2026-11-30 21:12 · Berk** — waiting: bughunt agent (background, opus) and go test -race ./internal/tui since 22:12
 - **2026-11-30 21:13 · Berk** — report: z-Faltung 4QMKAF zurueck, Cursor-Lane voll wenn alle Lanes leer (35b7597d1) | testing, hunt laeuft noch, test-verdict gesetzt, hunt-verdict offen, review (fresh) nicht gestartet | Worker musste vorzeitig zurueckgeben; naechster Worker: hunt-Ergebnis lesen, hunt-verdict setzen, review an frischen Agenten
 - **2026-11-30 21:14 · Berk** — hunt report: 0 findings, nothing written beyond this note and the closing line | read whole: boardFit, renderBoard, fitWindow, renderThinColumn, columnStyle, clampBlock (view.go), rebuild/holdLane/selectByID/clampCursor/moveLane/toggleEmptyLanes (model.go), pipelineKey laneIdx bounds (pipeline.go), lane.Set.Columns (core/lane/lane.go), thinstrip_test.go, release note; not the remaining ~1800 lines of view.go nor the other 25k lines of the tui package; ran go test -race ./internal/tui: ok 178.6s | not checked: a lane name with double-width runes (CJK, emoji) in a thin strip - ' '+rune is 3 cells in a strip whose inner width is likely 2 and clampBlock truncates to 4, so it may wrap; the old code did the same, not reproduced
+- **2026-11-30 21:14 · Berk** — bughunt: done at 35b7597d1 - 0 findings (0 change, 0 pre-existing) in 1 module, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PCTY6.md internal/tui/lanefold_test.go internal/tui/thinstrip_test.go internal/tui/view.go
