@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-11-30T23:17:25Z
+updated-at: 2026-11-30T23:17:27Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-30T23:16:44Z
@@ -48,7 +48,7 @@ claimed-at: 2026-11-30T23:16:44Z
 ## Options
 
 - [x] brainstorm
-- [ ] planning
+- [x] planning
 
 ## Plan
 
