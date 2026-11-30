@@ -65,6 +65,72 @@ rather than adjectives, no jargon and no preamble.`,
 	}
 }
 
+func newHandoverCmd() *cobra.Command {
+	var to, about string
+	cmd := &cobra.Command{
+		Use:   "handover <from> --to <id> [<text>...] [--ticket <id>]",
+		Short: "Tell the worker of another ticket what it needs from yours",
+		Long: `Writes a note on the ticket --to names, saying what the ticket <from> hands
+over to it: an endpoint, a data format, a decision — 'POST /api/import,
+multipart, answer {key}'. --ticket <id> hands over a ticket instead of text,
+or beside it.
+
+The receiver's 'jaira show <id> --for-lane <lane>' lists every handover under
+handovers, and marks the ones written since the ticket entered its lane as
+new. A handover that arrives while a lane is being worked is named again by
+the move out of that lane, so a changed one is seen before the work goes on.
+To change what you handed over, hand it over again: the newest from a ticket
+is the one that holds, and the earlier ones stay as its history.`,
+		Args: minArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			if strings.TrimSpace(to) == "" {
+				return fail(ExitUsage, "usage", "--to names the ticket the handover is for")
+			}
+			from, _, err := s.LoadAnywhere(args[0])
+			if err != nil {
+				return err
+			}
+			text := strings.TrimSpace(strings.Join(args[1:], " "))
+			if about != "" {
+				other, _, err := s.LoadAnywhere(about)
+				if err != nil {
+					return err
+				}
+				text = strings.TrimSpace(fmt.Sprintf("ticket %s — %s\n%s", ticket.Handle(other.ID), other.Title, text))
+			}
+			if text == "" {
+				return fail(ExitUsage, "usage", "a handover with no text and no --ticket hands over nothing")
+			}
+			who := identity()
+			t, err := s.Mutate(to, func(t *ticket.Ticket) error {
+				if t.ID == from.ID {
+					return fail(ExitUsage, "usage", "%s cannot hand over to itself", ticket.Handle(t.ID))
+				}
+				return ticket.AppendNote(t.Doc(), ticket.HandoverText(from.ID, text), time.Now(), who)
+			})
+			if err != nil {
+				return err
+			}
+			if g.jsonOut {
+				env, err := envFor(s, t)
+				if err != nil {
+					return err
+				}
+				return emit(cmd.OutOrStdout(), ticketJSON(t, env.Lanes))
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Handed over from %s to %s.\n", ticket.Handle(from.ID), ticket.Handle(t.ID))
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&to, "to", "", "the ticket the handover is for")
+	cmd.Flags().StringVar(&about, "ticket", "", "hand over this ticket, instead of text or beside it")
+	return cmd
+}
+
 func newResumeCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "resume",

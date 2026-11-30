@@ -1037,6 +1037,7 @@ jaira epic ls              the features this board is built of, done X of Y; --u
 jaira epic <cmd>           create, add, rm, show — an epic lives on its own ref, not in a file
 jaira dod <id> <n>         mark a checklist item --doing / --done / --todo / --superseded
 jaira note <id> <text>     record what you worked out, so a later session can pick it up
+jaira handover <from> --to <id> <text>   tell a linked ticket's worker what it needs (--ticket <id> hands over a ticket)
 jaira validate             check every ticket on the board for damage
 jaira logbook <id>         file a finished ticket under today, commits stamped
 jaira logbook <milestone>  file a milestone once every ticket in it is finished

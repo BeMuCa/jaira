@@ -1,0 +1,145 @@
+package cli
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// handoverPayload is the part of a --for-lane payload this file reads.
+type handoverPayload struct {
+	Handovers []struct {
+		From, By, At, Text string
+		New                bool
+	}
+	HandoversNew int `json:"handovers_new"`
+}
+
+func forLaneHandovers(t *testing.T, dir, h string) handoverPayload {
+	t.Helper()
+	out, err := runCLI(t, dir, "show", h, "--for-lane", "in-progress", "--json")
+	if err != nil {
+		t.Fatalf("show --for-lane: %v\n%s", err, out)
+	}
+	var p handoverPayload
+	if err := json.Unmarshal([]byte(out), &p); err != nil {
+		t.Fatalf("payload: %v\n%s", err, out)
+	}
+	return p
+}
+
+// A handover is a note on the receiver; its lane input lists it, marks what
+// came after the ticket's last move as new, and the move out of the lane
+// names what came in while it was worked — DoD 2 and 3 of YA7KW7.
+func TestHandoverReachesTheReceiversLaneAndAChangeIsSeen(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	dir := t.TempDir()
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	backend, err := s.Create(map[string]string{
+		ticket.FieldID:    ticket.NewID(time.Date(2026, 9, 5, 8, 0, 0, 0, time.UTC)),
+		ticket.FieldTitle: "backend: import endpoint", ticket.FieldStatus: "backlog",
+	}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The receiver already holds a handover written by hand weeks ago, in the
+	// shape the command writes: it counts as one.
+	old := "## Progress\n\n- **2026-09-01 10:00 · alex** — handover from " + ticket.Handle(backend.ID) + ": GET /api/old\n"
+	ui, err := s.Create(map[string]string{
+		ticket.FieldID:    ticket.NewID(time.Date(2026, 9, 5, 8, 1, 0, 0, time.UTC)),
+		ticket.FieldTitle: "ui: import button", ticket.FieldStatus: "backlog",
+		ticket.FieldGoal: "g", ticket.FieldContext: "c", ticket.FieldDoD: "d", ticket.FieldAssignee: "berk",
+	}, nil, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, u := ticket.Handle(backend.ID), ticket.Handle(ui.ID)
+
+	// Never moved since: everything it carries is new.
+	p := forLaneHandovers(t, dir, u)
+	if len(p.Handovers) != 1 || !p.Handovers[0].New || p.Handovers[0].From != b || p.HandoversNew != 1 {
+		t.Fatalf("hand-written handover not read as one, or not new: %+v", p)
+	}
+
+	// Entering a lane marks what was there as seen.
+	if out, err := runCLI(t, dir, "move", u, "--to", "todo"); err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	if p := forLaneHandovers(t, dir, u); p.HandoversNew != 0 || p.Handovers[0].New {
+		t.Fatalf("a handover from before the move is still new: %+v", p)
+	}
+
+	// The touch point changes while the receiver works its lane.
+	out, err := runCLI(t, dir, "handover", b, "--to", u, "POST /api/import, multipart, Antwort {key}")
+	if err != nil {
+		t.Fatalf("handover: %v\n%s", err, out)
+	}
+	p = forLaneHandovers(t, dir, u)
+	if len(p.Handovers) != 2 || p.HandoversNew != 1 || p.Handovers[0].New || !p.Handovers[1].New ||
+		p.Handovers[1].Text != "POST /api/import, multipart, Antwort {key}" || p.Handovers[1].By != "berk" {
+		t.Fatalf("the changed touch point is not the one new handover: %+v", p)
+	}
+	text, err := runCLI(t, dir, "show", u, "--for-lane", "in-progress")
+	if err != nil || !strings.Contains(text, "## Handovers") || !strings.Contains(text, "(new since this lane started): POST /api/import") {
+		t.Fatalf("plain lane input does not mark the new handover: %v\n%s", err, text)
+	}
+
+	// The move out of the lane names it before the next lane builds on it,
+	// and only it.
+	out, err = runCLI(t, dir, "move", u, "--to", "backlog")
+	if err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "new handover from "+b) || !strings.Contains(out, "POST /api/import") || strings.Contains(out, "GET /api/old") {
+		t.Fatalf("the move does not name exactly the new handover:\n%s", out)
+	}
+
+	// A later gate's question, "how often did X hand over to Y", is a count
+	// on Y.
+	got, err := s.Load(ui.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(ticket.Handovers(got.Body)); n != 2 {
+		t.Fatalf("%d handovers on the receiver, want 2", n)
+	}
+
+	// The sender is untouched, and a ticket without handovers gets no stamp.
+	if got, err := s.Load(backend.ID); err != nil || got.Doc().Has(ticket.FieldHandoversSeen) {
+		t.Fatalf("the sender got a handovers-seen stamp (err %v)", err)
+	}
+}
+
+func TestHandoverRefusesWhatHandsOverNothing(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	dir, id := dodTestStore(t)
+	h := ticket.Handle(id)
+	for name, c := range map[string]struct {
+		args []string
+		code int
+	}{
+		"to itself":        {[]string{"handover", h, "--to", h, "x"}, ExitUsage},
+		"no text":          {[]string{"handover", h, "--to", h}, ExitUsage},
+		"no --to":          {[]string{"handover", h, "x"}, ExitUsage},
+		"unknown sender":   {[]string{"handover", "ZZZZZZ", "--to", h, "x"}, ExitNotFound},
+		"unknown target":   {[]string{"handover", h, "--to", "ZZZZZZ", "x"}, ExitNotFound},
+		"unknown --ticket": {[]string{"handover", h, "--to", h, "--ticket", "ZZZZZZ"}, ExitNotFound},
+	} {
+		out, err := runCLI(t, dir, c.args...)
+		if code, _ := classify(err); err == nil || code != c.code {
+			t.Errorf("%s: exit %d (%v), want %d\n%s", name, code, err, c.code, out)
+		}
+	}
+	if got, err := runCLI(t, dir, "show", h); err != nil || strings.Contains(got, "handover from") {
+		t.Fatalf("a refused handover wrote something: %v\n%s", err, got)
+	}
+}

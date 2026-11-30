@@ -83,6 +83,10 @@ type Result struct {
 	// there is nothing to warn about. The move lands regardless — the caller
 	// says it out loud. See untickedDoD.
 	DoDUnticked int
+	// NewHandovers are the handovers written since the ticket last moved —
+	// since it entered the lane it just left. The caller says them out loud:
+	// one that came in mid-lane was never in that lane's input.
+	NewHandovers []ticket.Handover
 }
 
 // Moved, when set, is called after every move that wrote: the CLI's, the
@@ -150,6 +154,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 	}
 
 	from := t.Status
+	var fresh []ticket.Handover
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
 		if len(derived) > 0 {
 			merged := ticket.MergeCommits(derived, t.Commits)
@@ -175,6 +180,11 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		if err := t.Doc().SetScalar(ticket.FieldStatus, req.To); err != nil {
 			return err
 		}
+		hs, err := ticket.StampHandoversSeen(t.Doc(), time.Now())
+		if err != nil {
+			return err
+		}
+		fresh = hs
 		if note := strings.TrimSpace(req.Note); note != "" {
 			if err := ticket.AppendNote(t.Doc(), note, time.Now(), req.Actor); err != nil {
 				return err
@@ -186,7 +196,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		return nil, err
 	}
 
-	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To)}
+	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), NewHandovers: fresh}
 	if req.Force && len(vs) > 0 {
 		res.Overrode = vs
 	}

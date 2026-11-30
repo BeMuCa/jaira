@@ -1,0 +1,69 @@
+---
+id: 01M4X5KN18G4VMHQAT10YA7KW7
+title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
+status: critique
+ready: true
+creator: BeMuCa
+assignee: Berk
+goal: "Betrifft eine Bitte zwei Boards, teilt der Teamlead sie in ein Ticket pro Board, verlinkt sie, legt den Beruehrungspunkt fest (z.B. den API-Endpunkt), und ein Agent kann dem anderen mitteilen, was der braucht"
+context: |-
+  Was heute fehlt: Ein Ticket lebt auf einem Board. Arbeit, die Frontend und Backend zugleich betrifft, ist ein Ticket oder zwei lose Tickets ohne vereinbarte Schnittstelle.
+  Berks Beispiel vom 14.10.: 'im Frontend soll noch ein Import-Button rein, der eine Datei annimmt und dann in einem S3-Bucket lagert'. Der Teamlead teilt das in 2 Tickets mit festem Kontaktpunkt, wo sich die beiden beruehren. Eines laeuft im ui-Board, eines im backend-Board, beide sind verlinkt.
+  Dazu: 'es besteht die Moeglichkeit, dass ein Agent Informationen an den anderen uebertraegt, wie z.B. backend sagt dem frontend-Agenten den API-Endpunkt, den er fuer den Button bereitstellt.'
+  Heute gibt es schon Links zwischen Tickets (related, follows, blocked-by) und Notizen. Es gibt aber keinen festen Beruehrungspunkt und keinen Weg, wie ein Worker einem anderen etwas uebergibt.
+  Verwandt: F914QH (Epics: eine Funktion sammelt ihre Tickets), S0EG0M (mehrere Boards), der Teamlead-Routing-Ticket.
+definition-of-done: "Der Teamlead legt fuer eine Bitte ueber zwei Boards zwei Tickets an, verlinkt sie und schreibt den Beruehrungspunkt (z.B. Endpunkt, Datenformat) auf beide"
+tags: []
+blocked-by: []
+related:
+  - 01M4X5JKRN4AV3KX56SES0EG0M
+  - 01M4WS20HSNGR8XKP3RCF914QH
+commits: []
+created-at: 2026-10-14T12:18:47Z
+updated-at: 2026-11-30T02:51:33Z
+updated-by: Berk
+claimed-by: worker-ya7kw7
+claimed-at: 2026-11-30T02:41:57Z
+outcome-what: "New 'jaira handover <from> --to <id> [text] [--ticket <id>]' writes a note 'handover from <HANDLE>: <text>' on the receiving ticket. 'show --for-lane' lists them under handovers (from, by, at, text, new) with handovers_new; jaira move stamps handovers-seen on a ticket that has handovers and prints on stderr the ones that came since its last move. Teamlead skill: split a two-board request into two linked tickets with the touch point on both; worker skill: read handovers."
+outcome-why: "A worker on one board had no way to tell the worker of a linked ticket on another board what it needs (endpoint, format), and show --for-lane carried nothing from linked tickets. Stored on the receiver so its lane input reads only its own ticket and a later join/handover gate can count handovers from X on Y."
+outcome-resolves: "DoD 1-4. Checked: concurrency - a handover is one Mutate under the per-ticket lock, same as a note; a receiver whose file lags the ref is refused on its next write and sees the handover after pull. Error paths - refusals before any write (self, no text, no --to, unknown ids; tested). Unusual input - multi-line text kept (regex (?s)), hand-written notes in the same shape count, a doc-less ticket reads no stamp. Permissions - none beyond writing a ticket, as note does. Not covered: without a usable remote handovers travel between worktrees only through git, like any note."
+---
+
+# Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
+
+## Definition of Done
+
+- [x] Der Teamlead legt fuer eine Bitte ueber zwei Boards zwei Tickets an, verlinkt sie und schreibt den Beruehrungspunkt (z.B. Endpunkt, Datenformat) auf beide
+  proof: core/role/builtin/jaira-teamlead/SKILL.md:180 (two boards -> two tickets, --related, touch point note on both, handover)
+- [x] Ein Worker kann dem verlinkten Ticket eine Uebergabe schreiben (z.B. 'POST /api/import, multipart, Antwort {key}'), die der andere Worker beim naechsten Lane-Input sieht; Test
+  proof: internal/cli/resume.go:68 newHandoverCmd; internal/cli/flow.go:796 handovers in --for-lane; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
+- [x] Aendert sich der Beruehrungspunkt, sieht der andere Worker das, bevor er weiterarbeitet; Test
+  proof: core/move/move.go:183 StampHandoversSeen + flow.go move stderr 'new handover from'; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
+- [x] Edges: handover refuses the same ticket on both ends, no text, and an unknown id; a hand-written note in the same shape ('handover from <HANDLE>: ...') counts as a handover; Test
+  proof: test TestHandoverRefusesWhatHandsOverNothing; hand-written note case in TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] core/ticket: Handover type, HandoverText(from,text) and Handovers(body) reading notes that start 'handover from <HANDLE>: '; NewHandovers(t) = those at or after handovers-seen (minute precision, absent = all new)
+- [x] internal/cli: 'jaira handover <from> --to <to> [text] [--ticket <id>]' writes one note on the receiver via AppendNote; refuses from==to, empty text, unknown ids
+- [x] show --for-lane: 'handovers' key (from, by, at, text, new) and 'handovers_new' count beside mode, only when there are any; plain text gets a '## Handovers' section with new ones marked
+- [x] core/move: a move of a ticket that has handovers stamps handovers-seen (minute) and returns the ones new since the last stamp; move prints them on stderr
+- [x] tests in internal/cli: handover visible in for-lane; second handover after a move is flagged new and printed by the move; refusals
+- [x] DoD 1: paragraph in core/role/builtin/jaira-teamlead/SKILL.md (split over two boards, link, touch point on both, handover); one line in jaira-worker SKILL.md
+- [x] docs: README Commands line, docs/COMMANDS.md row, core/release/notes/YA7KW7.md
+
+## Progress
+- **2026-11-30 02:40 · Berk** — Teamlead 2026-11-30: wird jetzt gebaut, Basis origin/master. Es ist der Baustein fuer alles in YTE87T (Notiz 'Brainstorm 2' dort): Uebergabe-, Join- und Diskussions-Lanes bauen spaeter auf dieser Uebergabe auf - also so schneiden, dass ein Gate spaeter fragen kann 'hat Ticket X an Ticket Y uebergeben, wie oft'. Geprueft am 30.11. (0.6.1, Wegwerf-Board): blocked-by greift ueber Boards; 'show --for-lane' reicht nichts von verlinkten Tickets. Vorschlag: 'jaira handover <von> --to <an> "<text>"' (oder --ticket <id>), Text statt Datei (Dateien: FCMP17); Empfaenger sieht es in 'show --for-lane' unter handovers und bekommt einen Hinweis, wenn seit seinem letzten Lane-Start etwas neu oder geaendert ist (DoD 3). DoD 1 ist Skill-Text in core/role/builtin/jaira-teamlead/SKILL.md. Offen fuer die Plan-Lane: Ablage auf dem Sender- oder dem Empfaenger-Ticket (zwei Sessions schreiben sonst dieselbe Datei; Worktree-Dateien haengen ihren Refs nach).
+- **2026-11-30 02:46 · Berk** — plan (worker-ya7kw7): Entscheidungen, selbst getroffen, Person kann widersprechen.
+1) Ablage auf dem EMPFAENGER-Ticket: der Empfaenger liest nur sein eigenes Ticket (show liest den Ref-Stand via Newest), ein spaeteres Join-Gate zaehlt lokal, und 'hat X an Y uebergeben, wie oft' = Handovers(Y) gefiltert nach from=X. Zwei Schreiber auf einer Datei ist derselbe Fall wie eine Teamlead-Notiz auf einem Worker-Ticket: Mutate-Lock plus Ref-Frische (ErrStale zwingt den Empfaenger vor seinem naechsten Schreiben zum pull - genau dann sieht er die Uebergabe).
+2) Eine Uebergabe IST eine Notiz (AppendNote) mit Text 'handover from <HANDLE>: <text>'. Kein neuer Body-Abschnitt, steht in jaira show sichtbar, handgeschrieben in derselben Form zaehlt sie auch.
+3) 'seit dem letzten Lane-Start' gibt es im Code nicht (kein Zeitstempel fuer Lane-Eintritt). Neues Feld handovers-seen, nur auf Tickets mit Uebergaben, von jaira move gestempelt (Minute); was danach kam ist neu. Der Move selbst nennt auf stderr, was seit Eintritt in die Lane neu kam - so sieht der Worker eine Aenderung mitten in der Lane, bevor er weitergeht (DoD 3).
+4) --ticket <id> wie vom Teamlead vorgeschlagen: schreibt 'ticket <HANDLE> - <Titel>' als Text.
+Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, keine Lane-Arten. Ohne nutzbaren Remote reisen Uebergaben zwischen Worktrees nur ueber git, wie jede Notiz.

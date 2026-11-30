@@ -1,0 +1,4 @@
+- Tell the worker of a linked ticket what it needs from yours with `jaira handover <from> --to <id> "<text>"` (or `--ticket <id>`); it lands as a note on the receiving ticket.
+- Read `handovers` in `jaira show <id> --for-lane <lane>`: every handover to the ticket, with the ones written since it entered its lane marked `new` and counted in `handovers_new`.
+- Read the `new handover from ...` lines `jaira move` prints on stderr: a handover that came in while the lane was worked, which the lane's input never showed.
+- Expect a `handovers-seen` field on tickets that received a handover; `jaira move` stamps it, and handovers after it count as new.

@@ -161,7 +161,9 @@ Then, until you stop:
    and `context`. Do what the prompt says, produce exactly those outputs, then
    `jaira move <id> --to <next_lane>` (or back, where the lane found the work
    wanting). Every lane's prompt applies to you as written — the critique lane
-   is not lighter because you wrote the code.
+   is not lighter because you wrote the code. `handovers` in the payload is
+   what a linked ticket told yours; one marked `new`, or named by a move, may
+   change what you build — read it before you go on.
 3. **Does the board's testing lane owe no `hunt-verdict`, did the ticket
    change code, and is `next_lane` fresh or a lane a person owns?** Run the
    bug hunt first — see "The bug hunt" below. Where testing owes it, the hunt

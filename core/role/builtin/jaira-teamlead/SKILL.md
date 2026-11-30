@@ -177,6 +177,20 @@ A ticket already on the wrong board moves across with `jaira set <id>
 board=<name>`. The dispatcher you start on it needs nothing more from you: it
 reads the board off the ticket.
 
+**A request that two boards fit is two tickets, not a guess.** "An import
+button in the frontend that stores the file in S3" is one ticket on the ui
+board and one on the backend board:
+
+1. Create one on each board, the second with `--related <first>`.
+2. Settle the touch point — where the two meet: an endpoint, a data format,
+   a file name — and write it on both, the same words in each, with
+   `jaira note <id> "touch point: POST /api/import, multipart, answer {key}"`.
+3. Tell both workers that what one has to tell the other goes over
+   `jaira handover <own id> --to <other id> "<text>"`. The receiver sees it in
+   its lane input under `handovers`, new ones marked, and a move names one
+   that came in mid-lane. A changed touch point is a new handover, never an
+   edited note.
+
 ## Delegate the loop, never run it
 
 One dispatcher per ticket. Hand it the id and nothing else — the dispatcher

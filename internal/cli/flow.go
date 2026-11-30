@@ -241,6 +241,13 @@ one the real move would have returned.`,
 						"Tick each with 'jaira dod %s <n> --done --proof \"<file:line or test>\"'.\n",
 					res.DoDUnticked, ticket.Handle(t.ID))
 			}
+			// On stderr for the same reason: a handover that came in while the
+			// lane was worked was never in its input, and this is the last
+			// moment before the next lane builds on what it replaced.
+			for _, h := range res.NewHandovers {
+				fmt.Fprintf(cmd.ErrOrStderr(), "new handover from %s (%s, %s): %s\n",
+					h.From, h.By, h.At.Format("2006-01-02 15:04"), h.Text)
+			}
 
 			if g.jsonOut {
 				out := map[string]any{
@@ -771,6 +778,24 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			"missing":        missing,
 			"complete":       len(missing) == 0,
 		}
+		// Beside mode rather than through input-requires, for the reason
+		// mode is: every lane's worker has to see what another ticket handed
+		// it, and an input key would mean editing every board's lane files.
+		// Only when there are any, as worktree_diff below.
+		if hs, seen := ticket.Handovers(t.Body), ticket.HandoversSeen(t.Doc()); len(hs) > 0 {
+			var list []map[string]any
+			fresh := 0
+			for _, h := range hs {
+				list = append(list, map[string]any{
+					"from": h.From, "by": h.By, "at": ticket.FormatTime(h.At), "text": h.Text, "new": h.IsNew(seen),
+				})
+				if h.IsNew(seen) {
+					fresh++
+				}
+			}
+			payload["handovers"] = list
+			payload["handovers_new"] = fresh
+		}
 		// Only for a lane that declares max-rounds: a "rounds_left" beside a
 		// lane with no limit would read as a limit of zero.
 		if left, limited := l.RoundsLeft(t); limited {
@@ -843,6 +868,17 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		fmt.Fprintf(w, "%s\n\n", l.Prompt)
 	}
 	fmt.Fprintf(w, "## Ticket %s — %s\n\n", ticket.Handle(t.ID), t.Title)
+	if hs, seen := ticket.Handovers(t.Body), ticket.HandoversSeen(t.Doc()); len(hs) > 0 {
+		fmt.Fprintf(w, "## Handovers\n\n")
+		for _, h := range hs {
+			mark := ""
+			if h.IsNew(seen) {
+				mark = " (new since this lane started)"
+			}
+			fmt.Fprintf(w, "- from %s (%s, %s)%s: %s\n", h.From, h.By, h.At.Format("2006-01-02 15:04"), mark, h.Text)
+		}
+		fmt.Fprintln(w)
+	}
 	for _, want := range l.InputRequires {
 		if v, ok := fields[want]; ok {
 			fmt.Fprintf(w, "**%s**\n%s\n\n", want, v)

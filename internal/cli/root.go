@@ -247,6 +247,7 @@ Exit codes:
 		newRejectCmd(),
 		newLogbookCmd(),
 		newNoteCmd(),
+		newHandoverCmd(),
 		newResumeCmd(),
 		newMoveCmd(),
 		newNextCmd(),
