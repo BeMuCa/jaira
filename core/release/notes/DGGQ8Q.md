@@ -1,0 +1,1 @@
+- On a German, French or other Latin keyboard in a terminal that speaks the Kitty keyboard protocol, press the key labelled with the command letter: z now draws empty lanes thin and y now confirms, where before the board read the US key position and swapped z with y (and a with q on AZERTY).
