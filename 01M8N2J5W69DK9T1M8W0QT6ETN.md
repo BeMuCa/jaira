@@ -19,10 +19,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:32:24Z
+updated-at: 2026-11-30T02:33:54Z
 updated-by: Berk
 claimed-by: worker-qt6etn
-claimed-at: 2026-11-30T02:03:16Z
+claimed-at: 2026-11-30T02:33:54Z
 outcome-what: "milestone rm: a name that is no ticket is matched against the milestone's own lines (full id or handle, any case, via memberNamed) and that line is removed; the output adds '(its ticket is missing ...)', --json adds 'missing'. A name that matches no single line is still refused, exit 3, with rm wording. add unchanged. Help text and release note."
 outcome-why: "editMembers resolved every argument through resolveRef, which refuses an id with no ticket - right for add, wrong for rm, which left a milestone line to a deleted ticket removable only by hand."
 outcome-resolves: "rm <m> <id of a missing ticket> takes the line out, exits 0 and says the ticket was missing (TestRmTakesOutALineWhoseTicketIsGone; binary on a scratch board). Checked: concurrency - all matching happens inside milestone.Edit under its lock and touched/missing reset per call; error paths - a refused name aborts before the write (Edit returns before saving); input - handle in lower case, ambiguous handle refused; permissions n/a."
