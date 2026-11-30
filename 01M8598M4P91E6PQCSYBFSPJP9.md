@@ -26,7 +26,7 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:54:59Z
+updated-at: 2026-11-30T02:55:01Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
@@ -51,6 +51,15 @@ review-verdict-gaps: |-
   note: limit: jaira cannot tell whether a lane changes code, so the agent decides from the lane prompt which of the two rules applies - Berk's decision of 30.11., stated in every place agents is shown
   note: limit: shipped.sha256 also records the skill hashes of the unreleased intermediate commit 71f812811 - append-only and harmless, no build shipped them
   note: elsewhere: a lane file the loader refuses (e.g. agents: 0) makes jaira lanes show <lane> say only 'no lane ... is installed' without the reason (lane loading in internal/cli/tickets.go lanes show, pre-existing for every bad key) - new ticket
+review-check: |-
+  1. cd /home/berk/git/.worktrees/jAIra-fspjp9 && go build -o /tmp/jf ./cmd/jaira
+  2. mkdir /tmp/fs && cd /tmp/fs && git init && git commit --allow-empty -m init && /tmp/jf init
+  3. cp /home/berk/git/.worktrees/jAIra-fspjp9/core/lane/builtin/*in-progress*.md .jaira/lanes/in-progress.md and add a line agents: 3 to its frontmatter
+  4. /tmp/jf lanes show in-progress - you see a line 'Agents:      3 - one after another on a lane that changes code, each on the previous one's result; in parallel on a lane that only reads, findings united into one result'
+  5. /tmp/jf create t --goal g --context c --dod d ; /tmp/jf show <handle> --for-lane in-progress - the header has 'agents: 3 - if this lane changes code, run them one after another (1, then 2, then 3) ...; if it only reads, run them in parallel ...'; with --json you see "agents": 3
+  6. Change the line to agents: 0 and run /tmp/jf show <handle> --for-lane in-progress - a warning names the file and 'agents must be a whole number from 1 to 9'
+  7. Read the section 'A lane with several agents' in core/role/builtin/jaira-role-lane/SKILL.md and 'A lane that runs several agents' in core/role/builtin/jaira-worker/SKILL.md - both say one after another for code-changing lanes, parallel plus one united verdict for reading lanes
+  Wrong if: step 3/4 refuses agents: 3 on in-progress, step 4 or 5 lacks the one-after-another wording, a lane without the key prints an agents line, or step 6 loads the lane silently.
 ---
 
 # Eine Lane-Datei kann mit agents: N sagen, dass N Agenten die Lane laufen; show --for-lane reicht es weiter
