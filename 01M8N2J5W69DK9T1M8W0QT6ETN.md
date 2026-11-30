@@ -19,14 +19,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:38:37Z
+updated-at: 2026-11-30T02:53:36Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
 outcome-what: "milestone rm: a name that is no ticket is matched against the milestone's own lines and removed with '(its ticket is missing ...)', --json 'missing'. Round 2: a handle whose ticket is no line here is tried as a line handle first, so a gone line sharing a handle with an existing ticket goes too; a ticket file that is there but cannot be read (body or frontmatter broken) refuses rm with exit 3 unreadable_ticket naming the read error, line kept. add unchanged."
 outcome-why: "editMembers resolved every argument through resolveRef, which refuses an id with no ticket and folds every read error into no_such_ticket - right for add, wrong for rm; Berk's give-back named the two edges the first round left."
 outcome-resolves: "DoD 1-5: TestRmTakesOutALineWhoseTicketIsGone, TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries, TestRmNamesTheReadErrorOfAnUnreadableTicket; binary on a scratch board: unreadable file -> exit 3 with the parse error"
-review-summary: "none"
+review-summary: "Full review of the round since baffe2652 (155 lines, so not a delta). milestone rm no longer goes through resolveRef, which turned every load error into 'no such ticket'. It now looks each name up itself with LoadAnywhere. A ticket that loads and is a line in the milestone gets removed as before. If the name finds no ticket, or several (not-found/ambiguous), rm matches it against the milestone's own lines by full id or handle. If the name finds a ticket that has no line here, rm still tries it as the handle of a line whose own ticket is gone (DoD 4). Only otherwise is it a no-op ('Nothing to do'). For each line matched that way, the new ticketGone decides 'missing' vs 'unreadable': LoadAnywhere first, then a scan of the ticket files by id prefix, because the index skips a file whose frontmatter does not parse. Any other read error refuses the whole rm with exit 3 unreadable_ticket, names the file and the parse error, and writes nothing (DoD 5). add is unchanged (resolveRef). Two new tests cover the shared handle and two kinds of broken file, each by handle and by full id. A second release-note line says the same."
 round: 4
 back-from: critique
 back-by: lane
@@ -91,3 +91,4 @@ review-check: |-
 - **2026-11-30 02:36 · Berk** — critique finding fixed: memberNamed comment rewritten.
 - **2026-11-30 02:37 · Berk** — critique pass 2: the one finding (memberNamed comment) is addressed in 2a8436498; nothing else read, none.
 - **2026-11-30 02:38 · Berk** — bughunt: done at 2a8436498 - 0 change, 0 pre-existing new in internal/cli/milestones.go editMembers/ticketGone/unreadableTicket/memberNamed; run by the worker itself (brief forbids subagents), so not a reader without the ticket. Checked: concurrency - all line matching and the file scan run inside milestone.Edit's lock, two parallel rm on one milestone both landed; error paths - an unreadable ticket aborts inside Edit before the save (line kept, test); input - id prefix scan uses the full 26-char id so no other file can match; handle any case. Edge, not a blocker, same as round 1: an ambiguous handle that matches two lines is refused with 'names no ticket here and no single line' - wording says 'no ticket' though two exist.
+- **2026-11-30 02:38 · Berk** — report: rm takes out a gone line behind a shared handle; an unreadable ticket file refuses rm with its read error (exit 3) | review, not run (brief: stop at review) | review needs a fresh agent
