@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:38:30Z
+updated-at: 2026-11-30T20:39:01Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -33,6 +33,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "removed: leftBehind re-read the board file's header although List and LoadAnywhere already hold it - it takes the ticket now. left: CRLF normalising beside refsync.hadBefore (other package, other source: ref history vs. file history, so not shared); heldBefore's two git calls (cached); the sync.Map cache grows by one entry per distinct tied pair - tiny."
 ---
 
 # Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
