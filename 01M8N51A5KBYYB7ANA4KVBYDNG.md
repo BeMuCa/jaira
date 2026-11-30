@@ -22,7 +22,7 @@ related: []
 follows: 01M4X5KRHB3FMQDH04Z1YTE87T
 commits: []
 created-at: 2026-11-30T02:37:38Z
-updated-at: 2026-11-30T04:00:06Z
+updated-at: 2026-11-30T04:00:11Z
 updated-by: Berk
 ---
 
@@ -45,4 +45,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 04:00 · Berk** — Teamlead 2026-11-30, aus Hunt und Review von YA7KW7 (feat/ya7kw7, signoff): Eine Uebergabe ist eine Notiz 'handover from <HANDLE>: <text>' auf dem Empfaenger-Ticket; core/ticket/handover.go liefert sie ueber Handovers() und Store.Senders() (Feld known). Ein Gate, das zaehlt 'X hat an Y uebergeben', muss: nach der aufgeloesten Ticket-Id gruppieren; entscheiden, ob known=false mitzaehlt (Vorschlag: nein); wissen, dass auch von Hand getippte Notizen dieser Form zaehlen - wer hier Faelschung ausschliessen will, braucht die Autorschaft aus der Git-Historie des Refs, nicht aus dem Notiztext. Board-Moves in der TUI stempeln handovers-seen nicht.
