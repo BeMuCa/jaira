@@ -1,7 +1,7 @@
 ---
 id: 01M8Q45B7M30BBNJ03TC8PCTY6
 title: "Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane"
-status: todo
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:06:28Z
+updated-at: 2026-11-30T21:08:51Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -35,10 +35,13 @@ claimed-at: 2026-11-30T21:04:08Z
 - [x] Notiz am Ticket: welche Commits/Tickets die zusammengelegten Streifen, die Strich-Unterteilung und die gestreckte Einzel-Lane eingefuehrt haben, mit Datum und sha
   proof: ticket note 'DoD1 Herkunft' (c6f605bd4/7f5513ad6 4QMKAF, 9e229f911, d8e026c2b, bd5b2eec3 QPJNQP)
 - [ ] Mit z zeigt das Board jede leere Lane als eigenen duennen Streifen wie im alten Stand, keine zusammengelegten Streifen mit Strichen; ein Test zeigt es
-- [ ] Die Strich-Unterteilung aus Berks Screenshot ist weg; ein Test zeigt es
-- [ ] Der Tastatur-Fix aus DGGQ8Q bleibt erhalten
+- [x] Die Strich-Unterteilung aus Berks Screenshot ist weg; ein Test zeigt es
+  proof: renderThinColumn one lane per strip, no '─' row; TestZDrawsEveryEmptyLaneAsItsOwnStrip
+- [x] Der Tastatur-Fix aus DGGQ8Q bleibt erhalten
+  proof: merge 17cff629a of feat/dggq8q; internal/tui/keylayout.go untouched; TestQwertzZThinsEmptyLanesAndWidensThemAgain passes
 - [ ] seen by a person: Berk hat das Board mit und ohne z und mit Filter in seinem Terminal angesehen
-- [ ] Release-Notiz in core/release/notes/<ID>.md
+- [x] Release-Notiz in core/release/notes/<ID>.md
+  proof: core/release/notes/8PCTY6.md:1
 
 ## Options
 
