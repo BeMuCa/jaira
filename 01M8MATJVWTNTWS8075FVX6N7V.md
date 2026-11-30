@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-11-30T23:13:26Z
+updated-at: 2026-11-30T23:16:25Z
 updated-by: Berk
 ---
 
@@ -55,3 +55,4 @@ updated-by: Berk
 ## Progress
 - **2026-11-29 23:41 · Berk** — Entscheidung 30.11 (berkc): Ein Handover (jaira handover, inkl. --message aus WQNRQN DoD 21) erzeugt immer eine Benachrichtigung beim Empfaenger - Pflicht, gehoert zur Muss-Gruppe. Kombinierte Ideenliste: ~/.claude/jaira-agent/notif-combined.md; welche Punkte in V1 kommen, entscheidet berkc noch.
 - **2026-11-30 23:12 · Berk** — Entscheidung berkc 01.12 - Notification-Typen V1 (Nummern aus ~/.claude/jaira-agent/notif-combined.md): (1) Frage an dich (Ticket in human-Lane mit --question), (2) Abnahme wartet (dein Ticket in signoff/human), (3) Direktnachricht (jaira msg / @name), (4) Zurueckgegeben oder abgelehnt (give back mit Grund, jaira reject), (5) Ticket uebernommen/dir zugewiesen inkl. Handover mit Nachricht, (6) Reject-Anfrage eines Agenten, (8) PR bereit, (10) Review-Kommentar auf deinem PR UND PR abgelehnt/geschlossen, (17) PR wurde gemergt (nur das), (18) Milestone fertig, (20) neues Epic/Milestone/Roadmap-Eintrag. NICHT: (7) Schleife erschoepft, (9) neue Version mit Hinweis, alle anderen. Prioritaet: asap, direkt nach WQNRQN.
+- **2026-11-30 23:16 · Berk** — question to main (worker w-wqnrqn 01.12): data source for PR types 10 (review comment / closed unmerged) and 17 (merged). Options: 1 (recommended) background fetch asks gh/glab via core/pr at most every 10 min for open PRs whose branch names my tickets, silent without gh; 2 only 'jaira pr --watch' records its change lines into the inbox; 3 drop 10/17 from V1, follow-up ticket. Waiting; working on the rest meanwhile.
