@@ -19,14 +19,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:09:32Z
+updated-at: 2026-11-30T02:12:50Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
 outcome-what: "milestone rm: a name that is no ticket is matched against the milestone's own lines (full id or handle, any case, via memberNamed) and that line is removed; the output adds '(its ticket is missing ...)', --json adds 'missing'. A name that matches no single line is still refused, exit 3, with rm wording. add unchanged. Help text and release note."
 outcome-why: "editMembers resolved every argument through resolveRef, which refuses an id with no ticket - right for add, wrong for rm, which left a milestone line to a deleted ticket removable only by hand."
 outcome-resolves: "rm <m> <id of a missing ticket> takes the line out, exits 0 and says the ticket was missing (TestRmTakesOutALineWhoseTicketIsGone; binary on a scratch board). Checked: concurrency - all matching happens inside milestone.Edit under its lock and touched/missing reset per call; error paths - a refused name aborts before the write (Edit returns before saving); input - handle in lower case, ambiguous handle refused; permissions n/a."
-review-summary: "none"
+review-summary: "internal/cli/milestones.go editMembers no longer resolves every argument up front for rm. Each argument is still looked up as a ticket (resolveRef); for add a miss is refused exactly as before (exit 3). For rm a miss is kept aside and, inside the locked milestone.Edit, matched against the milestone's own lines by full id or handle in any case (new memberNamed; two lines with the same handle are refused, not guessed). A match is removed in the same single write as the other ids and reported with '(its ticket is missing: no file, no ref, not filed)'; --json adds a 'missing' list (each id once) only when non-empty. An argument that matches neither a ticket nor a line still exits 3 no_such_ticket, and nothing is written. rm --help gained one sentence; release note is one unwrapped line. Test TestRmTakesOutALineWhoseTicketIsGone covers full id, handle, lower-case handle, the duplicate name and the typo refusal. milestone.Edit calls its closure once (core/milestone/write.go:144-193), so dropping the reset guard in baffe2652 is safe."
 round: 2
 back-from: critique
 back-by: lane
