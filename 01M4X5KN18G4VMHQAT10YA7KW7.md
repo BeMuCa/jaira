@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:22:54Z
+updated-at: 2026-11-30T03:22:56Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -113,3 +113,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:21 · Berk** — critique round 5 (after the third hunt's send-back): read only 68c1327e6 against the teamlead decision. Closed: oneLine is the one definition, Handovers applies it to text and author for every reader, HandoverText uses the same. No new finding.
 - **2026-11-30 03:21 · Berk** — testing round 4 (worker-ya7kw7): pass, see test-verdict. hunt-verdict untouched; it names the hunt at 71f3c2acf, so 68c1327e6 is not hunted.
 - **2026-11-30 03:22 · Berk** — bughunt: change: blocker: internal/cli/resume.go:107 (empty check before cleaning) + core/ticket/handover.go:39 (regex needs ': ' plus text) - class: the command checks for empty text before oneLine cleans it, so text made only of control or format characters passes the check, is cleaned to nothing, and is written as 'handover from X:' - a note the handover regex does not match; the command says 'Handed over' with exit 0 and the receiver's lane input never lists it (DoD 4 'refuses no text' unmet: a failure reported as success); example: 'jaira handover 54EMVR --to ZJVY02 "$(printf "\\x1b\\u202e\\x07")"' -> exit 0, note '— handover from 54EMVR:' on disk, absent from show --for-lane --json handovers; a BOM-only file passed as "$(cat f)" is the same case (U+FEFF is Cf). Fix at the cause: test oneLine(text) == "" (export it or let HandoverText report empty) for the exit-2 refusal; extend TestHandoverRefusesWhatHandsOverNothing with control-only, format-only and BOM-only text. ran: scratch board rv/c2, binary built from 68c1327e6
+- **2026-11-30 03:22 · Berk** — bughunt: change: core/ticket/handover.go:62 (oneLine, unicode.Cf) - edge - class: every format character becomes a space, including ones that are part of ordinary text: ZWJ U+200D in emoji sequences, LRM/RLM U+200E/F in right-to-left text, soft hyphen U+00AD; and the write side stores the changed text, so the original is gone from the file; example: 'family <man>ZWJ<woman> ok' is stored and shown as 'family <man> <woman> ok'. Not a blocker: no wrong field, nothing beyond those characters lost. If it matters: map only the bidi controls (U+202A-202E, U+2066-2069) and zero-width space on read, and keep the stored text as given. ran: scratch board rv/c2
