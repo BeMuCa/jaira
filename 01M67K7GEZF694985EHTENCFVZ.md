@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T20:07:13Z
+updated-at: 2026-11-30T20:07:40Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -264,3 +264,7 @@ Offene Fragen an berkc
 - **2026-11-30 20:02 · Berk** — testing: note: edge: bughunt 20:01 change finding - parked-from is never cleared when the ticket leaves the parking lane, so a later park that does not write it (an older build, or --force from a lane this board does not know) leaves a stale lane and the gate judges the exit against it; not a blocker (needs an old build or --force, refusal can be overridden); fix: clear parked-from in move.Move when the ticket leaves a parking lane, a few lines. Pre-existing produces detour (bughunt 20:01) filed as JRQQH4, follows ENCFVZ.
 - **2026-11-30 20:02 · Berk** — waiting: fresh review agent (lane review) since 21:02
 - **2026-11-30 20:07 · Berk** — review: done at 2a2791bfa
+- **2026-11-30 20:07 · Berk** — review: verdict accept, but the move to signoff is refused: the signoff gate needs a bughunt covering HEAD, and the hunt at 2a2791bfa read 8 files that are uncommitted in this worktree (.jaira/lanes/{critique,in-progress,optimize,pre-process,review,testing}.md, AGENTS.md, CLAUDE.md). They are not ENCFVZ work: the six lane files are byte-identical to origin/master, CLAUDE.md/AGENTS.md are the generated block (jaira:version 0.6.1) and differ from master by ~16 lines; the branch is 1067 commits behind master. Question: how do we clear them?
+1. (recommended) discard them in the worktree: git checkout -- .jaira/lanes/critique.md .jaira/lanes/in-progress.md .jaira/lanes/optimize.md .jaira/lanes/pre-process.md .jaira/lanes/review.md .jaira/lanes/testing.md AGENTS.md CLAUDE.md, then jaira move ENCFVZ --to signoff; nothing is lost, master already holds the lane files and the block is regenerated - trade-off: the worktree runs the older lane files until master is merged
+2. merge origin/master into feat/ENCFVZ-skill-lane, run a delta bughunt, then move - trade-off: 1067 commits, textual conflicts in announce.go/gate.go/lanesection_test.go/jaira-worker SKILL.md (bughunt 23.11.), a new review round
+3. the person moves it with --force - trade-off: the gate is overridden instead of satisfied
