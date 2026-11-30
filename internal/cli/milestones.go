@@ -478,20 +478,18 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 
 	var touched, missing []string
 	ms, err := milestone.Edit(s.Root, s, refs, name, func(ms *milestone.Milestone) error {
-		touched, missing = nil, nil
-		all := append([]string(nil), ids...)
 		for _, a := range gone {
 			id, ok := memberNamed(ms, a)
 			if !ok {
 				return fail(ExitValidation, "no_such_ticket",
 					"%q names no ticket here and no single line of milestone %q", a, ms.Name)
 			}
-			all = append(all, id)
+			ids = append(ids, id)
 			if !slices.Contains(missing, id) {
 				missing = append(missing, id)
 			}
 		}
-		for _, id := range all {
+		for _, id := range ids {
 			changed := false
 			if add {
 				changed = ms.Add(id)
