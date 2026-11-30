@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: testing
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:08:04Z
+updated-at: 2026-11-30T21:16:01Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -29,9 +29,9 @@ outcome-what: "Store.List laesst eine Ticket-Datei in tickets/ weg, die neben ih
 outcome-why: "Im Haupt-Checkout stand dasselbe Ticket doppelt (PWAF22: Karte in done plus Logbook, mit Warnung), weil eine alte ungetrackte Kopie liegenblieb, als das Ablegen per Merge ankam. Der Ref-Stand nach Worker-Moves wurde schon gezeigt (K6BGB0); die Duplikate waren der Rest."
 outcome-resolves: "DoD 2: Haupt-Board und jaira list zeigen ohne pull den Stand und kein Ticket doppelt. Gepruefte Kategorien: Nebenlaeufigkeit - nur Lesen, keine Datei wird geschrieben oder verschoben; Fehlerpfade - jede unlesbare Datei / fehlendes git / fehlender Stempel faellt auf die alte Warnung zurueck; Eingaben - CRLF, gleicher Stempel, neuerer Stempel, kein Stempel als Tabellentest; Rechte - nichts von aussen wird vertraut ausser git-Ausgabe im eigenen Repo."
 review-summary: "none"
-round: 3
-back-from: human
-back-by: person
+round: 4
+back-from: testing
+back-by: lane
 back-count: 1
 review-gaps: "removed: FiledAwayIDs' own directory walk (it reads filedCopies now); the 'where is it filed' path expression written twice (filedPlace). left: CRLF normalising beside refsync.hadBefore (other source); heldBefore's git calls (cached); filedCopies scans the logbook folders once per write in CheckFresh - a few ms, on a write path only."
 test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/link ./internal/tui ./internal/cli ./core/refsync ./core/web all ok (RC=0). DoD 1-3 checked against the tree. Function: scratch repo with worktree - worker move shows in main without pull; filed+merged copy leaves list and show reads the logbook; real main checkout read-only: PWAF22 gone, no warning, git status unchanged. Failure path: unreadable filed copy -> old warning, rc 0. Writes: none, two parallel lists fine."
@@ -87,3 +87,8 @@ question: ""
 - **2026-11-30 21:01 · Berk** — decision (Berk 30.11., via teamlead): "8PSE04: umsetzen!" - gelesen als Option 1 = meine Empfehlung: Stempel entscheidet weiter (aelter = Rest); Schreiben auf eine ausgeblendete Kopie wird verweigert mit Hinweis auf die abgelegte; mehrere Kopien je ID werden einzeln beurteilt; Release-Notiz ohne 'Rest-Datei loeschen'.
 - **2026-11-30 21:07 · Berk** — in-progress Runde 2 (Option 1): (a) Store.CheckFresh verweigert jedes Schreiben auf eine Rest-Kopie (ErrLeftBehind, exit 3, reason left_behind) - sitzt dort, weil Mutate, Archive, Logbook und move alle CheckFresh rufen; Delete nicht, Reject geht ueber Mutate. (b) offBoardDuplicates urteilt je Board-Datei ueber alle abgelegten Kopien (filedCopies); Rest ist, was hinter irgendeiner Ablage liegt, und bekommt keine Warnung. (c) Release-Notiz ohne 'loeschen'. Unterwegs gefunden: der Rat 'jaira delete' waere falsch - delete nimmt auch den Ref weg, den eine abgelegte Datei bis zum Landen braucht; und restore verweigert, solange die Rest-Datei liegt. Darum sagt die Ablehnung: Datei von Hand entfernen, dann 'jaira restore <datei>'. Im Scratch-Repo geprueft: note/move exit 3, Datei unveraendert; rm + restore bringt das Ticket zurueck.
 - **2026-11-30 21:07 · Berk** — critique Runde 3: nichts. Die Sperre sitzt in Store.CheckFresh, der einen Stelle, die Mutate/Archive/Logbook/move schon teilen - kein neuer Pfad je Befehl. Delete bleibt bewusst offen (Aufraeumen), Restore verweigert selbst, solange die Rest-Datei liegt.
+- **2026-11-30 21:08 · Berk** — waiting: bughunt round 2 (background agent) since 22:08
+- **2026-11-30 21:14 · Berk** — bughunt: change: blocker: internal/cli/logbook.go:394-403 - class: a command that loads a ticket with the board-only s.Load and judges its lane BEFORE CheckFresh runs reads the hidden left-behind copy as the live ticket, although List hides it and show/LoadAnywhere answer with the filed copy; also internal/cli/logbook.go:293 (jaira logbook <id>). example 1: ticket filed into logbook/<folder> in lane done, an older copy left in tickets/ (lane backlog); 'jaira logbook <milestone>' holding that ticket exits 3 milestone_unfinished '<id> (backlog) — finish or take those out with jaira milestone rm' - the board says the ticket is filed and done, the gate refuses, finishing is impossible (every write is refused left_behind) and the offered milestone rm drops a finished ticket from its milestone. example 2: 'jaira logbook <id>' on the same copy exits 3 with reason not_terminal and 'move it there first with jaira move <id> --to done' - that move is refused left_behind, and release note line 2 promises logbook is refused with left_behind. Gate lines are older than the ticket (blame c08ecb911, 7a5f0b3c2, b54bb3a5e), marked change because this ticket is what takes the copy off the board and makes writes to it impossible; before it the duplicate warning showed the copy. ran: temp repo, create+move --force done+logbook, cp older ticket file back into tickets/, then jaira logbook m4 (rc 3, milestone_unfinished) and jaira logbook <id> --json (code 3, not_terminal)
+- **2026-11-30 21:14 · Berk** — hunt report: 1 finding, 1 change (blocker), as a note on 8PSE04 | read as a diff since 39f62867f: core/ticket/store.go, core/ticket/store_dupe_test.go, core/release/notes/8PSE04.md; new to the list and read for its change (classify) plus callers: internal/cli/root.go; followed CheckFresh callers (Mutate, Archive, Logbook, move.go), Restore, refsync extra(), logbook.go | could not check epic progress counts with a left-behind member (epics need a remote, temp repo had none); targeted tests ran green: go test -race -p 2 ./core/ticket ./core/move, ./internal/cli -run Classif|LeftBehind|Exit
+- **2026-11-30 21:14 · Berk** — bughunt: done at a8bbd8529 - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go internal/cli/root.go
+- **2026-11-30 21:15 · Berk** — testing Runde 2: Gates + Suites gruen (core/ticket, core/move, core/link, core/refsync, core/web, internal/tui, internal/cli, -race -p 2). Bughunt-Blocker (logbook <id> sagt not_terminal mit unmoeglichem Rat; logbook <milestone> zaehlt den abgelegten Ticket als offen) gehoert zu diesem Ticket - erst das Ausblenden + Sperren macht es zur Sackgasse. Zurueck nach in-progress; behoben: Store.LeftBehind (von CheckFresh genutzt) wird in logbookOut vor der Lane-Pruefung gefragt und in der Milestone-Mitgliederschleife als 'schon abgelegt' gezaehlt. Test zuerst rot: TestCommandsThatJudgeATicketSeeACopyLeftBehindAsFiled. Geschwister gesucht: epic/milestone zaehlen ueber List, nicht Load; move ruft CheckFresh schon vor dem Gate; reject auf einer Rest-Kopie mit Archiv-Ablage meldet 'already exists in the archive' - Ablehnung, nur unscharf, gelassen.

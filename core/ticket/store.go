@@ -257,11 +257,8 @@ type FreshnessChecker interface {
 // on every write; a caller that judges the ticket before writing — the gate in
 // a move — calls it first, so the refusals it reads are not the stale file's.
 func (s *Store) CheckFresh(t *Ticket) error {
-	if filed, ok := s.leftBehindAt(t); ok {
-		// Removing the copy is a plain rm, not 'jaira delete': that also takes
-		// the ticket's ref down, which a filed ticket keeps until it lands.
-		return fmt.Errorf("%s: %w in %s — remove %s by hand; to work on the ticket again, then 'jaira restore %s'",
-			Handle(t.ID), ErrLeftBehind, filepath.Dir(filedPlace(filed)), t.Path, filepath.Base(filed))
+	if err := s.LeftBehind(t); err != nil {
+		return err
 	}
 	c, ok := s.Recorder.(FreshnessChecker)
 	if !ok || t == nil || t.ReadOnly {
@@ -1213,6 +1210,22 @@ func (s *Store) filedCopies() map[string][]string {
 		}
 	}
 	return out
+}
+
+// LeftBehind refuses t, read from the board with Load, when its file is a copy
+// left behind beside its filed copy (ErrLeftBehind), and is nil otherwise.
+// Every write meets it through CheckFresh; a command that judges a ticket's
+// lane before it writes asks it first, or it judges a copy the board does not
+// show.
+func (s *Store) LeftBehind(t *Ticket) error {
+	filed, ok := s.leftBehindAt(t)
+	if !ok {
+		return nil
+	}
+	// Removing the copy is a plain rm, not 'jaira delete': that also takes
+	// the ticket's ref down, which a filed ticket keeps until it lands.
+	return fmt.Errorf("%s: %w in %s — remove %s by hand; to work on the ticket again, then 'jaira restore %s'",
+		Handle(t.ID), ErrLeftBehind, filepath.Dir(filedPlace(filed)), t.Path, filepath.Base(filed))
 }
 
 // leftBehindAt reports the filed copy t's board file is left behind, if it is
