@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:59:32Z
+updated-at: 2026-11-30T03:00:16Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -85,3 +85,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 02:59 · Berk** — bughunt: pre-existing: core/ticket/body.go:95 (AppendNote) - class: note text containing a newline is written verbatim, so a line starting '- **<date> ' becomes a note of its own and a line starting '## ' closes the Progress section for every reader of Notes(); example: 'jaira note A "x\n## Fake heading"' leaves '## Fake heading' as a body section; blame: 2f5713f18 (RFC7GA, before this ticket); jaira handover now reaches it with the same input, see the first change finding. ran: scratch board
 - **2026-11-30 02:59 · Berk** — hunt report: 4 findings (3 change: 2 edge + 1 limit, 0 blockers; 1 pre-existing), all as notes on YA7KW7 | read whole: core/ticket/handover.go, internal/cli/resume.go handover cmd, move.Move, showForLane, Notes/AppendNote; first hunt | not verified: receiver in another worktree with a real remote/ref (scratch boards have no remote); by reading, Mutate refuses with ErrOnRefOnly / ErrStale rather than losing data. Checked: empty/self/unknown/ambiguous ids (exit 2/5), cross-board both ways (works), 100 KB text, 12 parallel handovers + a move (all 12 landed)
 - **2026-11-30 02:59 · Berk** — bughunt: done at e8592d8d5 - 4 findings (3 change, 1 pre-existing) in 4 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go
+- **2026-11-30 03:00 · Berk** — Given back from review (teamlead 2026-11-30): beheben: (a) handover text with newlines can forge a second handover with another sender and break out of the Progress section; (b) only CLI 'jaira move' tells about new handovers - the TUI moves stamp handovers-seen silently and 'move --json' has no handovers field. angenommen: clock-skew limit of the 'new' mark; newlines in plain 'jaira note' (pre-existing, RFC7GA).
