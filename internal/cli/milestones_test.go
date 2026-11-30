@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -1477,6 +1478,80 @@ func TestRmTakesOutALineWhoseTicketIsGone(t *testing.T) {
 				t.Errorf("rm of a name that is neither ticket nor line: exit %d, want %d\n%s", exitCode(err), ExitValidation, out)
 			}
 		})
+	}
+}
+
+// A gone line that shares its handle with an existing ticket outside the
+// milestone is still what rm <handle> takes out; the existing ticket is
+// untouched and the line is reported missing.
+func TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries(t *testing.T) {
+	dir := emptyStore(t)
+	h := mkTicket(t, dir, "other ticket")
+	keep := mkTicket(t, dir, "keep")
+	paths, _ := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*"+strings.ToUpper(h)+"-*.md"))
+	if len(paths) != 1 {
+		t.Fatalf("ticket file for %s: %v", h, paths)
+	}
+	id := filepath.Base(paths[0])[:26]
+	gone := "00000000000000000000" + id[20:] // same handle, another id
+	if out, err := runCLI(t, dir, "milestone", "create", "round-one", keep); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	ms, err := milestone.Load(dir, "round-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendLine(t, ms.Path(dir), "- "+gone)
+
+	out, err := runCLI(t, dir, "milestone", "rm", "round-one", h)
+	if err != nil {
+		t.Fatalf("rm %s: exit %d: %v\n%s", h, exitCode(err), err, out)
+	}
+	if !strings.Contains(out, "missing") {
+		t.Errorf("rm did not say the ticket was missing:\n%s", out)
+	}
+	ms, err = milestone.Load(dir, "round-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ms.Members(); len(got) != 1 || got[0] == gone {
+		t.Errorf("milestone holds %v, want only the kept ticket", got)
+	}
+}
+
+// A ticket file that is there but does not parse is not gone: rm refuses,
+// names the read error and leaves the line.
+func TestRmNamesTheReadErrorOfAnUnreadableTicket(t *testing.T) {
+	for _, broken := range []string{"no frontmatter at all\n", "---\nid: [\n---\n"} {
+		dir := emptyStore(t)
+		h := mkTicket(t, dir, "broken one")
+		if out, err := runCLI(t, dir, "milestone", "create", "round-one", h); err != nil {
+			t.Fatalf("create: %v\n%s", err, out)
+		}
+		paths, _ := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*"+strings.ToUpper(h)+"-*.md"))
+		if len(paths) != 1 {
+			t.Fatalf("ticket file for %s: %v", h, paths)
+		}
+		id := filepath.Base(paths[0])[:26]
+		if err := os.WriteFile(paths[0], []byte(broken), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, arg := range []string{h, id} {
+			out, err := runCLI(t, dir, "milestone", "rm", "round-one", arg)
+			if exitCode(err) != ExitValidation || strings.Contains(out+fmt.Sprint(err), "no file, no ref") {
+				t.Errorf("rm %s of an unreadable ticket: exit %d: %v\n%s", arg, exitCode(err), err, out)
+			}
+			if !strings.Contains(fmt.Sprint(err), "cannot read") {
+				t.Errorf("rm %s did not name the read error: %v", arg, err)
+			}
+		}
+		ms, err := milestone.Load(dir, "round-one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := ms.Members(); len(got) != 1 {
+			t.Errorf("milestone holds %v, want the line kept", got)
+		}
 	}
 }
 

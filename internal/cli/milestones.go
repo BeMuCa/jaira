@@ -238,8 +238,10 @@ func newMilestoneRmCmd() *cobra.Command {
 		Short: "Take tickets out of a milestone",
 		Long: `Removes one line per ticket from the milestone's file, in one write, leaving
 every other line exactly where it was. A line whose ticket no longer exists
-goes the same way, named by its id or handle, and the output says the ticket
-was missing.
+goes the same way, named by its id or handle — also when another ticket
+carries the same handle — and the output says the ticket was missing. A
+ticket file that is there but cannot be read is not missing: rm names the read
+error and leaves its line.
 
 The milestone itself stays standing, even when its last ticket leaves. A
 milestone goes away on command and never on its own — an empty one is still a
@@ -462,30 +464,55 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 	}
 	// add refuses a name that is no ticket: the line would point at nothing.
 	// rm is the way such a line goes again, so there a name that is no ticket
-	// is matched against the milestone's own lines instead.
-	var ids, gone []string
+	// is matched against the milestone's own lines instead. A ticket that is
+	// there but cannot be read is not gone: rm names the read error.
+	var ids []string
+	type rmName struct{ arg, id string } // id empty: no ticket answers to arg
+	var names []rmName
 	for _, a := range args[1:] {
-		id, err := resolveRef(s, a)
+		if add {
+			id, err := resolveRef(s, a)
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id)
+			continue
+		}
+		t, _, err := s.LoadAnywhere(a)
 		switch {
 		case err == nil:
-			ids = append(ids, id)
-		case add:
-			return err
+			names = append(names, rmName{a, t.ID})
+		case errors.Is(err, ticket.ErrNotFound) || errors.Is(err, ticket.ErrAmbiguous):
+			names = append(names, rmName{a, ""})
 		default:
-			gone = append(gone, a)
+			return unreadableTicket(a, err)
 		}
 	}
 
 	var touched, missing []string
 	ms, err := milestone.Edit(s.Root, s, refs, name, func(ms *milestone.Milestone) error {
-		for _, a := range gone {
-			id, ok := memberNamed(ms, a)
+		for _, n := range names {
+			// A name whose ticket is no line here may still be the handle of a
+			// line whose own ticket is gone: that line is what rm was asked for.
+			if n.id != "" && ms.Has(n.id) {
+				ids = append(ids, n.id)
+				continue
+			}
+			id, ok := memberNamed(ms, n.arg)
 			if !ok {
+				if n.id != "" {
+					ids = append(ids, n.id) // a ticket, just not in here
+					continue
+				}
 				return fail(ExitValidation, "no_such_ticket",
-					"%q names no ticket here and no single line of milestone %q", a, ms.Name)
+					"%q names no ticket here and no single line of milestone %q", n.arg, ms.Name)
+			}
+			gone, err := ticketGone(s, id)
+			if err != nil {
+				return unreadableTicket(ticket.Handle(id), err)
 			}
 			ids = append(ids, id)
-			if !slices.Contains(missing, id) {
+			if gone && !slices.Contains(missing, id) {
 				missing = append(missing, id)
 			}
 		}
@@ -817,6 +844,42 @@ func editRefusal(s *ticket.Store, name string, err error, inLogbook string) erro
 	default:
 		return err
 	}
+}
+
+// ticketGone says whether the ticket behind a milestone line is gone: no
+// file, no ref, not filed. A ticket file that is there but cannot be read is
+// not gone; its read error comes back instead. The board's index skips a file
+// whose frontmatter does not parse, so such a file is found by its name, which
+// starts with the id.
+func ticketGone(s *ticket.Store, id string) (bool, error) {
+	_, _, err := s.LoadAnywhere(id)
+	if err == nil {
+		return false, nil
+	}
+	if !errors.Is(err, ticket.ErrNotFound) {
+		return false, err
+	}
+	paths, err := s.Paths()
+	if err != nil {
+		return false, err
+	}
+	for _, p := range paths {
+		if !strings.HasPrefix(filepath.Base(p), id) {
+			continue
+		}
+		if _, err := ticket.LoadHeader(p); err != nil {
+			return false, fmt.Errorf("%s: %w", filepath.Base(p), err)
+		}
+		return false, fmt.Errorf("%s declares no ticket id jaira can read", filepath.Base(p))
+	}
+	return true, nil
+}
+
+// unreadableTicket refuses rm for a name whose ticket file is there but
+// cannot be read: taking its line out as "missing" would say something untrue.
+func unreadableTicket(name string, err error) error {
+	return fail(ExitValidation, "unreadable_ticket",
+		"%q names a ticket jaira cannot read (%v) — fix the file, then run rm again", name, err)
 }
 
 // memberNamed finds the one line of ms that ref names, by full id or by
