@@ -1,8 +1,8 @@
 ---
 id: 01M6M72GP39ZAGPEKY6F403F8T
 title: "Schwarm-Debatte im Ideen-Board: mehrere Paare debattieren eine Idee parallel, mit einstellbarer Zahl und Temperatur"
-status: ideas
-ready: false
+status: human
+ready: true
 creator: berkc
 assignee: Berk
 goal: "Eine Idee wird von N Agenten-Paaren parallel debattiert (Pro/Contra), N und die Temperatur je Paar sind waehlbar, und das Ergebnis landet als Zusammenfassung auf dem Ticket."
@@ -17,8 +17,9 @@ related:
   - 01M67K72RDJY2N2R2KQGATDG74
 commits: []
 created-at: 2026-11-04T21:22:37Z
-updated-at: 2026-11-30T01:57:32Z
+updated-at: 2026-11-30T01:57:35Z
 updated-by: Berk
+question: "Schwarm-Debatte (403F8T): Temperatur je Agent kann Claude Code nicht setzen (nur Modell und Effort). Welche Form? A) nur ein Skill jaira-role-debate <ticket> --pairs N: je Paar Pro und Contra, Paare unterscheiden sich durch Modell/Effort statt Temperatur, eine Zusammenfassung als Notiz; kein Binary-Code, je Lauf 2xN Agenten an Tokens. B) wie A plus eine mitgelieferte Lane 'debate' nach ideas mit skill: jaira-role-debate; braucht ENCFVZ gemergt und aendert die Lane-Reihenfolge. C) kein Schwarm, nur ein Gegenredner-Absatz in jaira-role-brainstorm (am kleinsten). D) echte Temperatur ueber die API: bricht 'keine Laufzeit-Abhaengigkeit', nicht empfohlen. Empfehlung: A."
 ---
 
 # Schwarm-Debatte im Ideen-Board: mehrere Paare debattieren eine Idee parallel, mit einstellbarer Zahl und Temperatur
