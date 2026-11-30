@@ -1,7 +1,7 @@
 ---
 id: 01M67K72RDJY2N2R2KQGATDG74
 title: "Eine Lane kann von mehreren Agenten gleichzeitig bearbeitet werden (Schwarm), parallel wenn der Speicher reicht, sonst nacheinander"
-status: ideas
+status: human
 ready: true
 creator: berkc
 assignee: Berk
@@ -18,8 +18,9 @@ related:
   - 01M658C7SP4V29E95574CXH98W
 commits: []
 created-at: 2026-10-30T23:44:42Z
-updated-at: 2026-11-30T01:57:06Z
+updated-at: 2026-11-30T01:57:09Z
 updated-by: Berk
+question: "ATDG74 (Schwarm je Lane) ist durch FSPJP9 (agents: N) und WFHPZT (+/- im Graph) gebaut, beide warten auf dich. Was soll mit ATDG74 passieren? A) ablegen, sobald FSPJP9 und WFHPZT angenommen sind - nichts mehr bauen (kostet nichts). B) wie A, plus ein neues Ticket: mit lane-eval messen, ob 5x cheap in critique mehr findet als 1x strong (ein Messlauf, etwa ein Abend Tokens). C) jaira startet die N Agenten selbst und prueft den Speicher im Binary (bricht 'kein Runner', nicht empfohlen). Empfehlung: A."
 ---
 
 # Eine Lane kann von mehreren Agenten gleichzeitig bearbeitet werden (Schwarm), parallel wenn der Speicher reicht, sonst nacheinander
