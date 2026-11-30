@@ -1,7 +1,7 @@
 ---
 id: 01M67K7GEZF694985EHTENCFVZ
 title: "Neue Lane-Arten: eine Lane, die nur einen Skill startet, und Automations-Lanes (Artefakte, E-Mail, API-Aufrufe, Telegram senden/empfangen, Video-Upload)"
-status: critique
+status: optimize
 ready: true
 creator: berkc
 assignee: berkc
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T19:57:26Z
+updated-at: 2026-11-30T19:58:00Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -28,11 +28,7 @@ outcome-resolves: |-
   Round 4 (signoff give-back 30.11.): receipt race - writeReceipt rechecks lane+round under the lock, TestReceiptRefusedWhenTheTicketMovedBeforeTheWrite; blocked detour - parked-from + gate check, TestParkingDoesNotWalkAroundTheReceipt, TestBlockedIsNoWayAroundTheReceipt; unquoted script - shellQuote, TestForLaneRunLineQuotesTheScriptPath. Each test fails with its fix removed (checked). Four categories: concurrency (receipt under one lock; parked-from written inside the move's Mutate from the fresh status), error paths (refusals exit 3 with codes receipt_moved/needs_receipt, nothing written), input (path with space, quote, dollar; parked-from naming an unknown lane or missing on old tickets = no check), permissions (nothing new trusted from outside).
 review-summary: "none"
 round: 4
-review-gaps: |-
-  note: a lane file dropped into .jaira/lanes/ is placed by .jaira/lanes/order when that file exists, not by its after: key (pre-existing); a receipt lane missing from order lands last, every move out of it is a send-back and no receipt is ever asked - README example with after: in-progress does not mention adding it to order
-  note: once the receipt is written, the --for-lane text still says 'once its side effect has happened, write the receipt' (flow.go) - harmless, slightly misleading
-  note: the run line does not shell-quote the script path (flow.go laneRunFor), so a path with a space breaks when pasted
-  note: a script lane without receipt: required never gets script_done=true, so every fresh agent is told to run it again - recorded design decision (note 2026-11-04 21:37), README does not spell it out
+review-gaps: "round 4: folded the nil-document guard + Scalar read of HasReceipt and the new parked-from lookup into one docScalar helper in core/gate/gate.go (parkedFrom was a third copy of it); left fieldFilled's default branch (gate.go, pre-existing, same three lines) alone; no dead code, shellQuote and writeReceipt each have their callers; no hot-path cost."
 test-verdict: "pass: touched packages green (RC=0, three hangers skipped in internal/cli), DoD 1-9 verified in the tree, receipt gate and show payload exercised on a scratch board"
 review-verdict: "the diff meets all nine DoD items; no defects found. go vet clean; go test core/lane core/gate core/role core/board core/shipped and the internal/cli receipt/for-lane/lanes-show tests pass; hand run on a scratch board confirmed refusal without receipt, receipt write, second receipt refused, script_done, new key after send-back. Four notes, none blocking"
 review-round: 3
