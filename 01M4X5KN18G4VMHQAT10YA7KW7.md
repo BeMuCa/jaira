@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:39:47Z
+updated-at: 2026-11-30T02:40:21Z
 updated-by: Berk
 ---
 
@@ -42,4 +42,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 02:40 · Berk** — Teamlead 2026-11-30: wird jetzt gebaut, Basis origin/master. Es ist der Baustein fuer alles in YTE87T (Notiz 'Brainstorm 2' dort): Uebergabe-, Join- und Diskussions-Lanes bauen spaeter auf dieser Uebergabe auf - also so schneiden, dass ein Gate spaeter fragen kann 'hat Ticket X an Ticket Y uebergeben, wie oft'. Geprueft am 30.11. (0.6.1, Wegwerf-Board): blocked-by greift ueber Boards; 'show --for-lane' reicht nichts von verlinkten Tickets. Vorschlag: 'jaira handover <von> --to <an> "<text>"' (oder --ticket <id>), Text statt Datei (Dateien: FCMP17); Empfaenger sieht es in 'show --for-lane' unter handovers und bekommt einen Hinweis, wenn seit seinem letzten Lane-Start etwas neu oder geaendert ist (DoD 3). DoD 1 ist Skill-Text in core/role/builtin/jaira-teamlead/SKILL.md. Offen fuer die Plan-Lane: Ablage auf dem Sender- oder dem Empfaenger-Ticket (zwei Sessions schreiben sonst dieselbe Datei; Worktree-Dateien haengen ihren Refs nach).
