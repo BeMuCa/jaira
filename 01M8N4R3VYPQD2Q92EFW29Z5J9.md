@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:51:27Z
+updated-at: 2026-11-30T02:51:30Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -56,3 +56,4 @@ hunt-verdict: "pass: bughunt done at ad0ae0f7f, 0 change, 1 pre-existing (note f
 - **2026-11-30 02:50 · Berk** — critique (first pass, whole diff): none. Fits: the rename rides the existing RefreshShipped path (core/lane/refresh.go) and its fixture pattern (core/lane/testdata/testing-catalogue-<sha>.md) instead of a rename step of its own. Let stand (see the decisions note): 'human review lane' in the generated agent block and the jaira skill; README alt text and docs/img/board-main.png (demoworld.sh renders it) still show the old names until the picture is regenerated; core/lane/next.go:26 and internal/tui/lanes.go:865 comments name HITL/human review as history of what was measured.
 - **2026-11-30 02:50 · Berk** — testing: note: edge: pre-existing - jaira update --lanes on a board whose signoff.md is garbage exits 0 and leaves it untouched without naming it in the lanes line; not this ticket's change.
 - **2026-11-30 02:51 · Berk** — bughunt: done at ad0ae0f7f - 0 change, 1 pre-existing (the garbage lane edge above, note for the person). Run by the worker itself (brief forbids subagents), not a reader without the ticket. Read: the four shipped lane files, the manifest append (cross-checked with scripts/shipped-history.sh), RefreshShipped's known/unknown split. Concurrency: two parallel 'jaira update --lanes' on old files both exit 0, final files are the new versions (WriteAtomic). Error paths: hand-edited human.md kept and reported skipped.
+- **2026-11-30 02:51 · Berk** — report: shipped lanes renamed Signoff and Question, prompts and docs follow, update --lanes renames untouched board files and reports edited ones | review, not run (brief: stop at review) | review needs a fresh agent; person: generated agent block still says 'human review lane', board-main.png shows old names
