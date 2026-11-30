@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:52:50Z
+updated-at: 2026-11-30T02:53:01Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -32,6 +32,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "none removed. Considered: newHandoverCmd beside newNoteCmd (resume.go) - shares AppendNote, differs by the two-ticket checks, kept apart; Handovers reuses Notes (body.go) instead of a parser of its own; HandoverText has one caller but is the writer half of the regex in handover.go, kept beside it; the minute layout '2006-01-02 15:04' now appears in flow.go twice and body.go once - left, three short literals; cost: one Notes parse per for-lane and per move, nothing in a loop."
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
