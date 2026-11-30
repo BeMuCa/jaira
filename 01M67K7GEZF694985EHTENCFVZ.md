@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T19:56:31Z
+updated-at: 2026-11-30T19:56:34Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -73,7 +73,7 @@ back-count: 1
 - [x] README 'Lanes are pipeline stages' documents skill, script and receipt: required in the lane file format, including that jaira never runs the script itself.
   proof: README.md '### A lane that runs a skill or a script' (under 'Lanes are pipeline stages')
 - [x] Release note core/release/notes/ENCFVZ.md, one line per client-facing change.
-  proof: core/release/notes/ENCFVZ.md, five lines: skill, script, receipt: required, jaira receipt, --for-lane and lanes show
+  proof: core/release/notes/ENCFVZ.md, six lines: skill, script, receipt: required, jaira receipt (incl. receipt_moved), --for-lane and lanes show, parked-from and the blocked detour
 - [x] Follow-up tickets created with 'jaira create' (follows ENCFVZ, full context): max-rounds per lane, wait-for: reply lanes, lane artifacts (output-artifacts/input-artifacts).
   proof: follow-ups H6CD33 (max-rounds), M5ABXE (wait-for: reply); artifacts already ticket FCMP17, noted there instead of a duplicate
 
