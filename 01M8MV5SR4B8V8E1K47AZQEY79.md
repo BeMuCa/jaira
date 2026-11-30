@@ -21,7 +21,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T23:45:20Z
-updated-at: 2026-11-29T23:45:20Z
+updated-at: 2026-11-30T23:11:59Z
+assignee: Berk
+updated-by: Berk
 ---
 
 # jaira fetch braucht 3 s CPU, auch wenn nichts Neues da ist; git fetch derselben Refs braucht 0,08 s
