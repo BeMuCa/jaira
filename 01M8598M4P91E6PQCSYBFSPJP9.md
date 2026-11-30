@@ -26,7 +26,7 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:43:34Z
+updated-at: 2026-11-30T02:43:37Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
@@ -85,3 +85,4 @@ review-gaps: "none: removed the load refusal and its test (no caller left, no le
 - **2026-11-30 02:40 · BeMuCa** — decision for DoD 6 (worker 30.11.): jaira cannot tell whether a lane changes code (optimize produces only review-gaps), so it does not guess. Every place that names agents above 1 - show --for-lane text, lanes show text, both role skills, README, template - states both rules side by side: a lane that changes code runs the N agents one after another (1, then 2, then 3), each on the previous one's result; a lane that only reads runs them in parallel and unites the findings. The JSON keeps only agents: N (no new field) - the skills tell the agent how to read it. Also: the load refusal on outcome-what/plan lanes is removed (Berk: allowed on every lane); DoD 2 is marked superseded, not reworded, so his original criterion stays readable.
 - **2026-11-30 02:43 · BeMuCa** — critique (round after Berk's answer, read f1ee778db): none. Let stand: the rule is stated in six places (show text, lanes show text, two skills, README, template) - each is a place a reader meets agents: N, DoD 6 names two of them; the example '(1, then 2, then 3)' is Berk's own and is printed for agents: 2 as well - an illustration, not a count; no JSON field for the order - jaira cannot know it, the skills tell the agent.
 - **2026-11-30 02:43 · BeMuCa** — testing: note: edge: pre-existing - a lane file the loader refuses (here agents: 0) makes 'jaira lanes show <lane>' say only 'no lane "in-progress" is installed' (exit 2) without the reason; 'jaira show <id> --for-lane' prints the warning naming file and key. Loader behaviour for every bad lane key, not this ticket's.
+- **2026-11-30 02:43 · BeMuCa** — bughunt: done at f1ee778db - 0 change, 1 pre-existing (the lanes show edge above, left as a note for the person: same subject - lane loading - but not this ticket's goal; not filed). Run by the worker itself (brief forbids subagents), not a reader without the ticket. Read core/lane/lane.go agents parse, internal/cli/flow.go showForLane text, internal/cli/tickets.go lanes show. Concurrency: the change writes nothing. Error paths: agents 0 refused at load with file and key. Input: agents 3 on in-progress (outcome-what) now loads.
