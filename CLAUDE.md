@@ -158,7 +158,7 @@ Working a ticket:
 `jaira <command> --help` for everything else.
 
 Do not edit files under `.jaira/tickets/` directly; the CLI is the write path.
-An agent cannot move work on out of the human review lane — a person accepts it there.
+An agent cannot move work on out of the signoff lane — a person accepts it there.
 Sending it back to an earlier lane is not an acceptance and needs no --force.
 
 A `jaira:local` marker — an HTML comment of that name — added by hand anywhere

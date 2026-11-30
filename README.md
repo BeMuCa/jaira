@@ -989,12 +989,12 @@ ticket whose definition of done is unmet. See **[docs/AGENTS.md](docs/AGENTS.md)
 
 ## Reviewing finished work
 
-A ticket in human review opens to the four questions the decision actually needs
+A ticket in signoff opens to the four questions the decision actually needs
 (what was wrong, what was done, why, and whether it holds), with the implementer's
 account and the reviewer's verdict kept apart, because when they disagree that is
 the most useful thing on the screen:
 
-<img src="docs/img/signoff.png" alt="The human review view" width="100%">
+<img src="docs/img/signoff.png" alt="The signoff view" width="100%">
 
 Accepting it moves the ticket to done. It leaves the board once you push the
 work, in that order: `jaira logbook <id>` files it under the day you finished
