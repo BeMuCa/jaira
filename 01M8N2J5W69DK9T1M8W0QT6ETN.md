@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:32:18Z
+updated-at: 2026-11-30T02:32:21Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
@@ -66,6 +66,7 @@ review-check: |-
 - [x] Release-Notiz in core/release/notes/<ID>.md
   proof: core/release/notes/QT6ETN.md:1
 - [ ] rm <handle> nimmt auch dann die verschwundene Zeile heraus (oder fragt eindeutig nach), wenn ein bestehendes Ticket dieselbe Kurz-ID traegt
+- [ ] Eine vorhandene, aber nicht lesbare Ticket-Datei gilt nicht als fehlend: rm nennt den Lesefehler statt 'no file, no ref, not filed'
 
 ## Options
 
