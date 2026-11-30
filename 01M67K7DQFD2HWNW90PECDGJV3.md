@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T23:44:53Z
-updated-at: 2026-11-30T02:40:47Z
+updated-at: 2026-11-30T02:40:50Z
 updated-by: Berk
 ---
 
@@ -28,7 +28,8 @@ updated-by: Berk
 
 ## Definition of Done
 
-- [ ] Brainstorm: Ausloeser (terminale Lane/Feld), wer die Folgetickets anlegt, wie der Teamlead die Kette sieht
+- [x] Brainstorm: Ausloeser (terminale Lane/Feld), wer die Folgetickets anlegt, wie der Teamlead die Kette sieht
+  proof: Brainstorm-Notiz Teamlead 2026-11-30 am Ticket
 
 ## Options
 
