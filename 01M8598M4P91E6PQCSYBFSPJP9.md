@@ -1,7 +1,7 @@
 ---
 id: 01M8598M4P91E6PQCSYBFSPJP9
 title: "Eine Lane-Datei kann mit agents: N sagen, dass N Agenten die Lane laufen; show --for-lane reicht es weiter"
-status: critique
+status: optimize
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -26,7 +26,7 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:43:00Z
+updated-at: 2026-11-30T02:43:02Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
