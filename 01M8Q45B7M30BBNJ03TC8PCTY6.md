@@ -1,7 +1,7 @@
 ---
 id: 01M8Q45B7M30BBNJ03TC8PCTY6
 title: "Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:17:10Z
+updated-at: 2026-11-30T21:17:14Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -87,3 +87,4 @@ stop-after-fix: "true"
 - **2026-11-30 21:14 · Berk** — bughunt: done at 35b7597d1 - 0 findings (0 change, 0 pre-existing) in 1 module, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PCTY6.md internal/tui/lanefold_test.go internal/tui/thinstrip_test.go internal/tui/view.go
 - **2026-11-30 21:16 · Berk** — review: done at 35b7597d1
 - **2026-11-30 21:16 · Berk** — review: fix-now: tick DoD 2 - the code meets it (one strip per empty lane, full name, no '─'): jaira dod 8PCTY6 2 --done --proof 'TestZDrawsEveryEmptyLaneAsItsOwnStrip (internal/tui/thinstrip_test.go:172)'. No code change needed; verdict stays accept.
+- **2026-11-30 21:17 · Berk** — fix-now closed: DoD 2 ticked (proof TestZDrawsEveryEmptyLaneAsItsOwnStrip); no code change since 35b7597d1; stop-after-fix=true set by worker (0 changed lines).
