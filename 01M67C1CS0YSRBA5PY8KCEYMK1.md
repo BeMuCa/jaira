@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:46:14Z
+updated-at: 2026-11-30T03:46:17Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -182,3 +182,4 @@ Offene Fragen an berkc:
 - **2026-11-30 03:46 · Berk** — bughunt: pre-existing: core/validate/validate.go:342 - class: validate words the requires-specified warning as 'cannot leave the backlog' on any board; example: 'jaira validate' on a project-idea board says SD96MR 'cannot leave the backlog yet' for a ticket in lane ideas on a board with no backlog lane. ran: jaira validate on a scratch board (exit shows 1 problem). Not this ticket's code; belongs to board types (Y2C9QN) or its own ticket - for the person to file
 - **2026-11-30 03:46 · Berk** — bughunt: pre-existing: internal/cli (lanes show) - class: 'jaira lanes show <id>' has no --board, so a named board's lane cannot be shown; example: 'jaira lanes show done --board ideas' -> 'unknown flag: --board' (exit non-zero), while 'jaira lanes --board ideas' works. Not this ticket's code - for the person to file
 - **2026-11-30 03:46 · Berk** — hunt report: 3 findings (1 change edge, 2 pre-existing), all notes on CEYMK1, nothing filed | read whole: core/lane/boardtypes.go, refresh.go, the project-idea type folder; read around the change: boards.go LoadBoard/consts, defaultboard.go ResolveOptions, lane.go Set + lanesEquivalent/droppedProtections, callers tickets.go:395, tui/model.go:2450, merge.go mergeStatus; lane.go not read whole (1231 lines) | ran on a scratch board: default done still requires commits (refused), options never leak to the default board, junk options file (CRLF, blank, unknown, control char, 100k line, path-like) ticks only value, a missing options file ticks nothing, create twice exit 3, Project-Idea and ../project-idea exit 2, hand-edited type done.md still 'skipped (edited here)', value on/off both reach done without commits; merge tie not executed, read only
+- **2026-11-30 03:46 · Berk** — bughunt: done at cc497726e - 3 findings (1 change, 2 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/lane/boards.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/lane.go core/lane/refresh.go core/lane/boardtypes/project-idea
