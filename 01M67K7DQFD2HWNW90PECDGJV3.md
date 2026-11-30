@@ -22,7 +22,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T23:44:53Z
-updated-at: 2026-11-30T02:40:59Z
+updated-at: 2026-11-30T04:00:15Z
 updated-by: Berk
 ---
 
@@ -52,3 +52,4 @@ Wie der Teamlead die Kette sieht: ueber follows (gibt es) und spaeter 'jaira boa
 Kosten: eine Lane mehr im Typ project-idea (CEYMK1) und ein Absatz in core/role/builtin/jaira-teamlead/SKILL.md. Kein neues Kommando. Braucht von DEGZ5T, dass handover-to auch 'irgendein anderes Board' sagen kann (dort als Notiz).
 Verworfen: A) ein Hook oder Daemon, der beim Erreichen von done Tickets anlegt - bricht 'kein Runner'. B) 'jaira list --no-followers' als Suchbefehl - ein Befehl mehr, und niemand ruft ihn auf, wenn er nicht weiss, dass er soll. C) nur Skill-Text 'merk dir die Kette' - ueberlebt keinen Sessionwechsel.
 Haengt an: CEYMK1 (Typ), DEGZ5T (Lane-Art Uebergabe), und damit an Berks Freigabe des Schnitts in YTE87T.
+- **2026-11-30 04:00 · Berk** — Teamlead 2026-11-30: CEYMK1 (feat/ceymk1, signoff) hat die Lanes ideas, sharpen, research, value, cut, human, signoff, done - go/no-go wird in signoff angenommen. Die Uebergabe-Lane dieses Tickets kommt also nach signoff, nicht nach human.
