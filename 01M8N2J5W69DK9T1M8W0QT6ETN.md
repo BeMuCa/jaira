@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:53:39Z
+updated-at: 2026-11-30T02:53:42Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
@@ -37,12 +37,12 @@ review-gaps: |-
   note: elsewhere: jaira epic rm keeps the same refusal for a gone ticket (internal/cli/epics.go:202), filed as QXGY2Q
 test-verdict: "pass: go vet + go test -race ./internal/cli -run 'Milestone|TestRm' RC=0 (targeted per house rule; full suite is the main session's before the PR); DoD 1-5 verified in the tree and by test; scratch board: rm <handle> of a gone line sharing a handle with an existing ticket outside the milestone -> removed, 'missing', exit 0; repeat -> Nothing to do exit 0; unreadable file -> exit 3 with the parse error, line kept; two parallel rm on one milestone both landed"
 hunt-verdict: "pass: bughunt done at 2a8436498, 0 change, 0 pre-existing; hunt run by the worker itself, not a fresh reader"
-review-verdict: "accept: DoD 1-3 met; targeted tests pass; reproduced on a scratch board (rm by handle exit 0 with the missing note, --json missing listed once, typo and second rm exit 3, add of a gone id still exit 3); two rare edges noted, no blocker"
-review-round: 2
+review-verdict: "accept: DoD 4 and 5 met; go test ./internal/cli -run 'TestRm|Milestone' passes; reproduced on a scratch board: unreadable file refuses rm (exit 3, names the parse error) and keeps the line, also in a multi-name rm; once the file is deleted the same rm removes the line and says missing; odd input (foo/bar, ../x, zz) is refused as no_such_ticket, not as unreadable"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: a gone line whose handle equals an existing ticket's handle - rm <m> <handle> resolves to the existing ticket, finds it not in the milestone and prints 'Nothing to do' (exit 0) while the dead line stays; the full id still removes it. Needs a handle collision, rare; fix would be to try memberNamed when the resolved ticket is not a member
-  note: edge: rm treats ANY resolveRef failure as 'gone' (resolveRef folds every LoadAnywhere error into no_such_ticket, tickets.go:1919-1925) - a ticket file that exists but fails to parse has its line removed with the text 'no file, no ref, not filed', which is then untrue; fix: check errors.Is(err, ticket.ErrNotFound) from s.LoadAnywhere before taking the gone path
-  note: elsewhere: jaira epic rm has the same refusal for a gone ticket (internal/cli/epics.go:202), already filed as QXGY2Q
+  note: limit: refusing rm for an existing but unreadable ticket file is deliberate and right - removing the line as missing would say something untrue, and nothing is written (checked: rm keep broken leaves both lines); the person can fix or delete the file and run rm again
+  note: limit: the refusal wording for an ambiguous handle that matches no single line still reads 'names no ticket here' - wording only
+  note: elsewhere: jaira epic rm keeps the same refusal for a gone ticket (internal/cli/epics.go:202), filed as QXGY2Q
 review-check: |-
   1. cd /home/berk/git/.worktrees/jAIra-qt6etn && go build -o /tmp/jaira-qt6etn ./cmd/jaira
   2. Make a scratch board: mkdir /tmp/qt && cd /tmp/qt && git init && git commit --allow-empty -m init && /tmp/jaira-qt6etn init
