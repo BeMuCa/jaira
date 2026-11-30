@@ -20,14 +20,14 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:52:33Z
+updated-at: 2026-11-30T02:52:41Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
 outcome-what: "As round 1, plus: showForLane reads the handovers and the stamp once for both output branches (critique round 1). New 'jaira handover <from> --to <id> [text] [--ticket <id>]' writes a note 'handover from <HANDLE>: <text>' on the receiving ticket; 'show --for-lane' lists them under handovers with handovers_new; jaira move stamps handovers-seen and prints on stderr what came since the last move; teamlead and worker skill text."
 outcome-why: "A worker on one board had no way to tell the worker of a linked ticket on another board what it needs (endpoint, format), and show --for-lane carried nothing from linked tickets. Stored on the receiver so its lane input reads only its own ticket and a later join/handover gate can count handovers from X on Y."
 outcome-resolves: "DoD 1-4. Checked: concurrency - a handover is one Mutate under the per-ticket lock, same as a note; a receiver whose file lags the ref is refused on its next write and sees the handover after pull. Error paths - refusals before any write (self, no text, no --to, unknown ids; tested). Unusual input - multi-line text kept (regex (?s)), hand-written notes in the same shape count, a doc-less ticket reads no stamp. Permissions - none beyond writing a ticket, as note does. Not covered: without a usable remote handovers travel between worktrees only through git, like any note."
-review-summary: "internal/cli/flow.go:785 and :871 read Handovers and HandoversSeen twice, once per output branch, and call IsNew twice per entry; read them once above 'if g.jsonOut' (beside fields/missing) and let both branches use that"
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
