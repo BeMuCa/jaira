@@ -112,7 +112,7 @@ func TestProjectIdeaType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"ideas", "sharpen", "research", "value", "cut", "human", "done"}; !slices.Equal(ids, want) {
+	if want := []string{"ideas", "sharpen", "research", "value", "cut", "human", "signoff", "done"}; !slices.Equal(ids, want) {
 		t.Fatalf("lanes = %v, want %v", ids, want)
 	}
 	set, err := LoadBoard(root, "ideas")
@@ -128,9 +128,11 @@ func TestProjectIdeaType(t *testing.T) {
 		t.Fatal(err)
 	}
 	shipped := indexByID(builtins)
-	humanFile, _ := os.ReadFile(filepath.Join(root, ".jaira", "boards", "ideas", "lanes", "human.md"))
-	if want, _ := Bytes(shipped["human"]); string(humanFile) != string(want) {
-		t.Error("human is not the built-in lane as it ships")
+	for _, id := range []string{"human", "signoff"} {
+		got, _ := os.ReadFile(filepath.Join(root, ".jaira", "boards", "ideas", "lanes", id+".md"))
+		if want, _ := Bytes(shipped[id]); string(got) != string(want) {
+			t.Errorf("%s is not the built-in lane as it ships", id)
+		}
 	}
 	done, _ := set.Get("done")
 	b := shipped["done"]
@@ -165,5 +167,32 @@ func TestProjectIdeaType(t *testing.T) {
 	}
 	if after, _ := os.ReadFile(done.Source); !isTypeLane("done", after) {
 		t.Error("refresh rewrote the type's done lane")
+	}
+}
+
+// Every lane of a shipped type ranks on its own: on a tie core/merge keeps
+// our side of a conflicted ticket, so two lanes of one rank can lose the
+// move one branch made.
+func TestBoardTypesRankEveryLaneOnce(t *testing.T) {
+	types, err := BoardTypes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bt := range types {
+		ids, raws, err := typeLanes(bt.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := map[int]string{}
+		for i, raw := range raws {
+			l, err := Parse(raw, ids[i])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if other, ok := seen[l.Precedence]; ok {
+				t.Errorf("type %s: %s and %s share precedence %d", bt.Name, other, l.ID, l.Precedence)
+			}
+			seen[l.Precedence] = l.ID
+		}
 	}
 }

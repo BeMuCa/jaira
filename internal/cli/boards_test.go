@@ -350,10 +350,11 @@ func TestBoardsCreate(t *testing.T) {
 	}
 }
 
-// An idea runs through a project-idea board into done without a single
+// An idea runs through a project-idea board to signoff without a single
 // commit — with the value check, which a new ticket starts with, and without
-// it once unticked.
-func TestProjectIdeaRunsToDoneWithoutCommits(t *testing.T) {
+// it once unticked — and an agent cannot take it on into done; a person's
+// acceptance without commits is TestAgentCannotStepOverAHumanExitLane.
+func TestProjectIdeaRunsToSignoffWithoutCommits(t *testing.T) {
 	t.Setenv("JAIRA_USER", "berk")
 	dir := t.TempDir()
 	s, err := ticket.At(dir)
@@ -399,11 +400,15 @@ func TestProjectIdeaRunsToDoneWithoutCommits(t *testing.T) {
 		}
 		step("move", h, "--to", "cut")
 		step("dod", h, "1", "--done", "--proof", "held")
-		step("move", h, "--to", "human", "--what", "no-go", "--why", "exists", "--resolves", "a", "--question", "go?")
-		step("set", h, "question=")
-		step("move", h, "--to", "done")
-		if sh := jsonCLI(t, dir, "show", h); sh["status"] != "done" {
-			t.Errorf("value=%v: status %v, want done", value, sh["status"])
+		if _, err := runCLI(t, dir, "move", h, "--to", "done", "--what", "no-go", "--why", "exists", "--resolves", "a"); err == nil {
+			t.Fatalf("value=%v: an agent moved the idea from cut past signoff into done", value)
+		}
+		step("move", h, "--to", "signoff", "--what", "no-go", "--why", "exists", "--resolves", "a")
+		if _, err := runCLI(t, dir, "move", h, "--to", "done"); err == nil {
+			t.Fatalf("value=%v: an agent moved the idea on out of signoff", value)
+		}
+		if sh := jsonCLI(t, dir, "show", h); sh["status"] != "signoff" || len(sh["commits"].([]any)) != 0 {
+			t.Errorf("value=%v: status %v, commits %v; want signoff, none", value, sh["status"], sh["commits"])
 		}
 	}
 }

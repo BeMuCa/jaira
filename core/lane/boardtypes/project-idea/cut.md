@@ -2,7 +2,7 @@
 id: cut
 name: Cut
 after: value
-precedence: 40
+precedence: 35
 agentic: true
 terminal: false
 model-tier: strong
@@ -25,14 +25,16 @@ the work. The case against the idea belongs here, not in a lane of its own.
 Every definition-of-done item must be settled when you leave: ticked with what
 was found, or superseded with why it no longer matters.
 
-The decision is a person's. Move the ticket to the human lane with the outcome
-and the question, every time:
+Go or no-go is a person's decision, taken in signoff. Move the ticket there
+with your recommendation as the outcome:
 
 ```bash
-jaira move <id> --to human \
+jaira move <id> --to signoff \
   --what "<go with this cut, or no-go>" --why "<the evidence it rests on>" \
-  --resolves "<the assumption it settles>" \
-  --question "go, no-go, or back to research or sharpen with a new question?"
+  --resolves "<the assumption it settles>"
 ```
 
-The person answers there; the ticket goes on to done with either answer.
+The person accepts it into done or sends it back to research or sharpen with a
+new question; an agent cannot move it on. Only when something is open that you
+cannot settle — not the go itself — move it to the human lane with that
+question instead (`--to human --question "..."`).

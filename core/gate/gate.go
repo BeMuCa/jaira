@@ -456,6 +456,23 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 		})
 	}
 
+	// Stepping over that lane would be the same acceptance without the step:
+	// an agent moving an idea from cut straight to done decides go or no-go on
+	// its own. Parking passes everything by and decides nothing.
+	if from >= 0 && to > from && !req.Interactive && !parking {
+		for _, l := range env.Lanes.Lanes[from+1 : to] {
+			if l.RequiresHumanExit && !skipped(l, t) {
+				vs = append(vs, Violation{
+					Code: CodeNeedsHuman,
+					Message: fmt.Sprintf(
+						"lane %q is a human checkpoint on the way to %q: move the ticket into %q and let a person accept it there; an agent cannot move past it",
+						l.ID, target.ID, l.ID),
+				})
+				break
+			}
+		}
+	}
+
 	// A loop lane that keeps finding more stops after max-rounds send-backs in
 	// a row and hands the next decision on: to the teamlead that started the
 	// worker, where there is one, and to a person otherwise or when the
