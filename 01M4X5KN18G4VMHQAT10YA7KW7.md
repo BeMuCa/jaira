@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:15:10Z
+updated-at: 2026-11-30T03:15:25Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -33,7 +33,7 @@ back-from: review
 back-by: lane
 back-count: 2
 review-gaps: "round 3: none removed. unverified() is the one wording for plain lane input and move stderr; Senders replaced FromTickets in place (both callers). Considered: the Handle(self) check before LoadAnywhere skips a load for the common hand-written self case and keeps a self note out even when the receiver cannot be loaded; isLineBreak as a named func because two readers (FieldsFunc and the doc) need its list. Rounds 1-2 gaps unchanged."
-test-verdict: "pass at 25da8e367 (round 2): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0; TestHandoverTextCannotForgeOrBreakOut fails 7x with the join removed (mutation check). DoD 1-6 checked in the tree. Scratch board: the hunter's forging text lands as ONE note from the real sender, no '## Injected' line, nothing from 2VZDYR/alice; hand-written 'handover from ZZZZZZ' not listed; move --json carries new_handovers, stderr names them; 3 parallel handovers + a move all landed; no text exits 2. TUI not run by hand: that TUI moves no longer stamp is covered by TestMoveStampsHandoversSeenOnlyWhereTheyAreShown only."
+test-verdict: "pass at 71f3c2acf (round 3): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0 (incl. TestSendersMarksButNeverDrops over disk/logbook/ref-only/deleted/unparseable/forged/self and TestHandoverTextIsOneLineWithoutControlCharacters over LF CRLF CR VT FF NEL LS PS ESC TAB NUL BEL); internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0. DoD 1-7 checked in the tree. Remote scratch board (bare repo + 2 clones under bin-ya7kw7): receiver only on its ref -> exit 3 'run jaira pull ZYQ1W6 first', no file written; after pull, sender only on its ref -> handover lands, known=true; clone 1 reads it off the ref; ESC/VT/U+2028 reach move stderr as spaces and ' / '. Local scratch: deleted sender stays listed known=false with '[unverified: no such ticket here]'. Not run: TUI by hand."
 hunt-verdict: "pass: bughunt done at 25da8e367, 0 blockers; 4 change: 2 edge (FromTickets silently drops a handover whose sender no longer resolves, e.g. deleted, handover.go:70; control chars other than \\n/\\r printed raw on move stderr, flow.go:248), 2 limit (one LoadAnywhere per handover per show/move, handover.go:72; TUI moves leave the stamp so the next CLI move re-announces, move.go:189)"
 ---
 
