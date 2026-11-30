@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: in-progress
+status: critique
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,13 +20,13 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:26:20Z
+updated-at: 2026-11-30T03:26:56Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
-outcome-what: "Round 4: the handover text rule lives at the one reader - ticket.Handovers runs text and author through oneLine (line breaks joined by ' / ', control and Unicode format characters to spaces), so a hand-typed note in handover shape reaches move stderr and both lane-input forms clean. HandoverText calls the same oneLine on writing. Rounds 1-3 unchanged."
-outcome-why: "The third hunt showed a hand-typed 'handover from A: <ESC>[2J...' note printed raw by move: the cleanup sat at the write command only, while hand-written notes count as handovers."
-outcome-resolves: "DoD 1-7. Checked: input - hand-written notes with ESC sequence, BEL, NUL, U+202E, U+200B, VT in text and author, asserted on move stderr, plain and JSON lane input (24 failures with the read cleanup removed). Concurrency and error paths unchanged."
+outcome-what: "Round 5 (last on handover text, per teamlead decision): ticket.HandoverLine is the one cleanup for reader, writer and the command's emptiness check; jaira handover refuses text that is empty after cleaning (exit 2, nothing written); Handovers skips a note that cleans to nothing; cleanup narrowed to control characters, bidi embedding/override/isolate controls and a leading BOM - other format characters stay. Rounds 1-4 unchanged."
+outcome-why: "The fourth hunt showed control-only text accepted with exit 0 and written as an unreadable handover, and the blanket format-character removal broke ordinary text (emoji joiners, soft hyphens)."
+outcome-resolves: "DoD 1-7. Checked: input - control-, bidi-, BOM- and breaks-only text refused; emoji ZWJ and soft hyphen survive unchanged; U+202E/U+2066 gone. Concurrency and error paths unchanged."
 review-summary: "none"
 round: 6
 back-from: testing
