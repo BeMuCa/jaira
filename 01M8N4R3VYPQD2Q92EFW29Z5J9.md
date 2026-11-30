@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T03:04:13Z
+updated-at: 2026-11-30T03:04:16Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -83,3 +83,4 @@ back-count: 1
 - **2026-11-30 03:02 · Berk** — review: done at aeb6dc4a4
 - **2026-11-30 03:03 · Berk** — review: accept at aeb6dc4a4, move to signoff refused by the bughunt gate (last hunt at ad0ae0f7f, HEAD aeb6dc4a4); round-2 delta is 8 lines of wording plus one manifest hash, no code path changed. Needs a bughunt covering HEAD, then: jaira move 29Z5J9 --to signoff
 - **2026-11-30 03:04 · Berk** — hunt report: 0 findings | follow-up hunt: read as diff since ad0ae0f7f: announce.go, core/role/jaira/SKILL.md (+ .claude copy, identical), shipped.sha256, README/AGENTS/CLAUDE wording; lane files unchanged since the last round | not checked: full update path in a scratch board (unchanged since last round); ran go test core/shipped core/board: ok; manifest holds previous and new SKILL hash
+- **2026-11-30 03:04 · Berk** — bughunt: done at aeb6dc4a4 - 0 findings (0 change, 0 pre-existing) in 8 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md AGENTS.md CLAUDE.md README.md core/board/announce.go core/lane/builtin/15-pre-process.md core/lane/builtin/25-critique.md core/lane/builtin/30-human.md core/lane/builtin/45-signoff.md core/lane/lane.go core/lane/refresh_test.go core/lane/testdata/human-hitl-672f47cd.md core/lane/testdata/signoff-human-review-592326d7.md core/release/notes/29Z5J9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 docs/AGENTS.md internal/tui/lanefold_test.go internal/tui/lanewindow_test.go internal/tui/pipeline_test.go internal/tui/render_test.go scripts/demoworld.sh
