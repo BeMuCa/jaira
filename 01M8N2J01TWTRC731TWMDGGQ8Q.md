@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T02:01:36Z
+updated-at: 2026-11-30T02:01:39Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
@@ -57,3 +57,4 @@ review-gaps: "removed the Greek row from TestCmdKeyReadsALatinLetterAsTyped (Tes
 - **2026-11-30 01:59 · Berk** — Fix: physicalRune gibt fuer jeden Buchstaben der lateinischen Schrift (unicode.Latin, also auch ö/é) (0,false) zurueck, bevor BaseCode gelesen wird. Warum Latin statt nur ASCII: mit BaseCode wurde é (AZERTY, Position 2) zum Kommando 2 = Board wechseln, ö (QWERTZ) zu ';'. Geprueft im Binary: tmux, ESC[122::121u schaltet jetzt schmal und wieder breit. Nicht geprueft: welches Terminal Berk benutzt; keylayout.go:29 behauptet, Windows Terminal melde keine BaseCode — trifft das zu, muss Berks Terminal ein anderes sein (oder WT spricht inzwischen Kitty). Kategorien: Nebenlaeufigkeit n/a (reine Funktion), Fehlerpfade n/a, ungewoehnliche Eingabe: Grossbuchstaben/Shift (Test), nicht-lateinische Schriften unveraendert (Kyrillisch/Griechisch-Tests gruen), Berechtigungen n/a. Folge fuer 2R6AX5: dieselbe Ursache (y auf QWERTZ kam als z an).
 - **2026-11-30 02:00 · Berk** — critique: nichts. Die Aenderung sitzt in der einen Funktion, durch die alle Tastenpfade laufen (cmdKey: model.go, layer.go, edit.go, home.go); kein zweiter Weg zu BaseCode im Code. Latin statt ASCII bleibt: haelt é/ö von Ziffer-/Satzzeichen-Kommandos fern.
 - **2026-11-30 02:01 · Berk** — bughunt: change: internal/tui/keylayout.go:106 - class: unicode.Latin also covers the fullwidth forms (U+FF21-FF5A); example: a Japanese IME in fullwidth mode types ｊ, which a Kitty terminal reports with BaseCode j - before this change that moved the cursor, now it is no command; not a blocker (fullwidth input already did nothing on terminals without BaseCode); fix if wanted: test typed <= unicode.MaxLatin1 or exclude unicode.Is(unicode.Latin) && width==2; ran: reasoning over unicode tables, not executed
+- **2026-11-30 02:01 · Berk** — bughunt: done at 5567f1207 - 1 finding (1 change, 0 pre-existing) in 1 module (internal/tui/keylayout.go, callers model.go/layer.go/edit.go/home.go read), first hunt, run by the worker itself after its passes (brief forbade subagents), so not a reader without the ticket; concurrency n/a (pure function), error paths n/a, input: shift/caps, Latin-1 letters, Cyrillic, punctuation checked, permissions n/a
