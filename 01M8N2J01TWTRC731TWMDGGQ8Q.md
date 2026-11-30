@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T01:59:45Z
+updated-at: 2026-11-30T01:59:47Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
@@ -32,7 +32,8 @@ claimed-at: 2026-11-30T01:56:10Z
   proof: internal/tui/keylayout_test.go:211 TestQwertzZThinsEmptyLanesAndWidensThemAgain
 - [x] Ursache als Notiz am Ticket (Datei:Zeile)
   proof: note: internal/tui/keylayout.go physicalRune, BaseCode branch (fix at keylayout.go:106)
-- [ ] Release-Notiz in core/release/notes/<ID>.md
+- [x] Release-Notiz in core/release/notes/<ID>.md
+  proof: core/release/notes/DGGQ8Q.md:1
 - [ ] Klasse: jeder ASCII-Buchstabe, den ein lateinisches Layout (QWERTZ, AZERTY, Dvorak) tippt, ist das Kommando selbst, auch wenn das Terminal per Kitty-Protokoll eine andere PC-101-Basistaste meldet; nicht-lateinische Layouts (Kyrillisch, Griechisch) folgen weiter der Basistaste. Ein Test ueber diese Eingabeklassen
 - [ ] seen by a person: auf der deutschen Tastatur im eigenen Terminal macht z im Board leere Lanes schmal, ein zweites z wieder breit
 
