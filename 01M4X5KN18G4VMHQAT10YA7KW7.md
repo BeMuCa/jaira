@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:27:26Z
+updated-at: 2026-11-30T03:28:15Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -120,3 +120,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:26 · Berk** — round 5 (worker-ya7kw7): oneLine is now the exported ticket.HandoverLine - one definition used by the reader (Handovers), the writer (HandoverText) and the command's emptiness check, which now runs on the cleaned text (resume.go), so control-, bidi- or BOM-only text exits 2 with nothing written. Handovers also skips a note whose text cleans to nothing. Narrowed per decision: Cc -> space; U+202A-U+202E and U+2066-U+2069 dropped; leading U+FEFF dropped; other Cf (ZWJ, soft hyphen, RLM) kept. Also replaced raw invisible characters that had slipped into two test files with \\u escapes.
 - **2026-11-30 03:27 · Berk** — critique round 6 (after the fourth hunt's send-back): read only afd70e4b8 against the teamlead decision. Closed: emptiness checked on HandoverLine's result at the one place; the cleanup removes exactly Cc, U+202A-202E, U+2066-2069 and a leading BOM. No new finding.
 - **2026-11-30 03:27 · Berk** — testing round 5 (worker-ya7kw7): pass, see test-verdict. hunt-verdict untouched; it names the hunt at 68c1327e6, so afd70e4b8 is not hunted.
+- **2026-11-30 03:28 · Berk** — bughunt: change: core/ticket/handover.go:61 (HandoverLine) - limit - class: text made only of invisible format characters that are kept (zero-width space U+200B, word joiner, LRM/RLM) passes the emptiness check and is listed as a handover that shows nothing; example: 'jaira handover 54EMVR --to ZJVY02 "$(printf "\\u200b")"' exits 0 and --for-lane lists text '<ZWSP>'. No data lost, no sender faked: a known limit per the teamlead decision of this round. ran: scratch board rv/c2
