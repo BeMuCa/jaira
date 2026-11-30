@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:50:52Z
+updated-at: 2026-11-30T02:50:55Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -51,7 +51,7 @@ claimed-at: 2026-11-30T02:41:57Z
 - [x] core/ticket: Handover type, HandoverText(from,text) and Handovers(body) reading notes that start 'handover from <HANDLE>: '; NewHandovers(t) = those at or after handovers-seen (minute precision, absent = all new)
 - [x] internal/cli: 'jaira handover <from> --to <to> [text] [--ticket <id>]' writes one note on the receiver via AppendNote; refuses from==to, empty text, unknown ids
 - [x] show --for-lane: 'handovers' key (from, by, at, text, new) and 'handovers_new' count beside mode, only when there are any; plain text gets a '## Handovers' section with new ones marked
-- [ ] core/move: a move of a ticket that has handovers stamps handovers-seen (minute) and returns the ones new since the last stamp; move prints them on stderr
+- [x] core/move: a move of a ticket that has handovers stamps handovers-seen (minute) and returns the ones new since the last stamp; move prints them on stderr
 - [ ] tests in internal/cli: handover visible in for-lane; second handover after a move is flagged new and printed by the move; refusals
 - [ ] DoD 1: paragraph in core/role/builtin/jaira-teamlead/SKILL.md (split over two boards, link, touch point on both, handover); one line in jaira-worker SKILL.md
 - [ ] docs: README Commands line, docs/COMMANDS.md row, core/release/notes/YA7KW7.md
