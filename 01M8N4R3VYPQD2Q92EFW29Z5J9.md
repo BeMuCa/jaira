@@ -18,14 +18,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:51:30Z
+updated-at: 2026-11-30T02:56:06Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
 outcome-what: "Shipped lane signoff is named 'Signoff' (was 'Human Review') and human 'Question' (was 'HITL'); the pre-process and critique prompts say 'Question lane'; README diagram and text, docs/AGENTS.md and demoworld.sh follow; the four new file versions are appended to core/shipped/shipped.sha256, so jaira update --lanes renames an untouched lane file and keeps and reports an edited one (existing RefreshShipped path, now pinned by a test with the old files as fixtures). TUI tests read the new names."
 outcome-why: "'Human Review' carried the words of two other lanes (review, human) and Berk mixed signoff up with review; he chose Signoff and Question on 30.11."
 outcome-resolves: "DoD 1-3: TestRefreshShippedRenamesThePersonsLanes; internal/tui, core/lane, core/board, core/shipped green with -race; scratch board update renamed signoff and skipped an edited human.md"
-review-summary: none
+review-summary: "Full review of ad0ae0f7f. The two shipped lane files are renamed by their name: field only: 45-signoff.md 'Human Review' -> 'Signoff', 30-human.md 'HITL' -> 'Question'. The ids stay, so commands, tickets and gates are unchanged. The pre-process and critique prompts now say 'Question lane' instead of 'HITL lane'. The four new file hashes are appended to the end of core/shipped/shipped.sha256 and nothing is removed. Through that, the existing jaira update --lanes path (core/lane/refresh.go RefreshShipped) replaces a board lane file that is byte-for-byte an older shipped version and skips a hand-edited one, reporting it. A new test, TestRefreshShippedRenamesThePersonsLanes, pins this with fixtures of the old signoff and human files. The TUI tests, README lane diagram, docs/AGENTS.md, a lane.go comment and demoworld.sh follow the new names. The release note's rename line is a '- ! ' line, and both lines are unwrapped. Left as it was: 'the human review lane' in the generated agent block (core/board/announce.go:167, written into every board's CLAUDE.md and AGENTS.md) and in core/role/jaira/SKILL.md:384."
 review-gaps: "none: no new code, only names, prompts, docs, a test and two fixtures; the test reuses setUpBoard/builtinByID/refreshAction from refresh_test.go; manifest lines appended, cross-checked against scripts/shipped-history.sh output (same set)"
 test-verdict: "pass: go test -race ./internal/tui ./core/lane ./core/board ./core/shipped green, ./internal/cli -run 'Lane|Update|Init|Show' green (targeted per house rule); DoD 1-3 verified; scratch board: update --lanes renamed signoff and human from the old shipped files, kept a hand-edited human.md and reported it skipped, release note shows as '!' in the update output; board TUI at 240 cols shows Question and Signoff, no HITL/Human Review; two parallel updates both exit 0 and land the new files"
 hunt-verdict: "pass: bughunt done at ad0ae0f7f, 0 change, 1 pre-existing (note for the person); run by the worker itself, not a fresh reader"
