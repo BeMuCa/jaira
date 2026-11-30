@@ -4,7 +4,7 @@ title: "Eine Lane-Datei kann mit agents: N sagen, dass N Agenten die Lane laufen
 status: human
 ready: true
 creator: BeMuCa
-assignee: BeMuCa
+assignee: Berk
 goal: "Eine lesende Lane laesst sich in ihrer Lane-Datei mit agents: N besetzen; jaira prueft den Wert, reicht ihn an den Agenten weiter, und die Rollen-Skills sagen, wie N Ergebnisse zu einem werden."
 context: |-
   Heute laeuft jede Lane mit genau einem Agenten; es gibt keinen Schluessel dafuer (ATDG74, Idee von Berk: 5x Haiku in critique).
@@ -26,8 +26,8 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-23T23:01:26Z
-updated-by: BeMuCa
+updated-at: 2026-11-30T02:32:04Z
+updated-by: Berk
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-23T22:56:02Z
 outcome-what: "agents: N is read from lane files (1..9, default 1), refused above 1 on outcome-what or plan lanes, and carried in show --for-lane and lanes show; both role skills say how to unite N agents' findings"
