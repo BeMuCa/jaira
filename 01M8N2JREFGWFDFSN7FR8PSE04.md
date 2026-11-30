@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:36:42Z
+updated-at: 2026-11-30T20:36:46Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -35,7 +35,8 @@ claimed-at: 2026-11-30T20:26:57Z
   proof: jaira note 2026-11-30 'Brainstorm (DoD 1)' on 8PSE04
 - [x] Ein Worker in einem Worktree bewegt ein Ticket; jaira list und das Board im Haupt-Checkout zeigen den neuen Stand ohne pull
   proof: core/ticket/store.go:1201 leftBehind via offBoardDuplicates/List + LoadAnywhere; TestABoardCopyLeftBehindItsFiledCopyIsOffTheBoard, TestABoardCopyTheFiledFileHeldInGitIsOffTheBoard; move from worktree already shown via Store.newest (TestListAndShowGiveTheRefStateOfAFileBehindIt); E2E scratch repo with worktree+merge
-- [ ] Release-Notiz in core/release/notes/<ID>.md
+- [x] Release-Notiz in core/release/notes/<ID>.md
+  proof: core/release/notes/8PSE04.md
 
 ## Options
 
