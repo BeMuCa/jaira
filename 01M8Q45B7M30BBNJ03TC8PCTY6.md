@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:06:12Z
+updated-at: 2026-11-30T21:06:20Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -32,7 +32,8 @@ claimed-at: 2026-11-30T21:04:08Z
 
 ## Definition of Done
 
-- [ ] Notiz am Ticket: welche Commits/Tickets die zusammengelegten Streifen, die Strich-Unterteilung und die gestreckte Einzel-Lane eingefuehrt haben, mit Datum und sha
+- [x] Notiz am Ticket: welche Commits/Tickets die zusammengelegten Streifen, die Strich-Unterteilung und die gestreckte Einzel-Lane eingefuehrt haben, mit Datum und sha
+  proof: ticket note 'DoD1 Herkunft' (c6f605bd4/7f5513ad6 4QMKAF, 9e229f911, d8e026c2b, bd5b2eec3 QPJNQP)
 - [ ] Mit z zeigt das Board jede leere Lane als eigenen duennen Streifen wie im alten Stand, keine zusammengelegten Streifen mit Strichen; ein Test zeigt es
 - [ ] Die Strich-Unterteilung aus Berks Screenshot ist weg; ein Test zeigt es
 - [ ] Der Tastatur-Fix aus DGGQ8Q bleibt erhalten
