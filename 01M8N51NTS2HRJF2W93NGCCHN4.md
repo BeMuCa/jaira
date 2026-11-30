@@ -22,7 +22,7 @@ related: []
 follows: 01M4X5KRHB3FMQDH04Z1YTE87T
 commits: []
 created-at: 2026-11-30T02:37:50Z
-updated-at: 2026-11-30T02:38:49Z
+updated-at: 2026-11-30T11:45:13Z
 updated-by: Berk
 ---
 
@@ -43,4 +43,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 11:45 · Berk** — Berk 30.11.: Kind-Tickets sind der Weg. Die Abhaengigkeit wird beim Anlegen festgelegt: Ticket A bekommt mit, dass es auf Ticket B wartet (z.B. blocked-by/depends-on B), und die Join-Lane laesst A erst weiter, wenn B die geforderte Lane erreicht hat. Pruefen, ob das vorhandene blocked-by dafuer reicht, statt ein neues Feld zu bauen.
