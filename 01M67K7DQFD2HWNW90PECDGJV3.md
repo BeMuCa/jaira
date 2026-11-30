@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T23:44:53Z
-updated-at: 2026-11-30T02:40:50Z
+updated-at: 2026-11-30T02:40:52Z
 updated-by: Berk
 ---
 
@@ -30,6 +30,7 @@ updated-by: Berk
 
 - [x] Brainstorm: Ausloeser (terminale Lane/Feld), wer die Folgetickets anlegt, wie der Teamlead die Kette sieht
   proof: Brainstorm-Notiz Teamlead 2026-11-30 am Ticket
+- [ ] Der Board-Typ project-idea hat nach human eine Uebergabe-Lane; ein Ideen-Ticket mit 'go' erreicht done erst nach der Uebergabe an mindestens ein Ticket eines anderen Boards; Test
 
 ## Options
 
