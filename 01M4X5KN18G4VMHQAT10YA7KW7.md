@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:18:05Z
+updated-at: 2026-11-30T03:18:07Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -107,3 +107,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:15 · Berk** — testing round 3 (worker-ya7kw7): pass, see test-verdict. hunt-verdict untouched (teamlead brief); it names the hunt at 25da8e367, so 71f3c2acf is not hunted.
 - **2026-11-30 03:18 · Berk** — bughunt: change: blocker: core/ticket/handover.go:79 (Handovers) + internal/cli/flow.go:249 (move stderr), :880 (plain lane input) - class: control characters are stripped only when 'jaira handover' writes (HandoverText); every handover read back from the body is printed as stored, and a hand-written note in handover shape counts as a handover (DoD 4), so DoD 7 'no control character survives in handover text' does not hold for it; neighbour: bidi format runes (U+202E, Cf not Cc) survive even the write side; example: 'jaira note B "$(printf 'handover from A: \\x1b[2J\\x1b]0;pwned\\x07 hi')"' then 'jaira move B --to todo' prints ESC[2J, an OSC title sequence and BEL raw on stderr (cat -A: ^[[2J^[]0;pwned^G), and 'show --for-lane' plain prints the same; listed known=true. Blocker by blocker_rule: unmet DoD item. Fix at the cause: apply the same rune map in Handovers() (the one reader every consumer passes), so written and hand-written handovers are both clean; parametrised test over a hand-written note. ran: scratch board rv/c2, jaira note + move, cat -A
 - **2026-11-30 03:18 · Berk** — hunt report: 1 finding (1 change, blocker), note on YA7KW7 | read as diff since 25da8e367: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go core/release/notes/YA7KW7.md | verified on bare remote + 2 clones: sender only on its ref -> known=true; receiver only on its ref -> exit 3 with the pull line (also --json reason on_ref_only), ref unchanged, no file written; lowercase/full-id self notes left out; forged/ambiguous senders listed known=false with '[unverified'; ESC, C1 runes, NEL, U+2028, TAB and invalid UTF-8 cleaned by jaira handover. Targeted tests Handover|Senders green in core/ticket core/move internal/cli. Not checked: deleted/unparseable sender by hand (unit test covers it)
+- **2026-11-30 03:18 · Berk** — bughunt: done at 71f3c2acf - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go core/ticket/handover_test.go
