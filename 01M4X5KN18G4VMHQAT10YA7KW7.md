@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:45:59Z
+updated-at: 2026-11-30T02:46:11Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -54,3 +54,9 @@ claimed-at: 2026-11-30T02:41:57Z
 
 ## Progress
 - **2026-11-30 02:40 · Berk** — Teamlead 2026-11-30: wird jetzt gebaut, Basis origin/master. Es ist der Baustein fuer alles in YTE87T (Notiz 'Brainstorm 2' dort): Uebergabe-, Join- und Diskussions-Lanes bauen spaeter auf dieser Uebergabe auf - also so schneiden, dass ein Gate spaeter fragen kann 'hat Ticket X an Ticket Y uebergeben, wie oft'. Geprueft am 30.11. (0.6.1, Wegwerf-Board): blocked-by greift ueber Boards; 'show --for-lane' reicht nichts von verlinkten Tickets. Vorschlag: 'jaira handover <von> --to <an> "<text>"' (oder --ticket <id>), Text statt Datei (Dateien: FCMP17); Empfaenger sieht es in 'show --for-lane' unter handovers und bekommt einen Hinweis, wenn seit seinem letzten Lane-Start etwas neu oder geaendert ist (DoD 3). DoD 1 ist Skill-Text in core/role/builtin/jaira-teamlead/SKILL.md. Offen fuer die Plan-Lane: Ablage auf dem Sender- oder dem Empfaenger-Ticket (zwei Sessions schreiben sonst dieselbe Datei; Worktree-Dateien haengen ihren Refs nach).
+- **2026-11-30 02:46 · Berk** — plan (worker-ya7kw7): Entscheidungen, selbst getroffen, Person kann widersprechen.
+1) Ablage auf dem EMPFAENGER-Ticket: der Empfaenger liest nur sein eigenes Ticket (show liest den Ref-Stand via Newest), ein spaeteres Join-Gate zaehlt lokal, und 'hat X an Y uebergeben, wie oft' = Handovers(Y) gefiltert nach from=X. Zwei Schreiber auf einer Datei ist derselbe Fall wie eine Teamlead-Notiz auf einem Worker-Ticket: Mutate-Lock plus Ref-Frische (ErrStale zwingt den Empfaenger vor seinem naechsten Schreiben zum pull - genau dann sieht er die Uebergabe).
+2) Eine Uebergabe IST eine Notiz (AppendNote) mit Text 'handover from <HANDLE>: <text>'. Kein neuer Body-Abschnitt, steht in jaira show sichtbar, handgeschrieben in derselben Form zaehlt sie auch.
+3) 'seit dem letzten Lane-Start' gibt es im Code nicht (kein Zeitstempel fuer Lane-Eintritt). Neues Feld handovers-seen, nur auf Tickets mit Uebergaben, von jaira move gestempelt (Minute); was danach kam ist neu. Der Move selbst nennt auf stderr, was seit Eintritt in die Lane neu kam - so sieht der Worker eine Aenderung mitten in der Lane, bevor er weitergeht (DoD 3).
+4) --ticket <id> wie vom Teamlead vorgeschlagen: schreibt 'ticket <HANDLE> - <Titel>' als Text.
+Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, keine Lane-Arten. Ohne nutzbaren Remote reisen Uebergaben zwischen Worktrees nur ueber git, wie jede Notiz.
