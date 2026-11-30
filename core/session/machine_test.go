@@ -3,6 +3,7 @@ package session
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -19,7 +20,7 @@ func TestDefaultIDCarriesNoHostname(t *testing.T) {
 	if host := sanitize(name); len(host) >= 4 && strings.Contains(strings.ToLower(id), strings.ToLower(host)) {
 		t.Errorf("id %q contains the hostname", id)
 	}
-	b, err := os.ReadFile(home + "/machine-id")
+	b, err := os.ReadFile(filepath.Join(home, "machine-id"))
 	if err != nil {
 		t.Fatalf("token not persisted: %v", err)
 	}
