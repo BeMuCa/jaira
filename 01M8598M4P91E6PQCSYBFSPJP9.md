@@ -26,7 +26,7 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:32:07Z
+updated-at: 2026-11-30T02:32:09Z
 updated-by: Berk
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-23T22:56:02Z
@@ -51,6 +51,7 @@ question: "agents above 1 passes the load on a lane that edits code. optimize pr
   proof: core/role/builtin/jaira-worker/SKILL.md 'A lane that runs several agents'; core/role/builtin/jaira-role-lane/SKILL.md 'A lane with several agents'
 - [x] docs und Release-Notiz in core/release/notes/<ID>.md
   proof: README.md 'A lane can run several agents'; core/release/notes/FSPJP9.md; core/lane/template.go
+- [ ] Auf einer Lane, die Code aendert, sagen show --for-lane und die Rollen-Skills: die N Agenten laufen nacheinander (1, dann 2, dann 3), jeder auf dem Stand des vorigen; lesende Lanes weiter parallel
 
 ## Options
 
