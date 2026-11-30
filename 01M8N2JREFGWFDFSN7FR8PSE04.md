@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:31:10Z
+updated-at: 2026-11-30T20:31:13Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -31,7 +31,8 @@ claimed-at: 2026-11-30T20:26:57Z
 
 ## Definition of Done
 
-- [ ] Brainstorm: wie Schreiben nur auf den Ref und 'Ticket reitet mit dem Code' zusammengehen, und ob 1K3RA8/DPSFGE darin aufgehen; als Notiz
+- [x] Brainstorm: wie Schreiben nur auf den Ref und 'Ticket reitet mit dem Code' zusammengehen, und ob 1K3RA8/DPSFGE darin aufgehen; als Notiz
+  proof: jaira note 2026-11-30 'Brainstorm (DoD 1)' on 8PSE04
 - [ ] Ein Worker in einem Worktree bewegt ein Ticket; jaira list und das Board im Haupt-Checkout zeigen den neuen Stand ohne pull
 - [ ] Release-Notiz in core/release/notes/<ID>.md
 
