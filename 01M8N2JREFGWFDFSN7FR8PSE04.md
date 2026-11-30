@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:16:07Z
+updated-at: 2026-11-30T21:16:10Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -92,3 +92,4 @@ question: ""
 - **2026-11-30 21:14 · Berk** — hunt report: 1 finding, 1 change (blocker), as a note on 8PSE04 | read as a diff since 39f62867f: core/ticket/store.go, core/ticket/store_dupe_test.go, core/release/notes/8PSE04.md; new to the list and read for its change (classify) plus callers: internal/cli/root.go; followed CheckFresh callers (Mutate, Archive, Logbook, move.go), Restore, refsync extra(), logbook.go | could not check epic progress counts with a left-behind member (epics need a remote, temp repo had none); targeted tests ran green: go test -race -p 2 ./core/ticket ./core/move, ./internal/cli -run Classif|LeftBehind|Exit
 - **2026-11-30 21:14 · Berk** — bughunt: done at a8bbd8529 - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go internal/cli/root.go
 - **2026-11-30 21:15 · Berk** — testing Runde 2: Gates + Suites gruen (core/ticket, core/move, core/link, core/refsync, core/web, internal/tui, internal/cli, -race -p 2). Bughunt-Blocker (logbook <id> sagt not_terminal mit unmoeglichem Rat; logbook <milestone> zaehlt den abgelegten Ticket als offen) gehoert zu diesem Ticket - erst das Ausblenden + Sperren macht es zur Sackgasse. Zurueck nach in-progress; behoben: Store.LeftBehind (von CheckFresh genutzt) wird in logbookOut vor der Lane-Pruefung gefragt und in der Milestone-Mitgliederschleife als 'schon abgelegt' gezaehlt. Test zuerst rot: TestCommandsThatJudgeATicketSeeACopyLeftBehindAsFiled. Geschwister gesucht: epic/milestone zaehlen ueber List, nicht Load; move ruft CheckFresh schon vor dem Gate; reject auf einer Rest-Kopie mit Archiv-Ablage meldet 'already exists in the archive' - Ablehnung, nur unscharf, gelassen.
+- **2026-11-30 21:16 · Berk** — critique Runde 4: nichts - LeftBehind ist die eine Frage, die CheckFresh und die zwei Logbook-Gates teilen.
