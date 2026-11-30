@@ -20,14 +20,14 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:28:25Z
+updated-at: 2026-11-30T03:30:20Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
 outcome-what: "Round 5 (last on handover text, per teamlead decision): ticket.HandoverLine is the one cleanup for reader, writer and the command's emptiness check; jaira handover refuses text that is empty after cleaning (exit 2, nothing written); Handovers skips a note that cleans to nothing; cleanup narrowed to control characters, bidi embedding/override/isolate controls and a leading BOM - other format characters stay. Rounds 1-4 unchanged."
 outcome-why: "The fourth hunt showed control-only text accepted with exit 0 and written as an unreadable handover, and the blanket format-character removal broke ordinary text (emoji joiners, soft hyphens)."
 outcome-resolves: "DoD 1-7. Checked: input - control-, bidi-, BOM- and breaks-only text refused; emoji ZWJ and soft hyphen survive unchanged; U+202E/U+2066 gone. Concurrency and error paths unchanged."
-review-summary: "none"
+review-summary: "Full review of origin/master...afd70e4b8. Adds 'jaira handover <from> --to <id> <text>' (--ticket <id> hands over a ticket): it writes one note 'handover from <HANDLE>: <text>' on the RECEIVING ticket, text cleaned to one line (line breaks joined by ' / ', control characters to spaces, bidi controls and a leading BOM removed) and refused with exit 2 when nothing is left; a receiver only on its ref is refused with exit 3 and the 'jaira pull <id>' line. Reading: ticket.Handovers parses every note of that shape (hand-typed ones too) and cleans text and author again; Store.Senders marks each sender known or not and drops only self-handovers. 'show --for-lane' lists them under handovers/handovers_new (plain text: a '## Handovers' section, unknown senders marked '[unverified: no such ticket here]'). A CLI move (only it: move.Request.ShowHandovers) stamps the new frontmatter field handovers-seen (UTC minute) and prints on stderr / in --json new_handovers every handover written since the last stamp, so one that arrived mid-lane is seen before the next lane. Teamlead skill gets the two-boards/two-tickets/touch-point/handover recipe, worker skill one line; README, COMMANDS.md, release note, shipped.sha256 updated."
 round: 6
 back-from: testing
 back-by: lane
