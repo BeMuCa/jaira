@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:33:16Z
+updated-at: 2026-11-30T20:33:24Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -27,6 +27,7 @@ outcome-what: "boardFit sizes open lanes with fullColWidth: lanes that fit at mi
 outcome-why: "Berk: open lanes had grown fat (46 cols with z at 200) and z stretched them instead of showing more lanes"
 outcome-resolves: "DoD 1-3 and 5; DoD 4 (seen by a person) is Berk's. Checked: concurrency n/a (pure function on render), error paths n/a, unusual input: width below min (one lane, drawn at min as before), 0 lanes guarded by the early return, 300+ cols (cap, blank right edge); permissions n/a"
 review-summary: none
+review-gaps: "removed nothing further: the change already deleted the stretch block (full, thinCells). fullColWidth kept as a helper - boardFit and two tests call it, and it carries the why. Left: lanewidth_test.go columnWidths reads the border row like TestBoardRowFillsTerminalWidth does inline; not merged, that test measures total row width, the helper per-column widths. No hot-path cost: one division per render."
 ---
 
 # Board-Lanes haben eine Mindest- und Hoechstbreite; in der kompakten Ansicht (z) bleiben offene Lanes so breit wie ohne z
