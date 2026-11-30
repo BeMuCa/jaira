@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:36:57Z
+updated-at: 2026-11-30T03:37:03Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -30,7 +30,8 @@ claimed-at: 2026-11-30T03:34:29Z
 
 ## Definition of Done
 
-- [ ] Brainstorm: Lanes mit Zweck, Prompt-Skizze und welche abwaehlbar sind
+- [x] Brainstorm: Lanes mit Zweck, Prompt-Skizze und welche abwaehlbar sind
+  proof: notes 2026-10-30 21:44 (brainstorm), 2026-10-30 23:45 (answers), 2026-11-30 02:39 (teamlead: names)
 - [ ] 'jaira boards create <name> --type project-idea' legt ein Board mit den Lanes ideas, sharpen, research, value, cut, human, done an; 'jaira boards types' listet den Typ; Test
 - [ ] Die Lane value ist abwaehlbar (requires-option) und auf einem neuen Board dieses Typs standardmaessig an; Test
 - [ ] Ein Ticket ohne Commits erreicht auf diesem Board die terminale Lane; done und human sind die vorhandenen Lanes, keine neue gleicher Art; Test
