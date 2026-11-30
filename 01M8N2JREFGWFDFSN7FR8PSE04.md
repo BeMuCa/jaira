@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:39:01Z
+updated-at: 2026-11-30T20:39:18Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -73,3 +73,4 @@ review-gaps: "removed: leftBehind re-read the board file's header although List 
 - **2026-11-30 20:36 · Berk** — in-progress: gebaut wie geplant, plus ein Fall aus dem echten Board: PWAF22 hat in beiden Kopien dasselbe updated-at, aber andere Bytes (Commit 2cfbea1d1 hat die abgelegte Datei ohne neuen Stempel geaendert). Darum: bei gleichem Stempel gilt die Board-Kopie auch als Rest, wenn die abgelegte Datei genau diese Bytes frueher in git hatte (git log --follow --raw, nur im Gleichstand). Mit dem neuen Binary read-only im Haupt-Checkout geprueft: 'jaira list' zeigt PWAF22 nicht mehr, keine Warnung, 'show PWAF22' liest die Logbook-Datei; git status dort unveraendert. Grenze: Gleichstand in derselben Sekunde mit Bytes, die nie committet wurden (nur im Scratch-Test moeglich) -> Warnung bleibt, wie vorher. Schreibbefehle auf die Rest-Datei sind unveraendert (Load sieht weiter die Datei) - vorher wie nachher.
 - **2026-11-30 20:37 · Berk** — critique: heldBefore laeuft bei jedem List (TUI alle 2 s) zweimal git (gemessen 0.16 s fuer PWAF22 im echten Repo). Antwort cachen wie refsync.hadBefore (hadCache je Inhaltspaar). Sonst nichts: einfachere Form gesucht - die Pruefung muss in List sitzen, weil list/next/Board/Task-Spiegel alle dort lesen; LoadAnywhere ist die zweite Lesestelle (show/web/links). Ref-History statt git-History waere das bestehende Muster (Repo.Had), hilft aber bei PWAF22 nicht: dessen Ref ist weg.
 - **2026-11-30 20:38 · Berk** — critique (2. Runde): nichts mehr. Cache sitzt; ein einmal gecachtes 'nein' bleibt bis zum Neustart, wie bei refsync.hadCache - akzeptiert.
+- **2026-11-30 20:39 · Berk** — waiting: bughunt (background agent) since 21:39
