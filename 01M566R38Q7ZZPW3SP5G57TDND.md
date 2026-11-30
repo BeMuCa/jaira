@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-18T00:31:52Z
-updated-at: 2026-11-30T02:39:36Z
+updated-at: 2026-11-30T02:39:49Z
 updated-by: Berk
 ---
 
@@ -42,4 +42,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 02:39 · Berk** — Teamlead 2026-11-30: Stand am Code. KVMG0K (signoff, origin/feat/KVMG0K-board-switch) hat den Schalter gebaut: .jaira/active-boards im Repo (geteilt), Leertaste im b-Fenster. Damit ist die offene Frage 'Repo oder pro Person' entschieden und DoD 1 fast da. KVMG0K fasst 'jaira boards' (internal/cli/boards.go) und den Teamlead-Skill nicht an - DoD 2 und 3 fehlen noch. Die Liste in den Settings ist 1Z6MRY. Vorschlag: DoD 2 und 3 wandern als zwei Punkte nach 1Z6MRY (dort eingetragen), dieses Ticket wird abgelehnt als ersetzt. Ablehnen ist Berks Sache - deshalb human.
