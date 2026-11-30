@@ -1,7 +1,7 @@
 ---
 id: 01M5GFB0CEC5NVDXHQWSAMJB8G
 title: "Pruefen, ob Tickets ganz auf Refs leben koennen statt als Dateien im Repo (Archiv inklusive)"
-status: ideas
+status: backlog
 ready: true
 creator: berkc
 assignee: Berk
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-11-30T22:37:23Z
+updated-at: 2026-11-30T22:37:27Z
 updated-by: Berk
 claimed-by: fable-amjb8g
 claimed-at: 2026-11-30T22:37:23Z
