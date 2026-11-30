@@ -1,7 +1,7 @@
 ---
 id: 01M566R38Q7ZZPW3SP5G57TDND
 title: "In den Einstellungen waehlt man, welche Boards der Teamlead fuer neue Tickets nehmen darf"
-status: backlog
+status: human
 ready: true
 creator: berkc
 assignee: Berk
@@ -19,8 +19,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-18T00:31:52Z
-updated-at: 2026-11-30T02:39:49Z
+updated-at: 2026-11-30T02:40:24Z
 updated-by: Berk
+question: "57TDND ablehnen? Der Schalter aktiv/inaktiv ist mit KVMG0K gebaut (.jaira/active-boards, b-Fenster). Der Rest steht jetzt in 1Z6MRY: Liste in den Settings, 'jaira boards' zeigt aktiv, Teamlead nimmt nur aktive Boards. A) ablehnen als ersetzt: 'jaira reject 57TDND --why \"ersetzt durch KVMG0K und 1Z6MRY\" --force' (kostet nichts). B) offen lassen und nach 1Z6MRY schliessen (doppelte Buchfuehrung). Empfehlung: A."
 ---
 
 # In den Einstellungen waehlt man, welche Boards der Teamlead fuer neue Tickets nehmen darf
