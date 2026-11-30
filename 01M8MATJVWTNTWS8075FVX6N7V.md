@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-11-30T23:18:11Z
+updated-at: 2026-11-30T23:18:18Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-30T23:16:44Z
@@ -74,3 +74,4 @@ B) from ref changes someone else made, recorded at fetch (as today): (3) message
 'Mine' = assignee is me, or no assignee and creator is me. Keys: question:<id>:<hash of question>, acceptance:<id>:<hash of status+outcome-what+review-summary>, pr_ready:<id>, milestone_done:<milestone id>: a new question or a new round re-notifies, an acked one stays acked.
 Options for the TUI shape were already decided by the person in the context (block right of the ticket count, B, tabs N/C, list left + detail right). Chat: one conversation per person, merged from refs/jaira/inbox/<me>/<them> and refs/jaira/inbox/<them>/<me> (decision 30.11, built here because the Chat tab is its only caller), oldest first, read-only; answering stays 'jaira msg'.
 Rejected alternatives: hooking 'jaira move' to record question/acceptance entries (misses moves from other clones, needs a second path); polling everything through Incoming only (misses my own agents). Open: PR types 10/17 need gh/glab, asked main (note above).
+- **2026-11-30 23:18 · Berk** — waiting: WQNRQN in-progress agent (haiku) on the same files, and main's answer on PR types 10/17, since 00:18; plan P1-P7 written, PR plan item added after the answer
