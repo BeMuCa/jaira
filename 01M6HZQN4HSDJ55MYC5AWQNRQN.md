@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-30T23:13:33Z
+updated-at: 2026-11-30T23:14:33Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-30T23:13:32Z
@@ -281,3 +281,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-11-29 18:59 · Berk** — berkc 29.11.2026: 'Handover soll auch eine Nachricht mitanhängen können, ist beim befehl glaub ich nicht dabei.' -> DoD ergaenzt.
 - **2026-11-29 23:41 · Berk** — Entscheidung 30.11 (berkc): Postfach als Ref pro Paar Absender->Empfaenger (refs/jaira/inbox/<empfaenger>/<absender> o.ae.), jaira fuehrt eingehend+ausgehend zu einem Chat zusammen. Ersetzt den einen Ref pro Empfaenger. Inhalt bleibt vorerst unverschluesselt (Idee dazu: ZQS9X7).
 - **2026-11-30 23:12 · Berk** — berkc 01.12: asap fertigstellen und danach VX6N7V. Die 2 Bughunt-Kanten (doppelte Inbox-Eintraege nach zerstoertem lokalen Zustand) werden als limit akzeptiert - acceptance rule 'lieber doppelt als nie'. Neu: Postfach-Refs pro Paar Absender->Empfaenger (Note 30.11).
+- **2026-11-30 23:14 · Berk** — worker w-wqnrqn 01.12: the 2 bughunt blockers of 26.11 14:42 (acked messages / a baselined assignment recorded again after inbox.json is corrupt and refs-seen is missing or corrupt) are ACCEPTED by berkc 01.12 as a limit, not fixed: they repeat an entry after local state was destroyed, they never lose one (acceptance rule DoD 19, rather twice than never). Same for the RecordFetch lost-update edge (worst case a repeated entry).
