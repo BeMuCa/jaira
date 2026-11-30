@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-30T23:14:41Z
+updated-at: 2026-11-30T23:14:44Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-30T23:13:32Z
@@ -63,7 +63,7 @@ test-verdict: "pass: go build ./... RC=0; go test -race -count=1 RC=0 for core/t
   proof: internal/cli/handover_test.go TestHandoverGivesTheReceiverTheBranchAndTheCommit
 - [x] Uebernahme: 'jaira take <id>' macht mich zum Assignee, der bisherige Assignee bekommt einen Inbox-Eintrag 'X hat dein Ticket uebernommen'; 'jaira pull <id>' holt danach Ticket und Branch in einen Worktree; Test
   proof: internal/cli/handover_test.go TestTakeTellsThePreviousHolderAfterTheirFetch and TestPullChecksOutTheHandedBranchBesideTheClone
-- [x] Nachrichten: 'jaira msg <person> <text>' und 'jaira msg <id> <text>' (an den Assignee) legen eine Nachricht auf einen Ref pro Paar Absender->Empfaenger ab (refs/jaira/inbox/<empfaenger>/<absender>, Commits werden angehaengt; Entscheidung 30.11); sie erscheint im Inbox des Empfaengers wie eine Zuweisung; Test
+- [ ] Nachrichten: 'jaira msg <person> <text>' und 'jaira msg <id> <text>' (an den Assignee) legen eine Nachricht auf einen Ref pro Paar Absender->Empfaenger ab (refs/jaira/inbox/<empfaenger>/<absender>, Commits werden angehaengt; Entscheidung 30.11); sie erscheint im Inbox des Empfaengers wie eine Zuweisung; Test
   proof: internal/cli/msg_test.go TestMsgReachesThePersonsInboxAsDataNotAnInstruction, TestMsgToATicketGoesToItsAssignee
 - [x] 'jaira people' listet die Aliase, die in diesem Repo aktiv sind (Assignees, Creator, Commit-Autoren der letzten 30 Tage), mit --json; Test
   proof: internal/cli/people_active_test.go TestPeopleActiveNamesWhoIsWorkingHere
