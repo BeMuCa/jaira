@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:19:06Z
+updated-at: 2026-11-30T21:19:21Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -98,3 +98,4 @@ question: ""
 - **2026-11-30 21:17 · Berk** — hunt report: 1 finding, 0 change, 1 pre-existing, as a note on 8PSE04 | read whole: internal/cli/logbook.go, internal/cli/leftbehind_test.go (new to the list); read as a diff since a8bbd8529: core/ticket/store.go (LeftBehind extracted from CheckFresh), core/release/notes/8PSE04.md, core/ticket/store_dupe_test.go, internal/cli/root.go (no diff in the last three) | nothing left unchecked; the new leftbehind test only fails the milestone half when the error says 'still holds work', so a different milestone failure would pass it - a test weakness, not a defect
 - **2026-11-30 21:17 · Berk** — bughunt: done at 0313cfed9 - 1 finding (0 change, 1 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go internal/cli/leftbehind_test.go internal/cli/logbook.go internal/cli/root.go
 - **2026-11-30 21:19 · Berk** — testing Runde 3: gruen. Pre-existing Fund des Hunts (Milestone-Gate zaehlt unlesbares Mitglied als abgelegt) ist ein anderes Thema - kein Ticket angelegt, um das echte Board nicht ohne Auftrag zu beschreiben; fuer den Teamlead zum Anlegen mit --follows 8PSE04. Test-Schwaeche aus dem Hunt geschlossen: der Milestone-Teil verlangt jetzt Erfolg.
+- **2026-11-30 21:19 · Berk** — waiting: bughunt round 4 over 458ce593e (background agent) since 22:19; review waits for it
