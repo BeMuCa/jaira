@@ -22,7 +22,8 @@ related: []
 follows: 01M4X5KRHB3FMQDH04Z1YTE87T
 commits: []
 created-at: 2026-11-30T02:37:38Z
-updated-at: 2026-11-30T02:37:38Z
+updated-at: 2026-11-30T04:00:06Z
+updated-by: Berk
 ---
 
 # Lane-Art Join: eine Lane mit join-from wartet auf Uebergaben eines anderen Boards, zur Laufzeit je Ticket einstellbar
