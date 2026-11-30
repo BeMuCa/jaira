@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:16:28Z
+updated-at: 2026-11-30T21:16:31Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -44,6 +44,7 @@ review-verdict-gaps: |-
   note: limit: full lanes still stretch to the terminal width and the line under a lane header stays - both were in the August board (ticket note DoD1 Herkunft); a width cap is T6P2AV
   note: limit: the branch carries DGGQ8Q's two commits (0400bf4fd, 5567f1207) via merge 17cff629a, so its pull request lands DGGQ8Q too
   note: elsewhere: a lane name with double-width runes (CJK, emoji) in a thin strip may overflow the 4-cell strip - view.go renderThinColumn, same before 4QMKAF, from the bughunt note, not reproduced
+review-check: "1. cd /home/berk/git/.worktrees/jAIra-8pcty6 && go build -o /tmp/jaira-8pcty6 ./cmd/jaira  2. copy a board you know to a scratch dir with no git remote (the TUI pushes refs), cd there and run /tmp/jaira-8pcty6  3. press z: every empty lane is its own thin strip with its whole name down it, one box per lane, no '─' lines between names inside a strip  4. press z again: all lanes normal width again  5. type a filter that matches nothing (e.g. / then xyzxyz), press z: the lane under the cursor stays full width with its name and '0', the rest are strips; h and l move the full lane along  6. DoD 5 (seen by a person): this is it - tick it if the board looks like the August one with and without z and with the filter  7. optional: go test -race ./internal/tui -run 'TestZ|Qwertz' -count=1 prints ok"
 ---
 
 # Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane
