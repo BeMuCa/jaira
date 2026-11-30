@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:12:55Z
+updated-at: 2026-11-30T02:12:58Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
@@ -43,6 +43,16 @@ review-verdict-gaps: |-
   note: edge: a gone line whose handle equals an existing ticket's handle - rm <m> <handle> resolves to the existing ticket, finds it not in the milestone and prints 'Nothing to do' (exit 0) while the dead line stays; the full id still removes it. Needs a handle collision, rare; fix would be to try memberNamed when the resolved ticket is not a member
   note: edge: rm treats ANY resolveRef failure as 'gone' (resolveRef folds every LoadAnywhere error into no_such_ticket, tickets.go:1919-1925) - a ticket file that exists but fails to parse has its line removed with the text 'no file, no ref, not filed', which is then untrue; fix: check errors.Is(err, ticket.ErrNotFound) from s.LoadAnywhere before taking the gone path
   note: elsewhere: jaira epic rm has the same refusal for a gone ticket (internal/cli/epics.go:202), already filed as QXGY2Q
+review-check: |-
+  1. cd /home/berk/git/.worktrees/jAIra-qt6etn && go build -o /tmp/jaira-qt6etn ./cmd/jaira
+  2. Make a scratch board: mkdir /tmp/qt && cd /tmp/qt && git init && git commit --allow-empty -m init && /tmp/jaira-qt6etn init
+  3. /tmp/jaira-qt6etn create keep --goal g --context c --dod d and /tmp/jaira-qt6etn create gone --goal g --context c --dod d; note both handles (last 6 characters of the ids shown).
+  4. /tmp/jaira-qt6etn milestone create m1 <keep-handle> <gone-handle>
+  5. Delete the ticket file: rm .jaira/tickets/*<gone-handle>*
+  6. /tmp/jaira-qt6etn milestone rm m1 <gone-handle>; echo $? - you see '<HANDLE> removed from "m1" (its ticket is missing: no file, no ref, not filed)', 'm1 now holds 1 ticket(s).' and 0.
+  7. Run the same command again - you see 'names no ticket here and no single line of milestone "m1"' and exit 3.
+  8. /tmp/jaira-qt6etn milestone add m1 <gone-handle> - still refused with 'does not name a ticket here', exit 3.
+  Wrong if: step 6 refuses the handle or exits non-zero, the line is still in .jaira/milestones/m1-*.md, or step 8 adds the line.
 ---
 
 # jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt
