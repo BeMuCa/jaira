@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:27:41Z
+updated-at: 2026-11-30T20:32:24Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -29,7 +29,8 @@ claimed-at: 2026-11-30T20:26:55Z
 
 ## Definition of Done
 
-- [ ] Eine offene Lane ist nie breiter als die Hoechstbreite; ein Test bei 200 und 300 Spalten zeigt es
+- [x] Eine offene Lane ist nie breiter als die Hoechstbreite; ein Test bei 200 und 300 Spalten zeigt es
+  proof: internal/tui/lanewidth_test.go TestOpenLaneNeverWiderThanMax (200 and 300 cols, 10 and 14 lanes, with/without z)
 - [ ] Mit z haben offene Lanes dieselbe Breite wie ohne z; ein Test vergleicht beide
 - [ ] Bei 200 Spalten und 14 Lanes, davon 7 leer, sind mit z alle 14 Lanes sichtbar; ein Test zeigt es
 - [ ] seen by a person: Berk hat das Board in seinem Terminal mit und ohne z angesehen
