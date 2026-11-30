@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:54:14Z
+updated-at: 2026-11-30T03:54:22Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -36,7 +36,7 @@ review-gaps: |-
   note: limit: the options file acts only on tickets created on the board; a ticket moved onto it with "jaira set <id> board=" keeps its Options
   note: elsewhere: core/validate/validate.go:342 says "cannot leave the backlog yet" for a ticket on a board without a backlog lane (ran: jaira validate on a project-idea board) - board types (Y2C9QN) or new ticket
   note: elsewhere: "jaira lanes show <id>" has no --board ("unknown flag: --board"), so a named board's lane cannot be shown - new ticket
-test-verdict: "pass: go build ./..., go vet core/lane internal/cli, targeted go test core/lane (Board|Refresh|Option|Default|Shipped), internal/cli (Board|Option|Update|Lanes), internal/tui (Option|Create|DefaultBoard), core/shipped - all ok, no -race (house rule: suite before PR). DoD 2-5 verified on the tree: TestProjectIdeaType, TestProjectIdeaRunsToDoneWithoutCommits. Scratch board (HOME/JAIRA_HOME under bin-ceymk1, no remote): boards create --type project-idea, two tickets walked ideas->sharpen->research->[value]->cut->human->done with value on and unticked, git log = 1 commit (init) - both reached done; no lane warning; update --lanes: 0 updated, 12 unchanged, 0 skipped; existing board exit 3; --type Project-Idea exit 2; board name Other2 exit 2. Left for a person: the TUI new-ticket dialog on a project-idea board (value pre-ticked) not tried by hand; no hunt-verdict (no hunter started, per teamlead brief)."
+test-verdict: "pass (round 2, at 8a7f3b93e): go build ./..., gofmt, go vet core/gate core/lane internal/cli; full package tests core/move, core/gate, core/lane, internal/tui, internal/cli all ok (no -race; suite before PR is the teamlead's). New tests TestBoardTypesRankEveryLaneOnce and TestAgentCannotStepOverAHumanExitLane each fail with their fix reverted (checked). Scratch board repo3 (HOME/JAIRA_HOME under bin-ceymk1, no remote): ideas board lists ...human -> signoff -> done; one idea with value on (next after research: value), one unticked (next: cut); both: cut->done exit 3 'human checkpoint on the way to done', cut->signoff ok, signoff->done exit 3; git log 1 commit (init); update --lanes: 0 updated, 13 unchanged, 0 skipped. Not verified: a person's TUI acceptance signoff->done on that board (gate-level only, Interactive=true in the test); the TUI new-ticket dialog with value pre-ticked. hunt-verdict and review fields untouched."
 hunt-verdict: "pass: bughunt done at cc497726e, 0 change blockers, 1 change edge (cut/human share precedence 40, note), 2 pre-existing (notes for the person)"
 review-verdict: "accept: every definition-of-done item holds (tests TestProjectIdeaType and TestProjectIdeaRunsToDoneWithoutCommits pass, scratch-board walk confirms); one fix-now edge (cut/human precedence tie) goes back once"
 review-round: 1
