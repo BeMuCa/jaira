@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:16:23Z
+updated-at: 2026-11-30T21:16:26Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -30,7 +30,11 @@ outcome-what: "Under z every empty lane is again its own thin strip with its ful
 outcome-why: "Berk 30.11.: the folded strips with '─' between names read worse than the August board; z with a no-hit filter left only strips."
 outcome-resolves: "8PCTY6 DoD 2, 3, 4, 6; DoD 1 as ticket note"
 review-summary: "Full review at 35b7597d1. Takes back 4QMKAF's z-fold: internal/tui/view.go boardFit no longer groups neighbouring empty lanes into one strip and renderThinColumn draws exactly one lane per strip with its full name (no '─' row between names, no initials) - view.go is now identical to its state before c6f605bd4 except for one new 7-line rule: when z would make every lane thin (e.g. a filter with no hits), the cursor lane stays full width so it shows its header and '0'. lanefold_test.go (tests of the fold) is deleted; thinstrip_test.go adds two tests for one-strip-per-lane and the all-empty case. The branch also merges feat/dggq8q (Kitty/QWERTZ z key fix, keylayout.go) unchanged. Release note core/release/notes/8PCTY6.md says z looks as before 0.6.9."
-review-gaps: "none - the change is a revert of 4QMKAF's view.go hunks plus a 4-line rule; lanefold_test.go went with the code it tested. Left alone: thin strips taller than a short column (name longer than the body height) overflow below the full columns - pre-existing, same on 05e92ab51."
+review-gaps: |-
+  note: edge: fix-now: DoD 2 is unticked although the code meets it - tick it with proof TestZDrawsEveryEmptyLaneAsItsOwnStrip (internal/tui/thinstrip_test.go:172); left open, the move to done is refused
+  note: limit: full lanes still stretch to the terminal width and the line under a lane header stays - both were in the August board (ticket note DoD1 Herkunft); a width cap is T6P2AV
+  note: limit: the branch carries DGGQ8Q's two commits (0400bf4fd, 5567f1207) via merge 17cff629a, so its pull request lands DGGQ8Q too
+  note: elsewhere: a lane name with double-width runes (CJK, emoji) in a thin strip may overflow the 4-cell strip - view.go renderThinColumn, same before 4QMKAF, from the bughunt note, not reproduced
 test-verdict: "pass: go build/vet/gofmt clean, go test -race -count=1 ./internal/tui ok (192s, RC=0); DoD 1,2,3,4,6 verified in tree (TestZDrawsEveryEmptyLaneAsItsOwnStrip, TestZKeepsTheCursorLaneFullWhenEveryLaneIsEmpty, TestQwertzZThinsEmptyLanesAndWidensThemAgain); shotgen on scratch board without remote, 160x16: z = 9 own strips + HITL full, same shape as 05e92ab51; filter qqq + z = Backlog full, 9 strips (old: 10 strips); failure path: no lanes guarded by len(m.cols)>0; writes nothing, so no two-writer case. DoD 5 left for Berk."
 hunt-verdict: "pass: bughunt done at 35b7597d1, 0 change, 0 pre-existing"
 ---
