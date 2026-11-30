@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:08:55Z
+updated-at: 2026-11-30T21:09:20Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -58,3 +58,4 @@ outcome-resolves: "8PCTY6 DoD 2, 3, 4, 6; DoD 1 as ticket note"
 ## Progress
 - **2026-11-30 21:06 · Berk** — DoD1 Herkunft (gerendert mit 05e92ab51 vom 31.08. und HEAD, Board-Kopie ohne Remote, shotgen 160x16): (a) zusammengelegte Streifen mit Anfangsbuchstaben/Namen: c6f605bd4 2026-11-26 feat(4QMKAF) 'z folds neighbouring empty lanes into one strip' + 7f5513ad6 2026-11-26 fix(4QMKAF) unknown-lane initial; gemergt mit PR #266 (f3002aee3). Ticket 4QMKAF (Alex/Sascha, Anlass: Maintainer-Screenshot 23.11.). (b) Strich zwischen Lane-Namen im Streifen ('─'-Zeile, view.go renderThinColumn): ebenfalls c6f605bd4 (4QMKAF). Die Linie unter dem Lane-Kopf (view.go:589) ist aelter: 9e229f911 2026-08-11 (kein Ticket) und im alten Stand 31.08. genauso da - bleibt. (c) gestreckte Einzel-Lane: Deckel entfernt in d8e026c2b 2026-08-17 (kein Ticket), duenne Streifen bd5b2eec3 2026-08-27 (QPJNQP), +2-Rand weg fa8e3aa10 2026-10-18 (X3A8RZ); gestreckt war auch der alte Stand (HITL 102 von 160 Spalten alt, 150 neu) - neu breiter nur weil 4QMKAF 9 Streifen zu 2 zusammenlegt. (d) Filter ohne Treffer + z: alle Lanes duenn, Cursor-Lane auch - so schon im alten Stand (bd5b2eec3). Lane-Fokus (lanefocus.go, b4a7bae05 2026-08-13) ist nicht die Ansicht der Screenshots und bleibt unberuehrt.
 - **2026-11-30 21:06 · Berk** — Entscheidungen (vom Worker gesetzt, Berk kann widersprechen): 1) 4QMKAF-Faltung komplett zurueck (DoD 2 nennt sie ausdruecklich) - jede leere Lane wieder eigener 4-Zellen-Streifen mit vollem Namen; renderThinColumn wie vor 26.11. 2) 'Strich-Unterteilung' = die Striche zwischen Lane-Namen im gefalteten Streifen; die Kopflinie unter 'HITL 1' gab es schon am 11.08. und bleibt (falls doch die gemeint war: eine Zeile, view.go:589). 3) Streckung bleibt wie im alten Stand; ein Deckel ist T6P2AV (signoff). 4) Neu, aus dem Ziel: wenn z jede Lane duenn machen wuerde (z.B. Filter ohne Treffer), bleibt die Cursor-Lane voll breit - sonst aendert sich am alten z nichts.
+- **2026-11-30 21:09 · Berk** — critique: none - single caller boardFit/renderBoard (view.go:273,315), revert restores the pre-26.11. shape verbatim, all-thin rule is 4 lines in the one place that decides layout; no doc or other file mentions folding.
