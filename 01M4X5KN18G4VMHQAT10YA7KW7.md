@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: review
+status: in-progress
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:10:15Z
+updated-at: 2026-11-30T03:10:17Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -28,10 +28,10 @@ outcome-what: "Round 2 (hunt findings): ticket.HandoverText joins the text's lin
 outcome-why: "The hunt showed a newline in handover text forging a second handover (other sender, author, time) and breaking out of Progress, and TUI moves stamping handovers-seen with nobody told, which took the new mark off a handover the worker never saw."
 outcome-resolves: "DoD 1-6. Checked: input - LF/CRLF/CR, note-heading line, handover-shaped line, '## ' heading, parametrised test fails 7x without the fix; hand-written unknown sender/self dropped. Concurrency unchanged (one Mutate). Error paths: FromTickets treats any load error (not found, ambiguous) as no ticket. Accepted limits per teamlead: clock skew on the new mark; plain 'jaira note' newlines (RFC7GA)."
 review-summary: "none"
-round: 3
+round: 4
 back-from: review
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "round 2: none removed. handoversJSON now serves the lane input and move --json (was inlined once); the json loop's isNew local went with it. Considered: FromTickets calls LoadAnywhere per handover - a handful per ticket, only on for-lane and move; HandoverText's FieldsFunc+TrimSpace is the minimum that also catches a lone CR. Round 1 gaps unchanged."
 test-verdict: "pass at 25da8e367 (round 2): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0; TestHandoverTextCannotForgeOrBreakOut fails 7x with the join removed (mutation check). DoD 1-6 checked in the tree. Scratch board: the hunter's forging text lands as ONE note from the real sender, no '## Injected' line, nothing from 2VZDYR/alice; hand-written 'handover from ZZZZZZ' not listed; move --json carries new_handovers, stderr names them; 3 parallel handovers + a move all landed; no text exits 2. TUI not run by hand: that TUI moves no longer stamp is covered by TestMoveStampsHandoversSeenOnlyWhereTheyAreShown only."
 hunt-verdict: "pass: bughunt done at 25da8e367, 0 blockers; 4 change: 2 edge (FromTickets silently drops a handover whose sender no longer resolves, e.g. deleted, handover.go:70; control chars other than \\n/\\r printed raw on move stderr, flow.go:248), 2 limit (one LoadAnywhere per handover per show/move, handover.go:72; TUI moves leave the stamp so the next CLI move re-announces, move.go:189)"
