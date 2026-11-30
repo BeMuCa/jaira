@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:36:46Z
+updated-at: 2026-11-30T20:36:49Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -61,3 +61,4 @@ claimed-at: 2026-11-30T20:26:57Z
 - Sparse-Checkout ohne .jaira/ fuer Worker: NICHT empfohlen. (1) jaira hat den Fallback schon: Discover (core/ticket/store.go:289) nimmt das Board des Haupt-Checkouts, wenn der Worktree kein .jaira/tickets hat (per gitwt.MainCheckout). Dann schreibt der Worker seine Ticket-Dateien IN den Haupt-Checkout - im Scratch-Test passiert. (2) Dann kann die Ticket-Datei nicht mit dem Code im Branch committet werden, und 'jaira logbook' legt sie im Haupt-Checkout ab statt im PR-Branch. Das bricht 'the ticket rides with the code' und den PR-Ablauf. (3) Es hilft dem Haupt-Board nicht: dessen Duplikate entstehen im Haupt-Checkout.
 - Ganz auf Refs schreiben (Titel/Ziel dieses Tickets) ist groesser und hat schon ein Ideen-Ticket: AMJB8G. Hier gebaut wird nur, was DoD 2 verlangt (Berks Notiz 20:26).
 - Noch offen, nicht gebaut: Ref schon weg (gelandet), aber master im Haupt-Checkout noch nicht gezogen -> die alte Kopie zeigt noch die alte Karte, ohne Duplikat. Die Warnung dafuer gibt es in 'jaira fetch' (Departed).
+- **2026-11-30 20:36 · Berk** — in-progress: gebaut wie geplant, plus ein Fall aus dem echten Board: PWAF22 hat in beiden Kopien dasselbe updated-at, aber andere Bytes (Commit 2cfbea1d1 hat die abgelegte Datei ohne neuen Stempel geaendert). Darum: bei gleichem Stempel gilt die Board-Kopie auch als Rest, wenn die abgelegte Datei genau diese Bytes frueher in git hatte (git log --follow --raw, nur im Gleichstand). Mit dem neuen Binary read-only im Haupt-Checkout geprueft: 'jaira list' zeigt PWAF22 nicht mehr, keine Warnung, 'show PWAF22' liest die Logbook-Datei; git status dort unveraendert. Grenze: Gleichstand in derselben Sekunde mit Bytes, die nie committet wurden (nur im Scratch-Test moeglich) -> Warnung bleibt, wie vorher. Schreibbefehle auf die Rest-Datei sind unveraendert (Load sieht weiter die Datei) - vorher wie nachher.
