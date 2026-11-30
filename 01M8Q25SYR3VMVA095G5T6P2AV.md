@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:42:30Z
+updated-at: 2026-11-30T20:42:55Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -28,7 +28,7 @@ outcome-why: "Berk: open lanes had grown fat (46 cols with z at 200) and z stret
 outcome-resolves: "DoD 1-3 and 5; DoD 4 (seen by a person) is Berk's. Checked: concurrency n/a (pure function on render), error paths n/a, unusual input: width below min (one lane, drawn at min as before), 0 lanes guarded by the early return, 300+ cols (cap, blank right edge); permissions n/a"
 review-summary: "none (fix round: 2 test lines from review fix-now; nothing to criticise)"
 review-gaps: "fix round: nothing to remove - two test lines changed (Logf->Fatalf, Skipf text)"
-test-verdict: "pass: gofmt/vet/build clean; go test -race -p 2 ./internal/tui ./scripts/... RC=0 after clean testcache (no full ./... per house rule). DoD 1,2,3,5 verified: proof tests exist and pass (also shown failing on the old view.go). DoD 4 left for the person. Function: shotgen on a remote-less copy of the real 14-lane board - 200 cols 11 lanes of 18 without z, all 14 with z at 18; 300 cols 21; 500 cols capped at 28 with blank edge; 10/17/40 cols render without panic. Change writes nothing - no concurrency/failure-write path."
+test-verdict: "pass (round 2, stop-after-fix): build/vet clean; go test -race -p 2 -count=1 ./internal/tui over the lane-width, fold and z tests RC=0; delta is 2 test lines; DoD 1-3,5 still hold, DoD 4 left for the person"
 hunt-verdict: "pass: bughunt done at 426e9607a, 0 findings (0 change, 0 pre-existing)"
 review-verdict: "accept: DoD 1-3 and 5 are met by the code and the new tests (go test -race ./internal/tui passes, gofmt/vet clean); DoD 4 is the person's to tick and correctly open; one small test gap goes back as fix-now"
 review-round: 1
