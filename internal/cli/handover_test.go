@@ -282,3 +282,94 @@ func TestHandoverWithNoRemoteWritesNothing(t *testing.T) {
 		t.Errorf("assignee %v after a refused handover, want none", got["assignee"])
 	}
 }
+
+// ticketLine returns the first line starting with prefix in any ticket file of
+// the board in dir, or "" when no ticket file has one.
+func ticketLine(t *testing.T, dir, prefix string) string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range strings.Split(string(b), "\n") {
+			if strings.HasPrefix(line, prefix) {
+				return line
+			}
+		}
+	}
+	return ""
+}
+
+// assignedEntry fetches in dir and returns the ticket of the inbox entry that
+// carries commit: the handover's branch, commit and message as the receiver sees
+// them in jaira inbox --json.
+func assignedEntry(t *testing.T, dir, commit string) map[string]any {
+	t.Helper()
+	if out, err := runCLI(t, dir, "fetch"); err != nil {
+		t.Fatalf("fetch: %v\n%s", err, out)
+	}
+	out, err := runCLI(t, dir, "inbox", "--json")
+	if err != nil {
+		t.Fatalf("inbox --json: %v\n%s", err, out)
+	}
+	var got struct {
+		Entries []struct {
+			Tickets []map[string]any `json:"tickets"`
+		} `json:"entries"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, r := range got.Entries {
+		for _, tk := range r.Tickets {
+			if tk["commit"] == commit {
+				return tk
+			}
+		}
+	}
+	t.Fatalf("no inbox entry carries commit %s in %s", commit, out)
+	return nil
+}
+
+func TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace, h, branch := handOverSetup(t)
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("baseline fetch: %v\n%s", err, out)
+	}
+	// The message is stored with its whitespace collapsed, as one line.
+	if out, err := runAndSend(t, ada, "handover", h, "grace", "--message", "please   review\nthe branch"); err != nil {
+		t.Fatalf("handover with a message: %v\n%s", err, out)
+	}
+	head := strings.TrimSpace(gitOut(t, ada, "rev-parse", "HEAD"))
+	const want = "please review the branch"
+	if line := ticketLine(t, ada, "handover-message:"); line != "handover-message: "+want {
+		t.Errorf("ticket file line %q, want the collapsed message", line)
+	}
+	got := assignedEntry(t, grace, head)
+	if got["text"] != want || got["branch"] != branch || got["commit"] != head {
+		t.Errorf("receiver's entry carries text %v, branch %v, commit %v; want %q, %s, %s", got["text"], got["branch"], got["commit"], want, branch, head)
+	}
+	if out, err := runCLI(t, grace, "inbox"); err != nil || !strings.Contains(out, want) {
+		t.Errorf("jaira inbox text output %q (err %v), want it to show the message", out, err)
+	}
+
+	// A handover without --message clears the message, so an old one never rides
+	// on a new handover.
+	gitRun(t, ada, "commit", "--allow-empty", "-q", "-m", "more work")
+	if out, err := runAndSend(t, ada, "handover", h, "grace"); err != nil {
+		t.Fatalf("second handover: %v\n%s", err, out)
+	}
+	head2 := strings.TrimSpace(gitOut(t, ada, "rev-parse", "HEAD"))
+	if line := ticketLine(t, ada, "handover-message:"); line != "" {
+		t.Errorf("ticket file still has %q after a handover without a message", line)
+	}
+	if got := assignedEntry(t, grace, head2); got["text"] != nil && got["text"] != "" {
+		t.Errorf("second handover's entry carries text %v, want none", got["text"])
+	}
+}

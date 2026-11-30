@@ -90,6 +90,10 @@ func Line(r Row, name string) string {
 		return fmt.Sprintf("%d tickets in %s %s %s", len(r.Entries), Clean(r.Group), verb, from)
 	default:
 		e := r.Entries[0]
-		return fmt.Sprintf("%s  %s %s: %s", ticket.Handle(e.ID), verb, from, Clean(e.Title))
+		line := fmt.Sprintf("%s  %s %s: %s", ticket.Handle(e.ID), verb, from, Clean(e.Title))
+		if note := Clean(e.Text); note != "" {
+			line += " (note: " + note + ")"
+		}
+		return line
 	}
 }

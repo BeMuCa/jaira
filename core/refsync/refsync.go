@@ -1194,7 +1194,9 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batc
 	// A handover to me again: the assignee stayed me, but a new branch and commit
 	// reached the ticket from someone else, and nothing else tells me.
 	if mine(now.Assignee) && (!mine(oldAssignee) || now.HandoverCommit != oldCommit) {
-		out = append(out, entry(inbox.Assigned))
+		e := entry(inbox.Assigned)
+		e.Text = now.HandoverMessage
+		out = append(out, e)
 	}
 	if mine(oldAssignee) && now.Assignee != "" && !mine(now.Assignee) {
 		out = append(out, entry(inbox.Taken))
@@ -1202,62 +1204,69 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batc
 	return out
 }
 
-// inboxSeen is the refs-seen key of the inbox ref with this slug. Ticket ids
-// are the other keys, and no id has the prefix.
-func inboxSeen(slug string) string { return "inbox:" + slug }
+// inboxSeen is the refs-seen key of the inbox ref of one sender to one
+// recipient. Ticket ids are the other keys, and no id has the prefix.
+func inboxSeen(to, from string) string { return "inbox:" + to + "/" + from }
 
-// messageEntries reads the inbox ref of each of my names and returns the
-// messages that arrived since this clone last fetched it. A line already in the
-// inbox at the commit the clone last saw is not returned, so a message whose
-// acked key has been pruned does not come back. It also returns the commit each
-// inbox is at now, for the seen-state. An inbox nobody has written to is empty,
-// not an error.
+// messageEntries reads the inbox ref of each sender to each of my names and
+// returns the messages that arrived since this clone last fetched it. A line
+// already in the inbox at the commit the clone last saw is not returned, so a
+// message whose acked key has been pruned does not come back. It also returns
+// the commit each inbox is at now, for the seen-state. An inbox nobody has
+// written to is empty, not an error.
 func (y *Syncer) messageEntries(known seen) ([]inbox.Entry, seen, error) {
 	var out []inbox.Entry
 	tips := seen{}
 	done := map[string]bool{}
 	for _, name := range y.Me {
-		slug := inbox.Slug(name)
-		if slug == "" || done[slug] {
+		to := inbox.Slug(name)
+		if to == "" || done[to] {
 			continue
 		}
-		done[slug] = true
-		content, sha, err := y.Repo.ReadInbox(slug)
-		if errors.Is(err, gitref.ErrNoRef) {
-			continue
-		}
+		done[to] = true
+		senders, err := y.Repo.ListInboxSenders(to)
 		if err != nil {
 			return nil, nil, err
 		}
-		tips[inboxSeen(slug)] = sha
-		prev := known[inboxSeen(slug)]
-		if prev == sha {
-			continue
-		}
-		msgs, err := inbox.Parse(content)
-		if err != nil {
-			return nil, nil, err
-		}
-		// A first sight has no previous commit, so every line is new: they are
-		// addressed to this user. Lines are keyed by their content, so a line
-		// that was at prev is the same line now.
-		had := map[string]bool{}
-		if prev != "" {
-			if old, err := y.Repo.ReadInboxAt(slug, prev); err == nil {
-				// An old commit that does not parse counts as no lines: failing here
-				// would repeat on every fetch, since the seen-state is not saved.
-				if prior, err := inbox.Parse(old); err == nil {
-					for _, m := range prior {
-						had[m.Key] = true
+		for _, from := range senders {
+			key := inboxSeen(to, from)
+			content, sha, err := y.Repo.ReadInbox(to, from)
+			if errors.Is(err, gitref.ErrNoRef) {
+				continue
+			}
+			if err != nil {
+				return nil, nil, err
+			}
+			tips[key] = sha
+			prev := known[key]
+			if prev == sha {
+				continue
+			}
+			msgs, err := inbox.Parse(content)
+			if err != nil {
+				return nil, nil, err
+			}
+			// A first sight has no previous commit, so every line is new: they are
+			// addressed to this user. Lines are keyed by their content, so a line
+			// that was at prev is the same line now.
+			had := map[string]bool{}
+			if prev != "" {
+				if old, err := y.Repo.ReadInboxAt(to, from, prev); err == nil {
+					// An old commit that does not parse counts as no lines: failing here
+					// would repeat on every fetch, since the seen-state is not saved.
+					if prior, err := inbox.Parse(old); err == nil {
+						for _, m := range prior {
+							had[m.Key] = true
+						}
 					}
 				}
 			}
-		}
-		for _, m := range msgs {
-			if had[m.Key] {
-				continue
+			for _, m := range msgs {
+				if had[m.Key] {
+					continue
+				}
+				out = append(out, inbox.Entry{Key: m.Key, Kind: inbox.Message, ID: m.Ticket, From: m.From, At: m.At, Text: m.Text})
 			}
-			out = append(out, inbox.Entry{Key: m.Key, Kind: inbox.Message, ID: m.Ticket, From: m.From, At: m.At, Text: m.Text})
 		}
 	}
 	return out, tips, nil

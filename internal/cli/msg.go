@@ -66,8 +66,9 @@ repository can read them.`,
 			if refs == nil || refs.Repo == nil {
 				return fail(ExitValidation, "no_refs", "messages travel on a git ref, and this board has no repository")
 			}
-			mail := inbox.Mail{At: time.Now().UTC(), From: shownName(identity()), Ticket: ticketID, Text: text}
-			if err := inbox.Send(refs.Repo, inbox.Slug(to), mail); err != nil {
+			from := shownName(identity())
+			mail := inbox.Mail{At: time.Now().UTC(), From: from, Ticket: ticketID, Text: text}
+			if err := inbox.Send(refs.Repo, inbox.Slug(to), inbox.Slug(from), mail); err != nil {
 				return err
 			}
 			if g.jsonOut {

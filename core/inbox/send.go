@@ -34,8 +34,8 @@ type Received struct {
 type Repo interface {
 	Usable() error
 	Fetch() error
-	ReadInbox(slug string) ([]byte, string, error)
-	WriteInbox(slug string, content []byte, lease string) (string, error)
+	ReadInbox(to, from string) ([]byte, string, error)
+	WriteInbox(to, from string, content []byte, lease string) (string, error)
 }
 
 // sendAttempts bounds how often a send is redone after losing a race. Each
@@ -46,12 +46,13 @@ const sendAttempts = 4
 // arrived; running the command again sends it on the newest inbox.
 var ErrBusy = errors.New("the inbox kept changing on the remote while this message was sent")
 
-// Send appends m to the inbox with this slug. It is synchronous and needs the
-// remote: a message that could not be pushed is not kept anywhere to be sent
-// later, and the caller is told at once.
-func Send(r Repo, slug string, m Mail) error {
-	if slug == "" {
-		return errors.New("inbox: no recipient")
+// Send appends m to the inbox of the pair: what the sender with slug from writes
+// to the recipient with slug to. It is synchronous and needs the remote: a
+// message that could not be pushed is not kept anywhere to be sent later, and
+// the caller is told at once.
+func Send(r Repo, to, from string, m Mail) error {
+	if to == "" || from == "" {
+		return errors.New("inbox: no recipient or sender")
 	}
 	if err := r.Usable(); err != nil {
 		return err
@@ -64,7 +65,7 @@ func Send(r Repo, slug string, m Mail) error {
 		if err := r.Fetch(); err != nil {
 			return err
 		}
-		content, lease, err := r.ReadInbox(slug)
+		content, lease, err := r.ReadInbox(to, from)
 		if err != nil && !errors.Is(err, gitref.ErrNoRef) {
 			return err
 		}
@@ -72,7 +73,7 @@ func Send(r Repo, slug string, m Mail) error {
 			content = append(content, '\n')
 		}
 		next := append(append([]byte{}, content...), append(line, '\n')...)
-		commit, err := r.WriteInbox(slug, next, lease)
+		commit, err := r.WriteInbox(to, from, next, lease)
 		// A commit with the error means the push landed and only the local copy
 		// of the ref failed to move: the message is on the remote.
 		if err == nil || commit != "" {

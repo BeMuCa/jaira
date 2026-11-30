@@ -30,13 +30,13 @@ func (f *fakeInbox) Fetch() error {
 	}
 	return nil
 }
-func (f *fakeInbox) ReadInbox(string) ([]byte, string, error) {
+func (f *fakeInbox) ReadInbox(string, string) ([]byte, string, error) {
 	if f.sha == 0 {
 		return nil, "", gitref.ErrNoRef
 	}
 	return f.content, fmt.Sprint(f.sha), nil
 }
-func (f *fakeInbox) WriteInbox(_ string, content []byte, lease string) (string, error) {
+func (f *fakeInbox) WriteInbox(_, _ string, content []byte, lease string) (string, error) {
 	f.writes++
 	if f.races > 0 {
 		f.races--
@@ -56,7 +56,7 @@ func (f *fakeInbox) WriteInbox(_ string, content []byte, lease string) (string, 
 
 func TestSendAppendsTheMessage(t *testing.T) {
 	r := &fakeInbox{}
-	if err := Send(r, "grace", Mail{From: "ada", Text: "hi"}); err != nil {
+	if err := Send(r, "grace", "ada", Mail{From: "ada", Text: "hi"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Parse(r.content)
@@ -69,7 +69,7 @@ func TestSendAppendsTheMessage(t *testing.T) {
 // is made again on top of it, in order, never over it.
 func TestSendMadeAgainOnTopOfAnotherSender(t *testing.T) {
 	r := &fakeInbox{races: 1, other: Mail{From: "carol", Text: "first"}}
-	if err := Send(r, "grace", Mail{From: "ada", Text: "second"}); err != nil {
+	if err := Send(r, "grace", "ada", Mail{From: "ada", Text: "second"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Parse(r.content)
@@ -82,7 +82,7 @@ func TestSendMadeAgainOnTopOfAnotherSender(t *testing.T) {
 // message waits anywhere to be sent later.
 func TestSendOfflineWritesNothing(t *testing.T) {
 	r := &fakeInbox{offline: true}
-	if err := Send(r, "grace", Mail{From: "ada", Text: "hi"}); !errors.Is(err, gitref.ErrOffline) {
+	if err := Send(r, "grace", "ada", Mail{From: "ada", Text: "hi"}); !errors.Is(err, gitref.ErrOffline) {
 		t.Fatalf("send offline: %v, want ErrOffline", err)
 	}
 	if r.writes != 0 {
@@ -92,7 +92,7 @@ func TestSendOfflineWritesNothing(t *testing.T) {
 
 func TestSendGivesUpWhenEveryRoundLoses(t *testing.T) {
 	r := &fakeInbox{races: 100, other: Mail{From: "carol", Text: "x"}}
-	if err := Send(r, "grace", Mail{From: "ada", Text: "hi"}); !errors.Is(err, ErrBusy) {
+	if err := Send(r, "grace", "ada", Mail{From: "ada", Text: "hi"}); !errors.Is(err, ErrBusy) {
 		t.Fatalf("send against a constant race: %v, want ErrBusy", err)
 	}
 }
@@ -102,7 +102,7 @@ func TestSendGivesUpWhenEveryRoundLoses(t *testing.T) {
 // caller send it again, and the message would arrive twice.
 func TestSendCountsAPushThatLandedAsSent(t *testing.T) {
 	r := &fakeInbox{localFail: true}
-	if err := Send(r, "grace", Mail{From: "ada", Text: "hi"}); err != nil {
+	if err := Send(r, "grace", "ada", Mail{From: "ada", Text: "hi"}); err != nil {
 		t.Fatalf("send reported %v, but the message reached the remote", err)
 	}
 	if got, _ := Parse(r.content); len(got) != 1 {
@@ -110,13 +110,16 @@ func TestSendCountsAPushThatLandedAsSent(t *testing.T) {
 	}
 }
 
-func TestSendRefusesAnEmptyRecipient(t *testing.T) {
+func TestSendRefusesAnEmptyRecipientOrSender(t *testing.T) {
 	r := &fakeInbox{}
-	if err := Send(r, "", Mail{From: "ada", Text: "hi"}); err == nil {
+	if err := Send(r, "", "ada", Mail{From: "ada", Text: "hi"}); err == nil {
 		t.Fatal("send with no recipient succeeded")
 	}
+	if err := Send(r, "grace", "", Mail{From: "ada", Text: "hi"}); err == nil {
+		t.Fatal("send with no sender succeeded")
+	}
 	if r.writes != 0 {
-		t.Errorf("%d writes for no recipient, want none", r.writes)
+		t.Errorf("%d writes for no recipient or sender, want none", r.writes)
 	}
 }
 

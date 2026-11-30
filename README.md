@@ -1065,7 +1065,7 @@ jaira whoami               the identity jaira acts as, and the state of this boa
 jaira people               who is who: each person's jaira name and the names that mean them (alias, rename)
 jaira inbox                what was handed to you: tickets assigned or taken over, and messages; --ack <key|id> or --all clears it
 jaira msg <person|id> <text>  a message into a person's inbox, or to the assignee of a ticket (needs the remote)
-jaira handover <id> <person>  hand a ticket and its branch to a person; the branch is pushed first, so a failed push changes nothing
+jaira handover <id> <person> [--message <text>]  hand a ticket and its branch to a person, with an optional note; the branch is pushed first, so a failed push changes nothing
 jaira take <id>               make yourself the assignee of a ticket, whoever holds it now; the previous holder sees it on their next fetch
 jaira share                publish the board (--undo to make it private)
 jaira roles install        write the teamlead, dispatcher and worker prompts as skills, and the cockpit mod (--agent copilot for Copilot)

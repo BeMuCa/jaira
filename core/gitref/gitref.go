@@ -462,33 +462,41 @@ func (r *Repo) WritePeople(content []byte, lease string) (string, error) {
 	return r.refWrite(PeopleRef, PeopleFile, content, lease)
 }
 
-// InboxPrefix is where people's inboxes travel: one ref per person, named by
-// the slug of their name. A message is a write to the recipient's ref only, so
-// two senders contend on one ref and never on the others.
+// InboxPrefix is where inboxes travel: one ref per sender and recipient pair,
+// refs/jaira/inbox/<recipient>/<sender>, both named by the slug of their name.
+// A message is a write to the pair's ref only, so two senders writing to one
+// recipient never contend with each other.
 const InboxPrefix = Root + "inbox/"
 
 // InboxFile is the one file an inbox ref carries: one JSON message per line.
 const InboxFile = "messages"
 
-// InboxRefName is the ref that carries the inbox of the person with this slug.
-func InboxRefName(slug string) string { return InboxPrefix + slug }
+// InboxRefName is the ref that carries what the sender with slug from wrote to
+// the recipient with slug to.
+func InboxRefName(to, from string) string { return InboxPrefix + to + "/" + from }
 
-// ReadInbox returns the messages file of the inbox with this slug, with its
-// lease. An inbox nobody has written to wraps ErrNoRef.
-func (r *Repo) ReadInbox(slug string) ([]byte, string, error) {
-	return r.refRead(InboxRefName(slug), InboxFile)
+// ReadInbox returns the messages file of the pair's inbox, with its lease. An
+// inbox nobody has written to wraps ErrNoRef.
+func (r *Repo) ReadInbox(to, from string) ([]byte, string, error) {
+	return r.refRead(InboxRefName(to, from), InboxFile)
 }
 
 // ReadInboxAt returns the messages file as it was at the inbox commit sha, so a
 // clone can tell which lines arrived after the commit it last saw.
-func (r *Repo) ReadInboxAt(slug, sha string) ([]byte, error) {
-	return r.readEntry(InboxRefName(slug), sha, InboxFile)
+func (r *Repo) ReadInboxAt(to, from, sha string) ([]byte, error) {
+	return r.readEntry(InboxRefName(to, from), sha, InboxFile)
 }
 
-// WriteInbox puts the messages file on the inbox ref and pushes it, under the
-// same compare-and-swap as the people file.
-func (r *Repo) WriteInbox(slug string, content []byte, lease string) (string, error) {
-	return r.refWrite(InboxRefName(slug), InboxFile, content, lease)
+// WriteInbox puts the messages file on the pair's inbox ref and pushes it, under
+// the same compare-and-swap as the people file.
+func (r *Repo) WriteInbox(to, from string, content []byte, lease string) (string, error) {
+	return r.refWrite(InboxRefName(to, from), InboxFile, content, lease)
+}
+
+// ListInboxSenders returns the slugs of the senders that have an inbox ref to
+// the recipient with slug to, in ref order.
+func (r *Repo) ListInboxSenders(to string) ([]string, error) {
+	return r.listNames(InboxPrefix + to + "/")
 }
 
 // MigratedFromTrailer is the message trailer of the commit that moved a

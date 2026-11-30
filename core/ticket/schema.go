@@ -46,6 +46,9 @@ const (
 	// left.
 	FieldHandoverBranch = "handover-branch"
 	FieldHandoverCommit = "handover-commit"
+	// FieldHandoverMessage is the note the person who handed the ticket over
+	// wrote for the receiver. One line; absent when the handover had none.
+	FieldHandoverMessage = "handover-message"
 
 	// FieldMode says how this ticket is to be worked, not what it contains.
 	// Empty is the default: lanes run autonomously. "conversational" says the
@@ -285,7 +288,7 @@ func CanonicalStopAfterFix(v string) (string, bool) {
 // Existing files are never reordered; this only shapes files jaira creates.
 var canonicalOrder = []string{
 	FieldID, FieldTitle, FieldBoard, FieldStatus, FieldReady,
-	FieldCreator, FieldAssignee, FieldAssignedBy, FieldHandoverBranch, FieldHandoverCommit, FieldExecutedBy,
+	FieldCreator, FieldAssignee, FieldAssignedBy, FieldHandoverBranch, FieldHandoverCommit, FieldHandoverMessage, FieldExecutedBy,
 	FieldGoal, FieldContext, FieldDoD,
 	FieldTags, FieldBlockedBy, FieldBlockedReason, FieldParent, FieldRelated, FieldFollows, FieldCommits, FieldModelTier,
 	FieldOutcomeWhat, FieldOutcomeWhy, FieldOutcomeResolves,
@@ -354,6 +357,9 @@ type Ticket struct {
 	// work. Empty when nobody has handed the ticket over.
 	HandoverBranch string
 	HandoverCommit string
+	// HandoverMessage is what the last handover said to the receiver; empty when
+	// it said nothing.
+	HandoverMessage string
 
 	// Tags are the ticket's topic labels, normalized to lowercase kebab by the
 	// write path. Read here as written: a hand-edited file may carry anything,
@@ -795,6 +801,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.AssignedBy = str(FieldAssignedBy)
 	t.HandoverBranch = str(FieldHandoverBranch)
 	t.HandoverCommit = str(FieldHandoverCommit)
+	t.HandoverMessage = str(FieldHandoverMessage)
 	t.ExecutedBy = str(FieldExecutedBy)
 	t.Goal = str(FieldGoal)
 	t.Context = str(FieldContext)

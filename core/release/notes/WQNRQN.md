@@ -10,3 +10,4 @@
 - `jaira people` also lists `active`, the names on this board's tickets and the git authors of the last 30 days; read it to find the name to assign a ticket to.
 - `jaira show <id>` and the TUI detail show `alex -> berkc` when someone else handed the ticket to the person named second; read the first name as the person who gave it to you.
 - Keep anything private out of `jaira msg`: messages travel on a git ref that every clone fetches, so anyone with this repository can read them.
+- `jaira handover <id> <person> --message <text>` attaches a note the receiver reads in `jaira inbox` beside the handover: write there what they must do first.

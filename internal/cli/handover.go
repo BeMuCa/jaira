@@ -14,7 +14,8 @@ import (
 )
 
 func newHandoverCmd() *cobra.Command {
-	return &cobra.Command{
+	var message string
+	cmd := &cobra.Command{
 		Use:   "handover <id> <person>",
 		Short: "Hand a ticket and the branch its work is on to another person",
 		Long: `Makes <person> the assignee of a ticket and pushes the branch the ticket's
@@ -26,6 +27,10 @@ not committed and not pushed; they are listed as "not handed over". The branch
 is pushed before the ticket changes, so a push that fails leaves the ticket
 with its old assignee and exits non-zero. The ticket records the branch and the commit that was
 pushed; the person's next 'jaira fetch' shows them the handover with both.
+
+--message <text> attaches a note for the receiver, shown with the handover. It
+is kept on one line, with its whitespace collapsed. A handover without it clears
+the note of the one before.
 
 Refused on a detached HEAD and on the remote's default branch: neither is a
 branch a person can take over.`,
@@ -81,6 +86,7 @@ branch a person can take over.`,
 					"%s: the branch %s did not reach the remote, so the ticket still belongs to its old assignee: %v",
 					ticket.Handle(id), branch, err)
 			}
+			note := strings.Join(strings.Fields(message), " ")
 			if _, err := s.Mutate(id, func(tk *ticket.Ticket) error {
 				d := tk.Doc()
 				if err := d.SetScalar(ticket.FieldAssignee, who); err != nil {
@@ -90,6 +96,13 @@ branch a person can take over.`,
 					return err
 				}
 				if err := d.SetScalar(ticket.FieldHandoverCommit, head); err != nil {
+					return err
+				}
+				if note != "" {
+					if err := d.SetScalar(ticket.FieldHandoverMessage, note); err != nil {
+						return err
+					}
+				} else if err := d.Remove(ticket.FieldHandoverMessage); err != nil {
 					return err
 				}
 				return ticket.AppendNote(d, fmt.Sprintf("%s handed this ticket to %s on %s at %s", s.Actor, who, branch, gitrepo.ShortSHA(head)), time.Now(), s.Actor)
@@ -109,6 +122,8 @@ branch a person can take over.`,
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&message, "message", "", "a note for the receiver, shown with the handover")
+	return cmd
 }
 
 func newTakeCmd() *cobra.Command {

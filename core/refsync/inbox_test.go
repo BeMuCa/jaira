@@ -187,7 +187,7 @@ func TestAnAckedAssignmentDoesNotComeBack(t *testing.T) {
 func TestAMessageArrivesInTheRecipientsInbox(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.Me = []string{"grace"}
-	if err := inbox.Send(ada.syncer.Repo, inbox.Slug("grace"), inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
+	if err := inbox.Send(ada.syncer.Repo, inbox.Slug("grace"), inbox.Slug("ada"), inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
@@ -306,7 +306,7 @@ func recorded(arrivals []refsync.Arrival, id string) bool {
 func TestAnAckedMessageDoesNotComeBackAfterPrune(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.Me = []string{"grace"}
-	if err := inbox.Send(ada.syncer.Repo, inbox.Slug("grace"), inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
+	if err := inbox.Send(ada.syncer.Repo, inbox.Slug("grace"), inbox.Slug("ada"), inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := grace.syncer.Incoming(); err != nil {

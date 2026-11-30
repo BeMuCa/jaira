@@ -182,7 +182,7 @@ func inboxRowsJSON(rows []inbox.Row) []map[string]any {
 			}
 			tickets = append(tickets, map[string]string{
 				"id": e.ID, "handle": ticket.Handle(e.ID), "title": e.Title,
-				"branch": e.Branch, "commit": e.Commit,
+				"branch": e.Branch, "commit": e.Commit, "text": e.Text,
 			})
 		}
 		row := map[string]any{
