@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-30T23:12:22Z
+updated-at: 2026-11-30T23:13:33Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-11-26T14:38:22Z
+claimed-at: 2026-11-30T23:13:32Z
 question: ""
 outcome-what: "Seen is nil until a fetch writes it, so a zero-ticket fetch no longer looks like a first fetch and an ack-only inbox no longer looks fetched; first-fetch baseline decided from that Seen plus refs-seen"
 outcome-why: "optimize send-back: len(Seen)>0 broke a new worktree's first-fetch assignment (miss is worse than duplicate); an ack before the first fetch replayed every assignment"
