@@ -21,14 +21,14 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:20:39Z
+updated-at: 2026-11-30T21:23:38Z
 updated-by: Berk
 claimed-by: 8pse04-review
 claimed-at: 2026-11-30T21:20:39Z
 outcome-what: "Store.List laesst eine Ticket-Datei in tickets/ weg, die neben ihrer abgelegten Kopie (logbook/archive) liegt und nicht neuer ist; LoadAnywhere (show, web, links) liest dann die abgelegte Kopie. Nur eine nach dem Ablegen geschriebene Kopie loest weiter die Warnung 'one of the two has to go' aus."
 outcome-why: "Im Haupt-Checkout stand dasselbe Ticket doppelt (PWAF22: Karte in done plus Logbook, mit Warnung), weil eine alte ungetrackte Kopie liegenblieb, als das Ablegen per Merge ankam. Der Ref-Stand nach Worker-Moves wurde schon gezeigt (K6BGB0); die Duplikate waren der Rest."
 outcome-resolves: "DoD 2: Haupt-Board und jaira list zeigen ohne pull den Stand und kein Ticket doppelt. Gepruefte Kategorien: Nebenlaeufigkeit - nur Lesen, keine Datei wird geschrieben oder verschoben; Fehlerpfade - jede unlesbare Datei / fehlendes git / fehlender Stempel faellt auf die alte Warnung zurueck; Eingaben - CRLF, gleicher Stempel, neuerer Stempel, kein Stempel als Tabellentest; Rechte - nichts von aussen wird vertraut ausser git-Ausgabe im eigenen Repo."
-review-summary: "none"
+review-summary: "Full review over origin/HEAD..458ce593e (7 commits, 6 files). Store.List now drops a ticket file in tickets/ that is a copy left behind beside a filed copy (logbook or archive) of the same id: left behind = its updated-at is earlier than the filed copy's, or equal with the same bytes (CRLF aside) or with bytes the filed file held earlier in git (git log --follow, cached per content pair). Only a board copy newer than the filing keeps the 'one of the two has to go' warning. Each board file is judged against every filed copy of its id. LoadAnywhere (show) answers with the filed copy for such an id. Store.CheckFresh - shared by Mutate, Archive, Logbook and move - now refuses writes to a leftover with ErrLeftBehind (exit 3, reason left_behind) and says: rm the file, then 'jaira restore'. logbook <id> and logbook <milestone> ask the same LeftBehind question before their lane gates. The ref-side filter (refsync Extra skips filed ids) keeps a hidden leftover from coming back through its ref. DoD 2's worktree-move half was already done by Store.newest (K6BGB0); this change removes the duplicate/stale cards Berk saw on the main board. Checked end to end in a temp repo with a bare remote and two worktrees: move in a worktree shows in main's list without pull; PWAF22 case (untracked pulled copy in main, ticket filed on a branch, branch merged) -> list empty, show reads the logbook copy, note/dod/tag/set exit 3 left_behind, rm + restore brings the card back."
 round: 4
 back-from: testing
 back-by: lane
