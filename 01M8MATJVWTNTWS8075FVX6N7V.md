@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-11-30T23:17:56Z
+updated-at: 2026-11-30T23:18:11Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-30T23:16:44Z
@@ -54,6 +54,14 @@ claimed-at: 2026-11-30T23:16:44Z
 ## Plan
 
 <Steps, in order — filled in by the pre-process step, or by you.>
+
+- [ ] P1 core/inbox kinds: question, reject_request, acceptance, pr_ready, milestone_done (derived) and gave_back, rejected, new_milestone, new_epic, roadmap (recorded); Kind label text for each; Entry gains no new field unless needed (Text carries the why/question)
+- [ ] P2 core/inbox Derive(tickets, milestones, mine, terminal) []Entry: the five state-derived kinds with the keys from the brainstorm note; Rows/Unseen merge recorded entries with derived ones not in Acked, newest first; Ack works on derived keys; one test per kind incl. a new question re-notifying after an ack
+- [ ] P3 core/refsync Incoming: gave_back (back-from newly set, old status signoff/human/review, sender back-by not me, ticket mine) and rejected (rejected-kind newly set by someone else, ticket mine) in assignmentEntries' diff; new_milestone/new_epic/roadmap from milestone and epic refs (seen keys milestone:<id>, epic:<name> in the inbox Seen map, baseline on first fetch, sender = author of the ref commit via a small gitref helper, skip when it is me); one test per kind
+- [ ] P4 core/inbox Chat(repo, mine []slug, other slug) []Mail: incoming refs/jaira/inbox/<me>/<them> and outgoing refs/jaira/inbox/<them>/<me> merged, oldest first; Partners(repo, mine) lists the people with either ref; test
+- [ ] P5 TUI: remove the banner line (view.go) and the i-list/modeInbox key; header shows a Comms block right of 'N tickets' ('✉ n', accent colour when n>0, dim at 0); B opens modeComms with tabs '(N) Notification' '(C) Chat', N/C switch; Notification: left list newest first (kind label, handle, from), right the selected entry with all fields (kind, ticket+title, from, at, branch, commit, text cleaned); enter opens the ticket and acks, x acks; Chat: left partners, right the merged conversation cleaned; esc closes; ✉ card mark stays; help text; TUI tests for block colour/count, B, N/C, list order, detail fields, chat
+- [ ] P6 jaira inbox shows derived entries too (same Rows), --json kind per entry; README/docs/COMMANDS.md touch only where 'i' or the banner is described; core/release/notes/VX6N7V.md one line per visible change
+- [ ] P7 go vet + tests of touched packages (core/inbox core/refsync core/gitref internal/tui internal/cli core/shipped); tick DoD with proofs; commit feat(VX6N7V)
 
 ## Progress
 - **2026-11-29 23:41 · Berk** — Entscheidung 30.11 (berkc): Ein Handover (jaira handover, inkl. --message aus WQNRQN DoD 21) erzeugt immer eine Benachrichtigung beim Empfaenger - Pflicht, gehoert zur Muss-Gruppe. Kombinierte Ideenliste: ~/.claude/jaira-agent/notif-combined.md; welche Punkte in V1 kommen, entscheidet berkc noch.
