@@ -461,7 +461,7 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// move out of the parking lane is judged against that lane's receipt: else
 	// send -> blocked -> human leaves the send unrecorded.
 	if cur, ok := env.Lanes.Get(t.Status); ok && cur.RequiresBlockedReason && !parking {
-		if pf, ok := env.Lanes.Get(parkedFrom(t)); ok && to > env.Lanes.Index(pf.ID) && pf.ReceiptRequired && !skipped(pf, t) && !HasReceipt(t, pf.ID) {
+		if pf, ok := env.Lanes.Get(docScalar(t, ticket.FieldParkedFrom)); ok && to > env.Lanes.Index(pf.ID) && pf.ReceiptRequired && !skipped(pf, t) && !HasReceipt(t, pf.ID) {
 			vs = append(vs, Violation{
 				Code:    CodeNeedsReceipt,
 				Field:   ReceiptField(pf.ID),
@@ -473,13 +473,13 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	return vs
 }
 
-// parkedFrom is the lane the ticket was parked from, empty when it was never
-// parked or was parked by a build that did not record it.
-func parkedFrom(t *ticket.Ticket) string {
+// docScalar reads a field this package does not model off the ticket's
+// document; empty when the field is absent or the ticket was built in memory.
+func docScalar(t *ticket.Ticket, field string) string {
 	if t.Doc() == nil {
 		return ""
 	}
-	raw, _, err := t.Doc().Scalar(ticket.FieldParkedFrom)
+	raw, _, err := t.Doc().Scalar(field)
 	if err != nil {
 		return ""
 	}
@@ -503,14 +503,7 @@ func ReceiptKey(t *ticket.Ticket, laneID string) string {
 // already written. A receipt from an earlier round carries a different key and
 // does not count.
 func HasReceipt(t *ticket.Ticket, laneID string) bool {
-	if t.Doc() == nil {
-		return false
-	}
-	raw, _, err := t.Doc().Scalar(ReceiptField(laneID))
-	if err != nil {
-		return false
-	}
-	first, _, _ := strings.Cut(strings.TrimSpace(raw), " ")
+	first, _, _ := strings.Cut(docScalar(t, ReceiptField(laneID)), " ")
 	return first == ReceiptKey(t, laneID)
 }
 
