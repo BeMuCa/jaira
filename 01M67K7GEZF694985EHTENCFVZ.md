@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T20:00:59Z
+updated-at: 2026-11-30T20:01:03Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -256,3 +256,4 @@ Offene Fragen an berkc
 - **2026-11-30 19:53 · Berk** — in-progress round after signoff give-back: fix 1 - jaira receipt now writes through writeReceipt (internal/cli/resume.go), which refuses with receipt_moved (exit 3) when the fresh copy under the lock is in another lane or round than the copy read before; chose refuse over recompute-under-lock because recomputing would still stamp the new round, which is exactly the bug. fix 3 - run line quotes ./<script> with shellQuote (flow.go), plain paths stay unquoted so the existing output is unchanged.
 - **2026-11-30 19:56 · Berk** — fix 2: nothing recorded the lane a ticket parked from (core/lane/next.go says so), so the gate could not judge the move out of blocked. Added frontmatter field parked-from, written by move.Move on entry into a parking lane (only from a non-parking lane), and gate.CheckAdvance checks that lane's receipt when the move out of the parking lane goes past it. Rejected the field-less alternative (check every receipt lane before the target): it falsely refuses a ticket sent back into a lane after the receipt lane, which bumps the round. Tickets parked by older builds carry no parked-from and pass as before. The produces check has the same blocked detour (pre-existing, bughunt 23.11.) and is left as it is - not part of this give-back.
 - **2026-11-30 19:57 · Berk** — critique (round 4, read the fix since 5b1bf7156 only): none. Let stand on purpose - (a) parked-from is read off the document in gate.parkedFrom, not decoded into the Ticket struct: same as the receipt-<lane> fields beside it in gate.go, and only the gate reads it; (b) the parked-from receipt check is a second block beside the direct one rather than one block choosing the lane: the messages differ (move it back to the lane vs write the receipt here), which is what tells an agent what to do; (c) writeReceipt refuses instead of recomputing the key under the lock, see the in-progress note. Diff is over 50 lines and touches the receipt lock, so optimize runs as its own lane.
+- **2026-11-30 20:01 · Berk** — waiting: bughunt round 4 (background agent, worker session encfvz-worker) since 21:01
