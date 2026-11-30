@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: human
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:01:31Z
+updated-at: 2026-11-30T21:07:19Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -29,9 +29,9 @@ outcome-what: "Store.List laesst eine Ticket-Datei in tickets/ weg, die neben ih
 outcome-why: "Im Haupt-Checkout stand dasselbe Ticket doppelt (PWAF22: Karte in done plus Logbook, mit Warnung), weil eine alte ungetrackte Kopie liegenblieb, als das Ablegen per Merge ankam. Der Ref-Stand nach Worker-Moves wurde schon gezeigt (K6BGB0); die Duplikate waren der Rest."
 outcome-resolves: "DoD 2: Haupt-Board und jaira list zeigen ohne pull den Stand und kein Ticket doppelt. Gepruefte Kategorien: Nebenlaeufigkeit - nur Lesen, keine Datei wird geschrieben oder verschoben; Fehlerpfade - jede unlesbare Datei / fehlendes git / fehlender Stempel faellt auf die alte Warnung zurueck; Eingaben - CRLF, gleicher Stempel, neuerer Stempel, kein Stempel als Tabellentest; Rechte - nichts von aussen wird vertraut ausser git-Ausgabe im eigenen Repo."
 review-summary: "none"
-round: 2
-back-from: critique
-back-by: lane
+round: 3
+back-from: human
+back-by: person
 back-count: 1
 review-gaps: "removed: leftBehind re-read the board file's header although List and LoadAnywhere already hold it - it takes the ticket now. left: CRLF normalising beside refsync.hadBefore (other package, other source: ref history vs. file history, so not shared); heldBefore's two git calls (cached); the sync.Map cache grows by one entry per distinct tied pair - tiny."
 test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/link ./internal/tui ./internal/cli ./core/refsync ./core/web all ok (RC=0). DoD 1-3 checked against the tree. Function: scratch repo with worktree - worker move shows in main without pull; filed+merged copy leaves list and show reads the logbook; real main checkout read-only: PWAF22 gone, no warning, git status unchanged. Failure path: unreadable filed copy -> old warning, rc 0. Writes: none, two parallel lists fine."
@@ -46,7 +46,7 @@ question: ""
 - [x] Brainstorm: wie Schreiben nur auf den Ref und 'Ticket reitet mit dem Code' zusammengehen, und ob 1K3RA8/DPSFGE darin aufgehen; als Notiz
   proof: jaira note 2026-11-30 'Brainstorm (DoD 1)' on 8PSE04
 - [x] Ein Worker in einem Worktree bewegt ein Ticket; jaira list und das Board im Haupt-Checkout zeigen den neuen Stand ohne pull
-  proof: core/ticket/store.go:1201 leftBehind via offBoardDuplicates/List + LoadAnywhere; TestABoardCopyLeftBehindItsFiledCopyIsOffTheBoard, TestABoardCopyTheFiledFileHeldInGitIsOffTheBoard; move from worktree already shown via Store.newest (TestListAndShowGiveTheRefStateOfAFileBehindIt); E2E scratch repo with worktree+merge
+  proof: core/ticket/store.go:1165 offBoardDuplicates + :1233 leftBehind (List), :259 CheckFresh refuses writes; TestABoardCopyLeftBehindItsFiledCopyIsOffTheBoard, TestABoardCopyTheFiledFileHeldInGitIsOffTheBoard, TestAWriteToACopyLeftBehindIsRefused, TestEachBoardCopyOfOneTicketIsJudgedByItself, TestACopyBehindOneOfTwoFilingsIsOffTheBoardWithoutAWarning; worktree move via Store.newest (TestListAndShowGiveTheRefStateOfAFileBehindIt)
 - [x] Release-Notiz in core/release/notes/<ID>.md
   proof: core/release/notes/8PSE04.md
 
