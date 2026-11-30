@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:08:11Z
+updated-at: 2026-11-30T02:08:38Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
@@ -31,6 +31,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "removed the per-call reset of touched/missing and the copy of ids inside the milestone.Edit callback: Edit calls fn exactly once (core/milestone/write.go:159), so both guarded against a retry that cannot happen; kept memberNamed (one caller, but it is the rule 'id or handle, any case, one line only' named once); kept the new appendLine test helper (no existing one in internal/cli tests); pre-existing: none touched"
 ---
 
 # jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt
