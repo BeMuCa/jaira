@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:21:21Z
+updated-at: 2026-11-30T03:21:29Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -33,7 +33,7 @@ back-from: testing
 back-by: lane
 back-count: "0"
 review-gaps: "round 4: none removed. HandoverText's loop moved into oneLine, now shared by writer and reader (one definition instead of the write-only copy). Considered: dropping the write-side call - kept, it costs nothing and keeps the file free of a forged heading. Rounds 1-3 gaps unchanged."
-test-verdict: "pass at 71f3c2acf (round 3): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0 (incl. TestSendersMarksButNeverDrops over disk/logbook/ref-only/deleted/unparseable/forged/self and TestHandoverTextIsOneLineWithoutControlCharacters over LF CRLF CR VT FF NEL LS PS ESC TAB NUL BEL); internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0. DoD 1-7 checked in the tree. Remote scratch board (bare repo + 2 clones under bin-ya7kw7): receiver only on its ref -> exit 3 'run jaira pull ZYQ1W6 first', no file written; after pull, sender only on its ref -> handover lands, known=true; clone 1 reads it off the ref; ESC/VT/U+2028 reach move stderr as spaces and ' / '. Local scratch: deleted sender stays listed known=false with '[unverified: no such ticket here]'. Not run: TUI by hand."
+test-verdict: "pass at 68c1327e6 (round 4): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0, incl. TestHandoverReadersGetNoControlOrFormatCharacters (hand-written notes: ESC sequence, BEL, NUL, U+202E, U+200B, VT in text and author; move stderr, plain and JSON lane input; 24 failures with the read cleanup removed). DoD 1-7 checked in the tree. Scratch board: the teamlead's repro 'jaira note B \"handover from A: <ESC>[2J<ESC>]0;pwned<BEL> hi <U+202E>evil<U+200B>\"' then move: stderr and lane input show '[2J ]0;pwned  hi  evil', cat -v finds no ESC, BEL or bidi byte. Earlier rounds' remote-board checks not repeated (write path unchanged). Not run: TUI by hand."
 hunt-verdict: "fail: bughunt done at 71f3c2acf, 1 change blocker - hand-written handovers keep control characters on read (DoD 7 unmet), see bughunt note"
 ---
 
