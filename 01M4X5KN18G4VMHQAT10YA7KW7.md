@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:30:28Z
+updated-at: 2026-11-30T03:30:29Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -151,3 +151,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:28 · Berk** — bughunt: change: core/ticket/handover.go:61 (HandoverLine) - limit - class: text made only of invisible format characters that are kept (zero-width space U+200B, word joiner, LRM/RLM) passes the emptiness check and is listed as a handover that shows nothing; example: 'jaira handover 54EMVR --to ZJVY02 "$(printf "\\u200b")"' exits 0 and --for-lane lists text '<ZWSP>'. No data lost, no sender faked: a known limit per the teamlead decision of this round. ran: scratch board rv/c2
 - **2026-11-30 03:28 · Berk** — hunt report: 1 finding (1 change, limit), note on YA7KW7 | read as diff since 68c1327e6: core/ticket/handover.go, internal/cli/resume.go, core/release/notes/YA7KW7.md, tests | verified on rv/c2 with a binary from afd70e4b8: ESC+BEL-only, BOM-only and bidi-only text exit 2 with the 'hands over nothing' line; a hand-typed note that cleans to nothing is not listed; emoji joiners stay; --ticket alone still writes 'ticket <ID> - <title>'; HandoverLine twice (command then HandoverText) is idempotent by reading. Targeted tests Handover|Senders green, vet clean, gofmt clean
 - **2026-11-30 03:28 · Berk** — bughunt: done at afd70e4b8 - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go core/ticket/handover_test.go
+- **2026-11-30 03:30 · Berk** — review: done at afd70e4b8
