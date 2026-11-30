@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:41:12Z
+updated-at: 2026-11-30T03:41:14Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -36,7 +36,8 @@ claimed-at: 2026-11-30T03:34:29Z
   proof: core/lane/boardtypes/project-idea/order; TestProjectIdeaType (core/lane/boardtypes_test.go:109), TestProjectIdeaRunsToDoneWithoutCommits checks 'boards types' (internal/cli/boards_test.go:356)
 - [x] Die Lane value ist abwaehlbar (requires-option) und auf einem neuen Board dieses Typs standardmaessig an; Test
   proof: project-idea/value.md requires-option: value; project-idea/options + core/lane/boards.go:105 + ResolveOptions in core/lane/defaultboard.go; TestProjectIdeaType, TestProjectIdeaRunsToDoneWithoutCommits (value on and off)
-- [ ] Ein Ticket ohne Commits erreicht auf diesem Board die terminale Lane; done und human sind die vorhandenen Lanes, keine neue gleicher Art; Test
+- [x] Ein Ticket ohne Commits erreicht auf diesem Board die terminale Lane; done und human sind die vorhandenen Lanes, keine neue gleicher Art; Test
+  proof: project-idea/done.md = built-in done minus requires-commits, human = built-in file; TestProjectIdeaRunsToDoneWithoutCommits; TestProjectIdeaType asserts human byte-equal and one terminal lane
 - [ ] Prompts englisch; research sucht auch in .jaira/logbook und den eigenen Repos; Release-Note
 
 ## Options
