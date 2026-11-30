@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T02:50:25Z
+updated-at: 2026-11-30T02:50:28Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -26,6 +26,7 @@ outcome-what: "Shipped lane signoff is named 'Signoff' (was 'Human Review') and 
 outcome-why: "'Human Review' carried the words of two other lanes (review, human) and Berk mixed signoff up with review; he chose Signoff and Question on 30.11."
 outcome-resolves: "DoD 1-3: TestRefreshShippedRenamesThePersonsLanes; internal/tui, core/lane, core/board, core/shipped green with -race; scratch board update renamed signoff and skipped an edited human.md"
 review-summary: none
+review-gaps: "none: no new code, only names, prompts, docs, a test and two fixtures; the test reuses setUpBoard/builtinByID/refreshAction from refresh_test.go; manifest lines appended, cross-checked against scripts/shipped-history.sh output (same set)"
 ---
 
 # Die Lane signoff heisst auch so, und die human-Lane heisst Question statt HITL
