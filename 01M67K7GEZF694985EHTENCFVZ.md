@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T19:57:00Z
+updated-at: 2026-11-30T19:57:23Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -26,7 +26,7 @@ outcome-why: "A lane must hand an agent a skill and a script and refuse to let a
 outcome-resolves: |-
   DoD 2: core/lane/lane.go parse, lane_test.go TestSkillLaneNeedsNoPromptBody. DoD 3: lane.go script checks, TestScriptIsParsed, TestScriptRefusesAPathOutsideTheRepository, TestScriptNeedsAnAgenticLane. DoD 4: gate.go receipt block, receipt_test.go four tests. DoD 5: flow.go laneRunFor, receiptlane_test.go ForLane tests. DoD 6: resume.go newReceiptCmd, TestReceiptEndsTheRunForThisRound, TestReceiptRefusedWhereTheLaneDoesNotRequireOne. DoD 7: announce.go marks, tickets.go lanes show, TestLanesShowNamesTheSkillScriptAndReceipt. DoD 8: README. DoD 9: core/release/notes/ENCFVZ.md. Green: go test core/lane gate role board shipped and internal/cli (with the three skips), go vet on them, gofmt clean.
   Round 4 (signoff give-back 30.11.): receipt race - writeReceipt rechecks lane+round under the lock, TestReceiptRefusedWhenTheTicketMovedBeforeTheWrite; blocked detour - parked-from + gate check, TestParkingDoesNotWalkAroundTheReceipt, TestBlockedIsNoWayAroundTheReceipt; unquoted script - shellQuote, TestForLaneRunLineQuotesTheScriptPath. Each test fails with its fix removed (checked). Four categories: concurrency (receipt under one lock; parked-from written inside the move's Mutate from the fresh status), error paths (refusals exit 3 with codes receipt_moved/needs_receipt, nothing written), input (path with space, quote, dollar; parked-from naming an unknown lane or missing on old tickets = no check), permissions (nothing new trusted from outside).
-review-summary: "Lane files gain three optional keys. 'skill: <name>' names a skill the agent starts (an agentic lane may then have an empty body); 'script: <path>' names a repo-relative script (refused if absolute, outside the repo via filepath.IsLocal, or on a non-agentic lane); 'receipt: required' makes the gate (core/gate CheckAdvance) refuse a forward move out of the lane with needs_receipt until the ticket field receipt-<lane> starts with the key <ticket-ULID>-<lane>-r<round>. Since any send-back bumps round, a later return to the lane gets a new key and may send again. New 'jaira receipt <id> <result>' writes that field for the current lane (exit 3 if the lane needs no receipt or this round already has one; checked inside Mutate). 'show --for-lane' adds skill, skill_path (role.FindSkill: repo skill dirs, then home), script, idempotency_key, run (env JAIRA_IDEMPOTENCY_KEY/JAIRA_TICKET/JAIRA_LANE + ./script), script_done, receipt_required, receipt, and lists a missing skill/script under missing; text output has a '## Skill / script' block. 'lanes show', the generated lanes note, README, COMMANDS.md, three shipped role skills (hashes appended) and release note ENCFVZ.md describe it. jaira never runs the script itself."
+review-summary: "none"
 round: 4
 review-gaps: |-
   note: a lane file dropped into .jaira/lanes/ is placed by .jaira/lanes/order when that file exists, not by its after: key (pre-existing); a receipt lane missing from order lands last, every move out of it is a send-back and no receipt is ever asked - README example with after: in-progress does not mention adding it to order
