@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:33:54Z
+updated-at: 2026-11-30T02:36:10Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
@@ -65,7 +65,8 @@ review-check: |-
   proof: internal/cli/milestones_test.go TestRmTakesOutALineWhoseTicketIsGone (full id, handle, lower-case handle; unknown name still exit 3)
 - [x] Release-Notiz in core/release/notes/<ID>.md
   proof: core/release/notes/QT6ETN.md:1
-- [ ] rm <handle> nimmt auch dann die verschwundene Zeile heraus (oder fragt eindeutig nach), wenn ein bestehendes Ticket dieselbe Kurz-ID traegt
+- [x] rm <handle> nimmt auch dann die verschwundene Zeile heraus (oder fragt eindeutig nach), wenn ein bestehendes Ticket dieselbe Kurz-ID traegt
+  proof: internal/cli/milestones.go editMembers rm loop (memberNamed when the named ticket is no line); TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries
 - [ ] Eine vorhandene, aber nicht lesbare Ticket-Datei gilt nicht als fehlend: rm nennt den Lesefehler statt 'no file, no ref, not filed'
 
 ## Options
