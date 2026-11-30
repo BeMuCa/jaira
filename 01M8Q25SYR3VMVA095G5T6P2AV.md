@@ -1,7 +1,7 @@
 ---
 id: 01M8Q25SYR3VMVA095G5T6P2AV
 title: Board-Lanes haben eine Mindest- und Hoechstbreite; in der kompakten Ansicht (z) bleiben offene Lanes so breit wie ohne z
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:42:26Z
+updated-at: 2026-11-30T20:42:30Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
