@@ -18,7 +18,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T01:54:19Z
+updated-at: 2026-11-30T01:56:04Z
+updated-by: Berk
 ---
 
 # z macht leere Lanes nicht schmal, obwohl das Board leere Lanes hat
