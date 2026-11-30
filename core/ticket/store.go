@@ -1176,7 +1176,7 @@ func (s *Store) offBoardDuplicates(onBoard []*Ticket) (problems []string, leftov
 			if !ok {
 				continue
 			}
-			if leftBehind(t.Path, filepath.Join(dir, e.Name())) {
+			if leftBehind(t, filepath.Join(dir, e.Name())) {
 				if leftovers == nil {
 					leftovers = map[string]bool{}
 				}
@@ -1192,28 +1192,24 @@ func (s *Store) offBoardDuplicates(onBoard []*Ticket) (problems []string, leftov
 	return problems, leftovers
 }
 
-// leftBehind reports whether the board file at board is a stale copy of the
-// ticket filed away at filed: its updated-at is earlier, or the same with the
-// same bytes (line endings aside) or with bytes the filed file held earlier in
+// leftBehind reports whether the board file board was read from is a stale
+// copy of the ticket filed away at filed: its updated-at is earlier, or the
+// same with the same bytes (line endings aside) or with bytes the filed file held earlier in
 // git — a commit can change a filed ticket without restamping it, as PWAF22's
 // did. A missing stamp on either side proves nothing, and nothing is decided
 // then.
-func leftBehind(board, filed string) bool {
-	b, err := LoadHeader(board)
-	if err != nil {
-		return false
-	}
+func leftBehind(board *Ticket, filed string) bool {
 	f, err := LoadHeader(filed)
 	if err != nil {
 		return false
 	}
-	if b.UpdatedAt.IsZero() || f.UpdatedAt.IsZero() {
+	if board.UpdatedAt.IsZero() || f.UpdatedAt.IsZero() {
 		return false
 	}
-	if !b.UpdatedAt.Equal(f.UpdatedAt) {
-		return b.UpdatedAt.Before(f.UpdatedAt)
+	if !board.UpdatedAt.Equal(f.UpdatedAt) {
+		return board.UpdatedAt.Before(f.UpdatedAt)
 	}
-	braw, err := os.ReadFile(board)
+	braw, err := os.ReadFile(board.Path)
 	if err != nil {
 		return false
 	}
@@ -1504,7 +1500,7 @@ func (s *Store) LoadAnywhere(idOrPrefix string) (*Ticket, string, error) {
 		// A board file left behind beside its filed copy is not the ticket:
 		// List leaves it off the board, and the filed one is what is shown.
 		filed, ok := s.FiledAwayIDs()[t.ID]
-		if !ok || t.Path == "" || !leftBehind(t.Path, filed) {
+		if !ok || t.Path == "" || !leftBehind(t, filed) {
 			return t, t.Path, nil
 		}
 		path = filed
