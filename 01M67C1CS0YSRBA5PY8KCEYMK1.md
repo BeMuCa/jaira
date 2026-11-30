@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:48:37Z
+updated-at: 2026-11-30T03:48:40Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -78,6 +78,7 @@ back-count: 1
   proof: project-idea/done.md = built-in done minus requires-commits, human = built-in file; TestProjectIdeaRunsToDoneWithoutCommits; TestProjectIdeaType asserts human byte-equal and one terminal lane
 - [x] Prompts englisch; research sucht auch in .jaira/logbook und den eigenen Repos; Release-Note
   proof: core/lane/boardtypes/project-idea/research.md ('.jaira/logbook/', 'jaira projects'); core/release/notes/CEYMK1.md
+- [ ] An agent cannot move an idea into done: it passes signoff, which only a person leaves forward; Test (decision teamlead 2026-11-30)
 
 ## Options
 
