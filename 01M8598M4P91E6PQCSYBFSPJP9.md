@@ -26,7 +26,7 @@ follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:42:29Z
+updated-at: 2026-11-30T02:42:32Z
 updated-by: BeMuCa
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
@@ -55,7 +55,8 @@ back-count: 1
   proof: core/role/builtin/jaira-worker/SKILL.md 'A lane that runs several agents'; core/role/builtin/jaira-role-lane/SKILL.md 'A lane with several agents'
 - [x] docs und Release-Notiz in core/release/notes/<ID>.md
   proof: README.md 'A lane can run several agents'; core/release/notes/FSPJP9.md; core/lane/template.go
-- [ ] Auf einer Lane, die Code aendert, sagen show --for-lane und die Rollen-Skills: die N Agenten laufen nacheinander (1, dann 2, dann 3), jeder auf dem Stand des vorigen; lesende Lanes weiter parallel
+- [x] Auf einer Lane, die Code aendert, sagen show --for-lane und die Rollen-Skills: die N Agenten laufen nacheinander (1, dann 2, dann 3), jeder auf dem Stand des vorigen; lesende Lanes weiter parallel
+  proof: internal/cli/flow.go showForLane text line + internal/cli/tickets.go lanes show (TestShowForLaneCarriesAgents, TestLanesShowCarriesAgents check 'one after another' and 'in parallel'); core/role/builtin/jaira-worker/SKILL.md 'A lane that runs several agents', jaira-role-lane/SKILL.md 'A lane with several agents'
 
 ## Options
 
