@@ -1,7 +1,7 @@
 ---
 id: 01M67K7GEZF694985EHTENCFVZ
 title: "Neue Lane-Arten: eine Lane, die nur einen Skill startet, und Automations-Lanes (Artefakte, E-Mail, API-Aufrufe, Telegram senden/empfangen, Video-Upload)"
-status: review
+status: human
 ready: true
 creator: berkc
 assignee: berkc
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T20:07:43Z
+updated-at: 2026-11-30T20:08:25Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -27,7 +27,7 @@ outcome-resolves: |-
   DoD 2: core/lane/lane.go parse, lane_test.go TestSkillLaneNeedsNoPromptBody. DoD 3: lane.go script checks, TestScriptIsParsed, TestScriptRefusesAPathOutsideTheRepository, TestScriptNeedsAnAgenticLane. DoD 4: gate.go receipt block, receipt_test.go four tests. DoD 5: flow.go laneRunFor, receiptlane_test.go ForLane tests. DoD 6: resume.go newReceiptCmd, TestReceiptEndsTheRunForThisRound, TestReceiptRefusedWhereTheLaneDoesNotRequireOne. DoD 7: announce.go marks, tickets.go lanes show, TestLanesShowNamesTheSkillScriptAndReceipt. DoD 8: README. DoD 9: core/release/notes/ENCFVZ.md. Green: go test core/lane gate role board shipped and internal/cli (with the three skips), go vet on them, gofmt clean.
   Round 4 (signoff give-back 30.11.): receipt race - writeReceipt rechecks lane+round under the lock, TestReceiptRefusedWhenTheTicketMovedBeforeTheWrite; blocked detour - parked-from + gate check, TestParkingDoesNotWalkAroundTheReceipt, TestBlockedIsNoWayAroundTheReceipt; unquoted script - shellQuote, TestForLaneRunLineQuotesTheScriptPath. Each test fails with its fix removed (checked). Four categories: concurrency (receipt under one lock; parked-from written inside the move's Mutate from the fresh status), error paths (refusals exit 3 with codes receipt_moved/needs_receipt, nothing written), input (path with space, quote, dollar; parked-from naming an unknown lane or missing on old tickets = no check), permissions (nothing new trusted from outside).
 review-summary: "Full review of the six commits 0337461..2a2791bfa (round 4, after the signoff give-back). A lane file may now name skill: <name> (an agentic lane then needs no prompt body), script: <path> (must be a local path inside the repository, only on an agentic lane) and receipt: required. jaira runs nothing itself: show --for-lane hands the agent the skill's SKILL.md path, the script, a key <ticket-id>-<lane>-r<round> and a ready run line with JAIRA_IDEMPOTENCY_KEY (script path shell-quoted); once this round's receipt exists the run line is empty and script_done is true. The new 'jaira receipt <id> <result>' writes receipt-<lane> under the ticket lock and refuses (exit 3) when the lane needs no receipt, when this round already has one, or when the ticket changed lane or round since it was read (receipt_moved). The move gate refuses a forward move out of a receipt lane without this round's receipt; a move into blocked now writes parked-from, and the move out of blocked past that lane is judged against its receipt, which closes the blocked detour. lanes show, the generated lane note, the roles, README and the release note describe all of it. All three give-back findings (receipt race, blocked detour, unquoted script path) are fixed."
-round: 4
+round: 5
 review-gaps: |-
   note: edge: core/move/move.go:130 - parked-from is written on entry into blocked but never cleared on the way out, so a later park that does not write it (an older build, or --force from a lane this board does not know) leaves a stale lane and core/gate/gate.go:463 judges the exit against it; fix: clear parked-from when the ticket leaves the parking lane, so a missing field means unknown (found by the bughunt 30.11., needs an old build or --force, the refusal can be overridden)
   note: edge: internal/cli/tickets.go newSetCmd refuses only id and status, so 'jaira set <id> receipt-<lane>=...' or 'parked-from=' writes past both new checks; the gate guards against mistakes, not a deliberate write; refusing them in set needs a rule for which fields are jaira-owned
@@ -38,8 +38,8 @@ test-verdict: "pass: build + vet green; go test -race -p 2 ./core/gate ./core/mo
 review-verdict: "accept: all ten DoD items hold in the diff (H6CD33 max-rounds already filed via PR #159, M5ABXE wait-for, artifacts on FCMP17); the three give-back findings are fixed and confirmed by hand; gofmt and go vet clean; go test -race -p 2 core/gate core/move core/lane core/board core/role core/shipped and the internal/cli receipt/for-lane/lanes-show/blocked tests pass. No blocker; two edges and a limit left for the person"
 review-round: 4
 review-check: "1. cd /home/berk/git/.worktrees/jAIra-encfvz && go build -o /tmp/j ./cmd/jaira  2. in an empty git repo (git init, one empty commit) run /tmp/j init  3. mkdir scripts; put a script 'scripts/my send.sh' that does: echo sent $JAIRA_IDEMPOTENCY_KEY; chmod +x it  4. write .jaira/lanes/send.md with frontmatter id: send, name: Send, agentic: true, model-tier: cheap, script: scripts/my send.sh, receipt: required, and one line of body text; add a line 'send' after 'in-progress' in .jaira/lanes/order  5. /tmp/j lanes show send - you see 'Script:' and 'Receipt: required'  6. /tmp/j create t --goal g --context c --dod d --assignee you, then /tmp/j move <id> --to send --force  7. /tmp/j show <id> --for-lane send --json - 'run' ends in './scripts/my send.sh' in single quotes; paste it into bash - it prints 'sent <ticketid>-send-r1'  8. /tmp/j move <id> --to human --question q - refused, exit 3, 'needs a receipt for round 1'  9. /tmp/j move <id> --to blocked --reason x, then /tmp/j move <id> --to human --question q - refused, exit 3, 'was parked from lane send'  10. /tmp/j move <id> --to send, then /tmp/j receipt <id> msg-1 - 'Receipt for ... msg-1'; run it again - refused, exit 3, 'already has its receipt'  11. --for-lane send --json again - run is empty, script_done is true  12. /tmp/j move <id> --to human --question q - exit 0"
-back-from: signoff
-back-by: person
+back-from: review
+back-by: lane
 back-count: 1
 hunt-verdict: "pass: bughunt done at 2a2791bfa, 1 change (stale parked-from, not a blocker, note for review/person), 1 pre-existing filed as JRQQH4"
 review-verdict-gaps: |-
@@ -48,7 +48,7 @@ review-verdict-gaps: |-
   note: limit: jaira never runs the script; a session that dies between the send and the receipt runs the script again with the same key, and only a provider that honours JAIRA_IDEMPOTENCY_KEY refuses the repeat (README says so)
   note: elsewhere: the output-produces check is still bypassed through blocked (pre-existing, filed as JRQQH4)
   note: elsewhere: the worktree holds uncommitted board regeneration (.jaira/lanes/*.md max-rounds and hunt-verdict, CLAUDE.md, AGENTS.md jaira:version 0.6.1) that has nothing to do with ENCFVZ; it must not ride along in this ticket's commits
-question: "Review accepts ENCFVZ, but the move to signoff is refused over 8 uncommitted board files in the worktree (master's lane files + generated CLAUDE.md/AGENTS.md block): discard them (recommended), merge master, or force?"
+question: "Review accepts ENCFVZ, but the move to signoff is refused: the bughunt at 2a2791bfa covered 8 files that are uncommitted in this worktree and not ENCFVZ work (.jaira/lanes/{critique,in-progress,optimize,pre-process,review,testing}.md, AGENTS.md, CLAUDE.md - already dirty before this round started). Options: 1 (Recommended) discard them with git checkout -- <the 8 files>, then move to signoff - lane files equal master, the block is generated; 2 merge master into the branch, delta bughunt, then move - 1067 commits, extra round; 3 a person moves it with --force."
 ---
 
 # Neue Lane-Arten: eine Lane, die nur einen Skill startet, und Automations-Lanes (Artefakte, E-Mail, API-Aufrufe, Telegram senden/empfangen, Video-Upload)
