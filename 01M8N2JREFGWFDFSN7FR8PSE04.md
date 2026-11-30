@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:16:18Z
+updated-at: 2026-11-30T21:17:48Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -93,3 +93,5 @@ question: ""
 - **2026-11-30 21:14 · Berk** — bughunt: done at a8bbd8529 - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go internal/cli/root.go
 - **2026-11-30 21:15 · Berk** — testing Runde 2: Gates + Suites gruen (core/ticket, core/move, core/link, core/refsync, core/web, internal/tui, internal/cli, -race -p 2). Bughunt-Blocker (logbook <id> sagt not_terminal mit unmoeglichem Rat; logbook <milestone> zaehlt den abgelegten Ticket als offen) gehoert zu diesem Ticket - erst das Ausblenden + Sperren macht es zur Sackgasse. Zurueck nach in-progress; behoben: Store.LeftBehind (von CheckFresh genutzt) wird in logbookOut vor der Lane-Pruefung gefragt und in der Milestone-Mitgliederschleife als 'schon abgelegt' gezaehlt. Test zuerst rot: TestCommandsThatJudgeATicketSeeACopyLeftBehindAsFiled. Geschwister gesucht: epic/milestone zaehlen ueber List, nicht Load; move ruft CheckFresh schon vor dem Gate; reject auf einer Rest-Kopie mit Archiv-Ablage meldet 'already exists in the archive' - Ablehnung, nur unscharf, gelassen.
 - **2026-11-30 21:16 · Berk** — critique Runde 4: nichts - LeftBehind ist die eine Frage, die CheckFresh und die zwei Logbook-Gates teilen.
+- **2026-11-30 21:16 · Berk** — waiting: bughunt round 3 (background agent) since 22:16
+- **2026-11-30 21:17 · Berk** — bughunt: pre-existing: internal/cli/logbook.go:401-405 - class: the milestone filing gate reads every Load error of a member as 'already off the board', not only not-found; a member whose file is on the board but cannot be read (invalid frontmatter, permission denied, I/O error) counts as finished; example: a milestone holding one backlog ticket whose frontmatter is 'id: [broken' is filed with exit 0 while the ticket file stays in .jaira/tickets/; blame: b54bb3a5e / c08ecb911 (before the ticket; 0313cfed9 only added the LeftBehind clause to the same condition); ran: temp repo, jaira create + milestone create m1 + corrupt ticket file + jaira logbook m1 (exit 0, milestone moved to logbook/*/milestones, ticket still on board)
