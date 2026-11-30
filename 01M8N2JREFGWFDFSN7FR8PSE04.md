@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:45:04Z
+updated-at: 2026-11-30T20:45:12Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -83,3 +83,4 @@ question: "Bughunt-Blocker: eine Rest-Kopie in tickets/ mit AELTEREM Stempel als
 - **2026-11-30 20:43 · Berk** — hunt report: 3 findings, all change (1 blocker), as notes on 8PSE04 | read whole: core/ticket/store.go, core/ticket/store_dupe_test.go, core/release/notes/8PSE04.md; read the refsync Extra filter (core/refsync/refsync.go:1849-1885) and the LoadAnywhere callers by grep only; no diff-only reads (first hunt) | not checked: the rest of package core/ticket beyond store.go (about 6k lines); heldBefore against a real merge history with git rename detection (only reasoned, nothing found); TUI not run, per instructions
 - **2026-11-30 20:43 · Berk** — bughunt: done at 39f62867f - 3 findings (3 change, 0 pre-existing) in 1 module, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go
 - **2026-11-30 20:45 · Berk** — testing: Bughunt-Blocker ist eine Designfrage (Stempel oder Inhalt entscheidet), darum zu Berk statt zurueck nach in-progress. Die zwei Kanten (Schreiben auf die versteckte Kopie; mehrere Kopien je ID) sind klar und werden nach Berks Antwort mitgebaut. Gates gruen.
+- **2026-11-30 20:45 · Berk** — report: Store.List blendet Rest-Kopien neben abgelegten Tickets aus, LoadAnywhere zeigt die abgelegte (3 Commits, PWAF22 im Haupt-Checkout read-only geprueft) | human, context unknown | wartet auf Berk: Option 1/2/3 zum Bughunt-Blocker; danach Kanten L2/L3 bauen, Review (fresh), signoff
