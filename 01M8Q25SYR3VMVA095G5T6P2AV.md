@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:37:10Z
+updated-at: 2026-11-30T20:37:22Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -59,3 +59,4 @@ test-verdict: "pass: gofmt/vet/build clean; go test -race -p 2 ./internal/tui ./
 - **2026-11-30 20:32 · Berk** — shotgen on a remote-less copy of the real board (14 lanes): 200 cols without z 11 lanes of 18, with z all 14 (9x18 + 5 strips); 300 cols all 14 at 21. v (pipeline) unaffected - it never calls boardFit. At 18 card titles truncate around 12 chars ('Boards laufe…'); if Berk finds that too tight, raise minColWidth (view.go) - every test reads the constants. Tests changed on purpose: TestZDrawsEmptyLanesThinAndKeepsThemAll now wants equal colW, TestFoldGivesItsWidthToFullLanes became TestFoldSavesWidthWithoutWideningFullLanes, TestBoardRowFillsTerminalWidth allows the blank edge when all lanes show or at the cap, TestZMakesRoom... runs at 160 since 10 lanes now fit 200. No golden files exist in this repo; shotgen has none.
 - **2026-11-30 20:33 · Berk** — critique (worker, own diff read from the payload): no simpler shape - the change removes the stretch block and adds one 2-line helper that the tests also read. No sibling width computation elsewhere in internal/tui (grepped). The old comment's reason for stretching (blank right third read as waste) is overridden by the ticket on purpose; the new comment says so. Only fix: two comment wordings in view.go (title length, 'lanes lanes'), uncommitted, will ride with the next code commit.
 - **2026-11-30 20:33 · Berk** — waiting: bughunt agent (sonnet subagent) since 21:33
+- **2026-11-30 20:37 · Berk** — hunt report: 0 findings | read whole: internal/tui/view.go layout path (boardFit, fullColWidth, fitWindow, renderBoard) plus the three test files and the release note; no other file uses minColWidth/colW | not checked: real-terminal rendering (TUI not run); go test -race -p 2 ./internal/tui passed (ok, 175s)
