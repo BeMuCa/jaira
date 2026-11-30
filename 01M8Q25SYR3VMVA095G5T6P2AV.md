@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:43:10Z
+updated-at: 2026-11-30T20:43:17Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -81,3 +81,4 @@ stop-after-fix: "true"
 - **2026-11-30 20:41 · Berk** — review: fix-now: lanewidth_test.go:159 turn the t.Logf precondition (all 14 lanes already fit without z) into t.Fatalf so TestZShowsAllFourteenLanesAt200 cannot pass vacuously; fix the Skipf text at lanewindow_test.go:222 that still says 200 columns. Nothing else blocks; verdict stays accept.
 - **2026-11-30 20:41 · Berk** — fix-now closed: lanewidth_test.go TestZShowsAllFourteenLanesAt200 now Fatalf when 14 lanes fit without z; lanewindow_test.go Skipf text says 160. Set stop-after-fix=true: test-only, 2 lines, no lock or parser. L3 (lanefocus.go:44 comment '22-34') left as elsewhere, pre-existing.
 - **2026-11-30 20:43 · Berk** — waiting: follow-up bughunt to 9c9ceaa37 (hunter subagent), then fresh review agent, since 21:43
+- **2026-11-30 20:43 · Berk** — bughunt: done at 9c9ceaa37 - 0 findings (0 change, 0 pre-existing) in 2 modules, follow-up hunt; delta 426e9607a..9c9ceaa37 is two test lines (Logf to Fatalf in lanewidth_test.go, Skipf text in lanewindow_test.go); concurrency, error paths, input, permissions checked; files: core/release/notes/T6P2AV.md internal/tui/lanefold_test.go internal/tui/lanewidth_test.go internal/tui/lanewindow_test.go internal/tui/view.go
