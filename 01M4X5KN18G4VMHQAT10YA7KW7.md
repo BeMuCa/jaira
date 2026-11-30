@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: in-progress
+status: critique
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,13 +20,13 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:14:12Z
+updated-at: 2026-11-30T03:14:47Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
-outcome-what: "Round 2 (hunt findings): ticket.HandoverText joins the text's lines with ' / ' so a handover is always one note line; Store.FromTickets drops handovers whose sender is no ticket or the receiver, used by for-lane and move; move.Request.ShowHandovers - only the CLI move stamps handovers-seen and it now also returns new_handovers in --json; TUI moves no longer stamp. Round 1 unchanged: jaira handover, handovers in show --for-lane, teamlead/worker skill text."
-outcome-why: "The hunt showed a newline in handover text forging a second handover (other sender, author, time) and breaking out of Progress, and TUI moves stamping handovers-seen with nobody told, which took the new mark off a handover the worker never saw."
-outcome-resolves: "DoD 1-6. Checked: input - LF/CRLF/CR, note-heading line, handover-shaped line, '## ' heading, parametrised test fails 7x without the fix; hand-written unknown sender/self dropped. Concurrency unchanged (one Mutate). Error paths: FromTickets treats any load error (not found, ambiguous) as no ticket. Accepted limits per teamlead: clock skew on the new mark; plain 'jaira note' newlines (RFC7GA)."
+outcome-what: "Round 3: Store.Senders replaces FromTickets and never drops a handover for its sender - known when the sender is on disk, filed away or only on its ref, listed with known=false and '[unverified: no such ticket here]' when deleted, unreadable or forged; only a self-handover is left out. jaira handover refuses a receiver that is only on its ref with the exact 'jaira pull <id>' line, nothing written. HandoverText splits on every line break and turns every other control character into a space. Rounds 1-2 unchanged."
+outcome-why: "The second hunt showed handovers silently dropped when the sender could not be loaded here, and control characters other than CR/LF reaching move's stderr raw."
+outcome-resolves: "DoD 1-7. Checked: input - parametrised over LF CRLF CR VT FF NEL LS PS ESC TAB NUL BEL, heading and section lines; senders over disk, logbook, ref only, deleted, unparseable, forged, self. Error paths - ref-only receiver exit 3 with pull line, no file written. Concurrency unchanged. Verified on a bare-remote scratch board with two clones."
 review-summary: "none"
 round: 4
 back-from: review
