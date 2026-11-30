@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T02:45:49Z
+updated-at: 2026-11-30T02:45:51Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -46,6 +46,7 @@ claimed-at: 2026-11-30T02:41:57Z
 - [ ] core/ticket: Handover type, HandoverText(from,text) and Handovers(body) reading notes that start 'handover from <HANDLE>: '; NewHandovers(t) = those at or after handovers-seen (minute precision, absent = all new)
 - [ ] internal/cli: 'jaira handover <from> --to <to> [text] [--ticket <id>]' writes one note on the receiver via AppendNote; refuses from==to, empty text, unknown ids
 - [ ] show --for-lane: 'handovers' key (from, by, at, text, new) and 'handovers_new' count beside mode, only when there are any; plain text gets a '## Handovers' section with new ones marked
+- [ ] core/move: a move of a ticket that has handovers stamps handovers-seen (minute) and returns the ones new since the last stamp; move prints them on stderr
 
 ## Progress
 - **2026-11-30 02:40 · Berk** — Teamlead 2026-11-30: wird jetzt gebaut, Basis origin/master. Es ist der Baustein fuer alles in YTE87T (Notiz 'Brainstorm 2' dort): Uebergabe-, Join- und Diskussions-Lanes bauen spaeter auf dieser Uebergabe auf - also so schneiden, dass ein Gate spaeter fragen kann 'hat Ticket X an Ticket Y uebergeben, wie oft'. Geprueft am 30.11. (0.6.1, Wegwerf-Board): blocked-by greift ueber Boards; 'show --for-lane' reicht nichts von verlinkten Tickets. Vorschlag: 'jaira handover <von> --to <an> "<text>"' (oder --ticket <id>), Text statt Datei (Dateien: FCMP17); Empfaenger sieht es in 'show --for-lane' unter handovers und bekommt einen Hinweis, wenn seit seinem letzten Lane-Start etwas neu oder geaendert ist (DoD 3). DoD 1 ist Skill-Text in core/role/builtin/jaira-teamlead/SKILL.md. Offen fuer die Plan-Lane: Ablage auf dem Sender- oder dem Empfaenger-Ticket (zwei Sessions schreiben sonst dieselbe Datei; Worktree-Dateien haengen ihren Refs nach).
