@@ -4,7 +4,7 @@ title: "Boards laufen nacheinander: eine Idee wird erst auf einem Board durchdac
 status: ideas
 ready: true
 creator: berkc
-assignee: berkc
+assignee: Berk
 goal: "Ein Ergebnis eines Boards (z.B. go auf dem Projektidee-Board) startet ohne Handarbeit die Arbeit auf dem naechsten Board, und der Teamlead orchestriert diese Kette."
 context: |-
   Frage von berkc am 31.10.2026 (Punkt 28): 'Gehe die Idee X durch und starte danach mit der Umsetzung eines mini MVPs. Kann ich das jetzt schon machen? Wuerde der Teamlead sich das merken und orchestrieren? auf Ideen-Ticket warten -> danach mit der smallest buildable version mini Tickets starten in den noetigen Boards?'
@@ -20,7 +20,8 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T23:44:53Z
-updated-at: 2026-10-30T23:44:53Z
+updated-at: 2026-11-30T02:39:44Z
+updated-by: Berk
 ---
 
 # Boards laufen nacheinander: eine Idee wird erst auf einem Board durchdacht, danach startet der Teamlead die Umsetzung als Mini-MVP auf den passenden Boards
