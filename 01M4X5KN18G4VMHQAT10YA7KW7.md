@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: review
+status: in-progress
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:00:16Z
+updated-at: 2026-11-30T03:00:21Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -28,8 +28,8 @@ outcome-what: "As round 1, plus: showForLane reads the handovers and the stamp o
 outcome-why: "A worker on one board had no way to tell the worker of a linked ticket on another board what it needs (endpoint, format), and show --for-lane carried nothing from linked tickets. Stored on the receiver so its lane input reads only its own ticket and a later join/handover gate can count handovers from X on Y."
 outcome-resolves: "DoD 1-4. Checked: concurrency - a handover is one Mutate under the per-ticket lock, same as a note; a receiver whose file lags the ref is refused on its next write and sees the handover after pull. Error paths - refusals before any write (self, no text, no --to, unknown ids; tested). Unusual input - multi-line text kept (regex (?s)), hand-written notes in the same shape count, a doc-less ticket reads no stamp. Permissions - none beyond writing a ticket, as note does. Not covered: without a usable remote handovers travel between worktrees only through git, like any note."
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
 review-gaps: "none removed. Considered: newHandoverCmd beside newNoteCmd (resume.go) - shares AppendNote, differs by the two-ticket checks, kept apart; Handovers reuses Notes (body.go) instead of a parser of its own; HandoverText has one caller but is the writer half of the regex in handover.go, kept beside it; the minute layout '2006-01-02 15:04' now appears in flow.go twice and body.go once - left, three short literals; cost: one Notes parse per for-lane and per move, nothing in a loop."
