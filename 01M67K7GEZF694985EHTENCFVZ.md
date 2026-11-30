@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T20:02:12Z
+updated-at: 2026-11-30T20:02:16Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -48,6 +48,7 @@ review-check: |-
 back-from: signoff
 back-by: person
 back-count: 1
+hunt-verdict: "pass: bughunt done at 2a2791bfa, 1 change (stale parked-from, not a blocker, note for review/person), 1 pre-existing filed as JRQQH4"
 ---
 
 # Neue Lane-Arten: eine Lane, die nur einen Skill startet, und Automations-Lanes (Artefakte, E-Mail, API-Aufrufe, Telegram senden/empfangen, Video-Upload)
