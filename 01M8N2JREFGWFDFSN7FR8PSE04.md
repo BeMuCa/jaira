@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:17:48Z
+updated-at: 2026-11-30T21:17:51Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -95,3 +95,4 @@ question: ""
 - **2026-11-30 21:16 · Berk** — critique Runde 4: nichts - LeftBehind ist die eine Frage, die CheckFresh und die zwei Logbook-Gates teilen.
 - **2026-11-30 21:16 · Berk** — waiting: bughunt round 3 (background agent) since 22:16
 - **2026-11-30 21:17 · Berk** — bughunt: pre-existing: internal/cli/logbook.go:401-405 - class: the milestone filing gate reads every Load error of a member as 'already off the board', not only not-found; a member whose file is on the board but cannot be read (invalid frontmatter, permission denied, I/O error) counts as finished; example: a milestone holding one backlog ticket whose frontmatter is 'id: [broken' is filed with exit 0 while the ticket file stays in .jaira/tickets/; blame: b54bb3a5e / c08ecb911 (before the ticket; 0313cfed9 only added the LeftBehind clause to the same condition); ran: temp repo, jaira create + milestone create m1 + corrupt ticket file + jaira logbook m1 (exit 0, milestone moved to logbook/*/milestones, ticket still on board)
+- **2026-11-30 21:17 · Berk** — hunt report: 1 finding, 0 change, 1 pre-existing, as a note on 8PSE04 | read whole: internal/cli/logbook.go, internal/cli/leftbehind_test.go (new to the list); read as a diff since a8bbd8529: core/ticket/store.go (LeftBehind extracted from CheckFresh), core/release/notes/8PSE04.md, core/ticket/store_dupe_test.go, internal/cli/root.go (no diff in the last three) | nothing left unchecked; the new leftbehind test only fails the milestone half when the error says 'still holds work', so a different milestone failure would pass it - a test weakness, not a defect
