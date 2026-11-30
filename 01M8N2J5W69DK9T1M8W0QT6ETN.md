@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:53:42Z
+updated-at: 2026-11-30T02:53:53Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
@@ -44,15 +44,15 @@ review-verdict-gaps: |-
   note: limit: the refusal wording for an ambiguous handle that matches no single line still reads 'names no ticket here' - wording only
   note: elsewhere: jaira epic rm keeps the same refusal for a gone ticket (internal/cli/epics.go:202), filed as QXGY2Q
 review-check: |-
-  1. cd /home/berk/git/.worktrees/jAIra-qt6etn && go build -o /tmp/jaira-qt6etn ./cmd/jaira
-  2. Make a scratch board: mkdir /tmp/qt && cd /tmp/qt && git init && git commit --allow-empty -m init && /tmp/jaira-qt6etn init
-  3. /tmp/jaira-qt6etn create keep --goal g --context c --dod d and /tmp/jaira-qt6etn create gone --goal g --context c --dod d; note both handles (last 6 characters of the ids shown).
-  4. /tmp/jaira-qt6etn milestone create m1 <keep-handle> <gone-handle>
-  5. Delete the ticket file: rm .jaira/tickets/*<gone-handle>*
-  6. /tmp/jaira-qt6etn milestone rm m1 <gone-handle>; echo $? - you see '<HANDLE> removed from "m1" (its ticket is missing: no file, no ref, not filed)', 'm1 now holds 1 ticket(s).' and 0.
-  7. Run the same command again - you see 'names no ticket here and no single line of milestone "m1"' and exit 3.
-  8. /tmp/jaira-qt6etn milestone add m1 <gone-handle> - still refused with 'does not name a ticket here', exit 3.
-  Wrong if: step 6 refuses the handle or exits non-zero, the line is still in .jaira/milestones/m1-*.md, or step 8 adds the line.
+  1. cd /home/berk/git/.worktrees/jAIra-qt6etn && go build -o /tmp/jq ./cmd/jaira
+  2. mkdir /tmp/qt && cd /tmp/qt && git init && git commit --allow-empty -m init && /tmp/jq init
+  3. /tmp/jq create keep --goal g --context c --dod d ; /tmp/jq create broken --goal g --context c --dod d - write down both 6-letter handles (KEEP, BROKEN)
+  4. /tmp/jq milestone create m1 KEEP BROKEN
+  5. echo junk > .jaira/tickets/*BROKEN*.md
+  6. /tmp/jq milestone rm m1 KEEP BROKEN; echo $? - you see '"BROKEN" names a ticket jaira cannot read (...: file does not begin with '---') - fix the file, then run rm again' and 3; cat .jaira/milestones/m1-*.md still lists both ids
+  7. rm .jaira/tickets/*BROKEN*.md ; /tmp/jq milestone rm m1 BROKEN; echo $? - you see 'BROKEN removed from "m1" (its ticket is missing: no file, no ref, not filed)' and 0
+  8. Shared handle: go test -count=1 ./internal/cli -run TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries - ok (a handle collision cannot be made by hand without forging an id)
+  Wrong if: step 6 removes either line or says 'no file, no ref'; step 7 refuses or exits non-zero; step 8 fails.
 ---
 
 # jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt
