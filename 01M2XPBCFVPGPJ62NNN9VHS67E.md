@@ -19,12 +19,13 @@ context: |-
 definition-of-done: "Ein Mensch mit einer eigenen, angepassten Kopie von critique, optimize oder testing unter ~/.jaira/lanes erfaehrt von jaira selbst, dass sie verdeckt ist - nicht nur aus den Release-Notes. Nachgestellt mit einem JAIRA_LANES_DIR, das eine solche Kopie enthaelt."
 tags:
   - cli
-blocked-by: []
+blocked-by:
+  - 01M8BQFBMS778FE9WK6YDAW7WP
 related:
   - 01M2SNEP2NN02DN5W0ENVSC1GW
 commits: []
 created-at: 2026-09-19T20:39:59Z
-updated-at: 2026-11-30T01:54:52Z
+updated-at: 2026-11-30T01:54:54Z
 updated-by: Berk
 ---
 
