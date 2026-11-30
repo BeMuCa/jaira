@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,10 +21,13 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:36:49Z
+updated-at: 2026-11-30T20:36:53Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
+outcome-what: "Store.List laesst eine Ticket-Datei in tickets/ weg, die neben ihrer abgelegten Kopie (logbook/archive) liegt und nicht neuer ist; LoadAnywhere (show, web, links) liest dann die abgelegte Kopie. Nur eine nach dem Ablegen geschriebene Kopie loest weiter die Warnung 'one of the two has to go' aus."
+outcome-why: "Im Haupt-Checkout stand dasselbe Ticket doppelt (PWAF22: Karte in done plus Logbook, mit Warnung), weil eine alte ungetrackte Kopie liegenblieb, als das Ablegen per Merge ankam. Der Ref-Stand nach Worker-Moves wurde schon gezeigt (K6BGB0); die Duplikate waren der Rest."
+outcome-resolves: "DoD 2: Haupt-Board und jaira list zeigen ohne pull den Stand und kein Ticket doppelt. Gepruefte Kategorien: Nebenlaeufigkeit - nur Lesen, keine Datei wird geschrieben oder verschoben; Fehlerpfade - jede unlesbare Datei / fehlendes git / fehlender Stempel faellt auf die alte Warnung zurueck; Eingaben - CRLF, gleicher Stempel, neuerer Stempel, kein Stempel als Tabellentest; Rechte - nichts von aussen wird vertraut ausser git-Ausgabe im eigenen Repo."
 ---
 
 # Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
