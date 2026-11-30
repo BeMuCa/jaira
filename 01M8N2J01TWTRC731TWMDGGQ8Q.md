@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T02:11:38Z
+updated-at: 2026-11-30T02:11:40Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
@@ -36,6 +36,13 @@ review-round: 1
 review-verdict-gaps: |-
   note: edge: unicode.Latin includes the fullwidth Latin forms (U+FF21-FF5A, checked with go run); a fullwidth j typed through an IME on a Kitty terminal with BaseCode j used to move the cursor and now does nothing - excluding that range in keylayout.go:106 would restore it, but whether any terminal reports BaseCode for IME text is unverified
   note: limit: on a Latin layout a command follows the letter printed on the key, not its US position (Dvorak users get hjkl by letter, not by place) - that is the original Z4W2BX intent (keylayout.go:33) and the ticket's DoD 4
+review-check: |-
+  1. On your German keyboard, in the terminal you use every day, cd into a repo with a jaira board that has at least one lane without tickets, and run: go build -o /tmp/jaira-dggq8q ./cmd/jaira in /home/berk/git/.worktrees/jAIra-dggq8q, then /tmp/jaira-dggq8q (in the board repo). You see the board.
+  2. Press the key labelled Z. You see every empty lane shrink to a narrow strip with its name written downwards.
+  3. Press Z again. You see the empty lanes back at full width.
+  4. Open the milestone roadmap dialog where y confirms, press the key labelled Y. You see the dialog confirm.
+  5. Seen by a person (DoD 5): tick it with jaira dod DGGQ8Q 5 --done --proof "seen on my keyboard" once steps 2-3 held.
+  Wrong if: Z does nothing, or Y toggles the lanes, or the lanes do not come back on the second Z.
 ---
 
 # z macht leere Lanes nicht schmal, obwohl das Board leere Lanes hat
