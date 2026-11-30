@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:21:32Z
+updated-at: 2026-11-30T03:22:54Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -112,3 +112,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:20 · Berk** — round 4 (worker-ya7kw7): the cleanup is one function, ticket.oneLine (core/ticket/handover.go), called by Handovers() on the text AND the author for every reader - so a hand-typed note is cleaned like a written one. Now also drops Unicode format characters (category Cf: U+202E, U+200B ...). Write side kept: HandoverText calls the same oneLine, costs nothing, and keeps the file itself free of a forged note heading or '## ' line. Checked other note-derived strings printed beside the text: From is [0-9A-Za-z]+ by the regex, At is a parsed time - neither can carry such characters.
 - **2026-11-30 03:21 · Berk** — critique round 5 (after the third hunt's send-back): read only 68c1327e6 against the teamlead decision. Closed: oneLine is the one definition, Handovers applies it to text and author for every reader, HandoverText uses the same. No new finding.
 - **2026-11-30 03:21 · Berk** — testing round 4 (worker-ya7kw7): pass, see test-verdict. hunt-verdict untouched; it names the hunt at 71f3c2acf, so 68c1327e6 is not hunted.
+- **2026-11-30 03:22 · Berk** — bughunt: change: blocker: internal/cli/resume.go:107 (empty check before cleaning) + core/ticket/handover.go:39 (regex needs ': ' plus text) - class: the command checks for empty text before oneLine cleans it, so text made only of control or format characters passes the check, is cleaned to nothing, and is written as 'handover from X:' - a note the handover regex does not match; the command says 'Handed over' with exit 0 and the receiver's lane input never lists it (DoD 4 'refuses no text' unmet: a failure reported as success); example: 'jaira handover 54EMVR --to ZJVY02 "$(printf "\\x1b\\u202e\\x07")"' -> exit 0, note '— handover from 54EMVR:' on disk, absent from show --for-lane --json handovers; a BOM-only file passed as "$(cat f)" is the same case (U+FEFF is Cf). Fix at the cause: test oneLine(text) == "" (export it or let HandoverText report empty) for the exit-2 refusal; extend TestHandoverRefusesWhatHandsOverNothing with control-only, format-only and BOM-only text. ran: scratch board rv/c2, binary built from 68c1327e6
