@@ -19,7 +19,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T19:00:29Z
-updated-at: 2026-11-29T19:00:29Z
+updated-at: 2026-11-29T23:46:09Z
+updated-by: Berk
 ---
 
 # Ein Agent committet und pusht seinen Stand bei jeder Pause und legt seinen Kontext am Ticket ab, damit ein anderer nahtlos weitermacht
@@ -41,4 +42,4 @@ updated-at: 2026-11-29T19:00:29Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-29 23:46 · Berk** — Praezisierung berkc 30.11: (1) Kontext nur fuer das Ticket und nur der Rest - was seit dem letzten Stand dazukam/offen ist, nicht die Geschichte von vorn. (2) Nur bei Pausen schreiben: human-Lane (Frage), blocker, Handover, Ende der Sitzung - nicht laufend. Ein Agent bricht nicht mitten in einer Lane ab. WIP-Commit entsprechend nur an diesen Punkten.
