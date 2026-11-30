@@ -21,7 +21,7 @@ related:
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
 commits: []
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T20:45:12Z
+updated-at: 2026-11-30T21:01:28Z
 updated-by: Berk
 claimed-by: 8pse04-worker
 claimed-at: 2026-11-30T20:26:57Z
@@ -84,3 +84,4 @@ question: "Bughunt-Blocker: eine Rest-Kopie in tickets/ mit AELTEREM Stempel als
 - **2026-11-30 20:43 · Berk** — bughunt: done at 39f62867f - 3 findings (3 change, 0 pre-existing) in 1 module, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go
 - **2026-11-30 20:45 · Berk** — testing: Bughunt-Blocker ist eine Designfrage (Stempel oder Inhalt entscheidet), darum zu Berk statt zurueck nach in-progress. Die zwei Kanten (Schreiben auf die versteckte Kopie; mehrere Kopien je ID) sind klar und werden nach Berks Antwort mitgebaut. Gates gruen.
 - **2026-11-30 20:45 · Berk** — report: Store.List blendet Rest-Kopien neben abgelegten Tickets aus, LoadAnywhere zeigt die abgelegte (3 Commits, PWAF22 im Haupt-Checkout read-only geprueft) | human, context unknown | wartet auf Berk: Option 1/2/3 zum Bughunt-Blocker; danach Kanten L2/L3 bauen, Review (fresh), signoff
+- **2026-11-30 21:01 · Berk** — decision (Berk 30.11., via teamlead): "8PSE04: umsetzen!" - gelesen als Option 1 = meine Empfehlung: Stempel entscheidet weiter (aelter = Rest); Schreiben auf eine ausgeblendete Kopie wird verweigert mit Hinweis auf die abgelegte; mehrere Kopien je ID werden einzeln beurteilt; Release-Notiz ohne 'Rest-Datei loeschen'.
