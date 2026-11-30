@@ -693,7 +693,7 @@ func ContextInvalidMessage(l *Lane) string {
 // The lane it marks is the last agentic lane before the first lane a person
 // owns (requires-human-exit): the model's last look before a person's. A lane
 // that only takes a question is not counted as that lane, because work passes
-// it by (see Set.Next): on the shipped board HITL sits between testing and
+// it by (see Set.Next): on the shipped board Question sits between testing and
 // review, and counting it would make testing the fresh lane instead of
 // review. A board with no such lane, or with no agentic lane before it, has
 // no fresh lane, and nothing is marked.

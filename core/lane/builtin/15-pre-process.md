@@ -131,7 +131,7 @@ like this rather than re-deriving it.
 
 If the definition of done cannot be met as written — it is ambiguous, or it asks
 for something the codebase makes impossible — say so and move the ticket to the
-HITL lane with that question rather than planning around it.
+Question lane with that question rather than planning around it.
 
 The context is the only record of why this ticket exists. If it does not explain
 that to someone who was not in the conversation — what is wrong today, what

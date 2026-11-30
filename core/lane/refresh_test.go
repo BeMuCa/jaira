@@ -213,3 +213,70 @@ func TestPreviewRefreshReadsTheRefreshedLanes(t *testing.T) {
 		t.Error("PreviewRefresh wrote the lane file")
 	}
 }
+
+// The person's two lanes were renamed: signoff from "Human Review" to
+// "Signoff", human from "HITL" to "Question". An update renames them on a
+// board that still holds the older shipped file and leaves a hand-edited one
+// alone, reported as skipped.
+func TestRefreshShippedRenamesThePersonsLanes(t *testing.T) {
+	cases := []struct{ id, fixture, name string }{
+		{"signoff", "signoff-human-review-592326d7.md", "Signoff"},
+		{"human", "human-hitl-672f47cd.md", "Question"},
+	}
+	for _, c := range cases {
+		t.Run(c.id, func(t *testing.T) {
+			t.Setenv("JAIRA_HOME", t.TempDir())
+			root := setUpBoard(t)
+			set, err := Load(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := ""
+			if l, ok := set.Get(c.id); ok && !l.Builtin {
+				p = l.Source
+			} else if p, _, _, err = Add(root, set, c.id); err != nil {
+				t.Fatal(err)
+			}
+			older, err := os.ReadFile(filepath.Join("testdata", c.fixture))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !shipped.Known(shippedKey(builtinByID(t, c.id)), older) {
+				t.Fatalf("%s is not in core/shipped/shipped.sha256", c.fixture)
+			}
+
+			edited := append(append([]byte(nil), older...), []byte("\nAsk in German.\n")...)
+			if err := os.WriteFile(p, edited, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			got, err := RefreshShipped(root, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if a := refreshAction(t, got, c.id); a != RefreshSkipped {
+				t.Errorf("hand-edited: %q, want %q", a, RefreshSkipped)
+			}
+			if have, _ := os.ReadFile(p); string(have) != string(edited) {
+				t.Error("a hand-edited lane file was touched")
+			}
+
+			if err := os.WriteFile(p, older, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			got, err = RefreshShipped(root, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if a := refreshAction(t, got, c.id); a != RefreshUpdated {
+				t.Errorf("older shipped file: %q, want %q", a, RefreshUpdated)
+			}
+			set, err = Load(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if l, ok := set.Get(c.id); !ok || l.Name != c.name {
+				t.Errorf("after the update %s is not named %q", c.id, c.name)
+			}
+		})
+	}
+}

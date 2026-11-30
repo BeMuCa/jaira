@@ -1,6 +1,6 @@
 ---
 id: signoff
-name: Human Review
+name: Signoff
 after: review
 precedence: 55
 agentic: false

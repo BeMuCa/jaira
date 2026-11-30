@@ -155,7 +155,7 @@ j move "$impl" --to in-progress
 j dod "$impl" 1 --plan --done --proof "session_test.go: TestReturnLegKeepsSession reproduces it"
 j dod "$impl" 2 --plan --doing
 
-# Human Review: implemented, judged by a model, waiting on a person.
+# Signoff: implemented, judged by a model, waiting on a person.
 sign=$(mk checkout-service "Rate limit the login endpoint" --mine \
 	--goal "Stop credential stuffing without locking out real users" \
 	--dod "429 above 100 req/min per IP, covered by a test" \

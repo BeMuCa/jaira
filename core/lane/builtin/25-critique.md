@@ -59,7 +59,7 @@ Then:
 
 - **Findings, but they need a decision only the user can make** — two defensible
   designs, or a trade-off that is theirs to weigh. Do not choose. Move the
-  ticket to the HITL lane with the question, and let it come back to the
+  ticket to the Question lane with the question, and let it come back to the
   implementing lane once they have answered:
 
       jaira move <handle> --to human --question "<the choice, and what each option costs>"

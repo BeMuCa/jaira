@@ -220,9 +220,9 @@ and the board's compact view (`v`) counts them per step.
 
 Three things, deliberately:
 
-- **Move work on out of the human review lane.** It is a human checkpoint. A review agent writes
+- **Move work on out of the signoff lane.** It is a human checkpoint. A review agent writes
   `review-summary`, `review-gaps` and `review-verdict`, then moves the ticket to
-  human review and stops; a person accepts the work in the board or raises a
+  signoff and stops; a person accepts the work in the board or raises a
   follow-up. Attempting the move exits 3. When the person has reviewed the work
   and says so, the agent may finish the acceptance on their behalf with
   `--force`, which is reported in that command's output rather than written to

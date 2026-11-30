@@ -366,9 +366,9 @@ Three details are load-bearing:
 ## The lanes
 
 ```
-BACKLOG → TODO → PRE-PROCESS → IMPLEMENTING → HITL → REVIEW → HUMAN REVIEW → DONE
-                                                │                   ▲
-                                                └ needs you ────────┘        + BLOCKED
+BACKLOG → TODO → PRE-PROCESS → IMPLEMENTING → QUESTION → REVIEW → SIGNOFF → DONE
+                                                 │                   ▲
+                                                 └ needs you ────────┘        + BLOCKED
 ```
 
 Anything can be thrown into the backlog. Nothing *leaves* it without a goal, a
@@ -984,7 +984,7 @@ Starting a session, `jaira resume --json` returns everything left mid-flight wit
 the notes written against it. A session that died to a usage limit leaves
 nothing behind except what was written down.
 
-Two things an agent deliberately cannot do: leave the human review lane, and close a
+Two things an agent deliberately cannot do: leave the signoff lane, and close a
 ticket whose definition of done is unmet. See **[docs/AGENTS.md](docs/AGENTS.md)**.
 
 ## Reviewing finished work

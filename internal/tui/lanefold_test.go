@@ -52,11 +52,11 @@ func TestFoldedStripNamesItsLanes(t *testing.T) {
 	m := newTestModel(t, 240, 40)
 	m.key(key("z"))
 	tall := strings.Join(thinColumnRows(m.renderThinColumn(6, 8, 30)), "")
-	if want := "Review─HumanReview"; tall != want {
+	if want := "Review─Signoff"; tall != want {
 		t.Errorf("tall strip reads %q, want %q", tall, want)
 	}
 	short := strings.Join(thinColumnRows(m.renderThinColumn(6, 8, 5)), "")
-	if want := "RH"; short != want {
+	if want := "RS"; short != want {
 		t.Errorf("short strip reads %q, want the initials %q", short, want)
 	}
 }
@@ -116,7 +116,7 @@ func TestFoldedStripInitialOfUnknownLane(t *testing.T) {
 	m.key(key("z"))
 	m.cols[6].lane.Unknown = true
 	m.cols[7].lane.Unknown = true
-	if got := strings.Join(thinColumnRows(m.renderThinColumn(6, 8, 5)), ""); got != "RH" {
-		t.Errorf("short strip of two unknown lanes reads %q, want \"RH\"", got)
+	if got := strings.Join(thinColumnRows(m.renderThinColumn(6, 8, 5)), ""); got != "RS" {
+		t.Errorf("short strip of two unknown lanes reads %q, want \"RS\"", got)
 	}
 }

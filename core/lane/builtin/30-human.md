@@ -1,6 +1,6 @@
 ---
 id: human
-name: HITL
+name: Question
 after: in-progress
 precedence: 40
 agentic: false
