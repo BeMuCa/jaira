@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:09:21Z
+updated-at: 2026-11-30T02:09:23Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:03:16Z
@@ -60,3 +60,4 @@ review-gaps: "removed the per-call reset of touched/missing and the copy of ids 
 - **2026-11-30 02:07 · Berk** — critique: milestones.go:490 - missing bekommt die ID je Argument; derselbe Name zweimal (AK881R ak881r) steht doppelt in --json missing. Nur anhaengen, wenn noch nicht drin. Sonst nichts: Ort (editMembers, einziger Pfad fuer add/rm) passt, memberNamed hat einen Aufrufer und gehoert zu dieser Entscheidung; resolveRef fasst schon heute jeden Fehler zu 'no ticket' zusammen, also geht keine Meldung verloren.
 - **2026-11-30 02:08 · Berk** — critique round 2: der eine Befund (missing doppelt) ist mit ec0573974 behoben und durch den Test abgedeckt (geprueft: ohne Fix zeigt er die Doppelung). Nichts weiter.
 - **2026-11-30 02:09 · Berk** — bughunt: pre-existing: internal/cli/epics.go:202 - class: rm resolves names as tickets, so a line whose ticket is gone cannot be removed; example: jaira epic rm <e> <gone id> exits 3 'does not name a ticket here'; filed as QXGY2Q (follows QT6ETN); ran: read only
+- **2026-11-30 02:09 · Berk** — bughunt: done at baffe2652 - 1 finding (0 change, 1 pre-existing) in 1 module (internal/cli/milestones.go editMembers/memberNamed), first hunt, run by the worker itself (brief forbade subagents), so not a reader without the ticket; concurrency: two parallel rm on one milestone both landed; error paths: a refused name aborts inside milestone.Edit before the write (good name in the same call not removed); input: handle any case, duplicate name, ambiguous handle refused; edge not filed: a handle of a gone line that also resolves to another existing ticket takes the ticket path and leaves the line (needs a handle collision, rare); permissions n/a
