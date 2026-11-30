@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T01:59:49Z
+updated-at: 2026-11-30T01:59:50Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
@@ -49,3 +49,4 @@ claimed-at: 2026-11-30T01:56:10Z
 
 ## Progress
 - **2026-11-30 01:58 · Berk** — Nachgestellt (tmux, Kopie des jAIra-Boards, Build von master 4a3a361f9): ein einfaches z oder ein Kitty-z ohne Basistaste (ESC[122u) macht leere Lanes schmal. Die Taste Z einer deutschen QWERTZ-Tastatur, wie ein Terminal mit Kitty-Tastaturprotokoll sie meldet (ESC[122::121u = Text z, PC-101-Basistaste y), aendert nichts. Ursache: internal/tui/keylayout.go:105-112 (physicalRune) nimmt Key.BaseCode auch fuer ASCII-Buchstaben; die Basistaste ist die US-Position, auf QWERTZ liegt dort y. cmdKey liefert also y statt z (und z statt y). jaira fordert ReportAlternateKeys an (internal/tui/view.go:115, home.go:426). Der Kommentar keylayout.go:32-33 sagt selbst: lateinische Layouts brauchen die Umrechnung nicht. Vermutlich dieselbe Ursache wie 2R6AX5 (y im Roadmap-Dialog).
+- **2026-11-30 01:59 · Berk** — Fix: physicalRune gibt fuer jeden Buchstaben der lateinischen Schrift (unicode.Latin, also auch ö/é) (0,false) zurueck, bevor BaseCode gelesen wird. Warum Latin statt nur ASCII: mit BaseCode wurde é (AZERTY, Position 2) zum Kommando 2 = Board wechseln, ö (QWERTZ) zu ';'. Geprueft im Binary: tmux, ESC[122::121u schaltet jetzt schmal und wieder breit. Nicht geprueft: welches Terminal Berk benutzt; keylayout.go:29 behauptet, Windows Terminal melde keine BaseCode — trifft das zu, muss Berks Terminal ein anderes sein (oder WT spricht inzwischen Kitty). Kategorien: Nebenlaeufigkeit n/a (reine Funktion), Fehlerpfade n/a, ungewoehnliche Eingabe: Grossbuchstaben/Shift (Test), nicht-lateinische Schriften unveraendert (Kyrillisch/Griechisch-Tests gruen), Berechtigungen n/a. Folge fuer 2R6AX5: dieselbe Ursache (y auf QWERTZ kam als z an).
