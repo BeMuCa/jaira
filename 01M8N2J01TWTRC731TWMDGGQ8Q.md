@@ -18,14 +18,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T02:01:52Z
+updated-at: 2026-11-30T02:11:32Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
 outcome-what: "internal/tui/keylayout.go physicalRune: a letter of the Latin script is the command as typed; the Kitty BaseCode is read only for other scripts. Tests over QWERTZ/AZERTY/Dvorak/US/Cyrillic/Greek plus an end-to-end QWERTZ-z board test; release note."
 outcome-why: "jaira asks for alternate key reporting; a Kitty terminal then reports the US-PC-101 position, which on QWERTZ is y for the key labelled Z. cmdKey read y, so z toggled nothing (and y confirmed nothing)."
 outcome-resolves: "z on a German keyboard draws empty lanes thin and a second z widens them (TestQwertzZThinsEmptyLanesAndWidensThemAgain; tmux with ESC[122::121u on the binary)."
-review-summary: none
+review-summary: "internal/tui/keylayout.go physicalRune now returns 'no mapping' for any letter of the Latin script before it reads Key.BaseCode, so cmdKey hands back the letter as typed. Before, a Kitty-protocol terminal's BaseCode (the US PC-101 position) was applied to Latin letters too, so the German Z key (BaseCode y) became y and vice versa, AZERTY a/q swapped, and é/ö became 2/;. Non-Latin letters (Cyrillic) still follow BaseCode or the usPosition table, punctuation is unchanged, and terminals without BaseCode were never affected (the table holds no Latin letters). This restores what the original layout feature Z4W2BX intended: its own comment says Latin layouts send ASCII letters and need no mapping; its ticket was about Cyrillic only. Two tests: a table over QWERTZ/AZERTY/Dvorak/US/Latin-1/Cyrillic inputs, and an end-to-end z/z on a board with an empty lane. Release note added (one line)."
 review-gaps: "removed the Greek row from TestCmdKeyReadsALatinLetterAsTyped (TestCmdKeyPrefersTheTerminalsOwnBaseCode already covers it); nothing dead: usPosition still serves Cyrillic letters and the '.' entry; no duplicate of the Latin check elsewhere"
 test-verdict: "pass: go build ./... and go vet ./internal/tui green; go test -race ./internal/tui -run 'TestCmdKey|TestQwertzZThins|Cyrillic|TestZ|Lane|Thin|Layout' ok (full suite not run, brief: targeted only); DoD 1-4 verified (tests run, note present, release note line 1); DoD 5 left for the person; binary in tmux on a copy of the jAIra board: ESC[122::121u (QWERTZ Z) thins and widens again, ESC[1103::122u (Cyrillic я) still thins, ESC[121::122u (QWERTZ Y) no longer toggles; no failure path or writer exists in this change (key decoding only)"
 hunt-verdict: "pass: bughunt done at 5567f1207, 1 change edge (fullwidth Latin, not a blocker, note), 0 pre-existing; hunt run by the worker itself, not a fresh agent"
