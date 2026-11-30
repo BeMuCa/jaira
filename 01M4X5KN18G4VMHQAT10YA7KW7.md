@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:03:08Z
+updated-at: 2026-11-30T03:03:11Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -46,7 +46,7 @@ hunt-verdict: "pass: bughunt done at e8592d8d5, 0 blockers; 3 change (2 edge: fo
 - [x] Ein Worker kann dem verlinkten Ticket eine Uebergabe schreiben (z.B. 'POST /api/import, multipart, Antwort {key}'), die der andere Worker beim naechsten Lane-Input sieht; Test
   proof: internal/cli/resume.go:68 newHandoverCmd; internal/cli/flow.go:756 read once, :798 handovers in --for-lane; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] Aendert sich der Beruehrungspunkt, sieht der andere Worker das, bevor er weiterarbeitet; Test
-  proof: core/move/move.go:183 StampHandoversSeen + flow.go move stderr 'new handover from'; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
+  proof: core/move/move.go:190 StampHandoversSeen + internal/cli/flow.go:249 move stderr 'new handover from'; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] Edges: handover refuses the same ticket on both ends, no text, and an unknown id; a hand-written note in the same shape ('handover from <HANDLE>: ...') counts as a handover; Test
   proof: test TestHandoverRefusesWhatHandsOverNothing; hand-written note case in TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] A handover is always one line from the ticket that sent it: line breaks (LF, CRLF, CR) cannot forge another note, sender or heading; a hand-written handover naming no ticket, or the receiver, is not listed; parametrised Test
