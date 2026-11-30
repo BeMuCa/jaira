@@ -15,12 +15,13 @@ context: |-
 definition-of-done: "Aus der Compact View oeffnet eine Taste die Board Map: je aktivem Board ein Lane-Graph untereinander; Test"
 tags:
   - tui
-blocked-by: []
+blocked-by:
+  - 01M8N51GDXFWX16V2Y7G8469F5
 related: []
 follows: 01M4X5KRHB3FMQDH04Z1YTE87T
 commits: []
 created-at: 2026-11-30T02:37:48Z
-updated-at: 2026-11-30T02:38:22Z
+updated-at: 2026-11-30T02:38:46Z
 updated-by: Berk
 ---
 
