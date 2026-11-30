@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:04:25Z
+updated-at: 2026-11-30T03:04:56Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -33,7 +33,7 @@ back-from: review
 back-by: lane
 back-count: 1
 review-gaps: "round 2: none removed. handoversJSON now serves the lane input and move --json (was inlined once); the json loop's isNew local went with it. Considered: FromTickets calls LoadAnywhere per handover - a handful per ticket, only on for-lane and move; HandoverText's FieldsFunc+TrimSpace is the minimum that also catches a lone CR. Round 1 gaps unchanged."
-test-verdict: "pass at e8592d8d5: no full suite per teamlead brief; go vet ./core/ticket ./core/move ./internal/cli RC=0; go test core/ticket core/move core/shipped RC=0, core/role RC=0 (after shipped.sha256 lines), internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0. DoD 1-4 checked in the tree (teamlead SKILL.md:180, resume.go newHandoverCmd, flow.go handovers, move.go stamp, both tests). Scratch board (no remote): handover lands, for-lane marks it new; after a move it is not new; a changed touch point is new and the move out of the lane prints 'new handover from ...'; --ticket writes 'ticket <H> - <title>'; to a ticket on board ui works; refusals exit 2 (self, no text, no --to) and 5 (unknown sender/target/--ticket) with no ticket file changed; 4 parallel handovers + a note + a move on one ticket all landed. Not verified: two worktrees with a remote (ref lag, ErrStale on the receiver's next write)."
+test-verdict: "pass at 25da8e367 (round 2): no full suite per teamlead brief; go vet core/ticket core/move internal/cli RC=0; go test core/move core/ticket RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0; TestHandoverTextCannotForgeOrBreakOut fails 7x with the join removed (mutation check). DoD 1-6 checked in the tree. Scratch board: the hunter's forging text lands as ONE note from the real sender, no '## Injected' line, nothing from 2VZDYR/alice; hand-written 'handover from ZZZZZZ' not listed; move --json carries new_handovers, stderr names them; 3 parallel handovers + a move all landed; no text exits 2. TUI not run by hand: that TUI moves no longer stamp is covered by TestMoveStampsHandoversSeenOnlyWhereTheyAreShown only."
 hunt-verdict: "pass: bughunt done at e8592d8d5, 0 blockers; 3 change (2 edge: forged/multi-line handover text at resume.go:113 + handover.go:32 + flow.go:881; TUI/JSON moves drop NewHandovers at move.go:199; 1 limit: clock-trusting 'new' at handover.go:66), 1 pre-existing (AppendNote multi-line, body.go:95) left as note for the person"
 ---
 
