@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T03:02:50Z
+updated-at: 2026-11-30T03:02:53Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -39,15 +39,12 @@ review-verdict-gaps: |-
   note: elsewhere: core/role role_test.go:1075 TestHerdrHcTabListSaysWhichTerminalDidNotAnswer failed once on time budget (5.06s of 2s) in the package run under load, passed alone; this branch touches only SKILL.md in core/role
   note: elsewhere: jaira update --lanes on a board whose signoff.md is garbage exits 0 and does not name the file (found by testing, pre-existing), new ticket
 review-check: |-
-  1. cd /home/berk/git/.worktrees/jAIra-29z5j9 && go build -o /tmp/jz ./cmd/jaira
-  2. mkdir /tmp/zz && cd /tmp/zz && git init && git commit --allow-empty -m init && /tmp/jz init
-  3. cp /home/berk/git/.worktrees/jAIra-29z5j9/core/lane/testdata/signoff-human-review-592326d7.md .jaira/lanes/signoff.md ; cp /home/berk/git/.worktrees/jAIra-29z5j9/core/lane/testdata/human-hitl-672f47cd.md .jaira/lanes/human.md ; echo 'Ask in German.' >> .jaira/lanes/human.md
-  4. /tmp/jz update --lanes - the last line says some files were edited here and left alone
-  5. grep ^name .jaira/lanes/signoff.md .jaira/lanes/human.md - you see 'name: Signoff' and 'name: HITL' (the edited one kept)
-  6. /tmp/jz (TUI) - the columns read Question and Signoff where they read HITL and Human Review; q to quit
-  7. grep -n 'human review' CLAUDE.md - after the fix round this prints nothing; the line reads 'out of the signoff lane'
-  8. cat /home/berk/git/.worktrees/jAIra-29z5j9/core/release/notes/29Z5J9.md - the first line starts '- ! ', each change is one line
-  Wrong if: step 5 shows 'Human Review' for signoff or the edited human.md was overwritten, step 6 still shows HITL/Human Review, or step 7 prints a line.
+  1. cd /home/berk/git/.worktrees/jAIra-29z5j9 && grep -rn -i 'human review' core/board core/role CLAUDE.md AGENTS.md .claude/skills  - you see only core/board/lanesection_test.go:15 (a test fixture); nothing in CLAUDE.md, AGENTS.md or the skills. Wrong if: any line in CLAUDE.md/AGENTS.md/SKILL.md says 'human review lane'.
+  2. grep -n 'out of the' CLAUDE.md AGENTS.md  - both say 'An agent cannot move work on out of the signoff lane'. Wrong if: they differ from core/board/announce.go:167.
+  3. scripts/shipped-history.sh --check  - prints 'every version in ... tag(s) is in core/shipped/shipped.sha256'. Wrong if: it names a missing version.
+  4. In a scratch board copy with an old jaira-shipped .jaira/lanes/signoff.md, run the branch build: jaira update --lanes  - the lanes line reports signoff renamed; jaira board shows a lane titled 'Signoff' and one titled 'Question'. Wrong if: the board still says 'Human Review' or 'HITL'.
+  5. Edit .jaira/lanes/human.md by hand, run jaira update --lanes again - the file stays as you left it and is reported skipped. Wrong if: your edit is gone.
+  6. cat core/release/notes/29Z5J9.md - two lines, the first starting '- ! ' for the rename. Wrong if: a line is wrapped.
 round: 2
 back-from: review
 back-by: lane
