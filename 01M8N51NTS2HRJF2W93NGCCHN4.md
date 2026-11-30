@@ -21,7 +21,8 @@ related: []
 follows: 01M4X5KRHB3FMQDH04Z1YTE87T
 commits: []
 created-at: 2026-11-30T02:37:50Z
-updated-at: 2026-11-30T02:37:50Z
+updated-at: 2026-11-30T02:38:29Z
+updated-by: Berk
 ---
 
 # Ein Ticket faechert in Kind-Tickets auf und wartet in einer Join-Lane, bis sie geliefert haben
