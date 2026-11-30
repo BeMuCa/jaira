@@ -1,7 +1,7 @@
 ---
 id: 01M67C1CS0YSRBA5PY8KCEYMK1
 title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte"
-status: review
+status: in-progress
 ready: true
 creator: berkc
 assignee: Berk
@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:47:40Z
+updated-at: 2026-11-30T03:47:41Z
 updated-by: Berk
 claimed-by: worker-ceymk1
 claimed-at: 2026-11-30T03:34:29Z
@@ -58,6 +58,10 @@ review-check: |-
   7. jaira update --lanes --dry-run  -> "0 updated, N unchanged, 0 skipped"
   8. edit .jaira/boards/ideas/lanes/done.md by hand (change one word), run jaira update --lanes --dry-run again -> it says "skipped ... (edited here)"
   9. read the five prompts in core/lane/boardtypes/project-idea/*.md and decide on the open point: should an agent be able to move cut -> done without a person (today it can)?
+round: 2
+back-from: review
+back-by: lane
+back-count: 1
 ---
 
 # Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte
