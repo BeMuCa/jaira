@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-11-29T23:41:20Z
+updated-at: 2026-11-30T23:12:05Z
 updated-by: Berk
 ---
 
@@ -53,3 +53,4 @@ updated-by: Berk
 
 ## Progress
 - **2026-11-29 23:41 · Berk** — Entscheidung 30.11 (berkc): Ein Handover (jaira handover, inkl. --message aus WQNRQN DoD 21) erzeugt immer eine Benachrichtigung beim Empfaenger - Pflicht, gehoert zur Muss-Gruppe. Kombinierte Ideenliste: ~/.claude/jaira-agent/notif-combined.md; welche Punkte in V1 kommen, entscheidet berkc noch.
+- **2026-11-30 23:12 · Berk** — Entscheidung berkc 01.12 - Notification-Typen V1 (Nummern aus ~/.claude/jaira-agent/notif-combined.md): (1) Frage an dich (Ticket in human-Lane mit --question), (2) Abnahme wartet (dein Ticket in signoff/human), (3) Direktnachricht (jaira msg / @name), (4) Zurueckgegeben oder abgelehnt (give back mit Grund, jaira reject), (5) Ticket uebernommen/dir zugewiesen inkl. Handover mit Nachricht, (6) Reject-Anfrage eines Agenten, (8) PR bereit, (10) Review-Kommentar auf deinem PR UND PR abgelehnt/geschlossen, (17) PR wurde gemergt (nur das), (18) Milestone fertig, (20) neues Epic/Milestone/Roadmap-Eintrag. NICHT: (7) Schleife erschoepft, (9) neue Version mit Hinweis, alle anderen. Prioritaet: asap, direkt nach WQNRQN.
