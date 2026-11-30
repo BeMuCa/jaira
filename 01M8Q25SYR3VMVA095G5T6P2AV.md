@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:41:53Z
+updated-at: 2026-11-30T20:41:56Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -83,3 +83,4 @@ stop-after-fix: "true"
 - **2026-11-30 20:38 · Berk** — waiting: review lane agent (opus subagent) since 21:38
 - **2026-11-30 20:41 · Berk** — review: done at 426e9607a
 - **2026-11-30 20:41 · Berk** — review: fix-now: lanewidth_test.go:159 turn the t.Logf precondition (all 14 lanes already fit without z) into t.Fatalf so TestZShowsAllFourteenLanesAt200 cannot pass vacuously; fix the Skipf text at lanewindow_test.go:222 that still says 200 columns. Nothing else blocks; verdict stays accept.
+- **2026-11-30 20:41 · Berk** — fix-now closed: lanewidth_test.go TestZShowsAllFourteenLanesAt200 now Fatalf when 14 lanes fit without z; lanewindow_test.go Skipf text says 160. Set stop-after-fix=true: test-only, 2 lines, no lock or parser. L3 (lanefocus.go:44 comment '22-34') left as elsewhere, pre-existing.
