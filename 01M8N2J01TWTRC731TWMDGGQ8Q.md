@@ -1,7 +1,7 @@
 ---
 id: 01M8N2J01TWTRC731TWMDGGQ8Q
 title: "z macht leere Lanes nicht schmal, obwohl das Board leere Lanes hat"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,10 +18,13 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T01:59:50Z
+updated-at: 2026-11-30T01:59:59Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
+outcome-what: "internal/tui/keylayout.go physicalRune: a letter of the Latin script is the command as typed; the Kitty BaseCode is read only for other scripts. Tests over QWERTZ/AZERTY/Dvorak/US/Cyrillic/Greek plus an end-to-end QWERTZ-z board test; release note."
+outcome-why: "jaira asks for alternate key reporting; a Kitty terminal then reports the US-PC-101 position, which on QWERTZ is y for the key labelled Z. cmdKey read y, so z toggled nothing (and y confirmed nothing)."
+outcome-resolves: "z on a German keyboard draws empty lanes thin and a second z widens them (TestQwertzZThinsEmptyLanesAndWidensThemAgain; tmux with ESC[122::121u on the binary)."
 ---
 
 # z macht leere Lanes nicht schmal, obwohl das Board leere Lanes hat
