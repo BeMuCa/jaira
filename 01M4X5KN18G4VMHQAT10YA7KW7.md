@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:14:59Z
+updated-at: 2026-11-30T03:15:01Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -103,3 +103,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:09 · Berk** — bughunt: done at 25da8e367 - 4 findings (4 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go
 - **2026-11-30 03:10 · Berk** — Given back from review (teamlead 2026-11-30): beheben: (a) a real handover is dropped when its sender is only on its ref, deleted or unreadable - never drop silently; (b) control characters other than CR/LF reach move's stderr raw. angenommen: one LoadAnywhere per handover (0.5s at 300 tickets); board moves do not stamp handovers-seen.
 - **2026-11-30 03:14 · Berk** — round 3 decisions (worker-ya7kw7): (a) read side - never drop: Store.FromTickets became Store.Senders, which keeps every handover except one from the receiver itself and sets Known. The teamlead's ref-only case already resolved: Load falls back to the store's Source (refsync, wired by openStore) for a ticket on its ref - verified on a bare-remote scratch board, sender only on its ref in clone 2 -> known=true. Deleted, unreadable or forged senders now stay listed with known=false, '[unverified: no such ticket here]' in plain text and on move's stderr. Write side: the sender is only read, so it may be ref-only (works); the receiver is written, so a ref-only receiver is refused exit 3 with "run 'jaira pull <id>' first" and nothing written (checked: no file appeared). (b) HandoverText splits on every line break (LF CR VT FF NEL U+2028 U+2029) and maps every other unicode.IsControl rune to a space.
+- **2026-11-30 03:15 · Berk** — critique round 4 (after the second hunt's send-back): read only 71f3c2acf against the two teamlead items. (a) closed: Senders keeps every non-self handover and marks Known; ref-only sender known via the store Source; ref-only receiver refused with the pull line. (b) closed: HandoverText splits on every line break and maps other control runes to spaces. No new finding.
