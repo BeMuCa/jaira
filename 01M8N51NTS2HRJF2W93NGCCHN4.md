@@ -16,12 +16,13 @@ context: |-
 definition-of-done: "Ein Eltern-Ticket in einer Join-Lane laeuft erst weiter, wenn join-wait Kinder uebergeben haben; Test"
 tags:
   - concurrency
-blocked-by: []
+blocked-by:
+  - 01M8N51A5KBYYB7ANA4KVBYDNG
 related: []
 follows: 01M4X5KRHB3FMQDH04Z1YTE87T
 commits: []
 created-at: 2026-11-30T02:37:50Z
-updated-at: 2026-11-30T02:38:29Z
+updated-at: 2026-11-30T02:38:49Z
 updated-by: Berk
 ---
 
