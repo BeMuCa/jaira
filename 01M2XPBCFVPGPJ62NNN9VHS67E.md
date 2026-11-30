@@ -4,7 +4,7 @@ title: "Wer eine Lane adoptiert und angepasst hat, verliert sie stillschweigend 
 status: backlog
 ready: true
 creator: Alexander Sacharov
-assignee: Berk
+assignee: Sascha
 goal: "Wer eine Katalog-Lane adoptiert und bearbeitet hat, behaelt seine Fassung, oder jaira sagt ihm, dass die eingebettete gewonnen hat - statt sie still zu ersetzen"
 context: |-
   Alex am 2026-09-19, aus der review-Lane von VSC1GW heraus aufgemacht.
@@ -25,7 +25,7 @@ related:
   - 01M2SNEP2NN02DN5W0ENVSC1GW
 commits: []
 created-at: 2026-09-19T20:39:59Z
-updated-at: 2026-11-30T01:54:54Z
+updated-at: 2026-11-30T01:55:14Z
 updated-by: Berk
 ---
 
