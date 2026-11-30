@@ -4,7 +4,7 @@ title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem 
 status: backlog
 ready: true
 creator: BeMuCa
-assignee: BeMuCa
+assignee: Berk
 goal: "Betrifft eine Bitte zwei Boards, teilt der Teamlead sie in ein Ticket pro Board, verlinkt sie, legt den Beruehrungspunkt fest (z.B. den API-Endpunkt), und ein Agent kann dem anderen mitteilen, was der braucht"
 context: |-
   Was heute fehlt: Ein Ticket lebt auf einem Board. Arbeit, die Frontend und Backend zugleich betrifft, ist ein Ticket oder zwei lose Tickets ohne vereinbarte Schnittstelle.
@@ -20,7 +20,8 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-10-14T12:18:47Z
+updated-at: 2026-11-30T02:39:47Z
+updated-by: Berk
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
