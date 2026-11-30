@@ -1,7 +1,7 @@
 ---
 id: 01M67K7GEZF694985EHTENCFVZ
 title: "Neue Lane-Arten: eine Lane, die nur einen Skill startet, und Automations-Lanes (Artefakte, E-Mail, API-Aufrufe, Telegram senden/empfangen, Video-Upload)"
-status: signoff
+status: in-progress
 ready: true
 creator: berkc
 assignee: berkc
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T19:49:41Z
+updated-at: 2026-11-30T19:49:44Z
 updated-by: Berk
 claimed-by: berk-ca-1989860
 claimed-at: 2026-11-05T09:31:17Z
@@ -25,7 +25,7 @@ outcome-what: "Lanes may name a skill (skill:), a repository script (script:) an
 outcome-why: "A lane must hand an agent a skill and a script and refuse to let a ticket leave until its side effect is recorded, so a message or upload happens at most once per round. jaira itself runs nothing."
 outcome-resolves: "DoD 2: core/lane/lane.go parse, lane_test.go TestSkillLaneNeedsNoPromptBody. DoD 3: lane.go script checks, TestScriptIsParsed, TestScriptRefusesAPathOutsideTheRepository, TestScriptNeedsAnAgenticLane. DoD 4: gate.go receipt block, receipt_test.go four tests. DoD 5: flow.go laneRunFor, receiptlane_test.go ForLane tests. DoD 6: resume.go newReceiptCmd, TestReceiptEndsTheRunForThisRound, TestReceiptRefusedWhereTheLaneDoesNotRequireOne. DoD 7: announce.go marks, tickets.go lanes show, TestLanesShowNamesTheSkillScriptAndReceipt. DoD 8: README. DoD 9: core/release/notes/ENCFVZ.md. Green: go test core/lane gate role board shipped and internal/cli (with the three skips), go vet on them, gofmt clean."
 review-summary: "Lane files gain three optional keys. 'skill: <name>' names a skill the agent starts (an agentic lane may then have an empty body); 'script: <path>' names a repo-relative script (refused if absolute, outside the repo via filepath.IsLocal, or on a non-agentic lane); 'receipt: required' makes the gate (core/gate CheckAdvance) refuse a forward move out of the lane with needs_receipt until the ticket field receipt-<lane> starts with the key <ticket-ULID>-<lane>-r<round>. Since any send-back bumps round, a later return to the lane gets a new key and may send again. New 'jaira receipt <id> <result>' writes that field for the current lane (exit 3 if the lane needs no receipt or this round already has one; checked inside Mutate). 'show --for-lane' adds skill, skill_path (role.FindSkill: repo skill dirs, then home), script, idempotency_key, run (env JAIRA_IDEMPOTENCY_KEY/JAIRA_TICKET/JAIRA_LANE + ./script), script_done, receipt_required, receipt, and lists a missing skill/script under missing; text output has a '## Skill / script' block. 'lanes show', the generated lanes note, README, COMMANDS.md, three shipped role skills (hashes appended) and release note ENCFVZ.md describe it. jaira never runs the script itself."
-round: 3
+round: 4
 review-gaps: |-
   note: a lane file dropped into .jaira/lanes/ is placed by .jaira/lanes/order when that file exists, not by its after: key (pre-existing); a receipt lane missing from order lands last, every move out of it is a send-back and no receipt is ever asked - README example with after: in-progress does not mention adding it to order
   note: once the receipt is written, the --for-lane text still says 'once its side effect has happened, write the receipt' (flow.go) - harmless, slightly misleading
@@ -47,6 +47,9 @@ review-check: |-
   10. jaira show <id> --for-lane send -> says the script already ran, do not run it again
   11. jaira move <id> --to review -> succeeds
   12. jaira move <id> --to send, then jaira show <id> --for-lane send -> key now ends -r2 and the run line is back
+back-from: signoff
+back-by: person
+back-count: 1
 ---
 
 # Neue Lane-Arten: eine Lane, die nur einen Skill startet, und Automations-Lanes (Artefakte, E-Mail, API-Aufrufe, Telegram senden/empfangen, Video-Upload)
