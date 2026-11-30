@@ -1,7 +1,7 @@
 ---
 id: 01M8N2J5W69DK9T1M8W0QT6ETN
 title: "jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt"
-status: critique
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:36:46Z
+updated-at: 2026-11-30T02:36:49Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
@@ -27,9 +27,9 @@ outcome-what: "milestone rm: a name that is no ticket is matched against the mil
 outcome-why: "editMembers resolved every argument through resolveRef, which refuses an id with no ticket and folds every read error into no_such_ticket - right for add, wrong for rm; Berk's give-back named the two edges the first round left."
 outcome-resolves: "DoD 1-5: TestRmTakesOutALineWhoseTicketIsGone, TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries, TestRmNamesTheReadErrorOfAnUnreadableTicket; binary on a scratch board: unreadable file -> exit 3 with the parse error"
 review-summary: "internal/cli/milestones.go memberNamed doc comment still says it is how rm reaches a line 'where resolveRef has nothing left' - rm no longer calls resolveRef and now also uses it when the name resolves to a ticket that is no line here; say that instead"
-round: 3
-back-from: signoff
-back-by: person
+round: 4
+back-from: critique
+back-by: lane
 back-count: 1
 review-gaps: |-
   note: edge: a gone line whose handle equals an existing ticket's handle - rm <m> <handle> resolves to the existing ticket, finds it not in the milestone and prints 'Nothing to do' (exit 0) while the dead line stays; the full id still removes it. Needs a handle collision, rare; fix would be to try memberNamed when the resolved ticket is not a member
