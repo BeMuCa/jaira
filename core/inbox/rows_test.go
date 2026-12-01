@@ -74,3 +74,12 @@ func TestMessagesAreNeverBundled(t *testing.T) {
 		t.Fatalf("rows %+v, want each message on its own row", rows)
 	}
 }
+
+// A message's ticket handle is cleaned like its text: the id came from another
+// person's ref, so an escape in it must not reach the terminal.
+func TestAMessageAboutATicketWithAnEscapeShowsNoEscape(t *testing.T) {
+	line := Line(Row{Kind: Message, Entries: []Entry{{Key: "m", Kind: Message, ID: "\x1b[2J", From: "alex", Text: "look"}}}, "alex")
+	if strings.Contains(line, "\x1b") {
+		t.Errorf("message row %q carries an escape", line)
+	}
+}

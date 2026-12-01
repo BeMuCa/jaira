@@ -83,7 +83,7 @@ func Line(r Row, name string) string {
 		e := r.Entries[0]
 		about := ""
 		if e.ID != "" {
-			about = " about " + ticket.Handle(e.ID)
+			about = " about " + Clean(ticket.Handle(e.ID))
 		}
 		return fmt.Sprintf("message from %s%s: %s", from, about, Clean(e.Text))
 	case r.Group != "" && len(r.Entries) > 1:

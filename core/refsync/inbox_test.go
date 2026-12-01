@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -643,6 +645,57 @@ func TestAnUnreadableInboxIsMovedAsideAndTheFetchStillRecords(t *testing.T) {
 	moved, err := os.ReadFile(inboxPath + ".corrupt")
 	if err != nil || string(moved) != "{not json" {
 		t.Errorf("unreadable inbox not moved aside: %q, %v", moved, err)
+	}
+}
+
+// An inbox ref with no messages file is shown once as an unreadable entry: the
+// fetch goes on, and a ticket assigned afterwards is still recorded.
+func TestAnInboxRefWithoutMessagesIsShownOnceAndTheFetchGoesOn(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.Me = []string{"grace"}
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "assigned after the broken ref")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	to, from := inbox.Slug("grace"), inbox.Slug("ada")
+	// A commit with the empty tree: the ref exists, its tip is a commit, and it
+	// carries no messages file.
+	sha := run(t, ada.dir, "git", "commit-tree", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-m", "no messages file")
+	run(t, ada.dir, "git", "push", "--quiet", "origin", strings.TrimSpace(sha)+":"+gitref.InboxRefName(to, from))
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatalf("fetch over an inbox ref with no messages file: %v", err)
+	}
+	unreadable := func() int {
+		n := 0
+		for _, e := range entriesOf(t, grace) {
+			if e.Kind == inbox.Message && e.From == from && strings.HasPrefix(e.Key, "unreadable-ref:") {
+				n++
+			}
+		}
+		return n
+	}
+	if n := unreadable(); n != 1 {
+		t.Fatalf("%d unreadable entries after the fetch, want 1: %+v", n, entriesOf(t, grace))
+	}
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(entriesOf(t, grace)); n != 1 {
+		t.Errorf("%d entries after a second fetch, want 1: the unreadable ref is shown once", n)
+	}
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	assigned := false
+	for _, e := range entriesOf(t, grace) {
+		if e.ID == id && e.Kind != inbox.Message {
+			assigned = true
+		}
+	}
+	if !assigned {
+		t.Errorf("assignment after the unreadable ref not recorded: %+v", entriesOf(t, grace))
 	}
 }
 

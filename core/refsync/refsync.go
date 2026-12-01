@@ -1238,7 +1238,20 @@ func (y *Syncer) messageEntries(known seen) ([]inbox.Entry, seen, error) {
 				continue
 			}
 			if err != nil {
-				return nil, nil, err
+				// The ref exists but cannot be read (no messages file, or a tip that
+				// is not a commit). One such ref must not fail every fetch of this
+				// person, so it is shown once, keyed by its tip, and the others go on.
+				// Its tip is kept as the clone last saw it, as an unreadable ticket
+				// ref is.
+				tip := y.Repo.Rev(gitref.InboxRefName(to, from))
+				if tip == "" {
+					tip = fmt.Sprintf("%x", sha256.Sum256([]byte(err.Error())))[:12]
+				}
+				if p, ok := known[key]; ok {
+					tips[key] = p
+				}
+				out = append(out, inbox.Entry{Key: "unreadable-ref:" + to + "/" + from + ":" + tip, Kind: inbox.Message, From: from, Text: "unreadable inbox ref (no messages file)"})
+				continue
 			}
 			tips[key] = sha
 			prev := known[key]
