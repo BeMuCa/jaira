@@ -98,7 +98,8 @@ func TestAMilestoneIsDoneWhenEveryTicketIsTerminalOrFiled(t *testing.T) {
 	b := mineTicketWith("BBBBBB", "done")
 	b.UpdatedAt = t0.Add(time.Hour)
 	ms := []MilestoneState{{ID: "m1", Name: "wave", Tickets: []string{"AAAAAA", "BBBBBB", "GONEGO"}}}
-	got := Derive(DeriveInput{Tickets: []*ticket.Ticket{a, b}, Milestones: ms, Mine: func(string) bool { return false }, Terminal: doneLane, Now: t0})
+	filed := func(id string) bool { return id == "GONEGO" }
+	got := Derive(DeriveInput{Tickets: []*ticket.Ticket{a, b}, Milestones: ms, Mine: func(string) bool { return false }, Terminal: doneLane, Filed: filed, Now: t0})
 	var md *Entry
 	for i := range got {
 		if got[i].Kind == MilestoneDone {
@@ -123,6 +124,21 @@ func TestAMilestoneWithAnUnfinishedTicketOrAFiledMilestoneIsNotDone(t *testing.T
 	filed := []MilestoneState{{ID: "m1", Name: "wave", Tickets: []string{"AAAAAA"}, Filed: true}}
 	if got := derive([]*ticket.Ticket{a}, filed); hasKind(got, MilestoneDone) {
 		t.Errorf("a filed milestone is reported done: %v", kindsOf(got))
+	}
+}
+
+// A member that is not in the input (it sits on a board that was not read, or
+// nowhere) is finished only when it is filed away; being absent is not enough.
+func TestAMemberAbsentFromTheInputIsFinishedOnlyWhenFiled(t *testing.T) {
+	a := mineTicketWith("AAAAAA", "done")
+	ms := []MilestoneState{{ID: "m1", Name: "wave", Tickets: []string{"AAAAAA", "BBBBBB"}}}
+	in := DeriveInput{Tickets: []*ticket.Ticket{a}, Milestones: ms, Mine: me, Terminal: doneLane, Now: t0}
+	if got := Derive(in); hasKind(got, MilestoneDone) {
+		t.Errorf("absent member BBBBBB counts as finished: %v", kindsOf(got))
+	}
+	in.Filed = func(id string) bool { return id == "BBBBBB" }
+	if got := Derive(in); !hasKind(got, MilestoneDone) {
+		t.Errorf("filed member BBBBBB does not finish the milestone: %v", kindsOf(got))
 	}
 }
 

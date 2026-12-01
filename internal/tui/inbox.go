@@ -30,7 +30,7 @@ func (m *Model) loadInbox() {
 		m.warnings = append(m.warnings, "inbox: "+err.Error())
 		return
 	}
-	derived := inbox.DeriveBoard(m.tickets, m.milestones, m.isTerminal, m.isMe, time.Now())
+	derived := inbox.DeriveBoard(m.store, m.allTickets, m.milestones, m.isMe, time.Now())
 	m.inboxEntries = inbox.Visible(*st, derived)
 	for _, e := range m.inboxEntries {
 		if e.ID != "" {
@@ -38,15 +38,6 @@ func (m *Model) loadInbox() {
 		}
 	}
 	m.commsIdx = min(m.commsIdx, max(0, len(m.inboxEntries)-1))
-}
-
-// isTerminal says whether a ticket is in the terminal lane of this board.
-func (m *Model) isTerminal(t *ticket.Ticket) bool {
-	if m.lanes == nil {
-		return false
-	}
-	term := m.lanes.Terminal()
-	return term != nil && t.Status == term.ID
 }
 
 // inboxMarkFor is the ✉ on a card whose ticket has something waiting.
@@ -60,11 +51,18 @@ func (m *Model) inboxMarkFor(id string) string {
 // commsBlock is the Comms block in the board's head: how many entries wait
 // unseen. It is in the accent colour when there is one, and dim at none.
 func (m *Model) commsBlock() string {
+	return m.commsBlockAt(" ")
+}
+
+// commsBlockAt is the block with sep between the mark and the count. A header
+// with no room left shows the short form, sep "" ("✉3").
+func (m *Model) commsBlockAt(sep string) string {
 	n := len(m.inboxEntries)
+	text := fmt.Sprintf("✉%s%d", sep, n)
 	if n == 0 {
-		return styMeta.Render("✉ 0")
+		return styMeta.Render(text)
 	}
-	return styAsks.Render(fmt.Sprintf("✉ %d", n))
+	return styAsks.Render(text)
 }
 
 // openComms opens Comms over the board on the Notification tab. Opening it acks
@@ -194,29 +192,49 @@ func (m *Model) renderComms() string {
 	b.WriteString(strings.Join(tabs, "   ") + "\n")
 	b.WriteString(styBar.Render(strings.Repeat("─", min(m.width, 40))) + "\n\n")
 	if m.commsTab == commsChat {
-		b.WriteString(m.renderChat())
+		hints := wrapHints([]string{"j k move", "N C tabs", "esc close"}, max(1, m.width))
+		b.WriteString(m.renderChat(m.commsRows(2 + len(hints))))
 		b.WriteString("\n" + styMeta.Render(truncate("answer with: jaira msg <person> <text>", m.width)))
-		for _, l := range wrapHints([]string{"j k move", "N C tabs", "esc close"}, max(1, m.width)) {
+		for _, l := range hints {
 			b.WriteString("\n" + styMeta.Render(l))
 		}
 		return b.String()
 	}
-	b.WriteString(m.renderNotifications())
-	for _, l := range wrapHints([]string{"enter open and ack", "x ack", "j k move", "N C tabs", "esc close"}, max(1, m.width)) {
+	hints := wrapHints([]string{"enter open and ack", "x ack", "j k move", "N C tabs", "esc close"}, max(1, m.width))
+	b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
+	for _, l := range hints {
 		b.WriteString("\n" + styMeta.Render(l))
 	}
 	return b.String()
 }
 
+// commsRows is how many lines of the Comms body fit in the modal: its content
+// less the tabs, the rule and the blank line under it, and the footer lines.
+func (m *Model) commsRows(footer int) int {
+	return max(1, m.modalContent()-3-footer)
+}
+
+// rowCosts is one row per item, for fitWindow.
+func rowCosts(n int) []int {
+	costs := make([]int, n)
+	for i := range costs {
+		costs[i] = 1
+	}
+	return costs
+}
+
 // renderNotifications is the Notification tab: the entries on the left, newest
-// first, one line each, and the selected one on the right with every field.
-func (m *Model) renderNotifications() string {
+// first, one line each, and the selected one on the right with every field. The
+// list scrolls to keep the cursor in rows lines.
+func (m *Model) renderNotifications(rows int) string {
 	if len(m.inboxEntries) == 0 {
 		return styMeta.Render("Nothing waiting for you.") + "\n"
 	}
 	listW := min(max(24, m.width/3), 48)
+	start, end := fitWindow(m.commsIdx, rowCosts(len(m.inboxEntries)), rows)
 	var list []string
-	for i, e := range m.inboxEntries {
+	for i := start; i < end; i++ {
+		e := m.inboxEntries[i]
 		parts := []string{inbox.Clean(inbox.Label(e.Kind))}
 		if e.ID != "" {
 			parts = append(parts, inbox.Clean(ticket.Handle(e.ID)))
@@ -231,7 +249,8 @@ func (m *Model) renderNotifications() string {
 		list = append(list, marker+line)
 	}
 	e, _ := m.selectedEntry()
-	return lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", m.commsDetail(e, max(20, m.width-listW-8))) + "\n"
+	body := lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", m.commsDetail(e, max(20, m.width-listW-8)))
+	return clipHeight(body, rows) + "\n"
 }
 
 // commsDetail is one entry with every field it has: its kind, the ticket and its
@@ -264,14 +283,16 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 
 // renderChat is the Chat tab: the people on the left, and on the right the
 // conversation with the one under the cursor, oldest first. A line the reader
-// wrote starts with "> ".
-func (m *Model) renderChat() string {
+// wrote starts with "> ". In rows lines the people scroll with the cursor and
+// the conversation shows its newest lines.
+func (m *Model) renderChat(rows int) string {
 	if len(m.chatPartners) == 0 {
 		return styMeta.Render("No messages yet.") + "\n"
 	}
-	people := make([]string, 0, len(m.chatPartners))
-	for i, p := range m.chatPartners {
-		name := inbox.Clean(boardPeople.Load().Canonical(p))
+	start, end := fitWindow(m.chatIdx, rowCosts(len(m.chatPartners)), rows)
+	people := make([]string, 0, end-start)
+	for i := start; i < end; i++ {
+		name := inbox.Clean(boardPeople.Load().Canonical(m.chatPartners[i]))
 		if i == m.chatIdx {
 			people = append(people, stySelected.Render("▌ "+name))
 		} else {
@@ -288,6 +309,9 @@ func (m *Model) renderChat() string {
 	}
 	if len(conv) == 0 {
 		conv = []string{styMeta.Render("No messages with this person yet.")}
+	}
+	if len(conv) > rows {
+		conv = conv[len(conv)-rows:]
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(people, "\n"), "   ", strings.Join(conv, "\n")) + "\n"
 }

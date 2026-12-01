@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -307,5 +308,87 @@ func TestOpeningATicketsDetailLeavesItsMessagesWaiting(t *testing.T) {
 	}
 	if len(m.inboxEntries) != 1 || m.inboxEntries[0].Kind != inbox.Message {
 		t.Errorf("entries after opening the ticket: %+v, want only the message about it", m.inboxEntries)
+	}
+}
+
+// The Comms block is in the header once, not twice.
+func TestTheCommsBlockRendersOnceInTheHead(t *testing.T) {
+	m := newTestModel(t, 150, 40)
+	tk := focusBacklog(t, m, "Rate limit the login endpoint")
+	recordInbox(t, m, assignedEntry(tk, "alex"))
+	if n := strings.Count(stripANSI(m.render()), "✉ 1"); n != 1 {
+		t.Errorf("the Comms block renders %d times in the head, want once", n)
+	}
+}
+
+// When the header has no room left for the full block, it shrinks to ✉N; the
+// full form is kept as long as it fits.
+func TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull(t *testing.T) {
+	m := newTestModel(t, 150, 40)
+	tk := focusBacklog(t, m, "Rate limit the login endpoint")
+	recordInbox(t, m, assignedEntry(tk, "alex"))
+	full, short := -1, -1
+	for w := 150; w >= 1; w-- {
+		m.width = w
+		head := ""
+		for _, line := range strings.Split(stripANSI(m.render()), "\n") {
+			if strings.Contains(line, "tickets") {
+				head = line
+				break
+			}
+		}
+		switch {
+		case strings.Contains(head, "✉ 1") && full < 0:
+			full = w
+		case strings.Contains(head, "✉1") && short < 0:
+			short = w
+		}
+	}
+	if full < 0 || short < 0 {
+		t.Fatalf("full form at width %d, short form at width %d: want both somewhere", full, short)
+	}
+	if short >= full {
+		t.Errorf("short form from width %d, full form down to width %d: the short form should start only when the full one does not fit", short, full)
+	}
+}
+
+// With more entries than the modal has rows, the list scrolls with the cursor:
+// the selected entry and the key hints are still on screen.
+func TestTheNotificationCursorStaysInsideTheModal(t *testing.T) {
+	m := newTestModel(t, 150, 30)
+	tk := focusBacklog(t, m, "Rate limit the login endpoint")
+	var entries []inbox.Entry
+	for i := 0; i < 40; i++ {
+		entries = append(entries, inbox.Entry{Key: fmt.Sprintf("k%02d", i), Kind: inbox.Assigned, ID: tk.ID, Title: tk.Title, From: fmt.Sprintf("person%02d", i), At: time.Now().UTC()})
+	}
+	recordInbox(t, m, entries...)
+	m.openComms()
+	m.commsIdx = len(m.inboxEntries) - 1
+	want := "▌ " + inbox.Label(inbox.Assigned) + "  " + ticket.Handle(tk.ID) + "  " + m.inboxEntries[m.commsIdx].From
+	out := stripANSI(m.render())
+	if !strings.Contains(out, want) {
+		t.Errorf("the selected entry %q is not on screen:\n%s", want, out)
+	}
+	if !strings.Contains(out, "esc close") {
+		t.Errorf("the key hints are cut off:\n%s", out)
+	}
+}
+
+// The Chat tab shows the newest messages of a conversation that does not fit.
+func TestTheChatShowsTheNewestMessage(t *testing.T) {
+	m := newTestModel(t, 150, 30)
+	m.openComms()
+	m.commsTab = commsChat
+	m.chatPartners = []string{"ada"}
+	m.chatIdx = 0
+	for i := 0; i < 40; i++ {
+		m.chatLines = append(m.chatLines, inbox.ChatLine{Mail: inbox.Mail{At: time.Now().UTC(), From: "ada", Text: fmt.Sprintf("message %02d", i)}})
+	}
+	out := stripANSI(m.render())
+	if !strings.Contains(out, "message 39") {
+		t.Errorf("the newest message is not on screen:\n%s", out)
+	}
+	if strings.Contains(out, "message 00") {
+		t.Errorf("the oldest message is shown instead of the newest:\n%s", out)
 	}
 }

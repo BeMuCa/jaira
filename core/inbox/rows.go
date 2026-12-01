@@ -29,7 +29,7 @@ func Rows(entries []Entry, group func(id string) string) []Row {
 	bundle := map[string]int{}
 	for _, e := range entries {
 		g := ""
-		if e.Kind != Message && group != nil {
+		if (e.Kind == Assigned || e.Kind == Taken) && group != nil {
 			g = group(e.ID)
 		}
 		if g == "" {
@@ -74,9 +74,9 @@ func Groups(milestones []*milestone.Milestone, epics []*epic.Epic) func(id strin
 // text came from another person.
 func Line(r Row, name string) string {
 	from := Clean(name)
-	verb := "assigned to you by"
-	if r.Kind == Taken {
-		verb = "taken over by"
+	head := Label(r.Kind)
+	if from != "" {
+		head += " by " + from
 	}
 	switch {
 	case r.Kind == Message:
@@ -87,7 +87,7 @@ func Line(r Row, name string) string {
 		}
 		return fmt.Sprintf("message from %s%s: %s", from, about, Clean(e.Text))
 	case r.Group != "" && len(r.Entries) > 1:
-		line := fmt.Sprintf("%d tickets in %s %s %s", len(r.Entries), Clean(r.Group), verb, from)
+		line := fmt.Sprintf("%d tickets in %s %s", len(r.Entries), Clean(r.Group), head)
 		for _, e := range r.Entries {
 			if n := Note(e); n != "" {
 				line += " " + n
@@ -96,7 +96,10 @@ func Line(r Row, name string) string {
 		return line
 	default:
 		e := r.Entries[0]
-		line := fmt.Sprintf("%s  %s %s: %s", ticket.Handle(e.ID), verb, from, Clean(e.Title))
+		line := head + ": " + Clean(e.Title)
+		if e.ID != "" {
+			line = ticket.Handle(e.ID) + "  " + line
+		}
 		if n := Note(e); n != "" {
 			line += " " + n
 		}

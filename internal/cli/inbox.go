@@ -106,7 +106,7 @@ func waiting(s *ticket.Store) ([]inbox.Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	env, all, err := loadEnv(s)
+	_, all, err := loadEnv(s)
 	if err != nil {
 		return inbox.Visible(*st, nil), nil
 	}
@@ -114,12 +114,8 @@ func waiting(s *ticket.Store) ([]inbox.Entry, error) {
 	if loaded, err := milestone.LoadAll(s.Root); err == nil {
 		ms = loaded
 	}
-	terminal := func(t *ticket.Ticket) bool {
-		term := env.Lanes.Terminal()
-		return term != nil && t.Status == term.ID
-	}
 	mine := func(name string) bool { return coreidentity.IsMe(s.Root, name) }
-	derived := inbox.DeriveBoard(onBoard(all, ""), ms, terminal, mine, time.Now())
+	derived := inbox.DeriveBoard(s, all, ms, mine, time.Now())
 	return inbox.Visible(*st, derived), nil
 }
 

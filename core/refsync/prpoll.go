@@ -42,8 +42,8 @@ type prOpen struct {
 // prEntries asks the forge at most every PRInterval and returns what changed on
 // this user's pull requests: a comment by someone else, a merge, a close. owned
 // holds the handle of each ticket of this user; a pull request is this user's
-// when one of its tickets is.
-func (y *Syncer) prEntries(ids []string, owned map[string]bool, batch string) []inbox.Entry {
+// when one of its tickets is. titles holds each ticket's title by id.
+func (y *Syncer) prEntries(ids []string, owned map[string]bool, titles map[string]string, batch string) []inbox.Entry {
 	if y.PR == nil || y.PR.Run == nil || y.Store == nil {
 		return nil
 	}
@@ -66,7 +66,8 @@ func (y *Syncer) prEntries(ids []string, owned map[string]bool, batch string) []
 		return ""
 	}
 	entry := func(kind inbox.Kind, key string, tickets []string, from, text string, at time.Time) inbox.Entry {
-		return inbox.Entry{Key: key, Kind: kind, ID: ticketOf(tickets), From: y.name(from), At: at, Batch: batch, Text: text}
+		id := ticketOf(tickets)
+		return inbox.Entry{Key: key, Kind: kind, ID: id, Title: titles[id], From: y.name(from), At: at, Batch: batch, Text: text}
 	}
 	status, err := pr.Read(y.PR.Run, y.PR.Look, pr.Query{
 		Dir:   y.Store.Root,

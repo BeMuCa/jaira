@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -29,13 +30,16 @@ type MilestoneState struct {
 
 // DeriveInput is the board state Derive reads. Mine says whether a name is the
 // person reading, aliases included. Terminal says whether a ticket is in the
-// terminal lane of its board. Now stands in for the time of a milestone none of
-// whose tickets is on the board any more.
+// terminal lane of its board. Filed says whether a ticket that is not in
+// Tickets is filed away in the logbook; a milestone member that is in neither
+// is not finished. Now stands in for the time of a milestone none of whose
+// tickets is on the board any more.
 type DeriveInput struct {
 	Tickets    []*ticket.Ticket
 	Milestones []MilestoneState
 	Mine       func(name string) bool
 	Terminal   func(t *ticket.Ticket) bool
+	Filed      func(id string) bool
 	Now        time.Time
 }
 
@@ -100,7 +104,11 @@ func Derive(in DeriveInput) []Entry {
 		for _, id := range m.Tickets {
 			t, ok := onBoard[id]
 			if !ok {
-				continue // filed away: finished
+				if in.Filed != nil && in.Filed(id) {
+					continue // filed away: finished
+				}
+				done = false
+				break
 			}
 			if !in.Terminal(t) {
 				done = false
@@ -125,15 +133,47 @@ func Derive(in DeriveInput) []Entry {
 	return out
 }
 
-// DeriveBoard is Derive for a board as it was loaded: its tickets, every
-// milestone of the repository, the terminal test of the board's lanes and the
+// DeriveBoard is Derive over the whole repository: tickets is every board's
+// tickets, each judged by the terminal lane of its own board; ms is every
+// milestone; a ticket filed away is read from the store's logbook. mine is the
 // reader's name test.
-func DeriveBoard(tickets []*ticket.Ticket, ms []*milestone.Milestone, terminal func(*ticket.Ticket) bool, mine func(string) bool, now time.Time) []Entry {
+func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, now time.Time) []Entry {
 	states := make([]MilestoneState, 0, len(ms))
 	for _, m := range ms {
 		states = append(states, MilestoneState{ID: m.ID, Name: m.Name, Tickets: m.Members(), Filed: m.Filed()})
 	}
-	return Derive(DeriveInput{Tickets: tickets, Milestones: states, Mine: mine, Terminal: terminal, Now: now})
+	filedAway := s.FiledAwayIDs()
+	return Derive(DeriveInput{
+		Tickets:    tickets,
+		Milestones: states,
+		Mine:       mine,
+		Terminal:   boardTerminal(s.Root),
+		Filed:      func(id string) bool { _, ok := filedAway[id]; return ok },
+		Now:        now,
+	})
+}
+
+// boardTerminal says whether a ticket is in the terminal lane of its own board.
+// A board's lanes are read on first use and kept for the rest of the returned
+// func's life; a board whose lanes cannot be read has no terminal lane, so
+// nothing on it is finished.
+func boardTerminal(root string) func(*ticket.Ticket) bool {
+	sets := map[string]*lane.Set{}
+	return func(t *ticket.Ticket) bool {
+		b := lane.BoardOf(t)
+		set, ok := sets[b]
+		if !ok {
+			if loaded, err := lane.LoadBoard(root, b); err == nil {
+				set = loaded
+			}
+			sets[b] = set
+		}
+		if set == nil {
+			return false
+		}
+		term := set.Terminal()
+		return term != nil && t.Status == term.ID
+	}
 }
 
 // mineTicket says whether the reader holds the ticket: its assignee, or, when

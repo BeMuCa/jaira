@@ -3,6 +3,8 @@ package inbox
 import (
 	"strings"
 	"testing"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 func TestAFetchsAssignmentsInOneMilestoneAreOneRow(t *testing.T) {
@@ -81,5 +83,45 @@ func TestAMessageAboutATicketWithAnEscapeShowsNoEscape(t *testing.T) {
 	line := Line(Row{Kind: Message, Entries: []Entry{{Key: "m", Kind: Message, ID: "\x1b[2J", From: "alex", Text: "look"}}}, "alex")
 	if strings.Contains(line, "\x1b") {
 		t.Errorf("message row %q carries an escape", line)
+	}
+}
+
+// Each kind names itself in the line, and an entry without a ticket shows no
+// empty handle in front of it.
+func TestEachKindNamesItselfInItsLine(t *testing.T) {
+	id := "01M8MATJVWTNTWS8075F4T1WDJ"
+	h := ticket.Handle(id)
+	cases := []struct {
+		name string
+		row  Row
+		from string
+		want string
+	}{
+		{"question", Row{Kind: Question, Entries: []Entry{{Kind: Question, ID: id, From: "berk", Title: "Fix the thing", Text: "which way?"}}}, "berk",
+			h + "  question for you by berk: Fix the thing (note: which way?)"},
+		{"gave_back", Row{Kind: GaveBack, Entries: []Entry{{Kind: GaveBack, ID: id, From: "alice", Title: "Fix the thing"}}}, "alice",
+			h + "  given back to you by alice: Fix the thing"},
+		{"new_milestone", Row{Kind: NewMilestone, Entries: []Entry{{Kind: NewMilestone, From: "alice", Title: "q4"}}}, "alice",
+			"new milestone by alice: q4"},
+		{"pr_merged", Row{Kind: PRMerged, Entries: []Entry{{Kind: PRMerged, ID: id, Title: "Fix the thing"}}}, "",
+			h + "  pull request merged: Fix the thing"},
+	}
+	for _, c := range cases {
+		if got := Line(c.row, c.from); got != c.want {
+			t.Errorf("%s: line %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// Only assignments and takes over are bundled by milestone; a question for one
+// of the same milestone stays a row of its own.
+func TestOnlyAssignmentsAndTakesBundleByGroup(t *testing.T) {
+	entries := []Entry{
+		{Key: "a", Kind: Question, ID: "A1", From: "anna", Batch: "b1"},
+		{Key: "b", Kind: Question, ID: "B2", From: "anna", Batch: "b1"},
+	}
+	rows := Rows(entries, func(string) string { return "pm-web" })
+	if len(rows) != 2 {
+		t.Fatalf("rows %+v, want two questions as two rows", rows)
 	}
 }

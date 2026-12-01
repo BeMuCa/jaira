@@ -1058,8 +1058,13 @@ func (m *Model) header() string {
 	for _, c := range m.cols {
 		total += len(c.tickets) - c.filed
 	}
-	right := styMeta.Render(fmt.Sprintf("%d tickets", total)) + "   " + m.commsBlock() + "   " + m.commsBlock()
+	tickets := styMeta.Render(fmt.Sprintf("%d tickets", total))
+	right := tickets + "   " + m.commsBlock()
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right)
+	if gap < 1 {
+		right = tickets + "   " + m.commsBlockAt("")
+		gap = m.width - lipgloss.Width(left) - lipgloss.Width(right)
+	}
 	if gap < 1 {
 		gap = 1
 	}

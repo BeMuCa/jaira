@@ -135,8 +135,8 @@ func TestAMergedPullRequestRecordsAnEntry(t *testing.T) {
 	f.state = `{"data":{"repository":{"pullRequest":{"state":"MERGED"}}}}`
 	poll(t, grace, f)
 	e := onlyOf(t, entriesOf(t, grace), inbox.PRMerged)
-	if e.Key != "pr_merged:7" || e.ID != id {
-		t.Errorf("merged entry %+v, want pr_merged:7 on %s", e, id)
+	if e.Key != "pr_merged:7" || e.ID != id || e.Title != "my pull request" {
+		t.Errorf("merged entry %+v, want pr_merged:7 on %s titled as the ticket", e, id)
 	}
 }
 

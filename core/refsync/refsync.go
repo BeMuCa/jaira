@@ -1473,6 +1473,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	var entries []inbox.Entry
 	batch := time.Now().UTC().Format(time.RFC3339)
 	owned := map[string]bool{}
+	titles := map[string]string{}
 	for _, id := range ids {
 		content, sha, err := y.Repo.Read(id)
 		if err != nil {
@@ -1503,6 +1504,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 				*f.dst = v
 			}
 		}
+		titles[id] = a.Title
 		if y.IsMine != nil {
 			a.Mine = y.IsMine(a.Assignee)
 		}
@@ -1543,7 +1545,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	for k, v := range refTips {
 		ticketSeen[k] = v
 	}
-	entries = append(entries, y.prEntries(ids, owned, batch)...)
+	entries = append(entries, y.prEntries(ids, owned, titles, batch)...)
 	// Recorded before the seen-state is saved: if the write fails the next
 	// fetch reports the same change again, instead of it being forgotten here.
 	newly := map[string]bool{}

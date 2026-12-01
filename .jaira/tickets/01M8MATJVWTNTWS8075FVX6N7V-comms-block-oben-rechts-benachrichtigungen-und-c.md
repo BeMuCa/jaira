@@ -25,10 +25,18 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T16:06:40Z
+updated-at: 2026-12-01T16:24:23Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T15:39:33Z
+claimed-at: 2026-12-01T16:14:02Z
+outcome-what: "Comms block in the board head (✉ n, accent when unseen); B opens Comms with tabs (N) Notification and (C) Chat; the banner above the lanes and the i list are gone; jaira inbox lists the board's own asks too"
+outcome-why: "what waits for you and your team's messages sit in one place; the old banner and i list showed only recorded assignments and no chat"
+outcome-resolves: the banner and the i key; the Comms block and B; the Notification kinds (one test per V1 kind); Chat both directions; enter and x ack only the entry
+review-summary: "1) core/inbox/rows.go Line (used by jaira inbox text) knows only assigned/taken: reproduced, a question prints \"4T1WDJ  assigned to you by berk: Fix the thing (note: which way?)\", gave_back prints \"assigned to you by alice\", new_milestone prints an empty handle \"  assigned to you by alice: q4\", pr_merged prints \"4T1WDJ  assigned to you by : \" -- use inbox.Label(r.Kind) as the verb, drop the handle when ID is empty, bundle by group in Rows only for Assigned/Taken, and set Title in core/refsync/prpoll.go entry() from the ticket. 2) inbox.DeriveBoard gets one board's tickets (internal/cli/inbox.go waiting: onBoard(all,\"\"); internal/tui/inbox.go loadInbox: m.tickets) but every milestone, and Derive counts a member it does not see as filed: reproduced, milestone docsrel whose only ticket sits in human on board docs shows milestone_done on the default board, and the question on that docs ticket of mine is missing from jaira inbox -- derive over all tickets (all / m.allTickets) with the terminal lane of each ticket's own board, and count a member as finished only when it is terminal or filed, not when it is merely absent. 3) internal/tui/view.go:1061 renders m.commsBlock() twice in the header (\"✉ n   ✉ n\"), and the pre-process narrow-terminal edge (block shrinks to ✉N) is not there -- render it once, and the short form when gap < 1. 4) internal/tui/inbox.go renderNotifications/renderChat draw every row and the modal clipHeight cuts the bottom: with more entries than the modal height the cursor walks off screen and the key hints are eaten, and Chat (oldest first) hides the newest messages -- window the list around commsIdx (fitWindow in view.go with cost 1 per row) and show the tail of the conversation."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Comms-Block oben rechts: Benachrichtigungen und Chat
@@ -36,7 +44,7 @@ claimed-at: 2026-12-01T15:39:33Z
 ## Definition of Done
 
 - [x] Comms-Block steht oben rechts im Board, rechts neben der Ticket-Anzahl; Banner-Zeile und Taste-i-Liste aus WQNRQN sind weg
-  proof: internal/tui TestTheBannerAndTheIKeyAreGone; TestTheCommsBlockCountsUnseenAndTurnsAccentWhenThereIsOne (banner and i removed, block at the head)
+  proof: internal/tui TestTheBannerAndTheIKeyAreGone; TestTheCommsBlockCountsUnseenAndTurnsAccentWhenThereIsOne; TestTheCommsBlockRendersOnceInTheHead; TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull
 - [x] Block zeigt die Zahl ungesehener Eintraege und hat eine andere Farbe, sobald mindestens einer ungesehen ist
   proof: internal/tui TestTheCommsBlockCountsUnseenAndTurnsAccentWhenThereIsOne
 - [x] Taste B oeffnet Comms
@@ -44,15 +52,15 @@ claimed-at: 2026-12-01T15:39:33Z
 - [x] Comms hat die Tabs "(N) Notification" und "(C) Chat"; Taste N und Taste C schalten zwischen ihnen um
   proof: internal/tui TestBOpensCommsAndNAndCSwitchTabs (N and C switch)
 - [x] Notification: links die Liste, neuester Eintrag oben; rechts der gewaehlte Eintrag mit allen Feldern
-  proof: internal/tui TestTheNotificationListIsNewestFirst; TestTheDetailShowsEveryField
+  proof: internal/tui TestTheNotificationListIsNewestFirst; TestTheDetailShowsEveryField; TestTheNotificationCursorStaysInsideTheModal
 - [-] Notification zeigt vorerst nur Ticket-Zuweisungen
   proof: superseded by DoD 9: berkc 01.12 chose the V1 notification types (note 30.11 23:12), not ticket assignments only
 - [x] Chat zeigt Nachrichten je Teamkollege aus jaira msg
-  proof: core/inbox TestChatMergesBothDirectionsOldestFirst, TestPartnersAreListedFromEitherDirection; internal/tui TestTheChatTabIsReadOnlyAndSaysHowToAnswer
+  proof: core/inbox TestChatMergesBothDirectionsOldestFirst, TestPartnersAreListedFromEitherDirection; internal/tui TestTheChatTabIsReadOnlyAndSaysHowToAnswer, TestTheChatShowsTheNewestMessage
 - [x] core/release/notes/<handle>.md hat eine Zeile fuer die sichtbare Aenderung
   proof: core/release/notes/VX6N7V.md
 - [x] Notification zeigt die V1-Typen aus der Note vom 01.12 (1,2,3,4,5,6,8,10+PR abgelehnt,17,18,20), jeder mit eigenem Test, nicht nur Ticket-Zuweisungen
-  proof: internal/tui TestEveryNotificationKindIsListed (one row per kind); core/inbox TestAQuestionOnMyHumanTicketIsDerived; core/refsync TestAGiveBackOfMyTicketRecordsAnEntry, TestAForeignCommentOnMyPullRequestRecordsAnEntry
+  proof: internal/tui TestEveryNotificationKindIsListed (one row per kind); core/inbox TestAQuestionOnMyHumanTicketIsDerived, TestEachKindNamesItselfInItsLine, TestAMemberAbsentFromTheInputIsFinishedOnlyWhenFiled; internal/cli TestInboxDerivesOverEveryBoard; core/refsync TestAGiveBackOfMyTicketRecordsAnEntry, TestAForeignCommentOnMyPullRequestRecordsAnEntry, TestAMergedPullRequestRecordsAnEntry
 
 ## Options
 
@@ -90,3 +98,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-01 15:49 · Berk** — w-wqnrqn decisions P3/P8 (01.12): gave_back sender = updated-by (back-by holds only person|lane, not a name); gave_back text = newest progress note when this change added it (send-back reason lands in notes via move Note); rejected sender = rejected-by. Ref kinds: Seen keys milestone:<name>/epic:<name> plus refs:baselined sentinel carried in the inbox Seen map (RecordFetch replaces the map, so Incoming keeps them in ticketSeen). PR poll: core/refsync/prpoll.go, pr-poll.json {at, open}; open nil = baseline (no entries); throttle 15 min; error = silent + time written; Exec moved to core/pr (prRun = pr.Exec in cli).
 - **2026-12-01 15:52 · Berk** — w-wqnrqn P3+P8 done, commit 0ec7d5186 (code + ticket by path). Verified: gofmt clean, go build ./... exit 0, go vet on the six packages exit 0, go test core/inbox core/refsync core/gitref core/pr with the skip flags exit 0. Kind tests: kinds_test.go (give-back, own give-back records nothing, rejection, new milestone, new epic, roadmap, first fetch records nothing for refs); prpoll_test.go (comment, merged, closed, 15-min throttle, no gh = no entry no error, one look). Open for P5/P6, not done here: sender of gave_back is updated-by (back-by only holds person|lane); new_* entries carry fetch time as At, not the commit time; pr_merged/pr_closed have no From; a PR whose state call keeps failing is asked again every 15 min; core/release/notes/VX6N7V.md line is not written (P6). Not run: internal/cli and internal/tui tests (vet only).
 - **2026-12-01 16:06 · Berk** — w-wqnrqn 01.12 P5-P7 (VX6N7V part C): Comms view replaces the banner and the i list. Derived entries are built by inbox.DeriveBoard (core/inbox/derive.go) from this board's tickets, all milestones, the board's terminal lane and the identity test; the TUI (internal/tui/inbox.go loadInbox) and jaira inbox (internal/cli/inbox.go waiting) both call it, so the two lists cannot drift. Acks are by key only, Comms enter/x never ack a ticket's other entries (showDetailWithoutAck skips ackTicket). Chat reads refs on open and on partner/tab change; nothing fetches. Decisions: Notification and Chat tabs use '(N) Notification' '(C) Chat' as written; j/k move the list in the active tab, N/C switch; the ✉ n block is dim at 0. Not done: a TUI test that a derived question appears through the board (the derive kinds are tested in core/inbox and through jaira inbox in internal/cli TestInboxListsAQuestionOnMyTicketFromTheBoardState); the table test records entries per kind, it does not derive each kind in the TUI. Changed an older test: milestone_assign_test now counts only assigned rows, since new_milestone (part B) is a separate row by design (01.12 type 20).
+- **2026-12-01 16:13 · Berk** — critique round 1 (01.12): 1) core/inbox/rows.go Line (used by jaira inbox text) knows only assigned/taken: reproduced, a question prints "4T1WDJ  assigned to you by berk: Fix the thing (note: which way?)", gave_back prints "assigned to you by alice", new_milestone prints an empty handle "  assigned to you by alice: q4", pr_merged prints "4T1WDJ  assigned to you by : " -- use inbox.Label(r.Kind) as the verb, drop the handle when ID is empty, bundle by group in Rows only for Assigned/Taken, and set Title in core/refsync/prpoll.go entry() from the ticket. 2) inbox.DeriveBoard gets one board's tickets (internal/cli/inbox.go waiting: onBoard(all,""); internal/tui/inbox.go loadInbox: m.tickets) but every milestone, and Derive counts a member it does not see as filed: reproduced, milestone docsrel whose only ticket sits in human on board docs shows milestone_done on the default board, and the question on that docs ticket of mine is missing from jaira inbox -- derive over all tickets (all / m.allTickets) with the terminal lane of each ticket's own board, and count a member as finished only when it is terminal or filed, not when it is merely absent. 3) internal/tui/view.go:1061 renders m.commsBlock() twice in the header ("✉ n   ✉ n"), and the pre-process narrow-terminal edge (block shrinks to ✉N) is not there -- render it once, and the short form when gap < 1. 4) internal/tui/inbox.go renderNotifications/renderChat draw every row and the modal clipHeight cuts the bottom: with more entries than the modal height the cursor walks off screen and the key hints are eaten, and Chat (oldest first) hides the newest messages -- window the list around commsIdx (fitWindow in view.go with cost 1 per row) and show the tail of the conversation. Left alone: CLASS 3 acks (enter/x ack one key, showDetailWithoutAck; note 16:06), CLASS 4 own actions (refEntry uses isMe -> IsMine with aliases; derived kinds fire for own agents by design, note 15:38), CLASS 1 cleaning in the TUI Comms view (every shown field goes through inbox.Clean), CLASS 2 in prpoll (failed read keeps At and Open; state error keeps the PR). Decisions of notes 15:43/15:49 stand.
