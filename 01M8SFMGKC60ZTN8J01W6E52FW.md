@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:17:16Z
+updated-at: 2026-12-01T21:17:48Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -36,7 +36,7 @@ back-from: testing
 back-by: lane
 back-count: 2
 review-gaps: "none (round 4 delta): the stopped() closure in accepting replaces two copies of the refusal path; mergeApproved's per-lane check reuses ticket.ApprovalLane rather than parsing again. Earlier rounds: typeInto, Reached"
-test-verdict: "pass (round 2): go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 594/594; round-1 hunt findings verified fixed by tests (core/merge/approved_test.go keeps a far-side approval and honours a send-back's removal; TestTemplateCannotPresetApproved; own-answer race test; worker-at-dialog says 'start no second worker'); DoD 8 chain verified by the video-board Accept test (moves voice-approval, voice); scratch board from round 1 still holds (refusals rc=3, parallel forced moves one entry). DoD 7 (seen by a person) left for the person"
+test-verdict: "pass (round 3): go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 596/596; round-2 findings verified by tests (chain never passes signoff/human; partial accept writes note and teamlead line; merge keeps one approval per lane, the newer); DoD 1-6, 8 verified; DoD 7 (seen by a person) left for the person"
 hunt-verdict: "pass (round 3, b5752e3e7): 1 change finding, no blocker - two rare exits of accepting() after approval-lane moves (final forced move failing, heldInSignoff) do not report the partial accept; left as a note for the person"
 ---
 
