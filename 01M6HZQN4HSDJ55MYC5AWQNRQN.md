@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:01:16Z
+updated-at: 2026-12-01T01:01:56Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:55:10Z
@@ -79,7 +79,7 @@ test-verdict: "fail: handover --message second note at the same commit never rea
   proof: design B dedupe and acked map: core/inbox TestRecordDoesNotDuplicateAKey and TestAnAckedKeyDoesNotComeBack; an entry is shown until acked, not until fetched: internal/tui/inbox_test.go TestInboxBannerAndCardMarkerShowWhatWaits
 - [ ] seen by a person: banner, card marker and the i-list on the board in a real terminal
 - [x] 'jaira handover <id> <person> --message <text>' haengt eine Nachricht an die Uebergabe; der Empfaenger sieht sie im Inbox-Eintrag zusammen mit Branch und Commit; Test
-  proof: internal/cli/handover_test.go TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt (row written_by human, none without a message); core/refsync/inbox_test.go TestASecondHandoverNoteAtTheSameCommitRecordsANewEntry (second note at the same commit is one new entry with its text) and TestAPlainAssignmentDoesNotCarryAnOldHandoverNote (a plain set back to me records no text); internal/cli/inboxgroup_test.go TestAGroupedRowTextShowsEachHandoverNote; core/inbox/rows_test.go TestAGroupedRowShowsEachHandoverNote
+  proof: core/refsync/inbox_test.go TestAnAssignmentAfterAHandoverDoesNotCarryItsNoteWhenNoFetchCameBetween, TestATakeDoesNotCarryTheHandoverNoteOfTheHolder; core/ticket/assigned_by_test.go TestMutateKeepsHandoverNoteWhenTheSameMutationSetsBoth
 
 ## Options
 
