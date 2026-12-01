@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: critique
+status: in-progress
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:55:15Z
+updated-at: 2026-12-01T00:55:18Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:55:10Z
@@ -26,8 +26,8 @@ outcome-what: "a new handover note at the same commit is news (refsync assignmen
 outcome-why: "testing send-back: blockers A and B and the Cf edge"
 outcome-resolves: "testing blockers A and B, hunt edge Cf"
 review-summary: "core/refsync/refsync.go:1197 fixes testing blocker B only when the receiver fetched between the handover and the reassignment: the old note is read at prevSHA (the last state this clone saw), so handover to carol with --message then jaira set assignee=grace, with grace not fetching in between, still records assigned by ada (note: FOR CAROL) - reproduced with a scratch test via go test -overlay (twoSides; handOver to carol; assign grace; one Incoming). Fix at the write instead: in core/ticket/store.go:1608 (Store.Mutate, where assigned-by is stamped on an assignee change) remove handover-message when the assignee changed and fn left the note untouched (handover sets both in one Mutate, so it keeps its note), and do the same in the take path core/refsync/refsync.go:1893; the refsync handover gate can then show now.HandoverMessage whenever the note changed. Add the skipped-fetch case to core/refsync/inbox_test.go next to TestAPlainAssignmentDoesNotCarryAnOldHandoverNote. Blocker A (second note at same commit) and the Cf edge in core/inbox/inbox.go Clean are addressed and stand."
-round: 12
-back-from: testing
+round: 13
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "folded single-use carriesText (internal/cli/inbox.go) into the existing entry loop of inboxRowsJSON (commit 62f5c2bb7); left: refsync messageEntries ErrNoRef check after ListInboxSenders (cheap guard against a ref vanishing between list and read); duplicated note-append in inbox.Line single/group cases (two 3-line uses, a helper would only forward); stale old-format inbox:<slug> seen keys are pre-existing state, not code"
