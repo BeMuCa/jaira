@@ -6,7 +6,7 @@ import {
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
-  IN_TURN, type Action, type Agent, type GapItem, type Hunt, type HuntState, type NoteClass, type Option, type Waiting,
+  IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type NoteClass, type Option, type Waiting,
 } from './board.ts'
 import { cacheView, dollars, guard, isPersonsPrompt, ttlMs, windowsUsed } from './cache.ts'
 import { digest, reportLine } from './digest.ts'
@@ -1938,7 +1938,6 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
 // but was not reached - a dialog, no recorded pane, an unreadable tab list -
 // so no second one may start beside it; none: no worker runs. Never starts
 // a worker and never presses Enter into a dialog, as Give back does not.
-type Reached = { to: string } | { held: string } | { none: string }
 async function toWorker($: EngineInterface, id: string, text: string, dir: string): Promise<Reached> {
   const bin = await herdr($)
   if (bin === undefined) return { none: 'no Herdr in this session' }

@@ -505,6 +505,11 @@ export function explanationNotes(showJson: string): { text: string; decided?: st
 // ticket]` — and the recommendation as a part of its own, so the pane can
 // colour each. A line in neither shape stays a text part: an older note reads
 // as it always did.
+// Whether an answer reached the worker that carries a ticket (register.tsx
+// toWorker): typed into its tab, held by a worker that runs but could not
+// be typed into, or no worker runs.
+export type Reached = { to: string } | { held: string } | { none: string }
+
 export type Action = 'giveBack' | 'accept'
 export type Option = { key: string; text: string; action?: Action }
 export type NoteClass = 'blocker' | 'edge' | 'limit' | 'elsewhere'

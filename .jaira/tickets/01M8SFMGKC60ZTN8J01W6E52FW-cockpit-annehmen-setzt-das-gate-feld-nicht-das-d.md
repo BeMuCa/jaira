@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:06:48Z
+updated-at: 2026-12-01T21:09:07Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -35,7 +35,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "register.tsx: the send-text/sleep/blocked/enter sequence was in givingBack and again in the new toWorker - folded into typeInto, used by both (Give back behaviour unchanged, its tests green); a dialog opening before the Enter now tells the answerer where to press Enter instead of 'not reached'. Left: toWorker reads the tab list and session records itself rather than sharing givingBack's lookup, which needs more (chooseWorker, spawn); move.go 'unknown' for an empty actor kept, a hand-built identity can be empty"
+review-gaps: "Reached (to/held/none) was spelled out three times (register.tsx toWorker, texts.ts answeredTo, answerFor) - one exported type in board.ts now. Left: mergeApproved beside mergeList on purpose - mergeList keeps a one-sided removal for tags/related (union bias), approved must honour it; changing mergeList would change every list field's merge. Earlier round: typeInto shared by Give back and toWorker"
 test-verdict: "pass: go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 592/592; DoD 1-6 verified in the tree (approved_test.go, approved CLI test, cockpit 6E52FW tests); scratch board with script-approval->build: agent move refused rc=3 needs_human, 'set approved=' refused, person --force writes 'approved: script-approval by Jürgen Müller' and --for-lane shows it, ticket skipping approval refused needs_approval rc=3, send-back removes the field; two parallel forced moves both rc=0, one entry, status build. DoD 7 (seen by a person) left for the person"
 hunt-verdict: "fail: 4 change findings (1 blocker: merge drops/resurrects approved), sent back"
 ---
@@ -97,3 +97,4 @@ hunt-verdict: "fail: 4 change findings (1 blocker: merge drops/resurrects approv
 - **2026-12-01 20:48 · Sascha** — bughunt: done at 88d56ec0e - 4 findings (4 change, 0 pre-existing) in 9 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/lane/lane.go core/lane/lane_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/approved_test.go core/move/move.go core/release/notes/6E52FW.md core/shipped/shipped.sha256 core/ticket/approved.go core/ticket/schema.go internal/cli/approved_test.go internal/cli/flow.go internal/cli/tickets.go
 - **2026-12-01 20:51 · Sascha** — decision (Alex 2026-12-01): Auf einem Video-Board musste die Person im Cockpit zweimal hintereinander verschieben (draft-approval -> voice-approval, dann voice-approval -> voice), obwohl beide Entscheidungen schon gefallen waren. Gehört in diesen Ticket (DoD 6): ein Klick über aufeinanderfolgende Freigabe-Lanes, je Lane ein approved-Feld, damit kein Gate etwas vermisst.
 - **2026-12-01 21:06 · Sascha** — bughunt Runde 1 behoben: (1) blocker merge: approved eigener 3-Wege-Merge core/merge/merge.go mergeApproved (mergeList ehrt einseitige Entfernung nicht — bewusst nicht geändert, Tags/Related bleiben Union); (2) managedField schließt approved für Templates; (3) answeringAtom trägt id+question, kein Lesen von explainingAtom beim Absenden; (4) toWorker unterscheidet to/held/none, held sagt dem Teamlead 'start no second worker'. DoD 8 (Kette von Freigabe-Lanes) umgesetzt: acceptVia, eine move je Lane.
+- **2026-12-01 21:07 · Sascha** — critique Runde 3 (nach bughunt + DoD 8): nichts. acceptVia folgt der Lane-Reihenfolge von 'jaira lanes --json' und kennt requires-option nicht; eine abgewählte Lane in der Kette wird von move mit step_not_chosen verweigert und stoppt den Klick dort — sicher, daher gelassen.
