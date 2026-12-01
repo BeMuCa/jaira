@@ -110,6 +110,14 @@ type Query struct {
 	Known func(handle string) bool
 }
 
+// Exec is the Run jaira uses: it runs name in dir and returns its standard
+// output, which is how git, gh and glab are reached.
+func Exec(dir, name string, args ...string) ([]byte, error) {
+	c := exec.Command(name, args...)
+	c.Dir = dir
+	return c.Output()
+}
+
 // Read asks the forge of the repository in q.Dir for its open pull requests.
 func Read(run Run, look func(string) (string, error), q Query) (*Status, error) {
 	forge, origin, call, err := connect(run, look, q.Dir)

@@ -19,13 +19,9 @@ import (
 // prRun and prLook are how 'jaira pr' reaches git, gh and glab; tests swap
 // them for fakes. prSleep is the watch's pause between two reads.
 var (
-	prRun pr.Run = func(dir, name string, args ...string) ([]byte, error) {
-		c := exec.Command(name, args...)
-		c.Dir = dir
-		return c.Output()
-	}
-	prLook  = exec.LookPath
-	prSleep = time.Sleep
+	prRun   pr.Run = pr.Exec
+	prLook         = exec.LookPath
+	prSleep        = time.Sleep
 )
 
 // minEvery keeps a watch from asking the forge more often than its rate

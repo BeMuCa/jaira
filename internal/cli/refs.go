@@ -34,6 +34,7 @@ func attachRefs(s *ticket.Store) {
 	// off refs.Repo.Remote rather than resolving it again, so a command costs the
 	// git calls once.
 	refs = refsync.New(s, set.RemoteFor(s.Root), s.Actor)
+	refs.PR = &refsync.PRPoll{Run: prRun, Look: prLook}
 	// "Me" includes the aliases a person recorded, so core/identity answers it
 	// rather than this package holding a second opinion about who someone is.
 	refs.IsMine = func(assignee string) bool {

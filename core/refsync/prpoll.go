@@ -1,0 +1,170 @@
+package refsync
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/pr"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// PRPoll says how a fetch asks the forge about this user's open pull requests.
+// Run and Look are how core/pr reaches git, gh and glab. Without gh or glab, or
+// without a sign-in, a poll records nothing and reports nothing.
+type PRPoll struct {
+	Run  pr.Run
+	Look func(string) (string, error)
+}
+
+// PRInterval is the least time between two asks of the forge.
+const PRInterval = 15 * time.Minute
+
+// prPollFile is the poll record in the repository's state directory.
+const prPollFile = "pr-poll.json"
+
+// prPoll is what the last ask left: when it was made, and the pull requests of
+// this board that were open then, by number. Open is nil until a poll has read
+// the forge; that first answer is the baseline and reports nothing.
+type prPoll struct {
+	At   time.Time         `json:"at"`
+	Open map[string]prOpen `json:"open"`
+}
+
+type prOpen struct {
+	Tickets       []string `json:"tickets"`
+	LastForeignAt string   `json:"last_foreign_at,omitempty"`
+}
+
+// prEntries asks the forge at most every PRInterval and returns what changed on
+// this user's pull requests: a comment by someone else, a merge, a close. owned
+// holds the handle of each ticket of this user; a pull request is this user's
+// when one of its tickets is.
+func (y *Syncer) prEntries(ids []string, owned map[string]bool, batch string) []inbox.Entry {
+	if y.PR == nil || y.PR.Run == nil || y.Store == nil {
+		return nil
+	}
+	path := filepath.Join(y.Store.RepoStateDir(), prPollFile)
+	st := readPRPoll(path)
+	now := time.Now()
+	if d := now.Sub(st.At); d >= 0 && d < PRInterval {
+		return nil
+	}
+	idOf := map[string]string{}
+	for _, id := range ids {
+		idOf[ticket.Handle(id)] = id
+	}
+	ticketOf := func(tickets []string) string {
+		for _, h := range tickets {
+			if owned[h] {
+				return idOf[h]
+			}
+		}
+		return ""
+	}
+	entry := func(kind inbox.Kind, key string, tickets []string, from, text string, at time.Time) inbox.Entry {
+		return inbox.Entry{Key: key, Kind: kind, ID: ticketOf(tickets), From: y.name(from), At: at, Batch: batch, Text: text}
+	}
+	status, err := pr.Read(y.PR.Run, y.PR.Look, pr.Query{
+		Dir:   y.Store.Root,
+		Known: func(h string) bool { _, ok := idOf[h]; return ok },
+	})
+	if err != nil || status == nil {
+		// No gh or glab, no sign-in, no forge, or a failed read: silent. The time
+		// is kept, so a missing tool is not asked for again on every fetch.
+		st.At = now
+		writePRPoll(path, st)
+		return nil
+	}
+	baseline := st.Open == nil
+	next := map[string]prOpen{}
+	listed := map[string]bool{}
+	var out []inbox.Entry
+	for _, p := range status.PRs {
+		if ticketOf(p.Tickets) == "" {
+			continue
+		}
+		n := strconv.Itoa(p.Number)
+		listed[n] = true
+		cur := st.Open[n]
+		cur.Tickets = p.Tickets
+		if f := p.LastForeign; f != nil && after(f.At, cur.LastForeignAt) {
+			cur.LastForeignAt = f.At
+			if !baseline {
+				out = append(out, entry(inbox.PRComment, "pr_comment:"+n+":"+f.At, p.Tickets, f.Author, f.Author+": "+f.Kind, parseAt(f.At, now)))
+			}
+		}
+		next[n] = cur
+	}
+	// A pull request remembered as open that the list no longer shows was merged
+	// or closed, or the forge cannot say yet: only a state it names is reported.
+	for n, prev := range st.Open {
+		if listed[n] {
+			continue
+		}
+		num, err := strconv.Atoi(n)
+		if err != nil {
+			continue
+		}
+		state, err := pr.State(y.PR.Run, y.PR.Look, y.Store.Root, num)
+		switch {
+		case err != nil || state == "open":
+			next[n] = prev
+		case state == "merged":
+			out = append(out, entry(inbox.PRMerged, "pr_merged:"+n, prev.Tickets, "", "", now))
+		case state == "closed":
+			out = append(out, entry(inbox.PRClosed, "pr_closed:"+n, prev.Tickets, "", "", now))
+		}
+	}
+	writePRPoll(path, prPoll{At: now, Open: next})
+	return out
+}
+
+// readPRPoll reads the poll record. A missing or unreadable one is an empty
+// record: the next ask is made and its answer is the baseline.
+func readPRPoll(path string) prPoll {
+	b, err := ticket.ReadAtomic(path)
+	if err != nil {
+		return prPoll{}
+	}
+	var st prPoll
+	if json.Unmarshal(b, &st) != nil {
+		return prPoll{}
+	}
+	return st
+}
+
+// writePRPoll saves the poll record. A failure is silent, as saveSeen is: the
+// next fetch then asks again, which is the worst case.
+func writePRPoll(path string, st prPoll) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	b, err := json.Marshal(st)
+	if err != nil {
+		return
+	}
+	_ = ticket.WriteAtomic(path, append(b, '\n'))
+}
+
+// after reports whether RFC 3339 time a is later than b. An unreadable or empty
+// b counts as earlier than anything; an unreadable a is never later.
+func after(a, b string) bool {
+	ta, err := time.Parse(time.RFC3339, a)
+	if err != nil {
+		return false
+	}
+	tb, err := time.Parse(time.RFC3339, b)
+	return err != nil || ta.After(tb)
+}
+
+// parseAt reads a forge time, or falls back to now when it is unreadable.
+func parseAt(s string, now time.Time) time.Time {
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t
+	}
+	return now
+}

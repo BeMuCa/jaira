@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/notify"
+	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -44,6 +46,7 @@ type refFetchedMsg struct {
 // the same settings and the same idea of "me" the CLI uses.
 func newSyncer(s *ticket.Store, me string) *refsync.Syncer {
 	y := refsync.New(s, settings.Load().RemoteFor(s.Root), me)
+	y.PR = &refsync.PRPoll{Run: pr.Exec, Look: exec.LookPath}
 	y.IsMine = func(assignee string) bool {
 		return assignee != "" && identity.IsMe(s.Root, assignee)
 	}

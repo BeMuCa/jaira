@@ -71,6 +71,10 @@ type Syncer struct {
 	// being handed a ticket is announced once instead of on every fetch.
 	SeenPath string
 
+	// PR, when set, lets a fetch ask the forge about this user's open pull
+	// requests, at most every PRInterval. nil asks nothing.
+	PR *PRPoll
+
 	// usable caches whether this checkout can carry refs at all. It is asked
 	// once per process rather than per write: the answer is a property of the
 	// checkout, and every ticket write would otherwise pay two git invocations
@@ -1161,29 +1165,22 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batc
 	if !ok {
 		return nil
 	}
-	oldAssignee, oldCommit, oldMessage := "", "", ""
+	var was ticket.Ticket
 	if prevSHA != "" {
 		if old, err := y.Repo.ReadAt(id, prevSHA); err == nil {
 			if t, ok := decodeTicket(id, old); ok {
-				oldAssignee, oldCommit, oldMessage = t.Assignee, t.HandoverCommit, t.HandoverMessage
+				was = *t
 			}
 		}
 	}
 	mine := func(who string) bool { return who != "" && y.IsMine(who) }
-	sender := now.AssignedBy
-	if sender == "" {
-		sender = now.UpdatedBy
-	}
-	if mine(sender) {
-		return nil
-	}
-	entry := func(kind inbox.Kind) inbox.Entry {
+	entry := func(kind inbox.Kind, from string) inbox.Entry {
 		return inbox.Entry{
 			Key:    string(kind) + ":" + id + ":" + sha,
 			Kind:   kind,
 			ID:     id,
 			Title:  now.Title,
-			From:   y.name(sender),
+			From:   y.name(from),
 			At:     now.UpdatedAt,
 			Batch:  batch,
 			Branch: now.HandoverBranch,
@@ -1191,20 +1188,151 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batc
 		}
 	}
 	var out []inbox.Entry
-	// A handover to me again: the assignee stayed me, but a new commit or a new
-	// note reached the ticket from someone else, and nothing else tells me.
-	// The note is the ticket's current one: the write drops it on a plain
-	// assignment, so only a handover still carries one.
-	handover := now.HandoverCommit != oldCommit || now.HandoverMessage != oldMessage
-	if mine(now.Assignee) && (!mine(oldAssignee) || handover) {
-		e := entry(inbox.Assigned)
-		e.Text = now.HandoverMessage
-		out = append(out, e)
+	sender := now.AssignedBy
+	if sender == "" {
+		sender = now.UpdatedBy
 	}
-	if mine(oldAssignee) && now.Assignee != "" && !mine(now.Assignee) {
-		out = append(out, entry(inbox.Taken))
+	if !mine(sender) {
+		// A handover to me again: the assignee stayed me, but a new commit or a new
+		// note reached the ticket from someone else, and nothing else tells me.
+		// The note is the ticket's current one: the write drops it on a plain
+		// assignment, so only a handover still carries one.
+		handover := now.HandoverCommit != was.HandoverCommit || now.HandoverMessage != was.HandoverMessage
+		if mine(now.Assignee) && (!mine(was.Assignee) || handover) {
+			e := entry(inbox.Assigned, sender)
+			e.Text = now.HandoverMessage
+			out = append(out, e)
+		}
+		if mine(was.Assignee) && now.Assignee != "" && !mine(now.Assignee) {
+			out = append(out, entry(inbox.Taken, sender))
+		}
+	}
+	// A give-back or a rejection by someone else of a ticket that is mine. The
+	// person who moved or rejected it is UpdatedBy or Rejected.By; back-by only
+	// says whether a person or a lane sent it.
+	if mine(now.Assignee) || (now.Assignee == "" && mine(now.Creator)) {
+		if now.BackFrom != "" && now.BackFrom != was.BackFrom && slices.Contains([]string{"signoff", "human", "review"}, was.Status) && !mine(now.UpdatedBy) {
+			e := entry(inbox.GaveBack, now.UpdatedBy)
+			e.Text = giveBackWhy(now, &was)
+			out = append(out, e)
+		}
+		if now.Rejected.Kind != "" && was.Rejected.Kind == "" && !mine(now.Rejected.By) {
+			e := entry(inbox.Rejected, now.Rejected.By)
+			e.Text = now.Rejected.Why
+			out = append(out, e)
+		}
 	}
 	return out
+}
+
+// giveBackWhy is the reason of a give-back: the newest progress note, when this
+// change is the one that added it. A move that carried no note has no reason.
+func giveBackWhy(now, was *ticket.Ticket) string {
+	notes := ticket.Notes(now.Body)
+	if len(notes) == 0 {
+		return ""
+	}
+	last := notes[len(notes)-1]
+	if old := ticket.Notes(was.Body); len(old) > 0 && old[len(old)-1].Raw == last.Raw {
+		return ""
+	}
+	return last.Text
+}
+
+// refsBaselined is the inbox Seen key that says the milestone and epic refs were
+// read once. Until it is there, a fetch records their tips and nothing else, so
+// an upgraded board does not announce every existing milestone as new.
+const refsBaselined = "refs:baselined"
+
+// refEntries reports the milestone and epic refs that arrived since the last
+// fetch, and the milestone that got its after: line since then. prev is the
+// inbox Seen map; the returned tips replace the milestone and epic keys in it,
+// so an unreadable ref keeps what it was.
+func (y *Syncer) refEntries(prev map[string]string, batch string) ([]inbox.Entry, map[string]string) {
+	base := prev[refsBaselined]
+	tips := map[string]string{refsBaselined: base}
+	for k, v := range prev {
+		if strings.HasPrefix(k, "milestone:") || strings.HasPrefix(k, "epic:") {
+			tips[k] = v
+		}
+	}
+	milestones, errM := y.Repo.ListMilestones()
+	epics, errE := y.Repo.ListEpics()
+	if errM != nil || errE != nil {
+		return nil, tips
+	}
+	tips[refsBaselined] = "1"
+	var out []inbox.Entry
+	for _, name := range milestones {
+		sha, err := y.Repo.MilestoneSHA(name)
+		if err != nil {
+			continue
+		}
+		k := "milestone:" + name
+		old, known := prev[k]
+		tips[k] = sha
+		if base == "" || old == sha {
+			continue
+		}
+		kind := inbox.NewMilestone
+		if known {
+			if !y.placedSince(name, old) {
+				continue
+			}
+			kind = inbox.Roadmap
+		}
+		if e, ok := y.refEntry(kind, name, sha, batch); ok {
+			out = append(out, e)
+		}
+	}
+	for _, name := range epics {
+		sha, err := y.Repo.EpicSHA(name)
+		if err != nil {
+			continue
+		}
+		k := "epic:" + name
+		_, known := prev[k]
+		tips[k] = sha
+		if base == "" || known {
+			continue
+		}
+		if e, ok := y.refEntry(inbox.NewEpic, name, sha, batch); ok {
+			out = append(out, e)
+		}
+	}
+	return out, tips
+}
+
+// placedSince reports whether milestone name gained its after: line between the
+// commit old and its current tip. An unreadable file is not news.
+func (y *Syncer) placedSince(name, old string) bool {
+	file, was, err := y.Repo.ReadMilestoneFileAt(old)
+	if err != nil {
+		return false
+	}
+	nowFile, now, _, err := y.Repo.ReadMilestone(name)
+	if err != nil {
+		return false
+	}
+	return !milestone.FromBytes(file, was).Placed && milestone.FromBytes(nowFile, now).Placed
+}
+
+// refEntry is one arrival on a milestone or epic ref, sent by the author of the
+// commit the ref now points at. Nothing is recorded for a change I made myself,
+// or when the author cannot be read.
+func (y *Syncer) refEntry(kind inbox.Kind, name, sha, batch string) (inbox.Entry, bool) {
+	author, err := y.Repo.CommitAuthor(sha)
+	if err != nil || y.isMe(author) {
+		return inbox.Entry{}, false
+	}
+	return inbox.Entry{
+		Key:   string(kind) + ":" + name + ":" + sha,
+		Kind:  kind,
+		Title: name,
+		From:  y.name(author),
+		At:    time.Now().UTC(),
+		Batch: batch,
+	}, true
 }
 
 // inboxSeen is the refs-seen key of the inbox ref of one sender to one
@@ -1344,6 +1472,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	var out []Arrival
 	var entries []inbox.Entry
 	batch := time.Now().UTC().Format(time.RFC3339)
+	owned := map[string]bool{}
 	for _, id := range ids {
 		content, sha, err := y.Repo.Read(id)
 		if err != nil {
@@ -1377,6 +1506,12 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		if y.IsMine != nil {
 			a.Mine = y.IsMine(a.Assignee)
 		}
+		if y.PR != nil {
+			creator, _, _ := d.Scalar(ticket.FieldCreator)
+			if y.mineTicket(a.Assignee, creator) {
+				owned[ticket.Handle(id)] = true
+			}
+		}
 		a.Assignee = y.name(a.Assignee)
 		a.Local = y.hasLocal(id)
 		out = append(out, a)
@@ -1403,6 +1538,12 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	for k, v := range tips {
 		next[k] = v
 	}
+	refs, refTips := y.refEntries(inboxSeen, batch)
+	entries = append(entries, refs...)
+	for k, v := range refTips {
+		ticketSeen[k] = v
+	}
+	entries = append(entries, y.prEntries(ids, owned, batch)...)
 	// Recorded before the seen-state is saved: if the write fails the next
 	// fetch reports the same change again, instead of it being forgotten here.
 	newly := map[string]bool{}
@@ -1433,6 +1574,18 @@ func (y *Syncer) isMe(who string) bool {
 		return y.IsMine(who)
 	}
 	return strings.EqualFold(strings.TrimSpace(who), strings.TrimSpace(y.Actor))
+}
+
+// mineTicket is a ticket of this user: assigned to them, or unassigned and
+// created by them.
+func (y *Syncer) mineTicket(assignee, creator string) bool {
+	if y.IsMine == nil {
+		return false
+	}
+	if assignee == "" {
+		return creator != "" && y.IsMine(creator)
+	}
+	return y.IsMine(assignee)
 }
 
 // localPath is the file this working tree holds for a ticket, if any.

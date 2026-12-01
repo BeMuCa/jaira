@@ -917,6 +917,13 @@ func (r *Repo) ListMilestones() ([]string, error) { return r.listNames(Milestone
 // ListEpics returns the epic names that have a local ref.
 func (r *Repo) ListEpics() ([]string, error) { return r.listNames(EpicPrefix) }
 
+// CommitAuthor is the author name of one commit: who made the change a ref
+// was moved to.
+func (r *Repo) CommitAuthor(sha string) (string, error) {
+	out, err := r.value("log", "-1", "--format=%an", sha)
+	return strings.TrimSpace(out), err
+}
+
 func (r *Repo) listNames(prefix string) ([]string, error) {
 	out, err := r.value("for-each-ref", "--format=%(refname)", prefix)
 	if err != nil {
