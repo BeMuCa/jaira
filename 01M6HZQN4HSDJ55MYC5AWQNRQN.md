@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:02:46Z
+updated-at: 2026-12-01T15:02:50Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:02:46Z
@@ -25,7 +25,7 @@ question: ""
 outcome-what: "Parse keeps a bad inbox line as an unreadable message; refsync records one 'unreadable message' entry for it and the fetch goes on"
 outcome-why: "review send-back: one unparseable line on an inbox ref failed every fetch for good"
 outcome-resolves: "review blocker unparseable inbox line"
-review-summary: "Full review (delta c439f94b8..98d1eff0f is 54 lines, over the 50-line delta bound). The branch adds a per-clone inbox (core/inbox: inbox.json in the shared repo state dir, written under inbox.lock with atomic writes; acked keys remembered 30 days). Each fetch (refsync.Incoming) compares every ticket ref against the commit last seen by any worktree and records 'assigned' or 'taken' entries when someone else changed the assignee to or away from me. It also reads the message refs refs/jaira/inbox/<me>/<sender> and records lines it has not seen. New commands: jaira inbox [--json] [--ack|--all], jaira msg <person|id>, jaira handover (wip-commits tracked changes, pushes the branch, then sets assignee plus handover-branch/commit/message), jaira take, jaira milestone assign, jaira people active. jaira pull and take make a worktree for the handover branch, refusing names that are not branch names. New frontmatter fields: assigned-by, handover-branch, handover-commit, handover-message; Store.Mutate stamps assigned-by when the assignee changes. TUI: a banner, a card mark, and the i list with enter/x to ack. Last round: inbox --all now acks only the keys it loaded (AckAll removed), and the release-note line for that was dropped."
+review-summary: "none"
 round: 18
 back-from: review
 back-by: lane
