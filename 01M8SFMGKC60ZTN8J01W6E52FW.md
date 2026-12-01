@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:24:17Z
+updated-at: 2026-12-01T20:24:21Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -63,3 +63,4 @@ claimed-at: 2026-12-01T19:02:34Z
 - **2026-12-01 19:03 · Sascha** — question (offen, braucht Person): Woher weiß Annehmen, welches Gate-Feld es setzt? 1) (Empfohlen) Gate liest den Ticket, nicht eine Datei: Annehmen schreibt ein Ticket-Feld 'approved: <lane> by <Person>' (+ decision-Note); die Folge-Lane des Video-Boards prüft dieses Feld statt SCRIPT.md approved.de. Kleinste Änderung, jaira schreibt keine fremden Dateien; Nachteil: Video-Board-Lane-Prompt muss umgestellt werden, SCRIPT.md-Feld entfällt. 2) Lane-Frontmatter 'accept-sets: SCRIPT.md approved.de=true': Cockpit setzt den YAML-Pfad in der Datei im Worktree und committet. Generisch, aber jaira parst/editiert beliebige Dateien + commit. 3) Lane-Frontmatter 'on-accept: <shell>': Board-eigenes Kommando läuft beim Klick als die Person. Am flexibelsten, aber ein Klick führt committed Shell aus.
 - **2026-12-01 19:03 · Sascha** — waiting: Antwort auf Gate-Feld-Frage (parent uds:/run/user/1000/cc-socks/99306.sock) since 20:03
 - **2026-12-01 20:21 · Sascha** — decision (Alex 2026-12-01): Annehmen schreibt ein Ticket-Feld 'approved: <lane> by <Person>' plus decision-Note; das Gate der Folge-Lane liest dieses Ticket-Feld, nicht eine Datei im Worktree. jaira editiert keine fremden Dateien. Kleinste Änderung; der Lane-Prompt des Video-Boards wird umgestellt.
+- **2026-12-01 20:24 · Sascha** — plan-Begründung: (1) approved wird von 'jaira move' geschrieben, nicht vom Cockpit — so setzt jede Annahme (TUI, Cockpit, Terminal mit --force als Person) dasselbe Feld, und ein Agent kann es nicht mit 'jaira set' fälschen. (2) 'requires-approval: <lane>' an der Folge-Lane macht 'das Gate prüft das Feld' zur jaira-Regel statt zu einer Prompt-Prüfung, die kein Test erreicht; der Video-Board-Lane-Prompt muss seine SCRIPT.md-Prüfung entfernen und die Lane 'requires-approval: script-approval' tragen (Hinweis in Release-Note, das Board selbst ist nicht in diesem Repo). (3) Bekannte Grenze: ein Agent mit --force schreibt approved unter der git-Identität der Person — dieselbe Grenze wie die human-exit-Regel heute, nicht dieser Ticket. (4) DoD 2: die Note des Cockpit-Annehmen trägt den Autor im Note-Kopf; move schreibt zusätzlich nichts.
