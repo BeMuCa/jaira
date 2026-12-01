@@ -18,10 +18,11 @@ definition-of-done: "jaira lesson add schreibt .jaira/lessons/<ID>.md mit status
 tags:
   - gates
 blocked-by: []
-related: []
+related:
+  - 01M8MV5YBGW40HQ4EFHXE27ZQC
 commits: []
 created-at: 2026-11-29T19:04:35Z
-updated-at: 2026-11-30T23:12:20Z
+updated-at: 2026-12-01T00:35:17Z
 updated-by: Berk
 ---
 
