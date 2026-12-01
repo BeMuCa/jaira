@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:36:29Z
+updated-at: 2026-12-01T15:36:32Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:34:50Z
@@ -39,14 +39,15 @@ review-gaps: |-
   note: limit: message tips are kept per worktree (refs-seen), so a worktree that never fetched re-reads a whole inbox ref. Only an ack older than 30 days that has been pruned lets such a message show again
 hunt-verdict: "pass: stop-after-fix, no hunt in round 19"
 test-verdict: "pass: suite green (RC=0) for core/inbox core/refsync internal/tui internal/cli with -p 2 and the three hangers skipped; both delta tests pass verbosely; the 66 test names cited in DoD proofs resolve to definitions; binary built from f33fd38ab on a scratch board: normal case (ESC and tab stripped in text, about HK9C6B clean, JSON verbatim with written_by human), failure case (ref with blob tip and ref with commit lacking messages: fetch RC=0, valid messages still arrive, one entry per ref, no duplicate on second fetch), two parallel msg writers both landed on the remote; left for the person: DoD 20 seen by a person"
-review-verdict: "send-back: an inbox ref without a 'messages' file still fails every jaira fetch/inbox/TUI fetch for that person for good, so assignments stop showing (DoD 2/4); reproduced. Unreadable lines are fixed; the rest of DoD 1-19 and 21 is met; 10 touched packages pass"
-review-round: 18
+review-verdict: "accept: every DoD item except the person's own carries a proof that holds; the blocker from the last review (an unreadable inbox ref fails every fetch) is fixed and tested; vet and tests of the 9 touched packages are green; the remaining findings are edges and limits"
+review-round: 19
 review-verdict-gaps: |-
-  blocker: core/refsync/refsync.go messageEntries still fails the whole Incoming on any ReadInbox error other than ErrNoRef. An inbox ref refs/jaira/inbox/<me>/<anything> whose tree has no 'messages' file (or whose tip is not a commit) makes gitref.readEntry return 'ref ... carries no messages', so every jaira fetch, jaira inbox and TUI fetch of that person fails, every time, and new assignments stop being recorded (DoD 2/4) - the same failure the last send-back named, one level up from the line. Reproduced with a throwaway core/refsync test (empty tree via mktree/commit-tree/update-ref in the bare remote): both fetches return that error. Fix: skip that ref (or record one unreadable entry for it) and go on, as Incoming already does for ticket refs that do not read; keep its tip in the seen state; add a core/refsync test.
-  note: edge: core/inbox/rows.go:86 and internal/tui/inbox.go:117 print ticket.Handle(e.ID) without Clean; for a message the id is the sender-written 'ticket' field and Handle returns ids of 6 bytes or less unchanged (core/ticket/id.go:103), so a hand-made line with ticket \u001b[2J clears the reader's screen from jaira inbox (DoD 17 covers text output). Fix: Clean the handle, or drop a Ticket that is not a valid id in messageEntries.
-  note: edge: the unreadable entry shows the sender slug (ada-1a2b3c4d) instead of a name, has a zero at (0001-01-01 in --json), and --json marks jaira's own text written_by human; map the slug back via people or say 'from a sender on ref <slug>'.
-  note: edge: earlier notes still stand: msg.go tries the person argument as a ticket id first (suffix match); inbox.json keyed by clone path shows a deleted clone's entries to a new clone at the same path (seen again here: ~/.jaira/repo/b-49f71afd); a never-fetched worktree can bring back a message whose ack was pruned after 30 days; a failed handover push leaves the wip commit; --ack <id> also acks messages about that ticket; @{-1} passes CheckBranch.
-  note: limit: a message's from is whatever its JSON line says; git refs carry no authorship anyone checks, and messages are readable by anyone with the repository (documented in msg --help and the release note).
+  note: edge: core/refsync/refsync.go:1253 an unreadable-ref entry uses the raw ref slug (ada-1a2b3c4d) as From and always says '(no messages file)', also for a tip that is not a commit. Use y.name(from) as the unreadable-line entry at :1264 does, and say 'unreadable inbox ref' only
+  note: edge: core/inbox/send.go:62 once the pair ref sender->recipient is unreadable, every jaira msg from that sender to that recipient fails, because ReadInbox returns an error other than ErrNoRef and nothing repairs the ref. Only whoever pushed the broken ref is affected
+  note: edge: internal/cli/milestones.go milestone assign stops at the first failing Mutate and leaves the earlier tickets assigned, and the error names none of them (already in the notes from 26.11). A rerun is safe
+  note: edge: internal/cli/handover.go a handover whose push fails leaves its wip commit on the local branch (noted in an earlier round)
+  note: limit: a message's sender (Mail.From) and a ticket's assigned-by are what the writer put there; with git as the only transport, anyone with push access can write any ref, so neither is authenticated
+  note: limit: message tips are kept per worktree (refs-seen), so a worktree that never fetched re-reads a whole inbox ref. Only an ack older than 30 days that has been pruned lets such a message show again
 review-check: |-
   1. cd /home/berkc/code/X_General/jaira-WQNRQN-inbox && go build -o /tmp/jaira ./cmd/jaira
   2. Use a fresh path never used before (e.g. /tmp/wq-$(date +%s)), else ~/.jaira/repo/<name> shows an old clone's entries. There: git init -q --bare remote.git; git clone -q remote.git a; git clone -q remote.git b. In a: git config user.name ada, commit one file, git push origin HEAD:master. In b: git config user.name grace, git pull origin master, commit one file, push.
