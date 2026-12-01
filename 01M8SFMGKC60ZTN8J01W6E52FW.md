@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:11:29Z
+updated-at: 2026-12-01T21:11:35Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -101,3 +101,4 @@ hunt-verdict: "fail: 4 change findings (1 blocker: merge drops/resurrects approv
 - **2026-12-01 21:09 · Sascha** — waiting: testing Runde 2 — go test -race ./... und bughunt Runde 2 (Hintergrund) since 22:09
 - **2026-12-01 21:11 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/board.ts:186 - class: the acceptVia chain walks through every lane with human_exit, not only the approval lanes a requires-approval names, so Accept carries a ticket through a person's hold lane nobody accepted, signoff included; example: board in-progress→testing→human→signoff→done, a ticket in human (next_lane signoff): acceptVia=[signoff], acceptTo=done, acceptEnds=true - one press in the human lane moves it into signoff and on into done with --force (register.tsx:722-733 then the PR/landing of afterAccept), skipping the signoff hold; the comment at register.tsx:687 still says 'never past review and signoff'; jaira lanes --json already exports requires_approval (internal/cli/tickets.go:1574), which would limit the chain; ran: node --experimental-strip-types on a scratch script calling snapshotOf with that board (printed: human -> [ 'signoff' ] -> done ends true)
 - **2026-12-01 21:11 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:722 - class: an Accept that stops partway through acceptVia reports none of the moves it already made; example: draft-approval→voice-approval moves, then the dry run into voice is refused - accepting returns false with no refreshBoard (only the !moved.ok branch refreshes), no 'cockpit:' note and no line into the teamlead session, so the card shows the ticket in draft-approval for up to 60 s (clock.every 60_000, register.tsx:2391) while it sits in voice-approval, and the teamlead never learns the first approval was given; the refusal text also names only the lane that refused; ran: read
+- **2026-12-01 21:11 · Sascha** — bughunt: change: core/merge/merge.go:345 - class: mergeApproved compares whole entries, not lanes, so two approvals of the same lane on two sides both survive, breaking WithApproval's 'one approval per lane, the newest' (core/ticket/approved.go:36); example: base none, ours 'script-approval by Alex', theirs 'script-approval by Berk' - merged approved holds both; the gate result stays right (ApprovedIn matches any, WithoutApprovals drops all), but show --json and the cockpit list two approvers; ran: scratch test in core/merge calling mergeStr with those three docs (removed afterwards)
