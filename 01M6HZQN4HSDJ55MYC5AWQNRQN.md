@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:38:38Z
+updated-at: 2026-12-01T04:38:41Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:33:53Z
@@ -31,7 +31,7 @@ back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "none removed: ackLoaded (internal/cli/inbox.go:113) is the only new code and is called; AckAll removed with no caller left; its key-collect loop duplicates internal/tui/inbox.go:137 in 4 lines, left as is (an exported helper for 4 lines is not cheaper); TestAckOfAllKeysEmptiesTheInbox kept as the only multi-key Ack test"
-hunt-verdict: "pass: bughunt done at c439f94b8, 0 change, 0 pre-existing; the hunter read the diff and ran git in a scratch repo, it had no Go toolchain so ran no tests"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 17 (delta c439f94b8..98d1eff0f touches no locking or parser: Ack goes through update under inbox.lock, unchanged; the only change is which keys inbox --all passes to it)"
 test-verdict: "pass: go build ./... RC=0; go test ./core/inbox ./internal/cli ./core/release -count=1 -p 2 with the three skips RC=0, all ok; the named DoD proof tests in core/refsync, internal/tui, core/gitref, core/ticket run and pass; every DoD proof name exists in the tree; DoD 1-19 and 21 verified; DoD 20 'seen by a person' left open for the person; scratch HOME board: inbox --all RC=0 empty, --all with --ack RC=2, bad --ack RC=5, two parallel inbox --all both RC=0"
 review-verdict: "accept: DoD 1-19 and 21 are met by the code and their tests; both earlier blockers are closed; no blocker found. One fix-now edge (inbox --all acks entries it never loaded). DoD 20 is the person's to tick"
 review-round: 15
