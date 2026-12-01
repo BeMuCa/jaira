@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T00:35:41Z
+updated-at: 2026-12-01T00:35:44Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-11-30T23:16:44Z
@@ -62,6 +62,7 @@ claimed-at: 2026-11-30T23:16:44Z
 - [ ] P5 TUI: remove the banner line (view.go) and the i-list/modeInbox key; header shows a Comms block right of 'N tickets' ('✉ n', accent colour when n>0, dim at 0); B opens modeComms with tabs '(N) Notification' '(C) Chat', N/C switch; Notification: left list newest first (kind label, handle, from), right the selected entry with all fields (kind, ticket+title, from, at, branch, commit, text cleaned); enter opens the ticket and acks, x acks; Chat: left partners, right the merged conversation cleaned; esc closes; ✉ card mark stays; help text; TUI tests for block colour/count, B, N/C, list order, detail fields, chat
 - [ ] P6 jaira inbox shows derived entries too (same Rows), --json kind per entry; README/docs/COMMANDS.md touch only where 'i' or the banner is described; core/release/notes/VX6N7V.md one line per visible change
 - [ ] P7 go vet + tests of touched packages (core/inbox core/refsync core/gitref internal/tui internal/cli core/shipped); tick DoD with proofs; commit feat(VX6N7V)
+- [ ] P8 PR types 10/17 (answer 01.12): in the background fetch, at most every 15 min (timestamp in the repo state dir), pr.Read for open PRs whose tickets include one of mine; remember open PR numbers+last foreign activity in the state dir; record pr_comment (new LastForeign by someone else), pr_merged, pr_closed (a remembered PR no longer open: pr.State says merged/closed); silent on ErrNoTool/ErrAuth/ErrNoForge; tests with a fake pr.Run, one per kind and one for the 15-min throttle
 
 ## Progress
 - **2026-11-29 23:41 · Berk** — Entscheidung 30.11 (berkc): Ein Handover (jaira handover, inkl. --message aus WQNRQN DoD 21) erzeugt immer eine Benachrichtigung beim Empfaenger - Pflicht, gehoert zur Muss-Gruppe. Kombinierte Ideenliste: ~/.claude/jaira-agent/notif-combined.md; welche Punkte in V1 kommen, entscheidet berkc noch.
