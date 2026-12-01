@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:22:15Z
+updated-at: 2026-12-01T21:22:20Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -49,6 +49,13 @@ review-verdict-gaps: |-
   note: limit: acceptVia steps by raw lane order (lanes[i+1]), not by next_lane; a deselected requires-option lane or a question-only person lane in the chain makes the move refuse and the press stop there - safe, said in critique round 3
   note: limit: an agent passing --force out of a requires-human-exit lane writes approved under the git identity it runs as - same limit as the human-exit rule today, said in the plan notes
   note: limit: a hand-written scalar 'approved: x by Y' (not a list) is read as no approval; the file format writes a list
+review-check: |-
+  1. cd into this worktree; go test ./core/move -run 'Approv' -v  -> TestAcceptedTicketPassesTheApprovalGate, TestForcedAcceptRecordsTheApproval, TestApprovalsPerLane PASS
+  2. go run ./cmd/jaira set <any id> approved=x  -> refused, exit 2, 'approved is written when a person moves...'
+  3. Seen by a person (DoD 7): on a board, give a ticket in a person lane a question: jaira set <id> question="Ship it? 1) as is 2) after the fix"
+  4. Open the cockpit (claude --plugin-dir <worktree>/core/mod/builtin/jaira-cockpit), find the ticket under Waiting, press Answer
+  5. See two rows '1) as is' and '2) after the fix'; pick one -> band says 'answer noted', jaira show <id> has a 'decision: 1) as is' note and an empty question; with a worker tab running, the answer appears typed into that tab
+  6. Optional chain: a board with draft-approval -> voice-approval -> voice, voice-approval carrying requires-approval: draft-approval and voice carrying requires-approval: voice-approval; Accept on a ticket in draft-approval -> it lands in voice, jaira show <id> --json lists both approved entries with your name
 ---
 
 # Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
