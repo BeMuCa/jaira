@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:22:26Z
+updated-at: 2026-12-01T01:22:30Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:17:39Z
@@ -309,3 +309,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 01:16 · Berk** — optimize: only cosmetic + one behaviour-neutral fold; nothing sent back. Delta 407e0eb1e..HEAD is one small commit, nothing else to remove.
 - **2026-12-01 01:17 · Berk** — testing round 14 started by lane worker; hunt first in foreground, then gates, then demand/function passes. Delta since 62f5c2bb7 per instructions.
 - **2026-12-01 01:22 · Berk** — bughunt: change: core/inbox/inbox.go:265 - edge, not a blocker. class: legitimate format characters (Unicode Cf) are dropped together with the spoofing ones, so text in scripts that need them is shown altered; example: Persian "می‌خواهم" (ZWNJ) is shown as "میخواهم", an emoji family 👨‍👩‍👧 (ZWJ) as 👨👩👧, RLM/LRM next to Hebrew are lost; same path for every Clean caller (core/inbox/rows.go:76,88,99,110, internal/cli/inbox.go:166, internal/tui/inbox.go:112-117). Display only, the stored text is intact; if it matters, keep ZWJ/ZWNJ/LRM/RLM and drop only the overrides and isolates (U+202A-202E, U+2066-2069) and Cf outside those. blame: 4a6dcae93 (names the ticket); ran: scratch test calling inbox.Clean on those strings (removed again)
+- **2026-12-01 01:22 · Berk** — hunt report: 1 finding (1 change, edge, no blocker) as a note on WQNRQN | read as a diff since 62f5c2bb7: core/inbox/inbox.go, core/refsync/refsync.go (assignmentEntries, Pull), core/ticket/frontmatter.go (Doc.Written/mark), core/ticket/store.go (Mutate), plus their new tests; read the callers in internal/cli/handover.go and the other assignee writers by grep; nothing else re-read whole | not checked: end-to-end two-clone handover over a real remote (only the refsync/ticket/inbox package tests, which pass); assignee compare in Mutate is by raw string so a re-spelling of the same person (alice -> Alice) also drops the note, judged too minor to report
