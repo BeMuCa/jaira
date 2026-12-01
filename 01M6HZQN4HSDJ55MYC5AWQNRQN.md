@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:32:29Z
+updated-at: 2026-12-01T00:33:17Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T00:17:19Z
+claimed-at: 2026-12-01T00:33:17Z
 question: ""
 outcome-what: "Handover note is marked human in inbox --json (written_by, note) on any row whose entries carry text; ticket map emits text only when non-empty; grouped rows show each note as (note: ...) in core/inbox Line, CLI text output and TUI group view"
 outcome-why: "critique findings: note was unmarked in JSON and lost in grouped rows"
