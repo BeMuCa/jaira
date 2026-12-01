@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:22:06Z
+updated-at: 2026-12-01T21:22:10Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -35,7 +35,11 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "none (round 4 delta): the stopped() closure in accepting replaces two copies of the refusal path; mergeApproved's per-lane check reuses ticket.ApprovalLane rather than parsing again. Earlier rounds: typeInto, Reached"
+review-gaps: |-
+  note: edge: fix-now: register.tsx accepting() - three exits after the acceptVia moves bypass stopped(): movedBefore (:751), the final forced move failing (:770 else-branch) and heldInSignoff (:749, whose hold() then says 'stays in <w.lane>; nothing was moved'); when at !== w.lane route them through the same partial-accept note + teamlead line + refreshBoard
+  note: limit: acceptVia steps by raw lane order (lanes[i+1]), not by next_lane; a deselected requires-option lane or a question-only person lane in the chain makes the move refuse and the press stop there - safe, said in critique round 3
+  note: limit: an agent passing --force out of a requires-human-exit lane writes approved under the git identity it runs as - same limit as the human-exit rule today, said in the plan notes
+  note: limit: a hand-written scalar 'approved: x by Y' (not a list) is read as no approval; the file format writes a list
 test-verdict: "pass (round 3): go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 596/596; round-2 findings verified by tests (chain never passes signoff/human; partial accept writes note and teamlead line; merge keeps one approval per lane, the newer); DoD 1-6, 8 verified; DoD 7 (seen by a person) left for the person"
 hunt-verdict: "pass (round 3, b5752e3e7): 1 change finding, no blocker - two rare exits of accepting() after approval-lane moves (final forced move failing, heldInSignoff) do not report the partial accept; left as a note for the person"
 ---
