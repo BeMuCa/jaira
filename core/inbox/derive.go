@@ -135,21 +135,27 @@ func Derive(in DeriveInput) []Entry {
 
 // DeriveBoard is Derive over the whole repository: tickets is every board's
 // tickets, each judged by the terminal lane of its own board; ms is every
-// milestone; a ticket filed away is read from the store's logbook. mine is the
-// reader's name test.
+// milestone; a ticket filed away is read from the store's logbook, only once a
+// milestone has a member that is not on the board. mine is the reader's name test.
 func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, now time.Time) []Entry {
 	states := make([]MilestoneState, 0, len(ms))
 	for _, m := range ms {
 		states = append(states, MilestoneState{ID: m.ID, Name: m.Name, Tickets: m.Members(), Filed: m.Filed()})
 	}
-	filedAway := s.FiledAwayIDs()
+	var filedAway map[string]string
 	return Derive(DeriveInput{
 		Tickets:    tickets,
 		Milestones: states,
 		Mine:       mine,
 		Terminal:   boardTerminal(s.Root),
-		Filed:      func(id string) bool { _, ok := filedAway[id]; return ok },
-		Now:        now,
+		Filed: func(id string) bool {
+			if filedAway == nil {
+				filedAway = s.FiledAwayIDs()
+			}
+			_, ok := filedAway[id]
+			return ok
+		},
+		Now: now,
 	})
 }
 
