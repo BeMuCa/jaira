@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:18:41Z
+updated-at: 2026-12-01T04:18:56Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:17:48Z
@@ -58,6 +58,7 @@ review-check: |-
   9. Press i: the list shows both rows. Move to the ticket row, press enter: the detail opens with ada -> grace. Press esc, then i again: only the message row is left.
   10. Press x on the message row: the list is empty, and the banner and the card mark are gone.
   11. In b: /tmp/jaira pull <id>. Expect: feat/x is checked out in /tmp/wq/b-<id>.
+stop-after-fix: "true"
 ---
 
 # Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht
