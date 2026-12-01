@@ -499,6 +499,12 @@ func (r *Repo) ListInboxSenders(to string) ([]string, error) {
 	return r.listNames(InboxPrefix + to + "/")
 }
 
+// ListInboxPairs returns every inbox ref the clone has, as "<recipient>/<sender>"
+// slugs, in ref order.
+func (r *Repo) ListInboxPairs() ([]string, error) {
+	return r.listNames(InboxPrefix)
+}
+
 // MigratedFromTrailer is the message trailer of the commit that moved a
 // milestone to its ID ref: the tip of the old name ref it came from, or "none".
 const MigratedFromTrailer = "Jaira-Migrated-From"

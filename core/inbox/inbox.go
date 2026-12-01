@@ -27,14 +27,73 @@ const FileName = "inbox.json"
 // the key is forgotten and the list stays small.
 const pruneAfter = 30 * 24 * time.Hour
 
-// Kind says what an entry is.
+// Kind says what an entry is. Recorded kinds are written into the inbox file
+// when a fetch sees someone else's change; derived kinds are computed from the
+// board state when the inbox is read (see Derive) and are never stored.
 type Kind string
 
 const (
 	Assigned Kind = "assigned"
 	Taken    Kind = "taken"
 	Message  Kind = "message"
+
+	// Derived from board state.
+	Question      Kind = "question"
+	RejectRequest Kind = "reject_request"
+	Acceptance    Kind = "acceptance"
+	PRReady       Kind = "pr_ready"
+	MilestoneDone Kind = "milestone_done"
+
+	// Recorded from someone else's change.
+	GaveBack     Kind = "gave_back"
+	Rejected     Kind = "rejected"
+	NewMilestone Kind = "new_milestone"
+	NewEpic      Kind = "new_epic"
+	Roadmap      Kind = "roadmap"
+	PRComment    Kind = "pr_comment"
+	PRMerged     Kind = "pr_merged"
+	PRClosed     Kind = "pr_closed"
 )
+
+// Label is the short text a person sees for a kind. An unknown kind reads as
+// its own name.
+func Label(k Kind) string {
+	switch k {
+	case Assigned:
+		return "assigned to you"
+	case Taken:
+		return "taken over"
+	case Message:
+		return "message"
+	case Question:
+		return "question for you"
+	case RejectRequest:
+		return "reject request"
+	case Acceptance:
+		return "waiting for your acceptance"
+	case PRReady:
+		return "pull request ready"
+	case MilestoneDone:
+		return "milestone done"
+	case GaveBack:
+		return "given back to you"
+	case Rejected:
+		return "rejected"
+	case NewMilestone:
+		return "new milestone"
+	case NewEpic:
+		return "new epic"
+	case Roadmap:
+		return "new roadmap entry"
+	case PRComment:
+		return "review comment on your pull request"
+	case PRMerged:
+		return "pull request merged"
+	case PRClosed:
+		return "pull request closed"
+	}
+	return string(k)
+}
 
 // Entry is one thing waiting in the inbox. Key identifies it across fetches:
 // recording the same key twice keeps one entry, and an acked key never comes
