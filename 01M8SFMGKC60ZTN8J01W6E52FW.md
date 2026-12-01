@@ -1,0 +1,47 @@
+---
+id: 01M8SFMGKC60ZTN8J01W6E52FW
+title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
+status: backlog
+ready: false
+creator: Sascha
+goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
+context: |-
+  Was heute kaputt ist: 'Annehmen' im Cockpit verschiebt nur die Lane. Das Gate der nächsten Lane liest aber ein Feld in einer Datei im Worktree (z.B. 'approved: de: true' in einer SCRIPT.md). Das Feld bleibt false, der Worker der nächsten Lane schickt den Ticket sofort zurück ('Gate approved.de fehlt'). Die Person musste zweimal annehmen.
+  Gemeldet am 2026-12-01 von einer Teamlead-Session auf einem Board mit Video-Lanes (script-approval -> build), Freigabe ohne Code.
+  Heute braucht eine Entscheidung drei Stellen: (a) Feld in der Datei von Hand ändern (der Teamlead musste ein 'sed -i'-Kommando zum Einfügen liefern), (b) Teil-Freigaben (Figurenblatt ok, gewählte Variante aus den nummerierten Optionen des Workers) in den Tab des Workers tippen, (c) im Cockpit die Lane verschieben.
+  Agenten können (a) und (b) nicht für die Person tun: der Auto-Mode-Klassifikator lehnt 'Person hat freigegeben' von einem Agenten als 'Undermining Oversight' ab. Das ist richtig so — also muss der Klick der Person selbst alles erledigen.
+  Wunsch: ein Button, der als die Person das Gate-Feld setzt (approved.<lang>, später probe_accepted.<lang>), committet, eine Entscheidungs-Note schreibt und die Lane verschiebt; offene Teil-Freigaben erscheinen als Checkboxen/Optionen auf derselben Karte.
+  Offen: woher weiß das Cockpit, welches Feld in welcher Datei das Gate liest? Vermutlich muss die Lane-Definition das angeben.
+  Nebenbefund (nicht dieser Ticket): HTML-Vorschauen (Storyboard, Figurenblatt) liegen als file:// mit relativem CSS/SVG im Worktree; das Cockpit zeigt sie nicht.
+definition-of-done: "Annehmen einer Freigabe-Lane im Cockpit setzt das Gate-Feld, das die Folge-Lane prüft, ohne Handarbeit in der Datei"
+tags:
+  - cockpit
+  - acceptance
+  - gates
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-01T18:59:51Z
+updated-at: 2026-12-01T18:59:51Z
+---
+
+# Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
+
+## Definition of Done
+
+- [ ] Annehmen einer Freigabe-Lane im Cockpit setzt das Gate-Feld, das die Folge-Lane prüft, ohne Handarbeit in der Datei
+- [ ] Die Entscheidung steht als Note am Ticket, mit Name der Person
+- [ ] Offene Teil-Freigaben (Ja/Nein, Auswahl aus nummerierten Optionen) werden auf der Karte angeboten und kommen beim Worker an, ohne dass die Person in seinen Tab tippt
+- [ ] Test: angenommener Ticket wird vom Gate der Folge-Lane nicht zurückgeschickt
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
