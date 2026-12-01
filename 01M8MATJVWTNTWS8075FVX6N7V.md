@@ -25,10 +25,10 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T15:38:12Z
+updated-at: 2026-12-01T15:39:33Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T15:37:58Z
+claimed-at: 2026-12-01T15:39:33Z
 ---
 
 # Comms-Block oben rechts: Benachrichtigungen und Chat
