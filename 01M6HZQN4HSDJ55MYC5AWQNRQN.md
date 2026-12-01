@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:45:58Z
+updated-at: 2026-12-01T01:46:47Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:37:15Z
 question: ""
-outcome-what: "assignmentEntries always carries now.HandoverMessage; handover (commit or note changed) only decides whether an entry fires; test TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote added"
-outcome-why: "optimize send-back"
-outcome-resolves: "optimize finding of 01:08"
+outcome-what: "pull and take refuse a handover-branch that is not a branch name before any git call; the TUI opening a ticket acks only its assignments and takeovers, messages wait for x; Mutate drops handover-branch and handover-commit with the note on an assignee change; take keeps the branch for the pull after it"
+outcome-why: "review send-back: blockers 1 (option-shaped branch ran git upload-pack) and 2 (opening a ticket acked messages), edge 3 (stale handover branch after a plain assignee change)"
+outcome-resolves: "review blockers 1 and 2, edge stale handover branch"
 review-summary: "Full review at cb4b8b7b2 (45 commits, ~2400 non-test lines). Ships a per-clone inbox (core/inbox, inbox.json in the repo state dir, locked read-modify-write, acked keys kept 30 days, a shared Seen map of ticket-ref commits as the classification baseline). refsync.Incoming now reads each ticket ref against what the clone last saw and records 'assigned' (assignee became me, or a new handover commit/note, by someone not me) and 'taken' entries, plus messages from per-pair refs refs/jaira/inbox/<to-slug>/<from-slug> (append-only JSON lines, CAS push with 4 retries). Store.Mutate/Create/Pull stamp assigned-by and drop a stale handover-message; show and the TUI detail print 'from -> to'. New commands: inbox [--ack|--all] (rows grouped per fetch+sender+milestone/epic, --json marks human text), msg, handover (commits tracked changes as wip, pushes the branch before writing, records branch/commit/--message), take, milestone assign, people 'active'; pull/take check the handed branch out in a worktree beside the clone. TUI: banner above the lanes, card mark, i-list, ack by x/enter/opening the detail. Build, vet and go test of core/inbox refsync gitref gitrepo ticket people, internal/cli, internal/tui all ok."
 round: 15
 back-from: review
