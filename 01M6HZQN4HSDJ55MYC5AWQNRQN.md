@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:30:51Z
+updated-at: 2026-12-01T15:30:53Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:25:58Z
@@ -32,7 +32,7 @@ back-by: lane
 back-count: 2
 review-gaps: "none removed. Considered: refsync.go:1245 Rev re-resolves the sha refRead already resolved - kept, since returning it would change the gitref API for a cold path; the sha256(err) fallback at :1248 is reachable when refSHA fails with something other than ErrNoRef - kept; Clean on group ids at tui/inbox.go:117 is defensive (ids from ref names) and cheap - kept. No dead code, no duplication: the entry follows the unreadable-message entry at :1277"
 hunt-verdict: "pass: bughunt done at a67f6a716, 0 change, 0 pre-existing, 0 findings in 4 modules (read-only hunt, no execution); no file filed"
-test-verdict: "pass: go test ./core/inbox ./core/refsync ./internal/cli ./internal/tui ./core/release -count=1 -p 2 with the three-hanger skip gave RC=0 (all five ok); DoD 1-19 checked: named tests exist and passed, release note core/release/notes/WQNRQN.md present; DoD 20 seen by a person left open for the person; scratch board at HEAD a67f6a716: a line 'not json' on an inbox ref gives one unreadable entry and inbox exit 0, a later assignment from alex still shows, inbox --all acks and parallel acks both exit 0; 1 edge note (raw slug on unreadable entry)"
+test-verdict: "pass: suite green (RC=0) for core/inbox core/refsync internal/tui internal/cli with -p 2 and the three hangers skipped; both delta tests pass verbosely; the 66 test names cited in DoD proofs resolve to definitions; binary built from f33fd38ab on a scratch board: normal case (ESC and tab stripped in text, about HK9C6B clean, JSON verbatim with written_by human), failure case (ref with blob tip and ref with commit lacking messages: fetch RC=0, valid messages still arrive, one entry per ref, no duplicate on second fetch), two parallel msg writers both landed on the remote; left for the person: DoD 20 seen by a person"
 review-verdict: "send-back: an inbox ref without a 'messages' file still fails every jaira fetch/inbox/TUI fetch for that person for good, so assignments stop showing (DoD 2/4); reproduced. Unreadable lines are fixed; the rest of DoD 1-19 and 21 is met; 10 touched packages pass"
 review-round: 18
 review-verdict-gaps: |-
