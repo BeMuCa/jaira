@@ -113,3 +113,78 @@ func TestHandoverFieldsDecode(t *testing.T) {
 		t.Errorf("got assigned-by %q branch %q commit %q", tk.AssignedBy, tk.HandoverBranch, tk.HandoverCommit)
 	}
 }
+
+// A handover sets the assignee and its note in one Mutate. A later change of
+// assignee that does not write a note must not leave the old note on the
+// ticket, or the new assignee is shown a note meant for someone else.
+func TestMutateDropsHandoverNoteWhenAssigneeChangesWithoutOne(t *testing.T) {
+	s := assignedByStore(t)
+	if _, err := s.Mutate("AAAAAA", func(t *Ticket) error {
+		if err := t.Doc().SetScalar(FieldAssignee, "carol"); err != nil {
+			return err
+		}
+		return t.Doc().SetScalar(FieldHandoverMessage, "FOR CAROL")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Mutate("AAAAAA", func(t *Ticket) error {
+		return t.Doc().SetScalar(FieldAssignee, "grace")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Load("AAAAAA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Assignee != "grace" || got.HandoverMessage != "" {
+		t.Errorf("assignee %q handover-message %q, want grace and no note", got.Assignee, got.HandoverMessage)
+	}
+}
+
+// A write that changes the assignee and the note together keeps the note, even
+// when the note is the same text as the last handover's.
+func TestMutateKeepsHandoverNoteWhenTheSameMutationSetsBoth(t *testing.T) {
+	s := assignedByStore(t)
+	for _, who := range []string{"carol", "dave"} {
+		if _, err := s.Mutate("AAAAAA", func(t *Ticket) error {
+			if err := t.Doc().SetScalar(FieldAssignee, who); err != nil {
+				return err
+			}
+			return t.Doc().SetScalar(FieldHandoverMessage, "see the branch")
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.Load("AAAAAA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Assignee != "dave" || got.HandoverMessage != "see the branch" {
+		t.Errorf("assignee %q handover-message %q, want dave and the note it was handed with", got.Assignee, got.HandoverMessage)
+	}
+}
+
+// A write that leaves the assignee alone leaves the handover note alone.
+func TestMutateKeepsHandoverNoteWhenAssigneeIsUnchanged(t *testing.T) {
+	s := assignedByStore(t)
+	if _, err := s.Mutate("AAAAAA", func(t *Ticket) error {
+		if err := t.Doc().SetScalar(FieldAssignee, "carol"); err != nil {
+			return err
+		}
+		return t.Doc().SetScalar(FieldHandoverMessage, "FOR CAROL")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Mutate("AAAAAA", func(t *Ticket) error {
+		return t.Doc().SetScalar(FieldGoal, "something else")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Load("AAAAAA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.HandoverMessage != "FOR CAROL" {
+		t.Errorf("handover-message %q after an unrelated write, want FOR CAROL", got.HandoverMessage)
+	}
+}

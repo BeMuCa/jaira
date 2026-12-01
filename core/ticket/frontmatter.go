@@ -38,9 +38,21 @@ var (
 // the opening delimiter, the frontmatter body (the only part YAML ever sees),
 // and the markdown body (never parsed, only carried).
 type Doc struct {
-	open string // "---\n", plus any leading BOM/whitespace exactly as found
-	fm   string // frontmatter body, always newline-terminated
-	tail string // closing delimiter line and everything after it
+	open string          // "---\n", plus any leading BOM/whitespace exactly as found
+	fm   string          // frontmatter body, always newline-terminated
+	tail string          // closing delimiter line and everything after it
+	set  map[string]bool // keys written or removed since the file was parsed
+}
+
+// Written reports whether key was set or removed through this Doc since it was
+// parsed, so a caller can tell a key its change wrote from one it left alone.
+func (d *Doc) Written(key string) bool { return d.set[key] }
+
+func (d *Doc) mark(key string) {
+	if d.set == nil {
+		d.set = map[string]bool{}
+	}
+	d.set[key] = true
 }
 
 // ParseDoc splits a ticket file into its zones without interpreting the YAML.
@@ -275,6 +287,7 @@ func (d *Doc) Keys() []string {
 // place, preserving the line's indentation, quoting style and trailing comment.
 // A missing key is appended at the end of the frontmatter.
 func (d *Doc) SetScalar(key, val string) error {
+	d.mark(key)
 	// A carriage return is stored as the line break it means: left in, it
 	// ends the line in the middle of the value and every later write of the
 	// file is refused ("value position is at end of line"). One place, so
@@ -372,6 +385,7 @@ func (d *Doc) setScalarWholeEntry(key, val string, node *ast.MappingValueNode) e
 // Remove deletes a top-level key and every source line its value occupies. A
 // key that is not there is no error: the caller wants it gone, and it is.
 func (d *Doc) Remove(key string) error {
+	d.mark(key)
 	node, err := d.find(key)
 	if err != nil || node == nil {
 		return err
@@ -432,6 +446,7 @@ func (d *Doc) Entry(key string) string {
 // the entry appended. A result that is no longer valid YAML is refused and
 // the document left as it was.
 func (d *Doc) SetEntry(key, entry string) error {
+	d.mark(key)
 	if entry == "" {
 		return d.Remove(key)
 	}
@@ -690,6 +705,7 @@ func escapeDouble(v string) string {
 // are responsible for passing something valid; anything user-supplied should go
 // through SetScalar, which quotes defensively.
 func (d *Doc) SetRaw(key, literal string) error {
+	d.mark(key)
 	node, err := d.find(key)
 	if err != nil {
 		return err
@@ -729,6 +745,7 @@ func (d *Doc) SetRaw(key, literal string) error {
 // (it necessarily spans multiple lines), but no other key is disturbed. A
 // trailing comment on the key line is carried over.
 func (d *Doc) SetList(key string, items []string) error {
+	d.mark(key)
 	node, err := d.find(key)
 	if err != nil {
 		return err

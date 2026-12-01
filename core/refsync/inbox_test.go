@@ -376,6 +376,48 @@ func TestAPlainAssignmentDoesNotCarryAnOldHandoverNote(t *testing.T) {
 	}
 }
 
+// A handover whose receiver never fetched before the ticket was reassigned
+// must not carry its note to the next assignee: the note is gone from the
+// ticket itself, not only from what this clone last saw.
+func TestAnAssignmentAfterAHandoverDoesNotCarryItsNoteWhenNoFetchCameBetween(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "handed over, then reassigned unseen")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	handOver(t, ada, id, "carol", "feat/handed", "abc1234", "FOR CAROL")
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 1 || got[0].Kind != inbox.Assigned || got[0].Text != "" {
+		t.Fatalf("entries %+v, want one plain assignment with no text", got)
+	}
+}
+
+// A take is not a handover: the taker is not the person the holder handed the
+// ticket to, so the note the holder was handed with does not come along.
+func TestATakeDoesNotCarryTheHandoverNoteOfTheHolder(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	id := sent(t, ada, "taken over from carol")
+	handOver(t, ada, id, "carol", "feat/handed", "abc1234", "FOR CAROL")
+	if err := grace.syncer.Repo.Fetch(); err != nil {
+		t.Fatalf("grace fetch: %v", err)
+	}
+	if _, err := grace.syncer.Pull(id, true); err != nil {
+		t.Fatalf("grace could not take the ticket: %v", err)
+	}
+	tk, err := grace.store.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tk.Assignee != "grace" || tk.HandoverMessage != "" {
+		t.Errorf("after grace's take: assignee %q handover-message %q, want grace and no note", tk.Assignee, tk.HandoverMessage)
+	}
+}
+
 // An acked message does not come back once its acked key is pruned: the inbox
 // has not moved since this clone last fetched, so none of its lines is new.
 func TestAnAckedMessageDoesNotComeBackAfterPrune(t *testing.T) {

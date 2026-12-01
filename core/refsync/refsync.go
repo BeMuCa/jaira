@@ -1893,6 +1893,10 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 		if err := d.SetScalar(ticket.FieldAssignedBy, y.Actor); err != nil {
 			return nil, err
 		}
+		// The note the holder was handed with was for the holder, not for us.
+		if err := d.Remove(ticket.FieldHandoverMessage); err != nil {
+			return nil, err
+		}
 	}
 	if err := ticket.Touch(d, time.Now()); err != nil {
 		return nil, err
