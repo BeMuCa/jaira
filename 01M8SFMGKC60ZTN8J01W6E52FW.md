@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:22:33Z
+updated-at: 2026-12-01T21:23:02Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -56,6 +56,7 @@ review-check: |-
   4. Open the cockpit (claude --plugin-dir <worktree>/core/mod/builtin/jaira-cockpit), find the ticket under Waiting, press Answer
   5. See two rows '1) as is' and '2) after the fix'; pick one -> band says 'answer noted', jaira show <id> has a 'decision: 1) as is' note and an empty question; with a worker tab running, the answer appears typed into that tab
   6. Optional chain: a board with draft-approval -> voice-approval -> voice, voice-approval carrying requires-approval: draft-approval and voice carrying requires-approval: voice-approval; Accept on a ticket in draft-approval -> it lands in voice, jaira show <id> --json lists both approved entries with your name
+stop-after-fix: "true"
 ---
 
 # Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
