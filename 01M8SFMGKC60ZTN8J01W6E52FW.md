@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:24:29Z
+updated-at: 2026-12-01T20:30:16Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -50,7 +50,7 @@ claimed-at: 2026-12-01T19:02:34Z
 
 <Steps, in order — filled in by the pre-process step, or by you.>
 
-- [ ] Go: Ticket-Feld 'approved' (Liste '<lane> by <Person>') in core/ticket/schema.go + Getter; 'jaira set approved=...' mit Exit-Usage verweigern (nur move schreibt es)
+- [x] Go: Ticket-Feld 'approved' (Liste '<lane> by <Person>') in core/ticket/schema.go + Getter; 'jaira set approved=...' mit Exit-Usage verweigern (nur move schreibt es)
 - [ ] Go: core/move — verlässt ein Ticket eine requires-human-exit-Lane vorwärts, schreibt move den Eintrag '<lane> by <kanonischer Name des Akteurs>' (ersetzt älteren Eintrag derselben Lane); Rücksendung auf/vor eine freigegebene Lane streicht deren Eintrag
 - [ ] Go: Lane-Frontmatter 'requires-approval: <lane>' in core/lane/lane.go; gate.go verweigert Eintritt ohne passenden approved-Eintrag (Code approval_missing); move schreibt approved vor der Gate-Prüfung der Ziel-Lane
 - [ ] Go: approved in 'jaira show --json' und im --for-lane-Payload; Tests: angenommen -> Folge-Lane nimmt an (DoD 4), nicht angenommen -> verweigert, set verweigert, Rücksendung streicht
