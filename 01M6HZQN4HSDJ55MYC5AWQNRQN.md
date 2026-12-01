@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:31:17Z
+updated-at: 2026-12-01T00:32:29Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:17:19Z
@@ -291,3 +291,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 00:20 · Berk** — waiting: in-progress fix round 1 for critique findings 1+2 (haiku agent) since 01:20; verified before it: go test core/ticket core/gitref core/inbox core/refsync internal/cli internal/tui core/shipped ok at fa52de76e
 - **2026-12-01 00:25 · Berk** — w-wqnrqn critique fix round: (1) inbox --json marks any row whose entries carry text as written_by human + note; the ticket map emits text only when non-empty. (2) core/inbox Note(e) = (note: ...) cleaned; Line's grouped case appends each entry's note to the count line, so CLI text and TUI i-list both show it (CLI listing lines unchanged, so no duplicate); TUI open of a group prints the note per ticket line. Chose the header over per-ticket lines because the TUI i-list is one line per row.
 - **2026-12-01 00:27 · Berk** — critique (delta fa52de76e..6cb194c2d): finding 1 fixed - internal/cli/inbox.go marks any row with entry text written_by=human+note, text emitted only when non-empty, asserted in TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt. finding 2 fixed - core/inbox Note() used by Line (single + grouped) and TUI group view; tests rows_test/inboxgroup_test. Let stand: in CLI text a grouped row puts the notes on the header line, not beside each handle, so which note belongs to which ticket shows only in --json and the TUI open view; implementer chose this for the one-line TUI i-list (note 01.12 00:25), DoD 21 still met. review-summary none.
+- **2026-12-01 00:32 · Berk** — worker w-wqnrqn: 62f5c2bb7 was made by a redundant second fix agent of mine started after the first had already committed 6cb194c2d; it carries optimize's inbox.go simplification (human := ...) plus the ticket file under a fix subject. Content is right, subject is misleading; not rewritten (the ticket moved since).
