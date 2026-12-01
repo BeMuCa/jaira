@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T16:06:07Z
+updated-at: 2026-12-01T16:06:09Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:39:33Z
@@ -41,7 +41,8 @@ claimed-at: 2026-12-01T15:39:33Z
   proof: internal/tui TestTheCommsBlockCountsUnseenAndTurnsAccentWhenThereIsOne
 - [x] Taste B oeffnet Comms
   proof: internal/tui TestBOpensCommsAndNAndCSwitchTabs
-- [ ] Comms hat die Tabs "(N) Notification" und "(C) Chat"; Taste N und Taste C schalten zwischen ihnen um
+- [x] Comms hat die Tabs "(N) Notification" und "(C) Chat"; Taste N und Taste C schalten zwischen ihnen um
+  proof: internal/tui TestBOpensCommsAndNAndCSwitchTabs (N and C switch)
 - [ ] Notification: links die Liste, neuester Eintrag oben; rechts der gewaehlte Eintrag mit allen Feldern
 - [-] Notification zeigt vorerst nur Ticket-Zuweisungen
   proof: superseded by DoD 9: berkc 01.12 chose the V1 notification types (note 30.11 23:12), not ticket assignments only
