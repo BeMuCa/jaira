@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:09:21Z
+updated-at: 2026-12-01T21:11:24Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -99,3 +99,4 @@ hunt-verdict: "fail: 4 change findings (1 blocker: merge drops/resurrects approv
 - **2026-12-01 21:06 · Sascha** — bughunt Runde 1 behoben: (1) blocker merge: approved eigener 3-Wege-Merge core/merge/merge.go mergeApproved (mergeList ehrt einseitige Entfernung nicht — bewusst nicht geändert, Tags/Related bleiben Union); (2) managedField schließt approved für Templates; (3) answeringAtom trägt id+question, kein Lesen von explainingAtom beim Absenden; (4) toWorker unterscheidet to/held/none, held sagt dem Teamlead 'start no second worker'. DoD 8 (Kette von Freigabe-Lanes) umgesetzt: acceptVia, eine move je Lane.
 - **2026-12-01 21:07 · Sascha** — critique Runde 3 (nach bughunt + DoD 8): nichts. acceptVia folgt der Lane-Reihenfolge von 'jaira lanes --json' und kennt requires-option nicht; eine abgewählte Lane in der Kette wird von move mit step_not_chosen verweigert und stoppt den Klick dort — sicher, daher gelassen.
 - **2026-12-01 21:09 · Sascha** — waiting: testing Runde 2 — go test -race ./... und bughunt Runde 2 (Hintergrund) since 22:09
+- **2026-12-01 21:11 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/board.ts:186 - class: the acceptVia chain walks through every lane with human_exit, not only the approval lanes a requires-approval names, so Accept carries a ticket through a person's hold lane nobody accepted, signoff included; example: board in-progress→testing→human→signoff→done, a ticket in human (next_lane signoff): acceptVia=[signoff], acceptTo=done, acceptEnds=true - one press in the human lane moves it into signoff and on into done with --force (register.tsx:722-733 then the PR/landing of afterAccept), skipping the signoff hold; the comment at register.tsx:687 still says 'never past review and signoff'; jaira lanes --json already exports requires_approval (internal/cli/tickets.go:1574), which would limit the chain; ran: node --experimental-strip-types on a scratch script calling snapshotOf with that board (printed: human -> [ 'signoff' ] -> done ends true)
