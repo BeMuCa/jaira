@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:40:35Z
+updated-at: 2026-12-01T20:40:40Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -37,7 +37,8 @@ claimed-at: 2026-12-01T19:02:34Z
   proof: Cockpit Accept läuft über 'jaira move --force' (register.tsx accepting); core/move/move.go recordApproval schreibt approved; test core/move/approved_test.go TestForcedAcceptRecordsTheApproval
 - [x] Die Entscheidung steht als Note am Ticket, mit Name der Person
   proof: Accept schreibt 'cockpit: accepted …' Note unter der Identität der Person (register.tsx accepting) + approved-Eintrag '<lane> by <Person>' (TestAcceptedTicketPassesTheApprovalGate prüft 'script-approval by Jürgen Müller'); Antwort auf Frage: 'decision:' Note (tests/board.test.ts 6E52FW)
-- [ ] Offene Teil-Freigaben (Ja/Nein, Auswahl aus nummerierten Optionen) werden auf der Karte angeboten und kommen beim Worker an, ohne dass die Person in seinen Tab tippt
+- [x] Offene Teil-Freigaben (Ja/Nein, Auswahl aus nummerierten Optionen) werden auf der Karte angeboten und kommen beim Worker an, ohne dass die Person in seinen Tab tippt
+  proof: board.ts questionChoices, register.tsx readQuestion/toWorker; tests/board.test.ts 'answering an open question on the card (6E52FW)'
 - [x] Test: angenommener Ticket wird vom Gate der Folge-Lane nicht zurückgeschickt
   proof: core/move/approved_test.go TestAcceptedTicketPassesTheApprovalGate, TestForcedAcceptRecordsTheApproval
 - [x] Annehmen schreibt das Ticket-Feld 'approved: <lane> by <Person>'; das Gate der Folge-Lane prüft dieses Feld, jaira ändert keine Datei außerhalb .jaira/ (decision Alex 2026-12-01)
