@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:22:37Z
+updated-at: 2026-12-01T15:22:42Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:18:04Z
 question: ""
-outcome-what: "Parse keeps a bad inbox line as an unreadable message; refsync records one 'unreadable message' entry for it and the fetch goes on"
-outcome-why: "review send-back: one unparseable line on an inbox ref failed every fetch for good"
-outcome-resolves: "review blocker unparseable inbox line"
+outcome-what: "unreadable inbox ref (no messages file, or tip not a commit) is recorded once as an entry and the fetch goes on; message ticket handle cleaned in inbox.Line and the bundle row"
+outcome-why: "review send-back"
+outcome-resolves: "review blocker inbox ref without messages file; edge uncleaned handle"
 review-summary: "Full review (delta 98d1eff0f..a67f6a716 touches the inbox parser). Shipped: per-clone inbox (~/.jaira/repo/<clone>/inbox.json, locked read-modify-write, acked keys kept 30 days) filled by every jaira fetch: refsync compares each ticket ref with the commit any worktree last saw and records 'assigned' when someone else made me assignee or re-handed it, 'taken' when someone else took it from me; messages come from refs/jaira/inbox/<my slug>/<sender slug>, one JSON line per message, keyed by line hash. New commands: jaira inbox [--ack|--all] [--json, messages marked written_by human], jaira msg <person|id>, jaira handover (wip-commits tracked changes, pushes branch first, then writes assignee/branch/commit/message), jaira take, jaira pull/take check out the handed branch in a sibling worktree (branch name validated), jaira milestone assign, jaira people (active aliases). Tickets gain assigned-by and handover-* fields; show/TUI detail read 'ada -> grace'. TUI: banner, card marker, i-list with enter/x. This round: a line on an inbox ref that is not JSON no longer fails the fetch; it becomes one 'unreadable message' entry. 10 touched packages pass."
 round: 19
 back-from: review
