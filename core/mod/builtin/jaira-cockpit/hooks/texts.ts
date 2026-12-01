@@ -230,6 +230,7 @@ export const t = {
   decide: 'Decide',
   decidedOn: (id: string) => `${id}: decision noted on the ticket`,
   answer: 'Answer',
+  enterLeft: (where: string) => `${where}, at an approval dialog: answer it, then press Enter there`,
   yes: 'Yes',
   no: 'No',
   answeredTo: (id: string, worker: string) =>

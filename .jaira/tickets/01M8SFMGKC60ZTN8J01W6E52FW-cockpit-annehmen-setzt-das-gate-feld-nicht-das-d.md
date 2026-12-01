@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:42:35Z
+updated-at: 2026-12-01T20:44:50Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -30,13 +30,12 @@ claimed-at: 2026-12-01T19:02:34Z
 outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move beim Verlassen einer requires-human-exit-Lane geschrieben; Lane-Key requires-approval lässt nur freigegebene Tickets ein; Cockpit-Karte bietet Optionen einer offenen Frage als Buttons und tippt die Antwort in den Worker-Tab"
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
-review-summary: |-
-  core/move/move.go recordApproval writes approved on every exit from any requires-human-exit lane, so every ticket accepted from signoff into done gains an 'approved: signoff by …' line nobody reads; record it only when an installed lane declares requires-approval naming the lane left
-  core/move/move.go recordApproval checks RequiresBlockedReason on the source lane: a parking lane that is also a person's exit does not exist on any board; drop that half
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "register.tsx: the send-text/sleep/blocked/enter sequence was in givingBack and again in the new toWorker - folded into typeInto, used by both (Give back behaviour unchanged, its tests green); a dialog opening before the Enter now tells the answerer where to press Enter instead of 'not reached'. Left: toWorker reads the tab list and session records itself rather than sharing givingBack's lookup, which needs more (chooseWorker, spawn); move.go 'unknown' for an empty actor kept, a hand-built identity can be empty"
 ---
 
 # Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
@@ -84,3 +83,4 @@ back-count: 1
 - **2026-12-01 20:40 · Sascha** — known limit: Teil-Freigaben erscheinen nur für Tickets mit gesetztem 'question'-Feld in einer Personen-Lane; eine Frage, die ein Worker nur per SendMessage an den Teamlead stellt, steht nicht auf der Karte. Ein Agent mit --force schreibt approved unter der git-Identität der Person (wie human-exit heute).
 - **2026-12-01 20:41 · Sascha** — critique: (1) approved nur schreiben, wenn eine installierte Lane requires-approval: <verlassene Lane> deklariert — sonst bekommt jeder signoff->done-Ticket eine Zeile, die niemand liest (Churn in jeder Ticket-Datei, Scope). (2) Quell-Lane-Check RequiresBlockedReason in recordApproval ist spekulativ, entfernen. Für optimize vorgemerkt, nicht critique: toWorker (register.tsx) wiederholt die send-text/sleep/blocked/enter-Folge aus givingBack.
 - **2026-12-01 20:42 · Sascha** — critique-Runde 1 behoben: approved nur, wo eine Lane requires-approval auf die verlassene Lane zeigt (move.go approvalRead); Quell-Check RequiresBlockedReason entfernt.
+- **2026-12-01 20:42 · Sascha** — critique Runde 2: nichts mehr. Cockpit-Antwort nutzt bewusst den Explanation-Pane (gleiche Optionen-Darstellung wie explain:-Noten) statt des Threads-Panes (1M3X77), weil dieser Fragen der Session, nicht des Tickets hält.

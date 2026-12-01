@@ -1880,22 +1880,16 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
     // The keys go to the recorded pane, which need not be the tab above,
     // and a dialog can open in the second before the Enter: Herdr is asked
     // about that pane itself, before the text and again before the Enter.
-    if (await paneBlocked($, bin, record.pane, dir)) return atDialog(`pane ${record.pane}`)
-    // The pane may have gone since the tab list: only text that arrived
-    // counts as handed to the old worker.
-    const sent = await run($, [bin, 'pane', 'send-text', record.pane, backMessage(id, lane, to, reason)], dir)
-    if (sent?.exitCode === 0) {
-      await $.clock.sleep(1000)
-      // The text has arrived either way: Herdr App's hc send pressed Enter
-      // with it, plain Herdr holds it in the input under the dialog. So it
-      // is the old worker's, and only the Enter is left to the person.
-      if (await paneBlocked($, bin, record.pane, dir)) {
-        await handedTo('old', `${why}; a dialog opened before the Enter, none pressed`, `${tab?.label ?? `${id}/worker`} (pane ${record.pane}) at an approval dialog: answer it, then press Enter there if the decision still waits in its input`)
-        return say($, t.dialogBeforeEnter(id, record.pane))
-      }
-      await run($, [bin, 'pane', 'send-keys', record.pane, 'enter'], dir)
-      return handedTo('old', why, `${tab?.label ?? `${id}/worker`} (pane ${record.pane})`)
+    const typed = await typeInto($, bin, record.pane, backMessage(id, lane, to, reason), dir)
+    if (typed === 'dialog') return atDialog(`pane ${record.pane}`)
+    // The text has arrived either way: Herdr App's hc send pressed Enter
+    // with it, plain Herdr holds it in the input under the dialog. So it
+    // is the old worker's, and only the Enter is left to the person.
+    if (typed === 'dialogBeforeEnter') {
+      await handedTo('old', `${why}; a dialog opened before the Enter, none pressed`, `${tab?.label ?? `${id}/worker`} (pane ${record.pane}) at an approval dialog: answer it, then press Enter there if the decision still waits in its input`)
+      return say($, t.dialogBeforeEnter(id, record.pane))
     }
+    if (typed === 'typed') return handedTo('old', why, `${tab?.label ?? `${id}/worker`} (pane ${record.pane})`)
     why = `${why}, but its pane took no text`
   }
   if (working) return handedTo('none', `${why}; nothing recorded reaches its pane, tell it in tab ${tab?.label} - no second worker started`, `${tab?.label} at work, not reached: type the decision into its tab, start no other`)
@@ -1932,13 +1926,24 @@ async function toWorker($: EngineInterface, id: string, text: string, dir: strin
   const tab = carrierTab(tabsOf(tabs.stdout), id)
   const record = carrierOf(await readRecords($), id)
   if (tab === undefined || record === undefined || tab.agent_status === 'blocked') return ''
-  if (await paneBlocked($, bin, record.pane, dir)) return ''
-  const sent = await run($, [bin, 'pane', 'send-text', record.pane, text], dir)
-  if (sent?.exitCode !== 0) return ''
+  const typed = await typeInto($, bin, record.pane, text, dir)
+  const where = `${tab.label} (pane ${record.pane})`
+  return typed === 'typed' ? where : typed === 'dialogBeforeEnter' ? t.enterLeft(where) : ''
+}
+
+// Types text into a pane and presses Enter, the way Give back hands a
+// worker its round: never into a pane at an approval dialog, where the
+// Enter would answer it for the person unseen, and Herdr is asked again
+// after the text, since a dialog can open in the second before the Enter.
+// 'gone': the pane took no text - it may have gone since the tab list.
+async function typeInto($: EngineInterface, bin: string, pane: string, text: string, dir: string): Promise<'typed' | 'dialog' | 'dialogBeforeEnter' | 'gone'> {
+  if (await paneBlocked($, bin, pane, dir)) return 'dialog'
+  const sent = await run($, [bin, 'pane', 'send-text', pane, text], dir)
+  if (sent?.exitCode !== 0) return 'gone'
   await $.clock.sleep(1000)
-  if (await paneBlocked($, bin, record.pane, dir)) return ''
-  await run($, [bin, 'pane', 'send-keys', record.pane, 'enter'], dir)
-  return `${tab.label} (pane ${record.pane})`
+  if (await paneBlocked($, bin, pane, dir)) return 'dialogBeforeEnter'
+  await run($, [bin, 'pane', 'send-keys', pane, 'enter'], dir)
+  return 'typed'
 }
 
 // Herdr's own word on one pane, as spawn.sh reads it: blocked is its state
