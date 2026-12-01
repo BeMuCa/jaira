@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:40:26Z
+updated-at: 2026-12-01T20:40:30Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -33,7 +33,8 @@ claimed-at: 2026-12-01T19:02:34Z
 
 ## Definition of Done
 
-- [ ] Annehmen einer Freigabe-Lane im Cockpit setzt das Gate-Feld, das die Folge-Lane prüft, ohne Handarbeit in der Datei
+- [x] Annehmen einer Freigabe-Lane im Cockpit setzt das Gate-Feld, das die Folge-Lane prüft, ohne Handarbeit in der Datei
+  proof: Cockpit Accept läuft über 'jaira move --force' (register.tsx accepting); core/move/move.go recordApproval schreibt approved; test core/move/approved_test.go TestForcedAcceptRecordsTheApproval
 - [ ] Die Entscheidung steht als Note am Ticket, mit Name der Person
 - [ ] Offene Teil-Freigaben (Ja/Nein, Auswahl aus nummerierten Optionen) werden auf der Karte angeboten und kommen beim Worker an, ohne dass die Person in seinen Tab tippt
 - [x] Test: angenommener Ticket wird vom Gate der Folge-Lane nicht zurückgeschickt
