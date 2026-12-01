@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:07:02Z
+updated-at: 2026-12-01T21:07:06Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -97,3 +97,4 @@ hunt-verdict: "fail: 4 change findings (1 blocker: merge drops/resurrects approv
 - **2026-12-01 20:48 · Sascha** — bughunt: done at 88d56ec0e - 4 findings (4 change, 0 pre-existing) in 9 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/lane/lane.go core/lane/lane_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/approved_test.go core/move/move.go core/release/notes/6E52FW.md core/shipped/shipped.sha256 core/ticket/approved.go core/ticket/schema.go internal/cli/approved_test.go internal/cli/flow.go internal/cli/tickets.go
 - **2026-12-01 20:51 · Sascha** — decision (Alex 2026-12-01): Auf einem Video-Board musste die Person im Cockpit zweimal hintereinander verschieben (draft-approval -> voice-approval, dann voice-approval -> voice), obwohl beide Entscheidungen schon gefallen waren. Gehört in diesen Ticket (DoD 6): ein Klick über aufeinanderfolgende Freigabe-Lanes, je Lane ein approved-Feld, damit kein Gate etwas vermisst.
 - **2026-12-01 21:06 · Sascha** — bughunt Runde 1 behoben: (1) blocker merge: approved eigener 3-Wege-Merge core/merge/merge.go mergeApproved (mergeList ehrt einseitige Entfernung nicht — bewusst nicht geändert, Tags/Related bleiben Union); (2) managedField schließt approved für Templates; (3) answeringAtom trägt id+question, kein Lesen von explainingAtom beim Absenden; (4) toWorker unterscheidet to/held/none, held sagt dem Teamlead 'start no second worker'. DoD 8 (Kette von Freigabe-Lanes) umgesetzt: acceptVia, eine move je Lane.
+- **2026-12-01 21:07 · Sascha** — critique Runde 3 (nach bughunt + DoD 8): nichts. acceptVia folgt der Lane-Reihenfolge von 'jaira lanes --json' und kennt requires-option nicht; eine abgewählte Lane in der Kette wird von move mit step_not_chosen verweigert und stoppt den Klick dort — sicher, daher gelassen.
