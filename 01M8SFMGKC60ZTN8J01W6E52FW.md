@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:25:02Z
+updated-at: 2026-12-01T21:25:11Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -30,7 +30,7 @@ claimed-at: 2026-12-01T19:02:34Z
 outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move beim Verlassen einer requires-human-exit-Lane geschrieben; Lane-Key requires-approval lässt nur freigegebene Tickets ein; Cockpit-Karte bietet Optionen einer offenen Frage als Buttons und tippt die Antwort in den Worker-Tab"
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
-review-summary: "A new ticket field 'approved' ('<lane> by <person>') is written by 'jaira move' itself when a ticket leaves a requires-human-exit lane forward and some lane names that lane in its new 'requires-approval:' key; a move back to or before the approved lane takes it off. The gate of a lane with requires-approval refuses entry (needs_approval) without that entry, except on the very exit from the approving lane. 'jaira set approved=' and templates cannot write it; merge keeps one approval per lane and honours a one-sided removal; show --json, --for-lane and lanes --json expose it. Cockpit: Accept walks through consecutive approval lanes (acceptVia), one forced move each so each records its approval, and reports a press that stops partway; a waiting ticket with an open question gets an Answer button whose numbered options (or Yes/No) are picked on the card, noted as decision:, the question cleared and the answer typed into the worker's pane (typeInto, shared with Give back). Full review, no earlier review mark."
+review-summary: "none (stop-after-fix round: critique and optimize in one pass over 9084652de; partly() splits stopped() so the three exits share it, nothing left over)"
 round: 5
 back-from: review
 back-by: lane
