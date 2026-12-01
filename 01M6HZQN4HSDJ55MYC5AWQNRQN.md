@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:24:59Z
+updated-at: 2026-12-01T15:25:02Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:24:56Z
@@ -366,3 +366,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 15:19 · Berk** — worker w-wqnrqn correction: the board counts this as review's 2nd send-back (round 1 was an accept with a fix-now), within variant-b's limit, so the fix round runs; question to main withdrawn. Any further review send-back is noted and the ticket goes to signoff.
 - **2026-12-01 15:22 · Berk** — No TUI test for the message handle edge: the TUI inbox row already loses the ESC before it reaches the screen (raw render has no \x1b[2J), so a TUI test passed before the fix too. The regression test is core/inbox TestAMessageAboutATicketWithAnEscapeShowsNoEscape. The tui/inbox.go wrap is the bundle branch of openInboxRow (tickets, not messages) and is not separately tested. Ticket default-case Line() still prints ticket.Handle unclean for assigned rows; out of this ticket's scope.
 - **2026-12-01 15:23 · Berk** — worker w-wqnrqn: f33fd38ab verified by me: gofmt clean, vet clean, go test core/inbox core/refsync internal/tui EXIT=0. Small fix in messageEntries (no lock, no parser), so stop-after-fix=true: lean critique+optimize, testing of the change only, review of the delta.
+- **2026-12-01 15:25 · Berk** — critique (delta a67f6a716..HEAD, f33fd38ab): approach right - one unreadable inbox ref becomes one entry keyed by its tip, known tip kept, fetch goes on; Clean on the message's handle in rows.go:86 and tui/inbox.go:117. Non-blocking, not sent back (no wrong result/data loss): refsync.go:1253 From uses the raw slug, :1277 uses y.name(from); entry text names only the no-messages-file cause. Left alone: rows.go:99 and cli/inbox.go:176 print ticket.Handle(e.ID) uncleaned, but those ids come from ticket ref names, which git refuses to carry control characters in.
