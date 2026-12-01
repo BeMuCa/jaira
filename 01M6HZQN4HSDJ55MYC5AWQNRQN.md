@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:18:56Z
+updated-at: 2026-12-01T04:18:59Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:17:48Z
@@ -348,3 +348,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 02:04 · Berk** — testing: note: edge: pull and take with a refused handover-branch exit 0 after reporting nothing was checked out; same exit as the existing no-worktree-made path, so kept as is; ran: scratch ref with handover-branch --upload-pack=touch PWNED, assignee bea, pull as bea
 - **2026-12-01 04:18 · Berk** — review: done at c439f94b8
 - **2026-12-01 04:18 · Berk** — review: fix-now: internal/cli/inbox.go:59-66 'jaira inbox --all' acks entries it never loaded - a fetch in another worktree that records between the Load and inbox.AckAll gets its entry acked unseen (DoD 19) and the count is short; ack the loaded keys with inbox.Ack(dir, keys...) and drop AckAll, test it. Verdict stays accept; other notes in review-gaps go to the person.
+- **2026-12-01 04:18 · Berk** — worker w-wqnrqn: review accepted at c439f94b8 with one fix-now (inbox --all acks unloaded entries); set stop-after-fix=true for a lean round (fix < 50 lines, no lock, no parser). The other review notes (pruned-ack message in a never-fetched worktree, wip commit left after a failed handover push, --ack <id> acks messages, @{-1} passes CheckBranch) stay notes for the person.
