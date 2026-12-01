@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:36:26Z
+updated-at: 2026-12-01T15:36:29Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:34:50Z
@@ -30,7 +30,13 @@ round: 19
 back-from: review
 back-by: lane
 back-count: 2
-review-gaps: "none removed. Considered: refsync.go:1245 Rev re-resolves the sha refRead already resolved - kept, since returning it would change the gitref API for a cold path; the sha256(err) fallback at :1248 is reachable when refSHA fails with something other than ErrNoRef - kept; Clean on group ids at tui/inbox.go:117 is defensive (ids from ref names) and cheap - kept. No dead code, no duplication: the entry follows the unreadable-message entry at :1277"
+review-gaps: |-
+  note: edge: core/refsync/refsync.go:1253 an unreadable-ref entry uses the raw ref slug (ada-1a2b3c4d) as From and always says '(no messages file)', also for a tip that is not a commit. Use y.name(from) as the unreadable-line entry at :1264 does, and say 'unreadable inbox ref' only
+  note: edge: core/inbox/send.go:62 once the pair ref sender->recipient is unreadable, every jaira msg from that sender to that recipient fails, because ReadInbox returns an error other than ErrNoRef and nothing repairs the ref. Only whoever pushed the broken ref is affected
+  note: edge: internal/cli/milestones.go milestone assign stops at the first failing Mutate and leaves the earlier tickets assigned, and the error names none of them (already in the notes from 26.11). A rerun is safe
+  note: edge: internal/cli/handover.go a handover whose push fails leaves its wip commit on the local branch (noted in an earlier round)
+  note: limit: a message's sender (Mail.From) and a ticket's assigned-by are what the writer put there; with git as the only transport, anyone with push access can write any ref, so neither is authenticated
+  note: limit: message tips are kept per worktree (refs-seen), so a worktree that never fetched re-reads a whole inbox ref. Only an ack older than 30 days that has been pruned lets such a message show again
 hunt-verdict: "pass: stop-after-fix, no hunt in round 19"
 test-verdict: "pass: suite green (RC=0) for core/inbox core/refsync internal/tui internal/cli with -p 2 and the three hangers skipped; both delta tests pass verbosely; the 66 test names cited in DoD proofs resolve to definitions; binary built from f33fd38ab on a scratch board: normal case (ESC and tab stripped in text, about HK9C6B clean, JSON verbatim with written_by human), failure case (ref with blob tip and ref with commit lacking messages: fetch RC=0, valid messages still arrive, one entry per ref, no duplicate on second fetch), two parallel msg writers both landed on the remote; left for the person: DoD 20 seen by a person"
 review-verdict: "send-back: an inbox ref without a 'messages' file still fails every jaira fetch/inbox/TUI fetch for that person for good, so assignments stop showing (DoD 2/4); reproduced. Unreadable lines are fixed; the rest of DoD 1-19 and 21 is met; 10 touched packages pass"
