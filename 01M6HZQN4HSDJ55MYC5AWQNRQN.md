@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:46:51Z
+updated-at: 2026-12-01T04:46:54Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:45:51Z
@@ -38,14 +38,14 @@ review-gaps: |-
   note: limit: messages are readable by anyone with the repository (documented in msg --help and the release note).
 hunt-verdict: "pass: stop-after-fix, no hunt in round 17 (delta c439f94b8..98d1eff0f touches no locking or parser: Ack goes through update under inbox.lock, unchanged; the only change is which keys inbox --all passes to it)"
 test-verdict: "pass: go build ./... RC=0; go test ./core/inbox ./internal/cli ./core/release -count=1 -p 2 with the three skips RC=0, all ok; the named DoD proof tests in core/refsync, internal/tui, core/gitref, core/ticket run and pass; every DoD proof name exists in the tree; DoD 1-19 and 21 verified; DoD 20 'seen by a person' left open for the person; scratch HOME board: inbox --all RC=0 empty, --all with --ack RC=2, bad --ack RC=5, two parallel inbox --all both RC=0"
-review-verdict: "accept: DoD 1-19 and 21 are met by the code and their tests; both earlier blockers are closed; no blocker found. One fix-now edge (inbox --all acks entries it never loaded). DoD 20 is the person's to tick"
-review-round: 15
+review-verdict: "send-back: one unparseable line on a person's inbox ref fails their jaira fetch, jaira inbox and the TUI fetch for good, so assignments stop showing (DoD 2/4). Reproduced; the rest of DoD 1-19 and 21 is met and 9 touched packages pass"
+review-round: 17
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/inbox.go:59-66 - 'jaira inbox --all' loads the inbox to count it, then inbox.AckAll acks whatever the file holds at write time: an entry that a fetch in another worktree records in between is acked without ever being shown (DoD 19), and the reported count is short; ack exactly the loaded keys with inbox.Ack(dir, keys...) and drop AckAll (its only caller)
-  note: edge: core/refsync/refsync.go messageEntries compares inbox refs against this worktree's refs-seen (known), not the shared inbox Seen: in a worktree that has never fetched, every line on every inbox ref counts as new, so a message whose ack was pruned after 30 days shows again there (TestAnAckedMessageDoesNotComeBackAfterPrune covers one worktree only); keeping the inbox tips in the shared Seen closes it - shown twice, never lost
-  note: edge: internal/cli/handover.go:67-88 - gitref.Usable only checks that a remote is configured, so with an unreachable remote the wip commit is made and stays on the branch when the push then fails (reproduced: exit 1, ticket unchanged, 'wip(BF5BRS): hand over to grace' left on feat/x); the error does not say a wip commit was made - say so, or reset it soft on a failed push
-  note: limit: 'jaira inbox --ack <id>' acks a ticket's messages too, while opening the ticket in the TUI does not; documented in the inbox help
-  note: limit: CheckBranch passes '@{-1}', '+x' and 'refs/heads/x' (check-ref-format accepts them); fetch or worktree add then fail and create nothing (bughunt 01:58)
+  blocker: core/refsync/refsync.go messageEntries returns inbox.Parse errors, so one unparseable line on any refs/jaira/inbox/<me>/<sender> ref fails Incoming, and with it every jaira fetch, jaira inbox and the TUI fetch for that person, for good: the line is append-only and Send never rewrites it. Ticket assignments are then never recorded either (DoD 2/4). Reproduced: pushed a commit adding 'not json' to grace's inbox from ada; grace's fetch and inbox exit 1 with 'inbox: message line 2: invalid character', and a ticket assigned to grace afterwards is not shown. Ticket refs that do not parse are already skipped (refsync.go Incoming 'not worth failing a fetch over'). Fix: skip the bad line (or record one 'unreadable message from <sender>' entry), keep the fetch going, and test it in core/refsync.
+  note: edge: internal/cli/msg.go:43 tries the person argument as a ticket id first, and Store.resolve matches id suffixes, so 'jaira msg ada hi' goes to the assignee of a ticket whose id ends in ADA (about 1 in 32768 per ticket for a 3-letter name); the output names the ticket, so it is visible. Fix: prefer a known person, or require a full 6-char handle.
+  note: edge: inbox.json sits in ~/.jaira/repo/<key of the clone path>, so a clone deleted and re-cloned at the same path shows the old clone's entries (seen in review with a scratch repo); a fetch whose Seen names no ref the clone has could reset it.
+  note: edge: earlier review notes still stand: in a worktree that has never fetched, a message whose ack was pruned after 30 days can come back; a failed handover push leaves the wip commit; --ack <id> also acks messages about that ticket; @{-1} passes CheckBranch.
+  note: limit: messages are readable by anyone with the repository (documented in msg --help and the release note).
 review-check: |-
   1. cd /home/berkc/code/X_General/jaira-WQNRQN-inbox && go build -o /tmp/jaira ./cmd/jaira
   2. mkdir /tmp/wq && cd /tmp/wq && git init -q --bare remote.git && git clone -q remote.git a && git clone -q remote.git b. In a: git config user.name ada, commit one file, git push origin HEAD:master. In b: git config user.name grace.
