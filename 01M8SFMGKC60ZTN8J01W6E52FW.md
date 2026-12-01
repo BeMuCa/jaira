@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:25:43Z
+updated-at: 2026-12-01T21:25:47Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -130,3 +130,4 @@ stop-after-fix: "true"
 - **2026-12-01 21:22 · Sascha** — review: done at b5752e3e7
 - **2026-12-01 21:23 · Sascha** — stop-after-fix=true gesetzt: fix-now aus review ist <50 Zeilen in register.tsx accepting(), kein Lock/Parser.
 - **2026-12-01 21:24 · Sascha** — fix-now aus review geschlossen: accepting() meldet Teil-Accept auch bei movedBefore und fehlgeschlagenem letzten move (partly()); heldInSignoff läuft bei einer Kette vor dem ersten move, so bleibt 'nothing was moved' wahr. Test: 'a final move that fails after the approval lanes still says where the ticket got to'.
+- **2026-12-01 21:25 · Sascha** — waiting: review Runde 2 (neuer frischer Agent, Herdr-Tab) since 22:25
