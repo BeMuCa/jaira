@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:29:15Z
+updated-at: 2026-12-01T21:29:42Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -138,3 +138,4 @@ stop-after-fix: "true"
 - **2026-12-01 21:24 · Sascha** — fix-now aus review geschlossen: accepting() meldet Teil-Accept auch bei movedBefore und fehlgeschlagenem letzten move (partly()); heldInSignoff läuft bei einer Kette vor dem ersten move, so bleibt 'nothing was moved' wahr. Test: 'a final move that fails after the approval lanes still says where the ticket got to'.
 - **2026-12-01 21:25 · Sascha** — waiting: review Runde 2 (neuer frischer Agent, Herdr-Tab) since 22:25
 - **2026-12-01 21:29 · Sascha** — review: done at 9084652de
+- **2026-12-01 21:29 · Sascha** — report: approved-Feld via jaira move + requires-approval-Gate (merge 3-Wege, set/Template gesperrt); Cockpit: Answer-Button für offene Fragen mit Optionen/Ja-Nein, Antwort in Worker-Tab; Accept-Kette durch Freigabe-Lanes, eine move je Lane | signoff, context 333k of 1000k, cache warm 60 min | offen: DoD 7 (seen by a person, review-check Schritte 3-6), 2 edges aus review (heldInSignoff vor Dry-Runs bei Kette mit pr-when signoff; movedBefore-Notetext), Video-Board braucht requires-approval an den Folge-Lanes (Release-Note)
