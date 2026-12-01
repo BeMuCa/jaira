@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:55:10Z
+updated-at: 2026-12-01T00:55:13Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:55:10Z
@@ -25,7 +25,7 @@ question: ""
 outcome-what: "a new handover note at the same commit is news (refsync assignmentEntries compares HandoverMessage too); a plain assignment carries no old note; inbox Clean drops Unicode format characters (Cf)"
 outcome-why: "testing send-back: blockers A and B and the Cf edge"
 outcome-resolves: "testing blockers A and B, hunt edge Cf"
-review-summary: none
+review-summary: "core/refsync/refsync.go:1197 fixes testing blocker B only when the receiver fetched between the handover and the reassignment: the old note is read at prevSHA (the last state this clone saw), so handover to carol with --message then jaira set assignee=grace, with grace not fetching in between, still records assigned by ada (note: FOR CAROL) - reproduced with a scratch test via go test -overlay (twoSides; handOver to carol; assign grace; one Incoming). Fix at the write instead: in core/ticket/store.go:1608 (Store.Mutate, where assigned-by is stamped on an assignee change) remove handover-message when the assignee changed and fn left the note untouched (handover sets both in one Mutate, so it keeps its note), and do the same in the take path core/refsync/refsync.go:1893; the refsync handover gate can then show now.HandoverMessage whenever the note changed. Add the skipped-fetch case to core/refsync/inbox_test.go next to TestAPlainAssignmentDoesNotCarryAnOldHandoverNote. Blocker A (second note at same commit) and the Cf edge in core/inbox/inbox.go Clean are addressed and stand."
 round: 12
 back-from: testing
 back-by: lane
