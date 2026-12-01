@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:37:15Z
+updated-at: 2026-12-01T01:37:18Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:37:15Z
@@ -25,7 +25,7 @@ question: ""
 outcome-what: "assignmentEntries always carries now.HandoverMessage; handover (commit or note changed) only decides whether an entry fires; test TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote added"
 outcome-why: "optimize send-back"
 outcome-resolves: "optimize finding of 01:08"
-review-summary: "critique (delta 407e0eb1e..c96f89213): dropping the 'if handover' guard in refsync assignmentEntries is the right shape; Store.Mutate/take now strip a stale note at the write, so the entry can carry now.HandoverMessage directly, and the new test TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote covers optimize's probe. go test ./core/refsync ok. No blocker. Cosmetic for optimize: comment at core/refsync/refsync.go:1195 ends in a dangling 'Only' before 'The note is...' (the edit replaced the second half of a sentence). Accepted limit (unchanged): a writer that bypasses Mutate (hand edit, older binary) could still carry an old note into the entry."
+review-summary: "Full review at cb4b8b7b2 (45 commits, ~2400 non-test lines). Ships a per-clone inbox (core/inbox, inbox.json in the repo state dir, locked read-modify-write, acked keys kept 30 days, a shared Seen map of ticket-ref commits as the classification baseline). refsync.Incoming now reads each ticket ref against what the clone last saw and records 'assigned' (assignee became me, or a new handover commit/note, by someone not me) and 'taken' entries, plus messages from per-pair refs refs/jaira/inbox/<to-slug>/<from-slug> (append-only JSON lines, CAS push with 4 retries). Store.Mutate/Create/Pull stamp assigned-by and drop a stale handover-message; show and the TUI detail print 'from -> to'. New commands: inbox [--ack|--all] (rows grouped per fetch+sender+milestone/epic, --json marks human text), msg, handover (commits tracked changes as wip, pushes the branch before writing, records branch/commit/--message), take, milestone assign, people 'active'; pull/take check the handed branch out in a worktree beside the clone. TUI: banner above the lanes, card mark, i-list, ack by x/enter/opening the detail. Build, vet and go test of core/inbox refsync gitref gitrepo ticket people, internal/cli, internal/tui all ok."
 round: 14
 back-from: optimize
 back-by: lane
