@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:17:19Z
+updated-at: 2026-12-01T00:17:22Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:17:19Z
@@ -25,7 +25,9 @@ question: ""
 outcome-what: "Inbox is one ref per sender to recipient pair (refs/jaira/inbox/<to>/<from>); handover --message stores a collapsed handover-message on the ticket and the receiver's assigned entry carries it as text."
 outcome-why: "Two senders to one recipient no longer contend on one ref; a handover can say what the receiver must do first, and a handover without a message clears the old one."
 outcome-resolves: "P14 and P15 of the plan; DoD 13 and 21 ticked with tests; DoD 20 (real-terminal check) still open for a person."
-review-summary: "core/inbox/inbox.go:155 NoteSeen's new nil-guard (ack-only inbox stays unfetched) has no test of its own; add one in core/inbox/inbox_test.go: Ack, NoteSeen, Load -> Seen nil | core/refsync/refsync.go:1312-1320 shape is right (Seen==nil is the one 'has fetched' marker, second inbox.Exists gone); no blocker; earlier findings 2 and 3 (silent .corrupt move, .corrupt overwrite) still open for the person per optimize note 14:31"
+review-summary: |-
+  internal/cli/inbox.go:185-198: the handover note (person-written text, release note tells senders to write "what they must do first") goes out in tickets[].text of an assigned row without the written_by=human / messageNote marker that DoD 15 requires for human text; an agent reading inbox --json gets an unmarked instruction-shaped string. Mark it: set written_by and note on any row whose entries carry Text (not only kind message), and only emit "text" in the ticket map when non-empty; add the assertion to TestHandoverGivesTheReceiverTheBranchAndTheCommit or a sibling.
+  internal/cli/inbox.go:163-167 + core/inbox/rows.go:89-90: a grouped row (several handovers of one milestone/epic in one fetch) prints only the group line and handle+title per ticket, so a handover --message vanishes from text output and the TUI i-list; append the same "(note: ...)" per entry in the group listing (one helper beside inbox.Line, used by both).
 round: 10
 back-from: testing
 back-by: lane
