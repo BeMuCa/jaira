@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:47:30Z
+updated-at: 2026-12-01T04:47:32Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:45:51Z
@@ -354,3 +354,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 04:33 · Berk** — critique+optimize (one pass, stop-after-fix; delta c439f94b8..98d1eff0f, 43+/11-): prior critique finding (release-note line 2) answered by 98d1eff0f, line gone, line 1 still covers --all; no AckAll left anywhere. Optimize: ackLoaded is the only new code; its 4-line key loop mirrors internal/tui/inbox.go:137 ackInboxRow (pre-existing) - too small to warrant an exported inbox.Keys helper, left. go vet + go test ./core/inbox ./internal/cli green.
 - **2026-12-01 04:46 · Berk** — review: done at 98d1eff0f
 - **2026-12-01 04:47 · Berk** — review: blocker: core/refsync/refsync.go messageEntries fails the whole Incoming on an inbox.Parse error. One line that does not parse on any refs/jaira/inbox/<me>/<sender> ref (any teammate with push access can add one, and nothing ever removes it) makes jaira fetch, jaira inbox and the TUI fetch fail for good, and new assignments stop being recorded (DoD 2/4). Reproduced on a local remote. Skip the bad line, or record one 'unreadable message from <sender>' entry, keep fetching, and add a core/refsync test. Ticket refs that do not parse are already skipped this way in Incoming. The other review-gaps lines are plain notes for the person (the fix-now round has already happened).
+- **2026-12-01 04:47 · Berk** — worker w-wqnrqn: review sent back with a blocker (one unparseable line on an inbox ref fails every fetch of that person). The fix touches the inbox line parser, so stop-after-fix is cleared: the next round is a full one. Fix: a line that does not parse becomes one 'unreadable message from <sender>' entry keyed by the line's hash, the fetch goes on.
