@@ -233,15 +233,18 @@ export const t = {
   enterLeft: (where: string) => `${where}, at an approval dialog: answer it, then press Enter there`,
   yes: 'Yes',
   no: 'No',
-  answeredTo: (id: string, worker: string) =>
-    worker !== '' ? `${id}: answer noted and typed into ${worker}` : `${id}: answer noted on the ticket - no running worker reached`,
+  answeredTo: (id: string, r: { to: string } | { held: string } | { none: string }) =>
+    'to' in r ? `${id}: answer noted and typed into ${r.to}` : 'held' in r ? `${id}: answer noted on the ticket - its worker was not reached: ${r.held}` : `${id}: answer noted on the ticket - no worker runs`,
   // The line into this session, the teamlead's, once a person answered a
   // ticket's open question: whether its worker already has it, so the
-  // teamlead neither forwards it a second time nor leaves it lying.
-  answerFor: (id: string, text: string, worker: string) =>
-    worker !== ''
-      ? `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared, typed into ${worker}; forward nothing`
-      : `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared; no running worker reached - carry it on`,
+  // teamlead neither forwards it a second time, nor starts a second worker
+  // beside one that only could not be typed into, nor leaves it lying.
+  answerFor: (id: string, text: string, r: { to: string } | { held: string } | { none: string }) =>
+    'to' in r
+      ? `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared, typed into ${r.to}; forward nothing`
+      : 'held' in r
+        ? `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared; its worker still runs but was not reached (${r.held}) - start no second worker, tell it there`
+        : `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared; no worker runs - carry it on`,
   actionGiveBack: '[give back]',
   actionAccept: '[accept]',
   decisionFor: (id: string, text: string) =>

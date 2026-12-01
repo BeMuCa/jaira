@@ -62,7 +62,7 @@ declare module 'claude-code' {
       // The explanation the explanation pane shows, with its ticket, and
       // the ticket the own-answer pane asks about.
       explaining: { id: string; text: string; decided?: string; question?: true } | null
-      answering: string | null
+      answering: { id: string; question?: true } | null
       // The Acceptance pane's head and history, read when it was opened:
       // these mirror hooks/board.ts Story, with what git and the forge add.
       story: {

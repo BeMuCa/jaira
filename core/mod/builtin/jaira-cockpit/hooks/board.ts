@@ -29,6 +29,12 @@ export type Waiting = {
   // done) or not (script-approval -> build, human -> review: M5JSE9) - one
   // step, so a press never skips a lane; null where jaira named none.
   acceptTo: string | null
+  // The approval lanes Accept passes through on its way to acceptTo, in
+  // order (6E52FW): where the next lane is one a person alone lets out of
+  // too (draft-approval -> voice-approval -> voice), one press approves them
+  // all, a move each, so every one gets its own approved entry and no gate
+  // is skipped. Empty where the next lane is no such lane.
+  acceptVia: string[]
   // Whether acceptTo is the board's terminal lane: only there does Accept
   // end the work - a pull request, the signoff hold - and does a question
   // stop being what the ticket waits for.
@@ -174,7 +180,15 @@ export function snapshotOf(
     const assignee = (t.assignee ?? '').trim()
     const isMine = me === undefined || assignee === '' || mine.has(assignee.toLowerCase())
     if (isMine) counts.person++
-    const next = t.next_lane === undefined ? undefined : byId.get(t.next_lane)
+    // Through every approval lane in a row, to the first lane after them.
+    const via: string[] = []
+    let next = t.next_lane === undefined ? undefined : byId.get(t.next_lane)
+    while (next !== undefined && next.human_exit === true && next.terminal !== true && !via.includes(next.id)) {
+      const after = lanes[lanes.indexOf(next) + 1]
+      if (after === undefined) break
+      via.push(next.id)
+      next = after
+    }
     const into = isMine ? waiting : theirs
     const verdict = oneLine(t.review?.verdict)
     into.push({
@@ -188,6 +202,7 @@ export function snapshotOf(
       ...(typeof t.dod_complete === 'boolean' ? { dodComplete: t.dod_complete } : {}),
       ...(t.dod_items !== undefined && t.dod_items.length > 0 ? { dodOpen: dodOpenOf(t.dod_items) } : {}),
       acceptTo: next?.id ?? null,
+      acceptVia: via,
       acceptEnds: next?.terminal === true,
       backTo: backLaneOf(lanes, t.status),
       assignee,

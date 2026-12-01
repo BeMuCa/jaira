@@ -130,6 +130,10 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 
 	for _, key := range unionKeys(bd, od, td) {
 		switch {
+		case key == ticket.FieldApproved:
+			if err := mergeApproved(bd, od, td); err != nil {
+				return nil, err
+			}
 		case listFields[key]:
 			if err := mergeList(key, bd, od, td, res); err != nil {
 				return nil, err
@@ -330,6 +334,32 @@ func mergeList(key string, bd, od, td *ticket.Doc, res *Result) error {
 		res.Notes = append(res.Notes, fmt.Sprintf("%s: unioned, adding %s", key, strings.Join(added, ", ")))
 	}
 	return od.SetList(key, out)
+}
+
+// mergeApproved merges the approvals a requires-approval gate reads. Unlike
+// mergeList it honours a removal made on one side alone: a send-back takes
+// an approval off, and the union would bring it back on the next merge,
+// letting a ticket into a lane whose approval was withdrawn. An entry
+// either side added stays, so a person's approval made on the other side is
+// never lost. Merged as a scalar, one side's list would win whole.
+func mergeApproved(bd, od, td *ticket.Doc) error {
+	o, _ := od.List(ticket.FieldApproved)
+	t, _ := td.List(ticket.FieldApproved)
+	b, _ := bd.List(ticket.FieldApproved)
+	out := []string{}
+	for _, v := range append(append([]string{}, o...), t...) {
+		if contains(out, v) || contains(b, v) && (!contains(o, v) || !contains(t, v)) {
+			continue
+		}
+		out = append(out, v)
+	}
+	if equal(out, o) {
+		return nil
+	}
+	if len(out) == 0 {
+		return od.Remove(ticket.FieldApproved)
+	}
+	return od.SetList(ticket.FieldApproved, out)
 }
 
 // mergeStatus resolves a lane collision by progress rather than by recency.

@@ -716,6 +716,23 @@ async function accept($: EngineInterface, w: Waiting, after?: (dir: string) => P
 }
 
 async function accepting($: EngineInterface, w: Waiting, to: string, dir: string, after?: (dir: string) => Promise<void>, onRefused?: Refused): Promise<boolean> {
+  // The approval lanes on the way first, one move each, so each records its
+  // own approval: a gate refusing one of them stops the press there, and
+  // the ticket waits in that lane for the person, its earlier approvals kept.
+  for (const via of w.acceptVia ?? []) {
+    const step = await run($, ['jaira', 'move', w.id, '--to', via, '--dry-run', '--json'], dir, 30_000)
+    const stop = step === undefined ? 'jaira did not run' : step.exitCode === 0 ? undefined : otherRefusal(step.stderr || step.stdout)
+    if (stop !== undefined) {
+      await (onRefused !== undefined ? onRefused(stop) : fail($, `${t.accept} ${w.id}`, stop))
+      return false
+    }
+    const moved = await jaira($, dir, ['move', w.id, '--to', via, '--force'])
+    if (!moved.ok) {
+      await fail($, `${t.accept} ${w.id}`, moved.why)
+      await refreshBoard($)
+      return false
+    }
+  }
   const dry = await run($, ['jaira', 'move', w.id, '--to', to, '--dry-run', '--json'], dir, 30_000)
   const refused = dry === undefined ? 'jaira did not run' : dry.exitCode === 0 ? undefined : otherRefusal(dry.stderr || dry.stdout)
   if (refused !== undefined) {
@@ -1352,9 +1369,12 @@ async function readQuestion($: EngineInterface, id: string, question: string): P
 // An own answer is typed in a pane of its own, opened with focus, as Give
 // back asks: a field drawn into the open explanation pane after the pick is
 // not sure to get the keyboard.
-async function askOwnAnswer($: EngineInterface, id: string): Promise<void> {
+// question: the answer is to the ticket's open question - taken here, when
+// the pane opens, since another pane opened while typing replaces what the
+// explanation pane showed.
+async function askOwnAnswer($: EngineInterface, id: string, question: boolean): Promise<void> {
   await $.ui.close({ id: EXPLANATION })
-  await update($, answeringAtom, () => id)
+  await update($, answeringAtom, () => (question ? { id, question: true as const } : { id }))
   const opened = await $.ui.open({ id: ANSWER, title: t.answerOn(id), focus: true, closeOnEscape: true })
   if (!opened.isPlaced) await fail($, `${t.decide} ${id}`, t.noRoom)
 }
@@ -1914,21 +1934,29 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
 }
 
 // Types text into the tab of the worker that carries a ticket, when one
-// runs and waits at no dialog: the label of the tab it reached, or '' when
-// none was reached - no Herdr, no recorded worker, its tab gone, a dialog
-// open. Never starts a worker and never presses Enter into a dialog, as
-// Give back does not.
-async function toWorker($: EngineInterface, id: string, text: string, dir: string): Promise<string> {
+// runs and waits at no dialog. to: the tab it reached; held: a worker runs
+// but was not reached - a dialog, no recorded pane, an unreadable tab list -
+// so no second one may start beside it; none: no worker runs. Never starts
+// a worker and never presses Enter into a dialog, as Give back does not.
+type Reached = { to: string } | { held: string } | { none: string }
+async function toWorker($: EngineInterface, id: string, text: string, dir: string): Promise<Reached> {
   const bin = await herdr($)
-  if (bin === undefined) return ''
+  if (bin === undefined) return { none: 'no Herdr in this session' }
   const tabs = await run($, [bin, 'tab', 'list'], dir)
-  if (tabs?.exitCode !== 0) return ''
+  // A tab list Herdr did not give says nothing about the worker: it may
+  // still run, so nobody is told to start one.
+  if (tabs?.exitCode !== 0) return { held: 'the tab list could not be read' }
   const tab = carrierTab(tabsOf(tabs.stdout), id)
+  if (tab === undefined) return { none: 'no worker tab' }
+  if (tab.agent_status === 'blocked') return { held: `${tab.label} waits at an approval dialog` }
   const record = carrierOf(await readRecords($), id)
-  if (tab === undefined || record === undefined || tab.agent_status === 'blocked') return ''
-  const typed = await typeInto($, bin, record.pane, text, dir)
+  if (record === undefined) return { held: `${tab.label} runs, but no pane is recorded for it` }
   const where = `${tab.label} (pane ${record.pane})`
-  return typed === 'typed' ? where : typed === 'dialogBeforeEnter' ? t.enterLeft(where) : ''
+  const typed = await typeInto($, bin, record.pane, text, dir)
+  return typed === 'typed' ? { to: where }
+    : typed === 'dialogBeforeEnter' ? { held: t.enterLeft(where) }
+    : typed === 'dialog' ? { held: `${where} waits at an approval dialog` }
+    : { held: `${where} took no text` }
 }
 
 // Types text into a pane and presses Enter, the way Give back hands a
@@ -2849,14 +2877,15 @@ export const register: Register = (on, options) => {
           : <Box key={`part-${i}`} marginTop={i > 0 && x.parts[i - 1]?.kind !== 'status' ? 1 : 0} marginBottom={x.parts[i + 1]?.kind === 'option' ? 1 : 0}><Text wrap="wrap">{p.text}</Text></Box>)}
         {/* Answered already, on the ticket: the choice is read, not offered again. */}
         {open
-          ? <Box marginTop={1}><Button key={`pick-${id}-own`} plain hotkey={ownDigit} {...(x.options.length === 0 ? { autoFocus: true as const } : {})} label={t.ownAnswer} onPress={() => void askOwnAnswer($, id)} /></Box>
+          ? <Box marginTop={1}><Button key={`pick-${id}-own`} plain hotkey={ownDigit} {...(x.options.length === 0 ? { autoFocus: true as const } : {})} label={t.ownAnswer} onPress={() => void askOwnAnswer($, id, explaining.question === true)} /></Box>
           : <Box marginTop={1}><Text wrap="wrap"><Text bold>{t.decidedAs}</Text> {decided}</Text></Box>}
       </Box>
     )
   })
 
   on('ui.render', { component: 'Pane', requestId: ANSWER }, async ($, e) => {
-    const id = await read($, answeringAtom)
+    const answering = await read($, answeringAtom)
+    const id = answering?.id ?? null
     const table = $.ui.resolve(e)
     const { Box, Text } = table
     const Input = 'Input' in table ? table.Input : undefined
@@ -2877,7 +2906,7 @@ export const register: Register = (on, options) => {
             // An own answer asks for something the options did not offer:
             // it goes back, with the answer as the reason - unless it answers
             // the ticket's open question, which goes to its worker instead.
-            void read($, explainingAtom).then(x => x?.id === id && x.question === true
+            void (answering?.question === true
               ? decide($, id, answer.trim(), undefined, share, true)
               : decide($, id, answer.trim(), 'giveBack', share))
           }}

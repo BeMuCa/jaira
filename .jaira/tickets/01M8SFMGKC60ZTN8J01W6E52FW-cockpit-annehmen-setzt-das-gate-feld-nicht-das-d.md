@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:44:50Z
+updated-at: 2026-12-01T21:06:48Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -31,11 +31,13 @@ outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "register.tsx: the send-text/sleep/blocked/enter sequence was in givingBack and again in the new toWorker - folded into typeInto, used by both (Give back behaviour unchanged, its tests green); a dialog opening before the Enter now tells the answerer where to press Enter instead of 'not reached'. Left: toWorker reads the tab list and session records itself rather than sharing givingBack's lookup, which needs more (chooseWorker, spawn); move.go 'unknown' for an empty actor kept, a hand-built identity can be empty"
+test-verdict: "pass: go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 592/592; DoD 1-6 verified in the tree (approved_test.go, approved CLI test, cockpit 6E52FW tests); scratch board with script-approval->build: agent move refused rc=3 needs_human, 'set approved=' refused, person --force writes 'approved: script-approval by Jürgen Müller' and --for-lane shows it, ticket skipping approval refused needs_approval rc=3, send-back removes the field; two parallel forced moves both rc=0, one entry, status build. DoD 7 (seen by a person) left for the person"
+hunt-verdict: "fail: 4 change findings (1 blocker: merge drops/resurrects approved), sent back"
 ---
 
 # Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
@@ -53,8 +55,10 @@ review-gaps: "register.tsx: the send-text/sleep/blocked/enter sequence was in gi
 - [x] Annehmen schreibt das Ticket-Feld 'approved: <lane> by <Person>'; das Gate der Folge-Lane prüft dieses Feld, jaira ändert keine Datei außerhalb .jaira/ (decision Alex 2026-12-01)
   proof: core/move/move.go recordApproval, core/gate/gate.go CodeNeedsApproval; tests core/move/approved_test.go, internal/cli/approved_test.go TestSetRefusesApproved
 - [x] Eingaben: Lane ohne requires-human-exit schreibt kein approved; zwei Freigabe-Lanes hintereinander halten zwei Einträge; Personenname mit Leerzeichen/Umlaut bleibt lesbar; Ticket älterer jaira-Version ohne Feld wird gelesen; Frage ohne Optionen bietet Ja/Nein; Frage mit Optionen über mehrere Zeilen oder '1)' im Fließtext wird nicht falsch zerlegt
-  proof: TestApprovalsPerLane (zwei Freigabe-Lanes -> zwei Einträge, zweite Freigabe ersetzt; signoff->done ohne requires-approval schreibt nichts), Umlaut-Name in TestAcceptedTicketPassesTheApprovalGate, Ticket ohne Feld: TestSetRefusesApproved, questionChoices-Fälle in tests/board.test.ts
+  proof: TestApprovalsPerLane, Umlaut-Name in TestAcceptedTicketPassesTheApprovalGate, TestSetRefusesApproved, TestTemplateCannotPresetApproved, core/merge/approved_test.go, questionChoices-Fälle in tests/board.test.ts
 - [ ] seen by a person: Optionen einer offenen Frage erscheinen als Buttons auf der Cockpit-Karte, die Wahl landet im Worker-Tab ohne Tippen
+- [x] Folgen mehrere Freigabe-Lanes aufeinander (z.B. draft-approval -> voice-approval -> voice), nimmt die Person im Cockpit mit einem Klick bis zur nächsten Arbeits-Lane an; jede durchlaufene Freigabe-Lane bekommt ihr eigenes approved-Feld mit Personenname (decision Alex 2026-12-01)
+  proof: board.ts snapshotOf acceptVia + register.tsx accepting (eine move je Freigabe-Lane); tests/board.test.ts 'Accept on a video board goes through every approval lane in a row'; jede move schreibt approved der verlassenen Lane (core/move/approved_test.go TestApprovalsPerLane)
 
 ## Options
 
@@ -84,3 +88,12 @@ review-gaps: "register.tsx: the send-text/sleep/blocked/enter sequence was in gi
 - **2026-12-01 20:41 · Sascha** — critique: (1) approved nur schreiben, wenn eine installierte Lane requires-approval: <verlassene Lane> deklariert — sonst bekommt jeder signoff->done-Ticket eine Zeile, die niemand liest (Churn in jeder Ticket-Datei, Scope). (2) Quell-Lane-Check RequiresBlockedReason in recordApproval ist spekulativ, entfernen. Für optimize vorgemerkt, nicht critique: toWorker (register.tsx) wiederholt die send-text/sleep/blocked/enter-Folge aus givingBack.
 - **2026-12-01 20:42 · Sascha** — critique-Runde 1 behoben: approved nur, wo eine Lane requires-approval auf die verlassene Lane zeigt (move.go approvalRead); Quell-Check RequiresBlockedReason entfernt.
 - **2026-12-01 20:42 · Sascha** — critique Runde 2: nichts mehr. Cockpit-Antwort nutzt bewusst den Explanation-Pane (gleiche Optionen-Darstellung wie explain:-Noten) statt des Threads-Panes (1M3X77), weil dieser Fragen der Session, nicht des Tickets hält.
+- **2026-12-01 20:45 · Sascha** — waiting: go test -race ./... und bughunt (Hintergrund-Agent) since 21:45
+- **2026-12-01 20:47 · Sascha** — bughunt: change: blocker: core/merge/merge.go:159 (default -> mergeScalar, :245) - class: a list-valued frontmatter key missing from merge.listFields is merged with Scalar(), which returns "" for any sequence, so both sides compare equal and ours always wins; approved (new, written by core/move/move.go recordApproval) is the one such key; example: base and ours (worktree copy) without approved, theirs (the ref, after the person's accept) status: review + approved: [human by Alex] -> merged file has status: review and no approved line, no note, no conflict; the reverse holds too: a send-back on theirs that removed the approval is undone if ours still carries it. Reached by both merge paths: core/refsync/refsync.go:1356 (pull/ref sync) and internal/cli/mergedriver.go:62. The lane that requires-approval then refuses a ticket a person did approve (needs_approval), or admits one whose approval was taken back; ran: scratch test calling merge.Merge with those three docs (approval lost, Notes and Conflicts empty); merge code is older (8081e7daf3) but the approved list is new input from this change
+- **2026-12-01 20:48 · Sascha** — bughunt: change: internal/cli/tickets.go:571 managedField (used by templateBody :535) - class: write paths other than 'jaira set' that copy frontmatter keys onto a ticket are not closed to approved; the template's list defaults copy every non-managed key; example: .jaira/template.md with 'approved: [human by Alex]' -> every 'jaira create' ticket is born with approved: human by Alex and passes requires-approval without a person; 'jaira set approved=x' is refused (exit 2) as intended; ran: built binary, scratch repo, jaira init + template + jaira create, jaira show --json shows approved: [human by Alex]. Not marked blocker: the ticket file itself stays hand-editable, so the guard was never stronger than a file write - but the template copies it silently onto every ticket
+- **2026-12-01 20:48 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2880 - class: the own-answer pane decides between 'answer the question' and 'give back' by reading explainingAtom at submit time, and explainingAtom is only ever overwritten (register.tsx:1337, :1347), never cleared or tied to the ANSWER pane; example: Answer on ticket A, Own answer (ANSWER pane opens, explanation pane closes), then Read explanation or Answer on another ticket B from the band while typing -> submit finds x.id !== A and sends A back via giveBack with the answer as its reason instead of noting it and clearing the question; confirmed by read (no write to explainingAtom on close or in askOwnAnswer). Edge: needs a second pane opened mid-typing
+- **2026-12-01 20:48 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1921 toWorker - class: 'no worker runs' and 'a worker runs but cannot be typed into' collapse into one '' result; tab.agent_status === 'blocked', typeInto 'dialog' and 'gone' all return ''; example: the ticket's worker sits at an approval dialog -> answerFor (texts.ts) tells the teamlead 'no running worker reached - carry it on', and a teamlead that spawns on that line starts a second worker on a ticket whose first is still alive; givingBack (register.tsx ~1895) keeps the two apart ('working' -> 'no second worker started'), toWorker does not; confirmed by read
+- **2026-12-01 20:48 · Sascha** — hunt report: 4 findings, all change (1 blocker: approved lost or resurrected by the field merge), notes on 6E52FW | read whole: core/move/move.go, core/ticket/approved.go, the 6E52FW parts of core/gate/gate.go CheckAdvance, core/lane/lane.go (parse, lanesEquivalent, checkContracts), internal/cli/tickets.go set/create/template, core/ticket/schema.go decode, core/merge/merge.go (reached by the new field), cockpit register.tsx question/answer/toWorker/typeInto paths, board.ts questionChoices, texts.ts; none as a diff (first hunt) | not checked: real Herdr panes (no Herdr here), cockpit engine runtime (race reasoned from code, not run); TOCTOU between gate load and Mutate is the same for every gate and not specific to this change
+- **2026-12-01 20:48 · Sascha** — bughunt: done at 88d56ec0e - 4 findings (4 change, 0 pre-existing) in 9 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/lane/lane.go core/lane/lane_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/approved_test.go core/move/move.go core/release/notes/6E52FW.md core/shipped/shipped.sha256 core/ticket/approved.go core/ticket/schema.go internal/cli/approved_test.go internal/cli/flow.go internal/cli/tickets.go
+- **2026-12-01 20:51 · Sascha** — decision (Alex 2026-12-01): Auf einem Video-Board musste die Person im Cockpit zweimal hintereinander verschieben (draft-approval -> voice-approval, dann voice-approval -> voice), obwohl beide Entscheidungen schon gefallen waren. Gehört in diesen Ticket (DoD 6): ein Klick über aufeinanderfolgende Freigabe-Lanes, je Lane ein approved-Feld, damit kein Gate etwas vermisst.
+- **2026-12-01 21:06 · Sascha** — bughunt Runde 1 behoben: (1) blocker merge: approved eigener 3-Wege-Merge core/merge/merge.go mergeApproved (mergeList ehrt einseitige Entfernung nicht — bewusst nicht geändert, Tags/Related bleiben Union); (2) managedField schließt approved für Templates; (3) answeringAtom trägt id+question, kein Lesen von explainingAtom beim Absenden; (4) toWorker unterscheidet to/held/none, held sagt dem Teamlead 'start no second worker'. DoD 8 (Kette von Freigabe-Lanes) umgesetzt: acceptVia, eine move je Lane.

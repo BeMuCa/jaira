@@ -3470,6 +3470,21 @@ describe('give back, the edges', () => {
     expect(backLaneOf(VIDEO, 'todo')).toBe('in-progress')
   })
 
+  // 6E52FW: two approval lanes in a row are one press, a move each, so each
+  // writes its own approval; the next working lane is where it lands.
+  test('Accept on a video board goes through every approval lane in a row to the next working lane', async ($, on) => {
+    const w = world(on)
+    w.tickets = []
+    w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+    w.shows.MG677R = { status: 'draft-approval', board: 'video' }
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+    const moves = ran(w, 'jaira', 'move', 'MG677R').filter(r => !r.includes('--dry-run')).map(r => r[4])
+    expect(moves).toEqual(['voice-approval', 'voice'])
+    expect(w.submitted.at(-1)).toContain('draft-approval -> voice')
+  })
+
   test('Give back on a video board moves the ticket into its build lane and says so', async ($, on) => {
     const w = world(on)
     w.tickets = []
@@ -5592,7 +5607,7 @@ describe('a ticket not on the disk the press writes from', () => {
 describe('the verdict light', () => {
   const ready: Waiting = {
     id: 'MG677R', title: 'cache key', goal: '', lane: 'signoff', verdict: 'approve', question: '', dodComplete: true,
-    dodOpen: { person: 0, other: 0 }, acceptTo: 'done', acceptEnds: true, backTo: 'in-progress', assignee: '', blockers: [], notes: [], findingsKnown: true, gaps: '',
+    dodOpen: { person: 0, other: 0 }, acceptTo: 'done', acceptVia: [], acceptEnds: true, backTo: 'in-progress', assignee: '', blockers: [], notes: [], findingsKnown: true, gaps: '',
   }
   const first = (w: Waiting, hunt: Parameters<typeof lightOf>[1]) => {
     const l = lightOf(w, hunt)
@@ -6793,7 +6808,7 @@ describe('answering an open question on the card (6E52FW)', () => {
     expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: 1) Yes')
     expect(ran(w, 'jaira', 'set', 'K7P2QX')[0]?.[3]).toBe('question=')
     expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
-    expect(w.submitted.at(-1)).toContain('no running worker reached - carry it on')
+    expect(w.submitted.at(-1)).toContain('no worker runs - carry it on')
   })
 
   test('a worker at an approval dialog is never typed into', async ($, on) => {
@@ -6805,5 +6820,22 @@ describe('answering an open question on the card (6E52FW)', () => {
     await w.clock.settle()
     expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
     expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: 2) No')
+    // It still runs: the teamlead is told so, and starts no second one.
+    expect(w.submitted.at(-1)).toContain('start no second worker')
+  })
+
+  test('an own answer stays an answer when another pane opened while it was typed', async ($, on) => {
+    const w = world(on)
+    w.bodies.MG677R = '\n## Notes\n\n- **2026-12-01 10:00 · Sascha** — explain: the key ignores the branch\n1) fix it\n2) accept it\n'
+    await startSession($)
+    const band = await $.ui.mount(BAND)
+    await band.press({ key: 'answer-K7P2QX' })
+    await (await $.ui.mount(EXPLANATION('Answer on K7P2QX'))).press({ key: 'pick-K7P2QX-own' })
+    await band.press({ key: 'read-MG677R' })
+    await (await $.ui.mount(ANSWER('Answer on K7P2QX'))).input({ key: 'answer-K7P2QX', text: 'eigene Seite' })
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: eigene Seite')
+    expect(ran(w, 'jaira', 'set', 'K7P2QX')[0]?.[3]).toBe('question=')
+    expect(ran(w, 'jaira', 'move', 'K7P2QX')).toEqual([])
   })
 })

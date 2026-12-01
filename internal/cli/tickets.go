@@ -572,7 +572,10 @@ func managedField(k string) bool {
 	switch k {
 	case ticket.FieldID, ticket.FieldStatus, ticket.FieldReady,
 		ticket.FieldCreatedAt, ticket.FieldUpdatedAt, ticket.FieldTitle,
-		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt:
+		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt,
+		// An approval preset by a template would let every new ticket
+		// through a requires-approval gate no person opened.
+		ticket.FieldApproved:
 		return true
 	}
 	return false
