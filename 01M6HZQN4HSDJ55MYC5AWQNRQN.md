@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:22:42Z
+updated-at: 2026-12-01T15:23:38Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:18:04Z
@@ -58,7 +58,7 @@ review-check: |-
   9. Press i: both rows listed. Enter on the ticket row opens its detail with ada -> grace. esc, then i: only the message row is left. x on it: the list empties, banner and card mark go away.
   10. In b: /tmp/jaira pull <id>. Expect: feat/x is checked out in <dir>/b-<id>.
   11. The blocker: in a, T=$(git mktree </dev/null); C=$(git commit-tree $T -m x); git push origin $C:refs/jaira/inbox/$(cd b; git for-each-ref --format='%(refname:lstrip=3)' refs/jaira/inbox | cut -d/ -f1 | head -1)/mallory (the grace-xxxxxxxx part is the recipient slug from step 7). In b: /tmp/jaira fetch. Today it exits 1 with 'carries no messages'. After the fix it must exit 0, and a ticket assigned to grace afterwards must still show in /tmp/jaira inbox.
-stop-after-fix: ""
+stop-after-fix: "true"
 ---
 
 # Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht
