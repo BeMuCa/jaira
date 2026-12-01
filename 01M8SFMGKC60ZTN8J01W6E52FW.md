@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:23:02Z
+updated-at: 2026-12-01T21:23:06Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -132,3 +132,4 @@ stop-after-fix: "true"
 - **2026-12-01 21:18 · Sascha** — waiting: review (fresh agent via run-lane.sh, Herdr-Tab) since 22:18
 - **2026-12-01 21:22 · Sascha** — review: fix-now: register.tsx accepting() - movedBefore, the failed final forced move and heldInSignoff exit after acceptVia moves without the partial-accept note/teamlead line/refresh that stopped() gives; route them through it when at !== w.lane
 - **2026-12-01 21:22 · Sascha** — review: done at b5752e3e7
+- **2026-12-01 21:23 · Sascha** — stop-after-fix=true gesetzt: fix-now aus review ist <50 Zeilen in register.tsx accepting(), kein Lock/Parser.
