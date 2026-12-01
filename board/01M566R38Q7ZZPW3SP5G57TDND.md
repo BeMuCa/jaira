@@ -1,10 +1,10 @@
 ---
 id: 01M566R38Q7ZZPW3SP5G57TDND
 title: "In den Einstellungen waehlt man, welche Boards der Teamlead fuer neue Tickets nehmen darf"
-status: backlog
+status: human
 ready: true
 creator: berkc
-assignee: BeMuCa
+assignee: Berk
 goal: "Der Mensch schaltet in den Einstellungen Boards fuer den Teamlead an oder aus; der Teamlead ordnet neue Tickets nur aktiven Boards zu, nach Name und Beschreibung."
 context: |-
   Berk am 18.10.: 'Der Teamlead soll entscheiden, welches Board fuer welche Aufgabe genommen wird. Die Boards brauchen eine Beschreibung, die dem Agenten sagt, ob ein Ticket dorthin gehoert. Und der User kann in den Einstellungen auswaehlen, welche Boards fuer den Teamlead aktiv sind. Wir koennen z.B. zwei Boards fuer UI-Tickets haben, dann waehlt man eins davon aus.'
@@ -19,7 +19,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-18T00:31:52Z
-updated-at: 2026-10-18T00:31:52Z
+updated-at: 2026-11-30T02:40:24Z
+updated-by: Berk
+question: "57TDND ablehnen? Der Schalter aktiv/inaktiv ist mit KVMG0K gebaut (.jaira/active-boards, b-Fenster). Der Rest steht jetzt in 1Z6MRY: Liste in den Settings, 'jaira boards' zeigt aktiv, Teamlead nimmt nur aktive Boards. A) ablehnen als ersetzt: 'jaira reject 57TDND --why \"ersetzt durch KVMG0K und 1Z6MRY\" --force' (kostet nichts). B) offen lassen und nach 1Z6MRY schliessen (doppelte Buchfuehrung). Empfehlung: A."
 ---
 
 # In den Einstellungen waehlt man, welche Boards der Teamlead fuer neue Tickets nehmen darf
@@ -41,4 +43,4 @@ updated-at: 2026-10-18T00:31:52Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-11-30 02:39 · Berk** — Teamlead 2026-11-30: Stand am Code. KVMG0K (signoff, origin/feat/KVMG0K-board-switch) hat den Schalter gebaut: .jaira/active-boards im Repo (geteilt), Leertaste im b-Fenster. Damit ist die offene Frage 'Repo oder pro Person' entschieden und DoD 1 fast da. KVMG0K fasst 'jaira boards' (internal/cli/boards.go) und den Teamlead-Skill nicht an - DoD 2 und 3 fehlen noch. Die Liste in den Settings ist 1Z6MRY. Vorschlag: DoD 2 und 3 wandern als zwei Punkte nach 1Z6MRY (dort eingetragen), dieses Ticket wird abgelehnt als ersetzt. Ablehnen ist Berks Sache - deshalb human.

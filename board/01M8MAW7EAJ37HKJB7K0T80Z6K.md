@@ -19,8 +19,12 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T19:00:29Z
-updated-at: 2026-11-29T23:46:09Z
+updated-at: 2026-11-30T23:12:35Z
 updated-by: Berk
+rejected-kind: wontfix
+rejected-why: "berkc 01.12: Nachteile ueberwiegen - Kontext-Uebergabe doppelt sich mit jaira note, das CLAUDE.md schon bei jeder Pause verlangt; doppelter Kontext laeuft auseinander und kostet Tokens."
+rejected-by: Berk
+rejected-at: "2026-11-30T23:12:35Z"
 ---
 
 # Ein Agent committet und pusht seinen Stand bei jeder Pause und legt seinen Kontext am Ticket ab, damit ein anderer nahtlos weitermacht

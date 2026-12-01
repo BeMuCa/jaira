@@ -2,7 +2,7 @@
 id: 01M8MV5YBGW40HQ4EFHXE27ZQC
 title: "~/.jaira/metrics.csv ordnet Kosten nicht zu: Spalte ticket leer, lane immer teamlead, kein Modell"
 status: backlog
-ready: false
+ready: true
 creator: Berk
 goal: "Aus metrics.csv laesst sich ablesen, was ein Ticket und eine Lane an Tokens und Geld gekostet hat, damit wir beurteilen koennen, ob Arbeiten mit jaira sich lohnt."
 context: |-
@@ -16,7 +16,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-29T23:45:24Z
-updated-at: 2026-11-29T23:45:24Z
+updated-at: 2026-11-30T23:12:15Z
+assignee: Berk
+updated-by: Berk
 ---
 
 # ~/.jaira/metrics.csv ordnet Kosten nicht zu: Spalte ticket leer, lane immer teamlead, kein Modell
@@ -26,6 +28,7 @@ updated-at: 2026-11-29T23:45:24Z
 - [ ] Jede Zeile traegt Ticket-ID (aus JAIRA_SESSION_ID w-<id>, Branch oder claim), Lane und Modell, wenn die Sitzung sie kennt
 - [ ] Ein Befehl oder Skript fasst metrics.csv pro Ticket und pro Lane zusammen, in Tokens und mit Preisen pro Modell in Dollar
 - [ ] Eine Note auf diesem Ticket nennt fuer 3 fertige Tickets die Kosten und vergleicht sie mit einem Lauf ohne jaira (lane-eval oder Schaetzung, als solche markiert)
+- [ ] Pro Zeile wird gespeichert, mit welchem Prompt gearbeitet wurde: Lane-Prompt-Version (Hash der Lane-Datei) und Hash plus Pfad des Start-Prompts, damit Laeufe mit unterschiedlichen Prompts verglichen werden koennen; keine Klartext-Prompts mit Geheimnissen in der CSV
 
 ## Options
 

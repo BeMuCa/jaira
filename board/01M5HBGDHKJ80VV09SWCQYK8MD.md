@@ -1,7 +1,7 @@
 ---
 id: 01M5HBGDHKJ80VV09SWCQYK8MD
 title: Die Session-ID traegt keinen Rechnernamen mehr
-status: signoff
+status: done
 ready: true
 creator: BeMuCa
 goal: "claimed-by und jede andere Stelle, die eine Session benennt, enthalten keinen Hostnamen: ein Teammitglied kann aus einem Ticket nicht ablesen, auf welcher Maschine es bearbeitet wurde."
@@ -16,11 +16,16 @@ tags:
   - concurrency
 blocked-by: []
 related: []
-commits: []
+commits:
+  - ded0919b83103e68b9bdd6a2fde6be5a1b94cb13
+  - 434df5e85097e9962964ae79bacfeb49786c5231
+  - 4529c17b075fec9058bc17421869b165dbc3a008
+  - 330222d07d4ec65c498e6340a67311e5eaafc040
+  - 3427561bb5772bae4eb060e235322c2b90b14d78
 created-at: 2026-10-22T08:26:42Z
-updated-at: 2026-10-26T19:44:48Z
+updated-at: 2026-11-30T11:49:33Z
 assignee: BeMuCa
-updated-by: BeMuCa
+updated-by: Berk
 claimed-by: ""
 claimed-at: ""
 outcome-what: "Session ids are now a random six-character token kept once per machine in machine-id under JAIRA_HOME or ~/.jaira, plus the parent pid; the hostname is only compared, never written. An old-format claim that names this machine counts as abandoned at once."
@@ -72,7 +77,8 @@ review-check: |-
   proof: core/session/session.go:126 DefaultID uses machine token; core/session/machine_test.go:10 TestDefaultIDCarriesNoHostname
 - [x] Ein Ticket mit einer alten, hostnamenhaltigen claimed-by gilt weiter als von einer anderen Session beansprucht; ein Test deckt den Fall
   proof: internal/cli/staleclaim_test.go:124 TestLegacyHostnameClaims (foreign old-format live claim stays active; this machine's old-format claim is stale)
-- [ ] go test ./... -race gruen; Release-Notiz unter core/release/notes/
+- [x] go test ./... -race gruen; Release-Notiz unter core/release/notes/
+  proof: go test -race -p 2 ./... EXIT=0 at 3427561bb (38 packages ok); core/release/notes/QYK8MD.md
 
 ## Options
 
@@ -93,3 +99,5 @@ review-check: |-
 - **2026-10-26 19:33 · BeMuCa** — optimize (pass 2, only 4529c17b): both pass-1 fixes landed (LegacyLocal 'return id == prefix'; TestLegacyLocal host-built negatives only for sanitized hostnames <= 43 chars); the commit adds no duplication, dead code, fluff or cost; pass-1 let-stand items not reopened. go test ./core/session -run 'TestLegacyLocal|TestDefaultID' green, gofmt and vet clean. No code changed (driver said report only).
 - **2026-10-26 19:35 · BeMuCa** — testing: gofmt -l empty, go vet and go build clean; go test -race core/session ok, internal/cli -run LegacyHostname|Claim|Stale ok; notes/QYK8MD.md is 1 unwrapped '- ' line. Scratch board (no remote, built -race binary): (a) claim wrote claimed-by 6chars-digits, machine-id holds the same 6 chars, second claim accepted RC=0; (b) fresh foreign host-a-4242: claim refused RC=3 'pass --steal', --release refused RC=3 'claim is still live'; (c) this machine's old form fresh: claimed RC=0 without --steal, 'abandoned claim', new claimed-by is token form; (d) foreign old form 2h old: claimed RC=0 without --steal. Full go test ./... pending pre-PR run (DoD 3 open).
 - **2026-10-26 19:43 · BeMuCa** — review: no blocker; DoD 3 waits on the pre-PR race suite. Five minor points in review-gaps: (1) DoD 2 text vs code - this machine's old claims count as abandoned at once, as the 23.10 note asked; (2) LegacyLocal matches on hostname alone, so a same-named machine on an old build gets walked over; (3) machine-id is per home directory, a shared ~/.jaira gives several machines one token; (4) the 'local' fallback is the same on every machine without a home; (5) the first-use race can leave one claim looking foreign to its own shell until ClaimTTL. None needs a change before merge.
+- **2026-10-26 19:44 · BeMuCa** — Driver pause at signoff: lanes done (critique x3, optimize x2, testing pass, review: no blocker). Open: DoD 3 needs the full go test ./... -race before the PR; the release-note half is done. Review-gaps item 1 is a decision for signoff: this machine's old-format claims count as abandoned at once (as the 23.10 note asked), which goes beyond DoD 2's literal text. The ticket file is modified but not committed after the no-code lanes; it rides with the next code commit or the logbook commit. Claim released.
+- **2026-11-30 11:49 · Berk** — Berk accepted in chat 30.11. ('Merge das bitte!'), Claude executed the move to done, the logbook and the merge.
