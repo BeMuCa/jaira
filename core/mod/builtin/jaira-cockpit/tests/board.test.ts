@@ -54,6 +54,8 @@ type World = {
   shows: Record<string, Record<string, unknown>>
   // A dry run into this lane answers with this error instead (6E52FW).
   refuseDry?: Record<string, string>
+  // A forced move into this lane fails (6E52FW).
+  failMoveTo?: string
   idLog: string
   // What \`git log -p\` prints; what a move to in-progress fails with.
   patches?: string
@@ -358,6 +360,9 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'list') return ok(JSON.stringify({ count: w.tickets.length, tickets: w.tickets }))
     if (cmd === 'jaira' && args[0] === 'move' && w.movedFirst && !args.includes('--dry-run')) return ok(`${args[1]} is already in ${args[3]}\n`)
     if (cmd === 'jaira' && args[0] === 'move' && args[3] === 'in-progress' && w.moveFails !== undefined) return { value: { exitCode: 3, stdout: '', stderr: w.moveFails, isStdoutTruncated: false, isStderrTruncated: false } }
+    if (cmd === 'jaira' && args[0] === 'move' && !args.includes('--dry-run') && w.failMoveTo === args[3]) {
+      return { value: { exitCode: 1, stdout: '', stderr: 'jaira: ticket file is locked', isStdoutTruncated: false, isStderrTruncated: false } }
+    }
     if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run') && w.refuseDry?.[args[3]!] !== undefined) {
       return { value: { exitCode: 3, stdout: '', stderr: w.refuseDry[args[3]!]!, isStdoutTruncated: false, isStderrTruncated: false } }
     }
@@ -3512,6 +3517,19 @@ describe('give back, the edges', () => {
     await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
     await w.clock.settle()
     expect(ran(w, 'jaira', 'move', 'MG677R').filter(r => !r.includes('--dry-run')).map(r => r[4])).toEqual(['voice-approval'])
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toStartWith('cockpit: accepted by the person, draft-approval -> voice-approval; stopped before voice:')
+    expect(w.submitted.at(-1)).toContain('draft-approval -> voice-approval')
+  })
+
+  test('a final move that fails after the approval lanes still says where the ticket got to', async ($, on) => {
+    const w = world(on)
+    w.tickets = []
+    w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+    w.shows.MG677R = { status: 'draft-approval', board: 'video' }
+    w.failMoveTo = 'voice'
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
     expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toStartWith('cockpit: accepted by the person, draft-approval -> voice-approval; stopped before voice:')
     expect(w.submitted.at(-1)).toContain('draft-approval -> voice-approval')
   })

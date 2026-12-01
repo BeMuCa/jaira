@@ -724,15 +724,21 @@ async function accepting($: EngineInterface, w: Waiting, to: string, dir: string
   // A press that stops partway says where the ticket got to: the moves it
   // made stand, and the band, the ticket and the teamlead hear of them.
   let at = w.lane
+  const partly = async (why: string) => {
+    if (at === w.lane) return
+    await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, at)}; stopped before ${to}: ${oneLine(why)}`])
+    void $.prompt.submit({ text: t.toSessionAccepted(w.id, w.lane, at, t.stoppedBefore(to)) })
+    await refreshBoard($)
+  }
   const stopped = async (why: string) => {
-    if (at !== w.lane) {
-      await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, at)}; stopped before ${to}: ${oneLine(why)}`])
-      void $.prompt.submit({ text: t.toSessionAccepted(w.id, w.lane, at, t.stoppedBefore(to)) })
-      await refreshBoard($)
-    }
+    await partly(why)
     await (onRefused !== undefined ? onRefused(why) : fail($, `${t.accept} ${w.id}`, why))
     return false
   }
+  // The signoff hold before any move where there are approval lanes to pass:
+  // it says nothing was moved, and that must stay true.
+  const chained = (w.acceptVia ?? []).length > 0
+  if (chained && await heldInSignoff($, w)) return false
   for (const via of w.acceptVia ?? []) {
     const step = await run($, ['jaira', 'move', w.id, '--to', via, '--dry-run', '--json'], dir, 30_000)
     const stop = step === undefined ? 'jaira did not run' : step.exitCode === 0 ? undefined : otherRefusal(step.stderr || step.stdout)
@@ -746,9 +752,10 @@ async function accepting($: EngineInterface, w: Waiting, to: string, dir: string
   if (refused !== undefined) return stopped(refused)
   // After the gates, never before: a ticket an open definition-of-done item
   // still refuses opens no pull request either.
-  if (await heldInSignoff($, w)) return false
+  if (!chained && await heldInSignoff($, w)) return false
   const done = await jaira($, dir, ['move', w.id, '--to', to, '--force'])
   if (movedBefore(done, w.id, to)) {
+    await partly(`${w.id} was already in ${to}`)
     await movedFirst($, t.accept, w.id, to)
     return false
   }
@@ -768,7 +775,10 @@ async function accepting($: EngineInterface, w: Waiting, to: string, dir: string
     // there, where the cockpit's own session is not its own.
     const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}`])
     if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted.why))
-  } else await fail($, `${t.accept} ${w.id}`, done.why)
+  } else {
+    await partly(done.why)
+    await fail($, `${t.accept} ${w.id}`, done.why)
+  }
   await refreshBoard($)
   return done.ok
 }
