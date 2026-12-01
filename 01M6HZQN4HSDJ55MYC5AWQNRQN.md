@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: review
+status: in-progress
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:18:38Z
+updated-at: 2026-12-01T04:18:41Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:17:48Z
@@ -26,10 +26,10 @@ outcome-what: "pull and take refuse a handover-branch that is not a branch name 
 outcome-why: "review send-back: blockers 1 (option-shaped branch ran git upload-pack) and 2 (opening a ticket acked messages), edge 3 (stale handover branch after a plain assignee change)"
 outcome-resolves: "review blockers 1 and 2, edge stale handover branch"
 review-summary: "Full review at c439f94b8 (222 lines since the last review at cb4b8b7b2, over the delta limit). What shipped: a per-clone inbox (core/inbox, inbox.json in the repo state dir shared by all worktrees, file-locked read-modify-write, acked keys kept 30 days). 'jaira fetch' (refsync.Incoming) compares each ticket ref with the commit any worktree last saw and records 'assigned' when someone else made me the assignee or handed it to me again (new handover commit or note), and 'taken' when someone else took it from me; my own writes record nothing. Messages ('jaira msg') are JSON lines appended to refs/jaira/inbox/<recipient-slug>/<sender-slug> with a lease-and-retry push and no offline queue. New ticket fields assigned-by and handover-branch/-commit/-message; Store.Mutate stamps assigned-by on an assignee change and drops the handover fields it did not write. 'handover' commits tracked changes as wip (never untracked files), pushes the branch, then writes the ticket; 'take' takes over and keeps the handed branch; 'pull'/'take' check that branch out in a sibling worktree after CheckBranch (no leading '-', check-ref-format) and with '--' before paths. Also 'milestone assign', the 'people' active list, 'jaira inbox [--json] [--ack] [--all]' with written_by: human on human text, and the TUI banner, card marker and i list (enter opens; opening a ticket acks only its assignments and takeovers; x acks a row). Both earlier blockers are closed: an option-shaped branch is refused before any git call (TestPullRefusesAHandoverBranchThatIsAnOption, TestAddWorktreeRefusesABranchNameThatIsAnOptionAndRunsNothing), and messages survive opening their ticket (TestOpeningATicketsDetailLeavesItsMessagesWaiting). Touched packages build, vet and pass go test."
-round: 15
+round: 16
 back-from: review
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: |-
   note: edge: fix-now: internal/cli/inbox.go:59-66 - 'jaira inbox --all' loads the inbox to count it, then inbox.AckAll acks whatever the file holds at write time: an entry that a fetch in another worktree records in between is acked without ever being shown (DoD 19), and the reported count is short; ack exactly the loaded keys with inbox.Ack(dir, keys...) and drop AckAll (its only caller)
   note: edge: core/refsync/refsync.go messageEntries compares inbox refs against this worktree's refs-seen (known), not the shared inbox Seen: in a worktree that has never fetched, every line on every inbox ref counts as new, so a message whose ack was pruned after 30 days shows again there (TestAnAckedMessageDoesNotComeBackAfterPrune covers one worktree only); keeping the inbox tips in the shared Seen closes it - shown twice, never lost
