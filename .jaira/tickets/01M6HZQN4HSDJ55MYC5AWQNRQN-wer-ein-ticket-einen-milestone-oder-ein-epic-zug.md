@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: optimize
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,17 +17,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:26:56Z
+updated-at: 2026-12-01T00:31:17Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:17:19Z
 question: ""
-outcome-what: "Inbox is one ref per sender to recipient pair (refs/jaira/inbox/<to>/<from>); handover --message stores a collapsed handover-message on the ticket and the receiver's assigned entry carries it as text."
-outcome-why: "Two senders to one recipient no longer contend on one ref; a handover can say what the receiver must do first, and a handover without a message clears the old one."
-outcome-resolves: "P14 and P15 of the plan; DoD 13 and 21 ticked with tests; DoD 20 (real-terminal check) still open for a person."
-review-summary: |-
-  internal/cli/inbox.go:185-198: the handover note (person-written text, release note tells senders to write "what they must do first") goes out in tickets[].text of an assigned row without the written_by=human / messageNote marker that DoD 15 requires for human text; an agent reading inbox --json gets an unmarked instruction-shaped string. Mark it: set written_by and note on any row whose entries carry Text (not only kind message), and only emit "text" in the ticket map when non-empty; add the assertion to TestHandoverGivesTheReceiverTheBranchAndTheCommit or a sibling.
-  internal/cli/inbox.go:163-167 + core/inbox/rows.go:89-90: a grouped row (several handovers of one milestone/epic in one fetch) prints only the group line and handle+title per ticket, so a handover --message vanishes from text output and the TUI i-list; append the same "(note: ...)" per entry in the group listing (one helper beside inbox.Line, used by both).
+outcome-what: "Handover note is marked human in inbox --json (written_by, note) on any row whose entries carry text; ticket map emits text only when non-empty; grouped rows show each note as (note: ...) in core/inbox Line, CLI text output and TUI group view"
+outcome-why: "critique findings: note was unmarked in JSON and lost in grouped rows"
+outcome-resolves: "critique findings 1 and 2"
+review-summary: none
 round: 11
 back-from: critique
 back-by: lane
@@ -81,7 +79,7 @@ test-verdict: "pass: go build ./... RC=0; go test -race -count=1 RC=0 for core/t
   proof: design B dedupe and acked map: core/inbox TestRecordDoesNotDuplicateAKey and TestAnAckedKeyDoesNotComeBack; an entry is shown until acked, not until fetched: internal/tui/inbox_test.go TestInboxBannerAndCardMarkerShowWhatWaits
 - [ ] seen by a person: banner, card marker and the i-list on the board in a real terminal
 - [x] 'jaira handover <id> <person> --message <text>' haengt eine Nachricht an die Uebergabe; der Empfaenger sieht sie im Inbox-Eintrag zusammen mit Branch und Commit; Test
-  proof: internal/cli/handover_test.go TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt (row written_by human, none without a message); internal/cli/inboxgroup_test.go TestAGroupedRowTextShowsEachHandoverNote
+  proof: internal/cli/handover_test.go TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt (row written_by human, none without a message); internal/cli/inboxgroup_test.go TestAGroupedRowTextShowsEachHandoverNote; core/inbox/rows_test.go TestAGroupedRowShowsEachHandoverNote
 
 ## Options
 
@@ -292,3 +290,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 00:17 · Berk** — critique (delta 7121fbb59..fa52de76e): per-pair inbox refs (gitref InboxRefName/ListInboxSenders, refsync messageEntries loop, Send to/from) fit the existing refRead/refWrite/listNames pattern and the 30.11 decision; no simpler shape; no migration needed per worker note 01.12 (a). handover-message field mirrors handover-branch/commit in schema.go and one Mutate - fine. Findings: (1) internal/cli/inbox.go:185-198: the handover note (person-written text, release note tells senders to write "what they must do first") goes out in tickets[].text of an assigned row without the written_by=human / messageNote marker that DoD 15 requires for human text; an agent reading inbox --json gets an unmarked instruction-shaped string. Mark it: set written_by and note on any row whose entries carry Text (not only kind message), and only emit "text" in the ticket map when non-empty; add the assertion to TestHandoverGivesTheReceiverTheBranchAndTheCommit or a sibling. (2) internal/cli/inbox.go:163-167 + core/inbox/rows.go:89-90: a grouped row (several handovers of one milestone/epic in one fetch) prints only the group line and handle+title per ticket, so a handover --message vanishes from text output and the TUI i-list; append the same "(note: ...)" per entry in the group listing (one helper beside inbox.Line, used by both).
 - **2026-12-01 00:20 · Berk** — waiting: in-progress fix round 1 for critique findings 1+2 (haiku agent) since 01:20; verified before it: go test core/ticket core/gitref core/inbox core/refsync internal/cli internal/tui core/shipped ok at fa52de76e
 - **2026-12-01 00:25 · Berk** — w-wqnrqn critique fix round: (1) inbox --json marks any row whose entries carry text as written_by human + note; the ticket map emits text only when non-empty. (2) core/inbox Note(e) = (note: ...) cleaned; Line's grouped case appends each entry's note to the count line, so CLI text and TUI i-list both show it (CLI listing lines unchanged, so no duplicate); TUI open of a group prints the note per ticket line. Chose the header over per-ticket lines because the TUI i-list is one line per row.
+- **2026-12-01 00:27 · Berk** — critique (delta fa52de76e..6cb194c2d): finding 1 fixed - internal/cli/inbox.go marks any row with entry text written_by=human+note, text emitted only when non-empty, asserted in TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt. finding 2 fixed - core/inbox Note() used by Line (single + grouped) and TUI group view; tests rows_test/inboxgroup_test. Let stand: in CLI text a grouped row puts the notes on the header line, not beside each handle, so which note belongs to which ticket shows only in --json and the TUI open view; implementer chose this for the one-line TUI i-list (note 01.12 00:25), DoD 21 still met. review-summary none.
