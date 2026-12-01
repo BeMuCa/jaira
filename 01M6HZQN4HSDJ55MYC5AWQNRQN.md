@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:39:05Z
+updated-at: 2026-12-01T04:45:51Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T04:33:53Z
+claimed-at: 2026-12-01T04:45:51Z
 question: ""
 outcome-what: "release-note line 2 removed"
 outcome-why: "critique send-back: the line named no change a user could notice"
