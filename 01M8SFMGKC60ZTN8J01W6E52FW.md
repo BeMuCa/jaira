@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:42:26Z
+updated-at: 2026-12-01T20:42:31Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -83,3 +83,4 @@ back-count: 1
 - **2026-12-01 20:30 · Sascha** — progress: Go-Teil fertig (approved-Feld, recordApproval in move, requires-approval-Gate + Lane-Warnungen, set verweigert, show/--for-lane zeigen approved). Weiter: Cockpit-Teil (Frage-Optionen als Buttons), dann Docs+Release-Note. DoD 1 hängt noch an einem Cockpit-Test, dass Accept über jaira move --force läuft (tut es schon: register.tsx accepting).
 - **2026-12-01 20:40 · Sascha** — known limit: Teil-Freigaben erscheinen nur für Tickets mit gesetztem 'question'-Feld in einer Personen-Lane; eine Frage, die ein Worker nur per SendMessage an den Teamlead stellt, steht nicht auf der Karte. Ein Agent mit --force schreibt approved unter der git-Identität der Person (wie human-exit heute).
 - **2026-12-01 20:41 · Sascha** — critique: (1) approved nur schreiben, wenn eine installierte Lane requires-approval: <verlassene Lane> deklariert — sonst bekommt jeder signoff->done-Ticket eine Zeile, die niemand liest (Churn in jeder Ticket-Datei, Scope). (2) Quell-Lane-Check RequiresBlockedReason in recordApproval ist spekulativ, entfernen. Für optimize vorgemerkt, nicht critique: toWorker (register.tsx) wiederholt die send-text/sleep/blocked/enter-Folge aus givingBack.
+- **2026-12-01 20:42 · Sascha** — critique-Runde 1 behoben: approved nur, wo eine Lane requires-approval auf die verlassene Lane zeigt (move.go approvalRead); Quell-Check RequiresBlockedReason entfernt.
