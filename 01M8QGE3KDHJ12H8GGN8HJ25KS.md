@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T00:35:21Z
-updated-at: 2026-12-01T00:37:10Z
+updated-at: 2026-12-01T00:37:12Z
 assignee: Berk
 updated-by: Berk
 ---
@@ -40,4 +40,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-01 00:37 · Berk** — Fable-Urteil 01.12: Graph als gespeichertes Artefakt NICHT bauen (veraltet sofort bei parallelen Sessions, Commit->Datei-Join teuer, Ueberschneidung mit git log/grep, gitnexus und jaira links (internal/cli/links.go indexiert schon Board+Logbook+Archiv), Regel 'kleiner als paca'). Stattdessen zwei zustandslose Abfragen mit ~80% des Nutzens: 'jaira why <pfad|sha>' (git log auf Datei -> IDs aus Commit-Subjects -> Tickets) und 'jaira related <id|text>' (Top 3 nach Tag-, Titelwort- und Datei-Ueberlappung, ueber Refs+Logbook). Dazu Duplikat-Warnung in jaira create. Vorbild 'codetrail' = vermutlich github.com/dipgle/codetrail (Memory fuer Claude-Code-Sitzungen, SQLite-Devlog per Hook, 0 Stars): uebernehmenswert nur 'jaira resume warnt, wenn Dateien des Tickets seit der letzten Note geaendert wurden'. Naeher am Logbook-Gedanken: github.com/frmoretto/memory-trail. Logbook-Use-Cases mit echtem Wert: 'warum ist der Code so' (why), aehnliche Tickets fuer Planung, Duplikat-Check, Stundenbericht (logbook-summary existiert). Fast alle gehen auch refs-only.
