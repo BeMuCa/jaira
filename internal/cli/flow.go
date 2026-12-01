@@ -763,13 +763,16 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			"blocker_rule":   ticket.BlockerRule(t),
 			"stop_after_fix": t.StopAfterFix,
 			"back":           backJSON(t),
-			"round":          ticket.CurrentRound(t),
-			"prompt":         l.Prompt,
-			"input":          fields,
-			"diff":           diff,
-			"produces":       l.OutputProduces,
-			"missing":        missing,
-			"complete":       len(missing) == 0,
+			// The approvals a person gave, "<lane> by <person>": a lane
+			// whose own check needs one reads it here, not off a file.
+			"approved": append([]string{}, t.Approved...),
+			"round":    ticket.CurrentRound(t),
+			"prompt":   l.Prompt,
+			"input":    fields,
+			"diff":     diff,
+			"produces": l.OutputProduces,
+			"missing":  missing,
+			"complete": len(missing) == 0,
 		}
 		// Only for a lane that declares max-rounds: a "rounds_left" beside a
 		// lane with no limit would read as a limit of zero.

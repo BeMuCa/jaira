@@ -1,6 +1,6 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { acceptTreeFor, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { durationOf, stoneSize } from '../hooks/overview.ts'
 import { ANSWERED_MS, answer as answerThread, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
@@ -6743,4 +6743,67 @@ describe('ghRepoOf', () => {
       expect(ghRepoOf(url)).toEqual(want)
     })
   }
+})
+
+describe('answering an open question on the card (6E52FW)', () => {
+  test('numbered options are read inline; none gives Yes and No; a lone 1) or numbers out of order leave the question whole', () => {
+    expect(questionChoices('Figurenblatt ok? 1) ja, so 2) Variante B 3) neu zeichnen', 'Yes', 'No')).toBe('Figurenblatt ok?\n1) ja, so\n2) Variante B\n3) neu zeichnen')
+    expect(questionChoices('Popup oder eigene Seite?', 'Yes', 'No')).toBe('Popup oder eigene Seite?\n1) Yes\n2) No')
+    expect(questionChoices('Schritt 1) ist fertig - weiter?', 'Yes', 'No')).toBe('Schritt 1) ist fertig - weiter?\n1) Yes\n2) No')
+    expect(questionChoices('2) zuerst, dann 1) danach?', 'Yes', 'No')).toBe('2) zuerst, dann 1) danach?\n1) Yes\n2) No')
+    expect(questionChoices('Welche?\n1) A\n2) B', 'Yes', 'No')).toBe('Welche?\n1) A\n2) B')
+    expect(questionChoices('1) A 2) B, wie in 1) gesagt', 'Yes', 'No')).toBe('1) A\n2) B, wie in 1) gesagt')
+  })
+
+  const carrier = { 'session:old': {
+    session: 'old', pane: 'w1:p9', cwd: '/x', repo: '/repo', ticket: 'K7P2QX', role: 'worker', lane: '',
+    lastAnswerAt: 1_000_000 - 5 * 60_000, tokens: 80_000, window: 1_000_000, ttl: 3_600_000, updatedAt: 1_000_000 - 5 * 60_000,
+  } }
+
+  test('a picked option goes onto the ticket, clears the question and is typed into the worker tab', async ($, on) => {
+    const w = world(on, { herdr: true, store: carrier })
+    w.tickets = [SIGNOFF, { ...HUMAN, question: 'Figurenblatt ok? 1) ja, so 2) Variante B' }, WORKING]
+    w.tabs = [{ tab_id: 'w1:t9', label: 'K7P2QX/worker' }]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    const pane = await $.ui.mount(EXPLANATION('Answer on K7P2QX'))
+    expect(await pane.find({ key: 'pick-K7P2QX-1' })).toBeDefined()
+    const picked = pane.press({ key: 'pick-K7P2QX-2' })
+    // Herdr is given a second between the text and its Enter.
+    await w.clock.advance(1000)
+    await picked
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: 2) Variante B')
+    expect(ran(w, 'jaira', 'set', 'K7P2QX')[0]?.[3]).toBe('question=')
+    const sent = ran(w, 'herdr', 'pane', 'send-text', 'w1:p9')
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.[4]).toContain('2) Variante B')
+    expect(ran(w, 'herdr', 'pane', 'send-keys', 'w1:p9', 'enter')).toHaveLength(1)
+    expect(ran(w, 'jaira', 'move')).toEqual([])
+    expect(w.submitted.at(-1)).toContain('forward nothing')
+  })
+
+  test('a question without options offers Yes and No; with no worker running the answer goes to this session', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    const pane = await $.ui.mount(EXPLANATION('Answer on K7P2QX'))
+    await pane.press({ key: 'pick-K7P2QX-1' })
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: 1) Yes')
+    expect(ran(w, 'jaira', 'set', 'K7P2QX')[0]?.[3]).toBe('question=')
+    expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
+    expect(w.submitted.at(-1)).toContain('no running worker reached - carry it on')
+  })
+
+  test('a worker at an approval dialog is never typed into', async ($, on) => {
+    const w = world(on, { herdr: true, store: carrier })
+    w.tabs = [{ tab_id: 'w1:t9', label: 'K7P2QX/worker', agent_status: 'blocked' }]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    await (await $.ui.mount(EXPLANATION('Answer on K7P2QX'))).press({ key: 'pick-K7P2QX-2' })
+    await w.clock.settle()
+    expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
+    expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: 2) No')
+  })
 })

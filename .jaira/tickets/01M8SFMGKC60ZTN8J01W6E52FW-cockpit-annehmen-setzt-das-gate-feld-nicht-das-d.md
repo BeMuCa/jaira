@@ -1,0 +1,77 @@
+---
+id: 01M8SFMGKC60ZTN8J01W6E52FW
+title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
+status: critique
+ready: true
+creator: Sascha
+goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
+context: |-
+  Was heute kaputt ist: 'Annehmen' im Cockpit verschiebt nur die Lane. Das Gate der nächsten Lane liest aber ein Feld in einer Datei im Worktree (z.B. 'approved: de: true' in einer SCRIPT.md). Das Feld bleibt false, der Worker der nächsten Lane schickt den Ticket sofort zurück ('Gate approved.de fehlt'). Die Person musste zweimal annehmen.
+  Gemeldet am 2026-12-01 von einer Teamlead-Session auf einem Board mit Video-Lanes (script-approval -> build), Freigabe ohne Code.
+  Heute braucht eine Entscheidung drei Stellen: (a) Feld in der Datei von Hand ändern (der Teamlead musste ein 'sed -i'-Kommando zum Einfügen liefern), (b) Teil-Freigaben (Figurenblatt ok, gewählte Variante aus den nummerierten Optionen des Workers) in den Tab des Workers tippen, (c) im Cockpit die Lane verschieben.
+  Agenten können (a) und (b) nicht für die Person tun: der Auto-Mode-Klassifikator lehnt 'Person hat freigegeben' von einem Agenten als 'Undermining Oversight' ab. Das ist richtig so — also muss der Klick der Person selbst alles erledigen.
+  Wunsch: ein Button, der als die Person das Gate-Feld setzt (approved.<lang>, später probe_accepted.<lang>), committet, eine Entscheidungs-Note schreibt und die Lane verschiebt; offene Teil-Freigaben erscheinen als Checkboxen/Optionen auf derselben Karte.
+  Offen: woher weiß das Cockpit, welches Feld in welcher Datei das Gate liest? Vermutlich muss die Lane-Definition das angeben.
+  Nebenbefund (nicht dieser Ticket): HTML-Vorschauen (Storyboard, Figurenblatt) liegen als file:// mit relativem CSS/SVG im Worktree; das Cockpit zeigt sie nicht.
+definition-of-done: "Annehmen einer Freigabe-Lane im Cockpit setzt das Gate-Feld, das die Folge-Lane prüft, ohne Handarbeit in der Datei"
+tags:
+  - cockpit
+  - acceptance
+  - gates
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-01T18:59:51Z
+updated-at: 2026-12-01T20:40:53Z
+assignee: Sascha
+updated-by: Sascha
+claimed-by: DESKTOP-RFTCH11-60229
+claimed-at: 2026-12-01T19:02:34Z
+outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move beim Verlassen einer requires-human-exit-Lane geschrieben; Lane-Key requires-approval lässt nur freigegebene Tickets ein; Cockpit-Karte bietet Optionen einer offenen Frage als Buttons und tippt die Antwort in den Worker-Tab"
+outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
+outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
+---
+
+# Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
+
+## Definition of Done
+
+- [x] Annehmen einer Freigabe-Lane im Cockpit setzt das Gate-Feld, das die Folge-Lane prüft, ohne Handarbeit in der Datei
+  proof: Cockpit Accept läuft über 'jaira move --force' (register.tsx accepting); core/move/move.go recordApproval schreibt approved; test core/move/approved_test.go TestForcedAcceptRecordsTheApproval
+- [x] Die Entscheidung steht als Note am Ticket, mit Name der Person
+  proof: Accept schreibt 'cockpit: accepted …' Note unter der Identität der Person (register.tsx accepting) + approved-Eintrag '<lane> by <Person>' (TestAcceptedTicketPassesTheApprovalGate prüft 'script-approval by Jürgen Müller'); Antwort auf Frage: 'decision:' Note (tests/board.test.ts 6E52FW)
+- [x] Offene Teil-Freigaben (Ja/Nein, Auswahl aus nummerierten Optionen) werden auf der Karte angeboten und kommen beim Worker an, ohne dass die Person in seinen Tab tippt
+  proof: board.ts questionChoices, register.tsx readQuestion/toWorker; tests/board.test.ts 'answering an open question on the card (6E52FW)'
+- [x] Test: angenommener Ticket wird vom Gate der Folge-Lane nicht zurückgeschickt
+  proof: core/move/approved_test.go TestAcceptedTicketPassesTheApprovalGate, TestForcedAcceptRecordsTheApproval
+- [x] Annehmen schreibt das Ticket-Feld 'approved: <lane> by <Person>'; das Gate der Folge-Lane prüft dieses Feld, jaira ändert keine Datei außerhalb .jaira/ (decision Alex 2026-12-01)
+  proof: core/move/move.go recordApproval, core/gate/gate.go CodeNeedsApproval; tests core/move/approved_test.go, internal/cli/approved_test.go TestSetRefusesApproved
+- [x] Eingaben: Lane ohne requires-human-exit schreibt kein approved; zwei Freigabe-Lanes hintereinander halten zwei Einträge; Personenname mit Leerzeichen/Umlaut bleibt lesbar; Ticket älterer jaira-Version ohne Feld wird gelesen; Frage ohne Optionen bietet Ja/Nein; Frage mit Optionen über mehrere Zeilen oder '1)' im Fließtext wird nicht falsch zerlegt
+  proof: TestApprovalsPerLane (zwei Lanes, nur human-exit schreibt), Umlaut-Name in TestAcceptedTicketPassesTheApprovalGate, Ticket ohne Feld: TestSetRefusesApproved (approved=[]), questionChoices-Fälle in tests/board.test.ts
+- [ ] seen by a person: Optionen einer offenen Frage erscheinen als Buttons auf der Cockpit-Karte, die Wahl landet im Worker-Tab ohne Tippen
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] Go: Ticket-Feld 'approved' (Liste '<lane> by <Person>') in core/ticket/schema.go + Getter; 'jaira set approved=...' mit Exit-Usage verweigern (nur move schreibt es)
+- [x] Go: core/move — verlässt ein Ticket eine requires-human-exit-Lane vorwärts, schreibt move den Eintrag '<lane> by <kanonischer Name des Akteurs>' (ersetzt älteren Eintrag derselben Lane); Rücksendung auf/vor eine freigegebene Lane streicht deren Eintrag
+- [x] Go: Lane-Frontmatter 'requires-approval: <lane>' in core/lane/lane.go; gate.go verweigert Eintritt ohne passenden approved-Eintrag (Code approval_missing); move schreibt approved vor der Gate-Prüfung der Ziel-Lane
+- [x] Go: approved in 'jaira show --json' und im --for-lane-Payload; Tests: angenommen -> Folge-Lane nimmt an (DoD 4), nicht angenommen -> verweigert, set verweigert, Rücksendung streicht
+- [x] Cockpit: offene 'question' eines wartenden Tickets — nummerierte Optionen '1) ...' aus dem Fragetext als Buttons, sonst Ja/Nein; Wahl -> 'decision:' Note, question= leeren, an laufenden Worker-Pane (send-text wie Give back), sonst an die Cockpit-Session; Tests in tests/cockpit.test.ts
+- [x] Docs (Lane-Frontmatter requires-approval, Feld approved) + core/release/notes/6E52FW.md; Gates lokal: go test ./..., go vet, Cockpit-Tests
+
+## Progress
+- **2026-12-01 19:02 · Sascha** — parent session: uds:/run/user/1000/cc-socks/99306.sock
+- **2026-12-01 19:03 · Sascha** — decision (worker, settled): Teil-Freigaben (DoD 3) — die Karte zeigt die nummerierten Optionen aus 'question'/explain-Note wie heute schon für explain-Optionen (board.ts explanationOf); die Wahl wird als 'decision: <Person>: <Option>' Note geschrieben und, wenn eine Worker-Session für den Ticket läuft, per Cockpit an sie geschickt; ein neu gestarteter Worker liest sie aus den Notes. Kein neuer Kanal.
+- **2026-12-01 19:03 · Sascha** — question (offen, braucht Person): Woher weiß Annehmen, welches Gate-Feld es setzt? 1) (Empfohlen) Gate liest den Ticket, nicht eine Datei: Annehmen schreibt ein Ticket-Feld 'approved: <lane> by <Person>' (+ decision-Note); die Folge-Lane des Video-Boards prüft dieses Feld statt SCRIPT.md approved.de. Kleinste Änderung, jaira schreibt keine fremden Dateien; Nachteil: Video-Board-Lane-Prompt muss umgestellt werden, SCRIPT.md-Feld entfällt. 2) Lane-Frontmatter 'accept-sets: SCRIPT.md approved.de=true': Cockpit setzt den YAML-Pfad in der Datei im Worktree und committet. Generisch, aber jaira parst/editiert beliebige Dateien + commit. 3) Lane-Frontmatter 'on-accept: <shell>': Board-eigenes Kommando läuft beim Klick als die Person. Am flexibelsten, aber ein Klick führt committed Shell aus.
+- **2026-12-01 19:03 · Sascha** — waiting: Antwort auf Gate-Feld-Frage (parent uds:/run/user/1000/cc-socks/99306.sock) since 20:03
+- **2026-12-01 20:21 · Sascha** — decision (Alex 2026-12-01): Annehmen schreibt ein Ticket-Feld 'approved: <lane> by <Person>' plus decision-Note; das Gate der Folge-Lane liest dieses Ticket-Feld, nicht eine Datei im Worktree. jaira editiert keine fremden Dateien. Kleinste Änderung; der Lane-Prompt des Video-Boards wird umgestellt.
+- **2026-12-01 20:24 · Sascha** — plan-Begründung: (1) approved wird von 'jaira move' geschrieben, nicht vom Cockpit — so setzt jede Annahme (TUI, Cockpit, Terminal mit --force als Person) dasselbe Feld, und ein Agent kann es nicht mit 'jaira set' fälschen. (2) 'requires-approval: <lane>' an der Folge-Lane macht 'das Gate prüft das Feld' zur jaira-Regel statt zu einer Prompt-Prüfung, die kein Test erreicht; der Video-Board-Lane-Prompt muss seine SCRIPT.md-Prüfung entfernen und die Lane 'requires-approval: script-approval' tragen (Hinweis in Release-Note, das Board selbst ist nicht in diesem Repo). (3) Bekannte Grenze: ein Agent mit --force schreibt approved unter der git-Identität der Person — dieselbe Grenze wie die human-exit-Regel heute, nicht dieser Ticket. (4) DoD 2: die Note des Cockpit-Annehmen trägt den Autor im Note-Kopf; move schreibt zusätzlich nichts.
+- **2026-12-01 20:30 · Sascha** — progress: Go-Teil fertig (approved-Feld, recordApproval in move, requires-approval-Gate + Lane-Warnungen, set verweigert, show/--for-lane zeigen approved). Weiter: Cockpit-Teil (Frage-Optionen als Buttons), dann Docs+Release-Note. DoD 1 hängt noch an einem Cockpit-Test, dass Accept über jaira move --force läuft (tut es schon: register.tsx accepting).
+- **2026-12-01 20:40 · Sascha** — known limit: Teil-Freigaben erscheinen nur für Tickets mit gesetztem 'question'-Feld in einer Personen-Lane; eine Frage, die ein Worker nur per SendMessage an den Teamlead stellt, steht nicht auf der Karte. Ein Agent mit --force schreibt approved unter der git-Identität der Person (wie human-exit heute).

@@ -3,7 +3,7 @@ import type { ElementTable, EngineInterface, Register } from 'claude-code'
 import type { BoardView, CacheState, ThreadTally } from '../types'
 import {
   acceptTreeFor, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type GapItem, type Hunt, type HuntState, type NoteClass, type Option, type Waiting,
@@ -1339,6 +1339,16 @@ async function readExplanation($: EngineInterface, id: string, notes: { text: st
   if (!opened.isPlaced) $.ui.toast(`${t.explanationOf(id)}: ${notes.text}`)
 }
 
+// A ticket's open question, answered in the same pane (6E52FW): its numbered
+// options, or Yes and No, each a row to pick, and an own answer beside them.
+// What is picked goes onto the ticket and into its worker's tab, so the
+// person never types into that tab.
+async function readQuestion($: EngineInterface, id: string, question: string): Promise<void> {
+  await update($, explainingAtom, () => ({ id, text: questionChoices(question, t.yes, t.no), question: true as const }))
+  const opened = await $.ui.open({ id: EXPLANATION, title: t.answerOn(id), focus: true, closeOnEscape: true })
+  if (!opened.isPlaced) $.ui.toast(`${t.answerOn(id)}: ${question}`)
+}
+
 // An own answer is typed in a pane of its own, opened with focus, as Give
 // back asks: a field drawn into the open explanation pane after the pick is
 // not sure to get the keyboard.
@@ -1354,22 +1364,37 @@ async function askOwnAnswer($: EngineInterface, id: string): Promise<void> {
 // Accept where the band's own Accept would move it. A choice that does
 // neither goes to this session's conversation, the teamlead's, so it is
 // heard and not only left on the ticket.
-async function decide($: EngineInterface, id: string, text: string, action: Action | undefined, share: number): Promise<void> {
+// answers: the choice answers the ticket's open question rather than a
+// review's explanation - the question goes off the ticket and the answer to
+// its worker.
+async function decide($: EngineInterface, id: string, text: string, action: Action | undefined, share: number, answers = false): Promise<void> {
   if (!board) return
   // One pull for the note and the press it carries out: the copy pulled for
   // the note is the one Accept and Give back then find on the disk.
   const here = await ticketHere($, board, id)
   if (!here.ok) return fail($, `${t.decide} ${id}`, here.why)
   try {
-    await deciding($, id, text, action, share, here.dir)
+    await deciding($, id, text, action, share, here.dir, answers)
   } finally {
     await here.leave()
   }
 }
 
-async function deciding($: EngineInterface, id: string, text: string, action: Action | undefined, share: number, dir: string): Promise<void> {
+async function deciding($: EngineInterface, id: string, text: string, action: Action | undefined, share: number, dir: string, answers = false): Promise<void> {
   const done = await jaira($, dir, ['note', id, `decision: ${text}`])
   if (!done.ok) return fail($, `${t.decide} ${id}`, done.why)
+  if (answers) {
+    // Answered: the question goes off the ticket, as the worker would clear
+    // it, and the answer into its tab - the note above stays the record a
+    // worker started later reads.
+    const cleared = await jaira($, dir, ['set', id, 'question='])
+    if (!cleared.ok) return fail($, `${t.decide} ${id}`, cleared.why)
+    const worker = await toWorker($, id, `jaira-cockpit: ${id}: the person answered your question: ${text} (noted on the ticket as decision:, question cleared) - carry on`, dir)
+    await say($, t.answeredTo(id, worker))
+    void $.prompt.submit({ text: t.answerFor(id, text, worker) })
+    await refreshBoard($)
+    return
+  }
   await update($, decidedAtom, d => ({ ...d, [id]: text }))
   // Answered from here on, before the next look at the notes says so too.
   await update($, explainedAtom, e => (e[id] === undefined ? e : { ...e, [id]: { ...e[id], decided: text } }))
@@ -1892,6 +1917,28 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   const where = `${place.why}; ${started.parentWhy}`
   if (started.ok) return handedTo('new', `${why}; ${where}`, `${id}/worker (${started.pane ? `pane ${started.pane}, ` : ''}on ${place.branch ?? 'a new branch'})`)
   await handedTo('none', `${why}; ${where}; spawn.sh failed: ${started.err.slice(-160)}`)
+}
+
+// Types text into the tab of the worker that carries a ticket, when one
+// runs and waits at no dialog: the label of the tab it reached, or '' when
+// none was reached - no Herdr, no recorded worker, its tab gone, a dialog
+// open. Never starts a worker and never presses Enter into a dialog, as
+// Give back does not.
+async function toWorker($: EngineInterface, id: string, text: string, dir: string): Promise<string> {
+  const bin = await herdr($)
+  if (bin === undefined) return ''
+  const tabs = await run($, [bin, 'tab', 'list'], dir)
+  if (tabs?.exitCode !== 0) return ''
+  const tab = carrierTab(tabsOf(tabs.stdout), id)
+  const record = carrierOf(await readRecords($), id)
+  if (tab === undefined || record === undefined || tab.agent_status === 'blocked') return ''
+  if (await paneBlocked($, bin, record.pane, dir)) return ''
+  const sent = await run($, [bin, 'pane', 'send-text', record.pane, text], dir)
+  if (sent?.exitCode !== 0) return ''
+  await $.clock.sleep(1000)
+  if (await paneBlocked($, bin, record.pane, dir)) return ''
+  await run($, [bin, 'pane', 'send-keys', record.pane, 'enter'], dir)
+  return `${tab.label} (pane ${record.pane})`
 }
 
 // Herdr's own word on one pane, as spawn.sh reads it: blocked is its state
@@ -2505,6 +2552,9 @@ export const register: Register = (on, options) => {
               {explained[w.id] !== undefined
                 ? <Button key={`read-${w.id}`} label={t.readExplanation} onPress={() => void readExplanation($, w.id, explained[w.id]!)} />
                 : null}
+              {w.question !== '' && explained[w.id] === undefined
+                ? <Button key={`answer-${w.id}`} label={t.answer} onPress={() => void readQuestion($, w.id, w.question)} />
+                : null}
               {w.question !== ''
                 ? <Button key={`discuss-${w.id}`} label={t.discuss} onPress={() => void once($, w.id, () => openChat($, w.id, 'discuss', w.backTo))} />
                 : null}
@@ -2734,7 +2784,7 @@ export const register: Register = (on, options) => {
     const open = decided === undefined
     const pick = (o: Option) => {
       void $.ui.close({ id: EXPLANATION })
-      void decide($, id, `${o.key}) ${o.text}`, o.action, share)
+      void decide($, id, `${o.key}) ${o.text}`, o.action, share, explaining.question === true)
     }
     // An option whole: what it says, what picking it does in the band's
     // colours for that step, whether the review recommends it, highlighted;
@@ -2767,7 +2817,7 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column">
         {headRow({ Box, Button }, 'explanation-head', { key: 'explanation-close', label: t.close, onPress: () => void $.ui.close({ id: EXPLANATION }) })}
         {about(Text, ticket)}
-        <Box marginTop={ticket !== undefined ? 1 : 0}><Text bold>{t.explanationOf(id)}</Text></Box>
+        <Box marginTop={ticket !== undefined ? 1 : 0}><Text bold>{explaining.question === true ? t.answerOn(id) : t.explanationOf(id)}</Text></Box>
         {x.parts.map((p, i) => p.kind === 'option'
           // Open, each option is a row of its own to pick: the engine's
           // Select draws one line per option and cuts a long one, so the
@@ -2820,8 +2870,11 @@ export const register: Register = (on, options) => {
             void update($, answeringAtom, () => null)
             void $.ui.close({ id: ANSWER })
             // An own answer asks for something the options did not offer:
-            // it goes back, with the answer as the reason.
-            void decide($, id, answer.trim(), 'giveBack', share)
+            // it goes back, with the answer as the reason - unless it answers
+            // the ticket's open question, which goes to its worker instead.
+            void read($, explainingAtom).then(x => x?.id === id && x.question === true
+              ? decide($, id, answer.trim(), undefined, share, true)
+              : decide($, id, answer.trim(), 'giveBack', share))
           }}
         />
       </Box>

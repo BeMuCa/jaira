@@ -543,6 +543,31 @@ function partOf(l: string): Part {
   return { kind: 'text', text: l }
 }
 
+// An open question on a ticket, as an explanation the pane offers as a
+// choice (6E52FW): its numbered options, each a row to pick, or Yes and No
+// where it names none. The question field is one line, so the options are
+// read inline - "Ship it? 1) as is 2) after the fix" - and only a run that
+// counts 1), 2), ... from one with two or more is a choice: a lone "1)" in
+// the prose, or numbers out of order, leave the question whole.
+const INLINE_OPTION = /(?:^|\s)\(?([1-9])\)\s+/g
+export function questionChoices(question: string, yes: string, no: string): string {
+  const q = oneLine(question)
+  const marks = [...q.matchAll(INLINE_OPTION)]
+  const run: RegExpMatchArray[] = []
+  for (const m of marks) {
+    if (m[1] === String(run.length + 1)) run.push(m)
+    else if (m[1] === '1' && run.length < 2) run.splice(0, run.length, m)
+  }
+  if (run.length < 2) return `${q}\n1) ${yes}\n2) ${no}`
+  const lead = q.slice(0, run[0]!.index).trim()
+  const options = run.map((m, i) => {
+    const start = m.index! + m[0].length
+    const end = i + 1 < run.length ? run[i + 1]!.index! : q.length
+    return `${i + 1}) ${q.slice(start, end).trim()}`
+  })
+  return [...(lead === '' ? [] : [lead]), ...options].join('\n')
+}
+
 export function explanationOf(text: string): Explanation {
   const lines = text.split('\n').map(l => l.trim()).filter(l => l !== '')
   const parts: Part[] = lines.map(partOf)

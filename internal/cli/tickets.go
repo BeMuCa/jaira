@@ -1174,6 +1174,13 @@ its end. Review fields keep their history across loop rounds that way.`,
 					if k == ticket.FieldStatus {
 						return fail(ExitUsage, "use_move", "use 'jaira move' to change the lane, so gates are applied")
 					}
+					// An approval is a person's exit from a lane, written by
+					// the move that makes it: one typed here would be no
+					// approval at all.
+					if k == ticket.FieldApproved {
+						return fail(ExitUsage, "approved_by_move",
+							"approved is written when a person moves the ticket out of a requires-human-exit lane; it cannot be set")
+					}
 					if listFields[k] {
 						var items []string
 						for _, p := range strings.Split(v, ",") {
@@ -1394,6 +1401,9 @@ func newLanesCmd() *cobra.Command {
 						// band reads both rather than knowing lane names.
 						"human_exit":        l.RequiresHumanExit,
 						"requires_question": l.RequiresQuestion,
+						// The lane a person must have approved the ticket out
+						// of before it enters this one; "" for none.
+						"requires_approval": l.RequiresApproval,
 						// Where a loop lane sends work back to: the cockpit's Give
 						// back walks back from a person's lane and follows it to
 						// the lane that does the work (PGXJG0).
@@ -1558,7 +1568,7 @@ func newLanesShowCmd() *cobra.Command {
 					"after": l.After, "description": l.Description, "overrides": l.Overrides,
 					"rejects_to": l.RejectsTo, "max_rounds": l.MaxRounds, "holds": l.Holds,
 					"context": l.Context, "context_implied": l.ContextImplied, "context_invalid": l.ContextInvalid,
-					"human_exit": l.RequiresHumanExit,
+					"human_exit": l.RequiresHumanExit, "requires_approval": l.RequiresApproval,
 				})
 			}
 			w := cmd.OutOrStdout()
@@ -1784,6 +1794,7 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"definition_of_done": t.DoD,
 		"blocked_by":         t.BlockedBy,
 		"tags":               t.Tags,
+		"approved":           append([]string{}, t.Approved...),
 		"follows":            t.Follows,
 		"parent":             t.Parent,
 		"related":            t.Related,

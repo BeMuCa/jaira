@@ -229,6 +229,18 @@ export const t = {
   ownPlaceholder: 'goes onto the ticket as a decision',
   decide: 'Decide',
   decidedOn: (id: string) => `${id}: decision noted on the ticket`,
+  answer: 'Answer',
+  yes: 'Yes',
+  no: 'No',
+  answeredTo: (id: string, worker: string) =>
+    worker !== '' ? `${id}: answer noted and typed into ${worker}` : `${id}: answer noted on the ticket - no running worker reached`,
+  // The line into this session, the teamlead's, once a person answered a
+  // ticket's open question: whether its worker already has it, so the
+  // teamlead neither forwards it a second time nor leaves it lying.
+  answerFor: (id: string, text: string, worker: string) =>
+    worker !== ''
+      ? `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared, typed into ${worker}; forward nothing`
+      : `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared; no running worker reached - carry it on`,
   actionGiveBack: '[give back]',
   actionAccept: '[accept]',
   decisionFor: (id: string, text: string) =>

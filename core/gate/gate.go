@@ -43,6 +43,9 @@ const (
 	CodeVerdictSendBack = "verdict_sends_back"
 	CodeNeedsBughunt    = "needs_bughunt"
 	CodeHuntUncommitted = "hunt_uncommitted"
+	// CodeNeedsApproval: the lane requires-approval of a lane the ticket
+	// was never let out of by a person.
+	CodeNeedsApproval = "needs_approval"
 )
 
 // Violation is one reason a move was refused. Field is set when the fix is to
@@ -320,6 +323,24 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 				"this ticket does not use the %q step: its Options checklist does not tick %q. Skip to the next step, or tick the option with 'jaira dod %s --option %s'",
 				target.ID, target.RequiresOption, ticket.Handle(t.ID), target.RequiresOption),
 		})
+	}
+
+	// A lane that needs a person's approval reads it off the ticket, where
+	// the move out of the approving lane wrote it. This very move counts when
+	// it is that exit: leaving the approving lane forward, which needs_human
+	// below holds to a person's hand.
+	if a := target.RequiresApproval; a != "" && !t.ApprovedIn(a) {
+		src, ok := env.Lanes.Get(a)
+		exiting := ok && src.RequiresHumanExit && t.Status == a && to > from
+		if !exiting {
+			vs = append(vs, Violation{
+				Code:  CodeNeedsApproval,
+				Field: ticket.FieldApproved,
+				Message: fmt.Sprintf(
+					"lane %q needs a person's approval from %q, and %s has none: a person accepts it there, which writes 'approved: %s by <person>'",
+					target.ID, a, ticket.Handle(t.ID), a),
+			})
+		}
 	}
 
 	if target.RequiresQuestion && strings.TrimSpace(req.Question) == "" && strings.TrimSpace(t.Question) == "" {
