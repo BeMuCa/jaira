@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:23:50Z
+updated-at: 2026-12-01T20:23:55Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -50,6 +50,7 @@ claimed-at: 2026-12-01T19:02:34Z
 
 - [ ] Go: Ticket-Feld 'approved' (Liste '<lane> by <Person>') in core/ticket/schema.go + Getter; 'jaira set approved=...' mit Exit-Usage verweigern (nur move schreibt es)
 - [ ] Go: core/move — verlässt ein Ticket eine requires-human-exit-Lane vorwärts, schreibt move den Eintrag '<lane> by <kanonischer Name des Akteurs>' (ersetzt älteren Eintrag derselben Lane); Rücksendung auf/vor eine freigegebene Lane streicht deren Eintrag
+- [ ] Go: Lane-Frontmatter 'requires-approval: <lane>' in core/lane/lane.go; gate.go verweigert Eintritt ohne passenden approved-Eintrag (Code approval_missing); move schreibt approved vor der Gate-Prüfung der Ziel-Lane
 
 ## Progress
 - **2026-12-01 19:02 · Sascha** — parent session: uds:/run/user/1000/cc-socks/99306.sock
