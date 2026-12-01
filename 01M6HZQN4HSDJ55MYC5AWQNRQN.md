@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:46:49Z
+updated-at: 2026-12-01T04:46:51Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:45:51Z
@@ -30,7 +30,12 @@ round: 17
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: "none removed: ackLoaded (internal/cli/inbox.go:113) is the only new code and is called; AckAll removed with no caller left; its key-collect loop duplicates internal/tui/inbox.go:137 in 4 lines, left as is (an exported helper for 4 lines is not cheaper); TestAckOfAllKeysEmptiesTheInbox kept as the only multi-key Ack test"
+review-gaps: |-
+  blocker: core/refsync/refsync.go messageEntries returns inbox.Parse errors, so one unparseable line on any refs/jaira/inbox/<me>/<sender> ref fails Incoming, and with it every jaira fetch, jaira inbox and the TUI fetch for that person, for good: the line is append-only and Send never rewrites it. Ticket assignments are then never recorded either (DoD 2/4). Reproduced: pushed a commit adding 'not json' to grace's inbox from ada; grace's fetch and inbox exit 1 with 'inbox: message line 2: invalid character', and a ticket assigned to grace afterwards is not shown. Ticket refs that do not parse are already skipped (refsync.go Incoming 'not worth failing a fetch over'). Fix: skip the bad line (or record one 'unreadable message from <sender>' entry), keep the fetch going, and test it in core/refsync.
+  note: edge: internal/cli/msg.go:43 tries the person argument as a ticket id first, and Store.resolve matches id suffixes, so 'jaira msg ada hi' goes to the assignee of a ticket whose id ends in ADA (about 1 in 32768 per ticket for a 3-letter name); the output names the ticket, so it is visible. Fix: prefer a known person, or require a full 6-char handle.
+  note: edge: inbox.json sits in ~/.jaira/repo/<key of the clone path>, so a clone deleted and re-cloned at the same path shows the old clone's entries (seen in review with a scratch repo); a fetch whose Seen names no ref the clone has could reset it.
+  note: edge: earlier review notes still stand: in a worktree that has never fetched, a message whose ack was pruned after 30 days can come back; a failed handover push leaves the wip commit; --ack <id> also acks messages about that ticket; @{-1} passes CheckBranch.
+  note: limit: messages are readable by anyone with the repository (documented in msg --help and the release note).
 hunt-verdict: "pass: stop-after-fix, no hunt in round 17 (delta c439f94b8..98d1eff0f touches no locking or parser: Ack goes through update under inbox.lock, unchanged; the only change is which keys inbox --all passes to it)"
 test-verdict: "pass: go build ./... RC=0; go test ./core/inbox ./internal/cli ./core/release -count=1 -p 2 with the three skips RC=0, all ok; the named DoD proof tests in core/refsync, internal/tui, core/gitref, core/ticket run and pass; every DoD proof name exists in the tree; DoD 1-19 and 21 verified; DoD 20 'seen by a person' left open for the person; scratch HOME board: inbox --all RC=0 empty, --all with --ack RC=2, bad --ack RC=5, two parallel inbox --all both RC=0"
 review-verdict: "accept: DoD 1-19 and 21 are met by the code and their tests; both earlier blockers are closed; no blocker found. One fix-now edge (inbox --all acks entries it never loaded). DoD 20 is the person's to tick"
