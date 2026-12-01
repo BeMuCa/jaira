@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T16:24:15Z
+updated-at: 2026-12-01T16:24:18Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T16:14:02Z
@@ -52,7 +52,7 @@ back-count: 1
 - [x] Comms hat die Tabs "(N) Notification" und "(C) Chat"; Taste N und Taste C schalten zwischen ihnen um
   proof: internal/tui TestBOpensCommsAndNAndCSwitchTabs (N and C switch)
 - [x] Notification: links die Liste, neuester Eintrag oben; rechts der gewaehlte Eintrag mit allen Feldern
-  proof: internal/tui TestTheNotificationListIsNewestFirst; TestTheDetailShowsEveryField
+  proof: internal/tui TestTheNotificationListIsNewestFirst; TestTheDetailShowsEveryField; TestTheNotificationCursorStaysInsideTheModal
 - [-] Notification zeigt vorerst nur Ticket-Zuweisungen
   proof: superseded by DoD 9: berkc 01.12 chose the V1 notification types (note 30.11 23:12), not ticket assignments only
 - [x] Chat zeigt Nachrichten je Teamkollege aus jaira msg
