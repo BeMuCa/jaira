@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:46:56Z
+updated-at: 2026-12-01T04:46:59Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:45:51Z
@@ -352,3 +352,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 04:28 · Berk** — critique (round after review fix-now c439f94b8..7061d8f41, one pass with optimize list): core/release/notes/WQNRQN.md:2 (added in 7061d8f41) is not client-facing and is wrong: the whole inbox feature incl. --all is unreleased on this branch (file absent on master), so AckAll-vs-loaded-keys never reached a user; it only narrows a ms race inside one invocation; and "--all clears only the entries it listed" is false because --all lists nothing, it prints a count. Delete that line; line 1 already covers --all. Code delta (internal/cli/inbox.go ackLoaded via inbox.Ack, AckAll removed, tests) has no finding. Optimize passes waited for next round per lane prompt; nothing to remove in the code: AckAll had no other caller, TestAckOfAllKeysEmptiesTheInbox is the only multi-key Ack test so it stays.
 - **2026-12-01 04:28 · Berk** — worker w-wqnrqn in-progress (critique send-back, one line): deleted the release-note line about inbox --all clearing only listed entries; the feature is unreleased, so the line describes no change a user could notice, and --all prints a count, not a list. Done by the worker directly: a one-line deletion, no code.
 - **2026-12-01 04:33 · Berk** — critique+optimize (one pass, stop-after-fix; delta c439f94b8..98d1eff0f, 43+/11-): prior critique finding (release-note line 2) answered by 98d1eff0f, line gone, line 1 still covers --all; no AckAll left anywhere. Optimize: ackLoaded is the only new code; its 4-line key loop mirrors internal/tui/inbox.go:137 ackInboxRow (pre-existing) - too small to warrant an exported inbox.Keys helper, left. go vet + go test ./core/inbox ./internal/cli green.
+- **2026-12-01 04:46 · Berk** — review: done at 98d1eff0f
