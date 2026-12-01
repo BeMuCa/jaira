@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T15:43:16Z
+updated-at: 2026-12-01T15:43:35Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:39:33Z
@@ -55,7 +55,7 @@ claimed-at: 2026-12-01T15:39:33Z
 
 <Steps, in order — filled in by the pre-process step, or by you.>
 
-- [ ] P1 core/inbox kinds: question, reject_request, acceptance, pr_ready, milestone_done (derived) and gave_back, rejected, new_milestone, new_epic, roadmap (recorded); Kind label text for each; Entry gains no new field unless needed (Text carries the why/question)
+- [x] P1 core/inbox kinds: question, reject_request, acceptance, pr_ready, milestone_done (derived) and gave_back, rejected, new_milestone, new_epic, roadmap (recorded); Kind label text for each; Entry gains no new field unless needed (Text carries the why/question)
 - [ ] P2 core/inbox Derive(tickets, milestones, mine, terminal) []Entry: the five state-derived kinds with the keys from the brainstorm note; Rows/Unseen merge recorded entries with derived ones not in Acked, newest first; Ack works on derived keys; one test per kind incl. a new question re-notifying after an ack
 - [ ] P3 core/refsync Incoming: gave_back (back-from newly set, old status signoff/human/review, sender back-by not me, ticket mine) and rejected (rejected-kind newly set by someone else, ticket mine) in assignmentEntries' diff; new_milestone/new_epic/roadmap from milestone and epic refs (seen keys milestone:<id>, epic:<name> in the inbox Seen map, baseline on first fetch, sender = author of the ref commit via a small gitref helper, skip when it is me); one test per kind
 - [ ] P4 core/inbox Chat(repo, mine []slug, other slug) []Mail: incoming refs/jaira/inbox/<me>/<them> and outgoing refs/jaira/inbox/<them>/<me> merged, oldest first; Partners(repo, mine) lists the people with either ref; test
