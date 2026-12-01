@@ -563,7 +563,7 @@ func (r *Repo) CheckBranch(name string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("handover-branch %q is not a branch name; nothing was checked out", name)
+	return fmt.Errorf("branch %q is not a branch name; nothing was checked out", name)
 }
 
 // fastForward moves the local branch to upstream when the local branch is an

@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: optimize
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,28 +17,20 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:45:58Z
+updated-at: 2026-12-01T01:53:05Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T01:37:15Z
+claimed-at: 2026-12-01T01:48:37Z
 question: ""
-outcome-what: "assignmentEntries always carries now.HandoverMessage; handover (commit or note changed) only decides whether an entry fires; test TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote added"
-outcome-why: "optimize send-back"
-outcome-resolves: "optimize finding of 01:08"
-review-summary: "Full review at cb4b8b7b2 (45 commits, ~2400 non-test lines). Ships a per-clone inbox (core/inbox, inbox.json in the repo state dir, locked read-modify-write, acked keys kept 30 days, a shared Seen map of ticket-ref commits as the classification baseline). refsync.Incoming now reads each ticket ref against what the clone last saw and records 'assigned' (assignee became me, or a new handover commit/note, by someone not me) and 'taken' entries, plus messages from per-pair refs refs/jaira/inbox/<to-slug>/<from-slug> (append-only JSON lines, CAS push with 4 retries). Store.Mutate/Create/Pull stamp assigned-by and drop a stale handover-message; show and the TUI detail print 'from -> to'. New commands: inbox [--ack|--all] (rows grouped per fetch+sender+milestone/epic, --json marks human text), msg, handover (commits tracked changes as wip, pushes the branch before writing, records branch/commit/--message), take, milestone assign, people 'active'; pull/take check the handed branch out in a worktree beside the clone. TUI: banner above the lanes, card mark, i-list, ack by x/enter/opening the detail. Build, vet and go test of core/inbox refsync gitref gitrepo ticket people, internal/cli, internal/tui all ok."
+outcome-what: "pull and take refuse a handover-branch that is not a branch name before any git call; the TUI opening a ticket acks only its assignments and takeovers, messages wait for x; Mutate drops handover-branch and handover-commit with the note on an assignee change; take keeps the branch for the pull after it"
+outcome-why: "review send-back: blockers 1 (option-shaped branch ran git upload-pack) and 2 (opening a ticket acked messages), edge 3 (stale handover branch after a plain assignee change)"
+outcome-resolves: "review blockers 1 and 2, edge stale handover branch"
+review-summary: "no blocker; the review fix cb4b8b7b2..17088e12a is complete. Checked: every git use of handover-branch goes through internal/cli/pull.go:158 CheckBranch before CheckedOut/fetch/worktree add (also the take guess path), AddWorktree checks again and adds '--'; handover-commit reaches no git command; TUI ack acks Assigned+Taken only (the 3 kinds in core/inbox/inbox.go:34-36). Small: (a) core/gitrepo/git.go CheckBranch message always says 'handover-branch' though take's guessed branch also goes through it - say 'branch'; (b) check-ref-format --branch accepts '@{-1}' (expands to the previous branch) and '+x' (forced refspec) - not injection, but CheckBranch could also refuse a leading '+' or '@'; (c) internal/cli/handover.go take rewrites handover-branch/commit only to undo Mutate's drop in core/ticket/store.go:1610 - it works, a comment at the drop naming take as the exception would make the coupling findable"
 round: 15
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: |-
-  blocker: security hole - core/gitrepo/git.go AddWorktree passes the ticket field handover-branch (anyone with push access to the ticket ref writes it) unchecked into 'git fetch --quiet <remote> <branch>' and 'git worktree add -b <branch>'; reached from internal/cli/pull.go pullWorktree on every 'jaira pull <id>' and 'jaira take <id>'. Reproduced: AddWorktree(path, "origin", "--upload-pack=touch PWNED; git-upload-pack") on a local-path remote ran the command (scratch test, removed). Fix: refuse a branch that starts with '-' or fails 'git check-ref-format --branch' before any git call (pullWorktree and AddWorktree), with a test.
-  blocker: wrong result, DoD 13/6 - a message about a ticket ('jaira msg <id> ...') is acked unread when its receiver opens that ticket from the board: internal/tui/model.go:2082 showDetail -> inbox.go:151 ackTicket -> core/inbox AckTicket acks every entry with that ID, Message entries included, and the detail never shows the message text. Reproduced with a scratch TUI test (removed). core/inbox/send.go:90 itself calls a message that vanishes unseen the failure this package exists to prevent. Fix: let opening a detail ack only Assigned/Taken entries (or show the waiting messages in the detail), plus a test.
-  note: edge: a plain 'jaira set <id> assignee=...' (Store.Mutate) clears handover-message but leaves handover-branch/handover-commit, so a later 'jaira pull' by the new assignee checks out a stale branch the person never handed over (testing 01.12 saw it); clearing both beside the message in Mutate closes it.
-  note: edge: testing 01.12 saw once (BS2700) a receiver's first fetch after 'set assignee=carol' record no entry while Seen already held the post-set sha; not reproduced in 4 runs, cause unknown - a possible miss under DoD 19.
-  note: edge: inbox.Clean drops all Unicode Cf, so ZWJ/ZWNJ/LRM/RLM in names and text are shown altered (emoji families, Persian); display only (bughunt 01.12).
-  note: limit: a clone's first fetch is a baseline, so a handover that lands before the receiver ever fetched shows on the ticket but not in the inbox (refsync.go Incoming, decision P4).
-  note: limit: repeated entries after inbox.json or refs-seen are destroyed, accepted by berkc 01.12 under rule 19.
-  note: limit: messages on refs/jaira/inbox/* are readable by everyone with the repository, decision 26.11, said in msg --help and the release note.
+review-gaps: "added the comment at Mutate's handover drop (core/ticket/store.go) naming 'jaira take' as the fn that writes branch+commit back - the coupling already has the simple shape (drop only what fn did not write), so no code moved; CheckBranch message says 'branch' not 'handover-branch' (take's guessed branch goes through it). Left: critique (b) refusing leading '+'/'@' (behaviour change, not cleanup); AckTicket stays (internal/cli/inbox.go:145 uses it); no duplication or dead code in cb4b8b7b2..HEAD"
 hunt-verdict: "pass: bughunt done at cb4b8b7b2, 0 blocker, 1 change edge (Clean drops legitimate Cf characters, note on ticket), 0 pre-existing"
 test-verdict: "pass: suite green (RC=0, 7 packages ok incl. core/shipped, race not used), DoD 1-19 and 21 verified in the tree by test names; DoD 20 left for the person (seen by a person in a terminal); handover, take, second handover note at same commit, reassign after handover (no old note), failed handover (exit 1, assignee unchanged), two parallel msg writers all checked on a scratch bare remote"
 review-verdict: "send-back: 2 blockers - handover-branch from the ticket ref is passed to git fetch/worktree add unchecked (command execution via --upload-pack on jaira pull/take), and opening a ticket in the TUI acks a message about it unread"
@@ -344,3 +336,5 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 01:37 · Berk** — review: done at cb4b8b7b2
 - **2026-12-01 01:37 · Berk** — review: blockers (1) core/gitrepo/git.go AddWorktree takes handover-branch from the ticket ref unchecked into 'git fetch <remote> <branch>' / 'worktree add -b': a branch '--upload-pack=<cmd>' runs <cmd> on jaira pull/take (reproduced on a local remote) - validate with git check-ref-format --branch and refuse a leading '-', test it; (2) TUI showDetail->ackTicket->inbox.AckTicket acks Message entries about the ticket unread (reproduced) - ack only Assigned/Taken there or show the messages in the detail, test it. Edges in review-gaps.
 - **2026-12-01 01:45 · Berk** — in-progress fix round (review blockers 1,2, edge 3): Mutate now drops handover-branch and handover-commit with the note when the assignee changes and fn did not write them, as asked. That also hit 'jaira take': its Mutate changes only the assignee and pull runs after it, so a take would have lost the handed branch. take now writes the branch and commit back from the ticket it read (internal/cli/handover.go take Mutate); test TestTakeKeepsTheHandedBranchForThePullThatFollows. Also: pullWorktree and AddWorktree refuse a non-branch name via gitrepo.CheckBranch before CheckedOut or fetch; the TUI opening a ticket acks only assignments and takeovers via inbox.AckTicketAssignments; jaira inbox --ack <id> unchanged (its help says a ticket id acks that ticket's entries).
+- **2026-12-01 01:48 · Berk** — critique (round after review): delta cb4b8b7b2..17088e12a judged; no blocker, 3 small points in review-summary (CheckBranch wording, '@{-1}'/'+x' pass check-ref-format, take/Mutate coupling). Verified check-ref-format --branch on '@{-1}' and '+x' both exit 0 in a scratch repo. Grep: handover-branch reaches git only via pull.go->AddWorktree; handover-commit reaches no git command. 190 non-test lines > 50, so optimize runs as its own lane.
+- **2026-12-01 01:52 · Berk** — optimize (delta cb4b8b7b2..HEAD): take/Mutate coupling already has the simpler shape (Mutate drops a handover field only when fn did not write it; take writes branch+commit in its own fn) - nothing smaller is behaviour-neutral, so only a comment at the drop naming take. CheckBranch message now says 'branch' (take's guessed branch goes through it too). Left critique (b) '+x'/'@{-1}' refusal: behaviour change, not a cleanup. AckTicket not dead: internal/cli/inbox.go:145 uses it.
