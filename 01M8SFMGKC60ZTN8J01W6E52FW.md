@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:07:11Z
+updated-at: 2026-12-01T21:09:02Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -35,7 +35,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "register.tsx: the send-text/sleep/blocked/enter sequence was in givingBack and again in the new toWorker - folded into typeInto, used by both (Give back behaviour unchanged, its tests green); a dialog opening before the Enter now tells the answerer where to press Enter instead of 'not reached'. Left: toWorker reads the tab list and session records itself rather than sharing givingBack's lookup, which needs more (chooseWorker, spawn); move.go 'unknown' for an empty actor kept, a hand-built identity can be empty"
+review-gaps: "Reached (to/held/none) was spelled out three times (register.tsx toWorker, texts.ts answeredTo, answerFor) - one exported type in board.ts now. Left: mergeApproved beside mergeList on purpose - mergeList keeps a one-sided removal for tags/related (union bias), approved must honour it; changing mergeList would change every list field's merge. Earlier round: typeInto shared by Give back and toWorker"
 test-verdict: "pass: go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 592/592; DoD 1-6 verified in the tree (approved_test.go, approved CLI test, cockpit 6E52FW tests); scratch board with script-approval->build: agent move refused rc=3 needs_human, 'set approved=' refused, person --force writes 'approved: script-approval by Jürgen Müller' and --for-lane shows it, ticket skipping approval refused needs_approval rc=3, send-back removes the field; two parallel forced moves both rc=0, one entry, status build. DoD 7 (seen by a person) left for the person"
 hunt-verdict: "fail: 4 change findings (1 blocker: merge drops/resurrects approved), sent back"
 ---
