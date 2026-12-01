@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: critique
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:41:37Z
+updated-at: 2026-12-01T20:41:42Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -33,6 +33,10 @@ outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben wer
 review-summary: |-
   core/move/move.go recordApproval writes approved on every exit from any requires-human-exit lane, so every ticket accepted from signoff into done gains an 'approved: signoff by …' line nobody reads; record it only when an installed lane declares requires-approval naming the lane left
   core/move/move.go recordApproval checks RequiresBlockedReason on the source lane: a parking lane that is also a person's exit does not exist on any board; drop that half
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
