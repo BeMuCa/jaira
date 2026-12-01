@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:34:50Z
+updated-at: 2026-12-01T15:36:26Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:34:50Z
@@ -25,7 +25,7 @@ question: ""
 outcome-what: "unreadable inbox ref (no messages file, or tip not a commit) is recorded once as an entry and the fetch goes on; message ticket handle cleaned in inbox.Line and the bundle row"
 outcome-why: "review send-back"
 outcome-resolves: "review blocker inbox ref without messages file; edge uncleaned handle"
-review-summary: "non-blocking: core/refsync/refsync.go:1253 sets From: from (raw slug) where the unreadable-message entry at :1277 uses y.name(from) - use y.name(from) for the same display name; its text says '(no messages file)' also for a tip that is not a commit - 'unreadable inbox ref' alone would be accurate. Shape is right: skip-and-show per sender keeps the last seen tip, so no message is lost once the ref is readable again"
+review-summary: "Full review at f33fd38ab (the delta from a67f6a716 is 81 lines, over the 50-line limit). The branch adds a personal inbox: a fetch compares every ticket ref with the commit this clone last saw and records 'assigned to you by X' or 'taken from you by X' in inbox.json, which every worktree shares and which is guarded by a lock. Messages live on refs/jaira/inbox/<recipient>/<sender>, one JSON line per message, and only lines added since the last seen tip are recorded. New commands: jaira inbox (--ack, --all), msg, handover (commits tracked changes, pushes the branch first, then writes branch, commit and an optional note onto the ticket), take, milestone assign, and people with an active list. jaira pull/take check out the handed branch in a worktree beside the clone. show and the TUI detail print 'from -> to'. The TUI gets a banner, a ✉ mark on cards, and an i list where x acks. This round's fix: an inbox ref that cannot be read (no messages file, or a tip that is not a commit) becomes one entry keyed by its tip instead of failing every fetch. The last review's blocker is closed. A message's ticket handle is now cleaned before display."
 round: 19
 back-from: review
 back-by: lane
