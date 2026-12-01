@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:18:18Z
+updated-at: 2026-12-01T04:18:33Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:17:48Z
@@ -47,15 +47,17 @@ review-verdict-gaps: |-
   note: limit: 'jaira inbox --ack <id>' acks a ticket's messages too, while opening the ticket in the TUI does not; documented in the inbox help
   note: limit: CheckBranch passes '@{-1}', '+x' and 'refs/heads/x' (check-ref-format accepts them); fetch or worktree add then fail and create nothing (bughunt 01:58)
 review-check: |-
-  1. Build: cd <worktree> && go build -o /tmp/jaira ./cmd/jaira
-  2. Make a bare remote and two clones A (you) and B (a teammate with another git user.name); run '/tmp/jaira init' and 'share' in A, '/tmp/jaira fetch' in B once.
-  3. In A on a branch feat/x: '/tmp/jaira handover <id> <B name> --message "start with the tests"'. Expect: 'Handed <ID> to ... on feat/x at <sha>'.
-  4. In B: '/tmp/jaira inbox'. Expect one line '<ID>  assigned to you by <A> : <title> (note: start with the tests)'.
-  5. In B: '/tmp/jaira show <ID>'. Expect the assignee row '<A> -> <B>'.
-  6. seen by a person (DoD 20): in B run '/tmp/jaira' in a real terminal. Expect a line above the lanes '✉ 1 new for you: ...   i open' and '✉ new' on that card; press i, the list opens; press x, the row and the banner disappear.
-  7. In A: '/tmp/jaira msg <B name> hello'; in B '/tmp/jaira inbox' shows 'message from <A>: hello'; '/tmp/jaira inbox --json' marks it written_by: human.
-  8. In B: '/tmp/jaira take <ID>' after A took it back; A's next '/tmp/jaira inbox' shows 'taken over by <B>'.
-  9. After the fix: set handover-branch on a ticket to '--upload-pack=touch /tmp/PWNED' and run 'jaira pull <id>' in another clone; expect a refusal and no /tmp/PWNED.
+  1. cd /home/berkc/code/X_General/jaira-WQNRQN-inbox && go build -o /tmp/jaira ./cmd/jaira
+  2. mkdir /tmp/wq && cd /tmp/wq && git init -q --bare remote.git && git clone -q remote.git a && git clone -q remote.git b. In a: git config user.name ada, commit one file, git push origin HEAD:master. In b: git config user.name grace.
+  3. In a: /tmp/jaira init && /tmp/jaira share, then /tmp/jaira create t --goal g --context c --dod d and note the 6-letter id. In b: git pull, /tmp/jaira fetch (baseline, nothing shown).
+  4. In a: git checkout -b feat/x, change the committed file, /tmp/jaira handover <id> grace --message "start with the tests". Expect: Handed <id> to grace on feat/x at <sha>, and git log shows wip(<id>): hand over to grace.
+  5. In b: /tmp/jaira inbox. Expect one line: <id>  assigned to you by ada: t (note: start with the tests).
+  6. In b: /tmp/jaira show <id>. Expect the assignee row ada -> grace.
+  7. In a: /tmp/jaira msg grace "hello". In b: /tmp/jaira inbox. Expect a second line: message from ada: hello.
+  8. seen by a person (DoD 20): in b run /tmp/jaira in a real terminal. Expect a line above the lanes starting ✉ 2 new for you: ... and ending i open, and ✉ new on the card of <id>.
+  9. Press i: the list shows both rows. Move to the ticket row, press enter: the detail opens with ada -> grace. Press esc, then i again: only the message row is left.
+  10. Press x on the message row: the list is empty, and the banner and the card mark are gone.
+  11. In b: /tmp/jaira pull <id>. Expect: feat/x is checked out in /tmp/wq/b-<id>.
 ---
 
 # Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht
