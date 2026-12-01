@@ -6,7 +6,8 @@
 - `jaira take <id>` makes you the assignee of a ticket someone else holds; that person sees it as taken on their next `jaira fetch`, so tell them before you take a ticket they are working.
 - `jaira take <id>` also checks out the branch the ticket's work is on in a worktree beside your clone, when the ticket has no handover and exactly one remote branch carries its id; use that worktree for the work and not your own checkout.
 - `jaira pull <id>` checks out the branch a handover named in a worktree beside your clone, and makes no worktree for a ticket that has no handover; a plain pull never guesses a branch from its name. If a local branch of that name has diverged from the remote, no worktree is made: move or delete the local branch, then pull again.
-- The board shows a line above the lanes while something waits for you: `i` opens the list, enter on a ticket opens it and clears it, `x` clears a row, and a `✉ new` on a card marks a ticket with something waiting.
+- The board shows a line above the lanes while something waits for you: `i` opens the list, enter on a ticket opens it and clears its assignments and takeovers, a message about it stays until `x` clears its row, and a `✉ new` on a card marks a ticket with something waiting.
+- `jaira pull <id>` and `jaira take <id>` refuse a handover branch that is not a branch name, such as one starting with `-`, and check out nothing; the refusal says so.
 - `jaira people` also lists `active`, the names on this board's tickets and the git authors of the last 30 days; read it to find the name to assign a ticket to.
 - `jaira show <id>` and the TUI detail show `alex -> berkc` when someone else handed the ticket to the person named second; read the first name as the person who gave it to you.
 - Keep anything private out of `jaira msg`: messages travel on a git ref that every clone fetches, so anyone with this repository can read them.

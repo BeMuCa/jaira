@@ -1603,12 +1603,18 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	if err := fn(t); err != nil {
 		return nil, err
 	}
-	// A change of assignee that wrote no handover note ends the note the last
-	// handover left: that note was for the previous assignee.
+	// A change of assignee that wrote no handover fields ends the ones the last
+	// handover left: the note was for the previous assignee, and the branch and
+	// commit are where that assignee left the work.
 	after, _, _ := t.doc.Scalar(FieldAssignee)
-	if after != before && !t.doc.Written(FieldHandoverMessage) {
-		if err := t.doc.Remove(FieldHandoverMessage); err != nil {
-			return nil, err
+	if after != before {
+		for _, f := range []string{FieldHandoverMessage, FieldHandoverBranch, FieldHandoverCommit} {
+			if t.doc.Written(f) {
+				continue
+			}
+			if err := t.doc.Remove(f); err != nil {
+				return nil, err
+			}
 		}
 	}
 	// A name newly put in the assignee is recorded with who put it there, so

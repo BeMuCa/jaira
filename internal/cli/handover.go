@@ -173,6 +173,16 @@ Taking a ticket you already hold does nothing.`,
 					if err := tk.Doc().SetScalar(ticket.FieldAssignee, me); err != nil {
 						return err
 					}
+					// The work stays where the last handover left it: the pull after this
+					// checks out that branch, and Mutate would otherwise drop it.
+					if tk.HandoverBranch != "" {
+						if err := tk.Doc().SetScalar(ticket.FieldHandoverBranch, tk.HandoverBranch); err != nil {
+							return err
+						}
+						if err := tk.Doc().SetScalar(ticket.FieldHandoverCommit, tk.HandoverCommit); err != nil {
+							return err
+						}
+					}
 					return ticket.AppendNote(tk.Doc(), fmt.Sprintf("%s took this ticket over from %s", me, shownName(prev)), time.Now(), me)
 				}); err != nil {
 					return err

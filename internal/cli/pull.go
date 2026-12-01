@@ -155,6 +155,9 @@ func pullWorktree(s *ticket.Store, id string, guess bool) string {
 	if branch == "" {
 		return ""
 	}
+	if err := repo.CheckBranch(branch); err != nil {
+		return fmt.Sprintf("%s: %v", handle, err)
+	}
 	if repo.CheckedOut(branch) {
 		return ""
 	}

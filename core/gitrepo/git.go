@@ -534,21 +534,36 @@ func (r *Repo) CheckedOut(branch string) bool {
 // some worktree already is refused before anything moves, so no caller can
 // move a checked-out branch under its worktree.
 func (r *Repo) AddWorktree(path, remote, branch string) error {
+	if err := r.CheckBranch(branch); err != nil {
+		return err
+	}
 	if r.CheckedOut(branch) {
 		return fmt.Errorf("branch %s is already checked out in a worktree, so no worktree was made for it", branch)
 	}
-	if _, err := r.run("fetch", "--quiet", remote, branch); err != nil {
+	if _, err := r.run("fetch", "--quiet", "--", remote, branch); err != nil {
 		return err
 	}
 	if _, err := r.run("show-ref", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
 		if err := r.fastForward(branch, remote+"/"+branch); err != nil {
 			return err
 		}
-		_, err = r.run("worktree", "add", path, branch)
+		_, err = r.run("worktree", "add", "--", path, branch)
 		return err
 	}
-	_, err := r.run("worktree", "add", "--track", "-b", branch, path, remote+"/"+branch)
+	_, err := r.run("worktree", "add", "--track", "-b", branch, "--", path, remote+"/"+branch)
 	return err
+}
+
+// CheckBranch refuses a name that is not a branch name: one git would read as an
+// option, or that check-ref-format --branch rejects. A caller checks before it
+// runs any git command with the name.
+func (r *Repo) CheckBranch(name string) error {
+	if !strings.HasPrefix(name, "-") {
+		if _, err := r.run("check-ref-format", "--branch", name); err == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("handover-branch %q is not a branch name; nothing was checked out", name)
 }
 
 // fastForward moves the local branch to upstream when the local branch is an

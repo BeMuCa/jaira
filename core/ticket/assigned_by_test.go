@@ -114,13 +114,20 @@ func TestHandoverFieldsDecode(t *testing.T) {
 	}
 }
 
-// A handover sets the assignee and its note in one Mutate. A later change of
-// assignee that does not write a note must not leave the old note on the
-// ticket, or the new assignee is shown a note meant for someone else.
+// A handover sets the assignee, its branch, its commit and its note in one
+// Mutate. A later change of assignee that does not write them must not leave
+// them on the ticket, or the new assignee is shown a note and a branch meant for
+// someone else.
 func TestMutateDropsHandoverNoteWhenAssigneeChangesWithoutOne(t *testing.T) {
 	s := assignedByStore(t)
 	if _, err := s.Mutate("AAAAAA", func(t *Ticket) error {
 		if err := t.Doc().SetScalar(FieldAssignee, "carol"); err != nil {
+			return err
+		}
+		if err := t.Doc().SetScalar(FieldHandoverBranch, "feat/x"); err != nil {
+			return err
+		}
+		if err := t.Doc().SetScalar(FieldHandoverCommit, "abc1234"); err != nil {
 			return err
 		}
 		return t.Doc().SetScalar(FieldHandoverMessage, "FOR CAROL")
@@ -136,8 +143,9 @@ func TestMutateDropsHandoverNoteWhenAssigneeChangesWithoutOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Assignee != "grace" || got.HandoverMessage != "" {
-		t.Errorf("assignee %q handover-message %q, want grace and no note", got.Assignee, got.HandoverMessage)
+	if got.Assignee != "grace" || got.HandoverMessage != "" || got.HandoverBranch != "" || got.HandoverCommit != "" {
+		t.Errorf("assignee %q handover-message %q branch %q commit %q, want grace and no handover fields",
+			got.Assignee, got.HandoverMessage, got.HandoverBranch, got.HandoverCommit)
 	}
 }
 

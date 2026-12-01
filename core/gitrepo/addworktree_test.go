@@ -113,3 +113,38 @@ func TestAddWorktreeRefusesABranchCheckedOutElsewhere(t *testing.T) {
 		t.Errorf("worktree %s was made for a branch checked out elsewhere", wt)
 	}
 }
+
+// A handover-branch comes from the ticket ref, so it is a value anyone may have
+// written. One that git would read as an option runs nothing: no fetch, no
+// upload-pack, no worktree.
+func TestAddWorktreeRefusesABranchNameThatIsAnOptionAndRunsNothing(t *testing.T) {
+	clone, _ := featureRig(t)
+	marker := filepath.Join(filepath.Dir(clone), "ran")
+	wt := filepath.Join(filepath.Dir(clone), "wt")
+
+	err := (&Repo{Dir: clone}).AddWorktree(wt, "origin", "--upload-pack=touch "+marker)
+	if err == nil || !strings.Contains(err.Error(), "is not a branch name") {
+		t.Fatalf("AddWorktree with an option-shaped branch: err %v, want a refusal that says it is not a branch name", err)
+	}
+	if _, statErr := os.Stat(marker); statErr == nil {
+		t.Errorf("the option-shaped branch ran its command: %s exists", marker)
+	}
+	if _, statErr := os.Stat(wt); statErr == nil {
+		t.Errorf("worktree %s was made for a branch name that is not one", wt)
+	}
+}
+
+func TestAddWorktreeRefusesAStringThatIsNoBranchName(t *testing.T) {
+	clone, _ := featureRig(t)
+	wt := filepath.Join(filepath.Dir(clone), "wt")
+
+	for _, name := range []string{"feat..x", "bad name", "feat.lock"} {
+		err := (&Repo{Dir: clone}).AddWorktree(wt, "origin", name)
+		if err == nil || !strings.Contains(err.Error(), "is not a branch name") {
+			t.Errorf("AddWorktree(%q): err %v, want a refusal that says it is not a branch name", name, err)
+		}
+	}
+	if _, statErr := os.Stat(wt); statErr == nil {
+		t.Errorf("worktree %s was made for a name that is not a branch", wt)
+	}
+}

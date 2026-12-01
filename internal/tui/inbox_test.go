@@ -148,3 +148,20 @@ func TestHelpListsTheInboxKey(t *testing.T) {
 		t.Errorf("the help screen does not list i for the inbox:\n%s", out)
 	}
 }
+
+func TestOpeningATicketsDetailLeavesItsMessagesWaiting(t *testing.T) {
+	m := newTestModel(t, 150, 40)
+	tk := focusBacklog(t, m, "Rate limit the login endpoint")
+	recordInbox(t, m,
+		assignedEntry(tk, "alex"),
+		inbox.Entry{Key: "msg:about-it", Kind: inbox.Message, ID: tk.ID, From: "alex", At: time.Now().UTC(), Text: "see the branch"})
+
+	focusBacklog(t, m, "Rate limit the login endpoint")
+	press(m, "enter")
+	if m.mode != modeDetail {
+		t.Fatalf("enter on the card: mode %v, want the detail", m.mode)
+	}
+	if len(m.inboxRows) != 1 || m.inboxRows[0].Kind != inbox.Message {
+		t.Errorf("rows after opening the ticket: %+v, want only the message about it", m.inboxRows)
+	}
+}

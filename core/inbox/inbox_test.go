@@ -251,3 +251,19 @@ func TestALoadOfAnUnreadableInboxMovesItAsideAndReplacesAnOlderOne(t *testing.T)
 		t.Errorf("inbox.json.corrupt holds %q, %v; want the garbage", moved, err)
 	}
 }
+
+// Opening a ticket acks its assignments and takeovers, but a message about the
+// ticket waits until it is acked in the inbox list.
+func TestAckTicketAssignmentsLeavesMessagesAboutTheTicket(t *testing.T) {
+	dir := t.TempDir()
+	msg := Entry{Key: "msg:about-a", Kind: Message, ID: "AAAAAA", From: "alex", At: time.Now(), Text: "look"}
+	if _, err := Record(dir, entry("assigned:a", "AAAAAA"), msg); err != nil {
+		t.Fatal(err)
+	}
+	if err := AckTicketAssignments(dir, "AAAAAA"); err != nil {
+		t.Fatal(err)
+	}
+	if got := keysOf(t, dir); len(got) != 1 || got[0] != "msg:about-a" {
+		t.Errorf("keys %v after AckTicketAssignments, want only the message about AAAAAA", got)
+	}
+}

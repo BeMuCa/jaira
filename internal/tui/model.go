@@ -2072,8 +2072,9 @@ func (m *Model) openDetail() {
 	m.showDetail(full)
 }
 
-// showDetail opens full's detail. Looking at the ticket is what acks what the
-// inbox held about it, so every way into the detail comes through here.
+// showDetail opens full's detail. Looking at the ticket is what acks the
+// assignments the inbox held about it, so every way into the detail comes
+// through here.
 func (m *Model) showDetail(full *ticket.Ticket) {
 	m.detail = full
 	m.detailFrom = m.mode

@@ -145,14 +145,15 @@ func (m *Model) ackInboxRow(r inbox.Row) {
 	m.loadInbox()
 }
 
-// ackTicket acks what the inbox holds about one ticket. Looking at a ticket is
-// what acks it, so this runs every time a detail opens; it writes only when the
-// last reload showed something about that ticket.
+// ackTicket acks the assignments the inbox holds about one ticket. Looking at a
+// ticket is what acks them, so this runs every time a detail opens; it writes
+// only when the last reload showed something about that ticket. A message about
+// it is not acked here: it waits in the inbox list until it is read there.
 func (m *Model) ackTicket(id string) {
 	if !m.inboxMarked[id] {
 		return
 	}
-	if err := inbox.AckTicket(m.store.RepoStateDir(), id); err != nil {
+	if err := inbox.AckTicketAssignments(m.store.RepoStateDir(), id); err != nil {
 		m.warnings = append(m.warnings, "inbox: "+err.Error())
 		return
 	}

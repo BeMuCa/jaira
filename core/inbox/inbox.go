@@ -192,6 +192,14 @@ func AckTicket(dir, id string) error {
 	})
 }
 
+// AckTicketAssignments acks the assignments and takeovers about one ticket. A
+// message about it stays until it is acked by its key.
+func AckTicketAssignments(dir, id string) error {
+	return update(dir, func(st *State, now time.Time) {
+		ackWhere(st, now, func(e Entry) bool { return e.ID == id && e.Kind != Message })
+	})
+}
+
 // AckAll acks every entry.
 func AckAll(dir string) error {
 	return update(dir, func(st *State, now time.Time) {
