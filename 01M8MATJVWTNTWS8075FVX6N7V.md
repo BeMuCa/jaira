@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T15:37:58Z
+updated-at: 2026-12-01T15:38:10Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:37:58Z
@@ -77,3 +77,4 @@ Options for the TUI shape were already decided by the person in the context (blo
 Rejected alternatives: hooking 'jaira move' to record question/acceptance entries (misses moves from other clones, needs a second path); polling everything through Incoming only (misses my own agents). Open: PR types 10/17 need gh/glab, asked main (note above).
 - **2026-11-30 23:18 · Berk** — waiting: WQNRQN in-progress agent (haiku) on the same files, and main's answer on PR types 10/17, since 00:18; plan P1-P7 written, PR plan item added after the answer
 - **2026-12-01 00:35 · Berk** — answer berkc 01.12 (via main) on PR types 10/17: option 1. The background fetch (TUI refresh, jaira fetch/inbox) asks gh/glab through core/pr about the open PRs whose branch names my tickets, at most every 15 minutes (not 10). It records a new foreign review comment, merged, and closed-unmerged as inbox entries, and stays silent without gh/glab or sign-in. Measured cost of one gh pr list --json number,state,headRefName,comments: 0.15 s CPU, 41 MB RAM, ~0.85 s.
+- **2026-12-01 15:38 · Berk** — pre-process edges (worker w-wqnrqn, learnt from WQNRQN's review rounds): CLASS 1 untrusted text: every string shown in Comms comes from a ref or a forge (ticket title, question, why, PR title, comment author, milestone/epic name, chat text, sender) -> every one goes through inbox.Clean in TUI and text output, verbatim only in --json. CLASS 2 one bad source must not stop the rest: an unreadable ticket/milestone/epic/inbox ref, a failing gh/glab call, a corrupt PR state file -> skip that item (at most one 'unreadable' entry), the fetch and the other kinds go on; gh missing / not signed in / no forge = silent, no entry. CLASS 3 never acked unseen: opening Comms acks nothing; enter/x acks only the selected entry; a derived entry acked by key comes back only when its key changes (new question text, new round). CLASS 4 own actions: derived kinds fire also for my own agents' changes (they come from board state), recorded kinds only for someone else's change (sender not me). Input classes: empty board, ticket without assignee (creator decides 'mine'), names with aliases (isMine), 0/1/many entries (list scrolls, newest first), narrow terminal (block shrinks to '✉N'), offline (no fetch: derived still shown). Throttle for PR polling: timestamp file in RepoStateDir, 15 min, checked before any gh call; the poll runs inside the existing background fetch only.
