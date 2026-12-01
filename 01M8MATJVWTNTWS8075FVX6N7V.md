@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T16:32:26Z
+updated-at: 2026-12-01T16:32:29Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T16:29:24Z
@@ -37,6 +37,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "DeriveBoard now reads the archive/logbook dirs (FiledAwayIDs) lazily, on the first milestone member absent from the board, so a TUI reload with no such milestone does no extra dir reads (behaviour-neutral: Filed was only ever consulted there). Left rowCosts: it has two callers (Notification and Chat lists), not one, and fitWindow takes per-item costs for the lane strip. No duplication found: chat.go is the only reader of inbox pair refs besides refsync's notifier (which diffs per-sha, a different job); msg.go only writes. No dead code left by the banner/i-list removal: inbox.Rows/Line/Groups still serve 'jaira inbox' CLI, ackTicket still called from showDetail; no orphaned fields or styles."
 ---
 
 # Comms-Block oben rechts: Benachrichtigungen und Chat
