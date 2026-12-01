@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:51:49Z
+updated-at: 2026-12-01T21:06:35Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -57,7 +57,8 @@ hunt-verdict: "fail: 4 change findings (1 blocker: merge drops/resurrects approv
 - [x] Eingaben: Lane ohne requires-human-exit schreibt kein approved; zwei Freigabe-Lanes hintereinander halten zwei Einträge; Personenname mit Leerzeichen/Umlaut bleibt lesbar; Ticket älterer jaira-Version ohne Feld wird gelesen; Frage ohne Optionen bietet Ja/Nein; Frage mit Optionen über mehrere Zeilen oder '1)' im Fließtext wird nicht falsch zerlegt
   proof: TestApprovalsPerLane (zwei Freigabe-Lanes -> zwei Einträge, zweite Freigabe ersetzt; signoff->done ohne requires-approval schreibt nichts), Umlaut-Name in TestAcceptedTicketPassesTheApprovalGate, Ticket ohne Feld: TestSetRefusesApproved, questionChoices-Fälle in tests/board.test.ts
 - [ ] seen by a person: Optionen einer offenen Frage erscheinen als Buttons auf der Cockpit-Karte, die Wahl landet im Worker-Tab ohne Tippen
-- [ ] Folgen mehrere Freigabe-Lanes aufeinander (z.B. draft-approval -> voice-approval -> voice), nimmt die Person im Cockpit mit einem Klick bis zur nächsten Arbeits-Lane an; jede durchlaufene Freigabe-Lane bekommt ihr eigenes approved-Feld mit Personenname (decision Alex 2026-12-01)
+- [x] Folgen mehrere Freigabe-Lanes aufeinander (z.B. draft-approval -> voice-approval -> voice), nimmt die Person im Cockpit mit einem Klick bis zur nächsten Arbeits-Lane an; jede durchlaufene Freigabe-Lane bekommt ihr eigenes approved-Feld mit Personenname (decision Alex 2026-12-01)
+  proof: board.ts snapshotOf acceptVia + register.tsx accepting (eine move je Freigabe-Lane); tests/board.test.ts 'Accept on a video board goes through every approval lane in a row'; jede move schreibt approved der verlassenen Lane (core/move/approved_test.go TestApprovalsPerLane)
 
 ## Options
 
