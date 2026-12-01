@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: review
+status: in-progress
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:18:34Z
+updated-at: 2026-12-01T15:18:37Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:18:04Z
@@ -26,10 +26,10 @@ outcome-what: "Parse keeps a bad inbox line as an unreadable message; refsync re
 outcome-why: "review send-back: one unparseable line on an inbox ref failed every fetch for good"
 outcome-resolves: "review blocker unparseable inbox line"
 review-summary: "Full review (delta 98d1eff0f..a67f6a716 touches the inbox parser). Shipped: per-clone inbox (~/.jaira/repo/<clone>/inbox.json, locked read-modify-write, acked keys kept 30 days) filled by every jaira fetch: refsync compares each ticket ref with the commit any worktree last saw and records 'assigned' when someone else made me assignee or re-handed it, 'taken' when someone else took it from me; messages come from refs/jaira/inbox/<my slug>/<sender slug>, one JSON line per message, keyed by line hash. New commands: jaira inbox [--ack|--all] [--json, messages marked written_by human], jaira msg <person|id>, jaira handover (wip-commits tracked changes, pushes branch first, then writes assignee/branch/commit/message), jaira take, jaira pull/take check out the handed branch in a sibling worktree (branch name validated), jaira milestone assign, jaira people (active aliases). Tickets gain assigned-by and handover-* fields; show/TUI detail read 'ada -> grace'. TUI: banner, card marker, i-list with enter/x. This round: a line on an inbox ref that is not JSON no longer fails the fetch; it becomes one 'unreadable message' entry. 10 touched packages pass."
-round: 18
+round: 19
 back-from: review
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: |-
   blocker: core/refsync/refsync.go messageEntries still fails the whole Incoming on any ReadInbox error other than ErrNoRef. An inbox ref refs/jaira/inbox/<me>/<anything> whose tree has no 'messages' file (or whose tip is not a commit) makes gitref.readEntry return 'ref ... carries no messages', so every jaira fetch, jaira inbox and TUI fetch of that person fails, every time, and new assignments stop being recorded (DoD 2/4) - the same failure the last send-back named, one level up from the line. Reproduced with a throwaway core/refsync test (empty tree via mktree/commit-tree/update-ref in the bare remote): both fetches return that error. Fix: skip that ref (or record one unreadable entry for it) and go on, as Incoming already does for ticket refs that do not read; keep its tip in the seen state; add a core/refsync test.
   note: edge: core/inbox/rows.go:86 and internal/tui/inbox.go:117 print ticket.Handle(e.ID) without Clean; for a message the id is the sender-written 'ticket' field and Handle returns ids of 6 bytes or less unchanged (core/ticket/id.go:103), so a hand-made line with ticket \u001b[2J clears the reader's screen from jaira inbox (DoD 17 covers text output). Fix: Clean the handle, or drop a Ticket that is not a valid id in messageEntries.
