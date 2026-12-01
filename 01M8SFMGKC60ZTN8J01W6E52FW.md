@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:25:29Z
+updated-at: 2026-12-01T21:25:33Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -36,7 +36,7 @@ back-from: review
 back-by: lane
 back-count: 1
 review-gaps: "none (stop-after-fix round 9084652de): partly() is the shared report, stopped() calls it; nothing duplicated or dead"
-test-verdict: "pass (round 3): go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 596/596; round-2 findings verified by tests (chain never passes signoff/human; partial accept writes note and teamlead line; merge keeps one approval per lane, the newer); DoD 1-6, 8 verified; DoD 7 (seen by a person) left for the person"
+test-verdict: "pass (stop-after-fix round): claude plugin test 597/597 incl. new 'a final move that fails after the approval lanes still says where the ticket got to'; only register.tsx/tests changed since the race suite RC=0 at b5752e3e7"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
 review-verdict: "accept: DoD 1-6 and 8 met by code and tests (core/move/approved_test.go, core/merge/approved_test.go, internal/cli/approved_test.go, cockpit board.test.ts); go test of touched packages green; DoD 7 left for the person; one fix-now edge"
 review-round: 4
