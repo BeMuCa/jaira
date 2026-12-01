@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:53:50Z
+updated-at: 2026-12-01T00:55:10Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T00:34:14Z
+claimed-at: 2026-12-01T00:55:10Z
 question: ""
 outcome-what: "a new handover note at the same commit is news (refsync assignmentEntries compares HandoverMessage too); a plain assignment carries no old note; inbox Clean drops Unicode format characters (Cf)"
 outcome-why: "testing send-back: blockers A and B and the Cf edge"
