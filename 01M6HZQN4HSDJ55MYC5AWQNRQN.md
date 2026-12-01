@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:28:14Z
+updated-at: 2026-12-01T04:28:17Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:28:14Z
@@ -25,7 +25,7 @@ question: ""
 outcome-what: "inbox --all acks only the entries it loaded; AckAll removed from core/inbox; regression test added"
 outcome-why: "review fix-now"
 outcome-resolves: "review fix-now inbox --all"
-review-summary: "Full review at c439f94b8 (222 lines since the last review at cb4b8b7b2, over the delta limit). What shipped: a per-clone inbox (core/inbox, inbox.json in the repo state dir shared by all worktrees, file-locked read-modify-write, acked keys kept 30 days). 'jaira fetch' (refsync.Incoming) compares each ticket ref with the commit any worktree last saw and records 'assigned' when someone else made me the assignee or handed it to me again (new handover commit or note), and 'taken' when someone else took it from me; my own writes record nothing. Messages ('jaira msg') are JSON lines appended to refs/jaira/inbox/<recipient-slug>/<sender-slug> with a lease-and-retry push and no offline queue. New ticket fields assigned-by and handover-branch/-commit/-message; Store.Mutate stamps assigned-by on an assignee change and drops the handover fields it did not write. 'handover' commits tracked changes as wip (never untracked files), pushes the branch, then writes the ticket; 'take' takes over and keeps the handed branch; 'pull'/'take' check that branch out in a sibling worktree after CheckBranch (no leading '-', check-ref-format) and with '--' before paths. Also 'milestone assign', the 'people' active list, 'jaira inbox [--json] [--ack] [--all]' with written_by: human on human text, and the TUI banner, card marker and i list (enter opens; opening a ticket acks only its assignments and takeovers; x acks a row). Both earlier blockers are closed: an option-shaped branch is refused before any git call (TestPullRefusesAHandoverBranchThatIsAnOption, TestAddWorktreeRefusesABranchNameThatIsAnOptionAndRunsNothing), and messages survive opening their ticket (TestOpeningATicketsDetailLeavesItsMessagesWaiting). Touched packages build, vet and pass go test."
+review-summary: "core/release/notes/WQNRQN.md:2 (added in 7061d8f41) is not client-facing and is wrong: the whole inbox feature incl. --all is unreleased on this branch (file absent on master), so AckAll-vs-loaded-keys never reached a user; it only narrows a ms race inside one invocation; and \"--all clears only the entries it listed\" is false because --all lists nothing, it prints a count. Delete that line; line 1 already covers --all. Code delta (internal/cli/inbox.go ackLoaded via inbox.Ack, AckAll removed, tests) has no finding."
 round: 16
 back-from: review
 back-by: lane
