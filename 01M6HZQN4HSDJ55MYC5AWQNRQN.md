@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:25:09Z
+updated-at: 2026-12-01T00:26:56Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:17:19Z
@@ -81,7 +81,7 @@ test-verdict: "pass: go build ./... RC=0; go test -race -count=1 RC=0 for core/t
   proof: design B dedupe and acked map: core/inbox TestRecordDoesNotDuplicateAKey and TestAnAckedKeyDoesNotComeBack; an entry is shown until acked, not until fetched: internal/tui/inbox_test.go TestInboxBannerAndCardMarkerShowWhatWaits
 - [ ] seen by a person: banner, card marker and the i-list on the board in a real terminal
 - [x] 'jaira handover <id> <person> --message <text>' haengt eine Nachricht an die Uebergabe; der Empfaenger sieht sie im Inbox-Eintrag zusammen mit Branch und Commit; Test
-  proof: internal/cli/handover_test.go TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt
+  proof: internal/cli/handover_test.go TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt (row written_by human, none without a message); internal/cli/inboxgroup_test.go TestAGroupedRowTextShowsEachHandoverNote
 
 ## Options
 
