@@ -114,7 +114,11 @@ func (m *Model) openInboxRow(r inbox.Row) {
 		var b strings.Builder
 		fmt.Fprintf(&b, "%d tickets in %s:\n", len(r.Entries), inbox.Clean(r.Group))
 		for _, e := range r.Entries {
-			fmt.Fprintf(&b, "  %s  %s\n", ticket.Handle(e.ID), inbox.Clean(e.Title))
+			fmt.Fprintf(&b, "  %s  %s", ticket.Handle(e.ID), inbox.Clean(e.Title))
+			if n := inbox.Note(e); n != "" {
+				b.WriteString(" " + n)
+			}
+			b.WriteString("\n")
 		}
 		m.ackInboxRow(r)
 		m.notify(strings.TrimRight(b.String(), "\n"), false)

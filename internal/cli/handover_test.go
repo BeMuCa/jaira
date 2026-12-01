@@ -305,6 +305,32 @@ func ticketLine(t *testing.T, dir, prefix string) string {
 	return ""
 }
 
+// assignedRow is the inbox row whose ticket carries commit, read from
+// inbox --json as it stands.
+func assignedRow(t *testing.T, dir, commit string) map[string]any {
+	t.Helper()
+	out, err := runCLI(t, dir, "inbox", "--json")
+	if err != nil {
+		t.Fatalf("inbox --json: %v\n%s", err, out)
+	}
+	var got struct {
+		Entries []map[string]any `json:"entries"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, r := range got.Entries {
+		tickets, _ := r["tickets"].([]any)
+		for _, tk := range tickets {
+			if m, ok := tk.(map[string]any); ok && m["commit"] == commit {
+				return r
+			}
+		}
+	}
+	t.Fatalf("no inbox row for commit %s in %s", commit, out)
+	return nil
+}
+
 // assignedEntry fetches in dir and returns the ticket of the inbox entry that
 // carries commit: the handover's branch, commit and message as the receiver sees
 // them in jaira inbox --json.
@@ -355,6 +381,9 @@ func TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt(t *testing.T) 
 	if got["text"] != want || got["branch"] != branch || got["commit"] != head {
 		t.Errorf("receiver's entry carries text %v, branch %v, commit %v; want %q, %s, %s", got["text"], got["branch"], got["commit"], want, branch, head)
 	}
+	if row := assignedRow(t, grace, head); row["written_by"] != "human" || row["note"] != messageNote {
+		t.Errorf("row of a handover with a message carries written_by %v, note %v; want it marked as written by a person", row["written_by"], row["note"])
+	}
 	if out, err := runCLI(t, grace, "inbox"); err != nil || !strings.Contains(out, want) {
 		t.Errorf("jaira inbox text output %q (err %v), want it to show the message", out, err)
 	}
@@ -368,6 +397,9 @@ func TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt(t *testing.T) 
 	head2 := strings.TrimSpace(gitOut(t, ada, "rev-parse", "HEAD"))
 	if line := ticketLine(t, ada, "handover-message:"); line != "" {
 		t.Errorf("ticket file still has %q after a handover without a message", line)
+	}
+	if row := assignedRow(t, grace, head2); row["written_by"] != nil {
+		t.Errorf("row of a handover without a message carries written_by %v, want none", row["written_by"])
 	}
 	if got := assignedEntry(t, grace, head2); got["text"] != nil && got["text"] != "" {
 		t.Errorf("second handover's entry carries text %v, want none", got["text"])

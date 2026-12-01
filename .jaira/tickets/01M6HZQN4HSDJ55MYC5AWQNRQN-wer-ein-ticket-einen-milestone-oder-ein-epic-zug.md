@@ -17,17 +17,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-30T23:28:01Z
+updated-at: 2026-12-01T00:26:56Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-11-30T23:13:32Z
+claimed-at: 2026-12-01T00:17:19Z
 question: ""
-outcome-what: "Seen is nil until a fetch writes it, so a zero-ticket fetch no longer looks like a first fetch and an ack-only inbox no longer looks fetched; first-fetch baseline decided from that Seen plus refs-seen"
-outcome-why: "optimize send-back: len(Seen)>0 broke a new worktree's first-fetch assignment (miss is worse than duplicate); an ack before the first fetch replayed every assignment"
-outcome-resolves: "optimize finding 1 (baseline decision, second inbox.Exists), finding 4 (ack before first fetch test), noteSeen writing Seen into an ack-only inbox"
-review-summary: "core/inbox/inbox.go:155 NoteSeen's new nil-guard (ack-only inbox stays unfetched) has no test of its own; add one in core/inbox/inbox_test.go: Ack, NoteSeen, Load -> Seen nil | core/refsync/refsync.go:1312-1320 shape is right (Seen==nil is the one 'has fetched' marker, second inbox.Exists gone); no blocker; earlier findings 2 and 3 (silent .corrupt move, .corrupt overwrite) still open for the person per optimize note 14:31"
-round: 10
-back-from: testing
+outcome-what: "Inbox is one ref per sender to recipient pair (refs/jaira/inbox/<to>/<from>); handover --message stores a collapsed handover-message on the ticket and the receiver's assigned entry carries it as text."
+outcome-why: "Two senders to one recipient no longer contend on one ref; a handover can say what the receiver must do first, and a handover without a message clears the old one."
+outcome-resolves: "P14 and P15 of the plan; DoD 13 and 21 ticked with tests; DoD 20 (real-terminal check) still open for a person."
+review-summary: |-
+  internal/cli/inbox.go:185-198: the handover note (person-written text, release note tells senders to write "what they must do first") goes out in tickets[].text of an assigned row without the written_by=human / messageNote marker that DoD 15 requires for human text; an agent reading inbox --json gets an unmarked instruction-shaped string. Mark it: set written_by and note on any row whose entries carry Text (not only kind message), and only emit "text" in the ticket map when non-empty; add the assertion to TestHandoverGivesTheReceiverTheBranchAndTheCommit or a sibling.
+  internal/cli/inbox.go:163-167 + core/inbox/rows.go:89-90: a grouped row (several handovers of one milestone/epic in one fetch) prints only the group line and handle+title per ticket, so a handover --message vanishes from text output and the TUI i-list; append the same "(note: ...)" per entry in the group listing (one helper beside inbox.Line, used by both).
+round: 11
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "added TestNoteSeenOnAnAckOnlyInboxKeepsSeenNil (gap named by critique); nothing removed: delta has no duplication or orphans, inbox.Exists guard in refsync noteSeen kept (stops a pull creating inbox.json)"
@@ -79,7 +81,7 @@ test-verdict: "pass: go build ./... RC=0; go test -race -count=1 RC=0 for core/t
   proof: design B dedupe and acked map: core/inbox TestRecordDoesNotDuplicateAKey and TestAnAckedKeyDoesNotComeBack; an entry is shown until acked, not until fetched: internal/tui/inbox_test.go TestInboxBannerAndCardMarkerShowWhatWaits
 - [ ] seen by a person: banner, card marker and the i-list on the board in a real terminal
 - [x] 'jaira handover <id> <person> --message <text>' haengt eine Nachricht an die Uebergabe; der Empfaenger sieht sie im Inbox-Eintrag zusammen mit Branch und Commit; Test
-  proof: internal/cli/handover_test.go TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt
+  proof: internal/cli/handover_test.go TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt (row written_by human, none without a message); internal/cli/inboxgroup_test.go TestAGroupedRowTextShowsEachHandoverNote
 
 ## Options
 
@@ -287,3 +289,6 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-11-30 23:14 · Berk** — worker w-wqnrqn 01.12: the 2 bughunt blockers of 26.11 14:42 (acked messages / a baselined assignment recorded again after inbox.json is corrupt and refs-seen is missing or corrupt) are ACCEPTED by berkc 01.12 as a limit, not fixed: they repeat an entry after local state was destroyed, they never lose one (acceptance rule DoD 19, rather twice than never). Same for the RecordFetch lost-update edge (worst case a repeated entry).
 - **2026-11-30 23:14 · Berk** — worker w-wqnrqn 01.12 decisions for the last round: (a) mailbox refs per pair: refs/jaira/inbox/<recipient-slug>/<sender-slug>, one ref per sender->recipient, commits appended; a fetch reads every ref under refs/jaira/inbox/<my-slug>/ for each of my names; refs-seen key inbox:<to>/<from>. No migration: the per-recipient format never shipped and origin has no refs/jaira/inbox/* (ls-remote empty 01.12). (b) merging incoming+outgoing into one chat per person is NOT built here: nothing on this ticket shows a conversation; it is built with the Chat tab of VX6N7V (same branch), where it has a caller. (c) handover --message: stored on the ticket as frontmatter field handover-message beside handover-branch/commit, written in the same Mutate, so the receiver's assignment entry carries Text with branch and commit, and the ticket keeps why it was handed over. A handover without --message removes the field, so an old message never rides on a new handover. Whitespace incl. newlines is collapsed to single spaces before storing (frontmatter scalar); empty after trim = no message.
 - **2026-11-30 23:23 · Berk** — w-wqnrqn P14+P15 (in-progress): (1) P15 handover-message is set on the Assigned entry only; a Taken entry carries no text, since the note belongs to the handover to the receiver. (2) jaira inbox text and the TUI i-list show the note appended to the single-ticket line as '(note: ...)', via inbox.Line. Branch and commit are NOT in the text output today (JSON only); I did not add them, it is outside the two plan items. (3) show --json does not expose handover-branch/commit/message at all, so tests read the ticket file on disk for the frontmatter line. (4) The handover note text (AppendNote) was not extended with the message, to keep the diff to the plan items. (5) P14: Send refuses an empty sender as well as an empty recipient; no migration of the old per-recipient ref.
+- **2026-12-01 00:17 · Berk** — critique (delta 7121fbb59..fa52de76e): per-pair inbox refs (gitref InboxRefName/ListInboxSenders, refsync messageEntries loop, Send to/from) fit the existing refRead/refWrite/listNames pattern and the 30.11 decision; no simpler shape; no migration needed per worker note 01.12 (a). handover-message field mirrors handover-branch/commit in schema.go and one Mutate - fine. Findings: (1) internal/cli/inbox.go:185-198: the handover note (person-written text, release note tells senders to write "what they must do first") goes out in tickets[].text of an assigned row without the written_by=human / messageNote marker that DoD 15 requires for human text; an agent reading inbox --json gets an unmarked instruction-shaped string. Mark it: set written_by and note on any row whose entries carry Text (not only kind message), and only emit "text" in the ticket map when non-empty; add the assertion to TestHandoverGivesTheReceiverTheBranchAndTheCommit or a sibling. (2) internal/cli/inbox.go:163-167 + core/inbox/rows.go:89-90: a grouped row (several handovers of one milestone/epic in one fetch) prints only the group line and handle+title per ticket, so a handover --message vanishes from text output and the TUI i-list; append the same "(note: ...)" per entry in the group listing (one helper beside inbox.Line, used by both).
+- **2026-12-01 00:20 · Berk** — waiting: in-progress fix round 1 for critique findings 1+2 (haiku agent) since 01:20; verified before it: go test core/ticket core/gitref core/inbox core/refsync internal/cli internal/tui core/shipped ok at fa52de76e
+- **2026-12-01 00:25 · Berk** — w-wqnrqn critique fix round: (1) inbox --json marks any row whose entries carry text as written_by human + note; the ticket map emits text only when non-empty. (2) core/inbox Note(e) = (note: ...) cleaned; Line's grouped case appends each entry's note to the count line, so CLI text and TUI i-list both show it (CLI listing lines unchanged, so no duplicate); TUI open of a group prints the note per ticket line. Chose the header over per-ticket lines because the TUI i-list is one line per row.

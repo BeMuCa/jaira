@@ -87,13 +87,28 @@ func Line(r Row, name string) string {
 		}
 		return fmt.Sprintf("message from %s%s: %s", from, about, Clean(e.Text))
 	case r.Group != "" && len(r.Entries) > 1:
-		return fmt.Sprintf("%d tickets in %s %s %s", len(r.Entries), Clean(r.Group), verb, from)
+		line := fmt.Sprintf("%d tickets in %s %s %s", len(r.Entries), Clean(r.Group), verb, from)
+		for _, e := range r.Entries {
+			if n := Note(e); n != "" {
+				line += " " + n
+			}
+		}
+		return line
 	default:
 		e := r.Entries[0]
 		line := fmt.Sprintf("%s  %s %s: %s", ticket.Handle(e.ID), verb, from, Clean(e.Title))
-		if note := Clean(e.Text); note != "" {
-			line += " (note: " + note + ")"
+		if n := Note(e); n != "" {
+			line += " " + n
 		}
 		return line
 	}
+}
+
+// Note is the text an entry carries, cleaned and in brackets, or "" when it
+// carries none. It is what a person wrote with a handover.
+func Note(e Entry) string {
+	if t := Clean(e.Text); t != "" {
+		return "(note: " + t + ")"
+	}
+	return ""
 }

@@ -1,6 +1,9 @@
 package inbox
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestAFetchsAssignmentsInOneMilestoneAreOneRow(t *testing.T) {
 	entries := []Entry{
@@ -37,6 +40,27 @@ func TestBundlesSplitByFetchSenderAndKind(t *testing.T) {
 	rows := Rows(entries, func(string) string { return "pm-web" })
 	if len(rows) != 4 {
 		t.Fatalf("rows %+v, want four: another fetch, sender, or kind does not bundle", rows)
+	}
+}
+
+func TestAGroupedRowShowsEachHandoverNote(t *testing.T) {
+	entries := []Entry{
+		{Key: "a", Kind: Assigned, ID: "A1", From: "anna", Batch: "b1", Text: "first\nstep"},
+		{Key: "b", Kind: Assigned, ID: "B2", From: "anna", Batch: "b1", Text: "second\x07 step"},
+		{Key: "c", Kind: Assigned, ID: "C3", From: "anna", Batch: "b1"},
+	}
+	rows := Rows(entries, func(string) string { return "pm-web" })
+	if len(rows) != 1 {
+		t.Fatalf("rows %+v, want the three handovers as one row", rows)
+	}
+	line := Line(rows[0], "anna")
+	for _, want := range []string{"(note: first step)", "(note: second step)"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("line %q lacks %q", line, want)
+		}
+	}
+	if strings.Count(line, "(note:") != 2 {
+		t.Errorf("line %q, want exactly the two notes", line)
 	}
 }
 

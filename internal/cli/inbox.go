@@ -180,10 +180,14 @@ func inboxRowsJSON(rows []inbox.Row) []map[string]any {
 			if e.ID == "" {
 				continue
 			}
-			tickets = append(tickets, map[string]string{
+			t := map[string]string{
 				"id": e.ID, "handle": ticket.Handle(e.ID), "title": e.Title,
-				"branch": e.Branch, "commit": e.Commit, "text": e.Text,
-			})
+				"branch": e.Branch, "commit": e.Commit,
+			}
+			if e.Text != "" {
+				t["text"] = e.Text
+			}
+			tickets = append(tickets, t)
 		}
 		row := map[string]any{
 			"kind":    string(r.Kind),
@@ -195,10 +199,23 @@ func inboxRowsJSON(rows []inbox.Row) []map[string]any {
 		}
 		if r.Kind == inbox.Message {
 			row["text"] = r.Entries[0].Text
+		}
+		if r.Kind == inbox.Message || carriesText(r.Entries) {
 			row["written_by"] = "human"
 			row["note"] = messageNote
 		}
 		out = append(out, row)
 	}
 	return out
+}
+
+// carriesText reports whether any entry of a row holds text a person wrote,
+// such as the note of a handover.
+func carriesText(es []inbox.Entry) bool {
+	for _, e := range es {
+		if e.Text != "" {
+			return true
+		}
+	}
+	return false
 }
