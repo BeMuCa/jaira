@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:29:42Z
+updated-at: 2026-12-01T21:30:57Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -139,3 +139,4 @@ stop-after-fix: "true"
 - **2026-12-01 21:25 · Sascha** — waiting: review Runde 2 (neuer frischer Agent, Herdr-Tab) since 22:25
 - **2026-12-01 21:29 · Sascha** — review: done at 9084652de
 - **2026-12-01 21:29 · Sascha** — report: approved-Feld via jaira move + requires-approval-Gate (merge 3-Wege, set/Template gesperrt); Cockpit: Answer-Button für offene Fragen mit Optionen/Ja-Nein, Antwort in Worker-Tab; Accept-Kette durch Freigabe-Lanes, eine move je Lane | signoff, context 333k of 1000k, cache warm 60 min | offen: DoD 7 (seen by a person, review-check Schritte 3-6), 2 edges aus review (heldInSignoff vor Dry-Runs bei Kette mit pr-when signoff; movedBefore-Notetext), Video-Board braucht requires-approval an den Folge-Lanes (Release-Note)
+- **2026-12-01 21:30 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:741 - class: on a chained Accept (acceptVia non-empty) heldInSignoff runs before any gate dry run, so its side effects (startPrLane opens the pull request, prOpensInSignoff, the teamlead line) happen for a ticket the gates would refuse - breaking the rule at :753 'After the gates, never before: a ticket an open definition-of-done item still refuses opens no pull request either'; example: lanes signoff -> legal -> done with done requires-approval legal and .jaira/pr-when signoff, ticket in signoff with an open DoD item, no PR yet: Accept starts the pr lane and opens the PR although the final dry run to done would refuse; reachable because board.ts:191-196 builds acceptVia=[legal] with acceptEnds=true and lanesBetween(signoff, done) is non-empty; the non-chained path (:755) still holds after the gates; blame: 9084652de; confirmed: read (no bun on this machine to run the cockpit tests)
