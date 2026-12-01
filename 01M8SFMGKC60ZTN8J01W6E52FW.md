@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:46:58Z
+updated-at: 2026-12-01T20:47:58Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -86,3 +86,4 @@ test-verdict: "pass: go build/vet + go test -race -count=1 ./... RC=0, claude pl
 - **2026-12-01 20:42 · Sascha** — critique-Runde 1 behoben: approved nur, wo eine Lane requires-approval auf die verlassene Lane zeigt (move.go approvalRead); Quell-Check RequiresBlockedReason entfernt.
 - **2026-12-01 20:42 · Sascha** — critique Runde 2: nichts mehr. Cockpit-Antwort nutzt bewusst den Explanation-Pane (gleiche Optionen-Darstellung wie explain:-Noten) statt des Threads-Panes (1M3X77), weil dieser Fragen der Session, nicht des Tickets hält.
 - **2026-12-01 20:45 · Sascha** — waiting: go test -race ./... und bughunt (Hintergrund-Agent) since 21:45
+- **2026-12-01 20:47 · Sascha** — bughunt: change: blocker: core/merge/merge.go:159 (default -> mergeScalar, :245) - class: a list-valued frontmatter key missing from merge.listFields is merged with Scalar(), which returns "" for any sequence, so both sides compare equal and ours always wins; approved (new, written by core/move/move.go recordApproval) is the one such key; example: base and ours (worktree copy) without approved, theirs (the ref, after the person's accept) status: review + approved: [human by Alex] -> merged file has status: review and no approved line, no note, no conflict; the reverse holds too: a send-back on theirs that removed the approval is undone if ours still carries it. Reached by both merge paths: core/refsync/refsync.go:1356 (pull/ref sync) and internal/cli/mergedriver.go:62. The lane that requires-approval then refuses a ticket a person did approve (needs_approval), or admits one whose approval was taken back; ran: scratch test calling merge.Merge with those three docs (approval lost, Notes and Conflicts empty); merge code is older (8081e7daf3) but the approved list is new input from this change
