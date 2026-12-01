@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:03:44Z
+updated-at: 2026-12-01T15:04:24Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T15:02:46Z
+claimed-at: 2026-12-01T15:04:24Z
 question: ""
 outcome-what: "Parse keeps a bad inbox line as an unreadable message; refsync records one 'unreadable message' entry for it and the fetch goes on"
 outcome-why: "review send-back: one unparseable line on an inbox ref failed every fetch for good"
