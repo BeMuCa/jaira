@@ -25,14 +25,14 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T16:28:09Z
+updated-at: 2026-12-01T16:28:12Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T16:28:09Z
 outcome-what: "fixed critique findings 1-4: kind labels on every line, derived notifications over all boards, one Comms block with short form, scrolling lists"
 outcome-why: "critique send-back"
 outcome-resolves: "critique findings 1-4 of 16:13"
-review-summary: "1) core/inbox/rows.go Line (used by jaira inbox text) knows only assigned/taken: reproduced, a question prints \"4T1WDJ  assigned to you by berk: Fix the thing (note: which way?)\", gave_back prints \"assigned to you by alice\", new_milestone prints an empty handle \"  assigned to you by alice: q4\", pr_merged prints \"4T1WDJ  assigned to you by : \" -- use inbox.Label(r.Kind) as the verb, drop the handle when ID is empty, bundle by group in Rows only for Assigned/Taken, and set Title in core/refsync/prpoll.go entry() from the ticket. 2) inbox.DeriveBoard gets one board's tickets (internal/cli/inbox.go waiting: onBoard(all,\"\"); internal/tui/inbox.go loadInbox: m.tickets) but every milestone, and Derive counts a member it does not see as filed: reproduced, milestone docsrel whose only ticket sits in human on board docs shows milestone_done on the default board, and the question on that docs ticket of mine is missing from jaira inbox -- derive over all tickets (all / m.allTickets) with the terminal lane of each ticket's own board, and count a member as finished only when it is terminal or filed, not when it is merely absent. 3) internal/tui/view.go:1061 renders m.commsBlock() twice in the header (\"✉ n   ✉ n\"), and the pre-process narrow-terminal edge (block shrinks to ✉N) is not there -- render it once, and the short form when gap < 1. 4) internal/tui/inbox.go renderNotifications/renderChat draw every row and the modal clipHeight cuts the bottom: with more entries than the modal height the cursor walks off screen and the key hints are eaten, and Chat (oldest first) hides the newest messages -- window the list around commsIdx (fitWindow in view.go with cost 1 per row) and show the tail of the conversation."
+review-summary: "round 2 (delta eb0febd3b..5dfcac663): all 4 round-1 findings (note 16:13) fixed - 1) core/inbox/rows.go Line uses Label(kind), drops empty handle/from, bundles only Assigned/Taken; prpoll entry() sets Title. 2) DeriveBoard derives over all tickets (cli all, tui m.allTickets) with each board's own terminal lane (boardTerminal), absent member counts finished only if in FiledAwayIDs (archive+logbook, so rejected counts). 3) view.go header renders the block once, short form ✉N when gap<1. 4) Notification/Chat windowed via fitWindow, chat shows tail. Non-blocking: core/inbox/derive.go DeriveBoard reads every archive/logbook dir (FiledAwayIDs) on each TUI loadInbox - could be called lazily only when a milestone has an absent member; internal/tui/inbox.go rowCosts is a one-caller helper (fitWindow costs of 1). go vet + go test core/inbox core/refsync internal/cli internal/tui ok."
 round: 2
 back-from: critique
 back-by: lane
