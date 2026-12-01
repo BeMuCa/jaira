@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T19:02:38Z
+updated-at: 2026-12-01T19:03:27Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -49,3 +49,4 @@ claimed-at: 2026-12-01T19:02:34Z
 
 ## Progress
 - **2026-12-01 19:02 · Sascha** — parent session: uds:/run/user/1000/cc-socks/99306.sock
+- **2026-12-01 19:03 · Sascha** — decision (worker, settled): Teil-Freigaben (DoD 3) — die Karte zeigt die nummerierten Optionen aus 'question'/explain-Note wie heute schon für explain-Optionen (board.ts explanationOf); die Wahl wird als 'decision: <Person>: <Option>' Note geschrieben und, wenn eine Worker-Session für den Ticket läuft, per Cockpit an sie geschickt; ein neu gestarteter Worker liest sie aus den Notes. Kein neuer Kanal.
