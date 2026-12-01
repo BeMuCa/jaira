@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:15:12Z
+updated-at: 2026-12-01T21:16:49Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -107,3 +107,4 @@ hunt-verdict: "fail (round 2): 3 change findings (1 blocker: acceptVia chains th
 - **2026-12-01 21:14 · Sascha** — bughunt Runde 2 behoben: (1) blocker: acceptVia geht nur durch Lanes, die eine requires-approval nennt (board.ts approvals) — signoff/human werden nie übersprungen; Test 'a person's hold no gate reads is never passed'. Folge: die Kette auf dem Video-Board braucht requires-approval an voice-approval->voice usw. (Release-Note sagt es). (2) Teil-Accept: Note 'cockpit: accepted …; stopped before <lane>', Zeile an Teamlead, refreshBoard. (3) mergeApproved hält eine Freigabe je Lane, die der neueren Seite.
 - **2026-12-01 21:14 · Sascha** — critique Runde 4 (Delta b5752e3e7): nichts. Ein jaira ohne requires_approval in 'lanes --json' liefert keine Kette — Accept geht dann einen Schritt wie vor 6E52FW, sicher.
 - **2026-12-01 21:15 · Sascha** — waiting: testing Runde 3 — go test -race und bughunt Runde 3 since 22:15
+- **2026-12-01 21:16 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:765 - class: an exit of accepting() after the acceptVia moves that does not go through stopped(), so a press that already moved the ticket through approval lanes reports nothing of it (no 'cockpit: accepted ... stopped before' note, no teamlead line) and may say the opposite; places: (1) :750/:765 the final 'jaira move --to <to> --force' fails after its dry run passed (a concurrent write, a git/ref error) -> only fail('Accept X', why), ticket sits in voice-approval with its approval recorded, ticket and teamlead never told; (2) :749 heldInSignoff after via moves (a board whose done has requires-approval: signoff and .jaira/pr-when says signoff: ticket in human, via=[signoff]) -> hold() at :794 says '<id> stays in human; nothing was moved' while it is in signoff, and returns without refreshBoard, so the band still shows the old lane; example: video board draft-approval -> voice-approval -> voice, final move fails -> band shows a plain Accept failure, ticket is in voice-approval; read (the via moves feeding these exits come from 8d7b271fe/b5752e3e7, both 6E52FW; not a blocker: the lane and approvals on the ticket are right, only the report is wrong)
