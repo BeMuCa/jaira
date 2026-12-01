@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: review
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:22:29Z
+updated-at: 2026-12-01T21:22:33Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -31,10 +31,10 @@ outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
 review-summary: "A new ticket field 'approved' ('<lane> by <person>') is written by 'jaira move' itself when a ticket leaves a requires-human-exit lane forward and some lane names that lane in its new 'requires-approval:' key; a move back to or before the approved lane takes it off. The gate of a lane with requires-approval refuses entry (needs_approval) without that entry, except on the very exit from the approving lane. 'jaira set approved=' and templates cannot write it; merge keeps one approval per lane and honours a one-sided removal; show --json, --for-lane and lanes --json expose it. Cockpit: Accept walks through consecutive approval lanes (acceptVia), one forced move each so each records its approval, and reports a press that stops partway; a waiting ticket with an open question gets an Answer button whose numbered options (or Yes/No) are picked on the card, noted as decision:, the question cleared and the answer typed into the worker's pane (typeInto, shared with Give back). Full review, no earlier review mark."
-round: 4
-back-from: testing
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 review-gaps: |-
   note: edge: fix-now: register.tsx accepting() - three exits after the acceptVia moves bypass stopped(): movedBefore (:751), the final forced move failing (:770 else-branch) and heldInSignoff (:749, whose hold() then says 'stays in <w.lane>; nothing was moved'); when at !== w.lane route them through the same partial-accept note + teamlead line + refreshBoard
   note: limit: acceptVia steps by raw lane order (lanes[i+1]), not by next_lane; a deselected requires-option lane or a question-only person lane in the chain makes the move refuse and the press stop there - safe, said in critique round 3
