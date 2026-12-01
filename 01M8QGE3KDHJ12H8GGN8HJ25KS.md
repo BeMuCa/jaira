@@ -18,7 +18,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T00:35:21Z
-updated-at: 2026-12-01T00:35:21Z
+updated-at: 2026-12-01T00:37:10Z
+assignee: Berk
+updated-by: Berk
 ---
 
 # Brainstorm: Wissensgraph aus Tickets, Logbook, Milestones und Epics
