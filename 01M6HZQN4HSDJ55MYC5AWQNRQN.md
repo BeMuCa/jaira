@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:02:55Z
+updated-at: 2026-12-01T15:03:38Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:02:46Z
@@ -30,12 +30,7 @@ round: 18
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: |-
-  blocker: core/refsync/refsync.go messageEntries returns inbox.Parse errors, so one unparseable line on any refs/jaira/inbox/<me>/<sender> ref fails Incoming, and with it every jaira fetch, jaira inbox and the TUI fetch for that person, for good: the line is append-only and Send never rewrites it. Ticket assignments are then never recorded either (DoD 2/4). Reproduced: pushed a commit adding 'not json' to grace's inbox from ada; grace's fetch and inbox exit 1 with 'inbox: message line 2: invalid character', and a ticket assigned to grace afterwards is not shown. Ticket refs that do not parse are already skipped (refsync.go Incoming 'not worth failing a fetch over'). Fix: skip the bad line (or record one 'unreadable message from <sender>' entry), keep the fetch going, and test it in core/refsync.
-  note: edge: internal/cli/msg.go:43 tries the person argument as a ticket id first, and Store.resolve matches id suffixes, so 'jaira msg ada hi' goes to the assignee of a ticket whose id ends in ADA (about 1 in 32768 per ticket for a 3-letter name); the output names the ticket, so it is visible. Fix: prefer a known person, or require a full 6-char handle.
-  note: edge: inbox.json sits in ~/.jaira/repo/<key of the clone path>, so a clone deleted and re-cloned at the same path shows the old clone's entries (seen in review with a scratch repo); a fetch whose Seen names no ref the clone has could reset it.
-  note: edge: earlier review notes still stand: in a worktree that has never fetched, a message whose ack was pruned after 30 days can come back; a failed handover push leaves the wip commit; --ack <id> also acks messages about that ticket; @{-1} passes CheckBranch.
-  note: limit: messages are readable by anyone with the repository (documented in msg --help and the release note).
+review-gaps: "optimize (delta 98d1eff0f..a67f6a716): nothing removed. Duplication: no other 'unreadable message' text or msg: key scheme in the tree; people.Parse is unrelated. Dead code: none - the error return and old-commit err branch went away with the change, fmt still used in send.go:88. Fluff: left the var m Mail / else r.Mail=m in inbox.Parse - unmarshalling straight into r.Mail would need a reset after a partial decode, not simpler. Cost: Parse(old) per changed inbox ref is pre-existing and runs only when a ref moved."
 hunt-verdict: "pass: stop-after-fix, no hunt in round 17 (delta c439f94b8..98d1eff0f touches no locking or parser: Ack goes through update under inbox.lock, unchanged; the only change is which keys inbox --all passes to it)"
 test-verdict: "pass: go build ./... RC=0; go test ./core/inbox ./internal/cli ./core/release -count=1 -p 2 with the three skips RC=0, all ok; the named DoD proof tests in core/refsync, internal/tui, core/gitref, core/ticket run and pass; every DoD proof name exists in the tree; DoD 1-19 and 21 verified; DoD 20 'seen by a person' left open for the person; scratch HOME board: inbox --all RC=0 empty, --all with --ack RC=2, bad --ack RC=5, two parallel inbox --all both RC=0"
 review-verdict: "send-back: one unparseable line on a person's inbox ref fails their jaira fetch, jaira inbox and the TUI fetch for good, so assignments stop showing (DoD 2/4). Reproduced; the rest of DoD 1-19 and 21 is met and 9 touched packages pass"
