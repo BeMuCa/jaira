@@ -1161,11 +1161,11 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batc
 	if !ok {
 		return nil
 	}
-	oldAssignee, oldCommit := "", ""
+	oldAssignee, oldCommit, oldMessage := "", "", ""
 	if prevSHA != "" {
 		if old, err := y.Repo.ReadAt(id, prevSHA); err == nil {
 			if t, ok := decodeTicket(id, old); ok {
-				oldAssignee, oldCommit = t.Assignee, t.HandoverCommit
+				oldAssignee, oldCommit, oldMessage = t.Assignee, t.HandoverCommit, t.HandoverMessage
 			}
 		}
 	}
@@ -1191,11 +1191,15 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batc
 		}
 	}
 	var out []inbox.Entry
-	// A handover to me again: the assignee stayed me, but a new branch and commit
-	// reached the ticket from someone else, and nothing else tells me.
-	if mine(now.Assignee) && (!mine(oldAssignee) || now.HandoverCommit != oldCommit) {
+	// A handover to me again: the assignee stayed me, but a new commit or a new
+	// note reached the ticket from someone else, and nothing else tells me. Only
+	// such a handover carries its note; a plain assignment does not.
+	handover := now.HandoverCommit != oldCommit || now.HandoverMessage != oldMessage
+	if mine(now.Assignee) && (!mine(oldAssignee) || handover) {
 		e := entry(inbox.Assigned)
-		e.Text = now.HandoverMessage
+		if handover {
+			e.Text = now.HandoverMessage
+		}
 		out = append(out, e)
 	}
 	if mine(oldAssignee) && now.Assignee != "" && !mine(now.Assignee) {

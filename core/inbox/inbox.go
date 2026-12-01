@@ -252,8 +252,9 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 var ansi = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b`)
 
 // Clean makes text safe to print on one line: escape sequences go, line breaks
-// and tabs become spaces, and any other control character is dropped. The
-// stored text is not changed; Clean is applied where it is shown.
+// and tabs become spaces, and any other control or format character (a
+// right-to-left override, a zero-width space) is dropped. The stored text is not
+// changed; Clean is applied where it is shown.
 func Clean(text string) string {
 	text = ansi.ReplaceAllString(text, "")
 	var b strings.Builder
@@ -261,7 +262,7 @@ func Clean(text string) string {
 		switch {
 		case r == '\n' || r == '\r' || r == '\t':
 			b.WriteRune(' ')
-		case unicode.IsControl(r):
+		case unicode.IsControl(r) || unicode.Is(unicode.Cf, r):
 		default:
 			b.WriteRune(r)
 		}

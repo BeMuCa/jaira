@@ -164,6 +164,9 @@ func TestCleanStripsControlsAndANSI(t *testing.T) {
 		{"bell\x07and\x00nul", "bellandnul"},
 		{"  spaced  ", "spaced"},
 		{"ümlaut ok", "ümlaut ok"},
+		{"right\u202eto left", "rightto left"},
+		{"zero\u200bwidth", "zerowidth"},
+		{"bom\ufeffmark", "bommark"},
 	} {
 		if got := Clean(tc.in); got != tc.want {
 			t.Errorf("Clean(%q) = %q, want %q", tc.in, got, tc.want)

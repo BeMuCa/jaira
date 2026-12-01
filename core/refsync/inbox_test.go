@@ -301,6 +301,81 @@ func recorded(arrivals []refsync.Arrival, id string) bool {
 	return false
 }
 
+// handOver is what jaira handover writes on the ticket: the assignee, the branch
+// and commit it pushed, and the note the person gave with it.
+func handOver(t *testing.T, s side, id, who, branch, commit, note string) {
+	t.Helper()
+	if _, err := s.store.Mutate(id, func(tk *ticket.Ticket) error {
+		d := tk.Doc()
+		if err := d.SetScalar(ticket.FieldAssignee, who); err != nil {
+			return err
+		}
+		if err := d.SetScalar(ticket.FieldHandoverBranch, branch); err != nil {
+			return err
+		}
+		if err := d.SetScalar(ticket.FieldHandoverCommit, commit); err != nil {
+			return err
+		}
+		return d.SetScalar(ticket.FieldHandoverMessage, note)
+	}); err != nil {
+		t.Fatalf("hand over %s to %s: %v", id, who, err)
+	}
+	flush(t, s)
+}
+
+// A second handover to me at the same commit, with a new note, is news: the
+// note is what the sender wants me to read first.
+func TestASecondHandoverNoteAtTheSameCommitRecordsANewEntry(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "handed over with two notes")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	handOver(t, ada, id, "grace", "feat/handed", "abc1234", "FIRST note")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	handOver(t, ada, id, "grace", "feat/handed", "abc1234", "SECOND note")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 2 || got[0].Text != "FIRST note" || got[1].Kind != inbox.Assigned ||
+		got[1].ID != id || got[1].Text != "SECOND note" {
+		t.Fatalf("entries %+v, want the first note, then one new entry with the second note", got)
+	}
+}
+
+// A note from an earlier handover does not ride on a plain assignment: handing
+// the ticket to someone else and back with jaira set records the return with no
+// text, because nobody handed it over with a note.
+func TestAPlainAssignmentDoesNotCarryAnOldHandoverNote(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "handed over then moved")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	handOver(t, ada, id, "grace", "feat/handed", "abc1234", "FIRST note")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, id, "alice")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 3 || got[0].Text != "FIRST note" || got[1].Kind != inbox.Taken ||
+		got[2].Kind != inbox.Assigned || got[2].Text != "" {
+		t.Fatalf("entries %+v, want the handover with its note, the taking, then a plain assignment with no text", got)
+	}
+}
+
 // An acked message does not come back once its acked key is pruned: the inbox
 // has not moved since this clone last fetched, so none of its lines is new.
 func TestAnAckedMessageDoesNotComeBackAfterPrune(t *testing.T) {
