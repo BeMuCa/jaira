@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:06:55Z
+updated-at: 2026-12-01T01:08:51Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T00:55:10Z
+claimed-at: 2026-12-01T01:08:51Z
 question: ""
 outcome-what: "assignee change via Store.Mutate or the take path drops the old handover-message unless the same write sets it; Doc records written keys (Doc.Written) so a re-handover with the same note text keeps it"
 outcome-why: "critique send-back"
