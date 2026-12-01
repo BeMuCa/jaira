@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:41:42Z
+updated-at: 2026-12-01T20:42:26Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -54,7 +54,7 @@ back-count: 1
 - [x] Annehmen schreibt das Ticket-Feld 'approved: <lane> by <Person>'; das Gate der Folge-Lane prüft dieses Feld, jaira ändert keine Datei außerhalb .jaira/ (decision Alex 2026-12-01)
   proof: core/move/move.go recordApproval, core/gate/gate.go CodeNeedsApproval; tests core/move/approved_test.go, internal/cli/approved_test.go TestSetRefusesApproved
 - [x] Eingaben: Lane ohne requires-human-exit schreibt kein approved; zwei Freigabe-Lanes hintereinander halten zwei Einträge; Personenname mit Leerzeichen/Umlaut bleibt lesbar; Ticket älterer jaira-Version ohne Feld wird gelesen; Frage ohne Optionen bietet Ja/Nein; Frage mit Optionen über mehrere Zeilen oder '1)' im Fließtext wird nicht falsch zerlegt
-  proof: TestApprovalsPerLane (zwei Lanes, nur human-exit schreibt), Umlaut-Name in TestAcceptedTicketPassesTheApprovalGate, Ticket ohne Feld: TestSetRefusesApproved (approved=[]), questionChoices-Fälle in tests/board.test.ts
+  proof: TestApprovalsPerLane (zwei Freigabe-Lanes -> zwei Einträge, zweite Freigabe ersetzt; signoff->done ohne requires-approval schreibt nichts), Umlaut-Name in TestAcceptedTicketPassesTheApprovalGate, Ticket ohne Feld: TestSetRefusesApproved, questionChoices-Fälle in tests/board.test.ts
 - [ ] seen by a person: Optionen einer offenen Frage erscheinen als Buttons auf der Cockpit-Karte, die Wahl landet im Worker-Tab ohne Tippen
 
 ## Options
