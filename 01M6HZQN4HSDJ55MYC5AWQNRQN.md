@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:18:16Z
+updated-at: 2026-12-01T04:18:18Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:17:48Z
@@ -38,17 +38,14 @@ review-gaps: |-
   note: limit: CheckBranch passes '@{-1}', '+x' and 'refs/heads/x' (check-ref-format accepts them); fetch or worktree add then fail and create nothing (bughunt 01:58)
 hunt-verdict: "pass: bughunt done at c439f94b8, 0 change, 0 pre-existing; the hunter read the diff and ran git in a scratch repo, it had no Go toolchain so ran no tests"
 test-verdict: "pass: suite green (RC=0, go1.26.5) on c439f94b8 for the seven listed packages; DoD 1-19 and 21 have proof tests that exist once each in the tree and ran inside the green packages; DoD 20 seen by a person is left for the person, not ticked; scratch board: hostile handover-branch refused with nothing checked out and no PWNED file; handover then take keeps branch and commit; plain set assignee drops both; two parallel msg writers both landed as two commits; handover with unreachable remote exits 1 and leaves the assignee unchanged"
-review-verdict: "send-back: 2 blockers - handover-branch from the ticket ref is passed to git fetch/worktree add unchecked (command execution via --upload-pack on jaira pull/take), and opening a ticket in the TUI acks a message about it unread"
-review-round: 14
+review-verdict: "accept: DoD 1-19 and 21 are met by the code and their tests; both earlier blockers are closed; no blocker found. One fix-now edge (inbox --all acks entries it never loaded). DoD 20 is the person's to tick"
+review-round: 15
 review-verdict-gaps: |-
-  blocker: security hole - core/gitrepo/git.go AddWorktree passes the ticket field handover-branch (anyone with push access to the ticket ref writes it) unchecked into 'git fetch --quiet <remote> <branch>' and 'git worktree add -b <branch>'; reached from internal/cli/pull.go pullWorktree on every 'jaira pull <id>' and 'jaira take <id>'. Reproduced: AddWorktree(path, "origin", "--upload-pack=touch PWNED; git-upload-pack") on a local-path remote ran the command (scratch test, removed). Fix: refuse a branch that starts with '-' or fails 'git check-ref-format --branch' before any git call (pullWorktree and AddWorktree), with a test.
-  blocker: wrong result, DoD 13/6 - a message about a ticket ('jaira msg <id> ...') is acked unread when its receiver opens that ticket from the board: internal/tui/model.go:2082 showDetail -> inbox.go:151 ackTicket -> core/inbox AckTicket acks every entry with that ID, Message entries included, and the detail never shows the message text. Reproduced with a scratch TUI test (removed). core/inbox/send.go:90 itself calls a message that vanishes unseen the failure this package exists to prevent. Fix: let opening a detail ack only Assigned/Taken entries (or show the waiting messages in the detail), plus a test.
-  note: edge: a plain 'jaira set <id> assignee=...' (Store.Mutate) clears handover-message but leaves handover-branch/handover-commit, so a later 'jaira pull' by the new assignee checks out a stale branch the person never handed over (testing 01.12 saw it); clearing both beside the message in Mutate closes it.
-  note: edge: testing 01.12 saw once (BS2700) a receiver's first fetch after 'set assignee=carol' record no entry while Seen already held the post-set sha; not reproduced in 4 runs, cause unknown - a possible miss under DoD 19.
-  note: edge: inbox.Clean drops all Unicode Cf, so ZWJ/ZWNJ/LRM/RLM in names and text are shown altered (emoji families, Persian); display only (bughunt 01.12).
-  note: limit: a clone's first fetch is a baseline, so a handover that lands before the receiver ever fetched shows on the ticket but not in the inbox (refsync.go Incoming, decision P4).
-  note: limit: repeated entries after inbox.json or refs-seen are destroyed, accepted by berkc 01.12 under rule 19.
-  note: limit: messages on refs/jaira/inbox/* are readable by everyone with the repository, decision 26.11, said in msg --help and the release note.
+  note: edge: fix-now: internal/cli/inbox.go:59-66 - 'jaira inbox --all' loads the inbox to count it, then inbox.AckAll acks whatever the file holds at write time: an entry that a fetch in another worktree records in between is acked without ever being shown (DoD 19), and the reported count is short; ack exactly the loaded keys with inbox.Ack(dir, keys...) and drop AckAll (its only caller)
+  note: edge: core/refsync/refsync.go messageEntries compares inbox refs against this worktree's refs-seen (known), not the shared inbox Seen: in a worktree that has never fetched, every line on every inbox ref counts as new, so a message whose ack was pruned after 30 days shows again there (TestAnAckedMessageDoesNotComeBackAfterPrune covers one worktree only); keeping the inbox tips in the shared Seen closes it - shown twice, never lost
+  note: edge: internal/cli/handover.go:67-88 - gitref.Usable only checks that a remote is configured, so with an unreachable remote the wip commit is made and stays on the branch when the push then fails (reproduced: exit 1, ticket unchanged, 'wip(BF5BRS): hand over to grace' left on feat/x); the error does not say a wip commit was made - say so, or reset it soft on a failed push
+  note: limit: 'jaira inbox --ack <id>' acks a ticket's messages too, while opening the ticket in the TUI does not; documented in the inbox help
+  note: limit: CheckBranch passes '@{-1}', '+x' and 'refs/heads/x' (check-ref-format accepts them); fetch or worktree add then fail and create nothing (bughunt 01:58)
 review-check: |-
   1. Build: cd <worktree> && go build -o /tmp/jaira ./cmd/jaira
   2. Make a bare remote and two clones A (you) and B (a teammate with another git user.name); run '/tmp/jaira init' and 'share' in A, '/tmp/jaira fetch' in B once.
