@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T16:05:55Z
+updated-at: 2026-12-01T16:05:57Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:39:33Z
@@ -60,7 +60,7 @@ claimed-at: 2026-12-01T15:39:33Z
 - [x] P3 core/refsync Incoming: gave_back (back-from newly set, old status signoff/human/review, sender back-by not me, ticket mine) and rejected (rejected-kind newly set by someone else, ticket mine) in assignmentEntries' diff; new_milestone/new_epic/roadmap from milestone and epic refs (seen keys milestone:<id>, epic:<name> in the inbox Seen map, baseline on first fetch, sender = author of the ref commit via a small gitref helper, skip when it is me); one test per kind
 - [x] P4 core/inbox Chat(repo, mine []slug, other slug) []Mail: incoming refs/jaira/inbox/<me>/<them> and outgoing refs/jaira/inbox/<them>/<me> merged, oldest first; Partners(repo, mine) lists the people with either ref; test
 - [x] P5 TUI: remove the banner line (view.go) and the i-list/modeInbox key; header shows a Comms block right of 'N tickets' ('✉ n', accent colour when n>0, dim at 0); B opens modeComms with tabs '(N) Notification' '(C) Chat', N/C switch; Notification: left list newest first (kind label, handle, from), right the selected entry with all fields (kind, ticket+title, from, at, branch, commit, text cleaned); enter opens the ticket and acks, x acks; Chat: left partners, right the merged conversation cleaned; esc closes; ✉ card mark stays; help text; TUI tests for block colour/count, B, N/C, list order, detail fields, chat
-- [ ] P6 jaira inbox shows derived entries too (same Rows), --json kind per entry; README/docs/COMMANDS.md touch only where 'i' or the banner is described; core/release/notes/VX6N7V.md one line per visible change
+- [x] P6 jaira inbox shows derived entries too (same Rows), --json kind per entry; README/docs/COMMANDS.md touch only where 'i' or the banner is described; core/release/notes/VX6N7V.md one line per visible change
 - [ ] P7 go vet + tests of touched packages (core/inbox core/refsync core/gitref internal/tui internal/cli core/shipped); tick DoD with proofs; commit feat(VX6N7V)
 - [x] P8 PR types 10/17 (answer 01.12): in the background fetch, at most every 15 min (timestamp in the repo state dir), pr.Read for open PRs whose tickets include one of mine; remember open PR numbers+last foreign activity in the state dir; record pr_comment (new LastForeign by someone else), pr_merged, pr_closed (a remembered PR no longer open: pr.State says merged/closed); silent on ErrNoTool/ErrAuth/ErrNoForge; tests with a fake pr.Run, one per kind and one for the 15-min throttle
 
