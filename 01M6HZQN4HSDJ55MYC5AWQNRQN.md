@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:18:35Z
+updated-at: 2026-12-01T04:18:38Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:17:48Z
@@ -346,3 +346,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 01:58 · Berk** — bughunt: done at c439f94b8 - 0 findings (0 change, 0 pre-existing) in 8 modules, follow-up hunt since cb4b8b7b2; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/inbox_test.go core/gitrepo/addworktree_test.go core/gitrepo/git.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/rows.go core/inbox/rows_test.go core/inbox/send.go core/inbox/send_test.go core/inbox/slug.go core/inbox/slug_test.go core/people/handed_test.go core/people/people.go core/refsync/inbox_test.go core/refsync/refsync.go core/refsync/refsync_test.go core/refsync/worktree_baseline_test.go core/release/notes/WQNRQN.md core/ticket/assigned_by_test.go core/ticket/frontmatter.go core/ticket/schema.go core/ticket/store.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/handedshow_test.go internal/cli/handover.go internal/cli/handover_branch_test.go internal/cli/handover_test.go internal/cli/inbox.go internal/cli/inbox_test.go internal/cli/inboxall_test.go internal/cli/inboxgroup_test.go internal/cli/milestone_assign_test.go internal/cli/milestones.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/people.go internal/cli/people_active_test.go internal/cli/pull.go internal/cli/refs.go internal/cli/root.go internal/cli/tickets.go internal/tui/handover_detail_test.go internal/tui/helpmarks_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
 - **2026-12-01 02:04 · Berk** — testing: note: edge: pull and take with a refused handover-branch exit 0 after reporting nothing was checked out; same exit as the existing no-worktree-made path, so kept as is; ran: scratch ref with handover-branch --upload-pack=touch PWNED, assignee bea, pull as bea
 - **2026-12-01 04:18 · Berk** — review: done at c439f94b8
+- **2026-12-01 04:18 · Berk** — review: fix-now: internal/cli/inbox.go:59-66 'jaira inbox --all' acks entries it never loaded - a fetch in another worktree that records between the Load and inbox.AckAll gets its entry acked unseen (DoD 19) and the count is short; ack the loaded keys with inbox.Ack(dir, keys...) and drop AckAll, test it. Verdict stays accept; other notes in review-gaps go to the person.
