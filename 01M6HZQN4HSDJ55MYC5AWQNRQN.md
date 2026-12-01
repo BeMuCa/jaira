@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:08:56Z
+updated-at: 2026-12-01T01:13:57Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:08:51Z
 question: ""
-outcome-what: "assignee change via Store.Mutate or the take path drops the old handover-message unless the same write sets it; Doc records written keys (Doc.Written) so a re-handover with the same note text keeps it"
-outcome-why: "critique send-back"
-outcome-resolves: "critique finding of 00:55"
+outcome-what: "assignmentEntries always carries now.HandoverMessage; handover (commit or note changed) only decides whether an entry fires; test TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote added"
+outcome-why: "optimize send-back"
+outcome-resolves: "optimize finding of 01:08"
 review-summary: "Delta 4a6dcae93..407e0eb1e addresses the 00:55 critique: core/ticket/store.go:1606 drops handover-message in Mutate on an assignee change that wrote no note, core/refsync/refsync.go:1896 drops it on a take, and the skipped-fetch case is covered by core/refsync TestAnAssignmentAfterAHandoverDoesNotCarryItsNoteWhenNoFetchCameBetween. No send-back. Minor, for optimize/review: core/refsync/refsync.go:1985 and :2069 (release/reject) clear the assignee outside Mutate and leave handover-message on an unassigned ticket (accepted in the 01:01 note, because the next assignment strips it), so jaira show may still print the old note on an unassigned ticket; to fix, call d.Remove(FieldHandoverMessage) next to those two SetScalar(FieldAssignee, \"\") lines. Doc.set (core/ticket/frontmatter.go:44) is marked by every setter but read for one key only; that stays, because comparing values would drop a repeated note (TestMutateKeepsHandoverNoteWhenTheSameMutationSetsBoth)."
 round: 14
 back-from: optimize
