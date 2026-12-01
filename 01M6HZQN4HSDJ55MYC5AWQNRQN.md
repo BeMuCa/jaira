@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:28:51Z
+updated-at: 2026-12-01T01:28:54Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:17:39Z
@@ -31,7 +31,7 @@ back-from: optimize
 back-by: lane
 back-count: 1
 review-gaps: "fixed broken comment at core/refsync/refsync.go:1195 (stray 'Only'); folded Mutate's second assignee read after fn into one (core/ticket/store.go, removing the handover note never changes the assignee, so behaviour-neutral); delta c96f89213 has no duplication, dead code or cost issue - the dropped 'if handover' branch is covered by the write dropping the note on plain assignment"
-hunt-verdict: "fail: bughunt done at 62f5c2bb7 - 2 change blockers (core/refsync/refsync.go:1196 and :1198, both reproduced by testing), 1 change edge (core/inbox/inbox.go:257 Cf characters)"
+hunt-verdict: "pass: bughunt done at cb4b8b7b2, 0 blocker, 1 change edge (Clean drops legitimate Cf characters, note on ticket), 0 pre-existing"
 test-verdict: "pass: suite green (RC=0, 7 packages ok incl. core/shipped, race not used), DoD 1-19 and 21 verified in the tree by test names; DoD 20 left for the person (seen by a person in a terminal); handover, take, second handover note at same commit, reassign after handover (no old note), failed handover (exit 1, assignee unchanged), two parallel msg writers all checked on a scratch bare remote"
 ---
 
