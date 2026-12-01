@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:26:56Z
+updated-at: 2026-12-01T00:27:03Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:17:19Z
 question: ""
-outcome-what: "Inbox is one ref per sender to recipient pair (refs/jaira/inbox/<to>/<from>); handover --message stores a collapsed handover-message on the ticket and the receiver's assigned entry carries it as text."
-outcome-why: "Two senders to one recipient no longer contend on one ref; a handover can say what the receiver must do first, and a handover without a message clears the old one."
-outcome-resolves: "P14 and P15 of the plan; DoD 13 and 21 ticked with tests; DoD 20 (real-terminal check) still open for a person."
+outcome-what: "Handover note is marked human in inbox --json (written_by, note) on any row whose entries carry text; ticket map emits text only when non-empty; grouped rows show each note as (note: ...) in core/inbox Line, CLI text output and TUI group view"
+outcome-why: "critique findings: note was unmarked in JSON and lost in grouped rows"
+outcome-resolves: "critique findings 1 and 2"
 review-summary: |-
   internal/cli/inbox.go:185-198: the handover note (person-written text, release note tells senders to write "what they must do first") goes out in tickets[].text of an assigned row without the written_by=human / messageNote marker that DoD 15 requires for human text; an agent reading inbox --json gets an unmarked instruction-shaped string. Mark it: set written_by and note on any row whose entries carry Text (not only kind message), and only emit "text" in the ticket map when non-empty; add the assertion to TestHandoverGivesTheReceiverTheBranchAndTheCommit or a sibling.
   internal/cli/inbox.go:163-167 + core/inbox/rows.go:89-90: a grouped row (several handovers of one milestone/epic in one fetch) prints only the group line and handle+title per ticket, so a handover --message vanishes from text output and the TUI i-list; append the same "(note: ...)" per entry in the group listing (one helper beside inbox.Line, used by both).
