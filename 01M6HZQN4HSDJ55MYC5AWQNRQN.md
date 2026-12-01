@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:17:39Z
+updated-at: 2026-12-01T01:17:42Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:17:39Z
@@ -307,3 +307,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 01:08 · Berk** — optimize (delta 62f5c2bb7..407e0eb1e): would have changed behaviour, so sent back instead of cleaned. Finding: the 'if handover { e.Text = now.HandoverMessage }' guard in core/refsync/refsync.go assignmentEntries (~:1200) is no longer needed now that Store.Mutate and take drop the stale note at the write, and it hides a real note: ada hands to alice with --message 'PLEASE REVIEW' at commit abc1234, grace fetches, ada hands to grace with the same note at the same commit -> grace's entry has Text '' (commit and note equal the last-seen state, so handover=false). Reproduced with a scratch test via go test -overlay (handOver alice, Incoming, handOver grace same note/commit, Incoming: one entry, Text empty). Fix: drop the guard, always e.Text = now.HandoverMessage; with that, all of go test ./core/refsync passes (overlay run, hangers skipped) and the probe is green. Add the probe as a test next to TestASecondHandoverNoteAtTheSameCommitRecordsANewEntry. Keep: the handover := commit||message comparison is still needed for a re-handover to the same assignee at the same commit with a new note (blocker A). Doc.Written is the smallest shape that keeps a handover repeating its note (value compare would drop it); left. Minor, optional: Mutate reads t.doc.Scalar(FieldAssignee) twice after fn (new block + assigned-by block) - one 'after' would do. Release/reject leaving handover-message on an unassigned ticket: left, stripped at next assignment.
 - **2026-12-01 01:15 · Berk** — critique (delta 407e0eb1e..c96f89213): guard removal stands, standing on the 01:08 optimize note; refsync tests green. Left for optimize: dangling 'Only' in the comment at refsync.go:1195. Not a send-back: no wrong result, no data loss.
 - **2026-12-01 01:16 · Berk** — optimize: only cosmetic + one behaviour-neutral fold; nothing sent back. Delta 407e0eb1e..HEAD is one small commit, nothing else to remove.
+- **2026-12-01 01:17 · Berk** — testing round 14 started by lane worker; hunt first in foreground, then gates, then demand/function passes. Delta since 62f5c2bb7 per instructions.
