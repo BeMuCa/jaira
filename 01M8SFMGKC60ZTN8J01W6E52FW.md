@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:45:33Z
+updated-at: 2026-12-01T20:46:58Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -36,6 +36,7 @@ back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "register.tsx: the send-text/sleep/blocked/enter sequence was in givingBack and again in the new toWorker - folded into typeInto, used by both (Give back behaviour unchanged, its tests green); a dialog opening before the Enter now tells the answerer where to press Enter instead of 'not reached'. Left: toWorker reads the tab list and session records itself rather than sharing givingBack's lookup, which needs more (chooseWorker, spawn); move.go 'unknown' for an empty actor kept, a hand-built identity can be empty"
+test-verdict: "pass: go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 592/592; DoD 1-6 verified in the tree (approved_test.go, approved CLI test, cockpit 6E52FW tests); scratch board with script-approval->build: agent move refused rc=3 needs_human, 'set approved=' refused, person --force writes 'approved: script-approval by Jürgen Müller' and --for-lane shows it, ticket skipping approval refused needs_approval rc=3, send-back removes the field; two parallel forced moves both rc=0, one entry, status build. DoD 7 (seen by a person) left for the person"
 ---
 
 # Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
