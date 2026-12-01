@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:37:18Z
+updated-at: 2026-12-01T01:37:20Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:37:15Z
@@ -30,7 +30,15 @@ round: 14
 back-from: optimize
 back-by: lane
 back-count: 1
-review-gaps: "fixed broken comment at core/refsync/refsync.go:1195 (stray 'Only'); folded Mutate's second assignee read after fn into one (core/ticket/store.go, removing the handover note never changes the assignee, so behaviour-neutral); delta c96f89213 has no duplication, dead code or cost issue - the dropped 'if handover' branch is covered by the write dropping the note on plain assignment"
+review-gaps: |-
+  blocker: security hole - core/gitrepo/git.go AddWorktree passes the ticket field handover-branch (anyone with push access to the ticket ref writes it) unchecked into 'git fetch --quiet <remote> <branch>' and 'git worktree add -b <branch>'; reached from internal/cli/pull.go pullWorktree on every 'jaira pull <id>' and 'jaira take <id>'. Reproduced: AddWorktree(path, "origin", "--upload-pack=touch PWNED; git-upload-pack") on a local-path remote ran the command (scratch test, removed). Fix: refuse a branch that starts with '-' or fails 'git check-ref-format --branch' before any git call (pullWorktree and AddWorktree), with a test.
+  blocker: wrong result, DoD 13/6 - a message about a ticket ('jaira msg <id> ...') is acked unread when its receiver opens that ticket from the board: internal/tui/model.go:2082 showDetail -> inbox.go:151 ackTicket -> core/inbox AckTicket acks every entry with that ID, Message entries included, and the detail never shows the message text. Reproduced with a scratch TUI test (removed). core/inbox/send.go:90 itself calls a message that vanishes unseen the failure this package exists to prevent. Fix: let opening a detail ack only Assigned/Taken entries (or show the waiting messages in the detail), plus a test.
+  note: edge: a plain 'jaira set <id> assignee=...' (Store.Mutate) clears handover-message but leaves handover-branch/handover-commit, so a later 'jaira pull' by the new assignee checks out a stale branch the person never handed over (testing 01.12 saw it); clearing both beside the message in Mutate closes it.
+  note: edge: testing 01.12 saw once (BS2700) a receiver's first fetch after 'set assignee=carol' record no entry while Seen already held the post-set sha; not reproduced in 4 runs, cause unknown - a possible miss under DoD 19.
+  note: edge: inbox.Clean drops all Unicode Cf, so ZWJ/ZWNJ/LRM/RLM in names and text are shown altered (emoji families, Persian); display only (bughunt 01.12).
+  note: limit: a clone's first fetch is a baseline, so a handover that lands before the receiver ever fetched shows on the ticket but not in the inbox (refsync.go Incoming, decision P4).
+  note: limit: repeated entries after inbox.json or refs-seen are destroyed, accepted by berkc 01.12 under rule 19.
+  note: limit: messages on refs/jaira/inbox/* are readable by everyone with the repository, decision 26.11, said in msg --help and the release note.
 hunt-verdict: "pass: bughunt done at cb4b8b7b2, 0 blocker, 1 change edge (Clean drops legitimate Cf characters, note on ticket), 0 pre-existing"
 test-verdict: "pass: suite green (RC=0, 7 packages ok incl. core/shipped, race not used), DoD 1-19 and 21 verified in the tree by test names; DoD 20 left for the person (seen by a person in a terminal); handover, take, second handover note at same commit, reassign after handover (no old note), failed handover (exit 1, assignee unchanged), two parallel msg writers all checked on a scratch bare remote"
 ---
