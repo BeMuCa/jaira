@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: optimize
+status: testing
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:33:09Z
+updated-at: 2026-12-01T04:33:12Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:32:58Z
