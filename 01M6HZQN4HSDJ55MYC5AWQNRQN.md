@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:18:37Z
+updated-at: 2026-12-01T15:19:01Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:18:04Z
@@ -362,3 +362,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 15:11 · Berk** — testing: note: edge: an unreadable inbox line shows the raw sender slug as its From (message from zed-5821b64a: unreadable message (not valid JSON)) instead of the person's name; example: refsync.go:1264 uses y.name(from) only on the readable branch's path; fix: name the sender the same way on the unreadable branch. Not a blocker: the entry is shown once, is ackable, and nothing fails.
 - **2026-12-01 15:18 · Berk** — review: done at a67f6a716
 - **2026-12-01 15:18 · Berk** — review: blocker: core/refsync/refsync.go messageEntries returns every ReadInbox error except ErrNoRef, so an inbox ref refs/jaira/inbox/<me>/<x> whose tree has no 'messages' file (or whose tip is no commit) fails every jaira fetch, jaira inbox and TUI fetch of that person for good, and new assignments stop being recorded (DoD 2/4). Same failure as the last send-back, one level up: the line case is fixed, the ref case is not. Reproduced with a throwaway refsync test (empty tree pushed via mktree/commit-tree/update-ref in the bare remote). Fix: skip such a ref (or record one unreadable entry) and keep fetching, as Incoming does for ticket refs; keep its tip in the seen state; add a core/refsync test. No fix-now this round (that round already ran); the other review-gaps lines are plain notes for the person.
+- **2026-12-01 15:19 · Berk** — worker w-wqnrqn: review sent back a THIRD time (round 3 blocker: an inbox ref without a 'messages' file fails every fetch of that person; same class as round 2, the other failure path in messageEntries: any ReadInbox error other than ErrNoRef aborts Incoming). variant-b allows at most 2 send-backs per loop lane, so no third fix round was started on my own; asked main: 1 (recommended) one more small round - treat any unreadable inbox ref like a ticket ref that is not a ticket (skip it, record one 'unreadable inbox ref from <slug>' entry), plus Clean on the message's ticket handle (review edge), then critique/testing/review lean; 2 move on to signoff with this blocker left open for the person. Waiting since 16:19.
