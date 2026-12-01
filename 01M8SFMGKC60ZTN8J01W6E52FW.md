@@ -22,7 +22,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T18:59:51Z
+updated-at: 2026-12-01T19:02:31Z
+assignee: Sascha
+updated-by: Sascha
 ---
 
 # Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
