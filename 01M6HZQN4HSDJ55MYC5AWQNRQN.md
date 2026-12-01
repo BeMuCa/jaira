@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:30:48Z
+updated-at: 2026-12-01T15:30:51Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:25:58Z
@@ -363,3 +363,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 15:23 · Berk** — worker w-wqnrqn: f33fd38ab verified by me: gofmt clean, vet clean, go test core/inbox core/refsync internal/tui EXIT=0. Small fix in messageEntries (no lock, no parser), so stop-after-fix=true: lean critique+optimize, testing of the change only, review of the delta.
 - **2026-12-01 15:25 · Berk** — critique (delta a67f6a716..HEAD, f33fd38ab): approach right - one unreadable inbox ref becomes one entry keyed by its tip, known tip kept, fetch goes on; Clean on the message's handle in rows.go:86 and tui/inbox.go:117. Non-blocking, not sent back (no wrong result/data loss): refsync.go:1253 From uses the raw slug, :1277 uses y.name(from); entry text names only the no-messages-file cause. Left alone: rows.go:99 and cli/inbox.go:176 print ticket.Handle(e.ID) uncleaned, but those ids come from ticket ref names, which git refuses to carry control characters in.
 - **2026-12-01 15:30 · Berk** — testing: note: no hunt this round (round 19, stop-after-fix). Delta a67f6a716..f33fd38ab touches only core/refsync/refsync.go messageEntries (an unreadable inbox ref now becomes one entry instead of failing the fetch) and a one-line handle Clean in core/inbox/rows.go Line. No lock and no parser changed, so the opt-out stands. Last closing hunt line is bughunt: done at a67f6a716.
+- **2026-12-01 15:30 · Berk** — testing: note: edge: the unreadable-ref entry always reads '(no messages file)'; class: the text names one cause while refsync.go:1241 comment covers two (no messages file, or a tip that is not a commit); example: a ref whose tip is a blob shows as 'message from ghostblob: unreadable inbox ref (no messages file)'; fix: say 'unreadable inbox ref' only, or name both causes in the text. Not a blocker: fetch exits 0, valid messages arrive, one entry per ref, no duplicate on a second fetch.
