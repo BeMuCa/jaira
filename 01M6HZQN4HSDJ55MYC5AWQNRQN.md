@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:48:06Z
+updated-at: 2026-12-01T01:48:37Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T01:47:57Z
+claimed-at: 2026-12-01T01:48:37Z
 question: ""
 outcome-what: "pull and take refuse a handover-branch that is not a branch name before any git call; the TUI opening a ticket acks only its assignments and takeovers, messages wait for x; Mutate drops handover-branch and handover-commit with the note on an assignee change; take keeps the branch for the pull after it"
 outcome-why: "review send-back: blockers 1 (option-shaped branch ran git upload-pack) and 2 (opening a ticket acked messages), edge 3 (stale handover branch after a plain assignee change)"
