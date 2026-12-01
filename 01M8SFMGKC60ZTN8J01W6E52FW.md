@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:24:08Z
+updated-at: 2026-12-01T20:24:12Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -38,6 +38,7 @@ claimed-at: 2026-12-01T19:02:34Z
 - [ ] Offene Teil-Freigaben (Ja/Nein, Auswahl aus nummerierten Optionen) werden auf der Karte angeboten und kommen beim Worker an, ohne dass die Person in seinen Tab tippt
 - [ ] Test: angenommener Ticket wird vom Gate der Folge-Lane nicht zurückgeschickt
 - [ ] Annehmen schreibt das Ticket-Feld 'approved: <lane> by <Person>'; das Gate der Folge-Lane prüft dieses Feld, jaira ändert keine Datei außerhalb .jaira/ (decision Alex 2026-12-01)
+- [ ] Eingaben: Lane ohne requires-human-exit schreibt kein approved; zwei Freigabe-Lanes hintereinander halten zwei Einträge; Personenname mit Leerzeichen/Umlaut bleibt lesbar; Ticket älterer jaira-Version ohne Feld wird gelesen; Frage ohne Optionen bietet Ja/Nein; Frage mit Optionen über mehrere Zeilen oder '1)' im Fließtext wird nicht falsch zerlegt
 
 ## Options
 
