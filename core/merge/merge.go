@@ -20,6 +20,7 @@ package merge
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -131,7 +132,7 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 	for _, key := range unionKeys(bd, od, td) {
 		switch {
 		case key == ticket.FieldApproved:
-			if err := mergeApproved(bd, od, td); err != nil {
+			if err := mergeApproved(bd, od, td, theirsIsNewer); err != nil {
 				return nil, err
 			}
 		case listFields[key]:
@@ -342,13 +343,22 @@ func mergeList(key string, bd, od, td *ticket.Doc, res *Result) error {
 // letting a ticket into a lane whose approval was withdrawn. An entry
 // either side added stays, so a person's approval made on the other side is
 // never lost. Merged as a scalar, one side's list would win whole.
-func mergeApproved(bd, od, td *ticket.Doc) error {
+func mergeApproved(bd, od, td *ticket.Doc, theirsIsNewer bool) error {
 	o, _ := od.List(ticket.FieldApproved)
 	t, _ := td.List(ticket.FieldApproved)
 	b, _ := bd.List(ticket.FieldApproved)
+	// The newer side first: where both approved the same lane, one approval
+	// per lane stands, as ticket.WithApproval keeps it, and it is the newer.
+	first, second := o, t
+	if theirsIsNewer {
+		first, second = t, o
+	}
 	out := []string{}
-	for _, v := range append(append([]string{}, o...), t...) {
+	for _, v := range append(append([]string{}, first...), second...) {
 		if contains(out, v) || contains(b, v) && (!contains(o, v) || !contains(t, v)) {
+			continue
+		}
+		if l := ticket.ApprovalLane(v); l != "" && slices.ContainsFunc(out, func(x string) bool { return ticket.ApprovalLane(x) == l }) {
 			continue
 		}
 		out = append(out, v)

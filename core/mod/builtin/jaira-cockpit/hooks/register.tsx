@@ -685,7 +685,9 @@ async function fail($: EngineInterface, what: string, why: string): Promise<void
 // The person pressed Accept: that press is the human exit the lane asks for,
 // and nothing more. Accept moves the ticket to its next lane (snapshotOf sets
 // acceptTo), one step: from signoff to done, from a person's lane mid-board
-// on to the lane after it (M5JSE9), never past review and signoff. The gates run first as a
+// on to the lane after it (M5JSE9), never past review and signoff - only
+// through the approval lanes a requires-approval names, a move each
+// (acceptVia, 6E52FW). The gates run first as a
 // dry run; --force follows only when the human exit is all they refuse, so
 // an open definition-of-done item or plan step still stops the press.
 // refused: where a gate's refusal goes instead of the message pane - the
@@ -719,26 +721,29 @@ async function accepting($: EngineInterface, w: Waiting, to: string, dir: string
   // The approval lanes on the way first, one move each, so each records its
   // own approval: a gate refusing one of them stops the press there, and
   // the ticket waits in that lane for the person, its earlier approvals kept.
+  // A press that stops partway says where the ticket got to: the moves it
+  // made stand, and the band, the ticket and the teamlead hear of them.
+  let at = w.lane
+  const stopped = async (why: string) => {
+    if (at !== w.lane) {
+      await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, at)}; stopped before ${to}: ${oneLine(why)}`])
+      void $.prompt.submit({ text: t.toSessionAccepted(w.id, w.lane, at, t.stoppedBefore(to)) })
+      await refreshBoard($)
+    }
+    await (onRefused !== undefined ? onRefused(why) : fail($, `${t.accept} ${w.id}`, why))
+    return false
+  }
   for (const via of w.acceptVia ?? []) {
     const step = await run($, ['jaira', 'move', w.id, '--to', via, '--dry-run', '--json'], dir, 30_000)
     const stop = step === undefined ? 'jaira did not run' : step.exitCode === 0 ? undefined : otherRefusal(step.stderr || step.stdout)
-    if (stop !== undefined) {
-      await (onRefused !== undefined ? onRefused(stop) : fail($, `${t.accept} ${w.id}`, stop))
-      return false
-    }
+    if (stop !== undefined) return stopped(stop)
     const moved = await jaira($, dir, ['move', w.id, '--to', via, '--force'])
-    if (!moved.ok) {
-      await fail($, `${t.accept} ${w.id}`, moved.why)
-      await refreshBoard($)
-      return false
-    }
+    if (!moved.ok) return stopped(moved.why)
+    at = via
   }
   const dry = await run($, ['jaira', 'move', w.id, '--to', to, '--dry-run', '--json'], dir, 30_000)
   const refused = dry === undefined ? 'jaira did not run' : dry.exitCode === 0 ? undefined : otherRefusal(dry.stderr || dry.stdout)
-  if (refused !== undefined) {
-    await (onRefused !== undefined ? onRefused(refused) : fail($, `${t.accept} ${w.id}`, refused))
-    return false
-  }
+  if (refused !== undefined) return stopped(refused)
   // After the gates, never before: a ticket an open definition-of-done item
   // still refuses opens no pull request either.
   if (await heldInSignoff($, w)) return false

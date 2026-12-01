@@ -64,6 +64,9 @@ export type Counts = { worker: number; review: number; person: number }
 
 export type Lane = {
   id: string; agentic: boolean; terminal?: boolean; context: string; human_exit?: boolean; requires_question?: boolean
+  // The lane a person must have approved the ticket out of before it enters
+  // this one; '' or absent for none (6E52FW).
+  requires_approval?: string
   // Where a loop lane sends work back (critique, optimize, testing); null
   // for any other lane, absent from a jaira before PGXJG0.
   rejects_to?: string[] | null
@@ -170,6 +173,7 @@ export function snapshotOf(
   const lanes = parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []
   const tickets = parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []
   const byId = new Map(lanes.map(l => [l.id, l]))
+  const approvals = new Set(lanes.map(l => l.requires_approval ?? '').filter(a => a !== ''))
   const words = lanes.flatMap(l => (l.verdicts === undefined ? [] : [l.verdicts]))
   const waiting: Waiting[] = []
   const theirs: Waiting[] = []
@@ -181,9 +185,11 @@ export function snapshotOf(
     const isMine = me === undefined || assignee === '' || mine.has(assignee.toLowerCase())
     if (isMine) counts.person++
     // Through every approval lane in a row, to the first lane after them.
+    // An approval lane is one a lane's requires-approval names: a person's
+    // hold no gate reads - signoff - is never passed on the way.
     const via: string[] = []
     let next = t.next_lane === undefined ? undefined : byId.get(t.next_lane)
-    while (next !== undefined && next.human_exit === true && next.terminal !== true && !via.includes(next.id)) {
+    while (next !== undefined && next.human_exit === true && next.terminal !== true && approvals.has(next.id) && !via.includes(next.id)) {
       const after = lanes[lanes.indexOf(next) + 1]
       if (after === undefined) break
       via.push(next.id)

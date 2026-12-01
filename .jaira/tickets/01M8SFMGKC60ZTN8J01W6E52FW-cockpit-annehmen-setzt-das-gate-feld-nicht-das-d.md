@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:09:07Z
+updated-at: 2026-12-01T21:14:32Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -31,13 +31,13 @@ outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
 review-summary: none
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "Reached (to/held/none) was spelled out three times (register.tsx toWorker, texts.ts answeredTo, answerFor) - one exported type in board.ts now. Left: mergeApproved beside mergeList on purpose - mergeList keeps a one-sided removal for tags/related (union bias), approved must honour it; changing mergeList would change every list field's merge. Earlier round: typeInto shared by Give back and toWorker"
-test-verdict: "pass: go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 592/592; DoD 1-6 verified in the tree (approved_test.go, approved CLI test, cockpit 6E52FW tests); scratch board with script-approval->build: agent move refused rc=3 needs_human, 'set approved=' refused, person --force writes 'approved: script-approval by Jürgen Müller' and --for-lane shows it, ticket skipping approval refused needs_approval rc=3, send-back removes the field; two parallel forced moves both rc=0, one entry, status build. DoD 7 (seen by a person) left for the person"
-hunt-verdict: "fail: 4 change findings (1 blocker: merge drops/resurrects approved), sent back"
+test-verdict: "pass (round 2): go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 594/594; round-1 hunt findings verified fixed by tests (core/merge/approved_test.go keeps a far-side approval and honours a send-back's removal; TestTemplateCannotPresetApproved; own-answer race test; worker-at-dialog says 'start no second worker'); DoD 8 chain verified by the video-board Accept test (moves voice-approval, voice); scratch board from round 1 still holds (refusals rc=3, parallel forced moves one entry). DoD 7 (seen by a person) left for the person"
+hunt-verdict: "fail (round 2): 3 change findings (1 blocker: acceptVia chains through signoff), sent back"
 ---
 
 # Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
@@ -98,3 +98,10 @@ hunt-verdict: "fail: 4 change findings (1 blocker: merge drops/resurrects approv
 - **2026-12-01 20:51 · Sascha** — decision (Alex 2026-12-01): Auf einem Video-Board musste die Person im Cockpit zweimal hintereinander verschieben (draft-approval -> voice-approval, dann voice-approval -> voice), obwohl beide Entscheidungen schon gefallen waren. Gehört in diesen Ticket (DoD 6): ein Klick über aufeinanderfolgende Freigabe-Lanes, je Lane ein approved-Feld, damit kein Gate etwas vermisst.
 - **2026-12-01 21:06 · Sascha** — bughunt Runde 1 behoben: (1) blocker merge: approved eigener 3-Wege-Merge core/merge/merge.go mergeApproved (mergeList ehrt einseitige Entfernung nicht — bewusst nicht geändert, Tags/Related bleiben Union); (2) managedField schließt approved für Templates; (3) answeringAtom trägt id+question, kein Lesen von explainingAtom beim Absenden; (4) toWorker unterscheidet to/held/none, held sagt dem Teamlead 'start no second worker'. DoD 8 (Kette von Freigabe-Lanes) umgesetzt: acceptVia, eine move je Lane.
 - **2026-12-01 21:07 · Sascha** — critique Runde 3 (nach bughunt + DoD 8): nichts. acceptVia folgt der Lane-Reihenfolge von 'jaira lanes --json' und kennt requires-option nicht; eine abgewählte Lane in der Kette wird von move mit step_not_chosen verweigert und stoppt den Klick dort — sicher, daher gelassen.
+- **2026-12-01 21:09 · Sascha** — waiting: testing Runde 2 — go test -race ./... und bughunt Runde 2 (Hintergrund) since 22:09
+- **2026-12-01 21:11 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/board.ts:186 - class: the acceptVia chain walks through every lane with human_exit, not only the approval lanes a requires-approval names, so Accept carries a ticket through a person's hold lane nobody accepted, signoff included; example: board in-progress→testing→human→signoff→done, a ticket in human (next_lane signoff): acceptVia=[signoff], acceptTo=done, acceptEnds=true - one press in the human lane moves it into signoff and on into done with --force (register.tsx:722-733 then the PR/landing of afterAccept), skipping the signoff hold; the comment at register.tsx:687 still says 'never past review and signoff'; jaira lanes --json already exports requires_approval (internal/cli/tickets.go:1574), which would limit the chain; ran: node --experimental-strip-types on a scratch script calling snapshotOf with that board (printed: human -> [ 'signoff' ] -> done ends true)
+- **2026-12-01 21:11 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:722 - class: an Accept that stops partway through acceptVia reports none of the moves it already made; example: draft-approval→voice-approval moves, then the dry run into voice is refused - accepting returns false with no refreshBoard (only the !moved.ok branch refreshes), no 'cockpit:' note and no line into the teamlead session, so the card shows the ticket in draft-approval for up to 60 s (clock.every 60_000, register.tsx:2391) while it sits in voice-approval, and the teamlead never learns the first approval was given; the refusal text also names only the lane that refused; ran: read
+- **2026-12-01 21:11 · Sascha** — bughunt: change: core/merge/merge.go:345 - class: mergeApproved compares whole entries, not lanes, so two approvals of the same lane on two sides both survive, breaking WithApproval's 'one approval per lane, the newest' (core/ticket/approved.go:36); example: base none, ours 'script-approval by Alex', theirs 'script-approval by Berk' - merged approved holds both; the gate result stays right (ApprovedIn matches any, WithoutApprovals drops all), but show --json and the cockpit list two approvers; ran: scratch test in core/merge calling mergeStr with those three docs (removed afterwards)
+- **2026-12-01 21:11 · Sascha** — hunt report: 3 findings, all change (1 blocker: acceptVia chains through signoff), notes on 6E52FW | read whole: core/merge/merge.go core/merge/approved_test.go (new since last round); read as diff since 88d56ec0e: board.ts register.tsx texts.ts board.test.ts index.d.ts tickets.go approved_test.go release note, shipped.sha256; others unchanged since 88d56ec0e | not checked: the acceptVia chain against a live Herdr/cockpit session (checked with snapshotOf only); whether jaira move into the lane a ticket already sits in is refused (a second press on a stale card)
+- **2026-12-01 21:11 · Sascha** — bughunt: done at 51306d673 - 3 findings (3 change, 0 pre-existing) in 11 modules, follow-up hunt since 88d56ec0e; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/lane/lane.go core/lane/lane_test.go core/merge/approved_test.go core/merge/merge.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/approved_test.go core/move/move.go core/release/notes/6E52FW.md core/shipped/shipped.sha256 core/ticket/approved.go core/ticket/schema.go internal/cli/approved_test.go internal/cli/flow.go internal/cli/tickets.go
+- **2026-12-01 21:14 · Sascha** — bughunt Runde 2 behoben: (1) blocker: acceptVia geht nur durch Lanes, die eine requires-approval nennt (board.ts approvals) — signoff/human werden nie übersprungen; Test 'a person's hold no gate reads is never passed'. Folge: die Kette auf dem Video-Board braucht requires-approval an voice-approval->voice usw. (Release-Note sagt es). (2) Teil-Accept: Note 'cockpit: accepted …; stopped before <lane>', Zeile an Teamlead, refreshBoard. (3) mergeApproved hält eine Freigabe je Lane, die der neueren Seite.

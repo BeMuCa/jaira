@@ -33,3 +33,14 @@ func TestApprovedMergesAsAList(t *testing.T) {
 		t.Fatalf("an approval taken back came back:\n%s", got)
 	}
 }
+
+// Two sides approving the same lane keep one approval, the newer side's.
+func TestApprovedKeepsOnePerLane(t *testing.T) {
+	base := approvedDoc("script-approval", "", "2026-12-01T10:00:00Z")
+	ours := approvedDoc("build", "script-approval by Alex", "2026-12-01T10:01:00Z")
+	theirs := approvedDoc("build", "script-approval by Berk", "2026-12-01T10:02:00Z")
+	got := string(mergeStr(t, base, ours, theirs).Merged)
+	if !strings.Contains(got, "script-approval by Berk") || strings.Contains(got, "script-approval by Alex") {
+		t.Fatalf("want only the newer approval:\n%s", got)
+	}
+}

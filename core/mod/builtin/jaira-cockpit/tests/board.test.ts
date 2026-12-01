@@ -52,6 +52,8 @@ type World = {
   // What `jaira show --json` adds for a ticket beyond its body and lane, and
   // what `git log --format=%h --name-only --grep=<id>` prints.
   shows: Record<string, Record<string, unknown>>
+  // A dry run into this lane answers with this error instead (6E52FW).
+  refuseDry?: Record<string, string>
   idLog: string
   // What \`git log -p\` prints; what a move to in-progress fails with.
   patches?: string
@@ -356,6 +358,9 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'list') return ok(JSON.stringify({ count: w.tickets.length, tickets: w.tickets }))
     if (cmd === 'jaira' && args[0] === 'move' && w.movedFirst && !args.includes('--dry-run')) return ok(`${args[1]} is already in ${args[3]}\n`)
     if (cmd === 'jaira' && args[0] === 'move' && args[3] === 'in-progress' && w.moveFails !== undefined) return { value: { exitCode: 3, stdout: '', stderr: w.moveFails, isStdoutTruncated: false, isStderrTruncated: false } }
+    if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run') && w.refuseDry?.[args[3]!] !== undefined) {
+      return { value: { exitCode: 3, stdout: '', stderr: w.refuseDry[args[3]!]!, isStdoutTruncated: false, isStderrTruncated: false } }
+    }
     if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run')) {
       const error = (w.warns ? `${OLDER}\n` : '') + JSON.stringify({ error: { code: 3, reason: 'gate_refused', violations: w.refusals } })
       return { value: { exitCode: 3, stdout: '', stderr: error, isStdoutTruncated: false, isStderrTruncated: false } }
@@ -3439,7 +3444,7 @@ describe('give back, the edges', () => {
     { id: 'build', agentic: true, context: '', rejects_to: null },
     { id: 'draft-approval', agentic: false, context: '', human_exit: true, rejects_to: null },
     { id: 'voice-approval', agentic: false, context: '', human_exit: true, rejects_to: null },
-    { id: 'voice', agentic: true, context: '', rejects_to: null },
+    { id: 'voice', agentic: true, context: '', rejects_to: null, requires_approval: 'voice-approval' },
     { id: 'final', agentic: true, context: '', rejects_to: null },
     { id: 'acceptance', agentic: false, context: '', human_exit: true, rejects_to: null },
     { id: 'done', agentic: false, context: '', terminal: true, rejects_to: null },
@@ -3483,6 +3488,32 @@ describe('give back, the edges', () => {
     const moves = ran(w, 'jaira', 'move', 'MG677R').filter(r => !r.includes('--dry-run')).map(r => r[4])
     expect(moves).toEqual(['voice-approval', 'voice'])
     expect(w.submitted.at(-1)).toContain('draft-approval -> voice')
+  })
+
+  test('a person\'s hold no gate reads is never passed: human -> signoff stops in signoff', () => {
+    const lanes = JSON.stringify({ lanes: [
+      { id: 'in-progress', agentic: true, context: '' },
+      { id: 'human', agentic: false, context: '', requires_question: true },
+      { id: 'signoff', agentic: false, context: '', human_exit: true },
+      { id: 'done', agentic: false, context: '', terminal: true },
+    ] })
+    const list = JSON.stringify({ tickets: [{ handle: 'K7P2QX', title: 't', status: 'human', next_lane: 'signoff', question: 'q?', review: {} }] })
+    const w = snapshotOf(lanes, list, [], []).waiting[0]!
+    expect([w.acceptVia, w.acceptTo, w.acceptEnds]).toEqual([[], 'signoff', false])
+  })
+
+  test('an Accept a gate stops partway says where the ticket got to', async ($, on) => {
+    const w = world(on)
+    w.tickets = []
+    w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+    w.shows.MG677R = { status: 'draft-approval', board: 'video' }
+    w.refuseDry = { voice: JSON.stringify({ error: { message: 'refused', violations: [{ code: 'needs_approval', message: 'lane "voice" needs a person\'s approval' }] } }) }
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'move', 'MG677R').filter(r => !r.includes('--dry-run')).map(r => r[4])).toEqual(['voice-approval'])
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toStartWith('cockpit: accepted by the person, draft-approval -> voice-approval; stopped before voice:')
+    expect(w.submitted.at(-1)).toContain('draft-approval -> voice-approval')
   })
 
   test('Give back on a video board moves the ticket into its build lane and says so', async ($, on) => {
