@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:14:52Z
+updated-at: 2026-12-01T21:14:56Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -35,7 +35,7 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "Reached (to/held/none) was spelled out three times (register.tsx toWorker, texts.ts answeredTo, answerFor) - one exported type in board.ts now. Left: mergeApproved beside mergeList on purpose - mergeList keeps a one-sided removal for tags/related (union bias), approved must honour it; changing mergeList would change every list field's merge. Earlier round: typeInto shared by Give back and toWorker"
+review-gaps: "none (round 4 delta): the stopped() closure in accepting replaces two copies of the refusal path; mergeApproved's per-lane check reuses ticket.ApprovalLane rather than parsing again. Earlier rounds: typeInto, Reached"
 test-verdict: "pass (round 2): go build/vet + go test -race -count=1 ./... RC=0, claude plugin test 594/594; round-1 hunt findings verified fixed by tests (core/merge/approved_test.go keeps a far-side approval and honours a send-back's removal; TestTemplateCannotPresetApproved; own-answer race test; worker-at-dialog says 'start no second worker'); DoD 8 chain verified by the video-board Accept test (moves voice-approval, voice); scratch board from round 1 still holds (refusals rc=3, parallel forced moves one entry). DoD 7 (seen by a person) left for the person"
 hunt-verdict: "fail (round 2): 3 change findings (1 blocker: acceptVia chains through signoff), sent back"
 ---
