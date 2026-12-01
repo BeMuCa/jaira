@@ -1192,7 +1192,7 @@ func (y *Syncer) assignmentEntries(id, prevSHA string, content []byte, sha, batc
 	}
 	var out []inbox.Entry
 	// A handover to me again: the assignee stayed me, but a new commit or a new
-	// note reached the ticket from someone else, and nothing else tells me. Only
+	// note reached the ticket from someone else, and nothing else tells me.
 	// The note is the ticket's current one: the write drops it on a plain
 	// assignment, so only a handover still carries one.
 	handover := now.HandoverCommit != oldCommit || now.HandoverMessage != oldMessage

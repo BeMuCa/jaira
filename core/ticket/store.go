@@ -1605,14 +1605,15 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	}
 	// A change of assignee that wrote no handover note ends the note the last
 	// handover left: that note was for the previous assignee.
-	if after, _, _ := t.doc.Scalar(FieldAssignee); after != before && !t.doc.Written(FieldHandoverMessage) {
+	after, _, _ := t.doc.Scalar(FieldAssignee)
+	if after != before && !t.doc.Written(FieldHandoverMessage) {
 		if err := t.doc.Remove(FieldHandoverMessage); err != nil {
 			return nil, err
 		}
 	}
 	// A name newly put in the assignee is recorded with who put it there, so
 	// the receiver reads "from -> to" and not just "to".
-	if after, _, _ := t.doc.Scalar(FieldAssignee); after != before && after != "" && s.Actor != "" {
+	if after != before && after != "" && s.Actor != "" {
 		if err := t.doc.SetScalar(FieldAssignedBy, s.Actor); err != nil {
 			return nil, err
 		}
