@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:28:17Z
+updated-at: 2026-12-01T04:28:19Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:28:14Z
@@ -349,3 +349,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 04:18 · Berk** — review: done at c439f94b8
 - **2026-12-01 04:18 · Berk** — review: fix-now: internal/cli/inbox.go:59-66 'jaira inbox --all' acks entries it never loaded - a fetch in another worktree that records between the Load and inbox.AckAll gets its entry acked unseen (DoD 19) and the count is short; ack the loaded keys with inbox.Ack(dir, keys...) and drop AckAll, test it. Verdict stays accept; other notes in review-gaps go to the person.
 - **2026-12-01 04:18 · Berk** — worker w-wqnrqn: review accepted at c439f94b8 with one fix-now (inbox --all acks unloaded entries); set stop-after-fix=true for a lean round (fix < 50 lines, no lock, no parser). The other review notes (pruned-ack message in a never-fetched worktree, wip commit left after a failed handover push, --ack <id> acks messages, @{-1} passes CheckBranch) stay notes for the person.
+- **2026-12-01 04:28 · Berk** — critique (round after review fix-now c439f94b8..7061d8f41, one pass with optimize list): core/release/notes/WQNRQN.md:2 (added in 7061d8f41) is not client-facing and is wrong: the whole inbox feature incl. --all is unreleased on this branch (file absent on master), so AckAll-vs-loaded-keys never reached a user; it only narrows a ms race inside one invocation; and "--all clears only the entries it listed" is false because --all lists nothing, it prints a count. Delete that line; line 1 already covers --all. Code delta (internal/cli/inbox.go ackLoaded via inbox.Ack, AckAll removed, tests) has no finding. Optimize passes waited for next round per lane prompt; nothing to remove in the code: AckAll had no other caller, TestAckOfAllKeysEmptiesTheInbox is the only multi-key Ack test so it stays.
