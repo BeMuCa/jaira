@@ -17,19 +17,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:18:59Z
+updated-at: 2026-12-01T04:28:40Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T04:17:48Z
+claimed-at: 2026-12-01T04:28:14Z
 question: ""
-outcome-what: "pull and take refuse a handover-branch that is not a branch name before any git call; the TUI opening a ticket acks only its assignments and takeovers, messages wait for x; Mutate drops handover-branch and handover-commit with the note on an assignee change; take keeps the branch for the pull after it"
-outcome-why: "review send-back: blockers 1 (option-shaped branch ran git upload-pack) and 2 (opening a ticket acked messages), edge 3 (stale handover branch after a plain assignee change)"
-outcome-resolves: "review blockers 1 and 2, edge stale handover branch"
-review-summary: "Full review at c439f94b8 (222 lines since the last review at cb4b8b7b2, over the delta limit). What shipped: a per-clone inbox (core/inbox, inbox.json in the repo state dir shared by all worktrees, file-locked read-modify-write, acked keys kept 30 days). 'jaira fetch' (refsync.Incoming) compares each ticket ref with the commit any worktree last saw and records 'assigned' when someone else made me the assignee or handed it to me again (new handover commit or note), and 'taken' when someone else took it from me; my own writes record nothing. Messages ('jaira msg') are JSON lines appended to refs/jaira/inbox/<recipient-slug>/<sender-slug> with a lease-and-retry push and no offline queue. New ticket fields assigned-by and handover-branch/-commit/-message; Store.Mutate stamps assigned-by on an assignee change and drops the handover fields it did not write. 'handover' commits tracked changes as wip (never untracked files), pushes the branch, then writes the ticket; 'take' takes over and keeps the handed branch; 'pull'/'take' check that branch out in a sibling worktree after CheckBranch (no leading '-', check-ref-format) and with '--' before paths. Also 'milestone assign', the 'people' active list, 'jaira inbox [--json] [--ack] [--all]' with written_by: human on human text, and the TUI banner, card marker and i list (enter opens; opening a ticket acks only its assignments and takeovers; x acks a row). Both earlier blockers are closed: an option-shaped branch is refused before any git call (TestPullRefusesAHandoverBranchThatIsAnOption, TestAddWorktreeRefusesABranchNameThatIsAnOptionAndRunsNothing), and messages survive opening their ticket (TestOpeningATicketsDetailLeavesItsMessagesWaiting). Touched packages build, vet and pass go test."
-round: 16
-back-from: review
+outcome-what: "inbox --all acks only the entries it loaded; AckAll removed from core/inbox; regression test added"
+outcome-why: "review fix-now"
+outcome-resolves: "review fix-now inbox --all"
+review-summary: "core/release/notes/WQNRQN.md:2 (added in 7061d8f41) is not client-facing and is wrong: the whole inbox feature incl. --all is unreleased on this branch (file absent on master), so AckAll-vs-loaded-keys never reached a user; it only narrows a ms race inside one invocation; and \"--all clears only the entries it listed\" is false because --all lists nothing, it prints a count. Delete that line; line 1 already covers --all. Code delta (internal/cli/inbox.go ackLoaded via inbox.Ack, AckAll removed, tests) has no finding."
+round: 17
+back-from: critique
 back-by: lane
-back-count: 2
+back-count: 1
 review-gaps: |-
   note: edge: fix-now: internal/cli/inbox.go:59-66 - 'jaira inbox --all' loads the inbox to count it, then inbox.AckAll acks whatever the file holds at write time: an entry that a fetch in another worktree records in between is acked without ever being shown (DoD 19), and the reported count is short; ack exactly the loaded keys with inbox.Ack(dir, keys...) and drop AckAll (its only caller)
   note: edge: core/refsync/refsync.go messageEntries compares inbox refs against this worktree's refs-seen (known), not the shared inbox Seen: in a worktree that has never fetched, every line on every inbox ref counts as new, so a message whose ack was pruned after 30 days shows again there (TestAnAckedMessageDoesNotComeBackAfterPrune covers one worktree only); keeping the inbox tips in the shared Seen closes it - shown twice, never lost
@@ -349,3 +349,5 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 04:18 · Berk** — review: done at c439f94b8
 - **2026-12-01 04:18 · Berk** — review: fix-now: internal/cli/inbox.go:59-66 'jaira inbox --all' acks entries it never loaded - a fetch in another worktree that records between the Load and inbox.AckAll gets its entry acked unseen (DoD 19) and the count is short; ack the loaded keys with inbox.Ack(dir, keys...) and drop AckAll, test it. Verdict stays accept; other notes in review-gaps go to the person.
 - **2026-12-01 04:18 · Berk** — worker w-wqnrqn: review accepted at c439f94b8 with one fix-now (inbox --all acks unloaded entries); set stop-after-fix=true for a lean round (fix < 50 lines, no lock, no parser). The other review notes (pruned-ack message in a never-fetched worktree, wip commit left after a failed handover push, --ack <id> acks messages, @{-1} passes CheckBranch) stay notes for the person.
+- **2026-12-01 04:28 · Berk** — critique (round after review fix-now c439f94b8..7061d8f41, one pass with optimize list): core/release/notes/WQNRQN.md:2 (added in 7061d8f41) is not client-facing and is wrong: the whole inbox feature incl. --all is unreleased on this branch (file absent on master), so AckAll-vs-loaded-keys never reached a user; it only narrows a ms race inside one invocation; and "--all clears only the entries it listed" is false because --all lists nothing, it prints a count. Delete that line; line 1 already covers --all. Code delta (internal/cli/inbox.go ackLoaded via inbox.Ack, AckAll removed, tests) has no finding. Optimize passes waited for next round per lane prompt; nothing to remove in the code: AckAll had no other caller, TestAckOfAllKeysEmptiesTheInbox is the only multi-key Ack test so it stays.
+- **2026-12-01 04:28 · Berk** — worker w-wqnrqn in-progress (critique send-back, one line): deleted the release-note line about inbox --all clearing only listed entries; the feature is unreleased, so the line describes no change a user could notice, and --all prints a count, not a list. Done by the worker directly: a one-line deletion, no code.
