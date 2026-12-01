@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-11-30T23:28:25Z
+updated-at: 2026-12-01T00:17:19Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-11-30T23:13:32Z
+claimed-at: 2026-12-01T00:17:19Z
 question: ""
 outcome-what: "Inbox is one ref per sender to recipient pair (refs/jaira/inbox/<to>/<from>); handover --message stores a collapsed handover-message on the ticket and the receiver's assigned entry carries it as text."
 outcome-why: "Two senders to one recipient no longer contend on one ref; a handover can say what the receiver must do first, and a handover without a message clears the old one."
