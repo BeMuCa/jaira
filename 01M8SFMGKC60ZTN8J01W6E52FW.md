@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:44:50Z
+updated-at: 2026-12-01T20:45:33Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -84,3 +84,4 @@ review-gaps: "register.tsx: the send-text/sleep/blocked/enter sequence was in gi
 - **2026-12-01 20:41 · Sascha** — critique: (1) approved nur schreiben, wenn eine installierte Lane requires-approval: <verlassene Lane> deklariert — sonst bekommt jeder signoff->done-Ticket eine Zeile, die niemand liest (Churn in jeder Ticket-Datei, Scope). (2) Quell-Lane-Check RequiresBlockedReason in recordApproval ist spekulativ, entfernen. Für optimize vorgemerkt, nicht critique: toWorker (register.tsx) wiederholt die send-text/sleep/blocked/enter-Folge aus givingBack.
 - **2026-12-01 20:42 · Sascha** — critique-Runde 1 behoben: approved nur, wo eine Lane requires-approval auf die verlassene Lane zeigt (move.go approvalRead); Quell-Check RequiresBlockedReason entfernt.
 - **2026-12-01 20:42 · Sascha** — critique Runde 2: nichts mehr. Cockpit-Antwort nutzt bewusst den Explanation-Pane (gleiche Optionen-Darstellung wie explain:-Noten) statt des Threads-Panes (1M3X77), weil dieser Fragen der Session, nicht des Tickets hält.
+- **2026-12-01 20:45 · Sascha** — waiting: go test -race ./... und bughunt (Hintergrund-Agent) since 21:45
