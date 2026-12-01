@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:28:46Z
+updated-at: 2026-12-01T21:28:50Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -35,7 +35,12 @@ round: 5
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "none (stop-after-fix round 9084652de): partly() is the shared report, stopped() calls it; nothing duplicated or dead"
+review-gaps: |-
+  note: edge: register.tsx accepting() - bei einer Kette läuft heldInSignoff jetzt vor den Gate-Dry-Runs; auf einem Board mit pr-when signoff und requires-approval auf signoff kann es die pr-Lane für einen Ticket starten, den ein offener DoD-Punkt danach verweigert (der Kommentar 'After the gates, never before' gilt dort nicht mehr); Fix: Dry-Run der ganzen Kette vor heldInSignoff oder heldInSignoff nur ohne Seiteneffekt prüfen
+  note: edge: register.tsx accepting() movedBefore-Zweig - partly schreibt 'stopped before <to>: … was already in <to>', obwohl der Ticket in <to> steht; Note-Text sollte 'already in' statt 'stopped before' sagen
+  note: limit: acceptVia folgt der Lane-Reihenfolge, nicht next_lane; eine abgewählte requires-option-Lane in der Kette stoppt den Klick dort - sicher, critique Runde 3
+  note: limit: ein Agent mit --force aus einer Freigabe-Lane schreibt approved unter der git-Identität, unter der er läuft - wie die human-exit-Regel heute
+  note: limit: ein handgeschriebenes skalares 'approved: x by Y' (keine Liste) zählt als keine Freigabe; das Format schreibt eine Liste
 test-verdict: "pass (stop-after-fix round): claude plugin test 597/597 incl. new 'a final move that fails after the approval lanes still says where the ticket got to'; only register.tsx/tests changed since the race suite RC=0 at b5752e3e7"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
 review-verdict: "accept: DoD 1-6 and 8 met by code and tests (core/move/approved_test.go, core/merge/approved_test.go, internal/cli/approved_test.go, cockpit board.test.ts); go test of touched packages green; DoD 7 left for the person; one fix-now edge"
