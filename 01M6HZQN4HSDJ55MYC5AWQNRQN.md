@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:31:03Z
+updated-at: 2026-12-01T15:34:50Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T15:25:58Z
+claimed-at: 2026-12-01T15:34:50Z
 question: ""
 outcome-what: "unreadable inbox ref (no messages file, or tip not a commit) is recorded once as an entry and the fetch goes on; message ticket handle cleaned in inbox.Line and the bundle row"
 outcome-why: "review send-back"
