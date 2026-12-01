@@ -23,9 +23,11 @@ type Mail struct {
 
 // Received is a message as it was read from an inbox. Key is the hash of its
 // line, the same key an inbox entry for it carries, so a message is shown once
-// however many fetches bring it.
+// however many fetches bring it. Unreadable marks a line that is not a message;
+// Mail is empty then.
 type Received struct {
-	Key string
+	Key        string
+	Unreadable bool
 	Mail
 }
 
@@ -87,20 +89,24 @@ func Send(r Repo, to, from string, m Mail) error {
 }
 
 // Parse reads an inbox's messages file, one JSON message per line. A line that
-// does not parse is an error and not skipped: a message that vanished unseen
-// is the failure this package exists to prevent.
-func Parse(content []byte) ([]Received, error) {
+// does not parse is returned as an unreadable message under its hash, not an
+// error: nothing removes a bad line from a ref, so failing on it would fail every
+// fetch of that inbox for good. It is shown once, so it can be acked.
+func Parse(content []byte) []Received {
 	var out []Received
-	for i, line := range bytes.Split(content, []byte("\n")) {
+	for _, line := range bytes.Split(content, []byte("\n")) {
 		if len(bytes.TrimSpace(line)) == 0 {
 			continue
 		}
+		sum := sha1.Sum(line)
+		r := Received{Key: "msg:" + hex.EncodeToString(sum[:])}
 		var m Mail
 		if err := json.Unmarshal(line, &m); err != nil {
-			return nil, fmt.Errorf("inbox: message line %d: %w", i+1, err)
+			r.Unreadable = true
+		} else {
+			r.Mail = m
 		}
-		sum := sha1.Sum(line)
-		out = append(out, Received{Key: "msg:" + hex.EncodeToString(sum[:]), Mail: m})
+		out = append(out, r)
 	}
-	return out, nil
+	return out
 }

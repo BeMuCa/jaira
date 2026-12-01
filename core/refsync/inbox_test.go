@@ -201,6 +201,60 @@ func TestAMessageArrivesInTheRecipientsInbox(t *testing.T) {
 	}
 }
 
+// A line on an inbox ref that does not parse is shown once as an unreadable
+// message: the fetch goes on, the lines around it are recorded, and a ticket
+// assigned afterwards is still recorded.
+func TestAnUnreadableInboxLineIsShownOnceAndTheFetchGoesOn(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.Me = []string{"grace"}
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "assigned after the bad line")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	to, from := inbox.Slug("grace"), inbox.Slug("ada")
+	if err := inbox.Send(ada.syncer.Repo, to, from, inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
+		t.Fatal(err)
+	}
+	content, lease, err := ada.syncer.Repo.ReadInbox(to, from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ada.syncer.Repo.WriteInbox(to, from, append(content, []byte("not json\n")...), lease); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatalf("fetch over an unreadable inbox line: %v", err)
+	}
+	got := entriesOf(t, grace)
+	unreadable := 0
+	for _, e := range got {
+		if e.Kind == inbox.Message && e.Text == "unreadable message (not valid JSON)" && e.From == from {
+			unreadable++
+		}
+	}
+	if len(got) != 2 || unreadable != 1 {
+		t.Fatalf("entries %+v after the fetch, want the message and one unreadable entry", got)
+	}
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(entriesOf(t, grace)); n != 2 {
+		t.Errorf("%d entries after a second fetch, want 2: the unreadable line is shown once", n)
+	}
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	assigned := false
+	for _, e := range entriesOf(t, grace) {
+		assigned = assigned || e.ID == id
+	}
+	if !assigned {
+		t.Errorf("assignment of %s after the bad line not recorded: %+v", id, entriesOf(t, grace))
+	}
+}
+
 // Every entry one fetch records carries that fetch's time as its batch, not the
 // time each ticket was last updated: two assignments from one fetch are one
 // batch, so the inbox can show them as one row.

@@ -1245,27 +1245,23 @@ func (y *Syncer) messageEntries(known seen) ([]inbox.Entry, seen, error) {
 			if prev == sha {
 				continue
 			}
-			msgs, err := inbox.Parse(content)
-			if err != nil {
-				return nil, nil, err
-			}
 			// A first sight has no previous commit, so every line is new: they are
 			// addressed to this user. Lines are keyed by their content, so a line
 			// that was at prev is the same line now.
 			had := map[string]bool{}
 			if prev != "" {
 				if old, err := y.Repo.ReadInboxAt(to, from, prev); err == nil {
-					// An old commit that does not parse counts as no lines: failing here
-					// would repeat on every fetch, since the seen-state is not saved.
-					if prior, err := inbox.Parse(old); err == nil {
-						for _, m := range prior {
-							had[m.Key] = true
-						}
+					for _, m := range inbox.Parse(old) {
+						had[m.Key] = true
 					}
 				}
 			}
-			for _, m := range msgs {
+			for _, m := range inbox.Parse(content) {
 				if had[m.Key] {
+					continue
+				}
+				if m.Unreadable {
+					out = append(out, inbox.Entry{Key: m.Key, Kind: inbox.Message, From: y.name(from), Text: "unreadable message (not valid JSON)"})
 					continue
 				}
 				out = append(out, inbox.Entry{Key: m.Key, Kind: inbox.Message, ID: m.Ticket, From: m.From, At: m.At, Text: m.Text})
