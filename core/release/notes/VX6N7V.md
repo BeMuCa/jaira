@@ -1,0 +1,8 @@
+- Press `B` to open Comms: its Notification tab lists what waits for you, newest first, and its Chat tab shows your messages with teammates; `N` and `C` switch between the tabs, and `esc` closes Comms.
+- Read the `✉ n` block beside the ticket count: n is how many entries wait for you unacknowledged, and the block is highlighted while n is above zero.
+- In Comms, press enter on an entry to open its ticket and clear that entry only, or press `x` to clear only the selected entry; opening Comms clears nothing.
+- ! The banner line above the lanes and the `i` list are gone: press `B` where you pressed `i`.
+- `jaira inbox` lists what the board asks of you as well: a question on your ticket, a ticket waiting for your acceptance, a finished ticket with no pull request, a finished milestone; in `--json` each ticket carries its own `kind`.
+- Comms and `jaira inbox` show these kinds of entry: question for you, reject request, waiting for your acceptance, pull request ready, milestone done, message, given back to you, rejected, assigned to you, taken over, new milestone, new epic, new roadmap entry, review comment on your pull request, pull request merged, pull request closed.
+- Sign in to `gh` or `glab` to see review comments, merges and closures of your pull requests: jaira asks the forge at most every 15 minutes, and without a signed-in `gh` or `glab` those three kinds stay silent.
+- Answer a chat message with `jaira msg <person> <text>`; Comms itself only reads.

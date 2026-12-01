@@ -3,57 +3,50 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"time"
 
-	"github.com/BeMuCa/jaira/core/epic"
+	"charm.land/lipgloss/v2"
+
+	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// loadInbox reads what waits for this person. It is a file read: reload runs it
-// on the two-second timer, so it never touches the network. Epics are read only
-// while something waits, and they are read from the local refs.
+// commsTab is the tab the Comms view shows.
+type commsTab int
+
+const (
+	commsNotification commsTab = iota
+	commsChat
+)
+
+// loadInbox reads what waits for this person: the recorded entries and the ones
+// the board state implies, newest first. It is a file read plus the tickets and
+// milestones the reload already loaded, so it never touches the network.
 func (m *Model) loadInbox() {
-	m.inboxRows, m.inboxMarked = nil, map[string]bool{}
+	m.inboxEntries, m.inboxMarked = nil, map[string]bool{}
 	st, err := inbox.Load(m.store.RepoStateDir())
 	if err != nil {
 		m.warnings = append(m.warnings, "inbox: "+err.Error())
 		return
 	}
-	if len(st.Entries) == 0 {
-		m.inboxIdx = 0
-		return
-	}
-	for _, e := range st.Entries {
+	derived := inbox.DeriveBoard(m.tickets, m.milestones, m.isTerminal, m.isMe, time.Now())
+	m.inboxEntries = inbox.Visible(*st, derived)
+	for _, e := range m.inboxEntries {
 		if e.ID != "" {
 			m.inboxMarked[e.ID] = true
 		}
 	}
-	var epics []*epic.Epic
-	if all, err := epic.LoadAll(m.refSync); err == nil {
-		epics = all
-	}
-	m.inboxRows = inbox.Rows(st.Entries, inbox.Groups(m.milestones, epics))
-	if m.inboxIdx >= len(m.inboxRows) {
-		m.inboxIdx = max(0, len(m.inboxRows)-1)
-	}
+	m.commsIdx = min(m.commsIdx, max(0, len(m.inboxEntries)-1))
 }
 
-// inboxLine is one row as one line of text, cut to width. The words are
-// inbox.Line's, so the board and jaira inbox read the same.
-func (m *Model) inboxLine(r inbox.Row, width int) string {
-	return truncate(inbox.Line(r, boardPeople.Load().Canonical(r.From)), width)
-}
-
-// inboxBanner is the line above the lanes while something waits: how many rows,
-// and the first of them. It is one line, whatever the width.
-func (m *Model) inboxBanner() string {
-	if len(m.inboxRows) == 0 {
-		return ""
+// isTerminal says whether a ticket is in the terminal lane of this board.
+func (m *Model) isTerminal(t *ticket.Ticket) bool {
+	if m.lanes == nil {
+		return false
 	}
-	prefix := fmt.Sprintf("✉ %d new for you: ", len(m.inboxRows))
-	const suffix = "   i open"
-	first := m.inboxLine(m.inboxRows[0], max(10, m.width-len(prefix)-len(suffix)))
-	return styAsks.Render(truncate(prefix+first, m.width-len(suffix))) + styMeta.Render(suffix)
+	term := m.lanes.Terminal()
+	return term != nil && t.Status == term.ID
 }
 
 // inboxMarkFor is the ✉ on a card whose ticket has something waiting.
@@ -64,85 +57,239 @@ func (m *Model) inboxMarkFor(id string) string {
 	return styAsks.Render("✉ new")
 }
 
-// openInbox opens the i list over the board, the cursor on the first row.
-func (m *Model) openInbox() {
-	if len(m.inboxRows) == 0 {
-		m.notify("Nothing waiting for you.", false)
-		return
+// commsBlock is the Comms block in the board's head: how many entries wait
+// unseen. It is in the accent colour when there is one, and dim at none.
+func (m *Model) commsBlock() string {
+	n := len(m.inboxEntries)
+	if n == 0 {
+		return styMeta.Render("✉ 0")
 	}
-	m.inboxIdx = 0
-	m.returnTo = m.mode
-	m.mode = modeInbox
+	return styAsks.Render(fmt.Sprintf("✉ %d", n))
 }
 
-// keyInbox drives the i list. enter opens the row under the cursor, x acks it,
-// and esc closes the list.
-func (m *Model) keyInbox(s string) {
-	n := len(m.inboxRows)
+// openComms opens Comms over the board on the Notification tab. Opening it acks
+// nothing: an entry is acked only by enter or x on it.
+func (m *Model) openComms() {
+	m.returnTo = m.mode
+	m.mode = modeComms
+	m.commsTab = commsNotification
+	m.loadChat()
+}
+
+// keyComms drives Comms. N and C switch tabs, j and k move the cursor in the
+// tab, enter opens the entry under the cursor and acks it, x acks it, and esc
+// closes.
+func (m *Model) keyComms(s string) {
 	switch s {
 	case "esc", "q":
 		m.mode = m.returnTo
+	case "N":
+		m.commsTab = commsNotification
+	case "C":
+		m.commsTab = commsChat
+		m.loadChat()
 	case "j", "down":
-		if n > 0 {
-			m.inboxIdx = (m.inboxIdx + 1) % n
-		}
+		m.moveComms(1)
 	case "k", "up":
-		if n > 0 {
-			m.inboxIdx = (m.inboxIdx - 1 + n) % n
-		}
+		m.moveComms(-1)
 	case "enter":
-		if m.inboxIdx >= 0 && m.inboxIdx < n {
-			m.openInboxRow(m.inboxRows[m.inboxIdx])
+		if e, ok := m.selectedEntry(); ok && m.commsTab == commsNotification {
+			m.openCommsEntry(e)
 		}
 	case "x":
-		if m.inboxIdx >= 0 && m.inboxIdx < n {
-			m.ackInboxRow(m.inboxRows[m.inboxIdx])
+		if e, ok := m.selectedEntry(); ok && m.commsTab == commsNotification {
+			m.ackEntry(e)
 		}
 	}
 }
 
-// openInboxRow acts on a row. A ticket opens its detail, which acks it. A message
-// shows its text, and enter is what acks it. A bundle is acked whole and lists
-// its tickets: no one of them is the one a detail would open.
-func (m *Model) openInboxRow(r inbox.Row) {
-	switch {
-	case r.Kind == inbox.Message:
-		e := r.Entries[0]
-		m.ackInboxRow(r)
-		m.notify(fmt.Sprintf("message from %s:\n%s", inbox.Clean(boardPeople.Load().Canonical(e.From)), inbox.Clean(e.Text)), false)
-	case r.Group != "" && len(r.Entries) > 1:
-		var b strings.Builder
-		fmt.Fprintf(&b, "%d tickets in %s:\n", len(r.Entries), inbox.Clean(r.Group))
-		for _, e := range r.Entries {
-			fmt.Fprintf(&b, "  %s  %s", inbox.Clean(ticket.Handle(e.ID)), inbox.Clean(e.Title))
-			if n := inbox.Note(e); n != "" {
-				b.WriteString(" " + n)
-			}
-			b.WriteString("\n")
+// moveComms moves the cursor by d in the list of the tab shown, wrapping at
+// both ends.
+func (m *Model) moveComms(d int) {
+	if m.commsTab == commsChat {
+		if n := len(m.chatPartners); n > 0 {
+			m.chatIdx = (m.chatIdx + d + n) % n
+			m.loadChat()
 		}
-		m.ackInboxRow(r)
-		m.notify(strings.TrimRight(b.String(), "\n"), false)
-	default:
-		t, err := m.store.Load(r.Entries[0].ID)
-		if err != nil {
-			m.notify(err.Error(), true)
-			return
-		}
-		m.showDetail(t)
+		return
+	}
+	if n := len(m.inboxEntries); n > 0 {
+		m.commsIdx = (m.commsIdx + d + n) % n
 	}
 }
 
-// ackInboxRow acks every entry of a row and takes the row off the list.
-func (m *Model) ackInboxRow(r inbox.Row) {
-	keys := make([]string, 0, len(r.Entries))
-	for _, e := range r.Entries {
-		keys = append(keys, e.Key)
+// selectedEntry is the entry under the notification cursor.
+func (m *Model) selectedEntry() (inbox.Entry, bool) {
+	if m.commsIdx < 0 || m.commsIdx >= len(m.inboxEntries) {
+		return inbox.Entry{}, false
 	}
-	if err := inbox.Ack(m.store.RepoStateDir(), keys...); err != nil {
+	return m.inboxEntries[m.commsIdx], true
+}
+
+// openCommsEntry is enter on an entry. It acks that entry and nothing else; when
+// the entry is about a ticket, the ticket's detail opens without acking the
+// ticket's other entries.
+func (m *Model) openCommsEntry(e inbox.Entry) {
+	if !m.ackEntry(e) || e.ID == "" {
+		return
+	}
+	t, err := m.store.Load(e.ID)
+	if err != nil {
 		m.notify(err.Error(), true)
 		return
 	}
+	m.showDetailWithoutAck(t)
+}
+
+// ackEntry acks one entry by its key, and only that one. A derived entry comes
+// back only when its key changes.
+func (m *Model) ackEntry(e inbox.Entry) bool {
+	if err := inbox.Ack(m.store.RepoStateDir(), e.Key); err != nil {
+		m.notify(err.Error(), true)
+		return false
+	}
 	m.loadInbox()
+	return true
+}
+
+// loadChat reads the people the reader has a conversation with and the
+// conversation with the one the cursor is on. It reads the refs this clone has
+// and fetches nothing.
+func (m *Model) loadChat() {
+	m.chatPartners, m.chatLines = nil, nil
+	if m.refSync == nil || m.refSync.Repo == nil {
+		return
+	}
+	mine := identity.Aliases(m.store.Root)
+	partners, err := inbox.Partners(m.refSync.Repo, mine)
+	if err != nil {
+		m.warnings = append(m.warnings, "chat: "+err.Error())
+		return
+	}
+	m.chatPartners = partners
+	m.chatIdx = min(m.chatIdx, max(0, len(partners)-1))
+	if len(partners) == 0 {
+		return
+	}
+	lines, err := inbox.Chat(m.refSync.Repo, mine, partners[m.chatIdx])
+	if err != nil {
+		m.warnings = append(m.warnings, "chat: "+err.Error())
+		return
+	}
+	m.chatLines = lines
+}
+
+// renderComms is the Comms view: the two tabs, the active tab's panes and its
+// footer.
+func (m *Model) renderComms() string {
+	var tabs []string
+	for i, label := range []string{"(N) Notification", "(C) Chat"} {
+		if commsTab(i) == m.commsTab {
+			tabs = append(tabs, stySelected.Render(label))
+		} else {
+			tabs = append(tabs, styMeta.Render(label))
+		}
+	}
+	var b strings.Builder
+	b.WriteString(strings.Join(tabs, "   ") + "\n")
+	b.WriteString(styBar.Render(strings.Repeat("─", min(m.width, 40))) + "\n\n")
+	if m.commsTab == commsChat {
+		b.WriteString(m.renderChat())
+		b.WriteString("\n" + styMeta.Render(truncate("answer with: jaira msg <person> <text>", m.width)))
+		for _, l := range wrapHints([]string{"j k move", "N C tabs", "esc close"}, max(1, m.width)) {
+			b.WriteString("\n" + styMeta.Render(l))
+		}
+		return b.String()
+	}
+	b.WriteString(m.renderNotifications())
+	for _, l := range wrapHints([]string{"enter open and ack", "x ack", "j k move", "N C tabs", "esc close"}, max(1, m.width)) {
+		b.WriteString("\n" + styMeta.Render(l))
+	}
+	return b.String()
+}
+
+// renderNotifications is the Notification tab: the entries on the left, newest
+// first, one line each, and the selected one on the right with every field.
+func (m *Model) renderNotifications() string {
+	if len(m.inboxEntries) == 0 {
+		return styMeta.Render("Nothing waiting for you.") + "\n"
+	}
+	listW := min(max(24, m.width/3), 48)
+	var list []string
+	for i, e := range m.inboxEntries {
+		parts := []string{inbox.Clean(inbox.Label(e.Kind))}
+		if e.ID != "" {
+			parts = append(parts, inbox.Clean(ticket.Handle(e.ID)))
+		}
+		parts = append(parts, inbox.Clean(boardPeople.Load().Canonical(e.From)))
+		line := truncate(strings.Join(parts, "  "), listW-2)
+		marker := "  "
+		if i == m.commsIdx {
+			marker = stySelected.Render("▌ ")
+			line = stySelected.Render(line)
+		}
+		list = append(list, marker+line)
+	}
+	e, _ := m.selectedEntry()
+	return lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", m.commsDetail(e, max(20, m.width-listW-8))) + "\n"
+}
+
+// commsDetail is one entry with every field it has: its kind, the ticket and its
+// title (or the name of the milestone or epic), who sent it, when, the branch and
+// commit it names, and its text. Everything is cleaned for the screen.
+func (m *Model) commsDetail(e inbox.Entry, width int) string {
+	var b strings.Builder
+	field := func(label, v string) {
+		if v = inbox.Clean(v); v != "" {
+			b.WriteString(styMeta.Render(label+": ") + v + "\n")
+		}
+	}
+	b.WriteString(styLaneTitle.Render(inbox.Clean(inbox.Label(e.Kind))) + "\n")
+	if e.ID != "" {
+		field("ticket", ticket.Handle(e.ID)+"  "+e.Title)
+	} else {
+		field("name", e.Title)
+	}
+	field("from", boardPeople.Load().Canonical(e.From))
+	if !e.At.IsZero() {
+		field("at", e.At.Local().Format("2006-01-02 15:04"))
+	}
+	field("branch", e.Branch)
+	field("commit", e.Commit)
+	if text := inbox.Clean(e.Text); text != "" {
+		b.WriteString("\n" + wrap(text, width, 0) + "\n")
+	}
+	return b.String()
+}
+
+// renderChat is the Chat tab: the people on the left, and on the right the
+// conversation with the one under the cursor, oldest first. A line the reader
+// wrote starts with "> ".
+func (m *Model) renderChat() string {
+	if len(m.chatPartners) == 0 {
+		return styMeta.Render("No messages yet.") + "\n"
+	}
+	people := make([]string, 0, len(m.chatPartners))
+	for i, p := range m.chatPartners {
+		name := inbox.Clean(boardPeople.Load().Canonical(p))
+		if i == m.chatIdx {
+			people = append(people, stySelected.Render("▌ "+name))
+		} else {
+			people = append(people, "  "+name)
+		}
+	}
+	var conv []string
+	for _, l := range m.chatLines {
+		if l.Out {
+			conv = append(conv, "> "+inbox.Clean(l.Text))
+			continue
+		}
+		conv = append(conv, "  "+inbox.Clean(boardPeople.Load().Canonical(l.From))+": "+inbox.Clean(l.Text))
+	}
+	if len(conv) == 0 {
+		conv = []string{styMeta.Render("No messages with this person yet.")}
+	}
+	return lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(people, "\n"), "   ", strings.Join(conv, "\n")) + "\n"
 }
 
 // ackTicket acks the assignments the inbox holds about one ticket. Looking at a
@@ -158,27 +305,4 @@ func (m *Model) ackTicket(id string) {
 		return
 	}
 	m.loadInbox()
-}
-
-// renderInbox is the i list, one row per line, the cursor on the row enter opens.
-func (m *Model) renderInbox() string {
-	var b strings.Builder
-	b.WriteString(styLaneTitle.Render("Inbox") + "\n")
-	b.WriteString(styBar.Render(strings.Repeat("─", min(m.width, 40))) + "\n\n")
-	if len(m.inboxRows) == 0 {
-		b.WriteString(styMeta.Render("Nothing waiting for you.") + "\n")
-	}
-	for i, r := range m.inboxRows {
-		marker := "  "
-		line := m.inboxLine(r, max(20, m.width-16))
-		if i == m.inboxIdx {
-			marker = stySelected.Render("▌ ")
-			line = stySelected.Render(line)
-		}
-		b.WriteString(marker + line + "\n")
-	}
-	for _, l := range wrapHints([]string{"enter open, or read", "x ack", "j k move", "esc close"}, max(1, m.width)) {
-		b.WriteString("\n" + styMeta.Render(l))
-	}
-	return b.String()
 }

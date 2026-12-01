@@ -68,7 +68,7 @@ const (
 	modeUsers
 	modeLayer
 	modeReleaseNotes
-	modeInbox
+	modeComms
 )
 
 // Model is the board's state.
@@ -289,12 +289,18 @@ type Model struct {
 	// refreshed from disk on every reload, never from the network.
 	unsent map[string]bool
 
-	// inboxRows is what waits for this person (core/inbox), grouped for
-	// display, and inboxMarked the ids a card shows the ✉ mark for. Both are
-	// read from disk on every reload. inboxIdx is the cursor in the i list.
-	inboxRows   []inbox.Row
-	inboxMarked map[string]bool
-	inboxIdx    int
+	// inboxEntries is what waits for this person (core/inbox), newest first,
+	// and inboxMarked the ids a card shows the ✉ mark for. Both are read on
+	// every reload. commsTab, commsIdx, chatIdx, chatPartners and chatLines
+	// are the Comms view (B): its tab, the cursor in the notification list,
+	// the cursor in the partner list and the conversation it shows.
+	inboxEntries []inbox.Entry
+	inboxMarked  map[string]bool
+	commsTab     commsTab
+	commsIdx     int
+	chatIdx      int
+	chatPartners []string
+	chatLines    []inbox.ChatLine
 
 	// flashMsg is a line about something that arrived on its own, shown on the
 	// board itself rather than as a screen to dismiss, and forgotten after
@@ -1541,8 +1547,8 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.keyTicks(s, "M", m.milestoneNames())
 		return m, nil
 
-	case modeInbox:
-		m.keyInbox(s)
+	case modeComms:
+		m.keyComms(s)
 		return m, nil
 
 	case modeLinks:
@@ -1858,10 +1864,9 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		// The board's second view: the milestones as bubbles, what comes
 		// after what, and how far along each one is.
 		m.openLayer()
-	case "i":
-		// What was assigned to you, or handed over, and not looked at yet. x
-		// here stays archive; the list acks by its own keys.
-		m.openInbox()
+	case "B":
+		// Comms: notifications for you, and the chat with your team.
+		m.openComms()
 	case "/":
 		m.mode = modeFilter
 		m.input = m.filter
@@ -2039,7 +2044,7 @@ func (m *Model) notify(msg string, isErr bool) {
 	m.message, m.isErr = msg, isErr
 	switch m.mode {
 	case modeBoard, modePipeline, modeLaneFocus, modeDetail, modeLinks, modeLayer,
-		modeSettings, modeLanes, modeDefaultBoard, modeProjects, modeInbox:
+		modeSettings, modeLanes, modeDefaultBoard, modeProjects, modeComms:
 		m.returnTo = m.mode
 	case modeMove, modeMessage:
 		// Leave returnTo alone.
@@ -2076,11 +2081,17 @@ func (m *Model) openDetail() {
 // assignments the inbox held about it, so every way into the detail comes
 // through here.
 func (m *Model) showDetail(full *ticket.Ticket) {
+	m.showDetailWithoutAck(full)
+	m.ackTicket(full.ID)
+}
+
+// showDetailWithoutAck shows full without acking anything: Comms opens a ticket
+// this way, because it acks only the entry it was opened from.
+func (m *Model) showDetailWithoutAck(full *ticket.Ticket) {
 	m.detail = full
 	m.detailFrom = m.mode
 	m.detailScroll = 0
 	m.mode = modeDetail
-	m.ackTicket(full.ID)
 }
 
 // isMe reports whether a recorded name is this person, under any of the names

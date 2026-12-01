@@ -57,7 +57,7 @@ func TestInboxAllLeavesAnEntryRecordedAfterItLoaded(t *testing.T) {
 	if _, err := inbox.Record(dir, inbox.Entry{Key: "late", Kind: inbox.Assigned, ID: "BBBBBB", From: "alex", At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ackLoaded(dir, st); err != nil {
+	if err := ackLoaded(dir, st.Entries); err != nil {
 		t.Fatal(err)
 	}
 	after, err := inbox.Load(dir)

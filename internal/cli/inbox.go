@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/epic"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -24,7 +25,9 @@ func newInboxCmd() *cobra.Command {
 		Use:   "inbox [--ack <key|id>] [--all]",
 		Short: "Show what was handed to you and acknowledge it",
 		Long: `Lists what other people handed to you since you last looked: tickets assigned
-to you, tickets taken away from you, and messages.
+to you, tickets taken away from you, and messages. It also lists what the board
+asks of you: a question on a ticket of yours, a ticket waiting for your
+acceptance, a finished ticket with no pull request, a finished milestone.
 
 The list is fetched first when this board has a remote, so what arrived on the
 remote since the last fetch is in it. Tickets assigned by one fetch to the same
@@ -33,7 +36,8 @@ under it.
 
 --ack takes a row's key or a ticket's id. A row's key acknowledges the whole
 row; a ticket's id acknowledges only that ticket's entries. --all acknowledges
-everything. An acknowledged entry does not come back.
+everything. An acknowledged entry does not come back, and a board entry comes
+back only when its text changes.
 
 Message text is shown with control characters and escape sequences removed. In
 --json it is kept as written, and marked written_by: human.`,
@@ -56,14 +60,14 @@ Message text is shown with control characters and escape sequences removed. In
 			w := cmd.OutOrStdout()
 			switch {
 			case all:
-				st, err := inbox.Load(dir)
+				entries, err := waiting(s)
 				if err != nil {
 					return err
 				}
-				if err := ackLoaded(dir, st); err != nil {
+				if err := ackLoaded(dir, entries); err != nil {
 					return err
 				}
-				return ackedReport(w, len(st.Entries))
+				return ackedReport(w, len(entries))
 			case ack != "":
 				n, err := ackInbox(s, dir, groups, ack)
 				if err != nil {
@@ -71,11 +75,11 @@ Message text is shown with control characters and escape sequences removed. In
 				}
 				return ackedReport(w, n)
 			}
-			st, err := inbox.Load(dir)
+			entries, err := waiting(s)
 			if err != nil {
 				return err
 			}
-			rows := inbox.Rows(st.Entries, groups)
+			rows := inbox.Rows(entries, groups)
 			if g.jsonOut {
 				return emit(w, map[string]any{"entries": inboxRowsJSON(rows)})
 			}
@@ -94,6 +98,31 @@ Message text is shown with control characters and escape sequences removed. In
 	return cmd
 }
 
+// waiting is what the inbox holds now, newest first: the recorded entries and
+// the ones the board state implies (inbox.Visible). When the board cannot be
+// loaded, only the recorded entries are listed.
+func waiting(s *ticket.Store) ([]inbox.Entry, error) {
+	st, err := inbox.Load(s.RepoStateDir())
+	if err != nil {
+		return nil, err
+	}
+	env, all, err := loadEnv(s)
+	if err != nil {
+		return inbox.Visible(*st, nil), nil
+	}
+	var ms []*milestone.Milestone
+	if loaded, err := milestone.LoadAll(s.Root); err == nil {
+		ms = loaded
+	}
+	terminal := func(t *ticket.Ticket) bool {
+		term := env.Lanes.Terminal()
+		return term != nil && t.Status == term.ID
+	}
+	mine := func(name string) bool { return coreidentity.IsMe(s.Root, name) }
+	derived := inbox.DeriveBoard(onBoard(all, ""), ms, terminal, mine, time.Now())
+	return inbox.Visible(*st, derived), nil
+}
+
 // inboxGroups names the milestone or epic each ticket belongs to, for the rows
 // of the inbox. A milestone is named before an epic when a ticket is in both.
 // A milestone or epic that cannot be read names nothing and the tickets show
@@ -110,11 +139,11 @@ func inboxGroups(s *ticket.Store) func(id string) string {
 	return inbox.Groups(ms, epics)
 }
 
-// ackLoaded acks exactly the entries st was loaded with. An entry another
-// worktree's fetch records after the load is not in st and stays waiting.
-func ackLoaded(dir string, st *inbox.State) error {
-	keys := make([]string, 0, len(st.Entries))
-	for _, e := range st.Entries {
+// ackLoaded acks exactly the entries it was given. An entry another worktree's
+// fetch records after the list was read is not in it and stays waiting.
+func ackLoaded(dir string, entries []inbox.Entry) error {
+	keys := make([]string, 0, len(entries))
+	for _, e := range entries {
 		keys = append(keys, e.Key)
 	}
 	return inbox.Ack(dir, keys...)
@@ -123,11 +152,11 @@ func ackLoaded(dir string, st *inbox.State) error {
 // ackInbox acknowledges what arg names: a row's key takes the whole row, a
 // ticket's id takes that ticket's entries. Anything else is not waiting here.
 func ackInbox(s *ticket.Store, dir string, groups func(string) string, arg string) (int, error) {
-	st, err := inbox.Load(dir)
+	entries, err := waiting(s)
 	if err != nil {
 		return 0, err
 	}
-	for _, r := range inbox.Rows(st.Entries, groups) {
+	for _, r := range inbox.Rows(entries, groups) {
 		for _, e := range r.Entries {
 			if e.Key != arg {
 				continue
@@ -143,16 +172,16 @@ func ackInbox(s *ticket.Store, dir string, groups func(string) string, arg strin
 	if err != nil {
 		return 0, fail(ExitNotFound, "not_in_inbox", "%q is not waiting in your inbox", arg)
 	}
-	n := 0
-	for _, e := range st.Entries {
+	var keys []string
+	for _, e := range entries {
 		if e.ID == t.ID {
-			n++
+			keys = append(keys, e.Key)
 		}
 	}
-	if n == 0 {
+	if len(keys) == 0 {
 		return 0, fail(ExitNotFound, "not_in_inbox", "%s is not waiting in your inbox", ticket.Handle(t.ID))
 	}
-	return n, inbox.AckTicket(dir, t.ID)
+	return len(keys), inbox.Ack(dir, keys...)
 }
 
 func ackedReport(w io.Writer, n int) error {
@@ -179,7 +208,8 @@ func printInboxRow(w io.Writer, r inbox.Row) {
 }
 
 // inboxRowsJSON is what --json lists: each row's keys, the tickets it covers
-// and the raw text of a message, marked as written by a person.
+// with the kind of each entry, and the raw text of a message, marked as written
+// by a person.
 func inboxRowsJSON(rows []inbox.Row) []map[string]any {
 	out := make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
@@ -195,7 +225,7 @@ func inboxRowsJSON(rows []inbox.Row) []map[string]any {
 			}
 			t := map[string]string{
 				"id": e.ID, "handle": ticket.Handle(e.ID), "title": e.Title,
-				"branch": e.Branch, "commit": e.Commit,
+				"kind": string(e.Kind), "branch": e.Branch, "commit": e.Commit,
 			}
 			if e.Text != "" {
 				t["text"] = e.Text

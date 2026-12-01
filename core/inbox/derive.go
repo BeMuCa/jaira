@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -122,6 +123,17 @@ func Derive(in DeriveInput) []Entry {
 		})
 	}
 	return out
+}
+
+// DeriveBoard is Derive for a board as it was loaded: its tickets, every
+// milestone of the repository, the terminal test of the board's lanes and the
+// reader's name test.
+func DeriveBoard(tickets []*ticket.Ticket, ms []*milestone.Milestone, terminal func(*ticket.Ticket) bool, mine func(string) bool, now time.Time) []Entry {
+	states := make([]MilestoneState, 0, len(ms))
+	for _, m := range ms {
+		states = append(states, MilestoneState{ID: m.ID, Name: m.Name, Tickets: m.Members(), Filed: m.Filed()})
+	}
+	return Derive(DeriveInput{Tickets: tickets, Milestones: states, Mine: mine, Terminal: terminal, Now: now})
 }
 
 // mineTicket says whether the reader holds the ticket: its assignee, or, when

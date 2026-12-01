@@ -1063,7 +1063,7 @@ jaira projects             boards you have opened
 jaira projects add <path>  register a board (--scan searches two levels down)
 jaira whoami               the identity jaira acts as, and the state of this board
 jaira people               who is who: each person's jaira name and the names that mean them (alias, rename)
-jaira inbox                what was handed to you: tickets assigned or taken over, and messages; --ack <key|id> or --all clears it
+jaira inbox                what was handed to you (tickets assigned or taken over, messages) and what the board asks of you; the board's B key shows it as Comms; --ack <key|id> or --all clears it
 jaira msg <person|id> <text>  a message into a person's inbox, or to the assignee of a ticket (needs the remote)
 jaira handover <id> <person> [--message <text>]  hand a ticket and its branch to a person, with an optional note; the branch is pushed first, so a failed push changes nothing
 jaira take <id>               make yourself the assignee of a ticket, whoever holds it now; the previous holder sees it on their next fetch

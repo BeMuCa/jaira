@@ -33,12 +33,19 @@ func TestMilestoneAssignGivesTheReceiverOneInboxRow(t *testing.T) {
 		t.Fatalf("fetch: %v\n%s", err, out)
 	}
 
-	rows := inboxRows(t, grace)
-	if len(rows) != 1 {
-		t.Fatalf("inbox %+v, want ONE row for the milestone", rows)
+	// The milestone's own news (new_milestone) is a row of its own; the three
+	// tickets stay one assigned row.
+	var assigned []inboxRowOut
+	for _, r := range inboxRows(t, grace) {
+		if r.Kind == "assigned" {
+			assigned = append(assigned, r)
+		}
 	}
-	if rows[0].Kind != "assigned" || rows[0].From != "ada" || len(rows[0].Tickets) != 3 {
-		t.Fatalf("row %+v, want the three tickets assigned by ada", rows[0])
+	if len(assigned) != 1 {
+		t.Fatalf("assigned rows %+v, want ONE row for the milestone", assigned)
+	}
+	if assigned[0].From != "ada" || len(assigned[0].Tickets) != 3 {
+		t.Fatalf("row %+v, want the three tickets assigned by ada", assigned[0])
 	}
 }
 
