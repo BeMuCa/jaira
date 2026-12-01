@@ -25,10 +25,10 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T16:13:25Z
+updated-at: 2026-12-01T16:14:02Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T15:39:33Z
+claimed-at: 2026-12-01T16:14:02Z
 outcome-what: "Comms block in the board head (✉ n, accent when unseen); B opens Comms with tabs (N) Notification and (C) Chat; the banner above the lanes and the i list are gone; jaira inbox lists the board's own asks too"
 outcome-why: "what waits for you and your team's messages sit in one place; the old banner and i list showed only recorded assignments and no chat"
 outcome-resolves: the banner and the i key; the Comms block and B; the Notification kinds (one test per V1 kind); Chat both directions; enter and x ack only the entry
