@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:53:18Z
+updated-at: 2026-12-01T00:53:50Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:34:14Z
 question: ""
-outcome-what: "Handover note is marked human in inbox --json (written_by, note) on any row whose entries carry text; ticket map emits text only when non-empty; grouped rows show each note as (note: ...) in core/inbox Line, CLI text output and TUI group view"
-outcome-why: "critique findings: note was unmarked in JSON and lost in grouped rows"
-outcome-resolves: "critique findings 1 and 2"
+outcome-what: "a new handover note at the same commit is news (refsync assignmentEntries compares HandoverMessage too); a plain assignment carries no old note; inbox Clean drops Unicode format characters (Cf)"
+outcome-why: "testing send-back: blockers A and B and the Cf edge"
+outcome-resolves: "testing blockers A and B, hunt edge Cf"
 review-summary: none
 round: 12
 back-from: testing
