@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: review
+status: in-progress
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:37:31Z
+updated-at: 2026-12-01T01:37:33Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:37:15Z
@@ -26,8 +26,8 @@ outcome-what: "assignmentEntries always carries now.HandoverMessage; handover (c
 outcome-why: "optimize send-back"
 outcome-resolves: "optimize finding of 01:08"
 review-summary: "Full review at cb4b8b7b2 (45 commits, ~2400 non-test lines). Ships a per-clone inbox (core/inbox, inbox.json in the repo state dir, locked read-modify-write, acked keys kept 30 days, a shared Seen map of ticket-ref commits as the classification baseline). refsync.Incoming now reads each ticket ref against what the clone last saw and records 'assigned' (assignee became me, or a new handover commit/note, by someone not me) and 'taken' entries, plus messages from per-pair refs refs/jaira/inbox/<to-slug>/<from-slug> (append-only JSON lines, CAS push with 4 retries). Store.Mutate/Create/Pull stamp assigned-by and drop a stale handover-message; show and the TUI detail print 'from -> to'. New commands: inbox [--ack|--all] (rows grouped per fetch+sender+milestone/epic, --json marks human text), msg, handover (commits tracked changes as wip, pushes the branch before writing, records branch/commit/--message), take, milestone assign, people 'active'; pull/take check the handed branch out in a worktree beside the clone. TUI: banner above the lanes, card mark, i-list, ack by x/enter/opening the detail. Build, vet and go test of core/inbox refsync gitref gitrepo ticket people, internal/cli, internal/tui all ok."
-round: 14
-back-from: optimize
+round: 15
+back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
