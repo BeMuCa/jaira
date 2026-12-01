@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:18:09Z
+updated-at: 2026-12-01T15:18:12Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:18:04Z
@@ -38,14 +38,14 @@ review-gaps: |-
   note: limit: a message's from is whatever its JSON line says; git refs carry no authorship anyone checks, and messages are readable by anyone with the repository (documented in msg --help and the release note).
 hunt-verdict: "pass: bughunt done at a67f6a716, 0 change, 0 pre-existing, 0 findings in 4 modules (read-only hunt, no execution); no file filed"
 test-verdict: "pass: go test ./core/inbox ./core/refsync ./internal/cli ./internal/tui ./core/release -count=1 -p 2 with the three-hanger skip gave RC=0 (all five ok); DoD 1-19 checked: named tests exist and passed, release note core/release/notes/WQNRQN.md present; DoD 20 seen by a person left open for the person; scratch board at HEAD a67f6a716: a line 'not json' on an inbox ref gives one unreadable entry and inbox exit 0, a later assignment from alex still shows, inbox --all acks and parallel acks both exit 0; 1 edge note (raw slug on unreadable entry)"
-review-verdict: "send-back: one unparseable line on a person's inbox ref fails their jaira fetch, jaira inbox and the TUI fetch for good, so assignments stop showing (DoD 2/4). Reproduced; the rest of DoD 1-19 and 21 is met and 9 touched packages pass"
-review-round: 17
+review-verdict: "send-back: an inbox ref without a 'messages' file still fails every jaira fetch/inbox/TUI fetch for that person for good, so assignments stop showing (DoD 2/4); reproduced. Unreadable lines are fixed; the rest of DoD 1-19 and 21 is met; 10 touched packages pass"
+review-round: 18
 review-verdict-gaps: |-
-  blocker: core/refsync/refsync.go messageEntries returns inbox.Parse errors, so one unparseable line on any refs/jaira/inbox/<me>/<sender> ref fails Incoming, and with it every jaira fetch, jaira inbox and the TUI fetch for that person, for good: the line is append-only and Send never rewrites it. Ticket assignments are then never recorded either (DoD 2/4). Reproduced: pushed a commit adding 'not json' to grace's inbox from ada; grace's fetch and inbox exit 1 with 'inbox: message line 2: invalid character', and a ticket assigned to grace afterwards is not shown. Ticket refs that do not parse are already skipped (refsync.go Incoming 'not worth failing a fetch over'). Fix: skip the bad line (or record one 'unreadable message from <sender>' entry), keep the fetch going, and test it in core/refsync.
-  note: edge: internal/cli/msg.go:43 tries the person argument as a ticket id first, and Store.resolve matches id suffixes, so 'jaira msg ada hi' goes to the assignee of a ticket whose id ends in ADA (about 1 in 32768 per ticket for a 3-letter name); the output names the ticket, so it is visible. Fix: prefer a known person, or require a full 6-char handle.
-  note: edge: inbox.json sits in ~/.jaira/repo/<key of the clone path>, so a clone deleted and re-cloned at the same path shows the old clone's entries (seen in review with a scratch repo); a fetch whose Seen names no ref the clone has could reset it.
-  note: edge: earlier review notes still stand: in a worktree that has never fetched, a message whose ack was pruned after 30 days can come back; a failed handover push leaves the wip commit; --ack <id> also acks messages about that ticket; @{-1} passes CheckBranch.
-  note: limit: messages are readable by anyone with the repository (documented in msg --help and the release note).
+  blocker: core/refsync/refsync.go messageEntries still fails the whole Incoming on any ReadInbox error other than ErrNoRef. An inbox ref refs/jaira/inbox/<me>/<anything> whose tree has no 'messages' file (or whose tip is not a commit) makes gitref.readEntry return 'ref ... carries no messages', so every jaira fetch, jaira inbox and TUI fetch of that person fails, every time, and new assignments stop being recorded (DoD 2/4) - the same failure the last send-back named, one level up from the line. Reproduced with a throwaway core/refsync test (empty tree via mktree/commit-tree/update-ref in the bare remote): both fetches return that error. Fix: skip that ref (or record one unreadable entry for it) and go on, as Incoming already does for ticket refs that do not read; keep its tip in the seen state; add a core/refsync test.
+  note: edge: core/inbox/rows.go:86 and internal/tui/inbox.go:117 print ticket.Handle(e.ID) without Clean; for a message the id is the sender-written 'ticket' field and Handle returns ids of 6 bytes or less unchanged (core/ticket/id.go:103), so a hand-made line with ticket \u001b[2J clears the reader's screen from jaira inbox (DoD 17 covers text output). Fix: Clean the handle, or drop a Ticket that is not a valid id in messageEntries.
+  note: edge: the unreadable entry shows the sender slug (ada-1a2b3c4d) instead of a name, has a zero at (0001-01-01 in --json), and --json marks jaira's own text written_by human; map the slug back via people or say 'from a sender on ref <slug>'.
+  note: edge: earlier notes still stand: msg.go tries the person argument as a ticket id first (suffix match); inbox.json keyed by clone path shows a deleted clone's entries to a new clone at the same path (seen again here: ~/.jaira/repo/b-49f71afd); a never-fetched worktree can bring back a message whose ack was pruned after 30 days; a failed handover push leaves the wip commit; --ack <id> also acks messages about that ticket; @{-1} passes CheckBranch.
+  note: limit: a message's from is whatever its JSON line says; git refs carry no authorship anyone checks, and messages are readable by anyone with the repository (documented in msg --help and the release note).
 review-check: |-
   1. cd /home/berkc/code/X_General/jaira-WQNRQN-inbox && go build -o /tmp/jaira ./cmd/jaira
   2. mkdir /tmp/wq && cd /tmp/wq && git init -q --bare remote.git && git clone -q remote.git a && git clone -q remote.git b. In a: git config user.name ada, commit one file, git push origin HEAD:master. In b: git config user.name grace, commit one file, push.
