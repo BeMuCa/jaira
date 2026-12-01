@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:15:00Z
+updated-at: 2026-12-01T21:15:12Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -106,3 +106,4 @@ hunt-verdict: "fail (round 2): 3 change findings (1 blocker: acceptVia chains th
 - **2026-12-01 21:11 · Sascha** — bughunt: done at 51306d673 - 3 findings (3 change, 0 pre-existing) in 11 modules, follow-up hunt since 88d56ec0e; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/lane/lane.go core/lane/lane_test.go core/merge/approved_test.go core/merge/merge.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/approved_test.go core/move/move.go core/release/notes/6E52FW.md core/shipped/shipped.sha256 core/ticket/approved.go core/ticket/schema.go internal/cli/approved_test.go internal/cli/flow.go internal/cli/tickets.go
 - **2026-12-01 21:14 · Sascha** — bughunt Runde 2 behoben: (1) blocker: acceptVia geht nur durch Lanes, die eine requires-approval nennt (board.ts approvals) — signoff/human werden nie übersprungen; Test 'a person's hold no gate reads is never passed'. Folge: die Kette auf dem Video-Board braucht requires-approval an voice-approval->voice usw. (Release-Note sagt es). (2) Teil-Accept: Note 'cockpit: accepted …; stopped before <lane>', Zeile an Teamlead, refreshBoard. (3) mergeApproved hält eine Freigabe je Lane, die der neueren Seite.
 - **2026-12-01 21:14 · Sascha** — critique Runde 4 (Delta b5752e3e7): nichts. Ein jaira ohne requires_approval in 'lanes --json' liefert keine Kette — Accept geht dann einen Schritt wie vor 6E52FW, sicher.
+- **2026-12-01 21:15 · Sascha** — waiting: testing Runde 3 — go test -race und bughunt Runde 3 since 22:15
