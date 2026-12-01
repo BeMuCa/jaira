@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:39:36Z
+updated-at: 2026-12-01T00:39:39Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:34:14Z
@@ -295,3 +295,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 00:33 · Berk** — optimize (delta 7121fbb59..6cb194c2d): folded single-use carriesText into the inboxRowsJSON entry loop (human flag set before the ID skip, same semantics); that edit landed on HEAD as 62f5c2bb7 under a fix(WQNRQN) subject, committed by a helper agent, not rewritten. internal/cli tests green. No DoD proof referenced carriesText.
 - **2026-12-01 00:39 · Berk** — bughunt: change: core/refsync/refsync.go:1196 - class: a handover that changes only what it says (handover-message), not the commit, is not news to the receiver; the trigger is assignee-or-HandoverCommit only; example: alice hands T to bob with --message 'a' at commit X, bob fetches, alice runs handover T bob --message 'SECOND note: do X first' again at the same HEAD: bob's fetch records no entry and jaira inbox shows nothing (also the cleared-note case); ran: two clones against one bare remote, handover twice at same HEAD, fetch + jaira inbox (empty). Edge, not blocker: no data lost, the note is on the ticket file
 - **2026-12-01 00:39 · Berk** — bughunt: change: core/refsync/refsync.go:1198 (e.Text = now.HandoverMessage) - class: handover-message outlives the handover; only 'handover' sets or clears it, 'jaira set assignee=' and 'take' leave it, so any later assignment to me shows the old note as if it came with this one; example: handover T bob --message 'ESC.. note'; alice 'jaira set T assignee=carol', bob fetches, alice 'jaira set T assignee=bob', bob fetch: inbox shows 'assigned to you by Alice: T1 (note: <old note>)' and JSON written_by human; branch/commit shown beside it are equally stale (pre-existing), the note makes it visible as a person's words; ran: same two-clone setup, output confirmed. Edge (judgement: wrong text but only on a re-assignment; a fix is to show Text only when HandoverCommit changed or to clear the field in set/take)
+- **2026-12-01 00:39 · Berk** — bughunt: change: core/inbox/inbox.go:257 (Clean, now also applied to the handover note in rows.go Note) - class: Unicode format characters (category Cf) survive Clean because it only drops unicode.IsControl; example: U+202E (right-to-left override) in --message is printed as is in 'jaira inbox' and the TUI notice, reordering the rest of the line in a terminal; zero-width chars likewise; ran: handover --message $'..\u202e rtl' then jaira inbox | cat -v shows the bytes E2 80 AE. Edge: display only, same class for 'jaira msg' text
