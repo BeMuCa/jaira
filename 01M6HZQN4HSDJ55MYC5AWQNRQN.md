@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T02:04:41Z
+updated-at: 2026-12-01T02:04:44Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:53:58Z
@@ -31,7 +31,7 @@ back-from: review
 back-by: lane
 back-count: 1
 review-gaps: "added the comment at Mutate's handover drop (core/ticket/store.go) naming 'jaira take' as the fn that writes branch+commit back - the coupling already has the simple shape (drop only what fn did not write), so no code moved; CheckBranch message says 'branch' not 'handover-branch' (take's guessed branch goes through it). Left: critique (b) refusing leading '+'/'@' (behaviour change, not cleanup); AckTicket stays (internal/cli/inbox.go:145 uses it); no duplication or dead code in cb4b8b7b2..HEAD"
-hunt-verdict: "pass: bughunt done at cb4b8b7b2, 0 blocker, 1 change edge (Clean drops legitimate Cf characters, note on ticket), 0 pre-existing"
+hunt-verdict: "pass: bughunt done at c439f94b8, 0 change, 0 pre-existing; the hunter read the diff and ran git in a scratch repo, it had no Go toolchain so ran no tests"
 test-verdict: "pass: suite green (RC=0, go1.26.5) on c439f94b8 for the seven listed packages; DoD 1-19 and 21 have proof tests that exist once each in the tree and ran inside the green packages; DoD 20 seen by a person is left for the person, not ticked; scratch board: hostile handover-branch refused with nothing checked out and no PWNED file; handover then take keeps branch and commit; plain set assignee drops both; two parallel msg writers both landed as two commits; handover with unreachable remote exits 1 and leaves the assignee unchanged"
 review-verdict: "send-back: 2 blockers - handover-branch from the ticket ref is passed to git fetch/worktree add unchecked (command execution via --upload-pack on jaira pull/take), and opening a ticket in the TUI acks a message about it unread"
 review-round: 14
