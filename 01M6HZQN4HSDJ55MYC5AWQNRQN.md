@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:46:54Z
+updated-at: 2026-12-01T04:46:56Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:45:51Z
@@ -48,16 +48,16 @@ review-verdict-gaps: |-
   note: limit: messages are readable by anyone with the repository (documented in msg --help and the release note).
 review-check: |-
   1. cd /home/berkc/code/X_General/jaira-WQNRQN-inbox && go build -o /tmp/jaira ./cmd/jaira
-  2. mkdir /tmp/wq && cd /tmp/wq && git init -q --bare remote.git && git clone -q remote.git a && git clone -q remote.git b. In a: git config user.name ada, commit one file, git push origin HEAD:master. In b: git config user.name grace.
-  3. In a: /tmp/jaira init && /tmp/jaira share, then /tmp/jaira create t --goal g --context c --dod d and note the 6-letter id. In b: git pull, /tmp/jaira fetch (baseline, nothing shown).
-  4. In a: git checkout -b feat/x, change the committed file, /tmp/jaira handover <id> grace --message "start with the tests". Expect: Handed <id> to grace on feat/x at <sha>, and git log shows wip(<id>): hand over to grace.
-  5. In b: /tmp/jaira inbox. Expect one line: <id>  assigned to you by ada: t (note: start with the tests).
+  2. mkdir /tmp/wq && cd /tmp/wq && git init -q --bare remote.git && git clone -q remote.git a && git clone -q remote.git b. In a: git config user.name ada, commit one file, git push origin HEAD:master. In b: git config user.name grace, commit one file, push.
+  3. In a: /tmp/jaira init, /tmp/jaira share, git add .jaira .gitignore, commit, push. In b: git pull, mkdir -p .jaira/tickets, /tmp/jaira fetch (first fetch, nothing shown).
+  4. In a: /tmp/jaira create t --goal g --context c --dod d and note the 6-letter id; git checkout -b feat/x, change the committed file, /tmp/jaira handover <id> grace --message "start with the tests". Expect: Handed <id> to grace on feat/x at <sha>.
+  5. In b: /tmp/jaira inbox. Expect: <id>  assigned to you by ada: t (note: start with the tests).
   6. In b: /tmp/jaira show <id>. Expect the assignee row ada -> grace.
   7. In a: /tmp/jaira msg grace "hello". In b: /tmp/jaira inbox. Expect a second line: message from ada: hello.
-  8. seen by a person (DoD 20): in b run /tmp/jaira in a real terminal. Expect a line above the lanes starting ✉ 2 new for you: ... and ending i open, and ✉ new on the card of <id>.
-  9. Press i: the list shows both rows. Move to the ticket row, press enter: the detail opens with ada -> grace. Press esc, then i again: only the message row is left.
-  10. Press x on the message row: the list is empty, and the banner and the card mark are gone.
-  11. In b: /tmp/jaira pull <id>. Expect: feat/x is checked out in /tmp/wq/b-<id>.
+  8. seen by a person (DoD 20): in b, run /tmp/jaira in a real terminal. Expect a line above the lanes starting ✉ 2 new for you: and ending i open, and ✉ new on the card of <id>.
+  9. Press i: both rows are listed. Enter on the ticket row opens its detail with ada -> grace. Press esc, then i: only the message row is left. Press x on it: the list empties and the banner and card mark go away.
+  10. In b: /tmp/jaira pull <id>. Expect: feat/x is checked out in /tmp/wq/b-<id>.
+  11. The blocker: in a, run git fetch origin 'refs/jaira/*:refs/jaira/*'. Append the line not json to the messages file of refs/jaira/inbox/grace-*/ada-* (git show, hash-object, mktree, commit-tree), then push that commit to the same ref. In b: /tmp/jaira fetch. Today it exits 1 with 'inbox: message line 2: ...'. After the fix it must exit 0, and a ticket assigned to grace afterwards must still show in /tmp/jaira inbox.
 stop-after-fix: "true"
 ---
 
