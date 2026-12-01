@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:47:57Z
+updated-at: 2026-12-01T01:48:00Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:47:57Z
@@ -25,7 +25,7 @@ question: ""
 outcome-what: "pull and take refuse a handover-branch that is not a branch name before any git call; the TUI opening a ticket acks only its assignments and takeovers, messages wait for x; Mutate drops handover-branch and handover-commit with the note on an assignee change; take keeps the branch for the pull after it"
 outcome-why: "review send-back: blockers 1 (option-shaped branch ran git upload-pack) and 2 (opening a ticket acked messages), edge 3 (stale handover branch after a plain assignee change)"
 outcome-resolves: "review blockers 1 and 2, edge stale handover branch"
-review-summary: "Full review at cb4b8b7b2 (45 commits, ~2400 non-test lines). Ships a per-clone inbox (core/inbox, inbox.json in the repo state dir, locked read-modify-write, acked keys kept 30 days, a shared Seen map of ticket-ref commits as the classification baseline). refsync.Incoming now reads each ticket ref against what the clone last saw and records 'assigned' (assignee became me, or a new handover commit/note, by someone not me) and 'taken' entries, plus messages from per-pair refs refs/jaira/inbox/<to-slug>/<from-slug> (append-only JSON lines, CAS push with 4 retries). Store.Mutate/Create/Pull stamp assigned-by and drop a stale handover-message; show and the TUI detail print 'from -> to'. New commands: inbox [--ack|--all] (rows grouped per fetch+sender+milestone/epic, --json marks human text), msg, handover (commits tracked changes as wip, pushes the branch before writing, records branch/commit/--message), take, milestone assign, people 'active'; pull/take check the handed branch out in a worktree beside the clone. TUI: banner above the lanes, card mark, i-list, ack by x/enter/opening the detail. Build, vet and go test of core/inbox refsync gitref gitrepo ticket people, internal/cli, internal/tui all ok."
+review-summary: "no blocker; the review fix cb4b8b7b2..17088e12a is complete. Checked: every git use of handover-branch goes through internal/cli/pull.go:158 CheckBranch before CheckedOut/fetch/worktree add (also the take guess path), AddWorktree checks again and adds '--'; handover-commit reaches no git command; TUI ack acks Assigned+Taken only (the 3 kinds in core/inbox/inbox.go:34-36). Small: (a) core/gitrepo/git.go CheckBranch message always says 'handover-branch' though take's guessed branch also goes through it - say 'branch'; (b) check-ref-format --branch accepts '@{-1}' (expands to the previous branch) and '+x' (forced refspec) - not injection, but CheckBranch could also refuse a leading '+' or '@'; (c) internal/cli/handover.go take rewrites handover-branch/commit only to undo Mutate's drop in core/ticket/store.go:1610 - it works, a comment at the drop naming take as the exception would make the coupling findable"
 round: 15
 back-from: review
 back-by: lane
