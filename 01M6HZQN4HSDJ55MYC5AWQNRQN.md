@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:33:06Z
+updated-at: 2026-12-01T04:33:09Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:32:58Z
@@ -30,12 +30,7 @@ round: 17
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: |-
-  note: edge: fix-now: internal/cli/inbox.go:59-66 - 'jaira inbox --all' loads the inbox to count it, then inbox.AckAll acks whatever the file holds at write time: an entry that a fetch in another worktree records in between is acked without ever being shown (DoD 19), and the reported count is short; ack exactly the loaded keys with inbox.Ack(dir, keys...) and drop AckAll (its only caller)
-  note: edge: core/refsync/refsync.go messageEntries compares inbox refs against this worktree's refs-seen (known), not the shared inbox Seen: in a worktree that has never fetched, every line on every inbox ref counts as new, so a message whose ack was pruned after 30 days shows again there (TestAnAckedMessageDoesNotComeBackAfterPrune covers one worktree only); keeping the inbox tips in the shared Seen closes it - shown twice, never lost
-  note: edge: internal/cli/handover.go:67-88 - gitref.Usable only checks that a remote is configured, so with an unreachable remote the wip commit is made and stays on the branch when the push then fails (reproduced: exit 1, ticket unchanged, 'wip(BF5BRS): hand over to grace' left on feat/x); the error does not say a wip commit was made - say so, or reset it soft on a failed push
-  note: limit: 'jaira inbox --ack <id>' acks a ticket's messages too, while opening the ticket in the TUI does not; documented in the inbox help
-  note: limit: CheckBranch passes '@{-1}', '+x' and 'refs/heads/x' (check-ref-format accepts them); fetch or worktree add then fail and create nothing (bughunt 01:58)
+review-gaps: "none removed: ackLoaded (internal/cli/inbox.go:113) is the only new code and is called; AckAll removed with no caller left; its key-collect loop duplicates internal/tui/inbox.go:137 in 4 lines, left as is (an exported helper for 4 lines is not cheaper); TestAckOfAllKeysEmptiesTheInbox kept as the only multi-key Ack test"
 hunt-verdict: "pass: bughunt done at c439f94b8, 0 change, 0 pre-existing; the hunter read the diff and ran git in a scratch repo, it had no Go toolchain so ran no tests"
 test-verdict: "pass: suite green (RC=0, go1.26.5) on c439f94b8 for the seven listed packages; DoD 1-19 and 21 have proof tests that exist once each in the tree and ran inside the green packages; DoD 20 seen by a person is left for the person, not ticked; scratch board: hostile handover-branch refused with nothing checked out and no PWNED file; handover then take keeps branch and commit; plain set assignee drops both; two parallel msg writers both landed as two commits; handover with unreachable remote exits 1 and leaves the assignee unchanged"
 review-verdict: "accept: DoD 1-19 and 21 are met by the code and their tests; both earlier blockers are closed; no blocker found. One fix-now edge (inbox --all acks entries it never loaded). DoD 20 is the person's to tick"
