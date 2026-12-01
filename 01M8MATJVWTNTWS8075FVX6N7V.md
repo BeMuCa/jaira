@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T16:14:02Z
+updated-at: 2026-12-01T16:24:15Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T16:14:02Z
@@ -44,7 +44,7 @@ back-count: 1
 ## Definition of Done
 
 - [x] Comms-Block steht oben rechts im Board, rechts neben der Ticket-Anzahl; Banner-Zeile und Taste-i-Liste aus WQNRQN sind weg
-  proof: internal/tui TestTheBannerAndTheIKeyAreGone; TestTheCommsBlockCountsUnseenAndTurnsAccentWhenThereIsOne (banner and i removed, block at the head)
+  proof: internal/tui TestTheBannerAndTheIKeyAreGone; TestTheCommsBlockCountsUnseenAndTurnsAccentWhenThereIsOne; TestTheCommsBlockRendersOnceInTheHead; TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull
 - [x] Block zeigt die Zahl ungesehener Eintraege und hat eine andere Farbe, sobald mindestens einer ungesehen ist
   proof: internal/tui TestTheCommsBlockCountsUnseenAndTurnsAccentWhenThereIsOne
 - [x] Taste B oeffnet Comms
