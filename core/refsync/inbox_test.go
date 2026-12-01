@@ -347,6 +347,30 @@ func TestASecondHandoverNoteAtTheSameCommitRecordsANewEntry(t *testing.T) {
 	}
 }
 
+// A handover to me that repeats the note and commit of an earlier handover to
+// someone else is still a handover: the note reaches me.
+func TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, ada, "handed to alice, then to grace")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	handOver(t, ada, id, "alice", "feat/handed", "abc1234", "PLEASE REVIEW")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	handOver(t, ada, id, "grace", "feat/handed", "abc1234", "PLEASE REVIEW")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	got := entriesOf(t, grace)
+	if len(got) != 1 || got[0].Kind != inbox.Assigned || got[0].ID != id ||
+		got[0].Text != "PLEASE REVIEW" {
+		t.Fatalf("entries %+v, want one handover entry to grace carrying PLEASE REVIEW", got)
+	}
+}
+
 // A note from an earlier handover does not ride on a plain assignment: handing
 // the ticket to someone else and back with jaira set records the return with no
 // text, because nobody handed it over with a note.
