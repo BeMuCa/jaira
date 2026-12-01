@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:48:37Z
+updated-at: 2026-12-01T01:52:11Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:48:37Z
@@ -345,3 +345,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 01:37 · Berk** — review: blockers (1) core/gitrepo/git.go AddWorktree takes handover-branch from the ticket ref unchecked into 'git fetch <remote> <branch>' / 'worktree add -b': a branch '--upload-pack=<cmd>' runs <cmd> on jaira pull/take (reproduced on a local remote) - validate with git check-ref-format --branch and refuse a leading '-', test it; (2) TUI showDetail->ackTicket->inbox.AckTicket acks Message entries about the ticket unread (reproduced) - ack only Assigned/Taken there or show the messages in the detail, test it. Edges in review-gaps.
 - **2026-12-01 01:45 · Berk** — in-progress fix round (review blockers 1,2, edge 3): Mutate now drops handover-branch and handover-commit with the note when the assignee changes and fn did not write them, as asked. That also hit 'jaira take': its Mutate changes only the assignee and pull runs after it, so a take would have lost the handed branch. take now writes the branch and commit back from the ticket it read (internal/cli/handover.go take Mutate); test TestTakeKeepsTheHandedBranchForThePullThatFollows. Also: pullWorktree and AddWorktree refuse a non-branch name via gitrepo.CheckBranch before CheckedOut or fetch; the TUI opening a ticket acks only assignments and takeovers via inbox.AckTicketAssignments; jaira inbox --ack <id> unchanged (its help says a ticket id acks that ticket's entries).
 - **2026-12-01 01:48 · Berk** — critique (round after review): delta cb4b8b7b2..17088e12a judged; no blocker, 3 small points in review-summary (CheckBranch wording, '@{-1}'/'+x' pass check-ref-format, take/Mutate coupling). Verified check-ref-format --branch on '@{-1}' and '+x' both exit 0 in a scratch repo. Grep: handover-branch reaches git only via pull.go->AddWorktree; handover-commit reaches no git command. 190 non-test lines > 50, so optimize runs as its own lane.
+- **2026-12-01 01:52 · Berk** — optimize (delta cb4b8b7b2..HEAD): take/Mutate coupling already has the simpler shape (Mutate drops a handover field only when fn did not write it; take writes branch+commit in its own fn) - nothing smaller is behaviour-neutral, so only a comment at the drop naming take. CheckBranch message now says 'branch' (take's guessed branch goes through it too). Left critique (b) '+x'/'@{-1}' refusal: behaviour change, not a cleanup. AckTicket not dead: internal/cli/inbox.go:145 uses it.
