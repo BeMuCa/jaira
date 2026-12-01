@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:14:42Z
+updated-at: 2026-12-01T21:14:47Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -105,3 +105,4 @@ hunt-verdict: "fail (round 2): 3 change findings (1 blocker: acceptVia chains th
 - **2026-12-01 21:11 · Sascha** — hunt report: 3 findings, all change (1 blocker: acceptVia chains through signoff), notes on 6E52FW | read whole: core/merge/merge.go core/merge/approved_test.go (new since last round); read as diff since 88d56ec0e: board.ts register.tsx texts.ts board.test.ts index.d.ts tickets.go approved_test.go release note, shipped.sha256; others unchanged since 88d56ec0e | not checked: the acceptVia chain against a live Herdr/cockpit session (checked with snapshotOf only); whether jaira move into the lane a ticket already sits in is refused (a second press on a stale card)
 - **2026-12-01 21:11 · Sascha** — bughunt: done at 51306d673 - 3 findings (3 change, 0 pre-existing) in 11 modules, follow-up hunt since 88d56ec0e; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/lane/lane.go core/lane/lane_test.go core/merge/approved_test.go core/merge/merge.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/approved_test.go core/move/move.go core/release/notes/6E52FW.md core/shipped/shipped.sha256 core/ticket/approved.go core/ticket/schema.go internal/cli/approved_test.go internal/cli/flow.go internal/cli/tickets.go
 - **2026-12-01 21:14 · Sascha** — bughunt Runde 2 behoben: (1) blocker: acceptVia geht nur durch Lanes, die eine requires-approval nennt (board.ts approvals) — signoff/human werden nie übersprungen; Test 'a person's hold no gate reads is never passed'. Folge: die Kette auf dem Video-Board braucht requires-approval an voice-approval->voice usw. (Release-Note sagt es). (2) Teil-Accept: Note 'cockpit: accepted …; stopped before <lane>', Zeile an Teamlead, refreshBoard. (3) mergeApproved hält eine Freigabe je Lane, die der neueren Seite.
+- **2026-12-01 21:14 · Sascha** — critique Runde 4 (Delta b5752e3e7): nichts. Ein jaira ohne requires_approval in 'lanes --json' liefert keine Kette — Accept geht dann einen Schritt wie vor 6E52FW, sicher.
