@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -22,11 +22,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:40:49Z
+updated-at: 2026-12-01T20:40:53Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
 claimed-at: 2026-12-01T19:02:34Z
+outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move beim Verlassen einer requires-human-exit-Lane geschrieben; Lane-Key requires-approval lässt nur freigegebene Tickets ein; Cockpit-Karte bietet Optionen einer offenen Frage als Buttons und tippt die Antwort in den Worker-Tab"
+outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
+outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
 ---
 
 # Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
