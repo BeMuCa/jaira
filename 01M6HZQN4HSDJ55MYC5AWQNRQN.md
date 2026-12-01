@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:11:21Z
+updated-at: 2026-12-01T15:11:24Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:04:24Z
@@ -31,7 +31,7 @@ back-from: review
 back-by: lane
 back-count: 1
 review-gaps: "optimize (delta 98d1eff0f..a67f6a716): nothing removed. Duplication: no other 'unreadable message' text or msg: key scheme in the tree; people.Parse is unrelated. Dead code: none - the error return and old-commit err branch went away with the change, fmt still used in send.go:88. Fluff: left the var m Mail / else r.Mail=m in inbox.Parse - unmarshalling straight into r.Mail would need a reset after a partial decode, not simpler. Cost: Parse(old) per changed inbox ref is pre-existing and runs only when a ref moved."
-hunt-verdict: "pass: stop-after-fix, no hunt in round 17 (delta c439f94b8..98d1eff0f touches no locking or parser: Ack goes through update under inbox.lock, unchanged; the only change is which keys inbox --all passes to it)"
+hunt-verdict: "pass: bughunt done at a67f6a716, 0 change, 0 pre-existing, 0 findings in 4 modules (read-only hunt, no execution); no file filed"
 test-verdict: "pass: go test ./core/inbox ./core/refsync ./internal/cli ./internal/tui ./core/release -count=1 -p 2 with the three-hanger skip gave RC=0 (all five ok); DoD 1-19 checked: named tests exist and passed, release note core/release/notes/WQNRQN.md present; DoD 20 seen by a person left open for the person; scratch board at HEAD a67f6a716: a line 'not json' on an inbox ref gives one unreadable entry and inbox exit 0, a later assignment from alex still shows, inbox --all acks and parallel acks both exit 0; 1 edge note (raw slug on unreadable entry)"
 review-verdict: "send-back: one unparseable line on a person's inbox ref fails their jaira fetch, jaira inbox and the TUI fetch for good, so assignments stop showing (DoD 2/4). Reproduced; the rest of DoD 1-19 and 21 is met and 9 touched packages pass"
 review-round: 17
