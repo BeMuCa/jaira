@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T21:28:54Z
+updated-at: 2026-12-01T21:29:05Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -52,12 +52,12 @@ review-verdict-gaps: |-
   note: limit: ein Agent mit --force aus einer Freigabe-Lane schreibt approved unter der git-Identität, unter der er läuft - wie die human-exit-Regel heute
   note: limit: ein handgeschriebenes skalares 'approved: x by Y' (keine Liste) zählt als keine Freigabe; das Format schreibt eine Liste
 review-check: |-
-  1. cd into this worktree; go test ./core/move -run 'Approv' -v  -> TestAcceptedTicketPassesTheApprovalGate, TestForcedAcceptRecordsTheApproval, TestApprovalsPerLane PASS
-  2. go run ./cmd/jaira set <any id> approved=x  -> refused, exit 2, 'approved is written when a person moves...'
-  3. Seen by a person (DoD 7): on a board, give a ticket in a person lane a question: jaira set <id> question="Ship it? 1) as is 2) after the fix"
-  4. Open the cockpit (claude --plugin-dir <worktree>/core/mod/builtin/jaira-cockpit), find the ticket under Waiting, press Answer
-  5. See two rows '1) as is' and '2) after the fix'; pick one -> band says 'answer noted', jaira show <id> has a 'decision: 1) as is' note and an empty question; with a worker tab running, the answer appears typed into that tab
-  6. Optional chain: a board with draft-approval -> voice-approval -> voice, voice-approval carrying requires-approval: draft-approval and voice carrying requires-approval: voice-approval; Accept on a ticket in draft-approval -> it lands in voice, jaira show <id> --json lists both approved entries with your name
+  1. cd /home/alex/projects/.worktrees/jaira-6e52fw; go test ./core/move -run Approv -v  -> TestAcceptedTicketPassesTheApprovalGate, TestForcedAcceptRecordsTheApproval, TestApprovalsPerLane: PASS
+  2. go run ./cmd/jaira set <beliebige id> approved=x  -> verweigert, Exit 2, 'approved is written when a person moves...'
+  3. Seen by a person (DoD 7): auf einem Board einem Ticket in einer Personen-Lane eine Frage geben: jaira set <id> question="Ship it? 1) as is 2) after the fix"
+  4. Cockpit öffnen: claude --plugin-dir /home/alex/projects/.worktrees/jaira-6e52fw/core/mod/builtin/jaira-cockpit; Ticket unter Waiting finden, Answer drücken
+  5. Zwei Zeilen '1) as is' und '2) after the fix' sind zu sehen; eine wählen -> Band sagt 'answer noted', jaira show <id> zeigt eine Note 'decision: 1) as is' und leeres question; läuft ein Worker-Tab, steht die Antwort dort getippt
+  6. Optional Kette: Board draft-approval -> voice-approval -> voice, voice-approval mit requires-approval: draft-approval, voice mit requires-approval: voice-approval; Accept auf Ticket in draft-approval -> landet in voice, jaira show <id> --json listet beide approved-Einträge mit deinem Namen
 stop-after-fix: "true"
 ---
 
