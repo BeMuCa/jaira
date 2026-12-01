@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:40:53Z
+updated-at: 2026-12-01T20:42:35Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -30,6 +30,13 @@ claimed-at: 2026-12-01T19:02:34Z
 outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move beim Verlassen einer requires-human-exit-Lane geschrieben; Lane-Key requires-approval lässt nur freigegebene Tickets ein; Cockpit-Karte bietet Optionen einer offenen Frage als Buttons und tippt die Antwort in den Worker-Tab"
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
+review-summary: |-
+  core/move/move.go recordApproval writes approved on every exit from any requires-human-exit lane, so every ticket accepted from signoff into done gains an 'approved: signoff by …' line nobody reads; record it only when an installed lane declares requires-approval naming the lane left
+  core/move/move.go recordApproval checks RequiresBlockedReason on the source lane: a parking lane that is also a person's exit does not exist on any board; drop that half
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft
@@ -47,7 +54,7 @@ outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben wer
 - [x] Annehmen schreibt das Ticket-Feld 'approved: <lane> by <Person>'; das Gate der Folge-Lane prüft dieses Feld, jaira ändert keine Datei außerhalb .jaira/ (decision Alex 2026-12-01)
   proof: core/move/move.go recordApproval, core/gate/gate.go CodeNeedsApproval; tests core/move/approved_test.go, internal/cli/approved_test.go TestSetRefusesApproved
 - [x] Eingaben: Lane ohne requires-human-exit schreibt kein approved; zwei Freigabe-Lanes hintereinander halten zwei Einträge; Personenname mit Leerzeichen/Umlaut bleibt lesbar; Ticket älterer jaira-Version ohne Feld wird gelesen; Frage ohne Optionen bietet Ja/Nein; Frage mit Optionen über mehrere Zeilen oder '1)' im Fließtext wird nicht falsch zerlegt
-  proof: TestApprovalsPerLane (zwei Lanes, nur human-exit schreibt), Umlaut-Name in TestAcceptedTicketPassesTheApprovalGate, Ticket ohne Feld: TestSetRefusesApproved (approved=[]), questionChoices-Fälle in tests/board.test.ts
+  proof: TestApprovalsPerLane (zwei Freigabe-Lanes -> zwei Einträge, zweite Freigabe ersetzt; signoff->done ohne requires-approval schreibt nichts), Umlaut-Name in TestAcceptedTicketPassesTheApprovalGate, Ticket ohne Feld: TestSetRefusesApproved, questionChoices-Fälle in tests/board.test.ts
 - [ ] seen by a person: Optionen einer offenen Frage erscheinen als Buttons auf der Cockpit-Karte, die Wahl landet im Worker-Tab ohne Tippen
 
 ## Options
@@ -75,3 +82,5 @@ outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben wer
 - **2026-12-01 20:24 · Sascha** — plan-Begründung: (1) approved wird von 'jaira move' geschrieben, nicht vom Cockpit — so setzt jede Annahme (TUI, Cockpit, Terminal mit --force als Person) dasselbe Feld, und ein Agent kann es nicht mit 'jaira set' fälschen. (2) 'requires-approval: <lane>' an der Folge-Lane macht 'das Gate prüft das Feld' zur jaira-Regel statt zu einer Prompt-Prüfung, die kein Test erreicht; der Video-Board-Lane-Prompt muss seine SCRIPT.md-Prüfung entfernen und die Lane 'requires-approval: script-approval' tragen (Hinweis in Release-Note, das Board selbst ist nicht in diesem Repo). (3) Bekannte Grenze: ein Agent mit --force schreibt approved unter der git-Identität der Person — dieselbe Grenze wie die human-exit-Regel heute, nicht dieser Ticket. (4) DoD 2: die Note des Cockpit-Annehmen trägt den Autor im Note-Kopf; move schreibt zusätzlich nichts.
 - **2026-12-01 20:30 · Sascha** — progress: Go-Teil fertig (approved-Feld, recordApproval in move, requires-approval-Gate + Lane-Warnungen, set verweigert, show/--for-lane zeigen approved). Weiter: Cockpit-Teil (Frage-Optionen als Buttons), dann Docs+Release-Note. DoD 1 hängt noch an einem Cockpit-Test, dass Accept über jaira move --force läuft (tut es schon: register.tsx accepting).
 - **2026-12-01 20:40 · Sascha** — known limit: Teil-Freigaben erscheinen nur für Tickets mit gesetztem 'question'-Feld in einer Personen-Lane; eine Frage, die ein Worker nur per SendMessage an den Teamlead stellt, steht nicht auf der Karte. Ein Agent mit --force schreibt approved unter der git-Identität der Person (wie human-exit heute).
+- **2026-12-01 20:41 · Sascha** — critique: (1) approved nur schreiben, wenn eine installierte Lane requires-approval: <verlassene Lane> deklariert — sonst bekommt jeder signoff->done-Ticket eine Zeile, die niemand liest (Churn in jeder Ticket-Datei, Scope). (2) Quell-Lane-Check RequiresBlockedReason in recordApproval ist spekulativ, entfernen. Für optimize vorgemerkt, nicht critique: toWorker (register.tsx) wiederholt die send-text/sleep/blocked/enter-Folge aus givingBack.
+- **2026-12-01 20:42 · Sascha** — critique-Runde 1 behoben: approved nur, wo eine Lane requires-approval auf die verlassene Lane zeigt (move.go approvalRead); Quell-Check RequiresBlockedReason entfernt.

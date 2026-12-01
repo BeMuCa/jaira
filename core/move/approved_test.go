@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/gate"
@@ -148,17 +149,49 @@ func TestSendBackDropsTheApproval(t *testing.T) {
 	}
 }
 
-// Two approval lanes keep one entry each; approving the same lane again
-// replaces its entry. A lane a person need not release writes none.
+// An exit no lane's requires-approval reads writes nothing: signoff into
+// done leaves only the approval a gate reads.
 func TestApprovalsPerLane(t *testing.T) {
 	s, env := approvalBoard(t)
 	tk := inApproval(t, s)
+	signoffApproval := func(on bool) {
+		t.Helper()
+		dir := filepath.Dir(filepath.Dir(filepath.Dir(tk.Path)))
+		done := filepath.Join(lane.ProjectLanesDir(dir), "done.md")
+		b, err := os.ReadFile(done)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := strings.Replace(string(b), "\nrequires-approval: signoff", "", 1)
+		if on {
+			text = strings.Replace(text, "\nterminal: true", "\nterminal: true\nrequires-approval: signoff", 1)
+		}
+		if err := os.WriteFile(done, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if env.Lanes, err = lane.Load(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
 	mustMove(t, s, env, tk.ID, Request{To: "build", Actor: "Jürgen Müller", Interactive: true})
 	mustMove(t, s, env, tk.ID, Request{To: "pre-process", Actor: "Jürgen Müller", Force: true})
 	mustMove(t, s, env, tk.ID, Request{To: "signoff", Actor: "Jürgen Müller", Force: true})
 	mustMove(t, s, env, tk.ID, Request{To: "done", Actor: "B", Force: true})
 	got, _ := s.Load(tk.ID)
-	want := []string{"script-approval by Jürgen Müller", "signoff by B"}
+	want := []string{"script-approval by Jürgen Müller"}
+	if !slices.Equal(got.Approved, want) {
+		t.Fatalf("approved %q, want %q", got.Approved, want)
+	}
+	// Where done reads signoff's approval, the same exit writes a second
+	// entry beside the first, and a second approval of a lane replaces its
+	// entry rather than adding one.
+	signoffApproval(true)
+	for _, who := range []string{"B", "C"} {
+		mustMove(t, s, env, tk.ID, Request{To: "signoff", Actor: who, Force: true})
+		mustMove(t, s, env, tk.ID, Request{To: "done", Actor: who, Force: true})
+	}
+	got, _ = s.Load(tk.ID)
+	want = []string{"script-approval by Jürgen Müller", "signoff by C"}
 	if !slices.Equal(got.Approved, want) {
 		t.Fatalf("approved %q, want %q", got.Approved, want)
 	}
