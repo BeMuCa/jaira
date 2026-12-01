@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: testing
+status: in-progress
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:46:57Z
+updated-at: 2026-12-01T00:47:01Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:34:14Z
@@ -26,8 +26,8 @@ outcome-what: "Handover note is marked human in inbox --json (written_by, note) 
 outcome-why: "critique findings: note was unmarked in JSON and lost in grouped rows"
 outcome-resolves: "critique findings 1 and 2"
 review-summary: none
-round: 11
-back-from: critique
+round: 12
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "folded single-use carriesText (internal/cli/inbox.go) into the existing entry loop of inboxRowsJSON (commit 62f5c2bb7); left: refsync messageEntries ErrNoRef check after ListInboxSenders (cheap guard against a ref vanishing between list and read); duplicated note-append in inbox.Line single/group cases (two 3-line uses, a helper would only forward); stale old-format inbox:<slug> seen keys are pre-existing state, not code"
