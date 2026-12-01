@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:37:23Z
+updated-at: 2026-12-01T01:37:25Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:37:15Z
@@ -52,6 +52,16 @@ review-verdict-gaps: |-
   note: limit: a clone's first fetch is a baseline, so a handover that lands before the receiver ever fetched shows on the ticket but not in the inbox (refsync.go Incoming, decision P4).
   note: limit: repeated entries after inbox.json or refs-seen are destroyed, accepted by berkc 01.12 under rule 19.
   note: limit: messages on refs/jaira/inbox/* are readable by everyone with the repository, decision 26.11, said in msg --help and the release note.
+review-check: |-
+  1. Build: cd <worktree> && go build -o /tmp/jaira ./cmd/jaira
+  2. Make a bare remote and two clones A (you) and B (a teammate with another git user.name); run '/tmp/jaira init' and 'share' in A, '/tmp/jaira fetch' in B once.
+  3. In A on a branch feat/x: '/tmp/jaira handover <id> <B name> --message "start with the tests"'. Expect: 'Handed <ID> to ... on feat/x at <sha>'.
+  4. In B: '/tmp/jaira inbox'. Expect one line '<ID>  assigned to you by <A> : <title> (note: start with the tests)'.
+  5. In B: '/tmp/jaira show <ID>'. Expect the assignee row '<A> -> <B>'.
+  6. seen by a person (DoD 20): in B run '/tmp/jaira' in a real terminal. Expect a line above the lanes '✉ 1 new for you: ...   i open' and '✉ new' on that card; press i, the list opens; press x, the row and the banner disappear.
+  7. In A: '/tmp/jaira msg <B name> hello'; in B '/tmp/jaira inbox' shows 'message from <A>: hello'; '/tmp/jaira inbox --json' marks it written_by: human.
+  8. In B: '/tmp/jaira take <ID>' after A took it back; A's next '/tmp/jaira inbox' shows 'taken over by <B>'.
+  9. After the fix: set handover-branch on a ticket to '--upload-pack=touch /tmp/PWNED' and run 'jaira pull <id>' in another clone; expect a refusal and no /tmp/PWNED.
 ---
 
 # Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht
