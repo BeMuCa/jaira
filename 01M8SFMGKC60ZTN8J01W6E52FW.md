@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:24:00Z
+updated-at: 2026-12-01T20:24:04Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -52,6 +52,7 @@ claimed-at: 2026-12-01T19:02:34Z
 - [ ] Go: core/move — verlässt ein Ticket eine requires-human-exit-Lane vorwärts, schreibt move den Eintrag '<lane> by <kanonischer Name des Akteurs>' (ersetzt älteren Eintrag derselben Lane); Rücksendung auf/vor eine freigegebene Lane streicht deren Eintrag
 - [ ] Go: Lane-Frontmatter 'requires-approval: <lane>' in core/lane/lane.go; gate.go verweigert Eintritt ohne passenden approved-Eintrag (Code approval_missing); move schreibt approved vor der Gate-Prüfung der Ziel-Lane
 - [ ] Go: approved in 'jaira show --json' und im --for-lane-Payload; Tests: angenommen -> Folge-Lane nimmt an (DoD 4), nicht angenommen -> verweigert, set verweigert, Rücksendung streicht
+- [ ] Cockpit: offene 'question' eines wartenden Tickets — nummerierte Optionen '1) ...' aus dem Fragetext als Buttons, sonst Ja/Nein; Wahl -> 'decision:' Note, question= leeren, an laufenden Worker-Pane (send-text wie Give back), sonst an die Cockpit-Session; Tests in tests/cockpit.test.ts
 
 ## Progress
 - **2026-12-01 19:02 · Sascha** — parent session: uds:/run/user/1000/cc-socks/99306.sock
