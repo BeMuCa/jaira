@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:03:38Z
+updated-at: 2026-12-01T15:03:41Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:02:46Z
@@ -351,3 +351,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 04:47 · Berk** — review: blocker: core/refsync/refsync.go messageEntries fails the whole Incoming on an inbox.Parse error. One line that does not parse on any refs/jaira/inbox/<me>/<sender> ref (any teammate with push access can add one, and nothing ever removes it) makes jaira fetch, jaira inbox and the TUI fetch fail for good, and new assignments stop being recorded (DoD 2/4). Reproduced on a local remote. Skip the bad line, or record one 'unreadable message from <sender>' entry, keep fetching, and add a core/refsync test. Ticket refs that do not parse are already skipped this way in Incoming. The other review-gaps lines are plain notes for the person (the fix-now round has already happened).
 - **2026-12-01 04:47 · Berk** — worker w-wqnrqn: review sent back with a blocker (one unparseable line on an inbox ref fails every fetch of that person). The fix touches the inbox line parser, so stop-after-fix is cleared: the next round is a full one. Fix: a line that does not parse becomes one 'unreadable message from <sender>' entry keyed by the line's hash, the fetch goes on.
 - **2026-12-01 15:02 · Berk** — critique (round after review blocker, delta 98d1eff0f..a67f6a716): review's blocker answered - inbox.Parse no longer errors, an unparseable line becomes Received{Unreadable} under its line hash; messageEntries records it once as 'unreadable message (not valid JSON)' and the fetch goes on; the old-commit parse special case folded into the same call. Right place: the reason (nothing removes a line from a ref) belongs to the parser. Only caller is refsync (people.Parse is a different func). Let stand, cosmetic: the unreadable entry's From is y.name(from) where from is the ref slug (ada-<hash8>), not a person name, so it shows the slug; it has no At (zero time in --json), same as a readable message without 'at'. 'null' as a line still parses as an empty readable message (pre-existing, not this delta). 141 changed lines and a parser touched, so optimize runs as its own pass. review-summary none.
+- **2026-12-01 15:03 · Berk** — optimize: nothing to clean in a67f6a716; go vet + go test ./core/inbox ./core/refsync green at HEAD. No commit.
