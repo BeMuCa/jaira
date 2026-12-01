@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:40:22Z
+updated-at: 2026-12-01T20:40:26Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -57,7 +57,7 @@ claimed-at: 2026-12-01T19:02:34Z
 - [x] Go: Lane-Frontmatter 'requires-approval: <lane>' in core/lane/lane.go; gate.go verweigert Eintritt ohne passenden approved-Eintrag (Code approval_missing); move schreibt approved vor der Gate-Prüfung der Ziel-Lane
 - [x] Go: approved in 'jaira show --json' und im --for-lane-Payload; Tests: angenommen -> Folge-Lane nimmt an (DoD 4), nicht angenommen -> verweigert, set verweigert, Rücksendung streicht
 - [x] Cockpit: offene 'question' eines wartenden Tickets — nummerierte Optionen '1) ...' aus dem Fragetext als Buttons, sonst Ja/Nein; Wahl -> 'decision:' Note, question= leeren, an laufenden Worker-Pane (send-text wie Give back), sonst an die Cockpit-Session; Tests in tests/cockpit.test.ts
-- [ ] Docs (Lane-Frontmatter requires-approval, Feld approved) + core/release/notes/6E52FW.md; Gates lokal: go test ./..., go vet, Cockpit-Tests
+- [x] Docs (Lane-Frontmatter requires-approval, Feld approved) + core/release/notes/6E52FW.md; Gates lokal: go test ./..., go vet, Cockpit-Tests
 
 ## Progress
 - **2026-12-01 19:02 · Sascha** — parent session: uds:/run/user/1000/cc-socks/99306.sock
