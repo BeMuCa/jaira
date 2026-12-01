@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T20:41:32Z
+updated-at: 2026-12-01T20:41:37Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -78,3 +78,4 @@ review-summary: |-
 - **2026-12-01 20:24 · Sascha** — plan-Begründung: (1) approved wird von 'jaira move' geschrieben, nicht vom Cockpit — so setzt jede Annahme (TUI, Cockpit, Terminal mit --force als Person) dasselbe Feld, und ein Agent kann es nicht mit 'jaira set' fälschen. (2) 'requires-approval: <lane>' an der Folge-Lane macht 'das Gate prüft das Feld' zur jaira-Regel statt zu einer Prompt-Prüfung, die kein Test erreicht; der Video-Board-Lane-Prompt muss seine SCRIPT.md-Prüfung entfernen und die Lane 'requires-approval: script-approval' tragen (Hinweis in Release-Note, das Board selbst ist nicht in diesem Repo). (3) Bekannte Grenze: ein Agent mit --force schreibt approved unter der git-Identität der Person — dieselbe Grenze wie die human-exit-Regel heute, nicht dieser Ticket. (4) DoD 2: die Note des Cockpit-Annehmen trägt den Autor im Note-Kopf; move schreibt zusätzlich nichts.
 - **2026-12-01 20:30 · Sascha** — progress: Go-Teil fertig (approved-Feld, recordApproval in move, requires-approval-Gate + Lane-Warnungen, set verweigert, show/--for-lane zeigen approved). Weiter: Cockpit-Teil (Frage-Optionen als Buttons), dann Docs+Release-Note. DoD 1 hängt noch an einem Cockpit-Test, dass Accept über jaira move --force läuft (tut es schon: register.tsx accepting).
 - **2026-12-01 20:40 · Sascha** — known limit: Teil-Freigaben erscheinen nur für Tickets mit gesetztem 'question'-Feld in einer Personen-Lane; eine Frage, die ein Worker nur per SendMessage an den Teamlead stellt, steht nicht auf der Karte. Ein Agent mit --force schreibt approved unter der git-Identität der Person (wie human-exit heute).
+- **2026-12-01 20:41 · Sascha** — critique: (1) approved nur schreiben, wenn eine installierte Lane requires-approval: <verlassene Lane> deklariert — sonst bekommt jeder signoff->done-Ticket eine Zeile, die niemand liest (Churn in jeder Ticket-Datei, Scope). (2) Quell-Lane-Check RequiresBlockedReason in recordApproval ist spekulativ, entfernen. Für optimize vorgemerkt, nicht critique: toWorker (register.tsx) wiederholt die send-text/sleep/blocked/enter-Folge aus givingBack.
