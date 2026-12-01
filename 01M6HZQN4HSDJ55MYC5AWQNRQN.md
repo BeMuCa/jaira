@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:13:57Z
+updated-at: 2026-12-01T01:15:11Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T01:08:51Z
+claimed-at: 2026-12-01T01:15:11Z
 question: ""
 outcome-what: "assignmentEntries always carries now.HandoverMessage; handover (commit or note changed) only decides whether an entry fires; test TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote added"
 outcome-why: "optimize send-back"
