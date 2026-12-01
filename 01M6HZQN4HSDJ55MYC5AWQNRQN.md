@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:28:40Z
+updated-at: 2026-12-01T04:28:43Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:28:14Z
 question: ""
-outcome-what: "inbox --all acks only the entries it loaded; AckAll removed from core/inbox; regression test added"
-outcome-why: "review fix-now"
-outcome-resolves: "review fix-now inbox --all"
+outcome-what: "release-note line 2 removed"
+outcome-why: "critique send-back: the line named no change a user could notice"
+outcome-resolves: "critique finding on core/release/notes/WQNRQN.md"
 review-summary: "core/release/notes/WQNRQN.md:2 (added in 7061d8f41) is not client-facing and is wrong: the whole inbox feature incl. --all is unreleased on this branch (file absent on master), so AckAll-vs-loaded-keys never reached a user; it only narrows a ms race inside one invocation; and \"--all clears only the entries it listed\" is false because --all lists nothing, it prints a count. Delete that line; line 1 already covers --all. Code delta (internal/cli/inbox.go ackLoaded via inbox.Ack, AckAll removed, tests) has no finding."
 round: 17
 back-from: critique
