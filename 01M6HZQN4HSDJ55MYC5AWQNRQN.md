@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: critique
+status: in-progress
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T00:17:26Z
+updated-at: 2026-12-01T00:17:29Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:17:19Z
@@ -28,8 +28,8 @@ outcome-resolves: "P14 and P15 of the plan; DoD 13 and 21 ticked with tests; DoD
 review-summary: |-
   internal/cli/inbox.go:185-198: the handover note (person-written text, release note tells senders to write "what they must do first") goes out in tickets[].text of an assigned row without the written_by=human / messageNote marker that DoD 15 requires for human text; an agent reading inbox --json gets an unmarked instruction-shaped string. Mark it: set written_by and note on any row whose entries carry Text (not only kind message), and only emit "text" in the ticket map when non-empty; add the assertion to TestHandoverGivesTheReceiverTheBranchAndTheCommit or a sibling.
   internal/cli/inbox.go:163-167 + core/inbox/rows.go:89-90: a grouped row (several handovers of one milestone/epic in one fetch) prints only the group line and handle+title per ticket, so a handover --message vanishes from text output and the TUI i-list; append the same "(note: ...)" per entry in the group listing (one helper beside inbox.Line, used by both).
-round: 10
-back-from: testing
+round: 11
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "added TestNoteSeenOnAnAckOnlyInboxKeepsSeenNil (gap named by critique); nothing removed: delta has no duplication or orphans, inbox.Exists guard in refsync noteSeen kept (stops a pull creating inbox.json)"
