@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-01T19:03:35Z
+updated-at: 2026-12-01T20:21:50Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -52,3 +52,4 @@ claimed-at: 2026-12-01T19:02:34Z
 - **2026-12-01 19:03 · Sascha** — decision (worker, settled): Teil-Freigaben (DoD 3) — die Karte zeigt die nummerierten Optionen aus 'question'/explain-Note wie heute schon für explain-Optionen (board.ts explanationOf); die Wahl wird als 'decision: <Person>: <Option>' Note geschrieben und, wenn eine Worker-Session für den Ticket läuft, per Cockpit an sie geschickt; ein neu gestarteter Worker liest sie aus den Notes. Kein neuer Kanal.
 - **2026-12-01 19:03 · Sascha** — question (offen, braucht Person): Woher weiß Annehmen, welches Gate-Feld es setzt? 1) (Empfohlen) Gate liest den Ticket, nicht eine Datei: Annehmen schreibt ein Ticket-Feld 'approved: <lane> by <Person>' (+ decision-Note); die Folge-Lane des Video-Boards prüft dieses Feld statt SCRIPT.md approved.de. Kleinste Änderung, jaira schreibt keine fremden Dateien; Nachteil: Video-Board-Lane-Prompt muss umgestellt werden, SCRIPT.md-Feld entfällt. 2) Lane-Frontmatter 'accept-sets: SCRIPT.md approved.de=true': Cockpit setzt den YAML-Pfad in der Datei im Worktree und committet. Generisch, aber jaira parst/editiert beliebige Dateien + commit. 3) Lane-Frontmatter 'on-accept: <shell>': Board-eigenes Kommando läuft beim Klick als die Person. Am flexibelsten, aber ein Klick führt committed Shell aus.
 - **2026-12-01 19:03 · Sascha** — waiting: Antwort auf Gate-Feld-Frage (parent uds:/run/user/1000/cc-socks/99306.sock) since 20:03
+- **2026-12-01 20:21 · Sascha** — decision (Alex 2026-12-01): Annehmen schreibt ein Ticket-Feld 'approved: <lane> by <Person>' plus decision-Note; das Gate der Folge-Lane liest dieses Ticket-Feld, nicht eine Datei im Worktree. jaira editiert keine fremden Dateien. Kleinste Änderung; der Lane-Prompt des Video-Boards wird umgestellt.
