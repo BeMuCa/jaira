@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:32:58Z
+updated-at: 2026-12-01T04:33:01Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:32:58Z
@@ -25,7 +25,7 @@ question: ""
 outcome-what: "release-note line 2 removed"
 outcome-why: "critique send-back: the line named no change a user could notice"
 outcome-resolves: "critique finding on core/release/notes/WQNRQN.md"
-review-summary: "core/release/notes/WQNRQN.md:2 (added in 7061d8f41) is not client-facing and is wrong: the whole inbox feature incl. --all is unreleased on this branch (file absent on master), so AckAll-vs-loaded-keys never reached a user; it only narrows a ms race inside one invocation; and \"--all clears only the entries it listed\" is false because --all lists nothing, it prints a count. Delete that line; line 1 already covers --all. Code delta (internal/cli/inbox.go ackLoaded via inbox.Ack, AckAll removed, tests) has no finding."
+review-summary: "none"
 round: 17
 back-from: critique
 back-by: lane
