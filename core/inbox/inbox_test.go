@@ -87,16 +87,16 @@ func TestAckTicketAcksOnlyThatTicket(t *testing.T) {
 	}
 }
 
-func TestAckAllEmptiesTheInbox(t *testing.T) {
+func TestAckOfAllKeysEmptiesTheInbox(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
 		t.Fatal(err)
 	}
-	if err := AckAll(dir); err != nil {
+	if err := Ack(dir, "a", "b"); err != nil {
 		t.Fatal(err)
 	}
 	if got := keysOf(t, dir); len(got) != 0 {
-		t.Errorf("keys %v after AckAll, want none", got)
+		t.Errorf("keys %v after acking every key, want none", got)
 	}
 }
 

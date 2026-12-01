@@ -200,13 +200,6 @@ func AckTicketAssignments(dir, id string) error {
 	})
 }
 
-// AckAll acks every entry.
-func AckAll(dir string) error {
-	return update(dir, func(st *State, now time.Time) {
-		ackWhere(st, now, func(Entry) bool { return true })
-	})
-}
-
 // ackWhere moves the entries that match into the acked map.
 func ackWhere(st *State, now time.Time, match func(Entry) bool) {
 	kept := []Entry{}

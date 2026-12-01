@@ -3,6 +3,9 @@ package cli
 import (
 	"encoding/json"
 	"testing"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/inbox"
 )
 
 func TestInboxAllAcksEverythingAndRefusesAck(t *testing.T) {
@@ -37,5 +40,31 @@ func TestInboxAllAcksEverythingAndRefusesAck(t *testing.T) {
 
 	if out, err := runCLI(t, grace, "inbox", "--all", "--ack", "anything"); err == nil || exitCode(err) != ExitUsage {
 		t.Errorf("inbox --all --ack: err %v, want exit %d\n%s", err, ExitUsage, out)
+	}
+}
+
+// An entry another worktree's fetch records between the load and the ack was
+// never shown, so --all must leave it waiting.
+func TestInboxAllLeavesAnEntryRecordedAfterItLoaded(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := inbox.Record(dir, inbox.Entry{Key: "loaded", Kind: inbox.Assigned, ID: "AAAAAA", From: "alex", At: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := inbox.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := inbox.Record(dir, inbox.Entry{Key: "late", Kind: inbox.Assigned, ID: "BBBBBB", From: "alex", At: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ackLoaded(dir, st); err != nil {
+		t.Fatal(err)
+	}
+	after, err := inbox.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Entries) != 1 || after.Entries[0].Key != "late" {
+		t.Errorf("entries after acking the loaded inbox %v, want only late", after.Entries)
 	}
 }

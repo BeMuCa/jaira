@@ -60,7 +60,7 @@ Message text is shown with control characters and escape sequences removed. In
 				if err != nil {
 					return err
 				}
-				if err := inbox.AckAll(dir); err != nil {
+				if err := ackLoaded(dir, st); err != nil {
 					return err
 				}
 				return ackedReport(w, len(st.Entries))
@@ -108,6 +108,16 @@ func inboxGroups(s *ticket.Store) func(id string) string {
 		epics = all
 	}
 	return inbox.Groups(ms, epics)
+}
+
+// ackLoaded acks exactly the entries st was loaded with. An entry another
+// worktree's fetch records after the load is not in st and stays waiting.
+func ackLoaded(dir string, st *inbox.State) error {
+	keys := make([]string, 0, len(st.Entries))
+	for _, e := range st.Entries {
+		keys = append(keys, e.Key)
+	}
+	return inbox.Ack(dir, keys...)
 }
 
 // ackInbox acknowledges what arg names: a row's key takes the whole row, a
