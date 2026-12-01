@@ -17,10 +17,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:27:01Z
+updated-at: 2026-12-01T04:28:14Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T04:17:48Z
+claimed-at: 2026-12-01T04:28:14Z
 question: ""
 outcome-what: "inbox --all acks only the entries it loaded; AckAll removed from core/inbox; regression test added"
 outcome-why: "review fix-now"
