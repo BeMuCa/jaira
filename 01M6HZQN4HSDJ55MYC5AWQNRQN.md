@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:15:47Z
+updated-at: 2026-12-01T01:16:52Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:15:47Z
@@ -30,7 +30,7 @@ round: 14
 back-from: optimize
 back-by: lane
 back-count: 1
-review-gaps: "folded single-use carriesText (internal/cli/inbox.go) into the existing entry loop of inboxRowsJSON (commit 62f5c2bb7); left: refsync messageEntries ErrNoRef check after ListInboxSenders (cheap guard against a ref vanishing between list and read); duplicated note-append in inbox.Line single/group cases (two 3-line uses, a helper would only forward); stale old-format inbox:<slug> seen keys are pre-existing state, not code"
+review-gaps: "fixed broken comment at core/refsync/refsync.go:1195 (stray 'Only'); folded Mutate's second assignee read after fn into one (core/ticket/store.go, removing the handover note never changes the assignee, so behaviour-neutral); delta c96f89213 has no duplication, dead code or cost issue - the dropped 'if handover' branch is covered by the write dropping the note on plain assignment"
 hunt-verdict: "fail: bughunt done at 62f5c2bb7 - 2 change blockers (core/refsync/refsync.go:1196 and :1198, both reproduced by testing), 1 change edge (core/inbox/inbox.go:257 Cf characters)"
 test-verdict: "fail: handover --message second note at the same commit never reaches the receiver (exit 0) and a plain assignee set shows the old handover note as the person's words; gate green (go test RC=0 over the 7 touched packages), DoD 1-19 and 21 proof tests exist and pass, msg and handover normal/failure/parallel cases checked on a scratch board; DoD 20 seen by a person left open"
 ---
