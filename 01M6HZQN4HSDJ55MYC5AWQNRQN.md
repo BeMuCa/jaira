@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T04:47:04Z
+updated-at: 2026-12-01T04:47:30Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T04:45:51Z
@@ -58,7 +58,7 @@ review-check: |-
   9. Press i: both rows are listed. Enter on the ticket row opens its detail with ada -> grace. Press esc, then i: only the message row is left. Press x on it: the list empties and the banner and card mark go away.
   10. In b: /tmp/jaira pull <id>. Expect: feat/x is checked out in /tmp/wq/b-<id>.
   11. The blocker: in a, run git fetch origin 'refs/jaira/*:refs/jaira/*'. Append the line not json to the messages file of refs/jaira/inbox/grace-*/ada-* (git show, hash-object, mktree, commit-tree), then push that commit to the same ref. In b: /tmp/jaira fetch. Today it exits 1 with 'inbox: message line 2: ...'. After the fix it must exit 0, and a ticket assigned to grace afterwards must still show in /tmp/jaira inbox.
-stop-after-fix: "true"
+stop-after-fix: ""
 ---
 
 # Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht
