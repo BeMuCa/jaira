@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:15:11Z
+updated-at: 2026-12-01T01:15:14Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T01:15:11Z
@@ -25,7 +25,7 @@ question: ""
 outcome-what: "assignmentEntries always carries now.HandoverMessage; handover (commit or note changed) only decides whether an entry fires; test TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote added"
 outcome-why: "optimize send-back"
 outcome-resolves: "optimize finding of 01:08"
-review-summary: "Delta 4a6dcae93..407e0eb1e addresses the 00:55 critique: core/ticket/store.go:1606 drops handover-message in Mutate on an assignee change that wrote no note, core/refsync/refsync.go:1896 drops it on a take, and the skipped-fetch case is covered by core/refsync TestAnAssignmentAfterAHandoverDoesNotCarryItsNoteWhenNoFetchCameBetween. No send-back. Minor, for optimize/review: core/refsync/refsync.go:1985 and :2069 (release/reject) clear the assignee outside Mutate and leave handover-message on an unassigned ticket (accepted in the 01:01 note, because the next assignment strips it), so jaira show may still print the old note on an unassigned ticket; to fix, call d.Remove(FieldHandoverMessage) next to those two SetScalar(FieldAssignee, \"\") lines. Doc.set (core/ticket/frontmatter.go:44) is marked by every setter but read for one key only; that stays, because comparing values would drop a repeated note (TestMutateKeepsHandoverNoteWhenTheSameMutationSetsBoth)."
+review-summary: "critique (delta 407e0eb1e..c96f89213): dropping the 'if handover' guard in refsync assignmentEntries is the right shape; Store.Mutate/take now strip a stale note at the write, so the entry can carry now.HandoverMessage directly, and the new test TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote covers optimize's probe. go test ./core/refsync ok. No blocker. Cosmetic for optimize: comment at core/refsync/refsync.go:1195 ends in a dangling 'Only' before 'The note is...' (the edit replaced the second half of a sentence). Accepted limit (unchanged): a writer that bypasses Mutate (hand edit, older binary) could still carry an old note into the entry."
 round: 14
 back-from: optimize
 back-by: lane
