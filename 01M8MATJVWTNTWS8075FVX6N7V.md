@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T16:24:18Z
+updated-at: 2026-12-01T16:24:20Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T16:14:02Z
@@ -56,7 +56,7 @@ back-count: 1
 - [-] Notification zeigt vorerst nur Ticket-Zuweisungen
   proof: superseded by DoD 9: berkc 01.12 chose the V1 notification types (note 30.11 23:12), not ticket assignments only
 - [x] Chat zeigt Nachrichten je Teamkollege aus jaira msg
-  proof: core/inbox TestChatMergesBothDirectionsOldestFirst, TestPartnersAreListedFromEitherDirection; internal/tui TestTheChatTabIsReadOnlyAndSaysHowToAnswer
+  proof: core/inbox TestChatMergesBothDirectionsOldestFirst, TestPartnersAreListedFromEitherDirection; internal/tui TestTheChatTabIsReadOnlyAndSaysHowToAnswer, TestTheChatShowsTheNewestMessage
 - [x] core/release/notes/<handle>.md hat eine Zeile fuer die sichtbare Aenderung
   proof: core/release/notes/VX6N7V.md
 - [x] Notification zeigt die V1-Typen aus der Note vom 01.12 (1,2,3,4,5,6,8,10+PR abgelehnt,17,18,20), jeder mit eigenem Test, nicht nur Ticket-Zuweisungen
