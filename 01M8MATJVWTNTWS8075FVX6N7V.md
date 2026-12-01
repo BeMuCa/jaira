@@ -1,7 +1,7 @@
 ---
 id: 01M8MATJVWTNTWS8075FVX6N7V
 title: "Comms-Block oben rechts: Benachrichtigungen und Chat"
-status: critique
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-01T16:13:18Z
+updated-at: 2026-12-01T16:13:25Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:39:33Z
@@ -33,6 +33,10 @@ outcome-what: "Comms block in the board head (✉ n, accent when unseen); B open
 outcome-why: "what waits for you and your team's messages sit in one place; the old banner and i list showed only recorded assignments and no chat"
 outcome-resolves: the banner and the i key; the Comms block and B; the Notification kinds (one test per V1 kind); Chat both directions; enter and x ack only the entry
 review-summary: "1) core/inbox/rows.go Line (used by jaira inbox text) knows only assigned/taken: reproduced, a question prints \"4T1WDJ  assigned to you by berk: Fix the thing (note: which way?)\", gave_back prints \"assigned to you by alice\", new_milestone prints an empty handle \"  assigned to you by alice: q4\", pr_merged prints \"4T1WDJ  assigned to you by : \" -- use inbox.Label(r.Kind) as the verb, drop the handle when ID is empty, bundle by group in Rows only for Assigned/Taken, and set Title in core/refsync/prpoll.go entry() from the ticket. 2) inbox.DeriveBoard gets one board's tickets (internal/cli/inbox.go waiting: onBoard(all,\"\"); internal/tui/inbox.go loadInbox: m.tickets) but every milestone, and Derive counts a member it does not see as filed: reproduced, milestone docsrel whose only ticket sits in human on board docs shows milestone_done on the default board, and the question on that docs ticket of mine is missing from jaira inbox -- derive over all tickets (all / m.allTickets) with the terminal lane of each ticket's own board, and count a member as finished only when it is terminal or filed, not when it is merely absent. 3) internal/tui/view.go:1061 renders m.commsBlock() twice in the header (\"✉ n   ✉ n\"), and the pre-process narrow-terminal edge (block shrinks to ✉N) is not there -- render it once, and the short form when gap < 1. 4) internal/tui/inbox.go renderNotifications/renderChat draw every row and the modal clipHeight cuts the bottom: with more entries than the modal height the cursor walks off screen and the key hints are eaten, and Chat (oldest first) hides the newest messages -- window the list around commsIdx (fitWindow in view.go with cost 1 per row) and show the tail of the conversation."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Comms-Block oben rechts: Benachrichtigungen und Chat
