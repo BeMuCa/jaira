@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T01:02:02Z
+updated-at: 2026-12-01T01:06:49Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T00:55:10Z
@@ -25,7 +25,7 @@ question: ""
 outcome-what: "assignee change via Store.Mutate or the take path drops the old handover-message unless the same write sets it; Doc records written keys (Doc.Written) so a re-handover with the same note text keeps it"
 outcome-why: "critique send-back"
 outcome-resolves: "critique finding of 00:55"
-review-summary: "core/refsync/refsync.go:1197 fixes testing blocker B only when the receiver fetched between the handover and the reassignment: the old note is read at prevSHA (the last state this clone saw), so handover to carol with --message then jaira set assignee=grace, with grace not fetching in between, still records assigned by ada (note: FOR CAROL) - reproduced with a scratch test via go test -overlay (twoSides; handOver to carol; assign grace; one Incoming). Fix at the write instead: in core/ticket/store.go:1608 (Store.Mutate, where assigned-by is stamped on an assignee change) remove handover-message when the assignee changed and fn left the note untouched (handover sets both in one Mutate, so it keeps its note), and do the same in the take path core/refsync/refsync.go:1893; the refsync handover gate can then show now.HandoverMessage whenever the note changed. Add the skipped-fetch case to core/refsync/inbox_test.go next to TestAPlainAssignmentDoesNotCarryAnOldHandoverNote. Blocker A (second note at same commit) and the Cf edge in core/inbox/inbox.go Clean are addressed and stand."
+review-summary: "Delta 4a6dcae93..407e0eb1e addresses the 00:55 critique: core/ticket/store.go:1606 drops handover-message in Mutate on an assignee change that wrote no note, core/refsync/refsync.go:1896 drops it on a take, and the skipped-fetch case is covered by core/refsync TestAnAssignmentAfterAHandoverDoesNotCarryItsNoteWhenNoFetchCameBetween. No send-back. Minor, for optimize/review: core/refsync/refsync.go:1985 and :2069 (release/reject) clear the assignee outside Mutate and leave handover-message on an unassigned ticket (accepted in the 01:01 note, because the next assignment strips it), so jaira show may still print the old note on an unassigned ticket; to fix, call d.Remove(FieldHandoverMessage) next to those two SetScalar(FieldAssignee, \"\") lines. Doc.set (core/ticket/frontmatter.go:44) is marked by every setter but read for one key only; that stays, because comparing values would drop a repeated note (TestMutateKeepsHandoverNoteWhenTheSameMutationSetsBoth)."
 round: 13
 back-from: critique
 back-by: lane
