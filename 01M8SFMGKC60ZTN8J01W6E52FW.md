@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:33:57Z
+updated-at: 2026-12-02T16:35:05Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -42,12 +42,7 @@ round: 6
 back-from: done
 back-by: person
 back-count: 1
-review-gaps: |-
-  note: edge: register.tsx accepting() - bei einer Kette läuft heldInSignoff jetzt vor den Gate-Dry-Runs; auf einem Board mit pr-when signoff und requires-approval auf signoff kann es die pr-Lane für einen Ticket starten, den ein offener DoD-Punkt danach verweigert (der Kommentar 'After the gates, never before' gilt dort nicht mehr); Fix: Dry-Run der ganzen Kette vor heldInSignoff oder heldInSignoff nur ohne Seiteneffekt prüfen
-  note: edge: register.tsx accepting() movedBefore-Zweig - partly schreibt 'stopped before <to>: … was already in <to>', obwohl der Ticket in <to> steht; Note-Text sollte 'already in' statt 'stopped before' sagen
-  note: limit: acceptVia folgt der Lane-Reihenfolge, nicht next_lane; eine abgewählte requires-option-Lane in der Kette stoppt den Klick dort - sicher, critique Runde 3
-  note: limit: ein Agent mit --force aus einer Freigabe-Lane schreibt approved unter der git-Identität, unter der er läuft - wie die human-exit-Regel heute
-  note: limit: ein handgeschriebenes skalares 'approved: x by Y' (keine Liste) zählt als keine Freigabe; das Format schreibt eine Liste
+review-gaps: "folded the three dry-run+otherRefusal blocks in accepting() into one refusalTo helper (register.tsx); nothing dead, otherRefusal's also parameter has one caller by design (needs_approval in the chain's pre-check)"
 test-verdict: "pass (stop-after-fix round): claude plugin test 597/597 incl. new 'a final move that fails after the approval lanes still says where the ticket got to'; only register.tsx/tests changed since the race suite RC=0 at b5752e3e7"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
 review-verdict: "accept: fix-now aus Runde 1 geschlossen (partly() an allen drei Ausgängen, Test grün); DoD 1-6 und 8 durch Code und Tests belegt; claude plugin test 597/597, go test core/move core/merge core/gate core/ticket grün; DoD 7 bleibt für die Person; zwei kleine edges ohne blocker"
