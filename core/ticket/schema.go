@@ -193,6 +193,15 @@ const (
 	// ticket wearing it.
 	FieldTags = "tags"
 
+	// FieldApproved lists the approvals a person gave this ticket, one entry
+	// per lane in the form "<lane> by <person>" (see ApprovalEntry). It is
+	// written by 'jaira move' alone, when a ticket leaves a lane only a person
+	// may leave, and read by the gate of a lane that declares
+	// requires-approval. Not settable by 'jaira set': an approval an agent
+	// could type would be no approval. A send-back to the approved lane, or
+	// before it, takes its entry off again.
+	FieldApproved = "approved"
+
 	// The rejection is flat keys for the same reason the outcome is: one
 	// field, one line, one key for the merge driver. They are written once,
 	// by 'jaira reject', just before the ticket is archived, and are what
@@ -343,6 +352,9 @@ type Ticket struct {
 	// and a reader that silently rewrote it would hide the fact rather than fix
 	// it.
 	Tags []string
+
+	// Approved holds the FieldApproved entries, "<lane> by <person>".
+	Approved []string
 
 	// Follows is the ticket whose review produced this one.
 	Follows string
@@ -705,6 +717,7 @@ func (t *Ticket) Clone() *Ticket {
 	c.BlockedBy = slices.Clone(t.BlockedBy)
 	c.Commits = slices.Clone(t.Commits)
 	c.Tags = slices.Clone(t.Tags)
+	c.Approved = slices.Clone(t.Approved)
 	c.Related = slices.Clone(t.Related)
 	c.DoDItems = slices.Clone(t.DoDItems)
 	c.PlanItems = slices.Clone(t.PlanItems)
@@ -807,6 +820,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.ClaimedBy = str(FieldClaimedBy)
 	t.BlockedBy = list(FieldBlockedBy)
 	t.Tags = list(FieldTags)
+	t.Approved = list(FieldApproved)
 	t.Related = list(FieldRelated)
 	t.Commits = list(FieldCommits)
 	t.Outcome = Outcome{
