@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:33:49Z
+updated-at: 2026-12-02T16:33:53Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -161,3 +161,4 @@ stop-after-fix: "true"
 - **2026-12-02 15:00 · Sascha** — parent session: uds:/run/user/1000/cc-socks/971526.sock
 - **2026-12-02 16:30 · Sascha** — parent session: uds:/run/user/1000/cc-socks/8054.sock
 - **2026-12-02 16:33 · Sascha** — give-back fix: accepting() prüft bei einer Kette alle Lanes (via + Ziel) per Dry-Run ab der aktuellen Lane, needs_approval ignoriert (schreibt die Kette selbst), erst danach heldInSignoff - so startet ein offener DoD-Punkt keinen PR mehr. partly() nimmt den End-Text: movedBefore sagt '<id> was already in <to>' statt 'stopped before'. Tests: 'a chained Accept an open definition-of-done item refuses at the end moves nothing at all', '... another session finished first says the ticket was already there'. Cockpit 599 pass, go test ./... grün.
+- **2026-12-02 16:33 · Sascha** — critique Runde 5 (Delta 9084652de..7c46a7798): nichts. Doppelte Dry-Runs der via-Lanes bewusst: der Vorlauf prüft ab der Ausgangslane ohne needs_approval, der Schritt nach jeder Freigabe-move mit ihr - ohne den zweiten liefe das --force ungeprüft. Dry-Run draft-approval->voice als Sprung: needs_human ist gefiltert, sonst liegen nur Freigabe-Lanes dazwischen.
