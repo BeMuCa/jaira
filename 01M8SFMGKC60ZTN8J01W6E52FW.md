@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:46:25Z
+updated-at: 2026-12-02T16:46:57Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -174,3 +174,4 @@ stop-after-fix: "true"
 - **2026-12-02 16:42 · Sascha** — critique+optimize Runde 6 (ein Pass, Delta nur tests/board.test.ts): nichts; review-gaps unverändert.
 - **2026-12-02 16:43 · Sascha** — waiting: review Runde 3 (frischer Agent, Herdr-Tab) since 17:43
 - **2026-12-02 16:46 · Sascha** — review: done at f5bc29504
+- **2026-12-02 16:46 · Sascha** — report: give-back fix: Kette prüft alle Gates vor heldInSignoff (kein PR bei offenem DoD), partly-Text 'already in'; refusalTo-Helfer; bughunt-Blocker Runde 4 durch stillIn widerlegt (Test) | signoff, context 135k of 1000k, cache warm 60 min | offen: DoD 7 seen-by-a-person bestätigen (review-check 3-6), Branch feat/6e52fw gepusht, PR Alex' Sache
