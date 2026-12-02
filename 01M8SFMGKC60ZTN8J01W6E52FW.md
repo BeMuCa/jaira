@@ -29,11 +29,11 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T15:00:20Z
+updated-at: 2026-12-02T15:00:39Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: DESKTOP-RFTCH11-60229
-claimed-at: 2026-12-01T19:02:34Z
+claimed-by: DESKTOP-RFTCH11-977636
+claimed-at: 2026-12-02T15:00:39Z
 outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move beim Verlassen einer requires-human-exit-Lane geschrieben; Lane-Key requires-approval lässt nur freigegebene Tickets ein; Cockpit-Karte bietet Optionen einer offenen Frage als Buttons und tippt die Antwort in den Worker-Tab"
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
