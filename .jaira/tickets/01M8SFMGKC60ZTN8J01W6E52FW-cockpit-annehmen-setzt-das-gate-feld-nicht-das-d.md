@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: testing
+status: review
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:35:10Z
+updated-at: 2026-12-02T16:43:19Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -38,13 +38,13 @@ outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
 review-summary: "none"
-round: 6
-back-from: done
-back-by: person
+round: 7
+back-from: testing
+back-by: lane
 back-count: 1
 review-gaps: "folded the three dry-run+otherRefusal blocks in accepting() into one refusalTo helper (register.tsx); nothing dead, otherRefusal's also parameter has one caller by design (needs_approval in the chain's pre-check)"
-test-verdict: "pass (stop-after-fix round): claude plugin test 597/597 incl. new 'a final move that fails after the approval lanes still says where the ticket got to'; only register.tsx/tests changed since the race suite RC=0 at b5752e3e7"
-hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
+test-verdict: "pass: round 7 lean - cockpit 'claude plugin test .' 599 pass 0 fail after the test change; go test -race ./... RC=0 at 98ac01575 (no Go change since); round-4 hunt finding refuted by stillIn, proven by test 'an Accept on a row the ticket has left moves nothing back'"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 7"
 review-verdict: "accept: fix-now aus Runde 1 geschlossen (partly() an allen drei Ausgängen, Test grün); DoD 1-6 und 8 durch Code und Tests belegt; claude plugin test 597/597, go test core/move core/merge core/gate core/ticket grün; DoD 7 bleibt für die Person; zwei kleine edges ohne blocker"
 review-round: 5
 review-verdict-gaps: |-
@@ -157,3 +157,10 @@ stop-after-fix: "true"
 - **2026-12-02 16:30 · Sascha** — parent session: uds:/run/user/1000/cc-socks/8054.sock
 - **2026-12-02 16:33 · Sascha** — give-back fix: accepting() prüft bei einer Kette alle Lanes (via + Ziel) per Dry-Run ab der aktuellen Lane, needs_approval ignoriert (schreibt die Kette selbst), erst danach heldInSignoff - so startet ein offener DoD-Punkt keinen PR mehr. partly() nimmt den End-Text: movedBefore sagt '<id> was already in <to>' statt 'stopped before'. Tests: 'a chained Accept an open definition-of-done item refuses at the end moves nothing at all', '... another session finished first says the ticket was already there'. Cockpit 599 pass, go test ./... grün.
 - **2026-12-02 16:33 · Sascha** — critique Runde 5 (Delta 9084652de..7c46a7798): nichts. Doppelte Dry-Runs der via-Lanes bewusst: der Vorlauf prüft ab der Ausgangslane ohne needs_approval, der Schritt nach jeder Freigabe-move mit ihr - ohne den zweiten liefe das --force ungeprüft. Dry-Run draft-approval->voice als Sprung: needs_human ist gefiltert, sonst liegen nur Freigabe-Lanes dazwischen.
+- **2026-12-02 16:35 · Sascha** — waiting: bughunt Runde 4 (Hintergrund-Agent) since 17:35
+- **2026-12-02 16:37 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:756-761 - class: accepting() moves with 'jaira move --to <lane> --force' from the lane the snapshot showed (w.lane) and never checks the ticket is still there, so a press on a stale row walks a ticket that already moved on back into an earlier approval lane; the pre-flight (:749-753) and the per-step dry runs pass it, because a move back raises no needs_human; same pattern, older lines (f43fc94d2), in the final move :768 when the ticket is already past <to>; example: video board draft-approval -> voice-approval -> voice, another session/TUI accepts the ticket into voice (or a worker has it in a later lane), then this cockpit's Accept runs: it moves voice -> voice-approval (drops the voice-approval approval, records 'back from voice (person), 1 in a row'), then voice-approval -> voice, writes its own approval and reports a full accept; movedBefore (:769) never fires, so the 'already in voice' path the 7c46a7798 test covers cannot happen on the real binary (the test's mock answers 'already in' on the final move only); ran: branch binary on a scratch board with these three lanes, ticket in voice: dry-run --to voice-approval exit 0, dry-run --to voice exit 0, --force voice-approval then --force voice both exit 0, show lists 'back from voice (person)'; fix idea: compare jaira show <id> status with w.lane before the first move and treat a mismatch as moved-first
+- **2026-12-02 16:37 · Sascha** — hunt report: 1 finding, 1 change (blocker), noted on 6E52FW | read as a diff since 9084652de: core/mod/builtin/jaira-cockpit/hooks/register.tsx (accepting() whole), board.ts (otherRefusal), texts.ts, tests/board.test.ts; core/gate/gate.go CheckAdvance and core/move/move.go recordApproval read for the gate behaviour; no file new to the change | not checked: the cockpit itself live (reproduced through the jaira CLI the press runs); the pre-flight's blanket needs_approval filter lets through an approval the chain will not write, judged unreachable on the lane sets seen
+- **2026-12-02 16:37 · Sascha** — bughunt: done at 98ac01575 - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt since 9084652de; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/lane/lane.go core/lane/lane_test.go core/merge/approved_test.go core/merge/merge.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/approved_test.go core/move/move.go core/release/notes/6E52FW.md core/shipped/shipped.sha256 core/ticket/approved.go core/ticket/schema.go internal/cli/approved_test.go internal/cli/flow.go internal/cli/tickets.go
+- **2026-12-02 16:42 · Sascha** — bughunt Runde 4 (stale row, register.tsx:756) im Cockpit nicht erreichbar: jeder Accept-Weg läuft vorher über stillIn (register.tsx:1461 Antwort-Pane, :1785 acceptWith/Verdict-Pane, M5JSE9), das bei status != w.lane 'no longer in … but in …' meldet und nichts schreibt. Der Hunter hat nur die CLI-Aufrufe nachgestellt. Kein Code-Fix; Test 'an Accept on a row the ticket has left moves nothing back' belegt es (ersetzt den movedFirst-Test aus 7c46a7798, dessen Pfad nach stillIn nur bei einem Rennen bleibt). Rest-Fenster zwischen stillIn und dem ersten move ist dasselbe wie für jeden Cockpit-Move.
+- **2026-12-02 16:42 · Sascha** — stop-after-fix=true gesetzt: Runde 5 ändert nur einen Test, kein Lock/Parser.
+- **2026-12-02 16:42 · Sascha** — critique+optimize Runde 6 (ein Pass, Delta nur tests/board.test.ts): nichts; review-gaps unverändert.

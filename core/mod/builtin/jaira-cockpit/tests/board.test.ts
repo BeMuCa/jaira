@@ -3548,18 +3548,18 @@ describe('give back, the edges', () => {
     expect(ran(w, 'jaira', 'note', 'MG677R')).toEqual([])
   })
 
-  test('a chained Accept another session finished first says the ticket was already there', async ($, on) => {
+  test('an Accept on a row the ticket has left moves nothing back: it says where the ticket is', async ($, on) => {
     const w = world(on)
     w.tickets = []
     w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
-    w.shows.MG677R = { status: 'draft-approval', board: 'video' }
-    w.movedFirst = true
+    w.shows.MG677R = { status: 'voice', board: 'video' }
     await startSession($)
     await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
     await w.clock.settle()
-    const note = ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]
-    expect(note).toContain('MG677R was already in voice')
-    expect(note).not.toContain('stopped before')
+    expect(ran(w, 'jaira', 'move', 'MG677R')).toEqual([])
+    expect(ran(w, 'jaira', 'note', 'MG677R')).toEqual([])
+    const pane = await $.ui.mount(MESSAGE('Accept MG677R failed'))
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text).join('\n')).toContain('MG677R is no longer in draft-approval but in voice')
   })
 
   test('Give back on a video board moves the ticket into its build lane and says so', async ($, on) => {
