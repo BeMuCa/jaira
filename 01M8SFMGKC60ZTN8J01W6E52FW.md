@@ -32,7 +32,7 @@ commits:
   - 98ac01575d6a7aeef16d2120e1abdb2ecb6ffaa3
   - f5bc29504f0e5bbbf494471e3f00163948e78f1d
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T18:24:13Z
+updated-at: 2026-12-02T18:24:26Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -185,3 +185,4 @@ stop-after-fix: "true"
 - note: limit: a hand-written scalar 'approved: x by Y' (not a list) counts as no approval; jaira only writes the list form
 - note: limit: between stillIn and the first forced move of a chain another session can move the ticket; same window as every cockpit move
 - note: limit: cockpit tests (bun) not run in this review - bun is not installed here; go test of move/gate/merge/lane/ticket/internal/cli and go vet are green at f5bc29504
+- **2026-12-02 18:24 · Sascha** — cockpit: accepted by the person, signoff -> done
