@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:46:13Z
+updated-at: 2026-12-02T16:46:17Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -173,3 +173,4 @@ stop-after-fix: "true"
 - **2026-12-02 16:42 · Sascha** — stop-after-fix=true gesetzt: Runde 5 ändert nur einen Test, kein Lock/Parser.
 - **2026-12-02 16:42 · Sascha** — critique+optimize Runde 6 (ein Pass, Delta nur tests/board.test.ts): nichts; review-gaps unverändert.
 - **2026-12-02 16:43 · Sascha** — waiting: review Runde 3 (frischer Agent, Herdr-Tab) since 17:43
+- **2026-12-02 16:46 · Sascha** — review: done at f5bc29504
