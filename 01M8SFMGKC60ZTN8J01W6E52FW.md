@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:43:06Z
+updated-at: 2026-12-02T16:43:10Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -44,7 +44,7 @@ back-by: lane
 back-count: 1
 review-gaps: "folded the three dry-run+otherRefusal blocks in accepting() into one refusalTo helper (register.tsx); nothing dead, otherRefusal's also parameter has one caller by design (needs_approval in the chain's pre-check)"
 test-verdict: "pass: round 7 lean - cockpit 'claude plugin test .' 599 pass 0 fail after the test change; go test -race ./... RC=0 at 98ac01575 (no Go change since); round-4 hunt finding refuted by stillIn, proven by test 'an Accept on a row the ticket has left moves nothing back'"
-hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 7"
 review-verdict: "accept: fix-now aus Runde 1 geschlossen (partly() an allen drei Ausgängen, Test grün); DoD 1-6 und 8 durch Code und Tests belegt; claude plugin test 597/597, go test core/move core/merge core/gate core/ticket grün; DoD 7 bleibt für die Person; zwei kleine edges ohne blocker"
 review-round: 5
 review-verdict-gaps: |-
