@@ -32,7 +32,7 @@ commits:
   - 98ac01575d6a7aeef16d2120e1abdb2ecb6ffaa3
   - f5bc29504f0e5bbbf494471e3f00163948e78f1d
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T18:24:08Z
+updated-at: 2026-12-02T18:24:13Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -178,3 +178,10 @@ stop-after-fix: "true"
 - **2026-12-02 16:43 · Sascha** — waiting: review Runde 3 (frischer Agent, Herdr-Tab) since 17:43
 - **2026-12-02 16:46 · Sascha** — review: done at f5bc29504
 - **2026-12-02 16:46 · Sascha** — report: give-back fix: Kette prüft alle Gates vor heldInSignoff (kein PR bei offenem DoD), partly-Text 'already in'; refusalTo-Helfer; bughunt-Blocker Runde 4 durch stillIn widerlegt (Test) | signoff, context 135k of 1000k, cache warm 60 min | offen: DoD 7 seen-by-a-person bestätigen (review-check 3-6), Branch feat/6e52fw gepusht, PR Alex' Sache
+- **2026-12-02 18:24 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: DoD 7 (seen by a person) carries 'seen by Sascha in the cockpit', ticked by the Accept of 2026-12-02 14:59 that Alex called a mistake; Alex said he checks it afterwards - confirm it at signoff (step 4-6 of review-check) or untick it
+- note: limit: acceptVia follows lane order, not next_lane; a deselected requires-option lane or a question-only lane inside a chain stops the press there - safe
+- note: limit: an agent passing --force out of an approval lane writes approved under its own git identity, as the requires-human-exit rule does today
+- note: limit: a hand-written scalar 'approved: x by Y' (not a list) counts as no approval; jaira only writes the list form
+- note: limit: between stillIn and the first forced move of a chain another session can move the ticket; same window as every cockpit move
+- note: limit: cockpit tests (bun) not run in this review - bun is not installed here; go test of move/gate/merge/lane/ticket/internal/cli and go vet are green at f5bc29504
