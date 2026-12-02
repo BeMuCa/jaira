@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: done
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T15:00:16Z
+updated-at: 2026-12-02T15:00:20Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-60229
@@ -38,9 +38,9 @@ outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
 review-summary: "Delta-Review ab b5752e3e7 (9084652de, 43 Zeilen, kein Lock/Parser). accepting() in register.tsx hat jetzt partly(): sobald der Klick schon durch Freigabe-Lanes gegangen ist (at != w.lane), schreibt jeder Abbruch die Note 'cockpit: accepted … ; stopped before <lane>', sagt es dem Teamlead und frischt die Karte auf — auch beim fehlgeschlagenen letzten move und bei movedBefore. heldInSignoff läuft bei einer Kette vor dem ersten move, so stimmt 'nothing was moved'. Neuer Test 'a final move that fails after the approval lanes still says where the ticket got to'. Das Ganze: jaira move schreibt beim Verlassen einer Lane, die eine requires-approval nennt, approved '<lane> by <Person>'; das Gate der Folge-Lane verweigert ohne diesen Eintrag; Cockpit-Accept geht eine move je Freigabe-Lane; offene Fragen werden auf der Karte als Optionen beantwortet und in den Worker-Tab getippt."
-round: 5
-back-from: review
-back-by: lane
+round: 6
+back-from: done
+back-by: person
 back-count: 1
 review-gaps: |-
   note: edge: register.tsx accepting() - bei einer Kette läuft heldInSignoff jetzt vor den Gate-Dry-Runs; auf einem Board mit pr-when signoff und requires-approval auf signoff kann es die pr-Lane für einen Ticket starten, den ein offener DoD-Punkt danach verweigert (der Kommentar 'After the gates, never before' gilt dort nicht mehr); Fix: Dry-Run der ganzen Kette vor heldInSignoff oder heldInSignoff nur ohne Seiteneffekt prüfen
