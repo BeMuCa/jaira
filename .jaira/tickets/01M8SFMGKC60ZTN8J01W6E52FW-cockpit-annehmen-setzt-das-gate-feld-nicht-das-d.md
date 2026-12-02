@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:33:25Z
+updated-at: 2026-12-02T16:35:10Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -37,17 +37,12 @@ claimed-at: 2026-12-02T16:30:07Z
 outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move beim Verlassen einer requires-human-exit-Lane geschrieben; Lane-Key requires-approval lässt nur freigegebene Tickets ein; Cockpit-Karte bietet Optionen einer offenen Frage als Buttons und tippt die Antwort in den Worker-Tab"
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
-review-summary: "Delta-Review ab b5752e3e7 (9084652de, 43 Zeilen, kein Lock/Parser). accepting() in register.tsx hat jetzt partly(): sobald der Klick schon durch Freigabe-Lanes gegangen ist (at != w.lane), schreibt jeder Abbruch die Note 'cockpit: accepted … ; stopped before <lane>', sagt es dem Teamlead und frischt die Karte auf — auch beim fehlgeschlagenen letzten move und bei movedBefore. heldInSignoff läuft bei einer Kette vor dem ersten move, so stimmt 'nothing was moved'. Neuer Test 'a final move that fails after the approval lanes still says where the ticket got to'. Das Ganze: jaira move schreibt beim Verlassen einer Lane, die eine requires-approval nennt, approved '<lane> by <Person>'; das Gate der Folge-Lane verweigert ohne diesen Eintrag; Cockpit-Accept geht eine move je Freigabe-Lane; offene Fragen werden auf der Karte als Optionen beantwortet und in den Worker-Tab getippt."
+review-summary: "none"
 round: 6
 back-from: done
 back-by: person
 back-count: 1
-review-gaps: |-
-  note: edge: register.tsx accepting() - bei einer Kette läuft heldInSignoff jetzt vor den Gate-Dry-Runs; auf einem Board mit pr-when signoff und requires-approval auf signoff kann es die pr-Lane für einen Ticket starten, den ein offener DoD-Punkt danach verweigert (der Kommentar 'After the gates, never before' gilt dort nicht mehr); Fix: Dry-Run der ganzen Kette vor heldInSignoff oder heldInSignoff nur ohne Seiteneffekt prüfen
-  note: edge: register.tsx accepting() movedBefore-Zweig - partly schreibt 'stopped before <to>: … was already in <to>', obwohl der Ticket in <to> steht; Note-Text sollte 'already in' statt 'stopped before' sagen
-  note: limit: acceptVia folgt der Lane-Reihenfolge, nicht next_lane; eine abgewählte requires-option-Lane in der Kette stoppt den Klick dort - sicher, critique Runde 3
-  note: limit: ein Agent mit --force aus einer Freigabe-Lane schreibt approved unter der git-Identität, unter der er läuft - wie die human-exit-Regel heute
-  note: limit: ein handgeschriebenes skalares 'approved: x by Y' (keine Liste) zählt als keine Freigabe; das Format schreibt eine Liste
+review-gaps: "folded the three dry-run+otherRefusal blocks in accepting() into one refusalTo helper (register.tsx); nothing dead, otherRefusal's also parameter has one caller by design (needs_approval in the chain's pre-check)"
 test-verdict: "pass (stop-after-fix round): claude plugin test 597/597 incl. new 'a final move that fails after the approval lanes still says where the ticket got to'; only register.tsx/tests changed since the race suite RC=0 at b5752e3e7"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
 review-verdict: "accept: fix-now aus Runde 1 geschlossen (partly() an allen drei Ausgängen, Test grün); DoD 1-6 und 8 durch Code und Tests belegt; claude plugin test 597/597, go test core/move core/merge core/gate core/ticket grün; DoD 7 bleibt für die Person; zwei kleine edges ohne blocker"
@@ -161,3 +156,4 @@ stop-after-fix: "true"
 - **2026-12-02 15:00 · Sascha** — parent session: uds:/run/user/1000/cc-socks/971526.sock
 - **2026-12-02 16:30 · Sascha** — parent session: uds:/run/user/1000/cc-socks/8054.sock
 - **2026-12-02 16:33 · Sascha** — give-back fix: accepting() prüft bei einer Kette alle Lanes (via + Ziel) per Dry-Run ab der aktuellen Lane, needs_approval ignoriert (schreibt die Kette selbst), erst danach heldInSignoff - so startet ein offener DoD-Punkt keinen PR mehr. partly() nimmt den End-Text: movedBefore sagt '<id> was already in <to>' statt 'stopped before'. Tests: 'a chained Accept an open definition-of-done item refuses at the end moves nothing at all', '... another session finished first says the ticket was already there'. Cockpit 599 pass, go test ./... grün.
+- **2026-12-02 16:33 · Sascha** — critique Runde 5 (Delta 9084652de..7c46a7798): nichts. Doppelte Dry-Runs der via-Lanes bewusst: der Vorlauf prüft ab der Ausgangslane ohne needs_approval, der Schritt nach jeder Freigabe-move mit ihr - ohne den zweiten liefe das --force ungeprüft. Dry-Run draft-approval->voice als Sprung: needs_human ist gefiltert, sonst liegen nur Freigabe-Lanes dazwischen.

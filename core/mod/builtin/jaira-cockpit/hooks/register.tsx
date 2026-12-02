@@ -741,25 +741,26 @@ async function accepting($: EngineInterface, w: Waiting, to: string, dir: string
   // are tried from where the ticket is first, so an open definition-of-done
   // item opens no pull request either. The approvals the chain itself writes
   // are not there yet, so that refusal is left to the step that writes them.
+  const refusalTo = async (lane: string, also: readonly string[] = []) => {
+    const dry = await run($, ['jaira', 'move', w.id, '--to', lane, '--dry-run', '--json'], dir, 30_000)
+    return dry === undefined ? 'jaira did not run' : dry.exitCode === 0 ? undefined : otherRefusal(dry.stderr || dry.stdout, also)
+  }
   const chained = (w.acceptVia ?? []).length > 0
   if (chained) {
     for (const lane of [...(w.acceptVia ?? []), to]) {
-      const ahead = await run($, ['jaira', 'move', w.id, '--to', lane, '--dry-run', '--json'], dir, 30_000)
-      const stop = ahead === undefined ? 'jaira did not run' : ahead.exitCode === 0 ? undefined : otherRefusal(ahead.stderr || ahead.stdout, ['needs_approval'])
+      const stop = await refusalTo(lane, ['needs_approval'])
       if (stop !== undefined) return stopped(stop)
     }
     if (await heldInSignoff($, w)) return false
   }
   for (const via of w.acceptVia ?? []) {
-    const step = await run($, ['jaira', 'move', w.id, '--to', via, '--dry-run', '--json'], dir, 30_000)
-    const stop = step === undefined ? 'jaira did not run' : step.exitCode === 0 ? undefined : otherRefusal(step.stderr || step.stdout)
+    const stop = await refusalTo(via)
     if (stop !== undefined) return stopped(stop)
     const moved = await jaira($, dir, ['move', w.id, '--to', via, '--force'])
     if (!moved.ok) return stopped(moved.why)
     at = via
   }
-  const dry = await run($, ['jaira', 'move', w.id, '--to', to, '--dry-run', '--json'], dir, 30_000)
-  const refused = dry === undefined ? 'jaira did not run' : dry.exitCode === 0 ? undefined : otherRefusal(dry.stderr || dry.stdout)
+  const refused = await refusalTo(to)
   if (refused !== undefined) return stopped(refused)
   // After the gates, never before: a ticket an open definition-of-done item
   // still refuses opens no pull request either.
