@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -28,8 +28,11 @@ commits:
   - 51306d673d5a0bcd34f43f6a59726e50bc16da47
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
+  - 7c46a7798f30f21177e53e15990fc9a6d98d43e4
+  - 98ac01575d6a7aeef16d2120e1abdb2ecb6ffaa3
+  - f5bc29504f0e5bbbf494471e3f00163948e78f1d
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:46:57Z
+updated-at: 2026-12-02T18:24:08Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
