@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:30:07Z
+updated-at: 2026-12-02T16:30:18Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -159,3 +159,4 @@ stop-after-fix: "true"
 - **2026-12-02 14:59 · Sascha** — cockpit: accepted by the person, signoff -> done
 - **2026-12-02 15:00 · Sascha** — Given back from done (Alex 2026-12-02, Accept war ein Versehen): bughunt at 9084652de fand blocker register.tsx:741 - bei Accept über eine Kette läuft heldInSignoff (startPrLane öffnet PR) vor den Gate-Dry-Runs, gegen die Regel bei :753. Fix: Dry-Run der ganzen Kette vor heldInSignoff. Dabei auch die zwei edges aus review-gaps (partly-Text 'stopped before' obwohl schon in <to>). Branch feat/6e52fw ist noch nicht gepusht - nach dem Fix pushen. DoD 7 prüft Alex danach.
 - **2026-12-02 15:00 · Sascha** — parent session: uds:/run/user/1000/cc-socks/971526.sock
+- **2026-12-02 16:30 · Sascha** — parent session: uds:/run/user/1000/cc-socks/8054.sock
