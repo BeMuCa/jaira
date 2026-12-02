@@ -124,7 +124,7 @@ export const t = {
   toSessionAccepted: (id: string, from: string, to: string, next: string) =>
     `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 200)}` : ''}`,
   acceptedNote: (from: string, to: string) => `accepted by the person, ${from} -> ${to}`,
-  stoppedBefore: (to: string) => `stopped before ${to}: a gate refused it, the ticket waits in the lane it reached`,
+  stoppedBefore: (to: string) => `stopped before ${to}`,
   // Two named after the ticket, or several holding its newest commit: both
   // are 'could each be its branch', and the line says only that.
   branchAmbiguous: (id: string, branches: string[]) => `${branches.join(' and ')} could each be ${id}'s branch and none is its worktree's: no branch picked for it - start its worker or pull request on the right one by hand`,

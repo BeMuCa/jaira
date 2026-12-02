@@ -443,7 +443,7 @@ export function withoutWarnings(text: string): string {
 // refusal, or undefined when the human exit (needs_human) is the only one.
 // That one Accept stands for; every other gate holds, as for a move made by
 // hand in the board. An error that lists no refusals is a refusal of its own.
-export function otherRefusal(errorJson: string): string | undefined {
+export function otherRefusal(errorJson: string, also: readonly string[] = []): string | undefined {
   type Refused = { error?: { message?: string; violations?: { code?: string; message?: string }[] } }
   const text = withoutWarnings(errorJson)
   let error: Refused['error']
@@ -453,7 +453,7 @@ export function otherRefusal(errorJson: string): string | undefined {
     return text || 'jaira refused the move'
   }
   if (error?.violations === undefined) return error?.message || 'jaira refused the move'
-  const others = error.violations.filter(v => v.code !== 'needs_human')
+  const others = error.violations.filter(v => v.code !== 'needs_human' && !also.includes(v.code ?? ''))
   return others.length === 0 ? undefined : others.map(v => v.message ?? v.code).join('\n')
 }
 

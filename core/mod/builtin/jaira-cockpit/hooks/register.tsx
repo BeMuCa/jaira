@@ -724,21 +724,32 @@ async function accepting($: EngineInterface, w: Waiting, to: string, dir: string
   // A press that stops partway says where the ticket got to: the moves it
   // made stand, and the band, the ticket and the teamlead hear of them.
   let at = w.lane
-  const partly = async (why: string) => {
+  const partly = async (end: string) => {
     if (at === w.lane) return
-    await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, at)}; stopped before ${to}: ${oneLine(why)}`])
-    void $.prompt.submit({ text: t.toSessionAccepted(w.id, w.lane, at, t.stoppedBefore(to)) })
+    await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, at)}; ${oneLine(end)}`])
+    void $.prompt.submit({ text: t.toSessionAccepted(w.id, w.lane, at, end) })
     await refreshBoard($)
   }
   const stopped = async (why: string) => {
-    await partly(why)
+    await partly(`${t.stoppedBefore(to)}: ${why}`)
     await (onRefused !== undefined ? onRefused(why) : fail($, `${t.accept} ${w.id}`, why))
     return false
   }
-  // The signoff hold before any move where there are approval lanes to pass:
-  // it says nothing was moved, and that must stay true.
+  // Where there are approval lanes to pass, the signoff hold comes before
+  // any move - it says nothing was moved, and that must stay true - and
+  // after the gates, never before: every lane of the chain and the last one
+  // are tried from where the ticket is first, so an open definition-of-done
+  // item opens no pull request either. The approvals the chain itself writes
+  // are not there yet, so that refusal is left to the step that writes them.
   const chained = (w.acceptVia ?? []).length > 0
-  if (chained && await heldInSignoff($, w)) return false
+  if (chained) {
+    for (const lane of [...(w.acceptVia ?? []), to]) {
+      const ahead = await run($, ['jaira', 'move', w.id, '--to', lane, '--dry-run', '--json'], dir, 30_000)
+      const stop = ahead === undefined ? 'jaira did not run' : ahead.exitCode === 0 ? undefined : otherRefusal(ahead.stderr || ahead.stdout, ['needs_approval'])
+      if (stop !== undefined) return stopped(stop)
+    }
+    if (await heldInSignoff($, w)) return false
+  }
   for (const via of w.acceptVia ?? []) {
     const step = await run($, ['jaira', 'move', w.id, '--to', via, '--dry-run', '--json'], dir, 30_000)
     const stop = step === undefined ? 'jaira did not run' : step.exitCode === 0 ? undefined : otherRefusal(step.stderr || step.stdout)
@@ -776,7 +787,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, dir: string
     const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}`])
     if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted.why))
   } else {
-    await partly(done.why)
+    await partly(`${t.stoppedBefore(to)}: ${done.why}`)
     await fail($, `${t.accept} ${w.id}`, done.why)
   }
   await refreshBoard($)

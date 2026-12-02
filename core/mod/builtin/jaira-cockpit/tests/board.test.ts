@@ -3534,6 +3534,34 @@ describe('give back, the edges', () => {
     expect(w.submitted.at(-1)).toContain('draft-approval -> voice-approval')
   })
 
+  test('a chained Accept an open definition-of-done item refuses at the end moves nothing at all', async ($, on) => {
+    const w = world(on)
+    w.tickets = []
+    w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+    w.shows.MG677R = { status: 'draft-approval', board: 'video' }
+    w.refuseDry = { voice: JSON.stringify({ error: { message: 'refused', violations: [{ code: 'dod_open', message: 'definition of done item 2 is open' }] } }) }
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'move', 'MG677R').filter(r => !r.includes('--dry-run'))).toEqual([])
+    expect(ran(w, 'jaira', 'roles')).toEqual([])
+    expect(ran(w, 'jaira', 'note', 'MG677R')).toEqual([])
+  })
+
+  test('a chained Accept another session finished first says the ticket was already there', async ($, on) => {
+    const w = world(on)
+    w.tickets = []
+    w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+    w.shows.MG677R = { status: 'draft-approval', board: 'video' }
+    w.movedFirst = true
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+    const note = ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]
+    expect(note).toContain('MG677R was already in voice')
+    expect(note).not.toContain('stopped before')
+  })
+
   test('Give back on a video board moves the ticket into its build lane and says so', async ($, on) => {
     const w = world(on)
     w.tickets = []
