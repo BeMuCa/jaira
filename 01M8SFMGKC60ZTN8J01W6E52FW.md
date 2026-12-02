@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:46:00Z
+updated-at: 2026-12-02T16:46:04Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -42,7 +42,13 @@ round: 7
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "folded the three dry-run+otherRefusal blocks in accepting() into one refusalTo helper (register.tsx); nothing dead, otherRefusal's also parameter has one caller by design (needs_approval in the chain's pre-check)"
+review-gaps: |-
+  note: edge: DoD 7 (seen by a person) carries 'seen by Sascha in the cockpit', ticked by the Accept of 2026-12-02 14:59 that Alex called a mistake; Alex said he checks it afterwards - confirm it at signoff (step 4-6 of review-check) or untick it
+  note: limit: acceptVia follows lane order, not next_lane; a deselected requires-option lane or a question-only lane inside a chain stops the press there - safe
+  note: limit: an agent passing --force out of an approval lane writes approved under its own git identity, as the requires-human-exit rule does today
+  note: limit: a hand-written scalar 'approved: x by Y' (not a list) counts as no approval; jaira only writes the list form
+  note: limit: between stillIn and the first forced move of a chain another session can move the ticket; same window as every cockpit move
+  note: limit: cockpit tests (bun) not run in this review - bun is not installed here; go test of move/gate/merge/lane/ticket/internal/cli and go vet are green at f5bc29504
 test-verdict: "pass: round 7 lean - cockpit 'claude plugin test .' 599 pass 0 fail after the test change; go test -race ./... RC=0 at 98ac01575 (no Go change since); round-4 hunt finding refuted by stillIn, proven by test 'an Accept on a row the ticket has left moves nothing back'"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 7"
 review-verdict: "accept: fix-now aus Runde 1 geschlossen (partly() an allen drei Ausgängen, Test grün); DoD 1-6 und 8 durch Code und Tests belegt; claude plugin test 597/597, go test core/move core/merge core/gate core/ticket grün; DoD 7 bleibt für die Person; zwei kleine edges ohne blocker"
