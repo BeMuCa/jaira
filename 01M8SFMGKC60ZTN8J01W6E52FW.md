@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:35:19Z
+updated-at: 2026-12-02T16:36:57Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -43,7 +43,7 @@ back-from: done
 back-by: person
 back-count: 1
 review-gaps: "folded the three dry-run+otherRefusal blocks in accepting() into one refusalTo helper (register.tsx); nothing dead, otherRefusal's also parameter has one caller by design (needs_approval in the chain's pre-check)"
-test-verdict: "pass (stop-after-fix round): claude plugin test 597/597 incl. new 'a final move that fails after the approval lanes still says where the ticket got to'; only register.tsx/tests changed since the race suite RC=0 at b5752e3e7"
+test-verdict: "pass: go build + go test -race ./... RC=0, cockpit 'claude plugin test .' 599 pass 0 fail; DoD 1-6, 8 proofs present in tree; give-back blocker verified by test 'a chained Accept an open definition-of-done item refuses at the end moves nothing at all' (no force move, no roles/pr read, no note); already-there text by '... another session finished first says the ticket was already there'; failure path: final move fails after chain -> partial note (existing test). No new write path (only order of dry runs). DoD 7 seen-by-a-person ticked at acceptance 2026-12-02, left as is for Alex. Live cockpit not run here"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
 review-verdict: "accept: fix-now aus Runde 1 geschlossen (partly() an allen drei Ausgängen, Test grün); DoD 1-6 und 8 durch Code und Tests belegt; claude plugin test 597/597, go test core/move core/merge core/gate core/ticket grün; DoD 7 bleibt für die Person; zwei kleine edges ohne blocker"
 review-round: 5
