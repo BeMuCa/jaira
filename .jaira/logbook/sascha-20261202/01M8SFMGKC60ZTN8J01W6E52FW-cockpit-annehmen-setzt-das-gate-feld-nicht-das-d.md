@@ -1,7 +1,7 @@
 ---
 id: 01M8SFMGKC60ZTN8J01W6E52FW
 title: "Cockpit-Annehmen setzt das Gate-Feld nicht, das die nächste Lane prüft"
-status: review
+status: done
 ready: true
 creator: Sascha
 goal: "Eine Person nimmt einen Freigabe-Schritt im Cockpit mit einem Klick an: das Feld, das das Gate der nächsten Lane liest, ist gesetzt, die Entscheidung steht als Note am Ticket, und der Ticket landet nicht wieder in der Freigabe-Lane."
@@ -28,8 +28,13 @@ commits:
   - 51306d673d5a0bcd34f43f6a59726e50bc16da47
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
+  - 7c46a7798f30f21177e53e15990fc9a6d98d43e4
+  - 98ac01575d6a7aeef16d2120e1abdb2ecb6ffaa3
+  - f5bc29504f0e5bbbf494471e3f00163948e78f1d
+  - f8f6fcae3619e830327fd52cd0c22a42976198d9
+  - 08c2622daae5fcdb7d37a5b9e3618f7107e05b23
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:43:19Z
+updated-at: 2026-12-02T18:28:35Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -37,29 +42,37 @@ claimed-at: 2026-12-02T16:30:07Z
 outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move beim Verlassen einer requires-human-exit-Lane geschrieben; Lane-Key requires-approval lässt nur freigegebene Tickets ein; Cockpit-Karte bietet Optionen einer offenen Frage als Buttons und tippt die Antwort in den Worker-Tab"
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
-review-summary: "none"
+review-summary: "Full review from the merge base (delta since 9084652de was 74 lines, over 50). Go: a lane may declare 'requires-approval: <lane>'; core/gate refuses entry (needs_approval) unless the ticket's new 'approved' list holds '<lane> by <person>', or this very move is the forward exit from that requires-human-exit lane. core/move recordApproval writes that entry inside the move (canonical actor name, one per lane, newest wins, only for lanes some requires-approval names, not on parking into blocked) and strips approvals at or after the target on any move back. 'jaira set approved=' and templates are refused; core/merge merges the list three-way so a send-back's removal survives and one entry per lane stays. approved shows in show --json, --for-lane and lanes --json. Cockpit: Accept walks consecutive approval lanes (acceptVia) one forced move each after a dry run of every step from the start lane (needs_approval ignored there, since the chain writes it), runs the signoff/PR hold only after those dry runs, and reports a partial accept by note, teamlead line and refresh. An open question gets an Answer button: numbered inline options or Yes/No, the pick becomes a 'decision:' note, the question is cleared, and the text is typed into the running worker tab via typeInto (shared with Give back), never into a pane at a dialog."
 round: 7
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "folded the three dry-run+otherRefusal blocks in accepting() into one refusalTo helper (register.tsx); nothing dead, otherRefusal's also parameter has one caller by design (needs_approval in the chain's pre-check)"
+review-gaps: |-
+  note: edge: DoD 7 (seen by a person) carries 'seen by Sascha in the cockpit', ticked by the Accept of 2026-12-02 14:59 that Alex called a mistake; Alex said he checks it afterwards - confirm it at signoff (step 4-6 of review-check) or untick it
+  note: limit: acceptVia follows lane order, not next_lane; a deselected requires-option lane or a question-only lane inside a chain stops the press there - safe
+  note: limit: an agent passing --force out of an approval lane writes approved under its own git identity, as the requires-human-exit rule does today
+  note: limit: a hand-written scalar 'approved: x by Y' (not a list) counts as no approval; jaira only writes the list form
+  note: limit: between stillIn and the first forced move of a chain another session can move the ticket; same window as every cockpit move
+  note: limit: cockpit tests (bun) not run in this review - bun is not installed here; go test of move/gate/merge/lane/ticket/internal/cli and go vet are green at f5bc29504
 test-verdict: "pass: round 7 lean - cockpit 'claude plugin test .' 599 pass 0 fail after the test change; go test -race ./... RC=0 at 98ac01575 (no Go change since); round-4 hunt finding refuted by stillIn, proven by test 'an Accept on a row the ticket has left moves nothing back'"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 7"
-review-verdict: "accept: fix-now aus Runde 1 geschlossen (partly() an allen drei Ausgängen, Test grün); DoD 1-6 und 8 durch Code und Tests belegt; claude plugin test 597/597, go test core/move core/merge core/gate core/ticket grün; DoD 7 bleibt für die Person; zwei kleine edges ohne blocker"
-review-round: 5
+review-verdict: "accept: DoD 1-6 and 8 are met by code and tests (core/move/approved_test.go, core/merge/approved_test.go, internal/cli/approved_test.go, tests/board.test.ts); no blocker found in gate, move, merge, set refusal or the cockpit's accepting()/answer path; DoD 7 is the person's to confirm"
+review-round: 7
 review-verdict-gaps: |-
-  note: edge: register.tsx accepting() - bei einer Kette läuft heldInSignoff jetzt vor den Gate-Dry-Runs; auf einem Board mit pr-when signoff und requires-approval auf signoff kann es die pr-Lane für einen Ticket starten, den ein offener DoD-Punkt danach verweigert (der Kommentar 'After the gates, never before' gilt dort nicht mehr); Fix: Dry-Run der ganzen Kette vor heldInSignoff oder heldInSignoff nur ohne Seiteneffekt prüfen
-  note: edge: register.tsx accepting() movedBefore-Zweig - partly schreibt 'stopped before <to>: … was already in <to>', obwohl der Ticket in <to> steht; Note-Text sollte 'already in' statt 'stopped before' sagen
-  note: limit: acceptVia folgt der Lane-Reihenfolge, nicht next_lane; eine abgewählte requires-option-Lane in der Kette stoppt den Klick dort - sicher, critique Runde 3
-  note: limit: ein Agent mit --force aus einer Freigabe-Lane schreibt approved unter der git-Identität, unter der er läuft - wie die human-exit-Regel heute
-  note: limit: ein handgeschriebenes skalares 'approved: x by Y' (keine Liste) zählt als keine Freigabe; das Format schreibt eine Liste
+  note: edge: DoD 7 (seen by a person) carries 'seen by Sascha in the cockpit', ticked by the Accept of 2026-12-02 14:59 that Alex called a mistake; Alex said he checks it afterwards - confirm it at signoff (step 4-6 of review-check) or untick it
+  note: limit: acceptVia follows lane order, not next_lane; a deselected requires-option lane or a question-only lane inside a chain stops the press there - safe
+  note: limit: an agent passing --force out of an approval lane writes approved under its own git identity, as the requires-human-exit rule does today
+  note: limit: a hand-written scalar 'approved: x by Y' (not a list) counts as no approval; jaira only writes the list form
+  note: limit: between stillIn and the first forced move of a chain another session can move the ticket; same window as every cockpit move
+  note: limit: cockpit tests (bun) not run in this review - bun is not installed here; go test of move/gate/merge/lane/ticket/internal/cli and go vet are green at f5bc29504
 review-check: |-
-  1. cd /home/alex/projects/.worktrees/jaira-6e52fw; go test ./core/move -run Approv -v  -> TestAcceptedTicketPassesTheApprovalGate, TestForcedAcceptRecordsTheApproval, TestApprovalsPerLane: PASS
-  2. go run ./cmd/jaira set <beliebige id> approved=x  -> verweigert, Exit 2, 'approved is written when a person moves...'
-  3. Seen by a person (DoD 7): auf einem Board einem Ticket in einer Personen-Lane eine Frage geben: jaira set <id> question="Ship it? 1) as is 2) after the fix"
-  4. Cockpit öffnen: claude --plugin-dir /home/alex/projects/.worktrees/jaira-6e52fw/core/mod/builtin/jaira-cockpit; Ticket unter Waiting finden, Answer drücken
-  5. Zwei Zeilen '1) as is' und '2) after the fix' sind zu sehen; eine wählen -> Band sagt 'answer noted', jaira show <id> zeigt eine Note 'decision: 1) as is' und leeres question; läuft ein Worker-Tab, steht die Antwort dort getippt
-  6. Optional Kette: Board draft-approval -> voice-approval -> voice, voice-approval mit requires-approval: draft-approval, voice mit requires-approval: voice-approval; Accept auf Ticket in draft-approval -> landet in voice, jaira show <id> --json listet beide approved-Einträge mit deinem Namen
+  1. cd /home/alex/projects/.worktrees/jaira-6e52fw && go test ./core/move/ ./core/merge/ ./internal/cli/ -run Approv  - all ok
+  2. jaira set 6E52FW approved=x  - refused with exit 2, reason approved_by_move
+  3. claude --plugin-dir /home/alex/projects/.worktrees/jaira-6e52fw/core/mod/builtin/jaira-cockpit  (binary built from this branch on PATH)
+  4. on a ticket waiting in a person's lane, run: jaira set <id> question="Ship it? 1) as is 2) after the fix"
+  5. in the cockpit the card shows an Answer button; press it - the pane lists 1) as is and 2) after the fix
+  6. pick one - the ticket gets a note 'decision: ...', its question is empty (jaira show <id> --json | jq .question), and the worker tab, if one runs, received the text; then tick DoD 7 yourself
+  7. on a board with lanes draft-approval -> voice-approval -> voice (voice: requires-approval voice-approval; voice-approval: requires-approval draft-approval), press Accept on a ticket in draft-approval - it lands in voice and jaira show <id> --json | jq .approved lists both lanes 'by <your name>'
 stop-after-fix: "true"
 ---
 
@@ -164,3 +177,14 @@ stop-after-fix: "true"
 - **2026-12-02 16:42 · Sascha** — bughunt Runde 4 (stale row, register.tsx:756) im Cockpit nicht erreichbar: jeder Accept-Weg läuft vorher über stillIn (register.tsx:1461 Antwort-Pane, :1785 acceptWith/Verdict-Pane, M5JSE9), das bei status != w.lane 'no longer in … but in …' meldet und nichts schreibt. Der Hunter hat nur die CLI-Aufrufe nachgestellt. Kein Code-Fix; Test 'an Accept on a row the ticket has left moves nothing back' belegt es (ersetzt den movedFirst-Test aus 7c46a7798, dessen Pfad nach stillIn nur bei einem Rennen bleibt). Rest-Fenster zwischen stillIn und dem ersten move ist dasselbe wie für jeden Cockpit-Move.
 - **2026-12-02 16:42 · Sascha** — stop-after-fix=true gesetzt: Runde 5 ändert nur einen Test, kein Lock/Parser.
 - **2026-12-02 16:42 · Sascha** — critique+optimize Runde 6 (ein Pass, Delta nur tests/board.test.ts): nichts; review-gaps unverändert.
+- **2026-12-02 16:43 · Sascha** — waiting: review Runde 3 (frischer Agent, Herdr-Tab) since 17:43
+- **2026-12-02 16:46 · Sascha** — review: done at f5bc29504
+- **2026-12-02 16:46 · Sascha** — report: give-back fix: Kette prüft alle Gates vor heldInSignoff (kein PR bei offenem DoD), partly-Text 'already in'; refusalTo-Helfer; bughunt-Blocker Runde 4 durch stillIn widerlegt (Test) | signoff, context 135k of 1000k, cache warm 60 min | offen: DoD 7 seen-by-a-person bestätigen (review-check 3-6), Branch feat/6e52fw gepusht, PR Alex' Sache
+- **2026-12-02 18:24 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: DoD 7 (seen by a person) carries 'seen by Sascha in the cockpit', ticked by the Accept of 2026-12-02 14:59 that Alex called a mistake; Alex said he checks it afterwards - confirm it at signoff (step 4-6 of review-check) or untick it
+- note: limit: acceptVia follows lane order, not next_lane; a deselected requires-option lane or a question-only lane inside a chain stops the press there - safe
+- note: limit: an agent passing --force out of an approval lane writes approved under its own git identity, as the requires-human-exit rule does today
+- note: limit: a hand-written scalar 'approved: x by Y' (not a list) counts as no approval; jaira only writes the list form
+- note: limit: between stillIn and the first forced move of a chain another session can move the ticket; same window as every cockpit move
+- note: limit: cockpit tests (bun) not run in this review - bun is not installed here; go test of move/gate/merge/lane/ticket/internal/cli and go vet are green at f5bc29504
+- **2026-12-02 18:24 · Sascha** — cockpit: accepted by the person, signoff -> done
