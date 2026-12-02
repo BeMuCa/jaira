@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:43:19Z
+updated-at: 2026-12-02T16:43:26Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -164,3 +164,4 @@ stop-after-fix: "true"
 - **2026-12-02 16:42 · Sascha** — bughunt Runde 4 (stale row, register.tsx:756) im Cockpit nicht erreichbar: jeder Accept-Weg läuft vorher über stillIn (register.tsx:1461 Antwort-Pane, :1785 acceptWith/Verdict-Pane, M5JSE9), das bei status != w.lane 'no longer in … but in …' meldet und nichts schreibt. Der Hunter hat nur die CLI-Aufrufe nachgestellt. Kein Code-Fix; Test 'an Accept on a row the ticket has left moves nothing back' belegt es (ersetzt den movedFirst-Test aus 7c46a7798, dessen Pfad nach stillIn nur bei einem Rennen bleibt). Rest-Fenster zwischen stillIn und dem ersten move ist dasselbe wie für jeden Cockpit-Move.
 - **2026-12-02 16:42 · Sascha** — stop-after-fix=true gesetzt: Runde 5 ändert nur einen Test, kein Lock/Parser.
 - **2026-12-02 16:42 · Sascha** — critique+optimize Runde 6 (ein Pass, Delta nur tests/board.test.ts): nichts; review-gaps unverändert.
+- **2026-12-02 16:43 · Sascha** — waiting: review Runde 3 (frischer Agent, Herdr-Tab) since 17:43
