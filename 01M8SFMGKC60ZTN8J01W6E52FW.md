@@ -29,7 +29,7 @@ commits:
   - b5752e3e71ab8478d569f7275754d66050cf84a4
   - 9084652de2ab634cb354dbf76d336214e67a4ab0
 created-at: 2026-12-01T18:59:51Z
-updated-at: 2026-12-02T16:43:26Z
+updated-at: 2026-12-02T16:46:00Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: DESKTOP-RFTCH11-25262
@@ -37,7 +37,7 @@ claimed-at: 2026-12-02T16:30:07Z
 outcome-what: "Neues Ticket-Feld approved ('<lane> by <Person>'), von jaira move beim Verlassen einer requires-human-exit-Lane geschrieben; Lane-Key requires-approval lässt nur freigegebene Tickets ein; Cockpit-Karte bietet Optionen einer offenen Frage als Buttons und tippt die Antwort in den Worker-Tab"
 outcome-why: "Annehmen im Cockpit verschob nur die Lane; das Gate der Folge-Lane las ein Feld in einer Datei und schickte den Ticket zurück, die Person musste Dateien von Hand ändern und in Worker-Tabs tippen"
 outcome-resolves: Ein Klick auf Annehmen setzt das Gate-Feld; Teil-Freigaben werden auf der Karte beantwortet
-review-summary: "none"
+review-summary: "Full review from the merge base (delta since 9084652de was 74 lines, over 50). Go: a lane may declare 'requires-approval: <lane>'; core/gate refuses entry (needs_approval) unless the ticket's new 'approved' list holds '<lane> by <person>', or this very move is the forward exit from that requires-human-exit lane. core/move recordApproval writes that entry inside the move (canonical actor name, one per lane, newest wins, only for lanes some requires-approval names, not on parking into blocked) and strips approvals at or after the target on any move back. 'jaira set approved=' and templates are refused; core/merge merges the list three-way so a send-back's removal survives and one entry per lane stays. approved shows in show --json, --for-lane and lanes --json. Cockpit: Accept walks consecutive approval lanes (acceptVia) one forced move each after a dry run of every step from the start lane (needs_approval ignored there, since the chain writes it), runs the signoff/PR hold only after those dry runs, and reports a partial accept by note, teamlead line and refresh. An open question gets an Answer button: numbered inline options or Yes/No, the pick becomes a 'decision:' note, the question is cleared, and the text is typed into the running worker tab via typeInto (shared with Give back), never into a pane at a dialog."
 round: 7
 back-from: testing
 back-by: lane
