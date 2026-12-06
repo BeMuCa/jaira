@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-06T23:27:09Z
+updated-at: 2026-12-06T23:27:11Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:27:09Z
@@ -104,3 +104,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-01 16:28 · Berk** — critique round 2 (01.12): round 2 (delta eb0febd3b..5dfcac663): all 4 round-1 findings (note 16:13) fixed - 1) core/inbox/rows.go Line uses Label(kind), drops empty handle/from, bundles only Assigned/Taken; prpoll entry() sets Title. 2) DeriveBoard derives over all tickets (cli all, tui m.allTickets) with each board's own terminal lane (boardTerminal), absent member counts finished only if in FiledAwayIDs (archive+logbook, so rejected counts). 3) view.go header renders the block once, short form ✉N when gap<1. 4) Notification/Chat windowed via fitWindow, chat shows tail. Non-blocking: core/inbox/derive.go DeriveBoard reads every archive/logbook dir (FiledAwayIDs) on each TUI loadInbox - could be called lazily only when a milestone has an absent member; internal/tui/inbox.go rowCosts is a one-caller helper (fitWindow costs of 1). go vet + go test core/inbox core/refsync internal/cli internal/tui ok.
 - **2026-12-01 16:32 · Berk** — optimize: made the logbook read in DeriveBoard lazy (critique point). rowCosts kept: two callers, not one as critique said; inlining it twice would be worse. Checked chat.go vs msg.go/refsync for duplication and the removed banner/i list for orphans: none.
 - **2026-12-06 23:26 · Berk** — berkc 07.12: zwei PR-Typen dazu - (a) du wurdest als Assignee in einen PR eingetragen, (b) von dir wurde ein Review angefragt (review requested). Beide aus demselben gh/glab-Aufruf alle 15 min, ohne zusaetzlichen Aufruf.
+- **2026-12-06 23:27 · Berk** — worker w-wqnrqn 07.12: new DoD 10 (berkc 07.12) arrived while the ticket sat in testing at babf79a59; testing not run on it. Sent back to in-progress for DoD 10: pr_assigned (you were set as assignee on a PR) and pr_review_requested (a review was requested from you), both from the same pr.Read call in prpoll every 15 min, no extra call. 'You' on the forge = Status.Viewer (the gh/glab login), not the jaira name; key pr_assigned:<n> / pr_review_requested:<n>:<head or round>; only when newly in the list compared with pr-poll.json, so the first poll is a baseline like the rest.
