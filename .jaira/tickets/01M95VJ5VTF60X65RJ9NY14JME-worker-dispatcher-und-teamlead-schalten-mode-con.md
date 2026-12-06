@@ -20,19 +20,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-06T14:19:11Z
-updated-at: 2026-12-06T14:43:52Z
+updated-at: 2026-12-06T14:48:50Z
 updated-by: Sascha
 claimed-by: NX2CFP-63398
 claimed-at: 2026-12-06T14:20:58Z
 outcome-what: "Worker, dispatcher, teamlead and role-lane skills, the in-progress lane, the agent block, README and docs/AGENTS.md now say: an answered question is a note plus a DoD item and leaves the mode empty; conversational is set only on an explicit read-along request and the worker commits each item itself after the person saw its diff."
 outcome-why: "Answers turned tickets conversational, workers stopped committing, and the cockpit acceptance failed with 'git has none' until Alex committed by hand (06.12., 26.10.)."
 outcome-resolves: Answering a design question keeps a ticket autonomous; agents commit in every mode.
-review-summary: "none: round 2 - the shape is the smallest that meets the decision (mode kept, only its meaning and the commit rule changed); siblings in lane, agent block, README, docs, help text and comments all say the same; no stale 'set the mode after answers' left (grep)."
-round: 3
+review-summary: "none: round 3 - the beside-critique fix is one paragraph in the place that already defines its judgment object; no handshake added"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "none: text-only change, net fewer lines; the removed hand-back sections left no orphaned references (grep 'commit line' only finds the new 'handed back instead' explanations)"
+back-count: 2
+review-gaps: "none: round 3 adds one paragraph, nothing duplicated or orphaned"
 ---
 
 # Worker, Dispatcher und Teamlead schalten mode=conversational nur, wenn die Person mitlesen will
@@ -42,7 +42,7 @@ review-gaps: "none: text-only change, net fewer lines; the removed hand-back sec
 - [x] jaira-worker, jaira-dispatcher und jaira-teamlead SKILL.md setzen mode=conversational nur auf ausdruecklichen Wunsch der Person; eine beantwortete Frage wird als Note und 'dod --add' festgehalten, der Modus bleibt leer
   proof: core/role/builtin/jaira-worker/SKILL.md:92, jaira-dispatcher/SKILL.md:59, jaira-teamlead/SKILL.md:97
 - [x] Auch in mode=conversational committet der Worker selbst, oder die Entscheidung dagegen steht begruendet im Ticket
-  proof: core/role/builtin/jaira-worker/SKILL.md:123, jaira-dispatcher/SKILL.md:93, jaira-role-lane/SKILL.md:280 (critique beside reads commits since its start: :172)
+  proof: core/role/builtin/jaira-worker/SKILL.md:123, jaira-dispatcher/SKILL.md:93, jaira-role-lane/SKILL.md:279 (early-commit limit for the critique beside: :172)
 - [x] Die drei Skill-Texte widersprechen sich nicht; der jaira-Skill und docs/AGENTS.md:318 sagen dasselbe
   proof: docs/AGENTS.md:307, core/board/announce.go:94 (CLAUDE.md/AGENTS.md block), README.md:356; core/role/jaira/SKILL.md never mentions the mode
 - [x] Release-Notiz unter core/release/notes/<ID>.md
@@ -72,3 +72,8 @@ review-gaps: "none: text-only change, net fewer lines; the removed hand-back sec
 - **2026-12-06 14:41 · Sascha** — hunt report: 1 finding (1 change, edge, not blocker) as a note on Y14JME | read whole: the role texts jaira-role-lane, jaira-worker, jaira-dispatcher, jaira-teamlead conversational sections, core/gitrepo hunt coverage (hunt.go + HuntCoverage/anyCode/huntedSpecs in git.go), flow.go showForLane diff/worktree payload, announce.go note generation; Go changes in announce.go, git.go, flow.go, tickets.go are comment/help-text only and were checked against the code they describe; shipped.sha256 hashes match the five changed role/lane files; go test on board, gitrepo, shipped, role, lane, release, internal/cli green | not read whole: the rest of internal/cli (14k lines) and core/board beyond announce.go, since no code path there changed; core/ticket/schema.go:44 still describes the old commit-line behaviour in a comment (not in the change, not a defect); the timing finding was not reproduced live, only traced through the role texts
 - **2026-12-06 14:41 · Sascha** — bughunt: done at c3c7b71f2 - 1 finding (1 change, 0 pre-existing) in 15 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/board/announce.go core/gitrepo/git.go core/lane/builtin/20-in-progress.md core/release/notes/Y14JME.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 docs/AGENTS.md internal/cli/flow.go internal/cli/tickets.go
 - **2026-12-06 14:43 · Sascha** — bughunt change fixed: the critique beside the work notes HEAD before its first read and judges git diff <sha> HEAD too, so a lane that committed before it read is not skipped (jaira-role-lane/SKILL.md:172). Chose this over 'worker waits for the critique before committing': no handshake, one paragraph.
+- **2026-12-06 14:44 · Sascha** — waiting: bug hunt round 2 (background agent) since 15:44
+- **2026-12-06 14:46 · Sascha** — bughunt: change: core/role/builtin/jaira-role-lane/SKILL.md:172-178 - class: the base commit for 'commits since I started' is taken by the reader at its own startup, not by whoever starts reader and writer together, so a commit landing before the critique's own git rev-parse HEAD falls into diff (which the same section calls 'already judged, not yours') and outside 'commits since that sha'; example: a short in-progress lane commits while the beside-critique is still loading its skill/payload, the critique records HEAD after that commit, sees empty worktree_diff and no commits since, and judges nothing - exactly the case the new paragraph names ('a short lane can commit before you have read anything'); neither jaira-dispatcher/SKILL.md:121-131 nor jaira-worker/SKILL.md:129-138 passes a start sha in the start line; 'before your first read' is also ambiguous against the payload read 'at the top'; not a blocker: the ordinary critique lane still judges the full diff afterwards; read
+- **2026-12-06 14:46 · Sascha** — hunt report: 1 finding, 1 change (edge, not blocker), as a note on Y14JME | read as a diff since c3c7b71f2: core/role/builtin/jaira-role-lane/SKILL.md, core/shipped/shipped.sha256 (checksum verified with sha256sum; go test core/role core/shipped core/lane pass); the other 13 files unchanged since the last round, nothing new | could not reproduce the race live: it needs two agent sessions timed against each other; confirmed by reading the start lines in dispatcher/worker skills
+- **2026-12-06 14:46 · Sascha** — bughunt: done at 32fee72a3 - 1 finding (1 change, 0 pre-existing) in 15 modules, follow-up hunt since c3c7b71f2; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/board/announce.go core/gitrepo/git.go core/lane/builtin/20-in-progress.md core/release/notes/Y14JME.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 docs/AGENTS.md internal/cli/flow.go internal/cli/tickets.go
+- **2026-12-06 14:48 · Sascha** — bughunt round 2 (start sha taken too late) answered with a smaller design, not a bigger fix: dropped the 'note HEAD and judge commits since' rule; the critique beside the work now reports 'nothing in the worktree' and stops when the lane already committed - known limit, the following critique lane judges the whole committed diff (jaira-role-lane/SKILL.md:172). A start sha passed by the starter would need a new argument: rejected as growing the edge.
