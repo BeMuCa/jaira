@@ -277,7 +277,8 @@ func (s *Store) DuplicateIDs() []string { return s.dupIDs }
 // was cut before 'jaira share' put .jaira into git, or the board was never
 // shared - uses the board of the repository's main checkout: the worktree is a
 // second copy of that repository, and its tickets are on the main checkout's
-// board. A worktree that has a board keeps its own.
+// board. A worktree that has a board keeps its own - and so does one whose
+// .jaira git checked out without its tickets directory (sharedBoardIn).
 func Discover(dir string) (*Store, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -318,7 +319,7 @@ func Discover(dir string) (*Store, error) {
 //
 // A shared board's tickets travel on their refs, so its tickets directory is
 // often empty, and git does not keep an empty directory: a worktree cut from
-// such a branch has .jaira/lanes but no .jaira/tickets. Without this the
+// such a branch has .jaira but no .jaira/tickets. Without this the
 // worktree fell back to the main checkout's board, and 'jaira logbook' and
 // 'jaira update --agent-file' wrote there instead of onto the ticket's branch.
 // A .jaira directory in the worktree is the mark: only git puts one there,
