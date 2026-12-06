@@ -18,16 +18,16 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-06T14:15:20Z
-updated-at: 2026-12-06T14:41:45Z
+updated-at: 2026-12-06T14:43:12Z
 updated-by: Sascha
 claimed-by: NX2CFP-60878
 claimed-at: 2026-12-06T14:20:54Z
 outcome-what: "LogbookDir files into the worktree when it carries .jaira in git; every jaira-note write into CLAUDE.md/AGENTS.md targets Store.WorkTree; Discover stays on the main board"
 outcome-why: "logbook files and agent files ride with the branch, while the board (lanes, milestones) stays the main checkout's machine-local one"
 outcome-resolves: "logbook files left in the main checkout instead of on the ticket's branch; update --agent-file rewriting or deleting the main checkout's CLAUDE.md"
-review-summary: "none"
-round: 3
-back-from: testing
+review-summary: "internal/cli/update.go:117 refreshStaleBoard renews agent files in s.WorkTree() but stamps release.MarkLanesRefreshed(s.StateDir()), which is keyed on s.Root (store.go stateDir): one refresh run in a worktree marks the main checkout refreshed and its agent files are never renewed. Keep this automatic renewal on s.Root, beside the lane refresh and the stamp it belongs to"
+round: 4
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "none — sharedBoardIn has one caller and adds one stat only on the worktree fallback path; the test helper sharedBoardWorktree writes info/exclude, which readExclude (privateexclude_test.go) only reads, so no reuse"
@@ -69,3 +69,4 @@ question: ""
 - **2026-12-06 14:34 · Sascha** — waiting: teamlead decision on the lanes/milestones split (uds:/run/user/1000/cc-socks/69224.sock) since 15:34. Read-only .jaira edge: will fall back to the main board when MkdirAll fails, whatever option.
 - **2026-12-06 14:35 · Sascha** — decision (teamlead 2026-12-06): option 2 — revert the Discover switch; Discover stays on the main board, only logbook files and agent-file writes go to the worktree (Store.WorkTree). Reason: a split board mixes two roots in path resolution and every edge grows a finding; DoD covers logbook and update --agent-file only. pull/create landing in the main checkout belongs to 1K3RA8/EZ3V6D.
 - **2026-12-06 14:41 · Sascha** — round 2: Discover switch reverted (bughunt blocker gone: lanes/milestones stay main's; read-only .jaira edge gone with MkdirAll). LogbookDir -> branchRoot: worktree when it carries .jaira in git, Root otherwise — a private board's logbook must not land in a worktree that gets removed (test TestLogbookInWorktreeOfPrivateBoardStaysOnMain). Agent-file writes all go to s.WorkTree(): update (choose/announce/preview/renew), lanes refreshAgentNote, tui lanes, init — siblings of the same write.
+- **2026-12-06 14:42 · Sascha** — critique round 2: refreshStaleBoard (update.go:117) back to s.Root — its stamp is per Root, so writing to WorkTree split write and stamp. Explicit writes (update --agent-file, update, lanes refreshAgentNote, tui lanes, init) stay on WorkTree. branchRoot stat on every LogbookDir call let stand: logbook listing calls it a handful of times.

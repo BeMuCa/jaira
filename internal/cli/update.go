@@ -114,7 +114,7 @@ func refreshStaleBoard(s *ticket.Store) (string, error) {
 	if err != nil {
 		return refreshedLine(results, nil, nil), err
 	}
-	written, newer, err := board.RenewInAgentFiles(s.WorkTree(), set.Facts())
+	written, newer, err := board.RenewInAgentFiles(s.Root, set.Facts())
 	if err == nil {
 		err = release.MarkLanesRefreshed(s.StateDir())
 	}
