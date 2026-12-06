@@ -1005,14 +1005,14 @@ func (s *Store) RepoStateDir() string {
 	if !ok {
 		return home
 	}
-	common := commonGitDir(s.Root)
+	common := CommonGitDir(s.Root)
 	if common == "" {
 		return s.stateDir()
 	}
 	return filepath.Join(home, "repo", stateKey(common))
 }
 
-// commonGitDir is the .git directory every working tree of one clone shares, as
+// CommonGitDir is the .git directory every working tree of one clone shares, as
 // an absolute path, or "" when this is not a repository or git is missing.
 //
 // Asked of git rather than read off the disk: a worktree's .git is a file
@@ -1022,7 +1022,7 @@ func (s *Store) RepoStateDir() string {
 //
 // Shelled out from this package rather than through core/gitrepo, which
 // already imports this one.
-func commonGitDir(root string) string {
+func CommonGitDir(root string) string {
 	if _, err := exec.LookPath("git"); err != nil {
 		return ""
 	}

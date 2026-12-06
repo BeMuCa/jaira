@@ -417,7 +417,7 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 				// What actually went wrong is that git cannot see this ticket in
 				// any commit yet, so that is what is said first.
 				Message: fmt.Sprintf(
-					"lane %q requires the commits that carry this change, and git has none for %s yet. Commit the change with the ticket file alongside it, or name %s in the commit message, and the list fills itself in. To record it by hand instead: 'jaira set %s commits=<sha>[,<sha>]', or pass --commits on the move",
+					"lane %q requires the commits that carry this change, and git has none for %s yet. Commit the change with the ticket file alongside it, or name %s in the commit message, and the list fills itself in. Code in another repository: pass --commits-from <a directory in it> on the move. To record it by hand instead: 'jaira set %s commits=<sha>[,<sha>]', or pass --commits on the move",
 					target.ID, ticket.Handle(t.ID), ticket.Handle(t.ID), ticket.Handle(t.ID)) + onBranches(t, elsewhere),
 			})
 		}
@@ -508,13 +508,20 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// the design was done" failure the board exists to prevent, so a terminal
 	// lane refuses it rather than merely noting it.
 	//
-	// This applies only at terminal lanes: a plan is expected to be in progress
-	// while the ticket moves through the pipeline.
+	// It applies at terminal lanes, and on an agent's move into the lane a
+	// person accepts in (signoff): refused only at the terminal lane, the open
+	// step reached the person at acceptance — the accept button failed in
+	// their hands, for work the agent could still have finished. Only that
+	// lane: a person's checkpoint earlier in the order (a plan approval before
+	// the work) sees the plan open by design, and a lane that only takes a
+	// question is asked mid-work. Before acceptance a plan is expected to be
+	// in progress.
 	//
 	// The refusal names the step and the command that clears it. An agent reads
 	// this and can act on it; a message that only states what is wrong leaves it
 	// guessing at what to do next.
-	if target.Terminal {
+	if target.Terminal || (acceptsWork(env.Lanes, target) &&
+		t.Status != target.ID && !req.Interactive && !req.ByPerson) {
 		if complete, _ := t.PlanComplete(); !complete {
 			for i, it := range t.PlanItems {
 				if it.Settled() {
@@ -990,4 +997,28 @@ func onBranches(t *ticket.Ticket, branches []string) string {
 	}
 	return fmt.Sprintf(". Commits naming %s sit on %s: run the move in the worktree of the branch that carries the work, or merge it first",
 		ticket.Handle(t.ID), strings.Join(branches, ", "))
+}
+
+// acceptsWork reports whether l is the lane a person accepts work in: a lane
+// a person releases, not one that only takes a question, with no agentic lane
+// left between it and the terminal lane. A person's checkpoint with agent work
+// still after it is not acceptance.
+func acceptsWork(lanes *lane.Set, l *lane.Lane) bool {
+	if !l.RequiresHumanExit || l.RequiresQuestion {
+		return false
+	}
+	term := lanes.Terminal()
+	if term == nil {
+		return false
+	}
+	from, to := lanes.Index(l.ID), lanes.Index(term.ID)
+	if from < 0 || from >= to {
+		return false
+	}
+	for _, between := range lanes.Lanes[from+1 : to] {
+		if between.Agentic {
+			return false
+		}
+	}
+	return true
 }
