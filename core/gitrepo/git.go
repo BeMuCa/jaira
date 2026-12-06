@@ -141,6 +141,12 @@ func (r *Repo) Diff(shas []string) (string, []string) {
 		if strings.TrimSpace(sha) == "" {
 			continue
 		}
+		if name, _, ok := ForeignCommit(sha); ok {
+			// Recorded from a second repository: real, only not in this one.
+			b.WriteString(fmt.Sprintf("commit %s\n  (in repository %s, not this one)\n\n", sha, name))
+			unavailable = append(unavailable, sha)
+			continue
+		}
 		if !IsSHA(sha) {
 			b.WriteString(fmt.Sprintf("commit %s\n  (not a commit id)\n\n", sha))
 			unavailable = append(unavailable, sha)
