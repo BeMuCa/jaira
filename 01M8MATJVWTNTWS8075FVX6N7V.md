@@ -25,10 +25,10 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-06T23:26:42Z
+updated-at: 2026-12-06T23:27:09Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-01T16:29:24Z
+claimed-at: 2026-12-06T23:27:09Z
 outcome-what: "fixed critique findings 1-4: kind labels on every line, derived notifications over all boards, one Comms block with short form, scrolling lists"
 outcome-why: "critique send-back"
 outcome-resolves: "critique findings 1-4 of 16:13"
