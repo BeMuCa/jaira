@@ -21,21 +21,22 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-06T14:15:16Z
-updated-at: 2026-12-06T14:42:21Z
+updated-at: 2026-12-06T14:52:03Z
 updated-by: Sascha
 claimed-by: NX2CFP-55639
 claimed-at: 2026-12-06T14:20:40Z
 outcome-what: "Neuer Flag 'jaira move <id> --commits-from <dir>': sucht im zweiten Repository Commits, die das Ticket nennen, und schreibt sie als '<repo>@<sha>' in commits; die done-Ablehnung nennt den Weg; Repo.Diff zeigt solche Eintraege als 'in repository <name>'. Plan-Pruefung greift zusaetzlich beim Agenten-Move in requires-human-exit-Lanes (signoff)."
 outcome-why: "Code in einem zweiten Repository blockierte die Abnahme, bis jemand shas von Hand setzte; offene Plan-Schritte fielen erst der Person beim Accept auf."
 outcome-resolves: DoD1 Test TestMoveToDoneWithCommitsFromASecondRepository; DoD2 gate.go Meldung; DoD3 go test gruen + Notiz; DoD4 TestUnfinishedPlanRefusedBeforeThePersonsLane
-review-summary: "no findings: round-1 finding (duplicate commonDir) closed in 864f14e78; shape left as is per critique note"
-round: 3
+review-summary: "no findings in round 2 delta: acceptsWork has no existing counterpart (lane.PersonLane answers a different question - the question lane); gitStat change stays inside the one function both TUI panes call"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "none: name sanitising in foreign.go resembles core/session/session.go sanitize but differs (keeps '.', no 48-char cut, other package) - left; commonDir duplicate already folded into ticket.CommonGitDir in critique"
-test-verdict: "fail: suite green (rc=0, race on touched packages rc=0), but bughunt change findings send it back"
-hunt-verdict: "fail: 3 change findings at 864f14e78 (plan check at mid-pipeline human-exit lanes - blocker; TUI hides <repo>@<sha> beside local stat; repo name drops non-ASCII)"
+back-count: 2
+review-gaps: "none: round 2 delta checked - no duplicate of acceptsWork, no orphaned code; earlier: session.sanitize differs, left"
+test-verdict: "pass: go test -count=1 ./... rc=0, go vet clean; DoD 1-4 verified (tests named in proofs run green); binary on scratch board: --commits-from ../code records code@<sha> x2, two parallel moves both land with no duplicate, /nonexistent and the board's own repo exit 2 with nothing written"
+hunt-verdict: "fail: 1 change finding at 1886773d5 (combining marks dropped from repo names)"
+stop-after-fix: "true"
 ---
 
 # Ein Ticket, dessen Code in einem zweiten Repository liegt, kommt ohne Handarbeit nach done
@@ -80,3 +81,8 @@ hunt-verdict: "fail: 3 change findings at 864f14e78 (plan check at mid-pipeline 
 - **2026-12-06 14:35 · Sascha** — bughunt: done at 864f14e78 - 3 findings (3 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/gate/plan_test.go core/gitrepo/derive.go core/gitrepo/foreign.go core/gitrepo/foreign_test.go core/gitrepo/git.go core/release/notes/ERGX05.md core/ticket/store.go internal/cli/commitsfrom_test.go internal/cli/flow.go
 - **2026-12-06 14:38 · Sascha** — testing: zurueck an in-progress fuer die 3 bughunt-change-Funde. Plan: (1) Plan-Pruefung nur an der Personen-Lane, nach der bis zur Terminal-Lane keine agentische Lane mehr kommt; (2) gitStat.of haengt Fremd-Eintraege an die Stat an; (3) Name behaelt Unicode-Buchstaben/Ziffern. Fund (c) zwei Klon-Namen eines Repos: bekannte Grenze - Doppeleintrag stoert nur die Lesbarkeit, ein Remote-basierter Name waere eine neue Regel fuer einen Randfall.
 - **2026-12-06 14:42 · Sascha** — fix round 2: Plan-Pruefung nur an acceptsWork-Lane (keine agentische Lane mehr bis terminal); TUI gitStat.of nennt <repo>@<sha> neben der Stat (view.go + signoff.go nutzen beide of); Repo-Name behaelt Unicode-Buchstaben (проект bleibt проект).
+- **2026-12-06 14:43 · Sascha** — waiting: bughunt round 2 (subagent) since 15:43
+- **2026-12-06 14:47 · Sascha** — bughunt: change: core/gitrepo/foreign.go:85 - class: repository names whose letters carry combining marks (Unicode Mn/Mc) lose those marks to '-', so the comment's promise 'letters of any script survive' does not hold; example: 'परियोजना' is recorded as 'पर-य-जन-', and 'café' as a macOS checkout name (NFD) becomes 'cafe-' while the same repo on Linux (NFC) records 'café' - one repository under two names in commits:; label only (ForeignCommit readers git.go:144, view.go:1682 display it, nothing matches on it), so not a blocker; fix: also keep unicode.IsMark, or NFC-normalise first; ran: strings.Map with the same switch in a scratch program (prints 'पर-य-जन- cafe- café'); blame: 1886773d5 (names ERGX05)
+- **2026-12-06 14:47 · Sascha** — hunt report: 1 finding, 1 change (edge, not a blocker), as a note on ERGX05 | read whole: internal/tui/view.go (gitStat and its two callers in view.go and signoff.go), internal/tui/gitstat_test.go; read as a diff since 864f14e78: core/gate/gate.go, core/gate/plan_test.go, core/gitrepo/foreign.go, core/gitrepo/foreign_test.go; no diff: derive.go, git.go, store.go, flow.go, commitsfrom_test.go, release note | not checked: terminal control characters in a hand-edited '<repo>@<sha>' name reach the TUI unfiltered, but the raw-list fallback printed commits: unfiltered before this change too, so left out; go test ./core/gate ./core/gitrepo ./internal/tui ./internal/cli passes
+- **2026-12-06 14:47 · Sascha** — bughunt: done at 1886773d5 - 1 finding (1 change, 0 pre-existing) in 8 modules, follow-up hunt since 864f14e78; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/gate/plan_test.go core/gitrepo/derive.go core/gitrepo/foreign.go core/gitrepo/foreign_test.go core/gitrepo/git.go core/release/notes/ERGX05.md core/ticket/store.go internal/cli/commitsfrom_test.go internal/cli/flow.go internal/tui/gitstat_test.go internal/tui/view.go
+- **2026-12-06 14:51 · Sascha** — fix round 3: unicode.IsMark behalten (परियोजना bleibt ganz). NFC/NFD-Unterschied (macOS vs Linux) bleibt bekannte Grenze wie zwei Klon-Namen - Normalisierung braucht golang.org/x/text, eine neue Abhaengigkeit fuer ein reines Etikett. stop-after-fix gesetzt (2 Zeilen, kein Lock, kein Parser).

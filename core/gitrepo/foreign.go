@@ -65,9 +65,10 @@ func (r *Repo) CommitsElsewhere(boardRoot, ticketID string) ([]string, error) {
 
 // name is the repository's own name: the directory of its main checkout, so
 // every worktree of one repository records the same name. Letters of any
-// script, digits and ".-_" survive; anything else becomes "-" — a space or a
-// comma would split the entry when it is typed back on a command line, and an
-// "@" would split it in two. One repository cloned under two directory names
+// script with their combining marks, digits and ".-_" survive; anything else
+// becomes "-" — a space or a comma would split the entry when it is typed
+// back on a command line, and an "@" would split it in two. One repository
+// under two directory names (two clones, or NFC on Linux and NFD on macOS)
 // records two names: a known limit, the entries only read twice.
 func (r *Repo) name() (string, error) {
 	common := ticket.CommonGitDir(r.Dir)
@@ -82,7 +83,7 @@ func (r *Repo) name() (string, error) {
 	}
 	clean := strings.Map(func(c rune) rune {
 		switch {
-		case unicode.IsLetter(c), unicode.IsDigit(c), c == '.', c == '_', c == '-':
+		case unicode.IsLetter(c), unicode.IsMark(c), unicode.IsDigit(c), c == '.', c == '_', c == '-':
 			return c
 		}
 		return '-'

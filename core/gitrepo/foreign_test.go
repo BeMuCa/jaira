@@ -67,6 +67,14 @@ func TestCommitsElsewhereNamesTheRepository(t *testing.T) {
 		if name, err := (&Repo{Dir: cyr}).name(); err != nil || name != "проект" {
 			t.Errorf("name of проект = %q, %v", name, err)
 		}
+		// Combining marks belong to their letter (Devanagari vowel signs).
+		dev := filepath.Join(root, "परियोजना")
+		if out, err := exec.Command("git", "init", "-q", dev).CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v\n%s", err, out)
+		}
+		if name, err := (&Repo{Dir: dev}).name(); err != nil || name != "परियोजना" {
+			t.Errorf("name of परियोजना = %q, %v", name, err)
+		}
 	}()
 	for _, dir := range []string{code, wt} {
 		got, err := (&Repo{Dir: dir}).CommitsElsewhere(board, id)
