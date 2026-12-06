@@ -25,14 +25,14 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-06T23:36:22Z
+updated-at: 2026-12-06T23:37:53Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:36:22Z
 outcome-what: "pr_assigned and pr_review_requested Comms entries, from the same pr.Read call as the other PR kinds: every open PR, 15-min throttle, first poll is baseline; assignees added to pr.PR for GitHub and GitLab"
 outcome-why: "DoD 10 from berkc 07.12"
 outcome-resolves: "DoD 10"
-review-summary: "round 2 (delta eb0febd3b..5dfcac663): all 4 round-1 findings (note 16:13) fixed - 1) core/inbox/rows.go Line uses Label(kind), drops empty handle/from, bundles only Assigned/Taken; prpoll entry() sets Title. 2) DeriveBoard derives over all tickets (cli all, tui m.allTickets) with each board's own terminal lane (boardTerminal), absent member counts finished only if in FiledAwayIDs (archive+logbook, so rejected counts). 3) view.go header renders the block once, short form ✉N when gap<1. 4) Notification/Chat windowed via fitWindow, chat shows tail. Non-blocking: core/inbox/derive.go DeriveBoard reads every archive/logbook dir (FiledAwayIDs) on each TUI loadInbox - could be called lazily only when a milestone has an absent member; internal/tui/inbox.go rowCosts is a one-caller helper (fitWindow costs of 1). go vet + go test core/inbox core/refsync internal/cli internal/tui ok."
+review-summary: "none (round on babf79a59..2784fb39, DoD 10). Non-blocking only: core/inbox/rows.go Line renders a pr_assigned/pr_review_requested entry for a PR naming no ticket of mine as 'assigned to you on a pull request:  (note: <PR title>)' - no PR number, empty title slot; putting the PR title in Title or '#n' in Text would read better"
 round: 3
 back-from: testing
 back-by: lane
