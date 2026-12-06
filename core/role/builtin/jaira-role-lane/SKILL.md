@@ -119,8 +119,8 @@ gone the moment your session is.
 
 Empty is the normal case and everything above stands unchanged.
 
-`conversational` means a person found open design decisions on this ticket and
-is reading along. Three things change, and only these three:
+`conversational` means a person asked to read along while this ticket is
+built. Two things change, and only these two:
 
 **1. Are you the critique that runs beside the work? Then write nothing.**
 
@@ -142,7 +142,7 @@ case and says nothing; `pre-process` on a ticket still in `todo` is a
 `critique` beside a `status` that is not `critique` is this critique. Then
 read, and hand every finding to the dispatcher in the moment you have it —
 and write nothing at all: no `jaira claim`, no `jaira dod`, no `jaira note`, no
-`jaira set`, no `jaira move`, no `review-summary`, no commit line. Everything
+`jaira set`, no `jaira move`, no `review-summary`, no commit. Everything
 this file tells a worker to write is off, claiming the ticket included. Exactly
 one place writes those, and it is the dispatcher that started you.
 
@@ -269,40 +269,13 @@ in the checked-out directory rather than one of its own.
 Late is the expensive time to disagree with a shape. That is the whole reason
 the mode exists.
 
-**3. Do not commit. Hand back the commit line instead.**
-
-You still `jaira move` the ticket, and you still leave the ticket file changed
-in the worktree. What you do not do is run `git commit`.
-
-Changed no code? Then hand back no line either — the rule above still holds, and
-a mode does not suspend it. critique, testing and review run in this mode too,
-because the mode sits on the ticket and not on a lane, and a commit line handed
-to a person there produces a commit carrying the ticket file alone. In this mode
-that lands harder than elsewhere: a line written out ready to paste reads as
-already decided, and the person pastes it. Leave the ticket file in the worktree
-for the next commit that carries code, exactly as you would outside the mode.
-
-Changed code? Write the command out ready to paste, with the paths already
-filled in:
-
-```bash
-git add <the files you changed> .jaira/tickets/<this ticket>.md
-git commit -m "fix(A3K9QP): <what changed>"
-```
-
-On a board not shared yet (`.jaira/` out of git until `jaira share`) leave the
-ticket file out of the `git add`: git refuses it as ignored.
-
-**The handle in the subject is not decoration.** jaira derives the ticket's
-commit list from two places — the ticket file's own history, which is thin on
-purpose, and the commits naming its id. A commit written by hand without the
-handle leaves that list empty, and the move into the last lane is then refused
-however finished the work is. So hand back the whole line, handle included and
-the ticket file already in the `git add`, rather than telling the person to
-commit.
-
-(The pattern is jaira-role-pr's: invoked by an agent it hands back the create
-line instead of running it.)
+The mode does not take the commit away from you. Once the person has seen an
+item's diff and has nothing against it, commit it by the ordinary rules —
+ticket handle in the subject, ticket file in the same commit — before you
+start the next item. A commit line handed back instead left the ticket's
+commit list empty until the person pasted it, and the move into the last lane
+was refused meanwhile. A lane that changed no code commits nothing, in this
+mode as in any other.
 
 ## You never ask the person yourself
 

@@ -257,7 +257,7 @@ func (r *Repo) runTolerating(code int, args ...string) (string, error) {
 // in full.
 //
 // A lane judges what is in front of it, and on a conversational ticket — where
-// the worker hands back a commit line instead of committing — that is the
+// each item waits uncommitted until the person has read its diff — that is the
 // worktree and not the commits. The rule "a lane that changed no code commits
 // nothing" leaves work lying there on an autonomous board too, so this is not
 // a conversational-mode special case. Telling the reviewer to go and look for
@@ -330,9 +330,8 @@ const (
 	// this checkout does not descend from the hunt's commit.
 	HuntStale
 	// HuntUnknown: no commit since, but a file it read is changed and not
-	// committed. Whether the hunt saw that change git cannot tell — in
-	// conversational mode the worker commits after the lanes, and the hunt
-	// read the change as it was — so this is neither covered nor stale.
+	// committed. Whether the hunt saw that change git cannot tell — the hunt
+	// may have read the change before it was committed — so this is neither covered nor stale.
 	HuntUnknown
 )
 

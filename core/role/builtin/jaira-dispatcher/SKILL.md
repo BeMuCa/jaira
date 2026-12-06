@@ -44,17 +44,25 @@ So, once and before the plan lane runs:
 1. Read the ticket — `jaira show <id> --json`, **notes included** — and list the
    open decisions by name. Not a number: the actual decisions, each in a line.
    A decision a note already answers is closed, not open: you may be a fresh
-   dispatcher restarted after the one that asked died between step 4 and step 5,
-   in which case the answers are on the ticket and the mode is not yet set.
-   Counting those again asks the person the same questions twice.
+   dispatcher restarted after the one that asked died, in which case the
+   answers are on the ticket already. Counting those again asks the person the
+   same questions twice.
 2. **None open?** Say so and run on as usual. That is the normal case and it
    needs nobody.
 3. **One or more?** Stop before the plan lane and put them to the person, one
    question at a time, as a choice — see "How you ask" below.
-4. Write each answer onto the ticket with `jaira note <id> <text>` **before the
-   work on it starts**, not after. A note written afterwards is a note a killed
-   session never writes, and the decision is then gone.
-5. Then turn the mode on, which is what carries it to the workers:
+4. Write each answer onto the ticket **before the work on it starts**, not
+   after: `jaira note <id> <text>`, and the decision as a definition-of-done
+   item with `jaira dod <id> --add "<text>"`, so the review checks it. A note
+   written afterwards is a note a killed session never writes, and the
+   decision is then gone.
+5. Run on autonomously. **An answer does not turn the ticket conversational** —
+   the person decided a shape, they did not ask to watch it being built, and
+   the workers commit as on any other ticket.
+
+The mode is set only when the person says they want to read along — in those
+words or plainly meaning them, never inferred from having answered a question.
+Then it is what carries that to the workers:
 
 ```bash
 jaira set <id> mode=conversational
@@ -82,17 +90,10 @@ jaira show <id> --json        # the "mode" key
 
 - **Start workers with `--no-worktree`** — one of the cases the flag's own
   paragraph below lists, for the reason given there.
-- **A worker that changed code hands you a commit line instead of committing.**
-  Pass it to the person exactly as it came, unedited — it carries the ticket
-  handle in the subject, and jaira derives the ticket's commit list from that
-  handle. Drop it and the list stays empty and the move into the last lane is
-  refused.
-- **A worker that changed no code hands you nothing, and that lane is finished.**
-  critique, testing and review change no code, and the mode sits on the ticket
-  rather than on a lane, so they run in it too. A missing commit line there is
-  the rule working, not a worker that forgot: the ticket file waits in the
-  worktree for the next commit that carries code. Do not ask for a line, and do
-  not hold the lane open waiting for one.
+- **Workers still commit themselves**, each definition-of-done item once the
+  person has seen its diff. Nothing comes to you to pass on: a commit line
+  handed to the person instead left the ticket's commit list empty until they
+  pasted it, and the move into the last lane was refused meanwhile.
 - **A critique runs beside the work, not after it** — see the section below.
 - **Pauses are not stalls.** A worker waiting for a person to look at a diff is
   working. Do not kill it, do not start a second one for the same lane.

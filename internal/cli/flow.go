@@ -693,9 +693,8 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			// Uncommitted work counts. A lane judges what is in front of it,
 			// and the rule "a lane that changed no code commits nothing"
 			// leaves the implementer's work lying in the worktree on an
-			// autonomous board just as a conversational ticket does, where
-			// the worker hands back a commit line instead of committing at
-			// all. Left out, the payload is a fraction reported complete —
+			// autonomous board, and a conversational ticket holds each item
+			// uncommitted until the person has read its diff. Left out, the payload is a fraction reported complete —
 			// the same silent failure the commit list above was fixed for,
 			// one step further along. A failure to read it is not fatal: the
 			// commits are still worth judging, and the source token stays

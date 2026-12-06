@@ -834,8 +834,8 @@ thinking they have seen everything.
 id, title, goal, question, review, the newest finished bug hunt as bughunt
 (at: its commit; state: ok when no commit naming the ticket since touched
 the files it read, fail when one did, unknown when a file it read is changed
-and not committed - in conversational mode, committing the hunted work after
-the hunt turns it fail until the next hunt - and skipped on a stop-after-fix
+and not committed - committing the hunted work after the hunt turns it fail
+until the next hunt - and skipped on a stop-after-fix
 ticket whose hunt does not cover HEAD; null without a finished hunt, except
 on a stop-after-fix ticket, where it is skipped with an empty at), the newest four notes as notes_last and how many
 there are as notes_total.`,

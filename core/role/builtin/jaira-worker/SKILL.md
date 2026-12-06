@@ -77,18 +77,25 @@ before `in-progress` where the ticket's path has no plan lane:
 1. Read the ticket — `jaira show <id> --json`, **notes included** — and list the
    open decisions by name. Not a number: the actual decisions, each in a line.
    A decision a note already answers is closed, not open: you may be a fresh
-   worker restarted after the one that asked died before it set the mode, in
-   which case the answers are on the ticket and the mode is not yet set.
-   Counting those again asks the person the same questions twice.
+   worker restarted after the one that asked died, in which case the answers
+   are on the ticket already. Counting those again asks the person the same
+   questions twice.
 2. **None open?** Say so and run on. That is the normal case and needs nobody.
    A decision you can settle from the code, the ticket or a sensible default is
    not open either: settle it, and write the decision and its reason into a
    `jaira note`, so the reviewer and the person can disagree with it.
 3. **One or more that only the person can take?** Stop before the plan and put
    them to the person, one question at a time, as a choice — see "How you ask".
-4. Write each answer onto the ticket with `jaira note <id> <text>` **before the
-   work on it starts**, not after.
-5. Then turn the mode on:
+4. Write each answer onto the ticket **before the work on it starts**, not
+   after: `jaira note <id> <text>`, and the decision as a definition-of-done
+   item with `jaira dod <id> --add "<text>"`, so the review checks it.
+5. Run on autonomously. **An answer does not turn the ticket conversational** —
+   the person decided a shape, they did not ask to watch it being built, and
+   you commit as on any other ticket.
+
+`mode=conversational` is set only when the person says they want to read along
+— in those words or plainly meaning them, never inferred from having answered
+a question:
 
 ```bash
 jaira set <id> mode=conversational
@@ -113,19 +120,13 @@ never out of the line that started you.
   Otherwise show the diff itself — and the contents of every new `??` file —
   beside the `--proof` you just recorded, and wait for the person before
   building on it.
-- **Do not commit. Hand back the commit line instead**, ready to paste, the
-  ticket file in the `git add` and the ticket handle in the subject:
-
-  ```bash
-  git add <the files you changed> .jaira/tickets/<this ticket>.md
-  git commit -m "fix(A3K9QP): <what changed>"
-  ```
-
-  On a board not shared yet (`.jaira/` out of git until `jaira share`) leave
-  the ticket file out of the `git add`: git refuses it as ignored.
-
-  A lane that changed no code hands back no line — the ticket file waits for
-  the next commit that carries code, as it always does.
+- **You still commit yourself**, by the ordinary rules: once the person has
+  seen an item's diff and has nothing against it, commit it — ticket handle in
+  the subject, ticket file in the same commit — before the next item. The
+  pause is for reading, not for handing the commit over: a commit line handed
+  back instead left the ticket's commit list empty until the person pasted it,
+  and the acceptance refused the move with "requires the commits ... git has
+  none". A lane that changed no code commits nothing, as always.
 - **A critique reads beside you while you implement.** Start a second agent on
   the same ticket and the same directory: `/jaira-role-lane <id> critique`
   (see "Starting another agent" for how). It reads only — no claim, no dod, no
