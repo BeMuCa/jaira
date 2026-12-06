@@ -140,3 +140,37 @@ func TestMoveIntoNoSuchLaneRefused(t *testing.T) {
 		t.Fatalf("expected a %s violation, got %v", CodeNoSuchLane, vs)
 	}
 }
+
+// The class: a check that stands only at the terminal lane refuses the person
+// pressing accept, not the agent that left the work unfinished. The plan check
+// therefore also stands on an agent's move into the lane a person releases,
+// and nowhere a plan is still expected to be under way — not the lane that
+// takes questions mid-work, not a person's own move, not the lanes between.
+func TestUnfinishedPlanRefusedBeforeThePersonsLane(t *testing.T) {
+	body := "## Plan\n\n- [x] write the spec\n- [ ] implement\n\n## Definition of Done\n\n- [x] the criterion\n"
+	cases := []struct {
+		name    string
+		req     Request
+		refused bool
+	}{
+		{"terminal lane", Request{To: "done"}, true},
+		{"agent into signoff", Request{To: "signoff"}, true},
+		{"person into signoff in the board", Request{To: "signoff", Interactive: true}, false},
+		{"person into signoff on the command line", Request{To: "signoff", ByPerson: true}, false},
+		{"question lane", Request{To: "human", Question: "which?"}, false},
+		{"agentic lane", Request{To: "critique"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := false
+			for _, v := range CheckAdvance(testEnv(t), ticketWith(body), c.req) {
+				if v.Code == CodePlanIncomplete {
+					got = true
+				}
+			}
+			if got != c.refused {
+				t.Errorf("move to %s: plan refusal %v, want %v", c.req.To, got, c.refused)
+			}
+		})
+	}
+}

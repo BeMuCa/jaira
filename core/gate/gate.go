@@ -417,7 +417,7 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 				// What actually went wrong is that git cannot see this ticket in
 				// any commit yet, so that is what is said first.
 				Message: fmt.Sprintf(
-					"lane %q requires the commits that carry this change, and git has none for %s yet. Commit the change with the ticket file alongside it, or name %s in the commit message, and the list fills itself in. To record it by hand instead: 'jaira set %s commits=<sha>[,<sha>]', or pass --commits on the move",
+					"lane %q requires the commits that carry this change, and git has none for %s yet. Commit the change with the ticket file alongside it, or name %s in the commit message, and the list fills itself in. Code in another repository: pass --commits-from <a directory in it> on the move. To record it by hand instead: 'jaira set %s commits=<sha>[,<sha>]', or pass --commits on the move",
 					target.ID, ticket.Handle(t.ID), ticket.Handle(t.ID), ticket.Handle(t.ID)) + onBranches(t, elsewhere),
 			})
 		}
@@ -508,13 +508,19 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// the design was done" failure the board exists to prevent, so a terminal
 	// lane refuses it rather than merely noting it.
 	//
-	// This applies only at terminal lanes: a plan is expected to be in progress
-	// while the ticket moves through the pipeline.
+	// It applies at terminal lanes, and on an agent's move into a lane a
+	// person releases (signoff): refused only at the terminal lane, the open
+	// step reached the person at acceptance — the accept button failed in
+	// their hands, for work the agent could still have finished. A lane that
+	// only takes a question is not one of them: a question is asked mid-work,
+	// while the plan is still in progress, as the hunt check below says too.
+	// Before that a plan is expected to be in progress.
 	//
 	// The refusal names the step and the command that clears it. An agent reads
 	// this and can act on it; a message that only states what is wrong leaves it
 	// guessing at what to do next.
-	if target.Terminal {
+	if target.Terminal || (target.RequiresHumanExit && !target.RequiresQuestion &&
+		t.Status != target.ID && !req.Interactive && !req.ByPerson) {
 		if complete, _ := t.PlanComplete(); !complete {
 			for i, it := range t.PlanItems {
 				if it.Settled() {
