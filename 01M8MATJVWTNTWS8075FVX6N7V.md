@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-06T23:26:40Z
+updated-at: 2026-12-06T23:26:42Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T16:29:24Z
@@ -62,6 +62,7 @@ review-gaps: "DeriveBoard now reads the archive/logbook dirs (FiledAwayIDs) lazi
   proof: core/release/notes/VX6N7V.md
 - [x] Notification zeigt die V1-Typen aus der Note vom 01.12 (1,2,3,4,5,6,8,10+PR abgelehnt,17,18,20), jeder mit eigenem Test, nicht nur Ticket-Zuweisungen
   proof: internal/tui TestEveryNotificationKindIsListed (one row per kind); core/inbox TestAQuestionOnMyHumanTicketIsDerived, TestEachKindNamesItselfInItsLine, TestAMemberAbsentFromTheInputIsFinishedOnlyWhenFiled; internal/cli TestInboxDerivesOverEveryBoard (DeriveBoard, logbook now read lazily); core/refsync TestAGiveBackOfMyTicketRecordsAnEntry, TestAForeignCommentOnMyPullRequestRecordsAnEntry, TestAMergedPullRequestRecordsAnEntry
+- [ ] PR-Meldungen auch fuer 'als Assignee in einen PR eingetragen' und 'Review von dir angefragt', aus demselben gh/glab-Aufruf alle 15 min; je ein Test
 
 ## Options
 
