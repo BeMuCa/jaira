@@ -21,10 +21,18 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-06T14:15:16Z
-updated-at: 2026-12-06T14:30:43Z
+updated-at: 2026-12-06T14:31:20Z
 updated-by: Sascha
 claimed-by: NX2CFP-55639
 claimed-at: 2026-12-06T14:20:40Z
+outcome-what: "Neuer Flag 'jaira move <id> --commits-from <dir>': sucht im zweiten Repository Commits, die das Ticket nennen, und schreibt sie als '<repo>@<sha>' in commits; die done-Ablehnung nennt den Weg; Repo.Diff zeigt solche Eintraege als 'in repository <name>'. Plan-Pruefung greift zusaetzlich beim Agenten-Move in requires-human-exit-Lanes (signoff)."
+outcome-why: "Code in einem zweiten Repository blockierte die Abnahme, bis jemand shas von Hand setzte; offene Plan-Schritte fielen erst der Person beim Accept auf."
+outcome-resolves: DoD1 Test TestMoveToDoneWithCommitsFromASecondRepository; DoD2 gate.go Meldung; DoD3 go test gruen + Notiz; DoD4 TestUnfinishedPlanRefusedBeforeThePersonsLane
+review-summary: "core/gitrepo/foreign.go commonDir() is a second copy of core/ticket/store.go commonGitDir (same git question, same purpose); export that one as ticket.CommonGitDir and call it from name() and sameRepository()"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Ein Ticket, dessen Code in einem zweiten Repository liegt, kommt ohne Handarbeit nach done
@@ -61,3 +69,4 @@ claimed-at: 2026-12-06T14:20:40Z
 - **2026-12-06 14:22 · Sascha** — decision: Weg fuer DoD1 = 'jaira move <id> --commits-from <dir>' (auch auf jedem Move, z.B. in-progress->critique). jaira sucht dort Commits, die die ID nennen, und schreibt sie als '<basename des repo-toplevel>@<sha>' in commits. Grund: kein Pfad im geteilten Ticket (teamlead), kein Abtippen von shas; die Cockpit-Abnahme findet die Liste dann schon vor. Repo-Name = Verzeichnisname, weil das Ausloeser-Repo kein Remote hat.
 - **2026-12-06 14:23 · Sascha** — decision DoD4: Plan-Pruefung zusaetzlich an Lanes mit requires-human-exit (signoff), nicht an human (requires-question: nimmt Fragen mitten in der Arbeit, wie der Hunt-Check daneben). Geschwister-Gates geprueft: DoD-komplett (requires-nonmodel-signal) bleibt nur terminal, weil DoD-Punkte oft die Abnahme durch die Person selbst sind; requires-commits bleibt nur terminal, weil im conversational-Modus die Person erst committet; outcome wird schon beim Verlassen von in-progress erzwungen (OutputOwed).
 - **2026-12-06 14:30 · Sascha** — Geschwister: logbook.go:323 raet nach dem Ablegen noch 'jaira set commits=' - dort laeuft kein move mehr, darum unveraendert. Ein Verzeichnis innerhalb .git eines zweiten Repos wird abgelehnt (kein Arbeitsbaum) - gemeint ist ein Verzeichnis im Arbeitsbaum.
+- **2026-12-06 14:31 · Sascha** — critique: foreign.go commonDir() dupliziert ticket/store.go commonGitDir - exportieren und wiederverwenden. Sonst gelassen: --commits-from auf move passt neben --commits; same-repository-Ablehnung bleibt (sonst Doppel-Eintraege sha und name@sha); TUI gitStat filtert Nicht-SHAs schon (view.go:1675).

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // A ticket's code does not always live in the repository its board lives in.
@@ -44,7 +46,7 @@ func (r *Repo) CommitsElsewhere(boardRoot, ticketID string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if same, _ := r.sameRepository(boardRoot); same {
+	if r.sameRepository(boardRoot) {
 		return nil, ErrSameRepository
 	}
 	// No ticket path: the second repository has no ticket file, only commit
@@ -65,9 +67,9 @@ func (r *Repo) CommitsElsewhere(boardRoot, ticketID string) ([]string, error) {
 // commits: entry carries safely survive — a space or a comma would split the
 // entry when it is typed back on a command line.
 func (r *Repo) name() (string, error) {
-	common, err := r.commonDir()
-	if err != nil {
-		return "", err
+	common := ticket.CommonGitDir(r.Dir)
+	if common == "" {
+		return "", fmt.Errorf("cannot find the git directory of %s", r.Dir)
 	}
 	base := filepath.Base(common)
 	if base == ".git" {
@@ -90,39 +92,10 @@ func (r *Repo) name() (string, error) {
 
 // sameRepository reports whether dir lies in the same repository as r, its
 // worktrees included: both share one common git directory.
-func (r *Repo) sameRepository(dir string) (bool, error) {
+func (r *Repo) sameRepository(dir string) bool {
 	if dir == "" {
-		return false, nil
+		return false
 	}
-	mine, err := r.commonDir()
-	if err != nil {
-		return false, err
-	}
-	theirs, err := (&Repo{Dir: dir}).commonDir()
-	if err != nil {
-		return false, nil
-	}
-	return mine == theirs, nil
-}
-
-// commonDir is the absolute git directory every worktree of the repository
-// shares. Asked without --path-format, which git before 2.31 does not know:
-// a relative answer is relative to Dir, where git ran.
-func (r *Repo) commonDir() (string, error) {
-	out, err := r.run("rev-parse", "--git-common-dir")
-	if err != nil {
-		return "", err
-	}
-	dir := filepath.FromSlash(strings.TrimSpace(out))
-	if !filepath.IsAbs(dir) {
-		base, err := filepath.Abs(r.Dir)
-		if err != nil {
-			return "", err
-		}
-		dir = filepath.Join(base, dir)
-	}
-	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
-		dir = resolved
-	}
-	return filepath.Clean(dir), nil
+	mine := ticket.CommonGitDir(r.Dir)
+	return mine != "" && mine == ticket.CommonGitDir(dir)
 }
