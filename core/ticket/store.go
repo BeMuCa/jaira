@@ -277,8 +277,7 @@ func (s *Store) DuplicateIDs() []string { return s.dupIDs }
 // was cut before 'jaira share' put .jaira into git, or the board was never
 // shared - uses the board of the repository's main checkout: the worktree is a
 // second copy of that repository, and its tickets are on the main checkout's
-// board. A worktree that has a board keeps its own - and so does one whose
-// .jaira git checked out without its tickets directory (sharedBoardIn).
+// board. A worktree that has a board keeps its own.
 func Discover(dir string) (*Store, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -301,40 +300,10 @@ func Discover(dir string) (*Store, error) {
 			if err != nil {
 				return nil, err
 			}
-			tree := filepath.Join(abs, rel)
-			if own, err := sharedBoardIn(tree); err != nil {
-				return nil, err
-			} else if own {
-				return &Store{Root: tree}, nil
-			}
-			return &Store{Root: root, tree: tree}, nil
+			return &Store{Root: root, tree: filepath.Join(abs, rel)}, nil
 		}
 	}
 	return nil, ErrNoStore
-}
-
-// sharedBoardIn reports whether tree - a linked worktree's copy of the main
-// checkout's board root - carries the board in git, and gives it back its
-// tickets directory when it does.
-//
-// A shared board's tickets travel on their refs, so its tickets directory is
-// often empty, and git does not keep an empty directory: a worktree cut from
-// such a branch has .jaira but no .jaira/tickets. Without this the
-// worktree fell back to the main checkout's board, and 'jaira logbook' and
-// 'jaira update --agent-file' wrote there instead of onto the ticket's branch.
-// A .jaira directory in the worktree is the mark: only git puts one there,
-// when something under it is committed - lanes, tags, the logbook, whichever
-// the board shares - while a private board is excluded from git and leaves
-// none, and nothing jaira does on the fallback board writes into the worktree.
-func sharedBoardIn(tree string) (bool, error) {
-	fi, err := os.Stat(filepath.Join(tree, DirName))
-	if err != nil || !fi.IsDir() {
-		return false, nil
-	}
-	if err := os.MkdirAll(filepath.Join(tree, DirName, TicketsSubdir), 0o755); err != nil {
-		return false, err
-	}
-	return true, nil
 }
 
 // WorkTree is the working tree git is asked about - its HEAD, its branch, its
@@ -389,7 +358,29 @@ func (s *Store) SharedDir() string { return filepath.Join(s.dir(), SharedSubdir)
 
 // LogbookDir is where tickets taken off the board with their commits stamped
 // live, grouped into dated per-person folders.
-func (s *Store) LogbookDir() string { return filepath.Join(s.dir(), LogbookSubdir) }
+func (s *Store) LogbookDir() string { return filepath.Join(s.branchRoot(), DirName, LogbookSubdir) }
+
+// branchRoot is where board files that ride with a branch are written: the
+// worktree a command runs in when that worktree carries .jaira in git, Root
+// otherwise.
+//
+// A shared board's tickets travel on their refs, so its tickets directory is
+// often empty and git leaves it out of a worktree; Discover then falls back to
+// the main checkout's board, which keeps its machine-local lanes and
+// milestones. A logbook file is committed, though, and belongs on the branch
+// the command runs on - written to the main checkout, the ticket's branch
+// never carries it. A private board is excluded from git and leaves no .jaira
+// in a worktree: there the logbook stays on Root, where it outlives the
+// worktree.
+func (s *Store) branchRoot() string {
+	if s.tree == "" {
+		return s.Root
+	}
+	if fi, err := os.Stat(filepath.Join(s.tree, DirName)); err == nil && fi.IsDir() {
+		return s.tree
+	}
+	return s.Root
+}
 
 // MilestonesDir is where the board's milestone files live.
 func (s *Store) MilestonesDir() string { return filepath.Join(s.dir(), MilestonesSubdir) }

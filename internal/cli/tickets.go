@@ -87,7 +87,7 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 			if !shared {
 				p = board.Prepare(s.Root, boardLanes.Facts())
 			} else {
-				p.Notes, p.NoteErr = board.AnnounceInAgentFiles(s.Root, boardLanes.Facts())
+				p.Notes, p.NoteErr = board.AnnounceInAgentFiles(s.WorkTree(), boardLanes.Facts())
 				// A board 'share --undo' made private again is in git and
 				// excluded: its /.jaira/ covers the milestones already.
 				if !board.Ignored(s.Root) {

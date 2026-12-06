@@ -142,9 +142,10 @@ func sharedBoardWorktree(t *testing.T) (dir, wt string) {
 	return dir, wt
 }
 
-// A worktree of a shared board whose tickets directory git left out works on
-// its own board: 'jaira logbook' files into the worktree, so the ticket's
-// branch carries the logbook file, and the main checkout is left as it was.
+// A worktree of a shared board whose tickets directory git left out stays on
+// the main checkout's board, but 'jaira logbook' files into the worktree, so
+// the ticket's branch carries the logbook file, and the main checkout keeps
+// no copy of it.
 func TestLogbookInWorktreeOfSharedBoardWritesThere(t *testing.T) {
 	dir, wt := sharedBoardWorktree(t)
 	out, err := runCLI(t, wt, "create", "worked in the worktree", "--goal", "g", "--context", "c", "--dod", "d", "--follows", "none")
@@ -227,5 +228,56 @@ func TestUpdateAgentFileInWorktreeOfSharedBoardWritesThere(t *testing.T) {
 	}
 	if b, err := os.ReadFile(filepath.Join(wt, "AGENTS.md")); err != nil || !strings.Contains(string(b), "jaira") {
 		t.Fatalf("the worktree's AGENTS.md has no jaira note: %v\n%s", err, b)
+	}
+}
+
+// A private board leaves no .jaira in a worktree: 'jaira logbook' run there
+// files into the main checkout's logbook, which outlives the worktree, and
+// grows no .jaira in the worktree.
+func TestLogbookInWorktreeOfPrivateBoardStaysOnMain(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	dir := repoWithCommit(t)
+	if out, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatalf("init: %v\n%s", err, out)
+	}
+	wt := filepath.Join(t.TempDir(), "wt")
+	gitRun(t, dir, "worktree", "add", "--quiet", "-b", "feat/x", wt)
+	if out, err := runCLI(t, wt, "create", "private work", "--goal", "g", "--context", "c", "--dod", "d", "--follows", "none"); err != nil {
+		t.Fatalf("create in the worktree: %v\n%s", err, out)
+	}
+	s, err := ticket.Discover(wt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, err := s.List()
+	if err != nil || len(ts) != 1 {
+		t.Fatalf("List = %v, %v", ts, err)
+	}
+	id := ticket.Handle(ts[0].ID)
+	if _, err := s.Mutate(id, func(tk *ticket.Ticket) error { return tk.Doc().SetScalar(ticket.FieldStatus, "done") }); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, "work.txt"), []byte("work\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, wt, "add", "work.txt")
+	gitRun(t, wt, "commit", "--quiet", "-m", "fix("+id+"): work")
+
+	out, err := runCLI(t, wt, "logbook", id, "--json")
+	if err != nil {
+		t.Fatalf("logbook in the worktree: %v\n%s", err, out)
+	}
+	var payload struct {
+		Path string `json:"path"`
+	}
+	if err := json.Unmarshal([]byte(out), &payload); err != nil {
+		t.Fatalf("unmarshal %q: %v", out, err)
+	}
+	mainLogbook := filepath.Join(dir, ticket.DirName, "logbook")
+	if rel, err := filepath.Rel(mainLogbook, payload.Path); err != nil || strings.HasPrefix(rel, "..") {
+		t.Fatalf("logbook filed to %s, want under %s", payload.Path, mainLogbook)
+	}
+	if _, err := os.Stat(filepath.Join(wt, ticket.DirName)); !os.IsNotExist(err) {
+		t.Fatalf("the worktree grew a .jaira: %v", err)
 	}
 }

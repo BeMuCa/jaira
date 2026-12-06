@@ -114,7 +114,7 @@ func refreshStaleBoard(s *ticket.Store) (string, error) {
 	if err != nil {
 		return refreshedLine(results, nil, nil), err
 	}
-	written, newer, err := board.RenewInAgentFiles(s.Root, set.Facts())
+	written, newer, err := board.RenewInAgentFiles(s.WorkTree(), set.Facts())
 	if err == nil {
 		err = release.MarkLanesRefreshed(s.StateDir())
 	}
@@ -253,11 +253,11 @@ installed.`,
 			var notesWritten []string
 			var noteErr error
 			if setup.dry {
-				notesWritten, noteErr = board.PreviewAgentFiles(s.Root, agentFile, boardLanes.Facts())
+				notesWritten, noteErr = board.PreviewAgentFiles(s.WorkTree(), agentFile, boardLanes.Facts())
 			} else if agentFile != "" {
-				notesWritten, noteErr = board.ChooseAgentFiles(s.Root, agentFile, boardLanes.Facts())
+				notesWritten, noteErr = board.ChooseAgentFiles(s.WorkTree(), agentFile, boardLanes.Facts())
 			} else {
-				notesWritten, noteErr = board.AnnounceInAgentFiles(s.Root, boardLanes.Facts())
+				notesWritten, noteErr = board.AnnounceInAgentFiles(s.WorkTree(), boardLanes.Facts())
 			}
 			if noteErr != nil {
 				return fail(ExitError, "prepare_failed", "could not update an agent instruction file: %v", noteErr)
