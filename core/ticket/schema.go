@@ -38,13 +38,10 @@ const (
 	FieldClaimedBy = "claimed-by"
 
 	// FieldMode says how this ticket is to be worked, not what it contains.
-	// Empty is the default: lanes run autonomously. "conversational" says the
-	// dispatcher found open design decisions on it and a person is reading
-	// along — the worker shows its diff after each definition-of-done item and,
-	// when its lane changed code, hands back a commit line instead of
-	// committing itself. A lane that changed none hands back no line: the mode
-	// sits on the ticket, so critique, testing and review run in it too, and
-	// there the ordinary rule still holds — no code, no commit.
+	// Empty is the default: lanes run autonomously. "conversational" says a
+	// person asked to read along — the worker shows its diff after each
+	// definition-of-done item and still commits itself at the end of the lane.
+	// An answered design question does not set it.
 	//
 	// It sits on the ticket rather than in the line that starts the worker so
 	// that it survives a killed session: a fresh worker reads the mode off
