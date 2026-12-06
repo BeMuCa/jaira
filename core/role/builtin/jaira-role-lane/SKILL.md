@@ -82,6 +82,8 @@ reads, and reports what it finds to the dispatcher that started it:
   from the lane whose outputs name them (in-progress). Every later lane reads
   the outcome as its input: it moves without them, and a move that would
   replace the outcome is refused
+- the ticket's code lives in a second repository? Add `--commits-from <dir of
+  that repository>` to the move, or its commits stay off the ticket
 - **did you change code?** Then commit it and the ticket file together:
   `git add` the files you changed and `.jaira/tickets/<this ticket>.md` by path
   — never `-A`, another session may be working in the same worktree — and name

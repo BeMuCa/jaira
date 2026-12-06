@@ -1363,6 +1363,6 @@ d1c72a947297eeca8edf2f3b9c987265d4be663e414f9afd96184295684c9ab3  core/mod/built
 84000d5d048f17c0be58e3a44113c7c4636a7f6b737355ce2d45cc828e84cc06  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 93e0d598589456141eeac3c2bf2fe30a8f3e87862e84a97db8d46b392d619c95  core/lane/builtin/20-in-progress.md
 21e623fe9f93711b089e58ace02b9ff5c7a683b9ad4d5511479a427efb85ed7e  core/role/builtin/jaira-dispatcher/SKILL.md
-aab0d062e886ea4a16e3c7ea35538a7a8b7e01555fe517791084c5f9bda6b551  core/role/builtin/jaira-role-lane/SKILL.md
+b0b16b27b59f9477d1f73cb2a13ab5ccf24573a53907b828d2d77d278b958c5a  core/role/builtin/jaira-role-lane/SKILL.md
 462af97c326fef49df9019db8ac5d52d2ed5d1fb5bca7f9f9644f3ad9f4713a1  core/role/builtin/jaira-teamlead/SKILL.md
-149d5fe7562f80efcf676dabf4e766acf79e6f45311f0c2632d233a539358439  core/role/builtin/jaira-worker/SKILL.md
+adab7f8ad16ddf3f53219318bb9c22518da07b496b526e4fd6bde02042835f34  core/role/builtin/jaira-worker/SKILL.md

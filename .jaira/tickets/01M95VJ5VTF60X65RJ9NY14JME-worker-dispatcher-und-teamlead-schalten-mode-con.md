@@ -20,31 +20,33 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-06T14:19:11Z
-updated-at: 2026-12-06T14:55:08Z
+updated-at: 2026-12-06T15:22:26Z
 updated-by: Sascha
-claimed-by: NX2CFP-34426
-claimed-at: 2026-12-06T14:53:07Z
-outcome-what: "Worker, dispatcher, teamlead and role-lane skills, the in-progress lane, the agent block, README and docs/AGENTS.md now say: an answered question is a note plus a DoD item and leaves the mode empty; conversational is set only on an explicit read-along request and the worker commits each item itself after the person saw its diff."
+claimed-by: NX2CFP-68213
+claimed-at: 2026-12-06T15:18:41Z
+outcome-what: "Worker, dispatcher, teamlead and role-lane skills, the in-progress lane, the agent block, README and docs/AGENTS.md now say: an answered question is a note plus a DoD item and leaves the mode empty; conversational is set only on an explicit read-along request, and the worker shows the diff after each item and commits itself at the end of the lane. Worker and role-lane skills also name --commits-from for code in a second repository."
 outcome-why: "Answers turned tickets conversational, workers stopped committing, and the cockpit acceptance failed with 'git has none' until Alex committed by hand (06.12., 26.10.)."
 outcome-resolves: Answering a design question keeps a ticket autonomous; agents commit in every mode.
-review-summary: "Full review of 693b636f6..012ebc530 (prose only, no Go logic). The worker, dispatcher and teamlead roles no longer set mode=conversational after an answered design question: the answer becomes a note plus a 'jaira dod --add' item, and the mode is set only when the person asks to read along. In the mode, agents still show the diff after each DoD item, but now commit themselves at the end of the lane instead of handing back a git commit line (section 3 of jaira-role-lane deleted). The critique beside the work is told that an early-committed lane leaves it nothing in worktree_diff, and the critique lane that follows judges it. The same wording goes into the agent block (announce.go, CLAUDE.md, AGENTS.md), lane 20-in-progress, docs/AGENTS.md, README, the show --brief help and comments in flow.go/git.go; the release note and shipped.sha256 are updated."
-round: 5
-back-from: review
-back-by: lane
+review-summary: "Delta review from 012ebc530 (one commit, e61fe1c8c, comment only): core/ticket/schema.go FieldMode comment now says conversational means a person asked to read along, the worker shows its diff after each DoD item and still commits itself at the end of the lane, and an answered design question does not set it. This answers the previous review's only fix-now. The rest of the change (skills, lane, agent block, docs, release note) was read whole by the previous review and is unchanged."
+round: 6
+back-from: signoff
+back-by: person
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: core/ticket/schema.go:41-45 - the Mode field comment still says the mode is set when a dispatcher found open design decisions and that the worker hands back a commit line; rewrite it to match: set only on a read-along request, the worker commits at the end of the lane
+  note: edge: outcome-what still says the worker commits each item after the person saw its diff; the shipped texts and release note say it commits at the end of the lane - re-set outcome-what in in-progress when the ticket next passes there
+  note: limit: core/ticket/schema.go:51 still calls the mode "decisions were open here" in the 'Nothing clears it' paragraph - wording in a comment, no behaviour
   note: limit: a critique beside the work that starts after a short lane has already committed finds an empty worktree_diff and stops; the critique lane after it reads the whole diff (jaira-role-lane/SKILL.md:172)
-  note: elsewhere: .jaira/lanes/in-progress.md:128 on this board still has the old commit-line paragraph; jaira update --lanes refreshes it after the release
-test-verdict: "pass: go test ./... exit 0 (round 1), core/role+core/lane green after each fix, go vet ok, shipped-history --check ok; DoD 1-5 verified against the tree; binary: jaira init writes the new agent block, show --help carries the new bughunt line, roles install --into writes the new worker/dispatcher/teamlead/role-lane texts; bad target exits 1; no new write path, so no two-writer case"
-hunt-verdict: "pass: round 3 hunt at 012ebc530 found 0; rounds 1-2 findings fixed (round 2 by removing the rule)"
-review-verdict: "accept: all 5 DoD items are met in the role, lane, doc and agent-block texts; no defect in what ships; one stale code comment marked fix-now"
-review-round: 4
+  note: elsewhere: .jaira/lanes/in-progress.md on this board still has the old commit-line paragraph; jaira update --lanes refreshes it after the release
+test-verdict: "pass: stop-after-fix round - go build ./... ok, go test ./core/ticket ok; earlier rounds green (go test ./... exit 0)"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
+review-verdict: "accept: fix-now answered in schema.go; all 5 DoD items met; no defect in what ships"
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: fix-now: core/ticket/schema.go:41-45 - the Mode field comment still says the mode is set when a dispatcher found open design decisions and that the worker hands back a commit line; rewrite it to match: set only on a read-along request, the worker commits at the end of the lane
+  note: edge: outcome-what still says the worker commits each item after the person saw its diff; the shipped texts and release note say it commits at the end of the lane - re-set outcome-what in in-progress when the ticket next passes there
+  note: limit: core/ticket/schema.go:51 still calls the mode "decisions were open here" in the 'Nothing clears it' paragraph - wording in a comment, no behaviour
   note: limit: a critique beside the work that starts after a short lane has already committed finds an empty worktree_diff and stops; the critique lane after it reads the whole diff (jaira-role-lane/SKILL.md:172)
-  note: elsewhere: .jaira/lanes/in-progress.md:128 on this board still has the old commit-line paragraph; jaira update --lanes refreshes it after the release
-review-check: "1. git diff 8001dcd01 HEAD -- core/role/builtin  2. in jaira-worker/SKILL.md and jaira-dispatcher/SKILL.md step 5 says 'An answer does not turn the ticket conversational', and the 'Hand back the commit line' block is gone  3. grep -rn 'hand back.*commit' core/role/builtin core/lane/builtin docs README.md prints only the 'left the ticket's commit list empty' history sentences  4. go test ./core/shipped ./core/role ./core/lane ./core/board passes"
+  note: elsewhere: .jaira/lanes/in-progress.md on this board still has the old commit-line paragraph; jaira update --lanes refreshes it after the release
+review-check: "1. git diff 8001dcd01 HEAD -- core/role/builtin core/ticket/schema.go  2. jaira-worker/SKILL.md and jaira-dispatcher/SKILL.md: step 5 says an answer does not turn the ticket conversational, and the conversational block says the worker commits at the end of the lane  3. core/ticket/schema.go:41-44 says the same  4. cat core/release/notes/Y14JME.md shows two lines, both starting with '- '  5. go test ./core/shipped ./core/role ./core/lane ./core/board ./core/ticket passes"
 stop-after-fix: "true"
 ---
 
@@ -62,6 +64,8 @@ stop-after-fix: "true"
   proof: core/release/notes/Y14JME.md
 - [x] Alex 06.12.: an answered design question never makes a ticket conversational; the worker commits itself in every mode
   proof: core/role/builtin/jaira-worker/SKILL.md:92,123; jaira-dispatcher/SKILL.md:59,93; jaira-teamlead/SKILL.md:97
+- [x] jaira-worker and jaira-role-lane SKILL.md say in one line: code in a second repository -> jaira move <id> --to <lane> --commits-from <dir of that repo> (ERGX05)
+  proof: core/role/builtin/jaira-worker/SKILL.md:166, core/role/builtin/jaira-role-lane/SKILL.md:85
 
 ## Options
 
@@ -97,3 +101,14 @@ stop-after-fix: "true"
 - **2026-12-06 14:53 · Sascha** — review: done at 012ebc530
 - **2026-12-06 14:53 · Sascha** — review: fix-now: core/ticket/schema.go:41-45 Mode comment still describes the old behaviour (set on open decisions, commit line handed back); align it with the new texts. Comment only, no release note line needed.
 - **2026-12-06 14:54 · Sascha** — fix-now closed: core/ticket/schema.go:41 Mode comment rewritten. Set stop-after-fix=true (3-line comment change, no lock, no parser) for a lean round.
+- **2026-12-06 14:55 · Sascha** — waiting: fresh review agent round 2 (run-lane.sh tab) since 15:55
+- **2026-12-06 14:57 · Sascha** — review: done at e61fe1c8c
+- **2026-12-06 14:59 · Sascha** — report: an answered design question no longer sets mode=conversational (worker/dispatcher/teamlead/role-lane, lane in-progress, agent block, README, docs/AGENTS.md, schema comment); conversational = explicit read-along request, worker commits at lane end; release note core/release/notes/Y14JME.md | signoff, context 149k of 1000k, cache warm 60 min | open: outcome-what still says 'commits each item' (review edge); known limit: critique beside sees nothing after an early commit; branch feat/y14jme pushed, PR is Alex's
+- **2026-12-06 15:17 · Sascha** — Given back from signoff: beheben:
+- note: edge: outcome-what still says the worker commits each item after the person saw its diff; the shipped texts and release note say it commits at the end of the lane - re-set outcome-what in in-progress when the ticket next passes there
+angenommen:
+- note: limit: core/ticket/schema.go:51 still calls the mode "decisions were open here" in the 'Nothing clears it' paragraph - wording in a comment, no behaviour
+- note: limit: a critique beside the work that starts after a short lane has already committed finds an empty worktree_diff and stops; the critique lane after it reads the whole diff (jaira-role-lane/SKILL.md:172)
+- note: elsewhere: .jaira/lanes/in-progress.md on this board still has the old commit-line paragraph; jaira update --lanes refreshes it after the release
+- **2026-12-06 15:18 · Sascha** — cockpit: given back to a new worker - nothing recorded about the old worker session (cache and context unknown); branch feat/y14jme is the ticket's worktree's, worktree /home/alex/projects/.worktrees/jaira-y14jme; reports to uds:/run/user/1000/cc-socks/69224.sock, the ticket's parent session
+- **2026-12-06 15:18 · Sascha** — decision (teamlead 06.12., give-back): fold in - worker and role-lane skills say in one line that when a ticket's code lives in a second repository the agent passes 'jaira move <id> --to <lane> --commits-from <dir of that repo>' (ERGX05; may not be on master yet, write the line only). Mode stays autonomous.

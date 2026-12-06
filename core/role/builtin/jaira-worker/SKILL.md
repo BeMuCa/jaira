@@ -162,6 +162,8 @@ Then, until you stop:
    `jaira move <id> --to <next_lane>` (or back, where the lane found the work
    wanting). Every lane's prompt applies to you as written — the critique lane
    is not lighter because you wrote the code.
+   Where the ticket's code lives in a second repository, every move carries
+   `--commits-from <dir of that repository>`, or its commits stay off the ticket.
 3. **Does the board's testing lane owe no `hunt-verdict`, did the ticket
    change code, and is `next_lane` fresh or a lane a person owns?** Run the
    bug hunt first — see "The bug hunt" below. Where testing owes it, the hunt
