@@ -1,7 +1,7 @@
 ---
 id: 01M95VB4WS17CBPYZSWNAPQM4Y
 title: jaira logbook und jaira update --agent-file schreiben in einem Worktree in den Haupt-Checkout
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,38 +16,45 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 712998e935ed205783cd0210b9c320b2b1b57109
+  - babb424f6da1e32c91250dd84363eff4307a8c44
+  - 55bc45808b543d66808a210e8e81873e36ed154c
+  - 67eed0d72d43fb9f75b68f58aaf04026ef9c68fa
+  - beca8607e19ad6bd6082a1aedc07689bdea5c103
+  - 18965b5d1ce1644ff2a48a59e91cbb2795e5c95f
+  - b46df7d53c2f9ec2baadedad859766251a989717
+  - 1786a803ef7e754bdc4cf539251de597acd5d0af
+  - ec1c1e5f353f40652bdfa5d2266649798a8e239b
 created-at: 2026-12-06T14:15:20Z
-updated-at: 2026-12-06T15:24:09Z
+updated-at: 2026-12-06T15:42:30Z
 updated-by: Sascha
 claimed-by: NX2CFP-67317
 claimed-at: 2026-12-06T15:18:37Z
 outcome-what: "LogbookDir files into the worktree when it carries .jaira in git; every jaira-note write into CLAUDE.md/AGENTS.md targets Store.WorkTree; Discover stays on the main board"
 outcome-why: "logbook files and agent files ride with the branch, while the board (lanes, milestones) stays the main checkout's machine-local one"
 outcome-resolves: "logbook files left in the main checkout instead of on the ticket's branch; update --agent-file rewriting or deleting the main checkout's CLAUDE.md"
-review-summary: "Full review of 712998e93..b46df7d53 (7 commits, 9 files). Discover stays on the main checkout's board (lanes, milestones, tickets); a new Store.branchRoot() picks the worktree when it carries a .jaira directory (a committed board), Root otherwise. LogbookDir, logbookFolders and FiledMilestone use it, so 'jaira logbook' in a worktree of a shared board files into the worktree's .jaira/logbook (the branch carries it) and show/restore/logbook listing read the same place; a private board (no .jaira in the worktree) keeps filing on main. All agent-note writers (update with/without --agent-file and its dry-run, init on a shared board, lane add/rm/move/edit, TUI lanes screen) now write CLAUDE.md/AGENTS.md into s.WorkTree() instead of s.Root, so the main checkout's CLAUDE.md is no longer rewritten or deleted from a worktree. Four tests in internal/cli/worktreeboard_test.go build the case with git worktree add; release note has three lines."
+review-summary: "Full review (delta from b46df7d53 is 50 lines, not under 50). Discover keeps the main checkout's board, so lanes and milestones stay main's. Only files that ride with a branch move to the worktree: LogbookDir, logbookFolders and FiledMilestone use the new Store.branchRoot, which is the worktree when it has a .jaira that git does not ignore (git check-ignore --no-index .jaira/logbook/ exits 1), and Root otherwise (private board, share --undo board still in the index, or any git error). The answer is cached once per store (sync.OnceValue). So 'jaira logbook' in a worktree of a shared board files into that worktree, and the ticket's branch carries the file; show, restore and the logbook listing read it there. Every jaira-note write into CLAUDE.md/AGENTS.md (update with or without --agent-file, its dry run, init on a shared board, lane commands, TUI lanes screen) now targets Store.WorkTree() instead of Root. Tests use real 'git worktree add' (internal/cli/worktreeboard_test.go). go test ./... is green."
 round: 7
 back-from: signoff
 back-by: person
 back-count: 1
 review-gaps: |-
-  note: edge: core/ticket/store.go:378 branchRoot takes the worktree whenever <wt>/.jaira exists, also on a board made private with 'share --undo' but still tracked (before 'git rm -r --cached .jaira'): there <wt>/.jaira/logbook is git-ignored, the filed file never reaches the branch, and 'git worktree remove' deletes it silently (checked in a scratch repo: rc=0, file gone; the ticket content survives on its ref via recordFiled). Fix: return the worktree only when its .jaira is not ignored (board.Ignored / git check-ignore), plus a test
-  note: limit: agent-note writes go to the worktree on a private board too (worker decision, testing round 2; release note line 2 says 'any git worktree'), so 'jaira update' or opening the TUI lanes screen in a feature worktree can leave CLAUDE.md/AGENTS.md modified on that branch
-  note: limit: a worktree reads only its own branch's logbook; a ticket filed in the main checkout after the branch was cut appears there after merge (teamlead decision 2026-12-06, pinned by TestWorktreeOfSharedBoardReadsItsOwnBranchLogbook)
-  note: elsewhere: Logbook/Restore use os.Rename between the main checkout and the worktree; a worktree on another filesystem fails with EXDEV (not checked, no second filesystem; there before as a class in store.go Logbook)
-  note: elsewhere: pull/create in a worktree of a shared board still land in the main checkout's tickets dir (1K3RA8/EZ3V6D per teamlead decision)
+  note: limit: agent-note writes go to the worktree on a private board too (accepted at signoff); 'jaira update' or the TUI lanes screen in a feature worktree can leave CLAUDE.md/AGENTS.md modified on that branch
+  note: limit: a worktree reads only its own branch's logbook; a ticket filed in the main checkout after the branch was cut shows up there after the merge (teamlead decision 2026-12-06, TestWorktreeOfSharedBoardReadsItsOwnBranchLogbook)
+  note: elsewhere: core/ticket/store.go Logbook/Restore use os.Rename between main checkout and worktree; a worktree on another filesystem fails with EXDEV (class there before this change)
+  note: elsewhere: pull/create in a worktree of a shared board still land in the main checkout's tickets dir (1K3RA8/EZ3V6D)
 question: ""
-test-verdict: "pass: go test ./... rc=0; -race on worktree tests rc=0; DoD 1-5 verified by their tests; round 3 binary check stands (only a test and a release-note line changed since): update --agent-file touched only the worktree, two parallel logbooks both landed in wt/.jaira/logbook, non-terminal logbook exits 3 with no write"
-hunt-verdict: "pass: bughunt done at b46df7d53, 0 change, 0 pre-existing (round 4); rounds 1-3 findings fixed or closed by teamlead decisions (option 2, then option 1: worktree reads its own branch logbook)"
-review-verdict: "accept: DoD 1-5 met by the diff and its tests (go test ./core/ticket ./internal/cli ./internal/tui ./core/board green); one edge on a rare share --undo state, no blocker"
-review-round: 6
+test-verdict: "pass: go test ./... RC=0 (round start), -race on core/ticket+internal/cli Worktree|Discover|Logbook RC=0; DoD 1-6 verified (6: TestLogbookInWorktreeOfUnsharedBoardStaysOnMain, fails without the fix); binary on scratch repo: share, commit, share --undo, worktree -> two parallel 'jaira logbook' both land in main's .jaira/logbook, none in the worktree, git worktree remove keeps both; read-only main logbook -> exit 1, ticket stays in done, no partial file"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 7 (fix at 1786a803e touches no lock and no parser)"
+review-verdict: "accept: all 6 DoD items hold in the code and tests; the share --undo give-back is fixed (check-ignore --no-index, exit codes probed); no blocker found"
+review-round: 7
 review-verdict-gaps: |-
-  note: edge: core/ticket/store.go:378 branchRoot takes the worktree whenever <wt>/.jaira exists, also on a board made private with 'share --undo' but still tracked (before 'git rm -r --cached .jaira'): there <wt>/.jaira/logbook is git-ignored, the filed file never reaches the branch, and 'git worktree remove' deletes it silently (checked in a scratch repo: rc=0, file gone; the ticket content survives on its ref via recordFiled). Fix: return the worktree only when its .jaira is not ignored (board.Ignored / git check-ignore), plus a test
-  note: limit: agent-note writes go to the worktree on a private board too (worker decision, testing round 2; release note line 2 says 'any git worktree'), so 'jaira update' or opening the TUI lanes screen in a feature worktree can leave CLAUDE.md/AGENTS.md modified on that branch
-  note: limit: a worktree reads only its own branch's logbook; a ticket filed in the main checkout after the branch was cut appears there after merge (teamlead decision 2026-12-06, pinned by TestWorktreeOfSharedBoardReadsItsOwnBranchLogbook)
-  note: elsewhere: Logbook/Restore use os.Rename between the main checkout and the worktree; a worktree on another filesystem fails with EXDEV (not checked, no second filesystem; there before as a class in store.go Logbook)
-  note: elsewhere: pull/create in a worktree of a shared board still land in the main checkout's tickets dir (1K3RA8/EZ3V6D per teamlead decision)
-review-check: "1. cd /home/alex/projects/.worktrees/jaira-apqm4y  2. go test ./internal/cli -run 'TestLogbookInWorktree|TestUpdateAgentFileInWorktree|TestWorktreeOfSharedBoard' -v  3. see four PASS lines: logbook files into <wt>/.jaira/logbook and show/restore find it; private board files on main; update --agent-file agents leaves the main CLAUDE.md untouched; a ticket filed on main is not listed in the worktree  4. by hand: in a worktree of this repo run 'jaira logbook <a done ticket>' and then 'git -C /home/alex/projects/jaira status --short' - the main checkout shows no new .jaira/logbook file, 'git status' in the worktree shows it"
+  note: limit: agent-note writes go to the worktree on a private board too (accepted at signoff); 'jaira update' or the TUI lanes screen in a feature worktree can leave CLAUDE.md/AGENTS.md modified on that branch
+  note: limit: a worktree reads only its own branch's logbook; a ticket filed in the main checkout after the branch was cut shows up there after the merge (teamlead decision 2026-12-06, TestWorktreeOfSharedBoardReadsItsOwnBranchLogbook)
+  note: elsewhere: core/ticket/store.go Logbook/Restore use os.Rename between main checkout and worktree; a worktree on another filesystem fails with EXDEV (class there before this change)
+  note: elsewhere: pull/create in a worktree of a shared board still land in the main checkout's tickets dir (1K3RA8/EZ3V6D)
+review-check: "1. cd /home/alex/projects/.worktrees/jaira-apqm4y  2. go test -count=1 ./internal/cli -run 'Worktree' -v 2>&1 | grep -E '^(--- |ok|FAIL)'  3. you see PASS for TestLogbookInWorktreeOfSharedBoardWritesThere, TestLogbookInWorktreeOfPrivateBoardStaysOnMain, TestLogbookInWorktreeOfUnsharedBoardStaysOnMain, TestUpdateAgentFileInWorktreeOfSharedBoardWritesThere, TestWorktreeOfSharedBoardReadsItsOwnBranchLogbook and 'ok'  4. by hand in a scratch repo of a shared board: git worktree add ../wt; in ../wt create a ticket, move it to done with a commit naming it, run 'jaira logbook <id>'  5. git -C ../wt status shows a new file under .jaira/logbook/, and the main checkout's .jaira/logbook/ has none"
 stop-after-fix: "true"
 ---
 
@@ -120,3 +127,12 @@ angenommen:
 - **2026-12-06 15:22 · Sascha** — give-back fix: branchRoot (store.go findBranchRoot) takes the worktree only when git does not ignore .jaira/logbook/ there: git check-ignore --no-index, because plain check-ignore never reports a directory still in the index (checked in a scratch repo: rc=1 without, rc=0 with). Asked once per store via sync.OnceValue, not per LogbookDir call. core/board.GitIgnores not reused: core/board imports core/ticket (cycle). Failure of git keeps Root - it outlives the worktree.
 - **2026-12-06 15:23 · Sascha** — waiting: go test ./... (background) since 16:23
 - **2026-12-06 15:24 · Sascha** — set stop-after-fix=true: give-back fix ~40 lines, no lock, no parser
+- **2026-12-06 15:26 · Sascha** — waiting: review lane, fresh agent in a Herdr tab via run-lane.sh since 16:26
+- **2026-12-06 15:29 · Sascha** — review: done at 1786a803e
+- **2026-12-06 15:30 · Sascha** — report: give-back fixed - branchRoot keeps the logbook on main when git ignores the worktree's .jaira (check-ignore --no-index), test + release note line 4 | signoff, context unknown | review accept, 4 notes (2 limits accepted, 2 elsewhere); branch not pushed
+- **2026-12-06 15:38 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: agent-note writes go to the worktree on a private board too (accepted at signoff); 'jaira update' or the TUI lanes screen in a feature worktree can leave CLAUDE.md/AGENTS.md modified on that branch
+- note: limit: a worktree reads only its own branch's logbook; a ticket filed in the main checkout after the branch was cut shows up there after the merge (teamlead decision 2026-12-06, TestWorktreeOfSharedBoardReadsItsOwnBranchLogbook)
+- note: elsewhere: core/ticket/store.go Logbook/Restore use os.Rename between main checkout and worktree; a worktree on another filesystem fails with EXDEV (class there before this change)
+- note: elsewhere: pull/create in a worktree of a shared board still land in the main checkout's tickets dir (1K3RA8/EZ3V6D)
+- **2026-12-06 15:38 · Sascha** — cockpit: accepted by the person, signoff -> done
