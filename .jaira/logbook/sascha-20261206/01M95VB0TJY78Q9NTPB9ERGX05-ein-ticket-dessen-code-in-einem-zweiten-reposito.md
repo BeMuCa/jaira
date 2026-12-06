@@ -1,7 +1,7 @@
 ---
 id: 01M95VB0TJY78Q9NTPB9ERGX05
 title: "Ein Ticket, dessen Code in einem zweiten Repository liegt, kommt ohne Handarbeit nach done"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,24 +19,38 @@ tags:
   - cockpit
 blocked-by: []
 related: []
-commits: []
+commits:
+  - e153adb7dc0576f635d38666e1e35c949db7ed90
+  - 864f14e787af59ad91c8e42005f270c7b4f7e5dd
+  - 1886773d5b870f0e71e6653ea4b44cae41afc8f4
+  - dfa1fab066dfb25fd08ef5c10e70b402ea69be5e
 created-at: 2026-12-06T14:15:16Z
-updated-at: 2026-12-06T14:52:03Z
+updated-at: 2026-12-06T15:23:49Z
 updated-by: Sascha
-claimed-by: NX2CFP-55639
-claimed-at: 2026-12-06T14:20:40Z
+claimed-by: NX2CFP-48999
+claimed-at: 2026-12-06T14:57:33Z
 outcome-what: "Neuer Flag 'jaira move <id> --commits-from <dir>': sucht im zweiten Repository Commits, die das Ticket nennen, und schreibt sie als '<repo>@<sha>' in commits; die done-Ablehnung nennt den Weg; Repo.Diff zeigt solche Eintraege als 'in repository <name>'. Plan-Pruefung greift zusaetzlich beim Agenten-Move in requires-human-exit-Lanes (signoff)."
 outcome-why: "Code in einem zweiten Repository blockierte die Abnahme, bis jemand shas von Hand setzte; offene Plan-Schritte fielen erst der Person beim Accept auf."
 outcome-resolves: DoD1 Test TestMoveToDoneWithCommitsFromASecondRepository; DoD2 gate.go Meldung; DoD3 go test gruen + Notiz; DoD4 TestUnfinishedPlanRefusedBeforeThePersonsLane
-review-summary: "no findings in round 2 delta: acceptsWork has no existing counterpart (lane.PersonLane answers a different question - the question lane); gitStat change stays inside the one function both TUI panes call"
+review-summary: "Full review of 4 commits (e153adb7d..dfa1fab06). New 'jaira move --commits-from <dir>': it runs the existing commit-message search (CommitsForTicket, ticket-file source skipped) in a second git repository and appends what it finds to commits: as '<repo>@<sha>', where <repo> is the directory name of that repository's main checkout (Unicode letters, marks, digits, .-_ kept). No local path is stored. The board's own repository is refused (exit 2), and finding nothing is exit 4 with a hint. The commits gate is satisfied because the list is no longer empty, and MergeCommits/StampCommits keep the foreign entries at logbook time. Repo.Diff and the TUI commit block (detail pane + signoff screen) show them as 'in repository <name>' next to the local stat. The gate refusal for missing commits now names --commits-from. Separately, the open-plan check now also refuses an agent's move into the lane a person accepts in (acceptsWork: requires-human-exit, not a question lane, no agentic lane after it before the terminal lane, i.e. signoff on this board), but not a person's own move and not an earlier checkpoint. Tests: commitsfrom_test (real second repo to done), foreign_test, plan_test, gitstat_test; go test on gate, gitrepo, cli, tui, ticket passes."
 round: 4
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "none: round 2 delta checked - no duplicate of acceptsWork, no orphaned code; earlier: session.sanitize differs, left"
-test-verdict: "pass: go test -count=1 ./... rc=0, go vet clean; DoD 1-4 verified (tests named in proofs run green); binary on scratch board: --commits-from ../code records code@<sha> x2, two parallel moves both land with no duplicate, /nonexistent and the board's own repo exit 2 with nothing written"
-hunt-verdict: "fail: 1 change finding at 1886773d5 (combining marks dropped from repo names)"
+review-gaps: |-
+  note: limit: --commits-from searches only the branch checked out in that directory (plain git log, same as the board's own derivation); commits on another branch there give 'no commit there names' - point the flag at the worktree of that branch
+  note: limit: one repository under two directory names (two clones, NFC vs NFD) records two names for the same sha; the ticket notes accept this as a label-only duplicate
+  note: limit: DoD 4 says signoff/human; the human lane (question lane) is left out on purpose, per the decision note of 14:23, and the plan check stays off there
+test-verdict: "pass: round 3 delta - go test ./core/gitrepo ./internal/cli ./internal/tui ./core/gate rc=0, go vet clean; full suite green in round 2"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 3"
 stop-after-fix: "true"
+review-verdict: "accept: all four DoD items hold in the code and tests; no blocker found in gate, gitrepo, move flag or TUI display"
+review-round: 4
+review-verdict-gaps: |-
+  note: limit: --commits-from searches only the branch checked out in that directory (plain git log, same as the board's own derivation); commits on another branch there give 'no commit there names' - point the flag at the worktree of that branch
+  note: limit: one repository under two directory names (two clones, NFC vs NFD) records two names for the same sha; the ticket notes accept this as a label-only duplicate
+  note: limit: DoD 4 says signoff/human; the human lane (question lane) is left out on purpose, per the decision note of 14:23, and the plan check stays off there
+review-check: "1. mkdir /tmp/other && cd /tmp/other && git init -q && git commit -q --allow-empty -m \"fix(<ID>): code here\"  2. in a jaira repo with a test ticket <ID> that has no commits: jaira move <ID> --to backlog --commits-from /tmp/other  3. jaira show <ID> - the commits row shows 'other@<sha>'  4. jaira move <ID> --commits-from . - refused: 'that is the board's own repository'  5. on a ticket with an open plan step, an agent move to signoff is refused with plan_incomplete; the same move with --force or from the board is not  6. go test ./core/gate -run Plan ./internal/cli -run CommitsFrom - both pass"
 ---
 
 # Ein Ticket, dessen Code in einem zweiten Repository liegt, kommt ohne Handarbeit nach done
@@ -86,3 +100,11 @@ stop-after-fix: "true"
 - **2026-12-06 14:47 · Sascha** — hunt report: 1 finding, 1 change (edge, not a blocker), as a note on ERGX05 | read whole: internal/tui/view.go (gitStat and its two callers in view.go and signoff.go), internal/tui/gitstat_test.go; read as a diff since 864f14e78: core/gate/gate.go, core/gate/plan_test.go, core/gitrepo/foreign.go, core/gitrepo/foreign_test.go; no diff: derive.go, git.go, store.go, flow.go, commitsfrom_test.go, release note | not checked: terminal control characters in a hand-edited '<repo>@<sha>' name reach the TUI unfiltered, but the raw-list fallback printed commits: unfiltered before this change too, so left out; go test ./core/gate ./core/gitrepo ./internal/tui ./internal/cli passes
 - **2026-12-06 14:47 · Sascha** — bughunt: done at 1886773d5 - 1 finding (1 change, 0 pre-existing) in 8 modules, follow-up hunt since 864f14e78; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/gate/plan_test.go core/gitrepo/derive.go core/gitrepo/foreign.go core/gitrepo/foreign_test.go core/gitrepo/git.go core/release/notes/ERGX05.md core/ticket/store.go internal/cli/commitsfrom_test.go internal/cli/flow.go internal/tui/gitstat_test.go internal/tui/view.go
 - **2026-12-06 14:51 · Sascha** — fix round 3: unicode.IsMark behalten (परियोजना bleibt ganz). NFC/NFD-Unterschied (macOS vs Linux) bleibt bekannte Grenze wie zwei Klon-Namen - Normalisierung braucht golang.org/x/text, eine neue Abhaengigkeit fuer ein reines Etikett. stop-after-fix gesetzt (2 Zeilen, kein Lock, kein Parser).
+- **2026-12-06 14:52 · Sascha** — waiting: review lane (fresh agent, Herdr tab via run-lane.sh) since 15:52
+- **2026-12-06 14:58 · Sascha** — review: done at dfa1fab06
+- **2026-12-06 14:58 · Sascha** — report: move --commits-from <dir> schreibt Commits eines zweiten Repos als <repo>@<sha>, done-Ablehnung nennt den Weg, TUI/Diff zeigen sie; Plan-Pruefung auch beim Agenten-Move in die Abnahme-Lane (signoff) | signoff, context 169k of 1000k, cache warm 60 min | 3 note-Grenzen fuer die Person (nur ausgecheckter Branch, zwei Namen eines Repos, human-Lane bewusst ausgenommen); Branch gepusht, PR offen fuer Alex
+- **2026-12-06 15:17 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: --commits-from searches only the branch checked out in that directory (plain git log, same as the board's own derivation); commits on another branch there give 'no commit there names' - point the flag at the worktree of that branch
+- note: limit: one repository under two directory names (two clones, NFC vs NFD) records two names for the same sha; the ticket notes accept this as a label-only duplicate
+- note: limit: DoD 4 says signoff/human; the human lane (question lane) is left out on purpose, per the decision note of 14:23, and the plan check stays off there
+- **2026-12-06 15:18 · Sascha** — cockpit: accepted by the person, signoff -> done
