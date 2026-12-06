@@ -88,6 +88,10 @@ type Store struct {
 	// about HEAD, the branch and the diff go to WorkTree, not Root.
 	tree string
 
+	// branch answers branchRoot once per store: it asks git, and logbook
+	// readers call it many times per command. Nil where tree is empty.
+	branch func() string
+
 	// Actor is who this process writes as, recorded on every mutation as
 	// updated-by. It is a field rather than a package-level value because a
 	// process can hold two stores at once — the board switcher does — and it is
@@ -300,7 +304,9 @@ func Discover(dir string) (*Store, error) {
 			if err != nil {
 				return nil, err
 			}
-			return &Store{Root: root, tree: filepath.Join(abs, rel)}, nil
+			st := &Store{Root: root, tree: filepath.Join(abs, rel)}
+			st.branch = sync.OnceValue(st.findBranchRoot)
+			return st, nil
 		}
 	}
 	return nil, ErrNoStore
@@ -358,7 +364,45 @@ func (s *Store) SharedDir() string { return filepath.Join(s.dir(), SharedSubdir)
 
 // LogbookDir is where tickets taken off the board with their commits stamped
 // live, grouped into dated per-person folders.
-func (s *Store) LogbookDir() string { return filepath.Join(s.dir(), LogbookSubdir) }
+func (s *Store) LogbookDir() string { return filepath.Join(s.branchRoot(), DirName, LogbookSubdir) }
+
+// branchRoot is where board files that ride with a branch are written: the
+// worktree a command runs in when that worktree carries .jaira in git, Root
+// otherwise.
+//
+// A shared board's tickets travel on their refs, so its tickets directory is
+// often empty and git leaves it out of a worktree; Discover then falls back to
+// the main checkout's board, which keeps its machine-local lanes and
+// milestones. A logbook file is committed, though, and belongs on the branch
+// the command runs on - written to the main checkout, the ticket's branch
+// never carries it. A private board is excluded from git and leaves no .jaira
+// in a worktree: there the logbook stays on Root, where it outlives the
+// worktree. So does a board git ignores although a worktree still carries its
+// .jaira - one made private with 'share --undo' and not yet removed from the
+// index: a file written there never reaches the branch, and 'git worktree
+// remove' deletes it.
+func (s *Store) branchRoot() string {
+	if s.branch == nil {
+		return s.Root
+	}
+	return s.branch()
+}
+
+func (s *Store) findBranchRoot() string {
+	if fi, err := os.Stat(filepath.Join(s.tree, DirName)); err != nil || !fi.IsDir() {
+		return s.Root
+	}
+	// check-ignore exits 1 when nothing ignores the path; 0 (ignored) and
+	// every failure keep the file on Root, which outlives the worktree.
+	// --no-index: a board still in the index is otherwise never reported,
+	// although every new file written into it is ignored.
+	err := exec.Command("git", "-C", s.tree, "check-ignore", "-q", "--no-index", DirName+"/"+LogbookSubdir+"/").Run()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return s.tree
+	}
+	return s.Root
+}
 
 // MilestonesDir is where the board's milestone files live.
 func (s *Store) MilestonesDir() string { return filepath.Join(s.dir(), MilestonesSubdir) }
@@ -595,7 +639,7 @@ func (s *Store) LogbookMilestone(file, folder string) (string, error) {
 func (s *Store) logbookFolders() ([]string, error) {
 	var out []string
 	for _, sub := range []string{LogbookSubdir, legacyLogbookSubdir} {
-		root := filepath.Join(s.dir(), sub)
+		root := filepath.Join(s.branchRoot(), DirName, sub)
 		entries, err := os.ReadDir(root)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -640,7 +684,7 @@ func (s *Store) FiledMilestone(match func(base string) bool) (where, file string
 		if file == "" {
 			continue
 		}
-		if rel, err := filepath.Rel(s.Root, dir); err == nil {
+		if rel, err := filepath.Rel(s.branchRoot(), dir); err == nil {
 			return rel, file, true
 		}
 		return dir, file, true
