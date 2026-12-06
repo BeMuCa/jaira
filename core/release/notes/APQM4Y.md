@@ -1,0 +1,1 @@
+- Every jaira command run inside a git worktree of a shared board now works on that worktree's board, even when git left its empty `.jaira/tickets` out: `jaira logbook` files into the worktree so the ticket's branch carries the logbook file, and `jaira update --agent-file` edits the worktree's CLAUDE.md and AGENTS.md instead of the main checkout's.

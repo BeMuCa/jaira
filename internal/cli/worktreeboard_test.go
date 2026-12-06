@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,5 +106,126 @@ func TestWorktreeWithoutBoardAsksGitAboutItself(t *testing.T) {
 	}
 	if !strings.Contains(out, "work.txt") {
 		t.Fatalf("the review payload does not carry the worktree's commit:\n%s", out)
+	}
+}
+
+// sharedBoardWorktree is a repository whose board is committed - the private
+// entry gone from info/exclude, .jaira in git - with a linked worktree cut
+// from it. Its tickets directory is empty when the board is committed, as a
+// shared board's is once its tickets travel on their refs, so git leaves it
+// out and the worktree has .jaira but no .jaira/tickets.
+func sharedBoardWorktree(t *testing.T) (dir, wt string) {
+	t.Helper()
+	t.Setenv("JAIRA_USER", "berk")
+	dir = repoWithCommit(t)
+	if err := os.WriteFile(filepath.Join(dir, "CLAUDE.md"), []byte("# Project\n\nOwn rules.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatalf("init: %v\n%s", err, out)
+	}
+	common := strings.TrimSpace(gitOut(t, dir, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+	if err := os.WriteFile(filepath.Join(common, "info", "exclude"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, dir, "add", ".")
+	gitRun(t, dir, "commit", "--quiet", "-m", "share the board")
+
+	wt = filepath.Join(t.TempDir(), "wt")
+	gitRun(t, dir, "worktree", "add", "--quiet", "-b", "feat/x", wt)
+	if _, err := os.Stat(filepath.Join(wt, ticket.DirName)); err != nil {
+		t.Fatalf("the worktree has no .jaira (%v): the test needs a committed board", err)
+	}
+	if _, err := os.Stat(filepath.Join(wt, ticket.DirName, ticket.TicketsSubdir)); !os.IsNotExist(err) {
+		t.Fatalf("the worktree has a tickets directory already (%v): the test needs one without", err)
+	}
+	return dir, wt
+}
+
+// A worktree of a shared board whose tickets directory git left out works on
+// its own board: 'jaira logbook' files into the worktree, so the ticket's
+// branch carries the logbook file, and the main checkout is left as it was.
+func TestLogbookInWorktreeOfSharedBoardWritesThere(t *testing.T) {
+	dir, wt := sharedBoardWorktree(t)
+	out, err := runCLI(t, wt, "create", "worked in the worktree", "--goal", "g", "--context", "c", "--dod", "d", "--follows", "none")
+	if err != nil {
+		t.Fatalf("create in the worktree: %v\n%s", err, out)
+	}
+	s, err := ticket.Discover(wt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, err := s.List()
+	if err != nil || len(ts) != 1 {
+		t.Fatalf("List in the worktree = %v, %v", ts, err)
+	}
+	id := ticket.Handle(ts[0].ID)
+	// Bypasses the gate: this test is about where logbook writes, not about
+	// the pipeline into the terminal lane.
+	if _, err := s.Mutate(id, func(tk *ticket.Ticket) error { return tk.Doc().SetScalar(ticket.FieldStatus, "done") }); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, "work.txt"), []byte("work\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, wt, "add", "work.txt")
+	gitRun(t, wt, "commit", "--quiet", "-m", "fix("+id+"): work")
+
+	out, err = runCLI(t, wt, "logbook", id, "--json")
+	if err != nil {
+		t.Fatalf("logbook in the worktree: %v\n%s", err, out)
+	}
+	var payload struct {
+		Path string `json:"path"`
+	}
+	if err := json.Unmarshal([]byte(out), &payload); err != nil {
+		t.Fatalf("unmarshal %q: %v", out, err)
+	}
+	wtLogbook := filepath.Join(wt, ticket.DirName, "logbook")
+	if rel, err := filepath.Rel(wtLogbook, payload.Path); err != nil || strings.HasPrefix(rel, "..") {
+		t.Fatalf("logbook filed to %s, want under %s", payload.Path, wtLogbook)
+	}
+	if _, err := os.Stat(payload.Path); err != nil {
+		t.Fatalf("logbook file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ticket.DirName, "logbook")); !os.IsNotExist(err) {
+		t.Fatalf("the main checkout grew a logbook: %v", err)
+	}
+	if st := gitOut(t, dir, "status", "--porcelain"); strings.TrimSpace(st) != "" {
+		t.Fatalf("the main checkout changed:\n%s", st)
+	}
+}
+
+// 'jaira update --agent-file agents' in such a worktree moves the note into
+// the worktree's AGENTS.md and imports it from the worktree's CLAUDE.md; the
+// main checkout's CLAUDE.md is neither rewritten nor deleted.
+func TestUpdateAgentFileInWorktreeOfSharedBoardWritesThere(t *testing.T) {
+	dir, wt := sharedBoardWorktree(t)
+	mainClaude, err := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, wt, "update", "--agent-file", "agents"); err != nil {
+		t.Fatalf("update --agent-file agents in the worktree: %v\n%s", err, out)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
+	if err != nil {
+		t.Fatalf("the main checkout's CLAUDE.md: %v", err)
+	}
+	if string(got) != string(mainClaude) {
+		t.Fatalf("the main checkout's CLAUDE.md changed:\n%s", got)
+	}
+	if st := gitOut(t, dir, "status", "--porcelain"); strings.TrimSpace(st) != "" {
+		t.Fatalf("the main checkout changed:\n%s", st)
+	}
+	wtClaude, err := os.ReadFile(filepath.Join(wt, "CLAUDE.md"))
+	if err != nil {
+		t.Fatalf("the worktree's CLAUDE.md: %v", err)
+	}
+	if !strings.Contains(string(wtClaude), "@AGENTS.md") || !strings.Contains(string(wtClaude), "Own rules.") {
+		t.Fatalf("the worktree's CLAUDE.md does not import AGENTS.md beside its own rules:\n%s", wtClaude)
+	}
+	if b, err := os.ReadFile(filepath.Join(wt, "AGENTS.md")); err != nil || !strings.Contains(string(b), "jaira") {
+		t.Fatalf("the worktree's AGENTS.md has no jaira note: %v\n%s", err, b)
 	}
 }

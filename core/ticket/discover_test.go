@@ -33,7 +33,7 @@ func TestDiscoverInLinkedWorktree(t *testing.T) {
 	cases := []struct {
 		name      string
 		mainBoard string // where the main checkout's board sits, relative; "-" none
-		treeBoard string // where the worktree's own board sits, relative; "-" none
+		treeBoard string // where the worktree's own board sits, relative; "-" none; "+" a .jaira git checked out without its empty tickets directory; "file" a .jaira that is a file
 		from      string // where in the worktree the command runs
 		want      string // "main", "tree" or "none", plus the relative board root
 		wantRel   string
@@ -44,6 +44,9 @@ func TestDiscoverInLinkedWorktree(t *testing.T) {
 		{"the worktree's own board wins", "", "", "", "tree", ""},
 		{"the worktree's own board wins from below", "", "", "a", "tree", ""},
 		{"neither has a board", "-", "-", "", "none", ""},
+		{"a committed board without its tickets directory is the worktree's", "", "+", "", "tree", ""},
+		{"the same from below", "", "+", "a/b", "tree", ""},
+		{"a .jaira that is a file is no board", "", "file", "", "main", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -51,7 +54,17 @@ func TestDiscoverInLinkedWorktree(t *testing.T) {
 			if c.mainBoard != "-" {
 				mkTickets(t, filepath.Join(main, c.mainBoard))
 			}
-			if c.treeBoard != "-" {
+			switch c.treeBoard {
+			case "-":
+			case "+":
+				if err := os.MkdirAll(filepath.Join(tree, ticket.DirName, "lanes"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			case "file":
+				if err := os.WriteFile(filepath.Join(tree, ticket.DirName), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			default:
 				mkTickets(t, filepath.Join(tree, c.treeBoard))
 			}
 			from := filepath.Join(tree, c.from)
@@ -80,6 +93,10 @@ func TestDiscoverInLinkedWorktree(t *testing.T) {
 			// matched relative to it.
 			if got, want := realPath(t, s.WorkTree()), realPath(t, filepath.Join(tree, c.wantRel)); got != want {
 				t.Fatalf("WorkTree = %q, want %q", got, want)
+			}
+			// The board it opens is one a listing can read.
+			if _, err := s.List(); err != nil {
+				t.Fatalf("List: %v", err)
 			}
 		})
 	}

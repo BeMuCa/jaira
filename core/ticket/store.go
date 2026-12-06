@@ -300,10 +300,40 @@ func Discover(dir string) (*Store, error) {
 			if err != nil {
 				return nil, err
 			}
-			return &Store{Root: root, tree: filepath.Join(abs, rel)}, nil
+			tree := filepath.Join(abs, rel)
+			if own, err := sharedBoardIn(tree); err != nil {
+				return nil, err
+			} else if own {
+				return &Store{Root: tree}, nil
+			}
+			return &Store{Root: root, tree: tree}, nil
 		}
 	}
 	return nil, ErrNoStore
+}
+
+// sharedBoardIn reports whether tree - a linked worktree's copy of the main
+// checkout's board root - carries the board in git, and gives it back its
+// tickets directory when it does.
+//
+// A shared board's tickets travel on their refs, so its tickets directory is
+// often empty, and git does not keep an empty directory: a worktree cut from
+// such a branch has .jaira/lanes but no .jaira/tickets. Without this the
+// worktree fell back to the main checkout's board, and 'jaira logbook' and
+// 'jaira update --agent-file' wrote there instead of onto the ticket's branch.
+// A .jaira directory in the worktree is the mark: only git puts one there,
+// when something under it is committed - lanes, tags, the logbook, whichever
+// the board shares - while a private board is excluded from git and leaves
+// none, and nothing jaira does on the fallback board writes into the worktree.
+func sharedBoardIn(tree string) (bool, error) {
+	fi, err := os.Stat(filepath.Join(tree, DirName))
+	if err != nil || !fi.IsDir() {
+		return false, nil
+	}
+	if err := os.MkdirAll(filepath.Join(tree, DirName, TicketsSubdir), 0o755); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // WorkTree is the working tree git is asked about - its HEAD, its branch, its
