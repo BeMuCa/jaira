@@ -1,7 +1,7 @@
 ---
 id: 01M8MATJVWTNTWS8075FVX6N7V
 title: "Comms-Block oben rechts: Benachrichtigungen und Chat"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-06T23:27:11Z
+updated-at: 2026-12-06T23:27:13Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:27:09Z
@@ -33,8 +33,8 @@ outcome-what: "fixed critique findings 1-4: kind labels on every line, derived n
 outcome-why: "critique send-back"
 outcome-resolves: "critique findings 1-4 of 16:13"
 review-summary: "round 2 (delta eb0febd3b..5dfcac663): all 4 round-1 findings (note 16:13) fixed - 1) core/inbox/rows.go Line uses Label(kind), drops empty handle/from, bundles only Assigned/Taken; prpoll entry() sets Title. 2) DeriveBoard derives over all tickets (cli all, tui m.allTickets) with each board's own terminal lane (boardTerminal), absent member counts finished only if in FiledAwayIDs (archive+logbook, so rejected counts). 3) view.go header renders the block once, short form ✉N when gap<1. 4) Notification/Chat windowed via fitWindow, chat shows tail. Non-blocking: core/inbox/derive.go DeriveBoard reads every archive/logbook dir (FiledAwayIDs) on each TUI loadInbox - could be called lazily only when a milestone has an absent member; internal/tui/inbox.go rowCosts is a one-caller helper (fitWindow costs of 1). go vet + go test core/inbox core/refsync internal/cli internal/tui ok."
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "DeriveBoard now reads the archive/logbook dirs (FiledAwayIDs) lazily, on the first milestone member absent from the board, so a TUI reload with no such milestone does no extra dir reads (behaviour-neutral: Filed was only ever consulted there). Left rowCosts: it has two callers (Notification and Chat lists), not one, and fitWindow takes per-item costs for the lane strip. No duplication found: chat.go is the only reader of inbox pair refs besides refsync's notifier (which diffs per-sha, a different job); msg.go only writes. No dead code left by the banner/i-list removal: inbox.Rows/Line/Groups still serve 'jaira inbox' CLI, ackTicket still called from showDetail; no orphaned fields or styles."
