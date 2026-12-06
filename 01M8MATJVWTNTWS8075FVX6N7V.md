@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-06T23:35:28Z
+updated-at: 2026-12-06T23:35:30Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:27:42Z
@@ -106,3 +106,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-01 16:32 · Berk** — optimize: made the logbook read in DeriveBoard lazy (critique point). rowCosts kept: two callers, not one as critique said; inlining it twice would be worse. Checked chat.go vs msg.go/refsync for duplication and the removed banner/i list for orphans: none.
 - **2026-12-06 23:26 · Berk** — berkc 07.12: zwei PR-Typen dazu - (a) du wurdest als Assignee in einen PR eingetragen, (b) von dir wurde ein Review angefragt (review requested). Beide aus demselben gh/glab-Aufruf alle 15 min, ohne zusaetzlichen Aufruf.
 - **2026-12-06 23:27 · Berk** — worker w-wqnrqn 07.12: new DoD 10 (berkc 07.12) arrived while the ticket sat in testing at babf79a59; testing not run on it. Sent back to in-progress for DoD 10: pr_assigned (you were set as assignee on a PR) and pr_review_requested (a review was requested from you), both from the same pr.Read call in prpoll every 15 min, no extra call. 'You' on the forge = Status.Viewer (the gh/glab login), not the jaira name; key pr_assigned:<n> / pr_review_requested:<n>:<head or round>; only when newly in the list compared with pr-poll.json, so the first poll is a baseline like the rest.
+- **2026-12-06 23:35 · Berk** — 07.12 DoD 10 (w-wqnrqn): pr.PR gets Assignees (GraphQL assignees(first:100), GitLab MR assignees); roles are tracked for every open PR in pr-poll.json (roles map), not only PRs naming a ticket of mine. Roles nil = baseline, so an older pr-poll.json with no roles fires nothing on upgrade. From is empty: pr.PR has no author field, the ticket allows 'if available'; adding author is a follow-up. pr_assigned:<n> key is fixed as the ticket says, so unassign then re-assign of the same PR is silent once acked. pr_review_requested key carries the poll time in RFC3339Nano (seconds would collide on back-to-back polls).
