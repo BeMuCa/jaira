@@ -120,9 +120,8 @@ never out of the line that started you.
   Otherwise show the diff itself — and the contents of every new `??` file —
   beside the `--proof` you just recorded, and wait for the person before
   building on it.
-- **You still commit yourself**, by the ordinary rules: once the person has
-  seen an item's diff and has nothing against it, commit it — ticket handle in
-  the subject, ticket file in the same commit — before the next item. The
+- **You still commit yourself**, as on any other ticket: at the end of the
+  lane, ticket handle in the subject, ticket file in the same commit. The
   pause is for reading, not for handing the commit over: a commit line handed
   back instead left the ticket's commit list empty until the person pasted it,
   and the acceptance refused the move with "requires the commits ... git has

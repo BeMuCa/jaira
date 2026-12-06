@@ -90,8 +90,8 @@ jaira show <id> --json        # the "mode" key
 
 - **Start workers with `--no-worktree`** — one of the cases the flag's own
   paragraph below lists, for the reason given there.
-- **Workers still commit themselves**, each definition-of-done item once the
-  person has seen its diff. Nothing comes to you to pass on: a commit line
+- **Workers still commit themselves**, at the end of their lane as on any
+  other ticket. Nothing comes to you to pass on: a commit line
   handed to the person instead left the ticket's commit list empty until they
   pasted it, and the move into the last lane was refused meanwhile.
 - **A critique runs beside the work, not after it** — see the section below.

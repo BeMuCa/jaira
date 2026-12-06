@@ -355,7 +355,7 @@ Three details are load-bearing:
 - **`mode:`** says how the ticket is worked rather than what is in it. Empty —
   the default — means the lanes run autonomously. `conversational` means a
   person asked to read along: the agent shows its diff after every
-  definition-of-done item and waits for them, then commits as it always does.
+  definition-of-done item and waits for them, and still commits itself as it always does.
   Answering a design question does not make a ticket conversational; the
   shipped roles set the mode only on that request. It is written with
   `jaira set <id> mode=conversational`, takes no other value, and nothing clears

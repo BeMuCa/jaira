@@ -269,10 +269,10 @@ in the checked-out directory rather than one of its own.
 Late is the expensive time to disagree with a shape. That is the whole reason
 the mode exists.
 
-The mode does not take the commit away from you. Once the person has seen an
-item's diff and has nothing against it, commit it by the ordinary rules —
-ticket handle in the subject, ticket file in the same commit — before you
-start the next item. A commit line handed back instead left the ticket's
+The mode does not take the commit away from you. Commit by the ordinary
+rules, at the end of the lane — ticket handle in the subject, ticket file in
+the same commit — and not item by item: until then the lane's work stays in
+`worktree_diff`, where the critique beside you reads it. A commit line handed back instead left the ticket's
 commit list empty until the person pasted it, and the move into the last lane
 was refused meanwhile. A lane that changed no code commits nothing, in this
 mode as in any other.

@@ -93,8 +93,8 @@ const agentNote = "## Task tracking: jaira\n" +
 	"  the model tier, the outputs the lane expects back, and `mode`. Empty — the\n" +
 	"  usual case — means the lanes run autonomously. `conversational` means a person\n" +
 	"  asked to read along: show the diff after every definition-of-done item instead\n" +
-	"  of at the end and wait for them, then commit it yourself as always. Answering a\n" +
-	"  design question does not make a ticket conversational; only that request does.\n" +
+	"  of at the end and wait for them; you still commit yourself as always. Answering\n" +
+	"  a design question does not make a ticket conversational; only that request does.\n" +
 	"  Read it off the ticket, never off the line that started you — that is what\n" +
 	"  makes it survive a killed session\n" +
 	"- `jaira dod <id> <n> --done --proof \"<file:line or test name>\"` — tick an\n" +

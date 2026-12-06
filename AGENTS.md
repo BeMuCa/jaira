@@ -60,8 +60,8 @@ Working a ticket:
   the model tier, the outputs the lane expects back, and `mode`. Empty — the
   usual case — means the lanes run autonomously. `conversational` means a person
   asked to read along: show the diff after every definition-of-done item instead
-  of at the end and wait for them, then commit it yourself as always. Answering a
-  design question does not make a ticket conversational; only that request does.
+  of at the end and wait for them; you still commit yourself as always. Answering
+  a design question does not make a ticket conversational; only that request does.
   Read it off the ticket, never off the line that started you — that is what
   makes it survive a killed session
 - `jaira dod <id> <n> --done --proof "<file:line or test name>"` — tick an

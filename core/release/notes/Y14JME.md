@@ -1,2 +1,2 @@
 - Answering an agent's design question no longer switches a ticket to `mode: conversational`; the shipped roles set it only when you ask to read along. Run `jaira update --roles --lanes` to get the new role and lane texts.
-- On a `mode: conversational` ticket the agent now commits each definition-of-done item itself after you have seen its diff, instead of handing you a `git commit` line; the acceptance no longer waits for you to paste it.
+- On a `mode: conversational` ticket the agent still shows its diff after every definition-of-done item but now commits itself at the end of the lane, instead of handing you a `git commit` line; the acceptance no longer waits for you to paste it.

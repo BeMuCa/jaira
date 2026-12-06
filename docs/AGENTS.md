@@ -308,7 +308,8 @@ driving the agent decides what to do with it. The shipped roles set it only
 when the person asks to read along — an answered design question is a note and
 a definition-of-done item, and leaves the mode empty. What they do with it:
 show the diff after every definition-of-done item instead of at the end, wait
-for the person, then commit it themselves by the ordinary rules. A lane that
+for the person, and still commit themselves by the ordinary rules, at the end
+of the lane. A lane that
 changed no code commits nothing, in this mode as in any other.
 
 It lives on the ticket rather than in the command that starts an agent so that

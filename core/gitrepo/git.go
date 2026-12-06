@@ -257,7 +257,7 @@ func (r *Repo) runTolerating(code int, args ...string) (string, error) {
 // in full.
 //
 // A lane judges what is in front of it, and on a conversational ticket — where
-// each item waits uncommitted until the person has read its diff — that is the
+// the lane's work stays uncommitted until the lane ends — that is the
 // worktree and not the commits. The rule "a lane that changed no code commits
 // nothing" leaves work lying there on an autonomous board too, so this is not
 // a conversational-mode special case. Telling the reviewer to go and look for
