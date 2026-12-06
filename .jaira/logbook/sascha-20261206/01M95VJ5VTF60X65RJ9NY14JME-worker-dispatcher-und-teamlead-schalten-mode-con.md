@@ -1,7 +1,7 @@
 ---
 id: 01M95VJ5VTF60X65RJ9NY14JME
 title: "Worker, Dispatcher und Teamlead schalten mode=conversational nur, wenn die Person mitlesen will"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,35 +18,42 @@ tags:
   - lanes
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 693b636f650f51b16500e7d7bd1777d3394eb5c9
+  - c3c7b71f22624ca3216a2f15664ebfbcb818daa8
+  - 32fee72a36d7015c76d2f5e91ef6f9ab7ac46bf6
+  - 012ebc53010b2d453a3be6d4ccccc1e38962cc86
+  - e61fe1c8ccf4d30c2a5330d1c3a68783fec2ee49
+  - 5d78b6d9a0aad1276ad9b4aa6cdab6bb911eb771
+  - 6b05aa2573665facc40e491248831cb2aca8def9
 created-at: 2026-12-06T14:19:11Z
-updated-at: 2026-12-06T15:22:26Z
+updated-at: 2026-12-06T15:43:30Z
 updated-by: Sascha
 claimed-by: NX2CFP-68213
 claimed-at: 2026-12-06T15:18:41Z
 outcome-what: "Worker, dispatcher, teamlead and role-lane skills, the in-progress lane, the agent block, README and docs/AGENTS.md now say: an answered question is a note plus a DoD item and leaves the mode empty; conversational is set only on an explicit read-along request, and the worker shows the diff after each item and commits itself at the end of the lane. Worker and role-lane skills also name --commits-from for code in a second repository."
 outcome-why: "Answers turned tickets conversational, workers stopped committing, and the cockpit acceptance failed with 'git has none' until Alex committed by hand (06.12., 26.10.)."
 outcome-resolves: Answering a design question keeps a ticket autonomous; agents commit in every mode.
-review-summary: "Delta review from 012ebc530 (one commit, e61fe1c8c, comment only): core/ticket/schema.go FieldMode comment now says conversational means a person asked to read along, the worker shows its diff after each DoD item and still commits itself at the end of the lane, and an answered design question does not set it. This answers the previous review's only fix-now. The rest of the change (skills, lane, agent block, docs, release note) was read whole by the previous review and is unchanged."
+review-summary: "Delta review since e61fe1c8c (give-back round): jaira-worker/SKILL.md:165 and jaira-role-lane/SKILL.md:85 each gain one line telling the agent to add --commits-from <dir> to jaira move when the ticket's code lives in a second repository, so those commits land on the ticket; release note gains line 3 saying so; shipped.sha256 carries the two new hashes (verified with sha256sum, go test ./core/shipped ./core/role ok). The earlier rounds (answered question leaves the mode empty, conversational commits at lane end) are unchanged since the last full review; outcome-what now says 'commits itself at the end of the lane', closing the signoff edge."
 round: 6
 back-from: signoff
 back-by: person
 back-count: 1
 review-gaps: |-
-  note: edge: outcome-what still says the worker commits each item after the person saw its diff; the shipped texts and release note say it commits at the end of the lane - re-set outcome-what in in-progress when the ticket next passes there
-  note: limit: core/ticket/schema.go:51 still calls the mode "decisions were open here" in the 'Nothing clears it' paragraph - wording in a comment, no behaviour
-  note: limit: a critique beside the work that starts after a short lane has already committed finds an empty worktree_diff and stops; the critique lane after it reads the whole diff (jaira-role-lane/SKILL.md:172)
+  note: edge: --commits-from does not exist in this build (grep finds it in no .go file here or on upstream/master; jaira move --help lacks it) - ERGX05 is done but unmerged; if Y14JME is released before ERGX05, both role lines and release note line 3 tell agents to pass a flag the move refuses as unknown; merge ERGX05 first or ship both in one release
+  note: limit: core/ticket/schema.go:51 still calls the mode "decisions were open here" - comment wording, accepted at signoff
+  note: limit: a critique beside the work that starts after a short lane already committed finds an empty worktree_diff and stops; the critique lane after it reads the whole diff (jaira-role-lane/SKILL.md:172)
   note: elsewhere: .jaira/lanes/in-progress.md on this board still has the old commit-line paragraph; jaira update --lanes refreshes it after the release
-test-verdict: "pass: stop-after-fix round - go build ./... ok, go test ./core/ticket ok; earlier rounds green (go test ./... exit 0)"
-hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
-review-verdict: "accept: fix-now answered in schema.go; all 5 DoD items met; no defect in what ships"
-review-round: 5
+test-verdict: "pass: go test ./core/role ./core/release ./core/shipped ./core/lane exit 0 at 5d78b6d9a; both new lines present (jaira-worker/SKILL.md:165, jaira-role-lane/SKILL.md:85), checksums match files, release note is one line per change"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2 (prose only, no lock, no parser)"
+review-verdict: "accept: DoD 1-6 met; the delta adds two role lines and one release note line as the teamlead decided; only risk is release order against ERGX05"
+review-round: 6
 review-verdict-gaps: |-
-  note: edge: outcome-what still says the worker commits each item after the person saw its diff; the shipped texts and release note say it commits at the end of the lane - re-set outcome-what in in-progress when the ticket next passes there
-  note: limit: core/ticket/schema.go:51 still calls the mode "decisions were open here" in the 'Nothing clears it' paragraph - wording in a comment, no behaviour
-  note: limit: a critique beside the work that starts after a short lane has already committed finds an empty worktree_diff and stops; the critique lane after it reads the whole diff (jaira-role-lane/SKILL.md:172)
+  note: edge: --commits-from does not exist in this build (grep finds it in no .go file here or on upstream/master; jaira move --help lacks it) - ERGX05 is done but unmerged; if Y14JME is released before ERGX05, both role lines and release note line 3 tell agents to pass a flag the move refuses as unknown; merge ERGX05 first or ship both in one release
+  note: limit: core/ticket/schema.go:51 still calls the mode "decisions were open here" - comment wording, accepted at signoff
+  note: limit: a critique beside the work that starts after a short lane already committed finds an empty worktree_diff and stops; the critique lane after it reads the whole diff (jaira-role-lane/SKILL.md:172)
   note: elsewhere: .jaira/lanes/in-progress.md on this board still has the old commit-line paragraph; jaira update --lanes refreshes it after the release
-review-check: "1. git diff 8001dcd01 HEAD -- core/role/builtin core/ticket/schema.go  2. jaira-worker/SKILL.md and jaira-dispatcher/SKILL.md: step 5 says an answer does not turn the ticket conversational, and the conversational block says the worker commits at the end of the lane  3. core/ticket/schema.go:41-44 says the same  4. cat core/release/notes/Y14JME.md shows two lines, both starting with '- '  5. go test ./core/shipped ./core/role ./core/lane ./core/board ./core/ticket passes"
+review-check: "1. git diff e61fe1c8c HEAD -- core/role/builtin core/release/notes/Y14JME.md  2. see one new line in jaira-worker/SKILL.md (~165) and jaira-role-lane/SKILL.md (~85) naming --commits-from  3. cat core/release/notes/Y14JME.md: three lines, each starting '- '  4. go test ./core/shipped ./core/role passes  5. before releasing: check ERGX05 is merged (jaira move --help lists --commits-from)"
 stop-after-fix: "true"
 ---
 
@@ -112,3 +119,14 @@ angenommen:
 - note: elsewhere: .jaira/lanes/in-progress.md on this board still has the old commit-line paragraph; jaira update --lanes refreshes it after the release
 - **2026-12-06 15:18 · Sascha** — cockpit: given back to a new worker - nothing recorded about the old worker session (cache and context unknown); branch feat/y14jme is the ticket's worktree's, worktree /home/alex/projects/.worktrees/jaira-y14jme; reports to uds:/run/user/1000/cc-socks/69224.sock, the ticket's parent session
 - **2026-12-06 15:18 · Sascha** — decision (teamlead 06.12., give-back): fold in - worker and role-lane skills say in one line that when a ticket's code lives in a second repository the agent passes 'jaira move <id> --to <lane> --commits-from <dir of that repo>' (ERGX05; may not be on master yet, write the line only). Mode stays autonomous.
+- **2026-12-06 15:22 · Sascha** — set stop-after-fix=true: give-back fix is 7 lines of role prose + 2 checksum lines, no lock, no parser - lean round. shipped.sha256: replaced this branch's own unreleased hashes in place (as 012ebc530 did) instead of scripts/shipped-history.sh --write, which reordered 25 lines and would conflict with other branches.
+- **2026-12-06 15:24 · Sascha** — bughunt: done at 5d78b6d9a - skipped, stop-after-fix (prose only)
+- **2026-12-06 15:24 · Sascha** — waiting: fresh review agent round 3 (run-lane.sh tab) since 16:24
+- **2026-12-06 15:26 · Sascha** — review: done at 5d78b6d9a
+- **2026-12-06 15:26 · Sascha** — report: give-back closed - outcome-what re-set (commits at lane end), --commits-from line in jaira-worker/role-lane (DoD 6), release note line 3 | signoff, context unknown | open: release order - ERGX05 must merge before or with Y14JME, else agents pass an unknown flag; branch feat/y14jme pushed, PR is Alex's
+- **2026-12-06 15:39 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: --commits-from does not exist in this build (grep finds it in no .go file here or on upstream/master; jaira move --help lacks it) - ERGX05 is done but unmerged; if Y14JME is released before ERGX05, both role lines and release note line 3 tell agents to pass a flag the move refuses as unknown; merge ERGX05 first or ship both in one release
+- note: limit: core/ticket/schema.go:51 still calls the mode "decisions were open here" - comment wording, accepted at signoff
+- note: limit: a critique beside the work that starts after a short lane already committed finds an empty worktree_diff and stops; the critique lane after it reads the whole diff (jaira-role-lane/SKILL.md:172)
+- note: elsewhere: .jaira/lanes/in-progress.md on this board still has the old commit-line paragraph; jaira update --lanes refreshes it after the release
+- **2026-12-06 15:39 · Sascha** — cockpit: accepted by the person, signoff -> done
