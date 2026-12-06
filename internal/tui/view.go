@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1669,21 +1670,28 @@ func (g *gitStat) of(shas []string) (string, error) {
 	// more politely than the plain sha list ever would.
 	// Only commit ids reach git: commits: is hand-editable, and an entry such
 	// as "--output=<path>" would be read as an option (see gitrepo.IsSHA).
+	// A commit recorded from a second repository ("<repo>@<sha>") is not in
+	// this git; it is named after the stat, so a ticket with local commits too
+	// does not show it as having none there.
 	args := []string{"-C", g.root, "show", "--stat=120", "--format=%h %s"}
 	n := len(args)
+	var elsewhere []string
 	for _, sha := range shas {
 		if gitrepo.IsSHA(sha) {
 			args = append(args, sha)
+		} else if name, _, ok := gitrepo.ForeignCommit(sha); ok {
+			elsewhere = append(elsewhere, sha+"  (in repository "+name+")")
 		}
 	}
-	if len(args) == n {
-		return "", nil
+	var stat string
+	if len(args) > n {
+		out, err := exec.Command("git", args...).Output()
+		if err != nil {
+			return "", err
+		}
+		stat = strings.TrimRight(string(out), "\n")
 	}
-	out, err := exec.Command("git", args...).Output()
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimRight(string(out), "\n"), nil
+	return strings.Join(slices.DeleteFunc(append([]string{stat}, elsewhere...), func(s string) bool { return s == "" }), "\n"), nil
 }
 
 // colorizeDiff highlights a patch without pulling in a syntax-highlighting
