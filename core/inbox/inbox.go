@@ -53,6 +53,8 @@ const (
 	PRComment    Kind = "pr_comment"
 	PRMerged     Kind = "pr_merged"
 	PRClosed     Kind = "pr_closed"
+	PRAssigned   Kind = "pr_assigned"
+	PRReview     Kind = "pr_review_requested"
 )
 
 // Label is the short text a person sees for a kind. An unknown kind reads as
@@ -91,6 +93,10 @@ func Label(k Kind) string {
 		return "pull request merged"
 	case PRClosed:
 		return "pull request closed"
+	case PRAssigned:
+		return "assigned to you on a pull request"
+	case PRReview:
+		return "review requested from you"
 	}
 	return string(k)
 }

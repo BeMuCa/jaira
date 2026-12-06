@@ -88,6 +88,7 @@ type PR struct {
 	// CI is success, failure, pending or none, for the head commit HeadSHA.
 	CI               string   `json:"ci"`
 	HeadSHA          string   `json:"head_sha"`
+	Assignees        []string `json:"assignees"`
 	ReviewRequested  []string `json:"review_requested"`
 	ChangesRequested []string `json:"changes_requested"`
 	Approved         []string `json:"approved"`

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -30,8 +31,9 @@ const prPollFile = "pr-poll.json"
 // this board that were open then, by number. Open is nil until a poll has read
 // the forge; that first answer is the baseline and reports nothing.
 type prPoll struct {
-	At   time.Time         `json:"at"`
-	Open map[string]prOpen `json:"open"`
+	At    time.Time         `json:"at"`
+	Open  map[string]prOpen `json:"open"`
+	Roles map[string]prRole `json:"roles"`
 }
 
 type prOpen struct {
@@ -39,10 +41,19 @@ type prOpen struct {
 	LastForeignAt string   `json:"last_foreign_at,omitempty"`
 }
 
-// prEntries asks the forge at most every PRInterval and returns what changed on
-// this user's pull requests: a comment by someone else, a merge, a close. owned
-// holds the handle of each ticket of this user; a pull request is this user's
-// when one of its tickets is. titles holds each ticket's title by id.
+// prRole is the viewer's part in one open pull request at a poll: assignee, or
+// a review requested from the viewer. Roles is nil until a poll has read the
+// forge; that first answer is the baseline and reports nothing.
+type prRole struct {
+	Assignee  bool `json:"assignee"`
+	Requested bool `json:"requested"`
+}
+
+// prEntries asks the forge at most every PRInterval and returns what changed:
+// on this user's pull requests a comment by someone else, a merge or a close,
+// and on any open pull request an assignment to this user or a review requested
+// from them. owned holds the handle of each ticket of this user; a pull request
+// is this user's when one of its tickets is. titles holds each ticket's title by id.
 func (y *Syncer) prEntries(ids []string, owned map[string]bool, titles map[string]string, batch string) []inbox.Entry {
 	if y.PR == nil || y.PR.Run == nil || y.Store == nil {
 		return nil
@@ -81,14 +92,31 @@ func (y *Syncer) prEntries(ids []string, owned map[string]bool, titles map[strin
 		return nil
 	}
 	baseline := st.Open == nil
+	roleBaseline := st.Roles == nil
 	next := map[string]prOpen{}
+	roles := map[string]prRole{}
 	listed := map[string]bool{}
 	var out []inbox.Entry
 	for _, p := range status.PRs {
+		n := strconv.Itoa(p.Number)
+		role := prRole{
+			Assignee:  slices.Contains(p.Assignees, status.Viewer),
+			Requested: slices.Contains(p.ReviewRequested, status.Viewer),
+		}
+		roles[n] = role
+		if !roleBaseline {
+			// Every open pull request counts here, not only those naming a ticket of this user.
+			prev := st.Roles[n]
+			if role.Assignee && !prev.Assignee {
+				out = append(out, entry(inbox.PRAssigned, "pr_assigned:"+n, p.Tickets, "", p.Title, now))
+			}
+			if role.Requested && !prev.Requested {
+				out = append(out, entry(inbox.PRReview, "pr_review_requested:"+n+":"+now.UTC().Format(time.RFC3339Nano), p.Tickets, "", p.Title, now))
+			}
+		}
 		if ticketOf(p.Tickets) == "" {
 			continue
 		}
-		n := strconv.Itoa(p.Number)
 		listed[n] = true
 		cur := st.Open[n]
 		cur.Tickets = p.Tickets
@@ -120,7 +148,7 @@ func (y *Syncer) prEntries(ids []string, owned map[string]bool, titles map[strin
 			out = append(out, entry(inbox.PRClosed, "pr_closed:"+n, prev.Tickets, "", "", now))
 		}
 	}
-	writePRPoll(path, prPoll{At: now, Open: next})
+	writePRPoll(path, prPoll{At: now, Open: next, Roles: roles})
 	return out
 }
 

@@ -17,6 +17,7 @@ import (
 // than 100 reviewers requested or with a verdict — makes the pull request
 // unsettled rather than read short.
 const prFields = `number title url state isDraft headRefName headRepository{nameWithOwner}
+ assignees(first:100){nodes{login}}
  reviewRequests(first:100){pageInfo{hasNextPage} nodes{requestedReviewer{__typename ... on User{login} ... on Bot{login} ... on Mannequin{login} ... on Team{slug}}}}
  latestOpinionatedReviews(first:100){pageInfo{hasNextPage} nodes{state author{login}}}
  reviews(last:30){nodes{state submittedAt author{login}}}
@@ -62,6 +63,9 @@ type ghPR struct {
 	HeadRepository *struct {
 		NameWithOwner string `json:"nameWithOwner"`
 	} `json:"headRepository"`
+	Assignees struct {
+		Nodes []ghLogin `json:"nodes"`
+	} `json:"assignees"`
 	ReviewRequests struct {
 		PageInfo ghPage `json:"pageInfo"`
 		Nodes    []struct {
@@ -297,6 +301,9 @@ func fromGitHub(n ghPR, viewer string) PR {
 			seen(&p.LastForeign, Activity{At: r.SubmittedAt, Author: a, Kind: "review", State: strings.ToLower(r.State)})
 		}
 	}
+	for _, a := range n.Assignees.Nodes {
+		p.Assignees = append(p.Assignees, a.Login)
+	}
 	for _, r := range n.ReviewRequests.Nodes {
 		if r.RequestedReviewer == nil {
 			continue
@@ -328,6 +335,7 @@ func fromGitHub(n ghPR, viewer string) PR {
 	if n.LatestOpinionatedReviews.PageInfo.HasNextPage {
 		p.partial = append(p.partial, "more than 100 reviewers with a verdict: not all read")
 	}
+	p.Assignees = orEmpty(p.Assignees)
 	p.ReviewRequested = orEmpty(p.ReviewRequested)
 	p.ChangesRequested = orEmpty(p.ChangesRequested)
 	p.Approved = orEmpty(p.Approved)

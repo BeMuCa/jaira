@@ -193,3 +193,97 @@ func TestWithoutGhThePollRecordsNothing(t *testing.T) {
 		t.Errorf("gh looked up %d times and asked %d times, want one look and no ask", looks, f.calls)
 	}
 }
+
+// roleNode is an open pull request that names no ticket of this user, with the
+// given assignees and requested reviewers; the viewer is "me".
+func roleNode(n int, title string, assignees, requested []string) string {
+	var as, rs []string
+	for _, a := range assignees {
+		as = append(as, fmt.Sprintf(`{"login":%q}`, a))
+	}
+	for _, r := range requested {
+		rs = append(rs, fmt.Sprintf(`{"requestedReviewer":{"login":%q}}`, r))
+	}
+	return fmt.Sprintf(`{"number":%d,"title":%q,"url":"u","state":"OPEN","isDraft":false,"headRefName":"feat/%d",`+
+		`"subjects":{"nodes":[{"commit":{"messageHeadline":"chore: x"}}]},`+
+		`"head":{"nodes":[{"commit":{"statusCheckRollup":null}}]},`+
+		`"assignees":{"nodes":[%s]},"reviewRequests":{"nodes":[%s]}}`,
+		n, title, n, strings.Join(as, ","), strings.Join(rs, ","))
+}
+
+// Becoming an assignee of an open pull request is reported, though the pull
+// request names no ticket of this user; the first poll before it was the baseline.
+func TestAPullRequestAssignedToMeRecordsAnEntry(t *testing.T) {
+	_, grace, _, _ := prSetup(t)
+	f := &forge{open: []string{roleNode(8, "Add login rate limit", []string{"ada"}, nil)}}
+	poll(t, grace, f)
+	if got := entriesOf(t, grace); len(got) != 0 {
+		t.Fatalf("baseline poll recorded %+v, want nothing", got)
+	}
+	backdate(t, grace)
+	f.open = []string{roleNode(8, "Add login rate limit", []string{"ada", "me"}, nil)}
+	poll(t, grace, f)
+	e := onlyOf(t, entriesOf(t, grace), inbox.PRAssigned)
+	if e.Key != "pr_assigned:8" || e.ID != "" || e.Text != "Add login rate limit" || e.From != "" {
+		t.Errorf("assigned entry %+v, want pr_assigned:8 with the pull request title and no ticket", e)
+	}
+}
+
+// A review requested from me is reported; once it is cleared and requested
+// again, the new request is reported as well.
+func TestAReviewRequestedFromMeRecordsAnEntry(t *testing.T) {
+	_, grace, _, _ := prSetup(t)
+	f := &forge{open: []string{roleNode(9, "Fix retry backoff", nil, nil)}}
+	poll(t, grace, f)
+	backdate(t, grace)
+	f.open = []string{roleNode(9, "Fix retry backoff", nil, []string{"me"})}
+	poll(t, grace, f)
+	e := onlyOf(t, entriesOf(t, grace), inbox.PRReview)
+	if !strings.HasPrefix(e.Key, "pr_review_requested:9:") || e.Text != "Fix retry backoff" {
+		t.Fatalf("review entry %+v, want pr_review_requested:9 with the pull request title", e)
+	}
+	backdate(t, grace)
+	f.open = []string{roleNode(9, "Fix retry backoff", nil, nil)}
+	poll(t, grace, f)
+	backdate(t, grace)
+	f.open = []string{roleNode(9, "Fix retry backoff", nil, []string{"me"})}
+	poll(t, grace, f)
+	if n := len(entriesOfKind(entriesOf(t, grace), inbox.PRReview)); n != 2 {
+		t.Errorf("review entries = %d after requesting, clearing and requesting again, want 2", n)
+	}
+}
+
+// The first poll records what the viewer already holds as the baseline and
+// fires neither kind.
+func TestTheFirstPollFiresNoRoleEntries(t *testing.T) {
+	_, grace, _, _ := prSetup(t)
+	f := &forge{open: []string{roleNode(8, "Add login rate limit", []string{"me"}, []string{"me"})}}
+	poll(t, grace, f)
+	if got := entriesOf(t, grace); len(got) != 0 {
+		t.Errorf("first poll recorded %+v, want nothing", got)
+	}
+}
+
+// Still being assigned at the next poll fires nothing again.
+func TestBeingStillAssignedFiresNothingAgain(t *testing.T) {
+	_, grace, _, _ := prSetup(t)
+	f := &forge{open: []string{roleNode(8, "Add login rate limit", []string{"ada"}, nil)}}
+	poll(t, grace, f)
+	backdate(t, grace)
+	f.open = []string{roleNode(8, "Add login rate limit", []string{"ada", "me"}, nil)}
+	poll(t, grace, f)
+	backdate(t, grace)
+	poll(t, grace, f)
+	onlyOf(t, entriesOf(t, grace), inbox.PRAssigned)
+}
+
+// entriesOfKind keeps the entries of one kind.
+func entriesOfKind(got []inbox.Entry, kind inbox.Kind) []inbox.Entry {
+	var out []inbox.Entry
+	for _, e := range got {
+		if e.Kind == kind {
+			out = append(out, e)
+		}
+	}
+	return out
+}
