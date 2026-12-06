@@ -148,7 +148,7 @@ func sharedBoardWorktree(t *testing.T) (dir, wt string) {
 // no copy of it.
 func TestLogbookInWorktreeOfSharedBoardWritesThere(t *testing.T) {
 	dir, wt := sharedBoardWorktree(t)
-	path := logbookFromWorktree(t, wt)
+	path := logbookFrom(t, wt)
 	wtLogbook := filepath.Join(wt, ticket.DirName, "logbook")
 	if rel, err := filepath.Rel(wtLogbook, path); err != nil || strings.HasPrefix(rel, "..") {
 		t.Fatalf("logbook filed to %s, want under %s", path, wtLogbook)
@@ -220,7 +220,7 @@ func TestLogbookInWorktreeOfPrivateBoardStaysOnMain(t *testing.T) {
 	}
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, dir, "worktree", "add", "--quiet", "-b", "feat/x", wt)
-	path := logbookFromWorktree(t, wt)
+	path := logbookFrom(t, wt)
 	mainLogbook := filepath.Join(dir, ticket.DirName, "logbook")
 	if rel, err := filepath.Rel(mainLogbook, path); err != nil || strings.HasPrefix(rel, "..") {
 		t.Fatalf("logbook filed to %s, want under %s", path, mainLogbook)
@@ -230,10 +230,10 @@ func TestLogbookInWorktreeOfPrivateBoardStaysOnMain(t *testing.T) {
 	}
 }
 
-// logbookFromWorktree creates a ticket from the worktree wt, puts it in done
+// logbookFrom creates a ticket from the checkout wt, puts it in done
 // with a commit naming it, runs 'jaira logbook' in wt and returns the path the
 // file was filed to.
-func logbookFromWorktree(t *testing.T, wt string) string {
+func logbookFrom(t *testing.T, wt string) string {
 	t.Helper()
 	if out, err := runCLI(t, wt, "create", "worked in the worktree", "--goal", "g", "--context", "c", "--dod", "d", "--follows", "none"); err != nil {
 		t.Fatalf("create in the worktree: %v\n%s", err, out)
@@ -269,4 +269,21 @@ func logbookFromWorktree(t *testing.T, wt string) string {
 		t.Fatalf("unmarshal %q: %v", out, err)
 	}
 	return payload.Path
+}
+
+// Known limit, decided on APQM4Y: a worktree of a shared board reads the
+// logbook of its own branch, the view git gives. A ticket filed in the main
+// checkout after the branch was cut is listed there and shows up in the
+// worktree only once the branches are merged.
+func TestWorktreeOfSharedBoardReadsItsOwnBranchLogbook(t *testing.T) {
+	dir, wt := sharedBoardWorktree(t)
+	path := logbookFrom(t, dir)
+	id := ticket.Handle(strings.SplitN(filepath.Base(path), "-", 2)[0])
+
+	if out, err := runCLI(t, dir, "logbook", "--since", "0"); err != nil || !strings.Contains(out, id) {
+		t.Fatalf("logbook in the main checkout does not list %s: %v\n%s", id, err, out)
+	}
+	if out, err := runCLI(t, wt, "logbook", "--since", "0"); err != nil || strings.Contains(out, id) {
+		t.Fatalf("logbook in the worktree lists %s, filed only in the main checkout: %v\n%s", id, err, out)
+	}
 }
