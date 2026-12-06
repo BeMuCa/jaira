@@ -1,7 +1,7 @@
 ---
 id: 01M95VB4WS17CBPYZSWNAPQM4Y
 title: jaira logbook und jaira update --agent-file schreiben in einem Worktree in den Haupt-Checkout
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,19 +18,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-06T14:15:20Z
-updated-at: 2026-12-06T14:43:12Z
+updated-at: 2026-12-06T14:44:20Z
 updated-by: Sascha
 claimed-by: NX2CFP-60878
 claimed-at: 2026-12-06T14:20:54Z
 outcome-what: "LogbookDir files into the worktree when it carries .jaira in git; every jaira-note write into CLAUDE.md/AGENTS.md targets Store.WorkTree; Discover stays on the main board"
 outcome-why: "logbook files and agent files ride with the branch, while the board (lanes, milestones) stays the main checkout's machine-local one"
 outcome-resolves: "logbook files left in the main checkout instead of on the ticket's branch; update --agent-file rewriting or deleting the main checkout's CLAUDE.md"
-review-summary: "internal/cli/update.go:117 refreshStaleBoard renews agent files in s.WorkTree() but stamps release.MarkLanesRefreshed(s.StateDir()), which is keyed on s.Root (store.go stateDir): one refresh run in a worktree marks the main checkout refreshed and its agent files are never renewed. Keep this automatic renewal on s.Root, beside the lane refresh and the stamp it belongs to"
+review-summary: "none"
 round: 4
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: "none — sharedBoardIn has one caller and adds one stat only on the worktree fallback path; the test helper sharedBoardWorktree writes info/exclude, which readExclude (privateexclude_test.go) only reads, so no reuse"
+review-gaps: "folded the create/done/commit/logbook setup the shared and private logbook tests each carried into logbookFromWorktree (worktreeboard_test.go); left branchRoot's stat per LogbookDir call — cold path"
 question: ""
 ---
 

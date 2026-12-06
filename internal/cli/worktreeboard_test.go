@@ -148,45 +148,12 @@ func sharedBoardWorktree(t *testing.T) (dir, wt string) {
 // no copy of it.
 func TestLogbookInWorktreeOfSharedBoardWritesThere(t *testing.T) {
 	dir, wt := sharedBoardWorktree(t)
-	out, err := runCLI(t, wt, "create", "worked in the worktree", "--goal", "g", "--context", "c", "--dod", "d", "--follows", "none")
-	if err != nil {
-		t.Fatalf("create in the worktree: %v\n%s", err, out)
-	}
-	s, err := ticket.Discover(wt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ts, err := s.List()
-	if err != nil || len(ts) != 1 {
-		t.Fatalf("List in the worktree = %v, %v", ts, err)
-	}
-	id := ticket.Handle(ts[0].ID)
-	// Bypasses the gate: this test is about where logbook writes, not about
-	// the pipeline into the terminal lane.
-	if _, err := s.Mutate(id, func(tk *ticket.Ticket) error { return tk.Doc().SetScalar(ticket.FieldStatus, "done") }); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(wt, "work.txt"), []byte("work\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, wt, "add", "work.txt")
-	gitRun(t, wt, "commit", "--quiet", "-m", "fix("+id+"): work")
-
-	out, err = runCLI(t, wt, "logbook", id, "--json")
-	if err != nil {
-		t.Fatalf("logbook in the worktree: %v\n%s", err, out)
-	}
-	var payload struct {
-		Path string `json:"path"`
-	}
-	if err := json.Unmarshal([]byte(out), &payload); err != nil {
-		t.Fatalf("unmarshal %q: %v", out, err)
-	}
+	path := logbookFromWorktree(t, wt)
 	wtLogbook := filepath.Join(wt, ticket.DirName, "logbook")
-	if rel, err := filepath.Rel(wtLogbook, payload.Path); err != nil || strings.HasPrefix(rel, "..") {
-		t.Fatalf("logbook filed to %s, want under %s", payload.Path, wtLogbook)
+	if rel, err := filepath.Rel(wtLogbook, path); err != nil || strings.HasPrefix(rel, "..") {
+		t.Fatalf("logbook filed to %s, want under %s", path, wtLogbook)
 	}
-	if _, err := os.Stat(payload.Path); err != nil {
+	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("logbook file: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ticket.DirName, "logbook")); !os.IsNotExist(err) {
@@ -242,7 +209,22 @@ func TestLogbookInWorktreeOfPrivateBoardStaysOnMain(t *testing.T) {
 	}
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, dir, "worktree", "add", "--quiet", "-b", "feat/x", wt)
-	if out, err := runCLI(t, wt, "create", "private work", "--goal", "g", "--context", "c", "--dod", "d", "--follows", "none"); err != nil {
+	path := logbookFromWorktree(t, wt)
+	mainLogbook := filepath.Join(dir, ticket.DirName, "logbook")
+	if rel, err := filepath.Rel(mainLogbook, path); err != nil || strings.HasPrefix(rel, "..") {
+		t.Fatalf("logbook filed to %s, want under %s", path, mainLogbook)
+	}
+	if _, err := os.Stat(filepath.Join(wt, ticket.DirName)); !os.IsNotExist(err) {
+		t.Fatalf("the worktree grew a .jaira: %v", err)
+	}
+}
+
+// logbookFromWorktree creates a ticket from the worktree wt, puts it in done
+// with a commit naming it, runs 'jaira logbook' in wt and returns the path the
+// file was filed to.
+func logbookFromWorktree(t *testing.T, wt string) string {
+	t.Helper()
+	if out, err := runCLI(t, wt, "create", "worked in the worktree", "--goal", "g", "--context", "c", "--dod", "d", "--follows", "none"); err != nil {
 		t.Fatalf("create in the worktree: %v\n%s", err, out)
 	}
 	s, err := ticket.Discover(wt)
@@ -251,9 +233,11 @@ func TestLogbookInWorktreeOfPrivateBoardStaysOnMain(t *testing.T) {
 	}
 	ts, err := s.List()
 	if err != nil || len(ts) != 1 {
-		t.Fatalf("List = %v, %v", ts, err)
+		t.Fatalf("List in the worktree = %v, %v", ts, err)
 	}
 	id := ticket.Handle(ts[0].ID)
+	// Bypasses the gate: these tests are about where logbook writes, not
+	// about the pipeline into the terminal lane.
 	if _, err := s.Mutate(id, func(tk *ticket.Ticket) error { return tk.Doc().SetScalar(ticket.FieldStatus, "done") }); err != nil {
 		t.Fatal(err)
 	}
@@ -273,11 +257,5 @@ func TestLogbookInWorktreeOfPrivateBoardStaysOnMain(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &payload); err != nil {
 		t.Fatalf("unmarshal %q: %v", out, err)
 	}
-	mainLogbook := filepath.Join(dir, ticket.DirName, "logbook")
-	if rel, err := filepath.Rel(mainLogbook, payload.Path); err != nil || strings.HasPrefix(rel, "..") {
-		t.Fatalf("logbook filed to %s, want under %s", payload.Path, mainLogbook)
-	}
-	if _, err := os.Stat(filepath.Join(wt, ticket.DirName)); !os.IsNotExist(err) {
-		t.Fatalf("the worktree grew a .jaira: %v", err)
-	}
+	return payload.Path
 }
