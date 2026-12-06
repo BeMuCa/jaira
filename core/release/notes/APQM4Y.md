@@ -1,1 +1,2 @@
-- In a git worktree of a shared board, `jaira logbook` now files into that worktree's `.jaira/logbook/`, so the ticket's branch carries the logbook file; `jaira update` (with or without `--agent-file`), `jaira init` and lane changes write the jaira note into the worktree's CLAUDE.md and AGENTS.md instead of the main checkout's.
+- In a git worktree of a shared board, `jaira logbook` now files into that worktree's `.jaira/logbook/`, so the ticket's branch carries the logbook file, and `jaira show`, `jaira restore` and the logbook listing find it there.
+- In any git worktree, `jaira update` (with or without `--agent-file`), `jaira init` and lane changes write the jaira note into the worktree's CLAUDE.md and AGENTS.md instead of the main checkout's.

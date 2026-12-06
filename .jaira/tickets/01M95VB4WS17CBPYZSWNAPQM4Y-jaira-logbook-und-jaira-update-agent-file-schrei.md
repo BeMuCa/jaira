@@ -1,7 +1,7 @@
 ---
 id: 01M95VB4WS17CBPYZSWNAPQM4Y
 title: jaira logbook und jaira update --agent-file schreiben in einem Worktree in den Haupt-Checkout
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-06T14:15:20Z
-updated-at: 2026-12-06T14:44:20Z
+updated-at: 2026-12-06T14:54:13Z
 updated-by: Sascha
 claimed-by: NX2CFP-60878
 claimed-at: 2026-12-06T14:20:54Z
@@ -26,8 +26,8 @@ outcome-what: "LogbookDir files into the worktree when it carries .jaira in git;
 outcome-why: "logbook files and agent files ride with the branch, while the board (lanes, milestones) stays the main checkout's machine-local one"
 outcome-resolves: "logbook files left in the main checkout instead of on the ticket's branch; update --agent-file rewriting or deleting the main checkout's CLAUDE.md"
 review-summary: "none"
-round: 4
-back-from: critique
+round: 5
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "folded the create/done/commit/logbook setup the shared and private logbook tests each carried into logbookFromWorktree (worktreeboard_test.go); left branchRoot's stat per LogbookDir call — cold path"
@@ -39,7 +39,7 @@ question: ""
 ## Definition of Done
 
 - [x] 'jaira logbook <id>' in einem git worktree schreibt nur in diesen Worktree; ein Test baut den Fall mit git worktree add
-  proof: internal/cli/worktreeboard_test.go TestLogbookInWorktreeOfSharedBoardWritesThere, TestLogbookInWorktreeOfPrivateBoardStaysOnMain; core/ticket/store.go branchRoot
+  proof: internal/cli/worktreeboard_test.go TestLogbookInWorktreeOfSharedBoardWritesThere (file, show, restore), TestLogbookInWorktreeOfPrivateBoardStaysOnMain; core/ticket/store.go branchRoot, logbookFolders
 - [x] 'jaira update --agent-file agents' in einem Worktree aendert nur Dateien dieses Worktrees und loescht keine CLAUDE.md; ein Test
   proof: internal/cli/worktreeboard_test.go TestUpdateAgentFileInWorktreeOfSharedBoardWritesThere; internal/cli/update.go s.WorkTree()
 - [x] go test ./... gruen; Release-Notiz unter core/release/notes/<ID>.md
@@ -70,3 +70,8 @@ question: ""
 - **2026-12-06 14:35 · Sascha** — decision (teamlead 2026-12-06): option 2 — revert the Discover switch; Discover stays on the main board, only logbook files and agent-file writes go to the worktree (Store.WorkTree). Reason: a split board mixes two roots in path resolution and every edge grows a finding; DoD covers logbook and update --agent-file only. pull/create landing in the main checkout belongs to 1K3RA8/EZ3V6D.
 - **2026-12-06 14:41 · Sascha** — round 2: Discover switch reverted (bughunt blocker gone: lanes/milestones stay main's; read-only .jaira edge gone with MkdirAll). LogbookDir -> branchRoot: worktree when it carries .jaira in git, Root otherwise — a private board's logbook must not land in a worktree that gets removed (test TestLogbookInWorktreeOfPrivateBoardStaysOnMain). Agent-file writes all go to s.WorkTree(): update (choose/announce/preview/renew), lanes refreshAgentNote, tui lanes, init — siblings of the same write.
 - **2026-12-06 14:42 · Sascha** — critique round 2: refreshStaleBoard (update.go:117) back to s.Root — its stamp is per Root, so writing to WorkTree split write and stamp. Explicit writes (update --agent-file, update, lanes refreshAgentNote, tui lanes, init) stay on WorkTree. branchRoot stat on every LogbookDir call let stand: logbook listing calls it a handful of times.
+- **2026-12-06 14:46 · Sascha** — bughunt: change: blocker: core/ticket/store.go:361 - class: logbook writes go to branchRoot() (the worktree's .jaira) while every logbook reader goes through logbookFolders() at store.go:617-620, which still reads s.dir() = the main checkout's .jaira; readers that miss the filed file: RestoreFrom (store.go:825, 'jaira restore'), FiledAwayIDs/filedPath/LoadAnywhere (store.go:1244, 1432 - 'jaira show <id>' of a filed ticket, links to it), LoggedSince/LoggedPerDay (store.go:731, 777 - TUI 'recently filed' and the per-day chart), FiledMilestone/RestoresMilestone (store.go:655, 882 - a milestone filed by LogbookMilestone at store.go:595); filedWhere (internal/cli/roles.go:381) then compares against the worktree LogbookDir and answers 'unknown', so pr-gate counts a ticket filed from the worktree as pending; while logbookNames (internal/cli/logbook.go:457) reads the worktree and lists it; example: in a worktree of a shared board, 'jaira logbook <id>' files it, 'jaira logbook' lists it and says 'Bring one back with jaira restore <file>', and 'jaira restore <file>' answers 'is not in the archive or in .jaira/logbook/', 'jaira show <id>' answers 'ticket: not found'; ran: scratch test in internal/cli with sharedBoardWorktree+logbookFromWorktree, then show/logbook/restore in wt (outputs as quoted; test file removed)
+- **2026-12-06 14:46 · Sascha** — bughunt: change: internal/cli/update.go:256-260 - class: the jaira note is written into s.WorkTree() unconditionally, also on a private board whose worktree carries no .jaira, while LogbookDir (store.go:376 branchRoot) deliberately keeps a private board's writes on the main checkout; same pattern at internal/cli/lanes.go:472 (every lane add/rm/move), internal/cli/tickets.go:90 (init on a shared-in-git board), internal/tui/lanes.go:144 (merely opening the lanes screen in the TUI writes when content differs, which in such a worktree it always does); example: private board (jaira init, never shared), tracked CLAUDE.md without the note, worktree on feat/x: 'jaira update' there leaves ' M CLAUDE.md' and '?? AGENTS.md' on the feature branch, ready to be swept into its commit, and the private board's note lands in the PR; the release note scopes the change to 'a git worktree of a shared board', so this is unclear-intent rather than certain - marked change; ran: scratch test (repoWithCommit + tracked CLAUDE.md + init + worktree add, then runCLI update, git status --short in wt; test file removed)
+- **2026-12-06 14:46 · Sascha** — hunt report: 2 findings, both change (1 blocker: logbook readers vs writer split; 1 edge: agent note on private-board worktrees), notes on APQM4Y | read whole: internal/cli/lanes.go internal/cli/tickets.go internal/cli/update.go internal/tui/lanes.go (new to the change; read around the changed calls and their callees in core/board/announce.go); read as diff since babb424f6: core/ticket/store.go core/ticket/discover_test.go internal/cli/worktreeboard_test.go core/release/notes/APQM4Y.md, plus the logbook readers in store.go they reach | not checked: the pr-gate 'unknown' path end to end (followed by reading roles.go:338-381, not run); whether writing the note into a private board's worktree is intended - the person decides
+- **2026-12-06 14:46 · Sascha** — bughunt: done at beca8607e - 2 findings (2 change, 0 pre-existing) in 8 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/APQM4Y.md core/ticket/discover_test.go core/ticket/store.go internal/cli/lanes.go internal/cli/tickets.go internal/cli/update.go internal/cli/worktreeboard_test.go internal/tui/lanes.go
+- **2026-12-06 14:49 · Sascha** — testing round 2: bughunt blocker (logbook readers in logbookFolders read s.dir() while writes went to branchRoot) fixed — logbookFolders and FiledMilestone's relative path now use branchRoot; test asserts show + restore of a ticket filed in the worktree (fails without the fix: 'ticket: not found'). Edge 'agent note on a private board's worktree': decision (worker): stays on WorkTree — CLAUDE.md/AGENTS.md are the worktree's own files whatever the board's privacy, and in the main checkout a private board writes its tracked CLAUDE.md the same way; routing them to main would bring back the incident this ticket fixes. Release note no longer scopes the agent-file part to shared boards.

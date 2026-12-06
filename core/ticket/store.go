@@ -617,7 +617,7 @@ func (s *Store) LogbookMilestone(file, folder string) (string, error) {
 func (s *Store) logbookFolders() ([]string, error) {
 	var out []string
 	for _, sub := range []string{LogbookSubdir, legacyLogbookSubdir} {
-		root := filepath.Join(s.dir(), sub)
+		root := filepath.Join(s.branchRoot(), DirName, sub)
 		entries, err := os.ReadDir(root)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -662,7 +662,7 @@ func (s *Store) FiledMilestone(match func(base string) bool) (where, file string
 		if file == "" {
 			continue
 		}
-		if rel, err := filepath.Rel(s.Root, dir); err == nil {
+		if rel, err := filepath.Rel(s.branchRoot(), dir); err == nil {
 			return rel, file, true
 		}
 		return dir, file, true

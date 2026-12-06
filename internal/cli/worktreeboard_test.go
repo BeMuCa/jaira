@@ -162,6 +162,17 @@ func TestLogbookInWorktreeOfSharedBoardWritesThere(t *testing.T) {
 	if st := gitOut(t, dir, "status", "--porcelain"); strings.TrimSpace(st) != "" {
 		t.Fatalf("the main checkout changed:\n%s", st)
 	}
+	// Every reader of the logbook finds the file where it was filed.
+	id := ticket.Handle(strings.SplitN(filepath.Base(path), "-", 2)[0])
+	if out, err := runCLI(t, wt, "show", id); err != nil || !strings.Contains(out, "worked in the worktree") {
+		t.Fatalf("show of the filed ticket in the worktree: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, wt, "restore", filepath.Base(path)); err != nil {
+		t.Fatalf("restore in the worktree: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("restore left the logbook file behind: %v", err)
+	}
 }
 
 // 'jaira update --agent-file agents' in such a worktree moves the note into
