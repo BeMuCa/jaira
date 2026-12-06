@@ -1,7 +1,7 @@
 ---
 id: 01M8MATJVWTNTWS8075FVX6N7V
 title: "Comms-Block oben rechts: Benachrichtigungen und Chat"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -25,13 +25,13 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-06T23:35:30Z
+updated-at: 2026-12-06T23:35:41Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:27:42Z
-outcome-what: "fixed critique findings 1-4: kind labels on every line, derived notifications over all boards, one Comms block with short form, scrolling lists"
-outcome-why: "critique send-back"
-outcome-resolves: "critique findings 1-4 of 16:13"
+outcome-what: "pr_assigned and pr_review_requested Comms entries, from the same pr.Read call as the other PR kinds: every open PR, 15-min throttle, first poll is baseline; assignees added to pr.PR for GitHub and GitLab"
+outcome-why: "DoD 10 from berkc 07.12"
+outcome-resolves: "DoD 10"
 review-summary: "round 2 (delta eb0febd3b..5dfcac663): all 4 round-1 findings (note 16:13) fixed - 1) core/inbox/rows.go Line uses Label(kind), drops empty handle/from, bundles only Assigned/Taken; prpoll entry() sets Title. 2) DeriveBoard derives over all tickets (cli all, tui m.allTickets) with each board's own terminal lane (boardTerminal), absent member counts finished only if in FiledAwayIDs (archive+logbook, so rejected counts). 3) view.go header renders the block once, short form ✉N when gap<1. 4) Notification/Chat windowed via fitWindow, chat shows tail. Non-blocking: core/inbox/derive.go DeriveBoard reads every archive/logbook dir (FiledAwayIDs) on each TUI loadInbox - could be called lazily only when a milestone has an absent member; internal/tui/inbox.go rowCosts is a one-caller helper (fitWindow costs of 1). go vet + go test core/inbox core/refsync internal/cli internal/tui ok."
 round: 3
 back-from: testing
