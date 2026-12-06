@@ -150,7 +150,7 @@ func TestLogbookInWorktreeOfSharedBoardWritesThere(t *testing.T) {
 	dir, wt := sharedBoardWorktree(t)
 	path := logbookFrom(t, wt)
 	wtLogbook := filepath.Join(wt, ticket.DirName, "logbook")
-	if rel, err := filepath.Rel(wtLogbook, path); err != nil || strings.HasPrefix(rel, "..") {
+	if !isUnder(t, wtLogbook, path) {
 		t.Fatalf("logbook filed to %s, want under %s", path, wtLogbook)
 	}
 	if _, err := os.Stat(path); err != nil {
@@ -222,7 +222,7 @@ func TestLogbookInWorktreeOfPrivateBoardStaysOnMain(t *testing.T) {
 	gitRun(t, dir, "worktree", "add", "--quiet", "-b", "feat/x", wt)
 	path := logbookFrom(t, wt)
 	mainLogbook := filepath.Join(dir, ticket.DirName, "logbook")
-	if rel, err := filepath.Rel(mainLogbook, path); err != nil || strings.HasPrefix(rel, "..") {
+	if !isUnder(t, mainLogbook, path) {
 		t.Fatalf("logbook filed to %s, want under %s", path, mainLogbook)
 	}
 	if _, err := os.Stat(filepath.Join(wt, ticket.DirName)); !os.IsNotExist(err) {
@@ -244,7 +244,7 @@ func TestLogbookInWorktreeOfUnsharedBoardStaysOnMain(t *testing.T) {
 	}
 	path := logbookFrom(t, wt)
 	mainLogbook := filepath.Join(dir, ticket.DirName, "logbook")
-	if rel, err := filepath.Rel(mainLogbook, path); err != nil || strings.HasPrefix(rel, "..") {
+	if !isUnder(t, mainLogbook, path) {
 		t.Fatalf("logbook filed to %s, want under %s", path, mainLogbook)
 	}
 }
@@ -305,4 +305,22 @@ func TestWorktreeOfSharedBoardReadsItsOwnBranchLogbook(t *testing.T) {
 	if out, err := runCLI(t, wt, "logbook", "--since", "0"); err != nil || strings.Contains(out, id) {
 		t.Fatalf("logbook in the worktree lists %s, filed only in the main checkout: %v\n%s", id, err, out)
 	}
+}
+
+// isUnder reports whether path lies inside base. Both sides go through
+// EvalSymlinks first: on Windows the temp directory comes back once as the
+// 8.3 short form (RUNNER~1) and once as the long one, and on macOS /var is a
+// link to /private/var, so a plain filepath.Rel would call one directory two.
+func isUnder(t *testing.T, base, path string) bool {
+	t.Helper()
+	b, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		t.Fatalf("resolve %s: %v", base, err)
+	}
+	p, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatalf("resolve %s: %v", path, err)
+	}
+	rel, err := filepath.Rel(b, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
