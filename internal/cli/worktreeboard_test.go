@@ -230,6 +230,25 @@ func TestLogbookInWorktreeOfPrivateBoardStaysOnMain(t *testing.T) {
 	}
 }
 
+// A board made private again with 'share --undo' but still in the index
+// leaves a .jaira in every worktree, and git ignores what is written there: a
+// logbook file filed into it never reaches the branch, and 'git worktree
+// remove' deletes it. It stays on the main checkout, as on a private board.
+func TestLogbookInWorktreeOfUnsharedBoardStaysOnMain(t *testing.T) {
+	dir, wt := sharedBoardWorktree(t)
+	if out, err := runCLI(t, dir, "share", "--undo"); err != nil {
+		t.Fatalf("share --undo: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(wt, ticket.DirName)); err != nil {
+		t.Fatalf("the worktree lost its .jaira (%v): the test needs a board still in the index", err)
+	}
+	path := logbookFrom(t, wt)
+	mainLogbook := filepath.Join(dir, ticket.DirName, "logbook")
+	if rel, err := filepath.Rel(mainLogbook, path); err != nil || strings.HasPrefix(rel, "..") {
+		t.Fatalf("logbook filed to %s, want under %s", path, mainLogbook)
+	}
+}
+
 // logbookFrom creates a ticket from the checkout wt, puts it in done
 // with a commit naming it, runs 'jaira logbook' in wt and returns the path the
 // file was filed to.

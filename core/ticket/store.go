@@ -88,6 +88,10 @@ type Store struct {
 	// about HEAD, the branch and the diff go to WorkTree, not Root.
 	tree string
 
+	// branch answers branchRoot once per store: it asks git, and logbook
+	// readers call it many times per command. Nil where tree is empty.
+	branch func() string
+
 	// Actor is who this process writes as, recorded on every mutation as
 	// updated-by. It is a field rather than a package-level value because a
 	// process can hold two stores at once — the board switcher does — and it is
@@ -300,7 +304,9 @@ func Discover(dir string) (*Store, error) {
 			if err != nil {
 				return nil, err
 			}
-			return &Store{Root: root, tree: filepath.Join(abs, rel)}, nil
+			st := &Store{Root: root, tree: filepath.Join(abs, rel)}
+			st.branch = sync.OnceValue(st.findBranchRoot)
+			return st, nil
 		}
 	}
 	return nil, ErrNoStore
@@ -371,12 +377,28 @@ func (s *Store) LogbookDir() string { return filepath.Join(s.branchRoot(), DirNa
 // the command runs on - written to the main checkout, the ticket's branch
 // never carries it. A private board is excluded from git and leaves no .jaira
 // in a worktree: there the logbook stays on Root, where it outlives the
-// worktree.
+// worktree. So does a board git ignores although a worktree still carries its
+// .jaira - one made private with 'share --undo' and not yet removed from the
+// index: a file written there never reaches the branch, and 'git worktree
+// remove' deletes it.
 func (s *Store) branchRoot() string {
-	if s.tree == "" {
+	if s.branch == nil {
 		return s.Root
 	}
-	if fi, err := os.Stat(filepath.Join(s.tree, DirName)); err == nil && fi.IsDir() {
+	return s.branch()
+}
+
+func (s *Store) findBranchRoot() string {
+	if fi, err := os.Stat(filepath.Join(s.tree, DirName)); err != nil || !fi.IsDir() {
+		return s.Root
+	}
+	// check-ignore exits 1 when nothing ignores the path; 0 (ignored) and
+	// every failure keep the file on Root, which outlives the worktree.
+	// --no-index: a board still in the index is otherwise never reported,
+	// although every new file written into it is ignored.
+	err := exec.Command("git", "-C", s.tree, "check-ignore", "-q", "--no-index", DirName+"/"+LogbookSubdir+"/").Run()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
 		return s.tree
 	}
 	return s.Root
