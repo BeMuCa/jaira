@@ -174,3 +174,33 @@ func TestUnfinishedPlanRefusedBeforeThePersonsLane(t *testing.T) {
 		})
 	}
 }
+
+// A person's checkpoint with agent work still after it — a plan approval
+// before the work — sees the plan open by design, and is not refused.
+func TestUnfinishedPlanPassesAnEarlierCheckpoint(t *testing.T) {
+	env := testEnv(t)
+	todo, ok := env.Lanes.Get("todo")
+	if !ok {
+		t.Fatal("no todo lane")
+	}
+	todo.RequiresHumanExit = true
+	tk := ticketWith("## Plan\n\n- [ ] implement\n")
+	tk.Status = "brainstorm"
+	for _, v := range CheckAdvance(env, tk, Request{To: "todo"}) {
+		if v.Code == CodePlanIncomplete {
+			t.Errorf("a checkpoint before the work refused the open plan: %v", v)
+		}
+	}
+	if vs := CheckAdvance(env, ticketWith("## Plan\n\n- [ ] implement\n"), Request{To: "signoff"}); !hasCode(vs, CodePlanIncomplete) {
+		t.Errorf("signoff no longer refuses the open plan: %v", vs)
+	}
+}
+
+func hasCode(vs []Violation, code string) bool {
+	for _, v := range vs {
+		if v.Code == code {
+			return true
+		}
+	}
+	return false
+}

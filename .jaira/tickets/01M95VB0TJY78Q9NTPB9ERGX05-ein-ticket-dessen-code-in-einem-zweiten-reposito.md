@@ -21,18 +21,21 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-06T14:15:16Z
-updated-at: 2026-12-06T14:31:20Z
+updated-at: 2026-12-06T14:42:21Z
 updated-by: Sascha
 claimed-by: NX2CFP-55639
 claimed-at: 2026-12-06T14:20:40Z
 outcome-what: "Neuer Flag 'jaira move <id> --commits-from <dir>': sucht im zweiten Repository Commits, die das Ticket nennen, und schreibt sie als '<repo>@<sha>' in commits; die done-Ablehnung nennt den Weg; Repo.Diff zeigt solche Eintraege als 'in repository <name>'. Plan-Pruefung greift zusaetzlich beim Agenten-Move in requires-human-exit-Lanes (signoff)."
 outcome-why: "Code in einem zweiten Repository blockierte die Abnahme, bis jemand shas von Hand setzte; offene Plan-Schritte fielen erst der Person beim Accept auf."
 outcome-resolves: DoD1 Test TestMoveToDoneWithCommitsFromASecondRepository; DoD2 gate.go Meldung; DoD3 go test gruen + Notiz; DoD4 TestUnfinishedPlanRefusedBeforeThePersonsLane
-review-summary: "core/gitrepo/foreign.go commonDir() is a second copy of core/ticket/store.go commonGitDir (same git question, same purpose); export that one as ticket.CommonGitDir and call it from name() and sameRepository()"
-round: 2
-back-from: critique
+review-summary: "no findings: round-1 finding (duplicate commonDir) closed in 864f14e78; shape left as is per critique note"
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "none: name sanitising in foreign.go resembles core/session/session.go sanitize but differs (keeps '.', no 48-char cut, other package) - left; commonDir duplicate already folded into ticket.CommonGitDir in critique"
+test-verdict: "fail: suite green (rc=0, race on touched packages rc=0), but bughunt change findings send it back"
+hunt-verdict: "fail: 3 change findings at 864f14e78 (plan check at mid-pipeline human-exit lanes - blocker; TUI hides <repo>@<sha> beside local stat; repo name drops non-ASCII)"
 ---
 
 # Ein Ticket, dessen Code in einem zweiten Repository liegt, kommt ohne Handarbeit nach done
@@ -46,7 +49,7 @@ back-count: 1
 - [x] go test ./... gruen; Release-Notiz unter core/release/notes/<ID>.md
   proof: go test ./... exit 0; core/release/notes/ERGX05.md
 - [x] Die Plan-Pruefung der Terminal-Lane (core/gate/gate.go ~496) greift auch beim Move nach signoff/human, damit der Worker die Ablehnung bekommt und nicht die Person bei der Abnahme; Fehlerklasse: Gate-Pruefungen, die nur an der Terminal-Lane stehen, aber vor der Personen-Lane fallen muessten - Klasse getestet, Geschwister-Gates gegrept
-  proof: core/gate/gate.go plan check (target.Terminal || RequiresHumanExit && !RequiresQuestion); core/gate/plan_test.go TestUnfinishedPlanRefusedBeforeThePersonsLane
+  proof: core/gate/gate.go acceptsWork; core/gate/plan_test.go TestUnfinishedPlanRefusedBeforeThePersonsLane, TestUnfinishedPlanPassesAnEarlierCheckpoint
 
 ## Options
 
@@ -70,3 +73,10 @@ back-count: 1
 - **2026-12-06 14:23 · Sascha** — decision DoD4: Plan-Pruefung zusaetzlich an Lanes mit requires-human-exit (signoff), nicht an human (requires-question: nimmt Fragen mitten in der Arbeit, wie der Hunt-Check daneben). Geschwister-Gates geprueft: DoD-komplett (requires-nonmodel-signal) bleibt nur terminal, weil DoD-Punkte oft die Abnahme durch die Person selbst sind; requires-commits bleibt nur terminal, weil im conversational-Modus die Person erst committet; outcome wird schon beim Verlassen von in-progress erzwungen (OutputOwed).
 - **2026-12-06 14:30 · Sascha** — Geschwister: logbook.go:323 raet nach dem Ablegen noch 'jaira set commits=' - dort laeuft kein move mehr, darum unveraendert. Ein Verzeichnis innerhalb .git eines zweiten Repos wird abgelehnt (kein Arbeitsbaum) - gemeint ist ein Verzeichnis im Arbeitsbaum.
 - **2026-12-06 14:31 · Sascha** — critique: foreign.go commonDir() dupliziert ticket/store.go commonGitDir - exportieren und wiederverwenden. Sonst gelassen: --commits-from auf move passt neben --commits; same-repository-Ablehnung bleibt (sonst Doppel-Eintraege sha und name@sha); TUI gitStat filtert Nicht-SHAs schon (view.go:1675).
+- **2026-12-06 14:34 · Sascha** — bughunt: change: blocker: core/gate/gate.go:522 - class: the new plan check fires on every lane with requires-human-exit that does not take a question, not only on the last person's lane before done; a board may put a person's checkpoint anywhere in its order (humanexit_test.go TestHumanExitRuleFollowsTheContract), and a checkpoint before implementation (plan approval after pre-process) now refuses every agent move into it, because the plan's implement step is open there by design; example: lane todo marked requires-human-exit, ticket brainstorm -> todo with plan '- [ ] implement' is refused with plan_incomplete; ran: scratch test in core/gate setting todo.RequiresHumanExit=true, CheckAdvance(To: todo) returned plan_incomplete; blame: e153adb7d (ERGX05)
+- **2026-12-06 14:34 · Sascha** — bughunt: change: internal/tui/view.go:1675 - class: gitStat.of passes only IsSHA entries to git and, when the stat is non-empty, the raw list is not printed, so <repo>@<sha> entries vanish from the commit block whenever the ticket also has local commits; same in internal/tui/signoff.go:122 (the screen a person accepts on) and internal/tui/view.go:1531 (detail pane); example: commits [abc1234, other@def5678] shows only abc1234's stat, nothing says a second-repository commit exists; ran: read (old code, reached by the new foreign entries)
+- **2026-12-06 14:34 · Sascha** — bughunt: change: core/gitrepo/foreign.go:72 - class: the repository name is the local directory name of the main checkout, filtered to ASCII, not an identity of the repository; three cases: (a) a directory named only in non-ASCII letters cannot be used at all, (b) different repositories whose names differ only in non-ASCII letters get the same name (Groesse/Gruesse with umlauts -> Gr--e), (c) one repository cloned under two directory names (teammate A 'api', teammate B 'api-fork') records the same commit twice, api@sha and api-fork@sha, because MergeCommits compares whole strings; example: --commits-from ./проект exits 2 'cannot name the repository'; ran: jaira move <id> --to backlog --commits-from <repo dir named проект> (exit 2); (b),(c) read
+- **2026-12-06 14:35 · Sascha** — hunt report: 3 findings, all change (1 blocker: plan check at mid-pipeline human-exit lanes), as bughunt notes on ERGX05 | read whole: core/gitrepo (foreign.go, derive.go, git.go), core/gate/gate.go CheckAdvance, internal/cli/flow.go move command, core/ticket/store.go CommonGitDir + trim.go MergeCommits/StampCommits, core/move/move.go commit stamping, TUI commit display; first hunt | not checked live: the TUI display (read only, no terminal session); the duplicate-name case across two teammates (needs two clones)
+- **2026-12-06 14:35 · Sascha** — bughunt: done at 864f14e78 - 3 findings (3 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/gate/plan_test.go core/gitrepo/derive.go core/gitrepo/foreign.go core/gitrepo/foreign_test.go core/gitrepo/git.go core/release/notes/ERGX05.md core/ticket/store.go internal/cli/commitsfrom_test.go internal/cli/flow.go
+- **2026-12-06 14:38 · Sascha** — testing: zurueck an in-progress fuer die 3 bughunt-change-Funde. Plan: (1) Plan-Pruefung nur an der Personen-Lane, nach der bis zur Terminal-Lane keine agentische Lane mehr kommt; (2) gitStat.of haengt Fremd-Eintraege an die Stat an; (3) Name behaelt Unicode-Buchstaben/Ziffern. Fund (c) zwei Klon-Namen eines Repos: bekannte Grenze - Doppeleintrag stoert nur die Lesbarkeit, ein Remote-basierter Name waere eine neue Regel fuer einen Randfall.
+- **2026-12-06 14:42 · Sascha** — fix round 2: Plan-Pruefung nur an acceptsWork-Lane (keine agentische Lane mehr bis terminal); TUI gitStat.of nennt <repo>@<sha> neben der Stat (view.go + signoff.go nutzen beide of); Repo-Name behaelt Unicode-Buchstaben (проект bleibt проект).

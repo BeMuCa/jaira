@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -63,9 +64,11 @@ func (r *Repo) CommitsElsewhere(boardRoot, ticketID string) ([]string, error) {
 }
 
 // name is the repository's own name: the directory of its main checkout, so
-// every worktree of one repository records the same name. Only characters a
-// commits: entry carries safely survive — a space or a comma would split the
-// entry when it is typed back on a command line.
+// every worktree of one repository records the same name. Letters of any
+// script, digits and ".-_" survive; anything else becomes "-" — a space or a
+// comma would split the entry when it is typed back on a command line, and an
+// "@" would split it in two. One repository cloned under two directory names
+// records two names: a known limit, the entries only read twice.
 func (r *Repo) name() (string, error) {
 	common := ticket.CommonGitDir(r.Dir)
 	if common == "" {
@@ -79,7 +82,7 @@ func (r *Repo) name() (string, error) {
 	}
 	clean := strings.Map(func(c rune) rune {
 		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '.', c == '_', c == '-':
+		case unicode.IsLetter(c), unicode.IsDigit(c), c == '.', c == '_', c == '-':
 			return c
 		}
 		return '-'

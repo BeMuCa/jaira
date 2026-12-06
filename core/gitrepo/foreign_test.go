@@ -58,6 +58,16 @@ func TestCommitsElsewhereNamesTheRepository(t *testing.T) {
 		t.Fatalf("worktree: %v\n%s", err, out)
 	}
 	want := []string{"my-code-repo@" + first, "my-code-repo@" + second}
+	defer func() {
+		// Letters of another script name a repository as they are.
+		cyr := filepath.Join(root, "проект")
+		if out, err := exec.Command("git", "init", "-q", cyr).CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v\n%s", err, out)
+		}
+		if name, err := (&Repo{Dir: cyr}).name(); err != nil || name != "проект" {
+			t.Errorf("name of проект = %q, %v", name, err)
+		}
+	}()
 	for _, dir := range []string{code, wt} {
 		got, err := (&Repo{Dir: dir}).CommitsElsewhere(board, id)
 		if err != nil {

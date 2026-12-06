@@ -508,18 +508,19 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// the design was done" failure the board exists to prevent, so a terminal
 	// lane refuses it rather than merely noting it.
 	//
-	// It applies at terminal lanes, and on an agent's move into a lane a
-	// person releases (signoff): refused only at the terminal lane, the open
+	// It applies at terminal lanes, and on an agent's move into the lane a
+	// person accepts in (signoff): refused only at the terminal lane, the open
 	// step reached the person at acceptance — the accept button failed in
-	// their hands, for work the agent could still have finished. A lane that
-	// only takes a question is not one of them: a question is asked mid-work,
-	// while the plan is still in progress, as the hunt check below says too.
-	// Before that a plan is expected to be in progress.
+	// their hands, for work the agent could still have finished. Only that
+	// lane: a person's checkpoint earlier in the order (a plan approval before
+	// the work) sees the plan open by design, and a lane that only takes a
+	// question is asked mid-work. Before acceptance a plan is expected to be
+	// in progress.
 	//
 	// The refusal names the step and the command that clears it. An agent reads
 	// this and can act on it; a message that only states what is wrong leaves it
 	// guessing at what to do next.
-	if target.Terminal || (target.RequiresHumanExit && !target.RequiresQuestion &&
+	if target.Terminal || (acceptsWork(env.Lanes, target) &&
 		t.Status != target.ID && !req.Interactive && !req.ByPerson) {
 		if complete, _ := t.PlanComplete(); !complete {
 			for i, it := range t.PlanItems {
@@ -996,4 +997,28 @@ func onBranches(t *ticket.Ticket, branches []string) string {
 	}
 	return fmt.Sprintf(". Commits naming %s sit on %s: run the move in the worktree of the branch that carries the work, or merge it first",
 		ticket.Handle(t.ID), strings.Join(branches, ", "))
+}
+
+// acceptsWork reports whether l is the lane a person accepts work in: a lane
+// a person releases, not one that only takes a question, with no agentic lane
+// left between it and the terminal lane. A person's checkpoint with agent work
+// still after it is not acceptance.
+func acceptsWork(lanes *lane.Set, l *lane.Lane) bool {
+	if !l.RequiresHumanExit || l.RequiresQuestion {
+		return false
+	}
+	term := lanes.Terminal()
+	if term == nil {
+		return false
+	}
+	from, to := lanes.Index(l.ID), lanes.Index(term.ID)
+	if from < 0 || from >= to {
+		return false
+	}
+	for _, between := range lanes.Lanes[from+1 : to] {
+		if between.Agentic {
+			return false
+		}
+	}
+	return true
 }
