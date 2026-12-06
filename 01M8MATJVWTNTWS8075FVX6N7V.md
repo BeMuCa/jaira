@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-06T23:37:58Z
+updated-at: 2026-12-06T23:38:11Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:36:22Z
@@ -37,7 +37,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "DeriveBoard now reads the archive/logbook dirs (FiledAwayIDs) lazily, on the first milestone member absent from the board, so a TUI reload with no such milestone does no extra dir reads (behaviour-neutral: Filed was only ever consulted there). Left rowCosts: it has two callers (Notification and Chat lists), not one, and fitWindow takes per-item costs for the lane strip. No duplication found: chat.go is the only reader of inbox pair refs besides refsync's notifier (which diffs per-sha, a different job); msg.go only writes. No dead code left by the banner/i-list removal: inbox.Rows/Line/Groups still serve 'jaira inbox' CLI, ackTicket still called from showDetail; no orphaned fields or styles."
+review-gaps: "none (delta babf79a59..2784fb39): considered - Assignees reuses ghLogin/glUser and orEmpty like the other reviewer lists, no second parser; prRole lives beside prOpen in pr-poll.json, no parallel state file; nothing orphaned (no removed callers, imports used: slices); role check is two slices.Contains per open PR once per 15 min, no hoisting worth it; entriesOfKind in prpoll_test is a test helper with two uses"
 ---
 
 # Comms-Block oben rechts: Benachrichtigungen und Chat
