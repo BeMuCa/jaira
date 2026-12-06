@@ -169,6 +169,14 @@ work in a key of its own, beside `diff` and never inside it:
 - `worktree_diff` is the work running beside you, and that is your judgment
   object.
 
+One thing reaches `diff` that is still yours: the worker beside you commits
+at the end of its lane, in this mode as in any other, and a short lane can
+commit before you have read anything. So before your first read, write down
+where the branch stood — `git rev-parse HEAD` — and judge the commits since
+it as well: `git diff <that sha> HEAD -- :/ ':(exclude,top).jaira/tickets'`.
+An empty `worktree_diff` with commits since that sha is work to judge, not
+nothing to do.
+
 Read the key, do not search the text for a boundary. There used to be one, the
 line `uncommitted work in the working tree` inside `diff`, and it could not be
 told apart from a commit-message line quoted inside a patch: on one ticket's

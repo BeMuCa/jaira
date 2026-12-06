@@ -20,18 +20,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-06T14:19:11Z
-updated-at: 2026-12-06T14:35:39Z
+updated-at: 2026-12-06T14:43:52Z
 updated-by: Sascha
 claimed-by: NX2CFP-63398
 claimed-at: 2026-12-06T14:20:58Z
 outcome-what: "Worker, dispatcher, teamlead and role-lane skills, the in-progress lane, the agent block, README and docs/AGENTS.md now say: an answered question is a note plus a DoD item and leaves the mode empty; conversational is set only on an explicit read-along request and the worker commits each item itself after the person saw its diff."
 outcome-why: "Answers turned tickets conversational, workers stopped committing, and the cockpit acceptance failed with 'git has none' until Alex committed by hand (06.12., 26.10.)."
 outcome-resolves: Answering a design question keeps a ticket autonomous; agents commit in every mode.
-review-summary: "Per-item commits in conversational mode (jaira-worker/SKILL.md:123, jaira-dispatcher/SKILL.md:93, jaira-role-lane/SKILL.md:272, release note line 2) break the critique beside the work: jaira-role-lane says diff = earlier rounds, not yours, worktree_diff = your object, so items committed earlier in the same round drop out of what it judges. Simpler: commit as on any ticket, at the end of the lane before the move; the per-item pause stays a reading pause only."
-round: 2
-back-from: critique
+review-summary: "none: round 2 - the shape is the smallest that meets the decision (mode kept, only its meaning and the commit rule changed); siblings in lane, agent block, README, docs, help text and comments all say the same; no stale 'set the mode after answers' left (grep)."
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "none: text-only change, net fewer lines; the removed hand-back sections left no orphaned references (grep 'commit line' only finds the new 'handed back instead' explanations)"
 ---
 
 # Worker, Dispatcher und Teamlead schalten mode=conversational nur, wenn die Person mitlesen will
@@ -41,7 +42,7 @@ back-count: 1
 - [x] jaira-worker, jaira-dispatcher und jaira-teamlead SKILL.md setzen mode=conversational nur auf ausdruecklichen Wunsch der Person; eine beantwortete Frage wird als Note und 'dod --add' festgehalten, der Modus bleibt leer
   proof: core/role/builtin/jaira-worker/SKILL.md:92, jaira-dispatcher/SKILL.md:59, jaira-teamlead/SKILL.md:97
 - [x] Auch in mode=conversational committet der Worker selbst, oder die Entscheidung dagegen steht begruendet im Ticket
-  proof: core/role/builtin/jaira-worker/SKILL.md:123, jaira-dispatcher/SKILL.md:93, jaira-role-lane/SKILL.md:272
+  proof: core/role/builtin/jaira-worker/SKILL.md:123, jaira-dispatcher/SKILL.md:93, jaira-role-lane/SKILL.md:280 (critique beside reads commits since its start: :172)
 - [x] Die drei Skill-Texte widersprechen sich nicht; der jaira-Skill und docs/AGENTS.md:318 sagen dasselbe
   proof: docs/AGENTS.md:307, core/board/announce.go:94 (CLAUDE.md/AGENTS.md block), README.md:356; core/role/jaira/SKILL.md never mentions the mode
 - [x] Release-Notiz unter core/release/notes/<ID>.md
@@ -66,3 +67,8 @@ back-count: 1
 - **2026-12-06 14:26 · Sascha** — decisions: kept the mode (diff after each DoD item + wait) rather than dropping it - dropping needs schema/validate changes and Alex only objected to the commit hand-back. Commit timing in the mode: each item once the person has seen its diff. Siblings fixed too: lane 20-in-progress, agent block in core/board/announce.go (CLAUDE.md/AGENTS.md hand-patched to the new block, jaira:version line kept), README, show --brief help, comments in flow.go/git.go. ~/.claude/skills untouched (teamlead).
 - **2026-12-06 14:30 · Sascha** — critique: Per-item commits in conversational mode (jaira-worker/SKILL.md:123, jaira-dispatcher/SKILL.md:93, jaira-role-lane/SKILL.md:272, release note line 2) break the critique beside the work: jaira-role-lane says diff = earlier rounds, not yours, worktree_diff = your object, so items committed earlier in the same round drop out of what it judges. Simpler: commit as on any ticket, at the end of the lane before the move; the per-item pause stays a reading pause only.
 - **2026-12-06 14:35 · Sascha** — critique round 1 fixed: conversational mode now commits at the end of the lane, not per item; proofs re-checked (lines unchanged).
+- **2026-12-06 14:36 · Sascha** — waiting: bug hunt (background agent) and full go test ./... since 15:36
+- **2026-12-06 14:41 · Sascha** — bughunt: change: core/role/builtin/jaira-role-lane/SKILL.md:272-275 (with :163-170 and :221-223; same in jaira-worker/SKILL.md:123 and jaira-dispatcher/SKILL.md:93) - class: the critique beside the work is told worktree_diff is its whole judgment object and diff is 'earlier rounds, finished, already judged, not yours', but conversational workers now commit at the end of their lane, so any lane work committed before the critique builds its payload or reads the disk lands in diff and is skipped as not its own; example: a short in-progress lane (one or two DoD items, the person answers quickly) commits and moves on while the critique started beside it is still loading, and the critique reads an absent worktree_diff, reports nothing and stops ('Report and stop'). Before Y14JME the mode never committed until the lanes were over, so the window did not exist. Not a blocker: the critique lane still runs afterwards; edge for a round that goes back anyway. Fix direction: have the beside-critique also read the commits since it was started (or the commits listed in commits after its start), or say the worker commits only after the dispatcher has the critique's report; ran: read
+- **2026-12-06 14:41 · Sascha** — hunt report: 1 finding (1 change, edge, not blocker) as a note on Y14JME | read whole: the role texts jaira-role-lane, jaira-worker, jaira-dispatcher, jaira-teamlead conversational sections, core/gitrepo hunt coverage (hunt.go + HuntCoverage/anyCode/huntedSpecs in git.go), flow.go showForLane diff/worktree payload, announce.go note generation; Go changes in announce.go, git.go, flow.go, tickets.go are comment/help-text only and were checked against the code they describe; shipped.sha256 hashes match the five changed role/lane files; go test on board, gitrepo, shipped, role, lane, release, internal/cli green | not read whole: the rest of internal/cli (14k lines) and core/board beyond announce.go, since no code path there changed; core/ticket/schema.go:44 still describes the old commit-line behaviour in a comment (not in the change, not a defect); the timing finding was not reproduced live, only traced through the role texts
+- **2026-12-06 14:41 · Sascha** — bughunt: done at c3c7b71f2 - 1 finding (1 change, 0 pre-existing) in 15 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/board/announce.go core/gitrepo/git.go core/lane/builtin/20-in-progress.md core/release/notes/Y14JME.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 docs/AGENTS.md internal/cli/flow.go internal/cli/tickets.go
+- **2026-12-06 14:43 · Sascha** — bughunt change fixed: the critique beside the work notes HEAD before its first read and judges git diff <sha> HEAD too, so a lane that committed before it read is not skipped (jaira-role-lane/SKILL.md:172). Chose this over 'worker waits for the critique before committing': no handshake, one paragraph.
