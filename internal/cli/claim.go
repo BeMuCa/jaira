@@ -22,8 +22,10 @@ func ClaimActive(t *ticket.Ticket, sessionID string) (holder string, active bool
 	if t.ClaimedBy == "" || t.ClaimedBy == sessionID {
 		return "", false
 	}
-	if t.ClaimedAt.IsZero() || time.Since(t.ClaimedAt) > ClaimTTL {
-		return t.ClaimedBy, false // stale: treat as abandoned
+	if t.ClaimedAt.IsZero() || time.Since(t.ClaimedAt) > ClaimTTL || session.LegacyLocal(t.ClaimedBy) {
+		// stale: treat as abandoned. A hostname-based id from this machine is
+		// orphaned — this build no longer writes that form, so nobody renews it.
+		return t.ClaimedBy, false
 	}
 	return t.ClaimedBy, true
 }
@@ -44,7 +46,8 @@ func StaleClaim(t *ticket.Ticket, sessionID string) (holder string, since time.D
 		// abandoned by ClaimActive. Report it as such rather than saying "0m".
 		return t.ClaimedBy, 0, true
 	}
-	if d := time.Since(t.ClaimedAt); d > ClaimTTL {
+	// LegacyLocal: orphaned by the move to a machine token; see ClaimActive.
+	if d := time.Since(t.ClaimedAt); d > ClaimTTL || session.LegacyLocal(t.ClaimedBy) {
 		return t.ClaimedBy, d, true
 	}
 	return "", 0, false
@@ -98,6 +101,18 @@ another session is actively renewing is refused.`,
 			t, err := s.Load(args[0])
 			if err != nil {
 				return err
+			}
+			if !release && t.Rejected.Kind != "" {
+				// Off every board: claiming it would be work nobody can see.
+				// A ticket rejected only on its ref has no file here to delete.
+				h := ticket.Handle(t.ID)
+				way := "delete its file here and 'jaira pull " + h + "'"
+				if t.ReadOnly {
+					way = "'jaira pull " + h + "'"
+				}
+				return &codedError{code: ExitValidation, reason: "rejected",
+					message: fmt.Sprintf("%s is rejected (%s by %s: %s) and off the board; to work it after all, %s",
+						h, t.Rejected.Kind, t.Rejected.By, t.Rejected.Why, way)}
 			}
 
 			if release {
@@ -162,6 +177,7 @@ another session is actively renewing is refused.`,
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: %v\n", err)
 			}
 			fireHook("claim", s, t)
+			firePlugins("claim", s, t, "", nil)
 			if g.jsonOut {
 				out := map[string]any{
 					"claimed": true, "id": t.ID, "session": sessionID,
