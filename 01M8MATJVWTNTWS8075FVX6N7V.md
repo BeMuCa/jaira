@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:32:10Z
+updated-at: 2026-12-07T00:32:12Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T00:23:48Z
@@ -65,7 +65,7 @@ hunt-verdict: "fail: bughunt done at 2784fb39, 6 change findings: 3 blockers (Ch
 - [x] Notification zeigt die V1-Typen aus der Note vom 01.12 (1,2,3,4,5,6,8,10+PR abgelehnt,17,18,20), jeder mit eigenem Test, nicht nur Ticket-Zuweisungen
   proof: internal/tui TestEveryNotificationKindIsListed; core/inbox TestAQuestionOnMyHumanTicketIsDerived, TestEachKindNamesItselfInItsLine, TestAMemberAbsentFromTheInputIsFinishedOnlyWhenFiled, TestAPRReadyIsNotDerivedWhenAPullRequestIsKnown, TestAckedDerivedKeysAreNotPruned; internal/cli TestInboxDerivesOverEveryBoard, TestAKnownPullRequestSilencesPRReady; core/refsync TestAGiveBackOfMyTicketRecordsAnEntry, TestAForeignCommentOnMyPullRequestRecordsAnEntry, TestAMergedPullRequestRecordsAnEntry, TestAStayStaysKnownAfterItIsMergedOrClosed
 - [x] PR-Meldungen auch fuer 'als Assignee in einen PR eingetragen' und 'Review von dir angefragt', aus demselben gh/glab-Aufruf alle 15 min; je ein Test
-  proof: core/refsync TestAPullRequestAssignedToMeRecordsAnEntry, TestAReviewRequestedFromMeRecordsAnEntry, TestTheFirstPollFiresNoRoleEntries, TestBeingStillAssignedFiresNothingAgain; core/pr TestReadInputClasses, TestReadGitLab (assignees); internal/tui TestEveryNotificationKindIsListed (pr_assigned, pr_review_requested)
+  proof: core/refsync TestAPullRequestAssignedToMeRecordsAnEntry, TestAReviewRequestedFromMeRecordsAnEntry, TestTheFirstPollFiresNoRoleEntries, TestBeingStillAssignedFiresNothingAgain, TestTwoPollsFromTheSameOldRecordGiveOneKey, TestAReassignmentIsReportedAgain, TestAFailedRecordLeavesThePollRecordUnchanged; core/pr TestReadInputClasses, TestReadGitLab (assignees); internal/tui TestEveryNotificationKindIsListed (pr_assigned, pr_review_requested)
 
 ## Options
 
