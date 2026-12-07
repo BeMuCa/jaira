@@ -164,7 +164,7 @@ const agentNote = "## Task tracking: jaira\n" +
 	"`jaira <command> --help` for everything else.\n" +
 	"\n" +
 	"Do not edit files under `.jaira/tickets/` directly; the CLI is the write path.\n" +
-	"An agent cannot move work on out of the signoff lane — a person accepts it there.\n" +
+	"An agent cannot move work on out of the human review lane — a person accepts it there.\n" +
 	"Sending it back to an earlier lane is not an acceptance and needs no --force.\n" +
 	"\n" +
 	"A `jaira:local` marker — an HTML comment of that name — added by hand anywhere\n" +

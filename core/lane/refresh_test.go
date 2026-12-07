@@ -214,13 +214,11 @@ func TestPreviewRefreshReadsTheRefreshedLanes(t *testing.T) {
 	}
 }
 
-// The person's two lanes were renamed: signoff from "Human Review" to
-// "Signoff", human from "HITL" to "Question". An update renames them on a
-// board that still holds the older shipped file and leaves a hand-edited one
-// alone, reported as skipped.
+// The human lane was renamed from "HITL" to "Question". An update renames it
+// on a board that still holds the older shipped file and leaves a hand-edited
+// one alone, reported as skipped.
 func TestRefreshShippedRenamesThePersonsLanes(t *testing.T) {
 	cases := []struct{ id, fixture, name string }{
-		{"signoff", "signoff-human-review-592326d7.md", "Signoff"},
 		{"human", "human-hitl-672f47cd.md", "Question"},
 	}
 	for _, c := range cases {

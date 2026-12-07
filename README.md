@@ -366,7 +366,7 @@ Three details are load-bearing:
 ## The lanes
 
 ```
-BACKLOG → TODO → PRE-PROCESS → IMPLEMENTING → QUESTION → REVIEW → SIGNOFF → DONE
+BACKLOG → TODO → PRE-PROCESS → IMPLEMENTING → QUESTION → REVIEW → HUMAN REVIEW → DONE
                                                  │                   ▲
                                                  └ needs you ────────┘        + BLOCKED
 ```
@@ -984,17 +984,17 @@ Starting a session, `jaira resume --json` returns everything left mid-flight wit
 the notes written against it. A session that died to a usage limit leaves
 nothing behind except what was written down.
 
-Two things an agent deliberately cannot do: leave the signoff lane, and close a
+Two things an agent deliberately cannot do: leave the human review lane, and close a
 ticket whose definition of done is unmet. See **[docs/AGENTS.md](docs/AGENTS.md)**.
 
 ## Reviewing finished work
 
-A ticket in signoff opens to the four questions the decision actually needs
+A ticket in human review opens to the four questions the decision actually needs
 (what was wrong, what was done, why, and whether it holds), with the implementer's
 account and the reviewer's verdict kept apart, because when they disagree that is
 the most useful thing on the screen:
 
-<img src="docs/img/signoff.png" alt="The signoff view" width="100%">
+<img src="docs/img/signoff.png" alt="The human review view" width="100%">
 
 Accepting it moves the ticket to done. It leaves the board once you push the
 work, in that order: `jaira logbook <id>` files it under the day you finished

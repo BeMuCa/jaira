@@ -9,7 +9,7 @@ import (
 // (backlog, todo, in-progress, human, done) and leaves five empty
 // (brainstorm, pre-process, review, signoff, blocked) — the same shape as a
 // real board with more custom lanes declared than are actually in use.
-var emptyLaneNames = []string{"Brainstorm", "Pre-process", "Review", "Signoff", "Blocked"}
+var emptyLaneNames = []string{"Brainstorm", "Pre-process", "Review", "Human Review", "Blocked"}
 var filledLaneNames = []string{"Backlog", "Todo", "Implementing", "Question", "Done"}
 
 // At 240 columns all ten lanes fit (10*(22+2) = 240), so this is the baseline
