@@ -1,7 +1,7 @@
 ---
 id: 01M67K785D27CAHPSXKANDE933
 title: Mit z (leere Lanes schmal) springen links/rechts zwischen Tickets ueber leere Lanes hinweg
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -12,10 +12,19 @@ tags:
   - tui
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 31871f63e95527e82dec895ac873edee757e83cf
+  - a46789b30708d4310de394679e04da23a81cbb71
+  - 9237f70d94b7ab676461b371f9b5d6768b64bc6a
+  - 355c97a7ece87b19125f456d5879ddb28d8d4948
+  - 16c573db3c806029fb6d5532b8db5c7f70502f0f
+  - da0cfd577950db4008dd6162ef3efc5579bf2280
+  - 522c8fc3a0544b815b5931cacdbd4b3761572fd8
+  - 0136b3dd1ecb294d3fa9564fe112ac1688c1cbb0
+  - 4562176023aa96a11258ae005faa7e4bec0d70cd
 created-at: 2026-10-30T23:44:47Z
-updated-at: 2026-11-04T00:53:22Z
-updated-by: berkc
+updated-at: 2026-12-07T10:47:05Z
+updated-by: Berk
 claimed-by: berk-ca-516678
 claimed-at: 2026-11-04T00:38:18Z
 outcome-what: "z is on by default: New() starts thinEmpty true, so empty lanes draw thin and ←/→ skip them from the first frame; one z turns it off for the session. Release note is a single '- !' line (core/release/notes/NDE933.md:1)"
