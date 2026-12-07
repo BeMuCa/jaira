@@ -26,7 +26,7 @@ commits:
   - b9872d8a
   - 297d5915
 created-at: 2026-10-30T01:56:44Z
-updated-at: 2026-12-07T10:53:38Z
+updated-at: 2026-12-07T10:53:41Z
 updated-by: Berk
 claimed-by: berk-ca-2129199
 claimed-at: 2026-10-30T21:40:58Z
@@ -82,3 +82,4 @@ review-check: "1. cd /home/berkc/code/X_General/jaira-G6T54H && go build -o /tmp
 - **2026-10-30 21:54 · berkc** — optimize: nothing to remove. The diff touches only what the DoD names; no duplicate dispatch decision exists in the repo.
 - **2026-10-30 22:03 · berkc** — review (fresh context): no blocker. Ran go vet and the tests of core/settings, core/role, core/shipped, core/release, internal/tui, internal/cli roles; built the binary and checked roles list with no settings (worker) and with dispatch lanes (jaira-dispatcher). The one finding worth a decision: docs/COMMANDS.md:189 still says lanes is the default - the critique round's grep missed it. Left as a note, not a blocker, because DoD 2 names the roles and Settings help texts and both are fixed.
 - **2026-12-07 10:53 · Berk** — Berk accepted in the chat on 07.12.2026, Claude executed the move
+- **2026-12-07 10:53 · Berk** — Berk 07.12. beim Accept: wenn spaeter Schwaerme kommen, bleibt der Worker der Haupt-Agent des Tickets; in manchen Lanes uebernehmen mehrere frische Agenten die Lane und reichen das Ergebnis an den Worker zurueck.
