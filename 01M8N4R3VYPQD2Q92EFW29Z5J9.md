@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-07T10:59:40Z
+updated-at: 2026-12-07T11:03:28Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -27,8 +27,8 @@ outcome-why: "The name HITL says nothing to a newcomer; Berk decided on 07.12. t
 outcome-resolves: "The human lane reads Question everywhere; jaira update renames an untouched old lane file and keeps an edited one (TestRefreshShippedRenamesThePersonsLanes)"
 review-summary: "none"
 review-gaps: "none to remove; left TestRefreshShippedRenamesThePersonsLanes as a one-entry table (signoff case dropped) - works, kept for adding a later rename"
-test-verdict: "pass: go test -p 2 core/board core/shipped core/lane ok; core/role ok except TestReapClosesAParkedTab (time-based cache window), passes alone; shipped-history --check ok; CLAUDE.md/AGENTS.md carry the new line"
-hunt-verdict: "done by the worker itself (no subagents allowed): 0 change findings; delta is wording plus one appended manifest line"
+test-verdict: "pass: build+vet ok, go test -race -p 1 core/lane core/shipped core/role internal/tui green; DoD 1-3 verified in tree (human=Question, signoff keeps Human Review, refresh test pins rename + skip of hand-edited, note in core/release/notes/29Z5J9.md); failure path (hand-edited file skipped) covered by TestRefreshShippedRenamesThePersonsLanes; no new writers"
+hunt-verdict: "pass: bughunt done at cfe6dba92, 0 findings"
 review-verdict: "accept: previous blocker closed - no 'human review lane' left in core/board, core/role, CLAUDE.md, AGENTS.md, .claude/skills; generated block matches committed; manifest append-only and shipped-history --check ok; targeted tests pass"
 review-round: 2
 review-verdict-gaps: |-
