@@ -18,14 +18,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-07T10:57:39Z
+updated-at: 2026-12-07T10:58:42Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
 outcome-what: "The human lane is shown as Question (was HITL) in the lane file, README, prompts and tests; the signoff lane keeps its name Human Review"
 outcome-why: "The name HITL says nothing to a newcomer; Berk decided on 07.12. that the signoff lane keeps Human Review, so only the human lane is renamed"
 outcome-resolves: "The human lane reads Question everywhere; jaira update renames an untouched old lane file and keeps an edited one (TestRefreshShippedRenamesThePersonsLanes)"
-review-summary: "Delta review from ad0ae0f7f (8+/7- lines). The shipped lanes signoff and human are renamed Signoff and Question; jaira update --lanes renames an untouched board file and keeps and reports an edited one. Round 2 closes the previous blocker: the generated agent block (core/board/announce.go:167), the jaira skill (core/role/jaira/SKILL.md:384 and its .claude/skills copy, byte-identical) and README.md:992/997 now say 'signoff lane' instead of 'human review lane'; the new SKILL.md hash is appended to core/shipped/shipped.sha256 (old hash already listed, nothing removed). CLAUDE.md/AGENTS.md equal what the branch binary generates: jaira update in a scratch clone rewrote a tampered line back to the committed text, body otherwise unchanged."
+review-summary: "none"
 review-gaps: |-
   note: limit: README.md:23 alt text and docs/img/board-main.png still show 'Human Review' until the screenshot is regenerated (decided in the worker notes)
   note: elsewhere: core/role role_test.go:1075 TestHerdrHcTabListSaysWhichTerminalDidNotAnswer failed once on time budget (5.06s of 2s) in the package run under load, passed alone; this branch touches only SKILL.md in core/role
