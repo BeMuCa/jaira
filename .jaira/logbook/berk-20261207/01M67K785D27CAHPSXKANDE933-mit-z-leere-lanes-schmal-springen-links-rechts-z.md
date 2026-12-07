@@ -1,7 +1,7 @@
 ---
 id: 01M67K785D27CAHPSXKANDE933
 title: Mit z (leere Lanes schmal) springen links/rechts zwischen Tickets ueber leere Lanes hinweg
-status: testing
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -12,21 +12,40 @@ tags:
   - tui
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 31871f63e95527e82dec895ac873edee757e83cf
+  - a46789b30708d4310de394679e04da23a81cbb71
+  - 9237f70d94b7ab676461b371f9b5d6768b64bc6a
+  - 355c97a7ece87b19125f456d5879ddb28d8d4948
+  - 16c573db3c806029fb6d5532b8db5c7f70502f0f
+  - 522c8fc3a0544b815b5931cacdbd4b3761572fd8
+  - da0cfd577950db4008dd6162ef3efc5579bf2280
+  - 0136b3dd1ecb294d3fa9564fe112ac1688c1cbb0
+  - 4562176023aa96a11258ae005faa7e4bec0d70cd
 created-at: 2026-10-30T23:44:47Z
-updated-at: 2026-11-04T00:49:04Z
-updated-by: berkc
+updated-at: 2026-12-07T10:47:17Z
+updated-by: Berk
 claimed-by: berk-ca-516678
 claimed-at: 2026-11-04T00:38:18Z
 outcome-what: "z is on by default: New() starts thinEmpty true, so empty lanes draw thin and ←/→ skip them from the first frame; one z turns it off for the session. Release note is a single '- !' line (core/release/notes/NDE933.md:1)"
 outcome-why: "maintainer asked for z on by default (04.11.2026); z is session-only and not persisted (model.go:292), so no restart behaviour changes"
 outcome-resolves: "critique pass 2: stale release-note line 1 ('Press z to draw empty lanes thin') contradicted the default and is deleted; DoD 2 proof re-checked at NDE933.md:1; tmux check still left to the parent"
-review-summary: "none"
-review-gaps: "removed TestWideBoardShowsAllTenLanesWidened (lanewindow_test.go): with z on by default it pressed z once and checked all ten lane names, the same setup and a subset of TestZWidensEverything; DoD proof line refs updated. Left: stepLane's wrap loop is not a duplicate of moveLane (steps i lanes, not one); TestZWidensEverything's thin check overlaps TestThinEmptyLanesAreOnByDefault's second half by one assertion, kept. No dead code or fluff in model.go/view.go."
-test-verdict: "pass: go build ./... RC=0, go vet ./internal/tui RC=0, go test ./internal/tui -count=1 ok (RC=0); DoD 1-2 verified in tree, 7 named tests PASS -v; release note is one '- ' line; behaviour exercised through Model.key(KeyRight/KeyLeft) in tests, not a live TUI run"
-review-verdict: "pass - diff meets both DoD items (skip with z, unchanged without z, tests, release note); go vet and go test ./internal/tui/ pass; no defects found"
-review-round: 1
-review-check: "1. cd /home/berkc/code/X_General/jaira-exp-b && go run ./cmd/jaira  2. on the board, put the cursor on a ticket in a lane with empty lanes to its right  3. press → : cursor moves to the adjacent (empty) lane, as before  4. press ← to go back, then press z : empty lanes are drawn thin  5. press → : cursor jumps straight to the next lane that has tickets, skipping the thin ones  6. press z again and → : it steps one lane at a time again. Automated: go test ./internal/tui/ -run 'Arrows|LeftWithToggle' -count=1 passes"
+review-summary: "Board ←/→ now go through a new stepLane (internal/tui/model.go:1776): while the thin-empty-lanes toggle is on, it walks lanes in the arrow's direction (wrapping round, as before) and lands on the first lane that holds tickets, so the empty lanes in between are skipped. If only the current lane has tickets the cursor stays; if every lane is empty (a filter matching nothing) it steps one lane as before. With the toggle off it calls the old moveLane, so behaviour is unchanged. New() now starts with the toggle on, so empty lanes are thin and skipped from the first frame and z turns that off for the session (not saved). Lane focus keeps moveLane. Help text for z and the release note (one '- !' line) say so; tests cover skip, wrap, only-lane, all-empty, empty start lane, toggle off and the new default."
+review-gaps: |-
+  note: the TUI was not driven by hand (tmux) in any lane - outcome-resolves says it was left to the parent; only go test covers it
+  note: DoD 3's clause about a saved z state does not apply - z was never persisted (model.go:292), so every start is thin and a z press does not survive a restart
+test-verdict: "pass: go build ./... RC=0, go test ./... RC=0 (3 known hangers skipped per agent rules), DoD 1-3 proofs checked in the tree, tmux on scratch board: thin on first start, → backlog->done, z widens and → steps onto empty lane, restart thin again"
+review-verdict: "pass - diff meets all three DoD items (skip with z on, unchanged with z off, on by default, tests, release note); go vet and go test ./internal/tui/ -count=1 pass; no defects found"
+review-round: 3
+review-check: |-
+  1. cd /home/berkc/code/X_General/jaira-exp-b && go run ./cmd/jaira
+  2. Look at the board: lanes with no tickets are drawn narrow from the start, and the hint bar reads 'z widen empty'
+  3. Put the cursor on a ticket in a lane that has empty lanes to its right, press →: the cursor jumps straight to the next lane that has tickets
+  4. Press ← : it jumps back the same way; from the first filled lane, ← wraps round to the last filled lane
+  5. Press z: every lane is full width again and the hint reads 'z thin empty'
+  6. Press → : the cursor now steps one lane at a time, onto empty lanes too
+  7. Quit and start again: lanes are thin again (z is not saved)
+  Automated: go test ./internal/tui/ -run 'Arrows|LeftWithToggle|ThinEmptyLanesAreOnByDefault' -count=1 passes
 round: 3
 ---
 
@@ -76,3 +95,5 @@ round: 3
 - **2026-11-04 00:46 · berkc** — tmux check (parent, binary built from 9237f70d, scratch board: alpha in backlog, omega in done, all lanes between empty): first start shows empty lanes thin, hint 'z widen empty'; → from backlog opens omega (done), ← back to alpha; z -> hint 'z thin empty', lanes wide, → lands on empty Brainstorm; quit + restart -> thin again ('z widen empty'), as decided (session-only).
 - **2026-11-04 00:47 · berkc** — critique pass 3 (fresh agent): read only 355c97a7, the answer to critique pass 2's one finding (00:45 note). core/release/notes/NDE933.md now holds the single '- !' line; the stale 'Press z to draw empty lanes thin' line is gone, so nothing contradicts thin-by-default any more. The repair introduces nothing new. Nothing left; the rest stands on the 02:35 and 00:45 notes. review-summary=none.
 - **2026-11-04 00:48 · berkc** — optimize pass 2: only finding was a test the default flip made redundant (TestWideBoardShowsAllTenLanesWidened == subset of TestZWidensEverything). Removed; go vet + go test ./internal/tui -count=1 exit 0. Production code (stepLane, New() default, help line) unchanged - nothing to cut.
+- **2026-11-04 00:53 · berkc** — review (fresh context): pass, no blocker. Checked 5 commits = git log origin/HEAD..HEAD; go vet + go test ./internal/tui/ -count=1 ok. Not verified by hand in a terminal - the review-check steps are the way to do that.
+- **2026-12-07 10:47 · Berk** — Berk accepted in the chat on 07.12.2026 (built on 8PCTY6), Claude executed the move
