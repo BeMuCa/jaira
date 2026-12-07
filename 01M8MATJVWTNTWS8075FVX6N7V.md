@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:42:14Z
+updated-at: 2026-12-07T00:42:16Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T00:40:22Z
@@ -128,3 +128,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-07 00:39 · Berk** — optimize: one cleanup, writePRPoll folded into savePRPoll (single caller, duplicate MkdirAll); go vet + go test ./core/refsync green; rest left as listed in review-gaps.
 - **2026-12-07 00:42 · Berk** — bughunt: change: core/inbox/inbox.go:305 - class: acked-key records that are exempt from pruning and keyed per round, so they only grow; example: question:<ID>:<hash> and acceptance:<ID>:<hash> get a new hash every round, each ack is now kept forever, so inbox.json (rewritten whole under lock on every update) grows with every acked round and never for tickets that left the board; same pattern in core/refsync/prpoll.go:166-170 where prPoll.Closed gains an entry per merged or closed pull request and is never trimmed; edge, not a blocker; ran: read
 - **2026-12-07 00:42 · Berk** — bughunt: change: core/refsync/prpoll.go:163-170 - class: Closed is fed only from pull requests that were in st.Open at an earlier poll, so one that is opened and merged or closed between two polls (PRInterval is 15 minutes, prpoll.go:25) is in neither Open nor Closed; example: ticket in done, PR opened and merged within 15 minutes, PRKnown(id) is false, so pr_ready:<ID> (derive.go:90) is still raised for a ticket whose pull request is merged; edge, not a blocker; ran: read
+- **2026-12-07 00:42 · Berk** — hunt report: 2 findings (2 change, 0 pre-existing, 0 blockers), both as notes on VX6N7V | follow-up hunt, read as a diff since 2784fb39: core/inbox/{derive,inbox,slug}.go core/refsync/{prpoll,refsync}.go internal/cli/inbox.go internal/tui/inbox.go (with chat.go and identity.Aliases for the surrounding call path); no file new to the change, nothing read whole | not run: no go toolchain on this machine, so the tests and the concurrency paths (savePRPoll under two fetchers) were checked by reading only; the forge calls (gh, glab) were not exercised
