@@ -14,11 +14,12 @@ context: |-
 definition-of-done: "Ein Test oeffnet den Dialog mit x, drueckt y und findet den Milestone danach ohne after:-Zeile"
 tags:
   - tui
-blocked-by: []
+blocked-by:
+  - 01M8N2J01TWTRC731TWMDGGQ8Q
 related: []
 commits: []
 created-at: 2026-11-30T01:54:23Z
-updated-at: 2026-12-07T00:29:14Z
+updated-at: 2026-12-07T00:29:16Z
 updated-by: Berk
 claimed-by: worker-2r6ax5
 claimed-at: 2026-11-30T02:02:07Z
