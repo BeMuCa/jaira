@@ -87,7 +87,7 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 			if !shared {
 				p = board.Prepare(s.Root, boardLanes.Facts())
 			} else {
-				p.Notes, p.NoteErr = board.AnnounceInAgentFiles(s.Root, boardLanes.Facts())
+				p.Notes, p.NoteErr = board.AnnounceInAgentFiles(s.WorkTree(), boardLanes.Facts())
 				// A board 'share --undo' made private again is in git and
 				// excluded: its /.jaira/ covers the milestones already.
 				if !board.Ignored(s.Root) {
@@ -168,7 +168,7 @@ const followsNone = "none"
 // on the board by its handle. On master, or on a branch naming no ticket,
 // nothing is set.
 func branchTicket(s *ticket.Store) (id, branch string) {
-	branch = (&gitrepo.Repo{Dir: s.Root}).Branch()
+	branch = (&gitrepo.Repo{Dir: s.WorkTree()}).Branch()
 	if branch == "" {
 		return "", ""
 	}
@@ -572,7 +572,10 @@ func managedField(k string) bool {
 	switch k {
 	case ticket.FieldID, ticket.FieldStatus, ticket.FieldReady,
 		ticket.FieldCreatedAt, ticket.FieldUpdatedAt, ticket.FieldTitle,
-		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt:
+		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt,
+		// An approval preset by a template would let every new ticket
+		// through a requires-approval gate no person opened.
+		ticket.FieldApproved:
 		return true
 	}
 	return false
@@ -831,8 +834,8 @@ thinking they have seen everything.
 id, title, goal, question, review, the newest finished bug hunt as bughunt
 (at: its commit; state: ok when no commit naming the ticket since touched
 the files it read, fail when one did, unknown when a file it read is changed
-and not committed - in conversational mode, committing the hunted work after
-the hunt turns it fail until the next hunt - and skipped on a stop-after-fix
+and not committed - committing the hunted work after the hunt turns it fail
+until the next hunt - and skipped on a stop-after-fix
 ticket whose hunt does not cover HEAD; null without a finished hunt, except
 on a stop-after-fix ticket, where it is skipped with an empty at), the newest four notes as notes_last and how many
 there are as notes_total.`,
@@ -862,7 +865,7 @@ there are as notes_total.`,
 				return showForLane(cmd, s, env, t, forLane)
 			}
 			if brief {
-				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.Root}).LastHunt(t)))
+				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.WorkTree()}).LastHunt(t)))
 				if err != nil {
 					return err
 				}
@@ -1174,6 +1177,13 @@ its end. Review fields keep their history across loop rounds that way.`,
 					if k == ticket.FieldStatus {
 						return fail(ExitUsage, "use_move", "use 'jaira move' to change the lane, so gates are applied")
 					}
+					// An approval is a person's exit from a lane, written by
+					// the move that makes it: one typed here would be no
+					// approval at all.
+					if k == ticket.FieldApproved {
+						return fail(ExitUsage, "approved_by_move",
+							"approved is written when a person moves the ticket out of a requires-human-exit lane; it cannot be set")
+					}
 					if listFields[k] {
 						var items []string
 						for _, p := range strings.Split(v, ",") {
@@ -1394,6 +1404,9 @@ func newLanesCmd() *cobra.Command {
 						// band reads both rather than knowing lane names.
 						"human_exit":        l.RequiresHumanExit,
 						"requires_question": l.RequiresQuestion,
+						// The lane a person must have approved the ticket out
+						// of before it enters this one; "" for none.
+						"requires_approval": l.RequiresApproval,
 						// Where a loop lane sends work back to: the cockpit's Give
 						// back walks back from a person's lane and follows it to
 						// the lane that does the work (PGXJG0).
@@ -1558,7 +1571,7 @@ func newLanesShowCmd() *cobra.Command {
 					"after": l.After, "description": l.Description, "overrides": l.Overrides,
 					"rejects_to": l.RejectsTo, "max_rounds": l.MaxRounds, "holds": l.Holds,
 					"context": l.Context, "context_implied": l.ContextImplied, "context_invalid": l.ContextInvalid,
-					"human_exit": l.RequiresHumanExit,
+					"human_exit": l.RequiresHumanExit, "requires_approval": l.RequiresApproval,
 				})
 			}
 			w := cmd.OutOrStdout()
@@ -1784,6 +1797,7 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"definition_of_done": t.DoD,
 		"blocked_by":         t.BlockedBy,
 		"tags":               t.Tags,
+		"approved":           append([]string{}, t.Approved...),
 		"follows":            t.Follows,
 		"parent":             t.Parent,
 		"related":            t.Related,

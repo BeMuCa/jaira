@@ -1,6 +1,6 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { acceptTreeFor, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { durationOf, stoneSize } from '../hooks/overview.ts'
 import { ANSWERED_MS, answer as answerThread, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
@@ -52,6 +52,10 @@ type World = {
   // What `jaira show --json` adds for a ticket beyond its body and lane, and
   // what `git log --format=%h --name-only --grep=<id>` prints.
   shows: Record<string, Record<string, unknown>>
+  // A dry run into this lane answers with this error instead (6E52FW).
+  refuseDry?: Record<string, string>
+  // A forced move into this lane fails (6E52FW).
+  failMoveTo?: string
   idLog: string
   // What \`git log -p\` prints; what a move to in-progress fails with.
   patches?: string
@@ -356,6 +360,12 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'list') return ok(JSON.stringify({ count: w.tickets.length, tickets: w.tickets }))
     if (cmd === 'jaira' && args[0] === 'move' && w.movedFirst && !args.includes('--dry-run')) return ok(`${args[1]} is already in ${args[3]}\n`)
     if (cmd === 'jaira' && args[0] === 'move' && args[3] === 'in-progress' && w.moveFails !== undefined) return { value: { exitCode: 3, stdout: '', stderr: w.moveFails, isStdoutTruncated: false, isStderrTruncated: false } }
+    if (cmd === 'jaira' && args[0] === 'move' && !args.includes('--dry-run') && w.failMoveTo === args[3]) {
+      return { value: { exitCode: 1, stdout: '', stderr: 'jaira: ticket file is locked', isStdoutTruncated: false, isStderrTruncated: false } }
+    }
+    if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run') && w.refuseDry?.[args[3]!] !== undefined) {
+      return { value: { exitCode: 3, stdout: '', stderr: w.refuseDry[args[3]!]!, isStdoutTruncated: false, isStderrTruncated: false } }
+    }
     if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run')) {
       const error = (w.warns ? `${OLDER}\n` : '') + JSON.stringify({ error: { code: 3, reason: 'gate_refused', violations: w.refusals } })
       return { value: { exitCode: 3, stdout: '', stderr: error, isStdoutTruncated: false, isStderrTruncated: false } }
@@ -957,15 +967,57 @@ describe('waiting for you', () => {
     const ui = await $.ui.mount(BAND)
     expect(await ui.find({ key: 'discuss-K7P2QX' })).toBeDefined()
     const pane = await quietly($, ui, 'K7P2QX', w)
-    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('Execute: answer the question first - or mark a note fix, or type what is missing')
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('Execute: type your answer to the question first - or mark a note fix')
     await pane.press({ key: 'execute-K7P2QX' })
     expect(ran(w, 'jaira', 'move')).toEqual([])
-    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('K7P2QX waits in human for the answer to its question: answer it first - Discuss, or an option marked [accept] under Explain - and Execute then moves it on to review. Mark a note fix, or type what is missing, to give it back.')
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('K7P2QX waits in human for the answer to its question: type it in the field, and Execute sends it back to the worker. Mark a note fix to give it back without one.')
+  })
+
+  // PYR4JK: a worker's question in a person's lane is answered, not accepted -
+  // whether or not jaira names a lane after it. The pane leads with the
+  // question, lists nothing to tick yourself, and the words typed are the
+  // answer: a note on the ticket, the question cleared, back to the worker.
+  for (const [name, next] of [['with no lane after it', undefined], ['with a lane after it', 'review']] as const) {
+    test(`a question waiting in human ${name}: the pane shows it and no checklist, and the answer goes back to the worker`, async ($, on) => {
+      const w = world(on)
+      w.tickets = [{ ...HUMAN, next_lane: next }]
+      w.shows.K7P2QX = { title: 'tags popup', dod_items: [{ n: 1, done: false, state: 'todo', text: 'seen by a person: the popup opens' }] }
+      await startSession($)
+      const pane = await quietly($, await $.ui.mount(BAND), 'K7P2QX', w)
+      const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
+      const title = texts.indexOf('tags popup')
+      expect(texts[title + 1]).toBe('┃ Question: Popup oder eigene Seite?')
+      expect(texts.some(x => x.startsWith('Check yourself') || x.includes('the popup opens'))).toBe(false)
+      expect(texts).toContain('Execute: type your answer to the question first - or mark a note fix')
+      const field = await pane.find({ key: 'typed-K7P2QX' })
+      expect(field?.props.label).toBe('Your answer')
+      expect(field?.props.autoFocus).toBe(true)
+      await pane.input({ key: 'typed-K7P2QX', text: 'Popup' })
+      expect(ran(w, 'jaira', 'move', 'K7P2QX')[0]?.slice(0, 5)).toEqual(['jaira', 'move', 'K7P2QX', '--to', 'in-progress'])
+      expect(ran(w, 'jaira', 'move', 'K7P2QX').filter(r => r.includes('--force'))).toEqual([])
+      expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('Given back from human: answer to "Popup oder eigene Seite?": Popup')
+      expect(ran(w, 'jaira', 'set', 'K7P2QX', 'question=')).toHaveLength(1)
+      expect(ran(w, 'jaira', 'dod')).toEqual([])
+      expect(w.closed).toContain('cockpit-acceptance')
+      expect(JSON.stringify(w.toasts)).not.toContain('nothing to accept')
+    })
+  }
+
+  test('an answer typed beside a note marked fix is still the answer: said so on the ticket, the question cleared', async ($, on) => {
+    const w = world(on)
+    w.tickets = [{ ...HUMAN, review: { verdict: 'approve', gaps: 'note: a test is missing' } }]
+    await startSession($)
+    const pane = await quietly($, await $.ui.mount(BAND), 'K7P2QX', w)
+    await pane.press({ key: 'now-K7P2QX-0' })
+    await pane.input({ key: 'typed-K7P2QX', text: 'Popup' })
+    expect(ran(w, 'jaira', 'move', 'K7P2QX')[0]?.slice(0, 5)).toEqual(['jaira', 'move', 'K7P2QX', '--to', 'in-progress'])
+    expect(ran(w, 'jaira', 'set', 'K7P2QX', 'question=')).toHaveLength(1)
+    expect(ran(w, 'jaira', 'note', 'K7P2QX').map(r => r[3]).join('\n')).toContain('answer to "Popup oder eigene Seite?": Popup')
   })
 
   test('where jaira names no lane after it, Execute accepts nothing and says so', async ($, on) => {
     const w = world(on)
-    w.tickets = [{ ...HUMAN, next_lane: undefined }]
+    w.tickets = [{ ...HUMAN, next_lane: undefined, question: '' }]
     await startSession($)
     const ui = await $.ui.mount(BAND)
     const pane = await pressAccept($, ui, 'K7P2QX', w)
@@ -1039,7 +1091,7 @@ describe('waiting for you', () => {
     // The row marks the question; the question itself is in the Acceptance pane.
     expect(await ui.find({ text: /Popup oder eigene Seite/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /K7P2QX \| human \| .* \| \?/ })).toBeDefined()
-    expect(await (await acceptancePane($, ui, 'K7P2QX')).find({ type: 'Text', text: '? Popup oder eigene Seite?' })).toBeDefined()
+    expect(await (await acceptancePane($, ui, 'K7P2QX')).find({ type: 'Text', text: '┃ Question: Popup oder eigene Seite?' })).toBeDefined()
     await ui.press({ key: 'discuss-K7P2QX' })
     // The chat sends its decision to this session, by its messaging socket.
     // No --back on the default board: an older spawn.sh refuses the flag.
@@ -3439,7 +3491,7 @@ describe('give back, the edges', () => {
     { id: 'build', agentic: true, context: '', rejects_to: null },
     { id: 'draft-approval', agentic: false, context: '', human_exit: true, rejects_to: null },
     { id: 'voice-approval', agentic: false, context: '', human_exit: true, rejects_to: null },
-    { id: 'voice', agentic: true, context: '', rejects_to: null },
+    { id: 'voice', agentic: true, context: '', rejects_to: null, requires_approval: 'voice-approval' },
     { id: 'final', agentic: true, context: '', rejects_to: null },
     { id: 'acceptance', agentic: false, context: '', human_exit: true, rejects_to: null },
     { id: 'done', agentic: false, context: '', terminal: true, rejects_to: null },
@@ -3468,6 +3520,88 @@ describe('give back, the edges', () => {
   test('a jaira that lists no rejects_to, or a lane with nothing before it, keeps in-progress', () => {
     expect(backLaneOf(SHIPPED.map(({ rejects_to, ...l }) => l), 'signoff')).toBe('in-progress')
     expect(backLaneOf(VIDEO, 'todo')).toBe('in-progress')
+  })
+
+  // 6E52FW: two approval lanes in a row are one press, a move each, so each
+  // writes its own approval; the next working lane is where it lands.
+  test('Accept on a video board goes through every approval lane in a row to the next working lane', async ($, on) => {
+    const w = world(on)
+    w.tickets = []
+    w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+    w.shows.MG677R = { status: 'draft-approval', board: 'video' }
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+    const moves = ran(w, 'jaira', 'move', 'MG677R').filter(r => !r.includes('--dry-run')).map(r => r[4])
+    expect(moves).toEqual(['voice-approval', 'voice'])
+    expect(w.submitted.at(-1)).toContain('draft-approval -> voice')
+  })
+
+  test('a person\'s hold no gate reads is never passed: human -> signoff stops in signoff', () => {
+    const lanes = JSON.stringify({ lanes: [
+      { id: 'in-progress', agentic: true, context: '' },
+      { id: 'human', agentic: false, context: '', requires_question: true },
+      { id: 'signoff', agentic: false, context: '', human_exit: true },
+      { id: 'done', agentic: false, context: '', terminal: true },
+    ] })
+    const list = JSON.stringify({ tickets: [{ handle: 'K7P2QX', title: 't', status: 'human', next_lane: 'signoff', question: 'q?', review: {} }] })
+    const w = snapshotOf(lanes, list, [], []).waiting[0]!
+    expect([w.acceptVia, w.acceptTo, w.acceptEnds]).toEqual([[], 'signoff', false])
+  })
+
+  test('an Accept a gate stops partway says where the ticket got to', async ($, on) => {
+    const w = world(on)
+    w.tickets = []
+    w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+    w.shows.MG677R = { status: 'draft-approval', board: 'video' }
+    w.refuseDry = { voice: JSON.stringify({ error: { message: 'refused', violations: [{ code: 'needs_approval', message: 'lane "voice" needs a person\'s approval' }] } }) }
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'move', 'MG677R').filter(r => !r.includes('--dry-run')).map(r => r[4])).toEqual(['voice-approval'])
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toStartWith('cockpit: accepted by the person, draft-approval -> voice-approval; stopped before voice:')
+    expect(w.submitted.at(-1)).toContain('draft-approval -> voice-approval')
+  })
+
+  test('a final move that fails after the approval lanes still says where the ticket got to', async ($, on) => {
+    const w = world(on)
+    w.tickets = []
+    w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+    w.shows.MG677R = { status: 'draft-approval', board: 'video' }
+    w.failMoveTo = 'voice'
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toStartWith('cockpit: accepted by the person, draft-approval -> voice-approval; stopped before voice:')
+    expect(w.submitted.at(-1)).toContain('draft-approval -> voice-approval')
+  })
+
+  test('a chained Accept an open definition-of-done item refuses at the end moves nothing at all', async ($, on) => {
+    const w = world(on)
+    w.tickets = []
+    w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+    w.shows.MG677R = { status: 'draft-approval', board: 'video' }
+    w.refuseDry = { voice: JSON.stringify({ error: { message: 'refused', violations: [{ code: 'dod_open', message: 'definition of done item 2 is open' }] } }) }
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'move', 'MG677R').filter(r => !r.includes('--dry-run'))).toEqual([])
+    expect(ran(w, 'jaira', 'roles')).toEqual([])
+    expect(ran(w, 'jaira', 'note', 'MG677R')).toEqual([])
+  })
+
+  test('an Accept on a row the ticket has left moves nothing back: it says where the ticket is', async ($, on) => {
+    const w = world(on)
+    w.tickets = []
+    w.boards.video = { lanes: VIDEO, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+    w.shows.MG677R = { status: 'voice', board: 'video' }
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'move', 'MG677R')).toEqual([])
+    expect(ran(w, 'jaira', 'note', 'MG677R')).toEqual([])
+    const pane = await $.ui.mount(MESSAGE('Accept MG677R failed'))
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text).join('\n')).toContain('MG677R is no longer in draft-approval but in voice')
   })
 
   test('Give back on a video board moves the ticket into its build lane and says so', async ($, on) => {
@@ -5592,7 +5726,7 @@ describe('a ticket not on the disk the press writes from', () => {
 describe('the verdict light', () => {
   const ready: Waiting = {
     id: 'MG677R', title: 'cache key', goal: '', lane: 'signoff', verdict: 'approve', question: '', dodComplete: true,
-    dodOpen: { person: 0, other: 0 }, acceptTo: 'done', acceptEnds: true, backTo: 'in-progress', assignee: '', blockers: [], notes: [], findingsKnown: true, gaps: '',
+    dodOpen: { person: 0, other: 0 }, acceptTo: 'done', acceptVia: [], acceptEnds: true, backTo: 'in-progress', assignee: '', blockers: [], notes: [], findingsKnown: true, gaps: '',
   }
   const first = (w: Waiting, hunt: Parameters<typeof lightOf>[1]) => {
     const l = lightOf(w, hunt)
@@ -6207,11 +6341,16 @@ describe('the Acceptance pane, read alone', () => {
     ['blocker kept, words typed, with no next lane', [item('blocker', 'accept')], 'fehlt', null, 'giveBack', 0, 0],
     ['blocker kept, nothing typed, with no next lane', [item('blocker', 'later')], '', null, 'noNext', 0, 1],
   ]
-  test('an open question in a lane that does not end the work waits for its answer; words typed still give back', () => {
-    expect(executionOf([item('edge', 'accept')], '', 'review', 0, true).step).toBe('needAnswer')
-    expect(executionOf([item('blocker', 'accept')], '', 'review', 0, true)).toEqual({ step: 'needAnswer', fix: 0, followUps: 0, asksWhy: false })
-    expect(executionOf([], 'fehlt', 'review', 0, true).step).toBe('giveBack')
-    expect(executionOf([item('edge', 'now')], '', 'review', 0, true).step).toBe('giveBack')
+  test('an open question in a lane that does not end the work waits for its answer; words typed are the answer; a note to fix still gives back', () => {
+    for (const to of ['review', null]) {
+      expect(executionOf([item('edge', 'accept')], '', to, 0, true).step).toBe('needAnswer')
+      expect(executionOf([item('blocker', 'accept')], '', to, 0, true)).toEqual({ step: 'needAnswer', fix: 0, followUps: 0, asksWhy: false })
+      expect(executionOf([], 'fehlt', to, 0, true).step).toBe('answer')
+      expect(executionOf([item('blocker', 'accept')], 'Popup', to, 0, true).step).toBe('answer')
+      expect(executionOf([item('edge', 'now')], '', to, 0, true).step).toBe('giveBack')
+      // Nothing to tick waits: the answer comes first.
+      expect(executionOf([], '', to, 1, true).step).toBe('needAnswer')
+    }
   })
 
   for (const [name, items, typed, to, step, fix, followUps] of TABLE) {
@@ -6743,4 +6882,84 @@ describe('ghRepoOf', () => {
       expect(ghRepoOf(url)).toEqual(want)
     })
   }
+})
+
+describe('answering an open question on the card (6E52FW)', () => {
+  test('numbered options are read inline; none gives Yes and No; a lone 1) or numbers out of order leave the question whole', () => {
+    expect(questionChoices('Figurenblatt ok? 1) ja, so 2) Variante B 3) neu zeichnen', 'Yes', 'No')).toBe('Figurenblatt ok?\n1) ja, so\n2) Variante B\n3) neu zeichnen')
+    expect(questionChoices('Popup oder eigene Seite?', 'Yes', 'No')).toBe('Popup oder eigene Seite?\n1) Yes\n2) No')
+    expect(questionChoices('Schritt 1) ist fertig - weiter?', 'Yes', 'No')).toBe('Schritt 1) ist fertig - weiter?\n1) Yes\n2) No')
+    expect(questionChoices('2) zuerst, dann 1) danach?', 'Yes', 'No')).toBe('2) zuerst, dann 1) danach?\n1) Yes\n2) No')
+    expect(questionChoices('Welche?\n1) A\n2) B', 'Yes', 'No')).toBe('Welche?\n1) A\n2) B')
+    expect(questionChoices('1) A 2) B, wie in 1) gesagt', 'Yes', 'No')).toBe('1) A\n2) B, wie in 1) gesagt')
+  })
+
+  const carrier = { 'session:old': {
+    session: 'old', pane: 'w1:p9', cwd: '/x', repo: '/repo', ticket: 'K7P2QX', role: 'worker', lane: '',
+    lastAnswerAt: 1_000_000 - 5 * 60_000, tokens: 80_000, window: 1_000_000, ttl: 3_600_000, updatedAt: 1_000_000 - 5 * 60_000,
+  } }
+
+  test('a picked option goes onto the ticket, clears the question and is typed into the worker tab', async ($, on) => {
+    const w = world(on, { herdr: true, store: carrier })
+    w.tickets = [SIGNOFF, { ...HUMAN, question: 'Figurenblatt ok? 1) ja, so 2) Variante B' }, WORKING]
+    w.tabs = [{ tab_id: 'w1:t9', label: 'K7P2QX/worker' }]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    const pane = await $.ui.mount(EXPLANATION('Answer on K7P2QX'))
+    expect(await pane.find({ key: 'pick-K7P2QX-1' })).toBeDefined()
+    const picked = pane.press({ key: 'pick-K7P2QX-2' })
+    // Herdr is given a second between the text and its Enter.
+    await w.clock.advance(1000)
+    await picked
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: 2) Variante B')
+    expect(ran(w, 'jaira', 'set', 'K7P2QX')[0]?.[3]).toBe('question=')
+    const sent = ran(w, 'herdr', 'pane', 'send-text', 'w1:p9')
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.[4]).toContain('2) Variante B')
+    expect(ran(w, 'herdr', 'pane', 'send-keys', 'w1:p9', 'enter')).toHaveLength(1)
+    expect(ran(w, 'jaira', 'move')).toEqual([])
+    expect(w.submitted.at(-1)).toContain('forward nothing')
+  })
+
+  test('a question without options offers Yes and No; with no worker running the answer goes to this session', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    const pane = await $.ui.mount(EXPLANATION('Answer on K7P2QX'))
+    await pane.press({ key: 'pick-K7P2QX-1' })
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: 1) Yes')
+    expect(ran(w, 'jaira', 'set', 'K7P2QX')[0]?.[3]).toBe('question=')
+    expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
+    expect(w.submitted.at(-1)).toContain('no worker runs - carry it on')
+  })
+
+  test('a worker at an approval dialog is never typed into', async ($, on) => {
+    const w = world(on, { herdr: true, store: carrier })
+    w.tabs = [{ tab_id: 'w1:t9', label: 'K7P2QX/worker', agent_status: 'blocked' }]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    await (await $.ui.mount(EXPLANATION('Answer on K7P2QX'))).press({ key: 'pick-K7P2QX-2' })
+    await w.clock.settle()
+    expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
+    expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: 2) No')
+    // It still runs: the teamlead is told so, and starts no second one.
+    expect(w.submitted.at(-1)).toContain('start no second worker')
+  })
+
+  test('an own answer stays an answer when another pane opened while it was typed', async ($, on) => {
+    const w = world(on)
+    w.bodies.MG677R = '\n## Notes\n\n- **2026-12-01 10:00 · Sascha** — explain: the key ignores the branch\n1) fix it\n2) accept it\n'
+    await startSession($)
+    const band = await $.ui.mount(BAND)
+    await band.press({ key: 'answer-K7P2QX' })
+    await (await $.ui.mount(EXPLANATION('Answer on K7P2QX'))).press({ key: 'pick-K7P2QX-own' })
+    await band.press({ key: 'read-MG677R' })
+    await (await $.ui.mount(ANSWER('Answer on K7P2QX'))).input({ key: 'answer-K7P2QX', text: 'eigene Seite' })
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: eigene Seite')
+    expect(ran(w, 'jaira', 'set', 'K7P2QX')[0]?.[3]).toBe('question=')
+    expect(ran(w, 'jaira', 'move', 'K7P2QX')).toEqual([])
+  })
 })

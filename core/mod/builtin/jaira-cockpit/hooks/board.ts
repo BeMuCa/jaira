@@ -29,6 +29,12 @@ export type Waiting = {
   // done) or not (script-approval -> build, human -> review: M5JSE9) - one
   // step, so a press never skips a lane; null where jaira named none.
   acceptTo: string | null
+  // The approval lanes Accept passes through on its way to acceptTo, in
+  // order (6E52FW): where the next lane is one a person alone lets out of
+  // too (draft-approval -> voice-approval -> voice), one press approves them
+  // all, a move each, so every one gets its own approved entry and no gate
+  // is skipped. Empty where the next lane is no such lane.
+  acceptVia: string[]
   // Whether acceptTo is the board's terminal lane: only there does Accept
   // end the work - a pull request, the signoff hold - and does a question
   // stop being what the ticket waits for.
@@ -58,6 +64,9 @@ export type Counts = { worker: number; review: number; person: number }
 
 export type Lane = {
   id: string; agentic: boolean; terminal?: boolean; context: string; human_exit?: boolean; requires_question?: boolean
+  // The lane a person must have approved the ticket out of before it enters
+  // this one; '' or absent for none (6E52FW).
+  requires_approval?: string
   // Where a loop lane sends work back (critique, optimize, testing); null
   // for any other lane, absent from a jaira before PGXJG0.
   rejects_to?: string[] | null
@@ -164,6 +173,7 @@ export function snapshotOf(
   const lanes = parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []
   const tickets = parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []
   const byId = new Map(lanes.map(l => [l.id, l]))
+  const approvals = new Set(lanes.map(l => l.requires_approval ?? '').filter(a => a !== ''))
   const words = lanes.flatMap(l => (l.verdicts === undefined ? [] : [l.verdicts]))
   const waiting: Waiting[] = []
   const theirs: Waiting[] = []
@@ -174,7 +184,17 @@ export function snapshotOf(
     const assignee = (t.assignee ?? '').trim()
     const isMine = me === undefined || assignee === '' || mine.has(assignee.toLowerCase())
     if (isMine) counts.person++
-    const next = t.next_lane === undefined ? undefined : byId.get(t.next_lane)
+    // Through every approval lane in a row, to the first lane after them.
+    // An approval lane is one a lane's requires-approval names: a person's
+    // hold no gate reads - signoff - is never passed on the way.
+    const via: string[] = []
+    let next = t.next_lane === undefined ? undefined : byId.get(t.next_lane)
+    while (next !== undefined && next.human_exit === true && next.terminal !== true && approvals.has(next.id) && !via.includes(next.id)) {
+      const after = lanes[lanes.indexOf(next) + 1]
+      if (after === undefined) break
+      via.push(next.id)
+      next = after
+    }
     const into = isMine ? waiting : theirs
     const verdict = oneLine(t.review?.verdict)
     into.push({
@@ -188,6 +208,7 @@ export function snapshotOf(
       ...(typeof t.dod_complete === 'boolean' ? { dodComplete: t.dod_complete } : {}),
       ...(t.dod_items !== undefined && t.dod_items.length > 0 ? { dodOpen: dodOpenOf(t.dod_items) } : {}),
       acceptTo: next?.id ?? null,
+      acceptVia: via,
       acceptEnds: next?.terminal === true,
       backTo: backLaneOf(lanes, t.status),
       assignee,
@@ -422,7 +443,7 @@ export function withoutWarnings(text: string): string {
 // refusal, or undefined when the human exit (needs_human) is the only one.
 // That one Accept stands for; every other gate holds, as for a move made by
 // hand in the board. An error that lists no refusals is a refusal of its own.
-export function otherRefusal(errorJson: string): string | undefined {
+export function otherRefusal(errorJson: string, also: readonly string[] = []): string | undefined {
   type Refused = { error?: { message?: string; violations?: { code?: string; message?: string }[] } }
   const text = withoutWarnings(errorJson)
   let error: Refused['error']
@@ -432,7 +453,7 @@ export function otherRefusal(errorJson: string): string | undefined {
     return text || 'jaira refused the move'
   }
   if (error?.violations === undefined) return error?.message || 'jaira refused the move'
-  const others = error.violations.filter(v => v.code !== 'needs_human')
+  const others = error.violations.filter(v => v.code !== 'needs_human' && !also.includes(v.code ?? ''))
   return others.length === 0 ? undefined : others.map(v => v.message ?? v.code).join('\n')
 }
 
@@ -490,6 +511,11 @@ export function explanationNotes(showJson: string): { text: string; decided?: st
 // ticket]` — and the recommendation as a part of its own, so the pane can
 // colour each. A line in neither shape stays a text part: an older note reads
 // as it always did.
+// Whether an answer reached the worker that carries a ticket (register.tsx
+// toWorker): typed into its tab, held by a worker that runs but could not
+// be typed into, or no worker runs.
+export type Reached = { to: string } | { held: string } | { none: string }
+
 export type Action = 'giveBack' | 'accept'
 export type Option = { key: string; text: string; action?: Action }
 export type NoteClass = 'blocker' | 'edge' | 'limit' | 'elsewhere'
@@ -541,6 +567,31 @@ function partOf(l: string): Part {
   if (note) return { kind: 'note', cls: CLASSES[note[1]!.toLowerCase()]!, label: note[1]!, text: note[2]!.trim() }
   if (RECOMMENDATION.test(l)) return { kind: 'recommendation', text: l }
   return { kind: 'text', text: l }
+}
+
+// An open question on a ticket, as an explanation the pane offers as a
+// choice (6E52FW): its numbered options, each a row to pick, or Yes and No
+// where it names none. The question field is one line, so the options are
+// read inline - "Ship it? 1) as is 2) after the fix" - and only a run that
+// counts 1), 2), ... from one with two or more is a choice: a lone "1)" in
+// the prose, or numbers out of order, leave the question whole.
+const INLINE_OPTION = /(?:^|\s)\(?([1-9])\)\s+/g
+export function questionChoices(question: string, yes: string, no: string): string {
+  const q = oneLine(question)
+  const marks = [...q.matchAll(INLINE_OPTION)]
+  const run: RegExpMatchArray[] = []
+  for (const m of marks) {
+    if (m[1] === String(run.length + 1)) run.push(m)
+    else if (m[1] === '1' && run.length < 2) run.splice(0, run.length, m)
+  }
+  if (run.length < 2) return `${q}\n1) ${yes}\n2) ${no}`
+  const lead = q.slice(0, run[0]!.index).trim()
+  const options = run.map((m, i) => {
+    const start = m.index! + m[0].length
+    const end = i + 1 < run.length ? run[i + 1]!.index! : q.length
+    return `${i + 1}) ${q.slice(start, end).trim()}`
+  })
+  return [...(lead === '' ? [] : [lead]), ...options].join('\n')
 }
 
 export function explanationOf(text: string): Explanation {
@@ -1210,9 +1261,11 @@ export function rephrasedOf(answer: string, n: number): string[] | undefined {
 // typed give it back, nothing typed does nothing. A question still open in a
 // lane that does not end the work (human) is what the ticket waits
 // for - jaira keeps it on the ticket past the move - so it is answered
-// first. An accept with 'seen by a person' items
+// first, whether or not jaira names a lane after it (PYR4JK): words typed
+// are the answer, and go back to the worker with the question cleared;
+// nothing typed waits for them. An accept with 'seen by a person' items
 // still unticked in the pane (unseen) is no accept yet: it waits for them.
-export type Step = 'giveBack' | 'accept' | 'needWhy' | 'noNext' | 'needAnswer' | 'needSeen'
+export type Step = 'giveBack' | 'answer' | 'accept' | 'needWhy' | 'noNext' | 'needAnswer' | 'needSeen'
 export type Execution = { step: Step; fix: number; followUps: number; asksWhy: boolean }
 
 // Whether the ticket waits on a question in a lane that does not end the
@@ -1228,7 +1281,7 @@ export function executionOf(items: readonly GapItem[], typed: string, acceptTo: 
   // what is missing, never a reason to accept.
   const asksWhy = acceptTo !== null && !waiting && fix === 0 && items.some(i => i.cls === 'blocker' && i.choice !== 'now')
   const words = typed.trim() !== ''
-  const step: Step = fix > 0 || (words && !asksWhy) ? 'giveBack' : acceptTo === null ? 'noNext' : waiting ? 'needAnswer' : asksWhy && !words ? 'needWhy' : unseen > 0 ? 'needSeen' : 'accept'
+  const step: Step = fix > 0 ? 'giveBack' : waiting ? (words ? 'answer' : 'needAnswer') : words && !asksWhy ? 'giveBack' : acceptTo === null ? 'noNext' : asksWhy && !words ? 'needWhy' : unseen > 0 ? 'needSeen' : 'accept'
   return { step, fix, followUps, asksWhy }
 }
 
