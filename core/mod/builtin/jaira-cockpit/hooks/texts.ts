@@ -4,7 +4,7 @@
 // and the Acceptance pane's Translate shows them in the "language" the person
 // set in their own settings.json (register.tsx translate).
 
-import { type LightReason, oneLine } from './board.ts'
+import { type LightReason, oneLine, type Reached } from './board.ts'
 
 // A text a person typed, as part of one line: whitespace collapsed (board.ts
 // oneLine), cut at max characters with an ellipsis. Counted in code points:
@@ -135,6 +135,7 @@ export const t = {
   toSessionAccepted: (id: string, from: string, to: string, next: string) =>
     `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 200)}` : ''}`,
   acceptedNote: (from: string, to: string) => `accepted by the person, ${from} -> ${to}`,
+  stoppedBefore: (to: string) => `stopped before ${to}`,
   // Two named after the ticket, or several holding its newest commit: both
   // are 'could each be its branch', and the line says only that.
   branchAmbiguous: (id: string, branches: string[]) => `${branches.join(' and ')} could each be ${id}'s branch and none is its worktree's: no branch picked for it - start its worker or pull request on the right one by hand`,
@@ -240,6 +241,22 @@ export const t = {
   ownPlaceholder: 'goes onto the ticket as a decision',
   decide: 'Decide',
   decidedOn: (id: string) => `${id}: decision noted on the ticket`,
+  answer: 'Answer',
+  enterLeft: (where: string) => `${where}, at an approval dialog: answer it, then press Enter there`,
+  yes: 'Yes',
+  no: 'No',
+  answeredTo: (id: string, r: Reached) =>
+    'to' in r ? `${id}: answer noted and typed into ${r.to}` : 'held' in r ? `${id}: answer noted on the ticket - its worker was not reached: ${r.held}` : `${id}: answer noted on the ticket - no worker runs`,
+  // The line into this session, the teamlead's, once a person answered a
+  // ticket's open question: whether its worker already has it, so the
+  // teamlead neither forwards it a second time, nor starts a second worker
+  // beside one that only could not be typed into, nor leaves it lying.
+  answerFor: (id: string, text: string, r: Reached) =>
+    'to' in r
+      ? `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared, typed into ${r.to}; forward nothing`
+      : 'held' in r
+        ? `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared; its worker still runs but was not reached (${r.held}) - start no second worker, tell it there`
+        : `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared; no worker runs - carry it on`,
   actionGiveBack: '[give back]',
   actionAccept: '[accept]',
   decisionFor: (id: string, text: string) =>
