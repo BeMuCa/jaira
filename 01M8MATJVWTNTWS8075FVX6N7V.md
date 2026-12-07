@@ -25,14 +25,14 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T01:01:03Z
+updated-at: 2026-12-07T01:01:05Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T01:01:03Z
 outcome-what: "fixed the three review fix-now items: esc leaves Comms after a message, Chat lines wrap to the pane, release line for pr --json assignees"
 outcome-why: "review fix-now"
 outcome-resolves: "review fix-now 1-3"
-review-summary: "Full review of c4f03b2c..a16c2dfb (8 commits). The TUI drops the WQNRQN banner line and the i list; the header now shows a '✉ n' block right of 'N tickets' (accent colour when n>0, dim at 0, short form '✉n' on a full header). B opens a Comms modal with tabs '(N) Notification' and '(C) Chat'. Notification lists recorded and board-derived entries newest first with a detail pane; enter opens the ticket and acks only that entry, x acks it. Chat lists partners from refs/jaira/inbox/<to>/<from> under inbox.Slug of every alias and merges both directions oldest first, read-only. core/inbox gains 15 kinds: five derived on each read from board state (question/reject request in human, acceptance in signoff, pr_ready for a terminal ticket outside an open milestone with no known PR, milestone_done), keyed with a hash so a new question or round re-notifies, and their acks never pruned. core/refsync records gave_back and rejected from ticket diffs, new milestone/epic/roadmap from ref tips (baselined once, author = ref commit author), and polls gh/glab at most every 15 min (pr-poll.json, locked, saved after RecordFetch) for comments, merges, closes, PR assignee and review-request gains. jaira inbox shows the same list with a kind per ticket in --json. go vet and go test of core/inbox, refsync, gitref, pr, shipped, internal/tui, internal/cli all pass."
+review-summary: "none"
 round: 5
 back-from: review
 back-by: lane
