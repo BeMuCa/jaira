@@ -25,10 +25,10 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:59:10Z
+updated-at: 2026-12-07T01:01:03Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-07T00:55:56Z
+claimed-at: 2026-12-07T01:01:03Z
 outcome-what: "fixed the three review fix-now items: esc leaves Comms after a message, Chat lines wrap to the pane, release line for pr --json assignees"
 outcome-why: "review fix-now"
 outcome-resolves: "review fix-now 1-3"
