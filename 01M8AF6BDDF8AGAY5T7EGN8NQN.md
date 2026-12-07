@@ -24,7 +24,7 @@ commits:
   - fac91ba7d4d0f9ac05de4fb9a592024401453eab
   - f2c6c8ddc5a722b055e47c2c2f994a748569ea0c
 created-at: 2026-11-25T23:03:30Z
-updated-at: 2026-12-07T10:56:45Z
+updated-at: 2026-12-07T10:56:47Z
 updated-by: Berk
 claimed-by: w-gn8nqn
 claimed-at: 2026-11-26T09:02:29Z
@@ -94,3 +94,4 @@ core/role/builtin/jaira-worker/SKILL.md:364-368 and jaira-dispatcher/SKILL.md:20
 - **2026-11-26 00:01 · Berk** — critique (round 2): both round-1 findings addressed in bf15d840 — dispatcher SKILL.md ~:210 now clears the question field when main answers; worker :364-373 and dispatcher :200-208 now read in one order (note + question field, then SendMessage to main). No defect introduced by the repair. Change is 47 lines outside .jaira, no untracked files, no locking/parser -> critique+optimize in one pass. Optimize: nothing removed. Duplicated worker/dispatcher paragraph left (round-1 critique let it stand, matches existing pattern). Teamlead :90-94 partly restates the following 'Each answer goes onto the ticket ... SendMessage' sentence but adds the return route (by name or id) — left. go test ./core/role ./core/shipped -run 'Shipped|Installed' ok.
 - **2026-11-26 00:25 · Berk** — worker handed back early (harness forced hand-back) at 01:25: ticket in testing, testing subagent still running its background work; left to do: testing verdict, review lane (fresh opus agent), signoff, git push -u origin feat/GN8NQN-ask-main
 - **2026-11-26 09:02 · Berk** — review: done at bf15d840c
+- **2026-12-07 10:56 · Berk** — Berk accepted in the chat on 07.12.2026, Claude executed the move. Not tried live: whether SendMessage to main is refused in a foreground subagent (night review 07.12.).
