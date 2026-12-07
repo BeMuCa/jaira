@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:18:46Z
+updated-at: 2026-12-07T00:18:48Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:38:55Z
@@ -113,3 +113,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-07 00:12 · Berk** — testing round 3: first bughunt died on an auth time limit before its closing line; restarted it, tests wait for its completion
 - **2026-12-07 00:18 · Berk** — bughunt: change: blocker: internal/tui/inbox.go:161 - class: inbox refs are keyed by inbox.Slug(name) (name-<8 hex>, as jaira msg and refsync messageEntries write them) but the Comms chat reads them by plain name; example: ada has a message from grace, Partners(repo, identity.Aliases) returns [] and Chat(repo, [ada], <slug>) returns 0 lines, so the Chat tab always says No messages yet; the partner list would also show slugs (grace-fd1cf5e2), not names; core/inbox/chat_test.go and tui tests use plain names as slugs, which hides it; ran: scratch test with refs written via Send(Slug(ada),Slug(grace)): Partners with names -> [], with Slug(ada) -> [grace-fd1cf5e2]
 - **2026-12-07 00:18 · Berk** — bughunt: change: blocker: core/inbox/derive.go:89 - class: pr_ready is derived from lane + milestone membership only, never from a pull request; the release note and jaira inbox --help promise a finished ticket with no pull request; example: a done ticket whose PR is open or already merged (pr_merged fired) still shows pull request ready until it is logbooked; there is no PR field on the ticket and Derive gets no PR state; read
+- **2026-12-07 00:18 · Berk** — bughunt: change: blocker: core/inbox/inbox.go:27 and derive.go:62 - class: derived entries are hidden only by an Acked key and Acked keys are pruned after 30 days (pruneAfter), so a still-true derived entry comes back; example: ack question:ID:hash or pr_ready:ID or milestone_done:ID, any write 31 days later prunes the key and Visible shows it again, against the inbox help text a board entry comes back only when its text changes; ran: scratch test aging pr_ready:AAAAAA ack by 31d then Record -> Acked key gone, Visible lists the derived entry again
