@@ -1,0 +1,1 @@
+- Press z as before 0.6.9: every empty lane is again its own thin strip with its full name, neighbouring empty lanes are no longer folded into one strip, and when a filter leaves every lane empty the lane under the cursor stays full width.
