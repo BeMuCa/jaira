@@ -1,7 +1,7 @@
 ---
 id: 01M8MATJVWTNTWS8075FVX6N7V
 title: "Comms-Block oben rechts: Benachrichtigungen und Chat"
-status: in-progress
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -25,19 +25,19 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:32:18Z
+updated-at: 2026-12-07T00:39:44Z
 updated-by: Berk
 claimed-by: w-wqnrqn
-claimed-at: 2026-12-07T00:23:48Z
-outcome-what: "pr_assigned and pr_review_requested Comms entries, from the same pr.Read call as the other PR kinds: every open PR, 15-min throttle, first poll is baseline; assignees added to pr.PR for GitHub and GitLab"
-outcome-why: "DoD 10 from berkc 07.12"
-outcome-resolves: "DoD 10"
-review-summary: "none (round on babf79a59..2784fb39, DoD 10). Non-blocking only: core/inbox/rows.go Line renders a pr_assigned/pr_review_requested entry for a PR naming no ticket of mine as 'assigned to you on a pull request:  (note: <PR title>)' - no PR number, empty title slot; putting the PR title in Title or '#n' in Text would read better"
+claimed-at: 2026-12-07T00:38:13Z
+outcome-what: "chat reads Slug refs and names partners by people-list name or slug; pr_ready silent for tickets the poll knows a PR for; derived acks kept past 30 days; AckTicketAssignments acks only assigned and taken; PR poll state locked, role keys carry a per-PR gain counter, poll record saved after RecordFetch"
+outcome-why: "testing send-back"
+outcome-resolves: "hunt findings 1-6 of 07.12"
+review-summary: "none"
 round: 4
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "none (delta babf79a59..2784fb39): considered - Assignees reuses ghLogin/glUser and orEmpty like the other reviewer lists, no second parser; prRole lives beside prOpen in pr-poll.json, no parallel state file; nothing orphaned (no removed callers, imports used: slices); role check is two slices.Contains per open PR once per 15 min, no hoisting worth it; entriesOfKind in prpoll_test is a test helper with two uses"
+review-gaps: "folded writePRPoll into savePRPoll (core/refsync/prpoll.go): its only caller after this change, and it repeated savePRPoll's MkdirAll. Left: derivedKeyPrefixes (core/inbox/derive.go) repeats the four key prefixes Derive builds as literals - kept, a shared const set would touch every key line for no behaviour; chatName calls boardPeople.Load().Sorted() per partner per render - people lists are tiny, not hoisted; Unslug regex has no existing twin (grepped for the hash pattern); PRKnown reads pr-poll.json once per loadInbox/waiting, not in a loop; Closed map in pr-poll.json grows without bound (pre-noted by critique, behaviour, not a cleanup)."
 test-verdict: "fail: suite green RC=0 on 8 packages; DoD 7 unmet in the app: Chat tab reads refs by plain name while jaira msg writes name-hash slugs, so real messages never show (internal/tui/inbox.go:161)"
 hunt-verdict: "fail: bughunt done at 2784fb39, 6 change findings: 3 blockers (Chat slug mismatch; pr_ready never checks the pull request; derived acks expire after 30 days so still-true entries return), 3 edge (PR role keys and poll race; opening a ticket acks its PR and give-back entries; seen state saved before entries are recorded)"
 ---
@@ -124,3 +124,5 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-07 00:22 · Berk** — testing: class: a value the writer keys one way and the reader looks up another way, so the Comms Chat tab is empty with real mail; example: internal/tui/inbox.go:161 loadChat calls inbox.Partners and inbox.Chat with identity.Aliases (plain names), while jaira msg (internal/cli/msg.go:71) and refsync (core/refsync/refsync.go:1353) write refs under inbox.Slug(name) = name-<8 hex>; DoD 7 is therefore unmet in the app although its proof test TestChatMergesBothDirectionsOldestFirst passes, because that test uses plain names as slugs; fix: at the cause, read the chat and partners with the same slug the writer uses, and add a test that writes with Send(inbox.Slug(...)) and reads back through Partners and Chat with the names the TUI passes (identity.Aliases), plus a second alias of the same person and a person with no mail
 - **2026-12-07 00:23 · Berk** — worker w-wqnrqn 07.12 testing send-back (round 1 of testing): fix all 6 hunt findings in one round, decisions: (1) Chat uses inbox.Slug of my names; partners shown by name = the slug without its -<8 hex> suffix, or the people-list name whose Slug matches. (2) pr_ready is not derived for a ticket that pr-poll.json knows a pull request for (open, merged or closed); without gh/glab it stays as today. (3) acked keys of derived kinds are never pruned (they vanish only when the key changes). (4) AckTicketAssignments acks only assigned/taken, as its name says. (5) pr-poll.json is read-modified-written under a lock; role keys carry a per-PR counter that grows each time the role is newly gained (pr_assigned:<n>:<k>, pr_review_requested:<n>:<k>), so a re-assignment is announced and two fetches agree on one key. (6) the new poll state is written only after RecordFetch succeeded.
 - **2026-12-07 00:29 · Berk** — round 2 (testing send-back) in progress: findings 3,4 (core/inbox ack/prune) and 5,6 (refsync poll: locked save after RecordFetch, counters pr_assigned:n:k / pr_review_requested:n:k, Closed map kept for PRKnown) done with red-first tests, core/inbox and poll tests green; still to do: finding 1 TUI loadChat slugs + partner names, finding 2 wiring of refsync.PRKnown into internal/cli/inbox.go and internal/tui/inbox.go DeriveBoard calls, release notes check, DoD proofs 7/9/10, full verify
+- **2026-12-07 00:38 · Berk** — critique round 3 (last) on 2784fb39..33a4440a, reads only the answers to the 6 hunt findings + testing note 00:22: all addressed. pr-poll lock: own file pr-poll.json.lock (ticket.LockFile, deferred unlock, timeout -> silent), taken only in savePRPoll after the gh call and after RecordFetch has released the inbox lock, so no nesting/deadlock and no lock across gh; commitPR runs on every fetch with a store (RecordFetch always runs), so At still advances with no entries. Two racing fetches compute the same gain counter -> one key. Chat: loadChat passes inbox.Slug(alias) like msg.go:71 and refsync.go:1353; TestTheChatTabReadsTheSlugsTheWriterUses writes via real inbox.Send. Let stand (not data loss): Closed map in pr-poll.json grows unbounded. Ran go test ./internal/tui (ok) and ./internal/cli -run Inbox|PullRequest|PRReady (ok). review-summary=none.
+- **2026-12-07 00:39 · Berk** — optimize: one cleanup, writePRPoll folded into savePRPoll (single caller, duplicate MkdirAll); go vet + go test ./core/refsync green; rest left as listed in review-gaps.

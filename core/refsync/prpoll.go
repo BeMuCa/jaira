@@ -202,23 +202,10 @@ func readPRPoll(path string) prPoll {
 	return st
 }
 
-// writePRPoll saves the poll record. A failure is silent, as saveSeen is: the
-// next fetch then asks again, which is the worst case.
-func writePRPoll(path string, st prPoll) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return
-	}
-	b, err := json.Marshal(st)
-	if err != nil {
-		return
-	}
-	_ = ticket.WriteAtomic(path, append(b, '\n'))
-}
-
 // savePRPoll is the locked write of the poll record: it reads the record again
 // under the lock and keeps it when a later poll has already written a newer one.
-// A lock that cannot be taken is silent, as a failed write is: the next fetch
-// asks again.
+// A failure, the lock included, is silent, as saveSeen is: the next fetch then
+// asks again, which is the worst case.
 func savePRPoll(path string, st prPoll) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return
@@ -231,7 +218,11 @@ func savePRPoll(path string, st prPoll) {
 	if cur := readPRPoll(path); cur.At.After(st.At) {
 		return
 	}
-	writePRPoll(path, st)
+	b, err := json.Marshal(st)
+	if err != nil {
+		return
+	}
+	_ = ticket.WriteAtomic(path, append(b, '\n'))
 }
 
 // after reports whether RFC 3339 time a is later than b. An unreadable or empty
