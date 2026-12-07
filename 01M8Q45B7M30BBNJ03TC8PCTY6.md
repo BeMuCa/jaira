@@ -22,7 +22,7 @@ related:
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:18:33Z
+updated-at: 2026-12-07T11:41:50Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -62,7 +62,8 @@ stop-after-fix: "true"
   proof: renderThinColumn one lane per strip, no '─' row; TestZDrawsEveryEmptyLaneAsItsOwnStrip
 - [x] Der Tastatur-Fix aus DGGQ8Q bleibt erhalten
   proof: merge 17cff629a of feat/dggq8q; internal/tui/keylayout.go untouched; TestQwertzZThinsEmptyLanesAndWidensThemAgain passes
-- [ ] seen by a person: Berk hat das Board mit und ohne z und mit Filter in seinem Terminal angesehen
+- [x] seen by a person: Berk hat das Board mit und ohne z und mit Filter in seinem Terminal angesehen
+  proof: Berk sah das Board mit und ohne z und mit Filter an, Bestaetigung im Chat am 07.12.2026
 - [x] Release-Notiz in core/release/notes/<ID>.md
   proof: core/release/notes/8PCTY6.md:1
 
@@ -88,3 +89,4 @@ stop-after-fix: "true"
 - **2026-11-30 21:17 · Berk** — fix-now closed: DoD 2 ticked (proof TestZDrawsEveryEmptyLaneAsItsOwnStrip); no code change since 35b7597d1; stop-after-fix=true set by worker (0 changed lines).
 - **2026-11-30 21:17 · Berk** — round 2 (stop-after-fix): critique/optimize/testing had nothing to judge - no code changed since 35b7597d1 (git diff HEAD empty outside .jaira/tickets), earlier verdicts stand; hunt-verdict: pass: stop-after-fix, no hunt in round 2.
 - **2026-11-30 21:18 · Berk** — review: done at 35b7597d1
+- **2026-11-30 21:18 · Berk** — report: 4QMKAF-Faltung zurueck, Cursor-Lane voll bei lauter leeren Lanes (35b7597d1) | signoff | DoD 5 fuer Berk; Ticket-Datei uncommitted im Worktree (Lane ohne Code)
