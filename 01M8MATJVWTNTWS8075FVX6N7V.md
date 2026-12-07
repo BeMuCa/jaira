@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:12:50Z
+updated-at: 2026-12-07T00:18:44Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:38:55Z
@@ -111,3 +111,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-06 23:38 · Berk** — optimize 07.12: no edits; review-gaps lists what was considered. No commit (lane changed no code).
 - **2026-12-06 23:38 · Berk** — testing round 3: bughunt started first (delta since f33fd38ab), waiting for it before go test; gates and DoD checks next
 - **2026-12-07 00:12 · Berk** — testing round 3: first bughunt died on an auth time limit before its closing line; restarted it, tests wait for its completion
+- **2026-12-07 00:18 · Berk** — bughunt: change: blocker: internal/tui/inbox.go:161 - class: inbox refs are keyed by inbox.Slug(name) (name-<8 hex>, as jaira msg and refsync messageEntries write them) but the Comms chat reads them by plain name; example: ada has a message from grace, Partners(repo, identity.Aliases) returns [] and Chat(repo, [ada], <slug>) returns 0 lines, so the Chat tab always says No messages yet; the partner list would also show slugs (grace-fd1cf5e2), not names; core/inbox/chat_test.go and tui tests use plain names as slugs, which hides it; ran: scratch test with refs written via Send(Slug(ada),Slug(grace)): Partners with names -> [], with Slug(ada) -> [grace-fd1cf5e2]
