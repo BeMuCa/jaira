@@ -1,7 +1,7 @@
 ---
 id: 01M8MATJVWTNTWS8075FVX6N7V
 title: "Comms-Block oben rechts: Benachrichtigungen und Chat"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -25,13 +25,13 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:32:18Z
+updated-at: 2026-12-07T00:35:18Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T00:23:48Z
-outcome-what: "pr_assigned and pr_review_requested Comms entries, from the same pr.Read call as the other PR kinds: every open PR, 15-min throttle, first poll is baseline; assignees added to pr.PR for GitHub and GitLab"
-outcome-why: "DoD 10 from berkc 07.12"
-outcome-resolves: "DoD 10"
+outcome-what: "chat reads Slug refs and names partners by people-list name or slug; pr_ready silent for tickets the poll knows a PR for; derived acks kept past 30 days; AckTicketAssignments acks only assigned and taken; PR poll state locked, role keys carry a per-PR gain counter, poll record saved after RecordFetch"
+outcome-why: "testing send-back"
+outcome-resolves: "hunt findings 1-6 of 07.12"
 review-summary: "none (round on babf79a59..2784fb39, DoD 10). Non-blocking only: core/inbox/rows.go Line renders a pr_assigned/pr_review_requested entry for a PR naming no ticket of mine as 'assigned to you on a pull request:  (note: <PR title>)' - no PR number, empty title slot; putting the PR title in Title or '#n' in Text would read better"
 round: 4
 back-from: testing
