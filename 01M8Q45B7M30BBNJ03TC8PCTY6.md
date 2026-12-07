@@ -1,7 +1,7 @@
 ---
 id: 01M8Q45B7M30BBNJ03TC8PCTY6
 title: "Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane"
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,9 +20,11 @@ blocked-by: []
 related:
   - 01M8Q25SYR3VMVA095G5T6P2AV
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
-commits: []
+commits:
+  - 17cff629a7ea20db6d85daa7b12a8001a86a6040
+  - 35b7597d1510848d1adb49e0732a63ac292d000f
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-12-07T11:41:50Z
+updated-at: 2026-12-07T11:41:55Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
