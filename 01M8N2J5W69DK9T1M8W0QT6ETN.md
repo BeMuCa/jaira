@@ -1,7 +1,7 @@
 ---
 id: 01M8N2J5W69DK9T1M8W0QT6ETN
 title: "jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt"
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -17,9 +17,16 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - d5db2971c4051a8d77932b1fc1a8d4f5d6c04dbc
+  - ec0573974e7885f844d2f599c7786efff2ab2abb
+  - baffe26528e7c731e887c14207de0eaadf4b38ac
+  - 901cdbe6176e506e4996dba344b025b51910d032
+  - 2a8436498c112c2452c98361a23152f2423437d0
+  - 5febbb5f682fc4ad79ff5a4b8fce0e76d31edfc4
+  - 5de635f75dccbeeade0954a4c1ee532f547ec429
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:54:01Z
+updated-at: 2026-12-07T10:41:57Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
