@@ -1,7 +1,7 @@
 ---
 id: 01M8N2J5W69DK9T1M8W0QT6ETN
 title: "jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt"
-status: critique
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -17,42 +17,49 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - d5db2971c4051a8d77932b1fc1a8d4f5d6c04dbc
+  - ec0573974e7885f844d2f599c7786efff2ab2abb
+  - baffe26528e7c731e887c14207de0eaadf4b38ac
+  - 901cdbe6176e506e4996dba344b025b51910d032
+  - 2a8436498c112c2452c98361a23152f2423437d0
+  - 5febbb5f682fc4ad79ff5a4b8fce0e76d31edfc4
+  - 5de635f75dccbeeade0954a4c1ee532f547ec429
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-11-30T02:36:58Z
+updated-at: 2026-12-07T10:42:09Z
 updated-by: Berk
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
 outcome-what: "milestone rm: a name that is no ticket is matched against the milestone's own lines and removed with '(its ticket is missing ...)', --json 'missing'. Round 2: a handle whose ticket is no line here is tried as a line handle first, so a gone line sharing a handle with an existing ticket goes too; a ticket file that is there but cannot be read (body or frontmatter broken) refuses rm with exit 3 unreadable_ticket naming the read error, line kept. add unchanged."
 outcome-why: "editMembers resolved every argument through resolveRef, which refuses an id with no ticket and folds every read error into no_such_ticket - right for add, wrong for rm; Berk's give-back named the two edges the first round left."
 outcome-resolves: "DoD 1-5: TestRmTakesOutALineWhoseTicketIsGone, TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries, TestRmNamesTheReadErrorOfAnUnreadableTicket; binary on a scratch board: unreadable file -> exit 3 with the parse error"
-review-summary: "internal/cli/milestones.go memberNamed doc comment still says it is how rm reaches a line 'where resolveRef has nothing left' - rm no longer calls resolveRef and now also uses it when the name resolves to a ticket that is no line here; say that instead"
+review-summary: "Full review of the round since baffe2652 (155 lines, so not a delta). milestone rm no longer goes through resolveRef, which turned every load error into 'no such ticket'. It now looks each name up itself with LoadAnywhere. A ticket that loads and is a line in the milestone gets removed as before. If the name finds no ticket, or several (not-found/ambiguous), rm matches it against the milestone's own lines by full id or handle. If the name finds a ticket that has no line here, rm still tries it as the handle of a line whose own ticket is gone (DoD 4). Only otherwise is it a no-op ('Nothing to do'). For each line matched that way, the new ticketGone decides 'missing' vs 'unreadable': LoadAnywhere first, then a scan of the ticket files by id prefix, because the index skips a file whose frontmatter does not parse. Any other read error refuses the whole rm with exit 3 unreadable_ticket, names the file and the parse error, and writes nothing (DoD 5). add is unchanged (resolveRef). Two new tests cover the shared handle and two kinds of broken file, each by handle and by full id. A second release-note line says the same."
 round: 4
 back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: a gone line whose handle equals an existing ticket's handle - rm <m> <handle> resolves to the existing ticket, finds it not in the milestone and prints 'Nothing to do' (exit 0) while the dead line stays; the full id still removes it. Needs a handle collision, rare; fix would be to try memberNamed when the resolved ticket is not a member
-  note: edge: rm treats ANY resolveRef failure as 'gone' (resolveRef folds every LoadAnywhere error into no_such_ticket, tickets.go:1919-1925) - a ticket file that exists but fails to parse has its line removed with the text 'no file, no ref, not filed', which is then untrue; fix: check errors.Is(err, ticket.ErrNotFound) from s.LoadAnywhere before taking the gone path
-  note: elsewhere: jaira epic rm has the same refusal for a gone ticket (internal/cli/epics.go:202), already filed as QXGY2Q
-test-verdict: "pass: go build ./..., go vet ./internal/cli green; go test -race ./internal/cli -run 'TestRm|Milestone' ok (full suite not run, brief: targeted only); DoD 1-3 verified (test run, release note line 1); binary on a scratch board: rm by handle exit 0 with 'its ticket is missing', rm of a good gone line plus an unknown name exit 3 and nothing written, two parallel rm of two gone lines both land"
-hunt-verdict: "pass: bughunt done at baffe2652, 0 change, 1 pre-existing filed as QXGY2Q (epic rm); hunt run by the worker itself, not a fresh agent"
-review-verdict: "accept: DoD 1-3 met; targeted tests pass; reproduced on a scratch board (rm by handle exit 0 with the missing note, --json missing listed once, typo and second rm exit 3, add of a gone id still exit 3); two rare edges noted, no blocker"
-review-round: 2
+  note: limit: refusing rm for an existing but unreadable ticket file is deliberate and right - removing the line as missing would say something untrue, and nothing is written (checked: rm keep broken leaves both lines); the person can fix or delete the file and run rm again
+  note: limit: the refusal wording for an ambiguous handle that matches no single line still reads 'names no ticket here' - wording only
+  note: elsewhere: jaira epic rm keeps the same refusal for a gone ticket (internal/cli/epics.go:202), filed as QXGY2Q
+test-verdict: "pass: go vet + go test -race ./internal/cli -run 'Milestone|TestRm' RC=0 (targeted per house rule; full suite is the main session's before the PR); DoD 1-5 verified in the tree and by test; scratch board: rm <handle> of a gone line sharing a handle with an existing ticket outside the milestone -> removed, 'missing', exit 0; repeat -> Nothing to do exit 0; unreadable file -> exit 3 with the parse error, line kept; two parallel rm on one milestone both landed"
+hunt-verdict: "pass: bughunt done at 2a8436498, 0 change, 0 pre-existing; hunt run by the worker itself, not a fresh reader"
+review-verdict: "accept: DoD 4 and 5 met; go test ./internal/cli -run 'TestRm|Milestone' passes; reproduced on a scratch board: unreadable file refuses rm (exit 3, names the parse error) and keeps the line, also in a multi-name rm; once the file is deleted the same rm removes the line and says missing; odd input (foo/bar, ../x, zz) is refused as no_such_ticket, not as unreadable"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: a gone line whose handle equals an existing ticket's handle - rm <m> <handle> resolves to the existing ticket, finds it not in the milestone and prints 'Nothing to do' (exit 0) while the dead line stays; the full id still removes it. Needs a handle collision, rare; fix would be to try memberNamed when the resolved ticket is not a member
-  note: edge: rm treats ANY resolveRef failure as 'gone' (resolveRef folds every LoadAnywhere error into no_such_ticket, tickets.go:1919-1925) - a ticket file that exists but fails to parse has its line removed with the text 'no file, no ref, not filed', which is then untrue; fix: check errors.Is(err, ticket.ErrNotFound) from s.LoadAnywhere before taking the gone path
-  note: elsewhere: jaira epic rm has the same refusal for a gone ticket (internal/cli/epics.go:202), already filed as QXGY2Q
+  note: limit: refusing rm for an existing but unreadable ticket file is deliberate and right - removing the line as missing would say something untrue, and nothing is written (checked: rm keep broken leaves both lines); the person can fix or delete the file and run rm again
+  note: limit: the refusal wording for an ambiguous handle that matches no single line still reads 'names no ticket here' - wording only
+  note: elsewhere: jaira epic rm keeps the same refusal for a gone ticket (internal/cli/epics.go:202), filed as QXGY2Q
 review-check: |-
-  1. cd /home/berk/git/.worktrees/jAIra-qt6etn && go build -o /tmp/jaira-qt6etn ./cmd/jaira
-  2. Make a scratch board: mkdir /tmp/qt && cd /tmp/qt && git init && git commit --allow-empty -m init && /tmp/jaira-qt6etn init
-  3. /tmp/jaira-qt6etn create keep --goal g --context c --dod d and /tmp/jaira-qt6etn create gone --goal g --context c --dod d; note both handles (last 6 characters of the ids shown).
-  4. /tmp/jaira-qt6etn milestone create m1 <keep-handle> <gone-handle>
-  5. Delete the ticket file: rm .jaira/tickets/*<gone-handle>*
-  6. /tmp/jaira-qt6etn milestone rm m1 <gone-handle>; echo $? - you see '<HANDLE> removed from "m1" (its ticket is missing: no file, no ref, not filed)', 'm1 now holds 1 ticket(s).' and 0.
-  7. Run the same command again - you see 'names no ticket here and no single line of milestone "m1"' and exit 3.
-  8. /tmp/jaira-qt6etn milestone add m1 <gone-handle> - still refused with 'does not name a ticket here', exit 3.
-  Wrong if: step 6 refuses the handle or exits non-zero, the line is still in .jaira/milestones/m1-*.md, or step 8 adds the line.
+  1. cd /home/berk/git/.worktrees/jAIra-qt6etn && go build -o /tmp/jq ./cmd/jaira
+  2. mkdir /tmp/qt && cd /tmp/qt && git init && git commit --allow-empty -m init && /tmp/jq init
+  3. /tmp/jq create keep --goal g --context c --dod d ; /tmp/jq create broken --goal g --context c --dod d - write down both 6-letter handles (KEEP, BROKEN)
+  4. /tmp/jq milestone create m1 KEEP BROKEN
+  5. echo junk > .jaira/tickets/*BROKEN*.md
+  6. /tmp/jq milestone rm m1 KEEP BROKEN; echo $? - you see '"BROKEN" names a ticket jaira cannot read (...: file does not begin with '---') - fix the file, then run rm again' and 3; cat .jaira/milestones/m1-*.md still lists both ids
+  7. rm .jaira/tickets/*BROKEN*.md ; /tmp/jq milestone rm m1 BROKEN; echo $? - you see 'BROKEN removed from "m1" (its ticket is missing: no file, no ref, not filed)' and 0
+  8. Shared handle: go test -count=1 ./internal/cli -run TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries - ok (a handle collision cannot be made by hand without forging an id)
+  Wrong if: step 6 removes either line or says 'no file, no ref'; step 7 refuses or exits non-zero; step 8 fails.
 ---
 
 # jaira milestone rm nimmt keine ID heraus, deren Ticket es nicht mehr gibt
@@ -92,3 +99,8 @@ review-check: |-
 - **2026-11-30 02:36 · Berk** — fix round 30.11.: rm resolves each name with LoadAnywhere itself (not resolveRef, which folds every error into no_such_ticket). NotFound/Ambiguous -> matched against the milestone's lines; any other read error -> refused exit 3 unreadable_ticket. A name whose ticket exists but is no line here is tried as a line handle first (DoD 4); if no line matches it stays 'Nothing to do' as before. A matched line is reported missing only if ticketGone: LoadAnywhere NotFound AND no file in .jaira/tickets whose name starts with the id - needed because idIndex skips a file whose frontmatter does not parse, so a header-broken file looks NotFound. Chose refusal (exit 3) over 'remove anyway with the error text': the line still points at a real file. Exit 3 not 1: nothing written, same as the other rm refusals.
 - **2026-11-30 02:36 · Berk** — critique (round after give-back, read the delta since baffe2652): one finding - memberNamed's comment is stale (names resolveRef, misses the shared-handle case). Let stand: the file-name scan in ticketGone (needed: idIndex skips header-broken files, so LoadAnywhere says NotFound); ErrAmbiguous treated like NotFound for rm (memberNamed narrows it to the milestone's lines); the 'declares no ticket id' branch (reachable by a hand edit that drops the id).
 - **2026-11-30 02:36 · Berk** — critique finding fixed: memberNamed comment rewritten.
+- **2026-11-30 02:37 · Berk** — critique pass 2: the one finding (memberNamed comment) is addressed in 2a8436498; nothing else read, none.
+- **2026-11-30 02:38 · Berk** — bughunt: done at 2a8436498 - 0 change, 0 pre-existing new in internal/cli/milestones.go editMembers/ticketGone/unreadableTicket/memberNamed; run by the worker itself (brief forbids subagents), so not a reader without the ticket. Checked: concurrency - all line matching and the file scan run inside milestone.Edit's lock, two parallel rm on one milestone both landed; error paths - an unreadable ticket aborts inside Edit before the save (line kept, test); input - id prefix scan uses the full 26-char id so no other file can match; handle any case. Edge, not a blocker, same as round 1: an ambiguous handle that matches two lines is refused with 'names no ticket here and no single line' - wording says 'no ticket' though two exist.
+- **2026-11-30 02:38 · Berk** — report: rm takes out a gone line behind a shared handle; an unreadable ticket file refuses rm with its read error (exit 3) | review, not run (brief: stop at review) | review needs a fresh agent
+- **2026-11-30 02:53 · Berk** — review: done at 2a8436498
+- **2026-12-07 10:42 · Berk** — Berk accepted in the chat on 07.12.2026, Claude executed the move
