@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:38:19Z
+updated-at: 2026-12-07T00:39:40Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T00:38:13Z
@@ -37,7 +37,7 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "none (delta babf79a59..2784fb39): considered - Assignees reuses ghLogin/glUser and orEmpty like the other reviewer lists, no second parser; prRole lives beside prOpen in pr-poll.json, no parallel state file; nothing orphaned (no removed callers, imports used: slices); role check is two slices.Contains per open PR once per 15 min, no hoisting worth it; entriesOfKind in prpoll_test is a test helper with two uses"
+review-gaps: "folded writePRPoll into savePRPoll (core/refsync/prpoll.go): its only caller after this change, and it repeated savePRPoll's MkdirAll. Left: derivedKeyPrefixes (core/inbox/derive.go) repeats the four key prefixes Derive builds as literals - kept, a shared const set would touch every key line for no behaviour; chatName calls boardPeople.Load().Sorted() per partner per render - people lists are tiny, not hoisted; Unslug regex has no existing twin (grepped for the hash pattern); PRKnown reads pr-poll.json once per loadInbox/waiting, not in a loop; Closed map in pr-poll.json grows without bound (pre-noted by critique, behaviour, not a cleanup)."
 test-verdict: "fail: suite green RC=0 on 8 packages; DoD 7 unmet in the app: Chat tab reads refs by plain name while jaira msg writes name-hash slugs, so real messages never show (internal/tui/inbox.go:161)"
 hunt-verdict: "fail: bughunt done at 2784fb39, 6 change findings: 3 blockers (Chat slug mismatch; pr_ready never checks the pull request; derived acks expire after 30 days so still-true entries return), 3 edge (PR role keys and poll race; opening a ticket acks its PR and give-back entries; seen state saved before entries are recorded)"
 ---
