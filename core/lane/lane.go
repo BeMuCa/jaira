@@ -123,6 +123,14 @@ type Lane struct {
 	// implementation, without either lane being uninstalled.
 	RequiresOption string
 
+	// RequiresApproval names a lane a person must have let the ticket out of
+	// before it may enter this one: the ticket's approved list holds an entry
+	// for it (ticket.FieldApproved). 'jaira move' writes that entry when a
+	// ticket leaves a requires-human-exit lane forward, so the person's one
+	// press both moves the ticket and sets what this gate reads - nobody
+	// edits a file by hand, and an agent cannot type an approval.
+	RequiresApproval string
+
 	// RejectsTo names the lanes a ticket goes back to when this lane finds the
 	// work wanting: the loop's back edges, written down. Moving backwards has
 	// always been allowed — the gate only checks a move that advances (see
@@ -363,6 +371,7 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 	l.RequiresBlockedReason = boolOf("requires-blocked-reason")
 	l.RequiresCommits = boolOf("requires-commits")
 	l.RequiresOption = strings.TrimSpace(str("requires-option"))
+	l.RequiresApproval = strings.TrimSpace(str("requires-approval"))
 	l.RejectsTo = rejectsTo(f)
 	l.VerdictAccept = verdictWords(listOrScalar(f, "verdict-accept"))
 	l.VerdictSendBack = verdictWords(listOrScalar(f, "verdict-send-back"))
@@ -967,6 +976,7 @@ func lanesEquivalent(base, replacement *Lane) bool {
 		base.RequiresNonModelSignal == replacement.RequiresNonModelSignal &&
 		base.RequiresHumanExit == replacement.RequiresHumanExit &&
 		base.RequiresOption == replacement.RequiresOption &&
+		base.RequiresApproval == replacement.RequiresApproval &&
 		base.RequiresSpecified == replacement.RequiresSpecified &&
 		base.Prompt == replacement.Prompt &&
 		slices.Equal(base.RejectsTo, replacement.RejectsTo) &&
@@ -1160,6 +1170,22 @@ func checkContracts(lanes []*Lane) []string {
 				warnings = append(warnings, fmt.Sprintf(
 					"lane %s: rejects-to %q is not installed, so rejected work has nowhere to go",
 					l.ID, target))
+			}
+		}
+		// An approval only a person's exit writes: a lane that names one
+		// nobody can give would refuse every ticket for good.
+		if a := l.RequiresApproval; a != "" {
+			src := indexOf(lanes, a)
+			switch {
+			case src < 0:
+				warnings = append(warnings, fmt.Sprintf(
+					"lane %s: requires-approval %q is not installed, so no ticket can enter it", l.ID, a))
+			case !lanes[src].RequiresHumanExit:
+				warnings = append(warnings, fmt.Sprintf(
+					"lane %s: requires-approval %q is not a requires-human-exit lane, so nothing ever approves out of it", l.ID, a))
+			case src >= indexOf(lanes, l.ID):
+				warnings = append(warnings, fmt.Sprintf(
+					"lane %s: requires-approval %q is ordered after it, so no ticket can be approved there first", l.ID, a))
 			}
 		}
 		for _, want := range l.InputRequires {

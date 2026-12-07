@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ func newMoveCmd() *cobra.Command {
 		reason                   string
 		what, why, resolves      string
 		commits                  []string
+		commitsFrom              string
 		force                    bool
 		dryRun                   bool
 		fromLane                 string
@@ -63,6 +65,27 @@ one the real move would have returned.`,
 			env, err := envFor(s, t)
 			if err != nil {
 				return err
+			}
+
+			// The ticket's code may live in a second repository, one this
+			// board's git cannot see. Its commits are found there by the same
+			// message search and recorded as "<repo>@<sha>" — the directory is
+			// asked at this one call and never written onto the ticket, which
+			// every teammate shares and on whose machine it means nothing.
+			if commitsFrom != "" {
+				found, err := (&gitrepo.Repo{Dir: commitsFrom}).CommitsElsewhere(s.WorkTree(), t.ID)
+				switch {
+				case errors.Is(err, gitrepo.ErrSameRepository):
+					return fail(ExitUsage, "same_repository",
+						"--commits-from %s: that is the board's own repository, whose commits are found without the flag", commitsFrom)
+				case err != nil:
+					return fail(ExitUsage, "commits_from", "--commits-from %s: %v", commitsFrom, err)
+				case len(found) == 0:
+					return fail(ExitValidation, "no_commits_there",
+						"--commits-from %s: no commit there names %s; name it in the commit message, as in 'fix(%s): ...'",
+						commitsFrom, ticket.Handle(t.ID), ticket.Handle(t.ID))
+				}
+				commits = append(commits, found...)
 			}
 
 			// A lane's agent returns structured output; the tool validates it
@@ -288,6 +311,8 @@ one the real move would have returned.`,
 	f.StringVar(&why, "why", "", "outcome: why it was needed")
 	f.StringVar(&resolves, "resolves", "", "outcome: how the change satisfies the definition of done")
 	f.StringSliceVar(&commits, "commits", nil, "commit SHAs produced for this ticket")
+	f.StringVar(&commitsFrom, "commits-from", "",
+		"a directory in another git repository holding this ticket's code: record its commits naming the ticket as <repo>@<sha>")
 	f.BoolVar(&force, "force", false, "override gate refusals; recorded in the output")
 	f.BoolVar(&dryRun, "dry-run", false, "run the gates and report, writing nothing")
 	f.StringVar(&fromLane, "from-lane", "",
@@ -693,9 +718,8 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			// Uncommitted work counts. A lane judges what is in front of it,
 			// and the rule "a lane that changed no code commits nothing"
 			// leaves the implementer's work lying in the worktree on an
-			// autonomous board just as a conversational ticket does, where
-			// the worker hands back a commit line instead of committing at
-			// all. Left out, the payload is a fraction reported complete —
+			// autonomous board, and a conversational ticket keeps the lane's
+			// work uncommitted until the lane ends. Left out, the payload is a fraction reported complete —
 			// the same silent failure the commit list above was fixed for,
 			// one step further along. A failure to read it is not fatal: the
 			// commits are still worth judging, and the source token stays
@@ -763,13 +787,16 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			"blocker_rule":   ticket.BlockerRule(t),
 			"stop_after_fix": t.StopAfterFix,
 			"back":           backJSON(t),
-			"round":          ticket.CurrentRound(t),
-			"prompt":         l.Prompt,
-			"input":          fields,
-			"diff":           diff,
-			"produces":       l.OutputProduces,
-			"missing":        missing,
-			"complete":       len(missing) == 0,
+			// The approvals a person gave, "<lane> by <person>": a lane
+			// whose own check needs one reads it here, not off a file.
+			"approved": append([]string{}, t.Approved...),
+			"round":    ticket.CurrentRound(t),
+			"prompt":   l.Prompt,
+			"input":    fields,
+			"diff":     diff,
+			"produces": l.OutputProduces,
+			"missing":  missing,
+			"complete": len(missing) == 0,
 		}
 		// Only for a lane that declares max-rounds: a "rounds_left" beside a
 		// lane with no limit would read as a limit of zero.

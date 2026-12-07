@@ -38,13 +38,10 @@ const (
 	FieldClaimedBy = "claimed-by"
 
 	// FieldMode says how this ticket is to be worked, not what it contains.
-	// Empty is the default: lanes run autonomously. "conversational" says the
-	// dispatcher found open design decisions on it and a person is reading
-	// along — the worker shows its diff after each definition-of-done item and,
-	// when its lane changed code, hands back a commit line instead of
-	// committing itself. A lane that changed none hands back no line: the mode
-	// sits on the ticket, so critique, testing and review run in it too, and
-	// there the ordinary rule still holds — no code, no commit.
+	// Empty is the default: lanes run autonomously. "conversational" says a
+	// person asked to read along — the worker shows its diff after each
+	// definition-of-done item and still commits itself at the end of the lane.
+	// An answered design question does not set it.
 	//
 	// It sits on the ticket rather than in the line that starts the worker so
 	// that it survives a killed session: a fresh worker reads the mode off
@@ -192,6 +189,15 @@ const (
 	// (core/tag), because a colour is a fact about the tag rather than about the
 	// ticket wearing it.
 	FieldTags = "tags"
+
+	// FieldApproved lists the approvals a person gave this ticket, one entry
+	// per lane in the form "<lane> by <person>" (see ApprovalEntry). It is
+	// written by 'jaira move' alone, when a ticket leaves a lane only a person
+	// may leave, and read by the gate of a lane that declares
+	// requires-approval. Not settable by 'jaira set': an approval an agent
+	// could type would be no approval. A send-back to the approved lane, or
+	// before it, takes its entry off again.
+	FieldApproved = "approved"
 
 	// The rejection is flat keys for the same reason the outcome is: one
 	// field, one line, one key for the merge driver. They are written once,
@@ -343,6 +349,9 @@ type Ticket struct {
 	// and a reader that silently rewrote it would hide the fact rather than fix
 	// it.
 	Tags []string
+
+	// Approved holds the FieldApproved entries, "<lane> by <person>".
+	Approved []string
 
 	// Follows is the ticket whose review produced this one.
 	Follows string
@@ -705,6 +714,7 @@ func (t *Ticket) Clone() *Ticket {
 	c.BlockedBy = slices.Clone(t.BlockedBy)
 	c.Commits = slices.Clone(t.Commits)
 	c.Tags = slices.Clone(t.Tags)
+	c.Approved = slices.Clone(t.Approved)
 	c.Related = slices.Clone(t.Related)
 	c.DoDItems = slices.Clone(t.DoDItems)
 	c.PlanItems = slices.Clone(t.PlanItems)
@@ -807,6 +817,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.ClaimedBy = str(FieldClaimedBy)
 	t.BlockedBy = list(FieldBlockedBy)
 	t.Tags = list(FieldTags)
+	t.Approved = list(FieldApproved)
 	t.Related = list(FieldRelated)
 	t.Commits = list(FieldCommits)
 	t.Outcome = Outcome{
