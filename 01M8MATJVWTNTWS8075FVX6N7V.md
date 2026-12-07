@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:18:50Z
+updated-at: 2026-12-07T00:18:52Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:38:55Z
@@ -115,3 +115,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-07 00:18 · Berk** — bughunt: change: blocker: core/inbox/derive.go:89 - class: pr_ready is derived from lane + milestone membership only, never from a pull request; the release note and jaira inbox --help promise a finished ticket with no pull request; example: a done ticket whose PR is open or already merged (pr_merged fired) still shows pull request ready until it is logbooked; there is no PR field on the ticket and Derive gets no PR state; read
 - **2026-12-07 00:18 · Berk** — bughunt: change: blocker: core/inbox/inbox.go:27 and derive.go:62 - class: derived entries are hidden only by an Acked key and Acked keys are pruned after 30 days (pruneAfter), so a still-true derived entry comes back; example: ack question:ID:hash or pr_ready:ID or milestone_done:ID, any write 31 days later prunes the key and Visible shows it again, against the inbox help text a board entry comes back only when its text changes; ran: scratch test aging pr_ready:AAAAAA ack by 31d then Record -> Acked key gone, Visible lists the derived entry again
 - **2026-12-07 00:18 · Berk** — bughunt: change: core/refsync/prpoll.go:111,114 - class: PR role entry keys not derived from the event; pr_review_requested:<n>:<now> carries the poll time, so two fetches that both read the same poll record (CLI and TUI at once, record is read and written without a lock, lines 62 and 151) each record their own entry; pr_assigned:<n> has a fixed key, so an assignment that is removed and made again is never announced once the first was acked; example: both fetches see review requested on PR 9 -> two entries pr_review_requested:9:<t1> and :<t2>; ran: scratch test restoring the poll record between two polls -> 1 pr_assigned and 2 pr_review_requested entries
+- **2026-12-07 00:18 · Berk** — bughunt: change: core/inbox/inbox.go:264 - class: AckTicketAssignments (called by TUI ackTicket on every board detail open, internal/tui/model.go openDetail) acks every recorded entry of the ticket except Message, and this change added kinds that are not assignments; example: opening a ticket on the board silently acks its gave_back, rejected, pr_comment, pr_merged entries unread, while Comms enter acks only its own entry (release note says so); ran: scratch test, Record message+gave_back+pr_comment for one id, AckTicketAssignments leaves only the message
