@@ -42,6 +42,18 @@ with the reason. Tell the person, in one line each, what it `closed` and what
 it `kept`; `waiting` lines are work in flight and not news; nothing either way:
 say nothing. `--dry-run` shows the same without doing it.
 
+Then start what a merge freed. A ticket that may start only once a pull
+request is merged says so in its blocked-by — `jaira set <id>
+blocked-by=pr#12`, or `jaira create --blocked-by pr#12` — never only in a note
+or in your head. jaira asks gh or glab on the next `next` or `list`, there is
+no daemon: while the pull request is open the ticket stands in `next --json`
+under `waiting_on_pr`, and once it is merged it is in `tickets` like any other
+actionable ticket. Every ticket that left `waiting_on_pr` for `tickets` since
+your last pass gets its worker in this pass, the way any ticket does, without
+asking the person: that was decided when the blocker was written down. A
+`waiting_on_pr` line that says `closed without merge` or `state unknown` is
+news — one line to the person each.
+
 Then name what happened on the board in the last seven days, newest day
 first, with who did it — the person slept, and what a session filed at night
 is otherwise lost to them. The source is the one the cockpit's Overview pane
@@ -80,13 +92,11 @@ seven days: say so in one line.
    `jaira note <id>`, and then back down: to a dispatcher that is still
    running, as a `SendMessage` to it; otherwise before you start a fresh
    dispatcher on it — the note makes the new one count the decision closed
-   instead of asking it again. When the answers closed the open decisions a
-   dispatcher found before the plan lane, also `jaira set <id>
-   mode=conversational`: a person decided the shape, and a dispatcher that
-   asked itself would have set it in its own step 5 — the fresh one does not
-   infer it from notes. Any other answer, such as the yes or no after three
-   rounds of one lane that you took to the person (see "Three rounds of one
-   lane: you decide first"), gets the note and leaves the mode alone.
+   instead of asking it again. A design decision also goes onto the ticket as
+   a definition-of-done item, `jaira dod <id> --add "<text>"`, so the review
+   checks it. No answer turns the ticket conversational, and the workers go on
+   committing themselves: `jaira set <id> mode=conversational` only when the
+   person says they want to read along while it is built.
 5. **What is not worth doing.** A ticket whose reason has expired gets said out
    loud, not quietly skipped.
 
@@ -323,9 +333,13 @@ run it, or write the same yourself:
    the branch's head commit; a CI run for an older commit is `?`, a hunt for
    one is ❌, never ✅
 2. one table, a row per open note — the note in one plain sentence and one
-   mark: 🔴 blocker (wrong result, lost data, crash, security), 🟡 small edge
-   (one round of ten minutes), ⚪ known limit, 🔵 not from this ticket (and
-   where it gets fixed)
+   mark, in the four words the review lane writes and the cockpit colours
+   by: 🔴 blocker (`blocker:` — wrong result, lost data, crash, security),
+   🟡 edge (`note: edge:` — one round of ten minutes), ⚪ limit
+   (`note: limit:` — drawn on purpose), 🔵 elsewhere (`note: elsewhere:` —
+   pre-existing or another ticket's, and where it gets fixed). A note that
+   carries its word keeps it — the person sees that colour in the cockpit;
+   your table must not show another
 3. **one recommendation** in bold, with its reason, and both lines ready to
    paste — accept and give back
 

@@ -87,7 +87,7 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 			if !shared {
 				p = board.Prepare(s.Root, boardLanes.Facts())
 			} else {
-				p.Notes, p.NoteErr = board.AnnounceInAgentFiles(s.Root, boardLanes.Facts())
+				p.Notes, p.NoteErr = board.AnnounceInAgentFiles(s.WorkTree(), boardLanes.Facts())
 				// A board 'share --undo' made private again is in git and
 				// excluded: its /.jaira/ covers the milestones already.
 				if !board.Ignored(s.Root) {
@@ -168,7 +168,7 @@ const followsNone = "none"
 // on the board by its handle. On master, or on a branch naming no ticket,
 // nothing is set.
 func branchTicket(s *ticket.Store) (id, branch string) {
-	branch = (&gitrepo.Repo{Dir: s.Root}).Branch()
+	branch = (&gitrepo.Repo{Dir: s.WorkTree()}).Branch()
 	if branch == "" {
 		return "", ""
 	}
@@ -268,6 +268,19 @@ already know it is yours; --assignee wins over it.`,
 				}
 				parentID = full
 			}
+			// blocked-by is resolved like every other link: a handle stored
+			// as typed matched nothing and blocked forever.
+			blockerIDs := make([]string, 0, len(blockedBy))
+			for _, ref := range blockedBy {
+				if strings.TrimSpace(ref) == "" {
+					continue
+				}
+				full, err := resolveBlocker(s, ref)
+				if err != nil {
+					return err
+				}
+				blockerIDs = append(blockerIDs, full)
+			}
 			relatedIDs := make([]string, 0, len(related))
 			for _, ref := range related {
 				if strings.TrimSpace(ref) == "" {
@@ -300,6 +313,9 @@ already know it is yours; --assignee wins over it.`,
 			if assignee == "" && mine {
 				assignee = me
 			}
+			// A person is stored under their jaira name, whichever of their
+			// names the caller typed, so the file says what the board shows.
+			assignee = peopleList().Canonical(assignee)
 
 			// The frontmatter field is one string and the body checklist is the
 			// list: core/gate reads DoDItems when there are any and only falls
@@ -341,7 +357,7 @@ already know it is yours; --assignee wins over it.`,
 				return err
 			}
 			lists := map[string][]string{
-				ticket.FieldBlockedBy: blockedBy,
+				ticket.FieldBlockedBy: blockerIDs,
 				ticket.FieldTags:      tagNames,
 				ticket.FieldRelated:   relatedIDs,
 				ticket.FieldCommits:   nil,
@@ -481,7 +497,7 @@ already know it is yours; --assignee wins over it.`,
 	f.StringVar(&board, "board", "", boardFlagUsage)
 	f.StringVar(&tier, "tier", "", "model tier alias for agentic lanes")
 	f.StringVar(&body, "body", "", "markdown body")
-	f.StringSliceVar(&blockedBy, "blocked-by", nil, "ticket ids that must finish first")
+	f.StringSliceVar(&blockedBy, "blocked-by", nil, "ticket ids that must finish first, or pr#<n>: a pull request that must be merged first")
 	f.StringArrayVar(&tags, "tag", nil, "topic tag; repeat for several. Run 'jaira tags' first and reuse an existing name")
 	f.StringVar(&follows, "follows", "", "id of the ticket this one follows on from (default: the ticket the branch is named after; 'none' for no link)")
 	f.StringVar(&parent, "parent", "", "id of the ticket this one is a part of")
@@ -556,7 +572,10 @@ func managedField(k string) bool {
 	switch k {
 	case ticket.FieldID, ticket.FieldStatus, ticket.FieldReady,
 		ticket.FieldCreatedAt, ticket.FieldUpdatedAt, ticket.FieldTitle,
-		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt:
+		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt,
+		// An approval preset by a template would let every new ticket
+		// through a requires-approval gate no person opened.
+		ticket.FieldApproved:
 		return true
 	}
 	return false
@@ -664,7 +683,7 @@ ticket.`,
 				if laneFilter != "" && t.Status != laneFilter {
 					continue
 				}
-				if assigneeFilter != "" && !strings.EqualFold(t.Assignee, assigneeFilter) {
+				if assigneeFilter != "" && !peopleList().Same(t.Assignee, assigneeFilter) {
 					continue
 				}
 				if tagFilter != "" && !tag.Matches(t.Tags, tagFilter) {
@@ -690,6 +709,7 @@ ticket.`,
 				for _, t := range out {
 					row := ticketJSON(t, env.Lanes)
 					row["milestones"] = strOrEmpty(ms.Names(t.ID))
+					row["waiting_on"] = gate.Waiting(env, t)
 					arr = append(arr, row)
 				}
 				return emit(cmd.OutOrStdout(), map[string]any{"tickets": arr, "count": len(arr)})
@@ -770,8 +790,13 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env) {
 			if !gate.Ready(t) {
 				flags += " [needs spec]"
 			}
-			if len(t.BlockedBy) > 0 && !gate.Actionable(env, t) {
+			// A pull request it waits on is named, so the row says what
+			// clears it; a ticket blocker is in show.
+			if waits := gate.Waiting(env, t); len(waits) > 0 {
 				flags += " [blocked]"
+				for _, w := range gate.WaitingOnPR(env, t) {
+					flags += " [" + w + "]"
+				}
 			}
 			// On its ref and not on this disk: it can be read and it cannot be
 			// written, so the row says which command changes that rather than
@@ -784,7 +809,7 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env) {
 			if t.BehindRef {
 				flags += " [behind ref: pull it]"
 			}
-			fmt.Fprintf(w, "  %-10s %-52s %s%s\n", ticket.Handle(t.ID), truncate(t.Title, 52), t.Assignee, flags)
+			fmt.Fprintf(w, "  %-10s %-52s %s%s\n", ticket.Handle(t.ID), truncate(t.Title, 52), shownName(t.Assignee), flags)
 		}
 	}
 	fmt.Fprintln(w)
@@ -809,8 +834,8 @@ thinking they have seen everything.
 id, title, goal, question, review, the newest finished bug hunt as bughunt
 (at: its commit; state: ok when no commit naming the ticket since touched
 the files it read, fail when one did, unknown when a file it read is changed
-and not committed - in conversational mode, committing the hunted work after
-the hunt turns it fail until the next hunt - and skipped on a stop-after-fix
+and not committed - committing the hunted work after the hunt turns it fail
+until the next hunt - and skipped on a stop-after-fix
 ticket whose hunt does not cover HEAD; null without a finished hunt, except
 on a stop-after-fix ticket, where it is skipped with an empty at), the newest four notes as notes_last and how many
 there are as notes_total.`,
@@ -840,7 +865,7 @@ there are as notes_total.`,
 				return showForLane(cmd, s, env, t, forLane)
 			}
 			if brief {
-				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.Root}).LastHunt(t)))
+				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.WorkTree()}).LastHunt(t)))
 				if err != nil {
 					return err
 				}
@@ -937,9 +962,9 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	if t.BehindRef {
 		row("behind", "the file here is older than its ref; this is the ref's state — run 'jaira pull "+ticket.Handle(t.ID)+"' before writing")
 	}
-	row("assignee", t.Assignee)
-	row("creator", t.Creator)
-	row("updated by", t.UpdatedBy)
+	row("assignee", shownName(t.Assignee))
+	row("creator", shownName(t.Creator))
+	row("updated by", shownName(t.UpdatedBy))
 	row("executed", t.ExecutedBy)
 	row("tier", t.ModelTier)
 	// Next to the tier because it is the same kind of statement: how this
@@ -1152,13 +1177,26 @@ its end. Review fields keep their history across loop rounds that way.`,
 					if k == ticket.FieldStatus {
 						return fail(ExitUsage, "use_move", "use 'jaira move' to change the lane, so gates are applied")
 					}
+					// An approval is a person's exit from a lane, written by
+					// the move that makes it: one typed here would be no
+					// approval at all.
+					if k == ticket.FieldApproved {
+						return fail(ExitUsage, "approved_by_move",
+							"approved is written when a person moves the ticket out of a requires-human-exit lane; it cannot be set")
+					}
 					if listFields[k] {
 						var items []string
 						for _, p := range strings.Split(v, ",") {
 							if p = strings.TrimSpace(p); p == "" {
 								continue
 							}
-							if linkFields[k] {
+							if k == ticket.FieldBlockedBy {
+								full, rerr := resolveBlocker(s, p)
+								if rerr != nil {
+									return rerr
+								}
+								p = full
+							} else if linkFields[k] {
 								full, rerr := resolveRef(s, p)
 								if rerr != nil {
 									return rerr
@@ -1227,6 +1265,10 @@ its end. Review fields keep their history across loop rounds that way.`,
 					}
 					// stop-after-fix is read as exactly "true"; checked for
 					// the same reason as mode above.
+					// a person is stored under their jaira name, as create does.
+					if k == ticket.FieldAssignee {
+						v = peopleList().Canonical(v)
+					}
 					if k == ticket.FieldStopAfterFix {
 						canon, ok := ticket.CanonicalStopAfterFix(v)
 						if !ok {
@@ -1362,7 +1404,14 @@ func newLanesCmd() *cobra.Command {
 						// band reads both rather than knowing lane names.
 						"human_exit":        l.RequiresHumanExit,
 						"requires_question": l.RequiresQuestion,
-						"input_requires":    l.InputRequires, "output_produces": l.OutputProduces,
+						// The lane a person must have approved the ticket out
+						// of before it enters this one; "" for none.
+						"requires_approval": l.RequiresApproval,
+						// Where a loop lane sends work back to: the cockpit's Give
+						// back walks back from a person's lane and follows it to
+						// the lane that does the work (PGXJG0).
+						"rejects_to":     l.RejectsTo,
+						"input_requires": l.InputRequires, "output_produces": l.OutputProduces,
 						"source": l.Source, "prompt": l.Prompt, "creator": l.Creator,
 					})
 					// Only for a lane that declares its verdict words, as in the
@@ -1522,7 +1571,7 @@ func newLanesShowCmd() *cobra.Command {
 					"after": l.After, "description": l.Description, "overrides": l.Overrides,
 					"rejects_to": l.RejectsTo, "max_rounds": l.MaxRounds, "agents": l.Agents, "holds": l.Holds,
 					"context": l.Context, "context_implied": l.ContextImplied, "context_invalid": l.ContextInvalid,
-					"human_exit": l.RequiresHumanExit,
+					"human_exit": l.RequiresHumanExit, "requires_approval": l.RequiresApproval,
 				})
 			}
 			w := cmd.OutOrStdout()
@@ -1742,8 +1791,8 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"ready":              gate.Ready(t),
 		"on-ref-only":        t.ReadOnly,
 		"behind-ref":         t.BehindRef,
-		"creator":            t.Creator,
-		"assignee":           t.Assignee,
+		"creator":            shownName(t.Creator),
+		"assignee":           shownName(t.Assignee),
 		"executed_by":        t.ExecutedBy,
 		"mode":               t.Mode,
 		"goal":               t.Goal,
@@ -1751,6 +1800,7 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"definition_of_done": t.DoD,
 		"blocked_by":         t.BlockedBy,
 		"tags":               t.Tags,
+		"approved":           append([]string{}, t.Approved...),
 		"follows":            t.Follows,
 		"parent":             t.Parent,
 		"related":            t.Related,
@@ -1791,7 +1841,7 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"next_lane":  nextLaneID(t, lanes),
 		"created_at": nonZero(t.CreatedAt),
 		"updated_at": nonZero(t.UpdatedAt),
-		"updated_by": t.UpdatedBy,
+		"updated_by": shownName(t.UpdatedBy),
 	}
 }
 
@@ -1868,6 +1918,21 @@ var linkFields = map[string]bool{
 // ticket that exists — on the board, on a ref, or filed away. A reference
 // that resolves to nothing is refused rather than written: a dead link is
 // worse than no link, because it looks like a trail exists.
+// resolveBlocker is resolveRef for a blocked-by entry, which may also be a
+// pull request: pr#12, any case, is written as pr#12 and waits for that pull
+// request's merge. A malformed one is refused rather than looked up as a
+// ticket, so "pr#12a" says what is wrong with it instead of "no such ticket".
+func resolveBlocker(s *ticket.Store, ref string) (string, error) {
+	n, isPR, err := ticket.ParsePRRef(ref)
+	if isPR {
+		if err != nil {
+			return "", fail(ExitValidation, "bad_pr_ref", "%v", err)
+		}
+		return ticket.FormatPRRef(n), nil
+	}
+	return resolveRef(s, ref)
+}
+
 func resolveRef(s *ticket.Store, ref string) (string, error) {
 	t, _, err := s.LoadAnywhere(ref)
 	if err != nil {

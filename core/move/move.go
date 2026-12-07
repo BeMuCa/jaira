@@ -138,13 +138,34 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		return &Result{Ticket: t, Refused: vs}, nil
 	}
 
+	// A lane that requires commits gets them written in the move itself, from
+	// the very derivation its gate just accepted: same function, same HEAD.
+	// Before this only a doorway's settle stamped, so a plain move into done
+	// passed the gate on derived commits and recorded none — and the logbook
+	// that stamped later often ran from a checkout that no longer reached the
+	// ticket's branch, and wrote an empty list.
+	var derived []string
+	if l, ok := env.Lanes.Get(req.To); ok && l.RequiresCommits && env.DeriveCommits != nil {
+		derived = env.DeriveCommits(t)
+	}
+
 	from := t.Status
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
+		if len(derived) > 0 {
+			merged := ticket.MergeCommits(derived, t.Commits)
+			if err := t.Doc().SetList(ticket.FieldCommits, merged); err != nil {
+				return err
+			}
+			t.Commits = merged
+		}
 		if claiming {
 			if err := t.Doc().SetScalar(ticket.FieldAssignee, req.Actor); err != nil {
 				return err
 			}
 			t.Assignee = req.Actor
+		}
+		if err := recordApproval(t, env, req); err != nil {
+			return err
 		}
 		if env.Lanes.SendsBack(t.Status, req.To) {
 			if err := t.Doc().SetRaw(ticket.FieldRound, strconv.Itoa(ticket.CurrentRound(t)+1)); err != nil {
@@ -234,6 +255,57 @@ func recordBack(t *ticket.Ticket, lanes *lane.Set, from string, byPerson bool) e
 		return err
 	}
 	return d.SetRaw(ticket.FieldBackCount, strconv.Itoa(n))
+}
+
+// recordApproval keeps the ticket's approved list in step with the move,
+// written by the move itself so every path - the board, the cockpit's Accept,
+// a person's --force at a terminal - records it the same way, and no 'jaira
+// set' can. A forward move out of a lane only a person may leave, and that
+// a lane's requires-approval names, adds "<lane> by <actor>", replacing that
+// lane's older entry - parking the ticket is no approval, and an exit no
+// gate reads (signoff into done) writes nothing; a move back to an
+// approved lane or before it takes that approval off, since the work it
+// approved is being redone.
+func recordApproval(t *ticket.Ticket, env gate.Env, req Request) error {
+	from, to := env.Lanes.Index(t.Status), env.Lanes.Index(req.To)
+	if from < 0 || to < 0 {
+		return nil
+	}
+	entries := t.Approved
+	if to > from {
+		if l, ok := env.Lanes.Get(t.Status); ok && l.RequiresHumanExit && approvalRead(env.Lanes, l.ID) {
+			if dst, ok := env.Lanes.Get(req.To); !ok || !dst.RequiresBlockedReason {
+				who := env.People.Canonical(req.Actor)
+				if who == "" {
+					who = "unknown"
+				}
+				entries = ticket.WithApproval(entries, t.Status, ticket.ApprovalEntry(t.Status, who))
+			}
+		}
+	} else if to < from {
+		entries = ticket.WithoutApprovals(entries, func(lane string) bool {
+			i := env.Lanes.Index(lane)
+			return i >= to
+		})
+	}
+	if slices.Equal(entries, t.Approved) {
+		return nil
+	}
+	t.Approved = entries
+	if len(entries) == 0 {
+		return t.Doc().Remove(ticket.FieldApproved)
+	}
+	return t.Doc().SetList(ticket.FieldApproved, entries)
+}
+
+// approvalRead reports whether a lane of the set requires-approval of id.
+func approvalRead(lanes *lane.Set, id string) bool {
+	for _, l := range lanes.Lanes {
+		if l.RequiresApproval == id {
+			return true
+		}
+	}
+	return false
 }
 
 // isPersons reports a lane whose work a person does: one no agent steps

@@ -354,10 +354,10 @@ Three details are load-bearing:
   evidence a model asserting "it works" cannot manufacture.
 - **`mode:`** says how the ticket is worked rather than what is in it. Empty —
   the default — means the lanes run autonomously. `conversational` means a
-  person found open design decisions on this ticket and is reading along: the
-  agent shows its diff after every definition-of-done item and, when the lane
-  changed code, hands back a commit line instead of committing — a lane that
-  changed none hands back nothing, as outside the mode. It is written with
+  person asked to read along: the agent shows its diff after every
+  definition-of-done item and waits for them, and still commits itself as it always does.
+  Answering a design question does not make a ticket conversational; the
+  shipped roles set the mode only on that request. It is written with
   `jaira set <id> mode=conversational`, takes no other value, and nothing clears
   it automatically — a person does, with `jaira set <id> mode=`.
 - **`external:`** is reserved for a future Jira/YouTrack adapter. jaira never
@@ -1070,6 +1070,7 @@ jaira resolve <id>         settle the fields a merge could not resolve
 jaira projects             boards you have opened
 jaira projects add <path>  register a board (--scan searches two levels down)
 jaira whoami               the identity jaira acts as, and the state of this board
+jaira people               who is who: each person's jaira name and the names that mean them (alias, rename)
 jaira share                publish the board (--undo to make it private)
 jaira roles install        write the teamlead, dispatcher and worker prompts as skills, and the cockpit mod (--agent copilot for Copilot)
 jaira hook print           print a Claude Code Stop-hook snippet that refuses to end a session with agentic lanes unworked

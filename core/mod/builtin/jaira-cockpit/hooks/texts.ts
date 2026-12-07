@@ -1,10 +1,10 @@
 // Every text the cockpit shows a person, in English whatever language the
 // person speaks with Claude: one set of words, the same on every machine.
-// The review notes are the one exception: they come from the ticket, and the
-// Verdict and Give back panes show them in the "language" the person set in
-// their own settings.json (register.tsx rephrase).
+// The ticket's own texts are the one exception: they come from the ticket,
+// and the Acceptance pane's Translate shows them in the "language" the person
+// set in their own settings.json (register.tsx translate).
 
-import { type LightReason, oneLine } from './board.ts'
+import { type LightReason, oneLine, type Reached } from './board.ts'
 
 // A text a person typed, as part of one line: whitespace collapsed (board.ts
 // oneLine), cut at max characters with an ellipsis. Counted in code points:
@@ -30,6 +30,78 @@ export const t = {
   waiting: 'Waiting for you',
   accept: 'Accept',
   giveBack: 'Give back',
+  // The Acceptance pane (2V50Y5): one window for Accept, Give back and the
+  // verdict - the ticket, how it got here, and what happens to each note.
+  acceptance: 'Acceptance',
+  acceptanceOf: (id: string) => `Acceptance of ${id}`,
+  done: 'Done:',
+  why: 'Why:',
+  historyHeading: 'History',
+  round: (n: number) => `round ${n}`,
+  backFrom: (count: number, from: string) => `back ${count}x${from ? ` from ${from}` : ''}`,
+  age: (ms: number) => {
+    const min = Math.max(0, Math.floor(ms / 60_000))
+    return min < 60 ? `${min} min` : min < 48 * 60 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} days`
+  },
+  dodCount: (done: number, total: number, superseded: number) => `DoD ${done}/${total - superseded}${superseded > 0 ? ` (${superseded} superseded)` : ''}`,
+  huntOnHead: (state: string) => `bughunt ${state === 'ok' ? '✓ on HEAD' : state === 'fail' ? '✗ not on HEAD' : state === 'skipped' ? '– skipped' : '?'}`,
+  review: (verdict: string) => `review: ${verdict || 'none yet'}`,
+  commitsFiles: (commits: number, files: number) => `${commits} commit${commits === 1 ? '' : 's'}, ${files} file${files === 1 ? '' : 's'}`,
+  prOpen: 'pull request exists',
+  releaseNote: 'Release note',
+  notesChoose: 'Review notes - choose for each',
+  choiceOk: 'ok',
+  choiceFix: 'fix',
+  choiceTicket: 'ticket',
+  explainNote: '?',
+  explaining: 'explaining…',
+  noReason: 'no explanation came back',
+  explainAll: 'Explain all',
+  translate: 'Translate',
+  translating: 'translating…',
+  original: 'Original',
+  execute: 'Execute',
+  // N5ZZP6: Execute while its row is locked - by its own press or an
+  // Explain chat - drawn dim; a press on it does nothing.
+  running: 'running…',
+  // Execute's lock ran out while its step is still at work: it takes a
+  // press again, and a second one may write beside the first.
+  stillRunning: (id: string, seconds: number) => `${id}: Execute still at work after ${seconds} s - it takes a press again; look at the ticket before you press once more`,
+  // What Execute will do, in the pane's last line before the button.
+  // ends: whether to is the terminal lane; elsewhere the line names the lane
+  // the ticket goes on to, so nobody reads it as done (M5JSE9).
+  summary: (step: 'giveBack' | 'answer' | 'accept' | 'needWhy' | 'noNext' | 'needAnswer' | 'needSeen', fix: number, followUps: number, to: string, ends: boolean) => {
+    const into = ends ? to : `accept → ${to}`
+    const tickets = followUps > 0 ? ` + ${followUps} follow-up ticket${followUps === 1 ? '' : 's'}` : ''
+    switch (step) {
+      case 'giveBack': return `Execute: give back${fix > 0 ? ` with ${fix} note${fix === 1 ? '' : 's'} to fix` : ' with what you typed'}${tickets}`
+      case 'answer': return 'Execute: send your answer back to the worker'
+      case 'accept': return `Execute: ${into}${tickets}`
+      case 'needWhy': return `Execute: type why the blocker is accepted${tickets}`
+      case 'noNext': return 'Execute: nothing to accept in this lane - mark a note fix, or type what is missing'
+      case 'needAnswer': return 'Execute: type your answer to the question first - or mark a note fix'
+      case 'needSeen': return `Execute: tick what you checked above first, then ${into}${tickets}`
+    }
+  },
+  // DKMG91: the 'seen by a person' items of the definition of done, which
+  // only the person ticks - listed above the review notes, ticked by Accept.
+  checkYourself: 'Check yourself - tick what you have seen',
+  seenMissing: (id: string, texts: string[]) => `${id}: not accepted - ${texts.length === 1 ? 'one item is' : `${texts.length} items are`} still to check yourself and tick:\n${texts.map(x => `- ${x}`).join('\n')}`,
+  noNext: (id: string, lane: string) => `${id} waits in ${lane}, and jaira names no lane after it: nothing to accept there. Mark a note fix, or type what is missing, to give it back.`,
+  // PYR4JK: a ticket waiting on its question is answered, never accepted -
+  // whether or not jaira names a lane after it.
+  needAnswer: (id: string, lane: string) => `${id} waits in ${lane} for the answer to its question: type it in the field, and Execute sends it back to the worker. Mark a note fix to give it back without one.`,
+  // Where the surface has no field to type into (mobile).
+  needAnswerUntyped: (id: string, lane: string) => `${id} waits in ${lane} for the answer to its question: there is no field to type it here - answer it with Discuss, or an option marked [accept] under Explain. Mark a note fix to give it back without one.`,
+  question: 'Question:',
+  answerLabel: 'Your answer',
+  answerPlaceholder: 'goes onto the ticket as a note and back to the worker',
+  answered: (question: string, text: string) => `answer to "${question}": ${text}`,
+  answer: 'Answer',
+  questionNotCleared: (id: string, why: string) => `${id}: the answer went back, but the question stays on the ticket - clear it with jaira set ${id} question=\n${why}`,
+  refused: (id: string) => `${id} was not accepted, nothing was changed:`,
+  refusedTicked: (id: string, ns: readonly number[]) => `${id} was not accepted; only definition-of-done item${ns.length === 1 ? '' : 's'} ${ns.join(', ')} ${ns.length === 1 ? 'was' : 'were'} ticked as seen by you:`,
+  seenChanged: (texts: string[]) => `${texts.length === 1 ? 'this item' : 'these items'} changed on the ticket since the pane opened - close it, open it again and look once more:\n${texts.map(x => `- ${x}`).join('\n')}`,
   explain: 'Explain',
   discuss: 'Discuss',
   more: (n: number) => `+${n} more`,
@@ -37,32 +109,40 @@ export const t = {
   theirs: (n: number, names: string[]) => `${n} waiting for ${names.join(', ')}`,
   reasonLabel: 'What is missing?',
   reasonPlaceholder: 'goes onto the ticket as a note',
-  // The Give back pane with the review's notes, one row each.
-  gapsHeading: 'Review notes - press a row to change what happens to it:',
-  choice: { now: '[fix now]', later: '[follow-up]', accept: '[accept]' } as Record<string, string>,
   decidedBefore: '(decided before)',
   moreLabel: 'Anything else?',
   morePlaceholder: 'optional, goes onto the ticket with the notes',
-  acceptWithNow: (id: string, n: number) => `${id}: ${n} note${n === 1 ? ' is' : 's are'} marked fix now - press Give back, or mark ${n === 1 ? 'it' : 'them'} follow-up or accept`,
-  blockerNeedsWhy: (id: string) => `${id}: a blocker is not marked fix now - type why it is accepted anyway, or mark it fix now and press Give back`,
-  blockerNeedsTyping: (id: string) => `${id}: the review names a blocker - accepting it needs a reason typed in a terminal or on the desktop; nothing was accepted`,
+  blockerNeedsWhy: (id: string) => `${id}: a blocker is not marked fix - type why it is accepted anyway, or mark it fix`,
+  blockerNeedsTyping: (id: string) => `${id}: a blocker is not marked fix - accepting it needs a reason typed in a terminal or on the desktop; nothing was accepted`,
   whyLabel: 'Why accept it with the blocker?',
   whyPlaceholder: 'required - goes onto the ticket as a decision',
   acceptedDespite: 'accepted with a blocker not fixed',
   alreadyIn: (id: string, lane: string) => `${id} is already in ${lane}: someone else decided it meanwhile. Nothing was written.`,
-  nothingToFix: (id: string) => `${id}: no note is marked fix now and nothing is typed - mark one, type what is missing, or press Accept`,
+  nothingToFix: (id: string) => `${id}: no note is marked fix now and nothing is typed - mark one, type what is missing, or press Execute to accept`,
   followUpsOf: (id: string) => `Follow-up tickets of ${id}`,
   followUpsLost: (id: string, texts: string[]) => `These notes of ${id} were marked follow-up, but jaira created no ticket for them; the note on ${id} names each as not created:\n${texts.map(x => `- ${x}`).join('\n')}`,
   movedMeanwhile: (id: string, lane: string, now: string) => `${id} is no longer in ${lane} but in ${now}: someone else decided it meanwhile. Nothing was written.`,
   accepted: (id: string, lane: string) => `${id} accepted: ${lane}`,
-  returnedTo: (id: string, who: 'old' | 'new' | 'none') =>
-    who === 'none' ? `${id} back in in-progress; no worker started (the ticket's note says why)` : `${id} given back to ${who === 'old' ? 'the worker that carried it' : 'a new worker'}`,
+  returnedTo: (id: string, who: 'old' | 'new' | 'none', to: string) =>
+    who === 'none' ? `${id} back in ${to}; no worker started (the ticket's note says why)` : `${id} given back to ${who === 'old' ? 'the worker that carried it' : 'a new worker'}`,
+  tabsUnreadable: (id: string, to: string) => `${id} back in ${to}; Herdr's tab list could not be read, so it is unknown whether its worker still runs - no worker started. Check its tab, and start one only if none runs.`,
+  workerBlocked: (id: string, where: string, to: string) => `${id} back in ${to}; its worker waits at an approval dialog in ${where} - answer it there, then type the decision into it. No Enter was pressed for you.`,
+  dialogBeforeEnter: (id: string, pane: string) => `${id} given back to the worker that carried it; an approval dialog opened in pane ${pane} before the Enter - answer it there, then press Enter if the decision still waits in its input.`,
   // The one line Accept and Give back hand this session, the teamlead's,
   // after a move that went through: what happened, and what already runs.
+  // Each says who decided — '(Person, Cockpit)' — and leads with the
+  // ticket, so a teamlead stops listing it as open the moment it arrives.
   toSessionAccepted: (id: string, from: string, to: string, next: string) =>
-    `jaira-cockpit: the person accepted ${id} in the cockpit (${from} -> ${to})${next ? `; ${inLine(next, 200)}` : ''}`,
-  toSessionGivenBack: (id: string, from: string, who: 'old' | 'new' | 'none', reason: string) =>
-    `jaira-cockpit: the person gave ${id} back in the cockpit (${from} -> in-progress), ${who === 'old' ? 'handed to the worker that carried it' : who === 'new' ? 'a new worker started' : "no worker started (the ticket's note says why)"}: ${inLine(reason, 120)}`,
+    `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 200)}` : ''}`,
+  acceptedNote: (from: string, to: string) => `accepted by the person, ${from} -> ${to}`,
+  stoppedBefore: (to: string) => `stopped before ${to}`,
+  // Two named after the ticket, or several holding its newest commit: both
+  // are 'could each be its branch', and the line says only that.
+  branchAmbiguous: (id: string, branches: string[]) => `${branches.join(' and ')} could each be ${id}'s branch and none is its worktree's: no branch picked for it - start its worker or pull request on the right one by hand`,
+  acceptAmbiguous: (id: string, branches: string[], to: string) => `${branches.join(' and ')} could each carry ${id}'s commits and none is its worktree's: nothing moved - check out the right one and run 'jaira move ${id} --to ${to} --force' there`,
+  acceptNoteLost: (id: string, why: string) => `${id} accepted; the note saying so was not written: ${oneLine(why).slice(0, 120)}`,
+  toSessionGivenBack: (id: string, from: string, to: string, who: 'old' | 'new' | 'none', reason: string, worker: string) =>
+    `jaira-cockpit: ${id} given back: ${inLine(reason, 120)}, worker ${who === 'none' ? worker || "none (the ticket's note says why)" : `${who === 'old' ? 'that carried it' : 'new'} ${worker}`} (Person, Cockpit; ${from} -> ${to})`,
   afterAcceptFailed: (id: string) => `the next step after ${id} failed, see the cockpit`,
   failed: (what: string) => `${what} failed`,
   afterAccept: (id: string) => `Next step after ${id}`,
@@ -93,7 +173,7 @@ export const t = {
   prNeedsHerdr: (branch: string) => `${branch} needs a pull request, which opens in a Herdr tab of its own (HERDR_ENV=1 or Herdr App, and spawn.sh from jaira roles install).`,
   noteOn: (id: string) => `Note on ${id}`,
   copyNotRemoved: (id: string, path: string, why: string) => `${id}: the copy pulled into the main checkout is still there and hides its ref (${oneLine(why)}); remove it: git clean -fqx -- ${shellQuoted(path)}`,
-  noteLost: (id: string, why: string, note: string) => `${id} went back to in-progress, but the note with your reason was not written: ${why}\nAdd it by hand: jaira note ${id} '${note.replaceAll("'", `'\\''`)}'`,
+  noteLost: (id: string, why: string, note: string, to: string) => `${id} moved to ${to}, but the note with your reason was not written: ${why}\nAdd it by hand: jaira note ${id} '${note.replaceAll("'", `'\\''`)}'`,
   tooOld: (installed: string, needed: string) => `jaira ${installed} is too old for this cockpit: it needs ${needed} or later. Give back will be refused until you update jaira.`,
   released: (latest: string, installed: string) => `jaira ${latest} is released (this is ${installed})`,
   update: 'Update',
@@ -112,7 +192,7 @@ export const t = {
   dryRunFailed: "Nothing was written and no update is offered: 'jaira update --roles --lanes --dry-run' gave no preview. It said:",
   close: 'Close',
   bandTitle: 'jaira-cockpit',
-  noRoom: 'No room for a pane here: widen the terminal and press Give back again.',
+  noRoom: 'No room for a pane here: widen the terminal and press Acceptance again.',
   readExplanation: 'Read explanation',
   reviewedIn: (round: number) => `review of round ${round}, changed since`,
   // The band's row: one mark per check, counts for the review's findings.
@@ -123,10 +203,9 @@ export const t = {
   markOldReview: (round: number) => `review of round ${round}`,
   markBlockersUnknown: '? blockers',
   markNotesUnknown: '? notes',
-  // The Verdict pane: what the ticket is for, then the review whole.
+  // The Acceptance pane: what the ticket is for, then how it got here.
   goal: 'Goal:',
-  verdictHeading: 'Verdict:',
-  // The light on top of the Verdict pane: its colour, the reason it names
+  // The light on top of the Acceptance pane: its colour, the reason it names
   // first, and how many more there are.
   light: { green: 'green', yellow: 'yellow', red: 'red' } as Record<'green' | 'yellow' | 'red', string>,
   lightAccept: 'accept',
@@ -151,7 +230,6 @@ export const t = {
       case 'huntUnknown': return 'bughunt unknown'
     }
   },
-  notesHeading: 'Review notes:',
   noVerdict: 'not reviewed yet',
   notesNotKept: 'The notes of that review were not kept: a later lane rewrote them.',
   explanationOf: (id: string) => `Explanation of ${id}`,
@@ -163,13 +241,27 @@ export const t = {
   ownPlaceholder: 'goes onto the ticket as a decision',
   decide: 'Decide',
   decidedOn: (id: string) => `${id}: decision noted on the ticket`,
+  answer: 'Answer',
+  enterLeft: (where: string) => `${where}, at an approval dialog: answer it, then press Enter there`,
+  yes: 'Yes',
+  no: 'No',
+  answeredTo: (id: string, r: Reached) =>
+    'to' in r ? `${id}: answer noted and typed into ${r.to}` : 'held' in r ? `${id}: answer noted on the ticket - its worker was not reached: ${r.held}` : `${id}: answer noted on the ticket - no worker runs`,
+  // The line into this session, the teamlead's, once a person answered a
+  // ticket's open question: whether its worker already has it, so the
+  // teamlead neither forwards it a second time, nor starts a second worker
+  // beside one that only could not be typed into, nor leaves it lying.
+  answerFor: (id: string, text: string, r: Reached) =>
+    'to' in r
+      ? `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared, typed into ${r.to}; forward nothing`
+      : 'held' in r
+        ? `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared; its worker still runs but was not reached (${r.held}) - start no second worker, tell it there`
+        : `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - answered the ticket's open question, noted on the ticket, question cleared; no worker runs - carry it on`,
   actionGiveBack: '[give back]',
   actionAccept: '[accept]',
   decisionFor: (id: string, text: string) =>
-    `Decision on ${id} in the cockpit's explanation pane, noted on the ticket and not acted on: ${text}`,
+    `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - decided in the explanation pane, noted on the ticket, not acted on`,
   answerOn: (id: string) => `Answer on ${id}`,
-  verdict: 'Verdict',
-  verdictOf: (id: string) => `Review verdict of ${id}`,
   readDecision: 'Read decision',
   decisionOf: (id: string) => `Decision on ${id}`,
   noSpawn: 'A chat of its own opens in a Herdr tab through spawn.sh, and none was found: run jaira roles install.',
@@ -185,13 +277,13 @@ export const t = {
     `Read ticket ${id} with jaira -C '${dir}' show ${id} --brief (title, goal, question, review, the newest bug hunt and the latest notes). Explain the review on ${id} in plain words: where it stands, what each note in review-gaps means in one everyday sentence, which options there are and which you recommend. Where review.verdict_gaps is not empty and differs from review.gaps, the verdict is from an earlier round and a later lane rewrote review-gaps: the review's notes are those in review.verdict_gaps - read them wherever this says review-gaps, and say that the ticket changed since. ` +
     `Then write the same explanation onto the ticket as one note with exactly these lines: jaira -C '${dir}' note ${id} "explain: Status: DoD <done>/<all> ok|fail | tests ok|fail | blockers ok|fail | bughunt on HEAD ok|fail|unknown|skipped\n[<class>] <one note, one everyday sentence>\n1) <option, one line> [accept]\n2) <option, one line> [give back]\nRecommendation: <number> - <why, one sentence, naming the note it is about>" - with real line breaks in the text. ` +
     `The status line: DoD, tests and blockers each end in ok or fail, bughunt on HEAD in one of ok, fail, unknown or skipped; blockers is ok when review-gaps has no blocker: line; bughunt on HEAD ends in the brief's bughunt.state word as it stands - ok, fail, unknown (a hunted file is changed and not committed, so nobody can tell; never write fail for it) or skipped (the ticket runs no hunt after a fix, by choice) - and in fail when bughunt is null (no hunt finished); only a brief without a bughunt key, from an older jaira, falls back to: ok when the newest 'bughunt: done at <commit>' note names the commit git -C '${dir}' rev-parse --short HEAD prints. ` +
-    `One [<class>] line per note in review-gaps, the class exactly one of: [blocker] - a wrong result, data loss, a crash, a security hole; [small edge] - formally fine, one round of about ten minutes closes it; [known limit] - cannot be solved here and is documented; [not this ticket] - belongs elsewhere, say where. Classify first; nothing else per note, no line on why it matters. ` +
+    `One [<class>] line per note in review-gaps, the class exactly one of: [blocker] - a wrong result, data loss, a crash, a security hole; [small edge] - formally fine, one round of about ten minutes closes it; [known limit] - cannot be solved here and is documented; [not this ticket] - belongs elsewhere, say where. A note that states its class keeps it - blocker: is [blocker], note: edge: [small edge], note: limit: [known limit], note: elsewhere: [not this ticket]; the cockpit shows that class beside yours. Classify first; nothing else per note, no line on why it matters. ` +
     `Two to four options with 1) 2) 3) 4) at the start of the line - the numbers the person picks by in the cockpit - in the order you recommend them, no fixed order. Each option ends in [give back] when it means giving the work back to change something, [accept] when it means accepting the ticket as it is, and no mark when it is neither. When no note is a blocker, the recommendation says plainly that the ticket can be accepted as it is. ` +
     `Change nothing else, commit nothing, do not move the ticket. Answer in the language the person speaks with this session; keep the words Status:, Recommendation:, ok, fail and the class marks in English, the cockpit reads them.` +
     removeCopy(copy),
-  discussInThisChat: (id: string, dir: string, copy?: string) =>
+  discussInThisChat: (id: string, dir: string, back: string, copy?: string) =>
     `The cockpit's Discuss on ${id}, without Herdr: ticket ${id} waits for a decision of mine. Read it with jaira -C '${dir}' show ${id} --brief (the question field and the latest notes), explain the question and the options to me in plain words and ask me. ` +
-    `When I have decided: write the decision in one sentence onto the ticket with jaira -C '${dir}' note ${id} "decision: <decision>" and clear the question with jaira -C '${dir}' set ${id} question=. If the decision means the work goes on, move the ticket back yourself, exactly so: jaira -C '${dir}' move ${id} --to in-progress (without --what/--why/--resolves: the ticket has its outcome already, and the decision is in the note). ` +
+    `When I have decided: write the decision in one sentence onto the ticket with jaira -C '${dir}' note ${id} "decision: <decision>" and clear the question with jaira -C '${dir}' set ${id} question=. If the decision means the work goes on, move the ticket back yourself, exactly so: jaira -C '${dir}' move ${id} --to ${back} (without --what/--why/--resolves: the ticket has its outcome already, and the decision is in the note). ` +
     `Accept it into the next lane only when I say yes to that explicitly. Change no code. Answer in the language I speak with you.` +
     removeCopy(copy),
   copyLeft: (id: string, path: string) => `${id}: the copy pulled into the main checkout for a chat is still there and hides its ref; once no chat on ${id} runs any more, remove it: git clean -fqx -- ${shellQuoted(path)}`,
@@ -210,6 +302,14 @@ export const t = {
   guardHeader: 'Cold cache',
   threadsOpen: (q: number, s: number) => `threads: ${q} open question(s), ${s} left lying`,
   threadsNone: 'No conversation threads yet.',
+  asksTitle: 'Waiting for you',
+  asksNone: 'No question is waiting for you.',
+  asksNoTicket: 'no ticket',
+  answerInChat: 'Answer in the chat…',
+  asksDone: 'x done',
+  asksAnswered: 'Answered',
+  askedAt: (when: string) => `asked ${when}`,
+  answeredAt: (when: string) => `answered ${when}`,
   threadsTitle: 'Conversation threads (? open question to you, ~ left lying, -> ticket):',
   workers: (n: number) => `${n} worker`,
   reviews: (n: number) => `${n} review`,
@@ -261,7 +361,7 @@ export const overviewWords = {
   tabLog: 'Log',
   tabWorkers: 'Workers',
   // What an agent on the Workers tab is doing, on its line in so many words.
-  states: { working: 'working', idle: 'resting', question: 'waits for an answer' },
+  states: { working: 'working', idle: 'resting', question: 'waits for an answer', blocked: 'waits for approval' },
   noWorkers: 'No agent on the board right now.',
   // Above the stone: the definition-of-done items still open on the tickets
   // with an agent at them.

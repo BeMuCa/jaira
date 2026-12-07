@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ func newMoveCmd() *cobra.Command {
 		reason                   string
 		what, why, resolves      string
 		commits                  []string
+		commitsFrom              string
 		force                    bool
 		dryRun                   bool
 		fromLane                 string
@@ -63,6 +65,27 @@ one the real move would have returned.`,
 			env, err := envFor(s, t)
 			if err != nil {
 				return err
+			}
+
+			// The ticket's code may live in a second repository, one this
+			// board's git cannot see. Its commits are found there by the same
+			// message search and recorded as "<repo>@<sha>" — the directory is
+			// asked at this one call and never written onto the ticket, which
+			// every teammate shares and on whose machine it means nothing.
+			if commitsFrom != "" {
+				found, err := (&gitrepo.Repo{Dir: commitsFrom}).CommitsElsewhere(s.WorkTree(), t.ID)
+				switch {
+				case errors.Is(err, gitrepo.ErrSameRepository):
+					return fail(ExitUsage, "same_repository",
+						"--commits-from %s: that is the board's own repository, whose commits are found without the flag", commitsFrom)
+				case err != nil:
+					return fail(ExitUsage, "commits_from", "--commits-from %s: %v", commitsFrom, err)
+				case len(found) == 0:
+					return fail(ExitValidation, "no_commits_there",
+						"--commits-from %s: no commit there names %s; name it in the commit message, as in 'fix(%s): ...'",
+						commitsFrom, ticket.Handle(t.ID), ticket.Handle(t.ID))
+				}
+				commits = append(commits, found...)
 			}
 
 			// A lane's agent returns structured output; the tool validates it
@@ -288,6 +311,8 @@ one the real move would have returned.`,
 	f.StringVar(&why, "why", "", "outcome: why it was needed")
 	f.StringVar(&resolves, "resolves", "", "outcome: how the change satisfies the definition of done")
 	f.StringSliceVar(&commits, "commits", nil, "commit SHAs produced for this ticket")
+	f.StringVar(&commitsFrom, "commits-from", "",
+		"a directory in another git repository holding this ticket's code: record its commits naming the ticket as <repo>@<sha>")
 	f.BoolVar(&force, "force", false, "override gate refusals; recorded in the output")
 	f.BoolVar(&dryRun, "dry-run", false, "run the gates and report, writing nothing")
 	f.StringVar(&fromLane, "from-lane", "",
@@ -357,7 +382,7 @@ func reportDryRun(cmd *cobra.Command, env gate.Env, t *ticket.Ticket, to string,
 // stands in for cannot report different ones.
 func refusalCode(vs gate.Violations) int {
 	for _, v := range vs {
-		if v.Code == gate.CodeBlocked || v.Code == gate.CodeSelfBlock {
+		if v.Code == gate.CodeBlocked || v.Code == gate.CodeSelfBlock || v.Code == gate.CodeWaitsOnPR {
 			return ExitBlocked
 		}
 	}
@@ -396,15 +421,18 @@ skipping this command.`,
 				return err
 			}
 			tickets = onBoard(tickets, board)
-			var ready []*ticket.Ticket
+			var ready, onPR []*ticket.Ticket
 			for _, t := range tickets {
 				if laneFilter != "" && t.Status != laneFilter {
 					continue
 				}
-				if assigneeFilter != "" && !strings.EqualFold(t.Assignee, assigneeFilter) {
+				if assigneeFilter != "" && !peopleList().Same(t.Assignee, assigneeFilter) {
 					continue
 				}
 				if !gate.Actionable(env, t) {
+					if waitsOnPR(env, t) {
+						onPR = append(onPR, t)
+					}
 					continue
 				}
 				// Skip work another live session has claimed, so two sessions are
@@ -431,14 +459,25 @@ skipping this command.`,
 				for _, t := range ready {
 					arr = append(arr, ticketJSON(t, env.Lanes))
 				}
-				return emit(cmd.OutOrStdout(), map[string]any{"tickets": arr, "count": len(arr)})
+				waiting := make([]map[string]any, 0, len(onPR))
+				for _, t := range onPR {
+					waiting = append(waiting, map[string]any{"id": t.ID, "handle": ticket.Handle(t.ID),
+						"title": t.Title, "status": t.Status, "waiting_on": gate.Waiting(env, t)})
+				}
+				return emit(cmd.OutOrStdout(), map[string]any{"tickets": arr, "count": len(arr), "waiting_on_pr": waiting})
 			}
 			if len(ready) == 0 {
 				fmt.Fprintln(cmd.OutOrStdout(), "Nothing is actionable. Either everything is done, blocked, or still needs a spec.")
-				return nil
 			}
 			for _, t := range ready {
 				printDetail(cmd.OutOrStdout(), t, env, 0)
+			}
+			if len(onPR) > 0 {
+				fmt.Fprintln(cmd.OutOrStdout(), "\nWaiting on a pull request:")
+				for _, t := range onPR {
+					fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s — %s\n", ticket.Handle(t.ID), t.Title,
+						strings.Join(gate.Waiting(env, t), "; "))
+				}
 			}
 			return nil
 		},
@@ -450,6 +489,16 @@ skipping this command.`,
 		"one ticket per lane that has work waiting, in pipeline order")
 	cmd.Flags().StringVar(&board, "board", "", boardFlagUsage)
 	return cmd
+}
+
+// waitsOnPR reports whether a ticket that is not actionable would be, but for
+// a pull request in its blocked-by that has not merged: specified, not in a
+// terminal lane, and held back by at least one pr#<n>.
+func waitsOnPR(env gate.Env, t *ticket.Ticket) bool {
+	if l, ok := env.Lanes.Get(t.Status); (ok && l.Terminal) || !gate.Ready(t) {
+		return false
+	}
+	return len(gate.WaitingOnPR(env, t)) > 0
 }
 
 // emitPerLane answers "where is work waiting", one line per lane, instead of
@@ -648,7 +697,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 				fields["notes"] = "- " + strings.Join(ns, "\n- ")
 			}
 		case "diff":
-			repo := &gitrepo.Repo{Dir: s.Root}
+			repo := &gitrepo.Repo{Dir: s.WorkTree()}
 			// Always derived, never the field alone. commits: is a snapshot —
 			// 'move --out --commits' writes it once and no later commit ever
 			// joins it — so a lane handed the field as the answer judged three
@@ -669,9 +718,8 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			// Uncommitted work counts. A lane judges what is in front of it,
 			// and the rule "a lane that changed no code commits nothing"
 			// leaves the implementer's work lying in the worktree on an
-			// autonomous board just as a conversational ticket does, where
-			// the worker hands back a commit line instead of committing at
-			// all. Left out, the payload is a fraction reported complete —
+			// autonomous board, and a conversational ticket keeps the lane's
+			// work uncommitted until the lane ends. Left out, the payload is a fraction reported complete —
 			// the same silent failure the commit list above was fixed for,
 			// one step further along. A failure to read it is not fatal: the
 			// commits are still worth judging, and the source token stays
@@ -740,13 +788,16 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			"blocker_rule":   ticket.BlockerRule(t),
 			"stop_after_fix": t.StopAfterFix,
 			"back":           backJSON(t),
-			"round":          ticket.CurrentRound(t),
-			"prompt":         l.Prompt,
-			"input":          fields,
-			"diff":           diff,
-			"produces":       l.OutputProduces,
-			"missing":        missing,
-			"complete":       len(missing) == 0,
+			// The approvals a person gave, "<lane> by <person>": a lane
+			// whose own check needs one reads it here, not off a file.
+			"approved": append([]string{}, t.Approved...),
+			"round":    ticket.CurrentRound(t),
+			"prompt":   l.Prompt,
+			"input":    fields,
+			"diff":     diff,
+			"produces": l.OutputProduces,
+			"missing":  missing,
+			"complete": len(missing) == 0,
 		}
 		// Only for a lane that declares max-rounds: a "rounds_left" beside a
 		// lane with no limit would read as a limit of zero.
