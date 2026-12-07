@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T01:01:48Z
+updated-at: 2026-12-07T01:03:06Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T01:01:48Z
@@ -147,3 +147,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-07 00:56 · Berk** — review: fix-now: (1) Comms cannot be closed after a message raised inside it: notify (internal/tui/model.go:2047) sets returnTo=modeComms, keyComms esc goes to returnTo; enter on an entry whose ticket is off the board (pr_merged after logbook) traps the user - give Comms its own way back and test enter-missing-ticket, esc, esc -> board. (2) renderChat does not wrap conversation lines; the modal clips a long message - wrap to pane width like commsDetail, with a test. (3) add a release line in core/release/notes/VX6N7V.md for the new 'assignees' field in jaira pr --json.
 - **2026-12-07 00:56 · Berk** — worker w-wqnrqn: review accepted with 3 fix-now edges (Comms esc trap after a message, chat lines clipped, missing release line for pr --json assignees); stop-after-fix=true for a lean round (each a few lines, no lock, no parser). The other review notes (card mark for derived kinds, never-trimmed acked keys and Closed, PR opened+merged within one poll keeps pr_ready) stay notes for the person.
 - **2026-12-07 01:01 · Berk** — critique (delta a16c2dfb..50090893): none. notify() moving modeComms into the leave-returnTo case matches the legend/picker pattern already documented there (model.go:2037); chat wrap reuses wrap() from view.go:1988 and the m.width-12 modal width modeReleaseNotes uses (view.go:151). Left: release line for pr --json assignees reads as a record ('now carries') rather than an instruction — wording only, not a wrong result.
+- **2026-12-07 01:03 · Berk** — testing round 5: no bug hunt started: stop_after_fix and round>1, and the delta since a16c2dfb (50090893) touches only internal/tui display and key handling plus a release line, no locking or parser. Gate: go test ./internal/tui ./core/release -count=1 RC=0. DoD proof names checked by grep (40 found); core/inbox, core/refsync, core/pr, internal/cli proof tests were checked for existence only, not run in this round. No live TUI run; esc and wrap are covered by TestEscAfterAMessageRaisedInCommsLandsOnTheBoard and TestTheChatWrapsALongMessageToThePane.
