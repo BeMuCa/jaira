@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:56:12Z
+updated-at: 2026-12-07T00:56:32Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T00:55:56Z
@@ -58,6 +58,7 @@ review-verdict-gaps: |-
   note: edge: a pull request opened and merged between two 15-minute polls is never in pr-poll.json, so pr_ready stays for its ticket (core/refsync/prpoll.go:163) - already noted by bughunt 00:42
   note: limit: PR events stay silent without a signed-in gh or glab, as the release note says
 review-check: "1. cd into a jaira board with a remote and a teammate who has sent you jaira msg  2. run: go run ./cmd/jaira (from this repo) and look at the top right: beside 'N tickets' is '✉ n'; it is coloured when n>0 and grey at 0; there is no banner line above the lanes, and i does nothing  3. press B: a modal opens with '(N) Notification' highlighted and '(C) Chat' beside it  4. the left list is newest first; move with j/k and the right pane shows kind, ticket, from, at, branch, commit, text  5. press x: only that entry disappears and the ✉ count drops by one  6. press enter on an entry about a ticket: its detail opens; esc returns to Comms  7. press C: your chat partners are listed by name; the right side shows the conversation, your own lines start with '> '  8. press N to go back, esc to close  9. in a shell run: jaira inbox --json and see each ticket with a 'kind'  10. unit proof without a board: go test ./internal/tui -run 'Comms|Notification|Chat|EveryNotificationKind' -count=1 and go test ./core/inbox ./core/refsync -count=1 print ok"
+stop-after-fix: "true"
 ---
 
 # Comms-Block oben rechts: Benachrichtigungen und Chat
