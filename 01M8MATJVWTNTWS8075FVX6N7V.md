@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:56:05Z
+updated-at: 2026-12-07T00:56:07Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T00:55:56Z
@@ -149,3 +149,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-07 00:42 · Berk** — hunt report: 2 findings (2 change, 0 pre-existing, 0 blockers), both as notes on VX6N7V | follow-up hunt, read as a diff since 2784fb39: core/inbox/{derive,inbox,slug}.go core/refsync/{prpoll,refsync}.go internal/cli/inbox.go internal/tui/inbox.go (with chat.go and identity.Aliases for the surrounding call path); no file new to the change, nothing read whole | not run: no go toolchain on this machine, so the tests and the concurrency paths (savePRPoll under two fetchers) were checked by reading only; the forge calls (gh, glab) were not exercised
 - **2026-12-07 00:42 · Berk** — bughunt: done at a16c2dfb - 2 findings (2 change, 0 pre-existing) in 8 modules, follow-up hunt since 2784fb39; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/chat.go core/inbox/chat_test.go core/inbox/derive.go core/inbox/derive_test.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/rows.go core/inbox/rows_test.go core/inbox/slug.go core/pr/github.go core/pr/gitlab.go core/pr/pr.go core/pr/pr_test.go core/refsync/kinds_test.go core/refsync/prpoll.go core/refsync/prpoll_test.go core/refsync/refsync.go core/release/notes/VX6N7V.md core/release/notes/WQNRQN.md docs/COMMANDS.md internal/cli/inbox.go internal/cli/inboxall_test.go internal/cli/inboxderived_test.go internal/cli/milestone_assign_test.go internal/cli/pr.go internal/cli/refs.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
 - **2026-12-07 00:47 · Berk** — testing: note: edge: two jaira msg writers from one clone at once; one landed, the other exited 1 with 'gitref: error: cannot lock ref refs/jaira/tickets/01M96ZEY0Q8W25M2Y9H40MKGE7' and sent nothing (no silent loss); the refused write names a ticket ref, not the inbox ref; not checked against the base commit, so unknown whether pre-existing; scratch board in the scratchpad
+- **2026-12-07 00:56 · Berk** — review: done at a16c2dfb
