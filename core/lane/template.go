@@ -35,9 +35,9 @@ rejects-to: ""                   # the lane work goes back to when this one find
 # max-rounds: 3                  # optional, a whole number above 0: how many times in a row this lane may
                                   # send work back; the next send-back is refused: the teamlead decides, or a
                                   # person in the lane it names. Leave it out for no limit.
-# agents: 1                      # optional, a whole number from 1 to 9: how many agents run this prompt at once;
-                                  # the role skills say how to unite them. Above 1 is refused where output-produces
-                                  # names outcome-what or plan, because several agents would write one worktree.
+# agents: 1                      # optional, a whole number from 1 to 9: how many agents run this prompt; on a lane
+                                  # that changes code one after another, each on the previous one's result; on a lane
+                                  # that only reads in parallel, findings united into one result.
 input-requires: [goal]           # ticket fields assembled into a subagent's bounded input.
 output-produces: [outcome]       # ticket fields the subagent must return before it can move on.
 creator: you                     # optional provenance; left empty if you'd rather not say.

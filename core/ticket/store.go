@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/gitwt"
 )
 
 const (
@@ -80,6 +82,15 @@ var (
 type Store struct {
 	// Root is the directory containing .jaira.
 	Root string
+
+	// tree is Root's place in the linked worktree a command runs in when that
+	// worktree uses the main checkout's board (see Discover); empty otherwise. Git questions
+	// about HEAD, the branch and the diff go to WorkTree, not Root.
+	tree string
+
+	// branch answers branchRoot once per store: it asks git, and logbook
+	// readers call it many times per command. Nil where tree is empty.
+	branch func() string
 
 	// Actor is who this process writes as, recorded on every mutation as
 	// updated-by. It is a field rather than a package-level value because a
@@ -265,11 +276,55 @@ func (s *Store) record(id string, content []byte) error {
 func (s *Store) DuplicateIDs() []string { return s.dupIDs }
 
 // Discover walks up from dir looking for an existing .jaira directory.
+//
+// A linked git worktree with no board of its own on the way up - its branch
+// was cut before 'jaira share' put .jaira into git, or the board was never
+// shared - uses the board of the repository's main checkout: the worktree is a
+// second copy of that repository, and its tickets are on the main checkout's
+// board. A worktree that has a board keeps its own.
 func Discover(dir string) (*Store, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
 	}
+	if root, ok := boardAbove(abs); ok {
+		return &Store{Root: root}, nil
+	}
+	if main := gitwt.MainCheckout(abs); main != "" {
+		// Only a board inside the main checkout: one above the repository is
+		// not this repository's board, and the worktree has no copy of its
+		// place to ask git from.
+		root, ok := boardAbove(main)
+		inside, err := filepath.Rel(gitwt.Top(main), root)
+		if ok && err == nil && inside != ".." && !strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+			// The worktree's own copy of root, not the directory the command
+			// ran in: git reads paths relative to it, and board data counts as
+			// board data only from where the board sits.
+			rel, err := filepath.Rel(main, root)
+			if err != nil {
+				return nil, err
+			}
+			st := &Store{Root: root, tree: filepath.Join(abs, rel)}
+			st.branch = sync.OnceValue(st.findBranchRoot)
+			return st, nil
+		}
+	}
+	return nil, ErrNoStore
+}
+
+// WorkTree is the working tree git is asked about - its HEAD, its branch, its
+// diff: the worktree a command runs in when Discover fell back to the main
+// checkout's board, Root otherwise. Questions about the board itself - is
+// .jaira tracked, ignored, where its files live - stay on Root.
+func (s *Store) WorkTree() string {
+	if s.tree != "" {
+		return s.tree
+	}
+	return s.Root
+}
+
+// boardAbove is the nearest directory at or above abs that holds a board.
+func boardAbove(abs string) (string, bool) {
 	for {
 		// A board is identified by its tickets directory, not merely by a
 		// directory named .jaira. The user's global config lives at ~/.jaira, so
@@ -277,11 +332,11 @@ func Discover(dir string) (*Store, error) {
 		// board to anything run underneath it.
 		candidate := filepath.Join(abs, DirName, TicketsSubdir)
 		if fi, err := os.Stat(candidate); err == nil && fi.IsDir() {
-			return &Store{Root: abs}, nil
+			return abs, true
 		}
 		parent := filepath.Dir(abs)
 		if parent == abs {
-			return nil, ErrNoStore
+			return "", false
 		}
 		abs = parent
 	}
@@ -309,7 +364,45 @@ func (s *Store) SharedDir() string { return filepath.Join(s.dir(), SharedSubdir)
 
 // LogbookDir is where tickets taken off the board with their commits stamped
 // live, grouped into dated per-person folders.
-func (s *Store) LogbookDir() string { return filepath.Join(s.dir(), LogbookSubdir) }
+func (s *Store) LogbookDir() string { return filepath.Join(s.branchRoot(), DirName, LogbookSubdir) }
+
+// branchRoot is where board files that ride with a branch are written: the
+// worktree a command runs in when that worktree carries .jaira in git, Root
+// otherwise.
+//
+// A shared board's tickets travel on their refs, so its tickets directory is
+// often empty and git leaves it out of a worktree; Discover then falls back to
+// the main checkout's board, which keeps its machine-local lanes and
+// milestones. A logbook file is committed, though, and belongs on the branch
+// the command runs on - written to the main checkout, the ticket's branch
+// never carries it. A private board is excluded from git and leaves no .jaira
+// in a worktree: there the logbook stays on Root, where it outlives the
+// worktree. So does a board git ignores although a worktree still carries its
+// .jaira - one made private with 'share --undo' and not yet removed from the
+// index: a file written there never reaches the branch, and 'git worktree
+// remove' deletes it.
+func (s *Store) branchRoot() string {
+	if s.branch == nil {
+		return s.Root
+	}
+	return s.branch()
+}
+
+func (s *Store) findBranchRoot() string {
+	if fi, err := os.Stat(filepath.Join(s.tree, DirName)); err != nil || !fi.IsDir() {
+		return s.Root
+	}
+	// check-ignore exits 1 when nothing ignores the path; 0 (ignored) and
+	// every failure keep the file on Root, which outlives the worktree.
+	// --no-index: a board still in the index is otherwise never reported,
+	// although every new file written into it is ignored.
+	err := exec.Command("git", "-C", s.tree, "check-ignore", "-q", "--no-index", DirName+"/"+LogbookSubdir+"/").Run()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return s.tree
+	}
+	return s.Root
+}
 
 // MilestonesDir is where the board's milestone files live.
 func (s *Store) MilestonesDir() string { return filepath.Join(s.dir(), MilestonesSubdir) }
@@ -546,7 +639,7 @@ func (s *Store) LogbookMilestone(file, folder string) (string, error) {
 func (s *Store) logbookFolders() ([]string, error) {
 	var out []string
 	for _, sub := range []string{LogbookSubdir, legacyLogbookSubdir} {
-		root := filepath.Join(s.dir(), sub)
+		root := filepath.Join(s.branchRoot(), DirName, sub)
 		entries, err := os.ReadDir(root)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -591,7 +684,7 @@ func (s *Store) FiledMilestone(match func(base string) bool) (where, file string
 		if file == "" {
 			continue
 		}
-		if rel, err := filepath.Rel(s.Root, dir); err == nil {
+		if rel, err := filepath.Rel(s.branchRoot(), dir); err == nil {
 			return rel, file, true
 		}
 		return dir, file, true
@@ -803,6 +896,23 @@ func (s *Store) RestoreFrom(name string) (src, dst string, err error) {
 	return src, dst, nil
 }
 
+// RestoresMilestone reports whether RestoreFrom would bring name back as a
+// milestone: it lies in a logbook folder's milestones/ subfolder. The restore
+// command asks before the move, so a milestone it must refuse never leaves the
+// logbook.
+func (s *Store) RestoresMilestone(name string) bool {
+	folders, err := s.logbookFolders()
+	if err != nil {
+		return false
+	}
+	for _, folder := range folders {
+		if _, err := os.Stat(filepath.Join(folder, MilestonesSubdir, filepath.Base(name))); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 // unreject takes a rejection off a file about to go back on the board: a
 // ticket somebody restored is a ticket somebody wants after all, and a
 // rejection left on it would say the opposite. The link a duplicate rejection
@@ -895,14 +1005,14 @@ func (s *Store) RepoStateDir() string {
 	if !ok {
 		return home
 	}
-	common := commonGitDir(s.Root)
+	common := CommonGitDir(s.Root)
 	if common == "" {
 		return s.stateDir()
 	}
 	return filepath.Join(home, "repo", stateKey(common))
 }
 
-// commonGitDir is the .git directory every working tree of one clone shares, as
+// CommonGitDir is the .git directory every working tree of one clone shares, as
 // an absolute path, or "" when this is not a repository or git is missing.
 //
 // Asked of git rather than read off the disk: a worktree's .git is a file
@@ -912,7 +1022,7 @@ func (s *Store) RepoStateDir() string {
 //
 // Shelled out from this package rather than through core/gitrepo, which
 // already imports this one.
-func commonGitDir(root string) string {
+func CommonGitDir(root string) string {
 	if _, err := exec.LookPath("git"); err != nil {
 		return ""
 	}
@@ -1765,6 +1875,24 @@ func renameOver(tmp, path string) error {
 		err = os.Rename(tmp, path)
 	}
 	return err
+}
+
+// ReadAtomic is the read half of WriteAtomic. On Windows an open of a file
+// that a rename is replacing at that moment fails - a sharing violation or
+// Access is denied - although the old or the new file is a millisecond away.
+// It is tried again there with renameOver's backoff, for any error but a
+// missing file; everywhere else, and for a missing file, the first answer
+// stands.
+func ReadAtomic(path string) ([]byte, error) {
+	b, err := os.ReadFile(path)
+	if runtime.GOOS != "windows" {
+		return b, err
+	}
+	for wait := 5 * time.Millisecond; err != nil && !errors.Is(err, os.ErrNotExist) && wait <= 640*time.Millisecond; wait *= 2 {
+		time.Sleep(wait)
+		b, err = os.ReadFile(path)
+	}
+	return b, err
 }
 
 // Save writes a ticket that the caller already mutated, without taking a lock.

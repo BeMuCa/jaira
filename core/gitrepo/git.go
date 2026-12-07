@@ -141,6 +141,12 @@ func (r *Repo) Diff(shas []string) (string, []string) {
 		if strings.TrimSpace(sha) == "" {
 			continue
 		}
+		if name, _, ok := ForeignCommit(sha); ok {
+			// Recorded from a second repository: real, only not in this one.
+			b.WriteString(fmt.Sprintf("commit %s\n  (in repository %s, not this one)\n\n", sha, name))
+			unavailable = append(unavailable, sha)
+			continue
+		}
 		if !IsSHA(sha) {
 			b.WriteString(fmt.Sprintf("commit %s\n  (not a commit id)\n\n", sha))
 			unavailable = append(unavailable, sha)
@@ -257,7 +263,7 @@ func (r *Repo) runTolerating(code int, args ...string) (string, error) {
 // in full.
 //
 // A lane judges what is in front of it, and on a conversational ticket — where
-// the worker hands back a commit line instead of committing — that is the
+// the lane's work stays uncommitted until the lane ends — that is the
 // worktree and not the commits. The rule "a lane that changed no code commits
 // nothing" leaves work lying there on an autonomous board too, so this is not
 // a conversational-mode special case. Telling the reviewer to go and look for
@@ -330,9 +336,8 @@ const (
 	// this checkout does not descend from the hunt's commit.
 	HuntStale
 	// HuntUnknown: no commit since, but a file it read is changed and not
-	// committed. Whether the hunt saw that change git cannot tell — in
-	// conversational mode the worker commits after the lanes, and the hunt
-	// read the change as it was — so this is neither covered nor stale.
+	// committed. Whether the hunt saw that change git cannot tell — the hunt
+	// may have read the change before it was committed — so this is neither covered nor stale.
 	HuntUnknown
 )
 

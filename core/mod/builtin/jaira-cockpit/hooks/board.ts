@@ -25,15 +25,26 @@ export type Waiting = {
   // tick ('seen by a person: ...') and every other one; undefined where jaira
   // listed no items.
   dodOpen?: { person: number; other: number }
-  // Where Accept moves it: the ticket's next lane, when that lane is the
-  // board's terminal one (signoff -> done); null where the next lane is
-  // still work to do (human -> review), so a press never skips a review.
+  // Where Accept moves it: the ticket's next lane, terminal (signoff ->
+  // done) or not (script-approval -> build, human -> review: M5JSE9) - one
+  // step, so a press never skips a lane; null where jaira named none.
   acceptTo: string | null
+  // The approval lanes Accept passes through on its way to acceptTo, in
+  // order (6E52FW): where the next lane is one a person alone lets out of
+  // too (draft-approval -> voice-approval -> voice), one press approves them
+  // all, a move each, so every one gets its own approved entry and no gate
+  // is skipped. Empty where the next lane is no such lane.
+  acceptVia: string[]
+  // Whether acceptTo is the board's terminal lane: only there does Accept
+  // end the work - a pull request, the signoff hold - and does a question
+  // stop being what the ticket waits for.
+  acceptEnds: boolean
+  // Where Give back moves it: the lane that does the work before the
+  // person's lane it sits in (backLaneOf) - in-progress on the shipped
+  // board, build before draft-approval on a video board (PGXJG0).
+  backTo: string
   // Whose it is; '' for nobody's.
   assignee: string
-  // Whether the band offers Explain: the verdict names a reservation, or
-  // the review's gaps hold a blocker: line.
-  explainable: boolean
   // The review's findings, one per line: its blocker lines, and every other
   // one. The band counts them; the Verdict pane lists them whole.
   blockers: string[]
@@ -53,6 +64,12 @@ export type Counts = { worker: number; review: number; person: number }
 
 export type Lane = {
   id: string; agentic: boolean; terminal?: boolean; context: string; human_exit?: boolean; requires_question?: boolean
+  // The lane a person must have approved the ticket out of before it enters
+  // this one; '' or absent for none (6E52FW).
+  requires_approval?: string
+  // Where a loop lane sends work back (critique, optimize, testing); null
+  // for any other lane, absent from a jaira before PGXJG0.
+  rejects_to?: string[] | null
   verdicts?: { accept?: string[]; send_back?: string[] }
 }
 export type VerdictWay = 'accept' | 'sendBack' | 'other'
@@ -97,6 +114,27 @@ export function isPersons(lane: Lane): boolean {
   return lane.human_exit === true || lane.requires_question === true
 }
 
+// Where Give back sends a ticket out of the person's lane `from`: walking
+// back along the board, the first lane an agent works that is neither fresh
+// (the review judges, it does not do the work) nor a person's - and where
+// that is a loop lane, the first lane it sends work back to that an agent
+// works on this board (a rejects_to naming a missing or a person's lane is
+// passed by; none left: the loop lane itself). The shipped board:
+// signoff <- review (fresh) <- human <- testing -> in-progress. A video
+// board: draft-approval <- build. A jaira that lists no rejects_to cannot
+// tell a loop lane from the work's: there, and where the walk finds
+// nothing, in-progress as before.
+export function backLaneOf(lanes: readonly Lane[], from: string): string {
+  if (!lanes.some(l => l.rejects_to !== undefined)) return 'in-progress'
+  const works = (l: Lane | undefined) => l !== undefined && l.agentic && l.context !== 'fresh' && !isPersons(l)
+  for (let i = lanes.findIndex(l => l.id === from) - 1; i >= 0; i--) {
+    const l = lanes[i]!
+    if (!works(l)) continue
+    return (l.rejects_to ?? []).find(to => works(lanes.find(x => x.id === to))) ?? l.id
+  }
+  return 'in-progress'
+}
+
 // The boards `jaira boards --json` names besides today's, whose tickets the
 // band reads with --board. Today's board is read without it, so a jaira
 // that knows no boards still shows that one.
@@ -111,6 +149,9 @@ export type Agent = { description: string; name?: string; status: string }
 export const PERSONS_TABS = new Set(['explain', 'discuss'])
 // A subagent at work: running a turn, about to, or held on its own work.
 export const WORKING = new Set(['pending', 'running', 'waiting'])
+// A Herdr tab whose agent is in its turn: at work, or held at an approval
+// dialog (`blocked`) that ends only when a person answers it.
+export const IN_TURN = new Set(['working', 'blocked'])
 
 // The tickets waiting in a lane a person owns: those of the person this
 // session is (`me`, their name and aliases from `jaira whoami`) or of nobody,
@@ -132,6 +173,7 @@ export function snapshotOf(
   const lanes = parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []
   const tickets = parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []
   const byId = new Map(lanes.map(l => [l.id, l]))
+  const approvals = new Set(lanes.map(l => l.requires_approval ?? '').filter(a => a !== ''))
   const words = lanes.flatMap(l => (l.verdicts === undefined ? [] : [l.verdicts]))
   const waiting: Waiting[] = []
   const theirs: Waiting[] = []
@@ -142,7 +184,17 @@ export function snapshotOf(
     const assignee = (t.assignee ?? '').trim()
     const isMine = me === undefined || assignee === '' || mine.has(assignee.toLowerCase())
     if (isMine) counts.person++
-    const next = t.next_lane === undefined ? undefined : byId.get(t.next_lane)
+    // Through every approval lane in a row, to the first lane after them.
+    // An approval lane is one a lane's requires-approval names: a person's
+    // hold no gate reads - signoff - is never passed on the way.
+    const via: string[] = []
+    let next = t.next_lane === undefined ? undefined : byId.get(t.next_lane)
+    while (next !== undefined && next.human_exit === true && next.terminal !== true && approvals.has(next.id) && !via.includes(next.id)) {
+      const after = lanes[lanes.indexOf(next) + 1]
+      if (after === undefined) break
+      via.push(next.id)
+      next = after
+    }
     const into = isMine ? waiting : theirs
     const verdict = oneLine(t.review?.verdict)
     into.push({
@@ -155,9 +207,11 @@ export function snapshotOf(
       question: oneLine(t.question),
       ...(typeof t.dod_complete === 'boolean' ? { dodComplete: t.dod_complete } : {}),
       ...(t.dod_items !== undefined && t.dod_items.length > 0 ? { dodOpen: dodOpenOf(t.dod_items) } : {}),
-      acceptTo: next?.terminal === true ? next.id : null,
+      acceptTo: next?.id ?? null,
+      acceptVia: via,
+      acceptEnds: next?.terminal === true,
+      backTo: backLaneOf(lanes, t.status),
       assignee,
-      explainable: explainable(verdict, reviewGaps(t)),
       // Before a review there are no review notes; after a later round's
       // optimize lane rewrote review-gaps they are in the copy jaira kept.
       blockers: verdict === '' ? [] : blockersOf(reviewGaps(t)),
@@ -170,10 +224,10 @@ export function snapshotOf(
   const ids = tickets.map(t => t.handle)
   const fresh = lanes.filter(l => l.agentic && l.context === 'fresh').map(l => l.id)
   // A worker's tab stays open after its turn, for Give back: only one whose
-  // agent is working counts.
+  // agent is in its turn counts — working, or held at an approval dialog.
   for (const { label, agent_status } of tabs) {
     const [id = '', lane = ''] = label.split('/')
-    if (agent_status !== 'working' || !ids.includes(id) || lane === '' || PERSONS_TABS.has(lane)) continue
+    if (!IN_TURN.has(agent_status ?? '') || !ids.includes(id) || lane === '' || PERSONS_TABS.has(lane)) continue
     if (fresh.includes(lane)) counts.review++
     else counts.worker++
   }
@@ -230,16 +284,48 @@ function wayOf(verdict: string, words: NonNullable<Lane['verdicts']>[]): Verdict
   return 'other'
 }
 
-export type Item = { done?: boolean; state?: string; text?: string }
+export type Item = { n?: number; done?: boolean; state?: string; text?: string }
 
 // The items still open: neither done nor superseded.
+const isOpen = (i: Item) => i.state !== 'superseded' && i.done !== true
 export function openOf(items: readonly Item[] | undefined): number {
-  return (items ?? []).filter(i => i.state !== 'superseded' && i.done !== true).length
+  return (items ?? []).filter(isOpen).length
 }
 
 // The open definition-of-done items: those a person ticks at acceptance
 // ('seen by a person: ...') and the rest.
 const BY_A_PERSON = /^\s*seen by a person\s*:/i
+// The open 'seen by a person' items themselves, by number and text, off
+// `jaira show --json`: the Acceptance pane lists them for the person to tick
+// (DKMG91). An item without a number cannot be ticked and is left out.
+export type SeenItem = { n: number; text: string; checked: boolean }
+export function seenItemsOf(showJson: string): SeenItem[] {
+  const items = parse<{ dod_items?: Item[] }>(withoutWarnings(showJson))?.dod_items ?? []
+  return items
+    .filter(i => typeof i.n === 'number' && isOpen(i) && BY_A_PERSON.test(i.text ?? ''))
+    .map(i => ({ n: i.n!, text: oneLine(i.text), checked: false }))
+}
+
+// Which of the items the person ticked in the pane Accept still ticks, read
+// against the ticket as it is now: the pane's list was read when it opened,
+// and jaira dod --done overwrites whatever an item holds. One ticked
+// meanwhile keeps its own proof; one superseded, reworded or gone is changed,
+// and Accept ticks nothing then - the person saw another text.
+export function seenToTick(ticked: readonly SeenItem[], showJson: string): { tick: number[]; changed: string[] } {
+  const now = new Map((parse<{ dod_items?: Item[] }>(withoutWarnings(showJson))?.dod_items ?? []).map(i => [i.n, i]))
+  const tick: number[] = []
+  const changed: string[] = []
+  for (const x of ticked) {
+    const i = now.get(x.n)
+    if (i === undefined || i.state === 'superseded' || oneLine(i.text) !== x.text) changed.push(x.text)
+    else if (i.done !== true) tick.push(x.n)
+  }
+  return { tick, changed }
+}
+
+// What Accept writes as the proof of a 'seen by a person' item it ticks.
+export const seenProof = (who: string | undefined) => `seen by ${who?.trim() || 'a person'} in the cockpit`
+
 function dodOpenOf(items: readonly Item[]): { person: number; other: number } {
   const person = openOf(items.filter(i => BY_A_PERSON.test(i.text ?? '')))
   return { person, other: openOf(items) - person }
@@ -257,14 +343,20 @@ export type LightReason =
   | { kind: 'notes'; n: number } | { kind: 'byAPerson'; n: number } | { kind: 'dodIncomplete' } | { kind: 'question' } | { kind: 'huntUnknown' }
 export type Light = { color: 'green' | 'yellow' | 'red'; reasons: LightReason[] }
 
-export function lightOf(w: Waiting, hunt: HuntState | undefined): Light {
+// classes: the notes' marks as the Acceptance pane shows them, where it
+// knows them. Then the light follows the marks (Alex 22.11.2026): a 🔴 makes
+// it red, a 🟡 yellow; a known limit ⚪ or a note for another ticket 🔵 colours
+// nothing. Without them the review's prefixes count, as on the band's row.
+export function lightOf(w: Waiting, hunt: HuntState | undefined, classes?: readonly NoteClass[]): Light {
+  const blockers = classes === undefined ? w.blockers.length : classes.filter(c => c === 'blocker').length
+  const notes = classes === undefined ? w.notes.filter(n => (classOf(n) ?? 'edge') === 'edge').length : classes.filter(c => c === 'edge').length
   const red: LightReason[] = []
   const yellow: LightReason[] = []
   // The lane's own words where it declares them; a jaira that does not say
   // them leaves only the verdict's wording to go by.
   const refused = w.verdictWay !== undefined ? w.verdictWay === 'sendBack' : w.verdict !== '' && REFUSAL.test(w.verdict)
   if (refused) red.push({ kind: 'refused' })
-  if (w.blockers.length > 0) red.push({ kind: 'blockers', n: w.blockers.length })
+  if (blockers > 0) red.push({ kind: 'blockers', n: blockers })
   // A hunt that ran and no longer covers HEAD is red; none finished at all
   // (at '') is a look: a ticket that changed no code has none, and one that
   // did reaches a person's lane without one only past the gate, by --force.
@@ -278,7 +370,7 @@ export function lightOf(w: Waiting, hunt: HuntState | undefined): Light {
   else if (!refused && hasReservation(w.verdict)) yellow.push({ kind: 'reservation' })
   if (w.reviewedIn !== undefined) yellow.push({ kind: 'oldReview', round: w.reviewedIn })
   if (!w.findingsKnown) yellow.push({ kind: 'notesUnknown' })
-  if (w.notes.length > 0) yellow.push({ kind: 'notes', n: w.notes.length })
+  if (notes > 0) yellow.push({ kind: 'notes', n: notes })
   if (w.dodOpen !== undefined && w.dodOpen.person > 0) yellow.push({ kind: 'byAPerson', n: w.dodOpen.person })
   if (w.dodOpen === undefined && w.dodComplete === false) yellow.push({ kind: 'dodIncomplete' })
   if (w.question !== '') yellow.push({ kind: 'question' })
@@ -289,7 +381,7 @@ export function lightOf(w: Waiting, hunt: HuntState | undefined): Light {
   // A ticket waiting on a question in a lane that does not end the work
   // (human: Accept would not move it to done) is there for the answer, not
   // for acceptance: the question decides, yellow, whatever else is open.
-  if (w.question !== '' && w.acceptTo === null) {
+  if (waitsForAnswer(w)) {
     return { color: 'yellow', reasons: [{ kind: 'question' }, ...red, ...yellow.filter(r => r.kind !== 'question')] }
   }
   const color = red.length > 0 ? 'red' : yellow.length > 0 ? 'yellow' : 'green'
@@ -338,17 +430,6 @@ function sameRound(t: Ticket): boolean {
   return !t.review_round || t.review_round === (t.round ?? 1)
 }
 
-// Whether the band offers Explain: for a blocker the review wrote into its
-// gaps, or a verdict that names a reservation or refuses the work. Notes
-// alone — a review always has a few — are listed, not explained: an Explain
-// on every ticket read as "this must be changed". A verdict of an earlier
-// round keeps its Explain, under a line saying the ticket changed since: a
-// ticket the teamlead moved on past a refusing review must not reach the
-// person silent.
-function explainable(verdict: string, gaps: string | undefined): boolean {
-  return hasReservation(verdict) || (verdict !== '' && blockersOf(gaps).length > 0)
-}
-
 // A jaira older than the board it reads says so on a line of its own before
 // anything else it prints; that line is no part of an answer or an error.
 const OLDER_BUILD = /^jaira: this board was set up by an older version.*$\n?/gm
@@ -362,7 +443,7 @@ export function withoutWarnings(text: string): string {
 // refusal, or undefined when the human exit (needs_human) is the only one.
 // That one Accept stands for; every other gate holds, as for a move made by
 // hand in the board. An error that lists no refusals is a refusal of its own.
-export function otherRefusal(errorJson: string): string | undefined {
+export function otherRefusal(errorJson: string, also: readonly string[] = []): string | undefined {
   type Refused = { error?: { message?: string; violations?: { code?: string; message?: string }[] } }
   const text = withoutWarnings(errorJson)
   let error: Refused['error']
@@ -372,7 +453,7 @@ export function otherRefusal(errorJson: string): string | undefined {
     return text || 'jaira refused the move'
   }
   if (error?.violations === undefined) return error?.message || 'jaira refused the move'
-  const others = error.violations.filter(v => v.code !== 'needs_human')
+  const others = error.violations.filter(v => v.code !== 'needs_human' && !also.includes(v.code ?? ''))
   return others.length === 0 ? undefined : others.map(v => v.message ?? v.code).join('\n')
 }
 
@@ -381,7 +462,7 @@ export function otherRefusal(errorJson: string): string | undefined {
 // Discuss chat's `decision:` note, up to the next note or section, and when
 // it was written (jaira stamps notes to the minute, in UTC). undefined when
 // there is none yet.
-export function noteOf(showJson: string, kind: 'explain' | 'decision'): { text: string; at: number; line: number } | undefined {
+export function noteOf(showJson: string, kind: 'explain' | 'decision' | 'parent session'): { text: string; at: number; line: number } | undefined {
   const lead = new RegExp(`^- \\*\\*(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d) · [^*]*\\*\\* — ${kind}:\\s*`)
   const body = parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? ''
   const lines = body.split('\n')
@@ -399,10 +480,18 @@ export function noteOf(showJson: string, kind: 'explain' | 'decision'): { text: 
 // notes, never off a session, so a restart cannot offer an answered choice
 // again. Answered means a decision: note written after the explain: note —
 // by its place in the notes, since both are stamped to the minute. A newer
-// explanation, a new round's finding, is open again.
+// explanation, a new round's finding, is open again. An explanation a give-
+// back came after explains a review of a round that is over: it is no
+// explanation any more, until a new one is written (Alex 22.11.2026). jaira
+// stamps no round change, so the give-back is read off the note every Give
+// back of the cockpit writes; a ticket moved back by hand without one keeps
+// its explanation.
+const GIVEN_BACK = /^- \*\*\d{4}-\d\d-\d\d \d\d:\d\d · [^*]*\*\* — Given back from /
 export function explanationNotes(showJson: string): { text: string; decided?: string } | undefined {
   const explain = noteOf(showJson, 'explain')
   if (explain === undefined) return undefined
+  const lines = (parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? '').split('\n')
+  if (lines.some((l, i) => i > explain.line && GIVEN_BACK.test(l))) return undefined
   const decision = noteOf(showJson, 'decision')
   return decision !== undefined && decision.line > explain.line ? { text: explain.text, decided: decision.text } : { text: explain.text }
 }
@@ -422,6 +511,11 @@ export function explanationNotes(showJson: string): { text: string; decided?: st
 // ticket]` — and the recommendation as a part of its own, so the pane can
 // colour each. A line in neither shape stays a text part: an older note reads
 // as it always did.
+// Whether an answer reached the worker that carries a ticket (register.tsx
+// toWorker): typed into its tab, held by a worker that runs but could not
+// be typed into, or no worker runs.
+export type Reached = { to: string } | { held: string } | { none: string }
+
 export type Action = 'giveBack' | 'accept'
 export type Option = { key: string; text: string; action?: Action }
 export type NoteClass = 'blocker' | 'edge' | 'limit' | 'elsewhere'
@@ -475,6 +569,31 @@ function partOf(l: string): Part {
   return { kind: 'text', text: l }
 }
 
+// An open question on a ticket, as an explanation the pane offers as a
+// choice (6E52FW): its numbered options, each a row to pick, or Yes and No
+// where it names none. The question field is one line, so the options are
+// read inline - "Ship it? 1) as is 2) after the fix" - and only a run that
+// counts 1), 2), ... from one with two or more is a choice: a lone "1)" in
+// the prose, or numbers out of order, leave the question whole.
+const INLINE_OPTION = /(?:^|\s)\(?([1-9])\)\s+/g
+export function questionChoices(question: string, yes: string, no: string): string {
+  const q = oneLine(question)
+  const marks = [...q.matchAll(INLINE_OPTION)]
+  const run: RegExpMatchArray[] = []
+  for (const m of marks) {
+    if (m[1] === String(run.length + 1)) run.push(m)
+    else if (m[1] === '1' && run.length < 2) run.splice(0, run.length, m)
+  }
+  if (run.length < 2) return `${q}\n1) ${yes}\n2) ${no}`
+  const lead = q.slice(0, run[0]!.index).trim()
+  const options = run.map((m, i) => {
+    const start = m.index! + m[0].length
+    const end = i + 1 < run.length ? run[i + 1]!.index! : q.length
+    return `${i + 1}) ${q.slice(start, end).trim()}`
+  })
+  return [...(lead === '' ? [] : [lead]), ...options].join('\n')
+}
+
 export function explanationOf(text: string): Explanation {
   const lines = text.split('\n').map(l => l.trim()).filter(l => l !== '')
   const parts: Part[] = lines.map(partOf)
@@ -523,6 +642,12 @@ export function diskOf(showJson: string): { state: 'ref-only' | 'behind' | 'curr
   return { state, path: t?.path ?? '' }
 }
 
+// A ticket's title out of `jaira show --json`; undefined where it says none.
+export function titleOf(showJson: string): string | undefined {
+  const title = parse<{ title?: unknown }>(withoutWarnings(showJson))?.title
+  return typeof title === 'string' && title.trim() !== '' ? title.trim() : undefined
+}
+
 function ticketsTree(trees: Worktree[], id: string): Worktree | undefined {
   const parts = (w: Worktree) => (w.branch === '' ? 2.5 : w.branch.split('/').length)
   return trees.filter(w => isTicketsTree(w, id)).sort((a, b) => parts(a) - parts(b))[0]
@@ -561,6 +686,59 @@ export function branchesFor(porcelain: string, id: string): { ticket?: string; b
 // put it: beside the repository, never inside it.
 export function worktreeOfBranch(porcelain: string, branch: string): string | undefined {
   return worktreesOf(porcelain).find(w => w.branch === branch)?.path
+}
+
+// Which branch a ticket's work rides on, in this order and nothing more:
+// the branch its own worktree stands on, else a branch named <prefix>/<slug>
+// (its worktree removed), else the one branch that holds the newest commit
+// that is the ticket's own. Several holding that commit, none of them the
+// ticket's by worktree or name, is never guessed at: ambiguous names them and
+// the person picks (Alex, QTQW15). Three rounds of rules that guessed —
+// git's order, the distance to a tip, which tip lies under which — each
+// started a worker in another ticket's worktree in a case the next round
+// found. undefined: no branch of the ticket's at all, and spawn.sh makes
+// <prefix>/<slug>. base is the default branch, never a carrier; holders is
+// `git branch --contains <that commit>`, slugBranches `git branch --list
+// '*/<slug>'`, both as --format=%(refname:short) lists them.
+export type Carrier = { branch: string; by: 'commit' | 'worktree' | 'name' } | { ambiguous: string[] }
+
+export function carrierFor(input: { own?: string; base: string; holders?: string; slugBranches?: string }): Carrier | undefined {
+  const { own, base, holders, slugBranches } = input
+  if (own !== undefined && own !== base) return { branch: own, by: 'worktree' }
+  // Two named after it — feat/<slug> and fix/<slug> — are as much a guess as
+  // two holders: neither is picked.
+  const named = slugBranches === undefined ? [] : holdersOf(slugBranches, base)
+  if (named.length === 1) return { branch: named[0]!, by: 'name' }
+  if (named.length > 1) return { ambiguous: named }
+  const branches = holders === undefined ? [] : holdersOf(holders, base)
+  if (branches.length === 1) return { branch: branches[0]!, by: 'commit' }
+  return branches.length > 1 ? { ambiguous: branches } : undefined
+}
+
+// Where Accept moves a ticket (VHGWQF): its own worktree, else the worktree
+// of the branch its commits ride on, as carrierFor settles it. A follow-up
+// worked on the branch of the ticket it followed has its commits there and
+// nowhere the main checkout reaches, and a move into done from the main
+// checkout is refused for want of them. Several branches that could each be
+// the carrier: no tree, they are named, and nothing moves (QTQW15). A carrier
+// with no worktree, or no carrier: no tree either, and the move runs in the
+// main checkout as before, whose refusal then names the branch.
+export function acceptTreeFor(porcelain: string, id: string, carrier: Carrier | undefined): { dir?: string } | { ambiguous: string[] } {
+  const own = ownTreeFor(porcelain, id)
+  if (own !== undefined) return { dir: own }
+  if (carrier === undefined) return {}
+  if ('ambiguous' in carrier) return { ambiguous: carrier.ambiguous }
+  const dir = worktreeOfBranch(porcelain, carrier.branch)
+  return dir === undefined ? {} : { dir }
+}
+
+// The branches a `git branch --format=%(refname:short)` listing names, in
+// its order, without the default branch, a detached HEAD — listed as "(HEAD
+// detached at <sha>)", which is no branch — or a branch that only wraps
+// another one listed, Herdr's review/<branch>.
+function holdersOf(holders: string, base: string): string[] {
+  const listed = holders.split('\n').map(l => l.trim()).filter(b => b && b !== base && !b.startsWith('('))
+  return listed.filter(b => !listed.some(o => b.endsWith(`/${o}`)))
 }
 
 export function newWorktreeFor(repo: string, branch: string): string {
@@ -604,14 +782,16 @@ export function ticketsNamed(subjects: string): string[] {
   return out
 }
 
-// The newest commit whose subject names a ticket, off `git log --format=%H
-// %s`, read as ticketsNamed reads a subject: the handle alone or among
-// others in the scope. The body is never read — a merge commit quotes the
-// subjects it brought in there, and would name every ticket it merged.
+// The newest commit that is the ticket's own, off `git log --format=%H %s`:
+// its subject's scope is the handle and nothing else, `fix(A3K9QP): ...`.
+// A scope that lists it beside others — `chore(0GMYQB,A3K9QP)`, a follow-up's
+// commit on the follow-up's branch — is not its own and never counts, nor
+// does the handle in the text (Alex, QTQW15). The body is never read — a
+// merge commit quotes the subjects it brought in there.
 export function commitNaming(log: string, id: string): string | undefined {
   for (const line of log.split('\n')) {
     const cut = line.indexOf(' ')
-    if (cut > 0 && ticketsNamed(line.slice(cut + 1)).includes(id)) return line.slice(0, cut)
+    if (cut > 0 && /^[a-z]+\(([^)]*)\)!?:/.exec(line.slice(cut + 1).trim())?.[1]?.trim() === id) return line.slice(0, cut)
   }
   return undefined
 }
@@ -629,21 +809,6 @@ export function pendingOf(listJson: string, named: readonly string[], arrived: s
   })
 }
 
-// A ticket's branch without a worktree of its own, off a branch listing
-// (`--format=%(refname:short)`): the first that is not the base. Read from
-// `git branch --list '*/<slug>'` — spawn.sh names it <prefix>/<slug>, and a
-// worktree removed after done leaves it behind — and from `git branch
-// --contains <a commit naming it>`, where it was worked on another ticket's
-// branch. A branch that only wraps another listed one — Herdr's
-// review/<branch> — is passed by: it lists before task/<slug> and
-// work/<slug>. Depth alone decides nothing; in the --contains listing a wip
-// or a detached HEAD has fewer parts than the branch the work rode on. A
-// detached HEAD lists as "(HEAD detached at <sha>)", which is no branch.
-export function carrierBranch(listing: string, base: string): string | undefined {
-  const branches = listing.split('\n').map(l => l.trim()).filter(b => b && b !== base && !b.startsWith('('))
-  return branches.find(b => !branches.some(o => b.endsWith(`/${o}`)))
-}
-
 // The forge jaira-role-pr would open a pull request on: `git config
 // jaira.forge` where it is set, else the host of origin. undefined where
 // neither settles it.
@@ -652,6 +817,51 @@ export type Forge = 'github' | 'gitlab'
 export function forgeOf(forge: string, originUrl: string): Forge | undefined {
   const on = forge.trim() || (/github\.com/i.test(originUrl) ? 'github' : /gitlab/i.test(originUrl) ? 'gitlab' : '')
   return on === 'github' || on === 'gitlab' ? on : undefined
+}
+
+// A git remote URL taken apart, as core/pr's parseRemote does: the host,
+// without user or port, and the repository's path there without .git — for
+// https://, ssh://, git+ssh://, git:// and the scp form [user@]host:path,
+// whatever the user before the @ is called. A GitHub Enterprise remote often
+// reads alice@ghe.example.com:team/app.git, which gh cannot resolve as it
+// stands (XSGWPX). undefined where it names no host or no owner/repo.
+export function parseRemote(raw: string): { host: string; repo: string } | undefined {
+  const s = raw.trim()
+  let host: string
+  let path: string
+  const scheme = s.indexOf('://')
+  if (scheme > 0) {
+    const rest = s.slice(scheme + 3)
+    const slash = rest.indexOf('/')
+    if (slash < 0) return undefined
+    host = rest.slice(0, slash).replace(/^.*@/, '')
+    if (!host.endsWith(']')) host = host.replace(/:[^:]*$/, '')
+    path = rest.slice(slash + 1)
+  } else {
+    const colon = s.indexOf(':')
+    if (colon <= 0 || /[/\\]/.test(s.slice(0, colon))) return undefined
+    host = s.slice(0, colon).replace(/^.*@/, '')
+    // A drive letter, C:/repos/app, is no host.
+    if (host.length === 1) return undefined
+    path = s.slice(colon + 1)
+  }
+  path = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '')
+  return host && path.includes('/') ? { host: host.toLowerCase(), repo: path } : undefined
+}
+
+// How gh is told the repository of origin: on a host other than github.com
+// as host/owner/repo — gh's own [HOST/]OWNER/REPO, which `gh repo view` and
+// --repo both take — with that host, which the answers' owner/repo then
+// carry again. github.com — every *.github.com, ssh.github.com among them —
+// and a URL that cannot be taken apart, go as they are: gh reads those itself.
+export function ghRepoOf(originUrl: string): { repo: string; host?: string } {
+  const r = parseRemote(originUrl)
+  return r === undefined || r.host === 'github.com' || r.host.endsWith('.github.com') ? { repo: originUrl } : { repo: `${r.host}/${r.repo}`, host: r.host }
+}
+
+// owner/repo as gh is to be told it on host.
+export function onHost(repo: string, host: string | undefined): string {
+  return host ? `${host}/${repo}` : repo
 }
 
 // Where a pull request of this branch would be, as jaira-role-pr settles it:
@@ -780,7 +990,24 @@ export type Decided = { choice: Choice; follow?: string }
 // A finding as the review lane writes it: 'blocker:' or 'note:', bare or in
 // markdown emphasis; 'note: pre-existing:' is a fault this change did not make.
 const PREFIXED = /^[*_`]*\s*(blocker|note)\s*[*_`]*\s*:/i
-const PRE_EXISTING = /^[*_`]*\s*note\s*[*_`]*\s*:\s*[*_`]*\s*pre-?existing\b/i
+// The class a note states itself, right after 'note:' (GY8T52): edge, limit
+// or elsewhere - the four words, with 'blocker:', that the review lane, the
+// signoff role and the teamlead share. It outranks the Explain note.
+const NOTE_CLASS = /^[*_`]*\s*note\s*[*_`]*\s*:[\s*_`]*(edge|limit|elsewhere)[\s*_`]*(?::|$)/i
+// The two older marks: 'pre-existing' is elsewhere, 'fix-now' a small edge.
+// An Explain note that classes every finding still overrides them, as it did
+// before the four words.
+const OLD_MARK = /^[*_`]*\s*note\s*[*_`]*\s*:[\s*_`]*(pre-?existing|fix-?now)\b/i
+const WORD_CLASS: Record<string, NoteClass> = { edge: 'edge', limit: 'limit', elsewhere: 'elsewhere', preexisting: 'elsewhere', fixnow: 'edge' }
+
+// The class a finding carries in its own words: 'blocker:', a class word
+// after 'note:', or an older mark. Undefined for a note without any - an
+// older review's - which the caller classes as before.
+export function classOf(text: string): NoteClass | undefined {
+  if (BLOCKER.test(text)) return 'blocker'
+  const m = NOTE_CLASS.exec(text) ?? OLD_MARK.exec(text)
+  return m ? WORD_CLASS[m[1]!.toLowerCase().replace('-', '')] : undefined
+}
 
 // What each class starts as: a blocker fixed now, every other note accepted
 // (Alex 21.11.2026). A follow-up ticket is created only for a row the person
@@ -791,11 +1018,15 @@ const PRESELECTED: Record<NoteClass, Choice> = { blocker: 'now', edge: 'accept',
 // as. A line without 'blocker:' or 'note:' continues the finding above it —
 // a note wrapped over two lines — but only where the gaps use the prefixes
 // at all; an older review's gaps, without them, are a finding per line.
-// The class comes from the prefix, unless the Explain note classes exactly
-// as many notes as there are findings: then its classes count, in order,
-// which is where a known limit comes from. A 'blocker:' line stays a blocker
-// whatever the Explain note says at its position: matching by position may
-// be off, and a blocker read as a known limit would be accepted unseen. A
+// The class is the one the finding states (classOf): 'blocker:', or 'note:'
+// followed by edge, limit or elsewhere, which the review lane writes since
+// GY8T52 - so the pane shows the class the teamlead and the signoff role
+// read. A finding without one, or with only the older 'pre-existing:' or
+// 'fix-now:' mark, takes the Explain note's class when that note classes
+// exactly as many notes as there are findings, in order; otherwise its mark's
+// class, else edge. A 'blocker:' line stays a blocker whatever the Explain
+// note says at its position: matching by position may be off, and a blocker
+// read as a known limit would be accepted unseen. A
 // note decided before, word for word, starts as it was decided. The acceptance rule: a finding classed
 // wrong is better than one lost or two merged — no line of the gaps but a
 // "none" ever drops out.
@@ -809,16 +1040,13 @@ export function gapItems(gaps: string | undefined, explainText?: string, decided
   }
   const explained = explainText === undefined ? [] : explanationOf(explainText).parts.flatMap(p => (p.kind === 'note' ? [p.cls] : []))
   return texts.map((text, i) => {
-    const cls: NoteClass = BLOCKER.test(text) ? 'blocker' : explained.length === texts.length ? explained[i]! : PRE_EXISTING.test(text) ? 'elsewhere' : 'edge'
+    const stated = classOf(text)
+    const firm = BLOCKER.test(text) || NOTE_CLASS.test(text)
+    const cls: NoteClass = firm ? stated! : explained.length === texts.length ? explained[i]! : stated ?? 'edge'
     const earlier = decided?.get(text)
     if (earlier === undefined) return { text, cls, choice: PRESELECTED[cls] }
     return { text, cls, choice: earlier.choice, earlier: earlier.choice, ...(earlier.follow !== undefined ? { follow: earlier.follow } : {}) }
   })
-}
-
-// One press on a row: fix now, then later, then accept, then fix now again.
-export function nextChoice(c: Choice): Choice {
-  return c === 'now' ? 'later' : c === 'later' ? 'accept' : 'now'
 }
 
 // The headings of the decision lines, in the words the ticket asked for.
@@ -890,11 +1118,13 @@ export function standOf(showJson: string): { status?: string; board: string } {
   return { ...(s?.status !== undefined ? { status: s.status } : {}), board: s?.board ?? '' }
 }
 
-// A follow-up's title: the finding without its 'note:' and its mark -
-// 'pre-existing:' or the review's 'fix-now:' - cut to fit a list row; the
+// A follow-up's title: the finding without its 'note:', its class word and
+// an older mark after it - 'pre-existing:' or the review's 'fix-now:' - once
+// each, so a finding whose own text opens with such a word keeps it; cut to
+// fit a list row; the
 // whole finding is its context.
 export function followTitle(text: string): string {
-  const bare = text.replace(PREFIXED, '').trim().replace(/^[*_`]*\s*(?:pre-?existing|fix-?now)\s*[*_`]*\s*:/i, '').trim() || text
+  const bare = text.replace(PREFIXED, '').trim().replace(/^(?:[\s*_`]*(?:edge|limit|elsewhere)[\s*_`]*:\s*)?(?:[\s*_`]*(?:pre-?existing|fix-?now)[\s*_`]*:\s*)?/i, '').trim() || text
   return bare.length <= 72 ? bare : `${bare.slice(0, 71).trimEnd()}…`
 }
 
@@ -985,17 +1215,23 @@ export function languageOf(settingsJson: string | undefined): string | undefined
   return lang === '' ? undefined : lang
 }
 
-// The cheap model's prompt: every note, numbered, back as a JSON array of as
-// many strings in the same order. The class prefix goes - the mark says it.
-export function rephrasePrompt(language: string, notes: readonly string[]): string {
+// The cheap model's prompt for the Acceptance pane's Translate: the head -
+// the ticket's title, goal, what was done and why, the reason the light
+// names - and every review note, in one call, back as one JSON array of as
+// many strings in the same order. A note's class prefix goes - the mark says
+// it.
+export function translatePrompt(language: string, head: readonly string[], notes: readonly string[]): string {
   return [
-    `Rewrite each review note below in ${language}, for a person who reads slowly and was not there.`,
-    'Each note: one or two short, plain sentences saying what is wrong or missing and what it means.',
-    'Drop a leading "blocker:", "note:" or "pre-existing:" - a mark in front of the note already says it.',
-    'Keep code identifiers, file paths, commands and ticket handles exactly as written. Add nothing the note does not say.',
-    `Answer with a JSON array of exactly ${notes.length} strings, in the same order, and nothing else.`,
+    `Translate each text below into ${language}, plainly, for a person who reads slowly and was not there.`,
+    `The first ${head.length} are the title of a ticket, its goal, what was done and why, and the reason a traffic light shows; a title stays short.`,
+    ...(notes.length === 0 ? [] : [
+      `The last ${notes.length} are review notes: each one or two short, plain sentences saying what is wrong or missing and what it means.`,
+      'Drop a leading "blocker:", "note:", "edge:", "limit:", "elsewhere:", "pre-existing:" or "fix-now:" from a review note - a mark in front of it already says it.',
+    ]),
+    'Keep code identifiers, file paths, commands and ticket handles exactly as written. Add nothing a text does not say.',
+    `Answer with a JSON array of exactly ${head.length + notes.length} strings, in the same order, and nothing else.`,
     '',
-    JSON.stringify(notes),
+    JSON.stringify([...head, ...notes]),
   ].join('\n')
 }
 
@@ -1010,4 +1246,138 @@ export function rephrasedOf(answer: string, n: number): string[] | undefined {
   if (!Array.isArray(out) || out.length !== n) return undefined
   if (!out.every(x => typeof x === 'string' && oneLine(x) !== '')) return undefined
   return out.map(x => oneLine(x as string))
+}
+
+// ── the Acceptance pane ─────────────────────────────────────────────────
+
+// What Execute does with the person's choices: one rule over every
+// combination, so the pane's summary line and the press agree. A note marked
+// fix now gives the ticket back, follow-ups and all; words typed beside no
+// such note are what is missing, and give it back too. A blocker not marked
+// fix now is accepted only with a reason, which the field then asks for: its
+// words are that reason, not work to do. Nothing to fix accepts — through the
+// same gates as Accept, into the next lane whether or not it ends the work
+// (M5JSE9); where jaira named no next lane there is nothing to accept: words
+// typed give it back, nothing typed does nothing. A question still open in a
+// lane that does not end the work (human) is what the ticket waits
+// for - jaira keeps it on the ticket past the move - so it is answered
+// first, whether or not jaira names a lane after it (PYR4JK): words typed
+// are the answer, and go back to the worker with the question cleared;
+// nothing typed waits for them. An accept with 'seen by a person' items
+// still unticked in the pane (unseen) is no accept yet: it waits for them.
+export type Step = 'giveBack' | 'answer' | 'accept' | 'needWhy' | 'noNext' | 'needAnswer' | 'needSeen'
+export type Execution = { step: Step; fix: number; followUps: number; asksWhy: boolean }
+
+// Whether the ticket waits on a question in a lane that does not end the
+// work: the answer comes before any accept (lightOf, executionOf).
+export function waitsForAnswer(w: Pick<Waiting, 'question' | 'acceptEnds'>): boolean {
+  return w.question !== '' && !w.acceptEnds
+}
+
+export function executionOf(items: readonly GapItem[], typed: string, acceptTo: string | null, unseen = 0, waiting = false): Execution {
+  const fix = items.filter(i => i.choice === 'now').length
+  const followUps = items.filter(i => i.choice === 'later' && i.follow === undefined).length
+  // Only where the ticket can be accepted at all: elsewhere words typed are
+  // what is missing, never a reason to accept.
+  const asksWhy = acceptTo !== null && !waiting && fix === 0 && items.some(i => i.cls === 'blocker' && i.choice !== 'now')
+  const words = typed.trim() !== ''
+  const step: Step = fix > 0 ? 'giveBack' : waiting ? (words ? 'answer' : 'needAnswer') : words && !asksWhy ? 'giveBack' : acceptTo === null ? 'noNext' : asksWhy && !words ? 'needWhy' : unseen > 0 ? 'needSeen' : 'accept'
+  return { step, fix, followUps, asksWhy }
+}
+
+// The pane's head and history, read off one `jaira show --json`: what the
+// ticket is for, what was done and why, and how it got here. Commits, files,
+// the bug hunt, the pull request and the release note come from elsewhere
+// and are added by the caller.
+export type Story = {
+  title: string
+  goal: string
+  what: string
+  why: string
+  round: number
+  // How often in a row it came back, and from where; undefined: never.
+  back?: { count: number; from: string }
+  dod: { done: number; superseded: number; total: number }
+  verdict: string
+  // created_at in ms; undefined where jaira did not say.
+  created?: number
+}
+
+export function storyOf(showJson: string): Story | undefined {
+  type Shown = {
+    title?: string; goal?: string; outcome?: { what?: string; why?: string }; round?: number
+    back?: { count?: number; from?: string }; dod_items?: Item[]; review?: { verdict?: string }; created_at?: string
+  }
+  const s = parse<Shown>(withoutWarnings(showJson))
+  if (s === undefined || s === null || typeof s !== 'object') return undefined
+  const items = s.dod_items ?? []
+  const superseded = items.filter(i => i.state === 'superseded').length
+  const created = s.created_at === undefined ? NaN : Date.parse(s.created_at)
+  const count = s.back?.count ?? 0
+  return {
+    title: oneLine(s.title),
+    goal: oneLine(s.goal),
+    what: oneLine(s.outcome?.what),
+    why: oneLine(s.outcome?.why),
+    round: s.round ?? 1,
+    ...(count > 0 ? { back: { count, from: s.back?.from ?? '' } } : {}),
+    dod: { done: items.filter(i => i.state !== 'superseded' && i.done === true).length, superseded, total: items.length },
+    verdict: oneLine(s.review?.verdict),
+    ...(Number.isNaN(created) ? {} : { created }),
+  }
+}
+
+// The lines of a release note file that are changes ('- ...'), the mark of
+// one the reader must act on ('- ! ') kept; prose and comments read past.
+export function releaseLines(note: string): string[] {
+  return note.split(/\r?\n/).filter(l => l.startsWith('- ')).map(l => oneLine(l.slice(2))).filter(l => l !== '')
+}
+
+// The commits and the files they changed, from `git log --format=%h
+// --name-only` over the commits naming the ticket: a hash line opens each.
+export function commitsOf(log: string): { commits: number; files: number } {
+  const lines = log.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '')
+  const hashes = lines.filter(l => /^[0-9a-f]{7,40}$/.test(l))
+  return { commits: hashes.length, files: new Set(lines.filter(l => !hashes.includes(l))).size }
+}
+
+// Explain on one note: the cheap model says in one everyday sentence why it
+// matters for accepting the ticket, or why it does not - told what the
+// ticket is for, what was done, and the change to the files the note names,
+// so it can say what happens in the code rather than repeat the note.
+export type NoteContext = { title: string; goal: string; what: string; diff: string }
+export const DIFF_LINES = 200
+
+export function reasonPrompt(language: string | undefined, ctx: NoteContext, note: string): string {
+  return [
+    `A person decides whether to accept the ticket "${ctx.title}". A reviewer left the note below.`,
+    ...(ctx.goal !== '' ? [`The ticket's goal: ${ctx.goal}`] : []),
+    ...(ctx.what !== '' ? [`What was done: ${ctx.what}`] : []),
+    `In ${language ?? 'the language the note is written in'}, say in one short everyday sentence why this note matters for that decision, or why it does not - name concretely what the code does, as the change below shows.`,
+    'Keep code identifiers, file paths and ticket handles exactly as written. Answer with the sentence alone.',
+    '',
+    note,
+    ...(ctx.diff !== '' ? ['', `The change to the files the note names (at most ${DIFF_LINES} lines):`, ctx.diff] : []),
+  ].join('\n')
+}
+
+// The files a note names: words with a file extension, a ':line' after them
+// dropped - 'register.tsx:1214', 'core/release/notes/<ID>.md'. A placeholder
+// with '<' or '>' names no file. An absolute path names the file by its
+// name: it is matched at any depth, and a checkout elsewhere has another root.
+export function notePaths(note: string): string[] {
+  const found = note.match(/[\w./-]+\.(?:tsx?|jsx?|go|md|sh|py|json|ya?ml|toml|css|html)(?::\d+)?\b/g) ?? []
+  return [...new Set(found.map(p => p.replace(/:\d+$/, '')).map(p => (p.startsWith('/') ? p.slice(p.lastIndexOf('/') + 1) : p)))]
+}
+
+// A diff cut to its first n lines, with a line saying how many were left out.
+export function clipLines(text: string, n: number): string {
+  const lines = text.replace(/\n$/, '').split('\n')
+  return lines.length <= n ? lines.join('\n') : [...lines.slice(0, n), `... ${lines.length - n} more lines`].join('\n')
+}
+
+// The model's sentence, on one line; undefined when it said nothing.
+export function reasonOf(answer: string): string | undefined {
+  const line = oneLine(answer)
+  return line === '' ? undefined : line.length <= 400 ? line : `${line.slice(0, 399).trimEnd()}…`
 }

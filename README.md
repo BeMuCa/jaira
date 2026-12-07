@@ -354,10 +354,10 @@ Three details are load-bearing:
   evidence a model asserting "it works" cannot manufacture.
 - **`mode:`** says how the ticket is worked rather than what is in it. Empty —
   the default — means the lanes run autonomously. `conversational` means a
-  person found open design decisions on this ticket and is reading along: the
-  agent shows its diff after every definition-of-done item and, when the lane
-  changed code, hands back a commit line instead of committing — a lane that
-  changed none hands back nothing, as outside the mode. It is written with
+  person asked to read along: the agent shows its diff after every
+  definition-of-done item and waits for them, and still commits itself as it always does.
+  Answering a design question does not make a ticket conversational; the
+  shipped roles set the mode only on that request. It is written with
   `jaira set <id> mode=conversational`, takes no other value, and nothing clears
   it automatically — a person does, with `jaira set <id> mode=`.
 - **`external:`** is reserved for a future Jira/YouTrack adapter. jaira never
@@ -467,11 +467,12 @@ refusal.
 must be a whole number above 0; anything else is refused when the lane loads.
 
 **A lane can run several agents.** `agents: <n>` (a whole number from 1 to 9,
-default 1) says how many agents run that lane's prompt at once. jaira starts none
-itself: `--for-lane` hands on `agents`, and the role skills tell the agent to
-unite the findings into one result and one verdict. Above 1 is refused when the
-lane loads on a lane whose `output-produces` names `outcome-what` or `plan`,
-because several agents would write one worktree.
+default 1) says how many agents run that lane's prompt. jaira starts none itself:
+`--for-lane` hands on `agents`, and the role skills say how they run. On a lane
+that changes code they run one after another (1, then 2, then 3), each on the
+previous one's result; on a lane that only reads they run in parallel and their
+findings are united into one result and one verdict. jaira cannot tell the two
+apart and allows the key on every lane — whether it makes sense is yours to judge.
 
 Both agent files (`CLAUDE.md`, `AGENTS.md`) carry a generated block naming this
 board's lanes in order, any loop a lane declares, and for each lane whether an
@@ -1069,6 +1070,7 @@ jaira resolve <id>         settle the fields a merge could not resolve
 jaira projects             boards you have opened
 jaira projects add <path>  register a board (--scan searches two levels down)
 jaira whoami               the identity jaira acts as, and the state of this board
+jaira people               who is who: each person's jaira name and the names that mean them (alias, rename)
 jaira share                publish the board (--undo to make it private)
 jaira roles install        write the teamlead, dispatcher and worker prompts as skills, and the cockpit mod (--agent copilot for Copilot)
 jaira hook print           print a Claude Code Stop-hook snippet that refuses to end a session with agentic lanes unworked

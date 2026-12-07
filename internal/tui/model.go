@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -30,6 +31,8 @@ import (
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/move"
+	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/session"
@@ -197,6 +200,14 @@ type Model struct {
 	// this for each of them would list the logbook once per card.
 	index *link.Index
 
+	// prCheck answers blocked-by pr#<n> from the pull request cache, read
+	// once per reload like index. prCacheFile is where the cache of the
+	// repository prCacheRoot lives: a board switch changes m.store, and the
+	// path follows the store rather than the model.
+	prCheck     *pr.Checker
+	prCacheFile string
+	prCacheRoot string
+
 	// layer is the open milestone layer, nil when it is closed; see layer.go.
 	layer *layerView
 
@@ -226,6 +237,10 @@ type Model struct {
 	// first frame. Picking one swaps the store in place (switchBoard).
 	projects []project.Project
 	projIdx  int
+	// projectRoot is the root this board is listed under in projects
+	// (project.Board): its main checkout when it sits in a linked worktree.
+	// "Is this entry the open board" compares against it, never store.Root.
+	projectRoot string
 
 	// me is this machine's identity (identity.Current), cached because it
 	// shells out to git config and the card renderer asks for it per card.
@@ -375,12 +390,11 @@ func New(s *ticket.Store) (*Model, error) {
 	// its 1-9 binding work from the very first frame — a board that has to be
 	// opened once with 'p' before it knows its own neighbours is the bug this
 	// exists to fix.
-	m := &Model{store: s, scroll: map[string]int{}, projects: project.Load(), darkBG: true, anim: true, animStart: time.Now()}
+	m := &Model{store: s, scroll: map[string]int{}, projects: project.Load(), projectRoot: project.Board(s.Root), darkBG: true, anim: true, animStart: time.Now()}
 	m.versionLine, m.releasePill = versionLine()
 	m.versionAt = time.Now()
-	m.me = identity.Current(s.Root)
 	// Mutations from the board record who made them, the same as the CLI's.
-	s.Actor = m.me
+	m.refreshPeople()
 	// And they are queued for the ticket's own ref, the same as the CLI's.
 	// Queued, not sent: nothing in the update loop may wait for a network, so
 	// the board files the write and a command with a route sends it.
@@ -390,7 +404,6 @@ func New(s *ticket.Store) (*Model, error) {
 	// decoded tickets; the CLI is one-shot and never asks for it.
 	s.EnableCache()
 	m.fullAt = time.Now()
-	m.myAliases = identity.Aliases(s.Root)
 	if err := m.reload(); err != nil {
 		return nil, err
 	}
@@ -417,14 +430,13 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	project.Remember(s.Root)
 	m.Close()
 	m.store = s
-	m.me = identity.Current(s.Root)
+	m.projectRoot = project.Board(s.Root)
 	// Mutations from the board record who made them, the same as the CLI's.
-	s.Actor = m.me
+	m.refreshPeople()
 	m.refSync = newSyncer(s, m.me)
 	s.Recorder = m.refSync
 	s.EnableCache()
 	m.fullAt = time.Now()
-	m.myAliases = identity.Aliases(s.Root)
 	m.scroll = map[string]int{}
 	m.laneIdx, m.cardIdx = 0, 0
 	m.detail = nil
@@ -453,6 +465,16 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 // measurable. Reading from disk each time, rather than applying events to the
 // view, keeps edits made entirely outside this process (a git pull, another
 // session, a hand edit) on the same path as our own.
+// refreshPeople reads the board's people list, and with it the name this
+// board acts as and the names that mean this person. Called when a board is
+// opened, before its ref syncer is made from m.me.
+func (m *Model) refreshPeople() {
+	boardPeople.Store(identity.People(m.store.Root))
+	m.me = identity.Current(m.store.Root)
+	m.store.Actor = m.me
+	m.myAliases = identity.Aliases(m.store.Root)
+}
+
 func (m *Model) reload() error {
 	lanes, err := lane.LoadBoard(m.store.Root, m.boardName)
 	if errors.Is(err, lane.ErrNoSuchBoard) {
@@ -482,6 +504,7 @@ func (m *Model) reload() error {
 	// The relation index is built from the tickets this reload is about to
 	// read, so it goes with them rather than outliving them.
 	m.index = nil
+	m.prCheck = nil
 	// A reload is exactly the moment the git state behind a derived commit
 	// list may have changed — a teammate's commit naming the handle arrives,
 	// the board refreshes, and a stale memo would keep the sign-off screen
@@ -544,18 +567,26 @@ func (m *Model) workingTrees() []string {
 // m.sessions rather than the disk a second time — reload already loaded it.
 func (m *Model) refreshLiveBoards() {
 	live := make(map[string]bool, len(m.projects))
+	here := project.Canonical(m.store.Root)
 	for _, p := range m.projects {
-		if p.Root == m.store.Root {
-			for _, s := range m.sessions {
-				if !s.Stale() {
-					live[p.Root] = true
-					break
-				}
+		// An entry stands for its main checkout and every linked worktree of
+		// it (project.Trees): an agent in any of them makes the line live.
+		for _, tree := range project.Trees(p.Root) {
+			if live[p.Root] {
+				break
 			}
-			continue
-		}
-		if boardHasLiveSession(p.Root) {
-			live[p.Root] = true
+			if tree == here {
+				for _, s := range m.sessions {
+					if !s.Stale() {
+						live[p.Root] = true
+						break
+					}
+				}
+				continue
+			}
+			if boardHasLiveSession(tree) {
+				live[p.Root] = true
+			}
 		}
 	}
 	m.liveBoards = live
@@ -769,6 +800,14 @@ func (m *Model) currentLane() *lane.Lane {
 	return m.cols[m.laneIdx].lane
 }
 
+// boardPeople is the open board's people list: who goes by which name. The
+// filter is a free function the tests call with nothing else, so the list sits
+// here rather than on the Model; it is set wherever the board is opened, next
+// to myAliases, and a nil list compares names as plain strings, as before.
+// Atomic because the ref syncer's background fetch names people through it
+// while the update loop may be reading the list again.
+var boardPeople atomic.Pointer[people.List]
+
 // matches reports whether t passes the board filter q. Each word of q is a
 // condition of its own and all of them must hold: "user:berk 7mg5gb" is
 // berk's ticket 7MG5GB, not a ticket whose assignee is called "berk 7mg5gb".
@@ -926,12 +965,12 @@ func matchField(t *ticket.Ticket, key, val string, ms milestone.Index) (hit, kno
 	case "context":
 		field = t.Context
 	case "assignee":
-		field = t.Assignee
+		field = boardPeople.Load().Canonical(t.Assignee)
 	case "user":
 		// A person, so exact like tag below — "user:be" is nobody — and
 		// either end of the ticket: the one it is assigned to and the one
 		// who wrote it. The board's user picker writes this key.
-		return strings.EqualFold(t.Assignee, val) || strings.EqualFold(t.Creator, val), true
+		return boardPeople.Load().Same(t.Assignee, val) || boardPeople.Load().Same(t.Creator, val), true
 	case "tag", "tags":
 		// Exact, unlike every other key here, and deliberately: a tag is a
 		// name from a closed vocabulary, not prose. Substring matching made
@@ -1202,6 +1241,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.flash(news)
 		}
+		// A teammate's 'jaira people alias' or 'rename' arrives with this
+		// fetch: the names the board shows and filters by are read again.
+		// Who it acts as stays what it was at open — the store, the ref
+		// syncer and its commits all name one person one way until the
+		// board is opened again, and that name is still theirs.
+		boardPeople.Store(identity.People(m.store.Root))
 		_ = m.reload()
 		return m, nil
 
@@ -1623,7 +1668,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			// is the one key on this screen that cannot be taken back.
 			if m.projIdx < len(m.projects) {
 				p := m.projects[m.projIdx]
-				m.drop = newDropBoard(p.Root, p.Name, p.Root == m.store.Root)
+				m.drop = newDropBoard(p.Root, p.Name, p.Root == m.projectRoot)
 				m.mode = modeDropBoard
 			}
 		}
@@ -1712,7 +1757,18 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			// always "and what is that one waiting on" — so the link is walkable.
 			// Repeated presses follow the chain; esc returns to the board.
 			if m.detail != nil && len(m.detail.BlockedBy) > 0 {
-				if full, err := m.store.Load(m.detail.BlockedBy[0]); err != nil {
+				// The first ticket it waits on; a pull request is no ticket
+				// to open, so one that waits only on pull requests says so.
+				dep := ""
+				for _, d := range m.detail.BlockedBy {
+					if _, isPR, _ := ticket.ParsePRRef(d); !isPR {
+						dep = d
+						break
+					}
+				}
+				if dep == "" {
+					m.notify("waits for "+strings.Join(m.detail.BlockedBy, ", ")+" — a pull request, not a ticket", false)
+				} else if full, err := m.store.Load(dep); err != nil {
 					m.notify(err.Error(), true)
 				} else {
 					m.detail = full
@@ -2081,15 +2137,19 @@ func (m *Model) linkIndex() *link.Index {
 // and gate.Actionable never call it, only CheckAdvance does, and that only
 // runs at the moment a move is actually attempted.
 func (m *Model) gateEnv() gate.Env {
-	repo := &gitrepo.Repo{Dir: m.store.Root}
+	repo := &gitrepo.Repo{Dir: m.store.WorkTree()}
 	return gate.Env{
-		Lanes: m.lanes,
-		All:   m.allTickets,
+		People: boardPeople.Load(),
+		Lanes:  m.lanes,
+		All:    m.allTickets,
 		// Without this the board and the command line disagree about the
 		// one thing this pair of fields exists for: a blocker that finished
 		// and was filed away clears the dependency in the CLI and went on
 		// blocking here.
 		Satisfied: m.linkIndex().Satisfied,
+		// The board reads what list and next last learned about a pull
+		// request and never asks the forge itself: it has to stay instant.
+		PR: m.prWait,
 		DeriveCommits: func(t *ticket.Ticket) []string {
 			shas, err := repo.CommitsForTicket(t.Path, t.ID)
 			if err != nil {
@@ -2097,11 +2157,35 @@ func (m *Model) gateEnv() gate.Env {
 			}
 			return shas
 		},
+		// Asked only once DeriveCommits found nothing, at the same lane.
+		CommitsElsewhere: func(t *ticket.Ticket) []string {
+			branches, _ := repo.BranchesNamingTicket(t.ID)
+			return branches
+		},
 		// Asks git only for a move into a lane a person releases.
 		Hunt: func(t *ticket.Ticket) gate.HuntReport {
 			return gate.HuntReport(repo.HuntCheck(t))
 		},
 	}
+}
+
+// prWait answers a blocked-by pr#<n> from the shared cache list and next
+// fill, never from the forge. The checker lives until the next reload, so
+// a render reads the cache file at most once, and a long-running board sees
+// what a later command wrote.
+func (m *Model) prWait(n int) gate.PRWait {
+	if m.prCacheRoot != m.store.Root {
+		m.prCacheRoot, m.prCacheFile, m.prCheck = m.store.Root, "", nil
+	}
+	if m.prCheck == nil {
+		if m.prCacheFile == "" {
+			// RepoStateDir asks git: once per repository, not per reload.
+			m.prCacheFile = filepath.Join(m.store.RepoStateDir(), pr.CacheFile)
+		}
+		m.prCheck = &pr.Checker{File: m.prCacheFile, Offline: true}
+	}
+	a := m.prCheck.Ask(n)
+	return gate.PRWait{Merged: a.Merged(), Why: a.Why()}
 }
 
 // applyMove moves the selected ticket to the lane the picker points at.

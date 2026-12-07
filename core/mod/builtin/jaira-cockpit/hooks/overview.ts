@@ -116,9 +116,10 @@ export function overviewOf(lanesJson: string, listJson: string, nextJson: string
 
 // ── the Workers tab: every agent on the board at one stone ───────────────
 
-// How an agent reads: at work, resting with its tab open, or resting while
-// its ticket carries a question for a person.
-export type WorkerState = 'working' | 'idle' | 'question'
+// How an agent reads: at work, resting with its tab open, resting while
+// its ticket carries a question for a person, or held at an approval dialog
+// in its tab (Herdr's `blocked`) — which stops it whatever else is true.
+export type WorkerState = 'working' | 'idle' | 'question' | 'blocked'
 // One agent: the ticket it carries, what kind of agent it is (the part of
 // its Herdr tab's label after the slash, or `subagent`), the lane its ticket
 // is in, its title, and how many definition-of-done items that ticket still
@@ -147,10 +148,10 @@ export function workersOf(lanesJson: string, listJson: string, tabs: readonly Ta
   const workers: Worker[] = []
   for (const t of tickets) {
     const asks = oneLine(t.question) !== ''
-    const worker = (role: string, working: boolean): Worker => ({
+    const worker = (role: string, status: string): Worker => ({
       id: t.handle,
       role,
-      state: working ? 'working' : asks ? 'question' : 'idle',
+      state: status === 'blocked' ? 'blocked' : status === 'working' ? 'working' : asks ? 'question' : 'idle',
       lane: t.status,
       title: oneLine(t.title),
       open: openOf(t.dod_items),
@@ -158,10 +159,10 @@ export function workersOf(lanesJson: string, listJson: string, tabs: readonly Ta
     const mine: Worker[] = []
     for (const tab of tabs) {
       const [id = '', kind = ''] = tab.label.split('/')
-      if (id === t.handle && kind !== '' && !PERSONS_TABS.has(kind)) mine.push(worker(kind, tab.agent_status === 'working'))
+      if (id === t.handle && kind !== '' && !PERSONS_TABS.has(kind)) mine.push(worker(kind, tab.agent_status ?? ''))
     }
     for (const a of agents) {
-      if (`${a.description} ${a.name ?? ''}`.includes(t.handle) && (WORKING.has(a.status) || a.status === 'idle')) mine.push(worker(SUBAGENT, WORKING.has(a.status)))
+      if (`${a.description} ${a.name ?? ''}`.includes(t.handle) && (WORKING.has(a.status) || a.status === 'idle')) mine.push(worker(SUBAGENT, WORKING.has(a.status) ? 'working' : 'idle'))
     }
     workers.push(...mine.sort((a, b) => a.role.localeCompare(b.role)))
   }
@@ -197,6 +198,24 @@ export function durationOf(ms: number): string {
   if (min < 1) return '<1m'
   if (min < 60) return `${min}m`
   return `${Math.floor(min / 60)}h${two(min % 60)}`
+}
+
+// One filter row of the Log, people or lanes: the values chosen and the values
+// left out. Both empty: the row filters nothing.
+export type Filter = { only: string[]; not: string[] }
+export const NO_FILTER: Filter = { only: [], not: [] }
+
+// A chip's next state on a press: off, then chosen, then left out, then off.
+export function cycled(f: Filter, x: string): Filter {
+  if (f.only.includes(x)) return { only: f.only.filter(y => y !== x), not: [...f.not, x] }
+  if (f.not.includes(x)) return { only: f.only, not: f.not.filter(y => y !== x) }
+  return { only: [...f.only, x], not: f.not }
+}
+
+// Whether a value passes a row: one of the chosen, where any are, and none of
+// those left out.
+export function passes(f: Filter, x: string): boolean {
+  return (f.only.length === 0 || f.only.includes(x)) && !f.not.includes(x)
 }
 
 // The colours a person's name in the Log and a ticket's figures wear. ANSI
