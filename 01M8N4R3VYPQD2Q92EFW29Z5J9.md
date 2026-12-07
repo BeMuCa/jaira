@@ -1,7 +1,7 @@
 ---
 id: 01M8N4R3VYPQD2Q92EFW29Z5J9
 title: "Die Lane signoff heisst auch so, und die human-Lane heisst Question statt HITL"
-status: signoff
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-07T10:36:39Z
+updated-at: 2026-12-07T10:36:42Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -45,9 +45,9 @@ review-check: |-
   4. In a scratch board copy with an old jaira-shipped .jaira/lanes/signoff.md, run the branch build: jaira update --lanes  - the lanes line reports signoff renamed; jaira board shows a lane titled 'Signoff' and one titled 'Question'. Wrong if: the board still says 'Human Review' or 'HITL'.
   5. Edit .jaira/lanes/human.md by hand, run jaira update --lanes again - the file stays as you left it and is reported skipped. Wrong if: your edit is gone.
   6. cat core/release/notes/29Z5J9.md - two lines, the first starting '- ! ' for the rename. Wrong if: a line is wrapped.
-round: 2
-back-from: review
-back-by: lane
+round: 3
+back-from: signoff
+back-by: person
 back-count: 1
 ---
 
