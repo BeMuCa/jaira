@@ -18,9 +18,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-05T17:52:51Z
-updated-at: 2026-11-23T01:37:37Z
-assignee: BeMuCa
-updated-by: BeMuCa
+updated-at: 2026-12-07T00:29:07Z
+assignee: Berk
+updated-by: Berk
 claimed-by: worker-2dsm0t
 claimed-at: 2026-11-23T01:24:05Z
 outcome-what: "A board that lives in no git repository moves tickets into done and the logbook without commits, provided git is installed; inside a repository, remote or not, done still requires them."
