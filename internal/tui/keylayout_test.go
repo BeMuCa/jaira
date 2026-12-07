@@ -205,9 +205,9 @@ func TestCmdKeyReadsALatinLetterAsTyped(t *testing.T) {
 }
 
 // The reported fault end to end: on a board with empty lanes, the key labelled
-// Z on a German keyboard, as a Kitty terminal reports it, draws them thin, and
-// a second press widens them again.
-func TestQwertzZThinsEmptyLanesAndWidensThemAgain(t *testing.T) {
+// Z on a German keyboard, as a Kitty terminal reports it, widens the lanes that
+// start thin (NDE933), and a second press draws them thin again.
+func TestQwertzZWidensEmptyLanesAndThinsThemAgain(t *testing.T) {
 	m := newTestModel(t, 240, 40)
 	empty := -1
 	for i, c := range m.cols {
@@ -219,13 +219,16 @@ func TestQwertzZThinsEmptyLanesAndWidensThemAgain(t *testing.T) {
 	if empty < 0 {
 		t.Fatal("the fixture has no empty lane")
 	}
+	if !m.boardFit(240).thin[empty] {
+		t.Fatalf("lane %q does not start thin", m.cols[empty].lane.ID)
+	}
 	qwertzZ := tea.KeyPressMsg{Code: 'z', Text: "z", BaseCode: 'y'}
 	m.key(qwertzZ)
-	if !m.boardFit(240).thin[empty] {
-		t.Fatalf("lane %q is not thin after the QWERTZ z", m.cols[empty].lane.ID)
+	if m.boardFit(240).thin[empty] {
+		t.Fatalf("lane %q is still thin after the QWERTZ z", m.cols[empty].lane.ID)
 	}
 	m.key(qwertzZ)
-	if m.boardFit(240).thin[empty] {
-		t.Errorf("lane %q is still thin after the second QWERTZ z", m.cols[empty].lane.ID)
+	if !m.boardFit(240).thin[empty] {
+		t.Errorf("lane %q is not thin again after the second QWERTZ z", m.cols[empty].lane.ID)
 	}
 }

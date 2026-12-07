@@ -6,12 +6,11 @@ import (
 )
 
 // In the ten-lane fixture review (6) and signoff (7) are the only two empty
-// lanes side by side. Under z each is a strip of its own, as on 2026-08-27
+// lanes side by side. Thin (the default, z toggles it) each is a strip of its own, as on 2026-08-27
 // (QPJNQP): one box per lane, its full name down the strip, and no '─' row
 // parting two lane names inside one strip.
 func TestZDrawsEveryEmptyLaneAsItsOwnStrip(t *testing.T) {
-	m := newTestModel(t, 240, 40)
-	m.key(key("z"))
+	m := newTestModel(t, 240, 40) // empty lanes start thin (NDE933), no z press needed
 	out := stripANSI(m.render())
 	for _, l := range strings.Split(out, "\n") {
 		if strings.Contains(l, "┌") {
@@ -42,13 +41,12 @@ func TestZDrawsEveryEmptyLaneAsItsOwnStrip(t *testing.T) {
 	}
 }
 
-// A filter nothing matches leaves every lane empty; z then keeps the cursor
+// A filter nothing matches leaves every lane empty; the thin board then keeps the cursor
 // lane full rather than leaving only strips with the cursor in one of them.
 func TestZKeepsTheCursorLaneFullWhenEveryLaneIsEmpty(t *testing.T) {
 	m := newTestModel(t, 240, 40)
 	m.filter = "nothing-matches-this"
-	m.rebuild()
-	m.key(key("z"))
+	m.rebuild() // empty lanes start thin (NDE933), no z press needed
 	win := m.boardFit(240)
 	if win.thin[m.laneIdx] {
 		t.Fatalf("cursor lane %d is thin with every lane empty", m.laneIdx)
