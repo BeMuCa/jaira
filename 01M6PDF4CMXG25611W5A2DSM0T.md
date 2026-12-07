@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-05T17:52:51Z
-updated-at: 2026-12-07T00:29:21Z
+updated-at: 2026-12-07T00:29:23Z
 assignee: Berk
 updated-by: Berk
 claimed-by: worker-2dsm0t
@@ -49,6 +49,7 @@ question: "Testing sent 2DSM0T back three times (stop rule). Every round found o
   proof: TestCommitsWaivedOnlyOutsideARepository (core/gate/commits_test.go); TestOutsideRepo, TestOutsideRepoWithoutGitKeepsTheRule, TestOutsideRepoGitFailureKeepsTheRule (core/gitrepo/outside_test.go); compiled by go vet, not run (worker rule: no go test)
 - [x] Release-Notiz in core/release/notes/<ID>.md
   proof: core/release/notes/2DSM0T.md
+- [ ] Verlangt done Commits, weil GIT_DIR/GIT_WORK_TREE gesetzt ist oder git einen anderen Fehler als 'not a git repository' meldet, nennt die Meldung genau diesen Grund und was zu tun ist; Test
 
 ## Options
 
