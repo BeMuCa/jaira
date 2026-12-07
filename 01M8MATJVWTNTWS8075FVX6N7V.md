@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-06T23:38:58Z
+updated-at: 2026-12-07T00:12:50Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:38:55Z
@@ -110,3 +110,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-06 23:37 · Berk** — critique 07.12 (delta babf79a59..2784fb39, DoD 10): checked and let stand - no extra gh/glab call (assignees rides in the existing GraphQL prFields and in the GitLab merge_requests list JSON); first poll and an upgraded pr-poll.json without roles are baselines (roleBaseline = st.Roles == nil); failed read writes st back unchanged so Roles survive; Viewer = viewer.login (GitHub) / me.Username (GitLab); entry Text (PR title) goes through inbox.Clean in rows.go Line/Note and TUI detail; GitHub list paging and threads paging untouched. gofmt clean, go vet + go test core/pr core/refsync core/inbox ok. Non-blocking: Line shows an unowned PR role entry with empty title slot and the PR title as '(note: ...)', no PR number. Empty From and fixed pr_assigned:<n> key stand per note 23:35.
 - **2026-12-06 23:38 · Berk** — optimize 07.12: no edits; review-gaps lists what was considered. No commit (lane changed no code).
 - **2026-12-06 23:38 · Berk** — testing round 3: bughunt started first (delta since f33fd38ab), waiting for it before go test; gates and DoD checks next
+- **2026-12-07 00:12 · Berk** — testing round 3: first bughunt died on an auth time limit before its closing line; restarted it, tests wait for its completion
