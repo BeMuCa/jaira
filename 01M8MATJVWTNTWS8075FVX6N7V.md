@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:56:00Z
+updated-at: 2026-12-07T00:56:03Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T00:55:56Z
@@ -47,6 +47,16 @@ review-gaps: |-
   note: limit: PR events stay silent without a signed-in gh or glab, as the release note says
 test-verdict: "pass: suite green (RC=0) over core/inbox core/refsync core/gitref core/pr internal/cli internal/tui core/release core/shipped with -count=1 -p 2 and the three skips; DoD 1-5 and 7-10 proof tests exist and pass, DoD 6 superseded by 9; behaviour on scratch board: alice msg bob, bob inbox lists it, bob Chat via real refs shows it, failure path exits 1 with no ref written, two parallel writers: one landed, one refused with a clear error (edge note); left for the person: none"
 hunt-verdict: "pass: bughunt done at a16c2dfb, 2 change (both edge, not blocker: derived acked keys and prPoll.Closed never trimmed; a PR opened and merged within one poll is never Closed so pr_ready stays), 0 pre-existing, 0 filed"
+review-verdict: "accept: every DoD item is met by code and tests; no blocker. Three fix-now edges (Comms esc trap after a message, chat lines clipped, missing release line for jaira pr --json assignees) go back once before the person sees it"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: Comms cannot be closed after any message raised inside it - internal/tui/model.go:2047 notify sets returnTo=modeComms, then keyComms esc (internal/tui/inbox.go:82) sets mode=returnTo=modeComms forever; reproduced: enter on a pr_merged entry whose ticket is no longer on the board (normal once it is filed to the logbook) shows 'ticket: not found', and after that esc stays in mode 24; fix: keep Comms' own way back in a field set by openComms (or drop modeComms from notify's returnTo list) and add a test enter-on-missing-ticket, esc, esc -> board
+  note: edge: fix-now: a chat message wider than the modal is cut off, not wrapped - internal/tui/inbox.go renderChat joins unwrapped lines and the modal's MaxWidth clips them; reproduced at width 100: a 200-character message never shows its end; fix: wrap each conversation line to the pane width as commsDetail already does, plus a test
+  note: edge: fix-now: core/pr/pr.go:91 adds 'assignees' to every pull request in jaira pr --json, a client-facing output change with no line in core/release/notes/VX6N7V.md; fix: one line there
+  note: edge: a derived entry (acceptance, pr_ready, question) puts '✉ new' on its card, but opening the ticket clears only assignments and takeovers (AckTicketAssignments), so the mark stays until the entry is acked in Comms and every detail open of that ticket rewrites inbox.json (internal/tui/inbox.go ackTicket); a design call whether a card mark should follow derived kinds
+  note: edge: acked derived keys are never pruned and prPoll.Closed is never trimmed, so inbox.json and pr-poll.json only grow (core/inbox/inbox.go:305, core/refsync/prpoll.go:166) - already noted by bughunt 00:42
+  note: edge: a pull request opened and merged between two 15-minute polls is never in pr-poll.json, so pr_ready stays for its ticket (core/refsync/prpoll.go:163) - already noted by bughunt 00:42
+  note: limit: PR events stay silent without a signed-in gh or glab, as the release note says
 ---
 
 # Comms-Block oben rechts: Benachrichtigungen und Chat
