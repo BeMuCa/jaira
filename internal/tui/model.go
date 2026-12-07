@@ -2039,14 +2039,15 @@ func (m *Model) moveCard(d int) {
 // the picker is on its way out, and the page behind it is what the message
 // belongs to. The rest dismiss to the board: the legend and the u/M pickers
 // keep their own way back in returnTo, which a message over them would
-// overwrite.
+// overwrite. Comms keeps the page it was opened over (the board) for the same
+// reason: a message raised in it must not make Comms its own way back.
 func (m *Model) notify(msg string, isErr bool) {
 	m.message, m.isErr = msg, isErr
 	switch m.mode {
 	case modeBoard, modePipeline, modeLaneFocus, modeDetail, modeLinks, modeLayer,
-		modeSettings, modeLanes, modeDefaultBoard, modeProjects, modeComms:
+		modeSettings, modeLanes, modeDefaultBoard, modeProjects:
 		m.returnTo = m.mode
-	case modeMove, modeMessage:
+	case modeMove, modeMessage, modeComms:
 		// Leave returnTo alone.
 	case modeSendBack:
 		// Back to the prompt with what was typed: the send-back keeps its

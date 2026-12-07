@@ -7,3 +7,4 @@
 - Sign in to `gh` or `glab` to see review comments, merges and closures of your pull requests: jaira asks the forge at most every 15 minutes, and without a signed-in `gh` or `glab` those kinds stay silent.
 - Sign in to `gh` or `glab` to hear when a pull request on the forge makes you its assignee or requests a review from you: the same 15-minute ask covers every open pull request, not only the ones that name your tickets.
 - Answer a chat message with `jaira msg <person> <text>`; Comms itself only reads.
+- `jaira pr --json` now carries `assignees` on every pull request: the logins assigned to it, an empty list when nobody is.

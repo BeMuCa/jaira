@@ -435,3 +435,34 @@ func mailRepo(t *testing.T) *gitref.Repo {
 	}
 	return &gitref.Repo{Dir: dir, Remote: "origin", AuthorName: "ada", AuthorEmail: "ada@example.test"}
 }
+
+// Enter on an entry whose ticket is not on the board shows a message. Dismissing
+// it, or pressing esc in Comms, lands on the board, not back in Comms.
+func TestEscAfterAMessageRaisedInCommsLandsOnTheBoard(t *testing.T) {
+	m := newTestModel(t, 120, 34)
+	recordInbox(t, m, inbox.Entry{Key: "gone", Kind: inbox.Assigned, ID: "01M8MATJVWTNTWS8075FVX6N7V", Title: "Gone", From: "ada", At: time.Now().UTC()})
+	m.openComms()
+	press(m, "enter")
+	if m.mode != modeMessage {
+		t.Fatalf("enter on a missing ticket did not show a message: mode = %v", m.mode)
+	}
+	press(m, "esc")
+	if m.mode != modeBoard {
+		t.Errorf("esc after the message landed on %v, want the board", m.mode)
+	}
+}
+
+// A message in the Chat tab wraps to the pane: its last word is on screen.
+func TestTheChatWrapsALongMessageToThePane(t *testing.T) {
+	m := newTestModel(t, 100, 40)
+	m.openComms()
+	m.commsTab = commsChat
+	m.chatPartners = []string{inbox.Slug("ada")}
+	m.chatIdx = 0
+	text := strings.Repeat("word ", 39) + "lastword"
+	m.chatLines = []inbox.ChatLine{{Mail: inbox.Mail{At: time.Now().UTC(), From: "ada", Text: text}}}
+	out := stripANSI(m.render())
+	if !strings.Contains(out, "lastword") {
+		t.Errorf("the last word of a 200-character message is clipped:\n%s", out)
+	}
+}

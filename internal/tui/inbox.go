@@ -314,13 +314,23 @@ func (m *Model) renderChat(rows int) string {
 			people = append(people, "  "+name)
 		}
 	}
+	// The modal's margin and its border and padding take 12 columns; the people
+	// column and its gap take the rest. A message wraps to what is left, with
+	// continuation lines under its text.
+	peopleW := 0
+	for _, p := range m.chatPartners {
+		peopleW = max(peopleW, lipgloss.Width(inbox.Clean(chatName(p)))+2)
+	}
+	convW := max(10, m.width-12-peopleW-3)
 	var conv []string
 	for _, l := range m.chatLines {
-		if l.Out {
-			conv = append(conv, "> "+inbox.Clean(l.Text))
-			continue
+		prefix := "> "
+		if !l.Out {
+			prefix = "  " + inbox.Clean(boardPeople.Load().Canonical(l.From)) + ": "
 		}
-		conv = append(conv, "  "+inbox.Clean(boardPeople.Load().Canonical(l.From))+": "+inbox.Clean(l.Text))
+		lines := strings.Split(wrap(inbox.Clean(l.Text), max(10, convW-lipgloss.Width(prefix)), lipgloss.Width(prefix)), "\n")
+		lines[0] = prefix + lines[0]
+		conv = append(conv, lines...)
 	}
 	if len(conv) == 0 {
 		conv = []string{styMeta.Render("No messages with this person yet.")}
