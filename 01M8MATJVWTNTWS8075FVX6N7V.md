@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T01:03:06Z
+updated-at: 2026-12-07T01:03:08Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T01:01:48Z
@@ -38,7 +38,7 @@ back-from: review
 back-by: lane
 back-count: 1
 review-gaps: "none: wrap() reused, nothing orphaned, no fluff; left peopleW recomputing chatName for every partner per render (few partners, not a hot path)"
-test-verdict: "pass: suite green (RC=0) over core/inbox core/refsync core/gitref core/pr internal/cli internal/tui core/release core/shipped with -count=1 -p 2 and the three skips; DoD 1-5 and 7-10 proof tests exist and pass, DoD 6 superseded by 9; behaviour on scratch board: alice msg bob, bob inbox lists it, bob Chat via real refs shows it, failure path exits 1 with no ref written, two parallel writers: one landed, one refused with a clear error (edge note); left for the person: none"
+test-verdict: "pass: go test ./internal/tui ./core/release -count=1 RC=0 (internal/tui ok 35.2s, core/release ok); DoD 1-10 proof tests all exist in the tree (40 names grepped, none ticked by an agent without proof); new tests TestEscAfterAMessageRaisedInCommsLandsOnTheBoard and TestTheChatWrapsALongMessageToThePane cover the esc and wrap fixes; release line assignees empty-list claim holds via orEmpty in core/pr; no live TUI run; change writes no file, ticket or cache, so no parallel-writer check applies; no DoD item is for a person"
 hunt-verdict: "pass: bughunt done at a16c2dfb, 2 change (both edge, not blocker: derived acked keys and prPoll.Closed never trimmed; a PR opened and merged within one poll is never Closed so pr_ready stays), 0 pre-existing, 0 filed"
 review-verdict: "accept: every DoD item is met by code and tests; no blocker. Three fix-now edges (Comms esc trap after a message, chat lines clipped, missing release line for jaira pr --json assignees) go back once before the person sees it"
 review-round: 4
