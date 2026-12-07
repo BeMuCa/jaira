@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:23:01Z
+updated-at: 2026-12-07T00:23:03Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-06T23:38:55Z
@@ -39,6 +39,7 @@ back-by: lane
 back-count: 1
 review-gaps: "none (delta babf79a59..2784fb39): considered - Assignees reuses ghLogin/glUser and orEmpty like the other reviewer lists, no second parser; prRole lives beside prOpen in pr-poll.json, no parallel state file; nothing orphaned (no removed callers, imports used: slices); role check is two slices.Contains per open PR once per 15 min, no hoisting worth it; entriesOfKind in prpoll_test is a test helper with two uses"
 test-verdict: "fail: suite green RC=0 on 8 packages; DoD 7 unmet in the app: Chat tab reads refs by plain name while jaira msg writes name-hash slugs, so real messages never show (internal/tui/inbox.go:161)"
+hunt-verdict: "fail: bughunt done at 2784fb39, 6 change findings: 3 blockers (Chat slug mismatch; pr_ready never checks the pull request; derived acks expire after 30 days so still-true entries return), 3 edge (PR role keys and poll race; opening a ticket acks its PR and give-back entries; seen state saved before entries are recorded)"
 ---
 
 # Comms-Block oben rechts: Benachrichtigungen und Chat
