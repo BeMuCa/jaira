@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-07T10:58:47Z
+updated-at: 2026-12-07T10:58:56Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -26,10 +26,7 @@ outcome-what: "The human lane is shown as Question (was HITL) in the lane file, 
 outcome-why: "The name HITL says nothing to a newcomer; Berk decided on 07.12. that the signoff lane keeps Human Review, so only the human lane is renamed"
 outcome-resolves: "The human lane reads Question everywhere; jaira update renames an untouched old lane file and keeps an edited one (TestRefreshShippedRenamesThePersonsLanes)"
 review-summary: "none"
-review-gaps: |-
-  note: limit: README.md:23 alt text and docs/img/board-main.png still show 'Human Review' until the screenshot is regenerated (decided in the worker notes)
-  note: elsewhere: core/role role_test.go:1075 TestHerdrHcTabListSaysWhichTerminalDidNotAnswer failed once on time budget (5.06s of 2s) in the package run under load, passed alone; this branch touches only SKILL.md in core/role
-  note: elsewhere: jaira update --lanes on a board whose signoff.md is garbage exits 0 and does not name the file (found by testing, pre-existing), new ticket
+review-gaps: "none to remove; left TestRefreshShippedRenamesThePersonsLanes as a one-entry table (signoff case dropped) - works, kept for adding a later rename"
 test-verdict: "pass: go test -p 2 core/board core/shipped core/lane ok; core/role ok except TestReapClosesAParkedTab (time-based cache window), passes alone; shipped-history --check ok; CLAUDE.md/AGENTS.md carry the new line"
 hunt-verdict: "done by the worker itself (no subagents allowed): 0 change findings; delta is wording plus one appended manifest line"
 review-verdict: "accept: previous blocker closed - no 'human review lane' left in core/board, core/role, CLAUDE.md, AGENTS.md, .claude/skills; generated block matches committed; manifest append-only and shipped-history --check ok; targeted tests pass"
