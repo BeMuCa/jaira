@@ -1,7 +1,7 @@
 ---
 id: 01M67K70X843TBF0TYRPMXMDFH
 title: "Die Release-Notes erscheinen als Popup statt Seite, getrennt in Features zuerst und 'Andere' darunter, luftig und leicht lesbar"
-status: optimize
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -16,27 +16,34 @@ tags:
 blocked-by: []
 related:
   - 01M5659BR7RYZ6RVC84HGK1QGT
-commits: []
+commits:
+  - cb13a6c22a5f710b13600870a9b7c8bbe597f016
+  - e39d62f4b84c73ae72c4cfd07dfc84ba65ad5103
+  - 9e50be2becbe8ed389a0235fb9dd46f224192892
+  - e727b5e3e04f297b8f06bade303ef427a10fe1ca
+  - 2d3c61e73a7aeab8216ccb21b1833f87c762a709
+  - aad4060a19d7effcb426926735efa009dc477086
+  - 77a3f31f1d775512cbe55afe559b4a2a9ad58938
+  - 860b2145320ada04fa202e6cb41919909c30a46e
 created-at: 2026-10-30T23:44:40Z
-updated-at: 2026-10-31T00:10:06Z
-updated-by: berkc
+updated-at: 2026-12-07T10:51:51Z
+updated-by: Berk
 claimed-by: berk-ca-2691736
 claimed-at: 2026-10-30T23:47:40Z
 outcome-what: "Release notes popup and jaira update: a note line '- + text' is a feature; the popup lists features under a Features header, then the rest under Others, a blank line after each change. Parser: core/release/release.go Feature(); layout: internal/tui/releasenotes.go lines()/changeLines(); CLI: internal/cli/update.go writeNotes prints '  + text'. CLAUDE.md format bullet and note core/release/notes/MXMDFH.md added. Commit cb13a6c2 on feat/MXMDFH-release-notes-popup."
 outcome-why: "Berk: the popup must be the only surface, features first, Others below with a header, gaps for readability; the feature marker had to be a format the old binaries read as a plain line, so '- + ' mirrors '- ! '."
 outcome-resolves: "DoD 2 (ordering, header, gaps, test) and DoD 3 (marker and CLAUDE.md) code and tests in place; DoD 1 (popup, paging) unchanged from GK1QGT, to be verified in tmux; DoD 4 note written."
-review-summary: "none"
+review-summary: "Release note lines written '- + text' are now features. The release notes popup lists a version's features first under a 'Features' header, then the remaining lines under 'Others' (that header only appears when the version has a feature), with a blank line after every change. 'jaira update' prints a feature as '  + text'. The launcher's 'w' no longer replaces the screen: it draws the same framed box over the launcher that the board uses for its popup (modal.go overBox, now shared by both). The marker is documented in CLAUDE.md and AGENTS.md, and core/release/notes/MXMDFH.md has two feature lines. Older binaries read '- + text' as an ordinary line."
 round: 4
 review-gaps: |-
-  blocker: DoD 1 - 'Popup (Overlay ueber dem Board), keine eigene Seite': the launcher's 'w' still draws the notes as a full-screen page of their own (internal/tui/home.go:428-429, h.notes.render(h.width, h.height), no box, launcher not visible behind). Seen in tmux with this branch's binary. The diff does not touch where the notes are shown, and outcome-resolves itself says 'DoD 1 unchanged from GK1QGT', yet the person's complaint was 'you made them a page ... pop up only' about that state. The DoD 1 proof checks only the board modal.
-  note: AGENTS.md:221 carries the same release-notes format list as CLAUDE.md and did not get the new '- + ' bullet, so an agent reading AGENTS.md does not know the marker.
-  note: internal/tui/releasenotes.go styFeature comment says it colours the bullet; changeLines renders the whole line, wrapped continuation lines included, in that colour.
-  note: DoD 2 names the header 'Andere'; the popup says 'Others' - decided in the 23:48 note (popup text is English), the person should confirm.
-  note: the blank line after the last change plus render's own blank line leaves two empty lines above the key hint (seen in tmux).
-test-verdict: "pass: full suite RC=0 (go test ./... -skip the three hanging tests, 33 packages ok, no FAIL) and go vet ./... clean, both before the last note-only commit 9e50be2b; core/release and internal/tui re-run with -count=1 after it, ok. DoD 1-4 verified in the tree (proofs on the ticket). Popup verified in tmux on a scratch board with a 0.5.0 stamp: 'What is new since 0.5.0 · 9 unread', Features first then Others, Left/Right paging and esc. jaira update prints '  + ' for features. Skipped: TestUnreachableRemoteIsOfflineNotARace, TestAnOfflineWriteArrivesWhenTheNetworkIsBack, TestWebPushReportsAQueuedDrop (hang in this sandbox). Not checked: the launcher w view at phone-narrow width; the 'w' launcher path was not exercised in tmux (same notesView component)."
-review-verdict: "Not accepted: the Features/Others split, the '- + ' marker, the CLI '+' lines, the docs and the note are right and tested (go test ./core/release ./internal/tui ok, TestUpdateNotes ok, vet clean, board popup checked in tmux), but DoD 1 is not met - the launcher's 'w' still shows the release notes as a full-screen page, and that is the 'you made them a page ... pop up only' the ticket exists for. Fairly sure, not certain: if the person meant only the board popup, DoD 1 already held and this blocker falls away."
-review-round: 2
-review-check: "1. cd /home/berkc/code/X_General/jaira-MXMDFH && go build -o /tmp/jaira-mx -ldflags '-X main.version=0.5.8' ./cmd/jaira  2. in an empty scratch git repo: JAIRA_HOME=$PWD/home /tmp/jaira-mx init  3. JAIRA_HOME=$PWD/home /tmp/jaira-mx (the launcher), press w - see the blocker: the notes fill the whole screen, no box, the launcher is gone  4. the first page 'Unreleased' shows a 'Features' header, a blank line, two '+' lines with a blank line after each  5. press left - '0.5.8 · 2/30' shows plain '-' lines and no headers  6. esc, open the board: to see the popup after an upgrade, first open the board once with a binary built with main.version=0.5.0, then with /tmp/jaira-mx board - a bordered box over the board titled 'What is new since 0.5.0 · N unread'  7. go test ./internal/tui -run TestNotesViewSplitsFeaturesFromOthers and go test ./internal/cli -run TestUpdateNotesMarkImportantLines both print ok"
+  note: DoD 2 names the second header 'Andere'; the popup says 'Others' (English like the rest of the popup and the person's own word); the person confirms the wording
+  note: no shipped version has both feature and other lines yet, so the 'Others' header is shown only by TestNotesViewSplitsFeaturesFromOthers, not on a real page
+  note: in 'jaira update' a '- + ! ' line prints as '  ! text': the must-act mark wins and the feature mark is not shown (the TUI keeps it under Features)
+  note: plan items 6 and 7 (full suite, tmux run) are left unticked although the testing note records both as done
+test-verdict: "pass: go test ./... -count=1 -skip the three hanging tests RC=0 (33 packages ok, no FAIL); go vet ./... RC=0; both on aad4060a. DoD 1-4 verified in the tree (proofs on the ticket). Launcher w in tmux: box over the launcher, first row kept, esc returns; board popup paging verified earlier. Skipped: TestUnreachableRemoteIsOfflineNotARace, TestAnOfflineWriteArrivesWhenTheNetworkIsBack, TestWebPushReportsAQueuedDrop (hang in this sandbox). Open for the person: heading 'Others' vs DoD 'Andere'."
+review-verdict: "Accepted. The diff meets all four DoD items. DoD 1, which the first review blocked: the launcher's 'w' now draws a box over the launcher (checked in tmux at 120x36: logo and list edges visible around it, left/right page, esc returns), and the board popup is unchanged in behaviour (checked in tmux after a 0.5.0 to 0.5.8 upgrade). Build ok, go vet clean, go test ./core/release ./internal/tui ok, go test ./internal/cli -run TestUpdateNotes ok; full suite not rerun by this review. No defects found; the notes are wording and coverage only."
+review-round: 4
+review-check: "1. cd /home/berkc/code/X_General/jaira-MXMDFH && go build -o /tmp/jaira-mx -ldflags '-X main.version=0.5.8' ./cmd/jaira && go build -o /tmp/jaira-old -ldflags '-X main.version=0.5.0' ./cmd/jaira  2. mkdir -p /tmp/mx/repo && cd /tmp/mx/repo && git init && git commit --allow-empty -m init  3. JAIRA_HOME=/tmp/mx/home /tmp/jaira-old init  4. JAIRA_HOME=/tmp/mx/home /tmp/jaira-mx (the launcher), press w: a framed box titled 'Release notes' sits in the middle and the jaira logo stays visible above it  5. first page 'Unreleased · 1/30': a 'Features' header, a blank line, two lines starting with '+', a blank line after each  6. press the left arrow: '0.5.8 · 2/30' shows plain '-' lines and no headers; press esc: the launcher is back  7. press q, then JAIRA_HOME=/tmp/mx/home /tmp/jaira-mx board: a box over the lanes titled 'What is new since 0.5.0 · 9 unread' with the same Features page  8. go test ./internal/tui -run 'TestNotesViewSplitsFeaturesFromOthers|TestHomeWDrawsReleaseNotesOverTheLauncher' and go test ./internal/cli -run TestUpdateNotesMarkImportantLines both print ok"
 ---
 
 # Die Release-Notes erscheinen als Popup statt Seite, getrennt in Features zuerst und 'Andere' darunter, luftig und leicht lesbar
@@ -66,8 +73,10 @@ review-check: "1. cd /home/berkc/code/X_General/jaira-MXMDFH && go build -o /tmp
 - [x] internal/cli/update.go writeNotes: a feature line prints '  + text'; test next to the existing writeNotes test
 - [x] CLAUDE.md release-notes format list: a bullet for '- + ' next to '- ! ' (old binaries read it as a plain line)
 - [x] core/release/notes/MXMDFH.md: one '- ' line per change, a line that tells the user what to expect in the popup and in 'jaira update'
-- [~] go test on the touched packages, then go vet ./..., then full suite with the three hanging tests skipped
-- [ ] run the built binary in tmux on a scratch repo (JAIRA_HOME in a temp dir), check the popup pages and the layout, describe what was seen
+- [x] go test on the touched packages, then go vet ./..., then full suite with the three hanging tests skipped
+  proof: go test ./... -count=1 -skip the three hanging tests RC=0; go vet ./... RC=0 (aad4060a)
+- [x] run the built binary in tmux on a scratch repo (JAIRA_HOME in a temp dir), check the popup pages and the layout, describe what was seen
+  proof: tmux: launcher w box over launcher, board popup Left/Right paging, esc closes; jaira update prints + lines
 
 ## Progress
 - **2026-10-30 23:48 · berkc** — Open decisions, counted once (before the plan). 1 feature marker: '- + text' for a feature or feature change, combinable with the must-act marker as '- + ! text'. Settled: mirrors '- ! ' (same parser style, ASCII, a plain line to old binaries which show '+ text'). Rejected: a word prefix such as 'Feature:' (a sentence starting with that word would be misread); a separate file per kind (breaks one file per ticket); a unicode star (old binaries and terminals render it unevenly).
@@ -83,3 +92,5 @@ review-check: "1. cd /home/berkc/code/X_General/jaira-MXMDFH && go build -o /tmp
 - **2026-10-31 00:09 · berkc** — critique (round 2): one finding, modal.go:92 modalContent duplicates the content-height arithmetic next to modalContentOf; fix is one line, return modalContentOf(m.height). Everything else in the launcher overlay: list() split, overBox, the test, the blank-line fix, AGENTS.md bullet checked and stands.
 - **2026-10-31 00:09 · berkc** — in-progress (round 2): modal.go modalContent now returns modalContentOf(m.height); committed 2d3c61e7 and pushed. Tests for the touched files ok.
 - **2026-10-31 00:10 · berkc** — critique pass 3: none. Stood on the round-1 and round-2 notes; the modal.go:92 finding is answered in 2d3c61e7 (modalContent = modalContentOf(m.height)). Launcher overlay split in home.go render()/list() is the only structural change and is read as clean.
+- **2026-10-31 00:16 · berkc** — review round 2 (fresh context): accepted, no blocker. The round-1 blocker is resolved: home.go render() draws the notes with overBox over list(), checked in tmux (launcher 120x36 shows a box with the logo above it, left/right page, esc returns; board popup after a 0.5.0 to 0.5.8 upgrade shows 'What is new since 0.5.0 · 9 unread'). list() writes no state, so rendering it under the box has no side effects. The edited release-notes section is outside the generated block in CLAUDE.md and behind jaira:local in AGENTS.md, so regeneration keeps it. Four notes in review-gaps for the person: 'Others' vs 'Andere', 'Others' header not yet seen on a real version, '- + ! ' shows only '!' in jaira update, plan items 6 and 7 unticked.
+- **2026-12-07 10:51 · Berk** — Berk accepted in the chat on 07.12.2026, Claude executed the move
