@@ -468,11 +468,23 @@ func TestPipelineSetsTierAndAgentsInTheLaneFile(t *testing.T) {
 	}
 }
 
+// agents above 1 is accepted and written on a lane that writes the outcome.
+func TestPipelineAcceptsAgentsOnAnOutcomeLane(t *testing.T) {
+	m := pipelineModel(t, 130, 40)
+	l := focusLane(t, m, "in-progress")
+	m.pipelineKey("+")
+	if m.isErr {
+		t.Fatalf("refused: %q", m.message)
+	}
+	if got, _ := os.ReadFile(l.Source); !strings.Contains(string(got), "agents: 2") {
+		t.Errorf("agents: 2 was not written:\n%s", got)
+	}
+}
+
 // A setting the loader would refuse, or one on a lane nobody's agent runs,
 // says why and writes nothing.
 func TestPipelineRefusedSettingSaysWhy(t *testing.T) {
 	for _, c := range []struct{ lane, key, want string }{
-		{"in-progress", "+", "agents above 1"},
 		{"backlog", "t", "no agent step"},
 		{"backlog", "+", "no agent step"},
 		{"backlog", "-", "no agent step"},

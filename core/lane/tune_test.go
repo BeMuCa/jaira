@@ -68,10 +68,21 @@ func TestSetAgentsBackToOneRestoresTheFile(t *testing.T) {
 	}
 }
 
+// agents above 1 is allowed on every lane, one that writes the outcome too.
+func TestTuneAcceptsAgentsOnALaneThatWritesTheOutcome(t *testing.T) {
+	writer := strings.Replace(tuneReviewer, "[review-summary]", "[outcome-what]", 1)
+	l := tunable(t, writer)
+	if err := SetAgents(l, 2); err != nil {
+		t.Fatalf("SetAgents(2) on an outcome lane: %v", err)
+	}
+	if got, _ := os.ReadFile(l.Source); !strings.Contains(string(got), "agents: 2") {
+		t.Errorf("agents: 2 was not written:\n%s", got)
+	}
+}
+
 // What the loader would refuse is refused before it is written: a lane file
 // that no longer parses is a lane missing from the board.
 func TestTuneRefusesAndLeavesTheFileAlone(t *testing.T) {
-	writer := strings.Replace(tuneReviewer, "[review-summary]", "[outcome-what]", 1)
 	person := "---\nid: desk\nname: Desk\nrequires-human-exit: true\n---\n"
 	cases := []struct {
 		name string
@@ -79,7 +90,6 @@ func TestTuneRefusesAndLeavesTheFileAlone(t *testing.T) {
 		set  func(*Lane) error
 		want string
 	}{
-		{"agents on a lane that writes the outcome", writer, func(l *Lane) error { return SetAgents(l, 2) }, "agents above 1"},
 		{"agents out of range", tuneReviewer, func(l *Lane) error { return SetAgents(l, 10) }, "1 to 9"},
 		{"agents zero", tuneReviewer, func(l *Lane) error { return SetAgents(l, 0) }, "1 to 9"},
 		{"empty tier", tuneReviewer, func(l *Lane) error { return SetTier(l, "") }, "model-tier"},
