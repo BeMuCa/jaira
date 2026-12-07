@@ -49,7 +49,7 @@ var chatT0 = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 func sendMail(t *testing.T, from *gitref.Repo, to, sender string, at time.Duration, text string) {
 	t.Helper()
 	m := Mail{At: chatT0.Add(at), From: sender, Text: text}
-	if err := Send(from, to, sender, m); err != nil {
+	if err := Send(from, Slug(to), Slug(sender), m); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -65,7 +65,7 @@ func TestChatMergesBothDirectionsOldestFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Chat(ada, []string{"ada"}, "grace")
+	got, err := Chat(ada, []string{Slug("ada")}, Slug("grace"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestChatMergesBothDirectionsOldestFirst(t *testing.T) {
 // A conversation nobody has started is empty, not an error.
 func TestChatWithNobodyIsEmpty(t *testing.T) {
 	ada, _ := chatClones(t)
-	got, err := Chat(ada, []string{"ada"}, "nobody")
+	got, err := Chat(ada, []string{Slug("ada")}, Slug("nobody"))
 	if err != nil || len(got) != 0 {
 		t.Errorf("chat with nobody: %+v, %v; want none and no error", got, err)
 	}
@@ -100,17 +100,17 @@ func TestChatSkipsAnUnreadableLine(t *testing.T) {
 	if err := ada.Fetch(); err != nil {
 		t.Fatal(err)
 	}
-	content, lease, err := grace.ReadInbox("ada", "grace")
+	content, lease, err := grace.ReadInbox(Slug("ada"), Slug("grace"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := grace.WriteInbox("ada", "grace", append([]byte("not json\n"), content...), lease); err != nil {
+	if _, err := grace.WriteInbox(Slug("ada"), Slug("grace"), append([]byte("not json\n"), content...), lease); err != nil {
 		t.Fatal(err)
 	}
 	if err := ada.Fetch(); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Chat(ada, []string{"ada"}, "grace")
+	got, err := Chat(ada, []string{Slug("ada")}, Slug("grace"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,11 +128,42 @@ func TestPartnersAreListedFromEitherDirection(t *testing.T) {
 	if err := ada.Fetch(); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Partners(ada, []string{"ada"})
+	got, err := Partners(ada, []string{Slug("ada")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(got, []string{"carol", "grace"}) {
-		t.Errorf("partners %v, want [carol grace]", got)
+	if want := []string{Slug("carol"), Slug("grace")}; !slices.Equal(got, want) {
+		t.Errorf("partners %v, want %v", got, want)
+	}
+}
+
+// The names a reader holds are plain, but the refs are written under the slug
+// of each name. Chat and Partners take slugs, so a second alias of the same
+// person joins one conversation, and a person with no mail has none.
+func TestChatReadsTheSlugsTheWriterUses(t *testing.T) {
+	ada, grace := chatClones(t)
+	mine := []string{Slug("ada"), Slug("Ada Lovelace")}
+	sendMail(t, grace, "ada", "grace", time.Minute, "to ada")
+	sendMail(t, grace, "Ada Lovelace", "grace", 2*time.Minute, "to the alias")
+	if err := ada.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	partners, err := Partners(ada, mine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(partners, []string{Slug("grace")}) {
+		t.Fatalf("partners %v, want only grace's slug", partners)
+	}
+	got, err := Chat(ada, mine, partners[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Text != "to ada" || got[1].Text != "to the alias" {
+		t.Errorf("chat %+v, want both messages to either alias oldest first", got)
+	}
+	none, err := Chat(ada, mine, Slug("nobody"))
+	if err != nil || len(none) != 0 {
+		t.Errorf("chat with a person with no mail: %+v, %v; want none", none, err)
 	}
 }

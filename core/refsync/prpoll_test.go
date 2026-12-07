@@ -1,11 +1,13 @@
 package refsync_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -224,8 +226,126 @@ func TestAPullRequestAssignedToMeRecordsAnEntry(t *testing.T) {
 	f.open = []string{roleNode(8, "Add login rate limit", []string{"ada", "me"}, nil)}
 	poll(t, grace, f)
 	e := onlyOf(t, entriesOf(t, grace), inbox.PRAssigned)
-	if e.Key != "pr_assigned:8" || e.ID != "" || e.Text != "Add login rate limit" || e.From != "" {
-		t.Errorf("assigned entry %+v, want pr_assigned:8 with the pull request title and no ticket", e)
+	if e.Key != "pr_assigned:8:1" || e.ID != "" || e.Text != "Add login rate limit" || e.From != "" {
+		t.Errorf("assigned entry %+v, want pr_assigned:8:1 with the pull request title and no ticket", e)
+	}
+}
+
+// Two fetches that read the same old poll record both see the review request
+// as new, and name it by the same key, so the inbox keeps one entry.
+func TestTwoPollsFromTheSameOldRecordGiveOneKey(t *testing.T) {
+	_, grace, _, _ := prSetup(t)
+	f := &forge{open: []string{roleNode(9, "Fix retry backoff", nil, nil)}}
+	poll(t, grace, f)
+	backdate(t, grace)
+	old := readPollRecord(t, grace)
+	f.open = []string{roleNode(9, "Fix retry backoff", nil, []string{"me"})}
+	poll(t, grace, f)
+	writePollRecord(t, grace, old)
+	poll(t, grace, f)
+	got := entriesOfKind(entriesOf(t, grace), inbox.PRReview)
+	if len(got) != 1 || got[0].Key != "pr_review_requested:9:1" {
+		t.Errorf("review entries %+v, want one with key pr_review_requested:9:1", got)
+	}
+}
+
+// An assignment taken away and given again is a new assignment: it is reported
+// again, under its own key, and the first one stays in the inbox.
+func TestAReassignmentIsReportedAgain(t *testing.T) {
+	_, grace, _, _ := prSetup(t)
+	assigned := func(who ...string) string {
+		return roleNode(8, "Add login rate limit", who, nil)
+	}
+	f := &forge{open: []string{assigned("ada")}}
+	poll(t, grace, f)
+	for _, step := range []string{assigned("ada", "me"), assigned("ada"), assigned("ada", "me")} {
+		backdate(t, grace)
+		f.open = []string{step}
+		poll(t, grace, f)
+	}
+	var keys []string
+	for _, e := range entriesOfKind(entriesOf(t, grace), inbox.PRAssigned) {
+		keys = append(keys, e.Key)
+	}
+	slices.Sort(keys)
+	if want := []string{"pr_assigned:8:1", "pr_assigned:8:2"}; !slices.Equal(keys, want) {
+		t.Errorf("assignment keys %v, want %v", keys, want)
+	}
+}
+
+// A fetch whose entries cannot be recorded leaves the poll record as it was, so
+// the next fetch asks again and reports the same change. The inbox lock is held
+// by a directory, so the record fails after the lock timeout.
+func TestAFailedRecordLeavesThePollRecordUnchanged(t *testing.T) {
+	_, grace, _, _ := prSetup(t)
+	stateDir := grace.store.RepoStateDir()
+	f := &forge{open: []string{roleNode(8, "Add login rate limit", []string{"ada"}, nil)}}
+	poll(t, grace, f)
+	backdate(t, grace)
+	before := readPollRecord(t, grace)
+	f.open = []string{roleNode(8, "Add login rate limit", []string{"ada", "me"}, nil)}
+	if err := os.Mkdir(filepath.Join(stateDir, "inbox.lock"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(filepath.Join(stateDir, "inbox.lock"))
+	grace.syncer.PR = &refsync.PRPoll{Run: f.run, Look: func(string) (string, error) { return "/usr/bin/gh", nil }}
+	if _, err := grace.syncer.Incoming(); err == nil {
+		t.Fatal("incoming with a locked inbox succeeded, so the record failure was not exercised")
+	}
+	if after := readPollRecord(t, grace); !bytes.Equal(after, before) {
+		t.Errorf("poll record changed by a fetch that recorded nothing:\n%s\nwant\n%s", after, before)
+	}
+}
+
+// A ticket whose pull request the poll has seen stays known after the pull
+// request is merged or closed, so the ticket does not wait for one.
+func TestAPullRequestStaysKnownAfterItIsMergedOrClosed(t *testing.T) {
+	_, grace, id, handle := prSetup(t)
+	stateDir := grace.store.RepoStateDir()
+	if refsync.PRKnown(stateDir)(id) {
+		t.Fatal("a ticket is known to have a pull request before any poll")
+	}
+	f := &forge{open: []string{prNode(5, handle)}}
+	poll(t, grace, f)
+	if !refsync.PRKnown(stateDir)(id) {
+		t.Fatal("an open pull request is not known")
+	}
+	backdate(t, grace)
+	f.open = nil
+	f.state = `{"data":{"repository":{"pullRequest":{"state":"MERGED"}}}}`
+	poll(t, grace, f)
+	onlyOf(t, entriesOf(t, grace), inbox.PRMerged)
+	if !refsync.PRKnown(stateDir)(id) {
+		t.Errorf("a merged pull request is no longer known")
+	}
+	backdate(t, grace)
+	f.open = []string{prNode(6, handle)}
+	poll(t, grace, f)
+	backdate(t, grace)
+	f.open = nil
+	f.state = `{"data":{"repository":{"pullRequest":{"state":"CLOSED"}}}}`
+	poll(t, grace, f)
+	onlyOf(t, entriesOf(t, grace), inbox.PRClosed)
+	if !refsync.PRKnown(stateDir)(id) {
+		t.Errorf("a closed pull request is no longer known")
+	}
+}
+
+// readPollRecord is the poll record as it is on disk.
+func readPollRecord(t *testing.T, s side) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(s.store.RepoStateDir(), "pr-poll.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// writePollRecord puts a poll record back, as a fetch that read it earlier would see it.
+func writePollRecord(t *testing.T, s side, b []byte) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(s.store.RepoStateDir(), "pr-poll.json"), b, 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
 

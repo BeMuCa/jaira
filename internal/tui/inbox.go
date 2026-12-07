@@ -9,6 +9,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -30,7 +31,7 @@ func (m *Model) loadInbox() {
 		m.warnings = append(m.warnings, "inbox: "+err.Error())
 		return
 	}
-	derived := inbox.DeriveBoard(m.store, m.allTickets, m.milestones, m.isMe, time.Now())
+	derived := inbox.DeriveBoard(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), time.Now())
 	m.inboxEntries = inbox.Visible(*st, derived)
 	for _, e := range m.inboxEntries {
 		if e.ID != "" {
@@ -158,7 +159,10 @@ func (m *Model) loadChat() {
 	if m.refSync == nil || m.refSync.Repo == nil {
 		return
 	}
-	mine := identity.Aliases(m.store.Root)
+	var mine []string
+	for _, a := range identity.Aliases(m.store.Root) {
+		mine = append(mine, inbox.Slug(a))
+	}
 	partners, err := inbox.Partners(m.refSync.Repo, mine)
 	if err != nil {
 		m.warnings = append(m.warnings, "chat: "+err.Error())
@@ -281,6 +285,17 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 	return b.String()
 }
 
+// chatName is the name a chat partner is shown by: the people-list name whose
+// slug it is, else the slug without the hash inbox.Slug adds.
+func chatName(slug string) string {
+	for _, p := range boardPeople.Load().Sorted() {
+		if inbox.Slug(p.Name) == slug {
+			return p.Name
+		}
+	}
+	return inbox.Unslug(slug)
+}
+
 // renderChat is the Chat tab: the people on the left, and on the right the
 // conversation with the one under the cursor, oldest first. A line the reader
 // wrote starts with "> ". In rows lines the people scroll with the cursor and
@@ -292,7 +307,7 @@ func (m *Model) renderChat(rows int) string {
 	start, end := fitWindow(m.chatIdx, rowCosts(len(m.chatPartners)), rows)
 	people := make([]string, 0, end-start)
 	for i := start; i < end; i++ {
-		name := inbox.Clean(boardPeople.Load().Canonical(m.chatPartners[i]))
+		name := inbox.Clean(chatName(m.chatPartners[i]))
 		if i == m.chatIdx {
 			people = append(people, stySelected.Render("▌ "+name))
 		} else {

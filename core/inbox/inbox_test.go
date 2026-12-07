@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -265,5 +266,58 @@ func TestAckTicketAssignmentsLeavesMessagesAboutTheTicket(t *testing.T) {
 	}
 	if got := keysOf(t, dir); len(got) != 1 || got[0] != "msg:about-a" {
 		t.Errorf("keys %v after AckTicketAssignments, want only the message about AAAAAA", got)
+	}
+}
+
+// Only assignments and takeovers are acked: a give-back, a comment on a pull
+// request and a message about the ticket all stay until they are read.
+func TestAckTicketAssignmentsAcksOnlyAssignedAndTaken(t *testing.T) {
+	dir := t.TempDir()
+	about := func(key string, kind Kind) Entry {
+		return Entry{Key: key, Kind: kind, ID: "AAAAAA", From: "alex", At: time.Now()}
+	}
+	if _, err := Record(dir,
+		about("assigned:a", Assigned), about("taken:a", Taken),
+		about("gave:a", GaveBack), about("comment:a", PRComment), about("msg:a", Message),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := AckTicketAssignments(dir, "AAAAAA"); err != nil {
+		t.Fatal(err)
+	}
+	got := keysOf(t, dir)
+	slices.Sort(got)
+	if want := []string{"comment:a", "gave:a", "msg:a"}; !slices.Equal(got, want) {
+		t.Errorf("keys %v after AckTicketAssignments, want %v", got, want)
+	}
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"assigned:a", "taken:a"} {
+		if _, ok := st.Acked[k]; !ok {
+			t.Errorf("%s was not acked by AckTicketAssignments", k)
+		}
+	}
+}
+
+// A derived kind's acked key stays for good: it is what keeps a still-true
+// question or pull-request-ready hidden, so pruneAfter must not drop it.
+func TestAckedDerivedKeysAreNotPruned(t *testing.T) {
+	dir := t.TempDir()
+	old := time.Now().Add(-31 * 24 * time.Hour)
+	raw, _ := json.Marshal(State{Acked: map[string]time.Time{"pr_ready:AAAAAA": old}})
+	if err := os.WriteFile(filepath.Join(dir, FileName), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Record(dir, entry("x", "BBBBBB")); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := st.Acked["pr_ready:AAAAAA"]; !ok {
+		t.Errorf("acked pr_ready key aged 31 days was pruned; it would come back")
 	}
 }

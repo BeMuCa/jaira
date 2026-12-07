@@ -1545,7 +1545,8 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	for k, v := range refTips {
 		ticketSeen[k] = v
 	}
-	entries = append(entries, y.prEntries(ids, owned, titles, batch)...)
+	polled, commitPR := y.prEntries(ids, owned, titles, batch)
+	entries = append(entries, polled...)
 	// Recorded before the seen-state is saved: if the write fails the next
 	// fetch reports the same change again, instead of it being forgotten here.
 	newly := map[string]bool{}
@@ -1556,6 +1557,8 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		if err != nil {
 			return nil, err
 		}
+		// The poll record follows its entries: saved only once they are recorded.
+		commitPR()
 		for _, e := range added {
 			if e.Kind == inbox.Assigned {
 				newly[e.ID] = true

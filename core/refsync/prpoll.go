@@ -34,6 +34,9 @@ type prPoll struct {
 	At    time.Time         `json:"at"`
 	Open  map[string]prOpen `json:"open"`
 	Roles map[string]prRole `json:"roles"`
+	// Closed holds the pull requests that left the open list as merged or closed,
+	// so PRKnown still knows their tickets.
+	Closed map[string]prOpen `json:"closed,omitempty"`
 }
 
 type prOpen struct {
@@ -47,6 +50,12 @@ type prOpen struct {
 type prRole struct {
 	Assignee  bool `json:"assignee"`
 	Requested bool `json:"requested"`
+	// AssigneeGained and RequestedGained count how often each role was newly
+	// gained on this pull request. The count is part of the key of the entry a
+	// gain records, so the same gain read twice is one key, and a gain made again
+	// after a loss is a new one.
+	AssigneeGained  int `json:"assignee_gained,omitempty"`
+	RequestedGained int `json:"requested_gained,omitempty"`
 }
 
 // prEntries asks the forge at most every PRInterval and returns what changed:
@@ -54,15 +63,20 @@ type prRole struct {
 // and on any open pull request an assignment to this user or a review requested
 // from them. owned holds the handle of each ticket of this user; a pull request
 // is this user's when one of its tickets is. titles holds each ticket's title by id.
-func (y *Syncer) prEntries(ids []string, owned map[string]bool, titles map[string]string, batch string) []inbox.Entry {
+//
+// The new poll record is not saved here: commit saves it, and the caller runs
+// commit only once the entries are recorded. A fetch that records nothing then
+// leaves the record as it was, so the next fetch reports the same change again.
+func (y *Syncer) prEntries(ids []string, owned map[string]bool, titles map[string]string, batch string) (out []inbox.Entry, commit func()) {
+	none := func() {}
 	if y.PR == nil || y.PR.Run == nil || y.Store == nil {
-		return nil
+		return nil, none
 	}
 	path := filepath.Join(y.Store.RepoStateDir(), prPollFile)
 	st := readPRPoll(path)
 	now := time.Now()
 	if d := now.Sub(st.At); d >= 0 && d < PRInterval {
-		return nil
+		return nil, none
 	}
 	idOf := map[string]string{}
 	for _, id := range ids {
@@ -88,32 +102,37 @@ func (y *Syncer) prEntries(ids []string, owned map[string]bool, titles map[strin
 		// No gh or glab, no sign-in, no forge, or a failed read: silent. The time
 		// is kept, so a missing tool is not asked for again on every fetch.
 		st.At = now
-		writePRPoll(path, st)
-		return nil
+		return nil, func() { savePRPoll(path, st) }
 	}
 	baseline := st.Open == nil
 	roleBaseline := st.Roles == nil
 	next := map[string]prOpen{}
 	roles := map[string]prRole{}
 	listed := map[string]bool{}
-	var out []inbox.Entry
+	closed := map[string]prOpen{}
+	for n, c := range st.Closed {
+		closed[n] = c
+	}
 	for _, p := range status.PRs {
 		n := strconv.Itoa(p.Number)
 		role := prRole{
 			Assignee:  slices.Contains(p.Assignees, status.Viewer),
 			Requested: slices.Contains(p.ReviewRequested, status.Viewer),
 		}
-		roles[n] = role
+		prev := st.Roles[n]
+		role.AssigneeGained, role.RequestedGained = prev.AssigneeGained, prev.RequestedGained
 		if !roleBaseline {
 			// Every open pull request counts here, not only those naming a ticket of this user.
-			prev := st.Roles[n]
 			if role.Assignee && !prev.Assignee {
-				out = append(out, entry(inbox.PRAssigned, "pr_assigned:"+n, p.Tickets, "", p.Title, now))
+				role.AssigneeGained++
+				out = append(out, entry(inbox.PRAssigned, "pr_assigned:"+n+":"+strconv.Itoa(role.AssigneeGained), p.Tickets, "", p.Title, now))
 			}
 			if role.Requested && !prev.Requested {
-				out = append(out, entry(inbox.PRReview, "pr_review_requested:"+n+":"+now.UTC().Format(time.RFC3339Nano), p.Tickets, "", p.Title, now))
+				role.RequestedGained++
+				out = append(out, entry(inbox.PRReview, "pr_review_requested:"+n+":"+strconv.Itoa(role.RequestedGained), p.Tickets, "", p.Title, now))
 			}
 		}
+		roles[n] = role
 		if ticketOf(p.Tickets) == "" {
 			continue
 		}
@@ -144,12 +163,29 @@ func (y *Syncer) prEntries(ids []string, owned map[string]bool, titles map[strin
 			next[n] = prev
 		case state == "merged":
 			out = append(out, entry(inbox.PRMerged, "pr_merged:"+n, prev.Tickets, "", "", now))
+			closed[n] = prev
 		case state == "closed":
 			out = append(out, entry(inbox.PRClosed, "pr_closed:"+n, prev.Tickets, "", "", now))
+			closed[n] = prev
 		}
 	}
-	writePRPoll(path, prPoll{At: now, Open: next, Roles: roles})
-	return out
+	return out, func() { savePRPoll(path, prPoll{At: now, Open: next, Roles: roles, Closed: closed}) }
+}
+
+// PRKnown answers for the tickets the poll record knows a pull request for: open,
+// merged or closed. It reads the record once, when it is called; without a
+// record it knows none.
+func PRKnown(stateDir string) func(id string) bool {
+	st := readPRPoll(filepath.Join(stateDir, prPollFile))
+	handles := map[string]bool{}
+	for _, open := range []map[string]prOpen{st.Open, st.Closed} {
+		for _, p := range open {
+			for _, h := range p.Tickets {
+				handles[h] = true
+			}
+		}
+	}
+	return func(id string) bool { return handles[ticket.Handle(id)] }
 }
 
 // readPRPoll reads the poll record. A missing or unreadable one is an empty
@@ -177,6 +213,25 @@ func writePRPoll(path string, st prPoll) {
 		return
 	}
 	_ = ticket.WriteAtomic(path, append(b, '\n'))
+}
+
+// savePRPoll is the locked write of the poll record: it reads the record again
+// under the lock and keeps it when a later poll has already written a newer one.
+// A lock that cannot be taken is silent, as a failed write is: the next fetch
+// asks again.
+func savePRPoll(path string, st prPoll) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	unlock, err := ticket.LockFile(path + ".lock")
+	if err != nil {
+		return
+	}
+	defer unlock()
+	if cur := readPRPoll(path); cur.At.After(st.At) {
+		return
+	}
+	writePRPoll(path, st)
 }
 
 // after reports whether RFC 3339 time a is later than b. An unreadable or empty

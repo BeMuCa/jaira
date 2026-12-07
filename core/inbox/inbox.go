@@ -258,10 +258,13 @@ func AckTicket(dir, id string) error {
 }
 
 // AckTicketAssignments acks the assignments and takeovers about one ticket. A
-// message about it stays until it is acked by its key.
+// message, a give-back or a pull-request comment about it stays until it is
+// acked by its key.
 func AckTicketAssignments(dir, id string) error {
 	return update(dir, func(st *State, now time.Time) {
-		ackWhere(st, now, func(e Entry) bool { return e.ID == id && e.Kind != Message })
+		ackWhere(st, now, func(e Entry) bool {
+			return e.ID == id && (e.Kind == Assigned || e.Kind == Taken)
+		})
 	})
 }
 
@@ -299,7 +302,7 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 	now := time.Now()
 	fn(st, now)
 	for k, t := range st.Acked {
-		if now.Sub(t) > pruneAfter {
+		if now.Sub(t) > pruneAfter && !isDerivedKey(k) {
 			delete(st.Acked, k)
 		}
 	}

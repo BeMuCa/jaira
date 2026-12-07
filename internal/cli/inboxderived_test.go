@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -63,4 +64,44 @@ func TestInboxDerivesOverEveryBoard(t *testing.T) {
 	if questions != 1 || milestoneDone != 0 {
 		t.Fatalf("inbox rows %+v, want the question on the video ticket and no milestone_done", inboxRows(t, dir))
 	}
+}
+
+// A done ticket waits for a pull request only until the poll record knows one
+// for it; the record is written here as the poll leaves it.
+func TestAKnownPullRequestSilencesPRReady(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	dir, id := dodTestStore(t)
+	h := ticket.Handle(id)
+	if out, err := runCLI(t, dir, "move", h, "--to", "done", "--force"); err != nil {
+		t.Fatalf("move to done: %v\n%s", err, out)
+	}
+	if n := countInboxKind(t, dir, "pr_ready"); n != 1 {
+		t.Fatalf("pr_ready rows %d before a pull request is known, want 1", n)
+	}
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := fmt.Sprintf(`{"at":"2026-12-01T00:00:00Z","open":{"5":{"tickets":[%q]}},"roles":{}}`, h)
+	if err := os.MkdirAll(s.RepoStateDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.RepoStateDir(), "pr-poll.json"), []byte(rec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if n := countInboxKind(t, dir, "pr_ready"); n != 0 {
+		t.Errorf("pr_ready rows %d with a known pull request, want 0", n)
+	}
+}
+
+// countInboxKind is how many rows of one kind jaira inbox lists.
+func countInboxKind(t *testing.T, dir, kind string) int {
+	t.Helper()
+	var n int
+	for _, r := range inboxRows(t, dir) {
+		if r.Kind == kind {
+			n++
+		}
+	}
+	return n
 }

@@ -33,13 +33,15 @@ type MilestoneState struct {
 // terminal lane of its board. Filed says whether a ticket that is not in
 // Tickets is filed away in the logbook; a milestone member that is in neither
 // is not finished. Now stands in for the time of a milestone none of whose
-// tickets is on the board any more.
+// tickets is on the board any more. HasPR says whether the poll record knows a
+// pull request for a ticket, open, merged or closed; nil knows none.
 type DeriveInput struct {
 	Tickets    []*ticket.Ticket
 	Milestones []MilestoneState
 	Mine       func(name string) bool
 	Terminal   func(t *ticket.Ticket) bool
 	Filed      func(id string) bool
+	HasPR      func(id string) bool
 	Now        time.Time
 }
 
@@ -86,7 +88,7 @@ func Derive(in DeriveInput) []Entry {
 				From: t.UpdatedBy, At: t.UpdatedAt,
 			})
 		}
-		if in.Terminal(t) && !inOpen[t.ID] {
+		if in.Terminal(t) && !inOpen[t.ID] && (in.HasPR == nil || !in.HasPR(t.ID)) {
 			out = append(out, Entry{
 				Key:  "pr_ready:" + t.ID,
 				Kind: PRReady, ID: t.ID, Title: t.Title,
@@ -136,8 +138,9 @@ func Derive(in DeriveInput) []Entry {
 // DeriveBoard is Derive over the whole repository: tickets is every board's
 // tickets, each judged by the terminal lane of its own board; ms is every
 // milestone; a ticket filed away is read from the store's logbook, only once a
-// milestone has a member that is not on the board. mine is the reader's name test.
-func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, now time.Time) []Entry {
+// milestone has a member that is not on the board. mine is the reader's name test;
+// hasPR says which tickets the poll record knows a pull request for.
+func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, hasPR func(id string) bool, now time.Time) []Entry {
 	states := make([]MilestoneState, 0, len(ms))
 	for _, m := range ms {
 		states = append(states, MilestoneState{ID: m.ID, Name: m.Name, Tickets: m.Members(), Filed: m.Filed()})
@@ -148,6 +151,7 @@ func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Mile
 		Milestones: states,
 		Mine:       mine,
 		Terminal:   boardTerminal(s.Root),
+		HasPR:      hasPR,
 		Filed: func(id string) bool {
 			if filedAway == nil {
 				filedAway = s.FiledAwayIDs()
@@ -189,6 +193,19 @@ func mineTicket(t *ticket.Ticket, mine func(string) bool) bool {
 		return mine(t.Assignee)
 	}
 	return t.Creator != "" && mine(t.Creator)
+}
+
+// derivedKeyPrefixes are the key prefixes Derive gives its kinds. An acked
+// derived key is kept past pruneAfter: it is what keeps a still-true entry hidden.
+var derivedKeyPrefixes = []string{"question:", "acceptance:", "pr_ready:", "milestone_done:"}
+
+func isDerivedKey(k string) bool {
+	for _, p := range derivedKeyPrefixes {
+		if strings.HasPrefix(k, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // shortHash is the first eight hex digits of the SHA-1 of s, as slug.go uses.

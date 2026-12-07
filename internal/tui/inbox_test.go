@@ -2,11 +2,15 @@ package tui
 
 import (
 	"fmt"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -221,7 +225,7 @@ func TestEnterOnAMessageAcksIt(t *testing.T) {
 
 func TestTheChatTabIsReadOnlyAndSaysHowToAnswer(t *testing.T) {
 	m := newTestModel(t, 150, 40)
-	m.chatPartners = []string{"alex"}
+	m.chatPartners = []string{inbox.Slug("alex")}
 	m.chatLines = []inbox.ChatLine{
 		{Mail: inbox.Mail{At: time.Now().Add(-2 * time.Minute), From: "alex", Text: "ready for review?"}},
 		{Mail: inbox.Mail{At: time.Now().Add(-time.Minute), From: "me", Text: "yes, look at it"}, Out: true},
@@ -380,7 +384,7 @@ func TestTheChatShowsTheNewestMessage(t *testing.T) {
 	m := newTestModel(t, 150, 30)
 	m.openComms()
 	m.commsTab = commsChat
-	m.chatPartners = []string{"ada"}
+	m.chatPartners = []string{inbox.Slug("ada")}
 	m.chatIdx = 0
 	for i := 0; i < 40; i++ {
 		m.chatLines = append(m.chatLines, inbox.ChatLine{Mail: inbox.Mail{At: time.Now().UTC(), From: "ada", Text: fmt.Sprintf("message %02d", i)}})
@@ -392,4 +396,42 @@ func TestTheChatShowsTheNewestMessage(t *testing.T) {
 	if strings.Contains(out, "message 00") {
 		t.Errorf("the oldest message is shown instead of the newest:\n%s", out)
 	}
+}
+
+// The chat reads the refs under the slug of each of the reader's names, which
+// is how jaira msg writes them, and shows a partner by name, not by slug.
+func TestTheChatTabReadsTheSlugsTheWriterUses(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newTestModel(t, 150, 40)
+	repo := mailRepo(t)
+	m.refSync = &refsync.Syncer{Repo: repo}
+	if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug("grace"), inbox.Mail{At: time.Now().UTC(), From: "grace", Text: "hello from grace"}); err != nil {
+		t.Fatal(err)
+	}
+	m.loadChat()
+	if len(m.chatLines) != 1 || m.chatLines[0].Text != "hello from grace" {
+		t.Fatalf("chat lines %+v, want the message from grace", m.chatLines)
+	}
+	m.openComms()
+	m.commsTab = commsChat
+	out := stripANSI(m.render())
+	if !strings.Contains(out, "grace") || strings.Contains(out, "grace-") {
+		t.Errorf("the partner is not shown by name:\n%s", out)
+	}
+}
+
+// mailRepo is a clone with a bare remote behind it, so Send has somewhere to push.
+func mailRepo(t *testing.T) *gitref.Repo {
+	t.Helper()
+	root := t.TempDir()
+	bare := filepath.Join(root, "board.git")
+	dir := filepath.Join(root, "ada")
+	for _, args := range [][]string{{"init", "--bare", "--quiet", bare}, {"clone", "--quiet", bare, dir}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	return &gitref.Repo{Dir: dir, Remote: "origin", AuthorName: "ada", AuthorEmail: "ada@example.test"}
 }

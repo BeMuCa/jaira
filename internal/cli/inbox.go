@@ -11,6 +11,7 @@ import (
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -115,7 +116,7 @@ func waiting(s *ticket.Store) ([]inbox.Entry, error) {
 		ms = loaded
 	}
 	mine := func(name string) bool { return coreidentity.IsMe(s.Root, name) }
-	derived := inbox.DeriveBoard(s, all, ms, mine, time.Now())
+	derived := inbox.DeriveBoard(s, all, ms, mine, refsync.PRKnown(s.RepoStateDir()), time.Now())
 	return inbox.Visible(*st, derived), nil
 }
 

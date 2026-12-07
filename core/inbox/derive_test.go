@@ -81,6 +81,21 @@ func TestAPRReadyIsDerivedForATerminalTicketInNoOpenMilestone(t *testing.T) {
 	}
 }
 
+// A ticket the poll record knows a pull request for (open, merged or closed) is
+// not waiting for one: pr_ready is not derived for it.
+func TestAPRReadyIsNotDerivedWhenAPullRequestIsKnown(t *testing.T) {
+	tk := mineTicketWith("AAAAAA", "done")
+	in := DeriveInput{Tickets: []*ticket.Ticket{tk}, Mine: me, Terminal: doneLane, Now: t0}
+	in.HasPR = func(id string) bool { return id == "AAAAAA" }
+	if got := Derive(in); hasKind(got, PRReady) {
+		t.Errorf("pr_ready for a ticket with a known pull request: %v", kindsOf(got))
+	}
+	in.HasPR = func(string) bool { return false }
+	if got := Derive(in); !hasKind(got, PRReady) {
+		t.Errorf("no pull request known, but no pr_ready: %v", kindsOf(got))
+	}
+}
+
 func TestAPRReadyWaitsWhileTheTicketIsInAnOpenMilestone(t *testing.T) {
 	tk := mineTicketWith("AAAAAA", "done")
 	open := []MilestoneState{{ID: "m1", Name: "wave", Tickets: []string{"AAAAAA", "ZZZZZZ"}}}
