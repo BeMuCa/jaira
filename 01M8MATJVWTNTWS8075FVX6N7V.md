@@ -1,7 +1,7 @@
 ---
 id: 01M8MATJVWTNTWS8075FVX6N7V
 title: "Comms-Block oben rechts: Benachrichtigungen und Chat"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:56:09Z
+updated-at: 2026-12-07T00:56:12Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T00:55:56Z
@@ -33,10 +33,10 @@ outcome-what: "chat reads Slug refs and names partners by people-list name or sl
 outcome-why: "testing send-back"
 outcome-resolves: "hunt findings 1-6 of 07.12"
 review-summary: "Full review of c4f03b2c..a16c2dfb (8 commits). The TUI drops the WQNRQN banner line and the i list; the header now shows a '✉ n' block right of 'N tickets' (accent colour when n>0, dim at 0, short form '✉n' on a full header). B opens a Comms modal with tabs '(N) Notification' and '(C) Chat'. Notification lists recorded and board-derived entries newest first with a detail pane; enter opens the ticket and acks only that entry, x acks it. Chat lists partners from refs/jaira/inbox/<to>/<from> under inbox.Slug of every alias and merges both directions oldest first, read-only. core/inbox gains 15 kinds: five derived on each read from board state (question/reject request in human, acceptance in signoff, pr_ready for a terminal ticket outside an open milestone with no known PR, milestone_done), keyed with a hash so a new question or round re-notifies, and their acks never pruned. core/refsync records gave_back and rejected from ticket diffs, new milestone/epic/roadmap from ref tips (baselined once, author = ref commit author), and polls gh/glab at most every 15 min (pr-poll.json, locked, saved after RecordFetch) for comments, merges, closes, PR assignee and review-request gains. jaira inbox shows the same list with a kind per ticket in --json. go vet and go test of core/inbox, refsync, gitref, pr, shipped, internal/tui, internal/cli all pass."
-round: 4
-back-from: testing
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 review-gaps: |-
   note: edge: fix-now: Comms cannot be closed after any message raised inside it - internal/tui/model.go:2047 notify sets returnTo=modeComms, then keyComms esc (internal/tui/inbox.go:82) sets mode=returnTo=modeComms forever; reproduced: enter on a pr_merged entry whose ticket is no longer on the board (normal once it is filed to the logbook) shows 'ticket: not found', and after that esc stays in mode 24; fix: keep Comms' own way back in a field set by openComms (or drop modeComms from notify's returnTo list) and add a test enter-on-missing-ticket, esc, esc -> board
   note: edge: fix-now: a chat message wider than the modal is cut off, not wrapped - internal/tui/inbox.go renderChat joins unwrapped lines and the modal's MaxWidth clips them; reproduced at width 100: a 200-character message never shows its end; fix: wrap each conversation line to the pane width as commsDetail already does, plus a test
