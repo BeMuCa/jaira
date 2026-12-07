@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:47:57Z
+updated-at: 2026-12-07T00:47:59Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T00:40:22Z
@@ -38,7 +38,7 @@ back-from: testing
 back-by: lane
 back-count: 2
 review-gaps: "folded writePRPoll into savePRPoll (core/refsync/prpoll.go): its only caller after this change, and it repeated savePRPoll's MkdirAll. Left: derivedKeyPrefixes (core/inbox/derive.go) repeats the four key prefixes Derive builds as literals - kept, a shared const set would touch every key line for no behaviour; chatName calls boardPeople.Load().Sorted() per partner per render - people lists are tiny, not hoisted; Unslug regex has no existing twin (grepped for the hash pattern); PRKnown reads pr-poll.json once per loadInbox/waiting, not in a loop; Closed map in pr-poll.json grows without bound (pre-noted by critique, behaviour, not a cleanup)."
-test-verdict: "fail: suite green RC=0 on 8 packages; DoD 7 unmet in the app: Chat tab reads refs by plain name while jaira msg writes name-hash slugs, so real messages never show (internal/tui/inbox.go:161)"
+test-verdict: "pass: suite green (RC=0) over core/inbox core/refsync core/gitref core/pr internal/cli internal/tui core/release core/shipped with -count=1 -p 2 and the three skips; DoD 1-5 and 7-10 proof tests exist and pass, DoD 6 superseded by 9; behaviour on scratch board: alice msg bob, bob inbox lists it, bob Chat via real refs shows it, failure path exits 1 with no ref written, two parallel writers: one landed, one refused with a clear error (edge note); left for the person: none"
 hunt-verdict: "fail: bughunt done at 2784fb39, 6 change findings: 3 blockers (Chat slug mismatch; pr_ready never checks the pull request; derived acks expire after 30 days so still-true entries return), 3 edge (PR role keys and poll race; opening a ticket acks its PR and give-back entries; seen state saved before entries are recorded)"
 ---
 
