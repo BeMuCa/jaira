@@ -1,7 +1,7 @@
 ---
 id: 01M658C3Y2JQJ1ARMW9NG6T54H
 title: Agents per ticket steht per Default auf worker statt lanes
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -19,11 +19,15 @@ blocked-by: []
 related: []
 commits:
   - b9872d8a67d695f61db5829a744aac2869f05fbe
+  - 297d5915f9c817f2c51c44e15a4b962c6e32fd4f
+  - e0293580cc830af16a42d4f1920626f636632696
+  - 3f13312aed7443781fe38e7be21d9d2e706b970a
+  - 6b83c517d8f0745df34af993c248324e6ae10073
   - b9872d8a
   - 297d5915
 created-at: 2026-10-30T01:56:44Z
-updated-at: 2026-10-30T22:03:14Z
-updated-by: berkc
+updated-at: 2026-12-07T10:53:28Z
+updated-by: Berk
 claimed-by: berk-ca-2129199
 claimed-at: 2026-10-30T21:40:58Z
 outcome-what: "README table rows say worker is the default and dispatcher is the lanes opt-in, fixing the one critique finding"
