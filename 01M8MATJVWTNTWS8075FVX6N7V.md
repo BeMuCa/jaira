@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-07T00:40:22Z
+updated-at: 2026-12-07T00:42:12Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-07T00:40:22Z
@@ -126,3 +126,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-07 00:29 · Berk** — round 2 (testing send-back) in progress: findings 3,4 (core/inbox ack/prune) and 5,6 (refsync poll: locked save after RecordFetch, counters pr_assigned:n:k / pr_review_requested:n:k, Closed map kept for PRKnown) done with red-first tests, core/inbox and poll tests green; still to do: finding 1 TUI loadChat slugs + partner names, finding 2 wiring of refsync.PRKnown into internal/cli/inbox.go and internal/tui/inbox.go DeriveBoard calls, release notes check, DoD proofs 7/9/10, full verify
 - **2026-12-07 00:38 · Berk** — critique round 3 (last) on 2784fb39..33a4440a, reads only the answers to the 6 hunt findings + testing note 00:22: all addressed. pr-poll lock: own file pr-poll.json.lock (ticket.LockFile, deferred unlock, timeout -> silent), taken only in savePRPoll after the gh call and after RecordFetch has released the inbox lock, so no nesting/deadlock and no lock across gh; commitPR runs on every fetch with a store (RecordFetch always runs), so At still advances with no entries. Two racing fetches compute the same gain counter -> one key. Chat: loadChat passes inbox.Slug(alias) like msg.go:71 and refsync.go:1353; TestTheChatTabReadsTheSlugsTheWriterUses writes via real inbox.Send. Let stand (not data loss): Closed map in pr-poll.json grows unbounded. Ran go test ./internal/tui (ok) and ./internal/cli -run Inbox|PullRequest|PRReady (ok). review-summary=none.
 - **2026-12-07 00:39 · Berk** — optimize: one cleanup, writePRPoll folded into savePRPoll (single caller, duplicate MkdirAll); go vet + go test ./core/refsync green; rest left as listed in review-gaps.
+- **2026-12-07 00:42 · Berk** — bughunt: change: core/inbox/inbox.go:305 - class: acked-key records that are exempt from pruning and keyed per round, so they only grow; example: question:<ID>:<hash> and acceptance:<ID>:<hash> get a new hash every round, each ack is now kept forever, so inbox.json (rewritten whole under lock on every update) grows with every acked round and never for tickets that left the board; same pattern in core/refsync/prpoll.go:166-170 where prPoll.Closed gains an entry per merged or closed pull request and is never trimmed; edge, not a blocker; ran: read
