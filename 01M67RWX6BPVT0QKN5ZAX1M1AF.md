@@ -14,13 +14,14 @@ context: |-
 definition-of-done: "jaira create ohne Default-Board-Datei legt ein Ticket an, dessen Options 'planning' angehakt hat; Test dafuer"
 tags:
   - cli
-blocked-by: []
+blocked-by:
+  - 01M98503M9EATYSCVYG0G61A93
 related: []
 commits:
   - 8a9fa6a46d4adc8147319eab9737da13a703f18e
   - e7716c03b171b3a3c29d9152136cad682d99cb03
 created-at: 2026-10-31T01:24:00Z
-updated-at: 2026-12-07T11:42:50Z
+updated-at: 2026-12-07T11:42:54Z
 updated-by: Berk
 claimed-by: berk-ca-3129208
 claimed-at: 2026-10-31T01:27:35Z
