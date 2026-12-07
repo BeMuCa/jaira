@@ -1,7 +1,7 @@
 ---
 id: 01M8N2J3MPGF6RTRK0352R6AX5
 title: "Auf der Roadmap nimmt y im Dialog 'Take ... off the roadmap?' den Milestone nicht herunter"
-status: human
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,11 +19,15 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-11-30T01:54:23Z
-updated-at: 2026-12-07T00:29:16Z
+updated-at: 2026-12-07T00:29:19Z
 updated-by: Berk
 claimed-by: worker-2r6ax5
 claimed-at: 2026-11-30T02:02:07Z
 question: "Same root cause as DGGQ8Q (keylayout.go reads the Kitty base key, QWERTZ y arrives as z); the fix is already on feat/dggq8q (0400bf4fd). How should 2R6AX5 land? 1 (Recommended) stack feat/2r6ax5 on feat/dggq8q: this branch adds only the roadmap test (x, QWERTZ y, no after: line) and a release-note line; merge after DGGQ8Q. Cost: a stacked branch. 2 cherry-pick the fix here too, plus the test: both branches carry the same 10 lines; git merges identical hunks cleanly but the change shows twice in review. 3 close 2R6AX5 as covered by DGGQ8Q and add its roadmap test to DGGQ8Q: one branch, but that mixes two tickets in one worktree, which the brief forbids."
+round: 2
+back-from: human
+back-by: person
+back-count: 1
 ---
 
 # Auf der Roadmap nimmt y im Dialog 'Take ... off the roadmap?' den Milestone nicht herunter
