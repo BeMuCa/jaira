@@ -29,7 +29,7 @@ commits:
   - 5d76bb5ea6ef5d9938c6b51bbca759b8f04db33b
   - 89e0e828c5a17825aea40058084893155812fefd
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-12-07T10:41:51Z
+updated-at: 2026-12-07T10:42:00Z
 updated-by: Berk
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
@@ -111,3 +111,4 @@ review-check: |-
 - **2026-11-30 02:43 · BeMuCa** — bughunt: done at f1ee778db - 0 change, 1 pre-existing (the lanes show edge above, left as a note for the person: same subject - lane loading - but not this ticket's goal; not filed). Run by the worker itself (brief forbids subagents), not a reader without the ticket. Read core/lane/lane.go agents parse, internal/cli/flow.go showForLane text, internal/cli/tickets.go lanes show. Concurrency: the change writes nothing. Error paths: agents 0 refused at load with file and key. Input: agents 3 on in-progress (outcome-what) now loads.
 - **2026-11-30 02:43 · BeMuCa** — report: agents: N allowed on every lane; show --for-lane, lanes show, skills, README, template say: one after another where the lane changes code, in parallel where it only reads | review, not run (brief: stop at review) | review needs a fresh agent; merge into feat/wfhpzt later
 - **2026-11-30 02:55 · BeMuCa** — review: done at f1ee778db
+- **2026-12-07 10:42 · Berk** — Berk accepted in the chat on 07.12.2026, Claude executed the move
