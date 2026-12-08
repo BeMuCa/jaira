@@ -1,7 +1,7 @@
 ---
 id: 01M59MQBJHB2NW3F3WFXAW9KVT
 title: "Human Review zeigt zuerst, wie der Mensch die Aenderung selbst testet"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -19,9 +19,12 @@ blocked-by: []
 related: []
 commits:
   - 26d4a26af9b1c7e56b09175150b0af34663ceab9
+  - e2e4a2ecda8b26a7da86ee578c1ff93626724e93
+  - c60b7abc3ba822c20e9d2083d1c92b2fa451d107
+  - 11705ba9df70360024f621105b924a1ff995389a
 created-at: 2026-10-19T08:33:51Z
-updated-at: 2026-11-04T21:50:00Z
-updated-by: berkc
+updated-at: 2026-12-08T22:20:33Z
+updated-by: Berk
 claimed-by: berk-ca-1280084
 claimed-at: 2026-11-04T21:24:26Z
 outcome-what: "Sign-off screen and detail of a human-lane ticket open with a 'try it' row of numbered steps (one per line); review-check prompt asks for at most six steps, step 1 builds and starts this change."
