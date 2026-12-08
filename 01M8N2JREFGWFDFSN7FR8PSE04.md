@@ -30,7 +30,7 @@ commits:
   - 672db36cf46c87f42b4274434370714369e3b6da
   - c1fcbf39cbd12a246beb026feae8f0f680339733
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-12-08T22:38:05Z
+updated-at: 2026-12-08T22:38:08Z
 updated-by: Berk
 claimed-by: 8pse04-review
 claimed-at: 2026-11-30T21:20:39Z
@@ -130,3 +130,4 @@ review-check: "1. cd $(mktemp -d) && git init -q --bare remote.git && git init -
 - **2026-11-30 21:20 · Berk** — bughunt: done at 458ce593e - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go internal/cli/leftbehind_test.go internal/cli/logbook.go internal/cli/root.go
 - **2026-11-30 21:20 · Berk** — waiting: review (fresh opus agent) since 22:20
 - **2026-11-30 21:23 · Berk** — review: done at 458ce593e
+- **2026-12-08 22:38 · Berk** — Berk accepted in the chat on 08.12.2026, Claude executed the move
