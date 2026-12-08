@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-08T14:43:31Z
+updated-at: 2026-12-08T14:43:44Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-08T14:43:25Z
@@ -37,12 +37,24 @@ round: 5
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "none: wrap() reused, nothing orphaned; peopleW recomputes chatName per partner on each render (few partners, not a hot path)"
+review-gaps: |-
+  note: edge: after a message raised in Comms (an error opening or acking an entry), esc lands on the page Comms was opened over, not back in Comms - B reopens it; acceptable for an error
+  note: edge: the new release line 'jaira pr --json now carries assignees...' reads as a record rather than an instruction (CLAUDE.md asks for instructions) - wording only, critique noted it too
+  note: edge: a derived entry (acceptance, pr_ready, question) keeps '✉ new' on its card until acked in Comms; opening the ticket acks only assignments and takeovers - a design call for the person
+  note: edge: acked derived keys and prPoll.Closed are never trimmed, so inbox.json and pr-poll.json only grow (core/inbox/inbox.go, core/refsync/prpoll.go) - bughunt 00:42
+  note: edge: a PR opened and merged between two 15-minute polls never reaches pr-poll.json, so pr_ready stays for its ticket - bughunt 00:42
+  note: limit: PR events stay silent without a signed-in gh or glab, as the release note says
 test-verdict: "pass: go test ./internal/tui ./core/release -count=1 RC=0 (internal/tui ok 35.2s, core/release ok); DoD 1-10 proof tests all exist in the tree (40 names grepped, none ticked by an agent without proof); new tests TestEscAfterAMessageRaisedInCommsLandsOnTheBoard and TestTheChatWrapsALongMessageToThePane cover the esc and wrap fixes; release line assignees empty-list claim holds via orEmpty in core/pr; no live TUI run; change writes no file, ticket or cache, so no parallel-writer check applies; no DoD item is for a person"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
 review-verdict: "accept: the three fix-now edges are closed with tests; every DoD item stays met; no blocker"
 review-round: 5
-review-verdict-gaps: "none: wrap() reused, nothing orphaned; peopleW recomputes chatName per partner on each render (few partners, not a hot path)"
+review-verdict-gaps: |-
+  note: edge: after a message raised in Comms (an error opening or acking an entry), esc lands on the page Comms was opened over, not back in Comms - B reopens it; acceptable for an error
+  note: edge: the new release line 'jaira pr --json now carries assignees...' reads as a record rather than an instruction (CLAUDE.md asks for instructions) - wording only, critique noted it too
+  note: edge: a derived entry (acceptance, pr_ready, question) keeps '✉ new' on its card until acked in Comms; opening the ticket acks only assignments and takeovers - a design call for the person
+  note: edge: acked derived keys and prPoll.Closed are never trimmed, so inbox.json and pr-poll.json only grow (core/inbox/inbox.go, core/refsync/prpoll.go) - bughunt 00:42
+  note: edge: a PR opened and merged between two 15-minute polls never reaches pr-poll.json, so pr_ready stays for its ticket - bughunt 00:42
+  note: limit: PR events stay silent without a signed-in gh or glab, as the release note says
 review-check: "1. cd into a jaira board with a remote and a teammate who has sent you jaira msg  2. run: go run ./cmd/jaira (from this repo) and look at the top right: beside 'N tickets' is '✉ n'; it is coloured when n>0 and grey at 0; there is no banner line above the lanes, and i does nothing  3. press B: a modal opens with '(N) Notification' highlighted and '(C) Chat' beside it  4. the left list is newest first; move with j/k and the right pane shows kind, ticket, from, at, branch, commit, text  5. press x: only that entry disappears and the ✉ count drops by one  6. press enter on an entry about a ticket: its detail opens; esc returns to Comms  7. press C: your chat partners are listed by name; the right side shows the conversation, your own lines start with '> '  8. press N to go back, esc to close  9. in a shell run: jaira inbox --json and see each ticket with a 'kind'  10. unit proof without a board: go test ./internal/tui -run 'Comms|Notification|Chat|EveryNotificationKind' -count=1 and go test ./core/inbox ./core/refsync -count=1 print ok"
 stop-after-fix: "true"
 ---
