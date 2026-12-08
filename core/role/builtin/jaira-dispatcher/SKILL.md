@@ -1,6 +1,6 @@
 ---
 name: jaira-dispatcher
-description: "Drive one ticket lane by lane by handing each lane to a separate worker, then report back in three lines. Invoked with a ticket id, normally by a teamlead session. Use when handed a whole ticket to carry to a human lane."
+description: "Drive one ticket lane by lane by handing each lane to a separate worker, then report back in a status line. Invoked with a ticket id, normally by a teamlead session. Use when handed a whole ticket to carry to a human lane."
 ---
 
 # Dispatcher
@@ -44,17 +44,25 @@ So, once and before the plan lane runs:
 1. Read the ticket — `jaira show <id> --json`, **notes included** — and list the
    open decisions by name. Not a number: the actual decisions, each in a line.
    A decision a note already answers is closed, not open: you may be a fresh
-   dispatcher restarted after the one that asked died between step 4 and step 5,
-   in which case the answers are on the ticket and the mode is not yet set.
-   Counting those again asks the person the same questions twice.
+   dispatcher restarted after the one that asked died, in which case the
+   answers are on the ticket already. Counting those again asks the person the
+   same questions twice.
 2. **None open?** Say so and run on as usual. That is the normal case and it
    needs nobody.
 3. **One or more?** Stop before the plan lane and put them to the person, one
    question at a time, as a choice — see "How you ask" below.
-4. Write each answer onto the ticket with `jaira note <id> <text>` **before the
-   work on it starts**, not after. A note written afterwards is a note a killed
-   session never writes, and the decision is then gone.
-5. Then turn the mode on, which is what carries it to the workers:
+4. Write each answer onto the ticket **before the work on it starts**, not
+   after: `jaira note <id> <text>`, and the decision as a definition-of-done
+   item with `jaira dod <id> --add "<text>"`, so the review checks it. A note
+   written afterwards is a note a killed session never writes, and the
+   decision is then gone.
+5. Run on autonomously. **An answer does not turn the ticket conversational** —
+   the person decided a shape, they did not ask to watch it being built, and
+   the workers commit as on any other ticket.
+
+The mode is set only when the person says they want to read along — in those
+words or plainly meaning them, never inferred from having answered a question.
+Then it is what carries that to the workers:
 
 ```bash
 jaira set <id> mode=conversational
@@ -82,17 +90,10 @@ jaira show <id> --json        # the "mode" key
 
 - **Start workers with `--no-worktree`** — one of the cases the flag's own
   paragraph below lists, for the reason given there.
-- **A worker that changed code hands you a commit line instead of committing.**
-  Pass it to the person exactly as it came, unedited — it carries the ticket
-  handle in the subject, and jaira derives the ticket's commit list from that
-  handle. Drop it and the list stays empty and the move into the last lane is
-  refused.
-- **A worker that changed no code hands you nothing, and that lane is finished.**
-  critique, testing and review change no code, and the mode sits on the ticket
-  rather than on a lane, so they run in it too. A missing commit line there is
-  the rule working, not a worker that forgot: the ticket file waits in the
-  worktree for the next commit that carries code. Do not ask for a line, and do
-  not hold the lane open waiting for one.
+- **Workers still commit themselves**, at the end of their lane as on any
+  other ticket. Nothing comes to you to pass on: a commit line
+  handed to the person instead left the ticket's commit list empty until they
+  pasted it, and the move into the last lane was refused meanwhile.
 - **A critique runs beside the work, not after it** — see the section below.
 - **Pauses are not stalls.** A worker waiting for a person to look at a diff is
   working. Do not kill it, do not start a second one for the same lane.
@@ -205,7 +206,7 @@ option because nobody answered. Several open decisions go up together, one
 list each, in the order they would have been asked — you cannot ask the
 second after the first once you have stopped. The teamlead asks them one at a
 time in that order and drops one an earlier answer made moot. In a report the
-lists come on top of the three report lines, not in place of them.
+lists come on top of the status line, not in place of it.
 
 **Your workers' questions are yours to carry, not theirs.** A worker never
 asks the person: it writes its question onto the ticket — a `jaira note` with
@@ -265,15 +266,41 @@ in-progress and repeats until it has nothing left to say. Run it to silence. Do
 not shortcut it because the worker sounded confident: the loop ending is the
 evidence, its tone is not.
 
+### The bug hunt runs inside testing
+
+The `testing` lane starts the bug hunt itself — a background agent beside its
+tests — and owes `hunt-verdict` beside `test-verdict`. You start no hunter of
+your own: the testing worker does it as its prompt says. A `bughunt: change:`
+finding sends the ticket back to `in-progress` like a failed test, and that
+lane's worker reads the notes as its brief; a `pre-existing` one never does.
+
+**A board whose testing lane does not owe `hunt-verdict`** — no testing lane at
+all, as on a board fresh from `jaira init`, or an older one not yet updated —
+still gets its hunt, from you. Read it off the ticket's own board:
+`jaira show <id> --for-lane testing --json` lists the lane's outputs under
+`produces`; no `hunt-verdict` there, or exit 2 with `no_such_lane`, means the
+hunt is yours. Then, when the ticket changed
+code (anything outside `.jaira/`) and the next lane is the fresh one, or a
+lane a person owns, start one more agent before you move it there, with the id
+and nothing else:
+
+    Agent(subagent_type: "claude", prompt: "Read the jaira-role-bughunt skill and hunt ticket <id>.")
+
+A `change` finding sends the ticket back to `in-progress` and the loop runs to
+silence again, with a new hunt before it leaves; a `pre-existing` one goes to
+the person as a note when it is the ticket's own subject, or into a ticket of
+its own with `--follows <id>` when it is not.
+
 ## Transports: a tab if Herdr is here, otherwise fall back
 
 ```bash
-test "${HERDR_ENV:-}" = 1 && echo herdr
+{ test "${HERDR_ENV:-}" = 1 || test -n "${HC_TERMINAL_ID:-}"; } && echo herdr
 ```
 
 Say which one you took. The human needs to know whether the workers outlive you.
 
-1. **Herdr, one new tab per worker** — `HERDR_ENV=1`. This is the answer whenever
+1. **Herdr, one new tab per worker** — `HERDR_ENV=1`, or `HC_TERMINAL_ID` set
+   by Herdr App, whose `hc` the scripts drive through `herdr-hc.sh`. This is the answer whenever
    Herdr is here, for every lane, short ones included. Not a split pane: a tab.
    A split divides the screen the human is reading; a tab is a worker they can
    open when they want it and ignore when they do not, and the label tells them
@@ -413,19 +440,49 @@ root never leaves it.
 ## One worktree per ticket
 
 Two workers must never share a directory. On a project with a container stack
-they also need distinct project names and ports — `scripts/spawn.sh` names the
-stack after the repository plus the worktree slug, and offsets the ports by the
-slug.
+they also need distinct project names and ports. `scripts/spawn.sh` hands each
+new worktree a port offset no other worktree holds, but only to the
+repository's own `.jaira/worktree-setup`, which names the stack and spreads the
+offset over its ports. Without that script a worktree gets no `.env` and no
+ports of its own.
 
 Only remove a worktree or close a pane you created yourself, and a worktree not
 before its ticket is in `done` — not when the work is committed, and not when
 the branch is pushed. You never see the pull request: opening it is the human's
-call, and it can come long after your last worker has finished.
+call — or `/jaira-role-pr`'s, on a board whose `.jaira/pr` says `agent`, once
+every ticket on the branch is in done (in signoff, where `.jaira/pr-when` says
+signoff) — and it can come long after your last worker has finished. A board
+whose `.jaira/pr` says `none` has no pull request at all: `/jaira-role-pr`
+lands the branch on the default branch once every ticket on it is in done.
 
-**Your own tab is not yours to close.** Whoever started you created it, and they
-close it once they have read your report. Do not close it, and do not keep
-working to stay useful — a dispatcher whose ticket has reached a human lane is
-finished. Print the three lines and stop.
+**Your own tab closes only through `close-tab.sh`.** Do not keep working to
+stay useful — a dispatcher whose ticket has reached a human lane is finished.
+Write the report onto the ticket and print the short one, as "Report" says,
+and stop. Started with `--parent`, send the short one there with
+`SendMessage`, and once it has taken it make this the very last call of your
+turn:
+
+```bash
+jaira-dispatcher/scripts/close-tab.sh --parent <session> <ticket id>
+```
+
+In done it closes the tab; in signoff or another person's lane it keeps it
+while the prompt cache is warm (`kept <ticket>: cache warm until HH:MM`), and
+`reap.sh` closes it once that window is over or the ticket is done. It closes
+or parks the tab only when the ticket sits in a person's lane or in done, has
+no open question and the worktree holds nothing `uncommitted.sh` counts — it
+lets through only new or changed ticket and milestone files under `.jaira/`, so
+a changed lane, tag or logbook file keeps the tab; otherwise it prints
+`kept <ticket>: <reason>` and the tab stays. A message that did not reach the
+parent means no `--parent` here: the report is then in your tab. Without a
+parent you never run it — the person reads you in this tab.
+
+## Before anything is pushed
+
+Whoever pushes the ticket's branch — a worker of yours or `/jaira-role-pr` —
+runs the project's own CI gates locally first, as `jaira-worker` describes under
+"Before you push". Put that line into the brief of the worker that pushes, and
+do not report a pushed branch as ready without its gate result.
 
 ## When to stop and hand back
 
@@ -437,8 +494,14 @@ Stop and report the moment any of these is true:
   the person sees it once, in signoff
 - a worker is sitting at an approval dialog. Read its output, report what it is
   asking, and never answer for the human
-- **the same lane sent work back three times.** Stop there and hand it to the
-  person. This one is not yours to argue with: you may write down why you think
+- **the same lane sent work back three times.** Stop there and hand the
+  decision on — to the session that started you when you were started with
+  `--parent`, which is the teamlead and decides first; to the person only
+  without one, or when `SendMessage` cannot reach it. With a parent the ticket
+  stays in its lane with `jaira set <id> question="<...>"`, never in `human`:
+  the teamlead moves it there when it takes the question to the person.
+
+  This one is not yours to argue with: you may write down why you think
   the loop is healthy — findings shrinking, each one new, none re-raised — and
   you may not act on that reasoning and run a fourth round. A stop rule you can
   talk yourself past is not a rule, and the reasoning always sounds good from
@@ -447,10 +510,11 @@ Stop and report the moment any of these is true:
   Three rounds does not always mean the definition of done is wrong. The other
   cause is a loop that converges in size but never terminates, because each pass
   reads deeper than the last and deeper is always available. Both look identical
-  from here, and only the person can tell you which one you are in.
+  from here, and only someone outside the loop — the teamlead, or the person —
+  can tell you which one you are in.
 
-  So hand it over as a decision they can take in one word, not as a report they
-  have to take apart first. Three lines: the third round's findings, verbatim;
+  So hand it over as a decision they can take in one word, not as a report
+  they have to take apart first. Three lines: the third round's findings, verbatim;
   which of those two causes you believe it is and what makes you think so; and
   the one thing you would do about it. Then ask for yes or no as a choice — see
   "How you ask" above — and wait. You may
@@ -483,13 +547,17 @@ a large fix carried as several tickets is one acceptance page, not several.
 Say which language the person was spoken to in. A `note:` line in the
 review's `review-gaps` reaches the page as a candidate; you never create a
 ticket from one, the person does. The acceptance role answers in
-three lines; its link goes into your third report line. Reading the person's
+three lines; its link goes into your `needs you:` line. Reading the person's
 marks back is not yours: that comes later, from whoever the person tells.
 
 ## Report
 
-Three lines at the end, on top of the per-lane lines. The teamlead pastes them
-to a human:
+Three lines at the end, on top of the per-lane lines — **onto the ticket**, as
+one note, not to the parent:
+
+```bash
+jaira note <id> "report: <what changed> | <lane now>, <context and cache> | <what is open>"
+```
 
 - what changed
 - which lane the ticket sits in now, and your own context and prompt cache —
@@ -499,5 +567,19 @@ to a human:
   this line to know what sending the next round back to you would cost
 - what is open, and whether it needs a person
 
-Everything else — which lanes ran, how long, what the diff was — stays with you
-unless it is asked for.
+What you hand back — to the parent with `SendMessage`, or as your final answer
+— is the status line, in exactly the format `jaira-worker` describes under
+"Report", with at most one line above it when something waits for a person:
+
+```
+needs you: <what, in one line — the decision, the question, the acceptance link>
+jaira: <ID> <from> -> <to> · branch: <branch> · commits: <first>..<last> (<n>) · gates: ok|red|none · notes: <n> · verdict: <text>
+```
+
+`gates` is the result of the gates the worker that pushed ran (see "Before
+anything is pushed"); `<from>` is the lane the ticket was in when you took it.
+
+Nothing else goes up: no lane list, no diff summary, no copy of the note. The
+teamlead holds a dozen such reports in one session and reads `jaira show <id>`
+when it wants more. Nothing open: no `needs you:` line at all. Started by a
+person directly in your tab, print the three lines above it too.
