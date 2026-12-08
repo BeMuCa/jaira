@@ -123,6 +123,14 @@ type Lane struct {
 	// implementation, without either lane being uninstalled.
 	RequiresOption string
 
+	// RequiresApproval names a lane a person must have let the ticket out of
+	// before it may enter this one: the ticket's approved list holds an entry
+	// for it (ticket.FieldApproved). 'jaira move' writes that entry when a
+	// ticket leaves a requires-human-exit lane forward, so the person's one
+	// press both moves the ticket and sets what this gate reads - nobody
+	// edits a file by hand, and an agent cannot type an approval.
+	RequiresApproval string
+
 	// RejectsTo names the lanes a ticket goes back to when this lane finds the
 	// work wanting: the loop's back edges, written down. Moving backwards has
 	// always been allowed — the gate only checks a move that advances (see
@@ -138,6 +146,23 @@ type Lane struct {
 	// rejection to go here, exactly as nothing forces a lane's prompt to be
 	// followed.
 	RejectsTo []string
+
+	// MaxRounds is how many times in a row this lane may send a ticket back
+	// before a person decides instead: the (MaxRounds+1)-th send-back from it
+	// is refused by the gate and names the lane a person answers in. 0 means
+	// no limit. It counts back-count — returns in a row from this lane —
+	// so a person's send-back, or one from another lane, starts it again.
+	MaxRounds int
+
+	// VerdictAccept and VerdictSendBack are the words review-verdict starts
+	// with on this lane: one lets the ticket go on, the other sends it back.
+	// The gate reads only the send-back word and refuses every move past the
+	// lane while it stands — a reviewer that wrote "send-back" cannot have its
+	// ticket land in sign-off. Any other verdict passes, free text included.
+	// Both empty means the lane declares no words and nothing reads the
+	// verdict, as before.
+	VerdictAccept   []string
+	VerdictSendBack []string
 
 	// RequiresSpecified marks the first lane, in precedence order, that sets
 	// this: the boundary between thinking about a ticket and working on it.
@@ -346,7 +371,27 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 	l.RequiresBlockedReason = boolOf("requires-blocked-reason")
 	l.RequiresCommits = boolOf("requires-commits")
 	l.RequiresOption = strings.TrimSpace(str("requires-option"))
+	l.RequiresApproval = strings.TrimSpace(str("requires-approval"))
 	l.RejectsTo = rejectsTo(f)
+	l.VerdictAccept = verdictWords(listOrScalar(f, "verdict-accept"))
+	l.VerdictSendBack = verdictWords(listOrScalar(f, "verdict-send-back"))
+	for _, a := range l.VerdictAccept {
+		for _, b := range l.VerdictSendBack {
+			// A send-back word reads as soon as a verdict begins with it, so
+			// an accept word that begins with one could never accept.
+			if beginsWithWord(a, b) {
+				return nil, fmt.Errorf("lane %s: verdict-accept %q begins with verdict-send-back %q and would read as sending back — the two lists need words that do not start alike", source, a, b)
+			}
+		}
+	}
+	if (len(l.VerdictAccept) == 0) != (len(l.VerdictSendBack) == 0) {
+		// One list alone is a lane no verdict can ever pass, or one that
+		// sends nothing back: both words or neither.
+		return nil, fmt.Errorf("lane %s: verdict-accept and verdict-send-back come together — a lane with only one of them either never lets a ticket on or never sends one back", source)
+	}
+	if len(l.VerdictAccept)+len(l.VerdictSendBack) > 0 && !slices.Contains(l.OutputProduces, ticket.FieldReviewVerdict) {
+		return nil, fmt.Errorf("lane %s: verdict-accept and verdict-send-back need %s in output-produces — they are the words that field takes", source, ticket.FieldReviewVerdict)
+	}
 	l.Context = strings.TrimSpace(str("context"))
 	if l.Context != "" && l.Context != ContextFresh && l.Context != ContextShared {
 		// Fresh is the safe reading of a value nobody can read: a typo then
@@ -383,6 +428,16 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 		}
 		l.Holds = n
 	}
+	if f.Has("max-rounds") {
+		// Present but unreadable is refused rather than read as "no limit": a
+		// typo would otherwise switch off the one brake the line was written for.
+		m := strings.TrimSpace(str("max-rounds"))
+		n, err := strconv.Atoi(m)
+		if err != nil || n <= 0 {
+			return nil, fmt.Errorf("lane %s: max-rounds must be a whole number above 0, got %q", source, m)
+		}
+		l.MaxRounds = n
+	}
 	l.LogbookOnEntry = boolOf("logbook-on-entry")
 	if l.LogbookOnEntry && !l.Terminal {
 		return nil, fmt.Errorf("lane %s: logbook-on-entry needs terminal: true — the logbook records finished work", source)
@@ -405,10 +460,16 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 // Scalar refuses a sequence and List refuses a scalar, so asking both
 // and taking whichever answered is the whole of it.
 func rejectsTo(f *ticket.Fields) []string {
+	return listOrScalar(f, "rejects-to")
+}
+
+// listOrScalar reads key as a list or, failing that, as one scalar, and drops
+// empty entries.
+func listOrScalar(f *ticket.Fields, key string) []string {
 	var out []string
-	items, err := f.List("rejects-to")
+	items, err := f.List(key)
 	if err != nil || len(items) == 0 {
-		v, _, err := f.Scalar("rejects-to")
+		v, _, err := f.Scalar(key)
 		if err != nil {
 			return nil
 		}
@@ -915,9 +976,13 @@ func lanesEquivalent(base, replacement *Lane) bool {
 		base.RequiresNonModelSignal == replacement.RequiresNonModelSignal &&
 		base.RequiresHumanExit == replacement.RequiresHumanExit &&
 		base.RequiresOption == replacement.RequiresOption &&
+		base.RequiresApproval == replacement.RequiresApproval &&
 		base.RequiresSpecified == replacement.RequiresSpecified &&
 		base.Prompt == replacement.Prompt &&
 		slices.Equal(base.RejectsTo, replacement.RejectsTo) &&
+		base.MaxRounds == replacement.MaxRounds &&
+		slices.Equal(base.VerdictAccept, replacement.VerdictAccept) &&
+		slices.Equal(base.VerdictSendBack, replacement.VerdictSendBack) &&
 		slices.Equal(base.InputRequires, replacement.InputRequires) &&
 		slices.Equal(base.OutputProduces, replacement.OutputProduces)
 }
@@ -1105,6 +1170,22 @@ func checkContracts(lanes []*Lane) []string {
 				warnings = append(warnings, fmt.Sprintf(
 					"lane %s: rejects-to %q is not installed, so rejected work has nowhere to go",
 					l.ID, target))
+			}
+		}
+		// An approval only a person's exit writes: a lane that names one
+		// nobody can give would refuse every ticket for good.
+		if a := l.RequiresApproval; a != "" {
+			src := indexOf(lanes, a)
+			switch {
+			case src < 0:
+				warnings = append(warnings, fmt.Sprintf(
+					"lane %s: requires-approval %q is not installed, so no ticket can enter it", l.ID, a))
+			case !lanes[src].RequiresHumanExit:
+				warnings = append(warnings, fmt.Sprintf(
+					"lane %s: requires-approval %q is not a requires-human-exit lane, so nothing ever approves out of it", l.ID, a))
+			case src >= indexOf(lanes, l.ID):
+				warnings = append(warnings, fmt.Sprintf(
+					"lane %s: requires-approval %q is ordered after it, so no ticket can be approved there first", l.ID, a))
 			}
 		}
 		for _, want := range l.InputRequires {
