@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,9 +19,18 @@ related:
   - 01M5MNWJF240306ZVDA41K3RA8
   - 01M4TRC37SNBER05X090DPSFGE
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
-commits: []
+commits:
+  - 8616b8793b4e428db5644e60e4b54205d2908730
+  - af0aa311e5fbb3d59360bf06437db719410ec275
+  - 39f62867ffa2509d017a9b5e3cda4f7a5f2da063
+  - bf407eb6e132accfcc56447eef0ea7df83253e4f
+  - a8bbd8529cc9b44ee3764e143192c13fb6007714
+  - 0313cfed91881e3eda24c9a70df85b1f3dffe14f
+  - 458ce593ed97d3c26b8c8581f723e63b91f9be8f
+  - 672db36cf46c87f42b4274434370714369e3b6da
+  - c1fcbf39cbd12a246beb026feae8f0f680339733
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:23:53Z
+updated-at: 2026-12-08T22:38:05Z
 updated-by: Berk
 claimed-by: 8pse04-review
 claimed-at: 2026-11-30T21:20:39Z
