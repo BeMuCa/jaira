@@ -24,7 +24,7 @@ commits:
   - f0d758b94c9f9de8659aad611f42e2c42e474c35
   - 88ea2e23082560969c80894ba05131bc69d54ab1
 created-at: 2026-10-18T00:06:22Z
-updated-at: 2026-12-08T22:26:43Z
+updated-at: 2026-12-08T22:26:45Z
 updated-by: Berk
 claimed-by: berk-ca-728718
 claimed-at: 2026-10-27T14:32:43Z
@@ -86,3 +86,4 @@ review-check: |-
 - **2026-10-27 14:43 · berkc** — in-progress: Agentenblock (core/board/announce.go) nennt jetzt 'boards create'/'boards types'; CLAUDE.md und AGENTS.md des Repos von Hand gleichgezogen wie bei 8NHD8Q/A0C081 ueblich (jaira validate meldet keinen Block-Mismatch). Format fuer ideas/builder ist mit einem Test belegt (TestCreateBoardFromATypeWithLanesOfItsOwn legt per fstest.MapFS einen ideas-Typ mit eigenen Lanes an) - einen neuen Typ ausliefern heisst: Verzeichnis unter core/lane/boardtypes/ anlegen, kein Go-Code.
 - **2026-10-27 14:47 · berkc** — critique 1: (a) typeLanes gibt parallel []*Lane und [][]byte zurueck, gebraucht wird nur l.ID (== id aus order): zweites Parse und []*Lane streichen. (b) mustSub hat einen Aufrufer: boardtypes ohne fs.Sub ansprechen. (c) boardType nutzt Literal "description" statt descriptionFileName. Rest (CLI-Form, Exit-Codes, Typ-Format) steht so.
 - **2026-10-27 14:48 · berkc** — critique 2: alle drei Funde aus critique 1 behoben (ff50aaaa); die Reparatur fuehrt nichts Neues ein - ids aus order erreichen os.WriteFile nur, wenn sie eine eigene Lane-Datei (geparste ID) oder eine eingebaute Lane treffen, also kein Pfad-Ausbruch. Nichts mehr.
+- **2026-12-08 22:26 · Berk** — Berk accepted in the chat on 08.12.2026, Claude executed the move
