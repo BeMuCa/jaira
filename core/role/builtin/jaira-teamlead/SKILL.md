@@ -92,13 +92,11 @@ seven days: say so in one line.
    `jaira note <id>`, and then back down: to a dispatcher that is still
    running, as a `SendMessage` to it; otherwise before you start a fresh
    dispatcher on it — the note makes the new one count the decision closed
-   instead of asking it again. When the answers closed the open decisions a
-   dispatcher found before the plan lane, also `jaira set <id>
-   mode=conversational`: a person decided the shape, and a dispatcher that
-   asked itself would have set it in its own step 5 — the fresh one does not
-   infer it from notes. Any other answer, such as the yes or no after three
-   rounds of one lane that you took to the person (see "Three rounds of one
-   lane: you decide first"), gets the note and leaves the mode alone.
+   instead of asking it again. A design decision also goes onto the ticket as
+   a definition-of-done item, `jaira dod <id> --add "<text>"`, so the review
+   checks it. No answer turns the ticket conversational, and the workers go on
+   committing themselves: `jaira set <id> mode=conversational` only when the
+   person says they want to read along while it is built.
 5. **What is not worth doing.** A ticket whose reason has expired gets said out
    loud, not quietly skipped.
 
