@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-08T22:23:25Z
+updated-at: 2026-12-08T22:23:29Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -91,3 +91,4 @@ back-count: 1
 - **2026-12-07 10:59 · Berk** — bughunt: done at cfe6dba92 - 0 findings (0 change, 0 pre-existing) in 8 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md AGENTS.md CLAUDE.md README.md core/board/announce.go core/lane/builtin/15-pre-process.md core/lane/builtin/25-critique.md core/lane/builtin/30-human.md core/lane/builtin/45-signoff.md core/lane/lane.go core/lane/refresh_test.go core/lane/testdata/human-hitl-672f47cd.md core/lane/testdata/signoff-human-review-592326d7.md core/release/notes/29Z5J9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 docs/AGENTS.md internal/tui/lanefold_test.go internal/tui/lanewindow_test.go internal/tui/pipeline_test.go internal/tui/render_test.go scripts/demoworld.sh
 - **2026-12-08 22:22 · Berk** — review: done at cfe6dba92
 - **2026-12-08 22:22 · Berk** — review: fix-now: the ticket record still describes the dropped signoff rename. Reword the title, the goal and DoD 1/2 to Berk's 07.12. decision (signoff stays Human Review; only human -> Question). Re-tick DoD 1/2 with true proofs: 30-human.md name: Question, 45-signoff.md unchanged, TestRefreshShippedRenamesThePersonsLanes. The current proofs cite 45-signoff.md name: Signoff, demoworld.sh:158, docs/AGENTS.md:223 and 'update renamed signoff', and none of those is true any more. No code change needed.
+- **2026-12-08 22:23 · Berk** — Ticket text reworded to Berk's 07.12. decision (review fix-now): title, goal, DoD 1 and both proofs; no code change
