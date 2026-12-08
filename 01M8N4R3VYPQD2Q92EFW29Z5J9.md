@@ -1,11 +1,11 @@
 ---
 id: 01M8N4R3VYPQD2Q92EFW29Z5J9
-title: "Die Lane signoff heisst auch so, und die human-Lane heisst Question statt HITL"
+title: "Die human-Lane heisst Question statt HITL; signoff behaelt den Namen Human Review"
 status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
-goal: "Jeder Lane-Name sagt, was dort passiert, ohne Verwechslung: Review = ein Modell prueft, Signoff = eine Person nimmt ab, Question = eine Person beantwortet eine Frage."
+goal: "Jeder Lane-Name sagt, was dort passiert: Review = ein Modell prueft, Human Review (signoff) = eine Person nimmt ab, Question (human) = eine Person beantwortet eine Frage."
 context: |-
   Heute: die Lane mit der ID signoff wird als 'Human Review' angezeigt, die Lane human als 'HITL' (core/lane/builtin/45-signoff.md und 30-human.md, ebenso .jaira/lanes/ auf diesem Board).
   Berk verwechselte am 30.11.2026 signoff und review ('Signoff und Review lane sind das gleiche aber wir nutzen 2 namen'). 'Human Review' enthaelt die Woerter von zwei anderen Lanes (review, human).
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-08T22:22:49Z
+updated-at: 2026-12-08T22:23:16Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
