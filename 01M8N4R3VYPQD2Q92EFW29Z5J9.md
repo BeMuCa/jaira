@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-08T22:24:51Z
+updated-at: 2026-12-08T22:24:54Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -83,3 +83,4 @@ back-count: 1
 - **2026-12-08 22:22 · Berk** — review: done at cfe6dba92
 - **2026-12-08 22:22 · Berk** — review: fix-now: the ticket record still describes the dropped signoff rename. Reword the title, the goal and DoD 1/2 to Berk's 07.12. decision (signoff stays Human Review; only human -> Question). Re-tick DoD 1/2 with true proofs: 30-human.md name: Question, 45-signoff.md unchanged, TestRefreshShippedRenamesThePersonsLanes. The current proofs cite 45-signoff.md name: Signoff, demoworld.sh:158, docs/AGENTS.md:223 and 'update renamed signoff', and none of those is true any more. No code change needed.
 - **2026-12-08 22:23 · Berk** — Ticket text reworded to Berk's 07.12. decision (review fix-now): title, goal, DoD 1 and both proofs; no code change
+- **2026-12-08 22:24 · Berk** — review: done at cfe6dba92
