@@ -1,7 +1,7 @@
 ---
 id: 01M5659DPY9FK72XVMZFY2C9QN
 title: Ein zweites Board laesst sich mit einem Befehl aus einem Board-Typ anlegen statt Lane-Dateien von Hand zu kopieren
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -18,10 +18,14 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - e8e3a23971722ce52d649e4f42e38bd84d9685dd
+  - ff50aaaa84bc7de7b596db25838f2e7a17e7f3ba
+  - f0d758b94c9f9de8659aad611f42e2c42e474c35
+  - 88ea2e23082560969c80894ba05131bc69d54ab1
 created-at: 2026-10-18T00:06:22Z
-updated-at: 2026-10-27T14:59:57Z
-updated-by: berkc
+updated-at: 2026-12-08T22:26:43Z
+updated-by: Berk
 claimed-by: berk-ca-728718
 claimed-at: 2026-10-27T14:32:43Z
 outcome-what: "Neue Befehle 'jaira boards create <name> --description <...> [--type <typ>]' und 'jaira boards types' (beide mit --json). Board-Typen liegen eingebettet unter core/lane/boardtypes/<typ>/ (description, order, eigene Lane-Dateien; IDs ohne eigene Datei kommen aus den eingebauten Lanes). Mitgeliefert: 'code' = die eingebauten Default-Lanes."
