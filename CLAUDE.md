@@ -26,7 +26,7 @@ The stack decision and its research live in [docs/STACK.md](docs/STACK.md); the 
 
 
 <!-- jaira:start -->
-<!-- jaira:version 0.6.1 -->
+<!-- jaira:version 0.6.3 -->
 ## Task tracking: jaira
 
 This repository has a jaira board (`.jaira/`). Multi-step work is tracked
@@ -86,12 +86,11 @@ Working a ticket:
 - `jaira show <id> --for-lane <lane> --json` — the lane's prompt, the bounded input,
   the model tier, the outputs the lane expects back, and `mode`. Empty — the
   usual case — means the lanes run autonomously. `conversational` means a person
-  found open design decisions on this ticket and is reading along: show the diff
-  after every definition-of-done item instead of at the end, and, where the lane
-  changed code, hand back a ready-to-paste `git add`/`git commit` line with the
-  ticket id in its subject rather than committing yourself. Read it off the
-  ticket, never off the line that started you — that is what makes it survive a
-  killed session
+  asked to read along: show the diff after every definition-of-done item instead
+  of at the end and wait for them; you still commit yourself as always. Answering
+  a design question does not make a ticket conversational; only that request does.
+  Read it off the ticket, never off the line that started you — that is what
+  makes it survive a killed session
 - `jaira dod <id> <n> --done --proof "<file:line or test name>"` — tick an
   acceptance criterion and say what makes it true. These are what the terminal
   lane's gate reads: one left unticked refuses the move however finished the
@@ -170,9 +169,9 @@ this note from outside the block.
 ## This board's lanes
 
 Order: ideas → backlog → brainstorm → todo → pre-process → in-progress → critique → optimize → testing → human → review → signoff → done → blocked
-Loop: critique sends work back to in-progress, and that repeats until critique has nothing left to say. At most 3 times in a row: the next send-back is refused, and a person decides.
-Loop: optimize sends work back to in-progress, and that repeats until optimize has nothing left to say. At most 3 times in a row: the next send-back is refused, and a person decides.
-Loop: testing sends work back to in-progress, and that repeats until testing has nothing left to say. At most 3 times in a row: the next send-back is refused, and a person decides.
+Loop: critique sends work back to in-progress, and that repeats until critique has nothing left to say. At most 3 times in a row: the next send-back is refused, and the teamlead decides, or a person.
+Loop: optimize sends work back to in-progress, and that repeats until optimize has nothing left to say. At most 3 times in a row: the next send-back is refused, and the teamlead decides, or a person.
+Loop: testing sends work back to in-progress, and that repeats until testing has nothing left to say. At most 3 times in a row: the next send-back is refused, and the teamlead decides, or a person.
 
 - `ideas` — no agent step; move through it
   Ideas that are not ripe for the backlog yet.

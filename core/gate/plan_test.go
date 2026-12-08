@@ -159,3 +159,67 @@ func TestStepNotChosenQuotesAnOptionWithASpace(t *testing.T) {
 	}
 	t.Fatal("expected a step-not-chosen violation")
 }
+
+// The class: a check that stands only at the terminal lane refuses the person
+// pressing accept, not the agent that left the work unfinished. The plan check
+// therefore also stands on an agent's move into the lane a person releases,
+// and nowhere a plan is still expected to be under way — not the lane that
+// takes questions mid-work, not a person's own move, not the lanes between.
+func TestUnfinishedPlanRefusedBeforeThePersonsLane(t *testing.T) {
+	body := "## Plan\n\n- [x] write the spec\n- [ ] implement\n\n## Definition of Done\n\n- [x] the criterion\n"
+	cases := []struct {
+		name    string
+		req     Request
+		refused bool
+	}{
+		{"terminal lane", Request{To: "done"}, true},
+		{"agent into signoff", Request{To: "signoff"}, true},
+		{"person into signoff in the board", Request{To: "signoff", Interactive: true}, false},
+		{"person into signoff on the command line", Request{To: "signoff", ByPerson: true}, false},
+		{"question lane", Request{To: "human", Question: "which?"}, false},
+		{"agentic lane", Request{To: "critique"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := false
+			for _, v := range CheckAdvance(testEnv(t), ticketWith(body), c.req) {
+				if v.Code == CodePlanIncomplete {
+					got = true
+				}
+			}
+			if got != c.refused {
+				t.Errorf("move to %s: plan refusal %v, want %v", c.req.To, got, c.refused)
+			}
+		})
+	}
+}
+
+// A person's checkpoint with agent work still after it — a plan approval
+// before the work — sees the plan open by design, and is not refused.
+func TestUnfinishedPlanPassesAnEarlierCheckpoint(t *testing.T) {
+	env := testEnv(t)
+	todo, ok := env.Lanes.Get("todo")
+	if !ok {
+		t.Fatal("no todo lane")
+	}
+	todo.RequiresHumanExit = true
+	tk := ticketWith("## Plan\n\n- [ ] implement\n")
+	tk.Status = "brainstorm"
+	for _, v := range CheckAdvance(env, tk, Request{To: "todo"}) {
+		if v.Code == CodePlanIncomplete {
+			t.Errorf("a checkpoint before the work refused the open plan: %v", v)
+		}
+	}
+	if vs := CheckAdvance(env, ticketWith("## Plan\n\n- [ ] implement\n"), Request{To: "signoff"}); !hasCode(vs, CodePlanIncomplete) {
+		t.Errorf("signoff no longer refuses the open plan: %v", vs)
+	}
+}
+
+func hasCode(vs []Violation, code string) bool {
+	for _, v := range vs {
+		if v.Code == code {
+			return true
+		}
+	}
+	return false
+}
