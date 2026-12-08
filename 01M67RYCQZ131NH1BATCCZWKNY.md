@@ -1,7 +1,7 @@
 ---
 id: 01M67RYCQZ131NH1BATCCZWKNY
 title: "Release-Notes beginnen mit einer Hook-Zeile, und wer mehrere Versionen ueberspringt, sieht die Notes aller dazwischen"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -16,10 +16,16 @@ tags:
 blocked-by: []
 related:
   - 01M67K70X843TBF0TYRPMXMDFH
-commits: []
+commits:
+  - a276fad1de32b6420f9b9f9e67bf347e3aabcfd0
+  - 528a535a90a9e3fe67c59d7fbb18a72ce990fa6a
+  - e6b1e8f113a481b583793ab80ef76a5b023897b0
+  - 77fcc4a7f24e2a011dd88e03ed53b5d063cd1647
+  - 2ac41e3d2a19ff07489511fb9469b656864c19e2
+  - 8f95a2255316ad18d16858970946667c3df4aed0
 created-at: 2026-10-31T01:24:49Z
-updated-at: 2026-11-04T00:55:07Z
-updated-by: berkc
+updated-at: 2026-12-08T22:43:46Z
+updated-by: Berk
 claimed-by: berk-ca-512097
 claimed-at: 2026-11-04T00:37:05Z
 outcome-what: "A release note hook is an optional headline 'Headline: sentence'; the popup shows hooks, features and ! lines and folds plain changes under Others (key o); jaira update text output unchanged"
