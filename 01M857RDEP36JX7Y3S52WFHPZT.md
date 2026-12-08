@@ -23,9 +23,9 @@ related:
   - 01M58G28438KJJD3YDGM2B4KC9
 commits: []
 created-at: 2026-11-23T22:17:22Z
-updated-at: 2026-11-26T11:03:40Z
+updated-at: 2026-12-08T22:30:17Z
 assignee: BeMuCa
-updated-by: BeMuCa
+updated-by: Berk
 claimed-by: worker-wfhpzt
 claimed-at: 2026-11-26T10:46:36Z
 outcome-what: "The Compact View (v) sets a lane: t steps the focused lane's tier, + and - its agents (1-9). Each press rewrites one frontmatter line of the lane file (core/lane/tune.go SetTier, SetAgents), parsed before it is written; the step shows the planned count in front of its tier (3×cheap), a line under the graph names the file written."
@@ -105,3 +105,4 @@ Schnitt in baubare Teile: 1. Folgeticket 'Loops und Besetzung anzeigen' (nur Ans
 - **2026-11-26 10:58 · BeMuCa** — bughunt: done at 045d34d9b
 - **2026-11-26 10:59 · BeMuCa** — bughunt: done at b92876cf4
 - **2026-11-26 11:00 · BeMuCa** — report: compact view sets tier (t) and agents (+/-) per lane and writes model-tier / agents into the lane file under a lock; 5 commits 7f954667c..b92876cf4 | review, context unknown | open: fresh review not started (the main session starts it); full race suite not run; a person should try t, + and - in a real terminal; a shipped lane set this way is skipped by 'jaira update --lanes' - whether update should carry the two keys over is a follow-up nobody has filed (creating a ticket sends a ref, and this worker does not push)
+- **2026-12-08 22:30 · Berk** — Berk 08.12.2026: graph on G, v stays the compact view, last card moves to End
