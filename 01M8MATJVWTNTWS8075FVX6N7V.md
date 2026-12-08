@@ -25,31 +25,24 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-08T14:43:25Z
+updated-at: 2026-12-08T14:43:28Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-08T14:43:25Z
 outcome-what: "fixed the three review fix-now items: esc leaves Comms after a message, Chat lines wrap to the pane, release line for pr --json assignees"
 outcome-why: "review fix-now"
 outcome-resolves: "review fix-now 1-3"
-review-summary: "none"
+review-summary: "Round-5 review from a16c2dfb to 50090893 (57 changed lines outside .jaira, 31 of them tests - just over the 50-line delta bound, so the touched functions were read whole: notify, openComms/keyComms, openCommsEntry/ackEntry, renderChat, wrap; the rest of c4f03b2c..a16c2dfb was read whole by the round-4 review and is unchanged). All three round-4 fix-now items are answered: (1) notify no longer records modeComms as returnTo, so a message raised in Comms (only the two error paths in openCommsEntry/ackEntry raise one) dismisses to the page Comms was opened over; TestEscAfterAMessageRaisedInCommsLandsOnTheBoard. (2) renderChat wraps each line with wrap() to the modal width minus the people column, continuation lines indented under the text, newest lines kept when they overflow; TestTheChatWrapsALongMessageToThePane. (3) core/release/notes/VX6N7V.md gains the pr --json assignees line. go vet ./internal/tui clean; go test ./internal/tui ./core/release ./core/pr ./core/inbox ./core/refsync -count=1 -p 2 all ok."
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "none: wrap() reused, nothing orphaned, no fluff; left peopleW recomputing chatName for every partner per render (few partners, not a hot path)"
+review-gaps: "none: wrap() reused, nothing orphaned; peopleW recomputes chatName per partner on each render (few partners, not a hot path)"
 test-verdict: "pass: go test ./internal/tui ./core/release -count=1 RC=0 (internal/tui ok 35.2s, core/release ok); DoD 1-10 proof tests all exist in the tree (40 names grepped, none ticked by an agent without proof); new tests TestEscAfterAMessageRaisedInCommsLandsOnTheBoard and TestTheChatWrapsALongMessageToThePane cover the esc and wrap fixes; release line assignees empty-list claim holds via orEmpty in core/pr; no live TUI run; change writes no file, ticket or cache, so no parallel-writer check applies; no DoD item is for a person"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
-review-verdict: "accept: every DoD item is met by code and tests; no blocker. Three fix-now edges (Comms esc trap after a message, chat lines clipped, missing release line for jaira pr --json assignees) go back once before the person sees it"
-review-round: 4
-review-verdict-gaps: |-
-  note: edge: fix-now: Comms cannot be closed after any message raised inside it - internal/tui/model.go:2047 notify sets returnTo=modeComms, then keyComms esc (internal/tui/inbox.go:82) sets mode=returnTo=modeComms forever; reproduced: enter on a pr_merged entry whose ticket is no longer on the board (normal once it is filed to the logbook) shows 'ticket: not found', and after that esc stays in mode 24; fix: keep Comms' own way back in a field set by openComms (or drop modeComms from notify's returnTo list) and add a test enter-on-missing-ticket, esc, esc -> board
-  note: edge: fix-now: a chat message wider than the modal is cut off, not wrapped - internal/tui/inbox.go renderChat joins unwrapped lines and the modal's MaxWidth clips them; reproduced at width 100: a 200-character message never shows its end; fix: wrap each conversation line to the pane width as commsDetail already does, plus a test
-  note: edge: fix-now: core/pr/pr.go:91 adds 'assignees' to every pull request in jaira pr --json, a client-facing output change with no line in core/release/notes/VX6N7V.md; fix: one line there
-  note: edge: a derived entry (acceptance, pr_ready, question) puts '✉ new' on its card, but opening the ticket clears only assignments and takeovers (AckTicketAssignments), so the mark stays until the entry is acked in Comms and every detail open of that ticket rewrites inbox.json (internal/tui/inbox.go ackTicket); a design call whether a card mark should follow derived kinds
-  note: edge: acked derived keys are never pruned and prPoll.Closed is never trimmed, so inbox.json and pr-poll.json only grow (core/inbox/inbox.go:305, core/refsync/prpoll.go:166) - already noted by bughunt 00:42
-  note: edge: a pull request opened and merged between two 15-minute polls is never in pr-poll.json, so pr_ready stays for its ticket (core/refsync/prpoll.go:163) - already noted by bughunt 00:42
-  note: limit: PR events stay silent without a signed-in gh or glab, as the release note says
+review-verdict: "accept: the three fix-now edges are closed with tests; every DoD item stays met; no blocker"
+review-round: 5
+review-verdict-gaps: "none: wrap() reused, nothing orphaned; peopleW recomputes chatName per partner on each render (few partners, not a hot path)"
 review-check: "1. cd into a jaira board with a remote and a teammate who has sent you jaira msg  2. run: go run ./cmd/jaira (from this repo) and look at the top right: beside 'N tickets' is '✉ n'; it is coloured when n>0 and grey at 0; there is no banner line above the lanes, and i does nothing  3. press B: a modal opens with '(N) Notification' highlighted and '(C) Chat' beside it  4. the left list is newest first; move with j/k and the right pane shows kind, ticket, from, at, branch, commit, text  5. press x: only that entry disappears and the ✉ count drops by one  6. press enter on an entry about a ticket: its detail opens; esc returns to Comms  7. press C: your chat partners are listed by name; the right side shows the conversation, your own lines start with '> '  8. press N to go back, esc to close  9. in a shell run: jaira inbox --json and see each ticket with a 'kind'  10. unit proof without a board: go test ./internal/tui -run 'Comms|Notification|Chat|EveryNotificationKind' -count=1 and go test ./core/inbox ./core/refsync -count=1 print ok"
 stop-after-fix: "true"
 ---
