@@ -22,7 +22,7 @@ commits:
   - 5cfe210200eef6caa8ea9f451b728d2f42ec402a
   - f9c34c271892f85f08332891bcce3c27a9499ffb
 created-at: 2026-11-04T21:22:33Z
-updated-at: 2026-12-08T22:31:40Z
+updated-at: 2026-12-08T22:31:43Z
 updated-by: Berk
 claimed-by: berk-ca-1280093
 claimed-at: 2026-11-04T21:24:26Z
@@ -71,3 +71,4 @@ review-check: "1. cd /home/berkc/code/X_General/jaira-N5GSWM && go build -o /tmp
 - **2026-11-04 21:36 · berkc** — optimize: only change was abs() reuse in handle_test.go. Considered precomputing two package-level handle styles instead of NewStyle per call - not worth it, per-card cost is negligible and laneShade/selectionFill set the per-call pattern.
 - **2026-11-04 21:37 · berkc** — testing: go test ./internal/tui -count=1 exit 0 (32.7s). TestHandleToneReadsOnEveryCardFill -v PASS. No styHandle left anywhere in internal/. Whole-suite gate and scratch-board run not done (scope limited to touched package per user instruction).
 - **2026-11-04 21:40 · berkc** — review (fresh context): no blocker. Grey levels checked against view.go (dark 248=168 vs 28/48/78, light 240=88 vs 238/218/188). go vet clean; go test ./internal/tui -count=1 ok 40.7s. worktree_diff held only untracked .jaira/milestones/ files, which do not belong to this ticket. Claim held by parent berk-ca-1280093, so I did not claim it.
+- **2026-12-08 22:31 · Berk** — Berk accepted in the chat on 08.12.2026, Claude executed the move
