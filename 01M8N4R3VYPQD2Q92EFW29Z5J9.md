@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-08T22:22:27Z
+updated-at: 2026-12-08T22:22:30Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -39,12 +39,13 @@ review-verdict-gaps: |-
   note: limit: docs/img/board-main.png still shows HITL until the screenshot is regenerated; out of scope by the worker's decision
   note: elsewhere: jaira update --lanes on a board whose signoff.md is garbage exits 0 and does not name the file; this was there before the change (core/lane/refresh.go), new ticket
 review-check: |-
-  1. cd /home/berk/git/.worktrees/jAIra-29z5j9 && grep -rn -i 'human review' core/board core/role CLAUDE.md AGENTS.md .claude/skills  - you see only core/board/lanesection_test.go:15 (a test fixture); nothing in CLAUDE.md, AGENTS.md or the skills. Wrong if: any line in CLAUDE.md/AGENTS.md/SKILL.md says 'human review lane'.
-  2. grep -n 'out of the' CLAUDE.md AGENTS.md  - both say 'An agent cannot move work on out of the signoff lane'. Wrong if: they differ from core/board/announce.go:167.
-  3. scripts/shipped-history.sh --check  - prints 'every version in ... tag(s) is in core/shipped/shipped.sha256'. Wrong if: it names a missing version.
-  4. In a scratch board copy with an old jaira-shipped .jaira/lanes/signoff.md, run the branch build: jaira update --lanes  - the lanes line reports signoff renamed; jaira board shows a lane titled 'Signoff' and one titled 'Question'. Wrong if: the board still says 'Human Review' or 'HITL'.
-  5. Edit .jaira/lanes/human.md by hand, run jaira update --lanes again - the file stays as you left it and is reported skipped. Wrong if: your edit is gone.
-  6. cat core/release/notes/29Z5J9.md - two lines, the first starting '- ! ' for the rename. Wrong if: a line is wrapped.
+  1. cd /home/berk/git/.worktrees/jAIra-29z5j9 && grep -n '^name' core/lane/builtin/30-human.md core/lane/builtin/45-signoff.md  - you see 'name: Question' and 'name: Human Review'. Wrong if: signoff says Signoff, or human says HITL.
+  2. git grep -n HITL -- core internal README.md docs scripts | grep -v _test.go  - only a comment in core/lane/next.go:26, the test fixture core/lane/testdata/human-hitl-672f47cd.md, and release notes. Wrong if: a prompt, help text or doc still says HITL.
+  3. mkdir -p /tmp/q29 && go build -o /tmp/q29/jaira ./cmd/jaira && cd /tmp/q29 && mkdir b && cd b && git init -q && JAIRA_HOME=/tmp/q29/home /tmp/q29/jaira init  - a fresh board with no git remote.
+  4. cp /home/berk/git/.worktrees/jAIra-29z5j9/core/lane/testdata/human-hitl-672f47cd.md .jaira/lanes/human.md && JAIRA_HOME=/tmp/q29/home /tmp/q29/jaira update --lanes | grep lanes: && grep ^name .jaira/lanes/human.md  - the output reads 'lanes: 1 updated' and then 'name: Question'. Wrong if: it still says HITL.
+  5. { cat /home/berk/git/.worktrees/jAIra-29z5j9/core/lane/testdata/human-hitl-672f47cd.md; echo 'Ask in German.'; } > .jaira/lanes/human.md && JAIRA_HOME=/tmp/q29/home /tmp/q29/jaira update --lanes | head -2  - you see 'skipped .../human.md (edited here; ...)', and grep ^name .jaira/lanes/human.md still shows HITL. Wrong if: your edit is gone.
+  6. Optional look at the board: cd /tmp/q29/b && JAIRA_HOME=/tmp/q29/home /tmp/q29/jaira, run only in this scratch copy because it has no remote. Restore the shipped file first with: /tmp/q29/jaira lanes use human --force. The lane row shows 'Question' and 'Human Review'. Wrong if: it shows HITL or Signoff.
+  7. cat /home/berk/git/.worktrees/jAIra-29z5j9/core/release/notes/29Z5J9.md  - two lines, the first starts with '- ! ' and names human -> Question. Wrong if: a line is wrapped, or a line mentions a Signoff rename.
 round: 3
 back-from: signoff
 back-by: person
