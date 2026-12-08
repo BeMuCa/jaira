@@ -1,7 +1,7 @@
 ---
 id: 01M8N2JREFGWFDFSN7FR8PSE04
 title: Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
-status: testing
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,24 +19,51 @@ related:
   - 01M5MNWJF240306ZVDA41K3RA8
   - 01M4TRC37SNBER05X090DPSFGE
   - 01M4TRC0ZE0GNWDWA1XDK6BGB0
-commits: []
+commits:
+  - 8616b8793b4e428db5644e60e4b54205d2908730
+  - af0aa311e5fbb3d59360bf06437db719410ec275
+  - 39f62867ffa2509d017a9b5e3cda4f7a5f2da063
+  - bf407eb6e132accfcc56447eef0ea7df83253e4f
+  - a8bbd8529cc9b44ee3764e143192c13fb6007714
+  - 0313cfed91881e3eda24c9a70df85b1f3dffe14f
+  - 458ce593ed97d3c26b8c8581f723e63b91f9be8f
+  - 672db36cf46c87f42b4274434370714369e3b6da
+  - c1fcbf39cbd12a246beb026feae8f0f680339733
 created-at: 2026-11-30T01:54:44Z
-updated-at: 2026-11-30T21:19:03Z
+updated-at: 2026-12-08T22:38:11Z
 updated-by: Berk
-claimed-by: 8pse04-worker
-claimed-at: 2026-11-30T20:26:57Z
+claimed-by: 8pse04-review
+claimed-at: 2026-11-30T21:20:39Z
 outcome-what: "Store.List laesst eine Ticket-Datei in tickets/ weg, die neben ihrer abgelegten Kopie (logbook/archive) liegt und nicht neuer ist; LoadAnywhere (show, web, links) liest dann die abgelegte Kopie. Nur eine nach dem Ablegen geschriebene Kopie loest weiter die Warnung 'one of the two has to go' aus."
 outcome-why: "Im Haupt-Checkout stand dasselbe Ticket doppelt (PWAF22: Karte in done plus Logbook, mit Warnung), weil eine alte ungetrackte Kopie liegenblieb, als das Ablegen per Merge ankam. Der Ref-Stand nach Worker-Moves wurde schon gezeigt (K6BGB0); die Duplikate waren der Rest."
 outcome-resolves: "DoD 2: Haupt-Board und jaira list zeigen ohne pull den Stand und kein Ticket doppelt. Gepruefte Kategorien: Nebenlaeufigkeit - nur Lesen, keine Datei wird geschrieben oder verschoben; Fehlerpfade - jede unlesbare Datei / fehlendes git / fehlender Stempel faellt auf die alte Warnung zurueck; Eingaben - CRLF, gleicher Stempel, neuerer Stempel, kein Stempel als Tabellentest; Rechte - nichts von aussen wird vertraut ausser git-Ausgabe im eigenen Repo."
-review-summary: "none"
+review-summary: "Full review over origin/HEAD..458ce593e (7 commits, 6 files). Store.List now drops a ticket file in tickets/ that is a copy left behind beside a filed copy (logbook or archive) of the same id: left behind = its updated-at is earlier than the filed copy's, or equal with the same bytes (CRLF aside) or with bytes the filed file held earlier in git (git log --follow, cached per content pair). Only a board copy newer than the filing keeps the 'one of the two has to go' warning. Each board file is judged against every filed copy of its id. LoadAnywhere (show) answers with the filed copy for such an id. Store.CheckFresh - shared by Mutate, Archive, Logbook and move - now refuses writes to a leftover with ErrLeftBehind (exit 3, reason left_behind) and says: rm the file, then 'jaira restore'. logbook <id> and logbook <milestone> ask the same LeftBehind question before their lane gates. The ref-side filter (refsync Extra skips filed ids) keeps a hidden leftover from coming back through its ref. DoD 2's worktree-move half was already done by Store.newest (K6BGB0); this change removes the duplicate/stale cards Berk saw on the main board. Checked end to end in a temp repo with a bare remote and two worktrees: move in a worktree shows in main's list without pull; PWAF22 case (untracked pulled copy in main, ticket filed on a branch, branch merged) -> list empty, show reads the logbook copy, note/dod/tag/set exit 3 left_behind, rm + restore brings the card back."
 round: 4
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "removed: nothing more. left: the milestone loop asks LeftBehind for an error it only tests for nil - one formatted string per filed member, a milestone at a time; not worth a second exported bool."
+review-gaps: |-
+  note: edge: jaira delete <id> on a left-behind copy is not refused (Store.Delete, core/ticket/store.go:509, does not go through CheckFresh) - it removes the file AND the ticket's ref, which a filed ticket keeps until it lands; it asks to type the handle first and was possible before this change, and the implementer left it open on purpose; a refusal pointing at rm would be a new rule, so not fix-now
+  note: edge: jaira show <id> --for-lane <lane> on a left-behind copy still builds its payload from the board copy (stale lane, prompt and input) while plain show reads the filed copy; every write that follows is refused left_behind, so nothing is damaged, but an agent gets a payload for a ticket the board does not show
+  note: limit: the stamp decides (Berk 30.11., option 1): a board copy edited concurrently with the filing but stamped earlier is hidden without a warning, and its edit is visible only in the file itself
+  note: limit: the goal (all writes only to the ref, file pulled fresh at commit/logbook) is not built; this ticket builds DoD 2 only, per Berk's note 20:26, and the larger part is idea ticket AMJB8G
+  note: limit: heldCache keeps a cached 'not held in git' answer until the process restarts, so a long-running TUI shows a tied leftover with the warning until restarted (accepted in critique, same as refsync.hadCache)
+  note: elsewhere: internal/cli/logbook.go:402 - the milestone filing gate counts any Load error of a member (broken frontmatter, permission denied) as already filed, not only not-found; there before this change (b54bb3a5e / c08ecb911), found by the round-3 hunt
+  note: elsewhere: a worktree with no .jaira/tickets falls back to the main checkout's board (Discover, core/ticket/store.go:289), so jaira pull/move/logbook run there write into the main checkout; reproduced again in this review's temp repo; known from the brainstorm note, not this change
 test-verdict: "pass: gofmt/vet/build ok; go test -race -p 2 ./core/ticket ./core/move ./internal/cli ok (RC=0) at 0313cfed9, earlier round also core/link core/refsync core/web internal/tui ok. DoD 1-3 checked. Function: scratch repo - worker move shows in main without pull; filed+merged copy off list, show reads logbook; note/move on the copy exit 3 left_behind, file unchanged; rm + restore brings it back; unreadable filed copy -> old warning. Real main checkout read-only: PWAF22 gone, no warning. Writes: the change only adds refusals; two parallel lists fine."
 hunt-verdict: "pass: round 3 at 0313cfed9 - 0 change findings; 1 pre-existing (milestone filing gate counts an unreadable member as filed, internal/cli/logbook.go:401) left as a note for a follow-up ticket"
 question: ""
+review-verdict: "accept: DoD 1-3 are met and verified in a temp repo (worktree move visible in main without pull; leftover copy after a merge is off list/show and refuses writes with exit 3 left_behind); no blocker, two edges (delete and --for-lane on a leftover) and the stamp rule as a documented limit"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: jaira delete <id> on a left-behind copy is not refused (Store.Delete, core/ticket/store.go:509, does not go through CheckFresh) - it removes the file AND the ticket's ref, which a filed ticket keeps until it lands; it asks to type the handle first and was possible before this change, and the implementer left it open on purpose; a refusal pointing at rm would be a new rule, so not fix-now
+  note: edge: jaira show <id> --for-lane <lane> on a left-behind copy still builds its payload from the board copy (stale lane, prompt and input) while plain show reads the filed copy; every write that follows is refused left_behind, so nothing is damaged, but an agent gets a payload for a ticket the board does not show
+  note: limit: the stamp decides (Berk 30.11., option 1): a board copy edited concurrently with the filing but stamped earlier is hidden without a warning, and its edit is visible only in the file itself
+  note: limit: the goal (all writes only to the ref, file pulled fresh at commit/logbook) is not built; this ticket builds DoD 2 only, per Berk's note 20:26, and the larger part is idea ticket AMJB8G
+  note: limit: heldCache keeps a cached 'not held in git' answer until the process restarts, so a long-running TUI shows a tied leftover with the warning until restarted (accepted in critique, same as refsync.hadCache)
+  note: elsewhere: internal/cli/logbook.go:402 - the milestone filing gate counts any Load error of a member (broken frontmatter, permission denied) as already filed, not only not-found; there before this change (b54bb3a5e / c08ecb911), found by the round-3 hunt
+  note: elsewhere: a worktree with no .jaira/tickets falls back to the main checkout's board (Discover, core/ticket/store.go:289), so jaira pull/move/logbook run there write into the main checkout; reproduced again in this review's temp repo; known from the brainstorm note, not this change
+review-check: "1. cd $(mktemp -d) && git init -q --bare remote.git && git init -q -b master main && cd main && git remote add origin ../remote.git && git commit -q --allow-empty -m init && git push -q origin master && jaira init && jaira share && git add -A && git commit -qm board  2. jaira create demo --goal g --context c --dod d   (note the 6-letter handle, here H)  3. git worktree add ../wt -b feat/x && cd ../wt && mkdir -p .jaira/tickets && jaira pull H && git add .jaira/tickets && git commit -qm 'feat(H): take'  4. cd ../main && jaira pull H   (an untracked copy now sits in main)  5. cd ../wt && jaira move H --to done --force && jaira logbook H && git add -A .jaira && git commit -qm 'chore(H): file'  6. cd ../main && jaira list   -> H shows in Done with [behind ref: pull it]  7. git merge feat/x && jaira list   -> 'No tickets match.' and NO 'one of the two has to go' warning, though .jaira/tickets/ still holds the old copy  8. jaira show H   -> first line 'off the board: .../logbook/...'  9. jaira note H x; echo $?   -> refused 'this file is a copy left behind', exit 3  10. rm .jaira/tickets/*demo*.md && jaira restore <the file name from step 9>   -> the card is back on the board"
 ---
 
 # Worker schreiben Tickets nur auf den Ref; die Ticket-Datei im Worktree entsteht erst beim Commit
@@ -98,3 +125,9 @@ question: ""
 - **2026-11-30 21:17 · Berk** — hunt report: 1 finding, 0 change, 1 pre-existing, as a note on 8PSE04 | read whole: internal/cli/logbook.go, internal/cli/leftbehind_test.go (new to the list); read as a diff since a8bbd8529: core/ticket/store.go (LeftBehind extracted from CheckFresh), core/release/notes/8PSE04.md, core/ticket/store_dupe_test.go, internal/cli/root.go (no diff in the last three) | nothing left unchecked; the new leftbehind test only fails the milestone half when the error says 'still holds work', so a different milestone failure would pass it - a test weakness, not a defect
 - **2026-11-30 21:17 · Berk** — bughunt: done at 0313cfed9 - 1 finding (0 change, 1 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go internal/cli/leftbehind_test.go internal/cli/logbook.go internal/cli/root.go
 - **2026-11-30 21:19 · Berk** — testing Runde 3: gruen. Pre-existing Fund des Hunts (Milestone-Gate zaehlt unlesbares Mitglied als abgelegt) ist ein anderes Thema - kein Ticket angelegt, um das echte Board nicht ohne Auftrag zu beschreiben; fuer den Teamlead zum Anlegen mit --follows 8PSE04. Test-Schwaeche aus dem Hunt geschlossen: der Milestone-Teil verlangt jetzt Erfolg.
+- **2026-11-30 21:19 · Berk** — waiting: bughunt round 4 over 458ce593e (background agent) since 22:19; review waits for it
+- **2026-11-30 21:20 · Berk** — hunt report: 0 findings, nothing written beyond this report and the closing line | read as a diff since 0313cfed9: internal/cli/leftbehind_test.go (the only file changed; the other five unchanged since the last round) | nothing left unchecked: ran go test -race -p 2 -count=3 -run TestCommandsThatJudgeATicketSeeACopyLeftBehindAsFiled ./internal/cli/ (ok), and reproduced the scenario in a temp repo with a build of HEAD: re-filing the left-behind copy exits 3, logbook m4 exits 0 and moves the milestone into the logbook, the left-behind copy stays
+- **2026-11-30 21:20 · Berk** — bughunt: done at 458ce593e - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/8PSE04.md core/ticket/store.go core/ticket/store_dupe_test.go internal/cli/leftbehind_test.go internal/cli/logbook.go internal/cli/root.go
+- **2026-11-30 21:20 · Berk** — waiting: review (fresh opus agent) since 22:20
+- **2026-11-30 21:23 · Berk** — review: done at 458ce593e
+- **2026-12-08 22:38 · Berk** — Berk accepted in the chat on 08.12.2026, Claude executed the move
