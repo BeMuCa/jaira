@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-08T22:24:47Z
+updated-at: 2026-12-08T22:24:51Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -36,14 +36,7 @@ review-round: 4
 review-verdict-gaps: |-
   note: edge: DoD 3 proof says one "- !" line for the rename and one for the prompts, but the prompts line in core/release/notes/29Z5J9.md is a plain "- " line (harmless wording only)
   note: edge: I did not run go test in this lane (tests run once before the PR); TestRefreshShippedRenamesThePersonsLanes was judged by reading
-review-check: |-
-  1. cd /home/berk/git/.worktrees/jAIra-29z5j9 && grep -n '^name' core/lane/builtin/30-human.md core/lane/builtin/45-signoff.md  - you see 'name: Question' and 'name: Human Review'. Wrong if: signoff says Signoff, or human says HITL.
-  2. git grep -n HITL -- core internal README.md docs scripts | grep -v _test.go  - only a comment in core/lane/next.go:26, the test fixture core/lane/testdata/human-hitl-672f47cd.md, and release notes. Wrong if: a prompt, help text or doc still says HITL.
-  3. mkdir -p /tmp/q29 && go build -o /tmp/q29/jaira ./cmd/jaira && cd /tmp/q29 && mkdir b && cd b && git init -q && JAIRA_HOME=/tmp/q29/home /tmp/q29/jaira init  - a fresh board with no git remote.
-  4. cp /home/berk/git/.worktrees/jAIra-29z5j9/core/lane/testdata/human-hitl-672f47cd.md .jaira/lanes/human.md && JAIRA_HOME=/tmp/q29/home /tmp/q29/jaira update --lanes | grep lanes: && grep ^name .jaira/lanes/human.md  - the output reads 'lanes: 1 updated' and then 'name: Question'. Wrong if: it still says HITL.
-  5. { cat /home/berk/git/.worktrees/jAIra-29z5j9/core/lane/testdata/human-hitl-672f47cd.md; echo 'Ask in German.'; } > .jaira/lanes/human.md && JAIRA_HOME=/tmp/q29/home /tmp/q29/jaira update --lanes | head -2  - you see 'skipped .../human.md (edited here; ...)', and grep ^name .jaira/lanes/human.md still shows HITL. Wrong if: your edit is gone.
-  6. Optional look at the board: cd /tmp/q29/b && JAIRA_HOME=/tmp/q29/home /tmp/q29/jaira, run only in this scratch copy because it has no remote. Restore the shipped file first with: /tmp/q29/jaira lanes use human --force. The lane row shows 'Question' and 'Human Review'. Wrong if: it shows HITL or Signoff.
-  7. cat /home/berk/git/.worktrees/jAIra-29z5j9/core/release/notes/29Z5J9.md  - two lines, the first starts with '- ! ' and names human -> Question. Wrong if: a line is wrapped, or a line mentions a Signoff rename.
+review-check: "1. cd /home/berk/git/.worktrees/jAIra-29z5j9  2. grep -n '^name:' core/lane/builtin/30-human.md core/lane/builtin/45-signoff.md  3. you see name: Question and name: Human Review  4. go test -race -p 1 ./core/lane -run TestRefreshShippedRenamesThePersonsLanes  5. it prints ok"
 round: 4
 back-from: review
 back-by: lane
