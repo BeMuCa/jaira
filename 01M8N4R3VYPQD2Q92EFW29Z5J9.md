@@ -1,7 +1,7 @@
 ---
 id: 01M8N4R3VYPQD2Q92EFW29Z5J9
 title: "Die human-Lane heisst Question statt HITL; signoff behaelt den Namen Human Review"
-status: review
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-08T22:24:54Z
+updated-at: 2026-12-08T22:24:58Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
