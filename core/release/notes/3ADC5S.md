@@ -1,1 +1,1 @@
-- In the compact view (v), the agent count per step and the new Workers list under the graph cover the workers of every git worktree of this repository, not only the one you run jaira in.
+- In the graph view (G), the agent count per step and the new Workers list under the graph cover the workers of every git worktree of this repository, not only the one you run jaira in.

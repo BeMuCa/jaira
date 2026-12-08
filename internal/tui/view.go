@@ -1824,7 +1824,7 @@ func (m *Model) renderHelp() string {
 		{"Move around", [][2]string{
 			{"← →", "previous / next lane"},
 			{"j k ↓ ↑", "previous / next card"},
-			{"g G", "first / last card in lane"},
+			{"g End", "first / last card in lane"},
 			{"q", "one page back, to where esc goes; on the board: back to the launcher, or quit; in a text field q is a letter"},
 		}},
 		{"Look at things", [][2]string{
@@ -1858,8 +1858,9 @@ func (m *Model) renderHelp() string {
 			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, and how many days of the logbook the terminal lane shows"},
 		}},
 		{"Compact view", [][2]string{
-			{"v", "the whole flow at a glance: agents per step, all worktrees, who runs each (tier or Person), loops ↺ ×n with a double-bordered target"},
-			{"t + -", "set the highlighted lane in its lane file: t steps the tier, + and - the agents that run it at once (1 to 9)"},
+			{"v", "the whole flow at a glance, agents counted per step"},
+			{"G", "the graph view: agents per step, all worktrees, who runs each (tier or Person), loops ↺ ×n with a double-bordered target"},
+			{"t + -", "in the graph view, set the highlighted lane in its lane file: t steps the tier, + and - the agents that run it at once (1 to 9)"},
 			{"q esc", "leave it, as q leaves the board"},
 			{"enter", "open the highlighted step: one lane, filling the screen"},
 			{"h l ← →", "in that view, next / previous lane, without leaving it"},

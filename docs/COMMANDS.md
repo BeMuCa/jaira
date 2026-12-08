@@ -208,9 +208,10 @@ Board:
 j k ↓ ↑   card            /       filter (key:value narrows to one field:
                                   id title goal context assignee user lane tag body;
                                   spaces combine, a comma means or, "quotes" keep words together)
-g G       first / last    m       move ticket      ?   help
+g End     first / last    m       move ticket      ?   help
 v         compact view    x       archive          r   reload
 z         hide empty lanes        q   quit
+G         graph view: loops, who runs each lane, every worktree's workers
 u         only some people's tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what
@@ -291,9 +292,12 @@ toggle a result · `enter` add what is selected.
 Compact view: `a`/`d` or `←`/`→` move · `enter` open the step full width ·
 `1`-`9` switch project · `v` back to the board · `q`/`esc` leave it as `q`
 leaves the board.
-`t` steps the highlighted lane's tier, `+`/`-` set how many agents run it at
-once (1 to 9); both are written to the lane file as `model-tier` and `agents`.
 
-In an opened step: `jk` ticket · `gG` first/last · `hl` next/previous lane
+Graph view (`G` on the board): the compact view plus who runs each step, its
+loops, the workers of every worktree. `t` steps the highlighted lane's tier,
+`+`/`-` set how many agents run it at once (1 to 9); both are written to the
+lane file as `model-tier` and `agents`. `v` goes back to the board.
+
+In an opened step: `jk` ticket · `g`/`End` first/last · `hl` next/previous lane
 (stays in this view) · `enter` open ticket · `q`/`esc`/`v` back to the compact
 view.

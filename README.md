@@ -1107,9 +1107,10 @@ supply, so an agent can fix and retry without parsing prose.
 ← →       lane            enter   open ticket      n   new ticket
 j k ↓ ↑   card            /       filter (key:value narrows to one field;
                                   spaces combine, a comma means or)
-g G       first / last    m       move ticket      ?   help
+g End     first / last    m       move ticket      ?   help
 v         compact view    x       archive          r   reload
 z         hide empty lanes        q   quit
+G         graph view: loops, who runs each lane, every worktree's workers
 u         only some people's tickets (space ticks, enter applies)
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
@@ -1119,10 +1120,13 @@ S         settings: lanes, the default board, days of logbook shown
 Compact view (v): the whole flow as steps with arrows, agents counted per step,
 an arrow lit when work just moved. ad/←→ pick a step, enter opens it full width,
 1-9 switch project, q/esc leave it as q leaves the board.
-t steps the highlighted lane's tier, +/- set how many agents run it at once
-(1 to 9); both are written to the lane file as model-tier and agents.
 
-In an opened step: jk ticket, gG first/last, hl next/previous lane (stays in
+Graph view (G): the compact view plus who runs each step, its loops, the workers
+of every worktree. t steps the highlighted lane's tier, +/- set how many agents
+run it at once (1 to 9); both are written to the lane file as model-tier and
+agents. v goes back to the board.
+
+In an opened step: jk ticket, g/End first/last, hl next/previous lane (stays in
 this view), enter open ticket, q/esc/v back to the compact view.
 
 In an open ticket:

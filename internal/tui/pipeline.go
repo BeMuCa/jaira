@@ -84,7 +84,14 @@ func (m *Model) pipelineSteps() []pipelineStep {
 	// agent is working in it rather than merely having tickets parked there.
 	// Workers are read from every working tree, not only this one.
 	agentOn := map[string]int{}
-	for _, s := range m.workers {
+	sess := m.sessions
+	if m.graph {
+		sess = nil
+		for _, w := range m.workers {
+			sess = append(sess, w.Session)
+		}
+	}
+	for _, s := range sess {
 		if s.Stale() || s.TicketID == "" {
 			continue
 		}
@@ -132,7 +139,7 @@ func stepStyle(s pipelineStep, focused bool) lipgloss.Style {
 
 // renderStep draws one step as a rounded cell: name, a dot per ticket, and the
 // agent count when any are working in it.
-func renderStep(s pipelineStep, focused, target bool) string {
+func renderStep(s pipelineStep, focused, target, graph bool) string {
 	const inner = 13
 	sty := stepStyle(s, focused)
 
@@ -170,6 +177,9 @@ func renderStep(s pipelineStep, focused, target bool) string {
 	body := sty.Render(truncate(s.name, inner-2)) + "\n" + dots
 	if tail != "" {
 		body += "  " + tail
+	}
+	if !graph {
+		return box.Render(body)
 	}
 	// The third line says who runs the lane and, for a loop, its limit. The
 	// limit is kept whole and the tier gives way first, so a cell is the same
@@ -334,7 +344,7 @@ func (m *Model) renderPipeline() string {
 				}
 				parts = append(parts, lipgloss.NewStyle().MarginTop(1).Render(arrow))
 			}
-			parts = append(parts, renderStep(steps[i], i == m.laneIdx, slices.Contains(targets, i)))
+			parts = append(parts, renderStep(steps[i], i == m.laneIdx, m.graph && slices.Contains(targets, i), m.graph))
 		}
 		row := lipgloss.JoinHorizontal(lipgloss.Center, parts...)
 		rows = append(rows, row)
@@ -357,7 +367,7 @@ func (m *Model) renderPipeline() string {
 	// snake would cost more than the graph has room for.
 	var loops []string
 	for _, s := range steps {
-		if len(s.loopTo) == 0 {
+		if !m.graph || len(s.loopTo) == 0 {
 			continue
 		}
 		item := "↺ " + s.name + " → " + strings.Join(s.loopTo, ", ")
@@ -386,11 +396,11 @@ func (m *Model) renderPipeline() string {
 			b.WriteString(styAsks.Render(" · needs an answer"))
 		}
 		b.WriteString("\n")
-		if st.agentic {
+		if m.graph && st.agentic {
 			line := fmt.Sprintf("runs on tier %s with %d agent(s) at once", st.who, st.planned)
 			b.WriteString(styMeta.Render(truncate(line, m.width)) + "\n")
 		}
-		if len(st.loopTo) > 0 {
+		if m.graph && len(st.loopTo) > 0 {
 			limit := "no limit"
 			if st.loopMax > 0 {
 				limit = fmt.Sprintf("at most %d in a row", st.loopMax)
@@ -400,11 +410,11 @@ func (m *Model) renderPipeline() string {
 		}
 	}
 
-	if m.tuned != "" {
+	if m.graph && m.tuned != "" {
 		b.WriteString(styOK.Render(truncate(m.tuned, m.width)) + "\n")
 	}
 
-	if lines := m.workerLines(); len(lines) > 0 {
+	if lines := m.workerLines(); m.graph && len(lines) > 0 {
 		b.WriteString("\n" + styMeta.Render("Workers") + "\n")
 		for _, l := range lines {
 			b.WriteString(styMeta.Render(truncate(l, m.width)) + "\n")
@@ -414,7 +424,11 @@ func (m *Model) renderPipeline() string {
 	body := b.String()
 	// Wrapped, never truncated: every key stays visible however narrow the
 	// terminal is.
-	lines := wrapHints([]string{"enter open step", "t tier", "+/- agents", "1-9 switch project", "v full board", "q/esc quit"}, max(1, m.width))
+	hints := []string{"enter open step", "1-9 switch project", "v full board", "q/esc quit"}
+	if m.graph {
+		hints = []string{"enter open step", "t tier", "+/- agents", "1-9 switch project", "v full board", "q/esc quit"}
+	}
+	lines := wrapHints(hints, max(1, m.width))
 	for i, l := range lines {
 		lines[i] = styMeta.Render(l)
 	}
@@ -462,13 +476,20 @@ func (m *Model) pipelineKey(s string) (bool, tea.Cmd) {
 	case "v":
 		m.mode = modeBoard
 	case "t":
+		if !m.graph {
+			return false, nil
+		}
 		m.tuneLane(func(l *lane.Lane) error {
 			return lane.SetTier(l, nextTier(m.lanes.Lanes, l.ModelTier))
 		})
 	case "+", "=":
-		m.stepAgents(1)
+		if m.graph {
+			m.stepAgents(1)
+		}
 	case "-":
-		m.stepAgents(-1)
+		if m.graph {
+			m.stepAgents(-1)
+		}
 	default:
 		if len(s) == 1 && s[0] >= '1' && s[0] <= '9' {
 			return false, m.switchToProject(int(s[0] - '0'))

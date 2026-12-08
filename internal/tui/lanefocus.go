@@ -18,9 +18,9 @@ func (m *Model) laneFocusKey(s string) {
 		m.moveCard(1)
 	case "k", "up":
 		m.moveCard(-1)
-	case "g":
+	case "g", "home":
 		m.cardIdx = 0
-	case "G":
+	case "end":
 		if len(m.cols) > 0 {
 			m.cardIdx = len(m.cols[m.laneIdx].tickets) - 1
 			m.clampCursor()

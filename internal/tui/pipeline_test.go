@@ -16,7 +16,7 @@ import (
 func pipelineModel(t *testing.T, w, h int) *Model {
 	t.Helper()
 	m := newTestModel(t, w, h)
-	m.mode = modePipeline
+	m.mode, m.graph = modePipeline, true
 	return m
 }
 
@@ -327,7 +327,7 @@ func TestPipelineEveryBoxIsTheSameHeight(t *testing.T) {
 	pipelineLane(t, m, "in-progress").Agentic = true
 	pipelineLane(t, m, "in-progress").ModelTier = "cheap"
 	for _, s := range m.pipelineSteps() {
-		if h := lipgloss.Height(renderStep(s, false, false)); h != 5 {
+		if h := lipgloss.Height(renderStep(s, false, false, true)); h != 5 {
 			t.Errorf("step %q is %d lines tall, want 5", s.id, h)
 		}
 	}
@@ -336,7 +336,7 @@ func TestPipelineEveryBoxIsTheSameHeight(t *testing.T) {
 // A lane id longer than the box is cut, never wrapped, so the row stays level.
 func TestPipelineLongLaneNameStaysOneLine(t *testing.T) {
 	s := pipelineStep{id: "x", name: "a very long lane name that cannot fit", tickets: 1, who: "cheap", loopTo: []string{"elsewhere-entirely"}, loopMax: 12}
-	if h := lipgloss.Height(renderStep(s, false, false)); h != 5 {
+	if h := lipgloss.Height(renderStep(s, false, false, true)); h != 5 {
 		t.Errorf("long name made the box %d lines tall, want 5", h)
 	}
 }
@@ -382,11 +382,11 @@ func TestPipelineLoopsFitEightyColumns(t *testing.T) {
 // number in the box.
 func TestPipelineLoopLimitIsNeverCut(t *testing.T) {
 	s := pipelineStep{id: "x", name: "Review", who: "strong", loopTo: []string{"in-progress"}, loopMax: 12}
-	out := stripANSI(renderStep(s, false, false))
+	out := stripANSI(renderStep(s, false, false, true))
 	if !strings.Contains(out, "↺ ×12") {
 		t.Errorf("the limit of 12 is cut in the box:\n%s", out)
 	}
-	if lipgloss.Height(renderStep(s, false, false)) != 5 {
+	if lipgloss.Height(renderStep(s, false, false, true)) != 5 {
 		t.Errorf("the box changed height with a two-digit limit")
 	}
 }
@@ -547,7 +547,7 @@ func TestPipelineSettingReachesTheCatalogueTwin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.width, m.height, m.mode = 130, 40, modePipeline
+	m.width, m.height, m.mode, m.graph = 130, 40, modePipeline, true
 	focusLane(t, m, "deploy-check")
 
 	m.pipelineKey("t")
@@ -575,12 +575,69 @@ func TestPipelineStepCountsAgentsOnlyOnAnAgentStep(t *testing.T) {
 		{pipelineStep{name: "Desk", who: "Person", planned: 2}, "Person", "×"},
 		{pipelineStep{name: "Loop", who: "strong", agentic: true, planned: 9, loopTo: []string{"x"}, loopMax: 12}, "9×", ""},
 	} {
-		out := stripANSI(renderStep(c.step, false, false))
+		out := stripANSI(renderStep(c.step, false, false, true))
 		if !strings.Contains(out, c.want) || (c.not != "" && strings.Contains(out, c.not)) {
 			t.Errorf("%+v renders\n%s", c.step, out)
 		}
 		if n := strings.Count(out, "\n"); n != 4 {
 			t.Errorf("%s is %d lines tall, want 5:\n%s", c.step.name, n+1, out)
 		}
+	}
+}
+
+// G opens the graph view, v the plain compact view: the graph's extras (who
+// runs a step, the loop list, t + -) belong to G only.
+func TestGOpensTheGraphViewAndVThePlainCompactView(t *testing.T) {
+	m := newTestModel(t, 130, 40)
+	m.mode = modeBoard
+	m.key(tea.KeyPressMsg{Code: 'v', Text: "v"})
+	if m.mode != modePipeline || m.graph {
+		t.Fatalf("v: mode=%v graph=%v, want the plain compact view", m.mode, m.graph)
+	}
+	plain := stripANSI(m.renderPipeline())
+	if strings.Contains(plain, "↺") || strings.Contains(plain, "t tier") {
+		t.Errorf("v shows graph extras:\n%s", plain)
+	}
+	before := m.lanes.Lanes[m.laneIdx].ModelTier
+	m.pipelineKey("t")
+	m.pipelineKey("+")
+	if m.lanes.Lanes[m.laneIdx].ModelTier != before || m.tuned != "" {
+		t.Error("t and + wrote a lane from the plain compact view")
+	}
+	m.key(tea.KeyPressMsg{Code: 'v', Text: "v"})
+	m.key(tea.KeyPressMsg{Code: 'G', Text: "G"})
+	if m.mode != modePipeline || !m.graph {
+		t.Fatalf("G: mode=%v graph=%v, want the graph view", m.mode, m.graph)
+	}
+	if out := stripANSI(m.renderPipeline()); !strings.Contains(out, "t tier") {
+		t.Errorf("G view lacks its key hints:\n%s", out)
+	}
+}
+
+// End is the last card, Home the first; G no longer jumps there.
+func TestEndJumpsToTheLastCard(t *testing.T) {
+	m := newTestModel(t, 130, 40)
+	m.mode = modeBoard
+	for i, c := range m.cols {
+		if len(c.tickets) > 1 {
+			m.laneIdx = i
+			break
+		}
+	}
+	n := len(m.cols[m.laneIdx].tickets)
+	if n < 2 {
+		t.Skip("no lane with two tickets")
+	}
+	m.key(tea.KeyPressMsg{Code: tea.KeyEnd})
+	if m.cardIdx != n-1 {
+		t.Errorf("End: cardIdx=%d, want %d", m.cardIdx, n-1)
+	}
+	m.key(tea.KeyPressMsg{Code: tea.KeyHome})
+	if m.cardIdx != 0 {
+		t.Errorf("Home: cardIdx=%d, want 0", m.cardIdx)
+	}
+	m.key(tea.KeyPressMsg{Code: 'G', Text: "G"})
+	if m.mode != modePipeline {
+		t.Errorf("G left mode %v, want the graph view", m.mode)
 	}
 }

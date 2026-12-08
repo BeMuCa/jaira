@@ -1,7 +1,7 @@
 ---
 id: 01M857RDEP36JX7Y3S52WFHPZT
 title: "Der Lane-Verlauf eines Boards ist als Graph zu sehen und einzustellen: Lanes als Knoten, Uebergaenge und Loops als Kanten, je Lane Agent, Modell und Anzahl Agenten"
-status: critique
+status: signoff
 ready: true
 creator: BeMuCa
 goal: "Eine Person sieht den Ablauf eines Boards als Graph - jede Lane ein Knoten, jeder Uebergang und jeder Loop (critique/optimize/testing zurueck nach in-progress) eine Kante mit ihrer Grenze - und stellt je Knoten ein, welcher Agent bzw. welches Modell die Lane laeuft und wie viele Agenten sie gleichzeitig bearbeiten (Fan-out), ohne Lane-Dateien von Hand zu editieren."
@@ -23,20 +23,47 @@ related:
   - 01M58G28438KJJD3YDGM2B4KC9
 commits: []
 created-at: 2026-11-23T22:17:22Z
-updated-at: 2026-11-26T10:59:14Z
+updated-at: 2026-12-08T22:30:17Z
 assignee: BeMuCa
-updated-by: BeMuCa
+updated-by: Berk
 claimed-by: worker-wfhpzt
 claimed-at: 2026-11-26T10:46:36Z
 outcome-what: "The Compact View (v) sets a lane: t steps the focused lane's tier, + and - its agents (1-9). Each press rewrites one frontmatter line of the lane file (core/lane/tune.go SetTier, SetAgents), parsed before it is written; the step shows the planned count in front of its tier (3×cheap), a line under the graph names the file written."
 outcome-why: "The flow was visible (R68J0X) and the key existed (FSPJP9), but changing who runs a lane still meant opening the lane file by hand."
 outcome-resolves: "Concurrency: atomic write; a hand edit between read and write loses (noted). Error paths: a refused or failed write opens the REFUSED box and leaves the file alone; a reload error is shown, not dropped. Unusual input: tier taken from other lane files goes through SetScalar quoting; agents clamps at 1 and 9 and writes nothing there; lanes without agent step or without a file refuse. Permissions: writes only l.Source and, for a byte-equal custom lane, its catalogue twin as E does. Open: a shipped lane set this way is skipped by 'jaira update --lanes'."
-review-summary: "none"
+review-summary: "The compact view (v) can now change a lane's settings. With a lane highlighted, t steps its model-tier (cheap, strong and every tier another lane file of the board names, alphabetically, round and round) and + (or =) / - set its agents between 1 and 9. Each press goes through core/lane/tune.go: under a lock file (<lane>.md.lock, the same ticket.LockFile settings.go uses) it reads the lane file, changes exactly one frontmatter line (model-tier, or agents; agents back at 1 removes the key so the file returns byte-identical), parses the result as the loader would and only then writes it atomically (temp file + rename, mode 0644). A lane without agent step or a built-in lane is refused with a REFUSED box and nothing written; so is agents above 1 on a lane that produces outcome-what or plan. After the write the board is reloaded, the step shows the count in front of the tier ('3×cheap', only on an agent step), a line under the graph reads tier and agent count back from the file, and a custom lane whose catalogue copy was byte-identical is written through to ~/.jaira/lanes as the E edit does. Named boards write to .jaira/boards/<name>/lanes/. Help, README and COMMANDS.md name the keys; the release note has two one-line entries, the second a '- !' warning that 'jaira update --lanes' now skips a shipped lane set this way."
 round: 4
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "second pass, over the lock only: nothing to remove - one call to the existing ticket.LockFile, one test that fails without it (checked by taking the lock out once). First pass stands: removed the guards for an unknown lane and an empty source from core/lane/tune.go; left corrections.go dropFrontmatterLine and share.go stampCreatorLine alone."
+review-gaps: |-
+  note: a shipped lane set here is skipped by 'jaira update --lanes' from then on, so later prompt fixes of that lane do not arrive; update reports the skip by name and keeps the setting (seen: 'skipped .../review.md (edited here; jaira lanes use review --force replaces it)'), so nothing is lost silently - carrying model-tier/agents over a shipped update would be the follow-up
+  note: the lock guards jaira against jaira only; a hand edit or an E edit of the same lane file between the view's read and its write is overwritten (worker note 2026-11-26 says so) - acceptable, same as settings.go
+  note: no test covers a named board (.jaira/boards/<name>/lanes); checked by hand on a scratch board: t wrote only boards/ops/lanes/in-progress.md and left .jaira/lanes alone
+  note: pre-existing: internal/tui/lanes.go writeThrough writes the catalogue copy with os.WriteFile, not atomically and without a lock
+test-verdict: "pass at b92876cf4, with a limit: go build ./... and go vet ./... RC=0, gofmt clean, targeted -race tests green (core/lane Tune|SetAgents|Parse; internal/tui Pipeline|NextTier|Catalogue|Help|Workers|LaneFocus; internal/cli Doc; core/release) - the full race suite was NOT run in this lane (house rule: the main session runs it before the PR). DoD 2-4 verified in the tree. Behaviour on a scratch board in a real terminal (tmux): t and + on Review wrote model-tier: cheap and agents: 2, step read 2×cheap, - and t restored the file byte for byte; unwritable lane directory shows REFUSED, file unchanged, no temp or lock file left; two boards pressing + and t at the same moment, three runs, both lines in the file each time (before the lock one was lost - sent back once for that)."
+hunt-verdict: "pass: bughunt done at b92876cf4, 1 change finding (count drawn on a lane without agent step) fixed in b92876cf4, 0 pre-existing. The hunt was run by the worker itself over core/lane/tune.go and the compact view, not by a second agent: no subagents on this machine by the brief - the fresh review is the first outside reader."
+review-verdict: "accept: every DoD item is met by the diff; tune writes one frontmatter line under a lock, parses before an atomic write, refuses non-agentic and built-in lanes, + then - restores the file byte for byte (checked by hand); targeted -race tests in core/lane and internal/tui green; the update skip is announced, not silent, so no blocker"
+review-round: 4
+review-verdict-gaps: |-
+  note: a shipped lane set here is skipped by 'jaira update --lanes' from then on, so later prompt fixes of that lane do not arrive; update reports the skip by name and keeps the setting (seen: 'skipped .../review.md (edited here; jaira lanes use review --force replaces it)'), so nothing is lost silently - carrying model-tier/agents over a shipped update would be the follow-up
+  note: the lock guards jaira against jaira only; a hand edit or an E edit of the same lane file between the view's read and its write is overwritten (worker note 2026-11-26 says so) - acceptable, same as settings.go
+  note: no test covers a named board (.jaira/boards/<name>/lanes); checked by hand on a scratch board: t wrote only boards/ops/lanes/in-progress.md and left .jaira/lanes alone
+  note: pre-existing: internal/tui/lanes.go writeThrough writes the catalogue copy with os.WriteFile, not atomically and without a lock
+review-check: |-
+  1. cd /home/berk/git/.worktrees/jAIra-wfhpzt && go build -o /tmp/jr/jaira ./cmd/jaira
+  2. mkdir -p /tmp/jr/home /tmp/jr/repo && cd /tmp/jr/repo && git init -q && export HOME=/tmp/jr/home JAIRA_HOME=/tmp/jr/home/.jaira JAIRA_SESSION_ID=check && /tmp/jr/jaira init - you see .jaira/lanes/ with review.md, no remote
+  3. cp .jaira/lanes/review.md /tmp/jr/review.orig
+  4. /tmp/jr/jaira, press enter on the project, then v - the compact view with lane boxes in a snake
+  5. press d until the box Review is highlighted (second row, rightmost box) - its box reads strong
+  6. press t, then + twice - the box reads 3×cheap, under the graph: runs on tier cheap with 3 agent(s) at once and Review: tier cheap, 3 agent(s), written to .jaira/lanes/review.md
+  7. in a second terminal: diff /tmp/jr/review.orig /tmp/jr/repo/.jaira/lanes/review.md - exactly two changes: model-tier: strong -> cheap and a new line agents: 3; the prompt is untouched
+  8. back in jaira press t, then - three times - box reads strong again; cmp /tmp/jr/review.orig /tmp/jr/repo/.jaira/lanes/review.md prints nothing (byte-identical)
+  9. press d once (Human Review) and press + - a REFUSED box: lane signoff has no agent step; esc closes it; the file is unchanged
+  10. move to Implementing (first row, fifth box) and press + - REFUSED: agents above 1 refused where output-produces names outcome-what or plan
+  11. go back to Review, press + once, quit with q, run /tmp/jr/jaira update --lanes --dry-run - it prints skipped .../review.md (edited here; jaira lanes use review --force replaces it)
+  12. rm -rf /tmp/jr
+  Wrong if: any line other than model-tier/agents changes in step 7, step 8 is not byte-identical, a refused press changes the file, or a review.md.lock / .jaira-tmp-* file is left in .jaira/lanes
 ---
 
 # Der Lane-Verlauf eines Boards ist als Graph zu sehen und einzustellen: Lanes als Knoten, Uebergaenge und Loops als Kanten, je Lane Agent, Modell und Anzahl Agenten
@@ -76,3 +103,6 @@ Schnitt in baubare Teile: 1. Folgeticket 'Loops und Besetzung anzeigen' (nur Ans
 - **2026-11-26 10:57 · BeMuCa** — critique, after the testing return: read only the lock in core/lane/tune.go and its test. It is ticket.LockFile, the helper core/settings/settings.go and core/board/gitignore.go already use for a file two jaira processes write - no new pattern. Nothing to change. Not covered, by design of those tools: an editor (E, or by hand) takes no lock.
 - **2026-11-26 10:58 · BeMuCa** — bughunt: change: internal/tui/pipeline.go renderStep puts the planned agent count in front of whoever runs the lane, agent step or not. A lane file may carry 'agents: 2' without 'agentic: true' (core/lane/lane.go refuses it only beside outcome-what or plan), and a person's lane then reads '2×Person' while the line under the graph and the keys treat it as having no agents to set. Draw the count only where the lane has an agent step. (Hunt run by the worker itself, reading core/lane/tune.go and the compact view whole: the brief forbids a second agent on this machine.)
 - **2026-11-26 10:58 · BeMuCa** — bughunt: done at 045d34d9b
+- **2026-11-26 10:59 · BeMuCa** — bughunt: done at b92876cf4
+- **2026-11-26 11:00 · BeMuCa** — report: compact view sets tier (t) and agents (+/-) per lane and writes model-tier / agents into the lane file under a lock; 5 commits 7f954667c..b92876cf4 | review, context unknown | open: fresh review not started (the main session starts it); full race suite not run; a person should try t, + and - in a real terminal; a shipped lane set this way is skipped by 'jaira update --lanes' - whether update should carry the two keys over is a follow-up nobody has filed (creating a ticket sends a ref, and this worker does not push)
+- **2026-12-08 22:30 · Berk** — Berk 08.12.2026: graph on G, v stays the compact view, last card moves to End

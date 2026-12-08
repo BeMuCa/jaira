@@ -303,6 +303,9 @@ type Model struct {
 	// tuned says what the compact view last wrote into a lane file, until the
 	// next key there.
 	tuned string
+	// graph says the compact view is showing its graph form (opened with G)
+	// rather than the plain compact view (v).
+	graph bool
 	// twinned is the twins the board last flashed about, so a reload that
 	// finds the same ones does not say it again.
 	twinned string
@@ -1826,9 +1829,9 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.moveCard(1)
 	case "k", "up":
 		m.moveCard(-1)
-	case "g":
+	case "g", "home":
 		m.cardIdx = 0
-	case "G":
+	case "end":
 		m.cardIdx = len(m.cols[m.laneIdx].tickets) - 1
 		m.clampCursor()
 	case "enter":
@@ -1840,6 +1843,13 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "v":
 		// The compact view: the whole flow on one screen, for watching several
 		// agents rather than working one ticket.
+		m.graph = false
+		m.mode = modePipeline
+	case "G":
+		// The graph view: the compact view with the lanes' loops, who runs
+		// each, every worktree's workers, and t + - to set a lane. v stays the
+		// plain compact view beside it.
+		m.graph = true
 		m.mode = modePipeline
 	case "z":
 		// Next to v: both are about what the screen shows, not about a ticket.
