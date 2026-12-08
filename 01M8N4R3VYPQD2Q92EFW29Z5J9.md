@@ -18,14 +18,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-07T11:03:31Z
+updated-at: 2026-12-08T22:22:17Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
 outcome-what: "The human lane is shown as Question (was HITL) in the lane file, README, prompts and tests; the signoff lane keeps its name Human Review"
 outcome-why: "The name HITL says nothing to a newcomer; Berk decided on 07.12. that the signoff lane keeps Human Review, so only the human lane is renamed"
 outcome-resolves: "The human lane reads Question everywhere; jaira update renames an untouched old lane file and keeps an edited one (TestRefreshShippedRenamesThePersonsLanes)"
-review-summary: "none"
+review-summary: "Full review of the net diff against master at cfe6dba92 (the last review was at aeb6dc4a4, and a master merge came in since). What ships: the shipped human lane (core/lane/builtin/30-human.md) is now named Question instead of HITL. The pre-process and critique prompts now say 'Question lane'. The README lane diagram, one comment in lane.go and three TUI tests use the new name. The signoff lane is unchanged and stays Human Review, as Berk decided on 07.12. The manifest core/shipped/shipped.sha256 was regenerated with scripts/shipped-history.sh. No line from master was lost; one line moved because of sorting. Because the old HITL file's hash is in the manifest, jaira update --lanes replaces an untouched old human.md with the new one. A hand-edited human.md is left alone and reported as skipped. TestRefreshShippedRenamesThePersonsLanes and its fixture core/lane/testdata/human-hitl-672f47cd.md pin both cases. A release note is in core/release/notes/29Z5J9.md."
 review-gaps: "none to remove; left TestRefreshShippedRenamesThePersonsLanes as a one-entry table (signoff case dropped) - works, kept for adding a later rename"
 test-verdict: "pass: build+vet ok, go test -race -p 1 core/lane core/shipped core/role internal/tui green; DoD 1-3 verified in tree (human=Question, signoff keeps Human Review, refresh test pins rename + skip of hand-edited, note in core/release/notes/29Z5J9.md); failure path (hand-edited file skipped) covered by TestRefreshShippedRenamesThePersonsLanes; no new writers"
 hunt-verdict: "pass: bughunt done at cfe6dba92, 0 findings"
