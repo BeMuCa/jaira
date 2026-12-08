@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-08T22:24:58Z
+updated-at: 2026-12-08T22:25:18Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -52,7 +52,7 @@ back-count: 1
 - [x] jaira update benennt sie auf einem bestehenden Board um, wenn die Datei sonst unveraendert ist; eine von Hand geaenderte bleibt und wird gemeldet
   proof: core/lane/refresh_test.go:220 TestRefreshShippedRenamesThePersonsLanes
 - [x] Release-Notiz in core/release/notes/<ID>.md
-  proof: core/release/notes/29Z5J9.md (one '- ! ' line for the rename, one for the prompts)
+  proof: core/release/notes/29Z5J9.md (one '- ! ' line for the rename, one '- ' line for the prompts)
 
 ## Options
 
