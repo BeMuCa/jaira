@@ -42,7 +42,7 @@ commits:
   - 3b3e58d376751300b74875ca7be23339e60b58ab
   - 640d0550ca2312681f28f2e4b14d737219100244
 created-at: 2026-10-31T01:24:47Z
-updated-at: 2026-12-08T22:48:27Z
+updated-at: 2026-12-08T22:48:31Z
 updated-by: Berk
 claimed-by: w-eh6z0n
 claimed-at: 2026-11-26T09:00:14Z
@@ -217,3 +217,4 @@ Left standing: no openWait deadline (note 2026-11-26 00:35), mouse capture only 
 - **2026-11-26 09:10 · Berk** — testing: pass 2 on bf730d6dd (judged by testing, not a blocker): bughunt follow-up found two change edges, both written as notes by the hunter. (1) core/gitrepo/branchdiff.go Base()/isBehindOrigin: only a strictly-behind local base falls back to origin; a diverged local base (unpushed commits and behind origin) still wins, so pulled commits show as ticket changes. Same symptom as the 00:52 base blocker, but the input is narrower and was equally wrong before this change, so it rides as a note for review. (2) internal/tui/diffpane.go sidePath: a C-quoted path with non-UTF-8 bytes becomes U+FFFD, so o opens an empty buffer for that file; narrow latin-1 subset. Person to decide whether either gets its own ticket.
 - **2026-11-26 09:18 · Berk** — review: done at bf730d6dd
 - **2026-11-26 09:19 · Berk** — worker done 2026-11-26: in signoff, branch feat/EH6Z0N-diff-view pushed at bf730d6dd, no PR opened. Ticket file left modified in the worktree (lanes with no code). For the person: root-checkout fallback for o, develop/trunk base, and the review's three edges (diverged local base, non-UTF-8 quoted path, git calls on each reload); the TUI landing on the right line in VS Code was not watched on screen.
+- **2026-12-08 22:48 · Berk** — Berk accepted in the chat on 08.12.2026, Claude executed the move
