@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-08T22:24:44Z
+updated-at: 2026-12-08T22:24:47Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -31,12 +31,11 @@ review-gaps: |-
   note: edge: I did not run go test in this lane (tests run once before the PR); TestRefreshShippedRenamesThePersonsLanes was judged by reading
 test-verdict: "pass: build+vet ok, go test -race -p 1 core/lane core/shipped core/role internal/tui green; DoD 1-3 verified in tree (human=Question, signoff keeps Human Review, refresh test pins rename + skip of hand-edited, note in core/release/notes/29Z5J9.md); failure path (hand-edited file skipped) covered by TestRefreshShippedRenamesThePersonsLanes; no new writers"
 hunt-verdict: "pass: bughunt done at cfe6dba92, 0 findings"
-review-verdict: "accept: the code does what Berk decided on 07.12. (human -> Question, signoff keeps Human Review). Old boards are renamed by update --lanes and a hand-edited file is kept, verified on a scratch board. Build, vet and tests (core/lane, core/shipped, the tui lane tests) pass. shipped-history --check is ok. One fix-now: the ticket's title, goal and DoD proofs still describe the dropped Signoff rename."
-review-round: 3
+review-verdict: "accept: ticket text, DoD proofs and release note match the code; no blocker"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: the ticket record still describes the dropped signoff rename. Title, goal, DoD 1 ('signoff heisst Signoff') and the DoD 1/2 proofs ('45-signoff.md name: Signoff', 'scripts/demoworld.sh:158', 'docs/AGENTS.md:223', 'update --lanes renamed signoff') no longer match the code. Fix: reword the title, the goal and DoD 1/2 to Berk's 07.12. decision (signoff stays Human Review; only human -> Question), and re-tick both items with true proofs (30-human.md name: Question; TestRefreshShippedRenamesThePersonsLanes)
-  note: limit: docs/img/board-main.png still shows HITL until the screenshot is regenerated; out of scope by the worker's decision
-  note: elsewhere: jaira update --lanes on a board whose signoff.md is garbage exits 0 and does not name the file; this was there before the change (core/lane/refresh.go), new ticket
+  note: edge: DoD 3 proof says one "- !" line for the rename and one for the prompts, but the prompts line in core/release/notes/29Z5J9.md is a plain "- " line (harmless wording only)
+  note: edge: I did not run go test in this lane (tests run once before the PR); TestRefreshShippedRenamesThePersonsLanes was judged by reading
 review-check: |-
   1. cd /home/berk/git/.worktrees/jAIra-29z5j9 && grep -n '^name' core/lane/builtin/30-human.md core/lane/builtin/45-signoff.md  - you see 'name: Question' and 'name: Human Review'. Wrong if: signoff says Signoff, or human says HITL.
   2. git grep -n HITL -- core internal README.md docs scripts | grep -v _test.go  - only a comment in core/lane/next.go:26, the test fixture core/lane/testdata/human-hitl-672f47cd.md, and release notes. Wrong if: a prompt, help text or doc still says HITL.
