@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-12-08T22:23:22Z
+updated-at: 2026-12-08T22:23:25Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
@@ -59,7 +59,7 @@ back-count: 1
 - [x] Mitgelieferte Lane human heisst 'Question', signoff behaelt 'Human Review' (Berk 07.12.2026); TUI, Hilfe und Doku nennen diese Namen
   proof: core/lane/builtin/30-human.md:3 name: Question; core/lane/builtin/45-signoff.md:3 name: Human Review
 - [x] jaira update benennt sie auf einem bestehenden Board um, wenn die Datei sonst unveraendert ist; eine von Hand geaenderte bleibt und wird gemeldet
-  proof: core/lane/refresh_test.go TestRefreshShippedRenamesThePersonsLanes (older shipped file -> renamed; hand-edited -> skipped, untouched); core/shipped/shipped.sha256 four lines appended; scratch board: jaira update --lanes renamed signoff, kept edited human.md and reported it skipped
+  proof: core/lane/refresh_test.go:220 TestRefreshShippedRenamesThePersonsLanes
 - [x] Release-Notiz in core/release/notes/<ID>.md
   proof: core/release/notes/29Z5J9.md (one '- ! ' line for the rename, one for the prompts)
 
