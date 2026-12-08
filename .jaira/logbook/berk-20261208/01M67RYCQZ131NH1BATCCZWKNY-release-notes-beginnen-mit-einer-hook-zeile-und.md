@@ -1,7 +1,7 @@
 ---
 id: 01M67RYCQZ131NH1BATCCZWKNY
 title: "Release-Notes beginnen mit einer Hook-Zeile, und wer mehrere Versionen ueberspringt, sieht die Notes aller dazwischen"
-status: testing
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -16,19 +16,33 @@ tags:
 blocked-by: []
 related:
   - 01M67K70X843TBF0TYRPMXMDFH
-commits: []
+commits:
+  - a276fad1de32b6420f9b9f9e67bf347e3aabcfd0
+  - 528a535a90a9e3fe67c59d7fbb18a72ce990fa6a
+  - e6b1e8f113a481b583793ab80ef76a5b023897b0
+  - 77fcc4a7f24e2a011dd88e03ed53b5d063cd1647
+  - 2ac41e3d2a19ff07489511fb9469b656864c19e2
+  - 8f95a2255316ad18d16858970946667c3df4aed0
 created-at: 2026-10-31T01:24:49Z
-updated-at: 2026-11-04T00:50:21Z
-updated-by: berkc
+updated-at: 2026-12-08T22:43:52Z
+updated-by: Berk
 claimed-by: berk-ca-512097
 claimed-at: 2026-11-04T00:37:05Z
 outcome-what: "A release note hook is an optional headline 'Headline: sentence'; the popup shows hooks, features and ! lines and folds plain changes under Others (key o); jaira update text output unchanged"
 outcome-why: "Release notes read as a wall of text (0.5.7: 32 lines, about 214 characters each on average); headlines first and folded plain lines make a version scannable"
 outcome-resolves: "Maintainer decision 04.11.2026: headline format, at most one hook per note file, 80-character cap enforced by TestHookLinesAreShortAndOnePerFile, plain changes folded by default"
-review-summary: "none"
+review-summary: "Adds an optional release-note hook: a line '- > Headline: sentence' in a note file. core/release.Hook reads it; entryOf puts every hook of a release before its other changes, so jaira update (text '  > text', and --json with '> ' kept) and the TUI show it first. The release-notes popup shows the headline bold with the sentence dimmed below it, then Features, then Others where '!' lines always show and plain lines fold into 'N more · o shows them' until key o; a version with no hook or feature is not folded. TestHookLinesAreShortAndOnePerFile fails on a hook over 80 runes or a second hook in one note file. Skipped versions already worked (Since returns all of them); the change adds 3-versions-behind tests for release, update and popup. CLAUDE.md, AGENTS.md and the release.go package doc describe the marker; notes/CZWKNY.md carries the user note."
 question: ""
 round: 3
-review-gaps: "folded hookLines' two wrap loops and changeLines' loop into one bulletLines helper in internal/tui/releasenotes.go (same idea three times, output byte-identical, tui/release/cli tests pass); left: entryOf's hook partition (only one, nothing to reuse), the hook branch in update.go writeNotes (it is behaviour: '  > ' instead of '  - > '), TestHookLinesAreShortAndOnePerFile's own '- > ' prefix check (counts the whole line, so changeLines+Hook would not fit), the static 'o others' footer hint critique pass 3 let stand (changing it is behaviour); no dead code, no hot-path cost"
+review-gaps: |-
+  note: the goal still says every note file opens with a hook; the maintainer decision of 04.11.2026 made it optional, and the docs and diff follow the decision, not the goal text
+  note: in a version with no hook or feature, lines marked ! now show above the plain lines instead of in file order (internal/tui/releasenotes.go lines()); the doc comment does not mention this reordering
+  note: nothing rejects '- > ! text' or '- > + text'; the docs say a hook carries no ! or +, but Hook is checked first, so such a line shows as a headline starting with ! or +
+  note: the footer hint 'o others' is shown on every page, including pages where o has nothing to unfold (already seen in critique pass 3)
+test-verdict: "pass: build/vet/full suite green (RC=0, 3 known hangers skipped), DoD 1-7 verified in tree by named tests, binary built as 0.5.8 on a scratch board stamped 0.5.5: update lists 0.5.6/0.5.7/0.5.8 + Unreleased with the '> ' hook first; popup exercised only through its model-render tests, not by hand"
+review-verdict: "The diff meets all 7 DoD items. Each has a named test, and the tests pass (core/release, core/shipped, internal/tui NotesView/Popup, internal/cli TestUpdate; gofmt and vet are clean). I found no defects, only 4 notes. I did not drive the popup by hand."
+review-round: 3
+review-check: "1. cd /home/berkc/code/X_General/jaira-CZWKNY && go build -o /tmp/jz -ldflags '-X main.version=0.5.8' ./cmd/jaira  2. export JAIRA_HOME=$(mktemp -d); in a scratch repo run /tmp/jz init, then write 0.5.5 into the file $JAIRA_HOME/state/board-*/version  3. run /tmp/jz update: you should see the sections Unreleased, 0.5.8, 0.5.7 and 0.5.6, and the Unreleased section starts with '  > Shorter release notes: headlines first, the rest folds under Others'  4. run /tmp/jz in the same repo: the popup opens on Unreleased with 'Shorter release notes' in bold and the sentence dimmed below it, then Others, then 'N more · o shows them'  5. press o: the plain lines appear. Press o again: they fold away  6. press left to page to 0.5.8. It has no hook or feature, so all its lines show unfolded  7. without the TUI: go test ./core/release ./internal/tui ./internal/cli -run 'Hook|ThreeVersions|NotesView|TestUpdateNotes' -count=1"
 ---
 
 # Release-Notes beginnen mit einer Hook-Zeile, und wer mehrere Versionen ueberspringt, sieht die Notes aller dazwischen
@@ -88,3 +102,6 @@ review-gaps: "folded hookLines' two wrap loops and changeLines' loop into one bu
 - **2026-11-04 00:46 · berkc** — in-progress round 3 (critique finding, plain-only version folded): lines() now folds plain changes only when a hook or feature heads the page (headed := len(out) > 0; case v.others || !headed). Doc comment reworded. New TestNotesViewDoesNotFoldAVersionWithoutHeadlines. Mutation check: reverting '|| !headed' made it FAIL (shows '2 more · o shows them'); restored byte-identical, PASS. gofmt/vet/tui targeted/core/release all exit 0.
 - **2026-11-04 00:47 · berkc** — critique (pass 3, judged only e6b1e8f1 against the pass-2 finding; pass 1/2 notes and the maintainer decision of 04.11.2026 stand and were not reopened): addressed. internal/tui/releasenotes.go lines() folds plain changes only when a hook or feature heads the page (headed := len(out) > 0, case v.others || !headed), same condition as the Others header, as pass 2 proposed; TestNotesViewDoesNotFoldAVersionWithoutHeadlines covers it. Seen and let stand (not introduced by the repair, breaks no DoD item): the footer hint 'o others' (releasenotes.go:194) is static and also shows on a page where o has nothing to unfold. worktree_diff = unrelated untracked .jaira/milestones files, not judged. review-summary=none.
 - **2026-11-04 00:50 · berkc** — optimize: one cleanup, bulletLines in internal/tui/releasenotes.go now carries the bullet+wrap loop that hookLines (twice) and changeLines each spelled out; no behaviour change. Looked for and found nothing: an existing stable partition or notes walker to reuse (none in core/release), dead code (folded counter and the 'case folded > 0' branch are both reachable), hot loops (popup renders one version). Claim refused (held by berk-ca-512097, same session's worker), not stolen.
+- **2026-11-04 00:53 · berkc** — testing: full suite (go test ./... -count=1 minus the 3 known hangers) exit 0, go build/vet ./... exit 0. Scratch run: binary -X main.version=0.5.8, JAIRA_HOME scratch, stamp at $JAIRA_HOME/state/board-*/version set to 0.5.5 -> 'jaira update' prints Unreleased, 0.5.8, 0.5.7, 0.5.6 and the Unreleased block opens with '  > Shorter release notes: ...'; --json keeps '> ' text first. Popup not driven interactively; covered by TestPopupThreeVersionsBehindPagesAllThree and the NotesView tests.
+- **2026-11-04 00:55 · berkc** — review (fresh context): judged 4 commits a276fad1..77fcc4a7 against origin/feat/MXMDFH-release-notes-popup. No blocker; all 7 DoD items are backed by existing tests, and all of them pass when re-run (core/release, core/shipped, tui NotesView/Popup, cli TestUpdate; gofmt and vet clean). The 4 notes are in review-gaps. The worktree_diff holds only untracked .jaira/milestones files, which have nothing to do with this ticket, so I did not judge them. Claim refused (held by berk-ca-512097); did not steal. Popup not driven by hand.
+- **2026-12-08 22:43 · Berk** — Berk accepted in the chat on 08.12.2026, Claude executed the move
