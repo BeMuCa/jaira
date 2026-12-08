@@ -1,7 +1,7 @@
 ---
 id: 01M59MQBJHB2NW3F3WFXAW9KVT
 title: "Human Review zeigt zuerst, wie der Mensch die Aenderung selbst testet"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -19,9 +19,12 @@ blocked-by: []
 related: []
 commits:
   - 26d4a26af9b1c7e56b09175150b0af34663ceab9
+  - e2e4a2ecda8b26a7da86ee578c1ff93626724e93
+  - c60b7abc3ba822c20e9d2083d1c92b2fa451d107
+  - 11705ba9df70360024f621105b924a1ff995389a
 created-at: 2026-10-19T08:33:51Z
-updated-at: 2026-11-04T21:50:00Z
-updated-by: berkc
+updated-at: 2026-12-08T22:20:41Z
+updated-by: Berk
 claimed-by: berk-ca-1280084
 claimed-at: 2026-11-04T21:24:26Z
 outcome-what: "Sign-off screen and detail of a human-lane ticket open with a 'try it' row of numbered steps (one per line); review-check prompt asks for at most six steps, step 1 builds and starts this change."
@@ -77,3 +80,4 @@ review-check: "1. cd /home/berkc/code/X_General/jaira-AW9KVT && go run ./cmd/jai
 - **2026-11-04 21:45 · berkc** — optimize: nothing removed. Considered folding the person-lane predicate into a core/lane method; skipped, pre-existing in 3 other places and outside this ticket.
 - **2026-11-04 21:47 · berkc** — testing: build RC=0; go test ./internal/tui ./core/shipped ./core/lane -count=1 RC=0 (whole suite not run, per the touched-packages instruction). DoD 1: signoff.go:71 and view.go:1359 match the proofs; TestSignOffScreenShowsTheCheck, TestDetailPaneOpensWithTheCheckOnAHumanLane, TestDetailPaneKeepsTheCheckInReviewOffAHumanLane pass. DoD 2: core/lane/builtin/40-review.md is identical to .jaira/lanes/review.md (diff empty); the step list is at 40-review.md:63, at most six steps; shipped.sha256 keeps ae89... and appends fe8fd6a9.... Nit, not blocking: the example in the prompt names go run ./cmd/app, but this repo's entry point is cmd/jaira; step 2 of the example states no outcome, against the prompt's own rule. DoD 3: AW9KVT.md has one '- ' line, 272 chars, no wrap. Function: exercised through renderSignOff and detailBody in the tests, not by running the TUI live.
 - **2026-11-04 21:49 · berkc** — review (fresh context): no blocker; 4 notes in review-gaps (cramped try-it row on detail, '(review)' prefix before step 1, splitter edge case, existing boards need jaira update --lanes). Verified with go vet + go test ./internal/tui ./core/shipped ./core/lane; builtin and board review.md identical.
+- **2026-12-08 22:20 · Berk** — Berk accepted in the chat on 08.12.2026, Claude executed the move

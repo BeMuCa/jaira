@@ -4,7 +4,7 @@ title: "Neue Tickets haben die Option planning standardmaessig angehakt, damit j
 status: signoff
 ready: true
 creator: berkc
-assignee: berkc
+assignee: Berk
 goal: "Ein neu angelegtes Ticket hat unter Options 'planning' angehakt, solange die Person keine eigene Default-Board-Datei hat, die etwas anderes sagt; die pre-process-Lane (Opus-Planer) laeuft dadurch fuer jedes Ticket."
 context: |-
   Was falsch ist: Neue Tickets haben alle Options unangehakt (core/lane/defaultboard.go:185 ResolveOptions tickt nur, was die Default-Board-Datei nennt; ohne Datei nichts). Die pre-process-Lane (requires-option: planning) wird deshalb fast immer uebersprungen.
@@ -14,14 +14,15 @@ context: |-
 definition-of-done: "jaira create ohne Default-Board-Datei legt ein Ticket an, dessen Options 'planning' angehakt hat; Test dafuer"
 tags:
   - cli
-blocked-by: []
+blocked-by:
+  - 01M98503M9EATYSCVYG0G61A93
 related: []
 commits:
   - 8a9fa6a46d4adc8147319eab9737da13a703f18e
   - e7716c03b171b3a3c29d9152136cad682d99cb03
 created-at: 2026-10-31T01:24:00Z
-updated-at: 2026-10-31T02:51:28Z
-updated-by: berkc
+updated-at: 2026-12-07T11:42:54Z
+updated-by: Berk
 claimed-by: berk-ca-3129208
 claimed-at: 2026-10-31T01:27:35Z
 outcome-what: "New tickets start with planning ticked when no default board names options:; an options: key replaces it, options: [] ticks nothing; an unparseable default board counts as absent (planning ticked)."

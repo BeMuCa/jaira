@@ -1,7 +1,7 @@
 ---
 id: 01M5659DPY9FK72XVMZFY2C9QN
 title: Ein zweites Board laesst sich mit einem Befehl aus einem Board-Typ anlegen statt Lane-Dateien von Hand zu kopieren
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -18,10 +18,14 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - e8e3a23971722ce52d649e4f42e38bd84d9685dd
+  - ff50aaaa84bc7de7b596db25838f2e7a17e7f3ba
+  - f0d758b94c9f9de8659aad611f42e2c42e474c35
+  - 88ea2e23082560969c80894ba05131bc69d54ab1
 created-at: 2026-10-18T00:06:22Z
-updated-at: 2026-10-27T14:59:57Z
-updated-by: berkc
+updated-at: 2026-12-08T22:26:49Z
+updated-by: Berk
 claimed-by: berk-ca-728718
 claimed-at: 2026-10-27T14:32:43Z
 outcome-what: "Neue Befehle 'jaira boards create <name> --description <...> [--type <typ>]' und 'jaira boards types' (beide mit --json). Board-Typen liegen eingebettet unter core/lane/boardtypes/<typ>/ (description, order, eigene Lane-Dateien; IDs ohne eigene Datei kommen aus den eingebauten Lanes). Mitgeliefert: 'code' = die eingebauten Default-Lanes."
@@ -82,3 +86,4 @@ review-check: |-
 - **2026-10-27 14:43 · berkc** — in-progress: Agentenblock (core/board/announce.go) nennt jetzt 'boards create'/'boards types'; CLAUDE.md und AGENTS.md des Repos von Hand gleichgezogen wie bei 8NHD8Q/A0C081 ueblich (jaira validate meldet keinen Block-Mismatch). Format fuer ideas/builder ist mit einem Test belegt (TestCreateBoardFromATypeWithLanesOfItsOwn legt per fstest.MapFS einen ideas-Typ mit eigenen Lanes an) - einen neuen Typ ausliefern heisst: Verzeichnis unter core/lane/boardtypes/ anlegen, kein Go-Code.
 - **2026-10-27 14:47 · berkc** — critique 1: (a) typeLanes gibt parallel []*Lane und [][]byte zurueck, gebraucht wird nur l.ID (== id aus order): zweites Parse und []*Lane streichen. (b) mustSub hat einen Aufrufer: boardtypes ohne fs.Sub ansprechen. (c) boardType nutzt Literal "description" statt descriptionFileName. Rest (CLI-Form, Exit-Codes, Typ-Format) steht so.
 - **2026-10-27 14:48 · berkc** — critique 2: alle drei Funde aus critique 1 behoben (ff50aaaa); die Reparatur fuehrt nichts Neues ein - ids aus order erreichen os.WriteFile nur, wenn sie eine eigene Lane-Datei (geparste ID) oder eine eingebaute Lane treffen, also kein Pfad-Ausbruch. Nichts mehr.
+- **2026-12-08 22:26 · Berk** — Berk accepted in the chat on 08.12.2026, Claude executed the move

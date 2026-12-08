@@ -1,7 +1,7 @@
 ---
 id: 01M8N2J3MPGF6RTRK0352R6AX5
 title: "Auf der Roadmap nimmt y im Dialog 'Take ... off the roadmap?' den Milestone nicht herunter"
-status: human
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -14,15 +14,20 @@ context: |-
 definition-of-done: "Ein Test oeffnet den Dialog mit x, drueckt y und findet den Milestone danach ohne after:-Zeile"
 tags:
   - tui
-blocked-by: []
+blocked-by:
+  - 01M8N2J01TWTRC731TWMDGGQ8Q
 related: []
 commits: []
 created-at: 2026-11-30T01:54:23Z
-updated-at: 2026-11-30T02:03:00Z
+updated-at: 2026-12-07T00:29:19Z
 updated-by: Berk
 claimed-by: worker-2r6ax5
 claimed-at: 2026-11-30T02:02:07Z
 question: "Same root cause as DGGQ8Q (keylayout.go reads the Kitty base key, QWERTZ y arrives as z); the fix is already on feat/dggq8q (0400bf4fd). How should 2R6AX5 land? 1 (Recommended) stack feat/2r6ax5 on feat/dggq8q: this branch adds only the roadmap test (x, QWERTZ y, no after: line) and a release-note line; merge after DGGQ8Q. Cost: a stacked branch. 2 cherry-pick the fix here too, plus the test: both branches carry the same 10 lines; git merges identical hunks cleanly but the change shows twice in review. 3 close 2R6AX5 as covered by DGGQ8Q and add its roadmap test to DGGQ8Q: one branch, but that mixes two tickets in one worktree, which the brief forbids."
+round: 2
+back-from: human
+back-by: person
+back-count: 1
 ---
 
 # Auf der Roadmap nimmt y im Dialog 'Take ... off the roadmap?' den Milestone nicht herunter
@@ -44,3 +49,4 @@ question: "Same root cause as DGGQ8Q (keylayout.go reads the Kitty base key, QWE
 
 ## Progress
 - **2026-11-30 02:02 · Berk** — Nachgestellt (tmux, Scratch-Board ohne Remote, Build von master 4a3a361f9): Milestone beta nach alpha, L, auf beta, x oeffnet den Dialog. Die Taste Y einer deutschen QWERTZ-Tastatur, wie ein Kitty-Terminal sie meldet (ESC[121::122u = Text y, PC-101-Basistaste z), tut nichts, after: bleibt. Ein einfaches y nimmt beta herunter (after:-Zeile weg) - der Schreibweg (layer.go:612 removeFromLayer, milestone.Edit) ist in Ordnung. Ursache: internal/tui/keylayout.go:101-111 (physicalRune) nimmt Key.BaseCode auch fuer lateinische Buchstaben; layer.go:175 liest die Taste ueber cmdKey, bekommt z statt y, und keyLayerRemove (layer.go:602-609) kennt kein z. Dieselbe Ursache wie DGGQ8Q (dort z statt y im Board); der Fix liegt dort schon: feat/dggq8q 0400bf4fd, keylayout.go:106.
+- **2026-12-07 00:29 · Berk** — Entscheidung berkc 07.12 (Interview): Option 1 - feat/2r6ax5 auf feat/dggq8q stapeln, dieser Branch bringt nur den Roadmap-Test und die Release-Note-Zeile. ACHTUNG 07.12: feat/dggq8q und 0400bf4fd sind weder lokal noch auf origin zu finden; kein Code-Commit nennt DGGQ8Q. Erst muss der Branch von DGGQ8Q gepusht sein.

@@ -1,7 +1,7 @@
 ---
 id: 01M67K70X843TBF0TYRPMXMDFH
 title: "Die Release-Notes erscheinen als Popup statt Seite, getrennt in Features zuerst und 'Andere' darunter, luftig und leicht lesbar"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -16,10 +16,18 @@ tags:
 blocked-by: []
 related:
   - 01M5659BR7RYZ6RVC84HGK1QGT
-commits: []
+commits:
+  - cb13a6c22a5f710b13600870a9b7c8bbe597f016
+  - e39d62f4b84c73ae72c4cfd07dfc84ba65ad5103
+  - 9e50be2becbe8ed389a0235fb9dd46f224192892
+  - e727b5e3e04f297b8f06bade303ef427a10fe1ca
+  - 2d3c61e73a7aeab8216ccb21b1833f87c762a709
+  - aad4060a19d7effcb426926735efa009dc477086
+  - 77a3f31f1d775512cbe55afe559b4a2a9ad58938
+  - 860b2145320ada04fa202e6cb41919909c30a46e
 created-at: 2026-10-30T23:44:40Z
-updated-at: 2026-10-31T00:16:45Z
-updated-by: berkc
+updated-at: 2026-12-07T10:51:51Z
+updated-by: Berk
 claimed-by: berk-ca-2691736
 claimed-at: 2026-10-30T23:47:40Z
 outcome-what: "Release notes popup and jaira update: a note line '- + text' is a feature; the popup lists features under a Features header, then the rest under Others, a blank line after each change. Parser: core/release/release.go Feature(); layout: internal/tui/releasenotes.go lines()/changeLines(); CLI: internal/cli/update.go writeNotes prints '  + text'. CLAUDE.md format bullet and note core/release/notes/MXMDFH.md added. Commit cb13a6c2 on feat/MXMDFH-release-notes-popup."
@@ -85,3 +93,4 @@ review-check: "1. cd /home/berkc/code/X_General/jaira-MXMDFH && go build -o /tmp
 - **2026-10-31 00:09 · berkc** — in-progress (round 2): modal.go modalContent now returns modalContentOf(m.height); committed 2d3c61e7 and pushed. Tests for the touched files ok.
 - **2026-10-31 00:10 · berkc** — critique pass 3: none. Stood on the round-1 and round-2 notes; the modal.go:92 finding is answered in 2d3c61e7 (modalContent = modalContentOf(m.height)). Launcher overlay split in home.go render()/list() is the only structural change and is read as clean.
 - **2026-10-31 00:16 · berkc** — review round 2 (fresh context): accepted, no blocker. The round-1 blocker is resolved: home.go render() draws the notes with overBox over list(), checked in tmux (launcher 120x36 shows a box with the logo above it, left/right page, esc returns; board popup after a 0.5.0 to 0.5.8 upgrade shows 'What is new since 0.5.0 · 9 unread'). list() writes no state, so rendering it under the box has no side effects. The edited release-notes section is outside the generated block in CLAUDE.md and behind jaira:local in AGENTS.md, so regeneration keeps it. Four notes in review-gaps for the person: 'Others' vs 'Andere', 'Others' header not yet seen on a real version, '- + ! ' shows only '!' in jaira update, plan items 6 and 7 unticked.
+- **2026-12-07 10:51 · Berk** — Berk accepted in the chat on 07.12.2026, Claude executed the move

@@ -1,7 +1,7 @@
 ---
 id: 01M8Q25SYR3VMVA095G5T6P2AV
 title: Board-Lanes haben eine Mindest- und Hoechstbreite; in der kompakten Ansicht (z) bleiben offene Lanes so breit wie ohne z
-status: signoff
+status: blocked
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,7 +19,7 @@ related: []
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits: []
 created-at: 2026-11-30T20:26:09Z
-updated-at: 2026-11-30T20:45:06Z
+updated-at: 2026-12-07T10:36:36Z
 updated-by: Berk
 claimed-by: t6p2av-worker
 claimed-at: 2026-11-30T20:26:55Z
@@ -45,6 +45,7 @@ back-from: review
 back-by: lane
 back-count: 1
 stop-after-fix: "true"
+blocked-reason: "Berk 07.12.: erst ansehen, wie das Board nach 8PCTY6 (und NDE933) aussieht, dann entscheiden, ob Mindest-/Hoechstbreite noch noetig ist"
 ---
 
 # Board-Lanes haben eine Mindest- und Hoechstbreite; in der kompakten Ansicht (z) bleiben offene Lanes so breit wie ohne z
@@ -86,3 +87,4 @@ stop-after-fix: "true"
 - **2026-11-30 20:43 · Berk** — bughunt: done at 9c9ceaa37 - 0 findings (0 change, 0 pre-existing) in 2 modules, follow-up hunt; delta 426e9607a..9c9ceaa37 is two test lines (Logf to Fatalf in lanewidth_test.go, Skipf text in lanewindow_test.go); concurrency, error paths, input, permissions checked; files: core/release/notes/T6P2AV.md internal/tui/lanefold_test.go internal/tui/lanewidth_test.go internal/tui/lanewindow_test.go internal/tui/view.go
 - **2026-11-30 20:44 · Berk** — review: done at 9c9ceaa37
 - **2026-11-30 20:45 · Berk** — report: open lanes 18..28 wide (view.go minColWidth/maxColWidth, fullColWidth ignores thin lanes), z keeps widths and shows more lanes; 4 new tests + 4 adapted | signoff, context unknown | DoD 4 seen-by-a-person open for Berk; binary /home/berk/git/.worktrees/bin-t6p2av/jaira; tune constants if titles too short
+- **2026-12-07 10:36 · Berk** — Berk 07.12.: auf blocked gesetzt. Erst anschauen, wie das Board zurzeit aussieht (nach 8PCTY6 und NDE933), und ob die Aenderung noetig ist. Nacht-Review 07.12.: sicher zu mergen, kollidiert aber mit 8PCTY6 (2 Konflikte) und NDE933. --force von Claude auf Berks Wort.

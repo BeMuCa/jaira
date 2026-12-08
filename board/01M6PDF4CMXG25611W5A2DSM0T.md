@@ -1,7 +1,7 @@
 ---
 id: 01M6PDF4CMXG25611W5A2DSM0T
 title: "Ein Board ohne Git-Repo schiebt Tickets nach done, ohne Commits zu verlangen"
-status: human
+status: in-progress
 ready: true
 creator: BeMuCa
 goal: "Liegt das Board in keinem Git-Repository, verlangt die Lane done keine Commits; in einem Repository bleibt die Regel wie heute."
@@ -18,9 +18,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-05T17:52:51Z
-updated-at: 2026-11-23T01:37:37Z
-assignee: BeMuCa
-updated-by: BeMuCa
+updated-at: 2026-12-07T00:29:26Z
+assignee: Berk
+updated-by: Berk
 claimed-by: worker-2dsm0t
 claimed-at: 2026-11-23T01:24:05Z
 outcome-what: "A board that lives in no git repository moves tickets into done and the logbook without commits, provided git is installed; inside a repository, remote or not, done still requires them."
@@ -30,10 +30,10 @@ review-summary: none
 review-gaps: "none: round 3 replaced the IsRepo call with one exec (own, for LC_ALL=C and stderr - see critique note); IsRepo keeps its other callers (internal/cli/share.go, internal/cli/update.go), nothing orphaned"
 test-verdict: "fail: bughunt round 3 change blocker - a repo named via GIT_DIR that git cannot open (chmod 000, missing HEAD, path gone) is reported as 'not a git repository: <path>' and OutsideRepo answers true; vet/build rc=0, all scratch-board cases otherwise as intended"
 hunt-verdict: "fail: 1 change blocker (core/gitrepo/git.go:82-86, explicit GIT_DIR that git cannot open)"
-round: 3
-back-from: testing
-back-by: lane
-back-count: 2
+round: 4
+back-from: human
+back-by: person
+back-count: 1
 question: "Testing sent 2DSM0T back three times (stop rule). Every round found one more way that OutsideRepo (core/gitrepo/git.go) reads a repository as 'no repository': (1) symlink + git missing, (2) GIT_DIR with broken config, (3) GIT_DIR that git cannot open (chmod 000, missing HEAD, path gone). All three are GIT_DIR/odd-setup corners; normal plain dirs and normal repos behave right since round 1. Options: A (Recommended) one last narrow fix - keep the commit rule whenever GIT_DIR or GIT_WORK_TREE is set in the environment, and accept only git's discovery wording 'not a git repository (or any of the parent' as 'no repo'; that closes the env class for good, then a final hunt and review. B accept as is - the remaining holes need a hand-set GIT_DIR pointing at a broken repo. C narrow the scope: drop the git call entirely, 'no repo' = git installed and no .git above the real path and no GIT_DIR/GIT_WORK_TREE set. Yes to A?"
 ---
 
@@ -49,6 +49,7 @@ question: "Testing sent 2DSM0T back three times (stop rule). Every round found o
   proof: TestCommitsWaivedOnlyOutsideARepository (core/gate/commits_test.go); TestOutsideRepo, TestOutsideRepoWithoutGitKeepsTheRule, TestOutsideRepoGitFailureKeepsTheRule (core/gitrepo/outside_test.go); compiled by go vet, not run (worker rule: no go test)
 - [x] Release-Notiz in core/release/notes/<ID>.md
   proof: core/release/notes/2DSM0T.md
+- [ ] Verlangt done Commits, weil GIT_DIR/GIT_WORK_TREE gesetzt ist oder git einen anderen Fehler als 'not a git repository' meldet, nennt die Meldung genau diesen Grund und was zu tun ist; Test
 
 ## Options
 
@@ -82,3 +83,4 @@ question: "Testing sent 2DSM0T back three times (stop rule). Every round found o
 - **2026-11-23 01:36 · BeMuCa** — bughunt: change: blocker: core/gitrepo/git.go:82-86 - class: a repository named explicitly through GIT_DIR (or GIT_WORK_TREE+GIT_DIR) that git cannot open is reported by git with the same words 'fatal: not a git repository: '<path>'' as a plain directory, so OutsideRepo answers true and the gate (core/gate/gate.go:372, internal/cli/logbook.go:324) drops the commit rule - exactly what TestOutsideRepoGitFailureKeepsTheRule says must not happen, only the broken-config variant is covered; examples: GIT_DIR pointing at a bare repo with chmod 000, a repo whose HEAD file is missing (damaged/half-written), a GIT_DIR path that no longer exists (unmounted disk, moved repo); ran: LC_ALL=C GIT_DIR=<bare,chmod 000> git -C <plain dir> rev-parse --is-inside-work-tree -> exit 128 'fatal: not a git repository: '<path>''; same for missing HEAD and for a missing path. Hint: plain discovery failure says 'not a git repository (or any of the parent directories)'; the ': '<path>'' form only comes from an explicit GIT_DIR/gitfile, or check GIT_DIR in the environment and keep the rule
 - **2026-11-23 01:36 · BeMuCa** — bughunt: done at 1384508fa - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt since 1488c67d8 (diff: core/gitrepo/git.go, core/gitrepo/outside_test.go; no new files); concurrency, error paths, input, permissions checked; files: core/gate/commits_test.go core/gate/gate.go core/gitrepo/git.go core/gitrepo/outside_test.go core/release/notes/2DSM0T.md internal/cli/logbook.go internal/cli/root.go internal/tui/model.go
 - **2026-11-23 01:37 · BeMuCa** — Paused in human after the third testing send-back (stop rule). Worker stopped; all three hunt findings are GIT_DIR/odd-setup corners. Ticket file holds the round-3 verdicts and this question uncommitted in the worktree; commits so far 821aa6f78, 1488c67d8, 1384508fa. Not run: go test (house rule).
+- **2026-12-07 00:29 · Berk** — Entscheidung berkc 07.12 (Interview): A - Commit-Pflicht gilt immer, wenn GIT_DIR oder GIT_WORK_TREE gesetzt ist; nur gits Meldung 'not a git repository (or any of the parent' zaehlt als 'kein Repo'. Zusaetzlich: die Fehlermeldung sagt in diesem Fall ausdruecklich, warum Commits verlangt werden (GIT_DIR/GIT_WORK_TREE gesetzt bzw. git meldete einen anderen Fehler) und was der Nutzer tun kann.

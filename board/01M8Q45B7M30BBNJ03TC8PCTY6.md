@@ -1,7 +1,7 @@
 ---
 id: 01M8Q45B7M30BBNJ03TC8PCTY6
 title: "Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane"
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,9 +20,11 @@ blocked-by: []
 related:
   - 01M8Q25SYR3VMVA095G5T6P2AV
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
-commits: []
+commits:
+  - 17cff629a7ea20db6d85daa7b12a8001a86a6040
+  - 35b7597d1510848d1adb49e0732a63ac292d000f
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-11-30T21:18:33Z
+updated-at: 2026-12-07T11:42:02Z
 updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -62,7 +64,8 @@ stop-after-fix: "true"
   proof: renderThinColumn one lane per strip, no '─' row; TestZDrawsEveryEmptyLaneAsItsOwnStrip
 - [x] Der Tastatur-Fix aus DGGQ8Q bleibt erhalten
   proof: merge 17cff629a of feat/dggq8q; internal/tui/keylayout.go untouched; TestQwertzZThinsEmptyLanesAndWidensThemAgain passes
-- [ ] seen by a person: Berk hat das Board mit und ohne z und mit Filter in seinem Terminal angesehen
+- [x] seen by a person: Berk hat das Board mit und ohne z und mit Filter in seinem Terminal angesehen
+  proof: Berk sah das Board mit und ohne z und mit Filter an, Bestaetigung im Chat am 07.12.2026
 - [x] Release-Notiz in core/release/notes/<ID>.md
   proof: core/release/notes/8PCTY6.md:1
 
@@ -88,3 +91,5 @@ stop-after-fix: "true"
 - **2026-11-30 21:17 · Berk** — fix-now closed: DoD 2 ticked (proof TestZDrawsEveryEmptyLaneAsItsOwnStrip); no code change since 35b7597d1; stop-after-fix=true set by worker (0 changed lines).
 - **2026-11-30 21:17 · Berk** — round 2 (stop-after-fix): critique/optimize/testing had nothing to judge - no code changed since 35b7597d1 (git diff HEAD empty outside .jaira/tickets), earlier verdicts stand; hunt-verdict: pass: stop-after-fix, no hunt in round 2.
 - **2026-11-30 21:18 · Berk** — review: done at 35b7597d1
+- **2026-11-30 21:18 · Berk** — report: 4QMKAF-Faltung zurueck, Cursor-Lane voll bei lauter leeren Lanes (35b7597d1) | signoff | DoD 5 fuer Berk; Ticket-Datei uncommitted im Worktree (Lane ohne Code)
+- **2026-12-07 11:41 · Berk** — Berk accepted in the chat on 07.12.2026 (DoD 5 seen by him), Claude executed the move

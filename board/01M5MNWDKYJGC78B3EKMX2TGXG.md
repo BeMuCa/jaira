@@ -17,11 +17,11 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-23T15:25:44Z
-updated-at: 2026-10-26T20:04:38Z
+updated-at: 2026-12-08T22:17:59Z
 assignee: BeMuCa
-updated-by: BeMuCa
-claimed-by: EE-3NX6GL3-252449
-claimed-at: 2026-10-26T19:10:49Z
+updated-by: Berk
+claimed-by: ""
+claimed-at: ""
 outcome-what: "Added core/role/builtin/jaira-dispatcher/scripts/teamlead.sh: a teamlead records its messaging socket with --here every round; a worker or dispatcher runs 'teamlead.sh <parent>' before every SendMessage (a uds: parent whose socket file is gone is replaced by the record, anything else comes back unchanged) and 'teamlead.sh --recorded' when a send fails; the teamlead, worker and dispatcher skills say so, and a question that needs a command from the person carries a ready '! <command>' line the teamlead passes on verbatim."
 outcome-why: "After a restart, resume or crash the teamlead has a new socket and name, the --parent a worker was started with names the dead one, and its reports went nowhere until someone handed each worker the new name; and a question that needed a command from the person came without the line to type, which cost a round."
 outcome-resolves: "A worker started under a teamlead that later restarted reaches the new session through the record (TestTeamleadFollowsARestart: restart recorded from a second worktree, live parent kept, name passed through, --recorded beside a stale socket file, record gone); the record is one slot per clone and the skills say so; the '! <command>' rule is in the worker, dispatcher and teamlead SKILL.md; release note core/release/notes/X2TGXG.md tells the reader to run 'jaira roles install --force'."

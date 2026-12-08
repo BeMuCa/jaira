@@ -1,11 +1,11 @@
 ---
 id: 01M8N4R3VYPQD2Q92EFW29Z5J9
-title: "Die Lane signoff heisst auch so, und die human-Lane heisst Question statt HITL"
+title: "Die human-Lane heisst Question statt HITL; signoff behaelt den Namen Human Review"
 status: signoff
 ready: true
 creator: Berk
 assignee: Berk
-goal: "Jeder Lane-Name sagt, was dort passiert, ohne Verwechslung: Review = ein Modell prueft, Signoff = eine Person nimmt ab, Question = eine Person beantwortet eine Frage."
+goal: "Jeder Lane-Name sagt, was dort passiert: Review = ein Modell prueft, Human Review (signoff) = eine Person nimmt ab, Question (human) = eine Person beantwortet eine Frage."
 context: |-
   Heute: die Lane mit der ID signoff wird als 'Human Review' angezeigt, die Lane human als 'HITL' (core/lane/builtin/45-signoff.md und 30-human.md, ebenso .jaira/lanes/ auf diesem Board).
   Berk verwechselte am 30.11.2026 signoff und review ('Signoff und Review lane sind das gleiche aber wir nutzen 2 namen'). 'Human Review' enthaelt die Woerter von zwei anderen Lanes (review, human).
@@ -18,34 +18,26 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T02:32:37Z
-updated-at: 2026-11-30T03:04:19Z
+updated-at: 2026-12-08T22:25:18Z
 updated-by: Berk
 claimed-by: worker-29z5j9
 claimed-at: 2026-11-30T02:44:01Z
-outcome-what: "Shipped lane signoff is named 'Signoff' (was 'Human Review') and human 'Question' (was 'HITL'); the pre-process and critique prompts say 'Question lane'; README diagram and text, docs/AGENTS.md and demoworld.sh follow; the four new file versions are appended to core/shipped/shipped.sha256, so jaira update --lanes renames an untouched lane file and keeps and reports an edited one (existing RefreshShipped path, now pinned by a test with the old files as fixtures). TUI tests read the new names."
-outcome-why: "'Human Review' carried the words of two other lanes (review, human) and Berk mixed signoff up with review; he chose Signoff and Question on 30.11."
-outcome-resolves: "DoD 1-3: TestRefreshShippedRenamesThePersonsLanes; internal/tui, core/lane, core/board, core/shipped green with -race; scratch board update renamed signoff and skipped an edited human.md"
-review-summary: "Delta review from ad0ae0f7f (8+/7- lines). The shipped lanes signoff and human are renamed Signoff and Question; jaira update --lanes renames an untouched board file and keeps and reports an edited one. Round 2 closes the previous blocker: the generated agent block (core/board/announce.go:167), the jaira skill (core/role/jaira/SKILL.md:384 and its .claude/skills copy, byte-identical) and README.md:992/997 now say 'signoff lane' instead of 'human review lane'; the new SKILL.md hash is appended to core/shipped/shipped.sha256 (old hash already listed, nothing removed). CLAUDE.md/AGENTS.md equal what the branch binary generates: jaira update in a scratch clone rewrote a tampered line back to the committed text, body otherwise unchanged."
+outcome-what: "The human lane is shown as Question (was HITL) in the lane file, README, prompts and tests; the signoff lane keeps its name Human Review"
+outcome-why: "The name HITL says nothing to a newcomer; Berk decided on 07.12. that the signoff lane keeps Human Review, so only the human lane is renamed"
+outcome-resolves: "The human lane reads Question everywhere; jaira update renames an untouched old lane file and keeps an edited one (TestRefreshShippedRenamesThePersonsLanes)"
+review-summary: "Delta review from the first review: code unchanged (HEAD cfe6dba), only title, goal, DoD proofs reworded. Title, goal, DoD 1 (30-human.md:3 name: Question, 45-signoff.md:3 name: Human Review), DoD 2 (refresh_test.go:220 test exists) and release note 29Z5J9.md now match the code: human renamed to Question, signoff keeps Human Review; README diagram and docs agree."
 review-gaps: |-
-  note: limit: README.md:23 alt text and docs/img/board-main.png still show 'Human Review' until the screenshot is regenerated (decided in the worker notes)
-  note: elsewhere: core/role role_test.go:1075 TestHerdrHcTabListSaysWhichTerminalDidNotAnswer failed once on time budget (5.06s of 2s) in the package run under load, passed alone; this branch touches only SKILL.md in core/role
-  note: elsewhere: jaira update --lanes on a board whose signoff.md is garbage exits 0 and does not name the file (found by testing, pre-existing), new ticket
-test-verdict: "pass: go test -p 2 core/board core/shipped core/lane ok; core/role ok except TestReapClosesAParkedTab (time-based cache window), passes alone; shipped-history --check ok; CLAUDE.md/AGENTS.md carry the new line"
-hunt-verdict: "done by the worker itself (no subagents allowed): 0 change findings; delta is wording plus one appended manifest line"
-review-verdict: "accept: previous blocker closed - no 'human review lane' left in core/board, core/role, CLAUDE.md, AGENTS.md, .claude/skills; generated block matches committed; manifest append-only and shipped-history --check ok; targeted tests pass"
-review-round: 2
+  note: edge: DoD 3 proof says one "- !" line for the rename and one for the prompts, but the prompts line in core/release/notes/29Z5J9.md is a plain "- " line (harmless wording only)
+  note: edge: I did not run go test in this lane (tests run once before the PR); TestRefreshShippedRenamesThePersonsLanes was judged by reading
+test-verdict: "pass: build+vet ok, go test -race -p 1 core/lane core/shipped core/role internal/tui green; DoD 1-3 verified in tree (human=Question, signoff keeps Human Review, refresh test pins rename + skip of hand-edited, note in core/release/notes/29Z5J9.md); failure path (hand-edited file skipped) covered by TestRefreshShippedRenamesThePersonsLanes; no new writers"
+hunt-verdict: "pass: bughunt done at cfe6dba92, 0 findings"
+review-verdict: "accept: ticket text, DoD proofs and release note match the code; no blocker"
+review-round: 4
 review-verdict-gaps: |-
-  note: limit: README.md:23 alt text and docs/img/board-main.png still show 'Human Review' until the screenshot is regenerated (decided in the worker notes)
-  note: elsewhere: core/role role_test.go:1075 TestHerdrHcTabListSaysWhichTerminalDidNotAnswer failed once on time budget (5.06s of 2s) in the package run under load, passed alone; this branch touches only SKILL.md in core/role
-  note: elsewhere: jaira update --lanes on a board whose signoff.md is garbage exits 0 and does not name the file (found by testing, pre-existing), new ticket
-review-check: |-
-  1. cd /home/berk/git/.worktrees/jAIra-29z5j9 && grep -rn -i 'human review' core/board core/role CLAUDE.md AGENTS.md .claude/skills  - you see only core/board/lanesection_test.go:15 (a test fixture); nothing in CLAUDE.md, AGENTS.md or the skills. Wrong if: any line in CLAUDE.md/AGENTS.md/SKILL.md says 'human review lane'.
-  2. grep -n 'out of the' CLAUDE.md AGENTS.md  - both say 'An agent cannot move work on out of the signoff lane'. Wrong if: they differ from core/board/announce.go:167.
-  3. scripts/shipped-history.sh --check  - prints 'every version in ... tag(s) is in core/shipped/shipped.sha256'. Wrong if: it names a missing version.
-  4. In a scratch board copy with an old jaira-shipped .jaira/lanes/signoff.md, run the branch build: jaira update --lanes  - the lanes line reports signoff renamed; jaira board shows a lane titled 'Signoff' and one titled 'Question'. Wrong if: the board still says 'Human Review' or 'HITL'.
-  5. Edit .jaira/lanes/human.md by hand, run jaira update --lanes again - the file stays as you left it and is reported skipped. Wrong if: your edit is gone.
-  6. cat core/release/notes/29Z5J9.md - two lines, the first starting '- ! ' for the rename. Wrong if: a line is wrapped.
-round: 2
+  note: edge: DoD 3 proof says one "- !" line for the rename and one for the prompts, but the prompts line in core/release/notes/29Z5J9.md is a plain "- " line (harmless wording only)
+  note: edge: I did not run go test in this lane (tests run once before the PR); TestRefreshShippedRenamesThePersonsLanes was judged by reading
+review-check: "1. cd /home/berk/git/.worktrees/jAIra-29z5j9  2. grep -n '^name:' core/lane/builtin/30-human.md core/lane/builtin/45-signoff.md  3. you see name: Question and name: Human Review  4. go test -race -p 1 ./core/lane -run TestRefreshShippedRenamesThePersonsLanes  5. it prints ok"
+round: 4
 back-from: review
 back-by: lane
 back-count: 1
@@ -55,12 +47,12 @@ back-count: 1
 
 ## Definition of Done
 
-- [x] Mitgelieferte Lane signoff heisst 'Signoff', human heisst 'Question'; TUI, Hilfe und Doku nennen diese Namen
-  proof: core/lane/builtin/45-signoff.md name: Signoff, 30-human.md name: Question; prompts 15-pre-process.md:134, 25-critique.md:62 say 'Question lane'; README.md lane diagram + line 987, docs/AGENTS.md:223, scripts/demoworld.sh:158; TUI tests TestPipelineShowsEveryStepInOrder, TestBoardRenders, lanewindow/lanefold tests read the new names
+- [x] Mitgelieferte Lane human heisst 'Question', signoff behaelt 'Human Review' (Berk 07.12.2026); TUI, Hilfe und Doku nennen diese Namen
+  proof: core/lane/builtin/30-human.md:3 name: Question; core/lane/builtin/45-signoff.md:3 name: Human Review
 - [x] jaira update benennt sie auf einem bestehenden Board um, wenn die Datei sonst unveraendert ist; eine von Hand geaenderte bleibt und wird gemeldet
-  proof: core/lane/refresh_test.go TestRefreshShippedRenamesThePersonsLanes (older shipped file -> renamed; hand-edited -> skipped, untouched); core/shipped/shipped.sha256 four lines appended; scratch board: jaira update --lanes renamed signoff, kept edited human.md and reported it skipped
+  proof: core/lane/refresh_test.go:220 TestRefreshShippedRenamesThePersonsLanes
 - [x] Release-Notiz in core/release/notes/<ID>.md
-  proof: core/release/notes/29Z5J9.md (one '- ! ' line for the rename, one for the prompts)
+  proof: core/release/notes/29Z5J9.md (one '- ! ' line for the rename, one '- ' line for the prompts)
 
 ## Options
 
@@ -84,3 +76,11 @@ back-count: 1
 - **2026-11-30 03:03 · Berk** — review: accept at aeb6dc4a4, move to signoff refused by the bughunt gate (last hunt at ad0ae0f7f, HEAD aeb6dc4a4); round-2 delta is 8 lines of wording plus one manifest hash, no code path changed. Needs a bughunt covering HEAD, then: jaira move 29Z5J9 --to signoff
 - **2026-11-30 03:04 · Berk** — hunt report: 0 findings | follow-up hunt: read as diff since ad0ae0f7f: announce.go, core/role/jaira/SKILL.md (+ .claude copy, identical), shipped.sha256, README/AGENTS/CLAUDE wording; lane files unchanged since the last round | not checked: full update path in a scratch board (unchanged since last round); ran go test core/shipped core/board: ok; manifest holds previous and new SKILL hash
 - **2026-11-30 03:04 · Berk** — bughunt: done at aeb6dc4a4 - 0 findings (0 change, 0 pre-existing) in 8 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md AGENTS.md CLAUDE.md README.md core/board/announce.go core/lane/builtin/15-pre-process.md core/lane/builtin/25-critique.md core/lane/builtin/30-human.md core/lane/builtin/45-signoff.md core/lane/lane.go core/lane/refresh_test.go core/lane/testdata/human-hitl-672f47cd.md core/lane/testdata/signoff-human-review-592326d7.md core/release/notes/29Z5J9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 docs/AGENTS.md internal/tui/lanefold_test.go internal/tui/lanewindow_test.go internal/tui/pipeline_test.go internal/tui/render_test.go scripts/demoworld.sh
+- **2026-12-07 10:36 · Berk** — Given back from signoff: Berk 07.12.: 'Es sollte human review heissen und nicht signoff. und question fuer hitl ist okay.' Also: die Umbenennung der signoff-Lane in 'Signoff' zuruecknehmen, sie heisst weiter 'Human Review'; nur human -> 'Question' (statt HITL) bleibt. shipped.sha256 und Tests entsprechend.
+- **2026-12-07 10:58 · Berk** — critique (round after person send-back, whole net diff vs master read): none. Signoff lane file back to name Human Review, only human -> Question; tests, README, docs follow. Stood on the 2026-11-30 notes for the generated block wording (signoff lane, id not display name).
+- **2026-12-07 10:59 · Berk** — hunt report: 0 findings | read as a diff since aeb6dc4a4: core/board/announce.go, core/lane/lane.go and builtin lane files, README.md, SKILL.md, docs/AGENTS.md, tui tests; no new file was listed | not checked: the master merge parts of the diff that other tickets own; ran go test -race -p 1 ./core/lane ./core/board (ok)
+- **2026-12-07 10:59 · Berk** — bughunt: done at cfe6dba92 - 0 findings (0 change, 0 pre-existing) in 8 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md AGENTS.md CLAUDE.md README.md core/board/announce.go core/lane/builtin/15-pre-process.md core/lane/builtin/25-critique.md core/lane/builtin/30-human.md core/lane/builtin/45-signoff.md core/lane/lane.go core/lane/refresh_test.go core/lane/testdata/human-hitl-672f47cd.md core/lane/testdata/signoff-human-review-592326d7.md core/release/notes/29Z5J9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 docs/AGENTS.md internal/tui/lanefold_test.go internal/tui/lanewindow_test.go internal/tui/pipeline_test.go internal/tui/render_test.go scripts/demoworld.sh
+- **2026-12-08 22:22 · Berk** — review: done at cfe6dba92
+- **2026-12-08 22:22 · Berk** — review: fix-now: the ticket record still describes the dropped signoff rename. Reword the title, the goal and DoD 1/2 to Berk's 07.12. decision (signoff stays Human Review; only human -> Question). Re-tick DoD 1/2 with true proofs: 30-human.md name: Question, 45-signoff.md unchanged, TestRefreshShippedRenamesThePersonsLanes. The current proofs cite 45-signoff.md name: Signoff, demoworld.sh:158, docs/AGENTS.md:223 and 'update renamed signoff', and none of those is true any more. No code change needed.
+- **2026-12-08 22:23 · Berk** — Ticket text reworded to Berk's 07.12. decision (review fix-now): title, goal, DoD 1 and both proofs; no code change
+- **2026-12-08 22:24 · Berk** — review: done at cfe6dba92

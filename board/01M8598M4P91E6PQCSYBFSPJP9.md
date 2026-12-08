@@ -1,7 +1,7 @@
 ---
 id: 01M8598M4P91E6PQCSYBFSPJP9
 title: "Eine Lane-Datei kann mit agents: N sagen, dass N Agenten die Lane laufen; show --for-lane reicht es weiter"
-status: signoff
+status: done
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -25,9 +25,12 @@ related: []
 follows: 01M67K72RDJY2N2R2KQGATDG74
 commits:
   - 71f812811bd997015ae675670c35cb4dbceefa15
+  - f1ee778db036daa4b03eb05e47b93c9bf6dfbd9e
+  - 5d76bb5ea6ef5d9938c6b51bbca759b8f04db33b
+  - 89e0e828c5a17825aea40058084893155812fefd
 created-at: 2026-11-23T22:43:41Z
-updated-at: 2026-11-30T02:55:04Z
-updated-by: BeMuCa
+updated-at: 2026-12-07T10:42:05Z
+updated-by: Berk
 claimed-by: worker-fspjp9
 claimed-at: 2026-11-30T02:39:14Z
 outcome-what: "agents: N (1..9, default 1) is read from lane files on every lane and carried in show --for-lane and lanes show; above 1 the text output, both role skills, README and the lane template say: a lane that changes code runs the N agents one after another (1, then 2, then 3), each on the previous one's result; a lane that only reads runs them in parallel and unites the findings into one result and one verdict. The load refusal on outcome-what/plan lanes is gone."
@@ -108,3 +111,4 @@ review-check: |-
 - **2026-11-30 02:43 · BeMuCa** — bughunt: done at f1ee778db - 0 change, 1 pre-existing (the lanes show edge above, left as a note for the person: same subject - lane loading - but not this ticket's goal; not filed). Run by the worker itself (brief forbids subagents), not a reader without the ticket. Read core/lane/lane.go agents parse, internal/cli/flow.go showForLane text, internal/cli/tickets.go lanes show. Concurrency: the change writes nothing. Error paths: agents 0 refused at load with file and key. Input: agents 3 on in-progress (outcome-what) now loads.
 - **2026-11-30 02:43 · BeMuCa** — report: agents: N allowed on every lane; show --for-lane, lanes show, skills, README, template say: one after another where the lane changes code, in parallel where it only reads | review, not run (brief: stop at review) | review needs a fresh agent; merge into feat/wfhpzt later
 - **2026-11-30 02:55 · BeMuCa** — review: done at f1ee778db
+- **2026-12-07 10:42 · Berk** — Berk accepted in the chat on 07.12.2026, Claude executed the move
