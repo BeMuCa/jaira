@@ -13,21 +13,19 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// ClaimTTL is how long a claim is honoured without being renewed.
-//
-// Claims expire rather than being held until released, because there is no server
-// to notice that a session died. A lease that outlives its holder would wedge the
-// board and require manual unlocking — which, with no coordinator, means editing a
-// file by hand. Expiry makes abandonment self-healing.
-const ClaimTTL = 30 * time.Minute
+// ClaimTTL is how long a claim is honoured without being renewed; see
+// ticket.ClaimTTL, which the board reads too.
+const ClaimTTL = ticket.ClaimTTL
 
 // ClaimActive reports whether a ticket is claimed by someone other than sessionID.
 func ClaimActive(t *ticket.Ticket, sessionID string) (holder string, active bool) {
 	if t.ClaimedBy == "" || t.ClaimedBy == sessionID {
 		return "", false
 	}
-	if t.ClaimedAt.IsZero() || time.Since(t.ClaimedAt) > ClaimTTL {
-		return t.ClaimedBy, false // stale: treat as abandoned
+	if t.ClaimedAt.IsZero() || time.Since(t.ClaimedAt) > ClaimTTL || session.LegacyLocal(t.ClaimedBy) {
+		// stale: treat as abandoned. A hostname-based id from this machine is
+		// orphaned — this build no longer writes that form, so nobody renews it.
+		return t.ClaimedBy, false
 	}
 	return t.ClaimedBy, true
 }
@@ -48,7 +46,8 @@ func StaleClaim(t *ticket.Ticket, sessionID string) (holder string, since time.D
 		// abandoned by ClaimActive. Report it as such rather than saying "0m".
 		return t.ClaimedBy, 0, true
 	}
-	if d := time.Since(t.ClaimedAt); d > ClaimTTL {
+	// LegacyLocal: orphaned by the move to a machine token; see ClaimActive.
+	if d := time.Since(t.ClaimedAt); d > ClaimTTL || session.LegacyLocal(t.ClaimedBy) {
 		return t.ClaimedBy, d, true
 	}
 	return "", 0, false
@@ -89,7 +88,8 @@ would let two sessions work the same ticket with nothing anywhere saying so.
 --release gives a claim up: your own at any time, somebody else's only once it
 has expired — that clears an abandoned claim's warning without waiting. A claim
 another session is actively renewing is refused.`,
-		Args: exactArgs(1),
+		Args:    exactArgs(1),
+		PostRun: warnNewerRelease,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
 			if err != nil {
@@ -101,6 +101,18 @@ another session is actively renewing is refused.`,
 			t, err := s.Load(args[0])
 			if err != nil {
 				return err
+			}
+			if !release && t.Rejected.Kind != "" {
+				// Off every board: claiming it would be work nobody can see.
+				// A ticket rejected only on its ref has no file here to delete.
+				h := ticket.Handle(t.ID)
+				way := "delete its file here and 'jaira pull " + h + "'"
+				if t.ReadOnly {
+					way = "'jaira pull " + h + "'"
+				}
+				return &codedError{code: ExitValidation, reason: "rejected",
+					message: fmt.Sprintf("%s is rejected (%s by %s: %s) and off the board; to work it after all, %s",
+						h, t.Rejected.Kind, t.Rejected.By, t.Rejected.Why, way)}
 			}
 
 			if release {
@@ -125,6 +137,9 @@ another session is actively renewing is refused.`,
 				})
 				if err != nil {
 					return err
+				}
+				if err := session.ForgetClaimProcess(t.ID); err != nil {
+					fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: %v\n", err)
 				}
 				if g.jsonOut {
 					return emit(cmd.OutOrStdout(), map[string]any{"released": true, "id": t.ID})
@@ -156,7 +171,13 @@ another session is actively renewing is refused.`,
 			if err != nil {
 				return err
 			}
+			// Lets the board on this machine keep the ticket marked as worked
+			// past the lease, for as long as the agent's process runs.
+			if err := session.RecordClaimProcess(t.ID, sessionID); err != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: %v\n", err)
+			}
 			fireHook("claim", s, t)
+			firePlugins("claim", s, t, "", nil)
 			if g.jsonOut {
 				out := map[string]any{
 					"claimed": true, "id": t.ID, "session": sessionID,
