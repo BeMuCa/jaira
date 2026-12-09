@@ -1,0 +1,48 @@
+---
+id: 01M9DDXBZQK4W0C3JZADXW8KMC
+title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Jeder Mensch auf einem Board waehlt seinen jaira-Namen selbst, einmal, ohne die people-Liste von Hand zu pflegen."
+context: |-
+  Heute fragt jaira niemanden nach seinem Namen. Der Name ist git user.name, ausser jemand hat dich mit 'jaira people alias' eingetragen.
+  Folgt auf DVPAPE (abgelegt 23.11., Release 0.6.6). Es hat nur die people-Liste auf refs/jaira/people geliefert, dazu 'jaira people alias/rename' und 'jaira whoami' (core/identity/identity.go Current).
+  Drei DoD-Punkte von DVPAPE wurden fallengelassen: Abfrage beim ersten Start, lokale nicht eingecheckte Einstellung, Abfrage in jaira web.
+  Auf diesem Board hat Sascha am 24.11. mit seinen Befehlen 'Berk: BeMuCa, berkc' angelegt (Commits 244a87c1b bis f35141c1b). Berk selbst hat das nie gewaehlt.
+  Berk am 09.12.: 'wir sollten das umsetzen damit das ticket fertig ist'.
+  Agenten laufen ohne Terminal: sie duerfen nie gefragt werden und nie haengen bleiben.
+definition-of-done: "Startet ein Mensch jaira interaktiv (TUI, Terminal) und steht seine git-Identitaet in keinem people-Eintrag, fragt jaira einmal nach dem Namen, mit dem git-Namen als Vorschlag"
+tags:
+  - cli
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-09T12:54:33Z
+updated-at: 2026-12-09T12:54:33Z
+---
+
+# Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
+
+## Definition of Done
+
+- [ ] Startet ein Mensch jaira interaktiv (TUI, Terminal) und steht seine git-Identitaet in keinem people-Eintrag, fragt jaira einmal nach dem Namen, mit dem git-Namen als Vorschlag
+- [ ] Ohne Terminal, mit --json oder mit JAIRA_SESSION_ID fragt jaira nie und wartet nie auf Eingabe
+- [ ] Die Antwort landet als Alias in refs/jaira/people; eine lokale, nicht eingecheckte Einstellung merkt sich, dass gefragt wurde, auch bei Ablehnung
+- [ ] Ein Befehl setzt den eigenen Namen ohne Kenntnis der git-Identitaet (z. B. 'jaira whoami --set <name>')
+- [ ] jaira web fragt einen Nutzer ohne Namen dasselbe
+- [ ] Entschieden und notiert: alte Tickets werden umgeschrieben oder nur ueber den Alias unter dem neuen Namen gelesen
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
