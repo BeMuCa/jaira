@@ -33,7 +33,7 @@ related:
   - 01M801787RYHKA0RC91M5N5T89
 commits: []
 created-at: 2026-12-07T10:36:08Z
-updated-at: 2026-12-09T12:48:41Z
+updated-at: 2026-12-09T12:48:44Z
 updated-by: Berk
 ---
 
@@ -44,7 +44,7 @@ updated-by: Berk
 - [ ] Ein Arm ist ein Name plus ein Satz Lane-Dateien; der Workflow nimmt zwei beliebige Arme und faehrt beide mit demselben Treiber, der context: fresh aus 'jaira show --for-lane --json' befolgt (frische Lane = neuer Agent)
 - [ ] Jeder Lauf meldet bestanden/nicht bestanden: die Testdateien des angenommenen Commits fehlen im Klon und laufen nach dem Lauf auf dem Ergebnis; pro goldenem Ticket ist vorab geprueft, dass sie auf der Basis scheitern und auf dem angenommenen Stand bestehen
 - [ ] Die Auswertung zeigt pro Arm Bestehensquote, Kosten pro bestandenem Ticket, Ruecklaeufe und Tokens nach der ersten Umsetzung, dazu die gepaarte Differenz pro Ticket mit 95%-Konfidenzintervall; die Modell-IDs der Agenten stehen im Ergebnis
-- [ ] Ein Pilot mit 3 Tickets ist gelaufen und sein Ergebnis steht als Notiz auf dem Ticket
+- [ ] Ein Pilot mit 3 Tickets, n=1, master-Lanes gegen XKS048-Lanes ist gelaufen; Ergebnis und gemessene Kosten pro Lauf stehen als Notiz auf dem Ticket
 
 ## Options
 
