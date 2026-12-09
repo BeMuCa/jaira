@@ -28,7 +28,8 @@ related:
   - 01M801787RYHKA0RC91M5N5T89
 commits: []
 created-at: 2026-12-07T10:36:08Z
-updated-at: 2026-12-07T10:36:08Z
+updated-at: 2026-12-09T12:48:11Z
+updated-by: Berk
 ---
 
 # Benchmark fuer Lane-Aenderungen: dieselben alten Tickets mit und ohne Aenderung laufen lassen und Kosten pro bestandenem Ticket vergleichen
