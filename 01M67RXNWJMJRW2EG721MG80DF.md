@@ -1,7 +1,7 @@
 ---
 id: 01M67RXNWJMJRW2EG721MG80DF
 title: "Das Cockpit zeigt nur die Tickets, die mir gehoeren"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -16,10 +16,14 @@ tags:
 blocked-by: []
 related:
   - 01M5M7JTVR8G7DZ1MGHJQ63EEV
-commits: []
+commits:
+  - d2c91df2075991a26e6b99aec08bfc44d59f87af
+  - 975248eeeab54281b616974f94c4f03b5c9e28e5
+  - 7ce73302dcc92ced3304bea415bd513e07b1c04e
+  - 1dc22852720e6e175d1f99443f2e3a95d9be129c
 created-at: 2026-10-31T01:24:25Z
-updated-at: 2026-11-03T22:55:34Z
-updated-by: berkc
+updated-at: 2026-12-09T12:46:35Z
+updated-by: Berk
 claimed-by: berk-ca-304689
 claimed-at: 2026-11-03T22:51:53Z
 outcome-what: "The cockpit band (jaira-cockpit) shows the teammates' waiting-tickets line only when the plugin setting showTeammates is on (userConfig, default off). Own, alias and unassigned waiting tickets stay in the band and the counter."
