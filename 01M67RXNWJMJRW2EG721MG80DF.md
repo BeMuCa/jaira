@@ -22,7 +22,7 @@ commits:
   - 7ce73302dcc92ced3304bea415bd513e07b1c04e
   - 1dc22852720e6e175d1f99443f2e3a95d9be129c
 created-at: 2026-10-31T01:24:25Z
-updated-at: 2026-12-09T12:46:35Z
+updated-at: 2026-12-09T12:46:38Z
 updated-by: Berk
 claimed-by: berk-ca-304689
 claimed-at: 2026-11-03T22:51:53Z
@@ -79,3 +79,4 @@ review-check: "1. cd /home/berkc/code/X_General/jaira-MG80DF/core/mod/builtin/ja
 - **2026-11-03 22:52 · berkc** — optimize: four passes over d2c91df2, no edits. Did not move the filter into board.ts snapshotOf: would need options threaded into board.ts and change the counter path - critique already judged the render guard the smaller shape.
 - **2026-11-03 22:54 · berkc** — testing: gates green (build, core/shipped core/mod core/release, cockpit 176/0). Mutation check: reverting register.tsx:1246 to 'const theirs = view?.theirs ?? []' makes exactly the new test fail (175 pass / 1 fail), restored. Not checked: a live cockpit in a real Claude session with showTeammates toggled in plugin settings - only the harness's { options } path.
 - **2026-11-03 22:55 · berkc** — review (fresh context): diff d2c91df2 judged; re-ran claude plugin test . (176/0) and go test ./core/shipped ./core/mod ./core/release (ok). No blocker. Only open risk: boolean userConfig delivery in a live Claude Code session is untested (strict === true).
+- **2026-12-09 12:46 · Berk** — Berk accepted in the chat on 09.12.2026, Claude executed the move
