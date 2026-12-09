@@ -33,7 +33,7 @@ related:
   - 01M801787RYHKA0RC91M5N5T89
 commits: []
 created-at: 2026-12-07T10:36:08Z
-updated-at: 2026-12-09T12:48:33Z
+updated-at: 2026-12-09T12:48:36Z
 updated-by: Berk
 ---
 
@@ -41,7 +41,7 @@ updated-by: Berk
 
 ## Definition of Done
 
-- [ ] docs/LANE-EVAL.md oder ein Nachfolger kann zwei Arme vergleichen, die sich nur in der Lane-Liste unterscheiden
+- [ ] Ein Arm ist ein Name plus ein Satz Lane-Dateien; der Workflow nimmt zwei beliebige Arme und faehrt beide mit demselben Treiber, der context: fresh aus 'jaira show --for-lane --json' befolgt (frische Lane = neuer Agent)
 - [ ] Jeder Lauf meldet bestanden/nicht bestanden ueber die zurueckgehaltenen Tests des angenommenen Commits
 - [ ] Die Auswertung zeigt pro Arm Kosten pro bestandenem Ticket und die gepaarte Differenz mit 95%-Konfidenzintervall
 - [ ] Ein Pilot mit 3 Tickets ist gelaufen und sein Ergebnis steht als Notiz auf dem Ticket
