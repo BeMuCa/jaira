@@ -21,7 +21,7 @@ related: []
 follows: 01M4X5KRHB3FMQDH04Z1YTE87T
 commits: []
 created-at: 2026-11-30T02:37:48Z
-updated-at: 2026-11-30T02:38:46Z
+updated-at: 2026-12-09T12:54:43Z
 updated-by: Berk
 ---
 
@@ -44,4 +44,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-09 12:54 · Berk** — Berk am 09.12.: Sobald die globale Board-Karte gebaut ist, Berk fragen, ob sie als eigenes Board ganz oben in die Reihenfolge der aktiven Boards soll: Shift+hoch zeigt dann Lanes Backlog und Feature-Ideen, eine Luecke, dann jedes Board als farbiger Block mit Statuszahlen (aktiv bearbeitet n, wartet auf Mensch n, done n) statt Tickets, und man sieht, welche Backlog-Tickets zu welchem Board gehen. Entwurf der Karte: Fable-Brainstorm vom 09.12.
