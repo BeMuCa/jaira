@@ -33,7 +33,7 @@ related:
   - 01M801787RYHKA0RC91M5N5T89
 commits: []
 created-at: 2026-12-07T10:36:08Z
-updated-at: 2026-12-09T12:48:44Z
+updated-at: 2026-12-09T12:48:47Z
 updated-by: Berk
 ---
 
@@ -45,6 +45,8 @@ updated-by: Berk
 - [ ] Jeder Lauf meldet bestanden/nicht bestanden: die Testdateien des angenommenen Commits fehlen im Klon und laufen nach dem Lauf auf dem Ergebnis; pro goldenem Ticket ist vorab geprueft, dass sie auf der Basis scheitern und auf dem angenommenen Stand bestehen
 - [ ] Die Auswertung zeigt pro Arm Bestehensquote, Kosten pro bestandenem Ticket, Ruecklaeufe und Tokens nach der ersten Umsetzung, dazu die gepaarte Differenz pro Ticket mit 95%-Konfidenzintervall; die Modell-IDs der Agenten stehen im Ergebnis
 - [ ] Ein Pilot mit 3 Tickets, n=1, master-Lanes gegen XKS048-Lanes ist gelaufen; Ergebnis und gemessene Kosten pro Lauf stehen als Notiz auf dem Ticket
+- [ ] Im Klon findet 'git log --all' keinen Commit, der das goldene Ticket nennt
+- [ ] docs/LANE-EVAL.md beschreibt Arme, Testmass und Auswertung so, dass ein Lauf ohne Rueckfrage gestartet werden kann
 
 ## Options
 
