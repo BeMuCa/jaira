@@ -1,0 +1,44 @@
+---
+id: 01M9DDWGDKQY7FSEXYAFHJF0QC
+title: "Der Teamlead schneidet ein zu grosses Ticket in kleinere, verlinkte Tickets, bevor es gebaut wird"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Kein Ticket kommt mehr so gross in signoff, dass ein Mensch es nicht in einer Sitzung pruefen kann."
+context: |-
+  WQNRQN kam mit +8268 Zeilen, 67 Dateien und 60 Commits in signoff. Es traegt das ganze Postfach, dazu VX6N7V auf demselben Branch.
+  Berk am 09.12.: zu grosse Tickets, z. B. ab 8 DoD-Punkten, soll der Teamlead in kleinere Happen schneiden und verlinken.
+  Die Teamlead-Regeln stehen in core/role/builtin/jaira-teamlead/SKILL.md.
+  Ob kleinere Tickets Tokens sparen, ist nicht gemessen: jedes Ticket laeuft durch alle Lanes (feste Kosten pro Ticket), dafuer liest jede Lane einen kleineren Diff und es gibt weniger Ruecklaeufe. Messen geht mit dem Benchmark TGZQRJ.
+definition-of-done: "Die Teamlead-Rolle prueft vor dem Start jedes Ticket: ab 8 DoD-Punkten oder bei mehr als einem eigenstaendig auslieferbaren Teil wird es in Folgetickets geschnitten (--follows oder --parent), jedes allein mergebar"
+tags:
+  - lanes
+blocked-by: []
+related:
+  - 01M6HZQN4HSDJ55MYC5AWQNRQN
+commits: []
+created-at: 2026-12-09T12:54:04Z
+updated-at: 2026-12-09T12:54:04Z
+---
+
+# Der Teamlead schneidet ein zu grosses Ticket in kleinere, verlinkte Tickets, bevor es gebaut wird
+
+## Definition of Done
+
+- [ ] Die Teamlead-Rolle prueft vor dem Start jedes Ticket: ab 8 DoD-Punkten oder bei mehr als einem eigenstaendig auslieferbaren Teil wird es in Folgetickets geschnitten (--follows oder --parent), jedes allein mergebar
+- [ ] Der Schnitt steht als Notiz am Ursprungsticket: welche Teile, warum so geschnitten
+- [ ] Ein Ticket, das waehrend der Arbeit ueber die Grenze waechst, meldet die pre-process-Lane statt weiterzubauen
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+

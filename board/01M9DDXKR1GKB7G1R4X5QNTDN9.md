@@ -1,0 +1,44 @@
+---
+id: 01M9DDXKR1GKB7G1R4X5QNTDN9
+title: "Die aktiven Boards stehen als Reiter senkrecht am linken Rand, das offene ausgeschrieben"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Man sieht jederzeit, auf welchem Board man ist und welche anderen aktiv sind, ohne die Kopfzeile zu lesen."
+context: |-
+  Folgt auf KVMG0K (Board-Fenster auf b, Shift+Pfeil wechselt Boards; Branch feat/KVMG0K-board-switch, in signoff, nicht auf master).
+  Heute stehen die Projekte/Boards als Reiter oben ('1 jAIra | 2 requirementsgenie | ...'). Berk am 09.12. (Skizze): eine Leiste ganz links, senkrecht, das offene Board ausgeschrieben.
+  Ein Terminal kann Text nicht drehen. Senkrecht geht nur ein Zeichen pro Zeile (Buchstaben untereinander) oder eine schmale Spalte mit Nummer und Kurzname.
+  Kostet Breite: jede Spalte links fehlt den Lanes.
+definition-of-done: "Ganz links steht eine Leiste mit einem Eintrag je aktivem Board; das offene ist ausgeschrieben (Buchstaben untereinander), die anderen zeigen Nummer und Anfangsbuchstaben"
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01M5GFAS95B6CDJQYQFCKVMG0K
+commits: []
+created-at: 2026-12-09T12:54:41Z
+updated-at: 2026-12-09T12:54:41Z
+---
+
+# Die aktiven Boards stehen als Reiter senkrecht am linken Rand, das offene ausgeschrieben
+
+## Definition of Done
+
+- [ ] Ganz links steht eine Leiste mit einem Eintrag je aktivem Board; das offene ist ausgeschrieben (Buchstaben untereinander), die anderen zeigen Nummer und Anfangsbuchstaben
+- [ ] Die Leiste ist hoechstens 3 Spalten breit und verschwindet bei nur einem Board
+- [ ] Bei 80x24 bleibt das Board benutzbar; vorher und nachher als Bildschirmabzug am Ticket
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+

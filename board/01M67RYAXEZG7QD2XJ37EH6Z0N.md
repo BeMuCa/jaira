@@ -1,7 +1,7 @@
 ---
 id: 01M67RYAXEZG7QD2XJ37EH6Z0N
 title: "In human review und signoff sieht man den Code-Diff wie bei einem Merge, mit Sprung zur Datei in VS Code"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: Berk
@@ -17,10 +17,32 @@ blocked-by: []
 related:
   - 01M5M7JTVR8G7DZ1MGHJQ63EEV
 commits:
+  - 766032e5479c32169e40d0cf8536f7f877f0bba0
+  - 50765410ede2b0e78957ee359635f68b5d2adf97
+  - e84d03fc706717322751e0f962d9fad2fe1d0a0b
+  - 464480744703ee666ba2ee06a33055d21955d604
   - 2a73eae23200b5ca18fbe670c86fb7fdb9616b35
   - 725643c320eeedd21577de96a6c559dddd8d2758
+  - afbd423f5ae0466c162721b855a0553ca6cebdbd
+  - 68dc5cf83c259f5cd0896212e0015ee2a3b06f2a
+  - 0b1e3075e5c2262dfd06f7207e7c00cc90d29241
+  - 45cda3ba05793197e3bb496ee4e11257078f7422
+  - 88e9617d900ce40f4c037a3803918e758c8c08f3
+  - d3012bdcd679ee9bbdb552ef65b5ebfce1f81687
+  - 5a8d34a112fbf5f960e6e1ce0dbedbad0b4e5603
+  - 76f469377b565d7842bd6b69c73cc8cdb3fca574
+  - 9ad26991c3e6807151fb4e1836782d46eafb6d15
+  - a6afdb51fb2cdcc19f13a6a3c286609b55ccb2b2
+  - 4f032083f02027de78baa20b791babed9c72a9a6
+  - 9007c0e5fbc7a5f09c0bb381b448cc52f13b027a
+  - 16e7bd669da25b31ee5ccd88d3bcf8e41db522ae
+  - bbdb7837cf18224053c81de2195722ff5cf05a2f
+  - bf730d6dd3050c0f0082a610c1d8664a957826f6
+  - cd83c856850b8596a6a9994dc939e01aaa4dd06b
+  - 3b3e58d376751300b74875ca7be23339e60b58ab
+  - 640d0550ca2312681f28f2e4b14d737219100244
 created-at: 2026-10-31T01:24:47Z
-updated-at: 2026-11-26T09:19:22Z
+updated-at: 2026-12-08T22:48:34Z
 updated-by: Berk
 claimed-by: w-eh6z0n
 claimed-at: 2026-11-26T09:00:14Z
@@ -195,3 +217,4 @@ Left standing: no openWait deadline (note 2026-11-26 00:35), mouse capture only 
 - **2026-11-26 09:10 · Berk** — testing: pass 2 on bf730d6dd (judged by testing, not a blocker): bughunt follow-up found two change edges, both written as notes by the hunter. (1) core/gitrepo/branchdiff.go Base()/isBehindOrigin: only a strictly-behind local base falls back to origin; a diverged local base (unpushed commits and behind origin) still wins, so pulled commits show as ticket changes. Same symptom as the 00:52 base blocker, but the input is narrower and was equally wrong before this change, so it rides as a note for review. (2) internal/tui/diffpane.go sidePath: a C-quoted path with non-UTF-8 bytes becomes U+FFFD, so o opens an empty buffer for that file; narrow latin-1 subset. Person to decide whether either gets its own ticket.
 - **2026-11-26 09:18 · Berk** — review: done at bf730d6dd
 - **2026-11-26 09:19 · Berk** — worker done 2026-11-26: in signoff, branch feat/EH6Z0N-diff-view pushed at bf730d6dd, no PR opened. Ticket file left modified in the worktree (lanes with no code). For the person: root-checkout fallback for o, develop/trunk base, and the review's three edges (diverged local base, non-UTF-8 quoted path, git calls on each reload); the TUI landing on the right line in VS Code was not watched on screen.
+- **2026-12-08 22:48 · Berk** — Berk accepted in the chat on 08.12.2026, Claude executed the move
