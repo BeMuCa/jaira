@@ -1,7 +1,7 @@
 ---
 id: 01M9RRWJ76YQMT7AQRXYT00F1K
 title: "Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -31,16 +31,16 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:55:43Z
+updated-at: 2026-12-13T23:55:46Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
 outcome-resolves: "DoD 1-5, 7, 8 by tests in internal/tui/graph_test.go; DoD 6 (seen by a person at 120 and 80 columns) is left for Berk on the test board. Checked: concurrency n/a (render is pure over model state), error paths n/a (no I/O added), unusual input (0 tickets, long and wide-rune names, 9 agents, missing loop target, every lane a loop, widths 30..250, heights 16..60) in TestGraphNeverOverflowsTheTerminal, permissions n/a."
 review-summary: "The graph view (v/G) is rewritten. New internal/tui/graph.go draws every lane cell by cell on the Milestone Roadmap's layerCanvas, in one row in board order. Each lane is a box with its name in the top edge and its tier or Person in the bottom edge. Lanes with no step are dashed, the focused lane is heavy and its loop target is double. Arrows link neighbours and light up when work just arrived. Each loop is a rail under the row: a drop from each sending lane, one rail per target, a ▲ into the target, and a label underneath with the limit. An agentic lane with agents>=2 becomes one 3-line block per agent, showing the handle its worker holds or '· free', with branching arrows in and out. From 4 agents, or when the height is short, it becomes rows in one box. Unheld tickets show as a 'waiting' line, and counts never lose digits (countText). Width picks the first of three shrink stages that fits; below the last, a window follows the focused lane, with ◀n/n▶ and a line naming the lanes outside. The whole thing is centred horizontally and vertically. pipeline.go now builds the steps and the worker list only from tickets the board's own filter (matches) lets through. Workers on hidden tickets are shown as '+n on tickets the filter hides'. M, u and / open the board's pickers and filter prompt and return to the graph (new filterBack field, also used by notify). A 'Showing:' line on top says what is shown. esc in the graph first clears a filter, then leaves. The old snake, legend and renderStep are gone. Help, README, docs/COMMANDS.md and core/release/notes/T00F1K.md are updated. Full review at 583d95ce5 (no earlier review). go test -race -p 1 ./internal/tui ok, gofmt and vet clean."
-round: 5
-back-from: testing
+round: 6
+back-from: review
 back-by: lane
-back-count: 3
+back-count: 1
 review-gaps: |-
   note: edge: fix-now: DoD 8 lists '0 lanes', but TestGraphNeverOverflowsTheTerminal (internal/tui/graph_test.go:362) has no zero-lane variant and no other test covers it. Add "no lanes": func(t *testing.T, m *Model) { m.lanes.Lanes = nil } to its table. The behaviour is already right: a scratch test at 30/80/250 x 16/24/60, pressing left/right/t/+/-/enter, passed; that file is deleted
   note: edge: renderPipeline (internal/tui/pipeline.go) cuts the info block from the bottom on a short terminal. At 80x24 the Workers list shows 2 of 4 workers and nothing says more exist (capture 80x24-1-critique-focused.txt). A closing "+n more" line when lines are cut would fix it
