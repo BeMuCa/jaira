@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:44:00Z
+updated-at: 2026-12-13T23:45:56Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
@@ -42,7 +42,7 @@ back-from: testing
 back-by: lane
 back-count: 2
 review-gaps: "none: round 3 adds one branch in boxContent, nothing orphaned"
-test-verdict: "fail: gates green after one rerun (core/role TestHerdrHcTabListSaysWhichTerminalDidNotAnswer timed out at 5.05s of a 2s budget under load from the parallel hunt; alone: ok 47.070s; the change touches nothing in core/role); DoD 1-5,7,8 verified; DoD 6 left for the person; bughunt change finding: a count of 10000+ loses digits in a 6-wide box"
+test-verdict: "fail: gates green (go build ./..., go vet ./internal/tui, go test -race -p 1 ./internal/tui ok 95.229s, ./core/shipped ok, ./core/role ok 47.070s at 3ff1c20e4's tree minus graph.go-only change); DoD 1-5,7,8 verified; DoD 6 for the person; hunt found the sibling of the count fix in waitingText"
 hunt-verdict: "fail: 1 change finding (count with more digits than the box cut silently, graph.go boxContent)"
 ---
 
