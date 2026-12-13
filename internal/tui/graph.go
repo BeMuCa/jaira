@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -143,11 +144,17 @@ func graphRails(steps []pipelineStep) []graphRail {
 	}
 	// Board order of the targets, missing ones last: the rails stack top to
 	// bottom in the order the eye meets their targets.
-	for a := 1; a < len(rails); a++ {
-		for b := a; b > 0 && railBefore(rails[b], rails[b-1]); b-- {
-			rails[b], rails[b-1] = rails[b-1], rails[b]
+	slices.SortStableFunc(rails, func(a, b graphRail) int {
+		switch {
+		case a.to == b.to || (a.to < 0 && b.to < 0):
+			return 0
+		case a.to < 0:
+			return 1
+		case b.to < 0:
+			return -1
 		}
-	}
+		return a.to - b.to
+	})
 	for i := range rails {
 		r := &rails[i]
 		toName := r.toID
@@ -157,16 +164,6 @@ func graphRails(steps []pipelineStep) []graphRail {
 		r.label = railLabel(steps, r.from, toName)
 	}
 	return rails
-}
-
-func railBefore(a, b graphRail) bool {
-	switch {
-	case a.to < 0:
-		return false
-	case b.to < 0:
-		return true
-	}
-	return a.to < b.to
 }
 
 // railLabel names a rail's lanes, its target and its limit. One limit shared
@@ -279,7 +276,7 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 		switch {
 		case i == focus:
 			g, bst = glyphHeavy, accent
-		case contains(targets, i):
+		case slices.Contains(targets, i):
 			g, bst = glyphDouble, accent
 		}
 		sty := cv.style(stepStyle(s, i == focus))
@@ -409,7 +406,7 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 		al.link(image.Pt(lo, y), image.Pt(hi, y), false)
 		al.link(image.Pt(t.centre(), y), image.Pt(t.centre(), t.bottom+1+off), false)
 		st := bar
-		if focus == rail.to || contains(rail.from, focus) {
+		if focus == rail.to || slices.Contains(rail.from, focus) {
 			st = accent
 		}
 		al.draw(cv, st)
@@ -506,10 +503,10 @@ func drawBox(cv *layerCanvas, x, y, w, h int, g boxGlyphs, bst int, name string,
 	cv.put(x, y+h-1, g.bl, bst)
 	cv.put(x+w-1, y+h-1, g.br, bst)
 	if name != "" {
-		cv.text(x+1, y, cutName(name, w-2), nst)
+		cv.text(x+1, y, truncate(name, w-2), nst)
 	}
 	if foot != "" {
-		f := cutName(foot, w-2)
+		f := truncate(foot, w-2)
 		cv.text(x+(w-len([]rune(f)))/2, y+h-1, f, fst)
 	}
 }
@@ -532,20 +529,6 @@ func cut(s string, n int) string {
 	return string(r)
 }
 
-// cutName shortens a name to n cells with an ellipsis where it is cut —
-// "Implementing" reads "Impleme…" — or just the letters where there is no
-// room for one.
-func cutName(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	if n < 4 {
-		return cut(s, n)
-	}
-	return string(r[:n-1]) + "…"
-}
-
 // cellText makes a lane name safe for a canvas of one rune per cell: a rune
 // the terminal draws wider or narrower than one cell would push the rest of
 // the line out of its column, so it becomes '?'.
@@ -557,15 +540,6 @@ func cellText(s string) string {
 		}
 	}
 	return string(r)
-}
-
-func contains(xs []int, x int) bool {
-	for _, v := range xs {
-		if v == x {
-			return true
-		}
-	}
-	return false
 }
 
 // graphWindow is the run of lanes around focus that fits in w columns,
