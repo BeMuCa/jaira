@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAS95B6CDJQYQFCKVMG0K
 title: "Boards wechseln mit Shift+Pfeil und ein Board-Fenster auf b mit aktiven Boards, Ersteller und Lanes"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -15,10 +15,13 @@ tags:
   - tui
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 7764e9120d16533412d922b0009deefff574e108
+  - d04e4519c3f3e39fad799cb691107a10fa4ad69c
+  - 2aaffb922f9b0f330080232da35e5beedca25e12
 created-at: 2026-10-22T00:14:17Z
-updated-at: 2026-10-30T02:27:14Z
-updated-by: berkc
+updated-at: 2026-12-13T22:36:10Z
+updated-by: Berk
 claimed-by: berk-ca-1397863
 claimed-at: 2026-10-30T01:57:38Z
 outcome-what: "b on the board opens a window of every board (name, creator from git, lanes, tick on active ones; order active, most recently shown, rest; space toggles active, enter shows the board); shift+up/down on the board steps through the active boards; active boards are stored in .jaira/active-boards via core/lane ActiveBoards/SetBoardActive"
