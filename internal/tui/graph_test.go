@@ -402,3 +402,60 @@ func TestGraphNeverOverflowsTheTerminal(t *testing.T) {
 		}
 	}
 }
+
+// A count never loses digits to a narrow box: the dot goes first, then the
+// agents, never the number.
+func TestGraphBoxCountIsNeverCut(t *testing.T) {
+	for _, c := range []struct {
+		w, tickets, agents int
+		want, not          string
+	}{
+		{6, 1234, 0, "1234", ""},
+		{8, 100, 2, "100 ◆2", ""},
+		{8, 3, 2, "●●● ◆2", ""},
+		{6, 9999, 3, "9999", "◆"},
+	} {
+		cv := newLayerCanvas(c.w, 1)
+		boxContent(cv, graphNode{w: c.w}, 0, pipelineStep{tickets: c.tickets, agents: c.agents}, 0, 0, 0)
+		got := stripANSI(cv.line(0, 0, c.w))
+		if !strings.Contains(got, c.want) || (c.not != "" && strings.Contains(got, c.not)) {
+			t.Errorf("%d tickets, %d agents in %d: %q, want %q", c.tickets, c.agents, c.w, got, c.want)
+		}
+	}
+}
+
+// A lane that sends work back and receives it keeps both: its own rail drops
+// beside the ▲ of the rail coming in, and no rail covers another's head.
+func TestGraphRailsOfALaneThatSendsAndReceives(t *testing.T) {
+	m := pipelineModel(t, 160, 40)
+	m.laneIdx = 0
+	pipelineLane(t, m, "in-progress").RejectsTo = []string{"todo"}
+	pipelineLane(t, m, "review").RejectsTo = []string{"in-progress"}
+	lines := graphLinesOf(m)
+	top := lineWith(lines, "╭Brainstorm")
+	stub := []rune(lines[indexOf(lines, top)+3])
+	if n := strings.Count(string(stub), "▲"); n != 2 {
+		t.Fatalf("%d heads, want 2: %q", n, string(stub))
+	}
+	col := runeCol(top, strings.Index(top, "Implementing"))
+	for x := col; x < col+12 && x < len(stub); x++ {
+		if stub[x] == '▲' {
+			if x+1 >= len(stub) || stub[x+1] != '│' {
+				t.Errorf("Implementing's own rail does not drop beside its ▲: %q", string(stub))
+			}
+			return
+		}
+	}
+	t.Errorf("no ▲ under Implementing: %q", string(stub))
+}
+
+// A message raised while / is typed over the graph goes back to the graph.
+func TestGraphMessageOverTheFilterReturnsToTheGraph(t *testing.T) {
+	m := pipelineModel(t, 160, 40)
+	m.key(tea.KeyPressMsg{Code: '/', Text: "/"})
+	m.notify("something failed", true)
+	m.key(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if m.mode != modePipeline {
+		t.Errorf("dismissed to mode %v, want the graph", m.mode)
+	}
+}

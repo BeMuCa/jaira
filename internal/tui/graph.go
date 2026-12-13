@@ -19,16 +19,15 @@ import (
 // fits the terminal is drawn; when not even the last one fits, the last one
 // scrolls sideways around the focused lane.
 type graphStage struct {
-	box   int  // width of a lane an agent or a person works
-	small int  // width of a lane with no step
-	gap   int  // the arrow between two lanes
-	rows  bool // a fan-out is always rows in one box, never blocks
+	box   int // width of a lane an agent or a person works
+	small int // width of a lane with no step
+	gap   int // the arrow between two lanes
 }
 
 var graphStages = []graphStage{
 	{box: 14, small: 10, gap: 3},
 	{box: 10, small: 9, gap: 2},
-	{box: 8, small: 6, gap: 1, rows: true},
+	{box: 8, small: 6, gap: 1},
 }
 
 // rowsFrom is the agent count from which a fan-out is drawn as rows in one
@@ -208,7 +207,7 @@ func layoutGraph(steps []pipelineStep, st graphStage, blocks bool) graphLayout {
 		}
 		if s.agentic && s.planned >= 2 {
 			n.fan = max(s.planned, len(s.held))
-			n.rows = st.rows || !blocks || n.fan >= rowsFrom
+			n.rows = !blocks || n.fan >= rowsFrom
 		}
 		waiting := 0
 		if s.unheld() > 0 {
@@ -381,6 +380,24 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 	// The rails run under the lanes: down from each lane that sends work
 	// back, along, and up into the target. The rails of the focused lane's
 	// loop are drawn bright, the rest dim.
+	// A lane that both sends work back and receives it drops its own rail
+	// one column right of where the other rail's ▲ comes up, so neither
+	// line ends in the other. Every line is drawn before any ▲, so a later
+	// rail never covers an earlier one's head.
+	target := map[int]bool{}
+	for _, rail := range lay.rails {
+		if rail.to >= 0 {
+			target[rail.to] = true
+		}
+	}
+	drop := func(i int) int {
+		if target[i] {
+			return lay.nodes[i].centre() + 1
+		}
+		return lay.nodes[i].centre()
+	}
+	type head struct{ x, y, st int }
+	var heads []head
 	r := 0
 	for _, rail := range lay.rails {
 		if rail.to < 0 {
@@ -393,9 +410,9 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 		xs := []int{t.centre()}
 		for _, f := range rail.from {
 			s := lay.nodes[f]
-			al.link(image.Pt(s.centre(), s.bottom+1+off), image.Pt(s.centre(), y), false)
-			al.mark(image.Pt(s.centre(), s.bottom+1+off), sideUp, false)
-			xs = append(xs, s.centre())
+			al.link(image.Pt(drop(f), s.bottom+1+off), image.Pt(drop(f), y), false)
+			al.mark(image.Pt(drop(f), s.bottom+1+off), sideUp, false)
+			xs = append(xs, drop(f))
 		}
 		lo, hi := xs[0], xs[0]
 		for _, x := range xs {
@@ -408,39 +425,51 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 			st = accent
 		}
 		al.draw(cv, st)
-		cv.put(t.centre(), t.bottom+1+off, '▲', st)
+		heads = append(heads, head{t.centre(), t.bottom + 1 + off, st})
+	}
+	for _, h := range heads {
+		cv.put(h.x, h.y, '▲', h.st)
 	}
 	return cv, off
 }
 
 // boxContent writes a plain box's middle line: a dot per ticket, or a count
-// where dots stop being countable, and the agents working there.
+// where dots stop being countable, and the agents working there. Where the
+// box is too narrow for both, the count loses its dot first, then the
+// agents go; a number is never cut.
 func boxContent(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta, agentic int) {
 	inner := n.w - 2
+	dots, dst := "·", meta
+	if s.tickets > 0 {
+		dots, dst = fmt.Sprintf("●%d", s.tickets), sty
+		if s.tickets <= 6 {
+			dots = strings.Repeat("●", s.tickets)
+		}
+	}
 	tail := ""
 	if s.agents > 0 {
 		tail = fmt.Sprintf("◆%d", s.agents)
 	}
-	room := inner
-	if tail != "" {
-		room -= len([]rune(tail)) + 1
+	width := func(d string) int {
+		w := len([]rune(d))
+		if tail != "" {
+			w += 1 + len([]rune(tail))
+		}
+		return w
 	}
-	dots, dst := "·", meta
-	switch {
-	case s.tickets == 0:
-	case s.tickets <= min(6, room):
-		dots, dst = strings.Repeat("●", s.tickets), sty
-	default:
-		dots, dst = fmt.Sprintf("●%d", s.tickets), sty
+	if width(dots) > inner && s.tickets > 0 {
+		dots = fmt.Sprintf("●%d", s.tickets)
+		if width(dots) > inner {
+			dots = fmt.Sprint(s.tickets)
+		}
 	}
-	text := dots
-	if tail != "" {
-		text += " " + tail
+	if width(dots) > inner {
+		tail = ""
 	}
-	x := n.x + 1 + max(0, (inner-len([]rune(text)))/2)
+	x := n.x + 1 + max(0, (inner-width(dots))/2)
 	cv.text(x, off, cut(dots, inner), dst)
 	if tail != "" {
-		cv.text(x+len([]rune(dots))+1, off, cut(tail, max(0, inner-len([]rune(dots))-1)), agentic)
+		cv.text(x+len([]rune(dots))+1, off, tail, agentic)
 	}
 }
 

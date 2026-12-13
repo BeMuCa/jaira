@@ -2073,6 +2073,9 @@ func (m *Model) notify(msg string, isErr bool) {
 		// Back to the prompt with what was typed: the send-back keeps its
 		// own way back in sendingBack.
 		m.returnTo = modeSendBack
+	case modeFilter:
+		// The view / is typed over: the board, or the graph.
+		m.returnTo = m.filterBack
 	default:
 		m.returnTo = modeBoard
 	}
