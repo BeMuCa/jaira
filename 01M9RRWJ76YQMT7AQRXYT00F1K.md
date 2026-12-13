@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:24:55Z
+updated-at: 2026-12-13T23:24:57Z
 updated-by: Berk
 ---
 
@@ -73,4 +73,4 @@ updated-by: Berk
 - [x] tests per DoD item, update old snake/legend tests, help + hints, release note
 
 ## Progress
-
+- **2026-12-13 23:24 · Berk** — in-progress: The graph is drawn on the Milestone Roadmap's layerCanvas (layerdraw.go) and arrowLines, one rune per cell; lane names with wide runes become '?' (cellText) because the canvas cannot hold a 2-cell rune. Stage widths: {14,10,3} {10,9,2} {8,6,1 rows}; stage 1 small=9 so Backlog/Blocked stay whole at 120; Berk's 14-lane board fits stage 2 at 120 (115 cols), scrolls at 80. Rails are drawn one arrowLines each, so where two rails cross the later one shows as a plain line through the earlier (no junction) - deliberate, a junction would read as a connection. '· free' is English like the rest of the TUI, not '· frei' from the brainstorm mock. Not built (Spaeter/NICHT): ticket follow (tab), rail lighting on send-back, up/down navigation, Ideas stacked over Backlog, HITL detour, Blocked aside. esc in the graph now clears a set filter first (as on the board), and quits only when none is set.
