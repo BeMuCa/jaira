@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:12:15Z
+updated-at: 2026-12-13T23:12:17Z
 updated-by: Berk
 ---
 
@@ -46,6 +46,7 @@ updated-by: Berk
 - [ ] M, u und / waehlen auch im Graph die gezeigten Tickets; Worker ausgefilterter Tickets erscheinen als '+n'; Test
 - [ ] seen by a person: Graph bei 120 und bei 80 Spalten auf einem Testboard
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [ ] edges: 0 tickets / 0 lanes / lane names longer than the box / 9 agents / a loop to a lane not on the board / width 30..250 and height 16..60 never overflow the terminal; one table test
 
 ## Options
 
