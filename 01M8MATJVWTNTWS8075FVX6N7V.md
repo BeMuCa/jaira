@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-13T23:50:17Z
+updated-at: 2026-12-13T23:50:19Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-08T14:43:25Z
@@ -89,7 +89,8 @@ stop-after-fix: "true"
   proof: internal/tui TestALongDetailLineWrapsInsideTheDetailPane (120x35, 80x24); fix internal/tui/inbox.go commsDetail
 - [x] Enter entfernt keinen Eintrag mehr, nur x; wo der Nutzer es sieht heisst es del statt ack (Hinweiszeile, Hilfe, README/Doku, Release-Notes); Enter oeffnet das Ticket, bei einer Nachricht den Chat mit der Person
   proof: internal/tui TestEnterOpensTheTicketAndRemovesNothing, TestEnterOnAMessageOpensTheChatWithItsSender, TestXAcksOnlyTheSelectedEntry; README.md i-line, view.go help, core/release/notes/VX6N7V.md
-- [ ] Im Notification-Fenster kein j/k: nur Pfeil hoch/runter; j k steht nicht mehr im Hinweis
+- [x] Im Notification-Fenster kein j/k: nur Pfeil hoch/runter; j k steht nicht mehr im Hinweis
+  proof: internal/tui TestTheNotificationListMovesWithTheArrowsOnly
 - [ ] Zwei Bloecke: oben 'your move' (Frage, Abnahme, zugewiesen, Uebergabe, zurueckgegeben, abgelehnt, Nachrichten), darunter 'FYI' gedimmt; jede Zeile beginnt mit einem ASCII-Zeichen (eine Zelle) fuer die Art
 - [ ] Chat: im TUI antworten. Cursor startet links in der Personenliste; Enter betritt das Gespraech, Enter beginnt zu tippen, Enter sendet; leere Nachricht geht nicht; Esc verlaesst Tippen, dann Gespraech, dann Comms; Senden ueber denselben Weg wie jaira msg
 - [ ] @<handle> im Text verweist auf ein Ticket, @<milestone> auf einen Milestone; m im Gespraech oeffnet den Verweis der gewaehlten Nachricht, bei mehreren ein kleines Popup zur Auswahl; Text bleibt untrusted (inbox.Clean)
