@@ -1117,12 +1117,17 @@ l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what
 S         settings: lanes, the default board, days of logbook shown
 
-Graph view (v or G): the whole flow as steps with arrows, agents counted per
-step, an arrow lit when work just moved, who runs each step, its loops, the
-workers of every worktree. ad/←→ pick a step, enter opens it full width, 1-9
-switch project, t steps the highlighted lane's tier, +/- set how many agents run
-it at once (1 to 9); both are written to the lane file as model-tier and agents.
-v or G go back to the board, q/esc leave it as q leaves the board.
+Graph view (v or G): the lanes as boxes in one row, centred, name on top and
+who runs each (tier or Person) below, arrows between them, an arrow lit when
+work just moved, every loop as a rail under the row back to its target with its
+limit, one block per agent where a lane runs two or three (rows in one box from
+four, or on a short terminal), the workers of every worktree. A narrow terminal
+gets smaller boxes, then scrolls with the focused lane. ad/←→ pick a step, enter
+opens it full width, 1-9 switch project, t steps the highlighted lane's tier,
++/- set how many agents run it at once (1 to 9); both are written to the lane
+file as model-tier and agents. M, u and / narrow it as on the board, through
+the same filter. v or G go back to the board; esc first clears a filter, then
+q/esc leave it as q leaves the board.
 
 In an opened step: jk ticket, g/End first/last, hl next/previous lane (stays in
 this view), enter open ticket, q/esc/v/G back to the graph view.
@@ -1150,7 +1155,7 @@ x   remove a board — choose what goes, the cursor starts on No
 is the top page: there `q` goes back to the launcher, or quits jaira when it
 was started without one (`jaira board`), and `esc` clears the filter. The
 graph view is the board seen another way, so `q` and `esc` both leave it the
-way `q` leaves the board. In a text field `q` is a letter, and `esc` is the way
+way `q` leaves the board, once `esc` has cleared a filter. In a text field `q` is a letter, and `esc` is the way
 back.
 
 Every screen is clamped to the terminal: a line wider than the window is cut

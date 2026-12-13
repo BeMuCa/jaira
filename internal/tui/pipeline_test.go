@@ -24,9 +24,9 @@ func pipelineModel(t *testing.T, w, h int) *Model {
 // whole flow and its order must be on one screen.
 func TestPipelineShowsEveryStepInOrder(t *testing.T) {
 	out := stripANSI(pipelineModel(t, 130, 34).renderPipeline())
-	// "Human Review" does not fit the compact view's cell whole (see
-	// renderStep's truncation), so this checks the prefix that survives it.
-	for _, want := range []string{"Backlog", "Todo", "Pre-process", "HITL", "Review", "Human Rev", "Done"} {
+	// A name longer than its box is cut (cutName), so this checks the
+	// prefix that survives the box at 130 columns.
+	for _, want := range []string{"Backlog", "Todo", "Pre-pro", "HITL", "Review", "Human R", "Done"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("step %q missing:\n%s", want, out)
 		}
@@ -170,18 +170,6 @@ func TestPipelineFillsTheHeight(t *testing.T) {
 	}
 }
 
-// The flow runs as a serpentine, so a wrapped row continues the path instead of
-// jumping back to the left edge.
-func TestPipelineSnakesBackOnTheSecondRow(t *testing.T) {
-	out := stripANSI(pipelineModel(t, 60, 30).renderPipeline())
-	if !strings.Contains(out, "◀") {
-		t.Errorf("the second row does not run backwards:\n%s", out)
-	}
-	if !strings.Contains(out, "▼") {
-		t.Errorf("no connector between rows:\n%s", out)
-	}
-}
-
 // pipelineLane returns the lane with the given id from the model's lanes, so a
 // test can set the fields the compact view reads.
 func pipelineLane(t *testing.T, m *Model, id string) *lane.Lane {
@@ -280,14 +268,14 @@ func TestPipelineStepsCarryTheLoop(t *testing.T) {
 			}
 		}
 	}
+	// Both loops end in in-progress, so they share one rail, and their
+	// limits differ, so each stands beside its lane.
 	out := stripANSI(m.renderPipeline())
-	for _, want := range []string{"↺ ×3", "Review → in-progress ×3", "Pre-process → in-progress"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("compact view does not show %q:\n%s", want, out)
-		}
+	if want := "↺ Pre-process · Review ×3 → Implementing"; !strings.Contains(out, want) {
+		t.Errorf("graph view does not show %q:\n%s", want, out)
 	}
-	if strings.Contains(out, "Pre-process → in-progress ×") {
-		t.Errorf("optimize has no max-rounds but shows a number:\n%s", out)
+	if strings.Contains(out, "Pre-process ×") {
+		t.Errorf("pre-process has no max-rounds but shows a number:\n%s", out)
 	}
 }
 
@@ -316,28 +304,6 @@ func TestPipelineFocusedLoopHighlightsTarget(t *testing.T) {
 	m.laneIdx = 0 // backlog is no loop
 	if got := loopTargets(m.pipelineSteps(), m.laneIdx); len(got) != 0 {
 		t.Errorf("a non-loop focus highlights steps %v", got)
-	}
-}
-
-// Every box in a row must be as tall as its neighbours, whatever it carries.
-func TestPipelineEveryBoxIsTheSameHeight(t *testing.T) {
-	m := pipelineModel(t, 130, 34)
-	pipelineLane(t, m, "review").RejectsTo = []string{"in-progress"}
-	pipelineLane(t, m, "review").MaxRounds = 3
-	pipelineLane(t, m, "in-progress").Agentic = true
-	pipelineLane(t, m, "in-progress").ModelTier = "cheap"
-	for _, s := range m.pipelineSteps() {
-		if h := lipgloss.Height(renderStep(s, false, false)); h != 5 {
-			t.Errorf("step %q is %d lines tall, want 5", s.id, h)
-		}
-	}
-}
-
-// A lane id longer than the box is cut, never wrapped, so the row stays level.
-func TestPipelineLongLaneNameStaysOneLine(t *testing.T) {
-	s := pipelineStep{id: "x", name: "a very long lane name that cannot fit", tickets: 1, who: "cheap", loopTo: []string{"elsewhere-entirely"}, loopMax: 12}
-	if h := lipgloss.Height(renderStep(s, false, false)); h != 5 {
-		t.Errorf("long name made the box %d lines tall, want 5", h)
 	}
 }
 
@@ -375,19 +341,6 @@ func TestPipelineLoopsFitEightyColumns(t *testing.T) {
 		if lipgloss.Width(line) > 80 {
 			t.Errorf("line is %d cols: %q", lipgloss.Width(line), line)
 		}
-	}
-}
-
-// The tier gives way before the loop limit does: a max-rounds of 12 keeps its
-// number in the box.
-func TestPipelineLoopLimitIsNeverCut(t *testing.T) {
-	s := pipelineStep{id: "x", name: "Review", who: "strong", loopTo: []string{"in-progress"}, loopMax: 12}
-	out := stripANSI(renderStep(s, false, false))
-	if !strings.Contains(out, "↺ ×12") {
-		t.Errorf("the limit of 12 is cut in the box:\n%s", out)
-	}
-	if lipgloss.Height(renderStep(s, false, false)) != 5 {
-		t.Errorf("the box changed height with a two-digit limit")
 	}
 }
 
@@ -559,29 +512,6 @@ func TestPipelineSettingReachesTheCatalogueTwin(t *testing.T) {
 	}
 	if !strings.Contains(m.tuned, twin) {
 		t.Errorf("the line does not name the catalogue copy: %q", m.tuned)
-	}
-}
-
-// The count belongs to an agent step. A lane file may say agents: 2 on a lane
-// a person works, and that step must not read "2×Person".
-func TestPipelineStepCountsAgentsOnlyOnAnAgentStep(t *testing.T) {
-	for _, c := range []struct {
-		step pipelineStep
-		want string
-		not  string
-	}{
-		{pipelineStep{name: "Review", who: "strong", agentic: true, planned: 2}, "2×strong", ""},
-		{pipelineStep{name: "Review", who: "strong", agentic: true, planned: 1}, "strong", "×"},
-		{pipelineStep{name: "Desk", who: "Person", planned: 2}, "Person", "×"},
-		{pipelineStep{name: "Loop", who: "strong", agentic: true, planned: 9, loopTo: []string{"x"}, loopMax: 12}, "9×", ""},
-	} {
-		out := stripANSI(renderStep(c.step, false, false))
-		if !strings.Contains(out, c.want) || (c.not != "" && strings.Contains(out, c.not)) {
-			t.Errorf("%+v renders\n%s", c.step, out)
-		}
-		if n := strings.Count(out, "\n"); n != 4 {
-			t.Errorf("%s is %d lines tall, want 5:\n%s", c.step.name, n+1, out)
-		}
 	}
 }
 

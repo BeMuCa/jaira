@@ -222,7 +222,7 @@ S         settings: lanes, the default board, days of logbook shown
 is the top page: there `q` goes back to the launcher, or quits jaira when it
 was started without one (`jaira board`), and `esc` clears the filter. The
 graph view is the board seen another way, so `q` and `esc` both leave it the
-way `q` leaves the board. In a text field `q` is a letter, and `esc` is the way
+way `q` leaves the board, once `esc` has cleared a filter. In a text field `q` is a letter, and `esc` is the way
 back.
 
 The terminal lane ends with the logbook of the last `logbook-days` days

@@ -142,6 +142,10 @@ func (m *Model) render() string {
 		return m.renderEdit()
 	case modePipeline:
 		return m.renderPipeline()
+	case modeFilter:
+		if m.filterBack == modePipeline {
+			return m.renderPipeline()
+		}
 	case modeLaneFocus:
 		return m.renderLaneFocus()
 	case modeMessage:
@@ -1858,7 +1862,7 @@ func (m *Model) renderHelp() string {
 			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, and how many days of the logbook the terminal lane shows"},
 		}},
 		{"Compact view", [][2]string{
-			{"v G", "the graph view: the whole flow at a glance, agents per step, all worktrees, who runs each (tier or Person), loops ↺ ×n with a double-bordered target"},
+			{"v G", "the graph view: lanes as boxes with arrows, loops as rails with their limit ×n, a block per agent, all worktrees; M u / narrow it as on the board"},
 			{"t + -", "in the graph view, set the highlighted lane in its lane file: t steps the tier, + and - the agents that run it at once (1 to 9)"},
 			{"q esc", "leave it, as q leaves the board"},
 			{"enter", "open the highlighted step: one lane, filling the screen"},

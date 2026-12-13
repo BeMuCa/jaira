@@ -106,6 +106,9 @@ type Model struct {
 
 	mode   mode
 	filter string
+	// filterBack is the view / was typed over and returns to: the board, or
+	// the graph view, which narrows to the same filter.
+	filterBack mode
 	// boardName is which of the repository's boards is shown: "" is today's,
 	// .jaira/lanes/, otherwise a directory under .jaira/boards/. b picks it.
 	boardName string
@@ -1393,11 +1396,11 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		switch s {
 		case "enter":
 			m.filter = m.input
-			m.mode = modeBoard
+			m.mode = m.filterBack
 			m.rebuild()
 		case "esc":
 			m.input = ""
-			m.mode = modeBoard
+			m.mode = m.filterBack
 		case "backspace":
 			if r := []rune(m.input); len(r) > 0 {
 				m.input = string(r[:len(r)-1])
@@ -1507,6 +1510,13 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		// The compact view is the board seen another way, not a page below it,
 		// so q and esc leave it exactly as q leaves the board: back to the
 		// launcher, or out of jaira when it was started without one.
+		// esc first gives back every ticket when M, u or / narrowed the
+		// graph, as it does on the board; only then does it leave.
+		if s == "esc" && m.filter != "" {
+			m.filter, m.input = "", ""
+			m.rebuild()
+			return m, nil
+		}
 		if s == "q" || s == "esc" || s == "ctrl+c" {
 			m.Close()
 			return m, tea.Quit
@@ -1878,6 +1888,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		// after what, and how far along each one is.
 		m.openLayer()
 	case "/":
+		m.filterBack = modeBoard
 		m.mode = modeFilter
 		m.input = m.filter
 	case "esc":

@@ -11,7 +11,6 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/lane"
-	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -36,6 +35,13 @@ type pipelineStep struct {
 	loopMax int      // max-rounds: send-backs in a row before a person decides; 0 = no limit
 	agentic bool     // the lane has an agent step, so its tier and agent count can be set
 	planned int      // agents: how many agents the lane file asks for at once
+	held    []string // the handle each live worker in this lane holds, sorted
+}
+
+// unheld is how many of the lane's tickets no worker holds: the ones waiting
+// for an agent of a fan-out to come free.
+func (s pipelineStep) unheld() int {
+	return max(0, s.tickets-len(slices.Compact(slices.Clone(s.held))))
 }
 
 // laneWho says who runs a lane: the model tier for an agentic lane, Person for
@@ -75,35 +81,53 @@ func loopTargets(steps []pipelineStep, focus int) []int {
 	return out
 }
 
+// shownTickets are the board's tickets the board filter lets through — the
+// one filter M, u and / write — so the graph shows what the board shows.
+func (m *Model) shownTickets() []*ticket.Ticket {
+	if m.filter == "" {
+		return m.tickets
+	}
+	var out []*ticket.Ticket
+	for _, t := range m.tickets {
+		if matches(t, m.filter, m.mstones) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 func (m *Model) pipelineSteps() []pipelineStep {
 	now := time.Now()
+	shown := m.shownTickets()
 	byLane := map[string][]*ticket.Ticket{}
-	for _, t := range m.tickets {
+	byID := make(map[string]*ticket.Ticket, len(shown))
+	for _, t := range shown {
 		byLane[t.Status] = append(byLane[t.Status], t)
+		byID[t.ID] = t
 	}
 	// Sessions say which ticket each agent is on, which is how a step knows an
 	// agent is working in it rather than merely having tickets parked there.
-	// Workers are read from every working tree, not only this one.
+	// Workers are read from every working tree, not only this one. A worker
+	// whose ticket the filter hides is not counted: the graph shows the
+	// chosen tickets, and the worker list names the rest as +n.
 	agentOn := map[string]int{}
-	var sess []session.Session
+	held := map[string][]string{}
 	for _, w := range m.workers {
-		sess = append(sess, w.Session)
-	}
-	for _, s := range sess {
-		if s.Stale() || s.TicketID == "" {
+		if w.Stale() || w.TicketID == "" {
 			continue
 		}
-		for _, t := range m.tickets {
-			if t.ID == s.TicketID {
-				agentOn[t.Status]++
-			}
+		if t, ok := byID[w.TicketID]; ok {
+			agentOn[t.Status]++
+			held[t.Status] = append(held[t.Status], ticket.Handle(t.ID))
 		}
 	}
 
 	var out []pipelineStep
 	for _, l := range m.lanes.Lanes {
 		ts := byLane[l.ID]
-		st := pipelineStep{id: l.ID, name: l.Name, tickets: len(ts), agents: agentOn[l.ID], who: laneWho(l), loopTo: l.RejectsTo, loopMax: l.MaxRounds, agentic: l.Agentic, planned: l.Agents}
+		hs := held[l.ID]
+		slices.Sort(hs)
+		st := pipelineStep{id: l.ID, name: l.Name, tickets: len(ts), agents: agentOn[l.ID], who: laneWho(l), loopTo: l.RejectsTo, loopMax: l.MaxRounds, agentic: l.Agentic, planned: l.Agents, held: hs}
 		st.waiting = l.RequiresHumanExit && len(ts) > 0
 		st.asking = l.RequiresQuestion && len(ts) > 0
 		for _, t := range ts {
@@ -133,75 +157,6 @@ func stepStyle(s pipelineStep, focused bool) lipgloss.Style {
 		return styMeta
 	}
 	return styLaneTitle
-}
-
-// renderStep draws one step as a rounded cell: name, a dot per ticket, and the
-// agent count when any are working in it.
-func renderStep(s pipelineStep, focused, target bool) string {
-	const inner = 13
-	sty := stepStyle(s, focused)
-
-	dots := ""
-	switch {
-	case s.tickets == 0:
-		dots = styMeta.Render("·")
-	case s.tickets <= 6:
-		dots = sty.Render(strings.Repeat("●", s.tickets))
-	default:
-		// Beyond a handful the dots stop being countable, so the number carries it.
-		dots = sty.Render("●●●●●") + styMeta.Render(fmt.Sprintf("+%d", s.tickets-5))
-	}
-
-	tail := ""
-	if s.agents > 0 {
-		tail = styAgentic.Render(fmt.Sprintf("◆%d", s.agents))
-	}
-
-	// A loop's target is drawn with a double border, the one mark that stays
-	// readable in a monochrome terminal.
-	border := lipgloss.RoundedBorder()
-	if target {
-		border = lipgloss.DoubleBorder()
-	}
-	box := lipgloss.NewStyle().Border(border).Width(inner).Align(lipgloss.Center)
-	if focused || target {
-		box = box.BorderForeground(colAccent)
-	} else {
-		box = box.BorderForeground(colFaint)
-	}
-	// The name must never wrap: a two-line cell is taller than its neighbours and
-	// the whole row stops lining up. Every cell is three lines of content, with
-	// an empty third line when the lane carries nothing, so the row stays level.
-	body := sty.Render(truncate(s.name, inner-2)) + "\n" + dots
-	if tail != "" {
-		body += "  " + tail
-	}
-	// The third line says who runs the lane and, for a loop, its limit. The
-	// limit is kept whole and the tier gives way first, so a cell is the same
-	// height as before loops were drawn and "×12" is never cut to "×…".
-	mark := ""
-	if len(s.loopTo) > 0 {
-		mark = "↺"
-		if l := loopLimit(s); l != "" {
-			mark += " " + l
-		}
-	}
-	room := inner - 2
-	if mark != "" {
-		room -= lipgloss.Width(mark) + 1
-	}
-	// The planned agent count stands in front of the tier and is kept whole
-	// too: "2×strong" may lose letters of the tier, never the number.
-	count := ""
-	if s.agentic && s.planned > 1 {
-		count = fmt.Sprintf("%d×", s.planned)
-	}
-	who := count + truncate(s.who, room-lipgloss.Width(count))
-	if who != "" && mark != "" {
-		who += " "
-	}
-	body += "\n" + styMeta.Render(who+mark)
-	return box.Render(body)
 }
 
 // projectTabs renders each recorded board as "N name", numbered for the 1-9
@@ -251,18 +206,26 @@ func (m *Model) switchToProject(n int) tea.Cmd {
 	return m.switchBoard(m.projects[i].Root)
 }
 
-// workerLines names each live worker that holds a ticket on this board: the
-// name of its working tree (never the path), the ticket handle, the lane the
-// board has the ticket in, and the model when the session names one.
-func (m *Model) workerLines() []string {
-	byID := make(map[string]*ticket.Ticket, len(m.tickets))
+// workerLines names each live worker that holds a ticket the graph shows:
+// the name of its working tree (never the path), the ticket handle, the lane
+// the board has the ticket in, and the model when the session names one.
+// hidden counts the live workers on tickets of this board the filter hides.
+func (m *Model) workerLines() (lines []string, hidden int) {
+	all := make(map[string]*ticket.Ticket, len(m.tickets))
 	for _, t := range m.tickets {
-		byID[t.ID] = t
+		all[t.ID] = t
 	}
-	var out []string
+	shown := map[string]bool{}
+	for _, t := range m.shownTickets() {
+		shown[t.ID] = true
+	}
 	for _, w := range m.workers {
-		t, ok := byID[w.TicketID]
+		t, ok := all[w.TicketID]
 		if !ok || w.Stale() {
+			continue
+		}
+		if !shown[t.ID] {
+			hidden++
 			continue
 		}
 		laneName := t.Status
@@ -275,125 +238,72 @@ func (m *Model) workerLines() []string {
 		if w.Model != "" {
 			line += "  " + w.Model
 		}
-		out = append(out, line)
+		lines = append(lines, line)
 	}
-	return out
+	return lines, hidden
 }
 
-// renderPipeline is the compact overview: the whole flow on one screen.
+// showingLine says which tickets the graph is drawn from: all of them, or the
+// filter M, u and / wrote and how many of the board's tickets pass it. While
+// / is being typed over the graph it is the input line.
+func (m *Model) showingLine() string {
+	if m.mode == modeFilter {
+		return truncate(styHelpKey.Render("/")+m.input+stySelected.Render("▏"), m.width)
+	}
+	if m.filter == "" {
+		return styMeta.Render(truncate(fmt.Sprintf("Showing: all %d tickets", len(m.tickets)), m.width))
+	}
+	line := fmt.Sprintf("Showing: %s · %d of %d tickets", m.filter, len(m.shownTickets()), len(m.tickets))
+	return stySelected.Render(truncate(line, m.width))
+}
+
+// renderPipeline is the graph view: the whole flow on one screen.
 func (m *Model) renderPipeline() string {
-	var b strings.Builder
+	var head []string
 
 	// Projects across the top, switchable by number. One keystroke per board is
 	// the point — this view exists to be glanced at while several agents run.
 	if len(m.projects) > 0 {
 		tabs := m.projectTabs()
-		b.WriteString(truncate(strings.Join(tabs, styBar.Render("  │  ")), m.width) + "\n")
-		b.WriteString(styBar.Render(strings.Repeat("─", m.width)) + "\n\n")
+		head = append(head, truncate(strings.Join(tabs, styBar.Render("  │  ")), m.width), styBar.Render(strings.Repeat("─", m.width)))
 	}
 
 	steps := m.pipelineSteps()
 	if len(steps) == 0 {
 		return "No lanes are installed."
 	}
+	head = append(head, m.showingLine(), "")
 
-	// Steps run in a serpentine: left to right, then down and back right to left,
-	// so the path stays continuous instead of jumping from the end of one row to
-	// the start of the next. A wrapped row reads as a break in the flow; a snake
-	// reads as the flow continuing.
-	const cellW, arrowW = 15, 5
-	perRow := max(1, (m.width+arrowW)/(cellW+arrowW))
-
-	targets := loopTargets(steps, m.laneIdx)
-
-	var rows []string
-	for start := 0; start < len(steps); start += perRow {
-		end := min(len(steps), start+perRow)
-		idx := make([]int, 0, end-start)
-		for i := start; i < end; i++ {
-			idx = append(idx, i)
-		}
-		reversed := (start/perRow)%2 == 1
-		if reversed {
-			for l, r := 0, len(idx)-1; l < r; l, r = l+1, r-1 {
-				idx[l], idx[r] = idx[r], idx[l]
-			}
-		}
-
-		var parts []string
-		for n, i := range idx {
-			if n > 0 {
-				// The arrow points the way the row runs, and lights when the step it
-				// leads into has just received work.
-				glyph, lit := " ──▶ ", " ━━▶ "
-				if reversed {
-					glyph, lit = " ◀── ", " ◀━━ "
-				}
-				arrow := styBar.Render(glyph)
-				target := i
-				if reversed {
-					target = idx[n]
-				}
-				if steps[target].fresh {
-					arrow = styOK.Render(lit)
-				}
-				parts = append(parts, lipgloss.NewStyle().MarginTop(1).Render(arrow))
-			}
-			parts = append(parts, renderStep(steps[i], i == m.laneIdx, slices.Contains(targets, i)))
-		}
-		row := lipgloss.JoinHorizontal(lipgloss.Center, parts...)
-		rows = append(rows, row)
-
-		// The connector between rows sits under the end the snake turns at.
-		if end < len(steps) {
-			pad := 0
-			if !reversed {
-				pad = max(0, lipgloss.Width(row)-cellW/2-1)
-			} else {
-				pad = cellW / 2
-			}
-			rows = append(rows, strings.Repeat(" ", pad)+styBar.Render("▼"))
-		}
-	}
-	b.WriteString(strings.Join(rows, "\n") + "\n")
-
-	// Every loop in one legend under the graph, so a send-back path is visible
-	// without focusing its lane. The arrows are not drawn: a line back across the
-	// snake would cost more than the graph has room for.
-	var loops []string
-	for _, s := range steps {
-		if len(s.loopTo) == 0 {
-			continue
-		}
-		item := "↺ " + s.name + " → " + strings.Join(s.loopTo, ", ")
-		if l := loopLimit(s); l != "" {
-			item += " " + l
-		}
-		// A lane name is the board's own text and can be longer than the terminal.
-		loops = append(loops, truncate(item, m.width))
-	}
-	if len(loops) > 0 {
-		for _, l := range wrapHints(loops, max(1, m.width)) {
-			b.WriteString(styMeta.Render(l) + "\n")
-		}
-	}
-
+	var info []string
 	if st := m.focusedStep(steps); st != nil {
-		b.WriteString("\n" + styLaneTitle.Render(st.name) + " ")
-		b.WriteString(styMeta.Render(fmt.Sprintf("· %d ticket(s)", st.tickets)))
+		type seg struct {
+			text string
+			sty  lipgloss.Style
+		}
+		parts := []seg{{st.name, styLaneTitle}, {fmt.Sprintf(" · %d ticket(s)", st.tickets), styMeta}}
 		if st.agents > 0 {
-			b.WriteString(styAgentic.Render(fmt.Sprintf(" · %d agent(s) working here", st.agents)))
+			parts = append(parts, seg{fmt.Sprintf(" · %d agent(s) working here", st.agents), styAgentic})
 		}
 		if st.waiting {
-			b.WriteString(styReview.Render(" · waiting on you"))
+			parts = append(parts, seg{" · waiting on you", styReview})
 		}
 		if st.asking {
-			b.WriteString(styAsks.Render(" · needs an answer"))
+			parts = append(parts, seg{" · needs an answer", styAsks})
 		}
-		b.WriteString("\n")
+		// Coloured piece by piece where it fits; a line too long for the
+		// terminal is cut as one plain line instead.
+		plain, line := "", ""
+		for _, p := range parts {
+			plain += p.text
+			line += p.sty.Render(p.text)
+		}
+		if lipgloss.Width(plain) > m.width {
+			line = styLaneTitle.Render(truncate(plain, m.width))
+		}
+		info = append(info, line)
 		if st.agentic {
 			line := fmt.Sprintf("runs on tier %s with %d agent(s) at once", st.who, st.planned)
-			b.WriteString(styMeta.Render(truncate(line, m.width)) + "\n")
+			info = append(info, styMeta.Render(truncate(line, m.width)))
 		}
 		if len(st.loopTo) > 0 {
 			limit := "no limit"
@@ -401,39 +311,60 @@ func (m *Model) renderPipeline() string {
 				limit = fmt.Sprintf("at most %d in a row", st.loopMax)
 			}
 			line := fmt.Sprintf("%s sends work back to %s, %s", st.name, strings.Join(st.loopTo, ", "), limit)
-			b.WriteString(styMeta.Render(truncate(line, m.width)) + "\n")
+			info = append(info, styMeta.Render(truncate(line, m.width)))
 		}
 	}
-
 	if m.tuned != "" {
-		b.WriteString(styOK.Render(truncate(m.tuned, m.width)) + "\n")
+		info = append(info, styOK.Render(truncate(m.tuned, m.width)))
 	}
-
-	if lines := m.workerLines(); len(lines) > 0 {
-		b.WriteString("\n" + styMeta.Render("Workers") + "\n")
+	if lines, hidden := m.workerLines(); len(lines) > 0 || hidden > 0 {
+		info = append(info, "", styMeta.Render("Workers"))
 		for _, l := range lines {
-			b.WriteString(styMeta.Render(truncate(l, m.width)) + "\n")
+			info = append(info, styMeta.Render(truncate(l, m.width)))
+		}
+		if hidden > 0 {
+			info = append(info, styMeta.Render(truncate(fmt.Sprintf("  +%d on tickets the filter hides", hidden), m.width)))
 		}
 	}
 
-	body := b.String()
 	// Wrapped, never truncated: every key stays visible however narrow the
 	// terminal is.
-	hints := []string{"enter open step", "t tier", "+/- agents", "1-9 switch project", "v/G full board", "q/esc quit"}
-	lines := wrapHints(hints, max(1, m.width))
-	for i, l := range lines {
-		lines[i] = styMeta.Render(l)
+	leave := "q/esc quit"
+	if m.filter != "" {
+		leave = "esc all tickets  q quit"
 	}
-	footer := strings.Join(lines, "\n")
+	hints := []string{"enter open step", "t tier", "+/- agents", "M milestone", "u user", "/ filter", "1-9 switch project", "v/G full board", leave}
+	foot := wrapHints(hints, max(1, m.width))
+	for i, l := range foot {
+		foot[i] = styMeta.Render(l)
+	}
 
-	// Push the hints to the bottom. Without this they sat directly under the
-	// diagram with the rest of the terminal blank beneath them, which reads as
-	// the view having failed to fill the screen.
-	used := strings.Count(body, "\n") + 1
-	if gap := m.height - used - 1 - len(lines); gap > 0 {
-		body += strings.Repeat("\n", gap)
+	// The graph gets the room between the header and the hints; the lines
+	// under it give way first when the terminal is short, then the graph's
+	// own last lines. The graph sits in the middle of what is left.
+	room := max(0, m.height-len(head)-len(foot))
+	graph, outside := m.graphLines(steps, max(0, room-len(info)-1))
+	if outside != "" {
+		info = append([]string{styMeta.Render(truncate(outside, m.width))}, info...)
 	}
-	return body + "\n" + footer
+	info = append([]string{""}, info...)
+	if len(graph)+len(info) > room {
+		info = info[:max(0, room-len(graph))]
+	}
+	if len(graph) > room {
+		graph = graph[:room]
+	}
+	free := room - len(graph) - len(info)
+	body := append([]string{}, head...)
+	for range free / 2 {
+		body = append(body, "")
+	}
+	body = append(body, graph...)
+	body = append(body, info...)
+	for range free - free/2 {
+		body = append(body, "")
+	}
+	return strings.Join(append(body, foot...), "\n")
 }
 
 func (m *Model) focusedStep(steps []pipelineStep) *pipelineStep {
@@ -475,6 +406,20 @@ func (m *Model) pipelineKey(s string) (bool, tea.Cmd) {
 		m.stepAgents(1)
 	case "-":
 		m.stepAgents(-1)
+	case "M":
+		// The same pickers and the same one filter as on the board; they
+		// close back into the graph, which then shows only what they chose.
+		if len(m.milestones) == 0 {
+			m.notify("No milestones on this board yet.\n\nCreate one with 'jaira milestone create <name>' and add tickets to it.", false)
+		} else {
+			m.openTicks(modeMilestones, "milestone")
+		}
+	case "u":
+		m.openUsers()
+	case "/":
+		m.filterBack = modePipeline
+		m.mode = modeFilter
+		m.input = m.filter
 	default:
 		if len(s) == 1 && s[0] >= '1' && s[0] <= '9' {
 			return false, m.switchToProject(int(s[0] - '0'))

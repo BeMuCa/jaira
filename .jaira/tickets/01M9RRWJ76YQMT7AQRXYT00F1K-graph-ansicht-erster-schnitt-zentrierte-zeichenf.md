@@ -1,0 +1,76 @@
+---
+id: 01M9RRWJ76YQMT7AQRXYT00F1K
+title: "Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter"
+status: in-progress
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Die Graph-Ansicht (v/G) zeigt die Lanes als Knoten mit Pfeilen, mittig, mit sichtbaren Loops und Agenten-Fan-out, passt sich der Fensterbreite an und zeigt nur die per M/u// gewaehlten Tickets."
+context: |-
+  Was heute fehlt: Der Graph aus WFHPZT (v und G oeffnen ihn) ist eine Zeile mit Text, kein Knoten-und-Pfeil-Bild.
+  Ausloeser: Berks Skizze vom 09.12.2026 und ein Brainstorm dazu (Fable). Berk am 13.12.2026: 'Vorschlag ist gut, setzen wir um'.
+  Dieser Ticket ist der erste Schnitt aus dem Brainstorm:
+  - F1 Zeichenflaeche: Lanes als Kaesten, Pfeile dazwischen; F8 Lane-Name oben im Rahmen, Tier unten im Rahmen; F2 mittig im Fenster.
+  - F3 Loop-Schiene: Rueckkante (critique/optimize/testing -> in-progress) als Bogen unter der Zeile, mit Grenze (x3).
+  - F4 Fan-out: Lane mit agents >= 2 wird zu so vielen Bloecken uebereinander, jeder mit seinem Ticket oder '· frei'. Ab 4 Agenten oder zu wenig Hoehe: Zeilen in einem Kasten statt Bloecke.
+  - F5 Schrumpfstufen bis zu einer Mindestbreite, danach F6 Scrollen links/rechts. 80x24 muss benutzbar sein.
+  - F7 Filter: M (Milestone), u (User), / wirken auch im Graph. Heute zaehlt pipelineSteps aus m.tickets ungefiltert (internal/tui/pipeline.go); das Board filtert ueber m.filter (model.go).
+  Entschieden (Empfehlungen des Brainstorms, von Berk angenommen):
+  - Worker, deren Ticket ausgefiltert ist, zaehlen nicht mit; die Worker-Zeile nennt sie als '+n'.
+  - Kurznamen: Lane-Namen abschneiden, kein neues Feld in der Lane-Datei.
+  - human-Lane bleibt in der Zeile (Umweg darueber ist ein spaeterer Schnitt), blocked ebenso.
+  - Leere Lanes blass. t bleibt im Graph 'Tier'.
+  Spaeter, nicht hier: Ticket verfolgen (tab), Schiene leuchtet bei Rueckgabe, Navigation hoch/runter, Ideas ueber Backlog stapeln.
+  Nicht bauen: allgemeiner Graph-Layouter, wandernde Punkte, Kanten im Graph bearbeiten, Zoom-Tasten, Maus, jedes Ticket als eigener Punkt (ab 7 bleibt es eine Zahl).
+  Basis: Branch feat/wfhpzt (WFHPZT, noch nicht auf master).
+definition-of-done: "Lanes erscheinen als Kaesten mit Pfeilen, Name oben und Tier unten im Rahmen, mittig im Fenster; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01M857RDEP36JX7Y3S52WFHPZT
+commits: []
+created-at: 2026-12-13T22:37:59Z
+updated-at: 2026-12-13T23:24:57Z
+updated-by: Berk
+---
+
+# Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter
+
+## Definition of Done
+
+- [x] Lanes erscheinen als Kaesten mit Pfeilen, Name oben und Tier unten im Rahmen, mittig im Fenster; Test
+  proof: internal/tui/graph_test.go TestGraphDrawsLanesAsBoxesWithArrowsCentred; drawing in internal/tui/graph.go graphCanvas/drawBox
+- [x] Jede Loop-Rueckkante ist als Schiene mit ihrer Grenze sichtbar; Test
+  proof: internal/tui/graph_test.go TestGraphDrawsEveryLoopAsARail; graph.go graphRails + rail drawing in graphCanvas
+- [x] Eine Lane mit agents >= 2 zeigt je Agent einen Block mit seinem Ticket oder '· frei', ab 4 Agenten oder zu wenig Hoehe Zeilen in einem Kasten; Test
+  proof: internal/tui/graph_test.go TestGraphFansOutALaneWithSeveralAgents (3 blocks, 4 agents rows, short window rows, waiting); graph.go layoutGraph rowsFrom=4
+- [x] Bei schmalem Fenster schrumpft der Graph stufenweise und scrollt danach links/rechts; 80x24 bleibt benutzbar; Test
+  proof: internal/tui/graph_test.go TestGraphShrinksThenScrolls (stages at 200/130/110, scroll at 80/50, 80x24 keeps focus/rail/keys) + TestGraphNeverOverflowsTheTerminal; graph.go graphStages, graphWindow, graphLines
+- [x] M, u und / waehlen auch im Graph die gezeigten Tickets; Worker ausgefilterter Tickets erscheinen als '+n'; Test
+  proof: internal/tui/graph_test.go TestGraphFollowsTheBoardFilter; pipeline.go shownTickets/pipelineSteps/workerLines hidden +n, pipelineKey M u /, model.go filterBack + esc clears filter in graph
+- [ ] seen by a person: Graph bei 120 und bei 80 Spalten auf einem Testboard
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/T00F1K.md
+- [x] edges: 0 tickets / 0 lanes / lane names longer than the box / 9 agents / a loop to a lane not on the board / width 30..250 and height 16..60 never overflow the terminal; one table test
+  proof: internal/tui/graph_test.go TestGraphNeverOverflowsTheTerminal (8 variants x widths 30..250 x heights 16..60 x every focus)
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] pipelineSteps reads only tickets the board filter lets through; workers on filtered tickets counted apart as +n
+- [x] graph geometry: one row in board order on a layerCanvas, name in top border, tier in bottom border, three shrink stages chosen from width
+- [x] loop rails under the row: drop from each loop lane, rail to its target with ▲, label with limit; one rail per target
+- [x] fan-out: agentic lane with agents>=2 drawn as one block per agent (ticket handle or '· free'); rows in one box from 4 agents or when height is short
+- [x] scroll window around the focused lane below the smallest stage, ◀n / n▶ markers and an outside summary line
+- [x] centre horizontally and vertically; header line 'Showing: ...'; M u / esc in the graph keys, filter typing returns to the graph
+- [x] tests per DoD item, update old snake/legend tests, help + hints, release note
+
+## Progress
+- **2026-12-13 23:24 · Berk** — in-progress: The graph is drawn on the Milestone Roadmap's layerCanvas (layerdraw.go) and arrowLines, one rune per cell; lane names with wide runes become '?' (cellText) because the canvas cannot hold a 2-cell rune. Stage widths: {14,10,3} {10,9,2} {8,6,1 rows}; stage 1 small=9 so Backlog/Blocked stay whole at 120; Berk's 14-lane board fits stage 2 at 120 (115 cols), scrolls at 80. Rails are drawn one arrowLines each, so where two rails cross the later one shows as a plain line through the earlier (no junction) - deliberate, a junction would read as a connection. '· free' is English like the rest of the TUI, not '· frei' from the brainstorm mock. Not built (Spaeter/NICHT): ticket follow (tab), rail lighting on send-back, up/down navigation, Ideas stacked over Backlog, HITL detour, Blocked aside. esc in the graph now clears a set filter first (as on the board), and quits only when none is set.
