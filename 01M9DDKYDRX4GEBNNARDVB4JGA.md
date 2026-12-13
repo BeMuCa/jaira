@@ -25,7 +25,8 @@ related:
 follows: 01M9816FXTEQRH5NQT0DTGZQRJ
 commits: []
 created-at: 2026-12-09T12:49:24Z
-updated-at: 2026-12-09T12:49:24Z
+updated-at: 2026-12-13T21:55:20Z
+updated-by: Berk
 ---
 
 # Fester Board-Bench: ein eingefrorener Satz goldener Tickets mit Basislinie, den man nach einem Modellwechsel neu faehrt
