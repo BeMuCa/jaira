@@ -559,3 +559,47 @@ func cardMarks(out string) int {
 	}
 	return n
 }
+
+// A long title in the detail pane wraps inside that pane. It used to run past
+// the box, which wrapped the rest to the box's left edge, into the list column,
+// and pushed the list rows below it down.
+func TestALongDetailLineWrapsInsideTheDetailPane(t *testing.T) {
+	for _, size := range [][2]int{{120, 35}} {
+		m := newInboxModel(t, size[0], size[1])
+		title := "Die Release-Notes zeigen jede Version einzeln an und links/rechts blaettert zwischen den Versionenende"
+		var es []inbox.Entry
+		for i := 1; i <= 3; i++ {
+			es = append(es, inbox.Entry{
+				Key: fmt.Sprintf("assigned:%d", i), Kind: inbox.Assigned, ID: fmt.Sprintf("01M8MATJVWTNTWS8075FQQQQQ%d", i),
+				Title: title, From: "alex", At: time.Now().Add(-time.Duration(i) * time.Minute).UTC(),
+			})
+		}
+		recordInbox(t, m, es...)
+		m.openComms()
+		lines := strings.Split(stripANSI(m.render()), "\n")
+		row := func(handle string) int {
+			for i, l := range lines {
+				if strings.Contains(l, handle) {
+					return i
+				}
+			}
+			t.Fatalf("%dx%d: no row for %s:\n%s", size[0], size[1], handle, strings.Join(lines, "\n"))
+			return -1
+		}
+		r1, r2, r3 := row("QQQQQ1"), row("QQQQQ2"), row("QQQQQ3")
+		if r2 != r1+1 || r3 != r2+1 {
+			t.Errorf("%dx%d: list rows at lines %d, %d, %d, want three in a row:\n%s", size[0], size[1], r1, r2, r3, strings.Join(lines, "\n"))
+		}
+		col := -1
+		for _, l := range lines {
+			if i := strings.Index(l, "ticket: "); i >= 0 {
+				col = lipgloss.Width(l[:i])
+			}
+		}
+		for _, l := range lines {
+			if i := strings.Index(l, "Versionenende"); i >= 0 && lipgloss.Width(l[:i]) < col {
+				t.Errorf("%dx%d: the end of the title is left of the detail pane (column %d < %d):\n%s", size[0], size[1], lipgloss.Width(l[:i]), col, strings.Join(lines, "\n"))
+			}
+		}
+	}
+}

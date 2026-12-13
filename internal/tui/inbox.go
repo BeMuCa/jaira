@@ -261,15 +261,18 @@ func (m *Model) renderNotifications(rows int) string {
 
 // commsDetail is one entry with every field it has: its kind, the ticket and its
 // title (or the name of the milestone or epic), who sent it, when, the branch and
-// commit it names, and its text. Everything is cleaned for the screen.
+// commit it names, and its text. Everything is cleaned for the screen, and every
+// line wraps inside width: a line wider than the pane would run past the box,
+// which wraps it onto the box's left edge, into the list.
 func (m *Model) commsDetail(e inbox.Entry, width int) string {
 	var b strings.Builder
 	field := func(label, v string) {
 		if v = inbox.Clean(v); v != "" {
-			b.WriteString(styMeta.Render(label+": ") + v + "\n")
+			lw := lipgloss.Width(label + ": ")
+			b.WriteString(styMeta.Render(label+": ") + wrap(v, max(1, width-lw), lw) + "\n")
 		}
 	}
-	b.WriteString(styLaneTitle.Render(inbox.Clean(inbox.Label(e.Kind))) + "\n")
+	b.WriteString(styLaneTitle.Render(truncate(inbox.Clean(inbox.Label(e.Kind)), width)) + "\n")
 	if e.ID != "" {
 		field("ticket", ticket.Handle(e.ID)+"  "+e.Title)
 	} else {

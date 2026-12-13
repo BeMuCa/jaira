@@ -9,3 +9,4 @@
 - Answer a chat message with `jaira msg <person> <text>`; Comms itself only reads.
 - `jaira pr --json` now carries `assignees` on every pull request: the logins assigned to it, an empty list when nobody is.
 - Comms is one fixed-size window, about nine tenths of the terminal, so it no longer changes size when you switch tabs, move through entries or have few of them; long text scrolls or is cut inside the frame.
+- A long ticket title or text in the Comms detail pane now wraps inside that pane instead of spilling into the list on the left.
