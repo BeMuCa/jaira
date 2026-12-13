@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -22,8 +23,10 @@ const (
 )
 
 // loadInbox reads what waits for this person: the recorded entries and the ones
-// the board state implies, newest first. It is a file read plus the tickets and
-// milestones the reload already loaded, so it never touches the network.
+// the board state implies, those that ask something of the reader first (see
+// inbox.YourMove) and the rest after them, each part newest first. It is a file
+// read plus the tickets and milestones the reload already loaded, so it never
+// touches the network.
 func (m *Model) loadInbox() {
 	m.inboxEntries, m.inboxMarked = nil, map[string]bool{}
 	st, err := inbox.Load(m.store.RepoStateDir())
@@ -33,6 +36,9 @@ func (m *Model) loadInbox() {
 	}
 	derived := inbox.DeriveBoard(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), time.Now())
 	m.inboxEntries = inbox.Visible(*st, derived)
+	sort.SliceStable(m.inboxEntries, func(i, j int) bool {
+		return inbox.YourMove(m.inboxEntries[i].Kind) && !inbox.YourMove(m.inboxEntries[j].Kind)
+	})
 	for _, e := range m.inboxEntries {
 		if e.ID != "" {
 			m.inboxMarked[e.ID] = true
@@ -255,34 +261,85 @@ func rowCosts(n int) []int {
 	return costs
 }
 
-// renderNotifications is the Notification tab: the entries on the left, newest
-// first, one line each, and the selected one on the right with every field. The
-// list scrolls to keep the cursor in rows lines.
+// renderNotifications is the Notification tab: the entries on the left, one
+// line each, in two blocks, "your move" over a dimmed "FYI", and the selected
+// one on the right with every field. A row is the kind's marker, the ticket's
+// handle and title (a message: its sender and text; anything else: its kind and
+// name), and its age. The list scrolls to keep the cursor in rows lines; a
+// block's heading costs the line above its first row.
 func (m *Model) renderNotifications(rows int) string {
 	if len(m.inboxEntries) == 0 {
 		return styMeta.Render("Nothing waiting for you.") + "\n"
 	}
-	listW := min(max(24, m.commsInner()/3), 48)
-	start, end := fitWindow(m.commsIdx, rowCosts(len(m.inboxEntries)), rows)
+	listW := min(max(24, m.commsInner()*2/5), 56)
+	yours := 0
+	for _, e := range m.inboxEntries {
+		if inbox.YourMove(e.Kind) {
+			yours++
+		}
+	}
+	costs := rowCosts(len(m.inboxEntries))
+	if yours > 0 {
+		costs[0]++
+	}
+	if yours < len(costs) {
+		costs[yours]++
+	}
+	start, end := fitWindow(m.commsIdx, costs, rows)
+	now := time.Now()
 	var list []string
 	for i := start; i < end; i++ {
+		switch {
+		case i == 0 && yours > 0:
+			list = append(list, styLaneTitle.Render(truncate(fmt.Sprintf("YOUR MOVE  %d", yours), listW)))
+		case i == yours:
+			list = append(list, styMeta.Render(truncate(fmt.Sprintf("FYI  %d", len(m.inboxEntries)-yours), listW)))
+		}
 		e := m.inboxEntries[i]
-		parts := []string{inbox.Clean(inbox.Label(e.Kind))}
-		if e.ID != "" {
-			parts = append(parts, inbox.Clean(ticket.Handle(e.ID)))
+		age := commsAge(e.At, now)
+		room := listW - 2 - lipgloss.Width(age) - 1
+		line := inbox.Marker(e.Kind) + " " + truncate(commsRowText(e), room-2)
+		line += strings.Repeat(" ", max(1, listW-2-lipgloss.Width(line)-lipgloss.Width(age))) + age
+		switch {
+		case i == m.commsIdx:
+			list = append(list, stySelected.Render("▌ "+line))
+		case inbox.YourMove(e.Kind):
+			list = append(list, "  "+line)
+		default:
+			list = append(list, styMeta.Render("  "+line))
 		}
-		parts = append(parts, inbox.Clean(boardPeople.Load().Canonical(e.From)))
-		line := truncate(strings.Join(parts, "  "), listW-2)
-		marker := "  "
-		if i == m.commsIdx {
-			marker = stySelected.Render("▌ ")
-			line = stySelected.Render(line)
-		}
-		list = append(list, marker+line)
 	}
 	e, _ := m.selectedEntry()
 	body := lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", m.commsDetail(e, max(20, m.commsInner()-listW-3)))
 	return clipHeight(body, rows) + "\n"
+}
+
+// commsRowText is what a list row says after its marker: a ticket's handle and
+// title, a message's sender and text, or else the kind and the name it is about.
+func commsRowText(e inbox.Entry) string {
+	switch {
+	case e.ID != "":
+		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
+	case e.Kind == inbox.Message:
+		return inbox.Clean(boardPeople.Load().Canonical(e.From)) + "  " + inbox.Clean(e.Text)
+	}
+	return strings.TrimSpace(inbox.Clean(inbox.Label(e.Kind)) + "  " + inbox.Clean(e.Title))
+}
+
+// commsAge is how long ago at was, short: 5m, 2h, 3d, and the date after a week.
+func commsAge(at, now time.Time) string {
+	if at.IsZero() {
+		return ""
+	}
+	switch d := now.Sub(at); {
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", max(0, int(d.Minutes())))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	case d < 7*24*time.Hour:
+		return fmt.Sprintf("%dd", int(d.Hours()/24))
+	}
+	return at.Local().Format("02.01.")
 }
 
 // commsDetail is one entry with every field it has: its kind, the ticket and its

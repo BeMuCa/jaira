@@ -126,9 +126,9 @@ func TestTheNotificationListIsNewestFirst(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	older := assignedEntry(tk, "alex")
-	older.Key, older.At = "assigned:older", time.Now().Add(-time.Hour)
+	older.Key, older.At, older.Title = "assigned:older", time.Now().Add(-time.Hour), "the older one"
 	newer := assignedEntry(tk, "sam")
-	newer.Key = "assigned:newer"
+	newer.Key, newer.Title = "assigned:newer", "the newer one"
 	recordInbox(t, m, older, newer)
 
 	press(m, "i")
@@ -136,7 +136,7 @@ func TestTheNotificationListIsNewestFirst(t *testing.T) {
 		t.Fatalf("list order: %+v, want the newest entry first", m.inboxEntries)
 	}
 	out := stripANSI(m.render())
-	if strings.Index(out, "sam") > strings.Index(out, "alex") {
+	if strings.Index(out, "the newer one") > strings.Index(out, "the older one") {
 		t.Errorf("the newer entry is not drawn above the older one:\n%s", out)
 	}
 }
@@ -391,7 +391,7 @@ func TestTheNotificationCursorStaysInsideTheModal(t *testing.T) {
 	recordInbox(t, m, entries...)
 	m.openComms()
 	m.commsIdx = len(m.inboxEntries) - 1
-	want := "▌ " + inbox.Label(inbox.Assigned) + "  " + ticket.Handle(tk.ID) + "  " + m.inboxEntries[m.commsIdx].From
+	want := "▌ > " + ticket.Handle(tk.ID) + "  " + tk.Title
 	out := stripANSI(m.render())
 	if !strings.Contains(out, want) {
 		t.Errorf("the selected entry %q is not on screen:\n%s", want, out)
@@ -583,7 +583,7 @@ func cardMarks(out string) int {
 // the box, which wrapped the rest to the box's left edge, into the list column,
 // and pushed the list rows below it down.
 func TestALongDetailLineWrapsInsideTheDetailPane(t *testing.T) {
-	for _, size := range [][2]int{{120, 35}} {
+	for _, size := range [][2]int{{120, 35}, {80, 24}} {
 		m := newInboxModel(t, size[0], size[1])
 		title := "Die Release-Notes zeigen jede Version einzeln an und links/rechts blaettert zwischen den Versionenende"
 		var es []inbox.Entry
@@ -701,5 +701,53 @@ func TestTheNotificationListMovesWithTheArrowsOnly(t *testing.T) {
 	}
 	if out := stripANSI(m.render()); strings.Contains(out, "j k") {
 		t.Errorf("the hints still offer j k:\n%s", out)
+	}
+}
+
+// The list is two blocks: what asks something of the reader under YOUR MOVE,
+// messages included, and the rest under FYI below it, dimmed. Each row starts
+// with its kind's marker.
+func TestTheNotificationListPutsYourMoveAboveFYI(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	tk := focusBacklog(t, m, "Rate limit the login endpoint")
+	now := time.Now().UTC()
+	recordInbox(t, m,
+		inbox.Entry{Key: "ms", Kind: inbox.NewMilestone, Title: "q4-release", From: "alex", At: now},
+		inbox.Entry{Key: "tk", Kind: inbox.Taken, ID: tk.ID, Title: "taken title", From: "alex", At: now.Add(-time.Minute)},
+		inbox.Entry{Key: "gb", Kind: inbox.GaveBack, ID: tk.ID, Title: "given back title", From: "alex", At: now.Add(-2 * time.Hour)},
+		inbox.Entry{Key: "msg:1", Kind: inbox.Message, From: "alex", Text: "hello there", At: now.Add(-3 * 24 * time.Hour)},
+	)
+	press(m, "i")
+	var kinds []inbox.Kind
+	for _, e := range m.inboxEntries {
+		kinds = append(kinds, e.Kind)
+	}
+	if want := []inbox.Kind{inbox.GaveBack, inbox.Message, inbox.NewMilestone, inbox.Taken}; !slices.Equal(kinds, want) {
+		t.Fatalf("order %v, want %v", kinds, want)
+	}
+	out := stripANSI(m.render())
+	order := []string{"YOUR MOVE  2", "< " + ticket.Handle(tk.ID) + "  given back title", "@ alex  hello there", "FYI  2", "+ new milestone  q4-release", "~ " + ticket.Handle(tk.ID) + "  taken title"}
+	at := -1
+	for _, w := range order {
+		i := strings.Index(out, w)
+		if i <= at {
+			t.Fatalf("%q is missing or out of order:\n%s", w, out)
+		}
+		at = i
+	}
+	for _, age := range []string{"2h", "3d"} {
+		if !strings.Contains(out, age) {
+			t.Errorf("no age %q in the list:\n%s", age, out)
+		}
+	}
+	m.commsIdx = 0
+	dim, _, _ := strings.Cut(styMeta.Render("x"), "x")
+	for _, l := range strings.Split(m.renderNotifications(20), "\n") {
+		if strings.Contains(l, "taken title") && !strings.HasPrefix(l, dim+"  ~ ") {
+			t.Errorf("the FYI row is not dimmed: %q", l)
+		}
+		if strings.Contains(l, "hello there") && strings.HasPrefix(l, dim) && dim != "" {
+			t.Errorf("a your-move row is dimmed: %q", l)
+		}
 	}
 }

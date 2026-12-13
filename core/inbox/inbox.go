@@ -101,6 +101,44 @@ func Label(k Kind) string {
 	return string(k)
 }
 
+// YourMove reports whether a kind asks something of the reader: a question, an
+// acceptance, a ticket handed to them or back to them, a rejection, a message,
+// or a pull request that waits on them. The rest is for their information.
+func YourMove(k Kind) bool {
+	switch k {
+	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message,
+		PRReady, PRComment, PRAssigned, PRReview:
+		return true
+	}
+	return false
+}
+
+// Marker is the one ASCII character a list row starts with for a kind. An
+// unknown kind has a blank.
+func Marker(k Kind) string {
+	switch k {
+	case Question, RejectRequest:
+		return "?"
+	case Acceptance:
+		return "*"
+	case GaveBack:
+		return "<"
+	case Assigned:
+		return ">"
+	case Rejected:
+		return "!"
+	case Taken:
+		return "~"
+	case Message:
+		return "@"
+	case PRReady, PRComment, PRMerged, PRClosed, PRAssigned, PRReview:
+		return "#"
+	case NewMilestone, NewEpic, Roadmap, MilestoneDone:
+		return "+"
+	}
+	return " "
+}
+
 // Entry is one thing waiting in the inbox. Key identifies it across fetches:
 // recording the same key twice keeps one entry, and an acked key never comes
 // back.

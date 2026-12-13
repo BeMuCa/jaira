@@ -12,3 +12,4 @@
 - A long ticket title or text in the Comms detail pane now wraps inside that pane instead of spilling into the list on the left.
 - In Comms, press shift+left or shift+right to switch between the Notification and Chat tabs; `N` and `C` still work.
 - ! In Comms, move with the up and down arrows: `j` and `k` no longer move the cursor there.
+- Read the Comms Notification list in two blocks: YOUR MOVE on top (questions, acceptances, tickets assigned, handed or given back to you, rejections, messages, pull requests waiting on you) and a dimmed FYI below; each row starts with one character for its kind (`?` question, `*` acceptance, `>` assigned, `<` given back, `!` rejected, `~` taken over, `@` message, `#` pull request, `+` new milestone, epic or roadmap entry), then the ticket and its title, and its age.

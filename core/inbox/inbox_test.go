@@ -321,3 +321,17 @@ func TestAckedDerivedKeysAreNotPruned(t *testing.T) {
 		t.Errorf("acked pr_ready key aged 31 days was pruned; it would come back")
 	}
 }
+
+func TestEveryKindHasAMarkerAndABlock(t *testing.T) {
+	yours := map[Kind]bool{Question: true, RejectRequest: true, Acceptance: true, Assigned: true, GaveBack: true,
+		Rejected: true, Message: true, PRReady: true, PRComment: true, PRAssigned: true, PRReview: true}
+	for _, k := range []Kind{Assigned, Taken, Message, Question, RejectRequest, Acceptance, PRReady, MilestoneDone,
+		GaveBack, Rejected, NewMilestone, NewEpic, Roadmap, PRComment, PRMerged, PRClosed, PRAssigned, PRReview} {
+		if mk := Marker(k); len(mk) != 1 || mk == " " || mk[0] > 0x7e {
+			t.Errorf("Marker(%s) = %q, want one printable ASCII character", k, mk)
+		}
+		if YourMove(k) != yours[k] {
+			t.Errorf("YourMove(%s) = %v, want %v", k, YourMove(k), yours[k])
+		}
+	}
+}
