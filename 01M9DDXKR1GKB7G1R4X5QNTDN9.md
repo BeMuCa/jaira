@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T23:16:47Z
+updated-at: 2026-12-13T23:16:50Z
 updated-by: Berk
 outcome-what: "Neue Leiste links in der Board-Ansicht (internal/tui/boardtabs.go): jedes aktive Board (plus das offene, falls inaktiv) senkrecht Buchstabe fuer Buchstabe, gekuerzt auf (Hoehe-4)/3 Buchstaben, hoechstens 8, Rest als ⋮; ▌ markiert das offene Board; ▲/▼ wenn nicht alle passen, das Fenster haelt das offene Board sichtbar. 3 Spalten breit, nur ab zwei Boards; renderBoard gibt den Lanes 3 Spalten weniger und verschiebt die Link-Linien-Koordinaten. Liste wird in reload() und beim Umschalten im b-Fenster gelesen, nicht pro Frame. Release-Notiz QNTDN9.md."
 outcome-why: "Man soll jederzeit sehen, auf welchem Board man steht und welche anderen aktiv sind, ohne die Kopfzeile zu lesen (Berk 09.12./13.12.)."
@@ -31,7 +31,7 @@ back-by: lane
 back-count: 1
 review-gaps: none
 test-verdict: "pass: round 3 after review fix-now; go build ./..., go vet ./internal/tui, go test -race -p 1 ./internal/tui ./core/role ./core/shipped all ok; new case TestBoardTabsBar/short_terminal passes; binary at 327bb67fd at 80x17 shows d, b, d, i with ▼ instead of bare ⋮ (/home/berk/jaira-reports/2026-12-13/qntdn9/after-80x17.txt); DoD 6 still open for the person; the change writes nothing"
-hunt-verdict: "pass: bughunt done at 4645be224, 0 change, 0 pre-existing"
+hunt-verdict: "pass: bughunt done at 327bb67fd, 0 change, 0 pre-existing"
 review-verdict: "accept: DoD 1-5 and 7 are met in the code and in tests (go test -race -p 1 ./internal/tui passes, vet and gofmt clean); DoD 6 stays open for the person; board names are ASCII-only (core/lane/boards.go:24), so the byte/rune length mix in renderBoardTabs cannot overrun; one fix-now edge for very short terminals"
 review-round: 2
 review-check: "1. In a terminal sized 120x35 run /home/berk/jaira-reports/testboards/run-tabs.sh (test board, no remote, own HOME)  2. Look at the left edge: names run downwards one letter per row, e.g. d e f a u l t; the open board has ▌ in front of its letters; a name longer than fits ends in ⋮  3. Press shift+down six times: ▌ moves down the bar, the header says board: <name>, and once the open board would leave the bar, ▲ appears at the top  4. Press q. Resize the terminal to 80x24 and start the script again  5. You see three lanes beside the bar, each name cut to 3 letters plus ⋮ (def⋮, bac⋮, doc⋮), and ▼ at the bottom because not all boards fit  6. Press b, move to every board except default with the arrow keys and press space on each to switch it off, then enter: the bar is gone and the lanes start at the left edge again; switch them back on the same way  7. Tick DoD 6 only if steps 2-6 look right: jaira dod QNTDN9 6 --done --proof \"seen at 120x35 and 80x24\""
