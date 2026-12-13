@@ -2,10 +2,12 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/identity"
@@ -21,6 +23,26 @@ const (
 	commsNotification commsTab = iota
 	commsChat
 )
+
+// chatFocus is where the Chat tab's keys go: the people on the left, the
+// conversation with the selected one, or the line being written to them.
+type chatFocus int
+
+const (
+	chatPeople chatFocus = iota
+	chatConversation
+	chatTyping
+)
+
+// chatRef is a ticket or a milestone a message points at with @.
+type chatRef struct {
+	ticketID    string
+	milestoneID string
+	label       string
+}
+
+// chatSentMsg is the end of a send from the Chat tab.
+type chatSentMsg struct{ err error }
 
 // loadInbox reads what waits for this person: the recorded entries and the ones
 // the board state implies, those that ask something of the reader first (see
@@ -78,6 +100,7 @@ func (m *Model) openComms() {
 	m.returnTo = m.mode
 	m.mode = modeComms
 	m.commsTab = commsNotification
+	m.chatFocus, m.chatInput, m.chatStatus, m.chatRefs = chatPeople, "", "", nil
 	m.loadChat()
 }
 
@@ -85,34 +108,200 @@ func (m *Model) openComms() {
 // arrow switches to the other one; the up and down arrows move the cursor in the
 // tab, enter opens the entry under the cursor, x deletes it (acks it), and esc
 // closes. j and k do nothing here: the arrows are the one way to move.
-func (m *Model) keyComms(s string) {
+//
+// In the Chat tab enter goes one step in: from the people into the
+// conversation, from the conversation into writing, and from writing it sends.
+// esc goes one step out the same way, and from the people closes Comms. m in a
+// conversation opens what the selected message points at with @.
+func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
+	s := cmdKey(k)
+	if m.chatRefs != nil {
+		m.keyChatRefs(s)
+		return nil
+	}
+	chat := m.commsTab == commsChat
+	if chat && m.chatFocus == chatTyping {
+		return m.keyChatTyping(k, s)
+	}
 	switch s {
 	case "esc", "q":
+		if chat && m.chatFocus == chatConversation {
+			m.chatFocus, m.chatStatus = chatPeople, ""
+			return nil
+		}
 		m.mode = m.returnTo
 	case "N":
-		m.commsTab = commsNotification
+		m.showCommsTab(commsNotification)
 	case "C":
-		m.commsTab = commsChat
-		m.loadChat()
+		m.showCommsTab(commsChat)
 	case "shift+left", "shift+right":
-		if m.commsTab == commsChat {
-			m.commsTab = commsNotification
+		if chat {
+			m.showCommsTab(commsNotification)
 		} else {
-			m.commsTab = commsChat
-			m.loadChat()
+			m.showCommsTab(commsChat)
 		}
 	case "down":
 		m.moveComms(1)
 	case "up":
 		m.moveComms(-1)
 	case "enter":
-		if e, ok := m.selectedEntry(); ok && m.commsTab == commsNotification {
-			m.openCommsEntry(e)
+		switch {
+		case !chat:
+			if e, ok := m.selectedEntry(); ok {
+				m.openCommsEntry(e)
+			}
+		case m.chatFocus == chatPeople && len(m.chatPartners) > 0:
+			m.chatFocus = chatConversation
+		case m.chatFocus == chatConversation:
+			m.chatFocus, m.chatStatus = chatTyping, ""
 		}
 	case "x":
-		if e, ok := m.selectedEntry(); ok && m.commsTab == commsNotification {
+		if e, ok := m.selectedEntry(); ok && !chat {
 			m.ackEntry(e)
 		}
+	case "m":
+		if chat && m.chatFocus == chatConversation {
+			m.openMention()
+		}
+	}
+	return nil
+}
+
+// showCommsTab switches to tab; the Chat tab starts on its people list.
+func (m *Model) showCommsTab(tab commsTab) {
+	m.commsTab = tab
+	if tab == commsChat {
+		m.chatFocus, m.chatStatus = chatPeople, ""
+		m.loadChat()
+	}
+}
+
+// keyChatTyping is a key while writing a message: enter sends, esc stops
+// writing and keeps what was written, and the rest is text.
+func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
+	switch s {
+	case "esc":
+		m.chatFocus, m.chatStatus = chatConversation, ""
+	case "enter":
+		return m.sendChat()
+	case "backspace":
+		if r := []rune(m.chatInput); len(r) > 0 {
+			m.chatInput = string(r[:len(r)-1])
+		}
+	default:
+		m.insertText(k.Text)
+	}
+	if !m.chatSending && s != "enter" {
+		m.chatStatus = ""
+	}
+	return nil
+}
+
+// sendChat sends what was written to the person the chat is with, the way jaira
+// msg does: inbox.Send, from the reader's people-list name. Nothing is sent
+// while the text is empty or a send is still on its way. The send needs the
+// remote, so it runs off the key and reports back with chatSentMsg.
+func (m *Model) sendChat() tea.Cmd {
+	text := strings.TrimSpace(m.chatInput)
+	switch {
+	case m.chatSending:
+		return nil
+	case text == "":
+		m.chatStatus = "type a message first: an empty one is not sent"
+		return nil
+	case m.refSync == nil || m.refSync.Repo == nil || m.chatIdx >= len(m.chatPartners):
+		m.chatStatus = "not sent: messages travel on a git ref, and this board has no repository"
+		return nil
+	}
+	repo, to := m.refSync.Repo, m.chatPartners[m.chatIdx]
+	from := boardPeople.Load().Canonical(m.me)
+	mail := inbox.Mail{At: time.Now().UTC(), From: from, Text: text}
+	m.chatSending, m.chatStatus = true, "sending..."
+	return func() tea.Msg {
+		return chatSentMsg{err: inbox.Send(repo, to, inbox.Slug(from), mail)}
+	}
+}
+
+// chatSent is a send coming back. A message that arrived empties the line and
+// shows in the conversation; one that did not keeps the line, to send again.
+func (m *Model) chatSent(msg chatSentMsg) {
+	m.chatSending = false
+	if msg.err != nil {
+		m.chatStatus = "not sent: " + inbox.Clean(msg.err.Error())
+		return
+	}
+	m.chatInput, m.chatStatus = "", "sent"
+	m.loadChat()
+}
+
+// openMention is m on a message: what it points at with @ opens, or with more
+// than one a list to choose from.
+func (m *Model) openMention() {
+	if m.chatMsgIdx < 0 || m.chatMsgIdx >= len(m.chatLines) {
+		return
+	}
+	refs := m.chatMentions(m.chatLines[m.chatMsgIdx].Text)
+	switch len(refs) {
+	case 0:
+		m.chatStatus = "this message points at no ticket or milestone"
+	case 1:
+		m.openChatRef(refs[0])
+	default:
+		m.chatRefs, m.chatRefIdx = refs, 0
+	}
+}
+
+// chatMentions are the tickets and milestones a message names with @: a
+// ticket by its handle, a milestone by its name or ID. A name that is neither
+// points at nothing. The text is someone else's, so only what it names that
+// exists on this board comes back, labelled from the board, cleaned.
+func (m *Model) chatMentions(text string) []chatRef {
+	var out []chatRef
+	for _, name := range inbox.Mentions(text) {
+		if i := slices.IndexFunc(m.allTickets, func(t *ticket.Ticket) bool { return strings.EqualFold(ticket.Handle(t.ID), name) }); i >= 0 {
+			t := m.allTickets[i]
+			out = append(out, chatRef{ticketID: t.ID, label: ticket.Handle(t.ID) + "  " + inbox.Clean(t.Title)})
+			continue
+		}
+		for _, ms := range m.milestones {
+			if ms.Name == name || strings.EqualFold(ms.ID, name) {
+				out = append(out, chatRef{milestoneID: ms.ID, label: "milestone " + inbox.Clean(ms.Name)})
+				break
+			}
+		}
+	}
+	return out
+}
+
+// openChatRef opens a ticket's detail, from which esc comes back to Comms, or a
+// milestone in the roadmap.
+func (m *Model) openChatRef(r chatRef) {
+	m.chatRefs = nil
+	if r.milestoneID != "" {
+		m.openLayer()
+		m.openMilestoneDetail(r.milestoneID)
+		return
+	}
+	t, err := m.store.Load(r.ticketID)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	m.showDetailWithoutAck(t)
+}
+
+// keyChatRefs drives the list m opens on a message that points at several
+// things: the arrows pick, enter opens, esc closes the list.
+func (m *Model) keyChatRefs(s string) {
+	switch s {
+	case "esc", "q":
+		m.chatRefs = nil
+	case "down":
+		m.chatRefIdx = min(m.chatRefIdx+1, len(m.chatRefs)-1)
+	case "up":
+		m.chatRefIdx = max(m.chatRefIdx-1, 0)
+	case "enter":
+		m.openChatRef(m.chatRefs[m.chatRefIdx])
 	}
 }
 
@@ -120,6 +309,10 @@ func (m *Model) keyComms(s string) {
 // both ends.
 func (m *Model) moveComms(d int) {
 	if m.commsTab == commsChat {
+		if m.chatFocus == chatConversation {
+			m.chatMsgIdx = max(0, min(m.chatMsgIdx+d, len(m.chatLines)-1))
+			return
+		}
 		if n := len(m.chatPartners); n > 0 {
 			m.chatIdx = (m.chatIdx + d + n) % n
 			m.loadChat()
@@ -158,15 +351,15 @@ func (m *Model) openCommsEntry(e inbox.Entry) {
 	m.showDetailWithoutAck(t)
 }
 
-// openChatWith switches to the Chat tab with the cursor on the person who goes
-// by name, when the reader has a conversation with them.
+// openChatWith switches to the Chat tab inside the conversation with the person
+// who goes by name, or onto the people list when the reader has none with them.
 func (m *Model) openChatWith(name string) {
-	m.commsTab = commsChat
-	m.loadChat()
+	m.showCommsTab(commsChat)
 	for i, p := range m.chatPartners {
 		if p == inbox.Slug(name) || p == inbox.Slug(boardPeople.Load().Canonical(name)) {
 			m.chatIdx = i
 			m.loadChat()
+			m.chatFocus = chatConversation
 			return
 		}
 	}
@@ -184,10 +377,10 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 }
 
 // loadChat reads the people the reader has a conversation with and the
-// conversation with the one the cursor is on. It reads the refs this clone has
-// and fetches nothing.
+// conversation with the one the cursor is on, with its newest message selected.
+// It reads the refs this clone has and fetches nothing.
 func (m *Model) loadChat() {
-	m.chatPartners, m.chatLines = nil, nil
+	m.chatPartners, m.chatLines, m.chatMsgIdx = nil, nil, 0
 	if m.refSync == nil || m.refSync.Repo == nil {
 		return
 	}
@@ -211,6 +404,7 @@ func (m *Model) loadChat() {
 		return
 	}
 	m.chatLines = lines
+	m.chatMsgIdx = max(0, len(lines)-1)
 }
 
 // renderComms is the Comms view: the two tabs, the active tab's panes and its
@@ -228,11 +422,14 @@ func (m *Model) renderComms() string {
 	b.WriteString(strings.Join(tabs, "   ") + "\n")
 	b.WriteString(styBar.Render(strings.Repeat("─", min(m.commsInner(), 40))) + "\n\n")
 	if m.commsTab == commsChat {
-		hints := wrapHints([]string{"↑ ↓ move", "N C or shift+← → tabs", "esc close"}, max(1, m.commsInner()))
+		hints := wrapHints(m.chatHints(), max(1, m.commsInner()))
 		rows := m.commsRows(2 + len(hints))
 		chat := m.renderChat(rows)
+		if m.chatRefs != nil {
+			chat = m.overChatRefs(chat, rows)
+		}
 		b.WriteString(chat + strings.Repeat("\n", max(0, rows-strings.Count(chat, "\n"))))
-		b.WriteString("\n" + styMeta.Render(truncate("answer with: jaira msg <person> <text>", m.commsInner())))
+		b.WriteString("\n" + m.chatComposer())
 		for _, l := range hints {
 			b.WriteString("\n" + styMeta.Render(l))
 		}
@@ -384,10 +581,45 @@ func chatName(slug string) string {
 	return inbox.Unslug(slug)
 }
 
+// chatHints are the Chat tab's keys where its focus is.
+func (m *Model) chatHints() []string {
+	switch {
+	case m.chatRefs != nil:
+		return []string{"↑ ↓ pick", "enter open", "esc back"}
+	case m.chatFocus == chatTyping:
+		return []string{"enter send", "esc stop writing"}
+	case m.chatFocus == chatConversation:
+		return []string{"enter write", "m open @ mention", "↑ ↓ message", "esc back"}
+	}
+	return []string{"enter open", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}
+}
+
+// chatComposer is the line under the conversation: what is being written, with
+// its end in view, and the last send's or key's word after it.
+func (m *Model) chatComposer() string {
+	w := m.commsInner()
+	if m.chatFocus != chatTyping {
+		return styMeta.Render(truncate(m.chatStatus, w))
+	}
+	status := ""
+	if m.chatStatus != "" {
+		status = "   " + m.chatStatus
+	}
+	room := max(4, w-min(lipgloss.Width(status), w/2))
+	line := "> " + inbox.Clean(m.chatInput) + "_"
+	if over := lipgloss.Width(line) - room; over > 0 {
+		r := []rune(inbox.Clean(m.chatInput))
+		line = "> …" + string(r[min(len(r), over+1):]) + "_"
+	}
+	line = truncate(line, room)
+	return stySelected.Render(line) + styMeta.Render(truncate(status, w-lipgloss.Width(line)))
+}
+
 // renderChat is the Chat tab: the people on the left, and on the right the
 // conversation with the one under the cursor, oldest first. A line the reader
 // wrote starts with "> ". In rows lines the people scroll with the cursor and
-// the conversation shows its newest lines.
+// the conversation keeps the selected message in view, the newest one until
+// the reader moves.
 func (m *Model) renderChat(rows int) string {
 	if len(m.chatPartners) == 0 {
 		return styMeta.Render("No messages yet.") + "\n"
@@ -396,20 +628,24 @@ func (m *Model) renderChat(rows int) string {
 	people := make([]string, 0, end-start)
 	for i := start; i < end; i++ {
 		name := inbox.Clean(chatName(m.chatPartners[i]))
-		if i == m.chatIdx {
-			people = append(people, stySelected.Render("▌ "+name))
-		} else {
+		switch {
+		case i != m.chatIdx:
 			people = append(people, "  "+name)
+		case m.chatFocus == chatPeople:
+			people = append(people, stySelected.Render("▌ "+name))
+		default:
+			people = append(people, styLaneTitle.Render("  "+name))
 		}
 	}
 	// The people column and its gap take their share of the box's text width. A
-	// message wraps to what is left, with continuation lines under its text.
+	// message wraps to what is left, with continuation lines under its text, and
+	// a gutter of one column that marks the selected message.
 	peopleW := 0
 	for _, p := range m.chatPartners {
 		peopleW = max(peopleW, lipgloss.Width(inbox.Clean(chatName(p)))+2)
 	}
-	convW := max(10, m.commsInner()-peopleW-3)
-	var conv []string
+	convW := max(10, m.commsInner()-peopleW-3-1)
+	var msgs [][]string
 	for _, l := range m.chatLines {
 		prefix := "> "
 		if !l.Out {
@@ -417,15 +653,58 @@ func (m *Model) renderChat(rows int) string {
 		}
 		lines := strings.Split(wrap(inbox.Clean(l.Text), max(10, convW-lipgloss.Width(prefix)), lipgloss.Width(prefix)), "\n")
 		lines[0] = prefix + lines[0]
-		conv = append(conv, lines...)
+		msgs = append(msgs, lines)
 	}
-	if len(conv) == 0 {
-		conv = []string{styMeta.Render("No messages with this person yet.")}
-	}
-	if len(conv) > rows {
-		conv = conv[len(conv)-rows:]
+	var conv []string
+	if len(msgs) == 0 {
+		conv = []string{styMeta.Render(" No messages with this person yet.")}
+	} else {
+		costs := make([]int, len(msgs))
+		for i, l := range msgs {
+			costs[i] = len(l)
+		}
+		sel := len(msgs) - 1
+		if m.chatFocus != chatPeople {
+			sel = min(m.chatMsgIdx, sel)
+		}
+		from, to := fitWindow(sel, costs, rows)
+		for i := from; i < to; i++ {
+			for _, l := range msgs[i] {
+				if i == sel && m.chatFocus != chatPeople {
+					conv = append(conv, stySelected.Render("▌")+l)
+				} else {
+					conv = append(conv, " "+l)
+				}
+			}
+		}
+		if len(conv) > rows {
+			conv = conv[len(conv)-rows:]
+		}
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(people, "\n"), "   ", strings.Join(conv, "\n")) + "\n"
+}
+
+// overChatRefs draws the list m opens over the chat: one line per ticket or
+// milestone the message points at, the chosen one marked.
+func (m *Model) overChatRefs(chat string, rows int) string {
+	w := min(m.commsInner()-4, 60)
+	lines := []string{styLaneTitle.Render("open which?")}
+	for i, r := range m.chatRefs {
+		if i == m.chatRefIdx {
+			lines = append(lines, stySelected.Render("▌ "+truncate(r.label, w-2)))
+		} else {
+			lines = append(lines, "  "+truncate(r.label, w-2))
+		}
+	}
+	box := styModal.Render(strings.Join(lines, "\n"))
+	x := max(0, (m.commsInner()-lipgloss.Width(box))/2)
+	y := max(0, (rows-lipgloss.Height(box))/2)
+	return lipgloss.NewCanvas(m.commsInner(), rows).Compose(
+		lipgloss.NewCompositor(
+			lipgloss.NewLayer(fitCanvas(chat, m.commsInner(), rows)),
+			lipgloss.NewLayer(box).X(x).Y(y).Z(1),
+		),
+	).Render() + "\n"
 }
 
 // ackTicket acks the assignments the inbox holds about one ticket. Looking at a

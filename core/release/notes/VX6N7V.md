@@ -6,7 +6,8 @@
 - Comms and `jaira inbox` show these kinds of entry: question for you, reject request, waiting for your acceptance, pull request ready, milestone done, message, given back to you, rejected, assigned to you, taken over, new milestone, new epic, new roadmap entry, review comment on your pull request, pull request merged, pull request closed, assigned to you on a pull request, review requested from you.
 - Sign in to `gh` or `glab` to see review comments, merges and closures of your pull requests: jaira asks the forge at most every 15 minutes, and without a signed-in `gh` or `glab` those kinds stay silent.
 - Sign in to `gh` or `glab` to hear when a pull request on the forge makes you its assignee or requests a review from you: the same 15-minute ask covers every open pull request, not only the ones that name your tickets.
-- Answer a chat message with `jaira msg <person> <text>`; Comms itself only reads.
+- Answer in the Comms Chat tab itself: enter on a person opens the conversation, enter again starts writing, enter sends (an empty message is not sent), and esc steps back out; it sends the way `jaira msg <person> <text>` does and needs the remote the same way.
+- Write `@<ticket handle>` or `@<milestone name>` in a message to point at it; the reader presses `m` on that message in the conversation to open it, and picks from a list when it names more than one.
 - `jaira pr --json` now carries `assignees` on every pull request: the logins assigned to it, an empty list when nobody is.
 - Comms is one fixed-size window, about nine tenths of the terminal, so it no longer changes size when you switch tabs, move through entries or have few of them; long text scrolls or is cut inside the frame.
 - A long ticket title or text in the Comms detail pane now wraps inside that pane instead of spilling into the list on the left.

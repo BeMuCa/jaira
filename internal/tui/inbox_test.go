@@ -245,7 +245,7 @@ func TestEnterOnAMessageOpensTheChatWithItsSender(t *testing.T) {
 	}
 }
 
-func TestTheChatTabIsReadOnlyAndSaysHowToAnswer(t *testing.T) {
+func TestTheChatShowsBothDirectionsOldestFirst(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	m.chatPartners = []string{inbox.Slug("alex")}
 	m.chatLines = []inbox.ChatLine{
@@ -257,9 +257,6 @@ func TestTheChatTabIsReadOnlyAndSaysHowToAnswer(t *testing.T) {
 	// has none of, and would empty what the test put there.
 	m.mode, m.commsTab = modeComms, commsChat
 	out := stripANSI(m.render())
-	if !strings.Contains(out, "answer with: jaira msg <person> <text>") {
-		t.Errorf("the chat tab has no footer on how to answer:\n%s", out)
-	}
 	i1 := strings.Index(out, "ready for review?")
 	i2 := strings.Index(out, "> yes, look at it")
 	i3 := strings.Index(out, "thanks")
@@ -749,5 +746,150 @@ func TestTheNotificationListPutsYourMoveAboveFYI(t *testing.T) {
 		if strings.Contains(l, "hello there") && strings.HasPrefix(l, dim) && dim != "" {
 			t.Errorf("a your-move row is dimmed: %q", l)
 		}
+	}
+}
+
+// typeText writes text into whatever field has the keys, one key at a time.
+func typeText(m *Model, text string) {
+	for _, r := range text {
+		press(m, string(r))
+	}
+}
+
+// The Chat tab answers: enter goes into the conversation, enter again starts
+// writing, and enter sends through inbox.Send, as jaira msg does. An empty line
+// is not sent. esc steps back out: writing, the conversation, then Comms.
+func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 120, 35)
+	repo := mailRepo(t)
+	m.refSync = &refsync.Syncer{Repo: repo}
+	if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug("grace"), inbox.Mail{At: time.Now().Add(-time.Minute).UTC(), From: "grace", Text: "hello from grace"}); err != nil {
+		t.Fatal(err)
+	}
+	press(m, "i")
+	press(m, "C")
+	if m.chatFocus != chatPeople {
+		t.Fatalf("the Chat tab starts on %v, want the people", m.chatFocus)
+	}
+	press(m, "enter")
+	if m.chatFocus != chatConversation {
+		t.Fatalf("enter on a person: focus %v, want the conversation", m.chatFocus)
+	}
+	press(m, "enter")
+	if m.chatFocus != chatTyping {
+		t.Fatalf("enter in the conversation: focus %v, want writing", m.chatFocus)
+	}
+	if cmd := press(m, "enter"); cmd != nil {
+		t.Fatalf("enter on an empty line started a send")
+	}
+	if out := stripANSI(m.render()); !strings.Contains(out, "an empty one is not sent") {
+		t.Errorf("enter on an empty line says nothing:\n%s", out)
+	}
+	typeText(m, "thanks, I look at qxmNC nowZ")
+	pressKey(m, "backspace")
+	if m.chatInput != "thanks, I look at qxmNC now" || m.mode != modeComms || m.commsTab != commsChat {
+		t.Fatalf("typed keys were taken as commands: input %q, mode %v, tab %v", m.chatInput, m.mode, m.commsTab)
+	}
+	if out := stripANSI(m.render()); !strings.Contains(out, "> thanks, I look at qxmNC now_") {
+		t.Errorf("the line being written is not shown:\n%s", out)
+	}
+	cmd := press(m, "enter")
+	if cmd == nil {
+		t.Fatalf("enter with text sent nothing")
+	}
+	m.Update(cmd())
+	got, err := inbox.Chat(repo, []string{inbox.Slug("grace")}, inbox.Slug("ada"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[1].Text != "thanks, I look at qxmNC now" || got[1].Out || got[1].From != "ada" {
+		t.Fatalf("grace's side of the conversation: %+v, want the reply from ada", got)
+	}
+	if m.chatInput != "" || len(m.chatLines) != 2 || !m.chatLines[1].Out {
+		t.Errorf("after the send: input %q, lines %+v; want an empty line and the reply shown", m.chatInput, m.chatLines)
+	}
+	press(m, "esc")
+	if m.chatFocus != chatConversation || m.mode != modeComms {
+		t.Fatalf("esc while writing: focus %v mode %v, want the conversation", m.chatFocus, m.mode)
+	}
+	press(m, "esc")
+	if m.chatFocus != chatPeople || m.mode != modeComms {
+		t.Fatalf("esc in the conversation: focus %v mode %v, want the people", m.chatFocus, m.mode)
+	}
+	press(m, "esc")
+	if m.mode != modeBoard {
+		t.Errorf("esc on the people: mode %v, want the board", m.mode)
+	}
+}
+
+// A send that fails keeps the line, says why, and the next enter tries again.
+func TestAFailedSendKeepsTheLine(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
+	m.chatPartners, m.chatInput = []string{inbox.Slug("grace")}, "hello"
+	m.chatSending = true
+	m.Update(chatSentMsg{err: fmt.Errorf("no remote\x1b[31m")})
+	if m.chatInput != "hello" || m.chatSending || !strings.Contains(m.chatStatus, "not sent: no remote") || strings.Contains(m.chatStatus, "\x1b") {
+		t.Errorf("after a failed send: input %q sending %v status %q", m.chatInput, m.chatSending, m.chatStatus)
+	}
+}
+
+// m on a message opens what it points at with @: one ticket opens at once, a
+// ticket and a milestone open a list to choose from. Names that are neither
+// point at nothing.
+func TestMOpensWhatAMessageMentions(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	if len(m.allTickets) < 2 {
+		t.Fatalf("the fixture has %d tickets, want two", len(m.allTickets))
+	}
+	a := m.allTickets[0]
+	ms, err := m.createMilestone("q4-release", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	chat := func(text string) {
+		m.openComms()
+		m.commsTab, m.chatFocus = commsChat, chatConversation
+		m.chatPartners = []string{inbox.Slug("grace")}
+		m.chatLines = []inbox.ChatLine{{Mail: inbox.Mail{At: time.Now().UTC(), From: "grace", Text: text}}}
+		m.chatMsgIdx = 0
+	}
+
+	chat("see @" + ticket.Handle(a.ID) + ". and @nothing-here")
+	press(m, "m")
+	if m.mode != modeDetail || m.detail == nil || m.detail.ID != a.ID {
+		t.Fatalf("m on one ticket mention: mode %v, want the detail of %s", m.mode, ticket.Handle(a.ID))
+	}
+
+	chat("no mention at all")
+	press(m, "m")
+	if m.mode != modeComms || !strings.Contains(stripANSI(m.render()), "points at no ticket or milestone") {
+		t.Errorf("m on a message without a mention: mode %v, no word about it", m.mode)
+	}
+
+	chat("@" + strings.ToLower(ticket.Handle(a.ID)) + " belongs to @q4-release")
+	press(m, "m")
+	if len(m.chatRefs) != 2 {
+		t.Fatalf("m on two mentions: %d to choose from, want 2", len(m.chatRefs))
+	}
+	out := stripANSI(m.render())
+	if !strings.Contains(out, "open which?") || !strings.Contains(out, "milestone q4-release") || !strings.Contains(out, ticket.Handle(a.ID)) {
+		t.Errorf("the list of mentions is not on screen:\n%s", out)
+	}
+	pressKey(m, "down")
+	press(m, "enter")
+	if m.mode != modeLayer || m.layer == nil || m.layer.stage != stageDetail || m.layer.detailID != ms.ID {
+		t.Errorf("enter on the milestone: mode %v, want the milestone's detail", m.mode)
+	}
+
+	chat("@" + ticket.Handle(a.ID) + " @q4-release")
+	press(m, "m")
+	press(m, "esc")
+	if m.chatRefs != nil || m.mode != modeComms || m.chatFocus != chatConversation {
+		t.Errorf("esc in the list: refs %v mode %v focus %v, want back in the conversation", m.chatRefs, m.mode, m.chatFocus)
 	}
 }

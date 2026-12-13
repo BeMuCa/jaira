@@ -293,7 +293,11 @@ type Model struct {
 	// and inboxMarked the ids a card shows the mark for. Both are read on
 	// every reload. commsTab, commsIdx, chatIdx, chatPartners and chatLines
 	// are the Comms view (i): its tab, the cursor in the notification list,
-	// the cursor in the partner list and the conversation it shows.
+	// the cursor in the partner list and the conversation it shows. chatFocus
+	// says where the Chat tab's keys go, chatMsgIdx is the message selected in
+	// the conversation, chatInput what is being written, chatSending that a
+	// send is on its way, chatStatus the line about the last send or key, and
+	// chatRefs with chatRefIdx the open list of what a message points at (m).
 	inboxEntries []inbox.Entry
 	inboxMarked  map[string]bool
 	commsTab     commsTab
@@ -301,6 +305,13 @@ type Model struct {
 	chatIdx      int
 	chatPartners []string
 	chatLines    []inbox.ChatLine
+	chatFocus    chatFocus
+	chatMsgIdx   int
+	chatInput    string
+	chatSending  bool
+	chatStatus   string
+	chatRefs     []chatRef
+	chatRefIdx   int
 
 	// flashMsg is a line about something that arrived on its own, shown on the
 	// board itself rather than as a screen to dismiss, and forgotten after
@@ -1195,6 +1206,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case animFrameMsg:
 		return m, m.frame()
 
+	case chatSentMsg:
+		m.chatSent(msg)
+		return m, nil
+
 	case refTickMsg:
 		return m, tea.Batch(fetchRefs(m.refSync), refTick())
 
@@ -1358,6 +1373,11 @@ func (m *Model) insertText(text string) {
 	case modeLayer:
 		if l := m.layer; l != nil && l.stage == stageForm {
 			l.form.vals[l.form.field] += foldToOneLine(text)
+		}
+
+	case modeComms:
+		if m.commsTab == commsChat && m.chatFocus == chatTyping {
+			m.chatInput += foldToOneLine(text)
 		}
 	}
 }
@@ -1548,8 +1568,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case modeComms:
-		m.keyComms(s)
-		return m, nil
+		return m, m.keyComms(k)
 
 	case modeLinks:
 		m.keyLinks(s)

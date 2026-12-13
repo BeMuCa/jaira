@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"errors"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -102,4 +103,24 @@ func readMail(r ChatRepo, to, from string) ([]Mail, error) {
 		}
 	}
 	return out, nil
+}
+
+// mention is an @ followed by a name: letters, digits and . _ -.
+var mention = regexp.MustCompile(`@([\p{L}\p{N}_.-]+)`)
+
+// Mentions are the names a message text points at with @, in the order they
+// first appear, each once, with trailing dots dropped ("@GK1QGT." is GK1QGT).
+// They are names only: whether one is a ticket or a milestone is the reader's
+// to find out, and a name that is neither points at nothing.
+func Mentions(text string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range mention.FindAllStringSubmatch(text, -1) {
+		name := strings.TrimRight(m[1], ".")
+		if name != "" && !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	return out
 }
