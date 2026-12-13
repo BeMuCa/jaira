@@ -19,7 +19,7 @@ related:
   - 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-12-09T12:54:04Z
-updated-at: 2026-12-13T21:54:39Z
+updated-at: 2026-12-13T21:54:42Z
 updated-by: Berk
 ---
 
@@ -29,7 +29,7 @@ updated-by: Berk
 
 - [ ] Die Teamlead-Rolle prueft vor dem Start und waehrend der Arbeit: geht ein Ticket ueber sein urspruengliches Ziel hinaus oder enthaelt es Arbeit, die nicht zu seiner Aufgabe gehoert, wird dieser Teil als eigenes Ticket abgeschnitten (--follows oder --parent), jedes allein mergebar
 - [ ] Der Schnitt steht als Notiz am Ursprungsticket: welche Teile, warum so geschnitten
-- [ ] Ein Ticket, das waehrend der Arbeit ueber die Grenze waechst, meldet die pre-process-Lane statt weiterzubauen
+- [ ] Waechst ein Ticket waehrend der Arbeit ueber sein Ziel hinaus, meldet die Lane das (Notiz plus Vorschlag fuer das abgeschnittene Ticket), statt weiterzubauen
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 
 ## Options
