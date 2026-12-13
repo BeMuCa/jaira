@@ -19,7 +19,8 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-09T12:54:41Z
+updated-at: 2026-12-13T21:54:37Z
+updated-by: Berk
 ---
 
 # Die aktiven Boards stehen als Reiter senkrecht am linken Rand, das offene ausgeschrieben
