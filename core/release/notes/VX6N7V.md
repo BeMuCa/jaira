@@ -1,10 +1,11 @@
-- Press `B` to open Comms: its Notification tab lists what waits for you, newest first, and its Chat tab shows your messages with teammates; `N` and `C` switch between the tabs, and `esc` closes Comms.
+- ! Press `i` (not `B`) to open Comms: its Notification tab lists what waits for you, newest first, and its Chat tab shows your messages with teammates; `N` and `C` switch between the tabs, and `esc` closes Comms.
 - Read the `✉ n` block beside the ticket count: n is how many entries wait for you unacknowledged, and the block is highlighted while n is above zero.
 - In Comms, press enter on an entry to open its ticket and clear that entry only, or press `x` to clear only the selected entry; opening Comms clears nothing.
-- ! The banner line above the lanes and the `i` list are gone: press `B` where you pressed `i`.
+- ! The banner line above the lanes and the old inbox list are gone: press `i` for Comms, which replaces both.
 - `jaira inbox` lists what the board asks of you as well: a question on your ticket, a ticket waiting for your acceptance, a finished ticket with no pull request, a finished milestone; in `--json` each ticket carries its own `kind`.
 - Comms and `jaira inbox` show these kinds of entry: question for you, reject request, waiting for your acceptance, pull request ready, milestone done, message, given back to you, rejected, assigned to you, taken over, new milestone, new epic, new roadmap entry, review comment on your pull request, pull request merged, pull request closed, assigned to you on a pull request, review requested from you.
 - Sign in to `gh` or `glab` to see review comments, merges and closures of your pull requests: jaira asks the forge at most every 15 minutes, and without a signed-in `gh` or `glab` those kinds stay silent.
 - Sign in to `gh` or `glab` to hear when a pull request on the forge makes you its assignee or requests a review from you: the same 15-minute ask covers every open pull request, not only the ones that name your tickets.
 - Answer a chat message with `jaira msg <person> <text>`; Comms itself only reads.
 - `jaira pr --json` now carries `assignees` on every pull request: the logins assigned to it, an empty list when nobody is.
+- Comms is one fixed-size window, about nine tenths of the terminal, so it no longer changes size when you switch tabs, move through entries or have few of them; long text scrolls or is cut inside the frame.

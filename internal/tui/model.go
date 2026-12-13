@@ -292,7 +292,7 @@ type Model struct {
 	// inboxEntries is what waits for this person (core/inbox), newest first,
 	// and inboxMarked the ids a card shows the ✉ mark for. Both are read on
 	// every reload. commsTab, commsIdx, chatIdx, chatPartners and chatLines
-	// are the Comms view (B): its tab, the cursor in the notification list,
+	// are the Comms view (i): its tab, the cursor in the notification list,
 	// the cursor in the partner list and the conversation it shows.
 	inboxEntries []inbox.Entry
 	inboxMarked  map[string]bool
@@ -1864,7 +1864,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		// The board's second view: the milestones as bubbles, what comes
 		// after what, and how far along each one is.
 		m.openLayer()
-	case "B":
+	case "i":
 		// Comms: notifications for you, and the chat with your team.
 		m.openComms()
 	case "/":

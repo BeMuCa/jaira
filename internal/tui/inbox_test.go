@@ -2,11 +2,14 @@ package tui
 
 import (
 	"fmt"
+
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/inbox"
@@ -57,7 +60,7 @@ func TestTheCommsBlockCountsUnseenAndTurnsAccentWhenThereIsOne(t *testing.T) {
 	}
 }
 
-func TestTheBannerAndTheIKeyAreGone(t *testing.T) {
+func TestTheBannerIsGoneAndIOpensComms(t *testing.T) {
 	m := newTestModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	recordInbox(t, m, assignedEntry(tk, "alex"))
@@ -65,11 +68,11 @@ func TestTheBannerAndTheIKeyAreGone(t *testing.T) {
 		t.Errorf("the board still draws the inbox banner:\n%s", out)
 	}
 	press(m, "i")
-	if m.mode != modeBoard {
-		t.Errorf("i moved the board to mode %v, want it to do nothing", m.mode)
+	if m.mode != modeComms {
+		t.Errorf("i moved the board to mode %v, want Comms", m.mode)
 	}
 	if out := stripANSI(m.renderHelp()); strings.Contains(out, "your inbox") {
-		t.Errorf("the help screen still lists the i key:\n%s", out)
+		t.Errorf("the help screen still lists the old inbox list:\n%s", out)
 	}
 }
 
@@ -85,11 +88,11 @@ func TestTheCardOfAWaitingTicketKeepsItsMark(t *testing.T) {
 	}
 }
 
-func TestBOpensCommsAndNAndCSwitchTabs(t *testing.T) {
+func TestIOpensCommsAndNAndCSwitchTabs(t *testing.T) {
 	m := newTestModel(t, 150, 40)
-	press(m, "B")
+	press(m, "i")
 	if m.mode != modeComms {
-		t.Fatalf("B left the mode at %v, want Comms", m.mode)
+		t.Fatalf("i left the mode at %v, want Comms", m.mode)
 	}
 	out := stripANSI(m.render())
 	if !strings.Contains(out, "(N) Notification") || !strings.Contains(out, "(C) Chat") {
@@ -109,9 +112,9 @@ func TestBOpensCommsAndNAndCSwitchTabs(t *testing.T) {
 	}
 }
 
-func TestBOnAnEmptyInboxSaysSo(t *testing.T) {
+func TestIOnAnEmptyInboxSaysSo(t *testing.T) {
 	m := newTestModel(t, 150, 40)
-	press(m, "B")
+	press(m, "i")
 	if out := stripANSI(m.render()); !strings.Contains(out, "Nothing waiting for you") {
 		t.Errorf("Comms with nothing waiting does not say so:\n%s", out)
 	}
@@ -126,7 +129,7 @@ func TestTheNotificationListIsNewestFirst(t *testing.T) {
 	newer.Key = "assigned:newer"
 	recordInbox(t, m, older, newer)
 
-	press(m, "B")
+	press(m, "i")
 	if len(m.inboxEntries) != 2 || m.inboxEntries[0].Key != "assigned:newer" {
 		t.Fatalf("list order: %+v, want the newest entry first", m.inboxEntries)
 	}
@@ -144,7 +147,7 @@ func TestTheDetailShowsEveryField(t *testing.T) {
 	e.Text = "look at\x1b[31m this\x07\nnow"
 	recordInbox(t, m, e)
 
-	press(m, "B")
+	press(m, "i")
 	out := stripANSI(m.render())
 	for _, want := range []string{
 		"assigned to you", ticket.Handle(tk.ID), "Rate limit the login endpoint",
@@ -168,7 +171,7 @@ func TestXAcksOnlyTheSelectedEntry(t *testing.T) {
 	second.Key, second.At = "assigned:second", time.Now().Add(-time.Hour)
 	recordInbox(t, m, first, second)
 
-	press(m, "B")
+	press(m, "i")
 	press(m, "j")
 	press(m, "x")
 	if len(m.inboxEntries) != 1 || m.inboxEntries[0].Key != "assigned:first" {
@@ -180,7 +183,7 @@ func TestOpeningCommsAcksNothing(t *testing.T) {
 	m := newTestModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	recordInbox(t, m, assignedEntry(tk, "alex"), inbox.Entry{Key: "msg:x", Kind: inbox.Message, From: "sam", At: time.Now().UTC(), Text: "hi"})
-	press(m, "B")
+	press(m, "i")
 	press(m, "esc")
 	if len(m.inboxEntries) != 2 {
 		t.Errorf("opening and closing Comms left %d entries, want 2", len(m.inboxEntries))
@@ -194,7 +197,7 @@ func TestEnterOpensTheTicketAndAcksOnlyThatEntry(t *testing.T) {
 	about := inbox.Entry{Key: "msg:about-it", Kind: inbox.Message, ID: tk.ID, From: "alex", At: time.Now().Add(-time.Minute).UTC(), Text: "see the branch"}
 	recordInbox(t, m, assigned, about)
 
-	press(m, "B")
+	press(m, "i")
 	press(m, "enter")
 	if m.mode != modeDetail {
 		t.Fatalf("enter on the assignment: mode %v, want the detail", m.mode)
@@ -213,7 +216,7 @@ func TestEnterOnAMessageAcksIt(t *testing.T) {
 		At:   time.Now().UTC(),
 		Text: "look at\x1b[31m this\x07\nnow",
 	})
-	press(m, "B")
+	press(m, "i")
 	if out := stripANSI(m.render()); !strings.Contains(out, "look at this now") {
 		t.Errorf("the message is not shown with its text cleaned:\n%s", out)
 	}
@@ -265,7 +268,7 @@ func TestEveryNotificationKindIsListed(t *testing.T) {
 				e.Text = "handover note from alex"
 			}
 			recordInbox(t, m, e)
-			press(m, "B")
+			press(m, "i")
 			out := stripANSI(m.render())
 			if !strings.Contains(out, inbox.Label(k)) {
 				t.Errorf("kind %s: the list does not show %q:\n%s", k, inbox.Label(k), out)
@@ -280,7 +283,7 @@ func TestEveryNotificationKindIsListed(t *testing.T) {
 func TestHelpListsTheCommsKey(t *testing.T) {
 	m := newTestModel(t, 150, 60)
 	if out := stripANSI(m.renderHelp()); !strings.Contains(out, "Comms") {
-		t.Errorf("the help screen does not list B for Comms:\n%s", out)
+		t.Errorf("the help screen does not list i for Comms:\n%s", out)
 	}
 }
 
@@ -464,5 +467,63 @@ func TestTheChatWrapsALongMessageToThePane(t *testing.T) {
 	out := stripANSI(m.render())
 	if !strings.Contains(out, "lastword") {
 		t.Errorf("the last word of a 200-character message is clipped:\n%s", out)
+	}
+}
+
+func TestBDoesNotOpenComms(t *testing.T) {
+	m := newTestModel(t, 150, 40)
+	press(m, "B")
+	if m.mode == modeComms {
+		t.Fatalf("B opened Comms; only i does")
+	}
+}
+
+func TestCommsKeepsOneSizeWhateverItHolds(t *testing.T) {
+	size := func(entries int, tab string) (int, int) {
+		m := newTestModel(t, 120, 35)
+		tk := focusBacklog(t, m, "Rate limit the login endpoint")
+		var es []inbox.Entry
+		for i := 0; i < entries; i++ {
+			e := assignedEntry(tk, "alex")
+			e.Key = fmt.Sprintf("assigned:%d", i)
+			e.Text = strings.Repeat("a long note that wraps over many lines ", 12)
+			es = append(es, e)
+		}
+		if len(es) > 0 {
+			recordInbox(t, m, es...)
+		}
+		press(m, "i")
+		if tab != "" {
+			press(m, tab)
+		}
+		out := stripANSI(m.render())
+		lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+		top, bottom, left, right := -1, -1, 0, 0
+		for i, l := range lines {
+			if top < 0 && strings.Contains(l, "(N) Notification") {
+				top = i - 1
+				at := strings.Index(l, "(N) Notification")
+				left = lipgloss.Width(l[:strings.LastIndex(l[:at], "│")])
+				right = lipgloss.Width(l[:at+strings.Index(l[at:], "│")]) + 1
+			} else if top >= 0 && bottom < 0 && strings.Contains(l, "╰") && strings.Contains(l, "╯") {
+				bottom = i
+			}
+		}
+		if top < 0 || bottom < 0 {
+			t.Fatalf("no box found:\n%s", out)
+		}
+		return right - left, bottom - top + 1
+	}
+	w0, h0 := size(0, "")
+	for _, c := range []struct {
+		n   int
+		tab string
+	}{{1, ""}, {40, ""}, {40, "C"}, {0, "C"}} {
+		if w, h := size(c.n, c.tab); w != w0 || h != h0 {
+			t.Errorf("Comms with %d entries on tab %q is %dx%d, an empty one is %dx%d", c.n, c.tab, w, h, w0, h0)
+		}
+	}
+	if w0 < 100 || h0 < 30 {
+		t.Errorf("Comms is %dx%d on 120x35, want about nine tenths", w0, h0)
 	}
 }

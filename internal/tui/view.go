@@ -1784,7 +1784,7 @@ func (m *Model) renderHelp() string {
 			{"z", "draw lanes with no tickets thin (press again to widen them)"},
 			{"c", "stop or start the band running round the cards being worked on"},
 			{"L", "the milestone roadmap (its keys are further down)"},
-			{"B", "Comms: notifications for you (N) and the chat with your team (C); enter opens an entry and acks it, x acks it, esc closes"},
+			{"i", "Comms: notifications for you (N) and the chat with your team (C); enter opens an entry and acks it, x acks it, esc closes"},
 		}},
 		{"Change things", [][2]string{
 			{"n", "create a ticket, then fill it in straight away"},
