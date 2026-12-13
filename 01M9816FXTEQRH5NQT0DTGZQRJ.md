@@ -26,14 +26,15 @@ context: |-
 definition-of-done: "docs/LANE-EVAL.md oder ein Nachfolger kann zwei Arme vergleichen, die sich nur in der Lane-Liste unterscheiden"
 tags:
   - lanes
-blocked-by: []
+blocked-by:
+  - 01M9RPDZSKFPSC9ZCMJASESS6P
 related:
   - 01M67K7JAF6R9N2VSPEW3CBCN6
   - 01M803BW9Q21K6F982HTHT600Q
   - 01M801787RYHKA0RC91M5N5T89
 commits: []
 created-at: 2026-12-07T10:36:08Z
-updated-at: 2026-12-09T12:49:47Z
+updated-at: 2026-12-13T21:55:12Z
 updated-by: Berk
 ---
 
