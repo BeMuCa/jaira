@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-13T23:30:42Z
+updated-at: 2026-12-13T23:30:43Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-08T14:43:25Z
@@ -162,3 +162,4 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-07 01:03 · Berk** — testing round 5: no bug hunt started: stop_after_fix and round>1, and the delta since a16c2dfb (50090893) touches only internal/tui display and key handling plus a release line, no locking or parser. Gate: go test ./internal/tui ./core/release -count=1 RC=0. DoD proof names checked by grep (40 found); core/inbox, core/refsync, core/pr, internal/cli proof tests were checked for existence only, not run in this round. No live TUI run; esc and wrap are covered by TestEscAfterAMessageRaisedInCommsLandsOnTheBoard and TestTheChatWrapsALongMessageToThePane.
 - **2026-12-08 14:43 · Berk** — review: done at 50090893
 - **2026-12-08 14:44 · Berk** — worker w-wqnrqn 08.12: VX6N7V in signoff (review accept at 50090893). Gates before push: go vet ./... clean, check-ticket-commits ok, gofmt clean on changed files, merges with origin/master without conflict (git merge-tree). Pushing feat/WQNRQN-inbox (WQNRQN + VX6N7V together). Ticket file's signoff state is not committed (no code commit follows); it rides with the logbook commit. For the person: review-gaps edges (derived card mark, inbox.json/pr-poll.json only grow, PR opened+merged inside one poll keeps pr_ready, release line worded as a record).
+- **2026-12-13 23:30 · Berk** — Wunsch von Berk 14.12. nach Ausprobieren von Comms (vom Teamlead weitergegeben, sinngemaess): 1) Shift+Links/Rechts wechselt zwischen N und C. 2) Bug: im Notification-Tab laeuft ein langer Ticket-Titel im Detail rechts ('ticket: GK1QGT  Die Release-Notes zeigen ... und links/rechts blaettert zwischen den Versionen') nach links in die Liste und schiebt Zeilen nach unten. 3) Enter darf eine Benachrichtigung nicht entfernen, nur x; 'ack' heisst ueberall 'del'; Enter oeffnet weiter das Ticket (gefaellt ihm), bei einer Nachricht den Chat der Person. 4) Kein j/k im Notification-Fenster, nur Pfeiltasten. 5) Zwei Bloecke 'your move' oben und 'FYI' gedimmt darunter, Nachrichten oben, plus ein ASCII-Zeichen pro Zeile fuer die Art (Ideen 1 und 2 aus comms-ideas.md). 6) Im Chat antworten: Enter betritt Gespraech, Enter tippen, Enter senden, leer nicht sendbar, Esc schrittweise zurueck; @<handle>/@<milestone> im Text, m beim Empfaenger oeffnet den Verweis, bei mehreren ein Popup. Nicht im Umfang: was b in einem aus Comms geoeffneten Ticket tut (wartet auf Berks Antwort).
