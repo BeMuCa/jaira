@@ -436,7 +436,8 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 // boxContent writes a plain box's middle line: a dot per ticket, or a count
 // where dots stop being countable, and the agents working there. Where the
 // box is too narrow for both, the count loses its dot first, then the
-// agents go; a number is never cut.
+// agents go; a number too long for the box is written in thousands ("10k";
+// below a million tickets in one lane it is never cut).
 func boxContent(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta, agentic int) {
 	inner := n.w - 2
 	dots, dst := "·", meta
@@ -461,6 +462,11 @@ func boxContent(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta
 		dots = fmt.Sprintf("●%d", s.tickets)
 		if width(dots) > inner {
 			dots = fmt.Sprint(s.tickets)
+		}
+		if len(dots) > inner {
+			// More digits than the box holds: thousands, rounded down
+			// and marked, rather than digits silently dropped.
+			dots = fmt.Sprintf("%dk", s.tickets/1000)
 		}
 	}
 	if width(dots) > inner {

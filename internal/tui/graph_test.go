@@ -414,6 +414,8 @@ func TestGraphBoxCountIsNeverCut(t *testing.T) {
 		{8, 100, 2, "100 ◆2", ""},
 		{8, 3, 2, "●●● ◆2", ""},
 		{6, 9999, 3, "9999", "◆"},
+		{6, 10000, 0, "10k", ""},
+		{6, 123456, 1, "123k", "◆"},
 	} {
 		cv := newLayerCanvas(c.w, 1)
 		boxContent(cv, graphNode{w: c.w}, 0, pipelineStep{tickets: c.tickets, agents: c.agents}, 0, 0, 0)
