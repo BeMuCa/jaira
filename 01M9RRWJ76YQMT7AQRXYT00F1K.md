@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:43:56Z
+updated-at: 2026-12-13T23:43:58Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
@@ -100,3 +100,4 @@ hunt-verdict: "fail: 1 change finding (count with more digits than the box cut s
 - **2026-12-13 23:42 · Berk** — in-progress round 3: a count longer than the box is now written in thousands (10k, 123k) instead of losing digits; TestGraphBoxCountIsNeverCut covers 10000 and 123456. core/role TestHerdrHcTabList timing failure in testing round 2 was load from the parallel hunt; alone it passes.
 - **2026-12-13 23:42 · Berk** — critique round 4 (3ff1c20e4): none - five lines in boxContent where the finding was.
 - **2026-12-13 23:43 · Berk** — bughunt: change: internal/tui/graph.go:508 - class: a ticket count cut to the box width so trailing digits vanish (the boxContent fix in 3ff1c20e4 writes thousands, its neighbour waitingText still cuts), reached from graph.go:290 and :312; example: a fan-out lane in rows at the narrowest stage (box 8, text width 6) with 100000 unheld tickets shows '●10000', 123456 shows '●12345'; not a blocker: needs 100000+ waiting tickets in one lane, but it is the same wrong-count class the last round's fix closed for plain boxes; ran: scratch test waitingText(n,6) for 99999/100000/123456 -> '●99999'/'●10000'/'●12345' (file deleted)
+- **2026-12-13 23:43 · Berk** — hunt report: 1 finding, 1 change (edge, not blocker), as a note on T00F1K | read as a diff since ebf0ea7b6: internal/tui/graph.go, internal/tui/graph_test.go plus the callers and neighbours of boxContent (layoutGraph widths, waitingText); no new files | nothing left unchecked
