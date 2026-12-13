@@ -1,7 +1,7 @@
 ---
 id: 01M9RVSS600134RRDRY9K57NAG
 title: "Die Tastenzeile unter dem Board nennt c still, z thin empty und v compact nicht mehr"
-status: todo
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-13T23:28:54Z
-updated-at: 2026-12-13T23:42:23Z
+updated-at: 2026-12-13T23:42:26Z
 updated-by: Berk
 claimed-by: fix-K57NAG
 claimed-at: 2026-12-13T23:42:17Z
