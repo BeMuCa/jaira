@@ -299,8 +299,7 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 					ft = foot
 				}
 				drawBox(cv, n.x, top+3*j, n.w, 3, g, bst, nm, sty, ft, meta)
-				text, st := agentRow(s, j, n.w-2)
-				cv.centre(n.x+1, top+3*j+1, n.w-2, text, pick(st, agentic, meta))
+				cv.centre(n.x+1, top+3*j+1, n.w-2, agentRow(s, j), pickStyle(j < len(s.held), agentic, meta))
 			}
 		case n.fan > 0:
 			lines := n.fan
@@ -315,8 +314,7 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 				y++
 			}
 			for j := range n.fan {
-				text, st := agentRow(s, j, n.w-2)
-				cv.centre(n.x+1, y+j, n.w-2, text, pick(st, agentic, meta))
+				cv.centre(n.x+1, y+j, n.w-2, agentRow(s, j), pickStyle(j < len(s.held), agentic, meta))
 			}
 		default:
 			drawBox(cv, n.x, off-1, n.w, 3, g, bst, name, sty, foot, meta)
@@ -447,16 +445,16 @@ func boxContent(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta
 }
 
 // agentRow is what the j-th agent of a fan-out shows: the ticket its worker
-// holds, or that it is free. The handle is cut rather than ellipsed: its
-// first letters are what a person matches against the board.
-func agentRow(s pipelineStep, j, w int) (string, bool) {
+// holds, or that it is free. centre cuts the handle rather than ellipsing
+// it: its first letters are what a person matches against the board.
+func agentRow(s pipelineStep, j int) string {
 	if j < len(s.held) {
-		return cut("◆ "+s.held[j], w), true
+		return "◆ " + s.held[j]
 	}
-	return cut("· free", w), false
+	return "· free"
 }
 
-func pick(b bool, yes, no int) int {
+func pickStyle(b bool, yes, no int) int {
 	if b {
 		return yes
 	}

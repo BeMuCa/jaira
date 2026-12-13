@@ -1,7 +1,7 @@
 ---
 id: 01M9RRWJ76YQMT7AQRXYT00F1K
 title: "Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter"
-status: critique
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -31,16 +31,17 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:25:53Z
+updated-at: 2026-12-13T23:26:44Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
 outcome-resolves: "DoD 1-5, 7, 8 by tests in internal/tui/graph_test.go; DoD 6 (seen by a person at 120 and 80 columns) is left for Berk on the test board. Checked: concurrency n/a (render is pure over model state), error paths n/a (no I/O added), unusual input (0 tickets, long and wide-rune names, 9 agents, missing loop target, every lane a loop, widths 30..250, heights 16..60) in TestGraphNeverOverflowsTheTerminal, permissions n/a."
-review-summary: "internal/tui/graph.go contains() duplicates slices.Contains, already used in pipeline.go loopTargets - use it; graph.go cutName() duplicates truncate() in view.go (names are cellText'd, so every rune is one cell and truncate gives the same result) - use truncate; graph.go graphRails sorts with a hand-written insertion sort - slices.SortStableFunc says the same in one call"
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "agentRow no longer cuts its own text (centre already cuts) nor returns a bool for a separate pick() - it returns the text, pickStyle chooses the colour; kept cut() beside truncate() because the canvas needs a rune-exact cut without an ellipsis for handles; left: shownTickets runs the filter three times per frame (pipelineSteps, workerLines, showingLine) - linear in tickets and cheap, not worth threading a slice through"
 ---
 
 # Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter
@@ -83,3 +84,4 @@ back-count: 1
 ## Progress
 - **2026-12-13 23:24 · Berk** — in-progress: The graph is drawn on the Milestone Roadmap's layerCanvas (layerdraw.go) and arrowLines, one rune per cell; lane names with wide runes become '?' (cellText) because the canvas cannot hold a 2-cell rune. Stage widths: {14,10,3} {10,9,2} {8,6,1 rows}; stage 1 small=9 so Backlog/Blocked stay whole at 120; Berk's 14-lane board fits stage 2 at 120 (115 cols), scrolls at 80. Rails are drawn one arrowLines each, so where two rails cross the later one shows as a plain line through the earlier (no junction) - deliberate, a junction would read as a connection. '· free' is English like the rest of the TUI, not '· frei' from the brainstorm mock. Not built (Spaeter/NICHT): ticket follow (tab), rail lighting on send-back, up/down navigation, Ideas stacked over Backlog, HITL detour, Blocked aside. esc in the graph now clears a set filter first (as on the board), and quits only when none is set.
 - **2026-12-13 23:25 · Berk** — critique: internal/tui/graph.go contains() duplicates slices.Contains, already used in pipeline.go loopTargets - use it; graph.go cutName() duplicates truncate() in view.go (names are cellText'd, so every rune is one cell and truncate gives the same result) - use truncate; graph.go graphRails sorts with a hand-written insertion sort - slices.SortStableFunc says the same in one call
+- **2026-12-13 23:26 · Berk** — critique round 2: the three duplications from round 1 are gone (b1c73022c). Left alone: graphCanvas is a method though it reads nothing of m - harmless, matches layerScene in layerdraw.go being on Model. One canvas, one row, board order as layout is the brainstorm's L38 (no general layouter).
