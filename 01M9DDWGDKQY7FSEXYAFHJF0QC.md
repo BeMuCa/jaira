@@ -19,7 +19,7 @@ related:
   - 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-12-09T12:54:04Z
-updated-at: 2026-12-13T21:54:42Z
+updated-at: 2026-12-13T21:54:44Z
 updated-by: Berk
 ---
 
@@ -42,4 +42,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-13 21:54 · Berk** — Berk 13.12.: nicht die Zahl der DoD-Punkte ist die Grenze, sondern ob ein Ticket ueber sein urspruengliches Ziel hinausgeht und Arbeit enthaelt, die nicht zu seiner Aufgabe gehoert. Wie klein geschnitten wird, kann spaeter eine Teamlead-Einstellung werden (Brainstorm Teamlead-Stile, 13.12.); das heutige Verhalten bleibt der Standard.
