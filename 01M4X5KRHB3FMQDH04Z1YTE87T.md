@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KRHB3FMQDH04Z1YTE87T
 title: "Zwei Worker treffen sich auf einem Join-Board und einigen sich, wie ihre Teile zusammenpassen"
-status: human
+status: todo
 ready: true
 creator: BeMuCa
 assignee: BeMuCa
@@ -19,12 +19,12 @@ related:
   - 01M4X5JKRN4AV3KX56SES0EG0M
 commits: []
 created-at: 2026-10-14T12:18:51Z
-updated-at: 2026-12-13T22:37:37Z
+updated-at: 2026-12-13T22:37:57Z
 updated-by: Berk
 claimed-by: teamlead-lane-graph
 claimed-at: 2026-11-23T22:45:37Z
 question: "Join/Diskussion/Uebergabe (YTE87T): welchen Schnitt bauen? Entwurf in der Notiz 'Brainstorm 2'. A) alles in Reihenfolge: Uebergabe (YA7KW7, laeuft schon) -> Lane-Art Uebergabe DEGZ5T -> Join VBYDNG -> Diskussion mit agree NB5M9V -> boards map 8469F5 -> Board Map TUI 3N0AP8 -> Kind-Tickets GCCHN4. Kosten: 5 Lane-Schluessel, 2 Kommandos, 6 Tickets. B) nur Uebergabe + Join + Board Map (ohne Diskussion, ohne Kind-Tickets): 3 Schluessel, 4 Tickets; Diskussion bleibt Handarbeit ueber Uebergaben. C) nur YA7KW7, Rest liegen lassen, bis zwei Boards im echten Betrieb laufen. Dazu drei Einzelfragen: 1) Join-ID = Handle des wartenden Tickets, keine eigene ID - ok? 2) Uebergabe traegt vorerst Text oder ein Ticket, keine Datei (Dateien erst mit FCMP17) - ok? 3) Parallele Lanes: status bleibt eine Lane, parallel = Kind-Tickets + Join, fuer dein optimize-Beispiel sofort agents: 3 plus Skill im selben Prompt - ok? Empfehlung: A, und 1-3 ja."
-round: 2
+round: 3
 back-from: human
 back-by: person
 back-count: 1
