@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:57:33Z
+updated-at: 2026-12-13T23:57:36Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
@@ -41,14 +41,7 @@ round: 6
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: |-
-  note: edge: fix-now: DoD 8 lists '0 lanes', but TestGraphNeverOverflowsTheTerminal (internal/tui/graph_test.go:362) has no zero-lane variant and no other test covers it. Add "no lanes": func(t *testing.T, m *Model) { m.lanes.Lanes = nil } to its table. The behaviour is already right: a scratch test at 30/80/250 x 16/24/60, pressing left/right/t/+/-/enter, passed; that file is deleted
-  note: edge: renderPipeline (internal/tui/pipeline.go) cuts the info block from the bottom on a short terminal. At 80x24 the Workers list shows 2 of 4 workers and nothing says more exist (capture 80x24-1-critique-focused.txt). A closing "+n more" line when lines are cut would fix it
-  note: edge: when the graph scrolls, a loop rail whose target is outside the window just runs off the edge (capture 80x24-2-scrolled-right.txt: "────┴───") with no arrow there. The brief (graph.md L19) says it ends at the edge with an arrow. The rail label still names the target
-  note: edge: the body is centred on the whole graph height, so when + adds a fan-out block the main row moves down a line or two. The brief (graph.md L15) proposed holding the main row in place and growing the fan-out up and down around it
-  note: limit: where two rails cross, the later one draws a plain line through without a junction. This is deliberate (in-progress note 13.12. 23:32): a junction would read as a connection
-  note: limit: '· free' is English like the rest of the TUI, not '· frei' from the brainstorm mock. This is deliberate (in-progress note 13.12. 23:24)
-  note: limit: DoD 6 (seen by a person at 120 and 80 columns) is left open for the person, correctly unticked
+review-gaps: "none: round 5 adds railCell (two callers) and one branch in renderPipeline; nothing orphaned"
 test-verdict: "pass: at 583d95ce5 go build ./... ok, go vet ./internal/tui ok, go test -race -p 1 -count=1: internal/tui ok 110.622s, core/role ok 40.125s, core/shipped ok 1.877s; DoD 1-5,7,8 verified by their tests in the tree; DoD 6 (seen by a person) left open for Berk; function: demo binary on a copy of a 14-lane board in tmux at 120x35 and 80x24 - boxes, rail, critique 3 blocks with two worker handles, M+u narrowed to 3 of 29 with +2 hidden workers, esc gave all back, / typed over the graph, scroll ◀n/n▶ at 80; failure path: a message over / returns to the graph (test); the change writes no files beyond the lane-file writes t/+/- already had"
 hunt-verdict: "pass: round 4 hunt at 583d95ce5 found nothing; rounds 1-3 findings fixed in ebf0ea7b6, 3ff1c20e4, 583d95ce5"
 review-verdict: "accept: DoD 1-5, 7 and 8 hold in the code and tests (the TestGraph* tests in internal/tui/graph_test.go; the whole tui package passes with -race). The filter path uses the board's own matches(), and the pickers, / and notify return to the graph. No crash, data loss or wrong count found. One fix-now: the zero-lane row that DoD 8 names is missing from the table test."
