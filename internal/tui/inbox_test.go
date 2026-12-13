@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 
 	"os/exec"
 	"path/filepath"
@@ -191,7 +192,7 @@ func TestOpeningCommsAcksNothing(t *testing.T) {
 	}
 }
 
-func TestEnterOpensTheTicketAndAcksOnlyThatEntry(t *testing.T) {
+func TestEnterOpensTheTicketAndRemovesNothing(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	assigned := assignedEntry(tk, "alex")
@@ -199,31 +200,48 @@ func TestEnterOpensTheTicketAndAcksOnlyThatEntry(t *testing.T) {
 	recordInbox(t, m, assigned, about)
 
 	press(m, "i")
+	m.commsIdx = slices.IndexFunc(m.inboxEntries, func(e inbox.Entry) bool { return e.Kind == inbox.Assigned })
 	press(m, "enter")
 	if m.mode != modeDetail {
 		t.Fatalf("enter on the assignment: mode %v, want the detail", m.mode)
 	}
-	if len(m.inboxEntries) != 1 || m.inboxEntries[0].Kind != inbox.Message {
-		t.Errorf("entries after enter: %+v, want only the message about the ticket", m.inboxEntries)
+	if len(m.inboxEntries) != 2 {
+		t.Errorf("entries after enter: %+v, want both still there", m.inboxEntries)
+	}
+	if out := stripANSI(m.renderComms()); !strings.Contains(out, "x del") || strings.Contains(out, "ack") {
+		t.Errorf("the hints do not say x del, or still say ack:\n%s", out)
 	}
 }
 
-func TestEnterOnAMessageAcksIt(t *testing.T) {
+// Enter on a message opens the chat with its sender and removes nothing. The
+// message's text is shown cleaned in the list.
+func TestEnterOnAMessageOpensTheChatWithItsSender(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	recordInbox(t, m, inbox.Entry{
 		Key:  "msg:test",
 		Kind: inbox.Message,
-		From: "alex",
+		From: "grace",
 		At:   time.Now().UTC(),
 		Text: "look at\x1b[31m this\x07\nnow",
 	})
+	// The refs are set after the reload: this model has no outbox for one.
+	repo := mailRepo(t)
+	m.refSync = &refsync.Syncer{Repo: repo}
+	for _, who := range []string{"bob", "grace"} {
+		if err := inbox.Send(repo, inbox.Slug(m.me), inbox.Slug(who), inbox.Mail{At: time.Now().UTC(), From: who, Text: "hi from " + who}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	press(m, "i")
 	if out := stripANSI(m.render()); !strings.Contains(out, "look at this now") {
 		t.Errorf("the message is not shown with its text cleaned:\n%s", out)
 	}
 	press(m, "enter")
-	if len(m.inboxEntries) != 0 {
-		t.Errorf("enter on a message left %d entries waiting", len(m.inboxEntries))
+	if len(m.inboxEntries) != 1 {
+		t.Errorf("enter on a message left %d entries waiting, want 1", len(m.inboxEntries))
+	}
+	if m.commsTab != commsChat || len(m.chatPartners) != 2 || m.chatPartners[m.chatIdx] != inbox.Slug("grace") {
+		t.Errorf("enter on grace's message: tab %v, partner %d of %q, want the chat with grace", m.commsTab, m.chatIdx, m.chatPartners)
 	}
 }
 

@@ -67,7 +67,7 @@ func (m *Model) commsBlockAt(sep string) string {
 }
 
 // openComms opens Comms over the board on the Notification tab. Opening it acks
-// nothing: an entry is acked only by enter or x on it.
+// nothing: an entry is acked only by x on it.
 func (m *Model) openComms() {
 	m.returnTo = m.mode
 	m.mode = modeComms
@@ -77,7 +77,7 @@ func (m *Model) openComms() {
 
 // keyComms drives Comms. N and C switch tabs, and shift with the left or right
 // arrow switches to the other one; the up and down arrows move the cursor in the
-// tab, enter opens the entry under the cursor and acks it, x acks it, and esc
+// tab, enter opens the entry under the cursor, x deletes it (acks it), and esc
 // closes. j and k do nothing here: the arrows are the one way to move.
 func (m *Model) keyComms(s string) {
 	switch s {
@@ -133,11 +133,15 @@ func (m *Model) selectedEntry() (inbox.Entry, bool) {
 	return m.inboxEntries[m.commsIdx], true
 }
 
-// openCommsEntry is enter on an entry. It acks that entry and nothing else; when
-// the entry is about a ticket, the ticket's detail opens without acking the
-// ticket's other entries.
+// openCommsEntry is enter on an entry. It removes nothing: only x does. A
+// message opens the chat with the person who wrote it; an entry about a ticket
+// opens the ticket's detail, without acking the ticket's entries.
 func (m *Model) openCommsEntry(e inbox.Entry) {
-	if !m.ackEntry(e) || e.ID == "" {
+	if e.Kind == inbox.Message {
+		m.openChatWith(e.From)
+		return
+	}
+	if e.ID == "" {
 		return
 	}
 	t, err := m.store.Load(e.ID)
@@ -146,6 +150,20 @@ func (m *Model) openCommsEntry(e inbox.Entry) {
 		return
 	}
 	m.showDetailWithoutAck(t)
+}
+
+// openChatWith switches to the Chat tab with the cursor on the person who goes
+// by name, when the reader has a conversation with them.
+func (m *Model) openChatWith(name string) {
+	m.commsTab = commsChat
+	m.loadChat()
+	for i, p := range m.chatPartners {
+		if p == inbox.Slug(name) || p == inbox.Slug(boardPeople.Load().Canonical(name)) {
+			m.chatIdx = i
+			m.loadChat()
+			return
+		}
+	}
 }
 
 // ackEntry acks one entry by its key, and only that one. A derived entry comes
@@ -214,7 +232,7 @@ func (m *Model) renderComms() string {
 		}
 		return b.String()
 	}
-	hints := wrapHints([]string{"enter open and ack", "x ack", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}, max(1, m.commsInner()))
+	hints := wrapHints([]string{"enter open", "x del", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}, max(1, m.commsInner()))
 	b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
 	for _, l := range hints {
 		b.WriteString("\n" + styMeta.Render(l))
