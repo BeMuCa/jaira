@@ -348,8 +348,14 @@ func (m *Model) renderPipeline() string {
 		info = append([]string{styMeta.Render(truncate(outside, m.width))}, info...)
 	}
 	info = append([]string{""}, info...)
-	if len(graph)+len(info) > room {
-		info = info[:max(0, room-len(graph))]
+	if keep := room - len(graph); len(info) > keep {
+		// The last line that still fits says how much is cut, so a short
+		// terminal does not pass a shortened list off as the whole one.
+		if keep > 1 {
+			info = append(info[:keep-1], styMeta.Render(truncate(fmt.Sprintf("… %d more lines in a taller window", len(info)-keep+1), m.width)))
+		} else {
+			info = info[:max(0, keep)]
+		}
 	}
 	if len(graph) > room {
 		graph = graph[:room]

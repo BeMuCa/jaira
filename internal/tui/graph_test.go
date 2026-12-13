@@ -262,6 +262,13 @@ func TestGraphShrinksThenScrolls(t *testing.T) {
 	if len(lines) > 24 {
 		t.Errorf("80x24 renders %d lines", len(lines))
 	}
+	// A rail to Backlog, which is left of the window, ends in an arrow at
+	// the edge.
+	pipelineLane(t, m, "human").RejectsTo = []string{"backlog"}
+	lines = graphLinesOf(m)
+	if l := lineWith(lines, "─┘"); !strings.HasPrefix(strings.TrimLeft(l, " "), "◀") {
+		t.Errorf("the rail leaving the window has no arrow at the edge: %q", l)
+	}
 	for _, want := range []string{"↺ Review → Implementing", "t tier", "q/esc quit", "Blocked · 0 ticket(s)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("80x24 lacks %q:\n%s", want, out)
@@ -362,6 +369,7 @@ func TestGraphNeverOverflowsTheTerminal(t *testing.T) {
 	variants := map[string]func(t *testing.T, m *Model){
 		"plain":      func(t *testing.T, m *Model) {},
 		"no tickets": func(t *testing.T, m *Model) { m.tickets = nil },
+		"no lanes":   func(t *testing.T, m *Model) { m.lanes.Lanes = nil },
 		"long name": func(t *testing.T, m *Model) {
 			pipelineLane(t, m, "review").Name = "A very long review lane name indeed"
 		},
@@ -423,6 +431,18 @@ func TestGraphBoxCountIsNeverCut(t *testing.T) {
 		if !strings.Contains(got, c.want) || (c.not != "" && strings.Contains(got, c.not)) {
 			t.Errorf("%d tickets, %d agents in %d: %q, want %q", c.tickets, c.agents, c.w, got, c.want)
 		}
+	}
+}
+
+// A terminal too short for everything under the graph says how much it cut.
+func TestGraphSaysWhatAShortWindowCuts(t *testing.T) {
+	m := pipelineModel(t, 120, 16)
+	for _, tk := range m.tickets {
+		liveWorker(m, tk, "jAIra-"+ticket.Handle(tk.ID))
+	}
+	out := strings.Join(graphLinesOf(m), "\n")
+	if !strings.Contains(out, "more lines in a taller window") {
+		t.Errorf("the cut worker list is not marked:\n%s", out)
 	}
 }
 

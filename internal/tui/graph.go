@@ -583,6 +583,11 @@ func cellText(s string) string {
 	return string(r)
 }
 
+// railCell reports whether the canvas cell carries a line that runs across.
+func railCell(cv *layerCanvas, x, y int) bool {
+	return strings.ContainsRune("─┴┬┼└┘┌┐", cv.runes[y*cv.w+x])
+}
+
 // graphWindow is the run of lanes around focus that fits in w columns,
 // grown one lane at a time on either side, so the focused lane stays near
 // the middle while scrolling.
@@ -650,6 +655,15 @@ func (m *Model) graphLines(steps []pipelineStep, room int) ([]string, string) {
 	pad := strings.Repeat(" ", (view-vw)/2)
 	for y := range cv.h {
 		left, right := strings.Repeat(" ", margin), ""
+		if y != off {
+			// A rail that runs on past an edge says so with an arrow there.
+			if x0 > 0 && railCell(cv, x0-1, y) {
+				left = styBar.Render("  ◀")
+			}
+			if x0+vw < cv.w && railCell(cv, x0+vw, y) {
+				right = styBar.Render("▶")
+			}
+		}
 		if y == off {
 			if lo > 0 {
 				left = styBar.Render(fmt.Sprintf("◀%-2d", lo))
