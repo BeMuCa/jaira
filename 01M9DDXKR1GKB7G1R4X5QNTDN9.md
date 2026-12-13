@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T23:05:15Z
+updated-at: 2026-12-13T23:05:17Z
 updated-by: Berk
 ---
 
@@ -38,7 +38,8 @@ updated-by: Berk
 - [x] Passen nicht alle aktiven Boards in die Hoehe, zeigt ein Pfeil oben bzw. unten, dass es weitere gibt
   proof: boardtabs.go window loop keeps the open board in view, ▲ row 0 / ▼ last row; TestBoardTabsBar/more_than_fit_* ; /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x24-shiftdown6.txt
 - [ ] seen by a person: die Leiste links auf dem Demo-Board bei 120x35 und 80x24 (Pfeile, Hervorhebung, Kuerzung)
-- [ ] Eingabeklassen getestet: 1 aktives Board (keine Leiste), 2-3 Boards (alle passen, keine Pfeile), mehr Boards als Hoehe (Pfeile oben/unten, offenes Board immer sichtbar), offenes Board nicht aktiv (trotzdem gezeigt), sehr niedrige Hoehe, Namen laenger als die Hoechstzahl
+- [x] Eingabeklassen getestet: 1 aktives Board (keine Leiste), 2-3 Boards (alle passen, keine Pfeile), mehr Boards als Hoehe (Pfeile oben/unten, offenes Board immer sichtbar), offenes Board nicht aktiv (trotzdem gezeigt), sehr niedrige Hoehe, Namen laenger als die Hoechstzahl
+  proof: TestBoardTabsBar (8 cases: one board, one active of two, two fit, long names, overflow top, overflow open below, open inactive, tall terminal), TestBoardTabsBlockSize (heights 1-30 x every open board)
 
 ## Options
 
