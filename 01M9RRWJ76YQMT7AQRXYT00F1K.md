@@ -31,12 +31,12 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:25:53Z
+updated-at: 2026-12-13T23:26:03Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
 outcome-resolves: "DoD 1-5, 7, 8 by tests in internal/tui/graph_test.go; DoD 6 (seen by a person at 120 and 80 columns) is left for Berk on the test board. Checked: concurrency n/a (render is pure over model state), error paths n/a (no I/O added), unusual input (0 tickets, long and wide-rune names, 9 agents, missing loop target, every lane a loop, widths 30..250, heights 16..60) in TestGraphNeverOverflowsTheTerminal, permissions n/a."
-review-summary: "internal/tui/graph.go contains() duplicates slices.Contains, already used in pipeline.go loopTargets - use it; graph.go cutName() duplicates truncate() in view.go (names are cellText'd, so every rune is one cell and truncate gives the same result) - use truncate; graph.go graphRails sorts with a hand-written insertion sort - slices.SortStableFunc says the same in one call"
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
