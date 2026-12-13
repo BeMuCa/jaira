@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-13T23:28:54Z
-updated-at: 2026-12-13T23:42:33Z
+updated-at: 2026-12-13T23:42:35Z
 updated-by: Berk
 claimed-by: fix-K57NAG
 claimed-at: 2026-12-13T23:42:17Z
@@ -32,7 +32,8 @@ claimed-at: 2026-12-13T23:42:17Z
   proof: internal/tui/lanewindow_test.go TestHintBarOmitsCompactThinAndStill
 - [x] c, z und v tun dasselbe wie vorher und stehen weiter in der Hilfe (?); Test
   proof: TestHintBarOmitsCompactThinAndStill (help text still names z, c, v; keys untouched in view.go)
-- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/K57NAG.md
 
 ## Options
 
