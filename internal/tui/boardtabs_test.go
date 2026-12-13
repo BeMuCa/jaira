@@ -58,6 +58,8 @@ func TestBoardTabsBar(t *testing.T) {
 			want: []string{"rel⋮", "res⋮", "sec⋮"}, up: true, down: true},
 		{name: "open board not active is still listed", boards: []string{"docs", "video"}, inactive: []string{"docs"}, open: "docs", w: 80, h: 24,
 			want: []string{"def⋮", "docs", "vid⋮"}},
+		{name: "short terminal: one letter each, never a bare ⋮", boards: []string{"backend", "docs"}, w: 80, h: 17,
+			want: []string{"d", "b", "d"}},
 		{name: "tall terminal: names up to the cap", boards: []string{"documentation", "ui"}, w: 150, h: 60,
 			want: []string{"default", "documen⋮", "ui"}},
 	}

@@ -44,10 +44,11 @@ func boardTabLetters(height int) int {
 
 // renderBoardTabs draws the bar height rows tall, boardTabsWidth cells wide,
 // or "" with fewer than two boards to list. Each name runs down one letter
-// per row, cut to boardTabLetters with ⋮ standing for the rest; the open
-// board is marked with ▌ beside its letters, not by colour alone. When the
-// names do not all fit, the window keeps the open board in view and ▲ / ▼
-// say more boards lie above / below.
+// per row, cut to boardTabLetters with ⋮ standing for the rest (a name cut
+// to one letter keeps that letter); the open board is marked with ▌ beside
+// its letters, not by colour alone. When the names do not all fit, the
+// window keeps the open board in view and ▲ / ▼ say more boards lie above /
+// below.
 func renderBoardTabs(names []string, open string, height int) string {
 	if len(names) < 2 || height < 1 {
 		return ""
@@ -100,7 +101,7 @@ func renderBoardTabs(names []string, open string, height int) string {
 		}
 		for k := 0; k < size[i]; k++ {
 			ch := string(label[k])
-			if k == size[i]-1 && len(label) > size[i] {
+			if k == size[i]-1 && size[i] > 1 && len(label) > size[i] {
 				ch = "⋮"
 			}
 			rows = append(rows, mark+sty.Render(ch)+" ")
