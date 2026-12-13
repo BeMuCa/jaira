@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:51:13Z
+updated-at: 2026-12-13T23:51:16Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
@@ -43,7 +43,7 @@ back-by: lane
 back-count: 3
 review-gaps: "none: countText replaced the inline fallback in boxContent, nothing orphaned"
 test-verdict: "pass: at 583d95ce5 go build ./... ok, go vet ./internal/tui ok, go test -race -p 1 -count=1: internal/tui ok 110.622s, core/role ok 40.125s, core/shipped ok 1.877s; DoD 1-5,7,8 verified by their tests in the tree; DoD 6 (seen by a person) left open for Berk; function: demo binary on a copy of a 14-lane board in tmux at 120x35 and 80x24 - boxes, rail, critique 3 blocks with two worker handles, M+u narrowed to 3 of 29 with +2 hidden workers, esc gave all back, / typed over the graph, scroll ◀n/n▶ at 80; failure path: a message over / returns to the graph (test); the change writes no files beyond the lane-file writes t/+/- already had"
-hunt-verdict: "fail: 1 change finding (waitingText still cuts a count to the box)"
+hunt-verdict: "pass: round 4 hunt at 583d95ce5 found nothing; rounds 1-3 findings fixed in ebf0ea7b6, 3ff1c20e4, 583d95ce5"
 ---
 
 # Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter
