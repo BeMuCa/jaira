@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T23:05:12Z
+updated-at: 2026-12-13T23:05:15Z
 updated-by: Berk
 ---
 
@@ -35,7 +35,8 @@ updated-by: Berk
   proof: /home/berk/jaira-reports/2026-12-13/qntdn9/before-80x24.txt vs /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x24.txt (and 120x35, shiftdown): 3 lanes still visible at 80x24, each one column narrower; TestBoardTabsBar checks no row wider than 80
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/QNTDN9.md
-- [ ] Passen nicht alle aktiven Boards in die Hoehe, zeigt ein Pfeil oben bzw. unten, dass es weitere gibt
+- [x] Passen nicht alle aktiven Boards in die Hoehe, zeigt ein Pfeil oben bzw. unten, dass es weitere gibt
+  proof: boardtabs.go window loop keeps the open board in view, ▲ row 0 / ▼ last row; TestBoardTabsBar/more_than_fit_* ; /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x24-shiftdown6.txt
 - [ ] seen by a person: die Leiste links auf dem Demo-Board bei 120x35 und 80x24 (Pfeile, Hervorhebung, Kuerzung)
 - [ ] Eingabeklassen getestet: 1 aktives Board (keine Leiste), 2-3 Boards (alle passen, keine Pfeile), mehr Boards als Hoehe (Pfeile oben/unten, offenes Board immer sichtbar), offenes Board nicht aktiv (trotzdem gezeigt), sehr niedrige Hoehe, Namen laenger als die Hoechstzahl
 
