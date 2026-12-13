@@ -1,0 +1,59 @@
+---
+id: 01M9RRWJ76YQMT7AQRXYT00F1K
+title: "Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Die Graph-Ansicht (v/G) zeigt die Lanes als Knoten mit Pfeilen, mittig, mit sichtbaren Loops und Agenten-Fan-out, passt sich der Fensterbreite an und zeigt nur die per M/u// gewaehlten Tickets."
+context: |-
+  Was heute fehlt: Der Graph aus WFHPZT (v und G oeffnen ihn) ist eine Zeile mit Text, kein Knoten-und-Pfeil-Bild.
+  Ausloeser: Berks Skizze vom 09.12.2026 und ein Brainstorm dazu (Fable). Berk am 13.12.2026: 'Vorschlag ist gut, setzen wir um'.
+  Dieser Ticket ist der erste Schnitt aus dem Brainstorm:
+  - F1 Zeichenflaeche: Lanes als Kaesten, Pfeile dazwischen; F8 Lane-Name oben im Rahmen, Tier unten im Rahmen; F2 mittig im Fenster.
+  - F3 Loop-Schiene: Rueckkante (critique/optimize/testing -> in-progress) als Bogen unter der Zeile, mit Grenze (x3).
+  - F4 Fan-out: Lane mit agents >= 2 wird zu so vielen Bloecken uebereinander, jeder mit seinem Ticket oder '· frei'. Ab 4 Agenten oder zu wenig Hoehe: Zeilen in einem Kasten statt Bloecke.
+  - F5 Schrumpfstufen bis zu einer Mindestbreite, danach F6 Scrollen links/rechts. 80x24 muss benutzbar sein.
+  - F7 Filter: M (Milestone), u (User), / wirken auch im Graph. Heute zaehlt pipelineSteps aus m.tickets ungefiltert (internal/tui/pipeline.go); das Board filtert ueber m.filter (model.go).
+  Entschieden (Empfehlungen des Brainstorms, von Berk angenommen):
+  - Worker, deren Ticket ausgefiltert ist, zaehlen nicht mit; die Worker-Zeile nennt sie als '+n'.
+  - Kurznamen: Lane-Namen abschneiden, kein neues Feld in der Lane-Datei.
+  - human-Lane bleibt in der Zeile (Umweg darueber ist ein spaeterer Schnitt), blocked ebenso.
+  - Leere Lanes blass. t bleibt im Graph 'Tier'.
+  Spaeter, nicht hier: Ticket verfolgen (tab), Schiene leuchtet bei Rueckgabe, Navigation hoch/runter, Ideas ueber Backlog stapeln.
+  Nicht bauen: allgemeiner Graph-Layouter, wandernde Punkte, Kanten im Graph bearbeiten, Zoom-Tasten, Maus, jedes Ticket als eigener Punkt (ab 7 bleibt es eine Zahl).
+  Basis: Branch feat/wfhpzt (WFHPZT, noch nicht auf master).
+definition-of-done: "Lanes erscheinen als Kaesten mit Pfeilen, Name oben und Tier unten im Rahmen, mittig im Fenster; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01M857RDEP36JX7Y3S52WFHPZT
+commits: []
+created-at: 2026-12-13T22:37:59Z
+updated-at: 2026-12-13T22:37:59Z
+---
+
+# Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter
+
+## Definition of Done
+
+- [ ] Lanes erscheinen als Kaesten mit Pfeilen, Name oben und Tier unten im Rahmen, mittig im Fenster; Test
+- [ ] Jede Loop-Rueckkante ist als Schiene mit ihrer Grenze sichtbar; Test
+- [ ] Eine Lane mit agents >= 2 zeigt je Agent einen Block mit seinem Ticket oder '· frei', ab 4 Agenten oder zu wenig Hoehe Zeilen in einem Kasten; Test
+- [ ] Bei schmalem Fenster schrumpft der Graph stufenweise und scrollt danach links/rechts; 80x24 bleibt benutzbar; Test
+- [ ] M, u und / waehlen auch im Graph die gezeigten Tickets; Worker ausgefilterter Tickets erscheinen als '+n'; Test
+- [ ] seen by a person: Graph bei 120 und bei 80 Spalten auf einem Testboard
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
