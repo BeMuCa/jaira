@@ -19,7 +19,8 @@ related:
   - 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-12-09T12:54:04Z
-updated-at: 2026-12-09T12:54:04Z
+updated-at: 2026-12-13T21:54:35Z
+updated-by: Berk
 ---
 
 # Der Teamlead schneidet ein zu grosses Ticket in kleinere, verlinkte Tickets, bevor es gebaut wird
