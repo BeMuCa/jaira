@@ -426,6 +426,15 @@ func TestGraphBoxCountIsNeverCut(t *testing.T) {
 	}
 }
 
+// The count of tickets waiting above a fan-out keeps its digits the same way.
+func TestGraphWaitingCountIsNeverCut(t *testing.T) {
+	for n, want := range map[int]string{2: "●●", 99999: "●99999", 100000: "100000", 1234567: "1234k"} {
+		if got := waitingText(n, 6); got != want {
+			t.Errorf("waitingText(%d, 6) = %q, want %q", n, got, want)
+		}
+	}
+}
+
 // A lane that sends work back and receives it keeps both: its own rail drops
 // beside the ▲ of the rail coming in, and no rail covers another's head.
 func TestGraphRailsOfALaneThatSendsAndReceives(t *testing.T) {

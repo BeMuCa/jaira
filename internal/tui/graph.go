@@ -436,8 +436,7 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 // boxContent writes a plain box's middle line: a dot per ticket, or a count
 // where dots stop being countable, and the agents working there. Where the
 // box is too narrow for both, the count loses its dot first, then the
-// agents go; a number too long for the box is written in thousands ("10k";
-// below a million tickets in one lane it is never cut).
+// agents go; countText writes the number.
 func boxContent(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta, agentic int) {
 	inner := n.w - 2
 	dots, dst := "·", meta
@@ -459,18 +458,12 @@ func boxContent(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta
 		return w
 	}
 	if width(dots) > inner && s.tickets > 0 {
-		dots = fmt.Sprintf("●%d", s.tickets)
-		if width(dots) > inner {
-			dots = fmt.Sprint(s.tickets)
+		// The agents give way before a digit of the count does.
+		room := inner - (width(dots) - len([]rune(dots)))
+		if len(fmt.Sprint(s.tickets)) > room {
+			tail, room = "", inner
 		}
-		if len(dots) > inner {
-			// More digits than the box holds: thousands, rounded down
-			// and marked, rather than digits silently dropped.
-			dots = fmt.Sprintf("%dk", s.tickets/1000)
-		}
-	}
-	if width(dots) > inner {
-		tail = ""
+		dots = countText(s.tickets, room)
 	}
 	x := n.x + 1 + max(0, (inner-width(dots))/2)
 	cv.text(x, off, cut(dots, inner), dst)
@@ -505,7 +498,22 @@ func waitingText(n, w int) string {
 	if t := dots + " waiting"; len([]rune(t)) <= w {
 		return t
 	}
-	return cut(dots, w)
+	if len([]rune(dots)) <= w {
+		return dots
+	}
+	return countText(n, w)
+}
+
+// countText writes a ticket count in w cells: "●12", then "12" without the
+// dot, then thousands ("10k") rather than dropping digits. It is cut only
+// where not even that fits, from a million tickets in one lane.
+func countText(n, w int) string {
+	for _, t := range []string{fmt.Sprintf("●%d", n), fmt.Sprint(n), fmt.Sprintf("%dk", n/1000)} {
+		if len([]rune(t)) <= w {
+			return t
+		}
+	}
+	return cut(fmt.Sprintf("%dk", n/1000), w)
 }
 
 // tierFoot is what the bottom of a lane's box says: who runs it, with the

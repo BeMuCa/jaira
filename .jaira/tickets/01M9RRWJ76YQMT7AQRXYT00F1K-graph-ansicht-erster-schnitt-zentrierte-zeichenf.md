@@ -31,19 +31,19 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:42:39Z
+updated-at: 2026-12-13T23:47:45Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
 outcome-resolves: "DoD 1-5, 7, 8 by tests in internal/tui/graph_test.go; DoD 6 (seen by a person at 120 and 80 columns) is left for Berk on the test board. Checked: concurrency n/a (render is pure over model state), error paths n/a (no I/O added), unusual input (0 tickets, long and wide-rune names, 9 agents, missing loop target, every lane a loop, widths 30..250, heights 16..60) in TestGraphNeverOverflowsTheTerminal, permissions n/a."
 review-summary: "none"
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: "none: the round-2 fix adds a drop() closure and a heads slice, both used; nothing orphaned (pick/rows gone with their callers)"
-test-verdict: "fail: gates green after one rerun (core/role TestHerdrHcTabListSaysWhichTerminalDidNotAnswer timed out at 5.05s of a 2s budget under load from the parallel hunt; alone: ok 47.070s; the change touches nothing in core/role); DoD 1-5,7,8 verified; DoD 6 left for the person; bughunt change finding: a count of 10000+ loses digits in a 6-wide box"
-hunt-verdict: "fail: 1 change finding (count with more digits than the box cut silently, graph.go boxContent)"
+back-count: 3
+review-gaps: "none: round 3 adds one branch in boxContent, nothing orphaned"
+test-verdict: "fail: gates green (go build ./..., go vet ./internal/tui, go test -race -p 1 ./internal/tui ok 95.229s, ./core/shipped ok, ./core/role ok 47.070s at 3ff1c20e4's tree minus graph.go-only change); DoD 1-5,7,8 verified; DoD 6 for the person; hunt found the sibling of the count fix in waitingText"
+hunt-verdict: "fail: 1 change finding (waitingText still cuts a count to the box)"
 ---
 
 # Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter
@@ -98,3 +98,8 @@ hunt-verdict: "fail: 1 change finding (count with more digits than the box cut s
 - **2026-12-13 23:41 · Berk** — hunt report: 1 finding, 1 change (an edge, not a blocker), noted on T00F1K | read as a diff since 461eeaec7: internal/tui/graph.go (rail drop column, boxContent, blocks at the narrowest stage), internal/tui/model.go (notify in filter mode), internal/tui/graph_test.go; no new files | everything checked; go test -race -p 1 ./internal/tui passes
 - **2026-12-13 23:41 · Berk** — bughunt: done at ebf0ea7b6 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt since 461eeaec7; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/T00F1K.md docs/COMMANDS.md internal/tui/graph.go internal/tui/graph_test.go internal/tui/model.go internal/tui/pipeline.go internal/tui/pipeline_test.go internal/tui/view.go
 - **2026-12-13 23:42 · Berk** — in-progress round 3: a count longer than the box is now written in thousands (10k, 123k) instead of losing digits; TestGraphBoxCountIsNeverCut covers 10000 and 123456. core/role TestHerdrHcTabList timing failure in testing round 2 was load from the parallel hunt; alone it passes.
+- **2026-12-13 23:42 · Berk** — critique round 4 (3ff1c20e4): none - five lines in boxContent where the finding was.
+- **2026-12-13 23:43 · Berk** — bughunt: change: internal/tui/graph.go:508 - class: a ticket count cut to the box width so trailing digits vanish (the boxContent fix in 3ff1c20e4 writes thousands, its neighbour waitingText still cuts), reached from graph.go:290 and :312; example: a fan-out lane in rows at the narrowest stage (box 8, text width 6) with 100000 unheld tickets shows '●10000', 123456 shows '●12345'; not a blocker: needs 100000+ waiting tickets in one lane, but it is the same wrong-count class the last round's fix closed for plain boxes; ran: scratch test waitingText(n,6) for 99999/100000/123456 -> '●99999'/'●10000'/'●12345' (file deleted)
+- **2026-12-13 23:43 · Berk** — hunt report: 1 finding, 1 change (edge, not blocker), as a note on T00F1K | read as a diff since ebf0ea7b6: internal/tui/graph.go, internal/tui/graph_test.go plus the callers and neighbours of boxContent (layoutGraph widths, waitingText); no new files | nothing left unchecked
+- **2026-12-13 23:44 · Berk** — bughunt: done at 3ff1c20e4 - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt since ebf0ea7b6; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/T00F1K.md docs/COMMANDS.md internal/tui/graph.go internal/tui/graph_test.go internal/tui/model.go internal/tui/pipeline.go internal/tui/pipeline_test.go internal/tui/view.go
+- **2026-12-13 23:47 · Berk** — in-progress round 4: one countText (graph.go) now writes every ticket count in the graph - box middle line and the waiting line over a fan-out - as ●n, n, then thousands; the agents in a box give way before a digit does. Grepped graph.go for other count writers: agent rows show handles, tierFoot an agent count of one digit (1-9) - no third site. Tests TestGraphBoxCountIsNeverCut, TestGraphWaitingCountIsNeverCut.
