@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T23:05:08Z
+updated-at: 2026-12-13T23:05:10Z
 updated-by: Berk
 ---
 
@@ -31,7 +31,8 @@ updated-by: Berk
   proof: internal/tui/boardtabs.go renderBoardTabs + boardTabLetters ((height-4)/3, cap 8); view.go renderBoard joins it left; TestBoardTabsBar (long names cut, open marked ▌), TestBoardTabLettersLeaveRoomForThree
 - [x] Die Leiste ist hoechstens 3 Spalten breit und verschwindet bei nur einem Board
   proof: boardTabsWidth=3 (boardtabs.go); view.go barW only when len(m.tabBoards)>1; TestBoardTabsBlockSize, TestBoardTabsBar/one_board:_no_bar, /one_active_board_of_two:_no_bar
-- [ ] Bei 80x24 bleibt das Board benutzbar; vorher und nachher als Bildschirmabzug am Ticket
+- [x] Bei 80x24 bleibt das Board benutzbar; vorher und nachher als Bildschirmabzug am Ticket
+  proof: /home/berk/jaira-reports/2026-12-13/qntdn9/before-80x24.txt vs /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x24.txt (and 120x35, shiftdown): 3 lanes still visible at 80x24, each one column narrower; TestBoardTabsBar checks no row wider than 80
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] Passen nicht alle aktiven Boards in die Hoehe, zeigt ein Pfeil oben bzw. unten, dass es weitere gibt
 - [ ] seen by a person: die Leiste links auf dem Demo-Board bei 120x35 und 80x24 (Pfeile, Hervorhebung, Kuerzung)
