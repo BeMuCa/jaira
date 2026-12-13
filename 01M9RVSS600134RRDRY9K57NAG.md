@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-13T23:28:54Z
-updated-at: 2026-12-13T23:42:26Z
+updated-at: 2026-12-13T23:42:31Z
 updated-by: Berk
 claimed-by: fix-K57NAG
 claimed-at: 2026-12-13T23:42:17Z
@@ -28,7 +28,8 @@ claimed-at: 2026-12-13T23:42:17Z
 
 ## Definition of Done
 
-- [ ] Die Tastenzeile unter dem Board enthaelt weder 'c still' noch 'z thin empty' noch 'v compact'; Test
+- [x] Die Tastenzeile unter dem Board enthaelt weder 'c still' noch 'z thin empty' noch 'v compact'; Test
+  proof: internal/tui/lanewindow_test.go TestHintBarOmitsCompactThinAndStill
 - [ ] c, z und v tun dasselbe wie vorher und stehen weiter in der Hilfe (?); Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 
