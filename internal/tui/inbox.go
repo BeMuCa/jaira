@@ -197,7 +197,9 @@ func (m *Model) renderComms() string {
 	b.WriteString(styBar.Render(strings.Repeat("─", min(m.commsInner(), 40))) + "\n\n")
 	if m.commsTab == commsChat {
 		hints := wrapHints([]string{"j k move", "N C tabs", "esc close"}, max(1, m.commsInner()))
-		b.WriteString(m.renderChat(m.commsRows(2 + len(hints))))
+		rows := m.commsRows(2 + len(hints))
+		chat := m.renderChat(rows)
+		b.WriteString(chat + strings.Repeat("\n", max(0, rows-strings.Count(chat, "\n"))))
 		b.WriteString("\n" + styMeta.Render(truncate("answer with: jaira msg <person> <text>", m.commsInner())))
 		for _, l := range hints {
 			b.WriteString("\n" + styMeta.Render(l))
