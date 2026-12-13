@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:42:44Z
+updated-at: 2026-12-13T23:42:46Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
@@ -98,3 +98,4 @@ hunt-verdict: "fail: 1 change finding (count with more digits than the box cut s
 - **2026-12-13 23:41 · Berk** — hunt report: 1 finding, 1 change (an edge, not a blocker), noted on T00F1K | read as a diff since 461eeaec7: internal/tui/graph.go (rail drop column, boxContent, blocks at the narrowest stage), internal/tui/model.go (notify in filter mode), internal/tui/graph_test.go; no new files | everything checked; go test -race -p 1 ./internal/tui passes
 - **2026-12-13 23:41 · Berk** — bughunt: done at ebf0ea7b6 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt since 461eeaec7; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/T00F1K.md docs/COMMANDS.md internal/tui/graph.go internal/tui/graph_test.go internal/tui/model.go internal/tui/pipeline.go internal/tui/pipeline_test.go internal/tui/view.go
 - **2026-12-13 23:42 · Berk** — in-progress round 3: a count longer than the box is now written in thousands (10k, 123k) instead of losing digits; TestGraphBoxCountIsNeverCut covers 10000 and 123456. core/role TestHerdrHcTabList timing failure in testing round 2 was load from the parallel hunt; alone it passes.
+- **2026-12-13 23:42 · Berk** — critique round 4 (3ff1c20e4): none - five lines in boxContent where the finding was.
