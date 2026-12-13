@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T22:39:39Z
+updated-at: 2026-12-13T22:39:41Z
 updated-by: Berk
 ---
 
@@ -46,3 +46,4 @@ updated-by: Berk
 
 ## Progress
 - **2026-12-13 21:54 · Berk** — Berk 13.12.: gestapelte Buchstaben; Hoechstzahl Buchstaben je Name, damit mindestens 3 Boardnamen gleichzeitig sichtbar sind; ein Pfeil zeigt weitere Boards an.
+- **2026-12-13 22:39 · Berk** — Auslegung: 'aktive Boards' = die Boards dieses Repos aus KVMG0K (.jaira/active-boards, Shift+Pfeil), nicht die Projekte (1-9). Die Projektzeile oben bleibt wie sie ist. Alle Namen werden gleich gekuerzt (DoD 1 vom 13.12. ersetzt den Titel 'das offene ausgeschrieben'); der volle Name steht weiter im Kopf ('board: <name>'). Das offene Board steht in der Leiste auch wenn es nicht aktiv ist (ueber b geoeffnet), sonst waere 'wo bin ich' nicht beantwortet. Nur die Board-Ansicht bekommt die Leiste, nicht die Kompaktansicht (v).
