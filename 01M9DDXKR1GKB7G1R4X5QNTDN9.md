@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T23:15:11Z
+updated-at: 2026-12-13T23:15:13Z
 updated-by: Berk
 outcome-what: "Neue Leiste links in der Board-Ansicht (internal/tui/boardtabs.go): jedes aktive Board (plus das offene, falls inaktiv) senkrecht Buchstabe fuer Buchstabe, gekuerzt auf (Hoehe-4)/3 Buchstaben, hoechstens 8, Rest als ⋮; ▌ markiert das offene Board; ▲/▼ wenn nicht alle passen, das Fenster haelt das offene Board sichtbar. 3 Spalten breit, nur ab zwei Boards; renderBoard gibt den Lanes 3 Spalten weniger und verschiebt die Link-Linien-Koordinaten. Liste wird in reload() und beim Umschalten im b-Fenster gelesen, nicht pro Frame. Release-Notiz QNTDN9.md."
 outcome-why: "Man soll jederzeit sehen, auf welchem Board man steht und welche anderen aktiv sind, ohne die Kopfzeile zu lesen (Berk 09.12./13.12.)."
@@ -82,3 +82,4 @@ review-verdict-gaps: |-
 - **2026-12-13 23:14 · Berk** — review fix-now behoben: ein auf einen Buchstaben gekuerzter Name behaelt den Buchstaben statt ⋮ (boardtabs.go, Bedingung size[i] > 1); Testfall 'short terminal' in TestBoardTabsBar (80x17 -> d, b, d); Abzug /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x17.txt.
 - **2026-12-13 23:14 · Berk** — critique 3 (kleine Aenderung, 13 Zeilen seit 4645be224, zusammen mit optimize gelesen): der fix-now ist eine Bedingung plus ein Testfall in der vorhandenen Tabelle, keine einfachere Form, nichts Totes - review-summary none, review-gaps none.
 - **2026-12-13 23:15 · Berk** — hunt report: 0 findings, none to place | read as a diff since 4645be224: internal/tui/boardtabs.go, internal/tui/boardtabs_test.go; the other 4 files unchanged since the first hunt | could not check: nothing
+- **2026-12-13 23:15 · Berk** — bughunt: done at 327bb67fd - 0 findings (0 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/QNTDN9.md internal/tui/boardtabs.go internal/tui/boardtabs_test.go internal/tui/boardwindow.go internal/tui/model.go internal/tui/view.go
