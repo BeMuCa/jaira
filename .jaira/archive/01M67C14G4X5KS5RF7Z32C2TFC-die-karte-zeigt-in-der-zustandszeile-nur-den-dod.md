@@ -1,7 +1,7 @@
 ---
 id: 01M67C14G4X5KS5RF7Z32C2TFC
 title: "Die Karte zeigt in der Zustandszeile nur den DoD-Stand, und das Band um bearbeitete Karten ist eine duenne Linie statt eines dicken Balkens"
-status: testing
+status: signoff
 ready: true
 creator: berkc
 assignee: berkc
@@ -19,19 +19,36 @@ tags:
 blocked-by: []
 related:
   - 01M58G2DJP5P0634Z4FSC8V6DQ
-commits: []
+commits:
+  - 355d2da8f9d4289c23fbf5bef848732e3102bee4
+  - a445b28e8858868688063066196f55d10e29189c
+  - 9ade8e2dda71ba2ecdd8d9319b02fc848f0526d4
+  - 9813918ac4451126fcb22a0904ece154c4a62f99
+  - fc4740008c48993c30a5337e36b2665c5500e807
+  - 95f17728735310ee2206787d49db6ab1b43ec703
 created-at: 2026-10-30T21:39:07Z
-updated-at: 2026-11-05T09:58:15Z
-updated-by: berkc
+updated-at: 2026-12-13T22:36:50Z
+updated-by: Berk
 claimed-by: berk-ca-1964007
 claimed-at: 2026-11-05T09:28:43Z
 outcome-what: "the card's band is a thin line in the snake colour: ▏/▕ on the bar cells, a ▔ on the blank top-row cells (the inset and the padding after the title; a space between two title words stays a space), an underline on the bottom row; title text under the band is tinted, not replaced; the card no longer shows '▲ asks' or '⇢ pull'"
 outcome-why: "a band painted as a full-width background read as a thick block on the card edge; the terminal drops the overline SGR 53, so the top edge is a ▔ glyph; the board card should only carry what the human acts on, and asks/pull were not that"
 outcome-resolves: "the thick band and the two unnecessary card flags from the 30.10 request; DoD 1-3 ticked with proof; testing fail: the ▔ over spaces between title words made TestStrongerLineWinsWhereLinesOverlap fail (branch 2-5/15, master 0/15), now 30/30 ok; go test ./internal/tui -count=1 exit 0"
-review-summary: "none"
+review-summary: "renderCard no longer appends the '▲ asks' flag (question lane) or '⇢ pull' flag (ref-only ticket); '◆ sign off' and every other flag stay. The detail view gains a 'ref' row ('only on its ref - jaira pull <handle> brings it here') for ref-only tickets; the question row was already there. The working band (snake) changed from a coloured background block to a thin foreground line: snakeParams is now 38;5;C, side bar cells get ▏/▕ in the snake colour over the bar's own colour, the bottom row gets an underline coloured via SGR 58, and blank top-row cells (inset and padding after the title, not spaces between title words) are drawn as ▔ because the terminal path drops overline SGR 53. Text under the band keeps its characters and is only tinted. Help drops the '▲ asks' line and draws the band key as ─. Tests updated/added (TestTheBandIsALineOnTheEdge, TestTheBandKeepsATitleWithSpacesWhole, TestTheCardLeavesOutAsksAndPullButTheDetailKeepsTheQuestion, TestTheDetailSaysAReadOnlyTicketIsPulledFirst); release note core/release/notes/2C2TFC.md has 3 single-line bullets."
 round: 3
-review-gaps: "pass 2 (after 9813918a): dropped paintCells' own blank-cell check (ansi.Cut per top-row cell) - its one caller's topAt already marks only blank cells (inset col 0 is renderCard's leading space, cells at/after titleEnd are padding); hoisted the twice-computed padDisplay(line, inner) in renderCardBlock. Pass 1: snakeEdge switch->if. Left: paintCells/paintRow are the existing paint path, no duplicate elsewhere; nothing orphaned (snakeParams still used by snakeEdge; ansi import still used); detail-row and help changes have nothing to fold."
-test-verdict: "fail: TestStrongerLineWinsWhereLinesOverlap fails intermittently on this branch (2/15 and 5/15 runs), the band's top-row blank-cell rule draws ▔ over the spaces inside the title"
+review-gaps: |-
+  note: README.md:1144 still lists '▲ asks' under "What a card can say", which the help screen no longer does - the README table mirrors the help and is now stale
+  note: the band was only checked in tmux 3.4; the ▔ / underline (SGR 4 + 58) rendering in Windows Terminal, the maintainer's terminal, is unverified
+  note: title and state text under the band are drawn in the snake colour (tint) - intended per the 09:38 note, but it is a visible change beyond "thin line" that a person may want to judge
+  note: the lane-focus list (lanefocus.go) keeps '▲ asks' on purpose - only the board card was in scope
+test-verdict: "pass: suite green (RC=0), DoD 1-3 verified in the tree, behaviour exercised via renderCardBlock and card tests; tmux capture left to the caller"
+review-verdict: "the diff meets all three DoD items: the card no longer shows '▲ asks' or '⇢ pull' and both facts remain in the detail view; the band is a foreground line with colours and c unchanged; the release note exists. go vet and go test ./internal/tui -count=1 pass, and the previously flaky TestStrongerLineWinsWhereLinesOverlap passed 10/10 together with the band tests. No blocker; one stale README line as a note. Visual rendering outside tmux is not verified by me."
+review-round: 3
+review-check: "1. cd /home/berkc/code/X_General/jaira-2C2TFC && go build -o /tmp/jaira-2c2tfc ./cmd/jaira  2. run /tmp/jaira-2c2tfc in a repo with a claimed or in-progress ticket, in your normal terminal (Windows Terminal)  3. look at the claimed card: a thin coloured line runs round it - ▏ on the left edge, ▕ on the right, ▔ over the blank parts of the title row, an underline on the bottom row - not a solid block of colour  4. check the title reads whole while the line passes over it (spaces stay spaces)  5. press c: the line stops moving  6. find a ticket in the human lane: its card shows no \"▲ asks\"; press enter, the detail still says it is waiting on your answer  7. press ?: \"What a card can say\" no longer lists ▲ asks and the band key is drawn as ─  8. ref-only detail row is covered by go test ./internal/tui -run TestTheDetailSaysAReadOnlyTicketIsPulledFirst (hard to stage by hand)"
+rejected-kind: wontfix
+rejected-why: "Berk decided in the chat on 13.12.2026 after trying the build: discard it, the card as it is today is fine. Claude ran the command on his word."
+rejected-by: Berk
+rejected-at: "2026-12-13T22:36:50Z"
 ---
 
 # Die Karte zeigt in der Zustandszeile nur den DoD-Stand, und das Band um bearbeitete Karten ist eine duenne Linie statt eines dicken Balkens
@@ -76,3 +93,6 @@ test-verdict: "fail: TestStrongerLineWinsWhereLinesOverlap fails intermittently 
 - **2026-11-05 09:55 · berkc** — testing fix: the ▔ on blank top-row cells now skips spaces between title words (view.go renderCardBlock topAt: column 0 or at/after the title's last word). TestTheBandIsALineOnTheEdge codified the old rule (every blank top cell is ▔), so its want now uses the same rule. New TestTheBandKeepsATitleWithSpacesWhole fails on the old rule. tui full package ok; TestStrongerLineWinsWhereLinesOverlap -count=30 ok. Release note line 1 still true (thin line), no new line. Still open: the tmux capture (plan item 7).
 - **2026-11-05 09:56 · berkc** — critique (pass 3): read only what changed since pass 2 (09:46, no findings): 9ade8e2d (snakeEdge switch->if, optimize) and 9813918a (testing fix: topAt in renderCardBlock view.go:678 marks only column 0 and cells at/after the title's last non-space, so spaces between title words stay spaces; paintCells still requires a blank cell). Decision stays in the caller that knows the title, paintCells unchanged in shape - fits. Pass-2 leftover 'outcome-what stale' is closed: outcome-what now describes the ▔ edge. No finding; review-summary=none. tmux capture (plan item 7) stays testing's.
 - **2026-11-05 09:58 · berkc** — optimize (pass 2): removed paintCells' redundant blank check - renderCardBlock's topAt is the single caller and marks only col 0 (always ' ' from renderCard's ' '+title) and cells past the title's last word; hoisted padDisplay. Behaviour-neutral: go test ./internal/tui -count=1 ok, TestStrongerLineWinsWhereLinesOverlap -count=20 ok.
+- **2026-11-05 09:59 · berkc** — worker tmux 180x50 check of fc474000: 25 frames at 0.5s. Banded cards (WQNRQN, an Eine-PR-Lane card, a jaira-web card) show ▔ only on the inset cell before the title, ▏ on the tag bar and ▕ on the right bar as the band passes; titles with spaces read whole in every frame ('Wer ein Ticket, …'); every board row 176 cells wide in all frames, so the layout does not shift. Not checked: Windows Terminal (the maintainer's) - only tmux 3.4.
+- **2026-11-05 10:01 · berkc** — testing: go test ./internal/tui -count=1 RC=0 (24.1s); go test ./internal/tui -run 'Snake|Band|Line|Card|Detail|Help|Asks|Waiting|Overlap' -count=15 RC=0 (132.5s); named DoD tests (TestTheCardLeavesOutAsksAndPullButTheDetailKeepsTheQuestion, TestTheBandIsALineOnTheEdge, TestAClaimedCardCarriesTheAgentSnake, TestTheBandKeepsATitleWithSpacesWhole, TestTheDetailSaysAReadOnlyTicketIsPulledFirst, TestStrongerLineWinsWhereLinesOverlap) PASS; view.go renderCard has no asks flag, ⇣ pull (BehindRef) kept; release note 2C2TFC.md has 3 single-line bullets. Not run: tmux (caller's check). Function was exercised through the render-string tests only.
+- **2026-11-05 10:04 · berkc** — review (fresh context): no blocker. DoD 1-3 met by the diff; go vet + go test ./internal/tui -count=1 ok; overlap/band/detail tests -count=10 ok. Notes only: README.md:1144 still lists '▲ asks' (stale doc, not in the DoD); Windows Terminal rendering of ▔/underline unverified (tmux only); text under the band is tinted by design. worktree_diff is only untracked .jaira/milestones, unrelated. Moving to signoff (human passed: no open question).
