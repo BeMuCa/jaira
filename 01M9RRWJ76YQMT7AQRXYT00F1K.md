@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:24:38Z
+updated-at: 2026-12-13T23:24:40Z
 updated-by: Berk
 ---
 
@@ -63,7 +63,7 @@ updated-by: Berk
 - [x] fan-out: agentic lane with agents>=2 drawn as one block per agent (ticket handle or '· free'); rows in one box from 4 agents or when height is short
 - [x] scroll window around the focused lane below the smallest stage, ◀n / n▶ markers and an outside summary line
 - [x] centre horizontally and vertically; header line 'Showing: ...'; M u / esc in the graph keys, filter typing returns to the graph
-- [ ] tests per DoD item, update old snake/legend tests, help + hints, release note
+- [x] tests per DoD item, update old snake/legend tests, help + hints, release note
 
 ## Progress
 
