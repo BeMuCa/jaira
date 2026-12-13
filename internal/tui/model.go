@@ -113,6 +113,8 @@ type Model struct {
 	boardName string
 	// boards is the window b opens on the board; see boardwindow.go.
 	boards boardsWindow
+	// tabBoards is what the bar down the left edge lists; see boardtabs.go.
+	tabBoards []string
 	// allTickets is every board's tickets, m.tickets only the shown board's:
 	// a blocker or a parent may sit on another board, and the link index has
 	// to find it.
@@ -530,6 +532,7 @@ func (m *Model) reload() error {
 	m.refreshLiveClaims()
 	m.rebuild()
 	m.refreshLiveBoards()
+	m.tabBoards = boardTabNames(m.store.Root, m.boardName)
 	m.refreshLayer()
 	return nil
 }

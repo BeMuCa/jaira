@@ -190,6 +190,7 @@ func (m *Model) keyBoards(s string) {
 		default:
 			w.err = ""
 			r.active = !r.active
+			m.tabBoards = boardTabNames(m.store.Root, m.boardName)
 		}
 	case "enter":
 		m.mode = m.returnTo

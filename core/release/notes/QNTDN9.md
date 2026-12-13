@@ -1,0 +1,1 @@
+- Read which board you are on from the bar down the left edge of the board view: every active board stands there letter by letter, ▌ marks the open one, ▲ / ▼ say more boards lie above or below, and shift+↓↑ walks through them. With one active board the bar is not drawn; with more, the lanes are three columns narrower.

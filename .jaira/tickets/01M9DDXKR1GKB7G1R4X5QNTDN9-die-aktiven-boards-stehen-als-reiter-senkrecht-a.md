@@ -1,0 +1,59 @@
+---
+id: 01M9DDXKR1GKB7G1R4X5QNTDN9
+title: "Die aktiven Boards stehen als Reiter senkrecht am linken Rand, das offene ausgeschrieben"
+status: critique
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Man sieht jederzeit, auf welchem Board man ist und welche anderen aktiv sind, ohne die Kopfzeile zu lesen."
+context: |-
+  Folgt auf KVMG0K (Board-Fenster auf b, Shift+Pfeil wechselt Boards; Branch feat/KVMG0K-board-switch, in signoff, nicht auf master).
+  Heute stehen die Projekte/Boards als Reiter oben ('1 jAIra | 2 requirementsgenie | ...'). Berk am 09.12. (Skizze): eine Leiste ganz links, senkrecht, das offene Board ausgeschrieben.
+  Ein Terminal kann Text nicht drehen. Senkrecht geht nur ein Zeichen pro Zeile (Buchstaben untereinander) oder eine schmale Spalte mit Nummer und Kurzname.
+  Kostet Breite: jede Spalte links fehlt den Lanes.
+definition-of-done: "Ganz links steht eine Leiste mit einem Eintrag je aktivem Board; das offene ist ausgeschrieben (Buchstaben untereinander), die anderen zeigen Nummer und Anfangsbuchstaben"
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01M5GFAS95B6CDJQYQFCKVMG0K
+commits: []
+created-at: 2026-12-09T12:54:41Z
+updated-at: 2026-12-13T23:05:33Z
+updated-by: Berk
+outcome-what: "Neue Leiste links in der Board-Ansicht (internal/tui/boardtabs.go): jedes aktive Board (plus das offene, falls inaktiv) senkrecht Buchstabe fuer Buchstabe, gekuerzt auf (Hoehe-4)/3 Buchstaben, hoechstens 8, Rest als ⋮; ▌ markiert das offene Board; ▲/▼ wenn nicht alle passen, das Fenster haelt das offene Board sichtbar. 3 Spalten breit, nur ab zwei Boards; renderBoard gibt den Lanes 3 Spalten weniger und verschiebt die Link-Linien-Koordinaten. Liste wird in reload() und beim Umschalten im b-Fenster gelesen, nicht pro Frame. Release-Notiz QNTDN9.md."
+outcome-why: "Man soll jederzeit sehen, auf welchem Board man steht und welche anderen aktiv sind, ohne die Kopfzeile zu lesen (Berk 09.12./13.12.)."
+outcome-resolves: "DoD 1,2,4,5,7 mit Tests (TestBoardTabsBar, TestBoardTabsBlockSize, TestBoardTabLettersLeaveRoomForThree); DoD 3 mit tmux-Abzuegen vorher/nachher unter jaira-reports/2026-12-13/qntdn9. Vier Kategorien: Nebenlaeufigkeit - ein anderer Schreiber an .jaira/active-boards wird beim naechsten reload gelesen; Fehlerpfad - ActiveBoards faellt bei Lesefehler auf alle Boards zurueck, nichts wird geschrieben; ungewoehnliche Eingabe - Namen sind per Regex ASCII (eine Zelle pro Buchstabe), sehr niedrige Hoehe und Overflow getestet; Berechtigungen - nichts Neues von aussen vertraut. Offen fuer eine Person: DoD 6 (seen by a person)."
+---
+
+# Die aktiven Boards stehen als Reiter senkrecht am linken Rand, das offene ausgeschrieben
+
+## Definition of Done
+
+- [x] Ganz links steht eine Leiste mit einem Eintrag je aktivem Board, jeder Name als Buchstaben untereinander; jeder Name ist auf eine Hoechstzahl Buchstaben gekuerzt, so dass mindestens 3 Boardnamen gleichzeitig zu sehen sind; das offene Board ist hervorgehoben
+  proof: internal/tui/boardtabs.go renderBoardTabs + boardTabLetters ((height-4)/3, cap 8); view.go renderBoard joins it left; TestBoardTabsBar (long names cut, open marked ▌), TestBoardTabLettersLeaveRoomForThree
+- [x] Die Leiste ist hoechstens 3 Spalten breit und verschwindet bei nur einem Board
+  proof: boardTabsWidth=3 (boardtabs.go); view.go barW only when len(m.tabBoards)>1; TestBoardTabsBlockSize, TestBoardTabsBar/one_board:_no_bar, /one_active_board_of_two:_no_bar
+- [x] Bei 80x24 bleibt das Board benutzbar; vorher und nachher als Bildschirmabzug am Ticket
+  proof: /home/berk/jaira-reports/2026-12-13/qntdn9/before-80x24.txt vs /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x24.txt (and 120x35, shiftdown): 3 lanes still visible at 80x24, each one column narrower; TestBoardTabsBar checks no row wider than 80
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/QNTDN9.md
+- [x] Passen nicht alle aktiven Boards in die Hoehe, zeigt ein Pfeil oben bzw. unten, dass es weitere gibt
+  proof: boardtabs.go window loop keeps the open board in view, ▲ row 0 / ▼ last row; TestBoardTabsBar/more_than_fit_* ; /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x24-shiftdown6.txt
+- [ ] seen by a person: die Leiste links auf dem Demo-Board bei 120x35 und 80x24 (Pfeile, Hervorhebung, Kuerzung)
+- [x] Eingabeklassen getestet: 1 aktives Board (keine Leiste), 2-3 Boards (alle passen, keine Pfeile), mehr Boards als Hoehe (Pfeile oben/unten, offenes Board immer sichtbar), offenes Board nicht aktiv (trotzdem gezeigt), sehr niedrige Hoehe, Namen laenger als die Hoechstzahl
+  proof: TestBoardTabsBar (8 cases: one board, one active of two, two fit, long names, overflow top, overflow open below, open inactive, tall terminal), TestBoardTabsBlockSize (heights 1-30 x every open board)
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-12-13 21:54 · Berk** — Berk 13.12.: gestapelte Buchstaben; Hoechstzahl Buchstaben je Name, damit mindestens 3 Boardnamen gleichzeitig sichtbar sind; ein Pfeil zeigt weitere Boards an.
+- **2026-12-13 22:39 · Berk** — Auslegung: 'aktive Boards' = die Boards dieses Repos aus KVMG0K (.jaira/active-boards, Shift+Pfeil), nicht die Projekte (1-9). Die Projektzeile oben bleibt wie sie ist. Alle Namen werden gleich gekuerzt (DoD 1 vom 13.12. ersetzt den Titel 'das offene ausgeschrieben'); der volle Name steht weiter im Kopf ('board: <name>'). Das offene Board steht in der Leiste auch wenn es nicht aktiv ist (ueber b geoeffnet), sonst waere 'wo bin ich' nicht beantwortet. Nur die Board-Ansicht bekommt die Leiste, nicht die Kompaktansicht (v).
+- **2026-12-13 23:05 · Berk** — Bildschirmabzuege (Text, tmux capture-pane, Testboard ohne Remote): vorher /home/berk/jaira-reports/2026-12-13/qntdn9/before-80x24.txt, /home/berk/jaira-reports/2026-12-13/qntdn9/before-120x35.txt; nachher /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x24.txt, /home/berk/jaira-reports/2026-12-13/qntdn9/after-120x35.txt, nach 6x Shift+runter /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x24-shiftdown6.txt. Gelernt: die Spalten sind bodyHeight hoch (Rahmen eingerechnet), nicht bodyHeight+2; eine Lane mit '+N more' ragt eine Zeile darueber hinaus (schon vorher so). Deshalb nimmt die Leiste bodyHeight und nicht lipgloss.Height der Spalten, sonst wechselt die Buchstabenzahl je nach Board. Verworfen: ein Trennstrich in Spalte 3 - er doppelt den Rahmen der ersten Lane ('││').

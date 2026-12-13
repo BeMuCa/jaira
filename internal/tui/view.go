@@ -299,7 +299,14 @@ func (m *Model) renderBoard() string {
 		return b.String()
 	}
 
-	win := m.boardFit(m.width)
+	// The bar of boards down the left edge takes its columns from the lanes.
+	// It is as tall as a column (bodyHeight, borders included), not as
+	// the tallest one drawn, so a name keeps the same letters on every board.
+	barW := 0
+	if len(m.tabBoards) > 1 {
+		barW = boardTabsWidth
+	}
+	win := m.boardFit(m.width - barW)
 
 	tabsLine := 0
 	if tabs != "" {
@@ -338,7 +345,7 @@ func (m *Model) renderBoard() string {
 	// to start at the copy the cursor is on.
 	top := strings.Count(b.String(), "\n")
 	spots := map[*ticket.Ticket]cardSpot{}
-	x := 0
+	x := barW
 	rendered := make([]string, 0, win.end-win.start)
 	for ci := win.start; ci < win.end; ci++ {
 		if win.thin[ci] {
@@ -363,7 +370,11 @@ func (m *Model) renderBoard() string {
 		rendered = append(rendered, col)
 		x += w
 	}
-	b.WriteString(lipgloss.JoinHorizontal(lipgloss.Top, rendered...))
+	cols := lipgloss.JoinHorizontal(lipgloss.Top, rendered...)
+	if barW > 0 {
+		cols = lipgloss.JoinHorizontal(lipgloss.Top, renderBoardTabs(m.tabBoards, m.boardName, bodyHeight), cols)
+	}
+	b.WriteString(cols)
 	b.WriteString("\n")
 
 	if len(links) == 0 {
