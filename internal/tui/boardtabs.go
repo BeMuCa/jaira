@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/lane"
@@ -59,7 +60,7 @@ func renderBoardTabs(names []string, open string, height int) string {
 		if n == open {
 			at = i
 		}
-		size[i] = min(len(boardTabLabel(n)), letters)
+		size[i] = min(len(cmp.Or(n, lane.DefaultBoardName)), letters)
 		total += size[i]
 	}
 
@@ -92,7 +93,7 @@ func renderBoardTabs(names []string, open string, height int) string {
 		if i > start {
 			rows = append(rows, blank)
 		}
-		label := []rune(boardTabLabel(names[i]))
+		label := []rune(cmp.Or(names[i], lane.DefaultBoardName))
 		sty, mark := styMeta, " "
 		if names[i] == open {
 			sty, mark = stySelected, stySelected.Render("▌")
@@ -116,13 +117,4 @@ func renderBoardTabs(names []string, open string, height int) string {
 		rows = append(rows, blank)
 	}
 	return strings.Join(rows[:height], "\n")
-}
-
-// boardTabLabel is the name a board goes by in the bar: today's board is
-// "default", as everywhere else it is named.
-func boardTabLabel(name string) string {
-	if name == "" {
-		return lane.DefaultBoardName
-	}
-	return name
 }

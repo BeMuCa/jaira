@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"strings"
 	"testing"
 
@@ -117,8 +118,8 @@ func TestBoardTabsBar(t *testing.T) {
 				t.Errorf("bar reads %q, want %q", labels, c.want)
 			}
 			if marked < 0 || marked >= len(labels) ||
-				!strings.HasPrefix(boardTabLabel(c.open), strings.TrimSuffix(labels[marked], "⋮")) {
-				t.Errorf("▌ does not mark the open board %q: bar %q, marked %d", boardTabLabel(c.open), labels, marked)
+				!strings.HasPrefix(cmp.Or(c.open, lane.DefaultBoardName), strings.TrimSuffix(labels[marked], "⋮")) {
+				t.Errorf("▌ does not mark the open board %q: bar %q, marked %d", cmp.Or(c.open, lane.DefaultBoardName), labels, marked)
 			}
 			if got := strings.ContainsRune(bar[0], '▲'); got != c.up {
 				t.Errorf("▲ at the top: %v, want %v", got, c.up)
