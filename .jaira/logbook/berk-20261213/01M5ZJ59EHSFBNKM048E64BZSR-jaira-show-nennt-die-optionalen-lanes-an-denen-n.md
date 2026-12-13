@@ -1,7 +1,7 @@
 ---
 id: 01M5ZJ59EHSFBNKM048E64BZSR
 title: "jaira show nennt die optionalen Lanes, an denen next_lane vorbeigeht"
-status: signoff
+status: done
 ready: true
 creator: BeMuCa
 goal: "jaira show --json fuehrt neben next_lane die optionalen Lanes (brainstorm, pre-process) auf, die uebersprungen werden, und wie man sie einschaltet (jaira dod <id> --option <lane>); ein Driver kann so Planung waehlen, statt sie unbemerkt zu verpassen."
@@ -14,11 +14,16 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 25217204c8124cdaab93bf83c14ea8ef292bfd30
+  - e3d9caff6ca88efa5968298ba24b43cbad979076
+  - 11fc00ae921b0828ed1f2ea667911c4b217fd7d5
+  - 8f37d9c76586b89cba735358adf2a70f90fac9ab
+  - e2cf7a3d40ee62e78d92199b3dbe9394561118d0
 created-at: 2026-10-27T20:52:19Z
-updated-at: 2026-11-23T22:42:07Z
+updated-at: 2026-12-13T21:55:48Z
 assignee: BeMuCa
-updated-by: BeMuCa
+updated-by: Berk
 claimed-by: worker-64bzsr
 claimed-at: 2026-11-23T01:10:10Z
 outcome-what: "jaira show --json gains unchosen_lanes: every unticked optional lane ahead of the ticket with lane, option and the 'jaira dod <id> --option <opt>' that turns it on; the agent block says so in one sentence"
@@ -75,3 +80,4 @@ review-check: "1. cd into a new empty directory and run: git init && git commit 
 - **2026-11-23 01:16 · BeMuCa** — bughunt: done at 25217204c - 1 finding (1 change, 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/board/announce.go core/lane/next.go core/release/notes/64BZSR.md internal/cli/json_test.go internal/cli/tickets.go
 - **2026-11-23 01:16 · BeMuCa** — testing: note: class: option name pasted unquoted into a shell command; example: a custom lane with requires-option 'my step' would get enable 'jaira dod <id> --option my step', which ticks 'my'; fix: quote the option when it holds anything but [A-Za-z0-9._-] - the gate's own refusal at core/gate/gate.go:298 has the same pattern (pre-existing), so fix both together. Not a blocker: stock options are single words and the lane parser does not reject spaces.
 - **2026-11-23 22:42 · BeMuCa** — Signoff follow-up (Berk 2026-11-23): the enable command in unchosen_lanes and in the gate refusal now quotes an option via ticket.ShellWord; tests added for space option, release note line added. Commit e3d9caff6
+- **2026-12-13 21:55 · Berk** — Berk accepted in the chat on 13.12.2026, Claude executed the move
