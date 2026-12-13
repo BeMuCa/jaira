@@ -18,7 +18,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-13T23:28:54Z
-updated-at: 2026-12-13T23:28:54Z
+updated-at: 2026-12-13T23:29:45Z
+updated-by: Berk
 ---
 
 # Die Tastenzeile unter dem Board nennt c still, z thin empty und v compact nicht mehr
