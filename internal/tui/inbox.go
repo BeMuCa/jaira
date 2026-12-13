@@ -75,9 +75,10 @@ func (m *Model) openComms() {
 	m.loadChat()
 }
 
-// keyComms drives Comms. N and C switch tabs, j and k move the cursor in the
+// keyComms drives Comms. N and C switch tabs, and shift with the left or right
+// arrow switches to the other one; the up and down arrows move the cursor in the
 // tab, enter opens the entry under the cursor and acks it, x acks it, and esc
-// closes.
+// closes. j and k do nothing here: the arrows are the one way to move.
 func (m *Model) keyComms(s string) {
 	switch s {
 	case "esc", "q":
@@ -87,9 +88,16 @@ func (m *Model) keyComms(s string) {
 	case "C":
 		m.commsTab = commsChat
 		m.loadChat()
-	case "j", "down":
+	case "shift+left", "shift+right":
+		if m.commsTab == commsChat {
+			m.commsTab = commsNotification
+		} else {
+			m.commsTab = commsChat
+			m.loadChat()
+		}
+	case "down":
 		m.moveComms(1)
-	case "k", "up":
+	case "up":
 		m.moveComms(-1)
 	case "enter":
 		if e, ok := m.selectedEntry(); ok && m.commsTab == commsNotification {
@@ -196,7 +204,7 @@ func (m *Model) renderComms() string {
 	b.WriteString(strings.Join(tabs, "   ") + "\n")
 	b.WriteString(styBar.Render(strings.Repeat("─", min(m.commsInner(), 40))) + "\n\n")
 	if m.commsTab == commsChat {
-		hints := wrapHints([]string{"j k move", "N C tabs", "esc close"}, max(1, m.commsInner()))
+		hints := wrapHints([]string{"↑ ↓ move", "N C or shift+← → tabs", "esc close"}, max(1, m.commsInner()))
 		rows := m.commsRows(2 + len(hints))
 		chat := m.renderChat(rows)
 		b.WriteString(chat + strings.Repeat("\n", max(0, rows-strings.Count(chat, "\n"))))
@@ -206,7 +214,7 @@ func (m *Model) renderComms() string {
 		}
 		return b.String()
 	}
-	hints := wrapHints([]string{"enter open and ack", "x ack", "j k move", "N C tabs", "esc close"}, max(1, m.commsInner()))
+	hints := wrapHints([]string{"enter open and ack", "x ack", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}, max(1, m.commsInner()))
 	b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
 	for _, l := range hints {
 		b.WriteString("\n" + styMeta.Render(l))

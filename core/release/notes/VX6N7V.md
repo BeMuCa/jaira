@@ -10,3 +10,5 @@
 - `jaira pr --json` now carries `assignees` on every pull request: the logins assigned to it, an empty list when nobody is.
 - Comms is one fixed-size window, about nine tenths of the terminal, so it no longer changes size when you switch tabs, move through entries or have few of them; long text scrolls or is cut inside the frame.
 - A long ticket title or text in the Comms detail pane now wraps inside that pane instead of spilling into the list on the left.
+- In Comms, press shift+left or shift+right to switch between the Notification and Chat tabs; `N` and `C` still work.
+- ! In Comms, move with the up and down arrows: `j` and `k` no longer move the cursor there.

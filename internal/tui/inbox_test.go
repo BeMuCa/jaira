@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -172,7 +173,7 @@ func TestXAcksOnlyTheSelectedEntry(t *testing.T) {
 	recordInbox(t, m, first, second)
 
 	press(m, "i")
-	press(m, "j")
+	pressKey(m, "down")
 	press(m, "x")
 	if len(m.inboxEntries) != 1 || m.inboxEntries[0].Key != "assigned:first" {
 		t.Errorf("x on the second entry left %+v, want only the first", m.inboxEntries)
@@ -601,5 +602,86 @@ func TestALongDetailLineWrapsInsideTheDetailPane(t *testing.T) {
 				t.Errorf("%dx%d: the end of the title is left of the detail pane (column %d < %d):\n%s", size[0], size[1], lipgloss.Width(l[:i]), col, strings.Join(lines, "\n"))
 			}
 		}
+	}
+}
+
+// pressKey sends a key that press cannot spell: an arrow, with shift or not, or
+// backspace.
+func pressKey(m *Model, name string) tea.Cmd {
+	k := tea.KeyPressMsg{}
+	base, shift := strings.CutPrefix(name, "shift+")
+	if shift {
+		k.Mod = tea.ModShift
+	}
+	switch base {
+	case "up":
+		k.Code = tea.KeyUp
+	case "down":
+		k.Code = tea.KeyDown
+	case "left":
+		k.Code = tea.KeyLeft
+	case "right":
+		k.Code = tea.KeyRight
+	case "backspace":
+		k.Code = tea.KeyBackspace
+	}
+	_, cmd := m.key(k)
+	return cmd
+}
+
+func TestShiftArrowsSwitchTheCommsTabs(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	press(m, "i")
+	for _, c := range []struct {
+		key  string
+		want commsTab
+	}{{"shift+right", commsChat}, {"shift+right", commsNotification}, {"shift+left", commsChat}, {"shift+left", commsNotification}} {
+		pressKey(m, c.key)
+		if m.commsTab != c.want {
+			t.Fatalf("%s: tab %v, want %v", c.key, m.commsTab, c.want)
+		}
+	}
+	press(m, "C")
+	if m.commsTab != commsChat {
+		t.Errorf("C no longer switches to Chat")
+	}
+	press(m, "N")
+	if m.commsTab != commsNotification {
+		t.Errorf("N no longer switches to Notification")
+	}
+	if out := stripANSI(m.render()); !strings.Contains(out, "shift+← → tabs") {
+		t.Errorf("the hints do not name shift and the arrows:\n%s", out)
+	}
+}
+
+// The Notification list moves with the arrows only: j and k move nothing, and
+// the hints do not offer them.
+func TestTheNotificationListMovesWithTheArrowsOnly(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	tk := focusBacklog(t, m, "Rate limit the login endpoint")
+	first := assignedEntry(tk, "sam")
+	first.Key = "assigned:first"
+	second := assignedEntry(tk, "alex")
+	second.Key, second.At = "assigned:second", time.Now().Add(-time.Hour)
+	recordInbox(t, m, first, second)
+	press(m, "i")
+	press(m, "j")
+	if m.commsIdx != 0 {
+		t.Errorf("j moved the cursor to %d", m.commsIdx)
+	}
+	pressKey(m, "down")
+	if m.commsIdx != 1 {
+		t.Fatalf("down left the cursor at %d, want 1", m.commsIdx)
+	}
+	press(m, "k")
+	if m.commsIdx != 1 {
+		t.Errorf("k moved the cursor to %d", m.commsIdx)
+	}
+	pressKey(m, "up")
+	if m.commsIdx != 0 {
+		t.Errorf("up left the cursor at %d, want 0", m.commsIdx)
+	}
+	if out := stripANSI(m.render()); strings.Contains(out, "j k") {
+		t.Errorf("the hints still offer j k:\n%s", out)
 	}
 }
