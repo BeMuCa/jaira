@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T23:13:28Z
+updated-at: 2026-12-13T23:14:21Z
 updated-by: Berk
 outcome-what: "Neue Leiste links in der Board-Ansicht (internal/tui/boardtabs.go): jedes aktive Board (plus das offene, falls inaktiv) senkrecht Buchstabe fuer Buchstabe, gekuerzt auf (Hoehe-4)/3 Buchstaben, hoechstens 8, Rest als ⋮; ▌ markiert das offene Board; ▲/▼ wenn nicht alle passen, das Fenster haelt das offene Board sichtbar. 3 Spalten breit, nur ab zwei Boards; renderBoard gibt den Lanes 3 Spalten weniger und verschiebt die Link-Linien-Koordinaten. Liste wird in reload() und beim Umschalten im b-Fenster gelesen, nicht pro Frame. Release-Notiz QNTDN9.md."
 outcome-why: "Man soll jederzeit sehen, auf welchem Board man steht und welche anderen aktiv sind, ohne die Kopfzeile zu lesen (Berk 09.12./13.12.)."
@@ -82,3 +82,4 @@ review-verdict-gaps: |-
 - **2026-12-13 23:07 · Berk** — bughunt: done at 4645be224 - 0 findings (0 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/QNTDN9.md internal/tui/boardtabs.go internal/tui/boardtabs_test.go internal/tui/boardwindow.go internal/tui/model.go internal/tui/view.go
 - **2026-12-13 23:13 · Berk** — review: done at 4645be224
 - **2026-12-13 23:13 · Berk** — review: fix-now: internal/tui/boardtabs.go renderBoardTabs - bar under 10 rows (1 letter per name, e.g. 80x17) draws every longer name as a bare ⋮; keep the first letter when only one fits, test a low-height case
+- **2026-12-13 23:14 · Berk** — review fix-now behoben: ein auf einen Buchstaben gekuerzter Name behaelt den Buchstaben statt ⋮ (boardtabs.go, Bedingung size[i] > 1); Testfall 'short terminal' in TestBoardTabsBar (80x17 -> d, b, d); Abzug /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x17.txt.
