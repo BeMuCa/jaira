@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-13T23:30:43Z
+updated-at: 2026-12-13T23:50:14Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-08T14:43:25Z
@@ -83,7 +83,8 @@ stop-after-fix: "true"
   proof: internal/tui TestEveryNotificationKindIsListed; core/inbox TestAQuestionOnMyHumanTicketIsDerived, TestEachKindNamesItselfInItsLine, TestAMemberAbsentFromTheInputIsFinishedOnlyWhenFiled, TestAPRReadyIsNotDerivedWhenAPullRequestIsKnown, TestAckedDerivedKeysAreNotPruned; internal/cli TestInboxDerivesOverEveryBoard, TestAKnownPullRequestSilencesPRReady; core/refsync TestAGiveBackOfMyTicketRecordsAnEntry, TestAForeignCommentOnMyPullRequestRecordsAnEntry, TestAMergedPullRequestRecordsAnEntry, TestAPullRequestStaysKnownAfterItIsMergedOrClosed
 - [x] PR-Meldungen auch fuer 'als Assignee in einen PR eingetragen' und 'Review von dir angefragt', aus demselben gh/glab-Aufruf alle 15 min; je ein Test
   proof: core/refsync TestAPullRequestAssignedToMeRecordsAnEntry, TestAReviewRequestedFromMeRecordsAnEntry, TestTheFirstPollFiresNoRoleEntries, TestBeingStillAssignedFiresNothingAgain, TestTwoPollsFromTheSameOldRecordGiveOneKey, TestAReassignmentIsReportedAgain, TestAFailedRecordLeavesThePollRecordUnchanged; core/pr TestReadInputClasses, TestReadGitLab (assignees); internal/tui TestEveryNotificationKindIsListed (pr_assigned, pr_review_requested)
-- [ ] Shift+Links und Shift+Rechts wechseln zwischen den Tabs (N) Notification und (C) Chat; N und C gehen weiter
+- [x] Shift+Links und Shift+Rechts wechseln zwischen den Tabs (N) Notification und (C) Chat; N und C gehen weiter
+  proof: internal/tui TestShiftArrowsSwitchTheCommsTabs
 - [ ] Langer Text im Detail rechts (z.B. ein langer Ticket-Titel) bricht nur im Detailbereich um und laeuft nie in die Liste links; Test reproduziert den Fehler
 - [ ] Enter entfernt keinen Eintrag mehr, nur x; wo der Nutzer es sieht heisst es del statt ack (Hinweiszeile, Hilfe, README/Doku, Release-Notes); Enter oeffnet das Ticket, bei einer Nachricht den Chat mit der Person
 - [ ] Im Notification-Fenster kein j/k: nur Pfeil hoch/runter; j k steht nicht mehr im Hinweis
