@@ -300,8 +300,6 @@ func (m *Model) renderBoard() string {
 	}
 
 	// The bar of boards down the left edge takes its columns from the lanes.
-	// It is as tall as a column (bodyHeight, borders included), not as
-	// the tallest one drawn, so a name keeps the same letters on every board.
 	barW := 0
 	if len(m.tabBoards) > 1 {
 		barW = boardTabsWidth
@@ -372,6 +370,8 @@ func (m *Model) renderBoard() string {
 	}
 	cols := lipgloss.JoinHorizontal(lipgloss.Top, rendered...)
 	if barW > 0 {
+		// As tall as a column (bodyHeight, borders included), not as the
+		// tallest one drawn, so a name keeps the same letters on every board.
 		cols = lipgloss.JoinHorizontal(lipgloss.Top, renderBoardTabs(m.tabBoards, m.boardName, bodyHeight), cols)
 	}
 	b.WriteString(cols)

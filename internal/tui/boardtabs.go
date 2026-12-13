@@ -79,21 +79,21 @@ func renderBoardTabs(names []string, open string, height int) string {
 		}
 	}
 
-	type row struct{ mark, letter string }
-	var rows []row
+	const blank = "   "
+	var rows []string
 	if start > 0 || end < len(names) {
-		up := ""
+		up := blank
 		if start > 0 {
-			up = styMeta.Render("▲")
+			up = " " + styMeta.Render("▲") + " "
 		}
-		rows = append(rows, row{letter: up})
+		rows = append(rows, up)
 	}
 	for i := start; i < end; i++ {
 		if i > start {
-			rows = append(rows, row{})
+			rows = append(rows, blank)
 		}
 		label := []rune(boardTabLabel(names[i]))
-		sty, mark := styMeta, ""
+		sty, mark := styMeta, " "
 		if names[i] == open {
 			sty, mark = stySelected, stySelected.Render("▌")
 		}
@@ -102,32 +102,20 @@ func renderBoardTabs(names []string, open string, height int) string {
 			if k == size[i]-1 && len(label) > size[i] {
 				ch = "⋮"
 			}
-			rows = append(rows, row{mark: mark, letter: sty.Render(ch)})
+			rows = append(rows, mark+sty.Render(ch)+" ")
 		}
 	}
 	if end < len(names) {
 		rows = rows[:min(len(rows), height-1)]
 		for len(rows) < height-1 {
-			rows = append(rows, row{})
+			rows = append(rows, blank)
 		}
-		rows = append(rows, row{letter: styMeta.Render("▼")})
+		rows = append(rows, " "+styMeta.Render("▼")+" ")
 	}
-
-	lines := make([]string, height)
-	for i := range lines {
-		r := row{}
-		if i < len(rows) {
-			r = rows[i]
-		}
-		if r.mark == "" {
-			r.mark = " "
-		}
-		if r.letter == "" {
-			r.letter = " "
-		}
-		lines[i] = r.mark + r.letter + " "
+	for len(rows) < height {
+		rows = append(rows, blank)
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(rows[:height], "\n")
 }
 
 // boardTabLabel is the name a board goes by in the bar: today's board is
