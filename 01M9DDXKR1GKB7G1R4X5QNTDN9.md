@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T22:39:37Z
+updated-at: 2026-12-13T22:39:39Z
 updated-by: Berk
 ---
 
@@ -33,6 +33,7 @@ updated-by: Berk
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] Passen nicht alle aktiven Boards in die Hoehe, zeigt ein Pfeil oben bzw. unten, dass es weitere gibt
 - [ ] seen by a person: die Leiste links auf dem Demo-Board bei 120x35 und 80x24 (Pfeile, Hervorhebung, Kuerzung)
+- [ ] Eingabeklassen getestet: 1 aktives Board (keine Leiste), 2-3 Boards (alle passen, keine Pfeile), mehr Boards als Hoehe (Pfeile oben/unten, offenes Board immer sichtbar), offenes Board nicht aktiv (trotzdem gezeigt), sehr niedrige Hoehe, Namen laenger als die Hoechstzahl
 
 ## Options
 
