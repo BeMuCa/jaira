@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:24:28Z
+updated-at: 2026-12-13T23:24:30Z
 updated-by: Berk
 ---
 
@@ -58,7 +58,7 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] pipelineSteps reads only tickets the board filter lets through; workers on filtered tickets counted apart as +n
-- [ ] graph geometry: one row in board order on a layerCanvas, name in top border, tier in bottom border, three shrink stages chosen from width
+- [x] graph geometry: one row in board order on a layerCanvas, name in top border, tier in bottom border, three shrink stages chosen from width
 - [ ] loop rails under the row: drop from each loop lane, rail to its target with ▲, label with limit; one rail per target
 - [ ] fan-out: agentic lane with agents>=2 drawn as one block per agent (ticket handle or '· free'); rows in one box from 4 agents or when height is short
 - [ ] scroll window around the focused lane below the smallest stage, ◀n / n▶ markers and an outside summary line
