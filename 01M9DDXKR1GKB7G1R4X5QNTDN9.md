@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T23:05:17Z
+updated-at: 2026-12-13T23:05:19Z
 updated-by: Berk
 ---
 
@@ -53,3 +53,4 @@ updated-by: Berk
 ## Progress
 - **2026-12-13 21:54 · Berk** — Berk 13.12.: gestapelte Buchstaben; Hoechstzahl Buchstaben je Name, damit mindestens 3 Boardnamen gleichzeitig sichtbar sind; ein Pfeil zeigt weitere Boards an.
 - **2026-12-13 22:39 · Berk** — Auslegung: 'aktive Boards' = die Boards dieses Repos aus KVMG0K (.jaira/active-boards, Shift+Pfeil), nicht die Projekte (1-9). Die Projektzeile oben bleibt wie sie ist. Alle Namen werden gleich gekuerzt (DoD 1 vom 13.12. ersetzt den Titel 'das offene ausgeschrieben'); der volle Name steht weiter im Kopf ('board: <name>'). Das offene Board steht in der Leiste auch wenn es nicht aktiv ist (ueber b geoeffnet), sonst waere 'wo bin ich' nicht beantwortet. Nur die Board-Ansicht bekommt die Leiste, nicht die Kompaktansicht (v).
+- **2026-12-13 23:05 · Berk** — Bildschirmabzuege (Text, tmux capture-pane, Testboard ohne Remote): vorher /home/berk/jaira-reports/2026-12-13/qntdn9/before-80x24.txt, /home/berk/jaira-reports/2026-12-13/qntdn9/before-120x35.txt; nachher /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x24.txt, /home/berk/jaira-reports/2026-12-13/qntdn9/after-120x35.txt, nach 6x Shift+runter /home/berk/jaira-reports/2026-12-13/qntdn9/after-80x24-shiftdown6.txt. Gelernt: die Spalten sind bodyHeight hoch (Rahmen eingerechnet), nicht bodyHeight+2; eine Lane mit '+N more' ragt eine Zeile darueber hinaus (schon vorher so). Deshalb nimmt die Leiste bodyHeight und nicht lipgloss.Height der Spalten, sonst wechselt die Buchstabenzahl je nach Board. Verworfen: ein Trennstrich in Spalte 3 - er doppelt den Rahmen der ersten Lane ('││').
