@@ -25,7 +25,8 @@ related:
 follows: 01M9816FXTEQRH5NQT0DTGZQRJ
 commits: []
 created-at: 2026-12-09T12:49:44Z
-updated-at: 2026-12-09T12:49:44Z
+updated-at: 2026-12-13T21:55:25Z
+updated-by: Berk
 ---
 
 # Nutzer benchmarken ihr eigenes Board: goldene Tickets je Board-Thema, ausgeliefert mit jaira
