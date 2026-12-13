@@ -21,7 +21,7 @@ related: []
 follows: 01M4X5KRHB3FMQDH04Z1YTE87T
 commits: []
 created-at: 2026-11-30T02:37:48Z
-updated-at: 2026-12-09T12:54:43Z
+updated-at: 2026-12-13T22:38:20Z
 updated-by: Berk
 ---
 
@@ -45,3 +45,4 @@ updated-by: Berk
 
 ## Progress
 - **2026-12-09 12:54 · Berk** — Berk am 09.12.: Sobald die globale Board-Karte gebaut ist, Berk fragen, ob sie als eigenes Board ganz oben in die Reihenfolge der aktiven Boards soll: Shift+hoch zeigt dann Lanes Backlog und Feature-Ideen, eine Luecke, dann jedes Board als farbiger Block mit Statuszahlen (aktiv bearbeitet n, wartet auf Mensch n, done n) statt Tickets, und man sieht, welche Backlog-Tickets zu welchem Board gehen. Entwurf der Karte: Fable-Brainstorm vom 09.12.
+- **2026-12-13 22:38 · Berk** — 13.12.2026 Berk: Entwurf der globalen Board-Karte angenommen. Schnitt 1 (Karte ohne Linien) ist jetzt ein eigenes Ticket, das diesem folgt. Dieses Ticket behaelt Schnitt 2: Linien zwischen Boards (Uebergabe gelesen/ungelesen, Share-Lane DEGZ5T, Join VBYDNG, Daten aus 8469F5). Taste: b aus der Graph-Ansicht, nicht 'zweite Stufe von v'; DoD 1 ist damit ueberholt. Spaeter Schnitt 3: Leben (Animation, Paar hervorheben, Worker-Zaehler).
