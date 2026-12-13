@@ -1108,26 +1108,24 @@ supply, so an agent can fix and retry without parsing prose.
 j k ↓ ↑   card            /       filter (key:value narrows to one field;
                                   spaces combine, a comma means or)
 g End     first / last    m       move ticket      ?   help
-v         compact view    x       archive          r   reload
+v G       graph view      x       archive          r   reload
 z         hide empty lanes        q   quit
-G         graph view: loops, who runs each lane, every worktree's workers
+          (loops, who runs each lane, every worktree's workers)
 u         only some people's tickets (space ticks, enter applies)
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what
 S         settings: lanes, the default board, days of logbook shown
 
-Compact view (v): the whole flow as steps with arrows, agents counted per step,
-an arrow lit when work just moved. ad/←→ pick a step, enter opens it full width,
-1-9 switch project, q/esc leave it as q leaves the board.
-
-Graph view (G): the compact view plus who runs each step, its loops, the workers
-of every worktree. t steps the highlighted lane's tier, +/- set how many agents
-run it at once (1 to 9); both are written to the lane file as model-tier and
-agents. v goes back to the board.
+Graph view (v or G): the whole flow as steps with arrows, agents counted per
+step, an arrow lit when work just moved, who runs each step, its loops, the
+workers of every worktree. ad/←→ pick a step, enter opens it full width, 1-9
+switch project, t steps the highlighted lane's tier, +/- set how many agents run
+it at once (1 to 9); both are written to the lane file as model-tier and agents.
+v or G go back to the board, q/esc leave it as q leaves the board.
 
 In an opened step: jk ticket, g/End first/last, hl next/previous lane (stays in
-this view), enter open ticket, q/esc/v back to the compact view.
+this view), enter open ticket, q/esc/v/G back to the graph view.
 
 In an open ticket:
 e   edit fields (enter newline, ctrl+s save)     a   accept (at a checkpoint)
@@ -1151,7 +1149,7 @@ x   remove a board — choose what goes, the cursor starts on No
 `q` goes one page back, on every page, to the same place `esc` goes. The board
 is the top page: there `q` goes back to the launcher, or quits jaira when it
 was started without one (`jaira board`), and `esc` clears the filter. The
-compact view is the board seen another way, so `q` and `esc` both leave it the
+graph view is the board seen another way, so `q` and `esc` both leave it the
 way `q` leaves the board. In a text field `q` is a letter, and `esc` is the way
 back.
 

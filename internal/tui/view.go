@@ -1168,7 +1168,7 @@ func (m *Model) statusBar() string {
 	if m.anim {
 		cHint = "c still"
 	}
-	keys := []string{"enter open", "l links", "v compact", zHint, cHint, "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
+	keys := []string{"enter open", "l links", "v graph", zHint, cHint, "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
 	prefix := ""
 	if len(m.warnings) > 0 {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
@@ -1858,13 +1858,12 @@ func (m *Model) renderHelp() string {
 			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, and how many days of the logbook the terminal lane shows"},
 		}},
 		{"Compact view", [][2]string{
-			{"v", "the whole flow at a glance, agents counted per step"},
-			{"G", "the graph view: agents per step, all worktrees, who runs each (tier or Person), loops ↺ ×n with a double-bordered target"},
+			{"v G", "the graph view: the whole flow at a glance, agents per step, all worktrees, who runs each (tier or Person), loops ↺ ×n with a double-bordered target"},
 			{"t + -", "in the graph view, set the highlighted lane in its lane file: t steps the tier, + and - the agents that run it at once (1 to 9)"},
 			{"q esc", "leave it, as q leaves the board"},
 			{"enter", "open the highlighted step: one lane, filling the screen"},
 			{"h l ← →", "in that view, next / previous lane, without leaving it"},
-			{"q esc v", "back to the compact view"},
+			{"q esc v G", "back to the graph view"},
 		}},
 	}
 	for _, s := range sections {

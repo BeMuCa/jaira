@@ -31,7 +31,7 @@ func (m *Model) laneFocusKey(s string) {
 		m.moveLane(1)
 	case "enter":
 		m.openDetail()
-	case "esc", "v", "q":
+	case "esc", "v", "G", "q":
 		// Back to the compact view it was opened from, never to the board — the
 		// board is the sideways view this screen replaces. q joins esc/v here
 		// (rather than quitting, as it does on the board) because lane focus is
