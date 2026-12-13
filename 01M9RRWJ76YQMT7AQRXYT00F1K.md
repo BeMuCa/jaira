@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:57:19Z
+updated-at: 2026-12-13T23:57:21Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
@@ -126,3 +126,4 @@ review-verdict-gaps: |-
 - **2026-12-13 23:50 · Berk** — bughunt: done at 583d95ce5 - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt since 3ff1c20e4; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/T00F1K.md docs/COMMANDS.md internal/tui/graph.go internal/tui/graph_test.go internal/tui/model.go internal/tui/pipeline.go internal/tui/pipeline_test.go internal/tui/view.go
 - **2026-12-13 23:55 · Berk** — review: done at 583d95ce5
 - **2026-12-13 23:55 · Berk** — review: fix-now: add a "no lanes" variant (m.lanes.Lanes = nil) to the table in TestGraphNeverOverflowsTheTerminal (internal/tui/graph_test.go:362). DoD 8 names 0 lanes and its proof claims this test, but no variant covers it. The behaviour is already right (scratch run passed), so this adds a test row and no code change. Verdict stays accept; the other notes in review-gaps go to the person as they are.
+- **2026-12-13 23:57 · Berk** — in-progress round 5 (review fix-now + small edges): zero-lane row added to TestGraphNeverOverflowsTheTerminal (review L1); a short window ends the cut info with '… n more lines in a taller window' instead of a silently shorter worker list (L2, TestGraphSaysWhatAShortWindowCuts); a rail that runs past the scroll window's edge ends in ◀/▶ in the margin (L3, TestGraphShrinksThenScrolls). Left for Berk: L4 the main row moves when a fan-out grows (brief L15 'Abhilfe' optional) - a fixed row would waste height on boards without fan-out; '· free' English (L6).
