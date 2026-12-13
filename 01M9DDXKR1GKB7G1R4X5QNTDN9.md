@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T21:54:46Z
+updated-at: 2026-12-13T21:54:48Z
 updated-by: Berk
 ---
 
@@ -31,6 +31,7 @@ updated-by: Berk
 - [ ] Die Leiste ist hoechstens 3 Spalten breit und verschwindet bei nur einem Board
 - [ ] Bei 80x24 bleibt das Board benutzbar; vorher und nachher als Bildschirmabzug am Ticket
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [ ] Passen nicht alle aktiven Boards in die Hoehe, zeigt ein Pfeil oben bzw. unten, dass es weitere gibt
 
 ## Options
 
