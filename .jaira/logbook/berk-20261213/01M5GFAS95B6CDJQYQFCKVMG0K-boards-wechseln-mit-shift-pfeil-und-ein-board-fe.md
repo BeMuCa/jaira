@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAS95B6CDJQYQFCKVMG0K
 title: "Boards wechseln mit Shift+Pfeil und ein Board-Fenster auf b mit aktiven Boards, Ersteller und Lanes"
-status: testing
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -15,17 +15,37 @@ tags:
   - tui
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 7764e9120d16533412d922b0009deefff574e108
+  - d04e4519c3f3e39fad799cb691107a10fa4ad69c
+  - 2aaffb922f9b0f330080232da35e5beedca25e12
 created-at: 2026-10-22T00:14:17Z
-updated-at: 2026-10-30T02:14:13Z
-updated-by: berkc
+updated-at: 2026-12-13T22:36:15Z
+updated-by: Berk
 claimed-by: berk-ca-1397863
 claimed-at: 2026-10-30T01:57:38Z
 outcome-what: "b on the board opens a window of every board (name, creator from git, lanes, tick on active ones; order active, most recently shown, rest; space toggles active, enter shows the board); shift+up/down on the board steps through the active boards; active boards are stored in .jaira/active-boards via core/lane ActiveBoards/SetBoardActive"
 outcome-why: berkc wants to rotate through the boards the teamlead may use and to see and choose them in one window; b used to step blindly through every board
 outcome-resolves: "DoD 1 stepBoard + tests; DoD 2 openBoards/renderBoards + TestBOpensTheBoardWindow; DoD 3 SetBoardActive writes .jaira/active-boards, the setting 57TDND will read; DoD 4 help line, detail b left to P3VS02; DoD 5 core/release/notes/KVMG0K.md"
-review-summary: none
-review-gaps: "SetBoardActive writes through the existing writeIDList (core/lane/order.go) instead of its own join+WriteFile; considered and left: keyBoards beside tickPicker (different semantics, see critique note), the one-board message moved from nextBoard into stepBoard (moved, not copied), AllBoards read twice per b press (one ReadDir, not worth folding)"
+review-summary: "Pressing b on the board no longer jumps to the next board. It now opens a window that lists every board: the name as a heading, a tick (active) or circle (not active), the creator (author of the first git commit of the board's lanes directory, or 'creator unknown: not committed yet'), and its lanes joined by arrows. Order: active boards (default first, then by name), then inactive ones most recently shown first (per-machine stamp in ~/.jaira/repo/<key>/boards-seen.json), then the rest. In the window, space toggles a board and writes .jaira/active-boards (one name per line, today's board as 'default'; no file = all active; the last active board cannot be switched off), enter shows that board, and esc/q/b close it. shift+down/up on the board steps through the active boards only, wrapping round, and skips inactive ones; in an open ticket shift+arrows still scroll. New in core: lane.AllBoards, ActiveBoards, SetBoardActive and gitrepo.FirstAuthor. The help line reads 'p b ⇧↓↑'. The release note core/release/notes/KVMG0K.md has 2 lines. nextBoard is removed, and the old b tests are renamed to shift+down."
+review-gaps: |-
+  note: once space has written .jaira/active-boards (even after toggling a board off and back on), a board added later is inactive by default. Without the file, every board is active. Nothing documents that difference
+  note: so far nothing but the TUI reads .jaira/active-boards. jaira boards --json and the teamlead do not yet, and 57TDND is meant to add that. Until then the tick changes shift+arrow cycling only
+  note: SetBoardActive goes through writeIDList, which first creates .jaira/lanes/. That is harmless, because an empty lanes directory does not count (ProjectLanesActive needs a lane file), but it is a side effect of writing a file next to it
+  note: openBoards calls git log once per board each time b is pressed. Critique measured 15 ms; a repository with many boards or a slow disk would feel it
+test-verdict: "pass: go build, go vet, go test ./... -race -timeout 20m after go clean -testcache all RC=0; DoD 1-5 checked against the tree (proof lines re-read after optimize); built binary run in tmux on a scratch repo with boards default/docs/video: b showed name, 'created by Tess Tester' for the committed board and 'creator unknown' for the others, lanes joined by arrows; space on docs wrote .jaira/active-boards = default,video; shift+down/up stepped default->video->default and skipped docs; reopened b listed default, video, then ○ docs; enter on docs showed it, shift+down from there went to video; boards-seen.json written under JAIRA_HOME/repo/"
+review-verdict: "The diff meets all 5 DoD items: shift+arrows step through active boards only, b opens the window with name, creator, lanes, ticks and the required order, space writes .jaira/active-boards, the help line is updated, and the release note is present. go vet ./... is clean and go test ./... passes, including the 6 new or renamed board tests. No defects found. The notes are about what the active setting does not reach yet (57TDND) and one default-behaviour subtlety."
+review-round: 1
+review-check: |-
+  1. cd /home/berkc/code/X_General/jaira-KVMG0K && go build -o /tmp/jaira-kvmg ./cmd/jaira
+  2. In a scratch copy of a repo with a .jaira board, create two boards: mkdir -p .jaira/boards/video/lanes .jaira/boards/docs/lanes and copy one lane file from .jaira/lanes/ into each
+  3. Run /tmp/jaira-kvmg in that repo and press shift+down: the header shows 'board: docs'. Press it again for video, and again to come back to today's board
+  4. Press b: a 'Boards' window lists default, docs and video, each with a tick, a 'created by ...' or 'creator unknown: not committed yet' line, and its lanes joined by arrows
+  5. Press j to reach docs, then space: its tick becomes a circle, and cat .jaira/active-boards prints 'default' and 'video'
+  6. Press esc, then shift+down twice: docs is skipped (default, video, default)
+  7. In the window, switch off every board but one, then press space on the last: a red line says 'The last active board stays active'
+  8. Open a ticket (enter) and press shift+down: the ticket scrolls and the board does not change
+  Without a UI: go test ./internal/tui -run 'Shift|BOpens|SpaceToggles' and go test ./core/lane -run TestActiveBoards
 ---
 
 # Boards wechseln mit Shift+Pfeil und ein Board-Fenster auf b mit aktiven Boards, Ersteller und Lanes
@@ -69,3 +89,5 @@ review-gaps: "SetBoardActive writes through the existing writeIDList (core/lane/
 - **2026-10-30 02:00 · berkc** — pre-process: jaira boards --json und der Teamlead-Skill lesen active-boards hier NICHT - das ist 57TDNDs DoD und internal/cli/boards.go ist gerade Baustelle von 4G07X9/Y2C9QN. Dieses Ticket legt Speicherort und core/lane-Funktionen fest, die 57TDND dann nur noch aufruft.
 - **2026-10-30 02:12 · berkc** — in-progress: Die Hilfe ist auf 60 Zeilen ausgereizt - TestHelpExplainsEveryCardMark (150x60) faellt, sobald eine Zeile dazukommt; deshalb steht shift+↓↑ in der bestehenden 'p b'-Zeile statt in einer eigenen. wintrap-Test verbietet dir+"/x" in Tests (filepath.Join). Ersteller kommt aus git log --reverse ueber den Lanes-Ordner (gitrepo.FirstAuthor); ein ungeteiltes .jaira (gitignored) zeigt 'creator unknown'.
 - **2026-10-30 02:12 · berkc** — critique (Runde 1, ganzer Diff): stehen gelassen - (a) keyBoards nutzt nicht tickPicker (ticks.go): der schreibt die Haken erst bei enter in den Filter, hier schreibt space sofort die Datei; gleiche Mechanik waere falsche Semantik. (b) gitrepo.FirstAuthor laeuft synchron beim Druck auf b, einmal pro Board: 15 ms auf diesem Repo (1526 Commits) gemessen, kein Cache noetig. (c) ActiveBoards faellt auf alle zurueck, wenn die Datei nur geloeschte Boards nennt - realer Zustand nach dem Loeschen eines Boards, nicht spekulativ. (d) Hilfe: shift+↓↑ teilt sich die 'p b'-Zeile, weil die Hilfe auf 60 Zeilen ausgereizt ist (siehe in-progress-Note).
+- **2026-10-30 02:27 · berkc** — review (fresh context): no blocker. Diff checked against DoD 1-5; go vet + go test ./... green. 4 notes in review-gaps (active-boards file freezes the default for boards added later; only the TUI reads it until 57TDND; writeIDList mkdirs .jaira/lanes; git log per board on b). Worktree also carries untracked .jaira/milestones/, which does not belong to this ticket and is not in the diff.
+- **2026-12-13 22:36 · Berk** — Berk accepted in the chat on 13.12.2026, Claude executed the move
