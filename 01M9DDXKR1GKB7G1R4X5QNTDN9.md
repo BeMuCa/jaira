@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXKR1GKB7G1R4X5QNTDN9
 title: "Die aktiven Boards stehen als Reiter senkrecht am linken Rand, das offene ausgeschrieben"
-status: todo
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T22:37:47Z
+updated-at: 2026-12-13T22:39:35Z
 updated-by: Berk
 ---
 
