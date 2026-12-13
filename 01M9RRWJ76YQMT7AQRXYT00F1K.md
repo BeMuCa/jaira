@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:24:53Z
+updated-at: 2026-12-13T23:24:55Z
 updated-by: Berk
 ---
 
@@ -52,7 +52,8 @@ updated-by: Berk
 - [ ] seen by a person: Graph bei 120 und bei 80 Spalten auf einem Testboard
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/T00F1K.md
-- [ ] edges: 0 tickets / 0 lanes / lane names longer than the box / 9 agents / a loop to a lane not on the board / width 30..250 and height 16..60 never overflow the terminal; one table test
+- [x] edges: 0 tickets / 0 lanes / lane names longer than the box / 9 agents / a loop to a lane not on the board / width 30..250 and height 16..60 never overflow the terminal; one table test
+  proof: internal/tui/graph_test.go TestGraphNeverOverflowsTheTerminal (8 variants x widths 30..250 x heights 16..60 x every focus)
 
 ## Options
 
