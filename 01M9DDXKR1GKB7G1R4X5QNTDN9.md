@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T22:39:35Z
+updated-at: 2026-12-13T22:39:37Z
 updated-by: Berk
 ---
 
@@ -32,6 +32,7 @@ updated-by: Berk
 - [ ] Bei 80x24 bleibt das Board benutzbar; vorher und nachher als Bildschirmabzug am Ticket
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] Passen nicht alle aktiven Boards in die Hoehe, zeigt ein Pfeil oben bzw. unten, dass es weitere gibt
+- [ ] seen by a person: die Leiste links auf dem Demo-Board bei 120x35 und 80x24 (Pfeile, Hervorhebung, Kuerzung)
 
 ## Options
 
