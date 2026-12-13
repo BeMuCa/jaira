@@ -27,7 +27,8 @@ related:
 follows: 01M9816FXTEQRH5NQT0DTGZQRJ
 commits: []
 created-at: 2026-12-09T12:49:20Z
-updated-at: 2026-12-09T12:49:20Z
+updated-at: 2026-12-13T21:55:15Z
+updated-by: Berk
 ---
 
 # XKS048 messen: critique und optimize im frischen Agenten gegen denselben Agenten, auf 10 goldenen Tickets
