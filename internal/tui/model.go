@@ -290,7 +290,7 @@ type Model struct {
 	unsent map[string]bool
 
 	// inboxEntries is what waits for this person (core/inbox), newest first,
-	// and inboxMarked the ids a card shows the ✉ mark for. Both are read on
+	// and inboxMarked the ids a card shows the mark for. Both are read on
 	// every reload. commsTab, commsIdx, chatIdx, chatPartners and chatLines
 	// are the Comms view (i): its tab, the cursor in the notification list,
 	// the cursor in the partner list and the conversation it shows.

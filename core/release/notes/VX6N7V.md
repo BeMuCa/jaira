@@ -1,5 +1,5 @@
 - ! Press `i` (not `B`) to open Comms: its Notification tab lists what waits for you, newest first, and its Chat tab shows your messages with teammates; `N` and `C` switch between the tabs, and `esc` closes Comms.
-- Read the `✉ n` block beside the ticket count: n is how many entries wait for you unacknowledged, and the block is highlighted while n is above zero.
+- Read the `@ n` block beside the ticket count: n is how many entries wait for you unacknowledged, and the block is highlighted while n is above zero.
 - In Comms, press enter on an entry to open its ticket and clear that entry only, or press `x` to clear only the selected entry; opening Comms clears nothing.
 - ! The banner line above the lanes and the old inbox list are gone: press `i` for Comms, which replaces both.
 - `jaira inbox` lists what the board asks of you as well: a question on your ticket, a ticket waiting for your acceptance, a finished ticket with no pull request, a finished milestone; in `--json` each ticket carries its own `kind`.

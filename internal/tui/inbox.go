@@ -41,12 +41,12 @@ func (m *Model) loadInbox() {
 	m.commsIdx = min(m.commsIdx, max(0, len(m.inboxEntries)-1))
 }
 
-// inboxMarkFor is the ✉ on a card whose ticket has something waiting.
+// inboxMarkFor is the mark on a card whose ticket has something waiting.
 func (m *Model) inboxMarkFor(id string) string {
 	if !m.inboxMarked[id] {
 		return ""
 	}
-	return styAsks.Render("✉ new")
+	return styAsks.Render("new")
 }
 
 // commsBlock is the Comms block in the board's head: how many entries wait
@@ -56,10 +56,10 @@ func (m *Model) commsBlock() string {
 }
 
 // commsBlockAt is the block with sep between the mark and the count. A header
-// with no room left shows the short form, sep "" ("✉3").
+// with no room left shows the short form, sep "" ("@3").
 func (m *Model) commsBlockAt(sep string) string {
 	n := len(m.inboxEntries)
-	text := fmt.Sprintf("✉%s%d", sep, n)
+	text := fmt.Sprintf("@%s%d", sep, n)
 	if n == 0 {
 		return styMeta.Render(text)
 	}
