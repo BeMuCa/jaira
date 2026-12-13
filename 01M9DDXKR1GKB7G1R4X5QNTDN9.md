@@ -19,11 +19,14 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T23:05:33Z
+updated-at: 2026-12-13T23:05:53Z
 updated-by: Berk
 outcome-what: "Neue Leiste links in der Board-Ansicht (internal/tui/boardtabs.go): jedes aktive Board (plus das offene, falls inaktiv) senkrecht Buchstabe fuer Buchstabe, gekuerzt auf (Hoehe-4)/3 Buchstaben, hoechstens 8, Rest als ⋮; ▌ markiert das offene Board; ▲/▼ wenn nicht alle passen, das Fenster haelt das offene Board sichtbar. 3 Spalten breit, nur ab zwei Boards; renderBoard gibt den Lanes 3 Spalten weniger und verschiebt die Link-Linien-Koordinaten. Liste wird in reload() und beim Umschalten im b-Fenster gelesen, nicht pro Frame. Release-Notiz QNTDN9.md."
 outcome-why: "Man soll jederzeit sehen, auf welchem Board man steht und welche anderen aktiv sind, ohne die Kopfzeile zu lesen (Berk 09.12./13.12.)."
 outcome-resolves: "DoD 1,2,4,5,7 mit Tests (TestBoardTabsBar, TestBoardTabsBlockSize, TestBoardTabLettersLeaveRoomForThree); DoD 3 mit tmux-Abzuegen vorher/nachher unter jaira-reports/2026-12-13/qntdn9. Vier Kategorien: Nebenlaeufigkeit - ein anderer Schreiber an .jaira/active-boards wird beim naechsten reload gelesen; Fehlerpfad - ActiveBoards faellt bei Lesefehler auf alle Boards zurueck, nichts wird geschrieben; ungewoehnliche Eingabe - Namen sind per Regex ASCII (eine Zelle pro Buchstabe), sehr niedrige Hoehe und Overflow getestet; Berechtigungen - nichts Neues von aussen vertraut. Offen fuer eine Person: DoD 6 (seen by a person)."
+review-summary: |-
+  internal/tui/boardtabs.go renderBoardTabs: the row struct {mark, letter} plus the fill-in loop is a detour; build each row directly as its 3-cell string (blank row = three spaces) and pad the slice to height
+  internal/tui/view.go:302: the comment on the bar's height sits above barW, far from the bodyHeight it explains; put that half next to the renderBoardTabs call
 ---
 
 # Die aktiven Boards stehen als Reiter senkrecht am linken Rand, das offene ausgeschrieben
