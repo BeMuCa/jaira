@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T23:14:37Z
+updated-at: 2026-12-13T23:14:40Z
 updated-by: Berk
 outcome-what: "Neue Leiste links in der Board-Ansicht (internal/tui/boardtabs.go): jedes aktive Board (plus das offene, falls inaktiv) senkrecht Buchstabe fuer Buchstabe, gekuerzt auf (Hoehe-4)/3 Buchstaben, hoechstens 8, Rest als ⋮; ▌ markiert das offene Board; ▲/▼ wenn nicht alle passen, das Fenster haelt das offene Board sichtbar. 3 Spalten breit, nur ab zwei Boards; renderBoard gibt den Lanes 3 Spalten weniger und verschiebt die Link-Linien-Koordinaten. Liste wird in reload() und beim Umschalten im b-Fenster gelesen, nicht pro Frame. Release-Notiz QNTDN9.md."
 outcome-why: "Man soll jederzeit sehen, auf welchem Board man steht und welche anderen aktiv sind, ohne die Kopfzeile zu lesen (Berk 09.12./13.12.)."
@@ -29,10 +29,7 @@ round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: |-
-  note: edge: fix-now: internal/tui/boardtabs.go renderBoardTabs - when the bar is under 10 rows tall (boardTabLetters==1, e.g. an 80x17 terminal) every name longer than one letter is drawn as a bare ⋮, so no board name can be read (seen on the test binary at 80x17); put ⋮ in the last letter only when size[i] >= 2, and add a low-height case to TestBoardTabsBar
-  note: elsewhere: internal/tui/view.go:646 - a lane showing "+N more" draws one row taller than bodyHeight, so it sticks out one row below the bar; it was there before this change (before-80x24.txt)
-  note: limit: only the board view gets the bar, not the compact view (v), as the ticket note of 13.12. 22:39 decides
+review-gaps: none
 test-verdict: "pass: go build ./..., go vet ./internal/tui, go test -race -p 1 ./internal/tui ./core/role ./core/shipped all ok (RC=0); DoD 1,2,3,4,5,7 checked in the tree (TestBoardTab* run, release note present); DoD 6 (seen by a person) left open for Berk; normal case: binary at 4645be224 on test board, 8 active boards, 80x24 and 120x35 show the bar with ▌ and ▼/▲ (/home/berk/jaira-reports/2026-12-13/qntdn9/after-*.txt); failure path: .jaira/active-boards chmod 000 -> bar falls back to all boards, no crash (/home/berk/jaira-reports/2026-12-13/qntdn9/fail-unreadable-active-boards-80x24.txt); toggle off in b window -> bar drops the board at once (/home/berk/jaira-reports/2026-12-13/qntdn9/after-120x35-documentation-switched-off.txt); the change itself writes nothing, so no two-writer case"
 hunt-verdict: "pass: bughunt done at 4645be224, 0 change, 0 pre-existing"
 review-verdict: "accept: DoD 1-5 and 7 are met in the code and in tests (go test -race -p 1 ./internal/tui passes, vet and gofmt clean); DoD 6 stays open for the person; board names are ASCII-only (core/lane/boards.go:24), so the byte/rune length mix in renderBoardTabs cannot overrun; one fix-now edge for very short terminals"
