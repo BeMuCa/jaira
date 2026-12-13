@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:24:43Z
+updated-at: 2026-12-13T23:24:45Z
 updated-by: Berk
 ---
 
@@ -41,7 +41,8 @@ updated-by: Berk
 
 - [x] Lanes erscheinen als Kaesten mit Pfeilen, Name oben und Tier unten im Rahmen, mittig im Fenster; Test
   proof: internal/tui/graph_test.go TestGraphDrawsLanesAsBoxesWithArrowsCentred; drawing in internal/tui/graph.go graphCanvas/drawBox
-- [ ] Jede Loop-Rueckkante ist als Schiene mit ihrer Grenze sichtbar; Test
+- [x] Jede Loop-Rueckkante ist als Schiene mit ihrer Grenze sichtbar; Test
+  proof: internal/tui/graph_test.go TestGraphDrawsEveryLoopAsARail; graph.go graphRails + rail drawing in graphCanvas
 - [ ] Eine Lane mit agents >= 2 zeigt je Agent einen Block mit seinem Ticket oder '· frei', ab 4 Agenten oder zu wenig Hoehe Zeilen in einem Kasten; Test
 - [ ] Bei schmalem Fenster schrumpft der Graph stufenweise und scrollt danach links/rechts; 80x24 bleibt benutzbar; Test
 - [ ] M, u und / waehlen auch im Graph die gezeigten Tickets; Worker ausgefilterter Tickets erscheinen als '+n'; Test
