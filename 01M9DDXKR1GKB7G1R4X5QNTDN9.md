@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-13T21:54:37Z
+updated-at: 2026-12-13T21:54:46Z
 updated-by: Berk
 ---
 
@@ -27,7 +27,7 @@ updated-by: Berk
 
 ## Definition of Done
 
-- [ ] Ganz links steht eine Leiste mit einem Eintrag je aktivem Board; das offene ist ausgeschrieben (Buchstaben untereinander), die anderen zeigen Nummer und Anfangsbuchstaben
+- [ ] Ganz links steht eine Leiste mit einem Eintrag je aktivem Board, jeder Name als Buchstaben untereinander; jeder Name ist auf eine Hoechstzahl Buchstaben gekuerzt, so dass mindestens 3 Boardnamen gleichzeitig zu sehen sind; das offene Board ist hervorgehoben
 - [ ] Die Leiste ist hoechstens 3 Spalten breit und verschwindet bei nur einem Board
 - [ ] Bei 80x24 bleibt das Board benutzbar; vorher und nachher als Bildschirmabzug am Ticket
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
