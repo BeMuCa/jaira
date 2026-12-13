@@ -1,7 +1,7 @@
 ---
 id: 01M9RVSS600134RRDRY9K57NAG
 title: "Die Tastenzeile unter dem Board nennt c still, z thin empty und v compact nicht mehr"
-status: in-progress
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,10 +18,13 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-13T23:28:54Z
-updated-at: 2026-12-13T23:42:35Z
+updated-at: 2026-12-13T23:42:37Z
 updated-by: Berk
 claimed-by: fix-K57NAG
 claimed-at: 2026-12-13T23:42:17Z
+outcome-what: "Removed v compact, z thin empty/widen empty and c still/animate from the board key line"
+outcome-why: Berk does not want those three in the always-visible hint line; keys unchanged and listed in ?
+outcome-resolves: The key line under the board no longer shows them
 ---
 
 # Die Tastenzeile unter dem Board nennt c still, z thin empty und v compact nicht mehr
