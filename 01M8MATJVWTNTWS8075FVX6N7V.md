@@ -25,7 +25,7 @@ related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-13T23:50:24Z
+updated-at: 2026-12-13T23:50:26Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-08T14:43:25Z
@@ -95,7 +95,8 @@ stop-after-fix: "true"
   proof: internal/tui TestTheNotificationListPutsYourMoveAboveFYI; core/inbox TestEveryKindHasAMarkerAndABlock
 - [x] Chat: im TUI antworten. Cursor startet links in der Personenliste; Enter betritt das Gespraech, Enter beginnt zu tippen, Enter sendet; leere Nachricht geht nicht; Esc verlaesst Tippen, dann Gespraech, dann Comms; Senden ueber denselben Weg wie jaira msg
   proof: internal/tui TestTheChatSendsAReplyAndEscStepsBackOut, TestAFailedSendKeepsTheLine
-- [ ] @<handle> im Text verweist auf ein Ticket, @<milestone> auf einen Milestone; m im Gespraech oeffnet den Verweis der gewaehlten Nachricht, bei mehreren ein kleines Popup zur Auswahl; Text bleibt untrusted (inbox.Clean)
+- [x] @<handle> im Text verweist auf ein Ticket, @<milestone> auf einen Milestone; m im Gespraech oeffnet den Verweis der gewaehlten Nachricht, bei mehreren ein kleines Popup zur Auswahl; Text bleibt untrusted (inbox.Clean)
+  proof: internal/tui TestMOpensWhatAMessageMentions; core/inbox TestMentionsAreTheNamesAfterAnAtSignEachOnce
 
 ## Options
 
