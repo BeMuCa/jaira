@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-13T23:24:51Z
+updated-at: 2026-12-13T23:24:53Z
 updated-by: Berk
 ---
 
@@ -50,7 +50,8 @@ updated-by: Berk
 - [x] M, u und / waehlen auch im Graph die gezeigten Tickets; Worker ausgefilterter Tickets erscheinen als '+n'; Test
   proof: internal/tui/graph_test.go TestGraphFollowsTheBoardFilter; pipeline.go shownTickets/pipelineSteps/workerLines hidden +n, pipelineKey M u /, model.go filterBack + esc clears filter in graph
 - [ ] seen by a person: Graph bei 120 und bei 80 Spalten auf einem Testboard
-- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/T00F1K.md
 - [ ] edges: 0 tickets / 0 lanes / lane names longer than the box / 9 agents / a loop to a lane not on the board / width 30..250 and height 16..60 never overflow the terminal; one table test
 
 ## Options
