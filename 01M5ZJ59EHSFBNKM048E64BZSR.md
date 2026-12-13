@@ -1,7 +1,7 @@
 ---
 id: 01M5ZJ59EHSFBNKM048E64BZSR
 title: "jaira show nennt die optionalen Lanes, an denen next_lane vorbeigeht"
-status: signoff
+status: done
 ready: true
 creator: BeMuCa
 goal: "jaira show --json fuehrt neben next_lane die optionalen Lanes (brainstorm, pre-process) auf, die uebersprungen werden, und wie man sie einschaltet (jaira dod <id> --option <lane>); ein Driver kann so Planung waehlen, statt sie unbemerkt zu verpassen."
@@ -14,11 +14,16 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 25217204c8124cdaab93bf83c14ea8ef292bfd30
+  - e3d9caff6ca88efa5968298ba24b43cbad979076
+  - 11fc00ae921b0828ed1f2ea667911c4b217fd7d5
+  - 8f37d9c76586b89cba735358adf2a70f90fac9ab
+  - e2cf7a3d40ee62e78d92199b3dbe9394561118d0
 created-at: 2026-10-27T20:52:19Z
-updated-at: 2026-11-23T22:42:07Z
+updated-at: 2026-12-13T21:55:42Z
 assignee: BeMuCa
-updated-by: BeMuCa
+updated-by: Berk
 claimed-by: worker-64bzsr
 claimed-at: 2026-11-23T01:10:10Z
 outcome-what: "jaira show --json gains unchosen_lanes: every unticked optional lane ahead of the ticket with lane, option and the 'jaira dod <id> --option <opt>' that turns it on; the agent block says so in one sentence"
