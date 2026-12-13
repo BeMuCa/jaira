@@ -41,27 +41,27 @@ func assignedEntry(tk *ticket.Ticket, from string) inbox.Entry {
 }
 
 func TestTheCommsBlockCountsUnseenAndTurnsAccentWhenThereIsOne(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
-	if out := stripANSI(m.render()); !strings.Contains(out, "✉ 0") {
-		t.Fatalf("an empty inbox: no dim ✉ 0 block in the head:\n%s", out)
+	if out := stripANSI(m.render()); !strings.Contains(out, "@ 0") {
+		t.Fatalf("an empty inbox: no dim @ 0 block in the head:\n%s", out)
 	}
-	if m.commsBlock() != styMeta.Render("✉ 0") {
+	if m.commsBlock() != styMeta.Render("@ 0") {
 		t.Errorf("an empty inbox: the block is not dim")
 	}
 
 	recordInbox(t, m, assignedEntry(tk, "alex"))
 	out := stripANSI(m.render())
-	if !strings.Contains(out, "✉ 1") {
-		t.Errorf("one unseen entry: no ✉ 1 block in the head:\n%s", out)
+	if !strings.Contains(out, "@ 1") {
+		t.Errorf("one unseen entry: no @ 1 block in the head:\n%s", out)
 	}
-	if m.commsBlock() != styAsks.Render("✉ 1") {
+	if m.commsBlock() != styAsks.Render("@ 1") {
 		t.Errorf("one unseen entry: the block is not in the accent colour")
 	}
 }
 
 func TestTheBannerIsGoneAndIOpensComms(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	recordInbox(t, m, assignedEntry(tk, "alex"))
 	if out := stripANSI(m.render()); strings.Contains(out, "new for you") || strings.Contains(out, "i open") {
@@ -77,19 +77,19 @@ func TestTheBannerIsGoneAndIOpensComms(t *testing.T) {
 }
 
 func TestTheCardOfAWaitingTicketKeepsItsMark(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
-	if out := stripANSI(m.render()); strings.Contains(out, "✉ new") {
+	if out := stripANSI(m.render()); cardMarks(out) > 0 {
 		t.Fatalf("an empty inbox shows a card marker:\n%s", out)
 	}
 	recordInbox(t, m, assignedEntry(tk, "alex"))
-	if out := stripANSI(m.render()); !strings.Contains(out, "✉ new") {
-		t.Errorf("the card of the assigned ticket has no ✉ marker:\n%s", out)
+	if out := stripANSI(m.render()); cardMarks(out) == 0 {
+		t.Errorf("the card of the assigned ticket has no new marker:\n%s", out)
 	}
 }
 
 func TestIOpensCommsAndNAndCSwitchTabs(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	press(m, "i")
 	if m.mode != modeComms {
 		t.Fatalf("i left the mode at %v, want Comms", m.mode)
@@ -113,7 +113,7 @@ func TestIOpensCommsAndNAndCSwitchTabs(t *testing.T) {
 }
 
 func TestIOnAnEmptyInboxSaysSo(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	press(m, "i")
 	if out := stripANSI(m.render()); !strings.Contains(out, "Nothing waiting for you") {
 		t.Errorf("Comms with nothing waiting does not say so:\n%s", out)
@@ -121,7 +121,7 @@ func TestIOnAnEmptyInboxSaysSo(t *testing.T) {
 }
 
 func TestTheNotificationListIsNewestFirst(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	older := assignedEntry(tk, "alex")
 	older.Key, older.At = "assigned:older", time.Now().Add(-time.Hour)
@@ -140,7 +140,7 @@ func TestTheNotificationListIsNewestFirst(t *testing.T) {
 }
 
 func TestTheDetailShowsEveryField(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	e := assignedEntry(tk, "alex")
 	e.Branch, e.Commit = "feat/abc123-limit", "9f3c2d1"
@@ -163,7 +163,7 @@ func TestTheDetailShowsEveryField(t *testing.T) {
 }
 
 func TestXAcksOnlyTheSelectedEntry(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	first := assignedEntry(tk, "sam")
 	first.Key = "assigned:first"
@@ -180,7 +180,7 @@ func TestXAcksOnlyTheSelectedEntry(t *testing.T) {
 }
 
 func TestOpeningCommsAcksNothing(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	recordInbox(t, m, assignedEntry(tk, "alex"), inbox.Entry{Key: "msg:x", Kind: inbox.Message, From: "sam", At: time.Now().UTC(), Text: "hi"})
 	press(m, "i")
@@ -191,7 +191,7 @@ func TestOpeningCommsAcksNothing(t *testing.T) {
 }
 
 func TestEnterOpensTheTicketAndAcksOnlyThatEntry(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	assigned := assignedEntry(tk, "alex")
 	about := inbox.Entry{Key: "msg:about-it", Kind: inbox.Message, ID: tk.ID, From: "alex", At: time.Now().Add(-time.Minute).UTC(), Text: "see the branch"}
@@ -208,7 +208,7 @@ func TestEnterOpensTheTicketAndAcksOnlyThatEntry(t *testing.T) {
 }
 
 func TestEnterOnAMessageAcksIt(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	recordInbox(t, m, inbox.Entry{
 		Key:  "msg:test",
 		Kind: inbox.Message,
@@ -227,7 +227,7 @@ func TestEnterOnAMessageAcksIt(t *testing.T) {
 }
 
 func TestTheChatTabIsReadOnlyAndSaysHowToAnswer(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	m.chatPartners = []string{inbox.Slug("alex")}
 	m.chatLines = []inbox.ChatLine{
 		{Mail: inbox.Mail{At: time.Now().Add(-2 * time.Minute), From: "alex", Text: "ready for review?"}},
@@ -261,7 +261,7 @@ func TestEveryNotificationKindIsListed(t *testing.T) {
 	}
 	for _, k := range kinds {
 		t.Run(string(k), func(t *testing.T) {
-			m := newTestModel(t, 150, 40)
+			m := newInboxModel(t, 150, 40)
 			tk := focusBacklog(t, m, "Rate limit the login endpoint")
 			e := inbox.Entry{Key: string(k) + ":test", Kind: k, ID: tk.ID, Title: tk.Title, From: "alex", At: time.Now().UTC()}
 			if k == inbox.Assigned {
@@ -281,14 +281,14 @@ func TestEveryNotificationKindIsListed(t *testing.T) {
 }
 
 func TestHelpListsTheCommsKey(t *testing.T) {
-	m := newTestModel(t, 150, 60)
+	m := newInboxModel(t, 150, 60)
 	if out := stripANSI(m.renderHelp()); !strings.Contains(out, "Comms") {
 		t.Errorf("the help screen does not list i for Comms:\n%s", out)
 	}
 }
 
 func TestOpeningATicketsDetailAcksItsEntries(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	recordInbox(t, m, assignedEntry(tk, "alex"))
 
@@ -303,7 +303,7 @@ func TestOpeningATicketsDetailAcksItsEntries(t *testing.T) {
 }
 
 func TestOpeningATicketsDetailLeavesItsMessagesWaiting(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	recordInbox(t, m,
 		assignedEntry(tk, "alex"),
@@ -321,18 +321,18 @@ func TestOpeningATicketsDetailLeavesItsMessagesWaiting(t *testing.T) {
 
 // The Comms block is in the header once, not twice.
 func TestTheCommsBlockRendersOnceInTheHead(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	recordInbox(t, m, assignedEntry(tk, "alex"))
-	if n := strings.Count(stripANSI(m.render()), "✉ 1"); n != 1 {
+	if n := strings.Count(stripANSI(m.render()), "@ 1"); n != 1 {
 		t.Errorf("the Comms block renders %d times in the head, want once", n)
 	}
 }
 
-// When the header has no room left for the full block, it shrinks to ✉N; the
+// When the header has no room left for the full block, it shrinks to @N; the
 // full form is kept as long as it fits.
 func TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	recordInbox(t, m, assignedEntry(tk, "alex"))
 	full, short := -1, -1
@@ -346,9 +346,9 @@ func TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull(t *testing.T) {
 			}
 		}
 		switch {
-		case strings.Contains(head, "✉ 1") && full < 0:
+		case strings.Contains(head, "@ 1") && full < 0:
 			full = w
-		case strings.Contains(head, "✉1") && short < 0:
+		case strings.Contains(head, "@1") && short < 0:
 			short = w
 		}
 	}
@@ -363,7 +363,7 @@ func TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull(t *testing.T) {
 // With more entries than the modal has rows, the list scrolls with the cursor:
 // the selected entry and the key hints are still on screen.
 func TestTheNotificationCursorStaysInsideTheModal(t *testing.T) {
-	m := newTestModel(t, 150, 30)
+	m := newInboxModel(t, 150, 30)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	var entries []inbox.Entry
 	for i := 0; i < 40; i++ {
@@ -384,7 +384,7 @@ func TestTheNotificationCursorStaysInsideTheModal(t *testing.T) {
 
 // The Chat tab shows the newest messages of a conversation that does not fit.
 func TestTheChatShowsTheNewestMessage(t *testing.T) {
-	m := newTestModel(t, 150, 30)
+	m := newInboxModel(t, 150, 30)
 	m.openComms()
 	m.commsTab = commsChat
 	m.chatPartners = []string{inbox.Slug("ada")}
@@ -405,7 +405,7 @@ func TestTheChatShowsTheNewestMessage(t *testing.T) {
 // is how jaira msg writes them, and shows a partner by name, not by slug.
 func TestTheChatTabReadsTheSlugsTheWriterUses(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
 	m.refSync = &refsync.Syncer{Repo: repo}
 	if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug("grace"), inbox.Mail{At: time.Now().UTC(), From: "grace", Text: "hello from grace"}); err != nil {
@@ -442,7 +442,7 @@ func mailRepo(t *testing.T) *gitref.Repo {
 // Enter on an entry whose ticket is not on the board shows a message. Dismissing
 // it, or pressing esc in Comms, lands on the board, not back in Comms.
 func TestEscAfterAMessageRaisedInCommsLandsOnTheBoard(t *testing.T) {
-	m := newTestModel(t, 120, 34)
+	m := newInboxModel(t, 120, 34)
 	recordInbox(t, m, inbox.Entry{Key: "gone", Kind: inbox.Assigned, ID: "01M8MATJVWTNTWS8075FVX6N7V", Title: "Gone", From: "ada", At: time.Now().UTC()})
 	m.openComms()
 	press(m, "enter")
@@ -457,7 +457,7 @@ func TestEscAfterAMessageRaisedInCommsLandsOnTheBoard(t *testing.T) {
 
 // A message in the Chat tab wraps to the pane: its last word is on screen.
 func TestTheChatWrapsALongMessageToThePane(t *testing.T) {
-	m := newTestModel(t, 100, 40)
+	m := newInboxModel(t, 100, 40)
 	m.openComms()
 	m.commsTab = commsChat
 	m.chatPartners = []string{inbox.Slug("ada")}
@@ -471,7 +471,7 @@ func TestTheChatWrapsALongMessageToThePane(t *testing.T) {
 }
 
 func TestBDoesNotOpenComms(t *testing.T) {
-	m := newTestModel(t, 150, 40)
+	m := newInboxModel(t, 150, 40)
 	press(m, "B")
 	if m.mode == modeComms {
 		t.Fatalf("B opened Comms; only i does")
@@ -480,7 +480,7 @@ func TestBDoesNotOpenComms(t *testing.T) {
 
 func TestCommsKeepsOneSizeWhateverItHolds(t *testing.T) {
 	size := func(entries int, tab string) (int, int) {
-		m := newTestModel(t, 120, 35)
+		m := newInboxModel(t, 120, 35)
 		tk := focusBacklog(t, m, "Rate limit the login endpoint")
 		var es []inbox.Entry
 		for i := 0; i < entries; i++ {
@@ -526,4 +526,36 @@ func TestCommsKeepsOneSizeWhateverItHolds(t *testing.T) {
 	if w0 < 100 || h0 < 30 {
 		t.Errorf("Comms is %dx%d on 120x35, want about nine tenths", w0, h0)
 	}
+}
+
+// newInboxModel is the test board with an empty inbox. The fixture holds a
+// finished ticket of this person with no pull request, for which the board
+// itself derives a pr_ready entry (core/inbox DeriveBoard, as designed); the
+// inbox tests count entries, so that one is acked up front.
+func newInboxModel(t *testing.T, w, h int) *Model {
+	t.Helper()
+	m := newTestModel(t, w, h)
+	for _, e := range m.inboxEntries {
+		if e.Kind == inbox.PRReady {
+			if err := inbox.Ack(m.store.RepoStateDir(), e.Key); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// cardMarks counts the "new" marks on cards: the word in a board line, not in
+// the key hints below the board ("n new").
+func cardMarks(out string) int {
+	n := 0
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "│") {
+			n += strings.Count(line, " new")
+		}
+	}
+	return n
 }
