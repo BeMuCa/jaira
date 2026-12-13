@@ -48,11 +48,20 @@ func (m *Model) modalOver(content string, under mode) string {
 	// screen now".
 	maxW := max(20, m.width-8)
 	maxH := m.modalHeight()
+	fixed := m.mode == modeComms && under == m.returnTo
+	if fixed {
+		maxW = m.commsWidth()
+	}
 	// The trailing newline every view ends with counts as a line once the
 	// content is split, and one line over the budget is what the clip then
 	// eats — the hint line at the bottom, which is the one part of a window
 	// a reader cannot work without.
-	box := styModal.MaxWidth(maxW).Render(clipHeight(strings.TrimRight(content, "\n"), maxH-2))
+	st := styModal.MaxWidth(maxW)
+	if fixed {
+		// Comms keeps one size: the box does not follow its content.
+		st = styModal.Width(maxW).Height(maxH)
+	}
+	box := st.Render(clipHeight(strings.TrimRight(content, "\n"), maxH-2))
 
 	x := max(0, (m.width-lipgloss.Width(box))/2)
 	y := max(0, (m.height-lipgloss.Height(box))/2)
@@ -72,7 +81,17 @@ func (m *Model) modalOver(content string, under mode) string {
 // here rather than repeat the arithmetic: three rounds of review found the
 // same defect, each time because the lines were counted in one place and
 // spent in another.
-func (m *Model) modalHeight() int { return max(6, m.height-6) }
+func (m *Model) modalHeight() int {
+	if m.mode == modeComms {
+		return max(6, min(m.height, m.height*9/10))
+	}
+	return max(6, m.height-6)
+}
+
+// commsWidth is the fixed outer width of the Comms box, about nine tenths of
+// the terminal, and commsInner the text width inside its border and padding.
+func (m *Model) commsWidth() int { return max(20, min(m.width, m.width*9/10)) }
+func (m *Model) commsInner() int { return max(16, m.commsWidth()-4) }
 
 // modalContent is modalHeight less the two border lines.
 func (m *Model) modalContent() int { return m.modalHeight() - 2 }

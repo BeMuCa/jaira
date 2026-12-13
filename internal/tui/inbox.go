@@ -194,17 +194,17 @@ func (m *Model) renderComms() string {
 	}
 	var b strings.Builder
 	b.WriteString(strings.Join(tabs, "   ") + "\n")
-	b.WriteString(styBar.Render(strings.Repeat("─", min(m.width, 40))) + "\n\n")
+	b.WriteString(styBar.Render(strings.Repeat("─", min(m.commsInner(), 40))) + "\n\n")
 	if m.commsTab == commsChat {
-		hints := wrapHints([]string{"j k move", "N C tabs", "esc close"}, max(1, m.width))
+		hints := wrapHints([]string{"j k move", "N C tabs", "esc close"}, max(1, m.commsInner()))
 		b.WriteString(m.renderChat(m.commsRows(2 + len(hints))))
-		b.WriteString("\n" + styMeta.Render(truncate("answer with: jaira msg <person> <text>", m.width)))
+		b.WriteString("\n" + styMeta.Render(truncate("answer with: jaira msg <person> <text>", m.commsInner())))
 		for _, l := range hints {
 			b.WriteString("\n" + styMeta.Render(l))
 		}
 		return b.String()
 	}
-	hints := wrapHints([]string{"enter open and ack", "x ack", "j k move", "N C tabs", "esc close"}, max(1, m.width))
+	hints := wrapHints([]string{"enter open and ack", "x ack", "j k move", "N C tabs", "esc close"}, max(1, m.commsInner()))
 	b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
 	for _, l := range hints {
 		b.WriteString("\n" + styMeta.Render(l))
@@ -234,7 +234,7 @@ func (m *Model) renderNotifications(rows int) string {
 	if len(m.inboxEntries) == 0 {
 		return styMeta.Render("Nothing waiting for you.") + "\n"
 	}
-	listW := min(max(24, m.width/3), 48)
+	listW := min(max(24, m.commsInner()/3), 48)
 	start, end := fitWindow(m.commsIdx, rowCosts(len(m.inboxEntries)), rows)
 	var list []string
 	for i := start; i < end; i++ {
@@ -253,7 +253,7 @@ func (m *Model) renderNotifications(rows int) string {
 		list = append(list, marker+line)
 	}
 	e, _ := m.selectedEntry()
-	body := lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", m.commsDetail(e, max(20, m.width-listW-8)))
+	body := lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", m.commsDetail(e, max(20, m.commsInner()-listW-3)))
 	return clipHeight(body, rows) + "\n"
 }
 
@@ -314,14 +314,13 @@ func (m *Model) renderChat(rows int) string {
 			people = append(people, "  "+name)
 		}
 	}
-	// The modal's margin and its border and padding take 12 columns; the people
-	// column and its gap take the rest. A message wraps to what is left, with
-	// continuation lines under its text.
+	// The people column and its gap take their share of the box's text width. A
+	// message wraps to what is left, with continuation lines under its text.
 	peopleW := 0
 	for _, p := range m.chatPartners {
 		peopleW = max(peopleW, lipgloss.Width(inbox.Clean(chatName(p)))+2)
 	}
-	convW := max(10, m.width-12-peopleW-3)
+	convW := max(10, m.commsInner()-peopleW-3)
 	var conv []string
 	for _, l := range m.chatLines {
 		prefix := "> "
