@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:10:47Z
+updated-at: 2026-12-14T00:10:49Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -27,7 +27,7 @@ outcome-why: "the testing lane's hunt found three ways a mention passed the chec
 outcome-resolves: "DoD 1 and 5: the checker no longer lets binary, mis-encoded or added-then-removed mentions through"
 review-summary: none
 round: 4
-review-gaps: "folded the fetch and the check in .github/workflows/mentions.yaml into one step (both needed the same HEAD_SHA env; git fetch ignores MENTION_DENYLIST); no duplication elsewhere - ci.yaml no longer holds a mentions job, scripts/check-ticket-commits.sh is a different check; nothing orphaned (the script's fork sentence removed in in-progress was its only fork-specific line)"
+review-gaps: "round 2: nothing to remove - the per-commit scan reuses matches() and the existing commit loop; the revs temp file joins the existing trap; the fetch and check stay one step"
 test-verdict: "fail: checker bypassed by binary files, invalid UTF-8 lines and a mention added then removed within the PR; fork head fetch by bare sha unverified"
 question: "Fork-PRs (5 der letzten 8, sashasoft90) bekommen unter pull_request keine Secrets: der Job mentions sieht MENTION_DENYLIST leer und schlaegt bei JEDEM Fork-PR fehl (wie entschieden; blockiert nichts, master hat keine Required Checks). A) so lassen - Fork-PRs zeigen immer einen roten mentions-Check, geprueft wird dort nur lokal per Hook; kostet nichts, aber der Check sagt bei Forks nichts. B) eigener Workflow .github/workflows/mentions.yaml auf pull_request_target mit permissions: contents: read - checkt master aus, holt die PR-Commits nur als Daten (git fetch pull/N/head), fuehrt master's Skript aus; das Secret ist dann auch fuer Forks da, und Release-Notiz-PRs (paths-ignore in ci.yaml) werden mitgeprueft. Kostet: weicht von 'Job in ci.yaml' ab, eine Aenderung am Skript wirkt erst nach dem Merge, und 'nie PR-Code ausfuehren' muss in dem Workflow fuer immer gelten, sonst bekommt ein fremder PR Secrets. Empfehlung B. A oder B?"
 back-from: testing
