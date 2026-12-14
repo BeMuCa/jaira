@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:48:25Z
+updated-at: 2026-12-14T07:48:29Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -48,3 +48,4 @@ claimed-at: 2026-12-14T07:47:16Z
 - **2026-12-14 07:47 · Sascha** — Sascha took this ticket over from as
 - **2026-12-14 07:47 · Sascha** — parent session: uds:/run/user/1000/cc-socks/96191.sock
 - **2026-12-14 07:48 · Sascha** — decision (worker): lock = plain file <worktree git dir>/jaira-busy, its first line is the reason; no new set/clear command, documented in reap.sh header and the worker skill. A forgotten lock keeps the worktree, reap prints 'kept <t>: busy: <reason> (remove <file>)' so a person sees it.
+- **2026-12-14 07:48 · Sascha** — decision (worker): one check script busy.sh <worktree> beside uncommitted.sh, called by reap.sh before any tab closes AND by close-tab.sh --reap for parked tabs — otherwise the parked-tab loop still kills a render in a done ticket's tab.
