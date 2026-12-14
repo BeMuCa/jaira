@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-14T08:35:22Z
+updated-at: 2026-12-14T08:35:47Z
 updated-by: Berk
 outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
 outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
@@ -143,3 +143,4 @@ review-verdict-gaps: |-
 - **2026-12-14 08:32 · Berk** — testing round 3: test-verdict PASS at b2e7379cf - go build ./... && go vet ./internal/tui clean; go test -race -p 1 ./internal/tui ./core/role ./core/shipped -count=1: ok internal/tui 81.333s, ok core/role 39.629s, ok core/shipped 1.814s. Demo board captures 120x35 and 80x24 (first lane, Critique focused, last lane) in /home/berk/jaira-reports/2026-12-14/t00f1k-v2/: every visible name whole, boxes list handles, scroll markers on both sides. hunt-verdict: fresh sonnet bughunt over graph.go/pipeline.go diff - no findings (handleRows slicing, +n more counts with filtered/duplicate workers, box height vs rails, one box wider than the terminal, height fallback checked).
 - **2026-12-14 08:35 · Berk** — review round 3: review-summary: shrink stages removed; boxes sized to full lane name, scroll window instead of shrinking, plain boxes list up to 4 handles (◆ held first, +n more), height loop picks most content lines then blocks | review-gaps: edge README.md:1125 still says 'smaller boxes'; edge DoD 4 text 'schrumpft stufenweise' contradicts DoD 9 - Berk rewords it, not a blocker; edge graph.go:663 prefers a 5th handle line over blocks in a one-line height band (3 agents, room 12/13); edge fallback layout leaves plain boxes at 1 line though the fan-out row is 6 tall; limit name wider than terminal still cut by window | review-verdict: pass (accept) - DoD 9 met in code and captures, no crash/wrong count/leak (held is a subset of shown handles) | review-check: read graph.go and the diff whole, pipeline.go pipelineSteps, README/notes, the six captures in jaira-reports/2026-12-14/t00f1k-v2, and computed layout heights by hand
 - **2026-12-14 08:35 · Berk** — review: done at b2e7379cf
+- **2026-12-14 08:35 · Berk** — bughunt: done at 135bd9725 - 0 findings in 2 modules (internal/tui/graph.go, internal/tui/pipeline.go) by a fresh sonnet hunt over the round-3 diff; HEAD adds only a README wording fix over b2e7379cf; checked handleRows slicing, +n more counts with filtered/duplicate workers, box height vs rails, a box wider than the terminal, the height fallback; files: README.md core/release/notes/T00F1K.md internal/tui/graph.go internal/tui/graph_test.go internal/tui/pipeline.go
