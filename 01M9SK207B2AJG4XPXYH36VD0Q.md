@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:37:11Z
+updated-at: 2026-12-14T08:37:15Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -100,3 +100,4 @@ hunt-verdict: "fail: bughunt done at 2eee992f4, 1 change (close-tab.sh busy chec
 - **2026-12-14 08:31 · Sascha** — hunt report: 1 finding, 1 change (not a blocker), as a note on 36VD0Q | read whole: busy.sh, close-tab.sh, busy_test.go; reap.sh read in its usage, lock, per-ticket loop and teardown/remove part (the forge helper functions in between only skimmed); SKILL.md, release note, shipped.sha256 and AGENTS/CLAUDE are docs or data, only scanned | not confirmed: (a) live, that the detached 'jaira fetch' runs with cwd = this worktree when started from it; another session's fetch kept stamping first, and deleting the shared stamp is not mine to do. In a scratch repo whose board sits in the main checkout it ran there, not in the worktree. (b) Docker Desktop on WSL reports some bind mounts here with Source /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/<distro>/<hash> instead of the host path, and busy.sh's under() would miss such a container. A plain directory bind of a scratch dir showed the real path and was detected. The trigger for the alias form (file bind? symlink?) could not be tested because stopping probe containers was denied
 - **2026-12-14 08:31 · Sascha** — bughunt: done at 2eee992f4 - 1 finding (1 change, 0 pre-existing) in 4 modules, first hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md AGENTS.md CLAUDE.md core/release/notes/36VD0Q.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/busy.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-worker/SKILL.md core/role/busy_test.go core/role/reap_test.go core/shipped/shipped.sha256
 - **2026-12-14 08:32 · Sascha** — testing: back to in-progress — bughunt change finding: close-tab.sh asks busy.sh before the park step, so a worker in signoff with anything running never writes parked= and its tab stays until done. Fix: ask busy.sh only where a close follows (after the park/cache-window branch).
+- **2026-12-14 08:37 · Sascha** — in-progress round 2: close-tab.sh asks busy.sh only where a close follows (core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:212, after the park/cache-window branch); a worker in a person's lane parks with a lock in place, reap.sh past the window keeps it busy, closes once the lock is gone — core/role/busy_test.go TestBusyLetsAWorkerParkAndHoldsItsClose (red on the previous close-tab.sh).
