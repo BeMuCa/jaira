@@ -20,8 +20,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:47:13Z
+updated-at: 2026-12-14T07:47:16Z
 updated-by: Sascha
+claimed-by: NX2CFP-78273
+claimed-at: 2026-12-14T07:47:16Z
 ---
 
 # reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft
