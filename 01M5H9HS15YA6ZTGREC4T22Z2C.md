@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:06:34Z
+updated-at: 2026-12-14T00:06:37Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -59,7 +59,7 @@ back-count: 1
 
 - [x] new .github/workflows/mentions.yaml on pull_request_target, contents: read, checks out the base, fetches the PR head as data, runs the base's scripts/check-mentions.sh
 - [x] remove the mentions job from ci.yaml so a fork PR is not red there
-- [ ] update the fork wording in scripts/check-mentions.sh and docs/COMMANDS.md; release note line
+- [x] update the fork wording in scripts/check-mentions.sh and docs/COMMANDS.md; release note line
 - [ ] lint the workflow and dry-run the checker against a sample PR range
 
 ## Progress
