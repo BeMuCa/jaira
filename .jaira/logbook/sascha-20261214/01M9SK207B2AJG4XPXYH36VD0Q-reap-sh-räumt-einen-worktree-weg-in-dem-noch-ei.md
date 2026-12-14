@@ -1,7 +1,7 @@
 ---
 id: 01M9SK207B2AJG4XPXYH36VD0Q
 title: "reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft"
-status: testing
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,39 +18,42 @@ tags:
   - cockpit
 blocked-by: []
 related: []
-commits: []
+commits:
+  - f846405667fb3a7639efa1189250d06b01830e0a
+  - 1c24ec63891dbcbd7fcbe166304736fde8575a4a
+  - 2eee992f4e0634c03845c8cb036a15c0eeed7b89
+  - 0ecc1432739fa1eb967926b2e99509868d0eef67
+  - e52edb619f88ea39588aae5734e308dc65818f9d
+  - ed438ace6b88f9f8d37857de02f692a1ba87629a
+  - 9fdb5c33eda70b253f2589464cf0eb46db03cb2d
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:15:03Z
+updated-at: 2026-12-14T10:18:42Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
 outcome-what: "busy.sh: lock <git dir>/jaira-busy, process cwd scan (claude by name or versioned binary, shells and claude's direct children excluded), one-off/projectless containers incl. Docker Desktop's WSL bind alias; asked by reap.sh before tabs close and by close-tab.sh right before a close"
 outcome-why: "reap.sh removed a worktree a render was still running in; signoff give-back added the versioned-claude and Docker-Desktop-alias edges"
 outcome-resolves: "a running job, a lock or a mounted one-off container keeps its worktree and tabs ('kept <t>: busy: <reason>')"
-review-summary: "none"
+review-summary: "Full review (the delta since 0ecc14327 parses mountinfo). New script busy.sh <dir> answers 'busy: <reason>' or nothing, checking in order: (1) a lock file jaira-busy in the worktree's git dir, first line = reason; (2) any process whose cwd is in the worktree (/proc, lsof on macOS), skipping claude (by name or by an exe under claude/versions), shells, claude's direct children (MCP/LSP) and busy.sh's own ancestors - so a Bash-tool job (claude's grandchild) counts; (3) running one-off or project-less containers with a bind mount under the worktree, with docker bounded by timeout -k 5 20 and Docker Desktop's /run/desktop/.../docker-desktop-bind-mounts alias mapped back to the real path through /proc/self/mountinfo. reap.sh asks it for every worktree before closing tabs or removing anything and prints 'kept <t>: busy: ...'; close-tab.sh asks it only right before an actual close (after the park step, not for the main checkout), so a parked worker still writes parked=. Path boundary is exact (dir or dir/...), a sibling jaira-ab12cd2 never matches. Worker skill documents the lock; release note written. Unreadable /proc entries, docker down or hanging all read as 'not busy for that reason', never as a reap failure."
 round: 4
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: "real_of is now called only for an alias source (was a subshell fork per mount source of every container); mi folded into its one use; left: JAIRA_MOUNTINFO test hook, the ETXTBSY retry in busy_test.go start()"
-test-verdict: "pass: round 3 — go test -race -count=1 ./core/role ./core/shipped RC=0 (full suite RC=0 at 0ecc14327 before the move); shipped-history --check ok; DoD 1-10 verified, proofs re-checked after the close-tab.sh move; TestBusyLetsAWorkerParkAndHoldsItsClose exercises the bughunt case (park with lock, kept busy past the window, closed once the lock is gone) and is red on the previous close-tab.sh; 11 and 12 left for the person. busy.sh writes nothing; close-tab's park write unchanged."
-hunt-verdict: "pass: bughunt done at 0ecc14327, 0 change, 0 pre-existing (follow-up since 2eee992f4; round-1 change finding fixed in 0ecc14327)"
-review-verdict: "accept: all agent DoD items met by busy.sh + reap.sh/close-tab.sh and their tests; no blocker, two edges for the person, two DoD items are the person's live checks"
-review-round: 3
+review-gaps: |-
+  note: limit: real_of maps a Docker Desktop alias through mountinfo field 4, which is the path relative to the source filesystem's root; right for worktrees on the distro's root filesystem (every alias on this machine is 8:48 ext4), unverified for a worktree on /mnt/c or another mount (hunt round 3 said so too)
+  note: limit: with a hanging docker daemon every worktree in one reap round waits up to ~45s (ps + inspect each bounded at 20s+5s), under reap.lock; nothing is cached between worktrees
+  note: limit: any non-shell process in the worktree - a person's editor, a dev server - keeps the worktree until it ends; that is the acceptance rule (one round too long beats removing under a job)
+  note: limit: a job started between busy.sh answering idle and git worktree remove is still lost (seconds, under reap.lock; stated in the in-progress note)
+test-verdict: "pass: go vet ./... + build ok, go test ./... green at e52edb619 (RC=0), go test -race ./core/role green at ed438ace6 (RC=0), shipped-history --check ok; DoD 1-10, 13, 14 verified in the tree; live: a bash copy at .../claude/versions/9.9.9 with a direct sleep child -> idle, its Bash-style grandchild -> busy; alias source with a \\040-escaped mount path -> 'busy: container render has <wt>/out x mounted'; missing mount table -> idle, exit 0; busy.sh writes nothing, no two-writer case; DoD 11 (macOS lsof) and 12 (Docker Desktop compose run) left for the person"
+hunt-verdict: "pass: follow-up hunt since 0ecc14327 done at ed438ace6, 0 findings"
+review-verdict: "accept: DoD 1-10, 13, 14 met in busy.sh/reap.sh/close-tab.sh with tests (go test ./role -run 'Busy|Reap|Close' ok); 11 and 12 are the person's checks; no defect found"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: claude is recognised by comm=claude only; a claude started through its versioned binary path (~/.local/share/claude/versions/<ver>) has comm=<ver>, so it and its MCP servers would count and the worktree never reaps - match /proc/<pid>/exe under .../claude/versions as well
-  note: edge: Docker Desktop on WSL can report a bind source as /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/<distro>/<hash> (bughunt note b); under() misses such a container - DoD 12 is the person's check for exactly this
-  note: limit: shells are excluded on purpose, so a job that is a bash loop counts only while a non-shell child runs (seen live: run-lane.sh counts during its sleep 20, not between)
-  note: limit: gitignored fresh results without a running job are not detected; the jaira-busy lock is the stated answer
-  note: limit: DoD 1 asks for the test in reap_test.go; it lives in busy_test.go (TestReapLeavesABusyWorktreeStanding) on the reap rig - same substance
-review-check: |-
-  1. cd /home/alex/projects/.worktrees/jaira-36vd0q
-  2. bash -c 'sleep 600 & disown'; then run core/role/builtin/jaira-dispatcher/scripts/busy.sh .  -> you see: busy: process <pid> (sleep) runs in <this worktree>
-  3. pkill -f "sleep 600"; run busy.sh . again -> prints nothing
-  4. echo "render test" > "$(git rev-parse --git-dir)/jaira-busy"; busy.sh . -> busy: render test (lock ...); then rm that file
-  5. DoD 11 (macOS): in a worktree run sleep 600 in the background, then reap.sh -> line 'kept <ticket>: busy: process ... (sleep)'
-  6. DoD 12 (WSL + Docker Desktop): docker compose run with a bind mount of the worktree, then busy.sh <worktree> -> busy: container ... has <path> mounted; if it prints nothing, docker inspect shows a /run/desktop/... source (the edge in review-gaps)
-  7. cd core && go test ./role -run 'TestBusy|TestReap' -count=1 -> ok
+  note: limit: real_of maps a Docker Desktop alias through mountinfo field 4, which is the path relative to the source filesystem's root; right for worktrees on the distro's root filesystem (every alias on this machine is 8:48 ext4), unverified for a worktree on /mnt/c or another mount (hunt round 3 said so too)
+  note: limit: with a hanging docker daemon every worktree in one reap round waits up to ~45s (ps + inspect each bounded at 20s+5s), under reap.lock; nothing is cached between worktrees
+  note: limit: any non-shell process in the worktree - a person's editor, a dev server - keeps the worktree until it ends; that is the acceptance rule (one round too long beats removing under a job)
+  note: limit: a job started between busy.sh answering idle and git worktree remove is still lost (seconds, under reap.lock; stated in the in-progress note)
+review-check: "1. cd into any jaira worktree, e.g. cd /home/alex/projects/.worktrees/jaira-36vd0q  2. run: (sleep 60 &) ; core/role/builtin/jaira-dispatcher/scripts/busy.sh .  -> prints 'busy: process <pid> (sleep) runs in ...'  3. wait 60 s, run busy.sh . again -> prints nothing  4. run: echo 'render test' > \"$(git rev-parse --git-dir)/jaira-busy\" ; busy.sh . -> 'busy: render test (lock ...)'; then rm that file  5. DoD 11 (seen by a person, macOS): in a worktree run sleep 600 &, then reap.sh -> 'kept <ticket>: busy: process ... (sleep)'  6. DoD 12 (seen by a person, WSL + Docker Desktop): in a worktree run docker compose run --rm -v \"$PWD:/w\" <service> sleep 600, then busy.sh . -> 'busy: container ... has <worktree path> mounted' (the real path, not /run/desktop/...)  7. tests: cd core && go test ./role -run 'Busy|Reap|Close' -> ok"
 question: ""
 ---
 
@@ -78,8 +81,10 @@ question: ""
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh: set -u without -e, unreadable /proc entries skipped, docker failing or hanging (timeout -k 5 20, :126-129) reads as no answer; core/role/busy_test.go 'docker does not answer', 'docker hangs'
 - [x] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:37-40 (usage states the rule); unreadable = skipped, any doubt in reap.sh keeps
-- [ ] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
-- [ ] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
+- [x] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
+  proof: seen by Sascha in the cockpit
+- [x] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
+  proof: seen by Sascha in the cockpit
 - [x] claude, auch aus seinem versionierten Binary gestartet (~/.local/share/claude/versions/<ver>, comm=<ver>), und seine direkten Kinder zaehlen nicht (Test)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:76 is_claude (comm claude or /proc/<pid>/exe under */claude/versions/*), used for the process and its parent; core/role/busy_test.go 'claude from its versioned binary, and its direct children'
 - [x] Docker-Desktop-Alias /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/<distro>/<hash> als Bind-Quelle wird ueber die Mount-Tabelle auf den echten Pfad zurueckgefuehrt (Test)
@@ -146,3 +151,15 @@ angenommen:
 - **2026-12-14 09:05 · Sascha** — parent session: uds:/run/user/1000/cc-socks/96191.sock
 - **2026-12-14 09:11 · Sascha** — in-progress round 3 (give-back): (1) claude recognised also by /proc/<pid>/exe under */claude/versions/* — real claude here has comm=claude via the ~/.local/bin symlink, the versioned path only when started directly. (2) Docker Desktop alias: HostConfig.Binds carries the alias too (checked live), so no docker field helps; the distro's /proc/self/mountinfo maps /mnt/wsl/docker-desktop-bind-mounts/<distro>/<hash> to the real path (field 4, \040-escaped). JAIRA_MOUNTINFO overrides the table for the test only. Also: start() in busy_test.go retries ETXTBSY — 'a Bash-tool job under claude' flaked once on a parallel test's fork holding the fresh fakeClaude open.
 - **2026-12-14 09:13 · Sascha** — critique round 4: none — is_claude replaces both comm==claude checks in one place (busy.sh counts()); the alias mapping sits where mount sources are read, from the distro's own mount table, since HostConfig.Binds carries the alias too. JAIRA_MOUNTINFO is a test hook only, like JAIRA_NO_FETCH in the reap rig.
+- **2026-12-14 09:15 · Sascha** — waiting: bug hunt round 3 (background agent) since 10:15
+- **2026-12-14 09:18 · Sascha** — hunt report: 0 findings, nothing written beyond this report | read as diff since 0ecc14327: busy.sh (is_claude, real_of), busy_test.go, release note 36VD0Q.md, shipped.sha256; no file new to the change; ran: go test ./role -run 'Busy|Reap' -count=3 (ok), live one-off alpine container with a bind mount (busy.sh reports it), busy.sh against live compose worktrees with alias mounts (correctly not busy), live claude processes (comm claude, exe under claude/versions) | not checked: a worktree on a filesystem other than the distro root - mountinfo field 4 is relative to that filesystem's root, so real_of would map an alias there to a wrong path; this machine has only one, so it could not be made to happen
+- **2026-12-14 09:18 · Sascha** — bughunt: done at ed438ace6 - 0 findings (0 change, 0 pre-existing) in 4 modules, follow-up hunt since 0ecc14327; concurrency, error paths, input, permissions checked; files: core/release/notes/36VD0Q.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/busy.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-worker/SKILL.md core/role/busy_test.go core/role/reap_test.go core/shipped/shipped.sha256
+- **2026-12-14 09:19 · Sascha** — waiting: review lane (fresh agent via run-lane.sh in a Herdr tab) since 10:19
+- **2026-12-14 09:23 · Sascha** — review: done at ed438ace6
+- **2026-12-14 09:23 · Sascha** — report: give-back fixed — busy.sh knows claude by its versioned binary (/proc exe) and maps Docker Desktop's bind alias through mountinfo; 2 commits, bughunt 0, review accept | signoff, context unknown | open for the person: DoD 11 (macOS lsof), DoD 12 (Docker Desktop compose run, now shows the real path), 4 review notes (alias on /mnt/c unverified, hanging docker ~45s per worktree, any non-shell process keeps the worktree, +1)
+- **2026-12-14 10:16 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: real_of maps a Docker Desktop alias through mountinfo field 4, which is the path relative to the source filesystem's root; right for worktrees on the distro's root filesystem (every alias on this machine is 8:48 ext4), unverified for a worktree on /mnt/c or another mount (hunt round 3 said so too)
+- note: limit: with a hanging docker daemon every worktree in one reap round waits up to ~45s (ps + inspect each bounded at 20s+5s), under reap.lock; nothing is cached between worktrees
+- note: limit: any non-shell process in the worktree - a person's editor, a dev server - keeps the worktree until it ends; that is the acceptance rule (one round too long beats removing under a job)
+- note: limit: a job started between busy.sh answering idle and git worktree remove is still lost (seconds, under reap.lock; stated in the in-progress note)
+- **2026-12-14 10:16 · Sascha** — cockpit: accepted by the person, signoff -> done
