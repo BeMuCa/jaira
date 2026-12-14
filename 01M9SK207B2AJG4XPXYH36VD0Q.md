@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:00:20Z
+updated-at: 2026-12-14T08:00:24Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -46,7 +46,8 @@ claimed-at: 2026-12-14T07:47:16Z
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:53 under(); core/role/busy_test.go 'a job in a sibling worktree', the sibling container in 'only a setup stack...', 'a job in a folder with a space', one-off mount '<wt>/out dir'
 - [x] busy.sh sieht sich selbst und seine Vorfahren nicht: close-tab.sh, vom Worker im eigenen Worktree aufgerufen, ist nicht busy durch sich selbst (Test)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:63 ancestor chain; core/role/busy_test.go TestBusyDoesNotCountItsOwnAncestors (run under timeout from the worktree; red without the check); every close-tab case runs from the worktree
-- [ ] Fehlerpfade: Prozess verschwindet waehrend des Scans, cwd nicht lesbar, kein docker oder Daemon antwortet nicht -> uebersprungen, nie Abbruch von reap.sh (Test fuer docker-down)
+- [x] Fehlerpfade: Prozess verschwindet waehrend des Scans, cwd nicht lesbar, kein docker oder Daemon antwortet nicht -> uebersprungen, nie Abbruch von reap.sh (Test fuer docker-down)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh: set -u without -e, readlink/comm failures 'continue'/'return 1', docker ps failure skips; core/role/busy_test.go 'docker does not answer' (reap still removes); TestBusyDoesNotCountItsOwnAncestors (missing dir -> idle)
 - [ ] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
 - [ ] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
 - [ ] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
