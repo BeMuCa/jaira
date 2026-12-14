@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:19:03Z
+updated-at: 2026-12-14T08:19:07Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -94,3 +94,4 @@ test-verdict: "pass: go vet, build, go test -race -count=1 ./... RC=0 after clea
 - **2026-12-14 08:01 · Sascha** — critique: (1) busy.sh ancestor loop duplicates ppid_of — reuse it. (2) docker calls unbounded under reap.lock; bound them with timeout -k like reap.sh does for teardown, a timeout reads as docker not answering. Left alone: main-checkout skip in close-tab.sh (note on reap handing $root for a gone worktree); per-process readlink fork cost is optimize's call.
 - **2026-12-14 08:05 · Sascha** — critique round 2: none — both round-1 findings fixed in 1c24ec638 (ppid_of reused, docker bounded + 'docker hangs' test).
 - **2026-12-14 08:15 · Sascha** — optimize: a detached 'jaira' fetch/snapshot (bgrun, Dir=board root) in a worktree counts as busy for its few seconds — real behaviour, one extra round at most, within the acceptance rule; tests disable it.
+- **2026-12-14 08:19 · Sascha** — waiting: bug hunt (background agent) since 09:19
