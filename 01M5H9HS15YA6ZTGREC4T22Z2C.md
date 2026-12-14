@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:15:58Z
+updated-at: 2026-12-14T00:16:00Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -33,7 +33,7 @@ question: "Fork-PRs (5 der letzten 8, sashasoft90) bekommen unter pull_request k
 back-from: testing
 back-by: lane
 back-count: 3
-hunt-verdict: "1 finding left: merge-only added file name not checked (filed on GQ6D29); rounds 1-3 findings fixed and re-probed"
+hunt-verdict: "1 finding left: merge-only added file name not checked (for follow-up GQ6D29, see correction note); rounds 1-3 findings fixed and re-probed"
 ---
 
 # CI und ein lokaler Hook lehnen Commits ab, die Arbeitgeber- oder Kundennamen tragen
