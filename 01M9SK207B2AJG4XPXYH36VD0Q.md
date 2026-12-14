@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:37:52Z
+updated-at: 2026-12-14T08:39:25Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -33,7 +33,7 @@ back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "round 2 fix: moved block only, no new code beyond one test; nothing removed. Kept from round 1: busy.sh's timeout probe mirrors reap.sh:432 (separate scripts); /proc scan forks readlink per process (0.4 s / 83 processes); close-tab.sh computes main as reap.sh:181 does."
-test-verdict: "pass: go vet, build, go test -race -count=1 ./... RC=0 after clean testcache; shipped-history --check ok; DoD 1-10 verified in the tree (proof lines opened, tests run); 11 (macOS lsof) and 12 (Docker Desktop on WSL) left for the person — machine part: real docker here, stack label idle, oneoff=True with a mount under 'wt one/sub' busy, projectless container busy. Scratch fixture with spaces: idle, lock, sibling 'wt one2' never counted, sleep job busy; failure paths: missing dir exit 0 idle, no arg exit 2, docker failing/hanging (tests) idle. busy.sh writes nothing; reap.lock unchanged, so no two-writer case."
+test-verdict: "pass: round 3 — go test -race -count=1 ./core/role ./core/shipped RC=0 (full suite RC=0 at 0ecc14327 before the move); shipped-history --check ok; DoD 1-10 verified, proofs re-checked after the close-tab.sh move; TestBusyLetsAWorkerParkAndHoldsItsClose exercises the bughunt case (park with lock, kept busy past the window, closed once the lock is gone) and is red on the previous close-tab.sh; 11 and 12 left for the person. busy.sh writes nothing; close-tab's park write unchanged."
 hunt-verdict: "fail: bughunt done at 2eee992f4, 1 change (close-tab.sh busy check before park drops parked=), 0 pre-existing"
 ---
 
