@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:44:45Z
+updated-at: 2026-12-14T08:44:49Z
 updated-by: Sascha
 claimed-by: NX2CFP-43283
 claimed-at: 2026-12-14T08:41:45Z
@@ -48,6 +48,14 @@ review-verdict-gaps: |-
   note: limit: shells are excluded on purpose, so a job that is a bash loop counts only while a non-shell child runs (seen live: run-lane.sh counts during its sleep 20, not between)
   note: limit: gitignored fresh results without a running job are not detected; the jaira-busy lock is the stated answer
   note: limit: DoD 1 asks for the test in reap_test.go; it lives in busy_test.go (TestReapLeavesABusyWorktreeStanding) on the reap rig - same substance
+review-check: |-
+  1. cd /home/alex/projects/.worktrees/jaira-36vd0q
+  2. bash -c 'sleep 600 & disown'; then run core/role/builtin/jaira-dispatcher/scripts/busy.sh .  -> you see: busy: process <pid> (sleep) runs in <this worktree>
+  3. pkill -f "sleep 600"; run busy.sh . again -> prints nothing
+  4. echo "render test" > "$(git rev-parse --git-dir)/jaira-busy"; busy.sh . -> busy: render test (lock ...); then rm that file
+  5. DoD 11 (macOS): in a worktree run sleep 600 in the background, then reap.sh -> line 'kept <ticket>: busy: process ... (sleep)'
+  6. DoD 12 (WSL + Docker Desktop): docker compose run with a bind mount of the worktree, then busy.sh <worktree> -> busy: container ... has <path> mounted; if it prints nothing, docker inspect shows a /run/desktop/... source (the edge in review-gaps)
+  7. cd core && go test ./role -run 'TestBusy|TestReap' -count=1 -> ok
 ---
 
 # reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft
