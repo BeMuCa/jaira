@@ -1,7 +1,7 @@
 ---
 id: 01M5H9HS15YA6ZTGREC4T22Z2C
 title: "CI und ein lokaler Hook lehnen Commits ab, die Arbeitgeber- oder Kundennamen tragen"
-status: testing
+status: in-progress
 ready: true
 creator: BeMuCa
 goal: "Kein Commit, keine Datei und keine Ticket-Notiz im Repo nennt Berks Arbeitgeber oder Kunden - weder im Inhalt noch in Author-/Committer-E-Mail - und die Pipeline weist einen PR ab, der es doch tut."
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:12:10Z
+updated-at: 2026-12-14T00:12:12Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -26,13 +26,13 @@ outcome-what: "round 2: scripts/check-mentions.sh scans binary files (--text), s
 outcome-why: "the testing lane's hunt found three ways a mention passed the check and an unverified bare-sha fetch"
 outcome-resolves: "DoD 1 and 5: the checker no longer lets binary, mis-encoded or added-then-removed mentions through"
 review-summary: none
-round: 4
+round: 5
 review-gaps: "round 2: nothing to remove - the per-commit scan reuses matches() and the existing commit loop; the revs temp file joins the existing trap; the fetch and check stay one step"
 test-verdict: "fail: round-2 commit stopped checking merge commits' emails and messages; per-commit scan misses '++ ' lines and added-then-removed file names"
 question: "Fork-PRs (5 der letzten 8, sashasoft90) bekommen unter pull_request keine Secrets: der Job mentions sieht MENTION_DENYLIST leer und schlaegt bei JEDEM Fork-PR fehl (wie entschieden; blockiert nichts, master hat keine Required Checks). A) so lassen - Fork-PRs zeigen immer einen roten mentions-Check, geprueft wird dort nur lokal per Hook; kostet nichts, aber der Check sagt bei Forks nichts. B) eigener Workflow .github/workflows/mentions.yaml auf pull_request_target mit permissions: contents: read - checkt master aus, holt die PR-Commits nur als Daten (git fetch pull/N/head), fuehrt master's Skript aus; das Secret ist dann auch fuer Forks da, und Release-Notiz-PRs (paths-ignore in ci.yaml) werden mitgeprueft. Kostet: weicht von 'Job in ci.yaml' ab, eine Aenderung am Skript wirkt erst nach dem Merge, und 'nie PR-Code ausfuehren' muss in dem Workflow fuer immer gelten, sonst bekommt ein fremder PR Secrets. Empfehlung B. A oder B?"
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # CI und ein lokaler Hook lehnen Commits ab, die Arbeitgeber- oder Kundennamen tragen
