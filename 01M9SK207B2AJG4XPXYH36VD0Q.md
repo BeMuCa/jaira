@@ -1,7 +1,7 @@
 ---
 id: 01M9SK207B2AJG4XPXYH36VD0Q
 title: "reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:14:58Z
+updated-at: 2026-12-14T09:15:03Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
