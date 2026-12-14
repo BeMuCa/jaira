@@ -1,7 +1,7 @@
 ---
 id: 01M9SK207B2AJG4XPXYH36VD0Q
 title: "reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:32:17Z
+updated-at: 2026-12-14T08:32:22Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -28,8 +28,8 @@ outcome-what: "New busy.sh beside uncommitted.sh: a worktree is busy while a jai
 outcome-why: "reap.sh removed a done ticket's worktree and closed its tab 7 minutes into a 30-minute render after the PR was merged; it only checked git state"
 outcome-resolves: 36VD0Q
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "removed: timeout probe now runs only where docker exists (busy.sh: 'command -v docker || exit 0' before it); test waitFor forked sleep(1) per poll -> time.Sleep. fixed: reapRig ran the real jaira with background fetch/snapshot, whose detached process stands in the worktree and made busy cases flaky -> JAIRA_NO_FETCH/SNAPSHOT/UPDATE_CHECK as land_test.go sets. left: busy.sh's timeout probe mirrors reap.sh:432 (separate scripts, one caller each; sharing needs a third file); /proc scan forks readlink per process (0.4 s on 83 processes, once per worktree per 10 min); close-tab.sh:141 computes main the same way reap.sh:181 does — separate scripts."
