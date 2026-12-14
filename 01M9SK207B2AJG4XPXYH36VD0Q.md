@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:15:23Z
+updated-at: 2026-12-14T08:15:28Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -92,3 +92,4 @@ review-gaps: "removed: timeout probe now runs only where docker exists (busy.sh:
 - **2026-12-14 08:00 · Sascha** — in-progress: dead end — IFS=$'\t' with read -a folds empty fields (tab is IFS whitespace), so a container with no compose project lost its project column; separator is now \x1f (busy.sh:115). Known window: a job started between busy.sh saying idle and 'git worktree remove' is still lost — seconds, under reap.lock; not closed. Branch rebased onto upstream/master (was 70 behind, shipped-history --check red on v0.6.10-12); shipped.sha256 gets only this ticket's 5 lines appended, not a --write re-sort. AGENTS.md/CLAUDE.md/.jaira/lanes/in-progress.md in the worktree are a newer jaira's regeneration, not this ticket's: left uncommitted.
 - **2026-12-14 08:01 · Sascha** — critique: (1) busy.sh ancestor loop duplicates ppid_of — reuse it. (2) docker calls unbounded under reap.lock; bound them with timeout -k like reap.sh does for teardown, a timeout reads as docker not answering. Left alone: main-checkout skip in close-tab.sh (note on reap handing $root for a gone worktree); per-process readlink fork cost is optimize's call.
 - **2026-12-14 08:05 · Sascha** — critique round 2: none — both round-1 findings fixed in 1c24ec638 (ppid_of reused, docker bounded + 'docker hangs' test).
+- **2026-12-14 08:15 · Sascha** — optimize: a detached 'jaira' fetch/snapshot (bgrun, Dir=board root) in a worktree counts as busy for its few seconds — real behaviour, one extra round at most, within the acceptance rule; tests disable it.
