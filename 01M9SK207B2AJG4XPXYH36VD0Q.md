@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:00:15Z
+updated-at: 2026-12-14T08:00:20Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -44,7 +44,8 @@ claimed-at: 2026-12-14T07:47:16Z
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:121 (project empty or oneoff=True only); core/role/busy_test.go 'only a setup stack, and a sibling's container' (idle), 'a one-off container' (busy)
 - [x] Pfadgrenze: ein Prozess/Mount unter jaira-ab12cd2 macht jaira-ab12cd nicht busy; Pfade mit Leerzeichen gehen (Test)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:53 under(); core/role/busy_test.go 'a job in a sibling worktree', the sibling container in 'only a setup stack...', 'a job in a folder with a space', one-off mount '<wt>/out dir'
-- [ ] busy.sh sieht sich selbst und seine Vorfahren nicht: close-tab.sh, vom Worker im eigenen Worktree aufgerufen, ist nicht busy durch sich selbst (Test)
+- [x] busy.sh sieht sich selbst und seine Vorfahren nicht: close-tab.sh, vom Worker im eigenen Worktree aufgerufen, ist nicht busy durch sich selbst (Test)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:63 ancestor chain; core/role/busy_test.go TestBusyDoesNotCountItsOwnAncestors (run under timeout from the worktree; red without the check); every close-tab case runs from the worktree
 - [ ] Fehlerpfade: Prozess verschwindet waehrend des Scans, cwd nicht lesbar, kein docker oder Daemon antwortet nicht -> uebersprungen, nie Abbruch von reap.sh (Test fuer docker-down)
 - [ ] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
 - [ ] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
