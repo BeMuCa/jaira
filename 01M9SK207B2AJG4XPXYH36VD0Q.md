@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:51:38Z
+updated-at: 2026-12-14T07:51:42Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -41,6 +41,7 @@ claimed-at: 2026-12-14T07:47:16Z
 - [ ] Fehlerpfade: Prozess verschwindet waehrend des Scans, cwd nicht lesbar, kein docker oder Daemon antwortet nicht -> uebersprungen, nie Abbruch von reap.sh (Test fuer docker-down)
 - [ ] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
 - [ ] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
+- [ ] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
 
 ## Options
 
