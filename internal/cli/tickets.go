@@ -1777,6 +1777,7 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 	return map[string]any{
 		"plan_items":         checklistJSON(t.PlanItems),
 		"dod_items":          checklistJSON(t.DoDItems),
+		"after_done_items":   checklistJSON(t.AfterDoneItems),
 		"plan_complete":      planComplete,
 		"dod_complete":       dodComplete,
 		"id":                 t.ID,

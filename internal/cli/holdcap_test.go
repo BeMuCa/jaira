@@ -177,6 +177,46 @@ func TestMoveJSONCarriesTheTrimError(t *testing.T) {
 	}
 }
 
+// A capped lane that keeps a ticket still owing an after-done step says so
+// plainly: the move reports it as kept, never as a failed trim, in text and
+// in --json alike.
+func TestMoveIntoACappedLaneNamesWhatItKeepsWithoutAFailure(t *testing.T) {
+	for _, asJSON := range []bool{false, true} {
+		dir, s, done, mover := holdsFixture(t, 10)
+		// Appended to the file, not through the CLI: a write would make the
+		// oldest ticket the newest and take it out of the overflow.
+		f, err := os.OpenFile(done[0].Path, os.O_APPEND|os.O_WRONLY, 0o644)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.WriteString("\n## After done\n\n- [ ] upload the video\n"); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+		args := []string{"move", ticket.Handle(mover.ID), "--to", "done", "--force"}
+		if asJSON {
+			args = append(args, "--json")
+		}
+		out, err := runCLI(t, dir, args...)
+		if err != nil {
+			t.Fatalf("move: %v\n%s", err, out)
+		}
+		if strings.Contains(out, "lane failed") || strings.Contains(out, "trim_error") {
+			t.Errorf("a ticket kept on purpose is reported as a failure:\n%s", out)
+		}
+		want := "kept in done: " + ticket.Handle(done[0].ID)
+		if asJSON {
+			want = `"kept"`
+		}
+		if !strings.Contains(out, want) || !strings.Contains(out, "upload the video") {
+			t.Errorf("output does not name the kept ticket and its step (want %q):\n%s", want, out)
+		}
+		if _, err := s.Load(done[0].ID); err != nil {
+			t.Errorf("the owing ticket left the board: %v", err)
+		}
+	}
+}
+
 // Finishing a ticket files nothing, and cutting files the lot. The two halves
 // are one test because the point is the order: tickets pile up in done while
 // people work, and one person decides, once, to account for them.
@@ -291,7 +331,7 @@ func TestTheCutKeepsFilingPastAProblem(t *testing.T) {
 	if !strings.Contains(out, "filed 1 ticket(s)") {
 		t.Errorf("the arriving ticket was not filed:\n%s", out)
 	}
-	if !strings.Contains(out, "could not be read") {
+	if !strings.Contains(out, "broken.md") || !strings.Contains(out, "not filed") {
 		t.Errorf("the unreadable file was not reported:\n%s", out)
 	}
 	if _, statErr := os.Stat(mover.Path); !os.IsNotExist(statErr) {

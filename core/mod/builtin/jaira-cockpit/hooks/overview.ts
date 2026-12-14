@@ -5,7 +5,7 @@
 // a session: so it is the same after a night, a restart or another session.
 // register.tsx runs the commands; this file only reads what they printed.
 
-import { isPersons, oneLine, openOf, parse, PERSONS_TABS, WORKING, type Agent, type Item, type Lane } from './board.ts'
+import { isOpen, isPersons, oneLine, openOf, parse, PERSONS_TABS, WORKING, type Agent, type Item, type Lane } from './board.ts'
 import type { Tab } from './sessions.ts'
 
 export type Row = {
@@ -23,7 +23,10 @@ export type Day = { day: string; events: Event[] }
 
 // `lanes`: the board's lanes in its own order, so the Log's lane filter
 // reads as the board does.
-export type Overview = { working: Row[]; queue: Row[]; parked: Row[]; history: Day[]; lanes: string[] }
+// `owed`: accepted tickets — in the terminal lane — whose after-done checklist
+// still has open steps: what was promised after acceptance and is not kept
+// yet, and what 'jaira logbook' waits for.
+export type Overview = { owed: Row[]; working: Row[]; queue: Row[]; parked: Row[]; history: Day[]; lanes: string[] }
 
 // How far back the history reaches: a weekend and a day off on top of the
 // night a person slept through.
@@ -44,6 +47,7 @@ type Ticket = {
   blocked_reason?: string
   question?: string
   dod_items?: Item[]
+  after_done_items?: Item[]
 }
 
 const two = (n: number) => String(n).padStart(2, '0')
@@ -83,12 +87,16 @@ export function overviewOf(lanesJson: string, listJson: string, nextJson: string
     who: oneLine(who),
     reason: t.status === 'blocked' ? oneLine(t.blocked_reason) : '',
   })
+  const owed: Row[] = []
   const working: Row[] = []
   const queue: Row[] = []
   const parked: Row[] = []
   const newestFirst = (a: string, b: string) => time(b) - time(a)
   for (const t of [...tickets].sort((a, b) => newestFirst(a.updated_at ?? '', b.updated_at ?? ''))) {
     const lane = lanes.get(t.status)
+    // Owed only once accepted: before the terminal lane the steps are not due.
+    const open = (t.after_done_items ?? []).filter(isOpen).map(i => oneLine(i.text))
+    if (lane?.terminal === true && open.length > 0) owed.push({ ...row(t, t.assignee), reason: open.join('; ') })
     if (PARKED.has(t.status)) parked.push(row(t, t.updated_by || t.creator))
     else if (lane === undefined || lane.terminal === true || isPersons(lane)) continue
     else if (startable.has(t.handle)) queue.push(row(t, t.assignee))
@@ -111,7 +119,7 @@ export function overviewOf(lanesJson: string, listJson: string, nextJson: string
     if (history.at(-1)?.day !== day) history.push({ day, events: [] })
     history.at(-1)!.events.push(e)
   }
-  return { working, queue, parked, history, lanes: [...lanes.keys()] }
+  return { owed, working, queue, parked, history, lanes: [...lanes.keys()] }
 }
 
 // ── the Workers tab: every agent on the board at one stone ───────────────

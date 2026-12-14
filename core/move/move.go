@@ -73,8 +73,10 @@ type Result struct {
 	Claimed  bool
 	// The lane's settle, straight from lane.Settle: what left for the
 	// logbook, whether the doorway (true) or the cap ran, the cap's size for
-	// the caller's wording, and the never-silent partial error.
+	// the caller's wording, what it kept on purpose, and the never-silent
+	// partial error.
 	Trimmed   []ticket.Trimmed
+	Kept      []string
 	Filed     bool
 	Holds     int
 	SettleErr error
@@ -195,7 +197,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 	}
 	if l, ok := env.Lanes.Get(req.To); ok {
 		res.Holds = l.Holds
-		res.Trimmed, res.Filed, res.SettleErr = lane.Settle(s, l, req.Folder, t.ID, req.Prepare)
+		res.Trimmed, res.Kept, res.Filed, res.SettleErr = lane.Settle(s, l, req.Folder, t.ID, req.Prepare)
 	}
 	if Moved != nil {
 		Moved(s, t, from, env.Lanes)

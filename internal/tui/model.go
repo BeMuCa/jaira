@@ -2258,7 +2258,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 		m.notify(err.Error(), true)
 		return
 	}
-	trimMsg := settleMessage(res.Trimmed, res.Filed, res.Holds, target.ID)
+	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, target.ID)
 	trimErr := res.SettleErr
 	m.finishMove(full.ID)
 	if m.mode == modeMessage {
@@ -2335,7 +2335,7 @@ func (m *Model) forceMove() {
 		ticket.Handle(p.ticketID), p.target.Name, len(p.refusals))
 	b.WriteString(refusalBullets(p.refusals))
 
-	trimMsg := settleMessage(res.Trimmed, res.Filed, res.Holds, p.target.ID)
+	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, p.target.ID)
 	trimErr := res.SettleErr
 	m.finishMove(p.ticketID)
 	if m.mode == modeMessage {
@@ -2376,8 +2376,8 @@ func (m *Model) settlePrepare() func(*ticket.Ticket) error {
 // oldest beyond the newest Holds. The message names every ticket that left —
 // including the ones already gone when an error stopped the loop, so even a
 // partial sweep is never silent.
-func settleMessage(trimmed []ticket.Trimmed, filed bool, holds int, laneID string) string {
-	if len(trimmed) == 0 {
+func settleMessage(trimmed []ticket.Trimmed, kept []string, filed bool, holds int, laneID string) string {
+	if len(trimmed) == 0 && len(kept) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -2389,6 +2389,10 @@ func settleMessage(trimmed []ticket.Trimmed, filed bool, holds int, laneID strin
 		}
 		fmt.Fprintf(&b, "%s left for the logbook (%s holds %d) — restore it with 'jaira restore %s'.\n",
 			ticket.Handle(tr.ID), laneID, holds, filepath.Base(tr.Path))
+	}
+	// Kept on purpose, so said plainly beside what left — never as a failure.
+	for _, k := range kept {
+		fmt.Fprintf(&b, "kept in %s: %s\n", laneID, k)
 	}
 	return b.String()
 }

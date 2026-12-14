@@ -4683,6 +4683,38 @@ describe('the overview', () => {
     ])
   })
 
+  test('an accepted ticket with open after-done steps heads the queue tab, with each open step; kept steps and lanes before done show nothing', async ($, on) => {
+    const w = world(on)
+    w.tickets = [
+      { handle: 'D1D1D1', title: 'finished', status: 'done', assignee: 'Alex', updated_at: ago(0.1), after_done_items: [
+        { n: 1, done: false, state: 'todo', text: 'upload the video' },
+        { n: 2, done: true, state: 'done', text: 'tag the release' },
+        { n: 3, done: false, state: 'superseded', text: 'handed off' },
+        { n: 4, done: false, state: 'doing', text: 'announce it' },
+      ] },
+      { handle: 'D2D2D2', title: 'all kept', status: 'done', updated_at: ago(0.1), after_done_items: [{ n: 1, done: true, state: 'done', text: 'x' }] },
+      { ...WORKING, assignee: 'Alex', updated_at: ago(0.1), after_done_items: [{ n: 1, done: false, state: 'todo', text: 'not due yet' }] },
+    ]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    const pane = await $.ui.mount(OVERVIEW)
+    const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
+    expect(labels.slice(4)).toEqual(['▾ Owed after done (1)', '▾ In work (1)', '▾ Queue (0)', '▾ Put back (0)'])
+    const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
+    expect(texts).toContain('D1D1D1 | done | finished')
+    expect(texts).toContain('  Alex: upload the video; announce it')
+    expect(texts.filter(x => /D2D2D2|not due yet/.test(x))).toEqual([])
+  })
+
+  test('nothing owed after done: no such section at all', async ($, on) => {
+    const w = world(on)
+    w.tickets = [{ handle: 'D1D1D1', title: 'finished', status: 'done', updated_at: ago(0.1) }]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    const labels = (await (await $.ui.mount(OVERVIEW)).findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
+    expect(labels.filter(l => l.includes('Owed'))).toEqual([])
+  })
+
   test('a title is never cut off: rows wrap', async ($, on) => {
     const w = world(on)
     const long = 'a title long enough that three columns of a third each would have cut it off well before its end'
