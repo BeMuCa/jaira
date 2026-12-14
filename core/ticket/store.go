@@ -561,6 +561,18 @@ func (s *Store) Delete(id string) (string, error) {
 	return t.Path, s.recordDelete(t.ID)
 }
 
+// AfterDoneOpenError refuses filing a ticket whose after-done checklist still
+// has open items: what was promised after acceptance is not yet kept.
+type AfterDoneOpenError struct {
+	Handle string
+	Open   []string
+}
+
+func (e *AfterDoneOpenError) Error() string {
+	return fmt.Sprintf("%s still owes %d after-done step(s): %s — tick each with 'jaira dod %s <n> --after-done --done', or hand it off with --superseded --proof \"<who has it now>\"",
+		e.Handle, len(e.Open), strings.Join(e.Open, "; "), e.Handle)
+}
+
 // Logbook moves a ticket out of the board and into a dated logbook folder,
 // returning its new path. Like Archive, the file is moved rather than deleted,
 // and a name collision inside the destination folder is refused by name rather
@@ -579,6 +591,12 @@ func (s *Store) Logbook(id, folder string) (string, error) {
 	// file away the old ticket over the current one.
 	if err := s.CheckFresh(t); err != nil {
 		return "", err
+	}
+	// Checked here, where every way off the board passes — logbook <id>,
+	// logbook --all, a doorway lane, a lane cap — so none of them can file
+	// away a ticket that still owes something after acceptance.
+	if owes := t.AfterDoneRefusal(); owes != nil {
+		return "", owes
 	}
 	dir := filepath.Join(s.LogbookDir(), filepath.Base(folder))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -1270,10 +1288,20 @@ func (s *Store) filedAwayDirs() []string {
 }
 
 // PartialError reports tickets that could not be read while others succeeded.
-type PartialError struct{ Problems []string }
+// What says what happened to them where that is not reading — a sweep into
+// the logbook leaves tickets on the board for reasons of its own; empty means
+// "could not be read".
+type PartialError struct {
+	Problems []string
+	What     string
+}
 
 func (e *PartialError) Error() string {
-	return fmt.Sprintf("%d ticket(s) could not be read: %s", len(e.Problems), strings.Join(e.Problems, "; "))
+	what := e.What
+	if what == "" {
+		what = "could not be read"
+	}
+	return fmt.Sprintf("%d ticket(s) %s: %s", len(e.Problems), what, strings.Join(e.Problems, "; "))
 }
 
 // readHeader parses a ticket's frontmatter, reading only as much of the file as

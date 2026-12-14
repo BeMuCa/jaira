@@ -13,7 +13,7 @@ const SEP = ' | '
 
 // Each group its own colour, at its heading and at every row's handle, so the
 // three read apart at a glance. Theme keys: they follow the person's theme.
-const GROUP = { working: 'claude', queue: 'suggestion', parked: 'warning' } as const
+const GROUP = { owed: 'error', working: 'claude', queue: 'suggestion', parked: 'warning' } as const
 
 // A person's colour, derived from the name and nothing else: the same person
 // reads the same in both tabs and after every reopening.
@@ -240,6 +240,9 @@ export function drawOverview({ Box, Button, Text }: ElementTable, view: Overview
     )
   }
   const queue = [
+    // Only where something is owed: an empty section here would be a
+    // heading on every board that has never used the checklist.
+    (view.owed ?? []).length > 0 ? section('owed', w.owed, view.owed) : null,
     section('working', w.working, view.working),
     section('queue', w.queue, view.queue),
     section('parked', w.parked, view.parked),

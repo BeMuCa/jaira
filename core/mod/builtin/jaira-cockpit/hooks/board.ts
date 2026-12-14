@@ -287,7 +287,7 @@ function wayOf(verdict: string, words: NonNullable<Lane['verdicts']>[]): Verdict
 export type Item = { n?: number; done?: boolean; state?: string; text?: string }
 
 // The items still open: neither done nor superseded.
-const isOpen = (i: Item) => i.state !== 'superseded' && i.done !== true
+export const isOpen = (i: Item) => i.state !== 'superseded' && i.done !== true
 export function openOf(items: readonly Item[] | undefined): number {
   return (items ?? []).filter(isOpen).length
 }
