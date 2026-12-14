@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:00:41Z
+updated-at: 2026-12-14T08:00:45Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -80,3 +80,4 @@ claimed-at: 2026-12-14T07:47:16Z
 - **2026-12-14 07:48 · Sascha** — waiting: answers to question 1 and 2 (parent uds:/run/user/1000/cc-socks/96191.sock) since 08:48
 - **2026-12-14 07:49 · Sascha** — decision (teamlead 2026-12-14): Q1 -> option 1: busy = every process with cwd under the worktree except claude, shells and claude's direct children (MCP/LSP); a Bash-tool job is a grandchild and counts. Catches the incident render without needing a lock. Q2 -> option 1: only one-off containers (com.docker.compose.oneoff=True) and containers without a compose project; stack services stay teardown's job, as today.
 - **2026-12-14 07:51 · Sascha** — plan: one busy.sh beside uncommitted.sh is the rule for both reap.sh and close-tab.sh (incl. the worker's own final close-tab call: a running background job in its worktree must keep the tab). busy.sh excludes its own ancestor chain, so close-tab.sh run from the worker's Bash tool does not count itself. Docker: one 'docker inspect $(docker ps -q)' call, labels com.docker.compose.project/oneoff + mount sources. stop-after-fix stays off: this is code with a heuristic.
+- **2026-12-14 08:00 · Sascha** — in-progress: dead end — IFS=$'\t' with read -a folds empty fields (tab is IFS whitespace), so a container with no compose project lost its project column; separator is now \x1f (busy.sh:115). Known window: a job started between busy.sh saying idle and 'git worktree remove' is still lost — seconds, under reap.lock; not closed. Branch rebased onto upstream/master (was 70 behind, shipped-history --check red on v0.6.10-12); shipped.sha256 gets only this ticket's 5 lines appended, not a --write re-sort. AGENTS.md/CLAUDE.md/.jaira/lanes/in-progress.md in the worktree are a newer jaira's regeneration, not this ticket's: left uncommitted.
