@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:45:02Z
+updated-at: 2026-12-14T08:45:15Z
 updated-by: Sascha
 claimed-by: NX2CFP-43283
 claimed-at: 2026-12-14T08:41:45Z
@@ -128,3 +128,7 @@ review-check: |-
 - **2026-12-14 08:40 · Sascha** — bughunt: done at 0ecc14327 - 0 findings (0 change, 0 pre-existing) in 4 modules, follow-up hunt since 2eee992f4; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md AGENTS.md CLAUDE.md core/release/notes/36VD0Q.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/busy.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-worker/SKILL.md core/role/busy_test.go core/role/reap_test.go core/shipped/shipped.sha256
 - **2026-12-14 08:41 · Sascha** — waiting: review lane (fresh agent via run-lane.sh in a Herdr tab) since 09:41
 - **2026-12-14 08:44 · Sascha** — review: done at 0ecc14327
+- **2026-12-14 08:45 · Sascha** — review: accept, but the move to signoff is refused: the bug-hunt gate sees uncommitted changes in AGENTS.md, CLAUDE.md and .jaira/lanes/in-progress.md (jaira:version 0.6.3 -> 0.6.12 and the lane text from a jaira update, not this ticket's code). Options:
+1. (recommended) commit those three files as chore(36VD0Q): jaira update 0.6.12 together with the ticket file, then move to signoff - text only, the last hunt already read them
+2. git restore those three files (drops the update in this worktree), then move
+3. a person moves with --force
