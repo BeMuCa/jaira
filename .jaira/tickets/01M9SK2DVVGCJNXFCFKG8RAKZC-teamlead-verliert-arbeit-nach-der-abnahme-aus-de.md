@@ -1,7 +1,7 @@
 ---
 id: 01M9SK2DVVGCJNXFCFKG8RAKZC
 title: "Teamlead verliert Arbeit nach der Abnahme aus den Augen: keine Pflichten nach done, kein Wecker"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:35Z
-updated-at: 2026-12-14T08:18:11Z
+updated-at: 2026-12-14T08:18:49Z
 updated-by: Sascha
 claimed-by: NX2CFP-93382
 claimed-at: 2026-12-14T07:47:24Z
@@ -31,7 +31,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "removed the SectionOptions case from sectionItems (internal/cli/checklist.go): no caller asks for options there; left AfterDoneRefusal's loop beside PlanComplete's (core/ticket/schema.go) — same shape, but different lists and return types, folding them buys nothing; no duplicate after-done concept elsewhere (grep after.done, owed, logbook refusals)"
+review-gaps: "hoisted the dash replacer in HeadingIn into a package var (core/ticket/schema.go dashAsSpace) — it was built twice per heading per name on every ticket parse; nothing else orphaned or duplicated by the fix round"
 test-verdict: "pass: go build + go vet ./... green; go test -race -count=1 core/ticket internal/cli internal/tui core/role core/lane RC=0; full go test ./... RC=0 and claude plugin test 604 pass after rebase; DoD 1-3 verified in the tree (store.go Logbook/AfterDoneRefusal + tests, overview.ts/overview-pane.tsx + board.test.ts, teamlead SKILL section); scratch board: logbook with open after-done steps exits 3 and leaves the file, logbook --all leaves it and names it (rc 0), after --done + --superseded logbook files it; two parallel 'dod --after-done --add' both landed; 1 edge note (misleading 'could not be read' wording in the --all warning)"
 hunt-verdict: "fail: bughunt done at 54cf1827a, 2 change: hand-written '## After-done' heading escapes the logbook gate (wrong result), lane cap skips owing tickets silently; 2 pre-existing noted for the person"
 ---
@@ -82,3 +82,4 @@ hunt-verdict: "fail: bughunt done at 54cf1827a, 2 change: hand-written '## After
 - **2026-12-14 08:13 · Sascha** — bughunt: done at 54cf1827a - 4 findings (2 change, 2 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md AGENTS.md CLAUDE.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/8RAKZC.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/afterdone_test.go core/ticket/checklist.go core/ticket/schema.go core/ticket/store.go core/ticket/trim.go internal/cli/checklist.go internal/cli/logbook.go internal/cli/logbook_test.go internal/cli/tickets.go internal/tui/view.go
 - **2026-12-14 08:13 · Sascha** — testing: class: Überschrift des After-done-Abschnitts nur an drei Teilstrings erkannt; example: '## After-done' (jairas eigener Name) → logbook legt Ticket mit offenem Schritt ab, '## After done steps' zählt auch als Plan; fix: Varianten mit Bindestrich, und eine After-done-Überschrift gehört keinem anderen Abschnitt – an der einen Stelle, die Überschriften zuordnet, Test über die Schreibweisen. Dazu (Ränder dieser Änderung): TrimLane meldet übersprungene Tickets wie FileLane; FileLane-Warnung nicht 'could not be read'.
 - **2026-12-14 08:18 · Sascha** — Runde 2 in-progress: HeadingIn (schema.go) ist jetzt die eine Stelle, die Überschriften Abschnitten zuordnet (checklistUnder, checklistLineIndexes, sectionHeadingLine, TUI stripChecklistSections); Bindestrich/Unterstrich = Leerzeichen, eine After-done-Überschrift gehört keinem anderen Abschnitt. TrimLane gibt übersprungene Tickets als PartialError zurück (move: trim_error); PartialError.What = 'left on the board, not filed' für FileLane/TrimLane, sonst wie bisher 'could not be read'. Pre-existing Funde (Logbook ohne Ticket-Lock; AddItem lässt Zeilenumbrüche durch) bleiben Notizen für die Person. go test ./... RC=0.
+- **2026-12-14 08:18 · Sascha** — critique (nach Hunt-Runde): beide change-Funde und der Wording-Rand an der Ursache behoben (HeadingIn als einzige Zuordnung, TrimLane/FileLane melden über PartialError.What). Nichts weiter.

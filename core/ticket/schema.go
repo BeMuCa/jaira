@@ -545,15 +545,17 @@ var planHeadings = []string{"plan", "steps", "vorgehen"}
 // would read as an open plan.
 var afterDoneHeadings = []string{"after done", "after acceptance", "nach der abnahme", "nach abnahme"}
 
+var dashAsSpace = strings.NewReplacer("-", " ", "_", " ")
+
 // HeadingIn reports whether a lower-cased heading names the section whose
 // headings are given. A dash or an underscore reads as a space, so
 // "After-done" — the name jaira prints for the section — is that section too;
 // and a heading that names the after-done section belongs to no other.
 func HeadingIn(heading string, headings []string) bool {
-	h := strings.NewReplacer("-", " ", "_", " ").Replace(heading)
+	h := dashAsSpace.Replace(heading)
 	in := func(names []string) bool {
 		for _, n := range names {
-			if strings.Contains(h, strings.NewReplacer("-", " ", "_", " ").Replace(n)) {
+			if strings.Contains(h, dashAsSpace.Replace(n)) {
 				return true
 			}
 		}
