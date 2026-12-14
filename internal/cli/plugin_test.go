@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/release"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -311,5 +312,33 @@ func TestBoardEventsDoNotWaitForThePlugin(t *testing.T) {
 	firePlugins("move", s, tk, "backlog", env.Lanes)
 	if raw, _ := os.ReadFile(ran); string(raw) != "x\nx\n" {
 		t.Fatalf("without a queue the plugin ran %q by the time firePlugins returned", raw)
+	}
+}
+
+// A milestone renamed between the create's check and its add leaves the ticket
+// in none; the --json payload then says so without the refusal's advice to
+// 'milestone create' it, which would start a second milestone.
+func TestCreateWithMilestoneLostMeanwhileAdvisesNoMilestoneCreate(t *testing.T) {
+	dir := pluginBoard(t)
+	t.Chdir(dir)
+	if out, err := runCLI(t, dir, "milestone", "create", "round-one"); err != nil {
+		t.Fatalf("milestone create: %v\n%s", err, out)
+	}
+	files, _ := filepath.Glob(filepath.Join(milestone.Dir(dir), "round-one-*.md"))
+	if len(files) != 1 {
+		t.Fatalf("want one milestone file, got %v", files)
+	}
+	moved := filepath.Join(milestone.Dir(dir), "other-"+strings.TrimPrefix(filepath.Base(files[0]), "round-one-"))
+	installPlugin(t, "renamer", `mv `+files[0]+` `+moved, "create")
+
+	out, err := runCLI(t, dir, "create", "races", "--goal", "g", "--context", "c", "--dod", "d", "--milestone", "round-one", "--json")
+	if err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "renamed or removed meanwhile") {
+		t.Fatalf("no lost-milestone detail in:\n%s", out)
+	}
+	if strings.Contains(out, "milestone create") {
+		t.Errorf("--json still advises 'milestone create':\n%s", out)
 	}
 }

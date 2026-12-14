@@ -431,12 +431,13 @@ warning that says so.`,
 					// since the check. The name typed is then no longer the
 					// one to give 'milestone add', and the refusal's own
 					// advice (create it) would start a second one, so that
-					// case is worded here; its cause stays in the JSON.
-					msErr = err.Error()
-					cause := msErr
+					// case is worded here, in the JSON too: the refusal's
+					// own advice would start a second milestone there as well.
+					cause := err.Error()
 					if noSuchMilestone(err) != nil {
 						cause = fmt.Sprintf("%q was renamed or removed meanwhile", msKey)
 					}
+					msErr = cause
 					warnRef(map[string]any{"ticket": t.ID, "milestone": msKey, "error": msErr},
 						"jaira: warning: %s was created but is in no milestone: %s — 'jaira milestone ls' shows where it went, 'jaira milestone add <name> %s' puts it in",
 						ticket.Handle(t.ID), cause, ticket.Handle(t.ID))

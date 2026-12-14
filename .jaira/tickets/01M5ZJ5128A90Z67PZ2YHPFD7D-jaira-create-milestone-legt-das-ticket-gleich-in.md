@@ -17,22 +17,23 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:10Z
-updated-at: 2026-11-23T01:22:13Z
+updated-at: 2026-12-14T00:08:36Z
 assignee: BeMuCa
-updated-by: BeMuCa
-claimed-by: worker-hpfd7d
-claimed-at: 2026-11-23T01:10:10Z
-outcome-what: "jaira create takes --milestone <name>: the milestone is checked through the milestone-add write (editMilestone, extracted from editMembers) before the ticket exists, and the new ticket is added through the same write after it; a name nobody carries refuses with exit 3 (re-coded from add's 5), ambiguous and filed names refuse as add does; create help, agent block (announce.go, CLAUDE.md, AGENTS.md) and a release note name it."
-outcome-why: Filing a ticket into a milestone took a second call and remembering the new id (feedback L321/L330/O20).
-outcome-resolves: HPFD7D
+updated-by: Berk
+claimed-by: fix-HPFD7D
+claimed-at: 2026-12-14T00:04:58Z
+outcome-what: "in the rare race where the milestone is renamed meanwhile, the create --json milestone_error now carries the reworded cause, not the refusal advising 'milestone create'"
+outcome-why: "that advice would have started a second milestone; the human-readable warning was already right, the JSON was not"
+outcome-resolves: msErr = cause; test TestCreateWithMilestoneLostMeanwhileAdvisesNoMilestoneCreate
 review-summary: "none — round 3 (1dc56e4c7) only rewords the post-create warning; the shape from rounds 1-2 stands (see the critique summaries before). The repeated reason check is optimize's to fold."
 review-gaps: "Folded the reason check repeated in create's warning and createMilestoneRefusal into noSuchMilestone (internal/cli/milestones.go), dropping the errors import it had added to tickets.go. Nothing else removed: editMilestone has three callers, msErr two readers."
-test-verdict: "fail: gates gofmt/vet/build green (go test not run, house rule); round-2 fix exercised (40 creates vs rename loop: every non-zero exit wrote nothing); hunt found the warning's remedy names the vanished name"
-hunt-verdict: "fail: 1 change finding (not a blocker): the warning's 'jaira milestone add <typed name>' cannot work on this path"
-round: 3
-back-from: testing
-back-by: lane
-back-count: 2
+test-verdict: "fail (third testing round): gates gofmt/vet/build green at bdb300cb5 (go test not run, house rule); DoD 1-4 verified in the tree and on scratch boards; parallel creates all land; every non-zero exit wrote nothing; hunt round 3 found one non-blocking wording edge in --json"
+hunt-verdict: "fail: 1 change finding, not a blocker: with --json the lost-milestone warning's error and milestone_error still carry the raw refusal text advising 'jaira milestone create <name>'"
+round: 4
+back-from: human
+back-by: person
+back-count: 1
+question: "Testing would send HPFD7D back a third time (rule: a person decides). Round-3 hunt finding, not a blocker: in the rare race where the milestone is renamed between create's check and its write, the --json warning field 'error' and payload 'milestone_error' still carry the raw refusal ('jaira milestone create <name> starts it'); text mode already says '\"m\" was renamed or removed meanwhile'. Options: (1, recommended) one more round: put the same reworded cause into the JSON fields (one-line change, msErr = cause), then critique/optimize/testing and review; (2) accept as is - it is advice text on a race path, exit code and ticket state are right - and go on to review; (3) drop the warning detail entirely and keep only 'error' = reason code. Losses of the loop so far: rounds 2 and 3 were each one-wording fix of the round before."
 ---
 
 # jaira create --milestone legt das Ticket gleich in einen Milestone
@@ -68,3 +69,6 @@ back-count: 2
 - **2026-11-23 01:20 · BeMuCa** — bughunt: change: internal/cli/tickets.go:433 (help text :224) - class: the remedy in the 'created but is in no milestone' warning names the milestone by the name the user typed, which by construction no longer resolves in every case that reaches this path (renamed, filed, removed), so the command it tells you to run always fails; example: create --milestone r1 while r1 is renamed to r3 -> warning says run 'jaira milestone add r1 <id>' -> that exits 5 and its own message then suggests 'jaira milestone create r1', which starts a second milestone under the old name (what the comment at tickets.go:291-295 says create must not invite); not a blocker - the ticket stands, exit 0 is consistent and milestone_error is set; ran: 40 creates against a rename loop on a scratch board (29 in milestone, 6 exit 0 + milestone_error + stderr warning, 5 exit 3 with no ticket - all consistent), then 'milestone rename r1 r3; milestone add r1 <id>' (exit 5)
 - **2026-11-23 01:20 · BeMuCa** — bughunt: done at a7310e36b - 1 finding (1 change, not a blocker; 0 pre-existing) in 2 modules, follow-up hunt since 2a27f8afd (diff of internal/cli/tickets.go and internal/cli/milestones_test.go, with editMilestone/editRefusal/milestone.Edit/saveAll/warnRef followed); concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/board/announce.go core/release/notes/HPFD7D.md internal/cli/milestones.go internal/cli/milestones_test.go internal/cli/tickets.go
 - **2026-11-23 01:21 · BeMuCa** — Round 3 fix for the round-2 hunt finding: the warning no longer tells the reader to 'milestone add' the vanished name, nor repeats the refusal's 'milestone create <name>' advice: for no_such_milestone it says '"m" was renamed or removed meanwhile', otherwise it quotes the refusal (filed, ambiguous after a rename); then 'jaira milestone ls' and 'jaira milestone add <name> <id>'. The full refusal stays in the JSON warning and milestone_error. Verified: 40 creates vs rename loop, 17 warnings, all in the new wording. The round-2 hunt notes were written locally only (ref said HPFD7D was written first by the worker); they ride in this commit's ticket file.
+- **2026-11-23 01:23 · BeMuCa** — bughunt: change: internal/cli/tickets.go:435-442 - class: the lost-milestone warning is reworded only for text output; with --json the stderr warning's "error" and the payload's "milestone_error" (tickets.go:435, :455) still carry editRefusal's raw no_such_milestone text, whose advice 'jaira milestone create <name> starts it' is exactly the second-milestone hazard the new comment at :431-434 says it avoids - so an agent, the main --json reader, is still told to create it; example: create --milestone m1 --json racing 'milestone rename m1 m2' gives exit 0 and {"error":"no milestone \"m1\" on this board — 'jaira milestone ls' lists them, 'jaira milestone create m1' starts it",...}; ran: 30 creates against a rename loop on a scratch board (4 warnings with that text in --json, text mode shows the new wording); not a blocker (advice, no wrong result)
+- **2026-11-23 01:23 · BeMuCa** — bughunt: done at bdb300cb5 - 1 finding (1 change, not a blocker; 0 pre-existing) in 2 modules, follow-up hunt since a7310e36b (diff of internal/cli/tickets.go and internal/cli/milestones.go, with editMilestone/editRefusal/warnRef followed); concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/board/announce.go core/release/notes/HPFD7D.md internal/cli/milestones.go internal/cli/milestones_test.go internal/cli/tickets.go
+- **2026-12-14 00:01 · Berk** — Berk 14.12.2026 im Chat (accept all): Option 1, eng. Nur die eine Zeile (msErr = cause), damit --json im Rename-Rennen nicht mehr 'milestone create' raet; danach direkt testing und review, kein neuer critique/optimize-Durchlauf.
