@@ -1,7 +1,7 @@
 ---
 id: 01M5MNWXXDF88R7DQFDKRNQRJB
 title: "Die Warnung 'Board von aelterer Version eingerichtet' kommt einmal, nicht bei jedem Aufruf"
-status: signoff
+status: done
 ready: true
 creator: BeMuCa
 goal: "Wer jaira update noch nicht laufen liess, hoert es einmal pro Board und Version - nicht vor jeder Ausgabe, wo Agenten es mitparsen und Menschen es ueberlesen."
@@ -14,9 +14,14 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 14b1c046fc854e9df18c1b2c9b57eddfdf004b8a
+  - 2b0041d700e4623639c59fadea5149335e57327d
+  - 6d7f2a55e904693d2e5028efcaebf15cec696f0a
+  - 7eea648b1e086fc898a01ff6c5c5311587ca9bc1
+  - 4a017af8015ce09a1ba0c7f036d884bdde7060f9
 created-at: 2026-10-23T15:26:01Z
-updated-at: 2026-12-14T00:10:51Z
+updated-at: 2026-12-14T00:18:52Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: "fix-RNQRJB"
@@ -76,3 +81,4 @@ review-verdict-gaps: "1) Other silent non-json consumers remain: the cockpit hel
 - **2026-12-14 00:08 · Berk** — optimize (Dec 14): nothing to remove. One bool param, one test, one flag in a script; no duplicate helpers added.
 - **2026-12-14 00:08 · Berk** — testing (Dec 14): verified with two built binaries on a scratch board (A --json silent, B plain shows hint, C silent). core/shipped does not exist on this branch's base, so that package could not be tested.
 - **2026-12-14 00:09 · Berk** — review: option B holds - --json returns before print and marker (update.go quiet, root.go:267), plain call shows it once; checked by hand with 0.5.0/0.5.9 builds. spawn.sh:241 --brief --json output byte-identical to --brief. Gap: cockpit jaira() helper (core/mod/builtin/jaira-cockpit/hooks/register.tsx:369-373) runs move/note without --json and drops stderr on success, so cockpit actions after an upgrade still use the hint up unseen - follow-up candidate, not blocking. Full go test ./... -race still owed before PR (DoD 2).
+- **2026-12-14 00:18 · Berk** — Berk accepted in the chat on 14.12.2026, Claude executed the move
