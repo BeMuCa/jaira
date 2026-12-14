@@ -22,7 +22,7 @@ commits:
   - 7f954667c2977cde8f45772b18b66e43d6751bab
   - 0cfd45fd17b5e72979c8ff7ec7c8b8fda5a833b8
 created-at: 2026-10-30T23:44:42Z
-updated-at: 2026-12-14T00:09:23Z
+updated-at: 2026-12-14T00:09:24Z
 updated-by: Berk
 question: "ATDG74 (Schwarm je Lane) ist durch FSPJP9 (agents: N) und WFHPZT (+/- im Graph) gebaut, beide warten auf dich. Was soll mit ATDG74 passieren? A) ablegen, sobald FSPJP9 und WFHPZT angenommen sind - nichts mehr bauen (kostet nichts). B) wie A, plus ein neues Ticket: mit lane-eval messen, ob 5x cheap in critique mehr findet als 1x strong (ein Messlauf, etwa ein Abend Tokens). C) jaira startet die N Agenten selbst und prueft den Speicher im Binary (bricht 'kein Runner', nicht empfohlen). Empfehlung: A."
 ---
@@ -48,3 +48,4 @@ question: "ATDG74 (Schwarm je Lane) ist durch FSPJP9 (agents: N) und WFHPZT (+/-
 Was uebrig ist: (1) die offene Frage an FSPJP9 (optimize schreibt, liefert aber nur review-gaps, der Check sieht es nicht) - liegt schon bei Berk, hier nicht doppelt. (2) Kosten gegen Nutzen ist nicht gemessen: ob 5x cheap in critique mehr findet als 1x strong, weiss niemand; N Agenten kosten N-mal Tokens.
 Wege: A) nichts mehr bauen, ATDG74 ablegen sobald FSPJP9 und WFHPZT angenommen sind. Kostet nichts. B) wie A, dazu ein eigenes Ticket, das mit dem Skill lane-eval (docs/LANE-EVAL.md) 1x strong gegen 5x cheap in critique auf den Golden-Tickets misst. Kostet einen Messlauf (Tokens, etwa ein Abend), gibt eine Zahl statt einer Vermutung. C) jaira startet und zaehlt die N Agenten selbst und prueft den Speicher im Binary. Bricht 'kein Daemon, kein Runner' und waere ein anderes Projekt - nicht empfohlen.
 Empfehlung: A. B nur, wenn Berk den Schwarm wirklich nutzen will. Ob die Idee damit erledigt ist, entscheidet Berk - deshalb human. Nicht geprueft: ob ein Worker die Skill-Regel bei agents > 1 in einem echten Lauf einhaelt (kein Lauf gemacht).
+- **2026-12-14 00:09 · Berk** — Berk accepted in the chat on 14.12.2026 (option A: file it): built by FSPJP9 (agents: N; 71f812811, f1ee778db) and WFHPZT (tier/agents in the graph; 7f954667c, 0cfd45fd1). Claude executed the move and filed it on feat/wfhpzt.
