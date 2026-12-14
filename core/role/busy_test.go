@@ -1,0 +1,238 @@
+package role
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+// start runs a command in dir until the test ends, with everything it starts.
+func start(t *testing.T, dir string, name string, args ...string) *exec.Cmd {
+	t.Helper()
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		_ = cmd.Wait()
+	})
+	return cmd
+}
+
+// fakeClaude is a bash binary named claude: its comm is claude, as the real
+// one's is, and it runs what -c says.
+func fakeClaude(t *testing.T) string {
+	t.Helper()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("no bash")
+	}
+	b, err := os.ReadFile(bash)
+	if err != nil {
+		t.Skipf("cannot copy bash: %v", err)
+	}
+	p := filepath.Join(t.TempDir(), "claude")
+	if err := os.WriteFile(p, b, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// waitFor polls until a process whose comm is name has its cwd in dir: a
+// child the started one forks may not be there yet when Start returns.
+func waitFor(t *testing.T, r *reapRig, dir string) {
+	t.Helper()
+	for range 200 {
+		out := r.busy(t, r.repo, dir)
+		if out != "" {
+			return
+		}
+		cmd := exec.Command("sleep", "0.05")
+		_ = cmd.Run()
+	}
+}
+
+func (r *reapRig) busy(t *testing.T, cwd, dir string) string {
+	t.Helper()
+	cmd := exec.Command(r.bash, filepath.Join(r.scripts, "busy.sh"), dir)
+	cmd.Dir = cwd
+	cmd.Env = r.env
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("busy.sh %s: %v\n%s", dir, err, out)
+	}
+	return string(out)
+}
+
+func needProc(t *testing.T) {
+	t.Helper()
+	if _, err := os.Readlink("/proc/self/cwd"); err != nil {
+		t.Skip("no /proc on this machine: the lsof path is a person's check (DoD)")
+	}
+}
+
+// close-tab.sh and reap.sh ask one question - does something still run in
+// this worktree - and give one answer, 'busy: <reason>'. Every case runs
+// through both, on a ticket that is done and merged.
+func TestBusyIsOneRuleForCloseTabAndReap(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		proc  bool                                       // needs /proc
+		setup func(t *testing.T, r *reapRig) (want string) // "" for idle
+	}{
+		"idle": {false, func(t *testing.T, r *reapRig) string { return "" }},
+		"locked with a reason": {false, func(t *testing.T, r *reapRig) string {
+			gd := r.git(t, r.wt, "rev-parse", "--absolute-git-dir")
+			r.write(t, filepath.Join(gd, "jaira-busy"), "render für das Demo-Video\r\nzweite Zeile\n")
+			return "busy: render für das Demo-Video (lock " + filepath.Join(gd, "jaira-busy")
+		}},
+		"locked without a reason": {false, func(t *testing.T, r *reapRig) string {
+			gd := r.git(t, r.wt, "rev-parse", "--absolute-git-dir")
+			r.write(t, filepath.Join(gd, "jaira-busy"), "")
+			return "busy: locked (lock "
+		}},
+		"a job in a folder with a space": {true, func(t *testing.T, r *reapRig) string {
+			d := filepath.Join(r.wt, "out dir")
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			start(t, d, "sleep", "300")
+			return "(sleep) runs in " + d + "\n"
+		}},
+		// The incident: a render the worker's Bash tool started is claude's
+		// grandchild, under the shell the tool runs it in.
+		"a Bash-tool job under claude": {true, func(t *testing.T, r *reapRig) string {
+			start(t, r.wt, fakeClaude(t), "-c", `bash -c "sleep 301; :" & wait`)
+			waitFor(t, r, r.wt)
+			return "(sleep) runs in " + r.wt + "\n"
+		}},
+		// claude's MCP and language servers end with it: they never hold it.
+		"claude, its shell and its direct children": {true, func(t *testing.T, r *reapRig) string {
+			start(t, r.wt, fakeClaude(t), "-c", `sleep 302 & bash -c "read" </dev/zero & wait`)
+			return ""
+		}},
+		"a job in a sibling worktree": {true, func(t *testing.T, r *reapRig) string {
+			d := r.wt + "2"
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			start(t, d, "sleep", "303")
+			return ""
+		}},
+		"a one-off container": {false, func(t *testing.T, r *reapRig) string {
+			r.write(t, r.docker+".ps", "c1\nc2\n")
+			r.write(t, r.docker+".inspect",
+				"/stack-web-1\x1fjaira_ab12cd\x1f\x1f"+r.wt+"\n"+
+					"/jaira_ab12cd-render-run-1\x1fjaira_ab12cd\x1fTrue\x1f/var/lib/docker/volumes/x\x1f"+r.wt+"/out dir\n")
+			return "busy: container jaira_ab12cd-render-run-1 has " + r.wt + "/out dir mounted"
+		}},
+		"a container of no project": {false, func(t *testing.T, r *reapRig) string {
+			r.write(t, r.docker+".ps", "c1\n")
+			r.write(t, r.docker+".inspect", "/ffmpeg\x1f\x1f\x1f"+r.wt+"\n")
+			return "busy: container ffmpeg has " + r.wt + " mounted"
+		}},
+		// The stack worktree-setup started is worktree-teardown's to stop.
+		"only a setup stack, and a sibling's container": {false, func(t *testing.T, r *reapRig) string {
+			r.write(t, r.docker+".ps", "c1\nc2\n")
+			r.write(t, r.docker+".inspect",
+				"/stack-db-1\x1fjaira_ab12cd\x1fFalse\x1f"+r.wt+"/db\n"+
+					"/other\x1f\x1f\x1f"+r.wt+"2\n")
+			return ""
+		}},
+		"docker does not answer": {false, func(t *testing.T, r *reapRig) string {
+			r.write(t, r.docker+".down", "")
+			return ""
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if c.proc {
+				needProc(t)
+			}
+			r, parent := newCloseTabRig(t)
+			want := c.setup(t, r)
+			r.write(t, r.shown, `{"status":"done","question":""}`)
+			r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))
+
+			tab := r.closeTab(t, "p1", "--dry-run", "--parent", parent, "AB12CD")
+			reap := r.run(t, r.repo, "reap.sh", "--dry-run")
+			if want == "" {
+				if !strings.Contains(tab, "would close AB12CD") {
+					t.Errorf("close-tab.sh: %q, want it closed", tab)
+				}
+				if !strings.Contains(reap, "would remove "+r.wt+"\n") {
+					t.Errorf("reap.sh: %q, want the worktree removed", reap)
+				}
+				return
+			}
+			if !strings.HasPrefix(tab, "kept AB12CD: busy: ") || !strings.Contains(tab, want) {
+				t.Errorf("close-tab.sh: %q, want kept for %q", tab, want)
+			}
+			if !strings.Contains(reap, "kept AB12CD: busy: ") || !strings.Contains(reap, want) {
+				t.Errorf("reap.sh: %q, want kept for %q", reap, want)
+			}
+			if strings.Contains(reap, "would close") || strings.Contains(reap, "would remove") {
+				t.Errorf("reap.sh would still close or remove:\n%s", reap)
+			}
+		})
+	}
+}
+
+// A busy worktree keeps its tabs too, not only the worktree: reap.sh asks
+// before it closes anything, and a real run changes nothing.
+func TestReapLeavesABusyWorktreeStanding(t *testing.T) {
+	t.Parallel()
+	needProc(t)
+	r := newReapRig(t)
+	r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))
+	r.write(t, r.shown, `{"status":"done"}`)
+	job := start(t, r.wt, "sleep", "304")
+	out := r.run(t, r.repo, "reap.sh")
+	if !strings.Contains(out, "kept AB12CD: busy: process ") {
+		t.Errorf("want busy, got:\n%s", out)
+	}
+	if r.closedTabs() != "" || len(r.records(t)) != 2 {
+		t.Errorf("a tab was closed: %q, records %v", r.closedTabs(), r.records(t))
+	}
+	if _, err := os.Stat(r.wt); err != nil {
+		t.Fatalf("the worktree went: %v", err)
+	}
+	// The job ends: the next round reaps.
+	_ = syscall.Kill(-job.Process.Pid, syscall.SIGKILL)
+	_ = job.Wait()
+	out = r.run(t, r.repo, "reap.sh")
+	if _, err := os.Stat(r.wt); !os.IsNotExist(err) {
+		t.Errorf("worktree still there after the job ended (%v):\n%s", err, out)
+	}
+}
+
+// busy.sh never counts itself or what started it: close-tab.sh runs from the
+// worker's own worktree, and so may whatever wraps it.
+func TestBusyDoesNotCountItsOwnAncestors(t *testing.T) {
+	t.Parallel()
+	needProc(t)
+	r := newReapRig(t)
+	cmd := exec.Command("timeout", "30", r.bash, filepath.Join(r.scripts, "busy.sh"), r.wt)
+	cmd.Dir = r.wt
+	cmd.Env = r.env
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if len(out) != 0 {
+		t.Errorf("busy.sh counted its caller: %q", out)
+	}
+	// A directory that is gone holds nothing; no <dir> is a usage error.
+	if out := r.busy(t, r.repo, filepath.Join(r.wt, "gone")); out != "" {
+		t.Errorf("a missing directory: %q", out)
+	}
+	if err := exec.Command(r.bash, filepath.Join(r.scripts, "busy.sh")).Run(); err == nil {
+		t.Error("busy.sh without <dir>: exit 0, want 2")
+	}
+}

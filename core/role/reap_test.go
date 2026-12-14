@@ -22,6 +22,7 @@ type reapRig struct {
 	shown                   string // what 'jaira show AB12CD --json' answers; absent: not found
 	lanes                   string // what 'jaira -C <dir> lanes --json' answers
 	labels                  string // the label of each pane's tab, a file per pane
+	docker                  string // docker.ps and docker.inspect answer the docker stub; docker.down makes it fail
 	env                     []string
 }
 
@@ -51,6 +52,7 @@ func newReapRig(t *testing.T) *reapRig {
 		shown:   filepath.Join(tmp, "shown.json"),
 		lanes:   filepath.Join(tmp, "lanes.json"),
 		labels:  filepath.Join(tmp, "labels"),
+		docker:  filepath.Join(tmp, "docker"),
 	}
 	r.wt = filepath.Join(tmp, "src", ".worktrees", "jaira-ab12cd")
 	if _, err := install(r.scripts, false, true, false); err != nil {
@@ -77,6 +79,17 @@ case "$1 $2" in
                 echo "{\"result\":{\"pane\":{\"agent\":\"claude\",\"agent_status\":\"$st\",\"tab_id\":\"t$3\"}}}" ;;
   "tab get")    echo "{\"result\":{\"tab\":{\"tab_id\":\"$3\",\"label\":\"$(cat "$l/${3#t}")\"}}}" ;;
   "tab close")  echo "$3" >> "` + r.closed + `" ;;
+esac
+`,
+		// No container runs unless a test says so: the machine's own docker
+		// is never asked.
+		"docker": `#!/usr/bin/env bash
+d="` + filepath.Join(tmp, "docker") + `"
+if [ -e "$d.down" ]; then echo "Cannot connect to the Docker daemon" >&2; exit 1; fi
+case "$1" in
+  ps)      cat "$d.ps" 2>/dev/null || true ;;
+  inspect) cat "$d.inspect" 2>/dev/null || true ;;
+  *)       echo "unexpected docker $*" >&2; exit 1 ;;
 esac
 `,
 		// origin is a fork: the pull requests are asked for on its parent.

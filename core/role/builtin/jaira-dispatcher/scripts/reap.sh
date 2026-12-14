@@ -26,6 +26,12 @@ a GitHub fork — and no forge is asked about a pull request. A merged one is ke
     uncommitted.sh beside this file counts them (ticket and milestone files,
     which the board's refs hold, do not count),
   - one of its worktrees has a detached HEAD,
+  - something still runs in one of its worktrees, as busy.sh beside this
+    file tells it: a lock a worker set for a long job (jaira-busy in the
+    worktree's git directory), a process whose working directory is in it
+    (not claude, a shell or claude's own MCP and language servers), or a
+    one-off or projectless container with a bind mount of it — printed as
+    'kept <ticket>: busy: <reason>',
   - the ticket is back on the board in a lane other than done,
   - herdr does not answer, so an open tab cannot be told from a closed one.
 
@@ -381,6 +387,11 @@ for t in $(for f in "$panes"/*; do [ -f "$f" ] && ticket_of "$f"; done | sort -u
     # --force below would delete it.
     if ! d="$("$here/uncommitted.sh" "$w")"; then dirty="git status failed in $w"; break; fi
     if [ -n "$d" ]; then dirty="$w has uncommitted changes: $d"; break; fi
+    # Something still running there — a job, a container, a lock a worker
+    # set — would die with the tab or lose its worktree: busy.sh's rule, the
+    # one close-tab.sh asks as well.
+    b="$("$here/busy.sh" "$w")"
+    if [ -n "$b" ]; then dirty="$b"; break; fi
   done
   if [ -n "$dirty" ]; then echo "kept $t: ${dirty% }"; continue; fi
   if [ -z "$herdr_up" ]; then echo "kept $t: herdr not reachable ($herdr)"; continue; fi

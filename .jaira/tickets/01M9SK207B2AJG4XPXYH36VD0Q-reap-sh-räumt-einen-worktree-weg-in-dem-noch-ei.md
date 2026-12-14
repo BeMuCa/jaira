@@ -1,0 +1,86 @@
+---
+id: 01M9SK207B2AJG4XPXYH36VD0Q
+title: "reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft"
+status: critique
+ready: true
+creator: Sascha
+assignee: Sascha
+goal: "Nach dem Merge eines PRs entfernt reap.sh einen Worktree und schließt seine Tabs erst, wenn dort nichts mehr läuft und keine ungesicherten, gitignorierten Ergebnisse liegen – sonst bleibt er mit Grund 'busy' stehen."
+context: |-
+  Was falsch ist: reap.sh hat nach einem Merge den Worktree eines Tickets entfernt und dessen Worker-Tab geschlossen, während dort ein ~30-Minuten-Render lief (docker compose run, Ausgabe in einen gitignorierten Ordner). Der Render starb, das Ergebnis war weg, niemand merkte es bis zum Morgen.
+  Ablauf: Person nimmt Ticket im Cockpit ab → done. Teamlead mergt den PR, um Code früh live zu bringen. Der Worker sollte danach noch rendern und exportieren (Artefakt nicht in git). 7 Minuten nach Renderstart war der Worktree weg (git worktree list kennt ihn nicht mehr, Ordner nur noch Reste).
+  Warum reap.sh das zuließ: es prüft uncommitted.sh (getrackte Änderungen), Branch-Kopf und detached HEAD. Laufende Prozesse/Container mit cwd oder Mount im Worktree und gitignorierte frische Dateien zählt es nicht.
+  Bekannt: reap.sh, Zeilen 1-30 (Kopfkommentar listet die Ausnahmen); uncommitted.sh ignoriert gitignorierte Dateien absichtlich.
+  Ideen: (a) Prozesse mit cwd unter dem Worktree (/proc/*/cwd) und laufende Container mit Bind-Mount darunter → 'busy'; (b) ein Worker kann eine Sperrdatei setzen (z. B. .git/jaira/busy) solange ein langer Job läuft; (c) im Tab läuft noch ein Vordergrundbefehl → nicht schließen.
+definition-of-done: "reap.sh lässt einen Worktree stehen und meldet 'busy: <grund>', solange ein Prozess mit cwd darunter läuft (Test in reap_test.go)"
+tags:
+  - concurrency
+  - cockpit
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-14T06:15:21Z
+updated-at: 2026-12-14T08:00:49Z
+updated-by: Sascha
+claimed-by: NX2CFP-78273
+claimed-at: 2026-12-14T07:47:16Z
+outcome-what: "New busy.sh beside uncommitted.sh: a worktree is busy while a jaira-busy lock sits in its git dir, a process other than claude/shells/claude's direct children has its cwd there, or a one-off/projectless container mounts it. reap.sh asks it before closing tabs or removing; close-tab.sh (also --reap for parked tabs) asks it outside the main checkout. Worker skill documents the lock; release note added."
+outcome-why: "reap.sh removed a done ticket's worktree and closed its tab 7 minutes into a 30-minute render after the PR was merged; it only checked git state"
+outcome-resolves: 36VD0Q
+---
+
+# reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft
+
+## Definition of Done
+
+- [x] reap.sh lässt einen Worktree stehen und meldet 'busy: <grund>', solange ein Prozess mit cwd darunter läuft (Test in reap_test.go)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:95 (/proc cwd scan), called at core/role/builtin/jaira-dispatcher/scripts/reap.sh:393 before any tab closes; core/role/busy_test.go TestReapLeavesABusyWorktreeStanding (reap_test rig, real reap run) + TestBusyIsOneRuleForCloseTabAndReap/'a job in a folder with a space'
+- [x] reap.sh lässt einen Worktree stehen, solange ein Container einen Pfad darunter gemountet hat (Test oder dokumentierter manueller Check)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:117 (docker inspect, mount sources under the worktree); core/role/busy_test.go TestBusyIsOneRuleForCloseTabAndReap/'a one-off container', 'a container of no project' (docker stub); checked once against real docker on WSL: busy: container ... has <dir> mounted
+- [x] Ein Worker kann einen Worktree für einen langen Job ausdrücklich sperren, reap.sh respektiert das (Test)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:55 lock <git dir>/jaira-busy; documented in core/role/builtin/jaira-worker/SKILL.md '### A job that outlives your turn'; core/role/busy_test.go 'locked with a reason', 'locked without a reason'
+- [x] Kopfkommentar von reap.sh nennt die neuen Ausnahmen
+  proof: core/role/builtin/jaira-dispatcher/scripts/reap.sh:29-34 (usage text lists the busy exception); core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:41; core/role/builtin/jaira-dispatcher/scripts/busy.sh:9-40
+- [x] busy-Prozesse: alle mit cwd im Worktree ausser claude, Shells und direkten claude-Kindern (MCP/LSP); ein Job aus dem Bash-Tool (Enkel) zaehlt (decision teamlead 2026-12-14)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:88 (claude, shells), :90 (direct child of claude); core/role/busy_test.go 'a Bash-tool job under claude' (busy) and 'claude, its shell and its direct children' (idle); mutation without :90 turns the latter red
+- [x] busy-Container: nur One-off (com.docker.compose.oneoff=True) und Container ohne Compose-Projekt; Stack-Dienste bleiben bei teardown (decision teamlead 2026-12-14)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:120 (project empty or oneoff=True only); core/role/busy_test.go 'only a setup stack, and a sibling's container' (idle), 'a one-off container' (busy)
+- [x] Pfadgrenze: ein Prozess/Mount unter jaira-ab12cd2 macht jaira-ab12cd nicht busy; Pfade mit Leerzeichen gehen (Test)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:53 under(); core/role/busy_test.go 'a job in a sibling worktree', the sibling container in 'only a setup stack...', 'a job in a folder with a space', one-off mount '<wt>/out dir'
+- [x] busy.sh sieht sich selbst und seine Vorfahren nicht: close-tab.sh, vom Worker im eigenen Worktree aufgerufen, ist nicht busy durch sich selbst (Test)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:63 ancestor chain; core/role/busy_test.go TestBusyDoesNotCountItsOwnAncestors (run under timeout from the worktree; red without the check); every close-tab case runs from the worktree
+- [x] Fehlerpfade: Prozess verschwindet waehrend des Scans, cwd nicht lesbar, kein docker oder Daemon antwortet nicht -> uebersprungen, nie Abbruch von reap.sh (Test fuer docker-down)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh: set -u without -e, readlink/comm failures 'continue'/'return 1', docker ps failure skips; core/role/busy_test.go 'docker does not answer' (reap still removes); TestBusyDoesNotCountItsOwnAncestors (missing dir -> idle)
+- [x] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:34-37 (usage states the rule); unreadable = skipped, any doubt in reap.sh keeps
+- [ ] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
+- [ ] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] read reap.sh, close-tab.sh, uncommitted.sh and their tests; check how comm looks for a shebang script named claude
+- [x] busy.sh <worktree>: lock file <git dir>/jaira-busy, then /proc cwd scan (lsof on macOS), then docker one-off/projectless containers; prints 'busy: <reason>' or nothing
+- [x] failing tests in core/role/busy_test.go and reap_test.go: lock, Bash-tool grandchild, claude direct child excluded, sibling path, docker stub
+- [x] reap.sh: busy.sh per worktree before any tab closes -> 'kept <t>: busy: ...'; close-tab.sh: same check (also --reap for parked tabs), own ancestors excluded
+- [x] header comments of reap.sh, close-tab.sh; worker SKILL.md: how to lock a worktree for a long job
+- [x] shipped.sha256 lines, core/release/notes/36VD0Q.md, go vet + go test ./... + CI gates
+
+## Progress
+- **2026-12-14 07:47 · Sascha** — Sascha took this ticket over from as
+- **2026-12-14 07:47 · Sascha** — parent session: uds:/run/user/1000/cc-socks/96191.sock
+- **2026-12-14 07:48 · Sascha** — decision (worker): lock = plain file <worktree git dir>/jaira-busy, its first line is the reason; no new set/clear command, documented in reap.sh header and the worker skill. A forgotten lock keeps the worktree, reap prints 'kept <t>: busy: <reason> (remove <file>)' so a person sees it.
+- **2026-12-14 07:48 · Sascha** — decision (worker): one check script busy.sh <worktree> beside uncommitted.sh, called by reap.sh before any tab closes AND by close-tab.sh --reap for parked tabs — otherwise the parked-tab loop still kills a render in a done ticket's tab.
+- **2026-12-14 07:48 · Sascha** — decision (worker): processes via /proc/*/cwd (Linux, WSL); macOS via lsof -d cwd where present; neither = no process check, no failure. Gitignored fresh results (goal) are not detected — no way to tell a render from node_modules; the lock covers that case.
+- **2026-12-14 07:48 · Sascha** — question 1 — which processes with cwd in the worktree count as busy? The worker's own claude, its shell and its MCP/language servers all sit there while the tab is open; herdr gives no pid. 1) (Recommended) all except claude, shells and claude's direct children (MCP/LSP); a job started through the Bash tool is a grandchild and counts — catches the incident's render without the lock. 2) only processes outside every claude tree; the worker's own long job needs the lock. 3) all except claude and shells; MCP/LSP then keep the worktree until the person closes the tab.
+- **2026-12-14 07:48 · Sascha** — question 2 — which running containers with a bind mount under the worktree count? A worktree-setup stack (compose up) mounts it too and is teardown's job. 1) (Recommended) only one-off containers (docker compose run, label com.docker.compose.oneoff=True) and containers without a compose project; stack services go to teardown as today. 2) every such container; a worktree with a setup stack then stays until someone stops it by hand.
+- **2026-12-14 07:48 · Sascha** — waiting: answers to question 1 and 2 (parent uds:/run/user/1000/cc-socks/96191.sock) since 08:48
+- **2026-12-14 07:49 · Sascha** — decision (teamlead 2026-12-14): Q1 -> option 1: busy = every process with cwd under the worktree except claude, shells and claude's direct children (MCP/LSP); a Bash-tool job is a grandchild and counts. Catches the incident render without needing a lock. Q2 -> option 1: only one-off containers (com.docker.compose.oneoff=True) and containers without a compose project; stack services stay teardown's job, as today.
+- **2026-12-14 07:51 · Sascha** — plan: one busy.sh beside uncommitted.sh is the rule for both reap.sh and close-tab.sh (incl. the worker's own final close-tab call: a running background job in its worktree must keep the tab). busy.sh excludes its own ancestor chain, so close-tab.sh run from the worker's Bash tool does not count itself. Docker: one 'docker inspect $(docker ps -q)' call, labels com.docker.compose.project/oneoff + mount sources. stop-after-fix stays off: this is code with a heuristic.
+- **2026-12-14 08:00 · Sascha** — in-progress: dead end — IFS=$'\t' with read -a folds empty fields (tab is IFS whitespace), so a container with no compose project lost its project column; separator is now \x1f (busy.sh:115). Known window: a job started between busy.sh saying idle and 'git worktree remove' is still lost — seconds, under reap.lock; not closed. Branch rebased onto upstream/master (was 70 behind, shipped-history --check red on v0.6.10-12); shipped.sha256 gets only this ticket's 5 lines appended, not a --write re-sort. AGENTS.md/CLAUDE.md/.jaira/lanes/in-progress.md in the worktree are a newer jaira's regeneration, not this ticket's: left uncommitted.

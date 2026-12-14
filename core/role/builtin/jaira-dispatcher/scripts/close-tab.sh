@@ -38,6 +38,9 @@ It closes only when all of these hold, and otherwise prints
   - the directory has no uncommitted changes, as uncommitted.sh beside this
     file counts them - the same rule reap.sh asks (ticket and milestone files
     ride with the next commit and are on the board's refs),
+  - nothing still runs in the worktree, as busy.sh beside this file tells it
+    - a lock a worker set for a long job, a process working in it, a one-off
+    container with it mounted; the rule reap.sh asks as well,
   - this runs in a tab spawn.sh labelled <ticket>/<lane>.
 
 The tab closes in the background, detached from this process: closing it ends
@@ -132,6 +135,14 @@ done
 here="$(cd "$(dirname "$0")" && pwd)"
 d="$("$here/uncommitted.sh" "$root")" || kept "git status failed in $root"
 [ -z "$d" ] || kept "uncommitted changes: $d"
+# A job still running in the worktree would die with the tab. Not asked of
+# the main checkout, which reap.sh hands in for a worktree that is gone: the
+# person's own editor and servers stand there, and would keep every tab.
+main="$(git -C "$root" worktree list --porcelain | sed -n '1s/^worktree //p')"
+if [ "$(cd "$root" && pwd -P)" != "$(cd "$main" 2>/dev/null && pwd -P)" ]; then
+  b="$("$here/busy.sh" "$root")"
+  [ -z "$b" ] || kept "$b"
+fi
 
 herdr="${HERDR_BIN_PATH:-herdr}"
 if [ "${HERDR_ENV:-}" != 1 ] && [ -n "${HC_TERMINAL_ID:-}" ] \
