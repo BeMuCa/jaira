@@ -1121,8 +1121,9 @@ Graph view (v or G): the lanes as boxes in one row, centred, name on top and
 who runs each (tier or Person) below, arrows between them, an arrow lit when
 work just moved, every loop as a rail under the row back to its target with its
 limit, one block per agent where a lane runs two or three (rows in one box from
-four, or on a short terminal), the workers of every worktree. A narrow terminal
-gets smaller boxes, then scrolls with the focused lane. ad/←→ pick a step, enter
+four, or on a short terminal), the workers of every worktree. Every box carries
+its lane's full name and lists its tickets by handle; where the lanes do not fit
+the width the graph scrolls with the focused lane. ad/←→ pick a step, enter
 opens it full width, 1-9 switch project, t steps the highlighted lane's tier,
 +/- set how many agents run it at once (1 to 9); both are written to the lane
 file as model-tier and agents. M, u and / narrow it as on the board, through
