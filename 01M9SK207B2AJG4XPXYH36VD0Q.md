@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:00:24Z
+updated-at: 2026-12-14T08:00:28Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -48,7 +48,8 @@ claimed-at: 2026-12-14T07:47:16Z
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:63 ancestor chain; core/role/busy_test.go TestBusyDoesNotCountItsOwnAncestors (run under timeout from the worktree; red without the check); every close-tab case runs from the worktree
 - [x] Fehlerpfade: Prozess verschwindet waehrend des Scans, cwd nicht lesbar, kein docker oder Daemon antwortet nicht -> uebersprungen, nie Abbruch von reap.sh (Test fuer docker-down)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh: set -u without -e, readlink/comm failures 'continue'/'return 1', docker ps failure skips; core/role/busy_test.go 'docker does not answer' (reap still removes); TestBusyDoesNotCountItsOwnAncestors (missing dir -> idle)
-- [ ] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
+- [x] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:34-37 (usage states the rule); unreadable = skipped, any doubt in reap.sh keeps
 - [ ] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
 - [ ] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
 
