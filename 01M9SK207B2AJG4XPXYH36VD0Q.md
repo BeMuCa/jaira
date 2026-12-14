@@ -20,16 +20,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:05:08Z
+updated-at: 2026-12-14T08:05:17Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
 outcome-what: "New busy.sh beside uncommitted.sh: a worktree is busy while a jaira-busy lock sits in its git dir, a process other than claude/shells/claude's direct children has its cwd there, or a one-off/projectless container mounts it. reap.sh asks it before closing tabs or removing; close-tab.sh (also --reap for parked tabs) asks it outside the main checkout. Worker skill documents the lock; release note added."
 outcome-why: "reap.sh removed a done ticket's worktree and closed its tab 7 minutes into a 30-minute render after the PR was merged; it only checked git state"
 outcome-resolves: 36VD0Q
-review-summary: |-
-  core/role/builtin/jaira-dispatcher/scripts/busy.sh:63-71 the ancestor loop re-implements ppid_of (/proc stat or ps) inline — define ppid_of first and walk with it
-  core/role/builtin/jaira-dispatcher/scripts/busy.sh:112-117 docker ps/inspect run unbounded inside reap.lock — a hung daemon (Docker Desktop starting) stalls every later reap round, the very case reap.sh:304ff bounds teardown for; run them under a timeout(1) that takes -k, and count a timeout as 'docker does not answer' (idle, DoD 9)
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
