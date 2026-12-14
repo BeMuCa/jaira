@@ -19,9 +19,13 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-18T00:31:52Z
-updated-at: 2026-11-30T02:40:24Z
+updated-at: 2026-12-14T00:01:06Z
 updated-by: Berk
 question: "57TDND ablehnen? Der Schalter aktiv/inaktiv ist mit KVMG0K gebaut (.jaira/active-boards, b-Fenster). Der Rest steht jetzt in 1Z6MRY: Liste in den Settings, 'jaira boards' zeigt aktiv, Teamlead nimmt nur aktive Boards. A) ablehnen als ersetzt: 'jaira reject 57TDND --why \"ersetzt durch KVMG0K und 1Z6MRY\" --force' (kostet nichts). B) offen lassen und nach 1Z6MRY schliessen (doppelte Buchfuehrung). Empfehlung: A."
+rejected-kind: obsolete
+rejected-why: "Berk 14.12.2026 im Chat (accept all): ersetzt durch KVMG0K (Schalter aktiv/inaktiv, .jaira/active-boards, b-Fenster) und 1Z6MRY (Liste in den Settings). Claude hat den Befehl auf sein Wort ausgefuehrt."
+rejected-by: Berk
+rejected-at: "2026-12-14T00:01:06Z"
 ---
 
 # In den Einstellungen waehlt man, welche Boards der Teamlead fuer neue Tickets nehmen darf
