@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:11:54Z
+updated-at: 2026-12-14T09:12:12Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -64,7 +64,7 @@ question: ""
 ## Definition of Done
 
 - [x] reap.sh lässt einen Worktree stehen und meldet 'busy: <grund>', solange ein Prozess mit cwd darunter läuft (Test in reap_test.go)
-  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:91 (/proc cwd scan), called at core/role/builtin/jaira-dispatcher/scripts/reap.sh:393 before any tab closes; core/role/busy_test.go TestReapLeavesABusyWorktreeStanding + TestBusyIsOneRuleForCloseTabAndReap/'a job in a folder with a space'
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:106 (/proc cwd scan), called at core/role/builtin/jaira-dispatcher/scripts/reap.sh:393 before any tab closes; core/role/busy_test.go TestReapLeavesABusyWorktreeStanding + TestBusyIsOneRuleForCloseTabAndReap/'a job in a folder with a space'
 - [x] reap.sh lässt einen Worktree stehen, solange ein Container einen Pfad darunter gemountet hat (Test oder dokumentierter manueller Check)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:121 (docker inspect, mount sources under the worktree, bounded by timeout from :111); core/role/busy_test.go 'a one-off container', 'a container of no project' (docker stub); checked once against real docker on WSL
 - [x] Ein Worker kann einen Worktree für einen langen Job ausdrücklich sperren, reap.sh respektiert das (Test)
