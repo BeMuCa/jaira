@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:23:13Z
+updated-at: 2026-12-14T09:23:38Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -147,3 +147,4 @@ angenommen:
 - **2026-12-14 09:18 · Sascha** — bughunt: done at ed438ace6 - 0 findings (0 change, 0 pre-existing) in 4 modules, follow-up hunt since 0ecc14327; concurrency, error paths, input, permissions checked; files: core/release/notes/36VD0Q.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/busy.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-worker/SKILL.md core/role/busy_test.go core/role/reap_test.go core/shipped/shipped.sha256
 - **2026-12-14 09:19 · Sascha** — waiting: review lane (fresh agent via run-lane.sh in a Herdr tab) since 10:19
 - **2026-12-14 09:23 · Sascha** — review: done at ed438ace6
+- **2026-12-14 09:23 · Sascha** — report: give-back fixed — busy.sh knows claude by its versioned binary (/proc exe) and maps Docker Desktop's bind alias through mountinfo; 2 commits, bughunt 0, review accept | signoff, context unknown | open for the person: DoD 11 (macOS lsof), DoD 12 (Docker Desktop compose run, now shows the real path), 4 review notes (alias on /mnt/c unverified, hanging docker ~45s per worktree, any non-shell process keeps the worktree, +1)
