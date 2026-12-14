@@ -122,12 +122,15 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 		s, ts := trimStore(t, 3)
 		withAfterDone(t, s, ts[1].ID, StateTodo, false)
 		prepared := map[string]bool{}
-		out, err := s.FileLane("done", "as-20261214", func(tk *Ticket) error {
+		out, kept, err := s.FileLane("done", "as-20261214", func(tk *Ticket) error {
 			prepared[tk.ID] = true
 			return nil
 		})
-		if err == nil || !strings.Contains(err.Error(), Handle(ts[1].ID)) {
-			t.Fatalf("FileLane error = %v, want it to name %s", err, Handle(ts[1].ID))
+		if err != nil {
+			t.Fatalf("FileLane error = %v, want none: a ticket kept on purpose is no failure", err)
+		}
+		if len(kept) != 1 || !strings.Contains(kept[0], Handle(ts[1].ID)) {
+			t.Fatalf("kept = %v, want it to name %s", kept, Handle(ts[1].ID))
 		}
 		if len(out) != 2 || out[0].ID != ts[0].ID || out[1].ID != ts[2].ID {
 			t.Fatalf("filed %v, want t00 and t02", out)
@@ -143,7 +146,7 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 		s, ts := trimStore(t, 4)
 		// Cap 1, newest t03 kept: t00, t01, t02 overflow; t00 still owes.
 		withAfterDone(t, s, ts[0].ID, StateTodo, false)
-		out, _ := s.TrimLane("done", 1, "as-20261214", ts[3].ID)
+		out, _, _ := s.TrimLane("done", 1, "as-20261214", ts[3].ID)
 		for _, tr := range out {
 			if tr.ID == ts[0].ID {
 				t.Fatal("the cap filed a ticket that still owes an after-done step")
@@ -181,13 +184,16 @@ func TestAfterDoneHeadingSpellingsAllGate(t *testing.T) {
 	}
 }
 
-// A lane cap that leaves an owing ticket on the board says so.
-func TestTrimLaneNamesWhatItLeaves(t *testing.T) {
+// A lane cap that leaves an owing ticket on the board says so — as what it
+// kept, not as an error: every caller words an error as a failed trim.
+func TestTrimLaneNamesWhatItKeeps(t *testing.T) {
 	s, ts := trimStore(t, 3)
 	withAfterDone(t, s, ts[0].ID, StateTodo, false)
-	_, err := s.TrimLane("done", 1, "as-20261214", ts[2].ID)
-	var pe *PartialError
-	if !errors.As(err, &pe) || !strings.Contains(err.Error(), Handle(ts[0].ID)) || !strings.Contains(err.Error(), LeftOnBoard) {
-		t.Fatalf("TrimLane error = %v, want it to name %s as left on the board", err, Handle(ts[0].ID))
+	_, kept, err := s.TrimLane("done", 1, "as-20261214", ts[2].ID)
+	if err != nil {
+		t.Fatalf("TrimLane error = %v, want none", err)
+	}
+	if len(kept) != 1 || !strings.Contains(kept[0], Handle(ts[0].ID)) || !strings.Contains(kept[0], "after-done") {
+		t.Fatalf("kept = %v, want it to name %s and the step it owes", kept, Handle(ts[0].ID))
 	}
 }

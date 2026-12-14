@@ -193,7 +193,7 @@ func (m *Model) accept() {
 		m.notify(err.Error(), true)
 		return
 	}
-	trimMsg := settleMessage(res.Trimmed, res.Filed, res.Holds, next.ID)
+	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, next.ID)
 	trimErr := res.SettleErr
 	if err := m.reload(); err != nil {
 		m.notify(err.Error(), true)

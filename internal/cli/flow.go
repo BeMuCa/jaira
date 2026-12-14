@@ -274,6 +274,9 @@ one the real move would have returned.`,
 				if res.Filed {
 					out["filed_on_entry"] = true
 				}
+				if len(res.Kept) > 0 {
+					out["kept"] = res.Kept
+				}
 				if res.SettleErr != nil {
 					out["trim_error"] = res.SettleErr.Error()
 				}
@@ -294,6 +297,9 @@ one the real move would have returned.`,
 				}
 				fmt.Fprintf(cmd.OutOrStdout(), "%s left for the logbook (%s holds %d) — restore it with 'jaira restore %s'.\n",
 					ticket.Handle(tr.ID), to, res.Holds, filepath.Base(tr.Path))
+			}
+			for _, k := range res.Kept {
+				fmt.Fprintf(cmd.OutOrStdout(), "kept in %s: %s\n", to, k)
 			}
 			if res.SettleErr != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "trimming the %s lane failed: %v\n", to, res.SettleErr)

@@ -80,33 +80,28 @@ func (s *Store) Overflow(lane string, keep int, newest string) ([]*Ticket, error
 // beyond the newest keep leave for the given logbook folder, oldest first.
 // newest is passed through to Overflow so the just-landed ticket is never
 // trimmed. It returns what moved — including on error, so a caller can still
-// report the tickets that had already left before the failure.
-func (s *Store) TrimLane(lane string, keep int, folder, newest string) ([]Trimmed, error) {
+// report the tickets that had already left before the failure — and, apart
+// from any error, what it kept on purpose: a ticket still owing an after-done
+// step stays over the cap until the step is kept. That is a hold, not a
+// failure, so it never rides the error channel every caller words as one.
+func (s *Store) TrimLane(lane string, keep int, folder, newest string) (out []Trimmed, kept []string, err error) {
 	over, err := s.Overflow(lane, keep, newest)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []Trimmed
-	var owing []string
 	for _, t := range over {
 		dst, err := s.Logbook(t.ID, folder)
 		var owes *AfterDoneOpenError
 		if errors.As(err, &owes) {
-			// Still owed something after acceptance: it stays on the board,
-			// over the cap, until it is kept, and is named. A cap is
-			// housekeeping and must not jam on one ticket nor file it unkept.
-			owing = append(owing, owes.Error())
+			kept = append(kept, owes.Error())
 			continue
 		}
 		if err != nil {
-			return out, err
+			return out, kept, err
 		}
 		out = append(out, Trimmed{ID: t.ID, Title: t.Title, Path: dst})
 	}
-	if len(owing) > 0 {
-		return out, &PartialError{Problems: owing, What: LeftOnBoard}
-	}
-	return out, nil
+	return out, kept, nil
 }
 
 // StampCommits writes the MergeCommits union onto the ticket and returns what
@@ -157,14 +152,16 @@ func MergeCommits(derived, recorded []string) []string {
 // name collision in the folder — is skipped and named rather than allowed to
 // jam the doorway: a sweep aborts on nothing, because the same failure would
 // repeat on every later landing and the lane would block for good. What moved
-// and what was skipped are both always reported.
-func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Trimmed, error) {
+// and what was skipped are both always reported. A ticket still owing an
+// after-done step is kept, not skipped: it comes back in kept, beside the
+// error rather than in it, as TrimLane does.
+func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) (out []Trimmed, kept []string, err error) {
 	all, err := s.List()
 	var problems []string
 	if err != nil {
 		var perr *PartialError
 		if !errors.As(err, &perr) {
-			return nil, err
+			return nil, nil, err
 		}
 		// Unlike a cap, a doorway makes no ordering decision an unreadable
 		// ticket could corrupt — the readable ones still leave.
@@ -177,12 +174,11 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Tr
 		}
 		return ts[i].UpdatedAt.Before(ts[j].UpdatedAt)
 	})
-	var out []Trimmed
 	for _, t := range ts {
 		// Asked before prepare, which stamps commits: a ticket that stays on
 		// the board must not be written to on the way past.
 		if owes := t.AfterDoneRefusal(); owes != nil {
-			problems = append(problems, owes.Error())
+			kept = append(kept, owes.Error())
 			continue
 		}
 		if prepare != nil {
@@ -199,13 +195,13 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Tr
 		out = append(out, Trimmed{ID: t.ID, Title: t.Title, Path: dst})
 	}
 	if len(problems) > 0 {
-		return out, &PartialError{Problems: problems, What: LeftOnBoard}
+		return out, kept, &PartialError{Problems: problems, What: LeftOnBoard}
 	}
-	return out, nil
+	return out, kept, nil
 }
 
-// LeftOnBoard is what a sweep into the logbook says of the tickets it did not
-// file: unreadable, colliding or still owing an after-done step, each stays.
+// LeftOnBoard is what a sweep into the logbook says of the tickets it could
+// not file: unreadable, or failing to stamp or to move, each stays.
 const LeftOnBoard = "left on the board, not filed"
 
 // CommitsSource names where a merged commit list came from: "git" when the

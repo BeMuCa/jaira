@@ -1,7 +1,7 @@
 ---
 id: 01M9SK2DVVGCJNXFCFKG8RAKZC
 title: "Teamlead verliert Arbeit nach der Abnahme aus den Augen: keine Pflichten nach done, kein Wecker"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,21 +19,32 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:35Z
-updated-at: 2026-12-14T08:18:49Z
+updated-at: 2026-12-14T08:44:34Z
 updated-by: Sascha
-claimed-by: NX2CFP-93382
-claimed-at: 2026-12-14T07:47:24Z
+claimed-by: NX2CFP-24887
+claimed-at: 2026-12-14T08:40:44Z
 outcome-what: "Neue Body-Checkliste '## After done' (jaira dod --after-done), die jaira logbook auf jedem Weg (logbook <id>, --all, logbook-on-entry, Lane-Cap) blockiert, solange ein Schritt offen ist; after_done_items in show/list JSON und TUI; Cockpit-Overview zeigt 'Owed after done'; Teamlead-Skill: Wecker mit Frist + Ergebnis selbst prüfen."
 outcome-why: "Nach-Abnahme-Zusagen standen nur im Chat; ein Teamlead hat ein Upload über Nacht versprochen, es nicht getan, und niemand hat nachgesehen."
 outcome-resolves: "Was nach done noch zu tun ist, steht am Ticket, hält das Logbook auf und ist im Cockpit sichtbar; der Teamlead setzt Wecker und prüft selbst."
-review-summary: none
-round: 3
-back-from: testing
-back-by: lane
+review-summary: "Full review at 983f589f8. Tickets get a third checklist, '## After done' (also 'After-done', 'after acceptance', 'Nach der Abnahme'), written and ticked with 'jaira dod <id> [n] --after-done --add|--done|--superseded'. Store.Logbook refuses a ticket while one of those steps is open (AfterDoneOpenError); 'jaira logbook <id>' checks before the commit stamp and exits 3 with after_done_open; 'logbook --all', a logbook-on-entry lane and a lane cap skip the ticket, file the rest and name it as 'left on the board, not filed'. Heading matching moved into one function, HeadingIn: a dash or underscore reads as a space, and an after-done heading belongs to no other section. show/list --json carry after_done_items, the TUI detail shows 'after done', the cockpit Overview gets an 'Owed after done' group of terminal-lane tickets with their open steps, and the teamlead skill gains a section: after-done steps go on the ticket, every wait gets a ScheduleWakeup/Monitor alarm, and the result is checked at its source."
+round: 4
+back-from: signoff
+back-by: person
 back-count: 1
-review-gaps: "hoisted the dash replacer in HeadingIn into a package var (core/ticket/schema.go dashAsSpace) — it was built twice per heading per name on every ticket parse; nothing else orphaned or duplicated by the fix round"
-test-verdict: "pass: go build + go vet ./... green; go test -race -count=1 core/ticket internal/cli internal/tui core/role core/lane RC=0; full go test ./... RC=0 and claude plugin test 604 pass after rebase; DoD 1-3 verified in the tree (store.go Logbook/AfterDoneRefusal + tests, overview.ts/overview-pane.tsx + board.test.ts, teamlead SKILL section); scratch board: logbook with open after-done steps exits 3 and leaves the file, logbook --all leaves it and names it (rc 0), after --done + --superseded logbook files it; two parallel 'dod --after-done --add' both landed; 1 edge note (misleading 'could not be read' wording in the --all warning)"
-hunt-verdict: "fail: bughunt done at 54cf1827a, 2 change: hand-written '## After-done' heading escapes the logbook gate (wrong result), lane cap skips owing tickets silently; 2 pre-existing noted for the person"
+review-gaps: |-
+  note: edge: a ticket deliberately kept on the board by a lane cap or a logbook-on-entry lane comes back through the Settle error channel, so every later move into that lane prints 'trimming the done lane failed: ...' (internal/cli/flow.go:299, trim_error at flow.go:278, red notice in internal/tui/model.go:2272/2349 and signoff.go:210) although nothing failed; fix: return the kept tickets as their own result instead of an error (found by testing too)
+  note: limit: a capped terminal lane holds more than its cap while owing tickets sit in it; they leave at the next sweep after the step is kept, not by themselves
+  note: elsewhere: the worktree holds uncommitted AGENTS.md, CLAUDE.md (jaira:version 0.6.3 -> 0.6.12) and .jaira/lanes/in-progress.md changes that are not this ticket's; leave them out of its commits
+test-verdict: "pass: go test -race -count=1 core/ticket internal/cli internal/tui RC=0 (round 2, files since 54cf1827a); full go test ./... RC=0 in round 1 of this fix; DoD 1-3 re-verified; scratch board: hand-written '## After-done' now gates (logbook rc=3, after tick rc=0); capped done lane keeps the owing ticket and names it (move rc=0); 1 edge note (cap words the keep as 'failed')"
+hunt-verdict: "pass: bughunt done at 983f589f8, round 2 since 54cf1827a: 1 change, not a blocker (cap reports a deliberate keep through the error channel as 'failed') — note for review and the person; round 1's 2 change findings fixed in 1ac96d71f; 2 pre-existing from round 1 left as notes"
+review-verdict: "accept: all three DoD items are met and tested (core/ticket/afterdone_test.go, internal/cli logbook_test.go, cockpit board.test.ts, SKILL.md section); go test on ticket, lane, cli, tui green; scratch-board run confirms exit 3 and superseded release; no blocker"
+review-round: 3
+review-verdict-gaps: |-
+  note: edge: a ticket deliberately kept on the board by a lane cap or a logbook-on-entry lane comes back through the Settle error channel, so every later move into that lane prints 'trimming the done lane failed: ...' (internal/cli/flow.go:299, trim_error at flow.go:278, red notice in internal/tui/model.go:2272/2349 and signoff.go:210) although nothing failed; fix: return the kept tickets as their own result instead of an error (found by testing too)
+  note: limit: a capped terminal lane holds more than its cap while owing tickets sit in it; they leave at the next sweep after the step is kept, not by themselves
+  note: elsewhere: the worktree holds uncommitted AGENTS.md, CLAUDE.md (jaira:version 0.6.3 -> 0.6.12) and .jaira/lanes/in-progress.md changes that are not this ticket's; leave them out of its commits
+review-check: "1. cd /home/alex/projects/.worktrees/jaira-8rakzc && go build -o /tmp/j ./cmd/jaira  2. mkdir /tmp/b && cd /tmp/b && git init && git commit --allow-empty -m init && /tmp/j init  3. /tmp/j create x --goal g --context c --dod d  (note the handle, call it ID)  4. /tmp/j dod ID --after-done --add \"upload video\"  — prints \"ID after-done / 1. [ ] upload video\"  5. /tmp/j move ID --to done --force  6. /tmp/j logbook ID  — refused, exit 3, message \"still owes 1 after-done step(s): upload video\"  7. /tmp/j logbook --all  — warning \"left on the board, not filed\", ticket stays  8. open the cockpit Overview on this board: section \"Owed after done (1)\" with \"upload video\"  9. /tmp/j dod ID 1 --after-done --superseded --proof \"Berk\"  then /tmp/j logbook ID  — now \"Logged ID\""
+question: ""
 ---
 
 # Teamlead verliert Arbeit nach der Abnahme aus den Augen: keine Pflichten nach done, kein Wecker
@@ -46,6 +57,8 @@ hunt-verdict: "fail: bughunt done at 54cf1827a, 2 change: hand-written '## After
   proof: core/mod/builtin/jaira-cockpit/hooks/overview.ts overviewOf owed + overview-pane.tsx section 'Owed after done'; tests/board.test.ts 'an accepted ticket with open after-done steps heads the queue tab'
 - [x] jaira-teamlead-Skill: jede Zusage mit Wartezeit bekommt einen Wecker mit Frist; nach Ablauf prüft der Teamlead das Ergebnis selbst (Dateizeit, Upload), nicht nur die Worker-Meldung
   proof: core/role/builtin/jaira-teamlead/SKILL.md section 'A promise with a wait gets an alarm and a check'
+- [x] Ein absichtlich stehengelassenes Ticket (Lane-Cap, logbook-on-entry, logbook --all) wird als 'kept in <lane>: ...' / JSON 'kept' gemeldet, nicht als Fehler (trim_error, 'trimming ... failed', rote TUI-Meldung)
+  proof: core/ticket/trim.go TrimLane/FileLane return kept; core/lane/settle.go; internal/cli/flow.go + logbook.go 'kept in'; internal/tui/model.go settleMessage; tests TestTrimLaneNamesWhatItKeeps, TestSweepsLeaveTicketsThatStillOweSomething, internal/cli TestMoveIntoACappedLaneNamesWhatItKeepsWithoutAFailure
 
 ## Options
 
@@ -56,7 +69,8 @@ hunt-verdict: "fail: bughunt done at 54cf1827a, 2 change: hand-written '## After
 
 <Steps, in order — filled in by the pre-process step, or by you.>
 
-- [ ] core/ticket: SectionAfterDone, Parser, AfterDoneItems, Clone; Store.Logbook verweigert bei offenen Items (typisierter Fehler)
+- [x] core/ticket: SectionAfterDone, Parser, AfterDoneItems, Clone; Store.Logbook verweigert bei offenen Items (typisierter Fehler)
+  proof: core/ticket/checklist.go SectionAfterDone, schema.go ParseAfterDoneItems/AfterDoneItems/Clone, store.go AfterDoneOpenError in Logbook
 - [x] Siblings: FileLane nennt und überspringt, TrimLane überspringt; CLI logbook <id> Exit + Text; dod --after-done; show/list JSON + Textausgabe
 - [x] Cockpit Overview: Gruppe after done (overview.ts + pane + test)
 - [x] jaira-teamlead SKILL: Wecker mit Frist + selbst prüfen; Nach-done-Schritte als --after-done
@@ -83,3 +97,24 @@ hunt-verdict: "fail: bughunt done at 54cf1827a, 2 change: hand-written '## After
 - **2026-12-14 08:13 · Sascha** — testing: class: Überschrift des After-done-Abschnitts nur an drei Teilstrings erkannt; example: '## After-done' (jairas eigener Name) → logbook legt Ticket mit offenem Schritt ab, '## After done steps' zählt auch als Plan; fix: Varianten mit Bindestrich, und eine After-done-Überschrift gehört keinem anderen Abschnitt – an der einen Stelle, die Überschriften zuordnet, Test über die Schreibweisen. Dazu (Ränder dieser Änderung): TrimLane meldet übersprungene Tickets wie FileLane; FileLane-Warnung nicht 'could not be read'.
 - **2026-12-14 08:18 · Sascha** — Runde 2 in-progress: HeadingIn (schema.go) ist jetzt die eine Stelle, die Überschriften Abschnitten zuordnet (checklistUnder, checklistLineIndexes, sectionHeadingLine, TUI stripChecklistSections); Bindestrich/Unterstrich = Leerzeichen, eine After-done-Überschrift gehört keinem anderen Abschnitt. TrimLane gibt übersprungene Tickets als PartialError zurück (move: trim_error); PartialError.What = 'left on the board, not filed' für FileLane/TrimLane, sonst wie bisher 'could not be read'. Pre-existing Funde (Logbook ohne Ticket-Lock; AddItem lässt Zeilenumbrüche durch) bleiben Notizen für die Person. go test ./... RC=0.
 - **2026-12-14 08:18 · Sascha** — critique (nach Hunt-Runde): beide change-Funde und der Wording-Rand an der Ursache behoben (HeadingIn als einzige Zuordnung, TrimLane/FileLane melden über PartialError.What). Nichts weiter.
+- **2026-12-14 08:18 · Sascha** — waiting: bughunt round 2 (background subagent) since 09:18
+- **2026-12-14 08:20 · Sascha** — bughunt: change: core/ticket/trim.go:107 - class: a deliberate keep on the board is handed back through the error channel, and every caller of lane.Settle words any error as a failure - internal/cli/flow.go:299 (stderr 'trimming the <lane> lane failed: 1 ticket(s) left on the board, not filed: ...'), flow.go:278 (move --json sets trim_error), internal/tui/model.go:2272 and 2349 and internal/tui/signoff.go:210 (red error notice); example: a capped lane (holds: 1) holding an accepted ticket that still owes an after-done step - every later move into that lane reports the trim as failed, again and again, although nothing failed and the move exit is 0; not a blocker (no wrong state, no data loss, the ticket is correctly kept), but an agent reading trim_error or the 'failed' line treats a normal hold as a fault; ran: read (blame 1ac96d71f names 8RAKZC)
+- **2026-12-14 08:20 · Sascha** — hunt report: 1 finding, 1 change (edge, not a blocker), as a note on 8RAKZC | read as a diff since 54cf1827a: core/ticket/schema.go checklist.go store.go trim.go afterdone_test.go, internal/tui/view.go, the lane and release-note docs; new to the list and read whole: internal/cli/holdcap_test.go (one assertion changed) | not run: the trim message was confirmed by reading the code and blame only, not reproduced on a scratch board with a capped lane; HeadingIn checked against every heading matcher in Go (all go through it now), no other site left on plain Contains
+- **2026-12-14 08:20 · Sascha** — bughunt: done at 983f589f8 - 1 finding (1 change, 0 pre-existing) in 8 modules, follow-up hunt since 54cf1827a; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md AGENTS.md CLAUDE.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/8RAKZC.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/afterdone_test.go core/ticket/checklist.go core/ticket/schema.go core/ticket/store.go core/ticket/trim.go internal/cli/checklist.go internal/cli/holdcap_test.go internal/cli/logbook.go internal/cli/logbook_test.go internal/cli/tickets.go internal/tui/view.go
+- **2026-12-14 08:20 · Sascha** — testing: note: edge: class: ein absichtlich stehengelassenes Ticket kommt über den Fehlerkanal von lane.Settle zurück, alle Aufrufer formulieren es als Fehler; example: Scratch-Board, done mit holds: 1, älteres Ticket schuldet einen Schritt → move exit 0, stderr 'trimming the done lane failed: 1 ticket(s) left on the board, not filed: ...', --json trim_error, TUI rote Meldung; fix: Settle/TrimLane liefert die Stehengelassenen als eigenes Ergebnis (Kept) statt als Fehler, Aufrufer nennen sie neutral. Kein Blocker: Zustand korrekt, Exit 0.
+- **2026-12-14 08:21 · Sascha** — waiting: review (fresh agent via run-lane.sh, herdr tab) since 09:21
+- **2026-12-14 08:24 · Sascha** — review: done at 983f589f8
+- **2026-12-14 08:25 · Sascha** — review accepted, but the move to signoff is refused: AGENTS.md, CLAUDE.md (jaira:version 0.6.3 -> 0.6.12) and .jaira/lanes/in-progress.md are modified uncommitted in this worktree, the bug hunt at 983f589f8 read them, so the hunt no longer covers HEAD. They are not 8RAKZC code. What happens to them?
+1. (recommended) commit them on this branch as chore(8RAKZC): regenerated agent notes after rebase, then move to signoff; the hunt gate then sees committed non-code and passes or needs one short hunt run. Trade-off: unrelated lines ride in this PR.
+2. restore them (git checkout -- the three files) and move. Trade-off: throws away whoever regenerated them; harmless if it was jaira update.
+3. teamlead moves with --force as the person deciding. Trade-off: the gate is bypassed by hand.
+- **2026-12-14 08:25 · Sascha** — decision (worker): AGENTS.md, CLAUDE.md, .jaira/lanes/in-progress.md waren von einem jaira-Update regeneriert (Agent-Block 0.6.3 → 0.6.12), nicht 8RAKZC – per git restore zurückgesetzt statt mitcommittet; Patch aufbewahrt unter /tmp/claude-1000/s/203699937125/scratchpad/foreign-regen.patch; 'jaira update' erzeugt sie neu.
+- **2026-12-14 08:26 · Sascha** — report: after-done checklist (dod --after-done) holds jaira logbook on every path, show/list JSON + TUI, cockpit Overview 'Owed after done', teamlead skill alarm+check; branch feat/8rakzc pushed to origin, 6 commits | signoff, context 230k of 1000k, cache warm 60 min | open: 3 review notes (cap words a keep as 'failed'; capped lane over its cap while owing; foreign regen files restored) + 2 pre-existing hunt notes (logbook without ticket lock; dod --add lets newlines through) – person decides; PR not opened (maintainer's)
+- **2026-12-14 08:40 · Sascha** — Given back from signoff: beheben:
+- note: edge: a ticket deliberately kept on the board by a lane cap or a logbook-on-entry lane comes back through the Settle error channel, so every later move into that lane prints 'trimming the done lane failed: ...' (internal/cli/flow.go:299, trim_error at flow.go:278, red notice in internal/tui/model.go:2272/2349 and signoff.go:210) although nothing failed; fix: return the kept tickets as their own result instead of an error (found by testing too)
+angenommen:
+- note: limit: a capped terminal lane holds more than its cap while owing tickets sit in it; they leave at the next sweep after the step is kept, not by themselves
+- note: elsewhere: the worktree holds uncommitted AGENTS.md, CLAUDE.md (jaira:version 0.6.3 -> 0.6.12) and .jaira/lanes/in-progress.md changes that are not this ticket's; leave them out of its commits
+- **2026-12-14 08:40 · Sascha** — cockpit: given back to a new worker - nothing recorded about the old worker session (cache and context unknown); branch feat/8rakzc is the ticket's worktree's, worktree /home/alex/projects/.worktrees/jaira-8rakzc; reports to uds:/run/user/1000/cc-socks/96191.sock, the ticket's parent session
+- **2026-12-14 08:40 · Sascha** — parent session: uds:/run/user/1000/cc-socks/96191.sock
+- **2026-12-14 08:44 · Sascha** — Runde 3 in-progress (Give-back): TrimLane/FileLane/lane.Settle liefern Stehengelassene (offene After-done-Schritte) als eigenes Ergebnis kept []string, nicht mehr im Fehler. move: Zeile 'kept in <lane>: ...' auf stdout, --json 'kept'; logbook --all ebenso; TUI settleMessage nennt sie neutral. PartialError/LeftOnBoard bleibt nur für echte Fehlschläge in FileLane (unlesbar, Stempel, Kollision).
