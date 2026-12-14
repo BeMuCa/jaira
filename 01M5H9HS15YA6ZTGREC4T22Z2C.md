@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:14:45Z
+updated-at: 2026-12-14T00:14:47Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -27,7 +27,7 @@ outcome-why: "round-3 hunt: a cleanup PR editing then deleting a term-named file
 outcome-resolves: "DoD 1: cleanup PRs pass, and content a merge itself introduces is checked"
 review-summary: none
 round: 6
-review-gaps: "round 3: nothing removed - per-commit scan is two matches() calls in the existing loop; header rule repeated on purpose (critique round 5 note)"
+review-gaps: "round 4: nothing to remove; np computed once per commit serves both branches"
 test-verdict: "fail: editing then deleting a file already named after a term fails a cleanup PR; a merge commit's own added content is not scanned per commit"
 question: "Fork-PRs (5 der letzten 8, sashasoft90) bekommen unter pull_request keine Secrets: der Job mentions sieht MENTION_DENYLIST leer und schlaegt bei JEDEM Fork-PR fehl (wie entschieden; blockiert nichts, master hat keine Required Checks). A) so lassen - Fork-PRs zeigen immer einen roten mentions-Check, geprueft wird dort nur lokal per Hook; kostet nichts, aber der Check sagt bei Forks nichts. B) eigener Workflow .github/workflows/mentions.yaml auf pull_request_target mit permissions: contents: read - checkt master aus, holt die PR-Commits nur als Daten (git fetch pull/N/head), fuehrt master's Skript aus; das Secret ist dann auch fuer Forks da, und Release-Notiz-PRs (paths-ignore in ci.yaml) werden mitgeprueft. Kostet: weicht von 'Job in ci.yaml' ab, eine Aenderung am Skript wirkt erst nach dem Merge, und 'nie PR-Code ausfuehren' muss in dem Workflow fuer immer gelten, sonst bekommt ein fremder PR Secrets. Empfehlung B. A oder B?"
 back-from: testing
