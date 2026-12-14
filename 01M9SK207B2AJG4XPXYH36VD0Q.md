@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:14:54Z
+updated-at: 2026-12-14T09:14:58Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -32,12 +32,7 @@ round: 4
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: |-
-  note: edge: claude is recognised by comm=claude only; a claude started through its versioned binary path (~/.local/share/claude/versions/<ver>) has comm=<ver>, so it and its MCP servers would count and the worktree never reaps - match /proc/<pid>/exe under .../claude/versions as well
-  note: edge: Docker Desktop on WSL can report a bind source as /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/<distro>/<hash> (bughunt note b); under() misses such a container - DoD 12 is the person's check for exactly this
-  note: limit: shells are excluded on purpose, so a job that is a bash loop counts only while a non-shell child runs (seen live: run-lane.sh counts during its sleep 20, not between)
-  note: limit: gitignored fresh results without a running job are not detected; the jaira-busy lock is the stated answer
-  note: limit: DoD 1 asks for the test in reap_test.go; it lives in busy_test.go (TestReapLeavesABusyWorktreeStanding) on the reap rig - same substance
+review-gaps: "real_of is now called only for an alias source (was a subshell fork per mount source of every container); mi folded into its one use; left: JAIRA_MOUNTINFO test hook, the ETXTBSY retry in busy_test.go start()"
 test-verdict: "pass: round 3 — go test -race -count=1 ./core/role ./core/shipped RC=0 (full suite RC=0 at 0ecc14327 before the move); shipped-history --check ok; DoD 1-10 verified, proofs re-checked after the close-tab.sh move; TestBusyLetsAWorkerParkAndHoldsItsClose exercises the bughunt case (park with lock, kept busy past the window, closed once the lock is gone) and is red on the previous close-tab.sh; 11 and 12 left for the person. busy.sh writes nothing; close-tab's park write unchanged."
 hunt-verdict: "pass: bughunt done at 0ecc14327, 0 change, 0 pre-existing (follow-up since 2eee992f4; round-1 change finding fixed in 0ecc14327)"
 review-verdict: "accept: all agent DoD items met by busy.sh + reap.sh/close-tab.sh and their tests; no blocker, two edges for the person, two DoD items are the person's live checks"
