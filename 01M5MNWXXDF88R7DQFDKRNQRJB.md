@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-23T15:26:01Z
-updated-at: 2026-12-14T00:08:10Z
+updated-at: 2026-12-14T00:08:12Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: "fix-RNQRJB"
@@ -66,3 +66,4 @@ back-count: 1
 - **2026-10-26 20:26 · BeMuCa** — Lead (an agent, not a person) recommends option B for the human question: under --json the stale-board hint is neither printed nor marked as shown, so it appears once on the next plain call. Reason given: the hint is for people, and a --json caller is a program. Effect on PW18DT if adopted: it settles only the stale-board hint (a hint meant for people does not appear under --json at all, neither on stderr nor as a JSON field). It does not settle warnStaleClaims (internal/cli/flow.go), which is what PW18DT is about. Waiting for a person's answer in human; the driver did not move the ticket out of human.
 - **2026-12-14 00:01 · Berk** — Berk 14.12.2026 im Chat (accept all): Option B. Bei --json wird der Hinweis weder gedruckt noch als gezeigt gemerkt; er ist fuer Menschen. spawn.sh:241 (show --brief 2>/dev/null) im selben Zug mitnehmen.
 - **2026-12-14 00:08 · Berk** — critique 3 (Dec 14): clean. Under --json the hint is skipped before any marker write (update.go quiet param). spawn.sh:241 now passes --json; --brief wins over --json in tickets.go:791 so its output is unchanged; role_test.go:696 mock pattern updated to match.
+- **2026-12-14 00:08 · Berk** — optimize (Dec 14): nothing to remove. One bool param, one test, one flag in a script; no duplicate helpers added.
