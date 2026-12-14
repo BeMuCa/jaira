@@ -1,7 +1,7 @@
 ---
 id: 01M5H9HS15YA6ZTGREC4T22Z2C
 title: "CI und ein lokaler Hook lehnen Commits ab, die Arbeitgeber- oder Kundennamen tragen"
-status: in-progress
+status: critique
 ready: true
 creator: BeMuCa
 goal: "Kein Commit, keine Datei und keine Ticket-Notiz im Repo nennt Berks Arbeitgeber oder Kunden - weder im Inhalt noch in Author-/Committer-E-Mail - und die Pipeline weist einen PR ab, der es doch tut."
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:12:38Z
+updated-at: 2026-12-14T00:12:40Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
 claimed-at: 2026-12-14T00:05:05Z
-outcome-what: "round 2: scripts/check-mentions.sh scans binary files (--text), survives invalid UTF-8 (grep -a, awk LC_ALL=C), and checks the lines each non-merge commit adds; mentions.yaml fetches refs/pull/N/head"
-outcome-why: "the testing lane's hunt found three ways a mention passed the check and an unverified bare-sha fetch"
-outcome-resolves: "DoD 1 and 5: the checker no longer lets binary, mis-encoded or added-then-removed mentions through"
+outcome-what: "round 3: per-commit scan in scripts/check-mentions.sh checks merges' emails and messages again, parses '+++' headers like added_lines, and matches each commit's added file names"
+outcome-why: "the round-2 hunt found a regression on merge commits and two remaining add-then-remove bypasses"
+outcome-resolves: "DoD 1: emails and messages of every commit, and every line and file name any commit adds, are checked"
 review-summary: none
 round: 5
 review-gaps: "round 2: nothing to remove - the per-commit scan reuses matches() and the existing commit loop; the revs temp file joins the existing trap; the fetch and check stay one step"
