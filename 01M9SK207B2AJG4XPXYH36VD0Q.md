@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:11:30Z
+updated-at: 2026-12-14T09:11:34Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -86,6 +86,7 @@ question: ""
 - [ ] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
 - [ ] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
 - [ ] claude, auch aus seinem versionierten Binary gestartet (~/.local/share/claude/versions/<ver>, comm=<ver>), und seine direkten Kinder zaehlen nicht (Test)
+- [ ] Docker-Desktop-Alias /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/<distro>/<hash> als Bind-Quelle wird ueber die Mount-Tabelle auf den echten Pfad zurueckgefuehrt (Test)
 
 ## Options
 
