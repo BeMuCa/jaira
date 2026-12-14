@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:12:16Z
+updated-at: 2026-12-14T09:12:20Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -68,7 +68,7 @@ question: ""
 - [x] reap.sh lässt einen Worktree stehen, solange ein Container einen Pfad darunter gemountet hat (Test oder dokumentierter manueller Check)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:148 (docker inspect, mount sources under the worktree, bounded by timeout from :128); core/role/busy_test.go 'a one-off container', 'a container of no project' (docker stub); checked once against real docker on WSL
 - [x] Ein Worker kann einen Worktree für einen langen Job ausdrücklich sperren, reap.sh respektiert das (Test)
-  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:55 lock <git dir>/jaira-busy; documented in core/role/builtin/jaira-worker/SKILL.md '### A job that outlives your turn'; core/role/busy_test.go 'locked with a reason', 'locked without a reason'
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:59 lock <git dir>/jaira-busy; documented in core/role/builtin/jaira-worker/SKILL.md '### A job that outlives your turn'; core/role/busy_test.go 'locked with a reason', 'locked without a reason'
 - [x] Kopfkommentar von reap.sh nennt die neuen Ausnahmen
   proof: core/role/builtin/jaira-dispatcher/scripts/reap.sh:29-34 (usage text lists the busy exception); core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:41; core/role/builtin/jaira-dispatcher/scripts/busy.sh:9-40
 - [x] busy-Prozesse: alle mit cwd im Worktree ausser claude, Shells und direkten claude-Kindern (MCP/LSP); ein Job aus dem Bash-Tool (Enkel) zaehlt (decision teamlead 2026-12-14)
