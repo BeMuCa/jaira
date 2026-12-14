@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:17:51Z
+updated-at: 2026-12-14T00:17:53Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -34,6 +34,9 @@ back-from: testing
 back-by: lane
 back-count: 3
 hunt-verdict: "1 finding left: merge-only added file name not checked (for follow-up GQ6D29, see correction note); rounds 1-3 findings fixed and re-probed"
+review-verdict: "Acceptable: DoD 1, 2, 3 and 5 are met by the diff; 35 scratch-repo probes give the expected rc except the already-known merge-only file-name gap; workflow never executes PR code (base checkout, PR fetched as data, env-passed shas, contents: read). DoD 4 (full race suite) still open for the maintainer, so the terminal gate will refuse until it is ticked."
+review-round: 6
+review-verdict-gaps: "1) Known, not fixed: a file name that only a merge commit adds and a later commit removes passes (probes evilfname, mrenameevil rc=0); the follow-up GQ6D29 does not hold it yet (correction note 00:15) - someone must add it there. 2) DoD 4 open: the full go test ./... -race is left to the maintainer before the PR (release note exists). 3) The workflow cannot run on this PR itself: pull_request_target uses master's workflow file, so the first real run is the next PR; the secret MENTION_DENYLIST must be set before merging or every PR goes red. No actionlint run. 4) Minor: pre-commit/pre-push hooks call scripts/check-mentions.sh by relative path, so in a checkout of a branch that predates the script every commit/push fails until the hook is removed - not mentioned in docs. 5) Goal half not in DoD: existing history and old logbook notes on master are not cleaned by this change (the check only judges what a PR adds). No new defect found in the diff."
 ---
 
 # CI und ein lokaler Hook lehnen Commits ab, die Arbeitgeber- oder Kundennamen tragen
