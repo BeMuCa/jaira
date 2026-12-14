@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:59:49Z
+updated-at: 2026-12-14T07:59:53Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -32,7 +32,8 @@ claimed-at: 2026-12-14T07:47:16Z
 
 - [x] reap.sh lässt einen Worktree stehen und meldet 'busy: <grund>', solange ein Prozess mit cwd darunter läuft (Test in reap_test.go)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:95 (/proc cwd scan), called at core/role/builtin/jaira-dispatcher/scripts/reap.sh:393 before any tab closes; core/role/busy_test.go TestReapLeavesABusyWorktreeStanding (reap_test rig, real reap run) + TestBusyIsOneRuleForCloseTabAndReap/'a job in a folder with a space'
-- [ ] reap.sh lässt einen Worktree stehen, solange ein Container einen Pfad darunter gemountet hat (Test oder dokumentierter manueller Check)
+- [x] reap.sh lässt einen Worktree stehen, solange ein Container einen Pfad darunter gemountet hat (Test oder dokumentierter manueller Check)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:117 (docker inspect, mount sources under the worktree); core/role/busy_test.go TestBusyIsOneRuleForCloseTabAndReap/'a one-off container', 'a container of no project' (docker stub); checked once against real docker on WSL: busy: container ... has <dir> mounted
 - [ ] Ein Worker kann einen Worktree für einen langen Job ausdrücklich sperren, reap.sh respektiert das (Test)
 - [ ] Kopfkommentar von reap.sh nennt die neuen Ausnahmen
 - [ ] busy-Prozesse: alle mit cwd im Worktree ausser claude, Shells und direkten claude-Kindern (MCP/LSP); ein Job aus dem Bash-Tool (Enkel) zaehlt (decision teamlead 2026-12-14)
