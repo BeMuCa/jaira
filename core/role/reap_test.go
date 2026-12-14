@@ -86,6 +86,7 @@ esac
 		"docker": `#!/usr/bin/env bash
 d="` + filepath.Join(tmp, "docker") + `"
 if [ -e "$d.down" ]; then echo "Cannot connect to the Docker daemon" >&2; exit 1; fi
+if [ -e "$d.hangs" ]; then exec sleep 120; fi
 case "$1" in
   ps)      cat "$d.ps" 2>/dev/null || true ;;
   inspect) cat "$d.inspect" 2>/dev/null || true ;;

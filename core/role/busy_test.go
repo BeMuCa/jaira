@@ -149,6 +149,14 @@ func TestBusyIsOneRuleForCloseTabAndReap(t *testing.T) {
 			r.write(t, r.docker+".down", "")
 			return ""
 		}},
+		// A daemon that hangs under reap.lock would stall every later round.
+		"docker hangs": {false, func(t *testing.T, r *reapRig) string {
+			if _, err := exec.LookPath("timeout"); err != nil {
+				t.Skip("no timeout(1): busy.sh runs docker unbounded here")
+			}
+			r.write(t, r.docker+".hangs", "")
+			return ""
+		}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

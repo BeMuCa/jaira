@@ -27,8 +27,8 @@ stands in, nothing when it is idle. Asked in this order, the first answer wins:
     a one-off ('docker compose run', label com.docker.compose.oneoff=True) or
     belongs to no compose project. The services of a stack
     .jaira/worktree-setup started are .jaira/worktree-teardown's to stop and
-    do not count. Without docker, or with a daemon that does not answer, not
-    asked.
+    do not count. Without docker, or with a daemon that does not answer
+    within 20 seconds, not asked.
 
 What cannot be read — a process gone during the scan, another user's
 working directory — is skipped: keeping a worktree one round too long is
@@ -58,19 +58,6 @@ if [ -n "$gd" ] && [ -f "$gd/jaira-busy" ]; then
   exit 0
 fi
 
-# This script and every process above it: the caller asks from inside the
-# worktree as often as not.
-mine=" "
-p=$$
-while [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
-  mine="$mine$p "
-  if [ -r "/proc/$p/stat" ]; then
-    p="$(sed 's/.*) [A-Za-z] \([0-9]*\).*/\1/' "/proc/$p/stat" 2>/dev/null || true)"
-  else
-    p="$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ' || true)"
-  fi
-done
-
 comm_of() {
   if [ -r "/proc/$1/comm" ]; then cat "/proc/$1/comm" 2>/dev/null
   else ps -o comm= -p "$1" 2>/dev/null | sed 's#.*/##'; fi
@@ -79,6 +66,15 @@ ppid_of() {
   if [ -r "/proc/$1/stat" ]; then sed 's/.*) [A-Za-z] \([0-9]*\).*/\1/' "/proc/$1/stat" 2>/dev/null
   else ps -o ppid= -p "$1" 2>/dev/null | tr -d ' '; fi
 }
+
+# This script and every process above it: the caller asks from inside the
+# worktree as often as not.
+mine=" "
+p=$$
+while [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
+  mine="$mine$p "
+  p="$(ppid_of "$p" || true)"
+done
 
 # A process in the worktree that counts, or nothing.
 counts() {
@@ -107,14 +103,22 @@ elif command -v lsof >/dev/null 2>&1; then
   done < <(lsof -w -a -d cwd -Fpn 2>/dev/null)
 fi
 
+# docker under a bound: the caller holds reap.lock, and a daemon that hangs
+# (Docker Desktop starting) would stall every later round. A timeout reads as
+# a docker that does not answer. timeout(1) only where it takes -k (coreutils,
+# gtimeout on macOS); Windows' timeout.exe does not.
+dk=(docker)
+while IFS= read -r c; do
+  if "$c" -k 1 10 true </dev/null >/dev/null 2>&1; then dk=("$c" -k 5 20 docker); break; fi
+done < <(type -ap timeout gtimeout 2>/dev/null)
 if command -v docker >/dev/null 2>&1 \
-  && ids="$(docker ps -q 2>/dev/null)" && [ -n "$ids" ]; then
+  && ids="$("${dk[@]}" ps -q 2>/dev/null)" && [ -n "$ids" ]; then
   # One line per container: name, compose project, one-off, then every mount
   # source, split by the unit separator. Not a tab: read folds runs of a
   # whitespace separator into one, and an empty project would vanish.
   us=$'\x1f'
   # shellcheck disable=SC2086
-  docker inspect --format "{{.Name}}$us{{index .Config.Labels \"com.docker.compose.project\"}}$us{{index .Config.Labels \"com.docker.compose.oneoff\"}}{{range .Mounts}}$us{{.Source}}{{end}}" $ids 2>/dev/null \
+  "${dk[@]}" inspect --format "{{.Name}}$us{{index .Config.Labels \"com.docker.compose.project\"}}$us{{index .Config.Labels \"com.docker.compose.oneoff\"}}{{range .Mounts}}$us{{.Source}}{{end}}" $ids 2>/dev/null \
     | while IFS="$us" read -r -a f; do
         [ "${#f[@]}" -ge 3 ] || continue
         [ -z "${f[1]}" ] || [ "${f[2]}" = True ] || continue
