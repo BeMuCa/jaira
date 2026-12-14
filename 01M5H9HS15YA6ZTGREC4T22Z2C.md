@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:06:37Z
+updated-at: 2026-12-14T00:06:39Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -60,7 +60,7 @@ back-count: 1
 - [x] new .github/workflows/mentions.yaml on pull_request_target, contents: read, checks out the base, fetches the PR head as data, runs the base's scripts/check-mentions.sh
 - [x] remove the mentions job from ci.yaml so a fork PR is not red there
 - [x] update the fork wording in scripts/check-mentions.sh and docs/COMMANDS.md; release note line
-- [ ] lint the workflow and dry-run the checker against a sample PR range
+- [x] lint the workflow and dry-run the checker against a sample PR range
 
 ## Progress
 - **2026-10-22 07:59 · BeMuCa** — Driver decisions before in-progress: (1) pre-process skipped, the Options checklist does not tick planning; the method is in this note. (2) SKILL.md:83 example host becomes git.example.com, not gitlab.example.com: rule 4 there is for a host that says neither github nor gitlab, so an example containing 'gitlab' would fall under rule 3. (3) The check prints only where a hit is (file:line, or short sha plus field), never the matched text or the pattern: on a public repo the CI log would otherwise repeat the mention. (4) Diff is base...head (merge base), so lines master changed after the branch point are not blamed on the PR; --no-renames so a renamed file's new path and content count as added. (5) pre-commit has no commit range yet, so the script takes --staged: index diff plus the author/committer ident git would use. (6) Found: 5 of the last 8 merged PRs come from a fork (sashasoft90); GitHub passes no secrets to pull_request runs from forks, so as decided the job fails on each of those PRs - question for Berk once it works.
