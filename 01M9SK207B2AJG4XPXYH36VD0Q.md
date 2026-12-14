@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:13:17Z
+updated-at: 2026-12-14T09:13:21Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -150,3 +150,4 @@ angenommen:
 - **2026-12-14 09:05 · Sascha** — cockpit: given back to a new worker - nothing recorded about the old worker session (cache and context unknown); branch feat/36vd0q is the ticket's worktree's, worktree /home/alex/projects/.worktrees/jaira-36vd0q; reports to uds:/run/user/1000/cc-socks/96191.sock, the ticket's parent session
 - **2026-12-14 09:05 · Sascha** — parent session: uds:/run/user/1000/cc-socks/96191.sock
 - **2026-12-14 09:11 · Sascha** — in-progress round 3 (give-back): (1) claude recognised also by /proc/<pid>/exe under */claude/versions/* — real claude here has comm=claude via the ~/.local/bin symlink, the versioned path only when started directly. (2) Docker Desktop alias: HostConfig.Binds carries the alias too (checked live), so no docker field helps; the distro's /proc/self/mountinfo maps /mnt/wsl/docker-desktop-bind-mounts/<distro>/<hash> to the real path (field 4, \040-escaped). JAIRA_MOUNTINFO overrides the table for the test only. Also: start() in busy_test.go retries ETXTBSY — 'a Bash-tool job under claude' flaked once on a parallel test's fork holding the fresh fakeClaude open.
+- **2026-12-14 09:13 · Sascha** — critique round 4: none — is_claude replaces both comm==claude checks in one place (busy.sh counts()); the alias mapping sits where mount sources are read, from the distro's own mount table, since HostConfig.Binds carries the alias too. JAIRA_MOUNTINFO is a test hook only, like JAIRA_NO_FETCH in the reap rig.
