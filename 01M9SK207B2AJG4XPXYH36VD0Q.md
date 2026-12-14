@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:03:26Z
+updated-at: 2026-12-14T08:03:31Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -57,7 +57,7 @@ back-count: 1
 - [x] busy.sh sieht sich selbst und seine Vorfahren nicht: close-tab.sh, vom Worker im eigenen Worktree aufgerufen, ist nicht busy durch sich selbst (Test)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:72 ancestor chain via ppid_of; core/role/busy_test.go TestBusyDoesNotCountItsOwnAncestors (under timeout from the worktree; red without the check)
 - [x] Fehlerpfade: Prozess verschwindet waehrend des Scans, cwd nicht lesbar, kein docker oder Daemon antwortet nicht -> uebersprungen, nie Abbruch von reap.sh (Test fuer docker-down)
-  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh: set -u without -e, readlink/comm failures 'continue'/'return 1', docker ps failure skips; core/role/busy_test.go 'docker does not answer' (reap still removes); TestBusyDoesNotCountItsOwnAncestors (missing dir -> idle)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh: set -u without -e, unreadable /proc entries skipped, docker failing or hanging (timeout -k 5 20, :110) reads as no answer; core/role/busy_test.go 'docker does not answer', 'docker hangs' (reap still removes)
 - [x] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:34-37 (usage states the rule); unreadable = skipped, any doubt in reap.sh keeps
 - [ ] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
