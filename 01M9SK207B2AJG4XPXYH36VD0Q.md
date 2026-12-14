@@ -1,7 +1,7 @@
 ---
 id: 01M9SK207B2AJG4XPXYH36VD0Q
 title: "reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft"
-status: signoff
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:46:56Z
+updated-at: 2026-12-14T09:05:21Z
 updated-by: Sascha
 claimed-by: NX2CFP-43283
 claimed-at: 2026-12-14T08:41:45Z
@@ -28,9 +28,9 @@ outcome-what: "New busy.sh beside uncommitted.sh: a worktree is busy while a jai
 outcome-why: "reap.sh removed a done ticket's worktree and closed its tab 7 minutes into a 30-minute render after the PR was merged; it only checked git state"
 outcome-resolves: 36VD0Q
 review-summary: "Full review (no earlier review line). New script busy.sh <worktree> answers 'busy: <reason>' or nothing, in order: a lock file jaira-busy in the worktree's git dir (first line = reason); a process with cwd in the worktree from /proc (lsof on macOS), not counting claude, shells, claude's direct children or busy.sh's own ancestors; a running one-off or projectless docker container with a bind mount under the worktree, docker bounded by timeout -k 5 20. reap.sh asks it per worktree next to uncommitted.sh, before any tab closes, and keeps the ticket as 'kept <t>: busy: ...'. close-tab.sh asks it only right before a close (after the park branch, so a parked worker still writes parked=), and not for the main checkout. Worker skill documents the lock; release note added. go test ./role ./shipped green."
-round: 3
-back-from: testing
-back-by: lane
+round: 4
+back-from: signoff
+back-by: person
 back-count: 1
 review-gaps: |-
   note: edge: claude is recognised by comm=claude only; a claude started through its versioned binary path (~/.local/share/claude/versions/<ver>) has comm=<ver>, so it and its MCP servers would count and the worktree never reaps - match /proc/<pid>/exe under .../claude/versions as well
