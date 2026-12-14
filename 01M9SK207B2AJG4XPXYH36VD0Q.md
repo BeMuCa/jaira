@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:49:23Z
+updated-at: 2026-12-14T07:49:27Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -35,6 +35,7 @@ claimed-at: 2026-12-14T07:47:16Z
 - [ ] Ein Worker kann einen Worktree für einen langen Job ausdrücklich sperren, reap.sh respektiert das (Test)
 - [ ] Kopfkommentar von reap.sh nennt die neuen Ausnahmen
 - [ ] busy-Prozesse: alle mit cwd im Worktree ausser claude, Shells und direkten claude-Kindern (MCP/LSP); ein Job aus dem Bash-Tool (Enkel) zaehlt (decision teamlead 2026-12-14)
+- [ ] busy-Container: nur One-off (com.docker.compose.oneoff=True) und Container ohne Compose-Projekt; Stack-Dienste bleiben bei teardown (decision teamlead 2026-12-14)
 
 ## Options
 
