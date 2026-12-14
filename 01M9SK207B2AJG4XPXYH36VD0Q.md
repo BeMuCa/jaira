@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:19:07Z
+updated-at: 2026-12-14T08:31:45Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -95,3 +95,4 @@ test-verdict: "pass: go vet, build, go test -race -count=1 ./... RC=0 after clea
 - **2026-12-14 08:05 · Sascha** — critique round 2: none — both round-1 findings fixed in 1c24ec638 (ppid_of reused, docker bounded + 'docker hangs' test).
 - **2026-12-14 08:15 · Sascha** — optimize: a detached 'jaira' fetch/snapshot (bgrun, Dir=board root) in a worktree counts as busy for its few seconds — real behaviour, one extra round at most, within the acceptance rule; tests disable it.
 - **2026-12-14 08:19 · Sascha** — waiting: bug hunt (background agent) since 09:19
+- **2026-12-14 08:31 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:142-145 - class: the new busy check runs before the park step (park "$now" at :204), so a worker whose ticket waits in signoff/human and has anything running in its worktree at that moment exits 'kept: busy' and never writes parked=. close-tab.sh closes nothing in that path anyway, so the check protects nothing there, but it drops the park. reap.sh then hands the tab to close-tab.sh --reap only if the record says parked=, so the tab stays open until the ticket is done or merged instead of closing after JAIRA_CACHE_WINDOW. Likely triggers: a short job still running, a jaira-busy lock, or the detached 'jaira fetch' (cmd.Dir = board root, every 10 min) that the worker's own last jaira call starts; the reap rig sets JAIRA_NO_FETCH for this reason. example: ticket in signoff, jaira-busy lock present at close-tab time, lock removed, JAIRA_CACHE_WINDOW=0, reap.sh -> record has no parked=, reap prints only 'waiting AB12CD'; ran: scratch Go test in core/role on newCloseTabRig (output 'kept AB12CD: busy: short job', record without parked=), test deleted afterwards
