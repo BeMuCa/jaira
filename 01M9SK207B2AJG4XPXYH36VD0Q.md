@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:12:37Z
+updated-at: 2026-12-14T09:12:42Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -78,7 +78,7 @@ question: ""
 - [x] Pfadgrenze: ein Prozess/Mount unter jaira-ab12cd2 macht jaira-ab12cd nicht busy; Pfade mit Leerzeichen gehen (Test)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:57 under(); core/role/busy_test.go 'a job in a sibling worktree', the sibling container in 'only a setup stack...', 'a job in a folder with a space', one-off mount '<wt>/out dir'
 - [x] busy.sh sieht sich selbst und seine Vorfahren nicht: close-tab.sh, vom Worker im eigenen Worktree aufgerufen, ist nicht busy durch sich selbst (Test)
-  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:72 ancestor chain via ppid_of; core/role/busy_test.go TestBusyDoesNotCountItsOwnAncestors (under timeout from the worktree; red without the check)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:86 ancestor chain via ppid_of; core/role/busy_test.go TestBusyDoesNotCountItsOwnAncestors (under timeout from the worktree; red without the check)
 - [x] Fehlerpfade: Prozess verschwindet waehrend des Scans, cwd nicht lesbar, kein docker oder Daemon antwortet nicht -> uebersprungen, nie Abbruch von reap.sh (Test fuer docker-down)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh: set -u without -e, unreadable /proc entries skipped, docker failing or hanging (timeout -k 5 20, :111-115) reads as no answer; core/role/busy_test.go 'docker does not answer', 'docker hangs'
 - [x] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
