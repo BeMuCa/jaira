@@ -1,7 +1,7 @@
 ---
 id: 01M9SK207B2AJG4XPXYH36VD0Q
 title: "reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,10 +20,13 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:00:45Z
+updated-at: 2026-12-14T08:00:49Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
+outcome-what: "New busy.sh beside uncommitted.sh: a worktree is busy while a jaira-busy lock sits in its git dir, a process other than claude/shells/claude's direct children has its cwd there, or a one-off/projectless container mounts it. reap.sh asks it before closing tabs or removing; close-tab.sh (also --reap for parked tabs) asks it outside the main checkout. Worker skill documents the lock; release note added."
+outcome-why: "reap.sh removed a done ticket's worktree and closed its tab 7 minutes into a 30-minute render after the PR was merged; it only checked git state"
+outcome-resolves: 36VD0Q
 ---
 
 # reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft
