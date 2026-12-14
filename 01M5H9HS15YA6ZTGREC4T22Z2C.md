@@ -1,7 +1,7 @@
 ---
 id: 01M5H9HS15YA6ZTGREC4T22Z2C
 title: "CI und ein lokaler Hook lehnen Commits ab, die Arbeitgeber- oder Kundennamen tragen"
-status: in-progress
+status: critique
 ready: true
 creator: BeMuCa
 goal: "Kein Commit, keine Datei und keine Ticket-Notiz im Repo nennt Berks Arbeitgeber oder Kunden - weder im Inhalt noch in Author-/Committer-E-Mail - und die Pipeline weist einen PR ab, der es doch tut."
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:14:36Z
+updated-at: 2026-12-14T00:14:38Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
 claimed-at: 2026-12-14T00:05:05Z
-outcome-what: "round 3: per-commit scan in scripts/check-mentions.sh checks merges' emails and messages again, parses '+++' headers like added_lines, and matches each commit's added file names"
-outcome-why: "the round-2 hunt found a regression on merge commits and two remaining add-then-remove bypasses"
-outcome-resolves: "DoD 1: emails and messages of every commit, and every line and file name any commit adds, are checked"
+outcome-what: "round 4: per-commit name check counts only added files; merge commits get a combined-diff scan of lines new to every parent"
+outcome-why: "round-3 hunt: a cleanup PR editing then deleting a term-named file failed, and an evil-merge line added then removed passed"
+outcome-resolves: "DoD 1: cleanup PRs pass, and content a merge itself introduces is checked"
 review-summary: none
 round: 6
 review-gaps: "round 3: nothing removed - per-commit scan is two matches() calls in the existing loop; header rule repeated on purpose (critique round 5 note)"
