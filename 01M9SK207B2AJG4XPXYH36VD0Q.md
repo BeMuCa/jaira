@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:22:48Z
+updated-at: 2026-12-14T09:22:53Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -32,7 +32,11 @@ round: 4
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: "real_of is now called only for an alias source (was a subshell fork per mount source of every container); mi folded into its one use; left: JAIRA_MOUNTINFO test hook, the ETXTBSY retry in busy_test.go start()"
+review-gaps: |-
+  note: limit: real_of maps a Docker Desktop alias through mountinfo field 4, which is the path relative to the source filesystem's root; right for worktrees on the distro's root filesystem (every alias on this machine is 8:48 ext4), unverified for a worktree on /mnt/c or another mount (hunt round 3 said so too)
+  note: limit: with a hanging docker daemon every worktree in one reap round waits up to ~45s (ps + inspect each bounded at 20s+5s), under reap.lock; nothing is cached between worktrees
+  note: limit: any non-shell process in the worktree - a person's editor, a dev server - keeps the worktree until it ends; that is the acceptance rule (one round too long beats removing under a job)
+  note: limit: a job started between busy.sh answering idle and git worktree remove is still lost (seconds, under reap.lock; stated in the in-progress note)
 test-verdict: "pass: go vet ./... + build ok, go test ./... green at e52edb619 (RC=0), go test -race ./core/role green at ed438ace6 (RC=0), shipped-history --check ok; DoD 1-10, 13, 14 verified in the tree; live: a bash copy at .../claude/versions/9.9.9 with a direct sleep child -> idle, its Bash-style grandchild -> busy; alias source with a \\040-escaped mount path -> 'busy: container render has <wt>/out x mounted'; missing mount table -> idle, exit 0; busy.sh writes nothing, no two-writer case; DoD 11 (macOS lsof) and 12 (Docker Desktop compose run) left for the person"
 hunt-verdict: "pass: follow-up hunt since 0ecc14327 done at ed438ace6, 0 findings"
 review-verdict: "accept: all agent DoD items met by busy.sh + reap.sh/close-tab.sh and their tests; no blocker, two edges for the person, two DoD items are the person's live checks"
