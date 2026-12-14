@@ -195,14 +195,12 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) (out 
 		out = append(out, Trimmed{ID: t.ID, Title: t.Title, Path: dst})
 	}
 	if len(problems) > 0 {
-		return out, kept, &PartialError{Problems: problems, What: LeftOnBoard}
+		// Not "could not be read": a stamp failure or a name collision is not
+		// a reading problem, and each of them stays on the board.
+		return out, kept, &PartialError{Problems: problems, What: "left on the board, not filed"}
 	}
 	return out, kept, nil
 }
-
-// LeftOnBoard is what a sweep into the logbook says of the tickets it could
-// not file: unreadable, or failing to stamp or to move, each stays.
-const LeftOnBoard = "left on the board, not filed"
 
 // CommitsSource names where a merged commit list came from: "git" when the
 // derivation accounts for all of it, "ticket" when the derivation found
