@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:16:05Z
+updated-at: 2026-12-14T00:17:48Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -25,7 +25,7 @@ claimed-at: 2026-12-14T00:05:05Z
 outcome-what: "round 4: per-commit name check counts only added files; merge commits get a combined-diff scan of lines new to every parent"
 outcome-why: "round-3 hunt: a cleanup PR editing then deleting a term-named file failed, and an evil-merge line added then removed passed"
 outcome-resolves: "DoD 1: cleanup PRs pass, and content a merge itself introduces is checked"
-review-summary: none
+review-summary: "Adds scripts/check-mentions.sh: reads a regex denylist from $MENTION_DENYLIST or ${XDG_CONFIG_HOME:-~/.config}/jaira/mention-denylist (none or invalid regex: exit 2 with a message), then for <base>...<head> checks added lines and changed file names of the net diff (prints path:line, or 'file N' when the name itself matches), and per commit in base..head: file names and lines a commit adds (catches add-then-remove), lines a merge adds that are new to every parent, author/committer email and message (prints short sha + field). Never prints the matched text or pattern; hit exits 1. --staged mode checks the index plus the author/committer ident git will use. New .github/workflows/mentions.yaml runs it on pull_request_target with permissions contents: read: checks out the base branch, fetches refs/pull/N/head as data only and runs the base branch's copy of the script with the secret; rule comment at the top. ci.yaml ends up unchanged vs master. docs/COMMANDS.md gets a section with the hook install lines; jaira-role-pr/SKILL.md example host becomes git.example.com, with a release note."
 round: 6
 review-gaps: "round 4: nothing to remove; np computed once per commit serves both branches"
 test-verdict: "pass: go build rc=0; DoD 1-3 and 5 checked in the tree; checker probed in scratch repos (hunt3/hunt4 cases): every bypass found in rounds 1-3 now rc=1, clean PRs and merges of master rc=0; known gap: a file name only a merge adds and a later commit removes (follow-up GQ6D29)"
