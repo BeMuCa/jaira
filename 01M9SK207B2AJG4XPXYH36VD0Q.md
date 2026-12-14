@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:48:42Z
+updated-at: 2026-12-14T07:48:46Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -52,3 +52,4 @@ claimed-at: 2026-12-14T07:47:16Z
 - **2026-12-14 07:48 · Sascha** — decision (worker): processes via /proc/*/cwd (Linux, WSL); macOS via lsof -d cwd where present; neither = no process check, no failure. Gitignored fresh results (goal) are not detected — no way to tell a render from node_modules; the lock covers that case.
 - **2026-12-14 07:48 · Sascha** — question 1 — which processes with cwd in the worktree count as busy? The worker's own claude, its shell and its MCP/language servers all sit there while the tab is open; herdr gives no pid. 1) (Recommended) all except claude, shells and claude's direct children (MCP/LSP); a job started through the Bash tool is a grandchild and counts — catches the incident's render without the lock. 2) only processes outside every claude tree; the worker's own long job needs the lock. 3) all except claude and shells; MCP/LSP then keep the worktree until the person closes the tab.
 - **2026-12-14 07:48 · Sascha** — question 2 — which running containers with a bind mount under the worktree count? A worktree-setup stack (compose up) mounts it too and is teardown's job. 1) (Recommended) only one-off containers (docker compose run, label com.docker.compose.oneoff=True) and containers without a compose project; stack services go to teardown as today. 2) every such container; a worktree with a setup stack then stays until someone stops it by hand.
+- **2026-12-14 07:48 · Sascha** — waiting: answers to question 1 and 2 (parent uds:/run/user/1000/cc-socks/96191.sock) since 08:48
