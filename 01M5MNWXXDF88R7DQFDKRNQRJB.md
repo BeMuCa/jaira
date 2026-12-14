@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-23T15:26:01Z
-updated-at: 2026-12-14T00:01:27Z
+updated-at: 2026-12-14T00:01:30Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: ""
@@ -38,6 +38,7 @@ question: "Kritik 2: Aufrufer mit --json, die stderr wegwerfen (Cockpit-Poll all
 - [x] Die Warnung erscheint einmal pro Board und Binary-Version (Merker neben dem Versionsstempel) und danach nur noch bei jaira update selbst oder --verbose; ein Test deckt den zweiten Aufruf ab
   proof: core/release/release.go Nudged/MarkNudged; internal/cli/update.go nudgeIfStale; covered by TestNudgeIfStaleShowsOncePerBoardAndVersion, TestUpdateAfterShownHintStillReportsPreviousAndStamps
 - [ ] go test ./... -race gruen; Release-Notiz unter core/release/notes/
+- [ ] Ein Aufruf mit --json druckt den Hinweis 'aeltere Version' nicht und verbraucht ihn nicht; der naechste Aufruf ohne --json zeigt ihn; Test
 
 ## Options
 
