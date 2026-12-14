@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:12:33Z
+updated-at: 2026-12-14T09:12:37Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -76,7 +76,7 @@ question: ""
 - [x] busy-Container: nur One-off (com.docker.compose.oneoff=True) und Container ohne Compose-Projekt; Stack-Dienste bleiben bei teardown (decision teamlead 2026-12-14)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:151 (project empty or oneoff=True only); core/role/busy_test.go 'only a setup stack, and a sibling's container' (idle), 'a one-off container' (busy)
 - [x] Pfadgrenze: ein Prozess/Mount unter jaira-ab12cd2 macht jaira-ab12cd nicht busy; Pfade mit Leerzeichen gehen (Test)
-  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:53 under(); core/role/busy_test.go 'a job in a sibling worktree', the sibling container in 'only a setup stack...', 'a job in a folder with a space', one-off mount '<wt>/out dir'
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:57 under(); core/role/busy_test.go 'a job in a sibling worktree', the sibling container in 'only a setup stack...', 'a job in a folder with a space', one-off mount '<wt>/out dir'
 - [x] busy.sh sieht sich selbst und seine Vorfahren nicht: close-tab.sh, vom Worker im eigenen Worktree aufgerufen, ist nicht busy durch sich selbst (Test)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:72 ancestor chain via ppid_of; core/role/busy_test.go TestBusyDoesNotCountItsOwnAncestors (under timeout from the worktree; red without the check)
 - [x] Fehlerpfade: Prozess verschwindet waehrend des Scans, cwd nicht lesbar, kein docker oder Daemon antwortet nicht -> uebersprungen, nie Abbruch von reap.sh (Test fuer docker-down)
