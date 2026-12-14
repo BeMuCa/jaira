@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:01:19Z
+updated-at: 2026-12-14T00:01:21Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: EE-3NX6GL3-4193148
@@ -43,6 +43,7 @@ question: "Fork-PRs (5 der letzten 8, sashasoft90) bekommen unter pull_request k
 - [x] core/role/builtin/jaira-role-pr/SKILL.md:84 nennt keinen Firmen-Host mehr, sondern ein generisches Beispiel
   proof: core/role/builtin/jaira-role-pr/SKILL.md:84 now git.example.com
 - [ ] go test ./... -race gruen; Release-Notiz unter core/release/notes/
+- [ ] Fork-PRs werden geprueft: eigener Workflow auf pull_request_target mit permissions contents: read, der PR-Commits nur als Daten liest und keinen PR-Code ausfuehrt; die Regel steht als Kommentar oben im Workflow
 
 ## Options
 
