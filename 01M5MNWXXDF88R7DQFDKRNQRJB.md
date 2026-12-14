@@ -16,9 +16,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-23T15:26:01Z
-updated-at: 2026-10-26T20:26:19Z
+updated-at: 2026-12-14T00:01:27Z
 assignee: BeMuCa
-updated-by: BeMuCa
+updated-by: Berk
 claimed-by: ""
 claimed-at: ""
 outcome-what: "nudgeIfStale (internal/cli/update.go) prints the 'board was set up by an older version' hint once per board and binary version: a 'nudged' marker file beside the version stamp (core/release Nudged/MarkNudged) remembers which version it was shown for. jaira update and the stamp are unchanged."
@@ -60,3 +60,4 @@ question: "Kritik 2: Aufrufer mit --json, die stderr wegwerfen (Cockpit-Poll all
 - **2026-10-26 20:18 · BeMuCa** — critique 2: round-1 items all handled (README.md:97-98 reworded, update.go:24 reflowed, release note now says run jaira update when you see it). New finding, not cleared by critique 1 (it checked unseen consumption only for the TUI): the jaira-cockpit mod polls 'jaira lanes/list/boards --json' in the main checkout at plugin load, every 60s and after every turn (core/mod/builtin/jaira-cockpit/hooks/register.tsx:281-285, :1049-1053) and drops stderr on success. That poll is the first command after a binary upgrade, so it uses up the one hint and nobody sees it for that version. Reproduced on a scratch board: binaries built with -X main.version=0.5.0/0.5.9, first 'list --json 2>/dev/null' wrote nudged=0.5.9, the next visible 'list' printed nothing. Before this change the agent's own next command still showed it. Proposed fix: the cockpit shows the line it would drop - board.ts exports a non-global match for the OLDER_BUILD line, refreshBoard passes the first match from lanes/list/boards stderr to say() (toast + notice, same channel checkVersion uses at register.tsx:349-353), plus a case in tests/board.test.ts. Alternative: an env opt-out the cockpit sets so its polls never write the marker.
 - **2026-10-26 20:25 · BeMuCa** — Driver, paused in human: under option B the remaining non-JSON silent consumer is core/role/builtin/jaira-dispatcher/scripts/spawn.sh:241 ('show --brief 2>/dev/null'); it would still use up the hint. Option A covers only the cockpit; run-lane.sh:76/137 and reap.sh:141 ('show --json 2>/dev/null') keep consuming it. The cockpit already strips the line via OLDER_BUILD in hooks/board.ts:202. Commits so far: 14b1c046 (code+tests+note), 2b0041d7 (docs after critique 1). DoD 2 (go test ./... -race) not run - house rule: full race suite only before the PR.
 - **2026-10-26 20:26 · BeMuCa** — Lead (an agent, not a person) recommends option B for the human question: under --json the stale-board hint is neither printed nor marked as shown, so it appears once on the next plain call. Reason given: the hint is for people, and a --json caller is a program. Effect on PW18DT if adopted: it settles only the stale-board hint (a hint meant for people does not appear under --json at all, neither on stderr nor as a JSON field). It does not settle warnStaleClaims (internal/cli/flow.go), which is what PW18DT is about. Waiting for a person's answer in human; the driver did not move the ticket out of human.
+- **2026-12-14 00:01 · Berk** — Berk 14.12.2026 im Chat (accept all): Option B. Bei --json wird der Hinweis weder gedruckt noch als gezeigt gemerkt; er ist fuer Menschen. spawn.sh:241 (show --brief 2>/dev/null) im selben Zug mitnehmen.
