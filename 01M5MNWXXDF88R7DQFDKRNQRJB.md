@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-23T15:26:01Z
-updated-at: 2026-12-14T00:08:19Z
+updated-at: 2026-12-14T00:08:34Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: "fix-RNQRJB"
@@ -31,6 +31,8 @@ back-from: human
 back-by: person
 back-count: 1
 review-gaps: none
+test-verdict: "pass: go test -race -p 1 ./internal/cli ./core/release ./core/role ok; real binaries 0.5.0->0.5.9: list --json silent, next plain list prints hint once, third silent"
+hunt-verdict: "none: touched code is one bool gate and one script flag"
 ---
 
 # Die Warnung 'Board von aelterer Version eingerichtet' kommt einmal, nicht bei jedem Aufruf
