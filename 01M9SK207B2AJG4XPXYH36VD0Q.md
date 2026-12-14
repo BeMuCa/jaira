@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:59:45Z
+updated-at: 2026-12-14T07:59:49Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -30,7 +30,8 @@ claimed-at: 2026-12-14T07:47:16Z
 
 ## Definition of Done
 
-- [ ] reap.sh lässt einen Worktree stehen und meldet 'busy: <grund>', solange ein Prozess mit cwd darunter läuft (Test in reap_test.go)
+- [x] reap.sh lässt einen Worktree stehen und meldet 'busy: <grund>', solange ein Prozess mit cwd darunter läuft (Test in reap_test.go)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:95 (/proc cwd scan), called at core/role/builtin/jaira-dispatcher/scripts/reap.sh:393 before any tab closes; core/role/busy_test.go TestReapLeavesABusyWorktreeStanding (reap_test rig, real reap run) + TestBusyIsOneRuleForCloseTabAndReap/'a job in a folder with a space'
 - [ ] reap.sh lässt einen Worktree stehen, solange ein Container einen Pfad darunter gemountet hat (Test oder dokumentierter manueller Check)
 - [ ] Ein Worker kann einen Worktree für einen langen Job ausdrücklich sperren, reap.sh respektiert das (Test)
 - [ ] Kopfkommentar von reap.sh nennt die neuen Ausnahmen
