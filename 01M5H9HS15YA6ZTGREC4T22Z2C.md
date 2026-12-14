@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:06:42Z
+updated-at: 2026-12-14T00:06:44Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -79,3 +79,4 @@ Let stand: per-commit git calls (same loop shape as scripts/check-ticket-commits
 - **2026-10-22 08:24 · BeMuCa** — optimize: dropped the $diff temp file - the 08:03 dead end (pipe loses bad=1) only bites when hit() runs in the pipe; now only awk (added_lines, writes files) sits in the pipe and scan_added runs after it in the main shell, and pipefail still exits on a failing git diff (probe: bad base rc=128). The two denylist sources share one tr/grep normalizer (if/elif/fi | filter). Checked live, not dead: sub(/\\t$/) in added_lines - git appends a tab to a +++ path that contains a space (probed). Behaviour unchanged: 27/27 shell tests.
 - **2026-10-22 08:28 · BeMuCa** — Pause at human (driver): code is 3 commits (bbdd6ee6, d7ace33a, 2825557b); critique round 2 none, optimize done, testing pass. Open: DoD 4 race half (maintainer's full suite before the PR) and the fork question. If B is chosen: the in-progress lane moves the mentions job out of ci.yaml into its own pull_request_target workflow; script stays as is. Not done here: the older logbook/archive tickets under .jaira/ that still carry real mentions (5 files, context of this ticket) - out of this DoD; master's rewrite on 2026-10-26 is where they go.
 - **2026-12-14 00:01 · Berk** — Berk 14.12.2026 im Chat (accept all): Option B. Eigener Workflow mentions.yaml auf pull_request_target, permissions: contents: read, PR-Commits nur als Daten holen, nie PR-Code ausfuehren; diese Regel als Kommentar oben in den Workflow.
+- **2026-12-14 00:06 · Berk** — in-progress (option B): mentions job moved out of ci.yaml into .github/workflows/mentions.yaml on pull_request_target. Why fetch the head by sha and not refs/pull/N/head: the sha is exactly what the event names, a moved ref would check something else; GitHub serves PR shas of the repo network by id (actions/checkout does the same). Why not persist-credentials: false: the token is contents: read only and no PR code runs, and an anonymous fetch would break if the repo ever goes private. SHAs go through env, not inline ${{ }} in run. Dead end: actionlint could not be installed here (go install refused by the session's permission classifier); YAML parsed with python yaml.safe_load instead. Unverifiable before merge: pull_request_target takes the workflow file from the base branch, so this branch's own PR does not run it - the first PR after the merge is the real test. No release note line added: workflow, script and docs section are jaira's source repo only, not the binary.
