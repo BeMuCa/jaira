@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:46:01Z
+updated-at: 2026-12-14T08:46:16Z
 updated-by: Sascha
 claimed-by: NX2CFP-43283
 claimed-at: 2026-12-14T08:41:45Z
@@ -134,3 +134,4 @@ question: "review accepted; signoff gate refuses over uncommitted jaira-update f
 2. git restore those three files (drops the update in this worktree), then move
 3. a person moves with --force
 - **2026-12-14 08:46 · Sascha** — question to parent: review accepted, signoff gate refuses over AGENTS.md, CLAUDE.md, .jaira/lanes/in-progress.md — written during this session by a 'jaira update' to 0.6.12 (header 0.6.3->0.6.12, one paragraph in in-progress.md), not by this ticket; git status was clean at start. 1) (Recommended) commit them as 'chore(36VD0Q): board files to jaira 0.6.12' and move to signoff — matches what the shipped 0.6.12 binary writes, upstream master still says 0.6.3. 2) git restore them and move — PR stays pure, someone else's update is dropped here. 3) leave them, a person moves with --force. waiting: parent answer since 09:46
+- **2026-12-14 08:46 · Sascha** — decision (teamlead 2026-12-14): foreign AGENTS.md/CLAUDE.md/.jaira/lanes/in-progress.md from a jaira update to 0.6.12 -> git restore, not committed here (same as 8RAKZC); the PR stays this ticket's change only, 'jaira update' regenerates them
