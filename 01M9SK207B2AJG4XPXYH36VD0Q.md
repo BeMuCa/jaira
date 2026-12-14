@@ -20,14 +20,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:41:45Z
+updated-at: 2026-12-14T08:44:35Z
 updated-by: Sascha
 claimed-by: NX2CFP-43283
 claimed-at: 2026-12-14T08:41:45Z
 outcome-what: "New busy.sh beside uncommitted.sh: a worktree is busy while a jaira-busy lock sits in its git dir, a process other than claude/shells/claude's direct children has its cwd there, or a one-off/projectless container mounts it. reap.sh asks it before closing tabs or removing; close-tab.sh (also --reap for parked tabs) asks it outside the main checkout. Worker skill documents the lock; release note added."
 outcome-why: "reap.sh removed a done ticket's worktree and closed its tab 7 minutes into a 30-minute render after the PR was merged; it only checked git state"
 outcome-resolves: 36VD0Q
-review-summary: none
+review-summary: "Full review (no earlier review line). New script busy.sh <worktree> answers 'busy: <reason>' or nothing, in order: a lock file jaira-busy in the worktree's git dir (first line = reason); a process with cwd in the worktree from /proc (lsof on macOS), not counting claude, shells, claude's direct children or busy.sh's own ancestors; a running one-off or projectless docker container with a bind mount under the worktree, docker bounded by timeout -k 5 20. reap.sh asks it per worktree next to uncommitted.sh, before any tab closes, and keeps the ticket as 'kept <t>: busy: ...'. close-tab.sh asks it only right before a close (after the park branch, so a parked worker still writes parked=), and not for the main checkout. Worker skill documents the lock; release note added. go test ./role ./shipped green."
 round: 3
 back-from: testing
 back-by: lane
