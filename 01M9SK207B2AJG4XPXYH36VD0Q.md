@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T10:16:14Z
+updated-at: 2026-12-14T10:16:19Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -76,7 +76,8 @@ question: ""
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:37-40 (usage states the rule); unreadable = skipped, any doubt in reap.sh keeps
 - [x] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
   proof: seen by Sascha in the cockpit
-- [ ] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
+- [x] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
+  proof: seen by Sascha in the cockpit
 - [x] claude, auch aus seinem versionierten Binary gestartet (~/.local/share/claude/versions/<ver>, comm=<ver>), und seine direkten Kinder zaehlen nicht (Test)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:76 is_claude (comm claude or /proc/<pid>/exe under */claude/versions/*), used for the process and its parent; core/role/busy_test.go 'claude from its versioned binary, and its direct children'
 - [x] Docker-Desktop-Alias /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/<distro>/<hash> als Bind-Quelle wird ueber die Mount-Tabelle auf den echten Pfad zurueckgefuehrt (Test)
