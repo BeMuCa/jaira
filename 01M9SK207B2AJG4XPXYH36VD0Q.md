@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:23:38Z
+updated-at: 2026-12-14T10:16:14Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -74,7 +74,8 @@ question: ""
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh: set -u without -e, unreadable /proc entries skipped, docker failing or hanging (timeout -k 5 20, :126-129) reads as no answer; core/role/busy_test.go 'docker does not answer', 'docker hangs'
 - [x] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:37-40 (usage states the rule); unreadable = skipped, any doubt in reap.sh keeps
-- [ ] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
+- [x] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
+  proof: seen by Sascha in the cockpit
 - [ ] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
 - [x] claude, auch aus seinem versionierten Binary gestartet (~/.local/share/claude/versions/<ver>, comm=<ver>), und seine direkten Kinder zaehlen nicht (Test)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:76 is_claude (comm claude or /proc/<pid>/exe under */claude/versions/*), used for the process and its parent; core/role/busy_test.go 'claude from its versioned binary, and its direct children'
