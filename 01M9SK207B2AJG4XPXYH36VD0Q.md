@@ -1,0 +1,45 @@
+---
+id: 01M9SK207B2AJG4XPXYH36VD0Q
+title: "reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft"
+status: backlog
+ready: true
+creator: Sascha
+assignee: as
+goal: "Nach dem Merge eines PRs entfernt reap.sh einen Worktree und schließt seine Tabs erst, wenn dort nichts mehr läuft und keine ungesicherten, gitignorierten Ergebnisse liegen – sonst bleibt er mit Grund 'busy' stehen."
+context: |-
+  Was falsch ist: reap.sh hat nach einem Merge den Worktree eines Tickets entfernt und dessen Worker-Tab geschlossen, während dort ein ~30-Minuten-Render lief (docker compose run, Ausgabe in einen gitignorierten Ordner). Der Render starb, das Ergebnis war weg, niemand merkte es bis zum Morgen.
+  Ablauf: Person nimmt Ticket im Cockpit ab → done. Teamlead mergt den PR, um Code früh live zu bringen. Der Worker sollte danach noch rendern und exportieren (Artefakt nicht in git). 7 Minuten nach Renderstart war der Worktree weg (git worktree list kennt ihn nicht mehr, Ordner nur noch Reste).
+  Warum reap.sh das zuließ: es prüft uncommitted.sh (getrackte Änderungen), Branch-Kopf und detached HEAD. Laufende Prozesse/Container mit cwd oder Mount im Worktree und gitignorierte frische Dateien zählt es nicht.
+  Bekannt: reap.sh, Zeilen 1-30 (Kopfkommentar listet die Ausnahmen); uncommitted.sh ignoriert gitignorierte Dateien absichtlich.
+  Ideen: (a) Prozesse mit cwd unter dem Worktree (/proc/*/cwd) und laufende Container mit Bind-Mount darunter → 'busy'; (b) ein Worker kann eine Sperrdatei setzen (z. B. .git/jaira/busy) solange ein langer Job läuft; (c) im Tab läuft noch ein Vordergrundbefehl → nicht schließen.
+definition-of-done: "reap.sh lässt einen Worktree stehen und meldet 'busy: <grund>', solange ein Prozess mit cwd darunter läuft (Test in reap_test.go)"
+tags:
+  - concurrency
+  - cockpit
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-14T06:15:21Z
+updated-at: 2026-12-14T06:15:21Z
+---
+
+# reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft
+
+## Definition of Done
+
+- [ ] reap.sh lässt einen Worktree stehen und meldet 'busy: <grund>', solange ein Prozess mit cwd darunter läuft (Test in reap_test.go)
+- [ ] reap.sh lässt einen Worktree stehen, solange ein Container einen Pfad darunter gemountet hat (Test oder dokumentierter manueller Check)
+- [ ] Ein Worker kann einen Worktree für einen langen Job ausdrücklich sperren, reap.sh respektiert das (Test)
+- [ ] Kopfkommentar von reap.sh nennt die neuen Ausnahmen
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
