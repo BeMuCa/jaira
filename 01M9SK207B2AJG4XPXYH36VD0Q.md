@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:51:42Z
+updated-at: 2026-12-14T07:51:46Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -69,3 +69,4 @@ claimed-at: 2026-12-14T07:47:16Z
 - **2026-12-14 07:48 · Sascha** — question 2 — which running containers with a bind mount under the worktree count? A worktree-setup stack (compose up) mounts it too and is teardown's job. 1) (Recommended) only one-off containers (docker compose run, label com.docker.compose.oneoff=True) and containers without a compose project; stack services go to teardown as today. 2) every such container; a worktree with a setup stack then stays until someone stops it by hand.
 - **2026-12-14 07:48 · Sascha** — waiting: answers to question 1 and 2 (parent uds:/run/user/1000/cc-socks/96191.sock) since 08:48
 - **2026-12-14 07:49 · Sascha** — decision (teamlead 2026-12-14): Q1 -> option 1: busy = every process with cwd under the worktree except claude, shells and claude's direct children (MCP/LSP); a Bash-tool job is a grandchild and counts. Catches the incident render without needing a lock. Q2 -> option 1: only one-off containers (com.docker.compose.oneoff=True) and containers without a compose project; stack services stay teardown's job, as today.
+- **2026-12-14 07:51 · Sascha** — plan: one busy.sh beside uncommitted.sh is the rule for both reap.sh and close-tab.sh (incl. the worker's own final close-tab call: a running background job in its worktree must keep the tab). busy.sh excludes its own ancestor chain, so close-tab.sh run from the worker's Bash tool does not count itself. Docker: one 'docker inspect $(docker ps -q)' call, labels com.docker.compose.project/oneoff + mount sources. stop-after-fix stays off: this is code with a heuristic.
