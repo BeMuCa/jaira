@@ -1,7 +1,7 @@
 ---
 id: 01M5MNWXXDF88R7DQFDKRNQRJB
 title: "Die Warnung 'Board von aelterer Version eingerichtet' kommt einmal, nicht bei jedem Aufruf"
-status: signoff
+status: done
 ready: true
 creator: BeMuCa
 goal: "Wer jaira update noch nicht laufen liess, hoert es einmal pro Board und Version - nicht vor jeder Ausgabe, wo Agenten es mitparsen und Menschen es ueberlesen."
@@ -14,9 +14,14 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 14b1c046fc854e9df18c1b2c9b57eddfdf004b8a
+  - 2b0041d700e4623639c59fadea5149335e57327d
+  - 6d7f2a55e904693d2e5028efcaebf15cec696f0a
+  - 7eea648b1e086fc898a01ff6c5c5311587ca9bc1
+  - 4a017af8015ce09a1ba0c7f036d884bdde7060f9
 created-at: 2026-10-23T15:26:01Z
-updated-at: 2026-12-14T00:10:51Z
+updated-at: 2026-12-14T00:18:48Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: "fix-RNQRJB"
