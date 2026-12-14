@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:05:57Z
+updated-at: 2026-12-14T09:11:30Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -85,6 +85,7 @@ question: ""
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:34-37 (usage states the rule); unreadable = skipped, any doubt in reap.sh keeps
 - [ ] seen by a person: auf macOS haelt ein laufendes 'sleep 600' im Worktree reap.sh mit 'busy:' auf (lsof-Pfad)
 - [ ] seen by a person: unter WSL mit Docker Desktop haelt ein 'docker compose run' mit Bind-Mount des Worktrees reap.sh mit 'busy:' auf (Mount-Pfad wie docker inspect ihn nennt)
+- [ ] claude, auch aus seinem versionierten Binary gestartet (~/.local/share/claude/versions/<ver>, comm=<ver>), und seine direkten Kinder zaehlen nicht (Test)
 
 ## Options
 
