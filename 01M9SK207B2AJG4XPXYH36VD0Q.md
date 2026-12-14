@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:51:29Z
+updated-at: 2026-12-14T07:51:33Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -39,6 +39,7 @@ claimed-at: 2026-12-14T07:47:16Z
 - [ ] Pfadgrenze: ein Prozess/Mount unter jaira-ab12cd2 macht jaira-ab12cd nicht busy; Pfade mit Leerzeichen gehen (Test)
 - [ ] busy.sh sieht sich selbst und seine Vorfahren nicht: close-tab.sh, vom Worker im eigenen Worktree aufgerufen, ist nicht busy durch sich selbst (Test)
 - [ ] Fehlerpfade: Prozess verschwindet waehrend des Scans, cwd nicht lesbar, kein docker oder Daemon antwortet nicht -> uebersprungen, nie Abbruch von reap.sh (Test fuer docker-down)
+- [ ] acceptance rule: einen Worktree eine Runde zu lange stehen lassen ist besser, als ihn unter einem laufenden Job zu entfernen
 
 ## Options
 
