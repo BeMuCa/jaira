@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:06:39Z
+updated-at: 2026-12-14T00:06:42Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -46,7 +46,8 @@ back-count: 1
 - [x] core/role/builtin/jaira-role-pr/SKILL.md:84 nennt keinen Firmen-Host mehr, sondern ein generisches Beispiel
   proof: core/role/builtin/jaira-role-pr/SKILL.md:84 now git.example.com
 - [ ] go test ./... -race gruen; Release-Notiz unter core/release/notes/
-- [ ] Fork-PRs werden geprueft: eigener Workflow auf pull_request_target mit permissions contents: read, der PR-Commits nur als Daten liest und keinen PR-Code ausfuehrt; die Regel steht als Kommentar oben im Workflow
+- [x] Fork-PRs werden geprueft: eigener Workflow auf pull_request_target mit permissions contents: read, der PR-Commits nur als Daten liest und keinen PR-Code ausfuehrt; die Regel steht als Kommentar oben im Workflow
+  proof: .github/workflows/mentions.yaml:1-39 (pull_request_target, permissions contents: read, rule comment at top; base checkout, git fetch of head sha, base's scripts/check-mentions.sh); mentions job removed from .github/workflows/ci.yaml; dry run in a scratch repo: fork-style head fetched by sha only, PR that replaces the checker with 'exit 0' still caught by the base copy (rc=1), clean list rc=0, empty secret rc=2. Real fork PR not run: pull_request_target reads the workflow from master, so it only runs after merge
 
 ## Options
 
