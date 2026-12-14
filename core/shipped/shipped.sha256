@@ -1372,3 +1372,4 @@ bb885f3d9a77cd4cb2b272e8cf02012b20d04d4ec99c4dabd5aa3f9d1552acff  core/role/buil
 1aff7a72800f964bfa4534de5b66630dbab494a6e5b42c3adb7ecaba99dfb35e  core/role/builtin/jaira-worker/SKILL.md
 5cd93a7b85355704babfb821eb5b3828e00949f12e4db3897ac89b460a4d7350  core/role/builtin/jaira-dispatcher/SKILL.md
 77aa6b02fb203b32ac7023692bdadb50feb494ebf6ba95a83da0f524c5dec97a  core/role/builtin/jaira-dispatcher/scripts/busy.sh
+322b293b7b7829d2fb27b8c6eeb52d92355a5175bc3dc998f78bf15a42c8d03f  core/role/builtin/jaira-dispatcher/scripts/busy.sh

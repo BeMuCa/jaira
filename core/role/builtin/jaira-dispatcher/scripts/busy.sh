@@ -134,14 +134,9 @@ if ids="$("${dk[@]}" ps -q 2>/dev/null)" && [ -n "$ids" ]; then
   us=$'\x1f'
   # Docker Desktop's alias of a bind source -> the path it stands for, from
   # the mount table: field 4 is the path in the distro, field 5 the alias.
-  mi="${JAIRA_MOUNTINFO:-/proc/self/mountinfo}"
   real_of() {
     local r
-    case "$1" in
-      /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/*/*) ;;
-      *) printf '%s\n' "$1"; return ;;
-    esac
-    r="$(awk -v m="/mnt/wsl/${1#/run/desktop/mnt/host/wsl/}" '$5 == m { print $4; exit }' "$mi" 2>/dev/null)"
+    r="$(awk -v m="/mnt/wsl/${1#/run/desktop/mnt/host/wsl/}" '$5 == m { print $4; exit }' "${JAIRA_MOUNTINFO:-/proc/self/mountinfo}" 2>/dev/null)"
     printf '%b\n' "${r:-$1}"
   }
   # shellcheck disable=SC2086
@@ -150,7 +145,7 @@ if ids="$("${dk[@]}" ps -q 2>/dev/null)" && [ -n "$ids" ]; then
         [ "${#f[@]}" -ge 3 ] || continue
         [ -z "${f[1]}" ] || [ "${f[2]}" = True ] || continue
         for s in "${f[@]:3}"; do
-          s="$(real_of "$s")"
+          case "$s" in /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/*/*) s="$(real_of "$s")" ;; esac
           if under "$s"; then echo "busy: container ${f[0]#/} has $s mounted"; exit 0; fi
         done
       done | head -1
