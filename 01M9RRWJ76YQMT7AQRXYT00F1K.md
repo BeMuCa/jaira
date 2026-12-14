@@ -1,7 +1,7 @@
 ---
 id: 01M9RRWJ76YQMT7AQRXYT00F1K
 title: "Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter"
-status: signoff
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -31,15 +31,15 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-14T00:19:11Z
+updated-at: 2026-12-14T00:19:13Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
 outcome-resolves: "DoD 1-5, 7, 8 by tests in internal/tui/graph_test.go; DoD 6 (seen by a person at 120 and 80 columns) is left for Berk on the test board. Checked: concurrency n/a (render is pure over model state), error paths n/a (no I/O added), unusual input (0 tickets, long and wide-rune names, 9 agents, missing loop target, every lane a loop, widths 30..250, heights 16..60) in TestGraphNeverOverflowsTheTerminal, permissions n/a."
 review-summary: "Full review of 530d59bb3..36302f5d0. The change since the last review (583d95ce5) is 63 lines, over the 50-line limit for a delta review. The graph view (v/G) is redrawn on the Milestone Roadmap's cell canvas in the new internal/tui/graph.go. Lanes stand in one centred row of boxes in board order: name in the top edge, tier or Person in the bottom edge, ▶ arrows between them, lit when work just arrived. Each loop target gets one rail under the row: a stub down from every lane that sends work back, a ▲ up into the target, and a label line with the limit. An agentic lane with 2-3 agents is drawn as one block per agent ('◆ <handle>' or '· free') with branching arrows. From 4 agents, or when the height is short, these become rows in one box. Three shrink stages are tried by width. Below the narrowest, a window follows the focused lane, with ◀n/n▶ counts, ◀/▶ where a rail runs past the edge, and a line naming the lanes outside. pipelineSteps and workerLines now read only the tickets the board filter (matches()) lets through. M, u and / open the board's pickers and filter over the graph and return to it (filterBack, also in notify). Workers on hidden tickets show as '+n'. esc clears a filter before it leaves. A short window ends the info block with '… n more lines'. The old snake, the loop legend and renderStep are removed. Help, README, COMMANDS and core/release/notes/T00F1K.md are updated."
-round: 7
-back-from: testing
-back-by: lane
+round: 8
+back-from: signoff
+back-by: person
 back-count: 1
 review-gaps: |-
   note: edge: when + adds a fan-out block, the main row moves down a line or two, because the body is centred on the whole graph height. The brief (graph.md L15) proposed holding the row in place. The implementer left it for the person on purpose (in-progress round 5): a fixed row wastes height on boards without a fan-out
