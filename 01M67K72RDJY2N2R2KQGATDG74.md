@@ -22,7 +22,7 @@ commits:
   - 7f954667c2977cde8f45772b18b66e43d6751bab
   - 0cfd45fd17b5e72979c8ff7ec7c8b8fda5a833b8
 created-at: 2026-10-30T23:44:42Z
-updated-at: 2026-12-14T00:09:24Z
+updated-at: 2026-12-14T00:09:29Z
 updated-by: Berk
 question: "ATDG74 (Schwarm je Lane) ist durch FSPJP9 (agents: N) und WFHPZT (+/- im Graph) gebaut, beide warten auf dich. Was soll mit ATDG74 passieren? A) ablegen, sobald FSPJP9 und WFHPZT angenommen sind - nichts mehr bauen (kostet nichts). B) wie A, plus ein neues Ticket: mit lane-eval messen, ob 5x cheap in critique mehr findet als 1x strong (ein Messlauf, etwa ein Abend Tokens). C) jaira startet die N Agenten selbst und prueft den Speicher im Binary (bricht 'kein Runner', nicht empfohlen). Empfehlung: A."
 ---
