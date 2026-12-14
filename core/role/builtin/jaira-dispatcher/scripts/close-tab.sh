@@ -135,14 +135,6 @@ done
 here="$(cd "$(dirname "$0")" && pwd)"
 d="$("$here/uncommitted.sh" "$root")" || kept "git status failed in $root"
 [ -z "$d" ] || kept "uncommitted changes: $d"
-# A job still running in the worktree would die with the tab. Not asked of
-# the main checkout, which reap.sh hands in for a worktree that is gone: the
-# person's own editor and servers stand there, and would keep every tab.
-main="$(git -C "$root" worktree list --porcelain | sed -n '1s/^worktree //p')"
-if [ "$(cd "$root" && pwd -P)" != "$(cd "$main" 2>/dev/null && pwd -P)" ]; then
-  b="$("$here/busy.sh" "$root")"
-  [ -z "$b" ] || kept "$b"
-fi
 
 herdr="${HERDR_BIN_PATH:-herdr}"
 if [ "${HERDR_ENV:-}" != 1 ] && [ -n "${HC_TERMINAL_ID:-}" ] \
@@ -208,6 +200,17 @@ if [ -z "$terminal" ]; then
   case "$parked" in ''|*[!0-9]*) kept "not parked: its worker did not finish in $lane" ;; esac
   left=$((parked + window - now))
   [ "$left" -le 0 ] || kept "cache warm for $(( (left + 59) / 60 )) more min"
+fi
+# A job still running in the worktree would die with the tab. Asked only
+# here, where a close follows: a park closes nothing, and a worker parked in
+# a person's lane must still write parked= for reap.sh to come back to it.
+# Not asked of the main checkout, which reap.sh hands in for a worktree that
+# is gone: the person's own editor and servers stand there, and would keep
+# every tab.
+main="$(git -C "$root" worktree list --porcelain | sed -n '1s/^worktree //p')"
+if [ "$(cd "$root" && pwd -P)" != "$(cd "$main" 2>/dev/null && pwd -P)" ]; then
+  b="$("$here/busy.sh" "$root")"
+  [ -z "$b" ] || kept "$b"
 fi
 if [ -n "$reap" ] && [ "$(jaira json get result.pane.agent_status --default "" <<<"$paned" 2>/dev/null || true)" = working ]; then
   kept "its agent is working"

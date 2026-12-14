@@ -1,7 +1,7 @@
 ---
 id: 01M9SK207B2AJG4XPXYH36VD0Q
 title: "reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:16:08Z
+updated-at: 2026-12-14T08:37:19Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -28,11 +28,13 @@ outcome-what: "New busy.sh beside uncommitted.sh: a worktree is busy while a jai
 outcome-why: "reap.sh removed a done ticket's worktree and closed its tab 7 minutes into a 30-minute render after the PR was merged; it only checked git state"
 outcome-resolves: 36VD0Q
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "removed: timeout probe now runs only where docker exists (busy.sh: 'command -v docker || exit 0' before it); test waitFor forked sleep(1) per poll -> time.Sleep. fixed: reapRig ran the real jaira with background fetch/snapshot, whose detached process stands in the worktree and made busy cases flaky -> JAIRA_NO_FETCH/SNAPSHOT/UPDATE_CHECK as land_test.go sets. left: busy.sh's timeout probe mirrors reap.sh:432 (separate scripts, one caller each; sharing needs a third file); /proc scan forks readlink per process (0.4 s on 83 processes, once per worktree per 10 min); close-tab.sh:141 computes main the same way reap.sh:181 does — separate scripts."
+test-verdict: "pass: go vet, build, go test -race -count=1 ./... RC=0 after clean testcache; shipped-history --check ok; DoD 1-10 verified in the tree (proof lines opened, tests run); 11 (macOS lsof) and 12 (Docker Desktop on WSL) left for the person — machine part: real docker here, stack label idle, oneoff=True with a mount under 'wt one/sub' busy, projectless container busy. Scratch fixture with spaces: idle, lock, sibling 'wt one2' never counted, sleep job busy; failure paths: missing dir exit 0 idle, no arg exit 2, docker failing/hanging (tests) idle. busy.sh writes nothing; reap.lock unchanged, so no two-writer case."
+hunt-verdict: "fail: bughunt done at 2eee992f4, 1 change (close-tab.sh busy check before park drops parked=), 0 pre-existing"
 ---
 
 # reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft
@@ -93,3 +95,9 @@ review-gaps: "removed: timeout probe now runs only where docker exists (busy.sh:
 - **2026-12-14 08:01 · Sascha** — critique: (1) busy.sh ancestor loop duplicates ppid_of — reuse it. (2) docker calls unbounded under reap.lock; bound them with timeout -k like reap.sh does for teardown, a timeout reads as docker not answering. Left alone: main-checkout skip in close-tab.sh (note on reap handing $root for a gone worktree); per-process readlink fork cost is optimize's call.
 - **2026-12-14 08:05 · Sascha** — critique round 2: none — both round-1 findings fixed in 1c24ec638 (ppid_of reused, docker bounded + 'docker hangs' test).
 - **2026-12-14 08:15 · Sascha** — optimize: a detached 'jaira' fetch/snapshot (bgrun, Dir=board root) in a worktree counts as busy for its few seconds — real behaviour, one extra round at most, within the acceptance rule; tests disable it.
+- **2026-12-14 08:19 · Sascha** — waiting: bug hunt (background agent) since 09:19
+- **2026-12-14 08:31 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:142-145 - class: the new busy check runs before the park step (park "$now" at :204), so a worker whose ticket waits in signoff/human and has anything running in its worktree at that moment exits 'kept: busy' and never writes parked=. close-tab.sh closes nothing in that path anyway, so the check protects nothing there, but it drops the park. reap.sh then hands the tab to close-tab.sh --reap only if the record says parked=, so the tab stays open until the ticket is done or merged instead of closing after JAIRA_CACHE_WINDOW. Likely triggers: a short job still running, a jaira-busy lock, or the detached 'jaira fetch' (cmd.Dir = board root, every 10 min) that the worker's own last jaira call starts; the reap rig sets JAIRA_NO_FETCH for this reason. example: ticket in signoff, jaira-busy lock present at close-tab time, lock removed, JAIRA_CACHE_WINDOW=0, reap.sh -> record has no parked=, reap prints only 'waiting AB12CD'; ran: scratch Go test in core/role on newCloseTabRig (output 'kept AB12CD: busy: short job', record without parked=), test deleted afterwards
+- **2026-12-14 08:31 · Sascha** — hunt report: 1 finding, 1 change (not a blocker), as a note on 36VD0Q | read whole: busy.sh, close-tab.sh, busy_test.go; reap.sh read in its usage, lock, per-ticket loop and teardown/remove part (the forge helper functions in between only skimmed); SKILL.md, release note, shipped.sha256 and AGENTS/CLAUDE are docs or data, only scanned | not confirmed: (a) live, that the detached 'jaira fetch' runs with cwd = this worktree when started from it; another session's fetch kept stamping first, and deleting the shared stamp is not mine to do. In a scratch repo whose board sits in the main checkout it ran there, not in the worktree. (b) Docker Desktop on WSL reports some bind mounts here with Source /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/<distro>/<hash> instead of the host path, and busy.sh's under() would miss such a container. A plain directory bind of a scratch dir showed the real path and was detected. The trigger for the alias form (file bind? symlink?) could not be tested because stopping probe containers was denied
+- **2026-12-14 08:31 · Sascha** — bughunt: done at 2eee992f4 - 1 finding (1 change, 0 pre-existing) in 4 modules, first hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md AGENTS.md CLAUDE.md core/release/notes/36VD0Q.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/busy.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-worker/SKILL.md core/role/busy_test.go core/role/reap_test.go core/shipped/shipped.sha256
+- **2026-12-14 08:32 · Sascha** — testing: back to in-progress — bughunt change finding: close-tab.sh asks busy.sh before the park step, so a worker in signoff with anything running never writes parked= and its tab stays until done. Fix: ask busy.sh only where a close follows (after the park/cache-window branch).
+- **2026-12-14 08:37 · Sascha** — in-progress round 2: close-tab.sh asks busy.sh only where a close follows (core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:212, after the park/cache-window branch); a worker in a person's lane parks with a lock in place, reap.sh past the window keeps it busy, closes once the lock is gone — core/role/busy_test.go TestBusyLetsAWorkerParkAndHoldsItsClose (red on the previous close-tab.sh).

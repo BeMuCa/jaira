@@ -243,3 +243,35 @@ func TestBusyDoesNotCountItsOwnAncestors(t *testing.T) {
 		t.Error("busy.sh without <dir>: exit 0, want 2")
 	}
 }
+
+// A worker that finishes in a person's lane parks its tab whatever runs in
+// its worktree: a park closes nothing. The busy rule holds once the cache
+// window is over and reap.sh would close it.
+func TestBusyLetsAWorkerParkAndHoldsItsClose(t *testing.T) {
+	t.Parallel()
+	r, parent := newCloseTabRig(t)
+	r.write(t, r.shown, `{"status":"signoff","question":""}`)
+	lock := filepath.Join(r.git(t, r.wt, "rev-parse", "--absolute-git-dir"), "jaira-busy")
+	r.write(t, lock, "export\n")
+	if out := r.closeTab(t, "p1", "--parent", parent, "AB12CD"); !strings.Contains(out, "kept AB12CD: cache warm until ") {
+		t.Fatalf("close-tab.sh: %q, want the tab parked", out)
+	}
+	if rec := r.workerRecord(t); !strings.Contains(rec, "parked=") {
+		t.Fatalf("no parked= with a lock in place: %q", rec)
+	}
+	r.env = append(r.env, "JAIRA_CACHE_WINDOW=0")
+	if out := r.run(t, r.repo, "reap.sh"); !strings.Contains(out, "kept AB12CD: busy: export") {
+		t.Errorf("reap.sh past the window: %q, want kept busy", out)
+	}
+	if got := r.closedTabs(); got != "" {
+		t.Fatalf("closed %q under a lock", got)
+	}
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	out := r.run(t, r.repo, "reap.sh")
+	time.Sleep(300 * time.Millisecond) // close-tab.sh closes in the background
+	if got := r.closedTabs(); got != "tp1" {
+		t.Errorf("closed %q after the lock went, want tp1:\n%s", got, out)
+	}
+}
