@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-14T00:26:44Z
+updated-at: 2026-12-14T00:27:00Z
 updated-by: Berk
 outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
 outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
@@ -136,3 +136,4 @@ review-verdict-gaps: |-
 - **2026-12-14 00:09 · Berk** — review: done at 36302f5d0
 - **2026-12-14 00:19 · Berk** — Berk 14.12.2026 nach dem Ansehen: 'the graph is too small, i want to see something and be able to read the names'. Zurueck nach in-progress fuer den neuen DoD-Punkt.
 - **2026-12-14 00:26 · Berk** — in-progress round 3 (Berk: too small, names unreadable): the three shrink stages are gone. A box is 2+max(10, name, tier foot) wide, so every name is whole; where the row is wider than the terminal the existing window scroll takes over (Berk's 14 lanes scroll at 120 too, ~6-7 lanes visible; at 80 ~4). Plain boxes get up to 5 content lines: the count line, then handles (held ones first with ◆, '+n more' when cut). graphLines picks the most content lines that fit the height, blocks before rows at equal lines - so at 80x24 the boxes get 3 lines (count + 2 handles) instead of none. pipelineStep.handles added (shown tickets per lane in board order). Not done: fan-out blocks stay 3 lines (one agent each); a name wider than the terminal is still cut by the window (edge only).
+- **2026-12-14 00:27 · Berk** — critique round 3: right shape - one box per lane sized to its full name, the existing graphWindow scroll instead of shrink stages, handle lines under the count; reuses drawBox/graphWindow, no new layout machinery. Only finding: DoD 4 was still proved by the removed TestGraphShrinksThenScrolls - re-proved with TestGraphShowsFullNamesThenScrolls. DoD 4's text ('schrumpft stufenweise') now contradicts DoD 9; left for Berk. No send-back.
