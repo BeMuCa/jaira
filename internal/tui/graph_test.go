@@ -88,6 +88,17 @@ func TestGraphDrawsLanesAsBoxesWithArrowsCentred(t *testing.T) {
 	}
 }
 
+// stubBelow is the first line under the top edge top that carries a rail
+// head: the line just under the boxes, however tall they are.
+func stubBelow(lines []string, top string) string {
+	for _, l := range lines[indexOf(lines, top)+1:] {
+		if strings.Contains(l, "▲") {
+			return l
+		}
+	}
+	return ""
+}
+
 func indexOf(lines []string, s string) int {
 	for i, l := range lines {
 		if l == s {
@@ -129,7 +140,7 @@ func TestGraphDrawsEveryLoopAsARail(t *testing.T) {
 		t.Errorf("%d rail heads, want 2:\n%s", n, out)
 	}
 	top := lineWith(lines, "╭Brainstorm")
-	stub := lines[indexOf(lines, top)+3]
+	stub := stubBelow(lines, top)
 	for _, id := range []string{"Implementing", "Todo"} {
 		x := strings.Index(top, id)
 		if x < 0 {
@@ -214,27 +225,21 @@ func TestGraphFansOutALaneWithSeveralAgents(t *testing.T) {
 	}
 }
 
-// DoD 4: a narrower window draws smaller boxes, stage by stage, and below the
-// last stage scrolls around the focused lane with the lanes beyond each edge
-// counted. 80x24 keeps the focused lane, the rail and the keys on screen.
-func TestGraphShrinksThenScrolls(t *testing.T) {
+// DoD 4 and 9: every lane's box carries its full name at any width; where
+// the row is wider than the window it scrolls around the focused lane with
+// the lanes beyond each edge counted, rather than shrinking names. 80x24
+// keeps the focused lane, the rail and the keys on screen.
+func TestGraphShowsFullNamesThenScrolls(t *testing.T) {
 	for _, c := range []struct {
 		w      int
-		box    string // a top edge only this stage draws
 		scroll bool
-	}{
-		{200, "╭Brainstorm──╮", false},
-		{130, "╭Brainst…╮", false},
-		{110, "╭Brain…╮", false},
-		{80, "╭Brain…╮", true},
-		{50, "", true},
-	} {
+	}{{250, false}, {200, false}, {120, true}, {80, true}, {50, true}} {
 		m := pipelineModel(t, c.w, 30)
 		m.laneIdx = 0
 		lines := graphLinesOf(m)
 		out := strings.Join(lines, "\n")
-		if c.box != "" && !strings.Contains(out, c.box) {
-			t.Errorf("width %d: no %q box:\n%s", c.w, c.box, out)
+		if strings.Contains(out, "…╮") || strings.Contains(out, "…┐") || strings.Contains(out, "…┓") {
+			t.Errorf("width %d: a lane name is cut:\n%s", c.w, out)
 		}
 		if got := strings.Contains(out, "▶ "); got != c.scroll {
 			t.Errorf("width %d: scrolling %v, want %v:\n%s", c.w, got, c.scroll, out)
@@ -245,15 +250,23 @@ func TestGraphShrinksThenScrolls(t *testing.T) {
 			}
 		}
 	}
+	// Scrolling brings every lane into view under its full name.
+	m := pipelineModel(t, 80, 30)
+	for i, l := range m.lanes.Lanes {
+		m.laneIdx = i
+		if out := strings.Join(graphLinesOf(m), "\n"); !strings.Contains(out, "┏"+l.Name) {
+			t.Errorf("focused on %s, its full name is not on screen:\n%s", l.Name, out)
+		}
+	}
 
 	// The window follows the focused lane to the right end.
-	m := pipelineModel(t, 80, 24)
+	m = pipelineModel(t, 80, 24)
 	pipelineLane(t, m, "review").RejectsTo = []string{"in-progress"}
 	pipelineLane(t, m, "review").MaxRounds = 3
 	m.laneIdx = len(m.lanes.Lanes) - 1
 	lines := graphLinesOf(m)
 	out := strings.Join(lines, "\n")
-	if !strings.Contains(out, "┏Blo") {
+	if !strings.Contains(out, "┏Blocked") {
 		t.Errorf("the focused last lane is off screen:\n%s", out)
 	}
 	if !strings.Contains(out, "◀") || !strings.Contains(out, "◀ Backlog") {
@@ -411,6 +424,27 @@ func TestGraphNeverOverflowsTheTerminal(t *testing.T) {
 	}
 }
 
+// DoD 9: a plain box is tall enough to list its tickets by handle, the ones
+// a worker holds first and marked ◆, and counts the rest when they do not fit.
+func TestGraphBoxesListTheirTickets(t *testing.T) {
+	m := pipelineModel(t, 250, 40)
+	m.laneIdx = 0
+	for _, tk := range m.tickets {
+		tk.Status = "in-progress"
+	}
+	liveWorker(m, m.tickets[1], "jAIra-one")
+	out := strings.Join(graphLinesOf(m), "\n")
+	if !strings.Contains(out, "◆ "+ticket.Handle(m.tickets[1].ID)) {
+		t.Errorf("the held ticket is not listed with ◆:\n%s", out)
+	}
+	if !strings.Contains(out, "● "+ticket.Handle(m.tickets[0].ID)) {
+		t.Errorf("the first ticket is not listed by handle:\n%s", out)
+	}
+	if len(m.tickets) > graphRows-1 && !strings.Contains(out, " more") {
+		t.Errorf("%d tickets in %d lines, but nothing says more:\n%s", len(m.tickets), graphRows-1, out)
+	}
+}
+
 // A count never loses digits to a narrow box: the dot goes first, then the
 // agents, never the number.
 func TestGraphBoxCountIsNeverCut(t *testing.T) {
@@ -480,7 +514,7 @@ func TestGraphRailsOfALaneThatSendsAndReceives(t *testing.T) {
 	pipelineLane(t, m, "review").RejectsTo = []string{"in-progress"}
 	lines := graphLinesOf(m)
 	top := lineWith(lines, "╭Brainstorm")
-	stub := []rune(lines[indexOf(lines, top)+3])
+	stub := []rune(stubBelow(lines, top))
 	if n := strings.Count(string(stub), "▲"); n != 2 {
 		t.Fatalf("%d heads, want 2: %q", n, string(stub))
 	}

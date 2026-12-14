@@ -15,20 +15,17 @@ import (
 // by cell rather than joining lipgloss blocks is what lets the loop rails run
 // under the row and an agent fan-out branch off it.
 
-// graphStage is one width the graph shrinks to. The first stage whose row
-// fits the terminal is drawn; when not even the last one fits, the last one
-// scrolls sideways around the focused lane.
-type graphStage struct {
-	box   int // width of a lane an agent or a person works
-	small int // width of a lane with no step
-	gap   int // the arrow between two lanes
-}
+// A lane's box is as wide as its full name, never narrower than boxInner
+// cells inside: room for one "◆ HANDLE" line with a space either side. Where the row is wider than the
+// terminal the graph scrolls around the focused lane; it never cuts a name.
+const (
+	boxInner = 10
+	graphGap = 3 // the arrow between two lanes
+)
 
-var graphStages = []graphStage{
-	{box: 14, small: 10, gap: 3},
-	{box: 10, small: 9, gap: 2},
-	{box: 8, small: 6, gap: 1},
-}
+// graphRows is the most content lines a plain box gets: its count, then the
+// tickets in it by handle. A short terminal gets fewer, down to the count.
+const graphRows = 5
 
 // rowsFrom is the agent count from which a fan-out is drawn as rows in one
 // box: three blocks of three lines each are the most a 24-line terminal has
@@ -87,7 +84,6 @@ type graphRail struct {
 }
 
 type graphLayout struct {
-	st          graphStage
 	nodes       []graphNode
 	rails       []graphRail
 	width       int
@@ -195,16 +191,14 @@ func railLabel(steps []pipelineStep, from []int, to string) string {
 	return label
 }
 
-// layoutGraph places every lane for one stage. blocks false draws every
-// fan-out as rows, the shape for a terminal too short for blocks.
-func layoutGraph(steps []pipelineStep, st graphStage, blocks bool) graphLayout {
-	lay := graphLayout{st: st, rails: graphRails(steps)}
+// layoutGraph places every lane with rows content lines in a plain box.
+// blocks false draws every fan-out as rows, the shape for a terminal too
+// short for blocks.
+func layoutGraph(steps []pipelineStep, rows int, blocks bool) graphLayout {
+	lay := graphLayout{rails: graphRails(steps)}
 	x := 0
 	for i, s := range steps {
-		n := graphNode{w: st.small}
-		if s.who != "" {
-			n.w = st.box
-		}
+		n := graphNode{w: 2 + max(boxInner, max(len([]rune(s.name)), len([]rune(tierFoot(s)))))}
 		if s.agentic && s.planned >= 2 {
 			n.fan = max(s.planned, len(s.held))
 			n.rows = !blocks || n.fan >= rowsFrom
@@ -222,7 +216,7 @@ func layoutGraph(steps []pipelineStep, st graphStage, blocks bool) graphLayout {
 			n.top = -1 - (lines-1)/2
 			n.bottom = n.top + lines + 1
 		default:
-			n.top, n.bottom = -1, 1
+			n.top, n.bottom = -1, rows
 		}
 		if i > 0 {
 			// A branching arrow needs a column for its trunk on each side
@@ -234,7 +228,7 @@ func layoutGraph(steps []pipelineStep, st graphStage, blocks bool) graphLayout {
 			if n.blocks() {
 				need++
 			}
-			x += max(st.gap, need)
+			x += max(graphGap, need)
 		}
 		n.x = x
 		x += n.w
@@ -316,8 +310,9 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 				cv.centre(n.x+1, y+j, n.w-2, agentRow(s, j), pickStyle(j < len(s.held), agentic, meta))
 			}
 		default:
-			drawBox(cv, n.x, off-1, n.w, 3, g, bst, name, sty, foot, meta)
+			drawBox(cv, n.x, off-1, n.w, n.bottom+2, g, bst, name, sty, foot, meta)
 			boxContent(cv, n, off, s, sty, meta, agentic)
+			handleRows(cv, n, off, s, sty, meta, agentic)
 		}
 
 		if i == 0 {
@@ -472,6 +467,35 @@ func boxContent(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta
 	}
 }
 
+// handleRows lists a plain box's tickets by handle under its count, the
+// ones a worker holds first and marked ◆; what does not fit is counted.
+func handleRows(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta, agentic int) {
+	room := n.bottom - 1
+	if room <= 0 {
+		return
+	}
+	type row struct {
+		text string
+		st   int
+	}
+	var rows []row
+	for _, h := range slices.Compact(slices.Clone(s.held)) {
+		rows = append(rows, row{"◆ " + h, agentic})
+	}
+	for _, h := range s.handles {
+		if !slices.Contains(s.held, h) {
+			rows = append(rows, row{"● " + h, sty})
+		}
+	}
+	if len(rows) > room {
+		more := len(rows) - room + 1
+		rows = append(rows[:room-1], row{fmt.Sprintf("+%d more", more), meta})
+	}
+	for j, r := range rows {
+		cv.text(n.x+2, off+1+j, cut(r.text, n.w-4), r.st)
+	}
+}
+
 // agentRow is what the j-th agent of a fan-out shows: the ticket its worker
 // holds, or that it is free. centre cuts the handle rather than ellipsing
 // it: its first letters are what a person matches against the board.
@@ -614,21 +638,23 @@ func graphWindow(lay graphLayout, focus, w int) (lo, hi int) {
 	}
 }
 
-// graphLines draws the graph for a space of m.width by room lines: the widest
-// stage that fits, blocks for a fan-out where the height allows them, and a
-// window around the focused lane when not even the narrowest stage fits. The
-// second result names the lanes outside that window, empty when nothing is.
+// graphLines draws the graph for a space of m.width by room lines: the
+// tallest boxes that fit, blocks for a fan-out where the height allows them,
+// and a window around the focused lane when the row is wider than the
+// terminal. The second result names the lanes outside that window, empty
+// when nothing is.
 func (m *Model) graphLines(steps []pipelineStep, room int) ([]string, string) {
 	focus := m.laneIdx
 	var lay graphLayout
-	for i, st := range graphStages {
-		lay = layoutGraph(steps, st, true)
-		if lay.width <= m.width || i == len(graphStages)-1 {
-			break
+	// The most content lines that fit, blocks before rows where both do.
+fit:
+	for rows := graphRows; rows >= 1; rows-- {
+		for _, blocks := range []bool{true, false} {
+			lay = layoutGraph(steps, rows, blocks)
+			if lay.height() <= room {
+				break fit
+			}
 		}
-	}
-	if lay.height() > room {
-		lay = layoutGraph(steps, lay.st, false)
 	}
 	cv, off := m.graphCanvas(steps, lay, focus)
 
@@ -645,7 +671,7 @@ func (m *Model) graphLines(steps []pipelineStep, room int) ([]string, string) {
 		return out, outside
 	}
 
-	// Too wide even at the last stage: a window that follows the focused
+	// Too wide for the terminal: a window that follows the focused
 	// lane, with the count of lanes beyond each edge on the row's line.
 	const margin = 3
 	view := max(1, m.width-2*margin)

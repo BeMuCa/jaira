@@ -36,6 +36,7 @@ type pipelineStep struct {
 	agentic bool     // the lane has an agent step, so its tier and agent count can be set
 	planned int      // agents: how many agents the lane file asks for at once
 	held    []string // the handle each live worker in this lane holds, sorted
+	handles []string // the handle of every ticket shown in the lane, in board order
 }
 
 // unheld is how many of the lane's tickets no worker holds: the ones waiting
@@ -128,6 +129,9 @@ func (m *Model) pipelineSteps() []pipelineStep {
 		hs := held[l.ID]
 		slices.Sort(hs)
 		st := pipelineStep{id: l.ID, name: l.Name, tickets: len(ts), agents: agentOn[l.ID], who: laneWho(l), loopTo: l.RejectsTo, loopMax: l.MaxRounds, agentic: l.Agentic, planned: l.Agents, held: hs}
+		for _, t := range ts {
+			st.handles = append(st.handles, ticket.Handle(t.ID))
+		}
 		st.waiting = l.RequiresHumanExit && len(ts) > 0
 		st.asking = l.RequiresQuestion && len(ts) > 0
 		for _, t := range ts {
