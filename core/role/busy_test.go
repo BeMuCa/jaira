@@ -7,6 +7,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // start runs a command in dir until the test ends, with everything it starts.
@@ -44,17 +45,15 @@ func fakeClaude(t *testing.T) string {
 	return p
 }
 
-// waitFor polls until a process whose comm is name has its cwd in dir: a
-// child the started one forks may not be there yet when Start returns.
+// waitFor polls until busy.sh sees something in dir: a child the started
+// process forks may not be there yet when Start returns.
 func waitFor(t *testing.T, r *reapRig, dir string) {
 	t.Helper()
 	for range 200 {
-		out := r.busy(t, r.repo, dir)
-		if out != "" {
+		if r.busy(t, r.repo, dir) != "" {
 			return
 		}
-		cmd := exec.Command("sleep", "0.05")
-		_ = cmd.Run()
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 
@@ -83,7 +82,7 @@ func needProc(t *testing.T) {
 func TestBusyIsOneRuleForCloseTabAndReap(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		proc  bool                                       // needs /proc
+		proc  bool                                         // needs /proc
 		setup func(t *testing.T, r *reapRig) (want string) // "" for idle
 	}{
 		"idle": {false, func(t *testing.T, r *reapRig) string { return "" }},

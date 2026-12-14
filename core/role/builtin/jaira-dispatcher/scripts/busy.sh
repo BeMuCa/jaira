@@ -107,12 +107,12 @@ fi
 # (Docker Desktop starting) would stall every later round. A timeout reads as
 # a docker that does not answer. timeout(1) only where it takes -k (coreutils,
 # gtimeout on macOS); Windows' timeout.exe does not.
+command -v docker >/dev/null 2>&1 || exit 0
 dk=(docker)
 while IFS= read -r c; do
   if "$c" -k 1 10 true </dev/null >/dev/null 2>&1; then dk=("$c" -k 5 20 docker); break; fi
 done < <(type -ap timeout gtimeout 2>/dev/null)
-if command -v docker >/dev/null 2>&1 \
-  && ids="$("${dk[@]}" ps -q 2>/dev/null)" && [ -n "$ids" ]; then
+if ids="$("${dk[@]}" ps -q 2>/dev/null)" && [ -n "$ids" ]; then
   # One line per container: name, compose project, one-off, then every mount
   # source, split by the unit separator. Not a tab: read folds runs of a
   # whitespace separator into one, and an empty project would vanish.

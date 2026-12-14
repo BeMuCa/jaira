@@ -145,7 +145,10 @@ exec "` + filepath.Join(strings.SplitN(path, string(os.PathListSeparator), 2)[0]
 			t.Fatal(err)
 		}
 	}
-	r.env = append(os.Environ(), "HERDR_ENV=1", "HERDR_BIN_PATH="+filepath.Join(bin, "herdr"),
+	// No detached jaira fetch or snapshot: it runs with the worktree as its
+	// directory, and busy.sh would rightly count it.
+	r.env = append(os.Environ(), "JAIRA_NO_FETCH=1", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1",
+		"HERDR_ENV=1", "HERDR_BIN_PATH="+filepath.Join(bin, "herdr"),
 		"HERDR_WORKSPACE_ID=", "HERDR_PANE_ID=", "JAIRA_BRANCH_PREFIX=", "TMPDIR="+tmp,
 		"PATH="+bin+string(os.PathListSeparator)+path)
 
