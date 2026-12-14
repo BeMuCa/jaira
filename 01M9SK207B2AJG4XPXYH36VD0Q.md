@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:44:49Z
+updated-at: 2026-12-14T08:44:54Z
 updated-by: Sascha
 claimed-by: NX2CFP-43283
 claimed-at: 2026-12-14T08:41:45Z
@@ -127,3 +127,4 @@ review-check: |-
 - **2026-12-14 08:40 · Sascha** — hunt report: 0 findings, nothing written beyond this report | read as a diff since 2eee992f4: close-tab.sh (busy.sh check moved after the park branch; checked the terminal close, the reap past the window, the main-checkout skip and busy.sh failure through the ERR trap), busy_test.go, in-progress.md, AGENTS.md, CLAUDE.md, shipped.sha256; no new files | not checked: a live Herdr/hc close, there is no Herdr here; ran go test ./role -run 'TestBusy|TestReap|TestClose' -count=3 (ok)
 - **2026-12-14 08:40 · Sascha** — bughunt: done at 0ecc14327 - 0 findings (0 change, 0 pre-existing) in 4 modules, follow-up hunt since 2eee992f4; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md AGENTS.md CLAUDE.md core/release/notes/36VD0Q.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/busy.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-worker/SKILL.md core/role/busy_test.go core/role/reap_test.go core/shipped/shipped.sha256
 - **2026-12-14 08:41 · Sascha** — waiting: review lane (fresh agent via run-lane.sh in a Herdr tab) since 09:41
+- **2026-12-14 08:44 · Sascha** — review: done at 0ecc14327
