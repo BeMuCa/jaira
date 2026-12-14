@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:59:40Z
+updated-at: 2026-12-14T07:59:45Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -57,7 +57,7 @@ claimed-at: 2026-12-14T07:47:16Z
 - [x] failing tests in core/role/busy_test.go and reap_test.go: lock, Bash-tool grandchild, claude direct child excluded, sibling path, docker stub
 - [x] reap.sh: busy.sh per worktree before any tab closes -> 'kept <t>: busy: ...'; close-tab.sh: same check (also --reap for parked tabs), own ancestors excluded
 - [x] header comments of reap.sh, close-tab.sh; worker SKILL.md: how to lock a worktree for a long job
-- [ ] shipped.sha256 lines, core/release/notes/36VD0Q.md, go vet + go test ./... + CI gates
+- [x] shipped.sha256 lines, core/release/notes/36VD0Q.md, go vet + go test ./... + CI gates
 
 ## Progress
 - **2026-12-14 07:47 · Sascha** — Sascha took this ticket over from as
