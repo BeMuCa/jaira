@@ -248,8 +248,6 @@ func sectionItems(t *ticket.Ticket, sec ticket.Section) []ticket.DoDItem {
 		return t.PlanItems
 	case ticket.SectionAfterDone:
 		return t.AfterDoneItems
-	case ticket.SectionOptions:
-		return t.Options
 	}
 	return t.DoDItems
 }

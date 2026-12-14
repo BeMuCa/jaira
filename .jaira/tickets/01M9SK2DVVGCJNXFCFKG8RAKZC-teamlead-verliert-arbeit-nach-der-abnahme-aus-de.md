@@ -1,7 +1,7 @@
 ---
 id: 01M9SK2DVVGCJNXFCFKG8RAKZC
 title: "Teamlead verliert Arbeit nach der Abnahme aus den Augen: keine Pflichten nach done, kein Wecker"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,20 +19,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:35Z
-updated-at: 2026-12-14T08:05:11Z
+updated-at: 2026-12-14T08:06:01Z
 updated-by: Sascha
 claimed-by: NX2CFP-93382
 claimed-at: 2026-12-14T07:47:24Z
 outcome-what: "Neue Body-Checkliste '## After done' (jaira dod --after-done), die jaira logbook auf jedem Weg (logbook <id>, --all, logbook-on-entry, Lane-Cap) blockiert, solange ein Schritt offen ist; after_done_items in show/list JSON und TUI; Cockpit-Overview zeigt 'Owed after done'; Teamlead-Skill: Wecker mit Frist + Ergebnis selbst prüfen."
 outcome-why: "Nach-Abnahme-Zusagen standen nur im Chat; ein Teamlead hat ein Upload über Nacht versprochen, es nicht getan, und niemand hat nachgesehen."
 outcome-resolves: "Was nach done noch zu tun ist, steht am Ticket, hält das Logbook auf und ist im Cockpit sichtbar; der Teamlead setzt Wecker und prüft selbst."
-review-summary: |-
-  core/ticket/store.go, core/ticket/trim.go:FileLane, internal/cli/logbook.go:logbookOut build the same AfterDoneOpenError by hand three times from AfterDoneOpen(); give Ticket one method returning the error or nil (t.AfterDoneRefusal()) and call it in all three
-  core/mod/builtin/jaira-cockpit/hooks/overview.ts: filter(i => openOf([i]) > 0) wraps one item in an array to reuse a counter; board.ts already has isOpen for exactly this — export it and filter with it
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "removed the SectionOptions case from sectionItems (internal/cli/checklist.go): no caller asks for options there; left AfterDoneRefusal's loop beside PlanComplete's (core/ticket/schema.go) — same shape, but different lists and return types, folding them buys nothing; no duplicate after-done concept elsewhere (grep after.done, owed, logbook refusals)"
 ---
 
 # Teamlead verliert Arbeit nach der Abnahme aus den Augen: keine Pflichten nach done, kein Wecker
@@ -70,3 +69,4 @@ back-count: 1
 - **2026-12-14 08:00 · Sascha** — Nicht von mir: .jaira/lanes/in-progress.md, AGENTS.md, CLAUDE.md sind im Worktree durch ein jaira-Update geändert (Agent-Block 0.6.12) – bewusst NICHT mitcommittet. Vier Kategorien: Nebenläufigkeit – Prüfung in Store.Logbook liest den unter Lock geladenen Stand, keine neue Sperre; Fehlerpfade – FileLane prüft VOR dem Commit-Stempel, logbook <id> ebenso, TrimLane überspringt statt abzubrechen; Eingaben – Überschriften-Kollision geprüft (keine Alias enthält 'steps'/'plan'/'done when'), Test über 4 Schreibweisen; Rechte – nichts Neues von außen.
 - **2026-12-14 08:00 · Sascha** — critique: (1) AfterDoneOpenError wird an drei Stellen von Hand gebaut – eine Methode am Ticket, die den Fehler oder nil liefert, in Store.Logbook, FileLane und logbookOut. (2) overview.ts: openOf([i]) > 0 → isOpen aus board.ts exportieren und direkt nutzen. Sonst: Form (eigene Checkliste wie Plan), Ort (Sperre in Store.Logbook) und Cockpit-Gruppe passen zum Bestand, nichts Spekulatives.
 - **2026-12-14 08:05 · Sascha** — Rebase auf upstream/master (70 Commits, Bitte des Teamleads) ohne Konflikte; shipped.sha256 = upstream + 5 angehängte Zeilen (nicht per --write neu erzeugt, das hätte fremde Einträge umsortiert/entfernt). go test ./... grün, claude plugin test 604 pass. Critique-Fixes: AfterDoneRefusal() statt dreimal von Hand gebaut; isOpen exportiert.
+- **2026-12-14 08:05 · Sascha** — critique (Runde 2): beide Befunde behoben (AfterDoneRefusal an allen drei Stellen, isOpen in overview.ts, Commit 7963197ef). Nichts weiter.
