@@ -26,7 +26,7 @@ commits:
   - e52edb619f88ea39588aae5734e308dc65818f9d
   - ed438ace6b88f9f8d37857de02f692a1ba87629a
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T10:16:29Z
+updated-at: 2026-12-14T10:16:43Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -161,3 +161,4 @@ angenommen:
 - note: limit: with a hanging docker daemon every worktree in one reap round waits up to ~45s (ps + inspect each bounded at 20s+5s), under reap.lock; nothing is cached between worktrees
 - note: limit: any non-shell process in the worktree - a person's editor, a dev server - keeps the worktree until it ends; that is the acceptance rule (one round too long beats removing under a job)
 - note: limit: a job started between busy.sh answering idle and git worktree remove is still lost (seconds, under reap.lock; stated in the in-progress note)
+- **2026-12-14 10:16 · Sascha** — cockpit: accepted by the person, signoff -> done
