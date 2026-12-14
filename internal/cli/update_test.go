@@ -67,7 +67,7 @@ func captureStdio(t *testing.T, fn func()) (stdout, stderr string) {
 func TestNudgeIfStaleNeverFiresOnDevBuild(t *testing.T) {
 	setCurrent(t, "dev")
 	_, s := updateTestStore(t)
-	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s) })
+	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s, false) })
 	if stdout != "" || stderr != "" {
 		t.Fatalf("dev build nudged: stdout=%q stderr=%q", stdout, stderr)
 	}
@@ -79,7 +79,7 @@ func TestNudgeIfStaleSilentOnMatchingStamp(t *testing.T) {
 	if err := release.Stamp(s.StateDir()); err != nil {
 		t.Fatal(err)
 	}
-	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s) })
+	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s, false) })
 	if stdout != "" || stderr != "" {
 		t.Fatalf("matching stamp nudged: stdout=%q stderr=%q", stdout, stderr)
 	}
@@ -89,7 +89,7 @@ func TestNudgeIfStaleOnDifferingStampPrintsOneStderrLineOnly(t *testing.T) {
 	setCurrent(t, "1.0.0")
 	_, s := updateTestStore(t) // never stamped: an absent stamp counts as differing
 
-	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s) })
+	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s, false) })
 	if stdout != "" {
 		t.Fatalf("nudge wrote to stdout: %q", stdout)
 	}
@@ -125,7 +125,7 @@ func TestNudgeIfStaleSkipsSilentlyWhenStateDirUnreadable(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Chmod(dir, 0o755) })
 
-	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s) })
+	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s, false) })
 	if stdout != "" || stderr != "" {
 		t.Fatalf("unreadable state dir nudged: stdout=%q stderr=%q", stdout, stderr)
 	}
@@ -155,7 +155,7 @@ func TestUpdateStampsSoASecondNudgeCheckIsSilent(t *testing.T) {
 		t.Fatalf("Stamped after update = %q, want %q", got, "1.0.0")
 	}
 
-	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s) })
+	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s, false) })
 	if stdout != "" || stderr != "" {
 		t.Fatalf("nudge fired after update: stdout=%q stderr=%q", stdout, stderr)
 	}
@@ -217,19 +217,37 @@ func TestNudgeIfStaleShowsOncePerBoardAndVersion(t *testing.T) {
 	setCurrent(t, "1.0.0")
 	_, s := updateTestStore(t)
 
-	_, first := captureStdio(t, func() { nudgeIfStale(s) })
+	_, first := captureStdio(t, func() { nudgeIfStale(s, false) })
 	if !strings.Contains(first, "jaira update") {
 		t.Fatalf("first call stderr = %q, want the hint", first)
 	}
-	stdout, second := captureStdio(t, func() { nudgeIfStale(s) })
+	stdout, second := captureStdio(t, func() { nudgeIfStale(s, false) })
 	if stdout != "" || second != "" {
 		t.Fatalf("second call nudged: stdout=%q stderr=%q", stdout, second)
 	}
 
 	setCurrent(t, "1.1.0")
-	_, third := captureStdio(t, func() { nudgeIfStale(s) })
+	_, third := captureStdio(t, func() { nudgeIfStale(s, false) })
 	if !strings.Contains(third, "jaira update") {
 		t.Fatalf("new binary version stderr = %q, want the hint again", third)
+	}
+}
+
+func TestNudgeIfStaleJSONCallNeitherPrintsNorConsumesHint(t *testing.T) {
+	setCurrent(t, "1.0.0")
+	_, s := updateTestStore(t)
+
+	stdout, quiet := captureStdio(t, func() { nudgeIfStale(s, true) })
+	if stdout != "" || quiet != "" {
+		t.Fatalf("--json call nudged: stdout=%q stderr=%q", stdout, quiet)
+	}
+	_, next := captureStdio(t, func() { nudgeIfStale(s, false) })
+	if !strings.Contains(next, "jaira update") {
+		t.Fatalf("plain call after --json stderr = %q, want the hint", next)
+	}
+	_, again := captureStdio(t, func() { nudgeIfStale(s, false) })
+	if again != "" {
+		t.Fatalf("hint repeated after being shown: %q", again)
 	}
 }
 
@@ -240,7 +258,7 @@ func TestUpdateAfterShownHintStillReportsPreviousAndStamps(t *testing.T) {
 		t.Fatal(err)
 	}
 	setCurrent(t, "1.1.0")
-	captureStdio(t, func() { nudgeIfStale(s) })
+	captureStdio(t, func() { nudgeIfStale(s, false) })
 	if release.Nudged(s.StateDir()) != "1.1.0" {
 		t.Fatalf("hint not remembered: %q", release.Nudged(s.StateDir()))
 	}

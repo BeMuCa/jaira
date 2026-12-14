@@ -238,7 +238,8 @@ if [ "$lane" = explain ] || [ "$lane" = discuss ]; then
     | jaira json get chat_model 2>/dev/null)" || chat_model=""
   # It lands in a command line: only a model name passes.
   [[ "$chat_model" =~ ^[][A-Za-z0-9._-]*$ ]] || chat_model=""
-  brief="$(jaira -C "$wt" show "$ticket" --brief 2>/dev/null)" || brief=""
+  # --json keeps this silent call from using up the one-time stale-board hint.
+  brief="$(jaira -C "$wt" show "$ticket" --brief --json 2>/dev/null)" || brief=""
 fi
 # Their request, brief included, runs to thousands of characters, and typed
 # into the tab it lost its middle on the way herdr.exe -> wsl.exe -> claude

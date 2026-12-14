@@ -29,8 +29,9 @@ var updateInProgress bool
 // never nudges: nagging a developer about their own build on every invocation
 // would be pure noise. This writes to os.Stderr directly rather than through
 // cmd's streams, matching bindDriverIfShared, because it must reach the
-// terminal regardless of --json — stdout is reserved for the payload an agent
-// parses.
+// terminal and keep stdout free for the payload an agent parses. A --json
+// call (quiet) is a program, not a person: it neither prints the hint nor
+// marks it shown, so the next plain call still shows it.
 //
 // Whether a newer *release* is published is a separate question this
 // function deliberately does not answer: that lives in the TUI's persistent
@@ -38,8 +39,8 @@ var updateInProgress bool
 // agents and scripts drive — stay silent about it. See core/selfupdate/
 // cache.go for the cache both surfaces would read if a CLI-side nudge were
 // ever wanted again.
-func nudgeIfStale(s *ticket.Store) {
-	if release.Current == "dev" || updateInProgress {
+func nudgeIfStale(s *ticket.Store, quiet bool) {
+	if release.Current == "dev" || updateInProgress || quiet {
 		return
 	}
 	dir := s.StateDir()

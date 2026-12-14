@@ -693,7 +693,7 @@ esac
 case "$*" in
   "json "*) exec "` + filepath.Join(real, "jaira") + `" "$@" ;;
   "-C "*" roles list --json") printf '{"chat_model": "%s"}\n' "$(cat "` + model + `")" ;;
-  *" show AB12CD --brief") cat <<'JSON'
+  *" show AB12CD --brief --json") cat <<'JSON'
 ` + brief + `
 JSON
   ;;

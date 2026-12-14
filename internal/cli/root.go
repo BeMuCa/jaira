@@ -264,7 +264,7 @@ func openStore() (*ticket.Store, error) {
 	// so a ticket reaches whoever it was assigned to without a shared branch.
 	attachRefs(s)
 	bindDriverIfShared(s)
-	nudgeIfStale(s)
+	nudgeIfStale(s, g.jsonOut)
 	return s, nil
 }
 
