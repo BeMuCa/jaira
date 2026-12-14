@@ -653,10 +653,13 @@ func (m *Model) graphLines(steps []pipelineStep, room int) ([]string, string) {
 	x0 := lay.nodes[lo].x
 	vw := min(view, lay.nodes[hi].x+lay.nodes[hi].w-x0)
 	pad := strings.Repeat(" ", (view-vw)/2)
+	railTop := lay.bottom + 2 + off
 	for y := range cv.h {
 		left, right := strings.Repeat(" ", margin), ""
-		if y != off {
+		if y >= railTop {
 			// A rail that runs on past an edge says so with an arrow there.
+			// Only the rail lines are asked: a fan-out's trunk above them
+			// has corners of the same shapes.
 			if x0 > 0 && railCell(cv, x0-1, y) {
 				left = styBar.Render("  ◀")
 			}

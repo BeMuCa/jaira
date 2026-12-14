@@ -434,6 +434,22 @@ func TestGraphBoxCountIsNeverCut(t *testing.T) {
 	}
 }
 
+// A fan-out's trunk past the window's edge is no rail: no edge arrow for it.
+func TestGraphEdgeArrowOnlyForRails(t *testing.T) {
+	m := pipelineModel(t, 80, 40)
+	for _, l := range m.lanes.Lanes {
+		l.Agents, l.RejectsTo = 2, nil
+	}
+	for focus := range 2 {
+		m.laneIdx = focus
+		for _, l := range graphLinesOf(m) {
+			if strings.HasSuffix(l, " ▶") || strings.HasPrefix(l, "  ◀") {
+				t.Errorf("focus %d: an edge arrow without a rail: %q", focus, l)
+			}
+		}
+	}
+}
+
 // A terminal too short for everything under the graph says how much it cut.
 func TestGraphSaysWhatAShortWindowCuts(t *testing.T) {
 	m := pipelineModel(t, 120, 16)
