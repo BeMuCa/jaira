@@ -1,7 +1,7 @@
 ---
 id: 01M67K7GEZF694985EHTENCFVZ
 title: "Neue Lane-Arten: eine Lane, die nur einen Skill startet, und Automations-Lanes (Artefakte, E-Mail, API-Aufrufe, Telegram senden/empfangen, Video-Upload)"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -15,9 +15,15 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 0337461546a9a2edf7e10dea318c22c39e1dde1c
+  - 5a661c619d97bfc7e0ffd7e07de16fdcd41d1671
+  - 5b1bf71568c288f6ef4c85fedeb41c9fd6e5a2d1
+  - ce8fafc4d57a7488266f9f7da792ba963fc9419f
+  - 058099abdcd6cd113f760bc505cde360bc17e4b5
+  - 2a2791bfadcec1c44373b4e61bc5aed20300c8a4
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-12-14T00:00:54Z
+updated-at: 2026-12-14T00:06:40Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
