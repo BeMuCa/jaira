@@ -20,14 +20,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:19:07Z
+updated-at: 2026-12-14T09:22:48Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
 outcome-what: "busy.sh: lock <git dir>/jaira-busy, process cwd scan (claude by name or versioned binary, shells and claude's direct children excluded), one-off/projectless containers incl. Docker Desktop's WSL bind alias; asked by reap.sh before tabs close and by close-tab.sh right before a close"
 outcome-why: "reap.sh removed a worktree a render was still running in; signoff give-back added the versioned-claude and Docker-Desktop-alias edges"
 outcome-resolves: "a running job, a lock or a mounted one-off container keeps its worktree and tabs ('kept <t>: busy: <reason>')"
-review-summary: "none"
+review-summary: "Full review (the delta since 0ecc14327 parses mountinfo). New script busy.sh <dir> answers 'busy: <reason>' or nothing, checking in order: (1) a lock file jaira-busy in the worktree's git dir, first line = reason; (2) any process whose cwd is in the worktree (/proc, lsof on macOS), skipping claude (by name or by an exe under claude/versions), shells, claude's direct children (MCP/LSP) and busy.sh's own ancestors - so a Bash-tool job (claude's grandchild) counts; (3) running one-off or project-less containers with a bind mount under the worktree, with docker bounded by timeout -k 5 20 and Docker Desktop's /run/desktop/.../docker-desktop-bind-mounts alias mapped back to the real path through /proc/self/mountinfo. reap.sh asks it for every worktree before closing tabs or removing anything and prints 'kept <t>: busy: ...'; close-tab.sh asks it only right before an actual close (after the park step, not for the main checkout), so a parked worker still writes parked=. Path boundary is exact (dir or dir/...), a sibling jaira-ab12cd2 never matches. Worker skill documents the lock; release note written. Unreadable /proc entries, docker down or hanging all read as 'not busy for that reason', never as a reap failure."
 round: 4
 back-from: signoff
 back-by: person
