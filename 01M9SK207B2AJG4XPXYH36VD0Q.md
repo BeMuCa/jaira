@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:45:15Z
+updated-at: 2026-12-14T08:45:19Z
 updated-by: Sascha
 claimed-by: NX2CFP-43283
 claimed-at: 2026-12-14T08:41:45Z
@@ -56,6 +56,7 @@ review-check: |-
   5. DoD 11 (macOS): in a worktree run sleep 600 in the background, then reap.sh -> line 'kept <ticket>: busy: process ... (sleep)'
   6. DoD 12 (WSL + Docker Desktop): docker compose run with a bind mount of the worktree, then busy.sh <worktree> -> busy: container ... has <path> mounted; if it prints nothing, docker inspect shows a /run/desktop/... source (the edge in review-gaps)
   7. cd core && go test ./role -run 'TestBusy|TestReap' -count=1 -> ok
+question: "review accepted; signoff gate refuses over uncommitted jaira-update files (AGENTS.md, CLAUDE.md, lanes/in-progress.md): commit, restore or --force?"
 ---
 
 # reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft
