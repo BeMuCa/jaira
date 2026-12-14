@@ -1,7 +1,7 @@
 ---
 id: 01M857RDEP36JX7Y3S52WFHPZT
 title: "Der Lane-Verlauf eines Boards ist als Graph zu sehen und einzustellen: Lanes als Knoten, Uebergaenge und Loops als Kanten, je Lane Agent, Modell und Anzahl Agenten"
-status: signoff
+status: done
 ready: true
 creator: BeMuCa
 goal: "Eine Person sieht den Ablauf eines Boards als Graph - jede Lane ein Knoten, jeder Uebergang und jeder Loop (critique/optimize/testing zurueck nach in-progress) eine Kante mit ihrer Grenze - und stellt je Knoten ein, welcher Agent bzw. welches Modell die Lane laeuft und wie viele Agenten sie gleichzeitig bearbeiten (Fan-out), ohne Lane-Dateien von Hand zu editieren."
@@ -21,9 +21,19 @@ related:
   - 01M6M72GP39ZAGPEKY6F403F8T
   - 01M67K7GEZF694985EHTENCFVZ
   - 01M58G28438KJJD3YDGM2B4KC9
-commits: []
+commits:
+  - a251bca5214eca26a3c5c206b072c8d3c20108b6
+  - 7f954667c2977cde8f45772b18b66e43d6751bab
+  - c485a0cf09b892f639b710b71948c82ffd877d93
+  - 33e6adc3492a152ecd2be46e1c982ca04f530f56
+  - 045d34d9b143f9da19d62106f0857a496087025f
+  - b92876cf4c28eaaa7fe871f957ba9fde0e658102
+  - 99a80d0517596fa866d47d64ef0a144e14be285f
+  - 0cfd45fd17b5e72979c8ff7ec7c8b8fda5a833b8
+  - 3f74a9af62ce9bf88d8c8706317e0c2a6be28d0e
+  - 530d59bb391bed55f98a55e5bb6fe4be6e332c12
 created-at: 2026-11-23T22:17:22Z
-updated-at: 2026-12-13T22:00:48Z
+updated-at: 2026-12-14T00:09:19Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: worker-wfhpzt
