@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:22:57Z
+updated-at: 2026-12-14T09:23:01Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -46,14 +46,7 @@ review-verdict-gaps: |-
   note: limit: with a hanging docker daemon every worktree in one reap round waits up to ~45s (ps + inspect each bounded at 20s+5s), under reap.lock; nothing is cached between worktrees
   note: limit: any non-shell process in the worktree - a person's editor, a dev server - keeps the worktree until it ends; that is the acceptance rule (one round too long beats removing under a job)
   note: limit: a job started between busy.sh answering idle and git worktree remove is still lost (seconds, under reap.lock; stated in the in-progress note)
-review-check: |-
-  1. cd /home/alex/projects/.worktrees/jaira-36vd0q
-  2. bash -c 'sleep 600 & disown'; then run core/role/builtin/jaira-dispatcher/scripts/busy.sh .  -> you see: busy: process <pid> (sleep) runs in <this worktree>
-  3. pkill -f "sleep 600"; run busy.sh . again -> prints nothing
-  4. echo "render test" > "$(git rev-parse --git-dir)/jaira-busy"; busy.sh . -> busy: render test (lock ...); then rm that file
-  5. DoD 11 (macOS): in a worktree run sleep 600 in the background, then reap.sh -> line 'kept <ticket>: busy: process ... (sleep)'
-  6. DoD 12 (WSL + Docker Desktop): docker compose run with a bind mount of the worktree, then busy.sh <worktree> -> busy: container ... has <path> mounted; if it prints nothing, docker inspect shows a /run/desktop/... source (the edge in review-gaps)
-  7. cd core && go test ./role -run 'TestBusy|TestReap' -count=1 -> ok
+review-check: "1. cd into any jaira worktree, e.g. cd /home/alex/projects/.worktrees/jaira-36vd0q  2. run: (sleep 60 &) ; core/role/builtin/jaira-dispatcher/scripts/busy.sh .  -> prints 'busy: process <pid> (sleep) runs in ...'  3. wait 60 s, run busy.sh . again -> prints nothing  4. run: echo 'render test' > \"$(git rev-parse --git-dir)/jaira-busy\" ; busy.sh . -> 'busy: render test (lock ...)'; then rm that file  5. DoD 11 (seen by a person, macOS): in a worktree run sleep 600 &, then reap.sh -> 'kept <ticket>: busy: process ... (sleep)'  6. DoD 12 (seen by a person, WSL + Docker Desktop): in a worktree run docker compose run --rm -v \"$PWD:/w\" <service> sleep 600, then busy.sh . -> 'busy: container ... has <worktree path> mounted' (the real path, not /run/desktop/...)  7. tests: cd core && go test ./role -run 'Busy|Reap|Close' -> ok"
 question: ""
 ---
 
