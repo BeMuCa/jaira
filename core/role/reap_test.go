@@ -22,6 +22,7 @@ type reapRig struct {
 	shown                   string // what 'jaira show AB12CD --json' answers; absent: not found
 	lanes                   string // what 'jaira -C <dir> lanes --json' answers
 	labels                  string // the label of each pane's tab, a file per pane
+	docker                  string // docker.ps and docker.inspect answer the docker stub; docker.down makes it fail
 	env                     []string
 }
 
@@ -51,6 +52,7 @@ func newReapRig(t *testing.T) *reapRig {
 		shown:   filepath.Join(tmp, "shown.json"),
 		lanes:   filepath.Join(tmp, "lanes.json"),
 		labels:  filepath.Join(tmp, "labels"),
+		docker:  filepath.Join(tmp, "docker"),
 	}
 	r.wt = filepath.Join(tmp, "src", ".worktrees", "jaira-ab12cd")
 	if _, err := install(r.scripts, false, true, false); err != nil {
@@ -77,6 +79,18 @@ case "$1 $2" in
                 echo "{\"result\":{\"pane\":{\"agent\":\"claude\",\"agent_status\":\"$st\",\"tab_id\":\"t$3\"}}}" ;;
   "tab get")    echo "{\"result\":{\"tab\":{\"tab_id\":\"$3\",\"label\":\"$(cat "$l/${3#t}")\"}}}" ;;
   "tab close")  echo "$3" >> "` + r.closed + `" ;;
+esac
+`,
+		// No container runs unless a test says so: the machine's own docker
+		// is never asked.
+		"docker": `#!/usr/bin/env bash
+d="` + filepath.Join(tmp, "docker") + `"
+if [ -e "$d.down" ]; then echo "Cannot connect to the Docker daemon" >&2; exit 1; fi
+if [ -e "$d.hangs" ]; then exec sleep 120; fi
+case "$1" in
+  ps)      cat "$d.ps" 2>/dev/null || true ;;
+  inspect) cat "$d.inspect" 2>/dev/null || true ;;
+  *)       echo "unexpected docker $*" >&2; exit 1 ;;
 esac
 `,
 		// origin is a fork: the pull requests are asked for on its parent.
@@ -131,7 +145,10 @@ exec "` + filepath.Join(strings.SplitN(path, string(os.PathListSeparator), 2)[0]
 			t.Fatal(err)
 		}
 	}
-	r.env = append(os.Environ(), "HERDR_ENV=1", "HERDR_BIN_PATH="+filepath.Join(bin, "herdr"),
+	// No detached jaira fetch or snapshot: it runs with the worktree as its
+	// directory, and busy.sh would rightly count it.
+	r.env = append(os.Environ(), "JAIRA_NO_FETCH=1", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1",
+		"HERDR_ENV=1", "HERDR_BIN_PATH="+filepath.Join(bin, "herdr"),
 		"HERDR_WORKSPACE_ID=", "HERDR_PANE_ID=", "JAIRA_BRANCH_PREFIX=", "TMPDIR="+tmp,
 		"PATH="+bin+string(os.PathListSeparator)+path)
 

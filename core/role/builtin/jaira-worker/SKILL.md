@@ -219,6 +219,22 @@ whole tree (`task code:format`, `ruff format .`, `npm run format`). A
 whole-tree run rewrites files nobody on this ticket opened, and every one of
 them is a conflict with somebody else's branch.
 
+### A job that outlives your turn
+
+A render, an export, a long build whose result lands in a gitignored folder
+dies with your tab, and its worktree goes once the branch is merged. Before you
+start one, lock the worktree, with the reason as the first line:
+
+```bash
+echo "render demo video, ~30 min" > "$(git rev-parse --git-dir)/jaira-busy"
+```
+
+`reap.sh` and `close-tab.sh` then keep the worktree and its tabs
+(`kept <ticket>: busy: <reason>`). Remove the file once the result is safe —
+nothing else removes it. A job still running with its working directory in
+the worktree, or a one-off container with it mounted, keeps it as well;
+the lock is for the time between them, and for a job started elsewhere.
+
 ### Before you push
 
 Run the project's own gates locally before every push — the checks its CI runs
@@ -508,7 +524,8 @@ the ticket either way. The script decides, not you — it
 closes only when the ticket sits in a person's lane or in done, has no open
 question and your worktree holds nothing `uncommitted.sh` counts — it lets
 through only new or changed ticket and milestone files under `.jaira/`, so a
-changed lane, tag or logbook file keeps the tab — and otherwise prints
+changed lane, tag or logbook file keeps the tab — and nothing `busy.sh` sees
+still runs there, and otherwise prints
 `kept <ticket>: <reason>` and leaves the tab. A message that did not reach the
 parent means no `--parent` here: the report is then in your tab, and the tab
 stays. Without a parent you never run it.
