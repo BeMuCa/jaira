@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:23:01Z
+updated-at: 2026-12-14T09:23:06Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -146,3 +146,4 @@ angenommen:
 - **2026-12-14 09:18 · Sascha** — hunt report: 0 findings, nothing written beyond this report | read as diff since 0ecc14327: busy.sh (is_claude, real_of), busy_test.go, release note 36VD0Q.md, shipped.sha256; no file new to the change; ran: go test ./role -run 'Busy|Reap' -count=3 (ok), live one-off alpine container with a bind mount (busy.sh reports it), busy.sh against live compose worktrees with alias mounts (correctly not busy), live claude processes (comm claude, exe under claude/versions) | not checked: a worktree on a filesystem other than the distro root - mountinfo field 4 is relative to that filesystem's root, so real_of would map an alias there to a wrong path; this machine has only one, so it could not be made to happen
 - **2026-12-14 09:18 · Sascha** — bughunt: done at ed438ace6 - 0 findings (0 change, 0 pre-existing) in 4 modules, follow-up hunt since 0ecc14327; concurrency, error paths, input, permissions checked; files: core/release/notes/36VD0Q.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/busy.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-worker/SKILL.md core/role/busy_test.go core/role/reap_test.go core/shipped/shipped.sha256
 - **2026-12-14 09:19 · Sascha** — waiting: review lane (fresh agent via run-lane.sh in a Herdr tab) since 10:19
+- **2026-12-14 09:23 · Sascha** — review: done at ed438ace6
