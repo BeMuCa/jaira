@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-14T08:35:02Z
+updated-at: 2026-12-14T08:35:03Z
 updated-by: Berk
 outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
 outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
@@ -42,11 +42,12 @@ back-from: signoff
 back-by: person
 back-count: 1
 review-gaps: |-
-  note: edge: when + adds a fan-out block, the main row moves down a line or two, because the body is centred on the whole graph height. The brief (graph.md L15) proposed holding the row in place. The implementer left it for the person on purpose (in-progress round 5): a fixed row wastes height on boards without a fan-out
-  note: edge: on the 14-lane test board even 120 columns falls to the narrowest stage (box 8, small 6), so most names show 3-5 letters (Fea…, Bac…, Imple…, Blo…). The full name appears only on the focused lane's info line. An in-between stage, or a wider box for the focused lane, would need a design choice
-  note: limit: where two rails cross, the later one draws a plain line through with no junction. This is deliberate (in-progress note 13.12. 23:24): a junction would read as a connection
-  note: limit: the agent block reads '· free' in English like the rest of the TUI, not '· frei' as in the brainstorm mock. This is deliberate (in-progress note 13.12. 23:24)
-  note: limit: DoD 6 (seen by a person at 120 and 80 columns) stays open for the person and is correctly unticked
+  note: edge: README.md:1125 still says 'A narrow terminal gets smaller boxes, then scrolls with the focused lane' - false since this change; reword to 'scrolls with the focused lane, names stay whole' (the optimize grep for stage/shrink missed 'smaller')
+  note: edge: DoD 4 still reads 'schrumpft stufenweise und scrollt danach', which contradicts DoD 9 and the code. It is ticked with TestGraphShowsFullNamesThenScrolls, which proves scrolling without shrinking. Not a blocker: DoD 9 is the owner's later, explicit demand and both cannot hold. Berk rewords DoD 4 at signoff, e.g. 'scrollt links/rechts statt zu schrumpfen; 80x24 bleibt benutzbar'
+  note: edge: graph.go:663 tries content lines first and blocks second. A 3-agent lane therefore gets rows in a one-line height band: room 12 without a waiting ticket, 13 with one. There blocks plus 4 handle lines would fit, but rows plus 5 are drawn. DoD 3 asks for rows only from 4 agents or when the height is short. Fix: prefer blocks at rows-1 over rows at rows, which is a layout choice
+  note: edge: in the fallback (no layout fits the room, e.g. capture 80x24-1-critique-focused), plain boxes get 1 content line and no handles, although the rows-box fan-out already makes the row 6 lines tall. Plain boxes could take that height for free (rows = max(rows, the fan-out's bottom))
+  note: limit: a lane name wider than the terminal itself is still cut by the scroll window (in-progress note 00:26)
+  note: limit: fan-out blocks stay one agent line each and do not list waiting handles, only '● waiting'/count
 test-verdict: "pass: at 36302f5d0 go build ./... ok, go vet ./internal/tui ok, go test -race -p 1 -count=1: internal/tui ok 103.820s, core/role ok 41.326s, core/shipped ok 1.822s; DoD 1-5,7,8 verified by their tests; DoD 6 left for the person; function exercised on the copied 14-lane test board in tmux at 120x35 and 80x24 (captures in the reports folder); writes: none new"
 hunt-verdict: "pass: round 6 hunt at 36302f5d0 found nothing"
 review-verdict: "accept: DoD 1-5, 7 and 8 hold in the code and in the TestGraph* tests (internal/tui/graph_test.go; the 'no lanes' row the last review asked for is in TestGraphNeverOverflowsTheTerminal). go vet and gofmt are clean, and go test -race -p 1 ./internal/tui passes. A HEAD build driven in tmux at 120x35 and 80x24 showed boxes, rails, fan-out, scroll, the u and / filters, +n and esc as described, with no line wider than the terminal. All findings from the earlier review and the bughunts are answered. No crash, wrong count or data loss found."
