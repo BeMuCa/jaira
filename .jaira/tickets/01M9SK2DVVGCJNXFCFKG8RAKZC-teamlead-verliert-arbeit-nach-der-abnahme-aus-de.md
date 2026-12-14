@@ -19,13 +19,20 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:35Z
-updated-at: 2026-12-14T08:00:15Z
+updated-at: 2026-12-14T08:05:11Z
 updated-by: Sascha
 claimed-by: NX2CFP-93382
 claimed-at: 2026-12-14T07:47:24Z
 outcome-what: "Neue Body-Checkliste '## After done' (jaira dod --after-done), die jaira logbook auf jedem Weg (logbook <id>, --all, logbook-on-entry, Lane-Cap) blockiert, solange ein Schritt offen ist; after_done_items in show/list JSON und TUI; Cockpit-Overview zeigt 'Owed after done'; Teamlead-Skill: Wecker mit Frist + Ergebnis selbst prüfen."
 outcome-why: "Nach-Abnahme-Zusagen standen nur im Chat; ein Teamlead hat ein Upload über Nacht versprochen, es nicht getan, und niemand hat nachgesehen."
 outcome-resolves: "Was nach done noch zu tun ist, steht am Ticket, hält das Logbook auf und ist im Cockpit sichtbar; der Teamlead setzt Wecker und prüft selbst."
+review-summary: |-
+  core/ticket/store.go, core/ticket/trim.go:FileLane, internal/cli/logbook.go:logbookOut build the same AfterDoneOpenError by hand three times from AfterDoneOpen(); give Ticket one method returning the error or nil (t.AfterDoneRefusal()) and call it in all three
+  core/mod/builtin/jaira-cockpit/hooks/overview.ts: filter(i => openOf([i]) > 0) wraps one item in an array to reuse a counter; board.ts already has isOpen for exactly this — export it and filter with it
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Teamlead verliert Arbeit nach der Abnahme aus den Augen: keine Pflichten nach done, kein Wecker
@@ -33,7 +40,7 @@ outcome-resolves: "Was nach done noch zu tun ist, steht am Ticket, hält das Log
 ## Definition of Done
 
 - [x] Ein Ticket kann Schritte 'nach der Abnahme' tragen; jaira logbook verweigert, solange einer offen ist (Test)
-  proof: core/ticket/store.go Logbook → AfterDoneOpenError; tests TestLogbookWaitsForTheAfterDoneChecklist, TestSweepsLeaveTicketsThatStillOweSomething, internal/cli TestLogbookRefusesUntilAfterDoneStepsAreKept
+  proof: core/ticket/store.go Logbook → Ticket.AfterDoneRefusal (schema.go); tests TestLogbookWaitsForTheAfterDoneChecklist, TestSweepsLeaveTicketsThatStillOweSomething, internal/cli TestLogbookRefusesUntilAfterDoneStepsAreKept
 - [x] Das Cockpit zeigt Tickets mit offenen Nach-Abnahme-Schritten an
   proof: core/mod/builtin/jaira-cockpit/hooks/overview.ts overviewOf owed + overview-pane.tsx section 'Owed after done'; tests/board.test.ts 'an accepted ticket with open after-done steps heads the queue tab'
 - [x] jaira-teamlead-Skill: jede Zusage mit Wartezeit bekommt einen Wecker mit Frist; nach Ablauf prüft der Teamlead das Ergebnis selbst (Dateizeit, Upload), nicht nur die Worker-Meldung
@@ -61,3 +68,5 @@ outcome-resolves: "Was nach done noch zu tun ist, steht am Ticket, hält das Log
 - **2026-12-14 07:48 · Sascha** — decision (worker): offene Entscheidungen selbst gesetzt, keine für die Person. (1) Format: eigene Body-Checkliste '## After done' (Aliase 'after acceptance', 'nach der abnahme'), parallel zu Plan/DoD; geschrieben mit 'jaira dod <id> --after-done --add ...', abgehakt mit 'jaira dod <id> <n> --after-done --done'. JSON-Feld after_done_items. Grund: gleiches Muster wie --plan, handeditierbar, kein neues Frontmatter. (2) 'ausdrücklich abgegeben' = [-] superseded mit --proof (wer/wohin), kein neuer Zustand. (3) Sperre sitzt in Store.Logbook, damit logbook <id>, logbook --all, logbook-on-entry und Lane-Cap alle gleich verweigern; --all/Doorway überspringen und nennen das Ticket, Cap überspringt es. Kein --force: superseded ist der Ausweg. (4) move nach done prüft die Liste NICHT – Nach-done-Schritte sind dort per Definition offen. (5) Cockpit: Overview-Pane bekommt Gruppe 'after done' aus jaira list --json.
 - **2026-12-14 07:56 · Sascha** — Cockpit: Gruppe 'Owed after done' nur für Tickets in der Terminal-Lane (vorher sind die Schritte nicht fällig) und nur wenn nicht leer – sonst hätte jedes Board eine leere Überschrift und die bestehenden Label-Tests ändern sich. claude plugin test: 590 pass.
 - **2026-12-14 08:00 · Sascha** — Nicht von mir: .jaira/lanes/in-progress.md, AGENTS.md, CLAUDE.md sind im Worktree durch ein jaira-Update geändert (Agent-Block 0.6.12) – bewusst NICHT mitcommittet. Vier Kategorien: Nebenläufigkeit – Prüfung in Store.Logbook liest den unter Lock geladenen Stand, keine neue Sperre; Fehlerpfade – FileLane prüft VOR dem Commit-Stempel, logbook <id> ebenso, TrimLane überspringt statt abzubrechen; Eingaben – Überschriften-Kollision geprüft (keine Alias enthält 'steps'/'plan'/'done when'), Test über 4 Schreibweisen; Rechte – nichts Neues von außen.
+- **2026-12-14 08:00 · Sascha** — critique: (1) AfterDoneOpenError wird an drei Stellen von Hand gebaut – eine Methode am Ticket, die den Fehler oder nil liefert, in Store.Logbook, FileLane und logbookOut. (2) overview.ts: openOf([i]) > 0 → isOpen aus board.ts exportieren und direkt nutzen. Sonst: Form (eigene Checkliste wie Plan), Ort (Sperre in Store.Logbook) und Cockpit-Gruppe passen zum Bestand, nichts Spekulatives.
+- **2026-12-14 08:05 · Sascha** — Rebase auf upstream/master (70 Commits, Bitte des Teamleads) ohne Konflikte; shipped.sha256 = upstream + 5 angehängte Zeilen (nicht per --write neu erzeugt, das hätte fremde Einträge umsortiert/entfernt). go test ./... grün, claude plugin test 604 pass. Critique-Fixes: AfterDoneRefusal() statt dreimal von Hand gebaut; isOpen exportiert.
