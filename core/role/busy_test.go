@@ -1,6 +1,7 @@
 package role
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,11 +14,21 @@ import (
 // start runs a command in dir until the test ends, with everything it starts.
 func start(t *testing.T, dir string, name string, args ...string) *exec.Cmd {
 	t.Helper()
-	cmd := exec.Command(name, args...)
-	cmd.Dir = dir
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
+	// A fakeClaude just written can still be open for writing in a fork of
+	// a parallel test: exec then fails with ETXTBSY until that fork execs.
+	var cmd *exec.Cmd
+	for i := 0; ; i++ {
+		cmd = exec.Command(name, args...)
+		cmd.Dir = dir
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		err := cmd.Start()
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, syscall.ETXTBSY) || i == 50 {
+			t.Fatal(err)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 	t.Cleanup(func() {
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
@@ -116,6 +127,20 @@ func TestBusyIsOneRuleForCloseTabAndReap(t *testing.T) {
 			start(t, r.wt, fakeClaude(t), "-c", `sleep 302 & bash -c "read" </dev/zero & wait`)
 			return ""
 		}},
+		// claude started through its versioned binary: comm is the version,
+		// not claude, and its MCP servers still end with it.
+		"claude from its versioned binary, and its direct children": {true, func(t *testing.T, r *reapRig) string {
+			c := fakeClaude(t)
+			v := filepath.Join(t.TempDir(), "claude", "versions", "2.1.999")
+			if err := os.MkdirAll(filepath.Dir(v), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(c, v); err != nil {
+				t.Fatal(err)
+			}
+			start(t, r.wt, v, "-c", `sleep 304 & wait`)
+			return ""
+		}},
 		"a job in a sibling worktree": {true, func(t *testing.T, r *reapRig) string {
 			d := r.wt + "2"
 			if err := os.MkdirAll(d, 0o755); err != nil {
@@ -143,6 +168,21 @@ func TestBusyIsOneRuleForCloseTabAndReap(t *testing.T) {
 				"/stack-db-1\x1fjaira_ab12cd\x1fFalse\x1f"+r.wt+"/db\n"+
 					"/other\x1f\x1f\x1f"+r.wt+"2\n")
 			return ""
+		}},
+		// Docker Desktop on WSL names the source by an alias; the distro's
+		// mount table says which path it stands for.
+		"a container whose bind source is Docker Desktop's alias": {false, func(t *testing.T, r *reapRig) string {
+			const a = "docker-desktop-bind-mounts/Ubuntu-24.04/"
+			mi := filepath.Join(t.TempDir(), "mountinfo")
+			r.write(t, mi,
+				"100 1 8:48 "+strings.ReplaceAll(r.wt, " ", `\040`)+"/out /mnt/wsl/"+a+"aaa rw - ext4 /dev/sdd rw\n"+
+					"101 1 8:48 "+r.wt+"2 /mnt/wsl/"+a+"bbb rw - ext4 /dev/sdd rw\n")
+			r.env = append(r.env, "JAIRA_MOUNTINFO="+mi)
+			r.write(t, r.docker+".ps", "c1\nc2\n")
+			r.write(t, r.docker+".inspect",
+				"/sibling\x1f\x1f\x1f/run/desktop/mnt/host/wsl/"+a+"bbb\n"+
+					"/render\x1f\x1f\x1f/run/desktop/mnt/host/wsl/"+a+"aaa\n")
+			return "busy: container render has " + r.wt + "/out mounted"
 		}},
 		"docker does not answer": {false, func(t *testing.T, r *reapRig) string {
 			r.write(t, r.docker+".down", "")
