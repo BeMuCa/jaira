@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:13:25Z
+updated-at: 2026-12-14T09:14:32Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -88,7 +88,7 @@ question: ""
 - [x] claude, auch aus seinem versionierten Binary gestartet (~/.local/share/claude/versions/<ver>, comm=<ver>), und seine direkten Kinder zaehlen nicht (Test)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:76 is_claude (comm claude or /proc/<pid>/exe under */claude/versions/*), used for the process and its parent; core/role/busy_test.go 'claude from its versioned binary, and its direct children'
 - [x] Docker-Desktop-Alias /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/<distro>/<hash> als Bind-Quelle wird ueber die Mount-Tabelle auf den echten Pfad zurueckgefuehrt (Test)
-  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:138 real_of (alias -> field 4 of /proc/self/mountinfo where field 5 is /mnt/wsl/docker-desktop-bind-mounts/<distro>/<hash>; hash = sha256 of the path, checked live on this WSL); core/role/busy_test.go 'a container whose bind source is Docker Desktop's alias' (sibling alias stays idle)
+  proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:137 real_of, called at :148 only for an alias source (alias -> field 4 of /proc/self/mountinfo where field 5 is /mnt/wsl/docker-desktop-bind-mounts/<distro>/<hash>; hash = sha256 of the path, checked live on this WSL); core/role/busy_test.go 'a container whose bind source is Docker Desktop's alias' (sibling alias stays idle)
 
 ## Options
 
