@@ -291,7 +291,7 @@ func TestTheCutKeepsFilingPastAProblem(t *testing.T) {
 	if !strings.Contains(out, "filed 1 ticket(s)") {
 		t.Errorf("the arriving ticket was not filed:\n%s", out)
 	}
-	if !strings.Contains(out, "could not be read") {
+	if !strings.Contains(out, "broken.md") || !strings.Contains(out, "not filed") {
 		t.Errorf("the unreadable file was not reported:\n%s", out)
 	}
 	if _, statErr := os.Stat(mover.Path); !os.IsNotExist(statErr) {

@@ -540,10 +540,27 @@ var optionHeadings = []string{"options", "steps needed", "optionen"}
 var planHeadings = []string{"plan", "steps", "vorgehen"}
 
 // afterDoneHeadings matches the section holding what is owed after
-// acceptance. None of them may contain another section's heading word — a
-// heading reading "After done steps" would also match "steps" and be counted
-// twice — and none of the others may contain one of these.
-var afterDoneHeadings = []string{"after done", "after acceptance", "nach der abnahme"}
+// acceptance. HeadingIn gives such a heading to this section alone: "After
+// done steps" also holds the plan's "steps", and counted twice an open step
+// would read as an open plan.
+var afterDoneHeadings = []string{"after done", "after acceptance", "nach der abnahme", "nach abnahme"}
+
+// HeadingIn reports whether a lower-cased heading names the section whose
+// headings are given. A dash or an underscore reads as a space, so
+// "After-done" — the name jaira prints for the section — is that section too;
+// and a heading that names the after-done section belongs to no other.
+func HeadingIn(heading string, headings []string) bool {
+	h := strings.NewReplacer("-", " ", "_", " ").Replace(heading)
+	in := func(names []string) bool {
+		for _, n := range names {
+			if strings.Contains(h, strings.NewReplacer("-", " ", "_", " ").Replace(n)) {
+				return true
+			}
+		}
+		return false
+	}
+	return in(headings) && (slices.Equal(headings, afterDoneHeadings) || !in(afterDoneHeadings))
+}
 
 // DoDHeadings and PlanHeadings expose the recognised section names so a renderer
 // can tell which parts of a body it has already displayed as a checklist.
@@ -595,12 +612,7 @@ func checklistUnder(body string, headings []string) []DoDItem {
 		if strings.HasPrefix(trimmed, "#") {
 			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
 			inSection = false
-			for _, h := range headings {
-				if strings.Contains(heading, h) {
-					inSection = true
-					break
-				}
-			}
+			inSection = HeadingIn(heading, headings)
 			continue
 		}
 		if !inSection {

@@ -1288,10 +1288,20 @@ func (s *Store) filedAwayDirs() []string {
 }
 
 // PartialError reports tickets that could not be read while others succeeded.
-type PartialError struct{ Problems []string }
+// What says what happened to them where that is not reading — a sweep into
+// the logbook leaves tickets on the board for reasons of its own; empty means
+// "could not be read".
+type PartialError struct {
+	Problems []string
+	What     string
+}
 
 func (e *PartialError) Error() string {
-	return fmt.Sprintf("%d ticket(s) could not be read: %s", len(e.Problems), strings.Join(e.Problems, "; "))
+	what := e.What
+	if what == "" {
+		what = "could not be read"
+	}
+	return fmt.Sprintf("%d ticket(s) %s: %s", len(e.Problems), what, strings.Join(e.Problems, "; "))
 }
 
 // readHeader parses a ticket's frontmatter, reading only as much of the file as

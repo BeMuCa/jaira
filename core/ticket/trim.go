@@ -87,19 +87,24 @@ func (s *Store) TrimLane(lane string, keep int, folder, newest string) ([]Trimme
 		return nil, err
 	}
 	var out []Trimmed
+	var owing []string
 	for _, t := range over {
 		dst, err := s.Logbook(t.ID, folder)
 		var owes *AfterDoneOpenError
 		if errors.As(err, &owes) {
 			// Still owed something after acceptance: it stays on the board,
-			// over the cap, until it is kept. A cap is housekeeping and must
-			// not jam on one ticket nor file it away unkept.
+			// over the cap, until it is kept, and is named. A cap is
+			// housekeeping and must not jam on one ticket nor file it unkept.
+			owing = append(owing, owes.Error())
 			continue
 		}
 		if err != nil {
 			return out, err
 		}
 		out = append(out, Trimmed{ID: t.ID, Title: t.Title, Path: dst})
+	}
+	if len(owing) > 0 {
+		return out, &PartialError{Problems: owing, What: LeftOnBoard}
 	}
 	return out, nil
 }
@@ -194,10 +199,14 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Tr
 		out = append(out, Trimmed{ID: t.ID, Title: t.Title, Path: dst})
 	}
 	if len(problems) > 0 {
-		return out, &PartialError{Problems: problems}
+		return out, &PartialError{Problems: problems, What: LeftOnBoard}
 	}
 	return out, nil
 }
+
+// LeftOnBoard is what a sweep into the logbook says of the tickets it did not
+// file: unreadable, colliding or still owing an after-done step, each stays.
+const LeftOnBoard = "left on the board, not filed"
 
 // CommitsSource names where a merged commit list came from: "git" when the
 // derivation accounts for all of it, "ticket" when the derivation found

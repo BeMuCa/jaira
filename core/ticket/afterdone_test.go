@@ -143,10 +143,7 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 		s, ts := trimStore(t, 4)
 		// Cap 1, newest t03 kept: t00, t01, t02 overflow; t00 still owes.
 		withAfterDone(t, s, ts[0].ID, StateTodo, false)
-		out, err := s.TrimLane("done", 1, "as-20261214", ts[3].ID)
-		if err != nil {
-			t.Fatalf("TrimLane: %v", err)
-		}
+		out, _ := s.TrimLane("done", 1, "as-20261214", ts[3].ID)
 		for _, tr := range out {
 			if tr.ID == ts[0].ID {
 				t.Fatal("the cap filed a ticket that still owes an after-done step")
@@ -159,4 +156,38 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 			t.Errorf("the owing ticket left the board: %v", statErr)
 		}
 	})
+}
+
+// Every spelling of the after-done heading gates the logbook — jaira's own
+// "after-done" included — and one that also holds another section's word is
+// the after-done section alone.
+func TestAfterDoneHeadingSpellingsAllGate(t *testing.T) {
+	for _, heading := range []string{"## After done", "## After-done", "## after_done", "## After done steps", "## After-acceptance", "## Nach der Abnahme", "## Nach Abnahme"} {
+		t.Run(heading, func(t *testing.T) {
+			body := "# t\n\n## Plan\n\n- [x] step\n\n" + heading + "\n\n- [ ] upload\n"
+			if got := ParseAfterDoneItems(body); len(got) != 1 {
+				t.Fatalf("after-done items = %+v, want the one step", got)
+			}
+			if plan := ParsePlanItems(body); len(plan) != 1 {
+				t.Errorf("plan = %+v, want only its own step", plan)
+			}
+			if dod := ParseDoDItems(body); len(dod) != 0 {
+				t.Errorf("definition of done = %+v, want none", dod)
+			}
+			if _, err := SetItemState(body, SectionAfterDone, 0, StateDone); err != nil {
+				t.Errorf("dod --after-done cannot address the item: %v", err)
+			}
+		})
+	}
+}
+
+// A lane cap that leaves an owing ticket on the board says so.
+func TestTrimLaneNamesWhatItLeaves(t *testing.T) {
+	s, ts := trimStore(t, 3)
+	withAfterDone(t, s, ts[0].ID, StateTodo, false)
+	_, err := s.TrimLane("done", 1, "as-20261214", ts[2].ID)
+	var pe *PartialError
+	if !errors.As(err, &pe) || !strings.Contains(err.Error(), Handle(ts[0].ID)) || !strings.Contains(err.Error(), LeftOnBoard) {
+		t.Fatalf("TrimLane error = %v, want it to name %s as left on the board", err, Handle(ts[0].ID))
+	}
 }

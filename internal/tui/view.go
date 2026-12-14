@@ -1057,8 +1057,8 @@ func stripChecklistSections(body string) string {
 		if strings.HasPrefix(trimmed, "#") {
 			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
 			skipping = false
-			for _, h := range append(append(append([]string{}, ticket.PlanHeadings()...), ticket.DoDHeadings()...), ticket.AfterDoneHeadings()...) {
-				if strings.Contains(heading, h) {
+			for _, hs := range [][]string{ticket.PlanHeadings(), ticket.DoDHeadings(), ticket.AfterDoneHeadings()} {
+				if ticket.HeadingIn(heading, hs) {
 					skipping = true
 					break
 				}

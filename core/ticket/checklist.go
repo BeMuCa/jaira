@@ -198,12 +198,7 @@ func checklistLineIndexes(lines []string, sec Section) []int {
 		if strings.HasPrefix(trimmed, "#") {
 			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
 			inSection = false
-			for _, h := range headings {
-				if strings.Contains(heading, h) {
-					inSection = true
-					break
-				}
-			}
+			inSection = HeadingIn(heading, headings)
 			continue
 		}
 		if !inSection {
@@ -299,10 +294,8 @@ func sectionHeadingLine(lines []string, sec Section) int {
 			continue
 		}
 		heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-		for _, h := range sec.headings() {
-			if strings.Contains(heading, h) {
-				return n
-			}
+		if HeadingIn(heading, sec.headings()) {
+			return n
 		}
 	}
 	return -1

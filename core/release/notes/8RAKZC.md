@@ -3,3 +3,4 @@
 - `jaira show --json` and `jaira list --json` carry the new `after_done_items` list, and the ticket view in the TUI shows it under "after done".
 - The cockpit's Overview lists accepted tickets with open after-done steps under "Owed after done", each with the steps still open.
 - The teamlead role sets an alarm with a deadline for every promise that involves waiting, and checks the result itself at its source when it fires.
+- A checklist heading reads a dash or an underscore as a space: `## After-done`, `## Done-when` and `## Definition_of_done` are their sections too.
