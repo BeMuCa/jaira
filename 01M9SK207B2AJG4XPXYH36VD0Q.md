@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:49:49Z
+updated-at: 2026-12-14T07:49:57Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -40,7 +40,7 @@ claimed-at: 2026-12-14T07:47:16Z
 ## Options
 
 - [ ] brainstorm
-- [ ] planning
+- [x] planning
 
 ## Plan
 
