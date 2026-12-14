@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:50:54Z
+updated-at: 2026-12-14T07:50:58Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -47,6 +47,7 @@ claimed-at: 2026-12-14T07:47:16Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [ ] read reap.sh, close-tab.sh, uncommitted.sh and their tests; check how comm looks for a shebang script named claude
+- [ ] busy.sh <worktree>: lock file <git dir>/jaira-busy, then /proc cwd scan (lsof on macOS), then docker one-off/projectless containers; prints 'busy: <reason>' or nothing
 
 ## Progress
 - **2026-12-14 07:47 · Sascha** — Sascha took this ticket over from as
