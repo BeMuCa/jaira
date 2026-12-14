@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:39:25Z
+updated-at: 2026-12-14T08:39:30Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -102,3 +102,4 @@ hunt-verdict: "fail: bughunt done at 2eee992f4, 1 change (close-tab.sh busy chec
 - **2026-12-14 08:32 · Sascha** — testing: back to in-progress — bughunt change finding: close-tab.sh asks busy.sh before the park step, so a worker in signoff with anything running never writes parked= and its tab stays until done. Fix: ask busy.sh only where a close follows (after the park/cache-window branch).
 - **2026-12-14 08:37 · Sascha** — in-progress round 2: close-tab.sh asks busy.sh only where a close follows (core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:212, after the park/cache-window branch); a worker in a person's lane parks with a lock in place, reap.sh past the window keeps it busy, closes once the lock is gone — core/role/busy_test.go TestBusyLetsAWorkerParkAndHoldsItsClose (red on the previous close-tab.sh).
 - **2026-12-14 08:37 · Sascha** — critique round 3: none — the busy check now sits where the close it guards is (close-tab.sh, after the park branch), the place the hunter's finding names; reap.sh's own check was never affected.
+- **2026-12-14 08:39 · Sascha** — waiting: bug hunt round 2 (background agent) since 09:39
