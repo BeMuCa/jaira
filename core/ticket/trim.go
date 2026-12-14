@@ -188,6 +188,13 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) (out 
 			}
 		}
 		dst, err := s.Logbook(t.ID, folder)
+		// Logbook asks again on the file as it is now: a step added since
+		// List read the lane is a keep as well, not a failure.
+		var owes *AfterDoneOpenError
+		if errors.As(err, &owes) {
+			kept = append(kept, owes.Error())
+			continue
+		}
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("%s: %v", Handle(t.ID), err))
 			continue

@@ -1,7 +1,7 @@
 ---
 id: 01M9SK2DVVGCJNXFCFKG8RAKZC
 title: "Teamlead verliert Arbeit nach der Abnahme aus den Augen: keine Pflichten nach done, kein Wecker"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,29 +19,35 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:35Z
-updated-at: 2026-12-14T08:45:55Z
+updated-at: 2026-12-14T08:53:37Z
 updated-by: Sascha
 claimed-by: NX2CFP-24887
 claimed-at: 2026-12-14T08:40:44Z
 outcome-what: "Neue Body-Checkliste '## After done' (jaira dod --after-done), die jaira logbook auf jedem Weg (logbook <id>, --all, logbook-on-entry, Lane-Cap) blockiert, solange ein Schritt offen ist; after_done_items in show/list JSON und TUI; Cockpit-Overview zeigt 'Owed after done'; Teamlead-Skill: Wecker mit Frist + Ergebnis selbst prüfen."
 outcome-why: "Nach-Abnahme-Zusagen standen nur im Chat; ein Teamlead hat ein Upload über Nacht versprochen, es nicht getan, und niemand hat nachgesehen."
 outcome-resolves: "Was nach done noch zu tun ist, steht am Ticket, hält das Logbook auf und ist im Cockpit sichtbar; der Teamlead setzt Wecker und prüft selbst."
-review-summary: "none"
-round: 4
-back-from: signoff
-back-by: person
+review-summary: "Full review (182 changed lines since the previous review at 983f589f8, over the delta limit). Adds a fourth body checklist, '## After done' (jaira dod --after-done; JSON after_done_items; TUI detail 'after done'). Store.Logbook refuses a ticket with an open after-done item (AfterDoneOpenError), so every way off the board is held: logbook <id> exits 3 'after_done_open' before stamping commits; logbook --all, a logbook-on-entry lane and a lane cap leave such a ticket in place and return it as a separate 'kept' result, printed as 'kept in <lane>: ...' and 'kept' in --json, no longer through the trim error. HeadingIn is now the single place that matches headings to sections: dash/underscore read as space, and an after-done heading belongs to no other section. Cockpit Overview gets an 'Owed after done' group for terminal-lane tickets with open steps; the teamlead skill gets an alarm-with-deadline-and-check-at-source rule. Checked live on a scratch board: logbook refused (exit 3), logbook --all reports kept with exit 0, after ticking the step the logbook files it; go test ./... green, shipped.sha256 hashes match the files."
+round: 5
+back-from: review
+back-by: lane
 back-count: 1
-review-gaps: "inlined LeftOnBoard (core/ticket/trim.go): after kept left the error channel it had one producer and no reader; left the three 'kept in <lane>' lines (flow.go, logbook.go, model.go) beside the existing duplicated trim lines, as 01M0YT let those stand"
-test-verdict: "pass: go test -race -count=1 core/ticket internal/cli internal/tui RC=0 (round 2, files since 54cf1827a); full go test ./... RC=0 in round 1 of this fix; DoD 1-3 re-verified; scratch board: hand-written '## After-done' now gates (logbook rc=3, after tick rc=0); capped done lane keeps the owing ticket and names it (move rc=0); 1 edge note (cap words the keep as 'failed')"
-hunt-verdict: "pass: bughunt done at 983f589f8, round 2 since 54cf1827a: 1 change, not a blocker (cap reports a deliberate keep through the error channel as 'failed') — note for review and the person; round 1's 2 change findings fixed in 1ac96d71f; 2 pre-existing from round 1 left as notes"
-review-verdict: "accept: all three DoD items are met and tested (core/ticket/afterdone_test.go, internal/cli logbook_test.go, cockpit board.test.ts, SKILL.md section); go test on ticket, lane, cli, tui green; scratch-board run confirms exit 3 and superseded release; no blocker"
-review-round: 3
+review-gaps: |-
+  note: edge: fix-now: core/ticket/trim.go FileLane checks AfterDoneRefusal on the List snapshot only; a step added between List and s.Logbook makes Logbook refuse with AfterDoneOpenError, which then lands in problems and is reported as 'left on the board, not filed' (a failure, after prepare already stamped commits). Fix: errors.As(err, &owes) on the Logbook error and append to kept, as TrimLane does.
+  note: limit: a capped terminal lane holds more than its cap while owing tickets sit in it; they leave at the next sweep after the step is kept (accepted by the person on give-back).
+  note: elsewhere: core/ticket/store.go Logbook reads, checks and renames without the ticket lock Mutate holds; a parallel dod/note can recreate the ticket on the board beside its logbook copy (bughunt reproduced, older than 8RAKZC).
+  note: elsewhere: core/ticket/checklist.go AddItem keeps inner newlines, so --add can write headings or pre-ticked items into the body (older than 8RAKZC).
+test-verdict: "pass: round 3, tests of the touched packages (core/ticket, core/lane, core/move, internal/cli, internal/tui) -race -count=1 RC=0; DoD 1-4 proofs exist and their tests run green; scratch board with done holds: 1 and an owing ticket: move prints 'kept in done: <ID> still owes ...', --json kept, no trim_error, no 'failed', exit 0; logbook --all same, text + json; failure path: unreadable ticket still gives trim_error with exit 0 and the move stands; two parallel moves into the capped lane both land, both trims filed, owing ticket kept by both"
+hunt-verdict: "pass: bughunt done at c07998396, 0 change, 0 pre-existing (follow-up hunt since 983f589f8)"
+review-verdict: "accept: all four DoD items hold in code, tests and a live scratch-board run; one fix-now edge (FileLane race wording), no blocker"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: a ticket deliberately kept on the board by a lane cap or a logbook-on-entry lane comes back through the Settle error channel, so every later move into that lane prints 'trimming the done lane failed: ...' (internal/cli/flow.go:299, trim_error at flow.go:278, red notice in internal/tui/model.go:2272/2349 and signoff.go:210) although nothing failed; fix: return the kept tickets as their own result instead of an error (found by testing too)
-  note: limit: a capped terminal lane holds more than its cap while owing tickets sit in it; they leave at the next sweep after the step is kept, not by themselves
-  note: elsewhere: the worktree holds uncommitted AGENTS.md, CLAUDE.md (jaira:version 0.6.3 -> 0.6.12) and .jaira/lanes/in-progress.md changes that are not this ticket's; leave them out of its commits
-review-check: "1. cd /home/alex/projects/.worktrees/jaira-8rakzc && go build -o /tmp/j ./cmd/jaira  2. mkdir /tmp/b && cd /tmp/b && git init && git commit --allow-empty -m init && /tmp/j init  3. /tmp/j create x --goal g --context c --dod d  (note the handle, call it ID)  4. /tmp/j dod ID --after-done --add \"upload video\"  — prints \"ID after-done / 1. [ ] upload video\"  5. /tmp/j move ID --to done --force  6. /tmp/j logbook ID  — refused, exit 3, message \"still owes 1 after-done step(s): upload video\"  7. /tmp/j logbook --all  — warning \"left on the board, not filed\", ticket stays  8. open the cockpit Overview on this board: section \"Owed after done (1)\" with \"upload video\"  9. /tmp/j dod ID 1 --after-done --superseded --proof \"Berk\"  then /tmp/j logbook ID  — now \"Logged ID\""
+  note: edge: fix-now: core/ticket/trim.go FileLane checks AfterDoneRefusal on the List snapshot only; a step added between List and s.Logbook makes Logbook refuse with AfterDoneOpenError, which then lands in problems and is reported as 'left on the board, not filed' (a failure, after prepare already stamped commits). Fix: errors.As(err, &owes) on the Logbook error and append to kept, as TrimLane does.
+  note: limit: a capped terminal lane holds more than its cap while owing tickets sit in it; they leave at the next sweep after the step is kept (accepted by the person on give-back).
+  note: elsewhere: core/ticket/store.go Logbook reads, checks and renames without the ticket lock Mutate holds; a parallel dod/note can recreate the ticket on the board beside its logbook copy (bughunt reproduced, older than 8RAKZC).
+  note: elsewhere: core/ticket/checklist.go AddItem keeps inner newlines, so --add can write headings or pre-ticked items into the body (older than 8RAKZC).
+review-check: "1. go build -o /tmp/jaira ./cmd/jaira  2. mkdir /tmp/b && cd /tmp/b && git init && git commit --allow-empty -m init && /tmp/jaira init  3. /tmp/jaira create t --goal g --context c --dod d  -> note the handle, e.g. ABC123  4. /tmp/jaira dod ABC123 --after-done --add \"upload video\"  5. /tmp/jaira dod ABC123 1 --done --proof x && /tmp/jaira move ABC123 --to done --force --what w --why y --resolves r  6. /tmp/jaira logbook ABC123  -> refused, 'still owes 1 after-done step(s): upload video', echo $? prints 3  7. /tmp/jaira logbook --all  -> 'kept in done: ...', no 'failed' line, exit 0  8. in Claude with the cockpit, open Overview  -> ABC123 under 'Owed after done' with 'upload video'  9. /tmp/jaira dod ABC123 1 --after-done --done --proof seen && /tmp/jaira logbook ABC123  -> filed into .jaira/logbook/"
 question: ""
+stop-after-fix: "true"
 ---
 
 # Teamlead verliert Arbeit nach der Abnahme aus den Augen: keine Pflichten nach done, kein Wecker
@@ -116,3 +122,10 @@ angenommen:
 - **2026-12-14 08:40 · Sascha** — parent session: uds:/run/user/1000/cc-socks/96191.sock
 - **2026-12-14 08:44 · Sascha** — Runde 3 in-progress (Give-back): TrimLane/FileLane/lane.Settle liefern Stehengelassene (offene After-done-Schritte) als eigenes Ergebnis kept []string, nicht mehr im Fehler. move: Zeile 'kept in <lane>: ...' auf stdout, --json 'kept'; logbook --all ebenso; TUI settleMessage nennt sie neutral. PartialError/LeftOnBoard bleibt nur für echte Fehlschläge in FileLane (unlesbar, Stempel, Kollision).
 - **2026-12-14 08:45 · Sascha** — critique (Runde 3, Delta seit 983f589f8): nichts. Erwogen und gelassen: Kept als Feld an Trimmed statt eigener Rückgabe – dann müsste jeder Aufrufer filtern und trimmedJSON würde Behaltenes als 'trimmed' melden; die Zeile 'kept in <lane>' steht dreimal (flow.go, logbook.go, model.go) wie die bestehenden Trim-Zeilen, die schon 01M0YT so bewusst stehen ließ.
+- **2026-12-14 08:46 · Sascha** — waiting: bughunt round 3 (background subagent) since 09:46
+- **2026-12-14 08:48 · Sascha** — hunt report: 0 findings, nothing written beyond this note | read as a diff since 983f589f8: core/ticket/trim.go, trim_test.go, afterdone_test.go, internal/cli/logbook.go, holdcap_test.go, core/release/notes/8RAKZC.md; read new to the hunt (the settle path and every caller of Settle/TrimLane/FileLane): core/lane/settle.go, core/move/move.go, internal/cli/flow.go (move command), internal/tui/model.go (moveTo, forceMove, settleMessage), internal/tui/signoff.go (accept) | not checked: the rest of flow.go and model.go outside the settle path (not touched by the ticket beyond those call sites); go vet + go test on core/ticket, core/lane, core/move, internal/cli, internal/tui all pass
+- **2026-12-14 08:48 · Sascha** — bughunt: done at c07998396 - 0 findings (0 change, 0 pre-existing) in 6 modules, follow-up hunt since 983f589f8; concurrency, error paths, input, permissions checked; files: core/lane/settle.go core/lane/settle_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/move/move.go core/release/notes/8RAKZC.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/afterdone_test.go core/ticket/checklist.go core/ticket/schema.go core/ticket/store.go core/ticket/trim.go core/ticket/trim_test.go internal/cli/checklist.go internal/cli/flow.go internal/cli/holdcap_test.go internal/cli/logbook.go internal/cli/logbook_test.go internal/cli/tickets.go internal/tui/model.go internal/tui/signoff.go internal/tui/trimholds_test.go internal/tui/view.go
+- **2026-12-14 08:49 · Sascha** — waiting: review (fresh agent via run-lane.sh, herdr tab) since 09:49
+- **2026-12-14 08:52 · Sascha** — review: done at c07998396
+- **2026-12-14 08:52 · Sascha** — review: fix-now: core/ticket/trim.go FileLane - treat an AfterDoneOpenError from s.Logbook as kept (errors.As, as TrimLane does), not as a problem; a test that adds an after-done step between List and Logbook is not needed, a unit check on the errors.As branch suffices
+- **2026-12-14 08:53 · Sascha** — Review-fix-now geschlossen: FileLane prüft den Fehler von s.Logbook mit errors.As auf AfterDoneOpenError und legt ihn unter kept ab (wie TrimLane) – ein zwischen List und Logbook hinzugefügter Schritt ist kein Fehlschlag mehr. Test 'FileLane, step added after the lane was read'. stop-after-fix=true von mir gesetzt (Fix <50 Zeilen, kein Lock, kein Parser). Die anderen review-gaps-Notizen (limit, 2x elsewhere) sind keine fix-now und bleiben.

@@ -142,6 +142,26 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 			t.Errorf("the owing ticket left the board: %v", statErr)
 		}
 	})
+	t.Run("FileLane, step added after the lane was read", func(t *testing.T) {
+		s, ts := trimStore(t, 2)
+		// prepare runs between the lane read and Logbook: adding the step
+		// there is the race a parallel 'dod --after-done --add' makes.
+		out, kept, err := s.FileLane("done", "as-20261214", func(tk *Ticket) error {
+			if tk.ID == ts[0].ID {
+				withAfterDone(t, s, tk.ID, StateTodo, false)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("FileLane error = %v, want none: the late step is a keep, not a failure", err)
+		}
+		if len(kept) != 1 || !strings.Contains(kept[0], Handle(ts[0].ID)) {
+			t.Fatalf("kept = %v, want it to name %s", kept, Handle(ts[0].ID))
+		}
+		if len(out) != 1 || out[0].ID != ts[1].ID {
+			t.Fatalf("filed %v, want only t01", out)
+		}
+	})
 	t.Run("TrimLane", func(t *testing.T) {
 		s, ts := trimStore(t, 4)
 		// Cap 1, newest t03 kept: t00, t01, t02 overflow; t00 still owes.
