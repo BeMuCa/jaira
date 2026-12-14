@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:15:50Z
+updated-at: 2026-12-14T00:15:58Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -92,3 +92,4 @@ Let stand: per-commit git calls (same loop shape as scripts/check-ticket-commits
 - **2026-12-14 00:14 · Berk** — in-progress round 4: per-commit names use --diff-filter=A (with --no-renames a rename to a term-named path is an A, so still caught; edits, mode changes and deletes of an existing term-named file pass). Merges: git diff-tree --cc -U0, only lines whose prefix is '+' in every parent column - new to all parents, i.e. conflict resolution / evil-merge content; a clean merge of master shows no such hunk (probe merge-master-in, master adding a term line, base = master tip: rc=0). awk written without sprintf %*s so mawk runs it too (checked with mawk). Not covered: a file NAME added only by a merge commit and removed later (lines in it are caught). Probes hunt3/run2.sh: sneaky binary utf8 addremove plusplus fname nulafter nulafter2 mergemsg mergeemail utf8b evil sub rc=1; editdel mode empty octopus rename clean rc=0.
 - **2026-12-14 00:14 · Berk** — critique round 6 (only the round-4 commit): let stand - two awk one-liners for normal and combined diffs; they parse different header shapes (@@ vs @@@, diff --git vs diff --cc), one program with both would be harder to read.
 - **2026-12-14 00:15 · Berk** — testing round 4: gates - go build ./... rc=0; no .go file in the branch diff, so the round-1 run (go test -race -p 1 ./core/role ok 61.023s) still stands; ./core/shipped does not exist on this branch. Fresh hunt on 0c5a4be (scratchpad hunt4/run2.sh): clean merges of master (same file, conflicts taken either side, octopus, binary) pass; evil-merge lines (new file, existing file, octopus, conflict mix) caught; mawk gives the same results. One gap: a file NAME added only by a merge commit and removed later passes (evilfname, mrenameevil rc=0) - its lines are caught. Not sent back: that would be the 4th testing send-back in a row (refused), the gap is narrow, and it is filed on follow-up GQ6D29 with the fix.
+- **2026-12-14 00:15 · Berk** — correction to the testing round 4 note: the merge-only file-name gap is NOT yet on GQ6D29 - 'jaira dod GQ6D29 --add' refused (ticket on its ref, not on disk; pulling it here would put it on this branch). Whoever picks up GQ6D29 adds it: git diff-tree -r --cc --name-only --diff-filter=A in the merge branch of the commit loop.
