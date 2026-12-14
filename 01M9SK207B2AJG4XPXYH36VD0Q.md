@@ -1,7 +1,7 @@
 ---
 id: 01M9SK207B2AJG4XPXYH36VD0Q
 title: "reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft"
-status: critique
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:01:27Z
+updated-at: 2026-12-14T08:01:32Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -30,6 +30,10 @@ outcome-resolves: 36VD0Q
 review-summary: |-
   core/role/builtin/jaira-dispatcher/scripts/busy.sh:63-71 the ancestor loop re-implements ppid_of (/proc stat or ps) inline — define ppid_of first and walk with it
   core/role/builtin/jaira-dispatcher/scripts/busy.sh:112-117 docker ps/inspect run unbounded inside reap.lock — a hung daemon (Docker Desktop starting) stalls every later reap round, the very case reap.sh:304ff bounds teardown for; run them under a timeout(1) that takes -k, and count a timeout as 'docker does not answer' (idle, DoD 9)
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft
