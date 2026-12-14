@@ -4,7 +4,7 @@ title: "reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft"
 status: backlog
 ready: true
 creator: Sascha
-assignee: as
+assignee: Sascha
 goal: "Nach dem Merge eines PRs entfernt reap.sh einen Worktree und schließt seine Tabs erst, wenn dort nichts mehr läuft und keine ungesicherten, gitignorierten Ergebnisse liegen – sonst bleibt er mit Grund 'busy' stehen."
 context: |-
   Was falsch ist: reap.sh hat nach einem Merge den Worktree eines Tickets entfernt und dessen Worker-Tab geschlossen, während dort ein ~30-Minuten-Render lief (docker compose run, Ausgabe in einen gitignorierten Ordner). Der Render starb, das Ergebnis war weg, niemand merkte es bis zum Morgen.
@@ -20,7 +20,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T06:15:21Z
+updated-at: 2026-12-14T07:47:13Z
+updated-by: Sascha
 ---
 
 # reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft
@@ -42,4 +43,4 @@ updated-at: 2026-12-14T06:15:21Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-14 07:47 · Sascha** — Sascha took this ticket over from as
