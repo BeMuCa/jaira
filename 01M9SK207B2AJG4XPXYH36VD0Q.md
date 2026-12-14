@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:05:21Z
+updated-at: 2026-12-14T09:05:26Z
 updated-by: Sascha
 claimed-by: NX2CFP-43283
 claimed-at: 2026-12-14T08:41:45Z
@@ -136,3 +136,10 @@ question: ""
 - **2026-12-14 08:46 · Sascha** — question to parent: review accepted, signoff gate refuses over AGENTS.md, CLAUDE.md, .jaira/lanes/in-progress.md — written during this session by a 'jaira update' to 0.6.12 (header 0.6.3->0.6.12, one paragraph in in-progress.md), not by this ticket; git status was clean at start. 1) (Recommended) commit them as 'chore(36VD0Q): board files to jaira 0.6.12' and move to signoff — matches what the shipped 0.6.12 binary writes, upstream master still says 0.6.3. 2) git restore them and move — PR stays pure, someone else's update is dropped here. 3) leave them, a person moves with --force. waiting: parent answer since 09:46
 - **2026-12-14 08:46 · Sascha** — decision (teamlead 2026-12-14): foreign AGENTS.md/CLAUDE.md/.jaira/lanes/in-progress.md from a jaira update to 0.6.12 -> git restore, not committed here (same as 8RAKZC); the PR stays this ticket's change only, 'jaira update' regenerates them
 - **2026-12-14 08:46 · Sascha** — report: busy.sh (lock jaira-busy / process cwd / one-off container) asked by reap.sh before tabs close and by close-tab.sh right before a close; worker skill + release note; branch pushed to origin/feat/36vd0q, 4 commits | signoff, context 225k of 1000k, cache warm 60 min after last answer | open for the person: DoD 11 (macOS lsof) and 12 (Docker Desktop /run/desktop bind source), review edges (claude via versioned binary path), board-file patch from jaira update kept at scratchpad 36vd0q-jaira-update-0.6.12.patch per teamlead decision
+- **2026-12-14 09:05 · Sascha** — Given back from signoff: beheben:
+- note: edge: claude is recognised by comm=claude only; a claude started through its versioned binary path (~/.local/share/claude/versions/<ver>) has comm=<ver>, so it and its MCP servers would count and the worktree never reaps - match /proc/<pid>/exe under .../claude/versions as well
+- note: edge: Docker Desktop on WSL can report a bind source as /run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/<distro>/<hash> (bughunt note b); under() misses such a container - DoD 12 is the person's check for exactly this
+angenommen:
+- note: limit: shells are excluded on purpose, so a job that is a bash loop counts only while a non-shell child runs (seen live: run-lane.sh counts during its sleep 20, not between)
+- note: limit: gitignored fresh results without a running job are not detected; the jaira-busy lock is the stated answer
+- note: limit: DoD 1 asks for the test in reap_test.go; it lives in busy_test.go (TestReapLeavesABusyWorktreeStanding) on the reap rig - same substance
