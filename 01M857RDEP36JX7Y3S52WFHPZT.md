@@ -33,7 +33,7 @@ commits:
   - 3f74a9af62ce9bf88d8c8706317e0c2a6be28d0e
   - 530d59bb391bed55f98a55e5bb6fe4be6e332c12
 created-at: 2026-11-23T22:17:22Z
-updated-at: 2026-12-14T00:09:19Z
+updated-at: 2026-12-14T00:09:21Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: worker-wfhpzt
@@ -117,3 +117,4 @@ Schnitt in baubare Teile: 1. Folgeticket 'Loops und Besetzung anzeigen' (nur Ans
 - **2026-11-26 11:00 · BeMuCa** — report: compact view sets tier (t) and agents (+/-) per lane and writes model-tier / agents into the lane file under a lock; 5 commits 7f954667c..b92876cf4 | review, context unknown | open: fresh review not started (the main session starts it); full race suite not run; a person should try t, + and - in a real terminal; a shipped lane set this way is skipped by 'jaira update --lanes' - whether update should carry the two keys over is a follow-up nobody has filed (creating a ticket sends a ref, and this worker does not push)
 - **2026-12-08 22:30 · Berk** — Berk 08.12.2026: graph on G, v stays the compact view, last card moves to End
 - **2026-12-13 22:00 · Berk** — Berk 13.12.: v wegwerfen, nur G. v and G now both open the graph view; the plain compact view is removed (Model.graph field and every !graph branch in internal/tui/pipeline.go, renderStep lost its graph parameter). Inside the graph q/esc quit as before, v and G go back to the board; lane focus accepts G as back too. Help, hint bar, README, docs/COMMANDS.md and the release note updated; test TestGOpens... replaced by TestVAndGOpenTheGraphView.
+- **2026-12-14 00:09 · Berk** — Berk accepted in the chat on 14.12.2026, Claude executed the move
