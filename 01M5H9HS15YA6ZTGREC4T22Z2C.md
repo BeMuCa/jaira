@@ -1,7 +1,7 @@
 ---
 id: 01M5H9HS15YA6ZTGREC4T22Z2C
 title: "CI und ein lokaler Hook lehnen Commits ab, die Arbeitgeber- oder Kundennamen tragen"
-status: in-progress
+status: critique
 ready: true
 creator: BeMuCa
 goal: "Kein Commit, keine Datei und keine Ticket-Notiz im Repo nennt Berks Arbeitgeber oder Kunden - weder im Inhalt noch in Author-/Committer-E-Mail - und die Pipeline weist einen PR ab, der es doch tut."
@@ -17,14 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:10:31Z
+updated-at: 2026-12-14T00:10:32Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
 claimed-at: 2026-12-14T00:05:05Z
-outcome-what: "mentions check moved from ci.yaml into its own .github/workflows/mentions.yaml on pull_request_target (contents: read; base checkout, PR head fetched by sha as data, base's scripts/check-mentions.sh run against it; the never-run-PR-code rule is a comment at the top); fork wording updated in the script and docs/COMMANDS.md"
-outcome-why: "fork PRs get no secrets under pull_request, so the old job saw an empty MENTION_DENYLIST and failed on every fork PR; Berk chose option B on 14.12."
-outcome-resolves: "DoD 5: fork PRs are checked; ci.yaml no longer fails red on them"
+outcome-what: "round 2: scripts/check-mentions.sh scans binary files (--text), survives invalid UTF-8 (grep -a, awk LC_ALL=C), and checks the lines each non-merge commit adds; mentions.yaml fetches refs/pull/N/head"
+outcome-why: "the testing lane's hunt found three ways a mention passed the check and an unverified bare-sha fetch"
+outcome-resolves: "DoD 1 and 5: the checker no longer lets binary, mis-encoded or added-then-removed mentions through"
 review-summary: none
 round: 4
 review-gaps: "folded the fetch and the check in .github/workflows/mentions.yaml into one step (both needed the same HEAD_SHA env; git fetch ignores MENTION_DENYLIST); no duplication elsewhere - ci.yaml no longer holds a mentions job, scripts/check-ticket-commits.sh is a different check; nothing orphaned (the script's fork sentence removed in in-progress was its only fork-specific line)"
