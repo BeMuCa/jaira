@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:05:49Z
+updated-at: 2026-12-14T09:05:57Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -144,3 +144,4 @@ angenommen:
 - note: limit: gitignored fresh results without a running job are not detected; the jaira-busy lock is the stated answer
 - note: limit: DoD 1 asks for the test in reap_test.go; it lives in busy_test.go (TestReapLeavesABusyWorktreeStanding) on the reap rig - same substance
 - **2026-12-14 09:05 · Sascha** — cockpit: given back to a new worker - nothing recorded about the old worker session (cache and context unknown); branch feat/36vd0q is the ticket's worktree's, worktree /home/alex/projects/.worktrees/jaira-36vd0q; reports to uds:/run/user/1000/cc-socks/96191.sock, the ticket's parent session
+- **2026-12-14 09:05 · Sascha** — parent session: uds:/run/user/1000/cc-socks/96191.sock
