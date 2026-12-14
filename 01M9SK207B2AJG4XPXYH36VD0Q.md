@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:47:16Z
+updated-at: 2026-12-14T07:47:20Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -46,3 +46,4 @@ claimed-at: 2026-12-14T07:47:16Z
 
 ## Progress
 - **2026-12-14 07:47 · Sascha** — Sascha took this ticket over from as
+- **2026-12-14 07:47 · Sascha** — parent session: uds:/run/user/1000/cc-socks/96191.sock
