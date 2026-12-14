@@ -176,8 +176,8 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Tr
 	for _, t := range ts {
 		// Asked before prepare, which stamps commits: a ticket that stays on
 		// the board must not be written to on the way past.
-		if open := t.AfterDoneOpen(); len(open) > 0 {
-			problems = append(problems, (&AfterDoneOpenError{Handle: Handle(t.ID), Open: open}).Error())
+		if owes := t.AfterDoneRefusal(); owes != nil {
+			problems = append(problems, owes.Error())
 			continue
 		}
 		if prepare != nil {

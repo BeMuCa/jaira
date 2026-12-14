@@ -571,16 +571,19 @@ func ParseOptions(body string) []DoDItem { return checklistUnder(body, optionHea
 // ParseAfterDoneItems extracts the checkboxes under an "After done" heading.
 func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, afterDoneHeadings) }
 
-// AfterDoneOpen returns the after-done items neither done nor superseded —
-// what still keeps the ticket out of the logbook.
-func (t *Ticket) AfterDoneOpen() []string {
+// AfterDoneRefusal is why this ticket may not go into the logbook yet: its
+// after-done items neither done nor superseded, or nil when there are none.
+func (t *Ticket) AfterDoneRefusal() *AfterDoneOpenError {
 	var open []string
 	for _, it := range t.AfterDoneItems {
 		if !it.Settled() {
 			open = append(open, it.Text)
 		}
 	}
-	return open
+	if len(open) == 0 {
+		return nil
+	}
+	return &AfterDoneOpenError{Handle: Handle(t.ID), Open: open}
 }
 
 func checklistUnder(body string, headings []string) []DoDItem {

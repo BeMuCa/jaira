@@ -5,7 +5,7 @@
 // a session: so it is the same after a night, a restart or another session.
 // register.tsx runs the commands; this file only reads what they printed.
 
-import { isPersons, oneLine, openOf, parse, PERSONS_TABS, WORKING, type Agent, type Item, type Lane } from './board.ts'
+import { isOpen, isPersons, oneLine, openOf, parse, PERSONS_TABS, WORKING, type Agent, type Item, type Lane } from './board.ts'
 import type { Tab } from './sessions.ts'
 
 export type Row = {
@@ -95,7 +95,7 @@ export function overviewOf(lanesJson: string, listJson: string, nextJson: string
   for (const t of [...tickets].sort((a, b) => newestFirst(a.updated_at ?? '', b.updated_at ?? ''))) {
     const lane = lanes.get(t.status)
     // Owed only once accepted: before the terminal lane the steps are not due.
-    const open = (t.after_done_items ?? []).filter(i => openOf([i]) > 0).map(i => oneLine(i.text))
+    const open = (t.after_done_items ?? []).filter(isOpen).map(i => oneLine(i.text))
     if (lane?.terminal === true && open.length > 0) owed.push({ ...row(t, t.assignee), reason: open.join('; ') })
     if (PARKED.has(t.status)) parked.push(row(t, t.updated_by || t.creator))
     else if (lane === undefined || lane.terminal === true || isPersons(lane)) continue

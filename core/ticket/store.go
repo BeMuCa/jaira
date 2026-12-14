@@ -595,8 +595,8 @@ func (s *Store) Logbook(id, folder string) (string, error) {
 	// Checked here, where every way off the board passes — logbook <id>,
 	// logbook --all, a doorway lane, a lane cap — so none of them can file
 	// away a ticket that still owes something after acceptance.
-	if open := t.AfterDoneOpen(); len(open) > 0 {
-		return "", &AfterDoneOpenError{Handle: Handle(t.ID), Open: open}
+	if owes := t.AfterDoneRefusal(); owes != nil {
+		return "", owes
 	}
 	dir := filepath.Join(s.LogbookDir(), filepath.Base(folder))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
