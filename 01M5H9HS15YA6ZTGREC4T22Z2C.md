@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:07:42Z
+updated-at: 2026-12-14T00:09:11Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -39,7 +39,7 @@ back-count: 1
 
 ## Definition of Done
 
-- [x] Ein CI-Job in .github/workflows/ci.yaml prueft bei jedem PR den Diff gegen master und Author-/Committer-E-Mail jedes Commits gegen die Regex-Liste aus dem Secret MENTION_DENYLIST und schlaegt bei einem Treffer mit Zeile und Commit fehl; fehlt das Secret, schlaegt der Job mit einer klaren Meldung fehl statt still zu bestehen
+- [x] Ein CI-Job (seit Option B vom 14.12. in .github/workflows/mentions.yaml statt ci.yaml) prueft bei jedem PR den Diff gegen master und Author-/Committer-E-Mail jedes Commits gegen die Regex-Liste aus dem Secret MENTION_DENYLIST und schlaegt bei einem Treffer mit Zeile und Commit fehl; fehlt das Secret, schlaegt der Job mit einer klaren Meldung fehl statt still zu bestehen
   proof: .github/workflows/ci.yaml:33 job mentions; scripts/check-mentions.sh scan_names + scan_added + commit loop; scratchpad shell test 27/27, hooks exercised in a fixture by the testing lane
 - [x] scripts/check-mentions.sh macht dieselbe Pruefung lokal, liest die Liste aus $XDG_CONFIG_HOME/jaira/mention-denylist (Fallback ~/.config/jaira/mention-denylist), und docs/COMMANDS.md sagt, wie man es als pre-commit- und pre-push-Hook einhaengt
   proof: scripts/check-mentions.sh:24-29 (MENTION_DENYLIST, else XDG file, fallback HOME/.config); docs/COMMANDS.md:288 section 'Keeping a name out of the repository' with the pre-commit/pre-push hooks
