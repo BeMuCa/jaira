@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-14T00:26:16Z
+updated-at: 2026-12-14T00:26:18Z
 updated-by: Berk
 outcome-what: "Rewrote the graph view (v/G): new internal/tui/graph.go draws the lanes in one centred row on the layerCanvas - name in the top edge, tier/Person in the bottom edge, arrows between, loop rails under the row with ▲ into the target and a label with the limit, one block per agent for agentic lanes with agents>=2 (rows in one box from 4 agents or when the height is short), three shrink stages then a sideways window around the focused lane with ◀n/n▶ and an outside line. pipelineSteps/workerLines read only the tickets the board filter lets through; M, u, / work in the graph (filterBack returns / to it), esc clears a filter before leaving; workers on hidden tickets show as +n. Old snake, legend and renderStep removed; help, README, COMMANDS and release note updated."
 outcome-why: "WFHPZT left the graph a snake of text cells without drawn loops or fan-out and unfiltered; Berk accepted the brainstorm's first cut (graph.md L30-L34) on 13.12.2026."
@@ -135,3 +135,4 @@ review-verdict-gaps: |-
 - **2026-12-14 00:02 · Berk** — bughunt: done at 36302f5d0 - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt since ef3783f88; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/T00F1K.md docs/COMMANDS.md internal/tui/graph.go internal/tui/graph_test.go internal/tui/model.go internal/tui/pipeline.go internal/tui/pipeline_test.go internal/tui/view.go
 - **2026-12-14 00:09 · Berk** — review: done at 36302f5d0
 - **2026-12-14 00:19 · Berk** — Berk 14.12.2026 nach dem Ansehen: 'the graph is too small, i want to see something and be able to read the names'. Zurueck nach in-progress fuer den neuen DoD-Punkt.
+- **2026-12-14 00:26 · Berk** — in-progress round 3 (Berk: too small, names unreadable): the three shrink stages are gone. A box is 2+max(10, name, tier foot) wide, so every name is whole; where the row is wider than the terminal the existing window scroll takes over (Berk's 14 lanes scroll at 120 too, ~6-7 lanes visible; at 80 ~4). Plain boxes get up to 5 content lines: the count line, then handles (held ones first with ◆, '+n more' when cut). graphLines picks the most content lines that fit the height, blocks before rows at equal lines - so at 80x24 the boxes get 3 lines (count + 2 handles) instead of none. pipelineStep.handles added (shown tickets per lane in board order). Not done: fan-out blocks stay 3 lines (one agent each); a name wider than the terminal is still cut by the window (edge only).
