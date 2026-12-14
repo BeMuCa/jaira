@@ -26,7 +26,7 @@ commits:
   - e52edb619f88ea39588aae5734e308dc65818f9d
   - ed438ace6b88f9f8d37857de02f692a1ba87629a
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T10:16:24Z
+updated-at: 2026-12-14T10:16:29Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -156,3 +156,8 @@ angenommen:
 - **2026-12-14 09:19 · Sascha** — waiting: review lane (fresh agent via run-lane.sh in a Herdr tab) since 10:19
 - **2026-12-14 09:23 · Sascha** — review: done at ed438ace6
 - **2026-12-14 09:23 · Sascha** — report: give-back fixed — busy.sh knows claude by its versioned binary (/proc exe) and maps Docker Desktop's bind alias through mountinfo; 2 commits, bughunt 0, review accept | signoff, context unknown | open for the person: DoD 11 (macOS lsof), DoD 12 (Docker Desktop compose run, now shows the real path), 4 review notes (alias on /mnt/c unverified, hanging docker ~45s per worktree, any non-shell process keeps the worktree, +1)
+- **2026-12-14 10:16 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: real_of maps a Docker Desktop alias through mountinfo field 4, which is the path relative to the source filesystem's root; right for worktrees on the distro's root filesystem (every alias on this machine is 8:48 ext4), unverified for a worktree on /mnt/c or another mount (hunt round 3 said so too)
+- note: limit: with a hanging docker daemon every worktree in one reap round waits up to ~45s (ps + inspect each bounded at 20s+5s), under reap.lock; nothing is cached between worktrees
+- note: limit: any non-shell process in the worktree - a person's editor, a dev server - keeps the worktree until it ends; that is the acceptance rule (one round too long beats removing under a job)
+- note: limit: a job started between busy.sh answering idle and git worktree remove is still lost (seconds, under reap.lock; stated in the in-progress note)
