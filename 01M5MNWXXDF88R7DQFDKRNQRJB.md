@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-23T15:26:01Z
-updated-at: 2026-12-14T00:08:34Z
+updated-at: 2026-12-14T00:08:37Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: "fix-RNQRJB"
@@ -70,3 +70,4 @@ hunt-verdict: "none: touched code is one bool gate and one script flag"
 - **2026-12-14 00:01 · Berk** — Berk 14.12.2026 im Chat (accept all): Option B. Bei --json wird der Hinweis weder gedruckt noch als gezeigt gemerkt; er ist fuer Menschen. spawn.sh:241 (show --brief 2>/dev/null) im selben Zug mitnehmen.
 - **2026-12-14 00:08 · Berk** — critique 3 (Dec 14): clean. Under --json the hint is skipped before any marker write (update.go quiet param). spawn.sh:241 now passes --json; --brief wins over --json in tickets.go:791 so its output is unchanged; role_test.go:696 mock pattern updated to match.
 - **2026-12-14 00:08 · Berk** — optimize (Dec 14): nothing to remove. One bool param, one test, one flag in a script; no duplicate helpers added.
+- **2026-12-14 00:08 · Berk** — testing (Dec 14): verified with two built binaries on a scratch board (A --json silent, B plain shows hint, C silent). core/shipped does not exist on this branch's base, so that package could not be tested.
