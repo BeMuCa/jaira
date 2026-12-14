@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KRHB3FMQDH04Z1YTE87T
 title: "Zwei Worker treffen sich auf einem Join-Board und einigen sich, wie ihre Teile zusammenpassen"
-status: human
+status: todo
 ready: true
 creator: BeMuCa
 assignee: BeMuCa
@@ -19,12 +19,12 @@ related:
   - 01M4X5JKRN4AV3KX56SES0EG0M
 commits: []
 created-at: 2026-10-14T12:18:51Z
-updated-at: 2026-11-30T11:45:10Z
+updated-at: 2026-12-13T22:37:57Z
 updated-by: Berk
 claimed-by: teamlead-lane-graph
 claimed-at: 2026-11-23T22:45:37Z
 question: "Join/Diskussion/Uebergabe (YTE87T): welchen Schnitt bauen? Entwurf in der Notiz 'Brainstorm 2'. A) alles in Reihenfolge: Uebergabe (YA7KW7, laeuft schon) -> Lane-Art Uebergabe DEGZ5T -> Join VBYDNG -> Diskussion mit agree NB5M9V -> boards map 8469F5 -> Board Map TUI 3N0AP8 -> Kind-Tickets GCCHN4. Kosten: 5 Lane-Schluessel, 2 Kommandos, 6 Tickets. B) nur Uebergabe + Join + Board Map (ohne Diskussion, ohne Kind-Tickets): 3 Schluessel, 4 Tickets; Diskussion bleibt Handarbeit ueber Uebergaben. C) nur YA7KW7, Rest liegen lassen, bis zwei Boards im echten Betrieb laufen. Dazu drei Einzelfragen: 1) Join-ID = Handle des wartenden Tickets, keine eigene ID - ok? 2) Uebergabe traegt vorerst Text oder ein Ticket, keine Datei (Dateien erst mit FCMP17) - ok? 3) Parallele Lanes: status bleibt eine Lane, parallel = Kind-Tickets + Join, fuer dein optimize-Beispiel sofort agents: 3 plus Skill im selben Prompt - ok? Empfehlung: A, und 1-3 ja."
-round: 2
+round: 3
 back-from: human
 back-by: person
 back-count: 1
@@ -93,3 +93,4 @@ Was dagegen spricht: fuenf neue Lane-Schluessel und zwei Kommandos sind viel fue
 Nicht geprueft: wie sich zwei Sessions vertragen, die fast gleichzeitig auf dieselbe Ticket-Datei schreiben (Uebergabe auf dem Sender- oder dem Empfaenger-Ticket ablegen) - das klaert die Plan-Lane von YA7KW7 am Code.
 - **2026-11-30 04:00 · Berk** — Teamlead 2026-11-30, Nachtrag nach dem Bau von YA7KW7: Der Reviewer hat mit einem Bare-Remote und zwei Klonen ausgefuehrt, dass ein 'jaira move' aus Klon 2 einen Ref pusht, der eine zuvor aus Klon 1 gepushte Notiz desselben Tickets verliert. Das gab es vor YA7KW7 (verwandt: 1K3RA8, Schreibbefehl holt den Ref selbst nach). Es trifft den ganzen Schnitt hier, weil jede Uebergabe auf das Ticket des Empfaengers schreibt - also zwei Sessions auf einer Datei. Bevor Join- und Diskussions-Lanes gebaut werden, sollte 1K3RA8 gemergt sein oder dieser Fall dort ausdruecklich geprueft werden.
 - **2026-11-30 11:45 · Berk** — Berk 30.11.: Kind-Tickets sind der Weg. Die Abhaengigkeit wird beim Anlegen festgelegt: Ticket A bekommt mit, dass es auf Ticket B wartet (z.B. blocked-by/depends-on B), und die Join-Lane laesst A erst weiter, wenn B die geforderte Lane erreicht hat. Pruefen, ob das vorhandene blocked-by dafuer reicht, statt ein neues Feld zu bauen.
+- **2026-12-13 22:37 · Berk** — Entscheidung Berk im Chat 13.12.2026: Schnitt A, alle sieben in dieser Reihenfolge: YA7KW7 -> DEGZ5T -> VBYDNG -> NB5M9V -> 8469F5 -> 3N0AP8 -> GCCHN4. NB5M9V und GCCHN4 nicht zurueckstellen (Claude hatte vorgeschlagen, sie erst bei zwei echten Boards zu bauen; Berk: warum warten). Einzelfragen 1-3: ja (Join-ID = Handle des wartenden Tickets; Uebergabe traegt Text oder Ticket, keine Datei; parallel = Kind-Tickets + Join, agents: 3 fuer optimize).

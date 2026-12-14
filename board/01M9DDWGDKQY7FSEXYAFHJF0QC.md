@@ -19,16 +19,17 @@ related:
   - 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits: []
 created-at: 2026-12-09T12:54:04Z
-updated-at: 2026-12-09T12:54:04Z
+updated-at: 2026-12-13T21:54:44Z
+updated-by: Berk
 ---
 
 # Der Teamlead schneidet ein zu grosses Ticket in kleinere, verlinkte Tickets, bevor es gebaut wird
 
 ## Definition of Done
 
-- [ ] Die Teamlead-Rolle prueft vor dem Start jedes Ticket: ab 8 DoD-Punkten oder bei mehr als einem eigenstaendig auslieferbaren Teil wird es in Folgetickets geschnitten (--follows oder --parent), jedes allein mergebar
+- [ ] Die Teamlead-Rolle prueft vor dem Start und waehrend der Arbeit: geht ein Ticket ueber sein urspruengliches Ziel hinaus oder enthaelt es Arbeit, die nicht zu seiner Aufgabe gehoert, wird dieser Teil als eigenes Ticket abgeschnitten (--follows oder --parent), jedes allein mergebar
 - [ ] Der Schnitt steht als Notiz am Ursprungsticket: welche Teile, warum so geschnitten
-- [ ] Ein Ticket, das waehrend der Arbeit ueber die Grenze waechst, meldet die pre-process-Lane statt weiterzubauen
+- [ ] Waechst ein Ticket waehrend der Arbeit ueber sein Ziel hinaus, meldet die Lane das (Notiz plus Vorschlag fuer das abgeschnittene Ticket), statt weiterzubauen
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 
 ## Options
@@ -41,4 +42,4 @@ updated-at: 2026-12-09T12:54:04Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-13 21:54 · Berk** — Berk 13.12.: nicht die Zahl der DoD-Punkte ist die Grenze, sondern ob ein Ticket ueber sein urspruengliches Ziel hinausgeht und Arbeit enthaelt, die nicht zu seiner Aufgabe gehoert. Wie klein geschnitten wird, kann spaeter eine Teamlead-Einstellung werden (Brainstorm Teamlead-Stile, 13.12.); das heutige Verhalten bleibt der Standard.

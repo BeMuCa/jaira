@@ -19,13 +19,15 @@ tags:
   - lanes
 blocked-by:
   - 01M9816FXTEQRH5NQT0DTGZQRJ
+  - 01M9RPDZSKFPSC9ZCMJASESS6P
 related:
   - 01M803BW9Q21K6F982HTHT600Q
   - 01M67K7JAF6R9N2VSPEW3CBCN6
 follows: 01M9816FXTEQRH5NQT0DTGZQRJ
 commits: []
 created-at: 2026-12-09T12:49:24Z
-updated-at: 2026-12-09T12:49:24Z
+updated-at: 2026-12-13T21:55:22Z
+updated-by: Berk
 ---
 
 # Fester Board-Bench: ein eingefrorener Satz goldener Tickets mit Basislinie, den man nach einem Modellwechsel neu faehrt

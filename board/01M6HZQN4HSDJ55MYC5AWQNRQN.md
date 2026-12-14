@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:37:44Z
+updated-at: 2026-12-13T23:15:02Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:34:50Z
@@ -374,3 +374,4 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 15:30 · Berk** — testing: note: edge: the unreadable-ref entry always reads '(no messages file)'; class: the text names one cause while refsync.go:1241 comment covers two (no messages file, or a tip that is not a commit); example: a ref whose tip is a blob shows as 'message from ghostblob: unreadable inbox ref (no messages file)'; fix: say 'unreadable inbox ref' only, or name both causes in the text. Not a blocker: fetch exits 0, valid messages arrive, one entry per ref, no duplicate on a second fetch.
 - **2026-12-01 15:36 · Berk** — review: done at f33fd38ab
 - **2026-12-01 15:37 · Berk** — worker w-wqnrqn: WQNRQN in signoff (review accept at f33fd38ab). Gates before push: go vet ./... clean; scripts/check-ticket-commits.sh ok; touched packages green (lanes + my own run of core/inbox core/refsync internal/tui). scripts/shipped-history.sh --check fails only because origin/master is 56 commits ahead with 6 release versions this branch has not merged; the branch does not touch core/shipped/shipped.sha256 and merges with origin/master without conflict (git merge-tree), so the PR merge ref carries master's list. Pushing feat/WQNRQN-inbox. The ticket file's signoff state rides with VX6N7V's first code commit on this branch. Open for the person at signoff: DoD 20 (seen in a real terminal) and the review notes.
+- **2026-12-13 23:15 · Berk** — tui inbox tests: 12 failures were stale fixtures, not product code. The fixture's done ticket derives pr_ready (finished, no PR) by design, so the 'empty inbox' tests saw an extra entry; newInboxModel now acks it. Times in the failure output mix UTC/CET only in the printout; ordering is by instant. Comms icon replaced by ASCII (@ n, card 'new') under VX6N7V.

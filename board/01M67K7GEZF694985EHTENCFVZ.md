@@ -1,7 +1,7 @@
 ---
 id: 01M67K7GEZF694985EHTENCFVZ
 title: "Neue Lane-Arten: eine Lane, die nur einen Skill startet, und Automations-Lanes (Artefakte, E-Mail, API-Aufrufe, Telegram senden/empfangen, Video-Upload)"
-status: human
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -15,9 +15,15 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 0337461546a9a2edf7e10dea318c22c39e1dde1c
+  - 5a661c619d97bfc7e0ffd7e07de16fdcd41d1671
+  - 5b1bf71568c288f6ef4c85fedeb41c9fd6e5a2d1
+  - ce8fafc4d57a7488266f9f7da792ba963fc9419f
+  - 058099abdcd6cd113f760bc505cde360bc17e4b5
+  - 2a2791bfadcec1c44373b4e61bc5aed20300c8a4
 created-at: 2026-10-30T23:44:56Z
-updated-at: 2026-11-30T20:08:28Z
+updated-at: 2026-12-14T00:06:45Z
 updated-by: Berk
 claimed-by: encfvz-worker
 claimed-at: 2026-11-30T19:50:35Z
@@ -270,3 +276,5 @@ Offene Fragen an berkc
 2. merge origin/master into feat/ENCFVZ-skill-lane, run a delta bughunt, then move - trade-off: 1067 commits, textual conflicts in announce.go/gate.go/lanesection_test.go/jaira-worker SKILL.md (bughunt 23.11.), a new review round
 3. the person moves it with --force - trade-off: the gate is overridden instead of satisfied
 - **2026-11-30 20:08 · Berk** — report: round 4 fixed the three give-back findings (receipt race, blocked detour via parked-from, quoted script path), 3 commits ce8fafc4d..2a2791bfa, each fix with a test that fails without it; review accept | human, context unknown | open: the 8 pre-existing uncommitted board files block the signoff gate (question on the ticket, needs a person); review edges L parked-from never cleared, hand-set receipt/parked-from via jaira set; follow-up JRQQH4 filed
+- **2026-12-14 00:00 · Berk** — Berk 14.12.2026 (chat, accept all): option 1 - the 8 uncommitted board files in the worktree were discarded (they were the installed jaira's rewrite of lanes/AGENTS/CLAUDE, not ENCFVZ work); on to signoff. Master merge when the PR is opened.
+- **2026-12-14 00:06 · Berk** — Berk accepted in the chat on 14.12.2026, Claude executed the move
