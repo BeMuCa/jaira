@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:40:55Z
+updated-at: 2026-12-14T08:41:06Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -34,7 +34,7 @@ back-by: lane
 back-count: 1
 review-gaps: "round 2 fix: moved block only, no new code beyond one test; nothing removed. Kept from round 1: busy.sh's timeout probe mirrors reap.sh:432 (separate scripts); /proc scan forks readlink per process (0.4 s / 83 processes); close-tab.sh computes main as reap.sh:181 does."
 test-verdict: "pass: round 3 — go test -race -count=1 ./core/role ./core/shipped RC=0 (full suite RC=0 at 0ecc14327 before the move); shipped-history --check ok; DoD 1-10 verified, proofs re-checked after the close-tab.sh move; TestBusyLetsAWorkerParkAndHoldsItsClose exercises the bughunt case (park with lock, kept busy past the window, closed once the lock is gone) and is red on the previous close-tab.sh; 11 and 12 left for the person. busy.sh writes nothing; close-tab's park write unchanged."
-hunt-verdict: "fail: bughunt done at 2eee992f4, 1 change (close-tab.sh busy check before park drops parked=), 0 pre-existing"
+hunt-verdict: "pass: bughunt done at 0ecc14327, 0 change, 0 pre-existing (follow-up since 2eee992f4; round-1 change finding fixed in 0ecc14327)"
 ---
 
 # reap.sh räumt einen Worktree weg, in dem noch ein langer Job läuft
