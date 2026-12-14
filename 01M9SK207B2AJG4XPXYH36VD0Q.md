@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:12:20Z
+updated-at: 2026-12-14T09:12:24Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -70,7 +70,7 @@ question: ""
 - [x] Ein Worker kann einen Worktree für einen langen Job ausdrücklich sperren, reap.sh respektiert das (Test)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:59 lock <git dir>/jaira-busy; documented in core/role/builtin/jaira-worker/SKILL.md '### A job that outlives your turn'; core/role/busy_test.go 'locked with a reason', 'locked without a reason'
 - [x] Kopfkommentar von reap.sh nennt die neuen Ausnahmen
-  proof: core/role/builtin/jaira-dispatcher/scripts/reap.sh:29-34 (usage text lists the busy exception); core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:41; core/role/builtin/jaira-dispatcher/scripts/busy.sh:9-40
+  proof: core/role/builtin/jaira-dispatcher/scripts/reap.sh:29-34 (usage text lists the busy exception); core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:41; core/role/builtin/jaira-dispatcher/scripts/busy.sh:9-42
 - [x] busy-Prozesse: alle mit cwd im Worktree ausser claude, Shells und direkten claude-Kindern (MCP/LSP); ein Job aus dem Bash-Tool (Enkel) zaehlt (decision teamlead 2026-12-14)
   proof: core/role/builtin/jaira-dispatcher/scripts/busy.sh:84 (claude, shells), :86 (direct child of claude); core/role/busy_test.go 'a Bash-tool job under claude' (busy), 'claude, its shell and its direct children' (idle); red without :86
 - [x] busy-Container: nur One-off (com.docker.compose.oneoff=True) und Container ohne Compose-Projekt; Stack-Dienste bleiben bei teardown (decision teamlead 2026-12-14)
