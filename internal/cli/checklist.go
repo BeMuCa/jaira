@@ -17,6 +17,7 @@ func newDoDCmd() *cobra.Command {
 		todo       bool
 		superseded bool
 		plan       bool
+		afterDone  bool
 		option     string
 		add        []string
 		proof      string
@@ -56,6 +57,15 @@ By default this addresses the Definition of Done. Use --plan for the Plan
 checklist, which records the method being followed rather than the criteria for
 acceptance.
 
+Use --after-done for what is still owed once the work is accepted — build an
+artifact, upload it, set a tag. Those steps do not hold up the move into the
+terminal lane, where they are open by definition; they hold up 'jaira logbook',
+which refuses the ticket until each is --done, or --superseded with a --proof
+naming who has it now:
+
+  jaira dod <id> --after-done --add "upload the video to the release page"
+  jaira dod <id> 1 --after-done --done --proof "uploaded 14.12. 09:12, release v0.7.0"
+
 Record the evidence for an item in the same call that ticks it, with --proof:
 
   jaira dod <id> 2 --done --proof "internal/tui/browse.go:144 ... covered by TestX"
@@ -72,8 +82,13 @@ line rather than stacking a second one.`,
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			sec := ticket.SectionDoD
-			if plan {
+			switch {
+			case plan && afterDone:
+				return fail(ExitUsage, "usage", "--plan and --after-done name two different checklists; pass one")
+			case plan:
 				sec = ticket.SectionPlan
+			case afterDone:
+				sec = ticket.SectionAfterDone
 			}
 			if (proof != "" || text != "") && (option != "" || len(add) > 0) {
 				return fail(ExitUsage, "usage", "--proof and --text address a single existing item; they cannot be combined with --add or --option")
@@ -189,10 +204,7 @@ line rather than stacking a second one.`,
 				return err
 			}
 
-			items := t.DoDItems
-			if plan {
-				items = t.PlanItems
-			}
+			items := sectionItems(t, sec)
 			if g.jsonOut {
 				env, err := envFor(s, t)
 				if err != nil {
@@ -221,11 +233,25 @@ line rather than stacking a second one.`,
 	f.BoolVar(&todo, "todo", false, "mark the item as not started")
 	f.BoolVar(&superseded, "superseded", false, "retire the item: it did not happen and will not, written as [-]")
 	f.BoolVar(&plan, "plan", false, "address the Plan checklist instead of the Definition of Done")
+	f.BoolVar(&afterDone, "after-done", false, "address the After done checklist: what is owed after acceptance, and what 'jaira logbook' waits for")
 	f.StringArrayVar(&add, "add", nil, "append a new item; repeat for several, in order")
 	f.StringVar(&option, "option", "", "tick a step option for this ticket, e.g. --option planning (with --todo to untick)")
 	f.StringVar(&proof, "proof", "", "record evidence for the item; combine with --done to tick and record in one call")
 	f.StringVar(&text, "text", "", "reword the item, leaving its state and its proof alone")
 	return cmd
+}
+
+// sectionItems is the parsed checklist of one section.
+func sectionItems(t *ticket.Ticket, sec ticket.Section) []ticket.DoDItem {
+	switch sec {
+	case ticket.SectionPlan:
+		return t.PlanItems
+	case ticket.SectionAfterDone:
+		return t.AfterDoneItems
+	case ticket.SectionOptions:
+		return t.Options
+	}
+	return t.DoDItems
 }
 
 // addChecklistItems writes new items into a section.
@@ -263,10 +289,7 @@ func addChecklistItems(cmd *cobra.Command, id string, sec ticket.Section, items 
 		}
 		return emit(cmd.OutOrStdout(), ticketJSON(t, env.Lanes))
 	}
-	list := t.DoDItems
-	if sec == ticket.SectionPlan {
-		list = t.PlanItems
-	}
+	list := sectionItems(t, sec)
 	w := cmd.OutOrStdout()
 	fmt.Fprintf(w, "%s %s\n", ticket.Handle(t.ID), sec)
 	for i, it := range list {

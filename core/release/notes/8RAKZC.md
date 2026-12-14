@@ -1,0 +1,5 @@
+- Write what is still owed after acceptance onto the ticket with `jaira dod <id> --after-done --add "<step>"`; tick it with `jaira dod <id> <n> --after-done --done`, or hand it off with `--superseded --proof "<who has it now>"`.
+- ! `jaira logbook <id>` now refuses a ticket whose after-done checklist has an open step (exit 3, `after_done_open`); `logbook --all`, a logbook-on-entry lane and a lane cap leave such a ticket on the board and name it — keep or hand off the step first.
+- `jaira show --json` and `jaira list --json` carry the new `after_done_items` list, and the ticket view in the TUI shows it under "after done".
+- The cockpit's Overview lists accepted tickets with open after-done steps under "Owed after done", each with the steps still open.
+- The teamlead role sets an alarm with a deadline for every promise that involves waiting, and checks the result itself at its source when it fires.

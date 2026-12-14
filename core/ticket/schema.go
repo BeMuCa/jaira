@@ -431,6 +431,11 @@ type Ticket struct {
 	// ticket skips planning or review without those lanes being removed.
 	Options []DoDItem
 
+	// AfterDoneItems are the checkboxes under an "After done" heading: what is
+	// still owed once the work is accepted. They leave the terminal lane open
+	// and keep the ticket out of the logbook until each is done or superseded.
+	AfterDoneItems []DoDItem
+
 	// Body is the markdown following the frontmatter.
 	Body string
 	// Path is where this ticket was loaded from.
@@ -534,11 +539,18 @@ var optionHeadings = []string{"options", "steps needed", "optionen"}
 // there — as opposed to the criteria that decide whether it worked.
 var planHeadings = []string{"plan", "steps", "vorgehen"}
 
+// afterDoneHeadings matches the section holding what is owed after
+// acceptance. None of them may contain another section's heading word — a
+// heading reading "After done steps" would also match "steps" and be counted
+// twice — and none of the others may contain one of these.
+var afterDoneHeadings = []string{"after done", "after acceptance", "nach der abnahme"}
+
 // DoDHeadings and PlanHeadings expose the recognised section names so a renderer
 // can tell which parts of a body it has already displayed as a checklist.
-func DoDHeadings() []string    { return dodHeadings }
-func OptionHeadings() []string { return optionHeadings }
-func PlanHeadings() []string   { return planHeadings }
+func DoDHeadings() []string       { return dodHeadings }
+func OptionHeadings() []string    { return optionHeadings }
+func PlanHeadings() []string      { return planHeadings }
+func AfterDoneHeadings() []string { return afterDoneHeadings }
 
 // ParseDoDItems extracts the checkboxes under a Definition of Done heading.
 //
@@ -555,6 +567,21 @@ func ParsePlanItems(body string) []DoDItem { return checklistUnder(body, planHea
 
 // ParseOptions extracts the checkboxes under an Options heading.
 func ParseOptions(body string) []DoDItem { return checklistUnder(body, optionHeadings) }
+
+// ParseAfterDoneItems extracts the checkboxes under an "After done" heading.
+func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, afterDoneHeadings) }
+
+// AfterDoneOpen returns the after-done items neither done nor superseded —
+// what still keeps the ticket out of the logbook.
+func (t *Ticket) AfterDoneOpen() []string {
+	var open []string
+	for _, it := range t.AfterDoneItems {
+		if !it.Settled() {
+			open = append(open, it.Text)
+		}
+	}
+	return open
+}
 
 func checklistUnder(body string, headings []string) []DoDItem {
 	lines := strings.Split(body, "\n")
@@ -719,6 +746,7 @@ func (t *Ticket) Clone() *Ticket {
 	c.DoDItems = slices.Clone(t.DoDItems)
 	c.PlanItems = slices.Clone(t.PlanItems)
 	c.Options = slices.Clone(t.Options)
+	c.AfterDoneItems = slices.Clone(t.AfterDoneItems)
 	if t.doc != nil {
 		d := *t.doc
 		c.doc = &d
@@ -810,6 +838,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.DoDItems = ParseDoDItems(t.Body)
 	t.PlanItems = ParsePlanItems(t.Body)
 	t.Options = ParseOptions(t.Body)
+	t.AfterDoneItems = ParseAfterDoneItems(t.Body)
 	t.ModelTier = str(FieldModelTier)
 	t.Question = str(FieldQuestion)
 	t.Mode = str(FieldMode)

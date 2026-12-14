@@ -354,6 +354,8 @@ export const filterWords = {
 export const overviewWords = {
   button: 'Overview',
   title: 'Board overview',
+  // Steps still open on a ticket's after-done checklist; logbook waits for them.
+  owed: 'Owed after done',
   working: 'In work',
   queue: 'Queue',
   parked: 'Put back',

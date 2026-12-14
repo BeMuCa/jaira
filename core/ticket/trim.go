@@ -89,6 +89,13 @@ func (s *Store) TrimLane(lane string, keep int, folder, newest string) ([]Trimme
 	var out []Trimmed
 	for _, t := range over {
 		dst, err := s.Logbook(t.ID, folder)
+		var owes *AfterDoneOpenError
+		if errors.As(err, &owes) {
+			// Still owed something after acceptance: it stays on the board,
+			// over the cap, until it is kept. A cap is housekeeping and must
+			// not jam on one ticket nor file it away unkept.
+			continue
+		}
 		if err != nil {
 			return out, err
 		}
@@ -167,6 +174,12 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Tr
 	})
 	var out []Trimmed
 	for _, t := range ts {
+		// Asked before prepare, which stamps commits: a ticket that stays on
+		// the board must not be written to on the way past.
+		if open := t.AfterDoneOpen(); len(open) > 0 {
+			problems = append(problems, (&AfterDoneOpenError{Handle: Handle(t.ID), Open: open}).Error())
+			continue
+		}
 		if prepare != nil {
 			if err := prepare(t); err != nil {
 				problems = append(problems, fmt.Sprintf("%s: %v", Handle(t.ID), err))

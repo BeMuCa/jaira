@@ -1,0 +1,162 @@
+package ticket
+
+import (
+	"errors"
+	"os"
+	"strings"
+	"testing"
+)
+
+// The after-done checklist is read only under its own heading, in each of its
+// spellings, and never mistaken for — nor mixed into — the definition of done
+// or the plan beside it.
+func TestParseAfterDoneItemsKeepsToItsOwnHeading(t *testing.T) {
+	for _, heading := range []string{"## After done", "## After acceptance", "### Nach der Abnahme", "## AFTER DONE"} {
+		t.Run(heading, func(t *testing.T) {
+			body := "# t\n\n## Definition of Done\n\n- [ ] criterion\n\n## Plan\n\n- [x] step\n\n" +
+				heading + "\n\n- [ ] upload\n- [-] tag\n  proof: handed to the release\n\n## Progress\n\n- [ ] not a checklist item\n"
+			got := ParseAfterDoneItems(body)
+			if len(got) != 2 || got[0].Text != "upload" || got[1].State != StateSuperseded || got[1].Proof != "handed to the release" {
+				t.Fatalf("after-done items = %+v, want upload [ ] and tag [-] with its proof", got)
+			}
+			if dod := ParseDoDItems(body); len(dod) != 1 || dod[0].Text != "criterion" {
+				t.Errorf("definition of done = %+v, want only the criterion", dod)
+			}
+			if plan := ParsePlanItems(body); len(plan) != 1 || plan[0].Text != "step" {
+				t.Errorf("plan = %+v, want only the step", plan)
+			}
+		})
+	}
+}
+
+// AddItem on a ticket that has no after-done section creates it, and the item
+// lands under it rather than under the definition of done.
+func TestAddAfterDoneItemCreatesTheSection(t *testing.T) {
+	body := "# t\n\n## Definition of Done\n\n- [ ] criterion\n"
+	got, err := AddItem(body, SectionAfterDone, "upload the video")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "## After done\n\n- [ ] upload the video") {
+		t.Fatalf("body = %q, want an After done section holding the item", got)
+	}
+	if items := ParseAfterDoneItems(got); len(items) != 1 {
+		t.Errorf("after-done items = %+v, want one", items)
+	}
+	if dod := ParseDoDItems(got); len(dod) != 1 {
+		t.Errorf("definition of done = %+v, want it unchanged", dod)
+	}
+}
+
+// withAfterDone writes one after-done item in the given state onto a ticket;
+// none writes no section at all.
+func withAfterDone(t *testing.T, s *Store, id string, st State, none bool) {
+	t.Helper()
+	if none {
+		return
+	}
+	if _, err := s.Mutate(id, func(tk *Ticket) error {
+		body, err := AddItem(tk.Doc().Body(), SectionAfterDone, "upload the artifact")
+		if err != nil {
+			return err
+		}
+		if body, err = SetItemState(body, SectionAfterDone, 0, st); err != nil {
+			return err
+		}
+		tk.Doc().SetBody(body)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Every state an after-done item can be in, and none at all: only a settled
+// list — done, superseded, or empty — lets the ticket into the logbook.
+func TestLogbookWaitsForTheAfterDoneChecklist(t *testing.T) {
+	cases := []struct {
+		name   string
+		st     State
+		none   bool
+		refuse bool
+	}{
+		{"no after-done section", 0, true, false},
+		{"open", StateTodo, false, true},
+		{"in progress", StateDoing, false, true},
+		{"done", StateDone, false, false},
+		{"handed off as superseded", StateSuperseded, false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s, id := syncTestStore(t)
+			withAfterDone(t, s, id, c.st, c.none)
+			tk, err := s.Load(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = s.Logbook(id, "as-20261214")
+			var owes *AfterDoneOpenError
+			if c.refuse {
+				if !errors.As(err, &owes) {
+					t.Fatalf("Logbook = %v, want an AfterDoneOpenError", err)
+				}
+				if !strings.Contains(err.Error(), "upload the artifact") || !strings.Contains(err.Error(), "--after-done --done") {
+					t.Errorf("refusal %q does not name the step and how to tick it", err)
+				}
+				if _, statErr := os.Stat(tk.Path); statErr != nil {
+					t.Errorf("the refused ticket left the board: %v", statErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Logbook = %v, want it filed", err)
+			}
+		})
+	}
+}
+
+// The sweeps that file without a person naming the ticket — a doorway lane,
+// logbook --all, a lane cap — leave a ticket with open after-done steps where
+// it is, file the rest, and never write to the one they leave behind.
+func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
+	t.Run("FileLane", func(t *testing.T) {
+		s, ts := trimStore(t, 3)
+		withAfterDone(t, s, ts[1].ID, StateTodo, false)
+		prepared := map[string]bool{}
+		out, err := s.FileLane("done", "as-20261214", func(tk *Ticket) error {
+			prepared[tk.ID] = true
+			return nil
+		})
+		if err == nil || !strings.Contains(err.Error(), Handle(ts[1].ID)) {
+			t.Fatalf("FileLane error = %v, want it to name %s", err, Handle(ts[1].ID))
+		}
+		if len(out) != 2 || out[0].ID != ts[0].ID || out[1].ID != ts[2].ID {
+			t.Fatalf("filed %v, want t00 and t02", out)
+		}
+		if prepared[ts[1].ID] {
+			t.Error("prepare (the commit stamp) ran on the ticket that stays on the board")
+		}
+		if _, statErr := os.Stat(ts[1].Path); statErr != nil {
+			t.Errorf("the owing ticket left the board: %v", statErr)
+		}
+	})
+	t.Run("TrimLane", func(t *testing.T) {
+		s, ts := trimStore(t, 4)
+		// Cap 1, newest t03 kept: t00, t01, t02 overflow; t00 still owes.
+		withAfterDone(t, s, ts[0].ID, StateTodo, false)
+		out, err := s.TrimLane("done", 1, "as-20261214", ts[3].ID)
+		if err != nil {
+			t.Fatalf("TrimLane: %v", err)
+		}
+		for _, tr := range out {
+			if tr.ID == ts[0].ID {
+				t.Fatal("the cap filed a ticket that still owes an after-done step")
+			}
+		}
+		if len(out) != 2 {
+			t.Errorf("trimmed %d, want the two that owe nothing", len(out))
+		}
+		if _, statErr := os.Stat(ts[0].Path); statErr != nil {
+			t.Errorf("the owing ticket left the board: %v", statErr)
+		}
+	})
+}

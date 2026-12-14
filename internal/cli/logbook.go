@@ -296,6 +296,12 @@ func logbookOut(s *ticket.Store, idArg string, w io.Writer) error {
 			ticket.Handle(t.ID), t.Status, term.ID, ticket.Handle(t.ID), term.ID)
 	}
 
+	// Before the stamp, which writes the ticket: a refused ticket stays on
+	// the board unchanged. Store.Logbook asks the same, for every other path.
+	if open := t.AfterDoneOpen(); len(open) > 0 {
+		return fail(ExitValidation, "after_done_open", "%v", &ticket.AfterDoneOpenError{Handle: ticket.Handle(t.ID), Open: open})
+	}
+
 	// Stamp before moving: this is the moment every commit is finally known,
 	// and the commits belong to the ticket record whether or not the move
 	// that follows succeeds.

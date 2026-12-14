@@ -454,6 +454,38 @@ whoever happens to read it. On 2026-11-21 a ticket reached signoff without a
 decision the person had given, because it stood in a note and nowhere a gate
 looks.
 
+## A promise with a wait gets an alarm and a check
+
+Whatever you promise to finish after acceptance — build an artifact, upload
+it, set a tag, record and upload an explanation — goes onto the ticket before
+the ticket reaches done, as an after-done step, one per action:
+
+```bash
+jaira dod <id> --after-done --add "upload the explainer video to the release page"
+```
+
+`jaira logbook` refuses the ticket while one is open, and the cockpit's
+Overview lists it under "Owed after done". Kept: `jaira dod <id> <n>
+--after-done --done --proof "<what you saw: file, time, URL>"`. Handed to
+somebody else: `--superseded --proof "<who has it now>"`. A step that stands
+only in a chat line is not on the board: on 2026-12-13 a teamlead promised an
+upload overnight, the step lived in the chat, and in the morning the artifact
+was not live.
+
+Every promise that involves waiting — on a worker, a CI run, an upload, a
+render — gets an alarm with a deadline when you make it, not later:
+`ScheduleWakeup` (or a `Monitor` on the condition) set to when the result is
+due, its reason naming the ticket and the step. A session left idle waiting
+for a message hears nothing when the message never comes — the worker's tab
+closed at the merge, and its report with it.
+
+When the alarm fires, check the result yourself, at its source: the file's
+time (`stat`, `ls -l`), the upload (the release page, the artifact's version,
+`gh release view`), the tag (`git ls-remote --tags`). A worker's "done" is a
+claim, not the check. Found it: tick the step with that as the proof. Not
+there: say so to the person in one line, and start the work again or set a new
+alarm — never end the turn with the promise neither kept nor timed.
+
 ## Landing, stacking and filing away
 
 Three routines every teamlead needs once work is accepted. Use them instead of
@@ -493,7 +525,9 @@ git worktree add ../.worktrees/<repo>-<id> -b feat/<id> feat/<parent-id>
 Its pull request then shows the parent's commits too until the parent merges;
 land the parent first, and the child's diff shrinks to its own.
 
-**Filing away: stage the ticket's own files, nothing else.** The commit after
+**Filing away: stage the ticket's own files, nothing else.** A ticket with an
+open after-done step is refused (exit 3): keep the step or hand it off first.
+The commit after
 `jaira logbook <id>` carries the ticket file it removed from `.jaira/tickets/`
 and the file it wrote under `.jaira/logbook/` — the two paths it prints — and
 only those:
