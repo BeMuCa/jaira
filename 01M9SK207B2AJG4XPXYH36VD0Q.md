@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T07:59:32Z
+updated-at: 2026-12-14T07:59:36Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -55,7 +55,7 @@ claimed-at: 2026-12-14T07:47:16Z
 - [x] read reap.sh, close-tab.sh, uncommitted.sh and their tests; check how comm looks for a shebang script named claude
 - [x] busy.sh <worktree>: lock file <git dir>/jaira-busy, then /proc cwd scan (lsof on macOS), then docker one-off/projectless containers; prints 'busy: <reason>' or nothing
 - [x] failing tests in core/role/busy_test.go and reap_test.go: lock, Bash-tool grandchild, claude direct child excluded, sibling path, docker stub
-- [ ] reap.sh: busy.sh per worktree before any tab closes -> 'kept <t>: busy: ...'; close-tab.sh: same check (also --reap for parked tabs), own ancestors excluded
+- [x] reap.sh: busy.sh per worktree before any tab closes -> 'kept <t>: busy: ...'; close-tab.sh: same check (also --reap for parked tabs), own ancestors excluded
 - [ ] header comments of reap.sh, close-tab.sh; worker SKILL.md: how to lock a worktree for a long job
 - [ ] shipped.sha256 lines, core/release/notes/36VD0Q.md, go vet + go test ./... + CI gates
 
