@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T07:52:29Z
-updated-at: 2026-12-14T00:17:53Z
+updated-at: 2026-12-14T00:18:02Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: fix-T22Z2C
@@ -37,6 +37,7 @@ hunt-verdict: "1 finding left: merge-only added file name not checked (for follo
 review-verdict: "Acceptable: DoD 1, 2, 3 and 5 are met by the diff; 35 scratch-repo probes give the expected rc except the already-known merge-only file-name gap; workflow never executes PR code (base checkout, PR fetched as data, env-passed shas, contents: read). DoD 4 (full race suite) still open for the maintainer, so the terminal gate will refuse until it is ticked."
 review-round: 6
 review-verdict-gaps: "1) Known, not fixed: a file name that only a merge commit adds and a later commit removes passes (probes evilfname, mrenameevil rc=0); the follow-up GQ6D29 does not hold it yet (correction note 00:15) - someone must add it there. 2) DoD 4 open: the full go test ./... -race is left to the maintainer before the PR (release note exists). 3) The workflow cannot run on this PR itself: pull_request_target uses master's workflow file, so the first real run is the next PR; the secret MENTION_DENYLIST must be set before merging or every PR goes red. No actionlint run. 4) Minor: pre-commit/pre-push hooks call scripts/check-mentions.sh by relative path, so in a checkout of a branch that predates the script every commit/push fails until the hook is removed - not mentioned in docs. 5) Goal half not in DoD: existing history and old logbook notes on master are not cleaned by this change (the check only judges what a PR adds). No new defect found in the diff."
+review-check: "1. cd /home/berk/git/jAIra-T22Z2C  2. head -20 .github/workflows/mentions.yaml - you see the RULE comment, 'on: pull_request_target' and 'permissions: contents: read'; the only checkout has no 'ref:' (base branch)  3. git diff origin/master...HEAD -- .github/workflows/ci.yaml prints nothing (mentions job no longer in ci.yaml)  4. env -u MENTION_DENYLIST XDG_CONFIG_HOME=/nonexistent scripts/check-mentions.sh origin/master; echo rc=$? - you see 'no denylist, so nothing can be checked.' and rc=2  5. MENTION_DENYLIST=acme-corp scripts/check-mentions.sh origin/master; echo rc=$? - rc=1 with only locations like '.jaira/tickets/...:NN' and short shas, never the word itself (the ticket notes use acme-corp as sample)  6. MENTION_DENYLIST=no-such-term-xyz scripts/check-mentions.sh origin/master; echo rc=$? - no output, rc=0  7. mkdir /tmp/mc && cd /tmp/mc && bash /tmp/claude-1000/s/272337709801/scratchpad/hunt4/run2.sh /tmp/mc /home/berk/git/jAIra-T22Z2C sneaky - last line 'case sneaky rc=1' (a PR that replaces the script with exit 0 is still caught by the base copy)  8. same with case 'evilfname' - 'rc=0': the known merge-only file-name gap for GQ6D29  9. grep -n example.com core/role/builtin/jaira-role-pr/SKILL.md - line 84 shows git.example.com  10. before the PR: go test ./... -race (DoD 4) and set the repository secret MENTION_DENYLIST under Settings > Secrets and variables > Actions."
 ---
 
 # CI und ein lokaler Hook lehnen Commits ab, die Arbeitgeber- oder Kundennamen tragen
