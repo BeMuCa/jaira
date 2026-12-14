@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T09:18:44Z
+updated-at: 2026-12-14T09:18:56Z
 updated-by: Sascha
 claimed-by: NX2CFP-17937
 claimed-at: 2026-12-14T09:05:49Z
@@ -34,7 +34,7 @@ back-by: person
 back-count: 1
 review-gaps: "real_of is now called only for an alias source (was a subshell fork per mount source of every container); mi folded into its one use; left: JAIRA_MOUNTINFO test hook, the ETXTBSY retry in busy_test.go start()"
 test-verdict: "pass: go vet ./... + build ok, go test ./... green at e52edb619 (RC=0), go test -race ./core/role green at ed438ace6 (RC=0), shipped-history --check ok; DoD 1-10, 13, 14 verified in the tree; live: a bash copy at .../claude/versions/9.9.9 with a direct sleep child -> idle, its Bash-style grandchild -> busy; alias source with a \\040-escaped mount path -> 'busy: container render has <wt>/out x mounted'; missing mount table -> idle, exit 0; busy.sh writes nothing, no two-writer case; DoD 11 (macOS lsof) and 12 (Docker Desktop compose run) left for the person"
-hunt-verdict: "pass: bughunt done at 0ecc14327, 0 change, 0 pre-existing (follow-up since 2eee992f4; round-1 change finding fixed in 0ecc14327)"
+hunt-verdict: "pass: follow-up hunt since 0ecc14327 done at ed438ace6, 0 findings"
 review-verdict: "accept: all agent DoD items met by busy.sh + reap.sh/close-tab.sh and their tests; no blocker, two edges for the person, two DoD items are the person's live checks"
 review-round: 3
 review-verdict-gaps: |-
