@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T06:15:21Z
-updated-at: 2026-12-14T08:37:43Z
+updated-at: 2026-12-14T08:37:47Z
 updated-by: Sascha
 claimed-by: NX2CFP-78273
 claimed-at: 2026-12-14T07:47:16Z
@@ -32,7 +32,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "removed: timeout probe now runs only where docker exists (busy.sh: 'command -v docker || exit 0' before it); test waitFor forked sleep(1) per poll -> time.Sleep. fixed: reapRig ran the real jaira with background fetch/snapshot, whose detached process stands in the worktree and made busy cases flaky -> JAIRA_NO_FETCH/SNAPSHOT/UPDATE_CHECK as land_test.go sets. left: busy.sh's timeout probe mirrors reap.sh:432 (separate scripts, one caller each; sharing needs a third file); /proc scan forks readlink per process (0.4 s on 83 processes, once per worktree per 10 min); close-tab.sh:141 computes main the same way reap.sh:181 does — separate scripts."
+review-gaps: "round 2 fix: moved block only, no new code beyond one test; nothing removed. Kept from round 1: busy.sh's timeout probe mirrors reap.sh:432 (separate scripts); /proc scan forks readlink per process (0.4 s / 83 processes); close-tab.sh computes main as reap.sh:181 does."
 test-verdict: "pass: go vet, build, go test -race -count=1 ./... RC=0 after clean testcache; shipped-history --check ok; DoD 1-10 verified in the tree (proof lines opened, tests run); 11 (macOS lsof) and 12 (Docker Desktop on WSL) left for the person — machine part: real docker here, stack label idle, oneoff=True with a mount under 'wt one/sub' busy, projectless container busy. Scratch fixture with spaces: idle, lock, sibling 'wt one2' never counted, sleep job busy; failure paths: missing dir exit 0 idle, no arg exit 2, docker failing/hanging (tests) idle. busy.sh writes nothing; reap.lock unchanged, so no two-writer case."
 hunt-verdict: "fail: bughunt done at 2eee992f4, 1 change (close-tab.sh busy check before park drops parked=), 0 pre-existing"
 ---
