@@ -30,7 +30,8 @@ related:
 follows: 01M8N51K5TPCQFV33KW13N0AP8
 commits: []
 created-at: 2026-12-13T22:38:17Z
-updated-at: 2026-12-13T22:38:17Z
+updated-at: 2026-12-15T11:15:39Z
+updated-by: Berk
 ---
 
 # Board-Karte Schnitt 1: b aus der Graph-Ansicht zeigt Teamlead in der Mitte und alle aktiven Boards als Mini-Graph, noch ohne Linien
