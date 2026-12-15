@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T11:15:37Z
+updated-at: 2026-12-15T11:15:47Z
 updated-by: Berk
 ---
 
@@ -48,4 +48,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-15 11:15 · Berk** — Berk 15.12.2026: 'The hierarchy is independent of the ticket. Only the Agents are in a hierarchy. Then the tickets dont need anything right?' - Ja: das neue Feld (Eltern-Session, Rolle) gehoert an die Session-Datei, nicht an das Ticket. Tickets aendern sich nicht. Berk: der Teamlead treibt das Ticket bis in die Human-Review-Lane.
