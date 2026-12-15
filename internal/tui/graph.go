@@ -197,7 +197,7 @@ func railLabel(steps []pipelineStep, r graphRail) string {
 		if steps[f].loopMax != steps[r.from[0]].loopMax {
 			var parts []string
 			for _, f := range r.from {
-				parts = append(parts, steps[f].name+" "+limit(steps[f]))
+				parts = append(parts, cellText(steps[f].name)+" "+limit(steps[f]))
 			}
 			lim = strings.Join(parts, " · ")
 			break
@@ -211,9 +211,11 @@ func railLabel(steps []pipelineStep, r graphRail) string {
 
 // stacks reports whether the first lane is drawn over the second: Ideas
 // over Backlog (Berk 15.12.2026, an experiment). Not where a loop runs from
-// or to Ideas, whose rail would have to cross Backlog's box.
+// or to Ideas, whose rail would have to cross Backlog's box, and not when
+// Ideas runs agents of its own, whose blocks have no room over Backlog.
 func stacks(steps []pipelineStep) bool {
-	if len(steps) < 2 || steps[0].id != "ideas" || steps[1].id != "backlog" || len(steps[0].loopTo) > 0 {
+	if len(steps) < 2 || steps[0].id != "ideas" || steps[1].id != "backlog" || len(steps[0].loopTo) > 0 ||
+		(steps[0].agentic && steps[0].planned >= 2) {
 		return false
 	}
 	for _, s := range steps {

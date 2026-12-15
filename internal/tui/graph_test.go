@@ -413,7 +413,12 @@ func TestGraphNeverOverflowsTheTerminal(t *testing.T) {
 		"long name": func(t *testing.T, m *Model) {
 			pipelineLane(t, m, "review").Name = "A very long review lane name indeed"
 		},
-		"wide runes":  func(t *testing.T, m *Model) { pipelineLane(t, m, "review").Name = "审查审查审查审查" },
+		"wide runes": func(t *testing.T, m *Model) { pipelineLane(t, m, "review").Name = "审查审查审查审查" },
+		"wide runes in a rail label": func(t *testing.T, m *Model) {
+			r, p := pipelineLane(t, m, "review"), pipelineLane(t, m, "pre-process")
+			r.Name, r.RejectsTo, r.MaxRounds = "日本語日本語", []string{"in-progress"}, 2
+			p.RejectsTo, p.MaxRounds = []string{"in-progress"}, 3
+		},
 		"nine agents": func(t *testing.T, m *Model) { pipelineLane(t, m, "review").Agents = 9 },
 		"ideas over backlog": func(t *testing.T, m *Model) {
 			m.lanes.Lanes = append([]*lane.Lane{{ID: "ideas", Name: "Ideas"}}, m.lanes.Lanes...)
@@ -764,9 +769,25 @@ func TestGraphStacksIdeasOverBacklog(t *testing.T) {
 	if strings.Count(lines[rowLine(lines)], "▶") != len(m.lanes.Lanes)-3 {
 		t.Errorf("the row has an arrow from Ideas:\n%s", out)
 	}
+	// Ideas running agents of its own is a box in the row.
+	m.lanes.Lanes[0].Agentic, m.lanes.Lanes[0].Agents = true, 2
+	if out := strings.Join(graphLinesOf(m), "\n"); strings.Contains(out, "▼") {
+		t.Errorf("an Ideas lane with agents is stacked:\n%s", out)
+	}
+	m.lanes.Lanes[0].Agentic, m.lanes.Lanes[0].Agents = false, 0
 	// Without a Backlog right after it, Ideas is a box in the row.
 	m.lanes.Lanes[0].ID = "notes"
 	if out := strings.Join(graphLinesOf(m), "\n"); strings.Contains(out, "▼") {
 		t.Errorf("a lane other than Ideas is stacked:\n%s", out)
+	}
+}
+
+// A rail label names lanes when their limits differ; a wide rune in a name
+// becomes '?' there as in a box's edge, so the label is as wide as its runes.
+func TestGraphRailLabelKeepsOneCellPerRune(t *testing.T) {
+	steps := []pipelineStep{{id: "a", name: "日本語", loopMax: 2}, {id: "b", name: "B", loopMax: 3}, {id: "t", name: "T"}}
+	l := railLabel(steps, graphRail{to: 2, from: []int{0, 1}})
+	if lipgloss.Width(l) != len([]rune(l)) {
+		t.Errorf("rail label %q is %d cells for %d runes", l, lipgloss.Width(l), len([]rune(l)))
 	}
 }
