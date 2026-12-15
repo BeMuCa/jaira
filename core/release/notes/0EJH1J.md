@@ -1,0 +1,2 @@
+- The list of agent sessions under the board header is gone: press A on the board to open Active Agents, which lists every agent session of every worktree under the session that started it, with ticket, session id, board and model, and a ball for its state (● active, ◐ waiting for a person, ○ done or quiet); esc closes it.
+- To place a session under the one that started it in that window, record it with `jaira checkpoint --parent <session id> --role <teamlead|worker|subagent>`; a session file without these fields shows at the top level.

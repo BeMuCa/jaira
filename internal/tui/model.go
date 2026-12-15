@@ -67,6 +67,7 @@ const (
 	modeUsers
 	modeLayer
 	modeReleaseNotes
+	modeAgents
 )
 
 // Model is the board's state.
@@ -1547,6 +1548,13 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case modeAgents:
+		switch s {
+		case "esc", "A", "q":
+			m.mode = m.returnTo
+		}
+		return m, nil
+
 	case modeReleaseNotes:
 		if m.notes.key(s) {
 			markSeen(m.store.StateDir())
@@ -1852,6 +1860,11 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		// drawn over the board, so it has to record what it is covering.
 		m.returnTo = m.mode
 		m.mode = modeLegend
+	case "A":
+		// The agents of every working tree, in their hierarchy. Drawn over
+		// the board like the tag legend, so it records what it covers.
+		m.returnTo = m.mode
+		m.mode = modeAgents
 	case "M":
 		// Not m: m is move and must keep meaning that. The picker narrows the
 		// board to the rounds of work ticked in it, which is the whole reason

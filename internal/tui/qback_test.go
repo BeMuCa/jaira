@@ -90,6 +90,7 @@ func TestQGoesWhereEscGoesOnEveryPage(t *testing.T) {
 		{"message", func(t *testing.T, m *Model) { press(m, "r") }, modeMessage, false},
 		{"help", func(t *testing.T, m *Model) { press(m, "?") }, modeHelp, false},
 		{"tag legend", func(t *testing.T, m *Model) { press(m, "t") }, modeLegend, false},
+		{"active agents", func(t *testing.T, m *Model) { press(m, "A") }, modeAgents, false},
 		{"people picker", func(t *testing.T, m *Model) { press(m, "u") }, modeUsers, false},
 		{"milestone picker", func(t *testing.T, m *Model) {
 			mkMilestone(t, m, "round", 45)

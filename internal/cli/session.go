@@ -11,7 +11,7 @@ import (
 )
 
 func newCheckpointCmd() *cobra.Command {
-	var focus, reasoning, ticketID, model, sessionID string
+	var focus, reasoning, ticketID, model, sessionID, parent, role string
 	var clear bool
 	cmd := &cobra.Command{
 		Use:   "checkpoint",
@@ -43,8 +43,8 @@ Session state is per working tree and is never committed.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "Cleared session %s\n", sessionID)
 				return nil
 			}
-			if focus == "" && reasoning == "" && ticketID == "" {
-				return fail(ExitUsage, "usage", "give at least one of --focus, --why or --ticket")
+			if focus == "" && reasoning == "" && ticketID == "" && parent == "" && role == "" {
+				return fail(ExitUsage, "usage", "give at least one of --focus, --why, --ticket, --parent or --role")
 			}
 
 			// Merge with what is already recorded so a partial update does not
@@ -58,6 +58,12 @@ Session state is per working tree and is never committed.`,
 			}
 			if model != "" {
 				sess.Model = model
+			}
+			if parent != "" {
+				sess.Parent = parent
+			}
+			if role != "" {
+				sess.Role = role
 			}
 			if ticketID != "" {
 				t, err := s.Load(ticketID)
@@ -82,6 +88,8 @@ Session state is per working tree and is never committed.`,
 	f.StringVar(&reasoning, "why", "", "why it is being worked on")
 	f.StringVar(&ticketID, "ticket", "", "the ticket this session is on")
 	f.StringVar(&model, "model", "", "model doing the work")
+	f.StringVar(&parent, "parent", "", "id of the session that started this one (shown above it under A on the board)")
+	f.StringVar(&role, "role", "", "what this session is to its parent: teamlead, worker or subagent")
 	f.StringVar(&sessionID, "session", "", "session identifier (defaults to a stable per-shell value)")
 	f.BoolVar(&clear, "clear", false, "remove this session's state")
 	return cmd

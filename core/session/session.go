@@ -28,6 +28,11 @@ type Session struct {
 	Host      string `json:"host,omitempty"`
 	PID       int    `json:"pid,omitempty"`
 	UpdatedAt string `json:"updated_at"`
+	// Parent is the id of the session that started this one, and Role what
+	// this one is to it (teamlead, worker, subagent). Both are optional: a
+	// file without them is a session nobody started, shown at the top level.
+	Parent string `json:"parent,omitempty"`
+	Role   string `json:"role,omitempty"`
 }
 
 // StaleAfter is how long a session may go without a checkpoint before the board
@@ -135,15 +140,6 @@ func (s Session) Stale() bool {
 		return true
 	}
 	return time.Since(t) > StaleAfter
-}
-
-// Age is how long since the last checkpoint.
-func (s Session) Age() time.Duration {
-	t, err := time.Parse(time.RFC3339, s.UpdatedAt)
-	if err != nil {
-		return 0
-	}
-	return time.Since(t)
 }
 
 // Save writes a session record.

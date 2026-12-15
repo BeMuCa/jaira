@@ -16,7 +16,6 @@ import (
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/milestone"
-	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -148,6 +147,8 @@ func (m *Model) render() string {
 		return m.modal(m.renderMessage())
 	case modeLegend:
 		return m.modal(m.renderLegend())
+	case modeAgents:
+		return m.modal(m.renderAgents())
 	case modeReleaseNotes:
 		return m.modal(m.notes.render(max(20, m.width-12), m.modalContent()))
 	case modeMilestones:
@@ -288,9 +289,6 @@ func (m *Model) renderBoard() string {
 	if tabs != "" {
 		b.WriteString(tabs + "\n")
 	}
-	if panel := m.renderSessions(); panel != "" {
-		b.WriteString(panel)
-	}
 
 	if len(m.cols) == 0 {
 		b.WriteString("\n  No lanes are installed.\n")
@@ -326,7 +324,7 @@ func (m *Model) renderBoard() string {
 	if ownLine {
 		sbLines++
 	}
-	bodyHeight := m.height - 4 - sbLines - tabsLine - headLines - sessionPanelHeight(m.sessions)
+	bodyHeight := m.height - 4 - sbLines - tabsLine - headLines
 	if bodyHeight < 3 {
 		bodyHeight = 3
 	}
@@ -388,54 +386,6 @@ func (m *Model) renderBoard() string {
 		return b.String()
 	}
 	return drawLinkLines(b.String(), m.width, from, targets)
-}
-
-// renderSessions shows what each agent session is working on: the board's
-// window onto memory that would otherwise vanish when a session ends.
-func (m *Model) renderSessions() string {
-	if len(m.sessions) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	for _, x := range m.sessions {
-		if x.Focus == "" && x.TicketID == "" {
-			continue
-		}
-		marker, style := "●", styOK
-		if x.Stale() {
-			// Dimmed and labelled rather than removed: a crashed session's last
-			// known focus is still the most useful thing to show.
-			marker, style = "○", styMeta
-		}
-		line := style.Render(marker + " " + truncate(x.Focus, max(20, m.width/2)))
-		if x.TicketID != "" {
-			line += styHandle.Render(" " + ticket.Handle(x.TicketID))
-		}
-		if x.Model != "" {
-			line += styAgentic.Render(" " + x.Model)
-		}
-		if x.Reasoning != "" {
-			line += styMeta.Render("  — " + truncate(x.Reasoning, max(10, m.width/3)))
-		}
-		if x.Stale() {
-			line += styMeta.Render(fmt.Sprintf("  (quiet %s)", roughAge(x.Age())))
-		}
-		b.WriteString(truncate(line, m.width) + "\n")
-	}
-	if b.Len() == 0 {
-		return ""
-	}
-	return b.String()
-}
-
-func sessionPanelHeight(ss []session.Session) int {
-	n := 0
-	for _, x := range ss {
-		if x.Focus != "" || x.TicketID != "" {
-			n++
-		}
-	}
-	return n
 }
 
 func roughAge(d time.Duration) string {
@@ -1168,7 +1118,7 @@ func (m *Model) statusBar() string {
 	if m.anim {
 		cHint = "c still"
 	}
-	keys := []string{"enter open", "l links", "v graph", zHint, cHint, "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
+	keys := []string{"enter open", "l links", "v graph", zHint, cHint, "t tags", "A agents", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
 	prefix := ""
 	if len(m.warnings) > 0 {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
@@ -1840,6 +1790,7 @@ func (m *Model) renderHelp() string {
 			{"z", "draw lanes with no tickets thin (press again to widen them)"},
 			{"c", "stop or start the band running round the cards being worked on"},
 			{"L", "the milestone roadmap (its keys are further down)"},
+			{"A", "Active Agents: every agent session under the one that started it; ● active, ◐ waiting, ○ done"},
 		}},
 		{"Change things", [][2]string{
 			{"n", "create a ticket, then fill it in straight away"},
