@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:16Z
-updated-at: 2026-12-15T11:15:42Z
+updated-at: 2026-12-15T11:15:45Z
 updated-by: Berk
 ---
 
@@ -44,4 +44,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-15 11:15 · Berk** — Berk 15.12.2026: 'nur logbook oder archiviert, nur datum in klammern wanns gemacht wurde.' DoD 1 entsprechend umformuliert.
