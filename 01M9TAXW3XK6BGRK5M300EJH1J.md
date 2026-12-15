@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:57:44Z
+updated-at: 2026-12-15T12:57:48Z
 updated-by: Berk
 claimed-by: fix-0EJH1J-review
 claimed-at: 2026-12-15T12:57:41Z
@@ -31,7 +31,12 @@ outcome-what: A opens an Active Agents window instead of the always-on session l
 outcome-why: "Berk wants the list off the board and a hierarchy teamlead > worker > subagent with ticket, session id, board, model and a state ball"
 outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
 review-summary: "Full review of fef1cace..4c727aa8 (on top of feat/wfhpzt). The always-on session list under the board header is gone (renderSessions/sessionPanelHeight removed, body height no longer reserves its rows). New internal/tui/agents.go: A on the board opens a modal 'Active Agents' that lists every session of every worktree (m.workers from session.LoadAll) as a tree built from a new optional Session.Parent field, indented per depth, with columns session id, role, ticket handle, board of that ticket, model, and a ball per row: ○ grey when the session is stale, its ticket is terminal or not in this checkout; ◐ yellow when the ticket has an open question or sits in a human/requires-question lane of its own board; ● green otherwise. Rows past the window height collapse into '… N more'. esc, A or q close it and return to the covered mode. core/session gains Parent/Role (omitempty, so old files load unchanged and show at top level); jaira checkpoint gets --parent/--role and now cleans --session with the same sanitizer as the default id (CleanID), which also keeps a hand-given id inside the sessions dir. Status bar and ? help name A; release note core/release/notes/0EJH1J.md has three one-line entries. Unused Session.Age removed."
-review-gaps: "round 2: none removed. Considered: CleanID only forwards to sanitize - kept, renaming sanitize's six callers to export it is churn for no reader; boardLanes map instead of a reload-time load of every board - kept lazy, most windows show one board."
+review-gaps: |-
+  note: edge: agentStateOf/ticketByID look the ticket up only in this checkout's files (m.allTickets <- store.List reads .jaira/tickets on disk), so a live worker in another worktree whose ticket is only on its ref or in its own worktree shows ○ done with board '-' (internal/tui/agents.go agentStateOf "t == nil -> agentDone"); fix: fall back to the ticket at w.Root before calling it gone
+  note: edge: --session is now cleaned (internal/cli/session.go), so a session file written earlier under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row; the release note tells the user the new form but not about the old file
+  note: limit: --role is free text, not checked against teamlead|worker|subagent; the window shows whatever was given
+  note: limit: nothing sets --parent/--role yet - the skills (jaira-worker, dispatcher, teamlead) do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
+  note: elsewhere: stale sessions are listed until their file is removed - same as the old panel, not introduced here
 hunt-verdict: "hunt 3 at 4c727aa8: 1 edge (old uncleaned --session files), accepted as limit (note); hunts 1-2 findings fixed in 1b53e597 and 4c727aa8"
 round: 3
 back-from: testing
