@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:57:55Z
+updated-at: 2026-12-15T12:57:58Z
 updated-by: Berk
 claimed-by: fix-0EJH1J-review
 claimed-at: 2026-12-15T12:57:41Z
@@ -97,3 +97,4 @@ review-check: "1. tmux new -s ag -x 80 -y 24  2. cd /home/berk/jaira-reports/tes
 - **2026-12-15 12:55 · Berk** — hunt report: 1 finding, 1 change (edge, not blocker), as a note on 0EJH1J; claim --session stays uncleaned but nothing matches claimed-by against session files, so no mismatch | read as a diff since 1b53e597: internal/cli/session.go, internal/cli/checkpoint_parent_test.go, core/release/notes/0EJH1J.md; no new files | go test -race -p 1 on core/session, internal/cli, internal/tui passed but came from the cache (free memory was 1.9 GiB at start)
 - **2026-12-15 12:55 · Berk** — bughunt: done at 4c727aa8 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/0EJH1J.md core/session/session.go internal/cli/checkpoint_parent_test.go internal/cli/session.go internal/tui/agents.go internal/tui/agents_test.go internal/tui/helpmarks_test.go internal/tui/hints_test.go internal/tui/model.go internal/tui/qback_test.go internal/tui/view.go
 - **2026-12-15 12:55 · Berk** — note: limit: (third hunt, 4c727aa8) a session file an older build wrote under an uncleaned explicit --session id (e.g. lead.one.json) is no longer reached by checkpoint --session lead.one, which now means lead-one: --clear leaves the old file, an update starts a second record. Kept on purpose: local, never-committed state; default ids were always clean; the release note tells the reader to use the cleaned form; the old file can be deleted by hand. teamlead 2026-12-15.
+- **2026-12-15 12:57 · Berk** — review: done at 4c727aa8
