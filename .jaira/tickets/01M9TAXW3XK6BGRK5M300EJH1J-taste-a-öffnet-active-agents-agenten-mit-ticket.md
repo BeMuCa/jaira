@@ -1,7 +1,7 @@
 ---
 id: 01M9TAXW3XK6BGRK5M300EJH1J
 title: "Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie"
-status: testing
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T11:36:58Z
+updated-at: 2026-12-15T12:39:48Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
@@ -32,6 +32,11 @@ outcome-why: "Berk wants the list off the board and a hierarchy teamlead > worke
 outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
 review-summary: "none - modal follows the tag legend (modeLegend, model.go/view.go); session fields are optional JSON as the format change needs; checkpoint is the only session writer so the flags belong there (decision note 2026-12-15). Limit: waiting/done read this board's lane set, a ticket of another board whose lane id is not here counts as active."
 review-gaps: "agentRows: dropped the Parent != \"\" and Parent != ID checks, byID[Parent] alone decides (empty id is never a session; a self-parent falls through to the loop pass) - pinned by TestAgentRowsSelfParentIsTopLevel. Left: ticketByID scans allTickets per row, twice; a window of a few rows, not worth a map."
+hunt-verdict: "d814f54f: 2 change findings (other-board lanes, raw --parent) sent back and fixed; 1 pre-existing (--session not sanitised, path escape) left as elsewhere"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie
@@ -63,3 +68,9 @@ review-gaps: "agentRows: dropped the Parent != \"\" and Parent != ID checks, byI
 - **2026-12-15 11:15 · Berk** — Berk 15.12.2026: 'The hierarchy is independent of the ticket. Only the Agents are in a hierarchy. Then the tickets dont need anything right?' - Ja: das neue Feld (Eltern-Session, Rolle) gehoert an die Session-Datei, nicht an das Ticket. Tickets aendern sich nicht. Berk: der Teamlead treibt das Ticket bis in die Human-Review-Lane.
 - **2026-12-15 11:18 · Berk** — decision (teamlead 2026-12-15): (1) Session JSON gets two optional fields, parent (the session id that started this one) and role (free text: teamlead, worker, subagent). Old files without them read as before and show as top-level entries; a parent that is not among the loaded sessions, or a loop of parents, also makes a top-level entry. (2) Who sets them: 'jaira checkpoint --parent <id> --role <role>' - checkpoint is the only command that writes a session file (internal/cli/session.go); claim does not write one, so a flag on claim would write nothing. Flags, not env vars: checkpoint already takes --model/--ticket the same way. The role skills do not call it with --parent yet - that is a follow-up, not this ticket. (3) Status: grey/○ done = the session is quiet (session.StaleAfter, 20 min) or its ticket is in the terminal lane or no longer on the board; yellow/◐ waiting = its ticket has an open question or sits in a lane where a person acts (requires-question or requires-human-exit in this board's lanes); green/● active = everything else. Conservative: only what the files already say, no new heartbeat. (4) Board column = the board of the session's ticket (lane.BoardOf), '-' without one. (5) The window lists the sessions of every working tree (m.workers from 3ADC5S), quiet ones included in grey; the board marker for boards with a live agent stays as it is.
 - **2026-12-15 11:36 · Berk** — critique (teamlead 2026-12-15): nothing to change. Checked: simpler shape (role could be implied by depth, but Berk's goal names the role and a worker started by a person is not a teamlead - kept), existing pattern (A is drawn like t's tag legend, returnTo/modal), speculation (none: no config, no role validation), place (state logic in tui/agents.go next to its only reader). limit: state reads the open board's lanes.
+- **2026-12-15 11:39 · Berk** — bughunt: change: blocker: internal/tui/agents.go:50 - class: the state ball of an agent whose ticket is on another board is judged against the lanes of the board open in the tab (m.lanes, loaded for m.boardName at model.go:480), while m.allTickets holds every board's tickets; a lane id the open board lacks falls through to active, and a shared lane id takes the open board's terminal/human flags; example: a worker on a ticket in lane 'shipped' (terminal on board 'other') shows ● active from the default board; ran: scratch test in internal/tui setting tk.Board=other, tk.Status=shipped -> agentStateOf = agentActive
+- **2026-12-15 11:39 · Berk** — bughunt: change: internal/cli/session.go:62 - class: --parent is stored raw while every session id is normalised by sanitize() (DefaultID, session.go:185 and :188: non [A-Za-z0-9_-] becomes '-', cut at 48), so a parent given as the raw env value never matches and the child shows at top level; example: JAIRA_SESSION_ID='lead.one' checkpoints as id 'lead-one', a child with --parent 'lead.one' stores parent 'lead.one'; ran: scratch board, checkpoint --json shows id lead-one / parent lead.one. Edge, not a blocker: passing the id exactly as shown works
+- **2026-12-15 11:39 · Berk** — bughunt: pre-existing: core/session/session.go:44 - class: --session is not sanitised (internal/cli/session.go:33 only sanitises the default), so Path() joins '../' segments out of the sessions directory, for writes and for --clear deletes of any *.json the user can write; example: jaira checkpoint --session ../../escaped --focus x writes $JAIRA_HOME/state/escaped.json, exit 0; blame: 8081e7d (before the ticket); ran: that command on a scratch board
+- **2026-12-15 11:39 · Berk** — hunt report: 3 findings (2 change, 1 blocker among them; 1 pre-existing), all as notes on 0EJH1J | read whole: internal/tui/agents.go, core/session/session.go, internal/cli/session.go; internal/tui/model.go and view.go read along the diff, key dispatch and reload paths (not the whole 4800 lines of the package) | not checked: colour bleed when truncate() cuts a styled row mid-style (agents.go:168 via view.go:1961, rune-based cut of ANSI text) - could not make the cut land inside a style in a quick try, cosmetic at worst
+- **2026-12-15 11:39 · Berk** — bughunt: done at d814f54f - 3 findings (2 change, 1 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/0EJH1J.md core/session/session.go internal/cli/session.go internal/tui/agents.go internal/tui/agents_test.go internal/tui/helpmarks_test.go internal/tui/hints_test.go internal/tui/model.go internal/tui/qback_test.go internal/tui/view.go
+- **2026-12-15 12:33 · Berk** — testing (teamlead 2026-12-15): sent back for the two change findings of the hunt. Fixed: agents.go judges a ticket by its own board's lanes (lanesOfBoard, cached per reload in m.boardLanes) - TestAgentBallReadsTheTicketsOwnBoard fails without the fix, passes with it; checkpoint stores --parent through session.CleanID (the same sanitize DefaultID uses) - TestCheckpointRecordsParentAndRole. note: elsewhere: --session is not sanitised and can write/delete outside the sessions dir (since 8081e7d) - pre-existing, belongs in its own ticket, not fixed here.

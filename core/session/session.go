@@ -238,6 +238,10 @@ func LegacyLocal(id string) bool {
 	return true
 }
 
+// CleanID is s as a session id is written: what DefaultID makes of the same
+// value, so an id passed on by hand matches the session it names.
+func CleanID(s string) string { return sanitize(s) }
+
 func sanitize(s string) string {
 	out := make([]rune, 0, len(s))
 	for _, r := range s {

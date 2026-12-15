@@ -2,6 +2,7 @@ package tui
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -155,5 +156,30 @@ func TestAgentRowsSelfParentIsTopLevel(t *testing.T) {
 	rows := agentRows([]session.Worker{{Session: session.Session{ID: "me", Parent: "me"}}})
 	if len(rows) != 1 || rows[0].depth != 0 {
 		t.Fatalf("rows = %+v, want one top-level row", rows)
+	}
+}
+
+// A ticket of another board is judged by that board's lanes: its terminal
+// lane makes the agent done, though the open board has no lane of that id.
+func TestAgentBallReadsTheTicketsOwnBoard(t *testing.T) {
+	m := newTestModel(t, 150, 32)
+	lanes := filepath.Join(m.store.Root, ticket.DirName, "boards", "video", "lanes")
+	if err := os.MkdirAll(lanes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"cut.md":     "---\nid: cut\nname: Cut\nprecedence: 10\n---\n",
+		"shipped.md": "---\nid: shipped\nname: Shipped\nafter: cut\nprecedence: 20\nterminal: true\n---\n",
+	} {
+		if err := os.WriteFile(filepath.Join(lanes, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reloadOrFail(t, m)
+	tk := m.allTickets[0]
+	tk.Board, tk.Status = "video", "shipped"
+	m.workers = []session.Worker{{Session: session.Session{ID: "film", TicketID: tk.ID, UpdatedAt: nowStamp()}}}
+	if l := agentLine(t, stripANSI(m.renderAgents()), "film"); !strings.HasPrefix(l, "○ ") || !strings.Contains(l, "video") {
+		t.Errorf("an agent on a finished ticket of board video: row %q, want ○ and the board", l)
 	}
 }

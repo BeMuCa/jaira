@@ -47,7 +47,11 @@ func (m *Model) agentStateOf(s session.Session) agentState {
 	if t.Question != "" {
 		return agentWaiting
 	}
-	for _, l := range m.lanes.Lanes {
+	set := m.lanesOfBoard(lane.BoardOf(t))
+	if set == nil {
+		return agentActive
+	}
+	for _, l := range set.Lanes {
 		if l.ID != t.Status {
 			continue
 		}
@@ -59,6 +63,24 @@ func (m *Model) agentStateOf(s session.Session) agentState {
 		}
 	}
 	return agentActive
+}
+
+// lanesOfBoard is the lane set of board, read once per reload: a ticket of
+// another board is judged by its own board's lanes, never the open one's. Nil
+// when the board cannot be read.
+func (m *Model) lanesOfBoard(board string) *lane.Set {
+	if set, ok := m.boardLanes[board]; ok {
+		return set
+	}
+	set, err := lane.LoadBoard(m.store.Root, board)
+	if err != nil {
+		set = nil
+	}
+	if m.boardLanes == nil {
+		m.boardLanes = map[string]*lane.Set{}
+	}
+	m.boardLanes[board] = set
+	return set
 }
 
 func (m *Model) ticketByID(id string) *ticket.Ticket {

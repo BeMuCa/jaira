@@ -285,6 +285,10 @@ type Model struct {
 	trees   []string
 	treesAt time.Time
 
+	// boardLanes holds the lane set of each board an agent's ticket is on,
+	// for the Active Agents window; reload starts it again from the open board.
+	boardLanes map[string]*lane.Set
+
 	// refSync carries tickets on their own git refs: it queues every write
 	// this board makes and, on its own slower timer, fetches what other
 	// clones wrote. Held here so the board can also show what it knows
@@ -489,6 +493,7 @@ func (m *Model) reload() error {
 		return err
 	}
 	m.lanes = lanes
+	m.boardLanes = map[string]*lane.Set{m.boardName: lanes}
 	m.warnings = lanes.Warnings
 	tags, err := tag.Load(m.store.Root)
 	if err != nil {

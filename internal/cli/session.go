@@ -60,7 +60,7 @@ Session state is per working tree and is never committed.`,
 				sess.Model = model
 			}
 			if parent != "" {
-				sess.Parent = parent
+				sess.Parent = session.CleanID(parent)
 			}
 			if role != "" {
 				sess.Role = role
