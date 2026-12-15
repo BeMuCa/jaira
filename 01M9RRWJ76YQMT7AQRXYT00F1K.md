@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T11:15:09Z
+updated-at: 2026-12-15T11:32:28Z
 updated-by: Berk
 outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
 outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
@@ -70,7 +70,7 @@ review-verdict-gaps: |-
   proof: internal/tui/graph_test.go TestGraphDrawsLanesAsBoxesWithArrowsCentred; drawing in internal/tui/graph.go graphCanvas/drawBox
 - [x] Jede Loop-Rueckkante ist als Schiene mit ihrer Grenze sichtbar; Test
   proof: internal/tui/graph_test.go TestGraphDrawsEveryLoopAsARail; graph.go graphRails + rail drawing in graphCanvas
-- [x] Eine Lane mit agents >= 2 zeigt je Agent einen Block mit seinem Ticket oder '· frei', ab 4 Agenten oder zu wenig Hoehe Zeilen in einem Kasten; Test
+- [x] Eine Lane mit agents >= 2 zeigt je Agent einen Block mit seinem Ticket oder '· free'; nur wenn die Hoehe nicht reicht, Zeilen in einem Kasten (siehe 12); Test
   proof: internal/tui/graph_test.go TestGraphFansOutALaneWithSeveralAgents (3 blocks, 4 agents rows, short window rows, waiting); graph.go layoutGraph rowsFrom=4
 - [x] Bei schmalem Fenster schrumpft der Graph stufenweise und scrollt danach links/rechts; 80x24 bleibt benutzbar; Test
   proof: internal/tui/graph_test.go TestGraphShowsFullNamesThenScrolls (full names at 250/200, scroll at 120/80/50, 80x24 keeps focus/rail/keys) + TestGraphNeverOverflowsTheTerminal; shrink stages replaced by scrolling per DoD 9
