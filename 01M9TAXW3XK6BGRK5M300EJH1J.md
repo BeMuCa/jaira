@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:55:51Z
+updated-at: 2026-12-15T12:55:54Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
@@ -32,7 +32,7 @@ outcome-why: "Berk wants the list off the board and a hierarchy teamlead > worke
 outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
 review-summary: "none - round 2 (1b53e597): lanesOfBoard reuses lane.LoadBoard and is cached per reload beside m.lanes, the one place lanes are loaded; CleanID exposes the existing sanitize rather than a second cleaner. Earlier critique note stands."
 review-gaps: "round 2: none removed. Considered: CleanID only forwards to sanitize - kept, renaming sanitize's six callers to export it is churn for no reader; boardLanes map instead of a reload-time load of every board - kept lazy, most windows show one board."
-hunt-verdict: "1b53e597: 1 change finding (--session stored raw, so --parent cleaned did not match it) sent back and fixed: checkpoint cleans --session too (TestCheckpointCleansAnExplicitSession), which also closes the pre-existing ../ escape of the first hunt"
+hunt-verdict: "hunt 3 at 4c727aa8: 1 edge (old uncleaned --session files), accepted as limit (note); hunts 1-2 findings fixed in 1b53e597 and 4c727aa8"
 round: 3
 back-from: testing
 back-by: lane
