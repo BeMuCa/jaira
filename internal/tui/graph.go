@@ -204,7 +204,7 @@ func railLabel(steps []pipelineStep, r graphRail) string {
 		}
 	}
 	if r.to < 0 {
-		return "→ " + r.toID + " " + lim
+		return "→ " + cellText(r.toID) + " " + lim
 	}
 	return "↺ " + lim
 }

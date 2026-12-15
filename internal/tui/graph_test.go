@@ -782,12 +782,15 @@ func TestGraphStacksIdeasOverBacklog(t *testing.T) {
 	}
 }
 
-// A rail label names lanes when their limits differ; a wide rune in a name
-// becomes '?' there as in a box's edge, so the label is as wide as its runes.
+// A rail label names lanes when their limits differ, and a target not on
+// the board by its id; a wide rune in either becomes '?' as in a box's edge,
+// so the label is as wide as its runes.
 func TestGraphRailLabelKeepsOneCellPerRune(t *testing.T) {
 	steps := []pipelineStep{{id: "a", name: "日本語", loopMax: 2}, {id: "b", name: "B", loopMax: 3}, {id: "t", name: "T"}}
-	l := railLabel(steps, graphRail{to: 2, from: []int{0, 1}})
-	if lipgloss.Width(l) != len([]rune(l)) {
-		t.Errorf("rail label %q is %d cells for %d runes", l, lipgloss.Width(l), len([]rune(l)))
+	for _, r := range []graphRail{{to: 2, from: []int{0, 1}}, {to: -1, toID: "審查", from: []int{1}}} {
+		l := railLabel(steps, r)
+		if lipgloss.Width(l) != len([]rune(l)) {
+			t.Errorf("rail label %q is %d cells for %d runes", l, lipgloss.Width(l), len([]rune(l)))
+		}
 	}
 }

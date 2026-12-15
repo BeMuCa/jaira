@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T12:49:28Z
+updated-at: 2026-12-15T12:51:00Z
 updated-by: Berk
 outcome-what: "Graph view reworked per Berk 15.12.: boxes ~70% larger with arrows meeting every box mid-line, one block per agent without a cap (rows only when height runs out), no text under the graph except the setting confirmation over the keys, G only (v gone), person lane as stick-figure detour above the row, Ideas stacked over Backlog, boxes show count and agents only"
 outcome-why: "Berk looked at 135bd9725 on 15.12.2026: too small, arrows off-centre, agent cap of 3, useless text under the graph, ticket lists without run state"
@@ -153,3 +153,4 @@ review-verdict-gaps: "edge core/release/notes/WFHPZT.md:2 (unreleased, other tic
 - **2026-12-15 12:41 · Berk** — testing round 4 bughunt (fresh sonnet) at 056a4b71: 4 findings, none a blocker. Fixed now: railLabel put raw lane names into a label when limits differ, a wide rune made the line wider than its runes (cellText, TestGraphRailLabelKeepsOneCellPerRune fails without it); an agentic Ideas with agents>=2 was stacked though its blocks have no room over Backlog (stacks() refuses it, TestGraphStacksIdeasOverBacklog). Not a defect: '◀1 while Ideas is in view' - graphWindow already grows lo to 0 at no width cost, checked by render at 80 cols. Left as edges: a rail label column wider than the terminal switches to the scroll window though the lanes would fit, and clips the label; rails from/to a detour lane end at y 1 under the arrow, joined to nothing; below 7 columns the scroll window is wider than the terminal (pre-existing margins); on very short terminals the bottom rail lines are cut by renderPipeline's graph[:room].
 - **2026-12-15 12:44 · Berk** — bughunt: done at 056a4b71 - 4 findings (4 change, 0 pre-existing) in 2 modules (internal/tui/graph.go, internal/tui/pipeline.go), fresh sonnet hunt of the round-4 diff; concurrency, error paths, input, permissions checked; 2 fixed in 6711040d
 - **2026-12-15 12:49 · Berk** — review: done at 6711040d - pass; stale model.go comment fixed in the same commit as this lane change
+- **2026-12-15 12:51 · Berk** — bughunt: done at f18bf594 - 1 finding (1 change, 0 pre-existing) in 1 module (internal/tui/graph.go), fresh sonnet follow-up hunt since 056a4b71: railLabel left a missing target's rejects-to id unsanitised, the sibling of the wide-rune name fix; fixed with cellText(r.toID), TestGraphRailLabelKeepsOneCellPerRune now covers it and fails without the fix; concurrency, error paths, input, permissions checked
