@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T11:32:41Z
+updated-at: 2026-12-15T11:32:43Z
 updated-by: Berk
 outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
 outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
@@ -83,7 +83,8 @@ review-verdict-gaps: |-
   proof: internal/tui/graph_test.go TestGraphNeverOverflowsTheTerminal (9 variants incl. no lanes and no tickets x widths 30..250 x heights 16..60 x every focus)
 - [x] Jeder sichtbare Lane-Kasten zeigt den vollen Lane-Namen lesbar; passt nicht alles in die Breite, wird gescrollt statt auf 3-6 Buchstaben geschrumpft; die Kaesten sind gross genug, dass man Anzahl und Agenten darin erkennt; Test
   proof: internal/tui/graph_test.go TestGraphShowsFullNamesThenScrolls, TestGraphBoxesShowOnlyCountAndAgents
-- [ ] Der ganze Graph ist rund 70% größer als in 135bd9725 (Kästen breiter und höher, Abstände mit); Test misst Kastenmaße
+- [x] Der ganze Graph ist rund 70% größer als in 135bd9725 (Kästen breiter und höher, Abstände mit); Test misst Kastenmaße
+  proof: internal/tui/graph.go graphSizes/boxWidth/graphGap; TestGraphIsSeventyPercentLarger
 - [ ] Pfeile verbinden die Kästen immer mittig (Pfeil trifft die vertikale Mitte des Kastens); Test
 - [ ] Kein Limit für parallele Agenten: jeder Agent bekommt einen eigenen Block; erst wenn die Höhe nicht reicht, werden es Zeilen in einem Kasten; Test mit 5 Agenten
 - [ ] Unter dem Graph steht kein Text mehr (keine Loop-Zeile, keine Nachbar-Lanes-Zeile, keine Lane-Info-Zeilen); nur die Bestätigung einer Einstellungsänderung (z.B. 'Pre-process: tier cheap, 1 agent(s), written to ...') steht direkt über der Tastenzeile ganz unten; Test
