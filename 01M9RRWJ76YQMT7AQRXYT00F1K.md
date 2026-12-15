@@ -1,7 +1,7 @@
 ---
 id: 01M9RRWJ76YQMT7AQRXYT00F1K
 title: "Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter"
-status: signoff
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -31,13 +31,13 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T11:15:07Z
+updated-at: 2026-12-15T11:15:09Z
 updated-by: Berk
 outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
 outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
 outcome-resolves: "DoD 9: full readable lane names, scrolling instead of shrinking, boxes big enough to see tickets and agents"
 review-summary: "Full review of 36302f5d0..b2e7379cf (176 changed code lines, over the delta limit). Berk found the graph too small with unreadable names. The three shrink stages (graphStage/graphStages) are gone. Every lane box is now 2+max(10, name length, tier-foot length) cells wide, so a name is never cut. Where the row is wider than the terminal, the existing graphWindow scroll follows the focused lane, with ◀n/n▶ counts and a line naming the lanes outside. A plain box gets up to 5 content lines: the count, then its tickets by handle. Tickets a worker holds come first and are marked ◆ (others ●), and the rest become '+n more'. graphLines picks the most content lines that fit the height, trying blocks before rows at each count. When nothing fits, it falls back to 1 line and rows, the old 3-line box. pipelineStep.handles (pipeline.go) lists the handles of the shown tickets only, so a filter hides them here too. Tests: TestGraphShowsFullNamesThenScrolls (no cut name at 250..50 cols; every lane's full name on screen when focused at 80) and TestGraphBoxesListTheirTickets. Two rail tests now find the stub line instead of assuming a fixed offset. The release note line was rewritten."
-round: 8
+round: 9
 back-from: signoff
 back-by: person
 back-count: 1
