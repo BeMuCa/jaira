@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -8,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -36,16 +39,28 @@ func liveWorker(m *Model, tk *ticket.Ticket, tree string) {
 	})
 }
 
+// rowLine is the graph's row: the line with the most arrow heads on it.
+func rowLine(lines []string) int {
+	best, at := 0, -1
+	for i, l := range lines {
+		if n := strings.Count(l, "▶"); n > best {
+			best, at = n, i
+		}
+	}
+	return at
+}
+
 // DoD 1: every lane is a box with its name in the top edge and who runs it in
 // the bottom edge, an arrow runs between neighbours, and the whole graph
-// stands in the middle of the window.
+// stands in the middle of the window. HITL, a lane a person answers in, is
+// the figure over the arrow (DoD 15), so it has no box and no head.
 func TestGraphDrawsLanesAsBoxesWithArrowsCentred(t *testing.T) {
-	m := pipelineModel(t, 160, 40)
+	m := pipelineModel(t, 300, 40)
 	m.laneIdx = 0
 	lines := graphLinesOf(m)
 
 	top := lineWith(lines, "╭Brainstorm")
-	for _, want := range []string{"Backlog", "╭Brainstorm", "Todo", "╭Pre-process", "╭Implementing", "╭HITL", "╭Review", "╭Human Review", "Done", "Blocked"} {
+	for _, want := range []string{"Backlog", "╭Brainstorm", "Todo", "╭Pre-process", "╭Implementing", "╭Review", "╭Human Review", "Done", "Blocked"} {
 		if !strings.Contains(top, want) {
 			t.Errorf("the top edges lack %q: %q", want, top)
 		}
@@ -56,10 +71,11 @@ func TestGraphDrawsLanesAsBoxesWithArrowsCentred(t *testing.T) {
 			t.Errorf("the bottom edges lack %q: %q", want, bottom)
 		}
 	}
-	// The middle line carries an arrow head into every lane but the first.
-	mid := lines[indexOf(lines, top)+1]
-	if n := strings.Count(mid, "▶"); n != len(m.lanes.Lanes)-1 {
-		t.Errorf("%d arrows on the row, want %d: %q", n, len(m.lanes.Lanes)-1, mid)
+	// The row carries an arrow head into every lane but the first and the
+	// figure.
+	mid := lines[rowLine(lines)]
+	if n := strings.Count(mid, "▶"); n != len(m.lanes.Lanes)-2 {
+		t.Errorf("%d arrows on the row, want %d: %q", n, len(m.lanes.Lanes)-2, mid)
 	}
 	if strings.Index(top, "Backlog") > strings.Index(top, "Done") {
 		t.Errorf("lanes out of board order: %q", top)
@@ -68,12 +84,12 @@ func TestGraphDrawsLanesAsBoxesWithArrowsCentred(t *testing.T) {
 	// Centred across: the space left of the row and right of it differ by
 	// one column at most.
 	left := len(mid) - len(strings.TrimLeft(mid, " "))
-	right := 160 - left - lipgloss.Width(strings.TrimSpace(mid))
+	right := 300 - left - lipgloss.Width(strings.TrimSpace(mid))
 	if d := left - right; d < -1 || d > 1 {
 		t.Errorf("row is not centred: %d columns left, %d right", left, right)
 	}
-	// And down: the blank lines over the graph and under what follows it
-	// differ by one at most.
+	// And down: the blank lines over the graph and under it differ by one
+	// at most.
 	first := indexOf(lines, top)
 	above := 0
 	for i := first - 1; i >= 0 && strings.TrimSpace(lines[i]) == ""; i-- {
@@ -88,10 +104,16 @@ func TestGraphDrawsLanesAsBoxesWithArrowsCentred(t *testing.T) {
 	}
 }
 
-// stubBelow is the first line under the top edge top that carries a rail
-// head: the line just under the boxes, however tall they are.
-func stubBelow(lines []string, top string) string {
-	for _, l := range lines[indexOf(lines, top)+1:] {
+// stubBelow is the line carrying the rail heads: the first line with a ▲
+// under the last bottom edge of a box, however tall the boxes are.
+func stubBelow(lines []string, _ string) string {
+	last := -1
+	for i, l := range lines {
+		if strings.ContainsAny(l, "╰┗╚") || strings.Contains(l, "└╌") {
+			last = i
+		}
+	}
+	for _, l := range lines[last+1:] {
 		if strings.Contains(l, "▲") {
 			return l
 		}
@@ -109,10 +131,10 @@ func indexOf(lines []string, s string) int {
 }
 
 // DoD 2: every loop is a rail under the row, up into its target with ▲, and
-// its label says the limit. Loops to one target share a rail; a second target
-// gets a second rail; a loop to a lane not on the board keeps its label.
+// the rail says its limit. Loops to one target share a rail; a second
+// target gets a second rail; a loop to a lane not on the board names it.
 func TestGraphDrawsEveryLoopAsARail(t *testing.T) {
-	m := pipelineModel(t, 160, 40)
+	m := pipelineModel(t, 300, 40)
 	m.laneIdx = 0
 	for _, id := range []string{"review", "pre-process"} {
 		l := pipelineLane(t, m, id)
@@ -125,28 +147,23 @@ func TestGraphDrawsEveryLoopAsARail(t *testing.T) {
 	lines := graphLinesOf(m)
 	out := strings.Join(lines, "\n")
 
-	for _, want := range []string{
-		"↺ Pre-process · Review → Implementing, at most 3× in a row",
-		"↺ Human Review → Todo, at most 2× in a row",
-		"↺ Brainstorm → nowhere, no limit",
-	} {
+	for _, want := range []string{"↺ ×3", "↺ ×2", "→ nowhere no limit"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no rail label %q:\n%s", want, out)
 		}
 	}
-	// Two targets on the board, two rails, each with its head under its
-	// target's box.
-	if n := strings.Count(out, "▲"); n != 2 {
-		t.Errorf("%d rail heads, want 2:\n%s", n, out)
-	}
+	// Two targets on the board, two rail heads, each under its target's box.
 	top := lineWith(lines, "╭Brainstorm")
 	stub := stubBelow(lines, top)
+	if n := strings.Count(stub, "▲"); n != 2 {
+		t.Errorf("%d rail heads, want 2:\n%s", n, out)
+	}
 	for _, id := range []string{"Implementing", "Todo"} {
 		x := strings.Index(top, id)
 		if x < 0 {
 			t.Fatalf("no box %s", id)
 		}
-		if !strings.Contains(string([]rune(stub)[runeCol(top, x)-1:runeCol(top, x)+8]), "▲") {
+		if !strings.Contains(string([]rune(stub)[runeCol(top, x)-1:runeCol(top, x)+20]), "▲") {
 			t.Errorf("no ▲ under %s: %q", id, stub)
 		}
 	}
@@ -164,9 +181,9 @@ func TestGraphDrawsEveryLoopAsARail(t *testing.T) {
 // runeCol turns a byte offset in s into a rune column.
 func runeCol(s string, b int) int { return len([]rune(s[:b])) }
 
-// DoD 3: a lane with agents 2 or 3 is a block per agent, each showing the
-// ticket its worker holds or "· free"; from four agents, or where the height
-// is short, the agents are rows in one box.
+// DoD 3 and 12: a lane with agents 2 or more is a block per agent, however
+// many, each showing the ticket its worker holds or "· free"; only where the
+// height runs out are the agents rows in one box.
 func TestGraphFansOutALaneWithSeveralAgents(t *testing.T) {
 	setup := func(w, h, agents int) (*Model, string) {
 		m := pipelineModel(t, w, h)
@@ -179,50 +196,51 @@ func TestGraphFansOutALaneWithSeveralAgents(t *testing.T) {
 		return m, ticket.Handle(tk.ID)
 	}
 
-	m, handle := setup(160, 40, 3)
-	out := strings.Join(graphLinesOf(m), "\n")
-	if n := strings.Count(out, "◆ "+handle); n != 1 {
-		t.Errorf("%d blocks show the worker's ticket, want 1:\n%s", n, out)
-	}
-	if n := strings.Count(out, "· free"); n != 2 {
-		t.Errorf("%d free blocks, want 2:\n%s", n, out)
-	}
-	if n := strings.Count(out, "╭Review"); n != 1 {
-		t.Errorf("the lane name stands on %d blocks, want the first only", n)
-	}
-	// Three boxes of the Review lane: three top edges in its column.
-	if n := strings.Count(out, "╭────────"); n != 2 {
-		t.Errorf("%d unnamed blocks, want 2:\n%s", n, out)
-	}
-	if !strings.Contains(out, "3×strong") {
-		t.Errorf("the last block does not say 3×strong:\n%s", out)
+	for _, agents := range []int{3, 5, 9} {
+		m, handle := setup(300, 60, agents)
+		out := strings.Join(graphLinesOf(m), "\n")
+		if n := strings.Count(out, "◆ "+handle); n != 1 {
+			t.Errorf("%d agents: %d blocks show the worker's ticket, want 1:\n%s", agents, n, out)
+		}
+		if n := strings.Count(out, "· free"); n != agents-1 {
+			t.Errorf("%d agents: %d free blocks, want %d:\n%s", agents, n, agents-1, out)
+		}
+		if n := strings.Count(out, "╭Review"); n != 1 {
+			t.Errorf("%d agents: the lane name stands on %d blocks, want the first only", agents, n)
+		}
+		// One box per agent: the unnamed top edges in the lane's column.
+		if n := strings.Count(out, "╭────────"); n != agents-1 {
+			t.Errorf("%d agents: %d unnamed blocks, want %d:\n%s", agents, n, agents-1, out)
+		}
+		if want := fmt.Sprintf("%d×strong", agents); !strings.Contains(out, want) {
+			t.Errorf("the last block does not say %s:\n%s", want, out)
+		}
 	}
 
-	for _, c := range []struct {
-		name         string
-		w, h, agents int
-	}{{"four agents", 160, 40, 4}, {"short window", 160, 16, 3}} {
-		t.Run(c.name, func(t *testing.T) {
-			m, handle := setup(c.w, c.h, c.agents)
-			out := strings.Join(graphLinesOf(m), "\n")
-			if n := strings.Count(out, "· free"); n != c.agents-1 {
-				t.Errorf("%d free rows, want %d:\n%s", n, c.agents-1, out)
-			}
-			if !strings.Contains(out, "◆ "+handle) {
-				t.Errorf("the worker's row is missing:\n%s", out)
-			}
-			if n := strings.Count(out, "╭────────"); n != 0 {
-				t.Errorf("blocks drawn where rows belong:\n%s", out)
-			}
-		})
+	// A window too short for even the smallest blocks: rows in one box.
+	m, handle := setup(300, 12, 3)
+	out := strings.Join(graphLinesOf(m), "\n")
+	if n := strings.Count(out, "· free"); n != 2 {
+		t.Errorf("%d free rows, want 2:\n%s", n, out)
+	}
+	if !strings.Contains(out, "◆ "+handle) {
+		t.Errorf("the worker's row is missing:\n%s", out)
+	}
+	if n := strings.Count(out, "╭────────"); n != 0 {
+		t.Errorf("blocks drawn where rows belong:\n%s", out)
 	}
 
 	// Tickets no agent holds wait above the blocks.
-	m, _ = setup(160, 40, 3)
+	m, _ = setup(300, 40, 3)
 	m.tickets[1].Status = "review"
 	if out := strings.Join(graphLinesOf(m), "\n"); !strings.Contains(out, "● waiting") {
 		t.Errorf("the ticket no agent holds is not shown waiting:\n%s", out)
 	}
+}
+
+// scrolled reports whether the row's line counts lanes beyond an edge.
+func scrolled(lines []string) bool {
+	return regexp.MustCompile(`◀\d|\d▶`).MatchString(strings.Join(lines, "\n"))
 }
 
 // DoD 4 and 9: every lane's box carries its full name at any width; where
@@ -233,7 +251,7 @@ func TestGraphShowsFullNamesThenScrolls(t *testing.T) {
 	for _, c := range []struct {
 		w      int
 		scroll bool
-	}{{250, false}, {200, false}, {120, true}, {80, true}, {50, true}} {
+	}{{300, false}, {260, false}, {200, true}, {120, true}, {80, true}, {50, true}} {
 		m := pipelineModel(t, c.w, 30)
 		m.laneIdx = 0
 		lines := graphLinesOf(m)
@@ -241,7 +259,7 @@ func TestGraphShowsFullNamesThenScrolls(t *testing.T) {
 		if strings.Contains(out, "…╮") || strings.Contains(out, "…┐") || strings.Contains(out, "…┓") {
 			t.Errorf("width %d: a lane name is cut:\n%s", c.w, out)
 		}
-		if got := strings.Contains(out, "▶ "); got != c.scroll {
+		if got := scrolled(lines); got != c.scroll {
 			t.Errorf("width %d: scrolling %v, want %v:\n%s", c.w, got, c.scroll, out)
 		}
 		for _, l := range lines {
@@ -250,12 +268,17 @@ func TestGraphShowsFullNamesThenScrolls(t *testing.T) {
 			}
 		}
 	}
-	// Scrolling brings every lane into view under its full name.
+	// Scrolling brings every lane into view under its full name, the figure
+	// of a lane a person answers in under "human".
 	m := pipelineModel(t, 80, 30)
 	for i, l := range m.lanes.Lanes {
 		m.laneIdx = i
-		if out := strings.Join(graphLinesOf(m), "\n"); !strings.Contains(out, "┏"+l.Name) {
-			t.Errorf("focused on %s, its full name is not on screen:\n%s", l.Name, out)
+		want := "┏" + l.Name
+		if l.AsksPerson() {
+			want = "human"
+		}
+		if out := strings.Join(graphLinesOf(m), "\n"); !strings.Contains(out, want) {
+			t.Errorf("focused on %s, %q is not on screen:\n%s", l.Name, want, out)
 		}
 	}
 
@@ -269,29 +292,33 @@ func TestGraphShowsFullNamesThenScrolls(t *testing.T) {
 	if !strings.Contains(out, "┏Blocked") {
 		t.Errorf("the focused last lane is off screen:\n%s", out)
 	}
-	if !strings.Contains(out, "◀") || !strings.Contains(out, "◀ Backlog") {
+	if !regexp.MustCompile(`◀\d`).MatchString(out) {
 		t.Errorf("the lanes to the left are not counted:\n%s", out)
 	}
 	if len(lines) > 24 {
 		t.Errorf("80x24 renders %d lines", len(lines))
 	}
-	// A rail to Backlog, which is left of the window, ends in an arrow at
-	// the edge.
-	pipelineLane(t, m, "human").RejectsTo = []string{"backlog"}
-	lines = graphLinesOf(m)
-	if l := lineWith(lines, "─┘"); !strings.HasPrefix(strings.TrimLeft(l, " "), "◀") {
-		t.Errorf("the rail leaving the window has no arrow at the edge: %q", l)
-	}
-	for _, want := range []string{"↺ Review → Implementing", "t tier", "q/esc quit", "Blocked · 0 ticket(s)"} {
+	for _, want := range []string{"t tier", "q/esc quit"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("80x24 lacks %q:\n%s", want, out)
 		}
+	}
+	// A rail to Implementing, which is left of the window, ends in an arrow
+	// at the edge.
+	for i, l := range m.lanes.Lanes {
+		if l.ID == "review" {
+			m.laneIdx = i
+		}
+	}
+	lines = graphLinesOf(m)
+	if l := lineWith(lines, "─┘"); !strings.HasPrefix(strings.TrimLeft(l, " "), "◀") {
+		t.Errorf("the rail leaving the window has no arrow at the edge: %q\n%s", l, strings.Join(lines, "\n"))
 	}
 }
 
 // DoD 5: M, u and / choose the tickets in the graph too, through the board's
 // one filter; a worker on a ticket the filter hides is not counted in its
-// lane and stands as +n under the workers.
+// lane and stands as +n on the line that says what is shown.
 func TestGraphFollowsTheBoardFilter(t *testing.T) {
 	m := pipelineModel(t, 160, 40)
 	shown, hidden := m.tickets[0], m.tickets[1]
@@ -310,7 +337,7 @@ func TestGraphFollowsTheBoardFilter(t *testing.T) {
 		t.Errorf("the graph counts %d tickets, want the 1 the filter lets through", total)
 	}
 	out := strings.Join(graphLinesOf(m), "\n")
-	for _, want := range []string{"Showing: id:" + ticket.Handle(shown.ID) + " · 1 of 6 tickets", "jAIra-shown", "+1 on tickets the filter hides", "esc all tickets"} {
+	for _, want := range []string{"Showing: id:" + ticket.Handle(shown.ID) + " · 1 of 6 tickets", "+1 worker(s) on tickets the filter hides", "esc all tickets"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q missing:\n%s", want, out)
 		}
@@ -386,8 +413,15 @@ func TestGraphNeverOverflowsTheTerminal(t *testing.T) {
 		"long name": func(t *testing.T, m *Model) {
 			pipelineLane(t, m, "review").Name = "A very long review lane name indeed"
 		},
-		"wide runes":   func(t *testing.T, m *Model) { pipelineLane(t, m, "review").Name = "审查审查审查审查" },
-		"nine agents":  func(t *testing.T, m *Model) { pipelineLane(t, m, "review").Agents = 9 },
+		"wide runes":  func(t *testing.T, m *Model) { pipelineLane(t, m, "review").Name = "审查审查审查审查" },
+		"nine agents": func(t *testing.T, m *Model) { pipelineLane(t, m, "review").Agents = 9 },
+		"ideas over backlog": func(t *testing.T, m *Model) {
+			m.lanes.Lanes = append([]*lane.Lane{{ID: "ideas", Name: "Ideas"}}, m.lanes.Lanes...)
+		},
+		"person lane first": func(t *testing.T, m *Model) {
+			h := pipelineLane(t, m, "human")
+			m.lanes.Lanes = append([]*lane.Lane{h}, m.lanes.Lanes...)
+		},
 		"missing loop": func(t *testing.T, m *Model) { pipelineLane(t, m, "review").RejectsTo = []string{"nowhere"} },
 		"many workers": func(t *testing.T, m *Model) {
 			pipelineLane(t, m, "review").Agents = 2
@@ -424,24 +458,23 @@ func TestGraphNeverOverflowsTheTerminal(t *testing.T) {
 	}
 }
 
-// DoD 9: a plain box is tall enough to list its tickets by handle, the ones
-// a worker holds first and marked ◆, and counts the rest when they do not fit.
-func TestGraphBoxesListTheirTickets(t *testing.T) {
-	m := pipelineModel(t, 250, 40)
+// DoD 17: a box says how many tickets it holds and how many agents work
+// there, and lists no ticket: a handle does not say whether it is running.
+func TestGraphBoxesShowOnlyCountAndAgents(t *testing.T) {
+	m := pipelineModel(t, 300, 40)
 	m.laneIdx = 0
 	for _, tk := range m.tickets {
 		tk.Status = "in-progress"
 	}
 	liveWorker(m, m.tickets[1], "jAIra-one")
 	out := strings.Join(graphLinesOf(m), "\n")
-	if !strings.Contains(out, "◆ "+ticket.Handle(m.tickets[1].ID)) {
-		t.Errorf("the held ticket is not listed with ◆:\n%s", out)
+	if want := strings.Repeat("●", len(m.tickets)) + " ◆1"; !strings.Contains(out, want) {
+		t.Errorf("the box does not say %q:\n%s", want, out)
 	}
-	if !strings.Contains(out, "● "+ticket.Handle(m.tickets[0].ID)) {
-		t.Errorf("the first ticket is not listed by handle:\n%s", out)
-	}
-	if len(m.tickets) > graphRows-1 && !strings.Contains(out, " more") {
-		t.Errorf("%d tickets in %d lines, but nothing says more:\n%s", len(m.tickets), graphRows-1, out)
+	for _, tk := range m.tickets {
+		if strings.Contains(out, ticket.Handle(tk.ID)) {
+			t.Errorf("a plain box lists ticket %s:\n%s", ticket.Handle(tk.ID), out)
+		}
 	}
 }
 
@@ -484,15 +517,47 @@ func TestGraphEdgeArrowOnlyForRails(t *testing.T) {
 	}
 }
 
-// A terminal too short for everything under the graph says how much it cut.
-func TestGraphSaysWhatAShortWindowCuts(t *testing.T) {
-	m := pipelineModel(t, 120, 16)
-	for _, tk := range m.tickets {
-		liveWorker(m, tk, "jAIra-"+ticket.Handle(tk.ID))
-	}
-	out := strings.Join(graphLinesOf(m), "\n")
-	if !strings.Contains(out, "more lines in a taller window") {
-		t.Errorf("the cut worker list is not marked:\n%s", out)
+// DoD 13: nothing stands under the graph — no loop line, no lanes beyond the
+// edges, no lane info, no workers — but the line t, + or - last wrote, right
+// over the keys.
+func TestGraphNothingStandsUnderTheGraph(t *testing.T) {
+	for _, w := range []int{300, 120, 80} {
+		m := pipelineModel(t, w, 40)
+		pipelineLane(t, m, "review").RejectsTo = []string{"in-progress"}
+		pipelineLane(t, m, "review").MaxRounds = 3
+		for _, tk := range m.tickets {
+			liveWorker(m, tk, "jAIra-"+ticket.Handle(tk.ID))
+		}
+		focusLane(t, m, "review")
+		lines := graphLinesOf(m)
+		out := strings.Join(lines, "\n")
+		for _, not := range []string{"Workers", "jAIra-", "ticket(s)", "sends work back", "runs on tier", "at most 3× in a row", "▶ Human", "◀ Backlog"} {
+			if strings.Contains(out, not) {
+				t.Errorf("width %d: %q stands on the page:\n%s", w, not, out)
+			}
+		}
+		// The last line drawn by the graph is followed only by blank lines
+		// and the keys.
+		keys := lineWith(lines, "enter open step")
+		k := indexOf(lines, keys)
+		last := -1
+		for i, l := range lines[:k] {
+			if strings.ContainsAny(l, "┘└╯╰▲") {
+				last = i
+			}
+		}
+		for _, l := range lines[last+1 : k] {
+			if strings.TrimSpace(l) != "" {
+				t.Errorf("width %d: %q stands between the graph and the keys:\n%s", w, l, out)
+			}
+		}
+
+		m.tuned = "Review: tier cheap, 1 agent(s), written to .jaira/lanes/review.md"
+		lines = graphLinesOf(m)
+		k = indexOf(lines, lineWith(lines, "enter open step"))
+		if k < 1 || !strings.HasPrefix(lines[k-1], "Review: tier cheap") {
+			t.Errorf("width %d: the setting is not right over the keys:\n%s", w, strings.Join(lines, "\n"))
+		}
 	}
 }
 
@@ -508,7 +573,7 @@ func TestGraphWaitingCountIsNeverCut(t *testing.T) {
 // A lane that sends work back and receives it keeps both: its own rail drops
 // beside the ▲ of the rail coming in, and no rail covers another's head.
 func TestGraphRailsOfALaneThatSendsAndReceives(t *testing.T) {
-	m := pipelineModel(t, 160, 40)
+	m := pipelineModel(t, 300, 40)
 	m.laneIdx = 0
 	pipelineLane(t, m, "in-progress").RejectsTo = []string{"todo"}
 	pipelineLane(t, m, "review").RejectsTo = []string{"in-progress"}
@@ -519,7 +584,7 @@ func TestGraphRailsOfALaneThatSendsAndReceives(t *testing.T) {
 		t.Fatalf("%d heads, want 2: %q", n, string(stub))
 	}
 	col := runeCol(top, strings.Index(top, "Implementing"))
-	for x := col; x < col+12 && x < len(stub); x++ {
+	for x := col; x < col+24 && x < len(stub); x++ {
 		if stub[x] == '▲' {
 			if x+1 >= len(stub) || stub[x+1] != '│' {
 				t.Errorf("Implementing's own rail does not drop beside its ▲: %q", string(stub))
@@ -538,5 +603,170 @@ func TestGraphMessageOverTheFilterReturnsToTheGraph(t *testing.T) {
 	m.key(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.mode != modePipeline {
 		t.Errorf("dismissed to mode %v, want the graph", m.mode)
+	}
+}
+
+// boxAt measures the box whose top-left corner and name are edge: its width,
+// its height and the columns between its right edge and the next box.
+func boxAt(t *testing.T, lines []string, edge string) (w, h, gap int) {
+	t.Helper()
+	for i, l := range lines {
+		r := []rune(l)
+		b := strings.Index(l, edge)
+		if b < 0 {
+			continue
+		}
+		x := runeCol(l, b)
+		right := x + 1
+		for right < len(r) && !strings.ContainsRune("╮┐┓╗", r[right]) {
+			right++
+		}
+		bottom := i + 1
+		for bottom < len(lines) && (len([]rune(lines[bottom])) <= x || !strings.ContainsRune("╰└┗╚", []rune(lines[bottom])[x])) {
+			bottom++
+		}
+		mid := []rune(lines[(i+bottom)/2])
+		next := right + 1
+		for next < len(mid) && !strings.ContainsRune("│╎┃║", mid[next]) {
+			next++
+		}
+		return right - x + 1, bottom - i + 1, next - right - 1
+	}
+	t.Fatalf("no box %q", edge)
+	return
+}
+
+// DoD 10: the graph is about 70% larger than at 135bd9725, where a Backlog
+// box was 12 columns wide and 7 lines tall, the arrow between two boxes 3
+// columns and an agent's block 3 lines.
+func TestGraphIsSeventyPercentLarger(t *testing.T) {
+	grown := func(old int) int { return (old*17 + 5) / 10 }
+	m := pipelineModel(t, 300, 60)
+	m.laneIdx = 0
+	pipelineLane(t, m, "review").Agents = 2
+	lines := graphLinesOf(m)
+	w, h, gap := boxAt(t, lines, "┏Backlog")
+	if w < grown(12) || h < grown(7) || gap < grown(3) {
+		t.Errorf("Backlog box %dx%d with a %d-column arrow, want at least %dx%d and %d:\n%s",
+			w, h, gap, grown(12), grown(7), grown(3), strings.Join(lines, "\n"))
+	}
+	if _, bh, _ := boxAt(t, lines, "╭Review"); bh < grown(3) {
+		t.Errorf("an agent's block is %d lines, want at least %d", bh, grown(3))
+	}
+}
+
+// DoD 11: every arrow head meets its box on the box's middle line — a plain
+// box, every block of a fan-out and the rows of one — at every height.
+func TestGraphArrowsMeetBoxesInTheMiddle(t *testing.T) {
+	for _, h := range []int{60, 40, 30, 24, 16, 12} {
+		for _, agents := range []int{2, 3, 5} {
+			m := pipelineModel(t, 300, h)
+			pipelineLane(t, m, "review").Agents = agents
+			pipelineLane(t, m, "pre-process").Agents = 2
+			m.tickets[1].Status = "review"
+			lines := graphLinesOf(m)
+			heads := 0
+			for j, l := range lines {
+				r := []rune(l)
+				for x, c := range r {
+					if c != '▶' || x+1 >= len(r) || !strings.ContainsRune("│╎┃║", r[x+1]) {
+						continue
+					}
+					heads++
+					up, down := j, j
+					for up > 0 && !strings.ContainsRune("╭┌┏╔", []rune(lines[up])[x+1]) {
+						up--
+					}
+					for down < len(lines)-1 && !strings.ContainsRune("╰└┗╚", []rune(lines[down])[x+1]) {
+						down++
+					}
+					if j-up != down-j {
+						t.Errorf("height %d, %d agents: the arrow on line %d meets a box from %d to %d:\n%s", h, agents, j, up, down, strings.Join(lines, "\n"))
+					}
+				}
+			}
+			if heads == 0 {
+				t.Errorf("height %d: no arrow head found:\n%s", h, strings.Join(lines, "\n"))
+			}
+		}
+	}
+}
+
+// DoD 15: a lane a person answers in is a way off the arrow above the row,
+// up to a stick figure with "human" under it, and back onto the arrow; the
+// arrow itself runs on to the next lane.
+func TestGraphPersonLaneIsAFigureAboveTheRow(t *testing.T) {
+	m := pipelineModel(t, 300, 40)
+	m.laneIdx = 0
+	lines := graphLinesOf(m)
+	row := rowLine(lines)
+	fig := indexOf(lines, lineWith(lines, " O "))
+	if fig < 0 || fig >= row {
+		t.Fatalf("no figure above the row:\n%s", strings.Join(lines, "\n"))
+	}
+	for k, want := range []string{"O", "/|\\", "/ \\", "human", "┌", "┴"} {
+		if !strings.Contains(lines[fig+k], want) {
+			t.Errorf("line %d under the figure lacks %q: %q", k, want, lines[fig+k])
+		}
+	}
+	if !strings.Contains(lines[row-1], "▲") || !strings.Contains(lines[row-1], "┐") {
+		t.Errorf("the way up to the figure is not drawn: %q", lines[row-1])
+	}
+	if strings.Contains(strings.Join(lines, "\n"), "HITL") {
+		t.Errorf("the person's lane is still a box:\n%s", strings.Join(lines, "\n"))
+	}
+	// Its ticket count stands under the figure; focusing it is possible.
+	pipelineLane(t, m, "human")
+	for i, l := range m.lanes.Lanes {
+		if l.ID == "human" {
+			m.laneIdx = i
+		}
+	}
+	if out := strings.Join(graphLinesOf(m), "\n"); !strings.Contains(out, "human") {
+		t.Errorf("focused, the figure is gone:\n%s", out)
+	}
+	// At either end of the board there is no arrow to leave: a box again.
+	m.lanes.Lanes = append(m.lanes.Lanes[:0:0], m.lanes.Lanes...)
+	for i, l := range m.lanes.Lanes {
+		if l.ID == "human" {
+			m.lanes.Lanes = append(append(m.lanes.Lanes[:i:i], m.lanes.Lanes[i+1:]...), l)
+			break
+		}
+	}
+	m.laneIdx = len(m.lanes.Lanes) - 1
+	if out := strings.Join(graphLinesOf(m), "\n"); !strings.Contains(out, "┏HITL") {
+		t.Errorf("the person's lane at the end is not a box:\n%s", out)
+	}
+}
+
+// DoD 16: Ideas stands over Backlog with an arrow down into it, both in one
+// column, and the row runs on from Backlog.
+func TestGraphStacksIdeasOverBacklog(t *testing.T) {
+	m := pipelineModel(t, 300, 40)
+	m.lanes.Lanes = append([]*lane.Lane{{ID: "ideas", Name: "Ideas"}}, m.lanes.Lanes...)
+	m.laneIdx = 2
+	lines := graphLinesOf(m)
+	out := strings.Join(lines, "\n")
+	ideas := lineWith(lines, "┌Ideas")
+	backlog := lineWith(lines, "┌Backlog")
+	if ideas == "" || backlog == "" {
+		t.Fatalf("no Ideas or Backlog box:\n%s", out)
+	}
+	ix, bx := runeCol(ideas, strings.Index(ideas, "Ideas")), runeCol(backlog, strings.Index(backlog, "Backlog"))
+	if ix != bx {
+		t.Errorf("Ideas at column %d, Backlog at %d: not one column", ix, bx)
+	}
+	i, b := indexOf(lines, ideas), indexOf(lines, backlog)
+	if i >= b || !strings.Contains(lines[b-1], "▼") {
+		t.Errorf("Ideas is not over Backlog with an arrow down:\n%s", out)
+	}
+	// Into every lane but Ideas, Backlog (fed from above) and the figure.
+	if strings.Count(lines[rowLine(lines)], "▶") != len(m.lanes.Lanes)-3 {
+		t.Errorf("the row has an arrow from Ideas:\n%s", out)
+	}
+	// Without a Backlog right after it, Ideas is a box in the row.
+	m.lanes.Lanes[0].ID = "notes"
+	if out := strings.Join(graphLinesOf(m), "\n"); strings.Contains(out, "▼") {
+		t.Errorf("a lane other than Ideas is stacked:\n%s", out)
 	}
 }

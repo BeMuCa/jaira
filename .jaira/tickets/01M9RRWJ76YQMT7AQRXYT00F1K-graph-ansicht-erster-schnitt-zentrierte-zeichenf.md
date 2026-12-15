@@ -1,7 +1,7 @@
 ---
 id: 01M9RRWJ76YQMT7AQRXYT00F1K
 title: "Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter"
-status: review
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -31,13 +31,13 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-14T08:35:22Z
+updated-at: 2026-12-15T11:37:06Z
 updated-by: Berk
-outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
-outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
-outcome-resolves: "DoD 9: full readable lane names, scrolling instead of shrinking, boxes big enough to see tickets and agents"
+outcome-what: "Graph view reworked per Berk 15.12.: boxes ~70% larger with arrows meeting every box mid-line, one block per agent without a cap (rows only when height runs out), no text under the graph except the setting confirmation over the keys, G only (v gone), person lane as stick-figure detour above the row, Ideas stacked over Backlog, boxes show count and agents only"
+outcome-why: "Berk looked at 135bd9725 on 15.12.2026: too small, arrows off-centre, agent cap of 3, useless text under the graph, ticket lists without run state"
+outcome-resolves: "DoD 10-17; DoD 3/4/9 reworded to match"
 review-summary: "Full review of 36302f5d0..b2e7379cf (176 changed code lines, over the delta limit). Berk found the graph too small with unreadable names. The three shrink stages (graphStage/graphStages) are gone. Every lane box is now 2+max(10, name length, tier-foot length) cells wide, so a name is never cut. Where the row is wider than the terminal, the existing graphWindow scroll follows the focused lane, with ◀n/n▶ counts and a line naming the lanes outside. A plain box gets up to 5 content lines: the count, then its tickets by handle. Tickets a worker holds come first and are marked ◆ (others ●), and the rest become '+n more'. graphLines picks the most content lines that fit the height, trying blocks before rows at each count. When nothing fits, it falls back to 1 line and rows, the old 3-line box. pipelineStep.handles (pipeline.go) lists the handles of the shown tickets only, so a filter hides them here too. Tests: TestGraphShowsFullNamesThenScrolls (no cut name at 250..50 cols; every lane's full name on screen when focused at 80) and TestGraphBoxesListTheirTickets. Two rail tests now find the stub line instead of assuming a fixed offset. The release note line was rewritten."
-round: 8
+round: 9
 back-from: signoff
 back-by: person
 back-count: 1
@@ -70,10 +70,10 @@ review-verdict-gaps: |-
   proof: internal/tui/graph_test.go TestGraphDrawsLanesAsBoxesWithArrowsCentred; drawing in internal/tui/graph.go graphCanvas/drawBox
 - [x] Jede Loop-Rueckkante ist als Schiene mit ihrer Grenze sichtbar; Test
   proof: internal/tui/graph_test.go TestGraphDrawsEveryLoopAsARail; graph.go graphRails + rail drawing in graphCanvas
-- [x] Eine Lane mit agents >= 2 zeigt je Agent einen Block mit seinem Ticket oder '· frei', ab 4 Agenten oder zu wenig Hoehe Zeilen in einem Kasten; Test
-  proof: internal/tui/graph_test.go TestGraphFansOutALaneWithSeveralAgents (3 blocks, 4 agents rows, short window rows, waiting); graph.go layoutGraph rowsFrom=4
-- [x] Bei schmalem Fenster schrumpft der Graph stufenweise und scrollt danach links/rechts; 80x24 bleibt benutzbar; Test
-  proof: internal/tui/graph_test.go TestGraphShowsFullNamesThenScrolls (full names at 250/200, scroll at 120/80/50, 80x24 keeps focus/rail/keys) + TestGraphNeverOverflowsTheTerminal; shrink stages replaced by scrolling per DoD 9
+- [x] Eine Lane mit agents >= 2 zeigt je Agent einen Block mit seinem Ticket oder '· free'; nur wenn die Hoehe nicht reicht, Zeilen in einem Kasten (siehe 12); Test
+  proof: internal/tui/graph_test.go TestGraphFansOutALaneWithSeveralAgents (3/5/9 agents blocks, 300x12 rows)
+- [x] Bei schmalem Fenster scrollt der Graph links/rechts um die gewaehlte Lane, Namen werden nicht gekuerzt; 80x24 bleibt benutzbar; Test
+  proof: internal/tui/graph_test.go TestGraphShowsFullNamesThenScrolls
 - [x] M, u und / waehlen auch im Graph die gezeigten Tickets; Worker ausgefilterter Tickets erscheinen als '+n'; Test
   proof: internal/tui/graph_test.go TestGraphFollowsTheBoardFilter; pipeline.go shownTickets/pipelineSteps/workerLines hidden +n, pipelineKey M u /, model.go filterBack + esc clears filter in graph
 - [ ] seen by a person: Graph bei 120 und bei 80 Spalten auf einem Testboard
@@ -81,8 +81,24 @@ review-verdict-gaps: |-
   proof: core/release/notes/T00F1K.md
 - [x] edges: 0 tickets / 0 lanes / lane names longer than the box / 9 agents / a loop to a lane not on the board / width 30..250 and height 16..60 never overflow the terminal; one table test
   proof: internal/tui/graph_test.go TestGraphNeverOverflowsTheTerminal (9 variants incl. no lanes and no tickets x widths 30..250 x heights 16..60 x every focus)
-- [x] Jeder sichtbare Lane-Kasten zeigt den vollen Lane-Namen lesbar; passt nicht alles in die Breite, wird gescrollt statt auf 3-6 Buchstaben geschrumpft; die Kaesten sind gross genug, dass man Tickets und Agenten darin erkennt; Test
-  proof: internal/tui/graph_test.go TestGraphShowsFullNamesThenScrolls + TestGraphBoxesListTheirTickets; graph.go layoutGraph (box width = full name, boxInner 10), handleRows, graphLines rows fit loop
+- [x] Jeder sichtbare Lane-Kasten zeigt den vollen Lane-Namen lesbar; passt nicht alles in die Breite, wird gescrollt statt auf 3-6 Buchstaben geschrumpft; die Kaesten sind gross genug, dass man Anzahl und Agenten darin erkennt; Test
+  proof: internal/tui/graph_test.go TestGraphShowsFullNamesThenScrolls, TestGraphBoxesShowOnlyCountAndAgents
+- [x] Der ganze Graph ist rund 70% größer als in 135bd9725 (Kästen breiter und höher, Abstände mit); Test misst Kastenmaße
+  proof: internal/tui/graph.go graphSizes/boxWidth/graphGap; TestGraphIsSeventyPercentLarger
+- [x] Pfeile verbinden die Kästen immer mittig (Pfeil trifft die vertikale Mitte des Kastens); Test
+  proof: internal/tui/graph.go layoutGraph (odd box heights centred on y 0); TestGraphArrowsMeetBoxesInTheMiddle
+- [x] Kein Limit für parallele Agenten: jeder Agent bekommt einen eigenen Block; erst wenn die Höhe nicht reicht, werden es Zeilen in einem Kasten; Test mit 5 Agenten
+  proof: internal/tui/graph.go rowsFrom removed, graphLines fits blocks at every size before rows; TestGraphFansOutALaneWithSeveralAgents
+- [x] Unter dem Graph steht kein Text mehr (keine Loop-Zeile, keine Nachbar-Lanes-Zeile, keine Lane-Info-Zeilen); nur die Bestätigung einer Einstellungsänderung (z.B. 'Pre-process: tier cheap, 1 agent(s), written to ...') steht direkt über der Tastenzeile ganz unten; Test
+  proof: internal/tui/pipeline.go renderPipeline (tuned line over the keys only); TestGraphNothingStandsUnderTheGraph
+- [x] G öffnet den Graph; v tut nichts mehr und steht in keiner Hilfe (die Compact-Ansicht ist weg); Test
+  proof: internal/tui/model.go, pipeline.go, lanefocus.go, view.go help; TestGOpensTheGraphViewAndVDoesNothing
+- [x] Die HITL-/Person-Lane ist ein Umweg über der Zeile, der zu einem Strichmännchen führt, darunter 'human'; Test
+  proof: internal/tui/graph.go humanFigure/detour in layoutGraph and graphCanvas; TestGraphPersonLaneIsAFigureAboveTheRow
+- [x] Ideas steht gestapelt über Backlog (Versuch, Berk entscheidet beim Ansehen); Test
+  proof: internal/tui/graph.go stacks(); TestGraphStacksIdeasOverBacklog
+- [x] Kästen zeigen keine Ticket-Liste mehr, nur Anzahl und Agenten (Berk 15.12.: Tickets ohne Laufzustand bringen nichts); Test
+  proof: internal/tui/graph.go handleRows and pipelineStep.handles removed; TestGraphBoxesShowOnlyCountAndAgents
 
 ## Options
 
@@ -143,3 +159,6 @@ review-verdict-gaps: |-
 - **2026-12-14 08:32 · Berk** — testing round 3: test-verdict PASS at b2e7379cf - go build ./... && go vet ./internal/tui clean; go test -race -p 1 ./internal/tui ./core/role ./core/shipped -count=1: ok internal/tui 81.333s, ok core/role 39.629s, ok core/shipped 1.814s. Demo board captures 120x35 and 80x24 (first lane, Critique focused, last lane) in /home/berk/jaira-reports/2026-12-14/t00f1k-v2/: every visible name whole, boxes list handles, scroll markers on both sides. hunt-verdict: fresh sonnet bughunt over graph.go/pipeline.go diff - no findings (handleRows slicing, +n more counts with filtered/duplicate workers, box height vs rails, one box wider than the terminal, height fallback checked).
 - **2026-12-14 08:35 · Berk** — review round 3: review-summary: shrink stages removed; boxes sized to full lane name, scroll window instead of shrinking, plain boxes list up to 4 handles (◆ held first, +n more), height loop picks most content lines then blocks | review-gaps: edge README.md:1125 still says 'smaller boxes'; edge DoD 4 text 'schrumpft stufenweise' contradicts DoD 9 - Berk rewords it, not a blocker; edge graph.go:663 prefers a 5th handle line over blocks in a one-line height band (3 agents, room 12/13); edge fallback layout leaves plain boxes at 1 line though the fan-out row is 6 tall; limit name wider than terminal still cut by window | review-verdict: pass (accept) - DoD 9 met in code and captures, no crash/wrong count/leak (held is a subset of shown handles) | review-check: read graph.go and the diff whole, pipeline.go pipelineSteps, README/notes, the six captures in jaira-reports/2026-12-14/t00f1k-v2, and computed layout heights by hand
 - **2026-12-14 08:35 · Berk** — review: done at b2e7379cf
+- **2026-12-14 08:35 · Berk** — bughunt: done at 135bd9725 - 0 findings in 2 modules (internal/tui/graph.go, internal/tui/pipeline.go) by a fresh sonnet hunt over the round-3 diff; HEAD adds only a README wording fix over b2e7379cf; checked handleRows slicing, +n more counts with filtered/duplicate workers, box height vs rails, a box wider than the terminal, the height fallback; files: README.md core/release/notes/T00F1K.md internal/tui/graph.go internal/tui/graph_test.go internal/tui/pipeline.go
+- **2026-12-15 11:15 · Berk** — Berk 15.12.2026 nach dem Ansehen (verbatim zusammengefasst): 'nochmal um 70% vergrößern den ganzen Graph und auch die Pfeile immer mittig verbinden die Blöcke'; 'Wieso nur bis zu 3 Agents parallel? kein Limit'; Text unter dem Graph 'sinnlos, kann weg', die Einstellungs-Bestätigung bleibt, 'nur knapp über den Buchstaben ganz unten'; 'Macht es überhaupt Sinn die Tickets anzuzeigen, man sieht ja nicht mal ob sie aktiv laufen'; 'G for graph, v und die compact view sind weg'; Fan-out: Zeilen erst 'when height runs out'; HITL: 'detour, maybe towards a stick figure with human written below it'; Ideas über Backlog: 'Try it'. DoD 10-17 neu. Zurück nach in-progress auf Berks Wort, Claude hat den Move ausgeführt.
+- **2026-12-15 11:36 · Berk** — in-progress round 4 (Berk 15.12.): sizes are a fit list graphSizes {13,5}..{3,3} (plain box lines, block lines), all odd so the arrow at y 0 is the middle line; box width = ceil(1.7 x old width), gap 3->5. Every fan-out is blocks at any size before any size falls back to rows (rowsFrom gone); a rows box is padded to an odd line count so its arrow is mid too. The person lane is chosen by lane.AsksPerson() (requires-question, not agentic) - only HITL on the default board; signoff (Person, requires-human-exit) stays a box in the row because work does not pass it by. Not a detour at either end of the board or right after another detour (then a box). Ideas over Backlog only by ids ideas+backlog adjacent at the start and no loop from/to ideas (an experiment, Berk decides). Rail limits now stand on the rail line in one column right of all rails ('↺ ×3', '→ id no limit' for a missing target), since the loop line under the graph is gone; at a scrolled window that column can be off screen. Workers list removed with the other text; the filter's hidden workers moved to the Showing line ('+n worker(s) on tickets the filter hides'). DoD 3, 4 and 9 reworded (rows only when the height runs out; scroll instead of shrink; count and agents instead of tickets). scripts/shotgen pressed v for the pipeline shot - now G. Open: core/release/notes/WFHPZT.md (unreleased, other ticket) still says 'v now opens the graph view' - contradicts T00F1K's ! line; left for Berk.

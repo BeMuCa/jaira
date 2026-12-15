@@ -1847,13 +1847,13 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.archiveSelected()
 	case "R":
 		m.startReject(m.selected())
-	case "v", "G":
+	case "G":
 		// The graph view: the whole flow on one screen, with the lanes' loops,
 		// who runs each, every worktree's workers, and t + - to set a lane.
 		// For watching several agents rather than working one ticket.
 		m.mode = modePipeline
 	case "z":
-		// Next to v: both are about what the screen shows, not about a ticket.
+		// Like G: both are about what the screen shows, not about a ticket.
 		m.toggleEmptyLanes()
 	case "c":
 		m.toggleAnim()

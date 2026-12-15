@@ -16,21 +16,29 @@ import (
 // under the row and an agent fan-out branch off it.
 
 // A lane's box is as wide as its full name, never narrower than boxInner
-// cells inside: room for one "◆ HANDLE" line with a space either side. Where the row is wider than the
-// terminal the graph scrolls around the focused lane; it never cuts a name.
+// cells inside, and then 70% wider than that (Berk, 15.12.2026: the boxes of
+// 135bd9725 were too small to read at a glance). Where the row is wider than
+// the terminal the graph scrolls around the focused lane; it never cuts a name.
 const (
 	boxInner = 10
-	graphGap = 3 // the arrow between two lanes
+	graphGap = 5 // the arrow between two lanes, 3 before the 70%
 )
 
-// graphRows is the most content lines a plain box gets: its count, then the
-// tickets in it by handle. A short terminal gets fewer, down to the count.
-const graphRows = 5
+// graphSize is one step of fitting the graph to the terminal's height: how
+// many lines a plain box takes and how many one agent's block of a fan-out.
+// Both are odd, so an arrow meets a box on its middle line.
+type graphSize struct{ box, block int }
 
-// rowsFrom is the agent count from which a fan-out is drawn as rows in one
-// box: three blocks of three lines each are the most a 24-line terminal has
-// room for beside the rail.
-const rowsFrom = 4
+// graphSizes run from the largest, 70% over 135bd9725 (a box 7 lines tall
+// became 13, a block 3 became 5), down to what a 24-line terminal holds.
+var graphSizes = []graphSize{{13, 5}, {11, 5}, {9, 5}, {7, 3}, {5, 3}, {3, 3}}
+
+// stackedH is the most lines the lane stacked over the next one takes: it
+// sits above the row, where every line is taken from the boxes' height.
+const stackedH = 5
+
+// humanFigure is drawn for a lane a person answers in, with "human" under it.
+var humanFigure = []string{" O ", "/|\\", "/ \\"}
 
 type boxGlyphs struct{ tl, tr, bl, br, h, v rune }
 
@@ -49,6 +57,9 @@ type graphNode struct {
 	x, w        int
 	fan         int  // one block or row per agent; 0 is a plain box
 	rows        bool // the fan-out as rows in one box
+	block       int  // the lines one block of a fan-out takes
+	detour      bool // a lane a person answers in: a figure above the arrow that passes it by
+	stacked     bool // drawn over the next lane, which it feeds downwards
 	top, bottom int  // the first and the last line the lane takes
 }
 
@@ -58,16 +69,17 @@ func (n graphNode) blocks() bool { return n.fan > 0 && !n.rows }
 
 // blockTop is the first line of the first of a fan-out's blocks: the blocks
 // sit around the row's middle line, the middle one on it when there is one.
-func (n graphNode) blockTop() int { return -1 - 3*((n.fan-1)/2) }
+func (n graphNode) blockTop() int { return -(n.block / 2) - n.block*((n.fan-1)/2) }
 
-// mids are the lines an arrow meets the lane on.
+// mids are the lines an arrow meets the lane on: the middle line of each
+// block, or the row's middle line, which is the middle of every plain box.
 func (n graphNode) mids() []int {
 	if !n.blocks() {
 		return []int{0}
 	}
 	var out []int
 	for j := range n.fan {
-		out = append(out, n.blockTop()+3*j+1)
+		out = append(out, n.blockTop()+n.block*j+n.block/2)
 	}
 	return out
 }
@@ -80,7 +92,7 @@ type graphRail struct {
 	to    int    // the target's index, -1 when the target is not on the board
 	toID  string // the target as rejects-to names it
 	from  []int  // the lanes that send work back along it
-	label string
+	label string // the limit, written on the rail's line right of the rails
 }
 
 type graphLayout struct {
@@ -90,26 +102,39 @@ type graphLayout struct {
 	top, bottom int // lines the lanes take, rails not included
 }
 
-// height is every line the graph takes: the lanes, a line for the stubs down
-// to the rails, the rails and one label per loop.
+// height is every line the graph takes: the lanes, then a line for the stubs
+// down to the rails and one line per rail.
 func (l graphLayout) height() int {
 	h := l.bottom - l.top + 1
-	if l.railed() > 0 {
-		h += 1 + l.railed()
+	if len(l.rails) > 0 {
+		h += 1 + len(l.rails)
 	}
-	return h + len(l.rails)
+	return h
 }
 
-// railed counts the rails that are drawn: a loop to a lane not on the board
-// has a label and nothing to draw a line to.
-func (l graphLayout) railed() int {
-	n := 0
+// drop is the column lane i's rail stub leaves from: its centre, or one
+// right of it where a rail also comes up into the lane, so neither line
+// ends in the other.
+func (l graphLayout) drop(i int) int {
 	for _, r := range l.rails {
-		if r.to >= 0 {
-			n++
+		if r.to == i {
+			return l.nodes[i].centre() + 1
 		}
 	}
-	return n
+	return l.nodes[i].centre()
+}
+
+// span is the run of columns rail r's line covers: its target's centre and
+// the stub of every lane sending work back along it.
+func (l graphLayout) span(r graphRail) (lo, hi int) {
+	var xs []int
+	if r.to >= 0 {
+		xs = append(xs, l.nodes[r.to].centre())
+	}
+	for _, f := range r.from {
+		xs = append(xs, l.drop(f))
+	}
+	return slices.Min(xs), slices.Max(xs)
 }
 
 // graphRails groups the loops by target, the target in board order; a target
@@ -151,74 +176,115 @@ func graphRails(steps []pipelineStep) []graphRail {
 		return a.to - b.to
 	})
 	for i := range rails {
-		r := &rails[i]
-		toName := r.toID
-		if r.to >= 0 {
-			toName = steps[r.to].name
-		}
-		r.label = railLabel(steps, r.from, toName)
+		rails[i].label = railLabel(steps, rails[i])
 	}
 	return rails
 }
 
-// railLabel names a rail's lanes, its target and its limit. One limit shared
-// by every lane is said once; differing ones stand beside their lanes.
-func railLabel(steps []pipelineStep, from []int, to string) string {
-	same := true
-	for _, f := range from {
-		if steps[f].loopMax != steps[from[0]].loopMax {
-			same = false
+// railLabel is what a rail says beside its line: its limit, "↺ ×3". One
+// limit shared by every lane is said once; differing ones stand beside their
+// lanes' names. A target not on the board has no line leading to it, so the
+// label names it.
+func railLabel(steps []pipelineStep, r graphRail) string {
+	limit := func(s pipelineStep) string {
+		if l := loopLimit(s); l != "" {
+			return l
 		}
+		return "no limit"
 	}
-	var names []string
-	for _, f := range from {
-		n := steps[f].name
-		if !same {
-			if l := loopLimit(steps[f]); l != "" {
-				n += " " + l
+	lim := limit(steps[r.from[0]])
+	for _, f := range r.from {
+		if steps[f].loopMax != steps[r.from[0]].loopMax {
+			var parts []string
+			for _, f := range r.from {
+				parts = append(parts, steps[f].name+" "+limit(steps[f]))
 			}
-		}
-		names = append(names, n)
-	}
-	label := "↺ " + strings.Join(names, " · ") + " → " + to
-	if same {
-		if lim := steps[from[0]].loopMax; lim > 0 {
-			label += fmt.Sprintf(", at most %d× in a row", lim)
-		} else {
-			label += ", no limit"
+			lim = strings.Join(parts, " · ")
+			break
 		}
 	}
-	return label
+	if r.to < 0 {
+		return "→ " + r.toID + " " + lim
+	}
+	return "↺ " + lim
 }
 
-// layoutGraph places every lane with rows content lines in a plain box.
-// blocks false draws every fan-out as rows, the shape for a terminal too
-// short for blocks.
-func layoutGraph(steps []pipelineStep, rows int, blocks bool) graphLayout {
+// stacks reports whether the first lane is drawn over the second: Ideas
+// over Backlog (Berk 15.12.2026, an experiment). Not where a loop runs from
+// or to Ideas, whose rail would have to cross Backlog's box.
+func stacks(steps []pipelineStep) bool {
+	if len(steps) < 2 || steps[0].id != "ideas" || steps[1].id != "backlog" || len(steps[0].loopTo) > 0 {
+		return false
+	}
+	for _, s := range steps {
+		if slices.Contains(s.loopTo, "ideas") {
+			return false
+		}
+	}
+	return true
+}
+
+// detourLabel is what stands under the figure of a lane a person answers
+// in: "human", and how many tickets wait there for an answer.
+func detourLabel(s pipelineStep) string {
+	if s.tickets > 0 {
+		return "human " + countText(s.tickets, 9)
+	}
+	return "human"
+}
+
+// layoutGraph places every lane at size sz. blocks false draws every fan-out
+// as rows, the shape for a terminal too short for blocks.
+func layoutGraph(steps []pipelineStep, sz graphSize, blocks bool) graphLayout {
 	lay := graphLayout{rails: graphRails(steps)}
+	stack := stacks(steps)
 	x := 0
 	for i, s := range steps {
-		n := graphNode{w: 2 + max(boxInner, max(len([]rune(s.name)), len([]rune(tierFoot(s)))))}
+		n := graphNode{w: (boxWidth(s)*17 + 9) / 10, block: sz.block}
 		if s.agentic && s.planned >= 2 {
 			n.fan = max(s.planned, len(s.held))
-			n.rows = !blocks || n.fan >= rowsFrom
+			n.rows = !blocks
 		}
+		// A lane a person answers in is passed by unless a ticket carries a
+		// question, so it is a way off the arrow and back, not a step on it.
+		// Not at either end, where there is no arrow to leave, and not right
+		// after another one, whose way back would end in this one's.
+		n.detour = s.asksPerson && i > 0 && i < len(steps)-1 && !lay.nodes[i-1].detour && !(stack && i == 1)
 		waiting := 0
 		if s.unheld() > 0 {
 			waiting = 1
 		}
 		switch {
+		case n.detour:
+			n.w = max(7, len([]rune(detourLabel(s)))+2) | 1 // odd: the ▲ under the figure's middle
+			n.top, n.bottom = -2-len(humanFigure), 0
 		case n.blocks():
 			n.top = n.blockTop() - waiting
-			n.bottom = n.blockTop() + 3*n.fan - 1
+			n.bottom = n.blockTop() + n.block*n.fan - 1
 		case n.fan > 0:
+			// An odd number of lines, so the arrow meets the box's middle.
 			lines := n.fan + waiting
+			if lines%2 == 0 {
+				lines++
+			}
 			n.top = -1 - (lines-1)/2
 			n.bottom = n.top + lines + 1
 		default:
-			n.top, n.bottom = -1, rows
+			n.top, n.bottom = -(sz.box / 2), sz.box/2
 		}
-		if i > 0 {
+		switch {
+		case stack && i == 0:
+			n.stacked = true
+		case stack && i == 1:
+			// Backlog under Ideas: one column, as wide as the wider of the
+			// two, with Ideas' box just over Backlog's and an arrow down.
+			up := &lay.nodes[0]
+			up.w = max(up.w, n.w)
+			n.w = up.w
+			h := min(sz.box, stackedH)
+			up.bottom = n.top - 2
+			up.top = up.bottom - h + 1
+		case i > 0:
 			// A branching arrow needs a column for its trunk on each side
 			// it branches, and one for the head.
 			need := 1
@@ -231,21 +297,45 @@ func layoutGraph(steps []pipelineStep, rows int, blocks bool) graphLayout {
 			x += max(graphGap, need)
 		}
 		n.x = x
-		x += n.w
-		lay.top = min(lay.top, n.top)
-		lay.bottom = max(lay.bottom, n.bottom)
+		if !(stack && i == 0) {
+			x += n.w
+		}
 		lay.nodes = append(lay.nodes, n)
 	}
+	for _, n := range lay.nodes {
+		lay.top = min(lay.top, n.top)
+		lay.bottom = max(lay.bottom, n.bottom)
+	}
 	lay.width = x
+	for _, r := range lay.rails {
+		lay.width = max(lay.width, lay.labelX()+len([]rune(r.label)))
+	}
 	return lay
+}
+
+// labelX is the column the rails' limits are written from: right of every
+// rail's line, so no stub on its way down to a lower rail runs through one.
+func (l graphLayout) labelX() int {
+	x := 0
+	for _, r := range l.rails {
+		_, hi := l.span(r)
+		x = max(x, hi+2)
+	}
+	return x
+}
+
+// boxWidth is a lane's box before the 70%: its full name or its foot, never
+// under boxInner.
+func boxWidth(s pipelineStep) int {
+	return 2 + max(boxInner, max(len([]rune(s.name)), len([]rune(tierFoot(s)))))
 }
 
 // graphCanvas draws the lanes, the arrows and the rails. The returned line
 // is the canvas line of the row's middle.
 func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*layerCanvas, int) {
 	railLines := 0
-	if r := lay.railed(); r > 0 {
-		railLines = 1 + r
+	if len(lay.rails) > 0 {
+		railLines = 1 + len(lay.rails)
 	}
 	cv := newLayerCanvas(max(1, lay.width), lay.bottom-lay.top+1+railLines)
 	off := -lay.top
@@ -278,6 +368,16 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 
 		waiting := s.unheld()
 		switch {
+		case n.detour:
+			// The figure takes the focus colour, having no frame to draw heavy.
+			fst := sty
+			if i == focus {
+				fst = accent
+			}
+			for k, l := range humanFigure {
+				cv.centre(n.x, n.top+k+off, n.w, l, fst)
+			}
+			cv.centre(n.x, n.top+len(humanFigure)+off, n.w, detourLabel(s), fst)
 		case n.blocks():
 			top := n.blockTop() + off
 			if waiting > 0 {
@@ -291,16 +391,12 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 				if j == n.fan-1 {
 					ft = foot
 				}
-				drawBox(cv, n.x, top+3*j, n.w, 3, g, bst, nm, sty, ft, meta)
-				cv.centre(n.x+1, top+3*j+1, n.w-2, agentRow(s, j), pickStyle(j < len(s.held), agentic, meta))
+				drawBox(cv, n.x, top+n.block*j, n.w, n.block, g, bst, nm, sty, ft, meta)
+				cv.centre(n.x+1, top+n.block*j+n.block/2, n.w-2, agentRow(s, j), pickStyle(j < len(s.held), agentic, meta))
 			}
 		case n.fan > 0:
-			lines := n.fan
-			if waiting > 0 {
-				lines++
-			}
 			y := n.top + off
-			drawBox(cv, n.x, y, n.w, lines+2, g, bst, name, sty, foot, meta)
+			drawBox(cv, n.x, y, n.w, n.bottom-n.top+1, g, bst, name, sty, foot, meta)
 			y++
 			if waiting > 0 {
 				cv.centre(n.x+1, y, n.w-2, waitingText(waiting, n.w-2), sty)
@@ -310,21 +406,32 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 				cv.centre(n.x+1, y+j, n.w-2, agentRow(s, j), pickStyle(j < len(s.held), agentic, meta))
 			}
 		default:
-			drawBox(cv, n.x, off-1, n.w, n.bottom+2, g, bst, name, sty, foot, meta)
-			boxContent(cv, n, off, s, sty, meta, agentic)
-			handleRows(cv, n, off, s, sty, meta, agentic)
+			drawBox(cv, n.x, n.top+off, n.w, n.bottom-n.top+1, g, bst, name, sty, foot, meta)
+			boxContent(cv, n, (n.top+n.bottom)/2+off, s, sty, meta, agentic)
 		}
 
-		if i == 0 {
+		// The arrow from the lane before, lit when this lane has just
+		// received work. A lane stacked over the next one feeds it down; a
+		// figure is reached by a branch of the arrow that passes it.
+		if n.detour || n.stacked {
 			continue
 		}
-		// The arrow from the lane before, lit when this lane has just
-		// received work.
-		p := lay.nodes[i-1]
 		st := bar
 		if s.fresh {
 			st = ok
 		}
+		if i == 1 && lay.nodes[0].stacked {
+			cv.put(n.centre(), n.top-1+off, '▼', st)
+			continue
+		}
+		j := i - 1
+		for j >= 0 && lay.nodes[j].detour {
+			j--
+		}
+		if j < 0 {
+			continue
+		}
+		p := lay.nodes[j]
 		al := newArrowLines()
 		first, head := p.x+p.w, n.x-1
 		last := head - 1 // the last line cell before the head
@@ -359,7 +466,15 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 			}
 			al.mark(image.Pt(first, off), side, false)
 		}
+		// The way off the arrow to each figure in between and back onto it.
+		for _, d := range lay.nodes[j+1 : i] {
+			l, r := d.x, d.x+d.w-1
+			al.path([]image.Point{{l, off}, {l, off - 1}, {r, off - 1}, {r, off}}, false)
+		}
 		al.draw(cv, st)
+		for _, d := range lay.nodes[j+1 : i] {
+			cv.put(d.centre(), off-1, '▲', st)
+		}
 		for _, y := range n.mids() {
 			cv.put(head, y+off, '▶', st)
 		}
@@ -374,53 +489,32 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 
 	// The rails run under the lanes: down from each lane that sends work
 	// back, along, and up into the target. The rails of the focused lane's
-	// loop are drawn bright, the rest dim.
-	// A lane that both sends work back and receives it drops its own rail
-	// one column right of where the other rail's ▲ comes up, so neither
-	// line ends in the other. Every line is drawn before any ▲, so a later
-	// rail never covers an earlier one's head.
-	target := map[int]bool{}
-	for _, rail := range lay.rails {
-		if rail.to >= 0 {
-			target[rail.to] = true
-		}
-	}
-	drop := func(i int) int {
-		if target[i] {
-			return lay.nodes[i].centre() + 1
-		}
-		return lay.nodes[i].centre()
-	}
+	// loop are drawn bright, the rest dim. Every line is drawn before any
+	// ▲, so a later rail never covers an earlier one's head; the limit is
+	// written in one column right of every line.
 	type head struct{ x, y, st int }
 	var heads []head
-	r := 0
-	for _, rail := range lay.rails {
-		if rail.to < 0 {
-			continue
-		}
+	for r, rail := range lay.rails {
 		y := lay.bottom + 2 + r + off
-		r++
 		al := newArrowLines()
-		t := lay.nodes[rail.to]
-		xs := []int{t.centre()}
 		for _, f := range rail.from {
 			s := lay.nodes[f]
-			al.link(image.Pt(drop(f), s.bottom+1+off), image.Pt(drop(f), y), false)
-			al.mark(image.Pt(drop(f), s.bottom+1+off), sideUp, false)
-			xs = append(xs, drop(f))
+			al.link(image.Pt(lay.drop(f), s.bottom+1+off), image.Pt(lay.drop(f), y), false)
+			al.mark(image.Pt(lay.drop(f), s.bottom+1+off), sideUp, false)
 		}
-		lo, hi := xs[0], xs[0]
-		for _, x := range xs {
-			lo, hi = min(lo, x), max(hi, x)
-		}
+		lo, hi := lay.span(rail)
 		al.link(image.Pt(lo, y), image.Pt(hi, y), false)
-		al.link(image.Pt(t.centre(), y), image.Pt(t.centre(), t.bottom+1+off), false)
 		st := bar
 		if focus == rail.to || slices.Contains(rail.from, focus) {
 			st = accent
 		}
+		if rail.to >= 0 {
+			t := lay.nodes[rail.to]
+			al.link(image.Pt(t.centre(), y), image.Pt(t.centre(), t.bottom+1+off), false)
+			heads = append(heads, head{t.centre(), t.bottom + 1 + off, st})
+		}
 		al.draw(cv, st)
-		heads = append(heads, head{t.centre(), t.bottom + 1 + off, st})
+		cv.text(lay.labelX(), y, rail.label, meta)
 	}
 	for _, h := range heads {
 		cv.put(h.x, h.y, '▲', h.st)
@@ -428,11 +522,11 @@ func (m *Model) graphCanvas(steps []pipelineStep, lay graphLayout, focus int) (*
 	return cv, off
 }
 
-// boxContent writes a plain box's middle line: a dot per ticket, or a count
+// boxContent writes a plain box's middle line y: a dot per ticket, or a count
 // where dots stop being countable, and the agents working there. Where the
 // box is too narrow for both, the count loses its dot first, then the
 // agents go; countText writes the number.
-func boxContent(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta, agentic int) {
+func boxContent(cv *layerCanvas, n graphNode, y int, s pipelineStep, sty, meta, agentic int) {
 	inner := n.w - 2
 	dots, dst := "·", meta
 	if s.tickets > 0 {
@@ -461,38 +555,9 @@ func boxContent(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta
 		dots = countText(s.tickets, room)
 	}
 	x := n.x + 1 + max(0, (inner-width(dots))/2)
-	cv.text(x, off, cut(dots, inner), dst)
+	cv.text(x, y, cut(dots, inner), dst)
 	if tail != "" {
-		cv.text(x+len([]rune(dots))+1, off, tail, agentic)
-	}
-}
-
-// handleRows lists a plain box's tickets by handle under its count, the
-// ones a worker holds first and marked ◆; what does not fit is counted.
-func handleRows(cv *layerCanvas, n graphNode, off int, s pipelineStep, sty, meta, agentic int) {
-	room := n.bottom - 1
-	if room <= 0 {
-		return
-	}
-	type row struct {
-		text string
-		st   int
-	}
-	var rows []row
-	for _, h := range slices.Compact(slices.Clone(s.held)) {
-		rows = append(rows, row{"◆ " + h, agentic})
-	}
-	for _, h := range s.handles {
-		if !slices.Contains(s.held, h) {
-			rows = append(rows, row{"● " + h, sty})
-		}
-	}
-	if len(rows) > room {
-		more := len(rows) - room + 1
-		rows = append(rows[:room-1], row{fmt.Sprintf("+%d more", more), meta})
-	}
-	for j, r := range rows {
-		cv.text(n.x+2, off+1+j, cut(r.text, n.w-4), r.st)
+		cv.text(x+len([]rune(dots))+1, y, tail, agentic)
 	}
 }
 
@@ -639,18 +704,16 @@ func graphWindow(lay graphLayout, focus, w int) (lo, hi int) {
 }
 
 // graphLines draws the graph for a space of m.width by room lines: the
-// tallest boxes that fit, blocks for a fan-out where the height allows them,
-// and a window around the focused lane when the row is wider than the
-// terminal. The second result names the lanes outside that window, empty
-// when nothing is.
-func (m *Model) graphLines(steps []pipelineStep, room int) ([]string, string) {
+// largest boxes that fit, blocks for every agent of a fan-out wherever the
+// height allows them at any size, and a window around the focused lane when
+// the row is wider than the terminal.
+func (m *Model) graphLines(steps []pipelineStep, room int) []string {
 	focus := m.laneIdx
 	var lay graphLayout
-	// The most content lines that fit, blocks before rows where both do.
 fit:
-	for rows := graphRows; rows >= 1; rows-- {
-		for _, blocks := range []bool{true, false} {
-			lay = layoutGraph(steps, rows, blocks)
+	for _, blocks := range []bool{true, false} {
+		for _, sz := range graphSizes {
+			lay = layoutGraph(steps, sz, blocks)
 			if lay.height() <= room {
 				break fit
 			}
@@ -659,16 +722,12 @@ fit:
 	cv, off := m.graphCanvas(steps, lay, focus)
 
 	var out []string
-	outside := ""
 	if lay.width <= m.width {
 		pad := strings.Repeat(" ", (m.width-lay.width)/2)
 		for y := range cv.h {
 			out = append(out, pad+cv.line(y, 0, cv.w))
 		}
-		for _, r := range lay.rails {
-			out = append(out, pad+styMeta.Render(truncate(r.label, m.width-len(pad))))
-		}
-		return out, outside
+		return out
 	}
 
 	// Too wide for the terminal: a window that follows the focused
@@ -707,29 +766,5 @@ fit:
 		}
 		out = append(out, left+line)
 	}
-	for _, r := range lay.rails {
-		out = append(out, styMeta.Render(truncate(r.label, m.width)))
-	}
-	var l, rt []string
-	for i, s := range steps {
-		item := fmt.Sprintf("%s %d", s.name, s.tickets)
-		if s.waiting || s.asking {
-			item += " !"
-		}
-		switch {
-		case i < lo:
-			l = append(l, item)
-		case i > hi:
-			rt = append(rt, item)
-		}
-	}
-	var parts []string
-	if len(l) > 0 {
-		parts = append(parts, "◀ "+strings.Join(l, ", "))
-	}
-	if len(rt) > 0 {
-		parts = append(parts, "▶ "+strings.Join(rt, ", "))
-	}
-	outside = strings.Join(parts, " · ")
-	return out, outside
+	return out
 }

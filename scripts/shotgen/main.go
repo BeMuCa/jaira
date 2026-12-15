@@ -58,7 +58,7 @@ func main() {
 	switch view {
 	case "board":
 	case "pipeline":
-		key('v')
+		key('G')
 	case "signoff":
 		// Walk right until opening the ticket lands on the sign-off screen,
 		// rather than counting lanes: a hardcoded count breaks the moment a

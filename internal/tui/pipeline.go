@@ -36,7 +36,9 @@ type pipelineStep struct {
 	agentic bool     // the lane has an agent step, so its tier and agent count can be set
 	planned int      // agents: how many agents the lane file asks for at once
 	held    []string // the handle each live worker in this lane holds, sorted
-	handles []string // the handle of every ticket shown in the lane, in board order
+	// asksPerson: a lane a person answers in, which work passes by unless it
+	// carries a question; the graph draws it as a way off the arrow.
+	asksPerson bool
 }
 
 // unheld is how many of the lane's tickets no worker holds: the ones waiting
@@ -128,10 +130,7 @@ func (m *Model) pipelineSteps() []pipelineStep {
 		ts := byLane[l.ID]
 		hs := held[l.ID]
 		slices.Sort(hs)
-		st := pipelineStep{id: l.ID, name: l.Name, tickets: len(ts), agents: agentOn[l.ID], who: laneWho(l), loopTo: l.RejectsTo, loopMax: l.MaxRounds, agentic: l.Agentic, planned: l.Agents, held: hs}
-		for _, t := range ts {
-			st.handles = append(st.handles, ticket.Handle(t.ID))
-		}
+		st := pipelineStep{id: l.ID, name: l.Name, tickets: len(ts), agents: agentOn[l.ID], who: laneWho(l), loopTo: l.RejectsTo, loopMax: l.MaxRounds, agentic: l.Agentic, planned: l.Agents, held: hs, asksPerson: l.AsksPerson()}
 		st.waiting = l.RequiresHumanExit && len(ts) > 0
 		st.asking = l.RequiresQuestion && len(ts) > 0
 		for _, t := range ts {
@@ -210,41 +209,24 @@ func (m *Model) switchToProject(n int) tea.Cmd {
 	return m.switchBoard(m.projects[i].Root)
 }
 
-// workerLines names each live worker that holds a ticket the graph shows:
-// the name of its working tree (never the path), the ticket handle, the lane
-// the board has the ticket in, and the model when the session names one.
-// hidden counts the live workers on tickets of this board the filter hides.
-func (m *Model) workerLines() (lines []string, hidden int) {
-	all := make(map[string]*ticket.Ticket, len(m.tickets))
+// hiddenWorkers counts the live workers on tickets of this board the filter
+// hides: the graph draws only the chosen tickets, and says these as +n.
+func (m *Model) hiddenWorkers() int {
+	all := make(map[string]bool, len(m.tickets))
 	for _, t := range m.tickets {
-		all[t.ID] = t
+		all[t.ID] = true
 	}
 	shown := map[string]bool{}
 	for _, t := range m.shownTickets() {
 		shown[t.ID] = true
 	}
+	hidden := 0
 	for _, w := range m.workers {
-		t, ok := all[w.TicketID]
-		if !ok || w.Stale() {
-			continue
-		}
-		if !shown[t.ID] {
+		if all[w.TicketID] && !w.Stale() && !shown[w.TicketID] {
 			hidden++
-			continue
 		}
-		laneName := t.Status
-		for _, l := range m.lanes.Lanes {
-			if l.ID == t.Status {
-				laneName = l.Name
-			}
-		}
-		line := fmt.Sprintf("  %s  %s  %s", filepath.Base(w.Tree), ticket.Handle(t.ID), laneName)
-		if w.Model != "" {
-			line += "  " + w.Model
-		}
-		lines = append(lines, line)
 	}
-	return lines, hidden
+	return hidden
 }
 
 // showingLine says which tickets the graph is drawn from: all of them, or the
@@ -258,6 +240,9 @@ func (m *Model) showingLine() string {
 		return styMeta.Render(truncate(fmt.Sprintf("Showing: all %d tickets", len(m.tickets)), m.width))
 	}
 	line := fmt.Sprintf("Showing: %s · %d of %d tickets", m.filter, len(m.shownTickets()), len(m.tickets))
+	if n := m.hiddenWorkers(); n > 0 {
+		line += fmt.Sprintf(" · +%d worker(s) on tickets the filter hides", n)
+	}
 	return stySelected.Render(truncate(line, m.width))
 }
 
@@ -278,110 +263,40 @@ func (m *Model) renderPipeline() string {
 	}
 	head = append(head, m.showingLine(), "")
 
-	var info []string
-	if st := m.focusedStep(steps); st != nil {
-		type seg struct {
-			text string
-			sty  lipgloss.Style
-		}
-		parts := []seg{{st.name, styLaneTitle}, {fmt.Sprintf(" · %d ticket(s)", st.tickets), styMeta}}
-		if st.agents > 0 {
-			parts = append(parts, seg{fmt.Sprintf(" · %d agent(s) working here", st.agents), styAgentic})
-		}
-		if st.waiting {
-			parts = append(parts, seg{" · waiting on you", styReview})
-		}
-		if st.asking {
-			parts = append(parts, seg{" · needs an answer", styAsks})
-		}
-		// Coloured piece by piece where it fits; a line too long for the
-		// terminal is cut as one plain line instead.
-		plain, line := "", ""
-		for _, p := range parts {
-			plain += p.text
-			line += p.sty.Render(p.text)
-		}
-		if lipgloss.Width(plain) > m.width {
-			line = styLaneTitle.Render(truncate(plain, m.width))
-		}
-		info = append(info, line)
-		if st.agentic {
-			line := fmt.Sprintf("runs on tier %s with %d agent(s) at once", st.who, st.planned)
-			info = append(info, styMeta.Render(truncate(line, m.width)))
-		}
-		if len(st.loopTo) > 0 {
-			limit := "no limit"
-			if st.loopMax > 0 {
-				limit = fmt.Sprintf("at most %d in a row", st.loopMax)
-			}
-			line := fmt.Sprintf("%s sends work back to %s, %s", st.name, strings.Join(st.loopTo, ", "), limit)
-			info = append(info, styMeta.Render(truncate(line, m.width)))
-		}
-	}
-	if m.tuned != "" {
-		info = append(info, styOK.Render(truncate(m.tuned, m.width)))
-	}
-	if lines, hidden := m.workerLines(); len(lines) > 0 || hidden > 0 {
-		info = append(info, "", styMeta.Render("Workers"))
-		for _, l := range lines {
-			info = append(info, styMeta.Render(truncate(l, m.width)))
-		}
-		if hidden > 0 {
-			info = append(info, styMeta.Render(truncate(fmt.Sprintf("  +%d on tickets the filter hides", hidden), m.width)))
-		}
-	}
-
 	// Wrapped, never truncated: every key stays visible however narrow the
 	// terminal is.
 	leave := "q/esc quit"
 	if m.filter != "" {
 		leave = "esc all tickets  q quit"
 	}
-	hints := []string{"enter open step", "t tier", "+/- agents", "M milestone", "u user", "/ filter", "1-9 switch project", "v/G full board", leave}
+	hints := []string{"enter open step", "t tier", "+/- agents", "M milestone", "u user", "/ filter", "1-9 switch project", "G full board", leave}
 	foot := wrapHints(hints, max(1, m.width))
 	for i, l := range foot {
 		foot[i] = styMeta.Render(l)
 	}
+	// Nothing stands under the graph but what t, + or - last wrote, just
+	// over the keys: the graph itself says the rest.
+	if m.tuned != "" {
+		foot = append([]string{styOK.Render(truncate(m.tuned, m.width))}, foot...)
+	}
 
-	// The graph gets the room between the header and the hints; the lines
-	// under it give way first when the terminal is short, then the graph's
-	// own last lines. The graph sits in the middle of what is left.
+	// The graph gets the room between the header and the keys, in the
+	// middle of it.
 	room := max(0, m.height-len(head)-len(foot))
-	graph, outside := m.graphLines(steps, max(0, room-len(info)-1))
-	if outside != "" {
-		info = append([]string{styMeta.Render(truncate(outside, m.width))}, info...)
-	}
-	info = append([]string{""}, info...)
-	if keep := room - len(graph); len(info) > keep {
-		// The last line that still fits says how much is cut, so a short
-		// terminal does not pass a shortened list off as the whole one.
-		if keep > 1 {
-			info = append(info[:keep-1], styMeta.Render(truncate(fmt.Sprintf("… %d more lines in a taller window", len(info)-keep+1), m.width)))
-		} else {
-			info = info[:max(0, keep)]
-		}
-	}
+	graph := m.graphLines(steps, room)
 	if len(graph) > room {
 		graph = graph[:room]
 	}
-	free := room - len(graph) - len(info)
+	free := room - len(graph)
 	body := append([]string{}, head...)
 	for range free / 2 {
 		body = append(body, "")
 	}
 	body = append(body, graph...)
-	body = append(body, info...)
 	for range free - free/2 {
 		body = append(body, "")
 	}
 	return strings.Join(append(body, foot...), "\n")
-}
-
-func (m *Model) focusedStep(steps []pipelineStep) *pipelineStep {
-	if m.laneIdx < 0 || m.laneIdx >= len(steps) {
-		return nil
-	}
-	return &steps[m.laneIdx]
 }
 
 // pipelineKey handles the compact view. Navigation is wasd as well as the arrow
@@ -406,7 +321,7 @@ func (m *Model) pipelineKey(s string) (bool, tea.Cmd) {
 		// sideways into the multi-column board, which is a different view of
 		// everything rather than more of what you picked.
 		m.mode = modeLaneFocus
-	case "v", "G":
+	case "G":
 		m.mode = modeBoard
 	case "t":
 		m.tuneLane(func(l *lane.Lane) error {

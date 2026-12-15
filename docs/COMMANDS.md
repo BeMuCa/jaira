@@ -209,9 +209,9 @@ j k ↓ ↑   card            /       filter (key:value narrows to one field:
                                   id title goal context assignee user lane tag body;
                                   spaces combine, a comma means or, "quotes" keep words together)
 g End     first / last    m       move ticket      ?   help
-v G       graph view      x       archive          r   reload
+G         graph view      x       archive          r   reload
 z         hide empty lanes        q   quit
-          (loops, who runs each lane, every worktree's workers)
+          (loops, who runs each lane, a block per agent)
 u         only some people's tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what
@@ -289,13 +289,13 @@ Home screen: `enter` open · `a` add a board · `r` refresh · `q` quit.
 In the picker: `a` add · `i` create a board here · `s` scan two levels · `space`
 toggle a result · `enter` add what is selected.
 
-Graph view (`v` or `G` on the board): the whole flow as steps, who runs each
-step, its loops, the workers of every worktree. `a`/`d` or `←`/`→` move ·
+Graph view (`G` on the board): the whole flow as steps, who runs each step,
+its loops, a block per agent. `a`/`d` or `←`/`→` move ·
 `enter` open the step full width · `1`-`9` switch project · `t` steps the
 highlighted lane's tier, `+`/`-` set how many agents run it at once (1 to 9);
-both are written to the lane file as `model-tier` and `agents` · `v` or `G` go
+both are written to the lane file as `model-tier` and `agents` · `G` goes
 back to the board · `q`/`esc` leave it as `q` leaves the board.
 
 In an opened step: `jk` ticket · `g`/`End` first/last · `hl` next/previous lane
-(stays in this view) · `enter` open ticket · `q`/`esc`/`v`/`G` back to the graph
+(stays in this view) · `enter` open ticket · `q`/`esc`/`G` back to the graph
 view.

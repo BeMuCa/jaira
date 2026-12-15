@@ -1108,30 +1108,32 @@ supply, so an agent can fix and retry without parsing prose.
 j k ↓ ↑   card            /       filter (key:value narrows to one field;
                                   spaces combine, a comma means or)
 g End     first / last    m       move ticket      ?   help
-v G       graph view      x       archive          r   reload
+G         graph view      x       archive          r   reload
 z         hide empty lanes        q   quit
-          (loops, who runs each lane, every worktree's workers)
+          (loops, who runs each lane, a block per agent)
 u         only some people's tickets (space ticks, enter applies)
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what
 S         settings: lanes, the default board, days of logbook shown
 
-Graph view (v or G): the lanes as boxes in one row, centred, name on top and
-who runs each (tier or Person) below, arrows between them, an arrow lit when
-work just moved, every loop as a rail under the row back to its target with its
-limit, one block per agent where a lane runs two or three (rows in one box from
-four, or on a short terminal), the workers of every worktree. Every box carries
-its lane's full name and lists its tickets by handle; where the lanes do not fit
-the width the graph scrolls with the focused lane. ad/←→ pick a step, enter
-opens it full width, 1-9 switch project, t steps the highlighted lane's tier,
-+/- set how many agents run it at once (1 to 9); both are written to the lane
-file as model-tier and agents. M, u and / narrow it as on the board, through
-the same filter. v or G go back to the board; esc first clears a filter, then
-q/esc leave it as q leaves the board.
+Graph view (G): the lanes as boxes in one row, centred, name on top and who
+runs each (tier or Person) below, arrows meeting each box in its middle, an
+arrow lit when work just moved, every loop as a rail under the row back to its
+target with its limit (↺ ×3), one block per agent of a lane (rows in one box
+only when the terminal is too short). A box says how many tickets it holds and
+how many agents work there. A lane a person answers in is a stick figure
+above the arrow, reached by a way off it; Ideas stands over Backlog. Every box
+carries its lane's full name; where the lanes do not fit the width the graph
+scrolls with the focused lane. Nothing stands under the graph but what t, + or
+- last wrote. ad/←→ pick a step, enter opens it full width, 1-9 switch
+project, t steps the highlighted lane's tier, +/- set how many agents run it at
+once (1 to 9); both are written to the lane file as model-tier and agents. M,
+u and / narrow it as on the board, through the same filter. G goes back to the
+board; esc first clears a filter, then q/esc leave it as q leaves the board.
 
 In an opened step: jk ticket, g/End first/last, hl next/previous lane (stays in
-this view), enter open ticket, q/esc/v/G back to the graph view.
+this view), enter open ticket, q/esc/G back to the graph view.
 
 In an open ticket:
 e   edit fields (enter newline, ctrl+s save)     a   accept (at a checkpoint)

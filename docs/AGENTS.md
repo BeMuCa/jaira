@@ -214,7 +214,7 @@ jaira checkpoint --focus "chunking the CSV writer" --ticket <id>
 
 Claims are advisory leases, not locks: an abandoned one expires rather than
 needing an unlock. `jaira sessions` shows what every session in the tree is on,
-and the board's compact view (`v`) counts them per step.
+and the board's graph view (`G`) counts them per step.
 
 ## What an agent cannot do
 

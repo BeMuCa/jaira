@@ -69,10 +69,10 @@ func TestQGoesWhereEscGoesOnEveryPage(t *testing.T) {
 		at    mode // the page open must reach, so a case cannot pass on a page it never opened
 		quits bool
 	}{
-		{"compact view", func(t *testing.T, m *Model) { press(m, "v") }, modePipeline, true},
-		{"opened step", func(t *testing.T, m *Model) { pressAll(m, "v", "enter") }, modeLaneFocus, false},
+		{"graph view", func(t *testing.T, m *Model) { press(m, "G") }, modePipeline, true},
+		{"opened step", func(t *testing.T, m *Model) { pressAll(m, "G", "enter") }, modeLaneFocus, false},
 		{"ticket from an opened step", func(t *testing.T, m *Model) {
-			pressAll(m, "v", "enter")
+			pressAll(m, "G", "enter")
 			focusBacklog(t, m, "Investigate flaky logout test")
 			press(m, "enter")
 		}, modeDetail, false},

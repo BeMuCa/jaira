@@ -31,11 +31,11 @@ func (m *Model) laneFocusKey(s string) {
 		m.moveLane(1)
 	case "enter":
 		m.openDetail()
-	case "esc", "v", "G", "q":
-		// Back to the compact view it was opened from, never to the board — the
-		// board is the sideways view this screen replaces. q joins esc/v here
+	case "esc", "G", "q":
+		// Back to the graph view it was opened from, never to the board — the
+		// board is the sideways view this screen replaces. q joins esc/G here
 		// (rather than quitting, as it does on the board) because lane focus is
-		// one level deeper than the compact view, and q is always one back.
+		// one level deeper than the graph view, and q is always one back.
 		m.mode = modePipeline
 	}
 }

@@ -23,10 +23,10 @@ func pipelineModel(t *testing.T, w, h int) *Model {
 // The compact view exists to be glanced at while several agents run, so the
 // whole flow and its order must be on one screen.
 func TestPipelineShowsEveryStepInOrder(t *testing.T) {
-	out := stripANSI(pipelineModel(t, 130, 34).renderPipeline())
-	// A name longer than its box is cut (cutName), so this checks the
-	// prefix that survives the box at 130 columns.
-	for _, want := range []string{"Backlog", "Todo", "Pre-pro", "HITL", "Review", "Human R", "Done"} {
+	// 260 columns hold the whole row; HITL, a lane a person answers in, is
+	// the figure over the arrow.
+	out := stripANSI(pipelineModel(t, 260, 34).renderPipeline())
+	for _, want := range []string{"Backlog", "Todo", "Pre-process", "human", "Review", "Human Review", "Done"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("step %q missing:\n%s", want, out)
 		}
@@ -70,13 +70,13 @@ func TestPipelineNavigationAndOpening(t *testing.T) {
 func TestPipelineTogglesFromTheBoard(t *testing.T) {
 	m := newTestModel(t, 130, 34)
 	m.mode = modeBoard
-	m.key(tea.KeyPressMsg{Code: 'v', Text: "v"})
+	m.key(tea.KeyPressMsg{Code: 'G', Text: "G"})
 	if m.mode != modePipeline {
-		t.Fatalf("v did not open the compact view (mode=%v)", m.mode)
+		t.Fatalf("G did not open the graph view (mode=%v)", m.mode)
 	}
-	m.key(tea.KeyPressMsg{Code: 'v', Text: "v"})
+	m.key(tea.KeyPressMsg{Code: 'G', Text: "G"})
 	if m.mode != modeBoard {
-		t.Errorf("v did not return to the board (mode=%v)", m.mode)
+		t.Errorf("G did not return to the board (mode=%v)", m.mode)
 	}
 }
 
@@ -222,7 +222,7 @@ func TestPipelineQuestionLaneShowsPerson(t *testing.T) {
 
 // A loop may name several lanes; every one of them is highlighted.
 func TestPipelineFocusedLoopHighlightsEveryTarget(t *testing.T) {
-	m := pipelineModel(t, 130, 34)
+	m := pipelineModel(t, 260, 34)
 	pipelineLane(t, m, "review").RejectsTo = []string{"in-progress", "todo"}
 	for i, l := range m.lanes.Lanes {
 		if l.ID == "review" {
@@ -269,9 +269,10 @@ func TestPipelineStepsCarryTheLoop(t *testing.T) {
 		}
 	}
 	// Both loops end in in-progress, so they share one rail, and their
-	// limits differ, so each stands beside its lane.
+	// limits differ, so each stands beside its lane's name.
+	m.width = 260
 	out := stripANSI(m.renderPipeline())
-	if want := "↺ Pre-process · Review ×3 → Implementing"; !strings.Contains(out, want) {
+	if want := "↺ Pre-process no limit · Review ×3"; !strings.Contains(out, want) {
 		t.Errorf("graph view does not show %q:\n%s", want, out)
 	}
 	if strings.Contains(out, "Pre-process ×") {
@@ -279,10 +280,9 @@ func TestPipelineStepsCarryTheLoop(t *testing.T) {
 	}
 }
 
-// Focusing a loop lane lights its target and names the loop in words under the
-// graph.
+// Focusing a loop lane lights its target.
 func TestPipelineFocusedLoopHighlightsTarget(t *testing.T) {
-	m := pipelineModel(t, 130, 34)
+	m := pipelineModel(t, 260, 34)
 	c := pipelineLane(t, m, "review")
 	c.RejectsTo = []string{"in-progress"}
 	c.MaxRounds = 3
@@ -297,8 +297,8 @@ func TestPipelineFocusedLoopHighlightsTarget(t *testing.T) {
 		t.Fatalf("loop targets = %v, want the in-progress step", targets)
 	}
 	out := stripANSI(m.renderPipeline())
-	if !strings.Contains(out, "Review sends work back to in-progress, at most 3 in a row") {
-		t.Errorf("the line under the graph does not name the loop:\n%s", out)
+	if !strings.Contains(out, "╔Implementing") {
+		t.Errorf("the loop's target is not drawn double:\n%s", out)
 	}
 
 	m.laneIdx = 0 // backlog is no loop
@@ -307,14 +307,14 @@ func TestPipelineFocusedLoopHighlightsTarget(t *testing.T) {
 	}
 }
 
-// A rejects-to naming a lane that is not on the board is still named in the
-// legend, though no box is highlighted for it.
+// A rejects-to naming a lane that is not on the board is still named beside
+// its rail, though no box is highlighted for it.
 func TestPipelineLoopToMissingLaneIsStillNamed(t *testing.T) {
-	m := pipelineModel(t, 130, 34)
+	m := pipelineModel(t, 260, 34)
 	c := pipelineLane(t, m, "review")
 	c.RejectsTo = []string{"nowhere"}
 	out := stripANSI(m.renderPipeline())
-	if !strings.Contains(out, "Review → nowhere") {
+	if !strings.Contains(out, "→ nowhere no limit") {
 		t.Errorf("the legend drops a loop to a missing lane:\n%s", out)
 	}
 	m.laneIdx = 0
@@ -403,7 +403,7 @@ func TestPipelineSetsTierAndAgentsInTheLaneFile(t *testing.T) {
 		t.Errorf("lane file is\n%s\nwant\n%s", got, want)
 	}
 	out := stripANSI(m.renderPipeline())
-	for _, s := range []string{"3×cheap", "runs on tier cheap with 3 agent(s) at once", "Review: tier cheap, 3 agent(s), written to " + filepath.Join(".jaira", "lanes", "review.md")} {
+	for _, s := range []string{"3×cheap", "Review: tier cheap, 3 agent(s), written to " + filepath.Join(".jaira", "lanes", "review.md")} {
 		if !strings.Contains(out, s) {
 			t.Errorf("%q missing:\n%s", s, out)
 		}
@@ -515,21 +515,38 @@ func TestPipelineSettingReachesTheCatalogueTwin(t *testing.T) {
 	}
 }
 
-// v and G both open the graph view from the board, and both go back to it.
-func TestVAndGOpenTheGraphView(t *testing.T) {
+// DoD 14: G opens the graph view from the board and goes back to it; v does
+// nothing on the board, in the graph or in an opened lane, and no hint or
+// help page names it.
+func TestGOpensTheGraphViewAndVDoesNothing(t *testing.T) {
 	m := newTestModel(t, 130, 40)
-	for _, k := range []string{"v", "G"} {
-		m.mode = modeBoard
-		m.key(tea.KeyPressMsg{Code: rune(k[0]), Text: k})
-		if m.mode != modePipeline {
-			t.Fatalf("%s: mode=%v, want the graph view", k, m.mode)
+	m.mode = modeBoard
+	m.key(tea.KeyPressMsg{Code: 'G', Text: "G"})
+	if m.mode != modePipeline {
+		t.Fatalf("G: mode=%v, want the graph view", m.mode)
+	}
+	if out := stripANSI(m.renderPipeline()); !strings.Contains(out, "t tier") || !strings.Contains(out, "G full board") {
+		t.Errorf("the graph view lacks its key hints:\n%s", out)
+	}
+	m.key(tea.KeyPressMsg{Code: 'G', Text: "G"})
+	if m.mode != modeBoard {
+		t.Errorf("G inside the graph: mode=%v, want the board", m.mode)
+	}
+	for _, at := range []mode{modeBoard, modePipeline, modeLaneFocus} {
+		m.mode = at
+		m.key(tea.KeyPressMsg{Code: 'v', Text: "v"})
+		if m.mode != at {
+			t.Errorf("v in mode %v moved to mode %v", at, m.mode)
 		}
-		if out := stripANSI(m.renderPipeline()); !strings.Contains(out, "t tier") {
-			t.Errorf("%s view lacks its key hints:\n%s", k, out)
-		}
-		m.key(tea.KeyPressMsg{Code: rune(k[0]), Text: k})
-		if m.mode != modeBoard {
-			t.Errorf("%s inside the graph: mode=%v, want the board", k, m.mode)
+	}
+	m.mode = modeBoard
+	pages := []string{stripANSI(m.render()), stripANSI(m.renderPipeline())}
+	pages = append(pages, stripANSI(m.renderHelp()))
+	for _, p := range pages {
+		for _, v := range []string{"v graph", "v G", "v/G", "esc v", "Compact view"} {
+			if strings.Contains(p, v) {
+				t.Errorf("a page still names %q:\n%s", v, p)
+			}
 		}
 	}
 }
