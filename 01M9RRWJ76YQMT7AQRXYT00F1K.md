@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T11:14:50Z
+updated-at: 2026-12-15T11:14:51Z
 updated-by: Berk
 outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
 outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
@@ -85,6 +85,7 @@ review-verdict-gaps: |-
   proof: internal/tui/graph_test.go TestGraphShowsFullNamesThenScrolls + TestGraphBoxesListTheirTickets; graph.go layoutGraph (box width = full name, boxInner 10), handleRows, graphLines rows fit loop
 - [ ] Der ganze Graph ist rund 70% größer als in 135bd9725 (Kästen breiter und höher, Abstände mit); Test misst Kastenmaße
 - [ ] Pfeile verbinden die Kästen immer mittig (Pfeil trifft die vertikale Mitte des Kastens); Test
+- [ ] Kein Limit für parallele Agenten: jeder Agent bekommt einen eigenen Block; erst wenn die Höhe nicht reicht, werden es Zeilen in einem Kasten; Test mit 5 Agenten
 
 ## Options
 
