@@ -1,7 +1,7 @@
 ---
 id: 01M9TAXW3XK6BGRK5M300EJH1J
 title: "Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:48:25Z
+updated-at: 2026-12-15T12:48:26Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
@@ -33,10 +33,10 @@ outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
 review-summary: "none - round 2 (1b53e597): lanesOfBoard reuses lane.LoadBoard and is cached per reload beside m.lanes, the one place lanes are loaded; CleanID exposes the existing sanitize rather than a second cleaner. Earlier critique note stands."
 review-gaps: "round 2: none removed. Considered: CleanID only forwards to sanitize - kept, renaming sanitize's six callers to export it is churn for no reader; boardLanes map instead of a reload-time load of every board - kept lazy, most windows show one board."
 hunt-verdict: "1b53e597: 1 change finding (--session stored raw, so --parent cleaned did not match it) sent back and fixed: checkpoint cleans --session too (TestCheckpointCleansAnExplicitSession), which also closes the pre-existing ../ escape of the first hunt"
-round: 2
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie
