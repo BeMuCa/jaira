@@ -1849,7 +1849,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.startReject(m.selected())
 	case "G":
 		// The graph view: the whole flow on one screen, with the lanes' loops,
-		// who runs each, every worktree's workers, and t + - to set a lane.
+		// who runs each, a block per agent, and t + - to set a lane.
 		// For watching several agents rather than working one ticket.
 		m.mode = modePipeline
 	case "z":
