@@ -30,6 +30,9 @@ Session state is per working tree and is never committed.`,
 			if err != nil {
 				return err
 			}
+			// Cleaned as the default is, so --parent names it the same way
+			// and the file stays inside the sessions directory.
+			sessionID = session.CleanID(sessionID)
 			if sessionID == "" {
 				sessionID = session.DefaultID()
 			}

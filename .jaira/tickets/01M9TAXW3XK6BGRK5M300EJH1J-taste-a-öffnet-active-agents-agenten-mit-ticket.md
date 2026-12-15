@@ -1,7 +1,7 @@
 ---
 id: 01M9TAXW3XK6BGRK5M300EJH1J
 title: "Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie"
-status: critique
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -23,20 +23,20 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:39:48Z
+updated-at: 2026-12-15T12:48:35Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
 outcome-what: A opens an Active Agents window instead of the always-on session list; sessions carry optional parent/role set by jaira checkpoint --parent/--role
 outcome-why: "Berk wants the list off the board and a hierarchy teamlead > worker > subagent with ticket, session id, board, model and a state ball"
 outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
-review-summary: "none - modal follows the tag legend (modeLegend, model.go/view.go); session fields are optional JSON as the format change needs; checkpoint is the only session writer so the flags belong there (decision note 2026-12-15). Limit: waiting/done read this board's lane set, a ticket of another board whose lane id is not here counts as active."
-review-gaps: "agentRows: dropped the Parent != \"\" and Parent != ID checks, byID[Parent] alone decides (empty id is never a session; a self-parent falls through to the loop pass) - pinned by TestAgentRowsSelfParentIsTopLevel. Left: ticketByID scans allTickets per row, twice; a window of a few rows, not worth a map."
-hunt-verdict: "d814f54f: 2 change findings (other-board lanes, raw --parent) sent back and fixed; 1 pre-existing (--session not sanitised, path escape) left as elsewhere"
-round: 2
+review-summary: "none - round 2 (1b53e597): lanesOfBoard reuses lane.LoadBoard and is cached per reload beside m.lanes, the one place lanes are loaded; CleanID exposes the existing sanitize rather than a second cleaner. Earlier critique note stands."
+review-gaps: "round 2: none removed. Considered: CleanID only forwards to sanitize - kept, renaming sanitize's six callers to export it is churn for no reader; boardLanes map instead of a reload-time load of every board - kept lazy, most windows show one board."
+hunt-verdict: "1b53e597: 1 change finding (--session stored raw, so --parent cleaned did not match it) sent back and fixed: checkpoint cleans --session too (TestCheckpointCleansAnExplicitSession), which also closes the pre-existing ../ escape of the first hunt"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie
@@ -74,3 +74,7 @@ back-count: 1
 - **2026-12-15 11:39 · Berk** — hunt report: 3 findings (2 change, 1 blocker among them; 1 pre-existing), all as notes on 0EJH1J | read whole: internal/tui/agents.go, core/session/session.go, internal/cli/session.go; internal/tui/model.go and view.go read along the diff, key dispatch and reload paths (not the whole 4800 lines of the package) | not checked: colour bleed when truncate() cuts a styled row mid-style (agents.go:168 via view.go:1961, rune-based cut of ANSI text) - could not make the cut land inside a style in a quick try, cosmetic at worst
 - **2026-12-15 11:39 · Berk** — bughunt: done at d814f54f - 3 findings (2 change, 1 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/0EJH1J.md core/session/session.go internal/cli/session.go internal/tui/agents.go internal/tui/agents_test.go internal/tui/helpmarks_test.go internal/tui/hints_test.go internal/tui/model.go internal/tui/qback_test.go internal/tui/view.go
 - **2026-12-15 12:33 · Berk** — testing (teamlead 2026-12-15): sent back for the two change findings of the hunt. Fixed: agents.go judges a ticket by its own board's lanes (lanesOfBoard, cached per reload in m.boardLanes) - TestAgentBallReadsTheTicketsOwnBoard fails without the fix, passes with it; checkpoint stores --parent through session.CleanID (the same sanitize DefaultID uses) - TestCheckpointRecordsParentAndRole. note: elsewhere: --session is not sanitised and can write/delete outside the sessions dir (since 8081e7d) - pre-existing, belongs in its own ticket, not fixed here.
+- **2026-12-15 12:47 · Berk** — bughunt: change: internal/cli/session.go:63 - class: --parent is now normalised by session.CleanID, but --session (session.go:32) is still stored raw, so a parent whose id came from an explicit --session with any character outside [A-Za-z0-9_-] (or longer than 48) never matches its child - the 1b53e597 fix moved the mismatch from env-derived ids to --session-derived ones instead of closing it; example: checkpoint --session lead.one writes id lead.one, then checkpoint --session kid --parent lead.one stores parent lead-one, and the child shows at top level (before 1b53e597 this pair matched); ran: scratch board with a build of 1b53e597, checkpoint --json shows id lead.one / parent lead-one. Edge, not a blocker: wrong nesting only, no data lost
+- **2026-12-15 12:47 · Berk** — hunt report: 1 finding, 1 change (edge), as a note on 0EJH1J; the cross-board ball fix (agents.go:50-84, model.go:496) holds, including board switch and a removed board | read as a diff since d814f54f: core/session/session.go internal/cli/session.go internal/tui/agents.go internal/tui/agents_test.go internal/tui/model.go; read whole (new): internal/cli/checkpoint_parent_test.go | could not check: the first go test -race -p 1 ./internal/cli run reported FAIL with no test name in the part of the output I kept; the rerun passed (ok 130s), so a flaky test there remains unidentified
+- **2026-12-15 12:47 · Berk** — bughunt: done at 1b53e597 - 1 finding (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/0EJH1J.md core/session/session.go internal/cli/checkpoint_parent_test.go internal/cli/session.go internal/tui/agents.go internal/tui/agents_test.go internal/tui/helpmarks_test.go internal/tui/hints_test.go internal/tui/model.go internal/tui/qback_test.go internal/tui/view.go
+- **2026-12-15 12:48 · Berk** — testing round 2 (teamlead 2026-12-15): sent back for the follow-up hunt's finding. Fixed in internal/cli/session.go: --session goes through session.CleanID like the default id, so --parent <same text> matches and '../' cannot leave the sessions dir (closes the earlier pre-existing note too). Client-facing: release note line added. The follow-up hunt saw one FAIL of go test -race ./internal/cli that its rerun did not repeat and whose test name it did not keep - unidentified flake, my two full runs of ./internal/cli passed.
