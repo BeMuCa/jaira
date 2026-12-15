@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:57:51Z
+updated-at: 2026-12-15T12:57:55Z
 updated-by: Berk
 claimed-by: fix-0EJH1J-review
 claimed-at: 2026-12-15T12:57:41Z
@@ -51,6 +51,7 @@ review-verdict-gaps: |-
   note: limit: --role is free text, not checked against teamlead|worker|subagent; the window shows whatever was given
   note: limit: nothing sets --parent/--role yet - the skills (jaira-worker, dispatcher, teamlead) do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
   note: elsewhere: stale sessions are listed until their file is removed - same as the old panel, not introduced here
+review-check: "1. tmux new -s ag -x 80 -y 24  2. cd /home/berk/jaira-reports/testboards/0ejh1j && JAIRA_HOME=/home/berk/jaira-reports/testboards/0ejh1j-home /home/berk/jaira-reports/bin/jaira-0ejh1j  3. look under the header: there is no list of sessions any more, the lanes start right below  4. press A: a window 'Active Agents' opens with the legend ● active ◐ waiting ○ done and a table session/role/ticket/board/model  5. check the tree: tl-main (teamlead) at the top, worker-a/-b/-c indented under it, sub-a1 (subagent) indented under worker-a; old-session and quiet-one, which carry no parent, are at the top level  6. check the balls: worker-b is ◐ (its ticket waits for a person), worker-c ○ (its ticket is finished), quiet-one ○ (silent too long), the others ●  7. press esc: the window closes and the board is back; press ? and find the line 'A Active Agents'  8. (DoD 6) do the same on your own board with several agents running, each started with jaira checkpoint --parent <id> --role <role>, and tick DoD 6 if it reads right  9. tmux kill-session -t ag"
 ---
 
 # Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie
