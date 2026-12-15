@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:57:48Z
+updated-at: 2026-12-15T12:57:51Z
 updated-by: Berk
 claimed-by: fix-0EJH1J-review
 claimed-at: 2026-12-15T12:57:41Z
@@ -43,6 +43,14 @@ back-from: testing
 back-by: lane
 back-count: 2
 test-verdict: "pass at 4c727aa8: go build ./..., go vet on touched packages, go test -race -p 1 ./internal/tui ./core/session ./internal/cli ./core/role ./core/shipped all ok; demo board captures in /home/berk/jaira-reports/2026-12-15/0ejh1j/ show the window at 120x35 and 80x24 with a 3-level hierarchy, an old-format session at top level and all three balls"
+review-verdict: "accept: DoD 1-5 met in the diff and its tests (agents_test.go, checkpoint_parent_test.go, hints_test.go); hierarchy handles missing, gone, self and looping parents; build and vet clean; recorded race run at 4c727aa8 green. Two edges (cross-worktree ticket shown as done, old uncleaned session ids) are not blockers. DoD 6 is the person's."
+review-round: 3
+review-verdict-gaps: |-
+  note: edge: agentStateOf/ticketByID look the ticket up only in this checkout's files (m.allTickets <- store.List reads .jaira/tickets on disk), so a live worker in another worktree whose ticket is only on its ref or in its own worktree shows ○ done with board '-' (internal/tui/agents.go agentStateOf "t == nil -> agentDone"); fix: fall back to the ticket at w.Root before calling it gone
+  note: edge: --session is now cleaned (internal/cli/session.go), so a session file written earlier under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row; the release note tells the user the new form but not about the old file
+  note: limit: --role is free text, not checked against teamlead|worker|subagent; the window shows whatever was given
+  note: limit: nothing sets --parent/--role yet - the skills (jaira-worker, dispatcher, teamlead) do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
+  note: elsewhere: stale sessions are listed until their file is removed - same as the old panel, not introduced here
 ---
 
 # Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie
