@@ -31,12 +31,12 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T11:37:06Z
+updated-at: 2026-12-15T11:37:43Z
 updated-by: Berk
 outcome-what: "Graph view reworked per Berk 15.12.: boxes ~70% larger with arrows meeting every box mid-line, one block per agent without a cap (rows only when height runs out), no text under the graph except the setting confirmation over the keys, G only (v gone), person lane as stick-figure detour above the row, Ideas stacked over Backlog, boxes show count and agents only"
 outcome-why: "Berk looked at 135bd9725 on 15.12.2026: too small, arrows off-centre, agent cap of 3, useless text under the graph, ticket lists without run state"
 outcome-resolves: "DoD 10-17; DoD 3/4/9 reworded to match"
-review-summary: "Full review of 36302f5d0..b2e7379cf (176 changed code lines, over the delta limit). Berk found the graph too small with unreadable names. The three shrink stages (graphStage/graphStages) are gone. Every lane box is now 2+max(10, name length, tier-foot length) cells wide, so a name is never cut. Where the row is wider than the terminal, the existing graphWindow scroll follows the focused lane, with ◀n/n▶ counts and a line naming the lanes outside. A plain box gets up to 5 content lines: the count, then its tickets by handle. Tickets a worker holds come first and are marked ◆ (others ●), and the rest become '+n more'. graphLines picks the most content lines that fit the height, trying blocks before rows at each count. When nothing fits, it falls back to 1 line and rows, the old 3-line box. pipelineStep.handles (pipeline.go) lists the handles of the shown tickets only, so a filter hides them here too. Tests: TestGraphShowsFullNamesThenScrolls (no cut name at 250..50 cols; every lane's full name on screen when focused at 80) and TestGraphBoxesListTheirTickets. Two rail tests now find the stub line instead of assuming a fixed offset. The release note line was rewritten."
+review-summary: "critique round 8 (056a4b71): right shape. Sizes stay one fit list (graphSizes) instead of new layout machinery; the 70% lives in boxWidth's one call site, graphSizes and graphGap. The person lane reuses lane.AsksPerson() and is drawn as a branch of the arrow that already passes it (arrowLines merges the junctions), no second arrow code. Ideas over Backlog is a narrow id rule guarded against loops - fine for an experiment Berk decides on. The removed text took workerLines/focusedStep/handleRows/handles with it. Judgement call left in the note: rail limits moved onto the rails in one label column, which can scroll off screen in a narrow window. No send-back."
 round: 9
 back-from: signoff
 back-by: person
