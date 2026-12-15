@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T11:39:31Z
+updated-at: 2026-12-15T11:39:34Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
@@ -67,3 +67,4 @@ review-gaps: "agentRows: dropped the Parent != \"\" and Parent != ID checks, byI
 - **2026-12-15 11:39 · Berk** — bughunt: change: internal/cli/session.go:62 - class: --parent is stored raw while every session id is normalised by sanitize() (DefaultID, session.go:185 and :188: non [A-Za-z0-9_-] becomes '-', cut at 48), so a parent given as the raw env value never matches and the child shows at top level; example: JAIRA_SESSION_ID='lead.one' checkpoints as id 'lead-one', a child with --parent 'lead.one' stores parent 'lead.one'; ran: scratch board, checkpoint --json shows id lead-one / parent lead.one. Edge, not a blocker: passing the id exactly as shown works
 - **2026-12-15 11:39 · Berk** — bughunt: pre-existing: core/session/session.go:44 - class: --session is not sanitised (internal/cli/session.go:33 only sanitises the default), so Path() joins '../' segments out of the sessions directory, for writes and for --clear deletes of any *.json the user can write; example: jaira checkpoint --session ../../escaped --focus x writes $JAIRA_HOME/state/escaped.json, exit 0; blame: 8081e7d (before the ticket); ran: that command on a scratch board
 - **2026-12-15 11:39 · Berk** — hunt report: 3 findings (2 change, 1 blocker among them; 1 pre-existing), all as notes on 0EJH1J | read whole: internal/tui/agents.go, core/session/session.go, internal/cli/session.go; internal/tui/model.go and view.go read along the diff, key dispatch and reload paths (not the whole 4800 lines of the package) | not checked: colour bleed when truncate() cuts a styled row mid-style (agents.go:168 via view.go:1961, rune-based cut of ANSI text) - could not make the cut land inside a style in a quick try, cosmetic at worst
+- **2026-12-15 11:39 · Berk** — bughunt: done at d814f54f - 3 findings (2 change, 1 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/0EJH1J.md core/session/session.go internal/cli/session.go internal/tui/agents.go internal/tui/agents_test.go internal/tui/helpmarks_test.go internal/tui/hints_test.go internal/tui/model.go internal/tui/qback_test.go internal/tui/view.go
