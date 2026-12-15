@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:48:22Z
+updated-at: 2026-12-15T12:48:25Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
@@ -77,3 +77,4 @@ back-count: 1
 - **2026-12-15 12:47 · Berk** — bughunt: change: internal/cli/session.go:63 - class: --parent is now normalised by session.CleanID, but --session (session.go:32) is still stored raw, so a parent whose id came from an explicit --session with any character outside [A-Za-z0-9_-] (or longer than 48) never matches its child - the 1b53e597 fix moved the mismatch from env-derived ids to --session-derived ones instead of closing it; example: checkpoint --session lead.one writes id lead.one, then checkpoint --session kid --parent lead.one stores parent lead-one, and the child shows at top level (before 1b53e597 this pair matched); ran: scratch board with a build of 1b53e597, checkpoint --json shows id lead.one / parent lead-one. Edge, not a blocker: wrong nesting only, no data lost
 - **2026-12-15 12:47 · Berk** — hunt report: 1 finding, 1 change (edge), as a note on 0EJH1J; the cross-board ball fix (agents.go:50-84, model.go:496) holds, including board switch and a removed board | read as a diff since d814f54f: core/session/session.go internal/cli/session.go internal/tui/agents.go internal/tui/agents_test.go internal/tui/model.go; read whole (new): internal/cli/checkpoint_parent_test.go | could not check: the first go test -race -p 1 ./internal/cli run reported FAIL with no test name in the part of the output I kept; the rerun passed (ok 130s), so a flaky test there remains unidentified
 - **2026-12-15 12:47 · Berk** — bughunt: done at 1b53e597 - 1 finding (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/0EJH1J.md core/session/session.go internal/cli/checkpoint_parent_test.go internal/cli/session.go internal/tui/agents.go internal/tui/agents_test.go internal/tui/helpmarks_test.go internal/tui/hints_test.go internal/tui/model.go internal/tui/qback_test.go internal/tui/view.go
+- **2026-12-15 12:48 · Berk** — testing round 2 (teamlead 2026-12-15): sent back for the follow-up hunt's finding. Fixed in internal/cli/session.go: --session goes through session.CleanID like the default id, so --parent <same text> matches and '../' cannot leave the sessions dir (closes the earlier pre-existing note too). Client-facing: release note line added. The follow-up hunt saw one FAIL of go test -race ./internal/cli that its rerun did not repeat and whose test name it did not keep - unidentified flake, my two full runs of ./internal/cli passed.
