@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T11:32:54Z
+updated-at: 2026-12-15T11:32:57Z
 updated-by: Berk
 outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
 outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
@@ -95,7 +95,8 @@ review-verdict-gaps: |-
   proof: internal/tui/model.go, pipeline.go, lanefocus.go, view.go help; TestGOpensTheGraphViewAndVDoesNothing
 - [x] Die HITL-/Person-Lane ist ein Umweg über der Zeile, der zu einem Strichmännchen führt, darunter 'human'; Test
   proof: internal/tui/graph.go humanFigure/detour in layoutGraph and graphCanvas; TestGraphPersonLaneIsAFigureAboveTheRow
-- [ ] Ideas steht gestapelt über Backlog (Versuch, Berk entscheidet beim Ansehen); Test
+- [x] Ideas steht gestapelt über Backlog (Versuch, Berk entscheidet beim Ansehen); Test
+  proof: internal/tui/graph.go stacks(); TestGraphStacksIdeasOverBacklog
 - [ ] Kästen zeigen keine Ticket-Liste mehr, nur Anzahl und Agenten (Berk 15.12.: Tickets ohne Laufzustand bringen nichts); Test
 
 ## Options
