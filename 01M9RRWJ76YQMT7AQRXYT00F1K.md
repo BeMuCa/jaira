@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T11:32:30Z
+updated-at: 2026-12-15T11:32:33Z
 updated-by: Berk
 outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
 outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
@@ -81,7 +81,7 @@ review-verdict-gaps: |-
   proof: core/release/notes/T00F1K.md
 - [x] edges: 0 tickets / 0 lanes / lane names longer than the box / 9 agents / a loop to a lane not on the board / width 30..250 and height 16..60 never overflow the terminal; one table test
   proof: internal/tui/graph_test.go TestGraphNeverOverflowsTheTerminal (9 variants incl. no lanes and no tickets x widths 30..250 x heights 16..60 x every focus)
-- [x] Jeder sichtbare Lane-Kasten zeigt den vollen Lane-Namen lesbar; passt nicht alles in die Breite, wird gescrollt statt auf 3-6 Buchstaben geschrumpft; die Kaesten sind gross genug, dass man Tickets und Agenten darin erkennt; Test
+- [x] Jeder sichtbare Lane-Kasten zeigt den vollen Lane-Namen lesbar; passt nicht alles in die Breite, wird gescrollt statt auf 3-6 Buchstaben geschrumpft; die Kaesten sind gross genug, dass man Anzahl und Agenten darin erkennt; Test
   proof: internal/tui/graph_test.go TestGraphShowsFullNamesThenScrolls + TestGraphBoxesListTheirTickets; graph.go layoutGraph (box width = full name, boxInner 10), handleRows, graphLines rows fit loop
 - [ ] Der ganze Graph ist rund 70% größer als in 135bd9725 (Kästen breiter und höher, Abstände mit); Test misst Kastenmaße
 - [ ] Pfeile verbinden die Kästen immer mittig (Pfeil trifft die vertikale Mitte des Kastens); Test
