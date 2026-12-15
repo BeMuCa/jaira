@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T11:35:31Z
+updated-at: 2026-12-15T11:35:34Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
@@ -41,7 +41,8 @@ claimed-at: 2026-12-15T11:17:12Z
   proof: core/session/session.go Session.Parent/Role; internal/tui/agents_test.go TestAgentsHierarchyFromTheSessionField (old file without fields = top level)
 - [x] Ball grün/gelb/grau für aktiv/wartet/fertig plus Zeichen, lesbar ohne Farbe (Test)
   proof: internal/tui/agents_test.go TestAgentBallActiveWaitingDone (glyphs ● ◐ ○ plus colour)
-- [ ] Hinweiszeile und ?-Hilfe nennen A; Release-Note in core/release/notes/<ID>.md
+- [x] Hinweiszeile und ?-Hilfe nennen A; Release-Note in core/release/notes/<ID>.md
+  proof: view.go hint 'A agents' + help entry A (hints_test.go TestNarrowBoardShowsAllKeysAndFits); core/release/notes/0EJH1J.md
 - [ ] seen by a person: Berk hat das Fenster mit mehreren Agenten angesehen
 
 ## Options
