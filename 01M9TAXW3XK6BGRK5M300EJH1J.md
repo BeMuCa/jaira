@@ -23,10 +23,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:56:06Z
+updated-at: 2026-12-15T12:57:41Z
 updated-by: Berk
-claimed-by: fix-0EJH1J
-claimed-at: 2026-12-15T11:17:12Z
+claimed-by: fix-0EJH1J-review
+claimed-at: 2026-12-15T12:57:41Z
 outcome-what: A opens an Active Agents window instead of the always-on session list; sessions carry optional parent/role set by jaira checkpoint --parent/--role
 outcome-why: "Berk wants the list off the board and a hierarchy teamlead > worker > subagent with ticket, session id, board, model and a state ball"
 outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
