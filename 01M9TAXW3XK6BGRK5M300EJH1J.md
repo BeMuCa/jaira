@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T11:35:23Z
+updated-at: 2026-12-15T11:35:26Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
@@ -35,7 +35,8 @@ claimed-at: 2026-12-15T11:17:12Z
 
 - [x] Board zeigt die Sessions-Liste nicht mehr dauerhaft; A öffnet und esc schließt das Fenster 'Active Agents' (Test)
   proof: internal/tui/agents_test.go TestAgentsWindowOpensOnAAndClosesOnEsc; view.go renderBoard no longer draws the session panel
-- [ ] Jede Zeile zeigt Ticket-Handle, Session-ID, Board und Modell (Test)
+- [x] Jede Zeile zeigt Ticket-Handle, Session-ID, Board und Modell (Test)
+  proof: internal/tui/agents_test.go TestAgentRowShowsHandleSessionBoardAndModel
 - [ ] Hierarchie Teamlead > Worker > Subagent per neuem Session-Feld; alte Session-Dateien ohne Feld erscheinen als Wurzel (Test)
 - [ ] Ball grün/gelb/grau für aktiv/wartet/fertig plus Zeichen, lesbar ohne Farbe (Test)
 - [ ] Hinweiszeile und ?-Hilfe nennen A; Release-Note in core/release/notes/<ID>.md
