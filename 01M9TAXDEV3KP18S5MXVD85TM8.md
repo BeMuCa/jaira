@@ -21,7 +21,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:16Z
-updated-at: 2026-12-14T13:12:16Z
+updated-at: 2026-12-15T11:15:34Z
+updated-by: Berk
 ---
 
 # Milestone-Ansicht: abgelegte Tickets heißen 'not on this board', wenn der Checkout hinter origin liegt
