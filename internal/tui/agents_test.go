@@ -149,3 +149,11 @@ func agentLine(t *testing.T, out, id string) string {
 	t.Fatalf("no row for %s:\n%s", id, out)
 	return ""
 }
+
+// A session that names itself as its parent is a top-level entry, listed once.
+func TestAgentRowsSelfParentIsTopLevel(t *testing.T) {
+	rows := agentRows([]session.Worker{{Session: session.Session{ID: "me", Parent: "me"}}})
+	if len(rows) != 1 || rows[0].depth != 0 {
+		t.Fatalf("rows = %+v, want one top-level row", rows)
+	}
+}

@@ -89,7 +89,7 @@ func agentRows(ws []session.Worker) []agentRow {
 	children := map[string][]session.Worker{}
 	var roots []session.Worker
 	for _, w := range ws {
-		if w.Parent != "" && w.Parent != w.ID && byID[w.Parent] {
+		if byID[w.Parent] {
 			children[w.Parent] = append(children[w.Parent], w)
 		} else {
 			roots = append(roots, w)

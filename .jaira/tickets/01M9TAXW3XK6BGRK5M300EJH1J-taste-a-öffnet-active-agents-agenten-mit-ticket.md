@@ -1,7 +1,7 @@
 ---
 id: 01M9TAXW3XK6BGRK5M300EJH1J
 title: "Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie"
-status: critique
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -23,13 +23,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T11:35:37Z
+updated-at: 2026-12-15T11:36:58Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
 outcome-what: A opens an Active Agents window instead of the always-on session list; sessions carry optional parent/role set by jaira checkpoint --parent/--role
 outcome-why: "Berk wants the list off the board and a hierarchy teamlead > worker > subagent with ticket, session id, board, model and a state ball"
 outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
+review-summary: "none - modal follows the tag legend (modeLegend, model.go/view.go); session fields are optional JSON as the format change needs; checkpoint is the only session writer so the flags belong there (decision note 2026-12-15). Limit: waiting/done read this board's lane set, a ticket of another board whose lane id is not here counts as active."
+review-gaps: "agentRows: dropped the Parent != \"\" and Parent != ID checks, byID[Parent] alone decides (empty id is never a session; a self-parent falls through to the loop pass) - pinned by TestAgentRowsSelfParentIsTopLevel. Left: ticketByID scans allTickets per row, twice; a window of a few rows, not worth a map."
 ---
 
 # Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie
@@ -60,3 +62,4 @@ outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
 ## Progress
 - **2026-12-15 11:15 · Berk** — Berk 15.12.2026: 'The hierarchy is independent of the ticket. Only the Agents are in a hierarchy. Then the tickets dont need anything right?' - Ja: das neue Feld (Eltern-Session, Rolle) gehoert an die Session-Datei, nicht an das Ticket. Tickets aendern sich nicht. Berk: der Teamlead treibt das Ticket bis in die Human-Review-Lane.
 - **2026-12-15 11:18 · Berk** — decision (teamlead 2026-12-15): (1) Session JSON gets two optional fields, parent (the session id that started this one) and role (free text: teamlead, worker, subagent). Old files without them read as before and show as top-level entries; a parent that is not among the loaded sessions, or a loop of parents, also makes a top-level entry. (2) Who sets them: 'jaira checkpoint --parent <id> --role <role>' - checkpoint is the only command that writes a session file (internal/cli/session.go); claim does not write one, so a flag on claim would write nothing. Flags, not env vars: checkpoint already takes --model/--ticket the same way. The role skills do not call it with --parent yet - that is a follow-up, not this ticket. (3) Status: grey/○ done = the session is quiet (session.StaleAfter, 20 min) or its ticket is in the terminal lane or no longer on the board; yellow/◐ waiting = its ticket has an open question or sits in a lane where a person acts (requires-question or requires-human-exit in this board's lanes); green/● active = everything else. Conservative: only what the files already say, no new heartbeat. (4) Board column = the board of the session's ticket (lane.BoardOf), '-' without one. (5) The window lists the sessions of every working tree (m.workers from 3ADC5S), quiet ones included in grey; the board marker for boards with a live agent stays as it is.
+- **2026-12-15 11:36 · Berk** — critique (teamlead 2026-12-15): nothing to change. Checked: simpler shape (role could be implied by depth, but Berk's goal names the role and a worker started by a person is not a teamlead - kept), existing pattern (A is drawn like t's tag legend, returnTo/modal), speculation (none: no config, no role validation), place (state logic in tui/agents.go next to its only reader). limit: state reads the open board's lanes.
