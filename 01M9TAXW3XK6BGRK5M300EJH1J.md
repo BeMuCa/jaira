@@ -1,7 +1,7 @@
 ---
 id: 01M9TAXW3XK6BGRK5M300EJH1J
 title: "Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:33:04Z
+updated-at: 2026-12-15T12:33:07Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
@@ -33,6 +33,10 @@ outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
 review-summary: "none - modal follows the tag legend (modeLegend, model.go/view.go); session fields are optional JSON as the format change needs; checkpoint is the only session writer so the flags belong there (decision note 2026-12-15). Limit: waiting/done read this board's lane set, a ticket of another board whose lane id is not here counts as active."
 review-gaps: "agentRows: dropped the Parent != \"\" and Parent != ID checks, byID[Parent] alone decides (empty id is never a session; a self-parent falls through to the loop pass) - pinned by TestAgentRowsSelfParentIsTopLevel. Left: ticketByID scans allTickets per row, twice; a window of a few rows, not worth a map."
 hunt-verdict: "d814f54f: 2 change findings (other-board lanes, raw --parent) sent back and fixed; 1 pre-existing (--session not sanitised, path escape) left as elsewhere"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie
