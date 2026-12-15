@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T11:35:28Z
+updated-at: 2026-12-15T11:35:31Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
@@ -39,7 +39,8 @@ claimed-at: 2026-12-15T11:17:12Z
   proof: internal/tui/agents_test.go TestAgentRowShowsHandleSessionBoardAndModel
 - [x] Hierarchie Teamlead > Worker > Subagent per neuem Session-Feld; alte Session-Dateien ohne Feld erscheinen als Wurzel (Test)
   proof: core/session/session.go Session.Parent/Role; internal/tui/agents_test.go TestAgentsHierarchyFromTheSessionField (old file without fields = top level)
-- [ ] Ball grün/gelb/grau für aktiv/wartet/fertig plus Zeichen, lesbar ohne Farbe (Test)
+- [x] Ball grün/gelb/grau für aktiv/wartet/fertig plus Zeichen, lesbar ohne Farbe (Test)
+  proof: internal/tui/agents_test.go TestAgentBallActiveWaitingDone (glyphs ● ◐ ○ plus colour)
 - [ ] Hinweiszeile und ?-Hilfe nennen A; Release-Note in core/release/notes/<ID>.md
 - [ ] seen by a person: Berk hat das Fenster mit mehreren Agenten angesehen
 
