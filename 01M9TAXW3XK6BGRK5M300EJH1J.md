@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:55:24Z
+updated-at: 2026-12-15T12:55:26Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
@@ -79,3 +79,4 @@ back-count: 2
 - **2026-12-15 12:47 · Berk** — bughunt: done at 1b53e597 - 1 finding (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/0EJH1J.md core/session/session.go internal/cli/checkpoint_parent_test.go internal/cli/session.go internal/tui/agents.go internal/tui/agents_test.go internal/tui/helpmarks_test.go internal/tui/hints_test.go internal/tui/model.go internal/tui/qback_test.go internal/tui/view.go
 - **2026-12-15 12:48 · Berk** — testing round 2 (teamlead 2026-12-15): sent back for the follow-up hunt's finding. Fixed in internal/cli/session.go: --session goes through session.CleanID like the default id, so --parent <same text> matches and '../' cannot leave the sessions dir (closes the earlier pre-existing note too). Client-facing: release note line added. The follow-up hunt saw one FAIL of go test -race ./internal/cli that its rerun did not repeat and whose test name it did not keep - unidentified flake, my two full runs of ./internal/cli passed.
 - **2026-12-15 12:55 · Berk** — bughunt: change: internal/cli/session.go:35 - class: a session file an older build wrote under an id that CleanID rewrites (dots, slashes, spaces, over 48 chars) can no longer be named by checkpoint: --clear, --parent and an update all go to the cleaned id; example: lead.one.json from before 4c727aa8 -> 'checkpoint --clear --session lead.one' prints 'Cleared session lead-one', exit 0, and lead.one.json stays listed by 'jaira sessions' and in Active Agents; 'checkpoint --session child --parent lead.one' stores parent lead-one, so child lands at the top level beside lead.one; an update makes a second record. Local, uncommitted state only, removable by hand - edge, not a blocker; ran: branch binary on a scratch board with a hand-made lead.one.json
+- **2026-12-15 12:55 · Berk** — hunt report: 1 finding, 1 change (edge, not blocker), as a note on 0EJH1J; claim --session stays uncleaned but nothing matches claimed-by against session files, so no mismatch | read as a diff since 1b53e597: internal/cli/session.go, internal/cli/checkpoint_parent_test.go, core/release/notes/0EJH1J.md; no new files | go test -race -p 1 on core/session, internal/cli, internal/tui passed but came from the cache (free memory was 1.9 GiB at start)
