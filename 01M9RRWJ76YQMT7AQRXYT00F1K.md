@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T11:14:59Z
+updated-at: 2026-12-15T11:15:01Z
 updated-by: Berk
 outcome-what: "graph boxes are as wide as the full lane name and as tall as the screen allows, listing tickets by handle; the row scrolls instead of shrinking names"
 outcome-why: "Berk could not read the graph: on his 14-lane board at 120 columns names shrank to 3-6 letters and boxes had one content line"
@@ -89,6 +89,7 @@ review-verdict-gaps: |-
 - [ ] Unter dem Graph steht kein Text mehr (keine Loop-Zeile, keine Nachbar-Lanes-Zeile, keine Lane-Info-Zeilen); nur die Bestätigung einer Einstellungsänderung (z.B. 'Pre-process: tier cheap, 1 agent(s), written to ...') steht direkt über der Tastenzeile ganz unten; Test
 - [ ] G öffnet den Graph; v tut nichts mehr und steht in keiner Hilfe (die Compact-Ansicht ist weg); Test
 - [ ] Die HITL-/Person-Lane ist ein Umweg über der Zeile, der zu einem Strichmännchen führt, darunter 'human'; Test
+- [ ] Ideas steht gestapelt über Backlog (Versuch, Berk entscheidet beim Ansehen); Test
 
 ## Options
 
