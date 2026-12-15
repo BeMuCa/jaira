@@ -23,14 +23,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:39:48Z
+updated-at: 2026-12-15T12:39:58Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-15T11:17:12Z
 outcome-what: A opens an Active Agents window instead of the always-on session list; sessions carry optional parent/role set by jaira checkpoint --parent/--role
 outcome-why: "Berk wants the list off the board and a hierarchy teamlead > worker > subagent with ticket, session id, board, model and a state ball"
 outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
-review-summary: "none - modal follows the tag legend (modeLegend, model.go/view.go); session fields are optional JSON as the format change needs; checkpoint is the only session writer so the flags belong there (decision note 2026-12-15). Limit: waiting/done read this board's lane set, a ticket of another board whose lane id is not here counts as active."
+review-summary: "none - round 2 (1b53e597): lanesOfBoard reuses lane.LoadBoard and is cached per reload beside m.lanes, the one place lanes are loaded; CleanID exposes the existing sanitize rather than a second cleaner. Earlier critique note stands."
 review-gaps: "agentRows: dropped the Parent != \"\" and Parent != ID checks, byID[Parent] alone decides (empty id is never a session; a self-parent falls through to the loop pass) - pinned by TestAgentRowsSelfParentIsTopLevel. Left: ticketByID scans allTickets per row, twice; a window of a few rows, not worth a map."
 hunt-verdict: "d814f54f: 2 change findings (other-board lanes, raw --parent) sent back and fixed; 1 pre-existing (--session not sanitised, path escape) left as elsewhere"
 round: 2
