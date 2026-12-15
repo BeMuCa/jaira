@@ -30,7 +30,7 @@ related:
 follows: 01M8N51K5TPCQFV33KW13N0AP8
 commits: []
 created-at: 2026-12-13T22:38:17Z
-updated-at: 2026-12-15T11:15:39Z
+updated-at: 2026-12-15T11:15:49Z
 updated-by: Berk
 ---
 
@@ -55,4 +55,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-15 11:15 · Berk** — Berk 15.12.2026 zu den offenen Fragen aus dem Brainstorm global.md (L490-L497): Share-Lane = eigene Lane. Teamlead-Erkennung: eher (c) fester Knoten ohne Live-Daten; nur der Teamlead des Nutzers selbst ist relevant. space auf der Karte schaltet ein Board aktiv/inaktiv (ergaenzen, KVMG0K hat es nur auf dem Board). enter auf einem Board macht es zum aktuellen Board. b mit je nach Ansicht anderer Bedeutung ist ok. Linien gehen von Board zu Board, nicht von Lane zu Lane. Zur Graph-Taste: G oeffnet den Graph, v und die Compact-Ansicht sind weg.
