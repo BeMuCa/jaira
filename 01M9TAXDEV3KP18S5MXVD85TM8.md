@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:16Z
-updated-at: 2026-12-15T11:15:34Z
+updated-at: 2026-12-15T11:15:42Z
 updated-by: Berk
 ---
 
@@ -29,7 +29,7 @@ updated-by: Berk
 
 ## Definition of Done
 
-- [ ] Ein Milestone-Ticket, das nur auf origin/<default> im Logbook oder Archiv liegt, zeigt seinen Ort und 'pull' statt 'not on this board' (Test mit Fixture-Repo)
+- [ ] Ein Milestone-Ticket, das nur auf origin/<default> im Logbook oder Archiv liegt, zeigt 'logbook (<Datum>)' oder 'archiviert (<Datum>)' statt 'not on this board' - nur der Ort und in Klammern das Datum der Ablage, kein Branch, kein 'pull' (Test mit Fixture-Repo)
 - [ ] 'not on this board' bleibt nur für ein Ticket, das weder lokal, noch auf einem Ref, noch auf origin/<default> existiert (Test)
 - [ ] Kein Netzzugriff: nur bereits geholte Remote-Branches werden gelesen
 - [ ] Release-Note in core/release/notes/<ID>.md
