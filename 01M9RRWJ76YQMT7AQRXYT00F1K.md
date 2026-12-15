@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T11:37:47Z
+updated-at: 2026-12-15T11:37:49Z
 updated-by: Berk
 outcome-what: "Graph view reworked per Berk 15.12.: boxes ~70% larger with arrows meeting every box mid-line, one block per agent without a cap (rows only when height runs out), no text under the graph except the setting confirmation over the keys, G only (v gone), person lane as stick-figure detour above the row, Ideas stacked over Backlog, boxes show count and agents only"
 outcome-why: "Berk looked at 135bd9725 on 15.12.2026: too small, arrows off-centre, agent cap of 3, useless text under the graph, ticket lists without run state"
@@ -41,13 +41,7 @@ round: 9
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: |-
-  note: edge: README.md:1125 still says 'A narrow terminal gets smaller boxes, then scrolls with the focused lane' - false since this change; reword to 'scrolls with the focused lane, names stay whole' (the optimize grep for stage/shrink missed 'smaller')
-  note: edge: DoD 4 still reads 'schrumpft stufenweise und scrollt danach', which contradicts DoD 9 and the code. It is ticked with TestGraphShowsFullNamesThenScrolls, which proves scrolling without shrinking. Not a blocker: DoD 9 is the owner's later, explicit demand and both cannot hold. Berk rewords DoD 4 at signoff, e.g. 'scrollt links/rechts statt zu schrumpfen; 80x24 bleibt benutzbar'
-  note: edge: graph.go:663 tries content lines first and blocks second. A 3-agent lane therefore gets rows in a one-line height band: room 12 without a waiting ticket, 13 with one. There blocks plus 4 handle lines would fit, but rows plus 5 are drawn. DoD 3 asks for rows only from 4 agents or when the height is short. Fix: prefer blocks at rows-1 over rows at rows, which is a layout choice
-  note: edge: in the fallback (no layout fits the room, e.g. capture 80x24-1-critique-focused), plain boxes get 1 content line and no handles, although the rows-box fan-out already makes the row 6 lines tall. Plain boxes could take that height for free (rows = max(rows, the fan-out's bottom))
-  note: limit: a lane name wider than the terminal itself is still cut by the scroll window (in-progress note 00:26)
-  note: limit: fan-out blocks stay one agent line each and do not list waiting handles, only '● waiting'/count
+review-gaps: "optimize round 4 (056a4b71): none - grep for graphRows, rowsFrom, handleRows, handles, workerLines, focusedStep, railed finds no caller or definition left; every new helper (drop, span, labelX, stacks, detourLabel, boxWidth) is called from layoutGraph/graphCanvas; the odd-line padding of a rows box is load-bearing for DoD 11 (TestGraphArrowsMeetBoxesInTheMiddle)."
 test-verdict: "pass: at 36302f5d0 go build ./... ok, go vet ./internal/tui ok, go test -race -p 1 -count=1: internal/tui ok 103.820s, core/role ok 41.326s, core/shipped ok 1.822s; DoD 1-5,7,8 verified by their tests; DoD 6 left for the person; function exercised on the copied 14-lane test board in tmux at 120x35 and 80x24 (captures in the reports folder); writes: none new"
 hunt-verdict: "pass: round 6 hunt at 36302f5d0 found nothing"
 review-verdict: "accept: DoD 9 holds in the code and in the captures. Every box is sized to its full name (graph.go:201), and the 120x35 and 80x24 captures show every name whole and scroll instead of shrinking. Plain boxes list handles, with ◆ for held tickets and +n more for the rest. DoD 1-3, 5 and 8 are unchanged in behaviour or still covered, and the 3-line fallback keeps DoD 8's overflow guarantee. DoD 4's text is stale against DoD 9; Berk rewords it, and it is no defect in the code. held is a subset of handles (pipeline.go:117-121), so a filter leaks no hidden ticket. handleRows guards room<=0 and dedupes held. No crash, wrong count or data loss found. Not run by me: go test (the caller ran it) and the TUI."
