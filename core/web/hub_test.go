@@ -148,6 +148,9 @@ func TestHubServesEachRepoUnderItsKey(t *testing.T) {
 	if len(repos) != 2 || repos[0].Name != "alpha" || repos[1].Name != "beta" || repos[0].Open != 1 {
 		t.Fatalf("repos = %+v", repos)
 	}
+	if repos[0].Start || !repos[1].Start {
+		t.Fatalf("start flags = %v %v, want only beta", repos[0].Start, repos[1].Start)
+	}
 	if repos[0].Key == repos[1].Key || repos[0].Key != RepoKey(repos[0].Root) {
 		t.Fatalf("keys = %q %q", repos[0].Key, repos[1].Key)
 	}

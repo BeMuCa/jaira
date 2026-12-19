@@ -2,8 +2,6 @@ import { emptyRoute, format, parse, pushes, stripRepo, type Route } from '@/shar
 
 // ?repo=<key> is what 'jaira web' opens. It moves into the hash and leaves
 // the search, so the portal's own filter query (?q=...) is not clobbered.
-// The repo 'jaira web' was started in: the epic portal's endpoints serve it.
-export const startRepo = new URLSearchParams(location.search).get('repo') ?? '';
 
 function fromAddress(): Route {
   const r = parse(location.hash, location.search);

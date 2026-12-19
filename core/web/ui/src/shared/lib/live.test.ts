@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backoff, CLOSED, createLive, type Deps, type LiveState, type RepoInfo, type Stream } from './live.ts';
+import { backoff, CLOSED, correction, createLive, type Deps, type LiveState, type RepoInfo, type Stream } from './live.ts';
 
 class FakeStream implements Stream {
   readyState = 1;
@@ -299,4 +299,36 @@ test('stop closes the stream, cancels the retry and drops late answers', async (
   assert.equal(r.timers.at(-1)!.live, false);
   await r.answer(B('a'), { n: 1 });
   assert.equal(r.state.data, null);
+});
+
+test('a failed first /api/repos does not correct the address; the wanted repo and board survive until it answers', async () => {
+  const r = rig();
+  r.live.select('b', 'x');
+  r.live.start();
+  await r.fail('/api/repos', 500, 'down');
+  const want = { repo: 'b', board: 'x' };
+  assert.equal(correction(r.state, want), null);
+  r.streams[0].emit('repos');
+  await r.answer('/api/repos', [repo('a'), repo('b')]);
+  assert.equal(correction(r.state, want), null);
+  assert.deepEqual([r.state.repo, r.state.board], ['b', 'x']);
+});
+
+test('a loaded list that lacks the wanted repo or board corrects the address to what is shown', async () => {
+  const r = await started([repo('a')], ['gone', 'x']);
+  assert.deepEqual(correction(r.state, { repo: 'gone', board: 'x' }), { repo: 'a', board: '' });
+  assert.equal(correction(r.state, { repo: 'a', board: '' }), null);
+});
+
+test('an empty loaded list corrects the address to no repo', async () => {
+  const r = await started([], ['b', '']);
+  assert.deepEqual(correction(r.state, { repo: 'b', board: '' }), { repo: '', board: '' });
+});
+
+test('/api/repos tells which repo the epic portal serves, and it survives a reload', async () => {
+  const r = await started([repo('a', { start: true }), repo('b')], ['b', '']);
+  assert.deepEqual(r.state.repos.map((x) => x.start ?? false), [true, false]);
+  r.streams[0].emit('repos');
+  await r.answer('/api/repos', [repo('a', { start: true }), repo('b')]);
+  assert.equal(r.state.repos.find((x) => x.start)?.key, 'a');
 });

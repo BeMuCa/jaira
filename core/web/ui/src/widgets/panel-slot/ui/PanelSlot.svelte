@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { BoardTicket } from '@/entities/board';
+  import { closesPanel } from '@/shared/lib/keys';
   import Icon from '@/shared/ui/Icon.svelte';
 
   // The right panel. It is open while a ticket id is in the route; what is
@@ -33,7 +34,7 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
+<svelte:window onkeydown={(e) => closesPanel(e) && onclose()} />
 
 <aside class="panel" class:narrow style:width={narrow ? '100%' : `${width}px`} aria-label="Ticket {ticket?.handle ?? id}">
   {#if !narrow}

@@ -16,6 +16,8 @@ export interface RepoInfo {
   root: string;
   open: number;
   error?: string;
+  // The repo the epic portal's /api/ endpoints serve; the server says so.
+  start?: boolean;
 }
 
 export interface LiveState<B> {
@@ -60,6 +62,14 @@ export const initialState = <B>(): LiveState<B> => ({
   repos: [], reposLoaded: false, reposError: '', repo: '', board: '', data: null,
   boardError: '', connected: false, paused: false,
 });
+
+// The address is corrected to what the store shows, but only once the repo
+// list has really been read: a failed answer shows no repos, and correcting
+// then would erase the repo and board the address asked for.
+export function correction<B>(s: LiveState<B>, want: { repo: string; board: string }) {
+  const ready = s.reposLoaded && !s.reposError;
+  return ready && (s.repo !== want.repo || s.board !== want.board) ? { repo: s.repo, board: s.board } : null;
+}
 
 export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
   let s = initialState<B>();

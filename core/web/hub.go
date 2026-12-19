@@ -83,6 +83,8 @@ type RepoInfo struct {
 	Root  string `json:"root"`
 	Open  int    `json:"open"`
 	Error string `json:"error,omitzero"`
+	// Start marks the repository the epic portal's own /api/ endpoints serve.
+	Start bool `json:"start,omitzero"`
 }
 
 // Hub serves every repository the project list knows from one address.
@@ -445,7 +447,7 @@ func (h *Hub) handleRepos(w http.ResponseWriter, _ *http.Request) {
 	for _, key := range h.order {
 		e := h.repos[key]
 		e.mu.Lock()
-		out = append(out, RepoInfo{Key: e.key, Name: e.name, Root: e.root, Open: e.open, Error: e.err})
+		out = append(out, RepoInfo{Key: e.key, Name: e.name, Root: e.root, Open: e.open, Error: e.err, Start: key == h.start})
 		e.mu.Unlock()
 	}
 	writeJSON(w, http.StatusOK, out)

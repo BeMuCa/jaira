@@ -4,9 +4,10 @@
   import { Sidebar } from '@/widgets/sidebar';
   import { Header } from '@/widgets/header';
   import { PanelSlot } from '@/widgets/panel-slot';
+  import { correction } from '@/shared/lib/live';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
-  import { go, route, startRepo } from './model/route.svelte';
+  import { go, route } from './model/route.svelte';
   import { shell } from './model/shell.svelte';
   import { live, select, start } from './model/store.svelte';
   import { setMode, theme } from './model/theme.svelte';
@@ -21,13 +22,12 @@
   // ...and when that differs (repo removed, board unknown) the address is
   // corrected in place, without a history entry.
   $effect(() => {
-    const { reposLoaded, repo, board } = live;
-    untrack(() => {
-      if (reposLoaded && (repo !== route.repo || board !== route.board)) go({ repo, board }, true);
-    });
+    const fix = correction($state.snapshot(live), untrack(() => ({ repo: route.repo, board: route.board })));
+    if (fix) untrack(() => go(fix, true));
   });
 
   const repoInfo = $derived(live.repos.find((r) => r.key === live.repo));
+  const startKey = $derived(live.repos.find((r) => r.start)?.key);
   const lanes = $derived(live.data?.lanes ?? []);
   const ticket = $derived.by(() => {
     if (!route.ticket || !live.data) return null;
@@ -78,7 +78,7 @@
     <main class="view">
       {#if route.view === 'epics'}
         <div class="portal">
-          {#if startRepo && live.repo && live.repo !== startRepo}
+          {#if startKey && live.repo && live.repo !== startKey}
             <p class="muted">Epics shows the repository jaira web was started in. Other repositories come later.</p>
           {/if}
           <ReviewPage />
