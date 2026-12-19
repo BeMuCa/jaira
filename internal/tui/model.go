@@ -2077,8 +2077,7 @@ func (m *Model) prWait(n int) gate.PRWait {
 		}
 		m.prCheck = &pr.Checker{File: m.prCacheFile, Offline: true}
 	}
-	a := m.prCheck.Ask(n)
-	return gate.PRWait{Merged: a.Merged(), Why: a.Why()}
+	return m.prCheck.Wait(n)
 }
 
 // applyMove moves the selected ticket to the lane the picker points at.

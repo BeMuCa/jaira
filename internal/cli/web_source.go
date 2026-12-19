@@ -30,7 +30,9 @@ import (
 // the store was written for one command at a time, so every call is
 // serialised on mu.
 type webSource struct {
-	mu   sync.Mutex
+	mu sync.Mutex
+	// now is the clock card state is judged by; nil is time.Now. A test sets it.
+	now  func() time.Time
 	root string
 	s    *ticket.Store
 	y    *refsync.Syncer

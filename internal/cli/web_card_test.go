@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/session"
+	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -139,5 +140,66 @@ func TestWebScanSeesTheLogbook(t *testing.T) {
 	}
 	if fp() == before {
 		t.Error("a new logbook folder did not move the fingerprint")
+	}
+}
+
+// A ticket blocked by pr#<n> is flagged only while the pull request is open:
+// the page reads the same cache the terminal board does.
+func TestWebBoardPRBlockerClearsWhenMerged(t *testing.T) {
+	dir, _ := twoBoards(t)
+	merged := createTicket(t, dir, "Behind merged", "--blocked-by", "pr#12", "--assignee", "ada")
+	open := createTicket(t, dir, "Behind open", "--blocked-by", "pr#13", "--assignee", "ada")
+	onDisk(t, dir, merged, open)
+	src := webSrc(t, dir)
+	cache := `{"12":{"state":"merged","at":"2026-01-01T00:00:00Z"},"13":{"state":"open","at":"` + time.Now().UTC().Format(time.RFC3339) + `"}}`
+	if err := os.MkdirAll(src.s.RepoStateDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src.s.RepoStateDir(), "pr-state.json"), []byte(cache), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b, err := src.Board("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if boardCard(t, b, merged).Blocked {
+		t.Error("a ticket behind a merged pull request is flagged blocked")
+	}
+	if !boardCard(t, b, open).Blocked {
+		t.Error("a ticket behind an open pull request is not flagged blocked")
+	}
+}
+
+// What the clock and a process decide moves the fingerprint, so the page
+// refetches when an agent's lease runs out and when a logbook card ages out.
+func TestWebScanSeesTheClock(t *testing.T) {
+	dir, _ := twoBoards(t)
+	id := createTicket(t, dir, "Claimed")
+	onDisk(t, dir, id)
+	cliOK(t, dir, "claim", id)
+	src := webSrc(t, dir)
+	tk, _, err := src.s.LoadAnywhere(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src.now = func() time.Time { return tk.ClaimedAt.Add(time.Minute) }
+	fp := func() string {
+		sc, err := src.Scan()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sc.Fingerprint
+	}
+	inLease := fp()
+	if fp() != inLease {
+		t.Fatal("the fingerprint moves with no time passing")
+	}
+	src.now = func() time.Time { return tk.ClaimedAt.Add(ticket.ClaimTTL + time.Minute) }
+	if fp() == inLease {
+		t.Error("a lease running out did not move the fingerprint")
+	}
+	src.now = func() time.Time { return tk.ClaimedAt.AddDate(0, 0, 400) }
+	if fp() == inLease {
+		t.Error("a logbook window moving on did not move the fingerprint")
 	}
 }

@@ -6,7 +6,7 @@
   import { Header } from '@/widgets/header';
   import { PanelSlot } from '@/widgets/panel-slot';
   import { SessionsStrip } from '@/widgets/sessions-strip';
-  import { correction, epicsNotice, repoListState } from '@/shared/lib/live';
+  import { correction, correctionNotice, epicsNotice, repoListState } from '@/shared/lib/live';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { install, installApp } from './model/install.svelte';
@@ -25,10 +25,11 @@
   // ...and when that differs (repo removed, board unknown) the address is
   // corrected in place, without a history entry.
   $effect(() => {
-    const fix = correction($state.snapshot(live), untrack(() => ({ repo: route.repo, board: route.board })));
+    const want = untrack(() => ({ repo: route.repo, board: route.board }));
+    const fix = correction($state.snapshot(live), want);
     if (fix) {
       untrack(() => {
-        if (route.board !== '' && fix.board === '') shell.notice = `The board "${route.board}" does not exist; showing the default board.`;
+        shell.notice = correctionNotice(fix, want) || shell.notice;
         go(fix, true);
       });
     }

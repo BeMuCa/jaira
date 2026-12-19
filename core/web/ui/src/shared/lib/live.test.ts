@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backoff, CLOSED, correction, createLive, epicsNotice, initialState, repoListState, type Deps, type LiveState, type RepoInfo, type Stream } from './live.ts';
+import { backoff, CLOSED, correction, correctionNotice, createLive, epicsNotice, initialState, repoListState, type Deps, type LiveState, type RepoInfo, type Stream } from './live.ts';
 
 class FakeStream implements Stream {
   readyState = 1;
@@ -358,4 +358,10 @@ test('a failed /api/repos is an error state, not an empty list', async () => {
 
 test('an empty answer is the empty state', async () => {
   assert.equal(repoListState((await started([])).state), 'empty');
+});
+
+test('a correction names the repository when that is what is gone, else the board', () => {
+  assert.match(correctionNotice({ repo: 'a', board: '' }, { repo: 'gone', board: 'ops' }), /repository "gone"/);
+  assert.match(correctionNotice({ repo: 'a', board: '' }, { repo: 'a', board: 'ops' }), /board "ops"/);
+  assert.equal(correctionNotice({ repo: 'a', board: 'ops' }, { repo: 'a', board: 'ops' }), '');
 });

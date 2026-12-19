@@ -109,6 +109,7 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	}
 	warnings = append(warnings, problems...)
 
+	now := w.clock()
 	mine := onBoard(all, board)
 	statuses := []string{}
 	for _, t := range mine {
@@ -133,23 +134,23 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 		b.Lanes = append(b.Lanes, webLane(l))
 		b.Tickets[l.ID] = []map[string]any{}
 	}
-	env := gate.Env{People: coreidentity.People(w.root), Lanes: set, All: all, Satisfied: link.Build(w.s, set, all).Satisfied}
+	env := gate.Env{People: coreidentity.People(w.root), Lanes: set, All: all, Satisfied: link.Build(w.s, set, all).Satisfied, PR: prCacheWaiter(w.s)}
 	isMe := coreidentity.Matcher(w.root)
 	b.StaleAfterMS = session.StaleAfter.Milliseconds()
 	for _, t := range mine {
 		j := ticketJSONAs(t, set, who)
-		j["card"] = cardFlags(t, set, env, isMe)
+		j["card"] = cardFlags(t, set, env, isMe, now)
 		b.Tickets[t.Status] = append(b.Tickets[t.Status], j)
 	}
 	b.ToFile = lane.ReadyToFile(set, mine)
 	// Under the terminal lane, as the terminal board does; a ticket of another
 	// board is that board's to show.
-	for _, l := range w.s.LoggedSince(time.Now(), settings.Load().LogbookWindow()) {
+	for _, l := range w.s.LoggedSince(now, settings.Load().LogbookWindow()) {
 		if lane.BoardOf(l.Ticket) != board {
 			continue
 		}
 		j := ticketJSONAs(l.Ticket, set, who)
-		j["card"] = cardFlags(l.Ticket, set, env, isMe)
+		j["card"] = cardFlags(l.Ticket, set, env, isMe, now)
 		j["filed"] = l.Day.Format("2006-01-02")
 		b.Logbook = append(b.Logbook, j)
 	}
@@ -230,6 +231,17 @@ func (w *webSource) Scan() (web.Scanned, error) {
 	for _, t := range all {
 		fmt.Fprintf(h, "%s|%s|%s|%s|%t|%t\n", t.ID, t.Board, t.Status, ticket.FormatTime(t.UpdatedAt), t.ReadOnly, t.BehindRef)
 	}
+	// What the clock and a process decide, which no file announces: an agent's
+	// ring going out, and the day a logbook card leaves its window.
+	now := w.clock()
+	for _, t := range all {
+		if t.ClaimedBy != "" {
+			fmt.Fprintf(h, "live|%s|%t\n", t.ID, claimLive(t, now))
+		}
+	}
+	if days := settings.Load().LogbookWindow(); days > 0 {
+		fmt.Fprintf(h, "window|%s\n", ticket.LogbookWindowStart(now, days).Format("2006-01-02"))
+	}
 	if w.y.Usable() == nil {
 		if queued, err := w.y.Box.List(); err == nil {
 			ids := make([]string, 0, len(queued))
@@ -262,4 +274,12 @@ func (w *webSource) Scan() (web.Scanned, error) {
 		}
 	}
 	return web.Scanned{Open: len(all), Fingerprint: hex.EncodeToString(h.Sum(nil))[:16], Reopen: w.remoteMoved()}, nil
+}
+
+// clock is the time card state is judged by.
+func (w *webSource) clock() time.Time {
+	if w.now != nil {
+		return w.now()
+	}
+	return time.Now()
 }
