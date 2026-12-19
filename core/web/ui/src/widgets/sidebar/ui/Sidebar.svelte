@@ -5,7 +5,7 @@
   import Icon, { type IconName } from '@/shared/ui/Icon.svelte';
 
   let {
-    repos, failed = false, repo, boards, board, view, rail, drawer, mode,
+    repos, failed = false, repo, boards, board, view, rail, drawer, mode, oninstall = null,
     onrepo, onboard, onview, onmode, onrail, onclose,
   }: {
     repos: RepoInfo[];
@@ -17,6 +17,7 @@
     rail: boolean;
     drawer: boolean;
     mode: Mode;
+    oninstall?: (() => void) | null; // set while the browser offers to install the page
     onrepo: (key: string) => void;
     onboard: (name: string) => void;
     onview: (v: View) => void;
@@ -86,6 +87,11 @@
   </nav>
 
   <div class="bottom">
+    {#if oninstall}
+      <button class="row" onclick={oninstall} title="Install app">
+        <Icon name="install" /><span class="label">Install app</span>
+      </button>
+    {/if}
     <button class="row" class:on={view === 'notes'} onclick={() => onview('notes')} title="Release notes">
       <Icon name="notes" /><span class="label">Release notes</span>
     </button>

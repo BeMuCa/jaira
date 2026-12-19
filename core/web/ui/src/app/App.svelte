@@ -7,6 +7,7 @@
   import { correction, epicsNotice, repoListState } from '@/shared/lib/live';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
+  import { install, installApp } from './model/install.svelte';
   import { go, route } from './model/route.svelte';
   import { shell } from './model/shell.svelte';
   import { live, select, start } from './model/store.svelte';
@@ -59,6 +60,7 @@
     {rail}
     drawer={layout.drawer}
     mode={theme.mode}
+    oninstall={install.prompt ? installApp : null}
     onrepo={(key) => go({ repo: key, board: '', ticket: '' })}
     onboard={(b) => go({ board: b, ticket: '', view: 'board' })}
     onview={pick}

@@ -38,6 +38,9 @@ core/hook/example/*.sh text eol=lf
 # \r into the page and make that diff fail on a tree nobody changed, so the
 # whole front end — sources, lock file and build — is pinned.
 core/web/ui/** text eol=lf
+# The icons beside the page are binary: the line above would run them through
+# text conversion, and a PNG signature holds a CR LF pair.
+core/web/ui/**/*.png binary
 
 # The list of every shipped version of every installed file is embedded and
 # compared by hash; the fixtures the tests hold against it are older versions of
