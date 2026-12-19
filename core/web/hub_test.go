@@ -491,3 +491,21 @@ func TestHelloIdentifiesAJairaServer(t *testing.T) {
 		t.Error("a foreign answer counts as jaira web")
 	}
 }
+
+// One repository whose Open panics is listed with the error; the rescan and
+// the other repositories go on.
+func TestHubSurvivesAPanickingOpen(t *testing.T) {
+	f := newFixture(t, "alpha", "boom")
+	open := f.hub.Open
+	f.hub.Open = func(root string) (*Handle, error) {
+		if filepath.Base(root) == "boom" {
+			panic("bad lanes")
+		}
+		return open(root)
+	}
+	f.hub.Reconcile()
+	repos := f.repos()
+	if len(repos) != 2 || repos[0].Error != "" || !strings.Contains(repos[1].Error, "bad lanes") {
+		t.Fatalf("repos = %+v", repos)
+	}
+}

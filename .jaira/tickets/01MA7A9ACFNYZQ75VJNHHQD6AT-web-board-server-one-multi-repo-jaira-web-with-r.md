@@ -35,7 +35,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-19T14:11:25Z
-updated-at: 2026-12-19T14:39:23Z
+updated-at: 2026-12-19T14:41:24Z
 updated-by: Kinan
 claimed-by: DZQ75T-1898829
 claimed-at: 2026-12-19T14:19:33Z
@@ -91,3 +91,4 @@ claimed-at: 2026-12-19T14:19:33Z
 Decisions taken here (defaults, not the person's): (1) started outside any board, jaira web still serves all repos and the legacy /api/epics... answer 404 'no board here'. (2) /api/repos lists project.Load main checkouts; the legacy endpoints serve the exact directory jaira web started in (may be a linked worktree), as today. (3) --port 0 keeps meaning 'any free port'. (4) a second jaira web registers its repo (project.Remember) and opens /?repo=<key>; the running server picks the repo up on its next 2 s rescan. (5) 'ONE write path, validation moves to core' is not in this ticket's DoD - this ticket adds no new write endpoint, so that move belongs to the write-API ticket.
 blocker-rule left at the default; stop-after-fix off (this is code).
 - **2026-12-19 14:28 · Kinan** — go is not installed on this host; run go via docker: golang:1.27 with the worktree mounted at /src (wrapper in the session scratchpad). core/watch.Watch(dirs...) returns a never-firing channel + no-op close on fsnotify error, so the TUI keeps its old 'rescan carries on' behaviour.
+- **2026-12-19 14:41 · Kinan** — Built: core/web/hub.go (Hub: repo registry, 2 s reconcile, per-repo fetch loop + watcher, /api/hello, /api/repos, board, ticket detail, legacy mount at /api/ and /api/repos/{repo}/...), events.go (SSE broker: per-client pending set, so a slow client coalesces), key.go. Under /api/repos/{repo}/tickets/{id} GET answers the show --json shape (new) - the legacy GET /api/tickets/{id} keeps the old TicketDetail shape; that is the one path where the two mounts differ. Writes now need Content-Type application/json (guard) - this was NOT enforced before although the ticket said 'kept'; existing tests got the header. project.Load drops dirs without .jaira, so a deleted repo disappears from the list instead of showing an error; 'unopenable' (broken lanes, unreadable tickets dir) does show with its error. Start repo that is a linked worktree is served for the legacy endpoints but hidden from /api/repos (its main checkout is listed). Still to do: spec doc, full -race run.

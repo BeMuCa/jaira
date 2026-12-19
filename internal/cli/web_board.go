@@ -96,7 +96,7 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	b := &web.Board{
 		Board: board, Boards: append([]string{lane.DefaultBoardName}, lane.Boards(w.root)...),
 		Lanes: []web.Lane{}, Tickets: map[string][]map[string]any{}, Tags: map[string]int{},
-		Milestones: []web.MilestoneInfo{}, Sessions: []session.Session{}, Warnings: warnings,
+		Milestones: []web.MilestoneInfo{}, Sessions: []session.Session{}, Unsent: []string{}, Warnings: warnings,
 	}
 	if board == "" {
 		b.Board = lane.DefaultBoardName
@@ -118,6 +118,13 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	if ms, err := milestone.LoadAll(w.root); err == nil {
 		for _, m := range ms {
 			b.Milestones = append(b.Milestones, web.MilestoneInfo{ID: m.ID, Name: m.Name, Colour: m.Colour, Status: m.Status, Members: m.Members()})
+		}
+	}
+	if w.y.Usable() == nil {
+		if queued, err := w.y.Box.List(); err == nil {
+			for _, e := range queued {
+				b.Unsent = append(b.Unsent, e.ID)
+			}
 		}
 	}
 	if sess, err := session.Load(w.s); err == nil && sess != nil {

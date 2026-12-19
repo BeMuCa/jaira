@@ -34,7 +34,9 @@ type Board struct {
 	Tags       map[string]int    `json:"tags"`
 	Milestones []MilestoneInfo   `json:"milestones"`
 	Sessions   []session.Session `json:"sessions"`
-	Warnings   []string          `json:"warnings"`
+	// Unsent are the ids of tickets with a write still waiting for the remote.
+	Unsent   []string `json:"unsent"`
+	Warnings []string `json:"warnings"`
 }
 
 // MilestoneInfo is one open milestone: its colour on a card and its tickets.
@@ -303,7 +305,7 @@ func (h *Hub) Reconcile() {
 func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 	e.mu.Lock()
 	if e.handle == nil {
-		hd, err := h.Open(e.root)
+		hd, err := openRecovered(h.Open, e.root)
 		if err != nil {
 			msg := err.Error()
 			ch := e.err != msg
@@ -354,6 +356,17 @@ func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 	}
 	e.fp, e.seen = sc.Fingerprint, true
 	return changed
+}
+
+// openRecovered is Open with a panic turned into the repository's error, for
+// the reason scan is.
+func openRecovered(open func(string) (*Handle, error), root string) (hd *Handle, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			hd, err = nil, fmt.Errorf("panic: %v", r)
+		}
+	}()
+	return open(root)
 }
 
 // scan runs the cheap look and turns a panic in it into an error: one broken

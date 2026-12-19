@@ -1,0 +1,320 @@
+# Web board design
+
+Status: foundation ticket HQD6AT. Every other web-board ticket points here.
+Language: English (D4). The whole page, the tickets and this spec.
+
+## Purpose
+
+`jaira web` becomes a board in the browser with everything the terminal board
+shows and does, plus drag and drop. It replaces today's epic-only portal (D1);
+the TUI stays. One server serves every repository of the project list, so a
+person with five repos opens one address and switches between them.
+
+What the page shows comes from the same code and files the CLI and the TUI
+read. There is no second data model, no second JSON shape and no database. The
+page holds no state a `git pull` could not rebuild.
+
+## Decisions
+
+The person decided these on 2026-12-19. They are not open.
+
+| # | Decision |
+|---|----------|
+| D1 | The new board replaces `jaira web`. The TUI stays. |
+| D2 | Svelte 5 + Vite + TypeScript stay (`core/web/ui`). `dist` is committed and CI checks it does not differ from a fresh build. |
+| D3 | Dark and light theme. The default follows the OS; a toggle in settings overrides it. |
+| D4 | Spec, tickets and the page are English. |
+| D5 | One server for all repos `core/project.Load` returns, on the fixed default port 4747 (4242 is Kanzo's). `--port` overrides, `--port 0` picks a free one. A second `jaira web` on a live jaira server only opens the browser. |
+| D6 | An empty lane draws as a thin strip (like TUI `z`) and still accepts drops. The board scrolls horizontally. |
+| D7 | No manual ordering inside a lane. Cards sort by `updated_at`, newest first, ties by id, as the TUI does. No new frontmatter field. |
+| D8 | TUI parity plus inline extras: notes, DoD / plan / after-done ticks with proof, tags, milestones, epic, markdown body, claim and release, restore, file away. |
+| D9 | Epics are a separate view, a port of the old portal (`core/web/ui`). The board can filter by epic. |
+| D10 | Multi-select drag (Ctrl/Cmd-click). Every ticket is gated on its own; the result lists moved and refused tickets with the reason for each. |
+| D11 | Installable PWA: manifest, icon, minimal service worker. |
+| D12 | Background service: `jaira web --install-service` / `--uninstall-service` (systemd user unit, launchd agent, `schtasks`). `jaira self upgrade` restarts it. |
+| D13 | Browser notifications while the tab or PWA is open. Off by default. They fire when a ticket enters a lane that needs a person, or gets a question. |
+
+Two further decisions of this ticket (HQD6AT):
+
+- **Repo key** (`{repo}` in every path): a slug of the directory name plus the
+  first six hex digits of the SHA-256 of the `core/project.Canonical` path,
+  e.g. `jaira-3f9a1c`. Readable, stable across restarts, and unique when two
+  checkouts share a name. `web.RepoKey` computes it.
+- **Legacy endpoints** (`/api/epics`, `/api/unassigned`, `/api/lanes`,
+  `/api/sync`, `/api/tickets/{id}`, ...) keep serving the repository `jaira web`
+  was started in, unchanged. The same handlers are also mounted under
+  `/api/repos/{repo}/`. Started outside any board they answer 404 "no board
+  here". The one difference between the two mounts: `GET
+  /api/repos/{repo}/tickets/{id}` answers the full ticket (the `jaira show
+  --json` shape) while the legacy `GET /api/tickets/{id}` keeps the old
+  `TicketDetail` shape the epic page reads.
+
+## Rules that hold for every endpoint
+
+- Loopback only: the server binds `127.0.0.1`, and every request must name a
+  loopback `Host` (DNS rebinding). A write with an `Origin` must have a loopback
+  origin.
+- A write (any method but GET and HEAD) must carry `Content-Type:
+  application/json`, else 415. A cross-site form cannot send that without a
+  preflight.
+- A web write is a person's write: `ByPerson` is true and the actor is the
+  identity of that repo (`core/identity.Current(root)`), re-read on every write.
+  The rule that an agent cannot move work out of a human lane is unchanged.
+- ONE write path. Validation that sits in `internal/cli` moves into `core` so
+  CLI, TUI and web share it. The web adds no rule of its own. (The moves belong
+  to the write-API tickets; this ticket adds no write endpoint.)
+- Nothing process-global on the web path. One process serves several repos, so
+  each has its own `ticket.Store`, ref syncer, identity and people list. The CLI
+  keeps `g.dir`, `refs`, `peopleCache` and `openedStore` for its own commands.
+- Errors are `{"error": "<text>"}` with 400 invalid, 404 unknown, 409 does not
+  apply or exists, 415 wrong content type, 503 repo cannot be opened, 500 else.
+- After a write, the repo's pending ref writes are pushed at once; a failed push
+  stays queued and is reported as `push_error` in the answer. Every minute each
+  repo with a usable remote runs `jaira fetch`. A repo without a remote has
+  neither.
+
+## API
+
+Status: **built** is in HQD6AT, **planned** belongs to a later ticket. All
+paths are under one origin, `http://127.0.0.1:4747`.
+
+### Server and repos
+
+| Method, path | Status | Answer |
+|---|---|---|
+| `GET /api/hello` | built | `{"app":"jaira-web","version","pid"}`. How a second `jaira web` tells a jaira server from anything else on the port. |
+| `GET /api/repos` | built | `[{key, name, root, open, error?}]` in project-list order. `open` is the open-ticket count. A repo that cannot be opened is listed with `error`; the others serve. |
+| `GET /api/events` | built | Server-sent events, below. |
+
+The list is the project list plus the repo `jaira web` was started in
+(remembered with `project.Remember`), reconciled every 2 s: a repo added to or
+removed from the list appears or disappears within one rescan, and a repo that
+failed to open is retried on each.
+
+### Board and ticket
+
+| Method, path | Status | Answer |
+|---|---|---|
+| `GET /api/repos/{repo}/board?board=` | built | `{board, boards, lanes[{id,name,kind}], tickets{<lane>: [...]}, tags{name: ansi256}, milestones[{id,name,colour,status,members}], sessions, unsent[ids], warnings}`. `kind` is `work`, `human`, `terminal` or `parking`. Tickets per lane are the `jaira list --json` objects, sorted `updated_at` newest first. Unknown board: 404. |
+| `GET /api/repos/{repo}/tickets/{id}` | built | The ticket as `jaira show --json` prints it, found wherever it lies (board, ref, logbook, archive). Unknown id: 404. |
+
+### Writes (planned: the write-API tickets)
+
+All under `/api/repos/{repo}/`. Each maps to the CLI command named and calls the
+same core function.
+
+| Method, path | CLI equivalent |
+|---|---|
+| `POST tickets/{id}/move` `{to, what?, why?, resolves?, question?, force?}` | `jaira move` |
+| `POST move` `{ids[], to, ...}` | bulk move (D10): per id `{moved}` or `{refused, reason}` |
+| `POST tickets` `{title, goal, context, dod[], assignee, tags[], board?, ...}` | `jaira create` |
+| `PATCH tickets/{id}` `{title?, goal?, context?, assignee?, ...}` | `jaira set` |
+| `POST tickets/{id}/notes` `{text}` | `jaira note` |
+| `POST tickets/{id}/dod/{n}` `{state, proof?, list: dod|plan|after}` | `jaira dod` |
+| `POST tickets/{id}/tags` `{add[], remove[]}`, `GET tags` | `jaira tag`, `jaira tags` |
+| `GET/POST/PATCH milestones...` | `jaira milestone ...` |
+| `POST tickets/{id}/claim`, `.../release` | `jaira claim`, `jaira release` |
+| `POST tickets/{id}/reject` `{why}` | `jaira reject` (a person's call; the web is a person) |
+| `POST tickets/{id}/archive` | `jaira archive` |
+| `POST tickets/{id}/restore` | `jaira restore` |
+| `POST tickets/{id}/logbook` | `jaira logbook` |
+| `DELETE tickets/{id}` `{confirm: <handle>}` | `jaira delete`, handle typed back |
+| epics: `GET epics`, `POST epics`, `PATCH epics/{name}`, `POST epics/{name}/tickets`, `DELETE epics/{name}/tickets/{id}`, `POST epics/{name}/close`, `.../reopen`, `GET unassigned` | built, the old portal (D9) |
+| `GET lanes` | built (legacy shape: id, name, kind) |
+| `GET/PATCH settings` | the TUI settings screen (`S`): default board, days of logbook the terminal lane shows; the theme is client-side |
+| `GET release-notes` | what `jaira update` shows: the embedded notes since this board's last build |
+
+### Live events
+
+`GET /api/events` is a `text/event-stream`.
+
+```
+retry: 2000
+: connected
+
+event: change
+data: {"repo":"jaira-3f9a1c","paths":["/.../tickets/0123-x.md"]}
+
+event: repos
+data: {"paths":null}
+
+: keepalive
+```
+
+- `change`: a repo's tickets or sessions moved. `paths` are the files the
+  watcher named; empty when the rescan found it (a move that happened on a ref
+  and wrote no file). The event carries no data: the page reads again what it
+  shows.
+- `repos`: a repo came, went or failed to open.
+- Source: one `core/watch` watcher per repo on its tickets and sessions
+  directories (the same code the TUI uses, 200 ms debounce), plus a rescan every
+  2 s that compares a fingerprint (id, board, lane, `updated_at`, ref marks, the
+  outbox and the session files) to catch ref moves and a missed inotify event.
+  A CLI write in another terminal reaches the stream within 1 s.
+- A client that disconnects ends its goroutine. A slow client never blocks the
+  watcher or another client: events wait in a per-client set keyed by repo and
+  kind, so a burst reaches it as one event. A comment is sent every 15 s.
+
+## UI layout
+
+Modelled on the structure of the Kanzo screenshots in `docs/img` of the Kanzo
+repository (dark and light): a sidebar, a header with the board's title and
+filter, a row of rounded lane columns. Only the structure and proportions are
+taken from them; no Kanzo code or CSS (see the licence rule).
+
+- **Sidebar** (collapsible): the repo list from `/api/repos` with the open count
+  and a dot for an error; board switcher for the repo; links to Board, Epics,
+  Milestone roadmap, Settings; "Install app" when the browser offers it.
+- **Header**: repo name, open-ticket count, the filter field (same syntax as the
+  TUI `/`: `key:value`, comma for or, quotes), chips for active filters, the
+  milestone and person pickers, "New ticket".
+- **Board**: lanes left to right in the board's order, horizontal scroll. A lane
+  has its name, kind icon and count, and its cards. Empty lanes are thin
+  vertical strips with the name written sideways (D6); they take a drop. A
+  lane colour follows `kind`: agent lanes by position, human amber, terminal
+  green, parking red (the colours of the old portal's lane filter).
+- **Detail drawer** (right, opened by click or `enter`): title, flags,
+  lane, assignee, tags, goal, context, DoD / plan / after-done with state and
+  proof, notes newest last, markdown body, outcome, review, links
+  (blocked-by, follows, parent, children), commits, actions (claim, move,
+  reject, archive, file away, restore, delete).
+- **Epics view**: the old portal's two columns (epics with progress, tickets in
+  none), filters unchanged.
+- **Roadmap view**: the TUI `L` milestone bubbles.
+- Dark and light follow `prefers-color-scheme`; settings override (D3).
+
+## Card spec
+
+A card has the three content rows of the TUI card
+(`internal/tui/view.go:renderCard`, drawn by `renderCardBlock`). The web draws
+the same facts, as text plus glyph, never colour alone.
+
+**Bars.** A bar of tag colour down the left edge in three slots: the first,
+second and third tag in the order on the ticket (more are on the ticket, not on
+the card). A bar of milestone colour down the right edge, the same three slots:
+the first three milestones that hold the ticket, in file order. A slot with no
+colour (a tag without a registry line, an absent tag) draws the card's own
+shade. Colours are the ANSI-256 values from `board.tags` and
+`board.milestones`, mapped to the theme's palette.
+
+**Row 1: title**, one line, truncated; bold when selected.
+
+**Row 2: meta.** The handle (six characters). If assigned: the assignee name
+(through the repo's people list); `@name` in the warning colour when it is not
+me.
+
+**Row 3: flags**, in this order, joined by spaces:
+
+| Flag | When | Source field |
+|---|---|---|
+| `⇣ pull` (first) | the file here is older than its ref | `behind-ref` |
+| `⎙ filed <date>` | the ticket is in the logbook; read-only | logbook place |
+| `○ spec` | goal, DoD, context or assignee missing | `ready == false` |
+| `■ blocked` | `blocked_by` holds a ticket not done and the ticket is not actionable | `blocked_by` + the link index |
+| `▲ asks` | the lane requires a question (answer it) | lane `RequiresQuestion` |
+| `◆ sign off` | the lane requires a human exit (accept it) | lane `RequiresHumanExit` |
+| `◇ unworked` | an agentic lane whose declared output the ticket still owes | lane + `gate.OutputOwed` |
+| `✎ <name>` | `updated_by` is somebody else (name cut at 10) | `updated_by` |
+| `⇢ pull` | the ticket exists on its ref only | `on-ref-only` |
+| `⇅ unsent` | a write waits in the outbox | `board.unsent` (ids with a write in the outbox) |
+| `Plan n/m` | the plan checklist has items; n = settled | `plan_items` |
+| `DoD n/m` | the DoD checklist has items; `[-]` counts as settled | `dod_items` |
+| `✓ n` | commits recorded | `commits` |
+| `<model>` | the model that last ran a lane (cut at 8) | `executed_by` |
+
+**Band.** A band runs round a card that is being worked: an agent works it, a
+fresh agent reviews it, or it waits for a person. It comes from `sessions` and
+the lane's kind, can be switched off like TUI `c`, and is skipped under
+`prefers-reduced-motion`.
+
+**Selection** is the card's fill; the title goes bold. Alternating shades tell
+two stacked cards apart in place of a frame.
+
+## Drag and drop
+
+- A card drags to any lane, including a thin empty strip, and to the Epics
+  view's epic list. Dropping on its own lane does nothing.
+- A drop is a move with the same gate as `jaira move`. Refused: the card jumps
+  back and the reason is shown, naming the rule; a person can retry with
+  "force" (TUI `f`) after confirming. A move into a lane that requires a
+  question opens the question field; into a lane that needs outcome flags
+  (in-progress) opens the three outcome fields.
+- A ticket that is read-only (`on-ref-only`, `behind-ref`, in the logbook) is
+  not draggable; its card says why.
+- Multi-select (D10): Ctrl/Cmd-click toggles a card, Shift-click selects a range
+  in the lane, Esc clears. Dragging any selected card drags all of them. The
+  bulk move is gated per ticket; the result is a list of moved and refused
+  tickets with a reason each. The refused stay where they were.
+- No manual ordering (D7): the dropped card appears where `updated_at` puts it
+  (top of the lane).
+- Keyboard equivalent for every drag: `m` on the selection opens the lane
+  picker.
+
+## Key map
+
+Mirrors the TUI help (`internal/tui/view.go:renderHelp`) where the TUI has the
+action; the web keeps the same letters. Not active while a text field has focus.
+
+| Key | Action |
+|---|---|
+| `←` `→` | previous / next lane |
+| `j` `k` `↓` `↑` | next / previous card |
+| `g` `G` | first / last card in the lane |
+| `enter` | open the ticket in the drawer |
+| `esc` | close the drawer, clear selection, clear the filter |
+| `/` | focus the filter |
+| `M` | milestone picker |
+| `u` | people picker |
+| `z` | thin / wide empty lanes |
+| `c` | band on / off |
+| `n` | new ticket; in the drawer: a follow-up |
+| `e` | edit fields in the drawer |
+| `m` | move the selection |
+| `f` | force a refused move, after confirming |
+| `x` | archive; `R` reject with a reason (restore brings either back) |
+| `X` | delete, after typing the handle back |
+| `a` | accept (on a ticket awaiting sign-off) |
+| `b` | open the blocker |
+| `l` | linked tickets |
+| `y` | copy the full id |
+| `p` | repo / board switcher |
+| `L` | milestone roadmap |
+| `S` | settings |
+| `r` | reload now |
+| `?` | this key map |
+
+## Out of scope for this spec's tickets
+
+- Authentication, accounts, remote access. Loopback only; the board does not
+  leave the machine.
+- A server-side store, a database, a queue. Files, refs and git are the store.
+- Manual ordering inside a lane (D7).
+- Editing lane definitions in the page. Lanes are files under `.jaira/lanes`.
+- Real-time collaboration beyond git: two people see each other's changes on the
+  next fetch (a minute), as the CLI does.
+- Non-loopback binding or TLS.
+- Replacing the TUI.
+
+## Kanzo licence rule
+
+Kanzo (`~/projects/kanzo`) is AGPL-3.0. jaira is MIT. Therefore:
+
+- Re-create the look from the screenshots in Kanzo's `docs/img` only: layout,
+  proportions, spacing, the general feel.
+- Copy no Kanzo source code, no CSS, no markup, no icons, no logo, no text.
+- Do not open Kanzo's `src` while writing the page. If a screenshot cannot
+  answer a question, decide it here and write it into this spec.
+- A change that adds anything from Kanzo's tree is reverted, however small.
+
+## Build and compatibility notes
+
+- The page is the Svelte build under `core/web/ui/dist`, embedded with
+  `go:embed`; `go install` needs no Node.
+- `jaira web` started outside a board still serves every repo of the project
+  list; only the legacy endpoints answer "no board here".
+- Port 4747 held by something that is not a jaira web server: the command exits
+  non-zero naming the port and `--port`, and never opens the browser there. On
+  a jaira web server: it records its repo (`project.Remember`), opens
+  `/?repo=<key>` and exits 0. The running server picks the repo up on its next
+  2 s rescan.
+- Release note for every client-facing change goes in `core/release/notes/`.
