@@ -1,0 +1,66 @@
+// The page's address: #/<repo>/<view>?board=<name>&ticket=<id>. Repo, board,
+// view and open ticket all live in the hash, so a reload or a pasted link
+// opens the same place. Everything here is pure; app/model/route.svelte.ts
+// owns the browser.
+export const VIEWS = ['board', 'epics', 'roadmap', 'logbook', 'settings', 'notes'] as const;
+export type View = (typeof VIEWS)[number];
+
+// Epics until the board view lands, so nobody loses the working portal.
+export const DEFAULT_VIEW: View = 'epics';
+
+export interface Route {
+  repo: string; // repo key; '' until the first /api/repos answer picks one
+  view: View;
+  board: string; // '' is the default board
+  ticket: string; // '' is no panel
+}
+
+export const emptyRoute: Route = { repo: '', view: DEFAULT_VIEW, board: '', ticket: '' };
+
+const isView = (v: string): v is View => (VIEWS as readonly string[]).includes(v);
+
+function decode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s; // a hand-typed '%' must not crash the page
+  }
+}
+
+export function parse(hash: string, search = ''): Route {
+  const h = hash.replace(/^#\/?/, '');
+  const q = h.indexOf('?');
+  const path = q < 0 ? h : h.slice(0, q);
+  const params = new URLSearchParams(q < 0 ? '' : h.slice(q + 1));
+  const [repo = '', view = ''] = path.split('/');
+  return {
+    // ?repo=<key> is what 'jaira web' opens; the hash wins once there is one.
+    repo: decode(repo) || new URLSearchParams(search).get('repo') || '',
+    view: isView(view) ? view : DEFAULT_VIEW,
+    board: params.get('board') ?? '',
+    ticket: params.get('ticket') ?? '',
+  };
+}
+
+export function format(r: Route): string {
+  const p = new URLSearchParams();
+  if (r.board) p.set('board', r.board);
+  if (r.ticket) p.set('ticket', r.ticket);
+  const q = p.toString();
+  return `#/${encodeURIComponent(r.repo)}/${r.view}${q ? '?' + q : ''}`;
+}
+
+// The search without ?repo=, so the portal's own filter query survives.
+export function stripRepo(search: string): string {
+  const p = new URLSearchParams(search);
+  p.delete('repo');
+  const s = p.toString();
+  return s ? '?' + s : '';
+}
+
+// Whether moving from a to b is a step in history (back goes there) or only a
+// refinement that replaces the entry: opening a ticket must not fill the
+// back button.
+export function pushes(a: Route, b: Route): boolean {
+  return a.repo !== b.repo || a.board !== b.board || a.view !== b.view;
+}

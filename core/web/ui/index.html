@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>jaira web</title>
     <link rel="icon" href="data:," />
+    <!-- Sets the theme before the first paint: no light flash on a dark reload.
+         Same rule as shared/lib/theme.ts; storage may throw (private mode). -->
+    <script>
+      (function () {
+        var m = 'system';
+        try { m = localStorage.getItem('jaira-theme') || 'system'; } catch (e) {}
+        var dark = m === 'dark' || (m !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

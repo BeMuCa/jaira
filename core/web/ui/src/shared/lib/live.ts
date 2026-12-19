@@ -1,0 +1,246 @@
+// The live store's brain: which repo and board are shown, the answers for
+// them, and the event stream that says when to ask again. Pure of the
+// browser: fetch, EventSource and timers come in through Deps, so the tests
+// drive it with fakes.
+//
+// Rules, each with a test:
+//  - one load in flight per kind, a burst queues exactly one more;
+//  - an answer for a repo or board no longer selected is dropped;
+//  - the stream dying is retried with backoff 1s..30s and a reconnect reloads
+//    everything, since events were missed meanwhile;
+//  - while paused (a drag is on) nothing is applied; one reload on resume.
+
+export interface RepoInfo {
+  key: string;
+  name: string;
+  root: string;
+  open: number;
+  error?: string;
+}
+
+export interface LiveState<B> {
+  repos: RepoInfo[];
+  reposLoaded: boolean;
+  reposError: string;
+  // The repo and board actually shown. They differ from what was asked for
+  // when that repo is gone or that board unknown.
+  repo: string;
+  board: string;
+  data: B | null;
+  boardError: string;
+  connected: boolean;
+  paused: boolean;
+}
+
+export interface Stream {
+  readyState: number;
+  onopen: ((e: unknown) => void) | null;
+  onerror: ((e: unknown) => void) | null;
+  addEventListener(type: string, fn: (e: { data?: string }) => void): void;
+  close(): void;
+}
+
+export interface Deps {
+  get(path: string): Promise<unknown>;
+  open(url: string): Stream;
+  after(fn: () => void, ms: number): () => void;
+}
+
+export const CLOSED = 2; // EventSource.CLOSED
+export const BACKOFF_MIN = 1000;
+export const BACKOFF_MAX = 30000;
+
+export const backoff = (attempt: number) => Math.min(BACKOFF_MAX, BACKOFF_MIN * 2 ** attempt);
+
+const enc = encodeURIComponent;
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const statusOf = (e: unknown) => (e as { status?: number })?.status;
+
+export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
+  let s: LiveState<B> = {
+    repos: [], reposLoaded: false, reposError: '', repo: '', board: '', data: null,
+    boardError: '', connected: false, paused: false,
+  };
+  let wantRepo = '';
+  let wantBoard = '';
+  let running = false;
+  let dirty = false; // something happened while paused
+  let stream: Stream | null = null;
+  let cancelRetry: (() => void) | null = null;
+  let attempt = 0;
+  let dropped = false; // the stream failed at least once since it last opened
+
+  const set = (p: Partial<LiveState<B>>) => {
+    s = { ...s, ...p };
+    onState(s);
+  };
+
+  // One load in flight, a burst of triggers leaves one queued behind it.
+  function coalesced(run: () => Promise<void>) {
+    let busy = false;
+    let queued = false;
+    const go = async (): Promise<void> => {
+      if (busy) {
+        queued = true;
+        return;
+      }
+      busy = true;
+      try {
+        await run();
+      } finally {
+        busy = false;
+        if (queued) {
+          queued = false;
+          if (running) await go();
+        }
+      }
+    };
+    return go;
+  }
+
+  const loadRepos = coalesced(async () => {
+    let list: unknown;
+    try {
+      list = await deps.get('/api/repos');
+    } catch (e) {
+      if (!running) return;
+      if (s.paused) return void (dirty = true);
+      set({ reposError: message(e), reposLoaded: true });
+      return;
+    }
+    if (!running) return;
+    if (s.paused) return void (dirty = true);
+    if (!Array.isArray(list)) {
+      set({ reposError: 'unexpected answer from /api/repos', reposLoaded: true });
+      return;
+    }
+    set({ repos: list as RepoInfo[], reposError: '', reposLoaded: true });
+    reconcile();
+  });
+
+  const loadBoard = coalesced(async () => {
+    const repo = s.repo;
+    const board = s.board;
+    const info = s.repos.find((r) => r.key === repo);
+    if (!repo || !info) return;
+    if (info.error) {
+      set({ data: null, boardError: info.error });
+      return;
+    }
+    let data: unknown;
+    try {
+      data = await deps.get(`/api/repos/${enc(repo)}/board?board=${enc(board)}`);
+    } catch (e) {
+      if (!running || repo !== s.repo || board !== s.board) return;
+      if (s.paused) return void (dirty = true);
+      if ((statusOf(e) === 404 || statusOf(e) === 400) && board !== '') {
+        // An unknown board (404) or a name the server refuses (400: a typed
+        // address with a space or an umlaut) falls back to the default
+        // board, which always exists.
+        wantBoard = '';
+        set({ board: '', data: null, boardError: '' });
+        void loadBoard();
+        return;
+      }
+      if (statusOf(e) === 404) void loadRepos(); // the repo itself went
+      set({ boardError: message(e) });
+      return;
+    }
+    if (!running || repo !== s.repo || board !== s.board) return; // stale answer
+    if (s.paused) return void (dirty = true);
+    set({ data: data as B, boardError: '' });
+  });
+
+  // Settle which repo and board are shown from what is wanted and what exists.
+  function reconcile() {
+    const repo = s.repos.some((r) => r.key === wantRepo) ? wantRepo : (s.repos[0]?.key ?? '');
+    const board = repo === wantRepo ? wantBoard : '';
+    if (repo === s.repo && board === s.board) return;
+    wantRepo = repo;
+    wantBoard = board;
+    set({ repo, board, data: null, boardError: '' });
+    if (repo) void loadBoard();
+  }
+
+  const reloadAll = () => {
+    void loadRepos();
+    void loadBoard();
+  };
+
+  function onEvent(kind: string, data?: string) {
+    if (s.paused) {
+      dirty = true;
+      return;
+    }
+    if (kind === 'repos') return void loadRepos();
+    let repo = '';
+    try {
+      repo = JSON.parse(data ?? '{}').repo ?? '';
+    } catch {
+      // A garbled event still means something changed: reread everything.
+      return reloadAll();
+    }
+    void loadRepos(); // the open counts in the sidebar
+    if (repo === s.repo) void loadBoard();
+  }
+
+  function connect() {
+    cancelRetry = null;
+    if (!running) return;
+    const es = deps.open('/api/events');
+    stream = es;
+    es.onopen = () => {
+      attempt = 0;
+      set({ connected: true });
+      if (dropped) {
+        dropped = false;
+        if (s.paused) dirty = true;
+        else reloadAll(); // events were missed while it was down
+      }
+    };
+    es.onerror = () => {
+      dropped = true;
+      set({ connected: false });
+      if (es.readyState === CLOSED && running) {
+        es.close();
+        cancelRetry = deps.after(connect, backoff(attempt++));
+      } // otherwise the browser reconnects by itself
+    };
+    es.addEventListener('change', (e) => onEvent('change', e.data));
+    es.addEventListener('repos', (e) => onEvent('repos', e.data));
+  }
+
+  return {
+    get state() {
+      return s;
+    },
+    start() {
+      if (running) return;
+      running = true;
+      connect();
+      reloadAll();
+    },
+    stop() {
+      running = false;
+      cancelRetry?.();
+      stream?.close();
+      stream = null;
+    },
+    select(repo: string, board: string) {
+      wantRepo = repo;
+      wantBoard = board;
+      if (s.reposLoaded) reconcile();
+    },
+    pause() {
+      if (!s.paused) set({ paused: true });
+    },
+    resume() {
+      if (!s.paused) return;
+      set({ paused: false });
+      if (dirty) {
+        dirty = false;
+        reloadAll();
+      }
+    },
+  };
+}

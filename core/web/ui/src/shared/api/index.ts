@@ -1,1 +1,1 @@
-export { request } from './http';
+export { request, HttpError } from './http';
