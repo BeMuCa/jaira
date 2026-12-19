@@ -1,7 +1,7 @@
 ---
 id: 01MA7AARXF7HVE5QYNZXV5CF3Y
 title: Web ticket write API with one shared validation path in core
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,9 +19,16 @@ tags:
 blocked-by:
   - 01MA7A9ACFNYZQ75VJNHHQD6AT
 related: []
-commits: []
+commits:
+  - cc735a7053259d8089c52000a3587c31ea99ea7d
+  - fb45787863fe47cf696e84cf618cefb36985d828
+  - c3e3ab6bd50ff674966918fb8cbe36f4f7c09afa
+  - 619a2e0186a7b411e3c14bc3b7ba827b8df1be0d
+  - dab269910c5da0eb7d567f5d502e8eb1f2246d18
+  - 824acd04712cd5ae624cbdf9e4dbcea796236bfe
+  - 56b378446ca6f0561d28c34ac2bf93e3498f2cb0
 created-at: 2026-12-19T14:12:13Z
-updated-at: 2026-12-19T18:05:27Z
+updated-at: 2026-12-19T20:04:23Z
 updated-by: Kinan
 claimed-by: DZQ75T-2536651
 claimed-at: 2026-12-19T17:45:27Z
@@ -161,3 +168,4 @@ Edges: NUL/control chars refused once in core; CRLF folded to LF; empty note/why
 - **2026-12-19 17:57 · Kinan** — bughunt: done at 8d05dd71 - 0 findings (0 change, 0 pre-existing) in 15 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md core/edit/checklist.go core/edit/claim.go core/edit/create.go core/edit/edit.go core/edit/edit_test.go core/edit/file.go core/edit/set.go core/edit/tags.go core/identity/identity.go core/milestone/write.go core/milestone/write_test.go core/release/notes/V5CF3Y.md core/session/lease.go core/tag/register.go core/ticket/body.go core/ticket/schema.go core/web/hub.go core/web/write.go docs/superpowers/specs/2026-12-19-web-board-design.md internal/cli/archive.go internal/cli/checklist.go internal/cli/claim.go internal/cli/delete.go internal/cli/epics.go internal/cli/logbook.go internal/cli/milestones.go internal/cli/reject.go internal/cli/resume.go internal/cli/root.go internal/cli/tags.go internal/cli/tags_test.go internal/cli/tickets.go internal/cli/web_board.go internal/cli/web_write.go internal/cli/web_write_test.go internal/tui/edit.go internal/tui/external.go internal/tui/external_test.go internal/tui/followup.go internal/tui/followup_test.go internal/tui/model.go internal/tui/signoff.go
 - **2026-12-19 18:04 · Kinan** — review: fix-now: core/edit/set.go Patch stores a multi-line title (CleanText only); use CleanLine for ticket.FieldTitle there as edit.Create does, test it over jaira set and web PATCH
 - **2026-12-19 18:04 · Kinan** — review: done at 8d05dd71
+- **2026-12-19 18:07 · Kinan** — report: ticket write API over HTTP with every rule in core/edit; CLI, TUI and web share it; PATCH guarded by a version token | signoff, context unknown | review: accept, one fix-now edge (set/PATCH title not folded to one line) and a check-then-write claim race carried from cli/claim.go left as notes for the person. Gates: gofmt, vet, go test -race ok, check-ticket-commits ok.
