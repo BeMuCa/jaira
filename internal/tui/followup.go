@@ -27,6 +27,9 @@ const splitMinHeight = 20
 type draft struct {
 	fields map[string]string
 	body   string
+	// created is the ticket a save already wrote. A save whose second write
+	// failed saves again without creating a second ticket.
+	created string
 }
 
 // follow is the split view: the ticket a follow-up is being written for on the
@@ -75,8 +78,15 @@ func (m *Model) saveFollowUp() {
 		return
 	}
 	d := f.draft
-	t, err := m.createFrom(d.fields, d.body)
-	if err != nil {
+	if d.created == "" {
+		t, err := m.createOnly(d.fields, d.body)
+		if err != nil {
+			m.notify(err.Error(), true)
+			return
+		}
+		d.created = t.ID
+	}
+	if err := m.setExtras(d.created, d.fields); err != nil {
 		m.notify(err.Error(), true)
 		return
 	}
@@ -84,7 +94,7 @@ func (m *Model) saveFollowUp() {
 		m.notify(err.Error(), true)
 		return
 	}
-	full, err := m.store.Load(t.ID)
+	full, err := m.store.Load(d.created)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -179,6 +189,14 @@ func (m *Model) followUpFields(src *ticket.Ticket, lead string) (map[string]stri
 // its jaira name and readiness derived here as there. A follow-up stays on the
 // board its ticket is shown on; today's board writes no board: line.
 func (m *Model) createFrom(f map[string]string, body string) (*ticket.Ticket, error) {
+	t, err := m.createOnly(f, body)
+	if err != nil {
+		return nil, err
+	}
+	return t, m.setExtras(t.ID, f)
+}
+
+func (m *Model) createOnly(f map[string]string, body string) (*ticket.Ticket, error) {
 	c, err := edit.Create(m.store, identity.People(m.store.Root), edit.Spec{
 		Title: f[ticket.FieldTitle], Goal: f[ticket.FieldGoal], Context: f[ticket.FieldContext],
 		Assignee: f[ticket.FieldAssignee], Creator: identity.Current(m.store.Root),
@@ -187,7 +205,11 @@ func (m *Model) createFrom(f map[string]string, body string) (*ticket.Ticket, er
 	if err != nil {
 		return nil, err
 	}
-	// The editor can also hold these three; Create has no flag for them.
+	return c.Ticket, nil
+}
+
+// setExtras writes the three fields the editor can hold and Create has no flag for.
+func (m *Model) setExtras(id string, f map[string]string) error {
 	var as []edit.Assignment
 	for _, k := range []string{ticket.FieldQuestion, ticket.FieldMode, ticket.FieldBlockedReason} {
 		if f[k] != "" {
@@ -195,12 +217,10 @@ func (m *Model) createFrom(f map[string]string, body string) (*ticket.Ticket, er
 		}
 	}
 	if len(as) == 0 {
-		return c.Ticket, nil
+		return nil
 	}
-	if _, err := edit.Set(m.store, identity.People(m.store.Root), c.Ticket.ID, as, false); err != nil {
-		return c.Ticket, err
-	}
-	return c.Ticket, nil
+	_, err := edit.Set(m.store, identity.People(m.store.Root), id, as, false)
+	return err
 }
 
 // renderSplit draws the follow-up beside the ticket it follows.
