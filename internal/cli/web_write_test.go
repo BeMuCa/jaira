@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -550,22 +549,25 @@ func TestAWebRequestOfSeveralWritesChangesNothingWhenOnePartIsRefused(t *testing
 	}
 }
 
-// A body replaced with the updated_at the client read is refused 409 once the
-// ticket was written since, and goes through when it was not.
+// A body replaced with the version the client read is refused 409 once the
+// ticket was written since, even in the same second, and goes through when it
+// was not.
 func TestAWebPatchAgainstAStaleTicketIsRefused(t *testing.T) {
 	b := newWriteBoard(t)
 	id := b.create("Stale")
-	read := jsonCLI(t, b.dir, "show", id)["updated_at"].(string)
-	time.Sleep(1100 * time.Millisecond) // updated_at has a resolution of a second
+	read := b.want(200, "GET", "/"+id, ``)["version"].(string)
 	b.want(200, "POST", "/"+id+"/notes", `{"text":"written by another session"}`)
 
-	b.want(409, "PATCH", "/"+id, `{"body":"# t\n","updated_at":`+quote(read)+`}`)
+	b.want(409, "PATCH", "/"+id, `{"body":"# t\n","version":`+quote(read)+`}`)
 	if got := fmt.Sprint(jsonCLI(t, b.dir, "show", id)["body"]); !strings.Contains(got, "another session") {
 		t.Errorf("the stale PATCH overwrote the note: %q", got)
 	}
-	now := jsonCLI(t, b.dir, "show", id)["updated_at"].(string)
-	b.want(200, "PATCH", "/"+id, `{"body":"# t\n","updated_at":`+quote(now)+`}`)
-	b.want(200, "PATCH", "/"+id, `{"body":"# t again\n"}`) // no updated_at: as before
+	now := b.want(200, "GET", "/"+id, ``)["version"].(string)
+	if now == read {
+		t.Fatal("a write left the version as it was")
+	}
+	b.want(200, "PATCH", "/"+id, `{"body":"# t\n","version":`+quote(now)+`}`)
+	b.want(200, "PATCH", "/"+id, `{"body":"# t again\n"}`) // no version: as before
 }
 
 // A tag stored outside the name form — 'jaira set tags=' keeps what was typed,

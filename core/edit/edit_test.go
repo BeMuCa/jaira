@@ -99,6 +99,12 @@ func TestCleanNoteRefusesWhatTheParserReadsAsStructure(t *testing.T) {
 			t.Errorf("CleanNote(%q) = %v; want a bad_text refusal", in, err)
 		}
 	}
+	// The first line is written after the note's head and cannot start a line.
+	for _, in := range []string{"- [x] covered by TestY", "## summary", "- **2026-01-02 03:04 · me** — x"} {
+		if _, err := CleanNote("the note", in); err != nil {
+			t.Errorf("CleanNote(%q) as a first line = %v; want it allowed", in, err)
+		}
+	}
 	if _, err := CleanNote("the note", "a - [x] in the middle\nand [x] plain\n#79 is a reference"); err != nil {
 		t.Errorf("plain note refused: %v", err)
 	}

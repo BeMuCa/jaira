@@ -91,7 +91,7 @@ func (w *webSource) PatchTicket(id string, p web.TicketPatch) error {
 		return invalid("nothing to change")
 	}
 	// One write: a field or the body refused leaves the ticket as it was.
-	_, err := edit.Patch(w.s, coreidentity.People(w.root), id, as, p.Body, p.UpdatedAt, false)
+	_, err := edit.Patch(w.s, coreidentity.People(w.root), id, as, p.Body, p.Version, false)
 	return webErr(err)
 }
 
@@ -157,49 +157,36 @@ func (w *webSource) SetMilestones(id string, add, remove []string) error {
 	if err != nil {
 		return webErr(err)
 	}
-	steps := []struct {
-		names []string
-		add   bool
-	}{{add, true}, {remove, false}}
-	// Every name is looked up before the first is written: a request naming one
-	// that does not exist changes nothing.
-	for _, step := range steps {
-		for _, name := range step.names {
-			name = strings.TrimSpace(name)
-			if _, _, err := milestone.NormalizeName(name); err != nil {
-				return invalid("%v", err)
-			}
-			ms, err := milestone.Load(w.root, name)
-			if errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("no milestone %q on this board: %w", name, web.ErrNotFound)
-			}
-			if err != nil {
-				return webErr(err)
-			}
-			if ms.Filed() {
-				return webErr(&milestone.FiledError{Name: ms.Name, File: ms.FileName()})
+	trim := func(names []string) ([]string, error) {
+		out := make([]string, len(names))
+		for i, name := range names {
+			out[i] = strings.TrimSpace(name)
+			if _, _, err := milestone.NormalizeName(out[i]); err != nil {
+				return nil, invalid("%v", err)
 			}
 		}
+		return out, nil
 	}
-	for _, step := range steps {
-		for _, name := range step.names {
-			name = strings.TrimSpace(name)
-			_, _, err := edit.Members(w.s, w.y, name, []string{t.ID}, step.add)
-			// The file is written; only its ref could not be queued, which the
-			// push reports.
-			var re *milestone.RecordError
-			if errors.As(err, &re) {
-				continue
-			}
-			if errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("no milestone %q on this board: %w", name, web.ErrNotFound)
-			}
-			if err != nil {
-				return webErr(err)
-			}
-		}
+	add, err = trim(add)
+	if err != nil {
+		return err
 	}
-	return nil
+	if remove, err = trim(remove); err != nil {
+		return err
+	}
+	// The names are looked up and written under one milestone lock, so a
+	// request naming one that does not exist (or was filed meanwhile) changes
+	// nothing. Only a ref that could not be queued is let through: the file is
+	// written, and the push reports it.
+	err = edit.MembersAll(w.s, w.y, t.ID, add, remove)
+	var re *milestone.RecordError
+	switch {
+	case errors.As(err, &re):
+		return nil
+	case errors.Is(err, os.ErrNotExist):
+		return fmt.Errorf("%v: %w", err, web.ErrNotFound)
+	}
+	return webErr(err)
 }
 
 // session is who a claim from the page is made as: the page has no shell, so

@@ -359,3 +359,17 @@ func Members(s *ticket.Store, rec milestone.Recorder, name string, refs []string
 	})
 	return ms, touched, err
 }
+
+// MembersAll puts one ticket into the milestones in add and takes it out of
+// those in remove, every file under one lock: a name that does not exist or is
+// filed refuses the lot before the first write (milestone.EditAll).
+func MembersAll(s *ticket.Store, rec milestone.Recorder, id string, add, remove []string) error {
+	return milestone.EditAll(s.Root, s, rec, slices.Concat(add, remove), func(i int, ms *milestone.Milestone) error {
+		if i < len(add) {
+			ms.Add(id)
+		} else {
+			ms.Remove(id)
+		}
+		return nil
+	})
+}

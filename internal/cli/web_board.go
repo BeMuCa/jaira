@@ -177,7 +177,12 @@ func (w *webSource) Detail(id string) (map[string]any, error) {
 			return nil, err
 		}
 	}
-	return showJSONAs(t, set, path, coreidentity.People(w.root).Canonical), nil
+	d := showJSONAs(t, set, path, coreidentity.People(w.root).Canonical)
+	// An opaque token that changes with every write to the file, however close
+	// together; PATCH takes it back as "version" to refuse a change made on a
+	// stale read (updated_at has a resolution of one second).
+	d["version"] = t.Version()
+	return d, nil
 }
 
 // Scan is the cheap look the rescan takes: how many tickets are open and a

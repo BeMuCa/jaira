@@ -3,7 +3,6 @@ package edit
 import (
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -63,10 +62,10 @@ func Set(s *ticket.Store, who *people.List, id string, as []Assignment, appendVa
 }
 
 // Patch is Set that can replace the body in the same write: fields and body
-// land together or not at all. A non-empty ifUpdatedAt is the updated-at the
-// caller read; a ticket written since is refused as stale instead of
-// overwritten.
-func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *string, ifUpdatedAt string, appendVal bool) (*SetResult, error) {
+// land together or not at all. A non-empty ifVersion is the ticket's Version
+// the caller read; a ticket written since is refused as stale instead of
+// overwritten, checked under the same lock as the write.
+func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *string, ifVersion string, appendVal bool) (*SetResult, error) {
 	if body != nil {
 		clean, err := CleanText("body", *body)
 		if err != nil {
@@ -95,15 +94,9 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 	landed := ""
 	reviewWritten := false
 	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
-		if ifUpdatedAt != "" {
-			read, perr := time.Parse(time.RFC3339, strings.TrimSpace(ifUpdatedAt))
-			if perr != nil {
-				return refuse(Usage, "usage", "updated_at is a time like 2006-01-02T15:04:05Z, got %q", ifUpdatedAt)
-			}
-			if !read.Equal(t.UpdatedAt) {
-				return refuse(Invalid, "stale", "%s was written at %s, after the %s this change was made against; read it again",
-					ticket.Handle(t.ID), ticket.FormatTime(t.UpdatedAt), ticket.FormatTime(read))
-			}
+		if ifVersion != "" && ifVersion != t.Version() {
+			return refuse(Invalid, "stale", "%s was written (last at %s) after the version this change was made against; read it again",
+				ticket.Handle(t.ID), ticket.FormatTime(t.UpdatedAt))
 		}
 		if body != nil {
 			t.Doc().SetBody(*body)

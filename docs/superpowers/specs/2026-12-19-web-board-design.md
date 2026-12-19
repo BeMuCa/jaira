@@ -108,7 +108,7 @@ same core function (`core/edit`). Every write answers with the ticket as `jaira 
 | `POST tickets/{id}/move` `{to, what?, why?, resolves?, question?, force?}` | `jaira move` |
 | `POST move` `{ids[], to, ...}` | bulk move (D10): per id `{moved}` or `{refused, reason}` |
 | `POST tickets` `{title, goal, context, dod[], assignee, tags[], board?, lane?}` | `jaira create`; **built** (V5CF3Y), answers the ticket |
-| `PATCH tickets/{id}` `{title?, goal?, context?, assignee?, tier?, question?, mode?, waiting_on?, body?}` | `jaira set`; **built** (V5CF3Y). `waiting_on` is the `blocked-reason` field. `status`, `id`, `approved` and any other key: 400 |
+| `PATCH tickets/{id}` `{title?, goal?, context?, assignee?, tier?, question?, mode?, waiting_on?, body?, version?}` | `jaira set`; **built** (V5CF3Y). `waiting_on` is the `blocked-reason` field. `version` is the opaque token every ticket answer (`GET tickets/{id}`, each write) carries as `version`, derived from the file's bytes, so it changes with every write, within one second too; given and no longer current: 409, checked under the write's lock (`updated_at` has a resolution of one second and is not a guard). `status`, `id`, `approved` and any other key: 400 |
 | `POST tickets/{id}/notes` `{text}` | `jaira note`; **built** (V5CF3Y) |
 | `PATCH tickets/{id}/dod/{n}` `{section?: dod|plan|after-done, state?, text?, proof?}`, `POST tickets/{id}/dod` `{section?, items[]}` | `jaira dod`, `jaira dod --add`; **built** (V5CF3Y). Out of range: 409 |
 | `POST tickets/{id}/tags` `{add[], remove[]}`, `GET tags` | `jaira tag`, `jaira tags`; the POST is **built** (V5CF3Y), a new name gets a colour in `.jaira/tags`; remove has no CLI command |

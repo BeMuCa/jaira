@@ -36,10 +36,10 @@ type TicketPatch struct {
 	Mode      *string `json:"mode"`
 	WaitingOn *string `json:"waiting_on"`
 	Body      *string `json:"body"`
-	// UpdatedAt is the updated_at the client read; when it is given and the
-	// ticket was written since, the patch is refused 409 instead of
-	// overwriting what another session wrote.
-	UpdatedAt string `json:"updated_at"`
+	// Version is the version the client read (the ticket answer's "version"); when it
+	// is given and the ticket was written since, the patch is refused 409
+	// instead of overwriting what another session wrote.
+	Version string `json:"version"`
 }
 
 // ItemEdit changes one checklist item. Section is dod (the default), plan or
