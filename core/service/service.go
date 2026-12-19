@@ -256,7 +256,8 @@ func (m Manager) Restart() error {
 }
 
 // Stop stops the installed service without removing it; stopping one that is
-// not running is not an error. The caller has checked Installed.
+// not running may be an error (bootout, /End), which the caller ignores. The
+// caller has checked Installed.
 func (m Manager) Stop() error {
 	switch m.GOOS {
 	case "linux":

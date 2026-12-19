@@ -33,7 +33,9 @@ type fakeSvc struct {
 	foreign int
 	// stopped: the service was stopped and not started since.
 	stopped bool
-	m       service.Manager
+	// taskExists: the Windows scheduled task is registered.
+	taskExists bool
+	m          service.Manager
 }
 
 func newFakeSvc(t *testing.T, goos string) *fakeSvc {
@@ -69,6 +71,9 @@ func (f *fakeSvc) run(name string, args ...string) ([]byte, error) {
 	defer f.mu.Unlock()
 	line := name + " " + strings.Join(args, " ")
 	if strings.HasPrefix(line, "schtasks /Query") {
+		if f.taskExists {
+			return nil, nil
+		}
 		return nil, errors.New("not found")
 	}
 	f.cmds = append(f.cmds, line)
@@ -247,6 +252,32 @@ func TestWebInstallServiceFailureLeavesNothing(t *testing.T) {
 	}
 	if _, err := os.Stat(f.m.File()); err == nil {
 		t.Error("unit left behind")
+	}
+}
+
+// A reinstall stops the running service first; when Install fails and its own
+// rollback leaves the old one down, it is started again.
+func TestWebInstallServiceFailedReinstallStartsTheOldOneAgain(t *testing.T) {
+	last := func(f *fakeSvc) string { return f.cmds[len(f.cmds)-1] }
+	f := newFakeSvc(t, "windows")
+	f.taskExists, f.failOn = true, "schtasks /Create"
+	if _, err := runCLI(t, t.TempDir(), "web", "--install-service"); err == nil {
+		t.Fatal("no error")
+	}
+	if got := last(f); !strings.HasPrefix(got, "schtasks /Run") || f.stopped {
+		t.Errorf("windows: last command %q, stopped %v:\n%s", got, f.stopped, f.ran())
+	}
+
+	f = newFakeSvc(t, "linux")
+	unit := f.m.File() // a directory the unit cannot be written over
+	if err := os.MkdirAll(filepath.Join(unit, "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runCLI(t, t.TempDir(), "web", "--install-service"); err == nil {
+		t.Fatal("no error")
+	}
+	if got := last(f); got != "systemctl --user start jaira-web.service" || f.stopped {
+		t.Errorf("linux: last command %q, stopped %v:\n%s", got, f.stopped, f.ran())
 	}
 }
 

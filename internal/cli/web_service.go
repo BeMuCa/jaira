@@ -108,6 +108,7 @@ func installService(cmd *cobra.Command, port int) error {
 	// restarts, while this command reported the board as answering. So an
 	// installed service is stopped first and the port probed once it is quiet;
 	// who still answers is a stranger, and the old service is started again.
+	wasUp := false
 	if !m.Installed() {
 		if h, serving := serviceHello(port); serving {
 			return fail(ExitError, "service", "port %d is already served by a jaira web (pid %d); stop it, then run --install-service again", port, h.PID)
@@ -117,7 +118,7 @@ func installService(cmd *cobra.Command, port int) error {
 		if oldPort == 0 {
 			oldPort = webDefaultPort
 		}
-		_, wasUp := serviceHello(oldPort)
+		_, wasUp = serviceHello(oldPort)
 		_ = m.Stop()
 		waitGone(oldPort, serviceStopWait)
 		if h, serving := serviceHello(port); serving {
@@ -128,6 +129,12 @@ func installService(cmd *cobra.Command, port int) error {
 		}
 	}
 	if err := m.Install(spec); err != nil {
+		// Install's rollback does not always get the old service running again
+		// (a file that cannot be written, a Windows task re-created and not run);
+		// starting one that is up already is harmless, and its error is not the one that matters.
+		if wasUp {
+			_ = m.Start()
+		}
 		return fail(ExitError, "service", "%v", err)
 	}
 	w := cmd.OutOrStdout()
