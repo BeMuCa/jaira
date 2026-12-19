@@ -1,0 +1,267 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/settings"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// setLane puts a ticket in a lane without a move, to start a test where a move
+// would be refused on the way.
+func (b *writeBoard) setLane(id, lane string) {
+	b.t.Helper()
+	s, err := ticket.At(b.dir)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if _, err := s.Mutate(id, func(t *ticket.Ticket) error { return t.Doc().SetScalar(ticket.FieldStatus, lane) }); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+func (b *writeBoard) load(id string) *ticket.Ticket {
+	b.t.Helper()
+	s, err := ticket.At(b.dir)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	tk, err := s.Load(id)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return tk
+}
+
+func needs(ans map[string]any) string { return fmt.Sprint(ans["needs"]) }
+
+func TestWebMovesATicket(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Drag me")
+	ans := b.want(200, "POST", "/"+id+"/move", `{"to":"todo"}`)
+	if ans["status"] != "todo" {
+		t.Fatalf("moved = %v", ans["status"])
+	}
+	if got := jsonCLI(t, b.dir, "show", id); got["status"] != "todo" {
+		t.Errorf("the CLI reads %v", got["status"])
+	}
+	// Moving to the lane it is in writes nothing at all.
+	before, _ := os.ReadFile(b.load(id).Path)
+	b.want(200, "POST", "/"+id+"/move", `{"to":"todo","question":"ignored","note":"ignored"}`)
+	if after, _ := os.ReadFile(b.load(id).Path); string(after) != string(before) {
+		t.Errorf("a move to the same lane rewrote the ticket:\n%s\n---\n%s", before, after)
+	}
+}
+
+// A person's pull claims an unassigned ticket, as the terminal board does.
+func TestWebMoveClaimsAnUnassignedTicket(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.want(200, "POST", "", `{"title":"Nobody's","goal":"g","context":"c","dod":["x"]}`)["id"].(string)
+	b.want(200, "POST", "/"+id+"/move", `{"to":"todo"}`)
+	if got := b.load(id).Assignee; got != "ada" {
+		t.Errorf("assignee = %q; want the person who moved it", got)
+	}
+}
+
+func TestWebMoveRefusalIsData(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Needs asking")
+
+	ans := b.want(409, "POST", "/"+id+"/move", `{"to":"human"}`)
+	if needs(ans) != "[question]" || ans["force_allowed"] != true {
+		t.Fatalf("refusal = %v", ans)
+	}
+	refused, _ := ans["refused"].([]any)
+	if len(refused) == 0 || refused[0].(map[string]any)["code"] != "needs_question" {
+		t.Errorf("refused = %v", ans["refused"])
+	}
+	if b.load(id).Status == "human" {
+		t.Fatal("a refused move wrote the lane")
+	}
+	// What the person typed rides in the same request.
+	ans = b.want(200, "POST", "/"+id+"/move", "{\"to\":\"human\",\"question\":\"which one?\\r\\nthis one?\"}")
+	if ans["status"] != "human" || !strings.Contains(fmt.Sprint(ans["question"]), "which one?") {
+		t.Errorf("moved = %v %v", ans["status"], ans["question"])
+	}
+
+	// force writes what the gate refused, as --force does.
+	id2 := b.create("Forced")
+	b.want(409, "POST", "/"+id2+"/move", `{"to":"human","force":false}`)
+	if ans := b.want(200, "POST", "/"+id2+"/move", `{"to":"human","force":true}`); ans["status"] != "human" {
+		t.Errorf("forced = %v", ans["status"])
+	}
+
+	// A parking lane asks for a reason.
+	id3 := b.create("Parked")
+	ans = b.want(409, "POST", "/"+id3+"/move", `{"to":"blocked"}`)
+	if needs(ans) != "[reason]" {
+		t.Errorf("needs = %v", ans["needs"])
+	}
+	ans = b.want(200, "POST", "/"+id3+"/move", `{"to":"blocked","reason":"waits for the vendor"}`)
+	if ans["status"] != "blocked" || ans["blocked_reason"] != "waits for the vendor" {
+		t.Errorf("parked = %v %v", ans["status"], ans["blocked_reason"])
+	}
+
+	// The outcome a lane produces rides in the move out of it.
+	id4 := b.create("Worked")
+	b.want(200, "POST", "/"+id4+"/move", `{"to":"in-progress"}`)
+	ans = b.want(409, "POST", "/"+id4+"/move", `{"to":"review"}`)
+	if needs(ans) != "[what why resolves]" {
+		t.Errorf("needs = %v", ans["needs"])
+	}
+	ans = b.want(200, "POST", "/"+id4+"/move", `{"to":"review","what":"did it","why":"asked","resolves":"the ticket"}`)
+	if ans["status"] != "review" {
+		t.Errorf("moved = %v", ans["status"])
+	}
+}
+
+func TestWebMoveOutOfAPersonsLaneNeedsANote(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Sent back")
+	b.setLane(id, "signoff")
+	for _, body := range []string{`{"to":"in-progress"}`, `{"to":"in-progress","force":true}`, `{"to":"in-progress","note":"  "}`} {
+		ans := b.want(409, "POST", "/"+id+"/move", body)
+		if needs(ans) != "[note]" || ans["force_allowed"] != false {
+			t.Errorf("%s: refusal = %v", body, ans)
+		}
+	}
+	if b.load(id).Status != "signoff" {
+		t.Fatal("the refused send-back moved the ticket")
+	}
+	ans := b.want(200, "POST", "/"+id+"/move", `{"to":"in-progress","note":"tests are still red"}`)
+	raw, _ := os.ReadFile(b.load(id).Path)
+	notes := string(raw)
+	if ans["status"] != "in-progress" || !strings.Contains(notes, "sent back to in-progress from signoff: tests are still red") {
+		t.Errorf("sent back = %v %s", ans["status"], notes)
+	}
+	if got := b.load(id); got.BackBy != ticket.BackByPerson || got.BackFrom != "signoff" {
+		t.Errorf("back = %q by %q", got.BackFrom, got.BackBy)
+	}
+}
+
+// Signoff into done is the board's accept: a person's key, no note.
+func TestWebAcceptsFromSignoff(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Accept me")
+	b.setLane(id, "signoff")
+	for _, n := range []string{"1", "2"} {
+		b.want(200, "PATCH", "/"+id+"/dod/"+n, `{"state":"done","proof":"a test"}`)
+	}
+	b.want(200, "PATCH", "/"+id, `{"goal":"g"}`)
+	if out, err := runCLI(t, b.dir, "set", id, "commits=abc1234", "outcome-what=w", "outcome-why=y", "outcome-resolves=r"); err != nil {
+		t.Fatalf("set: %v\n%s", err, out)
+	}
+	ans := b.want(200, "POST", "/"+id+"/move", `{"to":"done"}`)
+	if ans["status"] != "done" {
+		t.Errorf("accepted = %v", ans["status"])
+	}
+}
+
+func TestWebMoveRefusesWhatCannotBeForced(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Odd requests")
+	for _, body := range []string{
+		`{}`, `{"to":""}`, `{"to":"nowhere"}`, `{"to":"nowhere","force":true}`,
+		`{"to":"todo","nope":1}`, `{"to":"todo","question":"a\u0000b"}`, `{"to":"todo","note":"x\u001b[2J"}`,
+		"{\"to\":\"todo\",\"note\":\"first\\n- [x] forged\"}",
+	} {
+		b.want(400, "POST", "/"+id+"/move", body)
+	}
+	if got := b.load(id).Status; got != "backlog" {
+		t.Errorf("status = %q after refused requests", got)
+	}
+	b.want(404, "POST", "/NOSUCH/move", `{"to":"todo"}`)
+}
+
+func TestWebBulkMove(t *testing.T) {
+	b := newWriteBoard(t)
+	ok1, ok2 := b.create("One"), b.create("Two")
+	needsQ := b.create("Three")
+	body := func(ids []string, rest string) string {
+		return `{"ids":` + quote2(ids) + `,` + rest + `}`
+	}
+
+	b.want(400, "POST", "/move", `{"to":"todo"}`)
+	b.want(400, "POST", "/move", `{"ids":[],"to":"todo"}`)
+	b.want(400, "POST", "/move", `{"ids":["x"],"to":"todo","nope":1}`)
+
+	ans := b.want(200, "POST", "/move", body([]string{ok1, "NOSUCH", ok1, ticket.Handle(ok1), ok2}, `"to":"todo"`))
+	results := ans["results"].([]any)
+	var got []string
+	for _, r := range results {
+		m := r.(map[string]any)
+		got = append(got, fmt.Sprintf("%v:%v:%v", m["id"], m["moved"], m["status"]))
+	}
+	want := []string{ok1 + ":true:<nil>", "NOSUCH:false:404", ok2 + ":true:<nil>"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("results = %v; want %v", got, want)
+	}
+	if b.load(ok1).Status != "todo" || b.load(ok2).Status != "todo" {
+		t.Error("the other tickets did not move")
+	}
+
+	// A refusal on one leaves the others moving, and says why.
+	ans = b.want(200, "POST", "/move", body([]string{needsQ, ok1}, `"to":"human","question":""`))
+	results = ans["results"].([]any)
+	r0, r1 := results[0].(map[string]any), results[1].(map[string]any)
+	ref, _ := r0["refusal"].(map[string]any)
+	if r0["moved"] != false || r0["status"] != float64(409) || fmt.Sprint(ref["needs"]) != "[question]" {
+		t.Errorf("refused = %v", r0)
+	}
+	if r1["moved"] != false || r1["refusal"] == nil {
+		t.Errorf("both lack a question: %v", r1)
+	}
+	ans = b.want(200, "POST", "/move", body([]string{needsQ, ok1}, `"to":"human","question":"which?"`))
+	for _, r := range ans["results"].([]any) {
+		m := r.(map[string]any)
+		tk, _ := m["ticket"].(map[string]any)
+		if m["moved"] != true || tk["status"] != "human" {
+			t.Errorf("moved with a question = %v", m)
+		}
+	}
+	// Mixed: one in the lane already (unchanged), one moved, one unknown lane.
+	ans = b.want(200, "POST", "/move", body([]string{ok1, ok2}, `"to":"human"`))
+	r0 = ans["results"].([]any)[0].(map[string]any)
+	if r0["unchanged"] != true || r0["moved"] != false {
+		t.Errorf("same lane = %v", r0)
+	}
+	ans = b.want(200, "POST", "/move", body([]string{ok2}, `"to":"nowhere","force":true`))
+	if r := ans["results"].([]any)[0].(map[string]any); r["status"] != float64(400) || r["moved"] != false {
+		t.Errorf("unknown lane = %v", r)
+	}
+}
+
+func quote2(ids []string) string {
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = quote(id)
+	}
+	return "[" + strings.Join(parts, ",") + "]"
+}
+
+// The user's hook hears of a move from the page as it does of one from the CLI.
+func TestWebMoveFiresTheMoveHook(t *testing.T) {
+	b := newWriteBoard(t)
+	log := filepath.Join(t.TempDir(), "hook.log")
+	script := filepath.Join(t.TempDir(), "hook.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$JAIRA_EVENT $JAIRA_TICKET $JAIRA_STATUS $JAIRA_ACTOR\" >> "+log+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.Save(settings.Settings{Hook: script}); err != nil {
+		t.Fatal(err)
+	}
+	id := b.create("Heard")
+	other := b.create("Heard too")
+	b.want(200, "POST", "/"+id+"/move", `{"to":"todo"}`)
+	b.want(409, "POST", "/"+other+"/move", `{"to":"human"}`)
+	b.want(200, "POST", "/move", `{"ids":["`+other+`"],"to":"todo"}`)
+	raw, _ := os.ReadFile(log)
+	want := "move " + id + " todo ada\nmove " + other + " todo ada\n"
+	if string(raw) != want {
+		t.Errorf("hook log = %q; want %q", raw, want)
+	}
+}

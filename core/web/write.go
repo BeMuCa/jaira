@@ -7,6 +7,9 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
+
+	"github.com/BeMuCa/jaira/core/gate"
 )
 
 // TicketInput is a new ticket: the fields 'jaira create' takes that a form
@@ -65,6 +68,68 @@ type Reject struct {
 	DuplicateOf string `json:"duplicate_of"`
 }
 
+// MoveInput is a lane change: 'jaira move' with the flags a person's move
+// brings. Question is for a lane a question waits in, Reason for a parking
+// lane, Note for the reason a person gives when work leaves their lane for an
+// earlier one, and What, Why and Resolves are the outcome a lane that produces
+// it asks for. Force overrides what the gates refused, as --force does.
+type MoveInput struct {
+	To       string `json:"to"`
+	Force    bool   `json:"force"`
+	Question string `json:"question"`
+	Reason   string `json:"reason"`
+	Note     string `json:"note"`
+	What     string `json:"what"`
+	Why      string `json:"why"`
+	Resolves string `json:"resolves"`
+}
+
+// MoveRefusal is a move the board refused, as data a page can show: why, whether
+// force would write it anyway, and which of the request's fields would have
+// satisfied the gates (question, reason, note, what, why, resolves). It is an
+// ErrConflict. ForceAllowed is false for what no override reaches: a send-back
+// without its note.
+type MoveRefusal struct {
+	Refused      []gate.Violation `json:"refused"`
+	ForceAllowed bool             `json:"force_allowed"`
+	Needs        []string         `json:"needs"`
+}
+
+func (e *MoveRefusal) Error() string {
+	parts := make([]string, len(e.Refused))
+	for i, v := range e.Refused {
+		parts[i] = v.Message
+	}
+	return "the move is refused: " + strings.Join(parts, "; ")
+}
+
+func (e *MoveRefusal) Is(target error) bool { return target == ErrConflict }
+
+// MoveResult is what became of one ticket of a bulk move: Moved, Unchanged (it
+// was in the lane already), or the refusal or error that left it where it was.
+type MoveResult struct {
+	ID        string       `json:"id"`
+	Moved     bool         `json:"moved"`
+	Unchanged bool         `json:"unchanged,omitempty"`
+	Refusal   *MoveRefusal `json:"refusal,omitempty"`
+	Error     string       `json:"error,omitempty"`
+	// Status is what the single move would have answered: 404 for a ticket
+	// that is not there, 409 for a refusal or a stale one.
+	Status int            `json:"status,omitempty"`
+	Ticket map[string]any `json:"ticket,omitempty"`
+}
+
+// Fail records why the move did not land: a refusal with its data, anything
+// else as its message, with the status the single move would answer.
+func (r *MoveResult) Fail(err error) {
+	r.Moved, r.Unchanged = false, false
+	r.Error, r.Status = err.Error(), statusOf(err)
+	var mr *MoveRefusal
+	if errors.As(err, &mr) {
+		r.Refusal = mr
+	}
+}
+
 // Writer is every ticket write the CLI can make, as one repository's source
 // takes it. Each one returns the refusal wrapped in ErrInvalid, ErrNotFound or
 // ErrConflict, so the handler answers 400, 404 or 409, and anything else 500.
@@ -86,6 +151,12 @@ type Writer interface {
 	Archive(id string) error
 	Restore(id string) error
 	Logbook(id string) error
+	// Move is 'jaira move' as a person makes it: the gates judge it, a refusal
+	// is a *MoveRefusal, and a ticket already in the lane is left alone.
+	Move(id string, in MoveInput) error
+	// MoveMany moves each ticket on its own gates, one result per distinct id
+	// in the order given; one refusal never stops the others.
+	MoveMany(ids []string, in MoveInput) []MoveResult
 	// Delete removes the file for good; confirm must be the ticket's handle.
 	Delete(id, confirm string) error
 }
@@ -189,6 +260,14 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 		}
 		return id, hd.Writer.SetMilestones(id, b.Add, b.Remove)
 	}))
+	mux.HandleFunc("POST "+t+"/{id}/move", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
+		var in MoveInput
+		if err := need(w, r, &in, `{"to": "<lane>", "force": false, "question": ..., "reason": ..., "note": ..., "what": ..., "why": ..., "resolves": ...}`); err != nil {
+			return "", err
+		}
+		return id, hd.Writer.Move(id, in)
+	}))
+	mux.HandleFunc("POST "+t+"/move", h.moveMany)
 	mux.HandleFunc("POST "+t+"/{id}/claim", h.writes(func(hd *Handle, _ http.ResponseWriter, _ *http.Request, id string) (string, error) {
 		return id, hd.Writer.Claim(id)
 	}))
@@ -243,7 +322,7 @@ func (h *Hub) writes(do func(hd *Handle, w http.ResponseWriter, r *http.Request,
 			pushErr = hd.Server.pushNow()
 		}
 		if err != nil {
-			writeError(w, statusOf(err), err)
+			writeFailure(w, err)
 			return
 		}
 		ans := map[string]any{"deleted": true, "id": r.PathValue("id")}
@@ -258,4 +337,60 @@ func (h *Hub) writes(do func(hd *Handle, w http.ResponseWriter, r *http.Request,
 		}
 		writeJSON(w, http.StatusOK, ans)
 	}
+}
+
+// writeFailure answers a refused write: a refused move carries the data a page
+// shows, anything else is the plain error.
+func writeFailure(w http.ResponseWriter, err error) {
+	var mr *MoveRefusal
+	if errors.As(err, &mr) {
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"error": err.Error(), "refused": mr.Refused, "force_allowed": mr.ForceAllowed, "needs": mr.Needs,
+		})
+		return
+	}
+	writeError(w, statusOf(err), err)
+}
+
+// moveMany is POST tickets/move: the same move for several tickets, each on its
+// own gates. The answer is 200 with one result per ticket; what the batch
+// wrote is pushed once, after all of it.
+func (h *Hub) moveMany(w http.ResponseWriter, r *http.Request) {
+	_, hd := h.repo(w, r.PathValue("repo"))
+	if hd == nil {
+		return
+	}
+	if hd.Writer == nil {
+		writeError(w, http.StatusNotFound, fmt.Errorf("this repository takes no ticket writes: %w", ErrNotFound))
+		return
+	}
+	var in struct {
+		IDs []string `json:"ids"`
+		MoveInput
+	}
+	err := need(w, r, &in, `{"ids": ["<ticket>"], "to": "<lane>", "force": false, ...}`)
+	if err == nil && len(in.IDs) == 0 {
+		err = fmt.Errorf("ids names no ticket: %w", ErrInvalid)
+	}
+	if err != nil {
+		writeError(w, statusOf(err), err)
+		return
+	}
+	results := hd.Writer.MoveMany(in.IDs, in.MoveInput)
+	var pushErr error
+	if hd.Server != nil {
+		pushErr = hd.Server.pushNow()
+	}
+	for i := range results {
+		if results[i].Moved {
+			if t, err := hd.Board.Detail(results[i].ID); err == nil {
+				results[i].Ticket = t
+			}
+		}
+	}
+	ans := map[string]any{"results": results}
+	if pushErr != nil {
+		ans["push_error"] = pushErr.Error()
+	}
+	writeJSON(w, http.StatusOK, ans)
 }

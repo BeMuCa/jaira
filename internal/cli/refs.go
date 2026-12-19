@@ -57,13 +57,19 @@ func attachRefs(s *ticket.Store) {
 // does not wait for the other side to fetch. It is best effort by design: see
 // core/hook.
 func fireHook(name string, s *ticket.Store, t *ticket.Ticket) {
+	fireHookAs(name, s.Root, s.Actor, t)
+}
+
+// fireHookAs is fireHook for a caller that holds the actor and root itself:
+// the page reads them under its lock and runs the script after releasing it.
+func fireHookAs(name, root, actor string, t *ticket.Ticket) {
 	script := settings.Load().Hook
 	if script == "" || t == nil {
 		return
 	}
 	hook.Run(script, hook.Event{
 		Name: name, ID: t.ID, Title: t.Title, Status: t.Status,
-		Assignee: t.Assignee, Actor: s.Actor, Root: s.Root,
+		Assignee: t.Assignee, Actor: actor, Root: root,
 	})
 }
 

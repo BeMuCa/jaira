@@ -98,15 +98,15 @@ failed to open is retried on each.
 | `GET /api/repos/{repo}/board?board=` | built | `{board, boards, lanes[{id,name,kind}], tickets{<lane>: [...]}, tags{name: ansi256}, milestones[{id,name,colour,status,members}], sessions, unsent[ids], warnings}`. `kind` is `work`, `human`, `terminal` or `parking`. Tickets per lane are the `jaira list --json` objects, sorted `updated_at` newest first. Unknown board: 404. |
 | `GET /api/repos/{repo}/tickets/{id}` | built | The ticket as `jaira show --json` prints it, found wherever it lies (board, ref, logbook, archive). Unknown id: 404. |
 
-### Writes (`move` and `GET tags` planned; the rest built in V5CF3Y)
+### Writes (`GET tags` planned; `move` built in 94ZZ46, the rest in V5CF3Y)
 
 All under `/api/repos/{repo}/`. Each maps to the CLI command named and calls the
 same core function (`core/edit`). Every write answers with the ticket as `jaira show --json` prints it, plus `push_error` when the remote could not be reached; a malformed body or a refusal of usage is 400, a ticket or milestone that is not there 404, a rule of the board, a stale file or a ticket on its ref only 409. Bodies are JSON, at most 1 MiB, unknown keys refused.
 
 | Method, path | CLI equivalent |
 |---|---|
-| `POST tickets/{id}/move` `{to, what?, why?, resolves?, question?, force?}` | `jaira move` |
-| `POST move` `{ids[], to, ...}` | bulk move (D10): per id `{moved}` or `{refused, reason}` |
+| `POST tickets/{id}/move` `{to, force?, question?, reason?, note?, what?, why?, resolves?}` | `jaira move` as a person makes it; **built** (94ZZ46). Same gates and `move.Move` as the terminal board: a person's move (claims an unassigned ticket, a send-back is the person's), and a forward move out of a human-exit lane into the terminal lane is the board's accept. `question`, `reason` and the outcome are staged before the gate and kept by a refused move, as the CLI does. A refusal is 409 `{error, refused[{code, field, message}], force_allowed, needs[]}`; `needs` names the fields (`question`, `reason`, `note`, `what`, `why`, `resolves`) that would satisfy it. A send-back out of a person's lane without `note` is refused with `needs: [note]` and `force_allowed: false`; an unknown lane is 400 and cannot be forced; a move to the lane the ticket is in writes nothing. The move hook and plugins fire as for the CLI |
+| `POST tickets/move` `{ids[], to, ...as above}` | bulk move (D10); **built** (94ZZ46). 200 `{results[{id, moved, unchanged?, refusal?, error?, status?, ticket?}]}` in request order, duplicates moved once, each ticket on its own gates and its own board's lanes; empty `ids` is 400; one push after the batch |
 | `POST tickets` `{title, goal, context, dod[], assignee, tags[], board?, lane?}` | `jaira create`; **built** (V5CF3Y), answers the ticket |
 | `PATCH tickets/{id}` `{title?, goal?, context?, assignee?, tier?, question?, mode?, waiting_on?, body?, version?}` | `jaira set`; **built** (V5CF3Y). `waiting_on` is the `blocked-reason` field. `version` is the opaque token every ticket answer (`GET tickets/{id}`, each write) carries as `version`, derived from the file's bytes, so it changes with every write, within one second too; given and no longer current: 409, checked under the write's lock (`updated_at` has a resolution of one second and is not a guard). `status`, `id`, `approved` and any other key: 400 |
 | `POST tickets/{id}/notes` `{text}` | `jaira note`; **built** (V5CF3Y) |

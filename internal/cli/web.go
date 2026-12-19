@@ -160,6 +160,9 @@ Stop it with Ctrl-C.`,
 				}
 			}
 
+			// A move from the page tells the plugins, which may take seconds each:
+			// queued, so a plugin never holds the page's write lock.
+			defer queueEvents()()
 			stop := make(chan struct{})
 			go hub.Loop(stop)
 			hs := &http.Server{Handler: hub.Handler(), ReadHeaderTimeout: 10 * time.Second, ErrorLog: logger}

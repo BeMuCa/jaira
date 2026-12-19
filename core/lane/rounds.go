@@ -22,6 +22,15 @@ func (s *Set) SendsBack(from, to string) bool {
 	return true
 }
 
+// PersonSendBack reports a move from a lane a person decides in — one only a
+// person may move work on from, or one a question waits in — to an earlier
+// lane: the give-back that has to say why. One definition for the terminal
+// board and the web page.
+func (s *Set) PersonSendBack(from, to string) bool {
+	l, ok := s.Get(from)
+	return ok && (l.RequiresHumanExit || l.RequiresQuestion) && s.SendsBack(from, to)
+}
+
 // RoundsLeft is how many more times l may send t back before a person
 // decides, and whether l declares a limit at all. It reads back-count, the
 // returns in a row the move recorded: only a run of this lane's own

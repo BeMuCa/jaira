@@ -1,0 +1,213 @@
+package cli
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/edit"
+	"github.com/BeMuCa/jaira/core/gate"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/move"
+	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
+)
+
+// The lane change of the page. It is the terminal board's move, not the
+// command's: a person drags the card, so it is a person's move (ByPerson,
+// claim on pull, a note when work leaves a person's lane for an earlier one),
+// and a forward move out of a lane only a person may leave into the terminal
+// lane is the board's accept (Interactive). The gates, the write and the
+// lane's settle are core/move's, as for both of them.
+
+// needsOf names the request fields that would satisfy the violations: what a
+// page has to ask the person for before it tries again.
+func needsOf(vs gate.Violations) []string {
+	asks := map[string]string{
+		ticket.FieldQuestion: "question", ticket.FieldBlockedReason: "reason",
+		ticket.FieldOutcomeWhat: "what", ticket.FieldOutcomeWhy: "why", ticket.FieldOutcomeResolves: "resolves",
+	}
+	needs := []string{}
+	for _, v := range vs {
+		if n, ok := asks[v.Field]; ok && !slices.Contains(needs, n) {
+			needs = append(needs, n)
+		}
+	}
+	return needs
+}
+
+// moveGateEnv is the gates' environment for t's board, with nothing of the
+// process shared: the page's people, the page's store.
+func (w *webSource) moveGateEnv(t *ticket.Ticket) (gate.Env, error) {
+	env, _, _, err := edit.GateEnv(w.s, t.Board, coreidentity.People(w.root), prWaiter(w.s))
+	return env, err
+}
+
+// moveOne is 'jaira move' for one ticket, with w.mu held. A ticket that landed
+// is appended to landed, for the caller to run the hook for once the lock is
+// gone.
+func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticket) (res web.MoveResult, err error) {
+	res.ID = id
+	to := strings.TrimSpace(in.To)
+	if to == "" {
+		return res, invalid("to names the lane to move to")
+	}
+	texts := []struct {
+		what string
+		in   string
+		out  string
+		note bool
+	}{
+		{what: "the question", in: in.Question}, {what: "the reason", in: in.Reason},
+		{what: "the note", in: in.Note, note: true}, {what: "the outcome (what)", in: in.What},
+		{what: "the outcome (why)", in: in.Why}, {what: "the outcome (resolves)", in: in.Resolves},
+	}
+	for i := range texts {
+		clean := edit.CleanText
+		if texts[i].note {
+			clean = edit.CleanNote
+		}
+		c, err := clean(texts[i].what, texts[i].in)
+		if err != nil {
+			return res, webErr(err)
+		}
+		texts[i].out = strings.TrimSpace(c)
+	}
+	question, reason, noteText := texts[0].out, texts[1].out, texts[2].out
+	what, why, resolves := texts[3].out, texts[4].out, texts[5].out
+
+	t, err := w.s.Load(id)
+	if err != nil {
+		return res, webErr(err)
+	}
+	res.ID = t.ID
+	env, err := w.moveGateEnv(t)
+	if err != nil {
+		return res, webErr(err)
+	}
+	target, ok := env.Lanes.Get(to)
+	if !ok {
+		return res, invalid("no lane %q on this board; the lanes are %s", to, strings.Join(env.Lanes.IDs(), ", "))
+	}
+	if t.Status == target.ID {
+		res.Unchanged = true
+		return res, nil
+	}
+
+	// Work a person sends back out of their own lane leaves with the reason, as
+	// in the terminal board; no override reaches it, since the gate does not
+	// know about it.
+	note := noteText
+	if env.Lanes.PersonSendBack(t.Status, target.ID) {
+		if noteText == "" {
+			return res, &web.MoveRefusal{
+				Refused: []gate.Violation{{Code: "needs_note", Field: "note",
+					Message: fmt.Sprintf("work sent back from %s to %s needs a note saying what is still open", t.Status, target.ID)}},
+				Needs: []string{"note"},
+			}
+		}
+		note = fmt.Sprintf("sent back to %s from %s: %s", target.ID, t.Status, noteText)
+	}
+
+	// The outcome is the output of the lane that produces it, as in the command.
+	if err := guardOutcome(t, env.Lanes, map[string]string{
+		ticket.FieldOutcomeWhat: what, ticket.FieldOutcomeWhy: why, ticket.FieldOutcomeResolves: resolves,
+	}); err != nil {
+		return res, fmt.Errorf("%w: %w", err, web.ErrConflict)
+	}
+
+	// What the person typed is written before the gate runs and a refused move
+	// keeps it, as the command's staging does: one request, one move.
+	var stage func(*ticket.Ticket) error
+	if staged := [][2]string{
+		{ticket.FieldQuestion, question}, {ticket.FieldBlockedReason, reason},
+		{ticket.FieldOutcomeWhat, what}, {ticket.FieldOutcomeWhy, why}, {ticket.FieldOutcomeResolves, resolves},
+	}; slices.ContainsFunc(staged, func(f [2]string) bool { return f[1] != "" }) {
+		stage = func(t *ticket.Ticket) error {
+			for _, f := range staged {
+				if f[1] == "" {
+					continue
+				}
+				if err := t.Doc().SetScalar(f[0], f[1]); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}
+
+	req := move.Request{
+		To: target.ID, Actor: w.s.Actor, ActorAliases: coreidentity.Aliases(w.root),
+		Force: in.Force, Question: question, Reason: reason, Note: note,
+		Stage:  stage,
+		Reload: func() (gate.Env, error) { return w.moveGateEnv(t) },
+		Folder: coreidentity.LogbookFolder(w.s.Actor, time.Now()),
+		Prepare: func(tk *ticket.Ticket) error {
+			_, err := w.s.StampCommits(tk, env.DeriveCommits)
+			return err
+		},
+	}
+	if from, ok := env.Lanes.Get(t.Status); ok && from.RequiresHumanExit && target.Terminal &&
+		env.Lanes.Index(target.ID) > env.Lanes.Index(t.Status) {
+		req.Interactive = true // the board's accept: a person pressing the key
+	} else {
+		req.ByPerson, req.ClaimOnPull = true, true
+	}
+
+	r, err := move.Move(w.s, env, t.ID, req)
+	if err != nil {
+		return res, webErr(err)
+	}
+	if len(r.Refused) > 0 {
+		return res, &web.MoveRefusal{Refused: r.Refused, ForceAllowed: true, Needs: needsOf(r.Refused)}
+	}
+	res.Moved = true
+	*landed = append(*landed, r.Ticket)
+	return res, nil
+}
+
+// fireMoved runs the user's hook for each ticket that landed. It runs after
+// the lock is released: a script may take its five seconds.
+func fireMoved(root, actor string, landed []*ticket.Ticket) {
+	for _, t := range landed {
+		fireHookAs("move", root, actor, t)
+	}
+}
+
+func (w *webSource) Move(id string, in web.MoveInput) error {
+	var landed []*ticket.Ticket
+	unlock := w.begin()
+	_, err := w.moveOne(id, in, &landed)
+	actor := w.s.Actor
+	unlock()
+	fireMoved(w.root, actor, landed)
+	return err
+}
+
+func (w *webSource) MoveMany(ids []string, in web.MoveInput) []web.MoveResult {
+	var landed []*ticket.Ticket
+	unlock := w.begin()
+	seen := map[string]bool{}
+	results := make([]web.MoveResult, 0, len(ids))
+	for _, id := range ids {
+		// A handle and the full id name one ticket: it moves once.
+		key := id
+		if t, err := w.s.Load(id); err == nil {
+			key = t.ID
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		res, err := w.moveOne(id, in, &landed)
+		if err != nil {
+			res.Fail(err)
+		}
+		results = append(results, res)
+	}
+	actor := w.s.Actor
+	unlock()
+	fireMoved(w.root, actor, landed)
+	return results
+}
