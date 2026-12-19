@@ -47,8 +47,8 @@ export interface Deps {
 }
 
 export const CLOSED = 2; // EventSource.CLOSED
-export const BACKOFF_MIN = 1000;
-export const BACKOFF_MAX = 30000;
+const BACKOFF_MIN = 1000;
+const BACKOFF_MAX = 30000;
 
 export const backoff = (attempt: number) => Math.min(BACKOFF_MAX, BACKOFF_MIN * 2 ** attempt);
 

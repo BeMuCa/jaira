@@ -1,7 +1,7 @@
 ---
 id: 01MA7AAWTXH4X07XHQEB4ZWKCM
 title: "Web UI shell: Kanzo-style layout, dark and light themes, sidebar, live store"
-status: in-progress
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,19 +22,20 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:17Z
-updated-at: 2026-12-19T16:40:12Z
+updated-at: 2026-12-19T16:44:16Z
 updated-by: Kinan
 claimed-by: DZQ75T-85991
 claimed-at: 2026-12-19T16:23:17Z
 blocker-rule: "a wrong result (route, theme or store state lost or wrong after reload or an event), data loss, a crash, a security hole, or the epic portal no longer working; a pixel difference from the Kanzo screenshots is never one"
 outcome-what: "The web UI has its shell: sidebar (repos with open counts and error dot, boards, views, theme toggle, rail, drawer under 700px), header, resizable right panel slot, dark and light tokens applied before first paint, hash routing (#/repo/view?board=&ticket=), and an SSE-fed live store (coalesced loads, stale answers dropped, backoff reconnect, pause/resume). Epics mounts the old portal unchanged; Board shows a lane list with counts; dist rebuilt."
 outcome-why: "Board, panel and filter tickets of the web-board epic need a shell and a store to fill in, so they only add views."
-outcome-resolves: "DoD 1-9 with proofs (node tests: theme, ansi, route, live 19 cases; go test -race green); DoD 10 (seen by a person) left open. Checked: concurrency (one load in flight plus one queued, stale answers dropped), error paths (repos failing or junk, board 400/404/500, stream death), unusual input (unicode and reserved chars in the hash, malformed percent escape, storage that throws), permissions (loopback API only, no new endpoints, no innerHTML)."
-review-summary: "Shape is right: pure libs (live, route, theme) with node tests, thin runes wrappers in app/model, widgets as slots, portal untouched. Four findings sent back: F1 ansi.ts has no caller (belongs to 2T196J); F2 Install app can never show, no web manifest is served; F3 theme.ts carries the localStorage try/catch wrapper twice (readMode/writeMode vs readSetting/writeSetting); F4 store.svelte.ts duplicates live.ts's initial state."
-round: 2
-back-from: critique
+outcome-resolves: "DoD 1-9 with proofs (node tests: theme, route, live 19 cases; go test -race green); DoD 10 (seen by a person) left open. Checked: concurrency (one load in flight plus one queued, stale answers dropped), error paths (repos failing or junk, board 400/404/500, stream death), unusual input (unicode and reserved chars in the hash, malformed percent escape, storage that throws), permissions (loopback API only, no new endpoints, no innerHTML)."
+review-summary: "none"
+round: 3
+back-from: optimize
 back-by: lane
 back-count: 1
+review-gaps: "send-back: unused chevron icon, unread theme.theme state field, unused exports (HttpError re-export, BACKOFF_MIN/MAX, PANEL_MIN/NARROW); kept inline pre-paint theme script (deliberate duplicate of theme.ts), uncalled pause/resume (DoD 4)"
 ---
 
 # Web UI shell: Kanzo-style layout, dark and light themes, sidebar, live store
@@ -108,3 +109,6 @@ back-count: 1
 - **2026-12-19 16:37 · Kinan** — critique F3 (simpler shape): shared/lib/theme.ts has readMode/writeMode and readSetting/writeSetting, the same try/catch localStorage wrapper twice. Keep only readSetting/writeSetting; readMode becomes parseMode(readSetting(THEME_KEY)), writeMode becomes writeSetting(THEME_KEY, mode). Tests in theme.test.ts follow.
 - **2026-12-19 16:37 · Kinan** — critique F4 (duplication): app/model/store.svelte.ts repeats createLive's initial LiveState literal from shared/lib/live.ts. Export one initialState() (or const) from live.ts and use it in both places, so a new LiveState field cannot be forgotten in one of them. Left alone on purpose: RepoInfo living in shared/lib/live.ts (shared may not import entities), Epics default view (pre-process note 3), ?repo= handling (note 5).
 - **2026-12-19 16:40 · Kinan** — in-progress round 2: F1 removed ansi.ts/test/export (2T196J adds with caller). F2 chose to drop the install state, prop, row and the unused download icon (not hide): no manifest is served, so it could never show; ticket 0HX4Q1 (PWA) adds manifest and button together. F3 readMode/writeMode gone, theme.svelte.ts uses parseMode(readSetting(THEME_KEY)) / writeSetting. F4 live.ts exports initialState(), used by createLive and store.svelte.ts. npm test 54 pass, build ok, go vet and go test -race green.
+- **2026-12-19 16:40 · Kinan** — critique round 2: F1-F4 resolved in cf0ffd63 (ansi.ts/test/export gone; install state, props, row and download icon gone, follow-up 0HX4Q1 in backlog; readMode/writeMode replaced by parseMode(readSetting)/writeSetting; live.ts initialState() used by createLive and store.svelte.ts). No new findings; earlier let-stands (RepoInfo in shared/lib/live.ts, Epics default view, ?repo= handling) stay closed. Outcome-resolves still names ansi tests - stale prose, not a design point.
+- **2026-12-19 16:41 · Kinan** — optimize: dead code left by this change, no behaviour change, delete in-progress: (1) core/web/ui/src/shared/ui/Icon.svelte 'chevron' path - nothing renders name=chevron; (2) core/web/ui/src/app/model/theme.svelte.ts: the 'theme' field of the $state is written but read by nobody (only theme.mode is read in App.svelte) - keep resolve() result as a local in apply(), drop the Theme import if unused; (3) unused exports: HttpError re-export in core/web/ui/src/shared/api/index.ts (live.ts reads .status by duck typing, nobody imports the class), 'export' on BACKOFF_MIN/BACKOFF_MAX in shared/lib/live.ts and PANEL_MIN/NARROW in app/model/layout.svelte.ts (only used inside their file). Rebuild dist after. Considered and kept: inline theme script in index.html duplicates shared/lib/theme.ts on purpose (pre-paint); store pause()/resume() uncalled yet but DoD 4 demands them; RepoInfo re-export is used by Sidebar; live.ts calls request paths directly instead of entity fetchX helpers because Deps injects get().
+- **2026-12-19 16:44 · Kinan** — in-progress (optimize send-back): removed chevron icon, unread theme.theme state, un-exported HttpError (index), BACKOFF_MIN/MAX, PANEL_MIN, NARROW. dist rebuilt. Kept inline pre-paint script and pause/resume.

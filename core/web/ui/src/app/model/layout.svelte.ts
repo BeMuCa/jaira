@@ -2,8 +2,8 @@ import { readSetting, writeSetting } from '@/shared/lib/theme';
 
 const RAIL_KEY = 'jaira-rail';
 const PANEL_KEY = 'jaira-panel-w';
-export const PANEL_MIN = 320;
-export const NARROW = 700;
+const PANEL_MIN = 320;
+const NARROW = 700;
 
 // Clamp to 320px..60% of the window; a stored or dragged value outside that
 // (a smaller window than last time) is pulled back in.

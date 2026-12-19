@@ -1,5 +1,5 @@
 // An error answer keeps its status, so a caller can tell a 404 from a crash.
-export class HttpError extends Error {
+class HttpError extends Error {
   status: number;
   constructor(message: string, status: number) {
     super(message);
