@@ -1,7 +1,7 @@
 ---
 id: 01MA7DX3Y8982Z8Q9RF91N76JV
 title: Web hub learns repos and remotes that appear after jaira web started
-status: signoff
+status: done
 ready: true
 creator: Kinan
 goal: "A long-running jaira web serves a board started from a temp-dir or linked-worktree checkout by a second 'jaira web', and picks up a git remote added after it started, without a restart."
@@ -12,9 +12,13 @@ tags:
 blocked-by: []
 related: []
 follows: 01MA7A9ACFNYZQ75VJNHHQD6AT
-commits: []
+commits:
+  - 1c7920ff0eca806a9fb9f383a356c16db6f6ae25
+  - 8c4d4398b58a5879aabc07a3f3dcee33755b8c54
+  - c90065f8bf97ac599737de98244b1cb7c06a4e37
+  - e6b478008d66d1b18a986de2e304db166ee166c2
 created-at: 2026-12-19T15:14:40Z
-updated-at: 2026-12-19T18:53:41Z
+updated-at: 2026-12-19T20:04:25Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-767738
@@ -136,3 +140,4 @@ review-check: |-
 - **2026-12-19 18:47 · Kinan** — bughunt: done at 04af4c8b - 0 findings in 3 modules, follow-up hunt since c90065f8 (its 1 change finding confirmed fixed); concurrency, error paths, input, permissions checked; files: core/release/notes/1N76JV.md core/web/hub.go core/web/hub_test.go docs/superpowers/specs/2026-12-19-web-board-design.md internal/cli/web.go internal/cli/web_board.go internal/cli/web_hub_test.go internal/cli/web_source.go
 - **2026-12-19 18:49 · Kinan** — testing round 2 on 04af4c8b: go vet and go test -race ./... pass; real run (CGO_ENABLED=0 .ai/jaira, hub on 18779 from board A): second jaira web from B and C listed them; POST of A/.jaira, A/.jaira/tickets, B/sub/deep, symlink/sub answer 422 'inside the board at <root>', board roots and a symlink to one answer 200, /api/repos stays 3 entries; remote added to A with jaira.remote, epic POST failed before, answered 200 within 3s after and refs/jaira/epics/e1 landed on the bare remote. Hunt: 0 findings at 04af4c8b, earlier finding confirmed fixed.
 - **2026-12-19 18:53 · Kinan** — review: done at 04af4c8b
+- **2026-12-19 18:54 · Kinan** — report: hub adds a second jaira web's exact root (POST /api/repos, loopback+guard, 422 inside a board) and reopens a repo when its git config moves, so a new remote works without restart | signoff, pushed origin/feat/1n76jv 1c7920ff..e6b47800 (4), gates ok | review notes for the person: loopback trusts other local users, unbounded added list, any .git/config write reopens, worktree-only jaira.remote needs restart, Close race
