@@ -1,7 +1,7 @@
 ---
 id: 01MA7AAWTXH4X07XHQEB4ZWKCM
 title: "Web UI shell: Kanzo-style layout, dark and light themes, sidebar, live store"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -20,9 +20,16 @@ tags:
 blocked-by:
   - 01MA7A9ACFNYZQ75VJNHHQD6AT
 related: []
-commits: []
+commits:
+  - b4f9e80b1e843519698ae3e47877e4e0ed23c7f2
+  - cf0ffd63ec6646b77ccb4952504fdeb8ae639af6
+  - 75338ba30226da97c40d3ba0d15c3fda9384314f
+  - accffee8939c27adb4b41dbc52c47837300aa3df
+  - 89dddc74043bdb7e1e263ddfa695abda5ed765e6
+  - ab15a92ef8f99d2346537a00e06b1727111e8379
+  - d21d04f66e8739465f216a76558c56aa3f894725
 created-at: 2026-12-19T14:12:17Z
-updated-at: 2026-12-19T17:50:51Z
+updated-at: 2026-12-19T20:04:20Z
 updated-by: Kinan
 claimed-by: DZQ75T-1085219
 claimed-at: 2026-12-19T16:57:33Z
@@ -161,3 +168,4 @@ review-check: |-
 - **2026-12-19 17:13 · Kinan** — bughunt: done at 3cea4d65 - 0 findings (0 change, 0 pre-existing) in 9 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md core/release/notes/4ZWKCM.md core/web/hub.go core/web/hub_test.go core/web/ui/dist/index.html core/web/ui/dist/assets/index-CNzBkNdS.js core/web/ui/index.html core/web/ui/src/app/App.svelte core/web/ui/src/app/model/layout.svelte.ts core/web/ui/src/app/model/route.svelte.ts core/web/ui/src/app/model/shell.svelte.ts core/web/ui/src/app/model/store.svelte.ts core/web/ui/src/app/model/theme.svelte.ts core/web/ui/src/app/styles.css core/web/ui/src/entities/board/index.ts core/web/ui/src/entities/board/model/types.ts core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts core/web/ui/src/shared/lib/ansi.ts core/web/ui/src/shared/lib/ansi.test.ts core/web/ui/src/shared/lib/index.ts core/web/ui/src/shared/lib/keys.ts core/web/ui/src/shared/lib/keys.test.ts core/web/ui/src/shared/lib/live.ts core/web/ui/src/shared/lib/live.test.ts core/web/ui/src/shared/lib/route.ts core/web/ui/src/shared/lib/route.test.ts core/web/ui/src/shared/lib/theme.ts core/web/ui/src/shared/lib/theme.test.ts core/web/ui/src/shared/ui/Icon.svelte core/web/ui/src/widgets/header/index.ts core/web/ui/src/widgets/header/ui/Header.svelte core/web/ui/src/widgets/panel-slot/index.ts core/web/ui/src/widgets/panel-slot/ui/PanelSlot.svelte core/web/ui/src/widgets/sidebar/index.ts core/web/ui/src/widgets/sidebar/ui/Sidebar.svelte docs/superpowers/specs/2026-12-19-web-board-design.md
 - **2026-12-19 17:20 · Kinan** — review: done at 3cea4d65
 - **2026-12-19 17:20 · Kinan** — review: accept, but the move to signoff is refused: the uncommitted .jaira/lanes/in-progress.md change (lane prose only, the same edit sits uncommitted in the hqd6at worktree, not this ticket's code) counts as a change in a file the last hunt read. Not committed and not forced from the review lane: whoever owns that lane-file edit commits it (or drops it from this worktree), then jaira move 4ZWKCM --to signoff; no new hunt needed, it is prose
+- **2026-12-19 17:52 · Kinan** — report: web UI shell built (sidebar, header, panel, themes, hash routing, live store; /api/repos gains start and hidden) | signoff, context unknown | DoD 10 needs a person in the browser; review-check has 13 steps. Gates: gofmt, vet, go test -race all ok, check-ticket-commits ok, dist clean. Lane file .jaira/lanes/in-progress.md refresh was set aside (git checkout) because the signoff gate counted it as uncommitted work.
