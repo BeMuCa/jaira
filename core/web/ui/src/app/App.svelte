@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { ReviewPage } from '@/pages/review';
+  import { BoardPage } from '@/pages/board';
   import { Sidebar } from '@/widgets/sidebar';
   import { Header } from '@/widgets/header';
   import { PanelSlot } from '@/widgets/panel-slot';
+  import { SessionsStrip } from '@/widgets/sessions-strip';
   import { correction, epicsNotice, repoListState } from '@/shared/lib/live';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
@@ -24,7 +26,12 @@
   // corrected in place, without a history entry.
   $effect(() => {
     const fix = correction($state.snapshot(live), untrack(() => ({ repo: route.repo, board: route.board })));
-    if (fix) untrack(() => go(fix, true));
+    if (fix) {
+      untrack(() => {
+        if (route.board !== '' && fix.board === '') shell.notice = `The board "${route.board}" does not exist; showing the default board.`;
+        go(fix, true);
+      });
+    }
   });
 
   const repoInfo = $derived(live.repos.find((r) => r.key === live.repo));
@@ -32,19 +39,25 @@
   const lanes = $derived(live.data?.lanes ?? []);
   const ticket = $derived.by(() => {
     if (!route.ticket || !live.data) return null;
+    const same = (x: { id: string; handle: string }) => x.id === route.ticket || x.handle === route.ticket;
     for (const l of lanes) {
-      const t = live.data.tickets[l.id]?.find((x) => x.id === route.ticket || x.handle === route.ticket);
+      const t = live.data.tickets[l.id]?.find(same);
       if (t) return t;
     }
-    return null;
+    return live.data.logbook?.find(same) ?? null;
   });
   const error = $derived(
     live.reposError || (live.reposLoaded && !live.connected ? 'Live updates offline, retrying' : live.boardError),
   );
   const rail = $derived(layout.rail && !layout.narrow);
 
+  // The notice belongs to the address that raised it: any step away ends it.
+  const to = (next: Parameters<typeof go>[0]) => {
+    shell.notice = '';
+    go(next);
+  };
   const pick = (v: View) => {
-    go({ view: v, ticket: '' });
+    to({ view: v, ticket: '' });
     layout.drawer = false;
   };
 </script>
@@ -61,8 +74,8 @@
     drawer={layout.drawer}
     mode={theme.mode}
     oninstall={install.prompt ? installApp : null}
-    onrepo={(key) => go({ repo: key, board: '', ticket: '' })}
-    onboard={(b) => go({ board: b, ticket: '', view: 'board' })}
+    onrepo={(key) => to({ repo: key, board: '', ticket: '' })}
+    onboard={(b) => to({ board: b, ticket: '', view: 'board' })}
     onview={pick}
     onmode={setMode}
     onrail={toggleRail}
@@ -76,8 +89,11 @@
       bind:filter={shell.filter}
       bind:needsMe={shell.needsMe}
       {error}
+      warnings={live.data?.warnings ?? []}
+      toFile={live.data?.to_file ?? 0}
       onmenu={() => (layout.drawer = true)}
     />
+    {#if route.view === 'board'}<SessionsStrip sessions={live.data?.sessions ?? []} />{/if}
     <main class="view">
       {#if route.view === 'epics'}
         <div class="portal">
@@ -87,7 +103,7 @@
           <ReviewPage />
         </div>
       {:else if route.view === 'board'}
-        <div class="state">
+        <div class="state" class:full={!!live.data && !repoInfo?.error}>
           {#if listState === 'loading'}
             <p class="muted">Loading…</p>
           {:else if listState === 'error'}
@@ -100,11 +116,14 @@
             <p>This repository cannot be opened.</p>
             <p class="muted">{repoInfo.error}</p>
           {:else if live.data}
-            <ul class="lanes">
-              {#each lanes as l (l.id)}
-                <li><span>{l.name}</span><span class="n">{live.data.tickets[l.id]?.length ?? 0}</span></li>
-              {/each}
-            </ul>
+            <BoardPage
+              data={live.data}
+              stale={error}
+              notice={shell.notice}
+              ticket={route.ticket}
+              onopen={(id) => go({ ticket: id })}
+              onboard={(b) => to({ board: b, ticket: '', view: 'board' })}
+            />
           {:else}
             <p class="muted">Loading…</p>
           {/if}
@@ -133,10 +152,8 @@
   .view { flex: 1; min-height: 0; overflow: auto; }
   .portal { padding: 0.25rem 1.25rem 1.25rem; }
   .state { padding: 1.25rem; }
+  .state.full { padding: 0; height: 100%; }
   .muted { color: var(--muted); }
-  .lanes { list-style: none; margin: 0; padding: 0; max-width: 28rem; }
-  .lanes li { display: flex; justify-content: space-between; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); }
-  .n { color: var(--muted); font-variant-numeric: tabular-nums; }
   code { font-family: var(--mono); }
 
   @media (max-width: 699px) {
