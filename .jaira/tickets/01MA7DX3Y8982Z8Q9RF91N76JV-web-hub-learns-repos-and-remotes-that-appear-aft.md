@@ -14,7 +14,7 @@ related: []
 follows: 01MA7A9ACFNYZQ75VJNHHQD6AT
 commits: []
 created-at: 2026-12-19T15:14:40Z
-updated-at: 2026-12-19T18:24:36Z
+updated-at: 2026-12-19T18:29:12Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-3286151
@@ -22,6 +22,11 @@ claimed-at: 2026-12-19T18:15:14Z
 outcome-what: "POST /api/repos on the web hub (core/web/hub.go handleAddRepo): serves a root the project list cannot carry, in memory, behind the write guard plus a loopback-peer check, 64 KiB cap, 400/413/422 edges; Reconcile has its own mutex. A second 'jaira web' now POSTs its exact root (internal/cli/web.go addRoot) and says to restart an older running one. A remote added or removed while running is noticed by one stat of the clone's git config per rescan (webSource.remoteMoved) and the repo handle is reopened new-before-old (Hub.reopen). Release note, spec D5 and API row, tests in core/web and internal/cli."
 outcome-why: "Two gaps of the one-hub jaira web left out of HQD6AT: a second jaira web from a temp-dir board or linked worktree opened the browser at a hub that never served that board, and a remote added after start left epic writes answering 500 until restart."
 outcome-resolves: "DoD 1-6: added root listed and served, guard and edges tested under -race; old hub gets a restart hint and the browser; remote add/remove picked up within one rescan, no 503 during the swap. Checked concurrency (rescan mutex, addMu, sticky reopen vs watcher Scan), error paths (open failure on add removes the root, failed reopen keeps the old handle), unusual input (relative, empty, huge, wrong type, duplicate, vanished dir), permissions (Host/Origin/json guard, loopback peer). go vet and go test -race ./... green."
+review-summary: "internal/cli/web_source.go:93 remoteMoved re-resolves the remote and probes Usable() on a second syncer, which is exactly what the reopen it triggers does again in newWebSource/openWebRepo (web_board.go:25), so a real change pays the git processes twice and the probe needs its own comment about not using newRefSyncer; probe==nil can never hold (refsync.New never returns nil). Simpler shape: a moved cfgSig sets w.reopen=true and returns it; drop the probe, the settings/refsync imports and the comparison. An unrelated config write (rare: branch tracking, merge driver install) then costs one store reload, which is what Open costs anyway."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Web hub learns repos and remotes that appear after jaira web started
@@ -39,7 +44,7 @@ outcome-resolves: "DoD 1-6: added root listed and served, guard and edges tested
 - [x] a running hub that predates the endpoint (404/405 on POST) still gets the browser opened; the second 'jaira web' says the running one must be restarted to serve this repository and exits 0
   proof: TestSecondWebAddsItsOwnRootToTheRunningHub old-hub case; reuseOrFail/addRoot internal/cli/web.go
 - [x] remote pick-up: the rescan's check costs one stat of the git config per repository, no git process; the new handle is opened before the old one is stopped, so no request answers 503 during the swap; a removed remote is picked up the same way (epic writes refuse again, fetch loop stops)
-  proof: webSource.remoteMoved (internal/cli/web_source.go: one fileSig stat, git only when config moved), Hub.reopen (core/web/hub.go: Open before detach, swap under e.mu), TestHubReopensARepoWhoseScanAsksForIt (no non-200 during swap), TestWebHubPicksUpARemoteAddedAndRemovedWhileRunning (add and remove)
+  proof: webSource.remoteMoved (internal/cli/web_source.go: one fileSig stat, no git process), Hub.reopen (core/web/hub.go: Open before detach, swap under e.mu), TestHubReopensARepoWhoseScanAsksForIt (no non-200 during swap), TestWebHubPicksUpARemoteAddedAndRemovedWhileRunning (add and remove)
 
 ## Options
 
@@ -74,3 +79,4 @@ outcome-resolves: "DoD 1-6: added root listed and served, guard and edges tested
 - Trigger is the git common config's mtime+size (git remote add and git config jaira.remote both write it): RemoteFor+Usable cost 4 git processes, too much every 2 s per repo. Known limit: changing only settings.json's machine-wide remote while remotes already exist is not seen until restart; out of scope.
 - blocker-rule and stop-after-fix left at defaults; no 'seen by a person' item: nothing a terminal draws changes and the browser-open path is unchanged.
 - **2026-12-19 18:22 · Kinan** — in-progress: decisions the code does not show. (1) Reopen is sticky in webSource (w.reopen): the file watcher also calls Scan, and a non-sticky flag would be eaten by it and never reach the hub. (2) The probe uses refsync.New directly, not newRefSyncer, because newRefSyncer rewires s.Recorder/s.Source of the live store. (3) cfgSig is taken before the syncer reads the remote, so a remote added in between still counts as a change. (4) POST /api/repos adds a root first and removes it again on open error, so a bad root shows in /api/repos for the length of one Open and a 'repos' event fires; a root already in h.order is never added to h.added. (5) Dead end avoided: the test's Fetch goes through fetchInChild = the test binary with -C, which exits at flag parsing; the test only reads last_fetch, not its error.
+- **2026-12-19 18:25 · Kinan** — critique (round 1): internal/cli/web_source.go:93 remoteMoved re-resolves the remote and probes Usable() on a second syncer, which is exactly what the reopen it triggers does again in newWebSource/openWebRepo (web_board.go:25), so a real change pays the git processes twice and the probe needs its own comment about not using newRefSyncer; probe==nil can never hold (refsync.New never returns nil). Simpler shape: a moved cfgSig sets w.reopen=true and returns it; drop the probe, the settings/refsync imports and the comparison. An unrelated config write (rare: branch tracking, merge driver install) then costs one store reload, which is what Open costs anyway. Left standing: add-then-forget with a second Reconcile in handleAddRepo (in-progress note 4, a bad root is listed for one Open); loopbackPeer beside the guard (pre-process note, defence in depth); a normal repo landing in h.added when the POST beats the rescan that reads Remember is harmless, Reconcile dedups by seen.

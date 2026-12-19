@@ -15,7 +15,6 @@ import (
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
-	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -81,26 +80,17 @@ func fileSig(path string) string {
 	return fmt.Sprintf("%d|%d", fi.Size(), fi.ModTime().UnixNano())
 }
 
-// remoteMoved says the remote this board's refs travel on is not the one the
-// handle was built for. It is one stat of the git config per call; only when
-// that moved does it resolve the remote and probe it afresh, which costs git
-// processes. The probe is a syncer of its own: newRefSyncer would take over
-// the store's recorder. Called with w.mu held.
+// remoteMoved says the git config the remote lives in changed since the
+// handle was built, so the handle is reopened. It is one stat per call and no
+// git process; the reopen itself resolves the remote afresh. Called with w.mu
+// held.
 //
 // Known limit: a change only to the machine-wide remote in settings.json, with
 // remotes already in place, moves no git config and is seen on restart.
 func (w *webSource) remoteMoved() bool {
-	if w.reopen {
-		return true
+	if sig := fileSig(w.cfgPath); sig != w.cfgSig {
+		w.cfgSig, w.reopen = sig, true
 	}
-	sig := fileSig(w.cfgPath)
-	if sig == w.cfgSig {
-		return false
-	}
-	w.cfgSig = sig
-	name := settings.Load().RemoteFor(w.root)
-	probe := refsync.New(w.s, name, w.s.Actor)
-	w.reopen = probe == nil || name != w.y.Repo.Remote || (probe.Usable() == nil) != (w.y.Usable() == nil)
 	return w.reopen
 }
 
