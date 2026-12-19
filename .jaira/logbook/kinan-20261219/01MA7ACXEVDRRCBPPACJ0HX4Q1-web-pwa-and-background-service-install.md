@@ -1,7 +1,7 @@
 ---
 id: 01MA7ACXEVDRRCBPPACJ0HX4Q1
 title: Web PWA and background service install
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -16,9 +16,16 @@ tags:
 blocked-by:
   - 01MA7A9ACFNYZQ75VJNHHQD6AT
 related: []
-commits: []
+commits:
+  - f3cc304efc867cfcf33d201dda5e96bfcf51f26c
+  - 3dca84d205f0ec2a2ada9240706c0612a0f1da51
+  - 047e4c95e029b2c1ef9a2fae125a4f901db5c79b
+  - b182e04be0bdd3e2fc7d384238d695e941244e4f
+  - 155ede91cdb1b9d6093826cdea21fe0aa978e8f7
+  - cd892430bf52ecb4da887851ec24a65f9d68bfca
+  - 914ae260c776e3682378d361245e8ec5cd4966fb
 created-at: 2026-12-19T14:13:23Z
-updated-at: 2026-12-19T19:34:11Z
+updated-at: 2026-12-19T20:04:29Z
 updated-by: Kinan
 claimed-by: DZQ75T-775838
 claimed-at: 2026-12-19T18:46:35Z
@@ -162,3 +169,4 @@ review-check: |-
 - **2026-12-19 19:30 · Kinan** — hunt report: 0 findings, none written | read as a diff since 155ede91: core/service/service.go (Stop, Start), internal/cli/web_service.go (installService, waitGone), core/release/notes/0HX4Q1.md; web_service_test.go skimmed through its run; no file new to the change; ran: go test ./core/service/ ./internal/cli/ -run 'Service|Install|Uninstall|Upgrade' (ok) | not checked, no Windows or macOS here: whether 'schtasks /End' on the conhost --headless task also ends the child jaira.exe (if it does not, a reinstall on the same port would see the service's own process and refuse it as 'not the installed service'), and whether 'launchctl bootout' returns before the process has closed its port (waitGone allows 3s; jaira web closes at once on SIGTERM, internal/cli/web.go:190-196)
 - **2026-12-19 19:30 · Kinan** — bughunt: done at 7d3a1d3d - 0 findings (0 change, 0 pre-existing) in 2 modules, follow-up hunt since 155ede91; concurrency, error paths, input, permissions checked; files: .gitattributes README.md core/release/notes/0HX4Q1.md core/service/service.go core/service/service_test.go core/web/ui/index.html core/web/ui/public/manifest.json core/web/ui/public/sw.js core/web/ui/src/app/App.svelte core/web/ui/src/app/main.ts core/web/ui/src/app/model/install.svelte.ts core/web/ui/src/shared/ui/Icon.svelte core/web/ui/src/widgets/sidebar/ui/Sidebar.svelte core/web/web_test.go internal/cli/main_test.go internal/cli/self.go internal/cli/web.go internal/cli/web_service.go internal/cli/web_service_test.go internal/testhome/testhome.go core/web/ui/dist/index.html core/web/ui/dist/manifest.json core/web/ui/dist/sw.js core/web/ui/dist/assets/index-DDJpvVdc.js core/web/ui/public/icon-192.png core/web/ui/public/icon-512.png core/web/ui/public/apple-touch-icon.png core/web/ui/dist/icon-192.png core/web/ui/dist/icon-512.png core/web/ui/dist/apple-touch-icon.png
 - **2026-12-19 19:34 · Kinan** — review: done at 7d3a1d3d
+- **2026-12-19 19:35 · Kinan** — report: PWA manifest/icons/sw.js, Install app item, jaira web --install-service/--uninstall-service (systemd, launchd, schtasks), self upgrade restarts the service; review accept, DoD 1-8 | signoff, branch feat/0hx4q1 pushed at 914ae260, gates ok (gofmt, vet, race, ticket-commits), 3 testing rounds | open: DoD 9-12 need a person (browser install; service install on Linux, macOS, Windows); Windows restore never run on real Windows; stacked on feat/4zwkcm, rebase if that is sent back
