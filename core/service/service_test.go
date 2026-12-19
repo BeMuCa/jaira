@@ -121,7 +121,6 @@ type fake struct {
 	fail  string // a command line (name + args) that fails
 	// answers is what Query says: the task exists.
 	taskExists bool
-	taskXML    string // what Query /XML says about the existing task
 }
 
 func (f *fake) run(name string, args ...string) ([]byte, error) {
@@ -132,9 +131,6 @@ func (f *fake) run(name string, args ...string) ([]byte, error) {
 			return nil, nil
 		}
 		return []byte("ERROR: not found"), errors.New("exit 1")
-	}
-	if name+" "+line == "schtasks /Query /TN "+TaskName+" /XML" && f.taskXML != "" {
-		return []byte(f.taskXML), nil
 	}
 	if f.fail != "" && strings.HasPrefix(name+" "+line, f.fail) {
 		return []byte("boom"), errors.New("exit 1")
@@ -202,8 +198,14 @@ func TestInstallEachOS(t *testing.T) {
 			if m.Port() != 4747 {
 				t.Errorf("%s: Port() = %d", tc.goos, m.Port())
 			}
-		} else if _, err := os.Stat(filepath.Join(m.Home, ".jaira", "web-task.xml")); err == nil {
-			t.Errorf("windows: the task XML stays on disk")
+		} else {
+			// the definition stays: a failed reinstall goes back to it, Port reads it
+			if b, err := os.ReadFile(m.taskFile()); err != nil || !strings.Contains(decodeUTF16(t, b), "/opt/my apps/jaira") {
+				t.Errorf("windows: task XML not kept: %v", err)
+			}
+			if m.Port() != 4747 {
+				t.Errorf("windows: Port() = %d", m.Port())
+			}
 		}
 	}
 }
@@ -261,7 +263,7 @@ func TestFailedInstallLeavesNoFile(t *testing.T) {
 				t.Errorf("%s %s: %s left behind", tc.goos, tc.fail, file)
 			}
 		} else {
-			if _, err := os.Stat(filepath.Join(m.Home, ".jaira", "web-task.xml")); err == nil {
+			if _, err := os.Stat(m.taskFile()); err == nil {
 				t.Errorf("%s %s: task XML left behind", tc.goos, tc.fail)
 			}
 			if tc.fail == "schtasks /Run" && !strings.Contains(strings.Join(f.lines(), "\n"), "schtasks /Delete /TN jaira-web /F") {
@@ -341,14 +343,21 @@ func TestFailedInstallUndoesManagerState(t *testing.T) {
 		t.Errorf("old plist not restored: %s", b)
 	}
 
-	// Windows: a task that existed is re-created from its old definition and
-	// started; without one that can be read the new task is deleted
-	f = &fake{taskExists: true, taskXML: "<Task>old</Task>", fail: "schtasks /Run"}
+	// Windows: a task that existed is re-created from the definition kept on
+	// disk and started; without one the new task is deleted
+	f = &fake{}
 	m = mgr(t, "windows", f)
+	if err := m.Install(Spec{Exe: "/old/jaira", Port: 4747}); err != nil {
+		t.Fatal(err)
+	}
+	f.taskExists, f.fail, f.calls = true, "schtasks /Run", nil
 	if err := m.Install(spec); err == nil {
 		t.Fatal("no error")
 	}
 	l := f.lines()
+	if b, _ := os.ReadFile(m.taskFile()); !strings.Contains(decodeUTF16(t, b), "/old/jaira") {
+		t.Errorf("old task XML not restored: %q", b)
+	}
 	if n := strings.Count(strings.Join(l, "\n"), "schtasks /Create /TN jaira-web"); n != 2 || !strings.HasPrefix(l[len(l)-1], "schtasks /Run") {
 		t.Errorf("windows reinstall rolled back with:\n%s", strings.Join(l, "\n"))
 	}
@@ -389,8 +398,13 @@ func TestUninstall(t *testing.T) {
 			if _, err := os.Stat(m.File()); err == nil {
 				t.Errorf("%s: file still there", goos)
 			}
-		} else if !strings.Contains(strings.Join(f.lines(), "\n"), "schtasks /Delete /TN jaira-web /F") {
-			t.Errorf("windows: task not deleted: %v", f.lines())
+		} else {
+			if !strings.Contains(strings.Join(f.lines(), "\n"), "schtasks /Delete /TN jaira-web /F") {
+				t.Errorf("windows: task not deleted: %v", f.lines())
+			}
+			if _, err := os.Stat(m.taskFile()); err == nil {
+				t.Errorf("windows: task XML still there")
+			}
 		}
 	}
 }

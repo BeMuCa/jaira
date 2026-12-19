@@ -114,6 +114,9 @@ func (m Manager) File() string {
 	return ""
 }
 
+// taskFile is the task definition the Windows install last handed to schtasks.
+func (m Manager) taskFile() string { return filepath.Join(m.stateDir(), "web-task.xml") }
+
 func (m Manager) domain() string { return "gui/" + strconv.Itoa(m.UID) }
 
 func (m Manager) sh(name string, args ...string) error {
@@ -207,36 +210,36 @@ func (m Manager) rollback(f string, prev []byte, hadPrev bool) {
 }
 
 func (m Manager) installTask(s Spec) error {
-	had := m.Installed()
-	var old []byte
-	if had {
-		old, _ = m.Run("schtasks", "/Query", "/TN", TaskName, "/XML")
-	}
-	if err := os.MkdirAll(m.stateDir(), 0o755); err != nil {
-		return err
-	}
-	xmlFile := filepath.Join(m.stateDir(), "web-task.xml")
+	// The file stays: it is what a failed reinstall goes back to and what Port
+	// reads, bytes this code wrote with a known encoding.
+	xmlFile := m.taskFile()
+	prev, perr := os.ReadFile(xmlFile)
 	if err := writeFileAtomic(xmlFile, TaskXML(s, m.User)); err != nil {
 		return err
 	}
-	// The file only hands the definition to schtasks; the task keeps its own.
-	defer os.Remove(xmlFile)
-	if err := m.sh("schtasks", "/Create", "/TN", TaskName, "/XML", xmlFile, "/F"); err != nil {
-		return err
-	}
-	_ = m.sh("schtasks", "/End", "/TN", TaskName)
-	if err := m.sh("schtasks", "/Run", "/TN", TaskName); err != nil {
-		// /Create /F already replaced the old task: put its definition back
-		// and start it, or when that cannot be done leave no task at all.
-		if len(old) > 0 && writeFileAtomic(xmlFile, old) == nil &&
-			m.sh("schtasks", "/Create", "/TN", TaskName, "/XML", xmlFile, "/F") == nil {
-			_ = m.sh("schtasks", "/Run", "/TN", TaskName)
+	create := func() error { return m.sh("schtasks", "/Create", "/TN", TaskName, "/XML", xmlFile, "/F") }
+	if err := create(); err != nil {
+		if perr == nil {
+			_ = writeFileAtomic(xmlFile, prev)
 		} else {
-			_ = m.sh("schtasks", "/Delete", "/TN", TaskName, "/F")
+			_ = os.Remove(xmlFile)
 		}
 		return err
 	}
-	return nil
+	_ = m.sh("schtasks", "/End", "/TN", TaskName)
+	err := m.sh("schtasks", "/Run", "/TN", TaskName)
+	if err == nil {
+		return nil
+	}
+	// /Create /F already replaced the old task: put its definition back and
+	// start it, or when that cannot be done leave no task at all.
+	if perr == nil && writeFileAtomic(xmlFile, prev) == nil && create() == nil {
+		_ = m.sh("schtasks", "/Run", "/TN", TaskName)
+	} else {
+		_ = m.sh("schtasks", "/Delete", "/TN", TaskName, "/F")
+		_ = os.Remove(xmlFile)
+	}
+	return err
 }
 
 // Restart restarts the installed service on the binary now on disk. The
@@ -266,7 +269,9 @@ func (m Manager) Uninstall() (bool, error) {
 		_ = m.sh("launchctl", "bootout", m.domain()+"/"+Label)
 	default:
 		_ = m.sh("schtasks", "/End", "/TN", TaskName)
-		return true, m.sh("schtasks", "/Delete", "/TN", TaskName, "/F")
+		err := m.sh("schtasks", "/Delete", "/TN", TaskName, "/F")
+		_ = os.Remove(m.taskFile())
+		return true, err
 	}
 	if err := os.Remove(m.File()); err != nil && !os.IsNotExist(err) {
 		return true, err
@@ -286,7 +291,10 @@ func (m Manager) Port() int {
 	if f := m.File(); f != "" {
 		def, _ = os.ReadFile(f)
 	} else if m.GOOS == "windows" {
-		def, _ = m.Run("schtasks", "/Query", "/TN", TaskName, "/XML")
+		// UTF-16LE, as TaskXML wrote it: the digits and flags are ASCII, so
+		// dropping the zero bytes leaves them readable.
+		def, _ = os.ReadFile(m.taskFile())
+		def = bytes.ReplaceAll(def, []byte{0}, nil)
 	}
 	if g := portRE.FindSubmatch(def); g != nil {
 		n, _ := strconv.Atoi(string(g[1]))
