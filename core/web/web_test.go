@@ -324,6 +324,47 @@ func TestServesEmbeddedPage(t *testing.T) {
 	}
 }
 
+// The page installs as an app: the manifest, a worker and the icons it names
+// are served with types a browser accepts. The worker must not intercept
+// requests (no fetch handler), or the live stream and every write would go
+// through it.
+func TestServesInstallFiles(t *testing.T) {
+	h := (&Server{Source: &fakeSource{}}).Handler()
+	for path, want := range map[string]string{
+		"/manifest.json":        "application/json",
+		"/sw.js":                "javascript",
+		"/icon-192.png":         "image/png",
+		"/icon-512.png":         "image/png",
+		"/apple-touch-icon.png": "image/png",
+	} {
+		w := do(t, h, "GET", path, "")
+		if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Type"), want) {
+			t.Errorf("%s: %d %q; want 200 %s", path, w.Code, w.Header().Get("Content-Type"), want)
+		}
+	}
+	var m struct {
+		Display string `json:"display"`
+		Start   string `json:"start_url"`
+		Icons   []struct {
+			Src, Sizes string
+		} `json:"icons"`
+	}
+	if err := json.Unmarshal(do(t, h, "GET", "/manifest.json", "").Body.Bytes(), &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Display != "standalone" || m.Start != "/" || len(m.Icons) < 2 {
+		t.Errorf("manifest = %+v", m)
+	}
+	for _, ic := range m.Icons {
+		if w := do(t, h, "GET", "/"+ic.Src, ""); w.Code != 200 {
+			t.Errorf("manifest icon %s: %d", ic.Src, w.Code)
+		}
+	}
+	if sw := do(t, h, "GET", "/sw.js", "").Body.String(); strings.Contains(sw, `addEventListener('fetch'`) || strings.Contains(sw, `addEventListener("fetch"`) {
+		t.Error("sw.js has a fetch handler")
+	}
+}
+
 func TestListenIsLoopback(t *testing.T) {
 	l, err := Listen(0)
 	if err != nil {

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -31,7 +30,7 @@ const webFetchEvery = time.Minute
 
 func newWebCmd() *cobra.Command {
 	var port int
-	var noOpen bool
+	var noOpen, installSvc, uninstallSvc bool
 	cmd := &cobra.Command{
 		Use:   "web",
 		Short: "Open the review portal in the browser: epics, their progress, and the tickets in none",
@@ -93,9 +92,26 @@ prints its path when it starts.
 The page answers only on loopback and only to requests that name a loopback
 host, so neither another machine nor another web site can reach it.
 
-Stop it with Ctrl-C.`,
+Stop it with Ctrl-C.
+
+The page installs as an app from Chrome or Edge (address bar, or "Install app"
+in the sidebar) and opens in a window of its own. --install-service keeps the
+board running without a terminal: a systemd user unit on Linux, a launchd agent
+on macOS and a scheduled task on Windows, started at every login on --port
+(4747 unless given; 0 is refused). It runs in the home directory and serves
+every repository the project list knows. 'jaira self upgrade' restarts it.
+--uninstall-service stops and removes it; with none installed it says so.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if installSvc && uninstallSvc {
+				return fail(ExitUsage, "usage", "--install-service and --uninstall-service cannot be used together")
+			}
+			if installSvc {
+				return installService(cmd, port)
+			}
+			if uninstallSvc {
+				return uninstallService(cmd)
+			}
 			// Started outside a board the command still serves every repository
 			// the project list knows; only the epic portal's own endpoints, which
 			// answer for the repository it was started in, have nothing to answer.
@@ -186,6 +202,8 @@ Stop it with Ctrl-C.`,
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", webDefaultPort, "port on 127.0.0.1 to listen on (0: a free one)")
+	cmd.Flags().BoolVar(&installSvc, "install-service", false, "run the board in the background from every login on (systemd user unit, launchd agent or scheduled task) and start it now")
+	cmd.Flags().BoolVar(&uninstallSvc, "uninstall-service", false, "stop the background service and remove it")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the address but do not open a browser")
 	return cmd
 }
@@ -246,14 +264,8 @@ func addrInUse(err error) bool {
 
 // jairaWebAnswers asks what holds the port whether it is a jaira web server.
 func jairaWebAnswers(port int) bool {
-	c := &http.Client{Timeout: 2 * time.Second}
-	resp, err := c.Get(fmt.Sprintf("http://127.0.0.1:%d/api/hello", port))
-	if err != nil {
-		return false
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
-	return err == nil && resp.StatusCode == http.StatusOK && web.IsHello(body)
+	_, ok := webHello(port)
+	return ok
 }
 
 // webPush sends what a drop queued and says whether it reached the remote.

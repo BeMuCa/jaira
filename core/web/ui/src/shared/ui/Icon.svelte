@@ -15,6 +15,7 @@
     moon: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',
     dot: 'M12 9a3 3 0 100 6 3 3 0 000-6z',
     menu: 'M4 7h16M4 12h16M4 17h16',
+    install: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
     user: 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20a7 7 0 0114 0',
   } as const;
   export type IconName = keyof typeof PATHS;

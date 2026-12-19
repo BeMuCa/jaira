@@ -205,6 +205,45 @@ two copies: the install script writes `~/.local/bin`, `go install` writes
 `~/go/bin` (or `$GOBIN`), and whichever comes first on your `PATH` runs.
 `which -a jaira` lists them; keep one.
 
+### Install as an app and run in the background
+
+`jaira web` serves the board at `http://127.0.0.1:4747`. Two things make it
+always there:
+
+**As an app.** Open the address in Chrome or Edge and press Install in the
+address bar, or "Install app" at the bottom of the sidebar. The board then opens
+in a window of its own with the jAIra icon. Firefox and Safari do not offer this.
+
+**As a background service.** `jaira web --install-service` starts the board at
+every login with no terminal:
+
+| OS | What is installed | Where |
+| --- | --- | --- |
+| Linux | a systemd user unit, `jaira-web.service` | `~/.config/systemd/user/` |
+| macOS | a launchd agent, `dev.jaira.web` | `~/Library/LaunchAgents/` |
+| Windows | a scheduled task, `jaira-web`, run without a console window | Task Scheduler |
+
+It runs `jaira web --no-open --port 4747`; `--port` picks another port (`0` is
+refused: the service needs an address that stays put). It needs no administrator
+rights. The service has no start repository: it serves every repository the
+project list knows, and a later `jaira web` in a repository adds that one to the
+running board. Its log is `~/.jaira/web.log`.
+
+- **Linux** starts the unit at login. For boot, without logging in, run
+  `loginctl enable-linger $USER` once.
+- **PATH and git.** A service starts with a thin environment, so install writes
+  the `PATH` of the shell you ran it from (and `JAIRA_HOME`, if set) into the
+  unit or plist. Install from a shell where `git` is found. An SSH agent is
+  usually not there for a systemd user unit: a fetch or push that needs one
+  fails, is logged and shows in the page's sync state, and nothing is lost.
+- **Upgrading.** `jaira self upgrade` restarts an installed service and checks
+  through `/api/hello` that the new version answers; if it does not, you get a
+  warning and the exit code stays 0. A Homebrew or `go install` build is not
+  upgraded by `self upgrade`: after `brew upgrade` or `go install`, run
+  `jaira web --install-service` again, which always restarts the service.
+- **Removing.** `jaira web --uninstall-service` stops and removes it; with none
+  installed it says so.
+
 ### Bringing a board up to date
 
 A newer binary on an older board says so on every command:
@@ -1019,6 +1058,7 @@ grows by one with every send-back (parking in blocked does not count);
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
 jaira web                  the page in the browser: sort tickets into epics, read a ticket and its notes
+jaira web --install-service    keep the board running in the background from every login (--uninstall-service removes it)
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository
 jaira update               re-apply setup after upgrading
