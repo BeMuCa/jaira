@@ -17,6 +17,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
@@ -275,11 +276,42 @@ Exit codes:
 		newWebCmd(),
 		newPRCmd(),
 	)
+	codeRefusals(root)
 	// Usage errors must exit 2 rather than 1.
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return fail(ExitUsage, "usage", "%v", err)
 	})
 	return root
+}
+
+// codeRefusals makes every command answer a refusal from core/edit as a
+// codedError: the exit code and the reason it printed when the command held the
+// rule itself, so the rules can live in core without the contract moving.
+func codeRefusals(c *cobra.Command) {
+	for _, sub := range c.Commands() {
+		codeRefusals(sub)
+	}
+	run := c.RunE
+	if run == nil {
+		return
+	}
+	c.RunE = func(cmd *cobra.Command, args []string) error {
+		err := run(cmd, args)
+		var r *edit.Refusal
+		if !errors.As(err, &r) {
+			return err
+		}
+		code := ExitError
+		switch r.Kind {
+		case edit.Usage:
+			code = ExitUsage
+		case edit.Invalid:
+			code = ExitValidation
+		case edit.NotFound:
+			code = ExitNotFound
+		}
+		return &codedError{code: code, reason: r.Reason, message: r.Message}
+	}
 }
 
 // openStore finds the store for the current directory.
@@ -369,13 +401,7 @@ func loadBoardEnv(s *ticket.Store, board string) (gate.Env, []*ticket.Ticket, er
 		// Reaches git only when the gate actually needs it: CheckAdvance calls
 		// this closure only for a ticket recording no commits of its own, at
 		// the requires-commits lane, never merely to render the board.
-		DeriveCommits: func(t *ticket.Ticket) []string {
-			shas, err := repo.CommitsForTicket(t.Path, t.ID)
-			if err != nil {
-				return nil
-			}
-			return shas
-		},
+		DeriveCommits: edit.DeriveCommits(s),
 		// Asked only once DeriveCommits found nothing, at the same lane.
 		CommitsElsewhere: func(t *ticket.Ticket) []string {
 			branches, _ := repo.BranchesNamingTicket(t.ID)
@@ -432,14 +458,7 @@ func identityAliases() []string {
 // boardLanes is lane.LoadBoard for a command: a board name that is malformed
 // or has nothing behind it is a usage error, exit 2.
 func boardLanes(s *ticket.Store, board string) (*lane.Set, error) {
-	if _, err := lane.NormalizeBoard(board); err != nil {
-		return nil, fail(ExitUsage, "usage", "%v", err)
-	}
-	lanes, err := lane.LoadBoard(s.Root, board)
-	if errors.Is(err, lane.ErrNoSuchBoard) {
-		return nil, fail(ExitUsage, "no_such_board", "%v", err)
-	}
-	return lanes, err
+	return edit.BoardLanes(s, board)
 }
 
 // onBoard keeps the tickets of board — "" or "default" for today's — so a

@@ -3,10 +3,10 @@ package cli
 import (
 	"bufio"
 	"fmt"
-	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -38,42 +38,18 @@ repair those first, or pass --force and accept the board it leaves.`,
 			if err != nil {
 				return err
 			}
-			t, err := s.Load(args[0])
+			t, path, err := edit.Delete(s, args[0], force, func(t *ticket.Ticket) string {
+				// The prompt goes to stderr so --json on stdout stays parseable,
+				// and the answer is read from stdin: a caller with nothing to say
+				// gets EOF, which is not the handle, which deletes nothing.
+				fmt.Fprintf(cmd.ErrOrStderr(), "Delete %s — %s\nThis cannot be undone. Type the handle to confirm: ", ticket.Handle(t.ID), t.Title)
+				line, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
+				return line
+			})
 			if err != nil {
 				return err
 			}
 			handle := ticket.Handle(t.ID)
-
-			if refs, err := referencesTo(s, t.ID); err != nil {
-				return err
-			} else if len(refs) > 0 && !force {
-				return &codedError{
-					code:   ExitValidation,
-					reason: "referenced",
-					message: fmt.Sprintf("%s is still referenced by %s; delete or repair those first, or pass --force",
-						handle, strings.Join(refs, ", ")),
-				}
-			}
-
-			if !force {
-				// The prompt goes to stderr so --json on stdout stays parseable,
-				// and the answer is read from stdin: a caller with nothing to say
-				// gets EOF, which is not the handle, which deletes nothing.
-				fmt.Fprintf(cmd.ErrOrStderr(), "Delete %s — %s\nThis cannot be undone. Type the handle to confirm: ", handle, t.Title)
-				line, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
-				if !strings.EqualFold(strings.TrimSpace(line), handle) {
-					return &codedError{
-						code:    ExitValidation,
-						reason:  "not_confirmed",
-						message: fmt.Sprintf("that is not %s; nothing was deleted", handle),
-					}
-				}
-			}
-
-			path, err := s.Delete(t.ID)
-			if err != nil {
-				return err
-			}
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), map[string]any{
 					"deleted": true, "id": t.ID, "handle": handle, "path": path, "title": t.Title,
@@ -85,39 +61,4 @@ repair those first, or pass --force and accept the board it leaves.`,
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "skip the confirmation, for scripts")
 	return cmd
-}
-
-// referencesTo lists the tickets that point at id, as "HANDLE (field)".
-//
-// Deleting something another ticket is blocked by leaves a dependency that can
-// never clear, which 'jaira validate' reports as an error — so the delete is
-// refused rather than quietly breaking the board it just cleaned up. 'follows'
-// is reported the same way: it is not a validation error, but the chain it
-// records is the answer to "why does this ticket exist", and that is the whole
-// point of the board.
-func referencesTo(s *ticket.Store, id string) ([]string, error) {
-	all, err := s.List()
-	if err != nil {
-		// A board with one unreadable ticket can still answer this question for
-		// the rest, and refusing to delete because something unrelated is
-		// damaged would be its own trap.
-		if _, ok := err.(*ticket.PartialError); !ok {
-			return nil, err
-		}
-	}
-	// A rejected ticket that points at id still points at it.
-	all = append(all, s.RejectedOffBoard()...)
-	var out []string
-	for _, o := range all {
-		if o.ID == id {
-			continue
-		}
-		if contains(o.BlockedBy, id) {
-			out = append(out, ticket.Handle(o.ID)+" (blocked-by)")
-		}
-		if o.Follows == id {
-			out = append(out, ticket.Handle(o.ID)+" (follows)")
-		}
-	}
-	return out, nil
 }

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -107,5 +108,67 @@ func TestEmptyExternalEditIsRefused(t *testing.T) {
 	}
 	if after.Body != before.Body {
 		t.Error("the body changed despite the edit being refused")
+	}
+}
+
+// An escape code in the editor's file (pasted coloured test output) or a form
+// feed already in the ticket is dropped, and the rest of the edit is written;
+// refusing it would throw the whole edit away.
+func TestExternalEditHoldingAControlCharacterIsWrittenWithoutIt(t *testing.T) {
+	m := newTestModel(t, 120, 32)
+	m.laneIdx, m.cardIdx = 0, 0
+	m.key(key("enter"))
+	id := m.detail.ID
+
+	path := filepath.Join(t.TempDir(), "edit.md")
+	if err := os.WriteFile(path, []byte(m.detail.Doc().Body()+"\nran \x1b[31mred\x1b[0m and\x0c a page\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.applyExternalEdit(id, path); err != nil {
+		t.Fatalf("applyExternalEdit: %v", err)
+	}
+	got, err := m.store.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got.Body, "ran [31mred[0m and a page") {
+		t.Errorf("the edit was not written: %q", got.Body)
+	}
+}
+
+// The edit is the only copy of what was typed: a write that fails leaves its
+// file where it is and says where.
+func TestFailedExternalEditKeepsItsFile(t *testing.T) {
+	m := newTestModel(t, 120, 32)
+	m.laneIdx, m.cardIdx = 0, 0
+	m.key(key("enter"))
+	dir := t.TempDir()
+	path := filepath.Join(dir, "edit.md")
+	if err := os.WriteFile(path, []byte("   \n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(editorDoneMsg{id: m.detail.ID, path: path, dir: dir})
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("the refused edit's file is gone: %v", err)
+	}
+}
+
+// A paste into the field editor and a value already holding a form feed are
+// saved without the control characters instead of being refused and lost.
+func TestFieldEditorDropsControlCharactersInsteadOfLosingTheEdit(t *testing.T) {
+	m := newTestModel(t, 150, 32)
+	openFirstTicket(t, m)
+	id := m.detail.ID
+	m.key(key("e"))
+	m.editBuf = ""
+	pasteInto(m, "red \x1b[31mtext\x1b[0m")
+	m.key(save())
+
+	got, err := m.store.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Goal != "red [31mtext[0m" {
+		t.Errorf("goal = %q; want the paste kept, without its escape bytes", got.Goal)
 	}
 }

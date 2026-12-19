@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -17,41 +18,11 @@ import (
 // ticket.ClaimTTL, which the board reads too.
 const ClaimTTL = ticket.ClaimTTL
 
-// ClaimActive reports whether a ticket is claimed by someone other than sessionID.
-func ClaimActive(t *ticket.Ticket, sessionID string) (holder string, active bool) {
-	if t.ClaimedBy == "" || t.ClaimedBy == sessionID {
-		return "", false
-	}
-	if t.ClaimedAt.IsZero() || time.Since(t.ClaimedAt) > ClaimTTL || session.LegacyLocal(t.ClaimedBy) {
-		// stale: treat as abandoned. A hostname-based id from this machine is
-		// orphaned — this build no longer writes that form, so nobody renews it.
-		return t.ClaimedBy, false
-	}
-	return t.ClaimedBy, true
-}
-
-// StaleClaim reports a claim that has expired and is therefore about to be
-// stepped over: who held it, and how long ago it was last renewed.
-//
-// Expiry is deliberate — there is no server to notice a session died, so a lease
-// that outlived its holder would wedge the board — but until now it happened in
-// silence. Two sessions could work the same ticket with nothing anywhere saying
-// the second one walked over the first.
-func StaleClaim(t *ticket.Ticket, sessionID string) (holder string, since time.Duration, stale bool) {
-	if t.ClaimedBy == "" || t.ClaimedBy == sessionID {
-		return "", 0, false
-	}
-	if t.ClaimedAt.IsZero() {
-		// A claim with no timestamp cannot be aged, so it is treated as
-		// abandoned by ClaimActive. Report it as such rather than saying "0m".
-		return t.ClaimedBy, 0, true
-	}
-	// LegacyLocal: orphaned by the move to a machine token; see ClaimActive.
-	if d := time.Since(t.ClaimedAt); d > ClaimTTL || session.LegacyLocal(t.ClaimedBy) {
-		return t.ClaimedBy, d, true
-	}
-	return "", 0, false
-}
+// ClaimActive and StaleClaim are the lease rules of core/session.
+var (
+	ClaimActive = session.ClaimActive
+	StaleClaim  = session.StaleClaim
+)
 
 // staleClaimLine is the one-line warning, or "" when there is nothing to say.
 func staleClaimLine(t *ticket.Ticket, sessionID string) string {
@@ -59,6 +30,10 @@ func staleClaimLine(t *ticket.Ticket, sessionID string) string {
 	if !stale {
 		return ""
 	}
+	return staleLine(t, holder, since)
+}
+
+func staleLine(t *ticket.Ticket, holder string, since time.Duration) string {
 	if since == 0 {
 		return fmt.Sprintf("%s carries an abandoned claim by %s (no timestamp)", ticket.Handle(t.ID), holder)
 	}
@@ -98,43 +73,8 @@ another session is actively renewing is refused.`,
 			if sessionID == "" {
 				sessionID = session.DefaultID()
 			}
-			t, err := s.Load(args[0])
-			if err != nil {
-				return err
-			}
-			if !release && t.Rejected.Kind != "" {
-				// Off every board: claiming it would be work nobody can see.
-				// A ticket rejected only on its ref has no file here to delete.
-				h := ticket.Handle(t.ID)
-				way := "delete its file here and 'jaira pull " + h + "'"
-				if t.ReadOnly {
-					way = "'jaira pull " + h + "'"
-				}
-				return &codedError{code: ExitValidation, reason: "rejected",
-					message: fmt.Sprintf("%s is rejected (%s by %s: %s) and off the board; to work it after all, %s",
-						h, t.Rejected.Kind, t.Rejected.By, t.Rejected.Why, way)}
-			}
-
 			if release {
-				// Your own claim goes at will; somebody else's only once it has
-				// expired. A live claim is another session mid-work — releasing
-				// it from outside would invite exactly the double-work claims
-				// exist to prevent.
-				if holder, active := ClaimActive(t, sessionID); active {
-					return &codedError{
-						code:   ExitValidation,
-						reason: "claimed",
-						message: fmt.Sprintf(
-							"%s is claimed by %s and the claim is still live (renewed %s ago); only an expired claim may be released by someone else",
-							ticket.Handle(t.ID), holder, rough(time.Since(t.ClaimedAt))),
-					}
-				}
-				t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-					if err := t.Doc().SetScalar(ticket.FieldClaimedBy, ""); err != nil {
-						return err
-					}
-					return t.Doc().SetScalar(ticket.FieldClaimedAt, "")
-				})
+				t, err := edit.ReleaseClaim(s, args[0], sessionID)
 				if err != nil {
 					return err
 				}
@@ -148,28 +88,15 @@ another session is actively renewing is refused.`,
 				return nil
 			}
 
-			if holder, active := ClaimActive(t, sessionID); active && !steal {
-				return &codedError{
-					code:   ExitValidation,
-					reason: "claimed",
-					message: fmt.Sprintf(
-						"%s is claimed by %s (%s ago); pass --steal to take it anyway",
-						ticket.Handle(t.ID), holder, rough(time.Since(t.ClaimedAt))),
-				}
-			}
-
-			// Read before the write, since claiming overwrites the evidence.
-			tookOver := staleClaimLine(t, sessionID)
-
 			now := time.Now()
-			t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-				if err := t.Doc().SetScalar(ticket.FieldClaimedBy, sessionID); err != nil {
-					return err
-				}
-				return t.Doc().SetRaw(ticket.FieldClaimedAt, ticket.FormatTime(now))
-			})
+			res, err := edit.Claim(s, args[0], sessionID, steal, now)
 			if err != nil {
 				return err
+			}
+			t := res.Ticket
+			tookOver := ""
+			if res.Stale {
+				tookOver = staleLine(t, res.Holder, res.Since)
 			}
 			// Lets the board on this machine keep the ticket marked as worked
 			// past the lease, for as long as the agent's process runs.
@@ -203,15 +130,7 @@ another session is actively renewing is refused.`,
 	return cmd
 }
 
-func rough(d time.Duration) string {
-	switch {
-	case d < time.Minute:
-		return "moments"
-	case d < time.Hour:
-		return fmt.Sprintf("%dm", int(d.Minutes()))
-	}
-	return fmt.Sprintf("%dh", int(d.Hours()))
-}
+func rough(d time.Duration) string { return edit.Rough(d) }
 
 // laneOutput is the structured result a lane's agent returns.
 type laneOutput struct {

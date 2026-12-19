@@ -23,6 +23,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
@@ -1176,14 +1177,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, waitForChange(m.watch)
 
 	case editorDoneMsg:
-		defer os.RemoveAll(msg.dir)
 		if msg.err != nil {
+			os.RemoveAll(msg.dir)
 			m.notify(msg.err.Error(), true)
 			return m, nil
 		}
 		if err := m.applyExternalEdit(msg.id, msg.path); err != nil {
-			m.notify(err.Error(), true)
+			// The edit is the only copy of what was typed: keep it.
+			m.notify(err.Error()+"; your edit is kept in "+msg.path, true)
+			return m, nil
 		}
+		os.RemoveAll(msg.dir)
 		return m, nil
 
 	case boardEditorDoneMsg:
@@ -1276,7 +1280,7 @@ func (m *Model) insertText(text string) {
 	case modeEdit:
 		// The field editor is the one multi-line buffer — enter inserts a line
 		// there — so a pasted paragraph keeps its shape.
-		m.editBuf += text
+		m.editBuf += edit.StripControl(text)
 
 	case modeFilter:
 		s := foldToOneLine(text)
@@ -2068,14 +2072,8 @@ func (m *Model) gateEnv() gate.Env {
 		Satisfied: m.linkIndex().Satisfied,
 		// The board reads what list and next last learned about a pull
 		// request and never asks the forge itself: it has to stay instant.
-		PR: m.prWait,
-		DeriveCommits: func(t *ticket.Ticket) []string {
-			shas, err := repo.CommitsForTicket(t.Path, t.ID)
-			if err != nil {
-				return nil
-			}
-			return shas
-		},
+		PR:            m.prWait,
+		DeriveCommits: edit.DeriveCommits(m.store),
 		// Asked only once DeriveCommits found nothing, at the same lane.
 		CommitsElsewhere: func(t *ticket.Ticket) []string {
 			branches, _ := repo.BranchesNamingTicket(t.ID)
@@ -2307,8 +2305,7 @@ func (m *Model) forceMove() {
 // settleFolder is the logbook folder (initials-date) a move's settle files
 // into, exactly as the CLI's move builds it.
 func (m *Model) settleFolder() string {
-	return fmt.Sprintf("%s-%s",
-		identity.Initials(identity.Current(m.store.Root)), time.Now().Format("20060102"))
+	return identity.LogbookFolder(identity.Current(m.store.Root), time.Now())
 }
 
 // settlePrepare stamps commits on each ticket a settle files into the
@@ -2374,40 +2371,18 @@ func (m *Model) finishMove(id string) {
 	m.detail = full
 }
 
-// createTicket adds a ticket to the default lane straight from the board.
+// createTicket adds a ticket to the default lane straight from the board,
+// through the create the CLI uses. Unassigned unless the board's template says
+// otherwise: capturing and claiming are two acts.
 func (m *Model) createTicket(title string) {
-	now := time.Now()
-	me := identity.Current(m.store.Root)
-	def := m.lanes.Default()
-	fields := map[string]string{
-		ticket.FieldID:      ticket.NewID(now),
-		ticket.FieldTitle:   title,
-		ticket.FieldStatus:  def.ID,
-		ticket.FieldReady:   "false",
-		ticket.FieldCreator: me,
-		// Unassigned on purpose, same as the CLI's create: capturing and
-		// claiming are two acts, and the claim happens when someone pulls the
-		// ticket into work.
-		ticket.FieldCreatedAt: ticket.FormatTime(now),
-		ticket.FieldUpdatedAt: ticket.FormatTime(now),
-	}
-	// On a board picked with b the ticket belongs to that board; today's
-	// board writes no board: line, as the CLI's create does not.
-	if m.boardName != "" {
-		fields[ticket.FieldBoard] = m.boardName
-	}
-	lists := map[string][]string{ticket.FieldBlockedBy: nil, ticket.FieldCommits: nil}
-	// NewBody is the one starting shape for a ticket, CLI or TUI: without this,
-	// a board-created ticket had no Options section at all, so a default
-	// board's "always brainstorm" setting silently did not apply to half the
-	// tickets created against it.
-	db, _ := lane.LoadDefaultBoard()
-	body := ticket.NewBody(title, nil, lane.ResolveOptions(m.lanes, db))
-	t, err := m.store.Create(fields, lists, body)
+	c, err := edit.Create(m.store, identity.People(m.store.Root), edit.Spec{
+		Title: title, Creator: identity.Current(m.store.Root), Board: m.boardName,
+	}, time.Now())
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
 	}
+	t := c.Ticket
 	if err := m.reload(); err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -2436,14 +2411,16 @@ func (m *Model) confirmDelete() {
 		return
 	}
 	handle := ticket.Handle(t.ID)
-	typed := strings.TrimSpace(m.input)
+	typed := m.input
 	m.input = ""
-	if !strings.EqualFold(typed, handle) {
+	if err := edit.ConfirmHandle(t, typed); err != nil {
 		m.mode = modeDetail
-		m.notify(fmt.Sprintf("That is not %s. Nothing was deleted.", handle), true)
+		m.notify(err.Error(), true)
 		return
 	}
-	path, err := m.store.Delete(t.ID)
+	// The handle was typed back above, which is the confirmation, so the
+	// delete goes through with force as it always has here.
+	_, path, err := edit.Delete(m.store, t.ID, true, nil)
 	if err != nil {
 		m.mode = modeDetail
 		m.notify(err.Error(), true)
@@ -2470,7 +2447,7 @@ func (m *Model) archiveSelected() {
 	if t == nil || m.refuseLogged(t) {
 		return
 	}
-	dst, err := m.store.Archive(t.ID)
+	_, dst, err := edit.Archive(m.store, t.ID)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -2508,24 +2485,28 @@ func (m *Model) startReject(t *ticket.Ticket) {
 // A card with no file here is rejected on its ref, which needs the network,
 // so that runs as a command and refRejected reports it.
 func (m *Model) confirmReject() tea.Cmd {
-	t, why := m.rejecting, strings.TrimSpace(m.input)
-	if why == "" {
+	t := m.rejecting
+	if strings.TrimSpace(m.input) == "" {
+		return nil
+	}
+	why, err := edit.RejectWhy(m.input)
+	if err != nil {
+		m.notify(err.Error(), true)
 		return nil
 	}
 	m.input, m.rejecting = "", nil
 	if t.ReadOnly {
 		return m.rejectOnRef(t, why)
 	}
-	// Stamped before the ticket leaves the board, as 'jaira reject' does:
-	// a rejected ticket's commits are the record of what was tried.
-	// Best-effort, like there — finding none must not stop the rejection.
-	_, _ = m.store.StampCommits(t, m.gateEnv().DeriveCommits)
-	dst, err := m.store.Reject(t.ID, ticket.RejectWontfix, why, "", time.Now())
+	// The same write 'jaira reject' makes: the commits are stamped before the
+	// ticket leaves the board, the record of what was tried.
+	res, err := edit.Reject(m.store, m.refSync, t, ticket.RejectWontfix, why, "", time.Now())
 	if err != nil {
 		m.mode = m.returnTo
 		m.notify(err.Error(), true)
 		return nil
 	}
+	dst := res.Dst
 	m.mode = modeBoard
 	m.detail = nil
 	if err := m.reload(); err != nil {
@@ -2550,12 +2531,16 @@ type refRejectedMsg struct {
 // it after their next fetch. It fetches and pushes, so it runs off the update
 // loop.
 func (m *Model) rejectOnRef(t *ticket.Ticket, why string) tea.Cmd {
-	y := m.refSync
+	y, store := m.refSync, m.store
 	m.mode = modeBoard
 	m.detail = nil
 	m.notify(fmt.Sprintf("Rejecting %s on its ref …", ticket.Handle(t.ID)), false)
 	return func() tea.Msg {
-		_, heldBy, err := y.Reject(t.ID, ticket.RejectWontfix, why, "", time.Now())
+		res, err := edit.Reject(store, y, t, ticket.RejectWontfix, why, "", time.Now())
+		heldBy := ""
+		if res != nil {
+			heldBy = res.HeldBy
+		}
 		return refRejectedMsg{t: t, why: why, heldBy: heldBy, err: err}
 	}
 }

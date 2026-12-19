@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/spf13/cobra"
@@ -74,18 +75,7 @@ should never have existed. It asks for the handle typed back first.`,
 				return nil
 			}
 
-			t, err := s.Load(args[0])
-			if err != nil {
-				return err
-			}
-			// Stamp what git can find before the ticket leaves the board —
-			// the same moment 'jaira logbook' stamps at. Best-effort here:
-			// archive has never required commits and must not start
-			// refusing because a derivation found nothing.
-			if env, _, envErr := loadEnv(s); envErr == nil {
-				_, _ = s.StampCommits(t, env.DeriveCommits)
-			}
-			dst, err := s.Archive(args[0])
+			t, dst, err := edit.Archive(s, args[0])
 			if err != nil {
 				return err
 			}
@@ -141,9 +131,9 @@ restore fails with it rather than reporting a milestone nobody can see.`,
 					return err
 				}
 			}
-			src, dst, err := s.RestoreFrom(args[0])
+			src, dst, err := edit.RestoreFile(s, args[0])
 			if err != nil {
-				return &codedError{code: ExitNotFound, reason: "not_archived", message: err.Error()}
+				return err
 			}
 			restored, err := unfileMilestone(s, src, dst)
 			if err != nil {

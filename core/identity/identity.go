@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/people"
@@ -107,6 +108,13 @@ func Initials(name string) string {
 		return Slug(name)
 	}
 	return b.String()
+}
+
+// LogbookFolder names the dated folder a ticket lands in: who took the ticket
+// off and when, so the folder is a readable record of one person's sweep
+// rather than a bare filename nobody can attribute.
+func LogbookFolder(name string, now time.Time) string {
+	return Initials(name) + "-" + now.Format("20060102")
 }
 
 // Slug reduces name to a string safe as a path component: lowercase,

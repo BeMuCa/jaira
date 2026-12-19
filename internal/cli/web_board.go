@@ -32,7 +32,7 @@ func openWebRepo(root string) (*web.Handle, error) {
 		srv.Fetch = func() error { return fetchInChild(src.root) }
 		srv.Push = src.push
 	}
-	return &web.Handle{Server: srv, Board: src}, nil
+	return &web.Handle{Server: srv, Board: src, Writer: src}, nil
 }
 
 // WatchDirs are the directories a change in which the page shows live: the
@@ -177,7 +177,12 @@ func (w *webSource) Detail(id string) (map[string]any, error) {
 			return nil, err
 		}
 	}
-	return showJSONAs(t, set, path, coreidentity.People(w.root).Canonical), nil
+	d := showJSONAs(t, set, path, coreidentity.People(w.root).Canonical)
+	// An opaque token that changes with every write to the file, however close
+	// together; PATCH takes it back as "version" to refuse a change made on a
+	// stale read (updated_at has a resolution of one second).
+	d["version"] = t.Version()
+	return d, nil
 }
 
 // Scan is the cheap look the rescan takes: how many tickets are open and a

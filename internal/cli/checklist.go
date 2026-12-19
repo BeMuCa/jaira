@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/spf13/cobra"
 )
@@ -144,62 +144,11 @@ line rather than stacking a second one.`,
 			if err != nil {
 				return err
 			}
-			cur, err := s.Load(args[0])
-			if err != nil {
-				return err
+			e := edit.ItemEdit{Text: text, Proof: proof}
+			if hasState {
+				e.State = &st
 			}
-			lanes, err := boardLanes(s, cur.Board)
-			if err != nil {
-				return err
-			}
-			// Matches 'set' and 'move': a ticket in a lane this installation does
-			// not have is read-only on every mutation path, not just some of them.
-			if _, known := lanes.Get(cur.Status); !known && cur.Status != "" {
-				return &codedError{
-					code:   ExitValidation,
-					reason: "unknown_lane",
-					message: fmt.Sprintf(
-						"%s sits in unrecognized lane %q and is read-only; install that lane file first",
-						ticket.Handle(cur.ID), cur.Status),
-				}
-			}
-
-			t, err := s.Mutate(args[0], func(t *ticket.Ticket) error {
-				body := t.Doc().Body()
-				if hasState {
-					next, err := ticket.SetItemState(body, sec, n-1, st)
-					if err != nil {
-						return &codedError{code: ExitValidation, reason: "no_such_item", message: err.Error()}
-					}
-					body = next
-				}
-				// Before the proof, so evidence recorded in the same call attaches to
-				// the wording it was written against.
-				if text != "" {
-					next, err := ticket.SetItemText(body, sec, n-1, text)
-					if err != nil {
-						return &codedError{code: ExitValidation, reason: "no_such_item", message: err.Error()}
-					}
-					body = next
-				}
-				if proof != "" {
-					next, err := ticket.SetItemProof(body, sec, n-1, proof)
-					if err != nil {
-						return &codedError{code: ExitValidation, reason: "no_such_item", message: err.Error()}
-					}
-					body = next
-				}
-				t.Doc().SetBody(body)
-				return nil
-			})
-			if err != nil {
-				return err
-			}
-			// The body changed, so readiness may have too. Re-read rather than
-			// reasoning about it: the reload repopulates the parsed checklists.
-			t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-				return ticket.SetReady(t.Doc(), gate.Ready(t))
-			})
+			t, err := edit.Checklist(s, args[0], sec, n, e)
 			if err != nil {
 				return err
 			}
@@ -258,25 +207,7 @@ func addChecklistItems(cmd *cobra.Command, id string, sec ticket.Section, items 
 	if err != nil {
 		return err
 	}
-	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
-		body := t.Doc().Body()
-		for _, text := range items {
-			next, err := ticket.AddItem(body, sec, text)
-			if err != nil {
-				return fail(ExitUsage, "empty_item", "%v", err)
-			}
-			body = next
-		}
-		t.Doc().SetBody(body)
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	// The definition of done feeds readiness, so it has to be recomputed.
-	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-		return ticket.SetReady(t.Doc(), gate.Ready(t))
-	})
+	t, err := edit.AddItems(s, id, sec, items)
 	if err != nil {
 		return err
 	}

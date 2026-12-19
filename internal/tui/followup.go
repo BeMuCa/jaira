@@ -6,7 +6,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -26,8 +26,10 @@ const splitMinHeight = 20
 // memory and becomes a file only when it is saved.
 type draft struct {
 	fields map[string]string
-	lists  map[string][]string
 	body   string
+	// created is the ticket a save already wrote. A save whose second write
+	// failed saves again without creating a second ticket.
+	created string
 }
 
 // follow is the split view: the ticket a follow-up is being written for on the
@@ -54,12 +56,12 @@ func (m *Model) startFollowUp() {
 	if src == nil {
 		return
 	}
-	fields, lists, body := m.followUpFields(src, "Follows on from "+ticket.Handle(src.ID)+".")
+	fields, body := m.followUpFields(src, "Follows on from "+ticket.Handle(src.ID)+".")
 	m.follow = &follow{
 		src: src,
 		// The predecessor keeps the position it was being read at.
 		srcScroll: m.detailScroll,
-		draft:     &draft{fields: fields, lists: lists, body: body},
+		draft:     &draft{fields: fields, body: body},
 	}
 	m.detail = nil
 	m.detailScroll = 0
@@ -68,23 +70,23 @@ func (m *Model) startFollowUp() {
 	m.editBuf = m.editValue(0)
 }
 
-// saveFollowUp writes the draft. Readiness is recomputed straight after, the way
-// the on-disk editor recomputes it after every field, so a saved follow-up is
-// not left claiming a readiness nobody derived.
+// saveFollowUp writes the draft through the same create the CLI uses, which
+// derives readiness, so a saved follow-up is not left claiming one nobody derived.
 func (m *Model) saveFollowUp() {
 	f := m.follow
 	if f == nil || f.draft == nil {
 		return
 	}
 	d := f.draft
-	t, err := m.store.Create(d.fields, d.lists, d.body)
-	if err != nil {
-		m.notify(err.Error(), true)
-		return
+	if d.created == "" {
+		t, err := m.createOnly(d.fields, d.body)
+		if err != nil {
+			m.notify(err.Error(), true)
+			return
+		}
+		d.created = t.ID
 	}
-	if _, err := m.store.Mutate(t.ID, func(x *ticket.Ticket) error {
-		return ticket.SetReady(x.Doc(), gate.Ready(x))
-	}); err != nil {
+	if err := m.setExtras(d.created, d.fields); err != nil {
 		m.notify(err.Error(), true)
 		return
 	}
@@ -92,7 +94,7 @@ func (m *Model) saveFollowUp() {
 		m.notify(err.Error(), true)
 		return
 	}
-	full, err := m.store.Load(t.ID)
+	full, err := m.store.Load(d.created)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -169,32 +171,66 @@ func (m *Model) editDraft() *draft {
 // carries. The sign-off path and the split writer share it so the two cannot
 // drift apart. lead is the first sentence of the context: only the sign-off path
 // may claim a review happened.
-func (m *Model) followUpFields(src *ticket.Ticket, lead string) (map[string]string, map[string][]string, string) {
-	now := time.Now()
-	me := identity.Current(m.store.Root)
-	def := m.lanes.Default()
-
+func (m *Model) followUpFields(src *ticket.Ticket, lead string) (map[string]string, string) {
 	fields := map[string]string{
-		ticket.FieldID:        ticket.NewID(now),
-		ticket.FieldTitle:     "Follow-up: " + src.Title,
-		ticket.FieldStatus:    def.ID,
-		ticket.FieldReady:     "false",
-		ticket.FieldCreator:   me,
-		ticket.FieldAssignee:  firstNonEmpty(src.Assignee, me),
-		ticket.FieldContext:   followUpContext(src, lead),
-		ticket.FieldFollows:   src.ID,
-		ticket.FieldCreatedAt: ticket.FormatTime(now),
-		ticket.FieldUpdatedAt: ticket.FormatTime(now),
+		ticket.FieldTitle:    "Follow-up: " + src.Title,
+		ticket.FieldAssignee: firstNonEmpty(src.Assignee, identity.Current(m.store.Root)),
+		ticket.FieldContext:  followUpContext(src, lead),
+		ticket.FieldFollows:  src.ID,
 	}
-	// A follow-up stays on the board its ticket is shown on; today's board
-	// writes no board: line, as the CLI's create does not.
-	if m.boardName != "" {
-		fields[ticket.FieldBoard] = m.boardName
-	}
-	lists := map[string][]string{ticket.FieldBlockedBy: nil, ticket.FieldCommits: nil}
 	body := "# Follow-up: " + src.Title + "\n\n" +
 		"## Definition of Done\n\n- [ ] <What must be true that is not true yet>\n\n## Progress\n\n"
-	return fields, lists, body
+	return fields, body
+}
+
+// createFrom writes a new ticket from the scalar fields a draft or a sign-off
+// follow-up holds, through edit.Create: the one create the CLI and the web
+// board use, so a title is checked, a text cleaned, an assignee stored under
+// its jaira name and readiness derived here as there. A follow-up stays on the
+// board its ticket is shown on; today's board writes no board: line.
+func (m *Model) createFrom(f map[string]string, body string) (*ticket.Ticket, error) {
+	t, err := m.createOnly(f, body)
+	if err != nil {
+		return nil, err
+	}
+	return t, m.setExtras(t.ID, f)
+}
+
+func (m *Model) createOnly(f map[string]string, body string) (*ticket.Ticket, error) {
+	// The extras are written after the ticket exists, so a refusal of one is
+	// found before: nothing is left behind for a draft the user then discards.
+	for _, k := range []string{ticket.FieldQuestion, ticket.FieldMode, ticket.FieldBlockedReason} {
+		if _, err := edit.CleanText(k, f[k]); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := edit.CheckMode(f[ticket.FieldMode]); err != nil {
+		return nil, err
+	}
+	c, err := edit.Create(m.store, identity.People(m.store.Root), edit.Spec{
+		Title: f[ticket.FieldTitle], Goal: f[ticket.FieldGoal], Context: f[ticket.FieldContext],
+		Assignee: f[ticket.FieldAssignee], Creator: identity.Current(m.store.Root),
+		Tier: f[ticket.FieldModelTier], Follows: f[ticket.FieldFollows], Board: m.boardName, Body: body,
+	}, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return c.Ticket, nil
+}
+
+// setExtras writes the three fields the editor can hold and Create has no flag for.
+func (m *Model) setExtras(id string, f map[string]string) error {
+	var as []edit.Assignment
+	for _, k := range []string{ticket.FieldQuestion, ticket.FieldMode, ticket.FieldBlockedReason} {
+		if f[k] != "" {
+			as = append(as, edit.Assignment{Key: k, Value: f[k]})
+		}
+	}
+	if len(as) == 0 {
+		return nil
+	}
+	_, err := edit.Set(m.store, identity.People(m.store.Root), id, as, false)
+	return err
 }
 
 // renderSplit draws the follow-up beside the ticket it follows.

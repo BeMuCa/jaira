@@ -1,15 +1,13 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
-	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -44,21 +42,18 @@ file here is archived here, as before.
 for one rejected on its ref, 'jaira pull' does, and says so.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			why = strings.Join(strings.Fields(why), " ")
-			if why == "" {
-				return fail(ExitUsage, "usage", "reject needs --why <text>: the reason is the whole point of rejecting rather than archiving")
+			why, err := edit.RejectWhy(why)
+			if err != nil {
+				return err
 			}
-			if duplicateOf != "" && cmd.Flags().Changed("kind") {
-				return fail(ExitUsage, "usage", "--duplicate-of sets the kind to duplicate; drop --kind")
-			}
-			if kind != ticket.RejectWontfix && kind != ticket.RejectObsolete {
-				return fail(ExitUsage, "usage", "--kind is %s or %s, not %q", ticket.RejectWontfix, ticket.RejectObsolete, kind)
+			if kind, err = edit.RejectKind(kind, cmd.Flags().Changed("kind"), duplicateOf); err != nil {
+				return err
 			}
 			s, err := openStore()
 			if err != nil {
 				return err
 			}
-			t, err := loadForReject(s, args[0])
+			t, err := edit.LoadForReject(s, refs, args[0])
 			if err != nil {
 				return err
 			}
@@ -73,36 +68,14 @@ for one rejected on its ref, 'jaira pull' does, and says so.`,
 						handle, lane, handle, lane),
 				}
 			}
-			// Resolved before anything is stamped or written, so a wrong
-			// original leaves the ticket exactly as it was.
-			if duplicateOf != "" {
-				orig, _, err := s.LoadAnywhere(duplicateOf)
-				if errors.Is(err, ticket.ErrNotFound) {
-					return &codedError{code: ExitNotFound, reason: "not_found",
-						message: fmt.Sprintf("--duplicate-of %s: no such ticket on the board or filed away", duplicateOf)}
-				}
-				if err != nil {
-					return err
-				}
-				if orig.ID == t.ID {
-					return fail(ExitUsage, "usage", "%s cannot be a duplicate of itself", ticket.Handle(t.ID))
-				}
-				duplicateOf = orig.ID
-			}
-			if t.ReadOnly {
-				return rejectOnRef(cmd, t, kind, why, duplicateOf)
-			}
-			// Stamped before the ticket leaves the board, as archive does.
-			if env, _, envErr := loadEnv(s); envErr == nil {
-				_, _ = s.StampCommits(t, env.DeriveCommits)
-			}
-			dst, err := s.Reject(t.ID, kind, why, duplicateOf, time.Now())
+			res, err := edit.Reject(s, refs, t, kind, why, duplicateOf, time.Now())
 			if err != nil {
 				return err
 			}
-			if duplicateOf != "" {
-				kind = ticket.RejectDuplicate
+			if res.OnRef {
+				return reportRefRejection(cmd, res)
 			}
+			kind, dst := res.Kind, res.Dst
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), map[string]any{
 					"rejected": true, "id": t.ID, "handle": ticket.Handle(t.ID),
@@ -122,86 +95,20 @@ for one rejected on its ref, 'jaira pull' does, and says so.`,
 	return cmd
 }
 
-// loadForReject finds the ticket to reject wherever it lives: a file here, or
-// only its ref. A person saying "not this" should not have to know which.
-//
-// Not found here, it fetches once and looks again: a ticket created in another
-// clone after this one last fetched is unknown to the local refs, and "not
-// found" for a ticket that exists is the wrong answer. A ticket that is already
-// filed away — rejected or archived — is named as such, not as unknown.
-func loadForReject(s *ticket.Store, arg string) (*ticket.Ticket, error) {
-	t, err := s.Load(arg)
-	var fetchErr error
-	if errors.Is(err, ticket.ErrNotFound) && refs.Usable() == nil {
-		if fetchErr = refs.Repo.Fetch(); fetchErr == nil {
-			t, err = s.Load(arg)
-		}
-	}
-	if !errors.Is(err, ticket.ErrNotFound) {
-		if err == nil && t.ReadOnly && t.Rejected.Kind != "" {
-			return nil, alreadyRejected(t)
-		}
-		return t, err
-	}
-	if filed, _, ferr := s.LoadAnywhere(arg); ferr == nil {
-		if filed.Rejected.Kind != "" {
-			return nil, alreadyRejected(filed)
-		}
-		return nil, &codedError{code: ExitValidation, reason: "filed_away",
-			message: fmt.Sprintf("%s is already filed away (%s); 'jaira restore' brings it back first",
-				ticket.Handle(filed.ID), filepath.Base(filed.Path))}
-	}
-	if fetchErr != nil {
-		// Not here, and the remote that might know it could not be asked:
-		// "no such ticket" would be a guess.
-		return nil, &codedError{code: ExitError, reason: "no_remote",
-			message: fmt.Sprintf("%v here, and the remote could not be asked: %v\n  nothing was written; try again when the remote is reachable", err, fetchErr)}
-	}
-	return nil, &codedError{code: ExitNotFound, reason: "not_found",
-		message: fmt.Sprintf("%v — not on the board, not on a ref, not filed away", err)}
-}
-
-func alreadyRejected(t *ticket.Ticket) error {
-	return &codedError{code: ExitValidation, reason: "already_rejected",
-		message: fmt.Sprintf("%s is already rejected (%s by %s): %s",
-			ticket.Handle(t.ID), t.Rejected.Kind, t.Rejected.By, t.Rejected.Why)}
-}
-
-// rejectOnRef rejects a ticket that has no file here on its ref, and writes no
-// file anywhere: the rejection reaches everybody with their next fetch, and no
-// branch carries an archive file for a ticket nobody worked.
-func rejectOnRef(cmd *cobra.Command, t *ticket.Ticket, kind, why, duplicateOf string) error {
-	h := ticket.Handle(t.ID)
-	got, heldBy, err := refs.Reject(t.ID, kind, why, duplicateOf, time.Now())
-	switch {
-	case errors.Is(err, refsync.ErrAlreadyRejected):
-		return alreadyRejected(got)
-	case errors.Is(err, gitref.ErrRaceLost):
-		return &codedError{code: ExitValidation, reason: "race",
-			message: fmt.Sprintf("%s changed on the remote while it was being rejected; nothing was written — run the same command again", h)}
-	case errors.Is(err, refsync.ErrUnsent):
-		return &codedError{code: ExitValidation, reason: "unsent",
-			message: fmt.Sprintf("%s: %v", h, err)}
-	case errors.Is(err, ticket.ErrNotFound):
-		return &codedError{code: ExitNotFound, reason: "not_found",
-			message: fmt.Sprintf("%s: no longer on the remote; nothing was written", h)}
-	case errors.Is(err, gitref.ErrOffline), errors.Is(err, gitref.ErrNoRepo):
-		return &codedError{code: ExitError, reason: "no_remote",
-			message: fmt.Sprintf("%s lives only on its ref, and the ref could not be reached: %v\n  nothing was written; try again when the remote is reachable", h, err)}
-	case err != nil:
-		return err
-	}
-	kind = got.Rejected.Kind
+// reportRefRejection says a rejection written to the ticket's ref: no file
+// moved here, and everybody sees it after their next fetch.
+func reportRefRejection(cmd *cobra.Command, res *edit.RejectResult) error {
+	got, h := res.Ticket, ticket.Handle(res.Ticket.ID)
 	if g.jsonOut {
 		return emit(cmd.OutOrStdout(), map[string]any{
 			"rejected": true, "id": got.ID, "handle": h,
-			"kind": kind, "why": got.Rejected.Why, "path": "", "file": "", "on-ref-only": true,
+			"kind": res.Kind, "why": got.Rejected.Why, "path": "", "file": "", "on-ref-only": true,
 		})
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Rejected %s (%s)  %s\n", h, kind, got.Title)
+	fmt.Fprintf(cmd.OutOrStdout(), "Rejected %s (%s)  %s\n", h, res.Kind, got.Title)
 	fmt.Fprintf(cmd.OutOrStdout(), "Written to its ref, not to a file here — everybody sees it after their next 'jaira fetch'.\n")
-	if heldBy != "" {
-		fmt.Fprintf(cmd.ErrOrStderr(), "jaira: %s\n", refsync.HeldByWarning(h, heldBy))
+	if res.HeldBy != "" {
+		fmt.Fprintf(cmd.ErrOrStderr(), "jaira: %s\n", refsync.HeldByWarning(h, res.HeldBy))
 	}
 	return nil
 }

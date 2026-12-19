@@ -1,6 +1,8 @@
 package ticket
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"sort"
@@ -749,6 +751,14 @@ type Rejection struct {
 
 // Doc exposes the underlying document for mutation.
 func (t *Ticket) Doc() *Doc { return t.doc }
+
+// Version is an opaque token for the file as it is: it changes with every
+// write, however close together, which updated_at (whole seconds) does not.
+// A client hands back the one it read to say what its change was made against.
+func (t *Ticket) Version() string {
+	sum := sha256.Sum256(t.doc.Bytes())
+	return hex.EncodeToString(sum[:6])
+}
 
 // Clone returns a copy that shares nothing mutable with t: every slice and the
 // document are copied, so a caller that edits the copy cannot reach the

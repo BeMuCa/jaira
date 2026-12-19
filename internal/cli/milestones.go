@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/tag"
@@ -131,7 +132,7 @@ a milestone on this board, and the arrows may not form a loop.`,
 			if err != nil {
 				return fail(ExitUsage, "bad_milestone", "%v", err)
 			}
-			ids, err := resolveAll(s, args[1:])
+			ids, err := edit.ResolveAll(s, args[1:])
 			if err != nil {
 				return err
 			}
@@ -457,26 +458,7 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 	if err != nil {
 		return err
 	}
-	ids, err := resolveAll(s, args[1:])
-	if err != nil {
-		return err
-	}
-
-	var touched []string
-	ms, err := milestone.Edit(s.Root, s, refs, name, func(ms *milestone.Milestone) error {
-		for _, id := range ids {
-			changed := false
-			if add {
-				changed = ms.Add(id)
-			} else {
-				changed = ms.Remove(id)
-			}
-			if changed {
-				touched = append(touched, id)
-			}
-		}
-		return nil
-	})
+	ms, touched, err := edit.Members(s, refs, name, args[1:], add)
 	if err := editRefusal(s, name, err, ", and then tickets can go in and out of it again"); err != nil {
 		return err
 	}
@@ -785,21 +767,6 @@ func editRefusal(s *ticket.Store, name string, err error, inLogbook string) erro
 	default:
 		return err
 	}
-}
-
-// resolveAll turns handles, prefixes and full ids into full ids, refusing the
-// whole call if one of them names nothing. A milestone line pointing at no
-// ticket is a dead line that looks like a plan.
-func resolveAll(s *ticket.Store, args []string) ([]string, error) {
-	var out []string
-	for _, a := range args {
-		id, err := resolveRef(s, a)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	return out, nil
 }
 
 // milestoneJSON is one milestone as --json gives it. all is the board's

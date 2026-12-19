@@ -245,9 +245,9 @@ func (m *Model) followUp() {
 		return
 	}
 	src := m.detail
-	fields, lists, body := m.followUpFields(src, "Raised from the review of "+ticket.Handle(src.ID)+".")
+	fields, body := m.followUpFields(src, "Raised from the review of "+ticket.Handle(src.ID)+".")
 
-	t, err := m.store.Create(fields, lists, body)
+	t, err := m.createFrom(fields, body)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return

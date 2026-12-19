@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/spf13/cobra"
@@ -40,15 +41,7 @@ rather than adjectives, no jargon and no preamble.`,
 			if err != nil {
 				return err
 			}
-			text := strings.TrimSpace(strings.Join(args[1:], " "))
-			if text == "" {
-				return fail(ExitUsage, "usage", "a note with no text records nothing")
-			}
-			who := identity()
-
-			t, err := s.Mutate(args[0], func(t *ticket.Ticket) error {
-				return ticket.AppendNote(t.Doc(), text, time.Now(), who)
-			})
+			t, err := edit.Note(s, args[0], strings.Join(args[1:], " "), identity(), time.Now())
 			if err != nil {
 				return err
 			}

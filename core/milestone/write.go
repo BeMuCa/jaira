@@ -147,7 +147,51 @@ func Edit(root string, lock Locker, rec Recorder, name string, fn func(*Mileston
 		return nil, err
 	}
 	defer unlock()
+	return editLocked(root, rec, name, fn)
+}
 
+// EditAll is Edit over several milestones in one locked section: every name
+// is loaded and checked (it exists, it is not filed) under the lock before the
+// first file is written, so the check and the writes see the same state and a
+// name that cannot be written changes none. fn gets the index in names. A ref
+// that could not be queued for a written file does not stop the rest; the
+// first such error comes back at the end.
+func EditAll(root string, lock Locker, rec Recorder, names []string, fn func(i int, ms *Milestone) error) error {
+	unlock, err := lockAndMigrate(root, lock, rec)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	for _, name := range names {
+		ms, err := Load(root, name)
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("no milestone %q on this board: %w", name, err)
+		}
+		if err != nil {
+			return err
+		}
+		if ms.Filed() {
+			return &FiledError{Name: ms.Name, File: ms.FileName()}
+		}
+	}
+	var recErr error
+	for i, name := range names {
+		_, err := editLocked(root, rec, name, func(ms *Milestone) error { return fn(i, ms) })
+		var re *RecordError
+		switch {
+		case errors.As(err, &re):
+			if recErr == nil {
+				recErr = err
+			}
+		case err != nil:
+			return err
+		}
+	}
+	return recErr
+}
+
+// editLocked is Edit's work once the milestone lock is held.
+func editLocked(root string, rec Recorder, name string, fn func(*Milestone) error) (*Milestone, error) {
 	ms, err := Load(root, name)
 	if err != nil {
 		return nil, err
