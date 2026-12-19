@@ -1,0 +1,78 @@
+---
+id: 01MA7AB8GXSNJW09K8SDMF8HD1
+title: "Web detail panel, read view: everything the TUI detail shows"
+status: in-progress
+ready: true
+creator: Kinan
+assignee: Kinan
+goal: "Opening a card shows a right-hand panel with all the information of the TUI detail and sign-off screens, in Kanzo's panel style."
+context: |-
+  TUI source: internal/tui/view.go:detailBody and internal/tui/signoff.go. The panel (resizable edge, wide toggle, URL hash holds the open ticket) shows: id and lane (with 'waiting on your answer / sign-off'), assignee, creator, when, executed-by, tier, mode, tags; goal, context, done-when, blocked by (with chain), follows, waiting on, question; Outcome (what, why, resolves); Review (summary, gaps, verdict, check) with gaps coloured blocker/edge/limit/elsewhere; lane-declared fields incl. owed ones; commits with git stat; the 'before this can start' missing list; Plan, DoD and After-done checklists with proofs; the notes (older ones folded) rendered as markdown (marked + dompurify are already deps); links window (core/link/link.go:Build) incl. logbook and archive.
+  Read-only here; editing is the next ticket.
+
+  Part of the web-board epic: one Kanzo-style web board with drag and drop and every TUI feature, replacing the epic-only `jaira web`. Full design, decisions D1-D13 and API list: docs/superpowers/specs/2026-12-19-web-board-design.md (written by ticket HQD6AT; until it is merged read that ticket's context). Kanzo is AGPL-3.0, jaira is MIT: re-create the look from ~/projects/kanzo/docs/img screenshots, copy no Kanzo code or CSS. Add core/release/notes/<this ticket handle>.md for every change a user can notice.
+definition-of-done: The panel shows every section listed in the context for a ticket; empty sections are hidden
+tags:
+  - web
+blocked-by:
+  - 01MA7AAWTXH4X07XHQEB4ZWKCM
+related: []
+commits: []
+created-at: 2026-12-19T14:12:29Z
+updated-at: 2026-12-19T22:46:27Z
+updated-by: Kinan
+claimed-by: DZQ75T-948164
+claimed-at: 2026-12-19T22:44:43Z
+---
+
+# Web detail panel, read view: everything the TUI detail shows
+
+## Definition of Done
+
+- [ ] The panel shows every section listed in the context for a ticket; empty sections are hidden
+- [ ] Notes and body render as sanitized markdown; older notes are folded; review gaps use the four blocker/edge/limit/elsewhere colours
+- [ ] Checklists show state and proof per item; commits show the git stat; the missing-before-start list shows
+- [ ] Links view lists linked tickets incl. logbook and archive; blocker chain can be followed; copy-id (y) copies the full id; j/k go to next and previous ticket
+- [ ] Panel is resizable, has a wide toggle, closes with Esc, and its state lives in the URL hash; go test ./... -race green; dist committed
+- [ ] edge inputs render without breaking the panel: a ticket with only a title (every optional section hidden); 200+ notes (folded); raw HTML, <script> and javascript: links in body, notes, context and gaps (escaped or stripped); CRLF bodies; blocked_by holding a pull request ref or a handle that matches no ticket (shown as text, not a link); a foreign commit repo@sha and a failing git stat (sha list fallback)
+- [ ] a ticket id in the hash that is on the ref, in the logbook or in the archive opens read-only with its place; an unknown id shows 'not found' in the panel; a repo that cannot be opened shows its error; nothing throws
+- [ ] concurrency: a live change event for the repo refetches the open ticket; an answer that arrives after the user went on (fast j/k) is dropped, so the panel never shows a ticket other than the one in the hash
+- [ ] GET /api/repos/{repo}/tickets/{id} keeps every jaira show --json key unchanged and adds one key, panel; the TUI detail and sign-off screens call the same moved core helpers (git stat, lane fields, missing, body stripping); the spec's API row says so
+- [ ] seen by a person: the panel in a browser in dark and light theme: the sections read like the TUI detail, the gap colours are distinguishable, the grip resizes, wide covers the board, Esc closes, a reload reopens the same ticket
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] move the TUI detail helpers into core, behaviour unchanged, TUI calls them: gitStat.of -> core/gitrepo.Stat(root, shas); laneFields+fieldsWithTheirOwnRow -> core/gate.LaneFields(set, t, owed); missing -> core/gate.Missing(t); dropLeadingTitle, stripChecklistSections -> core/ticket; existing TUI tests stay green
+- [ ] failing Go test in internal/cli web hub tests: GET /api/repos/{repo}/tickets/{id} answers every jaira show --json key plus panel{notes, rest, waiting, owed, sources, lane_fields, missing, commits{shas, source, stat}, links{<kind>:[...]}} for a ticket with an owed field, commits (one foreign), blocked_by into the logbook and the archive, and a Progress section
+- [ ] implement webSource.Detail panel: ticket.Notes for notes; rest = body minus the title, checklists and Progress; waiting = answer|sign-off from the lane's RequiresQuestion/RequiresHumanExit; owed/sources from gate.OwedBy/DeclaredBy; commits = gate.Env DeriveCommits union MergeCommits + CommitsSource + gitrepo.Stat (stat empty on error); links = linksJSON groups from boardIndex(store).Relations; reuse the gate.Env web_move.go builds
+- [ ] update the spec API row for GET tickets/{id} (the panel key) in docs/superpowers/specs/2026-12-19-web-board-design.md
+- [ ] UI pure helpers with node tests: shared/lib/gaps.ts (line -> blocker|edge|limit|elsewhere, unmarked = edge); route.ts wide=1 param (parse/format, opening wide does not push history); shared/lib/neighbour.ts (next/prev id in the ticket's lane from board tickets, ends clamp); panel key guard reusing closesPanel's text-field check
+- [ ] entities/ticket: FullTicket type + fetchFull(repo, id) on /api/repos/{repo}/tickets/{id}; request token so a stale answer is dropped; refetch on the store's change event for that repo
+- [ ] widgets/ticket-panel/TicketPanel.svelte: header (handle, lane + waiting flag, place for ref/logbook/archive), meta rows, goal/context/done-when, blocked-by (links, PR refs and unknown handles as text), follows, waiting on (only in a parking lane), question, Outcome, Review with gap classes (label + colour), Lane fields with 'owed by <lane>', Commits stat in <pre> (sha list fallback), 'Before this can start' list, Plan/DoD/After-done checklists with state marker and proof, rest + notes via renderMarkdown (newest 5, older folded), Links grouped by kind; every section hidden when empty
+- [ ] PanelSlot: wide toggle button in the bar (aria-pressed), wide covers the main area; App.svelte renders TicketPanel as PanelSlot children; keys y (clipboard full id + 'copied'), j/k (neighbour via go({ticket}) replace), b (first non-PR blocker, repeat follows), l (scroll to Links), not while a text field has focus; not-found and repo-error states in the panel
+- [ ] theme tokens for the four gap classes and the waiting flags in app/styles.css, dark and light; no Kanzo code, CSS or icons (layout taken from docs/img/task-*.jpg only)
+- [ ] release note core/release/notes/MF8HD1.md: one line per user-visible change (panel opens from a card with every TUI detail section; y/j/k/b/l keys; wide toggle)
+- [ ] build dist via docker node image (npm ci && npm run build && npm test in core/web/ui), commit dist; docker go test ./... -race and go vet green
+- [ ] tick DoD 1-9 with proofs (file:line or test name); leave DoD 10 (seen by a person) for acceptance
+
+## Progress
+- **2026-12-19 20:13 · Kinan** — branch feat/mf8hd1 starts from feat/web-board-ui-write-move-api-pwa (the merged web-board milestone: HQD6AT, 4ZWKCM, V5CF3Y, 1N76JV, 94ZZ46, 0HX4Q1). If that branch is sent back, rebase this one.
+- **2026-12-19 20:15 · Kinan** — pre-process: open decisions checked, none left. Each one closed by a source:
+1. Wide toggle: the Kanzo task screenshot has an expand button in the panel bar. Wide = the panel covers the whole main area, like the TUI full-screen detail. Narrow = the width the grip sets (layout.panelW, 320px to 60% of the window).
+2. URL hash: the context says the hash holds the open ticket (route.ts already has ticket=). wide=1 goes in the hash too, so the stricter reading of DoD 5 holds. The width stays in localStorage (jaira-panel-w), as before.
+3. Older notes folded: newest 5 shown, a button shows the rest. Same as the SHOWN=5 the epic portal's TicketDetails.svelte already uses.
+4. j/k: the next or previous ticket in the same lane, in board order (updated_at newest first, D7). This is TUI moveCard. Read from live.data.tickets[lane], not from the board view's cursor.
+5. Blocker chain: each blocked-by handle is a link that opens that ticket in the panel. b opens the first blocker that is not a pull request; pressing b again follows the chain (TUI model.go case b).
+6. Links view: a Links section in the panel (the spec drawer lists links), grouped like jaira links --json (core/link Relations, logbook and archive included). l scrolls to it.
+7. Commits: the derived and recorded union with its source label, as in the TUI sign-off screen (signoff.go). The TUI detail shows recorded only; the union is the superset.
+8. Gap colours: from .jaira/lanes/review.md. The class is the word after 'note:' (blocker, edge, limit, elsewhere). An unmarked line counts as edge. Each class shows a text label beside its colour, never colour alone (spec card rule).
+9. Read-only: no action buttons. Editing is the next ticket.
+Seam to 2T196J (board view, planned in parallel): the card click or enter calls go({ticket: id}) and highlights route.ticket. Nothing else. This ticket changes only the PanelSlot block of App.svelte; 2T196J replaces the view === 'board' block.
+Data: the panel reads GET /api/repos/{repo}/tickets/{id}. That answer gains one key, panel. The jaira show --json keys stay unchanged (version is the precedent). The TUI helpers move into core so the TUI and the web share one path: gitStat to core/gitrepo, laneFields and missing to core/gate, dropLeadingTitle and stripChecklistSections to core/ticket.
