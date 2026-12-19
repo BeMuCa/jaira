@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { blockers, firstBlocker, placeOf, type FullTicket } from './full.ts';
+
+const t = (over: Partial<FullTicket>, links = {}) =>
+  ({ blocked_by: [], panel: { links }, ...over }) as unknown as FullTicket;
+
+test('place comes from where the file lies', () => {
+  assert.equal(placeOf({ 'on-ref-only': true, filed_away: '' }), 'ref');
+  assert.equal(placeOf({ 'on-ref-only': false, filed_away: '' }), 'board');
+  assert.equal(placeOf({ 'on-ref-only': false, filed_away: '/r/.jaira/archive/x.md' }), 'archive');
+  assert.equal(placeOf({ 'on-ref-only': false, filed_away: '/r/.jaira/logbook/a-1/x.md' }), 'logbook');
+  assert.equal(placeOf({ 'on-ref-only': false, filed_away: 'C:\\r\\.jaira\\archive\\x.md' }), 'archive');
+});
+
+test('only a blocker the links resolved is a link; PR refs and unknown handles are text', () => {
+  const full = t(
+    { blocked_by: ['PR#12', 'pr#x', 'NOSUCHTICKETID0000000000000000', '01MA7AAWTXH4X07XHQEB4ZWKCM'] },
+    { 'blocked-by': [{ id: '01MA7AAWTXH4X07XHQEB4ZWKCM' }] },
+  );
+  assert.deepEqual(blockers(full), [
+    { text: 'PR#12', id: null },
+    { text: 'pr#x', id: null },
+    { text: '000000', id: null },
+    { text: '4ZWKCM', id: '01MA7AAWTXH4X07XHQEB4ZWKCM' },
+  ]);
+  assert.equal(firstBlocker(full), '01MA7AAWTXH4X07XHQEB4ZWKCM');
+});
+
+test('no blockers, null blocked_by and no links: nothing to follow', () => {
+  assert.equal(firstBlocker(t({ blocked_by: null })), null);
+  assert.deepEqual(blockers(t({ blocked_by: ['X'] })), [{ text: 'X', id: null }]);
+});

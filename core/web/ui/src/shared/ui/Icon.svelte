@@ -16,6 +16,8 @@
     dot: 'M12 9a3 3 0 100 6 3 3 0 000-6z',
     menu: 'M4 7h16M4 12h16M4 17h16',
     install: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
+    wide: 'M3 12h7M6 9l-3 3 3 3M21 12h-7M18 9l3 3-3 3',
+    narrow: 'M10 12H4M7 9l-3 3 3 3M14 12h6M17 9l3 3-3 3',
     user: 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20a7 7 0 0114 0',
   } as const;
   export type IconName = keyof typeof PATHS;

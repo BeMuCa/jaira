@@ -1,0 +1,107 @@
+import type { Note, Place } from './types';
+import { handleOf } from './handle.ts';
+
+// One checklist item as 'jaira show --json' prints it.
+export interface Item {
+  n: number;
+  text: string;
+  done: boolean;
+  state: string; // todo | doing | done
+  proof: string;
+}
+
+export interface LinkRef {
+  id: string;
+  handle: string;
+  title: string;
+  lane: string;
+  place: Place;
+  done: boolean;
+  depth: number;
+}
+
+// What the server works out for the panel beyond 'jaira show --json'
+// (GET /api/repos/{repo}/tickets/{id}, key panel).
+export interface PanelData {
+  notes: Note[];
+  rest: string;
+  waiting: 'answer' | 'sign-off' | '';
+  owed: Record<string, string>;
+  sources: Record<string, string[]>;
+  lane_fields: { field: string; value: string }[];
+  missing: string[];
+  commits: { shas: string[]; source: string; stat: string };
+  links: Record<string, LinkRef[]>;
+}
+
+// The ticket in the panel: 'jaira show --json' plus panel. Only the keys the
+// panel reads are typed.
+export interface FullTicket {
+  id: string;
+  handle: string;
+  title: string;
+  status: string;
+  assignee: string;
+  creator: string;
+  created_at: string;
+  updated_at: string;
+  executed_by: string;
+  model_tier: string;
+  mode: string;
+  tags: string[] | null;
+  goal: string;
+  context: string;
+  definition_of_done: string;
+  blocked_by: string[] | null;
+  blocked_reason: string;
+  follows: string;
+  question: string;
+  outcome: { what: string; why: string; resolves: string };
+  review: { summary: string; gaps: string; verdict: string; check: string };
+  plan_items: Item[] | null;
+  dod_items: Item[] | null;
+  after_done_items: Item[] | null;
+  'on-ref-only': boolean;
+  'behind-ref': boolean;
+  filed_away: string;
+  rejected: { kind: string; why: string; by: string; at: string } | null;
+  panel: PanelData;
+}
+
+// Where the ticket lies, as show --json says it: a file in the logbook or the
+// archive, only on its ref, or on the board.
+export function placeOf(t: Pick<FullTicket, 'on-ref-only' | 'filed_away'>): Place {
+  if (t['on-ref-only']) return 'ref';
+  if (!t.filed_away) return 'board';
+  return t.filed_away.replaceAll('\\', '/').includes('/archive/') ? 'archive' : 'logbook';
+}
+
+const isPR = (s: string) => /^pr#/i.test(s.trim());
+
+// A blocked-by entry as the panel shows it: a button only when it names a
+// ticket the links window resolved; a pull request ref or a handle that
+// matches nothing is text.
+export function blockers(t: FullTicket): { text: string; id: string | null }[] {
+  const known = new Map((t.panel.links['blocked-by'] ?? []).map((l) => [l.id, l]));
+  return (t.blocked_by ?? []).map((entry) => {
+    const hit = !isPR(entry) ? known.get(entry) : undefined;
+    return { text: isPR(entry) ? entry : handleOf(entry), id: hit ? hit.id : null };
+  });
+}
+
+// b: the first blocker that is a ticket.
+export const firstBlocker = (t: FullTicket) => blockers(t).find((b) => b.id)?.id ?? null;
+
+// The words over the commit list.
+export function commitsLabel(source: string): string {
+  switch (source) {
+    case 'git':
+      return 'derived from git';
+    case 'ticket':
+      return 'recorded on the ticket';
+    case 'git+ticket':
+      return 'derived from git, plus shas only the ticket records';
+    default:
+      return '';
+  }
+}
