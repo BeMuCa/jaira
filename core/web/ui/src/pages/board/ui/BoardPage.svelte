@@ -24,7 +24,7 @@
     const k = boardKey(e);
     if (k === 'widen') toggleWiden();
     else if (k === 'band') toggleBand();
-    else if (k === 'board') onboard(untrack(() => nextBoard(data.boards, data.board === 'default' ? '' : data.board)));
+    else if (k === 'board') onboard(untrack(() => nextBoard(data.boards, data.board)));
     else return;
     e.preventDefault();
   }

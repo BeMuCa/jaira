@@ -12,8 +12,8 @@ import (
 // draws the rest from the ticket itself.
 func cardFlags(t *ticket.Ticket, set *lane.Set, env gate.Env, isMe func(string) bool) web.Card {
 	l, ok := set.Get(t.Status)
-	planDone, planTotal := settled(t.PlanItems)
-	dodDone, dodTotal := settled(t.DoDItems)
+	planDone, planTotal := settledCount(t.PlanItems)
+	dodDone, dodTotal := settledCount(t.DoDItems)
 	live := t.ClaimedBy != "" && (ticket.ClaimInLease(t) || session.ClaimProcessAlive(t.ID, t.ClaimedBy))
 	return web.Card{
 		Blocked:     len(t.BlockedBy) > 0 && !gate.Actionable(env, t),
@@ -24,13 +24,4 @@ func cardFlags(t *ticket.Ticket, set *lane.Set, env gate.Env, isMe func(string) 
 		PlanDone:    planDone, PlanTotal: planTotal,
 		DoDDone: dodDone, DoDTotal: dodTotal,
 	}
-}
-
-func settled(items []ticket.DoDItem) (done, total int) {
-	for _, it := range items {
-		if it.Settled() {
-			done++
-		}
-	}
-	return done, len(items)
 }

@@ -39,8 +39,9 @@ type Board struct {
 	// Unsent are the ids of tickets with a write still waiting for the remote.
 	Unsent   []string `json:"unsent"`
 	Warnings []string `json:"warnings"`
-	// Me is who acts here, the name "mine" cards are judged against.
-	Me string `json:"me"`
+	// StaleAfterMS is how long a session may go without a checkpoint before
+	// the page dims it.
+	StaleAfterMS int64 `json:"stale_after_ms"`
 	// Logbook are the tickets filed in the last logbook-days days, newest
 	// first, as the terminal board shows them under its terminal lane; each
 	// carries "filed", the day. They are not counted in any lane.

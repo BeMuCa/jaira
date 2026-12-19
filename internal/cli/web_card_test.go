@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -77,8 +78,8 @@ func TestWebBoardCardCarriesTheRuleBoundFlags(t *testing.T) {
 	if last.ID != "nowhere" || !last.Unknown || len(b.Tickets["nowhere"]) != 1 {
 		t.Errorf("last lane = %+v with %d tickets, want the unknown lane holding the ticket", last, len(b.Tickets["nowhere"]))
 	}
-	if b.Me != "ada" {
-		t.Errorf("me = %q", b.Me)
+	if b.StaleAfterMS != session.StaleAfter.Milliseconds() {
+		t.Errorf("stale_after_ms = %d", b.StaleAfterMS)
 	}
 }
 

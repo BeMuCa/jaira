@@ -1,9 +1,5 @@
 import type { BoardSession } from '@/entities/board';
 
-// A session that has not checkpointed for this long is dimmed, not removed:
-// a crashed session's last focus is still the most useful thing to show.
-export const STALE_MS = 20 * 60 * 1000;
-
 export interface SessionLine {
   id: string;
   quiet: boolean;
@@ -24,13 +20,15 @@ export function roughAge(ms: number): string {
 }
 
 // One line per session that has a focus or a ticket; the others say nothing.
-export function sessionLines(sessions: BoardSession[], now = Date.now()): SessionLine[] {
+// One that has not checkpointed for staleAfterMs (the server's rule) is dimmed,
+// not removed: a crashed session's last focus is still the most useful thing.
+export function sessionLines(sessions: BoardSession[], staleAfterMs: number, now = Date.now()): SessionLine[] {
   return (sessions ?? [])
     .filter((s) => s.focus || s.ticket_id)
     .map((s) => {
       const t = Date.parse(s.updated_at);
       const age = Number.isNaN(t) ? 0 : now - t;
-      const quiet = age > STALE_MS;
+      const quiet = age > staleAfterMs;
       return {
         id: s.id,
         quiet,

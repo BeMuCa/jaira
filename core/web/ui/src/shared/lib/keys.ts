@@ -6,10 +6,12 @@ export interface KeyLike {
   target: { closest?(sel: string): unknown } | null;
 }
 
+const EDITABLE = 'input, textarea, select, dialog, [role="dialog"], [contenteditable]';
+
 export const closesPanel = (e: KeyLike) =>
   e.key === 'Escape' &&
   !e.defaultPrevented &&
-  !e.target?.closest?.('input, textarea, select, dialog, [role="dialog"], [contenteditable]');
+  !e.target?.closest?.(EDITABLE);
 
 // The board's own keys, the terminal board's: z widens the empty lanes, c
 // turns the band round a worked card off, b goes to the next board. Never
@@ -22,7 +24,7 @@ export interface BoardKeyLike extends KeyLike {
 
 export function boardKey(e: BoardKeyLike): 'widen' | 'band' | 'board' | null {
   if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return null;
-  if (e.target?.closest?.('input, textarea, select, dialog, [role="dialog"], [contenteditable]')) {
+  if (e.target?.closest?.(EDITABLE)) {
     return null;
   }
   return e.key === 'z' ? 'widen' : e.key === 'c' ? 'band' : e.key === 'b' ? 'board' : null;

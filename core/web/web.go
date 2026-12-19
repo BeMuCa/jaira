@@ -139,11 +139,10 @@ type Lane struct {
 	Name string `json:"name"`
 	Kind string `json:"kind"`
 	// What a card flags by its lane, as the terminal board does: the lane
-	// waits for an answer or a sign-off, or an agent works it. Unknown is a
+	// waits for an answer or a sign-off. Unknown is a
 	// lane the board has no file for, shown read-only after the others.
 	RequiresQuestion  bool `json:"requires_question,omitempty"`
 	RequiresHumanExit bool `json:"requires_human_exit,omitempty"`
-	Agentic           bool `json:"agentic,omitempty"`
 	Unknown           bool `json:"unknown,omitempty"`
 }
 

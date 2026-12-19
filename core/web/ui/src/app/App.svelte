@@ -93,7 +93,7 @@
       toFile={live.data?.to_file ?? 0}
       onmenu={() => (layout.drawer = true)}
     />
-    {#if route.view === 'board'}<SessionsStrip sessions={live.data?.sessions ?? []} />{/if}
+    {#if route.view === 'board'}<SessionsStrip sessions={live.data?.sessions ?? []} staleAfterMs={live.data?.stale_after_ms ?? 0} />{/if}
     <main class="view">
       {#if route.view === 'epics'}
         <div class="portal">

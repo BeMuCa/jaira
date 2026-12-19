@@ -135,7 +135,7 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	}
 	env := gate.Env{People: coreidentity.People(w.root), Lanes: set, All: all, Satisfied: link.Build(w.s, set, all).Satisfied}
 	isMe := coreidentity.Matcher(w.root)
-	b.Me = coreidentity.Current(w.root)
+	b.StaleAfterMS = session.StaleAfter.Milliseconds()
 	for _, t := range mine {
 		j := ticketJSONAs(t, set, who)
 		j["card"] = cardFlags(t, set, env, isMe)

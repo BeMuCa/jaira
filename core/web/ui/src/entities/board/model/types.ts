@@ -11,7 +11,6 @@ export interface BoardLane {
   // What a card flags by its lane (the server reads them off the lane file).
   requires_question?: boolean;
   requires_human_exit?: boolean;
-  agentic?: boolean;
   // A lane the board has no file for: shown after the others, read-only.
   unknown?: boolean;
 }
@@ -63,7 +62,7 @@ export interface BoardSession {
   updated_at: string;
 }
 
-export interface BoardMilestone {
+interface BoardMilestone {
   id: string;
   name: string;
   colour: number;
@@ -81,7 +80,8 @@ export interface BoardData {
   sessions: BoardSession[];
   unsent: string[];
   warnings: string[];
-  me: string;
+  // How long a session may go without a checkpoint before it is dimmed.
+  stale_after_ms: number;
   logbook: BoardTicket[];
   to_file: number;
 }

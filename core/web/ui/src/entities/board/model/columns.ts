@@ -19,16 +19,10 @@ export interface Column {
 }
 
 // The lanes of the board as columns, in order. The logbook goes under the
-// terminal lane; a ticket whose lane is not in the list is never dropped: it
-// gets a trailing column of its own, as the terminal board draws it.
+// terminal lane; a ticket whose lane the board lacks is never dropped: the
+// server adds a trailing unknown lane for it, drawn as '? <lane>'.
 export function columns(d: Pick<BoardData, 'lanes' | 'tickets' | 'logbook'>, widen = false): Column[] {
-  const lanes = [...d.lanes];
-  const known = new Set(lanes.map((l) => l.id));
-  for (const id of Object.keys(d.tickets ?? {}).sort()) {
-    if (!known.has(id) && (d.tickets[id]?.length ?? 0) > 0) {
-      lanes.push({ id, name: id, kind: 'work', unknown: true });
-    }
-  }
+  const lanes = d.lanes;
   const terminal = lanes.find((l) => l.kind === 'terminal')?.id;
   return lanes.map((lane) => {
     const own = d.tickets?.[lane.id] ?? [];
@@ -49,7 +43,7 @@ export function columns(d: Pick<BoardData, 'lanes' | 'tickets' | 'logbook'>, wid
 // The board the b key goes to: the next in the list, the first after the
 // last. The list leads with "default", which the address spells ''.
 export function nextBoard(boards: string[], current: string): string {
-  if (boards.length < 2) return current;
+  if (boards.length < 2) return current === 'default' ? '' : current;
   const at = boards.indexOf(current === '' ? 'default' : current);
   const next = boards[(at + 1) % boards.length];
   return next === 'default' ? '' : next;

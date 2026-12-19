@@ -4,7 +4,7 @@
 
   // The agents working in this repository, one line each, between the header
   // and the lanes. Hidden when there are none; collapsible when there are.
-  let { sessions }: { sessions: BoardSession[] } = $props();
+  let { sessions, staleAfterMs }: { sessions: BoardSession[]; staleAfterMs: number } = $props();
 
   // Re-read now and then so a session that goes quiet is dimmed without a
   // change event: nothing on disk changes when an agent merely stops.
@@ -13,7 +13,7 @@
     const t = setInterval(() => (now = Date.now()), 30_000);
     return () => clearInterval(t);
   });
-  const lines = $derived(sessionLines(sessions, now));
+  const lines = $derived(sessionLines(sessions, staleAfterMs, now));
 </script>
 
 {#if lines.length > 0}

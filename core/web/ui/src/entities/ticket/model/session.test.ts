@@ -3,18 +3,19 @@ import assert from 'node:assert/strict';
 import { roughAge, sessionLines } from './session.ts';
 
 const now = Date.parse('2026-12-19T12:00:00Z');
+const STALE = 20 * 60_000;
 const at = (min: number) => new Date(now - min * 60_000).toISOString();
 
 test('no sessions, no lines; a session with neither focus nor ticket is skipped', () => {
-  assert.deepEqual(sessionLines([], now), []);
-  assert.deepEqual(sessionLines([{ id: 'a', focus: '', updated_at: at(1) }], now), []);
+  assert.deepEqual(sessionLines([], STALE, now), []);
+  assert.deepEqual(sessionLines([{ id: 'a', focus: '', updated_at: at(1) }], STALE, now), []);
 });
 
 test('a live session is plain, a quiet one is dimmed and says how long', () => {
   const [live, quiet] = sessionLines([
     { id: 'a', focus: 'fixing', ticket_id: '01MA7AB0N5P69YHSDPQV2T196J', model: 'opus', updated_at: at(5) },
     { id: 'b', focus: 'idle', updated_at: at(25) },
-  ], now);
+  ], STALE, now);
   assert.equal(live.quiet, false);
   assert.equal(live.handle, '2T196J');
   assert.equal(quiet.quiet, true);
@@ -22,7 +23,7 @@ test('a live session is plain, a quiet one is dimmed and says how long', () => {
 });
 
 test('an unreadable time is not quiet', () => {
-  assert.equal(sessionLines([{ id: 'a', focus: 'x', updated_at: 'nope' }], now)[0].quiet, false);
+  assert.equal(sessionLines([{ id: 'a', focus: 'x', updated_at: 'nope' }], STALE, now)[0].quiet, false);
 });
 
 test('rough age', () => {

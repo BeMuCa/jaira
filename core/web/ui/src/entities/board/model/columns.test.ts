@@ -36,14 +36,13 @@ test('no terminal lane, no logbook cards', () => {
   assert.equal(c.cards.length, 0);
 });
 
-test('an unknown lane is titled with a question mark; a lane the list lacks is added, never dropped', () => {
+test('an unknown lane is titled with a question mark', () => {
   const cols = columns({
     lanes: [lane('todo'), lane('old', 'work', { unknown: true })],
-    tickets: { todo: [], old: [tk('A')], ghost: [tk('G')], none: [] },
+    tickets: { todo: [], old: [tk('A')] },
     logbook: [],
   });
-  assert.deepEqual(cols.map((c) => c.title), ['todo', '? old', '? ghost']);
-  assert.equal(cols[2].cards[0].ticket.id, 'G');
+  assert.deepEqual(cols.map((c) => c.title), ['todo', '? old']);
 });
 
 test('500 tickets in one lane build quickly', () => {
