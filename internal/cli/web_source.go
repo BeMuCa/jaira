@@ -44,6 +44,9 @@ type webSource struct {
 	// (the watcher also calls it) must not swallow the news.
 	cfgPath, cfgSig string
 	reopen          bool
+	// beforeMove runs inside the lock at the start of each move; a test sets it
+	// to panic.
+	beforeMove func()
 }
 
 // newWebSource opens the board at root for the page. The syncer is built as

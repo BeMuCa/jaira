@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
@@ -92,29 +94,77 @@ func init() {
 }
 
 // events, while it is set, takes plugin events off the caller's path: the
-// terminal board sets it, so a move there never waits for a plugin, which may
-// take up to five seconds. The CLI leaves it nil and runs them before it
-// exits, as docs/PLUGINS.md describes.
-var events chan func()
+// terminal board and 'jaira web' set it, so a move there never waits for a
+// plugin, which may take up to five seconds. The CLI leaves it nil and runs
+// them before it exits, as docs/PLUGINS.md describes.
+var events atomic.Pointer[eventQueue]
+
+// eventQueue runs queued events in the order they were queued, on one
+// goroutine. It is unbounded, so queueing never blocks a caller that holds a
+// write lock.
+// shortcut: no cap, a flood of moves holds one closure each in memory; cap it if that ever shows.
+type eventQueue struct {
+	mu     sync.Mutex
+	cond   *sync.Cond
+	q      []func()
+	closed bool
+	done   chan struct{}
+}
+
+// push queues fire; false means the queue is shut and the caller runs it.
+func (e *eventQueue) push(fire func()) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.closed {
+		return false
+	}
+	e.q = append(e.q, fire)
+	e.cond.Signal()
+	return true
+}
+
+func (e *eventQueue) run() {
+	defer close(e.done)
+	for {
+		e.mu.Lock()
+		for len(e.q) == 0 && !e.closed {
+			e.cond.Wait()
+		}
+		if len(e.q) == 0 {
+			e.mu.Unlock()
+			return
+		}
+		fire := e.q[0]
+		e.q = e.q[1:]
+		e.mu.Unlock()
+		fire()
+	}
+}
 
 // queueEvents starts the one goroutine that runs queued events in the order
 // they were queued. stop drains the queue and waits for it, so quitting the
-// board loses no event.
+// board loses no event; an event that arrives after stop runs in its caller.
 func queueEvents() (stop func()) {
-	ch := make(chan func(), 64)
-	done := make(chan struct{})
-	go func() {
-		for fire := range ch {
-			fire()
-		}
-		close(done)
-	}()
-	events = ch
+	e := &eventQueue{done: make(chan struct{})}
+	e.cond = sync.NewCond(&e.mu)
+	go e.run()
+	events.Store(e)
 	return func() {
-		events = nil
-		close(ch)
-		<-done
+		events.CompareAndSwap(e, nil)
+		e.mu.Lock()
+		e.closed = true
+		e.cond.Signal()
+		e.mu.Unlock()
+		<-e.done
 	}
+}
+
+// dispatchEvent queues fire when a queue is running, else runs it here.
+func dispatchEvent(fire func()) {
+	if e := events.Load(); e != nil && e.push(fire) {
+		return
+	}
+	fire()
 }
 
 // runBoard runs the terminal board with its plugin events queued.
@@ -155,9 +205,5 @@ func firePlugins(event string, s *ticket.Store, t *ticket.Ticket, from string, l
 	}
 	env := plugin.Env{Root: s.Root, Board: cmp.Or(t.Board, lane.DefaultBoardName), Version: release.Current}
 	fire := func() { plugin.Fire(ids, event, payload, env) }
-	if events != nil {
-		events <- fire
-		return
-	}
-	fire()
+	dispatchEvent(fire)
 }

@@ -2160,14 +2160,14 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	// what was wrong with it — the loss fe5a979 kept the follow-up ticket for.
 	// An empty reason keeps the prompt open, as reject's does.
 	note := ""
-	if m.sendsBackFromPerson(full.Status, target.ID) {
+	if m.lanes.PersonSendBack(full.Status, target.ID) {
 		if why == "" {
 			m.sendingBack = &sendBack{id: full.ID, from: full.Status, target: target, back: m.returnTo}
 			m.input = ""
 			m.mode = modeSendBack
 			return
 		}
-		note = fmt.Sprintf("sent back to %s from %s: %s", target.ID, full.Status, why)
+		note = lane.SendBackNote(target.ID, full.Status, why)
 	}
 	// Moving an unassigned ticket claims it — the same rule the CLI's move
 	// applies. Set before the gate check so the promotion gate's assignee
@@ -2224,14 +2224,6 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	if trimMsg != "" {
 		m.notify(trimMsg, false)
 	}
-}
-
-// sendsBackFromPerson reports a move from a lane a person decides in — one
-// only a person may move work on from, or one a question waits in — to an
-// earlier lane: the give-back that has to say why.
-func (m *Model) sendsBackFromPerson(from, to string) bool {
-	l, ok := m.lanes.Get(from)
-	return ok && (l.RequiresHumanExit || l.RequiresQuestion) && m.lanes.SendsBack(from, to)
 }
 
 // sendBackPrompt is the status line while a send-back waits for its reason.

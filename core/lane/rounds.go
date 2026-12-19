@@ -1,6 +1,10 @@
 package lane
 
-import "github.com/BeMuCa/jaira/core/ticket"
+import (
+	"fmt"
+
+	"github.com/BeMuCa/jaira/core/ticket"
+)
 
 // SendsBack reports a move to an earlier lane of the board, the one that
 // starts a new round. Parking does not: a ticket going to blocked and coming
@@ -20,6 +24,15 @@ func (s *Set) SendsBack(from, to string) bool {
 		}
 	}
 	return true
+}
+
+// PersonSendBack reports a move from a lane a person decides in — one only a
+// person may move work on from, or one a question waits in — to an earlier
+// lane: the give-back that has to say why. One definition for the terminal
+// board and the web page.
+func (s *Set) PersonSendBack(from, to string) bool {
+	l, ok := s.Get(from)
+	return ok && (l.RequiresHumanExit || l.RequiresQuestion) && s.SendsBack(from, to)
 }
 
 // RoundsLeft is how many more times l may send t back before a person
@@ -62,4 +75,11 @@ func (s *Set) PersonLane(l *Lane) string {
 		}
 	}
 	return ""
+}
+
+// SendBackNote is the note work a person sends back leaves with: the reason,
+// so the next session does not find the ticket in an earlier lane with no word
+// of what was wrong. One wording for the terminal board and the web page.
+func SendBackNote(to, from, why string) string {
+	return fmt.Sprintf("sent back to %s from %s: %s", to, from, why)
 }

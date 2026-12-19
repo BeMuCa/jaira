@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -311,5 +313,70 @@ func TestBoardEventsDoNotWaitForThePlugin(t *testing.T) {
 	firePlugins("move", s, tk, "backlog", env.Lanes)
 	if raw, _ := os.ReadFile(ran); string(raw) != "x\nx\n" {
 		t.Fatalf("without a queue the plugin ran %q by the time firePlugins returned", raw)
+	}
+}
+
+// Queueing never blocks, however many events wait behind a slow one: a caller
+// holding the page's write lock is never held by a plugin. Stop runs them all,
+// in order.
+func TestEventQueueNeverBlocksTheCaller(t *testing.T) {
+	stop := queueEvents()
+	release := make(chan struct{})
+	var mu sync.Mutex
+	var ran []int
+	record := func(i int) func() {
+		return func() { mu.Lock(); ran = append(ran, i); mu.Unlock() }
+	}
+	dispatchEvent(func() { <-release })
+	const n = 300 // far past any fixed buffer
+	pushed := make(chan struct{})
+	go func() {
+		for i := 0; i < n; i++ {
+			dispatchEvent(record(i))
+		}
+		close(pushed)
+	}()
+	select {
+	case <-pushed:
+	case <-time.After(5 * time.Second):
+		close(release)
+		stop()
+		t.Fatal("queueing blocked behind a running event")
+	}
+	close(release)
+	stop()
+	if len(ran) != n {
+		t.Fatalf("ran %d events, want %d", len(ran), n)
+	}
+	for i, v := range ran {
+		if v != i {
+			t.Fatalf("event %d ran at position %d: order lost", v, i)
+		}
+	}
+}
+
+// Stopping while events are still being fired loses none and sends on nothing
+// closed: each runs exactly once, queued or, after stop, in its caller. Run
+// with -race.
+func TestEventQueueStopWhileFiring(t *testing.T) {
+	for round := 0; round < 50; round++ {
+		stop := queueEvents()
+		var ran atomic.Int64
+		var wg sync.WaitGroup
+		const firers, each = 4, 25
+		for g := 0; g < firers; g++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for i := 0; i < each; i++ {
+					dispatchEvent(func() { ran.Add(1) })
+				}
+			}()
+		}
+		stop()
+		wg.Wait()
+		if got := ran.Load(); got != firers*each {
+			t.Fatalf("round %d: %d events ran, want %d", round, got, firers*each)
+		}
 	}
 }
