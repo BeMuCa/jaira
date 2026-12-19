@@ -83,7 +83,7 @@ paths are under one origin, `http://127.0.0.1:4747`.
 | Method, path | Status | Answer |
 |---|---|---|
 | `GET /api/hello` | built | `{"app":"jaira-web","version","pid"}`. How a second `jaira web` tells a jaira server from anything else on the port. |
-| `GET /api/repos` | built | `[{key, name, root, open, start?, error?}]` in project-list order. `open` is the open-ticket count; `start` is true on the repo the legacy `/api/` epic endpoints serve. A repo that cannot be opened is listed with `error`; the others serve. |
+| `GET /api/repos` | built | `[{key, name, root, open, start?, hidden?, error?}]` in project-list order. `open` is the open-ticket count; `start` is true on the repo the legacy `/api/` epic endpoints serve. A repo that cannot be opened is listed with `error`; the others serve. A start repo the project list does not hold (a linked worktree) is appended last with `start` and `hidden`, so the UI knows what `/api/` serves; the UI never lists or selects it. |
 | `GET /api/events` | built | Server-sent events, below. |
 
 The list is the project list plus the repo `jaira web` was started in

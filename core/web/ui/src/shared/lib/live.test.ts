@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backoff, CLOSED, correction, createLive, type Deps, type LiveState, type RepoInfo, type Stream } from './live.ts';
+import { backoff, CLOSED, correction, createLive, epicsNotice, initialState, repoListState, type Deps, type LiveState, type RepoInfo, type Stream } from './live.ts';
 
 class FakeStream implements Stream {
   readyState = 1;
@@ -331,4 +331,31 @@ test('/api/repos tells which repo the epic portal serves, and it survives a relo
   r.streams[0].emit('repos');
   await r.answer('/api/repos', [repo('a', { start: true }), repo('b')]);
   assert.equal(r.state.repos.find((x) => x.start)?.key, 'a');
+});
+
+test('a hidden start repo is not listed but still says what Epics serves', async () => {
+  const r = await started([repo('a'), repo('w', { start: true, hidden: true })], ['a', '']);
+  assert.deepEqual(r.state.repos.map((x) => x.key), ['a']);
+  assert.equal(r.state.startKey, 'w');
+  assert.equal(epicsNotice(r.state), true);
+});
+
+test('the Epics notice shows on every repo but the start repo', async () => {
+  const r = await started([repo('a', { start: true }), repo('b')], ['a', '']);
+  assert.equal(epicsNotice(r.state), false);
+  r.live.select('b', '');
+  assert.equal(epicsNotice(r.state), true);
+});
+
+test('a failed /api/repos is an error state, not an empty list', async () => {
+  const r = rig();
+  r.live.select('', '');
+  r.live.start();
+  assert.equal(repoListState(initialState()), 'loading');
+  await r.fail('/api/repos', 500, 'boom');
+  assert.equal(repoListState(r.state), 'error');
+});
+
+test('an empty answer is the empty state', async () => {
+  assert.equal(repoListState((await started([])).state), 'empty');
 });

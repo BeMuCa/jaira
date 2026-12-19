@@ -187,6 +187,17 @@ func TestHubServesEachRepoUnderItsKey(t *testing.T) {
 	}
 }
 
+func TestHubReposSaysAHiddenStartRepo(t *testing.T) {
+	f := newFixture(t, "alpha", "beta")
+	f.hub.Start = f.root("beta")
+	f.remove(f.hub.Start)
+	f.hub.Reconcile()
+	got := f.repos()
+	if len(got) != 2 || got[0].Start || got[0].Hidden || !got[1].Start || !got[1].Hidden || got[1].Name != "beta" {
+		t.Fatalf("repos = %+v, want alpha plus beta as the hidden start", got)
+	}
+}
+
 func TestHubWithoutAStartRepoAnswersNoBoardHere(t *testing.T) {
 	f := newFixture(t, "alpha")
 	f.hub.Reconcile()

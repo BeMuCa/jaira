@@ -4,7 +4,7 @@
   import { Sidebar } from '@/widgets/sidebar';
   import { Header } from '@/widgets/header';
   import { PanelSlot } from '@/widgets/panel-slot';
-  import { correction } from '@/shared/lib/live';
+  import { correction, epicsNotice, repoListState } from '@/shared/lib/live';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { go, route } from './model/route.svelte';
@@ -27,7 +27,7 @@
   });
 
   const repoInfo = $derived(live.repos.find((r) => r.key === live.repo));
-  const startKey = $derived(live.repos.find((r) => r.start)?.key);
+  const listState = $derived(repoListState(live));
   const lanes = $derived(live.data?.lanes ?? []);
   const ticket = $derived.by(() => {
     if (!route.ticket || !live.data) return null;
@@ -51,6 +51,7 @@
 <div class="shell">
   <Sidebar
     repos={live.repos}
+    failed={listState === 'error'}
     repo={live.repo}
     boards={live.data?.boards ?? []}
     board={live.board}
@@ -78,16 +79,19 @@
     <main class="view">
       {#if route.view === 'epics'}
         <div class="portal">
-          {#if startKey && live.repo && live.repo !== startKey}
+          {#if epicsNotice(live)}
             <p class="muted">Epics shows the repository jaira web was started in. Other repositories come later.</p>
           {/if}
           <ReviewPage />
         </div>
       {:else if route.view === 'board'}
         <div class="state">
-          {#if !live.reposLoaded}
+          {#if listState === 'loading'}
             <p class="muted">Loading…</p>
-          {:else if live.repos.length === 0}
+          {:else if listState === 'error'}
+            <p>The repositories could not be loaded.</p>
+            <p class="muted">{live.reposError}</p>
+          {:else if listState === 'empty'}
             <p>No repositories yet.</p>
             <p class="muted">Run <code>jaira init</code> in a repository, then reload.</p>
           {:else if repoInfo?.error}

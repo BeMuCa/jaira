@@ -5,10 +5,11 @@
   import Icon, { type IconName } from '@/shared/ui/Icon.svelte';
 
   let {
-    repos, repo, boards, board, view, rail, drawer, mode,
+    repos, failed = false, repo, boards, board, view, rail, drawer, mode,
     onrepo, onboard, onview, onmode, onrail, onclose,
   }: {
     repos: RepoInfo[];
+    failed?: boolean; // the repo list could not be loaded
     repo: string;
     boards: string[];
     board: string; // '' is the default board
@@ -59,7 +60,7 @@
           {#if r.error}<span class="err" role="img" aria-label="cannot be opened"></span>{:else if !rail}<span class="count">{r.open}</span>{/if}
         </button>
       {:else}
-        {#if !rail}<p class="empty">No repositories yet.</p>{/if}
+        {#if !rail}<p class="empty">{failed ? 'Repositories could not be loaded.' : 'No repositories yet.'}</p>{/if}
       {/each}
     </div>
 
