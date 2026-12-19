@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    NoteItem, PLACE_LABELS, blockers, commitsLabel, firstBlocker, placeOf,
+    NoteItem, PLACE_LABELS, blockers, commitsLabel, firstBlocker, handleOf, placeOf,
     type FullTicket, type Item,
   } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
@@ -111,6 +111,14 @@
 
 <svelte:window onkeydown={key} />
 
+<!-- A field's value, or who still owes it; `from` adds the lanes that declare it. -->
+{#snippet val(field: string, value: string, from: boolean)}
+  {#if value.trim()}
+    {#if from && src(field)}<span class="muted">({src(field)})</span>{/if}
+    <span class="text">{value}</span>
+  {:else}<span class="muted">owed by {owed(field)}</span>{/if}
+{/snippet}
+
 {#snippet checks(title: string, items: Item[] | null)}
   {#if items && items.length > 0}
     <section>
@@ -161,7 +169,7 @@
     {#if goalShown}
       <section>
         <h3>Goal</h3>
-        {#if ticket.goal.trim()}<p class="text">{ticket.goal}</p>{:else}<p class="muted">owed by {owed('goal')}</p>{/if}
+        <p class="text">{@render val('goal', ticket.goal, false)}</p>
       </section>
     {/if}
     {#if ticket.context.trim()}<section><h3>Context</h3><p class="text">{ticket.context}</p></section>{/if}
@@ -184,8 +192,8 @@
     {/if}
     {#if ticket.follows}<section><h3>Follows</h3><p class="refs">
       {#if p?.links.follows?.some((l) => l.id === ticket.follows)}
-        <button class="ref" onclick={() => onopen(ticket.follows)}>{ticket.follows.slice(-6)}</button>
-      {:else}<span class="ref plain">{ticket.follows.slice(-6)}</span>{/if}
+        <button class="ref" onclick={() => onopen(ticket.follows)}>{handleOf(ticket.follows)}</button>
+      {:else}<span class="ref plain">{handleOf(ticket.follows)}</span>{/if}
     </p></section>{/if}
     {#if ticket.blocked_reason.trim() && parking}
       <section><h3>Waiting on</h3><p class="text">{ticket.blocked_reason}</p></section>
@@ -198,12 +206,7 @@
         <dl class="meta">
           {#each outcome as [label, field, value] (field)}
             <dt>{label}</dt>
-            <dd>
-              {#if value.trim()}
-                {#if src(field)}<span class="muted">({src(field)})</span>{/if}
-                <span class="text">{value}</span>
-              {:else}<span class="muted">owed by {owed(field)}</span>{/if}
-            </dd>
+            <dd>{@render val(field, value, true)}</dd>
           {/each}
         </dl>
       </section>
@@ -215,7 +218,7 @@
         <dl class="meta">
           {#each reviewRows.slice(0, 1) as [label, field, value] (field)}
             <dt>{label}</dt>
-            <dd>{#if value.trim()}<span class="text">{value}</span>{:else}<span class="muted">owed by {owed(field)}</span>{/if}</dd>
+            <dd>{@render val(field, value, false)}</dd>
           {/each}
           {#if gaps.length > 0 || owed('review-gaps')}
             <dt>gaps</dt>
@@ -231,7 +234,7 @@
           {/if}
           {#each reviewRows.slice(1) as [label, field, value] (field)}
             <dt>{label}</dt>
-            <dd>{#if value.trim()}<span class="text">{value}</span>{:else}<span class="muted">owed by {owed(field)}</span>{/if}</dd>
+            <dd>{@render val(field, value, false)}</dd>
           {/each}
         </dl>
       </section>
@@ -243,12 +246,7 @@
         <dl class="meta">
           {#each p.lane_fields as f (f.field)}
             <dt>{f.field}</dt>
-            <dd>
-              {#if f.value.trim()}
-                {#if src(f.field)}<span class="muted">({src(f.field)})</span>{/if}
-                <span class="text">{f.value}</span>
-              {:else}<span class="muted">owed by {owed(f.field)}</span>{/if}
-            </dd>
+            <dd>{@render val(f.field, f.value, true)}</dd>
           {/each}
         </dl>
       </section>

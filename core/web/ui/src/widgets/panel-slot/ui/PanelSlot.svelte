@@ -5,17 +5,17 @@
 
   // The right panel. It is open while a ticket id is in the route; what is
   // inside is TicketPanel, which fills `children`.
-  let { id, ticket, width, narrow, wide = false, onclose, onresize, onwide, children }: {
+  let { id, ticket, width, narrow, wide, onclose, onresize, onwide, children }: {
     id: string;
     ticket: { handle: string; title: string } | null;
     width: number;
     narrow: boolean;
     // The panel covers the main area (the page hides it).
-    wide?: boolean;
+    wide: boolean;
     onclose: () => void;
     onresize: (w: number) => void;
-    onwide?: () => void;
-    children?: Snippet;
+    onwide: () => void;
+    children: Snippet;
   } = $props();
 
   let dragging = $state(false);
@@ -52,7 +52,7 @@
   <div class="bar">
     <span class="handle">{ticket?.handle ?? id}</span>
     <span class="grow"></span>
-    {#if !narrow && onwide}
+    {#if !narrow}
       <button class="x" onclick={onwide} aria-pressed={wide} aria-label="Wide panel" title={wide ? 'Narrow panel' : 'Wide panel'}>
         <Icon name={wide ? 'narrow' : 'wide'} />
       </button>
@@ -60,11 +60,7 @@
     <button class="x" onclick={onclose} aria-label="Close panel" title="Close (Esc)"><Icon name="close" /></button>
   </div>
   <div class="body">
-    {#if children}
-      {@render children()}
-    {:else}
-      <h2>{ticket?.title ?? 'Ticket not on this board'}</h2>
-    {/if}
+    {@render children()}
   </div>
 </aside>
 
@@ -83,5 +79,4 @@
   .x { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); }
   .x:hover { background: var(--hover); color: var(--text); }
   .body { flex: 1; min-width: 0; overflow-y: auto; padding: 0 1.25rem 1.25rem; }
-  .body h2 { font-size: 1.25rem; font-weight: 650; }
 </style>

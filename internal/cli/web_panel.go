@@ -7,7 +7,6 @@ import (
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/validate"
-	"github.com/BeMuCa/jaira/core/web"
 )
 
 // panel is what the page's detail panel shows beyond 'jaira show --json': the
@@ -16,10 +15,7 @@ import (
 // ticket.MergeCommits, gitrepo.Stat), so the two cannot describe one ticket
 // differently. Called with w.mu held.
 func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
-	notes := []web.Note{}
-	for _, n := range ticket.Notes(t.Body) {
-		notes = append(notes, web.Note{At: n.At, Author: n.Author, Text: n.Text})
-	}
+	notes := webNotes(t.Body)
 	waiting := ""
 	if l, ok := set.Get(t.Status); ok {
 		switch {
