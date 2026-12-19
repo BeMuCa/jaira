@@ -1,7 +1,7 @@
 ---
 id: 01MA7A9ACFNYZQ75VJNHHQD6AT
 title: "Web board server: one multi-repo jaira web with read API and live events"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -35,20 +35,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-19T14:11:25Z
-updated-at: 2026-12-19T14:53:53Z
+updated-at: 2026-12-19T14:57:36Z
 updated-by: Kinan
 claimed-by: DZQ75T-2360333
 claimed-at: 2026-12-19T14:50:29Z
 outcome-what: "jaira web is now one multi-repo server: core/web.Hub serves every repo of core/project.Load on 127.0.0.1:4747 (--port overrides, 0 = free) with /api/hello, /api/repos, /api/repos/{repo}/board, /api/repos/{repo}/tickets/{id} (jaira show --json shape), the legacy epic endpoints on the start repo and under /api/repos/{repo}/, and /api/events (SSE from a shared core/watch watcher per repo plus a 2 s fingerprint rescan, coalescing per client, keepalive 15 s); a second jaira web on a jaira server only opens the browser, a foreign port exits non-zero naming --port. Per-repo webSource owns its store, syncer and identity so no CLI global is read on the web path; writes now require Content-Type application/json; spec in docs/superpowers/specs/2026-12-19-web-board-design.md."
 outcome-why: "The web board UI needs one stable address for all repos, the TUI's board data as JSON and a live event stream, and the old portal assumed one repo through process globals."
 outcome-resolves: "DoD 1-12 (13 is the person's Windows check); go vet and go test ./... -race green. Checked concurrency, error paths, unusual input and permissions: see the notes."
-review-summary: |-
-  internal/cli/web_source.go:55-63 newWebSource repeats attachRefs' syncer wiring (internal/cli/refs.go:36-46: refsync.New with RemoteFor, IsMine via coreidentity.IsMe, s.Recorder and s.Source) - extract one helper in internal/cli/refs.go taking the name func, used by both; attachRefs keeps only the global assignment and refs.Name=shownName
-  core/web/hub.go:156 Hub.Run has no caller - internal/cli/web.go:162/164 calls Reconcile then go Loop; delete Run
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "removed webSource.epicRefs (wrapper that only forwarded w.y); merged openRecovered and scan in core/web/hub.go into one recoverRepo[T] (two copies of the same panic guard); Board in internal/cli/web_board.go now filters with the existing onBoard (internal/cli/root.go) instead of its own lane.BoardOf loop; dropped the once-used who in newWebSource. Left: core/web/log.go recovered not reused for repo panics because it puts a stack into the error text that /api/repos shows and the change check compares; broker.clientCount is only read by tests; webLogPath adds one more unexported JAIRA_HOME lookup beside six pre-existing ones (project, lane, identity, settings, session, selfupdate) with no shared helper to call; Hub.logf duplicates Server.logf (two lines each); Scan's lane.Load and List per repo every 2 s is the DoD's rescan, not hoistable. go vet, gofmt and go test -race for core/web, core/watch, internal/cli, internal/tui green (docker golang:1.27)."
 ---
 
 # Web board server: one multi-repo jaira web with read API and live events
@@ -117,3 +116,4 @@ blocker-rule left at the default; stop-after-fix off (this is code).
 - **2026-12-19 14:45 · Kinan** — Windows second-instance (DoD 13) is left for a person: logic is platform-free (listen error -> addrInUse by errno or text -> GET /api/hello -> openBrowser), GOOS=windows builds, but nobody ran it there. Smoke-tested on linux with the built binary: second 'jaira web' printed 'already running', exit 0; --port on a python http.server printed 'port 4848 is taken by something that is not jaira web; use --port to pick another', exit 1. Bug classes checked: concurrency (webSource.mu per repo, hub/entry/broker locks, -race green on two repos hit concurrently), error paths (Open/scan panics become the repo's error, a failed repo is retried each rescan, SSE write error ends the stream, write deadline 10 s), unusual input (invalid board name 400, unknown repo/ticket/board 404, repo name with spaces/Windows path in RepoKey), permissions (Host + Origin + application/json guard on the hub, SSE is GET so only readable same-origin since no CORS headers). Known limit: project.Load drops dirs without .jaira, so a deleted repo vanishes instead of showing an error.
 - **2026-12-19 14:50 · Kinan** — critique (round 1, whole diff read): two findings. (1) internal/cli/web_source.go:55-63 newWebSource is a third copy of the ref-syncer wiring that attachRefs already does in the same package (internal/cli/refs.go:36-46): refsync.New(s, settings RemoteFor, actor), IsMine through coreidentity.IsMe, s.Recorder = y, s.Source = y. Extract one helper in internal/cli/refs.go (e.g. newRefSyncer(s, name func(string) string)) and call it from attachRefs (which then only sets refs/openedStore) and from newWebSource; tui.newSyncer stays, it is another package and outside this ticket. (2) core/web/hub.go:156 Hub.Run has no caller: internal/cli/web.go runs hub.Reconcile() then go hub.Loop(stop); delete Run. Let stand on purpose: per-repo fetch loop for every listed repo (DoD 5 keeps fetch-every-minute), Roots appending a throwaway start repo (project.Remember skips throwaway dirs, so the append is needed), legacy GET /api/tickets/{id} keeping its old shape (pre-process decision note 14:21), application/json guard (release note says it). For testing, not critique: DoD 10 names 'deleted dir' but the 14:41/14:45 notes say a deleted repo vanishes from /api/repos because project.Load drops it - check the ticked DoD 10 against that.
 - **2026-12-19 14:53 · Kinan** — in-progress round 2: critique findings closed. (1) newRefSyncer(s, name) in internal/cli/refs.go is the one syncer wiring; attachRefs keeps only refs/openedStore, newWebSource passes its own name func. (2) Hub.Run deleted (no caller). Also noted for testing: DoD 10 'deleted dir' - project.Load drops dirs without .jaira, so a deleted repo vanishes rather than showing an error; unopenable repos (broken lanes, unreadable tickets dir) do show with their error. go vet + go test ./... -race green (docker golang:1.27).
+- **2026-12-19 14:54 · Kinan** — critique (round 2, read only round-1 findings and 95ef9959): both closed. (1) internal/cli/refs.go newRefSyncer is now the single syncer wiring, called by attachRefs and newWebSource with only the name func differing. (2) Hub.Run removed from core/web/hub.go, no caller or test referenced it. No new finding. Worktree diff holds only .jaira/lanes/in-progress.md, unrelated to this ticket. DoD 13 stays for a person.

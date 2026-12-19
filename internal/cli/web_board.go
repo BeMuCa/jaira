@@ -76,15 +76,10 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	}
 	warnings = append(warnings, problems...)
 
-	// Only this board's tickets: a ticket of another board sits in lanes
-	// this one does not have.
-	var mine []*ticket.Ticket
+	mine := onBoard(all, board)
 	statuses := []string{}
-	for _, t := range all {
-		if lane.BoardOf(t) == board {
-			mine = append(mine, t)
-			statuses = append(statuses, t.Status)
-		}
+	for _, t := range mine {
+		statuses = append(statuses, t.Status)
 	}
 	sort.Slice(mine, func(i, j int) bool {
 		if mine[i].UpdatedAt.Equal(mine[j].UpdatedAt) {

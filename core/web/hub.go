@@ -298,7 +298,7 @@ func (h *Hub) Reconcile() {
 func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 	e.mu.Lock()
 	if e.handle == nil {
-		hd, err := openRecovered(h.Open, e.root)
+		hd, err := recoverRepo(func() (*Handle, error) { return h.Open(e.root) })
 		if err != nil {
 			msg := err.Error()
 			ch := e.err != msg
@@ -327,7 +327,7 @@ func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 	hd := e.handle
 	e.mu.Unlock()
 
-	sc, err := scan(hd)
+	sc, err := recoverRepo(hd.Board.Scan)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if err != nil {
@@ -351,27 +351,16 @@ func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 	return changed
 }
 
-// openRecovered is Open with a panic turned into the repository's error, for
-// the reason scan is.
-func openRecovered(open func(string) (*Handle, error), root string) (hd *Handle, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			hd, err = nil, fmt.Errorf("panic: %v", r)
-		}
-	}()
-	return open(root)
-}
-
-// scan runs the cheap look and turns a panic in it into an error: one broken
-// repository must not take the rescan, and with it every other repository,
-// down.
-func scan(hd *Handle) (sc Scanned, err error) {
+// recoverRepo runs one repository's Open or Scan with a panic turned into its
+// error: one broken repository must not take the rescan, and with it every
+// other repository, down.
+func recoverRepo[T any](f func() (T, error)) (v T, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("panic: %v", r)
 		}
 	}()
-	return hd.Board.Scan()
+	return f()
 }
 
 // watch forwards the file watcher's bursts as events. Called with e.mu held.
@@ -392,7 +381,7 @@ func (e *repoEntry) watch(h *Hub, hd *Handle) {
 				sort.Strings(paths)
 				// The rescan compares against this fingerprint; moving it
 				// here keeps one change from arriving twice.
-				if sc, err := scan(hd); err == nil {
+				if sc, err := recoverRepo(hd.Board.Scan); err == nil {
 					e.mu.Lock()
 					e.fp, e.seen, e.open = sc.Fingerprint, true, sc.Open
 					e.mu.Unlock()

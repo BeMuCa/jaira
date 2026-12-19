@@ -49,15 +49,11 @@ func newWebSource(root string) (*webSource, error) {
 	if err != nil {
 		return nil, err
 	}
-	who := coreidentity.Current(s.Root)
-	s.Actor = who
+	s.Actor = coreidentity.Current(s.Root)
 	y := newRefSyncer(s, func(name string) string { return coreidentity.People(s.Root).Canonical(name) })
 	s.EnableCache()
 	return &webSource{root: s.Root, s: s, y: y}, nil
 }
-
-// epicRefs is the repository's ref store as the epic package wants it.
-func (w *webSource) epicRefs() epic.Refs { return w.y }
 
 // actAsNow settles who a write from the page is made as, again for each one:
 // the server runs for hours, and a 'jaira people alias' or 'rename' a fetch
@@ -97,7 +93,7 @@ func (w *webSource) board() ([]*ticket.Ticket, *link.Index, []*epic.Epic, error)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	epics, err := epic.LoadAll(w.epicRefs())
+	epics, err := epic.LoadAll(w.y)
 	if err != nil && !errors.Is(err, epic.ErrNoRefs) {
 		return nil, nil, nil, err
 	}
@@ -338,7 +334,7 @@ func (w *webSource) CreateEpic(raw, title, description string) error {
 	if err != nil {
 		return fmt.Errorf("%w: %v", web.ErrInvalid, err)
 	}
-	_, err = epic.Create(w.s, w.epicRefs(), name, title, description, nil)
+	_, err = epic.Create(w.s, w.y, name, title, description, nil)
 	if errors.Is(err, epic.ErrExists) {
 		return fmt.Errorf("epic %s: %w", name, web.ErrExists)
 	}
@@ -364,12 +360,12 @@ func (w *webSource) SetEpic(name string, edit web.EpicEdit) error {
 	if b := edit.Base; b != nil {
 		p.Base = &epic.Fields{Title: b.Title, Description: b.Description, Body: b.Body}
 	}
-	_, _, err := epic.Set(w.s, w.epicRefs(), name, p)
+	_, _, err := epic.Set(w.s, w.y, name, p)
 	switch {
 	case errors.Is(err, epic.ErrNotFound):
 		return fmt.Errorf("no epic %s: %w", name, web.ErrNotFound)
 	case errors.Is(err, epic.ErrChanged):
-		return fmt.Errorf("%s was changed since you opened it; open it again to see what it says now: %w", epic.LabelOf(w.epicRefs(), name), web.ErrConflict)
+		return fmt.Errorf("%s was changed since you opened it; open it again to see what it says now: %w", epic.LabelOf(w.y, name), web.ErrConflict)
 	case errors.Is(err, epic.ErrNoTitle):
 		return fmt.Errorf("%v: %w", err, web.ErrInvalid)
 	}
@@ -433,15 +429,15 @@ func (w *webSource) load(id string) (*ticket.Ticket, error) {
 // assign is one write of one epic's ref through epic.Assign, the call 'jaira
 // epic add' and 'jaira epic rm' make.
 func (w *webSource) assign(name, id string, add, force bool) error {
-	_, changed, err := epic.Assign(w.s, w.epicRefs(), name, []string{id}, add, force)
+	_, changed, err := epic.Assign(w.s, w.y, name, []string{id}, add, force)
 	if errors.Is(err, epic.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("no epic %s: %w", name, web.ErrNotFound)
 	}
 	if errors.Is(err, epic.ErrClosed) {
-		return fmt.Errorf("%s is closed; confirm to put the ticket in anyway: %w", epic.LabelOf(w.epicRefs(), name), web.ErrConflict)
+		return fmt.Errorf("%s is closed; confirm to put the ticket in anyway: %w", epic.LabelOf(w.y, name), web.ErrConflict)
 	}
 	if err == nil && !add && len(changed) == 0 {
-		return fmt.Errorf("it is no member of %s, it counts through follows or parent: %w", epic.LabelOf(w.epicRefs(), name), web.ErrConflict)
+		return fmt.Errorf("it is no member of %s, it counts through follows or parent: %w", epic.LabelOf(w.y, name), web.ErrConflict)
 	}
 	return err
 }
@@ -458,9 +454,9 @@ func (w *webSource) SetClosed(name string, closed, force bool) error {
 		if ix, _, err = boardIndex(w.s); err != nil {
 			return err
 		}
-		_, _, err = epic.Close(w.s, w.epicRefs(), name, ix, force)
+		_, _, err = epic.Close(w.s, w.y, name, ix, force)
 	} else {
-		_, _, err = epic.Reopen(w.s, w.epicRefs(), name)
+		_, _, err = epic.Reopen(w.s, w.y, name)
 	}
 	switch {
 	case errors.Is(err, epic.ErrNotFound):
