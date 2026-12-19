@@ -1,7 +1,7 @@
 ---
 id: 01MA7AARXF7HVE5QYNZXV5CF3Y
 title: Web ticket write API with one shared validation path in core
-status: in-progress
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,10 +21,26 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:13Z
-updated-at: 2026-12-19T16:50:02Z
+updated-at: 2026-12-19T17:02:21Z
 updated-by: Kinan
 claimed-by: DZQ75T-85991
 claimed-at: 2026-12-19T16:23:27Z
+outcome-what: "New core/edit package holds every ticket-write rule (set, create, tags, checklists, notes, claim, reject, archive, delete, restore, logbook, milestone members, one CleanText for control characters); CLI and TUI call it, CLI exit codes and output unchanged (cli wraps refusals as codedError); the web hub gains POST/PATCH/DELETE under /api/repos/{repo}/tickets served by webSource, each answering the updated ticket plus push_error, 400/404/409 mapped from the refusal kind."
+outcome-why: "The web board must not copy the CLI's validation: one rule per write in core, three front ends calling it."
+outcome-resolves: "All 7 definition-of-done items; plan steps 1-19. Deviations: ClaimActive/StaleClaim live in core/session (core/ticket would import-cycle); milestone refusal wording stays in cli, web maps milestone errors itself. Checked: concurrency (store lock plus webSource mutex, race test), error paths (web PATCH validates body before writing fields; push failure becomes push_error), unusual input (NUL/control/CR, 1 MiB cap, unknown keys, empty), permissions (id/status/approved refused, delete needs handle, web claim is web:<actor>, no force). Known: web create leaves the file on disk, not ref-only; TUI archive/edit behaviour aligned with CLI (release-noted)."
+review-summary: |-
+  internal/tui/model.go:2378 createTicket, internal/tui/followup.go:80 and internal/tui/signoff.go:250 still build fields+NewBody and call store.Create directly: the create rule lives twice (TUI skips template.md, tag normalising, CleanText, canonical assignee) — route all three through edit.Create (Spec.Title/Creator/Board; follow-ups with Follows/Goal/Context/Tags)
+  internal/tui/external.go:91 writes the edited body and SetReady by hand; edit.SetBody exists for exactly this — call it (gains CleanText and the unknown-lane Writable check)
+  commit derivation is now written three times: core/edit/file.go derive, internal/cli/root.go:404 and internal/tui/model.go gateEnv DeriveCommits — export the one in core (edit.DeriveCommits(s) or on gitrepo) and have both gate.Env builders use it
+  the logbook folder initials-date is built in three places: internal/cli/logbook.go:436 logbookFolder, internal/tui/model.go settleFolder, internal/cli/web_write.go Logbook — one core func (e.g. edit.LogbookFolder(actor, now)) called by all
+  internal/tui/model.go:2440 confirmDelete compares the typed handle itself; edit.ConfirmHandle is that rule — call it, keep force=true for the referenced check as planned
+  the empty-title refusal exists only in internal/cli/web_write.go CreateTicket; edit.Create's Spec says Title is required — refuse it there as Usage
+  the duplicate_of-with-kind refusal is written in internal/cli/reject.go:48 and again in internal/cli/web_write.go Reject — fold it into edit.RejectKind(kind, kindGiven, duplicateOf)
+  core/edit/set.go: set tags=... writes names un-normalised and unregistered while create and tag normalise — route the tags field through NormalizeTags (+ tag.Register) in Set so the rule holds on every path
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Web ticket write API with one shared validation path in core
@@ -90,3 +106,5 @@ claimed-at: 2026-12-19T16:23:27Z
 10. Web claim session id: web:<actor>.
 Edges: NUL/control chars refused once in core; CRLF folded to LF; empty note/why refused; body capped at 1 MiB per request; unknown JSON keys 400; concurrency via store lock, web serialised on w.mu; failure halfway (tag register after create, SetReady after set) behaves as CLI does today. No 'seen by a person' item: API only, no UI. Blocker rule left default.
 - **2026-12-19 16:42 · Kinan** — in-progress: rules table (where each lived -> where it sits now). set/create/tag/dod/note/claim/reject/archive/delete/restore/logbook/members: cli files -> core/edit (new pkg; Refusal{Reason,Kind,Message}; cli wraps RunE via codeRefusals so exit codes and reasons are byte-identical). tag normalise/register -> core/tag (NormalizeAll, Register). ClaimActive/StaleClaim -> core/session/lease.go, NOT core/ticket as planned: session imports ticket (LegacyLocal), so ticket cannot import session (cycle). cli keeps ClaimActive/StaleClaim/registerTags as var aliases only so cli tests stay untouched. TUI: edit.go commitEdit -> edit.Set; model.go archive/delete(force=true)/reject -> edit.Archive/Delete/Reject. Dead end: first CleanText folded only CRLF; the file layer also folds a lone CR (loopbrake_test), so CleanText folds both. Behaviour changes with release notes: archive stamps commits in TUI, assignee canonical in TUI edit, unknown-lane refusal in TUI edit and in 'dod --add', why whitespace squeezed in TUI reject. Milestone wording (editRefusal) stays in cli: it needs refs/refuseIfFiled globals; web uses edit.Members + milestone.Edit and maps the errors itself.
+- **2026-12-19 16:52 · Kinan** — critique round 1 (8 findings, all in review-summary; fix each): (1) TUI create paths bypass edit.Create: internal/tui/model.go:2378 createTicket, followup.go:80, signoff.go:250 call store.Create with hand-built fields; route through edit.Create. (2) internal/tui/external.go:91 body write + SetReady by hand; use edit.SetBody. (3) commit derivation closure x3 (core/edit/file.go derive, cli/root.go:404, tui gateEnv); export one, both gate.Env builders use it. (4) logbook folder initials-date x3 (cli logbook.go:436, tui settleFolder, web_write.go Logbook); one core func. (5) tui confirmDelete re-implements edit.ConfirmHandle; call it. (6) empty-title refusal only in web_write.go; move into edit.Create as Usage. (7) duplicate_of+kind refusal in cli/reject.go:48 and web_write.go; fold into edit.RejectKind. (8) edit.Set writes tags= un-normalised/unregistered; normalise+register there. Left alone, standing on the 16:42 in-progress note: milestone editRefusal staying in cli, ClaimActive in core/session, cli var aliases kept for unchanged tests. Checked and fine: core/edit is the right seam (shape of core/move); codeRefusals keeps CLI reasons and exit codes; the only CLI changes (bad_text exit 2, dod --add unknown_lane exit 3) are in core/release/notes/V5CF3Y.md; TUI changes match plan decision 7 (archive stamps, canonical assignee, delete force=true) plus the noted unknown-lane and reject-whitespace changes; web Origin/Content-Type guard already in core/web/web.go:342.
+- **2026-12-19 17:02 · Kinan** — in-progress round 2: all 8 critique findings fixed. edit.DeriveCommits (both gate envs), identity.LogbookFolder, edit.RejectKind(kind, given, duplicateOf), blank-title refusal in edit.Create, Set normalises+registers tags, TUI create/follow-ups via m.createFrom -> edit.Create, external edit via edit.SetBody, confirmDelete via edit.ConfirmHandle. Found: edit.Create's own ready formula ignored a Body-carried DoD (follow-up draft), so it now recomputes ready from the gate after create. Two cli tags tests set a 'hand-set' tag through 'jaira set'; that now registers, so they write the file by hand (handSetTags). Release notes: two new lines (create blank title, set tags, TUI creates).

@@ -2069,14 +2069,8 @@ func (m *Model) gateEnv() gate.Env {
 		Satisfied: m.linkIndex().Satisfied,
 		// The board reads what list and next last learned about a pull
 		// request and never asks the forge itself: it has to stay instant.
-		PR: m.prWait,
-		DeriveCommits: func(t *ticket.Ticket) []string {
-			shas, err := repo.CommitsForTicket(t.Path, t.ID)
-			if err != nil {
-				return nil
-			}
-			return shas
-		},
+		PR:            m.prWait,
+		DeriveCommits: edit.DeriveCommits(m.store),
 		// Asked only once DeriveCommits found nothing, at the same lane.
 		CommitsElsewhere: func(t *ticket.Ticket) []string {
 			branches, _ := repo.BranchesNamingTicket(t.ID)
@@ -2308,8 +2302,7 @@ func (m *Model) forceMove() {
 // settleFolder is the logbook folder (initials-date) a move's settle files
 // into, exactly as the CLI's move builds it.
 func (m *Model) settleFolder() string {
-	return fmt.Sprintf("%s-%s",
-		identity.Initials(identity.Current(m.store.Root)), time.Now().Format("20060102"))
+	return identity.LogbookFolder(identity.Current(m.store.Root), time.Now())
 }
 
 // settlePrepare stamps commits on each ticket a settle files into the
@@ -2375,40 +2368,18 @@ func (m *Model) finishMove(id string) {
 	m.detail = full
 }
 
-// createTicket adds a ticket to the default lane straight from the board.
+// createTicket adds a ticket to the default lane straight from the board,
+// through the create the CLI uses. Unassigned unless the board's template says
+// otherwise: capturing and claiming are two acts.
 func (m *Model) createTicket(title string) {
-	now := time.Now()
-	me := identity.Current(m.store.Root)
-	def := m.lanes.Default()
-	fields := map[string]string{
-		ticket.FieldID:      ticket.NewID(now),
-		ticket.FieldTitle:   title,
-		ticket.FieldStatus:  def.ID,
-		ticket.FieldReady:   "false",
-		ticket.FieldCreator: me,
-		// Unassigned on purpose, same as the CLI's create: capturing and
-		// claiming are two acts, and the claim happens when someone pulls the
-		// ticket into work.
-		ticket.FieldCreatedAt: ticket.FormatTime(now),
-		ticket.FieldUpdatedAt: ticket.FormatTime(now),
-	}
-	// On a board picked with b the ticket belongs to that board; today's
-	// board writes no board: line, as the CLI's create does not.
-	if m.boardName != "" {
-		fields[ticket.FieldBoard] = m.boardName
-	}
-	lists := map[string][]string{ticket.FieldBlockedBy: nil, ticket.FieldCommits: nil}
-	// NewBody is the one starting shape for a ticket, CLI or TUI: without this,
-	// a board-created ticket had no Options section at all, so a default
-	// board's "always brainstorm" setting silently did not apply to half the
-	// tickets created against it.
-	db, _ := lane.LoadDefaultBoard()
-	body := ticket.NewBody(title, nil, lane.ResolveOptions(m.lanes, db))
-	t, err := m.store.Create(fields, lists, body)
+	c, err := edit.Create(m.store, identity.People(m.store.Root), edit.Spec{
+		Title: title, Creator: identity.Current(m.store.Root), Board: m.boardName,
+	}, time.Now())
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
 	}
+	t := c.Ticket
 	if err := m.reload(); err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -2437,11 +2408,11 @@ func (m *Model) confirmDelete() {
 		return
 	}
 	handle := ticket.Handle(t.ID)
-	typed := strings.TrimSpace(m.input)
+	typed := m.input
 	m.input = ""
-	if !strings.EqualFold(typed, handle) {
+	if err := edit.ConfirmHandle(t, typed); err != nil {
 		m.mode = modeDetail
-		m.notify(fmt.Sprintf("That is not %s. Nothing was deleted.", handle), true)
+		m.notify(err.Error(), true)
 		return
 	}
 	// The handle was typed back above, which is the confirmation, so the

@@ -220,12 +220,10 @@ func TestTagsListsCountsAndUncolouredNames(t *testing.T) {
 	if out, err := runCLI(t, dir, "create", "second", "--tag", "ui", "--tag", "docs"); err != nil {
 		t.Fatalf("create --tag: %v\n%s", err, out)
 	}
-	// Set by hand through the generic list-field writer, which is what makes
-	// tags a plain list field worth having: no colour line is created.
+	// Written into the file by hand, as a teammate's editor would: no colour
+	// line is created ('jaira set' registers what it writes).
 	h := firstTitledHandle(t, dir, "first")
-	if out, err := runCLI(t, dir, "set", h, "tags=ui,handset"); err != nil {
-		t.Fatalf("set tags=: %v\n%s", err, out)
-	}
+	handSetTags(t, dir, h, "ui", "handset")
 
 	out, err := runCLI(t, dir, "tags")
 	if err != nil {
@@ -348,9 +346,7 @@ func TestTagsJSONCarriesNameColorAndCount(t *testing.T) {
 		t.Fatalf("create: %v\n%s", err, out)
 	}
 	h := firstTitledHandle(t, dir, "first")
-	if out, err := runCLI(t, dir, "set", h, "tags=ui,handset"); err != nil {
-		t.Fatalf("set: %v\n%s", err, out)
-	}
+	handSetTags(t, dir, h, "ui", "handset")
 
 	out := jsonCLI(t, dir, "tags")
 	rows, ok := out["tags"].([]any)
@@ -666,5 +662,43 @@ func TestGitAttributesIsIdempotentWithoutAFinalNewline(t *testing.T) {
 	}
 	if got := string(b); got != strings.TrimSuffix(full, "\n") {
 		t.Errorf("the file was modified:\n%s", got)
+	}
+}
+
+// handSetTags writes tags onto a ticket the way a hand edit does, bypassing the
+// registry.
+func handSetTags(t *testing.T, dir, h string, tags ...string) {
+	t.Helper()
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Mutate(h, func(tk *ticket.Ticket) error { return tk.Doc().SetList(ticket.FieldTags, tags) }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// 'jaira set tags=' writes the stored form and registers a new name, as
+// 'jaira tag' does.
+func TestSetTagsNormalisesAndRegisters(t *testing.T) {
+	dir := emptyStore(t)
+	if out, err := runCLI(t, dir, "create", "first"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	h := firstTitledHandle(t, dir, "first")
+	if out, err := runCLI(t, dir, "set", h, "tags=UI,Docs"); err != nil {
+		t.Fatalf("set tags=: %v\n%s", err, out)
+	}
+	out, err := runCLI(t, dir, "tags")
+	if err != nil {
+		t.Fatalf("tags: %v\n%s", err, out)
+	}
+	for _, name := range []string{"ui", "docs"} {
+		if row := tagsRow(t, out, name); strings.Contains(row, "no colour yet") {
+			t.Errorf("%s was not registered: %q", name, row)
+		}
+	}
+	if out, err := runCLI(t, dir, "set", h, "tags=not a tag!"); err == nil {
+		t.Errorf("a bad tag name was accepted:\n%s", out)
 	}
 }

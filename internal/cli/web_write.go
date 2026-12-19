@@ -62,9 +62,6 @@ func (w *webSource) begin() func() {
 
 func (w *webSource) CreateTicket(in web.TicketInput) (string, error) {
 	defer w.begin()()
-	if strings.TrimSpace(in.Title) == "" {
-		return "", invalid("a ticket needs a title")
-	}
 	c, err := edit.Create(w.s, coreidentity.People(w.root), edit.Spec{
 		Title: in.Title, Goal: in.Goal, Context: in.Context, Assignee: in.Assignee, Creator: w.s.Actor,
 		Lane: in.Lane, Board: in.Board, DoD: in.DoD, Tags: in.Tags,
@@ -224,14 +221,8 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 	if err != nil {
 		return webErr(err)
 	}
-	kind := r.Kind
-	if kind == "" || r.DuplicateOf != "" {
-		if r.DuplicateOf != "" && r.Kind != "" {
-			return invalid("duplicate_of sets the kind to duplicate; drop kind")
-		}
-		kind = ticket.RejectWontfix
-	}
-	if err := edit.RejectKind(kind); err != nil {
+	kind, err := edit.RejectKind(r.Kind, r.Kind != "", r.DuplicateOf)
+	if err != nil {
 		return webErr(err)
 	}
 	t, err := edit.LoadForReject(w.s, w.y, id)
@@ -256,8 +247,7 @@ func (w *webSource) Restore(id string) error {
 
 func (w *webSource) Logbook(id string) error {
 	defer w.begin()()
-	folder := fmt.Sprintf("%s-%s", coreidentity.Initials(w.s.Actor), time.Now().Format("20060102"))
-	_, err := edit.Logbook(w.s, id, folder)
+	_, err := edit.Logbook(w.s, id, coreidentity.LogbookFolder(w.s.Actor, time.Now()))
 	return webErr(err)
 }
 

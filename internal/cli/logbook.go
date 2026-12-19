@@ -430,11 +430,8 @@ func logbookMilestone(s *ticket.Store, key, name string, w io.Writer) error {
 	return nil
 }
 
-// logbookFolder names the dated folder a ticket lands in: who took the ticket
-// off and when, so the folder is a readable record of one person's sweep
-// rather than a bare filename nobody can attribute.
 func logbookFolder() string {
-	return fmt.Sprintf("%s-%s", coreidentity.Initials(identity()), time.Now().Format("20060102"))
+	return coreidentity.LogbookFolder(identity(), time.Now())
 }
 
 func logbookNames(s *ticket.Store) ([]string, error) {

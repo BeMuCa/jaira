@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -88,17 +88,7 @@ func (m *Model) applyExternalEdit(id, path string) error {
 		return fmt.Errorf("the edited body was empty, so nothing was written")
 	}
 	body := string(b)
-	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
-		t.Doc().SetBody(body)
-		return nil
-	}); err != nil {
-		return err
-	}
-	// The definition of done lives in the body, and readiness depends on whether
-	// there is one, so it has to be recomputed after an edit.
-	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
-		return ticket.SetReady(t.Doc(), gate.Ready(t))
-	}); err != nil {
+	if _, err := edit.SetBody(m.store, id, body); err != nil {
 		return err
 	}
 	if err := m.reload(); err != nil {

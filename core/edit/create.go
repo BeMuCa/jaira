@@ -1,7 +1,6 @@
 package edit
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -58,6 +57,9 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 	}
 	if err != nil {
 		return nil, err
+	}
+	if strings.TrimSpace(sp.Title) == "" {
+		return nil, refuse(Usage, "usage", "a ticket needs a title")
 	}
 	title, goal, contextV, body, dods := sp.Title, sp.Goal, sp.Context, sp.Body, sp.DoD
 
@@ -171,10 +173,9 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 		ticket.FieldRelated:   relatedIDs,
 		ticket.FieldCommits:   nil,
 	}
-	// `ready` is a derived convenience recording whether the promotion gate is
-	// satisfied, written up front to keep field order canonical; the gate itself
-	// remains the authority on every move.
-	fields[ticket.FieldReady] = fmt.Sprintf("%t", goal != "" && dod != "" && contextV != "" && assignee != "")
+	// `ready` is a derived convenience, written up front to keep field order
+	// canonical and recomputed from the gate once the ticket exists.
+	fields[ticket.FieldReady] = "false"
 
 	// A new ticket is born with the section headings a human will fill in. The
 	// definition of done is a checklist because that is how acceptance criteria
@@ -201,6 +202,9 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 	}
 	t, err := s.Create(fields, lists, body)
 	if err != nil {
+		return nil, err
+	}
+	if t, err = refreshReady(s, t.ID); err != nil {
 		return nil, err
 	}
 	added, _, err := tag.Register(s, tagNames, -1)

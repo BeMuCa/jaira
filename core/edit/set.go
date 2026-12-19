@@ -7,6 +7,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -78,6 +79,7 @@ func Set(s *ticket.Store, who *people.List, id string, as []Assignment, appendVa
 
 	landed := ""
 	reviewWritten := false
+	var newTags []string
 	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
 		for _, a := range as {
 			if a.Malformed {
@@ -120,6 +122,15 @@ func Set(s *ticket.Store, who *people.List, id string, as []Assignment, appendVa
 						p = full
 					}
 					items = append(items, p)
+				}
+				// A tag is written in its one stored form and registered, as
+				// 'jaira tag' and create do, so set cannot put "UI" beside "ui".
+				if k == ticket.FieldTags {
+					var err error
+					if items, _, err = NormalizeTags(items); err != nil {
+						return err
+					}
+					newTags = append(newTags, items...)
 				}
 				if appendVal {
 					if old, err := t.Doc().List(k); err == nil && len(old) > 0 {
@@ -211,6 +222,11 @@ func Set(s *ticket.Store, who *people.List, id string, as []Assignment, appendVa
 	})
 	if err != nil {
 		return nil, err
+	}
+	if len(newTags) > 0 {
+		if _, _, err := tag.Register(s, newTags, -1); err != nil {
+			return nil, err
+		}
 	}
 	if t, err = refreshReady(s, t.ID); err != nil {
 		return nil, err

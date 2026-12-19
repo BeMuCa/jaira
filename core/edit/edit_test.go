@@ -3,6 +3,7 @@ package edit
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 // One check for every text a write takes: what a ticket file cannot hold is
@@ -37,5 +38,49 @@ func TestCleanText(t *testing.T) {
 				t.Fatalf("CleanText(%q) = %q, %v; want %q", tc.in, got, err, tc.want)
 			}
 		})
+	}
+}
+
+// RejectKind is the one rule for which kind a rejection carries: wontfix unless
+// asked, obsolete on request, and never a kind beside --duplicate-of.
+func TestRejectKind(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind string
+		given      bool
+		dup, want  string
+		refused    bool
+	}{
+		{name: "default", kind: "", want: "wontfix"},
+		{name: "default flag value", kind: "wontfix", want: "wontfix"},
+		{name: "obsolete", kind: "obsolete", given: true, want: "obsolete"},
+		{name: "duplicate kind typed", kind: "duplicate", given: true, refused: true},
+		{name: "empty kind typed", kind: "", given: true, refused: true},
+		{name: "duplicate of", kind: "wontfix", dup: "ABC123", want: "wontfix"},
+		{name: "duplicate of beside a kind", kind: "obsolete", given: true, dup: "ABC123", refused: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := RejectKind(tc.kind, tc.given, tc.dup)
+			var r *Refusal
+			if tc.refused {
+				if !errors.As(err, &r) || r.Kind != Usage {
+					t.Fatalf("RejectKind = %q, %v; want a usage refusal", got, err)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Fatalf("RejectKind = %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// A ticket needs a title, whoever creates it.
+func TestCreateRefusesABlankTitle(t *testing.T) {
+	for _, title := range []string{"", "  ", "\t\n"} {
+		_, err := Create(nil, nil, Spec{Title: title}, time.Now())
+		var r *Refusal
+		if !errors.As(err, &r) || r.Kind != Usage {
+			t.Errorf("Create(%q) = %v; want a usage refusal", title, err)
+		}
 	}
 }

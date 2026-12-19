@@ -46,10 +46,7 @@ for one rejected on its ref, 'jaira pull' does, and says so.`,
 			if err != nil {
 				return err
 			}
-			if duplicateOf != "" && cmd.Flags().Changed("kind") {
-				return fail(ExitUsage, "usage", "--duplicate-of sets the kind to duplicate; drop --kind")
-			}
-			if err := edit.RejectKind(kind); err != nil {
+			if kind, err = edit.RejectKind(kind, cmd.Flags().Changed("kind"), duplicateOf); err != nil {
 				return err
 			}
 			s, err := openStore()

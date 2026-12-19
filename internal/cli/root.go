@@ -401,13 +401,7 @@ func loadBoardEnv(s *ticket.Store, board string) (gate.Env, []*ticket.Ticket, er
 		// Reaches git only when the gate actually needs it: CheckAdvance calls
 		// this closure only for a ticket recording no commits of its own, at
 		// the requires-commits lane, never merely to render the board.
-		DeriveCommits: func(t *ticket.Ticket) []string {
-			shas, err := repo.CommitsForTicket(t.Path, t.ID)
-			if err != nil {
-				return nil
-			}
-			return shas
-		},
+		DeriveCommits: edit.DeriveCommits(s),
 		// Asked only once DeriveCommits found nothing, at the same lane.
 		CommitsElsewhere: func(t *ticket.Ticket) []string {
 			branches, _ := repo.BranchesNamingTicket(t.ID)

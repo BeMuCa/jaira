@@ -158,7 +158,12 @@ func (m *Model) editBody(w, height int) string {
 	}
 	var b strings.Builder
 
-	fmt.Fprintf(&b, "%s  %s\n", styHandle.Render(ticket.Handle(id)),
+	// A draft has no id until it is written.
+	handle := ticket.Handle(id)
+	if id == "" {
+		handle = "new"
+	}
+	fmt.Fprintf(&b, "%s  %s\n", styHandle.Render(handle),
 		styLaneTitle.Render(truncate(title, max(1, w-10))))
 	b.WriteString(styBar.Render(strings.Repeat("─", w)) + "\n")
 

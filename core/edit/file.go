@@ -14,9 +14,10 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// derive is how every way off the board finds a ticket's commits: what git
-// names for it, best effort — finding none must not stop the filing.
-func derive(s *ticket.Store) func(*ticket.Ticket) []string {
+// DeriveCommits is how every way off the board finds a ticket's commits: what
+// git names for it, best effort — finding none must not stop the filing. The
+// gate's environment uses it too, so the CLI and the board derive alike.
+func DeriveCommits(s *ticket.Store) func(*ticket.Ticket) []string {
 	repo := &gitrepo.Repo{Dir: s.WorkTree()}
 	return func(t *ticket.Ticket) []string {
 		shas, err := repo.CommitsForTicket(t.Path, t.ID)
@@ -34,7 +35,7 @@ func Archive(s *ticket.Store, id string) (t *ticket.Ticket, dst string, err erro
 	if t, err = s.Load(id); err != nil {
 		return nil, "", err
 	}
-	_, _ = s.StampCommits(t, derive(s))
+	_, _ = s.StampCommits(t, DeriveCommits(s))
 	dst, err = s.Archive(t.ID)
 	return t, dst, err
 }
@@ -74,7 +75,7 @@ func Logbook(s *ticket.Store, id, folder string) (*LogbookResult, error) {
 	if owes := t.AfterDoneRefusal(); owes != nil {
 		return nil, refuse(Invalid, "after_done_open", "%v", owes)
 	}
-	merged, err := s.StampCommits(t, derive(s))
+	merged, err := s.StampCommits(t, DeriveCommits(s))
 	if err != nil {
 		return nil, err
 	}
@@ -215,12 +216,19 @@ func RejectWhy(why string) (string, error) {
 }
 
 // RejectKind refuses a kind other than wontfix and obsolete; duplicate is made
-// by naming the original.
-func RejectKind(kind string) error {
-	if kind != ticket.RejectWontfix && kind != ticket.RejectObsolete {
-		return refuse(Usage, "usage", "--kind is %s or %s, not %q", ticket.RejectWontfix, ticket.RejectObsolete, kind)
+// by naming the original, which sets the kind itself, so a kind given beside
+// duplicateOf is refused. It returns the kind to reject with.
+func RejectKind(kind string, given bool, duplicateOf string) (string, error) {
+	if duplicateOf != "" && given {
+		return "", refuse(Usage, "usage", "--duplicate-of sets the kind to duplicate; drop --kind")
 	}
-	return nil
+	if !given || duplicateOf != "" {
+		kind = ticket.RejectWontfix
+	}
+	if kind != ticket.RejectWontfix && kind != ticket.RejectObsolete {
+		return "", refuse(Usage, "usage", "--kind is %s or %s, not %q", ticket.RejectWontfix, ticket.RejectObsolete, kind)
+	}
+	return kind, nil
 }
 
 // LoadForReject finds the ticket to reject wherever it lives: a file here, or
@@ -290,7 +298,7 @@ func Reject(s *ticket.Store, y *refsync.Syncer, t *ticket.Ticket, kind, why, dup
 	}
 	// Stamped before the ticket leaves the board, as archive does: a rejected
 	// ticket's commits are the record of what was tried.
-	_, _ = s.StampCommits(t, derive(s))
+	_, _ = s.StampCommits(t, DeriveCommits(s))
 	dst, err := s.Reject(t.ID, kind, why, duplicateOf, now)
 	if err != nil {
 		return nil, err
