@@ -143,21 +143,90 @@ func TestWebMoveOutOfAPersonsLaneNeedsANote(t *testing.T) {
 	}
 }
 
-// Signoff into done is the board's accept: a person's key, no note.
-func TestWebAcceptsFromSignoff(t *testing.T) {
-	b := newWriteBoard(t)
-	id := b.create("Accept me")
+// signoffReady puts a ticket in signoff with everything the accept needs.
+func (b *writeBoard) signoffReady(title string) string {
+	b.t.Helper()
+	id := b.create(title)
 	b.setLane(id, "signoff")
 	for _, n := range []string{"1", "2"} {
 		b.want(200, "PATCH", "/"+id+"/dod/"+n, `{"state":"done","proof":"a test"}`)
 	}
 	b.want(200, "PATCH", "/"+id, `{"goal":"g"}`)
-	if out, err := runCLI(t, b.dir, "set", id, "commits=abc1234", "outcome-what=w", "outcome-why=y", "outcome-resolves=r"); err != nil {
-		t.Fatalf("set: %v\n%s", err, out)
+	if out, err := runCLI(b.t, b.dir, "set", id, "commits=abc1234", "outcome-what=w", "outcome-why=y", "outcome-resolves=r"); err != nil {
+		b.t.Fatalf("set: %v\n%s", err, out)
 	}
+	return id
+}
+
+// Signoff into done is the board's accept: a person's key, no note.
+func TestWebAcceptsFromSignoff(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.signoffReady("Accept me")
 	ans := b.want(200, "POST", "/"+id+"/move", `{"to":"done"}`)
 	if ans["status"] != "done" {
 		t.Errorf("accepted = %v", ans["status"])
+	}
+}
+
+// Pins a decision: the page cannot tell a person from another local process,
+// so a bare JSON POST to loopback (webDo sends no Origin, as curl does)
+// accepts signoff into done. The spec makes a web
+// write a person's write; changing that is a decision, not a fix.
+func TestWebAcceptIsAnyLocalRequests(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.signoffReady("Accepted by curl")
+	w := webDo(t, b.h, "POST", b.base+"/"+id+"/move", `{"to":"done"}`)
+	if w.Code != 200 {
+		t.Fatalf("accept = %d %s", w.Code, w.Body)
+	}
+	if got := b.load(id).Status; got != "done" {
+		t.Errorf("the accept left the ticket in %q", got)
+	}
+}
+
+// What a landed move has to say - what force overrode, a definition of done
+// nobody ticked - comes back with it, as 'jaira move --json' reports it.
+func TestWebMoveAnswerCarriesOverrodeAndDoDUnticked(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Forced out")
+	if ans := b.want(200, "POST", "/"+id+"/move", `{"to":"human","force":true}`); fmt.Sprint(ans["overrode"]) == "<nil>" {
+		t.Errorf("a forced move does not say what it overrode: %v", ans)
+	}
+	id2 := b.create("Unticked")
+	b.want(200, "POST", "/"+id2+"/move", `{"to":"in-progress"}`)
+	ans := b.want(200, "POST", "/"+id2+"/move", `{"to":"review","what":"w","why":"y","resolves":"r"}`)
+	if ans["dod_unticked"] != float64(2) {
+		t.Errorf("dod_unticked = %v, want 2", ans["dod_unticked"])
+	}
+	id3 := b.create("Clean")
+	if ans := b.want(200, "POST", "/"+id3+"/move", `{"to":"todo"}`); ans["overrode"] != nil || ans["dod_unticked"] != nil || ans["trim_error"] != nil {
+		t.Errorf("a plain move carries notes: %v", ans)
+	}
+}
+
+// A lane's trim that fails after the move landed is reported with the move,
+// single and bulk, not swallowed.
+func TestWebMoveReportsAFailedTrim(t *testing.T) {
+	for _, bulk := range []bool{false, true} {
+		dir, s, _, mover := holdsFixture(t, 10)
+		b := hubOver(t, dir)
+		// One unreadable ticket makes the trim abort.
+		if err := os.WriteFile(filepath.Join(s.TicketsDir(), "broken.md"), []byte("not frontmatter at all"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var ans map[string]any
+		if bulk {
+			ans = b.want(200, "POST", "/move", `{"ids":["`+mover.ID+`"],"to":"done","force":true}`)
+			ans = ans["results"].([]any)[0].(map[string]any)
+		} else {
+			ans = b.want(200, "POST", "/"+mover.ID+"/move", `{"to":"done","force":true}`)
+		}
+		if msg, _ := ans["trim_error"].(string); msg == "" {
+			t.Errorf("bulk=%v: the failed trim is not reported: %v", bulk, ans)
+		}
+		if b.load(mover.ID).Status != "done" {
+			t.Errorf("bulk=%v: the move did not land", bulk)
+		}
 	}
 }
 

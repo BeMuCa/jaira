@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -181,7 +182,14 @@ Stop it with Ctrl-C.`,
 				logger.Printf("stopped: %v", err)
 			}
 			close(stop)
-			_ = hs.Close()
+			// Shutdown lets a move still in flight finish and queue its plugin
+			// events; the event streams end with the hub, so it returns at once
+			// unless a request hangs, and then the server is cut.
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			if hs.Shutdown(ctx) != nil {
+				_ = hs.Close()
+			}
+			cancel()
 			if err != nil && !errors.Is(err, http.ErrServerClosed) {
 				return err
 			}

@@ -105,6 +105,16 @@ func (e *MoveRefusal) Error() string {
 
 func (e *MoveRefusal) Is(target error) bool { return target == ErrConflict }
 
+// MoveNotes is what a move that landed has to say beyond "moved", as 'jaira
+// move --json' reports it: the refusals force switched off, a definition of
+// done with nothing ticked, and the lane's trim or logbook filing that failed
+// after the write.
+type MoveNotes struct {
+	Overrode    []gate.Violation `json:"overrode,omitempty"`
+	DoDUnticked int              `json:"dod_unticked,omitempty"`
+	TrimError   string           `json:"trim_error,omitempty"`
+}
+
 // MoveResult is what became of one ticket of a bulk move: Moved, Unchanged (it
 // was in the lane already), or the refusal or error that left it where it was.
 type MoveResult struct {
@@ -112,7 +122,8 @@ type MoveResult struct {
 	Moved     bool         `json:"moved"`
 	Unchanged bool         `json:"unchanged,omitempty"`
 	Refusal   *MoveRefusal `json:"refusal,omitempty"`
-	Error     string       `json:"error,omitempty"`
+	MoveNotes
+	Error string `json:"error,omitempty"`
 	// Status is what the single move would have answered: 404 for a ticket
 	// that is not there, 409 for a refusal or a stale one.
 	Status int            `json:"status,omitempty"`
@@ -152,8 +163,9 @@ type Writer interface {
 	Restore(id string) error
 	Logbook(id string) error
 	// Move is 'jaira move' as a person makes it: the gates judge it, a refusal
-	// is a *MoveRefusal, and a ticket already in the lane is left alone.
-	Move(id string, in MoveInput) error
+	// is a *MoveRefusal, and a ticket already in the lane is left alone. The
+	// notes are what the landed move reports besides moved.
+	Move(id string, in MoveInput) (MoveNotes, error)
 	// MoveMany moves each ticket on its own gates, one result per distinct id
 	// in the order given; one refusal never stops the others.
 	MoveMany(ids []string, in MoveInput) []MoveResult
@@ -260,12 +272,13 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 		}
 		return id, hd.Writer.SetMilestones(id, b.Add, b.Remove)
 	}))
-	mux.HandleFunc("POST "+t+"/{id}/move", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
+	mux.HandleFunc("POST "+t+"/{id}/move", h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		var in MoveInput
 		if err := need(w, r, &in, `{"to": "<lane>", "force": false, "question": ..., "reason": ..., "note": ..., "what": ..., "why": ..., "resolves": ...}`); err != nil {
-			return "", err
+			return "", MoveNotes{}, err
 		}
-		return id, hd.Writer.Move(id, in)
+		notes, err := hd.Writer.Move(id, in)
+		return id, notes, err
 	}))
 	mux.HandleFunc("POST "+t+"/move", h.moveMany)
 	mux.HandleFunc("POST "+t+"/{id}/claim", h.writes(func(hd *Handle, _ http.ResponseWriter, _ *http.Request, id string) (string, error) {
@@ -307,6 +320,14 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 // the answer is the ticket as it reads now, with push_error when the remote
 // could not be reached — the write stands and the next push retries it.
 func (h *Hub) writes(do func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error)) http.HandlerFunc {
+	return h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
+		id, err := do(hd, w, r, id)
+		return id, MoveNotes{}, err
+	})
+}
+
+// writesWith is writes for a write that has notes to add to the answer.
+func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, hd := h.repo(w, r.PathValue("repo"))
 		if hd == nil {
@@ -316,7 +337,7 @@ func (h *Hub) writes(do func(hd *Handle, w http.ResponseWriter, r *http.Request,
 			writeError(w, http.StatusNotFound, fmt.Errorf("this repository takes no ticket writes: %w", ErrNotFound))
 			return
 		}
-		id, err := do(hd, w, r, r.PathValue("id"))
+		id, notes, err := do(hd, w, r, r.PathValue("id"))
 		var pushErr error
 		if hd.Server != nil && !errors.Is(err, ErrInvalid) {
 			pushErr = hd.Server.pushNow()
@@ -331,6 +352,15 @@ func (h *Hub) writes(do func(hd *Handle, w http.ResponseWriter, r *http.Request,
 				writeError(w, statusOf(err), err)
 				return
 			}
+		}
+		if len(notes.Overrode) > 0 {
+			ans["overrode"] = notes.Overrode
+		}
+		if notes.DoDUnticked > 0 {
+			ans["dod_unticked"] = notes.DoDUnticked
+		}
+		if notes.TrimError != "" {
+			ans["trim_error"] = notes.TrimError
 		}
 		if pushErr != nil {
 			ans["push_error"] = pushErr.Error()

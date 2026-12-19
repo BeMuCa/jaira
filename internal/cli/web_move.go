@@ -135,7 +135,12 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 	}
 	if from, ok := env.Lanes.Get(t.Status); ok && from.RequiresHumanExit && target.Terminal &&
 		env.Lanes.Index(target.ID) > env.Lanes.Index(t.Status) {
-		req.Interactive = true // the board's accept: a person pressing the key
+		// The board's accept: a person pressing the key. The page cannot tell a
+		// person from another local process (any request that reaches 127.0.0.1
+		// with a JSON body counts), so any such request can accept from signoff.
+		// That is intended: the spec makes a web write a person's write, and the
+		// accept path is what DoD 4 asks of the API. TestWebAcceptIsAnyLocalRequests.
+		req.Interactive = true
 	} else {
 		req.ByPerson, req.ClaimOnPull = true, true
 	}
@@ -148,6 +153,10 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		return res, &web.MoveRefusal{Refused: r.Refused, ForceAllowed: true, Needs: needsOf(r.Refused)}
 	}
 	res.Moved = true
+	res.Overrode, res.DoDUnticked = r.Overrode, r.DoDUnticked
+	if r.SettleErr != nil {
+		res.TrimError = r.SettleErr.Error()
+	}
 	*landed = append(*landed, r.Ticket)
 	return res, nil
 }
@@ -160,14 +169,14 @@ func fireMoved(root, actor string, landed []*ticket.Ticket) {
 	}
 }
 
-func (w *webSource) Move(id string, in web.MoveInput) error {
+func (w *webSource) Move(id string, in web.MoveInput) (web.MoveNotes, error) {
 	var landed []*ticket.Ticket
 	unlock := w.begin()
-	_, err := w.moveOne(id, in, &landed)
+	res, err := w.moveOne(id, in, &landed)
 	actor := w.s.Actor
 	unlock()
 	fireMoved(w.root, actor, landed)
-	return err
+	return res.MoveNotes, err
 }
 
 func (w *webSource) MoveMany(ids []string, in web.MoveInput) []web.MoveResult {
