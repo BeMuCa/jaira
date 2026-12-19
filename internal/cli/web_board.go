@@ -13,6 +13,7 @@ import (
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -34,8 +35,25 @@ func openWebRepo(root string) (*web.Handle, error) {
 	return &web.Handle{Server: srv, Board: src}, nil
 }
 
-// WatchDirs are the directories a change in which the page shows live.
-func (w *webSource) WatchDirs() []string { return []string{w.s.TicketsDir(), w.s.SessionsDir()} }
+// WatchDirs are the directories a change in which the page shows live: the
+// tickets and sessions, the milestone files, the lane files of every board and
+// .jaira itself, where the tag registry is rewritten.
+func (w *webSource) WatchDirs() []string {
+	dirs := []string{w.s.TicketsDir(), w.s.SessionsDir(), filepath.Dir(tag.Path(w.root)), milestone.Dir(w.root), lane.ProjectLanesDir(w.root)}
+	return append(dirs, lane.BoardLaneDirs(w.root)...)
+}
+
+// boardInputs are the files besides the tickets that Board reads: the tag
+// registry, the milestones and the lane files. Scan stats them, so a change
+// the watcher missed still moves the fingerprint.
+func (w *webSource) boardInputs() []string {
+	files := []string{tag.Path(w.root)}
+	for _, d := range append([]string{milestone.Dir(w.root), lane.ProjectLanesDir(w.root)}, lane.BoardLaneDirs(w.root)...) {
+		m, _ := filepath.Glob(filepath.Join(d, "*.md"))
+		files = append(files, m...)
+	}
+	return files
+}
 
 // partial splits a listing error: a PartialError is a warning and the tickets
 // that did read are used, anything else is the error.
@@ -118,7 +136,9 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	if w.y.Usable() == nil {
 		if queued, err := w.y.Box.List(); err == nil {
 			for _, e := range queued {
-				b.Unsent = append(b.Unsent, e.ID)
+				if e.Kind == outbox.KindTicket { // epics and milestones queue here too, under other keys
+					b.Unsent = append(b.Unsent, e.ID)
+				}
 			}
 		}
 	}
@@ -153,7 +173,7 @@ func (w *webSource) Detail(id string) (map[string]any, error) {
 // Scan is the cheap look the rescan takes: how many tickets are open and a
 // hash of everything a card shows that a file change would not announce - the
 // id, lane, time of change and ref state of every ticket, the writes waiting
-// in the outbox and the session files. A move on a ref changes it though no
+// in the outbox, the session files and the tag, milestone and lane files. A move on a ref changes it though no
 // file did, and so does an inotify event that never came.
 func (w *webSource) Scan() (web.Scanned, error) {
 	w.mu.Lock()
@@ -187,6 +207,11 @@ func (w *webSource) Scan() (web.Scanned, error) {
 			if fi, err := os.Stat(f); err == nil {
 				fmt.Fprintf(h, "%s|%d|%d\n", filepath.Base(f), fi.Size(), fi.ModTime().UnixNano())
 			}
+		}
+	}
+	for _, f := range w.boardInputs() {
+		if fi, err := os.Stat(f); err == nil {
+			fmt.Fprintf(h, "%s|%d|%d\n", f, fi.Size(), fi.ModTime().UnixNano())
 		}
 	}
 	return web.Scanned{Open: len(all), Fingerprint: hex.EncodeToString(h.Sum(nil))[:16]}, nil

@@ -74,6 +74,17 @@ func Boards(root string) []string {
 	return out
 }
 
+// BoardLaneDirs are the lanes/ directories of the named boards, for a caller
+// that watches or stats the lane files. A board created after the call is not
+// in it.
+func BoardLaneDirs(root string) []string {
+	var out []string
+	for _, n := range Boards(root) {
+		out = append(out, boardLanesDir(root, n))
+	}
+	return out
+}
+
 // LoadBoard resolves the lanes of board name in root; "" or "default" is
 // today's board and goes through Load unchanged.
 //

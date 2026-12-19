@@ -15,7 +15,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/project"
+	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -355,5 +357,99 @@ func TestWebEventsCarryACLIWriteWithinASecond(t *testing.T) {
 	got := wait("data: ", time.Second)
 	if !strings.Contains(got, web.RepoKey(project.Canonical(ada))) || !strings.Contains(got, ".md") {
 		t.Errorf("event %s does not name the repo and the ticket file", got)
+	}
+}
+
+// The board answer reads the tag registry, the milestones and the lane files
+// besides the tickets, so each of them has to move the fingerprint and sit in
+// a watched directory - or an open page keeps showing the old board.
+func TestWebScanSeesEveryInputTheBoardReads(t *testing.T) {
+	dir, _ := twoBoards(t)
+	id := createTicket(t, dir, "Login form")
+	src := webSrc(t, dir)
+	fp := func() string {
+		t.Helper()
+		sc, err := src.Scan()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sc.Fingerprint
+	}
+	watched := map[string]bool{}
+	for _, d := range src.WatchDirs() {
+		watched[d] = true
+	}
+	steps := []struct {
+		name   string
+		change func()
+	}{
+		{"milestone create", func() { cliOK(t, dir, "milestone", "create", "q1") }},
+		{"milestone add", func() { cliOK(t, dir, "milestone", "add", "q1", id) }},
+		{"tag registry", func() {
+			reg, err := tag.Load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reg.Assign("brand-new-tag")
+			if err := reg.Save(dir); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"lane file", func() {
+			p := filepath.Join(dir, ".jaira", "lanes", "todo.md")
+			b, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, append(b, "\nmore\n"...), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	}
+	for _, st := range steps {
+		before := fp()
+		st.change()
+		if fp() == before {
+			t.Errorf("%s: the fingerprint did not move", st.name)
+		}
+	}
+	for _, input := range src.boardInputs() {
+		if !watched[filepath.Dir(input)] {
+			t.Errorf("%s is read by the board but its directory is not watched", input)
+		}
+	}
+}
+
+// The outbox also queues epics and milestones; unsent lists tickets only.
+func TestWebBoardUnsentListsTicketsOnly(t *testing.T) {
+	dir, _ := twoBoards(t)
+	id := createTicket(t, dir, "Login form")
+	src := webSrc(t, dir)
+	if src.y.Usable() != nil {
+		t.Skip("no ref sync here")
+	}
+	box := src.y.Box
+	for _, q := range []error{
+		box.Queue(id, outbox.OpWrite, []byte("x"), "", "t"),
+		box.QueueMilestone("q1", "q1-ID.md", outbox.OpWrite, []byte("x"), "", "t"),
+		box.QueueEpic("auth", []byte("x"), "", "t"),
+	} {
+		if q != nil {
+			t.Fatal(q)
+		}
+	}
+	b, err := src.Board("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Unsent) != 1 || b.Unsent[0] != id {
+		t.Fatalf("unsent = %v, want only [%s]", b.Unsent, id)
+	}
+}
+
+func cliOK(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if out, err := runCLI(t, dir, args...); err != nil {
+		t.Fatalf("jaira %v: %v\n%s", args, err, out)
 	}
 }
