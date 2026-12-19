@@ -8,7 +8,7 @@ export interface Card {
   filed: boolean;
 }
 
-export interface Column {
+interface Column {
   lane: BoardLane;
   title: string;
   cards: Card[];
@@ -22,9 +22,8 @@ export interface Column {
 // terminal lane; a ticket whose lane the board lacks is never dropped: the
 // server adds a trailing unknown lane for it, drawn as '? <lane>'.
 export function columns(d: Pick<BoardData, 'lanes' | 'tickets' | 'logbook'>, widen = false): Column[] {
-  const lanes = d.lanes;
-  const terminal = lanes.find((l) => l.kind === 'terminal')?.id;
-  return lanes.map((lane) => {
+  const terminal = d.lanes.find((l) => l.kind === 'terminal')?.id;
+  return d.lanes.map((lane) => {
     const own = d.tickets?.[lane.id] ?? [];
     const cards: Card[] = own.map((ticket) => ({ key: ticket.id, ticket, filed: false }));
     if (lane.id === terminal) {

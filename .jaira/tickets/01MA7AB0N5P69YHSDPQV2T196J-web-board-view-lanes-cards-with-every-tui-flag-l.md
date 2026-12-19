@@ -21,7 +21,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:21Z
-updated-at: 2026-12-19T23:16:38Z
+updated-at: 2026-12-19T23:22:03Z
 updated-by: Kinan
 claimed-by: DZQ75T-977577
 claimed-at: 2026-12-19T22:49:50Z
@@ -31,11 +31,11 @@ outcome-what: "The board page: lanes as columns (kind icon, count, thin empty st
 outcome-why: "The web board needs to show the same facts as the terminal board and update live; rule-bound flags (gate, claim, identity) are computed once on the server so the page repeats no rule."
 outcome-resolves: "Goal of 2T196J: the board page shows the selected board's lanes with TUI-equivalent cards and updates live. Checked: concurrency (Board holds the source lock; web fingerprint now covers the logbook), error paths (stale mark keeps the last board, live store refetches on reconnect), unusual input (empty board/lane, 500 tickets, null tags/commits, text never HTML), permissions (no new endpoint, loopback only)."
 review-summary: none
-round: 3
+round: 4
 back-from: optimize
 back-by: lane
-back-count: 1
-review-gaps: "sent back: columns.ts unknown-lane loop is dead (server set.Columns appends them); STALE_MS -> stale_after_ms payload number; web_card settled() dup of settledCount; dead payload fields web.Board.Me and web.Lane.Agentic; card.ts cut dup of shortAssignee; keys.ts editable selector repeated; BoardPage nextBoard ternary redundant; unused barrel exports (barColour, Column, CardInfo, BoardMilestone, SessionLine). Left: roughAge vs time.age (differ), tui fileReminder alias (test-only), pre-existing tui checklistProgress dup"
+back-count: 2
+review-gaps: "Round 2 (a7ef43b4 only): one leftover. core/web/ui/src/entities/ticket/model/card.test.ts:24 still passes agentic: true to lane(); a7ef43b4 removed agentic from BoardLane, so the field is dead test input and a type error that tsc never reports because tsconfig excludes *.test.ts. Drop it. Optional: columns.ts 'const lanes = d.lanes;' only aliases; 'export' on Column (columns.ts:11) and SessionLine (session.ts:3) now has no importer since the barrels stopped re-exporting them (BoardMilestone got un-exported, these two did not). Clean: barColour still used by slots and its test; STALE_MS, Me, Agentic and settled have no remaining refs; settledCount is tickets.go:528; coreidentity import still used; go vet ./internal/cli ./core/web clean."
 ---
 
 # Web board view: lanes, cards with every TUI flag, live updates
@@ -112,3 +112,6 @@ review-gaps: "sent back: columns.ts unknown-lane loop is dead (server set.Column
 9. entities/board/index.ts exports barColour (only colour.ts and its test, which imports ./colour.ts) and types Column, CardInfo, BoardMilestone; entities/ticket/index.ts exports SessionLine - none used outside their slice. Drop them from the barrels.
 Left alone: roughAge vs shared/lib/time.ts age() genuinely differ (age has no minutes; 'quiet 25m' needs them). internal/tui/model.go:1010 'const fileReminder = lane.FileReminder' only serves filereminder_test.go - acceptable, or point the test at lane.FileReminder. Pre-existing duplicate: internal/tui/view.go:929 checklistProgress is a third copy of settledCount (not this ticket's). Per-card milestoneColours filter is O(cards x milestones), fine at 500 tickets.
 - **2026-12-19 23:16 · Kinan** — optimize send-back done: dropped dead unknown-lane loop in columns.ts (TS test now feeds the server's unknown lane), STALE_MS replaced by payload stale_after_ms (core/session.StaleAfter), web_card.go uses settledCount, removed web.Board.Me and web.Lane.Agentic, shortAssignee = cut, one EDITABLE selector in keys.ts, nextBoard normalises 'default' itself, barrel exports barColour/Column/BoardMilestone/SessionLine dropped (CardInfo kept: card.test.ts imports it). Release note line updated. dist rebuilt with host node (vite build).
+- **2026-12-19 23:17 · Kinan** — critique (a7ef43b4 only): no findings. Checked: stale_after_ms = session.StaleAfter.Milliseconds() in web_board.go, reaches sessionLines via App.svelte -> SessionsStrip; STALE_MS gone, no hard-coded 20 min left in src or dist. Unknown-lane tickets: columns.ts now trusts server lanes; TestWebBoardCardCarriesTheRuleBoundFlags still asserts the trailing unknown 'nowhere' lane holds the ticket (go test ./internal/cli ./core/web green). No stale me/agentic/Me/Agentic payload refs in Go, ui types, release note or docs (lane.Agentic in core/lane, tui, board is the lane model, not the payload). settledCount reused from tickets.go; shortAssignee = cut(). dist rebuilt into a temp dir is byte-identical to core/web/ui/dist; UI tests 101/101. svelte-check fails on TS7 content-mapper setup, which predates this commit.
+- **2026-12-19 23:19 · Kinan** — optimize round 2 (a7ef43b4 only): send back for one removal. card.test.ts:24 lane({ requires_question: true, agentic: true }) - agentic is no longer a BoardLane field after a7ef43b4; delete it (tsc skips test files via tsconfig exclude, so nothing flags it). Optional in the same pass: inline columns.ts 'const lanes = d.lanes', and drop 'export' from Column and SessionLine interfaces, which no file imports any more. Checked and fine: barColour (used by slots + colour.test.ts), STALE_MS/Me/Agentic/settled fully gone, settledCount at tickets.go:528, go vet clean.
+- **2026-12-19 23:22 · Kinan** — optimize r2 leftovers: dropped removed agentic from card.test.ts:24 (no other removed-field uses in *.test.ts), inlined columns.ts lanes alias, un-exported Column and SessionLine (no importers). dist rebuilt (new hash). gofmt, vet, go test -race, npm test clean.

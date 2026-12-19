@@ -21,7 +21,7 @@ test('every flag, in the terminal board order and wording', () => {
     ...base, ready: false, 'behind-ref': true, 'on-ref-only': true, updated_by: 'Grace Hopper-Murray', executed_by: 'claude-opus-4',
     commits: ['a', 'b'], card: { ...card, blocked: true, unworked: true, updated_by_me: false, plan_done: 1, plan_total: 3, dod_done: 2, dod_total: 4 },
   };
-  assert.deepEqual(texts(t, lane({ requires_question: true, agentic: true }), [t.id]), [
+  assert.deepEqual(texts(t, lane({ requires_question: true }), [t.id]), [
     '⇣ pull', '○ spec', '■ blocked', '▲ asks', '◇ unworked', '✎ Grace Hop…', '⇢ pull', '⇅ unsent',
     'Plan 1/3', 'DoD 2/4', '✓ 2', 'claude-…',
   ]);

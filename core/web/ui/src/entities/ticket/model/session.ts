@@ -1,6 +1,6 @@
 import type { BoardSession } from '@/entities/board';
 
-export interface SessionLine {
+interface SessionLine {
   id: string;
   quiet: boolean;
   focus: string;
