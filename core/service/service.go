@@ -20,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // What the service is called to each service manager.
@@ -53,9 +55,11 @@ type Manager struct {
 	Home string
 	// ConfigHome is where systemd looks for user units; empty is Home/.config.
 	ConfigHome string
-	UID        int
-	User       string // DOMAIN\name, for the Windows task
-	Run        Runner
+	// StateDir is where the service's own files go; empty is Home/.jaira.
+	StateDir string
+	UID      int
+	User     string // DOMAIN\name, for the Windows task
+	Run      Runner
 }
 
 // Supported says whether the service can be installed on goos.
@@ -92,7 +96,12 @@ func (m Manager) configHome() string {
 	return filepath.Join(m.Home, ".config")
 }
 
-func (m Manager) stateDir() string { return filepath.Join(m.Home, ".jaira") }
+func (m Manager) stateDir() string {
+	if m.StateDir != "" {
+		return m.StateDir
+	}
+	return filepath.Join(m.Home, ".jaira")
+}
 
 // LogPath is where the service's own output (what the command prints, not its
 // log) goes where the manager does not keep it itself.
@@ -208,20 +217,17 @@ func (m Manager) installTask(s Spec) error {
 	return nil
 }
 
-// Restart restarts the installed service on the binary now on disk; it
-// reports false, and does nothing, when none is installed.
-func (m Manager) Restart() (bool, error) {
-	if !m.Installed() {
-		return false, nil
-	}
+// Restart restarts the installed service on the binary now on disk. The
+// caller has checked Installed.
+func (m Manager) Restart() error {
 	switch m.GOOS {
 	case "linux":
-		return true, m.sh("systemctl", "--user", "try-restart", UnitName)
+		return m.sh("systemctl", "--user", "try-restart", UnitName)
 	case "darwin":
-		return true, m.sh("launchctl", "kickstart", "-k", m.domain()+"/"+Label)
+		return m.sh("launchctl", "kickstart", "-k", m.domain()+"/"+Label)
 	}
 	_ = m.sh("schtasks", "/End", "/TN", TaskName)
-	return true, m.sh("schtasks", "/Run", "/TN", TaskName)
+	return m.sh("schtasks", "/Run", "/TN", TaskName)
 }
 
 // Uninstall stops the service and removes it; it reports false, and does
@@ -282,22 +288,7 @@ func writeFileAtomic(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".jaira-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return ticket.WriteAtomic(path, data)
 }
 
 // sdQuote quotes one word of a systemd unit. Inside double quotes systemd

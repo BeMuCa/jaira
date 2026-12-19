@@ -29,7 +29,7 @@ var serviceManager = func() (service.Manager, error) {
 	if err != nil {
 		return service.Manager{}, err
 	}
-	m := service.Manager{GOOS: runtime.GOOS, Home: home, UID: os.Getuid(), Run: serviceRunner}
+	m := service.Manager{GOOS: runtime.GOOS, Home: home, StateDir: filepath.Dir(webLogPath("")), UID: os.Getuid(), Run: serviceRunner}
 	if x := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(x) {
 		m.ConfigHome = x
 	}
@@ -175,7 +175,7 @@ func restartService(out, errw io.Writer, version string) bool {
 		port = webDefaultPort
 	}
 	before, _ := serviceHello(port)
-	if _, err := m.Restart(); err != nil {
+	if err := m.Restart(); err != nil {
 		fmt.Fprintf(errw, "warning: could not restart the jaira web service (%v); restart it yourself, or run 'jaira web --install-service'\n", err)
 		return false
 	}

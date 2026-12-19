@@ -225,3 +225,15 @@ func TestSelfUpgradeTextSaysTheServiceRestarted(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
+
+func TestServiceManagerStateDirFollowsJairaHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("JAIRA_HOME", home)
+	m, err := serviceManager()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(home, "web-service.log"); m.LogPath() != want {
+		t.Errorf("LogPath = %s, want %s", m.LogPath(), want)
+	}
+}

@@ -321,22 +321,19 @@ func TestRestart(t *testing.T) {
 	} {
 		f := &fake{}
 		m := mgr(t, goos, f)
-		if ok, err := m.Restart(); ok || err != nil || len(f.lines()) != 0 {
-			t.Errorf("%s: not installed: %v %v %v", goos, ok, err, f.lines())
-		}
 		if err := m.Install(spec); err != nil {
 			t.Fatal(err)
 		}
 		f.taskExists = true
 		f.calls = nil
-		if ok, err := m.Restart(); !ok || err != nil || !reflect.DeepEqual(f.lines(), want) {
-			t.Errorf("%s: %v %v %q; want %q", goos, ok, err, f.lines(), want)
+		if err := m.Restart(); err != nil || !reflect.DeepEqual(f.lines(), want) {
+			t.Errorf("%s: %v %q; want %q", goos, err, f.lines(), want)
 		}
 		f.fail = "systemctl --user try-restart"
 		f.calls = nil
 		if goos == "linux" {
-			if ok, err := m.Restart(); !ok || err == nil {
-				t.Errorf("linux: a failed restart: %v %v", ok, err)
+			if err := m.Restart(); err == nil {
+				t.Errorf("linux: a failed restart returned nil")
 			}
 		}
 	}

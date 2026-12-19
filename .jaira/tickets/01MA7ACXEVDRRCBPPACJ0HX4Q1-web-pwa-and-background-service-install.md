@@ -18,13 +18,21 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:23Z
-updated-at: 2026-12-19T18:27:47Z
+updated-at: 2026-12-19T18:31:48Z
 updated-by: Kinan
 claimed-by: DZQ75T-3267799
 claimed-at: 2026-12-19T18:11:37Z
 outcome-what: "The board is installable as a PWA (manifest.json, 192/512/180 icons padded from icon/jAIra.png, a worker with no fetch handler, an 'Install app' sidebar item on beforeinstallprompt; dist rebuilt) and 'jaira web --install-service/--uninstall-service' install a systemd user unit, launchd agent or Task Scheduler task (new core/service package, renderers + Manager with a fake runner); 'jaira self upgrade' restarts an installed service, confirms via /api/hello and only warns on failure, JSON gains service_restarted; README section and release note added."
 outcome-why: "So the board is a window of its own and always at 127.0.0.1:4747 without a terminal, and an upgrade does not leave the old binary running in the background."
 outcome-resolves: "DoD 1-8 (install files, install/uninstall per OS on a fake home and fake runner, hostile-path rendering, refusals, rollback on failure, no fetch handler, self-upgrade restart); items 9-12 'seen by a person' stay open. Checked: concurrency (files written temp+rename; install does not lock, two installs race only on the manager), error paths (every failed step rolls back, restart failures warn), unusual input (spaces, quotes, %, $, &, <, control chars refused, port range), permissions (user-level only, loopback, no admin)."
+review-summary: |-
+  core/service/service.go:281 writeFileAtomic is a second copy of ticket.WriteAtomic (core/ticket/store.go:1856, exported so there is no second copy; it also fsyncs, follows a symlinked target and retries the rename on Windows) - MkdirAll the dir and call ticket.WriteAtomic
+  core/service/service.go:96 Manager.stateDir hardcodes Home/.jaira while webLogPath (internal/cli/web.go:221) honours JAIRA_HOME, which installService even writes into the service env - give Manager a StateDir field that serviceManager fills with filepath.Dir(webLogPath("")) so web-service.log and web-task.xml sit beside web.log
+  core/service/service.go:210 Restart returns (bool, error) and re-runs Installed(), but its one caller (internal/cli/web_service.go:169 restartService) already checked Installed() and discards the bool - make Restart return error only
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Web PWA and background service install
@@ -91,3 +99,5 @@ outcome-resolves: "DoD 1-8 (install files, install/uninstall per OS on a fake ho
 - Kanzo src/service.rs read for behaviour only (systemd Restart=on-failure + WantedBy=default.target, launchd RunAtLoad/KeepAlive bootstrap/bootout, Task Scheduler XML with LogonTrigger + InteractiveToken started through 'conhost.exe --headless' so no console window, UTF-16 XML). Write our own text; copy nothing.
 - **2026-12-19 18:19 · Kinan** — icons: icon/jAIra.png is an opaque radial gradient, so padding on transparent would show a grey rectangle; generator (scratchpad, not committed) pads to square by replicating edge pixels, then 4x4 supersampled bilinear. Added '*.png binary' to .gitattributes: 'core/web/ui/** text eol=lf' would otherwise treat PNGs as text (PNG signature has CR LF). Vite rewrites index.html hrefs to ./ (base './'); manifest start_url stays '/'. Plan steps 1-6 done, dist rebuilt.
 - **2026-12-19 18:27 · Kinan** — Not done / to look at: (1) task XML passes a % in the exe path through unchanged - Task Scheduler's handling of %VAR% in Arguments is unverified, a Windows person should try a path with one. (2) darwin reinstall: if bootstrap of the new plist fails the old plist file is restored but not re-bootstrapped (the agent stays booted out until the next login). (3) windows: a failed /Run deletes the task only when none existed before; /Create /F has already replaced an old definition. (4) PNG signature has CR LF so .gitattributes now marks core/web/ui/**/*.png binary. (5) tests never reach the real manager: internal/cli TestMain swaps serviceRunner, testhome unsets XDG_CONFIG_HOME.
+- **2026-12-19 18:29 · Kinan** — critique round 1: (1) core/service/service.go writeFileAtomic duplicates ticket.WriteAtomic (core/ticket/store.go:1856), which exists so nobody writes a second copy and also fsyncs, follows symlinks and retries rename on Windows - replace with MkdirAll + ticket.WriteAtomic. (2) Manager.stateDir is Home/.jaira, but webLogPath (internal/cli/web.go:221) honours JAIRA_HOME and installService passes JAIRA_HOME to the service - add Manager.StateDir, filled in serviceManager from filepath.Dir(webLogPath("")). (3) Manager.Restart returns (bool, error) and calls Installed() again; restartService already checked Installed() and drops the bool - Restart returns error only. Left alone, per the 18:27 note: darwin re-bootstrap after a failed reinstall, Windows /Create /F replacing an old definition, % in the task path. Port() regex over three formats, the double Validate (CLI for the exit code, Install for safety) and the PWA side (no fetch handler, install.svelte.ts) are fine as they are.
+- **2026-12-19 18:31 · Kinan** — Critique round 1 applied: writeFileAtomic now MkdirAll + ticket.WriteAtomic; Manager.StateDir field (serviceManager sets filepath.Dir(webLogPath("")), empty falls back to Home/.jaira); Restart returns error only, caller checks Installed.
