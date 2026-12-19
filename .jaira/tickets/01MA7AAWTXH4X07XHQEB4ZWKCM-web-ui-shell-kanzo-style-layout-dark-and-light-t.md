@@ -1,7 +1,7 @@
 ---
 id: 01MA7AAWTXH4X07XHQEB4ZWKCM
 title: "Web UI shell: Kanzo-style layout, dark and light themes, sidebar, live store"
-status: in-progress
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,7 +22,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:17Z
-updated-at: 2026-12-19T17:00:04Z
+updated-at: 2026-12-19T17:01:14Z
 updated-by: Kinan
 claimed-by: DZQ75T-1085219
 claimed-at: 2026-12-19T16:57:33Z
@@ -30,9 +30,9 @@ blocker-rule: "a wrong result (route, theme or store state lost or wrong after r
 outcome-what: "The web UI has its shell: sidebar (repos with open counts and error dot, boards, views, theme toggle, rail, drawer under 700px), header, resizable right panel slot, dark and light tokens applied before first paint, hash routing (#/repo/view?board=&ticket=), and an SSE-fed live store (coalesced loads, stale answers dropped, backoff reconnect, pause/resume). Epics mounts the old portal unchanged; Board shows a lane list with counts; dist rebuilt."
 outcome-why: "Board, panel and filter tickets of the web-board epic need a shell and a store to fill in, so they only add views."
 outcome-resolves: "DoD 1-9 with proofs (node tests: theme, route, live 19 cases; go test -race green); DoD 10 (seen by a person) left open. Checked: concurrency (one load in flight plus one queued, stale answers dropped), error paths (repos failing or junk, board 400/404/500, stream death), unusual input (unicode and reserved chars in the hash, malformed percent escape, storage that throws), permissions (loopback API only, no new endpoints, no innerHTML)."
-review-summary: "none"
-round: 5
-back-from: testing
+review-summary: "docs/superpowers/specs/2026-12-19-web-board-design.md:86 still documents GET /api/repos as [{key, name, root, open, error?}]; 89dddc74 added start (core/web/hub.go RepoInfo.Start) - add start? to that row with one clause (true on the repo the legacy /api/ epic endpoints serve), so the board and panel tickets that build on this spec see it"
+round: 6
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "round 3: round-2 gaps verified gone in accffee8 (--blue, --radius, --amber removed, .toggle.on reads --waiting, clampPanel module-private); every custom property in styles.css is read by at least one var(); every export in shared/lib and app/model has a caller or test; ui npm tests green. Nothing removed this round. Left as settled: --red, inline pre-paint theme script, pause/resume."
@@ -124,3 +124,4 @@ hunt-verdict: "fail: bughunt done at accffee8, 3 change findings; 1 blocker (leg
 - **2026-12-19 16:51 · Kinan** — bughunt: done at accffee8 - 3 findings (3 change, 0 pre-existing) in 14 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/web/ui/index.html core/web/ui/src/app/App.svelte core/web/ui/src/app/model/layout.svelte.ts core/web/ui/src/app/model/route.svelte.ts core/web/ui/src/app/model/shell.svelte.ts core/web/ui/src/app/model/store.svelte.ts core/web/ui/src/app/model/theme.svelte.ts core/web/ui/src/app/styles.css core/web/ui/src/entities/board/index.ts core/web/ui/src/entities/board/model/types.ts core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts core/web/ui/src/shared/lib/index.ts core/web/ui/src/shared/lib/live.ts core/web/ui/src/shared/lib/route.ts core/web/ui/src/shared/lib/theme.ts core/web/ui/src/shared/ui/Icon.svelte core/web/ui/src/widgets/header/ui/Header.svelte core/web/ui/src/widgets/panel-slot/ui/PanelSlot.svelte core/web/ui/src/widgets/sidebar/ui/Sidebar.svelte core/release/notes/4ZWKCM.md
 - **2026-12-19 16:57 · Kinan** — testing: class: state taken from the address once at module load and not kept or checked, so it is lost or wrong after reload; example: startRepo (route.svelte.ts:6) is read from ?repo= which fromAddress (route.svelte.ts:12) strips, so after picking another repo and reloading the Epics notice (App.svelte:81) vanishes while the legacy /api/ endpoints still serve the repo jaira web started in, i.e. A's epics under header B; also a second 'jaira web' in repo B reusing the port opens ?repo=B and hides the notice for B; fix: do not guess the legacy repo from the address - have the server say it (e.g. a field on /api/repos or the legacy endpoint) or mount the portal on /api/repos/{repo}/ for the selected repo, and test the reload case. Also fix with it (non-blockers from the hunt, see its notes): App.svelte:23-28 must not treat a failed first /api/repos answer as reposLoaded with empty repo (it rewrites the hash and loses the wanted repo/board); PanelSlot.svelte:36 Escape handler should ignore events already handled or from inputs/dialogs. Gates were green (go -race, npm test 54, dist reproducible), rebuild dist after the fix.
 - **2026-12-19 17:00 · Kinan** — in-progress round 4 (testing send-back): (1) /api/repos now flags the repo the legacy endpoints serve (start), the Epics notice reads it instead of guessing from ?repo= (gone after reload); startRepo removed. (2) live.ts correction(): the address is corrected only after /api/repos really answered, so a failed first load keeps the wanted repo and board. (3) shared/lib/keys.ts closesPanel: Escape ignored when already handled or from input/textarea/select/dialog/contenteditable. Tests: live.test.ts, keys.test.ts, hub_test.go. dist rebuilt, go -race and npm test 67 green.
+- **2026-12-19 17:00 · Kinan** — critique round 5 (after testing send-back, 89dddc74): seam is right - which repo the legacy /api/ endpoints serve is server state (Hub.start, hub.go:284-286, read under h.mu in handleRepos), so the server saying it is the only shape that survives reload and a second jaira web; a UI-only fix would have to guess again. No separate release note needed: /api/repos is unreleased (core/release/notes/HQD6AT.md still Unreleased) and start is an omitzero field only the bundled UI reads. correction() in shared/lib/live.ts beside createLive and keys.ts closesPanel in shared/lib fit the existing pure-lib-plus-node-test pattern. One finding: docs/superpowers/specs/2026-12-19-web-board-design.md:86 still documents GET /api/repos as [{key, name, root, open, error?}]; 89dddc74 added start (core/web/hub.go RepoInfo.Start) - add start? to that row with one clause (true on the repo the legacy /api/ epic endpoints serve), so the board and panel tickets that build on this spec see it
