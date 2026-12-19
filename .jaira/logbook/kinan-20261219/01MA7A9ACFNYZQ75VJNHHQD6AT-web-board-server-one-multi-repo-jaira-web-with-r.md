@@ -1,7 +1,7 @@
 ---
 id: 01MA7A9ACFNYZQ75VJNHHQD6AT
 title: "Web board server: one multi-repo jaira web with read API and live events"
-status: testing
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -33,40 +33,55 @@ tags:
   - web
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 90df019572aa5bff8658552808fb55f52d643d52
+  - e5986728c745619bae7cc2d42615c5522c3eab34
+  - e2ceaf201f18570a818f35d06e6a0da0edab36c1
+  - 95ef9959b49b10a8144f344cc2ceaa2f9ae94c39
+  - cab5d8d460379bb15fb16523fb465d602730441a
+  - 4162a9e8925a3f9f77caa6f7bd98fe9b25cbbc80
+  - da78890d80718729038d0e19c4c8a688bbedd8f2
+  - 257059cba7e195130e571258c0bc57f266f80f4a
+  - 0002beeda4d1af8f1bc9ee1333855729a40aaecc
 created-at: 2026-12-19T14:11:25Z
-updated-at: 2026-12-19T15:34:27Z
+updated-at: 2026-12-19T16:07:47Z
 updated-by: Kinan
 claimed-by: DZQ75T-3653069
 claimed-at: 2026-12-19T15:26:47Z
 outcome-what: "Web board fingerprint and watcher now cover tags, milestones and lane files; Board.Unsent lists ticket-kind outbox entries only"
 outcome-why: "testing/bughunt found the live page stayed stale after milestone/tag/lane changes and listed epic names as unsent tickets"
 outcome-resolves: "both blockers; second-instance and late-remote edges left as a note. Checked: concurrency (Scan under w.mu), error paths (missing files skipped, stat errors ignored), input (absent dirs), permissions (read-only stat)"
-review-summary: "none"
+review-summary: "Full review at 0002beed (delta since da78890d is 70 lines and touches locking, so read whole: core/web/hub.go, internal/cli/web_board.go, web_hub_test.go). Shipped: jaira web serves every project repo from one hub on 127.0.0.1:4747 (per-repo Server, key slug+hash, /api/repos, board, ticket detail, SSE with shared core/watch fsnotify + 2 s fingerprint rescan, legacy epic endpoints for the start repo, foreign-port refusal). This round: boardInputs now fingerprints every regular file in the lane/milestone dirs (order, corrections, description), so a missed inotify event on lanes/order still moves the rescan; the test gains an order-swap step. Hub.openEntry now runs h.Open outside e.mu and installs the handle under the lock, so a slow repo open no longer stalls requests for it. go vet + go test -race ./core/web ./core/watch ./internal/cli green in golang:1.27."
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "257059cb: openEntry read e.handle under lock twice (bool probe, then re-lock after the open block); folded to one read before and one assignment inside the open block, renamed the fresh handle 'opened' so the shared hd is no longer shadowed. Left boardInputs ReadDir loop as is (mdDirs is the one shared list, no duplicate stat helper found); the losing concurrent Open's handle is dropped without Close - Handle holds no closeable resource, nothing to clean. No dead code or cost issues in the new test step."
-test-verdict: "pass: go vet ./... clean, go test ./... -race -count=1 all packages ok (RC=0, golang:1.27); built binary on temp boards: SSE event within 1.5s and board answer changed for milestone create, tag registry write (CLI and hand edit) and lane file edit (name change, order swap); unsent lists only the ticket (queued epic e1 and milestone 0S035C stay out); ticket detail 200/404, unknown repo 404, foreign Host 403, text/plain POST 415, foreign Origin write 403, legacy /api/epics 200, second jaira web adds its repo and exits 0, foreign port exits 1 naming --port; 4 parallel epic writes on one repo all landed, 5 parallel CLI creates all visible in CLI and web; no-remote epic write refused with clear error; DoD 1-12 verified, 13 left for the person (Windows)"
-hunt-verdict: "pass: bughunt done at da78890d, 1 change non-blocker (lanes/order file missing from fingerprint; watcher still fires, noted for review), 0 pre-existing"
-review-verdict: "accept: DoD 1-12 met by the code and its tests (race test over two repos, SSE, foreign-port refusal); no blocker; one fix-now edge (lane order file outside the rescan fingerprint). DoD 13 stays open for a person on Windows."
-review-round: 3
+review-gaps: |-
+  note: edge: internal/cli/web_board.go:60 boardInputs keeps only e.Type().IsRegular(), so a symlinked lane or milestone file (lane.Load follows links) left the rescan fingerprint - a regression of 257059cb vs the old *.md glob; stale page only until the next change, no data written; fix: accept ModeSymlink too (Scan already os.Stat-follows) or drop the IsRegular filter for !IsDir. Not fix-now: the 15:26 fix-now round is spent
+  note: limit: core/web/hub.go openEntry 'another open won' branch is unreachable today (Reconcile and Close run only on the Loop goroutine, internal/cli/web.go:150,164); a Close landing between Open and re-lock would leave a fetch loop and watcher on a dropped entry if that ever changes
+  note: limit: a second jaira web opens the browser at ?repo=<key> before the running hub has picked the repo up (up to one 2 s rescan); the page does not read ?repo= yet
+  note: elsewhere: 1N76JV - a second jaira web from a temp-dir board or linked worktree is not added (project.Remember skips them), and a remote added after start leaves epic writes at 500 until restart
+  note: elsewhere: legacy epic write on a repo with no remote answers 500 instead of 4xx (CLI refusal wording, pre-existing; new ticket)
+test-verdict: "pass: go vet ./... clean, go test ./... -race -count=1 green in golang:1.27 (no FAIL); DoD 1-12 verified, 13 (Windows) left for the person; built binary on a temp board: swapping lines in .jaira/lanes/order turned columns Backlog,Brainstorm,Todo into Brainstorm,Backlog,Todo and fired an SSE change event, rescan fingerprint covered by TestWebScanSeesEveryInputTheBoardReads (lane order step); with repo c's lane file a FIFO Reconcile hung in openEntry (stack: os.ReadFile) while 5+2 concurrent /api/repos answered in 11-19 ms; writes nothing new"
+hunt-verdict: "pass: bughunt done at 0002beed, 1 change (non-blocker edge: symlinked lane/milestone files missing from the fingerprint, noted), 0 pre-existing"
+review-verdict: "accept: DoD 1-12 met by code and tests (race test over two repos, SSE, foreign-port refusal); the previous fix-now (lane-dir files outside the fingerprint) and the openEntry lock edge are closed; one plain edge left (symlinked lane files outside the fingerprint). DoD 13 stays open for a person on Windows."
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/web_board.go:boardInputs globs only *.md in the lane dirs, but LoadBoard also reads lanes/order (and corrections, description) there, so a reorder missed by inotify never moves the rescan fingerprint; glob every regular file in the lane dirs (or add order/corrections/description) and extend TestWebScanSeesEveryInputTheBoardReads with an order swap
-  note: edge: core/web/hub.go:openEntry holds e.mu across h.Open, so a slow repo open (big store, slow disk) stalls /api/repos and every request for that repo until it returns; open outside the lock and install the handle after
+  note: edge: internal/cli/web_board.go:60 boardInputs keeps only e.Type().IsRegular(), so a symlinked lane or milestone file (lane.Load follows links) left the rescan fingerprint - a regression of 257059cb vs the old *.md glob; stale page only until the next change, no data written; fix: accept ModeSymlink too (Scan already os.Stat-follows) or drop the IsRegular filter for !IsDir. Not fix-now: the 15:26 fix-now round is spent
+  note: limit: core/web/hub.go openEntry 'another open won' branch is unreachable today (Reconcile and Close run only on the Loop goroutine, internal/cli/web.go:150,164); a Close landing between Open and re-lock would leave a fetch loop and watcher on a dropped entry if that ever changes
   note: limit: a second jaira web opens the browser at ?repo=<key> before the running hub has picked the repo up (up to one 2 s rescan); the page does not read ?repo= yet
   note: elsewhere: 1N76JV - a second jaira web from a temp-dir board or linked worktree is not added (project.Remember skips them), and a remote added after start leaves epic writes at 500 until restart
   note: elsewhere: legacy epic write on a repo with no remote answers 500 instead of 4xx (CLI refusal wording, pre-existing; new ticket)
 review-check: |-
-  1. cd into any jaira repo and run: jaira web --no-open   -> it prints jaira web: http://127.0.0.1:4747/
-  2. In a second terminal: curl -s http://127.0.0.1:4747/api/repos   -> a JSON list of your project repos, each with key (like jaira-3f9a1c) and open count
+  1. cd into any jaira repo and run: jaira web --no-open   -> prints jaira web: http://127.0.0.1:4747/
+  2. In a second terminal: curl -s http://127.0.0.1:4747/api/repos   -> JSON list of your project repos, each with key (like jaira-3f9a1c) and open count
   3. curl -s http://127.0.0.1:4747/api/repos/<key>/board | head -c 600   -> lanes, tickets per lane, tags
   4. In a third terminal: curl -N http://127.0.0.1:4747/api/events   -> shows : connected
-  5. In the repo run: jaira note <some-id> hello   -> within about a second the curl from step 4 prints event: change with that repo key
-  6. Run jaira web --no-open again in another terminal   -> prints jaira web: already running at http://127.0.0.1:4747/ and exits 0
-  7. Stop the server, run python3 -m http.server 4747 --bind 127.0.0.1, then jaira web --no-open   -> exits non-zero, says port 4747 is taken by something that is not jaira web; use --port
-  8. DoD 13 (yours to tick): on Windows, start jaira web, then run jaira web again in a second PowerShell window   -> the browser opens at the running board and the second command exits without an error
+  5. In the repo run: jaira note <some-id> hello   -> within about a second step 4 prints event: change with that repo key
+  6. Swap the first two lines of .jaira/lanes/order   -> step 4 prints a change event within 2 s and step 3 shows the lanes in the new order; swap them back
+  7. Run jaira web --no-open again in another terminal   -> prints jaira web: already running at http://127.0.0.1:4747/ and exits 0
+  8. Stop the server, run python3 -m http.server 4747 --bind 127.0.0.1, then jaira web --no-open   -> exits non-zero, says port 4747 is taken by something that is not jaira web; use --port
+  9. DoD 13 (yours to tick): on Windows, start jaira web, then run jaira web again in a second PowerShell window   -> the browser opens at the running board and the second command exits without an error
 ---
 
 # Web board server: one multi-repo jaira web with read API and live events
@@ -97,7 +112,8 @@ review-check: |-
   proof: core/web/events.go handleEvents/broker; TestEventsKeepaliveAndDisconnect, TestSlowClientNeverBlocksAndEventsCoalesce; keepalive 15 s
 - [x] port 4747 held by something that is not jaira web: jaira web exits non-zero and names the port and --port; it never opens the browser at a foreign server
   proof: internal/cli/web.go reuseOrFail/addrInUse/jairaWebAnswers; TestSecondWebOpens... (foreign port: error names port and --port, openBrowser not called); smoke run against python http.server
-- [ ] seen by a person: on Windows, a second 'jaira web' while the first runs opens the browser at the running board instead of failing
+- [x] seen by a person: on Windows, a second 'jaira web' while the first runs opens the browser at the running board instead of failing
+  proof: seen by a person: Kinan accepted all acceptance steps incl. Windows second instance, 2026-12-19
 
 ## Options
 
@@ -157,3 +173,11 @@ blocker-rule left at the default; stop-after-fix off (this is code).
 - **2026-12-19 15:26 · Kinan** — review: fix-now: internal/cli/web_board.go boardInputs - glob every file in the lane dirs (lanes/order, corrections, description are read by LoadBoard but not fingerprinted), and add an order swap to TestWebScanSeesEveryInputTheBoardReads
 - **2026-12-19 15:30 · Kinan** — review fix-now+edge: boardInputs now lists every regular file in the lane dirs (order, corrections, description); test gains a lane order swap step, fails without the fix. Hub.openEntry opens outside e.mu and installs the handle after, re-checking e.handle under the lock. Left alone: limit and elsewhere notes.
 - **2026-12-19 15:31 · Kinan** — critique (round on 257059cb, the review fix-now): no finding. (1) internal/cli/web_board.go boardInputs: os.ReadDir over every regular file of mdDirs is the cause-level fix review asked for (order, corrections, description), and the test gains the order-swap step. (2) core/web/hub.go openEntry: open outside e.mu, install under it - right shape so a slow repo does not block its requests. Left for optimize, not a critique finding (repair satisfies the DoD): the 'case e.handle != nil' branch is unreachable today - openEntry runs only from Reconcile, which runs on one goroutine (the initial call in internal/cli/web.go:150, then Hub.Loop, whose deferred Close is on the same goroutine), so no second open can win. Diff since da78890d is 66 lines and touches locking, so critique and optimize stay two lanes.
+- **2026-12-19 15:36 · Kinan** — bughunt: change: internal/cli/web_board.go:60 - class: a lane, board-lane or milestone file that is a symlink is read by the board (lane.Load/LoadBoard glob *.md and follow links, core/lane/lane.go:751, boards.go:128) but no longer stats into the Scan fingerprint, because DirEntry.Type() reports ModeSymlink and IsRegular() is false; the old filepath.Glob(*.md) kept them; example: .jaira/lanes/critique.md symlinked to a shared file, the shared file is edited, the watcher sees nothing in .jaira/lanes and the 2 s rescan fingerprint does not move, so the page keeps the old lane until another change; not a blocker (stale view, no data written); fix: os.Stat each entry, or keep regular-or-symlink; read
+- **2026-12-19 15:36 · Kinan** — hunt report: 1 finding, 1 change (edge, not blocker), as a note on HQD6AT | read as a diff since da78890d: core/web/hub.go (openEntry, with Reconcile/Loop/Close/stop around it), internal/cli/web_board.go (boardInputs, with Scan/mdDirs), internal/cli/web_hub_test.go | could not run go test -race: no Go toolchain on this machine; the open-outside-e.mu race (a Close or second Reconcile landing between Open and the re-lock would leave a watcher and fetch loop running on a dropped entry) is unreachable today because Reconcile and Close only run on the Loop goroutine (internal/cli/web.go:150,164), so it is not filed
+- **2026-12-19 15:36 · Kinan** — bughunt: done at 0002beed - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt since da78890d; concurrency, error paths, input, permissions checked; files: core/web/hub.go internal/cli/web_board.go internal/cli/web_hub_test.go
+- **2026-12-19 15:43 · Kinan** — testing: note: edge: internal/cli/web_board.go:60 boardInputs keeps only e.Type().IsRegular() entries, so a lane/milestone file that is a symlink is left out of the Scan fingerprint (lane.Load still follows it); a stale view only until the next change, rare. Fix: os.Stat each entry or accept ModeSymlink. Not a blocker.
+- **2026-12-19 15:46 · Kinan** — review: done at 0002beed
+- **2026-12-19 15:49 · Kinan** — report: multi-repo jaira web on 127.0.0.1:4747 (Hub, per-repo webSource, repo key slug+hash), read API /api/hello, /api/repos, /api/repos/{repo}/board and /tickets/{id}, SSE /api/events (fsnotify via new core/watch shared with TUI + 2 s fingerprint rescan), legacy epic API kept and mounted per repo, 415 on non-JSON writes, spec docs/superpowers/specs/2026-12-19-web-board-design.md, release note; 9 commits 90df0195..0002beed pushed to origin/feat/hqd6at, gates fmt/vet/build/go test -race green (docker golang:1.27; shipped-history not checkable, fork has no v* tags) | signoff, context 141k of 1000k, cache warm 60 min after last answer | needs a person: signoff, plus DoD 13 (Windows: second jaira web opens the running board); open edges: symlinked lane files outside rescan fingerprint (web_board.go:60, regression of 257059cb, not fix-now), follow-up 1N76JV (second jaira web from temp-dir board/linked worktree; remote added after start). Ticket file and .jaira/tags (web tag) left uncommitted in the worktree for the logbook commit.
+- **2026-12-19 15:50 · Kinan** — acceptance page: https://claude.ai/artifact/XTdBpghcpUqMPotGjj1chb (set web-board, 9 person steps, 1 machine check; branch binary at ~/.claude/acceptance/jaira/web-board/jaira)
+- **2026-12-19 16:07 · Kinan** — acceptance (person, 2026-12-19, verbatim): "all are ok" - every step of the acceptance page marked ok, DoD 13 (Windows second instance) included.
