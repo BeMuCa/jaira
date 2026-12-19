@@ -62,14 +62,9 @@ type Manager struct {
 	Run      Runner
 }
 
-// Supported says whether the service can be installed on goos.
-func Supported(goos string) bool {
-	return goos == "linux" || goos == "darwin" || goos == "windows"
-}
-
 // Validate refuses what a service file cannot carry, before anything is written.
 func (s Spec) Validate(goos string) error {
-	if !Supported(goos) {
+	if goos != "linux" && goos != "darwin" && goos != "windows" {
 		return fmt.Errorf("--install-service supports linux, darwin and windows, not %s", goos)
 	}
 	if s.Port < 1 || s.Port > 65535 {
@@ -168,11 +163,11 @@ func (m Manager) Install(s Spec) error {
 	}
 	var err error
 	if m.GOOS == "linux" {
-		err = firstErr(
-			func() error { return m.sh("systemctl", "--user", "daemon-reload") },
-			func() error { return m.sh("systemctl", "--user", "enable", UnitName) },
-			func() error { return m.sh("systemctl", "--user", "restart", UnitName) },
-		)
+		if err = m.sh("systemctl", "--user", "daemon-reload"); err == nil {
+			if err = m.sh("systemctl", "--user", "enable", UnitName); err == nil {
+				err = m.sh("systemctl", "--user", "restart", UnitName)
+			}
+		}
 	} else {
 		// A loaded agent is replaced, not kept: bootout first, whether or not
 		// it was there.
@@ -271,15 +266,6 @@ func (m Manager) Port() int {
 		return n
 	}
 	return 0
-}
-
-func firstErr(steps ...func() error) error {
-	for _, f := range steps {
-		if err := f(); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // writeFileAtomic writes beside the file and renames over it, so a reader (the

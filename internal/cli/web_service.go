@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/service"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -75,12 +76,8 @@ func serviceExecutable() (string, error) {
 		return "", err
 	}
 	if p, err := exec.LookPath("jaira"); err == nil {
-		if abs, err := filepath.Abs(p); err == nil {
-			a, errA := os.Stat(abs)
-			b, errB := os.Stat(exe)
-			if errA == nil && errB == nil && os.SameFile(a, b) {
-				return abs, nil
-			}
+		if abs, err := filepath.Abs(p); err == nil && milestone.SameFile(abs, exe) {
+			return abs, nil
 		}
 	}
 	return exe, nil

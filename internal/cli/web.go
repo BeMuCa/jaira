@@ -239,7 +239,7 @@ func reuseOrFail(cmd *cobra.Command, port int, noOpen bool, query string, listen
 	if port == 0 || !addrInUse(listenErr) {
 		return fail(ExitError, "listen", "cannot listen on 127.0.0.1:%d: %v", port, listenErr)
 	}
-	if !jairaWebAnswers(port) {
+	if _, ok := webHello(port); !ok {
 		return fail(ExitError, "listen", "port %d is taken by something that is not jaira web; use --port to pick another", port)
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
@@ -260,12 +260,6 @@ func addrInUse(err error) bool {
 	}
 	m := strings.ToLower(err.Error())
 	return strings.Contains(m, "address already in use") || strings.Contains(m, "only one usage of each socket address")
-}
-
-// jairaWebAnswers asks what holds the port whether it is a jaira web server.
-func jairaWebAnswers(port int) bool {
-	_, ok := webHello(port)
-	return ok
 }
 
 // webPush sends what a drop queued and says whether it reached the remote.
