@@ -1,7 +1,7 @@
 ---
 id: 01MA7AAN0GW40J2497GQ94ZZ46
 title: "Web move API: single and bulk move with the same gates as the CLI"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,9 +19,15 @@ tags:
 blocked-by:
   - 01MA7A9ACFNYZQ75VJNHHQD6AT
 related: []
-commits: []
+commits:
+  - 70237321a93bfd6a61afee86cd6d26e103dd4eac
+  - a593d95b2f33ec864f36e39cf4fd7b6cd3b4c9c6
+  - b5a8db4774255b4d210c509acad9d79123f75617
+  - bf1f514996ce8f467e2d323c28c84800255d77cc
+  - a3ce09e5eb2a40de256291c18ad9388fdb5a9dd2
+  - 48987e648d4885ba4fb89bcefc76fb0691304cd1
 created-at: 2026-12-19T14:12:09Z
-updated-at: 2026-12-19T19:33:16Z
+updated-at: 2026-12-19T20:04:27Z
 updated-by: Kinan
 claimed-by: DZQ75T-148921
 claimed-at: 2026-12-19T19:24:57Z
@@ -130,3 +136,4 @@ review-check: "1. In the 94zz46 worktree build this branch: go build -o /tmp/jai
 - **2026-12-19 19:25 · Kinan** — optimize (e145133f only): nothing to remove. Lock release reuses defer w.begin()() as web_write.go does; beforeMove seam kept as the only injection point for the panic test. go test -race ./internal/cli -run 'TestWebMove|TestWebBulk' green in docker.
 - **2026-12-19 19:27 · Kinan** — bughunt: done at e145133f - 0 findings (0 change, 0 pre-existing), follow-up hunt since a3ce09e5; concurrency, error paths, input, permissions checked; panic-release fix in web Move/MoveMany read correct (defer w.begin()() releases lock, fireMoved after unlock). Not checked: a panic part-way through MoveMany skips fireMoved for already-moved tickets, reachable only via a second defect.
 - **2026-12-19 19:33 · Kinan** — review: done at e145133f
+- **2026-12-19 19:34 · Kinan** — report: web move API (single, bulk, 409 refusal) + defer-safe write lock; review accept, DoD 1-9 | signoff, branch feat/94zz46 pushed at 48987e64, gates ok (gofmt, vet, race, ticket-commits) | open: any local request counts as a person and can accept signoff to done (pinned by TestWebAcceptIsAnyLocalRequests), person decides; stacked on feat/v5cf3y, rebase if that is sent back
