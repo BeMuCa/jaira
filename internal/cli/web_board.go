@@ -9,12 +9,16 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/BeMuCa/jaira/core/gate"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/session"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
@@ -37,9 +41,10 @@ func openWebRepo(root string) (*web.Handle, error) {
 
 // WatchDirs are the directories a change in which the page shows live: the
 // tickets and sessions, .jaira itself, where the tag registry is rewritten,
-// and the milestone and lane directories.
+// the logbook, where a day's folder appears, and the milestone and lane
+// directories.
 func (w *webSource) WatchDirs() []string {
-	return append([]string{w.s.TicketsDir(), w.s.SessionsDir(), filepath.Dir(tag.Path(w.root))}, w.mdDirs()...)
+	return append([]string{w.s.TicketsDir(), w.s.SessionsDir(), w.s.LogbookDir(), filepath.Dir(tag.Path(w.root))}, w.mdDirs()...)
 }
 
 // mdDirs are the directories of markdown files besides the tickets that Board
@@ -119,7 +124,7 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	b := &web.Board{
 		Board: board, Boards: append([]string{lane.DefaultBoardName}, lane.Boards(w.root)...),
 		Lanes: []web.Lane{}, Tickets: map[string][]map[string]any{}, Tags: map[string]int{},
-		Milestones: []web.MilestoneInfo{}, Sessions: []session.Session{}, Unsent: []string{}, Warnings: warnings,
+		Milestones: []web.MilestoneInfo{}, Logbook: []map[string]any{}, Sessions: []session.Session{}, Unsent: []string{}, Warnings: warnings,
 	}
 	if board == "" {
 		b.Board = lane.DefaultBoardName
@@ -128,8 +133,31 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 		b.Lanes = append(b.Lanes, webLane(l))
 		b.Tickets[l.ID] = []map[string]any{}
 	}
+	env := gate.Env{People: coreidentity.People(w.root), Lanes: set, All: all, Satisfied: link.Build(w.s, set, all).Satisfied}
+	isMe := meMatcher(w.root)
+	b.Me = coreidentity.Current(w.root)
+	terminal := set.Terminal()
 	for _, t := range mine {
-		b.Tickets[t.Status] = append(b.Tickets[t.Status], ticketJSONAs(t, set, who))
+		j := ticketJSONAs(t, set, who)
+		j["card"] = cardFlags(t, set, env, isMe)
+		b.Tickets[t.Status] = append(b.Tickets[t.Status], j)
+		if terminal != nil && t.Status == terminal.ID && !t.ReadOnly {
+			b.ToFile++
+		}
+	}
+	if b.ToFile < fileReminder {
+		b.ToFile = 0
+	}
+	// Under the terminal lane, as the terminal board does; a ticket of another
+	// board is that board's to show.
+	for _, l := range w.s.LoggedSince(time.Now(), settings.Load().LogbookWindow()) {
+		if lane.BoardOf(l.Ticket) != board {
+			continue
+		}
+		j := ticketJSONAs(l.Ticket, set, who)
+		j["card"] = cardFlags(l.Ticket, set, env, isMe)
+		j["filed"] = l.Day.Format("2006-01-02")
+		b.Logbook = append(b.Logbook, j)
 	}
 	if reg, err := tag.Load(w.root); err == nil {
 		for _, n := range reg.Names() {
@@ -222,6 +250,15 @@ func (w *webSource) Scan() (web.Scanned, error) {
 		for _, f := range files {
 			if fi, err := os.Stat(f); err == nil {
 				fmt.Fprintf(h, "%s|%d|%d\n", filepath.Base(f), fi.Size(), fi.ModTime().UnixNano())
+			}
+		}
+	}
+	// The logbook cards: a day's folder appearing, or a ticket filed into or
+	// restored out of one (a folder's mtime moves with its entries).
+	if es, err := os.ReadDir(w.s.LogbookDir()); err == nil {
+		for _, e := range es {
+			if fi, err := e.Info(); err == nil && e.IsDir() {
+				fmt.Fprintf(h, "logbook|%s|%d\n", e.Name(), fi.ModTime().UnixNano())
 			}
 		}
 	}

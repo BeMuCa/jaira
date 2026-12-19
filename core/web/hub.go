@@ -39,6 +39,15 @@ type Board struct {
 	// Unsent are the ids of tickets with a write still waiting for the remote.
 	Unsent   []string `json:"unsent"`
 	Warnings []string `json:"warnings"`
+	// Me is who acts here, the name "mine" cards are judged against.
+	Me string `json:"me"`
+	// Logbook are the tickets filed in the last logbook-days days, newest
+	// first, as the terminal board shows them under its terminal lane; each
+	// carries "filed", the day. They are not counted in any lane.
+	Logbook []map[string]any `json:"logbook"`
+	// ToFile is how many finished tickets wait in the terminal lane, 0 below
+	// the number the terminal board starts to mention them at.
+	ToFile int `json:"to_file"`
 }
 
 // MilestoneInfo is one open milestone: its colour on a card and its tickets.

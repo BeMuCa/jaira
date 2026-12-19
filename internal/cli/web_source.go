@@ -363,7 +363,11 @@ func webLane(l *lane.Lane) web.Lane {
 		// a person's lane, as the agent block in CLAUDE.md marks it
 		kind = web.LaneHuman
 	}
-	return web.Lane{ID: l.ID, Name: l.Name, Kind: kind}
+	return web.Lane{
+		ID: l.ID, Name: l.Name, Kind: kind,
+		RequiresQuestion: l.RequiresQuestion, RequiresHumanExit: l.RequiresHumanExit,
+		Agentic: l.Agentic, Unknown: l.Unknown,
+	}
 }
 
 // CreateEpic starts an empty epic, the name normalised the way 'jaira epic
