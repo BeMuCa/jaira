@@ -255,7 +255,7 @@ func TestSecondWebOpensTheRunningBoardOrRefusesAForeignPort(t *testing.T) {
 		var out strings.Builder
 		cmd.SetOut(&out)
 		cmd.SetErr(&out)
-		err := reuseOrFail(cmd, port, false, "?repo=x-123456", listenErr)
+		err := reuseOrFail(cmd, port, false, "", "?repo=x-123456", listenErr)
 		return out.String() + fmt.Sprint(err), err
 	}
 
@@ -297,11 +297,11 @@ func TestSecondWebOpensTheRunningBoardOrRefusesAForeignPort(t *testing.T) {
 	port := l.Addr().(*net.TCPAddr).Port
 	_, listenErr := web.Listen(port)
 	opened = nil
-	if err := reuseOrFail(newWebCmd(), port, false, "", listenErr); err == nil || len(opened) != 0 {
+	if err := reuseOrFail(newWebCmd(), port, false, "", "", listenErr); err == nil || len(opened) != 0 {
 		t.Errorf("a raw listener: err %v, opened %v", err, opened)
 	}
 	// a listen failure that is not 'in use' is reported as it is
-	if err := reuseOrFail(newWebCmd(), 4747, false, "", fmt.Errorf("permission denied")); err == nil || !strings.Contains(err.Error(), "permission denied") {
+	if err := reuseOrFail(newWebCmd(), 4747, false, "", "", fmt.Errorf("permission denied")); err == nil || !strings.Contains(err.Error(), "permission denied") {
 		t.Errorf("other listen error: %v", err)
 	}
 }
@@ -463,5 +463,167 @@ func cliOK(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	if out, err := runCLI(t, dir, args...); err != nil {
 		t.Fatalf("jaira %v: %v\n%s", args, err, out)
+	}
+}
+
+// A second 'jaira web' started in a board the project list cannot carry - one
+// in the temporary directory, one in a linked worktree - while a first one
+// runs asks it to serve that exact root, and the running one then lists it and
+// serves its board. A running one from before the endpoint existed answers 404
+// and the browser is opened all the same.
+func TestSecondWebAddsItsOwnRootToTheRunningHub(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not on PATH")
+	}
+	t.Setenv("JAIRA_USER", "")
+	base := t.TempDir()
+	t.Setenv("JAIRA_HOME", filepath.Join(base, "home"))
+	t.Setenv("JAIRA_LANES_DIR", filepath.Join(base, "no-lanes"))
+	tmpBoard := soloBoard(t, base, "tmp")
+	title := "ticket of tmp"
+	createTicket(t, tmpBoard, title)
+	main := soloBoard(t, base, "main")
+	gitRun(t, main, "commit", "--allow-empty", "-m", "first")
+	wt := filepath.Join(base, "linked")
+	gitRun(t, main, "worktree", "add", "-b", "linked", wt)
+	cliOK(t, wt, "init")
+	createTicket(t, wt, "ticket of linked")
+	if got := project.Board(wt); got == project.Canonical(wt) {
+		t.Fatalf("setup: %s is not mapped to its main checkout (%s)", wt, got)
+	}
+
+	var opened []string
+	old := openBrowser
+	openBrowser = func(u string) error { opened = append(opened, u); return nil }
+	defer func() { openBrowser = old }()
+	second := func(srv *httptest.Server, root string) (string, error) {
+		port := srv.Listener.Addr().(*net.TCPAddr).Port
+		_, listenErr := web.Listen(port)
+		cmd := newWebCmd()
+		var out strings.Builder
+		cmd.SetOut(&out)
+		cmd.SetErr(&out)
+		err := reuseOrFail(cmd, port, false, root, "?repo=x", listenErr)
+		return out.String(), err
+	}
+
+	hub := &web.Hub{Roots: func() []string { return nil }, Open: openWebRepo, Version: "1", Rescan: time.Hour}
+	t.Cleanup(hub.Close)
+	srv := httptest.NewServer(hub.Handler())
+	defer srv.Close()
+	for _, c := range []struct{ name, root, title string }{{"temp-dir board", tmpBoard, title}, {"linked worktree", wt, "ticket of linked"}} {
+		opened = nil
+		out, err := second(srv, c.root)
+		if err != nil || len(opened) != 1 || strings.Contains(out, "restart") {
+			t.Fatalf("%s: err %v, opened %v, out %q", c.name, err, opened, out)
+		}
+		key := web.RepoKey(project.Canonical(c.root))
+		var repos []web.RepoInfo
+		hubGet(t, hub.Handler(), "/api/repos", &repos)
+		found := false
+		for _, r := range repos {
+			found = found || (r.Key == key && r.Root == project.Canonical(c.root) && r.Error == "" && r.Open == 1)
+		}
+		if !found {
+			t.Fatalf("%s: /api/repos = %+v, want %s", c.name, repos, key)
+		}
+		var b web.Board
+		hubGet(t, hub.Handler(), "/api/repos/"+key+"/board", &b)
+		got := ""
+		for _, ts := range b.Tickets {
+			for _, tk := range ts {
+				got, _ = tk["title"].(string)
+			}
+		}
+		if got != c.title {
+			t.Errorf("%s: board shows %q, want %q", c.name, got, c.title)
+		}
+	}
+
+	// the hub before this endpoint: hello answers, everything else is 404
+	oldHub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/hello" {
+			_, _ = w.Write([]byte(`{"app":"jaira-web"}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer oldHub.Close()
+	opened = nil
+	out, err := second(oldHub, tmpBoard)
+	if err != nil || len(opened) != 1 || !strings.Contains(out, "restart") || !strings.Contains(out, tmpBoard) {
+		t.Errorf("old hub: err %v, opened %v, out %q; want a restart hint, exit 0, browser open", err, opened, out)
+	}
+
+	// a hub that refuses the root is a warning, not a failure
+	opened = nil
+	out, err = second(srv, filepath.Join(base, "not-a-board"))
+	if err != nil || len(opened) != 1 || !strings.Contains(out, "did not take") {
+		t.Errorf("refused root: err %v, opened %v, out %q", err, opened, out)
+	}
+}
+
+// A remote added to a repository the hub already serves - git remote add, as
+// the CLI sees it at once - is picked up by the next rescan, with no restart:
+// epic writes from the page work, the fetch loop runs; and when the remote is
+// taken away again the writes refuse and the loop stops.
+func TestWebHubPicksUpARemoteAddedAndRemovedWhileRunning(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not on PATH")
+	}
+	t.Setenv("JAIRA_USER", "")
+	base := t.TempDir()
+	t.Setenv("JAIRA_HOME", filepath.Join(base, "home"))
+	t.Setenv("JAIRA_LANES_DIR", filepath.Join(base, "no-lanes"))
+	dir := filepath.Join(base, "solo")
+	gitRun(t, base, "init", "--quiet", dir)
+	gitRun(t, dir, "config", "user.name", "solo")
+	gitRun(t, dir, "config", "user.email", "solo@example.test")
+	cliOK(t, dir, "init")
+
+	hub := webHubFor(dir)
+	hub.FetchEvery = 30 * time.Millisecond
+	t.Cleanup(hub.Close)
+	hub.Reconcile()
+	h := hub.Handler()
+	key := web.RepoKey(project.Canonical(dir))
+	create := func(name string) *httptest.ResponseRecorder {
+		return webDo(t, h, "POST", "/api/repos/"+key+"/epics", `{"name":"`+name+`"}`)
+	}
+	lastFetch := func() time.Time {
+		var s web.Sync
+		webGet(t, h, "/api/repos/"+key+"/sync", &s)
+		return s.LastFetch
+	}
+
+	if w := create("before"); w.Code != 500 || !strings.Contains(w.Body.String(), "epics live on git refs") {
+		t.Fatalf("no remote yet: %d %s", w.Code, w.Body)
+	}
+	if !lastFetch().IsZero() {
+		t.Fatal("a repository with no remote fetches")
+	}
+
+	bare := filepath.Join(base, "solo.git")
+	gitRun(t, base, "init", "--bare", "--quiet", bare)
+	gitRun(t, dir, "remote", "add", "origin", bare)
+	hub.Reconcile()
+	if w := create("after"); w.Code != 200 {
+		t.Fatalf("after git remote add and one rescan: %d %s", w.Code, w.Body)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for lastFetch().IsZero() {
+		if time.Now().After(deadline) {
+			t.Fatal("the fetch loop did not start for the new remote")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	gitRun(t, dir, "remote", "remove", "origin")
+	hub.Reconcile()
+	if w := create("again"); w.Code != 500 || !strings.Contains(w.Body.String(), "epics live on git refs") {
+		t.Fatalf("after git remote remove and one rescan: %d %s", w.Code, w.Body)
+	}
+	if !lastFetch().IsZero() {
+		t.Error("the fetch loop of the removed remote runs on in the new handle")
 	}
 }

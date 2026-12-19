@@ -225,5 +225,5 @@ func (w *webSource) Scan() (web.Scanned, error) {
 			fmt.Fprintf(h, "%s|%d|%d\n", f, fi.Size(), fi.ModTime().UnixNano())
 		}
 	}
-	return web.Scanned{Open: len(all), Fingerprint: hex.EncodeToString(h.Sum(nil))[:16]}, nil
+	return web.Scanned{Open: len(all), Fingerprint: hex.EncodeToString(h.Sum(nil))[:16], Reopen: w.remoteMoved()}, nil
 }

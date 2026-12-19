@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -24,6 +25,8 @@ type fakeBoard struct {
 	open int
 	err  error
 	dirs []string
+	// reopen is what Scan asks of the hub.
+	reopen bool
 }
 
 func (f *fakeBoard) Board(board string) (*Board, error) {
@@ -42,7 +45,7 @@ func (f *fakeBoard) Detail(id string) (map[string]any, error) {
 func (f *fakeBoard) Scan() (Scanned, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return Scanned{Open: f.open, Fingerprint: f.fp}, f.err
+	return Scanned{Open: f.open, Fingerprint: f.fp, Reopen: f.reopen}, f.err
 }
 func (f *fakeBoard) set(fp string, open int, err error) {
 	f.mu.Lock()
@@ -507,5 +510,290 @@ func TestHubSurvivesAPanickingOpen(t *testing.T) {
 	repos := f.repos()
 	if len(repos) != 2 || repos[0].Error != "" || !strings.Contains(repos[1].Error, "bad lanes") {
 		t.Fatalf("repos = %+v", repos)
+	}
+}
+
+// postRepo is a POST /api/repos as a loopback client sends it.
+func postRepo(t *testing.T, h http.Handler, body string, hdr ...string) *httptest.ResponseRecorder {
+	t.Helper()
+	r := httptest.NewRequest("POST", "/api/repos", strings.NewReader(body))
+	r.Host, r.RemoteAddr = "127.0.0.1:4747", "127.0.0.1:50000"
+	r.Header.Set("Content-Type", "application/json")
+	for i := 0; i+1 < len(hdr); i += 2 {
+		if hdr[i] == "Host" {
+			r.Host = hdr[i+1]
+		}
+		r.Header.Set(hdr[i], hdr[i+1])
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func rootBody(root string) string { b, _ := json.Marshal(AddRoot{Root: root}); return string(b) }
+
+func TestHubAddsARootTheProjectListDoesNotKnow(t *testing.T) {
+	f := newFixture(t, "alpha")
+	f.hub.Reconcile()
+	srv := httptest.NewServer(f.hub.Handler())
+	defer srv.Close()
+	resp, err := http.Get(srv.URL + "/api/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	events := readEvents(t, resp.Body)
+	expect(t, events, 3*time.Second, func(s string) bool { return strings.HasPrefix(s, ": ") }, "the stream's greeting")
+
+	extra := filepath.Join(t.TempDir(), "extra")
+	if err := os.MkdirAll(extra, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	post := func() RepoInfo {
+		t.Helper()
+		resp, err := http.Post(srv.URL+"/api/repos", "application/json", strings.NewReader(rootBody(extra)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var info RepoInfo
+		if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&info) != nil {
+			t.Fatalf("POST /api/repos: %d", resp.StatusCode)
+		}
+		return info
+	}
+	info := post()
+	expect(t, events, 3*time.Second, func(s string) bool { return strings.HasPrefix(s, "repos") }, "a repos event")
+	if info.Name != "extra" || info.Root != extra || info.Error != "" {
+		t.Errorf("answer %+v", info)
+	}
+	if repos := f.repos(); len(repos) != 2 || repos[1].Key != info.Key {
+		t.Fatalf("listed %+v", repos)
+	}
+	if f.get("/api/repos/"+info.Key+"/board", nil) != 200 {
+		t.Error("the added repo is not served")
+	}
+	// repeating it, or adding a root the list has, opens nothing and lists nothing twice
+	post()
+	post()
+	body := rootBody(f.root("alpha"))
+	if w := postRepo(t, f.hub.Handler(), body); w.Code != 200 {
+		t.Errorf("a listed root: %d %s", w.Code, w.Body)
+	}
+	if len(f.repos()) != 2 || f.opens[extra] != 1 || f.opens[f.root("alpha")] != 1 {
+		t.Errorf("repeats opened again or listed twice: %+v %v", f.repos(), f.opens)
+	}
+	if len(f.hub.added) != 1 {
+		t.Errorf("added %v", f.hub.added)
+	}
+}
+
+func TestHubAddRefusesWhatTheGuardOrTheBodyForbids(t *testing.T) {
+	f := newFixture(t, "alpha")
+	f.hub.Reconcile()
+	h := f.hub.Handler()
+	dir := t.TempDir()
+	notBoard := filepath.Join(dir, "plain")
+	if err := os.MkdirAll(notBoard, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.failed[notBoard] = errors.New("no jaira board here")
+	for _, c := range []struct {
+		name string
+		body string
+		hdr  []string
+		want int
+	}{
+		{"text/plain", rootBody(dir), []string{"Content-Type", "text/plain"}, 415},
+		{"form body", "root=" + dir, []string{"Content-Type", "application/x-www-form-urlencoded"}, 415},
+		{"foreign origin", rootBody(dir), []string{"Origin", "https://evil.example"}, 403},
+		{"foreign host", rootBody(dir), []string{"Host", "evil.example:4747"}, 403},
+		{"relative path", rootBody("some/where"), nil, 400},
+		{"empty root", `{"root":""}`, nil, 400},
+		{"malformed body", `{"root":`, nil, 400},
+		{"wrong type", `{"root":5}`, nil, 400},
+		{"over 64 KiB", rootBody("/" + strings.Repeat("a", 70<<10)), nil, 413},
+		{"missing directory", rootBody(filepath.Join(dir, "gone")), nil, 422},
+		{"a file", rootBody(filepath.Join(dir, "file")), nil, 422},
+		{"not a board", rootBody(notBoard), nil, 422},
+	} {
+		if c.name == "a file" {
+			if err := os.WriteFile(filepath.Join(dir, "file"), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if w := postRepo(t, h, c.body, c.hdr...); w.Code != c.want {
+			t.Errorf("%s: %d %s, want %d", c.name, w.Code, w.Body, c.want)
+		}
+	}
+	// a peer that is not on loopback, whatever Host it names
+	r := httptest.NewRequest("POST", "/api/repos", strings.NewReader(rootBody(dir)))
+	r.Host, r.RemoteAddr = "127.0.0.1:4747", "192.0.2.7:4000"
+	r.Header.Set("Content-Type", "application/json")
+	if w := httptest.NewRecorder(); func() int { h.ServeHTTP(w, r); return w.Code }() != 403 {
+		t.Error("a non-loopback peer was served")
+	}
+	if len(f.repos()) != 1 || len(f.hub.added) != 0 {
+		t.Errorf("a refused root stayed: %+v %v", f.repos(), f.hub.added)
+	}
+	f.hub.Reconcile()
+	if len(f.repos()) != 1 {
+		t.Errorf("a refused root is listed after a rescan: %+v", f.repos())
+	}
+}
+
+func TestHubDropsAnAddedRootWhoseDirectoryIsGone(t *testing.T) {
+	f := newFixture(t, "alpha")
+	f.hub.Reconcile()
+	extra := filepath.Join(t.TempDir(), "extra")
+	if err := os.MkdirAll(extra, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if w := postRepo(t, f.hub.Handler(), rootBody(extra)); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if err := os.RemoveAll(extra); err != nil {
+		t.Fatal(err)
+	}
+	f.hub.Reconcile()
+	if len(f.repos()) != 1 || len(f.hub.added) != 0 {
+		t.Errorf("after the directory went: %+v %v", f.repos(), f.hub.added)
+	}
+}
+
+// Adds beside the rescan loop and beside each other, under -race: every root
+// ends up listed once, none lost to a reconcile that ran in between.
+func TestHubConcurrentAddsBesideTheRescanKeepEveryRoot(t *testing.T) {
+	f := newFixture(t, "alpha")
+	f.hub.Reconcile()
+	h := f.hub.Handler()
+	base := t.TempDir()
+	const n = 12
+	var roots []string
+	for i := range n {
+		r := filepath.Join(base, fmt.Sprintf("r%02d", i))
+		if err := os.MkdirAll(r, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		roots = append(roots, r)
+	}
+	stop := make(chan struct{})
+	var loop sync.WaitGroup
+	loop.Add(1)
+	go func() {
+		defer loop.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				f.hub.Reconcile()
+			}
+		}
+	}()
+	var wg sync.WaitGroup
+	for i := range 3 * n { // every root three times, at once
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if w := postRepo(t, h, rootBody(roots[i%n])); w.Code != 200 {
+				t.Errorf("add %d: %d %s", i, w.Code, w.Body)
+			}
+		}()
+	}
+	wg.Wait()
+	close(stop)
+	loop.Wait()
+	f.hub.Reconcile()
+	repos := f.repos()
+	seen := map[string]int{}
+	for _, r := range repos {
+		seen[r.Root]++
+	}
+	if len(repos) != n+1 {
+		t.Fatalf("%d repos listed, want %d: %+v", len(repos), n+1, repos)
+	}
+	for _, r := range roots {
+		if seen[r] != 1 {
+			t.Errorf("%s listed %d times", r, seen[r])
+		}
+	}
+}
+
+// A board that asks to be reopened gets a fresh handle - new loops, the old
+// ones stopped - and one that cannot be reopened keeps serving on the old.
+func TestHubReopensARepoWhoseScanAsksForIt(t *testing.T) {
+	f := newFixture(t, "alpha")
+	fetches := make(chan string, 16)
+	f.hub.FetchEvery = 20 * time.Millisecond
+	open := f.hub.Open
+	f.hub.Open = func(root string) (*Handle, error) {
+		h, err := open(root)
+		if err == nil {
+			n := f.opens[root]
+			h.Server.Fetch = func() error { fetches <- fmt.Sprintf("%s#%d", filepath.Base(root), n); return nil }
+		}
+		return h, err
+	}
+	f.hub.Reconcile()
+	root := f.root("alpha")
+	var e *repoEntry
+	for _, r := range f.hub.repos {
+		e = r
+	}
+	e.mu.Lock()
+	first, firstStop := e.handle, e.stopFetch
+	e.mu.Unlock()
+
+	f.boards[root].set("a", 1, nil)
+	f.mu.Lock()
+	f.boards[root].reopen = true
+	f.mu.Unlock()
+	// the swap must not show a repository without a handle
+	var stop atomic.Bool
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for !stop.Load() {
+			if c := f.get("/api/repos/"+e.key+"/board", nil); c != 200 {
+				t.Errorf("board answered %d during the swap", c)
+				return
+			}
+		}
+	}()
+	f.hub.Reconcile()
+	stop.Store(true)
+	<-done
+	e.mu.Lock()
+	second := e.handle
+	e.mu.Unlock()
+	if f.opens[root] != 2 || second == first {
+		t.Fatalf("opens %d, handle replaced %v", f.opens[root], second != first)
+	}
+	select {
+	case <-firstStop:
+	default:
+		t.Error("the old fetch loop still runs")
+	}
+	deadline := time.After(3 * time.Second)
+	for got := ""; got != "alpha#2"; {
+		select {
+		case got = <-fetches:
+		case <-deadline:
+			t.Fatal("the new handle never fetched")
+		}
+	}
+
+	// a reopen that fails keeps the old handle
+	f.mu.Lock()
+	f.boards[root].reopen = true
+	f.failed[root] = errors.New("cannot open now")
+	f.mu.Unlock()
+	f.hub.Reconcile()
+	e.mu.Lock()
+	kept := e.handle == second && e.err == ""
+	e.mu.Unlock()
+	if !kept || f.get("/api/repos/"+e.key+"/board", nil) != 200 {
+		t.Error("a failed reopen dropped the working handle")
 	}
 }

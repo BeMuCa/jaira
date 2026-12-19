@@ -15,6 +15,7 @@ import (
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -37,6 +38,13 @@ type webSource struct {
 	// pushing is held by a push, which runs outside mu, and by actAsNow while
 	// it renames who acts: the syncer reads Actor while it flushes.
 	pushing sync.Mutex
+	// cfgPath is the git config every working tree of the clone shares, where
+	// 'git remote add' and 'git config jaira.remote' write; cfgSig is its size
+	// and mtime as last looked at. reopen is sticky: once the remote changed
+	// the handle built for the old one is stale for good, and a later Scan
+	// (the watcher also calls it) must not swallow the news.
+	cfgPath, cfgSig string
+	reopen          bool
 }
 
 // newWebSource opens the board at root for the page. The syncer is built as
@@ -50,9 +58,50 @@ func newWebSource(root string) (*webSource, error) {
 		return nil, err
 	}
 	s.Actor = coreidentity.Current(s.Root)
-	y := newRefSyncer(s, func(name string) string { return coreidentity.People(s.Root).Canonical(name) })
+	// The config is looked at before the syncer reads the remote from it, so a
+	// remote added in between still shows as a change.
+	gitDir := ticket.CommonGitDir(s.Root)
+	if gitDir == "" {
+		gitDir = filepath.Join(s.Root, ".git") // not a repository yet: 'git init' creates it
+	}
+	cfg := filepath.Join(gitDir, "config")
+	w := &webSource{root: s.Root, s: s, cfgPath: cfg}
+	w.cfgSig = fileSig(cfg)
+	w.y = newRefSyncer(s, func(name string) string { return coreidentity.People(s.Root).Canonical(name) })
 	s.EnableCache()
-	return &webSource{root: s.Root, s: s, y: y}, nil
+	return w, nil
+}
+
+// fileSig is a file's size and mtime, "" when it cannot be read.
+func fileSig(path string) string {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d|%d", fi.Size(), fi.ModTime().UnixNano())
+}
+
+// remoteMoved says the remote this board's refs travel on is not the one the
+// handle was built for. It is one stat of the git config per call; only when
+// that moved does it resolve the remote and probe it afresh, which costs git
+// processes. The probe is a syncer of its own: newRefSyncer would take over
+// the store's recorder. Called with w.mu held.
+//
+// Known limit: a change only to the machine-wide remote in settings.json, with
+// remotes already in place, moves no git config and is seen on restart.
+func (w *webSource) remoteMoved() bool {
+	if w.reopen {
+		return true
+	}
+	sig := fileSig(w.cfgPath)
+	if sig == w.cfgSig {
+		return false
+	}
+	w.cfgSig = sig
+	name := settings.Load().RemoteFor(w.root)
+	probe := refsync.New(w.s, name, w.s.Actor)
+	w.reopen = probe == nil || name != w.y.Repo.Remote || (probe.Usable() == nil) != (w.y.Usable() == nil)
+	return w.reopen
 }
 
 // actAsNow settles who a write from the page is made as, again for each one:
