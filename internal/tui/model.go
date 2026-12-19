@@ -2167,7 +2167,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 			m.mode = modeSendBack
 			return
 		}
-		note = fmt.Sprintf("sent back to %s from %s: %s", target.ID, full.Status, why)
+		note = lane.SendBackNote(target.ID, full.Status, why)
 	}
 	// Moving an unassigned ticket claims it — the same rule the CLI's move
 	// applies. Set before the gate check so the promotion gate's assignee

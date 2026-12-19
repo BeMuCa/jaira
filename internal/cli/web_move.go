@@ -9,6 +9,7 @@ import (
 	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
@@ -107,7 +108,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 				Needs: []string{"note"},
 			}
 		}
-		note = fmt.Sprintf("sent back to %s from %s: %s", target.ID, t.Status, noteText)
+		note = lane.SendBackNote(target.ID, t.Status, noteText)
 	}
 
 	// The outcome is the output of the lane that produces it, as in the command.
@@ -119,23 +120,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 
 	// What the person typed is written before the gate runs and a refused move
 	// keeps it, as the command's staging does: one request, one move.
-	var stage func(*ticket.Ticket) error
-	if staged := [][2]string{
-		{ticket.FieldQuestion, question}, {ticket.FieldBlockedReason, reason},
-		{ticket.FieldOutcomeWhat, what}, {ticket.FieldOutcomeWhy, why}, {ticket.FieldOutcomeResolves, resolves},
-	}; slices.ContainsFunc(staged, func(f [2]string) bool { return f[1] != "" }) {
-		stage = func(t *ticket.Ticket) error {
-			for _, f := range staged {
-				if f[1] == "" {
-					continue
-				}
-				if err := t.Doc().SetScalar(f[0], f[1]); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-	}
+	stage := edit.StageMoveFields(question, reason, what, why, resolves)
 
 	req := move.Request{
 		To: target.ID, Actor: w.s.Actor, ActorAliases: coreidentity.Aliases(w.root),

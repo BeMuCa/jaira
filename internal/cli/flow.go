@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -153,29 +154,15 @@ one the real move would have returned.`,
 			// them, and requiring two commands to satisfy one move would be a
 			// poor contract for an agent.
 			staged := func(t *ticket.Ticket) error {
-				set := func(field, val string) error {
-					if val == "" {
-						return nil
+				if stage := edit.StageMoveFields(question, reason, what, why, resolves); stage != nil {
+					if err := stage(t); err != nil {
+						return err
 					}
-					return t.Doc().SetScalar(field, val)
 				}
-				if err := set(ticket.FieldQuestion, question); err != nil {
-					return err
-				}
-				if err := set(ticket.FieldBlockedReason, reason); err != nil {
-					return err
-				}
-				if err := set(ticket.FieldOutcomeWhat, what); err != nil {
-					return err
-				}
-				if err := set(ticket.FieldOutcomeWhy, why); err != nil {
-					return err
-				}
-				if err := set(ticket.FieldOutcomeResolves, resolves); err != nil {
-					return err
-				}
-				if err := set(ticket.FieldExecutedBy, executedBy); err != nil {
-					return err
+				if executedBy != "" {
+					if err := t.Doc().SetScalar(ticket.FieldExecutedBy, executedBy); err != nil {
+						return err
+					}
 				}
 				// Moving an unassigned ticket claims it: capture leaves the
 				// assignee empty, and pulling the ticket into work is the act
