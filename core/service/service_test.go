@@ -121,6 +121,7 @@ type fake struct {
 	fail  string // a command line (name + args) that fails
 	// answers is what Query says: the task exists.
 	taskExists bool
+	taskXML    string // what Query /XML says about the existing task
 }
 
 func (f *fake) run(name string, args ...string) ([]byte, error) {
@@ -131,6 +132,9 @@ func (f *fake) run(name string, args ...string) ([]byte, error) {
 			return nil, nil
 		}
 		return []byte("ERROR: not found"), errors.New("exit 1")
+	}
+	if name+" "+line == "schtasks /Query /TN "+TaskName+" /XML" && f.taskXML != "" {
+		return []byte(f.taskXML), nil
 	}
 	if f.fail != "" && strings.HasPrefix(name+" "+line, f.fail) {
 		return []byte("boom"), errors.New("exit 1")
@@ -277,6 +281,84 @@ func TestFailedInstallLeavesNoFile(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(m.File()); !strings.Contains(string(b), "/old/jaira") {
 		t.Errorf("old unit not restored: %s", b)
+	}
+}
+
+// The service manager's state goes back too, not only the file: no enable
+// symlink for a unit that is gone, the old service running again, and no new
+// task where the old one was.
+func TestFailedInstallUndoesManagerState(t *testing.T) {
+	last := func(f *fake, n int) string {
+		l := f.lines()
+		return strings.Join(l[len(l)-n:], "\n")
+	}
+	// first install, restart fails after enable went through
+	f := &fake{fail: "systemctl --user restart"}
+	m := mgr(t, "linux", f)
+	if err := m.Install(spec); err == nil {
+		t.Fatal("no error")
+	}
+	if got, want := last(f, 2), "systemctl --user disable --now jaira-web.service\nsystemctl --user daemon-reload"; got != want {
+		t.Errorf("linux first install rolled back with:\n%s", got)
+	}
+
+	// reinstall, restart fails: old unit back, old service started again
+	f = &fake{}
+	m = mgr(t, "linux", f)
+	if err := m.Install(Spec{Exe: "/old/jaira", Port: 4747}); err != nil {
+		t.Fatal(err)
+	}
+	f.fail = "systemctl --user restart"
+	if err := m.Install(Spec{Exe: "/new/jaira", Port: 4747}); err == nil {
+		t.Fatal("no error")
+	}
+	if got, want := last(f, 2), "systemctl --user daemon-reload\nsystemctl --user restart jaira-web.service"; got != want {
+		t.Errorf("linux reinstall rolled back with:\n%s", got)
+	}
+
+	// macOS: first install is booted out, a replaced agent is loaded again
+	f = &fake{fail: "launchctl bootstrap"}
+	m = mgr(t, "darwin", f)
+	if err := m.Install(spec); err == nil {
+		t.Fatal("no error")
+	}
+	if got, want := last(f, 1), "launchctl bootout gui/501/"+Label; got != want {
+		t.Errorf("darwin first install rolled back with: %s", got)
+	}
+	f = &fake{}
+	m = mgr(t, "darwin", f)
+	if err := m.Install(Spec{Exe: "/old/jaira", Port: 4747}); err != nil {
+		t.Fatal(err)
+	}
+	f.fail = "launchctl bootstrap"
+	if err := m.Install(Spec{Exe: "/new/jaira", Port: 4747}); err == nil {
+		t.Fatal("no error")
+	}
+	if got, want := last(f, 1), "launchctl bootstrap gui/501 "+m.File(); got != want {
+		t.Errorf("darwin reinstall rolled back with: %s", got)
+	}
+	if b, _ := os.ReadFile(m.File()); !strings.Contains(string(b), "/old/jaira") {
+		t.Errorf("old plist not restored: %s", b)
+	}
+
+	// Windows: a task that existed is re-created from its old definition and
+	// started; without one that can be read the new task is deleted
+	f = &fake{taskExists: true, taskXML: "<Task>old</Task>", fail: "schtasks /Run"}
+	m = mgr(t, "windows", f)
+	if err := m.Install(spec); err == nil {
+		t.Fatal("no error")
+	}
+	l := f.lines()
+	if n := strings.Count(strings.Join(l, "\n"), "schtasks /Create /TN jaira-web"); n != 2 || !strings.HasPrefix(l[len(l)-1], "schtasks /Run") {
+		t.Errorf("windows reinstall rolled back with:\n%s", strings.Join(l, "\n"))
+	}
+	f = &fake{taskExists: true, fail: "schtasks /Run"}
+	m = mgr(t, "windows", f)
+	if err := m.Install(spec); err == nil {
+		t.Fatal("no error")
+	}
+	if got, want := last(f, 1), "schtasks /Delete /TN jaira-web /F"; got != want {
+		t.Errorf("windows reinstall, old task unreadable, rolled back with: %s", got)
 	}
 }
 

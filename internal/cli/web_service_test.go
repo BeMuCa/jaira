@@ -26,7 +26,10 @@ type fakeSvc struct {
 	// unless stuck is set.
 	before, after web.Hello
 	stuck, down   bool
-	m             service.Manager
+	// idle: nothing answers until the service was started, as on a machine
+	// that has no board running.
+	idle bool
+	m    service.Manager
 }
 
 func newFakeSvc(t *testing.T, goos string) *fakeSvc {
@@ -40,7 +43,7 @@ func newFakeSvc(t *testing.T, goos string) *fakeSvc {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		switch {
-		case f.down:
+		case f.down, f.idle && f.restarts == 0:
 			return web.Hello{}, false
 		case f.restarts > 0 && !f.stuck:
 			return f.after, true
@@ -102,6 +105,7 @@ func TestWebServiceRefusals(t *testing.T) {
 
 func TestWebInstallAndUninstallService(t *testing.T) {
 	f := newFakeSvc(t, "linux")
+	f.idle = true
 	out, err := runCLI(t, t.TempDir(), "web", "--install-service", "--port", "4748")
 	if err != nil {
 		t.Fatalf("install: %v\n%s", err, out)
@@ -136,8 +140,40 @@ func TestWebInstallAndUninstallService(t *testing.T) {
 	}
 }
 
+// A jaira web in a terminal holds the port: the service's copy would exit 0 on
+// it and never be restarted, so nothing is installed and the command fails.
+func TestWebInstallServiceRefusesAServedPort(t *testing.T) {
+	f := newFakeSvc(t, "linux")
+	out, err := runCLI(t, t.TempDir(), "web", "--install-service")
+	if err == nil || exitCode(err) != ExitError || !strings.Contains(err.Error(), "already served") {
+		t.Fatalf("exit %d, %v\n%s", exitCode(err), err, out)
+	}
+	if len(f.cmds) != 0 {
+		t.Errorf("ran %v", f.cmds)
+	}
+	if _, err := os.Stat(f.m.File()); err == nil {
+		t.Error("unit written")
+	}
+
+	// the same answer from an installed service is its own: reinstall goes on
+	if err := os.MkdirAll(filepath.Dir(f.m.File()), 0o755); err != nil || os.WriteFile(f.m.File(), []byte("x"), 0o644) != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, t.TempDir(), "web", "--install-service"); err != nil || !strings.Contains(out, "answering at") {
+		t.Fatalf("reinstall: %v\n%s", err, out)
+	}
+	// ... and an old pid that stays is not the board answering
+	f.stuck = true
+	f.restarts = 0
+	out, _ = runCLI(t, t.TempDir(), "web", "--install-service")
+	if strings.Contains(out, "answering at") {
+		t.Errorf("a process that never restarted counts as answering:\n%s", out)
+	}
+}
+
 func TestWebInstallServiceFailureLeavesNothing(t *testing.T) {
 	f := newFakeSvc(t, "linux")
+	f.idle = true
 	f.failOn = "systemctl --user enable"
 	out, err := runCLI(t, t.TempDir(), "web", "--install-service")
 	if err == nil || exitCode(err) != ExitError || !strings.Contains(err.Error(), "boom") {

@@ -175,21 +175,43 @@ func (m Manager) Install(s Spec) error {
 		err = m.sh("launchctl", "bootstrap", m.domain(), f)
 	}
 	if err != nil {
-		if hadPrev {
-			_ = writeFileAtomic(f, prev)
-		} else {
-			_ = os.Remove(f)
-		}
-		if m.GOOS == "linux" {
-			_ = m.sh("systemctl", "--user", "daemon-reload")
-		}
+		m.rollback(f, prev, hadPrev)
 		return err
 	}
 	return nil
 }
 
+// rollback puts the machine back as it was before a failed Install: the file
+// and the service manager's state both. Every step is best effort; the error
+// that matters is the one Install returns.
+func (m Manager) rollback(f string, prev []byte, hadPrev bool) {
+	switch {
+	case m.GOOS == "linux" && !hadPrev:
+		// enable may have gone through before restart failed; it left a symlink
+		// that names a unit that is about to be gone.
+		_ = m.sh("systemctl", "--user", "disable", "--now", UnitName)
+		_ = os.Remove(f)
+		_ = m.sh("systemctl", "--user", "daemon-reload")
+	case m.GOOS == "linux":
+		_ = writeFileAtomic(f, prev)
+		_ = m.sh("systemctl", "--user", "daemon-reload")
+		_ = m.sh("systemctl", "--user", "restart", UnitName) // the old service may be stopped by now
+	case !hadPrev:
+		_ = m.sh("launchctl", "bootout", m.domain()+"/"+Label)
+		_ = os.Remove(f)
+	default:
+		// the old agent was booted out before the new one failed to load
+		_ = writeFileAtomic(f, prev)
+		_ = m.sh("launchctl", "bootstrap", m.domain(), f)
+	}
+}
+
 func (m Manager) installTask(s Spec) error {
 	had := m.Installed()
+	var old []byte
+	if had {
+		old, _ = m.Run("schtasks", "/Query", "/TN", TaskName, "/XML")
+	}
 	if err := os.MkdirAll(m.stateDir(), 0o755); err != nil {
 		return err
 	}
@@ -204,7 +226,12 @@ func (m Manager) installTask(s Spec) error {
 	}
 	_ = m.sh("schtasks", "/End", "/TN", TaskName)
 	if err := m.sh("schtasks", "/Run", "/TN", TaskName); err != nil {
-		if !had {
+		// /Create /F already replaced the old task: put its definition back
+		// and start it, or when that cannot be done leave no task at all.
+		if len(old) > 0 && writeFileAtomic(xmlFile, old) == nil &&
+			m.sh("schtasks", "/Create", "/TN", TaskName, "/XML", xmlFile, "/F") == nil {
+			_ = m.sh("schtasks", "/Run", "/TN", TaskName)
+		} else {
 			_ = m.sh("schtasks", "/Delete", "/TN", TaskName, "/F")
 		}
 		return err

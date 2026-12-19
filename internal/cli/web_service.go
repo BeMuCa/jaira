@@ -101,6 +101,14 @@ func installService(cmd *cobra.Command, port int) error {
 	if err := spec.Validate(m.GOOS); err != nil {
 		return fail(ExitUsage, "usage", "%v", err)
 	}
+	// Something already answers on the port. The service's own process is the
+	// only one that may: a 'jaira web' run in a terminal would make the
+	// service's copy find the port taken and exit 0, which no service manager
+	// restarts, while this command reported the board as answering.
+	before, serving := serviceHello(port)
+	if serving && !m.Installed() {
+		return fail(ExitError, "service", "port %d is already served by a jaira web (pid %d); stop it, then run --install-service again", port, before.PID)
+	}
 	if err := m.Install(spec); err != nil {
 		return fail(ExitError, "service", "%v", err)
 	}
@@ -111,7 +119,7 @@ func installService(cmd *cobra.Command, port int) error {
 	}
 	fmt.Fprintf(w, "jaira web: service installed (%s) and started; it runs %s web --no-open --port %d at every login\n", where, exe, port)
 	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
-	if waitHello(port, serviceStartWait, 0, "") {
+	if waitHello(port, serviceStartWait, before.PID, "") {
 		fmt.Fprintf(w, "jaira web: answering at %s\n", url)
 	} else {
 		fmt.Fprintf(cmd.ErrOrStderr(), "jaira web: the service did not answer at %s within %s; its log is %s\n", url, serviceStartWait, webLogPath(""))
