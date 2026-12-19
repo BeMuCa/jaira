@@ -46,6 +46,9 @@ type webSource struct {
 	// (the watcher also calls it) must not swallow the news.
 	cfgPath, cfgSig string
 	reopen          bool
+	// prFile is the PR cache the cards' pr# flag reads, resolved on first Scan:
+	// RepoStateDir asks git, and Scan runs every 2 s.
+	prFile string
 	// beforeMove runs inside the lock at the start of each move; a test sets it
 	// to panic.
 	beforeMove func()

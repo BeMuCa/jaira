@@ -17,6 +17,7 @@ import (
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/tag"
@@ -268,7 +269,11 @@ func (w *webSource) Scan() (web.Scanned, error) {
 			}
 		}
 	}
-	for _, f := range w.boardInputs() {
+	// The PR cache 'jaira list' and 'next' fill: a merge there lifts the pr# flag.
+	if w.prFile == "" {
+		w.prFile = filepath.Join(w.s.RepoStateDir(), pr.CacheFile)
+	}
+	for _, f := range append(w.boardInputs(), w.prFile) {
 		if fi, err := os.Stat(f); err == nil {
 			fmt.Fprintf(h, "%s|%d|%d\n", f, fi.Size(), fi.ModTime().UnixNano())
 		}

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
@@ -198,8 +199,41 @@ func TestWebScanSeesTheClock(t *testing.T) {
 	if fp() == inLease {
 		t.Error("a lease running out did not move the fingerprint")
 	}
+	afterLease := fp()
 	src.now = func() time.Time { return tk.ClaimedAt.AddDate(0, 0, 400) }
-	if fp() == inLease {
+	if fp() == afterLease {
 		t.Error("a logbook window moving on did not move the fingerprint")
+	}
+}
+
+// A merged answer written to the PR cache lifts the pr# flag, so the
+// fingerprint moves with the file; a missing file is fine.
+func TestWebScanSeesThePRCache(t *testing.T) {
+	dir, _ := twoBoards(t)
+	src := webSrc(t, dir)
+	fp := func() string {
+		sc, err := src.Scan()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sc.Fingerprint
+	}
+	missing := fp()
+	f := filepath.Join(src.s.RepoStateDir(), pr.CacheFile)
+	if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f, []byte(`{"7":{"state":"open"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	open := fp()
+	if open == missing {
+		t.Error("a PR cache appearing did not move the fingerprint")
+	}
+	if err := os.WriteFile(f, []byte(`{"7":{"state":"merged","at":"2026-01-01T00:00:00Z"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if fp() == open {
+		t.Error("a merged answer did not move the fingerprint")
 	}
 }

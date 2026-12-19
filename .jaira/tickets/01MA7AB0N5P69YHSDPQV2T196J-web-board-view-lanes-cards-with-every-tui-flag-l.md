@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB0N5P69YHSDPQV2T196J
 title: "Web board view: lanes, cards with every TUI flag, live updates"
-status: in-progress
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,7 +21,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:21Z
-updated-at: 2026-12-19T23:36:53Z
+updated-at: 2026-12-19T23:42:01Z
 updated-by: Kinan
 claimed-by: DZQ75T-2928335
 claimed-at: 2026-12-19T23:30:37Z
@@ -30,9 +30,11 @@ blocker-rule: "a wrong, missing or stale card, lane or flag; a card that does no
 outcome-what: "The board page: lanes as columns (kind icon, count, thin empty strips, z widens), four-row cards with every TUI flag, tag bar left and milestone bar right, logbook cards under the terminal lane, band round worked cards (c), b cycles boards, warnings and N-to-file header chips, collapsible Agents strip, trailing ? lane column; the board payload gains me, logbook, to_file, per-ticket card flags and lane flags; dist rebuilt, release note added."
 outcome-why: "The web board needs to show the same facts as the terminal board and update live; rule-bound flags (gate, claim, identity) are computed once on the server so the page repeats no rule."
 outcome-resolves: "Goal of 2T196J: the board page shows the selected board's lanes with TUI-equivalent cards and updates live. Checked: concurrency (Board holds the source lock; web fingerprint now covers the logbook), error paths (stale mark keeps the last board, live store refetches on reconnect), unusual input (empty board/lane, 500 tickets, null tags/commits, text never HTML), permissions (no new endpoint, loopback only)."
-review-summary: none
-round: 5
-back-from: testing
+review-summary: |-
+  internal/cli/web_board.go Scan: pr-state.json (RepoStateDir/pr.CacheFile) is not in the fingerprint, so when jaira list/next writes a merged answer the page never refetches and the pr# blocked flag stays stale until an unrelated change - stat that file in Scan like boardInputs does, with its path resolved once on webSource (RepoStateDir shells out to git, Scan runs every 2 s)
+  internal/cli/web_card_test.go TestWebScanSeesTheClock: the logbook-window assertion compares day 400 against inLease, which already differs because the lease ran out - it passes with the window line removed; compare it against the after-lease fingerprint instead
+round: 6
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "Optimize round 3 judged only 3d878e82: nothing newly unused, orphaned or duplicated. Column and SessionLine are no longer exported and no barrel or importer referenced them (grep src/); the lanes alias is inlined with no leftover; card.test.ts drops agentic and BoardLane has no agentic field left (agentic survives only as a card Tone, which is used); dist swaps index-D7d1E4EX.js for index-CFUoROZm.js with no stale asset left behind. Left on purpose from rounds 1-2, not re-raised: roughAge vs time.age, tui fileReminder alias, tui checklistProgress dup."
@@ -127,3 +129,7 @@ Left alone: roughAge vs shared/lib/time.ts age() genuinely differ (age has no mi
 - **2026-12-19 23:30 · Kinan** — testing: class: web board derives card state with a different input than the TUI/CLI; example: gate.Env at internal/cli/web_board.go:136 has no PR field (TUI internal/tui/model.go:2051 m.prWait, CLI internal/cli/root.go:369 prWaiter), so a ticket blocked-by pr#<n> stays flagged blocked after the PR merged; fix: build the env through the one shared constructor (core/edit/gateenv.go style) and add a test over every Env field the TUI sets (PR, DeriveCommits). Also seen on scratch board: a done ticket whose blocker is done carries card.blocked=true (SACX72 blocked-by 8E8SVT); gate.Actionable is false for terminal and not-ready tickets too, but the TUI view.go:828 uses the same rule, so this is parity - fix the rule once in a shared helper (blocked = an open blocker, not !Actionable) so both agree, test over terminal, logbook and not-ready tickets. class: clock-dependent card state computed only when the fingerprint moves; example: band depends on time.Since(ClaimedAt) and ClaimProcessAlive, a dead agent keeps its ring and a logbook card never ages out at midnight until an unrelated file changes (web_board.go:216); fix: put a time bucket (lease expiry, logbook day) and the live-process answer into Scan's fingerprint or re-scan on a timer, test with a fake clock. Minor: App.svelte:31 blames the board when the repo is unknown. Passed: browser both themes, thin strips, horizontal scroll, z widens all, Agents strip collapses, XSS title shows literally (0 img, 0 dialogs), '? nowhere' read-only column last, 2 logbook cards 'filed 20 Dec' and not counted, docs board switch, jaira move shows on open page in ~0.6 s and two quick moves end on the later one, expired lease with dead pid drops the band (live pid keeps it, as TUI). Not browser-run: stale slow response race (covered by live.test.ts only). DoD 6 and 7 left for the person.
 - **2026-12-19 23:35 · Kinan** — candidate follow-up: blocked flag on done tickets, TUI and web share the rule (view.go:828), fix once in shared code
 - **2026-12-19 23:36 · Kinan** — in-progress round 4: PR answer now via shared pr.Checker.Wait (CLI, TUI, web), web uses prCacheWaiter (cache only, like the TUI, stays instant); web Scan fingerprint now folds in per-claim live (lease/process) and the logbook window start, with webSource.now fake clock; ticket.ClaimInLeaseAt; unknown repo notice says repository (correctionNotice). Finding 2 left as parity, follow-up noted. Tests: TestWebBoardPRBlockerClearsWhenMerged (fails without fix), TestWebScanSeesTheClock, live.test correctionNotice. dist rebuilt.
+- **2026-12-19 23:38 · Kinan** — critique (round on a61b397f): internal/cli/web_board.go Scan: pr-state.json (RepoStateDir/pr.CacheFile) is not in the fingerprint, so when jaira list/next writes a merged answer the page never refetches and the pr# blocked flag stays stale until an unrelated change - stat that file in Scan like boardInputs does, with its path resolved once on webSource (RepoStateDir shells out to git, Scan runs every 2 s)
+internal/cli/web_card_test.go TestWebScanSeesTheClock: the logbook-window assertion compares day 400 against inLease, which already differs because the lease ran out - it passes with the window line removed; compare it against the after-lease fingerprint instead
+Let stand: Checker.Wait in core/pr/cache.go is now the one Answer->PRWait place for CLI prWaiter, TUI prWait and web prCacheWaiter (no third copy of the logic, prCacheWaiter is the TUI's offline construction); clock re-judging adds no goroutine or ticker, it rides the existing 2 s hub rescan (stop chan) under w.mu read-only, live line only for claimed tickets; dist bundle index-D0MJVA4-.js matches the new correctionNotice source; web.Card payload unchanged.
+- **2026-12-19 23:41 · Kinan** — Critique fixes: Scan now stats pr-state.json (path from RepoStateDir resolved once, lazily, on webSource.prFile); test TestWebScanSeesThePRCache covers appear/change/missing. TestWebScanSeesTheClock compares day 400 with the after-lease fingerprint; verified it fails with the window line removed. Card-flag inputs checked: tickets, lane/milestone/tag files, outbox, sessions, clock, claim process, PR cache all covered. Not covered, by design: people ref (aliases behind AssigneeMe/UpdatedByMe) and JAIRA_USER/git email - a git process per 2 s scan, changes rarely, seen on next ticket change or reload.
