@@ -7,7 +7,6 @@
     logbook: 'M6 4h11a1 1 0 011 1v14a1 1 0 01-1 1H6zM6 4v16M10 9h5M10 13h5',
     settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
     notes: 'M5 4h14v12l-4 4H5zM15 20v-4h4M8 9h8M8 13h5',
-    download: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
     search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.5 16.5L20 20',
     plus: 'M12 5v14M5 12h14',
     sidebar: 'M4 5h16v14H4zM9 5v14',

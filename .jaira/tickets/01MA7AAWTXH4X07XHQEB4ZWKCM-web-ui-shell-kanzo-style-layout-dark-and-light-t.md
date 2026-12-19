@@ -1,7 +1,7 @@
 ---
 id: 01MA7AAWTXH4X07XHQEB4ZWKCM
 title: "Web UI shell: Kanzo-style layout, dark and light themes, sidebar, live store"
-status: critique
+status: in-progress
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,7 +22,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:17Z
-updated-at: 2026-12-19T16:36:41Z
+updated-at: 2026-12-19T16:40:12Z
 updated-by: Kinan
 claimed-by: DZQ75T-85991
 claimed-at: 2026-12-19T16:23:17Z
@@ -30,6 +30,11 @@ blocker-rule: "a wrong result (route, theme or store state lost or wrong after r
 outcome-what: "The web UI has its shell: sidebar (repos with open counts and error dot, boards, views, theme toggle, rail, drawer under 700px), header, resizable right panel slot, dark and light tokens applied before first paint, hash routing (#/repo/view?board=&ticket=), and an SSE-fed live store (coalesced loads, stale answers dropped, backoff reconnect, pause/resume). Epics mounts the old portal unchanged; Board shows a lane list with counts; dist rebuilt."
 outcome-why: "Board, panel and filter tickets of the web-board epic need a shell and a store to fill in, so they only add views."
 outcome-resolves: "DoD 1-9 with proofs (node tests: theme, ansi, route, live 19 cases; go test -race green); DoD 10 (seen by a person) left open. Checked: concurrency (one load in flight plus one queued, stale answers dropped), error paths (repos failing or junk, board 400/404/500, stream death), unusual input (unicode and reserved chars in the hash, malformed percent escape, storage that throws), permissions (loopback API only, no new endpoints, no innerHTML)."
+review-summary: "Shape is right: pure libs (live, route, theme) with node tests, thin runes wrappers in app/model, widgets as slots, portal untouched. Four findings sent back: F1 ansi.ts has no caller (belongs to 2T196J); F2 Install app can never show, no web manifest is served; F3 theme.ts carries the localStorage try/catch wrapper twice (readMode/writeMode vs readSetting/writeSetting); F4 store.svelte.ts duplicates live.ts's initial state."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Web UI shell: Kanzo-style layout, dark and light themes, sidebar, live store
@@ -98,3 +103,8 @@ outcome-resolves: "DoD 1-9 with proofs (node tests: theme, ansi, route, live 19 
 9. Kanzo: only docs/img/*.jpg looked at (task-light.jpg, kanzo-dark.jpg). Layout read off them: ~260px light-grey sidebar, rounded lane columns on a slightly darker field, white rounded cards, right panel ~30% width with a key/value grid. No Kanzo src opened.
 - **2026-12-19 16:28 · Kinan** — in-progress: pure libs done with node tests (theme, ansi, route, live). Decisions: live reloads /api/repos on every change event (sidebar open counts) but the board only for the selected repo; a 404 on a board falls back to default; answers arriving while paused are dropped and replayed once on resume. route pushes history only for repo/board/view, replaceState for ticket.
 - **2026-12-19 16:36 · Kinan** — in-progress: server answers 400 (not 404) for a board name with a space or non-ASCII, so the store falls back to default on 400 too. Not done by design: tag chip colours (ansi256) and board cards are 2T196J's; ansi.ts is ready. Epics start-repo notice relies on ?repo= at page load (no start flag in /api/repos). Seen-by-person item 10 left open.
+- **2026-12-19 16:37 · Kinan** — critique F1 (speculative, no caller): core/web/ui/src/shared/lib/ansi.ts + ansi.test.ts and its export in shared/lib/index.ts have no caller - the 16:36 note says tag chips are 2T196J's. Remove all three here; 2T196J adds them with their first caller.
+- **2026-12-19 16:37 · Kinan** — critique F2 (state that cannot occur): 'Install app' waits for beforeinstallprompt, but core/web serves no web app manifest (grep manifest in core/web: none), so Chromium never fires it and the entry can never show. Drop the install state from app/model/shell.svelte.ts, the canInstall/oninstall props and row in widgets/sidebar/ui/Sidebar.svelte, and the wiring in App.svelte; file a follow-up ticket 'jaira web installable: manifest + icon' that adds manifest and button together.
+- **2026-12-19 16:37 · Kinan** — critique F3 (simpler shape): shared/lib/theme.ts has readMode/writeMode and readSetting/writeSetting, the same try/catch localStorage wrapper twice. Keep only readSetting/writeSetting; readMode becomes parseMode(readSetting(THEME_KEY)), writeMode becomes writeSetting(THEME_KEY, mode). Tests in theme.test.ts follow.
+- **2026-12-19 16:37 · Kinan** — critique F4 (duplication): app/model/store.svelte.ts repeats createLive's initial LiveState literal from shared/lib/live.ts. Export one initialState() (or const) from live.ts and use it in both places, so a new LiveState field cannot be forgotten in one of them. Left alone on purpose: RepoInfo living in shared/lib/live.ts (shared may not import entities), Epics default view (pre-process note 3), ?repo= handling (note 5).
+- **2026-12-19 16:40 · Kinan** — in-progress round 2: F1 removed ansi.ts/test/export (2T196J adds with caller). F2 chose to drop the install state, prop, row and the unused download icon (not hide): no manifest is served, so it could never show; ticket 0HX4Q1 (PWA) adds manifest and button together. F3 readMode/writeMode gone, theme.svelte.ts uses parseMode(readSetting(THEME_KEY)) / writeSetting. F4 live.ts exports initialState(), used by createLive and store.svelte.ts. npm test 54 pass, build ok, go vet and go test -race green.

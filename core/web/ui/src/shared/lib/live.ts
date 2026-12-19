@@ -56,11 +56,13 @@ const enc = encodeURIComponent;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const statusOf = (e: unknown) => (e as { status?: number })?.status;
 
+export const initialState = <B>(): LiveState<B> => ({
+  repos: [], reposLoaded: false, reposError: '', repo: '', board: '', data: null,
+  boardError: '', connected: false, paused: false,
+});
+
 export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
-  let s: LiveState<B> = {
-    repos: [], reposLoaded: false, reposError: '', repo: '', board: '', data: null,
-    boardError: '', connected: false, paused: false,
-  };
+  let s = initialState<B>();
   let wantRepo = '';
   let wantBoard = '';
   let running = false;

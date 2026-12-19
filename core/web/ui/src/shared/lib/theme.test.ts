@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMode, readMode, readSetting, resolve, writeMode, writeSetting } from './theme.ts';
+import { parseMode, readSetting, resolve, THEME_KEY, writeSetting } from './theme.ts';
 
 test('resolve: system follows the OS, an explicit mode wins', () => {
   assert.equal(resolve('system', true), 'dark');
@@ -19,17 +19,16 @@ test('storage that throws never crashes and defaults apply', () => {
   const broken = () => {
     throw new Error('SecurityError');
   };
-  assert.equal(readMode(broken), 'system');
   assert.equal(readSetting('k', broken), null);
-  writeMode('dark', broken);
+  writeSetting(THEME_KEY, 'dark', broken);
   writeSetting('k', 'v', broken);
 });
 
 test('round trip through a working store', () => {
   const m = new Map<string, string>();
   const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
-  writeMode('light', () => s);
-  assert.equal(readMode(() => s), 'light');
+  writeSetting(THEME_KEY, 'light', () => s);
+  assert.equal(parseMode(readSetting(THEME_KEY, () => s)), 'light');
   writeSetting('w', '400', () => s);
   assert.equal(readSetting('w', () => s), '400');
 });

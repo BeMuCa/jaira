@@ -5,8 +5,8 @@
   import Icon, { type IconName } from '@/shared/ui/Icon.svelte';
 
   let {
-    repos, repo, boards, board, view, rail, drawer, mode, canInstall,
-    onrepo, onboard, onview, onmode, onrail, onclose, oninstall,
+    repos, repo, boards, board, view, rail, drawer, mode,
+    onrepo, onboard, onview, onmode, onrail, onclose,
   }: {
     repos: RepoInfo[];
     repo: string;
@@ -16,14 +16,12 @@
     rail: boolean;
     drawer: boolean;
     mode: Mode;
-    canInstall: boolean;
     onrepo: (key: string) => void;
     onboard: (name: string) => void;
     onview: (v: View) => void;
     onmode: (m: Mode) => void;
     onrail: () => void;
     onclose: () => void;
-    oninstall: () => void;
   } = $props();
 
   const VIEWS: { id: View; label: string; icon: IconName }[] = [
@@ -87,9 +85,6 @@
   </nav>
 
   <div class="bottom">
-    {#if canInstall}
-      <button class="row" onclick={oninstall} title="Install app"><Icon name="download" /><span class="label">Install app</span></button>
-    {/if}
     <button class="row" class:on={view === 'notes'} onclick={() => onview('notes')} title="Release notes">
       <Icon name="notes" /><span class="label">Release notes</span>
     </button>

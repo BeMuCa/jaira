@@ -17,23 +17,8 @@ export function resolve(mode: Mode, prefersDark: boolean): Theme {
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-export function readMode(store: () => Store = () => localStorage): Mode {
-  try {
-    return parseMode(store().getItem(THEME_KEY));
-  } catch {
-    return 'system';
-  }
-}
-
-export function writeMode(mode: Mode, store: () => Store = () => localStorage): void {
-  try {
-    store().setItem(THEME_KEY, mode);
-  } catch {
-    // Not remembered; the page still switches for this visit.
-  }
-}
-
-// Setting that must hold the same way for layout state (sidebar, panel width).
+// Every read and write of a setting (theme, sidebar, panel width) goes through
+// these two: a throwing storage is just not remembered, the page still works.
 export function readSetting(key: string, store: () => Store = () => localStorage): string | null {
   try {
     return store().getItem(key);
@@ -46,6 +31,6 @@ export function writeSetting(key: string, value: string, store: () => Store = ()
   try {
     store().setItem(key, value);
   } catch {
-    // see writeMode
+    // Not remembered; the page still switches for this visit.
   }
 }

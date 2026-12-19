@@ -1,16 +1,11 @@
 import type { BoardData } from '@/entities/board';
 import { request } from '@/shared/api';
-import { createLive, type LiveState, type Stream } from '@/shared/lib/live';
-
-const initial: LiveState<BoardData> = {
-  repos: [], reposLoaded: false, reposError: '', repo: '', board: '', data: null,
-  boardError: '', connected: false, paused: false,
-};
+import { createLive, initialState, type LiveState, type Stream } from '@/shared/lib/live';
 
 // The one reactive copy of what the page shows. Components read it; drag and
 // drop calls pause()/resume() around a drag so a refresh cannot replace the
 // cards under the pointer.
-export const live = $state<LiveState<BoardData>>({ ...initial });
+export const live = $state<LiveState<BoardData>>(initialState<BoardData>());
 
 const controller = createLive<BoardData>(
   {

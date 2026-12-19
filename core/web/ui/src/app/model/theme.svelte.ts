@@ -1,8 +1,8 @@
-import { readMode, resolve, writeMode, type Mode, type Theme } from '@/shared/lib/theme';
+import { parseMode, readSetting, resolve, THEME_KEY, writeSetting, type Mode, type Theme } from '@/shared/lib/theme';
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
 
-export const theme = $state<{ mode: Mode; theme: Theme }>({ mode: readMode(), theme: 'light' });
+export const theme = $state<{ mode: Mode; theme: Theme }>({ mode: parseMode(readSetting(THEME_KEY)), theme: 'light' });
 
 function apply() {
   theme.theme = resolve(theme.mode, dark.matches);
@@ -11,7 +11,7 @@ function apply() {
 
 export function setMode(mode: Mode) {
   theme.mode = mode;
-  writeMode(mode);
+  writeSetting(THEME_KEY, mode);
   apply();
 }
 

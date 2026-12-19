@@ -7,7 +7,7 @@
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { go, route, startRepo } from './model/route.svelte';
-  import { shell, install, installApp } from './model/shell.svelte';
+  import { shell } from './model/shell.svelte';
   import { live, select, start } from './model/store.svelte';
   import { setMode, theme } from './model/theme.svelte';
 
@@ -58,14 +58,12 @@
     {rail}
     drawer={layout.drawer}
     mode={theme.mode}
-    canInstall={install.event !== null}
     onrepo={(key) => go({ repo: key, board: '', ticket: '' })}
     onboard={(b) => go({ board: b, ticket: '', view: 'board' })}
     onview={pick}
     onmode={setMode}
     onrail={toggleRail}
     onclose={() => (layout.drawer = false)}
-    oninstall={installApp}
   />
 
   <div class="main">
