@@ -1,18 +1,42 @@
-:root {
-  --bg: #f7f7f5; --panel: #ffffff; --card: #fbfbfa; --text: #1d1d1b;
-  --muted: #6b6b66; --line: #deded8; --track: #ececE6; --accent: #2f6fde; --waiting: #c98a1b; --error: #b3261e;
+/* Tokens. The portal's names (--bg --panel --card --text --muted --line
+   --track --accent --waiting --error --lane-l --lane-c) are kept, so the epic
+   page under Epics resolves in both themes. data-theme is set on <html> by
+   the inline script in index.html before first paint. */
+:root,
+[data-theme='light'] {
+  --bg: #ffffff; --sidebar: #f7f7f6; --panel: #ffffff; --card: #ffffff; --well: #f3f3f2;
+  --text: #1c1c1a; --muted: #6e6e69; --line: #e4e4e0; --track: #ececE8; --hover: #00000009;
+  --accent: #2f6fde; --waiting: #b97a0d; --error: #b3261e;
+  --red: #c0392b;
   --lane-l: 0.5; --lane-c: 0.15;
-  color-scheme: light dark;
+  --shadow: 0 1px 2px #0000000d, 0 4px 16px #0000000a;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161615; --panel: #1f1f1d; --card: #262624; --text: #ebebe6;
-    --muted: #9a9a93; --line: #34342f; --track: #2c2c29; --accent: #7aa7ff; --waiting: #e8b14f; --error: #f2b8b5;
-    --lane-l: 0.8; --lane-c: 0.12;
-  }
+[data-theme='dark'] {
+  --bg: #0f0f0f; --sidebar: #141414; --panel: #171717; --card: #171717; --well: #131313;
+  --text: #ececea; --muted: #8e8e88; --line: #272725; --track: #262624; --hover: #ffffff0c;
+  --accent: #7aa7ff; --waiting: #e8b14f; --error: #f2b8b5;
+  --red: #f2766f;
+  --lane-l: 0.8; --lane-c: 0.12;
+  --shadow: 0 1px 2px #00000080, 0 4px 16px #00000050;
+  color-scheme: dark;
 }
+:root {
+  --radius-sm: 6px; --sidebar-w: 260px; --rail-w: 56px;
+  --ease: 180ms ease-out;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ease: 0ms; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
 body {
-  margin: 0; padding: 1rem; background: var(--bg); color: var(--text);
-  font: 15px/1.45 system-ui, sans-serif;
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 var(--font);
 }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
 h2 { font-size: 1rem; margin: 0 0 0.6rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

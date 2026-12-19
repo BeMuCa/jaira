@@ -1,0 +1,49 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_VIEW, format, parse, pushes, stripRepo, type Route } from './route.ts';
+
+const cases: Route[] = [
+  { repo: 'jaira-3f9a1c', view: 'board', board: '', ticket: '' },
+  { repo: 'jaira-3f9a1c', view: 'board', board: 'my board', ticket: 'ABC123' },
+  { repo: 'jaira-3f9a1c', view: 'logbook', board: 'Überprüfung 日本語', ticket: '' },
+  { repo: 'repo with space', view: 'roadmap', board: 'a&b=c?d#e/f%g', ticket: 'X' },
+  { repo: '', view: DEFAULT_VIEW, board: '', ticket: '' },
+  { repo: 'k', view: 'settings', board: '+', ticket: '' },
+  { repo: 'k', view: 'notes', board: '', ticket: 'T1' },
+];
+
+test('format then parse round-trips every field', () => {
+  for (const r of cases) assert.deepEqual(parse(format(r)), r, format(r));
+});
+
+test('the browser percent-encodes the hash itself: still the same route', () => {
+  const r = cases[2];
+  assert.deepEqual(parse(decodeURI(format(r))), r);
+});
+
+test('unknown view, junk and empty hashes fall back to defaults', () => {
+  assert.equal(parse('#/k/nonsense').view, DEFAULT_VIEW);
+  assert.deepEqual(parse(''), { repo: '', view: DEFAULT_VIEW, board: '', ticket: '' });
+  assert.deepEqual(parse('#'), { repo: '', view: DEFAULT_VIEW, board: '', ticket: '' });
+  assert.equal(parse('#/%E0%A4%A/board').repo, '%E0%A4%A'); // malformed escape does not throw
+});
+
+test('?repo= from jaira web is the repo until the hash has one', () => {
+  assert.equal(parse('', '?repo=jaira-1').repo, 'jaira-1');
+  assert.equal(parse('#/other/board', '?repo=jaira-1').repo, 'other');
+});
+
+test('stripRepo keeps the rest of the query', () => {
+  assert.equal(stripRepo('?repo=a'), '');
+  assert.equal(stripRepo('?repo=a&q=state%3Awaiting&x=1'), '?q=state%3Awaiting&x=1');
+  assert.equal(stripRepo('?q=a+b'), '?q=a+b');
+  assert.equal(stripRepo(''), '');
+});
+
+test('only repo, board and view changes push history', () => {
+  const a = cases[0];
+  assert.equal(pushes(a, { ...a, ticket: 'X' }), false);
+  assert.equal(pushes(a, { ...a, board: 'b' }), true);
+  assert.equal(pushes(a, { ...a, view: 'epics' }), true);
+  assert.equal(pushes(a, { ...a, repo: 'z' }), true);
+});

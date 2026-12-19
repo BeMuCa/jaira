@@ -148,6 +148,9 @@ func TestHubServesEachRepoUnderItsKey(t *testing.T) {
 	if len(repos) != 2 || repos[0].Name != "alpha" || repos[1].Name != "beta" || repos[0].Open != 1 {
 		t.Fatalf("repos = %+v", repos)
 	}
+	if repos[0].Start || !repos[1].Start {
+		t.Fatalf("start flags = %v %v, want only beta", repos[0].Start, repos[1].Start)
+	}
 	if repos[0].Key == repos[1].Key || repos[0].Key != RepoKey(repos[0].Root) {
 		t.Fatalf("keys = %q %q", repos[0].Key, repos[1].Key)
 	}
@@ -181,6 +184,17 @@ func TestHubServesEachRepoUnderItsKey(t *testing.T) {
 	}
 	if code := f.get("/api/repos/no-such-000000/board", nil); code != 404 {
 		t.Errorf("unknown repo: %d, want 404", code)
+	}
+}
+
+func TestHubReposSaysAHiddenStartRepo(t *testing.T) {
+	f := newFixture(t, "alpha", "beta")
+	f.hub.Start = f.root("beta")
+	f.remove(f.hub.Start)
+	f.hub.Reconcile()
+	got := f.repos()
+	if len(got) != 2 || got[0].Start || got[0].Hidden || !got[1].Start || !got[1].Hidden || got[1].Name != "beta" {
+		t.Fatalf("repos = %+v, want alpha plus beta as the hidden start", got)
 	}
 }
 

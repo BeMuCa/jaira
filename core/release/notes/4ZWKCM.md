@@ -1,0 +1,1 @@
+- `jaira web` now opens in a sidebar layout with repositories, boards and views, a dark and a light theme (it follows the OS; the sidebar button switches it and the choice is remembered), and a resizable ticket panel; the epic page you used before is under Epics, and the board view arrives with the next release.
