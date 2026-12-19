@@ -9,3 +9,8 @@ import "time"
 // board and require manual unlocking — which, with no coordinator, means editing a
 // file by hand. Expiry makes abandonment self-healing.
 const ClaimTTL = 30 * time.Minute
+
+// ClaimInLease reports a claim still inside its lease.
+func ClaimInLease(t *Ticket) bool {
+	return t.ClaimedBy != "" && !t.ClaimedAt.IsZero() && time.Since(t.ClaimedAt) <= ClaimTTL
+}

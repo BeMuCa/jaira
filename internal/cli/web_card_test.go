@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BeMuCa/jaira/core/lane"
-	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -20,17 +18,17 @@ func onDisk(t *testing.T, dir string, ids ...string) {
 	}
 }
 
-func boardCard(t *testing.T, b *web.Board, id string) map[string]any {
+func boardCard(t *testing.T, b *web.Board, id string) web.Card {
 	t.Helper()
 	for _, ts := range b.Tickets {
 		for _, tk := range ts {
 			if tk["id"] == id {
-				return tk["card"].(map[string]any)
+				return tk["card"].(web.Card)
 			}
 		}
 	}
 	t.Fatalf("ticket %s is on no lane", id)
-	return nil
+	return web.Card{}
 }
 
 // The card's rule-bound facts are computed once, here, and the page draws
@@ -62,16 +60,16 @@ func TestWebBoardCardCarriesTheRuleBoundFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := boardCard(t, b, mine); c["assignee_me"] != true || c["dod_done"] != 1 || c["dod_total"] != 1 {
+	if c := boardCard(t, b, mine); !c.AssigneeMe || c.DoDDone != 1 || c.DoDTotal != 1 {
 		t.Errorf("own ticket card = %v", c)
 	}
-	if c := boardCard(t, b, waits); c["blocked"] != true {
+	if c := boardCard(t, b, waits); !c.Blocked {
 		t.Errorf("a ticket behind an open blocker is not blocked: %v", c)
 	}
-	if c := boardCard(t, b, mine); c["blocked"] != false || c["unworked"] != false {
+	if c := boardCard(t, b, mine); c.Blocked || c.Unworked {
 		t.Errorf("backlog lane owes nothing, card = %v", c)
 	}
-	if c := boardCard(t, b, theirs); c["assignee_me"] != false || c["band"] != "" {
+	if c := boardCard(t, b, theirs); c.AssigneeMe || c.Band != "" {
 		t.Errorf("a teammate's ticket card = %v", c)
 	}
 	var last web.Lane
@@ -111,38 +109,6 @@ func TestWebBoardLogbookCards(t *testing.T) {
 	for l, ts := range b.Tickets {
 		if len(ts) != 0 {
 			t.Errorf("lane %s holds %d tickets, filed ones belong to no lane", l, len(ts))
-		}
-	}
-}
-
-// bandOf is the terminal board's snake rule.
-func TestBandOf(t *testing.T) {
-	ask := &lane.Lane{ID: "human", RequiresQuestion: true}
-	sign := &lane.Lane{ID: "signoff", RequiresHumanExit: true}
-	work := &lane.Lane{ID: "work", Context: lane.ContextShared}
-	fresh := &lane.Lane{ID: "review", Context: lane.ContextFresh}
-	done := &lane.Lane{ID: "done", Terminal: true, RequiresQuestion: true}
-	live := &ticket.Ticket{ID: "A", ClaimedBy: "s", ClaimedAt: time.Now()}
-	old := &ticket.Ticket{ID: "A", ClaimedBy: "s", ClaimedAt: time.Now().Add(-48 * time.Hour)}
-	none := &ticket.Ticket{ID: "A"}
-	for _, c := range []struct {
-		name  string
-		l     *lane.Lane
-		known bool
-		t     *ticket.Ticket
-		want  string
-	}{
-		{"question lane, unclaimed", ask, true, none, bandHuman},
-		{"signoff lane, unclaimed", sign, true, none, bandHuman},
-		{"work lane, live claim", work, true, live, bandAgent},
-		{"fresh lane, live claim", fresh, true, live, bandReview},
-		{"work lane, no claim", work, true, none, bandNone},
-		{"work lane, expired claim without a process", work, true, old, bandNone},
-		{"terminal lane never", done, true, live, bandNone},
-		{"unknown lane never", work, false, live, bandNone},
-	} {
-		if got := bandOf(c.l, c.known, c.t); got != c.want {
-			t.Errorf("%s: band = %q, want %q", c.name, got, c.want)
 		}
 	}
 }

@@ -147,6 +147,20 @@ type Lane struct {
 	Unknown           bool `json:"unknown,omitempty"`
 }
 
+// Card is what a card says that needs a rule the page must not repeat: the
+// gate's, the lane's, the claim's and the identity's. Band is a lane.Band.
+type Card struct {
+	Blocked     bool   `json:"blocked"`
+	Unworked    bool   `json:"unworked"`
+	Band        string `json:"band"`
+	AssigneeMe  bool   `json:"assignee_me"`
+	UpdatedByMe bool   `json:"updated_by_me"`
+	PlanDone    int    `json:"plan_done"`
+	PlanTotal   int    `json:"plan_total"`
+	DoDDone     int    `json:"dod_done"`
+	DoDTotal    int    `json:"dod_total"`
+}
+
 // The kinds a Lane has.
 const (
 	LaneWork     = "work"

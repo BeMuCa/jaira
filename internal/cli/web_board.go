@@ -134,20 +134,14 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 		b.Tickets[l.ID] = []map[string]any{}
 	}
 	env := gate.Env{People: coreidentity.People(w.root), Lanes: set, All: all, Satisfied: link.Build(w.s, set, all).Satisfied}
-	isMe := meMatcher(w.root)
+	isMe := coreidentity.Matcher(w.root)
 	b.Me = coreidentity.Current(w.root)
-	terminal := set.Terminal()
 	for _, t := range mine {
 		j := ticketJSONAs(t, set, who)
 		j["card"] = cardFlags(t, set, env, isMe)
 		b.Tickets[t.Status] = append(b.Tickets[t.Status], j)
-		if terminal != nil && t.Status == terminal.ID && !t.ReadOnly {
-			b.ToFile++
-		}
 	}
-	if b.ToFile < fileReminder {
-		b.ToFile = 0
-	}
+	b.ToFile = lane.ReadyToFile(set, mine)
 	// Under the terminal lane, as the terminal board does; a ticket of another
 	// board is that board's to show.
 	for _, l := range w.s.LoggedSince(time.Now(), settings.Load().LogbookWindow()) {
