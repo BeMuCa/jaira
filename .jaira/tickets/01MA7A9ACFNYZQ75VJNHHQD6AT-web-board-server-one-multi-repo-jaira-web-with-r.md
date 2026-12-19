@@ -1,7 +1,7 @@
 ---
 id: 01MA7A9ACFNYZQ75VJNHHQD6AT
 title: "Web board server: one multi-repo jaira web with read API and live events"
-status: in-progress
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -35,24 +35,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-19T14:11:25Z
-updated-at: 2026-12-19T15:30:46Z
+updated-at: 2026-12-19T15:34:27Z
 updated-by: Kinan
 claimed-by: DZQ75T-3653069
 claimed-at: 2026-12-19T15:26:47Z
 outcome-what: "Web board fingerprint and watcher now cover tags, milestones and lane files; Board.Unsent lists ticket-kind outbox entries only"
 outcome-why: "testing/bughunt found the live page stayed stale after milestone/tag/lane changes and listed epic names as unsent tickets"
 outcome-resolves: "both blockers; second-instance and late-remote edges left as a note. Checked: concurrency (Scan under w.mu), error paths (missing files skipped, stat errors ignored), input (absent dirs), permissions (read-only stat)"
-review-summary: "Full review of 16e8bd45..da78890d (7 commits, 21 files). jaira web now runs one Hub (core/web/hub.go) on 127.0.0.1:4747 that serves every repo of core/project.Load: each repo gets its own webSource (own ticket store, own ref syncer, own identity; no CLI globals), keyed slug+6-hex sha256 of the canonical path (core/web/key.go). New read API: /api/repos (with open count and open error), /api/repos/{repo}/board (lanes with kind, tickets per lane via the CLI's ticketJSON, newest first, tag/milestone colours, sessions, unsent ticket ids, warnings), /api/repos/{repo}/tickets/{id} (showJSON), /api/hello. The epic portal API is mounted per repo under /api/repos/{repo}/ and stays under /api/ for the start repo. /api/events is SSE fed by a per-repo fsnotify watcher (the TUI's debounce loop moved to core/watch and the TUI uses it) plus a 2 s reconcile that rescans fingerprints, opens new repos, drops removed ones and retries broken ones (panics in Open/Scan become the repo's error). Per-client pending sets coalesce events, 10 s write deadline, 15 s keepalive. guard now refuses writes that are not application/json. A second jaira web on a taken port asks /api/hello: a jaira server -> only opens the browser (repo added via project.Remember); anything else -> exit non-zero naming --port. Spec written to docs/superpowers/specs/2026-12-19-web-board-design.md; release note added. go vet and go test -race ./... green in golang:1.27."
+review-summary: "none"
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: |-
-  note: edge: fix-now: internal/cli/web_board.go:boardInputs globs only *.md in the lane dirs, but LoadBoard also reads lanes/order (and corrections, description) there, so a reorder missed by inotify never moves the rescan fingerprint; glob every regular file in the lane dirs (or add order/corrections/description) and extend TestWebScanSeesEveryInputTheBoardReads with an order swap
-  note: edge: core/web/hub.go:openEntry holds e.mu across h.Open, so a slow repo open (big store, slow disk) stalls /api/repos and every request for that repo until it returns; open outside the lock and install the handle after
-  note: limit: a second jaira web opens the browser at ?repo=<key> before the running hub has picked the repo up (up to one 2 s rescan); the page does not read ?repo= yet
-  note: elsewhere: 1N76JV - a second jaira web from a temp-dir board or linked worktree is not added (project.Remember skips them), and a remote added after start leaves epic writes at 500 until restart
-  note: elsewhere: legacy epic write on a repo with no remote answers 500 instead of 4xx (CLI refusal wording, pre-existing; new ticket)
+review-gaps: "257059cb: openEntry read e.handle under lock twice (bool probe, then re-lock after the open block); folded to one read before and one assignment inside the open block, renamed the fresh handle 'opened' so the shared hd is no longer shadowed. Left boardInputs ReadDir loop as is (mdDirs is the one shared list, no duplicate stat helper found); the losing concurrent Open's handle is dropped without Close - Handle holds no closeable resource, nothing to clean. No dead code or cost issues in the new test step."
 test-verdict: "pass: go vet ./... clean, go test ./... -race -count=1 all packages ok (RC=0, golang:1.27); built binary on temp boards: SSE event within 1.5s and board answer changed for milestone create, tag registry write (CLI and hand edit) and lane file edit (name change, order swap); unsent lists only the ticket (queued epic e1 and milestone 0S035C stay out); ticket detail 200/404, unknown repo 404, foreign Host 403, text/plain POST 415, foreign Origin write 403, legacy /api/epics 200, second jaira web adds its repo and exits 0, foreign port exits 1 naming --port; 4 parallel epic writes on one repo all landed, 5 parallel CLI creates all visible in CLI and web; no-remote epic write refused with clear error; DoD 1-12 verified, 13 left for the person (Windows)"
 hunt-verdict: "pass: bughunt done at da78890d, 1 change non-blocker (lanes/order file missing from fingerprint; watcher still fires, noted for review), 0 pre-existing"
 review-verdict: "accept: DoD 1-12 met by the code and its tests (race test over two repos, SSE, foreign-port refusal); no blocker; one fix-now edge (lane order file outside the rescan fingerprint). DoD 13 stays open for a person on Windows."
@@ -161,3 +156,4 @@ blocker-rule left at the default; stop-after-fix off (this is code).
 - **2026-12-19 15:26 · Kinan** — review: done at da78890d
 - **2026-12-19 15:26 · Kinan** — review: fix-now: internal/cli/web_board.go boardInputs - glob every file in the lane dirs (lanes/order, corrections, description are read by LoadBoard but not fingerprinted), and add an order swap to TestWebScanSeesEveryInputTheBoardReads
 - **2026-12-19 15:30 · Kinan** — review fix-now+edge: boardInputs now lists every regular file in the lane dirs (order, corrections, description); test gains a lane order swap step, fails without the fix. Hub.openEntry opens outside e.mu and installs the handle after, re-checking e.handle under the lock. Left alone: limit and elsewhere notes.
+- **2026-12-19 15:31 · Kinan** — critique (round on 257059cb, the review fix-now): no finding. (1) internal/cli/web_board.go boardInputs: os.ReadDir over every regular file of mdDirs is the cause-level fix review asked for (order, corrections, description), and the test gains the order-swap step. (2) core/web/hub.go openEntry: open outside e.mu, install under it - right shape so a slow repo does not block its requests. Left for optimize, not a critique finding (repair satisfies the DoD): the 'case e.handle != nil' branch is unreachable today - openEntry runs only from Reconcile, which runs on one goroutine (the initial call in internal/cli/web.go:150, then Hub.Loop, whose deferred Close is on the same goroutine), so no second open can win. Diff since da78890d is 66 lines and touches locking, so critique and optimize stay two lanes.
