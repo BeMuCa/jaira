@@ -7,7 +7,7 @@ const NARROW = 700;
 
 // Clamp to 320px..60% of the window; a stored or dragged value outside that
 // (a smaller window than last time) is pulled back in.
-export function clampPanel(w: number, vw: number): number {
+function clampPanel(w: number, vw: number): number {
   const max = Math.max(PANEL_MIN, Math.floor(vw * 0.6));
   return Math.min(max, Math.max(PANEL_MIN, Math.round(Number.isFinite(w) ? w : 480)));
 }

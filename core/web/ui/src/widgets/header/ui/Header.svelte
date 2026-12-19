@@ -50,7 +50,7 @@
     transition: background var(--ease), border-color var(--ease);
   }
   .toggle:hover { background: var(--hover); }
-  .toggle.on { border-color: var(--amber); color: var(--amber); }
+  .toggle.on { border-color: var(--waiting); color: var(--waiting); }
   .new { background: var(--text); color: var(--bg); border-color: var(--text); }
   .new:disabled { opacity: 0.4; cursor: not-allowed; }
 

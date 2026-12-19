@@ -1,7 +1,7 @@
 ---
 id: 01MA7AAWTXH4X07XHQEB4ZWKCM
 title: "Web UI shell: Kanzo-style layout, dark and light themes, sidebar, live store"
-status: critique
+status: in-progress
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,7 +22,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:17Z
-updated-at: 2026-12-19T16:44:16Z
+updated-at: 2026-12-19T16:48:14Z
 updated-by: Kinan
 claimed-by: DZQ75T-85991
 claimed-at: 2026-12-19T16:23:17Z
@@ -31,11 +31,11 @@ outcome-what: "The web UI has its shell: sidebar (repos with open counts and err
 outcome-why: "Board, panel and filter tickets of the web-board epic need a shell and a store to fill in, so they only add views."
 outcome-resolves: "DoD 1-9 with proofs (node tests: theme, route, live 19 cases; go test -race green); DoD 10 (seen by a person) left open. Checked: concurrency (one load in flight plus one queued, stale answers dropped), error paths (repos failing or junk, board 400/404/500, stream death), unusual input (unicode and reserved chars in the hash, malformed percent escape, storage that throws), permissions (loopback API only, no new endpoints, no innerHTML)."
 review-summary: "none"
-round: 3
+round: 4
 back-from: optimize
 back-by: lane
-back-count: 1
-review-gaps: "send-back: unused chevron icon, unread theme.theme state field, unused exports (HttpError re-export, BACKOFF_MIN/MAX, PANEL_MIN/NARROW); kept inline pre-paint theme script (deliberate duplicate of theme.ts), uncalled pause/resume (DoD 4)"
+back-count: 2
+review-gaps: "send-back round 2: unread CSS tokens --blue and --radius, --amber duplicating --waiting (Header .toggle.on), needless export on clampPanel; round-1 removals verified; kept --red (differs from --error), inline pre-paint script, uncalled pause/resume (DoD 4)"
 ---
 
 # Web UI shell: Kanzo-style layout, dark and light themes, sidebar, live store
@@ -112,3 +112,6 @@ review-gaps: "send-back: unused chevron icon, unread theme.theme state field, un
 - **2026-12-19 16:40 · Kinan** — critique round 2: F1-F4 resolved in cf0ffd63 (ansi.ts/test/export gone; install state, props, row and download icon gone, follow-up 0HX4Q1 in backlog; readMode/writeMode replaced by parseMode(readSetting)/writeSetting; live.ts initialState() used by createLive and store.svelte.ts). No new findings; earlier let-stands (RepoInfo in shared/lib/live.ts, Epics default view, ?repo= handling) stay closed. Outcome-resolves still names ansi tests - stale prose, not a design point.
 - **2026-12-19 16:41 · Kinan** — optimize: dead code left by this change, no behaviour change, delete in-progress: (1) core/web/ui/src/shared/ui/Icon.svelte 'chevron' path - nothing renders name=chevron; (2) core/web/ui/src/app/model/theme.svelte.ts: the 'theme' field of the $state is written but read by nobody (only theme.mode is read in App.svelte) - keep resolve() result as a local in apply(), drop the Theme import if unused; (3) unused exports: HttpError re-export in core/web/ui/src/shared/api/index.ts (live.ts reads .status by duck typing, nobody imports the class), 'export' on BACKOFF_MIN/BACKOFF_MAX in shared/lib/live.ts and PANEL_MIN/NARROW in app/model/layout.svelte.ts (only used inside their file). Rebuild dist after. Considered and kept: inline theme script in index.html duplicates shared/lib/theme.ts on purpose (pre-paint); store pause()/resume() uncalled yet but DoD 4 demands them; RepoInfo re-export is used by Sidebar; live.ts calls request paths directly instead of entity fetchX helpers because Deps injects get().
 - **2026-12-19 16:44 · Kinan** — in-progress (optimize send-back): removed chevron icon, unread theme.theme state, un-exported HttpError (index), BACKOFF_MIN/MAX, PANEL_MIN, NARROW. dist rebuilt. Kept inline pre-paint script and pause/resume.
+- **2026-12-19 16:45 · Kinan** — critique round 3 (after optimize): 75338ba3 answers all optimize points - chevron path gone, theme.theme state gone (resolve() inlined in apply()), HttpError/BACKOFF_MIN/MAX/PANEL_MIN/NARROW now file-local and still used there; npm test 54 pass. tsc --noEmit: 18 TS2307 here vs 15 on feat/hqd6at, all the same pre-existing class (no *.svelte module declaration, no @types/node for node:url in vite.config.ts); the 3 extra are this ticket's new widgets/header, panel-slot, sidebar index.ts following the existing pattern. CI runs no tsc; not this ticket's to fix - a tsconfig/svelte-check ticket would be. No findings.
+- **2026-12-19 16:45 · Kinan** — optimize round 2: round-1 items verified gone (chevron, theme.theme, HttpError/BACKOFF_MIN/MAX/PANEL_MIN/NARROW now file-local). Left over, no behaviour change, delete in-progress: (1) core/web/ui/src/app/styles.css: tokens --blue and --radius are defined in both theme blocks / :root and read by nothing (grep 'var(--blue' and 'var(--radius)' in src: 0 hits) - drop them; (2) --amber duplicates --waiting with identical values in both themes (#b97a0d / #e8b14f); its one reader is widgets/header/ui/Header.svelte:53 .toggle.on - use var(--waiting) and drop --amber; (3) export on clampPanel in app/model/layout.svelte.ts - only used inside the file, no test imports it - drop the export. Rebuild dist after. Kept: --red (Sidebar .err, differs from --error), inline pre-paint script, pause/resume.
+- **2026-12-19 16:48 · Kinan** — optimize round 2 done: dropped unread --blue and --radius, --amber merged into --waiting (Header .toggle.on), clampPanel un-exported (no test imports it); dist rebuilt, npm test and go test -race green
