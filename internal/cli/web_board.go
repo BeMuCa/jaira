@@ -36,19 +36,24 @@ func openWebRepo(root string) (*web.Handle, error) {
 }
 
 // WatchDirs are the directories a change in which the page shows live: the
-// tickets and sessions, the milestone files, the lane files of every board and
-// .jaira itself, where the tag registry is rewritten.
+// tickets and sessions, .jaira itself, where the tag registry is rewritten,
+// and the milestone and lane directories.
 func (w *webSource) WatchDirs() []string {
-	dirs := []string{w.s.TicketsDir(), w.s.SessionsDir(), filepath.Dir(tag.Path(w.root)), milestone.Dir(w.root), lane.ProjectLanesDir(w.root)}
-	return append(dirs, lane.BoardLaneDirs(w.root)...)
+	return append([]string{w.s.TicketsDir(), w.s.SessionsDir(), filepath.Dir(tag.Path(w.root))}, w.mdDirs()...)
+}
+
+// mdDirs are the directories of markdown files besides the tickets that Board
+// reads: the milestones and the lane files of every board.
+func (w *webSource) mdDirs() []string {
+	return append([]string{milestone.Dir(w.root), lane.ProjectLanesDir(w.root)}, lane.BoardLaneDirs(w.root)...)
 }
 
 // boardInputs are the files besides the tickets that Board reads: the tag
-// registry, the milestones and the lane files. Scan stats them, so a change
-// the watcher missed still moves the fingerprint.
+// registry and the files of mdDirs. Scan stats them, so a change the watcher
+// missed still moves the fingerprint.
 func (w *webSource) boardInputs() []string {
 	files := []string{tag.Path(w.root)}
-	for _, d := range append([]string{milestone.Dir(w.root), lane.ProjectLanesDir(w.root)}, lane.BoardLaneDirs(w.root)...) {
+	for _, d := range w.mdDirs() {
 		m, _ := filepath.Glob(filepath.Join(d, "*.md"))
 		files = append(files, m...)
 	}
@@ -173,8 +178,9 @@ func (w *webSource) Detail(id string) (map[string]any, error) {
 // Scan is the cheap look the rescan takes: how many tickets are open and a
 // hash of everything a card shows that a file change would not announce - the
 // id, lane, time of change and ref state of every ticket, the writes waiting
-// in the outbox, the session files and the tag, milestone and lane files. A move on a ref changes it though no
-// file did, and so does an inotify event that never came.
+// in the outbox, the session files and the tag, milestone and lane files. A
+// move on a ref changes it though no file did, and so does an inotify event
+// that never came.
 func (w *webSource) Scan() (web.Scanned, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

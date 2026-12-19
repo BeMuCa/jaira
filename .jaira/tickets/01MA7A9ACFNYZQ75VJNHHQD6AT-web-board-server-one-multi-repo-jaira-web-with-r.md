@@ -1,7 +1,7 @@
 ---
 id: 01MA7A9ACFNYZQ75VJNHHQD6AT
 title: "Web board server: one multi-repo jaira web with read API and live events"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -35,7 +35,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-19T14:11:25Z
-updated-at: 2026-12-19T15:13:33Z
+updated-at: 2026-12-19T15:17:53Z
 updated-by: Kinan
 claimed-by: DZQ75T-2360333
 claimed-at: 2026-12-19T14:50:29Z
@@ -47,7 +47,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "removed webSource.epicRefs (wrapper that only forwarded w.y); merged openRecovered and scan in core/web/hub.go into one recoverRepo[T] (two copies of the same panic guard); Board in internal/cli/web_board.go now filters with the existing onBoard (internal/cli/root.go) instead of its own lane.BoardOf loop; dropped the once-used who in newWebSource. Left: core/web/log.go recovered not reused for repo panics because it puts a stack into the error text that /api/repos shows and the change check compares; broker.clientCount is only read by tests; webLogPath adds one more unexported JAIRA_HOME lookup beside six pre-existing ones (project, lane, identity, settings, session, selfupdate) with no shared helper to call; Hub.logf duplicates Server.logf (two lines each); Scan's lane.Load and List per repo every 2 s is the DoD's rescan, not hoistable. go vet, gofmt and go test -race for core/web, core/watch, internal/cli, internal/tui green (docker golang:1.27)."
+review-gaps: "4162a9e8 pass: WatchDirs and boardInputs each spelled out the milestone + project lanes + board lanes dir list - folded into one webSource.mdDirs both call, so a new board input cannot be watched but not stat'ed (or the reverse); reflowed the overlong Scan doc line. Left: lane.BoardLaneDirs (needed, boardLanesDir is unexported); cliOK test helper (no existing must-run helper in internal/cli tests); KindTicket filter on Unsent (List already normalises old flat entries to KindTicket, so no gap); per-Scan glob+stat of a few dirs every 2 s is cheap, not hoisted. Earlier passes up to cab5d8d4 stand."
 test-verdict: "fail: gates green (go vet clean; go test ./... -race RC=0 in golang:1.27), DoD 1-12 verified in tree and DoD 13 left for the person, binary exercised: hello/repos/board/detail 404s/legacy epics/Host 403/foreign-origin POST 403/415/SSE event 0.23s after CLI write/keepalive/second instance opens browser and adds repo/foreign port exit 1 names --port/6 web + 3 CLI epic writes all landed; but the hunter's two change blockers (stale board on milestone/tag/lane changes, unsent lists epics) are real, see notes"
 hunt-verdict: "fail: bughunt done at cab5d8d4, 3 change (2 blockers: Scan/WatchDirs miss milestones, tags, lanes; Unsent lists epics/milestones; 1 edge: second jaira web Remember of temp or worktree boards), 0 pre-existing"
 ---
@@ -130,3 +130,5 @@ blocker-rule left at the default; stop-after-fix off (this is code).
 - **2026-12-19 15:04 · Kinan** — testing: class: Board.Unsent lists outbox entries of every kind; example: with no remote, 'jaira epic create auth' makes /api/repos/{repo}/board answer unsent=[auth] (web_board.go:121); fix: keep only ticket-kind entries (or empty kind) and test epic and milestone entries stay out
 - **2026-12-19 15:04 · Kinan** — testing: note: edge: a long-lived jaira web builds each repo's ref syncer once at open, so a remote added later ('git remote add' + jaira.remote) makes epic writes via the page answer 500 'epics live on git refs...' until restart while the CLI works at once (seen in temp repo; also 3 bughunt edge: second jaira web uses project.Remember so a board in a temp dir or linked worktree may not be served). Not a blocker.
 - **2026-12-19 15:10 · Kinan** — in-progress (round after testing): fixed the two blockers. (1) webSource.Scan now stats the tag registry, milestone files, project lane files and every named board's lane files (webSource.boardInputs); WatchDirs adds .jaira (tags is rewritten there), milestones/, lanes/ and boards/*/lanes via new lane.BoardLaneDirs. A board created after open is not watched until the next rescan finds it via Scan. Test: TestWebScanSeesEveryInputTheBoardReads. (2) Board.Unsent keeps only outbox.KindTicket entries; test TestWebBoardUnsentListsTicketsOnly. Dead end: 'jaira tag <h> x' in a test refuses (ticket lives on its ref, not on disk) so the test edits the registry via tag.Registry.Save. LEFT FOR A FOLLOW-UP, not fixed: (a) second 'jaira web' from a temp-dir board or linked worktree: the running hub only learns repos through project.Remember, which skips temp dirs and maps a worktree to its main checkout; fixing it needs a new loopback endpoint on the hub that adds a root, with its own host/origin checks and an event - more than a small clean change and it adds attack surface. (b) a remote added after jaira web started: the ref syncer is built once at open (newWebSource), so epic writes answer 500 until restart; fix is to rebuild the syncer when jaira.remote appears, which touches refs.go for the CLI too.
+- **2026-12-19 15:14 · Kinan** — critique (round 3, read only testing's two blockers, commit 4162a9e8, and the 15:10 follow-up decision): no finding. (1) internal/cli/web_board.go WatchDirs/boardInputs now cover .jaira (tag registry), milestones/, lanes/ and boards/*/lanes via lane.BoardLaneDirs; Scan stats the same files as backstop - fixes the class at its cause, same fingerprint pattern as the existing ticket/session hashing. (2) Board.Unsent filters e.Kind == outbox.KindTicket; correct for legacy entries too, Box.readDir fills an empty kind with KindTicket (core/outbox/outbox.go:358). Deferring the two edges (second jaira web from temp-dir board/linked worktree; remote added after start) is right: neither breaks a DoD item, and (a) needs a new write endpoint with its own guard. Follow-up filed: 1N76JV (follows HQD6AT, tag web, epic web-board). Let stand per 15:10 note: a board created after open is watched only after the hub reopens it; Scan still catches it. DoD 13 stays for a person.
+- **2026-12-19 15:17 · Kinan** — optimize (round on 4162a9e8): only dedupe was the dir list shared by WatchDirs/boardInputs, now mdDirs. Checked outbox.List: flat legacy entries come back as KindTicket, so the new Kind filter in Board does not hide old ticket writes.
