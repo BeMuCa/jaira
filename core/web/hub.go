@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -512,7 +511,7 @@ func (h *Hub) handleRepos(w http.ResponseWriter, _ *http.Request) {
 	for _, key := range h.order {
 		e := h.repos[key]
 		e.mu.Lock()
-		out = append(out, RepoInfo{Key: e.key, Name: e.name, Root: e.root, Open: e.open, Error: e.err})
+		out = append(out, e.info())
 		e.mu.Unlock()
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -561,7 +560,7 @@ func (h *Hub) forget(root string) {
 // Origin and application/json; the peer address is checked on top, since this
 // is the one write that reaches outside the repositories already served.
 func (h *Hub) handleAddRepo(w http.ResponseWriter, r *http.Request) {
-	if !loopbackPeer(r.RemoteAddr) {
+	if !loopbackHost(r.RemoteAddr) {
 		writeError(w, http.StatusForbidden, errors.New("jaira web adds a repository only for a loopback peer"))
 		return
 	}
@@ -605,7 +604,7 @@ func (h *Hub) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 	var info RepoInfo
 	if e != nil {
 		e.mu.Lock()
-		info = RepoInfo{Key: e.key, Name: e.name, Root: e.root, Open: e.open, Error: e.err}
+		info = e.info()
 		if e.handle == nil && info.Error == "" {
 			info.Error = "not opened"
 		}
@@ -626,15 +625,9 @@ func (h *Hub) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, info)
 }
 
-// loopbackPeer reports whether the address of a connection's far end is on
-// loopback.
-func loopbackPeer(remote string) bool {
-	host, _, err := net.SplitHostPort(remote)
-	if err != nil {
-		return false
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+// info is the repository as the list shows it; e.mu must be held.
+func (e *repoEntry) info() RepoInfo {
+	return RepoInfo{Key: e.key, Name: e.name, Root: e.root, Open: e.open, Error: e.err}
 }
 
 // repo finds the repository of a request and its handle; it answers the

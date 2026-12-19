@@ -14,7 +14,7 @@ related: []
 follows: 01MA7A9ACFNYZQ75VJNHHQD6AT
 commits: []
 created-at: 2026-12-19T15:14:40Z
-updated-at: 2026-12-19T18:29:12Z
+updated-at: 2026-12-19T18:32:58Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-3286151
@@ -22,11 +22,12 @@ claimed-at: 2026-12-19T18:15:14Z
 outcome-what: "POST /api/repos on the web hub (core/web/hub.go handleAddRepo): serves a root the project list cannot carry, in memory, behind the write guard plus a loopback-peer check, 64 KiB cap, 400/413/422 edges; Reconcile has its own mutex. A second 'jaira web' now POSTs its exact root (internal/cli/web.go addRoot) and says to restart an older running one. A remote added or removed while running is noticed by one stat of the clone's git config per rescan (webSource.remoteMoved) and the repo handle is reopened new-before-old (Hub.reopen). Release note, spec D5 and API row, tests in core/web and internal/cli."
 outcome-why: "Two gaps of the one-hub jaira web left out of HQD6AT: a second jaira web from a temp-dir board or linked worktree opened the browser at a hub that never served that board, and a remote added after start left epic writes answering 500 until restart."
 outcome-resolves: "DoD 1-6: added root listed and served, guard and edges tested under -race; old hub gets a restart hint and the browser; remote add/remove picked up within one rescan, no 503 during the swap. Checked concurrency (rescan mutex, addMu, sticky reopen vs watcher Scan), error paths (open failure on add removes the root, failed reopen keeps the old handle), unusual input (relative, empty, huge, wrong type, duplicate, vanished dir), permissions (Host/Origin/json guard, loopback peer). go vet and go test -race ./... green."
-review-summary: "internal/cli/web_source.go:93 remoteMoved re-resolves the remote and probes Usable() on a second syncer, which is exactly what the reopen it triggers does again in newWebSource/openWebRepo (web_board.go:25), so a real change pays the git processes twice and the probe needs its own comment about not using newRefSyncer; probe==nil can never hold (refsync.New never returns nil). Simpler shape: a moved cfgSig sets w.reopen=true and returns it; drop the probe, the settings/refsync imports and the comparison. An unrelated config write (rare: branch tracking, merge driver install) then costs one store reload, which is what Open costs anyway."
-round: 2
-back-from: critique
+review-summary: "none"
+round: 3
+back-from: optimize
 back-by: lane
 back-count: 1
+review-gaps: "sent back: loopbackPeer duplicates loopbackHost (web.go:358); RepoInfo literal duplicated between handleRepos and handleAddRepo. Considered and left: fileSig vs the Scan fingerprint lines (different shape, hashed), addRoot's error-body decode (only one in internal/cli), reopenErr (logs a failure once), attach/detach extraction (both have two callers). No dead code found; Scanned.Reopen and every new helper has a caller."
 ---
 
 # Web hub learns repos and remotes that appear after jaira web started
@@ -80,3 +81,6 @@ back-count: 1
 - blocker-rule and stop-after-fix left at defaults; no 'seen by a person' item: nothing a terminal draws changes and the browser-open path is unchanged.
 - **2026-12-19 18:22 · Kinan** — in-progress: decisions the code does not show. (1) Reopen is sticky in webSource (w.reopen): the file watcher also calls Scan, and a non-sticky flag would be eaten by it and never reach the hub. (2) The probe uses refsync.New directly, not newRefSyncer, because newRefSyncer rewires s.Recorder/s.Source of the live store. (3) cfgSig is taken before the syncer reads the remote, so a remote added in between still counts as a change. (4) POST /api/repos adds a root first and removes it again on open error, so a bad root shows in /api/repos for the length of one Open and a 'repos' event fires; a root already in h.order is never added to h.added. (5) Dead end avoided: the test's Fetch goes through fetchInChild = the test binary with -C, which exits at flag parsing; the test only reads last_fetch, not its error.
 - **2026-12-19 18:25 · Kinan** — critique (round 1): internal/cli/web_source.go:93 remoteMoved re-resolves the remote and probes Usable() on a second syncer, which is exactly what the reopen it triggers does again in newWebSource/openWebRepo (web_board.go:25), so a real change pays the git processes twice and the probe needs its own comment about not using newRefSyncer; probe==nil can never hold (refsync.New never returns nil). Simpler shape: a moved cfgSig sets w.reopen=true and returns it; drop the probe, the settings/refsync imports and the comparison. An unrelated config write (rare: branch tracking, merge driver install) then costs one store reload, which is what Open costs anyway. Left standing: add-then-forget with a second Reconcile in handleAddRepo (in-progress note 4, a bad root is listed for one Open); loopbackPeer beside the guard (pre-process note, defence in depth); a normal repo landing in h.added when the POST beats the rescan that reads Remember is harmless, Reconcile dedups by seen.
+- **2026-12-19 18:29 · Kinan** — critique (round 2): round-1 finding resolved by 8c4d4398 — internal/cli/web_source.go:90 remoteMoved is now one stat that sets the sticky reopen; the probe, settings import and comparison are gone, the reopen resolves the remote. DoD 6 (one stat, no git process; removed remote picked up the same way) still holds. Left standing as in round 1: add-then-forget in handleAddRepo, loopbackPeer beside the guard, normal repo in h.added. Nothing new.
+- **2026-12-19 18:30 · Kinan** — optimize: core/web/hub.go loopbackPeer (hub.go:629-638) duplicates loopbackHost in core/web/web.go:358. For r.RemoteAddr ('ip:port') both give the same answer: SplitHostPort, ParseIP, IsLoopback; 'localhost' never appears in a RemoteAddr. Delete loopbackPeer and call loopbackHost(r.RemoteAddr) in handleAddRepo. No test names loopbackPeer.
+- **2026-12-19 18:30 · Kinan** — optimize: handleAddRepo (core/web/hub.go ~606) rebuilds RepoInfo{Key,Name,Root,Open,Error} from a repoEntry, the same literal handleRepos builds (hub.go ~514). Add one method on repoEntry, e.g. info() RepoInfo (caller holds e.mu), and use it in both. The 'not opened' fallback stays in handleAddRepo.
