@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    NoteItem, PLACE_LABELS, blockers, commitsLabel, firstBlocker, handleOf, placeOf,
+    NoteItem, placeLabel, blockers, commitsLabel, firstBlocker, handleOf, placeOf,
     type FullTicket, type Item,
   } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
@@ -124,7 +124,7 @@
     <section>
       <h3>{title} <small>{progress(items)}</small></h3>
       <ul class="checks">
-        {#each items as it (it.n)}
+        {#each items as it, i (i)}
           <li class={it.state}>
             <span class="mark" aria-label={it.state}>[{mark(it)}]</span>
             <span class="text">{it.text}</span>
@@ -155,7 +155,7 @@
         <LaneBadge lane={place === 'logbook' ? 'archive' : ticket.status} />
         {#if p?.waiting === 'answer'}<span class="wait answer">▲ waiting on your answer</span>{/if}
         {#if p?.waiting === 'sign-off'}<span class="wait signoff">◆ waiting on your sign-off</span>{/if}
-        {#if place !== 'board'}<span class="muted">{PLACE_LABELS[place]}</span>{/if}
+        {#if place !== 'board'}<span class="muted">{placeLabel(place)}</span>{/if}
       </dd>
       {#if ticket.assignee}<dt>assignee</dt><dd>{ticket.assignee}</dd>{/if}
       {#if ticket.creator}<dt>creator</dt><dd>{ticket.creator}</dd>{/if}
@@ -204,7 +204,7 @@
       <section>
         <h3>Outcome</h3>
         <dl class="meta">
-          {#each outcome as [label, field, value] (field)}
+          {#each outcome as [label, field, value], i (i)}
             <dt>{label}</dt>
             <dd>{@render val(field, value, true)}</dd>
           {/each}
@@ -216,7 +216,7 @@
       <section>
         <h3>Review</h3>
         <dl class="meta">
-          {#each reviewRows.slice(0, 1) as [label, field, value] (field)}
+          {#each reviewRows.slice(0, 1) as [label, field, value], i (i)}
             <dt>{label}</dt>
             <dd>{@render val(field, value, false)}</dd>
           {/each}
@@ -232,7 +232,7 @@
               {/each}
             </dd>
           {/if}
-          {#each reviewRows.slice(1) as [label, field, value] (field)}
+          {#each reviewRows.slice(1) as [label, field, value], i (i)}
             <dt>{label}</dt>
             <dd>{@render val(field, value, false)}</dd>
           {/each}
@@ -244,7 +244,7 @@
       <section>
         <h3>Lane fields</h3>
         <dl class="meta">
-          {#each p.lane_fields as f (f.field)}
+          {#each p.lane_fields as f, i (i)}
             <dt>{f.field}</dt>
             <dd>{@render val(f.field, f.value, true)}</dd>
           {/each}
@@ -280,7 +280,7 @@
           <button class="more" onclick={() => (allNotes = true)}>Show all {notes.length} notes ({hiddenNotes} older)</button>
         {/if}
         <ol>
-          {#each shown as note, i (hiddenNotes + i)}
+          {#each shown as note, i (i)}
             <NoteItem {note} />
           {/each}
         </ol>
@@ -292,14 +292,14 @@
       {#if linkGroups.length === 0}
         <p class="muted">Nothing is linked to this ticket.</p>
       {/if}
-      {#each linkGroups as [kind, list] (kind)}
+      {#each linkGroups as [kind, list], i (i)}
         <h4>{kind}</h4>
         <ul class="links">
-          {#each list as l (l.id + ':' + l.depth)}
+          {#each list as l, j (j)}
             <li style:padding-left="{l.depth * 1}rem">
               <button class="ref" onclick={() => onopen(l.id)}>{l.handle}</button>
               <span class="ltitle">{l.title}</span>
-              <span class="muted">{l.lane}{l.place !== 'board' ? ` · ${PLACE_LABELS[l.place]}` : ''}{l.done ? ' · done' : ''}</span>
+              <span class="muted">{l.lane}{l.place !== 'board' ? ` · ${placeLabel(l.place)}` : ''}{l.done ? ' · done' : ''}</span>
             </li>
           {/each}
         </ul>

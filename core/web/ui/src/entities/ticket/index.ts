@@ -1,5 +1,5 @@
 export type { Ticket, TicketDetail } from './model/types';
-export { badgeLane, isFiled, PLACE_LABELS } from './model/place';
+export { badgeLane, isFiled, placeLabel } from './model/place';
 export { fetchUnassigned, fetchTicket } from './api/tickets';
 export { handleOf } from './model/handle';
 export { behindRef } from './model/behind';

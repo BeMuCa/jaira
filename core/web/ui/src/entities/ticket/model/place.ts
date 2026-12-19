@@ -4,12 +4,16 @@ import type { Place } from './types';
 export const isFiled = (place: Place) => place === 'logbook' || place === 'archive';
 
 // Where a ticket lies, as the page says it.
-export const PLACE_LABELS: Record<Place, string> = {
+const PLACE_LABELS: Record<Place, string> = {
   board: 'on the board',
   ref: 'only on its ref',
   logbook: 'in the logbook',
   archive: 'in the archive',
+  unknown: 'not found',
 };
+
+// Total: a place this build does not know reads as unknown, never 'undefined'.
+export const placeLabel = (place: string) => PLACE_LABELS[place as Place] ?? PLACE_LABELS.unknown;
 
 // The lane a badge shows. The logbook holds only finished work, so its
 // tickets say archive; an archived ticket keeps the lane it left the board

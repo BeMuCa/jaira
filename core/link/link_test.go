@@ -306,3 +306,15 @@ func TestAnUnambiguousHandleResolves(t *testing.T) {
 		t.Error("a handle nothing carries must resolve to nothing")
 	}
 }
+
+// One id named twice in a list is one connection, not two: the web panel keys
+// its rows on the ticket and a repeat made it throw.
+func TestRelationsNameAnIdOnce(t *testing.T) {
+	s := store(t)
+	dep := make1(t, s, "dep", "todo", nil, nil)
+	waiter := make1(t, s, "waiter", "todo", nil, map[string][]string{ticket.FieldBlockedBy: {dep, dep}})
+	ix := Build(s, lanes(t), list(t, s))
+	if got := kinds(ix.Relations(waiter), KindBlockedBy); len(got) != 1 || got[0] != dep {
+		t.Errorf("blocked-by = %v, want %v once", got, dep)
+	}
+}

@@ -107,18 +107,27 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 
 // noteSpan finds the Progress section of a body: the text after the heading
 // is body[start:end], and end is where the next "## " section begins (or the
-// end of the body). ok is false when there is no Progress heading.
+// end of the body). ok is false when there is no Progress heading. The heading
+// is a whole line, trailing blanks aside: "### Progress so far" and
+// "## Progress notes" are other sections. start is just past the heading
+// text, so StripNotes can cut back from it by len(NoteHeading).
 func noteSpan(body string) (start, end int, ok bool) {
-	idx := strings.Index(body, NoteHeading)
-	if idx < 0 {
-		return 0, 0, false
+	for off := 0; off <= len(body); {
+		lineEnd := len(body)
+		if nl := strings.IndexByte(body[off:], '\n'); nl >= 0 {
+			lineEnd = off + nl
+		}
+		if strings.TrimRight(body[off:lineEnd], " \t\r") == NoteHeading {
+			start = off + len(NoteHeading)
+			end = len(body)
+			if next := strings.Index(body[start:], "\n## "); next >= 0 {
+				end = start + next
+			}
+			return start, end, true
+		}
+		off = lineEnd + 1
 	}
-	start = idx + len(NoteHeading)
-	end = len(body)
-	if next := strings.Index(body[start:], "\n## "); next >= 0 {
-		end = start + next
-	}
-	return start, end, true
+	return 0, 0, false
 }
 
 // Note is one progress note as AppendNote wrote it.
