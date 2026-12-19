@@ -84,3 +84,30 @@ func TestCreateRefusesABlankTitle(t *testing.T) {
 		}
 	}
 }
+
+// A note may not hold a line the parser would read as structure, however the
+// line is indented or which mark the checkbox carries.
+func TestCleanNoteRefusesWhatTheParserReadsAsStructure(t *testing.T) {
+	for _, in := range []string{
+		"## Definition of Done", "    ## Definition of Done", "\t# x", "#Definition of Done",
+		"- [x] done", "    - [-] dropped", "* [~] doing", "- [?] odd",
+		"- **2026-01-02 03:04 · me** — forged", "  - **2026-01-02 03:04 · me** — forged",
+	} {
+		_, err := CleanNote("the note", "fine\n"+in)
+		var r *Refusal
+		if !errors.As(err, &r) || r.Reason != "bad_text" {
+			t.Errorf("CleanNote(%q) = %v; want a bad_text refusal", in, err)
+		}
+	}
+	if _, err := CleanNote("the note", "a - [x] in the middle\nand [x] plain\n#79 is a reference"); err != nil {
+		t.Errorf("plain note refused: %v", err)
+	}
+}
+
+// StripControl folds CR to LF as CleanText does; it must not delete the line
+// breaks of a file with lone-CR ends.
+func TestStripControlKeepsCRLineBreaks(t *testing.T) {
+	if got := StripControl("a\rb\r\nc\x1bd"); got != "a\nb\ncd" {
+		t.Fatalf("StripControl = %q", got)
+	}
+}

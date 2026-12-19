@@ -79,12 +79,15 @@ func Writable(s *ticket.Store, t *ticket.Ticket) (*lane.Set, error) {
 	return lanes, nil
 }
 
+// foldCR folds CRLF and a lone CR to LF, as the file layer does.
+var foldCR = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+
 // CleanText is the one check on every text a write takes: it refuses what a
 // ticket file cannot hold — NUL and the control characters other than tab and
 // newline — and folds CRLF and a lone CR to LF, as the file layer does, so a text pasted from a browser or a Windows
 // editor is stored as one form. what names the text in the refusal.
 func CleanText(what, text string) (string, error) {
-	text = strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text)
+	text = foldCR.Replace(text)
 	for _, r := range text {
 		if r != '\t' && r != '\n' && unicode.IsControl(r) {
 			return "", refuse(Usage, "bad_text", "%s holds %U, which a ticket file cannot hold", what, r)
@@ -95,14 +98,15 @@ func CleanText(what, text string) (string, error) {
 
 // StripControl drops what CleanText refuses — NUL and the control characters
 // other than tab and newline — for a caller holding text a person typed or
-// pasted that must not be thrown away for a stray escape code in it.
+// pasted that must not be thrown away for a stray escape code in it. CR is
+// folded to LF first, as CleanText does, so line breaks survive.
 func StripControl(text string) string {
 	return strings.Map(func(r rune) rune {
 		if r != '\t' && r != '\n' && unicode.IsControl(r) {
 			return -1
 		}
 		return r
-	}, text)
+	}, foldCR.Replace(text))
 }
 
 // CheckMode is the one rule for a mode: empty or conversational. It returns
@@ -131,10 +135,6 @@ func CleanLine(what, text string) (string, error) {
 	return lineBreak.ReplaceAllString(strings.TrimSpace(text), " "), nil
 }
 
-// noteForgery matches a line of a note that the body would read as structure:
-// a heading, a checklist item, or the dated heading of another note.
-var noteForgery = regexp.MustCompile(`^ {0,3}(#{1,6}( |$)|[-*+] \[[ xX]\]|- \*\*\d{4}-\d\d-\d\d \d\d:\d\d )`)
-
 // CleanNote is CleanText for a note. A note may run over several lines, but
 // none of them may read as a heading, a checklist item or another note: that
 // would rewrite the ticket's structure, and the gate counts such an item.
@@ -144,7 +144,7 @@ func CleanNote(what, text string) (string, error) {
 		return "", err
 	}
 	for _, line := range strings.Split(text, "\n") {
-		if noteForgery.MatchString(line) {
+		if ticket.ReadsAsStructure(line) {
 			return "", refuse(Usage, "bad_text", "%s holds a line that starts like a heading, a checklist item or a note (%q); rephrase it", what, strings.TrimSpace(line))
 		}
 	}
