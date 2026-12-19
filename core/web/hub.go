@@ -79,6 +79,9 @@ type Handle struct {
 	// Server carries the epic portal's source, fetch and push of this repo.
 	Server *Server
 	Board  BoardSource
+	// Root is the board root the repository resolved to when it is not the
+	// root asked for - Open walks up from a subdirectory. "" means as asked.
+	Root string
 }
 
 // RepoInfo is a repository as /api/repos lists it. A repository that could
@@ -602,20 +605,32 @@ func (h *Hub) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 	e := h.repos[RepoKey(root)]
 	h.mu.RUnlock()
 	var info RepoInfo
+	resolved := ""
 	if e != nil {
 		e.mu.Lock()
 		info = e.info()
+		if e.handle != nil && e.handle.Root != "" {
+			resolved = project.Canonical(e.handle.Root)
+		}
 		if e.handle == nil && info.Error == "" {
 			info.Error = "not opened"
 		}
 		e.mu.Unlock()
 	}
-	if e == nil || info.Error != "" {
+	if resolved == root {
+		resolved = ""
+	}
+	if e == nil || info.Error != "" || resolved != "" {
 		if fresh {
 			h.forget(root)
 			h.Reconcile()
 		}
 		msg := info.Error
+		if resolved != "" {
+			// Keyed on the posted path the one board would be served twice.
+			writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("%s is inside the board at %s: add that root", root, resolved))
+			return
+		}
 		if msg == "" {
 			msg = "not served"
 		}

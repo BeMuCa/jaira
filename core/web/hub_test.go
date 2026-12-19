@@ -61,11 +61,12 @@ type fixture struct {
 	boards map[string]*fakeBoard
 	failed map[string]error
 	opens  map[string]int
+	rootOf map[string]string // the board root Open resolves a path to; absent means itself
 	hub    *Hub
 }
 
 func newFixture(t *testing.T, names ...string) *fixture {
-	f := &fixture{t: t, boards: map[string]*fakeBoard{}, failed: map[string]error{}, opens: map[string]int{}}
+	f := &fixture{t: t, boards: map[string]*fakeBoard{}, failed: map[string]error{}, opens: map[string]int{}, rootOf: map[string]string{}}
 	base := t.TempDir()
 	for _, n := range names {
 		f.add(filepath.Join(base, n))
@@ -83,7 +84,7 @@ func newFixture(t *testing.T, names ...string) *fixture {
 			b := &fakeBoard{name: name, fp: "a", open: 1, dirs: []string{root}}
 			f.boards[root] = b
 			src := &fakeSource{epics: []Epic{{Name: "epic-of-" + name}}}
-			return &Handle{Server: &Server{Source: src}, Board: b}, nil
+			return &Handle{Server: &Server{Source: src}, Board: b, Root: f.rootOf[root]}, nil
 		},
 		Rescan: time.Hour, // tests call Reconcile themselves
 	}
@@ -795,5 +796,24 @@ func TestHubReopensARepoWhoseScanAsksForIt(t *testing.T) {
 	e.mu.Unlock()
 	if !kept || f.get("/api/repos/"+e.key+"/board", nil) != 200 {
 		t.Error("a failed reopen dropped the working handle")
+	}
+}
+
+// A path inside a board opens that board, so adding it would list one board
+// twice: it is refused, naming the root to add.
+func TestHubAddRefusesAPathInsideAServedBoard(t *testing.T) {
+	f := newFixture(t, "alpha")
+	f.hub.Reconcile()
+	inside := filepath.Join(f.root("alpha"), ".jaira")
+	if err := os.MkdirAll(inside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.rootOf[inside] = f.root("alpha")
+	w := postRepo(t, f.hub.Handler(), rootBody(inside))
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), f.root("alpha")) {
+		t.Fatalf("POST %s: %d %s", inside, w.Code, w.Body)
+	}
+	if repos := f.repos(); len(repos) != 1 || len(f.hub.added) != 0 {
+		t.Errorf("listed %+v, added %v", repos, f.hub.added)
 	}
 }
