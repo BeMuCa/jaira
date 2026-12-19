@@ -3,6 +3,7 @@ package edit
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -58,6 +59,21 @@ type SetResult struct {
 // keeps what is there: a scalar gains the new value on its own line, a list
 // gains the new items at its end.
 func Set(s *ticket.Store, who *people.List, id string, as []Assignment, appendVal bool) (*SetResult, error) {
+	return Patch(s, who, id, as, nil, "", appendVal)
+}
+
+// Patch is Set that can replace the body in the same write: fields and body
+// land together or not at all. A non-empty ifUpdatedAt is the updated-at the
+// caller read; a ticket written since is refused as stale instead of
+// overwritten.
+func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *string, ifUpdatedAt string, appendVal bool) (*SetResult, error) {
+	if body != nil {
+		clean, err := CleanText("body", *body)
+		if err != nil {
+			return nil, err
+		}
+		body = &clean
+	}
 	cur, err := s.Load(id)
 	if err != nil {
 		return nil, err
@@ -79,6 +95,19 @@ func Set(s *ticket.Store, who *people.List, id string, as []Assignment, appendVa
 	landed := ""
 	reviewWritten := false
 	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
+		if ifUpdatedAt != "" {
+			read, perr := time.Parse(time.RFC3339, strings.TrimSpace(ifUpdatedAt))
+			if perr != nil {
+				return refuse(Usage, "usage", "updated_at is a time like 2006-01-02T15:04:05Z, got %q", ifUpdatedAt)
+			}
+			if !read.Equal(t.UpdatedAt) {
+				return refuse(Invalid, "stale", "%s was written at %s, after the %s this change was made against; read it again",
+					ticket.Handle(t.ID), ticket.FormatTime(t.UpdatedAt), ticket.FormatTime(read))
+			}
+		}
+		if body != nil {
+			t.Doc().SetBody(*body)
+		}
 		for _, a := range as {
 			if a.Malformed {
 				return refuse(Usage, "usage", "expected field=value, got %q", a.raw)
@@ -171,9 +200,9 @@ func Set(s *ticket.Store, who *people.List, id string, as []Assignment, appendVa
 			// the person believes a human is asked before each increment while
 			// the worker, comparing against exactly one word, commits as usual.
 			if k == ticket.FieldMode {
-				canon, ok := ticket.CanonicalMode(v)
-				if !ok {
-					return refuse(Usage, "bad_mode", "mode is %q or empty, got %q", ticket.ModeConversational, v)
+				canon, err := CheckMode(v)
+				if err != nil {
+					return err
 				}
 				v = canon
 			}

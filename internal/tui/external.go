@@ -87,7 +87,8 @@ func (m *Model) applyExternalEdit(id, path string) error {
 	if strings.TrimSpace(string(b)) == "" {
 		return fmt.Errorf("the edited body was empty, so nothing was written")
 	}
-	body := string(b)
+	// An escape code in pasted test output is no reason to lose the edit.
+	body := edit.StripControl(string(b))
 	if _, err := edit.SetBody(m.store, id, body); err != nil {
 		return err
 	}

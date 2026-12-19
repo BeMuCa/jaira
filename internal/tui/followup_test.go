@@ -332,9 +332,9 @@ func TestJumpingToTheNextTicketClosesTheSplit(t *testing.T) {
 	}
 }
 
-// A save whose second write fails has already made the ticket; saving again
-// finishes that ticket and does not make another.
-func TestSavingAgainAfterAFailedSecondWriteMakesNoSecondTicket(t *testing.T) {
+// A follow-up whose extras are refused is refused before anything is written:
+// leaving the draft, or a retry after fixing it, makes exactly one ticket.
+func TestARefusedFollowUpWritesNothingAndTheRetryMakesOneTicket(t *testing.T) {
 	m := newTestModel(t, 140, 40)
 	openATicket(t, m)
 	before := ticketCount(t, m)
@@ -345,17 +345,18 @@ func TestSavingAgainAfterAFailedSecondWriteMakesNoSecondTicket(t *testing.T) {
 	if m.follow.draft == nil {
 		t.Fatal("the save should have failed on the bad mode")
 	}
-	if got := ticketCount(t, m); got != before+1 {
-		t.Fatalf("first save: %d -> %d tickets, want one new", before, got)
+	if got := ticketCount(t, m); got != before {
+		t.Fatalf("a refused save wrote a ticket: %d -> %d", before, got)
 	}
 
+	m.follow.draft.fields[ticket.FieldTitle] = "Renamed after the refusal"
 	m.follow.draft.fields[ticket.FieldMode] = "conversational"
 	m.saveFollowUp()
 
 	if got := ticketCount(t, m); got != before+1 {
-		t.Fatalf("retry made another ticket: %d -> %d", before, got)
+		t.Fatalf("retry: %d -> %d tickets, want one new", before, got)
 	}
-	if m.follow.draft != nil || m.detail == nil || m.detail.Mode != "conversational" {
-		t.Errorf("retry did not finish the saved ticket: %+v", m.detail)
+	if m.follow.draft != nil || m.detail == nil || m.detail.Mode != "conversational" || m.detail.Title != "Renamed after the refusal" {
+		t.Errorf("retry did not write what the draft holds: %+v", m.detail)
 	}
 }

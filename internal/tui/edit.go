@@ -44,6 +44,9 @@ func (m *Model) startEdit() {
 // afterwards is what is on disk rather than what was typed. A draft has no disk
 // to write to yet — it collects the values and is written whole when it is saved.
 func (m *Model) commitEdit() {
+	// What a ticket file cannot hold is dropped, not refused: a refusal here
+	// would end the edit and lose the buffer with it.
+	m.editBuf = edit.StripControl(m.editBuf)
 	if d := m.editDraft(); d != nil {
 		d.fields[editableFields[m.editIdx].field] = m.editBuf
 		return

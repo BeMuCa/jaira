@@ -14,6 +14,7 @@ package edit
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -87,6 +88,64 @@ func CleanText(what, text string) (string, error) {
 	for _, r := range text {
 		if r != '\t' && r != '\n' && unicode.IsControl(r) {
 			return "", refuse(Usage, "bad_text", "%s holds %U, which a ticket file cannot hold", what, r)
+		}
+	}
+	return text, nil
+}
+
+// StripControl drops what CleanText refuses — NUL and the control characters
+// other than tab and newline — for a caller holding text a person typed or
+// pasted that must not be thrown away for a stray escape code in it.
+func StripControl(text string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\t' && r != '\n' && unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, text)
+}
+
+// CheckMode is the one rule for a mode: empty or conversational. It returns
+// the form to store.
+func CheckMode(v string) (string, error) {
+	canon, ok := ticket.CanonicalMode(v)
+	if !ok {
+		return "", refuse(Usage, "bad_mode", "mode is %q or empty, got %q", ticket.ModeConversational, v)
+	}
+	return canon, nil
+}
+
+// lineBreak is a line break with the blank space around it.
+var lineBreak = regexp.MustCompile(`[ \t]*\n\s*`)
+
+// CleanLine is CleanText for a slot that is one line of the file — a title, a
+// definition-of-done item. A line break inside one would start the next line of
+// the body as something else: a second, already ticked item, a new section. It
+// is folded to one space, as rewording an item already does, so a text pasted
+// from a textarea is kept whole and cannot add structure.
+func CleanLine(what, text string) (string, error) {
+	text, err := CleanText(what, text)
+	if err != nil {
+		return "", err
+	}
+	return lineBreak.ReplaceAllString(strings.TrimSpace(text), " "), nil
+}
+
+// noteForgery matches a line of a note that the body would read as structure:
+// a heading, a checklist item, or the dated heading of another note.
+var noteForgery = regexp.MustCompile(`^ {0,3}(#{1,6}( |$)|[-*+] \[[ xX]\]|- \*\*\d{4}-\d\d-\d\d \d\d:\d\d )`)
+
+// CleanNote is CleanText for a note. A note may run over several lines, but
+// none of them may read as a heading, a checklist item or another note: that
+// would rewrite the ticket's structure, and the gate counts such an item.
+func CleanNote(what, text string) (string, error) {
+	text, err := CleanText(what, text)
+	if err != nil {
+		return "", err
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if noteForgery.MatchString(line) {
+			return "", refuse(Usage, "bad_text", "%s holds a line that starts like a heading, a checklist item or a note (%q); rephrase it", what, strings.TrimSpace(line))
 		}
 	}
 	return text, nil

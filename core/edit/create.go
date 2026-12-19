@@ -45,7 +45,12 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 			*text, err = CleanText(what, *text)
 		}
 	}
-	clean("the title", &sp.Title)
+	line := func(what string, text *string) {
+		if err == nil {
+			*text, err = CleanLine(what, *text)
+		}
+	}
+	line("the title", &sp.Title)
 	clean("the goal", &sp.Goal)
 	clean("the context", &sp.Context)
 	clean("the body", &sp.Body)
@@ -53,7 +58,7 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 	clean("the tier", &sp.Tier)
 	sp.DoD = append([]string(nil), sp.DoD...)
 	for i := range sp.DoD {
-		clean("the definition of done", &sp.DoD[i])
+		line("the definition of done", &sp.DoD[i])
 	}
 	if err != nil {
 		return nil, err
@@ -78,11 +83,11 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 
 	followsID := ""
 	if strings.TrimSpace(sp.Follows) != "" {
-		src, err := s.Load(sp.Follows)
-		if err != nil {
+		// Through ResolveRef like Parent: the ticket a follow-up comes from is
+		// often already filed away in the logbook.
+		if followsID, err = ResolveRef(s, sp.Follows); err != nil {
 			return nil, err
 		}
-		followsID = src.ID
 	}
 	// Resolved through the same path 'jaira set' uses, which reaches past the
 	// board: a finished epic is in the logbook, and being unable to file a child

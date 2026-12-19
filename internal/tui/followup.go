@@ -197,6 +197,16 @@ func (m *Model) createFrom(f map[string]string, body string) (*ticket.Ticket, er
 }
 
 func (m *Model) createOnly(f map[string]string, body string) (*ticket.Ticket, error) {
+	// The extras are written after the ticket exists, so a refusal of one is
+	// found before: nothing is left behind for a draft the user then discards.
+	for _, k := range []string{ticket.FieldQuestion, ticket.FieldMode, ticket.FieldBlockedReason} {
+		if _, err := edit.CleanText(k, f[k]); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := edit.CheckMode(f[ticket.FieldMode]); err != nil {
+		return nil, err
+	}
 	c, err := edit.Create(m.store, identity.People(m.store.Root), edit.Spec{
 		Title: f[ticket.FieldTitle], Goal: f[ticket.FieldGoal], Context: f[ticket.FieldContext],
 		Assignee: f[ticket.FieldAssignee], Creator: identity.Current(m.store.Root),

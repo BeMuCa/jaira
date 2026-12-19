@@ -90,24 +90,9 @@ func (w *webSource) PatchTicket(id string, p web.TicketPatch) error {
 	if len(as) == 0 && p.Body == nil {
 		return invalid("nothing to change")
 	}
-	if p.Body != nil {
-		// Before anything is written, so a refused body leaves the fields as
-		// they were.
-		if _, err := edit.CleanText("body", *p.Body); err != nil {
-			return webErr(err)
-		}
-	}
-	if len(as) > 0 {
-		if _, err := edit.Set(w.s, coreidentity.People(w.root), id, as, false); err != nil {
-			return webErr(err)
-		}
-	}
-	if p.Body != nil {
-		if _, err := edit.SetBody(w.s, id, *p.Body); err != nil {
-			return webErr(err)
-		}
-	}
-	return nil
+	// One write: a field or the body refused leaves the ticket as it was.
+	_, err := edit.Patch(w.s, coreidentity.People(w.root), id, as, p.Body, p.UpdatedAt, false)
+	return webErr(err)
 }
 
 func (w *webSource) AddNote(id, text string) error {
@@ -172,15 +157,33 @@ func (w *webSource) SetMilestones(id string, add, remove []string) error {
 	if err != nil {
 		return webErr(err)
 	}
-	for _, step := range []struct {
+	steps := []struct {
 		names []string
 		add   bool
-	}{{add, true}, {remove, false}} {
+	}{{add, true}, {remove, false}}
+	// Every name is looked up before the first is written: a request naming one
+	// that does not exist changes nothing.
+	for _, step := range steps {
 		for _, name := range step.names {
 			name = strings.TrimSpace(name)
 			if _, _, err := milestone.NormalizeName(name); err != nil {
 				return invalid("%v", err)
 			}
+			ms, err := milestone.Load(w.root, name)
+			if errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("no milestone %q on this board: %w", name, web.ErrNotFound)
+			}
+			if err != nil {
+				return webErr(err)
+			}
+			if ms.Filed() {
+				return webErr(&milestone.FiledError{Name: ms.Name, File: ms.FileName()})
+			}
+		}
+	}
+	for _, step := range steps {
+		for _, name := range step.names {
+			name = strings.TrimSpace(name)
 			_, _, err := edit.Members(w.s, w.y, name, []string{t.ID}, step.add)
 			// The file is written; only its ref could not be queued, which the
 			// push reports.
@@ -215,6 +218,11 @@ func (w *webSource) Release(id string) error {
 	return webErr(err)
 }
 
+// Reject holds w.mu across its network round trip (the fetch for a ticket that
+// is only on a ref, the push of its ref) on purpose: w.mu is also what keeps
+// actAsNow from renaming the actor under a write in flight, and one rejection
+// of a ref-only ticket is rare enough that a slow remote stalling the board for
+// its length is the lesser harm. Only that case reaches the network.
 func (w *webSource) Reject(id string, r web.Reject) error {
 	defer w.begin()()
 	why, err := edit.RejectWhy(r.Why)

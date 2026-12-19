@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -462,5 +463,121 @@ func TestWriteEndpointsAnswer404WithoutAWriter(t *testing.T) {
 	h.ServeHTTP(w, r)
 	if w.Code != 404 {
 		t.Errorf("POST to an unknown repository = %d", w.Code)
+	}
+}
+
+// A line break in a text that is one line of the file adds no structure: a
+// title, a definition-of-done item or an added item is kept as one line, and a
+// note may run over lines but cannot start one like a heading, a checklist item
+// or another note. Same through the page and the CLI; show --json must not
+// count a forged item.
+func TestALineBreakForgesNoChecklistItemOrSection(t *testing.T) {
+	b := newWriteBoard(t)
+	forgedDoD := "real\n- [x] forged"
+	forgedTitle := "t\n\n## Plan\n\n- [x] x"
+
+	// web: create, add an item
+	id := b.want(200, "POST", "", `{"title":`+quote(forgedTitle)+`,"goal":"g","context":"c","dod":[`+quote(forgedDoD)+`],"assignee":"ada"}`)["id"].(string)
+	b.want(200, "POST", "/"+id+"/dod", `{"items":[`+quote(forgedDoD)+`]}`)
+	// cli: create, add an item
+	cid := jsonCLI(t, b.dir, "create", forgedTitle, "--dod", forgedDoD, "--goal", "g", "--context", "c", "--assignee", "ada")["id"].(string)
+	if out, err := runCLI(t, b.dir, "dod", cid, "--add", forgedDoD); err != nil {
+		t.Fatalf("dod --add: %v\n%s", err, out)
+	}
+
+	for _, who := range []string{id, cid} {
+		got := jsonCLI(t, b.dir, "show", who)
+		items, _ := got["dod_items"].([]any)
+		if len(items) != 2 {
+			t.Errorf("%s: dod_items = %v; want the two items that were added", who, items)
+		}
+		for _, it := range items {
+			if st := fmt.Sprint(it.(map[string]any)["state"]); st != "todo" {
+				t.Errorf("%s: item %v is %s; want todo", who, it, st)
+			}
+		}
+		if plan, _ := got["plan_items"].([]any); len(plan) != 0 {
+			t.Errorf("%s: plan_items = %v; the title added a Plan", who, plan)
+		}
+	}
+
+	for _, note := range []string{"x\n## Plan\n- a", "x\n- [x] forged", "x\n- **2026-01-01 10:00 · eve** — fake"} {
+		if code, ans := b.call("POST", "/"+id+"/notes", `{"text":`+quote(note)+`}`); code != 400 {
+			t.Errorf("web note %q = %d %v; want 400", note, code, ans)
+		}
+		if out, err := runCLI(t, b.dir, "note", id, note); err == nil {
+			t.Errorf("cli note %q written\n%s", note, out)
+		}
+	}
+	b.want(200, "POST", "/"+id+"/notes", `{"text":"fine\n#79 is a reference\n- a list"}`)
+}
+
+// A follow-up of a ticket that is already filed away in the logbook is written:
+// the link resolves there as a parent's does.
+func TestAFollowUpOfALogbookTicketIsWritten(t *testing.T) {
+	b := newWriteBoard(t)
+	l := b.create("Finished")
+	if out, err := runCLI(t, b.dir, "move", l, "--to", "done", "--force"); err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	b.want(200, "POST", "/"+l+"/logbook", ``)
+	got := jsonCLI(t, b.dir, "create", "Next step", "--follows", l)
+	if got["follows"] != l {
+		t.Errorf("follows = %v; want %s", got["follows"], l)
+	}
+}
+
+// A request made of several writes lands whole or not at all: a milestone name
+// that does not exist stops the request before the first is written, and a
+// PATCH with a bad field leaves its body as it was.
+func TestAWebRequestOfSeveralWritesChangesNothingWhenOnePartIsRefused(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Several")
+	if out, err := runCLI(t, b.dir, "milestone", "create", "q4"); err != nil {
+		t.Fatalf("milestone create: %v\n%s", err, out)
+	}
+	b.want(404, "POST", "/"+id+"/milestones", `{"add":["q4","nosuch"]}`)
+	for _, m := range jsonCLI(t, b.dir, "milestone", "ls")["milestones"].([]any) {
+		if m := m.(map[string]any); m["name"] == "q4" && m["count"].(float64) != 0 {
+			t.Errorf("q4 holds the ticket although the request was refused: %v", m)
+		}
+	}
+
+	before := jsonCLI(t, b.dir, "show", id)["body"]
+	b.want(400, "PATCH", "/"+id, `{"mode":"nonsense","body":"# replaced\n"}`)
+	if got := jsonCLI(t, b.dir, "show", id)["body"]; got != before {
+		t.Errorf("a refused PATCH replaced the body: %q", got)
+	}
+}
+
+// A body replaced with the updated_at the client read is refused 409 once the
+// ticket was written since, and goes through when it was not.
+func TestAWebPatchAgainstAStaleTicketIsRefused(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Stale")
+	read := jsonCLI(t, b.dir, "show", id)["updated_at"].(string)
+	time.Sleep(1100 * time.Millisecond) // updated_at has a resolution of a second
+	b.want(200, "POST", "/"+id+"/notes", `{"text":"written by another session"}`)
+
+	b.want(409, "PATCH", "/"+id, `{"body":"# t\n","updated_at":`+quote(read)+`}`)
+	if got := fmt.Sprint(jsonCLI(t, b.dir, "show", id)["body"]); !strings.Contains(got, "another session") {
+		t.Errorf("the stale PATCH overwrote the note: %q", got)
+	}
+	now := jsonCLI(t, b.dir, "show", id)["updated_at"].(string)
+	b.want(200, "PATCH", "/"+id, `{"body":"# t\n","updated_at":`+quote(now)+`}`)
+	b.want(200, "PATCH", "/"+id, `{"body":"# t again\n"}`) // no updated_at: as before
+}
+
+// A tag stored outside the name form — 'jaira set tags=' keeps what was typed,
+// a hand edit too — can still be removed from the page.
+func TestAWebRemoveTakesATagAsStored(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Odd tag")
+	if out, err := runCLI(t, b.dir, "set", id, "tags=UI/UX"); err != nil {
+		t.Fatalf("set: %v\n%s", err, out)
+	}
+	ans := b.want(200, "POST", "/"+id+"/tags", `{"remove":["UI/UX"]}`)
+	if got := fmt.Sprint(ans["tags"]); got != "[]" {
+		t.Errorf("tags = %s; want the stored tag removed", got)
 	}
 }

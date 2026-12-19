@@ -1177,14 +1177,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, waitForChange(m.watch)
 
 	case editorDoneMsg:
-		defer os.RemoveAll(msg.dir)
 		if msg.err != nil {
+			os.RemoveAll(msg.dir)
 			m.notify(msg.err.Error(), true)
 			return m, nil
 		}
 		if err := m.applyExternalEdit(msg.id, msg.path); err != nil {
-			m.notify(err.Error(), true)
+			// The edit is the only copy of what was typed: keep it.
+			m.notify(err.Error()+"; your edit is kept in "+msg.path, true)
+			return m, nil
 		}
+		os.RemoveAll(msg.dir)
 		return m, nil
 
 	case boardEditorDoneMsg:
@@ -1277,7 +1280,7 @@ func (m *Model) insertText(text string) {
 	case modeEdit:
 		// The field editor is the one multi-line buffer — enter inserts a line
 		// there — so a pasted paragraph keeps its shape.
-		m.editBuf += text
+		m.editBuf += edit.StripControl(text)
 
 	case modeFilter:
 		s := foldToOneLine(text)

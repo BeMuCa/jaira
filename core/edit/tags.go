@@ -1,6 +1,8 @@
 package edit
 
 import (
+	"strings"
+
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -38,9 +40,15 @@ func Tag(s *ticket.Store, id string, add, remove []string, colour int) (*TagResu
 	if err != nil {
 		return nil, err
 	}
-	drop, _, err := NormalizeTags(remove)
-	if err != nil {
-		return nil, err
+	// A name to remove is matched as typed as well as normalised: a tag stored
+	// outside the name form ('jaira set tags=' keeps what was typed, a hand
+	// edit too) must stay removable.
+	var drop []string
+	for _, r := range remove {
+		drop = append(drop, strings.TrimSpace(r))
+		if n, _, err := tag.Normalize(r); err == nil {
+			drop = append(drop, n)
+		}
 	}
 	cur, err := s.Load(id)
 	if err != nil {
@@ -55,7 +63,7 @@ func Tag(s *ticket.Store, id string, add, remove []string, colour int) (*TagResu
 		merged := make([]string, 0, len(t.Tags)+len(names))
 		for _, raw := range t.Tags {
 			n, _, err := tag.Normalize(raw)
-			if err == nil && contains(drop, n) {
+			if contains(drop, strings.TrimSpace(raw)) || err == nil && contains(drop, n) {
 				continue
 			}
 			merged = append(merged, raw)

@@ -22,7 +22,7 @@ type ItemEdit struct {
 // same call attaches to the wording it was written against. A ticket in a lane
 // this installation does not have is read-only.
 func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit) (*ticket.Ticket, error) {
-	text, err := CleanText("the item text", e.Text)
+	text, err := CleanLine("the item text", e.Text)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 func AddItems(s *ticket.Store, id string, sec ticket.Section, items []string) (*ticket.Ticket, error) {
 	clean := make([]string, len(items))
 	for i, it := range items {
-		c, err := CleanText("the item text", it)
+		c, err := CleanLine("the item text", it)
 		if err != nil {
 			return nil, err
 		}
@@ -123,7 +123,7 @@ func Section(name string) (ticket.Section, bool) {
 // Note appends a timestamped note to a ticket's Progress section, written under
 // who. A note with no text records nothing and is refused.
 func Note(s *ticket.Store, id, text, who string, now time.Time) (*ticket.Ticket, error) {
-	text, err := CleanText("the note", strings.TrimSpace(text))
+	text, err := CleanNote("the note", strings.TrimSpace(text))
 	if err != nil {
 		return nil, err
 	}
