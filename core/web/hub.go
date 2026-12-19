@@ -73,6 +73,9 @@ type Handle struct {
 	// Server carries the epic portal's source, fetch and push of this repo.
 	Server *Server
 	Board  BoardSource
+	// Writer takes the ticket writes of /api/repos/{repo}/tickets...; nil
+	// answers them 404.
+	Writer Writer
 }
 
 // RepoInfo is a repository as /api/repos lists it. A repository that could
@@ -410,6 +413,7 @@ func (h *Hub) Handler() http.Handler {
 	mux.HandleFunc("GET /api/events", h.handleEvents)
 	mux.HandleFunc("GET /api/repos/{repo}/board", h.handleBoard)
 	mux.HandleFunc("GET /api/repos/{repo}/tickets/{id}", h.handleDetail)
+	h.writeRoutes(mux)
 	mux.HandleFunc("/api/repos/{repo}/{rest...}", h.handleRepoAPI)
 	mux.HandleFunc("/api/{rest...}", h.handleLegacy)
 	mux.Handle("/", getOnly(pageHandler()))

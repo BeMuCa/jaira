@@ -21,7 +21,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:13Z
-updated-at: 2026-12-19T16:42:39Z
+updated-at: 2026-12-19T16:50:02Z
 updated-by: Kinan
 claimed-by: DZQ75T-85991
 claimed-at: 2026-12-19T16:23:27Z
@@ -31,13 +31,20 @@ claimed-at: 2026-12-19T16:23:27Z
 
 ## Definition of Done
 
-- [ ] POST /api/repos/{repo}/tickets creates a ticket (title, goal, context, dod, tags, assignee, board, lane) through Store.Create; PATCH .../tickets/{id} sets fields (goal, context, assignee, title, tier, question, mode, waiting-on, body) and refuses status, id, approved
-- [ ] Endpoints exist for: notes (append), DoD/plan/after-done items (add, edit text, set todo/doing/done with proof), tags (add/remove, new names registered with a colour in .jaira/tags), milestones (set/clear), claim/release, reject (with reason), archive, delete (file), restore from logbook/archive, logbook
-- [ ] The validation these endpoints use sits in core packages and the CLI commands call the same functions; no rule exists twice (grep proves cli no longer holds its own copy)
-- [ ] Every write answers with the updated ticket; a stale file (behind its ref) answers 409 like StaleError; the DoD gate and ready computation behave as in the CLI
-- [ ] Tests per endpoint including refusals; existing CLI tests still pass unchanged; go test ./... -race green; release note line only if CLI output or exit codes changed
-- [ ] every text a write takes (title, goal, context, body, note, dod text and proof, reject why) is refused when it holds what the ticket file cannot hold (NUL, control characters other than tab and newline), by one core check, with one parametrised test over CLI and web
-- [ ] a web write and a CLI write to the same ticket at the same moment both land (store lock), test runs under -race
+- [x] POST /api/repos/{repo}/tickets creates a ticket (title, goal, context, dod, tags, assignee, board, lane) through Store.Create; PATCH .../tickets/{id} sets fields (goal, context, assignee, title, tier, question, mode, waiting-on, body) and refuses status, id, approved
+  proof: core/web/write.go:writeRoutes (POST tickets, PATCH tickets/{id}); internal/cli/web_write.go:CreateTicket,PatchTicket; TestWebCreatesAndPatchesATicket
+- [x] Endpoints exist for: notes (append), DoD/plan/after-done items (add, edit text, set todo/doing/done with proof), tags (add/remove, new names registered with a colour in .jaira/tags), milestones (set/clear), claim/release, reject (with reason), archive, delete (file), restore from logbook/archive, logbook
+  proof: core/web/write.go routes notes/dod/tags/milestones/claim/release/reject/archive/restore/logbook/DELETE; TestWebNotesChecklistsAndTags, TestWebPutsATicketIntoMilestones, TestWebClaimsAndReleases, TestWebFilesAndRemovesATicket
+- [x] The validation these endpoints use sits in core packages and the CLI commands call the same functions; no rule exists twice (grep proves cli no longer holds its own copy)
+  proof: core/edit/*.go holds the rules; internal/cli calls edit.Set/Tag/Create/Checklist/AddItems/Note/Claim/Reject/Archive/Delete/Logbook; grep of internal/cli for approved_by_move, unknown_lane, normalizeTags finds none
+- [x] Every write answers with the updated ticket; a stale file (behind its ref) answers 409 like StaleError; the DoD gate and ready computation behave as in the CLI
+  proof: core/web/write.go:writes answers Board.Detail + push_error; internal/cli/web_write.go:webErr maps ErrStale/ErrOnRefOnly to 409; TestWebRefusesARefOnlyAndAStaleTicket; ready via edit.refreshReady
+- [x] Tests per endpoint including refusals; existing CLI tests still pass unchanged; go test ./... -race green; release note line only if CLI output or exit codes changed
+  proof: internal/cli/web_write_test.go (per endpoint with refusals); go test ./... -race green; CLI tests unchanged; release notes core/release/notes/V5CF3Y.md
+- [x] every text a write takes (title, goal, context, body, note, dod text and proof, reject why) is refused when it holds what the ticket file cannot hold (NUL, control characters other than tab and newline), by one core check, with one parametrised test over CLI and web
+  proof: core/edit/edit.go:CleanText; core/edit/edit_test.go:TestCleanText; internal/cli/web_write_test.go:TestEveryWriteRefusesWhatATicketFileCannotHold (CLI and web)
+- [x] a web write and a CLI write to the same ticket at the same moment both land (store lock), test runs under -race
+  proof: internal/cli/web_write_test.go:TestAWebWriteAndACLIWriteToOneTicketBothLand (-race, store lock)
 
 ## Options
 
@@ -61,12 +68,12 @@ claimed-at: 2026-12-19T16:23:27Z
 - [x] edit.Reject (file vs ref via refsync.Syncer.Reject, duplicate-of, StampCommits), edit.Archive (StampCommits), edit.Delete(force; referenced refusal), edit.Restore(id -> its archive/logbook file), edit.Logbook (terminal lane, after-done refusal, StampCommits); cli and tui call them; tui delete passes force=true so its behaviour does not change
 - [x] milestone membership: editRefusal wording into core/milestone; web goes through milestone.Edit with its own syncer as recorder (no cli refs global)
 - [x] checkpoint: go test ./... unchanged; grep proves cli no longer holds forbidden-field, tag normalise/register, unknown-lane, claim-active or logbook-gate code
-- [~] core/web: Writer interface on Handle; routes under /api/repos/{repo}/ registered before the epic catch-all: POST tickets, PATCH tickets/{id}, notes, dod/{n} + dod items add, tags, milestones {add,remove}, claim, release, reject, archive, restore, logbook, DELETE {confirm}; DisallowUnknownFields, MaxBytesReader 1 MiB
-- [ ] webSource implements Writer: under w.mu, actAsNow, core call, answer Detail(id) plus push_error; error map Refusal usage->400 else 409, ErrNotFound->404, ErrStale/ErrOnRefOnly/ErrAmbiguous->409
-- [ ] tests per endpoint with refusals: forbidden field, stale file 409, ref-only 409, unknown lane read-only, bad tag name, new tag gets a colour in .jaira/tags, dod item out of range, empty note, reject without why, delete with wrong confirm, logbook outside terminal lane, restore of unknown id
-- [ ] concurrency test: web PATCH and a direct Store.Mutate on one ticket at once, both land, -race
-- [ ] release note only if CLI or TUI behaviour changed (decide from the diff); mark these rows built in docs/superpowers/specs/2026-12-19-web-board-design.md
-- [ ] go test ./... -race green; gofmt only the files changed
+- [x] core/web: Writer interface on Handle; routes under /api/repos/{repo}/ registered before the epic catch-all: POST tickets, PATCH tickets/{id}, notes, dod/{n} + dod items add, tags, milestones {add,remove}, claim, release, reject, archive, restore, logbook, DELETE {confirm}; DisallowUnknownFields, MaxBytesReader 1 MiB
+- [x] webSource implements Writer: under w.mu, actAsNow, core call, answer Detail(id) plus push_error; error map Refusal usage->400 else 409, ErrNotFound->404, ErrStale/ErrOnRefOnly/ErrAmbiguous->409
+- [x] tests per endpoint with refusals: forbidden field, stale file 409, ref-only 409, unknown lane read-only, bad tag name, new tag gets a colour in .jaira/tags, dod item out of range, empty note, reject without why, delete with wrong confirm, logbook outside terminal lane, restore of unknown id
+- [x] concurrency test: web PATCH and a direct Store.Mutate on one ticket at once, both land, -race
+- [x] release note only if CLI or TUI behaviour changed (decide from the diff); mark these rows built in docs/superpowers/specs/2026-12-19-web-board-design.md
+- [x] go test ./... -race green; gofmt only the files changed
 
 ## Progress
 - **2026-12-19 16:23 · Kinan** — dispatcher: branch feat/v5cf3y stacked on feat/hqd6at (HQD6AT pushed, not merged; person's choice 2026-12-19). Runs in a wave beside 4ZWKCM. Open decisions: none, spec D1-D13 settles shape. Planning option on, as for HQD6AT.

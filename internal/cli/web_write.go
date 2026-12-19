@@ -1,0 +1,268 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/edit"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
+)
+
+// The ticket writes of the page. Every one is a call into core/edit, the same
+// function the command and the terminal board call, so a rule lives once; what
+// is here is who the write is made as, the lock that serialises the page's
+// requests, and the status each refusal is answered with.
+
+// webErr answers a core refusal as the status it deserves: a malformed request
+// is 400, a ticket or milestone that is not there 404, a rule of the board 409,
+// and a ticket the file layer says is behind its ref, on its ref only or named
+// by an ambiguous prefix 409 as well.
+func webErr(err error) error {
+	var r *edit.Refusal
+	var fe *milestone.FiledError
+	var amb *milestone.AmbiguousError
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &r):
+		switch r.Kind {
+		case edit.Usage:
+			return fmt.Errorf("%w: %w", err, web.ErrInvalid)
+		case edit.NotFound:
+			return fmt.Errorf("%w: %w", err, web.ErrNotFound)
+		case edit.Invalid:
+			return fmt.Errorf("%w: %w", err, web.ErrConflict)
+		}
+		return err
+	case errors.Is(err, ticket.ErrNotFound):
+		return fmt.Errorf("%w: %w", err, web.ErrNotFound)
+	case errors.Is(err, ticket.ErrStale), errors.Is(err, ticket.ErrOnRefOnly), errors.Is(err, ticket.ErrAmbiguous),
+		errors.As(err, &fe), errors.As(err, &amb):
+		return fmt.Errorf("%w: %w", err, web.ErrConflict)
+	}
+	return err
+}
+
+func invalid(format string, args ...any) error {
+	return fmt.Errorf("%s: %w", fmt.Sprintf(format, args...), web.ErrInvalid)
+}
+
+// begin takes the lock every write holds and settles who it is made as.
+func (w *webSource) begin() func() {
+	w.mu.Lock()
+	w.actAsNow()
+	return w.mu.Unlock
+}
+
+func (w *webSource) CreateTicket(in web.TicketInput) (string, error) {
+	defer w.begin()()
+	if strings.TrimSpace(in.Title) == "" {
+		return "", invalid("a ticket needs a title")
+	}
+	c, err := edit.Create(w.s, coreidentity.People(w.root), edit.Spec{
+		Title: in.Title, Goal: in.Goal, Context: in.Context, Assignee: in.Assignee, Creator: w.s.Actor,
+		Lane: in.Lane, Board: in.Board, DoD: in.DoD, Tags: in.Tags,
+	}, time.Now())
+	if err != nil {
+		return "", webErr(err)
+	}
+	return c.Ticket.ID, nil
+}
+
+func (w *webSource) PatchTicket(id string, p web.TicketPatch) error {
+	defer w.begin()()
+	var as []edit.Assignment
+	for _, f := range []struct {
+		field string
+		v     *string
+	}{
+		{ticket.FieldTitle, p.Title}, {ticket.FieldGoal, p.Goal}, {ticket.FieldContext, p.Context},
+		{ticket.FieldAssignee, p.Assignee}, {ticket.FieldModelTier, p.Tier}, {ticket.FieldQuestion, p.Question},
+		{ticket.FieldMode, p.Mode}, {ticket.FieldBlockedReason, p.WaitingOn},
+	} {
+		if f.v != nil {
+			as = append(as, edit.Assignment{Key: f.field, Value: *f.v})
+		}
+	}
+	if len(as) == 0 && p.Body == nil {
+		return invalid("nothing to change")
+	}
+	if p.Body != nil {
+		// Before anything is written, so a refused body leaves the fields as
+		// they were.
+		if _, err := edit.CleanText("body", *p.Body); err != nil {
+			return webErr(err)
+		}
+	}
+	if len(as) > 0 {
+		if _, err := edit.Set(w.s, coreidentity.People(w.root), id, as, false); err != nil {
+			return webErr(err)
+		}
+	}
+	if p.Body != nil {
+		if _, err := edit.SetBody(w.s, id, *p.Body); err != nil {
+			return webErr(err)
+		}
+	}
+	return nil
+}
+
+func (w *webSource) AddNote(id, text string) error {
+	defer w.begin()()
+	_, err := edit.Note(w.s, id, text, w.s.Actor, time.Now())
+	return webErr(err)
+}
+
+func (w *webSource) SetItem(id string, n int, e web.ItemEdit) error {
+	defer w.begin()()
+	sec, ok := edit.Section(e.Section)
+	if !ok {
+		return invalid("section is dod, plan or after-done, not %q", e.Section)
+	}
+	ie := edit.ItemEdit{Text: e.Text, Proof: e.Proof}
+	if e.State != nil {
+		st, ok := map[string]ticket.State{
+			"todo": ticket.StateTodo, "doing": ticket.StateDoing, "done": ticket.StateDone, "superseded": ticket.StateSuperseded,
+		}[*e.State]
+		if !ok {
+			return invalid("state is todo, doing, done or superseded, not %q", *e.State)
+		}
+		ie.State = &st
+	}
+	if ie.State == nil && e.Text == "" && e.Proof == "" {
+		return invalid("nothing to change: give a state, a text or a proof")
+	}
+	_, err := edit.Checklist(w.s, id, sec, n, ie)
+	return webErr(err)
+}
+
+func (w *webSource) AddItems(id string, a web.ItemsAdd) error {
+	defer w.begin()()
+	sec, ok := edit.Section(a.Section)
+	if !ok {
+		return invalid("section is dod, plan or after-done, not %q", a.Section)
+	}
+	if len(a.Items) == 0 {
+		return invalid("no items to add")
+	}
+	_, err := edit.AddItems(w.s, id, sec, a.Items)
+	return webErr(err)
+}
+
+func (w *webSource) SetTags(id string, add, remove []string) error {
+	defer w.begin()()
+	if len(add)+len(remove) == 0 {
+		return invalid("nothing to change: name tags to add or remove")
+	}
+	_, err := edit.Tag(w.s, id, add, remove, -1)
+	return webErr(err)
+}
+
+// SetMilestones is 'jaira milestone add' and 'rm' for one ticket: a ticket may
+// sit in several milestones, so naming one never drops the others.
+func (w *webSource) SetMilestones(id string, add, remove []string) error {
+	defer w.begin()()
+	if len(add)+len(remove) == 0 {
+		return invalid("nothing to change: name milestones to add or remove")
+	}
+	t, _, err := w.s.LoadAnywhere(id)
+	if err != nil {
+		return webErr(err)
+	}
+	for _, step := range []struct {
+		names []string
+		add   bool
+	}{{add, true}, {remove, false}} {
+		for _, name := range step.names {
+			name = strings.TrimSpace(name)
+			if _, _, err := milestone.NormalizeName(name); err != nil {
+				return invalid("%v", err)
+			}
+			_, _, err := edit.Members(w.s, w.y, name, []string{t.ID}, step.add)
+			// The file is written; only its ref could not be queued, which the
+			// push reports.
+			var re *milestone.RecordError
+			if errors.As(err, &re) {
+				continue
+			}
+			if errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("no milestone %q on this board: %w", name, web.ErrNotFound)
+			}
+			if err != nil {
+				return webErr(err)
+			}
+		}
+	}
+	return nil
+}
+
+// session is who a claim from the page is made as: the page has no shell, so
+// the person's name stands for it.
+func (w *webSource) session() string { return "web:" + w.s.Actor }
+
+func (w *webSource) Claim(id string) error {
+	defer w.begin()()
+	_, err := edit.Claim(w.s, id, w.session(), false, time.Now())
+	return webErr(err)
+}
+
+func (w *webSource) Release(id string) error {
+	defer w.begin()()
+	_, err := edit.ReleaseClaim(w.s, id, w.session())
+	return webErr(err)
+}
+
+func (w *webSource) Reject(id string, r web.Reject) error {
+	defer w.begin()()
+	why, err := edit.RejectWhy(r.Why)
+	if err != nil {
+		return webErr(err)
+	}
+	kind := r.Kind
+	if kind == "" || r.DuplicateOf != "" {
+		if r.DuplicateOf != "" && r.Kind != "" {
+			return invalid("duplicate_of sets the kind to duplicate; drop kind")
+		}
+		kind = ticket.RejectWontfix
+	}
+	if err := edit.RejectKind(kind); err != nil {
+		return webErr(err)
+	}
+	t, err := edit.LoadForReject(w.s, w.y, id)
+	if err != nil {
+		return webErr(err)
+	}
+	_, err = edit.Reject(w.s, w.y, t, kind, why, r.DuplicateOf, time.Now())
+	return webErr(err)
+}
+
+func (w *webSource) Archive(id string) error {
+	defer w.begin()()
+	_, _, err := edit.Archive(w.s, id)
+	return webErr(err)
+}
+
+func (w *webSource) Restore(id string) error {
+	defer w.begin()()
+	_, err := edit.Restore(w.s, id)
+	return webErr(err)
+}
+
+func (w *webSource) Logbook(id string) error {
+	defer w.begin()()
+	folder := fmt.Sprintf("%s-%s", coreidentity.Initials(w.s.Actor), time.Now().Format("20060102"))
+	_, err := edit.Logbook(w.s, id, folder)
+	return webErr(err)
+}
+
+func (w *webSource) Delete(id, confirm string) error {
+	defer w.begin()()
+	_, _, err := edit.Delete(w.s, id, false, func(*ticket.Ticket) string { return confirm })
+	return webErr(err)
+}

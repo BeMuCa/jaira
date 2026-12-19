@@ -98,27 +98,27 @@ failed to open is retried on each.
 | `GET /api/repos/{repo}/board?board=` | built | `{board, boards, lanes[{id,name,kind}], tickets{<lane>: [...]}, tags{name: ansi256}, milestones[{id,name,colour,status,members}], sessions, unsent[ids], warnings}`. `kind` is `work`, `human`, `terminal` or `parking`. Tickets per lane are the `jaira list --json` objects, sorted `updated_at` newest first. Unknown board: 404. |
 | `GET /api/repos/{repo}/tickets/{id}` | built | The ticket as `jaira show --json` prints it, found wherever it lies (board, ref, logbook, archive). Unknown id: 404. |
 
-### Writes (planned: the write-API tickets)
+### Writes (`move` and `GET tags` planned; the rest built in V5CF3Y)
 
 All under `/api/repos/{repo}/`. Each maps to the CLI command named and calls the
-same core function.
+same core function (`core/edit`). Every write answers with the ticket as `jaira show --json` prints it, plus `push_error` when the remote could not be reached; a malformed body or a refusal of usage is 400, a ticket or milestone that is not there 404, a rule of the board, a stale file or a ticket on its ref only 409. Bodies are JSON, at most 1 MiB, unknown keys refused.
 
 | Method, path | CLI equivalent |
 |---|---|
 | `POST tickets/{id}/move` `{to, what?, why?, resolves?, question?, force?}` | `jaira move` |
 | `POST move` `{ids[], to, ...}` | bulk move (D10): per id `{moved}` or `{refused, reason}` |
-| `POST tickets` `{title, goal, context, dod[], assignee, tags[], board?, ...}` | `jaira create` |
-| `PATCH tickets/{id}` `{title?, goal?, context?, assignee?, ...}` | `jaira set` |
-| `POST tickets/{id}/notes` `{text}` | `jaira note` |
-| `POST tickets/{id}/dod/{n}` `{state, proof?, list: dod|plan|after}` | `jaira dod` |
-| `POST tickets/{id}/tags` `{add[], remove[]}`, `GET tags` | `jaira tag`, `jaira tags` |
-| `GET/POST/PATCH milestones...` | `jaira milestone ...` |
-| `POST tickets/{id}/claim`, `.../release` | `jaira claim`, `jaira release` |
-| `POST tickets/{id}/reject` `{why}` | `jaira reject` (a person's call; the web is a person) |
-| `POST tickets/{id}/archive` | `jaira archive` |
-| `POST tickets/{id}/restore` | `jaira restore` |
-| `POST tickets/{id}/logbook` | `jaira logbook` |
-| `DELETE tickets/{id}` `{confirm: <handle>}` | `jaira delete`, handle typed back |
+| `POST tickets` `{title, goal, context, dod[], assignee, tags[], board?, lane?}` | `jaira create`; **built** (V5CF3Y), answers the ticket |
+| `PATCH tickets/{id}` `{title?, goal?, context?, assignee?, tier?, question?, mode?, waiting_on?, body?}` | `jaira set`; **built** (V5CF3Y). `waiting_on` is the `blocked-reason` field. `status`, `id`, `approved` and any other key: 400 |
+| `POST tickets/{id}/notes` `{text}` | `jaira note`; **built** (V5CF3Y) |
+| `PATCH tickets/{id}/dod/{n}` `{section?: dod|plan|after-done, state?, text?, proof?}`, `POST tickets/{id}/dod` `{section?, items[]}` | `jaira dod`, `jaira dod --add`; **built** (V5CF3Y). Out of range: 409 |
+| `POST tickets/{id}/tags` `{add[], remove[]}`, `GET tags` | `jaira tag`, `jaira tags`; the POST is **built** (V5CF3Y), a new name gets a colour in `.jaira/tags`; remove has no CLI command |
+| `POST tickets/{id}/milestones` `{add[], remove[]}` | `jaira milestone add`, `rm`; **built** (V5CF3Y), a ticket may sit in several milestones so naming one drops no other. The rest of `milestones...` is planned |
+| `POST tickets/{id}/claim`, `.../release` | `jaira claim`, `jaira claim --release` (not `jaira release`, which gives the ticket back to its ref); **built** (V5CF3Y), session `web:<actor>` |
+| `POST tickets/{id}/reject` `{why, kind?, duplicate_of?}` | `jaira reject` (a person's call; the web is a person); **built** (V5CF3Y), a ref-only ticket is rejected on its ref |
+| `POST tickets/{id}/archive` | `jaira archive`; **built** (V5CF3Y) |
+| `POST tickets/{id}/restore` | `jaira restore`; **built** (V5CF3Y), tickets only |
+| `POST tickets/{id}/logbook` | `jaira logbook`; **built** (V5CF3Y) |
+| `DELETE tickets/{id}` `{confirm: <handle>}` | `jaira delete`, handle typed back; **built** (V5CF3Y) |
 | epics: `GET epics`, `POST epics`, `PATCH epics/{name}`, `POST epics/{name}/tickets`, `DELETE epics/{name}/tickets/{id}`, `POST epics/{name}/close`, `.../reopen`, `GET unassigned` | built, the old portal (D9) |
 | `GET lanes` | built (legacy shape: id, name, kind) |
 | `GET/PATCH settings` | the TUI settings screen (`S`): default board, days of logbook the terminal lane shows; the theme is client-side |
