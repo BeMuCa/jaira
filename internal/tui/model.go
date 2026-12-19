@@ -23,6 +23,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
@@ -2443,7 +2444,9 @@ func (m *Model) confirmDelete() {
 		m.notify(fmt.Sprintf("That is not %s. Nothing was deleted.", handle), true)
 		return
 	}
-	path, err := m.store.Delete(t.ID)
+	// The handle was typed back above, which is the confirmation, so the
+	// delete goes through with force as it always has here.
+	_, path, err := edit.Delete(m.store, t.ID, true, nil)
 	if err != nil {
 		m.mode = modeDetail
 		m.notify(err.Error(), true)
@@ -2470,7 +2473,7 @@ func (m *Model) archiveSelected() {
 	if t == nil || m.refuseLogged(t) {
 		return
 	}
-	dst, err := m.store.Archive(t.ID)
+	_, dst, err := edit.Archive(m.store, t.ID)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -2508,24 +2511,28 @@ func (m *Model) startReject(t *ticket.Ticket) {
 // A card with no file here is rejected on its ref, which needs the network,
 // so that runs as a command and refRejected reports it.
 func (m *Model) confirmReject() tea.Cmd {
-	t, why := m.rejecting, strings.TrimSpace(m.input)
-	if why == "" {
+	t := m.rejecting
+	if strings.TrimSpace(m.input) == "" {
+		return nil
+	}
+	why, err := edit.RejectWhy(m.input)
+	if err != nil {
+		m.notify(err.Error(), true)
 		return nil
 	}
 	m.input, m.rejecting = "", nil
 	if t.ReadOnly {
 		return m.rejectOnRef(t, why)
 	}
-	// Stamped before the ticket leaves the board, as 'jaira reject' does:
-	// a rejected ticket's commits are the record of what was tried.
-	// Best-effort, like there — finding none must not stop the rejection.
-	_, _ = m.store.StampCommits(t, m.gateEnv().DeriveCommits)
-	dst, err := m.store.Reject(t.ID, ticket.RejectWontfix, why, "", time.Now())
+	// The same write 'jaira reject' makes: the commits are stamped before the
+	// ticket leaves the board, the record of what was tried.
+	res, err := edit.Reject(m.store, m.refSync, t, ticket.RejectWontfix, why, "", time.Now())
 	if err != nil {
 		m.mode = m.returnTo
 		m.notify(err.Error(), true)
 		return nil
 	}
+	dst := res.Dst
 	m.mode = modeBoard
 	m.detail = nil
 	if err := m.reload(); err != nil {
@@ -2550,12 +2557,16 @@ type refRejectedMsg struct {
 // it after their next fetch. It fetches and pushes, so it runs off the update
 // loop.
 func (m *Model) rejectOnRef(t *ticket.Ticket, why string) tea.Cmd {
-	y := m.refSync
+	y, store := m.refSync, m.store
 	m.mode = modeBoard
 	m.detail = nil
 	m.notify(fmt.Sprintf("Rejecting %s on its ref …", ticket.Handle(t.ID)), false)
 	return func() tea.Msg {
-		_, heldBy, err := y.Reject(t.ID, ticket.RejectWontfix, why, "", time.Now())
+		res, err := edit.Reject(store, y, t, ticket.RejectWontfix, why, "", time.Now())
+		heldBy := ""
+		if res != nil {
+			heldBy = res.HeldBy
+		}
 		return refRejectedMsg{t: t, why: why, heldBy: heldBy, err: err}
 	}
 }

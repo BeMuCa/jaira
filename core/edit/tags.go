@@ -1,0 +1,92 @@
+package edit
+
+import (
+	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/tag"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// NormalizeTags puts written tag names into the one stored form, and returns a
+// line per name it had to change. A name outside the form is refused.
+func NormalizeTags(raw []string) (names, notes []string, err error) {
+	names, notes, err = tag.NormalizeAll(raw)
+	if err != nil {
+		return nil, nil, refuse(Usage, "bad_tag", "%v", err)
+	}
+	return names, notes, nil
+}
+
+// TagResult is a tag write that landed: the ticket, the lanes of its board, and
+// which of the added names the board had never seen and which it reused.
+type TagResult struct {
+	Ticket *ticket.Ticket
+	Lanes  *lane.Set
+	Notes  []string
+	Added  []string
+	Reused []string
+}
+
+// Tag adds and removes tags on a ticket. Existing entries are kept exactly as
+// the file has them: this was asked to change some tags, not to rewrite the
+// ones already there, and a name that only differs by case is caught by the
+// duplicate check without touching the line it came from. Added names are
+// registered with a colour in .jaira/tags — colour is the one asked for, or -1
+// for a free palette colour; a removed name keeps its registry line, because
+// the vocabulary outlives the last ticket wearing it.
+func Tag(s *ticket.Store, id string, add, remove []string, colour int) (*TagResult, error) {
+	names, notes, err := NormalizeTags(add)
+	if err != nil {
+		return nil, err
+	}
+	drop, _, err := NormalizeTags(remove)
+	if err != nil {
+		return nil, err
+	}
+	cur, err := s.Load(id)
+	if err != nil {
+		return nil, err
+	}
+	lanes, err := Writable(s, cur)
+	if err != nil {
+		return nil, err
+	}
+	t, err := s.Mutate(cur.ID, func(t *ticket.Ticket) error {
+		have := map[string]bool{}
+		merged := make([]string, 0, len(t.Tags)+len(names))
+		for _, raw := range t.Tags {
+			n, _, err := tag.Normalize(raw)
+			if err == nil && contains(drop, n) {
+				continue
+			}
+			merged = append(merged, raw)
+			if err == nil {
+				have[n] = true
+			}
+		}
+		for _, name := range names {
+			if have[name] {
+				continue
+			}
+			have[name] = true
+			merged = append(merged, name)
+		}
+		return t.Doc().SetList(ticket.FieldTags, merged)
+	})
+	if err != nil {
+		return nil, err
+	}
+	added, reused, err := tag.Register(s, names, colour)
+	if err != nil {
+		return nil, err
+	}
+	return &TagResult{Ticket: t, Lanes: lanes, Notes: notes, Added: added, Reused: reused}, nil
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}

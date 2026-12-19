@@ -9,94 +9,17 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// normalizeTags puts written names into the one stored form, dropping repeats,
-// and returns a line per name it had to change — because a tag filed under a
-// different name than the one typed is exactly the kind of silent difference
-// that ends up as two tags for one topic.
-func normalizeTags(raw []string) (names []string, notes []string, err error) {
-	seen := map[string]bool{}
-	for _, r := range raw {
-		name, changed, err := tag.Normalize(r)
-		if err != nil {
-			return nil, nil, fail(ExitUsage, "bad_tag", "%v", err)
-		}
-		if changed {
-			notes = append(notes, fmt.Sprintf("Filed %q as %q.", r, name))
-		}
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		names = append(names, name)
-	}
-	return names, notes, nil
-}
+// tagsLockName keys the store lock the tag registry is written under.
+const tagsLockName = tag.LockName
 
-// tagsLockName keys the store lock this registry is written under. One name for
-// the whole file, because the write is a read-modify-write of every line in it.
-const tagsLockName = "tags"
-
-// registerTags gives every name a colour line in .jaira/tags, and reports which
-// names the board had never seen. colour is the one explicitly asked for, or -1
-// to let the registry pick a free palette colour.
-//
-// An explicit colour is applied whether or not the name is new: "jaira tag <id>
-// ui --color 40" reads as "ui is colour 40", and refusing to recolour an
-// existing tag would leave hand-editing the file as the only way to do it.
-//
-// The whole Load→Set→Save runs under the store's lock. Two sessions tagging at
-// the same moment both read the file, both add their own line to what they read,
-// and the second save then writes a file assembled before the first one's line
-// existed — one tag lost, silently. An atomic write does not fix that: it makes
-// each write whole, not the pair of them ordered. The lock is what orders them.
-func registerTags(s *ticket.Store, names []string, colour int) (added, reused []string, err error) {
-	if len(names) == 0 {
-		return nil, nil, nil
-	}
-	unlock, err := s.Lock(tagsLockName)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer unlock()
-
-	root := s.Root
-	reg, err := tag.Load(root)
-	if err != nil {
-		return nil, nil, err
-	}
-	dirty := false
-	for _, name := range names {
-		_, known := reg.Colour(name)
-		switch {
-		case !known:
-			c := colour
-			if c < 0 {
-				c = reg.Assign(name)
-			}
-			reg.Set(name, c)
-			added = append(added, name)
-			dirty = true
-		case colour >= 0:
-			reg.Set(name, colour)
-			reused = append(reused, name)
-			dirty = true
-		default:
-			reused = append(reused, name)
-		}
-	}
-	if !dirty {
-		return added, reused, nil
-	}
-	if err := reg.Save(root); err != nil {
-		return nil, nil, err
-	}
-	return added, reused, nil
-}
+// registerTags gives every name a colour line in .jaira/tags; see tag.Register.
+var registerTags = tag.Register
 
 // strOrEmpty renders a nil slice as an empty JSON array rather than null, so a
 // caller can iterate the field without a nil check.
@@ -292,7 +215,7 @@ colour cannot be meant for several.`,
 			if err != nil {
 				return err
 			}
-			names, notes, err := normalizeTags(args[1:])
+			names, _, err := edit.NormalizeTags(args[1:])
 			if err != nil {
 				return err
 			}
@@ -309,56 +232,11 @@ colour cannot be meant for several.`,
 				}
 				chosen = colour
 			}
-
-			// A ticket in a lane this installation does not have is read-only on
-			// every mutation path, tagging included — the same rule 'jaira set'
-			// enforces, for the same reason.
-			cur, err := s.Load(args[0])
+			res, err := edit.Tag(s, args[0], args[1:], nil, chosen)
 			if err != nil {
 				return err
 			}
-			lanes, err := boardLanes(s, cur.Board)
-			if err != nil {
-				return err
-			}
-			if _, known := lanes.Get(cur.Status); !known && cur.Status != "" {
-				return &codedError{
-					code:   ExitValidation,
-					reason: "unknown_lane",
-					message: fmt.Sprintf(
-						"%s sits in unrecognized lane %q and is read-only; install that lane file first",
-						ticket.Handle(cur.ID), cur.Status),
-				}
-			}
-
-			t, err := s.Mutate(args[0], func(t *ticket.Ticket) error {
-				// Existing entries are kept exactly as the file has them. This
-				// command was asked to add a tag, not to rewrite the ones already
-				// there, and a name that only differs by case is caught by the
-				// duplicate check below without touching the line it came from.
-				have := map[string]bool{}
-				merged := append([]string{}, t.Tags...)
-				for _, raw := range t.Tags {
-					if n, _, err := tag.Normalize(raw); err == nil {
-						have[n] = true
-					}
-				}
-				for _, name := range names {
-					if have[name] {
-						continue
-					}
-					have[name] = true
-					merged = append(merged, name)
-				}
-				return t.Doc().SetList(ticket.FieldTags, merged)
-			})
-			if err != nil {
-				return err
-			}
-			added, reused, err := registerTags(s, names, chosen)
-			if err != nil {
-				return err
-			}
+			t, lanes, notes, added, reused := res.Ticket, res.Lanes, res.Notes, res.Added, res.Reused
 
 			w := cmd.OutOrStdout()
 			if g.jsonOut {

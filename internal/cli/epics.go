@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -131,7 +132,7 @@ for; repeat it for several.`,
 			if err != nil {
 				return err
 			}
-			ids, err := resolveAll(s, args[1:])
+			ids, err := edit.ResolveAll(s, args[1:])
 			if err != nil {
 				return err
 			}
@@ -199,7 +200,7 @@ func editEpic(cmd *cobra.Command, args []string, add, force bool) error {
 	if err != nil {
 		return err
 	}
-	ids, err := resolveAll(s, args[1:])
+	ids, err := edit.ResolveAll(s, args[1:])
 	if err != nil {
 		return err
 	}

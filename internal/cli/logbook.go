@@ -21,6 +21,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -286,41 +287,12 @@ func logbookOut(s *ticket.Store, idArg string, w io.Writer) error {
 		}
 		return err
 	}
-	env, err := envFor(s, t)
-	if err != nil {
-		return err
-	}
-
-	term := env.Lanes.Terminal()
-	if term == nil {
-		return fail(ExitValidation, "not_terminal",
-			"no terminal lane is installed, so there is nowhere for %s to be logged from", ticket.Handle(t.ID))
-	}
-	if t.Status != term.ID {
-		return fail(ExitValidation, "not_terminal",
-			"%s is in %q, not the terminal lane %q — move it there first with 'jaira move %s --to %s'",
-			ticket.Handle(t.ID), t.Status, term.ID, ticket.Handle(t.ID), term.ID)
-	}
-
-	// Before the stamp, which writes the ticket: a refused ticket stays on
-	// the board unchanged. Store.Logbook asks the same, for every other path.
-	if owes := t.AfterDoneRefusal(); owes != nil {
-		return fail(ExitValidation, "after_done_open", "%v", owes)
-	}
-
-	// Stamp before moving: this is the moment every commit is finally known,
-	// and the commits belong to the ticket record whether or not the move
-	// that follows succeeds.
-	merged, err := s.StampCommits(t, env.DeriveCommits)
-	if err != nil {
-		return err
-	}
-
 	folder := logbookFolder()
-	dst, err := s.Logbook(t.ID, folder)
+	res, err := edit.Logbook(s, t.ID, folder)
 	if err != nil {
 		return err
 	}
+	dst, merged := res.Dst, res.Commits
 
 	if g.jsonOut {
 		return emit(w, map[string]any{

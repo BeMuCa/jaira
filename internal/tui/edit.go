@@ -6,7 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/edit"
+	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -54,30 +55,11 @@ func (m *Model) commitEdit() {
 	if f.get(m.detail) == m.editBuf {
 		return
 	}
-	// The same closed set 'jaira set' enforces, storing the value it hands
-	// back. A mode the worker does not recognise reads as autonomous, so
-	// typing one here has to be refused rather than stored.
-	val := m.editBuf
-	if f.field == ticket.FieldMode {
-		canon, ok := ticket.CanonicalMode(val)
-		if !ok {
-			m.notify(fmt.Sprintf("mode is %q or empty", ticket.ModeConversational), true)
-			return
-		}
-		val = canon
-	}
+	// The same write 'jaira set' makes: a mode the worker does not recognise
+	// reads as autonomous, so it is refused rather than stored; readiness is
+	// derived from the gate and recomputed after any field that feeds it.
 	id := m.detail.ID
-	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
-		return t.Doc().SetScalar(f.field, val)
-	}); err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	// Readiness is derived from the gate, so it has to be recomputed after any
-	// field that feeds it changes.
-	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
-		return ticket.SetReady(t.Doc(), gate.Ready(t))
-	}); err != nil {
+	if _, err := edit.Set(m.store, identity.People(m.store.Root), id, []edit.Assignment{{Key: f.field, Value: m.editBuf}}, false); err != nil {
 		m.notify(err.Error(), true)
 		return
 	}
