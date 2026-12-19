@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB8GXSNJW09K8SDMF8HD1
 title: "Web detail panel, read view: everything the TUI detail shows"
-status: in-progress
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,10 +19,20 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:29Z
-updated-at: 2026-12-19T22:57:59Z
+updated-at: 2026-12-19T23:02:16Z
 updated-by: Kinan
 claimed-by: DZQ75T-948164
 claimed-at: 2026-12-19T22:44:43Z
+outcome-what: "The web ticket panel shows every section of the TUI detail and sign-off screens (owed lane fields, gap colours, commits with git stat, checklists with proofs, markdown notes folded after five, links incl. logbook and archive), with wide toggle, y/j/k/b/l keys, Esc and hash state; GET tickets/{id} gains a panel key; the TUI helpers (git stat, lane fields, missing, body stripping) moved to core and both screens call them."
+outcome-why: "The page had only a thin read-only ticket view, so a person could not see from the web what the TUI detail tells: what was done, what is owed, what the review found, where it stands."
+outcome-resolves: "DoD 1-9 of MF8HD1; DoD 10 (seen by a person, dark and light theme) is left for acceptance."
+review-summary: |-
+  core/gate/lanefields.go:87 gate.Missing is a line-for-line copy of the pre-existing core/validate/validate.go:347 missing() (goal, definition-of-done via HasDoD, context, assignee): the move out of internal/tui left two copies in core instead of one. Export validate.Missing, delete gate.Missing, and call validate.Missing from internal/tui/view.go:753, internal/tui/checklist_test.go:168 and internal/cli/web_panel.go:368 (validate imports neither gate nor tui, so no cycle); update the spec API row in docs/superpowers/specs/2026-12-19-web-board-design.md to name validate.Missing.
+  Let stand, no finding: LaneFields/Stat/body stripping moved with no copy left in internal/tui; panel key is additive and reuses linksJSON, edit.DeriveCommits+MergeCommits as signoff.go does; only rest and notes reach {@html}, both through the existing renderMarkdown (escape + DOMPurify), everything else is Svelte text; wide=1 only with a ticket, Esc/keys share the TAKEN guard; gaps.ts is new UI logic (the TUI colours no gaps) so it is no second copy; no Kanzo code or CSS copied (its panel is a fixed .panel-edge design with other tokens).
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Web detail panel, read view: everything the TUI detail shows
@@ -85,3 +95,7 @@ claimed-at: 2026-12-19T22:44:43Z
 9. Read-only: no action buttons. Editing is the next ticket.
 Seam to 2T196J (board view, planned in parallel): the card click or enter calls go({ticket: id}) and highlights route.ticket. Nothing else. This ticket changes only the PanelSlot block of App.svelte; 2T196J replaces the view === 'board' block.
 Data: the panel reads GET /api/repos/{repo}/tickets/{id}. That answer gains one key, panel. The jaira show --json keys stay unchanged (version is the precedent). The TUI helpers move into core so the TUI and the web share one path: gitStat to core/gitrepo, laneFields and missing to core/gate, dropLeadingTitle and stripChecklistSections to core/ticket.
+- **2026-12-19 22:58 · Kinan** — in-progress: no board view or cards exist in the UI yet (board page is a lane-count list), so the panel opens only from the address ?ticket=<id>; a card click is the board ticket's job. Panel loader refetches on live.data replacement (one board load per repo change event), no extra SSE hook needed. The start repo of 'jaira web' is hidden from the repo list, so browser-checking a worktree board needs another listed repo. Panel notes/body are markdown; goal, context, gaps, outcome are plain text (Svelte escapes), like the TUI. StripChecklistSections swallows prose between the DoD list and the next heading (TUI behaviour, kept). Checked: concurrency (stale answer dropped, tested), error paths (stat failure -> sha list, 404/other error states), unusual input (bare ticket, CRLF in gaps, PR ref/unknown handle, foreign sha), permissions (no new write path; reads only, git gets only IsSHA ids).
+- **2026-12-19 22:59 · Kinan** — critique round 1: core/gate/lanefields.go:87 gate.Missing is a line-for-line copy of the pre-existing core/validate/validate.go:347 missing() (goal, definition-of-done via HasDoD, context, assignee): the move out of internal/tui left two copies in core instead of one. Export validate.Missing, delete gate.Missing, and call validate.Missing from internal/tui/view.go:753, internal/tui/checklist_test.go:168 and internal/cli/web_panel.go:368 (validate imports neither gate nor tui, so no cycle); update the spec API row in docs/superpowers/specs/2026-12-19-web-board-design.md to name validate.Missing.
+Let stand, no finding: LaneFields/Stat/body stripping moved with no copy left in internal/tui; panel key is additive and reuses linksJSON, edit.DeriveCommits+MergeCommits as signoff.go does; only rest and notes reach {@html}, both through the existing renderMarkdown (escape + DOMPurify), everything else is Svelte text; wide=1 only with a ticket, Esc/keys share the TAKEN guard; gaps.ts is new UI logic (the TUI colours no gaps) so it is no second copy; no Kanzo code or CSS copied (its panel is a fixed .panel-edge design with other tokens).
+- **2026-12-19 23:02 · Kinan** — critique fix: exported validate.Missing, deleted gate.Missing copy; tui view.go, tui checklist_test.go, cli web_panel.go and the web-board spec API row now use validate.Missing. gofmt, vet, test -race clean.

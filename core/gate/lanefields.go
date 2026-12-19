@@ -77,24 +77,3 @@ func LaneFields(set *lane.Set, t *ticket.Ticket, owed map[string]string) []LaneF
 	}
 	return out
 }
-
-// Missing names what a ticket still lacks before it can leave the backlog.
-func Missing(t *ticket.Ticket) []string {
-	var out []string
-	if strings.TrimSpace(t.Goal) == "" {
-		out = append(out, "goal")
-	}
-	// A checklist in the body counts, exactly as it does for the gate. Checking
-	// only the scalar told a ticket carrying a full checklist that it still
-	// needed a definition of done — the board contradicting the rules it renders.
-	if !t.HasDoD() {
-		out = append(out, "definition-of-done")
-	}
-	if strings.TrimSpace(t.Context) == "" {
-		out = append(out, "context")
-	}
-	if strings.TrimSpace(t.Assignee) == "" {
-		out = append(out, "assignee")
-	}
-	return out
-}

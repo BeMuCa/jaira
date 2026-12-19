@@ -6,12 +6,13 @@ import (
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/validate"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
 // panel is what the page's detail panel shows beyond 'jaira show --json': the
 // pieces the terminal detail and sign-off screens work out for themselves,
-// through the same core helpers (gate.OwedBy, gate.LaneFields, gate.Missing,
+// through the same core helpers (gate.OwedBy, gate.LaneFields, validate.Missing,
 // ticket.MergeCommits, gitrepo.Stat), so the two cannot describe one ticket
 // differently. Called with w.mu held.
 func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
@@ -60,7 +61,7 @@ func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
 		"owed":        owed,
 		"sources":     srcs,
 		"lane_fields": fields,
-		"missing":     append([]string{}, gate.Missing(t)...),
+		"missing":     append([]string{}, validate.Missing(t)...),
 		"commits":     commits,
 		"links":       links,
 	}

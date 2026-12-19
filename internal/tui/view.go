@@ -16,6 +16,7 @@ import (
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/validate"
 )
 
 // Colours are chosen from the 256-colour cube rather than truecolour so the
@@ -1419,7 +1420,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 			row("commits", strings.Join(t.Commits, " "))
 		}
 	}
-	if miss := gate.Missing(t); len(miss) > 0 {
+	if miss := validate.Missing(t); len(miss) > 0 {
 		b.WriteString("\n" + styWarn.Render(wrap("Before this can start: "+strings.Join(miss, ", "), max(10, width), 0)) + "\n")
 	}
 	renderChecklist(&b, "plan", t.PlanItems, width)
