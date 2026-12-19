@@ -182,6 +182,7 @@ func (w *webSource) Detail(id string) (map[string]any, error) {
 	// together; PATCH takes it back as "version" to refuse a change made on a
 	// stale read (updated_at has a resolution of one second).
 	d["version"] = t.Version()
+	d["panel"] = w.panel(t, set)
 	return d, nil
 }
 

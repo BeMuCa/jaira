@@ -19,7 +19,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:29Z
-updated-at: 2026-12-19T22:46:27Z
+updated-at: 2026-12-19T22:48:26Z
 updated-by: Kinan
 claimed-by: DZQ75T-948164
 claimed-at: 2026-12-19T22:44:43Z
@@ -50,9 +50,9 @@ claimed-at: 2026-12-19T22:44:43Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] move the TUI detail helpers into core, behaviour unchanged, TUI calls them: gitStat.of -> core/gitrepo.Stat(root, shas); laneFields+fieldsWithTheirOwnRow -> core/gate.LaneFields(set, t, owed); missing -> core/gate.Missing(t); dropLeadingTitle, stripChecklistSections -> core/ticket; existing TUI tests stay green
-- [ ] failing Go test in internal/cli web hub tests: GET /api/repos/{repo}/tickets/{id} answers every jaira show --json key plus panel{notes, rest, waiting, owed, sources, lane_fields, missing, commits{shas, source, stat}, links{<kind>:[...]}} for a ticket with an owed field, commits (one foreign), blocked_by into the logbook and the archive, and a Progress section
-- [ ] implement webSource.Detail panel: ticket.Notes for notes; rest = body minus the title, checklists and Progress; waiting = answer|sign-off from the lane's RequiresQuestion/RequiresHumanExit; owed/sources from gate.OwedBy/DeclaredBy; commits = gate.Env DeriveCommits union MergeCommits + CommitsSource + gitrepo.Stat (stat empty on error); links = linksJSON groups from boardIndex(store).Relations; reuse the gate.Env web_move.go builds
-- [ ] update the spec API row for GET tickets/{id} (the panel key) in docs/superpowers/specs/2026-12-19-web-board-design.md
+- [x] failing Go test in internal/cli web hub tests: GET /api/repos/{repo}/tickets/{id} answers every jaira show --json key plus panel{notes, rest, waiting, owed, sources, lane_fields, missing, commits{shas, source, stat}, links{<kind>:[...]}} for a ticket with an owed field, commits (one foreign), blocked_by into the logbook and the archive, and a Progress section
+- [x] implement webSource.Detail panel: ticket.Notes for notes; rest = body minus the title, checklists and Progress; waiting = answer|sign-off from the lane's RequiresQuestion/RequiresHumanExit; owed/sources from gate.OwedBy/DeclaredBy; commits = gate.Env DeriveCommits union MergeCommits + CommitsSource + gitrepo.Stat (stat empty on error); links = linksJSON groups from boardIndex(store).Relations; reuse the gate.Env web_move.go builds
+- [x] update the spec API row for GET tickets/{id} (the panel key) in docs/superpowers/specs/2026-12-19-web-board-design.md
 - [ ] UI pure helpers with node tests: shared/lib/gaps.ts (line -> blocker|edge|limit|elsewhere, unmarked = edge); route.ts wide=1 param (parse/format, opening wide does not push history); shared/lib/neighbour.ts (next/prev id in the ticket's lane from board tickets, ends clamp); panel key guard reusing closesPanel's text-field check
 - [ ] entities/ticket: FullTicket type + fetchFull(repo, id) on /api/repos/{repo}/tickets/{id}; request token so a stale answer is dropped; refetch on the store's change event for that repo
 - [ ] widgets/ticket-panel/TicketPanel.svelte: header (handle, lane + waiting flag, place for ref/logbook/archive), meta rows, goal/context/done-when, blocked-by (links, PR refs and unknown handles as text), follows, waiting on (only in a parking lane), question, Outcome, Review with gap classes (label + colour), Lane fields with 'owed by <lane>', Commits stat in <pre> (sha list fallback), 'Before this can start' list, Plan/DoD/After-done checklists with state marker and proof, rest + notes via renderMarkdown (newest 5, older folded), Links grouped by kind; every section hidden when empty

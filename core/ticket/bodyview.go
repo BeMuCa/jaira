@@ -47,3 +47,17 @@ func StripChecklistSections(body string) string {
 	}
 	return strings.TrimSpace(strings.Join(out, "\n"))
 }
+
+// StripNotes removes the Progress section, which a screen that renders the
+// notes on their own (Notes) would otherwise show twice.
+func StripNotes(body string) string {
+	idx := strings.Index(body, NoteHeading)
+	if idx < 0 {
+		return body
+	}
+	rest := body[idx+len(NoteHeading):]
+	if next := strings.Index(rest, "\n## "); next >= 0 {
+		return strings.TrimSpace(body[:idx] + rest[next:])
+	}
+	return strings.TrimSpace(body[:idx])
+}
