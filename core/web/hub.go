@@ -151,13 +151,6 @@ func (h *Hub) rescanEvery() time.Duration {
 	return 2 * time.Second
 }
 
-// Run reconciles once, so the first request already sees the repositories,
-// and then goes on as Loop does.
-func (h *Hub) Run(stop <-chan struct{}) {
-	h.Reconcile()
-	h.Loop(stop)
-}
-
 // Loop reconciles every rescan interval until stop is closed. It closes the
 // hub when it returns.
 func (h *Hub) Loop(stop <-chan struct{}) {

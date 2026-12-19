@@ -15,7 +15,6 @@ import (
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
-	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -52,15 +51,7 @@ func newWebSource(root string) (*webSource, error) {
 	}
 	who := coreidentity.Current(s.Root)
 	s.Actor = who
-	y := refsync.New(s, settings.Load().RemoteFor(s.Root), who)
-	y.IsMine = func(assignee string) bool {
-		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
-	}
-	y.Name = func(name string) string { return coreidentity.People(s.Root).Canonical(name) }
-	// Every write through this store is queued for the ticket's own ref, and
-	// the same syncer supplies the tickets that have no file here.
-	s.Recorder = y
-	s.Source = y
+	y := newRefSyncer(s, func(name string) string { return coreidentity.People(s.Root).Canonical(name) })
 	s.EnableCache()
 	return &webSource{root: s.Root, s: s, y: y}, nil
 }

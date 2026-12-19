@@ -24,26 +24,32 @@ import (
 // silently stops carrying tickets to the team.
 var refs *refsync.Syncer
 
+// newRefSyncer is the one place a store's ref syncer is wired: the settings'
+// remote for this repository, "mine" through core/identity (aliases included,
+// so this package holds no second opinion about who someone is), and the name
+// func a refusal prints people by. The store records its writes through it and
+// reads the tickets that have no file here from it, so list, next and show are
+// never half a board. The CLI and the web server both build theirs here; what
+// differs is only the name func, because the CLI's lives on process state.
+func newRefSyncer(s *ticket.Store, name func(string) string) *refsync.Syncer {
+	// The machine-wide setting in settings.json is only a default, and this
+	// resolves it against the repository actually in front of us. Everything
+	// downstream reads the answer off Repo.Remote rather than resolving it again,
+	// so a command costs the git calls once.
+	y := refsync.New(s, settings.Load().RemoteFor(s.Root), s.Actor)
+	y.IsMine = func(assignee string) bool {
+		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
+	}
+	y.Name = name
+	s.Recorder = y
+	s.Source = y
+	return y
+}
+
 // attachRefs makes every write through this store also queue the ticket for its
 // ref.
 func attachRefs(s *ticket.Store) {
-	set := settings.Load()
-	// The machine-wide setting in settings.json is only a default, and this is
-	// the one place per process that resolves it against the repository actually
-	// in front of us. Everything downstream reads the answer
-	// off refs.Repo.Remote rather than resolving it again, so a command costs the
-	// git calls once.
-	refs = refsync.New(s, set.RemoteFor(s.Root), s.Actor)
-	// "Me" includes the aliases a person recorded, so core/identity answers it
-	// rather than this package holding a second opinion about who someone is.
-	refs.IsMine = func(assignee string) bool {
-		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
-	}
-	refs.Name = shownName
-	s.Recorder = refs
-	// And the same syncer supplies what the board can see without having a
-	// file for it, so list, next and show are never half a board.
-	s.Source = refs
+	refs = newRefSyncer(s, shownName)
 	openedStore = s
 }
 
