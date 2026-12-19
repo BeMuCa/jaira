@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"sync"
@@ -54,6 +55,10 @@ type MilestoneInfo struct {
 type Scanned struct {
 	Open        int
 	Fingerprint string
+	// Reopen asks the hub to open the repository afresh: something its handle
+	// was built from changed in a way the handle cannot follow, as a remote
+	// added after it opened.
+	Reopen bool
 }
 
 // BoardSource is one repository's board data.
@@ -77,6 +82,9 @@ type Handle struct {
 	// Writer takes the ticket writes of /api/repos/{repo}/tickets...; nil
 	// answers them 404.
 	Writer Writer
+	// Root is the board root the repository resolved to when it is not the
+	// root asked for - Open walks up from a subdirectory. "" means as asked.
+	Root string
 }
 
 // RepoInfo is a repository as /api/repos lists it. A repository that could
@@ -125,6 +133,14 @@ type Hub struct {
 	order []string              // listed keys, in Roots order
 	start string                // key of the Start repo, "" none
 
+	// rec serialises Reconcile: the loop and an added root both run it, and a
+	// second pass in the middle of the first would drop what it had just added.
+	rec sync.Mutex
+	// addMu guards added: roots Roots does not know, put here by POST
+	// /api/repos and kept until the hub stops or their directory is gone.
+	addMu sync.Mutex
+	added []string
+
 	broker  broker
 	done    chan struct{}
 	closing sync.Once
@@ -138,9 +154,11 @@ type repoEntry struct {
 	handle *Handle
 	api    http.Handler
 	err    string
-	open   int
-	fp     string
-	seen   bool // fp holds a first scan
+	// reopenErr is why the last reopen failed, to log it once.
+	reopenErr string
+	open      int
+	fp        string
+	seen      bool // fp holds a first scan
 
 	stopFetch chan struct{}
 	stopWatch chan struct{}
@@ -207,6 +225,12 @@ func (h *Hub) Close() {
 func (e *repoEntry) stop() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.detach()
+}
+
+// detach stops the fetch loop and the watcher of the current handle. Called
+// with e.mu held.
+func (e *repoEntry) detach() {
 	if e.stopFetch != nil {
 		close(e.stopFetch)
 		e.stopFetch = nil
@@ -221,11 +245,31 @@ func (e *repoEntry) stop() {
 	}
 }
 
+// attach makes opened the entry's handle and starts its fetch loop and
+// watcher. Called with e.mu held.
+func (e *repoEntry) attach(h *Hub, opened *Handle) {
+	e.handle = opened
+	if opened.Server.Log == nil {
+		opened.Server.Log = h.Log
+	}
+	e.api = opened.Server.apiMux()
+	e.err = ""
+	if h.FetchEvery > 0 && opened.Server.Fetch != nil {
+		e.stopFetch = make(chan struct{})
+		go opened.Server.Loop(h.FetchEvery, e.stopFetch)
+	}
+	if !h.NoWatch {
+		e.watch(h, opened)
+	}
+}
+
 // Reconcile brings the served repositories in line with Roots, retries the
 // ones that could not be opened, and publishes an event for every repository
 // whose fingerprint moved since the last look and for a changed list.
 func (h *Hub) Reconcile() {
 	h.init()
+	h.rec.Lock()
+	defer h.rec.Unlock()
 	select {
 	case <-h.done:
 		return
@@ -239,6 +283,12 @@ func (h *Hub) Reconcile() {
 	seen := map[string]bool{}
 	for _, r := range h.Roots() {
 		c := project.Canonical(r)
+		if !seen[c] {
+			seen[c] = true
+			wants = append(wants, want{root: c})
+		}
+	}
+	for _, c := range h.addedRoots() {
 		if !seen[c] {
 			seen[c] = true
 			wants = append(wants, want{root: c})
@@ -324,20 +374,8 @@ func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 			}
 			return ch
 		default:
-			e.handle = opened
-			if opened.Server.Log == nil {
-				opened.Server.Log = h.Log
-			}
-			e.api = opened.Server.apiMux()
-			e.err = ""
+			e.attach(h, opened)
 			changed = true
-			if h.FetchEvery > 0 && opened.Server.Fetch != nil {
-				e.stopFetch = make(chan struct{})
-				go opened.Server.Loop(h.FetchEvery, e.stopFetch)
-			}
-			if !h.NoWatch {
-				e.watch(h, opened)
-			}
 		}
 		hd = e.handle
 		e.mu.Unlock()
@@ -345,7 +383,6 @@ func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 
 	sc, err := recoverRepo(hd.Board.Scan)
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	if err != nil {
 		msg := err.Error()
 		if e.err != msg {
@@ -353,6 +390,7 @@ func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 			changed = true
 		}
 		e.err = msg
+		e.mu.Unlock()
 		return changed
 	}
 	if e.err != "" {
@@ -364,7 +402,36 @@ func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 		h.broker.publish(Event{Kind: "change", Repo: e.key})
 	}
 	e.fp, e.seen = sc.Fingerprint, true
+	e.mu.Unlock()
+	if sc.Reopen && h.reopen(e, hd) {
+		changed = true
+	}
 	return changed
+}
+
+// reopen replaces e's handle with a fresh one. The new handle is opened first
+// and swapped in under e.mu, so a request never finds the repository without
+// one; only then do the old handle's fetch loop and watcher stop. An Open that
+// fails keeps the old handle, and the next rescan tries again.
+func (h *Hub) reopen(e *repoEntry, old *Handle) bool {
+	opened, err := recoverRepo(func() (*Handle, error) { return h.Open(e.root) })
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if err != nil {
+		if msg := err.Error(); e.reopenErr != msg {
+			e.reopenErr = msg
+			h.logf("repo %s (%s): reopen: %v", e.name, e.root, err)
+		}
+		return false
+	}
+	if e.handle != old { // dropped or replaced meanwhile
+		return false
+	}
+	e.reopenErr = ""
+	e.detach()
+	e.attach(h, opened)
+	h.logf("repo %s (%s): reopened", e.name, e.root)
+	return true
 }
 
 // recoverRepo runs one repository's Open or Scan with a panic turned into its
@@ -416,6 +483,7 @@ func (h *Hub) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/hello", h.handleHello)
 	mux.HandleFunc("GET /api/repos", h.handleRepos)
+	mux.HandleFunc("POST /api/repos", h.handleAddRepo)
 	mux.HandleFunc("GET /api/events", h.handleEvents)
 	mux.HandleFunc("GET /api/repos/{repo}/board", h.handleBoard)
 	mux.HandleFunc("GET /api/repos/{repo}/tickets/{id}", h.handleDetail)
@@ -460,10 +528,137 @@ func (h *Hub) handleRepos(w http.ResponseWriter, _ *http.Request) {
 	for _, key := range keys {
 		e := h.repos[key]
 		e.mu.Lock()
-		out = append(out, RepoInfo{Key: e.key, Name: e.name, Root: e.root, Open: e.open, Error: e.err, Start: key == h.start, Hidden: hiddenStart && key == h.start})
+		info := e.info()
+		info.Start, info.Hidden = key == h.start, hiddenStart && key == h.start
+		out = append(out, info)
 		e.mu.Unlock()
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// addRepoLimit caps the body of POST /api/repos; a root is one path.
+const addRepoLimit = 64 << 10
+
+// AddRoot is the body of POST /api/repos.
+type AddRoot struct {
+	Root string `json:"root"`
+}
+
+// addedRoots are the roots put here by POST /api/repos whose directory still
+// exists; one that is gone is forgotten.
+func (h *Hub) addedRoots() []string {
+	h.addMu.Lock()
+	defer h.addMu.Unlock()
+	kept := h.added[:0]
+	for _, r := range h.added {
+		if fi, err := os.Stat(r); err == nil && fi.IsDir() {
+			kept = append(kept, r)
+		}
+	}
+	h.added = kept
+	return append([]string(nil), kept...)
+}
+
+// forget takes root back out of the added list.
+func (h *Hub) forget(root string) {
+	h.addMu.Lock()
+	defer h.addMu.Unlock()
+	for i, r := range h.added {
+		if r == root {
+			h.added = append(h.added[:i], h.added[i+1:]...)
+			return
+		}
+	}
+}
+
+// handleAddRepo serves one more repository that Roots does not name, as a
+// second 'jaira web' started in a temporary directory or a linked worktree
+// asks: the project list skips the first and maps the second to its main
+// checkout, so the rescan alone never learns either. The root lives as long as
+// this hub does. The guard has already required a loopback Host, no foreign
+// Origin and application/json; the peer address is checked on top, since this
+// is the one write that reaches outside the repositories already served.
+func (h *Hub) handleAddRepo(w http.ResponseWriter, r *http.Request) {
+	if !loopbackHost(r.RemoteAddr) {
+		writeError(w, http.StatusForbidden, errors.New("jaira web adds a repository only for a loopback peer"))
+		return
+	}
+	var body AddRoot
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, addRepoLimit)).Decode(&body); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeError(w, http.StatusRequestEntityTooLarge, fmt.Errorf("the body is over %d bytes", addRepoLimit))
+			return
+		}
+		writeError(w, http.StatusBadRequest, fmt.Errorf("body is not {\"root\": path}: %v", err))
+		return
+	}
+	if !filepath.IsAbs(body.Root) {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("root %q is not an absolute path", body.Root))
+		return
+	}
+	root := project.Canonical(body.Root)
+	if fi, err := os.Stat(root); err != nil || !fi.IsDir() {
+		writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("%s is not a directory", root))
+		return
+	}
+	// A root already listed - by Roots, or added before - needs no entry of
+	// its own.
+	h.mu.RLock()
+	listed := slices.Contains(h.order, RepoKey(root))
+	h.mu.RUnlock()
+	fresh := false
+	if !listed {
+		h.addMu.Lock()
+		if fresh = !slices.Contains(h.added, root); fresh {
+			h.added = append(h.added, root)
+		}
+		h.addMu.Unlock()
+	}
+	h.Reconcile()
+
+	h.mu.RLock()
+	e := h.repos[RepoKey(root)]
+	h.mu.RUnlock()
+	var info RepoInfo
+	resolved := ""
+	if e != nil {
+		e.mu.Lock()
+		info = e.info()
+		if e.handle != nil && e.handle.Root != "" {
+			resolved = project.Canonical(e.handle.Root)
+		}
+		if e.handle == nil && info.Error == "" {
+			info.Error = "not opened"
+		}
+		e.mu.Unlock()
+	}
+	if resolved == root {
+		resolved = ""
+	}
+	if e == nil || info.Error != "" || resolved != "" {
+		if fresh {
+			h.forget(root)
+			h.Reconcile()
+		}
+		msg := info.Error
+		if resolved != "" {
+			// Keyed on the posted path the one board would be served twice.
+			writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("%s is inside the board at %s: add that root", root, resolved))
+			return
+		}
+		if msg == "" {
+			msg = "not served"
+		}
+		writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("%s is not a jaira board: %s", root, msg))
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
+}
+
+// info is the repository as the list shows it; e.mu must be held.
+func (e *repoEntry) info() RepoInfo {
+	return RepoInfo{Key: e.key, Name: e.name, Root: e.root, Open: e.open, Error: e.err}
 }
 
 // repo finds the repository of a request and its handle; it answers the

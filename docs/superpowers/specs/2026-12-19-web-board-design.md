@@ -24,7 +24,7 @@ The person decided these on 2026-12-19. They are not open.
 | D2 | Svelte 5 + Vite + TypeScript stay (`core/web/ui`). `dist` is committed and CI checks it does not differ from a fresh build. |
 | D3 | Dark and light theme. The default follows the OS; a toggle in settings overrides it. |
 | D4 | Spec, tickets and the page are English. |
-| D5 | One server for all repos `core/project.Load` returns, on the fixed default port 4747 (4242 is Kanzo's). `--port` overrides, `--port 0` picks a free one. A second `jaira web` on a live jaira server only opens the browser. |
+| D5 | One server for all repos `core/project.Load` returns, on the fixed default port 4747 (4242 is Kanzo's). `--port` overrides, `--port 0` picks a free one. A second `jaira web` on a live jaira server POSTs its own root to `/api/repos` (the project list skips a temp-dir board and maps a worktree to its main checkout, so the rescan alone never learns it) and opens the browser; a hub from before the endpoint answers 404/405, and the second one says to restart it. Added roots live in memory until the hub stops or their directory is gone. A remote added or removed while the hub runs is noticed by the 2 s rescan through one stat of the clone's git config, and the repo's handle (store, syncer, fetch loop, watcher) is reopened. |
 | D6 | An empty lane draws as a thin strip (like TUI `z`) and still accepts drops. The board scrolls horizontally. |
 | D7 | No manual ordering inside a lane. Cards sort by `updated_at`, newest first, ties by id, as the TUI does. No new frontmatter field. |
 | D8 | TUI parity plus inline extras: notes, DoD / plan / after-done ticks with proof, tags, milestones, epic, markdown body, claim and release, restore, file away. |
@@ -83,6 +83,7 @@ paths are under one origin, `http://127.0.0.1:4747`.
 | Method, path | Status | Answer |
 |---|---|---|
 | `GET /api/hello` | built | `{"app":"jaira-web","version","pid"}`. How a second `jaira web` tells a jaira server from anything else on the port. |
+| `POST /api/repos` | built | `{"root": abs path}` serves one more repository until the hub stops. Behind the usual write guard plus a loopback peer check; body at most 64 KiB (413). Relative path or malformed body 400, a root that is not a jaira board 422 (not kept, not listed). Answers the `RepoInfo`; a listed root adds nothing. |
 | `GET /api/repos` | built | `[{key, name, root, open, start?, hidden?, error?}]` in project-list order. `open` is the open-ticket count; `start` is true on the repo the legacy `/api/` epic endpoints serve. A repo that cannot be opened is listed with `error`; the others serve. A start repo the project list does not hold (a linked worktree) is appended last with `start` and `hidden`, so the UI knows what `/api/` serves; the UI never lists or selects it. |
 | `GET /api/events` | built | Server-sent events, below. |
 

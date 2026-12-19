@@ -37,6 +37,13 @@ type webSource struct {
 	// pushing is held by a push, which runs outside mu, and by actAsNow while
 	// it renames who acts: the syncer reads Actor while it flushes.
 	pushing sync.Mutex
+	// cfgPath is the git config every working tree of the clone shares, where
+	// 'git remote add' and 'git config jaira.remote' write; cfgSig is its size
+	// and mtime as last looked at. reopen is sticky: once the remote changed
+	// the handle built for the old one is stale for good, and a later Scan
+	// (the watcher also calls it) must not swallow the news.
+	cfgPath, cfgSig string
+	reopen          bool
 }
 
 // newWebSource opens the board at root for the page. The syncer is built as
@@ -50,9 +57,41 @@ func newWebSource(root string) (*webSource, error) {
 		return nil, err
 	}
 	s.Actor = coreidentity.Current(s.Root)
-	y := newRefSyncer(s, func(name string) string { return coreidentity.People(s.Root).Canonical(name) })
+	// The config is looked at before the syncer reads the remote from it, so a
+	// remote added in between still shows as a change.
+	gitDir := ticket.CommonGitDir(s.Root)
+	if gitDir == "" {
+		gitDir = filepath.Join(s.Root, ".git") // not a repository yet: 'git init' creates it
+	}
+	cfg := filepath.Join(gitDir, "config")
+	w := &webSource{root: s.Root, s: s, cfgPath: cfg}
+	w.cfgSig = fileSig(cfg)
+	w.y = newRefSyncer(s, func(name string) string { return coreidentity.People(s.Root).Canonical(name) })
 	s.EnableCache()
-	return &webSource{root: s.Root, s: s, y: y}, nil
+	return w, nil
+}
+
+// fileSig is a file's size and mtime, "" when it cannot be read.
+func fileSig(path string) string {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d|%d", fi.Size(), fi.ModTime().UnixNano())
+}
+
+// remoteMoved says the git config the remote lives in changed since the
+// handle was built, so the handle is reopened. It is one stat per call and no
+// git process; the reopen itself resolves the remote afresh. Called with w.mu
+// held.
+//
+// Known limit: a change only to the machine-wide remote in settings.json, with
+// remotes already in place, moves no git config and is seen on restart.
+func (w *webSource) remoteMoved() bool {
+	if sig := fileSig(w.cfgPath); sig != w.cfgSig {
+		w.cfgSig, w.reopen = sig, true
+	}
+	return w.reopen
 }
 
 // actAsNow settles who a write from the page is made as, again for each one:

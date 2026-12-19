@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -38,9 +39,11 @@ func newWebCmd() *cobra.Command {
 		Long: `Starts one server on 127.0.0.1:4747 for every repository the project list
 knows (the ones the terminal board switches between) and opens it in the
 browser at the repository you are in. --port picks another port; 0 picks a free
-one. When a jaira web already answers on the port, this command adds the
-repository to it and only opens the browser at it; when something else holds
-the port it stops and says so.
+one. When a jaira web already answers on the port, this command asks it to
+serve the repository you are in - a board in a temporary directory or a linked
+worktree included, which the project list does not carry - and opens the
+browser at it; when something else holds the port it stops and says so. A
+running jaira web from before this existed cannot take it: restart that one.
 
 Besides the page the server answers a JSON API: /api/repos lists the
 repositories, /api/repos/{repo}/board the lanes and tickets of one,
@@ -102,8 +105,10 @@ Stop it with Ctrl-C.`,
 			var startRoot, stateDir string
 			if s, err := ticket.Discover(g.dir); err == nil {
 				startRoot, stateDir = s.Root, s.StateDir()
-				// The board picks this repository up on its next rescan, which is
-				// how a second 'jaira web' adds its repository to a running one.
+				// Remembered for the project list, which every jaira web reads. It
+				// skips a temporary directory and maps a linked worktree to its
+				// main checkout, so a running one is also asked for this exact
+				// root (reuseOrFail).
 				_, _ = project.Remember(startRoot)
 			}
 			q := ""
@@ -113,7 +118,7 @@ Stop it with Ctrl-C.`,
 
 			l, err := web.Listen(port)
 			if err != nil {
-				return reuseOrFail(cmd, port, noOpen, q, err)
+				return reuseOrFail(cmd, port, noOpen, startRoot, q, err)
 			}
 			// A log that cannot be opened costs the record, not the page: the
 			// command warns and serves on, writing what it would have logged
@@ -214,10 +219,11 @@ func webLogPath(stateDir string) string {
 }
 
 // reuseOrFail answers a port that cannot be had. A jaira web server on it is
-// the one to use - this repository is already on its list, so the command only
-// opens the browser at it. Anything else holding the port is not ours to talk
-// to: the command says so and never sends the browser there.
-func reuseOrFail(cmd *cobra.Command, port int, noOpen bool, query string, listenErr error) error {
+// the one to use: the command asks it to serve startRoot - the list alone
+// never learns a temporary directory or a linked worktree - and opens the
+// browser at it. Anything else holding the port is not ours to talk to: the
+// command says so and never sends the browser there.
+func reuseOrFail(cmd *cobra.Command, port int, noOpen bool, startRoot, query string, listenErr error) error {
 	if port == 0 || !addrInUse(listenErr) {
 		return fail(ExitError, "listen", "cannot listen on 127.0.0.1:%d: %v", port, listenErr)
 	}
@@ -226,12 +232,52 @@ func reuseOrFail(cmd *cobra.Command, port int, noOpen bool, query string, listen
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
 	fmt.Fprintf(cmd.OutOrStdout(), "jaira web: already running at %s\n", url)
+	if startRoot != "" {
+		switch err := addRoot(port, startRoot); {
+		case errors.Is(err, errHubTooOld):
+			fmt.Fprintf(cmd.OutOrStdout(), "jaira web: the running one predates adding a repository; restart it to serve %s\n", startRoot)
+		case err != nil:
+			fmt.Fprintf(cmd.ErrOrStderr(), "jaira web: the running one did not take %s: %v\n", startRoot, err)
+		}
+	}
 	if !noOpen {
 		if err := openBrowser(url + query); err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "jaira web: could not open a browser (%v); open the address above\n", err)
 		}
 	}
 	return nil
+}
+
+// errHubTooOld is a running jaira web that has no POST /api/repos.
+var errHubTooOld = errors.New("the running jaira web does not take repositories")
+
+// addRoot asks the jaira web on port to serve root. The request names what the
+// hub's guard requires: loopback host, application/json.
+func addRoot(port int, root string) error {
+	body, err := json.Marshal(web.AddRoot{Root: root})
+	if err != nil {
+		return err
+	}
+	c := &http.Client{Timeout: 30 * time.Second} // opening a board is not instant
+	resp, err := c.Post(fmt.Sprintf("http://127.0.0.1:%d/api/repos", port), "application/json", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return nil
+	case http.StatusNotFound, http.StatusMethodNotAllowed:
+		return errHubTooOld
+	}
+	var e struct {
+		Error string `json:"error"`
+	}
+	msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if json.Unmarshal(msg, &e) == nil && e.Error != "" {
+		return errors.New(e.Error)
+	}
+	return fmt.Errorf("answered %s", resp.Status)
 }
 
 // addrInUse says a listen failed because the port is held. The errno differs

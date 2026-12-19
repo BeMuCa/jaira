@@ -32,7 +32,7 @@ func openWebRepo(root string) (*web.Handle, error) {
 		srv.Fetch = func() error { return fetchInChild(src.root) }
 		srv.Push = src.push
 	}
-	return &web.Handle{Server: srv, Board: src, Writer: src}, nil
+	return &web.Handle{Server: srv, Board: src, Writer: src, Root: src.root}, nil
 }
 
 // WatchDirs are the directories a change in which the page shows live: the
@@ -230,5 +230,5 @@ func (w *webSource) Scan() (web.Scanned, error) {
 			fmt.Fprintf(h, "%s|%d|%d\n", f, fi.Size(), fi.ModTime().UnixNano())
 		}
 	}
-	return web.Scanned{Open: len(all), Fingerprint: hex.EncodeToString(h.Sum(nil))[:16]}, nil
+	return web.Scanned{Open: len(all), Fingerprint: hex.EncodeToString(h.Sum(nil))[:16], Reopen: w.remoteMoved()}, nil
 }
