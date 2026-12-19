@@ -255,6 +255,29 @@ func (m Manager) Restart() error {
 	return m.sh("schtasks", "/Run", "/TN", TaskName)
 }
 
+// Stop stops the installed service without removing it; stopping one that is
+// not running is not an error. The caller has checked Installed.
+func (m Manager) Stop() error {
+	switch m.GOOS {
+	case "linux":
+		return m.sh("systemctl", "--user", "stop", UnitName)
+	case "darwin":
+		return m.sh("launchctl", "bootout", m.domain()+"/"+Label)
+	}
+	return m.sh("schtasks", "/End", "/TN", TaskName)
+}
+
+// Start starts the installed service that Stop stopped.
+func (m Manager) Start() error {
+	switch m.GOOS {
+	case "linux":
+		return m.sh("systemctl", "--user", "start", UnitName)
+	case "darwin":
+		return m.sh("launchctl", "bootstrap", m.domain(), m.File())
+	}
+	return m.sh("schtasks", "/Run", "/TN", TaskName)
+}
+
 // Uninstall stops the service and removes it; it reports false, and does
 // nothing, when none is installed. Stopping a service that is not running is
 // not an error.

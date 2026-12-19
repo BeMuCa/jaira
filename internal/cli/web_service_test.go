@@ -29,7 +29,11 @@ type fakeSvc struct {
 	// idle: nothing answers until the service was started, as on a machine
 	// that has no board running.
 	idle bool
-	m    service.Manager
+	// foreign: the port a jaira web of someone else, not the service, answers on.
+	foreign int
+	// stopped: the service was stopped and not started since.
+	stopped bool
+	m       service.Manager
 }
 
 func newFakeSvc(t *testing.T, goos string) *fakeSvc {
@@ -37,23 +41,25 @@ func newFakeSvc(t *testing.T, goos string) *fakeSvc {
 	f := &fakeSvc{before: web.Hello{PID: 10, Version: "1.0.0"}, after: web.Hello{PID: 11, Version: "1.3.0"}}
 	f.m = service.Manager{GOOS: goos, Home: t.TempDir(), UID: 501, User: `PC\ann`, Run: f.run}
 	prevM, prevH := serviceManager, serviceHello
-	prevS, prevR, prevP := serviceStartWait, serviceRestartWait, servicePoll
+	prevS, prevR, prevP, prevG := serviceStartWait, serviceRestartWait, servicePoll, serviceStopWait
 	serviceManager = func() (service.Manager, error) { return f.m, nil }
-	serviceHello = func(int) (web.Hello, bool) {
+	serviceHello = func(port int) (web.Hello, bool) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		switch {
-		case f.down, f.idle && f.restarts == 0:
+		case port == f.foreign:
+			return web.Hello{PID: 99, Version: "1.0.0"}, true
+		case f.down, f.stopped, f.idle && f.restarts == 0:
 			return web.Hello{}, false
 		case f.restarts > 0 && !f.stuck:
 			return f.after, true
 		}
 		return f.before, true
 	}
-	serviceStartWait, serviceRestartWait, servicePoll = 100*time.Millisecond, 100*time.Millisecond, 5*time.Millisecond
+	serviceStartWait, serviceRestartWait, servicePoll, serviceStopWait = 100*time.Millisecond, 100*time.Millisecond, 5*time.Millisecond, 20*time.Millisecond
 	t.Cleanup(func() {
 		serviceManager, serviceHello = prevM, prevH
-		serviceStartWait, serviceRestartWait, servicePoll = prevS, prevR, prevP
+		serviceStartWait, serviceRestartWait, servicePoll, serviceStopWait = prevS, prevR, prevP, prevG
 	})
 	return f
 }
@@ -68,6 +74,12 @@ func (f *fakeSvc) run(name string, args ...string) ([]byte, error) {
 	f.cmds = append(f.cmds, line)
 	if strings.Contains(line, "restart") || strings.Contains(line, "kickstart") || strings.HasPrefix(line, "schtasks /Run") {
 		f.restarts++
+	}
+	switch {
+	case strings.HasPrefix(line, "systemctl --user stop"), strings.HasPrefix(line, "launchctl bootout"), strings.HasPrefix(line, "schtasks /End"):
+		f.stopped = true
+	case strings.Contains(line, "start"), strings.HasPrefix(line, "launchctl bootstrap"), strings.HasPrefix(line, "schtasks /Run"), strings.Contains(line, "kickstart"):
+		f.stopped = false
 	}
 	if f.failOn != "" && strings.HasPrefix(line, f.failOn) {
 		return []byte("boom"), errors.New("exit 1")
@@ -162,12 +174,66 @@ func TestWebInstallServiceRefusesAServedPort(t *testing.T) {
 	if out, err := runCLI(t, t.TempDir(), "web", "--install-service"); err != nil || !strings.Contains(out, "answering at") {
 		t.Fatalf("reinstall: %v\n%s", err, out)
 	}
-	// ... and an old pid that stays is not the board answering
-	f.stuck = true
-	f.restarts = 0
-	out, _ = runCLI(t, t.TempDir(), "web", "--install-service")
-	if strings.Contains(out, "answering at") {
-		t.Errorf("a process that never restarted counts as answering:\n%s", out)
+}
+
+// A service that is installed answers on its own port - and a terminal 'jaira
+// web' answers just the same, so the installed service is stopped before the
+// port is probed: who still answers is not the service.
+func TestWebInstallServiceAsksWhoHoldsThePort(t *testing.T) {
+	const oldUnit = "ExecStart=/x/jaira web --no-open --port 4747\n"
+	install := func(t *testing.T, f *fakeSvc, port string) (string, error) {
+		t.Helper()
+		unit := f.m.File()
+		if err := os.MkdirAll(filepath.Dir(unit), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(unit, []byte(oldUnit), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return runCLI(t, t.TempDir(), "web", "--install-service", "--port", port)
+	}
+	cases := []struct {
+		name    string
+		foreign int
+		stopped bool
+		port    string
+		refused bool
+	}{
+		{"service on the same port", 0, false, "4747", false},
+		{"service moves to another port", 0, false, "4800", false},
+		{"terminal board on the new port", 4800, false, "4800", true},
+		{"service stopped, terminal board on its port", 4747, true, "4747", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFakeSvc(t, "linux")
+			f.stopped = tc.stopped
+			f.foreign = tc.foreign
+			out, err := install(t, f, tc.port)
+			unit, _ := os.ReadFile(f.m.File())
+			if !tc.refused {
+				if err != nil || !strings.Contains(out, "answering at") || !strings.Contains(string(unit), "--port "+tc.port) {
+					t.Fatalf("%v\n%s\n%s", err, out, unit)
+				}
+				if !strings.Contains(f.ran(), "systemctl --user stop jaira-web.service") {
+					t.Errorf("the service was not stopped before the probe:\n%s", f.ran())
+				}
+				return
+			}
+			if err == nil || exitCode(err) != ExitError || !strings.Contains(err.Error(), "not the installed service") {
+				t.Fatalf("exit %d, %v\n%s", exitCode(err), err, out)
+			}
+			if strings.Contains(f.ran(), "enable") || strings.Contains(f.ran(), "restart") {
+				t.Errorf("a refused install changed the service:\n%s", f.ran())
+			}
+			if now, _ := os.ReadFile(f.m.File()); string(now) != oldUnit {
+				t.Errorf("unit rewritten:\n%s", now)
+			}
+			// the service that was answering is started again
+			if tc.foreign == 4800 && !strings.Contains(f.ran(), "systemctl --user start jaira-web.service") {
+				t.Errorf("the old service was not started again:\n%s", f.ran())
+			}
+		})
 	}
 }
 

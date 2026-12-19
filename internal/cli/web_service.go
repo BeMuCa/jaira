@@ -44,6 +44,7 @@ var serviceManager = func() (service.Manager, error) {
 var (
 	serviceStartWait   = 5 * time.Second
 	serviceRestartWait = 20 * time.Second
+	serviceStopWait    = 3 * time.Second
 	servicePoll        = 200 * time.Millisecond
 )
 
@@ -101,13 +102,30 @@ func installService(cmd *cobra.Command, port int) error {
 	if err := spec.Validate(m.GOOS); err != nil {
 		return fail(ExitUsage, "usage", "%v", err)
 	}
-	// Something already answers on the port. The service's own process is the
-	// only one that may: a 'jaira web' run in a terminal would make the
+	// Whatever answers on the port must be the service's own process, and only
+	// the service manager can tell: a 'jaira web' run in a terminal would make the
 	// service's copy find the port taken and exit 0, which no service manager
-	// restarts, while this command reported the board as answering.
-	before, serving := serviceHello(port)
-	if serving && !m.Installed() {
-		return fail(ExitError, "service", "port %d is already served by a jaira web (pid %d); stop it, then run --install-service again", port, before.PID)
+	// restarts, while this command reported the board as answering. So an
+	// installed service is stopped first and the port probed once it is quiet;
+	// who still answers is a stranger, and the old service is started again.
+	if !m.Installed() {
+		if h, serving := serviceHello(port); serving {
+			return fail(ExitError, "service", "port %d is already served by a jaira web (pid %d); stop it, then run --install-service again", port, h.PID)
+		}
+	} else {
+		oldPort := m.Port()
+		if oldPort == 0 {
+			oldPort = webDefaultPort
+		}
+		_, wasUp := serviceHello(oldPort)
+		_ = m.Stop()
+		waitGone(oldPort, serviceStopWait)
+		if h, serving := serviceHello(port); serving {
+			if wasUp {
+				_ = m.Start()
+			}
+			return fail(ExitError, "service", "port %d is already served by a jaira web (pid %d) that is not the installed service; stop it, then run --install-service again", port, h.PID)
+		}
 	}
 	if err := m.Install(spec); err != nil {
 		return fail(ExitError, "service", "%v", err)
@@ -119,7 +137,7 @@ func installService(cmd *cobra.Command, port int) error {
 	}
 	fmt.Fprintf(w, "jaira web: service installed (%s) and started; it runs %s web --no-open --port %d at every login\n", where, exe, port)
 	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
-	if waitHello(port, serviceStartWait, before.PID, "") {
+	if waitHello(port, serviceStartWait, 0, "") {
 		fmt.Fprintf(w, "jaira web: answering at %s\n", url)
 	} else {
 		fmt.Fprintf(cmd.ErrOrStderr(), "jaira web: the service did not answer at %s within %s; its log is %s\n", url, serviceStartWait, webLogPath(""))
@@ -159,6 +177,18 @@ func waitHello(port int, wait time.Duration, notPID int, version string) bool {
 		}
 		if time.Now().After(deadline) {
 			return false
+		}
+		time.Sleep(servicePoll)
+	}
+}
+
+// waitGone polls until nothing answers on port, or wait is over: a stop that
+// returns before the process has closed its socket must not look like a stranger.
+func waitGone(port int, wait time.Duration) {
+	deadline := time.Now().Add(wait)
+	for time.Now().Before(deadline) {
+		if _, ok := serviceHello(port); !ok {
+			return
 		}
 		time.Sleep(servicePoll)
 	}
