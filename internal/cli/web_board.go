@@ -49,13 +49,18 @@ func (w *webSource) mdDirs() []string {
 }
 
 // boardInputs are the files besides the tickets that Board reads: the tag
-// registry and the files of mdDirs. Scan stats them, so a change the watcher
-// missed still moves the fingerprint.
+// registry and every regular file of mdDirs - the lane dirs also hold order,
+// corrections and description, which LoadBoard reads. Scan stats them, so a
+// change the watcher missed still moves the fingerprint.
 func (w *webSource) boardInputs() []string {
 	files := []string{tag.Path(w.root)}
 	for _, d := range w.mdDirs() {
-		m, _ := filepath.Glob(filepath.Join(d, "*.md"))
-		files = append(files, m...)
+		es, _ := os.ReadDir(d)
+		for _, e := range es {
+			if e.Type().IsRegular() {
+				files = append(files, filepath.Join(d, e.Name()))
+			}
+		}
 	}
 	return files
 }

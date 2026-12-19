@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/tag"
@@ -402,6 +403,17 @@ func TestWebScanSeesEveryInputTheBoardReads(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(p, append(b, "\nmore\n"...), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"lane order", func() {
+			set, err := lane.Load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids := set.IDs()
+			ids[0], ids[1] = ids[1], ids[0]
+			if err := lane.SaveOrder(dir, ids); err != nil {
 				t.Fatal(err)
 			}
 		}},

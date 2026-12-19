@@ -297,9 +297,15 @@ func (h *Hub) Reconcile() {
 // listing changed: it came up, went down, or its error text changed.
 func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 	e.mu.Lock()
-	if e.handle == nil {
+	opened := e.handle != nil
+	e.mu.Unlock()
+	if !opened {
+		// Open runs outside e.mu: a slow repo must not stall the requests for it.
 		hd, err := recoverRepo(func() (*Handle, error) { return h.Open(e.root) })
-		if err != nil {
+		e.mu.Lock()
+		switch {
+		case e.handle != nil: // another open won; hd never started anything
+		case err != nil:
 			msg := err.Error()
 			ch := e.err != msg
 			e.err = msg
@@ -308,22 +314,25 @@ func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 				h.logf("repo %s (%s): %v", e.name, e.root, err)
 			}
 			return ch
+		default:
+			e.handle = hd
+			if hd.Server.Log == nil {
+				hd.Server.Log = h.Log
+			}
+			e.api = hd.Server.apiMux()
+			e.err = ""
+			changed = true
+			if h.FetchEvery > 0 && hd.Server.Fetch != nil {
+				e.stopFetch = make(chan struct{})
+				go hd.Server.Loop(h.FetchEvery, e.stopFetch)
+			}
+			if !h.NoWatch {
+				e.watch(h, hd)
+			}
 		}
-		e.handle = hd
-		if hd.Server.Log == nil {
-			hd.Server.Log = h.Log
-		}
-		e.api = hd.Server.apiMux()
-		e.err = ""
-		changed = true
-		if h.FetchEvery > 0 && hd.Server.Fetch != nil {
-			e.stopFetch = make(chan struct{})
-			go hd.Server.Loop(h.FetchEvery, e.stopFetch)
-		}
-		if !h.NoWatch {
-			e.watch(h, hd)
-		}
+		e.mu.Unlock()
 	}
+	e.mu.Lock()
 	hd := e.handle
 	e.mu.Unlock()
 
