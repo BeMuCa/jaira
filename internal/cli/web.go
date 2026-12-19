@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -16,7 +17,10 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/release"
+	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -31,7 +35,22 @@ func newWebCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "web",
 		Short: "Open the review portal in the browser: epics, their progress, and the tickets in none",
-		Long: `Starts a page on 127.0.0.1 and opens it in the browser. On the right are the
+		Long: `Starts one server on 127.0.0.1:4747 for every repository the project list
+knows (the ones the terminal board switches between) and opens it in the
+browser at the repository you are in. --port picks another port; 0 picks a free
+one. When a jaira web already answers on the port, this command adds the
+repository to it and only opens the browser at it; when something else holds
+the port it stops and says so.
+
+Besides the page the server answers a JSON API: /api/repos lists the
+repositories, /api/repos/{repo}/board the lanes and tickets of one,
+/api/repos/{repo}/tickets/{id} one ticket as 'jaira show --json' prints it, and
+/api/events is a live event stream that fires within a second of a change made
+by the CLI in another terminal. The epic portal's own endpoints answer under
+/api/ for the repository you started it in, and under /api/repos/{repo}/ for
+any.
+
+The epic page: on the right are the
 epics, each with its description and how many of its tickets are done; on the
 left are the open tickets that belong to no epic. Drag a ticket onto an epic to
 put it there, onto another epic to move it, or back to the left to take it out
@@ -77,18 +96,29 @@ host, so neither another machine nor another web site can reach it.
 Stop it with Ctrl-C.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			s, err := openStore()
-			if err != nil {
-				return err
+			// Started outside a board the command still serves every repository
+			// the project list knows; only the epic portal's own endpoints, which
+			// answer for the repository it was started in, have nothing to answer.
+			var startRoot, stateDir string
+			if s, err := ticket.Discover(g.dir); err == nil {
+				startRoot, stateDir = s.Root, s.StateDir()
+				// The board picks this repository up on its next rescan, which is
+				// how a second 'jaira web' adds its repository to a running one.
+				_, _ = project.Remember(startRoot)
 			}
+			q := ""
+			if startRoot != "" {
+				q = "?repo=" + web.RepoKey(project.Canonical(startRoot))
+			}
+
 			l, err := web.Listen(port)
 			if err != nil {
-				return fail(ExitError, "listen", "cannot listen on 127.0.0.1:%d: %v", port, err)
+				return reuseOrFail(cmd, port, noOpen, q, err)
 			}
 			// A log that cannot be opened costs the record, not the page: the
 			// command warns and serves on, writing what it would have logged
 			// to stderr as it did before there was a log.
-			logPath := filepath.Join(s.StateDir(), "web.log")
+			logPath := webLogPath(stateDir)
 			logger := web.NewLogger(cmd.ErrOrStderr())
 			if logFile, err := web.OpenLog(logPath); err != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira web: cannot open the log %s (%v); running without one\n", logPath, err)
@@ -97,28 +127,42 @@ Stop it with Ctrl-C.`,
 				defer logFile.Close()
 				logger = web.NewLogger(logFile)
 			}
-			src := newWebSource(s)
-			srv := &web.Server{Source: src, Log: logger}
-			if refs.Usable() == nil {
-				root := s.Root
-				srv.Fetch = func() error { return fetchInChild(root) }
-				srv.Push = src.push
+			hub := &web.Hub{
+				Roots: func() []string {
+					var roots []string
+					for _, p := range project.Load() {
+						roots = append(roots, p.Root)
+					}
+					// A start repository the list does not hold - a board nobody
+					// remembered, as in a temporary directory - is listed too,
+					// unless it is a linked worktree of one the list names.
+					if startRoot != "" && project.Board(startRoot) == project.Canonical(startRoot) {
+						roots = append(roots, startRoot)
+					}
+					return roots
+				},
+				Start:      startRoot,
+				Open:       openWebRepo,
+				Version:    release.Current,
+				FetchEvery: webFetchEvery,
+				Log:        logger,
 			}
+			hub.Reconcile()
 			url := "http://" + l.Addr().String() + "/"
 			fmt.Fprintf(cmd.OutOrStdout(), "jaira web: %s  (Ctrl-C to stop)\n", url)
 			if logPath != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: log %s\n", logPath)
 			}
-			logger.Printf("started on %s (pid %d, %s)", url, os.Getpid(), s.Root)
+			logger.Printf("started on %s (pid %d, %s)", url, os.Getpid(), startRoot)
 			if !noOpen {
-				if err := web.OpenBrowser(url); err != nil {
+				if err := openBrowser(url + q); err != nil {
 					fmt.Fprintf(cmd.ErrOrStderr(), "jaira web: could not open a browser (%v); open the address above\n", err)
 				}
 			}
 
 			stop := make(chan struct{})
-			go srv.Loop(webFetchEvery, stop)
-			hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second, ErrorLog: logger}
+			go hub.Loop(stop)
+			hs := &http.Server{Handler: hub.Handler(), ReadHeaderTimeout: 10 * time.Second, ErrorLog: logger}
 			served := make(chan error, 1)
 			go func() { served <- hs.Serve(l) }()
 
@@ -141,9 +185,75 @@ Stop it with Ctrl-C.`,
 			return nil
 		},
 	}
-	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 to listen on (default: a free one)")
+	cmd.Flags().IntVar(&port, "port", webDefaultPort, "port on 127.0.0.1 to listen on (0: a free one)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the address but do not open a browser")
 	return cmd
+}
+
+// openBrowser is a variable so a test can see where the browser would go.
+var openBrowser = web.OpenBrowser
+
+// webDefaultPort is where 'jaira web' listens unless told otherwise: one fixed
+// address, so a bookmark, an installed page and a second 'jaira web' all find
+// the running one. 4242 is Kanzo's.
+const webDefaultPort = 4747
+
+// webLogPath is where the log of 'jaira web' goes: beside the other state of
+// the repository it was started in, else in the jaira home.
+func webLogPath(stateDir string) string {
+	if stateDir != "" {
+		return filepath.Join(stateDir, "web.log")
+	}
+	home := os.Getenv("JAIRA_HOME")
+	if home == "" {
+		if h, err := os.UserHomeDir(); err == nil {
+			home = filepath.Join(h, ".jaira")
+		}
+	}
+	return filepath.Join(home, "web.log")
+}
+
+// reuseOrFail answers a port that cannot be had. A jaira web server on it is
+// the one to use - this repository is already on its list, so the command only
+// opens the browser at it. Anything else holding the port is not ours to talk
+// to: the command says so and never sends the browser there.
+func reuseOrFail(cmd *cobra.Command, port int, noOpen bool, query string, listenErr error) error {
+	if port == 0 || !addrInUse(listenErr) {
+		return fail(ExitError, "listen", "cannot listen on 127.0.0.1:%d: %v", port, listenErr)
+	}
+	if !jairaWebAnswers(port) {
+		return fail(ExitError, "listen", "port %d is taken by something that is not jaira web; use --port to pick another", port)
+	}
+	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
+	fmt.Fprintf(cmd.OutOrStdout(), "jaira web: already running at %s\n", url)
+	if !noOpen {
+		if err := openBrowser(url + query); err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "jaira web: could not open a browser (%v); open the address above\n", err)
+		}
+	}
+	return nil
+}
+
+// addrInUse says a listen failed because the port is held. The errno differs
+// per platform (Windows has its own), so the text is the second opinion.
+func addrInUse(err error) bool {
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return true
+	}
+	m := strings.ToLower(err.Error())
+	return strings.Contains(m, "address already in use") || strings.Contains(m, "only one usage of each socket address")
+}
+
+// jairaWebAnswers asks what holds the port whether it is a jaira web server.
+func jairaWebAnswers(port int) bool {
+	c := &http.Client{Timeout: 2 * time.Second}
+	resp, err := c.Get(fmt.Sprintf("http://127.0.0.1:%d/api/hello", port))
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	return err == nil && resp.StatusCode == http.StatusOK && web.IsHello(body)
 }
 
 // webPush sends what a drop queued and says whether it reached the remote.
@@ -153,8 +263,8 @@ Stop it with Ctrl-C.`,
 // and an entry git refused is a report, not an error. A command prints those
 // reports as warnings (flushRefs); the page has nowhere to print, so every way
 // of not arriving becomes the error it shows as "push failed".
-func webPush() error {
-	reports, err := refs.Flush()
+func webPush(y *refsync.Syncer) error {
+	reports, err := y.Flush()
 	if err != nil {
 		return err
 	}
@@ -170,7 +280,7 @@ func webPush() error {
 			return fmt.Errorf("%s is %s", name, r.Outcome)
 		}
 	}
-	if queued, err := refs.Box.List(); err == nil && len(queued) > 0 {
+	if queued, err := y.Box.List(); err == nil && len(queued) > 0 {
 		return fmt.Errorf("the remote was not reached; %d change(s) wait to be sent", len(queued))
 	}
 	return nil

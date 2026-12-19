@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"strings"
@@ -290,8 +291,9 @@ func errText(err error) string {
 	return err.Error()
 }
 
-// Handler returns the routes: the JSON API under /api/ and the page for
-// everything else.
+// Handler returns the routes of one repository: the JSON API under /api/ and
+// the page for everything else. 'jaira web' serves a Hub instead, which
+// mounts the same API once per repository.
 //
 // Every request must name a loopback host. Binding to 127.0.0.1 keeps other
 // machines out, but not a web page in the same browser: through DNS
@@ -299,6 +301,14 @@ func errText(err error) string {
 // name. Checking Host refuses that, and checking Origin on writes refuses a
 // cross-site form post.
 func (s *Server) Handler() http.Handler {
+	mux := s.apiMux()
+	mux.Handle("GET /", pageHandler())
+	return s.logged(guard(mux))
+}
+
+// apiMux is the epic portal's API of this repository, without the page and
+// without the loopback check: the caller adds both.
+func (s *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/epics", s.handleEpics)
 	mux.HandleFunc("GET /api/unassigned", s.handleUnassigned)
@@ -311,12 +321,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/epics/{name}/close", s.handleClose)
 	mux.HandleFunc("POST /api/epics/{name}/reopen", s.handleReopen)
 	mux.HandleFunc("GET /api/sync", s.handleSync)
+	return mux
+}
+
+func pageHandler() http.Handler {
 	dist, err := fs.Sub(distFS, "ui/dist")
 	if err != nil {
 		panic(err)
 	}
-	mux.Handle("GET /", http.FileServerFS(dist))
-	return s.logged(guard(mux))
+	return http.FileServerFS(dist)
 }
 
 func guard(next http.Handler) http.Handler {
@@ -328,6 +341,13 @@ func guard(next http.Handler) http.Handler {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			if o := r.Header.Get("Origin"); o != "" && !loopbackHost(strings.TrimPrefix(strings.TrimPrefix(o, "http://"), "https://")) {
 				http.Error(w, "cross-origin write refused", http.StatusForbidden)
+				return
+			}
+			// A form on another site can post text/plain or a form body to
+			// loopback without a preflight; a page cannot send application/json
+			// across sites unasked. So a write names its type.
+			if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+				http.Error(w, "writes accept only application/json", http.StatusUnsupportedMediaType)
 				return
 			}
 		}

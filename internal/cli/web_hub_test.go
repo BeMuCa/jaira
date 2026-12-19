@@ -1,0 +1,359 @@
+package cli
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/project"
+	"github.com/BeMuCa/jaira/core/web"
+)
+
+// soloBoard is one repository with a board and a bare remote of its own,
+// its git user called name.
+func soloBoard(t *testing.T, base, name string) string {
+	t.Helper()
+	bare := filepath.Join(base, name+".git")
+	gitRun(t, base, "init", "--bare", "--quiet", bare)
+	dir := filepath.Join(base, name)
+	gitRun(t, base, "clone", "--quiet", bare, dir)
+	gitRun(t, dir, "config", "user.name", name)
+	gitRun(t, dir, "config", "user.email", name+"@example.test")
+	if out, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatalf("init %s: %v\n%s", name, err, out)
+	}
+	return dir
+}
+
+func webHubFor(roots ...string) *web.Hub {
+	return &web.Hub{
+		Roots:  func() []string { return roots },
+		Start:  roots[0],
+		Open:   openWebRepo,
+		Rescan: 0,
+	}
+}
+
+func hubGet(t *testing.T, h http.Handler, path string, v any) {
+	t.Helper()
+	webGet(t, h, path, v)
+}
+
+// Two repositories answer in one process, each with its own tickets, its own
+// people and its own git identity, while the per-command state of the CLI is
+// neither read nor written: g.dir points nowhere and refs is nil for the whole
+// run, so a web path that reached for either would act as nobody or panic.
+// Run with -race, the concurrent requests are what proves there is no shared
+// state left.
+func TestWebHubServesTwoReposWithoutTouchingTheCLIsGlobals(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not on PATH")
+	}
+	t.Setenv("JAIRA_USER", "")
+	base := t.TempDir()
+	t.Setenv("JAIRA_HOME", filepath.Join(base, "home"))
+	t.Setenv("JAIRA_LANES_DIR", filepath.Join(base, "no-lanes"))
+	ada, grace := soloBoard(t, base, "ada"), soloBoard(t, base, "grace")
+	adaTicket := createTicket(t, ada, "Ada's ticket")
+	graceTicket := createTicket(t, grace, "Grace's ticket")
+
+	g.dir, refs, peopleCache, openedStore = filepath.Join(base, "nowhere"), nil, nil, nil
+	hub := webHubFor(ada, grace)
+	t.Cleanup(hub.Close)
+	hub.Reconcile()
+	h := hub.Handler()
+
+	var repos []web.RepoInfo
+	hubGet(t, h, "/api/repos", &repos)
+	if len(repos) != 2 || repos[0].Error != "" || repos[1].Error != "" || repos[0].Open != 1 || repos[1].Open != 1 {
+		t.Fatalf("repos = %+v", repos)
+	}
+	if repos[0].Key != web.RepoKey(project.Canonical(ada)) {
+		t.Fatalf("key %q is not the key of %s", repos[0].Key, ada)
+	}
+	keys := map[string]struct{ title, id, who string }{
+		repos[0].Key: {"Ada's ticket", adaTicket, "ada"},
+		repos[1].Key: {"Grace's ticket", graceTicket, "grace"},
+	}
+
+	var wg sync.WaitGroup
+	for key, want := range keys {
+		for i := range 4 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				var b web.Board
+				webGet(t, h, "/api/repos/"+key+"/board", &b)
+				found := 0
+				for _, ts := range b.Tickets {
+					for _, tk := range ts {
+						found++
+						if tk["title"] != want.title {
+							t.Errorf("board of %s carries %v", want.who, tk["title"])
+						}
+					}
+				}
+				if found != 1 {
+					t.Errorf("board of %s holds %d tickets, want 1", want.who, found)
+				}
+				var d map[string]any
+				webGet(t, h, "/api/repos/"+key+"/tickets/"+want.id, &d)
+				if d["title"] != want.title || d["creator"] != want.who {
+					t.Errorf("ticket of %s: title %v creator %v", want.who, d["title"], d["creator"])
+				}
+				var lanes []web.Lane
+				webGet(t, h, "/api/repos/"+key+"/lanes", &lanes)
+				// a write through the mounted API, one epic per goroutine
+				name := fmt.Sprintf("epic-%s-%d", want.who, i)
+				if w := webDo(t, h, "POST", "/api/repos/"+key+"/epics", `{"name":"`+name+`"}`); w.Code != 200 {
+					t.Errorf("create %s: %d %s", name, w.Code, w.Body)
+				}
+			}()
+		}
+	}
+	// a legacy write goes to the repo the server was started in
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if w := webDo(t, h, "POST", "/api/epics", `{"name":"legacy"}`); w.Code != 200 {
+			t.Errorf("legacy create: %d %s", w.Code, w.Body)
+		}
+	}()
+	wg.Wait()
+
+	// the other repo's ticket is not reachable under this repo's key
+	if w := webDo(t, h, "GET", "/api/repos/"+repos[0].Key+"/tickets/"+graceTicket, ""); w.Code != 404 {
+		t.Errorf("grace's ticket under ada's key: %d", w.Code)
+	}
+	for who, dir := range map[string]string{"ada": ada, "grace": grace} {
+		for i := range 4 {
+			ref := "refs/jaira/epics/" + fmt.Sprintf("epic-%s-%d", who, i)
+			if author := strings.TrimSpace(gitOut(t, dir, "log", "-1", "--format=%an", ref)); author != who {
+				t.Errorf("%s's epic %d is authored by %q", who, i, author)
+			}
+		}
+	}
+	if author := strings.TrimSpace(gitOut(t, ada, "log", "-1", "--format=%an", "refs/jaira/epics/legacy")); author != "ada" {
+		t.Errorf("the legacy epic is authored by %q, want ada (the start repo)", author)
+	}
+	if out := gitOut(t, grace, "for-each-ref", "refs/jaira/epics/legacy"); strings.TrimSpace(out) != "" {
+		t.Errorf("the legacy write reached grace's repo: %s", out)
+	}
+	if g.dir != filepath.Join(base, "nowhere") || refs != nil || peopleCache != nil || openedStore != nil {
+		t.Errorf("the web path wrote a CLI global: g.dir=%q refs=%v peopleCache=%v openedStore=%v", g.dir, refs, peopleCache, openedStore)
+	}
+}
+
+func TestWebBoardShapeAndNamedBoards(t *testing.T) {
+	ada, _ := twoBoards(t)
+	a := createTicket(t, ada, "Login form", "--tag", "web")
+	createTicket(t, ada, "Second")
+	hub := webHubFor(ada)
+	t.Cleanup(hub.Close)
+	hub.Reconcile()
+	h := hub.Handler()
+	key := web.RepoKey(project.Canonical(ada))
+
+	var b web.Board
+	webGet(t, h, "/api/repos/"+key+"/board", &b)
+	if b.Board != "default" || len(b.Lanes) == 0 || b.Lanes[0].Kind == "" || b.Boards[0] != "default" {
+		t.Fatalf("board = %+v", b)
+	}
+	n := 0
+	for _, ts := range b.Tickets {
+		n += len(ts)
+	}
+	if n != 2 {
+		t.Fatalf("board holds %d tickets, want 2", n)
+	}
+	for lane, ts := range b.Tickets {
+		for i := 1; i < len(ts); i++ {
+			if ts[i-1]["updated_at"].(string) < ts[i]["updated_at"].(string) {
+				t.Errorf("lane %s is not newest first", lane)
+			}
+		}
+	}
+	// the card is the serializer 'jaira list --json' prints, so the same keys
+	want := jsonOf(t, ada, "show", a)
+	var d map[string]any
+	webGet(t, h, "/api/repos/"+key+"/tickets/"+a, &d)
+	for k := range want {
+		if _, ok := d[k]; !ok {
+			t.Errorf("ticket detail lacks %q that 'jaira show --json' has", k)
+		}
+	}
+	if w := webDo(t, h, "GET", "/api/repos/"+key+"/board?board=nope", ""); w.Code != 404 {
+		t.Errorf("unknown board: %d %s", w.Code, w.Body)
+	}
+	if w := webDo(t, h, "GET", "/api/repos/"+key+"/board?board=Bad%20Name", ""); w.Code != 400 {
+		t.Errorf("invalid board name: %d %s", w.Code, w.Body)
+	}
+}
+
+// A repository that cannot be opened is listed with its error and the others
+// keep serving; one whose board breaks later shows it on the next rescan.
+func TestWebHubListsAnUnopenableRepoAndServesTheOthers(t *testing.T) {
+	ada, _ := twoBoards(t)
+	gone := filepath.Join(t.TempDir(), "deleted")
+	hub := webHubFor(ada, gone)
+	hub.Start = ada
+	t.Cleanup(hub.Close)
+	hub.Reconcile()
+	h := hub.Handler()
+	var repos []web.RepoInfo
+	webGet(t, h, "/api/repos", &repos)
+	if len(repos) != 2 || repos[0].Error != "" || repos[1].Error == "" {
+		t.Fatalf("repos = %+v", repos)
+	}
+	if w := webDo(t, h, "GET", "/api/repos/"+repos[0].Key+"/board", ""); w.Code != 200 {
+		t.Errorf("the healthy repo: %d", w.Code)
+	}
+	if w := webDo(t, h, "GET", "/api/repos/"+repos[1].Key+"/board", ""); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("the broken repo: %d", w.Code)
+	}
+	// its tickets directory goes away under the running server
+	if err := os.RemoveAll(filepath.Join(ada, ".jaira", "tickets")); err != nil {
+		t.Fatal(err)
+	}
+	hub.Reconcile()
+	webGet(t, h, "/api/repos", &repos)
+	if repos[0].Error == "" {
+		t.Errorf("a repo with no tickets directory shows no error: %+v", repos[0])
+	}
+}
+
+// A second 'jaira web' on a live jaira server only opens the browser at it;
+// on anything else it fails, names the port and --port, and opens nothing.
+func TestSecondWebOpensTheRunningBoardOrRefusesAForeignPort(t *testing.T) {
+	var opened []string
+	old := openBrowser
+	openBrowser = func(u string) error { opened = append(opened, u); return nil }
+	defer func() { openBrowser = old }()
+
+	run := func(handler http.Handler) (string, error) {
+		srv := httptest.NewServer(handler)
+		defer srv.Close()
+		port := srv.Listener.Addr().(*net.TCPAddr).Port
+		_, listenErr := web.Listen(port)
+		if listenErr == nil {
+			t.Fatal("the port should be taken")
+		}
+		cmd := newWebCmd()
+		var out strings.Builder
+		cmd.SetOut(&out)
+		cmd.SetErr(&out)
+		err := reuseOrFail(cmd, port, false, "?repo=x-123456", listenErr)
+		return out.String() + fmt.Sprint(err), err
+	}
+
+	hub := &web.Hub{Roots: func() []string { return nil }, Version: "1"}
+	t.Cleanup(hub.Close)
+	out, err := run(hub.Handler())
+	if err != nil || len(opened) != 1 || !strings.HasSuffix(opened[0], "/?repo=x-123456") || !strings.Contains(out, "already running") {
+		t.Fatalf("on a jaira server: err %v, opened %v, out %q", err, opened, out)
+	}
+	for name, h := range map[string]http.Handler{
+		"a plain web server":           http.NotFoundHandler(),
+		"a server that says hello too": http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"app":"other"}`)) }),
+		"a server with json elsewhere": http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]string{"x": "y"})
+		}),
+	} {
+		opened = nil
+		out, err := run(h)
+		if err == nil || len(opened) != 0 || !strings.Contains(out, "not jaira web") || !strings.Contains(out, "--port") {
+			t.Errorf("%s: err %v, opened %v, out %q; want a refusal naming --port and no browser", name, err, opened, out)
+		}
+	}
+
+	// a listener that never answers HTTP is no jaira server either
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	port := l.Addr().(*net.TCPAddr).Port
+	_, listenErr := web.Listen(port)
+	opened = nil
+	if err := reuseOrFail(newWebCmd(), port, false, "", listenErr); err == nil || len(opened) != 0 {
+		t.Errorf("a raw listener: err %v, opened %v", err, opened)
+	}
+	// a listen failure that is not 'in use' is reported as it is
+	if err := reuseOrFail(newWebCmd(), 4747, false, "", fmt.Errorf("permission denied")); err == nil || !strings.Contains(err.Error(), "permission denied") {
+		t.Errorf("other listen error: %v", err)
+	}
+}
+
+// A ticket file changed by the CLI in another terminal reaches an open event
+// stream within a second: the watcher, not the 2 s rescan, which is what the
+// default interval would make it.
+func TestWebEventsCarryACLIWriteWithinASecond(t *testing.T) {
+	ada, _ := twoBoards(t)
+	a := createTicket(t, ada, "Login form")
+	if out, err := runAndSend(t, ada, "pull", a); err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	hub := webHubFor(ada)
+	hub.Rescan = time.Hour
+	t.Cleanup(hub.Close)
+	hub.Reconcile()
+	srv := httptest.NewServer(hub.Handler())
+	defer srv.Close()
+	resp, err := http.Get(srv.URL + "/api/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	lines := make(chan string, 16)
+	go func() {
+		sc := bufio.NewScanner(resp.Body)
+		for sc.Scan() {
+			lines <- sc.Text()
+		}
+		close(lines)
+	}()
+	wait := func(prefix string, d time.Duration) string {
+		t.Helper()
+		deadline := time.After(d)
+		for {
+			select {
+			case l, ok := <-lines:
+				if !ok {
+					t.Fatalf("stream closed waiting for %q", prefix)
+				}
+				if strings.HasPrefix(l, prefix) {
+					return l
+				}
+			case <-deadline:
+				t.Fatalf("no %q within %v", prefix, d)
+			}
+		}
+	}
+	wait(": connected", 2*time.Second)
+	if out, err := runCLI(t, ada, "note", a, "written from another terminal"); err != nil {
+		t.Fatalf("note: %v\n%s", err, out)
+	}
+	got := wait("data: ", time.Second)
+	if !strings.Contains(got, web.RepoKey(project.Canonical(ada))) || !strings.Contains(got, ".md") {
+		t.Errorf("event %s does not name the repo and the ticket file", got)
+	}
+}

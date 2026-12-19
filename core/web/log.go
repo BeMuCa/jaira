@@ -61,21 +61,28 @@ func recovered(f func() error) (err error) {
 // net/http would survive the panic on its own, but it writes the stack to
 // stderr and closes the connection without a status, so the page sees a
 // network error and the cause is nowhere.
-func (s *Server) logged(next http.Handler) http.Handler {
+func (s *Server) logged(next http.Handler) http.Handler { return logRequests(s.Log, next) }
+
+func logRequests(l *log.Logger, next http.Handler) http.Handler {
+	logf := func(format string, args ...any) {
+		if l != nil {
+			l.Printf(format, args...)
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &recorder{ResponseWriter: w}
 		defer func() {
 			p := recover()
 			if p == nil {
 				if rec.status >= 400 {
-					s.logf("%s %s: %d %s", r.Method, r.URL.Path, rec.status, bytes.TrimSpace(rec.body.Bytes()))
+					logf("%s %s: %d %s", r.Method, r.URL.Path, rec.status, bytes.TrimSpace(rec.body.Bytes()))
 				}
 				return
 			}
 			if p == http.ErrAbortHandler {
 				panic(p)
 			}
-			s.logf("%s %s: panic: %v\n%s", r.Method, r.URL.Path, p, debug.Stack())
+			logf("%s %s: panic: %v\n%s", r.Method, r.URL.Path, p, debug.Stack())
 			if rec.status == 0 {
 				writeError(w, http.StatusInternalServerError, fmt.Errorf("jaira web: internal error: %v", p))
 			}
@@ -91,6 +98,15 @@ type recorder struct {
 	status int
 	body   bytes.Buffer
 }
+
+// Flush and Unwrap keep an event stream flowing through the recorder.
+func (r *recorder) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func (r *recorder) WriteHeader(status int) {
 	if r.status == 0 {

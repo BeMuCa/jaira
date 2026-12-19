@@ -35,7 +35,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-19T14:11:25Z
-updated-at: 2026-12-19T14:28:10Z
+updated-at: 2026-12-19T14:39:23Z
 updated-by: Kinan
 claimed-by: DZQ75T-1898829
 claimed-at: 2026-12-19T14:19:33Z
@@ -70,17 +70,17 @@ claimed-at: 2026-12-19T14:19:33Z
 
 - [ ] write docs/superpowers/specs/2026-12-19-web-board-design.md first (DoD 1): D1-D13, the API list, layout, card spec from internal/tui/view.go:renderCard and renderCardBlock, drag rules, key map, out of scope, Kanzo licence rule; re-create the look from ~/projects/kanzo/docs/img only
 - [x] core/watch: extract the fsnotify + 200 ms debounce loop of internal/tui/model.go:startWatching into Watch(dirs) (<-chan []string, close func(), error); switch the TUI to it (startWatching, Close, switchBoard), TUI tests stay green
-- [ ] break the per-process globals for a web repo: ticketJSON/showJSON take the name function (shownName stays the CLI's), webPush takes a *refsync.Syncer instead of the global refs, epicRefs gets the syncer passed in; CLI callers keep their behaviour
-- [ ] per-repo webSource: own ticket.Store (ticket.Discover(root), EnableCache), own syncer built like internal/tui/refs.go:newSyncer, Actor = coreidentity.Current(root), people via coreidentity.People(root); its own mutex - no write to g.dir, refs, peopleCache or openedStore
+- [x] break the per-process globals for a web repo: ticketJSON/showJSON take the name function (shownName stays the CLI's), webPush takes a *refsync.Syncer instead of the global refs, epicRefs gets the syncer passed in; CLI callers keep their behaviour
+- [x] per-repo webSource: own ticket.Store (ticket.Discover(root), EnableCache), own syncer built like internal/tui/refs.go:newSyncer, Actor = coreidentity.Current(root), people via coreidentity.People(root); its own mutex - no write to g.dir, refs, peopleCache or openedStore
 - [ ] repo key: slug of basename ([a-z0-9-], lowercased) + '-' + first 6 hex of sha256(project.Canonical path); table test: same basename in two dirs differs, same path stable, path with spaces, Windows-style path
-- [ ] core/web multi-repo registry: repos from project.Load() plus the start repo (project.Remember on start), reconciled on the 2 s tick (new repo added, vanished repo dropped and its watcher closed); a repo that fails to open is listed with its error, the others serve
-- [ ] GET /api/hello (identifies a jaira server) and GET /api/repos (key, name, root, open-ticket count, error)
-- [ ] GET /api/repos/{repo}/board?board=: lanes with kind (reuse webSource.Lanes kind logic), tickets per lane via ticketJSON sorted updated_at desc then id asc (as internal/tui/model.go rebuild), tag colours (tag.Load), milestone colours (milestone.LoadAll), sessions (session.Load), warnings (lanes.Warnings + PartialError problems); unknown board -> 404
-- [ ] GET /api/repos/{repo}/tickets/{id}: showJSON of the ticket; unknown id -> 404
-- [ ] mount the legacy portal handlers twice: /api/... on the start repo (unchanged, 404 'no board here' when started outside a board) and /api/repos/{repo}/... on any repo; same handler code, repo picked by a request-scoped Source
-- [ ] GET /api/events SSE: one watcher per repo on TicketsDir + SessionsDir, plus a 2 s rescan that compares a fingerprint (id+status+updated_at+ref marks) to catch ref moves and missed inotify; event data {repo, paths}; per-client buffered channel, drop-and-coalesce for a slow client; keepalive comment every 15 s; client gone (r.Context) ends the goroutine
+- [x] core/web multi-repo registry: repos from project.Load() plus the start repo (project.Remember on start), reconciled on the 2 s tick (new repo added, vanished repo dropped and its watcher closed); a repo that fails to open is listed with its error, the others serve
+- [x] GET /api/hello (identifies a jaira server) and GET /api/repos (key, name, root, open-ticket count, error)
+- [x] GET /api/repos/{repo}/board?board=: lanes with kind (reuse webSource.Lanes kind logic), tickets per lane via ticketJSON sorted updated_at desc then id asc (as internal/tui/model.go rebuild), tag colours (tag.Load), milestone colours (milestone.LoadAll), sessions (session.Load), warnings (lanes.Warnings + PartialError problems); unknown board -> 404
+- [x] GET /api/repos/{repo}/tickets/{id}: showJSON of the ticket; unknown id -> 404
+- [x] mount the legacy portal handlers twice: /api/... on the start repo (unchanged, 404 'no board here' when started outside a board) and /api/repos/{repo}/... on any repo; same handler code, repo picked by a request-scoped Source
+- [x] GET /api/events SSE: one watcher per repo on TicketsDir + SessionsDir, plus a 2 s rescan that compares a fingerprint (id+status+updated_at+ref marks) to catch ref moves and missed inotify; event data {repo, paths}; per-client buffered channel, drop-and-coalesce for a slow client; keepalive comment every 15 s; client gone (r.Context) ends the goroutine
 - [ ] fetch every minute and push after write per repo (Loop per repo, fetchInChild(root)); repo with no usable remote has neither
-- [ ] jaira web flags: --port default 4747 (0 keeps 'any free port'), --no-open kept; on EADDRINUSE probe GET /api/hello: a jaira server -> open browser at /?repo=<key> and exit 0; anything else -> exit with 'port 4747 taken by something that is not jaira web; use --port'
+- [x] jaira web flags: --port default 4747 (0 keeps 'any free port'), --no-open kept; on EADDRINUSE probe GET /api/hello: a jaira server -> open browser at /?repo=<key> and exit 0; anything else -> exit with 'port 4747 taken by something that is not jaira web; use --port'
 - [ ] tests: race test with two repos hit concurrently (board + ticket + legacy write), SSE test (CLI writes a ticket file -> event < 1 s), rescan test with watcher disabled, Host/Origin + application/json write tests extended to /api/repos/{repo}/..., second-instance test against a fake server
 - [ ] core/release/notes/HQD6AT.md: one '- ! ' line (default port is now 4747; one server serves every known repo; a second jaira web opens the browser); go test ./... -race; go vet
 

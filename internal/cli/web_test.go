@@ -15,10 +15,20 @@ import (
 	"github.com/BeMuCa/jaira/core/web"
 )
 
+func webSrc(t *testing.T, dir string) *webSource {
+	t.Helper()
+	src, err := newWebSource(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return src
+}
+
 func webGet(t *testing.T, h http.Handler, path string, v any) {
 	t.Helper()
 	r := httptest.NewRequest("GET", path, nil)
 	r.Host = "127.0.0.1:1"
+	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != 200 {
@@ -40,12 +50,8 @@ func TestWebShowsEpicsAndADropTravels(t *testing.T) {
 	jsonOf(t, ada, "epic", "create", "magic-login", "--title", "Anmeldung per Link", "--description", "ohne Passwort")
 	jsonOf(t, ada, "epic", "add", "magic-login", a)
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := &web.Server{Source: newWebSource(s), Push: func() error { _, err := refs.Flush(); return err }}
+	src := webSrc(t, ada)
+	srv := &web.Server{Source: src, Push: src.push}
 	h := srv.Handler()
 
 	var epics []web.Epic
@@ -61,6 +67,7 @@ func TestWebShowsEpicsAndADropTravels(t *testing.T) {
 
 	r := httptest.NewRequest("POST", "/api/epics/magic-login/tickets", strings.NewReader(`{"id":"`+c+`"}`))
 	r.Host = "127.0.0.1:1"
+	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != 200 || strings.Contains(w.Body.String(), "push_error") {
@@ -80,6 +87,7 @@ func TestWebShowsEpicsAndADropTravels(t *testing.T) {
 
 	r = httptest.NewRequest("POST", "/api/epics/no-such/tickets", strings.NewReader(`{"id":"`+c+`"}`))
 	r.Host = "127.0.0.1:1"
+	r.Header.Set("Content-Type", "application/json")
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusNotFound {
@@ -97,14 +105,11 @@ func TestWebPushReportsAQueuedDrop(t *testing.T) {
 	// Port 1 on loopback refuses at once: unreachable, without DNS or a timeout.
 	gitRun(t, ada, "remote", "set-url", "origin", "http://127.0.0.1:1/board.git")
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := (&web.Server{Source: newWebSource(s), Push: webPush}).Handler()
+	src := webSrc(t, ada)
+	h := (&web.Server{Source: src, Push: src.push}).Handler()
 	r := httptest.NewRequest("POST", "/api/epics/auth/tickets", strings.NewReader(`{"id":"`+c+`"}`))
 	r.Host = "127.0.0.1:1"
+	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	var st web.Sync
@@ -120,6 +125,7 @@ func webDo(t *testing.T, h http.Handler, method, path, body string) *httptest.Re
 	t.Helper()
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	r.Host = "127.0.0.1:1"
+	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	return w
@@ -141,12 +147,8 @@ func TestWebCreatesMovesRemovesAndOpens(t *testing.T) {
 		t.Fatalf("note: %v\n%s", err, out)
 	}
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := (&web.Server{Source: newWebSource(s), Push: webPush}).Handler()
+	src := webSrc(t, ada)
+	h := (&web.Server{Source: src, Push: src.push}).Handler()
 
 	if w := webDo(t, h, "POST", "/api/epics", `{"name":"Pay Later","title":"Später zahlen","description":"Rechnung"}`); w.Code != 200 {
 		t.Fatalf("create: %d %s", w.Code, w.Body)
@@ -251,15 +253,11 @@ func TestWebListsFiledTicketsAndOpensThem(t *testing.T) {
 	logged := createTicket(t, dir, "Long done")
 	rejected := createTicket(t, dir, "Never")
 
-	g.dir = dir
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	fileAway(t, s, logged, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
-	fileAway(t, s, rejected, ticket.ArchiveSubdir,
+	src := webSrc(t, dir)
+	fileAway(t, src.s, logged, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
+	fileAway(t, src.s, rejected, ticket.ArchiveSubdir,
 		"rejected-kind: wontfix\nrejected-why: nobody needs it\nrejected-by: Ada Lovelace\nrejected-at: 2026-10-02T09:00:00Z\n")
-	h := (&web.Server{Source: newWebSource(s)}).Handler()
+	h := (&web.Server{Source: src}).Handler()
 
 	var loose []web.Ticket
 	webGet(t, h, "/api/unassigned", &loose)
@@ -312,14 +310,10 @@ func TestWebRemovesAFiledTicketFromAnEpic(t *testing.T) {
 		}
 	}
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	fileAway(t, s, logged, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
-	fileAway(t, s, rejected, ticket.ArchiveSubdir, "rejected-kind: wontfix\nrejected-why: nobody needs it\n")
-	h := (&web.Server{Source: newWebSource(s), Push: webPush}).Handler()
+	src := webSrc(t, ada)
+	fileAway(t, src.s, logged, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
+	fileAway(t, src.s, rejected, ticket.ArchiveSubdir, "rejected-kind: wontfix\nrejected-why: nobody needs it\n")
+	h := (&web.Server{Source: src, Push: src.push}).Handler()
 
 	for _, id := range []string{logged, rejected} {
 		if w := webDo(t, h, "DELETE", "/api/epics/old-work/tickets/"+id, ""); w.Code != 200 {
@@ -339,13 +333,9 @@ func TestWebListsLanesInBoardOrderWithKind(t *testing.T) {
 	if out, err := runCLI(t, dir, "init"); err != nil {
 		t.Fatalf("init: %v\n%s", err, out)
 	}
-	g.dir = dir
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
+	src := webSrc(t, dir)
 	var lanes []web.Lane
-	webGet(t, (&web.Server{Source: newWebSource(s)}).Handler(), "/api/lanes", &lanes)
+	webGet(t, (&web.Server{Source: src}).Handler(), "/api/lanes", &lanes)
 	kind := map[string]string{}
 	var order []string
 	for _, l := range lanes {
@@ -371,12 +361,8 @@ func TestWebRewritesAnEpicAndRefusesAStaleEditor(t *testing.T) {
 	a := createTicket(t, ada, "Login form")
 	jsonOf(t, ada, "epic", "create", "magic-login", a, "--title", "Login")
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := (&web.Server{Source: newWebSource(s), Push: webPush}).Handler()
+	src := webSrc(t, ada)
+	h := (&web.Server{Source: src, Push: src.push}).Handler()
 	var epics []web.Epic
 	webGet(t, h, "/api/epics", &epics)
 	read, _ := json.Marshal(web.EpicFields{Title: epics[0].Title, Description: epics[0].Description, Body: epics[0].Body})
@@ -451,16 +437,12 @@ func TestWebShowsTheNewerOfFileAndRef(t *testing.T) {
 	}
 	flushRefs()
 
-	g.dir = clone
-	s, err := openStore()
+	src := webSrc(t, clone)
+	tk, err := src.s.Load(h)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tk, err := s.Load(h)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h2 := (&web.Server{Source: newWebSource(s)}).Handler()
+	h2 := (&web.Server{Source: src}).Handler()
 	lanes := func() (string, string, web.Ticket) {
 		var loose []web.Ticket
 		webGet(t, h2, "/api/unassigned", &loose)
@@ -508,13 +490,9 @@ func TestWebCountsSignoffApartFromDone(t *testing.T) {
 		t.Fatalf("move: %v\n%s", err, out)
 	}
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
+	src := webSrc(t, ada)
 	var epics []web.Epic
-	webGet(t, (&web.Server{Source: newWebSource(s)}).Handler(), "/api/epics", &epics)
+	webGet(t, (&web.Server{Source: src}).Handler(), "/api/epics", &epics)
 	if len(epics) != 1 || epics[0].Signoff != 1 || epics[0].Done != 0 || epics[0].Total != 2 {
 		t.Fatalf("epics = %+v; want 1 in signoff, 0 done, of 2", epics)
 	}
@@ -530,12 +508,8 @@ func TestWebClosesReopensAndForcesIntoAClosedEpic(t *testing.T) {
 	b := createTicket(t, ada, "Straggler")
 	jsonOf(t, ada, "epic", "create", "magic-login", a)
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := (&web.Server{Source: newWebSource(s), Push: webPush}).Handler()
+	src := webSrc(t, ada)
+	h := (&web.Server{Source: src, Push: src.push}).Handler()
 	if w := webDo(t, h, "POST", "/api/epics/magic-login/close", ""); w.Code != http.StatusConflict {
 		t.Fatalf("close with an open ticket: %d %s; want 409", w.Code, w.Body)
 	}
@@ -582,12 +556,8 @@ func TestWebEditsAnEpicsExternalKeys(t *testing.T) {
 	a := createTicket(t, ada, "Login form")
 	jsonOf(t, ada, "epic", "create", "login", a, "--external", "OLD-1")
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := (&web.Server{Source: newWebSource(s), Push: webPush}).Handler()
+	src := webSrc(t, ada)
+	h := (&web.Server{Source: src, Push: src.push}).Handler()
 	edit := `{"add_external":["JIRA-1 https://jira.example/browse/JIRA-1"],"drop_external":["old-1"]}`
 	if w := webDo(t, h, "PATCH", "/api/epics/login", edit); w.Code != 200 {
 		t.Fatalf("edit: %d %s", w.Code, w.Body)
@@ -624,27 +594,20 @@ func TestWebEditsAnEpicsExternalKeys(t *testing.T) {
 func TestWebWritesUnderTheNameThePeopleListGivesNow(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	ada, _ := twoBoards(t)
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
+	src := webSrc(t, ada)
+	h := (&web.Server{Source: src, Push: src.push}).Handler()
+	if src.s.Actor != "ada" {
+		t.Fatalf("before the alias the page acts as %q, want ada", src.s.Actor)
 	}
-	h := (&web.Server{Source: newWebSource(s), Push: webPush}).Handler()
-	if s.Actor != "ada" {
-		t.Fatalf("before the alias the page acts as %q, want ada", s.Actor)
-	}
-	syncer := refs // runCLI below opens a store of its own and replaces refs
 
 	if out, err := runCLI(t, ada, "people", "alias", "Ada Lovelace", "ada"); err != nil {
 		t.Fatalf("alias: %v\n%s", err, out)
 	}
-	refs = syncer
-	g.dir = ada
 	if w := webDo(t, h, "POST", "/api/epics", `{"name":"later"}`); w.Code != 200 {
 		t.Fatalf("create: %d %s", w.Code, w.Body)
 	}
-	if s.Actor != "Ada Lovelace" || refs.Actor != "Ada Lovelace" {
-		t.Errorf("after the alias the page writes as store %q, syncer %q; want Ada Lovelace for both", s.Actor, refs.Actor)
+	if src.s.Actor != "Ada Lovelace" || src.y.Actor != "Ada Lovelace" {
+		t.Errorf("after the alias the page writes as store %q, syncer %q; want Ada Lovelace for both", src.s.Actor, src.y.Actor)
 	}
 	if author := gitOut(t, ada, "log", "-1", "--format=%an", "refs/jaira/epics/later"); strings.TrimSpace(author) != "Ada Lovelace" {
 		t.Errorf("the epic's ref commit is authored by %q, want Ada Lovelace", author)

@@ -78,6 +78,9 @@ func do(t *testing.T, h http.Handler, method, target, body string, hdr ...string
 	t.Helper()
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
 	r.Host = "127.0.0.1:7420"
+	if method != "GET" {
+		r.Header.Set("Content-Type", "application/json")
+	}
 	for i := 0; i+1 < len(hdr); i += 2 {
 		r.Header.Set(hdr[i], hdr[i+1])
 	}
@@ -251,6 +254,22 @@ func TestForeignHostAndOriginRefused(t *testing.T) {
 	w = do(t, h, "POST", "/api/epics/login/tickets", `{"id":"B"}`, "Origin", "http://127.0.0.1:7420")
 	if w.Code != 200 {
 		t.Fatalf("same-origin write: %d %s", w.Code, w.Body)
+	}
+}
+
+// A form post from another site cannot say application/json without a
+// preflight, so a write that names another type is refused before any handler.
+func TestWritesAcceptOnlyJSON(t *testing.T) {
+	src := &fakeSource{}
+	h := (&Server{Source: src}).Handler()
+	for _, ct := range []string{"text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", ""} {
+		w := do(t, h, "POST", "/api/epics/login/tickets", `{"id":"B"}`, "Content-Type", ct)
+		if w.Code != http.StatusUnsupportedMediaType || len(src.assigned) != 0 {
+			t.Errorf("Content-Type %q: %d, assigned %v; want 415 and no write", ct, w.Code, src.assigned)
+		}
+	}
+	if w := do(t, h, "POST", "/api/epics/login/tickets", `{"id":"B"}`, "Content-Type", "application/json; charset=utf-8"); w.Code != 200 {
+		t.Errorf("json with a charset: %d %s", w.Code, w.Body)
 	}
 }
 

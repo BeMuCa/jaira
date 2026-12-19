@@ -891,7 +891,14 @@ there are as notes_total.`,
 // showJSON is what 'show --json' prints for t, loaded from path: the ticket,
 // its body, and where it lives. A plugin's event gets the same object.
 func showJSON(t *ticket.Ticket, lanes *lane.Set, path string) map[string]any {
-	j := ticketJSON(t, lanes)
+	return showJSONAs(t, lanes, path, shownName)
+}
+
+// showJSONAs is showJSON with the people's names taken from name rather than
+// from the command's own board: the web server answers for several
+// repositories in one process, and each has its own people list.
+func showJSONAs(t *ticket.Ticket, lanes *lane.Set, path string, name func(string) string) map[string]any {
+	j := ticketJSONAs(t, lanes, name)
 	j["body"] = t.Body
 	j["path"] = path
 	j["filed_away"] = filedAway(t, path)
@@ -1771,6 +1778,11 @@ func backJSON(t *ticket.Ticket) map[string]any {
 }
 
 func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
+	return ticketJSONAs(t, lanes, shownName)
+}
+
+// ticketJSONAs is ticketJSON with the name function passed in; see showJSONAs.
+func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) map[string]any {
 	_, known := lanes.Get(t.Status)
 	dodComplete, _ := t.DoDComplete()
 	planComplete, _ := t.PlanComplete()
@@ -1789,8 +1801,8 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"ready":              gate.Ready(t),
 		"on-ref-only":        t.ReadOnly,
 		"behind-ref":         t.BehindRef,
-		"creator":            shownName(t.Creator),
-		"assignee":           shownName(t.Assignee),
+		"creator":            name(t.Creator),
+		"assignee":           name(t.Assignee),
 		"executed_by":        t.ExecutedBy,
 		"mode":               t.Mode,
 		"goal":               t.Goal,
@@ -1839,7 +1851,7 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"next_lane":  nextLaneID(t, lanes),
 		"created_at": nonZero(t.CreatedAt),
 		"updated_at": nonZero(t.UpdatedAt),
-		"updated_by": shownName(t.UpdatedBy),
+		"updated_by": name(t.UpdatedBy),
 	}
 }
 

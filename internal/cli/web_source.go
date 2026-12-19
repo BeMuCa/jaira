@@ -14,34 +14,59 @@ import (
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
-// webSource is the page's view of this board, built from the same calls
-// 'jaira epic ls' and 'jaira epic add' make, so the page and the CLI cannot
-// disagree about what an epic holds or how far it is. Requests arrive
-// concurrently and the store was written for one command at a time, so every
-// call is serialised.
+// webSource is the page's view of one repository's board, built from the
+// same calls 'jaira epic ls' and 'jaira epic add' make, so the page and the
+// CLI cannot disagree about what an epic holds or how far it is.
+//
+// One 'jaira web' process serves several repositories, so a webSource owns
+// everything it works with - its store, its ref syncer, its idea of who acts -
+// and reads none of the per-command state the CLI keeps in package variables
+// (g.dir, refs, peopleCache, openedStore). Requests arrive concurrently and
+// the store was written for one command at a time, so every call is
+// serialised on mu.
 type webSource struct {
-	mu sync.Mutex
-	s  *ticket.Store
+	mu   sync.Mutex
+	root string
+	s    *ticket.Store
+	y    *refsync.Syncer
 	// pushing is held by a push, which runs outside mu, and by actAsNow while
 	// it renames who acts: the syncer reads Actor while it flushes.
 	pushing sync.Mutex
 }
 
-func newWebSource(s *ticket.Store) *webSource {
-	// The names the syncer prints are looked up afresh each time, as cards()
-	// does, not through the command's peopleList: the server runs for hours,
-	// and a push flushes outside w.mu, so a shared cache would be read and
-	// reset by two goroutines at once.
-	if refs != nil {
-		root := s.Root
-		refs.Name = func(who string) string { return coreidentity.People(root).Canonical(who) }
+// newWebSource opens the board at root for the page. The syncer is built as
+// the terminal board builds its own (tui.newSyncer): the settings' remote, the
+// person's aliases for "mine", and the names a refusal prints looked up afresh
+// each time, since the server runs for hours and a push flushes outside mu, so
+// a cached list would be read and replaced by two goroutines at once.
+func newWebSource(root string) (*webSource, error) {
+	s, err := ticket.Discover(root)
+	if err != nil {
+		return nil, err
 	}
-	return &webSource{s: s}
+	who := coreidentity.Current(s.Root)
+	s.Actor = who
+	y := refsync.New(s, settings.Load().RemoteFor(s.Root), who)
+	y.IsMine = func(assignee string) bool {
+		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
+	}
+	y.Name = func(name string) string { return coreidentity.People(s.Root).Canonical(name) }
+	// Every write through this store is queued for the ticket's own ref, and
+	// the same syncer supplies the tickets that have no file here.
+	s.Recorder = y
+	s.Source = y
+	s.EnableCache()
+	return &webSource{root: s.Root, s: s, y: y}, nil
 }
+
+// epicRefs is the repository's ref store as the epic package wants it.
+func (w *webSource) epicRefs() epic.Refs { return w.y }
 
 // actAsNow settles who a write from the page is made as, again for each one:
 // the server runs for hours, and a 'jaira people alias' or 'rename' a fetch
@@ -49,17 +74,15 @@ func newWebSource(s *ticket.Store) *webSource {
 // the ref syncer, the author of its ref commits included, follow, so one
 // write never carries two names. Called with w.mu held.
 func (w *webSource) actAsNow() {
-	who := identity()
+	who := coreidentity.Current(w.root)
 	if who == w.s.Actor {
 		return // nobody renamed: no need to wait for a push that may be slow
 	}
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
 	w.s.Actor = who
-	if refs != nil {
-		refs.Actor = who
-		refs.Repo.AuthorName = who
-	}
+	w.y.Actor = who
+	w.y.Repo.AuthorName = who
 }
 
 // push is webPush for the page: it holds pushing so actAsNow cannot change
@@ -67,7 +90,7 @@ func (w *webSource) actAsNow() {
 func (w *webSource) push() error {
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
-	return webPush()
+	return webPush(w.y)
 }
 
 // signoff is the lane whose tickets the epic's progress counts apart: finished,
@@ -83,7 +106,7 @@ func (w *webSource) board() ([]*ticket.Ticket, *link.Index, []*epic.Epic, error)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	epics, err := epic.LoadAll(epicRefs())
+	epics, err := epic.LoadAll(w.epicRefs())
 	if err != nil && !errors.Is(err, epic.ErrNoRefs) {
 		return nil, nil, nil, err
 	}
@@ -294,19 +317,24 @@ func (w *webSource) Lanes() ([]web.Lane, error) {
 	}
 	var out []web.Lane
 	for _, l := range set.Lanes {
-		kind := web.LaneWork
-		switch {
-		case l.Terminal:
-			kind = web.LaneTerminal
-		case l.RequiresBlockedReason:
-			kind = web.LaneParking
-		case l.RequiresHumanExit || l.RequiresQuestion:
-			// a person's lane, as the agent block in CLAUDE.md marks it
-			kind = web.LaneHuman
-		}
-		out = append(out, web.Lane{ID: l.ID, Name: l.Name, Kind: kind})
+		out = append(out, webLane(l))
 	}
 	return out, nil
+}
+
+// webLane is a lane as the page lists it, with the kind it is coloured by.
+func webLane(l *lane.Lane) web.Lane {
+	kind := web.LaneWork
+	switch {
+	case l.Terminal:
+		kind = web.LaneTerminal
+	case l.RequiresBlockedReason:
+		kind = web.LaneParking
+	case l.RequiresHumanExit || l.RequiresQuestion:
+		// a person's lane, as the agent block in CLAUDE.md marks it
+		kind = web.LaneHuman
+	}
+	return web.Lane{ID: l.ID, Name: l.Name, Kind: kind}
 }
 
 // CreateEpic starts an empty epic, the name normalised the way 'jaira epic
@@ -319,7 +347,7 @@ func (w *webSource) CreateEpic(raw, title, description string) error {
 	if err != nil {
 		return fmt.Errorf("%w: %v", web.ErrInvalid, err)
 	}
-	_, err = epic.Create(w.s, epicRefs(), name, title, description, nil)
+	_, err = epic.Create(w.s, w.epicRefs(), name, title, description, nil)
 	if errors.Is(err, epic.ErrExists) {
 		return fmt.Errorf("epic %s: %w", name, web.ErrExists)
 	}
@@ -345,12 +373,12 @@ func (w *webSource) SetEpic(name string, edit web.EpicEdit) error {
 	if b := edit.Base; b != nil {
 		p.Base = &epic.Fields{Title: b.Title, Description: b.Description, Body: b.Body}
 	}
-	_, _, err := epic.Set(w.s, epicRefs(), name, p)
+	_, _, err := epic.Set(w.s, w.epicRefs(), name, p)
 	switch {
 	case errors.Is(err, epic.ErrNotFound):
 		return fmt.Errorf("no epic %s: %w", name, web.ErrNotFound)
 	case errors.Is(err, epic.ErrChanged):
-		return fmt.Errorf("%s was changed since you opened it; open it again to see what it says now: %w", epic.LabelOf(epicRefs(), name), web.ErrConflict)
+		return fmt.Errorf("%s was changed since you opened it; open it again to see what it says now: %w", epic.LabelOf(w.epicRefs(), name), web.ErrConflict)
 	case errors.Is(err, epic.ErrNoTitle):
 		return fmt.Errorf("%v: %w", err, web.ErrInvalid)
 	}
@@ -414,15 +442,15 @@ func (w *webSource) load(id string) (*ticket.Ticket, error) {
 // assign is one write of one epic's ref through epic.Assign, the call 'jaira
 // epic add' and 'jaira epic rm' make.
 func (w *webSource) assign(name, id string, add, force bool) error {
-	_, changed, err := epic.Assign(w.s, epicRefs(), name, []string{id}, add, force)
+	_, changed, err := epic.Assign(w.s, w.epicRefs(), name, []string{id}, add, force)
 	if errors.Is(err, epic.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("no epic %s: %w", name, web.ErrNotFound)
 	}
 	if errors.Is(err, epic.ErrClosed) {
-		return fmt.Errorf("%s is closed; confirm to put the ticket in anyway: %w", epic.LabelOf(epicRefs(), name), web.ErrConflict)
+		return fmt.Errorf("%s is closed; confirm to put the ticket in anyway: %w", epic.LabelOf(w.epicRefs(), name), web.ErrConflict)
 	}
 	if err == nil && !add && len(changed) == 0 {
-		return fmt.Errorf("it is no member of %s, it counts through follows or parent: %w", epic.LabelOf(epicRefs(), name), web.ErrConflict)
+		return fmt.Errorf("it is no member of %s, it counts through follows or parent: %w", epic.LabelOf(w.epicRefs(), name), web.ErrConflict)
 	}
 	return err
 }
@@ -439,9 +467,9 @@ func (w *webSource) SetClosed(name string, closed, force bool) error {
 		if ix, _, err = boardIndex(w.s); err != nil {
 			return err
 		}
-		_, _, err = epic.Close(w.s, epicRefs(), name, ix, force)
+		_, _, err = epic.Close(w.s, w.epicRefs(), name, ix, force)
 	} else {
-		_, _, err = epic.Reopen(w.s, epicRefs(), name)
+		_, _, err = epic.Reopen(w.s, w.epicRefs(), name)
 	}
 	switch {
 	case errors.Is(err, epic.ErrNotFound):
