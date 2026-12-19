@@ -9,6 +9,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
 )
 
 // setLane puts a ticket in a lane without a move, to start a test where a move
@@ -332,5 +333,30 @@ func TestWebMoveFiresTheMoveHook(t *testing.T) {
 	want := "move " + id + " todo ada\nmove " + other + " todo ada\n"
 	if string(raw) != want {
 		t.Errorf("hook log = %q; want %q", raw, want)
+	}
+}
+
+// core/web recovers a handler panic and keeps serving, so a panic inside the
+// locked part of a move must release the repo's write lock.
+func TestWebMovePanicReleasesTheWriteLock(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Panic")
+	src, err := newWebSource(b.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src.beforeMove = func() { panic("boom") }
+	for name, call := range map[string]func(){
+		"Move":     func() { src.Move(id, web.MoveInput{To: "todo"}) },
+		"MoveMany": func() { src.MoveMany([]string{id}, web.MoveInput{To: "todo"}) },
+	} {
+		func() {
+			defer func() { recover() }()
+			call()
+		}()
+		if !src.mu.TryLock() {
+			t.Fatalf("%s left the write lock held after a panic", name)
+		}
+		src.mu.Unlock()
 	}
 }

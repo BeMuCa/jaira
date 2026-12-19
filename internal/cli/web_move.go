@@ -50,6 +50,9 @@ func (w *webSource) moveGateEnv(t *ticket.Ticket) (gate.Env, error) {
 // gone.
 func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticket) (res web.MoveResult, err error) {
 	res.ID = id
+	if w.beforeMove != nil {
+		w.beforeMove()
+	}
 	to := strings.TrimSpace(in.To)
 	if to == "" {
 		return res, invalid("to names the lane to move to")
@@ -171,37 +174,43 @@ func fireMoved(root, actor string, landed []*ticket.Ticket) {
 
 func (w *webSource) Move(id string, in web.MoveInput) (web.MoveNotes, error) {
 	var landed []*ticket.Ticket
-	unlock := w.begin()
-	res, err := w.moveOne(id, in, &landed)
-	actor := w.s.Actor
-	unlock()
+	var res web.MoveResult
+	var err error
+	var actor string
+	func() {
+		defer w.begin()() // a panic in the move must not leave the write lock held
+		res, err = w.moveOne(id, in, &landed)
+		actor = w.s.Actor
+	}()
 	fireMoved(w.root, actor, landed)
 	return res.MoveNotes, err
 }
 
 func (w *webSource) MoveMany(ids []string, in web.MoveInput) []web.MoveResult {
 	var landed []*ticket.Ticket
-	unlock := w.begin()
-	seen := map[string]bool{}
 	results := make([]web.MoveResult, 0, len(ids))
-	for _, id := range ids {
-		// A handle and the full id name one ticket: it moves once.
-		key := id
-		if t, err := w.s.Load(id); err == nil {
-			key = t.ID
+	var actor string
+	func() {
+		defer w.begin()() // a panic in the move must not leave the write lock held
+		seen := map[string]bool{}
+		for _, id := range ids {
+			// A handle and the full id name one ticket: it moves once.
+			key := id
+			if t, err := w.s.Load(id); err == nil {
+				key = t.ID
+			}
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			res, err := w.moveOne(id, in, &landed)
+			if err != nil {
+				res.Fail(err)
+			}
+			results = append(results, res)
 		}
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		res, err := w.moveOne(id, in, &landed)
-		if err != nil {
-			res.Fail(err)
-		}
-		results = append(results, res)
-	}
-	actor := w.s.Actor
-	unlock()
+		actor = w.s.Actor
+	}()
 	fireMoved(w.root, actor, landed)
 	return results
 }

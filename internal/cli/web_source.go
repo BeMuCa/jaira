@@ -37,6 +37,9 @@ type webSource struct {
 	// pushing is held by a push, which runs outside mu, and by actAsNow while
 	// it renames who acts: the syncer reads Actor while it flushes.
 	pushing sync.Mutex
+	// beforeMove runs inside the lock at the start of each move; a test sets it
+	// to panic.
+	beforeMove func()
 }
 
 // newWebSource opens the board at root for the page. The syncer is built as

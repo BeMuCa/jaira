@@ -105,10 +105,10 @@ func (e *MoveRefusal) Error() string {
 
 func (e *MoveRefusal) Is(target error) bool { return target == ErrConflict }
 
-// MoveNotes is what a move that landed has to say beyond "moved", as 'jaira
-// move --json' reports it: the refusals force switched off, a definition of
-// done with nothing ticked, and the lane's trim or logbook filing that failed
-// after the write.
+// MoveNotes is what a move that landed has to say beyond "moved": the refusals
+// force switched off (overrode), the count of definition-of-done items still
+// unticked (dod_unticked), and the lane's trim or logbook filing that failed
+// after the write (trim_error). The CLI prints the first two on stderr.
 type MoveNotes struct {
 	Overrode    []gate.Violation `json:"overrode,omitempty"`
 	DoDUnticked int              `json:"dod_unticked,omitempty"`
