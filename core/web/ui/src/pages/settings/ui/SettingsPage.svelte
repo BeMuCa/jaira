@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import {
-    chatModelNote, choiceLabel, fetchSettings, parseDays, patchSettings, selection, withCurrent,
+    afterWrite, chatModelNote, choiceLabel, fetchSettings, parseDays, patchSettings, selection, withCurrent,
     type Settings, type SettingsPatch,
   } from '@/features/edit-settings';
   import { LaneEditor } from '@/widgets/lane-editor';
@@ -52,7 +52,7 @@
     try {
       const d = await patchSettings(repo, p);
       reading++;
-      s = d;
+      s = afterWrite(s, d, p);
       days = String(d.logbook_days);
       saved = 'Saved';
       onwrite();

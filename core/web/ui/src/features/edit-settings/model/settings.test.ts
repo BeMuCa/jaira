@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chatModelNote, parseDays, selection, withCurrent } from './settings.ts';
+import { afterWrite, chatModelNote, parseDays, selection, withCurrent } from './settings.ts';
 
 test('days: whole numbers 0 to 9999', () => {
   assert.deepEqual(parseDays(' 28 '), { days: 28 });
@@ -25,4 +25,12 @@ test('the chat model note says what applies', () => {
   assert.match(chatModelNote({ chat_model: 'opus', chat_model_effective: 'opus', chat_model_source: 'x' }), /opus.*chat-model/);
   assert.match(chatModelNote({ chat_model: '', chat_model_effective: 'haiku', chat_model_source: 'from settings.json' }), /haiku from settings.json/);
   assert.match(chatModelNote({ chat_model: '', chat_model_effective: '', chat_model_source: '' }), /account default/);
+});
+
+test('afterWrite: another row keeps unsaved default-board ticks, the board row takes the server', () => {
+  const mk = (on: boolean) => ({ dispatch: 'lanes', default_board: { lanes: [{ id: 'todo', name: '', on }], options: [], warnings: [] } }) as never;
+  const local = mk(true), server = mk(false);
+  assert.equal(afterWrite(local, server, { dispatch: 'worker' }).default_board, local.default_board);
+  assert.equal(afterWrite(local, server, { default_board: { lanes: [], options: [] } }), server);
+  assert.equal(afterWrite(null, server, { dispatch: 'worker' }), server);
 });

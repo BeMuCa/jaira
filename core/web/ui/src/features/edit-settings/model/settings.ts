@@ -1,4 +1,4 @@
-import type { Settings } from './types';
+import type { Settings, SettingsPatch } from './types';
 
 export const MAX_DAYS = 9999;
 
@@ -31,3 +31,8 @@ export const chatModelNote = (s: Pick<Settings, 'chat_model' | 'chat_model_effec
     : s.chat_model_effective
       ? `None set for the board: chats start on ${s.chat_model_effective} ${s.chat_model_source}.`
       : 'None set: chats start on the account default.';
+
+// The server's answer after one row's write. Ticks in the default board are
+// local until that row is saved, so another row's answer keeps them.
+export const afterWrite = (local: Settings | null, server: Settings, p: SettingsPatch): Settings =>
+  local && !p.default_board ? { ...server, default_board: local.default_board } : server;
