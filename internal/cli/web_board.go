@@ -5,8 +5,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -281,12 +283,7 @@ func (w *webSource) Scan() (web.Scanned, error) {
 		// cards and the panel. One for-each-ref over the tips, as Ahead does,
 		// since this runs every two seconds.
 		if tips, err := w.y.Repo.EpicHashes(); err == nil {
-			names := make([]string, 0, len(tips))
-			for n := range tips {
-				names = append(names, n)
-			}
-			sort.Strings(names)
-			for _, n := range names {
+			for _, n := range slices.Sorted(maps.Keys(tips)) {
 				fmt.Fprintf(h, "epic|%s|%s\n", n, tips[n])
 			}
 		}

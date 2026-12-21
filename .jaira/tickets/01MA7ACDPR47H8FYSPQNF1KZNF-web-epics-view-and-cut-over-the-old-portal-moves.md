@@ -1,7 +1,7 @@
 ---
 id: 01MA7ACDPR47H8FYSPQNF1KZNF
 title: "Web Epics view and cut-over: the old portal moves into the new shell"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,20 +19,20 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:07Z
-updated-at: 2026-12-21T21:22:55Z
+updated-at: 2026-12-21T21:32:18Z
 updated-by: Kinan
-claimed-by: DZQ75T-1961116
-claimed-at: 2026-12-21T20:55:05Z
+claimed-by: DZQ75T-3533457
+claimed-at: 2026-12-21T21:25:39Z
 outcome-what: "jaira web's Epics view is now a view of the new board shell: it shows the epics of the sidebar's repository (keyed on the repo, via /api/repos/{repo}/epics, unassigned, lanes, sync and the epic writes), in rounded well and pill styling for both themes, with every old feature (drag assign/move/remove, new epic, edit, close/reopen, filter bar in the address, sync line, 409 handling) and tickets opening in the right panel. The root /api/epics, /api/unassigned, /api/lanes, /api/sync and /api/tickets/{id} mounts, handleLegacy, the old TicketDetail shape, the old ticket dialog and its widgets are deleted. Board cards and ticket detail carry epics[], web cards show an epic flag and the panel shows chips, and the terminal board filter takes epic:<name>. COMMANDS.md, README, web help, the design spec and release note F1KZNF.md updated; dist rebuilt."
 outcome-why: "The epic portal was a separate page served at the root of one repository; the web board needs one look and one address for all repositories, so the portal moves into the shell and its legacy endpoints, which no caller outside the old page used, are removed."
 outcome-resolves: "DoD 1, 2, 4, 5, 6, 7 met; DoD 3 partly: epic: filter works in the TUI and cards/panel show the epic, but the web header filter is not wired to the board yet (YWGZM3), noted on that ticket. Checked: concurrency (writes still go through the per-repo webSource lock; epicNames runs under it), error paths (unreadable epics give an empty list, a failed write reloads the page), unusual input (repo key is URL-encoded, empty repo renders no page), permissions (no new write path; root paths now 405/404)."
-review-summary: "internal/cli/web_board.go:273-282 (Scan) reads every epic through git on each 2 s rescan of every repo - EpicContent is rev-parse + git show per epic, so 2N+1 git processes per scan where hub.go:81 promises Scan is cheap; hash the ref tips instead the way Ahead does (core/refsync/refsync.go:1917, gitref.ListHashes core/gitref/gitref.go:627): one for-each-ref --format='%(objectname) %(refname)' over gitref.EpicPrefix (give ListHashes a prefix or add an EpicHashes beside it), plus the content of the KindEpic entries in the w.y.Box.List() the outbox block above already loads (an unsent edit changes no tip, and the outbox line hashes ids only); keep TestWebScanSeesAnEpicChange and add an unsent second edit of a queued epic to it"
+review-summary: "none"
 round: 4
 back-from: critique
 back-by: lane
 back-count: 1
 question: ""
-review-gaps: "removed LiveState.startKey from core/web/ui/src/shared/lib/live.ts (its only reader, epicsNotice, went with the old portal notice) and its assertion in live.test.ts; dist rebuilt. Considered and left: epic.Names already shared by web_board.go and tui/model.go (critique round 1); epicsOf kept so cards and detail send [] not null; Detail still builds boardIndex per request (one read, accepted by critique); Server.Handler(), RepoInfo.Start/Hidden and NoteItem kept per note 17:24 (Hidden still filters the list, Start feeds the hub); EpicsPage is the renamed ReviewPage with repo threaded through, no second copy; TicketCard .link still uses ui-monospace instead of var(--mono), pre-existing, left alone."
+review-gaps: "round 4 (3ceb4fed, 0da77795): Scan's epic-tip loop sorts with slices.Sorted(maps.Keys(tips)) as refsync.go:1884 and fetch.go:324 do, instead of a hand-built name slice plus sort.Strings. Left: gitref.hashesUnder beside listNames, because they are two git formats with two return shapes; the separate epic-unsent loop over queued, because folding it into the ids loop saves nothing and makes the hash order hang on Box.List order; EpicsPage gone guard and the HttpError branch, which carry behaviour; the HttpError export, which EpicsPage uses. EpicNames and EpicContent still have callers. No dead code left by either commit."
 test-verdict: "fail: board data (epics on cards, logbook cards, panel) goes stale - Scan fingerprint ignores epic refs (internal/cli/web_board.go:235-298); gates green (vet clean, go test -race RC=0, npm test 102/102, dist unchanged), DoD 1-2,4-7 verified, DoD 3 web header filter left to YWGZM3 per teamlead"
 hunt-verdict: "fail: bughunt done at 8262aec5, 1 change blocker (stale epics on web board, same as test-verdict), 3 change non-blockers (dead epic: hint text, EpicsPage lane colour race, sync error banner), 1 pre-existing (duplicate external key crashes Epics page)"
 ---
@@ -98,3 +98,4 @@ Left alone: Server.Handler() single-repo kept for tests/embedders, NoteItem, Hub
 - **2026-12-21 21:11 · Kinan** — round 2 (testing send-back): Scan fingerprint now hashes every epic's content (EpicNames/EpicContent), test TestWebScanSeesAnEpicChange; web card hint and panel title no longer promise an epic: filter (YWGZM3 adds it); EpicsPage drops a load answered after unmount; heartbeat shows 'answered <status>: <message>' on an HttpError and the 'has not answered' banner only when nothing answered. Left alone: pre-existing duplicate external key crash.
 - **2026-12-21 21:13 · Kinan** — critique (round 3, read only the fix 3ceb4fed against the testing send-back): internal/cli/web_board.go:273-282 (Scan) reads every epic through git on each 2 s rescan of every repo - EpicContent is rev-parse + git show per epic, so 2N+1 git processes per scan where hub.go:81 promises Scan is cheap; hash the ref tips instead the way Ahead does (core/refsync/refsync.go:1917, gitref.ListHashes core/gitref/gitref.go:627): one for-each-ref --format='%(objectname) %(refname)' over gitref.EpicPrefix (give ListHashes a prefix or add an EpicHashes beside it), plus the content of the KindEpic entries in the w.y.Box.List() the outbox block above already loads (an unsent edit changes no tip, and the outbox line hashes ids only); keep TestWebScanSeesAnEpicChange and add an unsent second edit of a queued epic to it. Rest of the fix stands: card.ts/PanelSlot hint removed, EpicsPage gone flag, HttpError heartbeat branch - no finding. Duplicate external key crash stays left for the person (testing note 21:03).
 - **2026-12-21 21:16 · Kinan** — round 2 critique fix: Scan hashes epic ref tips with one for-each-ref (gitref.EpicHashes, ListHashes untouched) plus the content of unsent KindEpic outbox entries; dropped the per-epic rev-parse+show via EpicNames/EpicContent. Test gets a second-unsent-edit case.
+- **2026-12-21 21:25 · Kinan** — critique (round 4, read only fix 0da77795 against the round-3 finding): closed. internal/cli/web_board.go:283 Scan hashes epic|name|tip from one for-each-ref (gitref.EpicHashes, core/gitref/gitref.go:630, shared hashesUnder with ListHashes) and epic-unsent|id|sha256(content) for KindEpic entries of the Box.List() already loaded; no per-epic rev-parse/show left. The block now sits under w.y.Usable()==nil, same gate EpicNames had, so no coverage lost. EpicNames/EpicContent are not dead: they implement epic.Refs (core/epic/epic.go:77-80) used by epic.LoadAll/Names. TestWebScanSeesAnEpicChange covers a ref change and two unsent edits; go vet + go test ./core/gitref ./internal/cli green (docker golang:1.27). DoD 3 web filter stays with YWGZM3 (teamlead 19:47). Not the small-change path: neither a first pass nor a review send-back, and hashesUnder parses command output, so optimize runs as its own lane.
