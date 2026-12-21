@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:59Z
-updated-at: 2026-12-21T21:22:25Z
+updated-at: 2026-12-21T21:30:53Z
 updated-by: Kinan
 claimed-by: DZQ75T-2317500
 claimed-at: 2026-12-21T21:02:07Z
@@ -30,16 +30,25 @@ claimed-at: 2026-12-21T21:02:07Z
 
 ## Definition of Done
 
-- [ ] Title, goal, context, assignee, tier, mode, question, waiting-on and the markdown body edit inline and save on blur; a stale-file 409 shows a 'pull it' message
-- [ ] Notes composer appends a note; DoD, plan and after-done items can be added, edited, set todo/doing/done and given a proof
-- [ ] Tag picker (existing tags first, colour chips, new names allowed), milestone picker (multi-tick) and epic picker work; claim/release button works
-- [ ] In a human-exit lane the panel offers Accept (signoff to done) and Raise follow-up; Reject asks for a one-line reason; Delete asks to type the handle back; Restore works on logbook and archive tickets
+- [x] Title, goal, context, assignee, tier, mode, question, waiting-on and the markdown body edit inline and save on blur; a stale-file 409 shows a 'pull it' message
+  proof: core/web/ui/src/features/edit-ticket/ui/SavedText.svelte and widgets/ticket-panel/ui/TicketPanel.svelte; behind ref: drafts.test.ts 'a file behind its ref names jaira pull and writes nothing'
+- [x] Notes composer appends a note; DoD, plan and after-done items can be added, edited, set todo/doing/done and given a proof
+  proof: core/web/ui/src/features/edit-ticket/ui/Checklist.svelte, note composer in TicketPanel.svelte; TestWebNotesChecklistsAndTags; checked in the browser against jaira show
+- [x] Tag picker (existing tags first, colour chips, new names allowed), milestone picker (multi-tick) and epic picker work; claim/release button works
+  proof: core/web/ui/src/features/edit-ticket/ui/Pickers.svelte, shared/ui/Picker.svelte; tag, milestone, epic, claim and release checked in the browser
+- [x] In a human-exit lane the panel offers Accept (signoff to done) and Raise follow-up; Reject asks for a one-line reason; Delete asks to type the handle back; Restore works on logbook and archive tickets
+  proof: core/web/ui/src/features/edit-ticket/ui/Actions.svelte; TestWebPanelNamesAcceptFollowUpAndClaim; accept, follow-up, reject, delete, restore from logbook and archive checked in the browser
 - [ ] Edits made in the CLI appear in an open panel without losing text typed in a field that is being edited; go test ./... -race green; dist committed; release note line added
-- [ ] Typed text is never lost, in every text input of the panel (fields, body, item text, proof, note, new item, follow-up, reject reason): a refused or failed save (400, 409, server gone), a switch to another ticket or repo and a closed panel keep it until it is saved or discarded, and coming back shows it; node test over the draft store, all outcomes
-- [ ] A change elsewhere on the ticket does not fail a save; a change to the same field does: both texts are shown, nothing is written until the person picks one. A checklist write reaches the item whose text was on screen even when its number moved, or is refused; Go test for the item version, node test for the retry
-- [ ] Read-only places say so and offer only what the API takes there: on its ref only and behind its ref (names 'jaira pull <handle>'), logbook, archive, a lane this board lacks; one table test over place and action
-- [ ] Input classes hold through the panel: emptied field, umlauts and emoji, CRLF in the file (opening and leaving a field writes nothing), a control character and a note line that reads as a heading (refused, text kept), a body near 1 MiB, two quick saves in a row
-- [ ] Acceptance rule: asking the person once too often is better than overwriting another session's change or dropping typed text
+- [x] Typed text is never lost, in every text input of the panel (fields, body, item text, proof, note, new item, follow-up, reject reason): a refused or failed save (400, 409, server gone), a switch to another ticket or repo and a closed panel keep it until it is saved or discarded, and coming back shows it; node test over the draft store, all outcomes
+  proof: core/web/ui/src/features/edit-ticket/model/drafts.test.ts: 'typed text survives every refusal and failure, and another ticket', 'an added text stays until the server took it', 'every item draft is in exactly one row or listed as unsaved'; ticket switch, closed panel and stopped server checked in the browser
+- [x] A change elsewhere on the ticket does not fail a save; a change to the same field does: both texts are shown, nothing is written until the person picks one. A checklist write reaches the item whose text was on screen even when its number moved, or is refused; Go test for the item version, node test for the retry
+  proof: TestChecklistRefusesAStaleVersion, TestWebRefusesAChecklistWriteOnAStaleVersion; drafts.test.ts: 'a change elsewhere does not fail the save', 'a change to the same field shows both', 'a checklist write reaches the item that was on screen when its number moved'
+- [x] Read-only places say so and offer only what the API takes there: on its ref only and behind its ref (names 'jaira pull <handle>'), logbook, archive, a lane this board lacks; one table test over place and action
+  proof: TestWebPlacesTableMatchesTheAPI and core/web/ui/src/features/edit-ticket/model/places.test.ts over places.json
+- [x] Input classes hold through the panel: emptied field, umlauts and emoji, CRLF in the file (opening and leaving a field writes nothing), a control character and a note line that reads as a heading (refused, text kept), a body near 1 MiB, two quick saves in a row
+  proof: drafts.test.ts: emptied/umlauts/large body, CRLF, two quick saves; TestWebPatchesABodyNearTheLimit; TestEveryWriteRefusesWhatATicketFileCannotHold; CRLF file, heading note and over-limit body checked in the browser
+- [x] Acceptance rule: asking the person once too often is better than overwriting another session's change or dropping typed text
+  proof: drafts.test.ts 'a change to the same field shows both and writes nothing until one is picked', 'a state changed elsewhere is not overwritten'
 
 ## Options
 
@@ -90,3 +99,4 @@ docker run --rm -u $(id -u):$(id -g) -v $W:$W -v /home/rukawa/projects/jaira/.gi
 Green on the untouched branch. internal/cli alone takes 274 s with -race: run it in two containers side by side, one with -run '^Test[A-M]' and one with -skip '^Test[A-M]', both past a 600 s limit in the background. While working, -run Web is enough. Not run here: the other packages and the npm tests.
 - **2026-12-21 21:05 · Kinan** — F1KZNF was not on origin/feat/web-board at implementation time (checked after fetch): shared/api/repo.ts is added here with F1KZNF's signature; epics are read and written under /api/repos/{repo}/epics.
 - **2026-12-21 21:22 · Kinan** — Found while building: a queued button write must take repo and ticket id at the click (NewText send(repo,id,text), post() in Actions/Pickers), else a ticket switch redirects it. Svelte reserves the attribute name 'slot', so SavedText takes 'target'. Browser check: playwright-cli needs --browser=chromium here.
+- **2026-12-21 21:28 · Kinan** — dispatcher: MF8HD1 is merged into origin/feat/web-board (4dcf961d) and origin/feat/mf8hd1 is deleted. Merge origin/feat/web-board only, never feat/mf8hd1; merge it at the next code commit and rebuild dist from source.

@@ -584,6 +584,16 @@ func TestAWebRemoveTakesATagAsStored(t *testing.T) {
 	}
 }
 
+// A body just under the request limit is written whole.
+func TestWebPatchesABodyNearTheLimit(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Large")
+	body := "# Large\n\n" + strings.Repeat("x", 1_000_000) + "\n"
+	if got := b.want(200, "PATCH", "/"+id, `{"body":`+quote(body)+`}`)["body"]; got != body {
+		t.Errorf("body came back %d bytes long; want %d", len(fmt.Sprint(got)), len(body))
+	}
+}
+
 // A checklist write with the version of an older read is 409 and changes
 // nothing: item numbers move when another session adds or removes one.
 func TestWebRefusesAChecklistWriteOnAStaleVersion(t *testing.T) {

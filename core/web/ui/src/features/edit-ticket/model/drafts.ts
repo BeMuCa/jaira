@@ -63,6 +63,23 @@ export function locate(items: Item[] | null, n: number, item: string): number | 
   return hits.length === 1 ? hits[0].n : null;
 }
 
+// The draft shown in the box of row n: the one whose item sits there, else one
+// typed at that place whose item was reworded elsewhere. A draft no row shows
+// must be listed as unsaved, so both read it from here.
+export function rowDraft(drafts: Draft[], items: Item[], section: Section, part: 'text' | 'proof' | 'state', n: number) {
+  const mine = drafts.flatMap((d) =>
+    d.slot.kind === 'item' && d.slot.section === section && d.slot.part === part
+      ? [{ d, at: locate(items, d.slot.n, d.slot.item), n: d.slot.n }]
+      : [],
+  );
+  return (mine.find((m) => m.at === n) ?? mine.find((m) => m.at === null && m.n === n))?.d;
+}
+
+export const shownInRow = (drafts: Draft[], items: Item[], d: Draft) =>
+  d.slot.kind === 'item' &&
+  rowDraft(drafts, items, d.slot.section, d.slot.part, locate(items, d.slot.n, d.slot.item) ?? d.slot.n)?.key === d.key &&
+  (locate(items, d.slot.n, d.slot.item) ?? d.slot.n) <= items.length;
+
 export function fieldOf(t: FullTicket, name: FieldName): string {
   const key = name === 'tier' ? 'model_tier' : name === 'waiting_on' ? 'blocked_reason' : name;
   return norm(t[key] ?? '');

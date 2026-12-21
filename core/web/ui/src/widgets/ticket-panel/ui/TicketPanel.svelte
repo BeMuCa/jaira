@@ -6,7 +6,7 @@
   import type { BoardData } from '@/entities/board';
   import {
     Actions, Checklist, NewText, Pickers, SavedText, Unsaved, send, draftOf, draftsOf, noticeOf,
-    keyOf, itemsOf, locate, readOnly, takes, type Draft, type FieldName, type Section,
+    keyOf, itemsOf, shownInRow, readOnly, takes, type Draft, type FieldName, type Section,
   } from '@/features/edit-ticket';
   import { LaneBadge } from '@/entities/lane';
   import { age, dateTime, renderMarkdown } from '@/shared/lib';
@@ -63,10 +63,7 @@
       ? unsaved
       : unsaved.filter((d: Draft) => {
           const s = d.slot;
-          if (s.kind === 'item') {
-            const items = itemsOf(ticket, s.section);
-            return (locate(items, s.n, s.item) ?? s.n) > items.length;
-          }
+          if (s.kind === 'item') return !shownInRow(unsaved, itemsOf(ticket, s.section), d);
           if (s.kind !== 'new') return false;
           if (s.name === 'note') return !takes(ticket, 'note');
           if (s.name === 'reject') return !takes(ticket, 'reject');

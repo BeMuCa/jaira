@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Item } from '@/entities/ticket';
   import { send } from '../api/write';
-  import { itemSlot, locate, type Draft, type Section } from '../model/drafts';
+  import { itemSlot, rowDraft, type Draft, type Section } from '../model/drafts';
   import { rowKeys, type Row } from '../model/keys';
   import NewText from './NewText.svelte';
   import SavedText from './SavedText.svelte';
@@ -27,15 +27,7 @@
   const STATES: [string, string][] = [['todo', 'todo'], ['doing', 'doing'], ['done', 'done'], ['superseded', 'superseded']];
   const settled = $derived(items.filter((i) => i.state === 'done').length);
 
-  // The draft of a row: the one whose item now sits here, or, when its item was
-  // reworded elsewhere, the one that was typed at this place.
-  function draftFor(it: Item, part: 'text' | 'proof' | 'state') {
-    return drafts.find((d) => {
-      if (d.slot.kind !== 'item' || d.slot.section !== section || d.slot.part !== part) return false;
-      const at = locate(items, d.slot.n, d.slot.item);
-      return (at ?? d.slot.n) === it.n;
-    });
-  }
+  const draftFor = (it: Item, part: 'text' | 'proof' | 'state') => rowDraft(drafts, items, section, part, it.n);
 </script>
 
 {#if items.length > 0 || add}

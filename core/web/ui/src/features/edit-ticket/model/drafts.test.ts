@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDrafts, itemSlot, locate, type Server, type Write } from './drafts.ts';
+import { createDrafts, itemSlot, locate, shownInRow, type Server, type Write } from './drafts.ts';
 import type { FullTicket, Item } from '../../../entities/ticket/model/full.ts';
 
 const item = (n: number, text: string, state = 'todo', proof = ''): Item => ({ n, text, state, proof, done: state === 'done' });
@@ -271,4 +271,13 @@ test('discard drops the draft, emptying an added text too', () => {
   s.d.type('r', 'T1', { kind: 'new', name: 'note' }, 'a', '');
   s.d.type('r', 'T1', { kind: 'new', name: 'note' }, '', '');
   assert.equal(s.d.any(), false);
+});
+
+test('every item draft is in exactly one row or listed as unsaved', () => {
+  const s = setup();
+  s.d.type('r', 'T1', itemSlot('dod', 1, 'gone', 'proof'), 'for a removed item', '');
+  s.d.type('r', 'T1', itemSlot('dod', 1, 'first', 'proof'), 'for the item there', '');
+  s.d.type('r', 'T1', itemSlot('dod', 9, 'gone too', 'proof'), 'past the end', '');
+  const all = s.d.list('r', 'T1');
+  assert.deepEqual(all.map((d) => shownInRow(all, s.t.dod_items!, d)), [false, true, false]);
 });

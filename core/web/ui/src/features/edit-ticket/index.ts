@@ -5,6 +5,6 @@ export { default as Pickers } from './ui/Pickers.svelte';
 export { default as Actions } from './ui/Actions.svelte';
 export { default as Unsaved } from './ui/Unsaved.svelte';
 export { send } from './api/write';
-export { keyOf, itemsOf, locate, type Draft, type FieldName, type Section } from './model/drafts';
+export { keyOf, itemsOf, shownInRow, type Draft, type FieldName, type Section } from './model/drafts';
 export { readOnly, takes } from './model/places';
 export { draftOf, draftsOf, noticeOf } from './model/store.svelte';
