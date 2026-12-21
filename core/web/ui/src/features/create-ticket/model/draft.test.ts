@@ -5,13 +5,13 @@ import { dirty, drafts, leave, noState, noValues, oneLine, PLACEHOLDER, save, un
 
 const draft = (typed: Partial<Values> = {}): Draft => ({
   repo: 'r', board: '', lane: 'todo', id: 'ID', handle: 'H', title: 't', version: 'v1',
-  typed: { ...noValues(), ...typed }, saved: noValues(), sent: [], sentTags: [],
+  typed: { ...noValues(), ...typed }, saved: noValues(), sent: [], sentTags: [], sentFields: {},
 });
 
 // A ticket in memory; `broken` names the call that fails, after it landed when
 // `lost` says the answer alone went missing.
 function rig() {
-  const r = { dod: [] as string[], dropped: new Set<number>(), tags: [] as string[], fields: {} as object, calls: [] as string[], removed: false, broken: '', lost: false };
+  const r = { dod: [] as string[], state: [] as string[], tags: [] as string[], fields: {} as object, calls: [] as string[], removed: false, broken: '', lost: false };
   const run = async (name: string, write: () => void) => {
     r.calls.push(name);
     if (r.broken === name && !r.lost) throw new Error('boom');
@@ -19,13 +19,13 @@ function rig() {
     if (r.broken === name) throw new Error('boom');
   };
   const api: Api = {
-    dod: async () => r.dod.map((text, i) => ({ text, state: r.dropped.has(i) ? 'superseded' : 'todo' })),
+    fields: async () => ({ ...r.fields }),
+    dod: async () => r.dod.map((text, i) => ({ text, state: r.state[i] ?? 'todo' })),
     patch: (_, f) => run('patch', () => Object.assign(r.fields, f)),
     // As the server has it: a rewrite collapses runs of blanks, an add does not.
     setDod: (_, n, e) => run('dod', () => {
       if (e.text !== undefined) r.dod[n - 1] = e.text.trim().split(/\s+/).join(' ');
-      if (e.state === 'superseded') r.dropped.add(n - 1);
-      if (e.state === 'todo') r.dropped.delete(n - 1);
+      if (e.state) r.state[n - 1] = e.state;
     }),
     addDod: (_, items) => run('dod', () => r.dod.push(...items)),
     tags: (_, add, remove) => run('tags', () => {
@@ -222,7 +222,7 @@ test('no form takes text while the request for the next ticket is out', async ()
 });
 
 // What the ticket holds once the form says it is saved.
-const held = (r: ReturnType<typeof rig>) => r.dod.filter((_, i) => !r.dropped.has(i));
+const held = (r: ReturnType<typeof rig>) => r.dod.filter((_, i) => r.state[i] !== 'superseded');
 
 const edits: [string, Partial<Values>, Partial<Values>, string[], string[]][] = [
   ['a removed line', { dod: 'a\nb' }, { dod: 'a' }, ['a'], []],
@@ -305,4 +305,91 @@ test('a box whose create is out is left alone', async () => {
   await Promise.all([first, second]);
   assert.deepEqual(posted, ['A']);
   assert.equal(s.box, null);
+});
+
+// A patch that fails, then somebody writes the field from the CLI, then the
+// person empties it.
+for (const k of ['goal', 'context', 'assignee'] as const)
+  for (const lost of [false, true]) {
+    const how = `${k} after ${lost ? 'a lost answer' : 'a refused patch'}`;
+    test(`emptied ${how}: somebody else's text stays, is shown, and is not reported saved`, async () => {
+      const r = rig();
+      Object.assign(r, { broken: 'patch', lost });
+      const d = draft({ [k]: 'mine' });
+      await assert.rejects(save(d, r.api));
+      Object.assign(r, { broken: '', fields: { [k]: 'theirs' }, calls: [] });
+      d.typed[k] = '';
+      await assert.rejects(save(d, r.api), new RegExp(`Not saved: .*${k}`));
+      assert.deepEqual(r.fields, { [k]: 'theirs' });
+      assert.equal(d.typed[k], 'theirs');
+      assert.deepEqual(r.calls, []);
+      await save(d, r.api);
+      assert.equal(dirty(d), false);
+      // Seen now, so emptying it is meant.
+      d.typed[k] = '';
+      await save(d, r.api);
+      assert.deepEqual(r.fields, { [k]: '' });
+    });
+
+    test(`emptied ${how}: the form's own text goes, also when the CLI wrote the same`, async () => {
+      const r = rig();
+      Object.assign(r, { broken: 'patch', lost });
+      const d = draft({ [k]: 'mine' });
+      await assert.rejects(save(d, r.api));
+      Object.assign(r, { broken: '', fields: { [k]: 'mine' } });
+      d.typed[k] = '';
+      await save(d, r.api);
+      assert.deepEqual(r.fields, { [k]: '' });
+      assert.equal(dirty(d), false);
+    });
+  }
+
+test('emptied after a patch that never landed: nothing to clear, nothing sent, and the rest still goes', async () => {
+  const r = rig();
+  r.broken = 'patch';
+  const d = draft({ goal: 'g', tags: 'ui' });
+  await assert.rejects(save(d, r.api));
+  Object.assign(r, { broken: '', calls: [] });
+  d.typed.goal = '';
+  await save(d, r.api);
+  assert.deepEqual(r.calls, ['tags']);
+  assert.equal(dirty(d), false);
+});
+
+for (const state of ['doing', 'done', 'superseded'])
+  for (const [what, then] of [['reworded', 'b'], ['removed', '']]) {
+    test(`a line ${state} from the CLI and then ${what} keeps its text and state`, async () => {
+      const r = rig();
+      r.broken = 'tags';
+      const d = draft({ dod: 'a', tags: 'ui' });
+      await assert.rejects(save(d, r.api));
+      r.broken = '';
+      r.state[0] = state;
+      d.typed.dod = then;
+      if (state === 'superseded') await save(d, r.api);
+      else {
+        // It stays, so the form says so and shows it again.
+        await assert.rejects(save(d, r.api), /Not saved: the definition of done \(.*"a"/);
+        assert.deepEqual(d.typed.dod.split('\n'), then ? [then, 'a'] : ['a']);
+        await save(d, r.api);
+      }
+      assert.equal(r.dod[0], 'a');
+      assert.equal(r.state[0], state);
+      assert.deepEqual(r.dod.slice(1), then ? [then] : []);
+      assert.deepEqual(r.tags, ['ui']);
+      assert.equal(dirty(d), false);
+    });
+  }
+
+test('a refused clear of the form\'s own text is sent again', async () => {
+  const r = rig();
+  const d = draft({ goal: 'mine' });
+  await save(d, r.api);
+  r.broken = 'patch';
+  d.typed.goal = '';
+  await assert.rejects(save(d, r.api));
+  r.broken = '';
+  await save(d, r.api);
+  assert.deepEqual(r.fields, { goal: '' });
+  assert.equal(dirty(d), false);
 });

@@ -11,6 +11,7 @@ const send = (method: string, path: string, body: unknown) => request(path, { me
 
 const api: Api = {
   dod: async (d) => (await request<{ dod_items?: Item[] }>(one(d))).dod_items ?? [],
+  fields: (d) => request(one(d)),
   patch: (d, fields) => send('PATCH', one(d), fields),
   setDod: (d, n, edit) => send('PATCH', `${one(d)}/dod/${n}`, { section: 'dod', ...edit }),
   addDod: (d, items) => send('POST', `${one(d)}/dod`, { section: 'dod', items }),
