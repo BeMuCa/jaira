@@ -175,10 +175,9 @@ func TestHubServesEachRepoUnderItsKey(t *testing.T) {
 			t.Errorf("epics of %s: %d %v", r.Name, code, epics)
 		}
 	}
-	// the legacy endpoints answer for the repo jaira web was started in
-	var epics []Epic
-	if code := f.get("/api/epics", &epics); code != 200 || epics[0].Name != "epic-of-beta" {
-		t.Errorf("legacy epics: %d %v", code, epics)
+	// the epic API is only mounted under a repository, never at the root
+	if code := f.get("/api/epics", nil); code != 404 {
+		t.Errorf("root epics: %d, want 404", code)
 	}
 	if code := f.get("/api/repos/"+repos[0].Key+"/board?board=nope", nil); code != 404 {
 		t.Errorf("unknown board: %d, want 404", code)
@@ -202,26 +201,17 @@ func TestHubReposSaysAHiddenStartRepo(t *testing.T) {
 	}
 }
 
-func TestHubWithoutAStartRepoAnswersNoBoardHere(t *testing.T) {
-	f := newFixture(t, "alpha")
-	f.hub.Reconcile()
-	w := do(t, f.hub.Handler(), "GET", "/api/epics", "")
-	if w.Code != 404 || !strings.Contains(w.Body.String(), "no board here") {
-		t.Fatalf("legacy without a start repo: %d %s", w.Code, w.Body)
-	}
-	if got := f.repos(); len(got) != 1 {
-		t.Fatalf("repos = %+v; the others still serve", got)
-	}
-}
-
-func TestHubLegacyWriteGoesToTheStartRepoOnly(t *testing.T) {
+func TestHubWritesGoToTheRepoOfTheirKey(t *testing.T) {
 	f := newFixture(t, "alpha", "beta")
 	f.hub.Start = f.root("alpha")
 	f.hub.Reconcile()
 	h := f.hub.Handler()
-	other := f.repos()[1].Key
-	if w := do(t, h, "POST", "/api/epics/login/tickets", `{"id":"B"}`); w.Code != 200 {
-		t.Fatalf("legacy write: %d %s", w.Code, w.Body)
+	first, other := f.repos()[0].Key, f.repos()[1].Key
+	if w := do(t, h, "POST", "/api/epics/login/tickets", `{"id":"B"}`); w.Code != 405 {
+		t.Fatalf("write at the root: %d %s, want 405 (no such route; the page takes GET only)", w.Code, w.Body)
+	}
+	if w := do(t, h, "POST", "/api/repos/"+first+"/epics/login/tickets", `{"id":"B"}`); w.Code != 200 {
+		t.Fatalf("write under a repo: %d %s", w.Code, w.Body)
 	}
 	if w := do(t, h, "POST", "/api/repos/"+other+"/epics/login/tickets", `{"id":"C"}`); w.Code != 200 {
 		t.Fatalf("write under a repo: %d %s", w.Code, w.Body)

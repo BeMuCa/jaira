@@ -1,6 +1,6 @@
-// Package web is the review portal 'jaira web' serves: a page in the browser
-// for a person who wants to see and sort the work without an agent and without
-// the terminal board.
+// Package web is the board 'jaira web' serves: a page in the browser for a
+// person who wants to see and sort the work, epics included, without an agent
+// and without the terminal board.
 //
 // There is no server in the deployment sense. The binary listens on loopback
 // for as long as the command runs, and everything it shows comes from the same
@@ -148,36 +148,6 @@ const (
 	LaneParking  = "parking"
 )
 
-// Check is one item of a ticket's definition of done.
-type Check struct {
-	Text string `json:"text"`
-	Done bool   `json:"done"`
-}
-
-// Note is one progress note; Text is markdown as its author wrote it.
-type Note struct {
-	At     time.Time `json:"at"`
-	Author string    `json:"author"`
-	Text   string    `json:"text"`
-}
-
-// TicketDetail is what the page shows of one ticket when it is opened.
-type TicketDetail struct {
-	ID      string  `json:"id"`
-	Handle  string  `json:"handle"`
-	Title   string  `json:"title"`
-	Lane    string  `json:"lane"`
-	Place   string  `json:"place"`
-	Goal    string  `json:"goal"`
-	Context string  `json:"context"`
-	DoD     []Check `json:"dod"`
-	Notes   []Note  `json:"notes"`
-	// Rejected is nil for a ticket that was never rejected.
-	Rejected *Rejection `json:"rejected,omitempty"`
-	// BehindRef: as on Ticket.
-	BehindRef bool `json:"behind_ref,omitzero"`
-}
-
 // Source is where the page's data comes from and where a change goes.
 //
 // The writes only record the change locally (and queue its ref); sending it
@@ -187,7 +157,6 @@ type Source interface {
 	// Unassigned is the open tickets in no epic; with all set, every ticket
 	// in no epic that ever was — finished, logged and archived ones too.
 	Unassigned(all bool) ([]Ticket, error)
-	Ticket(id string) (TicketDetail, error)
 	Lanes() ([]Lane, error)
 	CreateEpic(name, title, description string) error
 	SetEpic(name string, edit EpicEdit) error
@@ -291,9 +260,10 @@ func errText(err error) string {
 	return err.Error()
 }
 
-// Handler returns the routes of one repository: the JSON API under /api/ and
-// the page for everything else. 'jaira web' serves a Hub instead, which
-// mounts the same API once per repository.
+// Handler returns the routes of one repository on its own: the JSON API under
+// /api/ and the page for everything else. 'jaira web' serves a Hub instead,
+// which mounts the same API under /api/repos/{repo}/ only; this is what a test
+// or an embedder uses to talk to one Source.
 //
 // Every request must name a loopback host. Binding to 127.0.0.1 keeps other
 // machines out, but not a web page in the same browser: through DNS
@@ -306,13 +276,12 @@ func (s *Server) Handler() http.Handler {
 	return s.logged(guard(mux))
 }
 
-// apiMux is the epic portal's API of this repository, without the page and
+// apiMux is the epic API of this repository, without the page and
 // without the loopback check: the caller adds both.
 func (s *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/epics", s.handleEpics)
 	mux.HandleFunc("GET /api/unassigned", s.handleUnassigned)
-	mux.HandleFunc("GET /api/tickets/{id}", s.handleTicket)
 	mux.HandleFunc("GET /api/lanes", s.handleLanes)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
 	mux.HandleFunc("PATCH /api/epics/{name}", s.handleSetEpic)
@@ -417,21 +386,6 @@ func statusOf(err error) int {
 		return http.StatusBadRequest
 	}
 	return http.StatusInternalServerError
-}
-
-func (s *Server) handleTicket(w http.ResponseWriter, r *http.Request) {
-	t, err := s.Source.Ticket(r.PathValue("id"))
-	if err != nil {
-		writeError(w, statusOf(err), err)
-		return
-	}
-	if t.DoD == nil {
-		t.DoD = []Check{}
-	}
-	if t.Notes == nil {
-		t.Notes = []Note{}
-	}
-	writeJSON(w, http.StatusOK, t)
 }
 
 func (s *Server) handleLanes(w http.ResponseWriter, _ *http.Request) {

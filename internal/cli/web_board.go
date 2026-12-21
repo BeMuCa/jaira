@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/BeMuCa/jaira/core/epic"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/milestone"
@@ -128,8 +129,11 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 		b.Lanes = append(b.Lanes, webLane(l))
 		b.Tickets[l.ID] = []map[string]any{}
 	}
+	epics := w.epicNames()
 	for _, t := range mine {
-		b.Tickets[t.Status] = append(b.Tickets[t.Status], ticketJSONAs(t, set, who))
+		j := ticketJSONAs(t, set, who)
+		j["epics"] = epicsOf(epics, t.ID)
+		b.Tickets[t.Status] = append(b.Tickets[t.Status], j)
 	}
 	if reg, err := tag.Load(w.root); err == nil {
 		for _, n := range reg.Names() {
@@ -182,7 +186,38 @@ func (w *webSource) Detail(id string) (map[string]any, error) {
 	// together; PATCH takes it back as "version" to refuse a change made on a
 	// stale read (updated_at has a resolution of one second).
 	d["version"] = t.Version()
+	d["epics"] = epicsOf(w.epicNames(), t.ID)
 	return d, nil
+}
+
+// epicsOf is the list for one ticket, empty and never nil so it reads as [].
+func epicsOf(names map[string][]string, id string) []string {
+	if n := names[id]; n != nil {
+		return n
+	}
+	return []string{}
+}
+
+// epicNames says which epics count each ticket, by ticket id, as 'jaira epic
+// show' counts them: members and what follows or hangs under them. Every
+// ticket gets a list, empty when no epic counts it, so the page reads one
+// field; a board whose epics cannot be read has none. Called with w.mu held.
+func (w *webSource) epicNames() map[string][]string {
+	names := map[string][]string{}
+	ix, _, err := boardIndex(w.s)
+	if err != nil {
+		return names
+	}
+	epics, err := epic.LoadAll(w.y)
+	if err != nil {
+		return names
+	}
+	for _, e := range epics {
+		for _, t := range epic.Count(e, ix).Tickets {
+			names[t.ID] = append(names[t.ID], e.Name)
+		}
+	}
+	return names
 }
 
 // Scan is the cheap look the rescan takes: how many tickets are open and a
