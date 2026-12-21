@@ -39,3 +39,9 @@ export function globalKey(e: BoardKeyLike): 'roadmap' | null {
   if (keyTaken(e)) return null;
   return e.key === 'L' ? 'roadmap' : null;
 }
+
+// Enter on a focused button or link presses it, and an arrow in a list scrolls
+// it: a page's own key for either must leave the key to the control.
+export const controlOwns = (e: KeyLike) =>
+  (e.key === 'Enter' && !!e.target?.closest?.('button, a[href], summary, [role="button"]')) ||
+  (e.key.startsWith('Arrow') && !!e.target?.closest?.('ul, ol, select, [data-scroll]'));

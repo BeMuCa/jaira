@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -301,5 +302,53 @@ func TestRoadmapWritesTakeANameAsWellAsAnID(t *testing.T) {
 	moved, err := Unplace(root, &fakeLock{}, &fakeRec{}, "b")
 	if err != nil || !slices.Equal(moved, []string{c.ID}) {
 		t.Errorf("unplace by name: %v %v", moved, err)
+	}
+}
+
+// Nil predecessors are "not given": the place and the arrows stay as they are.
+// An empty, non-nil list is "none": a swimlane top.
+func TestEditFieldsPredecessorsNilIsUnchangedEmptyIsATop(t *testing.T) {
+	root := t.TempDir()
+	a := put(t, root, "a")
+	b := put(t, root, "b", a.ID)
+	write(t, root, "loose", "---\ncolor: 45\n---\n") // not on the roadmap
+
+	if _, _, err := EditFields(root, &fakeLock{}, &fakeRec{}, "loose", "loose", "only a goal", nil); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := Load(root, "loose"); l.Placed || l.Goal != "only a goal" {
+		t.Errorf("goal-only edit of an unplaced milestone: %+v", l)
+	}
+	if _, _, err := EditFields(root, &fakeLock{}, &fakeRec{}, b.ID, "b", "g", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Load(root, b.ID); !slices.Equal(got.After, []string{a.ID}) || !got.Placed {
+		t.Errorf("nil wiped the predecessors: %+v", got)
+	}
+	if _, _, err := EditFields(root, &fakeLock{}, &fakeRec{}, b.ID, "b", "g", []string{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Load(root, b.ID); len(got.After) != 0 || !got.Placed {
+		t.Errorf("empty list is a swimlane top: %+v", got)
+	}
+}
+
+func TestConnectWithNoPredecessorsPlacesASwimlaneTop(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "loose", "---\ncolor: 45\n---\n")
+	if _, err := Connect(root, &fakeLock{}, &fakeRec{}, "loose", []string{}); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := Load(root, "loose"); !l.Placed || len(l.After) != 0 {
+		t.Errorf("%+v", l)
+	}
+}
+
+func TestTakenNameRefusalCarriesNoKeyHint(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "a")
+	_, err := CreatePlaced(root, &fakeLock{}, &fakeRec{}, "a", "", nil)
+	if err == nil || strings.Contains(err.Error(), "[+]") {
+		t.Errorf("%v", err)
 	}
 }

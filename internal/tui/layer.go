@@ -356,6 +356,9 @@ func (m *Model) submitLayerForm() {
 		return
 	}
 	from := m.milestoneLabel(f.editID)
+	if preds == nil {
+		preds = []string{} // typed empty is a swimlane top; nil would leave them as they are
+	}
 	ms, renamed, err := milestone.EditFields(m.store.Root, m.store, m.refSync, f.editID, name, f.vals[1], preds)
 	if renamed {
 		m.renamed(from, name, ms)
@@ -392,6 +395,11 @@ func (m *Model) renamed(from, to string, renamed *milestone.Milestone) {
 // (milestone.CreatePlaced, as 'jaira milestone create --goal --after' does).
 func (m *Model) createMilestone(name, goal string, after []string) (*milestone.Milestone, error) {
 	ms, err := milestone.CreatePlaced(m.store.Root, m.store, m.refSync, name, goal, after)
+	var ee *milestone.ExistsError
+	if errors.As(err, &ee) {
+		// Only this screen has the key; the web page's refusal must not name it.
+		return nil, fmt.Errorf("milestone %q already exists — c on a [+] connects it", ee.Name)
+	}
 	return ms, m.recordOnly(err)
 }
 

@@ -157,9 +157,6 @@ func (w *webSource) EditMilestone(id string, in web.MilestoneInput) error {
 
 func (w *webSource) ConnectMilestone(id string, after []string) error {
 	defer w.begin()()
-	if len(after) == 0 {
-		return invalid("name the milestones it comes after")
-	}
 	_, err := milestone.Connect(w.root, w.s, w.y, id, after)
 	return msDone(err)
 }

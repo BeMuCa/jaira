@@ -7,9 +7,10 @@
   // what it comes after). What the server refuses stays in the dialog as it
   // said it; the page has re-read the roadmap by then, since a rename can land
   // while the rest is refused.
-  let { mode, where = '', initial, onsubmit, oncancel }: {
+  let { mode, where = '', placed = true, initial, onsubmit, oncancel }: {
     mode: 'create' | 'edit';
     where?: string; // what a [+] would create, in words
+    placed?: boolean; // an unplaced milestone has no predecessors to edit
     initial: { name: string; goal: string; after: string };
     // Resolves when written; throws with the server's message.
     onsubmit: (f: MilestoneFields) => Promise<void>;
@@ -29,7 +30,7 @@
     busy = true;
     error = '';
     try {
-      await onsubmit({ name, goal, after: mode === 'edit' ? afterTokens(after) : [] });
+      await onsubmit({ name, goal, ...(mode === 'edit' ? (placed ? { after: afterTokens(after) } : {}) : { after: [] }) });
     } catch (err) {
       error = (err as Error).message;
     } finally {
@@ -43,7 +44,7 @@
   {#if mode === 'create' && where}<p class="hint">Goes {where}.</p>{/if}
   <label>Name <input bind:value={name} required placeholder="q4" autocomplete="off" /></label>
   <label>Goal <input bind:value={goal} placeholder="what this round of work is for" autocomplete="off" /></label>
-  {#if mode === 'edit'}
+  {#if mode === 'edit' && placed}
     <label>
       After <input bind:value={after} placeholder="none: a swimlane of its own" autocomplete="off" />
       <span class="hint">Milestone names, comma separated.</span>

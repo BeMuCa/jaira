@@ -70,5 +70,7 @@ export interface Connectable {
 export interface MilestoneFields {
   name: string;
   goal: string;
-  after: string[];
+  // Left out, the server keeps the predecessors (and an unplaced milestone
+  // unplaced); [] is "none": a swimlane of its own.
+  after?: string[];
 }

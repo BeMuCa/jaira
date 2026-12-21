@@ -4,7 +4,7 @@
     connectMilestone, createMilestone, editMilestone, fetchConnectable, fetchRoadmap, nextColour, unplaceMilestone,
     type Connectable, type Milestone, type MilestoneFields, type Roadmap, type Written,
   } from '@/entities/milestone';
-  import { keyTaken } from '@/shared/lib/keys';
+  import { controlOwns, keyTaken } from '@/shared/lib/keys';
   import { ChoosePlus, ConfirmRemove, ConnectPicker, MilestoneForm } from '@/features/edit-milestone';
   import { picture, same, settle, slotOf, step, targets, RoadmapGraph, type Dir, type Target } from '@/widgets/roadmap-graph';
 
@@ -25,8 +25,8 @@
   let sel = $state<Target>({ kind: 'bubble', id: '' }); // settles on the first bubble once there is a roadmap
   let detail = $state(''); // the milestone whose tickets are listed
   let stage = $state<'none' | 'choose' | 'form' | 'pick' | 'remove'>('none');
-  let form = $state<{ mode: 'create' | 'edit'; id: string; initial: { name: string; goal: string; after: string } }>({
-    mode: 'create', id: '', initial: { name: '', goal: '', after: '' },
+  let form = $state<{ mode: 'create' | 'edit'; id: string; placed: boolean; initial: { name: string; goal: string; after: string } }>({
+    mode: 'create', id: '', placed: true, initial: { name: '', goal: '', after: '' },
   });
   let plus = $state<Connectable & { where: string }>({ after: [], choices: [], where: '' });
   let dialogError = $state('');
@@ -110,13 +110,13 @@
   }
 
   const openCreate = () => {
-    form = { mode: 'create', id: '', initial: { name: '', goal: '', after: '' } };
+    form = { mode: 'create', id: '', placed: true, initial: { name: '', goal: '', after: '' } };
     stage = 'form';
   };
 
   function openEdit(m: Milestone | undefined) {
     if (!m) return;
-    form = { mode: 'edit', id: m.id, initial: { name: m.name, goal: m.goal, after: m.after_labels.join(', ') } };
+    form = { mode: 'edit', id: m.id, placed: m.placed, initial: { name: m.name, goal: m.goal, after: m.after_labels.join(', ') } };
     stage = 'form';
   }
 
@@ -175,7 +175,7 @@
   // milestone at a [+], b shows the board narrowed to the open milestone, esc
   // closes what is open.
   function key(e: KeyboardEvent) {
-    if (!data || stage !== 'none' || keyTaken(e)) return;
+    if (!data || stage !== 'none' || keyTaken(e) || controlOwns(e)) return;
     const dir = DIRS[e.key];
     if (dir) {
       const list = targets(data.grid, picture(data.grid), sel);
@@ -263,7 +263,7 @@
   {#if stage === 'choose'}
     <ChoosePlus where={plus.where} onnew={openCreate} onconnect={() => (stage = 'pick')} oncancel={close} />
   {:else if stage === 'form'}
-    <MilestoneForm mode={form.mode} where={plus.where} initial={form.initial} onsubmit={submit} oncancel={close} />
+    <MilestoneForm mode={form.mode} placed={form.placed} where={plus.where} initial={form.initial} onsubmit={submit} oncancel={close} />
   {:else if stage === 'pick'}
     <ConnectPicker where={plus.where} choices={plus.choices} error={dialogError} onpick={(id) => void pick(id)} oncancel={close} />
   {:else if stage === 'remove'}

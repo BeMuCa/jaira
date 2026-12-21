@@ -208,7 +208,6 @@ func TestWebRoadmapRefusalsWriteNothing(t *testing.T) {
 		{"no body", 400, "POST", "/milestones", ``},
 		{"unknown field", 400, "POST", "/milestones", `{"name":"x","colour":1}`},
 		{"unknown kind", 400, "GET", "/roadmap/connectable?kind=up&id=" + a, ``},
-		{"connect nothing", 400, "POST", "/milestones/alpha/connect", `{"after":[]}`},
 		{"unknown milestone, edit", 404, "PATCH", "/milestones/nope", `{"name":"nope"}`},
 		{"unknown milestone, connect", 404, "POST", "/milestones/nope/connect", `{"after":["alpha"]}`},
 		{"unknown milestone, colour", 404, "POST", "/milestones/nope/colour", ``},
@@ -327,5 +326,56 @@ func TestWebRoadmapTwinLabelsAndPlainText(t *testing.T) {
 	// A goal comes back exactly as typed (a flattened line), never interpreted.
 	if g := b.ls()["solo"]["goal"]; g != html {
 		t.Errorf("goal %v", g)
+	}
+}
+
+// None given is not none chosen: connecting at the far [+] sends after [] and
+// places the loose milestone as a swimlane top, as the terminal does; an edit
+// that names no predecessors changes neither the place nor the arrows, and
+// only an explicit [] makes a placed milestone a swimlane top.
+func TestWebRoadmapEmptyPredecessorsClass(t *testing.T) {
+	b := newRoadmapBoard(t)
+	a := b.create("alpha", "")
+	b.create("beta", "", a)
+	for _, n := range []string{"loose", "loose2"} {
+		if out, err := runCLI(t, b.dir, "milestone", "create", n); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+	}
+	placed := func(n string) bool { _, ok := b.ls()[n]["after"]; return ok }
+
+	// far [+]: connect with [] places it as its own swimlane.
+	b.want(200, "POST", "/milestones/loose/connect", `{"after":[]}`)
+	if !placed("loose") || len(afterOf(b.ls()["loose"])) != 0 {
+		t.Errorf("far connect: %v", b.ls()["loose"])
+	}
+
+	// goal-only edit of an unplaced milestone, with and without an after key.
+	for _, body := range []string{`{"name":"loose2","goal":"why"}`, `{"name":"loose2","goal":"why","after":null}`} {
+		b.want(200, "PATCH", "/milestones/loose2", body)
+		if placed("loose2") || b.ls()["loose2"]["goal"] != "why" {
+			t.Errorf("%s re-placed it or lost the goal: %v", body, b.ls()["loose2"])
+		}
+	}
+
+	// PATCH without after keeps predecessors; after [] drops them.
+	b.want(200, "PATCH", "/milestones/beta", `{"name":"beta","goal":"g"}`)
+	if got := afterOf(b.ls()["beta"]); !slices.Equal(got, []string{a}) {
+		t.Errorf("PATCH without after: %v", got)
+	}
+	b.want(200, "PATCH", "/milestones/beta", `{"name":"beta","goal":"g","after":[]}`)
+	if got := afterOf(b.ls()["beta"]); len(got) != 0 || !placed("beta") {
+		t.Errorf("PATCH with after []: %v", got)
+	}
+}
+
+// The terminal's key hint belongs to the terminal: the page's refusal of a
+// taken name says only that it exists.
+func TestWebRoadmapTakenNameRefusalCarriesNoTerminalKey(t *testing.T) {
+	b := newRoadmapBoard(t)
+	b.create("alpha", "")
+	_, ans := b.call("POST", "/milestones", `{"name":"alpha"}`)
+	if !strings.Contains(ans, "already exists") || strings.Contains(ans, "[+]") {
+		t.Errorf("answer %s", ans)
 	}
 }

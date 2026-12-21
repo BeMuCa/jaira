@@ -2,7 +2,6 @@ package milestone
 
 import (
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -79,24 +78,12 @@ func Connectable(all []*Milestone, kind Slot, id string) []string {
 	return out
 }
 
-// existsHint is CreatePlaced's refusal of a taken name: an *ExistsError that
-// also says what to do on the roadmap instead.
-type existsHint struct{ *ExistsError }
-
-func (e existsHint) Error() string {
-	return fmt.Sprintf("milestone %q already exists — c on a [+] connects it", e.Name)
-}
-func (e existsHint) Unwrap() error { return e.ExistsError }
-
 // CreatePlaced writes a new milestone placed after the given names, as
 // 'jaira milestone create --goal --after' does: under the lock, with a colour
 // no other milestone uses, refusing a name a milestone on the board has.
 func CreatePlaced(root string, lock Locker, rec Recorder, name, goal string, after []string) (*Milestone, error) {
 	return Create(root, lock, rec, func(existing []*Milestone) (*Milestone, error) {
-		var ee *ExistsError
-		if err := CheckFree(root, name); errors.As(err, &ee) {
-			return nil, existsHint{ee}
-		} else if err != nil {
+		if err := CheckFree(root, name); err != nil {
 			return nil, err
 		}
 		ms := New(name, AssignColour(existing, name), time.Now())
@@ -116,6 +103,11 @@ func CreatePlaced(root string, lock Locker, rec Recorder, name, goal string, aft
 // as it is, because normalizing it would rename a hand-named Q4.md to q4 on
 // every save of its goal.
 //
+// preds nil leaves the predecessors, and with them the milestone's place on the
+// roadmap, as they are; a non-nil list, empty included, is written (empty: a
+// swimlane top), so an edit that says nothing about them never re-places an
+// unplaced milestone or drops an arrow.
+//
 // Name, goal and predecessors are checked before anything is written, so a
 // form those checks refuse has written nothing. Then the rename goes the way
 // 'jaira milestone rename' goes and the rest is written under the new name; if
@@ -123,6 +115,7 @@ func CreatePlaced(root string, lock Locker, rec Recorder, name, goal string, aft
 // back as it was last known, and a *RecordError (the file written, only its ref
 // not queued) is the last thing that can come back with it.
 func EditFields(root string, lock Locker, rec Recorder, id, name, goal string, preds []string) (ms *Milestone, renamed bool, err error) {
+	given := preds != nil // checkNames turns an empty list into nil, so read it here
 	cur, err := Load(root, id)
 	if err != nil {
 		return nil, false, err
@@ -166,7 +159,9 @@ func EditFields(root string, lock Locker, rec Recorder, id, name, goal string, p
 			return err
 		}
 		ms.SetGoal(goal)
-		ms.SetAfter(ids)
+		if given {
+			ms.SetAfter(ids)
+		}
 		return nil
 	})
 	var re *RecordError

@@ -44,3 +44,15 @@ test('keyTaken: a modifier, a handled key or a field takes the key', async () =>
   assert.equal(keyTaken(press('e', { defaultPrevented: true })), true);
   assert.equal(keyTaken(press('e', { target: inside('dialog') })), true);
 });
+
+test('controlOwns: Enter on a button or link and arrows in a list stay with the control', async () => {
+  const { controlOwns } = await import('./keys.ts');
+  for (const where of ['button', 'a[href]', '[role="button"]'])
+    assert.equal(controlOwns(press('Enter', { target: inside(where) })), true, where);
+  for (const where of ['ul', 'ol', 'select', '[data-scroll]'])
+    assert.equal(controlOwns(press('ArrowDown', { target: inside(where) })), true, where);
+  assert.equal(controlOwns(press('Enter')), false);
+  assert.equal(controlOwns(press('ArrowDown')), false);
+  assert.equal(controlOwns(press('e', { target: inside('button') })), false);
+  assert.equal(controlOwns(press('Enter', { target: inside('ul') })), false);
+});
