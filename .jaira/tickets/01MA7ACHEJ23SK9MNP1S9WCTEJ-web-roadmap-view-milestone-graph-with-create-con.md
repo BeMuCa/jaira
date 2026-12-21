@@ -1,7 +1,7 @@
 ---
 id: 01MA7ACHEJ23SK9MNP1S9WCTEJ
 title: "Web Roadmap view: milestone graph with create, connect and edit"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,10 +19,10 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:11Z
-updated-at: 2026-12-21T18:16:46Z
+updated-at: 2026-12-21T18:20:45Z
 updated-by: Kinan
-claimed-by: DZQ75T-671070
-claimed-at: 2026-12-21T17:46:26Z
+claimed-by: DZQ75T-1464182
+claimed-at: 2026-12-21T18:17:28Z
 outcome-what: "Roadmap view in the web board: the terminal's L milestone roadmap as SVG bubbles (fill by done/total, arrows, [+] targets) with create, connect, edit (name, goal, after), next colour, remove from roadmap, a ticket list per bubble and 'Show on board'. The TUI's milestone write compositions moved into core/milestone/roadmap.go (CreatePlaced, EditFields, Connect, NextColour, Unplace, Placement, Connectable); the TUI calls them, layer_test.go untouched. New hub routes GET roadmap, roadmap/connectable and POST/PATCH milestones... answered by internal/cli webSource."
 outcome-why: "The TUI roadmap had no web counterpart, and its write rules lived inside the TUI. One extracted rule serves both screens, so a person at a [+] does the same thing on either, and layout, counts and member rows cannot differ."
 outcome-resolves: "DoD 1-7 (8 is for a person to look at in both themes). Checked concurrency, error paths, unusual input and permissions; found and fixed that the loop and colour checks work on IDs while page URLs carry names (Connect, NextColour, Unplace now resolve the milestone first)."
@@ -31,7 +31,7 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "dropped MilestoneForm's create branch {after: []} (RoadmapPage.submit always replaces after with the [+]'s plus.after; after is optional now); left controlOwns beside keyTaken (different question: control owns a key vs key typed/modified), TUI layer.go nil->[] guard (needed: EditFields reads nil as 'unchanged'), and the TUI-only ExistsError hint (single caller); no dead code left by eb18231f (existsHint and fmt import already removed)"
+review-gaps: "optimize pass 4 (d73bd6c1): dropped the targetKey re-export from widgets/roadmap-graph/index.ts (nothing outside the widget imports it; the test imports geometry.ts directly); the plus {#each} key now uses targetKey instead of rebuilding kind+id by hand. Left: closing flag and tick-then-focus in RoadmapPage are load-bearing (dialog focus return, [+] rendered after selection moves); focused() guard needed to avoid re-select loops."
 test-verdict: "pass: gates green (go build, go vet, go test ./... -race -count=1 RC=0; npm test 119 pass; npm build reproduces committed dist, tree clean); DoD 1-7 verified (7 'seen by a person' left open for the person); round-1 fixes confirmed on a scratch board over HTTP: far-[+] connect with after [] 200 and writes 'after: []', edit without after keeps predecessors and leaves an unplaced milestone unplaced, edit with explicit after [] makes a swimlane top, 409 on taken name no longer carries the TUI key hint, Enter/arrow guard controlOwns unit-tested and bubbles/plus handle Enter themselves; failure paths 400/404/409 (taken, cycle, self-cycle)/403 foreign Origin/415 text/plain with correct status; CRLF goal flattened; 6 parallel creates + CLI writer + colour step all landed, duplicate name raced to one 200 and one 409"
 hunt-verdict: "fail: bughunt done at 955698c4, 1 change blocker (two cursors: Enter on a focused bubble/[+] acts on DOM focus, not the arrow selection)"
 ---
@@ -113,3 +113,4 @@ Left alone: the server-side layout and the core/milestone extraction (pre-proces
 - **2026-12-21 18:11 · Kinan** — bughunt: done at 955698c4 - 1 finding (1 change, 1 blocker) in 11 modules, follow-up hunt after 69e8b067; concurrency, error paths, input, permissions checked; files: core/milestone/roadmap.go core/web/roadmap.go internal/cli/web_roadmap.go core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte core/web/ui/src/features/edit-milestone/ui/MilestoneForm.svelte core/web/ui/src/features/edit-milestone/ui/ConnectPicker.svelte core/web/ui/src/features/edit-milestone/model/after.ts core/web/ui/src/entities/milestone/api/roadmap.ts core/web/ui/src/entities/milestone/model/types.ts core/web/ui/src/shared/lib/keys.ts core/web/ui/src/pages/roadmap/model/show.ts core/web/ui/src/widgets/roadmap-graph/model/geometry.ts core/web/ui/src/widgets/roadmap-graph/ui/RoadmapGraph.svelte core/milestone/milestone.go core/milestone/layout.go core/web/hub.go internal/cli/web_board.go core/web/ui/src/app/App.svelte internal/tui/layer.go
 - **2026-12-21 18:11 · Kinan** — testing: class: two cursors on the Roadmap page (DOM focus vs sel), a key acting on one while the highlight and e/c/x/n follow the other; example: the hunter's bughunt: change note at 18:11 (RoadmapGraph.svelte:75 bubbleKey/plusKey with RoadmapPage.svelte:178 key: click alpha, ArrowDown highlights beta, Enter opens alpha). Round-1 findings (far [+] connect, empty-after edit, Enter on buttons) are fixed and verified over HTTP; this one is the Enter fix's neighbour: controlOwns hands Enter to any role=button, including the graph's own focused g, which acts on focus; fix: at the cause, one cursor: have arrows move DOM focus to the selected bubble/[+] (focus() on sel change inside the graph) or have bubbleKey/plusKey act on sel; add a test over the class (arrow then Enter and Space, bubble and [+])
 - **2026-12-21 18:16 · Kinan** — in-progress round 3: one cursor on the Roadmap page. Arrows now focus the selected bubble/[+] (graph.focusTarget, via tick so a new [+] exists), a focus or click on one sets sel (onfocus), and a dialog that gives focus back is ignored (closing flag) then focus returns to sel if it was in the graph. Checked in chromium on a scratch board: click, arrows, Enter opens the highlighted one, Tab moves sel. Test: geometry.test.ts targetKey over arrow steps (no DOM test setup: node --test only).
+- **2026-12-21 18:17 · Kinan** — critique round 4: read only d73bd6c1 against the testing round-2 two-cursor finding - addressed at the cause as testing's first option: arrows focus the selected bubble/[+] via graph.focusTarget (tick so a new below/[+] exists), onfocus sets sel, so Enter/Space on the focused g act on the highlighted one; closing flag stops the dialog's focus restore from moving sel, then focus returns to sel only if it was in the graph (keep). targetKey is the single DOM name shared by graph and page, uniqueness tested in geometry.test.ts. Nothing new raised; whole diff >50 lines (send-back came from testing, not review), so optimize runs as its own lane.

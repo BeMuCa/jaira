@@ -102,7 +102,7 @@
       {/if}
     {/each}
 
-    {#each plus as t (t.target.kind + t.target.id)}
+    {#each plus as t (targetKey(t.target))}
       <g
         class="plus" class:selected={same(sel, t.target)} role="button" tabindex="0" aria-label={plusLabel(t.target)}
         data-target={targetKey(t.target)} onfocus={() => focused(t.target)}
