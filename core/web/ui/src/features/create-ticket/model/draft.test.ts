@@ -5,37 +5,49 @@ import { dirty, drafts, leave, noState, noValues, oneLine, PLACEHOLDER, save, un
 
 const draft = (typed: Partial<Values> = {}): Draft => ({
   repo: 'r', board: '', lane: 'todo', id: 'ID', handle: 'H', title: 't', version: 'v1',
-  typed: { ...noValues(), ...typed }, saved: noValues(), sent: [], sentTags: [], known: noValues(), unsure: {}, shown: {}, shownAt: 0,
+  typed: { ...noValues(), ...typed }, saved: noValues(),
+  own: { line: { has: [], sent: [], dropped: [], asked: [], told: [] }, tag: { has: [], sent: [], dropped: [], asked: [], told: [] } },
+  retired: [], basis: '', known: noValues(), unsure: {}, shown: {}, shownAt: 0,
 });
 
 // A ticket in memory; `broken` names the call that fails, after it landed when
 // `lost` says the answer alone went missing.
 function rig() {
-  const r = { dod: [] as string[], state: [] as string[], version: 1, tags: [] as string[], fields: {} as object, calls: [] as string[], removed: false, broken: '', lost: false };
+  const r = { dod: [] as string[], state: [] as string[], version: 1, tags: [] as string[], fields: {} as object, names: [] as string[], typedElsewhere: false, calls: [] as string[], removed: false, broken: '', lost: false };
   const run = async (name: string, write: () => void) => {
     r.calls.push(name);
-    if (r.broken === name && !r.lost) throw new Error('boom');
+    if (r.broken === name && !r.lost) throw Object.assign(new Error('boom'), { status: 400 });
     write();
     if (r.broken === name) throw new Error('boom');
   };
   const api: Api = {
-    fields: async () => ({ ...r.fields, version: String(r.version) }),
-    dod: async () => r.dod.map((text, i) => ({ text, state: r.state[i] ?? 'todo' })),
+    read: async () => ({
+      ...r.fields, assignee_names: r.names, version: String(r.version), tags: [...r.tags],
+      dod_items: r.dod.map((text, i) => ({ text, state: r.state[i] ?? 'todo' })),
+    }),
     patch: async (_, f, version) => {
-      if (version !== String(r.version)) throw Object.assign(new Error('stale'), { status: 409 });
+      stale(version);
       await run('patch', () => (Object.assign(r.fields, f), r.version++));
-      return { ...r.fields };
     },
     // As the server has it: a rewrite collapses runs of blanks, an add does not.
-    setDod: (_, n, e) => run('dod', () => {
-      if (e.text !== undefined) r.dod[n - 1] = e.text.trim().split(/\s+/).join(' ');
-      if (e.state) r.state[n - 1] = e.state;
-    }),
-    addDod: (_, items) => run('dod', () => r.dod.push(...items)),
+    setDod: async (_, n, e, version) => {
+      stale(version);
+      await run('dod', () => {
+        if (e.text !== undefined) r.dod[n - 1] = e.text.trim().split(/\s+/).join(' ');
+        if (e.state) r.state[n - 1] = e.state;
+        r.version++;
+      });
+    },
+    addDod: (_, items) => run('dod', () => (r.dod.push(...items), r.version++)),
     tags: (_, add, remove) => run('tags', () => {
       r.tags = [...new Set([...r.tags.filter((t) => !remove.includes(t)), ...add])];
+      r.version++;
     }),
+    typedElsewhere: () => r.typedElsewhere,
     remove: () => run('remove', () => (r.removed = true)),
+  };
+  const stale = (version: string) => {
+    if (version !== String(r.version)) throw Object.assign(new Error('stale'), { status: 409 });
   };
   return Object.assign(r, { api });
 }
@@ -388,9 +400,9 @@ test('the CLI writing what was typed is no conflict', async () => {
 
 test('a 409 for a change to something else is read again and written', async () => {
   const r = rig();
-  const read = r.api.fields;
+  const read = r.api.read;
   let once = true;
-  r.api.fields = async (d) => {
+  r.api.read = async (d) => {
     const t = await read(d);
     if (once) r.version++; // a note lands between the read and the write
     once = false;
@@ -492,12 +504,90 @@ test('an assignee the server answers by name is not taken for a change', async (
   const patch = r.api.patch;
   r.api.patch = async (d, fields, version) => {
     await patch(d, fields, version);
-    if (fields.assignee === 'ada@x') Object.assign(r.fields, { assignee: 'Ada' });
-    return { ...r.fields };
+    if (fields.assignee === 'ada@x') (Object.assign(r.fields, { assignee: 'Ada' }), (r.names = ['Ada', 'ada@x']));
   };
   const d = draft({ assignee: 'ada@x' });
   await save(d, r.api);
   d.typed.assignee = 'bob';
   await save(d, r.api);
   assert.equal(on(r, 'assignee'), 'bob');
+});
+
+test('an alias whose answer was lost is not changed elsewhere', async () => {
+  const r = rig();
+  const patch = r.api.patch;
+  r.api.patch = async (d, fields, version) => {
+    await patch(d, fields, version);
+    Object.assign(r.fields, { assignee: 'Ada' });
+    r.names = ['Ada', 'ada@x'];
+    throw new Error('lost');
+  };
+  const d = draft({ assignee: 'ada@x' });
+  await assert.rejects(save(d, r.api));
+  r.api.patch = patch;
+  d.typed.assignee = 'bob';
+  await save(d, r.api);
+  assert.equal(on(r, 'assignee'), 'bob');
+});
+
+test('what the board template preset is not changed elsewhere', async () => {
+  const r = rig();
+  cli(r, { goal: 'preset goal', assignee: 'Ada' });
+  const s = noState();
+  const q = drafts(s, r.api, async () => ({ id: 'ID', handle: 'H', title: 't', version: '2', goal: 'preset goal', assignee: 'Ada' }));
+  q.openBox('r', '', 'todo');
+  s.box!.title = 't';
+  await q.submit();
+  Object.assign(s.draft!.typed, { goal: 'mine', assignee: 'bob' });
+  await q.saveDraft();
+  assert.deepEqual([s.error, on(r, 'goal'), on(r, 'assignee')], ['', 'mine', 'bob']);
+});
+
+// One press, and the next one long enough after what it showed.
+const again = (d: Draft, r: ReturnType<typeof rig>) => save(d, r.api, true);
+
+for (const [how, take] of [
+  ['retired', (r: ReturnType<typeof rig>) => (r.state[1] = 'superseded')],
+  ['deleted by hand', (r: ReturnType<typeof rig>) => r.dod.splice(1, 1)],
+] as const)
+  test(`a line ${how} by the CLI and a tag removed there do not come back with the next save`, async () => {
+    const r = rig();
+    const d = draft({ dod: 'a\nb', tags: 'ui api' });
+    await again(d, r);
+    take(r);
+    r.tags = ['ui'];
+    r.version++;
+    Object.assign(d.typed, { dod: 'a\nb\nc', tags: 'ui api db' });
+    await assert.rejects(again(d, r), /"b" removed elsewhere.*"api" removed elsewhere/);
+    assert.deepEqual([held(r), r.tags], [['a', 'c'], ['ui', 'db']]);
+    assert.deepEqual([d.typed.dod, d.typed.tags, dirty(d)], ['a\nb\nc', 'ui api db', true]);
+    // Leaving is not the second press.
+    await assert.rejects(leave(d, r.api), /removed elsewhere/);
+    assert.deepEqual([held(r), r.tags], [['a', 'c'], ['ui', 'db']]);
+    await again(d, r);
+    assert.deepEqual([held(r).sort(), r.tags, dirty(d)], [['a', 'b', 'c'], ['ui', 'db', 'api'], false]);
+  });
+
+test('a line ticked between the read and the reword is not reworded', async () => {
+  const r = rig();
+  const d = draft({ dod: 'a' });
+  await again(d, r);
+  const read = r.api.read;
+  let once = true;
+  r.api.read = async (x) => {
+    const t = await read(x);
+    if (once) (r.state[0] = 'done'), r.version++; // the CLI, before the write
+    once = false;
+    return t;
+  };
+  d.typed.dod = 'z';
+  await assert.rejects(again(d, r), /"a" ticked or started/);
+  assert.deepEqual([r.dod, r.state[0]], [['a', 'z'], 'done']);
+});
+
+test('a ticket with text typed into its own fields is not deleted', async () => {
+  const r = rig();
+  r.typedElsewhere = true;
+  assert.equal(await leave(draft(), r.api), false);
+  assert.equal(r.removed, false);
 });

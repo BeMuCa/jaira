@@ -227,6 +227,8 @@ func (w *webSource) detailOf(t *ticket.Ticket, path string) (map[string]any, err
 	// together; PATCH takes it back as "version" to refuse a change made on a
 	// stale read (updated_at has a resolution of one second).
 	d["version"] = t.Version()
+	// The assignee reads as one name; a form that sent another needs them all.
+	d["assignee_names"] = coreidentity.People(w.root).Names(t.Assignee)
 	d["panel"] = w.panel(t, set)
 	return d, nil
 }

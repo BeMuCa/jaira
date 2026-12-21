@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:03Z
-updated-at: 2026-12-21T23:21:56Z
+updated-at: 2026-12-21T23:44:09Z
 updated-by: Kinan
 question: ""
 claimed-by: DZQ75T-122724
@@ -273,3 +273,5 @@ Cause, as I see it: the form is a second copy of what 7VBM68 builds. It saves al
 2. Patch the form again: the same "changed elsewhere" rule for DoD lines and tags, plus the item version from 7VBM68 (also needs its merge). The form stays as decided; expect at least one more critique and testing round, and two save mechanisms to maintain.
 - **2026-12-21 23:21 · Kinan** — decision (Kinan 2026-12-22): keep the separate new-ticket form with its one Save button; patch it again rather than replace it with 7VBM68's inline fields. Add the 'changed elsewhere' rule for DoD lines and tags and use 7VBM68's DoD item version. Teamlead: merging origin/feat/7vbm68 into feat/ywgzm3 now is allowed (stacked), 7VBM68 merges into the umbrella first.
 - **2026-12-21 23:21 · Kinan** — Teamlead, 2026-12-22: create every follow-up ticket with --assignee Kinan.
+- **2026-12-21 23:33 · Kinan** — PAUSE (Kinan via teamlead, 2026-12-22): the in-progress worker running now finishes its lane, its code is committed and pushed, then everything stops. No further lane, worker, merge or ticket until the teamlead says resume. After resuming, the next lane is critique, reading only the commits of this round.
+- **2026-12-21 23:44 · Kinan** — RESUME (teamlead, 2026-12-22): the pause is over. Work autonomously to signoff; the lane's tier decides the model (strong = opus, cheap = sonnet). Decide what follows from the ticket, the code or a rule and note it here; only a real product decision goes to the teamlead, so a critique or testing send-back no longer does by itself. Before signoff: merge origin/feat/web-board, rebuild dist, go test -race ./... and npm test, push, send the sha.

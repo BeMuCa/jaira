@@ -13,7 +13,8 @@
   import { SessionsStrip } from '@/widgets/sessions-strip';
   import { loadPanel, panel } from '@/entities/ticket';
   import { columns, cursor } from '@/entities/board';
-  import { create, DraftForm, openBox, settle, undo, unsaved, type Draft } from '@/features/create-ticket';
+  import { create, DraftForm, openBox, settle, undo, unsaved, watchTyped, type Draft } from '@/features/create-ticket';
+  import { draftsOf } from '@/features/edit-ticket';
   import { rows, TickPicker } from '@/features/filter-board';
   import { SearchDialog, type Hit } from '@/features/global-search';
   import { KeyMap } from '@/widgets/key-map';
@@ -166,6 +167,7 @@
   // One editor a ticket: while it is the draft, the panel is the form, never
   // the ticket's own fields.
   const ourDraft = $derived(!!create.draft && route.ticket === create.draft.id && route.repo === create.draft.repo);
+  watchTyped((repo, id) => draftsOf(repo, id).length > 0);
   let shown: Draft | null = null;
   $effect(() => {
     const here = onDraft ? create.draft : null;
