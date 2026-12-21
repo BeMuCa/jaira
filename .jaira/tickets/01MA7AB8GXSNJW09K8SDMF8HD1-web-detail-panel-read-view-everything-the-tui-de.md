@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB8GXSNJW09K8SDMF8HD1
 title: "Web detail panel, read view: everything the TUI detail shows"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,7 +19,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:29Z
-updated-at: 2026-12-21T16:48:48Z
+updated-at: 2026-12-21T16:57:28Z
 updated-by: Kinan
 claimed-by: DZQ75T-1943667
 claimed-at: 2026-12-21T16:41:00Z
@@ -31,7 +31,7 @@ round: 8
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "noteSpan's hand-rolled line loop is now one multiline regexp (^## Progress[ \\t\\r]*$), same matches, TestProgressHeadingIsAWholeLine green; the panel's {#each} blocks keyed on their own index lost the (i) key: an index key is what an unkeyed each does already, the built dist is byte-identical, keys.test.ts now asserts no panel each is keyed. Left as is: linkFor, placeLabel and the Relations dedupe, each minimal and called; the pre-existing second Progress-section readers in internal/cli/resume.go:181 and internal/cli/tickets.go:871 (EqualFold line scan, not noteSpan), outside this change"
+review-gaps: "20eacf22 judged: full.ts linkFor's resolved-only, upper-cased suffix fallback is minimal and is the one lookup blockers/firstBlocker/follows share, kept. Removed from full.test.ts the new test 'an ambiguous handle stays text even when another entry resolved to a full id ending in it' (the 'H' unknown beside full id a ending in H in the partial/ambiguous/unknown test already proves it) and the single-entry firstBlocker(['Q6VCHH']) assert (the two-entry firstBlocker in the same loop is the stronger case). Left as is: the trim on the own-text match but not on the fallback (server ids carry no whitespace; harmless); the pre-existing Progress readers in internal/cli/resume.go:181 and internal/cli/tickets.go:871, outside this change. dist byte-identical, npm test green."
 test-verdict: "fail: linkFor suffix fallback finds an unresolved superstring entry first, so blocked_by [ZZQ6VCHH,Q6VCHH] shows the real blocker Q6VCHH as text (linkFor returns undefined); gates green (go vet + race suite RC=0, npm test 93 pass), DoD 1-9 ticked, 10 left for the person; panel writes nothing"
 hunt-verdict: "fail: bughunt done at bab1144b, 1 change (blocker, same linkFor fallback at full.ts:92), 0 pre-existing; reproduced"
 review-verdict: "accept: DoD 1-9 are met by the diff and the race suite is green; one fix-now edge (a hand-written handle in blocked-by/follows renders as text instead of a link) goes back for one short round; DoD 10 is the person's"
@@ -144,3 +144,4 @@ Let stand, no finding: LaneFields/Stat/body stripping moved with no copy left in
 - **2026-12-21 16:40 · Kinan** — testing: class: linkFor fallback (core/web/ui/src/entities/ticket/model/full.ts:92) suffix-searches ALL links including place 'unknown' ones, so an unresolved entry that ends with a resolved sibling's handle is found first and the real match is never reached; example: blocked_by ['ZZQ6VCHH','Q6VCHH'], links [{id:'ZZQ6VCHH',place:'unknown'},{id:'01MA8AGVBK26ZDDD2RQDQ6VCHH',place:'board'}] -> linkFor(links,'Q6VCHH') returns undefined (reproduced with node --experimental-strip-types), so a real blocker shows as plain text and firstBlocker (b) skips it; follows (TicketPanel.svelte:49) uses the same lookup; neighbours: any unknown/ambiguous entry that is longer than and ends with a resolved handle, ordered before it; fix: at the cause, in the suffix fallback filter out place 'unknown' links before ls.find(endsWith) (own-text match stays first), then a test over the class (unknown superstring entry before and after a resolved handle, in linkFor, blockers and firstBlocker); rebuild dist. Gates were green: go vet + go test -race -count=1 ./... RC=0, npm test 93 pass.
 - **2026-12-21 16:46 · Kinan** — testing round 2 fix: linkFor suffix fallback now reads only resolved links (place !== unknown) and compares upper-cased ids; own-text match still wins first so an ambiguous handle stays text even beside a resolved sibling. Tests: unknown superstring before/after resolved sibling for linkFor/blockers/firstBlocker, ambiguous-vs-full-id sibling. dist rebuilt.
 - **2026-12-21 16:48 · Kinan** — dispatcher: restored .jaira/lanes/in-progress.md (jaira's own refresh of the shipped lane prompt, not this ticket) per teamlead, so it cannot block the move to signoff
+- **2026-12-21 16:50 · Kinan** — critique r8 (20eacf22 judged only): nothing left. Stands on testing note 16:40 / bughunt 16:35: their one finding (linkFor's suffix fallback scanned place 'unknown' links, so blocked_by ['ZZQ6VCHH','Q6VCHH'] hid the real Q6VCHH blocker) is answered in the callee - full.ts linkFor's fallback now skips place 'unknown' and compares upper-cased; own-text lookup still wins first so an ambiguous handle stays text. full.test.ts covers both link orders for linkFor/blockers/firstBlocker plus ambiguous-beside-full-id. Fix since review (ff170835) stays over 50 lines incl. dist, so optimize runs as its own lane.
