@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import {
     connectMilestone, createMilestone, editMilestone, fetchConnectable, fetchRoadmap, nextColour, unplaceMilestone,
     type Connectable, type Milestone, type MilestoneFields, type Roadmap, type Written,
@@ -32,13 +32,20 @@
   let dialogError = $state('');
   let reading = 0;
   let dlg = $state<HTMLDialogElement>();
+  let graph = $state<{ focusTarget(t: Target, keep?: boolean): void }>();
+  let closing = false; // the dialog giving focus back must not move the selection
 
   // One native modal dialog holds whichever step is open; Escape closes it
   // (its close event runs close()), and focus goes to the step's first control.
   $effect(() => {
     if (!dlg) return;
     if (stage === 'none') {
-      if (dlg.open) dlg.close();
+      if (dlg.open) {
+        closing = true;
+        dlg.close();
+        closing = false;
+        graph?.focusTarget(sel, true);
+      }
       return;
     }
     if (!dlg.open) dlg.showModal();
@@ -180,6 +187,7 @@
     if (dir) {
       const list = targets(data.grid, picture(data.grid), sel);
       sel = step(list, sel, dir);
+      void tick().then(() => graph?.focusTarget(sel)); // a [+] exists once the selection is on its bubble
     } else if (e.key === 'Enter') {
       if (sel.kind === 'bubble') detail = sel.id;
       else void activatePlus(sel);
@@ -209,8 +217,8 @@
     <div class="body">
       <div class="graph">
         <RoadmapGraph
-          {data} {sel}
-          onselect={(t) => (sel = t)}
+          bind:this={graph} {data} {sel}
+          onselect={(t) => { if (!closing) sel = t; }}
           onopen={(id) => (detail = id)}
           onplus={(t) => void activatePlus(t)}
         />

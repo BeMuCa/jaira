@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Grid } from '@/entities/milestone';
 import {
   BH, BW, CELL_H, CELL_W, LANE_GAP, PAD_X, PAD_Y, PLUS, arrowPath, filledCells, fillWidth, picture, settle, shortName,
-  step, targets,
+  step, targetKey, targets,
 } from './geometry.ts';
 
 const b = (id: string, lane: number, col: number, row: number, parent = '') => ({ id, lane, col, row, parent });
@@ -95,4 +95,22 @@ test('arrow keys steer to the nearest target in that direction', () => {
 test('a long name is cut and says so, a short one is whole', () => {
   assert.equal(shortName('q4'), 'q4');
   assert.equal(shortName('x'.repeat(40)), 'x'.repeat(17) + '…');
+});
+
+// One cursor: the page focuses the element named by targetKey(sel) after every
+// arrow, so Enter on the focused element acts on the highlighted one. That holds
+// only if each reachable target has a key of its own.
+test('every target the arrows reach has its own DOM key, and the cursor stays on it', () => {
+  let sel = settle(two, null);
+  const seen = new Set<string>();
+  for (const dir of ['down', 'right', 'down', 'left', 'up', 'right'] as const) {
+    const list = targets(two, picture(two), sel);
+    const keys = list.map((l) => targetKey(l.target));
+    assert.equal(new Set(keys).size, keys.length);
+    sel = step(list, sel, dir);
+    assert.ok(keys.includes(targetKey(sel)), `${dir} leaves the cursor on an element that exists`);
+    seen.add(targetKey(sel));
+  }
+  assert.ok(seen.size > 2);
+  assert.notEqual(targetKey({ kind: 'bubble', id: 'a' }), targetKey({ kind: 'below', id: 'a' }));
 });

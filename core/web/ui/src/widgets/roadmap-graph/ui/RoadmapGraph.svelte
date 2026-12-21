@@ -2,7 +2,7 @@
   import { slots } from '@/entities/board';
   import type { Roadmap } from '@/entities/milestone';
   import {
-    BH, BW, CELL_W, LANE_GAP, PAD_X, PAD_Y, arrowPath, fillWidth, picture, same, shortName, targets, type Target,
+    BH, BW, CELL_W, LANE_GAP, PAD_X, PAD_Y, arrowPath, fillWidth, picture, same, shortName, targetKey, targets, type Target,
   } from '../model/geometry';
 
   // The milestone roadmap as SVG: a bubble per placed milestone filled by
@@ -17,6 +17,20 @@
     onopen: (id: string) => void;
     onplus: (t: Target) => void;
   } = $props();
+
+  let frame: HTMLElement;
+
+  // Focus is the selection: the page moves it with the arrows (and after a
+  // dialog gives focus back), and a focus or click sets the selection, so Enter
+  // and Space always act on what is highlighted. `keep` leaves focus alone when
+  // it is outside the graph.
+  export function focusTarget(t: Target, keep = false) {
+    if (keep && !frame.contains(document.activeElement)) return;
+    frame.querySelector<SVGElement>(`[data-target="${CSS.escape(targetKey(t))}"]`)?.focus();
+  }
+  const focused = (t: Target) => {
+    if (!same(sel, t)) onselect(t);
+  };
 
   const p = $derived(picture(data.grid));
   const byId = $derived(Object.fromEntries(data.milestones.map((m) => [m.id, m])));
@@ -48,7 +62,7 @@
   const twin = (id: string) => !!byId[id] && byId[id].label !== byId[id].name;
 </script>
 
-<div class="frame">
+<div class="frame" bind:this={frame}>
   <svg width={p.width} height={p.height} viewBox="0 0 {p.width} {p.height}" role="group" aria-label="Milestone roadmap">
     <defs>
       <marker id="roadmap-head" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
@@ -73,6 +87,7 @@
       {#if m}
         <g
           class="bubble" class:selected role="button" tabindex="0" aria-pressed={selected}
+          data-target={targetKey({ kind: 'bubble', id: b.id })} onfocus={() => focused({ kind: 'bubble', id: b.id })}
           aria-label="{m.label}, {m.done} of {m.total} tickets done"
           style:--d={c?.dark} style:--l={c?.light}
           onclick={() => { onselect({ kind: 'bubble', id: b.id }); onopen(b.id); }}
@@ -90,6 +105,7 @@
     {#each plus as t (t.target.kind + t.target.id)}
       <g
         class="plus" class:selected={same(sel, t.target)} role="button" tabindex="0" aria-label={plusLabel(t.target)}
+        data-target={targetKey(t.target)} onfocus={() => focused(t.target)}
         onclick={() => { onselect(t.target); onplus(t.target); }}
         onkeydown={(e) => plusKey(e, t.target)}
       >

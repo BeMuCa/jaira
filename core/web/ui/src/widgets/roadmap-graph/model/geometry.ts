@@ -101,6 +101,10 @@ export function targets(grid: Grid, p: Pictured, sel: Target | null): Placed[] {
   return out;
 }
 
+// The one name of a target for the DOM: the graph writes it on the element, the
+// page looks the selected element up by it, so focus and selection are one cursor.
+export const targetKey = (t: Target) => `${t.kind}:${t.id}`;
+
 export const same = (a: Target | null, b: Target | null) => !!a && !!b && a.kind === b.kind && a.id === b.id;
 
 export type Dir = 'left' | 'right' | 'up' | 'down';
