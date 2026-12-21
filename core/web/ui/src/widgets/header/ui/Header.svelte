@@ -3,12 +3,19 @@
   import Icon from '@/shared/ui/Icon.svelte';
 
   let {
-    title, open, filter = $bindable(''), needsMe = $bindable(false), error, onmenu, extra, warnings = [], toFile = 0,
+    title, open, q, scope, needsMe, error, onmenu, extra, warnings = [], toFile = 0,
+    onquery, onneeds, onnew, onpick, onsearch,
   }: {
     title: string;
     open: number | null;
-    filter: string;
+    q: string; // the filter in the address
+    scope: string; // the repository it belongs to
     needsMe: boolean;
+    onquery: (q: string) => void;
+    onneeds: () => void;
+    onnew: () => void;
+    onpick: (which: 'people' | 'milestone' | 'tags') => void;
+    onsearch: () => void;
     error?: string;
     onmenu: () => void;
     extra?: Snippet; // the update pill and the bell
@@ -17,6 +24,29 @@
     warnings?: string[];
     toFile?: number;
   } = $props();
+
+  // The box holds its own text and tells the address 200 ms after the last key;
+  // what the address says otherwise (a picker, back, another repo) replaces it.
+  let text = $state('');
+  let sent = '';
+  let at = '';
+  let timer: ReturnType<typeof setTimeout>;
+  $effect(() => {
+    if (q === sent && scope === at) return;
+    clearTimeout(timer);
+    at = scope;
+    sent = text = q;
+  });
+  function typed() {
+    clearTimeout(timer);
+    timer = setTimeout(() => onquery((sent = text)), 200);
+  }
+  // Esc clears a filled box (the browser does that itself); in an empty one it
+  // gives the keys back to the board.
+  function key(e: KeyboardEvent) {
+    const input = e.currentTarget as HTMLInputElement;
+    if (e.key === 'Escape' && !input.value) input.blur();
+  }
 </script>
 
 <header class="head">
@@ -40,12 +70,20 @@
   {@render extra?.()}
   <label class="search">
     <Icon name="search" size={16} />
-    <input type="search" placeholder="Filter" aria-label="Filter tickets" bind:value={filter} />
+    <input id="board-filter" type="search" placeholder="Filter" aria-label="Filter tickets" bind:value={text} oninput={typed} onkeydown={key} />
   </label>
-  <button class="toggle" class:on={needsMe} aria-pressed={needsMe} onclick={() => (needsMe = !needsMe)}>
+  <span class="picks">
+    <button class="toggle" onclick={() => onpick('people')} title="Pick people (u)">People</button>
+    <button class="toggle" onclick={() => onpick('milestone')} title="Pick milestones (M)">Milestones</button>
+    <button class="toggle" onclick={() => onpick('tags')} title="Pick tags (t)">Tags</button>
+  </span>
+  <button class="toggle" onclick={onsearch} title="Search all repositories (Ctrl/Cmd-K)" aria-label="Search all repositories">
+    <Icon name="search" size={16} />
+  </button>
+  <button class="toggle" class:on={needsMe} aria-pressed={needsMe} onclick={onneeds} title="Only what needs a person (h)">
     <Icon name="user" size={16} /><span>Needs me</span>
   </button>
-  <button class="new" disabled title="Coming with the create-ticket form" aria-label="New ticket">
+  <button class="new" onclick={onnew} title="New ticket (n)" aria-label="New ticket">
     <Icon name="plus" size={16} /><span>New ticket</span>
   </button>
 </header>
@@ -86,7 +124,7 @@
   .toggle:hover { background: var(--hover); }
   .toggle.on { border-color: var(--waiting); color: var(--waiting); }
   .new { background: var(--text); color: var(--bg); border-color: var(--text); }
-  .new:disabled { opacity: 0.4; cursor: not-allowed; }
+  .picks { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 
   @media (max-width: 699px) {
     .head { padding: 0.7rem 0.75rem; }

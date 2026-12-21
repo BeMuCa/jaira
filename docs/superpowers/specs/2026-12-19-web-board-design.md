@@ -86,6 +86,7 @@ paths are under one origin, `http://127.0.0.1:4747`.
 | `POST /api/repos` | built | `{"root": abs path}` serves one more repository until the hub stops. Behind the usual write guard plus a loopback peer check; body at most 64 KiB (413). Relative path or malformed body 400, a root that is not a jaira board 422 (not kept, not listed). Answers the `RepoInfo`; a listed root adds nothing. |
 | `GET /api/repos` | built | `[{key, name, root, open, start?, hidden?, error?}]` in project-list order. `open` is the open-ticket count; `start` is true on the repo the legacy `/api/` epic endpoints serve. A repo that cannot be opened is listed with `error`; the others serve. A start repo the project list does not hold (a linked worktree) is appended last with `start` and `hidden`, so the UI knows what `/api/` serves; the UI never lists or selects it. |
 | `GET /api/events` | built | Server-sent events, below. |
+| `GET /api/search?q=` | built (YWGZM3) | The board filter (`core/filter`) over every ticket of every listed repository: all boards, refs, logbook, archive. `{results[{repo, repo_name, board, id, handle, title, lane, place, updated_at}], more, errors[{repo, error}]}`, newest first, at most 50 per repository (`more` says one had more). A repository that cannot be opened, or takes over 5 s, is named in `errors` and the others still answer. An empty `q` finds nothing. |
 
 The list is the project list plus the repo `jaira web` was started in
 (remembered with `project.Remember`), reconciled every 2 s: a repo added to or
@@ -96,7 +97,7 @@ failed to open is retried on each.
 
 | Method, path | Status | Answer |
 |---|---|---|
-| `GET /api/repos/{repo}/board?board=` | built | `{board, boards, lanes[{id,name,kind}], tickets{<lane>: [...]}, tags{name: ansi256}, milestones[{id,name,colour,status,members}], sessions, unsent[ids], warnings}`. `kind` is `work`, `human`, `terminal` or `parking`. Tickets per lane are the `jaira list --json` objects, sorted `updated_at` newest first. Unknown board: 404. |
+| `GET /api/repos/{repo}/board?board=&q=` | built | `{board, boards, lanes[{id,name,kind,default?}], marks[{field,text}], tickets{<lane>: [...]}, tags{name: ansi256}, milestones[{id,name,colour,status,members}], sessions, unsent[ids], warnings}`. `kind` is `work`, `human`, `terminal` or `parking`. Tickets per lane are the `jaira list --json` objects, sorted `updated_at` newest first. `q` is the terminal board's filter, evaluated by `core/filter`: the answer stays whole, a ticket or logbook card that does not match carries `card.hidden`, and `marks` lists the words a card may highlight (`field` empty for anywhere, else title, goal, id, assignee). Unknown board: 404. |
 | `GET /api/repos/{repo}/tickets/{id}` | built | The ticket as `jaira show --json` prints it, found wherever it lies (board, ref, logbook, archive), every key unchanged, plus one key, `panel`: `{notes[{at,author,text}], rest, waiting (answer\|sign-off\|""), owed{field: lane}, sources{field: [lane]}, lane_fields[{field,value}], missing[], commits{shas, source, stat}, links{<kind>: [...]}}` - the pieces the TUI detail and sign-off screens derive, computed by the same core helpers (`gitrepo.Stat`, `gate.LaneFields`, `validate.Missing`, `gate.OwedBy`, `ticket.DropLeadingTitle`/`StripChecklistSections`/`StripNotes`). `stat` is empty when git cannot produce it. Unknown id: 404. |
 
 ### Writes (`GET tags` planned; `move` built in 94ZZ46, the rest in V5CF3Y)
@@ -119,7 +120,7 @@ same core function (`core/edit`). Every write answers with the ticket as `jaira 
 | `POST tickets/{id}/archive` | `jaira archive`; **built** (V5CF3Y) |
 | `POST tickets/{id}/restore` | `jaira restore`; **built** (V5CF3Y), tickets only |
 | `POST tickets/{id}/logbook` | `jaira logbook`; **built** (V5CF3Y) |
-| `DELETE tickets/{id}` `{confirm: <handle>}` | `jaira delete`, handle typed back; **built** (V5CF3Y) |
+| `DELETE tickets/{id}` `{confirm: <handle>, version?}` | `jaira delete`, handle typed back; **built** (V5CF3Y). With `version` (YWGZM3, how the page takes back an empty new ticket): 409 and the file stays when the ticket was written since, or a milestone or an epic lists it |
 | epics: `GET epics`, `POST epics`, `PATCH epics/{name}`, `POST epics/{name}/tickets`, `DELETE epics/{name}/tickets/{id}`, `POST epics/{name}/close`, `.../reopen`, `GET unassigned` | built, the old portal (D9) |
 | `GET lanes` | built (legacy shape: id, name, kind) |
 | `GET/PATCH settings` | the TUI settings screen (`S`): `logbook_days` (0..9999), `dispatch` (lanes\|worker), `chat_model` (the board's `.jaira/chat-model`), `language`, `default_board` `{lanes, options}`; unknown keys and out-of-range values 400, written through `settings.Update`; the theme is client-side; **built** (095710) |
@@ -170,7 +171,9 @@ taken from them; no Kanzo code or CSS (see the licence rule).
   Milestone roadmap, Settings; "Install app" when the browser offers it.
 - **Header**: repo name, open-ticket count, the filter field (same syntax as the
   TUI `/`: `key:value`, comma for or, quotes), chips for active filters, the
-  milestone and person pickers, "New ticket".
+  milestone, person and tag pickers, search, "Needs me", "New ticket". The
+  address carries the filter as `q=` and "Needs me" as `me=1`; a repository
+  switch clears both, a board switch keeps them.
 - **Board**: lanes left to right in the board's order, horizontal scroll. A lane
   has its name, kind icon and count, and its cards. Empty lanes are thin
   vertical strips with the name written sideways (D6); they take a drop. A
@@ -264,10 +267,13 @@ action; the web keeps the same letters. Not active while a text field has focus.
 | `j` `k` `↓` `↑` | next / previous card |
 | `g` `G` | first / last card in the lane |
 | `enter` | open the ticket in the drawer |
-| `esc` | close the drawer, clear selection, clear the filter |
+| `esc` | one step per press: dialog, title box, drawer, filter |
 | `/` | focus the filter |
 | `M` | milestone picker |
 | `u` | people picker |
+| `t` | tag picker |
+| `h` | needs me: only tickets in a person's lane or with an open question |
+| `Ctrl`/`Cmd`-`K` | search all repositories |
 | `z` | thin / wide empty lanes |
 | `c` | band on / off |
 | `n` | new ticket; in the drawer: a follow-up |
@@ -277,7 +283,7 @@ action; the web keeps the same letters. Not active while a text field has focus.
 | `x` | archive; `R` reject with a reason (restore brings either back) |
 | `X` | delete, after typing the handle back |
 | `a` | accept (on a ticket awaiting sign-off) |
-| `b` | open the blocker |
+| `b` | on the board: next board; in an open ticket: its first blocker |
 | `l` | linked tickets |
 | `y` | copy the full id |
 | `p` | repo / board switcher |

@@ -66,6 +66,9 @@ func TestWebSearchFindsFiledTickets(t *testing.T) {
 	filed := b.create("Old work")
 	b.want(200, "POST", "/"+filed+"/dod", `{"items":["zebracrossing painted"]}`)
 	b.want(200, "POST", "/"+filed+"/archive", "")
+	logged := b.create("Finished zebracrossing")
+	b.want(200, "POST", "/"+logged+"/move", `{"to":"done","force":true}`)
+	b.want(200, "POST", "/"+logged+"/logbook", "")
 	open := b.create("Open zebracrossing")
 	src := webSrc(t, b.dir)
 	hits, more, err := src.Search("zebracrossing", 50)
@@ -76,7 +79,7 @@ func TestWebSearchFindsFiledTickets(t *testing.T) {
 	for _, h := range hits {
 		place[h.ID] = h.Place
 	}
-	if len(hits) != 2 || more || place[filed] != "archive" || place[open] == "" {
+	if len(hits) != 3 || more || place[logged] != "logbook" || place[filed] != "archive" || place[open] == "" {
 		t.Errorf("hits = %+v", hits)
 	}
 	if hits, more, _ := src.Search("zebracrossing", 1); len(hits) != 1 || !more {
@@ -84,7 +87,7 @@ func TestWebSearchFindsFiledTickets(t *testing.T) {
 	}
 	var res web.SearchResult
 	hubGet(t, b.h, "/api/search?q="+url.QueryEscape("zebracrossing"), &res)
-	if len(res.Results) != 2 || res.Results[0].Repo == "" || len(res.Errors) != 0 {
+	if len(res.Results) != 3 || res.Results[0].Repo == "" || len(res.Errors) != 0 {
 		t.Errorf("api = %+v", res)
 	}
 }

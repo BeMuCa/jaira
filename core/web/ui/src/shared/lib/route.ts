@@ -13,9 +13,11 @@ export interface Route {
   board: string; // '' is the default board
   ticket: string; // '' is no panel
   wide: boolean; // the panel covers the main area
+  q: string; // the board filter, as typed
+  me: boolean; // only what needs a person
 }
 
-export const emptyRoute: Route = { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false };
+export const emptyRoute: Route = { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false, q: '', me: false };
 
 const isView = (v: string): v is View => (VIEWS as readonly string[]).includes(v);
 
@@ -40,6 +42,8 @@ export function parse(hash: string, search = ''): Route {
     board: params.get('board') ?? '',
     ticket: params.get('ticket') ?? '',
     wide: params.get('wide') === '1',
+    q: params.get('q') ?? '',
+    me: params.get('me') === '1',
   };
 }
 
@@ -48,6 +52,8 @@ export function format(r: Route): string {
   if (r.board) p.set('board', r.board);
   if (r.ticket) p.set('ticket', r.ticket);
   if (r.ticket && r.wide) p.set('wide', '1'); // wide is a way of showing a ticket: without one it is nothing
+  if (r.q) p.set('q', r.q);
+  if (r.me) p.set('me', '1');
   const q = p.toString();
   return `#/${encodeURIComponent(r.repo)}/${r.view}${q ? '?' + q : ''}`;
 }
@@ -65,4 +71,11 @@ export function stripRepo(search: string): string {
 // back button.
 export function pushes(a: Route, b: Route): boolean {
   return a.repo !== b.repo || a.board !== b.board || a.view !== b.view;
+}
+
+// What a step leads to. Another repository starts unfiltered, as the terminal
+// board does when it opens one; another board keeps the filter.
+export function step(cur: Route, next: Partial<Route>): Route {
+  const cleared = next.repo !== undefined && next.repo !== cur.repo ? { q: '', me: false } : {};
+  return { ...cur, ...cleared, ...next };
 }

@@ -3,4 +3,5 @@ export type {
 } from './model/types';
 export { slots } from './model/colour';
 export { columns, nextBoard, type Card } from './model/columns';
-export { boardView, toggleBand, toggleWiden } from './model/view.svelte';
+export { isCursorKey, move as moveCursor } from './model/cursor';
+export { boardView, cursor, toggleBand, toggleWiden } from './model/view.svelte';

@@ -367,3 +367,18 @@ test('a correction names the repository when that is what is gone, else the boar
   assert.equal(correctionNotice({ repo: 'a', board: '' }, { repo: '', board: '' }), '');
   assert.equal(correctionNotice({ repo: 'a', board: '' }, { repo: '', board: 'ops' }), '');
 });
+
+test('an answer for an older filter is dropped and the old board stays until the new one is there', async () => {
+  const r = await started([repo('a')]);
+  await r.answer(B('a'), { n: 1 });
+  r.live.select('a', '', 'one');
+  assert.equal(r.state.data?.n, 1);
+  r.live.select('a', '', 't w&');
+  await r.answer(`${B('a')}&q=one`, { n: 2 });
+  assert.equal(r.state.data?.n, 1);
+  await r.answer(`${B('a')}&q=${encodeURIComponent('t w&')}`, { n: 3 });
+  assert.equal(r.state.data?.n, 3);
+  r.live.select('a', '', '');
+  await r.answer(B('a'), { n: 4 });
+  assert.equal(r.state.data?.n, 4);
+});

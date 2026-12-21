@@ -12,9 +12,15 @@
   import { TicketPanel } from '@/widgets/ticket-panel';
   import { SessionsStrip } from '@/widgets/sessions-strip';
   import { loadPanel, panel } from '@/entities/ticket';
+  import { columns, cursor } from '@/entities/board';
+  import { create, DraftForm, openBox, settle, undo, unsaved, type Draft } from '@/features/create-ticket';
+  import { rows, TickPicker } from '@/features/filter-board';
+  import { SearchDialog, type Hit } from '@/features/global-search';
+  import { KeyMap } from '@/widgets/key-map';
+  import { setTerm, splitTerm } from '@/shared/lib/filterterm';
   import { neighbour } from '@/shared/lib/neighbour';
   import { correction, correctionNotice, epicsNotice, repoListState } from '@/shared/lib/live';
-  import { globalKey } from '@/shared/lib/keys';
+  import { globalKey, searchKey } from '@/shared/lib/keys';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { install, installApp } from './model/install.svelte';
@@ -28,7 +34,7 @@
   // The address is the source of truth: whatever it says is what the store is
   // asked for. The store answers with what actually exists...
   $effect(() => {
-    select(route.repo, route.board);
+    select(route.repo, route.board, route.q);
   });
   // ...and when that differs (repo removed, board unknown) the address is
   // corrected in place, without a history entry.
@@ -84,8 +90,14 @@
   });
   const panelError = $derived(repoInfo?.error || panel.error);
   const parking = $derived(lanes.find((l) => l.id === panel.ticket?.status)?.kind === 'parking');
+  // What the board shows besides the filter's answer: needs-me, and the ticket
+  // just created, whatever the filter says of it.
+  const show = $derived({ needsMe: route.me, draft: create.made });
+  // j and k step over what the board shows, the open ticket included.
   const step = (dir: 1 | -1) => {
-    const next = live.data ? neighbour(live.data.tickets, route.ticket, dir) : null;
+    const cols = live.data ? columns(live.data, false, { needsMe: route.me, draft: ticket?.id }) : [];
+    const lists = Object.fromEntries(cols.map((c) => [c.lane.id, c.cards.filter((x) => !x.filed).map((x) => x.ticket)]));
+    const next = live.data ? neighbour(lists, route.ticket, dir) : null;
     if (next && next !== route.ticket) go({ ticket: next });
   };
   const error = $derived(
@@ -102,13 +114,79 @@
     to({ view: v, ticket: '' });
     layout.drawer = false;
   };
+
+  let dialog = $state<'' | 'people' | 'milestone' | 'tags' | 'search' | 'help'>('');
+  const PICKERS = {
+    people: { key: 'user', own: 'u', title: 'People' },
+    milestone: { key: 'milestone', own: 'M', title: 'Milestones' },
+    tags: { key: 'tag', own: 't', title: 'Tags' },
+  } as const;
+  const picker = $derived(dialog === 'people' || dialog === 'milestone' || dialog === 'tags' ? PICKERS[dialog] : null);
+  // A new filter lets go of the ticket kept on screen for having been created.
+  const filterBy = (next: { q?: string; me?: boolean }) => {
+    create.made = create.draft?.id ?? '';
+    go(next);
+  };
+
+  const onDefaultBoard = () => (live.board === 'default' ? '' : live.board);
+  function newTicket() {
+    const lane = lanes.find((l) => l.default) ?? lanes[0];
+    if (!lane) return;
+    if (route.view !== 'board') to({ view: 'board', ticket: '' });
+    openBox(live.repo, onDefaultBoard(), lane.id);
+  }
+  function created(d: Draft) {
+    to({ repo: d.repo, board: d.board, view: 'board', ticket: d.id });
+    refresh();
+  }
+  function act(name: 'new' | 'filter' | 'people' | 'milestone' | 'tags' | 'needs-me' | 'clear') {
+    if (name === 'new') newTicket();
+    else if (name === 'filter') {
+      const box = document.getElementById('board-filter') as HTMLInputElement | null;
+      box?.focus();
+      box?.select();
+    } else if (name === 'needs-me') filterBy({ me: !route.me });
+    else if (name === 'clear') filterBy({ q: '' });
+    else dialog = name;
+  }
+  function openHit(h: Hit) {
+    dialog = '';
+    cursor.id = h.id;
+    to({ repo: h.repo, board: h.board, view: 'board', ticket: h.id, q: '', me: false });
+  }
+
+  // The new ticket's form is left by every way the panel is: Esc, x, another
+  // ticket, view, board or repo. One effect sees them all.
+  const onDraft = $derived(
+    !!create.draft && route.view === 'board' && route.ticket === create.draft.id &&
+    route.repo === create.draft.repo && route.board === create.draft.board,
+  );
+  let inDraft = false;
+  $effect(() => {
+    const here = onDraft;
+    untrack(() => {
+      if (inDraft && !here) void settle().then(refresh);
+      inDraft = here;
+    });
+  });
+  const backToDraft = () => {
+    const d = create.draft;
+    if (d) to({ repo: d.repo, board: d.board, view: 'board', ticket: d.id });
+  };
 </script>
 
-<svelte:window onkeydown={(e) => {
-  const k = globalKey(e);
-  if (k === 'roadmap' || k === 'settings') { e.preventDefault(); pick(k); }
-  else if (k === 'refresh') { e.preventDefault(); refresh(); }
-}} />
+<svelte:window
+  onkeydown={(e) => {
+    if (searchKey(e)) { e.preventDefault(); dialog = 'search'; return; }
+    const k = globalKey(e);
+    if (k === 'roadmap' || k === 'settings') pick(k);
+    else if (k === 'refresh') refresh();
+    else if (k === 'help') dialog = 'help';
+    else return;
+    e.preventDefault();
+  }}
+  onbeforeunload={(e) => unsaved() && e.preventDefault()}
+/>
 
 <div class="shell">
   <Sidebar
@@ -134,8 +212,14 @@
     <Header
       title={repoInfo?.name ?? 'jaira'}
       open={repoInfo && !repoInfo.error ? repoInfo.open : null}
-      bind:filter={shell.filter}
-      bind:needsMe={shell.needsMe}
+      q={route.q}
+      scope={live.repo}
+      needsMe={route.me}
+      onquery={(q) => filterBy({ q })}
+      onneeds={() => filterBy({ me: !route.me })}
+      onnew={newTicket}
+      onpick={(which) => (dialog = which)}
+      onsearch={() => (dialog = 'search')}
       {error}
       warnings={live.data?.warnings ?? []}
       toFile={live.data?.to_file ?? 0}
@@ -173,6 +257,11 @@
           {:else if live.data}
             <BoardPage
               data={live.data}
+              repo={live.repo}
+              {show}
+              filter={route.q}
+              onaction={act}
+              oncreated={created}
               stale={error}
               notice={shell.notice}
               ticket={ticket?.id ?? route.ticket}
@@ -190,8 +279,7 @@
             refresh={live.data}
             onticket={(id) => go({ ticket: id })}
             onshow={(label) => {
-              shell.filter = withMilestone(shell.filter, label);
-              to({ view: 'board', ticket: '' });
+              to({ view: 'board', ticket: '', q: withMilestone(route.q, label) });
             }}
           />
         {:else}
@@ -222,19 +310,56 @@
       onresize={setPanelW}
       onwide={() => go({ wide: !route.wide })}
     >
-      <TicketPanel
-        ticket={panel.ticket}
-        id={route.ticket}
-        loading={!panelError && (panel.loading || panel.id === '')}
-        notFound={panel.notFound}
-        error={panelError}
-        {parking}
-        onopen={(id) => go({ ticket: id })}
-        onstep={step}
-      />
+      {#if onDraft}
+        <DraftForm
+          people={live.data ? rows(live.data, 'user').map((r) => r.value) : []}
+          tags={live.data ? rows(live.data, 'tag').map((r) => r.value) : []}
+          onclose={() => go({ ticket: '', wide: false })}
+        />
+      {:else}
+        <TicketPanel
+          ticket={panel.ticket}
+          id={route.ticket}
+          loading={!panelError && (panel.loading || panel.id === '')}
+          notFound={panel.notFound}
+          error={panelError}
+          {parking}
+          onopen={(id) => go({ ticket: id })}
+          onstep={step}
+        />
+      {/if}
     </PanelSlot>
   {/if}
 </div>
+
+{#if picker && live.data}
+  <TickPicker
+    title={picker.title}
+    own={picker.own}
+    rows={rows(live.data, picker.key)}
+    picked={splitTerm(route.q, picker.key).values}
+    onapply={(values) => { filterBy({ q: setTerm(route.q, picker.key, values) }); dialog = ''; }}
+    onclose={() => (dialog = '')}
+  />
+{:else if dialog === 'search'}
+  <SearchDialog onopen={openHit} onclose={() => (dialog = '')} />
+{:else if dialog === 'help'}
+  <KeyMap onclose={() => (dialog = '')} />
+{/if}
+
+{#if create.removed || (create.error && !onDraft)}
+  <div class="toast" role="status">
+    {#if create.removed}
+      <span>Empty ticket removed: {create.removed.title}</span>
+      <button onclick={() => void undo().then((d) => d && created(d))}>Undo</button>
+      <button onclick={() => (create.removed = null)}>Dismiss</button>
+    {:else}
+      <span>{create.error}</span>
+      {#if create.draft}<button onclick={backToDraft}>Back to it</button>{/if}
+      <button onclick={() => (create.error = '')}>Dismiss</button>
+    {/if}
+  </div>
+{/if}
 
 <style>
   .shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
@@ -246,6 +371,12 @@
   .state.full { padding: 0; height: 100%; }
   .muted { color: var(--muted); }
   code { font-family: var(--mono); }
+  .toast {
+    position: fixed; z-index: 30; left: 50%; bottom: 1rem; transform: translateX(-50%); display: flex; align-items: center; gap: 0.6rem;
+    max-width: 92vw; padding: 0.5rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); box-shadow: var(--shadow);
+  }
+  .toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast button { padding: 0.2rem 0.7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
 
   @media (max-width: 699px) {
     .portal { padding: 0.25rem 0.75rem 1rem; }

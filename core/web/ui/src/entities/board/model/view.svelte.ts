@@ -19,3 +19,6 @@ export function toggleBand() {
   boardView.band = !boardView.band;
   writeSetting(BAND_KEY, boardView.band ? '1' : '0');
 }
+
+// The card j, k and the arrows are on; the lane picker reads it too.
+export const cursor = $state({ id: '' });

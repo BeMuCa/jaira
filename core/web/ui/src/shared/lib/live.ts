@@ -96,6 +96,9 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
   let s = initialState<B>();
   let wantRepo = '';
   let wantBoard = '';
+  // The board filter. A changed one keeps the board on screen until the
+  // answer for it is there.
+  let wantQ = '';
   let running = false;
   let dirty = false; // something happened while paused
   let stream: Stream | null = null;
@@ -155,6 +158,8 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
   const loadBoard = coalesced(async () => {
     const repo = s.repo;
     const board = s.board;
+    const q = wantQ;
+    const stale = () => !running || repo !== s.repo || board !== s.board || q !== wantQ;
     const info = s.repos.find((r) => r.key === repo);
     if (!repo || !info) return;
     if (info.error) {
@@ -163,9 +168,9 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
     }
     let data: unknown;
     try {
-      data = await deps.get(`/api/repos/${enc(repo)}/board?board=${enc(board)}`);
+      data = await deps.get(`/api/repos/${enc(repo)}/board?board=${enc(board)}${q ? `&q=${enc(q)}` : ''}`);
     } catch (e) {
-      if (!running || repo !== s.repo || board !== s.board) return;
+      if (stale()) return;
       if (s.paused) return void (dirty = true);
       if ((statusOf(e) === 404 || statusOf(e) === 400) && board !== '') {
         // An unknown board (404) or a name the server refuses (400: a typed
@@ -180,7 +185,7 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
       set({ boardError: message(e) });
       return;
     }
-    if (!running || repo !== s.repo || board !== s.board) return; // stale answer
+    if (stale()) return; // an older answer arriving after a newer question
     if (s.paused) return void (dirty = true);
     set({ data: data as B, boardError: '' });
   });
@@ -260,10 +265,15 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
       stream?.close();
       stream = null;
     },
-    select(repo: string, board: string) {
+    select(repo: string, board: string, q = '') {
+      const refiltered = q !== wantQ;
       wantRepo = repo;
       wantBoard = board;
-      if (s.reposLoaded) reconcile();
+      wantQ = q;
+      if (!s.reposLoaded) return;
+      const before = `${s.repo} ${s.board}`;
+      reconcile(); // loads by itself when the repo or board moved
+      if (refiltered && before === `${s.repo} ${s.board}`) void loadBoard();
     },
     // Read everything again now: a write the watcher does not see (settings.json,
     // the catalogue) changes what the board shows.
