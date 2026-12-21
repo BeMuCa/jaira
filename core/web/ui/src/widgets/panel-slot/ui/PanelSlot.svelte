@@ -58,7 +58,7 @@
     {:else}
       <h2>{ticket?.title ?? 'Ticket not on this board'}</h2>
       {#if ticket?.epics?.length}
-        <p class="epics" title="Filter the board with epic:<name>">Epic {#each ticket.epics as e (e)}<span class="epic">{e}</span>{/each}</p>
+        <p class="epics">Epic {#each ticket.epics as e (e)}<span class="epic">{e}</span>{/each}</p>
       {/if}
     {/if}
   </div>

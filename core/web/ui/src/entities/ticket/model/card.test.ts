@@ -74,5 +74,5 @@ test('a card names the epic that counts it, and how many more', () => {
   assert.deepEqual(texts({ ...base, epics: [] }, lane()), []);
   assert.deepEqual(texts({ ...base, epics: ['magic-login'] }, lane()), ['◈ magic-login']);
   assert.deepEqual(texts({ ...base, epics: ['a-very-long-epic-name', 'b'] }, lane()), ['◈ a-very-long-e… +1']);
-  assert.match(cardFlags({ ...base, epics: ['x', 'y'] }, lane(), new Set())[0].title, /epic:x/);
+  assert.match(cardFlags({ ...base, epics: ['x', 'y'] }, lane(), new Set())[0].title, /In epic x, y/);
 });

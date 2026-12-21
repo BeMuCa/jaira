@@ -12,6 +12,7 @@
   import { EpicList } from '@/widgets/epic-list';
   import { UnassignedList } from '@/widgets/unassigned-list';
   import { SyncStatus } from '@/widgets/sync-status';
+  import { HttpError } from '@/shared/api';
   import { clock } from '@/shared/lib';
 
   // The server fetches once a minute; the page rereads on the same beat, so
@@ -85,16 +86,19 @@
   // not answer in order. Only the one started last may write the page, or a
   // slow answer to the filter's old places would put it back.
   let loads = 0;
+  // Set when the page closes: a load still in flight must not write the shared
+  // lane colours of whatever view or repo came after it.
+  let gone = false;
   async function load() {
     const n = ++loads;
     try {
       const answers = await Promise.all([fetchEpics(repo), fetchUnassigned(repo, filed), fetchSync(repo), fetchLanes(repo)]);
-      if (n !== loads) return;
+      if (n !== loads || gone) return;
       [epics, unassigned, sync] = answers;
       setLanes(answers[3]);
       error = '';
     } catch (e) {
-      if (n === loads) error = (e as Error).message;
+      if (n === loads && !gone) error = (e as Error).message;
     }
   }
 
@@ -136,8 +140,14 @@
     const fetched = sync.last_fetch;
     try {
       sync = await fetchSync(repo);
-    } catch {
-      lostSince ??= new Date().toISOString();
+    } catch (e) {
+      // An HTTP error is an answer: the command runs and says what is wrong.
+      if (e instanceof HttpError) {
+        lostSince = null;
+        error = `jaira web answered ${e.status}: ${e.message}`;
+      } else {
+        lostSince ??= new Date().toISOString();
+      }
       return;
     }
     if (lostSince) {
@@ -152,6 +162,7 @@
     const t = setInterval(load, REFRESH_MS);
     const h = setInterval(heartbeat, HEARTBEAT_MS);
     return () => {
+      gone = true;
       clearInterval(t);
       clearInterval(h);
     };

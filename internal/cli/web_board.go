@@ -229,8 +229,8 @@ func epicsOf(names map[string][]string, id string) []string {
 // Scan is the cheap look the rescan takes: how many tickets are open and a
 // hash of everything a card shows that a file change would not announce - the
 // id, lane, time of change and ref state of every ticket, the writes waiting
-// in the outbox, the session files and the tag, milestone and lane files. A
-// move on a ref changes it though no file did, and so does an inotify event
+// in the outbox, the epics, the session files and the tag, milestone and lane
+// files. A move on a ref changes it though no file did, and so does an inotify event
 // that never came.
 func (w *webSource) Scan() (web.Scanned, error) {
 	w.mu.Lock()
@@ -268,6 +268,16 @@ func (w *webSource) Scan() (web.Scanned, error) {
 			}
 			sort.Strings(ids)
 			fmt.Fprintf(h, "outbox|%s\n", strings.Join(ids, ","))
+		}
+	}
+	// The epics live on refs and in the outbox, never in a file: a ticket sorted
+	// in or out moves no ticket and no watched file, yet it changes the epic
+	// flags on the cards and the panel.
+	if names, err := w.y.EpicNames(); err == nil {
+		for _, n := range names {
+			if c, err := w.y.EpicContent(n); err == nil {
+				fmt.Fprintf(h, "epic|%s|%x\n", n, sha256.Sum256(c))
+			}
 		}
 	}
 	if files, err := filepath.Glob(filepath.Join(w.s.SessionsDir(), "*.json")); err == nil {
