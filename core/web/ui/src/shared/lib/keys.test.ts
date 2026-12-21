@@ -56,3 +56,13 @@ test('controlOwns: Enter on a button or link and arrows in a list stay with the 
   assert.equal(controlOwns(press('e', { target: inside('button') })), false);
   assert.equal(controlOwns(press('Enter', { target: inside('ul') })), false);
 });
+
+test('S opens the settings, but not while typing or with a modifier', async () => {
+  const { opensSettings } = await import('./keys.ts');
+  assert.equal(opensSettings(press('S')), true);
+  assert.equal(opensSettings(press('s')), false);
+  assert.equal(opensSettings(press('S', { ctrlKey: true })), false);
+  assert.equal(opensSettings(press('S', { defaultPrevented: true })), false);
+  for (const where of ['input', 'textarea', 'select', '[contenteditable]', 'dialog', '[role="dialog"]'])
+    assert.equal(opensSettings(press('S', { target: inside(where) })), false, where);
+});

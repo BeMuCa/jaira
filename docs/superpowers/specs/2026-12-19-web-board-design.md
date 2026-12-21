@@ -122,7 +122,9 @@ same core function (`core/edit`). Every write answers with the ticket as `jaira 
 | `DELETE tickets/{id}` `{confirm: <handle>}` | `jaira delete`, handle typed back; **built** (V5CF3Y) |
 | epics: `GET epics`, `POST epics`, `PATCH epics/{name}`, `POST epics/{name}/tickets`, `DELETE epics/{name}/tickets/{id}`, `POST epics/{name}/close`, `.../reopen`, `GET unassigned` | built, the old portal (D9) |
 | `GET lanes` | built (legacy shape: id, name, kind) |
-| `GET/PATCH settings` | the TUI settings screen (`S`): default board, days of logbook the terminal lane shows; the theme is client-side |
+| `GET/PATCH settings` | the TUI settings screen (`S`): `logbook_days` (0..9999), `dispatch` (lanes\|worker), `chat_model` (the board's `.jaira/chat-model`), `language`, `default_board` `{lanes, options}`; unknown keys and out-of-range values 400, written through `settings.Update`; the theme is client-side; **built** (095710) |
+| `GET lane-editor`, `POST lane-editor/lanes` `{id}`, `DELETE lane-editor/lanes/{id}`, `POST .../lanes/{id}/move` `{delta}`, `.../publish`, `.../refresh`, `POST lane-editor/adopt` `{folder, id, overwrite}` | the TUI lane screen: the default board's lanes, by id, never by path (404 for an unknown id or folder); the same refusals as `jaira lanes` (a lane holding tickets, a move past either end: 409); **built** (095710) |
+| `GET/PUT lane-editor/lanes/{id}/file`, `POST lane-editor/new` | a lane file as text with its version (sha256); a save that does not parse, is over 1 MiB, keeps no id, or names the placeholder id is 400/409 and writes nothing; a stale version 409; a project lane is written through to its catalogue twin as the TUI does; **built** (095710) |
 | `GET release-notes` | what `jaira update` shows: the embedded notes since this board's last build |
 
 ### Live events
@@ -290,7 +292,6 @@ action; the web keeps the same letters. Not active while a text field has focus.
   leave the machine.
 - A server-side store, a database, a queue. Files, refs and git are the store.
 - Manual ordering inside a lane (D7).
-- Editing lane definitions in the page. Lanes are files under `.jaira/lanes`.
 - Real-time collaboration beyond git: two people see each other's changes on the
   next fetch (a minute), as the CLI does.
 - Non-loopback binding or TLS.

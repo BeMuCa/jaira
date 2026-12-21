@@ -1192,9 +1192,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var isErr bool
 		switch {
 		case msg.path != "":
-			text, isErr = catalogueNewLane(msg.path)
+			text, isErr = lane.CatalogueNewLane(msg.path)
 		case msg.syncTo != "":
-			text, isErr = writeThrough(msg.edited, msg.syncTo, msg.syncFrom)
+			text, isErr = lane.WriteThrough(msg.edited, msg.syncTo, msg.syncFrom)
 		}
 		// The new file may parse to a fresh lane, or to a warning if it was
 		// left unedited (an id collision with the last skeleton, say) — either

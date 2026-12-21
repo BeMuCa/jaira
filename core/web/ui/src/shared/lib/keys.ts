@@ -40,6 +40,10 @@ export function globalKey(e: BoardKeyLike): 'roadmap' | null {
   return e.key === 'L' ? 'roadmap' : null;
 }
 
+// S opens the settings, the terminal board's key. Never while typing, and never
+// with Ctrl, Alt or Meta.
+export const opensSettings = (e: BoardKeyLike) => !keyTaken(e) && e.key === 'S';
+
 // Enter on a focused button or link presses it, and an arrow in a list scrolls
 // it: a page's own key for either must leave the key to the control.
 export const controlOwns = (e: KeyLike) =>

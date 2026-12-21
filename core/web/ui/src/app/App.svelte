@@ -5,18 +5,19 @@
   import { ReviewPage } from '@/pages/review';
   import { BoardPage } from '@/pages/board';
   import { RoadmapPage, withMilestone } from '@/pages/roadmap';
+  import { SettingsPage } from '@/pages/settings';
   import { Sidebar } from '@/widgets/sidebar';
   import { Header } from '@/widgets/header';
   import { PanelSlot } from '@/widgets/panel-slot';
   import { SessionsStrip } from '@/widgets/sessions-strip';
   import { correction, correctionNotice, epicsNotice, repoListState } from '@/shared/lib/live';
-  import { globalKey } from '@/shared/lib/keys';
+  import { globalKey, opensSettings } from '@/shared/lib/keys';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { install, installApp } from './model/install.svelte';
   import { go, route } from './model/route.svelte';
   import { shell } from './model/shell.svelte';
-  import { live, select, start } from './model/store.svelte';
+  import { live, refresh, select, start } from './model/store.svelte';
   import { setMode, theme } from './model/theme.svelte';
 
   onMount(start);
@@ -84,7 +85,7 @@
   };
 </script>
 
-<svelte:window onkeydown={(e) => globalKey(e) === 'roadmap' && (e.preventDefault(), pick('roadmap'))} />
+<svelte:window onkeydown={(e) => globalKey(e) === 'roadmap' ? (e.preventDefault(), pick('roadmap')) : opensSettings(e) && (e.preventDefault(), pick('settings'))} />
 
 <div class="shell">
   <Sidebar
@@ -175,6 +176,12 @@
         {/if}
       {:else if route.view === 'notes'}
         <NotesPage repo={live.repo} />
+      {:else if route.view === 'settings'}
+        {#if live.repo}
+          <SettingsPage repo={live.repo} board={live.board} mode={theme.mode} onmode={setMode} onwrite={refresh} />
+        {:else}
+          <div class="state"><p class="muted">Loading…</p></div>
+        {/if}
       {:else}
         <div class="state"><p class="muted">The {route.view} view is coming.</p></div>
       {/if}
