@@ -35,6 +35,7 @@ import (
 	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/release"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -1448,7 +1449,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	case modeReleaseNotes:
 		if m.notes.key(s) {
-			markSeen(m.store.StateDir())
+			_ = release.MarkNotesSeen(m.store.StateDir())
 			m.notes = nil
 			m.mode = modeBoard
 		}

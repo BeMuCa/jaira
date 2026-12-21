@@ -22,6 +22,7 @@ import (
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/release"
+	"github.com/BeMuCa/jaira/core/selfupdate"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -167,6 +168,7 @@ every repository the project list knows. 'jaira self upgrade' restarts it.
 				Start:      startRoot,
 				Open:       openWebRepo,
 				Version:    release.Current,
+				Latest:     selfupdate.PollCache,
 				FetchEvery: webFetchEvery,
 				Log:        logger,
 			}
