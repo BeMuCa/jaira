@@ -4,12 +4,15 @@
 import { putPanel } from '@/entities/ticket';
 import { send, server, type Answer } from '../api/write';
 import { createDrafts, message, type Draft } from './drafts';
-import { notePush } from './notices';
+import { moveNote, notePush } from './notices';
 
 let rev = $state(0);
 
 // What the last write of a ticket had to say beside succeeding.
 const notices = $state<Record<string, string>>({});
+// What its last move still had to say; not about the push, so only that ticket's
+// next write replaces it.
+const moved = $state<Record<string, string>>({});
 // Why the last button of a ticket was refused.
 const refusals = $state<Record<string, string>>({});
 const under = $state<Record<string, boolean>>({});
@@ -18,6 +21,7 @@ const at = (repo: string, id: string) => `${repo}/${id}`;
 
 function landed(repo: string, t: Answer) {
   notePush(notices, repo, t.id, t.push_error);
+  moved[at(repo, t.id)] = moveNote(t);
   putPanel(repo, t);
 }
 
@@ -64,7 +68,7 @@ export const post = (repo: string, id: string, name: string, path: string, body?
 
 export const busyOf = (repo: string, id: string, name: string) => !!under[`${at(repo, id)}/${name}`];
 export const refusalOf = (repo: string, id: string, name: string) => refusals[`${at(repo, id)}/${name}`] ?? '';
-export const noticeOf = (repo: string, id: string) => notices[at(repo, id)] ?? '';
+export const noticeOf = (repo: string, id: string) => [moved[at(repo, id)], notices[at(repo, id)]].filter(Boolean).join(' ');
 
 // Typed text does not survive the page: ask before it is left.
 window.addEventListener('beforeunload', (e) => {

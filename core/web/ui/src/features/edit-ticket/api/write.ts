@@ -3,7 +3,7 @@ import { repoApi, request } from '@/shared/api';
 import type { Server } from '../model/drafts';
 
 // What a ticket write answers beside the ticket itself.
-export type Answer = FullTicket & { push_error?: string };
+export type Answer = FullTicket & { push_error?: string; trim_error?: string; dod_unticked?: number };
 
 const ticketPath = (repo: string, id: string, path: string) => repoApi(repo, `/tickets/${encodeURIComponent(id)}${path}`);
 

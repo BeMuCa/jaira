@@ -28,12 +28,15 @@ export function createLoader(get: (repo: string, id: string) => Promise<FullTick
     onState(s);
   };
   return {
-    // A write's answer is the newest there is: show it, and drop a read of the
-    // same ticket that was asked for before the write.
+    // A write's answer: show it, and drop a read of the same ticket that was
+    // asked for before the write. It is the state the write left, taken before
+    // the push, so what came after it (another writer, what the push merged in)
+    // is read again.
     put(repo: string, ticket: FullTicket) {
       if (repo !== s.repo || ticket.id !== s.ticket?.id) return;
       seq++;
       set({ ticket, loading: false, notFound: false, error: '' });
+      void this.load(repo, s.id);
     },
     async load(repo: string, id: string) {
       const mine = ++seq;

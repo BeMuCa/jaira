@@ -77,4 +77,8 @@ test('a write answer is shown and a read asked before it is dropped; another tic
   loader.put('r', tk('B'));
   loader.put('other', tk('A'));
   assert.equal(state().ticket?.title, 'written');
+  // The answer is the write's own state: what came after it is read again.
+  pending.A[2].res({ ...tk('A'), title: 'changed during the push' });
+  await tick();
+  assert.equal(state().ticket?.title, 'changed during the push');
 });

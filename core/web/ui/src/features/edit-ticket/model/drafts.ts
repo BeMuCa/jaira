@@ -57,9 +57,6 @@ export const itemsOf = (t: FullTicket, s: Section): Item[] =>
   (s === 'plan' ? t.plan_items : s === 'dod' ? t.dod_items : t.after_done_items) ?? [];
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
-// How the server keeps an item's text: one line, single spaces.
-const oneLine = (s: string) => s.split(/\s+/).filter(Boolean).join(' ');
-
 // Where the item that was number n and read `item` is now: the only one
 // reading so. Where two read the same, now or when it was typed over (list),
 // only the number tells them apart, and that only while the list is unchanged.
@@ -148,17 +145,13 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
     }
   }
 
-  // The slot's value as the server now holds it, read from a write's answer:
-  // it collapses, folds and renames, so what was sent is not what it keeps.
-  function stored(t: FullTicket, slot: Slot, n: number, sent: string): string | undefined {
+  // The slot's value in a write's answer, which is the ticket exactly as that
+  // write left it: it collapses, folds and renames, so what was sent is not
+  // what it keeps.
+  function stored(t: FullTicket, slot: Slot, n: number): string | undefined {
     if (slot.kind === 'field') return fieldOf(t, slot.name);
     if (slot.kind !== 'item') return undefined;
-    const items = itemsOf(t, slot.section);
-    const reads = (i?: Item) => !!i && i.text === oneLine(sent);
-    const found =
-      slot.part === 'text'
-        ? reads(items[n - 1]) ? items[n - 1] : items.find(reads)
-        : items[(locate(items, n, slot.item, slot.list) ?? 0) - 1];
+    const found = itemsOf(t, slot.section)[n - 1];
     return found && norm(found[slot.part] ?? '');
   }
 
@@ -205,7 +198,7 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
         if (statusOf(e) === 409 && tries < TRIES) continue;
         throw e;
       }
-      const after = stored(answer, d.slot, n, sent);
+      const after = stored(answer, d.slot, n);
       if (slot.kind === 'item' && slot.part === 'text' && after !== undefined) rename(d, slot.section, items, n, after);
       return settle(d, sent, after ?? norm(sent), answer, true);
     }

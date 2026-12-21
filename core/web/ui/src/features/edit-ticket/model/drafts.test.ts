@@ -17,6 +17,8 @@ function fake(init: Partial<FullTicket> = {}) {
   } as unknown as FullTicket;
   const writes: Write[] = [];
   const fail: (Error | (() => void))[] = [];
+  // What happens while the write is pushed, after its answer was taken.
+  const after: (() => void)[] = [];
   const read = (): FullTicket => structuredClone({ ...t, version: String(v) });
   const server: Server = {
     read: async () => read(),
@@ -39,11 +41,13 @@ function fake(init: Partial<FullTicket> = {}) {
         if (body.proof) it.proof = line(body.proof);
         if (body.state) it.state = body.state;
       }
-      return read();
+      const answer = read();
+      after.shift()?.();
+      return answer;
     },
   };
   const other = (p: Partial<FullTicket>) => { Object.assign(t, p); v++; };
-  return { t, server, writes, fail, other };
+  return { t, server, writes, fail, after, other };
 }
 
 function setup(init: Partial<FullTicket> = {}) {
@@ -411,6 +415,35 @@ test('an add box emptied while it is sent leaves no draft', async () => {
   assert.equal(s.d.any(), false);
 });
 
+test('a change that lands while a save is pushed is asked about, not written over', async () => {
+  const cases = [
+    { name: 'field', slot: { kind: 'field', name: 'goal' } as const, base: 'goal',
+      agent: (s: ReturnType<typeof setup>) => s.other({ goal: 'AGENT' }), held: (t: FullTicket) => t.goal },
+    { name: 'proof', slot: itemSlot('dod', 1, 'first', 'proof'), base: '',
+      agent: (s: ReturnType<typeof setup>) => s.other({ dod_items: [item(1, 'first', 'todo', 'AGENT'), item(2, 'second')] }),
+      held: (t: FullTicket) => t.dod_items![0].proof },
+    { name: 'state', slot: itemSlot('dod', 1, 'first', 'state'), base: 'todo',
+      agent: (s: ReturnType<typeof setup>) => s.other({ dod_items: [item(1, 'first', 'superseded'), item(2, 'second')] }),
+      held: (t: FullTicket) => t.dod_items![0].state },
+  ];
+  for (const c of cases) {
+    const s = setup();
+    const [one, two] = c.name === 'state' ? ['doing', 'done'] : ['mine', 'mine and more'];
+    s.d.type('r', 'T1', c.slot, one, c.base);
+    const { key } = s.d.list('r', 'T1')[0];
+    s.after.push(() => {
+      c.agent(s);
+      s.d.type('r', 'T1', c.slot, two, c.base, key);
+    });
+    await s.save(key);
+    const theirs = c.held(s.t);
+    await s.save(key);
+    assert.deepEqual(s.d.list('r', 'T1').map((x) => [x.status, x.theirs]), [['conflict', theirs]], c.name);
+    assert.equal(c.held(s.t), theirs, c.name);
+    assert.ok(s.writes.every((w) => (w.body as { version?: string }).version), c.name);
+  }
+});
+
 test('typed text is on the server, in a draft, or was discarded: many sequences', async () => {
   for (let seed = 1; seed <= 2000; seed++) {
     let x = seed;
@@ -418,13 +451,29 @@ test('typed text is on the server, in a draft, or was discarded: many sequences'
     const s = setup({ dod_items: rows(['a', 'b', 'c']) });
     const written = new Set<string>();
     const owed = new Set<string>();
+    // What another writer put there, and what of it the person has been shown:
+    // in a box they typed over, or in a conflict.
+    const theirs = new Set<string>();
+    const seen = new Set<string>();
+    // Collected inside write(), where the store would take a throw for a failed save.
+    const wrong: string[] = [];
     const trace: string[] = [];
     const running: Promise<unknown>[] = [];
     let next = 0;
     const write = s.server.write;
     s.server.write = async (r, id, w) => {
-      const answer = await write(r, id, w);
-      const body = w.body as { text?: string; proof?: string };
+      const body = w.body as { text?: string; proof?: string; version?: string };
+      if (!body.version) wrong.push('a write without a version');
+      const n = Number(/\d+$/.exec(w.path)?.[0]);
+      const was = structuredClone(itemsOf(s.t, 'dod')[n - 1]);
+      // Refused or stale writes throw here and overwrite nothing.
+      const before = JSON.stringify(s.t.dod_items);
+      const answer = await write(r, id, w).finally(() => {
+        if (JSON.stringify(s.t.dod_items) === before) return;
+        for (const part of ['text', 'proof'] as const)
+          if (body[part] && theirs.has(was[part]))
+            if (!seen.has(was[part])) wrong.push(`wrote over ${was[part]} unasked`);
+      });
       for (const v of [body.text, body.proof]) if (v) written.add(v);
       return answer;
     };
@@ -436,7 +485,15 @@ test('typed text is on the server, in a draft, or was discarded: many sequences'
       s.other({ dod_items: l.map((i, k) => ({ ...i, n: k + 1 })) });
       trace.push(`list ${names().join()}`);
     };
+    const reword = (i = rnd(names().length || 1), part: 'text' | 'proof' = rnd(2) ? 'text' : 'proof') => {
+      if (i >= names().length) return;
+      const v = `o${next++}`;
+      theirs.add(v);
+      relist((l) => (l[i] = { ...l[i], [part]: v }));
+      trace.push(`their ${part} ${i + 1} ${v}`);
+    };
     const elsewhere = () => {
+      if (!rnd(3)) return reword();
       const len = names().length;
       const op = len < 2 ? 0 : rnd(3);
       const i = rnd(len || 1);
@@ -454,6 +511,7 @@ test('typed text is on the server, in a draft, or was discarded: many sequences'
       const shown = rowDraft(s.d.list('r', 'T1'), items, 'dod', part, n);
       // What the box showed, the person has typed over.
       if (shown) owed.delete(shown.text);
+      else seen.add(items[n - 1][part]);
       const v = `t${next++}`;
       owed.add(v);
       typeRow(s, n, v, part);
@@ -461,6 +519,8 @@ test('typed text is on the server, in a draft, or was discarded: many sequences'
     };
     const pick = () => { const l = s.d.list('r', 'T1'); return l.length ? l[rnd(l.length)] : undefined; };
     const check = () => {
+      assert.deepEqual(wrong, [], `seed ${seed}:\n${trace.join('\n')}`);
+      for (const d of s.d.list('r', 'T1')) if (d.status === 'conflict') seen.add(d.theirs);
       const held = new Set(s.d.list('r', 'T1').map((d) => d.text));
       for (const v of owed) assert.ok(held.has(v) || written.has(v), `seed ${seed} lost ${v}:\n${trace.join('\n')}`);
       for (const d of s.d.list('r', 'T1')) assert.equal(d.key, keyOf(d.slot), `seed ${seed} key`);
@@ -479,6 +539,18 @@ test('typed text is on the server, in a draft, or was discarded: many sequences'
           trace.push(`discard ${d.text}`);
         } else {
           if (op === 8) s.fail.push(http(400, 'no'));
+          // While it is pushed: the other writer changes that very place, and
+          // the person types on in the same box.
+          else if (op === 6) s.after.push(() => {
+            const cur = s.d.get('r', 'T1', d.key);
+            if (cur?.slot.kind !== 'item' || cur.slot.part === 'state') return;
+            reword(cur.slot.n - 1, cur.slot.part);
+            owed.delete(cur.text);
+            const v = `t${next++}`;
+            owed.add(v);
+            s.d.type('r', 'T1', cur.slot, v, cur.base, cur.key);
+            trace.push(`type on ${v}`);
+          });
           else if (op === 7) s.fail.push(() => (rnd(2) ? type() : elsewhere()));
           trace.push(`${d.status === 'conflict' ? 'mine' : 'save'} ${d.text}`);
           const run = d.status === 'conflict' ? s.d.resolve('r', 'T1', d.key, 'mine') : s.save(d.key);
