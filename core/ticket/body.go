@@ -112,23 +112,19 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 // "## Progress notes" are other sections. start is just past the heading
 // text, so StripNotes can cut back from it by len(NoteHeading).
 func noteSpan(body string) (start, end int, ok bool) {
-	for off := 0; off <= len(body); {
-		lineEnd := len(body)
-		if nl := strings.IndexByte(body[off:], '\n'); nl >= 0 {
-			lineEnd = off + nl
-		}
-		if strings.TrimRight(body[off:lineEnd], " \t\r") == NoteHeading {
-			start = off + len(NoteHeading)
-			end = len(body)
-			if next := strings.Index(body[start:], "\n## "); next >= 0 {
-				end = start + next
-			}
-			return start, end, true
-		}
-		off = lineEnd + 1
+	loc := noteHeadingLine.FindStringIndex(body)
+	if loc == nil {
+		return 0, 0, false
 	}
-	return 0, 0, false
+	start = loc[0] + len(NoteHeading)
+	end = len(body)
+	if next := strings.Index(body[start:], "\n## "); next >= 0 {
+		end = start + next
+	}
+	return start, end, true
 }
+
+var noteHeadingLine = regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(NoteHeading) + `[ \t\r]*$`)
 
 // Note is one progress note as AppendNote wrote it.
 type Note struct {

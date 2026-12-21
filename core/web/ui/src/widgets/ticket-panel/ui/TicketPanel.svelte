@@ -125,7 +125,7 @@
     <section>
       <h3>{title} <small>{progress(items)}</small></h3>
       <ul class="checks">
-        {#each items as it, i (i)}
+        {#each items as it}
           <li class={it.state}>
             <span class="mark" aria-label={it.state}>[{mark(it)}]</span>
             <span class="text">{it.text}</span>
@@ -181,7 +181,7 @@
       <section>
         <h3>Blocked by</h3>
         <p class="refs">
-          {#each blocked as b, i (i)}
+          {#each blocked as b}
             {#if b.id}
               <button class="ref" onclick={() => onopen(b.id!)}>{b.text}</button>
             {:else}
@@ -205,7 +205,7 @@
       <section>
         <h3>Outcome</h3>
         <dl class="meta">
-          {#each outcome as [label, field, value], i (i)}
+          {#each outcome as [label, field, value]}
             <dt>{label}</dt>
             <dd>{@render val(field, value, true)}</dd>
           {/each}
@@ -217,14 +217,14 @@
       <section>
         <h3>Review</h3>
         <dl class="meta">
-          {#each reviewRows.slice(0, 1) as [label, field, value], i (i)}
+          {#each reviewRows.slice(0, 1) as [label, field, value]}
             <dt>{label}</dt>
             <dd>{@render val(field, value, false)}</dd>
           {/each}
           {#if gaps.length > 0 || owed('review-gaps')}
             <dt>gaps</dt>
             <dd>
-              {#each gaps as g, i (i)}
+              {#each gaps as g}
                 <p class="gap {g.cls}">
                   {#if g.cls}<span class="tag">{g.cls}</span>{/if}<span class="text">{g.text}</span>
                 </p>
@@ -233,7 +233,7 @@
               {/each}
             </dd>
           {/if}
-          {#each reviewRows.slice(1) as [label, field, value], i (i)}
+          {#each reviewRows.slice(1) as [label, field, value]}
             <dt>{label}</dt>
             <dd>{@render val(field, value, false)}</dd>
           {/each}
@@ -245,7 +245,7 @@
       <section>
         <h3>Lane fields</h3>
         <dl class="meta">
-          {#each p.lane_fields as f, i (i)}
+          {#each p.lane_fields as f}
             <dt>{f.field}</dt>
             <dd>{@render val(f.field, f.value, true)}</dd>
           {/each}
@@ -281,7 +281,7 @@
           <button class="more" onclick={() => (allNotes = true)}>Show all {notes.length} notes ({hiddenNotes} older)</button>
         {/if}
         <ol>
-          {#each shown as note, i (i)}
+          {#each shown as note}
             <NoteItem {note} />
           {/each}
         </ol>
@@ -293,10 +293,10 @@
       {#if linkGroups.length === 0}
         <p class="muted">Nothing is linked to this ticket.</p>
       {/if}
-      {#each linkGroups as [kind, list], i (i)}
+      {#each linkGroups as [kind, list]}
         <h4>{kind}</h4>
         <ul class="links">
-          {#each list as l, j (j)}
+          {#each list as l}
             <li style:padding-left="{l.depth * 1}rem">
               <button class="ref" onclick={() => onopen(l.id)}>{l.handle}</button>
               <span class="ltitle">{l.title}</span>
