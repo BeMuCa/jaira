@@ -119,11 +119,15 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
     return next;
   }
 
-  // Point an item's draft at another text, number or list.
+  // Point an item's draft at another text, number or list. Where another draft
+  // already holds that place, d stays as it is, or that one's text would go.
   function retarget(d: Draft, to: Partial<Extract<Slot, { kind: 'item' }>>) {
+    const slot = { ...(d.slot as Extract<Slot, { kind: 'item' }>), ...to };
+    const holder = find(d.repo, d.id, keyOf(slot));
+    if (holder && holder !== d) return;
     drop(d);
-    d.slot = { ...(d.slot as Extract<Slot, { kind: 'item' }>), ...to };
-    d.key = keyOf(d.slot);
+    d.slot = slot;
+    d.key = keyOf(slot);
     all.set(at(d.repo, d.id, d.key), d);
   }
 
@@ -132,10 +136,11 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
   function rename(w: Draft, section: Section, items: Item[], n: number, to: string) {
     const before = items.map((i) => i.text);
     const after = before.map((t, i) => (i === n - 1 ? to : t));
-    for (const d of list(w.repo, w.id)) {
+    // The draft that wrote it first: the row is its, whatever else claims it.
+    for (const d of list(w.repo, w.id).sort((a, b) => Number(b === w) - Number(a === w))) {
       const s = d.slot;
       if (s.kind !== 'item' || s.section !== section) continue;
-      const own = locate(items, s.n, s.item, s.list) === n;
+      const own = d === w || locate(items, s.n, s.item, s.list) === n;
       const knows = same(s.list, before);
       if (own || knows) retarget(d, { ...(own ? { item: to, n } : {}), ...(knows || own ? { list: after } : {}) });
     }
@@ -286,10 +291,12 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
       d.error = '';
       changed();
       return queue(repo, id, async () => {
+        if (!live(d)) return false;
         const sent = d.text;
         try {
           const t = await send(sent);
-          if (d.text === sent) drop(d);
+          // Sent, or emptied meanwhile: nothing left to keep.
+          if (d.text === sent || norm(d.text) === d.base) drop(d);
           else d.status = 'editing';
           if (t) saved(repo, t);
           return true;

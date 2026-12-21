@@ -82,7 +82,7 @@
     const src = id;
     const confirm = handle;
     const ok = await act(at, src, 'delete', async () => {
-      await send(at, src, 'DELETE', '', { confirm });
+      return send(at, src, 'DELETE', '', { confirm });
     });
     if (!ok) return;
     for (const d of drafts.list(at, src)) drafts.discard(at, src, d.key);

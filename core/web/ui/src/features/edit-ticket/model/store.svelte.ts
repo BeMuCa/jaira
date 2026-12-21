@@ -4,6 +4,7 @@
 import { putPanel } from '@/entities/ticket';
 import { server, type Answer } from '../api/write';
 import { createDrafts, type Draft } from './drafts';
+import { notePush } from './notices';
 
 let rev = $state(0);
 
@@ -16,8 +17,7 @@ export const under = $state<Record<string, boolean>>({});
 const at = (repo: string, id: string) => `${repo}/${id}`;
 
 export function landed(repo: string, t: Answer) {
-  if (t.push_error) notices[at(repo, t.id)] = `Saved here, not pushed yet: ${t.push_error}`;
-  else delete notices[at(repo, t.id)];
+  notePush(notices, repo, t.id, t.push_error);
   putPanel(repo, t);
 }
 
@@ -44,7 +44,9 @@ export async function act(repo: string, id: string, name: string, fn: () => Prom
   try {
     await drafts.run(repo, id, async () => {
       const t = await fn();
+      // A removed ticket answers without one, yet its push counts.
       if (t?.version) landed(repo, t);
+      else if (t) notePush(notices, repo, id, t.push_error);
     });
     return true;
   } catch (e) {

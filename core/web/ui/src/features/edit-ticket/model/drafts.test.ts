@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDrafts, itemSlot, itemsOf, locate, shownInRow, type Server, type Write } from './drafts.ts';
+import { createDrafts, itemSlot, itemsOf, keyOf, locate, rowDraft, shownInRow, type Server, type Write } from './drafts.ts';
 import type { FullTicket, Item } from '../../../entities/ticket/model/full.ts';
 
 const item = (n: number, text: string, state = 'todo', proof = ''): Item => ({ n, text, state, proof, done: state === 'done' });
@@ -332,4 +332,161 @@ test('renaming another item keeps a twin draft writable', async () => {
   await s.save(s.d.list('r', 'T1')[1].key);
   await s.save(proof);
   assert.equal(s.t.dod_items![2].proof, 'p');
+});
+
+const rows = (texts: string[]) => texts.map((t, i) => item(i + 1, t));
+
+// Types into the text box of the item now at row n, as the panel does.
+function typeRow(s: ReturnType<typeof setup>, n: number, value: string, part: 'text' | 'proof' = 'text') {
+  const items = itemsOf(s.t, 'dod');
+  const slot = itemSlot('dod', n, items[n - 1].text, part, items.map((i) => i.text));
+  const shown = rowDraft(s.d.list('r', 'T1'), items, 'dod', part, n);
+  s.d.type('r', 'T1', slot, value, part === 'text' ? items[n - 1].text : items[n - 1].proof, shown?.key);
+  return shown?.key ?? keyOf(slot);
+}
+const texts = (s: ReturnType<typeof setup>) => s.d.list('r', 'T1').map((x) => x.text).sort();
+
+test('a draft found by place does not take the row another draft holds', async () => {
+  const s = setup({ dod_items: rows(['b', 'c']) });
+  typeRow(s, 1, 'typed for b');
+  s.other({ dod_items: rows(['a', 'b', 'c']) });
+  const a = typeRow(s, 1, 'typed for a');
+  s.other({ dod_items: rows(['b', 'c']) });
+  await s.save(a);
+  assert.deepEqual(texts(s), ['typed for a', 'typed for b']);
+});
+
+test('a rename leaves both drafts, the written one with the row', async () => {
+  for (const order of ['a first', 'b first']) {
+    const s = setup({ dod_items: rows(['a', 'b']) });
+    const first = order === 'a first';
+    const x = typeRow(s, first ? 1 : 2, first ? 'for a' : 'b1');
+    const y = typeRow(s, first ? 2 : 1, first ? 'b1' : 'for a');
+    const [a, b] = first ? [x, y] : [y, x];
+    s.other({ dod_items: rows(['b']) });
+    await s.save(a);
+    assert.equal(s.d.list('r', 'T1').find((d) => d.text === 'for a')?.status, 'conflict', order);
+    s.fail.push(() => s.d.type('r', 'T1', s.d.get('r', 'T1', b)!.slot, 'b1 and more', 'b', b));
+    await s.save(b);
+    assert.deepEqual(texts(s), ['b1 and more', 'for a'], order);
+    const items = itemsOf(s.t, 'dod');
+    assert.equal(rowDraft(s.d.list('r', 'T1'), items, 'dod', 'text', 1)?.text, 'b1 and more', order);
+  }
+});
+
+test('the draft that wrote an item follows it even when it could not move before', async () => {
+  const s = setup({ dod_items: rows(['b']) });
+  typeRow(s, 1, 'typed for b');
+  s.other({ dod_items: rows(['a', 'b']) });
+  const a = typeRow(s, 1, 'a2');
+  s.other({ dod_items: rows(['b']) });
+  await s.save(a); // conflict, not moved: b's draft holds the row
+  s.fail.push(() => s.d.type('r', 'T1', s.d.get('r', 'T1', a)!.slot, 'a3', 'b', a));
+  await s.d.resolve('r', 'T1', a, 'mine');
+  const [d] = s.d.list('r', 'T1').filter((x) => x.text === 'a3');
+  assert.equal(d.base, 'a2');
+  assert.equal((d.slot as { item: string }).item, 'a2');
+  assert.deepEqual(texts(s), ['a3', 'typed for b']);
+});
+
+test('an add discarded before its turn is not sent', async () => {
+  const s = setup();
+  let sent = 0;
+  s.type('mine');
+  const first = s.save();
+  s.d.type('r', 'T1', { kind: 'new', name: 'note' }, 'a note', '');
+  const add = s.d.submit('r', 'T1', 'new/note', async () => { sent++; });
+  s.d.discard('r', 'T1', 'new/note');
+  await first;
+  assert.equal(await add, false);
+  assert.equal(sent, 0);
+});
+
+test('an add box emptied while it is sent leaves no draft', async () => {
+  const s = setup();
+  s.d.type('r', 'T1', { kind: 'new', name: 'note' }, 'a note', '');
+  await s.d.submit('r', 'T1', 'new/note', async () => { s.d.type('r', 'T1', { kind: 'new', name: 'note' }, '', ''); });
+  assert.equal(s.d.any(), false);
+});
+
+test('typed text is on the server, in a draft, or was discarded: many sequences', async () => {
+  for (let seed = 1; seed <= 2000; seed++) {
+    let x = seed;
+    const rnd = (n: number) => { x = (x * 48271) % 2147483647; return x % n; };
+    const s = setup({ dod_items: rows(['a', 'b', 'c']) });
+    const written = new Set<string>();
+    const owed = new Set<string>();
+    const trace: string[] = [];
+    const running: Promise<unknown>[] = [];
+    let next = 0;
+    const write = s.server.write;
+    s.server.write = async (r, id, w) => {
+      const answer = await write(r, id, w);
+      const body = w.body as { text?: string; proof?: string };
+      for (const v of [body.text, body.proof]) if (v) written.add(v);
+      return answer;
+    };
+    const names = () => itemsOf(s.t, 'dod').map((i) => i.text);
+    // Whole items move, proofs with them.
+    const relist = (f: (l: Item[]) => void) => {
+      const l = structuredClone(itemsOf(s.t, 'dod'));
+      f(l);
+      s.other({ dod_items: l.map((i, k) => ({ ...i, n: k + 1 })) });
+      trace.push(`list ${names().join()}`);
+    };
+    const elsewhere = () => {
+      const len = names().length;
+      const op = len < 2 ? 0 : rnd(3);
+      const i = rnd(len || 1);
+      // Now and then a twin, or a name the list has had before.
+      if (op === 0) relist((l) => l.splice(rnd(len + 1), 0, item(0, rnd(3) ? `n${next++}` : ['a', 'b', 'c'][rnd(3)])));
+      else if (op === 1) relist((l) => l.splice(i, 1));
+      else relist((l) => l.push(...l.splice(i, 1)));
+    };
+    const type = () => {
+      const len = names().length;
+      if (!len) return;
+      const n = 1 + rnd(len);
+      const part = rnd(3) ? 'text' : 'proof';
+      const items = itemsOf(s.t, 'dod');
+      const shown = rowDraft(s.d.list('r', 'T1'), items, 'dod', part, n);
+      // What the box showed, the person has typed over.
+      if (shown) owed.delete(shown.text);
+      const v = `t${next++}`;
+      owed.add(v);
+      typeRow(s, n, v, part);
+      trace.push(`type ${part} ${n} ${v}`);
+    };
+    const pick = () => { const l = s.d.list('r', 'T1'); return l.length ? l[rnd(l.length)] : undefined; };
+    const check = () => {
+      const held = new Set(s.d.list('r', 'T1').map((d) => d.text));
+      for (const v of owed) assert.ok(held.has(v) || written.has(v), `seed ${seed} lost ${v}:\n${trace.join('\n')}`);
+      for (const d of s.d.list('r', 'T1')) assert.equal(d.key, keyOf(d.slot), `seed ${seed} key`);
+    };
+    for (let step = 0; step < 30; step++) {
+      const op = rnd(10);
+      if (op < 3) type();
+      else if (op < 5) elsewhere();
+      else {
+        const d = pick();
+        if (!d) continue;
+        if (op === 9) {
+          owed.delete(d.text);
+          if (d.status === 'conflict' && rnd(2)) await s.d.resolve('r', 'T1', d.key, 'theirs');
+          else s.d.discard('r', 'T1', d.key);
+          trace.push(`discard ${d.text}`);
+        } else {
+          if (op === 8) s.fail.push(http(400, 'no'));
+          else if (op === 7) s.fail.push(() => (rnd(2) ? type() : elsewhere()));
+          trace.push(`${d.status === 'conflict' ? 'mine' : 'save'} ${d.text}`);
+          const run = d.status === 'conflict' ? s.d.resolve('r', 'T1', d.key, 'mine') : s.save(d.key);
+          if (rnd(4)) await run;
+          else running.push(run);
+        }
+      }
+      check();
+    }
+    await Promise.all(running);
+    check();
+  }
 });
