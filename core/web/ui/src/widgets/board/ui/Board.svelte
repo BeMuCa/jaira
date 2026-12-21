@@ -54,7 +54,7 @@
         {#if boxLane === c.lane.id}<TitleBox {oncreated} />{/if}
         <ul class="cards">
           {#each c.cards as card (card.key)}
-            <li data-card={card.ticket.id} onfocusin={() => (cursor.id = card.ticket.id)} animate:flip={{ duration: glide }} in:receive={{ key: card.key }} out:send={{ key: card.key }}>
+            <li data-card={card.key} onfocusin={() => (cursor.id = card.key)} animate:flip={{ duration: glide }} in:receive={{ key: card.key }} out:send={{ key: card.key }}>
               <BoardCard
                 ticket={card.ticket} filed={card.filed}
                 flags={cardFlags(card.ticket, c.lane, unsent)}

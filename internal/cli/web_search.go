@@ -37,8 +37,9 @@ func (w *webSource) Search(ctx context.Context, q string, limit int) ([]web.Sear
 	}
 	var hits []found
 	seen := map[string]bool{}
+	query := filter.Parse(q)
 	match := func(t *ticket.Ticket, place link.Place) {
-		if filter.Match(t, q, env) {
+		if query.Match(t, env) {
 			hits = append(hits, found{t, place})
 		}
 	}
@@ -66,6 +67,18 @@ func (w *webSource) Search(ctx context.Context, q string, limit int) ([]web.Sear
 		if t, err := ticket.LoadFile(path); err == nil {
 			match(t, link.PlaceOf(path))
 		}
+	}
+	// A rejected ticket is on no board, and one rejected on its ref has no
+	// file to be among the filed ones: List set these aside.
+	for _, t := range w.s.RejectedOffBoard() {
+		if _, ok := filed[t.ID]; ok || seen[t.ID] {
+			continue
+		}
+		place := link.PlaceBoard
+		if t.ReadOnly {
+			place = link.PlaceRef
+		}
+		match(t, place)
 	}
 	slices.SortFunc(hits, func(a, b found) int {
 		return cmp.Or(b.t.UpdatedAt.Compare(a.t.UpdatedAt), cmp.Compare(a.t.ID, b.t.ID))

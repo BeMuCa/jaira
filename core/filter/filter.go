@@ -28,8 +28,54 @@ type Env struct {
 // which is never fewer than held it whole; a phrase or a field value that
 // has to stay whole goes in double quotes.
 func Match(t *ticket.Ticket, q string, env Env) bool {
+	return Parse(q).Match(t, env)
+}
+
+// Query is a filter taken apart once, to run over many tickets.
+type Query []condition
+
+// condition is a field and the alternatives for it, or with no key a text to
+// find anywhere.
+type condition struct {
+	key, text string
+	vals      []string
+}
+
+// Parse reads the filter q. A condition typed twice is asked once.
+func Parse(q string) Query {
+	var out Query
+	seen := map[string]bool{}
 	for _, term := range filterTerms(strings.ToLower(q)) {
-		if !matchesTerm(t, term, env) {
+		if seen[term] {
+			continue
+		}
+		seen[term] = true
+		// A "key:value" query narrows the search to one field — "assignee:berk"
+		// finds berk's tickets without also matching every ticket whose prose
+		// mentions them. An unrecognized key is not an error: "http:" in a
+		// pasted URL is a search term, not a field, so it falls through to
+		// full text.
+		if key, val, ok := strings.Cut(term, ":"); ok {
+			if _, known := matchField(&ticket.Ticket{}, key, "", Env{}); known {
+				vals := filterValues(val)
+				slices.Sort(vals)
+				// A key with no value yet leaves the board as it is, the way
+				// an empty filter does.
+				if len(vals) > 0 {
+					out = append(out, condition{key: key, vals: slices.Compact(vals)})
+				}
+				continue
+			}
+		}
+		out = append(out, condition{text: strings.ReplaceAll(term, `"`, "")})
+	}
+	return out
+}
+
+// Match reports whether t passes every condition of q.
+func (q Query) Match(t *ticket.Ticket, env Env) bool {
+	for _, c := range q {
+		if !c.match(t, env) {
 			return false
 		}
 	}
@@ -75,15 +121,20 @@ func Marks(q string) []Mark {
 // reads as it was typed. A key left waiting for its value takes the next
 // word: "tag: ui" stays one condition.
 func filterTerms(q string) []string {
-	var out []string
+	var out, run []string
 	for _, part := range splitOutsideQuotes(q, unicode.IsSpace) {
-		if n := len(out); n > 0 && strings.HasSuffix(out[n-1], ":") {
+		// Joined once, when the value has come: adding to a string word by
+		// word costs the square of a long run of colons.
+		run = append(run, part)
+		if !strings.HasSuffix(part, ":") {
 			// With the space: a known key trims its value, and a word that
 			// only looks like one — "fix: crash" — is searched as written.
-			out[n-1] += " " + part
-			continue
+			out = append(out, strings.Join(run, " "))
+			run = run[:0]
 		}
-		out = append(out, part)
+	}
+	if len(run) > 0 {
+		out = append(out, strings.Join(run, " "))
 	}
 	return out
 }
@@ -158,34 +209,26 @@ func Set(filter, key string, values ...string) string {
 		quoted = append(quoted, v)
 	}
 	if len(quoted) > 0 {
-		rest = append(rest, key+":"+strings.Join(quoted, ","))
+		// Before a last condition still waiting for its value or its closing
+		// quote, which would take anything behind it as its own.
+		at := len(rest)
+		if at > 0 && (strings.HasSuffix(rest[at-1], ":") || strings.Count(rest[at-1], `"`)%2 == 1) {
+			at--
+		}
+		rest = slices.Insert(rest, at, key+":"+strings.Join(quoted, ","))
 	}
 	return strings.Join(rest, " ")
 }
 
-// matchesTerm is one condition of the filter, already lower-cased.
-func matchesTerm(t *ticket.Ticket, q string, env Env) bool {
-	// A "key:value" query narrows the search to one field — "assignee:berk"
-	// finds berk's tickets without also matching every ticket whose prose
-	// mentions them. An unrecognized key is not an error: "http:" in a pasted
-	// URL is a search term, not a field, so it falls through to full text.
-	if key, val, ok := strings.Cut(q, ":"); ok {
-		if _, known := matchField(t, key, "", env); known {
-			vals := filterValues(val)
-			// A key with no value yet leaves the board as it is, the way an
-			// empty filter does.
-			if len(vals) == 0 {
-				return true
-			}
-			// A comma lists alternatives for one field: "user:berk,sam" is
-			// either of them.
-			return slices.ContainsFunc(vals, func(v string) bool {
-				hit, _ := matchField(t, key, v, env)
-				return hit
-			})
-		}
+func (c condition) match(t *ticket.Ticket, env Env) bool {
+	if c.key != "" {
+		// A comma lists alternatives for one field: "user:berk,sam" is
+		// either of them.
+		return slices.ContainsFunc(c.vals, func(v string) bool {
+			hit, _ := matchField(t, c.key, v, env)
+			return hit
+		})
 	}
-	q = strings.ReplaceAll(q, `"`, "")
 
 	// The body is included because half of what a ticket says lives there — the
 	// description and both checklists — and searching only the frontmatter meant
@@ -196,7 +239,7 @@ func matchesTerm(t *ticket.Ticket, q string, env Env) bool {
 		fields = append(fields, it.Text)
 	}
 	for _, f := range fields {
-		if strings.Contains(strings.ToLower(f), q) {
+		if strings.Contains(strings.ToLower(f), c.text) {
 			return true
 		}
 	}

@@ -51,6 +51,12 @@ export function splitTerm(filter: string, key: string): { rest: string[]; values
 export function setTerm(filter: string, key: string, values: string[]): string {
   const { rest } = splitTerm(filter, key);
   const quoted = values.map((v) => (/[\s,]/.test(v) ? `"${v}"` : v));
-  if (quoted.length) rest.push(`${key}:${quoted.join(',')}`);
+  if (quoted.length) {
+    // Before a last condition still waiting for its value or its closing
+    // quote, which would take anything behind it as its own.
+    const last = rest.at(-1) ?? '';
+    const open = last.endsWith(':') || last.split('"').length % 2 === 0;
+    rest.splice(rest.length - (open ? 1 : 0), 0, `${key}:${quoted.join(',')}`);
+  }
   return rest.join(' ');
 }

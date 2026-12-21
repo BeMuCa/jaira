@@ -132,3 +132,23 @@ func TestWebDeleteWithAVersionKeepsWhatHoldsAnything(t *testing.T) {
 		b.want(200, "GET", "/"+id, "")
 	}
 }
+
+// A ticket rejected on its ref has no file in any clone, and search still
+// finds it, as show does.
+func TestWebSearchFindsATicketRejectedOnlyOnItsRef(t *testing.T) {
+	ada, grace := twoBoards(t)
+	id := createTicket(t, ada, "Rejected zebracrossing")
+	hubOver(t, ada).want(200, "POST", "/"+id+"/reject", `{"why":"nobody needs it"}`)
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("fetch: %v\n%s", err, out)
+	}
+	for _, dir := range []string{ada, grace} {
+		hits, _, err := webSrc(t, dir).Search(context.Background(), "zebracrossing", 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(hits) != 1 || hits[0].ID != id || hits[0].Place != "ref" {
+			t.Errorf("hits = %+v, want the rejected ticket on its ref", hits)
+		}
+	}
+}

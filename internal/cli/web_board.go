@@ -149,9 +149,10 @@ func (w *webSource) Board(name, q string) (*web.Board, error) {
 		match.Milestones = milestone.Build(ms)
 	}
 	b.Marks = filter.Marks(q)
+	query := filter.Parse(q)
 	flags := func(t *ticket.Ticket) web.Card {
 		c := cardFlags(t, set, env, isMe, now)
-		c.Hidden = !filter.Match(t, q, match)
+		c.Hidden = !query.Match(t, match)
 		return c
 	}
 	for _, t := range mine {

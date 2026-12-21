@@ -95,7 +95,7 @@
   const show = $derived({ needsMe: route.me, draft: create.made });
   // j and k step over what the board shows, the open ticket included.
   const step = (dir: 1 | -1) => {
-    const cols = live.data ? columns(live.data, false, { needsMe: route.me, draft: ticket?.id }) : [];
+    const cols = live.data ? columns(live.data, false, { ...show, open: ticket?.id }) : [];
     const lists = Object.fromEntries(cols.map((c) => [c.lane.id, c.cards.filter((x) => !x.filed).map((x) => x.ticket)]));
     const next = live.data ? neighbour(lists, route.ticket, dir) : null;
     if (next && next !== route.ticket) go({ ticket: next });
@@ -153,7 +153,7 @@
   }
   function openHit(h: Hit) {
     dialog = '';
-    cursor.id = h.id;
+    cursor.id = h.place === 'logbook' ? `log:${h.id}` : h.id;
     to({ repo: h.repo, board: h.board, view: 'board', ticket: h.id, q: '', me: false });
   }
 

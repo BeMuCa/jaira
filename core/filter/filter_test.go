@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -75,5 +76,20 @@ func TestMarks(t *testing.T) {
 		if strings.Join(got, " ") != want {
 			t.Errorf("Marks(%q) = %q, want %q", q, strings.Join(got, " "), want)
 		}
+	}
+}
+
+// A query is a request's to choose: a long run of words ending in a colon is
+// one condition, joined once and not word by word.
+func TestParseTakesALongQueryInLinearTime(t *testing.T) {
+	start := time.Now()
+	if got := len(Parse(strings.Repeat("a: ", 300000))); got != 1 {
+		t.Fatalf("conditions = %d, want 1", got)
+	}
+	if got := len(Parse(strings.Repeat("b tag:x ", 100000))); got != 2 {
+		t.Fatalf("conditions = %d, want the two that differ", got)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Fatalf("parsing took %s", d)
 	}
 }

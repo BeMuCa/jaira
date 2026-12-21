@@ -74,6 +74,7 @@ test('the filter and needs-me hide cards only; a question shows anywhere and the
   assert.deepEqual(ids({}), [['a', 'c'], ['d']]);
   assert.deepEqual(ids({ needsMe: true }), [['c'], ['d']]);
   assert.deepEqual(ids({ needsMe: true, draft: 'new' }), [['c', 'new'], ['d']]);
+  assert.deepEqual(ids({ needsMe: true, draft: 'new', open: 'a' }), [['a', 'c', 'new'], ['d']]);
   assert.equal(columns(d)[0].count, 2);
 });
 

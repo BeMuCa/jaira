@@ -1,5 +1,6 @@
 - The web board filter box now takes the terminal board's filter (words, `key:value`, comma alternatives, quotes): cards that do not match are hidden, matching words are marked, and the filter stays in the address.
-- Create a ticket in the web board with `n`, a lane's `+` or "New ticket": type the title, press Enter, then fill the form. A ticket that got nothing but its title is removed when you leave it, with an Undo.
+- Create a ticket in the web board with `n`, a lane's `+` or "New ticket": type the title, press Enter, then fill the form. A ticket that got nothing but its title is removed when you leave it, with an Undo. A definition-of-done line you delete from the form after it was saved stays on the ticket as dropped (`[-]`).
 - Use `u`, `M` and `t` in the web board to pick people, milestones and tags, and `h` or "Needs me" to see only what waits for a person.
 - Press Ctrl-K (Cmd-K on a Mac) in the web board to search every repository, logbook and archive included.
 - Drive the web board from the keyboard: `j` `k` and the arrows move, `g` `G` first and last, Enter opens, `/` filters, `r` reloads, `?` shows the key map.
+- Type a filter as before: picking a person, milestone or tag while a `key:` or an open quote is unfinished now puts the pick in front of it, on the terminal board too.

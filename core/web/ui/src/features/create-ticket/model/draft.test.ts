@@ -5,13 +5,13 @@ import { dirty, drafts, leave, noState, noValues, oneLine, PLACEHOLDER, save, un
 
 const draft = (typed: Partial<Values> = {}): Draft => ({
   repo: 'r', board: '', lane: 'todo', id: 'ID', handle: 'H', title: 't', version: 'v1',
-  typed: { ...noValues(), ...typed }, saved: noValues(), sent: [],
+  typed: { ...noValues(), ...typed }, saved: noValues(), sent: [], sentTags: [],
 });
 
 // A ticket in memory; `broken` names the call that fails, after it landed when
 // `lost` says the answer alone went missing.
 function rig() {
-  const r = { dod: [] as string[], tags: [] as string[], fields: {} as object, calls: [] as string[], removed: false, broken: '', lost: false };
+  const r = { dod: [] as string[], dropped: new Set<number>(), tags: [] as string[], fields: {} as object, calls: [] as string[], removed: false, broken: '', lost: false };
   const run = async (name: string, write: () => void) => {
     r.calls.push(name);
     if (r.broken === name && !r.lost) throw new Error('boom');
@@ -19,11 +19,18 @@ function rig() {
     if (r.broken === name) throw new Error('boom');
   };
   const api: Api = {
-    dod: async () => [...r.dod],
+    dod: async () => r.dod.map((text, i) => ({ text, state: r.dropped.has(i) ? 'superseded' : 'todo' })),
     patch: (_, f) => run('patch', () => Object.assign(r.fields, f)),
-    setDod: (_, n, text) => run('dod', () => (r.dod[n - 1] = text)),
+    // As the server has it: a rewrite collapses runs of blanks, an add does not.
+    setDod: (_, n, e) => run('dod', () => {
+      if (e.text !== undefined) r.dod[n - 1] = e.text.trim().split(/\s+/).join(' ');
+      if (e.state === 'superseded') r.dropped.add(n - 1);
+      if (e.state === 'todo') r.dropped.delete(n - 1);
+    }),
     addDod: (_, items) => run('dod', () => r.dod.push(...items)),
-    addTags: (_, tags) => run('tags', () => r.tags.push(...tags)),
+    tags: (_, add, remove) => run('tags', () => {
+      r.tags = [...new Set([...r.tags.filter((t) => !remove.includes(t)), ...add])];
+    }),
     remove: () => run('remove', () => (r.removed = true)),
   };
   return Object.assign(r, { api });
@@ -212,4 +219,90 @@ test('no form takes text while the request for the next ticket is out', async ()
     }
     assert.deepEqual(seen, [null, null]);
   }
+});
+
+// What the ticket holds once the form says it is saved.
+const held = (r: ReturnType<typeof rig>) => r.dod.filter((_, i) => !r.dropped.has(i));
+
+const edits: [string, Partial<Values>, Partial<Values>, string[], string[]][] = [
+  ['a removed line', { dod: 'a\nb' }, { dod: 'a' }, ['a'], []],
+  ['every line removed', { dod: 'a\nb' }, { dod: '' }, [], []],
+  ['one of two equal lines removed', { dod: 'a\na' }, { dod: 'a' }, ['a'], []],
+  ['a line repeated', { dod: 'a' }, { dod: 'a\na' }, ['a', 'a'], []],
+  ['a blank run changed', { dod: 'x  y' }, { dod: 'x y\nz' }, ['x y', 'z'], []],
+  ['a line reworded and one removed', { dod: 'a\nb\nc' }, { dod: 'a\nB' }, ['a', 'B'], []],
+  ['a removed tag', { tags: 'ui, api' }, { tags: 'api' }, [], ['api']],
+  ['every tag removed', { tags: 'ui api' }, { tags: '' }, [], []],
+];
+
+for (const [name, first, then, dod, tags] of edits)
+  test(`after a save the ticket holds ${name} as typed`, async () => {
+    const r = rig();
+    const d = draft(first);
+    await save(d, r.api);
+    Object.assign(d.typed, then);
+    await save(d, r.api);
+    await save(d, r.api);
+    assert.deepEqual(held(r), dod);
+    assert.deepEqual(r.tags, tags);
+    assert.equal(dirty(d), false);
+  });
+
+test('a removed line typed again is live again, not added twice', async () => {
+  const r = rig();
+  const d = draft({ dod: 'a\nb' });
+  await save(d, r.api);
+  d.typed.dod = 'a';
+  await save(d, r.api);
+  d.typed.dod = 'a\nb';
+  await save(d, r.api);
+  assert.deepEqual(r.dod, ['a', 'b']);
+  assert.deepEqual(held(r), ['a', 'b']);
+});
+
+test('a line somebody else added is never retired', async () => {
+  const r = rig();
+  const d = draft({ dod: 'a' });
+  await save(d, r.api);
+  r.dod.push('theirs');
+  d.typed.dod = '';
+  await save(d, r.api);
+  assert.deepEqual(held(r), ['theirs']);
+});
+
+for (const broken of ['patch', 'dod', 'tags'])
+  test(`text taken back after a lost answer at ${broken} leaves the ticket too`, async () => {
+    const r = rig();
+    Object.assign(r, { broken, lost: true });
+    const d = draft({ goal: 'g', dod: 'a', tags: 'ui' });
+    await assert.rejects(save(d, r.api));
+    Object.assign(r, { broken: '' });
+    Object.assign(d.typed, noValues());
+    assert.equal(dirty(d), true);
+    await save(d, r.api);
+    assert.deepEqual(held(r), []);
+    assert.deepEqual(r.tags, []);
+    assert.equal((r.fields as Values).goal || '', '');
+    assert.equal(dirty(d), false);
+  });
+
+test('a box whose create is out is left alone', async () => {
+  const s = noState();
+  let answer!: () => void;
+  const posted: string[] = [];
+  const d = drafts(s, rig().api, (_, __, ___, title) => new Promise((ok) => {
+    posted.push(title);
+    answer = () => ok({ id: 'ID', handle: 'H', title, version: 'v' });
+  }));
+  d.openBox('r', '', 'todo');
+  s.box!.title = 'A';
+  const first = d.submit();
+  await new Promise((ok) => setImmediate(ok));
+  d.openBox('r', '', 'ideas');
+  const second = d.submit();
+  await new Promise((ok) => setImmediate(ok));
+  answer();
+  await Promise.all([first, second]);
+  assert.deepEqual(posted, ['A']);
+  assert.equal(s.box, null);
 });

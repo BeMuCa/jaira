@@ -25,22 +25,30 @@ export interface Draft {
   typed: Values;
   saved: Values;
   sent: string[]; // the DoD lines this form put on the ticket
+  sentTags: string[]; // and the tags
   removing?: boolean; // its delete is out: the form takes no text
 }
 
+export interface Item {
+  text: string;
+  state: string; // todo, doing, done or superseded
+}
+
 export interface Api {
-  // The DoD items the ticket holds now.
-  dod(d: Draft): Promise<string[]>;
+  // The DoD items the ticket holds now, dropped ones too.
+  dod(d: Draft): Promise<Item[]>;
   patch(d: Draft, fields: Partial<Values>): Promise<unknown>;
-  setDod(d: Draft, n: number, text: string): Promise<unknown>;
+  setDod(d: Draft, n: number, edit: { text?: string; state?: 'todo' | 'superseded' }): Promise<unknown>;
   addDod(d: Draft, items: string[]): Promise<unknown>;
-  addTags(d: Draft, tags: string[]): Promise<unknown>;
+  tags(d: Draft, add: string[], remove: string[]): Promise<unknown>;
   remove(d: Draft): Promise<unknown>;
 }
 
 export const oneLine = (s: string) => s.replace(/\s*[\r\n]+\s*/g, ' ');
 
-const lines = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean);
+// A DoD line as compared: the server collapses blank runs when it rewrites one.
+const norm = (s: string) => s.trim().replace(/\s+/g, ' ');
+const lines = (s: string) => s.split('\n').map(norm).filter(Boolean);
 const names = (s: string) => s.split(/[\s,]+/).filter(Boolean);
 
 // The line a ticket created without a DoD holds (core/ticket/body.go).
@@ -62,6 +70,38 @@ async function part(name: string, run: () => Promise<unknown>) {
   }
 }
 
+// What `saved` holds while a request is out, and after it failed: whether it
+// landed is not known, so the field is sent again whatever is typed by then.
+const UNKNOWN = '\0';
+
+// Make the ticket's DoD say what was typed. Only lines this form sent are ever
+// rewritten or retired; a removed one is set to the dropped state, because no
+// call deletes a line.
+async function saveDod(d: Draft, api: Api, text: string): Promise<void> {
+  const held = await api.dod(d);
+  const missing = lines(text);
+  const mine = (t: string) => d.sent.includes(t);
+  const free: number[] = []; // live lines of this form that no typed line claims
+  held.forEach((h, i) => {
+    if (h.state === 'superseded') return;
+    const at = missing.indexOf(norm(h.text));
+    if (at >= 0) missing.splice(at, 1);
+    else if (mine(norm(h.text))) free.push(i + 1);
+  });
+  const back: number[] = []; // dropped lines of this form, typed again
+  const items = missing.filter((l) => {
+    const i = held.findIndex((h, i) => h.state === 'superseded' && !back.includes(i + 1) && norm(h.text) === l && mine(l));
+    if (i >= 0) back.push(i + 1);
+    return i < 0;
+  });
+  // The first typed line takes the place of the template line.
+  if (items.length && held.length === 1 && PLACEHOLDER.test(held[0].text)) free.push(1);
+  d.sent.push(...items); // before the calls: an answer may get lost
+  for (const n of back) await api.setDod(d, n, { state: 'todo' });
+  for (const n of free) await api.setDod(d, n, items.length ? { text: items.shift()! } : { state: 'superseded' });
+  if (items.length) await api.addDod(d, items);
+}
+
 // Send what is not saved yet, in three requests. What went through is marked on
 // the draft, so a retry sends the rest; the DoD items are compared with what
 // the ticket holds, so none lands twice even when an answer was lost.
@@ -69,27 +109,24 @@ export async function save(d: Draft, api: Api): Promise<void> {
   const typed = { ...d.typed }; // typing goes on while this runs
   const changed = FIELDS.filter((k) => typed[k].trim() !== d.saved[k].trim());
   if (changed.length) {
-    await part(changed.join(', '), () => api.patch(d, Object.fromEntries(changed.map((k) => [k, typed[k].trim()]))));
+    const fields = Object.fromEntries(changed.map((k) => [k, typed[k].trim()]));
+    for (const k of changed) d.saved[k] = UNKNOWN;
+    await part(changed.join(', '), () => api.patch(d, fields));
     for (const k of changed) d.saved[k] = typed[k];
   }
   if (typed.dod.trim() !== d.saved.dod.trim()) {
-    await part('the definition of done', async () => {
-      const held = (await api.dod(d)).map((t) => t.trim());
-      const typedLines = lines(typed.dod);
-      const items = typedLines.filter((l) => !held.includes(l));
-      // A new line takes the place of the template line, or of one this form
-      // wrote and the person has since reworded.
-      const only = held.length === 1 && PLACEHOLDER.test(held[0]);
-      const free = held.flatMap((t, i) => (only || (d.sent.includes(t) && !typedLines.includes(t)) ? [i + 1] : []));
-      d.sent.push(...items); // before the calls: an answer may get lost
-      for (const n of free) if (items.length) await api.setDod(d, n, items.shift()!);
-      if (items.length) await api.addDod(d, items);
-    });
+    d.saved.dod = UNKNOWN;
+    await part('the definition of done', () => saveDod(d, api, typed.dod));
     d.saved.dod = typed.dod;
   }
   if (typed.tags.trim() !== d.saved.tags.trim()) {
     const tags = names(typed.tags);
-    if (tags.length) await part('the tags', () => api.addTags(d, tags));
+    const kept = tags.map((t) => t.toLowerCase());
+    const gone = d.sentTags.filter((t) => !kept.includes(t.toLowerCase()));
+    d.saved.tags = UNKNOWN;
+    d.sentTags.push(...tags);
+    if (tags.length || gone.length) await part('the tags', () => api.tags(d, tags, gone));
+    d.sentTags = tags;
     d.saved.tags = typed.tags;
   }
 }
@@ -179,7 +216,7 @@ export function drafts(s: State, api: Api, post: Post) {
     const t = await post(repo, board, lane, title);
     s.draft = {
       repo, board, lane, id: t.id, handle: t.handle, title: t.title, version: t.version,
-      typed: noValues(), saved: noValues(), sent: [],
+      typed: noValues(), saved: noValues(), sent: [], sentTags: [],
     };
     s.made = t.id;
     s.error = '';
@@ -187,6 +224,13 @@ export function drafts(s: State, api: Api, post: Post) {
   }
 
   return {
+    // A title half typed is moved along, not thrown away; one being created
+    // stays where it is, or Enter would create it a second time.
+    openBox(repo: string, board: string, lane: string) {
+      if (s.box?.busy) return;
+      s.box = { repo, board, lane, title: s.box?.title ?? '', error: '', busy: false };
+    },
+
     // Leave d; nothing to do when another draft has taken its place.
     settle: (d: Draft) => queued(async () => s.draft !== d || left()),
 

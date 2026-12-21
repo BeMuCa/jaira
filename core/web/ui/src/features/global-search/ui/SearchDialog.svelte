@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { request } from '@/shared/api';
-  import { byRepo, newest, type Answer, type Hit } from '../model/search';
+  import { byRepo, dialogKey, newest, type Answer, type Hit } from '../model/search';
 
   // Ctrl/Cmd-K: the board filter over every repository.
   let { onopen, onclose }: { onopen: (hit: Hit) => void; onclose: () => void } = $props();
@@ -23,6 +24,7 @@
 
   function typed() {
     clearTimeout(timer);
+    latest.drop();
     answer = null;
     failed = '';
     timer = setTimeout(() => {
@@ -37,16 +39,20 @@
     }, 200);
   }
 
-  function key(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown') at = Math.min(hits.length - 1, at + 1);
-    else if (e.key === 'ArrowUp') at = Math.max(0, at - 1);
-    else if (e.key === 'Enter') {
-      if (hits[at]) onopen(hits[at]);
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-      // Already open: the browser's own search must not take over.
-    } else return;
+  async function key(e: KeyboardEvent) {
+    const onHit = e.target instanceof HTMLElement && e.target.getAttribute('role') === 'option';
+    const act = dialogKey(e, onHit);
+    if (!act) return;
     e.preventDefault();
-    list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    if (act === 'down') at = Math.max(0, Math.min(hits.length - 1, at + 1));
+    else if (act === 'up') at = Math.max(0, at - 1);
+    else if (act === 'open' && hits[at]) onopen(hits[at]);
+    if (act !== 'up' && act !== 'down') return;
+    await tick(); // the selection moves first
+    const hit = list.querySelector<HTMLElement>('[aria-selected="true"]');
+    hit?.scrollIntoView({ block: 'nearest' });
+    // A focused hit and the selected one are never two.
+    if (onHit) hit?.focus();
   }
 
   const open = (dlg: HTMLDialogElement) => {
@@ -62,7 +68,7 @@
     {#each groups as g (g.hits[0].repo)}
       <h3>{g.name}</h3>
       {#each g.hits as h (h.id)}
-        <button role="option" aria-selected={hits[at] === h} onclick={() => onopen(h)}>
+        <button role="option" aria-selected={hits[at] === h} onfocus={() => (at = hits.indexOf(h))} onclick={() => onopen(h)}>
           <span class="handle">{h.handle}</span>
           <span class="title">{h.title}</span>
           <span class="where">{h.lane}{h.place === 'board' ? '' : ` · ${h.place}`}{h.board ? ` · ${h.board}` : ''}</span>
