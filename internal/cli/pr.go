@@ -251,7 +251,19 @@ func prWaiter(s *ticket.Store) func(int) gate.PRWait {
 		if c == nil {
 			c = &pr.Checker{Dir: s.Root, File: filepath.Join(s.RepoStateDir(), pr.CacheFile), Run: prRun, Look: prLook}
 		}
-		a := c.Ask(n)
-		return gate.PRWait{Merged: a.Merged(), Why: a.Why()}
+		return c.Wait(n)
+	}
+}
+
+// prCacheWaiter is prWaiter for a caller that must stay instant, the web
+// board as the terminal board: it reads the cache 'jaira list' and 'next' fill
+// and never asks the forge. The file is looked up on first use only.
+func prCacheWaiter(s *ticket.Store) func(int) gate.PRWait {
+	var c *pr.Checker
+	return func(n int) gate.PRWait {
+		if c == nil {
+			c = &pr.Checker{File: filepath.Join(s.RepoStateDir(), pr.CacheFile), Offline: true}
+		}
+		return c.Wait(n)
 	}
 }

@@ -55,35 +55,24 @@ const (
 
 type animFrameMsg struct{}
 
-// snakeOf is the snake a ticket's card carries. A ticket in a lane that waits
-// on a person carries one whoever holds it: the work is stopped until somebody
-// answers. Otherwise only a live claim does, in review's colour when the lane
-// runs in a fresh context. A finished ticket never does.
+// snakeOf is the snake a ticket's card carries: lane.BandOf's rule.
 func (m *Model) snakeOf(t *ticket.Ticket) snakeKind {
 	l, ok := m.lanes.Get(t.Status)
-	if !ok || l.Terminal {
-		return snakeNone
-	}
-	if l.RequiresQuestion || l.RequiresHumanExit {
+	switch lane.BandOf(l, ok, m.claimLive(t)) {
+	case lane.BandHuman:
 		return snakeHuman
-	}
-	if !m.claimLive(t) {
-		return snakeNone
-	}
-	if l.Context == lane.ContextFresh {
+	case lane.BandReview:
 		return snakeReview
+	case lane.BandAgent:
+		return snakeAgent
 	}
-	return snakeAgent
+	return snakeNone
 }
 
 // claimLive is a claim inside its lease, or one past it whose agent process is
 // still running on this machine (liveClaims, read on every reload).
 func (m *Model) claimLive(t *ticket.Ticket) bool {
-	return claimInLease(t) || (t.ClaimedBy != "" && m.liveClaims[t.ID])
-}
-
-func claimInLease(t *ticket.Ticket) bool {
-	return t.ClaimedBy != "" && !t.ClaimedAt.IsZero() && time.Since(t.ClaimedAt) <= ticket.ClaimTTL
+	return ticket.ClaimInLease(t) || (t.ClaimedBy != "" && m.liveClaims[t.ID])
 }
 
 // refreshLiveClaims asks, for every claim past its lease, whether the process
@@ -91,7 +80,7 @@ func claimInLease(t *ticket.Ticket) bool {
 func (m *Model) refreshLiveClaims() {
 	live := map[string]bool{}
 	for _, t := range m.tickets {
-		if t.ClaimedBy == "" || claimInLease(t) {
+		if t.ClaimedBy == "" || ticket.ClaimInLease(t) {
 			continue
 		}
 		if session.ClaimProcessAlive(t.ID, t.ClaimedBy) {

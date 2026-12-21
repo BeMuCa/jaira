@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closesPanel } from './keys.ts';
+import { boardKey, closesPanel } from './keys.ts';
 
 const inside = (sel: string) => ({ closest: (s: string) => (s.includes(sel) ? {} : null) });
 const key = (over: object = {}) => ({ key: 'Escape', defaultPrevented: false, target: inside('none'), ...over });
@@ -10,3 +10,19 @@ test('other keys do not', () => assert.equal(closesPanel(key({ key: 'Enter' })),
 test('an already handled Escape does not', () => assert.equal(closesPanel(key({ defaultPrevented: true })), false));
 for (const where of ['input', 'textarea', 'select', 'dialog', '[role="dialog"]', '[contenteditable]'])
   test(`Escape inside ${where} does not`, () => assert.equal(closesPanel(key({ target: inside(where) })), false));
+
+const press = (k: string, over: object = {}) => ({
+  key: k, defaultPrevented: false, ctrlKey: false, metaKey: false, altKey: false, target: inside('none'), ...over,
+});
+
+test('z, c and b are the board keys', () => {
+  assert.deepEqual(['z', 'c', 'b', 'x', 'Z'].map((k) => boardKey(press(k))), ['widen', 'band', 'board', null, null]);
+});
+test('a board key with a modifier, while typing or already handled is not one', () => {
+  assert.equal(boardKey(press('c', { ctrlKey: true })), null);
+  assert.equal(boardKey(press('c', { metaKey: true })), null);
+  assert.equal(boardKey(press('z', { defaultPrevented: true })), null);
+  for (const where of ['input', 'textarea', 'select', '[contenteditable]'])
+    assert.equal(boardKey(press('b', { target: inside(where) })), null, where);
+  assert.equal(boardKey(press('b', { target: null })), 'board');
+});
