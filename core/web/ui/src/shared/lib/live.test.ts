@@ -364,4 +364,6 @@ test('a correction names the repository when that is what is gone, else the boar
   assert.match(correctionNotice({ repo: 'a', board: '' }, { repo: 'gone', board: 'ops' }), /repository "gone"/);
   assert.match(correctionNotice({ repo: 'a', board: '' }, { repo: 'a', board: 'ops' }), /board "ops"/);
   assert.equal(correctionNotice({ repo: 'a', board: 'ops' }, { repo: 'a', board: 'ops' }), '');
+  assert.equal(correctionNotice({ repo: 'a', board: '' }, { repo: '', board: '' }), '');
+  assert.equal(correctionNotice({ repo: 'a', board: '' }, { repo: '', board: 'ops' }), '');
 });
