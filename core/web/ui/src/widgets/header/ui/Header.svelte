@@ -1,8 +1,9 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import Icon from '@/shared/ui/Icon.svelte';
 
   let {
-    title, open, filter = $bindable(''), needsMe = $bindable(false), error, onmenu, warnings = [], toFile = 0,
+    title, open, filter = $bindable(''), needsMe = $bindable(false), error, onmenu, extra, warnings = [], toFile = 0,
   }: {
     title: string;
     open: number | null;
@@ -10,6 +11,7 @@
     needsMe: boolean;
     error?: string;
     onmenu: () => void;
+    extra?: Snippet; // the update pill and the bell
     // What is wrong with the board's files, and how many finished tickets
     // wait to be filed; each chip is left out at nothing.
     warnings?: string[];
@@ -35,6 +37,7 @@
   {/if}
   {#if error}<span class="error" title={error}>{error}</span>{/if}
   <span class="grow"></span>
+  {@render extra?.()}
   <label class="search">
     <Icon name="search" size={16} />
     <input type="search" placeholder="Filter" aria-label="Filter tickets" bind:value={filter} />
