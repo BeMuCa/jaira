@@ -199,6 +199,52 @@ func NotesSeen(dir string) string { return readVersion(dir, "notes-seen") }
 // MarkNotesSeen records Current as the version whose release notes were read.
 func MarkNotesSeen(dir string) error { return writeCurrent(dir, "notes-seen") }
 
+// MarkSeen records Current as read, unless this is a dev build: it has no
+// version to record. Best effort: failing to remember means the notes show once
+// more, which is not worth an error.
+func MarkSeen(dir string) {
+	if Current == "dev" || Current == "" {
+		return
+	}
+	_ = MarkNotesSeen(dir)
+}
+
+// NotesBase is the version whose notes should be shown everything after, or ""
+// for none. The seen record wins; without one the board's stamp stands in. A
+// stamp of "" (a board never prepared) or "dev" says nothing about what the
+// user last saw, and a base that is not older than current is a downgrade or
+// no change.
+func NotesBase(current, seen, stamped string) string {
+	if current == "dev" || seen == current {
+		return ""
+	}
+	base := seen
+	if base == "" {
+		base = stamped
+	}
+	if base == "" || base == "dev" || !Newer(current, base) {
+		return ""
+	}
+	return base
+}
+
+// Pending is what the TUI and the web board open by themselves after an
+// upgrade: the notes since the last version read in either, and that base. It
+// records the running version as read when there is nothing to show, so the
+// next upgrade starts from here. It never records a version it did show: that
+// is the reader's close, via MarkSeen.
+func Pending(dir string) (base string, entries []Entry) {
+	seen := NotesSeen(dir)
+	base = NotesBase(Current, seen, Stamped(dir))
+	if base != "" {
+		entries = Since(base)
+	}
+	if len(entries) == 0 && seen != Current {
+		MarkSeen(dir)
+	}
+	return base, entries
+}
+
 // readVersion reads the one-line version file <dir>/<name>, trimmed; a
 // missing or unreadable file is "".
 func readVersion(dir, name string) string {

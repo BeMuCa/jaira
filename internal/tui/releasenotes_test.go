@@ -155,8 +155,8 @@ func TestNotesBase(t *testing.T) {
 		{"downgrade", "0.5.0", "0.5.1", "0.5.1", ""},
 		{"numbers, not text", "0.10.0", "0.9.0", "", "0.9.0"},
 	} {
-		if got := notesBase(c.current, c.seen, c.stamped); got != c.want {
-			t.Errorf("%s: notesBase(%q, %q, %q) = %q, want %q", c.name, c.current, c.seen, c.stamped, got, c.want)
+		if got := release.NotesBase(c.current, c.seen, c.stamped); got != c.want {
+			t.Errorf("%s: release.NotesBase(%q, %q, %q) = %q, want %q", c.name, c.current, c.seen, c.stamped, got, c.want)
 		}
 	}
 }

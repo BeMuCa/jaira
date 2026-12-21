@@ -1,8 +1,9 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import Icon from '@/shared/ui/Icon.svelte';
 
   let {
-    title, open, filter = $bindable(''), needsMe = $bindable(false), error, onmenu,
+    title, open, filter = $bindable(''), needsMe = $bindable(false), error, onmenu, extra,
   }: {
     title: string;
     open: number | null;
@@ -10,6 +11,7 @@
     needsMe: boolean;
     error?: string;
     onmenu: () => void;
+    extra?: Snippet; // the update pill and the bell
   } = $props();
 </script>
 
@@ -19,6 +21,7 @@
   {#if open !== null}<span class="open">{open} open {open === 1 ? 'ticket' : 'tickets'}</span>{/if}
   {#if error}<span class="error" title={error}>{error}</span>{/if}
   <span class="grow"></span>
+  {@render extra?.()}
   <label class="search">
     <Icon name="search" size={16} />
     <input type="search" placeholder="Filter" aria-label="Filter tickets" bind:value={filter} />

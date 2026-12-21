@@ -32,7 +32,7 @@ func openWebRepo(root string) (*web.Handle, error) {
 		srv.Fetch = func() error { return fetchInChild(src.root) }
 		srv.Push = src.push
 	}
-	return &web.Handle{Server: srv, Board: src, Writer: src, Root: src.root}, nil
+	return &web.Handle{Server: srv, Board: src, Writer: src, Root: src.root, StateDir: src.s.StateDir()}, nil
 }
 
 // WatchDirs are the directories a change in which the page shows live: the

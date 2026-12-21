@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { BellButton, notify, toggle as toggleNotify, watch as watchNotify } from '@/features/notify';
+  import { NotesPage, release, UpdatePill, watchRelease } from '@/features/release-notes';
   import { ReviewPage } from '@/pages/review';
   import { Sidebar } from '@/widgets/sidebar';
   import { Header } from '@/widgets/header';
@@ -25,6 +27,23 @@
   $effect(() => {
     const fix = correction($state.snapshot(live), untrack(() => ({ repo: route.repo, board: route.board })));
     if (fix) untrack(() => go(fix, true));
+  });
+
+  // A release nobody read yet opens the notes, once per page load.
+  let notesOpened = false;
+  $effect(() => {
+    const repo = live.repo;
+    if (!repo) return;
+    return watchRelease(repo, () => {
+      if (notesOpened) return;
+      notesOpened = true;
+      untrack(() => go({ view: 'notes' }));
+    });
+  });
+  // A ticket that comes to need a person raises one browser notification.
+  $effect(() => {
+    const { repo, board, data } = live;
+    untrack(() => watchNotify(repo, board, data, (r, b, id) => go({ repo: r, board: b, ticket: id })));
   });
 
   const repoInfo = $derived(live.repos.find((r) => r.key === live.repo));
@@ -77,7 +96,14 @@
       bind:needsMe={shell.needsMe}
       {error}
       onmenu={() => (layout.drawer = true)}
-    />
+    >
+      {#snippet extra()}
+        {#if release.info?.latest}
+          <UpdatePill latest={release.info.latest} current={release.info.current} onclick={() => go({ view: 'notes' })} />
+        {/if}
+        <BellButton wanted={notify.wanted} permission={notify.permission} ontoggle={toggleNotify} />
+      {/snippet}
+    </Header>
     <main class="view">
       {#if route.view === 'epics'}
         <div class="portal">
@@ -109,6 +135,8 @@
             <p class="muted">Loading…</p>
           {/if}
         </div>
+      {:else if route.view === 'notes'}
+        <NotesPage repo={live.repo} />
       {:else}
         <div class="state"><p class="muted">The {route.view} view is coming.</p></div>
       {/if}
