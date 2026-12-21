@@ -1,7 +1,7 @@
 ---
 id: 01MA7ACHEJ23SK9MNP1S9WCTEJ
 title: "Web Roadmap view: milestone graph with create, connect and edit"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -17,9 +17,18 @@ blocked-by:
   - 01MA7AARXF7HVE5QYNZXV5CF3Y
   - 01MA7AAWTXH4X07XHQEB4ZWKCM
 related: []
-commits: []
+commits:
+  - 1a38b1dd20b5f23c7ba205aff06808081a695279
+  - 1d5dd8da503b2a201233ced376a3f90d651a8754
+  - 69e8b06785ba3a6b4089cae02b86a3c4c6e10153
+  - eb18231f223f92585628330aa691c83a8bb4e856
+  - 955698c4f3dad39d855bf66b2f0b68f985105d6e
+  - d73bd6c12ecffed0004214d403635b4853c7138a
+  - e0ea3dae0c401c44c2f84ae18043022006dee4e7
+  - a73fb25c5c524fc89341686dbf466ec1f791c5e1
+  - 2b2ecffe989b5110d81cd77f40ae886fb4de1b4e
 created-at: 2026-12-19T14:13:11Z
-updated-at: 2026-12-21T18:49:53Z
+updated-at: 2026-12-21T19:18:21Z
 updated-by: Kinan
 claimed-by: DZQ75T-2356540
 claimed-at: 2026-12-21T18:49:41Z
@@ -72,7 +81,8 @@ review-check: |-
   proof: internal/cli/web_roadmap.go Roadmap() uses milestone.Layout and link.Build; internal/tui/layer.go calls the core/milestone roadmap functions; internal/tui/layer_test.go untouched and go test ./internal/tui green
 - [x] Empty roadmap shows only the far [+]; twin names show their label with ID; names and goals render as text, never as HTML
   proof: widgets/roadmap-graph/model/geometry.test.ts (empty roadmap offers only the far +); TestWebRoadmapTwinLabelsAndPlainText; RoadmapGraph.svelte renders text nodes, no @html
-- [ ] seen by a person: the Roadmap view in the browser, dark and light theme, shows the same bubbles, fills and arrows as the TUI L view on the same board
+- [x] seen by a person: the Roadmap view in the browser, dark and light theme, shows the same bubbles, fills and arrows as the TUI L view on the same board
+  proof: person's check: accepted at signoff by Kinan 2026-12-21, told teamlead to accept
 
 ## Options
 
@@ -141,3 +151,4 @@ Left alone: the server-side layout and the core/milestone extraction (pre-proces
 - **2026-12-21 18:40 · Kinan** — hunt report: 0 findings, none on the ticket | RoadmapPage.svelte read whole and as a diff since e0ea3dae (removing state now drives the remove dialog and remove(); stale id after a live reload gives a server refusal shown in the dialog, not a wrong write); every other file already read in the earlier round, no diff since; new dist asset index-BbSg6WAs.js is build output, rebuilt clean (npm run build leaves no diff) | Go not re-run, no Go change since the last round; npm test 120 pass
 - **2026-12-21 18:40 · Kinan** — bughunt: done at a73fb25c - 0 findings in 45 files (1 read as a diff), follow-up hunt after e0ea3dae; concurrency, error paths, input, permissions checked; files: core/milestone/layout.go core/milestone/milestone.go core/milestone/roadmap.go core/milestone/roadmap_test.go core/release/notes/9WCTEJ.md core/web/hub.go core/web/roadmap.go core/web/roadmap_test.go core/web/ui/dist/assets/index-B6EqK9tR.js core/web/ui/dist/assets/index-B9Tvx8Su.js core/web/ui/dist/assets/index-BF5vIaSx.js core/web/ui/dist/assets/index-BIRTmpLv.js core/web/ui/dist/assets/index-BbSg6WAs.js core/web/ui/dist/assets/index-BtZ276aA.css core/web/ui/dist/assets/index-CkhSY6UG.js core/web/ui/dist/assets/index-DkM2Njhv.js core/web/ui/dist/assets/index-DvYO7Agn.js core/web/ui/dist/assets/index-L7Fv-KLC.css core/web/ui/dist/assets/index-gaud2NXH.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/entities/milestone/api/roadmap.ts core/web/ui/src/entities/milestone/index.ts core/web/ui/src/entities/milestone/model/types.ts core/web/ui/src/features/edit-milestone/index.ts core/web/ui/src/features/edit-milestone/model/after.test.ts core/web/ui/src/features/edit-milestone/model/after.ts core/web/ui/src/features/edit-milestone/ui/ChoosePlus.svelte core/web/ui/src/features/edit-milestone/ui/ConfirmRemove.svelte core/web/ui/src/features/edit-milestone/ui/ConnectPicker.svelte core/web/ui/src/features/edit-milestone/ui/MilestoneForm.svelte core/web/ui/src/features/edit-milestone/ui/Modal.svelte core/web/ui/src/pages/roadmap/index.ts core/web/ui/src/pages/roadmap/model/show.test.ts core/web/ui/src/pages/roadmap/model/show.ts core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte core/web/ui/src/shared/lib/keys.test.ts core/web/ui/src/shared/lib/keys.ts core/web/ui/src/widgets/roadmap-graph/index.ts core/web/ui/src/widgets/roadmap-graph/model/geometry.test.ts core/web/ui/src/widgets/roadmap-graph/model/geometry.ts core/web/ui/src/widgets/roadmap-graph/ui/RoadmapGraph.svelte internal/cli/web_board.go internal/cli/web_roadmap.go internal/cli/web_roadmap_test.go internal/tui/layer.go
 - **2026-12-21 18:49 · Kinan** — review: done at a73fb25c
+- **2026-12-21 19:18 · Kinan** — accepted (Kinan 2026-12-21, via teamlead): person told the teamlead to accept at signoff; moved to done with --force on that decision
