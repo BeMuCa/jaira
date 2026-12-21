@@ -246,6 +246,20 @@ func TestChatModelName(t *testing.T) {
 	}
 }
 
+// ValidModel is the rule the file is read back with, so the web page cannot
+// save what the board would read as unset.
+func TestValidModel(t *testing.T) {
+	long := strings.Repeat("a", 65)
+	for in, want := range map[string]bool{
+		"sonnet": true, "opus[1m]": true, long: true,
+		"": false, " haiku": false, "a b": false, "x; rm": false,
+	} {
+		if got := settings.ValidModel(in); got != want {
+			t.Errorf("ValidModel(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
 // The board's own chat model wins over the machine's, and removing it lets the
 // machine's apply again; a board file holding no model name counts as none.
 func TestChatModelForPrefersTheBoard(t *testing.T) {

@@ -33,11 +33,11 @@ export function boardKey(e: BoardKeyLike): 'widen' | 'band' | 'board' | null {
 }
 
 // The keys that work on every page, the terminal board's: L opens the
-// milestone roadmap. Never while typing, and never with Ctrl, Alt or Meta; the
-// Shift that makes the capital is the key.
-export function globalKey(e: BoardKeyLike): 'roadmap' | null {
+// milestone roadmap, S the settings. Never while typing, and never with Ctrl,
+// Alt or Meta; the Shift that makes the capital is the key.
+export function globalKey(e: BoardKeyLike): 'roadmap' | 'settings' | null {
   if (keyTaken(e)) return null;
-  return e.key === 'L' ? 'roadmap' : null;
+  return e.key === 'L' ? 'roadmap' : e.key === 'S' ? 'settings' : null;
 }
 
 // Enter on a focused button or link presses it, and an arrow in a list scrolls
