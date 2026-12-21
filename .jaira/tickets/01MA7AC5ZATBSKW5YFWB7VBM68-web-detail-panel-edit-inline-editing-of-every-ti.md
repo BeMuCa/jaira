@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:59Z
-updated-at: 2026-12-21T21:05:52Z
+updated-at: 2026-12-21T21:22:25Z
 updated-by: Kinan
 claimed-by: DZQ75T-2317500
 claimed-at: 2026-12-21T21:02:07Z
@@ -55,14 +55,14 @@ claimed-at: 2026-12-21T21:02:07Z
 - [x] Go: add IfVersion to edit.ItemEdit, checked inside Checklist's Mutate with the refusal Patch uses (one shared helper); version on web.ItemEdit; follows on web.TicketInput, passed to edit.Spec
 - [x] Go: move followUpContext and the follow-up title/assignee/context from internal/tui/signoff.go and followup.go into core/edit as one function; the TUI calls it, its tests stay green unchanged
 - [x] Go: panel payload (internal/cli/web_panel.go) gains accept_to (terminal lane id of the ticket's own board, only in a human-exit lane), follow_up {title, context, assignee, board} and claim {by, live, mine} from session.ClaimActive; tests in web_panel_test.go
-- [ ] UI, tests first, pure module features/edit-ticket/model/drafts.ts (fetch injected): drafts keyed repo/ticket/slot holding text and base; one write queue per ticket; on 409 read again: behind ref says pull, same slot changed is a conflict, slot already equals the typed text counts as saved, otherwise retry with the new version, at most 3 times; locate(items, n, base) finds a moved item
-- [ ] UI: loader.put(ticket) in entities/ticket/model/loader.ts shows a write's answer and drops an older read still under way (test in loader.test.ts); type version, body, board and the new panel keys in full.ts
-- [ ] UI: EditField.svelte (always an input or auto-growing textarea, styled as text until hover or focus; saves on blur; Esc puts the old text back as in the TUI; Ctrl+Enter saves; readonly with a reason; conflict box with both texts, 'Use theirs' and 'Write mine'); use it in TicketPanel for title, goal, context, assignee, tier, question, waiting on; mode is a select
-- [ ] UI: body: rendered markdown with an Edit button that opens the whole body as text, saves on blur and stays open until Done
-- [ ] UI: checklists: state select, text and proof editable per item, an 'add item' line per section (also where the section is empty); note composer below the notes, Ctrl+Enter or button
-- [ ] UI: one shared/ui/Picker.svelte (filter box, ticked rows, colour chip, optional 'create'): tags (most used first, new name last), milestones (multi-tick, sent by ID), epics (multi-tick, closed ones hidden unless ticked, membership through a follow-up shown but fixed); claim/release button
-- [ ] UI: actions: Accept (move to accept_to), Raise follow-up (draft form, nothing written until Save, then opens the new ticket), Reject with a one-line reason, Archive, File away in the terminal lane, Delete with the handle typed back (closes the panel), Restore for filed tickets; a refusal shows the server's reasons beside the button, push_error as 'saved here, not pushed yet'. App.svelte: only new props on TicketPanel; beforeunload warns while a draft is open
-- [ ] Release note core/release/notes/7VBM68.md; API table of docs/superpowers/specs/2026-12-19-web-board-design.md for version, follows and the panel keys; npm run build and commit dist
+- [x] UI, tests first, pure module features/edit-ticket/model/drafts.ts (fetch injected): drafts keyed repo/ticket/slot holding text and base; one write queue per ticket; on 409 read again: behind ref says pull, same slot changed is a conflict, slot already equals the typed text counts as saved, otherwise retry with the new version, at most 3 times; locate(items, n, base) finds a moved item
+- [x] UI: loader.put(ticket) in entities/ticket/model/loader.ts shows a write's answer and drops an older read still under way (test in loader.test.ts); type version, body, board and the new panel keys in full.ts
+- [x] UI: EditField.svelte (always an input or auto-growing textarea, styled as text until hover or focus; saves on blur; Esc puts the old text back as in the TUI; Ctrl+Enter saves; readonly with a reason; conflict box with both texts, 'Use theirs' and 'Write mine'); use it in TicketPanel for title, goal, context, assignee, tier, question, waiting on; mode is a select
+- [x] UI: body: rendered markdown with an Edit button that opens the whole body as text, saves on blur and stays open until Done
+- [x] UI: checklists: state select, text and proof editable per item, an 'add item' line per section (also where the section is empty); note composer below the notes, Ctrl+Enter or button
+- [x] UI: one shared/ui/Picker.svelte (filter box, ticked rows, colour chip, optional 'create'): tags (most used first, new name last), milestones (multi-tick, sent by ID), epics (multi-tick, closed ones hidden unless ticked, membership through a follow-up shown but fixed); claim/release button
+- [x] UI: actions: Accept (move to accept_to), Raise follow-up (draft form, nothing written until Save, then opens the new ticket), Reject with a one-line reason, Archive, File away in the terminal lane, Delete with the handle typed back (closes the panel), Restore for filed tickets; a refusal shows the server's reasons beside the button, push_error as 'saved here, not pushed yet'. App.svelte: only new props on TicketPanel; beforeunload warns while a draft is open
+- [x] Release note core/release/notes/7VBM68.md; API table of docs/superpowers/specs/2026-12-19-web-board-design.md for version, follows and the panel keys; npm run build and commit dist
 - [ ] Checks, run at the same time: go vet, go test -race for core/web with internal/cli, for internal/tui, and for the rest, npm test. Then playwright-cli against a throwaway board only (temp HOME, jaira web --port 0): every DoD item, a CLI edit while typing in the same and in another field, Accept, Delete, Restore; compare with jaira show
 
 ## Progress
@@ -89,3 +89,4 @@ Go in docker: docker run --rm -u $(id -u):$(id -g) -v $PWD:/src -w /src -v <cach
 docker run --rm -u $(id -u):$(id -g) -v $W:$W -v /home/rukawa/projects/jaira/.git:/home/rukawa/projects/jaira/.git:ro -v $C:/cache -e GOCACHE=/cache/b -e GOMODCACHE=/cache/m -e HOME=/tmp -w $W golang:1.27 go test -race ./core/web ./core/edit ./internal/cli
 Green on the untouched branch. internal/cli alone takes 274 s with -race: run it in two containers side by side, one with -run '^Test[A-M]' and one with -skip '^Test[A-M]', both past a 600 s limit in the background. While working, -run Web is enough. Not run here: the other packages and the npm tests.
 - **2026-12-21 21:05 · Kinan** — F1KZNF was not on origin/feat/web-board at implementation time (checked after fetch): shared/api/repo.ts is added here with F1KZNF's signature; epics are read and written under /api/repos/{repo}/epics.
+- **2026-12-21 21:22 · Kinan** — Found while building: a queued button write must take repo and ticket id at the click (NewText send(repo,id,text), post() in Actions/Pickers), else a ticket switch redirects it. Svelte reserves the attribute name 'slot', so SavedText takes 'target'. Browser check: playwright-cli needs --browser=chromium here.

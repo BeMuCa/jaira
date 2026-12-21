@@ -32,6 +32,15 @@ export interface PanelData {
   missing: string[];
   commits: { shas: string[]; source: string; stat: string };
   links: Record<string, LinkRef[]>;
+  // Where Accept moves the ticket; '' outside a lane a person has to leave.
+  accept_to: string;
+  // The lane 'jaira logbook' files from.
+  terminal: boolean;
+  // The board has no file for the ticket's lane: read-only.
+  unknown_lane: boolean;
+  // What Raise follow-up starts with; null where it is not offered.
+  follow_up: { title: string; context: string; assignee: string; board: string } | null;
+  claim: { by: string; live: boolean; mine: boolean };
 }
 
 // The ticket in the panel: 'jaira show --json' plus panel. Only the keys the
@@ -39,6 +48,10 @@ export interface PanelData {
 export interface FullTicket {
   id: string;
   handle: string;
+  // Changes with every write of the file; a write names the one it was made against.
+  version: string;
+  // The whole markdown body, checklists and notes included.
+  body: string;
   title: string;
   status: string;
   assignee: string;

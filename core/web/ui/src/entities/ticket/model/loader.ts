@@ -28,6 +28,13 @@ export function createLoader(get: (repo: string, id: string) => Promise<FullTick
     onState(s);
   };
   return {
+    // A write's answer is the newest there is: show it, and drop a read of the
+    // same ticket that was asked for before the write.
+    put(repo: string, ticket: FullTicket) {
+      if (repo !== s.repo || ticket.id !== s.ticket?.id) return;
+      seq++;
+      set({ ticket, loading: false, notFound: false, error: '' });
+    },
     async load(repo: string, id: string) {
       const mine = ++seq;
       if (!repo || !id) return set({ ...emptyPanel });

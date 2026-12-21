@@ -70,18 +70,19 @@ func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
 	// live: held by a claim that has not run out, whoever holds it.
 	_, live := session.ClaimActive(t, "")
 	return map[string]any{
-		"accept_to":   acceptTo,
-		"terminal":    terminal,
-		"follow_up":   followUp,
-		"claim":       map[string]any{"by": t.ClaimedBy, "live": live, "mine": t.ClaimedBy != "" && t.ClaimedBy == w.session()},
-		"notes":       notes,
-		"rest":        ticket.DropLeadingTitle(ticket.StripNotes(ticket.StripChecklistSections(t.Body))),
-		"waiting":     waiting,
-		"owed":        owed,
-		"sources":     srcs,
-		"lane_fields": fields,
-		"missing":     append([]string{}, validate.Missing(t)...),
-		"commits":     commits,
-		"links":       links,
+		"accept_to":    acceptTo,
+		"terminal":     terminal,
+		"unknown_lane": !known && t.Status != "",
+		"follow_up":    followUp,
+		"claim":        map[string]any{"by": t.ClaimedBy, "live": live, "mine": t.ClaimedBy != "" && t.ClaimedBy == w.session()},
+		"notes":        notes,
+		"rest":         ticket.DropLeadingTitle(ticket.StripNotes(ticket.StripChecklistSections(t.Body))),
+		"waiting":      waiting,
+		"owed":         owed,
+		"sources":      srcs,
+		"lane_fields":  fields,
+		"missing":      append([]string{}, validate.Missing(t)...),
+		"commits":      commits,
+		"links":        links,
 	}
 }

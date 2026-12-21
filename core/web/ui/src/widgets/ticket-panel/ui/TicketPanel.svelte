@@ -1,14 +1,23 @@
 <script lang="ts">
   import {
     NoteItem, placeLabel, blockers, linkFor, commitsLabel, firstBlocker, handleOf, placeOf,
-    type FullTicket, type Item,
+    type FullTicket,
   } from '@/entities/ticket';
+  import type { BoardData } from '@/entities/board';
+  import {
+    Actions, Checklist, NewText, Pickers, SavedText, Unsaved, send, draftOf, draftsOf, noticeOf,
+    keyOf, itemsOf, locate, readOnly, takes, type Draft, type FieldName, type Section,
+  } from '@/features/edit-ticket';
   import { LaneBadge } from '@/entities/lane';
   import { age, dateTime, renderMarkdown } from '@/shared/lib';
   import { gapsOf } from '@/shared/lib/gaps';
   import { panelKey } from '@/shared/lib/keys';
 
-  let { ticket, id, loading, notFound, error, parking = false, onopen, onstep }: {
+  let { ticket, id, loading, notFound, error, parking = false, repo, data, onopen, onstep, onclose }: {
+    repo: string;
+    // The board on screen: its tags and milestones are the pickers' rows.
+    data: BoardData | null;
+    onclose: () => void;
     ticket: FullTicket | null;
     id: string;
     loading: boolean;
@@ -29,12 +38,42 @@
   let copied = $state(false);
   let links: HTMLElement | undefined = $state();
 
-  // Another ticket starts folded and uncopied.
+  let editBody = $state(false);
+
+  // Another ticket starts folded, uncopied and with its body closed.
   $effect(() => {
     void id;
     allNotes = false;
     copied = false;
+    editBody = false;
   });
+
+  const unsaved = $derived(draftsOf(repo, ticket?.id ?? id));
+  const locked = $derived(ticket ? readOnly(ticket) : '');
+  const edit = $derived(!!ticket && takes(ticket, 'fields'));
+  const draftFor = (name: FieldName) => (ticket ? draftOf(repo, ticket.id, keyOf({ kind: 'field', name })) : undefined);
+  // Read only, an empty field is not shown, unless something was typed into it.
+  const offered = (name: FieldName, value: string) => edit || !!value.trim() || !!draftFor(name);
+  const bodyOpen = $derived(editBody || !!draftFor('body'));
+  const MODES: [string, string][] = [['', 'autonomous'], ['conversational', 'conversational']];
+
+  // What was typed and has no box on this screen.
+  const homeless = $derived(
+    !ticket
+      ? unsaved
+      : unsaved.filter((d: Draft) => {
+          const s = d.slot;
+          if (s.kind === 'item') {
+            const items = itemsOf(ticket, s.section);
+            return (locate(items, s.n, s.item) ?? s.n) > items.length;
+          }
+          if (s.kind !== 'new') return false;
+          if (s.name === 'note') return !takes(ticket, 'note');
+          if (s.name === 'reject') return !takes(ticket, 'reject');
+          if (s.name.startsWith('item/')) return !takes(ticket, 'add-item');
+          return !takes(ticket, 'follow-up');
+        }),
+  );
 
   const p = $derived(ticket?.panel);
   const place = $derived(ticket ? placeOf(ticket) : 'board');
@@ -70,7 +109,6 @@
       : [],
   );
   const showReview = $derived(reviewRows.length > 0 || gaps.length > 0 || !!owed('review-gaps'));
-  const goalShown = $derived(!!ticket && declared('goal', ticket.goal));
 
   const when = $derived(
     ticket?.created_at
@@ -80,10 +118,6 @@
             : '')
       : '',
   );
-
-  const MARK: Record<string, string> = { todo: ' ', doing: '~', done: 'x', superseded: '-' };
-  const mark = (it: Item) => MARK[it.state] ?? ' ';
-  const progress = (items: Item[]) => `${items.filter((i) => i.state === 'done').length}/${items.length}`;
 
   async function copy() {
     if (!ticket) return;
@@ -120,30 +154,28 @@
   {:else}<span class="muted">owed by {owed(field)}</span>{/if}
 {/snippet}
 
-{#snippet checks(title: string, items: Item[] | null)}
-  {#if items && items.length > 0}
-    <section>
-      <h3>{title} <small>{progress(items)}</small></h3>
-      <ul class="checks">
-        {#each items as it}
-          <li class={it.state}>
-            <span class="mark" aria-label={it.state}>[{mark(it)}]</span>
-            <span class="text">{it.text}</span>
-            {#if it.proof}<span class="proof">proof: {it.proof}</span>{/if}
-          </li>
-        {/each}
-      </ul>
-    </section>
-  {/if}
+{#snippet field(name: FieldName, label: string, value: string, multiline: boolean, placeholder: string)}
+  <SavedText {repo} id={ticket!.id} target={{ kind: 'field', name }} {value} {label} {multiline} {placeholder} readonly={!edit} />
+{/snippet}
+
+{#snippet checks(section: Section, title: string)}
+  <Checklist {repo} id={ticket!.id} {section} {title} items={itemsOf(ticket!, section)}
+    edit={takes(ticket!, 'items')} add={takes(ticket!, 'add-item')} drafts={unsaved} />
 {/snippet}
 
 {#if ticket}
-  <article aria-labelledby="ticket-title">
-    <h2 id="ticket-title">{ticket.title}</h2>
-    {#if ticket['behind-ref']}<p class="flag">The file in this checkout is older than the ref; this is the ref.</p>{/if}
+  {#key `${repo}/${ticket.id}`}
+  <article aria-label={ticket.title}>
+    <h2>
+      <SavedText {repo} id={ticket.id} target={{ kind: 'field', name: 'title' }} value={ticket.title} label="Title"
+        multiline oneLine big readonly={!edit} />
+    </h2>
+    {#if locked}<p class="flag">{locked}</p>{/if}
+    {#if noticeOf(repo, ticket.id)}<p class="flag err" role="status">{noticeOf(repo, ticket.id)}</p>{/if}
     {#if ticket.rejected?.kind}
       <p class="flag err">Rejected: {ticket.rejected.kind}{ticket.rejected.why ? ` - ${ticket.rejected.why}` : ''}</p>
     {/if}
+    <Unsaved list={homeless} />
 
     <dl class="meta">
       <dt>id</dt>
@@ -158,22 +190,29 @@
         {#if p?.waiting === 'sign-off'}<span class="wait signoff">◆ waiting on your sign-off</span>{/if}
         {#if place !== 'board'}<span class="muted">{placeLabel(place)}</span>{/if}
       </dd>
-      {#if ticket.assignee}<dt>assignee</dt><dd>{ticket.assignee}</dd>{/if}
+      {#if offered('assignee', ticket.assignee)}<dt>assignee</dt><dd>{@render field('assignee', 'Assignee', ticket.assignee, false, 'nobody')}</dd>{/if}
       {#if ticket.creator}<dt>creator</dt><dd>{ticket.creator}</dd>{/if}
       {#if when}<dt>when</dt><dd>{when}</dd>{/if}
       {#if ticket.executed_by}<dt>executed-by</dt><dd>{ticket.executed_by}</dd>{/if}
-      {#if ticket.model_tier}<dt>tier</dt><dd>{ticket.model_tier}</dd>{/if}
-      {#if ticket.mode}<dt>mode</dt><dd>{ticket.mode}</dd>{/if}
-      {#if ticket.tags?.length}<dt>tags</dt><dd>{ticket.tags.join(' ')}</dd>{/if}
+      {#if offered('tier', ticket.model_tier)}<dt>tier</dt><dd>{@render field('tier', 'Tier', ticket.model_tier, false, 'not set')}</dd>{/if}
+      {#if offered('mode', ticket.mode)}
+        <dt>mode</dt>
+        <dd>
+          <SavedText {repo} id={ticket.id} target={{ kind: 'field', name: 'mode' }} value={ticket.mode} label="Mode" options={MODES} readonly={!edit} />
+        </dd>
+      {/if}
+      {#if data}<Pickers {repo} {ticket} {data} />{/if}
     </dl>
 
-    {#if goalShown}
+    {#if offered('goal', ticket.goal) || owed('goal')}
       <section>
         <h3>Goal</h3>
-        <p class="text">{@render val('goal', ticket.goal, false)}</p>
+        {@render field('goal', 'Goal', ticket.goal, true, owed('goal') ? `owed by ${owed('goal')}` : 'no goal yet')}
       </section>
     {/if}
-    {#if ticket.context.trim()}<section><h3>Context</h3><p class="text">{ticket.context}</p></section>{/if}
+    {#if offered('context', ticket.context)}
+      <section><h3>Context</h3>{@render field('context', 'Context', ticket.context, true, 'why this ticket exists')}</section>
+    {/if}
     {#if !ticket.dod_items?.length && ticket.definition_of_done.trim()}
       <section><h3>Done when</h3><p class="text">{ticket.definition_of_done}</p></section>
     {/if}
@@ -196,10 +235,12 @@
         <button class="ref" onclick={() => onopen(followed.id)}>{handleOf(followed.id)}</button>
       {:else}<span class="ref plain">{handleOf(ticket.follows)}</span>{/if}
     </p></section>{/if}
-    {#if ticket.blocked_reason.trim() && parking}
-      <section><h3>Waiting on</h3><p class="text">{ticket.blocked_reason}</p></section>
+    {#if edit || (parking && ticket.blocked_reason.trim()) || draftFor('waiting_on')}
+      <section><h3>Waiting on</h3>{@render field('waiting_on', 'Waiting on', ticket.blocked_reason, true, 'nothing')}</section>
     {/if}
-    {#if ticket.question.trim()}<section><h3>Question</h3><p class="text">{ticket.question}</p></section>{/if}
+    {#if offered('question', ticket.question)}
+      <section><h3>Question</h3>{@render field('question', 'Question', ticket.question, true, 'no open question')}</section>
+    {/if}
 
     {#if outcome.length > 0}
       <section>
@@ -268,13 +309,24 @@
       <p class="flag">Before this can start: {p.missing.join(', ')}</p>
     {/if}
 
-    {@render checks('Plan', ticket.plan_items)}
-    {@render checks('Done when', ticket.dod_items)}
-    {@render checks('After done', ticket.after_done_items)}
+    {@render checks('plan', 'Plan')}
+    {@render checks('dod', 'Done when')}
+    {@render checks('after-done', 'After done')}
 
-    {#if rest}<section><h3>Body</h3><div class="md">{@html rest}</div></section>{/if}
+    {#if rest || edit || bodyOpen}
+      <section>
+        <h3>Body</h3>
+        {#if bodyOpen}
+          {@render field('body', 'Body', ticket.body, true, '')}
+          <button class="more" onclick={() => (editBody = false)} disabled={!!draftFor('body')}>Done</button>
+        {:else}
+          {#if rest}<div class="md">{@html rest}</div>{/if}
+          {#if edit}<button class="more" onclick={() => (editBody = true)}>Edit body</button>{/if}
+        {/if}
+      </section>
+    {/if}
 
-    {#if notes.length > 0}
+    {#if notes.length > 0 || takes(ticket, 'note')}
       <section>
         <h3>Notes <small>{notes.length}</small></h3>
         {#if hiddenNotes > 0}
@@ -285,8 +337,14 @@
             <NoteItem {note} />
           {/each}
         </ol>
+        {#if takes(ticket, 'note')}
+          <NewText {repo} id={ticket.id} name="note" label="New note" placeholder="add a note (Ctrl+Enter)" button="Add note" multiline
+            send={(r, i, text) => send(r, i, 'POST', '/notes', { text })} />
+        {/if}
       </section>
     {/if}
+
+    <Actions {repo} {ticket} {onopen} {onclose} />
 
     <section bind:this={links} id="links">
       <h3>Links</h3>
@@ -307,6 +365,7 @@
       {/each}
     </section>
   </article>
+  {/key}
 {:else if loading}
   <p class="muted pad">Loading…</p>
 {:else if notFound}
@@ -316,6 +375,7 @@
   <p class="pad">The ticket could not be opened.</p>
   <p class="muted pad">{error}</p>
 {/if}
+{#if !ticket}<Unsaved list={homeless} />{/if}
 
 <style>
   article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
@@ -350,13 +410,6 @@
   .gap.elsewhere .tag { color: var(--gap-elsewhere); }
   .stat, .shas { font-family: var(--mono); font-size: 0.78rem; margin: 0; overflow-x: auto; white-space: pre; }
   .shas { white-space: normal; overflow-wrap: anywhere; }
-  .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
-  .checks li { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 0.5rem; }
-  .checks .mark { font-family: var(--mono); font-size: 0.85rem; color: var(--muted); }
-  .checks .done .mark { color: var(--accent); }
-  .checks .doing .mark { color: var(--waiting); }
-  .checks .text { overflow-wrap: anywhere; }
-  .checks .proof { grid-column: 2; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
   .md { overflow-wrap: anywhere; }
   .md :global(pre) { overflow-x: auto; padding: 0.5rem; background: var(--well); border-radius: 4px; }
   .md :global(code) { font-family: var(--mono); font-size: 0.9em; }

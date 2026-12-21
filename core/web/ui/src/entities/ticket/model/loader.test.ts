@@ -63,3 +63,18 @@ test('no id empties the panel and drops what is in flight', async () => {
   assert.equal(state().ticket, null);
   assert.equal(state().id, '');
 });
+
+test('a write answer is shown and a read asked before it is dropped; another ticket is left alone', async () => {
+  const { loader, pending, state } = setup();
+  void loader.load('r', 'A');
+  pending.A[0].res(tk('A'));
+  await tick();
+  void loader.load('r', 'A');
+  loader.put('r', { ...tk('A'), title: 'written' });
+  pending.A[1].res({ ...tk('A'), title: 'older' });
+  await tick();
+  assert.equal(state().ticket?.title, 'written');
+  loader.put('r', tk('B'));
+  loader.put('other', tk('A'));
+  assert.equal(state().ticket?.title, 'written');
+});

@@ -175,6 +175,15 @@ func TestWebPanelNamesAcceptFollowUpAndClaim(t *testing.T) {
 		t.Errorf("claimed by another session = %v", c)
 	}
 
+	editTicketFile(t, webSrc(t, b.dir), id, "elsewhere", "", "")
+	if p = panel(); p["unknown_lane"] != true || p["terminal"] != false {
+		t.Errorf("unknown lane: unknown_lane = %v, terminal = %v", p["unknown_lane"], p["terminal"])
+	}
+	editTicketFile(t, webSrc(t, b.dir), id, "done", "", "")
+	if p = panel(); p["terminal"] != true || p["unknown_lane"] != false {
+		t.Errorf("done: unknown_lane = %v, terminal = %v", p["unknown_lane"], p["terminal"])
+	}
+
 	editTicketFile(t, webSrc(t, b.dir), id, "signoff", "", "")
 	p = panel()
 	if p["terminal"] != false {
