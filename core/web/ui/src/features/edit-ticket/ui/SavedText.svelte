@@ -37,10 +37,10 @@
     drafts.type(repo, id, target, text, value, key());
   }
   // A one-line box folds a pasted line break as the server would.
-  function input(box: HTMLInputElement | HTMLTextAreaElement) {
-    const fold = (s: string) => s.replace(/\s*[\r\n]\s*/g, ' ');
-    if (oneLine && /[\r\n]/.test(box.value)) {
-      const caret = fold(box.value.slice(0, box.selectionStart ?? 0)).length;
+  function input(box: HTMLTextAreaElement) {
+    const fold = (s: string) => s.replace(/\s*\n\s*/g, ' ');
+    if (oneLine && box.value.includes('\n')) {
+      const caret = fold(box.value.slice(0, box.selectionStart)).length;
       box.value = fold(box.value);
       box.setSelectionRange(caret, caret);
     }
@@ -85,7 +85,7 @@
   {:else}
     <input
       aria-label={label} value={shown} {readonly} {placeholder} class:big
-      oninput={(e) => input(e.currentTarget)} onfocus={() => (focused = true)} onblur={leave} {onkeydown}
+      oninput={(e) => type(e.currentTarget.value)} onfocus={() => (focused = true)} onblur={leave} {onkeydown}
     />
   {/if}
 
