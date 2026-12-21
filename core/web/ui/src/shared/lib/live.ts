@@ -76,6 +76,15 @@ export function correction<B>(s: LiveState<B>, want: { repo: string; board: stri
   return ready && (s.repo !== want.repo || s.board !== want.board) ? { repo: s.repo, board: s.board } : null;
 }
 
+// What a correction tells the reader: the repo is named when it is the one
+// that is gone (the board is dropped with it), the board only when it alone is.
+export function correctionNotice(fix: { repo: string; board: string }, want: { repo: string; board: string }): string {
+  if (want.repo === '') return ''; // no address asked for: nothing to blame
+  if (fix.repo !== want.repo) return `The repository "${want.repo}" does not exist; showing the first repository.`;
+  if (want.board !== '' && fix.board === '') return `The board "${want.board}" does not exist; showing the default board.`;
+  return '';
+}
+
 // What the repo list shows: a failed answer is an error, not an empty list.
 export const repoListState = <B>(s: LiveState<B>): 'loading' | 'error' | 'empty' | 'ready' =>
   !s.reposLoaded ? 'loading' : s.repos.length > 0 ? 'ready' : s.reposError ? 'error' : 'empty';

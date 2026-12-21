@@ -227,11 +227,18 @@ func Same(a, b string) bool {
 
 // IsMe reports whether who names the person acting in dir, under any of their
 // aliases.
-func IsMe(dir, who string) bool {
-	for _, a := range Aliases(dir) {
-		if Same(a, who) {
-			return true
+func IsMe(dir, who string) bool { return Matcher(dir)(who) }
+
+// Matcher is IsMe with the aliases read once, for a caller that asks about many
+// names.
+func Matcher(dir string) func(string) bool {
+	aliases := Aliases(dir)
+	return func(who string) bool {
+		for _, a := range aliases {
+			if Same(a, who) {
+				return true
+			}
 		}
+		return false
 	}
-	return false
 }
