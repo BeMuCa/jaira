@@ -177,7 +177,7 @@ test('Save pressed on A while B is being created does not touch B', async () => 
   assert.equal(p.s.draft?.title, 'B');
 });
 
-test('the form is read-only while its ticket is deleted, and editable again when the delete is refused', async () => {
+test('the form is read-only while its ticket is deleted, and gone after a refused delete', async () => {
   for (const refused of [false, true]) {
     const p = page();
     await p.enter('A');
@@ -188,10 +188,28 @@ test('the form is read-only while its ticket is deleted, and editable again when
       if (refused) throw new Error('409');
       return run(d);
     };
-    p.fail(true); // the next ticket is not created, so A's form is what stays
+    p.fail(true); // the next ticket is not created
     assert.equal(await p.enter('B'), null);
     assert.equal(during, true);
-    assert.equal(p.s.draft?.removing, refused ? false : undefined);
-    assert.equal(p.s.draft?.title, refused ? 'A' : undefined);
+    assert.equal(p.s.draft, null);
+  }
+});
+
+test('no form takes text while the request for the next ticket is out', async () => {
+  for (const refused of [false, true]) {
+    const s = noState();
+    const r = rig();
+    if (refused) r.broken = 'remove';
+    const seen: (Draft | null)[] = [];
+    let n = 0;
+    const q = drafts(s, r.api, async (_repo, _board, _lane, title) => {
+      seen.push(s.draft);
+      return { id: `id${++n}`, handle: `h${n}`, title, version: 'v' };
+    });
+    for (const title of ['A', 'B']) {
+      s.box = { repo: 'r', board: '', lane: 'todo', title, error: '', busy: false };
+      await q.submit();
+    }
+    assert.deepEqual(seen, [null, null]);
   }
 });

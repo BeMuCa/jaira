@@ -156,17 +156,15 @@ export function drafts(s: State, api: Api, post: Post) {
   }
 
   // The draft is left. True when it is dealt with: saved, kept or removed.
-  // False keeps it, its text and the reason. replacing: another ticket is about
-  // to take its place, and until it has, a refused delete leaves the form.
-  async function left(replacing = false): Promise<boolean> {
+  // False keeps it, its text and the reason.
+  async function left(): Promise<boolean> {
     const d = s.draft;
     if (!d) return true;
     try {
       const removed = await leave(d, api);
       s.error = '';
       if (dirty(d)) return false; // typed on while it was saving
-      const refused = !removed && untouched(d);
-      if (s.draft === d && !(replacing && refused)) s.draft = null;
+      if (s.draft === d) s.draft = null;
       if (removed) s.removed.push(d);
       return true;
     } catch (e) {
@@ -177,7 +175,7 @@ export function drafts(s: State, api: Api, post: Post) {
 
   // A draft that still holds unsaved text is settled first, or it is not replaced.
   async function make(repo: string, board: string, lane: string, title: string): Promise<Draft> {
-    if (!(await left(true))) throw new Error(`The ticket before this one is not saved yet. ${s.error}`.trim());
+    if (!(await left())) throw new Error(`The ticket before this one is not saved yet. ${s.error}`.trim());
     const t = await post(repo, board, lane, title);
     s.draft = {
       repo, board, lane, id: t.id, handle: t.handle, title: t.title, version: t.version,
