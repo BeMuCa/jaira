@@ -796,17 +796,7 @@ func (m *Model) epicLookup() func() map[string][]string {
 		if m.refSync == nil {
 			return names
 		}
-		epics, err := epic.LoadAll(m.refSync)
-		if err != nil {
-			return names
-		}
-		ix := m.linkIndex()
-		for _, e := range epics {
-			for _, t := range epic.Count(e, ix).Tickets {
-				names[t.ID] = append(names[t.ID], e.Name)
-			}
-		}
-		return names
+		return epic.Names(m.refSync, m.linkIndex())
 	})
 }
 

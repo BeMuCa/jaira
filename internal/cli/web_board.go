@@ -136,10 +136,11 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 		b.Lanes = append(b.Lanes, webLane(l))
 		b.Tickets[l.ID] = []map[string]any{}
 	}
-	env := gate.Env{People: coreidentity.People(w.root), Lanes: set, All: all, Satisfied: link.Build(w.s, set, all).Satisfied, PR: prCacheWaiter(w.s)}
+	ix := link.Build(w.s, set, all)
+	env := gate.Env{People: coreidentity.People(w.root), Lanes: set, All: all, Satisfied: ix.Satisfied, PR: prCacheWaiter(w.s)}
 	isMe := coreidentity.Matcher(w.root)
 	b.StaleAfterMS = session.StaleAfter.Milliseconds()
-	epics := w.epicNames()
+	epics := epic.Names(w.y, ix)
 	for _, t := range mine {
 		j := ticketJSONAs(t, set, who)
 		j["card"] = cardFlags(t, set, env, isMe, now)
@@ -210,7 +211,10 @@ func (w *webSource) Detail(id string) (map[string]any, error) {
 	// together; PATCH takes it back as "version" to refuse a change made on a
 	// stale read (updated_at has a resolution of one second).
 	d["version"] = t.Version()
-	d["epics"] = epicsOf(w.epicNames(), t.ID)
+	d["epics"] = []string{}
+	if ix, _, err := boardIndex(w.s); err == nil {
+		d["epics"] = epicsOf(epic.Names(w.y, ix), t.ID)
+	}
 	return d, nil
 }
 
@@ -220,28 +224,6 @@ func epicsOf(names map[string][]string, id string) []string {
 		return n
 	}
 	return []string{}
-}
-
-// epicNames says which epics count each ticket, by ticket id, as 'jaira epic
-// show' counts them: members and what follows or hangs under them. Every
-// ticket gets a list, empty when no epic counts it, so the page reads one
-// field; a board whose epics cannot be read has none. Called with w.mu held.
-func (w *webSource) epicNames() map[string][]string {
-	names := map[string][]string{}
-	ix, _, err := boardIndex(w.s)
-	if err != nil {
-		return names
-	}
-	epics, err := epic.LoadAll(w.y)
-	if err != nil {
-		return names
-	}
-	for _, e := range epics {
-		for _, t := range epic.Count(e, ix).Tickets {
-			names[t.ID] = append(names[t.ID], e.Name)
-		}
-	}
-	return names
 }
 
 // Scan is the cheap look the rescan takes: how many tickets are open and a

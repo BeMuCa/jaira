@@ -124,6 +124,18 @@ func (m mapRefs) RecordEpic(name string, content []byte) error {
 	return nil
 }
 
+// Names lists every epic that counts a ticket, follow-ups included.
+func TestNamesCountsFollowUps(t *testing.T) {
+	board := []*ticket.Ticket{{ID: idA, Title: "a"}, {ID: idB, Title: "b", Follows: idA}, {ID: idC, Title: "c"}}
+	e := New("f", "", "", time.Unix(0, 0))
+	e.Add(idA)
+	refs := mapRefs{"f": e.Bytes()}
+	got := Names(refs, link.Build(nil, nil, board))
+	if len(got) != 2 || len(got[idA]) != 1 || got[idA][0] != "f" || got[idB][0] != "f" {
+		t.Errorf("names = %v; want f on A and B only", got)
+	}
+}
+
 func ptr(s string) *string { return &s }
 
 // Rewriting the text leaves the member lines as they were and in their order,
