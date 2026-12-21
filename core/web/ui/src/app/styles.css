@@ -46,7 +46,7 @@ h2 { font-size: 1rem; margin: 0 0 0.6rem; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* The frame of a modal dialog; each sets its own width. */
 dialog.modal {
-  max-height: calc(100vh - 2rem); padding: 1rem 1.1rem;
+  visibility: visible; max-height: calc(100vh - 2rem); padding: 1rem 1.1rem; /* shows over the board a wide panel hides */
   color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
 }
 dialog.modal::backdrop { background: rgb(0 0 0 / 0.4); }

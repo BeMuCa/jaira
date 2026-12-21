@@ -21,24 +21,20 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-21T21:46:07Z
+updated-at: 2026-12-21T22:07:55Z
 updated-by: Kinan
 claimed-by: DZQ75T-3432986
 claimed-at: 2026-12-21T21:24:04Z
-outcome-what: "Drag and drop on the web board (668097cb), the six critique round 1 fixes (e02c9e76: store assigns only changed keys so a landed card stays put; a retry posts every group after a board switch; focus stays in the move dialog; one click handler per card; unused wire fields gone; one shared dialog frame), and the merge of feat/web-board with the detail panel (Esc closes the panel before it clears the selection; m with the panel open moves the picked cards, else the open ticket)."
-outcome-why: "Cards could only be moved from the terminal; the critique found a jump-back, a dropped retry group and lost dialog focus, and the panel merge met the move's keys."
-outcome-resolves: "A drag, a multi-drag or m moves tickets through the CLI's gates with a dialog for each case; DoD 1-9 are ticked with tests. Gates on the merged tree: go vet and go test -race ./... green, npm test 165/165, dist rebuilt with no difference, e2e 28/28 in Chromium and in Firefox. Checked: concurrency (late board answer, board switch mid-retry), error paths (network, 404/409), unusual input (foreign drops, blank and markup text); permissions unchanged, no server code of this ticket changed. Open: DoD 10, the person's look."
+outcome-what: "Drag and drop on the web board (668097cb), the six critique round 1 fixes (e02c9e76), the merge with the detail panel (89b69ba8), and the two round 2 fixes: m and the move dialogs now work while the panel is wide, and the release note names the order selected, open, focused."
+outcome-why: "Cards could only be moved from the terminal; round 2 found that m over a wide panel opened an undrawn modal dialog and froze the page for the mouse."
+outcome-resolves: "A drag, a multi-drag or m moves tickets through the CLI's gates with a dialog for each case; DoD 1-9 are ticked with tests. Gates: go vet and go test -race ./... green, npm test 165/165, dist rebuilt with no difference, e2e 29/29 in Chromium (3 runs) and Firefox (2 runs). Checked: covered board takes no focus or click and adds no scrollbar; roadmap dialog same style and pixels; error paths, concurrency, input and permissions unchanged by round 2 (CSS, note, tests only). Open: DoD 10, the person's look."
 review-summary: |-
-  1 BLOCKER core/web/ui/src/app/model/store.svelte.ts:19: Object.assign gives live.data a new proxy on every state change, so BoardPage.svelte:35 settles the overlay on repo-list answers and pause/resume, and a landed card jumps back (DoD 8); assign only the keys that changed
-  2 core/web/ui/src/features/move-ticket/model/move.svelte.ts:107: return inside the group loop drops the unsent groups of a retry when the board is switched; send every group, skip only the page state
-  3 core/web/ui/src/features/move-ticket/ui/MoveDialog.svelte:68: focus falls to <body> when Retry is disabled while busy, so f is dead and the board keys m, z, c, b act behind the modal; bring focus back into the dialog
-  4 minor core/web/ui/src/entities/ticket/ui/BoardCard.svelte:38: the extra span.hit doubles the title's click handler; use one onclick on .card and pointer-events: none on .title
-  5 minor core/web/ui/src/features/move-ticket/model/moves.ts:16: dod_unticked is declared and never read; delete it
-  6 minor core/web/ui/src/features/move-ticket/ui/MoveDialog.svelte:79 and LanePicker.svelte:39: the dialog look is copied from RoadmapPage.svelte:285; put it once in app/styles.css
-round: 2
+  core/web/ui/src/app/App.svelte:244 hides .main with display:none under the wide panel, so the picker and refusal dialog mounted in BoardPage open modal but undrawn and m freezes the page for the mouse; use position:absolute; inset:0; visibility:hidden there and visibility:visible on dialog.modal in app/styles.css, plus an e2e case
+  core/release/notes/8BKBNK.md:3 names the order selected, focused, open; the code takes selected, open, focused; write it in that order
+round: 3
 back-from: critique
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Web drag and drop: move tickets between lanes, one or many
@@ -151,3 +147,31 @@ Looked at and left alone:
 Rebuild and commit dist with the fix.
 - **2026-12-21 21:28 · Kinan** — Teamlead 2026-12-21: MF8HD1 is merged into origin/feat/web-board, now 4dcf961d; origin/feat/mf8hd1 is deleted. Merge origin/feat/web-board only, at the next code commit; keep both sides, rebuild core/web/ui/dist from source, never hand-merge dist.
 - **2026-12-21 21:45 · Kinan** — Round 2: all six critique findings fixed (e02c9e76). Merged origin/feat/web-board 4dcf961d: only real conflicts were BoardPage.svelte (kept both: panel owns b, m opens the picker) and dist (rebuilt). Two faults between move and panel fixed in the merge: with the panel mounted before the board, one Esc closed it AND cleared the selection (PanelSlot now preventDefaults); m now takes picked, else the OPEN ticket, else the focused card (teamlead brief), because after j/k the focus stays on the old card. e2e flakes seen and fixed in the test itself: a card still crossfading counted twice in li.picked, and m pressed before the new ticket reached its lane.
+- **2026-12-21 21:49 · Kinan** — critique round 2, whole diff at 89b69ba8 plus the merge against both parents. One real fault, one wording fix.
+
+1. m with the WIDE panel open freezes the page for the mouse.
+- Seen in Chromium with the committed dist: open a ticket, press the Wide panel button, press m. No picker appears. The dialog is open and modal but 0 px wide, so the page takes no click (Close panel does nothing) and j + Enter send no move. Esc then closes the panel and the picker suddenly appears over the board.
+- Cause: core/web/ui/src/app/App.svelte:244 '.main.covered { display: none; }' came with the panel (MF8HD1). LanePicker and MoveDialog are mounted inside .main, in pages/board/ui/BoardPage.svelte. showModal() under display:none makes the page inert and draws nothing. The merge brought the two together, so it is fixed here. A refusal dialog would be hidden the same way.
+- Fix, tried in a scratch copy: hide the covered board without display:none.
+  App.svelte: .main.covered { position: absolute; inset: 0; visibility: hidden; }
+  app/styles.css, in the existing dialog.modal rule: visibility: visible;
+  With it the panel keeps the full width, the picker shows and has the focus, Enter sends the move, the refusal dialog shows, and Esc closes only the dialog.
+- Do not make m do nothing while the panel is wide: the release note promises m for the open ticket.
+- Test: in core/web/ui/e2e/move.e2e.ts, beside 'm with the panel open moves the picked cards, else the open ticket': open a card, click 'Wide panel', press m, assert the picker is visible, choose a lane that refuses, assert the refusal dialog is visible and the panel is still wide after Esc.
+
+2. Small, wording. core/release/notes/8BKBNK.md line 3 says 'the selected, focused or open ticket'. The code (BoardPage.svelte, pick) takes selected, then open, then focused. Write it in that order.
+
+Rebuild and commit dist with the fix.
+
+Round 1 findings, checked again:
+- 1 store.svelte.ts: fixed at the cause. Address correction, notify and the panel refetch still get every real change. The late-answer e2e passes.
+- 2 retry groups, 3 dialog focus, 4 one click handler per card, 5 unused field, 6 shared dialog frame: fixed, nothing broken by them found.
+
+Merge, looked at and left alone:
+- Esc: PanelSlot preventDefault plus the !ticket guard in BoardPage are both needed; which window listener runs first depends on whether the panel or the board mounted first.
+- b belongs to the panel while a ticket is open. m takes picked, then open, then focused (note 21:45).
+- After a click on the picker's heading the focus stays in the dialog and Esc closes only the picker.
+- After a move with m the focus is on the page, not on the moved card. Keyboard card selection is YWGZM3's.
+
+Run here: npm test 165/165, e2e 28/28 in Chromium. Not run: Firefox (not installed in this host's playwright cache now), go test (this ticket changes no Go code).
+- **2026-12-21 22:07 · Kinan** — Critique round 2, both fixed: a wide panel hid the covered board with display:none, so m opened an undrawn modal; it now uses visibility:hidden and dialog.modal is visible. Release note word order fixed. One more fix, test only: 'picking click does not open' failed 2 of 3 full runs, because the lane order of three same-second tickets varies and Shift then took all three before Meta un-picked one. Meta now goes first, Shift second.

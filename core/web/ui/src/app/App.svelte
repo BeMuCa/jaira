@@ -241,7 +241,7 @@
 <style>
   .shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .main.covered { display: none; }
+  .main.covered { position: absolute; inset: 0; visibility: hidden; }
   .view { flex: 1; min-height: 0; overflow: auto; }
   .portal { padding: 0.25rem 1.25rem 1.25rem; }
   .state { padding: 1.25rem; }

@@ -1,4 +1,4 @@
 - In the web board, drag a card onto a lane to move it through the same gates as 'jaira move'; a refused card goes back and a dialog names the reasons and asks for what is missing.
 - In the web board, Ctrl/Cmd-click or Shift-click cards to select several and drag them together; each ticket is gated on its own and Esc clears the selection.
-- In the web board, press m to move the selected, focused or open ticket with a lane picker instead of dragging.
+- In the web board, press m to move the selected, open or focused ticket with a lane picker instead of dragging.
 - In the web board, use Force (or f) in the refusal dialog and confirm to move a ticket the gates refused, as TUI f does.

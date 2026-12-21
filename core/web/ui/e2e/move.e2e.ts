@@ -344,8 +344,9 @@ test('with the panel open: a picking click does not open, a plain click does, Es
   const ids = [ticket('beside one'), ticket('beside two'), ticket('beside three')];
   for (const id of ids) await inLane(id, 'todo');
   await pick(ids[0]);
-  await card(ids[1]).click({ modifiers: ['Shift'] });
-  await card(ids[2]).click({ modifiers: ['Meta'] });
+  // Meta first: the lane's order among these three varies, and Shift only adds.
+  await card(ids[1]).click({ modifiers: ['Meta'] });
+  await card(ids[2]).click({ modifiers: ['Shift'] });
   assert.equal(await panel().count(), 0, 'a picking click opens no panel');
   assert.equal(await page.locator('li.picked:not([inert])').count(), 3);
   await card(ids[0]).locator('.handle').click();
@@ -380,6 +381,39 @@ test('m with the panel open moves the picked cards, else the open ticket', async
   await toBacklog();
   await onDisk(ids[2], 'backlog');
   assert.equal(show(ids[0]).status, 'todo');
+});
+
+test('the wide panel covers the board, yet m, the picker and the refusal dialog work over it', async () => {
+  const id = ticket('under the wide panel');
+  await inLane(id, 'todo');
+  await card(id).locator('.handle').click();
+  await panel().waitFor();
+  const wide = panel().getByRole('button', { name: 'Wide panel' });
+  await wide.click();
+  await page.locator('.main.covered').waitFor({ state: 'attached' });
+  // The covered board takes no click and no focus and adds no scrollbar.
+  assert.deepEqual(await page.evaluate(() => {
+    const main = document.querySelector<HTMLElement>('.main.covered')!;
+    const stray = [...main.querySelectorAll<HTMLElement>('button, input, [tabindex]')].filter((el) => {
+      el.focus();
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return document.activeElement === el || (!!hit && main.contains(hit));
+    });
+    const d = document.documentElement;
+    return { stray: stray.length, scrolls: d.scrollWidth > d.clientWidth || d.scrollHeight > d.clientHeight };
+  }), { stray: 0, scrolls: false });
+  const full = (await panel().boundingBox())!.width;
+  await page.keyboard.press('m');
+  const picker = page.getByRole('dialog', { name: 'Move to lane' });
+  await picker.waitFor();
+  await picker.getByRole('button', { name: 'Done', exact: true }).click();
+  const refusal = page.getByRole('dialog', { name: 'Move to done' });
+  await refusal.waitFor();
+  await page.keyboard.press('Escape');
+  await refusal.waitFor({ state: 'detached' });
+  assert.equal((await panel().boundingBox())!.width, full, 'the panel is still wide');
+  await wide.click(); // the next test gets the narrow panel back
 });
 
 test('text, a file or an epic-page ticket is no drop; an unknown lane is no target', async () => {
