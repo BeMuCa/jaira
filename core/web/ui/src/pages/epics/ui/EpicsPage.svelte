@@ -160,10 +160,8 @@
       }
       return;
     }
-    if (beatError) {
-      if (error === beatError) error = '';
-      beatError = '';
-    }
+    if (error === beatError) error = '';
+    beatError = '';
     if (lostSince) {
       lostSince = null;
       await load();

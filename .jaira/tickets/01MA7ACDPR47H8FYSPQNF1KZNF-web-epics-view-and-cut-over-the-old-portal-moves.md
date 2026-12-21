@@ -1,7 +1,7 @@
 ---
 id: 01MA7ACDPR47H8FYSPQNF1KZNF
 title: "Web Epics view and cut-over: the old portal moves into the new shell"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,7 +19,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:07Z
-updated-at: 2026-12-21T23:29:27Z
+updated-at: 2026-12-21T23:32:30Z
 updated-by: Kinan
 claimed-by: DZQ75T-816077
 claimed-at: 2026-12-21T23:28:56Z
@@ -32,7 +32,7 @@ back-from: review
 back-by: lane
 back-count: 2
 question: ""
-review-gaps: "none - fix since b8c10d7d is 22 lines (EpicsPage heartbeat beatError, COMMANDS.md sentence, dist rebuild): no duplicate of the heartbeat logic elsewhere, nothing orphaned, comments carry the why; no edits, so no test run"
+review-gaps: "round 6 (036f5dcc, 649e286f): dropped the redundant outer if (beatError) guard around the good-beat clear in EpicsPage.svelte heartbeat, now two lines, same behaviour; dist rebuilt. Considered and left: the lostSince reset + load() appears twice in heartbeat (HTTP-error path and success path) - folding it into a helper adds a function for two 2-line sites; no other page has a heartbeat or beatError to share with (grep lostSince/HttpError in core/web/ui/src); COMMANDS.md change only removes a sentence, nothing to cut"
 test-verdict: "pass: round 5 (036f5dcc) go build+vet clean, go test -race -count=1 ./... all ok (RC=0); npm test 102/102; npm run build leaves dist unchanged vs committed; DoD 1-7 re-checked against tree (EpicsPage beatError clears only its own message, reload on HTTP error after lost contact; COMMANDS.md jaira web row has no epic: promise, grep confirms); DoD 1 browser drag/sliders not re-run (no browser here), no component test covers EpicsPage heartbeat; writes: none changed this round"
 hunt-verdict: "pass: bughunt done at 036f5dcc, 1 change finding (edge, not a blocker: heartbeat HTTP error can overwrite a concurrent failed write's message, noted for review)"
 review-verdict: "accept: DoD 1-7 met by the diff; no blocker. Two fix-now edges (stale heartbeat banner on the Epics page, COMMANDS.md promising a web epic: filter) go back to in-progress once."
@@ -124,3 +124,4 @@ Left alone: Server.Handler() single-repo kept for tests/embedders, NoteItem, Hub
 - **2026-12-21 23:27 · Kinan** — testing: note: edge: EpicsPage heartbeat (EpicsPage.svelte:155) overwrites a failed write's message in the single error slot when the sync endpoint answers an HTTP error while that write is in flight, and the next good beat then clears it; example: contact back + /api/.../sync 500 + a drop failing during the beat's load; fix: keep write errors and beat errors in two fields, or set beatError only when error is empty. Not a blocker: page has reloaded and shows true state (hunter's finding, same text in its note).
 - **2026-12-21 23:28 · Kinan** — dispatcher: testing r3 moved to review despite a bughunt: change: finding (EpicsPage.svelte:155, heartbeat overwrites a write error in the shared slot). Rule: a change finding sends back like a failed test. Sent back to in-progress; fix = keep the write error and the beat error apart (or set beatError only when error is empty), with a vitest if feasible. Testing send-back count in a row: 1.
 - **2026-12-21 23:29 · Kinan** — bughunt change: heartbeat now sets error/beatError only when error is empty or already the beat's own message, so it never overwrites a failed write's message (and the next good beat, which clears only error===beatError, cannot clear it either). Earlier review fixes kept: good beat clears only its own message; reload when HTTP error ends lost contact. No vitest: ui tests are node:test on plain .ts modules (102 pass), no svelte component harness/jsdom; page logic lives in the component, so a test would need a new harness - not added. Remaining by design: a successful load (heartbeat's reload after lost contact, minute timer) still clears any error, as load always did. No release note: edge case only.
+- **2026-12-21 23:30 · Kinan** — critique: round after testing send-back (649e286f, 3 lines in EpicsPage.svelte + dist). Bughunt change finding (heartbeat overwrites a failed write's message at :155, next good beat clears it) - addressed: :157 takes the slot only when empty or already beatError, so a write's message is neither overwritten nor (via error===beatError at :164) cleared by a beat. One-line guard on the existing beatError is the smallest shape; a second error field was the alternative and would add a second alert for no behaviour gain. Left standing per the 23:29 note: a successful load() (reload after lost contact, minute timer) still clears any error, as load always did - accepted trade-off, the page then shows true state. No new finding. Not the small-change path (testing send-back, not review); optimize runs as its own lane.
