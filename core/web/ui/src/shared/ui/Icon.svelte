@@ -18,6 +18,12 @@
     install: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
     wide: 'M3 12h7M6 9l-3 3 3 3M21 12h-7M18 9l3 3-3 3',
     narrow: 'M10 12H4M7 9l-3 3 3 3M14 12h6M17 9l3 3-3 3',
+    bell: 'M6 16v-5a6 6 0 0112 0v5l1.5 2h-15zM10 20.5a2 2 0 004 0',
+    work: 'M5 12h13M13 6.5l5.5 5.5-5.5 5.5',
+    check: 'M5 12.5l4.5 4.5L19 7',
+    pause: 'M8.5 5v14M15.5 5v14',
+    warn: 'M12 4l9 16H3zM12 10v4.5M12 17.2h0',
+    file: 'M6 4h8l4 4v12H6zM14 4v4h4M9 13h6M9 16h4',
     user: 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20a7 7 0 0114 0',
   } as const;
   export type IconName = keyof typeof PATHS;

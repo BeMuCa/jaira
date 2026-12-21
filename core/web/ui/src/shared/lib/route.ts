@@ -5,8 +5,7 @@
 export const VIEWS = ['board', 'epics', 'roadmap', 'logbook', 'settings', 'notes'] as const;
 export type View = (typeof VIEWS)[number];
 
-// Epics until the board view lands, so nobody loses the working portal.
-export const DEFAULT_VIEW: View = 'epics';
+export const DEFAULT_VIEW: View = 'board';
 
 export interface Route {
   repo: string; // repo key; '' until the first /api/repos answer picks one

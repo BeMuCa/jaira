@@ -8,3 +8,6 @@ export { default as NoteItem } from './ui/NoteItem.svelte';
 export type { FullTicket, Item } from './model/full';
 export { blockers, linkFor, firstBlocker, commitsLabel, placeOf } from './model/full';
 export { panel, loadPanel } from './model/panel.svelte';
+export { cardFlags, milestoneColours, tagColours, type Flag } from './model/card';
+export { sessionLines } from './model/session';
+export { default as BoardCard } from './ui/BoardCard.svelte';

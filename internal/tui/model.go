@@ -35,6 +35,7 @@ import (
 	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/release"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -1007,13 +1008,7 @@ func waitForChange(ch <-chan []string) tea.Cmd {
 // before it becomes part of the furniture.
 const flashFor = 30 * time.Second
 
-// fileReminder is how many finished tickets may sit in the terminal lane before
-// the board mentions them.
-//
-// A number, not a rule: nothing happens at the threshold except a line in the
-// hint bar. Ten is enough that a normal day does not trip it and a forgotten
-// fortnight does.
-const fileReminder = 10
+const fileReminder = lane.FileReminder
 
 // fileCommand is the cut itself, spelled out on the board. A count alone tells
 // a reader that something has piled up and leaves them no way to act on it —
@@ -1023,25 +1018,7 @@ const fileCommand = "jaira logbook --all"
 
 // readyToFile counts what is waiting in the terminal lane, or 0 when there is
 // not enough of it to be worth a word.
-func (m *Model) readyToFile() int {
-	if m.lanes == nil {
-		return 0
-	}
-	terminal := m.lanes.Terminal()
-	if terminal == nil {
-		return 0
-	}
-	n := 0
-	for _, t := range m.tickets {
-		if t.Status == terminal.ID && !t.ReadOnly {
-			n++
-		}
-	}
-	if n < fileReminder {
-		return 0
-	}
-	return n
-}
+func (m *Model) readyToFile() int { return lane.ReadyToFile(m.lanes, m.tickets) }
 
 // flash puts a line on the board without taking the screen.
 func (m *Model) flash(msg string) { m.flashMsg, m.flashAt = msg, time.Now() }
@@ -1472,7 +1449,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	case modeReleaseNotes:
 		if m.notes.key(s) {
-			markSeen(m.store.StateDir())
+			_ = release.MarkNotesSeen(m.store.StateDir())
 			m.notes = nil
 			m.mode = modeBoard
 		}
@@ -2101,8 +2078,7 @@ func (m *Model) prWait(n int) gate.PRWait {
 		}
 		m.prCheck = &pr.Checker{File: m.prCacheFile, Offline: true}
 	}
-	a := m.prCheck.Ask(n)
-	return gate.PRWait{Merged: a.Merged(), Why: a.Why()}
+	return m.prCheck.Wait(n)
 }
 
 // applyMove moves the selected ticket to the lane the picker points at.

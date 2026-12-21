@@ -1,13 +1,19 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { BellButton, notify, toggle as toggleNotify, watch as watchNotify } from '@/features/notify';
+  import { NotesPage, release, UpdatePill, watchRelease } from '@/features/release-notes';
   import { ReviewPage } from '@/pages/review';
+  import { BoardPage } from '@/pages/board';
+  import { RoadmapPage, withMilestone } from '@/pages/roadmap';
   import { Sidebar } from '@/widgets/sidebar';
   import { Header } from '@/widgets/header';
   import { PanelSlot } from '@/widgets/panel-slot';
   import { TicketPanel } from '@/widgets/ticket-panel';
+  import { SessionsStrip } from '@/widgets/sessions-strip';
   import { loadPanel, panel } from '@/entities/ticket';
   import { neighbour } from '@/shared/lib/neighbour';
-  import { correction, epicsNotice, repoListState } from '@/shared/lib/live';
+  import { correction, correctionNotice, epicsNotice, repoListState } from '@/shared/lib/live';
+  import { globalKey } from '@/shared/lib/keys';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { install, installApp } from './model/install.svelte';
@@ -26,8 +32,31 @@
   // ...and when that differs (repo removed, board unknown) the address is
   // corrected in place, without a history entry.
   $effect(() => {
-    const fix = correction($state.snapshot(live), untrack(() => ({ repo: route.repo, board: route.board })));
-    if (fix) untrack(() => go(fix, true));
+    const want = untrack(() => ({ repo: route.repo, board: route.board }));
+    const fix = correction($state.snapshot(live), want);
+    if (fix) {
+      untrack(() => {
+        shell.notice = correctionNotice(fix, want) || shell.notice;
+        go(fix, true);
+      });
+    }
+  });
+
+  // A release nobody read yet opens the notes, once per page load.
+  let notesOpened = false;
+  $effect(() => {
+    const repo = live.repo;
+    if (!repo) return;
+    return watchRelease(repo, () => {
+      if (notesOpened) return;
+      notesOpened = true;
+      untrack(() => go({ view: 'notes' }));
+    });
+  });
+  // A ticket that comes to need a person raises one browser notification.
+  $effect(() => {
+    const { repo, board, data } = live;
+    untrack(() => watchNotify(repo, board, data, (r, b, id) => go({ repo: r, board: b, ticket: id })));
   });
 
   const repoInfo = $derived(live.repos.find((r) => r.key === live.repo));
@@ -35,11 +64,12 @@
   const lanes = $derived(live.data?.lanes ?? []);
   const ticket = $derived.by(() => {
     if (!route.ticket || !live.data) return null;
+    const same = (x: { id: string; handle: string }) => x.id === route.ticket || x.handle === route.ticket;
     for (const l of lanes) {
-      const t = live.data.tickets[l.id]?.find((x) => x.id === route.ticket || x.handle === route.ticket);
+      const t = live.data.tickets[l.id]?.find(same);
       if (t) return t;
     }
-    return null;
+    return live.data.logbook?.find(same) ?? null;
   });
   // The open ticket is fetched in full for the panel. A change event for this
   // repo replaces live.data, which refetches it; the loader drops an answer
@@ -62,11 +92,18 @@
   );
   const rail = $derived(layout.rail && !layout.narrow);
 
+  // The notice belongs to the address that raised it: any step away ends it.
+  const to = (next: Parameters<typeof go>[0]) => {
+    shell.notice = '';
+    go(next);
+  };
   const pick = (v: View) => {
-    go({ view: v, ticket: '' });
+    to({ view: v, ticket: '' });
     layout.drawer = false;
   };
 </script>
+
+<svelte:window onkeydown={(e) => globalKey(e) === 'roadmap' && (e.preventDefault(), pick('roadmap'))} />
 
 <div class="shell">
   <Sidebar
@@ -80,8 +117,8 @@
     drawer={layout.drawer}
     mode={theme.mode}
     oninstall={install.prompt ? installApp : null}
-    onrepo={(key) => go({ repo: key, board: '', ticket: '' })}
-    onboard={(b) => go({ board: b, ticket: '', view: 'board' })}
+    onrepo={(key) => to({ repo: key, board: '', ticket: '' })}
+    onboard={(b) => to({ board: b, ticket: '', view: 'board' })}
     onview={pick}
     onmode={setMode}
     onrail={toggleRail}
@@ -95,8 +132,18 @@
       bind:filter={shell.filter}
       bind:needsMe={shell.needsMe}
       {error}
+      warnings={live.data?.warnings ?? []}
+      toFile={live.data?.to_file ?? 0}
       onmenu={() => (layout.drawer = true)}
-    />
+    >
+      {#snippet extra()}
+        {#if release.info?.latest}
+          <UpdatePill latest={release.info.latest} current={release.info.current} onclick={() => go({ view: 'notes' })} />
+        {/if}
+        <BellButton wanted={notify.wanted} permission={notify.permission} ontoggle={toggleNotify} />
+      {/snippet}
+    </Header>
+    {#if route.view === 'board'}<SessionsStrip sessions={live.data?.sessions ?? []} staleAfterMs={live.data?.stale_after_ms ?? 0} />{/if}
     <main class="view">
       {#if route.view === 'epics'}
         <div class="portal">
@@ -106,7 +153,7 @@
           <ReviewPage />
         </div>
       {:else if route.view === 'board'}
-        <div class="state">
+        <div class="state" class:full={!!live.data && !repoInfo?.error}>
           {#if listState === 'loading'}
             <p class="muted">Loading…</p>
           {:else if listState === 'error'}
@@ -119,15 +166,34 @@
             <p>This repository cannot be opened.</p>
             <p class="muted">{repoInfo.error}</p>
           {:else if live.data}
-            <ul class="lanes">
-              {#each lanes as l (l.id)}
-                <li><span>{l.name}</span><span class="n">{live.data.tickets[l.id]?.length ?? 0}</span></li>
-              {/each}
-            </ul>
+            <BoardPage
+              data={live.data}
+              stale={error}
+              notice={shell.notice}
+              ticket={ticket?.id ?? route.ticket}
+              onopen={(id) => go({ ticket: id })}
+              onboard={(b) => to({ board: b, ticket: '', view: 'board' })}
+            />
           {:else}
             <p class="muted">Loading…</p>
           {/if}
         </div>
+      {:else if route.view === 'roadmap'}
+        {#if live.repo}
+          <RoadmapPage
+            repo={live.repo}
+            refresh={live.data}
+            onticket={(id) => go({ ticket: id })}
+            onshow={(label) => {
+              shell.filter = withMilestone(shell.filter, label);
+              to({ view: 'board', ticket: '' });
+            }}
+          />
+        {:else}
+          <div class="state"><p class="muted">Loading…</p></div>
+        {/if}
+      {:else if route.view === 'notes'}
+        <NotesPage repo={live.repo} />
       {:else}
         <div class="state"><p class="muted">The {route.view} view is coming.</p></div>
       {/if}
@@ -166,10 +232,8 @@
   .view { flex: 1; min-height: 0; overflow: auto; }
   .portal { padding: 0.25rem 1.25rem 1.25rem; }
   .state { padding: 1.25rem; }
+  .state.full { padding: 0; height: 100%; }
   .muted { color: var(--muted); }
-  .lanes { list-style: none; margin: 0; padding: 0; max-width: 28rem; }
-  .lanes li { display: flex; justify-content: space-between; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); }
-  .n { color: var(--muted); font-variant-numeric: tabular-nums; }
   code { font-family: var(--mono); }
 
   @media (max-width: 699px) {

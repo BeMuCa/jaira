@@ -8,6 +8,27 @@ export interface BoardLane {
   id: string;
   name: string;
   kind: LaneKind;
+  // What a card flags by its lane (the server reads them off the lane file).
+  requires_question?: boolean;
+  requires_human_exit?: boolean;
+  // A lane the board has no file for: shown after the others, read-only.
+  unknown?: boolean;
+}
+
+export type Band = '' | 'agent' | 'review' | 'human';
+
+// What the server worked out for a card with a rule the page must not repeat:
+// the gate's, the claim's and the identity's (internal/cli/web_card.go).
+export interface CardInfo {
+  blocked: boolean;
+  unworked: boolean;
+  band: Band;
+  assignee_me: boolean;
+  updated_by_me: boolean;
+  plan_done: number;
+  plan_total: number;
+  dod_done: number;
+  dod_total: number;
 }
 
 // A ticket as 'jaira list --json' prints it; the board and panel tickets read
@@ -17,8 +38,36 @@ export interface BoardTicket {
   handle: string;
   title: string;
   status: string;
-  tags?: string[];
+  tags?: string[] | null;
+  goal?: string;
+  assignee?: string;
+  updated_by?: string;
+  executed_by?: string;
+  commits?: string[] | null;
+  ready?: boolean;
+  'on-ref-only'?: boolean;
+  'behind-ref'?: boolean;
+  card?: CardInfo;
+  // The day a logbook card was filed, 'YYYY-MM-DD'.
+  filed?: string;
   [field: string]: unknown;
+}
+
+export interface BoardSession {
+  id: string;
+  ticket_id?: string;
+  focus: string;
+  reasoning?: string;
+  model?: string;
+  updated_at: string;
+}
+
+interface BoardMilestone {
+  id: string;
+  name: string;
+  colour: number;
+  status?: string;
+  members?: string[] | null;
 }
 
 export interface BoardData {
@@ -27,8 +76,12 @@ export interface BoardData {
   lanes: BoardLane[];
   tickets: Record<string, BoardTicket[]>;
   tags: Record<string, number>;
-  milestones: { id: string; name: string; colour: number; status?: string; members?: string[] }[];
-  sessions: unknown[];
+  milestones: BoardMilestone[];
+  sessions: BoardSession[];
   unsent: string[];
   warnings: string[];
+  // How long a session may go without a checkpoint before it is dimmed.
+  stale_after_ms: number;
+  logbook: BoardTicket[];
+  to_file: number;
 }

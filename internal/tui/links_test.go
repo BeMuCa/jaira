@@ -553,3 +553,35 @@ func atoi(s string) int {
 	n, _ := strconv.Atoi(s)
 	return n
 }
+
+// The card flag is "waiting on a blocker", not "not actionable": a ticket in
+// the terminal lane or one still being specified, whose blockers are finished,
+// is not blocked.
+func TestBlockedFlagMeansWaitingOnly(t *testing.T) {
+	m := newTestModel(t, 150, 32)
+	now := time.Now()
+	mk := func(title, status string, blockedBy ...string) *ticket.Ticket {
+		now = now.Add(time.Millisecond)
+		tk, err := m.store.Create(map[string]string{
+			ticket.FieldID: ticket.NewID(now), ticket.FieldTitle: title, ticket.FieldStatus: status,
+		}, map[string][]string{ticket.FieldBlockedBy: blockedBy}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tk
+	}
+	finished := mk("Finished", "done")
+	open := mk("Open", "in-progress")
+	finishedDone := mk("Done behind finished", "done", finished.ID)
+	spec := mk("Spec behind finished", "backlog", finished.ID)
+	waits := mk("Behind open", "backlog", open.ID)
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]bool{finishedDone.ID: false, spec.ID: false, waits.ID: true} {
+		tk := m.byIDForTest(t, id)
+		if got := strings.Contains(m.renderCard(tk, 40, false), "blocked"); got != want {
+			t.Errorf("%q flagged blocked = %v, want %v", tk.Title, got, want)
+		}
+	}
+}
