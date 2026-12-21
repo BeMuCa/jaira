@@ -30,7 +30,7 @@
     busy = true;
     error = '';
     try {
-      await onsubmit({ name, goal, ...(mode === 'edit' ? (placed ? { after: afterTokens(after) } : {}) : { after: [] }) });
+      await onsubmit({ name, goal, ...(mode === 'edit' && placed ? { after: afterTokens(after) } : {}) }); // create: the page sends the [+]'s after
     } catch (err) {
       error = (err as Error).message;
     } finally {
