@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createLoader, type PanelState } from './loader.ts';
+import type { FullTicket } from './full.ts';
+
+const tk = (id: string) => ({ id }) as unknown as FullTicket;
+function setup() {
+  const pending: Record<string, { res: (t: FullTicket) => void; rej: (e: unknown) => void }[]> = {};
+  const get = (_r: string, id: string) =>
+    new Promise<FullTicket>((res, rej) => (pending[id] ??= []).push({ res, rej }));
+  let s = {} as PanelState;
+  const loader = createLoader(get, (x) => (s = x));
+  return { loader, pending, state: () => s };
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+test('an answer after the user went on is dropped', async () => {
+  const { loader, pending, state } = setup();
+  void loader.load('r', 'A');
+  void loader.load('r', 'B'); // fast j/k
+  pending.B[0].res(tk('B'));
+  await tick();
+  pending.A[0].res(tk('A')); // late
+  await tick();
+  assert.equal(state().ticket?.id, 'B');
+  assert.equal(state().id, 'B');
+});
+
+test('another ticket clears the old one at once; the same one keeps it while refetching', async () => {
+  const { loader, pending, state } = setup();
+  void loader.load('r', 'A');
+  pending.A[0].res(tk('A'));
+  await tick();
+  void loader.load('r', 'A');
+  assert.equal(state().ticket?.id, 'A');
+  assert.equal(state().loading, true);
+  void loader.load('r', 'B');
+  assert.equal(state().ticket, null);
+  assert.equal(state().loading, true);
+});
+
+test('404 is not-found; another failure is an error; a failed refetch keeps the ticket', async () => {
+  const { loader, pending, state } = setup();
+  void loader.load('r', 'A');
+  pending.A[0].rej(Object.assign(new Error('ticket A: not found'), { status: 404 }));
+  await tick();
+  assert.deepEqual([state().notFound, state().error, state().ticket], [true, '', null]);
+  void loader.load('r', 'B');
+  pending.B[0].res(tk('B'));
+  await tick();
+  void loader.load('r', 'B');
+  pending.B[1].rej(new Error('boom'));
+  await tick();
+  assert.deepEqual([state().notFound, state().error, state().ticket?.id], [false, 'boom', 'B']);
+});
+
+test('no id empties the panel and drops what is in flight', async () => {
+  const { loader, pending, state } = setup();
+  void loader.load('r', 'A');
+  void loader.load('r', '');
+  pending.A[0].res(tk('A'));
+  await tick();
+  assert.equal(state().ticket, null);
+  assert.equal(state().id, '');
+});

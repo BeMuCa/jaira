@@ -47,11 +47,12 @@
   // A drag whose card left the page never says dragend.
   $effect(() => endDrag);
 
-  // m moves the picked cards, else the focused card, else the open ticket.
+  // m moves the picked cards, else the open ticket, else the focused card. With
+  // the panel open the focus may still be on the card j or k stepped away from.
   function pick(e: KeyboardEvent) {
     const focused = (e.target as Element | null)?.closest?.('li[data-id]')?.getAttribute('data-id');
     const on = draggable(shown, move.pending);
-    const ids = prune(move.picked.length ? move.picked : [focused ?? ticket], on);
+    const ids = prune(move.picked.length ? move.picked : [ticket || (focused ?? '')], on);
     if (ids.length) move.picking = ids;
   }
 
@@ -64,6 +65,7 @@
       return;
     }
     const k = boardKey(e);
+    if (k === 'board' && ticket) return; // an open ticket's panel owns b: its first blocker
     if (k === 'move') pick(e);
     else if (k === 'widen') toggleWiden();
     else if (k === 'band') toggleBand();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { NoteItem, PLACE_LABELS, badgeLane, behindRef, type TicketDetail } from '@/entities/ticket';
+  import { NoteItem, placeLabel, badgeLane, behindRef, type TicketDetail } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
   import { dateTime } from '@/shared/lib';
 
@@ -17,7 +17,7 @@
   <header>
     <span class="handle">{ticket.handle}</span>
     <LaneBadge lane={badgeLane(ticket)} />
-    {#if ticket.place !== 'board'}<span class="where">{PLACE_LABELS[ticket.place]}</span>{/if}
+    {#if ticket.place !== 'board'}<span class="where">{placeLabel(ticket.place)}</span>{/if}
     <button class="close" onclick={onclose} aria-label="Close">×</button>
   </header>
   <h2 id="ticket-title">{ticket.title}</h2>

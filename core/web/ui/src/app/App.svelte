@@ -9,7 +9,10 @@
   import { Sidebar } from '@/widgets/sidebar';
   import { Header } from '@/widgets/header';
   import { PanelSlot } from '@/widgets/panel-slot';
+  import { TicketPanel } from '@/widgets/ticket-panel';
   import { SessionsStrip } from '@/widgets/sessions-strip';
+  import { loadPanel, panel } from '@/entities/ticket';
+  import { neighbour } from '@/shared/lib/neighbour';
   import { correction, correctionNotice, epicsNotice, repoListState } from '@/shared/lib/live';
   import { globalKey } from '@/shared/lib/keys';
   import type { View } from '@/shared/lib/route';
@@ -69,6 +72,22 @@
     }
     return live.data.logbook?.find(same) ?? null;
   });
+  // The open ticket is fetched in full for the panel. A change event for this
+  // repo replaces live.data, which refetches it; the loader drops an answer
+  // that is no longer the one in the address.
+  $effect(() => {
+    void live.data;
+    const repo = live.repo;
+    const id = route.ticket;
+    const broken = untrack(() => !!repoInfo?.error);
+    untrack(() => void loadPanel(broken ? '' : repo, id));
+  });
+  const panelError = $derived(repoInfo?.error || panel.error);
+  const parking = $derived(lanes.find((l) => l.id === panel.ticket?.status)?.kind === 'parking');
+  const step = (dir: 1 | -1) => {
+    const next = live.data ? neighbour(live.data.tickets, route.ticket, dir) : null;
+    if (next && next !== route.ticket) go({ ticket: next });
+  };
   const error = $derived(
     live.reposError || (live.reposLoaded && !live.connected ? 'Live updates offline, retrying' : live.boardError),
   );
@@ -110,7 +129,7 @@
     onclose={() => (layout.drawer = false)}
   />
 
-  <div class="main">
+  <div class="main" class:covered={route.ticket && route.wide && !layout.narrow}>
     <Header
       title={repoInfo?.name ?? 'jaira'}
       open={repoInfo && !repoInfo.error ? repoInfo.open : null}
@@ -197,18 +216,32 @@
   {#if route.ticket}
     <PanelSlot
       id={route.ticket}
-      {ticket}
+      ticket={panel.ticket ?? ticket}
       width={layout.panelW}
       narrow={layout.narrow}
-      onclose={() => go({ ticket: '' })}
+      wide={route.wide}
+      onclose={() => go({ ticket: '', wide: false })}
       onresize={setPanelW}
-    />
+      onwide={() => go({ wide: !route.wide })}
+    >
+      <TicketPanel
+        ticket={panel.ticket}
+        id={route.ticket}
+        loading={!panelError && (panel.loading || panel.id === '')}
+        notFound={panel.notFound}
+        error={panelError}
+        {parking}
+        onopen={(id) => go({ ticket: id })}
+        onstep={step}
+      />
+    </PanelSlot>
   {/if}
 </div>
 
 <style>
   .shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .main.covered { display: none; }
   .view { flex: 1; min-height: 0; overflow: auto; }
   .portal { padding: 0.25rem 1.25rem 1.25rem; }
   .state { padding: 1.25rem; }

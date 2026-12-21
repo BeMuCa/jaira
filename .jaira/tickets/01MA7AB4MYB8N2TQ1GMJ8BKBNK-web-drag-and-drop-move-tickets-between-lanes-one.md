@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: in-progress
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,13 +21,13 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-21T21:39:46Z
+updated-at: 2026-12-21T21:46:07Z
 updated-by: Kinan
 claimed-by: DZQ75T-3432986
 claimed-at: 2026-12-21T21:24:04Z
-outcome-what: "Board drag and drop: features/move-ticket (drag, multi-select, m lane picker, refusal/force dialog, optimistic overlay with held refresh), small edits to Board, BoardPage, App, keys.ts, BoardCard; browser test core/web/ui/e2e run by npm run e2e and CI job web-dist; spec and release note."
-outcome-why: The web board could not move a ticket.
-outcome-resolves: "DoD 1-9 are ticked with tests; DoD 10 (seen by a person, dark and light) is open for the person. The page has no gate rule of its own: it sends POST tickets/move and asks only for what a refusal names in needs. Checked: concurrency (in flight, older board answer, held refresh, two dialogs queue), error paths (network, 404/409, trim/push error, retry that never arrives), unusual input (blank fields, markup titles, foreign drops, unknown lane), permissions (ticket text drawn as text only; no new endpoint)."
+outcome-what: "Drag and drop on the web board (668097cb), the six critique round 1 fixes (e02c9e76: store assigns only changed keys so a landed card stays put; a retry posts every group after a board switch; focus stays in the move dialog; one click handler per card; unused wire fields gone; one shared dialog frame), and the merge of feat/web-board with the detail panel (Esc closes the panel before it clears the selection; m with the panel open moves the picked cards, else the open ticket)."
+outcome-why: "Cards could only be moved from the terminal; the critique found a jump-back, a dropped retry group and lost dialog focus, and the panel merge met the move's keys."
+outcome-resolves: "A drag, a multi-drag or m moves tickets through the CLI's gates with a dialog for each case; DoD 1-9 are ticked with tests. Gates on the merged tree: go vet and go test -race ./... green, npm test 165/165, dist rebuilt with no difference, e2e 28/28 in Chromium and in Firefox. Checked: concurrency (late board answer, board switch mid-retry), error paths (network, 404/409), unusual input (foreign drops, blank and markup text); permissions unchanged, no server code of this ticket changed. Open: DoD 10, the person's look."
 review-summary: |-
   1 BLOCKER core/web/ui/src/app/model/store.svelte.ts:19: Object.assign gives live.data a new proxy on every state change, so BoardPage.svelte:35 settles the overlay on repo-list answers and pause/resume, and a landed card jumps back (DoD 8); assign only the keys that changed
   2 core/web/ui/src/features/move-ticket/model/move.svelte.ts:107: return inside the group loop drops the unsent groups of a retry when the board is switched; send every group, skip only the page state
@@ -150,3 +150,4 @@ Looked at and left alone:
 - DoD 10 stays open for the person.
 Rebuild and commit dist with the fix.
 - **2026-12-21 21:28 · Kinan** — Teamlead 2026-12-21: MF8HD1 is merged into origin/feat/web-board, now 4dcf961d; origin/feat/mf8hd1 is deleted. Merge origin/feat/web-board only, at the next code commit; keep both sides, rebuild core/web/ui/dist from source, never hand-merge dist.
+- **2026-12-21 21:45 · Kinan** — Round 2: all six critique findings fixed (e02c9e76). Merged origin/feat/web-board 4dcf961d: only real conflicts were BoardPage.svelte (kept both: panel owns b, m opens the picker) and dist (rebuilt). Two faults between move and panel fixed in the merge: with the panel mounted before the board, one Esc closed it AND cleared the selection (PanelSlot now preventDefaults); m now takes picked, else the OPEN ticket, else the focused card (teamlead brief), because after j/k the focus stays on the old card. e2e flakes seen and fixed in the test itself: a card still crossfading counted twice in li.picked, and m pressed before the new ticket reached its lane.

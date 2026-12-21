@@ -1,4 +1,4 @@
-package tui
+package gitrepo
 
 import (
 	"os"
@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-// TestGitStatNeverHandsGitAnOption pins that the ticket detail and sign-off
+// TestStatNeverHandsGitAnOption pins that the ticket detail and sign-off
 // panes pass git only commit ids from the hand-editable commits: field:
 // "--output=<path>" used to make 'git show' overwrite that file.
-func TestGitStatNeverHandsGitAnOption(t *testing.T) {
+func TestStatNeverHandsGitAnOption(t *testing.T) {
 	root := t.TempDir()
 	for _, args := range [][]string{
 		{"init", "-q"},
@@ -26,7 +26,7 @@ func TestGitStatNeverHandsGitAnOption(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stat, err := (&gitStat{root: root}).of([]string{"--output=" + victim})
+	stat, err := Stat(root, []string{"--output=" + victim})
 	if err != nil || stat != "" {
 		t.Errorf("of = %q, %v; want nothing for a value that is no commit id", stat, err)
 	}
@@ -55,7 +55,7 @@ func TestGitStatNamesCommitsFromAnotherRepository(t *testing.T) {
 		{strings.TrimSpace(string(head)), "other@def5678"},
 		{"other@def5678"},
 	} {
-		stat, err := (&gitStat{root: root}).of(shas)
+		stat, err := Stat(root, shas)
 		if err != nil {
 			t.Fatalf("%q: %v", shas, err)
 		}

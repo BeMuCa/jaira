@@ -7,6 +7,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/validate"
 )
 
 func withChecklists(body string) *ticket.Ticket {
@@ -164,7 +165,7 @@ func TestChecklistLinesDoNotOverflow(t *testing.T) {
 func TestChecklistCountsAsADefinitionOfDone(t *testing.T) {
 	tk := withChecklists(twoChecklists)
 	tk.Goal, tk.Context, tk.Assignee = "g", "c", "berk"
-	if got := missing(tk); len(got) != 0 {
+	if got := validate.Missing(tk); len(got) != 0 {
 		t.Errorf("detail pane reports missing fields %v for a ticket with a DoD checklist", got)
 	}
 }

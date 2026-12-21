@@ -338,6 +338,50 @@ test('a click anywhere on a card opens it, and so does Enter on its title', asyn
   await until(() => page.url().includes(id), 'Enter did not open the card');
 });
 
+const panel = () => page.locator('aside.panel');
+
+test('with the panel open: a picking click does not open, a plain click does, Esc closes before it clears', async () => {
+  const ids = [ticket('beside one'), ticket('beside two'), ticket('beside three')];
+  for (const id of ids) await inLane(id, 'todo');
+  await pick(ids[0]);
+  await card(ids[1]).click({ modifiers: ['Shift'] });
+  await card(ids[2]).click({ modifiers: ['Meta'] });
+  assert.equal(await panel().count(), 0, 'a picking click opens no panel');
+  assert.equal(await page.locator('li.picked:not([inert])').count(), 3);
+  await card(ids[0]).locator('.handle').click();
+  await panel().waitFor();
+  // Loaded with the ticket in the address, the panel is on the page before the board.
+  await page.reload();
+  for (const id of ids) await inLane(id, 'todo');
+  await pick(ids[1]);
+  await page.keyboard.press('Escape');
+  await panel().waitFor({ state: 'detached' });
+  assert.equal(await page.locator('li.picked:not([inert])').count(), 1, 'the first Esc only closes');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('li.picked:not([inert])').count(), 0);
+});
+
+test('m with the panel open moves the picked cards, else the open ticket', async () => {
+  const ids = [ticket('focused one'), ticket('open one'), ticket('picked one')];
+  for (const id of ids) await inLane(id, 'todo');
+  const toBacklog = async () => {
+    await page.keyboard.press('m');
+    const picker = page.getByRole('dialog', { name: 'Move to lane' });
+    await picker.getByRole('button', { name: 'Backlog', exact: true }).click();
+    await picker.waitFor({ state: 'detached' });
+  };
+  await card(ids[1]).locator('.handle').click();
+  await panel().waitFor();
+  await card(ids[0]).getByRole('button').focus(); // left behind, as after j or k
+  await toBacklog();
+  await onDisk(ids[1], 'backlog');
+  assert.equal(show(ids[0]).status, 'todo');
+  await pick(ids[2]);
+  await toBacklog();
+  await onDisk(ids[2], 'backlog');
+  assert.equal(show(ids[0]).status, 'todo');
+});
+
 test('text, a file or an epic-page ticket is no drop; an unknown lane is no target', async () => {
   const id = ticket('foreign drops');
   const odd = ticket('in a lane nobody has');
