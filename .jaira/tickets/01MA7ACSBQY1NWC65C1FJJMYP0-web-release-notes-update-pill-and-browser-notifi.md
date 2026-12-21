@@ -1,7 +1,7 @@
 ---
 id: 01MA7ACSBQY1NWC65C1FJJMYP0
 title: "Web release notes, update pill and browser notifications"
-status: in-progress
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -18,22 +18,20 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:19Z
-updated-at: 2026-12-21T16:43:09Z
+updated-at: 2026-12-21T16:50:17Z
 updated-by: Kinan
 claimed-by: DZQ75T-629903
 claimed-at: 2026-12-21T16:19:06Z
 question: ""
-outcome-what: "Critique fixes: mark-seen effect, single MarkNotesSeen, NotesBase test in core/release"
-outcome-why: "reload on #notes left notes unmarked; duplicate exported writer"
-outcome-resolves: "critique review-summary findings"
-review-summary: |-
-  core/web/ui/src/features/release-notes/model/release.svelte.ts:41 watchRelease keeps the module-level release state of the previous repo: loadRelease does unread=Math.max(old, new) and info stays the old repo answer until the fetch returns, so after a repo switch the Notes view shows repo A unread count beside repo B since, and NotesPage.svelte:13 effect can POST /release/seen for repo B off repo A unread>0 (B notes marked read in web and TUI without being shown) — reset release.info=null, release.unread=0, release.error="" at the top of watchRelease, so the state always belongs to the repo it was started for
-  Round 1 resolved (note 16:39): NotesPage mark is an $effect; one exported writer MarkNotesSeen with the dev guard; notesBase unexported, its table in core/release/release_test.go
-  Left standing: Hub.Latest/Handle.StateDir fields match Hub.Open; Latest reuses selfupdate.PollCache like internal/tui/updatecheck.go and internal/cli/newerrelease.go; the bell setting reuses shared/lib/theme readSetting/writeSetting; App.svelte/Header changes additive (extra snippet), route.ts and keys.ts untouched; GET /release writing notes-seen when nothing is pending mirrors the TUI open path (round 1)
+outcome-what: "Web release notes view, update pill and browser notifications; round 2: watchRelease resets per repo and drops stale answers"
+outcome-why: "The board needs release notes and a newer-release notice in the browser, and notifications when work needs a person"
+outcome-resolves: "All six definition-of-done items"
+review-summary: none
 round: 3
 back-from: critique
 back-by: lane
 back-count: 2
+review-gaps: "folded the twice-written question extraction in features/notify/model/arrivals.ts into questionOf; unexported loadRelease (release.svelte.ts) and inlined active() (notify.svelte.ts), both had no outside caller; dist rebuilt. Left: core/web/release.go is the third copy of 'dev guard + selfupdate.PollCache + release.Newer' (internal/cli/newerrelease.go:40, internal/tui/updatecheck.go:66) - a shared helper would touch TUI and CLI beyond this ticket; NotesPage onkey repeats the input-target guard of shared/lib/keys.ts closesPanel but keys.ts is Escape-only and touched by parallel tickets; entities/release exports Change/ReleaseVersion types unused outside, kept as the entity's public shape; Go side (Pending, notesBase, MarkNotesSeen, handlers) has nothing left over"
 ---
 
 # Web release notes, update pill and browser notifications
@@ -82,3 +80,5 @@ Left standing: Hub.Latest func field matches Hub.Open; App.svelte/Header changes
 - **2026-12-21 16:39 · Kinan** — Critique round 1 fixed: NotesPage mark-seen now an $effect (reload on #notes); MarkSeen folded into MarkNotesSeen (dev guard inside); NotesBase unexported, test moved to core/release. Checked: concurrency (marked guard, single writer file), error paths (write failure swallowed, notes show again), unusual input (dev/empty Current), permissions (state dir only). go test ./... -race green, npm test green, dist rebuilt.
 - **2026-12-21 16:40 · Kinan** — critique round 2: release.svelte.ts watchRelease must reset release.info/unread/error when it starts for a repo — today the sticky Math.max unread and the stale info of the previous repo carry over, and NotesPage's mark-seen effect can mark repo B read off repo A's unread count. Round 1 findings confirmed fixed.
 - **2026-12-21 16:43 · Kinan** — Critique round 2 fixed: watchRelease resets release.info/unread/error and sets a module-level current repo; loadRelease drops answers (and errors) for any other repo, so a slow response of repo A cannot land on B. Checked: concurrency (in-flight stale response), error paths (stale error dropped), unusual input (switch back to the same repo re-resets), permissions (none touched). No UI unit test: release.svelte.ts uses $state, which node --experimental-strip-types cannot run.
+- **2026-12-21 16:47 · Kinan** — critique round 3: round 2 finding resolved (d8d63279) — watchRelease resets info/unread/error and sets current repo; loadRelease drops answers and errors of a repo left behind, so NotesPage cannot mark repo B off repo A. Round 1 fixes stand (note 16:39). Repair adds no defect against the DoD. Left standing as in rounds 1-2: Hub.Latest/StateDir fields, PollCache reuse, readSetting/writeSetting, additive App.svelte/Header. review-summary=none.
+- **2026-12-21 16:50 · Kinan** — optimize: three small cleanups in the web feature code, no behaviour change; npm test, vite build, go test core/web core/release internal/tui green. tsc --noEmit shows only TS2307 for .svelte imports (no svelte-check installed), pre-existing.

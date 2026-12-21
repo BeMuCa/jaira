@@ -1,4 +1,4 @@
-import type { BoardData } from '@/entities/board';
+import type { BoardData, BoardTicket } from '@/entities/board';
 
 // What a ticket looked like when last seen: the lane it was in and the
 // question it carried.
@@ -12,10 +12,12 @@ export interface Arrival {
   question: string;
 }
 
+const questionOf = (t: BoardTicket) => (typeof t.question === 'string' ? t.question : '');
+
 export const snapshot = (data: BoardData): Seen => {
   const out: Seen = new Map();
   for (const [lane, tickets] of Object.entries(data.tickets)) {
-    for (const t of tickets) out.set(t.id, { lane, question: typeof t.question === 'string' ? t.question : '' });
+    for (const t of tickets) out.set(t.id, { lane, question: questionOf(t) });
   }
   return out;
 };
@@ -31,7 +33,7 @@ export function arrivals(prev: Seen | null, data: BoardData): Arrival[] {
   for (const [lane, tickets] of Object.entries(data.tickets)) {
     for (const t of tickets) {
       const before = prev.get(t.id);
-      const question = typeof t.question === 'string' ? t.question : '';
+      const question = questionOf(t);
       const entered = human.has(lane) && before?.lane !== lane;
       const asked = question !== '' && question !== (before?.question ?? '');
       if (entered || asked) out.push({ id: t.id, handle: t.handle, title: t.title, lane: human.get(lane) ?? lane, question });

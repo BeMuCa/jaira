@@ -13,8 +13,6 @@ export const notify = $state<{ wanted: boolean; permission: Permission }>({
   permission: permission(),
 });
 
-export const active = () => notify.wanted && notify.permission === 'granted';
-
 export async function toggle() {
   if (notify.wanted) {
     notify.wanted = false;
@@ -42,7 +40,7 @@ export function watch(repo: string, board: string, data: BoardData | null, open:
     seen = null;
   }
   if (!data) return;
-  if (active()) {
+  if (notify.wanted && notify.permission === 'granted') {
     for (const a of arrivals(seen, data)) {
       try {
         const n = new Notification(`${a.handle}: ${a.title}`, {

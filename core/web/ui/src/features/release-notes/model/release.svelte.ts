@@ -9,7 +9,7 @@ const EVERY = 30 * 60 * 1000; // the server reads an hourly cache; no need to as
 
 let current = '';
 
-export async function loadRelease(repo: string): Promise<ReleaseInfo | null> {
+async function loadRelease(repo: string): Promise<ReleaseInfo | null> {
   try {
     const info = await fetchRelease(repo);
     if (repo !== current) return null; // the board moved to another repo while this was in flight
