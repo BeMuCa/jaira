@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"strings"
 
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
@@ -52,20 +51,6 @@ func msDone(err error) error {
 		return nil
 	}
 	return msErr(err)
-}
-
-// roadmapName is a name typed on the page, filed the way 'jaira milestone
-// create' files it.
-func roadmapName(raw string) (string, error) {
-	name := strings.TrimSpace(raw)
-	if name == "" {
-		return "", invalid("a milestone needs a name")
-	}
-	n, _, err := milestone.NormalizeName(name)
-	if err != nil {
-		return "", invalid("%v", err)
-	}
-	return n, nil
 }
 
 func (w *webSource) Roadmap() (*web.RoadmapData, error) {
@@ -153,9 +138,9 @@ func (w *webSource) Connectable(kind, id string) (*web.Connectable, error) {
 
 func (w *webSource) CreateMilestone(in web.MilestoneInput) (string, error) {
 	defer w.begin()()
-	name, err := roadmapName(in.Name)
+	name, err := milestone.TypedName(in.Name)
 	if err != nil {
-		return "", err
+		return "", msErr(err)
 	}
 	ms, err := milestone.CreatePlaced(w.root, w.s, w.y, name, in.Goal, in.After)
 	if err = msDone(err); err != nil {

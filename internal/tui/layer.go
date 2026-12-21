@@ -331,10 +331,7 @@ func (m *Model) submitLayerForm() {
 	// would rename a hand-named Q4.md to q4 on every save of its goal.
 	name := strings.TrimSpace(f.vals[0])
 	if f.edit == "" || name != f.edit {
-		n, _, err := milestone.NormalizeName(name)
-		if name == "" {
-			err = errors.New("a milestone needs a name")
-		}
+		n, err := milestone.TypedName(name)
 		if err != nil {
 			l.err = err.Error()
 			return

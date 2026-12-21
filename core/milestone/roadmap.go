@@ -130,24 +130,13 @@ func EditFields(root string, lock Locker, rec Recorder, id, name, goal string, p
 	id = cur.ID
 	name = strings.TrimSpace(name)
 	if name != cur.Name {
-		n, _, nerr := NormalizeName(name)
-		if name == "" {
-			nerr = errors.New("a milestone needs a name")
-		}
-		if nerr != nil {
-			return cur, false, &InputError{Err: nerr}
-		}
-		name = n
-	}
-	for _, p := range preds {
-		if strings.TrimSpace(p) == "" {
-			continue
-		}
-		if _, _, err := NormalizeName(p); err != nil {
-			return cur, false, &InputError{Err: err}
+		if name, err = TypedName(name); err != nil {
+			return cur, false, err
 		}
 	}
-	preds = cleanNames(preds)
+	if preds, err = checkNames(preds); err != nil {
+		return cur, false, &InputError{Err: err}
+	}
 	all, err := LoadAll(root)
 	if err == nil {
 		_, err = ResolveRefs(all, id, preds)
@@ -201,6 +190,20 @@ type InputError struct{ Err error }
 
 func (e *InputError) Error() string { return e.Err.Error() }
 func (e *InputError) Unwrap() error { return e.Err }
+
+// TypedName is a milestone name as a person typed it, filed the way 'jaira
+// milestone create' files it; empty or unusable is an *InputError.
+func TypedName(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	if name == "" {
+		return "", &InputError{Err: errors.New("a milestone needs a name")}
+	}
+	n, _, err := NormalizeName(name)
+	if err != nil {
+		return "", &InputError{Err: err}
+	}
+	return n, nil
+}
 
 // The writes below take the milestone as Load reads it: an ID, a name or a
 // <name>-<ID>. The loop and colour checks work on IDs, so each one resolves its
