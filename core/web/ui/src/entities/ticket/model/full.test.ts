@@ -58,8 +58,3 @@ test('an unknown-place entry the server echoes back is not a link, by id or by h
   assert.equal(linkFor(unknown, 'zzzzzz'), undefined);
   assert.deepEqual(blockers(t({ blocked_by: ['zzzzzz'] }, { 'blocked-by': unknown })), [{ text: 'zzzzzz', id: null }]);
 });
-
-test('follows written as a handle resolves the same way', () => {
-  const id = '01MA8AGVBK26ZDDD2RQDQ6VCHH';
-  assert.equal(linkFor([{ id }] as never, 'Q6VCHH')?.id, id);
-});

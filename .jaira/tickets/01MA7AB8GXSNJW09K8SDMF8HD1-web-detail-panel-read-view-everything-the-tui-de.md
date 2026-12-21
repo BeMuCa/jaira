@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB8GXSNJW09K8SDMF8HD1
 title: "Web detail panel, read view: everything the TUI detail shows"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,25 +19,19 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:29Z
-updated-at: 2026-12-21T16:15:22Z
+updated-at: 2026-12-21T16:16:47Z
 updated-by: Kinan
 claimed-by: DZQ75T-244373
 claimed-at: 2026-12-21T16:08:45Z
 outcome-what: "Web ticket panel shows everything the TUI detail shows; unresolved blocked-by/follows entries render as plain text"
 outcome-why: "A ticket's state, links and history are readable in the web board without switching to the terminal"
 outcome-resolves: "critique r5: linkFor skips place 'unknown' links the server echoes for unmatched handles; dist rebuilt"
-review-summary: "core/web/ui/src/entities/ticket/model/full.ts:84 linkFor treats a link the server could not resolve as resolved: link.Relations (core/link/link.go:386-391) still emits a blocked-by/follows entry for a handle that matches no ticket, as {id: <entry as written>, place: 'unknown'} (internal/cli/links.go:70), and linkFor matches it by l.id === e, so blocked-by QQQQQQ or follows QQQQQQ renders as a button that opens 'not found' instead of plain text (DoD 6). Skip l.place === 'unknown' in linkFor, and make the full.test.ts fixtures carry that unknown entry the way the server sends it (the current 'unknown handles are text' test passes only because its links list omits it). Rebuild dist."
+review-summary: "none"
 round: 6
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: |-
-  note: edge: fix-now: core/web/ui/src/entities/ticket/model/full.ts blockers() looks a blocked-by entry up by exact full id, but link.Relations resolves a hand-written handle (bySuffix, core/link/link.go:289) to the full id, so a resolvable blocker written as 'Q6VCHH' renders as plain text and b does nothing (reproduced: API gives blocked_by [Q6VCHH], links.blocked-by id 01MA8AGVBK26ZDDD2RQDQ6VCHH); same exact match for follows at TicketPanel.svelte:194; fix: match l.id === entry || handleOf(l.id) === handleOf(entry) (or l.id.endsWith(normalised entry)) and add a full.test.ts case with a handle entry
-  note: edge: free prose under '## Progress' that is not a '- ' note bullet shows in the TUI detail but in neither panel.notes nor panel.rest (StripNotes drops the whole section); hand-edited tickets only; found by testing
-  note: edge: web_panel.go runs edit.DeriveCommits and gitrepo.Stat (git processes) with w.mu held on every detail GET, and the page refetches the open ticket on every live change event; fine for one viewer, a slow git or many open panels would stall that repo's source; caching the stat by sha list would close it
-  note: limit: the panel opens only from the address (?ticket=<id>); a card click on the board is 2T196J's seam, the board view does not exist yet
-  note: limit: read-only by design; editing is the next ticket
-  note: limit: GET ticket detail and the epic portal's TicketDetails now get notes:[] instead of null for a ticket without notes; harmless, it reads .length
+review-gaps: "since ff170835 (6d173be0, 88b0046d): removed the test 'follows written as a handle resolves the same way' in full.test.ts, it repeated an assertion already in the handle test. Left linkFor as is: the only handle-to-id match in core/web/ui/src (edit-epic norm and filter.ts upper-casing are key normalisers, not link lookups); followed in TicketPanel is used twice, so it stays. dist bundle unchanged (index-Cj84holg.js), no Go touched."
 test-verdict: "pass: go vet + go test -race -count=1 ./... RC=0, npm test 90/90; round-1 scenarios re-run on a scratch board (docker-built binary, isolated HOME, port 47931): blocked-by/related with one id 3x, unmatched handle, PR ref, '### Progress so far', '## Progress notes', padded heading, CRLF file, 231 notes, bare title all give panel==show --json keys + panel (404 for unknown id); headless Chromium shows no Loading/undefined, unmatched links 'not found' as text, html escaped, 231 notes folded; DoD 1-9 verified; DoD 10 (seen by a person) left for the person; writes nothing (read-only panel)"
 hunt-verdict: "pass: bughunt done at ff170835 (opus), 0 change, 0 pre-existing; 1 edge note by testing"
 review-verdict: "accept: DoD 1-9 are met by the diff and the race suite is green; one fix-now edge (a hand-written handle in blocked-by/follows renders as text instead of a link) goes back for one short round; DoD 10 is the person's"
@@ -137,3 +131,4 @@ Let stand, no finding: LaneFields/Stat/body stripping moved with no copy left in
 - **2026-12-21 15:40 · Kinan** — in-progress (fix-now): finished previous worker's uncommitted linkFor change (blocked-by/follows matched by full id or handle, same rule as link.Relations); npm test 92 pass, dist rebuild identical (index-6ewapRes.js), go vet + go test -race ./... green via docker golang:1.27, scripts/ci-code-changed + check-ticket-commits ok; shipped-history --check could not run (no v* tags in clone). Left .jaira/lanes/in-progress.md modification uncommitted (not this ticket).
 - **2026-12-21 15:41 · Kinan** — critique r5 (fix since review: done at ff170835, i.e. 6d173be0): linkFor/handle match is the right shape (mirrors link.Relations' bySuffix, one helper used by blockers() and Follows). One finding: core/web/ui/src/entities/ticket/model/full.ts:84 linkFor treats a link the server could not resolve as resolved: link.Relations (core/link/link.go:386-391) still emits a blocked-by/follows entry for a handle that matches no ticket, as {id: <entry as written>, place: 'unknown'} (internal/cli/links.go:70), and linkFor matches it by l.id === e, so blocked-by QQQQQQ or follows QQQQQQ renders as a button that opens 'not found' instead of plain text (DoD 6). Skip l.place === 'unknown' in linkFor, and make the full.test.ts fixtures carry that unknown entry the way the server sends it (the current 'unknown handles are text' test passes only because its links list omits it). Rebuild dist.
 - **2026-12-21 16:12 · Kinan** — critique r5 fixed: linkFor skips links with place 'unknown' (the server echoes unresolved handles that way), so an unresolved blocked-by/follows is plain text; full.test.ts fixtures now carry such an unknown entry; dist rebuilt (index-Cj84holg.js). No new release note: the panel note already describes the behaviour.
+- **2026-12-21 16:16 · Kinan** — critique r6 (88b0046d judged only): nothing left. Stands on critique r5 note 15:41: its one finding (linkFor matched an unresolved place 'unknown' entry, so blocked-by/follows QQQQQQ rendered as a button) is answered - full.ts linkFor skips place 'unknown', used by blockers() and TicketPanel.svelte:49 follows alike; full.test.ts fixtures now carry the unknown entry as the server sends it, plus a by-id/by-handle case. Fix since review (ff170835) is 121+/80- incl. dist, so optimize runs as its own lane.
