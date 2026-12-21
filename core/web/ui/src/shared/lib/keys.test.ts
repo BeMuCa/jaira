@@ -26,3 +26,13 @@ test('a board key with a modifier, while typing or already handled is not one', 
     assert.equal(boardKey(press('b', { target: inside(where) })), null, where);
   assert.equal(boardKey(press('b', { target: null })), 'board');
 });
+
+test('L is the roadmap key everywhere, but not while typing or with a modifier', async () => {
+  const { globalKey } = await import('./keys.ts');
+  assert.equal(globalKey(press('L')), 'roadmap');
+  assert.equal(globalKey(press('l')), null);
+  assert.equal(globalKey(press('L', { ctrlKey: true })), null);
+  assert.equal(globalKey(press('L', { defaultPrevented: true })), null);
+  for (const where of ['input', 'textarea', 'select', '[contenteditable]', 'dialog', '[role="dialog"]'])
+    assert.equal(globalKey(press('L', { target: inside(where) })), null, where);
+});

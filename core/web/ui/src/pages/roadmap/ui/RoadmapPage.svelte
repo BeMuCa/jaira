@@ -1,0 +1,297 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import {
+    connectMilestone, createMilestone, editMilestone, fetchConnectable, fetchRoadmap, nextColour, unplaceMilestone,
+    type Connectable, type Milestone, type MilestoneFields, type Roadmap, type Written,
+  } from '@/entities/milestone';
+  import { ChoosePlus, ConfirmRemove, ConnectPicker, MilestoneForm } from '@/features/edit-milestone';
+  import { picture, same, settle, slotOf, step, targets, RoadmapGraph, type Dir, type Target } from '@/widgets/roadmap-graph';
+
+  // The terminal's milestone roadmap (L), in the browser. The server lays the
+  // graph out with the function the terminal calls and counts done/total with
+  // the same link index; this page draws it and takes the writes the terminal's
+  // keys make. It reads again whenever the live board says something changed.
+  let { repo, refresh, onticket, onshow }: {
+    repo: string;
+    refresh: unknown; // changes whenever the live board reloads
+    onticket: (id: string) => void;
+    onshow: (label: string) => void; // 'Show on board'
+  } = $props();
+
+  let data = $state<Roadmap | null>(null);
+  let loadError = $state('');
+  let notice = $state(''); // a write that stands although the remote could not be reached
+  let sel = $state<Target>({ kind: 'bubble', id: '' }); // settles on the first bubble once there is a roadmap
+  let detail = $state(''); // the milestone whose tickets are listed
+  let stage = $state<'none' | 'choose' | 'form' | 'pick' | 'remove'>('none');
+  let form = $state<{ mode: 'create' | 'edit'; id: string; initial: { name: string; goal: string; after: string } }>({
+    mode: 'create', id: '', initial: { name: '', goal: '', after: '' },
+  });
+  let plus = $state<Connectable & { where: string }>({ after: [], choices: [], where: '' });
+  let dialogError = $state('');
+  let reading = 0;
+
+  const byId = $derived(Object.fromEntries((data?.milestones ?? []).map((m) => [m.id, m])));
+  const open = $derived<Milestone | undefined>(byId[detail]);
+  const selected = $derived<Milestone | undefined>(sel.kind === 'bubble' ? byId[sel.id] : undefined);
+
+  async function reload() {
+    const mine = ++reading;
+    try {
+      const d = await fetchRoadmap(repo);
+      if (mine !== reading) return; // a newer read is on its way
+      take(d);
+      loadError = '';
+    } catch (e) {
+      if (mine === reading) loadError = (e as Error).message;
+    }
+  }
+
+  function take(d: Roadmap) {
+    data = { grid: d.grid, milestones: d.milestones };
+    sel = settle(d.grid, sel);
+    if (detail && !d.milestones.some((m) => m.id === detail)) detail = ''; // taken off elsewhere
+  }
+
+  // Read on open, and on every live change of the board.
+  $effect(() => {
+    void refresh;
+    void repo;
+    untrack(reload);
+  });
+
+  // A write answers the fresh roadmap. A refusal throws; the roadmap is read
+  // again either way, because a rename can land while the rest is refused.
+  async function write(fn: () => Promise<Written>): Promise<Written> {
+    try {
+      const w = await fn();
+      reading++; // an older read must not replace this answer
+      take(w);
+      notice = w.push_error ? `Saved here, but not pushed: ${w.push_error}` : '';
+      return w;
+    } catch (e) {
+      await reload();
+      throw e;
+    }
+  }
+
+  const close = () => {
+    stage = 'none';
+    dialogError = '';
+  };
+  const labelOf = (id: string) => byId[id]?.label ?? id;
+  const whereText = (after: string[]) => (after.length ? `after ${labelOf(after[0])}` : 'as a swimlane of its own');
+
+  async function activatePlus(t: Target) {
+    const kind = slotOf(t);
+    if (!kind) return;
+    try {
+      const c = await fetchConnectable(repo, kind, t.id);
+      plus = { ...c, where: whereText(c.after) };
+      dialogError = '';
+      stage = 'choose';
+    } catch (e) {
+      notice = (e as Error).message;
+    }
+  }
+
+  const openCreate = () => {
+    form = { mode: 'create', id: '', initial: { name: '', goal: '', after: '' } };
+    stage = 'form';
+  };
+
+  function openEdit(m: Milestone | undefined) {
+    if (!m) return;
+    form = { mode: 'edit', id: m.id, initial: { name: m.name, goal: m.goal, after: m.after_labels.join(', ') } };
+    stage = 'form';
+  }
+
+  async function submit(f: MilestoneFields) {
+    if (form.mode === 'create') {
+      const w = await write(() => createMilestone(repo, { ...f, after: plus.after }));
+      if (w.id) sel = { kind: 'bubble', id: w.id };
+    } else {
+      await write(() => editMilestone(repo, form.id, f));
+      sel = { kind: 'bubble', id: form.id };
+    }
+    close();
+  }
+
+  async function pick(id: string) {
+    try {
+      await write(() => connectMilestone(repo, id, plus.after));
+      sel = { kind: 'bubble', id };
+      close();
+    } catch (e) {
+      dialogError = (e as Error).message;
+    }
+  }
+
+  async function recolour(m: Milestone | undefined) {
+    if (!m) return;
+    try {
+      await write(() => nextColour(repo, m.id));
+    } catch (e) {
+      notice = (e as Error).message;
+    }
+  }
+
+  async function remove() {
+    if (!selected && !open) return;
+    const m = open ?? selected!;
+    try {
+      await write(() => unplaceMilestone(repo, m.id));
+      close();
+    } catch (e) {
+      dialogError = (e as Error).message;
+    }
+  }
+
+  const askRemove = (m: Milestone | undefined) => {
+    if (!m) return;
+    sel = { kind: 'bubble', id: m.id };
+    dialogError = '';
+    stage = 'remove';
+  };
+
+  const DIRS: Record<string, Dir> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+  const EDITABLE = 'input, textarea, select, dialog, [role="dialog"], [contenteditable]';
+
+  // The terminal layer's keys, local to this page: arrows steer, enter opens a
+  // bubble or a [+], e edits, c steps the colour, x removes, n starts a new
+  // milestone at a [+], b shows the board narrowed to the open milestone, esc
+  // closes what is open.
+  function key(e: KeyboardEvent) {
+    if (!data || stage !== 'none' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if ((e.target as Element | null)?.closest?.(EDITABLE)) return;
+    const dir = DIRS[e.key];
+    if (dir) {
+      const list = targets(data.grid, picture(data.grid), sel);
+      sel = step(list, sel, dir);
+    } else if (e.key === 'Enter') {
+      if (sel.kind === 'bubble') detail = sel.id;
+      else void activatePlus(sel);
+    } else if (e.key === 'e' && selected) openEdit(selected);
+    else if (e.key === 'c' && selected) void recolour(selected);
+    else if (e.key === 'x' && selected) askRemove(selected);
+    else if (e.key === 'n' && sel.kind !== 'bubble') {
+      void activatePlus(sel).then(() => stage === 'choose' && openCreate());
+    } else if (e.key === 'b' && open) onshow(open.label);
+    else if (e.key === 'Escape' && detail) detail = '';
+    else return;
+    e.preventDefault();
+  }
+</script>
+
+<svelte:window onkeydown={key} />
+
+<div class="page">
+  <header>
+    <h1>Milestone Roadmap</h1>
+    <p class="keys">Arrows move, Enter opens, e edit, c colour, x remove, n new at a [+], b show on board.</p>
+  </header>
+  {#if loadError}<p class="mark error" role="alert">The roadmap could not be read: {loadError}</p>{/if}
+  {#if notice}<p class="mark" role="status">{notice}</p>{/if}
+
+  {#if data}
+    <div class="body">
+      <div class="graph">
+        <RoadmapGraph
+          {data} {sel}
+          onselect={(t) => (sel = t)}
+          onopen={(id) => (detail = id)}
+          onplus={(t) => void activatePlus(t)}
+        />
+        {#if data.grid.bubbles.length === 0}
+          <p class="empty">Nothing is on the roadmap yet. The + places the first milestone.</p>
+        {/if}
+      </div>
+
+      {#if open}
+        <aside class="detail" aria-label="Milestone {open.label}">
+          <div class="bar">
+            <h2>{open.label}</h2>
+            <button class="x" aria-label="Close" title="Close (Esc)" onclick={() => (detail = '')}>×</button>
+          </div>
+          <p class="count">{open.done} of {open.total} tickets done</p>
+          {#if open.goal}<p class="goal">{open.goal}</p>{/if}
+          <p class="after">
+            {open.placed ? (open.after_labels.length ? `After ${open.after_labels.join(', ')}` : 'A swimlane of its own') : 'Not on the roadmap'}
+          </p>
+          <div class="actions">
+            <button onclick={() => onshow(open.label)}>Show on board</button>
+            <button onclick={() => openEdit(open)}>Edit</button>
+            <button onclick={() => void recolour(open)}>Next colour</button>
+            {#if open.placed}<button onclick={() => askRemove(open)}>Remove from roadmap</button>{/if}
+          </div>
+          {#if open.members.length === 0}
+            <p class="muted">No tickets yet.</p>
+          {:else}
+            <ul class="members">
+              {#each open.members as t (t.id)}
+                <li>
+                  <button onclick={() => onticket(t.id)}>
+                    <span class="handle">{t.handle}</span>
+                    <span class="title">{t.title || 'not on this board'}</span>
+                    <span class="where">{t.where}</span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </aside>
+      {/if}
+    </div>
+  {:else if !loadError}
+    <p class="muted pad">Loading…</p>
+  {/if}
+</div>
+
+{#if stage === 'choose'}
+  <ChoosePlus where={plus.where} onnew={openCreate} onconnect={() => (stage = 'pick')} oncancel={close} />
+{:else if stage === 'form'}
+  <MilestoneForm mode={form.mode} where={plus.where} initial={form.initial} onsubmit={submit} oncancel={close} />
+{:else if stage === 'pick'}
+  <ConnectPicker where={plus.where} choices={plus.choices} error={dialogError} onpick={(id) => void pick(id)} oncancel={close} />
+{:else if stage === 'remove'}
+  <ConfirmRemove label={(open ?? selected)?.label ?? ''} error={dialogError} onconfirm={() => void remove()} oncancel={close} />
+{/if}
+
+<style>
+  .page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  header { padding: 0.9rem 1.25rem 0.4rem; }
+  h1 { font-size: 1.05rem; margin: 0; }
+  .keys { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--muted); }
+  .mark { margin: 0 1.25rem 0.5rem; padding: 0.35rem 0.7rem; border-radius: var(--radius-sm); font-size: 0.85rem; border: 1px solid var(--line); color: var(--waiting); overflow-wrap: anywhere; }
+  .mark.error { color: var(--error); border-color: currentColor; }
+  .body { flex: 1; min-height: 0; display: flex; }
+  .graph { flex: 1; min-width: 0; overflow: auto; padding: 0.5rem 0.75rem; }
+  .empty { color: var(--muted); margin: 0.5rem 1.25rem; }
+  .muted { color: var(--muted); }
+  .pad { padding: 0 1.25rem; }
+
+  .detail { flex: none; width: 22rem; max-width: 45%; overflow: auto; padding: 0.9rem 1rem; border-left: 1px solid var(--line); background: var(--panel); }
+  .bar { display: flex; align-items: start; gap: 0.5rem; }
+  .bar h2 { flex: 1; margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+  .x { border: 0; background: none; font-size: 1.3rem; line-height: 1; color: var(--muted); }
+  .count { margin: 0.3rem 0; font-variant-numeric: tabular-nums; }
+  .goal { margin: 0.3rem 0; overflow-wrap: anywhere; }
+  .after { margin: 0.3rem 0 0.6rem; color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; }
+  .actions button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.25rem 0.7rem; cursor: pointer; }
+  .actions button:hover { border-color: var(--accent); }
+  .members { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+  .members button {
+    width: 100%; display: grid; grid-template-columns: auto 1fr; gap: 0 0.6rem; text-align: left;
+    background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.6rem; color: inherit; font: inherit; cursor: pointer;
+  }
+  .members button:hover { border-color: var(--accent); }
+  .handle { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+  .title { overflow-wrap: anywhere; }
+  .where { grid-column: 2; font-size: 0.78rem; color: var(--muted); }
+
+  @media (max-width: 699px) {
+    .body { flex-direction: column; }
+    .detail { width: auto; max-width: none; border-left: 0; border-top: 1px solid var(--line); max-height: 55%; }
+  }
+</style>

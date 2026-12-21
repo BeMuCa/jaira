@@ -92,6 +92,9 @@ type Handle struct {
 	// Writer takes the ticket writes of /api/repos/{repo}/tickets...; nil
 	// answers them 404.
 	Writer Writer
+	// Roadmap takes the milestone roadmap's reads and writes of
+	// /api/repos/{repo}/roadmap and .../milestones...; nil answers them 404.
+	Roadmap Roadmap
 	// Root is the board root the repository resolved to when it is not the
 	// root asked for - Open walks up from a subdirectory. "" means as asked.
 	Root string
@@ -498,6 +501,7 @@ func (h *Hub) Handler() http.Handler {
 	mux.HandleFunc("GET /api/repos/{repo}/board", h.handleBoard)
 	mux.HandleFunc("GET /api/repos/{repo}/tickets/{id}", h.handleDetail)
 	h.writeRoutes(mux)
+	h.roadmapRoutes(mux)
 	mux.HandleFunc("/api/repos/{repo}/{rest...}", h.handleRepoAPI)
 	mux.HandleFunc("/api/{rest...}", h.handleLegacy)
 	mux.Handle("/", getOnly(pageHandler()))

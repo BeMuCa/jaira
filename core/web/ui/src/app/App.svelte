@@ -2,11 +2,13 @@
   import { onMount, untrack } from 'svelte';
   import { ReviewPage } from '@/pages/review';
   import { BoardPage } from '@/pages/board';
+  import { RoadmapPage, withMilestone } from '@/pages/roadmap';
   import { Sidebar } from '@/widgets/sidebar';
   import { Header } from '@/widgets/header';
   import { PanelSlot } from '@/widgets/panel-slot';
   import { SessionsStrip } from '@/widgets/sessions-strip';
   import { correction, correctionNotice, epicsNotice, repoListState } from '@/shared/lib/live';
+  import { globalKey } from '@/shared/lib/keys';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { install, installApp } from './model/install.svelte';
@@ -62,6 +64,8 @@
     layout.drawer = false;
   };
 </script>
+
+<svelte:window onkeydown={(e) => globalKey(e) === 'roadmap' && (e.preventDefault(), pick('roadmap'))} />
 
 <div class="shell">
   <Sidebar
@@ -129,6 +133,20 @@
             <p class="muted">Loading…</p>
           {/if}
         </div>
+      {:else if route.view === 'roadmap'}
+        {#if live.repo}
+          <RoadmapPage
+            repo={live.repo}
+            refresh={live.data}
+            onticket={(id) => go({ ticket: id })}
+            onshow={(label) => {
+              shell.filter = withMilestone(shell.filter, label);
+              to({ view: 'board', ticket: '' });
+            }}
+          />
+        {:else}
+          <div class="state"><p class="muted">Loading…</p></div>
+        {/if}
       {:else}
         <div class="state"><p class="muted">The {route.view} view is coming.</p></div>
       {/if}

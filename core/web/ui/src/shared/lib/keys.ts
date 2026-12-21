@@ -29,3 +29,12 @@ export function boardKey(e: BoardKeyLike): 'widen' | 'band' | 'board' | null {
   }
   return e.key === 'z' ? 'widen' : e.key === 'c' ? 'band' : e.key === 'b' ? 'board' : null;
 }
+
+// The keys that work on every page, the terminal board's: L opens the
+// milestone roadmap. Never while typing, and never with Ctrl, Alt or Meta; the
+// Shift that makes the capital is the key.
+export function globalKey(e: BoardKeyLike): 'roadmap' | null {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return null;
+  if (e.target?.closest?.(EDITABLE)) return null;
+  return e.key === 'L' ? 'roadmap' : null;
+}

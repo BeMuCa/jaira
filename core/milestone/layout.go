@@ -19,34 +19,35 @@ import (
 // Bubble is one placed milestone on the grid. Col is absolute across all
 // lanes, Row is the depth below the lane's top, Lane indexes Grid.Lanes.
 type Bubble struct {
-	ID     string
-	Lane   int
-	Col    int
-	Row    int
-	Parent string // ID of the parent; "" for a lane top
+	ID     string `json:"id"`
+	Lane   int    `json:"lane"`
+	Col    int    `json:"col"`
+	Row    int    `json:"row"`
+	Parent string `json:"parent"` // ID of the parent; "" for a lane top
 }
 
 // Lane is one swimlane: the tree under one top, as a span of columns.
 type Lane struct {
-	Top   string // ID of the lane's top
-	Col   int
-	Width int
+	Top   string `json:"top"` // ID of the lane's top
+	Col   int    `json:"col"`
+	Width int    `json:"width"`
 }
 
 // Arrow runs from a predecessor to its successor. Extra is false for the
 // parent arrow every non-top bubble has and true for every further
 // predecessor — a join inside one lane, or an arrow across lanes.
 type Arrow struct {
-	From, To string // IDs
-	Extra    bool
+	From  string `json:"from"` // IDs
+	To    string `json:"to"`
+	Extra bool   `json:"extra"`
 }
 
 // Grid is the layout: bubbles ordered by lane, row, column; lanes left to
 // right; arrows ordered by their target.
 type Grid struct {
-	Bubbles []Bubble
-	Lanes   []Lane
-	Arrows  []Arrow
+	Bubbles []Bubble `json:"bubbles"`
+	Lanes   []Lane   `json:"lanes"`
+	Arrows  []Arrow  `json:"arrows"`
 }
 
 // byAge is the one order the layout uses wherever it has to choose: oldest
