@@ -19,7 +19,8 @@
     readonly?: boolean;
     create?: boolean;
     busy?: boolean;
-    onpick: (id: string, on: boolean) => void;
+    // Answers whether the pick was taken.
+    onpick: (id: string, on: boolean) => Promise<boolean>;
   } = $props();
 
   let open = $state(false);
@@ -30,12 +31,19 @@
 
   function toggle() {
     open = !open;
-    filter = '';
   }
-  function add() {
+  // A refused name stays in the box.
+  async function add() {
     if (!fresh) return;
-    onpick(filter.trim(), true);
-    filter = '';
+    const name = filter.trim();
+    if ((await onpick(name, true)) && filter.trim() === name) filter = '';
+  }
+  // Svelte does not set `checked` again when the row did not change, so a
+  // refused pick is put back by hand.
+  async function tick(box: HTMLInputElement, id: string) {
+    const on = box.checked;
+    // A box that left the page has no rows to read any more.
+    if (!(await onpick(id, on)) && box.isConnected) box.checked = rows.find((r) => r.id === id)?.on ?? !on;
   }
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape' && open) {
@@ -66,7 +74,7 @@
         {#each shown as r (r.id)}
           <li>
             <label title={r.fixed}>
-              <input type="checkbox" checked={r.on} disabled={busy || !!r.fixed} onchange={(e) => onpick(r.id, e.currentTarget.checked)} />
+              <input type="checkbox" checked={r.on} disabled={busy || !!r.fixed} onchange={(e) => tick(e.currentTarget, r.id)} />
               {#if r.colour}<span class="dot" style:background={r.colour}></span>{/if}{r.label}
             </label>
           </li>

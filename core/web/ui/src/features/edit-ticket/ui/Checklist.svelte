@@ -24,6 +24,7 @@
     return items.map((item, i) => ({ item, key: last[i].key }));
   });
 
+  const texts = $derived(items.map((i) => i.text));
   const STATES: [string, string][] = [['todo', 'todo'], ['doing', 'doing'], ['done', 'done'], ['superseded', 'superseded']];
   const settled = $derived(items.filter((i) => i.state === 'done').length);
 
@@ -37,15 +38,15 @@
       {#each rows as { item, key } (key)}
         <li class={item.state}>
           <span class="state">
-            <SavedText {repo} {id} label="{title} item {item.n} state" target={itemSlot(section, item.n, item.text, 'state')}
+            <SavedText {repo} {id} label="{title} item {item.n} state" target={itemSlot(section, item.n, item.text, 'state', texts)}
               value={item.state} options={STATES} readonly={!edit} draft={draftFor(item, 'state')} />
           </span>
           <div class="texts">
-            <SavedText {repo} {id} label="{title} item {item.n} text" target={itemSlot(section, item.n, item.text, 'text')}
+            <SavedText {repo} {id} label="{title} item {item.n} text" target={itemSlot(section, item.n, item.text, 'text', texts)}
               value={item.text} multiline emptyReverts readonly={!edit} draft={draftFor(item, 'text')} />
             {#if edit || item.proof || draftFor(item, 'proof')}
               <span class="proof">
-                <SavedText {repo} {id} label="{title} item {item.n} proof" target={itemSlot(section, item.n, item.text, 'proof')}
+                <SavedText {repo} {id} label="{title} item {item.n} proof" target={itemSlot(section, item.n, item.text, 'proof', texts)}
                   value={item.proof} placeholder="proof" emptyReverts readonly={!edit} draft={draftFor(item, 'proof')} />
               </span>
             {/if}

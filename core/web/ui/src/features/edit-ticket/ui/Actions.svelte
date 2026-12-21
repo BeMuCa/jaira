@@ -9,8 +9,12 @@
   import { act, draftOf, drafts, landed, refusalOf, under } from '../model/store.svelte';
   import NewText from './NewText.svelte';
 
-  let { repo, ticket, onopen, onclose }: {
+  let { repo, address, ticket, onopen, onclose }: {
     repo: string;
+    // The ticket the address names now, '' when the panel is closed: the id or
+    // the handle. After an await only this says where the person is; `ticket`
+    // is empty once a live update has taken it away.
+    address: string;
     ticket: FullTicket;
     onopen: (id: string) => void;
     onclose: () => void;
@@ -27,6 +31,8 @@
   }
   const NAMES = ['accept', 'archive', 'logbook', 'delete', 'restore'];
   const errors = $derived(NAMES.map((n) => refusalOf(repo, id, n)).filter(Boolean));
+
+  const stillOn = (at: string, of: string) => repo === at && !!address && of.endsWith(address.toUpperCase());
 
   // The follow-up is a draft: nothing is written until Save.
   const FOLLOW = ['title', 'goal', 'context', 'assignee', 'dod'] as const;
@@ -54,7 +60,8 @@
     const src = id;
     const body = {
       title: text('title'), goal: text('goal'), context: text('context'), assignee: text('assignee'),
-      dod: text('dod').split('\n').filter((l) => l.trim()), follows: src, board: p.follow_up?.board ?? '',
+      // The ticket's own board: follow_up is gone once it left the sign-off lane.
+      dod: text('dod').split('\n').filter((l) => l.trim()), follows: src, board: ticket.board ?? '',
     };
     let made = '';
     const ok = await drafts.submit(at, src, keyOf(slot('open')), async () => {
@@ -65,7 +72,7 @@
     if (!ok) return;
     for (const f of FOLLOW) drafts.discard(at, src, keyOf(slot(f)));
     // Only where the person still is: they may have gone on.
-    if (ticket.id === src) onopen(made);
+    if (stillOn(at, src)) onopen(made);
   }
 
   let handle = $state('');
@@ -79,7 +86,7 @@
     });
     if (!ok) return;
     for (const d of drafts.list(at, src)) drafts.discard(at, src, d.key);
-    if (ticket.id === src) onclose();
+    if (stillOn(at, src)) onclose();
   }
 </script>
 

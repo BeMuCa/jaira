@@ -193,7 +193,7 @@ func TestWebPanelNamesAcceptFollowUpAndClaim(t *testing.T) {
 		t.Errorf("accept_to = %v; want done", p["accept_to"])
 	}
 	f, _ := p["follow_up"].(map[string]any)
-	if f["title"] != "Follow-up: Sign me off" || f["assignee"] != "ada" || f["board"] != "" ||
+	if f["title"] != "Follow-up: Sign me off" || f["assignee"] != "ada" ||
 		!strings.HasPrefix(fmt.Sprint(f["context"]), "Raised from the review of "+ticket.Handle(id)+".") {
 		t.Errorf("follow_up = %v", f)
 	}

@@ -8,7 +8,7 @@
   import Picker from '@/shared/ui/Picker.svelte';
   import { epicMember, epicsOf, send } from '../api/write';
   import { takes } from '../model/places';
-  import { act, refusalOf, under } from '../model/store.svelte';
+  import { act, notices, refusalOf, under } from '../model/store.svelte';
 
   let { repo, ticket, data }: { repo: string; ticket: FullTicket; data: BoardData } = $props();
 
@@ -70,11 +70,13 @@
   async function epic(name: string, on: boolean) {
     const at = repo;
     const of = ticket.id;
-    await act(at, of, 'epics', async () => {
+    const taken = await act(at, of, 'epics', async () => {
       const r = await epicMember(at, name, of, on);
-      if (r.push_error) throw new Error(`Saved here, not pushed yet: ${r.push_error}`);
+      // Written, so the box keeps it; only the push is owed.
+      if (r.push_error) notices[`${at}/${of}`] = `Saved here, not pushed yet: ${r.push_error}`;
     });
     loadEpics(at);
+    return taken;
   }
   const claim = $derived(ticket.panel.claim);
 </script>

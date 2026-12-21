@@ -16,12 +16,12 @@ func FollowUp(src *ticket.Ticket, lead, me string) (title, context, assignee str
 	if strings.TrimSpace(assignee) == "" {
 		assignee = me
 	}
-	return "Follow-up: " + src.Title, FollowUpContext(src, lead), assignee
+	return "Follow-up: " + src.Title, followUpContext(src, lead), assignee
 }
 
-// FollowUpContext builds the new ticket's "why", replacing the previous body
+// followUpContext builds the new ticket's "why", replacing the previous body
 // text with a pointer and the reason the previous work existed.
-func FollowUpContext(src *ticket.Ticket, lead string) string {
+func followUpContext(src *ticket.Ticket, lead string) string {
 	parts := []string{lead}
 	// The commits are written into the prose as well as being reachable through
 	// follows:, because the context has to still answer "what was already done"

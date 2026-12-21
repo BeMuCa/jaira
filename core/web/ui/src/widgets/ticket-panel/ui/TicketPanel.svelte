@@ -341,7 +341,7 @@
       </section>
     {/if}
 
-    <Actions {repo} {ticket} {onopen} {onclose} />
+    <Actions {repo} address={id} {ticket} {onopen} {onclose} />
 
     <section bind:this={links} id="links">
       <h3>Links</h3>

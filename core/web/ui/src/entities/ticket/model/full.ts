@@ -39,7 +39,7 @@ export interface PanelData {
   // The board has no file for the ticket's lane: read-only.
   unknown_lane: boolean;
   // What Raise follow-up starts with; null where it is not offered.
-  follow_up: { title: string; context: string; assignee: string; board: string } | null;
+  follow_up: { title: string; context: string; assignee: string } | null;
   claim: { by: string; live: boolean; mine: boolean };
 }
 
@@ -50,6 +50,8 @@ export interface FullTicket {
   handle: string;
   // Changes with every write of the file; a write names the one it was made against.
   version: string;
+  // '' is today's board.
+  board: string;
   // The whole markdown body, checklists and notes included.
   body: string;
   title: string;

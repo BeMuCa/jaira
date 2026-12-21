@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDrafts, itemSlot, locate, shownInRow, type Server, type Write } from './drafts.ts';
+import { createDrafts, itemSlot, itemsOf, locate, shownInRow, type Server, type Write } from './drafts.ts';
 import type { FullTicket, Item } from '../../../entities/ticket/model/full.ts';
 
 const item = (n: number, text: string, state = 'todo', proof = ''): Item => ({ n, text, state, proof, done: state === 'done' });
@@ -28,12 +28,15 @@ function fake(init: Partial<FullTicket> = {}) {
       const body = w.body as Record<string, string>;
       if (body.version !== undefined && body.version !== String(v)) throw http(409, 'was written after the version; read it again');
       v++;
+      // as the server does: a person under the jaira name, a mode in one form
+      if (body.assignee) body.assignee = body.assignee.toLowerCase();
       if (w.path === '') for (const k of Object.keys(body)) if (k !== 'version') (t as unknown as Record<string, string>)[k === 'tier' ? 'model_tier' : k === 'waiting_on' ? 'blocked_reason' : k] = body[k];
       const m = /^\/dod\/(\d+)$/.exec(w.path);
       if (m) {
         const it = t.dod_items![Number(m[1]) - 1];
-        if (body.text) it.text = body.text;
-        if (body.proof) it.proof = body.proof;
+        const line = (v: string) => v.split(/\s+/).filter(Boolean).join(' ');
+        if (body.text) it.text = line(body.text);
+        if (body.proof) it.proof = line(body.proof);
         if (body.state) it.state = body.state;
       }
       return read();
@@ -188,7 +191,8 @@ test('emptied, umlauts, emoji and a large body are written as typed', async () =
 test('locate finds an item that moved, and refuses one it cannot tell', () => {
   const items = [item(1, 'new'), item(2, 'first'), item(3, 'twin'), item(4, 'twin')];
   assert.equal(locate(items, 1, 'first'), 2);
-  assert.equal(locate(items, 4, 'twin'), 4);
+  assert.equal(locate(items, 4, 'twin'), null);
+  assert.equal(locate(items, 4, 'twin', ['new', 'first', 'twin', 'twin']), 4);
   assert.equal(locate(items, 1, 'twin'), null);
   assert.equal(locate(items, 1, 'gone'), null);
   assert.equal(locate(null, 1, 'gone'), null);
@@ -280,4 +284,52 @@ test('every item draft is in exactly one row or listed as unsaved', () => {
   s.d.type('r', 'T1', itemSlot('dod', 9, 'gone too', 'proof'), 'past the end', '');
   const all = s.d.list('r', 'T1');
   assert.deepEqual(all.map((d) => shownInRow(all, s.t.dod_items!, d)), [false, true, false]);
+});
+
+test('typing on while a save runs is no conflict with what the server made of the first one', async () => {
+  const cases = [
+    { slot: itemSlot('dod', 1, 'first', 'proof'), base: '', one: 'one  two', two: 'one  two three', got: (t: FullTicket) => t.dod_items![0].proof },
+    { slot: itemSlot('dod', 1, 'first', 'text'), base: 'first', one: ' re  worded ', two: ' re  worded more', got: (t: FullTicket) => t.dod_items![0].text },
+    { slot: { kind: 'field', name: 'assignee' } as const, base: '', one: 'Ada', two: 'Adam', got: (t: FullTicket) => t.assignee },
+  ];
+  for (const c of cases) {
+    const s = setup();
+    s.d.type('r', 'T1', c.slot, c.one, c.base);
+    const { key } = s.d.list('r', 'T1')[0];
+    s.fail.push(() => s.d.type('r', 'T1', c.slot, c.two, c.base, s.d.list('r', 'T1')[0].key));
+    await s.save(key);
+    const [d] = s.d.list('r', 'T1');
+    await s.save(d.key);
+    assert.deepEqual(s.d.list('r', 'T1').map((x) => [x.status, x.theirs]), [], c.one);
+    assert.equal(c.got(s.t), c.two.split(/\s+/).filter(Boolean).join(' ').replace(/^Adam$/, 'adam'));
+  }
+});
+
+test('a twin is written only while the list is the one that was typed over', async () => {
+  const twins = [item(1, 'top'), item(2, 'twin'), item(3, 'twin')];
+  for (const part of ['proof', 'state', 'text'] as const) {
+    // the item above is removed: n now names the other twin
+    const s = setup({ dod_items: structuredClone(twins) });
+    const slot = itemSlot('dod', 2, 'twin', part, ['top', 'twin', 'twin']);
+    s.d.type('r', 'T1', slot, part === 'state' ? 'done' : 'mine', part === 'state' ? 'todo' : part === 'text' ? 'twin' : '');
+    s.other({ dod_items: [item(1, 'twin'), item(2, 'twin')] });
+    await s.save(s.d.list('r', 'T1')[0].key);
+    assert.equal(s.writes.length, 0, part);
+    assert.equal(s.d.list('r', 'T1')[0].status, 'failed', part);
+  }
+  const s = setup({ dod_items: structuredClone(twins) });
+  s.d.type('r', 'T1', itemSlot('dod', 2, 'twin', 'proof', ['top', 'twin', 'twin']), 'p', '');
+  await s.save(s.d.list('r', 'T1')[0].key);
+  assert.equal(s.t.dod_items![1].proof, 'p');
+});
+
+test('renaming another item keeps a twin draft writable', async () => {
+  const s = setup({ dod_items: [item(1, 'top'), item(2, 'twin'), item(3, 'twin')] });
+  const list = () => itemsOf(s.t, 'dod').map((i) => i.text);
+  s.d.type('r', 'T1', itemSlot('dod', 3, 'twin', 'proof', list()), 'p', '');
+  const proof = s.d.list('r', 'T1')[0].key;
+  s.d.type('r', 'T1', itemSlot('dod', 1, 'top', 'text', list()), 'renamed', 'top');
+  await s.save(s.d.list('r', 'T1')[1].key);
+  await s.save(proof);
+  assert.equal(s.t.dod_items![2].proof, 'p');
 });

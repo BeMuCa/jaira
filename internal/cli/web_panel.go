@@ -17,8 +17,11 @@ import (
 // differently. Called with w.mu held.
 func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
 	notes := webNotes(t.Body)
+	// l is the ticket's lane on its own board; known is false when that board
+	// has no file for it, and the ticket is read-only.
+	l, known := set.Get(t.Status)
 	waiting := ""
-	if l, ok := set.Get(t.Status); ok {
+	if known {
 		switch {
 		case l.RequiresQuestion:
 			waiting = "answer"
@@ -56,16 +59,14 @@ func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
 	// ticket's own board, which may not be the board on screen.
 	acceptTo := ""
 	var followUp map[string]string
-	if l, ok := set.Get(t.Status); ok && l.RequiresHumanExit {
+	if known && l.RequiresHumanExit {
 		if term := set.Terminal(); term != nil {
 			acceptTo = term.ID
 		}
 		title, context, assignee := edit.FollowUp(t, "Raised from the review of "+ticket.Handle(t.ID)+".", w.s.Actor)
-		followUp = map[string]string{"title": title, "context": context, "assignee": assignee, "board": t.Board}
+		followUp = map[string]string{"title": title, "context": context, "assignee": assignee}
 	}
-	// terminal: the lane 'jaira logbook' files from. unknown_lane: this board
-	// has no such lane, so the ticket is read-only.
-	l, known := set.Get(t.Status)
+	// The lane 'jaira logbook' files from.
 	terminal := known && l.Terminal
 	// live: held by a claim that has not run out, whoever holds it.
 	_, live := session.ClaimActive(t, "")

@@ -15,10 +15,10 @@ export const createTicket = (repo: string, body: unknown) =>
 
 // Epics of the ticket's repository (the epic API under /api/repos/{repo}/).
 export const epicsOf = <T>(repo: string) => request<T>(repoApi(repo, '/epics'));
-export const epicMember = (repo: string, epic: string, id: string, on: boolean, force = false) =>
+export const epicMember = (repo: string, epic: string, id: string, on: boolean) =>
   request<{ push_error?: string }>(repoApi(repo, `/epics/${encodeURIComponent(epic)}/tickets${on ? '' : `/${encodeURIComponent(id)}`}`), {
     method: on ? 'POST' : 'DELETE',
-    body: on ? JSON.stringify({ id, from: '', force }) : undefined,
+    body: on ? JSON.stringify({ id, from: '' }) : undefined,
   });
 
 export const server: Server = {

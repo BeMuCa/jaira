@@ -15,7 +15,8 @@ export type FieldName = 'title' | 'goal' | 'context' | 'assignee' | 'tier' | 'qu
 
 export type Slot =
   | { kind: 'field'; name: FieldName }
-  | { kind: 'item'; section: Section; n: number; item: string; part: 'text' | 'proof' | 'state' }
+  // list: the section's item texts as they were typed over, to tell twins apart.
+  | { kind: 'item'; section: Section; n: number; item: string; part: 'text' | 'proof' | 'state'; list: string[] }
   | { kind: 'new'; name: string };
 
 export interface Write {
@@ -49,18 +50,25 @@ export const norm = (s: string) => s.replace(/\r\n?/g, '\n');
 export const keyOf = (s: Slot) =>
   s.kind === 'field' ? `field/${s.name}` : s.kind === 'new' ? `new/${s.name}` : `item/${s.section}/${s.part}/${s.n}/${s.item}`;
 
-export const itemSlot = (section: Section, n: number, item: string, part: 'text' | 'proof' | 'state'): Slot =>
-  ({ kind: 'item', section, n, item, part });
+export const itemSlot = (section: Section, n: number, item: string, part: 'text' | 'proof' | 'state', list: string[] = []): Slot =>
+  ({ kind: 'item', section, n, item, part, list });
 
 export const itemsOf = (t: FullTicket, s: Section): Item[] =>
   (s === 'plan' ? t.plan_items : s === 'dod' ? t.dod_items : t.after_done_items) ?? [];
 
-// Where the item that was number n and read `item` is now: still there, or the
-// only one reading so. null when it is gone or cannot be told from a twin.
-export function locate(items: Item[] | null, n: number, item: string): number | null {
-  if (items?.[n - 1]?.text === item) return n;
-  const hits = (items ?? []).filter((i) => i.text === item);
-  return hits.length === 1 ? hits[0].n : null;
+const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+// How the server keeps an item's text: one line, single spaces.
+const oneLine = (s: string) => s.split(/\s+/).filter(Boolean).join(' ');
+
+// Where the item that was number n and read `item` is now: the only one
+// reading so. Where two read the same, now or when it was typed over (list),
+// only the number tells them apart, and that only while the list is unchanged.
+// null when it is gone or cannot be told from a twin.
+export function locate(items: Item[] | null, n: number, item: string, list: string[] = []): number | null {
+  const texts = (items ?? []).map((i) => i.text);
+  const hits = texts.flatMap((t, i) => (t === item ? [i + 1] : []));
+  if (hits.length < 2 && list.filter((t) => t === item).length < 2) return hits[0] ?? null;
+  return same(texts, list) && texts[n - 1] === item ? n : null;
 }
 
 // The draft shown in the box of row n: the one whose item sits there, else one
@@ -69,7 +77,7 @@ export function locate(items: Item[] | null, n: number, item: string): number | 
 export function rowDraft(drafts: Draft[], items: Item[], section: Section, part: 'text' | 'proof' | 'state', n: number) {
   const mine = drafts.flatMap((d) =>
     d.slot.kind === 'item' && d.slot.section === section && d.slot.part === part
-      ? [{ d, at: locate(items, d.slot.n, d.slot.item), n: d.slot.n }]
+      ? [{ d, at: locate(items, d.slot.n, d.slot.item, d.slot.list), n: d.slot.n }]
       : [],
   );
   return (mine.find((m) => m.at === n) ?? mine.find((m) => m.at === null && m.n === n))?.d;
@@ -77,8 +85,8 @@ export function rowDraft(drafts: Draft[], items: Item[], section: Section, part:
 
 export const shownInRow = (drafts: Draft[], items: Item[], d: Draft) =>
   d.slot.kind === 'item' &&
-  rowDraft(drafts, items, d.slot.section, d.slot.part, locate(items, d.slot.n, d.slot.item) ?? d.slot.n)?.key === d.key &&
-  (locate(items, d.slot.n, d.slot.item) ?? d.slot.n) <= items.length;
+  rowDraft(drafts, items, d.slot.section, d.slot.part, locate(items, d.slot.n, d.slot.item, d.slot.list) ?? d.slot.n)?.key === d.key &&
+  (locate(items, d.slot.n, d.slot.item, d.slot.list) ?? d.slot.n) <= items.length;
 
 export function fieldOf(t: FullTicket, name: FieldName): string {
   const key = name === 'tier' ? 'model_tier' : name === 'waiting_on' ? 'blocked_reason' : name;
@@ -111,16 +119,40 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
     return next;
   }
 
-  // The item was reworded: its other drafts follow it.
-  function rename(d: Draft, section: Section, n: number, from: string, to: string) {
-    for (const o of list(d.repo, d.id)) {
-      const s = o.slot;
-      if (s.kind !== 'item' || s.section !== section || s.item !== from || s.n !== n) continue;
-      drop(o);
-      o.slot = { ...s, item: to };
-      o.key = keyOf(o.slot);
-      all.set(at(o.repo, o.id, o.key), o);
+  // Point an item's draft at another text, number or list.
+  function retarget(d: Draft, to: Partial<Extract<Slot, { kind: 'item' }>>) {
+    drop(d);
+    d.slot = { ...(d.slot as Extract<Slot, { kind: 'item' }>), ...to };
+    d.key = keyOf(d.slot);
+    all.set(at(d.repo, d.id, d.key), d);
+  }
+
+  // This page reworded item n of the items it just read: the item's drafts
+  // follow it, and every draft typed over that list now knows the new one.
+  function rename(w: Draft, section: Section, items: Item[], n: number, to: string) {
+    const before = items.map((i) => i.text);
+    const after = before.map((t, i) => (i === n - 1 ? to : t));
+    for (const d of list(w.repo, w.id)) {
+      const s = d.slot;
+      if (s.kind !== 'item' || s.section !== section) continue;
+      const own = locate(items, s.n, s.item, s.list) === n;
+      const knows = same(s.list, before);
+      if (own || knows) retarget(d, { ...(own ? { item: to, n } : {}), ...(knows || own ? { list: after } : {}) });
     }
+  }
+
+  // The slot's value as the server now holds it, read from a write's answer:
+  // it collapses, folds and renames, so what was sent is not what it keeps.
+  function stored(t: FullTicket, slot: Slot, n: number, sent: string): string | undefined {
+    if (slot.kind === 'field') return fieldOf(t, slot.name);
+    if (slot.kind !== 'item') return undefined;
+    const items = itemsOf(t, slot.section);
+    const reads = (i?: Item) => !!i && i.text === oneLine(sent);
+    const found =
+      slot.part === 'text'
+        ? reads(items[n - 1]) ? items[n - 1] : items.find(reads)
+        : items[(locate(items, n, slot.item, slot.list) ?? 0) - 1];
+    return found && norm(found[slot.part] ?? '');
   }
 
   async function write(d: Draft) {
@@ -132,23 +164,27 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
       const sent = d.text;
       let now: string;
       let w: (version: string) => Write;
+      let items: Item[] = [];
       let n = 0;
       if (slot.kind === 'field') {
         now = fieldOf(cur, slot.name);
         w = (version) => ({ method: 'PATCH', path: '', body: { [slot.name]: sent, version } });
       } else if (slot.kind === 'item') {
-        const items = itemsOf(cur, slot.section);
-        let found = locate(items, slot.n, slot.item);
+        items = itemsOf(cur, slot.section);
+        let found = locate(items, slot.n, slot.item, slot.list);
         // A reworded item is found by its place, and the two texts are shown.
-        if (found === null && slot.part === 'text' && items[slot.n - 1]) found = slot.n;
+        // Not while another item still reads so: that would be a twin's guess.
+        const reworded = !items.some((i) => i.text === slot.item);
+        if (found === null && slot.part === 'text' && reworded && items[slot.n - 1]) found = slot.n;
         if (found === null) throw new Error('This item is no longer on the ticket, or cannot be told from another. Your text is kept here.');
         n = found;
         const it = items[n - 1];
         now = norm(it[slot.part] ?? '');
-        if (it.text !== slot.item) rename(d, slot.section, slot.n, slot.item, it.text);
+        // Only this draft follows it: the item may be another one, moved here.
+        if (it.text !== slot.item) retarget(d, { item: it.text, n, list: items.map((i) => i.text) });
         w = (version) => ({ method: 'PATCH', path: `/dod/${n}`, body: { section: slot.section, [slot.part]: sent, version } });
       } else return;
-      if (now === norm(sent)) return settle(d, sent, cur);
+      if (now === norm(sent)) return settle(d, sent, now, cur);
       if (now !== d.base) {
         d.status = 'conflict';
         d.theirs = now;
@@ -162,19 +198,17 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
         if (statusOf(e) === 409 && tries < TRIES) continue;
         throw e;
       }
-      if (slot.kind === 'item' && slot.part === 'text') {
-        const to = itemsOf(answer, slot.section)[n - 1]?.text;
-        if (to !== undefined) rename(d, slot.section, (d.slot as typeof slot).n, (d.slot as typeof slot).item, to);
-      }
-      return settle(d, sent, answer);
+      const after = stored(answer, d.slot, n, sent);
+      if (slot.kind === 'item' && slot.part === 'text' && after !== undefined) rename(d, slot.section, items, n, after);
+      return settle(d, sent, after ?? norm(sent), answer);
     }
   }
 
-  // The server holds sent. Text typed since stays, now over what it holds.
-  function settle(d: Draft, sent: string, t: FullTicket) {
+  // The server took sent and holds base. Text typed since stays, now over that.
+  function settle(d: Draft, sent: string, base: string, t: FullTicket) {
     if (d.text === sent && (pending.get(d) ?? 0) <= 1) drop(d);
     else {
-      d.base = norm(sent);
+      d.base = base;
       d.status = 'editing';
     }
     saved(d.repo, t);

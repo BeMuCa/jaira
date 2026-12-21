@@ -167,9 +167,6 @@ func (m *Model) editDraft() *draft {
 	return m.follow.draft
 }
 
-// followUpContext is edit.FollowUpContext, the "why" of a follow-up.
-var followUpContext = edit.FollowUpContext
-
 // followUpFields builds the frontmatter, lists and body a follow-up of src
 // carries. The sign-off path and the split writer share it so the two cannot
 // drift apart. lead is the first sentence of the context: only the sign-off path
