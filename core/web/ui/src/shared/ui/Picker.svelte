@@ -26,12 +26,27 @@
   let open = $state(false);
   let filter = $state('');
   const q = $derived(filter.trim().toLowerCase());
-  const shown = $derived(rows.filter((r) => r.label.toLowerCase().includes(q)));
+  // The order stays as it was when the list opened: a row that moves (a tick
+  // changes what is most used) takes the focus with it, off the list.
+  let order = $state<string[]>([]);
+  const place = (id: string) => (order.indexOf(id) + 1 || order.length + 1);
+  const shown = $derived(rows.filter((r) => r.label.toLowerCase().includes(q)).sort((a, b) => place(a.id) - place(b.id)));
+  function toggle() {
+    order = rows.map((r) => r.id);
+    open = !open;
+  }
   const fresh = $derived(create && q !== '' && !rows.some((r) => r.label.toLowerCase() === q));
+
+  let box = $state<HTMLInputElement>();
+  // While a pick runs the controls are only marked busy, not disabled: a
+  // disabled one drops the focus to the page, and Escape then closes the panel.
+  const hold = (e: Event) => busy && e.preventDefault();
 
   // A refused name stays in the box.
   async function add() {
-    if (!fresh) return;
+    if (!fresh || busy) return;
+    // The create button goes once the name is a row.
+    box?.focus();
     const name = filter.trim();
     if ((await onpick(name, true)) && filter.trim() === name) filter = '';
   }
@@ -60,25 +75,25 @@
       </span>
     {:else}<span class="muted">none</span>{/each}
     {#if !readonly}
-      <button onclick={() => (open = !open)} aria-expanded={open} aria-label="Change {label}">{open ? 'done' : 'change'}</button>
+      <button onclick={toggle} aria-expanded={open} aria-label="Change {label}">{open ? 'done' : 'change'}</button>
     {/if}
   </span>
   {#if open && !readonly}
     <div class="list">
-      <input aria-label="Filter {label}" placeholder={create ? 'filter or new name' : 'filter'} bind:value={filter}
+      <input aria-label="Filter {label}" placeholder={create ? 'filter or new name' : 'filter'} bind:value={filter} bind:this={box}
         onkeydown={(e) => e.key === 'Enter' && add()} />
       <ul>
         {#each shown as r (r.id)}
           <li>
             <label title={r.fixed}>
-              <input type="checkbox" checked={r.on} disabled={busy || !!r.fixed} onchange={(e) => tick(e.currentTarget, r.id)} />
+              <input type="checkbox" checked={r.on} disabled={!!r.fixed} aria-disabled={busy} onclick={hold} onchange={(e) => tick(e.currentTarget, r.id)} />
               {#if r.colour}<span class="dot" style:background={r.colour}></span>{/if}{r.label}
             </label>
           </li>
         {:else}
           {#if !fresh}<li class="muted">nothing to pick</li>{/if}
         {/each}
-        {#if fresh}<li><button onclick={add} disabled={busy}>create '{filter.trim()}'</button></li>{/if}
+        {#if fresh}<li><button onclick={add} aria-disabled={busy}>create '{filter.trim()}'</button></li>{/if}
       </ul>
     </div>
   {/if}

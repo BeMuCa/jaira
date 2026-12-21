@@ -43,7 +43,7 @@
           </span>
           <div class="texts">
             <SavedText {repo} {id} label="{title} item {item.n} text" target={itemSlot(section, item.n, item.text, 'text', texts)}
-              value={item.text} multiline emptyReverts readonly={!edit} draft={draftFor(item, 'text')} />
+              value={item.text} multiline oneLine emptyReverts readonly={!edit} draft={draftFor(item, 'text')} />
             {#if edit || item.proof || draftFor(item, 'proof')}
               <span class="proof">
                 <SavedText {repo} {id} label="{title} item {item.n} proof" target={itemSlot(section, item.n, item.text, 'proof', texts)}

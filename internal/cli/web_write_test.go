@@ -626,3 +626,22 @@ func TestWebCreatesAFollowUp(t *testing.T) {
 		t.Errorf("a refused follow-up still created a ticket")
 	}
 }
+
+// A one-line field sent with a line break is stored as one line, and an empty
+// title is refused: either would break the ticket's row in 'jaira list'.
+func TestWebPatchKeepsOneLineFieldsOneLine(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Rows")
+	got := b.want(200, "PATCH", "/"+id, `{"title":"one\ntwo","assignee":"a\r\nb","tier":"c\nd","question":"e\nf"}`)
+	for k, want := range map[string]string{"title": "one two", "assignee": "a b", "model_tier": "c d", "question": "e\nf"} {
+		if got[k] != want {
+			t.Errorf("%s = %q, want %q", k, got[k], want)
+		}
+	}
+	for _, empty := range []string{`""`, `"  "`, `"\n"`} {
+		b.want(400, "PATCH", "/"+id, `{"title":`+empty+`}`)
+	}
+	if got := jsonCLI(t, b.dir, "show", id)["title"]; got != "one two" {
+		t.Errorf("title = %q after the refused writes", got)
+	}
+}

@@ -165,7 +165,7 @@
   <article aria-label={ticket.title}>
     <h2>
       <SavedText {repo} id={ticket.id} target={{ kind: 'field', name: 'title' }} value={ticket.title} label="Title"
-        multiline oneLine big readonly={!edit} />
+        multiline oneLine big emptyReverts readonly={!edit} />
     </h2>
     {#if locked}<p class="flag">{locked}</p>{/if}
     {#if noticeOf(repo, ticket.id)}<p class="flag err" role="status">{noticeOf(repo, ticket.id)}</p>{/if}

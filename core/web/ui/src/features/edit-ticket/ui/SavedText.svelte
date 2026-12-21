@@ -17,7 +17,7 @@
     label: string;
     readonly?: boolean;
     multiline?: boolean;
-    // The API writes no empty item text or proof: an emptied box goes back.
+    // The API writes no empty title, item text or proof: an emptied box goes back.
     emptyReverts?: boolean;
     placeholder?: string;
     options?: [string, string][] | null;
@@ -35,6 +35,16 @@
 
   function type(text: string) {
     drafts.type(repo, id, target, text, value, key());
+  }
+  // A one-line box folds a pasted line break as the server would.
+  function input(box: HTMLInputElement | HTMLTextAreaElement) {
+    const fold = (s: string) => s.replace(/\s*[\r\n]\s*/g, ' ');
+    if (oneLine && /[\r\n]/.test(box.value)) {
+      const caret = fold(box.value.slice(0, box.selectionStart ?? 0)).length;
+      box.value = fold(box.value);
+      box.setSelectionRange(caret, caret);
+    }
+    type(box.value);
   }
   function leave() {
     focused = false;
@@ -70,12 +80,12 @@
   {:else if multiline}
     <textarea
       aria-label={label} rows="1" value={shown} {readonly} {placeholder} class:big use:autogrow={shown}
-      oninput={(e) => type(e.currentTarget.value)} onfocus={() => (focused = true)} onblur={leave} {onkeydown}
+      oninput={(e) => input(e.currentTarget)} onfocus={() => (focused = true)} onblur={leave} {onkeydown}
     ></textarea>
   {:else}
     <input
       aria-label={label} value={shown} {readonly} {placeholder} class:big
-      oninput={(e) => type(e.currentTarget.value)} onfocus={() => (focused = true)} onblur={leave} {onkeydown}
+      oninput={(e) => input(e.currentTarget)} onfocus={() => (focused = true)} onblur={leave} {onkeydown}
     />
   {/if}
 

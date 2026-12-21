@@ -31,6 +31,14 @@ func ParseAssignments(args []string) []Assignment {
 // listFields take a comma-separated value.
 var listFields = map[string]bool{ticket.FieldBlockedBy: true, ticket.FieldCommits: true, ticket.FieldTags: true, ticket.FieldRelated: true}
 
+// oneLineFields are read as part of a row, so a line break in one is folded to
+// a space: goal, context, question, blocked-reason, definition-of-done and the
+// outcome and review texts are prose and keep theirs.
+var oneLineFields = map[string]bool{
+	ticket.FieldTitle: true, ticket.FieldAssignee: true, ticket.FieldCreator: true,
+	ticket.FieldModelTier: true, ticket.FieldExecutedBy: true, ticket.FieldExternal: true,
+}
+
 // linkFields are the fields whose value is another ticket. What is typed is a
 // handle — that is what every other command prints — but what has to be stored
 // is the full id, because that is what the other end of the link is matched on.
@@ -124,7 +132,7 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 			if listFields[k] {
 				var items []string
 				for _, p := range strings.Split(v, ",") {
-					if p = strings.TrimSpace(p); p == "" {
+					if p = foldLine(p); p == "" {
 						continue
 					}
 					if k == ticket.FieldBlockedBy {
@@ -163,6 +171,13 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 				if old, _, oldErr := t.Doc().Scalar(k); oldErr == nil && strings.TrimSpace(old) != "" {
 					v = old + "\n" + v
 				}
+			}
+			// After append, which joins with a newline.
+			if oneLineFields[k] {
+				v = foldLine(v)
+			}
+			if k == ticket.FieldTitle && v == "" {
+				return refuse(Usage, "usage", "a ticket needs a title")
 			}
 			// board is checked against the disk, and a ticket whose lane the
 			// new board lacks is put in that board's first lane: a ticket in a
