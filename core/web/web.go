@@ -138,6 +138,26 @@ type Lane struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Kind string `json:"kind"`
+	// What a card flags by its lane, as the terminal board does: the lane
+	// waits for an answer or a sign-off. Unknown is a
+	// lane the board has no file for, shown read-only after the others.
+	RequiresQuestion  bool `json:"requires_question,omitempty"`
+	RequiresHumanExit bool `json:"requires_human_exit,omitempty"`
+	Unknown           bool `json:"unknown,omitempty"`
+}
+
+// Card is what a card says that needs a rule the page must not repeat: the
+// gate's, the lane's, the claim's and the identity's. Band is a lane.Band.
+type Card struct {
+	Blocked     bool   `json:"blocked"`
+	Unworked    bool   `json:"unworked"`
+	Band        string `json:"band"`
+	AssigneeMe  bool   `json:"assignee_me"`
+	UpdatedByMe bool   `json:"updated_by_me"`
+	PlanDone    int    `json:"plan_done"`
+	PlanTotal   int    `json:"plan_total"`
+	DoDDone     int    `json:"dod_done"`
+	DoDTotal    int    `json:"dod_total"`
 }
 
 // The kinds a Lane has.

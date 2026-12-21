@@ -39,6 +39,16 @@ type Board struct {
 	// Unsent are the ids of tickets with a write still waiting for the remote.
 	Unsent   []string `json:"unsent"`
 	Warnings []string `json:"warnings"`
+	// StaleAfterMS is how long a session may go without a checkpoint before
+	// the page dims it.
+	StaleAfterMS int64 `json:"stale_after_ms"`
+	// Logbook are the tickets filed in the last logbook-days days, newest
+	// first, as the terminal board shows them under its terminal lane; each
+	// carries "filed", the day. They are not counted in any lane.
+	Logbook []map[string]any `json:"logbook"`
+	// ToFile is how many finished tickets wait in the terminal lane, 0 below
+	// the number the terminal board starts to mention them at.
+	ToFile int `json:"to_file"`
 }
 
 // MilestoneInfo is one open milestone: its colour on a card and its tickets.

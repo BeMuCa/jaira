@@ -9,13 +9,18 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/epic"
+	"github.com/BeMuCa/jaira/core/gate"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/session"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
@@ -38,9 +43,10 @@ func openWebRepo(root string) (*web.Handle, error) {
 
 // WatchDirs are the directories a change in which the page shows live: the
 // tickets and sessions, .jaira itself, where the tag registry is rewritten,
-// and the milestone and lane directories.
+// the logbook, where a day's folder appears, and the milestone and lane
+// directories.
 func (w *webSource) WatchDirs() []string {
-	return append([]string{w.s.TicketsDir(), w.s.SessionsDir(), filepath.Dir(tag.Path(w.root))}, w.mdDirs()...)
+	return append([]string{w.s.TicketsDir(), w.s.SessionsDir(), w.s.LogbookDir(), filepath.Dir(tag.Path(w.root))}, w.mdDirs()...)
 }
 
 // mdDirs are the directories of markdown files besides the tickets that Board
@@ -105,6 +111,7 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	}
 	warnings = append(warnings, problems...)
 
+	now := w.clock()
 	mine := onBoard(all, board)
 	statuses := []string{}
 	for _, t := range mine {
@@ -120,7 +127,7 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	b := &web.Board{
 		Board: board, Boards: append([]string{lane.DefaultBoardName}, lane.Boards(w.root)...),
 		Lanes: []web.Lane{}, Tickets: map[string][]map[string]any{}, Tags: map[string]int{},
-		Milestones: []web.MilestoneInfo{}, Sessions: []session.Session{}, Unsent: []string{}, Warnings: warnings,
+		Milestones: []web.MilestoneInfo{}, Logbook: []map[string]any{}, Sessions: []session.Session{}, Unsent: []string{}, Warnings: warnings,
 	}
 	if board == "" {
 		b.Board = lane.DefaultBoardName
@@ -129,11 +136,28 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 		b.Lanes = append(b.Lanes, webLane(l))
 		b.Tickets[l.ID] = []map[string]any{}
 	}
+	env := gate.Env{People: coreidentity.People(w.root), Lanes: set, All: all, Satisfied: link.Build(w.s, set, all).Satisfied, PR: prCacheWaiter(w.s)}
+	isMe := coreidentity.Matcher(w.root)
+	b.StaleAfterMS = session.StaleAfter.Milliseconds()
 	epics := w.epicNames()
 	for _, t := range mine {
 		j := ticketJSONAs(t, set, who)
+		j["card"] = cardFlags(t, set, env, isMe, now)
 		j["epics"] = epicsOf(epics, t.ID)
 		b.Tickets[t.Status] = append(b.Tickets[t.Status], j)
+	}
+	b.ToFile = lane.ReadyToFile(set, mine)
+	// Under the terminal lane, as the terminal board does; a ticket of another
+	// board is that board's to show.
+	for _, l := range w.s.LoggedSince(now, settings.Load().LogbookWindow()) {
+		if lane.BoardOf(l.Ticket) != board {
+			continue
+		}
+		j := ticketJSONAs(l.Ticket, set, who)
+		j["card"] = cardFlags(l.Ticket, set, env, isMe, now)
+		j["epics"] = epicsOf(epics, l.Ticket.ID)
+		j["filed"] = l.Day.Format("2006-01-02")
+		b.Logbook = append(b.Logbook, j)
 	}
 	if reg, err := tag.Load(w.root); err == nil {
 		for _, n := range reg.Names() {
@@ -243,6 +267,17 @@ func (w *webSource) Scan() (web.Scanned, error) {
 	for _, t := range all {
 		fmt.Fprintf(h, "%s|%s|%s|%s|%t|%t\n", t.ID, t.Board, t.Status, ticket.FormatTime(t.UpdatedAt), t.ReadOnly, t.BehindRef)
 	}
+	// What the clock and a process decide, which no file announces: an agent's
+	// ring going out, and the day a logbook card leaves its window.
+	now := w.clock()
+	for _, t := range all {
+		if t.ClaimedBy != "" {
+			fmt.Fprintf(h, "live|%s|%t\n", t.ID, claimLive(t, now))
+		}
+	}
+	if days := settings.Load().LogbookWindow(); days > 0 {
+		fmt.Fprintf(h, "window|%s\n", ticket.LogbookWindowStart(now, days).Format("2006-01-02"))
+	}
 	if w.y.Usable() == nil {
 		if queued, err := w.y.Box.List(); err == nil {
 			ids := make([]string, 0, len(queued))
@@ -260,10 +295,31 @@ func (w *webSource) Scan() (web.Scanned, error) {
 			}
 		}
 	}
-	for _, f := range w.boardInputs() {
+	// The logbook cards: a day's folder appearing, or a ticket filed into or
+	// restored out of one (a folder's mtime moves with its entries).
+	if es, err := os.ReadDir(w.s.LogbookDir()); err == nil {
+		for _, e := range es {
+			if fi, err := e.Info(); err == nil && e.IsDir() {
+				fmt.Fprintf(h, "logbook|%s|%d\n", e.Name(), fi.ModTime().UnixNano())
+			}
+		}
+	}
+	// The PR cache 'jaira list' and 'next' fill: a merge there lifts the pr# flag.
+	if w.prFile == "" {
+		w.prFile = filepath.Join(w.s.RepoStateDir(), pr.CacheFile)
+	}
+	for _, f := range append(w.boardInputs(), w.prFile) {
 		if fi, err := os.Stat(f); err == nil {
 			fmt.Fprintf(h, "%s|%d|%d\n", f, fi.Size(), fi.ModTime().UnixNano())
 		}
 	}
 	return web.Scanned{Open: len(all), Fingerprint: hex.EncodeToString(h.Sum(nil))[:16], Reopen: w.remoteMoved()}, nil
+}
+
+// clock is the time card state is judged by.
+func (w *webSource) clock() time.Time {
+	if w.now != nil {
+		return w.now()
+	}
+	return time.Now()
 }

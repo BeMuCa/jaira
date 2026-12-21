@@ -30,7 +30,9 @@ import (
 // the store was written for one command at a time, so every call is
 // serialised on mu.
 type webSource struct {
-	mu   sync.Mutex
+	mu sync.Mutex
+	// now is the clock card state is judged by; nil is time.Now. A test sets it.
+	now  func() time.Time
 	root string
 	s    *ticket.Store
 	y    *refsync.Syncer
@@ -44,6 +46,9 @@ type webSource struct {
 	// (the watcher also calls it) must not swallow the news.
 	cfgPath, cfgSig string
 	reopen          bool
+	// prFile is the PR cache the cards' pr# flag reads, resolved on first Scan:
+	// RepoStateDir asks git, and Scan runs every 2 s.
+	prFile string
 	// beforeMove runs inside the lock at the start of each move; a test sets it
 	// to panic.
 	beforeMove func()
@@ -329,7 +334,11 @@ func webLane(l *lane.Lane) web.Lane {
 		// a person's lane, as the agent block in CLAUDE.md marks it
 		kind = web.LaneHuman
 	}
-	return web.Lane{ID: l.ID, Name: l.Name, Kind: kind}
+	return web.Lane{
+		ID: l.ID, Name: l.Name, Kind: kind,
+		RequiresQuestion: l.RequiresQuestion, RequiresHumanExit: l.RequiresHumanExit,
+		Unknown: l.Unknown,
+	}
 }
 
 // CreateEpic starts an empty epic, the name normalised the way 'jaira epic
