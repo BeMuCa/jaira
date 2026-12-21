@@ -11,7 +11,7 @@
   import { PanelSlot } from '@/widgets/panel-slot';
   import { SessionsStrip } from '@/widgets/sessions-strip';
   import { correction, correctionNotice, epicsNotice, repoListState } from '@/shared/lib/live';
-  import { globalKey, opensSettings } from '@/shared/lib/keys';
+  import { globalKey } from '@/shared/lib/keys';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { install, installApp } from './model/install.svelte';
@@ -85,7 +85,10 @@
   };
 </script>
 
-<svelte:window onkeydown={(e) => globalKey(e) === 'roadmap' ? (e.preventDefault(), pick('roadmap')) : opensSettings(e) && (e.preventDefault(), pick('settings'))} />
+<svelte:window onkeydown={(e) => {
+  const v = globalKey(e);
+  if (v) { e.preventDefault(); pick(v); }
+}} />
 
 <div class="shell">
   <Sidebar

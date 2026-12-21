@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/board"
@@ -27,10 +26,6 @@ import (
 
 // maxLaneFile bounds a lane file: a prompt is prose, and a megabyte is far more.
 const maxLaneFile = 1 << 20
-
-// modelWord is what a chat model may be: letters, digits and . _ - [ ], as
-// core/settings reads it, since it ends up on a command line.
-var modelWord = regexp.MustCompile(`^[A-Za-z0-9._\[\]-]{1,64}$`)
 
 func oneOf(v string, choices ...string) bool {
 	for _, c := range choices {
@@ -92,7 +87,7 @@ func (w *webSource) PatchSettings(p web.SettingsPatch) (*web.SettingsData, error
 	if d := p.Dispatch; d != nil && !oneOf(*d, settings.DispatchLanes, settings.DispatchWorker) {
 		return nil, invalid("dispatch is %s or %s, not %q", settings.DispatchLanes, settings.DispatchWorker, *d)
 	}
-	if m := p.ChatModel; m != nil && *m != "" && !modelWord.MatchString(*m) {
+	if m := p.ChatModel; m != nil && *m != "" && !settings.ValidModel(*m) {
 		return nil, invalid("chat_model is a model name (sonnet, haiku, opus, a model id) or empty, not %q", *m)
 	}
 	if l := p.Language; l != nil && !oneOf(*l, settings.LanguageChoices...) {

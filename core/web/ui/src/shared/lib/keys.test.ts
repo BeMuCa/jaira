@@ -27,14 +27,19 @@ test('a board key with a modifier, while typing or already handled is not one', 
   assert.equal(boardKey(press('b', { target: null })), 'board');
 });
 
-test('L is the roadmap key everywhere, but not while typing or with a modifier', async () => {
+test('L and S are the roadmap and settings keys everywhere, but not while typing or with a modifier', async () => {
   const { globalKey } = await import('./keys.ts');
   assert.equal(globalKey(press('L')), 'roadmap');
   assert.equal(globalKey(press('l')), null);
+  assert.equal(globalKey(press('S')), 'settings');
+  assert.equal(globalKey(press('s')), null);
+  assert.equal(globalKey(press('S', { ctrlKey: true })), null);
   assert.equal(globalKey(press('L', { ctrlKey: true })), null);
   assert.equal(globalKey(press('L', { defaultPrevented: true })), null);
-  for (const where of ['input', 'textarea', 'select', '[contenteditable]', 'dialog', '[role="dialog"]'])
+  for (const where of ['input', 'textarea', 'select', '[contenteditable]', 'dialog', '[role="dialog"]']) {
     assert.equal(globalKey(press('L', { target: inside(where) })), null, where);
+    assert.equal(globalKey(press('S', { target: inside(where) })), null, where);
+  }
 });
 
 test('keyTaken: a modifier, a handled key or a field takes the key', async () => {
@@ -55,14 +60,4 @@ test('controlOwns: Enter on a button or link and arrows in a list stay with the 
   assert.equal(controlOwns(press('ArrowDown')), false);
   assert.equal(controlOwns(press('e', { target: inside('button') })), false);
   assert.equal(controlOwns(press('Enter', { target: inside('ul') })), false);
-});
-
-test('S opens the settings, but not while typing or with a modifier', async () => {
-  const { opensSettings } = await import('./keys.ts');
-  assert.equal(opensSettings(press('S')), true);
-  assert.equal(opensSettings(press('s')), false);
-  assert.equal(opensSettings(press('S', { ctrlKey: true })), false);
-  assert.equal(opensSettings(press('S', { defaultPrevented: true })), false);
-  for (const where of ['input', 'textarea', 'select', '[contenteditable]', 'dialog', '[role="dialog"]'])
-    assert.equal(opensSettings(press('S', { target: inside(where) })), false, where);
 });
