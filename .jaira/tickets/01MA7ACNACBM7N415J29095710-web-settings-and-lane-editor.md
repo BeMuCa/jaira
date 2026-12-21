@@ -1,7 +1,7 @@
 ---
 id: 01MA7ACNACBM7N415J29095710
 title: Web settings and lane editor
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -18,7 +18,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:15Z
-updated-at: 2026-12-21T20:12:55Z
+updated-at: 2026-12-21T20:16:08Z
 updated-by: Kinan
 claimed-by: DZQ75T-2864912
 claimed-at: 2026-12-21T19:46:46Z
@@ -26,13 +26,12 @@ question: ""
 outcome-what: "Web Settings page (sidebar or S) editing logbook days, agents per ticket, chat model, notes language, default board and theme, plus a lane editor on it: reorder, remove, add from catalogue, new lane, edit the lane file as text with parse errors under the textarea, publish, refresh drifted, adopt shared. New API GET/PATCH /settings and /lane-editor/* (core/web/config.go, internal/cli/web_config.go) calling core/settings and core/lane; the TUI's lane-edit helpers moved to core/lane/edit.go and shared."
 outcome-why: "The TUI settings screen and lane screen had no browser counterpart, so the web board could not change settings or lanes. One write path (core/settings, core/lane) keeps the page, the TUI and 'jaira lanes' in agreement."
 outcome-resolves: "DoD 1-7 met with tests (internal/cli/web_config_test.go); item 8 (seen by a person: Settings page and lane editor in a browser, light and dark) left open for a person; I looked at both themes in headless Chromium. Checked: concurrency (all writes under webSource.mu, stale lane save is 409 by sha256 version; a concurrent CLI writer is not locked out, same as the other web writes), error paths (all validation before any write, lane file via atomic write, new-lane O_EXCL and removal of a half-written file), unusual input (empty, broken YAML, >1 MiB, CRLF, placeholder id, path-like ids), permissions (client sends ids only, resolved against lane.Load/Installable/Shared; loopback and JSON-only guard unchanged)."
-review-summary: |-
-  internal/cli/web_config.go:31-33,95 adds its own chat-model regex (modelWord, 1-64 chars, no trim) beside core/settings/settings.go:254 modelName, the rule BoardChatModel reads the file back with; two rules for one value can drift (a 65-char id saves in the TUI file but is refused here) — export the core/settings check (e.g. settings.ValidModel(v) bool wrapping modelName) or make SetBoardChatModel refuse a non-model name, call it from PatchSettings, drop modelWord and the regexp import
-  core/web/ui/src/shared/lib/keys.ts:43-45 adds opensSettings as a second every-page key predicate beside globalKey (keys.ts:38, whose comment already says it is the keys that work on every page), and App.svelte:88 grows a nested ternary to call both — extend globalKey to return 'roadmap' | 'settings' | null (L and S), make App.svelte one call (const v = globalKey(e); if (v) { e.preventDefault(); pick(v); }), drop opensSettings and fold its test into the globalKey test; rebuild dist
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "replaced the local oneOf helper in internal/cli/web_config.go with slices.Contains (stdlib, used across core) and named the dispatch choices once (dispatchChoices) instead of three literals. Left: AddLane's installable() pre-check beside lane.Add's own loop (needed to answer 404 vs 409; lane.Add returns plain errors); error-string match to 409 in RemoveLane/PublishLane (same as internal/cli/lanes.go); the TUI helpers moved to core/lane/edit.go are a move, not a copy - tui callers use them; parseDays repeats its error text twice in settings.ts (cosmetic)."
 ---
 
 # Web settings and lane editor
@@ -96,3 +95,4 @@ Open design decisions: none — the ticket context lists every setting and lane-
 core/web/ui/src/shared/lib/keys.ts:43-45 adds opensSettings as a second every-page key predicate beside globalKey (keys.ts:38, whose comment already says it is the keys that work on every page), and App.svelte:88 grows a nested ternary to call both — extend globalKey to return 'roadmap' | 'settings' | null (L and S), make App.svelte one call (const v = globalKey(e); if (v) { e.preventDefault(); pick(v); }), drop opensSettings and fold its test into the globalKey test; rebuild dist
 Let stand: lane.Remove/Publish error-string match to 409 (same as internal/cli/lanes.go:177); config route helper mirrors roadmapRead in core/web/roadmap.go; web editTarget does not reuse lane.OverridePath on purpose (GET must not export); theme on both sidebar and Settings page per pre-process note (2); default board resolved against lane.Load("") per note 20:05; move-past-end 409 and id-change 409 per in-progress note 19:57.
 - **2026-12-21 20:12 · Kinan** — in-progress round 2: critique findings fixed. settings.ValidModel (core/settings, wraps modelName, refuses untrimmed) replaces modelWord regex in web_config.go; opensSettings folded into globalKey ('roadmap'|'settings'|null), App.svelte one call; dist rebuilt.
+- **2026-12-21 20:13 · Kinan** — critique round 2: round-1 finding (web_config.go modelWord regex beside core/settings modelName) fixed in eec61227 — PatchSettings now calls settings.ValidModel, regexp import gone, TestValidModel covers 65 chars/untrimmed/shell chars. opensSettings folded into globalKey('roadmap'|'settings'), tests moved with it. Read only the round-1 finding and eec61227 per the later-pass rule; nothing new. review-summary=none, on to optimize (diff far above 50 lines, lanes stay two).

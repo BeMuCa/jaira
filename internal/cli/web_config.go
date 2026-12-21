@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/board"
@@ -27,14 +28,8 @@ import (
 // maxLaneFile bounds a lane file: a prompt is prose, and a megabyte is far more.
 const maxLaneFile = 1 << 20
 
-func oneOf(v string, choices ...string) bool {
-	for _, c := range choices {
-		if v == c {
-			return true
-		}
-	}
-	return false
-}
+// dispatchChoices are the values settings.Dispatch takes.
+var dispatchChoices = []string{settings.DispatchLanes, settings.DispatchWorker}
 
 func (w *webSource) Settings() (*web.SettingsData, error) {
 	defer w.begin()()
@@ -47,7 +42,7 @@ func (w *webSource) settingsNow() (*web.SettingsData, error) {
 	model, src := cur.ChatModelFor(w.root)
 	d := &web.SettingsData{
 		LogbookDays: cur.LogbookWindow(), Dispatch: cur.DispatchMode(),
-		DispatchChoices:  []string{settings.DispatchLanes, settings.DispatchWorker},
+		DispatchChoices:  dispatchChoices,
 		ChatModel:        settings.BoardChatModel(w.root),
 		ChatModelChoices: settings.ChatModelChoices, ChatModelEffective: model, ChatModelSource: src,
 		Language: string(cur.Language), LanguageChoices: settings.LanguageChoices,
@@ -84,13 +79,13 @@ func (w *webSource) PatchSettings(p web.SettingsPatch) (*web.SettingsData, error
 	if d := p.LogbookDays; d != nil && (*d < 0 || *d > 9999) {
 		return nil, invalid("logbook_days is a number of days from 0 to 9999, not %d", *d)
 	}
-	if d := p.Dispatch; d != nil && !oneOf(*d, settings.DispatchLanes, settings.DispatchWorker) {
+	if d := p.Dispatch; d != nil && !slices.Contains(dispatchChoices, *d) {
 		return nil, invalid("dispatch is %s or %s, not %q", settings.DispatchLanes, settings.DispatchWorker, *d)
 	}
 	if m := p.ChatModel; m != nil && *m != "" && !settings.ValidModel(*m) {
 		return nil, invalid("chat_model is a model name (sonnet, haiku, opus, a model id) or empty, not %q", *m)
 	}
-	if l := p.Language; l != nil && !oneOf(*l, settings.LanguageChoices...) {
+	if l := p.Language; l != nil && !slices.Contains(settings.LanguageChoices, *l) {
 		return nil, invalid("language is one of %q, not %q", settings.LanguageChoices, *l)
 	}
 	var board *lane.DefaultBoard
@@ -154,7 +149,7 @@ func defaultBoardFrom(set *lane.Set, p web.DefaultBoardPatch) (*lane.DefaultBoar
 	if err != nil {
 		return nil, err
 	}
-	opts, err := want(p.Options, func(o string) bool { return oneOf(o, set.Options()...) }, "option")
+	opts, err := want(p.Options, func(o string) bool { return slices.Contains(set.Options(), o) }, "option")
 	if err != nil {
 		return nil, err
 	}
