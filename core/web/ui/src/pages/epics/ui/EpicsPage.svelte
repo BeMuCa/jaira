@@ -152,7 +152,9 @@
           lostSince = null;
           await load();
         }
-        beatError = error = `jaira web answered ${e.status}: ${e.message}`;
+        // The slot is shared with a failed write: the beat takes it only when
+        // it is free or already the beat's own, never over a write's message.
+        if (!error || error === beatError) beatError = error = `jaira web answered ${e.status}: ${e.message}`;
       } else {
         lostSince ??= new Date().toISOString();
       }
