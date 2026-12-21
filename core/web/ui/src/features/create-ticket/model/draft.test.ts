@@ -5,13 +5,13 @@ import { dirty, drafts, leave, noState, noValues, oneLine, PLACEHOLDER, save, un
 
 const draft = (typed: Partial<Values> = {}): Draft => ({
   repo: 'r', board: '', lane: 'todo', id: 'ID', handle: 'H', title: 't', version: 'v1',
-  typed: { ...noValues(), ...typed }, saved: noValues(), sent: [], sentTags: [], sentFields: {},
+  typed: { ...noValues(), ...typed }, saved: noValues(), sent: [], sentTags: [], known: noValues(), unsure: {}, shown: {},
 });
 
 // A ticket in memory; `broken` names the call that fails, after it landed when
 // `lost` says the answer alone went missing.
 function rig() {
-  const r = { dod: [] as string[], state: [] as string[], tags: [] as string[], fields: {} as object, calls: [] as string[], removed: false, broken: '', lost: false };
+  const r = { dod: [] as string[], state: [] as string[], version: 1, tags: [] as string[], fields: {} as object, calls: [] as string[], removed: false, broken: '', lost: false };
   const run = async (name: string, write: () => void) => {
     r.calls.push(name);
     if (r.broken === name && !r.lost) throw new Error('boom');
@@ -19,9 +19,13 @@ function rig() {
     if (r.broken === name) throw new Error('boom');
   };
   const api: Api = {
-    fields: async () => ({ ...r.fields }),
+    fields: async () => ({ ...r.fields, version: String(r.version) }),
     dod: async () => r.dod.map((text, i) => ({ text, state: r.state[i] ?? 'todo' })),
-    patch: (_, f) => run('patch', () => Object.assign(r.fields, f)),
+    patch: async (_, f, version) => {
+      if (version !== String(r.version)) throw Object.assign(new Error('stale'), { status: 409 });
+      await run('patch', () => (Object.assign(r.fields, f), r.version++));
+      return { ...r.fields };
+    },
     // As the server has it: a rewrite collapses runs of blanks, an add does not.
     setDod: (_, n, e) => run('dod', () => {
       if (e.text !== undefined) r.dod[n - 1] = e.text.trim().split(/\s+/).join(' ');
@@ -307,53 +311,133 @@ test('a box whose create is out is left alone', async () => {
   assert.equal(s.box, null);
 });
 
-// A patch that fails, then somebody writes the field from the CLI, then the
-// person empties it.
+// Somebody else's write, as the CLI makes it.
+const cli = (r: ReturnType<typeof rig>, fields: Partial<Values>) => {
+  Object.assign(r.fields, fields);
+  r.version++;
+};
+const on = (r: ReturnType<typeof rig>, k: keyof Values) => (r.fields as Values)[k] ?? '';
+
+// Every way the form can have got to a field it has something new for.
+const histories: [string, (r: ReturnType<typeof rig>, d: Draft, k: 'goal' | 'context' | 'assignee') => Promise<void>][] = [
+  ['never saved', async () => {}],
+  ['saved, then the tags refused', async (r, d, k) => {
+    Object.assign(d.typed, { [k]: 'mine', tags: 'ui' });
+    r.broken = 'tags';
+    await assert.rejects(save(d, r.api));
+  }],
+  ['refused', async (r, d, k) => {
+    d.typed[k] = 'mine';
+    r.broken = 'patch';
+    await assert.rejects(save(d, r.api));
+  }],
+  ['answer lost', async (r, d, k) => {
+    d.typed[k] = 'mine';
+    Object.assign(r, { broken: 'patch', lost: true });
+    await assert.rejects(save(d, r.api));
+  }],
+];
+
 for (const k of ['goal', 'context', 'assignee'] as const)
-  for (const lost of [false, true]) {
-    const how = `${k} after ${lost ? 'a lost answer' : 'a refused patch'}`;
-    test(`emptied ${how}: somebody else's text stays, is shown, and is not reported saved`, async () => {
-      const r = rig();
-      Object.assign(r, { broken: 'patch', lost });
-      const d = draft({ [k]: 'mine' });
-      await assert.rejects(save(d, r.api));
-      Object.assign(r, { broken: '', fields: { [k]: 'theirs' }, calls: [] });
-      d.typed[k] = '';
-      await assert.rejects(save(d, r.api), new RegExp(`Not saved: .*${k}`));
-      assert.deepEqual(r.fields, { [k]: 'theirs' });
-      assert.equal(d.typed[k], 'theirs');
-      assert.deepEqual(r.calls, []);
-      await save(d, r.api);
-      assert.equal(dirty(d), false);
-      // Seen now, so emptying it is meant.
-      d.typed[k] = '';
-      await save(d, r.api);
-      assert.deepEqual(r.fields, { [k]: '' });
-    });
+  for (const [history, first] of histories)
+    for (const [what, next] of [['emptied', ''], ['reworded', 'other'], ['kept', 'mine']]) {
+      const name = `${k} ${history}, then ${what}`;
+      const start = async () => {
+        const r = rig();
+        const d = draft();
+        await first(r, d, k);
+        Object.assign(r, { broken: '', lost: false });
+        d.typed[k] = next;
+        return { r, d };
+      };
 
-    test(`emptied ${how}: the form's own text goes, also when the CLI wrote the same`, async () => {
-      const r = rig();
-      Object.assign(r, { broken: 'patch', lost });
-      const d = draft({ [k]: 'mine' });
-      await assert.rejects(save(d, r.api));
-      Object.assign(r, { broken: '', fields: { [k]: 'mine' } });
-      d.typed[k] = '';
-      await save(d, r.api);
-      assert.deepEqual(r.fields, { [k]: '' });
-      assert.equal(dirty(d), false);
-    });
-  }
+      test(`${name}: nobody else wrote, so it is written`, async () => {
+        const { r, d } = await start();
+        await save(d, r.api);
+        assert.equal(on(r, k), next);
+        assert.equal(dirty(d), false);
+      });
 
-test('emptied after a patch that never landed: nothing to clear, nothing sent, and the rest still goes', async () => {
+      // No change in the form, so it writes nothing over theirs.
+      const written = history.startsWith('saved') ? what === 'kept' : history === 'never saved' && what === 'emptied';
+      test(`${name}: a CLI write is never replaced unseen`, async () => {
+        const { r, d } = await start();
+        cli(r, { [k]: 'theirs' });
+        if (written) {
+          await save(d, r.api);
+          assert.equal(on(r, k), 'theirs');
+          return;
+        }
+        const shown = new RegExp(`Not saved: ${k} \\(changed elsewhere, now "theirs"`);
+        await assert.rejects(save(d, r.api, true), shown);
+        assert.deepEqual([on(r, k), d.typed[k], dirty(d)], ['theirs', next, true]);
+        // Leaving is not the second save.
+        await assert.rejects(leave(d, r.api), shown);
+        assert.equal(on(r, k), 'theirs');
+        await save(d, r.api, true);
+        assert.deepEqual([on(r, k), dirty(d)], [next, false]);
+      });
+
+      if (!written)
+        test(`${name}: a second CLI write is asked about again`, async () => {
+          const { r, d } = await start();
+          cli(r, { [k]: 'theirs' });
+          await assert.rejects(save(d, r.api, true));
+          cli(r, { [k]: 'newer' });
+          await assert.rejects(save(d, r.api, true), /now "newer"/);
+          assert.equal(on(r, k), 'newer');
+          await save(d, r.api, true);
+          assert.equal(on(r, k), next);
+        });
+    }
+
+test('the CLI writing what was typed is no conflict', async () => {
   const r = rig();
-  r.broken = 'patch';
-  const d = draft({ goal: 'g', tags: 'ui' });
-  await assert.rejects(save(d, r.api));
-  Object.assign(r, { broken: '', calls: [] });
-  d.typed.goal = '';
+  cli(r, { goal: 'same' });
+  const d = draft({ goal: 'same' });
   await save(d, r.api);
-  assert.deepEqual(r.calls, ['tags']);
-  assert.equal(dirty(d), false);
+  assert.deepEqual([r.calls, dirty(d)], [[], false]);
+});
+
+test('a 409 for a change to something else is read again and written', async () => {
+  const r = rig();
+  const read = r.api.fields;
+  let once = true;
+  r.api.fields = async (d) => {
+    const t = await read(d);
+    if (once) r.version++; // a note lands between the read and the write
+    once = false;
+    return t;
+  };
+  const d = draft({ goal: 'g' });
+  await save(d, r.api);
+  assert.deepEqual([on(r, 'goal'), dirty(d)], ['g', false]);
+});
+
+test('a conflict shown beside a part that failed is asked about again', async () => {
+  const r = rig();
+  cli(r, { goal: 'theirs' });
+  r.broken = 'tags';
+  const d = draft({ goal: 'mine', tags: 'ui' });
+  await assert.rejects(save(d, r.api, true), /the tags/);
+  r.broken = '';
+  await assert.rejects(save(d, r.api, true), /now "theirs"/);
+  assert.equal(on(r, 'goal'), 'theirs');
+});
+
+test('the Save button is the second save', async () => {
+  const r = rig();
+  const s = noState();
+  const d = drafts(s, r.api, async () => ({ id: 'ID', handle: 'H', title: 't', version: '1' }));
+  d.openBox('r', '', 'todo');
+  s.box!.title = 't';
+  await d.submit();
+  cli(r, { goal: 'theirs' });
+  s.draft!.typed.goal = 'mine';
+  await d.saveDraft();
+  assert.match(s.error, /now "theirs"/);
+  await d.saveDraft();
+  assert.deepEqual([on(r, 'goal'), s.draft], ['mine', null]);
 });
 
 for (const state of ['doing', 'done', 'superseded'])

@@ -39,7 +39,7 @@
     width: 100%; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
     background: var(--bg); color: var(--text); font: inherit; font-size: 0.9rem; resize: vertical;
   }
-  .err { margin: 0; color: var(--error); font-size: 0.85rem; overflow-wrap: anywhere; }
+  .err { white-space: pre-wrap; margin: 0; color: var(--error); font-size: 0.85rem; overflow-wrap: anywhere; }
   button { align-self: flex-start; padding: 0.4rem 1rem; border: 1px solid var(--text); border-radius: var(--radius-sm); background: var(--text); color: var(--bg); }
   button:disabled { opacity: 0.5; }
 </style>

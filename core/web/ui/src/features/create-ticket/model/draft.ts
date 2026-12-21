@@ -26,9 +26,16 @@ export interface Draft {
   saved: Values;
   sent: string[]; // the DoD lines this form put on the ticket
   sentTags: string[]; // and the tags
-  sentFields: Partial<Values>; // the text last sent for a field
+  known: Partial<Values>; // what the ticket held for a field when the form last knew
+  unsure: Partial<Record<Field, string[]>>; // text sent with no answer yet
+  shown: Partial<Values>; // other text the person was told of: Save replaces it
   removing?: boolean; // its delete is out: the form takes no text
 }
+
+type Field = 'goal' | 'context' | 'assignee';
+
+// The ticket as a read or a field write answers it.
+export type Held = Partial<Values> & { version?: string };
 
 export interface Item {
   text: string;
@@ -38,8 +45,9 @@ export interface Item {
 export interface Api {
   // The DoD items the ticket holds now, dropped ones too.
   dod(d: Draft): Promise<Item[]>;
-  fields(d: Draft): Promise<Partial<Values>>; // what the ticket holds
-  patch(d: Draft, fields: Partial<Values>): Promise<unknown>;
+  fields(d: Draft): Promise<Held>;
+  // Refused with status 409 when the ticket was written since `version`.
+  patch(d: Draft, fields: Partial<Values>, version: string): Promise<Held>;
   setDod(d: Draft, n: number, edit: { text?: string; state?: 'todo' | 'superseded' }): Promise<unknown>;
   addDod(d: Draft, items: string[]): Promise<unknown>;
   tags(d: Draft, add: string[], remove: string[]): Promise<unknown>;
@@ -56,7 +64,7 @@ const names = (s: string) => s.split(/[\s,]+/).filter(Boolean);
 // The line a ticket created without a DoD holds (core/ticket/body.go).
 export const PLACEHOLDER = /^<A checkable statement.*>$/;
 
-const FIELDS = ['goal', 'context', 'assignee'] as const;
+const FIELDS: readonly Field[] = ['goal', 'context', 'assignee'];
 
 export const dirty = (d: Draft) =>
   (Object.keys(d.typed) as (keyof Values)[]).some((k) => d.typed[k].trim() !== d.saved[k].trim());
@@ -109,37 +117,62 @@ async function saveDod(d: Draft, api: Api, text: string): Promise<string[]> {
   return stays;
 }
 
+// Write the changed fields over what the form knows the ticket to hold, and
+// nothing else: a field somebody changed since is left alone and answered with
+// its text, which only the Save button (`press`) may then replace.
+async function saveFields(d: Draft, api: Api, typed: Values, changed: Field[], press: boolean): Promise<Partial<Values>> {
+  for (let tries = 1; ; tries++) {
+    const now = await api.fields(d);
+    const other: Partial<Values> = {};
+    const write: Partial<Values> = {};
+    for (const k of changed) {
+      const held = (now[k] ?? '').trim();
+      const want = typed[k].trim();
+      if (held === want) {
+        d.known[k] = held;
+        d.saved[k] = typed[k];
+      } else if (held === (d.known[k] ?? '') || d.unsure[k]?.includes(held) || (press && held === d.shown[k])) {
+        write[k] = want;
+      } else {
+        other[k] = held;
+        d.saved[k] = UNKNOWN; // unsaved, whatever is typed from here on
+      }
+    }
+    const fields = Object.keys(write) as Field[];
+    if (!fields.length) return other;
+    for (const k of fields) {
+      d.saved[k] = UNKNOWN;
+      (d.unsure[k] ??= []).push(write[k]!); // before the call: an answer may get lost
+    }
+    try {
+      const after = await api.patch(d, write, now.version ?? '');
+      for (const k of fields) {
+        // The server answers an assignee by the person's name, not as sent.
+        d.known[k] = k === 'assignee' ? (after[k] ?? write[k]) : write[k];
+        d.saved[k] = typed[k];
+        delete d.unsure[k];
+        delete d.shown[k];
+      }
+      return other;
+    } catch (e) {
+      // 409: written since the read, by anybody and anything. Look again.
+      if ((e as { status?: number }).status !== 409 || tries === 3) throw e;
+      for (const k of fields) d.unsure[k]!.pop();
+    }
+  }
+}
+
 // Send what is not saved yet, in three requests. What went through is marked on
 // the draft, so a retry sends the rest; the DoD items are compared with what
 // the ticket holds, so none lands twice even when an answer was lost.
-export async function save(d: Draft, api: Api): Promise<void> {
+export async function save(d: Draft, api: Api, press = false): Promise<void> {
   const typed = { ...d.typed }; // typing goes on while this runs
-  let changed = FIELDS.filter((k) => typed[k].trim() !== d.saved[k].trim());
+  const changed = FIELDS.filter((k) => typed[k].trim() !== d.saved[k].trim());
   const kept: string[] = []; // what stays on the ticket against what was typed
-  // A field emptied after its save failed is cleared only while the ticket
-  // holds what this form sent; anything else there is shown instead.
-  const doubt = changed.filter((k) => d.saved[k] === UNKNOWN && !typed[k].trim());
-  if (doubt.length) {
-    let held: Partial<Values> = {};
-    await part(doubt.join(', '), async () => (held = await api.fields(d)));
-    for (const k of doubt) {
-      const now = (held[k] ?? '').trim();
-      if (now && now === d.sentFields[k]) continue;
-      changed = changed.filter((x) => x !== k);
-      d.saved[k] = now;
-      if (!now) continue;
-      kept.push(`${k} (written elsewhere)`);
-      if (!d.typed[k].trim()) d.typed[k] = now;
-    }
-  }
+  let other: Partial<Values> = {};
   if (changed.length) {
-    const fields = Object.fromEntries(changed.map((k) => [k, typed[k].trim()]));
-    for (const k of changed) {
-      d.saved[k] = UNKNOWN;
-      if (fields[k]) d.sentFields[k] = fields[k]; // a failed clear leaves the text before
-    }
-    await part(changed.join(', '), () => api.patch(d, fields));
-    for (const k of changed) d.saved[k] = typed[k];
+    await part(changed.join(', '), async () => (other = await saveFields(d, api, typed, changed, press)));
+    for (const [k, text] of Object.entries(other)) kept.push(`${k} (changed elsewhere, now "${text}"; Save again replaces it)`);
   }
   if (typed.dod.trim() !== d.saved.dod.trim()) {
     d.saved.dod = UNKNOWN;
@@ -148,7 +181,7 @@ export async function save(d: Draft, api: Api): Promise<void> {
     if (stays.length) {
       // Shown again, and unsaved until the next save has seen it.
       d.typed.dod = [d.typed.dod, ...stays].filter((l) => l.trim()).join('\n');
-      kept.push(`the definition of done (${stays.map((l) => `"${l}"`).join(', ')} ticked or started since)`);
+      kept.push(`the definition of done (${stays.map((l) => `"${l}"`).join(', ')} ticked or started since; it stays on the ticket and is shown again)`);
     } else d.saved.dod = typed.dod;
   }
   if (typed.tags.trim() !== d.saved.tags.trim()) {
@@ -161,7 +194,11 @@ export async function save(d: Draft, api: Api): Promise<void> {
     d.sentTags = tags;
     d.saved.tags = typed.tags;
   }
-  if (kept.length) throw new Error(`Not saved: ${kept.join('; ')}. It stays on the ticket and is shown again.`);
+  if (kept.length) {
+    // Only now is the person told, so only now may a Save replace it.
+    Object.assign(d.shown, other);
+    throw new Error(`Not saved: ${kept.join('; ')}.`);
+  }
 }
 
 // The form is left, by whatever way. Unsaved text is saved; a ticket that never
@@ -249,7 +286,7 @@ export function drafts(s: State, api: Api, post: Post) {
     const t = await post(repo, board, lane, title);
     s.draft = {
       repo, board, lane, id: t.id, handle: t.handle, title: t.title, version: t.version,
-      typed: noValues(), saved: noValues(), sent: [], sentTags: [], sentFields: {},
+      typed: noValues(), saved: noValues(), sent: [], sentTags: [], known: {}, unsure: {}, shown: {},
     };
     s.made = t.id;
     s.error = '';
@@ -308,7 +345,7 @@ export function drafts(s: State, api: Api, post: Post) {
         if (!d || s.draft !== d) return;
         s.busy = true;
         try {
-          await save(d, api);
+          await save(d, api, true);
           s.error = '';
           if (!dirty(d)) s.draft = null;
         } catch (e) {

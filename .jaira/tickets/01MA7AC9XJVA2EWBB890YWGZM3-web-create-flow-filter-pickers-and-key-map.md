@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:03Z
-updated-at: 2026-12-21T22:26:37Z
+updated-at: 2026-12-21T22:34:13Z
 updated-by: Kinan
 question: ""
 claimed-by: DZQ75T-3672597
@@ -29,13 +29,14 @@ outcome-what: "core/filter now holds the TUI filter; the web board gained filter
 outcome-why: "The web board could not create, filter, search or be driven from the keyboard like the TUI."
 outcome-resolves: "DoD 1-5 and 7-14 ticked with proofs. DoD 6 open: F1KZNF is not in origin/feat/web-board. DoD 15 and 16 are seen-by-a-person. Checked: concurrency (versioned delete under the ticket lock, queued saves, stale answers dropped; one delete race with milestone/epic/link writers is left, see the note), error paths (partial save, removals and lost answers included, broken or slow repo), unusual input (empty, emoji, markup, regex, Turkish I, 450 cards, very long queries), permissions (writes stay behind the existing guard; search is a read)."
 review-summary: |-
-  Round 5: send back. One must-fix finding, new in 7142b76a, small. The rest of the commit holds.
-  MUST 1. core/web/ui/src/features/create-ticket/model/draft.ts, save(), the goal, context and assignee part: a text the form did not write is erased. Sequence: the person types a goal, the PATCH fails and never lands, somebody sets the goal from the CLI, the person empties the field and saves or leaves. saved.goal is UNKNOWN, so the empty text counts as a change and PATCH {goal: ""} goes out: the CLI's goal is gone and the form reports saved. Reproduced with a fake request. Before this commit saved.goal stayed "" and nothing was sent. DoD lines and tags are guarded by sent and sentTags; these three fields have no such guard. Fix: remember per field the text last sent; when saved is UNKNOWN and the field is now empty, read the ticket first (api.dod already fetches all of it) and send the empty value only when the ticket holds exactly that sent text. Test: failed PATCH, CLI goal, field emptied, saved - the CLI goal stays; and the lost-answer case still clears the form's own text.
-  OPTIONAL 2. draft.ts, saveDod(): a new line is written over a free line whatever that line's state is. When the CLI has ticked the old line in between, the new text shows as done, with the old proof. Fix: reuse only a free line in state todo; set any other to superseded and add the new one. Only after a partly failed save, and older than this commit.
-  Checked: 40000 random runs of save() with failed requests, lost answers, reworded, repeated and removed lines and tags, and lines added from the CLI: no foreign line touched, nothing reported as saved that the ticket did not hold, no save stuck. 200000 random queries: Match and Split answer as before the split, on three tickets, so the terminal board matches as before. 30000 of them through filterterm.ts: no difference to Go. Set differs from before on purpose, for a filter whose last condition is unfinished. Search: a changed text voids the answer that is out, a focused hit opens itself, keys of an input method are left alone.
-  Size: right for the findings. The delete race with milestone, epic and follows writers can stay open for the reason in the note: only an untouched ticket goes, and closing it means locking in other commands.
+  Round 6: send back. The commit brought in no new defect and fixes the round 5 sequence, but not its class: one older neighbour still erases somebody's text.
+  MUST 1. core/web/ui/src/features/create-ticket/model/draft.ts, save(), the doubt filter: the check "does the ticket still hold the text this form sent" runs only when the field's own save failed (saved is UNKNOWN). When the goal went through and a later part failed, it is skipped. Sequence: goal "mine" and tag "a/b" are typed, the goal is saved, the tag is refused, the form stays open; the CLI sets the goal; the person corrects the tag and empties the goal: PATCH {goal: ""} erases the CLI's goal. Reproduced with a fake request; 53381f87 and 7142b76a do the same, so it is older than this commit.
+  Severity: unlikely - it needs a form still open after a partly failed save, a CLI edit of the same field in that time, and the person emptying that field instead of rewording it. Lost: the whole text of that one field. Seen: no, the form reports saved.
+  Fix, one line or two: put every changed field that is now empty through the check, and compare the ticket with saved[k], or with sentFields[k] when saved[k] is UNKNOWN. Test: goal saved, tags refused, CLI goal, goal emptied - the CLI goal stays and is shown.
+  NOTE, for the teamlead, not a reason of this send-back: a text typed over a CLI edit the form has not seen still replaces it without a word, whether the save before failed or not. That is last write wins, as with two CLI writes, and older than this commit.
+  Checked: the round 5 must-fix and the optional DoD finding work as described. 40000 random runs of save() with failed requests, lost answers, CLI edits of goal, context and assignee, CLI lines and CLI ticks: no ticked or started line changed its text or state, no foreign line touched, DoD and tags always as reported, no save stuck, and no CLI text erased after the field's own failed save.
   Not findings: DoD 6, 15, 16.
-round: 6
+round: 7
 back-from: critique
 back-by: lane
 back-count: 1
@@ -83,6 +84,8 @@ hunt-verdict: "fail: bughunt done at 53381f87, 11 change (3 blockers confirmed i
   proof: keys.test.ts 'z, c and b are the board keys', 'L and S...'; BoardPage.svelte key(); browser run: Esc closed panel first, then filter
 - [ ] seen by a person: in your browser, light and dark: type a filter and see the matching words marked and the other cards gone; open u, M and t, tick two, apply
 - [ ] seen by a person: press n, type a title, Enter, then Esc: the notice appears and Undo brings the ticket back; Ctrl-K (Cmd-K on a Mac) opens the search and not the browser's own
+- [x] the new-ticket form never overwrites a field changed elsewhere since its last read without showing it first: it saves with the ticket version and on 409 keeps the typed text beside the other text (decision teamlead 2026-12-21)
+  proof: draft.test.ts '<field> <history>, then <what>: a CLI write is never replaced unseen' and 'a second CLI write is asked about again' (3 fields, never saved/saved then tags refused/refused/lost answer, emptied/reworded/same), 'a 409 for a change to something else is read again and written', 'the Save button is the second save'; browser: real 'jaira set goal=' between typing and Save kept the CLI goal and the typed text, second Save replaced it
 
 ## Options
 
@@ -200,3 +203,20 @@ Cause, as I see it: not a wrong definition of done. All three rounds hit the sam
 3. No: accept the case as a known limit and go on to optimize. It needs a failed save and a CLI edit of the same field on a new ticket, but it loses somebody's text without a word.
 - **2026-12-21 22:24 · Kinan** — decision (teamlead 2026-12-21): one more critique round for the draft.ts save() fix only (remember text last sent per field; send empty only if the ticket still holds exactly that text) plus the optional DoD-line reuse limited to state todo. Losing someone's text silently is not an acceptable limit. Critique reads only that commit; a further send-back comes to the teamlead instead of looping.
 - **2026-12-21 22:26 · Kinan** — critique round 5 fixed: an emptied field whose save failed is cleared only while the ticket holds the text last sent; a DoD line is rewritten or retired only while todo. Where the ticket keeps something else the form puts it back and says 'Not saved: ... stays on the ticket'. Following the brief (keeps state), a ticked line is not set to [-], unlike the critic's suggestion. Known and accepted: save 'g', then 'h' refused, then empty: 'g' is shown back, since only the last sent text counts as the form's.
+- **2026-12-21 22:30 · Kinan** — critique: round 6, send back. MUST 1. core/web/ui/src/features/create-ticket/model/draft.ts, save(), the doubt filter: the check "does the ticket still hold the text this form sent" runs only when the field's own save failed (saved is UNKNOWN). When the goal went through and a later part failed, it is skipped. Sequence: goal "mine" and tag "a/b" are typed, the goal is saved, the tag is refused, the form stays open; the CLI sets the goal; the person corrects the tag and empties the goal: PATCH {goal: ""} erases the CLI's goal. Reproduced with a fake request; 53381f87 and 7142b76a do the same, so it is older than this commit.
+Severity: unlikely - it needs a form still open after a partly failed save, a CLI edit of the same field in that time, and the person emptying that field instead of rewording it. Lost: the whole text of that one field. Seen: no, the form reports saved.
+Fix, one line or two: put every changed field that is now empty through the check, and compare the ticket with saved[k], or with sentFields[k] when saved[k] is UNKNOWN. Test: goal saved, tags refused, CLI goal, goal emptied - the CLI goal stays and is shown.
+- **2026-12-21 22:31 · Kinan** — YWGZM3: critique round 6 sent the work back again, so this comes to you. The approved fix 61f34d1f is sound; the critic found an older case of the same class.
+
+Finding (must): save a goal in the new-ticket form while the tags are refused, so the form stays open. The CLI then sets the goal, you empty the field and save: the CLI's goal is erased and the form reports saved. Reproduced with a fake API. Unlikely, but silent.
+Also seen, noted by the critic as not a reason to send back: typing new text over a CLI edit you have not seen replaces it silently too (last write wins).
+
+Cause, as I see it: we have been closing this case by case. The form never checks whether the ticket changed since it last read it, although PATCH tickets/{id} already takes a version and answers 409 when it is stale (V5CF3Y). The form does not send one.
+
+1. Yes: one round that fixes the class (Recommended). Before writing goal, context or assignee, the form reads the ticket, compares every changed field with what it last knew, and sends the PATCH with the version from that read. A field changed elsewhere is not overwritten: the form keeps the typed text, shows the other text and says a second save replaces it. This covers both cases above and drops the special case for failed saves. Somewhat larger than the critic's fix, all in features/create-ticket.
+2. Yes, but only the critic's one or two lines: check every emptied field, not only one whose save failed. Smallest change; typing over an unseen CLI edit still wins silently.
+3. No: accept both cases as known limits and go on. This goes against your decision that losing somebody's text silently is not acceptable.
+
+With 1 or 2, critique reads only that commit, and you hear from me if it sends it back again.
+- **2026-12-21 22:31 · Kinan** — decision (teamlead 2026-12-21): fix the class, not the case. The new-ticket form sends PATCH tickets/{id} with the version from its last read (V5CF3Y already answers 409 when stale); a field changed elsewhere is never overwritten silently - keep the typed text, show the other text, a second save replaces it. Drops the failed-save special case. Critique reads only that commit; a further send-back comes to the teamlead.
+- **2026-12-21 22:34 · Kinan** — conflict round (teamlead decision): every field write reads the ticket, compares each changed field with what the form last knew, and PATCHes with that read's version; the failed-save special case is gone. Only the Save button confirms a shown conflict, never leaving the form. A 409 is retried up to 3 times, then reported as a failed save. One known false alarm: an assignee alias whose answer was lost reads back as the person's name and is asked about once.
