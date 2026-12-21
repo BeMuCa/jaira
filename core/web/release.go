@@ -72,7 +72,7 @@ func (h *Hub) handleReleaseSeen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if hd.StateDir != "" {
-		release.MarkSeen(hd.StateDir)
+		_ = release.MarkNotesSeen(hd.StateDir)
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

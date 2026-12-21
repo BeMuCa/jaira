@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { markSeen, release } from '../model/release.svelte';
 
   let { repo }: { repo: string } = $props();
@@ -9,8 +8,13 @@
   const entry = $derived(info?.notes[at]);
 
   // Opening the view is reading it: the same record the terminal board writes.
-  onMount(() => {
-    if (repo && (release.info?.unread ?? 0) > 0) void markSeen(repo);
+  // An effect, not onMount: on a reload the page mounts before the fetch answers.
+  let marked = '';
+  $effect(() => {
+    if (repo && marked !== repo && (release.info?.unread ?? 0) > 0) {
+      marked = repo;
+      void markSeen(repo);
+    }
   });
 
   const older = () => {

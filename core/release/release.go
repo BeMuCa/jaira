@@ -196,25 +196,22 @@ func MarkLanesRefreshed(dir string) error { return writeCurrent(dir, "lanes-refr
 // tree and never in git: "I read them" is one person's fact, not the team's.
 func NotesSeen(dir string) string { return readVersion(dir, "notes-seen") }
 
-// MarkNotesSeen records Current as the version whose release notes were read.
-func MarkNotesSeen(dir string) error { return writeCurrent(dir, "notes-seen") }
-
-// MarkSeen records Current as read, unless this is a dev build: it has no
-// version to record. Best effort: failing to remember means the notes show once
-// more, which is not worth an error.
-func MarkSeen(dir string) {
+// MarkNotesSeen records Current as the version whose release notes were read,
+// unless this is a dev build: it has no version to record. Callers treat it as
+// best effort: failing to remember means the notes show once more.
+func MarkNotesSeen(dir string) error {
 	if Current == "dev" || Current == "" {
-		return
+		return nil
 	}
-	_ = MarkNotesSeen(dir)
+	return writeCurrent(dir, "notes-seen")
 }
 
-// NotesBase is the version whose notes should be shown everything after, or ""
+// notesBase is the version whose notes should be shown everything after, or ""
 // for none. The seen record wins; without one the board's stamp stands in. A
 // stamp of "" (a board never prepared) or "dev" says nothing about what the
 // user last saw, and a base that is not older than current is a downgrade or
 // no change.
-func NotesBase(current, seen, stamped string) string {
+func notesBase(current, seen, stamped string) string {
 	if current == "dev" || seen == current {
 		return ""
 	}
@@ -232,15 +229,15 @@ func NotesBase(current, seen, stamped string) string {
 // upgrade: the notes since the last version read in either, and that base. It
 // records the running version as read when there is nothing to show, so the
 // next upgrade starts from here. It never records a version it did show: that
-// is the reader's close, via MarkSeen.
+// is the reader's close, via MarkNotesSeen.
 func Pending(dir string) (base string, entries []Entry) {
 	seen := NotesSeen(dir)
-	base = NotesBase(Current, seen, Stamped(dir))
+	base = notesBase(Current, seen, Stamped(dir))
 	if base != "" {
 		entries = Since(base)
 	}
 	if len(entries) == 0 && seen != Current {
-		MarkSeen(dir)
+		_ = MarkNotesSeen(dir)
 	}
 	return base, entries
 }

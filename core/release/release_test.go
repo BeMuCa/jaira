@@ -207,3 +207,25 @@ func TestImportantLineStaysAPlainChange(t *testing.T) {
 		t.Fatalf("composeNotes = %#v, want %#v", got, want)
 	}
 }
+
+func TestNotesBase(t *testing.T) {
+	for _, c := range []struct {
+		name, current, seen, stamped, want string
+	}{
+		{"dev build", "dev", "0.5.0", "0.5.0", ""},
+		{"seen equals current", "0.5.1", "0.5.1", "0.4.0", ""},
+		{"seen is older", "0.5.1", "0.5.0", "0.5.1", "0.5.0"},
+		{"seen wins over an older stamp", "0.5.1", "0.5.0", "0.3.0", "0.5.0"},
+		{"no seen, old stamp", "0.5.1", "", "0.5.0", "0.5.0"},
+		{"no seen, stamp equals current", "0.5.1", "", "0.5.1", ""},
+		{"neither", "0.5.1", "", "", ""},
+		{"stamp is dev", "0.5.1", "", "dev", ""},
+		{"seen is dev", "0.5.1", "dev", "0.5.0", ""},
+		{"downgrade", "0.5.0", "0.5.1", "0.5.1", ""},
+		{"numbers, not text", "0.10.0", "0.9.0", "", "0.9.0"},
+	} {
+		if got := notesBase(c.current, c.seen, c.stamped); got != c.want {
+			t.Errorf("%s: notesBase(%q, %q, %q) = %q, want %q", c.name, c.current, c.seen, c.stamped, got, c.want)
+		}
+	}
+}

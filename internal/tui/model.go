@@ -1473,7 +1473,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	case modeReleaseNotes:
 		if m.notes.key(s) {
-			release.MarkSeen(m.store.StateDir())
+			_ = release.MarkNotesSeen(m.store.StateDir())
 			m.notes = nil
 			m.mode = modeBoard
 		}
