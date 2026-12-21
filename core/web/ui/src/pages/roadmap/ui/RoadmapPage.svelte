@@ -24,6 +24,7 @@
   let notice = $state(''); // a write that stands although the remote could not be reached
   let sel = $state<Target>({ kind: 'bubble', id: '' }); // settles on the first bubble once there is a roadmap
   let detail = $state(''); // the milestone whose tickets are listed
+  let removing = $state(''); // the milestone x or the drawer asked to remove; the dialog and remove() both read this, never open or selected
   let stage = $state<'none' | 'choose' | 'form' | 'pick' | 'remove'>('none');
   let form = $state<{ mode: 'create' | 'edit'; id: string; placed: boolean; initial: { name: string; goal: string; after: string } }>({
     mode: 'create', id: '', placed: true, initial: { name: '', goal: '', after: '' },
@@ -158,10 +159,10 @@
   }
 
   async function remove() {
-    if (!selected && !open) return;
-    const m = open ?? selected!;
+    const id = removing;
+    if (!id) return;
     try {
-      await write(() => unplaceMilestone(repo, m.id));
+      await write(() => unplaceMilestone(repo, id));
       close();
     } catch (e) {
       dialogError = (e as Error).message;
@@ -171,6 +172,7 @@
   const askRemove = (m: Milestone | undefined) => {
     if (!m) return;
     sel = { kind: 'bubble', id: m.id };
+    removing = m.id;
     dialogError = '';
     stage = 'remove';
   };
@@ -275,7 +277,7 @@
   {:else if stage === 'pick'}
     <ConnectPicker where={plus.where} choices={plus.choices} error={dialogError} onpick={(id) => void pick(id)} oncancel={close} />
   {:else if stage === 'remove'}
-    <ConfirmRemove label={(open ?? selected)?.label ?? ''} error={dialogError} onconfirm={() => void remove()} oncancel={close} />
+    <ConfirmRemove label={labelOf(removing)} error={dialogError} onconfirm={() => void remove()} oncancel={close} />
   {/if}
 </dialog>
 
