@@ -17,9 +17,7 @@
   let confirming = $state(false);
   let dlg = $state<HTMLDialogElement>();
 
-  $effect(() => {
-    if (dlg && !dlg.open) dlg.showModal();
-  });
+  $effect(() => dlg?.showModal());
 
   // A button that is disabled or taken off drops the focus to the page, where
   // m and b would work again: the dialog takes it back.
@@ -32,7 +30,7 @@
 
   function key(e: KeyboardEvent) {
     if (e.key !== 'f' || e.ctrlKey || e.metaKey || e.altKey || !forcible.length || d.busy) return;
-    if ((e.target as Element).closest('input, textarea')) return;
+    if ((e.target as Element).closest('textarea')) return;
     e.preventDefault();
     confirming = true;
   }
@@ -85,7 +83,7 @@
 </dialog>
 
 <style>
-  dialog { width: min(32rem, calc(100vw - 2rem)); overflow: auto; overflow-wrap: anywhere; }
+  dialog { width: min(32rem, calc(100vw - 2rem)); overflow-wrap: anywhere; }
   h2 { margin: 0 0 0.5rem; }
   ul { margin: 0 0 0.7rem; padding-left: 1.1rem; }
   p { margin: 0.2rem 0 0.5rem; }

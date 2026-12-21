@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,20 +21,19 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-21T22:07:55Z
+updated-at: 2026-12-21T22:22:31Z
 updated-by: Kinan
-claimed-by: DZQ75T-3432986
-claimed-at: 2026-12-21T21:24:04Z
+claimed-by: DZQ75T-1703502
+claimed-at: 2026-12-21T22:11:08Z
 outcome-what: "Drag and drop on the web board (668097cb), the six critique round 1 fixes (e02c9e76), the merge with the detail panel (89b69ba8), and the two round 2 fixes: m and the move dialogs now work while the panel is wide, and the release note names the order selected, open, focused."
 outcome-why: "Cards could only be moved from the terminal; round 2 found that m over a wide panel opened an undrawn modal dialog and froze the page for the mouse."
 outcome-resolves: "A drag, a multi-drag or m moves tickets through the CLI's gates with a dialog for each case; DoD 1-9 are ticked with tests. Gates: go vet and go test -race ./... green, npm test 165/165, dist rebuilt with no difference, e2e 29/29 in Chromium (3 runs) and Firefox (2 runs). Checked: covered board takes no focus or click and adds no scrollbar; roadmap dialog same style and pixels; error paths, concurrency, input and permissions unchanged by round 2 (CSS, note, tests only). Open: DoD 10, the person's look."
-review-summary: |-
-  core/web/ui/src/app/App.svelte:244 hides .main with display:none under the wide panel, so the picker and refusal dialog mounted in BoardPage open modal but undrawn and m freezes the page for the mouse; use position:absolute; inset:0; visibility:hidden there and visibility:visible on dialog.modal in app/styles.css, plus an e2e case
-  core/release/notes/8BKBNK.md:3 names the order selected, focused, open; the code takes selected, open, focused; write it in that order
+review-summary: none
 round: 3
 back-from: critique
 back-by: lane
 back-count: 2
+review-gaps: "Removed: request-group type written three times, the 'first' flag of send(), dialog checks and CSS without effect, two unused exports, repeated blocks in the e2e test. Left: two drag types, MoveDialog's own key check, overlapping drag-end listeners, doubled drop handlers in Board.svelte (YWGZM3 edits it). Older fault filed as 78F7CD."
 ---
 
 # Web drag and drop: move tickets between lanes, one or many
@@ -175,3 +174,24 @@ Merge, looked at and left alone:
 
 Run here: npm test 165/165, e2e 28/28 in Chromium. Not run: Firefox (not installed in this host's playwright cache now), go test (this ticket changes no Go code).
 - **2026-12-21 22:07 · Kinan** — Critique round 2, both fixed: a wide panel hid the covered board with display:none, so m opened an undrawn modal; it now uses visibility:hidden and dialog.modal is visible. Release note word order fixed. One more fix, test only: 'picking click does not open' failed 2 of 3 full runs, because the lane order of three same-second tickets varies and Shift then took all three before Meta un-picked one. Meta now goes first, Shift second.
+- **2026-12-21 22:09 · Kinan** — critique round 3, only dec50d08 against the two round 2 findings. Both are fixed, nothing new found.
+- Wide panel: fixed where it was caused, core/web/ui/src/app/App.svelte:244. The covered board stays out of the layout (position: absolute) and is visibility: hidden, so it takes no focus and no click.
+- styles.css:49 makes dialog.modal visible again. That covers the lane picker, the move dialog and the roadmap dialog, and changes nothing for them outside a covered board. No other rule in src sets visibility, so nothing else shows through.
+- The dialog in pages/review has no class modal and stays hidden under a wide panel. Let stand: it opens only from a click on that page, which a covered page does not take.
+- Release note: the order selected, open, focused matches BoardPage.svelte:55.
+- The committed dist CSS carries both rules. The tests were read, not run, in this pass.
+- **2026-12-21 22:22 · Kinan** — optimize, whole change 4dcf961d..dec50d08. No behaviour change; edits only in features/move-ticket and the browser test, because YWGZM3 and 7VBM68 edit the shared files.
+
+Removed:
+- moves.ts, move.svelte.ts: the request-group type was written out three times, now one Group. send() lost its 'first' flag: a dialog without results is the first send.
+- LanePicker, MoveDialog: checks for an already open dialog (cannot occur), overflow: auto (the browser's own rule for modal dialogs), a test for input fields the dialog does not have.
+- drag.ts, moves.ts: exports nobody imports (MOVE_MIME, Refusal).
+- e2e/move.e2e.ts: the block that stalls moves (3 copies), the picker locator (3) and the picked-cards locator (7) are one helper each; an .or() on two texts of which one shows; a Tab press before an explicit focus.
+
+Looked at and left:
+- drag.ts beside features/assign-to-epic/model/drag.ts: two drag types on purpose (DoD 7).
+- MoveDialog's own modifier check instead of keyTaken(): keyTaken() is true inside every dialog, so f would never work.
+- endDrag on the card, the window and the mouse move: overlapping safety nets for a lost dragend. Window ondrop looks redundant.
+- Board.svelte: the three drop handlers stand on the thin and the full lane; one spread would save two lines. Left, YWGZM3 edits this file.
+
+Found outside this ticket, filed as 78F7CD: shared/api/http.ts:18 returns {} for a 200 answer that breaks off. It failed the last e2e test in 1 of 4 Firefox runs, on a busy machine.

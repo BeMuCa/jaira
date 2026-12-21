@@ -1,6 +1,6 @@
 import type { BoardData } from '@/entities/board';
 import { postMove } from '../api/move';
-import { retries, worthTelling, type MoveResult, type Pendings, type Values } from './moves';
+import { retries, worthTelling, type Group, type MoveResult, type Pendings, type Values } from './moves';
 import { draggable } from './select';
 
 // What one move still has to say, and what it was asked for so far.
@@ -73,19 +73,19 @@ export async function moveTo(data: BoardData, ids: string[], to: string) {
   const names: Record<string, string> = {};
   for (const t of Object.values(data.tickets).flat()) if (going.includes(t.id)) names[t.id] = `${t.handle} ${t.title}`;
   const d: Dialog = $state({ to, lane: lane.name, names, results: [], asked: {}, values: {}, pushError: '', failed: '', busy: false });
-  await send(d, [{ ids: going, body: {} }], true);
+  await send(d, [{ ids: going, body: {} }]);
 }
 
 export function retry(d: Dialog, force: boolean) {
   const groups = retries(d.results, d.asked, d.values, force);
-  if (groups.length && !d.busy) void send(d, groups, false);
+  if (groups.length && !d.busy) void send(d, groups);
 }
 
 export function close(d: Dialog) {
   move.dialogs = move.dialogs.filter((x) => x !== d);
 }
 
-async function send(d: Dialog, groups: { ids: string[]; body: Record<string, string | boolean> }[], first: boolean) {
+async function send(d: Dialog, groups: Group[]) {
   if (!at) return;
   const { repo } = at;
   const gen = generation;
@@ -102,7 +102,7 @@ async function send(d: Dialog, groups: { ids: string[]; body: Record<string, str
     } catch (e) {
       // A retry that never arrived keeps the refusals, to be tried again.
       d.failed = (e as Error).message;
-      results = first ? g.ids.map((id) => ({ id, moved: false, error: d.failed })) : [];
+      results = d.results.length ? [] : g.ids.map((id) => ({ id, moved: false, error: d.failed }));
     }
     // The board was switched meanwhile: the other groups were still asked for
     // and are still sent, but none of the answers is this page's any more.

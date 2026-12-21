@@ -1,6 +1,6 @@
 // A move drag has a type of its own: a drop of text, a file or a ticket of the
 // epic page does not carry it.
-export const MOVE_MIME = 'application/x-jaira-move';
+const MOVE_MIME = 'application/x-jaira-move';
 
 export const carriesMove = (e: DragEvent) => e.dataTransfer?.types.includes(MOVE_MIME) ?? false;
 

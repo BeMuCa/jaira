@@ -1,7 +1,7 @@
 // What a move is, apart from the page: the wire types of POST tickets/move,
 // the optimistic overlay and what a retry sends. No rule of the gate is here;
 // the page asks only for what a refusal names in needs.
-export interface Refusal {
+interface Refusal {
   refused: { message: string }[];
   force_allowed: boolean;
   needs: string[];
@@ -77,6 +77,12 @@ export function settled(pending: Pendings, data: Tickets): Pendings {
   return out;
 }
 
+// One request of a retry: the tickets that share a body, and that body.
+export interface Group {
+  ids: string[];
+  body: Record<string, string | boolean>;
+}
+
 export function neededFields(results: MoveResult[], asked: Record<string, string[]>): string[] {
   return [...new Set(results.flatMap((r) => (r.refusal ? [...(asked[r.id] ?? []), ...r.refusal.needs] : [])))];
 }
@@ -89,17 +95,17 @@ export const ready = (names: string[], values: Values) => names.every((n) => !!v
 // longer names it does not lose it.
 export function retries(
   results: MoveResult[], asked: Record<string, string[]>, values: Values, force: boolean,
-): { ids: string[]; body: Record<string, string | boolean> }[] {
-  const groups = new Map<string, { ids: string[]; body: Record<string, string | boolean> }>();
+): Group[] {
+  const groups = new Map<string, Group>();
   for (const r of results) {
     if (!r.refusal) continue;
     const names = (asked[r.id] = [...new Set([...(asked[r.id] ?? []), ...r.refusal.needs])].sort());
     if (force && !r.refusal.force_allowed) continue;
     let g = groups.get(names.join());
     if (!g) {
-      const body: Record<string, string | boolean> = {};
-      for (const n of names) if (values[n]?.trim()) body[n] = values[n].trim();
-      groups.set(names.join(), (g = { ids: [], body: { ...body, force } }));
+      g = { ids: [], body: { force } };
+      for (const n of names) if (values[n]?.trim()) g.body[n] = values[n].trim();
+      groups.set(names.join(), g);
     }
     g.ids.push(r.id);
   }

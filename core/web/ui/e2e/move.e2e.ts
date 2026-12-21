@@ -93,6 +93,8 @@ const card = (id: string) => page.locator(`li[data-id="${id}"]:not([inert])`);
 const lane = (id: string) => page.locator(`section[data-lane="${id}"]`);
 const inLane = (id: string, l: string) => lane(l).locator(`li[data-id="${id}"]`).waitFor();
 const dialog = () => page.getByRole('dialog', { name: /^Move to/ });
+const picker = () => page.getByRole('dialog', { name: 'Move to lane' });
+const picked = () => page.locator('li.picked:not([inert])');
 const button = (name: string) => dialog().getByRole('button', { name, exact: true });
 
 // The page answers before the disk is read, so the disk is asked until it agrees.
@@ -122,6 +124,17 @@ const pick = async (id: string) => {
   await inLane(id, show(id).status);
   await card(id).click({ modifiers: ['Control'] });
 };
+
+// Moves wait at the network until the returned function lets them through.
+async function stall(): Promise<() => void> {
+  let release = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route('**/tickets/move', async (r) => {
+    await gate;
+    await r.continue();
+  });
+  return release;
+}
 
 test('a drag to another lane moves the ticket on disk, without a dialog', async () => {
   const id = ticket('drag me');
@@ -160,13 +173,12 @@ test('Esc cancels a drag', async () => {
 test('a refused drop snaps back with the reasons; force asks again and moves', async () => {
   const id = ticket('<img src=x onerror="window.pwned=1">', 'in-progress');
   await drag(id, 'signoff');
-  await dialog().getByText('requires outcome-what', { exact: false }).or(dialog().getByText('outcome-what, which is still empty', { exact: false })).first().waitFor();
+  await dialog().getByText('outcome-what, which is still empty').waitFor();
   await inLane(id, 'in-progress');
   assert.equal(show(id).status, 'in-progress');
   assert.equal(await dialog().locator('img').count(), 0);
   assert.equal(await page.evaluate(() => (window as { pwned?: number }).pwned), undefined);
   assert.ok(await button('Retry').isDisabled());
-  await page.keyboard.press('Tab'); // leave nothing to guess: f is pressed on a button
   await button('Force (f)').focus();
   await page.keyboard.press('f');
   await dialog().getByText(/This overrides \d+ refusal/).waitFor();
@@ -205,12 +217,7 @@ test('a note asked first survives a later gate refusal and the force', async () 
   const id = ticket('note then gate', 'signoff');
   await drag(id, 'human');
   await dialog().getByLabel('What is still open').fill('kept across refusals');
-  let release = () => {};
-  const gate = new Promise<void>((r) => (release = r));
-  await page.route('**/tickets/move', async (r) => {
-    await gate;
-    await r.continue();
-  });
+  const release = await stall();
   const inDialog = () => page.evaluate(() => !!document.activeElement?.closest('dialog'));
   await button('Retry').click();
   await page.waitForTimeout(200); // the disabled button has dropped its focus
@@ -243,12 +250,7 @@ test('a board switched during a retry of two groups still sends the second', asy
   await drag(ids[0], 'human');
   await dialog().getByLabel('What is still open').fill('open');
   await dialog().getByLabel('Question').fill('for both groups');
-  let release = () => {};
-  const gate = new Promise<void>((r) => (release = r));
-  await page.route('**/tickets/move', async (r) => {
-    await gate;
-    await r.continue();
-  });
+  const release = await stall();
   sent = [];
   await button('Retry').click();
   await page.evaluate(() => (location.hash += '?board=two'));
@@ -271,7 +273,7 @@ test('Ctrl-clicked cards move together with a count; one refusal does not block 
   const ids = [ticket('bulk one'), ticket('bulk two'), ticket('bulk three')];
   jaira('set', ids[2], 'question=already asked');
   for (const id of ids) await pick(id);
-  assert.equal(await page.locator('li.picked:not([inert])').count(), 3);
+  assert.equal(await picked().count(), 3);
   await page.evaluate(() => {
     new MutationObserver((list) => {
       for (const n of list.flatMap((m) => [...m.addedNodes])) {
@@ -299,9 +301,9 @@ test('Shift picks a range, Esc clears, and a card gone from the board is not mov
   const stays = ticket('stays picked', 'in-progress');
   await pick(gone);
   await card(stays).click({ modifiers: ['Shift'] });
-  assert.equal(await page.locator('li.picked:not([inert])').count(), 2);
+  assert.equal(await picked().count(), 2);
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('li.picked:not([inert])').count(), 0);
+  assert.equal(await picked().count(), 0);
   await pick(gone);
   await pick(stays);
   jaira('archive', gone);
@@ -316,15 +318,14 @@ test('m opens the lane picker and moves the focused card', async () => {
   await inLane(id, 'todo');
   await card(id).getByRole('button').focus();
   await page.keyboard.press('m');
-  const picker = page.getByRole('dialog', { name: 'Move to lane' });
-  await picker.waitFor();
-  assert.equal(await picker.evaluate((d) => getComputedStyle(d).borderTopLeftRadius), '10px', 'the shared dialog frame');
+  await picker().waitFor();
+  assert.equal(await picker().evaluate((d) => getComputedStyle(d).borderTopLeftRadius), '10px', 'the shared dialog frame');
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-current')), 'true');
   await page.keyboard.press('k'); // todo is preselected; two up is backlog
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   await onDisk(id, 'backlog');
-  await picker.waitFor({ state: 'detached' });
+  await picker().waitFor({ state: 'detached' });
 });
 
 test('a click anywhere on a card opens it, and so does Enter on its title', async () => {
@@ -348,7 +349,7 @@ test('with the panel open: a picking click does not open, a plain click does, Es
   await card(ids[1]).click({ modifiers: ['Meta'] });
   await card(ids[2]).click({ modifiers: ['Shift'] });
   assert.equal(await panel().count(), 0, 'a picking click opens no panel');
-  assert.equal(await page.locator('li.picked:not([inert])').count(), 3);
+  assert.equal(await picked().count(), 3);
   await card(ids[0]).locator('.handle').click();
   await panel().waitFor();
   // Loaded with the ticket in the address, the panel is on the page before the board.
@@ -357,9 +358,9 @@ test('with the panel open: a picking click does not open, a plain click does, Es
   await pick(ids[1]);
   await page.keyboard.press('Escape');
   await panel().waitFor({ state: 'detached' });
-  assert.equal(await page.locator('li.picked:not([inert])').count(), 1, 'the first Esc only closes');
+  assert.equal(await picked().count(), 1, 'the first Esc only closes');
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('li.picked:not([inert])').count(), 0);
+  assert.equal(await picked().count(), 0);
 });
 
 test('m with the panel open moves the picked cards, else the open ticket', async () => {
@@ -367,9 +368,8 @@ test('m with the panel open moves the picked cards, else the open ticket', async
   for (const id of ids) await inLane(id, 'todo');
   const toBacklog = async () => {
     await page.keyboard.press('m');
-    const picker = page.getByRole('dialog', { name: 'Move to lane' });
-    await picker.getByRole('button', { name: 'Backlog', exact: true }).click();
-    await picker.waitFor({ state: 'detached' });
+    await picker().getByRole('button', { name: 'Backlog', exact: true }).click();
+    await picker().waitFor({ state: 'detached' });
   };
   await card(ids[1]).locator('.handle').click();
   await panel().waitFor();
@@ -405,9 +405,8 @@ test('the wide panel covers the board, yet m, the picker and the refusal dialog 
   }), { stray: 0, scrolls: false });
   const full = (await panel().boundingBox())!.width;
   await page.keyboard.press('m');
-  const picker = page.getByRole('dialog', { name: 'Move to lane' });
-  await picker.waitFor();
-  await picker.getByRole('button', { name: 'Done', exact: true }).click();
+  await picker().waitFor();
+  await picker().getByRole('button', { name: 'Done', exact: true }).click();
   const refusal = page.getByRole('dialog', { name: 'Move to done' });
   await refusal.waitFor();
   await page.keyboard.press('Escape');
@@ -452,7 +451,7 @@ test('a filed card cannot be dragged or picked', async () => {
   await card(id).waitFor({ state: 'detached' });
   assert.equal(await filed.getAttribute('draggable'), 'false');
   await filed.click({ modifiers: ['Control'] });
-  assert.equal(await page.locator('li.picked:not([inert])').count(), 0);
+  assert.equal(await picked().count(), 0);
 });
 
 test('a write during a drag shows only after it, and the refresh resumes', async () => {
@@ -512,12 +511,7 @@ test('trim_error and push_error of a landed move are shown', async () => {
 test('a card in flight stays put, cannot be dragged, and no older answer moves it back', async () => {
   const id = ticket('slow');
   const other = ticket('noise');
-  let release = () => {};
-  const gate = new Promise<void>((r) => (release = r));
-  await page.route('**/tickets/move', async (r) => {
-    await gate;
-    await r.continue();
-  });
+  const release = await stall();
   await drag(id, 'backlog');
   await inLane(id, 'backlog');
   assert.equal(await card(id).getAttribute('draggable'), 'false');

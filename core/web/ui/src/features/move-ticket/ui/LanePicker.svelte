@@ -13,7 +13,7 @@
   let dlg = $state<HTMLDialogElement>();
 
   $effect(() => {
-    if (!dlg || dlg.open) return;
+    if (!dlg) return;
     dlg.showModal();
     (dlg.querySelector<HTMLElement>('[aria-current]') ?? dlg.querySelector('button'))?.focus();
   });
@@ -36,7 +36,7 @@
 </dialog>
 
 <style>
-  dialog { width: min(18rem, calc(100vw - 2rem)); overflow: auto; }
+  dialog { width: min(18rem, calc(100vw - 2rem)); }
   h2 { margin: 0 0 0.5rem; }
   button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 0.3rem 0.6rem; }
   button:hover, button:focus-visible { background: var(--hover); }
