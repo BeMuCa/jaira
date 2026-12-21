@@ -64,7 +64,7 @@ func (w *webSource) CreateTicket(in web.TicketInput) (string, error) {
 	defer w.begin()()
 	c, err := edit.Create(w.s, coreidentity.People(w.root), edit.Spec{
 		Title: in.Title, Goal: in.Goal, Context: in.Context, Assignee: in.Assignee, Creator: w.s.Actor,
-		Lane: in.Lane, Board: in.Board, DoD: in.DoD, Tags: in.Tags,
+		Lane: in.Lane, Board: in.Board, DoD: in.DoD, Tags: in.Tags, Follows: in.Follows,
 	}, time.Now())
 	if err != nil {
 		return "", webErr(err)
@@ -107,7 +107,7 @@ func (w *webSource) SetItem(id string, n int, e web.ItemEdit) error {
 	if !ok {
 		return invalid("section is dod, plan or after-done, not %q", e.Section)
 	}
-	ie := edit.ItemEdit{Text: e.Text, Proof: e.Proof}
+	ie := edit.ItemEdit{Text: e.Text, Proof: e.Proof, IfVersion: e.Version}
 	if e.State != nil {
 		st, ok := map[string]ticket.State{
 			"todo": ticket.StateTodo, "doing": ticket.StateDoing, "done": ticket.StateDone, "superseded": ticket.StateSuperseded,

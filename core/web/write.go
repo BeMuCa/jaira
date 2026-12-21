@@ -24,6 +24,8 @@ type TicketInput struct {
 	Lane     string   `json:"lane"`
 	DoD      []string `json:"dod"`
 	Tags     []string `json:"tags"`
+	// Follows is the ticket this one follows on from, a handle or an id.
+	Follows string `json:"follows"`
 }
 
 // TicketPatch sets fields of a ticket: a nil one stays as it is. id, status
@@ -52,6 +54,9 @@ type ItemEdit struct {
 	State   *string `json:"state"`
 	Text    string  `json:"text"`
 	Proof   string  `json:"proof"`
+	// Version is TicketPatch's: given and no longer current, the write is 409,
+	// so a number read earlier cannot reach another item.
+	Version string `json:"version"`
 }
 
 // ItemsAdd appends items to a checklist.
@@ -213,7 +218,7 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 	const t = "/api/repos/{repo}/tickets"
 	mux.HandleFunc("POST "+t, h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, _ string) (string, error) {
 		var in TicketInput
-		if err := need(w, r, &in, `{"title": ..., "goal": ..., "context": ..., "dod": [...], "tags": [...], "assignee": ..., "board": ..., "lane": ...}`); err != nil {
+		if err := need(w, r, &in, `{"title": ..., "goal": ..., "context": ..., "dod": [...], "tags": [...], "assignee": ..., "board": ..., "lane": ..., "follows": ...}`); err != nil {
 			return "", err
 		}
 		return hd.Writer.CreateTicket(in)
@@ -247,7 +252,7 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 			return "", fmt.Errorf("item number must be a positive integer, got %q: %w", r.PathValue("n"), ErrInvalid)
 		}
 		var e ItemEdit
-		if err := need(w, r, &e, `{"section": "dod|plan|after-done", "state": "todo|doing|done|superseded", "text": ..., "proof": ...}`); err != nil {
+		if err := need(w, r, &e, `{"section": "dod|plan|after-done", "state": "todo|doing|done|superseded", "text": ..., "proof": ..., "version": ...}`); err != nil {
 			return "", err
 		}
 		return id, hd.Writer.SetItem(id, n, e)

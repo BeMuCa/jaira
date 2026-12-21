@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,5 +142,47 @@ func TestWebDetailCarriesThePanel(t *testing.T) {
 		if p[k] == nil {
 			t.Errorf("panel.%s is null for a bare ticket; want an empty value", k)
 		}
+	}
+}
+
+// What the panel's actions need and the page cannot work out: where Accept
+// goes (the terminal lane of the ticket's own board, only from a human-exit
+// lane), what Raise follow-up starts with, and who holds the claim.
+func TestWebPanelNamesAcceptFollowUpAndClaim(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Sign me off")
+	panel := func() map[string]any {
+		var d map[string]any
+		webGet(t, b.h, b.base+"/"+id, &d)
+		return d["panel"].(map[string]any)
+	}
+	p := panel()
+	if p["accept_to"] != "" || p["follow_up"] != nil {
+		t.Errorf("backlog: accept_to = %v, follow_up = %v; want neither", p["accept_to"], p["follow_up"])
+	}
+	if c := p["claim"].(map[string]any); c["by"] != "" || c["live"] != false || c["mine"] != false {
+		t.Errorf("unclaimed = %v", c)
+	}
+	b.want(200, "POST", "/"+id+"/claim", ``)
+	if c := panel()["claim"].(map[string]any); c["by"] != "web:ada" || c["live"] != true || c["mine"] != true {
+		t.Errorf("claimed by the page = %v", c)
+	}
+	b.want(200, "POST", "/"+id+"/release", ``)
+	if out, err := runCLI(t, b.dir, "claim", id, "--session", "other"); err != nil {
+		t.Fatalf("claim: %v\n%s", err, out)
+	}
+	if c := panel()["claim"].(map[string]any); c["by"] != "other" || c["live"] != true || c["mine"] != false {
+		t.Errorf("claimed by another session = %v", c)
+	}
+
+	editTicketFile(t, webSrc(t, b.dir), id, "signoff", "", "")
+	p = panel()
+	if p["accept_to"] != "done" {
+		t.Errorf("accept_to = %v; want done", p["accept_to"])
+	}
+	f, _ := p["follow_up"].(map[string]any)
+	if f["title"] != "Follow-up: Sign me off" || f["assignee"] != "ada" || f["board"] != "" ||
+		!strings.HasPrefix(fmt.Sprint(f["context"]), "Raised from the review of "+ticket.Handle(id)+".") {
+		t.Errorf("follow_up = %v", f)
 	}
 }

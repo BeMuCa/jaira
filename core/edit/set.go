@@ -94,9 +94,8 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 	landed := ""
 	reviewWritten := false
 	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
-		if ifVersion != "" && ifVersion != t.Version() {
-			return refuse(Invalid, "stale", "%s was written (last at %s) after the version this change was made against; read it again",
-				ticket.Handle(t.ID), ticket.FormatTime(t.UpdatedAt))
+		if err := stale(t, ifVersion); err != nil {
+			return err
 		}
 		if body != nil {
 			t.Doc().SetBody(*body)
@@ -238,6 +237,16 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 		return nil, err
 	}
 	return &SetResult{Ticket: t, Before: cur, Landed: landed}, nil
+}
+
+// stale refuses a write made against an older read of t: ifVersion is the
+// Version the caller read, empty for a caller that does not guard.
+func stale(t *ticket.Ticket, ifVersion string) error {
+	if ifVersion == "" || ifVersion == t.Version() {
+		return nil
+	}
+	return refuse(Invalid, "stale", "%s was written (last at %s) after the version this change was made against; read it again",
+		ticket.Handle(t.ID), ticket.FormatTime(t.UpdatedAt))
 }
 
 // refreshReady keeps the derived readiness flag honest after any edit: the

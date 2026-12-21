@@ -5,6 +5,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/validate"
 )
@@ -50,7 +51,24 @@ func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
 	if ix, _, err := boardIndex(w.s); err == nil {
 		links = linksJSON(t, ix.Relations(t.ID))["links"].(map[string][]map[string]any)
 	}
+	// Accept and Raise follow-up are the sign-off screen's: only a lane a
+	// person has to leave offers them. The terminal lane is the one of the
+	// ticket's own board, which may not be the board on screen.
+	acceptTo := ""
+	var followUp map[string]string
+	if l, ok := set.Get(t.Status); ok && l.RequiresHumanExit {
+		if term := set.Terminal(); term != nil {
+			acceptTo = term.ID
+		}
+		title, context, assignee := edit.FollowUp(t, "Raised from the review of "+ticket.Handle(t.ID)+".", w.s.Actor)
+		followUp = map[string]string{"title": title, "context": context, "assignee": assignee, "board": t.Board}
+	}
+	// live: held by a claim that has not run out, whoever holds it.
+	_, live := session.ClaimActive(t, "")
 	return map[string]any{
+		"accept_to":   acceptTo,
+		"follow_up":   followUp,
+		"claim":       map[string]any{"by": t.ClaimedBy, "live": live, "mine": t.ClaimedBy != "" && t.ClaimedBy == w.session()},
 		"notes":       notes,
 		"rest":        ticket.DropLeadingTitle(ticket.StripNotes(ticket.StripChecklistSections(t.Body))),
 		"waiting":     waiting,
