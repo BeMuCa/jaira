@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockers, firstBlocker, placeOf, type FullTicket } from './full.ts';
+import { blockers, firstBlocker, linkFor, placeOf, type FullTicket } from './full.ts';
 
 const t = (over: Partial<FullTicket>, links = {}) =>
   ({ blocked_by: [], panel: { links }, ...over }) as unknown as FullTicket;
@@ -30,4 +30,24 @@ test('only a blocker the links resolved is a link; PR refs and unknown handles a
 test('no blockers, null blocked_by and no links: nothing to follow', () => {
   assert.equal(firstBlocker(t({ blocked_by: null })), null);
   assert.deepEqual(blockers(t({ blocked_by: ['X'] })), [{ text: 'X', id: null }]);
+});
+
+test('a handle written by hand finds the link the server widened it to', () => {
+  const id = '01MA8AGVBK26ZDDD2RQDQ6VCHH';
+  const full = t({ blocked_by: ['q6vchh', 'PR#1'] }, { 'blocked-by': [{ id }] });
+  assert.deepEqual(blockers(full), [
+    { text: 'Q6VCHH', id },
+    { text: 'PR#1', id: null },
+  ]);
+  assert.equal(firstBlocker(full), id);
+  assert.equal(linkFor([{ id }] as never, 'Q6VCHH')?.id, id);
+  assert.equal(linkFor([{ id }] as never, id)?.id, id);
+  assert.equal(linkFor([{ id }] as never, 'ZZZZZZ'), undefined);
+  assert.equal(linkFor([{ id }] as never, ' '), undefined);
+  assert.equal(linkFor(undefined, 'Q6VCHH'), undefined);
+});
+
+test('follows written as a handle resolves the same way', () => {
+  const id = '01MA8AGVBK26ZDDD2RQDQ6VCHH';
+  assert.equal(linkFor([{ id }] as never, 'Q6VCHH')?.id, id);
 });

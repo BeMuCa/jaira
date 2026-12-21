@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    NoteItem, placeLabel, blockers, commitsLabel, firstBlocker, handleOf, placeOf,
+    NoteItem, placeLabel, blockers, linkFor, commitsLabel, firstBlocker, handleOf, placeOf,
     type FullTicket, type Item,
   } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
@@ -46,6 +46,7 @@
   const owed = (field: string) => p?.owed[field] ?? '';
   const src = (field: string) => (p?.sources[field] ?? []).join('/');
   const blocked = $derived(ticket ? blockers(ticket) : []);
+  const followed = $derived(ticket ? linkFor(p?.links.follows, ticket.follows) : undefined);
   const linkGroups = $derived(Object.entries(p?.links ?? {}).filter(([, l]) => l.length > 0));
 
   // A declared field is shown when it has a value, or when a lane still owes it.
@@ -191,8 +192,8 @@
       </section>
     {/if}
     {#if ticket.follows}<section><h3>Follows</h3><p class="refs">
-      {#if p?.links.follows?.some((l) => l.id === ticket.follows)}
-        <button class="ref" onclick={() => onopen(ticket.follows)}>{handleOf(ticket.follows)}</button>
+      {#if followed}
+        <button class="ref" onclick={() => onopen(followed.id)}>{handleOf(followed.id)}</button>
       {:else}<span class="ref plain">{handleOf(ticket.follows)}</span>{/if}
     </p></section>{/if}
     {#if ticket.blocked_reason.trim() && parking}

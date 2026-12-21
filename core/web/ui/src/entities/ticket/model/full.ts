@@ -78,14 +78,20 @@ export function placeOf(t: Pick<FullTicket, 'on-ref-only' | 'filed_away'>): Plac
 
 const isPR = (s: string) => /^pr#/i.test(s.trim());
 
+// The resolved link a hand-written entry names: the full id, or the handle
+// (tail of the id) link.Relations widened to it. Same match as the server.
+export function linkFor(links: LinkRef[] | undefined, entry: string): LinkRef | undefined {
+  const e = entry.trim().toUpperCase();
+  return e ? (links ?? []).find((l) => l.id === e || l.id.endsWith(e)) : undefined;
+}
+
 // A blocked-by entry as the panel shows it: a button only when it names a
 // ticket the links window resolved; a pull request ref or a handle that
 // matches nothing is text.
 export function blockers(t: FullTicket): { text: string; id: string | null }[] {
-  const known = new Map((t.panel.links['blocked-by'] ?? []).map((l) => [l.id, l]));
   return (t.blocked_by ?? []).map((entry) => {
-    const hit = !isPR(entry) ? known.get(entry) : undefined;
-    return { text: isPR(entry) ? entry : handleOf(entry), id: hit ? hit.id : null };
+    const hit = !isPR(entry) ? linkFor(t.panel.links['blocked-by'], entry) : undefined;
+    return { text: isPR(entry) ? entry : handleOf(hit ? hit.id : entry), id: hit ? hit.id : null };
   });
 }
 
