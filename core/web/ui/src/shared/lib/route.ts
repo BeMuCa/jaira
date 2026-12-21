@@ -1,6 +1,6 @@
 // The page's address: #/<repo>/<view>?board=<name>&ticket=<id>. Repo, board,
 // view and open ticket all live in the hash, so a reload or a pasted link
-// opens the same place. Everything here is pure; app/model/route.svelte.ts
+// opens the same place. wide=1 is the panel's wide toggle. Everything here is pure; app/model/route.svelte.ts
 // owns the browser.
 export const VIEWS = ['board', 'epics', 'roadmap', 'logbook', 'settings', 'notes'] as const;
 export type View = (typeof VIEWS)[number];
@@ -12,9 +12,10 @@ export interface Route {
   view: View;
   board: string; // '' is the default board
   ticket: string; // '' is no panel
+  wide: boolean; // the panel covers the main area
 }
 
-export const emptyRoute: Route = { repo: '', view: DEFAULT_VIEW, board: '', ticket: '' };
+export const emptyRoute: Route = { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false };
 
 const isView = (v: string): v is View => (VIEWS as readonly string[]).includes(v);
 
@@ -38,6 +39,7 @@ export function parse(hash: string, search = ''): Route {
     view: isView(view) ? view : DEFAULT_VIEW,
     board: params.get('board') ?? '',
     ticket: params.get('ticket') ?? '',
+    wide: params.get('wide') === '1',
   };
 }
 
@@ -45,6 +47,7 @@ export function format(r: Route): string {
   const p = new URLSearchParams();
   if (r.board) p.set('board', r.board);
   if (r.ticket) p.set('ticket', r.ticket);
+  if (r.ticket && r.wide) p.set('wide', '1'); // wide is a way of showing a ticket: without one it is nothing
   const q = p.toString();
   return `#/${encodeURIComponent(r.repo)}/${r.view}${q ? '?' + q : ''}`;
 }

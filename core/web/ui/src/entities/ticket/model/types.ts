@@ -28,7 +28,7 @@ export interface Ticket {
   behind_ref?: boolean;
 }
 
-export type Place = 'board' | 'ref' | 'logbook' | 'archive';
+export type Place = 'board' | 'ref' | 'logbook' | 'archive' | 'unknown';
 
 // Why nobody will do a ticket, as 'jaira reject' wrote it.
 export interface Rejection {

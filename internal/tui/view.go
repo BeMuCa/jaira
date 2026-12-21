@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"image/color"
 	"os"
-	"os/exec"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +16,7 @@ import (
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/validate"
 )
 
 // Colours are chosen from the 256-colour cube rather than truecolour so the
@@ -1028,52 +1027,6 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 	flush()
 }
 
-// dropLeadingTitle removes the body's opening "# <title>" heading. Every new
-// ticket's body starts with one (see ticket.NewBody), but the pane already
-// names the ticket in its header — rendered raw it reads as a mystery section
-// between the checklists and the notes.
-func dropLeadingTitle(rest string) string {
-	lines := strings.Split(rest, "\n")
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		if strings.HasPrefix(trimmed, "# ") {
-			return strings.TrimLeft(strings.Join(lines[i+1:], "\n"), "\n")
-		}
-		break
-	}
-	return rest
-}
-
-// stripChecklistSections removes the sections rendered above, so the remaining
-// body can be shown without printing the same checklists twice in two formats.
-func stripChecklistSections(body string) string {
-	var out []string
-	skipping := false
-	for _, line := range strings.Split(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			skipping = false
-			for _, hs := range [][]string{ticket.PlanHeadings(), ticket.DoDHeadings(), ticket.AfterDoneHeadings()} {
-				if ticket.HeadingIn(heading, hs) {
-					skipping = true
-					break
-				}
-			}
-			if skipping {
-				continue
-			}
-		}
-		if !skipping {
-			out = append(out, line)
-		}
-	}
-	return strings.TrimSpace(strings.Join(out, "\n"))
-}
-
 // boardProjectLine is a single line of numbered board names above the
 // columns, so 1-9 means the same board here as in the compact view. The board
 // has far less spare room than the compact view's own banner, so a line that
@@ -1290,74 +1243,6 @@ func owedRow(b *strings.Builder, label, lane string, width int) {
 		styleLines(styMeta, wrap("— owed by "+lane, max(10, width-indent-1), indent)))
 }
 
-// fieldsWithTheirOwnRow are the fields this pane already has a place for: the
-// base rows, the Outcome and Review groups, the checklists, the commit list.
-// The catch-all below skips them rather than printing a second copy.
-//
-// plan and diff are in here for a different reason than the rest: they are not
-// frontmatter values at all — plan is a body checklist and diff is assembled
-// from the commit list — so a label-and-value row could only ever be a worse
-// version of what the checklist and the Commits block already show.
-var fieldsWithTheirOwnRow = map[string]bool{
-	ticket.FieldID: true, ticket.FieldTitle: true, ticket.FieldStatus: true,
-	ticket.FieldReady: true, ticket.FieldCreator: true, ticket.FieldAssignee: true,
-	ticket.FieldExecutedBy: true, ticket.FieldModelTier: true,
-	ticket.FieldCreatedAt: true, ticket.FieldUpdatedAt: true, ticket.FieldUpdatedBy: true,
-	ticket.FieldClaimedBy: true, ticket.FieldClaimedAt: true,
-	ticket.FieldGoal: true, ticket.FieldContext: true, ticket.FieldDoD: true,
-	ticket.FieldBlockedBy: true, ticket.FieldBlockedReason: true, ticket.FieldTags: true,
-	ticket.FieldFollows: true, ticket.FieldCommits: true, ticket.FieldQuestion: true,
-	ticket.FieldMode:        true,
-	ticket.FieldExternal:    true,
-	ticket.FieldOutcomeWhat: true, ticket.FieldOutcomeWhy: true, ticket.FieldOutcomeResolves: true,
-	ticket.FieldReviewSummary: true, ticket.FieldReviewGaps: true,
-	ticket.FieldReviewVerdict: true, ticket.FieldReviewCheck: true,
-	"plan": true, "diff": true,
-}
-
-// laneFields lists the fields installed lanes declare that no row above
-// accounts for — a board that installs a lane producing a field of its own
-// (a secrets scan, a changelog writer) would otherwise have a debt the gate
-// enforces and no screen shows, which is the whole gap this pane closes.
-//
-// The order is the board's: lanes in display order, each lane's own
-// output-produces order within that, never the owed map's iteration order,
-// so the pane does not reshuffle itself between renders. A field is listed
-// when the ticket carries a value for it or a lane still owes it; a field
-// every declaring lane has been opted out of is listed by neither, the same
-// way the gate does not ask for it.
-//
-// The label is the key itself. Turning keys into prose labels is the schema
-// grammar's job, not this pane's, and a wrong guess at a label is worse here
-// than a key a reader can grep for.
-func (m *Model) laneFields(t *ticket.Ticket, owed map[string]string) []declaredField {
-	var out []declaredField
-	emitted := map[string]bool{}
-	for _, l := range m.lanes.Lanes {
-		for _, f := range l.OutputProduces {
-			if fieldsWithTheirOwnRow[f] || emitted[f] {
-				continue
-			}
-			v := ""
-			// An unmodelled field lives only in the document, and a ticket
-			// built in memory rather than loaded from disk has none.
-			if d := t.Doc(); d != nil {
-				if got, _, err := d.Scalar(f); err == nil {
-					v = got
-				}
-			}
-			// Empty and owed by a lane further along: leave it to that lane's
-			// turn, so the row appears where the board puts the debt.
-			if strings.TrimSpace(v) == "" && owed[f] != l.ID {
-				continue
-			}
-			emitted[f] = true
-			out = append(out, declaredField{f, f, v})
-		}
-	}
-	return out
-}
-
 // wrapField wraps one field value for the label-column layout, keeping the
 // author's own line breaks: a field written as numbered steps (review-check)
 // renders one step per line instead of a flattened paragraph (Berk, 03.09.).
@@ -1517,32 +1402,32 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 			declared(f)
 		}
 	}
-	if fs := m.laneFields(t, owed); len(fs) > 0 {
+	if fs := gate.LaneFields(m.lanes, t, owed); len(fs) > 0 {
 		b.WriteString("\n" + styLaneTitle.Render("Lane fields") + "\n")
 		for _, f := range fs {
-			if strings.TrimSpace(f.value) != "" {
-				fieldRow(&b, f.label, sourced(srcs, f.field, f.value), width)
+			if strings.TrimSpace(f.Value) != "" {
+				fieldRow(&b, f.Field, sourced(srcs, f.Field, f.Value), width)
 				continue
 			}
-			owedRow(&b, f.label, owed[f.field], width)
+			owedRow(&b, f.Field, owed[f.Field], width)
 		}
 	}
 	if len(t.Commits) > 0 {
 		b.WriteString("\n" + styLaneTitle.Render("Commits") + "\n")
-		if stat, err := (&gitStat{root: m.store.Root}).of(t.Commits); err == nil && stat != "" {
+		if stat, err := gitrepo.Stat(m.store.Root, t.Commits); err == nil && stat != "" {
 			b.WriteString(styMeta.Render(wrapLines(stat, max(10, width))) + "\n")
 		} else {
 			row("commits", strings.Join(t.Commits, " "))
 		}
 	}
-	if miss := missing(t); len(miss) > 0 {
+	if miss := validate.Missing(t); len(miss) > 0 {
 		b.WriteString("\n" + styWarn.Render(wrap("Before this can start: "+strings.Join(miss, ", "), max(10, width), 0)) + "\n")
 	}
 	renderChecklist(&b, "plan", t.PlanItems, width)
 	renderChecklist(&b, "done when", t.DoDItems, width)
 	renderChecklist(&b, "after done", t.AfterDoneItems, width)
 
-	renderBodySections(&b, dropLeadingTitle(stripChecklistSections(t.Body)), width)
+	renderBodySections(&b, ticket.DropLeadingTitle(ticket.StripChecklistSections(t.Body)), width)
 	return b.String()
 }
 
@@ -1661,38 +1546,6 @@ func wrapHints(items []string, width int) []string {
 		lines = append(lines, cur)
 	}
 	return lines
-}
-
-type gitStat struct{ root string }
-
-func (g *gitStat) of(shas []string) (string, error) {
-	// Every sha, not the first: the heading over this block says "Commits",
-	// and a five-commit ticket whose stat shows one misrepresents the change
-	// more politely than the plain sha list ever would.
-	// Only commit ids reach git: commits: is hand-editable, and an entry such
-	// as "--output=<path>" would be read as an option (see gitrepo.IsSHA).
-	// A commit recorded from a second repository ("<repo>@<sha>") is not in
-	// this git; it is named after the stat, so a ticket with local commits too
-	// does not show it as having none there.
-	args := []string{"-C", g.root, "show", "--stat=120", "--format=%h %s"}
-	n := len(args)
-	var elsewhere []string
-	for _, sha := range shas {
-		if gitrepo.IsSHA(sha) {
-			args = append(args, sha)
-		} else if name, _, ok := gitrepo.ForeignCommit(sha); ok {
-			elsewhere = append(elsewhere, sha+"  (in repository "+name+")")
-		}
-	}
-	var stat string
-	if len(args) > n {
-		out, err := exec.Command("git", args...).Output()
-		if err != nil {
-			return "", err
-		}
-		stat = strings.TrimRight(string(out), "\n")
-	}
-	return strings.Join(slices.DeleteFunc(append([]string{stat}, elsewhere...), func(s string) bool { return s == "" }), "\n"), nil
 }
 
 // colorizeDiff highlights a patch without pulling in a syntax-highlighting
@@ -1938,26 +1791,6 @@ func (m *Model) renderHelp() string {
 	// has scrolled out of reach, taking its own "esc back" with it, is the one
 	// screen where being unreadable is unforgivable.
 	return m.clipToWindow(b.String(), "↓ ↑ scroll · esc back")
-}
-
-func missing(t *ticket.Ticket) []string {
-	var out []string
-	if strings.TrimSpace(t.Goal) == "" {
-		out = append(out, "goal")
-	}
-	// A checklist in the body counts, exactly as it does for the gate. Checking
-	// only the scalar told a ticket carrying a full checklist that it still
-	// needed a definition of done — the board contradicting the rules it renders.
-	if !t.HasDoD() {
-		out = append(out, "definition-of-done")
-	}
-	if strings.TrimSpace(t.Context) == "" {
-		out = append(out, "context")
-	}
-	if strings.TrimSpace(t.Assignee) == "" {
-		out = append(out, "assignee")
-	}
-	return out
 }
 
 // padDisplay right-pads to a display width, counting what the terminal shows

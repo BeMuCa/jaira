@@ -97,7 +97,7 @@ failed to open is retried on each.
 | Method, path | Status | Answer |
 |---|---|---|
 | `GET /api/repos/{repo}/board?board=` | built | `{board, boards, lanes[{id,name,kind}], tickets{<lane>: [...]}, tags{name: ansi256}, milestones[{id,name,colour,status,members}], sessions, unsent[ids], warnings}`. `kind` is `work`, `human`, `terminal` or `parking`. Tickets per lane are the `jaira list --json` objects, sorted `updated_at` newest first. Unknown board: 404. |
-| `GET /api/repos/{repo}/tickets/{id}` | built | The ticket as `jaira show --json` prints it, found wherever it lies (board, ref, logbook, archive). Unknown id: 404. |
+| `GET /api/repos/{repo}/tickets/{id}` | built | The ticket as `jaira show --json` prints it, found wherever it lies (board, ref, logbook, archive), every key unchanged, plus one key, `panel`: `{notes[{at,author,text}], rest, waiting (answer\|sign-off\|""), owed{field: lane}, sources{field: [lane]}, lane_fields[{field,value}], missing[], commits{shas, source, stat}, links{<kind>: [...]}}` - the pieces the TUI detail and sign-off screens derive, computed by the same core helpers (`gitrepo.Stat`, `gate.LaneFields`, `validate.Missing`, `gate.OwedBy`, `ticket.DropLeadingTitle`/`StripChecklistSections`/`StripNotes`). `stat` is empty when git cannot produce it. Unknown id: 404. |
 
 ### Writes (`GET tags` planned; `move` built in 94ZZ46, the rest in V5CF3Y)
 

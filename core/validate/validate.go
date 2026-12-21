@@ -337,7 +337,7 @@ func TicketsOnBoards(ts []*ticket.Ticket, lanesOf func(*ticket.Ticket) *lane.Set
 
 		// Incompleteness is expected in the backlog and is reported so a migration
 		// or a sweep can see it, but it never fails the run.
-		if miss := missing(t); len(miss) > 0 {
+		if miss := Missing(t); len(miss) > 0 {
 			add(CodeIncomplete, SeverityWarning, "",
 				"cannot leave the backlog yet; still needs %s", strings.Join(miss, ", "))
 		}
@@ -345,7 +345,8 @@ func TicketsOnBoards(ts []*ticket.Ticket, lanesOf func(*ticket.Ticket) *lane.Set
 	return ps
 }
 
-func missing(t *ticket.Ticket) []string {
+// Missing names what a ticket still lacks before it can leave the backlog.
+func Missing(t *ticket.Ticket) []string {
 	var out []string
 	if strings.TrimSpace(t.Goal) == "" {
 		out = append(out, "goal")

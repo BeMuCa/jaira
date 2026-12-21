@@ -10,7 +10,11 @@
 </script>
 
 <li class="note">
-  <header><time datetime={note.at}>{dateTime(note.at)}</time> · <span class="author">{note.author}</span></header>
+  <!-- A note written by hand has no date or author; Go sends its zero time. -->
+  <header>
+    {#if note.at && !note.at.startsWith('0001')}<time datetime={note.at}>{dateTime(note.at)}</time>{/if}
+    {#if note.author}{note.at && !note.at.startsWith('0001') ? ' · ' : ''}<span class="author">{note.author}</span>{/if}
+  </header>
   <div class="md">{@html html}</div>
 </li>
 
