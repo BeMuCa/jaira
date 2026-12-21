@@ -356,14 +356,8 @@ for (const k of ['goal', 'context', 'assignee'] as const)
           return;
         }
         const shown = new RegExp(`Not saved: ${k} \\(changed elsewhere, now "theirs"`);
-        await assert.rejects(save(d, r.api, true), next ? shown : new RegExp(`now "theirs"; it stays`));
+        await assert.rejects(save(d, r.api, true), shown);
         assert.deepEqual([on(r, k), d.typed[k], dirty(d)], ['theirs', next, true]);
-        if (!next) {
-          // An emptied field has nothing to put there: the other text stays.
-          await leave(d, r.api);
-          assert.deepEqual([on(r, k), dirty(d)], ['theirs', false]);
-          return;
-        }
         // Leaving is not the second save.
         await assert.rejects(leave(d, r.api), shown);
         assert.equal(on(r, k), 'theirs');
@@ -371,7 +365,7 @@ for (const k of ['goal', 'context', 'assignee'] as const)
         assert.deepEqual([on(r, k), dirty(d)], [next, false]);
       });
 
-      if (!written && next)
+      if (!written)
         test(`${name}: a second CLI write is asked about again`, async () => {
           const { r, d } = await start();
           cli(r, { [k]: 'theirs' });
@@ -491,29 +485,6 @@ for (const k of FIELD) {
     await Promise.all([leaving, p.saveDraft()]);
     assert.equal(on(p.r, k), 'theirs');
   });
-
-  for (const saved of [false, true])
-    for (const [what, back] of [['emptied', ''], ['made the same as the other', 'theirs']]) {
-      test(`${k}${saved ? ' saved before' : ''}: ${what} ends the conflict, nothing is sent`, async () => {
-        const r = rig();
-        const d = draft();
-        if (saved) {
-          d.typed[k] = 'first';
-          await save(d, r.api);
-        }
-        cli(r, { [k]: 'theirs' });
-        d.typed[k] = 'mine';
-        await assert.rejects(save(d, r.api, true));
-        d.typed[k] = back;
-        r.calls.length = 0;
-        await leave(d, r.api);
-        assert.deepEqual([on(r, k), r.calls, dirty(d)], ['theirs', [], false]);
-        // What is typed next goes over text the person has seen.
-        d.typed[k] = 'again';
-        await save(d, r.api);
-        assert.equal(on(r, k), 'again');
-      });
-    }
 }
 
 test('an assignee the server answers by name is not taken for a change', async () => {

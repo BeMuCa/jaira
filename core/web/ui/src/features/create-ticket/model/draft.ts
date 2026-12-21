@@ -67,8 +67,8 @@ export const PLACEHOLDER = /^<A checkable statement.*>$/;
 
 const FIELDS: readonly Field[] = ['goal', 'context', 'assignee'];
 
-const unsavedField = (d: Draft, k: keyof Values) => d.typed[k].trim() !== d.saved[k].trim() || k in d.shown;
-export const dirty = (d: Draft) => (Object.keys(d.typed) as (keyof Values)[]).some((k) => unsavedField(d, k));
+export const dirty = (d: Draft) =>
+  (Object.keys(d.typed) as (keyof Values)[]).some((k) => d.typed[k].trim() !== d.saved[k].trim());
 
 // Nothing but the title was ever set.
 export const untouched = (d: Draft) => !dirty(d) && Object.values(d.saved).every((v) => v.trim() === '');
@@ -129,18 +129,14 @@ async function saveFields(d: Draft, api: Api, typed: Values, changed: Field[], p
     for (const k of changed) {
       const held = (now[k] ?? '').trim();
       const want = typed[k].trim();
-      const told = d.shown[k];
-      // Nothing to write: it is there already, or the person backed out of the
-      // conflict by emptying the field or typing the other text.
-      if (held === want || (told !== undefined && (!want || want === told))) {
+      if (held === want) {
         d.known[k] = held;
         d.saved[k] = typed[k];
-        delete d.shown[k];
-        delete d.unsure[k];
       } else if (held === (d.known[k] ?? '') || d.unsure[k]?.includes(held) || (press && held === d.shown[k])) {
         write[k] = want;
       } else {
         other[k] = held;
+        d.saved[k] = UNKNOWN; // unsaved, whatever is typed from here on
       }
     }
     const fields = Object.keys(write) as Field[];
@@ -172,15 +168,12 @@ async function saveFields(d: Draft, api: Api, typed: Values, changed: Field[], p
 // the ticket holds, so none lands twice even when an answer was lost.
 export async function save(d: Draft, api: Api, press = false): Promise<void> {
   const typed = { ...d.typed }; // typing goes on while this runs
-  const changed = FIELDS.filter((k) => unsavedField(d, k));
+  const changed = FIELDS.filter((k) => typed[k].trim() !== d.saved[k].trim());
   const kept: string[] = []; // what stays on the ticket against what was typed
   let other: Partial<Values> = {};
   if (changed.length) {
     other = await part(changed.join(', '), () => saveFields(d, api, typed, changed, press));
-    for (const [k, text] of Object.entries(other)) {
-      const then = typed[k as Field].trim() ? 'Save again replaces it' : 'it stays';
-      kept.push(`${k} (changed elsewhere, now "${text}"; ${then})`);
-    }
+    for (const [k, text] of Object.entries(other)) kept.push(`${k} (changed elsewhere, now "${text}"; Save again replaces it)`);
   }
   if (typed.dod.trim() !== d.saved.dod.trim()) {
     d.saved.dod = UNKNOWN;
