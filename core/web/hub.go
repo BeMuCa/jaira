@@ -95,6 +95,9 @@ type Handle struct {
 	// Roadmap takes the milestone roadmap's reads and writes of
 	// /api/repos/{repo}/roadmap and .../milestones...; nil answers them 404.
 	Roadmap Roadmap
+	// Config takes the settings and lane editor of /api/repos/{repo}/settings
+	// and .../lane-editor...; nil answers them 404.
+	Config Config
 	// Root is the board root the repository resolved to when it is not the
 	// root asked for - Open walks up from a subdirectory. "" means as asked.
 	Root string
@@ -510,6 +513,7 @@ func (h *Hub) Handler() http.Handler {
 	mux.HandleFunc("POST /api/repos/{repo}/release/seen", h.handleReleaseSeen)
 	h.writeRoutes(mux)
 	h.roadmapRoutes(mux)
+	h.configRoutes(mux)
 	mux.HandleFunc("/api/repos/{repo}/{rest...}", h.handleRepoAPI)
 	mux.HandleFunc("/api/{rest...}", h.handleLegacy)
 	mux.Handle("/", getOnly(pageHandler()))
