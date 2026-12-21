@@ -58,3 +58,27 @@ test('an unknown-place entry the server echoes back is not a link, by id or by h
   assert.equal(linkFor(unknown, 'zzzzzz'), undefined);
   assert.deepEqual(blockers(t({ blocked_by: ['zzzzzz'] }, { 'blocked-by': unknown })), [{ text: 'zzzzzz', id: null }]);
 });
+
+test('an entry maps only to the link the server built for it: partial, ambiguous and unknown entries beside a resolved sibling', () => {
+  const a = '01MA8AGVBK26ZDDD2RQDQ6VCHH';
+  const b = '01MA8AGVBK26ZDDD2RQDQ6XYZZ';
+  // the server: Q6VCHH widened to a, B written in full, 'h' ambiguous, 'nope' unknown
+  const links = [
+    { id: a, place: 'board' },
+    { id: b, place: 'board' },
+    { id: 'H', place: 'unknown' },
+    { id: 'nope', place: 'unknown' },
+  ] as never;
+  const full = t({ blocked_by: ['H', 'nope', 'Q6VCHH', b, 'h'] }, { 'blocked-by': links });
+  assert.deepEqual(
+    blockers(full).map((x) => x.id),
+    [null, null, a, b, null],
+  );
+  assert.equal(firstBlocker(t({ blocked_by: ['H', 'nope', b] }, { 'blocked-by': links })), b);
+  for (const [entry, want] of [
+    ['H', undefined],
+    ['nope', undefined],
+    ['q6vchh', a],
+    [a, a],
+  ] as const) assert.equal(linkFor(links, entry)?.id, want, entry);
+});

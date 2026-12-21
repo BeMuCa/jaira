@@ -78,13 +78,17 @@ export function placeOf(t: Pick<FullTicket, 'on-ref-only' | 'filed_away'>): Plac
 
 const isPR = (s: string) => /^pr#/i.test(s.trim());
 
-// The resolved link a hand-written entry names: the full id, or the handle
-// (tail of the id) link.Relations widened to it. Same match as the server.
-// A place 'unknown' entry is the server echoing a handle that matched no
-// ticket: text, never a link.
+// The resolved link a hand-written entry names. link.Relations builds one link
+// per entry: under the entry's own text when nothing matched or the handle was
+// ambiguous (place 'unknown': text, never a link), under the full id when it
+// resolved or its handle widened to one unique ticket. So the entry's own text
+// is looked up first, and only when no link carries it was it widened.
 export function linkFor(links: LinkRef[] | undefined, entry: string): LinkRef | undefined {
   const e = entry.trim().toUpperCase();
-  return e ? (links ?? []).find((l) => l.place !== 'unknown' && (l.id === e || l.id.endsWith(e))) : undefined;
+  const ls = links ?? [];
+  const own = ls.find((l) => l.id.trim().toUpperCase() === e);
+  const hit = e ? (own ?? ls.find((l) => l.id.endsWith(e))) : undefined;
+  return hit && hit.place !== 'unknown' ? hit : undefined;
 }
 
 // A blocked-by entry as the panel shows it: a button only when it names a
