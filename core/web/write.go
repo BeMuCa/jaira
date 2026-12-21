@@ -24,6 +24,8 @@ type TicketInput struct {
 	Lane     string   `json:"lane"`
 	DoD      []string `json:"dod"`
 	Tags     []string `json:"tags"`
+	// Follows is the ticket this one follows on from, a handle or an id.
+	Follows string `json:"follows"`
 }
 
 // TicketPatch sets fields of a ticket: a nil one stays as it is. id, status
@@ -52,6 +54,9 @@ type ItemEdit struct {
 	State   *string `json:"state"`
 	Text    string  `json:"text"`
 	Proof   string  `json:"proof"`
+	// Version is TicketPatch's: given and no longer current, the write is 409,
+	// so a number read earlier cannot reach another item.
+	Version string `json:"version"`
 }
 
 // ItemsAdd appends items to a checklist.
@@ -113,6 +118,8 @@ type MoveNotes struct {
 	Overrode    []gate.Violation `json:"overrode,omitempty"`
 	DoDUnticked int              `json:"dod_unticked,omitempty"`
 	TrimError   string           `json:"trim_error,omitempty"`
+	// Wrote, when set, is the answer's ticket in place of a read after do.
+	Wrote Written `json:"-"`
 }
 
 // MoveResult is what became of one ticket of a bulk move: Moved, Unchanged (it
@@ -146,10 +153,10 @@ func (r *MoveResult) Fail(err error) {
 // ErrConflict, so the handler answers 400, 404 or 409, and anything else 500.
 // Nothing here has a rule of its own: the implementation calls core/edit.
 type Writer interface {
-	CreateTicket(in TicketInput) (id string, err error)
-	PatchTicket(id string, p TicketPatch) error
+	CreateTicket(in TicketInput) (id string, wrote Written, err error)
+	PatchTicket(id string, p TicketPatch) (Written, error)
 	AddNote(id, text string) error
-	SetItem(id string, n int, e ItemEdit) error
+	SetItem(id string, n int, e ItemEdit) (Written, error)
 	AddItems(id string, a ItemsAdd) error
 	SetTags(id string, add, remove []string) error
 	SetMilestones(id string, add, remove []string) error
@@ -212,19 +219,21 @@ func need(w http.ResponseWriter, r *http.Request, v any, want string) error {
 // writeRoutes registers the write endpoints of one repository.
 func (h *Hub) writeRoutes(mux *http.ServeMux) {
 	const t = "/api/repos/{repo}/tickets"
-	mux.HandleFunc("POST "+t, h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, _ string) (string, error) {
+	mux.HandleFunc("POST "+t, h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, _ string) (string, MoveNotes, error) {
 		var in TicketInput
-		if err := need(w, r, &in, `{"title": ..., "goal": ..., "context": ..., "dod": [...], "tags": [...], "assignee": ..., "board": ..., "lane": ...}`); err != nil {
-			return "", err
+		if err := need(w, r, &in, `{"title": ..., "goal": ..., "context": ..., "dod": [...], "tags": [...], "assignee": ..., "board": ..., "lane": ..., "follows": ...}`); err != nil {
+			return "", MoveNotes{}, err
 		}
-		return hd.Writer.CreateTicket(in)
+		id, wrote, err := hd.Writer.CreateTicket(in)
+		return id, MoveNotes{Wrote: wrote}, err
 	}))
-	mux.HandleFunc("PATCH "+t+"/{id}", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
+	mux.HandleFunc("PATCH "+t+"/{id}", h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		var p TicketPatch
 		if err := need(w, r, &p, `{"title"|"goal"|"context"|"assignee"|"tier"|"question"|"mode"|"waiting_on"|"body": "..."}`); err != nil {
-			return "", err
+			return "", MoveNotes{}, err
 		}
-		return id, hd.Writer.PatchTicket(id, p)
+		wrote, err := hd.Writer.PatchTicket(id, p)
+		return id, MoveNotes{Wrote: wrote}, err
 	}))
 	mux.HandleFunc("POST "+t+"/{id}/notes", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
 		var b struct {
@@ -242,16 +251,17 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 		}
 		return id, hd.Writer.AddItems(id, a)
 	}))
-	mux.HandleFunc("PATCH "+t+"/{id}/dod/{n}", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
+	mux.HandleFunc("PATCH "+t+"/{id}/dod/{n}", h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		n, err := strconv.Atoi(r.PathValue("n"))
 		if err != nil || n < 1 {
-			return "", fmt.Errorf("item number must be a positive integer, got %q: %w", r.PathValue("n"), ErrInvalid)
+			return "", MoveNotes{}, fmt.Errorf("item number must be a positive integer, got %q: %w", r.PathValue("n"), ErrInvalid)
 		}
 		var e ItemEdit
-		if err := need(w, r, &e, `{"section": "dod|plan|after-done", "state": "todo|doing|done|superseded", "text": ..., "proof": ...}`); err != nil {
-			return "", err
+		if err := need(w, r, &e, `{"section": "dod|plan|after-done", "state": "todo|doing|done|superseded", "text": ..., "proof": ..., "version": ...}`); err != nil {
+			return "", MoveNotes{}, err
 		}
-		return id, hd.Writer.SetItem(id, n, e)
+		wrote, err := hd.Writer.SetItem(id, n, e)
+		return id, MoveNotes{Wrote: wrote}, err
 	}))
 	mux.HandleFunc("POST "+t+"/{id}/tags", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
 		var b struct {
@@ -319,8 +329,8 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 
 // writes answers a ticket write: do runs it against the repository's Writer,
 // whatever part of it was recorded is pushed even when another part failed, and
-// the answer is the ticket as it reads now, with push_error when the remote
-// could not be reached — the write stands and the next push retries it.
+// the answer is the ticket as it read before that push, with push_error when the
+// remote could not be reached — the write stands and the next push retries it.
 func (h *Hub) writes(do func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error)) http.HandlerFunc {
 	return h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		id, err := do(hd, w, r, id)
@@ -340,6 +350,9 @@ func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Requ
 			return
 		}
 		id, notes, err := do(hd, w, r, r.PathValue("id"))
+		// The answer is read before the push: that takes seconds, and what
+		// another writer changes meanwhile is not the state this write left.
+		ans, readErr := written(hd, r, id, notes.Wrote, err)
 		var pushErr error
 		if hd.Server != nil && !errors.Is(err, ErrInvalid) {
 			pushErr = hd.Server.pushNow()
@@ -348,12 +361,9 @@ func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Requ
 			writeFailure(w, err)
 			return
 		}
-		ans := map[string]any{"deleted": true, "id": r.PathValue("id")}
-		if id != "" {
-			if ans, err = hd.Board.Detail(id); err != nil {
-				writeError(w, statusOf(err), err)
-				return
-			}
+		if readErr != nil {
+			writeError(w, statusOf(readErr), readErr)
+			return
 		}
 		if len(notes.Overrode) > 0 {
 			ans["overrode"] = notes.Overrode
@@ -409,16 +419,16 @@ func (h *Hub) moveMany(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	results := hd.Writer.MoveMany(in.IDs, in.MoveInput)
-	var pushErr error
-	if hd.Server != nil {
-		pushErr = hd.Server.pushNow()
-	}
 	for i := range results {
 		if results[i].Moved {
 			if t, err := hd.Board.Detail(results[i].ID); err == nil {
 				results[i].Ticket = t
 			}
 		}
+	}
+	var pushErr error
+	if hd.Server != nil {
+		pushErr = hd.Server.pushNow()
 	}
 	ans := map[string]any{"results": results}
 	if pushErr != nil {

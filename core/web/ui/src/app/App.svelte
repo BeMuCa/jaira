@@ -163,6 +163,9 @@
     !!create.draft && route.view === 'board' && route.ticket === create.draft.id &&
     route.repo === create.draft.repo && route.board === create.draft.board,
   );
+  // One editor a ticket: while it is the draft, the panel is the form, never
+  // the ticket's own fields.
+  const ourDraft = $derived(!!create.draft && route.ticket === create.draft.id && route.repo === create.draft.repo);
   let shown: Draft | null = null;
   $effect(() => {
     const here = onDraft ? create.draft : null;
@@ -312,7 +315,7 @@
       onresize={setPanelW}
       onwide={() => go({ wide: !route.wide })}
     >
-      {#if onDraft}
+      {#if ourDraft}
         <DraftForm
           people={live.data ? rows(live.data, 'user').map((r) => r.value) : []}
           tags={live.data ? rows(live.data, 'tag').map((r) => r.value) : []}
@@ -326,6 +329,9 @@
           notFound={panel.notFound}
           error={panelError}
           {parking}
+          repo={live.repo}
+          data={live.data}
+          onclose={() => go({ ticket: '', wide: false })}
           onopen={(id) => go({ ticket: id })}
           onstep={step}
         />

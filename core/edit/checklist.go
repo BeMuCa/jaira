@@ -15,6 +15,9 @@ type ItemEdit struct {
 	State *ticket.State
 	Text  string
 	Proof string
+	// IfVersion is the ticket's Version the caller read the item numbers from;
+	// non-empty, a ticket written since is refused as Patch refuses it.
+	IfVersion string
 }
 
 // Checklist edits item n (1-based, as 'jaira show' numbers them) of a section.
@@ -37,7 +40,10 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 	if _, err := Writable(s, cur); err != nil {
 		return nil, err
 	}
-	if _, err := s.Mutate(cur.ID, func(t *ticket.Ticket) error {
+	wrote, err := s.Mutate(cur.ID, func(t *ticket.Ticket) error {
+		if err := stale(t, e.IfVersion); err != nil {
+			return err
+		}
 		body := t.Doc().Body()
 		if e.State != nil {
 			next, err := ticket.SetItemState(body, sec, n-1, *e.State)
@@ -62,11 +68,12 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 		}
 		t.Doc().SetBody(body)
 		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 	// The body changed, so readiness may have too.
-	return refreshReady(s, cur.ID)
+	return refreshOwn(s, wrote)
 }
 
 // AddItems appends new items to a section, inside the right heading: a checkbox
