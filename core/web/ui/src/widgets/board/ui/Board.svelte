@@ -1,24 +1,22 @@
 <script lang="ts">
   import { flip } from 'svelte/animate';
   import { crossfade } from 'svelte/transition';
-  import { columns, cursor, type BoardData, type Shown } from '@/entities/board';
+  import { cursor, type columns, type BoardData } from '@/entities/board';
   import { create, openBox, TitleBox, type Draft } from '@/features/create-ticket';
   import { laneColour } from '@/entities/lane';
   import { BoardCard, cardFlags, milestoneColours, tagColours } from '@/entities/ticket';
   import Icon, { type IconName } from '@/shared/ui/Icon.svelte';
 
-  let { data, repo, show, widen, band, selected = '', onopen, oncreated }: {
+  let { data, repo, cols, band, selected = '', onopen, oncreated }: {
     data: BoardData;
     repo: string;
-    show: Shown;
+    cols: ReturnType<typeof columns>;
     oncreated: (d: Draft) => void;
-    widen: boolean;
     band: boolean;
     selected?: string;
     onopen: (id: string) => void;
   } = $props();
 
-  const cols = $derived(columns(data, widen, show));
   const board = $derived(data.board === 'default' ? '' : data.board);
   const boxLane = $derived(create.box && create.box.repo === repo && create.box.board === board ? create.box.lane : '');
   // A ticket born in done would skip every gate, so no + there.

@@ -41,11 +41,15 @@
     clearTimeout(timer);
     timer = setTimeout(() => onquery((sent = text)), 200);
   }
-  // Esc clears a filled box (the browser does that itself); in an empty one it
-  // gives the keys back to the board.
+  // Esc empties a filled box (not every browser does that itself); in an empty
+  // one it gives the keys back to the board.
   function key(e: KeyboardEvent) {
     const input = e.currentTarget as HTMLInputElement;
-    if (e.key === 'Escape' && !input.value) input.blur();
+    if (e.key !== 'Escape' || e.isComposing) return;
+    if (!input.value) return input.blur();
+    e.preventDefault();
+    clearTimeout(timer);
+    onquery((sent = text = ''));
   }
 </script>
 

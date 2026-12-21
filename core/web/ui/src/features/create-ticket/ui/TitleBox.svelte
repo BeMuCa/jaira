@@ -15,7 +15,7 @@
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
       void enter();
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' && !e.isComposing) {
       e.preventDefault(); // this press closes the box and nothing else
       create.box = null;
     }

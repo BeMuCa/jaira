@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"net/url"
 	"slices"
 	"testing"
@@ -71,7 +73,7 @@ func TestWebSearchFindsFiledTickets(t *testing.T) {
 	b.want(200, "POST", "/"+logged+"/logbook", "")
 	open := b.create("Open zebracrossing")
 	src := webSrc(t, b.dir)
-	hits, more, err := src.Search("zebracrossing", 50)
+	hits, more, err := src.Search(context.Background(), "zebracrossing", 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,8 +84,13 @@ func TestWebSearchFindsFiledTickets(t *testing.T) {
 	if len(hits) != 3 || more || place[logged] != "logbook" || place[filed] != "archive" || place[open] == "" {
 		t.Errorf("hits = %+v", hits)
 	}
-	if hits, more, _ := src.Search("zebracrossing", 1); len(hits) != 1 || !more {
+	if hits, more, _ := src.Search(context.Background(), "zebracrossing", 1); len(hits) != 1 || !more {
 		t.Errorf("limit 1: %d hits, more %v", len(hits), more)
+	}
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := src.Search(gone, "zebracrossing", 50); !errors.Is(err, context.Canceled) {
+		t.Errorf("a search nobody waits for: %v", err)
 	}
 	var res web.SearchResult
 	hubGet(t, b.h, "/api/search?q="+url.QueryEscape("zebracrossing"), &res)

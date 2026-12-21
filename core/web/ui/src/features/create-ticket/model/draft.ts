@@ -22,6 +22,7 @@ export interface Draft {
   version: string; // of the ticket as it was created
   typed: Values;
   saved: Values;
+  sent: string[]; // the DoD lines this form put on the ticket
 }
 
 export interface Api {
@@ -40,7 +41,7 @@ const lines = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean);
 const names = (s: string) => s.split(/[\s,]+/).filter(Boolean);
 
 // The line a ticket created without a DoD holds (core/ticket/body.go).
-const PLACEHOLDER = /^<A checkable statement.*>$/;
+export const PLACEHOLDER = /^<A checkable statement.*>$/;
 
 const FIELDS = ['goal', 'context', 'assignee'] as const;
 
@@ -73,9 +74,14 @@ export async function save(d: Draft, api: Api): Promise<void> {
   if (typed.dod.trim() !== d.saved.dod.trim()) {
     await part('the definition of done', async () => {
       const held = (await api.dod(d)).map((t) => t.trim());
-      const items = lines(typed.dod).filter((l) => !held.includes(l));
-      // The first typed line takes the placeholder's place.
-      if (items.length && held.length === 1 && PLACEHOLDER.test(held[0])) await api.setDod(d, 1, items.shift()!);
+      const typedLines = lines(typed.dod);
+      const items = typedLines.filter((l) => !held.includes(l));
+      // A new line takes the place of the template line, or of one this form
+      // wrote and the person has since reworded.
+      const only = held.length === 1 && PLACEHOLDER.test(held[0]);
+      const free = held.flatMap((t, i) => (only || (d.sent.includes(t) && !typedLines.includes(t)) ? [i + 1] : []));
+      d.sent.push(...items); // before the calls: an answer may get lost
+      for (const n of free) if (items.length) await api.setDod(d, n, items.shift()!);
       if (items.length) await api.addDod(d, items);
     });
     d.saved.dod = typed.dod;
@@ -103,4 +109,133 @@ export async function leave(d: Draft, api: Api): Promise<Left> {
   } catch {
     return 'kept'; // changed since, referenced, or the server is away: it stays
   }
+}
+
+export interface Made {
+  id: string;
+  handle: string;
+  title: string;
+  version: string;
+}
+
+export interface Box {
+  repo: string;
+  board: string;
+  lane: string;
+  title: string;
+  error: string;
+  busy: boolean;
+}
+
+export interface State {
+  draft: Draft | null;
+  box: Box | null;
+  // The ticket made last: it stays on screen under a filter it does not match.
+  made: string;
+  busy: boolean;
+  error: string; // why the form's text is not saved, or nothing was created
+  removed: Draft[]; // what Undo creates again, the newest last
+}
+
+export const noState = (): State => ({ draft: null, box: null, made: '', busy: false, error: '', removed: [] });
+
+type Post = (repo: string, board: string, lane: string, title: string) => Promise<Made>;
+
+// What happens to the one draft, in order: creating, saving and leaving never
+// run two at once, so none of them replaces a draft another is working on.
+export function drafts(s: State, api: Api, post: Post) {
+  let queue: Promise<unknown> = Promise.resolve();
+  function queued<T>(run: () => Promise<T>): Promise<T> {
+    const next = queue.then(run, run);
+    queue = next.catch(() => {});
+    return next;
+  }
+
+  // The draft is left. True when it is dealt with: saved, kept or removed.
+  // False keeps it, its text and the reason.
+  async function left(): Promise<boolean> {
+    const d = s.draft;
+    if (!d) return true;
+    try {
+      const how = await leave(d, api);
+      s.error = '';
+      if (dirty(d)) return false; // typed on while it was saving
+      if (s.draft === d) s.draft = null;
+      if (how === 'removed') s.removed.push(d);
+      return true;
+    } catch (e) {
+      s.error = message(e);
+      return false;
+    }
+  }
+
+  // A draft that still holds unsaved text is settled first, or it is not replaced.
+  async function make(repo: string, board: string, lane: string, title: string): Promise<Draft> {
+    if (!(await left())) throw new Error(`The ticket before this one is not saved yet. ${s.error}`.trim());
+    const t = await post(repo, board, lane, title);
+    s.draft = {
+      repo, board, lane, id: t.id, handle: t.handle, title: t.title, version: t.version,
+      typed: noValues(), saved: noValues(), sent: [],
+    };
+    s.made = t.id;
+    s.error = '';
+    return s.draft;
+  }
+
+  return {
+    // Leave d; nothing to do when another draft has taken its place.
+    settle: (d: Draft) => queued(async () => s.draft !== d || left()),
+
+    // Enter in the title box: one ticket however often it is pressed. It answers
+    // the draft to open, or null when nothing was created.
+    async submit(): Promise<Draft | null> {
+      const box = s.box;
+      if (!box || box.busy) return null;
+      const title = oneLine(box.title).trim();
+      if (!title) {
+        s.box = null;
+        return null;
+      }
+      box.busy = true;
+      box.error = '';
+      const made = await queued(() => make(box.repo, box.board, box.lane, title)).catch((e: unknown) => {
+        box.error = message(e);
+        return null;
+      });
+      box.busy = false;
+      if (made && s.box === box) s.box = null;
+      return made;
+    },
+
+    // Undo: the same title in the same lane, under a new id. What it cannot
+    // create stays on offer.
+    async undo(): Promise<Draft | null> {
+      const d = s.removed.pop();
+      if (!d) return null;
+      return queued(() => make(d.repo, d.board, d.lane, d.title)).catch((e: unknown) => {
+        s.removed.push(d);
+        s.error = message(e);
+        return null;
+      });
+    },
+
+    // The Save button: what went through is kept, the form closes when all did.
+    saveDraft: () => queued(async () => {
+      const d = s.draft;
+      if (!d) return true;
+      s.busy = true;
+      try {
+        await save(d, api);
+        s.error = '';
+        if (dirty(d)) return false;
+        s.draft = null;
+        return true;
+      } catch (e) {
+        s.error = message(e);
+        return false;
+      } finally {
+        s.busy = false;
+      }
+    }),
+  };
 }

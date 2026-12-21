@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"os"
 	"slices"
 
@@ -16,9 +17,13 @@ import (
 
 // Search is the board filter over every ticket this clone knows: every board,
 // the refs, the logbook and the archive, newest change first, at most limit.
-func (w *webSource) Search(q string, limit int) ([]web.SearchHit, bool, error) {
+func (w *webSource) Search(ctx context.Context, q string, limit int) ([]web.SearchHit, bool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	// Given up while waiting for the lock: the next one in line goes first.
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
 	all, err := w.s.List()
 	if _, err := partial(err); err != nil {
 		return nil, false, err
@@ -53,6 +58,9 @@ func (w *webSource) Search(q string, limit int) ([]web.SearchHit, bool, error) {
 	// Read whole, not by header: a filter word may sit in the body. A file
 	// that does not read is left out, as the logbook listing leaves it out.
 	for id, path := range filed {
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
+		}
 		if seen[id] {
 			continue
 		}

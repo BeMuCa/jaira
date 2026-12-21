@@ -67,7 +67,7 @@
 {#if data.lanes.length === 0}
   <p class="empty">No lanes are installed.</p>
 {:else}
-  <Board {data} {repo} {show} widen={boardView.widen} band={boardView.band} selected={ticket} {onopen} {oncreated} />
+  <Board {data} {repo} {cols} band={boardView.band} selected={ticket} {onopen} {oncreated} />
 {/if}
 </div>
 

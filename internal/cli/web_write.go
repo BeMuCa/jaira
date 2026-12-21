@@ -3,13 +3,13 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"github.com/BeMuCa/jaira/core/epic"
 	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/edit"
+	"github.com/BeMuCa/jaira/core/epic"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"

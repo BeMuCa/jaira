@@ -161,12 +161,12 @@
     !!create.draft && route.view === 'board' && route.ticket === create.draft.id &&
     route.repo === create.draft.repo && route.board === create.draft.board,
   );
-  let inDraft = false;
+  let shown: Draft | null = null;
   $effect(() => {
-    const here = onDraft;
+    const here = onDraft ? create.draft : null;
     untrack(() => {
-      if (inDraft && !here) void settle().then(refresh);
-      inDraft = here;
+      if (shown && shown !== here) void settle(shown).then(refresh);
+      shown = here;
     });
   });
   const backToDraft = () => {
@@ -347,12 +347,14 @@
   <KeyMap onclose={() => (dialog = '')} />
 {/if}
 
-{#if create.removed || (create.error && !onDraft)}
+{#if create.removed.length || (create.error && !onDraft)}
+  {@const gone = create.removed.at(-1)}
   <div class="toast" role="status">
-    {#if create.removed}
-      <span>Empty ticket removed: {create.removed.title}</span>
+    {#if gone}
+      <span>Empty ticket removed: {gone.title}</span>
+      {#if create.error && !onDraft}<span class="why">{create.error}</span>{/if}
       <button onclick={() => void undo().then((d) => d && created(d))}>Undo</button>
-      <button onclick={() => (create.removed = null)}>Dismiss</button>
+      <button onclick={() => { create.removed.pop(); create.error = ''; }}>Dismiss</button>
     {:else}
       <span>{create.error}</span>
       {#if create.draft}<button onclick={backToDraft}>Back to it</button>{/if}
@@ -376,6 +378,7 @@
     max-width: 92vw; padding: 0.5rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); box-shadow: var(--shadow);
   }
   .toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast .why { color: var(--error); white-space: normal; }
   .toast button { padding: 0.2rem 0.7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
 
   @media (max-width: 699px) {

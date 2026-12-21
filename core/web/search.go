@@ -2,6 +2,7 @@ package web
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -77,17 +78,21 @@ func (h *Hub) handleSearch(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		wg.Add(1)
-		go func(e *repoEntry, search func(string, int) ([]SearchHit, bool, error)) {
+		go func(e *repoEntry, search func(context.Context, string, int) ([]SearchHit, bool, error)) {
 			defer wg.Done()
 			type answer struct {
 				hits []SearchHit
 				more bool
 				err  error
 			}
+			// Ends with the request or after wait: a search nobody waits for
+			// stops instead of queueing ahead of the repository's board reads.
+			ctx, cancel := context.WithTimeout(r.Context(), wait)
+			defer cancel()
 			done := make(chan answer, 1) // buffered: a late answer is dropped, not waited for
 			go func() {
 				a, err := recoverRepo(func() (answer, error) {
-					hits, more, err := search(q, searchPerRepo)
+					hits, more, err := search(ctx, q, searchPerRepo)
 					return answer{hits: hits, more: more}, err
 				})
 				a.err = err
@@ -96,7 +101,7 @@ func (h *Hub) handleSearch(w http.ResponseWriter, r *http.Request) {
 			var a answer
 			select {
 			case a = <-done:
-			case <-time.After(wait):
+			case <-ctx.Done():
 				a.err = errors.New("took too long to answer")
 			}
 			mu.Lock()

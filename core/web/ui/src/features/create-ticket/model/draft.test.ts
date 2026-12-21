@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dirty, leave, noValues, oneLine, save, untouched, type Api, type Draft, type Values } from './draft.ts';
+import { readFileSync } from 'node:fs';
+import { dirty, drafts, leave, noState, noValues, oneLine, PLACEHOLDER, save, untouched, type Api, type Draft, type Values } from './draft.ts';
 
 const draft = (typed: Partial<Values> = {}): Draft => ({
   repo: 'r', board: '', lane: 'todo', id: 'ID', handle: 'H', title: 't', version: 'v1',
-  typed: { ...noValues(), ...typed }, saved: noValues(),
+  typed: { ...noValues(), ...typed }, saved: noValues(), sent: [],
 });
 
 // A ticket in memory; `broken` names the call that fails, after it landed when
@@ -78,3 +79,90 @@ test('leaving: nothing typed removes, typed text is saved, saved text stays, a r
 });
 
 test('a pasted multi-line title is one line', () => assert.equal(oneLine('a \r\n\r\n b\nc'), 'a b c'));
+
+test('the template line the form replaces is the one core writes', () => {
+  const go = readFileSync(new URL('../../../../../../ticket/body.go', import.meta.url), 'utf8');
+  const line = /b\.WriteString\("- \[ \] (<[^"\\]*>)\\n"\)/.exec(go)?.[1];
+  assert.ok(line, 'body.go writes no placeholder line any more');
+  assert.match(line, PLACEHOLDER);
+});
+
+test('a line reworded after a partly failed save replaces the old one, lost answer or not', async () => {
+  for (const [broken, lost] of [['tags', false], ['dod', true]] as const) {
+    const r = rig();
+    Object.assign(r, { broken, lost });
+    r.dod.push('from the command line');
+    const d = draft({ dod: 'one\ntwo', tags: 'ui' });
+    await assert.rejects(save(d, r.api));
+    r.broken = '';
+    d.typed.dod = 'one\ntwo, reworded\nthree';
+    await save(d, r.api);
+    assert.deepEqual(r.dod, ['from the command line', 'one', 'two, reworded', 'three'], broken);
+  }
+});
+
+// The sequence behind the title box and the Undo notice.
+function page() {
+  const s = noState();
+  const r = rig();
+  let n = 0;
+  let down = false;
+  const posted: string[] = [];
+  const q = drafts(s, r.api, async (_repo, _board, _lane, title) => {
+    if (down) throw new Error('disk full');
+    posted.push(title);
+    return { id: `id${++n}`, handle: `h${n}`, title, version: 'v' };
+  });
+  const enter = (title: string) => {
+    s.box = { repo: 'r', board: '', lane: 'todo', title, error: '', busy: false };
+    return q.submit();
+  };
+  return Object.assign(q, { s, r, enter, posted, fail: (v: boolean) => (down = v) });
+}
+const titles = (ds: Draft[]) => ds.map((d) => d.title);
+
+test('a new ticket over an open empty one keeps the notice for the one removed', async () => {
+  const p = page();
+  await p.enter('A');
+  await p.enter('B');
+  assert.deepEqual([titles(p.s.removed), p.s.draft?.title], [['A'], 'B']);
+});
+
+test('Undo beside an open empty draft brings the one back and offers the other', async () => {
+  const p = page();
+  await p.enter('A');
+  await p.enter('B');
+  assert.equal((await p.undo())?.title, 'A');
+  assert.deepEqual(titles(p.s.removed), ['B']);
+});
+
+test('Undo beside a draft whose text cannot be saved creates nothing and keeps both', async () => {
+  const p = page();
+  await p.enter('A');
+  await p.enter('B');
+  p.s.draft!.typed.goal = 'typed';
+  p.r.broken = 'patch';
+  assert.equal(await p.undo(), null);
+  assert.deepEqual([titles(p.s.removed), p.s.draft?.title, p.s.draft?.typed.goal, p.posted], [['A'], 'B', 'typed', ['A', 'B']]);
+  assert.match(p.s.error, /not saved yet.*boom/);
+});
+
+test('a failed Undo stays on offer and says why; two presses create one ticket', async () => {
+  const p = page();
+  const a = (await p.enter('A'))!;
+  await p.settle(a);
+  p.fail(true);
+  assert.equal(await p.undo(), null);
+  assert.deepEqual([titles(p.s.removed), p.s.error], [['A'], 'disk full']);
+  p.fail(false);
+  await Promise.all([p.undo(), p.undo()]);
+  assert.deepEqual(p.posted, ['A', 'A']);
+});
+
+test('leaving the draft that was replaced does not touch the new one', async () => {
+  const p = page();
+  const a = (await p.enter('A'))!;
+  await p.enter('B');
+  await p.settle(a);
+  assert.equal(p.s.draft?.title, 'B');
+});

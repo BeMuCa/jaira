@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -103,8 +104,9 @@ type Handle struct {
 	// and .../lane-editor...; nil answers them 404.
 	Config Config
 	// Search is this repository's part of GET /api/search: at most limit hits,
-	// newest first, and whether there were more. nil is not searched.
-	Search func(q string, limit int) ([]SearchHit, bool, error)
+	// newest first, and whether there were more. It gives up once ctx ends.
+	// nil is not searched.
+	Search func(ctx context.Context, q string, limit int) ([]SearchHit, bool, error)
 	// Root is the board root the repository resolved to when it is not the
 	// root asked for - Open walks up from a subdirectory. "" means as asked.
 	Root string

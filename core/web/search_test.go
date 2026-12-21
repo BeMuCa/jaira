@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"testing"
@@ -20,7 +21,7 @@ func TestSearchNamesTheRepoThatDidNotAnswer(t *testing.T) {
 			return nil, err
 		}
 		name := baseName(root)
-		hd.Search = func(q string, limit int) ([]SearchHit, bool, error) {
+		hd.Search = func(ctx context.Context, q string, limit int) ([]SearchHit, bool, error) {
 			switch name {
 			case "failing":
 				return nil, false, errors.New("disk gone")
