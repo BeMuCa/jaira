@@ -136,6 +136,9 @@
   // one included: what the fetch brought — a teammate's sorting, a person
   // renamed — shows within a beat instead of waiting for the next minute's
   // reread.
+  // The message the last beat left in error, so a good beat clears that one
+  // and not the message of a failed write.
+  let beatError = '';
   async function heartbeat() {
     const fetched = sync.last_fetch;
     try {
@@ -143,12 +146,21 @@
     } catch (e) {
       // An HTTP error is an answer: the command runs and says what is wrong.
       if (e instanceof HttpError) {
-        lostSince = null;
-        error = `jaira web answered ${e.status}: ${e.message}`;
+        // Contact is back, so the page rereads first; the message goes on after
+        // it, as a successful load clears error.
+        if (lostSince) {
+          lostSince = null;
+          await load();
+        }
+        beatError = error = `jaira web answered ${e.status}: ${e.message}`;
       } else {
         lostSince ??= new Date().toISOString();
       }
       return;
+    }
+    if (beatError) {
+      if (error === beatError) error = '';
+      beatError = '';
     }
     if (lostSince) {
       lostSince = null;
