@@ -2,7 +2,7 @@
 // the optimistic overlay and what a retry sends. No rule of the gate is here;
 // the page asks only for what a refusal names in needs.
 export interface Refusal {
-  refused: { code: string; field?: string; message: string }[];
+  refused: { message: string }[];
   force_allowed: boolean;
   needs: string[];
 }
@@ -10,10 +10,8 @@ export interface Refusal {
 export interface MoveResult {
   id: string;
   moved: boolean;
-  unchanged?: boolean;
   refusal?: Refusal;
   overrode?: { message: string }[];
-  dod_unticked?: number;
   trim_error?: string;
   error?: string;
   ticket?: { updated_at?: string };

@@ -21,6 +21,15 @@
     if (dlg && !dlg.open) dlg.showModal();
   });
 
+  // A button that is disabled or taken off drops the focus to the page, where
+  // m and b would work again: the dialog takes it back.
+  $effect(() => {
+    void d.busy;
+    void confirming;
+    const a = document.activeElement as HTMLButtonElement | null;
+    if (dlg && (a?.disabled || !dlg.contains(a))) dlg.focus();
+  });
+
   function key(e: KeyboardEvent) {
     if (e.key !== 'f' || e.ctrlKey || e.metaKey || e.altKey || !forcible.length || d.busy) return;
     if ((e.target as Element).closest('input, textarea')) return;
@@ -30,7 +39,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<dialog bind:this={dlg} onclose={() => close(d)} onkeydown={key} aria-label="Move to {d.lane}">
+<dialog class="modal" tabindex="-1" bind:this={dlg} onclose={() => close(d)} onkeydown={key} aria-label="Move to {d.lane}">
   <h2>Move to {d.lane}</h2>
   {#if d.failed}<p class="error" role="alert">{d.failed}</p>{/if}
   {#if d.pushError}<p class="error" role="alert">Not pushed yet: {d.pushError}</p>{/if}
@@ -76,11 +85,7 @@
 </dialog>
 
 <style>
-  dialog {
-    width: min(32rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem 1.1rem; overflow: auto; overflow-wrap: anywhere;
-    color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
-  }
-  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+  dialog { width: min(32rem, calc(100vw - 2rem)); overflow: auto; overflow-wrap: anywhere; }
   h2 { margin: 0 0 0.5rem; }
   ul { margin: 0 0 0.7rem; padding-left: 1.1rem; }
   p { margin: 0.2rem 0 0.5rem; }

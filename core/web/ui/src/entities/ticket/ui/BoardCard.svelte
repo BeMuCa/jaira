@@ -31,14 +31,13 @@
   </span>
 {/snippet}
 
-<div class="card" class:selected class:filed class:band={band !== ''} data-band={band || undefined}>
-  <!-- The whole card opens on a click. Not the title button stretched over it:
-       Firefox starts no drag from a button. The button stays the one control. -->
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <span class="hit" title={ticket.title} onclick={() => onopen(ticket.id)}></span>
+<!-- The whole card opens on a click, and Enter on the title button bubbles here.
+     The button is not stretched over the card: Firefox starts no drag from one. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="card" class:selected class:filed class:band={band !== ''} data-band={band || undefined} title={ticket.title} onclick={() => onopen(ticket.id)}>
   {@render bar('left', left)}
   <div class="rows">
-    <button class="title" onclick={() => onopen(ticket.id)} title={ticket.title}>{ticket.title}</button>
+    <button class="title">{ticket.title}</button>
     {#if goal}<p class="goal">{goal}</p>{/if}
     <p class="meta">
       <span class="handle">{ticket.handle}</span>
@@ -58,7 +57,7 @@
 <style>
   .card {
     --band-c: transparent;
-    position: relative; display: flex; gap: 0.45rem; padding: 0.55rem 0.5rem;
+    position: relative; cursor: pointer; display: flex; gap: 0.45rem; padding: 0.55rem 0.5rem;
     border: 1px solid var(--line); border-radius: 8px; background: var(--card);
     content-visibility: auto; contain-intrinsic-size: auto 5.5rem;
     transition: background var(--ease), border-color var(--ease);
@@ -70,10 +69,9 @@
 
   .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
   .title {
-    all: unset; cursor: pointer; font-weight: 600; line-height: 1.3;
+    all: unset; pointer-events: none; font-weight: 600; line-height: 1.3;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .hit { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: pointer; }
   .title:focus-visible { outline: none; }
   .card:has(.title:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
   .goal, .meta, .flags { margin: 0; font-size: 0.8rem; }

@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: critique
+status: in-progress
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,13 +21,24 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-21T21:23:32Z
+updated-at: 2026-12-21T21:39:46Z
 updated-by: Kinan
-claimed-by: DZQ75T-1744893
-claimed-at: 2026-12-21T20:51:05Z
+claimed-by: DZQ75T-3432986
+claimed-at: 2026-12-21T21:24:04Z
 outcome-what: "Board drag and drop: features/move-ticket (drag, multi-select, m lane picker, refusal/force dialog, optimistic overlay with held refresh), small edits to Board, BoardPage, App, keys.ts, BoardCard; browser test core/web/ui/e2e run by npm run e2e and CI job web-dist; spec and release note."
 outcome-why: The web board could not move a ticket.
 outcome-resolves: "DoD 1-9 are ticked with tests; DoD 10 (seen by a person, dark and light) is open for the person. The page has no gate rule of its own: it sends POST tickets/move and asks only for what a refusal names in needs. Checked: concurrency (in flight, older board answer, held refresh, two dialogs queue), error paths (network, 404/409, trim/push error, retry that never arrives), unusual input (blank fields, markup titles, foreign drops, unknown lane), permissions (ticket text drawn as text only; no new endpoint)."
+review-summary: |-
+  1 BLOCKER core/web/ui/src/app/model/store.svelte.ts:19: Object.assign gives live.data a new proxy on every state change, so BoardPage.svelte:35 settles the overlay on repo-list answers and pause/resume, and a landed card jumps back (DoD 8); assign only the keys that changed
+  2 core/web/ui/src/features/move-ticket/model/move.svelte.ts:107: return inside the group loop drops the unsent groups of a retry when the board is switched; send every group, skip only the page state
+  3 core/web/ui/src/features/move-ticket/ui/MoveDialog.svelte:68: focus falls to <body> when Retry is disabled while busy, so f is dead and the board keys m, z, c, b act behind the modal; bring focus back into the dialog
+  4 minor core/web/ui/src/entities/ticket/ui/BoardCard.svelte:38: the extra span.hit doubles the title's click handler; use one onclick on .card and pointer-events: none on .title
+  5 minor core/web/ui/src/features/move-ticket/model/moves.ts:16: dod_unticked is declared and never read; delete it
+  6 minor core/web/ui/src/features/move-ticket/ui/MoveDialog.svelte:79 and LanePicker.svelte:39: the dialog look is copied from RoadmapPage.svelte:285; put it once in app/styles.css
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Web drag and drop: move tickets between lanes, one or many
@@ -49,7 +60,7 @@ outcome-resolves: "DoD 1-9 are ticked with tests; DoD 10 (seen by a person, dark
 - [x] edge inputs, each with a node or browser check: a drop on the own lane sends nothing; a drop of text, a file or an epic-page ticket is ignored; an unknown lane is no drop target; a card that is on-ref-only, behind-ref or filed cannot be dragged or picked; a selected card that a refresh or filter took off the board is not moved; a blank question, reason or note keeps Retry disabled; ticket text in the dialogs is drawn as text, never as markup
   proof: core/web/ui/e2e/move.e2e.ts: own lane, foreign drops, unknown lane, filed card, gone selected card, blank question/reason, markup title as text; core/web/ui/src/features/move-ticket/model/select.test.ts for on-ref-only and behind-ref
 - [x] failure and concurrency: a network error or a 404/409 per ticket puts the card back and shows the message; a board answer older than the move does not make the card jump back; the live refresh always resumes, also when the dragged card or the board leaves the page mid-drag; a card whose move is in flight cannot be dragged again; trim_error and push_error of a landed move are shown
-  proof: core/web/ui/e2e/move.e2e.ts: network error, 404, 409, trim_error/push_error, in flight, write during drag, board leaving mid-drag; core/web/ui/src/features/move-ticket/model/moves.test.ts settled for the older board answer
+  proof: e2e 'a landed card does not jump back when the board answers late' (app/model/store.svelte.ts assigns only changed keys); 'a card in flight stays put'; 'a board switched during a retry of two groups still sends the second'
 - [x] a retry sends each ticket only the fields it was asked for (a note never lands on a ticket that needed none) and keeps what was already typed when the next refusal is a different one: signoff back to in-progress with a note, then refused by a gate, then forced, still stores the note
   proof: core/web/ui/e2e/move.e2e.ts: 'a note asked first survives a later gate refusal and the force' (signoff to human); core/web/ui/src/features/move-ticket/model/moves.test.ts 'retries: each ticket gets only the fields it was ever asked for'
 - [ ] seen by a person: in your own browser, drag one card and then three Ctrl-clicked cards: the drag image shows the count badge, the target lane and a thin empty strip light up, Esc puts the cards back, in dark and light theme
@@ -105,3 +116,37 @@ outcome-resolves: "DoD 1-9 are ticked with tests; DoD 10 (seen by a person, dark
 - 7VBM68 builds Accept in the panel; it can call move() of features/move-ticket. YWGZM3's filter hides cards, so the selection is cut to the cards on screen.
 - feat/8bkbnk is at 471319bb, before MF8HD1's panel (9f6785bd). BoardPage.svelte, App.svelte and keys.ts will conflict in a few lines when merged.
 - **2026-12-21 21:14 · Kinan** — Firefox (JAIRA_E2E_BROWSER=firefox, Playwright firefox-1572): 23/23, Chromium 23/23. Two Firefox-only faults found and fixed: no drag starts from a button, so BoardCard's click overlay is now its own span, not title::after; and Playwright's Firefox sends mousemove with buttons=1 right after dragstart, so the lost-dragend fallback ends a drag only on a move with no button down. CI runs Chromium only.
+- **2026-12-21 21:26 · Kinan** — critique round 1, whole diff at 668097cb. Six findings; 1 is the blocker, 2 and 3 are real faults, 4 to 6 are small.
+
+1. BLOCKER, DoD 8 is not met: a landed card can jump back to its old lane.
+- Seen in Chromium with the committed dist: GET .../board delayed by 700 ms, one card dragged todo to backlog. Lanes on screen: todo, backlog, todo (about 0.6 s), backlog. With no delay it does not show.
+- Cause: core/web/ui/src/app/model/store.svelte.ts:19 does Object.assign(live, s) on every state change. live is $state, so the raw s.data gets a new proxy each time even when it is the same board. The effect in pages/board/ui/BoardPage.svelte:35 ("each new board answer") therefore also runs for a repo-list answer, for connected, and for pause/resume. settled() in features/move-ticket/model/moves.ts:73 counts those as board answers (seen) and drops the overlay while the old board is still on screen.
+- Fix, tried in a scratch copy, the same run then shows todo, backlog only: in store.svelte.ts keep the last state and assign only the keys whose value is not === the last one. Do not patch settled() instead. The store fix also stops the whole board being recomputed on every pause and repo answer.
+- Test: add to core/web/ui/e2e/move.e2e.ts a drag with page.route('**/board?**') that fetches first and fulfils 700 ms later; sample the card's lane until the board has settled and assert it never returns to todo. The present test 'a card in flight stays put' (line 373) covers only answers that arrive before the move is answered.
+
+2. features/move-ticket/model/move.svelte.ts:107: 'if (gen !== generation) return' sits inside the loop over the groups.
+- A retry with two groups whose board is switched while the first is under way never sends the second. The person pressed Retry or Force for all of them and hears nothing. Found by reading, not run.
+- Fix: post every group; when the generation changed, skip only the bookkeeping (pending, results, dialog).
+
+3. features/move-ticket/ui/MoveDialog.svelte:68: after Retry, focus is on <body>.
+- Seen in Chromium: signoff to human, note filled, Retry clicked, refused again for the question. document.activeElement is BODY and f opens no confirm.
+- Cause: disabled={d.busy} on the focused button drops its focus. The confirm step at line 59 removes the focused button too.
+- From the code: keyTaken() then sees body as the target and no longer blocks, so m opens a picker over the dialog and b switches the board, which drops what was typed.
+- Fix: put focus back into the dialog whenever busy ends or confirming changes and the active element is no longer inside it. Extend the e2e test 'a note asked first survives...' to press f there instead of clicking Force.
+
+4. Small. entities/ticket/ui/BoardCard.svelte:38: span.hit exists only to be clicked and repeats the title button's onclick and title.
+- Simpler: one onclick on div.card, pointer-events: none on .title, no span and no .hit rule. Enter on the button still clicks and bubbles to the card. It also lets the flag tooltips (line 51) be hovered, which the overlay covers.
+- Not tried in Firefox. Run the e2e with JAIRA_E2E_BROWSER=firefox; if a drag then does not start, keep the span and say so in a note.
+
+5. Small. features/move-ticket/model/moves.ts:16: dod_unticked is declared and read nowhere. Delete the line.
+
+6. Small. MoveDialog.svelte:79 and LanePicker.svelte:39 repeat the dialog colours, border, shadow and backdrop of pages/roadmap/ui/RoadmapPage.svelte:285. Put that part once in app/styles.css and keep only the width in each file. ReviewPage's own dialog may stay as it is.
+
+Looked at and left alone:
+- One bulk endpoint, the asked memory, one request per group of equal needs, playwright under node --test, the CI steps in web-dist (notes 20:53).
+- Epic-list drop left out (note 20:53).
+- Esc and the board keys while focus is inside a dialog: keyTaken covers them.
+- Two drag MIME types beside features/assign-to-epic/model/drag.ts: a ticket of the epic page must not be a board drop (DoD 7).
+- DoD 10 stays open for the person.
+Rebuild and commit dist with the fix.
+- **2026-12-21 21:28 · Kinan** — Teamlead 2026-12-21: MF8HD1 is merged into origin/feat/web-board, now 4dcf961d; origin/feat/mf8hd1 is deleted. Merge origin/feat/web-board only, at the next code commit; keep both sides, rebuild core/web/ui/dist from source, never hand-merge dist.

@@ -104,7 +104,9 @@ async function send(d: Dialog, groups: { ids: string[]; body: Record<string, str
       d.failed = (e as Error).message;
       results = first ? g.ids.map((id) => ({ id, moved: false, error: d.failed })) : [];
     }
-    if (gen !== generation) return;
+    // The board was switched meanwhile: the other groups were still asked for
+    // and are still sent, but none of the answers is this page's any more.
+    if (gen !== generation) continue;
     for (const id of g.ids) {
       const updated = results.find((r) => r.id === id && r.moved)?.ticket?.updated_at;
       if (updated) move.pending[id] = { to: d.to, at: updated, seen: 0 };
@@ -116,6 +118,7 @@ async function send(d: Dialog, groups: { ids: string[]; body: Record<string, str
       else d.results[i] = r;
     }
   }
+  if (gen !== generation) return;
   d.busy = false;
   if (!worthTelling(d.results, d.pushError) && !d.failed) close(d);
   else if (!move.dialogs.includes(d)) move.dialogs.push(d);
