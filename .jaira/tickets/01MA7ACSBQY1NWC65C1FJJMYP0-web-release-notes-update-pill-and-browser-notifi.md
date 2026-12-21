@@ -18,23 +18,22 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:19Z
-updated-at: 2026-12-21T16:39:06Z
+updated-at: 2026-12-21T16:43:09Z
 updated-by: Kinan
 claimed-by: DZQ75T-629903
 claimed-at: 2026-12-21T16:19:06Z
 question: ""
-outcome-what: "Web release notes view (one version per page, newest first, '- !' highlighted, opens once after an upgrade), header update pill, header bell for browser notifications (off by default; human/signoff arrival or new question; click opens ticket). New GET /api/repos/{repo}/release and POST .../release/seen; seen/unread logic moved from internal/tui into core/release (NotesBase, MarkSeen, Pending) so TUI and web share NotesSeen/MarkNotesSeen."
-outcome-why: "The browser board had no way to show release notes, a newer-release notice or an alert when work waits for a person; the TUI had the first two. The person decided: bell in the header, server-side shared seen record."
-outcome-resolves: "DoD 1-6 of JJMYP0. Four categories checked: concurrency (notes-seen is a one-line file write, same as TUI; arrivals baseline is a single-tab module variable), error paths (fetch failure shows an error / silent, markSeen best effort, Notification constructor wrapped in try), unusual input (no notes, dev build gives no latest, no StateDir records nothing, denied/unsupported permission disables the bell), permissions (POST goes through the existing loopback/origin/JSON guard). Not tried by hand in a real browser: a person should click the bell, grant permission, and see a ticket move into human."
+outcome-what: "Critique fixes: mark-seen effect, single MarkNotesSeen, NotesBase test in core/release"
+outcome-why: "reload on #notes left notes unmarked; duplicate exported writer"
+outcome-resolves: "critique review-summary findings"
 review-summary: |-
-  core/web/ui/src/features/release-notes/ui/NotesPage.svelte:12 marks seen in onMount only when release.info is already loaded with unread>0; a reload on #notes mounts before the fetch answers, so the notes never get marked and pop again in web and TUI — replace onMount with an $effect on (repo, release.info?.unread) that calls markSeen once per repo
-  core/release/release.go:199 MarkNotesSeen now has one caller, MarkSeen — fold the dev-build guard into MarkNotesSeen (keep one exported writer of notes-seen) instead of two exported functions for the same file
-  internal/tui/releasenotes_test.go:158 TestNotesBase now tests core/release.NotesBase from the tui package — move the table into core/release (release_test.go) and unexport NotesBase, whose only caller is Pending
-  Left standing: Hub.Latest func field matches Hub.Open; App.svelte/Header changes are additive (route.ts and keys.ts untouched, notes view already existed); GET /release writing notes-seen when nothing is pending mirrors the TUI open path
-round: 2
+  core/web/ui/src/features/release-notes/model/release.svelte.ts:41 watchRelease keeps the module-level release state of the previous repo: loadRelease does unread=Math.max(old, new) and info stays the old repo answer until the fetch returns, so after a repo switch the Notes view shows repo A unread count beside repo B since, and NotesPage.svelte:13 effect can POST /release/seen for repo B off repo A unread>0 (B notes marked read in web and TUI without being shown) — reset release.info=null, release.unread=0, release.error="" at the top of watchRelease, so the state always belongs to the repo it was started for
+  Round 1 resolved (note 16:39): NotesPage mark is an $effect; one exported writer MarkNotesSeen with the dev guard; notesBase unexported, its table in core/release/release_test.go
+  Left standing: Hub.Latest/Handle.StateDir fields match Hub.Open; Latest reuses selfupdate.PollCache like internal/tui/updatecheck.go and internal/cli/newerrelease.go; the bell setting reuses shared/lib/theme readSetting/writeSetting; App.svelte/Header changes additive (extra snippet), route.ts and keys.ts untouched; GET /release writing notes-seen when nothing is pending mirrors the TUI open path (round 1)
+round: 3
 back-from: critique
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Web release notes, update pill and browser notifications
@@ -81,3 +80,5 @@ core/release/release.go:199 MarkNotesSeen now has one caller, MarkSeen — fold 
 internal/tui/releasenotes_test.go:158 TestNotesBase now tests core/release.NotesBase from the tui package — move the table into core/release (release_test.go) and unexport NotesBase, whose only caller is Pending
 Left standing: Hub.Latest func field matches Hub.Open; App.svelte/Header changes are additive (route.ts and keys.ts untouched, notes view already existed); GET /release writing notes-seen when nothing is pending mirrors the TUI open path
 - **2026-12-21 16:39 · Kinan** — Critique round 1 fixed: NotesPage mark-seen now an $effect (reload on #notes); MarkSeen folded into MarkNotesSeen (dev guard inside); NotesBase unexported, test moved to core/release. Checked: concurrency (marked guard, single writer file), error paths (write failure swallowed, notes show again), unusual input (dev/empty Current), permissions (state dir only). go test ./... -race green, npm test green, dist rebuilt.
+- **2026-12-21 16:40 · Kinan** — critique round 2: release.svelte.ts watchRelease must reset release.info/unread/error when it starts for a repo — today the sticky Math.max unread and the stale info of the previous repo carry over, and NotesPage's mark-seen effect can mark repo B read off repo A's unread count. Round 1 findings confirmed fixed.
+- **2026-12-21 16:43 · Kinan** — Critique round 2 fixed: watchRelease resets release.info/unread/error and sets a module-level current repo; loadRelease drops answers (and errors) for any other repo, so a slow response of repo A cannot land on B. Checked: concurrency (in-flight stale response), error paths (stale error dropped), unusual input (switch back to the same repo re-resets), permissions (none touched). No UI unit test: release.svelte.ts uses $state, which node --experimental-strip-types cannot run.
