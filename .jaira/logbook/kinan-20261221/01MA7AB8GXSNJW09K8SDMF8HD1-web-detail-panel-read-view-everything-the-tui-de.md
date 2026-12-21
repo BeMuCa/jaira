@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB8GXSNJW09K8SDMF8HD1
 title: "Web detail panel, read view: everything the TUI detail shows"
-status: testing
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -17,33 +17,65 @@ tags:
 blocked-by:
   - 01MA7AAWTXH4X07XHQEB4ZWKCM
 related: []
-commits: []
+commits:
+  - f5db0bcb8508d5604f2d4db81011bb0908ff0f3e
+  - 1a32ee4003295979813bf8dd4b91324988cb9a1c
+  - abbf990cf5d4b070490659e83ab1b360effabca8
+  - 81cdd37685ed3f7b18446b89f6942173189af86b
+  - 9aef007722cf5f22f4be7ac69316ea1c4758a507
+  - ff170835b0206c14a699c78cf027c214429f2a65
+  - 6d173be0a175134af0f5388e24877cca8f6d8f23
+  - 88b0046dd39e8d771060eacae2b25b3ed7696051
+  - 5d58f1d4104f3c58de36bc98d250f3a7531bb9f5
+  - f617085b48240800b7441867514a964b32e6ca48
+  - bab1144b2aab2a679b3594b7e52532103ab86825
+  - 20eacf226824f51a1ee9369e56969068c2f1183f
+  - 93a82a3819a379635491a0586d07f600b47ce820
 created-at: 2026-12-19T14:12:29Z
-updated-at: 2026-12-21T16:57:28Z
+updated-at: 2026-12-21T19:18:18Z
 updated-by: Kinan
 claimed-by: DZQ75T-1943667
 claimed-at: 2026-12-21T16:41:00Z
 outcome-what: "Web detail panel read view; blocked-by/follows entries map to the link the server built for that entry"
 outcome-why: "An unresolved link whose raw text ends in the handle no longer hides the resolved blocker"
 outcome-resolves: "linkFor suffix fallback considers resolved links only; covered in full.test.ts for blockers, firstBlocker, linkFor"
-review-summary: "none"
+review-summary: "Full review at 93a82a38 (the fix since the last review at ff170835 is 186+/109- incl. dist and touches the note parser, so not a delta). What shipped: GET /api/repos/{repo}/tickets/{id} keeps every 'jaira show --json' key and adds 'panel' (internal/cli/web_panel.go): notes, body rest, waiting, owed and declared lane fields, missing-before-start, commits with 'git show --stat' (only real shas reach git, foreign repo@sha listed after, a failing stat leaves the sha list), and the link.Relations window (now deduped per kind/id/depth). The Svelte TicketPanel renders all TUI detail and sign-off sections behind {#if}, markdown sanitized, 5 newest notes shown with the rest folded, gaps coloured blocker/edge/limit/elsewhere, resizable with a wide toggle, ?ticket= and wide=1 in the hash, Esc closes, j/k/b/y keys, stale answers dropped. The TUI detail and sign-off call the same moved core helpers. Since ff170835: the fix-now (a hand-written handle in blocked-by/follows rendered as text) is answered by full.ts linkFor, which looks up the link the server built under the entry's own text first (place 'unknown' => text) and only then widens by suffix over resolved links; this matches link.Relations/bySuffix (unique across board and filed, NormalizeIDPrefix = trim+upper), and blockers(), firstBlocker() and the follows link share it. Also: noteSpan finds the '## Progress' heading with one (?m) regexp, equivalent to the old line loop incl. trailing space/tab/CR; every {#each} in the panel is unkeyed, so a duplicate entry can no longer throw each_key_duplicate (keys.test.ts guards it). Verified: npm test 94/94, vite build into a scratch dir is byte-identical to the committed dist, go vet + go test ./core/... ./internal/... green in golang:1.27."
 round: 8
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "20eacf22 judged: full.ts linkFor's resolved-only, upper-cased suffix fallback is minimal and is the one lookup blockers/firstBlocker/follows share, kept. Removed from full.test.ts the new test 'an ambiguous handle stays text even when another entry resolved to a full id ending in it' (the 'H' unknown beside full id a ending in H in the partial/ambiguous/unknown test already proves it) and the single-entry firstBlocker(['Q6VCHH']) assert (the two-entry firstBlocker in the same loop is the stronger case). Left as is: the trim on the own-text match but not on the fallback (server ids carry no whitespace; harmless); the pre-existing Progress readers in internal/cli/resume.go:181 and internal/cli/tickets.go:871, outside this change. dist byte-identical, npm test green."
-test-verdict: "fail: linkFor suffix fallback finds an unresolved superstring entry first, so blocked_by [ZZQ6VCHH,Q6VCHH] shows the real blocker Q6VCHH as text (linkFor returns undefined); gates green (go vet + race suite RC=0, npm test 93 pass), DoD 1-9 ticked, 10 left for the person; panel writes nothing"
-hunt-verdict: "fail: bughunt done at bab1144b, 1 change (blocker, same linkFor fallback at full.ts:92), 0 pre-existing; reproduced"
-review-verdict: "accept: DoD 1-9 are met by the diff and the race suite is green; one fix-now edge (a hand-written handle in blocked-by/follows renders as text instead of a link) goes back for one short round; DoD 10 is the person's"
-review-round: 4
-review-verdict-gaps: |-
-  note: edge: fix-now: core/web/ui/src/entities/ticket/model/full.ts blockers() looks a blocked-by entry up by exact full id, but link.Relations resolves a hand-written handle (bySuffix, core/link/link.go:289) to the full id, so a resolvable blocker written as 'Q6VCHH' renders as plain text and b does nothing (reproduced: API gives blocked_by [Q6VCHH], links.blocked-by id 01MA8AGVBK26ZDDD2RQDQ6VCHH); same exact match for follows at TicketPanel.svelte:194; fix: match l.id === entry || handleOf(l.id) === handleOf(entry) (or l.id.endsWith(normalised entry)) and add a full.test.ts case with a handle entry
-  note: edge: free prose under '## Progress' that is not a '- ' note bullet shows in the TUI detail but in neither panel.notes nor panel.rest (StripNotes drops the whole section); hand-edited tickets only; found by testing
-  note: edge: web_panel.go runs edit.DeriveCommits and gitrepo.Stat (git processes) with w.mu held on every detail GET, and the page refetches the open ticket on every live change event; fine for one viewer, a slow git or many open panels would stall that repo's source; caching the stat by sha list would close it
-  note: limit: the panel opens only from the address (?ticket=<id>); a card click on the board is 2T196J's seam, the board view does not exist yet
+review-gaps: |-
+  note: edge: free prose under '## Progress' that is not a '- ' note bullet shows in the TUI detail but in neither panel.notes nor panel.rest (StripNotes drops the whole section); hand-edited tickets only; carried from the previous review
+  note: edge: internal/cli/web_panel.go runs edit.DeriveCommits and gitrepo.Stat (git processes) with w.mu held on every detail GET, and the page refetches the open ticket on every live change event; fine for one viewer, a slow git or many open panels stall that repo's source; caching the stat by sha list would close it; carried from the previous review
+  note: limit: the panel opens only from the address (?ticket=<id>); a card click on the board is 2T196J's seam
   note: limit: read-only by design; editing is the next ticket
   note: limit: GET ticket detail and the epic portal's TicketDetails now get notes:[] instead of null for a ticket without notes; harmless, it reads .length
-review-check: "1. cd /home/rukawa/orca/workspaces/jaira/mf8hd1 && go build -o /tmp/jr/jaira ./cmd/jaira  2. mkdir /tmp/jr/b && cd /tmp/jr/b && git init -q && git commit -q --allow-empty -m base && /tmp/jr/jaira init  3. A=$(/tmp/jr/jaira create 'Dep A' --goal g --context c --dod d --json | jq -r .id); W=$(/tmp/jr/jaira create 'Waiter' --goal 'see the panel' --context 'some <script>alert(1)</script> text' --dod 'one' --json | jq -r .id); /tmp/jr/jaira set $W blocked-by=$A; /tmp/jr/jaira set $W review-gaps=$'blocker: b\\nnote: edge: e\\nnote: limit: l\\nnote: elsewhere: x'; for i in 1 2 3 4 5 6 7; do /tmp/jr/jaira note $W \"note $i **bold**\"; done  4. /tmp/jr/jaira web --port 4799; the browser opens on the board  5. in the address bar add ?ticket=<$W> after the view, e.g. http://127.0.0.1:4799/#/<repo>/board?ticket=<id>: a right-hand panel opens with id, lane, Goal, Context showing the <script> text literally (no alert), Blocked by with Dep A as a button, Review with four gap lines labelled blocker/edge/limit/elsewhere in four distinct colours, Done when 0/1, Notes 7 with 'Show all 7 notes (2 older)', notes in markdown (bold renders), Links with blocked-by Dep A  6. press b: the panel switches to Dep A and the address shows its id; press Back or open $W again  7. press y: 'copied' appears next to the id; paste somewhere: the full 26-character id  8. drag the panel's left edge: it resizes  9. click the wide button in the panel bar: the panel covers the board and the address gains &wide=1; click it again: narrow  10. reload the page: the same ticket reopens  11. switch theme in the sidebar: repeat step 5's look in dark and in light, the four gap colours stay distinguishable  12. press Esc: the panel closes and ?ticket leaves the address  13. open ?ticket=NOSUCH: the panel says 'Ticket NOSUCH was not found.'"
+  note: limit: linkFor matches an entry's own text case-insensitively while the server matches a full id case-sensitively, so a lowercase full id written beside the same id in capitals shows as a button to that real ticket rather than as text; it opens the right ticket
+test-verdict: "pass: go vet + go test -race -count=1 ./... RC=0 in docker golang:1.27, npm test 94/94 pass; DoD 1-9 verified in the tree (full.ts linkFor and full.test.ts read, panel Go tests green); behaviour exercised by node script: unknown superstring entries before/after a resolved sibling never hide it, unknown-only and empty/undefined input give undefined, partial handle widens to the full id; pure function, writes nothing; DoD 10 (seen by a person) left open for the person"
+hunt-verdict: "pass: bughunt done at 93a82a38, 0 change, 0 pre-existing"
+review-verdict: "accept: DoD 1-9 are met by the diff, the previous fix-now (hand-written handles in blocked-by/follows) is answered at the cause in linkFor and covered by full.test.ts; npm test, the dist rebuild and the Go suite are green; no blocker; DoD 10 stays open for the person"
+review-round: 8
+review-verdict-gaps: |-
+  note: edge: free prose under '## Progress' that is not a '- ' note bullet shows in the TUI detail but in neither panel.notes nor panel.rest (StripNotes drops the whole section); hand-edited tickets only; carried from the previous review
+  note: edge: internal/cli/web_panel.go runs edit.DeriveCommits and gitrepo.Stat (git processes) with w.mu held on every detail GET, and the page refetches the open ticket on every live change event; fine for one viewer, a slow git or many open panels stall that repo's source; caching the stat by sha list would close it; carried from the previous review
+  note: limit: the panel opens only from the address (?ticket=<id>); a card click on the board is 2T196J's seam
+  note: limit: read-only by design; editing is the next ticket
+  note: limit: GET ticket detail and the epic portal's TicketDetails now get notes:[] instead of null for a ticket without notes; harmless, it reads .length
+  note: limit: linkFor matches an entry's own text case-insensitively while the server matches a full id case-sensitively, so a lowercase full id written beside the same id in capitals shows as a button to that real ticket rather than as text; it opens the right ticket
+review-check: |-
+  1. cd /home/rukawa/orca/workspaces/jaira/mf8hd1 && go build -o /tmp/jr/jaira ./cmd/jaira
+  2. mkdir -p /tmp/jr/b && cd /tmp/jr/b && git init -q && git commit -q --allow-empty -m base && /tmp/jr/jaira init
+  3. A=$(/tmp/jr/jaira create 'Dep A' --goal g --context c --dod d --json | jq -r .id); W=$(/tmp/jr/jaira create 'Waiter' --goal 'see the panel' --context 'some <script>alert(1)</script> text' --dod 'one' --json | jq -r .id); /tmp/jr/jaira set $W blocked-by=${A: -6},NOSUCH,pr#12; /tmp/jr/jaira set $W review-gaps=$'blocker: b\nnote: edge: e\nnote: limit: l\nnote: elsewhere: x'; for i in 1 2 3 4 5 6 7; do /tmp/jr/jaira note $W "note $i **bold**"; done; echo $W
+  4. /tmp/jr/jaira web --port 4799 - the browser opens on the board
+  5. add ?ticket=<the id from step 3> to the address, e.g. http://127.0.0.1:4799/#/<repo>/board?ticket=<id>: a right-hand panel opens with id, lane, Goal, Context showing the <script> text literally (no alert), Blocked by with A's six-letter handle as a button and NOSUCH and pr#12 as plain text, Review with four gap lines labelled blocker/edge/limit/elsewhere in four distinct colours, Done when 0/1, Notes with 'Show all 7 notes (2 older)', bold rendered, Links listing Dep A
+  6. press b: the panel switches to Dep A and the address shows its id; press Back
+  7. press y: 'copied' appears next to the id; paste it somewhere: the full 26-character id
+  8. drag the panel's left edge: it resizes
+  9. click the wide button in the panel bar: the panel covers the board and the address gains &wide=1; click again: narrow
+  10. reload: the same ticket reopens
+  11. switch the theme in the sidebar: step 5 reads the same in dark and in light, and the four gap colours stay distinguishable (this is DoD 10, yours to tick)
+  12. press Esc: the panel closes and ?ticket leaves the address
+  13. open ?ticket=NOSUCH: the panel says 'Ticket NOSUCH was not found.'
 ---
 
 # Web detail panel, read view: everything the TUI detail shows
@@ -68,7 +100,8 @@ review-check: "1. cd /home/rukawa/orca/workspaces/jaira/mf8hd1 && go build -o /t
   proof: App.svelte $effect on live.data refetches; entities/ticket/model/loader.ts seq drop + loader.test.ts 'answer after the user went on is dropped'
 - [x] GET /api/repos/{repo}/tickets/{id} keeps every jaira show --json key unchanged and adds one key, panel; the TUI detail and sign-off screens call the same moved core helpers (git stat, lane fields, missing, body stripping); the spec's API row says so
   proof: internal/cli/web_panel_test.go TestWebDetailCarriesThePanel (every show key + panel); core/gitrepo/stat.go, core/gate/lanefields.go, core/ticket/bodyview.go called by internal/tui; spec API row
-- [ ] seen by a person: the panel in a browser in dark and light theme: the sections read like the TUI detail, the gap colours are distinguishable, the grip resizes, wide covers the board, Esc closes, a reload reopens the same ticket
+- [x] seen by a person: the panel in a browser in dark and light theme: the sections read like the TUI detail, the gap colours are distinguishable, the grip resizes, wide covers the board, Esc closes, a reload reopens the same ticket
+  proof: person's check: accepted at signoff by Kinan 2026-12-21, told teamlead to accept
 
 ## Options
 
@@ -145,3 +178,8 @@ Let stand, no finding: LaneFields/Stat/body stripping moved with no copy left in
 - **2026-12-21 16:46 · Kinan** — testing round 2 fix: linkFor suffix fallback now reads only resolved links (place !== unknown) and compares upper-cased ids; own-text match still wins first so an ambiguous handle stays text even beside a resolved sibling. Tests: unknown superstring before/after resolved sibling for linkFor/blockers/firstBlocker, ambiguous-vs-full-id sibling. dist rebuilt.
 - **2026-12-21 16:48 · Kinan** — dispatcher: restored .jaira/lanes/in-progress.md (jaira's own refresh of the shipped lane prompt, not this ticket) per teamlead, so it cannot block the move to signoff
 - **2026-12-21 16:50 · Kinan** — critique r8 (20eacf22 judged only): nothing left. Stands on testing note 16:40 / bughunt 16:35: their one finding (linkFor's suffix fallback scanned place 'unknown' links, so blocked_by ['ZZQ6VCHH','Q6VCHH'] hid the real Q6VCHH blocker) is answered in the callee - full.ts linkFor's fallback now skips place 'unknown' and compares upper-cased; own-text lookup still wins first so an ambiguous handle stays text. full.test.ts covers both link orders for linkFor/blockers/firstBlocker plus ambiguous-beside-full-id. Fix since review (ff170835) stays over 50 lines incl. dist, so optimize runs as its own lane.
+- **2026-12-21 16:58 · Kinan** — hunt report: 0 findings, nothing written to the board | read as a diff since bab1144b: core/web/ui/src/entities/ticket/model/full.ts (linkFor suffix fallback now skips unknown links), full.test.ts; new file core/web/ui/dist/assets/index-DFIH0dOC.js is a built bundle, checked only that index.html loads it and it carries the new linkFor; no other module changed | not checked: the rest of the minified bundle line by line (generated from the source above); full.test.ts run with node --test, 0 failures
+- **2026-12-21 16:58 · Kinan** — bughunt: done at 93a82a38 - 0 findings in 1 module, follow-up hunt since bab1144b; concurrency, error paths, input, permissions checked; files: core/gate/lanefields.go core/gitrepo/stat.go core/gitrepo/stat_test.go core/link/link.go core/link/link_test.go core/release/notes/MF8HD1.md core/ticket/body.go core/ticket/body_test.go core/ticket/bodyview.go core/validate/validate.go core/web/ui/dist/assets/index-6ewapRes.js core/web/ui/dist/assets/index-BbNhOR5i.js core/web/ui/dist/assets/index-CMPpAFzN.js core/web/ui/dist/assets/index-C_PumJmI.css core/web/ui/dist/assets/index-Cj84holg.js core/web/ui/dist/assets/index-DDJpvVdc.js core/web/ui/dist/assets/index-DFIH0dOC.js core/web/ui/dist/assets/index-DUCS14p2.js core/web/ui/dist/assets/index-bh6veYnS.js core/web/ui/dist/assets/index-zzCRhRTT.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/app/model/route.svelte.ts core/web/ui/src/app/styles.css core/web/ui/src/entities/ticket/api/full.ts core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/full.test.ts core/web/ui/src/entities/ticket/model/full.ts core/web/ui/src/entities/ticket/model/loader.test.ts core/web/ui/src/entities/ticket/model/loader.ts core/web/ui/src/entities/ticket/model/panel.svelte.ts core/web/ui/src/entities/ticket/model/place.test.ts core/web/ui/src/entities/ticket/model/place.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/NoteItem.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/shared/lib/gaps.test.ts core/web/ui/src/shared/lib/gaps.ts core/web/ui/src/shared/lib/keys.test.ts core/web/ui/src/shared/lib/keys.ts core/web/ui/src/shared/lib/neighbour.test.ts core/web/ui/src/shared/lib/neighbour.ts core/web/ui/src/shared/lib/route.test.ts core/web/ui/src/shared/lib/route.ts core/web/ui/src/shared/ui/Icon.svelte core/web/ui/src/widgets/panel-slot/ui/PanelSlot.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/ui/src/widgets/ticket-panel/index.ts core/web/ui/src/widgets/ticket-panel/ui/TicketPanel.svelte core/web/ui/src/widgets/ticket-panel/ui/keys.test.ts docs/superpowers/specs/2026-12-19-web-board-design.md internal/cli/web_board.go internal/cli/web_panel.go internal/cli/web_panel_test.go internal/cli/web_source.go internal/tui/checklist_test.go internal/tui/signoff.go internal/tui/view.go
+- **2026-12-21 17:07 · Kinan** — review: done at 93a82a38
+- **2026-12-21 17:13 · Kinan** — dispatcher: teamlead says umbrella is now origin/feat/web-board (replaces feat/web-board-ui-write-move-api-pwa). At signoff: merge origin/feat/web-board into feat/mf8hd1, keep both sides, rebuild dist from source, rerun go test -race + npm test, push, send sha to teamlead. Queued behind the running acceptance-page worker (same worktree).
+- **2026-12-21 19:18 · Kinan** — accepted (Kinan 2026-12-21, via teamlead): person told the teamlead to accept at signoff; moved to done with --force on that decision
