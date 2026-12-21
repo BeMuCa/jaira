@@ -40,7 +40,7 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 	if _, err := Writable(s, cur); err != nil {
 		return nil, err
 	}
-	if _, err := s.Mutate(cur.ID, func(t *ticket.Ticket) error {
+	wrote, err := s.Mutate(cur.ID, func(t *ticket.Ticket) error {
 		if err := stale(t, e.IfVersion); err != nil {
 			return err
 		}
@@ -68,11 +68,12 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 		}
 		t.Doc().SetBody(body)
 		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 	// The body changed, so readiness may have too.
-	return refreshReady(s, cur.ID)
+	return refreshOwn(s, wrote)
 }
 
 // AddItems appends new items to a section, inside the right heading: a checkbox

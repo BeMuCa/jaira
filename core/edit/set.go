@@ -248,7 +248,7 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 	if err != nil {
 		return nil, err
 	}
-	if t, err = refreshReady(s, t.ID); err != nil {
+	if t, err = refreshOwn(s, t); err != nil {
 		return nil, err
 	}
 	return &SetResult{Ticket: t, Before: cur, Landed: landed}, nil
@@ -270,6 +270,21 @@ func refreshReady(s *ticket.Store, id string) (*ticket.Ticket, error) {
 	return s.Mutate(id, func(t *ticket.Ticket) error {
 		return ticket.SetReady(t.Doc(), gate.Ready(t))
 	})
+}
+
+// refreshOwn is refreshReady for a caller that answers with the ticket: the
+// result is the state wrote left. Where another writer got in between the write
+// and the flag, that is wrote itself, as it was before them.
+func refreshOwn(s *ticket.Store, wrote *ticket.Ticket) (*ticket.Ticket, error) {
+	alone := false
+	t, err := s.Mutate(wrote.ID, func(t *ticket.Ticket) error {
+		alone = t.Version() == wrote.Version()
+		return ticket.SetReady(t.Doc(), gate.Ready(t))
+	})
+	if err != nil || alone {
+		return t, err
+	}
+	return wrote, nil
 }
 
 // SetBody replaces a ticket's body, the checklists with it.

@@ -194,7 +194,11 @@ func (w *webSource) Detail(id string) (map[string]any, error) {
 		}
 		return nil, err
 	}
-	t = w.s.Newest(t)
+	return w.detailOf(w.s.Newest(t), path)
+}
+
+// detailOf is Detail of a ticket already in hand; w.mu is held.
+func (w *webSource) detailOf(t *ticket.Ticket, path string) (map[string]any, error) {
 	set, err := lane.LoadBoard(w.root, lane.BoardOf(t))
 	if err != nil {
 		if set, err = lane.Load(w.root); err != nil {
