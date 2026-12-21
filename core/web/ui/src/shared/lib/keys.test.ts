@@ -61,3 +61,8 @@ test('controlOwns: Enter on a button or link and arrows in a list stay with the 
   assert.equal(controlOwns(press('e', { target: inside('button') })), false);
   assert.equal(controlOwns(press('Enter', { target: inside('ul') })), false);
 });
+
+test('m is the move key', () => {
+  assert.equal(boardKey(press('m')), 'move');
+  assert.equal(boardKey(press('M')), null);
+});

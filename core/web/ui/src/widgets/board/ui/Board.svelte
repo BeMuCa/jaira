@@ -4,6 +4,7 @@
   import { columns, type BoardData } from '@/entities/board';
   import { laneColour } from '@/entities/lane';
   import { BoardCard, cardFlags, milestoneColours, tagColours } from '@/entities/ticket';
+  import { beginDrag, canDrag, carriesMove, dragged, endDrag, move, moveTo, range, startMoveDrag, toggle } from '@/features/move-ticket';
   import Icon, { type IconName } from '@/shared/ui/Icon.svelte';
 
   let { data, widen, band, selected = '', onopen }: {
@@ -23,16 +24,58 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [send, receive] = crossfade({ duration: still ? 0 : 240 });
   const glide = still ? 0 : 200;
+
+  // The lane the pointer is over, when a drop there would move something.
+  let over = $state('');
+
+  // Ctrl or Cmd picks a card, Shift a range of its lane; neither opens it.
+  function pick(e: MouseEvent, id: string, lane: string[], can: boolean) {
+    if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!can) return;
+    move.picked = e.shiftKey ? range(move.picked, lane, move.anchor, id) : toggle(move.picked, id);
+    if (!e.shiftKey) move.anchor = id;
+  }
+
+  function start(e: DragEvent, id: string, title: string) {
+    const ids = dragged(id, move.picked);
+    startMoveDrag(e, ids, title);
+    beginDrag(ids);
+  }
+
+  // Only our own drag, onto a lane the board has, with a card from elsewhere.
+  function dragover(e: DragEvent, lane: string, unknown: boolean | undefined) {
+    if (unknown || !move.dragging || !carriesMove(e)) return;
+    e.preventDefault();
+    const here = new Set((data.tickets[lane] ?? []).map((t) => t.id));
+    over = move.dragging.every((id) => here.has(id)) ? '' : lane;
+  }
+
+  function dragleave(e: DragEvent) {
+    if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) over = '';
+  }
+
+  function drop(e: DragEvent, lane: string) {
+    over = '';
+    const ids = move.dragging;
+    if (!ids || !carriesMove(e)) return;
+    e.preventDefault();
+    endDrag();
+    void moveTo(data, ids, lane);
+  }
 </script>
 
 <div class="board">
   {#each cols as c (c.lane.id)}
     {#if c.thin}
-      <section class="lane thin" aria-label="{c.title}, empty" style:--lane={laneColour(c.lane.id)}>
+      <section class="lane thin" data-lane={c.lane.id} class:over={over === c.lane.id} aria-label="{c.title}, empty" style:--lane={laneColour(c.lane.id)}
+        ondragover={(e) => dragover(e, c.lane.id, c.lane.unknown)} ondragleave={dragleave} ondrop={(e) => drop(e, c.lane.id)}>
         <span class="vname">{c.title}</span>
       </section>
     {:else}
-      <section class="lane" aria-label={c.title} style:--lane={laneColour(c.lane.id)}>
+      <section class="lane" data-lane={c.lane.id} class:over={over === c.lane.id} aria-label={c.title} style:--lane={laneColour(c.lane.id)}
+        ondragover={(e) => dragover(e, c.lane.id, c.lane.unknown)} ondragleave={dragleave} ondrop={(e) => drop(e, c.lane.id)}>
         <header>
           <span class="kind" title={c.lane.kind}><Icon name={KIND[c.lane.kind] ?? 'work'} size={15} /></span>
           <h2>{c.title}</h2>
@@ -41,7 +84,17 @@
         </header>
         <ul class="cards">
           {#each c.cards as card (card.key)}
-            <li animate:flip={{ duration: glide }} in:receive={{ key: card.key }} out:send={{ key: card.key }}>
+            {@const id = card.ticket.id}
+            {@const can = canDrag(card.ticket, card.filed, move.pending)}
+            {@const picked = !card.filed && move.picked.includes(id)}
+            <!-- The title button stays the control; the keyboard's drag is m. -->
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+            <li animate:flip={{ duration: glide }} in:receive={{ key: card.key }} out:send={{ key: card.key }}
+              data-id={card.filed ? undefined : id} draggable={can} class:picked aria-label={picked ? `picked: ${card.ticket.title}` : undefined}
+              onclickcapture={(e) => pick(e, id, c.cards.filter((x) => canDrag(x.ticket, x.filed, move.pending)).map((x) => x.ticket.id), can)}
+              onmousedown={(e) => e.shiftKey && e.preventDefault()}
+              ondragstart={(e) => can && start(e, id, card.ticket.title)}
+              ondragend={() => { over = ''; endDrag(); }}>
               <BoardCard
                 ticket={card.ticket} filed={card.filed}
                 flags={cardFlags(card.ticket, c.lane, unsent)}
@@ -74,6 +127,10 @@
   /* Two stacked cards are told apart by shade, in place of a frame. */
   .cards > li:nth-child(even) :global(.card:not(.selected)) { background: color-mix(in srgb, var(--card) 94%, var(--text)); }
   .cards > li { list-style: none; }
+  .cards > li.picked :global(.card) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .lane.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--well)); }
+  /* The drop line: the card lands on top. */
+  .lane.over .cards { box-shadow: inset 0 3px 0 var(--accent); }
 
   @media (max-width: 699px) {
     .board { padding: 0.25rem 0.75rem 0.75rem; }

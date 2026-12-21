@@ -17,7 +17,7 @@
   import { install, installApp } from './model/install.svelte';
   import { go, route } from './model/route.svelte';
   import { shell } from './model/shell.svelte';
-  import { live, refresh, select, start } from './model/store.svelte';
+  import { live, pause, refresh, resume, select, start } from './model/store.svelte';
   import { setMode, theme } from './model/theme.svelte';
 
   onMount(start);
@@ -153,6 +153,9 @@
           {:else if live.data}
             <BoardPage
               data={live.data}
+              repo={live.repo}
+              hold={(on) => (on ? pause() : resume())}
+              {refresh}
               stale={error}
               notice={shell.notice}
               ticket={ticket?.id ?? route.ticket}

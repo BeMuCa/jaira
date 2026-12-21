@@ -14,8 +14,8 @@ export const closesPanel = (e: KeyLike) =>
   !e.target?.closest?.(EDITABLE);
 
 // The board's own keys, the terminal board's: z widens the empty lanes, c
-// turns the band round a worked card off, b goes to the next board. Never
-// while typing, and never with a modifier (Ctrl-C is copy).
+// turns the band round a worked card off, b goes to the next board, m moves a
+// card. Never while typing, and never with a modifier (Ctrl-C is copy).
 export interface BoardKeyLike extends KeyLike {
   ctrlKey: boolean;
   metaKey: boolean;
@@ -27,9 +27,9 @@ export interface BoardKeyLike extends KeyLike {
 export const keyTaken = (e: BoardKeyLike) =>
   e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !!e.target?.closest?.(EDITABLE);
 
-export function boardKey(e: BoardKeyLike): 'widen' | 'band' | 'board' | null {
+export function boardKey(e: BoardKeyLike): 'widen' | 'band' | 'board' | 'move' | null {
   if (keyTaken(e)) return null;
-  return e.key === 'z' ? 'widen' : e.key === 'c' ? 'band' : e.key === 'b' ? 'board' : null;
+  return e.key === 'z' ? 'widen' : e.key === 'c' ? 'band' : e.key === 'b' ? 'board' : e.key === 'm' ? 'move' : null;
 }
 
 // The keys that work on every page, the terminal board's: L opens the

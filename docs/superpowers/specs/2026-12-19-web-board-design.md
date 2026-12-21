@@ -239,9 +239,11 @@ two stacked cards apart in place of a frame.
   view's epic list. Dropping on its own lane does nothing.
 - A drop is a move with the same gate as `jaira move`. Refused: the card jumps
   back and the reason is shown, naming the rule; a person can retry with
-  "force" (TUI `f`) after confirming. A move into a lane that requires a
-  question opens the question field; into a lane that needs outcome flags
-  (in-progress) opens the three outcome fields.
+  "force" (TUI `f`) after confirming. The page has no gate rule of its own: it
+  asks exactly for the fields the refusal names in `needs` (question, reason,
+  the note of a send-back, the three outcome fields).
+- One card or many go through `POST tickets/move`. When every ticket moved and
+  there is nothing to say, no dialog opens: the board shows it.
 - A ticket that is read-only (`on-ref-only`, `behind-ref`, in the logbook) is
   not draggable; its card says why.
 - Multi-select (D10): Ctrl/Cmd-click toggles a card, Shift-click selects a range

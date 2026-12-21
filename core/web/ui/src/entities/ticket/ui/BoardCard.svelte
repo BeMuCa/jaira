@@ -32,6 +32,10 @@
 {/snippet}
 
 <div class="card" class:selected class:filed class:band={band !== ''} data-band={band || undefined}>
+  <!-- The whole card opens on a click. Not the title button stretched over it:
+       Firefox starts no drag from a button. The button stays the one control. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <span class="hit" title={ticket.title} onclick={() => onopen(ticket.id)}></span>
   {@render bar('left', left)}
   <div class="rows">
     <button class="title" onclick={() => onopen(ticket.id)} title={ticket.title}>{ticket.title}</button>
@@ -69,10 +73,9 @@
     all: unset; cursor: pointer; font-weight: 600; line-height: 1.3;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  /* The whole card is the click target; the button stays the one control. */
-  .title::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+  .hit { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: pointer; }
   .title:focus-visible { outline: none; }
-  .title:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .card:has(.title:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
   .goal, .meta, .flags { margin: 0; font-size: 0.8rem; }
   .goal { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { display: flex; gap: 0.5rem; min-width: 0; color: var(--muted); }
