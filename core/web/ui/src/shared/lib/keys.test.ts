@@ -36,3 +36,11 @@ test('L is the roadmap key everywhere, but not while typing or with a modifier',
   for (const where of ['input', 'textarea', 'select', '[contenteditable]', 'dialog', '[role="dialog"]'])
     assert.equal(globalKey(press('L', { target: inside(where) })), null, where);
 });
+
+test('keyTaken: a modifier, a handled key or a field takes the key', async () => {
+  const { keyTaken } = await import('./keys.ts');
+  assert.equal(keyTaken(press('e')), false);
+  assert.equal(keyTaken(press('e', { altKey: true })), true);
+  assert.equal(keyTaken(press('e', { defaultPrevented: true })), true);
+  assert.equal(keyTaken(press('e', { target: inside('dialog') })), true);
+});

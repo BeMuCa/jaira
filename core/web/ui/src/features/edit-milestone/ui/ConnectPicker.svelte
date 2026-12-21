@@ -1,6 +1,4 @@
 <script lang="ts">
-  import Modal from './Modal.svelte';
-
   // The milestones a [+] may connect: the server leaves out the bubble itself,
   // what already comes after the same predecessor and what would close a loop.
   let { where, choices, error = '', onpick, oncancel }: {
@@ -12,21 +10,19 @@
   } = $props();
 </script>
 
-<Modal label="Connect a milestone" onclose={oncancel}>
-  <h2>Connect a milestone</h2>
-  <p class="hint">It goes {where}.</p>
-  {#if choices.length === 0}
-    <p class="hint">No milestone can be connected here.</p>
-  {:else}
-    <ul>
-      {#each choices as c (c.id)}
-        <li><button onclick={() => onpick(c.id)}>{c.label}</button></li>
-      {/each}
-    </ul>
-  {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <div class="actions"><button onclick={oncancel}>Cancel</button></div>
-</Modal>
+<h2>Connect a milestone</h2>
+<p class="hint">It goes {where}.</p>
+{#if choices.length === 0}
+  <p class="hint">No milestone can be connected here.</p>
+{:else}
+  <ul>
+    {#each choices as c (c.id)}
+      <li><button onclick={() => onpick(c.id)}>{c.label}</button></li>
+    {/each}
+  </ul>
+{/if}
+{#if error}<p class="error" role="alert">{error}</p>{/if}
+<div class="actions"><button onclick={oncancel}>Cancel</button></div>
 
 <style>
   h2 { margin: 0 0 0.4rem; }

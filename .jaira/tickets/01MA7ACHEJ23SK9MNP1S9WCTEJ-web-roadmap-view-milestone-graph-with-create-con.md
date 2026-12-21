@@ -19,13 +19,23 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:11Z
-updated-at: 2026-12-21T17:33:51Z
+updated-at: 2026-12-21T17:41:27Z
 updated-by: Kinan
 claimed-by: DZQ75T-3877920
 claimed-at: 2026-12-21T17:13:42Z
 outcome-what: "Roadmap view in the web board: the terminal's L milestone roadmap as SVG bubbles (fill by done/total, arrows, [+] targets) with create, connect, edit (name, goal, after), next colour, remove from roadmap, a ticket list per bubble and 'Show on board'. The TUI's milestone write compositions moved into core/milestone/roadmap.go (CreatePlaced, EditFields, Connect, NextColour, Unplace, Placement, Connectable); the TUI calls them, layer_test.go untouched. New hub routes GET roadmap, roadmap/connectable and POST/PATCH milestones... answered by internal/cli webSource."
 outcome-why: "The TUI roadmap had no web counterpart, and its write rules lived inside the TUI. One extracted rule serves both screens, so a person at a [+] does the same thing on either, and layout, counts and member rows cannot differ."
 outcome-resolves: "DoD 1-7 (8 is for a person to look at in both themes). Checked concurrency, error paths, unusual input and permissions; found and fixed that the loop and colour checks work on IDs while page URLs carry names (Connect, NextColour, Unplace now resolve the milestone first)."
+review-summary: |-
+  internal/cli/web_roadmap.go Roadmap() copies the done count and the member where-switch of internal/tui/layer.go milestoneDone/memberRows line for line - move them into one core function (e.g. core/link or core/milestone, taking the index and lane set) and call it from both, which is what DoD 6 asks
+  core/web/ui/src/features/edit-milestone/ui/Modal.svelte hand-rolls a scrim, role=dialog, Escape and focus - pages/review/ui/ReviewPage.svelte already uses a native <dialog> with showModal(); use that and drop Modal.svelte
+  core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte key() redefines EDITABLE and the modifier/typing guard that shared/lib/keys.ts has - export the guard from keys.ts (one additive export) and reuse it
+  internal/cli/web_roadmap.go EditMilestone blank-name check is dead: EditFields already refuses a blank name with InputError (blank never equals cur.Name) - delete it
+  core/web/roadmap.go roadmapWrite calls h.repo a second time after h.roadmap resolved it - let h.roadmap return the Handle too
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Web Roadmap view: milestone graph with create, connect and edit
@@ -73,7 +83,7 @@ outcome-resolves: "DoD 1-7 (8 is for a person to look at in both themes). Checke
 - [x] Shared files stay additive: App.svelte one import plus one {:else if route.view === 'roadmap'} branch; keys.ts one global L binding to the roadmap with a keys.test.ts case; route.ts untouched ('roadmap' is already a view)
 - [x] Release note core/release/notes/9WCTEJ.md: one '- ' line each for the Roadmap view and for the new milestone endpoints
 - [x] Gates locally: gofmt -l on changed Go files, go vet ./..., docker run --rm -v $PWD:/src -w /src golang:1.27 go test ./... -race, GOOS=windows go build ./cmd/jaira, npm ci && npm run build && npm test in core/web/ui, git add -N core/web/ui/dist && git diff --exit-code -- core/web/ui/dist after commit, scripts/check-ticket-commits.sh
-- [ ] Commit: git checkout -- .jaira/lanes first; git add by path the code, core/web/ui/dist, the release note and .jaira/tickets/<this ticket>.md; subject names 9WCTEJ
+- [x] Commit: git checkout -- .jaira/lanes first; git add by path the code, core/web/ui/dist, the release note and .jaira/tickets/<this ticket>.md; subject names 9WCTEJ
 
 ## Progress
 - **2026-12-21 17:08 · Kinan** — parent session: orca term_e8a5dee8-1982-4ab6-8927-6afdda1e8b50. Dispatcher: no open decisions before plan — DoD fixes the shape to TUI parity of the L roadmap; milestone write endpoints (spec: 'rest of milestones... is planned') are a plan detail. Base: origin/feat/web-board-ui-write-move-api-pwa 40e36c0b.
@@ -83,3 +93,10 @@ outcome-resolves: "DoD 1-7 (8 is for a person to look at in both themes). Checke
 - **2026-12-21 17:16 · Kinan** — Base: origin/feat/web-board (29f81f11) contains 2T196J, merged it (fast-forward from 40e36c0b). Extraction: core/milestone/roadmap.go. EditFields returns (ms, renamed, err) so the TUI can still reload after a rename that landed when the rest was refused; a RecordError comes back last, after everything else succeeded. SetGoal already flattens LF/CRLF with strings.Fields, so goal handling needs only a test.
 - **2026-12-21 17:21 · Kinan** — Bug found by the refusal test: the loop check (CheckAfter) and colour skip work on IDs, and the page's URLs carry names. Connect/NextColour/Unplace now resolve the milestone first (core/milestone/roadmap.go); unit test TestRoadmapWritesTakeANameAsWellAnID. The TUI always passed IDs so it never showed. Go side done (core/milestone, core/web/roadmap.go, internal/cli/web_roadmap.go + tests); UI next.
 - **2026-12-21 17:33 · Kinan** — Deviations: geometry lives in widgets/roadmap-graph/model (not pages/roadmap) because the widget draws with it and a widget must not import from a page. App.svelte got the import, the roadmap branch and a window keydown for the global L; keys.ts got globalKey (appended). The route.ts is untouched. Run in a real browser (chromium via playwright) on a scratch board: bubbles, fills, dashed extra arrow, dark theme, edit refusal (loop) shown in the dialog and nothing written, n at a [+] created a sibling. Item 8 stays open for a person: compare against the TUI L view on one board in both themes. Checked: concurrency (writes under webSource.mu plus the milestone file lock), error paths (rename that lands stays, page re-reads after any refusal; RecordError is success), unusual input (empty, invalid, twin and ambiguous names, CRLF goals, filed milestone), permissions (hub Origin/Content-Type guard applies to the new routes, tests).
+- **2026-12-21 17:35 · Kinan** — critique round 1: internal/cli/web_roadmap.go Roadmap() copies the done count and the member where-switch of internal/tui/layer.go milestoneDone/memberRows line for line - move them into one core function (e.g. core/link or core/milestone, taking the index and lane set) and call it from both, which is what DoD 6 asks
+core/web/ui/src/features/edit-milestone/ui/Modal.svelte hand-rolls a scrim, role=dialog, Escape and focus - pages/review/ui/ReviewPage.svelte already uses a native <dialog> with showModal(); use that and drop Modal.svelte
+core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte key() redefines EDITABLE and the modifier/typing guard that shared/lib/keys.ts has - export the guard from keys.ts (one additive export) and reuse it
+internal/cli/web_roadmap.go EditMilestone blank-name check is dead: EditFields already refuses a blank name with InputError (blank never equals cur.Name) - delete it
+core/web/roadmap.go roadmapWrite calls h.repo a second time after h.roadmap resolved it - let h.roadmap return the Handle too
+Left alone: the server-side layout and the core/milestone extraction (pre-process note 17:12 points 1-3), the name-resolve fix (note 17:21), geometry in widgets/roadmap-graph (note 17:33), show-on-board not narrowing yet (YWGZM3, note 17:12 point 5). App.svelte and keys.ts edits are small and additive, fine beside MF8HD1/095710/F1KZNF; route.ts untouched.
+- **2026-12-21 17:41 · Kinan** — Critique round 1 fixed: (1) done count + member rows moved to milestone.Progress (core/milestone/roadmap.go), called by TUI milestoneDone/memberRows and web Roadmap(); (2) Modal.svelte dropped, RoadmapPage holds one native <dialog> (showModal in an effect, close event runs close(), focus first control per step); backdrop click no longer closes; (3) keys.ts exports keyTaken, used by boardKey, globalKey and RoadmapPage; (4) dead blank-name check in EditMilestone deleted; (5) h.roadmap returns the Handle, roadmapWrite no longer calls h.repo twice. Gates: gofmt, vet, go test -race, npm test, build green. DoD 8 still for a person; dialog swap not re-run in a real browser.

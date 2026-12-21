@@ -1,6 +1,4 @@
 <script lang="ts">
-  import Modal from './Modal.svelte';
-
   // Enter on a [+]: a new milestone, or one that exists already.
   let { where, onnew, onconnect, oncancel }: {
     where: string;
@@ -10,15 +8,13 @@
   } = $props();
 </script>
 
-<Modal label="Add a milestone" onclose={oncancel}>
-  <h2>Add a milestone</h2>
-  <p class="hint">It goes {where}.</p>
-  <div class="actions">
-    <button class="primary" onclick={onnew}>New milestone</button>
-    <button onclick={onconnect}>Connect an existing one</button>
-    <button onclick={oncancel}>Cancel</button>
-  </div>
-</Modal>
+<h2>Add a milestone</h2>
+<p class="hint">It goes {where}.</p>
+<div class="actions">
+  <button class="primary" onclick={onnew}>New milestone</button>
+  <button onclick={onconnect}>Connect an existing one</button>
+  <button onclick={oncancel}>Cancel</button>
+</div>
 
 <style>
   h2 { margin: 0 0 0.4rem; }

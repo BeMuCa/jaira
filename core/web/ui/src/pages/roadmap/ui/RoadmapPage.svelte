@@ -4,6 +4,7 @@
     connectMilestone, createMilestone, editMilestone, fetchConnectable, fetchRoadmap, nextColour, unplaceMilestone,
     type Connectable, type Milestone, type MilestoneFields, type Roadmap, type Written,
   } from '@/entities/milestone';
+  import { keyTaken } from '@/shared/lib/keys';
   import { ChoosePlus, ConfirmRemove, ConnectPicker, MilestoneForm } from '@/features/edit-milestone';
   import { picture, same, settle, slotOf, step, targets, RoadmapGraph, type Dir, type Target } from '@/widgets/roadmap-graph';
 
@@ -30,6 +31,19 @@
   let plus = $state<Connectable & { where: string }>({ after: [], choices: [], where: '' });
   let dialogError = $state('');
   let reading = 0;
+  let dlg = $state<HTMLDialogElement>();
+
+  // One native modal dialog holds whichever step is open; Escape closes it
+  // (its close event runs close()), and focus goes to the step's first control.
+  $effect(() => {
+    if (!dlg) return;
+    if (stage === 'none') {
+      if (dlg.open) dlg.close();
+      return;
+    }
+    if (!dlg.open) dlg.showModal();
+    dlg.querySelector<HTMLElement>('input, textarea, button')?.focus();
+  });
 
   const byId = $derived(Object.fromEntries((data?.milestones ?? []).map((m) => [m.id, m])));
   const open = $derived<Milestone | undefined>(byId[detail]);
@@ -155,15 +169,13 @@
   };
 
   const DIRS: Record<string, Dir> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
-  const EDITABLE = 'input, textarea, select, dialog, [role="dialog"], [contenteditable]';
 
   // The terminal layer's keys, local to this page: arrows steer, enter opens a
   // bubble or a [+], e edits, c steps the colour, x removes, n starts a new
   // milestone at a [+], b shows the board narrowed to the open milestone, esc
   // closes what is open.
   function key(e: KeyboardEvent) {
-    if (!data || stage !== 'none' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-    if ((e.target as Element | null)?.closest?.(EDITABLE)) return;
+    if (!data || stage !== 'none' || keyTaken(e)) return;
     const dir = DIRS[e.key];
     if (dir) {
       const list = targets(data.grid, picture(data.grid), sel);
@@ -247,17 +259,24 @@
   {/if}
 </div>
 
-{#if stage === 'choose'}
-  <ChoosePlus where={plus.where} onnew={openCreate} onconnect={() => (stage = 'pick')} oncancel={close} />
-{:else if stage === 'form'}
-  <MilestoneForm mode={form.mode} where={plus.where} initial={form.initial} onsubmit={submit} oncancel={close} />
-{:else if stage === 'pick'}
-  <ConnectPicker where={plus.where} choices={plus.choices} error={dialogError} onpick={(id) => void pick(id)} oncancel={close} />
-{:else if stage === 'remove'}
-  <ConfirmRemove label={(open ?? selected)?.label ?? ''} error={dialogError} onconfirm={() => void remove()} oncancel={close} />
-{/if}
+<dialog bind:this={dlg} onclose={close}>
+  {#if stage === 'choose'}
+    <ChoosePlus where={plus.where} onnew={openCreate} onconnect={() => (stage = 'pick')} oncancel={close} />
+  {:else if stage === 'form'}
+    <MilestoneForm mode={form.mode} where={plus.where} initial={form.initial} onsubmit={submit} oncancel={close} />
+  {:else if stage === 'pick'}
+    <ConnectPicker where={plus.where} choices={plus.choices} error={dialogError} onpick={(id) => void pick(id)} oncancel={close} />
+  {:else if stage === 'remove'}
+    <ConfirmRemove label={(open ?? selected)?.label ?? ''} error={dialogError} onconfirm={() => void remove()} oncancel={close} />
+  {/if}
+</dialog>
 
 <style>
+  dialog {
+    width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem 1.1rem;
+    color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
+  }
+  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
   .page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   header { padding: 0.9rem 1.25rem 0.4rem; }
   h1 { font-size: 1.05rem; margin: 0; }

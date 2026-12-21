@@ -7,6 +7,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/link"
 )
 
 // The compositions the roadmap — the terminal's layer and the web page's —
@@ -280,4 +283,47 @@ func Unplace(root string, lock Locker, rec Recorder, id string) (moved []string,
 		return nil
 	})
 	return moved, err
+}
+
+// Member is one ticket of a milestone, where it is now: the lane's name,
+// "logbook", "archived", "rejected" or "not on this board".
+type Member struct {
+	ID    string
+	Title string
+	Place link.Place
+	Where string
+}
+
+// Progress counts a milestone's tickets and how many are done, and lists them
+// where they are now, as the relation index the link window and the gate ask
+// finds them: a ticket in a terminal lane, one filed into the logbook on any
+// day, or one archived from a terminal lane counts as done, and a filed
+// ticket's title is read from its header and nothing more. The terminal's
+// layer and the page's roadmap both read a milestone through this.
+func Progress(ms *Milestone, ix *link.Index, set *lane.Set) (done, total int, members []Member) {
+	for _, id := range ms.Members() {
+		total++
+		if ix.Satisfied(id) {
+			done++
+		}
+		ref, _ := ix.Lookup(id)
+		m := Member{ID: id, Title: ref.Title, Place: ref.Place}
+		switch ref.Place {
+		case link.PlaceBoard, link.PlaceRef:
+			m.Where = ref.Lane
+			if ln, ok := set.Get(ref.Lane); ok {
+				m.Where = ln.Name
+			}
+		case link.PlaceLogbook:
+			m.Where = "logbook"
+		case link.PlaceArchive:
+			m.Where = "archived"
+		case link.PlaceRejected:
+			m.Where = "rejected"
+		default:
+			m.Where = "not on this board"
+		}
+		members = append(members, m)
+	}
+	return done, total, members
 }

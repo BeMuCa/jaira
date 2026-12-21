@@ -2,7 +2,6 @@
   import { untrack } from 'svelte';
   import type { MilestoneFields } from '@/entities/milestone';
   import { afterTokens } from '../model/after';
-  import Modal from './Modal.svelte';
 
   // The form behind a new milestone (name, goal) and behind e (name, goal and
   // what it comes after). What the server refuses stays in the dialog as it
@@ -39,25 +38,23 @@
   }
 </script>
 
-<Modal label={mode === 'create' ? 'New milestone' : 'Edit milestone'} onclose={oncancel}>
-  <form onsubmit={submit}>
-    <h2>{mode === 'create' ? 'New milestone' : 'Edit milestone'}</h2>
-    {#if mode === 'create' && where}<p class="hint">Goes {where}.</p>{/if}
-    <label>Name <input bind:value={name} required placeholder="q4" autocomplete="off" /></label>
-    <label>Goal <input bind:value={goal} placeholder="what this round of work is for" autocomplete="off" /></label>
-    {#if mode === 'edit'}
-      <label>
-        After <input bind:value={after} placeholder="none: a swimlane of its own" autocomplete="off" />
-        <span class="hint">Milestone names, comma separated.</span>
-      </label>
-    {/if}
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <div class="actions">
-      <button type="submit" class="primary" disabled={busy}>{mode === 'create' ? 'Create' : 'Save'}</button>
-      <button type="button" onclick={oncancel}>Cancel</button>
-    </div>
-  </form>
-</Modal>
+<form onsubmit={submit}>
+  <h2>{mode === 'create' ? 'New milestone' : 'Edit milestone'}</h2>
+  {#if mode === 'create' && where}<p class="hint">Goes {where}.</p>{/if}
+  <label>Name <input bind:value={name} required placeholder="q4" autocomplete="off" /></label>
+  <label>Goal <input bind:value={goal} placeholder="what this round of work is for" autocomplete="off" /></label>
+  {#if mode === 'edit'}
+    <label>
+      After <input bind:value={after} placeholder="none: a swimlane of its own" autocomplete="off" />
+      <span class="hint">Milestone names, comma separated.</span>
+    </label>
+  {/if}
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <div class="actions">
+    <button type="submit" class="primary" disabled={busy}>{mode === 'create' ? 'Create' : 'Save'}</button>
+    <button type="button" onclick={oncancel}>Cancel</button>
+  </div>
+</form>
 
 <style>
   form { display: grid; gap: 0.6rem; }

@@ -140,8 +140,9 @@ func (h *Hub) roadmapRoutes(mux *http.ServeMux) {
 	}))
 }
 
-// roadmap is the repository's Roadmap, or a 404 answered when it has none.
-func (h *Hub) roadmap(w http.ResponseWriter, r *http.Request) Roadmap {
+// roadmap is the repository's handle, whose Roadmap is set, or a 404 answered
+// when it has none.
+func (h *Hub) roadmap(w http.ResponseWriter, r *http.Request) *Handle {
 	_, hd := h.repo(w, r.PathValue("repo"))
 	if hd == nil {
 		return nil
@@ -150,16 +151,16 @@ func (h *Hub) roadmap(w http.ResponseWriter, r *http.Request) Roadmap {
 		writeError(w, http.StatusNotFound, fmt.Errorf("this repository has no milestone roadmap: %w", ErrNotFound))
 		return nil
 	}
-	return hd.Roadmap
+	return hd
 }
 
 func (h *Hub) roadmapRead(do func(rm Roadmap, r *http.Request) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		rm := h.roadmap(w, r)
-		if rm == nil {
+		hd := h.roadmap(w, r)
+		if hd == nil {
 			return
 		}
-		v, err := do(rm, r)
+		v, err := do(hd.Roadmap, r)
 		if err != nil {
 			writeError(w, statusOf(err), err)
 			return
@@ -175,14 +176,11 @@ func (h *Hub) roadmapRead(do func(rm Roadmap, r *http.Request) (any, error)) htt
 // only; the page re-reads, because a rename can land while the rest is refused.
 func (h *Hub) roadmapWrite(do func(rm Roadmap, w http.ResponseWriter, r *http.Request, id string) (string, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		rm := h.roadmap(w, r)
-		if rm == nil {
-			return
-		}
-		_, hd := h.repo(w, r.PathValue("repo"))
+		hd := h.roadmap(w, r)
 		if hd == nil {
 			return
 		}
+		rm := hd.Roadmap
 		id, err := do(rm, w, r, r.PathValue("id"))
 		var pushErr error
 		if hd.Server != nil && !errors.Is(err, ErrInvalid) {

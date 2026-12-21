@@ -109,29 +109,12 @@ func (w *webSource) Roadmap() (*web.RoadmapData, error) {
 			}
 			rm.AfterLabels = append(rm.AfterLabels, label)
 		}
-		for _, id := range ms.Members() {
-			rm.Total++
-			if ix.Satisfied(id) {
-				rm.Done++
-			}
-			ref, _ := ix.Lookup(id)
-			m := web.RoadmapMember{ID: id, Handle: ticket.Handle(id), Title: ref.Title, Place: string(ref.Place)}
-			switch ref.Place {
-			case link.PlaceBoard, link.PlaceRef:
-				m.Where = ref.Lane
-				if ln, ok := set.Get(ref.Lane); ok {
-					m.Where = ln.Name
-				}
-			case link.PlaceLogbook:
-				m.Where = "logbook"
-			case link.PlaceArchive:
-				m.Where = "archived"
-			case link.PlaceRejected:
-				m.Where = "rejected"
-			default:
-				m.Where = "not on this board"
-			}
-			rm.Members = append(rm.Members, m)
+		var members []milestone.Member
+		rm.Done, rm.Total, members = milestone.Progress(ms, ix, set)
+		for _, m := range members {
+			rm.Members = append(rm.Members, web.RoadmapMember{
+				ID: m.ID, Handle: ticket.Handle(m.ID), Title: m.Title, Place: string(m.Place), Where: m.Where,
+			})
 		}
 		d.Milestones = append(d.Milestones, rm)
 	}
@@ -183,11 +166,6 @@ func (w *webSource) CreateMilestone(in web.MilestoneInput) (string, error) {
 
 func (w *webSource) EditMilestone(id string, in web.MilestoneInput) error {
 	defer w.begin()()
-	// A name left as it stood is the file's own and is not normalized, so
-	// only a blank one is refused here; EditFields judges the rest.
-	if strings.TrimSpace(in.Name) == "" {
-		return invalid("a milestone needs a name")
-	}
 	_, _, err := milestone.EditFields(w.root, w.s, w.y, id, in.Name, in.Goal, in.After)
 	return msDone(err)
 }

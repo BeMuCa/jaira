@@ -152,20 +152,11 @@ func (m *Model) milestoneByID(id string) *milestone.Milestone {
 	return nil
 }
 
-// milestoneDone counts a milestone's tickets and how many of them are done,
-// asking the relation index the link window and the gate ask: a ticket in a
-// terminal lane, one filed into the logbook on any day, or one archived from
-// a terminal lane. The board loads only the last days of the logbook; the
-// index sees all of it.
+// milestoneDone counts a milestone's tickets and how many of them are done;
+// milestone.Progress holds the rule, shared with the web roadmap.
 func (m *Model) milestoneDone(ms *milestone.Milestone) (done, total int) {
-	ix := m.linkIndex()
-	members := ms.Members()
-	for _, id := range members {
-		if ix.Satisfied(id) {
-			done++
-		}
-	}
-	return done, len(members)
+	done, total, _ = milestone.Progress(ms, m.linkIndex(), m.lanes)
+	return done, total
 }
 
 // keyLayer drives the layer and whatever is open on top of it.
@@ -524,31 +515,13 @@ func (m *Model) openMilestoneDetail(id string) {
 	l.stage = stageDetail
 }
 
-// memberRows lists a milestone's tickets where they are now — the lane of
-// one on the board, the logbook, the archive — as the relation index finds
-// them, which reads a filed ticket's header for its title and nothing more.
+// memberRows lists a milestone's tickets where they are now, as
+// milestone.Progress finds them.
 func (m *Model) memberRows(ms *milestone.Milestone) []memberRow {
-	ix := m.linkIndex()
+	_, _, members := milestone.Progress(ms, m.linkIndex(), m.lanes)
 	var out []memberRow
-	for _, id := range ms.Members() {
-		ref, _ := ix.Lookup(id)
-		r := memberRow{id: id, title: ref.Title, place: ref.Place}
-		switch ref.Place {
-		case link.PlaceBoard, link.PlaceRef:
-			r.where = ref.Lane
-			if ln, ok := m.lanes.Get(ref.Lane); ok {
-				r.where = ln.Name
-			}
-		case link.PlaceLogbook:
-			r.where = "logbook"
-		case link.PlaceArchive:
-			r.where = "archived"
-		case link.PlaceRejected:
-			r.where = "rejected"
-		default:
-			r.where = "not on this board"
-		}
-		out = append(out, r)
+	for _, x := range members {
+		out = append(out, memberRow{id: x.ID, title: x.Title, place: x.Place, where: x.Where})
 	}
 	return out
 }

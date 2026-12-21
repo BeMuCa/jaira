@@ -22,11 +22,13 @@ export interface BoardKeyLike extends KeyLike {
   altKey: boolean;
 }
 
+// A key a page leaves alone: one with a modifier, one already handled, one
+// typed into an input or a dialog.
+export const keyTaken = (e: BoardKeyLike) =>
+  e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !!e.target?.closest?.(EDITABLE);
+
 export function boardKey(e: BoardKeyLike): 'widen' | 'band' | 'board' | null {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return null;
-  if (e.target?.closest?.(EDITABLE)) {
-    return null;
-  }
+  if (keyTaken(e)) return null;
   return e.key === 'z' ? 'widen' : e.key === 'c' ? 'band' : e.key === 'b' ? 'board' : null;
 }
 
@@ -34,7 +36,6 @@ export function boardKey(e: BoardKeyLike): 'widen' | 'band' | 'board' | null {
 // milestone roadmap. Never while typing, and never with Ctrl, Alt or Meta; the
 // Shift that makes the capital is the key.
 export function globalKey(e: BoardKeyLike): 'roadmap' | null {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return null;
-  if (e.target?.closest?.(EDITABLE)) return null;
+  if (keyTaken(e)) return null;
   return e.key === 'L' ? 'roadmap' : null;
 }

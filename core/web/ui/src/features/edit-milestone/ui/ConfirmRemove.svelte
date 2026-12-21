@@ -1,6 +1,4 @@
 <script lang="ts">
-  import Modal from './Modal.svelte';
-
   // x on a bubble: asked before it leaves the roadmap. Its tickets stay, and
   // what came after it comes after what came before it.
   let { label, error = '', onconfirm, oncancel }: {
@@ -11,15 +9,13 @@
   } = $props();
 </script>
 
-<Modal label="Remove from the roadmap" onclose={oncancel}>
-  <h2>Remove {label} from the roadmap?</h2>
-  <p class="hint">Its tickets stay in it. What came after it now comes after what came before it.</p>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <div class="actions">
-    <button class="danger" onclick={onconfirm}>Remove</button>
-    <button onclick={oncancel}>Cancel</button>
-  </div>
-</Modal>
+<h2>Remove {label} from the roadmap?</h2>
+<p class="hint">Its tickets stay in it. What came after it now comes after what came before it.</p>
+{#if error}<p class="error" role="alert">{error}</p>{/if}
+<div class="actions">
+  <button class="danger" onclick={onconfirm}>Remove</button>
+  <button onclick={oncancel}>Cancel</button>
+</div>
 
 <style>
   h2 { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
