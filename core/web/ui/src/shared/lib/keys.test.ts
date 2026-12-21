@@ -26,3 +26,33 @@ test('a board key with a modifier, while typing or already handled is not one', 
     assert.equal(boardKey(press('b', { target: inside(where) })), null, where);
   assert.equal(boardKey(press('b', { target: null })), 'board');
 });
+
+test('L is the roadmap key everywhere, but not while typing or with a modifier', async () => {
+  const { globalKey } = await import('./keys.ts');
+  assert.equal(globalKey(press('L')), 'roadmap');
+  assert.equal(globalKey(press('l')), null);
+  assert.equal(globalKey(press('L', { ctrlKey: true })), null);
+  assert.equal(globalKey(press('L', { defaultPrevented: true })), null);
+  for (const where of ['input', 'textarea', 'select', '[contenteditable]', 'dialog', '[role="dialog"]'])
+    assert.equal(globalKey(press('L', { target: inside(where) })), null, where);
+});
+
+test('keyTaken: a modifier, a handled key or a field takes the key', async () => {
+  const { keyTaken } = await import('./keys.ts');
+  assert.equal(keyTaken(press('e')), false);
+  assert.equal(keyTaken(press('e', { altKey: true })), true);
+  assert.equal(keyTaken(press('e', { defaultPrevented: true })), true);
+  assert.equal(keyTaken(press('e', { target: inside('dialog') })), true);
+});
+
+test('controlOwns: Enter on a button or link and arrows in a list stay with the control', async () => {
+  const { controlOwns } = await import('./keys.ts');
+  for (const where of ['button', 'a[href]', '[role="button"]'])
+    assert.equal(controlOwns(press('Enter', { target: inside(where) })), true, where);
+  for (const where of ['ul', 'ol', 'select', '[data-scroll]'])
+    assert.equal(controlOwns(press('ArrowDown', { target: inside(where) })), true, where);
+  assert.equal(controlOwns(press('Enter')), false);
+  assert.equal(controlOwns(press('ArrowDown')), false);
+  assert.equal(controlOwns(press('e', { target: inside('button') })), false);
+  assert.equal(controlOwns(press('Enter', { target: inside('ul') })), false);
+});
