@@ -204,7 +204,7 @@ func (m *Model) renderLaneCard(t *ticket.Ticket, w int, selected bool) string {
 	if !gate.Ready(t) {
 		flags = append(flags, styWarn.Render("○ spec"))
 	}
-	if len(t.BlockedBy) > 0 && !gate.Actionable(env, t) {
+	if len(gate.Waiting(env, t)) > 0 {
 		flags = append(flags, styErr.Render("■ blocked"))
 	}
 	if l, ok := m.lanes.Get(t.Status); ok {

@@ -85,6 +85,53 @@ func TestWebBoardCardCarriesTheRuleBoundFlags(t *testing.T) {
 	}
 }
 
+// "Blocked" means a blocked-by entry has not cleared, and nothing else: a
+// ticket in the terminal lane, a filed one and a not-ready one whose blockers
+// are finished all show no flag, while one still behind an open blocker does.
+func TestWebBoardBlockedFlagMeansWaitingOnly(t *testing.T) {
+	dir, _ := twoBoards(t)
+	dep := createTicket(t, dir, "Dep")
+	open := createTicket(t, dir, "Open dep")
+	done := createTicket(t, dir, "Done and blocked", "--blocked-by", dep)
+	filed := createTicket(t, dir, "Filed and blocked", "--blocked-by", dep)
+	spec := createTicket(t, dir, "Not ready", "--blocked-by", dep)
+	waits := createTicket(t, dir, "Waits", "--blocked-by", open)
+	onDisk(t, dir, dep, open, done, filed, spec, waits)
+	src := webSrc(t, dir)
+	toDone := func(id string) {
+		t.Helper()
+		tk, _, err := src.s.LoadAnywhere(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := os.ReadFile(tk.Path)
+		if err := os.WriteFile(tk.Path, []byte(strings.Replace(string(raw), "status: backlog", "status: done", 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	toDone(dep)
+	toDone(done)
+	toDone(filed)
+	if _, err := src.s.Logbook(filed, "ada-"+time.Now().Format("20060102")); err != nil {
+		t.Fatal(err)
+	}
+	b, err := webSrc(t, dir).Board("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, id := range map[string]string{"terminal": done, "not ready, blocker done": spec} {
+		if boardCard(t, b, id).Blocked {
+			t.Errorf("%s ticket is flagged blocked", name)
+		}
+	}
+	if !boardCard(t, b, waits).Blocked {
+		t.Error("a ticket behind an open blocker is not flagged blocked")
+	}
+	if len(b.Logbook) != 1 || b.Logbook[0]["card"].(web.Card).Blocked {
+		t.Errorf("a filed ticket is flagged blocked: %v", b.Logbook)
+	}
+}
+
 // A ticket filed into the logbook is a card under the terminal lane with its
 // day, of this board only, and counts in no lane.
 func TestWebBoardLogbookCards(t *testing.T) {

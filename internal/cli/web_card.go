@@ -25,7 +25,7 @@ func cardFlags(t *ticket.Ticket, set *lane.Set, env gate.Env, isMe func(string) 
 	dodDone, dodTotal := settledCount(t.DoDItems)
 	live := claimLive(t, now)
 	return web.Card{
-		Blocked:     len(t.BlockedBy) > 0 && !gate.Actionable(env, t),
+		Blocked:     len(gate.Waiting(env, t)) > 0,
 		Unworked:    ok && l.Agentic && len(gate.OutputOwed(l, t)) > 0,
 		Band:        string(lane.BandOf(l, ok, live)),
 		AssigneeMe:  isMe(t.Assignee),

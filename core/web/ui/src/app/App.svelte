@@ -121,7 +121,7 @@
               data={live.data}
               stale={error}
               notice={shell.notice}
-              ticket={route.ticket}
+              ticket={ticket?.id ?? route.ticket}
               onopen={(id) => go({ ticket: id })}
               onboard={(b) => to({ board: b, ticket: '', view: 'board' })}
             />
