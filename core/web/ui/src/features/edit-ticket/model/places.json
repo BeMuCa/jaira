@@ -1,0 +1,8 @@
+{
+  "board": ["fields", "items", "add-item", "note", "tags", "milestones", "epics", "claim", "follow-up", "reject", "archive", "delete", "move"],
+  "ref": ["milestones", "epics", "follow-up", "reject"],
+  "behind": ["milestones", "epics", "follow-up", "delete"],
+  "logbook": ["milestones", "epics", "follow-up", "restore"],
+  "archive": ["milestones", "epics", "follow-up", "restore"],
+  "unknown-lane": ["note", "milestones", "epics", "claim", "follow-up", "reject", "archive", "delete"]
+}

@@ -28,6 +28,19 @@ export function createLoader(get: (repo: string, id: string) => Promise<FullTick
     onState(s);
   };
   return {
+    // A write's answer: show it, and drop a read of the same ticket that was
+    // asked for before the write. It is the state the write left, taken before
+    // the push, so what came after it (another writer, what the push merged in)
+    // is read again.
+    put(repo: string, ticket: FullTicket) {
+      if (repo !== s.repo || ticket.id !== s.ticket?.id) return;
+      // A live read during the push may already show more than this answer: then
+      // only read again. Stamps have a resolution of one second, and equal ones
+      // show the answer, or the box would fall back to the text before the save.
+      const older = Date.parse(ticket.updated_at) < Date.parse(s.ticket.updated_at);
+      if (!older) set({ ticket, notFound: false, error: '' });
+      void this.load(repo, s.id);
+    },
     async load(repo: string, id: string) {
       const mine = ++seq;
       if (!repo || !id) return set({ ...emptyPanel });
