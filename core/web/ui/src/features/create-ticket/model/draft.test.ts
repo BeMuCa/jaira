@@ -57,19 +57,19 @@ test('the first typed item takes the place of the template line', async () => {
 
 test('leaving: nothing typed removes, typed text is saved, saved text stays, a refused delete keeps', async () => {
   const empty = rig();
-  assert.equal(await leave(draft({ goal: '   ', dod: '\n' }), empty.api), 'removed');
+  assert.equal(await leave(draft({ goal: '   ', dod: '\n' }), empty.api), true);
   assert.deepEqual(empty.calls, ['remove']);
 
   const typed = rig();
   const d = draft({ context: 'why' });
-  assert.equal(await leave(d, typed.api), 'saved');
-  assert.equal(await leave(d, typed.api), 'saved');
+  assert.equal(await leave(d, typed.api), false);
+  assert.equal(await leave(d, typed.api), false);
   assert.deepEqual(typed.calls, ['patch']);
   assert.equal(untouched(d), false);
 
   const changed = rig();
   changed.broken = 'remove';
-  assert.equal(await leave(draft(), changed.api), 'kept');
+  assert.equal(await leave(draft(), changed.api), false);
   assert.equal(changed.removed, false);
 
   const failing = rig();
@@ -165,4 +165,33 @@ test('leaving the draft that was replaced does not touch the new one', async () 
   await p.enter('B');
   await p.settle(a);
   assert.equal(p.s.draft?.title, 'B');
+});
+
+test('Save pressed on A while B is being created does not touch B', async () => {
+  const p = page();
+  await p.enter('A');
+  p.s.draft!.typed.goal = 'typed';
+  const b = p.enter('B');
+  await p.saveDraft();
+  await b;
+  assert.equal(p.s.draft?.title, 'B');
+});
+
+test('the form is read-only while its ticket is deleted, and editable again when the delete is refused', async () => {
+  for (const refused of [false, true]) {
+    const p = page();
+    await p.enter('A');
+    let during: boolean | undefined;
+    const run = p.r.api.remove;
+    p.r.api.remove = async (d) => {
+      during = d.removing;
+      if (refused) throw new Error('409');
+      return run(d);
+    };
+    p.fail(true); // the next ticket is not created, so A's form is what stays
+    assert.equal(await p.enter('B'), null);
+    assert.equal(during, true);
+    assert.equal(p.s.draft?.removing, refused ? false : undefined);
+    assert.equal(p.s.draft?.title, refused ? 'A' : undefined);
+  }
 });

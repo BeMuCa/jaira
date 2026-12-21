@@ -2,6 +2,8 @@
 // of the whole file: keeping an empty ticket is better than losing one that
 // holds anything, or text a person typed. Pure; the calls come in through Api.
 
+import { message } from '../../../shared/lib/message.ts';
+
 export interface Values {
   goal: string;
   context: string;
@@ -23,6 +25,7 @@ export interface Draft {
   typed: Values;
   saved: Values;
   sent: string[]; // the DoD lines this form put on the ticket
+  removing?: boolean; // its delete is out: the form takes no text
 }
 
 export interface Api {
@@ -50,8 +53,6 @@ export const dirty = (d: Draft) =>
 
 // Nothing but the title was ever set.
 export const untouched = (d: Draft) => !dirty(d) && Object.values(d.saved).every((v) => v.trim() === '');
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 async function part(name: string, run: () => Promise<unknown>) {
   try {
@@ -93,21 +94,24 @@ export async function save(d: Draft, api: Api): Promise<void> {
   }
 }
 
-export type Left = 'saved' | 'removed' | 'kept';
-
 // The form is left, by whatever way. Unsaved text is saved; a ticket that never
-// got more than its title is removed, unless anybody changed it since.
-export async function leave(d: Draft, api: Api): Promise<Left> {
+// got more than its title is removed, unless anybody changed it since. True
+// when it was removed.
+export async function leave(d: Draft, api: Api): Promise<boolean> {
   if (dirty(d)) {
     await save(d, api);
-    return 'saved';
+    return false;
   }
-  if (!untouched(d)) return 'saved';
+  if (!untouched(d)) return false;
+  // Text typed now would go to a ticket that may be gone by the answer.
+  d.removing = true;
   try {
     await api.remove(d);
-    return 'removed';
+    return true;
   } catch {
-    return 'kept'; // changed since, referenced, or the server is away: it stays
+    return false; // changed since, referenced, or the server is away: it stays
+  } finally {
+    d.removing = false;
   }
 }
 
@@ -152,16 +156,18 @@ export function drafts(s: State, api: Api, post: Post) {
   }
 
   // The draft is left. True when it is dealt with: saved, kept or removed.
-  // False keeps it, its text and the reason.
-  async function left(): Promise<boolean> {
+  // False keeps it, its text and the reason. replacing: another ticket is about
+  // to take its place, and until it has, a refused delete leaves the form.
+  async function left(replacing = false): Promise<boolean> {
     const d = s.draft;
     if (!d) return true;
     try {
-      const how = await leave(d, api);
+      const removed = await leave(d, api);
       s.error = '';
       if (dirty(d)) return false; // typed on while it was saving
-      if (s.draft === d) s.draft = null;
-      if (how === 'removed') s.removed.push(d);
+      const refused = !removed && untouched(d);
+      if (s.draft === d && !(replacing && refused)) s.draft = null;
+      if (removed) s.removed.push(d);
       return true;
     } catch (e) {
       s.error = message(e);
@@ -171,7 +177,7 @@ export function drafts(s: State, api: Api, post: Post) {
 
   // A draft that still holds unsaved text is settled first, or it is not replaced.
   async function make(repo: string, board: string, lane: string, title: string): Promise<Draft> {
-    if (!(await left())) throw new Error(`The ticket before this one is not saved yet. ${s.error}`.trim());
+    if (!(await left(true))) throw new Error(`The ticket before this one is not saved yet. ${s.error}`.trim());
     const t = await post(repo, board, lane, title);
     s.draft = {
       repo, board, lane, id: t.id, handle: t.handle, title: t.title, version: t.version,
@@ -220,22 +226,22 @@ export function drafts(s: State, api: Api, post: Post) {
     },
 
     // The Save button: what went through is kept, the form closes when all did.
-    saveDraft: () => queued(async () => {
+    // It saves the draft the press was on, and nothing when that one is gone.
+    saveDraft: () => {
       const d = s.draft;
-      if (!d) return true;
-      s.busy = true;
-      try {
-        await save(d, api);
-        s.error = '';
-        if (dirty(d)) return false;
-        s.draft = null;
-        return true;
-      } catch (e) {
-        s.error = message(e);
-        return false;
-      } finally {
-        s.busy = false;
-      }
-    }),
+      return queued(async () => {
+        if (!d || s.draft !== d) return;
+        s.busy = true;
+        try {
+          await save(d, api);
+          s.error = '';
+          if (!dirty(d)) s.draft = null;
+        } catch (e) {
+          s.error = message(e);
+        } finally {
+          s.busy = false;
+        }
+      });
+    },
   };
 }

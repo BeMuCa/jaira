@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -273,7 +272,7 @@ func (w *webSource) listed(id string) error {
 		return err
 	}
 	for _, m := range ms {
-		if slices.Contains(m.Members(), t.ID) {
+		if m.Has(t.ID) {
 			return fmt.Errorf("%s is in milestone %s; it is kept: %w", ticket.Handle(t.ID), m.Name, web.ErrConflict)
 		}
 	}
@@ -282,7 +281,7 @@ func (w *webSource) listed(id string) error {
 		return err
 	}
 	for _, e := range epics {
-		if slices.Contains(e.Members(), t.ID) {
+		if e.Has(t.ID) {
 			return fmt.Errorf("%s is in epic %s; it is kept: %w", ticket.Handle(t.ID), e.Name, web.ErrConflict)
 		}
 	}

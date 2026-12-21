@@ -782,9 +782,6 @@ func matches(t *ticket.Ticket, q string, ms milestone.Index) bool {
 	return filter.Match(t, q, filter.Env{People: boardPeople.Load(), Milestones: ms})
 }
 
-// splitTerm is filter.Split.
-func splitTerm(f, key string) (rest, values []string) { return filter.Split(f, key) }
-
 // setFilterTerm puts key's condition into the board filter with values as
 // its alternatives (filter.Set).
 func (m *Model) setFilterTerm(key string, values ...string) {

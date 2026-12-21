@@ -10,6 +10,8 @@
 //    everything, since events were missed meanwhile;
 //  - while paused (a drag is on) nothing is applied; one reload on resume.
 
+import { message } from './message.ts';
+
 export interface RepoInfo {
   key: string;
   name: string;
@@ -60,7 +62,6 @@ const BACKOFF_MAX = 30000;
 export const backoff = (attempt: number) => Math.min(BACKOFF_MAX, BACKOFF_MIN * 2 ** attempt);
 
 const enc = encodeURIComponent;
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const statusOf = (e: unknown) => (e as { status?: number })?.status;
 
 export const initialState = <B>(): LiveState<B> => ({

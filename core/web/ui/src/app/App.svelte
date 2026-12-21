@@ -20,7 +20,7 @@
   import { setTerm, splitTerm } from '@/shared/lib/filterterm';
   import { neighbour } from '@/shared/lib/neighbour';
   import { correction, correctionNotice, epicsNotice, repoListState } from '@/shared/lib/live';
-  import { globalKey, searchKey } from '@/shared/lib/keys';
+  import { globalKey, KEYS, searchKey } from '@/shared/lib/keys';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { install, installApp } from './model/install.svelte';
@@ -116,10 +116,12 @@
   };
 
   let dialog = $state<'' | 'people' | 'milestone' | 'tags' | 'search' | 'help'>('');
+  // The key that opens a picker closes it: read from the table that opens it.
+  const keyOf = (name: string) => KEYS.find((k) => k.scope === 'board' && k.name === name)!.key;
   const PICKERS = {
-    people: { key: 'user', own: 'u', title: 'People' },
-    milestone: { key: 'milestone', own: 'M', title: 'Milestones' },
-    tags: { key: 'tag', own: 't', title: 'Tags' },
+    people: { key: 'user', own: keyOf('people'), title: 'People' },
+    milestone: { key: 'milestone', own: keyOf('milestone'), title: 'Milestones' },
+    tags: { key: 'tag', own: keyOf('tags'), title: 'Tags' },
   } as const;
   const picker = $derived(dialog === 'people' || dialog === 'milestone' || dialog === 'tags' ? PICKERS[dialog] : null);
   // A new filter lets go of the ticket kept on screen for having been created.
@@ -135,8 +137,8 @@
     if (route.view !== 'board') to({ view: 'board', ticket: '' });
     openBox(live.repo, onDefaultBoard(), lane.id);
   }
-  function created(d: Draft) {
-    to({ repo: d.repo, board: d.board, view: 'board', ticket: d.id });
+  function created() {
+    backToDraft();
     refresh();
   }
   function act(name: 'new' | 'filter' | 'people' | 'milestone' | 'tags' | 'needs-me' | 'clear') {
@@ -353,7 +355,8 @@
     {#if gone}
       <span>Empty ticket removed: {gone.title}</span>
       {#if create.error && !onDraft}<span class="why">{create.error}</span>{/if}
-      <button onclick={() => void undo().then((d) => d && created(d))}>Undo</button>
+      {#if create.draft && create.error && !onDraft}<button onclick={backToDraft}>Back to it</button>{/if}
+      <button onclick={() => void undo().then((d) => d && created())}>Undo</button>
       <button onclick={() => { create.removed.pop(); create.error = ''; }}>Dismiss</button>
     {:else}
       <span>{create.error}</span>

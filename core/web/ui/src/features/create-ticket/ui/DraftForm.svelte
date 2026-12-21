@@ -19,15 +19,15 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <form onkeydown={key} onsubmit={(e) => { e.preventDefault(); void saveDraft(); }}>
     <h2>{d.title}</h2>
-    <label>Goal<textarea rows="2" bind:value={d.typed.goal} use:focus></textarea></label>
-    <label>Context<textarea rows="5" bind:value={d.typed.context}></textarea></label>
-    <label>Definition of done, one item a line<textarea rows="4" bind:value={d.typed.dod}></textarea></label>
-    <label>Assignee<input list="draft-people" bind:value={d.typed.assignee} /></label>
-    <label>Tags<input list="draft-tags" bind:value={d.typed.tags} /></label>
+    <label>Goal<textarea rows="2" bind:value={d.typed.goal} readonly={d.removing} use:focus></textarea></label>
+    <label>Context<textarea rows="5" bind:value={d.typed.context} readonly={d.removing}></textarea></label>
+    <label>Definition of done, one item a line<textarea rows="4" bind:value={d.typed.dod} readonly={d.removing}></textarea></label>
+    <label>Assignee<input list="draft-people" bind:value={d.typed.assignee} readonly={d.removing} /></label>
+    <label>Tags<input list="draft-tags" bind:value={d.typed.tags} readonly={d.removing} /></label>
     <datalist id="draft-people">{#each people as p}<option value={p}></option>{/each}</datalist>
     <datalist id="draft-tags">{#each tags as t}<option value={t}></option>{/each}</datalist>
     {#if create.error}<p class="err" role="alert">{create.error}</p>{/if}
-    <button type="submit" disabled={create.busy}>{create.busy ? 'Saving…' : 'Save'}</button>
+    <button type="submit" disabled={create.busy || d.removing}>{create.busy ? 'Saving…' : 'Save'}</button>
   </form>
 {/if}
 

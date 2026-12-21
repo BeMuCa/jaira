@@ -1,4 +1,5 @@
 import type { FullTicket } from './full';
+import { message } from '../../../shared/lib/message.ts';
 
 export interface PanelState {
   repo: string;
@@ -12,7 +13,6 @@ export interface PanelState {
 export const emptyPanel: PanelState = { repo: '', id: '', ticket: null, loading: false, notFound: false, error: '' };
 
 const statusOf = (e: unknown) => (e as { status?: number })?.status;
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Loads the ticket the panel shows. Two rules, both tested:
 //  - asking for another ticket (or repo) clears the old one at once, so the

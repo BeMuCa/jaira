@@ -3,7 +3,6 @@ package cli
 import (
 	"cmp"
 	"context"
-	"os"
 	"slices"
 
 	"github.com/BeMuCa/jaira/core/filter"
@@ -64,19 +63,9 @@ func (w *webSource) Search(ctx context.Context, q string, limit int) ([]web.Sear
 		if seen[id] {
 			continue
 		}
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			continue
+		if t, err := ticket.LoadFile(path); err == nil {
+			match(t, link.PlaceOf(path))
 		}
-		d, err := ticket.ParseDoc(raw)
-		if err != nil {
-			continue
-		}
-		t, err := ticket.Decode(d, path)
-		if err != nil {
-			continue
-		}
-		match(t, link.PlaceOf(path))
 	}
 	slices.SortFunc(hits, func(a, b found) int {
 		return cmp.Or(b.t.UpdatedAt.Compare(a.t.UpdatedAt), cmp.Compare(a.t.ID, b.t.ID))

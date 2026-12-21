@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:03Z
-updated-at: 2026-12-21T21:31:05Z
+updated-at: 2026-12-21T21:45:58Z
 updated-by: Kinan
 question: ""
 claimed-by: DZQ75T-3672597
@@ -29,21 +29,33 @@ outcome-what: "core/filter now holds the TUI filter; the web board gained filter
 outcome-why: "The web board could not create, filter, search or be driven from the keyboard like the TUI."
 outcome-resolves: "DoD 1-5 and 7-14 ticked with proofs. DoD 6 open: F1KZNF is not in origin/feat/web-board. DoD 15 and 16 are seen-by-a-person. Checked: concurrency (versioned delete under the ticket lock, queued saves, stale answers dropped), error paths (partial save, broken or slow repo), unusual input (empty, emoji, markup, regex, Turkish I, 450 cards), permissions (writes stay behind the existing guard; search is a read)."
 review-summary: |-
-  Round 1: send back. Two must-fix findings (one place, small), the rest optional.
-  MUST 1. core/web/ui/src/features/create-ticket/model/draft.svelte.ts:93 (make: create.removed = null): an empty new ticket A is still open, the person presses a lane's + or "New ticket", types a title and Enter. submit() calls settle(), which deletes A and sets create.removed = A; make() then sets it to null. A is gone with no notice and no Undo (DoD 7). Fix: drop that line from make(); undo() already clears removed itself. Then a notice can exist beside an open draft B, so undo() must await settle() first and, when that answers false, keep create.removed, say why and create nothing - otherwise make() replaces B and loses its typed text (DoD 10). Take care that settling an empty B sets create.removed = B: undo() must hold A before it settles and must not clear B's notice afterwards. Add a test for both sequences; draft.svelte.ts has none, so move the sequence into draft.ts or drive it with a fake request.
-  MUST 2. core/web/ui/src/app/App.svelte:349-362 (toast): when Undo fails, undo() sets create.removed back and create.error, but the toast tests create.removed first and never shows the error. The Undo button looks dead. Fix: show create.error inside the removed branch too, beside Undo.
-  OPTIONAL 3. core/web/ui/src/pages/board/ui/BoardPage.svelte:33 and widgets/board/ui/Board.svelte:21 both derive columns(data, widen, show) from the same input. Pass cols from BoardPage to Board and drop Board's widen and show props.
-  OPTIONAL 4. core/web/search.go:88 and internal/cli/web_search.go:19: a search given up after 5 s keeps running or waits on w.mu, and every typed pause adds one more, all ahead of that repository's board reads. Pass r.Context() to Search and return right after taking w.mu, and inside the file loop, when ctx.Err() != nil; the context ends when the handler returns.
-  OPTIONAL 5. core/web/ui/src/features/create-ticket/model/draft.ts:75-84: the DoD went through, the tags failed, the person rewords a DoD line and saves: the old wording stays on the ticket beside the new one. Fix: for a line of what was sent that is no longer typed, put the new line in its place with setDod, as the placeholder line already does.
-  OPTIONAL 6. core/web/ui/src/features/create-ticket/model/draft.ts:43: PLACEHOLDER copies the template text of core/ticket/body.go:43 and nothing pins the two. Fix: let draft.test.ts read body.go and match its line, as filterterm.test.ts reads terms.json.
-  OPTIONAL 7. core/web/ui/src/features/create-ticket/ui/TitleBox.svelte:18: Escape ignores e.isComposing, so cancelling an IME composition throws the title away. DraftForm.svelte:10 checks it; do the same.
-  OPTIONAL 8. core/web/ui/src/widgets/header/ui/Header.svelte:46: Esc in a filled filter box relies on the browser clearing type=search, which not every browser does (not tested here). Fix: with text in the box, preventDefault, empty it and send it.
-  OPTIONAL 9. internal/cli/web_write.go:6: the core/epic import sits in the standard library group; move it down.
-  Let stand, on the notes: whole board with card.hidden, delete by version at once and Undo under a new id, title-first flow, m only named, key choices, no + on the terminal lane, search reading filed tickets whole. Not findings: DoD 6, 15, 16.
-round: 2
-back-from: critique
+  Round 2: pass. Nothing must be fixed. All nine findings of round 1 are fixed in ec239b44, each checked in the code. The merge dc2bd2a6 lost nothing: 4dcf961d has the same files as the base 9f6785bd, and there was no conflict.
+  The queue in draft.ts drafts() is the right size: mostly the round 1 code moved to where node can test it. A failed step does not stop the queue. The stack of removed drafts is justified by a failed Undo of A while B is removed.
+  OPTIONAL 1. core/web/ui/src/features/create-ticket/model/draft.ts, saveDraft: it saves whatever draft is there when its turn comes. Save pressed on A while the title box is creating B closes B's form unsaved and leaves B as an empty ticket (reproduced with a fake request, no text lost). Fix: take the draft at the press and do nothing when s.draft is another one by then, as settle(d) does.
+  OPTIONAL 2. draft.ts, left(): text typed into A's form while A is being deleted (the title box was just submitted) keeps A as the draft although its ticket is gone. Every later save and every new ticket is then refused until the page is reloaded (reproduced with a fake request). Fix: set a flag on the draft before the delete and make its form read-only until the delete has answered. The window is the length of one delete; round 1 had it too.
+  OPTIONAL 3. core/web/ui/src/app/App.svelte, toast: with an old "Empty ticket removed" notice still up, a draft that failed to save shows its reason there but no "Back to it", and Dismiss clears both. The text is kept and reachable through the card. Fix: show "Back to it" in that branch as well when create.draft is set and create.error is not empty.
+  Let stand, on the newest note: a deleted DoD line stays after a partly failed save. Not findings: DoD 6, 15, 16.
+round: 3
+back-from: optimize
 back-by: lane
 back-count: 1
+review-gaps: |-
+  Seven cuts made, behaviour unchanged, uncommitted in the worktree; core/web/ui/dist is not rebuilt. The next in-progress round has to commit them, run npm run build and commit dist. No further round is needed for them.
+  DONE 1. internal/cli/web_search.go:66: the read, ParseDoc, Decode sequence was a fourth copy of what core/ticket/store.go had in loadHeader, Load and LoadAnywhere. All four now call the new ticket.LoadFile(path).
+  DONE 2. internal/cli/web_write.go:275 and :284: slices.Contains(x.Members(), id) copied each list to ask what Milestone.Has and Epic.Has already answer. They call Has now.
+  DONE 3. internal/tui/model.go:785: splitTerm only forwarded to filter.Split. Deleted; ticks.go, layer.go and userpicker_test.go call filter.Split.
+  DONE 4. core/web/ui/src/features/create-ticket/model/draft.ts:223: saveDraft answered true or false and nobody read it. It answers nothing now.
+  DONE 5. core/web/ui/src/features/create-ticket/index.ts:1: saveDraft was exported with no importer outside the feature. Export removed.
+  DONE 6. core/web/ui/src/features/filter-board/index.ts:1: the same for the types PickerKey and Row.
+  DONE 7. core/web/ui/src/entities/board/index.ts:5: not a cut. BoardPage.svelte:4 imports the type Shown from here, but it was not exported. The build strips types and stays silent, so the type was lost. Export added.
+  LEFT, not worth a round of its own:
+  a. draft.ts:54: message() is the third copy of the one-liner in shared/lib/live.ts:63 and entities/ticket/model/loader.ts:15. Cut: export one from shared/lib.
+  b. draft.ts:96-112: leave() tells 'kept' from 'saved', but only 'removed' is acted on (draft.ts:164); untouched() checks dirty() again right after leave() did. Cut: return whether it was removed. Its tests name all three answers, so only do it if left() is rewritten for critique finding 2 anyway.
+  c. App.svelte:172: backToDraft repeats the to(...) of created() at line 138. Cut: created calls backToDraft, then refresh. Take it along with critique finding 3, which edits that toast.
+  d. App.svelte:119: PICKERS repeats the keys u, M and t from keys.ts. If a key is changed there, the picker no longer closes on the key that opened it. Cut: look the key up in KEYS by name.
+  LEFT, looks like a duplicate but is not: internal/cli/tickets.go:516 matches() (jaira list -q, a plain substring over fewer fields, older than this ticket; using core/filter would change its answers); filterterm.ts beside core/filter Split and Set (one shared case table, DoD 8); newest() in global-search beside the inline counters of other pages (DoD 12 asks for its test).
+  Cost: nothing on a hot path worth changing.
+  Checked: go vet and go test ./... without -race in golang:1.27, npm test 209 of 209, vite build into a temporary folder.
 ---
 
 # Web create flow, filter, pickers and key map
@@ -153,3 +165,6 @@ Not asked, taken from the spec: f stays "force a refused move" and "/" focuses t
 MUST 2. core/web/ui/src/app/App.svelte:349-362 (toast): when Undo fails, undo() sets create.removed back and create.error, but the toast tests create.removed first and never shows the error. The Undo button looks dead. Fix: show create.error inside the removed branch too, beside Undo. Seven optional findings are in review-summary.
 - **2026-12-21 21:28 · Kinan** — Dispatcher, critique round 1: fix both must-fix findings and all seven optional ones in review-summary in this round; the optional ones are small and one of them (a reworded DoD line after a partly failed save) touches DoD 10.
 - **2026-12-21 21:31 · Kinan** — Critique round 1: all nine fixed, none refused. Both must-fixes reproduced in the browser first. Removed drafts are now a stack (create.removed), newest shown: a single slot could not hold B's notice and a failed Undo of A at once. Submit, Undo, Save and leave share one queue in draft.ts drafts(); settle(d) only touches that draft, else the leave effect would remove the one just created. Finding 5: a DoD line the person deletes (not rewords) after a partly failed save stays on the ticket - no API removes a checklist item.
+- **2026-12-21 21:37 · Kinan** — Dispatcher, critique round 2 passed with three optional findings (review-summary). They are to be fixed before testing, in one round with what optimize finds: (1) draft.ts saveDraft takes the draft at the press; (2) draft.ts left(): text typed into A while A is being deleted leaves the page stuck and that text cannot be saved, which breaks DoD 10, so this one is a must; (3) App.svelte toast: a failed save shows 'Back to it' even with an old removed notice up. The critic reproduced (1) and (2) with a fake API.
+- **2026-12-21 21:43 · Kinan** — Dispatcher, optimize round 1: the seven cuts are in the worktree, uncommitted; the next in-progress round commits them, rebuilds dist, fixes the three critique round 2 findings and takes leftovers a-d from review-gaps along.
+- **2026-12-21 21:45 · Kinan** — Critique round 2 and optimize: three findings fixed (Save takes its draft at the press; form read-only while the delete is out, and kept as a form when the delete is refused during a create; 'Back to it' beside an old notice), seven optimize cuts committed, leftovers a-d all done. A refused delete on leaving the form by navigation still drops the draft as before: the panel then shows the ticket as it is now.

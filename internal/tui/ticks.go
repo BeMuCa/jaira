@@ -1,6 +1,10 @@
 package tui
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/BeMuCa/jaira/core/filter"
+)
 
 // tickPicker is the open ticking picker — u over people, M over milestones —
 // and the one mechanism both run on. Each picker builds its own rows and
@@ -18,7 +22,7 @@ type tickPicker struct {
 // enter would then wipe out.
 func (m *Model) openTicks(in mode, key string) {
 	m.pick = tickPicker{key: key, picked: map[string]bool{}}
-	_, picked := splitTerm(m.filter, key)
+	_, picked := filter.Split(m.filter, key)
 	for _, name := range picked {
 		m.pick.picked[name] = true
 	}
