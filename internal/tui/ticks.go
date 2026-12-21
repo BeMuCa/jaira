@@ -1,9 +1,6 @@
 package tui
 
-import (
-	"strings"
-	"unicode"
-)
+import "strings"
 
 // tickPicker is the open ticking picker — u over people, M over milestones —
 // and the one mechanism both run on. Each picker builds its own rows and
@@ -72,11 +69,6 @@ func (m *Model) applyTicks(names []string) {
 	for _, name := range names {
 		if !m.pick.picked[strings.ToLower(name)] {
 			continue
-		}
-		// Quoted where the filter would otherwise cut the name apart: at a
-		// space between words, or at a comma between alternatives.
-		if strings.ContainsFunc(name, func(r rune) bool { return unicode.IsSpace(r) || r == ',' }) {
-			name = `"` + name + `"`
 		}
 		picked = append(picked, name)
 	}

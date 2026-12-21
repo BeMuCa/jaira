@@ -450,7 +450,7 @@ func TestWebBoardUnsentListsTicketsOnly(t *testing.T) {
 			t.Fatal(q)
 		}
 	}
-	b, err := src.Board("")
+	b, err := src.Board("", "")
 	if err != nil {
 		t.Fatal(err)
 	}

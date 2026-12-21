@@ -1,1 +1,2 @@
 - Press `r` in the web board to reload it.
+- The web board filter box now takes the terminal board filter (words, `key:value`, comma alternatives, quotes); non-matching cards are hidden and matching words marked.

@@ -59,7 +59,7 @@ func TestWebBoardCardCarriesTheRuleBoundFlags(t *testing.T) {
 	}
 	src = webSrc(t, dir)
 
-	b, err := src.Board("")
+	b, err := src.Board("", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestWebBoardBlockedFlagMeansWaitingOnly(t *testing.T) {
 	if _, err := src.s.Logbook(filed, "ada-"+time.Now().Format("20060102")); err != nil {
 		t.Fatal(err)
 	}
-	b, err := webSrc(t, dir).Board("")
+	b, err := webSrc(t, dir).Board("", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestWebBoardLogbookCards(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	b, err := src.Board("")
+	b, err := src.Board("", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestWebBoardPRBlockerClearsWhenMerged(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(src.s.RepoStateDir(), "pr-state.json"), []byte(cache), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	b, err := src.Board("")
+	b, err := src.Board("", "")
 	if err != nil {
 		t.Fatal(err)
 	}

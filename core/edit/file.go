@@ -127,7 +127,11 @@ func Referencing(s *ticket.Store, id string) ([]string, error) {
 // ticket and returns what the person typed back, which has to be its handle —
 // a caller with nothing to say returns "", which deletes nothing. A forced
 // delete skips both.
-func Delete(s *ticket.Store, id string, force bool, ask func(*ticket.Ticket) string) (t *ticket.Ticket, path string, err error) {
+//
+// A version, the Ticket.Version the caller last read, refuses the delete when
+// the ticket was written since: under the ticket's lock, so no write can land
+// between the look and the removal. "" does not look.
+func Delete(s *ticket.Store, id, version string, force bool, ask func(*ticket.Ticket) string) (t *ticket.Ticket, path string, err error) {
 	if t, err = s.Load(id); err != nil {
 		return nil, "", err
 	}
@@ -143,6 +147,20 @@ func Delete(s *ticket.Store, id string, force bool, ask func(*ticket.Ticket) str
 	if !force {
 		if err := ConfirmHandle(t, ask(t)); err != nil {
 			return nil, "", err
+		}
+	}
+	if version != "" {
+		unlock, err := s.Lock(t.ID)
+		if err != nil {
+			return nil, "", err
+		}
+		defer unlock()
+		now, err := s.Load(t.ID)
+		if err != nil {
+			return nil, "", err
+		}
+		if s.Newest(now).Version() != version {
+			return nil, "", refuse(Invalid, "changed", "%s was changed since; it is kept", handle)
 		}
 	}
 	path, err = s.Delete(t.ID)

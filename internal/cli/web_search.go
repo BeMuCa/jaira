@@ -1,0 +1,88 @@
+package cli
+
+import (
+	"cmp"
+	"os"
+	"slices"
+
+	"github.com/BeMuCa/jaira/core/filter"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/link"
+	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
+)
+
+// Search is the board filter over every ticket this clone knows: every board,
+// the refs, the logbook and the archive, newest change first, at most limit.
+func (w *webSource) Search(q string, limit int) ([]web.SearchHit, bool, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	all, err := w.s.List()
+	if _, err := partial(err); err != nil {
+		return nil, false, err
+	}
+	env := filter.Env{People: coreidentity.People(w.root)}
+	if ms, err := milestone.LoadAll(w.root); err == nil {
+		env.Milestones = milestone.Build(ms)
+	}
+	type found struct {
+		t     *ticket.Ticket
+		place link.Place
+	}
+	var hits []found
+	seen := map[string]bool{}
+	match := func(t *ticket.Ticket, place link.Place) {
+		if filter.Match(t, q, env) {
+			hits = append(hits, found{t, place})
+		}
+	}
+	filed := w.s.FiledAwayIDs()
+	for _, t := range all {
+		place := link.PlaceBoard
+		if t.ReadOnly {
+			if _, ok := filed[t.ID]; ok {
+				continue // filing keeps the ref; the filed copy is the finished one
+			}
+			place = link.PlaceRef
+		}
+		seen[t.ID] = true
+		match(t, place)
+	}
+	// Read whole, not by header: a filter word may sit in the body. A file
+	// that does not read is left out, as the logbook listing leaves it out.
+	for id, path := range filed {
+		if seen[id] {
+			continue
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		d, err := ticket.ParseDoc(raw)
+		if err != nil {
+			continue
+		}
+		t, err := ticket.Decode(d, path)
+		if err != nil {
+			continue
+		}
+		match(t, link.PlaceOf(path))
+	}
+	slices.SortFunc(hits, func(a, b found) int {
+		return cmp.Or(b.t.UpdatedAt.Compare(a.t.UpdatedAt), cmp.Compare(a.t.ID, b.t.ID))
+	})
+	more := len(hits) > limit
+	if more {
+		hits = hits[:limit]
+	}
+	out := make([]web.SearchHit, 0, len(hits))
+	for _, h := range hits {
+		out = append(out, web.SearchHit{
+			Board: lane.BoardOf(h.t), ID: h.t.ID, Handle: ticket.Handle(h.t.ID), Title: h.t.Title,
+			Lane: h.t.Status, Place: string(h.place), UpdatedAt: h.t.UpdatedAt,
+		})
+	}
+	return out, more, nil
+}

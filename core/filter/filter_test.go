@@ -1,0 +1,79 @@
+package filter
+
+import (
+	"encoding/json"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// The page's own split and set (shared/lib/filterterm.ts) run the same table,
+// so the two cannot drift.
+func TestSplitAndSetShareTheTableWithThePage(t *testing.T) {
+	raw, err := os.ReadFile("testdata/terms.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var table struct {
+		Split []struct {
+			Name, Filter, Key string
+			Rest, Values      []string
+		}
+		Set []struct {
+			Name, Filter, Key, Out string
+			Values                 []string
+		}
+	}
+	if err := json.Unmarshal(raw, &table); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range table.Split {
+		rest, values := Split(c.Filter, c.Key)
+		if !slices.Equal(rest, c.Rest) || !slices.Equal(values, c.Values) {
+			t.Errorf("%s: Split = %q %q, want %q %q", c.Name, rest, values, c.Rest, c.Values)
+		}
+	}
+	for _, c := range table.Set {
+		if got := Set(c.Filter, c.Key, c.Values...); got != c.Out {
+			t.Errorf("%s: Set = %q, want %q", c.Name, got, c.Out)
+		}
+	}
+}
+
+func TestMatchEdgeInputs(t *testing.T) {
+	tk := &ticket.Ticket{Title: "İstanbul <b>bold</b> a.*b (x) 🎉", Tags: []string{"ui"}}
+	for q, want := range map[string]bool{
+		"": true, "   ": true, "<b>": true, "a.*b": true, "(x)": true, "🎉": true, "İstanbul": true,
+		"title:İSTANBUL": true, "a+b": false, "nothing-like-it": false, "tag: ui": true, "TAG:UI": true,
+		"tag:": true, `"bold`: true,
+	} {
+		if got := Match(tk, q, Env{}); got != want {
+			t.Errorf("Match(%q) = %v, want %v", q, got, want)
+		}
+	}
+}
+
+func TestMarks(t *testing.T) {
+	for q, want := range map[string]string{
+		"":                           "",
+		"Crash":                      "=Crash",
+		`"session cookie" fix: bug`:  "=session cookie =fix: bug",
+		"title:a,b goal:c":           "title=a title=b goal=c",
+		"ID:7vb ticket:x":            "id=7vb id=x",
+		"user:Sam assignee:al":       "assignee=Sam assignee=al",
+		"tag:ui milestone:q lane:x":  "",
+		"title: http://example.test": "title=http://example.test",
+		`user: ""`:                   "",
+	} {
+		var got []string
+		for _, m := range Marks(q) {
+			got = append(got, m.Field+"="+m.Text)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("Marks(%q) = %q, want %q", q, strings.Join(got, " "), want)
+		}
+	}
+}

@@ -1,0 +1,17 @@
+{
+  "split": [
+    {"name": "empty", "filter": "", "key": "tag", "rest": [], "values": []},
+    {"name": "other keys stay as typed", "filter": "\"export csv\" User:Sam tag:UI", "key": "user", "rest": ["\"export csv\"", "tag:UI"], "values": ["sam"]},
+    {"name": "comma in a quoted name", "filter": "user:\"Doe, John\",sam", "key": "user", "rest": [], "values": ["doe, john", "sam"]},
+    {"name": "space after the colon", "filter": "tag: ui fix", "key": "tag", "rest": ["fix"], "values": ["ui"]},
+    {"name": "unbalanced quote", "filter": "user:\"Doe John tag:ui", "key": "tag", "rest": ["user:\"Doe John tag:ui"], "values": []},
+    {"name": "empty value", "filter": "tag: ", "key": "tag", "rest": [], "values": []},
+    {"name": "trailing comma", "filter": "tag:ui,", "key": "tag", "rest": [], "values": ["ui"]}
+  ],
+  "set": [
+    {"name": "into an empty filter", "filter": "", "key": "tag", "values": ["ui"], "out": "tag:ui"},
+    {"name": "replaces its own key only", "filter": "fix User:sam tag:ui", "key": "user", "values": ["alex", "berk"], "out": "fix tag:ui user:alex,berk"},
+    {"name": "quotes a space and a comma", "filter": "", "key": "user", "values": ["Doe, John", "Ada Lovelace"], "out": "user:\"Doe, John\",\"Ada Lovelace\""},
+    {"name": "no value takes the key out", "filter": "fix tag:ui", "key": "tag", "values": [], "out": "fix"}
+  ]
+}

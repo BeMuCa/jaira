@@ -170,7 +170,8 @@ type Writer interface {
 	// in the order given; one refusal never stops the others.
 	MoveMany(ids []string, in MoveInput) []MoveResult
 	// Delete removes the file for good; confirm must be the ticket's handle.
-	Delete(id, confirm string) error
+	// A version refuses it when the ticket was written since that read.
+	Delete(id, confirm, version string) error
 }
 
 // maxWrite bounds a request body: a ticket body is prose, and a megabyte is
@@ -306,12 +307,13 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+t+"/{id}", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
 		var b struct {
 			Confirm string `json:"confirm"`
+			Version string `json:"version"`
 		}
 		if err := need(w, r, &b, `{"confirm": "<the ticket's handle>"}`); err != nil {
 			return "", err
 		}
 		// No id back: there is no ticket left to answer with.
-		return "", hd.Writer.Delete(id, b.Confirm)
+		return "", hd.Writer.Delete(id, b.Confirm, b.Version)
 	}))
 }
 

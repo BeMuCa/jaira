@@ -31,7 +31,7 @@ type fakeBoard struct {
 	reopen bool
 }
 
-func (f *fakeBoard) Board(board string) (*Board, error) {
+func (f *fakeBoard) Board(board, _ string) (*Board, error) {
 	if board == "nope" {
 		return nil, fmt.Errorf("no such board: %w", ErrNotFound)
 	}
