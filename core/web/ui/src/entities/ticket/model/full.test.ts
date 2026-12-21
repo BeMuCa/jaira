@@ -16,7 +16,12 @@ test('place comes from where the file lies', () => {
 test('only a blocker the links resolved is a link; PR refs and unknown handles are text', () => {
   const full = t(
     { blocked_by: ['PR#12', 'pr#x', 'NOSUCHTICKETID0000000000000000', '01MA7AAWTXH4X07XHQEB4ZWKCM'] },
-    { 'blocked-by': [{ id: '01MA7AAWTXH4X07XHQEB4ZWKCM' }] },
+    {
+      'blocked-by': [
+        { id: '01MA7AAWTXH4X07XHQEB4ZWKCM', place: 'board' },
+        { id: 'NOSUCHTICKETID0000000000000000', place: 'unknown' },
+      ],
+    },
   );
   assert.deepEqual(blockers(full), [
     { text: 'PR#12', id: null },
@@ -45,6 +50,13 @@ test('a handle written by hand finds the link the server widened it to', () => {
   assert.equal(linkFor([{ id }] as never, 'ZZZZZZ'), undefined);
   assert.equal(linkFor([{ id }] as never, ' '), undefined);
   assert.equal(linkFor(undefined, 'Q6VCHH'), undefined);
+});
+
+test('an unknown-place entry the server echoes back is not a link, by id or by handle', () => {
+  const unknown = [{ id: 'ZZZZZZ', place: 'unknown' }] as never;
+  assert.equal(linkFor(unknown, 'ZZZZZZ'), undefined);
+  assert.equal(linkFor(unknown, 'zzzzzz'), undefined);
+  assert.deepEqual(blockers(t({ blocked_by: ['zzzzzz'] }, { 'blocked-by': unknown })), [{ text: 'zzzzzz', id: null }]);
 });
 
 test('follows written as a handle resolves the same way', () => {

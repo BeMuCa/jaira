@@ -80,9 +80,11 @@ const isPR = (s: string) => /^pr#/i.test(s.trim());
 
 // The resolved link a hand-written entry names: the full id, or the handle
 // (tail of the id) link.Relations widened to it. Same match as the server.
+// A place 'unknown' entry is the server echoing a handle that matched no
+// ticket: text, never a link.
 export function linkFor(links: LinkRef[] | undefined, entry: string): LinkRef | undefined {
   const e = entry.trim().toUpperCase();
-  return e ? (links ?? []).find((l) => l.id === e || l.id.endsWith(e)) : undefined;
+  return e ? (links ?? []).find((l) => l.place !== 'unknown' && (l.id === e || l.id.endsWith(e))) : undefined;
 }
 
 // A blocked-by entry as the panel shows it: a button only when it names a

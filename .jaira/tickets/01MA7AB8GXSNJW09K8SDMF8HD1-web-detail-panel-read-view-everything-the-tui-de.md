@@ -19,16 +19,16 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:29Z
-updated-at: 2026-12-21T15:40:13Z
+updated-at: 2026-12-21T16:15:22Z
 updated-by: Kinan
-claimed-by: DZQ75T-60523
-claimed-at: 2026-12-21T15:36:16Z
-outcome-what: "Web ticket panel now shows everything the TUI detail shows, and a blocked-by or follows entry written as a handle (Q6VCHH) is followed like a full id"
-outcome-why: "A hand-written handle resolves server-side to the full id; matching panel links by exact full id left a resolvable blocker as plain text and made b do nothing"
-outcome-resolves: "Review fix-now: linkFor matches the full id or the handle for blocked-by and follows; full.test.ts covers both; dist rebuilt"
-review-summary: "Full review of 40e36c0b..ff170835 (6 commits). GET /api/repos/{repo}/tickets/{id} keeps the jaira show --json map and adds one key, panel (internal/cli/web_panel.go): notes, the body minus title/checklists/Progress, the waiting flag (answer|sign-off from the lane), owed fields and declaring lanes, lane-declared fields, validate.Missing, commits (git-derived union recorded, source label, git show --stat, empty on error) and the link groups from link.Relations. The TUI helpers it needs moved to core with the TUI now calling them: gitrepo.Stat, gate.LaneFields, ticket.DropLeadingTitle/StripChecklistSections, validate.Missing exported instead of a copy. noteSpan now matches '## Progress' only as a whole line, shared by AppendNote, Notes and the new StripNotes. link.Relations drops a repeated kind+id+depth. On the page a new TicketPanel widget renders every TUI detail/sign-off section behind {#if}, notes and body through the existing renderMarkdown (DOMPurify), everything else as escaped Svelte text, gaps classed blocker/edge/limit/elsewhere with label plus colour, newest 5 notes with the rest folded. A sequence-numbered loader drops stale answers and refetches on each live change. PanelSlot gains a wide toggle (wide=1 in the hash). Keys y/j/k/b/l are ignored in text fields and with modifiers. go vet + go test -race ./... green in docker at ff170835."
-round: 5
-back-from: review
+claimed-by: DZQ75T-244373
+claimed-at: 2026-12-21T16:08:45Z
+outcome-what: "Web ticket panel shows everything the TUI detail shows; unresolved blocked-by/follows entries render as plain text"
+outcome-why: "A ticket's state, links and history are readable in the web board without switching to the terminal"
+outcome-resolves: "critique r5: linkFor skips place 'unknown' links the server echoes for unmatched handles; dist rebuilt"
+review-summary: "core/web/ui/src/entities/ticket/model/full.ts:84 linkFor treats a link the server could not resolve as resolved: link.Relations (core/link/link.go:386-391) still emits a blocked-by/follows entry for a handle that matches no ticket, as {id: <entry as written>, place: 'unknown'} (internal/cli/links.go:70), and linkFor matches it by l.id === e, so blocked-by QQQQQQ or follows QQQQQQ renders as a button that opens 'not found' instead of plain text (DoD 6). Skip l.place === 'unknown' in linkFor, and make the full.test.ts fixtures carry that unknown entry the way the server sends it (the current 'unknown handles are text' test passes only because its links list omits it). Rebuild dist."
+round: 6
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: |-
@@ -135,3 +135,5 @@ Let stand, no finding: LaneFields/Stat/body stripping moved with no copy left in
 - **2026-12-21 15:35 · Kinan** — resume (teamlead 2026-12-21): the in-progress worker for review's fix-now (blocked-by/follows matched by handle, not only full id; full.test.ts handle case; rebuild dist) stopped on a usage limit on 2026-12-19. Its edits are UNCOMMITTED in this worktree (full.ts, full.test.ts, index.ts, TicketPanel.svelte, dist). Read that diff first, finish and verify it (npm test, rebuild dist, go tests via docker golang:1.27), commit, then go on to critique.
 - **2026-12-21 15:36 · Kinan** — parent session: orca terminal term_e8a5dee8-1982-4ab6-8927-6afdda1e8b50 (orca orchestration send)
 - **2026-12-21 15:40 · Kinan** — in-progress (fix-now): finished previous worker's uncommitted linkFor change (blocked-by/follows matched by full id or handle, same rule as link.Relations); npm test 92 pass, dist rebuild identical (index-6ewapRes.js), go vet + go test -race ./... green via docker golang:1.27, scripts/ci-code-changed + check-ticket-commits ok; shipped-history --check could not run (no v* tags in clone). Left .jaira/lanes/in-progress.md modification uncommitted (not this ticket).
+- **2026-12-21 15:41 · Kinan** — critique r5 (fix since review: done at ff170835, i.e. 6d173be0): linkFor/handle match is the right shape (mirrors link.Relations' bySuffix, one helper used by blockers() and Follows). One finding: core/web/ui/src/entities/ticket/model/full.ts:84 linkFor treats a link the server could not resolve as resolved: link.Relations (core/link/link.go:386-391) still emits a blocked-by/follows entry for a handle that matches no ticket, as {id: <entry as written>, place: 'unknown'} (internal/cli/links.go:70), and linkFor matches it by l.id === e, so blocked-by QQQQQQ or follows QQQQQQ renders as a button that opens 'not found' instead of plain text (DoD 6). Skip l.place === 'unknown' in linkFor, and make the full.test.ts fixtures carry that unknown entry the way the server sends it (the current 'unknown handles are text' test passes only because its links list omits it). Rebuild dist.
+- **2026-12-21 16:12 · Kinan** — critique r5 fixed: linkFor skips links with place 'unknown' (the server echoes unresolved handles that way), so an unresolved blocked-by/follows is plain text; full.test.ts fixtures now carry such an unknown entry; dist rebuilt (index-Cj84holg.js). No new release note: the panel note already describes the behaviour.
