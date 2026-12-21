@@ -1,1 +1,1 @@
-export { default as ReviewPage } from './ui/ReviewPage.svelte';
+export { default as EpicsPage } from './ui/EpicsPage.svelte';
