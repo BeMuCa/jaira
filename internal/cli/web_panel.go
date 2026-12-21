@@ -63,10 +63,15 @@ func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
 		title, context, assignee := edit.FollowUp(t, "Raised from the review of "+ticket.Handle(t.ID)+".", w.s.Actor)
 		followUp = map[string]string{"title": title, "context": context, "assignee": assignee, "board": t.Board}
 	}
+	// terminal: the lane 'jaira logbook' files from. unknown_lane: this board
+	// has no such lane, so the ticket is read-only.
+	l, known := set.Get(t.Status)
+	terminal := known && l.Terminal
 	// live: held by a claim that has not run out, whoever holds it.
 	_, live := session.ClaimActive(t, "")
 	return map[string]any{
 		"accept_to":   acceptTo,
+		"terminal":    terminal,
 		"follow_up":   followUp,
 		"claim":       map[string]any{"by": t.ClaimedBy, "live": live, "mine": t.ClaimedBy != "" && t.ClaimedBy == w.session()},
 		"notes":       notes,

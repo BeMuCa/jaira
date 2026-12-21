@@ -177,6 +177,9 @@ func TestWebPanelNamesAcceptFollowUpAndClaim(t *testing.T) {
 
 	editTicketFile(t, webSrc(t, b.dir), id, "signoff", "", "")
 	p = panel()
+	if p["terminal"] != false {
+		t.Errorf("signoff is not the terminal lane: %v", p["terminal"])
+	}
 	if p["accept_to"] != "done" {
 		t.Errorf("accept_to = %v; want done", p["accept_to"])
 	}

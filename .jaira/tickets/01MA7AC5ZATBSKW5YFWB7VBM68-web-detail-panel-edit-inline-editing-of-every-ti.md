@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:59Z
-updated-at: 2026-12-21T21:05:49Z
+updated-at: 2026-12-21T21:05:52Z
 updated-by: Kinan
 claimed-by: DZQ75T-2317500
 claimed-at: 2026-12-21T21:02:07Z
@@ -88,3 +88,4 @@ Go in docker: docker run --rm -u $(id -u):$(id -g) -v $PWD:/src -w /src -v <cach
 - **2026-12-21 21:01 · Kinan** — pre-process, Go command tried here, use this one instead of the one in the note above. With W the worktree path and C a cache directory (a filled one: /tmp/claude-1000/s/380035314506/scratchpad/gocache):
 docker run --rm -u $(id -u):$(id -g) -v $W:$W -v /home/rukawa/projects/jaira/.git:/home/rukawa/projects/jaira/.git:ro -v $C:/cache -e GOCACHE=/cache/b -e GOMODCACHE=/cache/m -e HOME=/tmp -w $W golang:1.27 go test -race ./core/web ./core/edit ./internal/cli
 Green on the untouched branch. internal/cli alone takes 274 s with -race: run it in two containers side by side, one with -run '^Test[A-M]' and one with -skip '^Test[A-M]', both past a 600 s limit in the background. While working, -run Web is enough. Not run here: the other packages and the npm tests.
+- **2026-12-21 21:05 · Kinan** — F1KZNF was not on origin/feat/web-board at implementation time (checked after fetch): shared/api/repo.ts is added here with F1KZNF's signature; epics are read and written under /api/repos/{repo}/epics.
