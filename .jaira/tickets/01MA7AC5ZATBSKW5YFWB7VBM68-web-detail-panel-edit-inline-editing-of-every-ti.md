@@ -1,7 +1,7 @@
 ---
 id: 01MA7AC5ZATBSKW5YFWB7VBM68
 title: "Web detail panel, edit: inline editing of every ticket field and list"
-status: in-progress
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -20,20 +20,19 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:59Z
-updated-at: 2026-12-21T21:52:48Z
+updated-at: 2026-12-21T22:11:06Z
 updated-by: Kinan
 claimed-by: DZQ75T-458834
 claimed-at: 2026-12-21T21:50:28Z
 outcome-what: "The web panel edits every ticket field in place and does every ticket action: fields, body, notes, checklists with state/text/proof, tags, milestones, epics, claim, accept, follow-up, reject, archive, file away, delete, restore. Typed text lives in a draft store outside the components. API: item writes take a version, create takes follows, the panel payload names accept_to, follow_up, claim, terminal, unknown_lane."
 outcome-why: "No edit should need the CLI or $EDITOR, and a page beside parallel agent sessions must not overwrite their writes or drop what a person typed."
-outcome-resolves: "DoD 1-10 ticked. Critique round 1 fixed at 109e85e5: a draft's base is read from the write's answer; a twin item is written only while the item list is the one typed over; no ticket prop read after an await (delete, follow-up, refused pick); follow-up files on ticket.board; a refused pick keeps box state and typed name; dead code removed. Node tests for 1 and 2 and a Chromium check for 3 and 5 failed before and pass after."
-review-summary: |-
-  core/web/ui/src/features/edit-ticket/model/drafts.ts:123 (retarget, called from write() and rename()): it sets the new key without looking whether another draft holds it, so that draft's typed text is gone without a word (DoD 6). Guard it in retarget: where another draft holds the new key, leave d as it is; it then shows under "Unsaved text". In rename, retarget the draft being written first, so it is the one that keeps the row. Node test for both cases in the note.
-  core/web/ui/src/features/edit-ticket/ui/Pickers.svelte:76 (epic): a push error now goes into notices, but a later epic write that is pushed does not clear it, so "not pushed yet" stays on screen. Delete the notice where r.push_error is empty, as landed() does. Small, would not send the ticket back alone.
+outcome-resolves: "DoD 1-10 ticked. Critique rounds 1 and 2 fixed, at 98f3b448: a draft never moves onto a key another draft holds (it stays and shows as unsaved text); the writing draft takes the row on a rename; a discarded add is not sent and an emptied one is dropped; any pushed write clears the repository's not-pushed notices. Node tests for case A, case B and a 2000-sequence property test failed before and pass after."
+review-summary: none
 round: 3
 back-from: critique
 back-by: lane
 back-count: 2
+review-gaps: "Removed: the button-write helper and its busy lookup that Actions.svelte and Pickers.svelte each had (now post and busyOf in model/store.svelte.ts); the separate landed calls in NewText and the follow-up form (drafts.submit reports the answer); the extra notePush for epics in Pickers; the doubled locate in shownInRow, a doubled condition in rename, the text list built twice in Checklist; unused type Drafts, keyOf on the store, three exports nobody imports, two forwarding functions. Fixed: a plain read no longer clears 'not pushed yet' (drafts.ts settle). Left: epicsOf and epicMember until F1KZNF is merged; the one-line message(e) helper that shared/lib/live.ts and entities/ticket/model/loader.ts already had before this ticket; the shared h3 and button CSS of the components, as elsewhere in the page; Go side, nothing to cut."
 ---
 
 # Web detail panel, edit: inline editing of every ticket field and list
@@ -138,3 +137,13 @@ Case B (new with the fix, d14f45f4 keeps both): list [a, b], both texts typed, a
 Both run under node against drafts.ts with a fake server. npm test 180/180 on 109e85e5.
 Not checked: go test, dist against source, the Chromium checks of findings 3 and 5 (taken from the in-progress note), behind-ref view, dark theme, narrow layout, other browsers.
 - **2026-12-21 21:52 · Kinan** — Round 3. Cause: retarget overwrote another draft's key; it now leaves d where it is, and the draft that wrote moves first. Places checked for the class (second draft on the key, text typed during a save, late answer): drafts.ts drop (no-op unless d still holds its key), retarget (both callers: write reword-follow, rename), settle, save early drop and its queued runs, type, discard, resolve mine/theirs, submit (sent a draft discarded while queued, and kept an emptied one: both fixed); store.svelte.ts holds no draft, only act/landed; Actions.svelte discards after follow-up (form and Discard disabled while saving) and after delete (the ticket is gone). push_error: landed, epic and act go through notePush, any pushed write clears the repo's notices; RoadmapPage clears on its own next write; epic pages show only the sync record, which the server clears. Not cleared by a push the page did not make (CLI, background retry, roadmap write): the notice stays until the next ticket write from the panel.
+- **2026-12-21 21:59 · Kinan** — critique round 3, read 109e85e5..98f3b448: nothing to send back, review-summary is none.
+Both findings of round 2 are answered at their cause: retarget never takes a key another draft holds, and a pushed write clears the notice. The list of places in the in-progress note is complete for drafts.ts, store.svelte.ts and the components that call the store.
+Evidence: npm test 187/187; six of the new tests fail on the 109e85e5 source. An own fuzz over drafts.ts (20000 random sequences: typing, saves, refusals, 409s, items added, moved, removed and reworded elsewhere) lost text 122 times on 109e85e5 and never on 98f3b448. Without items of the same text, none of 82367 writes reached another item than the one typed on.
+Let stand: two items with the same text that swap places elsewhere, or one removed and added again, leave number and list as they were, so a proof can land on the other one. The page cannot see that; the texts are the same.
+Small point, no reason to send back: drafts.ts:192, where the field already holds the typed text, hands a plain read to landed(), which clears "not pushed yet" for the whole repository although nothing was pushed. Only a write's answer should reach notePush; take it along if the file is touched again.
+Not checked: go test (no Go file changed since 109e85e5), dist against source, any browser check of this round, behind-ref view, dark theme, narrow layout, other browsers.
+- **2026-12-21 22:11 · Kinan** — optimize, for the next lanes: the store tells its saved callback whether something was written; only then the 'not pushed yet' notice may clear (drafts.ts settle, store.svelte.ts). NewText and the follow-up form hand their answer back to submit, which reports it, instead of reporting it themselves.
+For whoever merges F1KZNF: besides epicsOf, epicMember in features/edit-ticket/api/write.ts is the same as its assignToEpic/removeFromEpic(repo, ...). A feature may not import another feature, so moving the calls to entities/epic is that merge's decision.
+Checked: npm test 187/187; the critique's fuzz gives the same result before and after (82367 writes, 0 lost, 0 wrong; twin variant 111 on both); Chromium on a throwaway board: tag, refused tag, milestone, epic, claim, release, note, new item, state, notice kept on a read and cleared by a write, follow-up, refused accept, archive, restore, delete.
+Not checked: an accept that goes through (the board refused it for missing commits, as it should), File away, Firefox/Safari, dark theme, narrow layout.

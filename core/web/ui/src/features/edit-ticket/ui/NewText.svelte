@@ -2,7 +2,7 @@
   // A text that only adds (a note, an item, a reason): kept until the server
   // took it, sent by the button or Ctrl+Enter.
   import { keyOf } from '../model/drafts';
-  import { draftOf, drafts, landed } from '../model/store.svelte';
+  import { draftOf, drafts } from '../model/store.svelte';
   import type { Answer } from '../api/write';
   import { autogrow } from './autogrow';
 
@@ -31,10 +31,7 @@
     const at = repo;
     const of = id;
     const to = send;
-    void drafts.submit(at, of, key, async (t) => {
-      const answer = await to(at, of, t);
-      landed(at, answer);
-    });
+    void drafts.submit(at, of, key, (t) => to(at, of, t));
   }
   function onkeydown(e: KeyboardEvent) {
     if (e.isComposing) return;

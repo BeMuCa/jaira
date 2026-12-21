@@ -29,9 +29,6 @@
   const shown = $derived(rows.filter((r) => r.label.toLowerCase().includes(q)));
   const fresh = $derived(create && q !== '' && !rows.some((r) => r.label.toLowerCase() === q));
 
-  function toggle() {
-    open = !open;
-  }
   // A refused name stays in the box.
   async function add() {
     if (!fresh) return;
@@ -63,7 +60,7 @@
       </span>
     {:else}<span class="muted">none</span>{/each}
     {#if !readonly}
-      <button onclick={toggle} aria-expanded={open} aria-label="Change {label}">{open ? 'done' : 'change'}</button>
+      <button onclick={() => (open = !open)} aria-expanded={open} aria-label="Change {label}">{open ? 'done' : 'change'}</button>
     {/if}
   </span>
   {#if open && !readonly}

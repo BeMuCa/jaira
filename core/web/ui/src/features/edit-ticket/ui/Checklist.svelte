@@ -18,13 +18,13 @@
     drafts: Draft[];
   } = $props();
 
+  const texts = $derived(items.map((i) => i.text));
   let last: Row[] = [];
   const rows = $derived.by(() => {
-    last = rowKeys(last, items.map((i) => i.text));
+    last = rowKeys(last, texts);
     return items.map((item, i) => ({ item, key: last[i].key }));
   });
 
-  const texts = $derived(items.map((i) => i.text));
   const STATES: [string, string][] = [['todo', 'todo'], ['doing', 'doing'], ['done', 'done'], ['superseded', 'superseded']];
   const settled = $derived(items.filter((i) => i.state === 'done').length);
 

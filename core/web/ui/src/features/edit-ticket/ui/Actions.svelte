@@ -6,7 +6,7 @@
   import { createTicket, send } from '../api/write';
   import { keyOf } from '../model/drafts';
   import { takes } from '../model/places';
-  import { act, draftOf, drafts, landed, refusalOf, under } from '../model/store.svelte';
+  import { act, busyOf, draftOf, drafts, post, refusalOf } from '../model/store.svelte';
   import NewText from './NewText.svelte';
 
   let { repo, address, ticket, onopen, onclose }: {
@@ -22,13 +22,7 @@
 
   const p = $derived(ticket.panel);
   const id = $derived(ticket.id);
-  const busy = (name: string) => !!under[`${repo}/${id}/${name}`];
-  // Bound at the click: the write runs in line, maybe after another ticket is open.
-  function post(name: string, path: string, body?: unknown) {
-    const at = repo;
-    const of = id;
-    return act(at, of, name, () => send(at, of, 'POST', path, body));
-  }
+  const busy = (name: string) => busyOf(repo, id, name);
   const NAMES = ['accept', 'archive', 'logbook', 'delete', 'restore'];
   const errors = $derived(NAMES.map((n) => refusalOf(repo, id, n)).filter(Boolean));
 
@@ -67,7 +61,7 @@
     const ok = await drafts.submit(at, src, keyOf(slot('open')), async () => {
       const t = await createTicket(at, body);
       made = t.id;
-      landed(at, t);
+      return t;
     });
     if (!ok) return;
     for (const f of FOLLOW) drafts.discard(at, src, keyOf(slot(f)));
@@ -81,9 +75,7 @@
     const at = repo;
     const src = id;
     const confirm = handle;
-    const ok = await act(at, src, 'delete', async () => {
-      return send(at, src, 'DELETE', '', { confirm });
-    });
+    const ok = await act(at, src, 'delete', () => send(at, src, 'DELETE', '', { confirm }));
     if (!ok) return;
     for (const d of drafts.list(at, src)) drafts.discard(at, src, d.key);
     if (stillOn(at, src)) onclose();
@@ -94,22 +86,22 @@
   <h3>Actions</h3>
   <div class="row">
     {#if p.accept_to && takes(ticket, 'move')}
-      <button class="primary" disabled={busy('accept')} onclick={() => post('accept', '/move', { to: p.accept_to })}>Accept</button>
+      <button class="primary" disabled={busy('accept')} onclick={() => post(repo, id, 'accept', '/move', { to: p.accept_to })}>Accept</button>
     {/if}
     {#if p.follow_up && takes(ticket, 'follow-up') && !open}
       <button onclick={raise}>Raise follow-up</button>
     {/if}
     {#if p.terminal && takes(ticket, 'archive')}
-      <button disabled={busy('logbook')} onclick={() => post('logbook', '/logbook')}>File away</button>
+      <button disabled={busy('logbook')} onclick={() => post(repo, id, 'logbook', '/logbook')}>File away</button>
     {/if}
     {#if takes(ticket, 'archive')}
-      <button disabled={busy('archive')} onclick={() => post('archive', '/archive')}>Archive</button>
+      <button disabled={busy('archive')} onclick={() => post(repo, id, 'archive', '/archive')}>Archive</button>
     {/if}
     {#if takes(ticket, 'delete')}
       <button class="danger" aria-expanded={deleting} onclick={() => ((deleting = !deleting), (handle = ''))}>Delete…</button>
     {/if}
     {#if takes(ticket, 'restore')}
-      <button disabled={busy('restore')} onclick={() => post('restore', '/restore')}>Restore</button>
+      <button disabled={busy('restore')} onclick={() => post(repo, id, 'restore', '/restore')}>Restore</button>
     {/if}
   </div>
   {#each errors as e}<p class="err" role="alert">{e}</p>{/each}

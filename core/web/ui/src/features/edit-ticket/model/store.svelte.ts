@@ -2,26 +2,26 @@
 // a reader of draftOf or draftsOf is told. It lives as long as the page, so a
 // closed panel or another ticket keeps what was typed.
 import { putPanel } from '@/entities/ticket';
-import { server, type Answer } from '../api/write';
-import { createDrafts, type Draft } from './drafts';
+import { send, server, type Answer } from '../api/write';
+import { createDrafts, message, type Draft } from './drafts';
 import { notePush } from './notices';
 
 let rev = $state(0);
 
 // What the last write of a ticket had to say beside succeeding.
-export const notices = $state<Record<string, string>>({});
+const notices = $state<Record<string, string>>({});
 // Why the last button of a ticket was refused.
-export const refusals = $state<Record<string, string>>({});
-export const under = $state<Record<string, boolean>>({});
+const refusals = $state<Record<string, string>>({});
+const under = $state<Record<string, boolean>>({});
 
 const at = (repo: string, id: string) => `${repo}/${id}`;
 
-export function landed(repo: string, t: Answer) {
+function landed(repo: string, t: Answer) {
   notePush(notices, repo, t.id, t.push_error);
   putPanel(repo, t);
 }
 
-export const drafts = createDrafts(server, () => rev++, landed);
+export const drafts = createDrafts(server, () => rev++, (repo, t, written) => (written ? landed : putPanel)(repo, t));
 
 export function draftOf(repo: string, id: string, key: string): Draft | undefined {
   void rev;
@@ -36,7 +36,7 @@ export function draftsOf(repo: string, id: string): Draft[] {
 
 // A button's write: in the ticket's line behind the saves, its refusal kept
 // beside the button, a second press while it runs ignored.
-export async function act(repo: string, id: string, name: string, fn: () => Promise<Answer | void>): Promise<boolean> {
+export async function act(repo: string, id: string, name: string, fn: () => Promise<Answer | { push_error?: string }>): Promise<boolean> {
   const k = `${at(repo, id)}/${name}`;
   if (under[k]) return false;
   under[k] = true;
@@ -44,19 +44,25 @@ export async function act(repo: string, id: string, name: string, fn: () => Prom
   try {
     await drafts.run(repo, id, async () => {
       const t = await fn();
-      // A removed ticket answers without one, yet its push counts.
-      if (t?.version) landed(repo, t);
-      else if (t) notePush(notices, repo, id, t.push_error);
+      // A delete or an epic answers without the ticket, yet its push counts.
+      if ('version' in t) landed(repo, t);
+      else notePush(notices, repo, id, t.push_error);
     });
     return true;
   } catch (e) {
-    refusals[k] = e instanceof Error ? e.message : String(e);
+    refusals[k] = message(e);
     return false;
   } finally {
     under[k] = false;
   }
 }
 
+// A button that posts to the ticket. repo and id are the ones at the click: the
+// write runs in line, maybe after another ticket is open.
+export const post = (repo: string, id: string, name: string, path: string, body?: unknown) =>
+  act(repo, id, name, () => send(repo, id, 'POST', path, body));
+
+export const busyOf = (repo: string, id: string, name: string) => !!under[`${at(repo, id)}/${name}`];
 export const refusalOf = (repo: string, id: string, name: string) => refusals[`${at(repo, id)}/${name}`] ?? '';
 export const noticeOf = (repo: string, id: string) => notices[at(repo, id)] ?? '';
 

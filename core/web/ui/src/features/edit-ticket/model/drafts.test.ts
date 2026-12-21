@@ -48,8 +48,8 @@ function fake(init: Partial<FullTicket> = {}) {
 
 function setup(init: Partial<FullTicket> = {}) {
   const f = fake(init);
-  const saved: FullTicket[] = [];
-  const d = createDrafts(f.server, () => {}, (_r, t) => saved.push(t));
+  const saved: [FullTicket, boolean][] = [];
+  const d = createDrafts(f.server, () => {}, (_r, t, w) => saved.push([t, w]));
   const goal = () => d.get('r', 'T1', 'field/goal');
   const type = (text: string, base = 'goal') => d.type('r', 'T1', { kind: 'field', name: 'goal' }, text, base);
   const save = (key = 'field/goal') => d.save('r', 'T1', key);
@@ -62,7 +62,7 @@ test('a saved field is written with the version just read and the draft is gone'
   await s.save();
   assert.deepEqual(s.writes, [{ method: 'PATCH', path: '', body: { goal: 'new goal', version: '1' } }]);
   assert.equal(s.goal(), undefined);
-  assert.equal(s.saved.length, 1);
+  assert.deepEqual(s.saved.map(([, written]) => written), [true]);
 });
 
 test('opening and leaving a field writes nothing, CRLF in the file included', async () => {
@@ -155,6 +155,8 @@ test('the field already holding the typed text counts as saved', async () => {
   await s.save();
   assert.equal(s.goal(), undefined);
   assert.equal(s.writes.length, 0);
+  // Shown, but not told as a write: nothing was pushed.
+  assert.deepEqual(s.saved.map(([t, written]) => [t.goal, written]), [['same', false]]);
 });
 
 test('two quick saves in a row land in order, the second on the first', async () => {
@@ -204,7 +206,7 @@ test('a checklist write reaches the item that was on screen when its number move
   s.d.type('r', 'T1', slot, 'because', '');
   s.other({ dod_items: [item(1, 'added'), item(2, 'first'), item(3, 'second')] });
   s.t.dod_items![2].proof = '';
-  await s.save(s.d.keyOf(slot));
+  await s.save(keyOf(slot));
   assert.equal(s.writes[0].path, '/dod/3');
   assert.equal((s.writes[0].body as { proof: string }).proof, 'because');
 });
@@ -214,9 +216,9 @@ test('a checklist write to an item that is gone is refused and the text kept', a
   const slot = itemSlot('dod', 2, 'second', 'proof');
   s.d.type('r', 'T1', slot, 'because', '');
   s.other({ dod_items: [item(1, 'first')] });
-  await s.save(s.d.keyOf(slot));
+  await s.save(keyOf(slot));
   assert.equal(s.writes.length, 0);
-  const d = s.d.get('r', 'T1', s.d.keyOf(slot));
+  const d = s.d.get('r', 'T1', keyOf(slot));
   assert.equal(d?.status, 'failed');
   assert.equal(d?.text, 'because');
 });
@@ -226,7 +228,7 @@ test('an item reworded elsewhere is a conflict; a renamed item keeps its other d
   const text = itemSlot('dod', 2, 'second', 'text');
   s.d.type('r', 'T1', text, 'second, mine', 'second');
   s.other({ dod_items: [item(1, 'first'), item(2, 'second, theirs')] });
-  await s.save(s.d.keyOf(text));
+  await s.save(keyOf(text));
   const [conflicted] = s.d.list('r', 'T1');
   assert.equal(conflicted.theirs, 'second, theirs');
   s.d.type('r', 'T1', itemSlot('dod', 1, 'first', 'proof'), 'p', '');
@@ -234,7 +236,7 @@ test('an item reworded elsewhere is a conflict; a renamed item keeps its other d
   s.d.type('r', 'T1', rename, 'first, renamed', 'first');
   await s.d.resolve('r', 'T1', conflicted.key, 'mine');
   assert.equal(s.t.dod_items![1].text, 'second, mine');
-  await s.save(s.d.keyOf(rename));
+  await s.save(keyOf(rename));
   const moved = s.d.list('r', 'T1');
   assert.equal(moved.length, 1);
   assert.equal(moved[0].slot.kind === 'item' && moved[0].slot.item, 'first, renamed');
@@ -247,9 +249,9 @@ test('a state changed elsewhere is not overwritten', async () => {
   const slot = itemSlot('dod', 1, 'first', 'state');
   s.d.type('r', 'T1', slot, 'doing', 'todo');
   s.other({ dod_items: [item(1, 'first', 'done'), item(2, 'second')] });
-  await s.save(s.d.keyOf(slot));
+  await s.save(keyOf(slot));
   assert.equal(s.writes.length, 0);
-  assert.equal(s.d.get('r', 'T1', s.d.keyOf(slot))?.theirs, 'done');
+  assert.equal(s.d.get('r', 'T1', keyOf(slot))?.theirs, 'done');
 });
 
 test('an added text (note, item, reason) stays until the server took it', async () => {
@@ -395,7 +397,7 @@ test('an add discarded before its turn is not sent', async () => {
   s.type('mine');
   const first = s.save();
   s.d.type('r', 'T1', { kind: 'new', name: 'note' }, 'a note', '');
-  const add = s.d.submit('r', 'T1', 'new/note', async () => { sent++; });
+  const add = s.d.submit('r', 'T1', 'new/note', async () => { sent++; return s.server.read('r', 'T1'); });
   s.d.discard('r', 'T1', 'new/note');
   await first;
   assert.equal(await add, false);
@@ -405,7 +407,7 @@ test('an add discarded before its turn is not sent', async () => {
 test('an add box emptied while it is sent leaves no draft', async () => {
   const s = setup();
   s.d.type('r', 'T1', { kind: 'new', name: 'note' }, 'a note', '');
-  await s.d.submit('r', 'T1', 'new/note', async () => { s.d.type('r', 'T1', { kind: 'new', name: 'note' }, '', ''); });
+  await s.d.submit('r', 'T1', 'new/note', async () => { s.d.type('r', 'T1', { kind: 'new', name: 'note' }, '', ''); return s.server.read('r', 'T1'); });
   assert.equal(s.d.any(), false);
 });
 

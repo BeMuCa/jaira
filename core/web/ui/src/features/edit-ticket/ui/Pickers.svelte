@@ -6,10 +6,9 @@
   import type { Epic } from '@/entities/epic';
   import type { FullTicket } from '@/entities/ticket';
   import Picker from '@/shared/ui/Picker.svelte';
-  import { epicMember, epicsOf, send } from '../api/write';
+  import { epicMember, epicsOf } from '../api/write';
   import { takes } from '../model/places';
-  import { notePush } from '../model/notices';
-  import { act, notices, refusalOf, under } from '../model/store.svelte';
+  import { act, busyOf, post, refusalOf } from '../model/store.svelte';
 
   let { repo, ticket, data }: { repo: string; ticket: FullTicket; data: BoardData } = $props();
 
@@ -35,14 +34,8 @@
     const s = slots([n])[0];
     return s ? `light-dark(${s.light}, ${s.dark})` : undefined;
   };
-  const busy = (name: string) => !!under[`${repo}/${ticket.id}/${name}`];
+  const busy = (name: string) => busyOf(repo, ticket.id, name);
   const err = (name: string) => refusalOf(repo, ticket.id, name);
-  // Bound at the click: the write runs in line, maybe after another ticket is open.
-  function post(name: string, path: string, body?: unknown) {
-    const at = repo;
-    const of = ticket.id;
-    return act(at, of, name, () => send(at, of, 'POST', path, body));
-  }
 
   // Most used on the open tickets first.
   const tagRows = $derived.by(() => {
@@ -71,11 +64,7 @@
   async function epic(name: string, on: boolean) {
     const at = repo;
     const of = ticket.id;
-    const taken = await act(at, of, 'epics', async () => {
-      const r = await epicMember(at, name, of, on);
-      // Written, so the box keeps it; only the push is owed.
-      notePush(notices, at, of, r.push_error);
-    });
+    const taken = await act(at, of, 'epics', () => epicMember(at, name, of, on));
     loadEpics(at);
     return taken;
   }
@@ -85,13 +74,13 @@
 <dt>tags</dt>
 <dd>
   <Picker label="tags" rows={tagRows} create readonly={!takes(ticket, 'tags')} busy={busy('tags')}
-    onpick={(n, on) => post('tags', '/tags', on ? { add: [n] } : { remove: [n] })} />
+    onpick={(n, on) => post(repo, ticket.id, 'tags', '/tags', on ? { add: [n] } : { remove: [n] })} />
   {#if err('tags')}<span class="err">{err('tags')}</span>{/if}
 </dd>
 <dt>milestones</dt>
 <dd>
   <Picker label="milestones" rows={milestoneRows} readonly={!takes(ticket, 'milestones')} busy={busy('milestones')}
-    onpick={(m, on) => post('milestones', '/milestones', on ? { add: [m] } : { remove: [m] })} />
+    onpick={(m, on) => post(repo, ticket.id, 'milestones', '/milestones', on ? { add: [m] } : { remove: [m] })} />
   {#if err('milestones')}<span class="err">{err('milestones')}</span>{/if}
 </dd>
 <dt>epics</dt>
@@ -104,10 +93,10 @@
   <span>{claim.by ? `${claim.mine ? 'this page' : claim.by}${claim.live ? '' : ' (expired)'}` : 'nobody'}</span>
   {#if takes(ticket, 'claim')}
     {#if claim.mine || (claim.by && !claim.live)}
-      <button disabled={busy('claim')} onclick={() => post('claim', '/release')}>Release</button>
+      <button disabled={busy('claim')} onclick={() => post(repo, ticket.id, 'claim', '/release')}>Release</button>
     {/if}
     {#if !claim.live}
-      <button disabled={busy('claim')} onclick={() => post('claim', '/claim')}>Claim</button>
+      <button disabled={busy('claim')} onclick={() => post(repo, ticket.id, 'claim', '/claim')}>Claim</button>
     {/if}
   {/if}
   {#if err('claim')}<span class="err">{err('claim')}</span>{/if}

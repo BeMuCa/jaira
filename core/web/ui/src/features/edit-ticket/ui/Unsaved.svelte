@@ -7,7 +7,7 @@
   let { list }: { list: Draft[] } = $props();
 
   const what = (d: Draft) =>
-    d.slot.kind === 'field' ? d.slot.name : d.slot.kind === 'new' ? d.slot.name : `${d.slot.section} item '${d.slot.item}' ${d.slot.part}`;
+    d.slot.kind === 'item' ? `${d.slot.section} item '${d.slot.item}' ${d.slot.part}` : d.slot.name;
 </script>
 
 {#if list.length > 0}

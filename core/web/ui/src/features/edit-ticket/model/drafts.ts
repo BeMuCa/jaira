@@ -83,21 +83,24 @@ export function rowDraft(drafts: Draft[], items: Item[], section: Section, part:
   return (mine.find((m) => m.at === n) ?? mine.find((m) => m.at === null && m.n === n))?.d;
 }
 
-export const shownInRow = (drafts: Draft[], items: Item[], d: Draft) =>
-  d.slot.kind === 'item' &&
-  rowDraft(drafts, items, d.slot.section, d.slot.part, locate(items, d.slot.n, d.slot.item, d.slot.list) ?? d.slot.n)?.key === d.key &&
-  (locate(items, d.slot.n, d.slot.item, d.slot.list) ?? d.slot.n) <= items.length;
+export function shownInRow(drafts: Draft[], items: Item[], d: Draft): boolean {
+  if (d.slot.kind !== 'item') return false;
+  const n = locate(items, d.slot.n, d.slot.item, d.slot.list) ?? d.slot.n;
+  return n <= items.length && rowDraft(drafts, items, d.slot.section, d.slot.part, n)?.key === d.key;
+}
 
 export function fieldOf(t: FullTicket, name: FieldName): string {
   const key = name === 'tier' ? 'model_tier' : name === 'waiting_on' ? 'blocked_reason' : name;
   return norm(t[key] ?? '');
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const statusOf = (e: unknown) => (e as { status?: number })?.status;
 const TRIES = 3;
 
-export function createDrafts(server: Server, changed: () => void, saved: (repo: string, t: FullTicket) => void) {
+// saved is told the ticket as the server now has it; written is false where the
+// slot already held the typed text and it was only read.
+export function createDrafts(server: Server, changed: () => void, saved: (repo: string, t: FullTicket, written: boolean) => void) {
   const all = new Map<string, Draft>();
   const pending = new Map<Draft, number>();
   const queues = new Map<string, Promise<unknown>>();
@@ -141,8 +144,7 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
       const s = d.slot;
       if (s.kind !== 'item' || s.section !== section) continue;
       const own = d === w || locate(items, s.n, s.item, s.list) === n;
-      const knows = same(s.list, before);
-      if (own || knows) retarget(d, { ...(own ? { item: to, n } : {}), ...(knows || own ? { list: after } : {}) });
+      if (own || same(s.list, before)) retarget(d, { ...(own ? { item: to, n } : {}), list: after });
     }
   }
 
@@ -189,7 +191,7 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
         if (it.text !== slot.item) retarget(d, { item: it.text, n, list: items.map((i) => i.text) });
         w = (version) => ({ method: 'PATCH', path: `/dod/${n}`, body: { section: slot.section, [slot.part]: sent, version } });
       } else return;
-      if (now === norm(sent)) return settle(d, sent, now, cur);
+      if (now === norm(sent)) return settle(d, sent, now, cur, false);
       if (now !== d.base) {
         d.status = 'conflict';
         d.theirs = now;
@@ -205,18 +207,18 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
       }
       const after = stored(answer, d.slot, n, sent);
       if (slot.kind === 'item' && slot.part === 'text' && after !== undefined) rename(d, slot.section, items, n, after);
-      return settle(d, sent, after ?? norm(sent), answer);
+      return settle(d, sent, after ?? norm(sent), answer, true);
     }
   }
 
   // The server took sent and holds base. Text typed since stays, now over that.
-  function settle(d: Draft, sent: string, base: string, t: FullTicket) {
-    if (d.text === sent && (pending.get(d) ?? 0) <= 1) drop(d);
+  function settle(d: Draft, sent: string, base: string, t: FullTicket, written: boolean) {
+    if (d.text === sent && pending.get(d) === 1) drop(d);
     else {
       d.base = base;
       d.status = 'editing';
     }
-    saved(d.repo, t);
+    saved(d.repo, t, written);
   }
 
   function save(repo: string, id: string, key: string): Promise<void> {
@@ -245,8 +247,7 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
   }
 
   return {
-    keyOf,
-    get: (repo: string, id: string, key: string): Draft | undefined => find(repo, id, key),
+    get: find,
     list,
     any: () => all.size > 0,
     // A keystroke. base is what the box held before it, kept from the first one.
@@ -284,7 +285,7 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
     },
     // Send an added text. It stays until the server took it; a second press
     // while it is under way sends nothing.
-    submit(repo: string, id: string, key: string, send: (text: string) => Promise<FullTicket | void>): Promise<boolean> {
+    submit(repo: string, id: string, key: string, send: (text: string) => Promise<FullTicket>): Promise<boolean> {
       const d = find(repo, id, key);
       if (!d || d.status === 'saving') return Promise.resolve(false);
       d.status = 'saving';
@@ -298,7 +299,7 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
           // Sent, or emptied meanwhile: nothing left to keep.
           if (d.text === sent || norm(d.text) === d.base) drop(d);
           else d.status = 'editing';
-          if (t) saved(repo, t);
+          saved(repo, t, true);
           return true;
         } catch (e) {
           d.status = 'failed';
@@ -313,5 +314,3 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
     run: queue,
   };
 }
-
-export type Drafts = ReturnType<typeof createDrafts>;
