@@ -82,3 +82,31 @@ test('an entry maps only to the link the server built for it: partial, ambiguous
     [a, a],
   ] as const) assert.equal(linkFor(links, entry)?.id, want, entry);
 });
+
+test('an unknown link whose raw text ends in the handle never hides the resolved link, in either order', () => {
+  const real = { id: '01MA8AGVBK26ZDDD2RQDQ6VCHH', place: 'board' };
+  const junk = { id: 'ZZQ6VCHH', place: 'unknown' };
+  for (const links of [[junk, real], [real, junk]] as never[]) {
+    assert.equal(linkFor(links, 'Q6VCHH')?.id, real.id);
+    assert.equal(linkFor(links, 'q6vchh')?.id, real.id);
+    assert.equal(linkFor(links, 'ZZQ6VCHH'), undefined);
+    const full = t({ blocked_by: ['ZZQ6VCHH', 'Q6VCHH'] }, { 'blocked-by': links });
+    assert.deepEqual(blockers(full), [
+      { text: 'Q6VCHH', id: null }, // handleOf: the last six
+      { text: 'Q6VCHH', id: real.id },
+    ]);
+    assert.equal(firstBlocker(full), real.id);
+    assert.equal(firstBlocker(t({ blocked_by: ['Q6VCHH'] }, { 'blocked-by': links })), real.id);
+  }
+});
+
+test('an ambiguous handle stays text even when another entry resolved to a full id ending in it', () => {
+  const full = '01MA8AGVBK26ZDDD2RQDQ6VCHH';
+  const links = [
+    { id: 'Q6VCHH', place: 'unknown' },
+    { id: full, place: 'board' },
+  ] as never;
+  assert.equal(linkFor(links, 'Q6VCHH'), undefined);
+  assert.equal(linkFor(links, full)?.id, full);
+  assert.deepEqual(blockers(t({ blocked_by: ['Q6VCHH', full] }, { 'blocked-by': links })).map((x) => x.id), [null, full]);
+});

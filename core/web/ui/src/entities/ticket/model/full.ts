@@ -82,12 +82,14 @@ const isPR = (s: string) => /^pr#/i.test(s.trim());
 // per entry: under the entry's own text when nothing matched or the handle was
 // ambiguous (place 'unknown': text, never a link), under the full id when it
 // resolved or its handle widened to one unique ticket. So the entry's own text
-// is looked up first, and only when no link carries it was it widened.
+// is looked up first, and only when no link carries it was it widened: that
+// suffix fallback reads resolved links only, since an unknown link's raw text
+// can itself end in the handle ('ZZQ6VCHH') without being the ticket it names.
 export function linkFor(links: LinkRef[] | undefined, entry: string): LinkRef | undefined {
   const e = entry.trim().toUpperCase();
   const ls = links ?? [];
   const own = ls.find((l) => l.id.trim().toUpperCase() === e);
-  const hit = e ? (own ?? ls.find((l) => l.id.endsWith(e))) : undefined;
+  const hit = e ? (own ?? ls.find((l) => l.place !== 'unknown' && l.id.toUpperCase().endsWith(e))) : undefined;
   return hit && hit.place !== 'unknown' ? hit : undefined;
 }
 
