@@ -520,6 +520,7 @@ test('trim_error and push_error of a landed move are shown', async () => {
 test('a card in flight stays put, cannot be dragged, and no older answer moves it back', async () => {
   const id = ticket('slow');
   const other = ticket('noise');
+  await inLane(other, 'todo'); // arriving mid-drag, it pushes 'slow' from under the mouse
   const release = await stall();
   await drag(id, 'backlog');
   await inLane(id, 'backlog');

@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: critique
+status: in-progress
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,18 +21,18 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-21T23:25:40Z
+updated-at: 2026-12-21T23:49:21Z
 updated-by: Kinan
-claimed-by: DZQ75T-3848290
-claimed-at: 2026-12-21T22:59:09Z
+claimed-by: DZQ75T-1638057
+claimed-at: 2026-12-21T23:47:04Z
 outcome-what: "Web board: drag and drop, multi-select, m lane picker and force; every move names the lane the page showed (from) and is refused when the ticket has left it, in a bulk move under any spelling of the ticket's id and never decided by order; a late refusal is still shown after a board switch; the Shift anchor follows the picks"
 outcome-why: "Moving tickets in the browser needs the same gates as jaira move, and must not undo another session's move"
 outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts (37 cases) and the Go tests (TestWebBulkMoveFromIsKeyedByTicket for the lane check); DoD 10 is a person's check and is open"
-review-summary: none
-round: 5
-back-from: testing
+review-summary: "core/web/ui/e2e/move.e2e.ts:523 the test 'a card in flight stays put' drags the wrong card when the second ticket's card arrives between hover and mouse down (6 of 40 runs red, 0 of 40 with the fix); add 'await inLane(other, 'todo');' before stall(), as lines 466 and 479 do. Bulk from fix: no finding."
+round: 6
+back-from: critique
 back-by: lane
-back-count: 2
+back-count: 1
 review-gaps: "Round 4 (d3cd8f60) removed: the lane check and its refusal text written twice, now move.CheckFrom, called by core/move and web_move.go; the second-board fixture written three times in the e2e test. Left: two ways to stage in core/move (the CLI needs the one before the gate), the early check in web_move.go (it answers before the note and outcome guards), two drag types, MoveDialog's own key check, overlapping drag-end listeners, doubled drop handlers in Board.svelte (YWGZM3 edits it). Earlier rounds removed: request-group type written three times, the 'first' flag of send(), dialog checks and CSS without effect, two unused exports, repeated e2e blocks. Older fault filed as 78F7CD."
 test-verdict: "pass: at dcbb574c go build, go vet, go test -race core/move core/web internal/cli core/release green; npm test 166/166; dist identical; e2e 37/37 Chromium and Firefox. Scratch board: stale drag, m picker, Retry (question, reason, note), Force, bulk drag and bulk Retry leave the CLI's move and file byte for byte; no from still moves; two quick own moves land; page+CLI 30 rounds lose nothing. The four 22:28 change findings are fixed, neighbours tried. DoD 1-9 stand; DoD 10 (seen by a person) left for the person. Not run: whole go test ./..., Safari."
 hunt-verdict: "fail: bughunt done at dcbb574c, 1 change (blocker, API only: one ticket under two spellings in tickets/move drops the from check), 0 pre-existing"
@@ -232,3 +232,24 @@ Let stand, no defect against the definition of done:
 - **2026-12-21 23:09 · Kinan** — testing: class: the from check is keyed by the spelling of the id, not by the ticket (hunter's blocker of 23:03, reproduced against a built server); example: besides the hunter's case, from naming BOTH spellings with different lanes also moves, the first spelling wins and the stale claim is ignored; fix: resolve from keys to ticket ids before the dedupe, refuse entries for one ticket that disagree, test: both id orders, either spelling keyed, both keyed. Flakes 'card in flight stays put' and 78F7CD did not recur (1 full run per browser).
 - **2026-12-21 23:21 · Kinan** — Rule from Kinan, via teamlead 2026-12-22: every follow-up ticket created from this ticket, by the dispatcher or any worker, gets --assignee Kinan.
 - **2026-12-21 23:25 · Kinan** — in-progress, testing round 2: bulk from is now keyed by ticket (internal/cli/web_move.go byTicket): ids and from keys resolve alike before the dedupe. Two lanes for one ticket: that ticket refused (400), others move. A key naming no ticket of ids: whole request 400. One key sent twice with two lanes: 400 (core/web/from.go; a plain Go map keeps the last one silently). Single move: one from string and one path id, no lookup, so not affected; a repeated 'from' field in its JSON takes the last one like every other field in every request, left as is. Gates: go vet, go test -race ./... (41 ok), npm test 166/166, dist rebuilt identical, e2e Chromium 36/37 then 37/37 ('card in flight stays put' failed once at move.e2e.ts:525, the 22:38 flake), Firefox 4 runs of this code: 1 green, 3 red only on 78F7CD (t.data.lanes is undefined); a build of dcbb574c failed the same way in 1 of 2. origin/feat/web-board still 4dcf961d, no merge.
+- **2026-12-21 23:47 · Kinan** — critique round 5, only d3cd8f60..05f4a3a6 (without dist) against the testing note of 23:09 and the bughunt note of 23:03, plus the failing browser test. One finding, in the test. The bulk from fix is right.
+
+1. core/web/ui/e2e/move.e2e.ts:520, 'a card in flight stays put': the test sometimes drags the wrong card. The page misses no refresh.
+- The notes of 22:38 and 23:25 name the wrong line. Line 525 (516 at d7bebbf7) is the first inLane(id, 'backlog'), right after the drag. The CLI move comes later, at line 528, and is never reached.
+- What happens: the test creates 'slow', then 'noise', and drags 'slow' without waiting for 'noise' to be on the board. When the 'noise' card arrives between the hover and the mouse down in hold(), it lands on top of the lane and pushes 'slow' down. The mouse then grabs 'noise'.
+- Proof, a scratch copy of the test with logging, Chromium, busy host: 6 of 40 runs failed. All 4 failures looked at sent the id of 'noise', and the page showed 'noise' in backlog and 'slow' still in todo.
+- Whom it hurts: CI runs this test, so a pull request goes red at random.
+- Fix: add one line before 'const release = await stall();' (line 523):
+    await inLane(other, 'todo');
+  The two tests at lines 466 and 479 already wait like this. With the line: 0 of 40 runs failed, side by side with the runs above.
+- Test only. No change to the page, dist or the release note. Do not raise the timeout and do not add a retry.
+- The other tests that create several tickets and then drag were read: they wait for every card, or drag a card of a picked group. No change needed there.
+
+The refresh path, read end to end for this: watcher plus a 2 s rescan that compares a fingerprint, the header cache, the event stream, pause and resume, the overlay. No way found for a CLI move to stay unseen.
+
+Bulk from, looked at and left alone:
+- The class is closed at its cause. byTicket (internal/cli/web_move.go) resolves ids and from keys the same way before the first move, under the write lock. Two lanes for one ticket refuse that ticket, a key that names none of ids refuses the request. CheckFrom inside the write is unchanged.
+- Without from nothing changes: same dedupe, same order, same gates. One detail: an error found before the ticket is loaded now names the full id, not the spelling sent. The page always sends full ids.
+- core/web/from.go (39 lines) only guards one JSON object that carries the same key twice with two lanes. No client library writes that, and the same slip in the single move is let through. It is right and it refuses rather than moves, so it is no reason for a send-back; I would not have written it. optimize may drop it, with its three test rows and the words about it in the spec and the release note, or keep it. Not a decision for a person.
+- The Go tests were read, not run.
+- **2026-12-21 23:49 · Kinan** — Teamlead 2026-12-22: origin/feat/web-board is now a09dd15c with 7VBM68 merged (inline edit in the panel, write.go version/409 handling, loader.ts). Merge that head or a newer one before signoff, keep both sides, rebuild dist from source, rerun go test -race ./... and npm test, push, send the sha. No acceptance page: Kinan tests the whole umbrella branch at the end, DoD 10 included. The teamlead merges feat/8bkbnk into feat/web-board and deletes it; the dispatcher stops at signoff.
