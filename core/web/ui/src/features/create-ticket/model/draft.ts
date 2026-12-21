@@ -29,6 +29,7 @@ export interface Draft {
   known: Partial<Values>; // what the ticket held for a field when the form last knew
   unsure: Partial<Record<Field, string[]>>; // text sent with no answer yet
   shown: Partial<Values>; // other text the person was told of: Save replaces it
+  shownAt: number; // when, so that a press nobody could have meant is ignored
   removing?: boolean; // its delete is out: the form takes no text
 }
 
@@ -66,15 +67,15 @@ export const PLACEHOLDER = /^<A checkable statement.*>$/;
 
 const FIELDS: readonly Field[] = ['goal', 'context', 'assignee'];
 
-export const dirty = (d: Draft) =>
-  (Object.keys(d.typed) as (keyof Values)[]).some((k) => d.typed[k].trim() !== d.saved[k].trim());
+const unsavedField = (d: Draft, k: keyof Values) => d.typed[k].trim() !== d.saved[k].trim() || k in d.shown;
+export const dirty = (d: Draft) => (Object.keys(d.typed) as (keyof Values)[]).some((k) => unsavedField(d, k));
 
 // Nothing but the title was ever set.
 export const untouched = (d: Draft) => !dirty(d) && Object.values(d.saved).every((v) => v.trim() === '');
 
-async function part(name: string, run: () => Promise<unknown>) {
+async function part<T>(name: string, run: () => Promise<T>): Promise<T> {
   try {
-    await run();
+    return await run();
   } catch (e) {
     throw new Error(`Not saved: ${name} (${message(e)})`);
   }
@@ -128,14 +129,18 @@ async function saveFields(d: Draft, api: Api, typed: Values, changed: Field[], p
     for (const k of changed) {
       const held = (now[k] ?? '').trim();
       const want = typed[k].trim();
-      if (held === want) {
+      const told = d.shown[k];
+      // Nothing to write: it is there already, or the person backed out of the
+      // conflict by emptying the field or typing the other text.
+      if (held === want || (told !== undefined && (!want || want === told))) {
         d.known[k] = held;
         d.saved[k] = typed[k];
+        delete d.shown[k];
+        delete d.unsure[k];
       } else if (held === (d.known[k] ?? '') || d.unsure[k]?.includes(held) || (press && held === d.shown[k])) {
         write[k] = want;
       } else {
         other[k] = held;
-        d.saved[k] = UNKNOWN; // unsaved, whatever is typed from here on
       }
     }
     const fields = Object.keys(write) as Field[];
@@ -162,22 +167,24 @@ async function saveFields(d: Draft, api: Api, typed: Values, changed: Field[], p
   }
 }
 
-// Send what is not saved yet, in three requests. What went through is marked on
+// Send what is not saved yet, in three parts. What went through is marked on
 // the draft, so a retry sends the rest; the DoD items are compared with what
 // the ticket holds, so none lands twice even when an answer was lost.
 export async function save(d: Draft, api: Api, press = false): Promise<void> {
   const typed = { ...d.typed }; // typing goes on while this runs
-  const changed = FIELDS.filter((k) => typed[k].trim() !== d.saved[k].trim());
+  const changed = FIELDS.filter((k) => unsavedField(d, k));
   const kept: string[] = []; // what stays on the ticket against what was typed
   let other: Partial<Values> = {};
   if (changed.length) {
-    await part(changed.join(', '), async () => (other = await saveFields(d, api, typed, changed, press)));
-    for (const [k, text] of Object.entries(other)) kept.push(`${k} (changed elsewhere, now "${text}"; Save again replaces it)`);
+    other = await part(changed.join(', '), () => saveFields(d, api, typed, changed, press));
+    for (const [k, text] of Object.entries(other)) {
+      const then = typed[k as Field].trim() ? 'Save again replaces it' : 'it stays';
+      kept.push(`${k} (changed elsewhere, now "${text}"; ${then})`);
+    }
   }
   if (typed.dod.trim() !== d.saved.dod.trim()) {
     d.saved.dod = UNKNOWN;
-    let stays: string[] = [];
-    await part('the definition of done', async () => (stays = await saveDod(d, api, typed.dod)));
+    const stays = await part('the definition of done', () => saveDod(d, api, typed.dod));
     if (stays.length) {
       // Shown again, and unsaved until the next save has seen it.
       d.typed.dod = [d.typed.dod, ...stays].filter((l) => l.trim()).join('\n');
@@ -197,6 +204,7 @@ export async function save(d: Draft, api: Api, press = false): Promise<void> {
   if (kept.length) {
     // Only now is the person told, so only now may a Save replace it.
     Object.assign(d.shown, other);
+    if (Object.keys(other).length) d.shownAt = Date.now();
     throw new Error(`Not saved: ${kept.join('; ')}.`);
   }
 }
@@ -256,8 +264,10 @@ type Post = (repo: string, board: string, lane: string, title: string) => Promis
 // run two at once, so none of them replaces a draft another is working on.
 export function drafts(s: State, api: Api, post: Post) {
   let queue: Promise<unknown> = Promise.resolve();
+  let out = 0; // runs waiting or going
   function queued<T>(run: () => Promise<T>): Promise<T> {
-    const next = queue.then(run, run);
+    out++;
+    const next = queue.then(run, run).finally(() => out--);
     queue = next.catch(() => {});
     return next;
   }
@@ -286,7 +296,7 @@ export function drafts(s: State, api: Api, post: Post) {
     const t = await post(repo, board, lane, title);
     s.draft = {
       repo, board, lane, id: t.id, handle: t.handle, title: t.title, version: t.version,
-      typed: noValues(), saved: noValues(), sent: [], sentTags: [], known: {}, unsure: {}, shown: {},
+      typed: noValues(), saved: noValues(), sent: [], sentTags: [], known: {}, unsure: {}, shown: {}, shownAt: 0,
     };
     s.made = t.id;
     s.error = '';
@@ -341,8 +351,11 @@ export function drafts(s: State, api: Api, post: Post) {
     // It saves the draft the press was on, and nothing when that one is gone.
     saveDraft: () => {
       const d = s.draft;
+      // A double click is one press: none counts while anything runs, or before
+      // a conflict could have been read.
+      if (!d || out || Date.now() - d.shownAt < 1000) return Promise.resolve();
       return queued(async () => {
-        if (!d || s.draft !== d) return;
+        if (s.draft !== d) return;
         s.busy = true;
         try {
           await save(d, api, true);

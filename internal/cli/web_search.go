@@ -74,11 +74,7 @@ func (w *webSource) Search(ctx context.Context, q string, limit int) ([]web.Sear
 		if _, ok := filed[t.ID]; ok || seen[t.ID] {
 			continue
 		}
-		place := link.PlaceBoard
-		if t.ReadOnly {
-			place = link.PlaceRef
-		}
-		match(t, place)
+		match(t, link.PlaceRejected)
 	}
 	slices.SortFunc(hits, func(a, b found) int {
 		return cmp.Or(b.t.UpdatedAt.Compare(a.t.UpdatedAt), cmp.Compare(a.t.ID, b.t.ID))

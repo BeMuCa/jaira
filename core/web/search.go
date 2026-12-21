@@ -12,7 +12,8 @@ import (
 )
 
 // SearchHit is one ticket the search over all repositories found. Board is ""
-// for the default board; Place is board, ref, logbook or archive.
+// for the default board; Place is board, ref, logbook,
+// archive or rejected.
 type SearchHit struct {
 	Repo      string    `json:"repo"`
 	RepoName  string    `json:"repo_name"`

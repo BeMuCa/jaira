@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:03Z
-updated-at: 2026-12-21T22:34:13Z
+updated-at: 2026-12-21T22:45:19Z
 updated-by: Kinan
 question: ""
 claimed-by: DZQ75T-3672597
@@ -29,24 +29,32 @@ outcome-what: "core/filter now holds the TUI filter; the web board gained filter
 outcome-why: "The web board could not create, filter, search or be driven from the keyboard like the TUI."
 outcome-resolves: "DoD 1-5 and 7-14 ticked with proofs. DoD 6 open: F1KZNF is not in origin/feat/web-board. DoD 15 and 16 are seen-by-a-person. Checked: concurrency (versioned delete under the ticket lock, queued saves, stale answers dropped; one delete race with milestone/epic/link writers is left, see the note), error paths (partial save, removals and lost answers included, broken or slow repo), unusual input (empty, emoji, markup, regex, Turkish I, 450 cards, very long queries), permissions (writes stay behind the existing guard; search is a read)."
 review-summary: |-
-  Round 6: send back. The commit brought in no new defect and fixes the round 5 sequence, but not its class: one older neighbour still erases somebody's text.
-  MUST 1. core/web/ui/src/features/create-ticket/model/draft.ts, save(), the doubt filter: the check "does the ticket still hold the text this form sent" runs only when the field's own save failed (saved is UNKNOWN). When the goal went through and a later part failed, it is skipped. Sequence: goal "mine" and tag "a/b" are typed, the goal is saved, the tag is refused, the form stays open; the CLI sets the goal; the person corrects the tag and empties the goal: PATCH {goal: ""} erases the CLI's goal. Reproduced with a fake request; 53381f87 and 7142b76a do the same, so it is older than this commit.
-  Severity: unlikely - it needs a form still open after a partly failed save, a CLI edit of the same field in that time, and the person emptying that field instead of rewording it. Lost: the whole text of that one field. Seen: no, the form reports saved.
-  Fix, one line or two: put every changed field that is now empty through the check, and compare the ticket with saved[k], or with sentFields[k] when saved[k] is UNKNOWN. Test: goal saved, tags refused, CLI goal, goal emptied - the CLI goal stays and is shown.
-  NOTE, for the teamlead, not a reason of this send-back: a text typed over a CLI edit the form has not seen still replaces it without a word, whether the save before failed or not. That is last write wins, as with two CLI writes, and older than this commit.
-  Checked: the round 5 must-fix and the optional DoD finding work as described. 40000 random runs of save() with failed requests, lost answers, CLI edits of goal, context and assignee, CLI lines and CLI ticks: no ticked or started line changed its text or state, no foreign line touched, DoD and tags always as reported, no save stuck, and no CLI text erased after the field's own failed save.
+  none
+  Round 7: pass. The class is closed in a013728c: a goal, context or assignee changed elsewhere is never replaced before its text was shown, and only a press of Save replaces it. No new defect that must be fixed.
+  Checked with 60000 random runs of save() and leave(), with CLI writes before and after every request, so also between the read and the PATCH, and with failed requests and lost answers: no unseen text replaced, nothing replaced by leaving, no typed field changed, no foreign DoD line touched, no ticket deleted that somebody had written to, and every form saved after at most two presses once the requests worked. The same draft.ts against a real server on a throwaway board with a remote: the form's own DoD and tag writes are not taken for somebody else's, an assignee alias gives no false alarm when the answer arrives, the empty ticket is removed, and one with a CLI note stays.
+  OPTIONAL 1. core/web/ui/src/features/create-ticket/model/draft.ts, saveFields(): the person cannot back out of a conflict. They typed a goal, are shown "theirs", find it fine and empty their own text: leaving still reports the conflict and the next new ticket is refused; pressing Save then clears "theirs". Unlikely, and the text was shown before with the words "Save again replaces it", so it is not silent. Fix: when the typed text equals known[k] and unsure[k] holds nothing, the form has nothing to write: mark the field saved and send nothing.
+  OPTIONAL 2. draft.ts, saveDraft(): a double click on Save can be the second press when the first answer comes back between the two clicks, so the text is replaced before it could be read. Fix: accept the press only when the conflict has been on screen for about a second.
+  NOTE, older than this commit, no text lost silently: when the ticket was archived or deleted elsewhere while the form holds unsaved text, Save fails with the reason each time and no new ticket can be made until the page is reloaded. The text stays readable in the form.
   Not findings: DoD 6, 15, 16.
-round: 7
-back-from: critique
+round: 8
+back-from: optimize
 back-by: lane
 back-count: 1
 review-gaps: |-
-  Round 2, ec239b44..53381f87: nothing superfluous that is worth a change; no source edited. The seven cuts and the leftovers a to d of round 1 are in 44fdb5a4.
-  Seen and left, each too small for a rebuild and a commit:
-  1. core/web/ui/src/features/create-ticket/ui/TitleBox.svelte:11: oncreated still passes the draft through Board.svelte and BoardPage.svelte, but created() in App.svelte takes no argument since 44fdb5a4. Cut, when those files are next edited: make it () => void in all three and drop the Draft type import in Board and BoardPage. 7VBM68 and 8BKBNK change two of them on other branches, so not now.
-  2. core/web/ui/src/features/release-notes/model/release.svelte.ts:22 writes out what shared/lib/message.ts now holds. Older than this ticket.
-  Looks superfluous but is not: draft.ts leave() sets removing back to false although left() drops the draft right after. left() keeps a draft that holds unsaved text, and without the reset that form would stay read-only.
-  Checked by reading the diff; no tests run, as no source changed in this round.
+  Round 3, 53381f87..a013728c: no source edited. Six cuts for the next in-progress round, none needs a round of its own. draft.ts and draft.test.ts are in core/web/ui/src/features/create-ticket/model/.
+  Worth it:
+  1. draft.ts:138: d.saved[k] = UNKNOWN on a conflict. No test needs it, and it is what makes an emptied field count as unsaved after a conflict. Cut: delete the line. Do this first for the emptied-field finding of critique round 7: typed, conflict, emptied, Save then keeps the other text, for a field that was never saved (tried). A field saved before, or whose save failed, still needs its own handling.
+  2. internal/cli/web_search.go:77-81: works out board or ref for a rejected ticket, though core/link has PlaceRejected for exactly this, kept apart from ref because 'jaira pull' takes a rejection off. Cut: match(t, link.PlaceRejected). This changes the answer: place says rejected, not ref or board. Adapt web_search_test.go (Place "ref"), the comment at core/web/search.go:15, and the place list in the spec if it names the values.
+  3. draft.test.ts:277: the 'patch' case of "text taken back after a lost answer" repeats "goal answer lost, then emptied: nobody else wrote". Cut: loop over dod and tags only, drop goal from the draft and the goal assert.
+  4. draft.test.ts:468-479: "a refused clear of the form's own text is sent again" was for the failed-save special case that a013728c removed. The text the form last knew now decides, and "goal saved, then the tags refused, then emptied" covers that. Cut: delete it.
+  Small, take along:
+  5. draft.ts:75, :172-174, :179-180: two let variables exist only because part() drops the result. Cut: part<T> returns what run returns; then const stays = await part(...) and other = await part(...).
+  6. draft.test.ts:135-140: "a new ticket over an open empty one keeps the notice" is the first half of the Undo test right below it, which fails without that notice too. Cut: delete it. Also :191-207: the refused loop and the draft-is-null assert are covered by :209-226; keep only the check that removing is true during the delete. And :428-434 builds by hand what page() and enter() give.
+  Stale comment: draft.ts:165 says three requests; there are reads as well now. Say three parts.
+  Looks like a leftover but is needed: unsure (without it the form's own text, landed with a lost answer, is shown as somebody else's; 7 tests fail); UNKNOWN at draft.ts:144 (16 fail); known beside saved (saved is UNKNOWN after a failure, known is not); shown set only at the end of save().
+  No test covers: draft.ts:151 (the server answers an assignee by name), :154 and :160. The code is right; removing any of them leaves all tests green. One test for the assignee name is worth adding.
+  Left: the test matrix over goal, context and assignee runs one code path three times, but costs no lines; the TUI parses its short filter once per ticket through filter.Match, as before; the double read of the ticket for fields and DoD is one GET each and the second has to be fresh.
+  Checked on a copy outside the worktree with 1 to 5 and the first cut of 6: npm test green, go test ./internal/cli -run WebSearch green, and three deliberately broken versions of draft.ts still fail the reduced tests.
 test-verdict: "fail: DoD 10 and 12 not met in the browser (removal after a partial save shown as saved but not applied; late search answer shows under newer text and Enter opens it); go vet, race suite, npm test 212/212, build without dist diff all green; DoD 6 open until F1KZNF lands; DoD 15, 16 left for a person"
 hunt-verdict: "fail: bughunt done at 53381f87, 11 change (3 blockers confirmed in the browser: draft.ts removals, search Enter on focused hit, late search answer; 4th, double create, downgraded), 3 pre-existing: 7QZGSR, FZBPD2, 1 note for the person"
 ---
@@ -85,7 +93,7 @@ hunt-verdict: "fail: bughunt done at 53381f87, 11 change (3 blockers confirmed i
 - [ ] seen by a person: in your browser, light and dark: type a filter and see the matching words marked and the other cards gone; open u, M and t, tick two, apply
 - [ ] seen by a person: press n, type a title, Enter, then Esc: the notice appears and Undo brings the ticket back; Ctrl-K (Cmd-K on a Mac) opens the search and not the browser's own
 - [x] the new-ticket form never overwrites a field changed elsewhere since its last read without showing it first: it saves with the ticket version and on 409 keeps the typed text beside the other text (decision teamlead 2026-12-21)
-  proof: draft.test.ts '<field> <history>, then <what>: a CLI write is never replaced unseen' and 'a second CLI write is asked about again' (3 fields, never saved/saved then tags refused/refused/lost answer, emptied/reworded/same), 'a 409 for a change to something else is read again and written', 'the Save button is the second save'; browser: real 'jaira set goal=' between typing and Save kept the CLI goal and the typed text, second Save replaced it
+  proof: draft.test.ts '<field> <history>, then <what>: a CLI write is never replaced unseen', '<field>: a double click is not the second press', '<field>: a press while another save runs does not confirm', '<field>: emptied/made the same as the other ends the conflict'; browser with real 'jaira set': a real double click kept the CLI goal, a later click replaced it; emptied and typed-to-match kept the CLI text and left without a complaint
 
 ## Options
 
@@ -220,3 +228,5 @@ Cause, as I see it: we have been closing this case by case. The form never check
 With 1 or 2, critique reads only that commit, and you hear from me if it sends it back again.
 - **2026-12-21 22:31 · Kinan** — decision (teamlead 2026-12-21): fix the class, not the case. The new-ticket form sends PATCH tickets/{id} with the version from its last read (V5CF3Y already answers 409 when stale); a field changed elsewhere is never overwritten silently - keep the typed text, show the other text, a second save replaces it. Drops the failed-save special case. Critique reads only that commit; a further send-back comes to the teamlead.
 - **2026-12-21 22:34 · Kinan** — conflict round (teamlead decision): every field write reads the ticket, compares each changed field with what the form last knew, and PATCHes with that read's version; the failed-save special case is gone. Only the Save button confirms a shown conflict, never leaving the form. A 409 is retried up to 3 times, then reported as a failed save. One known false alarm: an assignee alias whose answer was lost reads back as the person's name and is asked about once.
+- **2026-12-21 22:39 · Kinan** — Dispatcher, critique round 7 passed. Both optional findings are fixed before testing, in one round with what optimize finds: (1) saveFields(): emptying the typed text ends the conflict and keeps the other text, instead of clearing it on the next Save; (2) saveDraft(): a double click on Save must not count as the second press. (2) is a must, because it replaces text nobody had time to read (DoD 17). The archived-elsewhere note is older, loses nothing silently and stays a note.
+- **2026-12-21 22:45 · Kinan** — after critique round 7: all six cuts of review.gaps applied, none wrong. A Save press is ignored while anything is queued or running and for 1 s after a conflict appears. A conflict ends when the field is emptied or typed to the other text, so an emptied field's message says 'it stays'. A rejected ticket on no board now answers place 'rejected' (seen in the dialog for a ref-only one).

@@ -147,8 +147,8 @@ func TestWebSearchFindsATicketRejectedOnlyOnItsRef(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(hits) != 1 || hits[0].ID != id || hits[0].Place != "ref" {
-			t.Errorf("hits = %+v, want the rejected ticket on its ref", hits)
+		if len(hits) != 1 || hits[0].ID != id || hits[0].Place != "rejected" {
+			t.Errorf("hits = %+v, want the ticket, marked rejected", hits)
 		}
 	}
 }

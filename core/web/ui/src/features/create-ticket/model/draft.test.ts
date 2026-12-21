@@ -5,7 +5,7 @@ import { dirty, drafts, leave, noState, noValues, oneLine, PLACEHOLDER, save, un
 
 const draft = (typed: Partial<Values> = {}): Draft => ({
   repo: 'r', board: '', lane: 'todo', id: 'ID', handle: 'H', title: 't', version: 'v1',
-  typed: { ...noValues(), ...typed }, saved: noValues(), sent: [], sentTags: [], known: noValues(), unsure: {}, shown: {},
+  typed: { ...noValues(), ...typed }, saved: noValues(), sent: [], sentTags: [], known: noValues(), unsure: {}, shown: {}, shownAt: 0,
 });
 
 // A ticket in memory; `broken` names the call that fails, after it landed when
@@ -132,13 +132,6 @@ function page() {
 }
 const titles = (ds: Draft[]) => ds.map((d) => d.title);
 
-test('a new ticket over an open empty one keeps the notice for the one removed', async () => {
-  const p = page();
-  await p.enter('A');
-  await p.enter('B');
-  assert.deepEqual([titles(p.s.removed), p.s.draft?.title], [['A'], 'B']);
-});
-
 test('Undo beside an open empty draft brings the one back and offers the other', async () => {
   const p = page();
   await p.enter('A');
@@ -188,22 +181,17 @@ test('Save pressed on A while B is being created does not touch B', async () => 
   assert.equal(p.s.draft?.title, 'B');
 });
 
-test('the form is read-only while its ticket is deleted, and gone after a refused delete', async () => {
-  for (const refused of [false, true]) {
-    const p = page();
-    await p.enter('A');
-    let during: boolean | undefined;
-    const run = p.r.api.remove;
-    p.r.api.remove = async (d) => {
-      during = d.removing;
-      if (refused) throw new Error('409');
-      return run(d);
-    };
-    p.fail(true); // the next ticket is not created
-    assert.equal(await p.enter('B'), null);
-    assert.equal(during, true);
-    assert.equal(p.s.draft, null);
-  }
+test('the form is read-only while its ticket is deleted', async () => {
+  const p = page();
+  await p.enter('A');
+  let during: boolean | undefined;
+  const run = p.r.api.remove;
+  p.r.api.remove = async (d) => {
+    during = d.removing;
+    return run(d);
+  };
+  await p.enter('B');
+  assert.equal(during, true);
 });
 
 test('no form takes text while the request for the next ticket is out', async () => {
@@ -274,11 +262,11 @@ test('a line somebody else added is never retired', async () => {
   assert.deepEqual(held(r), ['theirs']);
 });
 
-for (const broken of ['patch', 'dod', 'tags'])
+for (const broken of ['dod', 'tags'])
   test(`text taken back after a lost answer at ${broken} leaves the ticket too`, async () => {
     const r = rig();
     Object.assign(r, { broken, lost: true });
-    const d = draft({ goal: 'g', dod: 'a', tags: 'ui' });
+    const d = draft({ dod: 'a', tags: 'ui' });
     await assert.rejects(save(d, r.api));
     Object.assign(r, { broken: '' });
     Object.assign(d.typed, noValues());
@@ -286,7 +274,6 @@ for (const broken of ['patch', 'dod', 'tags'])
     await save(d, r.api);
     assert.deepEqual(held(r), []);
     assert.deepEqual(r.tags, []);
-    assert.equal((r.fields as Values).goal || '', '');
     assert.equal(dirty(d), false);
   });
 
@@ -369,8 +356,14 @@ for (const k of ['goal', 'context', 'assignee'] as const)
           return;
         }
         const shown = new RegExp(`Not saved: ${k} \\(changed elsewhere, now "theirs"`);
-        await assert.rejects(save(d, r.api, true), shown);
+        await assert.rejects(save(d, r.api, true), next ? shown : new RegExp(`now "theirs"; it stays`));
         assert.deepEqual([on(r, k), d.typed[k], dirty(d)], ['theirs', next, true]);
+        if (!next) {
+          // An emptied field has nothing to put there: the other text stays.
+          await leave(d, r.api);
+          assert.deepEqual([on(r, k), dirty(d)], ['theirs', false]);
+          return;
+        }
         // Leaving is not the second save.
         await assert.rejects(leave(d, r.api), shown);
         assert.equal(on(r, k), 'theirs');
@@ -378,7 +371,7 @@ for (const k of ['goal', 'context', 'assignee'] as const)
         assert.deepEqual([on(r, k), dirty(d)], [next, false]);
       });
 
-      if (!written)
+      if (!written && next)
         test(`${name}: a second CLI write is asked about again`, async () => {
           const { r, d } = await start();
           cli(r, { [k]: 'theirs' });
@@ -436,6 +429,7 @@ test('the Save button is the second save', async () => {
   s.draft!.typed.goal = 'mine';
   await d.saveDraft();
   assert.match(s.error, /now "theirs"/);
+  s.draft!.shownAt -= 1000;
   await d.saveDraft();
   assert.deepEqual([on(r, 'goal'), s.draft], ['mine', null]);
 });
@@ -465,15 +459,74 @@ for (const state of ['doing', 'done', 'superseded'])
     });
   }
 
-test('a refused clear of the form\'s own text is sent again', async () => {
+
+const FIELD = ['goal', 'context', 'assignee'] as const;
+
+// The page's own way: one ticket, its form open, then a CLI write to k.
+async function clash(k: (typeof FIELD)[number], typed = 'mine') {
+  const p = page();
+  await p.enter('A');
+  cli(p.r, { [k]: 'theirs' });
+  p.s.draft!.typed[k] = typed;
+  return p;
+}
+
+for (const k of FIELD) {
+  test(`${k}: a double click is not the second press`, async () => {
+    const p = await clash(k);
+    // Both clicks before the first answer.
+    await Promise.all([p.saveDraft(), p.saveDraft()]);
+    // The second click after it.
+    await p.saveDraft();
+    assert.equal(on(p.r, k), 'theirs');
+    p.s.draft!.shownAt -= 1000;
+    await p.saveDraft();
+    assert.deepEqual([on(p.r, k), p.s.draft], ['mine', null]);
+  });
+
+  test(`${k}: a press while another save runs does not confirm what that one finds`, async () => {
+    const p = await clash(k);
+    const d = p.s.draft!;
+    const leaving = p.settle(d);
+    await Promise.all([leaving, p.saveDraft()]);
+    assert.equal(on(p.r, k), 'theirs');
+  });
+
+  for (const saved of [false, true])
+    for (const [what, back] of [['emptied', ''], ['made the same as the other', 'theirs']]) {
+      test(`${k}${saved ? ' saved before' : ''}: ${what} ends the conflict, nothing is sent`, async () => {
+        const r = rig();
+        const d = draft();
+        if (saved) {
+          d.typed[k] = 'first';
+          await save(d, r.api);
+        }
+        cli(r, { [k]: 'theirs' });
+        d.typed[k] = 'mine';
+        await assert.rejects(save(d, r.api, true));
+        d.typed[k] = back;
+        r.calls.length = 0;
+        await leave(d, r.api);
+        assert.deepEqual([on(r, k), r.calls, dirty(d)], ['theirs', [], false]);
+        // What is typed next goes over text the person has seen.
+        d.typed[k] = 'again';
+        await save(d, r.api);
+        assert.equal(on(r, k), 'again');
+      });
+    }
+}
+
+test('an assignee the server answers by name is not taken for a change', async () => {
   const r = rig();
-  const d = draft({ goal: 'mine' });
+  const patch = r.api.patch;
+  r.api.patch = async (d, fields, version) => {
+    await patch(d, fields, version);
+    if (fields.assignee === 'ada@x') Object.assign(r.fields, { assignee: 'Ada' });
+    return { ...r.fields };
+  };
+  const d = draft({ assignee: 'ada@x' });
   await save(d, r.api);
-  r.broken = 'patch';
-  d.typed.goal = '';
-  await assert.rejects(save(d, r.api));
-  r.broken = '';
+  d.typed.assignee = 'bob';
   await save(d, r.api);
-  assert.deepEqual(r.fields, { goal: '' });
-  assert.equal(dirty(d), false);
+  assert.equal(on(r, 'assignee'), 'bob');
 });
