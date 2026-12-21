@@ -4,7 +4,7 @@
   import { columns, type BoardData } from '@/entities/board';
   import { laneColour } from '@/entities/lane';
   import { BoardCard, cardFlags, milestoneColours, tagColours } from '@/entities/ticket';
-  import { beginDrag, canDrag, carriesMove, dragged, endDrag, move, moveTo, range, startMoveDrag, toggle } from '@/features/move-ticket';
+  import { beginDrag, canDrag, carriesMove, dragged, endDrag, lanesOf, move, moveTo, range, startMoveDrag, toggle } from '@/features/move-ticket';
   import Icon, { type IconName } from '@/shared/ui/Icon.svelte';
 
   let { data, widen, band, selected = '', onopen }: {
@@ -35,21 +35,20 @@
     e.stopPropagation();
     if (!can) return;
     move.picked = e.shiftKey ? range(move.picked, lane, move.anchor, id) : toggle(move.picked, id);
-    if (!e.shiftKey) move.anchor = id;
+    move.anchor = id;
   }
 
   function start(e: DragEvent, id: string, title: string) {
-    const ids = dragged(id, move.picked);
-    startMoveDrag(e, ids, title);
-    beginDrag(ids);
+    const from = lanesOf(data.tickets, dragged(id, move.picked));
+    startMoveDrag(e, Object.keys(from), title);
+    beginDrag(from);
   }
 
   // Only our own drag, onto a lane the board has, with a card from elsewhere.
   function dragover(e: DragEvent, lane: string, unknown: boolean | undefined) {
     if (unknown || !move.dragging || !carriesMove(e)) return;
     e.preventDefault();
-    const here = new Set((data.tickets[lane] ?? []).map((t) => t.id));
-    over = move.dragging.every((id) => here.has(id)) ? '' : lane;
+    over = Object.values(move.dragging).every((l) => l === lane) ? '' : lane;
   }
 
   function dragleave(e: DragEvent) {
@@ -58,11 +57,11 @@
 
   function drop(e: DragEvent, lane: string) {
     over = '';
-    const ids = move.dragging;
-    if (!ids || !carriesMove(e)) return;
+    const from = move.dragging;
+    if (!from || !carriesMove(e)) return;
     e.preventDefault();
     endDrag();
-    void moveTo(data, ids, lane);
+    void moveTo(data, from, lane);
   }
 </script>
 

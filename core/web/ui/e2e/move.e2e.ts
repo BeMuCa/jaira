@@ -241,7 +241,7 @@ test('a note asked first survives a later gate refusal and the force', async () 
 
 test('a board switched during a retry of two groups still sends the second', async (t) => {
   const other = join(repo, '.jaira', 'boards', 'two');
-  cpSync(join(repo, '.jaira', 'lanes'), other, { recursive: true });
+  cpSync(join(repo, '.jaira', 'lanes'), join(other, 'lanes'), { recursive: true });
   t.after(() => rmSync(join(repo, '.jaira', 'boards'), { recursive: true, force: true }));
   // Out of signoff is asked for a note and a question, out of todo for the question only.
   const ids = [ticket('group note', 'signoff'), ticket('group plain')];
@@ -253,12 +253,17 @@ test('a board switched during a retry of two groups still sends the second', asy
   const release = await stall();
   sent = [];
   await button('Retry').click();
+  const onTwo = page.waitForResponse((r) => r.url().includes('/board?board=two'));
   await page.evaluate(() => (location.hash += '?board=two'));
+  assert.equal((await onTwo).status(), 200, 'the second board is there');
   await dialog().waitFor({ state: 'detached' });
+  assert.match(page.url(), /board=two/, 'and stays selected');
   release();
   // The first group is refused once more, for its question; the second lands.
   await onDisk(ids[1], 'human');
   assert.deepEqual(sent.map((m) => m.ids), [[ids[0]], [ids[1]]]);
+  await dialog().getByText('group note').waitFor();
+  assert.equal(await button('Retry').count(), 0);
 });
 
 test('signoff to done is accept', async () => {
@@ -541,6 +546,124 @@ test('a landed card does not jump back when the board answers late', async () =>
     await page.waitForTimeout(50);
   }
   assert.deepEqual([...new Set(seen)], ['backlog']);
+});
+
+const elsewhere = (id: string, l: string) => dialog().getByText(`it is in ${l} now`).waitFor().then(() => assert.equal(show(id).status, l));
+
+test('a drag of a card another session moved meanwhile is refused, and the new lane shown', async () => {
+  const ids = [ticket('taken away'), ticket('still mine')];
+  for (const id of ids) await pick(id);
+  await hold(ids[0], 'backlog');
+  jaira('move', ids[0], '--to', 'in-progress');
+  await page.mouse.up();
+  await elsewhere(ids[0], 'in-progress');
+  await inLane(ids[0], 'in-progress');
+  await onDisk(ids[1], 'backlog');
+  assert.equal(await button('Force (f)').count(), 0);
+});
+
+test('the lane picker moves from the lane shown when m was pressed', async () => {
+  const id = ticket('moved under the picker');
+  await inLane(id, 'todo');
+  await card(id).getByRole('button').focus();
+  await page.keyboard.press('m');
+  await picker().waitFor();
+  jaira('move', id, '--to', 'in-progress');
+  await inLane(id, 'in-progress');
+  await picker().getByRole('button', { name: 'Backlog', exact: true }).click();
+  await elsewhere(id, 'in-progress');
+});
+
+test('Retry after another session moved the ticket writes nothing', async () => {
+  const id = ticket('retried late');
+  await drag(id, 'human');
+  await dialog().getByLabel('Question').fill('too late?');
+  jaira('move', id, '--to', 'in-progress');
+  await button('Retry').click();
+  await elsewhere(id, 'in-progress');
+  assert.equal(show(id).question, '');
+});
+
+test('Force after another session moved the ticket does not undo that move', async () => {
+  const id = ticket('forced late', 'in-progress');
+  await drag(id, 'signoff');
+  await button('Force (f)').click();
+  jaira('move', id, '--to', 'backlog');
+  await button('Yes, force').click();
+  await elsewhere(id, 'backlog');
+});
+
+test('a second drag before the board has caught up is not refused by the first', async () => {
+  const id = ticket('twice');
+  await inLane(id, 'todo');
+  let let_go = () => {};
+  const gate = new Promise<void>((r) => (let_go = r));
+  await page.route('**/board?**', async (r) => {
+    await gate;
+    await r.continue().catch(() => {});
+  });
+  await drag(id, 'backlog');
+  await onDisk(id, 'backlog');
+  await until(() => sent.length === 1, 'the first move');
+  await page.locator(`section[data-lane="backlog"] li[data-id="${id}"][draggable="true"]`).waitFor();
+  await card(id).hover();
+  await page.mouse.down();
+  await lane('todo').hover();
+  await lane('todo').hover();
+  await page.mouse.up();
+  await onDisk(id, 'todo');
+  let_go();
+  assert.equal(await dialog().count(), 0);
+});
+
+test('a refusal that arrives after a board switch is still shown, with nothing to act on', async (t) => {
+  cpSync(join(repo, '.jaira', 'lanes'), join(repo, '.jaira', 'boards', 'two', 'lanes'), { recursive: true });
+  t.after(() => rmSync(join(repo, '.jaira', 'boards'), { recursive: true, force: true }));
+  const id = ticket('answered elsewhere');
+  await page.reload();
+  const release = await stall();
+  await drag(id, 'human');
+  const onTwo = page.waitForResponse((r) => r.url().includes('/board?board=two'));
+  await page.evaluate(() => (location.hash += '?board=two'));
+  assert.equal((await onTwo).status(), 200);
+  release();
+  await dialog().getByText('answered elsewhere').waitFor();
+  await dialog().getByText('refused', { exact: true }).waitFor();
+  assert.equal(await button('Retry').count() + (await button('Force (f)').count()), 0);
+  assert.equal(await dialog().locator('textarea').count(), 0);
+  await page.keyboard.press('f');
+  assert.equal(await dialog().getByText(/This overrides/).count(), 0);
+  await button('Close').click();
+  await dialog().waitFor({ state: 'detached' });
+  assert.equal(sent.length, 1);
+});
+
+test('a refusal left open across a board switch is not shown twice', async (t) => {
+  cpSync(join(repo, '.jaira', 'lanes'), join(repo, '.jaira', 'boards', 'two', 'lanes'), { recursive: true });
+  t.after(() => rmSync(join(repo, '.jaira', 'boards'), { recursive: true, force: true }));
+  const id = ticket('seen already');
+  await page.reload();
+  await drag(id, 'human');
+  await dialog().getByLabel('Question').waitFor();
+  await page.evaluate(() => (location.hash += '?board=two'));
+  await dialog().waitFor({ state: 'detached' });
+  await page.waitForTimeout(500);
+  assert.equal(await dialog().count(), 0);
+});
+
+test('the Shift range starts at the last card picked, and only at a picked one', async () => {
+  const ids = [ticket('range 1'), ticket('range 2'), ticket('range 3'), ticket('range 4')];
+  for (const id of ids) await inLane(id, 'todo');
+  const order = await lane('todo').locator('li[data-id]:not([inert])').evaluateAll((l) => l.map((li) => li.getAttribute('data-id')!));
+  const shift = (id: string) => card(id).click({ modifiers: ['Shift'] });
+  await shift(order[0]);
+  await shift(order[3]);
+  assert.equal(await picked().count(), 4);
+  await page.keyboard.press('Escape');
+  await pick(order[0]);
+  await page.keyboard.press('Escape');
+  await shift(order[3]);
+  assert.equal(await picked().count(), 1);
 });
 
 test('no page error in any of it', () => assert.deepEqual(errors, []));

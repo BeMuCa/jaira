@@ -11,13 +11,16 @@
     question: 'Question', reason: 'Reason', note: 'What is still open', what: 'What was done', why: 'Why', resolves: 'How it resolves the ticket',
   };
   const refused = $derived(d.results.filter((r) => r.refusal));
-  const needed = $derived(neededFields(refused, d.asked));
-  const forcible = $derived(refused.filter((r) => r.refusal!.force_allowed));
+  const needed = $derived(d.stale ? [] : neededFields(refused, d.asked));
+  const forcible = $derived(d.stale ? [] : refused.filter((r) => r.refusal!.force_allowed));
   const reasons = $derived(forcible.reduce((n, r) => n + r.refusal!.refused.length, 0));
   let confirming = $state(false);
   let dlg = $state<HTMLDialogElement>();
 
   $effect(() => dlg?.showModal());
+  $effect(() => {
+    if (!d.busy) d.seen = true;
+  });
 
   // A button that is disabled or taken off drops the focus to the page, where
   // m and b would work again: the dialog takes it back.
@@ -41,6 +44,7 @@
   <h2>Move to {d.lane}</h2>
   {#if d.failed}<p class="error" role="alert">{d.failed}</p>{/if}
   {#if d.pushError}<p class="error" role="alert">Not pushed yet: {d.pushError}</p>{/if}
+  {#if d.stale}<p class="muted">The repository or board was switched before you saw this. Go back there to move it again.</p>{/if}
   <ul>
     {#each d.results as r (r.id)}
       <li>
@@ -71,7 +75,7 @@
     </div>
   {:else}
     <div class="actions">
-      {#if refused.length}
+      {#if refused.length && !d.stale}
         <button disabled={d.busy || !ready(needed, d.values)} onclick={() => retry(d, false)}>Retry</button>
       {/if}
       {#if forcible.length}

@@ -3,7 +3,7 @@
   import { nextBoard, boardView, toggleBand, toggleWiden, type BoardData } from '@/entities/board';
   import { setLanes } from '@/entities/lane';
   import { Board } from '@/widgets/board';
-  import { draggable, endDrag, LanePicker, move, MoveDialog, moveTo, overlay, prune, scope, settled } from '@/features/move-ticket';
+  import { draggable, endDrag, LanePicker, lanesOf, move, MoveDialog, moveTo, overlay, prune, scope, settled } from '@/features/move-ticket';
   import { boardKey, keyTaken } from '@/shared/lib/keys';
 
   // The lanes of the selected board with their cards. The last board stays on
@@ -53,10 +53,8 @@
     const focused = (e.target as Element | null)?.closest?.('li[data-id]')?.getAttribute('data-id');
     const on = draggable(shown, move.pending);
     const ids = prune(move.picked.length ? move.picked : [ticket || (focused ?? '')], on);
-    if (ids.length) move.picking = ids;
+    if (ids.length) move.picking = lanesOf(shown.tickets, ids);
   }
-
-  const laneOf = (id: string) => Object.keys(shown.tickets).find((l) => shown.tickets[l].some((t) => t.id === id)) ?? '';
 
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape' && !keyTaken(e) && !ticket && move.picked.length) {
@@ -92,11 +90,11 @@
 {#if move.picking}
   <LanePicker
     lanes={data.lanes}
-    current={laneOf(move.picking[0])}
+    current={Object.values(move.picking)[0]}
     onpick={(to) => {
-      const ids = move.picking ?? [];
+      const from = move.picking ?? {};
       move.picking = null;
-      void moveTo(shown, ids, to);
+      void moveTo(shown, from, to);
     }}
     onclose={() => (move.picking = null)}
   />

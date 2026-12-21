@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -82,6 +83,10 @@ type MoveInput struct {
 	What     string `json:"what"`
 	Why      string `json:"why"`
 	Resolves string `json:"resolves"`
+	// From is the lane the page showed the ticket in. A ticket that is
+	// elsewhere by the time of the write is refused and nothing is written;
+	// Force does not override it. Empty is not checked.
+	From string `json:"from"`
 }
 
 // MoveRefusal is a move the board refused, as data a page can show: why, whether
@@ -167,8 +172,9 @@ type Writer interface {
 	// notes are what the landed move reports besides moved.
 	Move(id string, in MoveInput) (MoveNotes, error)
 	// MoveMany moves each ticket on its own gates, one result per distinct id
-	// in the order given; one refusal never stops the others.
-	MoveMany(ids []string, in MoveInput) []MoveResult
+	// in the order given; one refusal never stops the others. from is
+	// MoveInput.From per id as sent; in.From is not read.
+	MoveMany(ids []string, in MoveInput, from map[string]string) []MoveResult
 	// Delete removes the file for good; confirm must be the ticket's handle.
 	Delete(id, confirm string) error
 }
@@ -274,7 +280,7 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("POST "+t+"/{id}/move", h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		var in MoveInput
-		if err := need(w, r, &in, `{"to": "<lane>", "force": false, "question": ..., "reason": ..., "note": ..., "what": ..., "why": ..., "resolves": ...}`); err != nil {
+		if err := need(w, r, &in, `{"to": "<lane>", "from": "<lane>", "force": false, "question": ..., "reason": ..., "note": ..., "what": ..., "why": ..., "resolves": ...}`); err != nil {
 			return "", MoveNotes{}, err
 		}
 		notes, err := hd.Writer.Move(id, in)
@@ -397,16 +403,24 @@ func (h *Hub) moveMany(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		IDs []string `json:"ids"`
 		MoveInput
+		// Shadows MoveInput's: one lane per ticket.
+		From map[string]string `json:"from"`
 	}
-	err := need(w, r, &in, `{"ids": ["<ticket>"], "to": "<lane>", "force": false, ...}`)
+	err := need(w, r, &in, `{"ids": ["<ticket>"], "to": "<lane>", "from": {"<ticket>": "<lane>"}, "force": false, ...}`)
 	if err == nil && len(in.IDs) == 0 {
 		err = fmt.Errorf("ids names no ticket: %w", ErrInvalid)
+	}
+	for id := range in.From {
+		// A misspelt key would switch the check off without a word.
+		if err == nil && !slices.Contains(in.IDs, id) {
+			err = fmt.Errorf("from names %q, which ids does not: %w", id, ErrInvalid)
+		}
 	}
 	if err != nil {
 		writeError(w, statusOf(err), err)
 		return
 	}
-	results := hd.Writer.MoveMany(in.IDs, in.MoveInput)
+	results := hd.Writer.MoveMany(in.IDs, in.MoveInput, in.From)
 	var pushErr error
 	if hd.Server != nil {
 		pushErr = hd.Server.pushNow()

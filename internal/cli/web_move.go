@@ -86,6 +86,11 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		return res, webErr(err)
 	}
 	res.ID = t.ID
+	// Before anything is judged by the lane the ticket is in now; move.Move
+	// asks again inside the write.
+	if in.From != "" && t.Status != in.From {
+		return res, webErr(fmt.Errorf("%w: it is in %s now, not %s; nothing was written", move.ErrElsewhere, t.Status, in.From))
+	}
 	env, err := w.moveGateEnv(t)
 	if err != nil {
 		return res, webErr(err)
@@ -126,7 +131,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 	stage := edit.StageMoveFields(question, reason, what, why, resolves)
 
 	req := move.Request{
-		To: target.ID, Actor: w.s.Actor, ActorAliases: coreidentity.Aliases(w.root),
+		To: target.ID, From: in.From, Actor: w.s.Actor, ActorAliases: coreidentity.Aliases(w.root),
 		Force: in.Force, Question: question, Reason: reason, Note: note,
 		Stage:  stage,
 		Reload: func() (gate.Env, error) { return w.moveGateEnv(t) },
@@ -186,7 +191,7 @@ func (w *webSource) Move(id string, in web.MoveInput) (web.MoveNotes, error) {
 	return res.MoveNotes, err
 }
 
-func (w *webSource) MoveMany(ids []string, in web.MoveInput) []web.MoveResult {
+func (w *webSource) MoveMany(ids []string, in web.MoveInput, from map[string]string) []web.MoveResult {
 	var landed []*ticket.Ticket
 	results := make([]web.MoveResult, 0, len(ids))
 	var actor string
@@ -203,6 +208,7 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput) []web.MoveResult {
 				continue
 			}
 			seen[key] = true
+			in.From = from[id]
 			res, err := w.moveOne(id, in, &landed)
 			if err != nil {
 				res.Fail(err)

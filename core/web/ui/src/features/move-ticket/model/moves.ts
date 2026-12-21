@@ -22,6 +22,8 @@ export type Values = Record<string, string>;
 export interface MoveInput {
   ids: string[];
   to: string;
+  // The lane each ticket was shown in when the person acted.
+  from: Record<string, string>;
   force?: boolean;
   [field: string]: unknown;
 }
