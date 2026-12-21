@@ -1,0 +1,1 @@
+- Press `r` in the web board to reload it.

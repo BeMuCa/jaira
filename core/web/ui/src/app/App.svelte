@@ -105,8 +105,9 @@
 </script>
 
 <svelte:window onkeydown={(e) => {
-  const v = globalKey(e);
-  if (v) { e.preventDefault(); pick(v); }
+  const k = globalKey(e);
+  if (k === 'roadmap' || k === 'settings') { e.preventDefault(); pick(k); }
+  else if (k === 'refresh') { e.preventDefault(); refresh(); }
 }} />
 
 <div class="shell">

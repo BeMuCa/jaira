@@ -1,0 +1,117 @@
+---
+id: 01MA7AC9XJVA2EWBB890YWGZM3
+title: "Web create flow, filter, pickers and key map"
+status: in-progress
+ready: true
+creator: Kinan
+assignee: Kinan
+goal: "Tickets can be created, filtered, searched and driven from the keyboard like in the TUI."
+context: |-
+  TUI keys: n new, / filter, u people picker, M milestone picker, t tag legend, ? help, r reload, enter open, j/k and arrows move, g/G first/last. Kanzo: '+' in a column or n creates a ticket and opens it in the panel; an untouched new ticket is removed again; Cmd/Ctrl-K opens a global search; f focuses the filter; h toggles a 'needs me' filter.
+  Filter syntax lives in internal/tui/model.go:matches/matchesTerm/matchField: keys id, ticket, title, goal, context, assignee, user, tag(s), milestone, lane, status, body; space = AND, comma = OR, quotes keep words together; user, tag, milestone match exactly, the rest by substring; plain words search id, title, goal, context, DoD, assignee, status, tier, body, tags and checklist items; the filter also applies to logbook cards. Move this matcher into core so the server evaluates it and the TUI uses the same code.
+
+  Part of the web-board epic: one Kanzo-style web board with drag and drop and every TUI feature, replacing the epic-only `jaira web`. Full design, decisions D1-D13 and API list: docs/superpowers/specs/2026-12-19-web-board-design.md (written by ticket HQD6AT; until it is merged read that ticket's context). Kanzo is AGPL-3.0, jaira is MIT: re-create the look from ~/projects/kanzo/docs/img screenshots, copy no Kanzo code or CSS. Add core/release/notes/<this ticket handle>.md for every change a user can notice.
+definition-of-done: "The TUI filter matcher is in core, the TUI uses it unchanged in behaviour, and the web filter box sends the same query to the server which filters the board and highlights matches"
+tags:
+  - web
+blocked-by:
+  - 01MA7AARXF7HVE5QYNZXV5CF3Y
+  - 01MA7AB0N5P69YHSDPQV2T196J
+related: []
+commits: []
+created-at: 2026-12-19T14:13:03Z
+updated-at: 2026-12-21T20:57:39Z
+updated-by: Kinan
+question: ""
+claimed-by: DZQ75T-1884207
+claimed-at: 2026-12-21T20:53:00Z
+---
+
+# Web create flow, filter, pickers and key map
+
+## Definition of Done
+
+- [ ] The TUI filter matcher is in core, the TUI uses it unchanged in behaviour, and the web filter box sends the same query to the server which filters the board and highlights matches
+- [ ] n and the '+' of a lane create a ticket (title first, fields next) and open it in the panel; an untouched new ticket is deleted again
+- [ ] People, milestone and tag pickers filter the board; a needs-me toggle shows only tickets in lanes that need a person or with an open question; filter state lives in the URL
+- [ ] Cmd/Ctrl-K opens global search across all repos; Esc, j/k, arrows, g/G, enter, r work as in the TUI; m is only named in shared/lib/keys.ts and the ? overlay, 8BKBNK builds its lane picker (decision teamlead 2026-12-21); ? shows the key map
+- [ ] go test ./... -race green; dist committed; release note line added
+- [ ] epic:<name> typed in the web board filter box narrows the board to that epic's tickets, same as the TUI filter (moved here from F1KZNF DoD 3, decision teamlead 2026-12-21)
+- [ ] The create flow is title first: an inline title box in the lane, Enter creates the ticket in that lane and opens the panel with a form for goal, context, DoD, assignee and tags; closing deletes it only if nothing but the title was ever set, with an undo-able 'empty ticket removed' notice (decision Kinan 2026-12-21)
+- [ ] class: the page never decides what matches. TUI, board?q= and /api/search all call core/filter; the page only composes key:value terms, and one shared case table (quotes, comma in a name, 'tag: ui', upper case, unbalanced quote, empty value) passes in Go and in node
+- [ ] acceptance rule: keeping an empty ticket is better than deleting one that holds anything. The delete names the version from creation; a ticket changed by anybody since (CLI, another tab, a title edit) or referenced by another is kept; test with a CLI write between create and close
+- [ ] failure halfway: a save that fails after the first of its three requests keeps the typed text, says which part failed, and the retry adds no DoD item twice; leaving the form by any way (Esc, x, other ticket, view, board, repo) never drops typed text silently; Enter pressed twice in the title box creates one ticket
+- [ ] a filter or needs-me hides cards only: no browser notification fires because of it, an open ticket stays open, the pickers still list hidden people, tags and milestones, and a ticket just created stays visible under a filter it does not match
+- [ ] edge inputs, each with a test: empty query; no match at all; title or query with <b>, regex characters, emoji, Turkish dotted I (shown as text, highlight never alters it); a pasted multi-line title; 200+ cards; an older answer arriving after a newer one is dropped, for the filter and for search
+- [ ] global search: a repo that cannot be opened, or takes over 5 s, is named and the others still answer; logbook and archive tickets are found and open read-only
+- [ ] existing keys keep their meaning: z c L S y l unchanged; b is next board on the board and first blocker in an open ticket, as in the TUI; one Esc press does one thing (dialog, title box, panel, filter)
+- [ ] seen by a person: in your browser, light and dark: type a filter and see the matching words marked and the other cards gone; open u, M and t, tick two, apply
+- [ ] seen by a person: press n, type a title, Enter, then Esc: the notice appears and Undo brings the ticket back; Ctrl-K (Cmd-K on a Mac) opens the search and not the browser's own
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] base: merge origin/feat/web-board into feat/ywgzm3 once MF8HD1 (read panel, accepted, still only on feat/mf8hd1) is in it; the panel, j/k, wide and route steps build on it. If F1KZNF is in too, take it along. If MF8HD1 is missing, merge feat/mf8hd1 as 7VBM68 did
+- [ ] new package core/filter: move matches, filterTerms, filterValues, splitOutsideQuotes, splitTerm, matchesTerm, matchField out of internal/tui/model.go as Match(t, q, Env), Split(filter, key), Set(filter, key, values). Env{People, Milestones, Epics func() map[string][]string} replaces the globals. internal/tui keeps matches(t, q, ms) and splitTerm as one-line wrappers, so filter_test.go and tags_test.go stay unedited and prove unchanged behaviour
+- [ ] DEPENDS ON F1KZNF: once it is in origin/feat/web-board, merge that, move its case "epic" from matchField into core/filter reading Env.Epics, and let the TUI pass its existing boardEpics lookup. Do not write the epic key or epic.Names here before that. Its TestFilterNarrowsToAnEpic must pass unedited
+- [ ] core/filter Marks(q): the words a card may highlight, as {field, text}, field empty for plain words, else title, goal, id, assignee; server-side so the page never parses the filter. Table tests in Go
+- [ ] server: GET board takes q; BoardSource.Board(name, q) and its test callers. The answer stays complete: a ticket or logbook card that does not match carries card.hidden=true, and marks lists the words. Do not leave tickets out: notify arrivals, the open panel, the pickers and 8BKBNK's selection read the full board. Env.Epics uses epic.Names(w.y, ix), read only when the query names epic:
+- [ ] server: web.Lane gets default (lane.Set.Default), so n knows its lane; DELETE tickets/{id} takes an optional version, checked against the ticket under the store's lock in core/edit.Delete; changed since: 409 and the file stays. Tests for both
+- [ ] server: new files core/web/search.go and internal/cli/web_search.go: GET /api/search?q= runs core/filter over link.Index.All() (every board, refs, logbook, archive) of every listed repo in parallel, on a new optional Handle.Search. Answer {results[{repo, repo_name, board, id, handle, title, lane, place}], more, errors[{repo, error}]}, newest first, at most 50 per repo, 5 s per repo. Measure it on this repo's 283 filed tickets; only if a query takes over 300 ms cache the parsed filed tickets
+- [~] keys.ts: one table KEYS (name, key, text for the overlay, scope board|panel|global) that boardKey, globalKey and MF8HD1's panelKey look up, with today's return values unchanged. New: n, /, u, M, t (tags), h (needs me), j k arrows g G, r, ?, and Ctrl/Cmd-K as its own function because keyTaken refuses modifiers; m is named and returns 'move' with no handler. Node tests: no key twice in one scope, the overlay lists every row, keys stay out of fields and dialogs. Land this step first and alone so 7VBM68 and 8BKBNK can add rows
+- [ ] route.ts: q and me=1 in the hash; shell.filter and shell.needsMe go away. q changes replace the history entry; a repo switch clears both (as the TUI does), a board switch keeps them. live.ts: select(repo, board, q); an answer for an older q is dropped and the old board stays on screen until the new one is there. Header input: own text, 200 ms debounce
+- [ ] shared/lib/filterterm.ts: splitTerm and setTerm for the pickers, replacing the private copy in pages/roadmap/model/show.ts. One table of cases, core/filter/testdata/terms.json, is read by the Go test and by the node test, so the two cannot drift
+- [ ] features/filter-board/ui/TickPicker.svelte (native dialog, one component for u, M and t): rows with counts, space ticks, enter applies, x clears, Esc leaves the filter as it was; opens with what the filter already holds ticked. People from assignee and creator of all tickets, logbook included, most tickets first; milestones by their label (name-ID for twins); tags with their colour. Buttons in the header open the same dialogs
+- [ ] columns(): skip card.hidden and, with needs-me on, everything that is neither in a lane of kind human nor carries a question; the draft ticket is never skipped. Counts are of what is shown. BoardCard: a small Marked.svelte that splits text on an escaped, case-insensitive regex into <mark> spans, never as HTML
+- [ ] cursor: entities/board/model/cursor.ts, pure step(columns, id, key) plus the id in view.svelte.ts; the board focuses that card's title button and scrolls it into view, so enter is the button's own press. 8BKBNK's lane picker reads the same id. Board keys j k arrows g G act only while no panel is open; with a panel MF8HD1's keys stay, but neighbour() gets the shown cards, not the hidden ones
+- [ ] Esc, one step per press: dialog, title box, panel, filter. PanelSlot calls preventDefault when it closes, so the board's handler does not also clear the filter on the same press. r calls refresh
+- [ ] features/create-ticket/model/draft.ts, pure with node tests: the draft {repo, board, lane, id, version at creation, typed values, what is already saved}. leave(draft): typed text not saved: save it; nothing saved and nothing typed: DELETE with that version; a 409 keeps the ticket. Save sends PATCH, then dod, then tags, and a retry sends only what is not saved yet, so no DoD item lands twice
+- [ ] features/create-ticket/ui/TitleBox.svelte in Board.svelte: '+' on every lane but the terminal and unknown ones, thin strips too (the lane widens while the box is open); n and the header's New ticket open it in the default lane. Enter creates and opens the panel, Esc or an empty title closes it; Enter twice creates one ticket; a refusal keeps the text
+- [ ] features/create-ticket/ui/DraftForm.svelte in the panel while the open ticket is the draft: goal, context, DoD (one per line), assignee and tags with suggestions, Save; then the normal panel shows. One effect in App.svelte runs leave() on every way out: Esc, x, another ticket, view, board or repo. Notice 'Empty ticket removed' with Undo, which creates it again (same title, lane, board; new id) and opens it. A failed save says so and leads back to the typed text; beforeunload warns while text is unsaved
+- [ ] features/global-search/ui/SearchDialog.svelte: Ctrl/Cmd-K, also from inside the filter box but not over another dialog; 200 ms debounce, an older answer dropped, results by repo with lane and place, arrows and enter open repo, board and ticket with the filter cleared; a repo that failed is named
+- [ ] widgets/key-map/ui/KeyMap.svelte: ? opens the table from keys.ts plus the filter syntax in three lines; m is listed as move. Header.svelte and App.svelte: wire the new parts, no logic there
+- [ ] spec docs/superpowers/specs/2026-12-19-web-board-design.md: board?q=, card.hidden, marks, /api/search, DELETE version, route q and me; key map rows t, h, Ctrl/Cmd-K, and b as it is in the TUI: next board on the board, first blocker in an open ticket
+- [ ] browser check against a temp repo with a throwaway HOME and JAIRA_HOME: create, close, undo; create, type, close; filter, pickers, reload with the URL; search over two repos; keys and Esc order. As cases in core/web/ui/e2e if 8BKBNK's e2e has landed, else by hand with playwright-cli, result in a note
+- [ ] core/release/notes/YWGZM3.md; npm run build and npm test; go vet and go test ./... -race -timeout 20m in docker golang:1.27; git checkout -- .jaira/lanes; commit code, dist, note and ticket file as feat(YWGZM3)
+
+## Progress
+- **2026-12-21 19:50 · Kinan** — From F1KZNF: the web header filter must support the epic:<name> key, as the TUI filter does. It needs a ticket-id -> epic-names lookup: use the new core/epic helper epic.Names(refs, ix) (core/epic/epic.go), which both the TUI (internal/tui/model.go epicLookup) and the web board (internal/cli/web_board.go) now call; the web Board and Detail payloads already carry epics[] per ticket.
+- **2026-12-21 20:51 · Kinan** — parent session: orca terminal term_e8a5dee8-1982-4ab6-8927-6afdda1e8b50
+- **2026-12-21 20:51 · Kinan** — Two decisions are open on YWGZM3. Both are blocking the plan.
+
+Question 1: when does a ticket made with n or '+' come to exist?
+Known: jaira refuses a ticket without a title, and creating one writes a file and pushes its ref. 7VBM68 builds the inline editing of all fields in the panel.
+1. Title first (Recommended): an inline title box opens in the lane; Enter creates the ticket in that lane and opens the panel with a small form for goal, context, DoD, assignee and tags. Closing the panel deletes the ticket only if nothing but the title was ever set, after an undo-able notice "empty ticket removed". Costs a small form of our own, which 7VBM68's inline fields can replace later.
+2. Create at once as "Untitled" like Kanzo: panel opens immediately; deleted on close while the title is still "Untitled" and nothing else is set. A typed title is never lost, but every stray n pushes a ref and deletes it again.
+3. Draft in the browser: title and fields are one form in the panel, and the ticket is written only on Save. Nothing to delete and no ref noise, but it departs from the wording of DoD 2 ("deleted again").
+
+Question 2: DoD 4 here lists the key m, and 8BKBNK DoD 5 also says "m opens a lane picker and moves the card". Who builds it?
+1. 8BKBNK builds the lane picker and the move; YWGZM3 only names m in shared/lib/keys.ts and in the ? overlay (Recommended). No picker is built twice; m does nothing until 8BKBNK is merged.
+2. YWGZM3 builds it, and 8BKBNK drops that item.
+
+Not asked, taken from the spec: f stays "force a refused move" and "/" focuses the filter; the pickers write into the filter text as in the TUI; a filter hides the cards that do not match and marks the matched words in the ones that do.
+- **2026-12-21 20:52 · Kinan** — Decision (Kinan, 2026-12-21), create flow: title first. An inline title box opens in the lane; Enter creates the ticket in that lane and opens the panel with a small form for goal, context, DoD, assignee and tags. Closing the panel deletes the ticket only if nothing but the title was ever set, with an undo-able 'empty ticket removed' notice.
+- **2026-12-21 20:52 · Kinan** — Decision (teamlead, 2026-12-21), key m: 8BKBNK builds the lane picker and the move. This ticket only names m in shared/lib/keys.ts and in the ? overlay, so no picker is built twice.
+- **2026-12-21 20:56 · Kinan** — Plan, choices and what they rest on.
+
+- MF8HD1 is accepted but not in origin/feat/web-board yet. It adds the panel, j/k, wide and panelKey. The UI steps need it first.
+- Only one step waits for F1KZNF: the epic key. Its matcher change is one case in matchField plus the boardEpics lookup. Both fit into core/filter as Env.Epics. The rest can start without it, but DoD 6 cannot be ticked before.
+- The filtered board is sent whole, with card.hidden on what does not match. Leaving tickets out would fire false notifications (features/notify compares two boards), close the open ticket and empty the pickers.
+- 'Only the title was ever set' is checked by version: the version at creation must still be the version. A renamed but otherwise empty ticket is therefore kept. That is the safe side.
+- The empty ticket is deleted at once and Undo creates it again with a new id. A delayed delete would leave it behind whenever the tab closes.
+- '+' is not shown on the terminal lane: a ticket born in done skips every gate. The API and 'jaira create --lane' still allow it.
+- **2026-12-21 20:56 · Kinan** — Keys weighed against the spec's key map. No existing key changes.
+
+- b: the spec says 'open the blocker', the page has 'next board'. The TUI has both: next board on the board, blocker in an open ticket. MF8HD1 already does the same. Keep it and correct the spec row.
+- f: spec, force a refused move (8BKBNK). Kanzo's 'f focuses the filter' is not taken; / does that.
+- h: free in the spec and on the TUI board. Used for needs me, as the context asks.
+- t: missing in the spec, the TUI's tag legend. In the web it opens the tag picker, which shows the colours too.
+- l stays links, so lanes change with the arrows only.
+- n e a x X R f in an open ticket belong to 7VBM68, m to 8BKBNK. They add rows to the table in keys.ts. p (repo switcher) is in the spec but in no ticket's definition of done; not built here.
+- Not done: letters on a non-Latin keyboard layout. The TUI maps them (internal/tui/keylayout.go), no web key does.
