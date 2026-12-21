@@ -82,3 +82,26 @@ test('a write answer is shown and a read asked before it is dropped; another tic
   await tick();
   assert.equal(state().ticket?.title, 'changed during the push');
 });
+
+test('a write answer older than what a live read already showed is not put over it, only read again', async () => {
+  const { loader, pending, state } = setup();
+  const at = (sec: number, title: string) => ({ ...tk('A'), title, updated_at: `2026-12-21T22:00:0${sec}Z` });
+  const seen: (string | undefined)[] = [];
+  const step = async () => { await tick(); seen.push(state().ticket?.title); };
+  void loader.load('r', 'A');
+  pending.A[0].res(at(1, 'before'));
+  await step();
+  void loader.load('r', 'A'); // live, while the write is pushed
+  pending.A[1].res(at(3, 'mine and theirs'));
+  await step();
+  loader.put('r', at(2, 'mine'));
+  await step();
+  pending.A[2].res(at(3, 'mine and theirs'));
+  await step();
+  assert.deepEqual(seen, ['before', 'mine and theirs', 'mine and theirs', 'mine and theirs']);
+  // Within one second the stamps say nothing: the answer is shown, then read again.
+  loader.put('r', at(3, 'saved again'));
+  await step();
+  assert.equal(seen.at(-1), 'saved again');
+  assert.equal(pending.A.length, 4);
+});

@@ -57,6 +57,7 @@ export const itemsOf = (t: FullTicket, s: Section): Item[] =>
   (s === 'plan' ? t.plan_items : s === 'dod' ? t.dod_items : t.after_done_items) ?? [];
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
 // Where the item that was number n and read `item` is now: the only one
 // reading so. Where two read the same, now or when it was typed over (list),
 // only the number tells them apart, and that only while the list is unchanged.

@@ -327,8 +327,8 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 
 // writes answers a ticket write: do runs it against the repository's Writer,
 // whatever part of it was recorded is pushed even when another part failed, and
-// the answer is the ticket as it reads now, with push_error when the remote
-// could not be reached — the write stands and the next push retries it.
+// the answer is the ticket as it read before that push, with push_error when the
+// remote could not be reached — the write stands and the next push retries it.
 func (h *Hub) writes(do func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error)) http.HandlerFunc {
 	return h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		id, err := do(hd, w, r, id)
