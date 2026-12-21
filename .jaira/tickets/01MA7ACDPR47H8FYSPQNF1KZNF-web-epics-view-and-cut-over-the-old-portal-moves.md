@@ -1,7 +1,7 @@
 ---
 id: 01MA7ACDPR47H8FYSPQNF1KZNF
 title: "Web Epics view and cut-over: the old portal moves into the new shell"
-status: in-progress
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,22 +19,20 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:07Z
-updated-at: 2026-12-21T19:50:54Z
+updated-at: 2026-12-21T20:54:31Z
 updated-by: Kinan
 claimed-by: DZQ75T-2864452
 claimed-at: 2026-12-21T19:46:44Z
 outcome-what: "jaira web's Epics view is now a view of the new board shell: it shows the epics of the sidebar's repository (keyed on the repo, via /api/repos/{repo}/epics, unassigned, lanes, sync and the epic writes), in rounded well and pill styling for both themes, with every old feature (drag assign/move/remove, new epic, edit, close/reopen, filter bar in the address, sync line, 409 handling) and tickets opening in the right panel. The root /api/epics, /api/unassigned, /api/lanes, /api/sync and /api/tickets/{id} mounts, handleLegacy, the old TicketDetail shape, the old ticket dialog and its widgets are deleted. Board cards and ticket detail carry epics[], web cards show an epic flag and the panel shows chips, and the terminal board filter takes epic:<name>. COMMANDS.md, README, web help, the design spec and release note F1KZNF.md updated; dist rebuilt."
 outcome-why: "The epic portal was a separate page served at the root of one repository; the web board needs one look and one address for all repositories, so the portal moves into the shell and its legacy endpoints, which no caller outside the old page used, are removed."
 outcome-resolves: "DoD 1, 2, 4, 5, 6, 7 met; DoD 3 partly: epic: filter works in the TUI and cards/panel show the epic, but the web header filter is not wired to the board yet (YWGZM3), noted on that ticket. Checked: concurrency (writes still go through the per-repo webSource lock; epicNames runs under it), error paths (unreadable epics give an empty list, a failed write reloads the page), unusual input (repo key is URL-encoded, empty repo renders no page), permissions (no new write path; root paths now 405/404)."
-review-summary: |-
-  1) internal/cli/web_board.go:epicNames and internal/tui/model.go:epicLookup build the same ticket-id -> epic-names map (epic.LoadAll + epic.Count loop) twice; put it once in core/epic, e.g. epic.Names(r Refs, ix *link.Index) map[string][]string, and call it from both - YWGZM3 moves the TUI matcher into core and needs it there anyway.
-  2) internal/cli/web_board.go:epicNames calls boardIndex(w.s), which re-reads every ticket from disk on each /board and /tickets/{id} request although Board() already builds link.Build(w.s, set, all) for gate.Env at line 139; hoist that index into a variable and pass it to epicNames (Detail: same, build it once).
-  3) DoD 3 deferral is legitimate: the web board on this base has no working filter at all (shell.filter is bound into Header.svelte only, BoardPage never reads it), and YWGZM3 DoD 1 moves the TUI matcher into core and has the web box send the query to the server, so epic: rides along with the TUI matcher it now lives in. But YWGZM3 carries no record of it (the outcome says "noted on that ticket"; jaira show YWGZM3 has no epic: mention): add a jaira note on YWGZM3 naming the epic: key and the lookup it needs. DoD 3 as worded can never be ticked here, so the done gate will refuse: the teamlead has to reword it (card/panel half stays, web filter half goes to YWGZM3) - not the worker's call.
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
 question: ""
+review-gaps: "removed LiveState.startKey from core/web/ui/src/shared/lib/live.ts (its only reader, epicsNotice, went with the old portal notice) and its assertion in live.test.ts; dist rebuilt. Considered and left: epic.Names already shared by web_board.go and tui/model.go (critique round 1); epicsOf kept so cards and detail send [] not null; Detail still builds boardIndex per request (one read, accepted by critique); Server.Handler(), RepoInfo.Start/Hidden and NoteItem kept per note 17:24 (Hidden still filters the list, Start feeds the hub); EpicsPage is the renamed ReviewPage with repo threaded through, no second copy; TicketCard .link still uses ui-monospace instead of var(--mono), pre-existing, left alone."
 ---
 
 # Web Epics view and cut-over: the old portal moves into the new shell
@@ -86,3 +84,4 @@ Left alone: Server.Handler() single-repo kept for tests/embedders, NoteItem, Hub
 - **2026-12-21 19:46 · Kinan** — question to teamlead: DoD 3 of F1KZNF (epic: filter on web board + TUI, epic on cards/panel) cannot be ticked here: critique judged deferring the web header filter to YWGZM3 legitimate (web board has no working filter on this base; YWGZM3 DoD 1 moves the matcher into core). Options: 1 (Recommended) reword DoD 3 to "epic: works in the TUI board filter and epics show on web cards and panel; web header filter rides with YWGZM3" - teamlead runs jaira dod edit; 2 keep DoD 3 as is and wire the web filter in F1KZNF now (overlaps YWGZM3, larger diff on shared files); 3 park F1KZNF blocked until YWGZM3 lands.
 - **2026-12-21 19:47 · Kinan** — decision (teamlead 2026-12-21): DoD 3 narrowed (option 1). Web board has no working filter box on this base; YWGZM3 moves the TUI matcher into core and wires the web filter box to it, so epic: arrives there with no extra work. Wiring it here would overlap YWGZM3 on shared files. YWGZM3 got a DoD item for epic: on the web board.
 - **2026-12-21 19:47 · Kinan** — teamlead decided DoD 3 option 1: reworded (TUI epic: filter + epics on web cards/panel; web header filter rides with YWGZM3). Fix worker told to pull and tick DoD 3.
+- **2026-12-21 19:51 · Kinan** — critique round 2: all round-1 findings closed. (1) epic map now once in core/epic/epic.go:Names, called from internal/cli/web_board.go Board/Detail and internal/tui/model.go:epicLookup. (2) Board() builds link.Build once (web_board.go:139) and passes ix to epic.Names; Detail builds boardIndex once per request, as before. (3) YWGZM3 carries the epic: note, DoD 3 reworded by teamlead. Nothing new raised: later passes read only the fix.

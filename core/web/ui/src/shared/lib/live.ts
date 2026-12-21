@@ -25,8 +25,6 @@ export interface RepoInfo {
 
 export interface LiveState<B> {
   repos: RepoInfo[];
-  // The key of the repo 'jaira web' was started in, listed or not.
-  startKey: string;
   reposLoaded: boolean;
   reposError: string;
   // The repo and board actually shown. They differ from what was asked for
@@ -64,7 +62,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const statusOf = (e: unknown) => (e as { status?: number })?.status;
 
 export const initialState = <B>(): LiveState<B> => ({
-  repos: [], startKey: '', reposLoaded: false, reposError: '', repo: '', board: '', data: null,
+  repos: [], reposLoaded: false, reposError: '', repo: '', board: '', data: null,
   boardError: '', connected: false, paused: false,
 });
 
@@ -144,8 +142,7 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
       set({ reposError: 'unexpected answer from /api/repos', reposLoaded: true });
       return;
     }
-    const all = list as RepoInfo[];
-    set({ repos: all.filter((r) => !r.hidden), startKey: all.find((r) => r.start)?.key ?? '', reposError: '', reposLoaded: true });
+    set({ repos: (list as RepoInfo[]).filter((r) => !r.hidden), reposError: '', reposLoaded: true });
     reconcile();
   });
 

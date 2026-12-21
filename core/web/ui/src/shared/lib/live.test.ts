@@ -333,10 +333,9 @@ test('/api/repos tells which repo jaira web was started in, and it survives a re
   assert.equal(r.state.repos.find((x) => x.start)?.key, 'a');
 });
 
-test('a hidden start repo is not listed but its key is kept', async () => {
+test('a hidden start repo is not listed', async () => {
   const r = await started([repo('a'), repo('w', { start: true, hidden: true })], ['a', '']);
   assert.deepEqual(r.state.repos.map((x) => x.key), ['a']);
-  assert.equal(r.state.startKey, 'w');
 });
 
 test('a failed /api/repos is an error state, not an empty list', async () => {
