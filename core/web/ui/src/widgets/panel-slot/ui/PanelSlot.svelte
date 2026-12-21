@@ -57,6 +57,9 @@
       {@render children()}
     {:else}
       <h2>{ticket?.title ?? 'Ticket not on this board'}</h2>
+      {#if ticket?.epics?.length}
+        <p class="epics" title="Filter the board with epic:<name>">Epic {#each ticket.epics as e (e)}<span class="epic">{e}</span>{/each}</p>
+      {/if}
     {/if}
   </div>
 </aside>
@@ -76,4 +79,6 @@
   .x:hover { background: var(--hover); color: var(--text); }
   .body { flex: 1; overflow-y: auto; padding: 0 1.25rem 1.25rem; }
   .body h2 { font-size: 1.25rem; font-weight: 650; }
+  .epics { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0; color: var(--muted); font-size: 0.85rem; }
+  .epic { padding: 0 0.5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-family: var(--mono); font-size: 0.8rem; }
 </style>

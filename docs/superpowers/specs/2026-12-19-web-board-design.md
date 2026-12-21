@@ -40,14 +40,12 @@ Two further decisions of this ticket (HQD6AT):
   first six hex digits of the SHA-256 of the `core/project.Canonical` path,
   e.g. `jaira-3f9a1c`. Readable, stable across restarts, and unique when two
   checkouts share a name. `web.RepoKey` computes it.
-- **Legacy endpoints** (`/api/epics`, `/api/unassigned`, `/api/lanes`,
-  `/api/sync`, `/api/tickets/{id}`, ...) keep serving the repository `jaira web`
-  was started in, unchanged. The same handlers are also mounted under
-  `/api/repos/{repo}/`. Started outside any board they answer 404 "no board
-  here". The one difference between the two mounts: `GET
-  /api/repos/{repo}/tickets/{id}` answers the full ticket (the `jaira show
-  --json` shape) while the legacy `GET /api/tickets/{id}` keeps the old
-  `TicketDetail` shape the epic page reads.
+- **Epic endpoints** (`epics`, `unassigned`, `lanes`, `sync` and the epic
+  writes) are mounted under `/api/repos/{repo}/` only. The root `/api/epics`
+  family of the old portal was removed with the Epics view (F1KZNF); nothing
+  outside the old page called it. `GET /api/repos/{repo}/tickets/{id}` answers
+  the full ticket (the `jaira show --json` shape) plus `epics`, the names of the
+  epics that count it; board cards carry `epics` as well.
 
 ## Rules that hold for every endpoint
 
@@ -84,7 +82,7 @@ paths are under one origin, `http://127.0.0.1:4747`.
 |---|---|---|
 | `GET /api/hello` | built | `{"app":"jaira-web","version","pid"}`. How a second `jaira web` tells a jaira server from anything else on the port. |
 | `POST /api/repos` | built | `{"root": abs path}` serves one more repository until the hub stops. Behind the usual write guard plus a loopback peer check; body at most 64 KiB (413). Relative path or malformed body 400, a root that is not a jaira board 422 (not kept, not listed). Answers the `RepoInfo`; a listed root adds nothing. |
-| `GET /api/repos` | built | `[{key, name, root, open, start?, hidden?, error?}]` in project-list order. `open` is the open-ticket count; `start` is true on the repo the legacy `/api/` epic endpoints serve. A repo that cannot be opened is listed with `error`; the others serve. A start repo the project list does not hold (a linked worktree) is appended last with `start` and `hidden`, so the UI knows what `/api/` serves; the UI never lists or selects it. |
+| `GET /api/repos` | built | `[{key, name, root, open, start?, hidden?, error?}]` in project-list order. `open` is the open-ticket count; `start` is true on the repo `jaira web` was started in. A repo that cannot be opened is listed with `error`; the others serve. A start repo the project list does not hold (a linked worktree) is appended last with `start` and `hidden`, so the UI knows it; the UI never lists or selects it. |
 | `GET /api/events` | built | Server-sent events, below. |
 
 The list is the project list plus the repo `jaira web` was started in
@@ -312,7 +310,7 @@ Kanzo (`~/projects/kanzo`) is AGPL-3.0. jaira is MIT. Therefore:
 - The page is the Svelte build under `core/web/ui/dist`, embedded with
   `go:embed`; `go install` needs no Node.
 - `jaira web` started outside a board still serves every repo of the project
-  list; only the legacy endpoints answer "no board here".
+  list; there is simply no start repository to open.
 - Port 4747 held by something that is not a jaira web server: the command exits
   non-zero naming the port and `--port`, and never opens the browser there. On
   a jaira web server: it records its repo (`project.Remember`), opens

@@ -96,11 +96,11 @@
             </details>
           {/if}
           <div class="actions">
-            <button class="edit" onclick={() => (editing = epic.name)}>Edit</button>
+            <button class="btn" onclick={() => (editing = epic.name)}>Edit</button>
             {#if epic.closed}
-              <button class="edit" onclick={() => onreopen(epic.name)}>Reopen</button>
+              <button class="btn" onclick={() => onreopen(epic.name)}>Reopen</button>
             {:else}
-              <button class="edit" onclick={() => close(epic)}>Close</button>
+              <button class="btn" onclick={() => close(epic)}>Close</button>
             {/if}
           </div>
         {/if}
@@ -130,25 +130,26 @@
 </section>
 
 <style>
-  section { display: grid; gap: 0.75rem; align-content: start; }
-  article { padding: 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-  header { display: grid; gap: 0.4rem; }
-  h3 { margin: 0; font-size: 1rem; }
-  .desc { margin: 0.5rem 0; white-space: pre-line; }
-  .keys { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.3rem 0; font-size: 0.85rem; }
-  .keys > * { border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35rem; }
-  ul { display: grid; gap: 0.3rem; padding: 0; margin: 0.4rem 0 0; }
+  section { display: grid; gap: 0.6rem; align-content: start; padding: 0.75rem; border-radius: 16px; background: var(--well); }
+  h2 { display: flex; align-items: baseline; gap: 0.5rem; margin: 0.1rem 0.25rem 0; font-size: 0.95rem; font-weight: 600; }
+  article { padding: 0.8rem 0.9rem; border-radius: 12px; background: var(--card); }
+  header { display: grid; gap: 0.45rem; }
+  h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+  .desc { margin: 0.5rem 0; color: var(--muted); white-space: pre-line; }
+  .keys { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.3rem 0; font-size: 0.8rem; }
+  .keys > * { background: var(--well); border-radius: 999px; padding: 0 0.55rem; }
+  ul { display: grid; gap: 0.4rem; padding: 0; margin: 0.5rem 0 0; }
+  ul :global(.card) { background: var(--well); border-color: transparent; }
   .text { margin: 0.4rem 0; }
   .md { margin-top: 0.3rem; overflow-wrap: anywhere; }
   .md :global(:is(h1, h2, h3)) { font-size: 0.95rem; margin: 0.6rem 0 0.3rem; }
   .md :global(p) { margin: 0.3rem 0; }
-  .actions { display: flex; gap: 0.4rem; }
+  .actions { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
   .closed { opacity: 0.7; }
-  .badge { font-size: 0.75rem; font-weight: normal; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 0.3rem; }
-  .closed-toggle { color: var(--muted); font-size: 0.85rem; }
-  .edit { font: inherit; font-size: 0.8rem; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 0.1rem 0.5rem; cursor: pointer; margin-bottom: 0.3rem; }
+  .badge { font-size: 0.75rem; font-weight: normal; color: var(--muted); background: var(--well); border-radius: 999px; padding: 0 0.5rem; }
+  .closed-toggle { margin-left: 0.25rem; color: var(--muted); font-size: 0.85rem; }
   summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
   small { color: var(--muted); font-weight: normal; }
-  .name { font-family: ui-monospace, monospace; font-size: 0.75rem; }
-  .empty { color: var(--muted); }
+  .name { margin-left: 0.4rem; font-family: var(--mono); font-size: 0.75rem; }
+  .empty { margin: 0.25rem; color: var(--muted); }
 </style>

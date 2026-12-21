@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode"
@@ -24,6 +25,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 
 	"github.com/BeMuCa/jaira/core/edit"
+	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
@@ -495,6 +497,8 @@ func (m *Model) reload() error {
 	// The relation index is built from the tickets this reload is about to
 	// read, so it goes with them rather than outliving them.
 	m.index = nil
+	look := m.epicLookup()
+	boardEpics.Store(&look)
 	m.prCheck = nil
 	// A reload is exactly the moment the git state behind a derived commit
 	// list may have changed — a teammate's commit naming the handle arrives,
@@ -777,6 +781,35 @@ func (m *Model) currentLane() *lane.Lane {
 // while the update loop may be reading the list again.
 var boardPeople atomic.Pointer[people.List]
 
+// boardEpics says which epics count a ticket, by ticket id: the lookup the
+// epic: filter key reads. Like boardPeople it sits outside the Model because
+// the filter is a free function. It is set on every reload and does its work
+// the first time a filter names an epic, so a board nobody filters by epic
+// never reads the epic refs; nil, or a board with nowhere to keep epics,
+// counts no ticket in any epic.
+var boardEpics atomic.Pointer[func() map[string][]string]
+
+// epicLookup is the lookup boardEpics holds for this reload.
+func (m *Model) epicLookup() func() map[string][]string {
+	return sync.OnceValue(func() map[string][]string {
+		names := map[string][]string{}
+		if m.refSync == nil {
+			return names
+		}
+		epics, err := epic.LoadAll(m.refSync)
+		if err != nil {
+			return names
+		}
+		ix := m.linkIndex()
+		for _, e := range epics {
+			for _, t := range epic.Count(e, ix).Tickets {
+				names[t.ID] = append(names[t.ID], e.Name)
+			}
+		}
+		return names
+	})
+}
+
 // matches reports whether t passes the board filter q. Each word of q is a
 // condition of its own and all of them must hold: "user:berk 7mg5gb" is
 // berk's ticket 7MG5GB, not a ticket whose assignee is called "berk 7mg5gb".
@@ -953,6 +986,15 @@ func matchField(t *ticket.Ticket, key, val string, ms milestone.Index) (hit, kno
 		// board's own gesture writes into the filter, so a loose match
 		// would quietly widen a filter nobody typed.
 		return ms.Matches(t.ID, val), true
+	case "epic":
+		// Exact on the epic's name, like milestone and tag: an epic is a
+		// name from a closed set. A ticket an epic counts through a follow-up
+		// or a parent is in it too, as 'jaira epic show' lists it.
+		look := boardEpics.Load()
+		if look == nil {
+			return false, true
+		}
+		return slices.ContainsFunc((*look)()[t.ID], func(n string) bool { return strings.EqualFold(n, val) }), true
 	case "lane", "status":
 		field = t.Status
 	case "body":

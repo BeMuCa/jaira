@@ -19,7 +19,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:07Z
-updated-at: 2026-12-21T17:13:44Z
+updated-at: 2026-12-21T17:24:15Z
 updated-by: Kinan
 claimed-by: DZQ75T-3618320
 claimed-at: 2026-12-21T17:04:11Z
@@ -29,13 +29,18 @@ claimed-at: 2026-12-21T17:04:11Z
 
 ## Definition of Done
 
-- [ ] The Epics view in the new shell has every feature of the old portal listed in the context, in the dark/light Kanzo look, across repos
-- [ ] The old Svelte pages and widgets and the endpoints no view uses any more are deleted; nothing references them; the CI dist check passes
+- [x] The Epics view in the new shell has every feature of the old portal listed in the context, in the dark/light Kanzo look, across repos
+  proof: core/web/ui/src/pages/epics/ui/EpicsPage.svelte + widgets/epic-list, unassigned-list, mounted in app/App.svelte; ran in a browser: drag assign, new epic form, filter bar, sync line, panel on click, dark and light
+- [x] The old Svelte pages and widgets and the endpoints no view uses any more are deleted; nothing references them; the CI dist check passes
+  proof: pages/review and widgets/ticket-details deleted (git rm), TicketDetail/fetchTicket/handleTicket/Source.Ticket removed; rg for /api/epics|unassigned|lanes|sync|tickets in core/web/ui/src finds only repoApi paths; npm run build leaves dist unchanged
 - [ ] The board filter accepts epic:<name>; the card/panel show the epic
-- [ ] docs/COMMANDS.md jaira web row is rewritten for the new board (port 4747, all repos, flags); a release note line starts with '- ! ' because the old portal's behaviour changes
+- [x] docs/COMMANDS.md jaira web row is rewritten for the new board (port 4747, all repos, flags); a release note line starts with '- ! ' because the old portal's behaviour changes
+  proof: docs/COMMANDS.md jaira web row; README; internal/cli/web.go help; core/release/notes/F1KZNF.md first line starts '- ! '
 - [ ] go test ./... -race green; dist committed
-- [ ] The legacy root API mounts (/api/epics, /api/unassigned, /api/lanes, /api/sync, /api/tickets/{id} via handleLegacy) and the old TicketDetail shape are deleted; only /api/repos/{repo}/ serves them. A root path with a caller outside the old portal (grep internal/, core/mod/, scripts, docs) keeps its endpoint and goes to the teamlead first
-- [ ] The Epics view shows the epics of the repo selected in the sidebar and switches with it, via /api/repos/{repo}/epics; no merged cross-repo list (decision Kinan 2026-12-21)
+- [x] The legacy root API mounts (/api/epics, /api/unassigned, /api/lanes, /api/sync, /api/tickets/{id} via handleLegacy) and the old TicketDetail shape are deleted; only /api/repos/{repo}/ serves them. A root path with a caller outside the old portal (grep internal/, core/mod/, scripts, docs) keeps its endpoint and goes to the teamlead first
+  proof: core/web/hub.go: /api/{rest...} and handleLegacy removed; caller grep of internal/, core/mod/, scripts, docs, README found none outside the old page (only /api/hello and /api/repos...); core/web/hub_test.go TestHubWritesGoToTheRepoOfTheirKey, root /api/epics 404
+- [x] The Epics view shows the epics of the repo selected in the sidebar and switches with it, via /api/repos/{repo}/epics; no merged cross-repo list (decision Kinan 2026-12-21)
+  proof: App.svelte {#key live.repo} EpicsPage; entities/*/api use repoApi(repo,...) = /api/repos/{repo}/epics; browser check with one repo
 
 ## Options
 
@@ -59,3 +64,4 @@ Q2 Legacy root endpoints (/api/epics, /api/unassigned, /api/lanes, /api/sync, /a
 - **2026-12-21 17:05 · Kinan** — decision (Kinan 2026-12-21, asked by teamlead): Q1 the Epics view shows the epics of the repo selected in the sidebar; switching repo switches the view, same model as the Board view, via /api/repos/{repo}/epics. No merged cross-repo list.
 - **2026-12-21 17:13 · Kinan** — base change (teamlead 2026-12-21): umbrella branch is now origin/feat/web-board (replaces feat/web-board-ui-write-move-api-pwa; 2T196J board shell already merged into it). Merge origin/feat/web-board into feat/f1kznf before building the Epics view and the epic: board filter, so they land in the 2T196J shell. At signoff: merge origin/feat/web-board again, rebuild dist from source, rerun go test -race and npm test, push, send sha to teamlead.
 - **2026-12-21 17:13 · Kinan** — plan: (1) backend: drop root /api mounts + old TicketDetail, add epics[] to board cards and detail (done, committed); (2) UI: Epics view repo-scoped via /api/repos/{repo}/..., mounted in the new shell from origin/feat/web-board (base moved by teamlead); (3) epic: filter + card/panel chip; (4) docs/COMMANDS.md row + release note; (5) dist rebuild. Callers grep for DoD 6: none outside the old portal UI (internal/, core/mod/, scripts, docs only name /api/hello and /api/repos...); Server.Handler() single-repo kept for tests/embedders, Hub no longer mounts root paths.
+- **2026-12-21 17:24 · Kinan** — DoD 3 open on purpose: epic: works in the TUI filter (internal/tui/model.go matchField, TestFilterNarrowsToAnEpic), cards show a flag and the panel shows the chips, board JSON and detail carry epics[]. The web header filter does nothing yet (shell.filter is YWGZM3's, not wired to the board), so epic: on the web is YWGZM3's to carry when it moves the matcher into core. Kept: Server.Handler() (single-repo API+page, used by core/web and internal/cli tests, not by jaira web), NoteItem and Hub.Start/Hidden (the hidden start repo is still served by key, MF8HD1 uses NoteItem). Merge spots: App.svelte (Epics block), Header.svelte (search prop), entities/ticket/index.ts + api/tickets.ts (fetchTicket gone), live.ts epicsNotice removed, card.ts epic flag, PanelSlot epic chips.

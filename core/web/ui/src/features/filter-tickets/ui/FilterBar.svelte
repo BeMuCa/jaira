@@ -14,7 +14,7 @@
 </script>
 
 <form class="filters" role="search" onsubmit={(e) => e.preventDefault()}>
-  <label class="q">Search <input type="search" bind:value={filter.q} placeholder="title, goal or id" /></label>
+  <label class="q">Search <input class="field" type="search" bind:value={filter.q} placeholder="title, goal or id" /></label>
   <ChipSelect label="Lane" any="any" options={byBoardOrder(lanes)} bind:chips={filter.lane} colour={laneColour} />
   <ChipSelect label="Tag" any="any" options={tags} bind:chips={filter.tag} />
   {#if keys.length || filter.key.length}
@@ -25,26 +25,24 @@
   <div class="range" role="group" aria-label="Date">
     <span>Date</span>
     <div class="row">
-      <select bind:value={filter.date} aria-label="Which date">
+      <select class="field" bind:value={filter.date} aria-label="Which date">
         <option value="created">created</option>
         <option value="updated">last changed</option>
         <option value="filed">filed away</option>
       </select>
-      <input type="date" bind:value={filter.from} aria-label="From" />
+      <input class="field" type="date" bind:value={filter.from} aria-label="From" />
       <span aria-hidden="true">–</span>
-      <input type="date" bind:value={filter.to} aria-label="To" />
+      <input class="field" type="date" bind:value={filter.to} aria-label="To" />
     </div>
   </div>
   {#if narrows(filter)}
-    <button type="button" onclick={() => (filter = emptyFilter())}>Clear</button>
+    <button class="btn" type="button" onclick={() => (filter = emptyFilter())}>Clear</button>
   {/if}
 </form>
 
 <style>
-  .filters { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: end; margin-top: 0.75rem; }
+  .filters { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: end; }
   label, .range { display: grid; gap: 0.15rem; font-size: 0.85rem; color: var(--muted); }
   .row { display: flex; gap: 0.3rem; align-items: center; }
   .q { flex: 1 1 14rem; }
-  input, select, button { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0.25rem 0.4rem; }
-  button { cursor: pointer; }
 </style>

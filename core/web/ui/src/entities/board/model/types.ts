@@ -48,6 +48,8 @@ export interface BoardTicket {
   'on-ref-only'?: boolean;
   'behind-ref'?: boolean;
   card?: CardInfo;
+  // The names of the epics that count the ticket, as 'jaira epic show' counts.
+  epics?: string[];
   // The day a logbook card was filed, 'YYYY-MM-DD'.
   filed?: string;
   [field: string]: unknown;

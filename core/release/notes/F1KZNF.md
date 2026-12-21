@@ -1,0 +1,3 @@
+- ! `jaira web` is now the board for every repository, and its epic pages move into the sidebar's Epics view: it shows the epics of the repository selected in the sidebar, and the root endpoints /api/epics, /api/unassigned, /api/lanes, /api/sync and /api/tickets/{id} are gone - a script that called them must use /api/repos/{repo}/epics (and the same paths under /api/repos/{repo}/), where {repo} is the key from /api/repos.
+- The board filter, in the terminal (`/`), takes `epic:<name>`: it keeps the tickets that epic counts, members and follow-ups alike; a comma lists several epics.
+- `/api/repos/{repo}/board` cards and `/api/repos/{repo}/tickets/{id}` carry `epics`, the names of the epics that count the ticket, and a web board card and the ticket panel show it.

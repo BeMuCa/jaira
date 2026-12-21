@@ -36,7 +36,7 @@ func newWebCmd() *cobra.Command {
 	var noOpen, installSvc, uninstallSvc bool
 	cmd := &cobra.Command{
 		Use:   "web",
-		Short: "Open the review portal in the browser: epics, their progress, and the tickets in none",
+		Short: "Open the board in the browser: every repository, its lanes, and its epics",
 		Long: `Starts one server on 127.0.0.1:4747 for every repository the project list
 knows (the ones the terminal board switches between) and opens it in the
 browser at the repository you are in. --port picks another port; 0 picks a free
@@ -50,11 +50,12 @@ Besides the page the server answers a JSON API: /api/repos lists the
 repositories, /api/repos/{repo}/board the lanes and tickets of one,
 /api/repos/{repo}/tickets/{id} one ticket as 'jaira show --json' prints it, and
 /api/events is a live event stream that fires within a second of a change made
-by the CLI in another terminal. The epic portal's own endpoints answer under
-/api/ for the repository you started it in, and under /api/repos/{repo}/ for
-any.
+by the CLI in another terminal. The epic endpoints (epics, unassigned, lanes,
+sync and the writes that sort tickets) answer under /api/repos/{repo}/ only;
+the root /api/epics and its siblings of earlier versions are gone.
 
-The epic page: on the right are the
+The Epics view shows the epics of the repository selected in the sidebar and
+switches with it. On the right are the
 epics, each with its description and how many of its tickets are done; on the
 left are the open tickets that belong to no epic. Drag a ticket onto an epic to
 put it there, onto another epic to move it, or back to the left to take it out
@@ -65,9 +66,7 @@ rewrites its title, description and text, as 'jaira epic set' does. Its text
 sits folded under the description; click "Text" to read it. A ticket that
 counts only because it follows a member has no line of its own and cannot be
 dragged or removed: its card says which member brings it in, and taking that
-one out takes both. Click a ticket to read it: goal, context, definition of done and
-every note, rendered as markdown, without leaving the page. Nothing is edited
-there.
+one out takes both. Click a ticket to open it in the panel on the right.
 
 The bar above both columns filters them: a search over title, goal and id, a
 lane, a tag, a person (who created it, is assigned it or changed it last), and
@@ -118,8 +117,7 @@ every repository the project list knows. 'jaira self upgrade' restarts it.
 				return uninstallService(cmd)
 			}
 			// Started outside a board the command still serves every repository
-			// the project list knows; only the epic portal's own endpoints, which
-			// answer for the repository it was started in, have nothing to answer.
+			// the project list knows; it just has no start repository to open.
 			var startRoot, stateDir string
 			if s, err := ticket.Discover(g.dir); err == nil {
 				startRoot, stateDir = s.Root, s.StateDir()

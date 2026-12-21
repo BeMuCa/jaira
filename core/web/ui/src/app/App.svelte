@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { ReviewPage } from '@/pages/review';
+  import { EpicsPage } from '@/pages/epics';
   import { BoardPage } from '@/pages/board';
   import { Sidebar } from '@/widgets/sidebar';
   import { Header } from '@/widgets/header';
   import { PanelSlot } from '@/widgets/panel-slot';
   import { SessionsStrip } from '@/widgets/sessions-strip';
-  import { correction, correctionNotice, epicsNotice, repoListState } from '@/shared/lib/live';
+  import { correction, correctionNotice, repoListState } from '@/shared/lib/live';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { install, installApp } from './model/install.svelte';
@@ -89,6 +89,7 @@
       open={repoInfo && !repoInfo.error ? repoInfo.open : null}
       bind:filter={shell.filter}
       bind:needsMe={shell.needsMe}
+      search={route.view !== 'epics'}
       {error}
       warnings={live.data?.warnings ?? []}
       toFile={live.data?.to_file ?? 0}
@@ -97,12 +98,14 @@
     {#if route.view === 'board'}<SessionsStrip sessions={live.data?.sessions ?? []} staleAfterMs={live.data?.stale_after_ms ?? 0} />{/if}
     <main class="view">
       {#if route.view === 'epics'}
-        <div class="portal">
-          {#if epicsNotice(live)}
-            <p class="muted">Epics shows the repository jaira web was started in. Other repositories come later.</p>
-          {/if}
-          <ReviewPage />
-        </div>
+        {#if live.repo && !repoInfo?.error}
+          <!-- Keyed on the repo: switching it in the sidebar mounts a fresh page. -->
+          {#key live.repo}
+            <EpicsPage repo={live.repo} rev={live.data} onopen={(id) => go({ ticket: id })} />
+          {/key}
+        {:else}
+          <div class="state"><p class="muted">{repoInfo?.error ?? 'Select a repository.'}</p></div>
+        {/if}
       {:else if route.view === 'board'}
         <div class="state" class:full={!!live.data && !repoInfo?.error}>
           {#if listState === 'loading'}
@@ -151,13 +154,8 @@
   .shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .view { flex: 1; min-height: 0; overflow: auto; }
-  .portal { padding: 0.25rem 1.25rem 1.25rem; }
   .state { padding: 1.25rem; }
   .state.full { padding: 0; height: 100%; }
   .muted { color: var(--muted); }
   code { font-family: var(--mono); }
-
-  @media (max-width: 699px) {
-    .portal { padding: 0.25rem 0.75rem 1rem; }
-  }
 </style>

@@ -50,6 +50,7 @@ export function cardFlags(t: BoardTicket, lane: BoardLane | undefined, unsent: R
   if (unsent.has(t.id)) add('unsent', '⇅ unsent', 'meta', 'Written here, not yet on the remote.');
   if (c && c.plan_total > 0) add('plan', `Plan ${c.plan_done}/${c.plan_total}`, 'meta', 'Plan steps settled.');
   if (c && c.dod_total > 0) add('dod', `DoD ${c.dod_done}/${c.dod_total}`, 'meta', 'Definition of done items settled.');
+  if (t.epics?.length) add('epic', `◈ ${cut(t.epics[0], 14)}${t.epics.length > 1 ? ` +${t.epics.length - 1}` : ''}`, 'meta', `In epic ${t.epics.join(', ')}. Filter by it with epic:${t.epics[0]}.`);
   const commits = t.commits?.length ?? 0;
   if (commits > 0) add('commits', `✓ ${commits}`, 'ok', 'Commits recorded.');
   if (t.executed_by) add('model', cut(t.executed_by, 8), 'agentic', `Last run by ${t.executed_by}.`);

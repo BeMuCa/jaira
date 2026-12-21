@@ -2,7 +2,7 @@
   import Icon from '@/shared/ui/Icon.svelte';
 
   let {
-    title, open, filter = $bindable(''), needsMe = $bindable(false), error, onmenu, warnings = [], toFile = 0,
+    title, open, filter = $bindable(''), needsMe = $bindable(false), error, onmenu, warnings = [], toFile = 0, search = true,
   }: {
     title: string;
     open: number | null;
@@ -14,6 +14,8 @@
     // wait to be filed; each chip is left out at nothing.
     warnings?: string[];
     toFile?: number;
+    // false on a view with a filter of its own (Epics): the box would do nothing there.
+    search?: boolean;
   } = $props();
 </script>
 
@@ -35,13 +37,15 @@
   {/if}
   {#if error}<span class="error" title={error}>{error}</span>{/if}
   <span class="grow"></span>
-  <label class="search">
-    <Icon name="search" size={16} />
-    <input type="search" placeholder="Filter" aria-label="Filter tickets" bind:value={filter} />
-  </label>
-  <button class="toggle" class:on={needsMe} aria-pressed={needsMe} onclick={() => (needsMe = !needsMe)}>
-    <Icon name="user" size={16} /><span>Needs me</span>
-  </button>
+  {#if search}
+    <label class="search">
+      <Icon name="search" size={16} />
+      <input type="search" placeholder="Filter" aria-label="Filter tickets" bind:value={filter} />
+    </label>
+    <button class="toggle" class:on={needsMe} aria-pressed={needsMe} onclick={() => (needsMe = !needsMe)}>
+      <Icon name="user" size={16} /><span>Needs me</span>
+    </button>
+  {/if}
   <button class="new" disabled title="Coming with the create-ticket form" aria-label="New ticket">
     <Icon name="plus" size={16} /><span>New ticket</span>
   </button>

@@ -40,3 +40,20 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h2 { font-size: 1rem; margin: 0 0 0.6rem; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Shared by the Epics view's forms and buttons: soft rounded controls, the way
+   the board's own header draws them. */
+.btn {
+  font: inherit; font-size: 0.85rem; color: var(--text); background: var(--well);
+  border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.9rem; cursor: pointer;
+  transition: background var(--ease), border-color var(--ease);
+}
+.btn:hover { background: var(--hover); border-color: var(--muted); }
+.btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.btn.primary:hover { opacity: 0.9; background: var(--text); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.field {
+  font: inherit; color: var(--text); background: var(--well); border: 1px solid var(--line);
+  border-radius: 8px; padding: 0.35rem 0.55rem;
+}
+.field:focus { border-color: var(--accent); outline: none; }
