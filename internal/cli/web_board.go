@@ -268,15 +268,26 @@ func (w *webSource) Scan() (web.Scanned, error) {
 			}
 			sort.Strings(ids)
 			fmt.Fprintf(h, "outbox|%s\n", strings.Join(ids, ","))
+			// An unsent epic edit moves no ref tip, and with no file on disk the
+			// queue holds its only copy: hash the content, not just the id.
+			for _, e := range queued {
+				if e.Kind == outbox.KindEpic {
+					fmt.Fprintf(h, "epic-unsent|%s|%x\n", e.ID, sha256.Sum256([]byte(e.Content)))
+				}
+			}
 		}
-	}
-	// The epics live on refs and in the outbox, never in a file: a ticket sorted
-	// in or out moves no ticket and no watched file, yet it changes the epic
-	// flags on the cards and the panel.
-	if names, err := w.y.EpicNames(); err == nil {
-		for _, n := range names {
-			if c, err := w.y.EpicContent(n); err == nil {
-				fmt.Fprintf(h, "epic|%s|%x\n", n, sha256.Sum256(c))
+		// The epics live on refs, never in a file: a ticket sorted in or out moves
+		// no ticket and no watched file, yet it changes the epic flags on the
+		// cards and the panel. One for-each-ref over the tips, as Ahead does,
+		// since this runs every two seconds.
+		if tips, err := w.y.Repo.EpicHashes(); err == nil {
+			names := make([]string, 0, len(tips))
+			for n := range tips {
+				names = append(names, n)
+			}
+			sort.Strings(names)
+			for _, n := range names {
+				fmt.Fprintf(h, "epic|%s|%s\n", n, tips[n])
 			}
 		}
 	}

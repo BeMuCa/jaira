@@ -311,4 +311,23 @@ func TestWebScanSeesAnEpicChange(t *testing.T) {
 	if fp() == before {
 		t.Error("a ticket added to an epic did not move the fingerprint")
 	}
+	// An unsent edit moves no ref tip, and a second one to the same queued epic
+	// keeps the outbox's id list as it was: only the content tells them apart.
+	if src.y.Usable() != nil {
+		return
+	}
+	settled := fp()
+	if err := src.y.Box.QueueEpic("magic-login", []byte("first"), "", "t"); err != nil {
+		t.Fatal(err)
+	}
+	first := fp()
+	if first == settled {
+		t.Error("an unsent epic edit did not move the fingerprint")
+	}
+	if err := src.y.Box.QueueEpic("magic-login", []byte("second"), "", "t"); err != nil {
+		t.Fatal(err)
+	}
+	if fp() == first {
+		t.Error("a second unsent edit to a queued epic did not move the fingerprint")
+	}
 }

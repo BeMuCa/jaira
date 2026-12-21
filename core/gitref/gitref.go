@@ -624,8 +624,13 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 // ListHashes is List with the commit each ref points at, in one git invocation.
 // A ref's commit hash is its content's address, so a caller that remembers the
 // hash it last decoded knows without reading anything whether the ticket changed.
-func (r *Repo) ListHashes() (map[string]string, error) {
-	out, err := r.value("for-each-ref", "--format=%(objectname) %(refname)", Prefix)
+func (r *Repo) ListHashes() (map[string]string, error) { return r.hashesUnder(Prefix) }
+
+// EpicHashes is ListHashes for the epics: epic name to the commit its ref points at.
+func (r *Repo) EpicHashes() (map[string]string, error) { return r.hashesUnder(EpicPrefix) }
+
+func (r *Repo) hashesUnder(prefix string) (map[string]string, error) {
+	out, err := r.value("for-each-ref", "--format=%(objectname) %(refname)", prefix)
 	if err != nil {
 		return nil, err
 	}
@@ -635,7 +640,7 @@ func (r *Repo) ListHashes() (map[string]string, error) {
 		if !ok {
 			continue
 		}
-		if name := strings.TrimPrefix(ref, Prefix); name != ref && name != "" {
+		if name := strings.TrimPrefix(ref, prefix); name != ref && name != "" {
 			hashes[name] = hash
 		}
 	}
