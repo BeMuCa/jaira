@@ -20,14 +20,14 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:03Z
-updated-at: 2026-12-21T23:44:09Z
+updated-at: 2026-12-21T23:51:14Z
 updated-by: Kinan
 question: ""
 claimed-by: DZQ75T-122724
 claimed-at: 2026-12-21T23:11:12Z
-outcome-what: "core/filter now holds the TUI filter; the web board gained filter box with highlights, u/M/t pickers, needs-me, state in the URL, title-first create with draft form and Undo (one notice per removed ticket), Ctrl/Cmd-K search over all repos that stops when abandoned, the keys.ts key table and ? overlay. The epic: filter key is not in it: it waits for F1KZNF."
+outcome-what: "core/filter now holds the TUI filter; the web board gained filter box with highlights, u/M/t pickers, needs-me, state in the URL, title-first create with draft form and Undo, Ctrl/Cmd-K search over all repos, the keys.ts key table and ? overlay. The create form reads the ticket once, then writes only what the person changed: fields, DoD lines and tags through one rule, DoD rewrites with the item version. origin/feat/web-board (with 7VBM68) is merged in; the draft's panel is the form. The epic: filter key waits for F1KZNF."
 outcome-why: "The web board could not create, filter, search or be driven from the keyboard like the TUI."
-outcome-resolves: "DoD 1-5 and 7-14 ticked with proofs. DoD 6 open: F1KZNF is not in origin/feat/web-board. DoD 15 and 16 are seen-by-a-person. Checked: concurrency (versioned delete under the ticket lock, queued saves, stale answers dropped; one delete race with milestone/epic/link writers is left, see the note), error paths (partial save, removals and lost answers included, broken or slow repo), unusual input (empty, emoji, markup, regex, Turkish I, 450 cards, very long queries), permissions (writes stay behind the existing guard; search is a read)."
+outcome-resolves: "DoD 1-5, 7-14, 17, 18 ticked with proofs. DoD 6 open: F1KZNF is not in origin/feat/web-board (a09dd15c). DoD 15 and 16 are seen-by-a-person."
 review-summary: |-
   none
   Round 9: pass. Commit 804f15ac has nothing that must be fixed.
@@ -91,7 +91,8 @@ hunt-verdict: "fail: bughunt done at 804f15ac, 3 change (2 blockers, both reprod
 - [ ] seen by a person: press n, type a title, Enter, then Esc: the notice appears and Undo brings the ticket back; Ctrl-K (Cmd-K on a Mac) opens the search and not the browser's own
 - [x] the new-ticket form never overwrites a field changed elsewhere since its last read without showing it first: it saves with the ticket version and on 409 keeps the typed text beside the other text (decision teamlead 2026-12-21)
   proof: draft.random.test.ts (10000 runs, seed 1; 400000 outside the suite clean); draft.test.ts '<field> <history>, then <what>: a CLI write is never replaced unseen', '<field>: a double click is not the second press'; browser at 99193625: a real double click kept a CLI goal
-- [ ] a DoD line or tag removed elsewhere after the form saved it does not come back on the next Save, and a line ticked elsewhere is never reworded by the form while ticked (decision Kinan 2026-12-22)
+- [x] a DoD line or tag removed elsewhere after the form saved it does not come back on the next Save, and a line ticked elsewhere is never reworded by the form while ticked (decision Kinan 2026-12-22)
+  proof: draft.random.test.ts (400,000 runs, seeds 1-4; fails on 804f15ac); draft.test.ts 'a line retired|deleted by hand by the CLI and a tag removed there do not come back', 'a line ticked between the read and the reword is not reworded'; browser with real CLI writes at c42fd44d: removed line and tag stayed off until a second Save, tick between read and write gave 409 and the line stayed done
 
 ## Options
 
@@ -275,3 +276,5 @@ Cause, as I see it: the form is a second copy of what 7VBM68 builds. It saves al
 - **2026-12-21 23:21 · Kinan** — Teamlead, 2026-12-22: create every follow-up ticket with --assignee Kinan.
 - **2026-12-21 23:33 · Kinan** — PAUSE (Kinan via teamlead, 2026-12-22): the in-progress worker running now finishes its lane, its code is committed and pushed, then everything stops. No further lane, worker, merge or ticket until the teamlead says resume. After resuming, the next lane is critique, reading only the commits of this round.
 - **2026-12-21 23:44 · Kinan** — RESUME (teamlead, 2026-12-22): the pause is over. Work autonomously to signoff; the lane's tier decides the model (strong = opus, cheap = sonnet). Decide what follows from the ticket, the code or a rule and note it here; only a real product decision goes to the teamlead, so a critique or testing send-back no longer does by itself. Before signoff: merge origin/feat/web-board, rebuild dist, go test -race ./... and npm test, push, send the sha.
+- **2026-12-21 23:49 · Kinan** — Teamlead, 2026-12-22: 7VBM68 is in origin/feat/web-board (a09dd15c). Merge that head or a newer one before signoff. No acceptance page: Kinan tests the whole umbrella branch at the end. Stop at signoff and send the sha; the teamlead merges into feat/web-board and deletes the branch.
+- **2026-12-21 23:51 · Kinan** — in-progress, testing round 2 fix: draft.ts compare() is the one step for DoD lines and tags (Own: has/sent/dropped/asked/told). A write refused with 4xx did not happen; an unanswered one is judged by whether the version moved, so a lost or failed write plus an unrelated write can ask 'removed elsewhere' once, never re-add unseen. One text typed twice has no answer to 'which copy was removed'; the random test skips the put-back check in those runs. No untag command: 'jaira set <id> tags=' removes tags.
