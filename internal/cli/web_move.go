@@ -88,8 +88,8 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 	res.ID = t.ID
 	// Before anything is judged by the lane the ticket is in now; move.Move
 	// asks again inside the write.
-	if in.From != "" && t.Status != in.From {
-		return res, webErr(fmt.Errorf("%w: it is in %s now, not %s; nothing was written", move.ErrElsewhere, t.Status, in.From))
+	if err := move.CheckFrom(t, in.From); err != nil {
+		return res, webErr(err)
 	}
 	env, err := w.moveGateEnv(t)
 	if err != nil {

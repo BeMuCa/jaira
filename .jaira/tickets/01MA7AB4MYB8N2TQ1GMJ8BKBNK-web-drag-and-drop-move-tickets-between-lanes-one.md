@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,10 +21,10 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-21T22:51:37Z
+updated-at: 2026-12-21T22:59:17Z
 updated-by: Kinan
-claimed-by: DZQ75T-1703502
-claimed-at: 2026-12-21T22:11:08Z
+claimed-by: DZQ75T-3848290
+claimed-at: 2026-12-21T22:59:09Z
 outcome-what: "Web board: drag and drop, multi-select, m lane picker and force; every move now names the lane the page showed (from) and is refused when the ticket has left it; a late refusal is still shown after a board switch; the Shift anchor follows the picks"
 outcome-why: "Moving tickets in the browser needs the same gates as jaira move, and must not undo another session's move"
 outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts (37 cases) and the Go tests; DoD 10 is a person's check and is open"
@@ -33,7 +33,7 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "Removed: request-group type written three times, the 'first' flag of send(), dialog checks and CSS without effect, two unused exports, repeated blocks in the e2e test. Left: two drag types, MoveDialog's own key check, overlapping drag-end listeners, doubled drop handlers in Board.svelte (YWGZM3 edits it). Older fault filed as 78F7CD."
+review-gaps: "Round 4 (d3cd8f60) removed: the lane check and its refusal text written twice, now move.CheckFrom, called by core/move and web_move.go; the second-board fixture written three times in the e2e test. Left: two ways to stage in core/move (the CLI needs the one before the gate), the early check in web_move.go (it answers before the note and outcome guards), two drag types, MoveDialog's own key check, overlapping drag-end listeners, doubled drop handlers in Board.svelte (YWGZM3 edits it). Earlier rounds removed: request-group type written three times, the 'first' flag of send(), dialog checks and CSS without effect, two unused exports, repeated e2e blocks. Older fault filed as 78F7CD."
 test-verdict: "fail: a drop on a card another writer moved meanwhile silently undoes that move (todo->in-progress by CLI, drop on backlog -> backlog, no dialog); otherwise vet and go test -race green, npm test 165/165, dist rebuild identical, e2e Chromium 10/11 full runs 29/29 (1 unexplained flake) and Firefox 3/3; DoD 1-9 hold in tree, DoD 10 left for the person"
 hunt-verdict: "fail: bughunt done at d7bebbf7, 4 change (1 blocker: stale-card move undoes another session's move), 1 pre-existing filed as 7JB5TH"
 ---
@@ -208,3 +208,20 @@ Found outside this ticket, filed as 78F7CD: shared/api/http.ts:18 returns {} for
 - **2026-12-21 22:38 · Kinan** — testing: note: edge: e2e 'a card in flight stays put' failed once in Chromium (move.e2e.ts:516: a CLI move made while the page's move was stalled did not show within 8 s). 1 failure in 11 full Chromium runs, 0 in 25 runs of that test alone, 0 in 3 full Firefox runs; 8 of the 11 had diagnostics and all passed. Cause unknown: missed live refresh or slow test. Not the 78F7CD signature (that is a page error). If it recurs, log /api responses at that line.
 - **2026-12-21 22:38 · Kinan** — testing: bughunt pre-existing finding (RoadmapPage late write answer) is another subject, filed as 7JB5TH.
 - **2026-12-21 22:51 · Kinan** — in-progress, testing send-back: all four fixed, each test seen failing first (e2e 6 of 7 new cases red on d7bebbf7's page + the new server field ignored by it; Shift case rerun red after its fixture was repaired; Go red with the field plumbed and no check). Stale lane: POST tickets/move takes from {id: lane}, tickets/{id}/move takes from; checked in core/move inside Store.Mutate (the ticket's lock file, so CLI sessions count). Force does not override it: force overrides gates, not another session's move. With from set, staged question/reason/outcome are written in that locked write, not before it. Seen, not changed: move.Move's claim-on-pull can still overwrite a claim taken between its read and its write (a claim changes no lane). The 'card in flight stays put' flake did not recur (1 Chromium + 1 Firefox full run). Gates: go vet, go test -race ./..., npm test 166/166, dist rebuilt identical, e2e 37/37 Chromium and Firefox. origin/feat/web-board still at 4dcf961d, no merge.
+- **2026-12-21 22:53 · Kinan** — critique round 4, only dec50d08..d3cd8f60 (without dist) against the testing note of 22:38 and the four bughunt change notes of 22:28. All four are answered; no finding. Read, not run.
+
+The lane check (from):
+- Right place: core/move/move.go asks inside Store.Mutate, on the file re-read under the ticket's lock file. The CLI, the terminal board and a second server take the same lock.
+- A refused ticket has nothing staged: with from set, question, reason and outcome are written only by a Mutate that has checked the lane first, on the landing and on the gate-refused path.
+- Staging in memory before CheckFresh is safe: Mutate asks CheckFresh again on the bytes from disk before it writes.
+- The check in internal/cli/web_move.go moveOne is needed too: 'already there', the send-back note and the outcome guard answer before move.Move is reached.
+- The version token of edit.Patch was the existing alternative. It would refuse a move after any note or tick by another session, so the lane is the better thing to compare.
+- The page: drag start and m read the lane from the board with the overlay on it, so right after an own move they name the new lane, which is where the server has it. Retry and Force repeat the first one, which a refusal leaves true.
+
+Let stand, no defect against the definition of done:
+- The refusal text of the lane check is written out twice (move.go here(), web_move.go moveOne). One exported helper in core/move would do; optimize may take it.
+- core/move has two ways to stage, before the gate without from and inside the write with it. The CLI relies on the first.
+- m pressed on a todo card, another session moves it, todo chosen in the picker: nothing is sent and nothing is said. The board shows the new lane and no move is undone.
+- POST tickets/move with the same ticket under two spellings in ids and from keyed by the second only: the first is moved unchecked. The page always sends full ids once.
+- After switching to another board and back before the answer, the dialog still says to go back there and offers no retry.
+- **2026-12-21 22:59 · Kinan** — optimize, only d7bebbf7..d3cd8f60: two folds, no behaviour change. move.CheckFrom replaces the lane check written in core/move/move.go and internal/cli/web_move.go; boardTwo() replaces three copies of the second-board fixture in e2e/move.e2e.ts. Nothing dead found. Gates: go vet, go test -race ./..., npm test 166/166, dist rebuilt identical, e2e 37/37 in Chromium and Firefox.

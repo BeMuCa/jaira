@@ -2,7 +2,7 @@
 // a board of its own in a temporary HOME. Lanes are asserted with 'jaira show'.
 //
 //   JAIRA_BIN=/path/to/jaira npm run e2e     (JAIRA_E2E_BROWSER=firefox)
-import { after, before, beforeEach, test } from 'node:test';
+import { after, before, beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,6 +36,12 @@ function ticket(title: string, lane = 'todo'): string {
     jaira('move', id, '--to', 'signoff', '--what', 'w', '--why', 'y', '--resolves', 'r');
   } else if (lane !== 'backlog') jaira('move', id, '--to', lane);
   return id;
+}
+
+// A second board, 'two', for one test.
+function boardTwo(t: TestContext) {
+  cpSync(join(repo, '.jaira', 'lanes'), join(repo, '.jaira', 'boards', 'two', 'lanes'), { recursive: true });
+  t.after(() => rmSync(join(repo, '.jaira', 'boards'), { recursive: true, force: true }));
 }
 
 let server: ChildProcess;
@@ -240,9 +246,7 @@ test('a note asked first survives a later gate refusal and the force', async () 
 });
 
 test('a board switched during a retry of two groups still sends the second', async (t) => {
-  const other = join(repo, '.jaira', 'boards', 'two');
-  cpSync(join(repo, '.jaira', 'lanes'), join(other, 'lanes'), { recursive: true });
-  t.after(() => rmSync(join(repo, '.jaira', 'boards'), { recursive: true, force: true }));
+  boardTwo(t);
   // Out of signoff is asked for a note and a question, out of todo for the question only.
   const ids = [ticket('group note', 'signoff'), ticket('group plain')];
   await page.reload();
@@ -617,8 +621,7 @@ test('a second drag before the board has caught up is not refused by the first',
 });
 
 test('a refusal that arrives after a board switch is still shown, with nothing to act on', async (t) => {
-  cpSync(join(repo, '.jaira', 'lanes'), join(repo, '.jaira', 'boards', 'two', 'lanes'), { recursive: true });
-  t.after(() => rmSync(join(repo, '.jaira', 'boards'), { recursive: true, force: true }));
+  boardTwo(t);
   const id = ticket('answered elsewhere');
   await page.reload();
   const release = await stall();
@@ -639,8 +642,7 @@ test('a refusal that arrives after a board switch is still shown, with nothing t
 });
 
 test('a refusal left open across a board switch is not shown twice', async (t) => {
-  cpSync(join(repo, '.jaira', 'lanes'), join(repo, '.jaira', 'boards', 'two', 'lanes'), { recursive: true });
-  t.after(() => rmSync(join(repo, '.jaira', 'boards'), { recursive: true, force: true }));
+  boardTwo(t);
   const id = ticket('seen already');
   await page.reload();
   await drag(id, 'human');

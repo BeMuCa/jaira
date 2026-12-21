@@ -75,6 +75,15 @@ type Request struct {
 // ErrElsewhere refuses a move made From a lane the ticket has left.
 var ErrElsewhere = errors.New("the ticket was moved meanwhile")
 
+// CheckFrom refuses with ErrElsewhere when t is not in the lane from; an empty
+// from is not checked.
+func CheckFrom(t *ticket.Ticket, from string) error {
+	if from != "" && t.Status != from {
+		return fmt.Errorf("%w: it is in %s now, not %s; nothing was written", ErrElsewhere, t.Status, from)
+	}
+	return nil
+}
+
 // Result reports what happened. Refused non-empty means nothing was written
 // (and Force was off); everything else describes the write that landed.
 type Result struct {
@@ -114,13 +123,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 	}
 	// Asked here so nothing is judged from the wrong lane, and again inside
 	// each write below, which is the answer that counts.
-	here := func(t *ticket.Ticket) error {
-		if req.From != "" && t.Status != req.From {
-			return fmt.Errorf("%w: it is in %s now, not %s; nothing was written", ErrElsewhere, t.Status, req.From)
-		}
-		return nil
-	}
-	if err := here(t); err != nil {
+	if err := CheckFrom(t, req.From); err != nil {
 		return nil, err
 	}
 	// The staged fields of a From move: applied to what was read, for the gate
@@ -180,7 +183,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		if later {
 			// A refused move keeps what was typed, unless the ticket left.
 			if t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-				if err := here(t); err != nil {
+				if err := CheckFrom(t, req.From); err != nil {
 					return err
 				}
 				return staged(t)
@@ -204,7 +207,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 
 	from := t.Status
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-		if err := here(t); err != nil {
+		if err := CheckFrom(t, req.From); err != nil {
 			return err
 		}
 		if later {
