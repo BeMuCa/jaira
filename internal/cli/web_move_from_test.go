@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -48,6 +49,86 @@ func TestWebMoveRefusesATicketThatLeftTheLaneShown(t *testing.T) {
 	b.want(400, "POST", "/move", `{"ids":["`+stays+`"],"to":"todo","from":{"nobody":"todo"}}`)
 	// Without the field the request is what it always was.
 	b.want(200, "POST", "/"+gone+"/move", `{"to":"todo"}`)
+}
+
+// The from lane belongs to the ticket, not to the spelling of its id: no entry
+// of from is dropped, however ids and from spell the ticket.
+func TestWebBulkMoveFromIsKeyedByTicket(t *testing.T) {
+	b := newWriteBoard(t)
+	// h is the handle, f the full id, p a prefix, l the handle in lower case;
+	// g is in in-progress, so "todo" is the stale claim.
+	const stale, right = "todo", "in-progress"
+	type from = [][2]string
+	for _, c := range []struct {
+		name string
+		ids  []string
+		from from
+		code int // of the ticket's result; 0 moves
+	}{
+		{"handle first, full id keyed", []string{"h", "f"}, from{{"f", stale}}, 409},
+		{"full id first, handle keyed", []string{"f", "h"}, from{{"h", stale}}, 409},
+		{"first spelling keyed", []string{"h", "f"}, from{{"h", stale}}, 409},
+		{"keyed by a spelling ids lacks", []string{"h"}, from{{"f", stale}}, 409},
+		{"prefix keyed", []string{"f"}, from{{"p", stale}}, 409},
+		{"lower case keyed", []string{"f"}, from{{"l", stale}}, 409},
+		{"lower case sent", []string{"l"}, from{{"h", stale}}, 409},
+		{"both keyed, equal and stale", []string{"h", "f"}, from{{"h", stale}, {"f", stale}}, 409},
+		{"both keyed, equal and right", []string{"h", "f"}, from{{"h", right}, {"f", right}}, 0},
+		{"both keyed, different", []string{"h", "f"}, from{{"h", right}, {"f", stale}}, 400},
+		{"both keyed, different, other order", []string{"f", "h"}, from{{"h", right}, {"f", stale}}, 400},
+		{"both keyed, one empty", []string{"h", "f"}, from{{"h", ""}, {"f", right}}, 400},
+		{"one key twice, stale first", []string{"h"}, from{{"h", stale}, {"h", right}}, -1},
+		{"one key twice, right first", []string{"h"}, from{{"h", right}, {"h", stale}}, -1},
+		{"one key twice, equal", []string{"h"}, from{{"h", right}, {"h", right}}, 0},
+	} {
+		g, stays := b.create("Gone "+c.name), b.create("Stays "+c.name)
+		b.setLane(g, right)
+		b.setLane(stays, stale)
+		spell := map[string]string{"h": ticket.Handle(g), "f": g, "p": g[:len(g)-2], "l": strings.ToLower(ticket.Handle(g))}
+		ids := []string{}
+		for _, k := range c.ids {
+			ids = append(ids, spell[k])
+		}
+		entries := []string{quote(stays) + ":" + quote(stale)}
+		for _, e := range c.from {
+			entries = append(entries, quote(spell[e[0]])+":"+quote(e[1]))
+		}
+		body := `{"ids":` + quote2(append(ids, stays)) + `,"to":"backlog","force":true,"from":{` + strings.Join(entries, ",") + `}}`
+		before, _ := os.ReadFile(b.load(g).Path)
+		if c.code < 0 { // the request itself contradicts itself
+			b.want(400, "POST", "/move", body)
+		} else {
+			res := b.want(200, "POST", "/move", body)["results"].([]any)
+			if len(res) != 2 || res[1].(map[string]any)["moved"] != true {
+				t.Fatalf("%s: results = %v", c.name, res)
+			}
+			first := res[0].(map[string]any)
+			status, _ := first["status"].(float64)
+			if int(status) != c.code || (first["moved"] == true) != (c.code == 0) {
+				t.Errorf("%s: result = %v; want status %d", c.name, first, c.code)
+			}
+		}
+		if after, _ := os.ReadFile(b.load(g).Path); c.code != 0 && string(after) != string(before) {
+			t.Errorf("%s: a refused ticket was written", c.name)
+		}
+	}
+
+	// A key that resolves to no ticket: named by ids it is that ticket's own
+	// result, not named by ids the request is refused and nothing moves.
+	stays := b.create("Beside a stranger")
+	b.setLane(stays, stale)
+	res := b.want(200, "POST", "/move", `{"ids":["nobody",`+quote(stays)+
+		`],"to":"backlog","from":{"nobody":"todo",`+quote(stays)+`:"todo"}}`)["results"].([]any)
+	if res[0].(map[string]any)["status"] != 404.0 || res[1].(map[string]any)["moved"] != true {
+		t.Errorf("unresolvable: %v", res)
+	}
+	b.setLane(stays, stale)
+	for _, key := range []string{"nobody", "", b.create("Not named")} {
+		b.want(400, "POST", "/move", `{"ids":[`+quote(stays)+`],"to":"backlog","from":{`+quote(key)+`:"todo"}}`)
+	}
+	if got := b.load(stays).Status; got != stale {
+		t.Errorf("a refused request moved a ticket to %s", got)
+	}
 }
 
 // Two servers on one board share no mutex, only the ticket's lock file: of two

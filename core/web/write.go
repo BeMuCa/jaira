@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -173,8 +172,9 @@ type Writer interface {
 	Move(id string, in MoveInput) (MoveNotes, error)
 	// MoveMany moves each ticket on its own gates, one result per distinct id
 	// in the order given; one refusal never stops the others. from is
-	// MoveInput.From per id as sent; in.From is not read.
-	MoveMany(ids []string, in MoveInput, from map[string]string) []MoveResult
+	// MoveInput.From per ticket, keyed by any spelling of its id; in.From is not
+	// read. A key that names none of ids is ErrInvalid and nothing moves.
+	MoveMany(ids []string, in MoveInput, from map[string]string) ([]MoveResult, error)
 	// Delete removes the file for good; confirm must be the ticket's handle.
 	Delete(id, confirm string) error
 }
@@ -404,23 +404,21 @@ func (h *Hub) moveMany(w http.ResponseWriter, r *http.Request) {
 		IDs []string `json:"ids"`
 		MoveInput
 		// Shadows MoveInput's: one lane per ticket.
-		From map[string]string `json:"from"`
+		From laneByID `json:"from"`
 	}
 	err := need(w, r, &in, `{"ids": ["<ticket>"], "to": "<lane>", "from": {"<ticket>": "<lane>"}, "force": false, ...}`)
 	if err == nil && len(in.IDs) == 0 {
 		err = fmt.Errorf("ids names no ticket: %w", ErrInvalid)
 	}
-	for id := range in.From {
-		// A misspelt key would switch the check off without a word.
-		if err == nil && !slices.Contains(in.IDs, id) {
-			err = fmt.Errorf("from names %q, which ids does not: %w", id, ErrInvalid)
-		}
-	}
 	if err != nil {
 		writeError(w, statusOf(err), err)
 		return
 	}
-	results := hd.Writer.MoveMany(in.IDs, in.MoveInput, in.From)
+	results, err := hd.Writer.MoveMany(in.IDs, in.MoveInput, in.From)
+	if err != nil {
+		writeError(w, statusOf(err), err)
+		return
+	}
 	var pushErr error
 	if hd.Server != nil {
 		pushErr = hd.Server.pushNow()
