@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/hook"
@@ -275,8 +277,13 @@ func flushRefs() {
 // whenSent is the promise every line about an unsent write ends in.
 const whenSent = "it goes out with the next jaira command, from any worktree of this repository"
 
-// printReports says what a send did not deliver, on stderr.
-func printReports(reports []refsync.Report) {
+// printReports says what a send did not deliver, on stderr. The error is that of
+// the writing, for a caller that has to know the lines arrived.
+func printReports(reports []refsync.Report) error {
+	var errs []error
+	warn := func(payload map[string]any, format string, args ...any) {
+		errs = append(errs, warnRef(payload, format, args...))
+	}
 	var unsent []string
 	why := ""
 	for _, r := range reports {
@@ -287,7 +294,7 @@ func printReports(reports []refsync.Report) {
 			// noise on the one path every command takes.
 		case outbox.Rejected:
 			if r.Merged {
-				warnRef(map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
+				warn(map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
 					"jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
 					name, mergedClashes(r.Conflicts))
 				continue
@@ -305,7 +312,7 @@ func printReports(reports []refsync.Report) {
 			if r.Kept != "" {
 				payload["kept"] = r.Kept
 			}
-			warnRef(payload, "jaira: %s was not sent: %s\n  %s", name, line, rejectedAdvice(r))
+			warn(payload, "jaira: %s was not sent: %s\n  %s", name, line, rejectedAdvice(r))
 		case outbox.Unsent:
 			// One line for all of them, after the loop: the network is a
 			// property of the machine, not of the ticket.
@@ -314,17 +321,18 @@ func printReports(reports []refsync.Report) {
 				why = "the remote was not reached; "
 			}
 			if g.jsonOut {
-				warnRef(map[string]any{key: r.ID, "outcome": "unsent"}, "")
+				warn(map[string]any{key: r.ID, "outcome": "unsent"}, "")
 			}
 		case outbox.Failed:
-			warnRef(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
+			warn(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
 				"jaira: %s could not be sent: %v\n  it stays queued; %s", name, r.Err, whenSent)
 		}
 	}
 	if len(unsent) > 0 && !g.jsonOut {
-		warnRef(nil, "jaira: %swritten here and not sent yet: %s\n  %s",
+		warn(nil, "jaira: %swritten here and not sent yet: %s\n  %s",
 			why, strings.Join(unsent, ", "), whenSent)
 	}
+	return errors.Join(errs...)
 }
 
 // lostRacesFile is where a background send leaves the conflicts it met. It has
@@ -369,21 +377,23 @@ func keepLostRaces(s *ticket.Store, reports []refsync.Report) error {
 	return ticket.WriteAtomic(path, b)
 }
 
-// takeLostRaces removes the filed refusals that match from the file and
-// returns them.
-func takeLostRaces(match func(refsync.Report) bool) []refsync.Report {
+// takeLostRaces hands the filed refusals that match to tell and then removes
+// them from the file. In that order, and only when tell succeeded: a command can
+// die on its output ('2>&1 | head -n 1'), and a line told twice is better than
+// one nobody has seen.
+func takeLostRaces(match func(refsync.Report) bool, tell func([]refsync.Report) error) {
 	path := lostRacesFile()
 	if _, err := os.Stat(path); err != nil {
-		return nil
+		return
 	}
 	unlock, err := ticket.LockFile(path + ".lock")
 	if err != nil {
-		return nil // still on file for the next command
+		return // still on file for the next command
 	}
 	defer unlock()
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil // another command has just told it
+		return // another command has just told it
 	}
 	var all, taken, left []refsync.Report
 	_ = json.Unmarshal(b, &all) // an unreadable file goes: it can tell nobody
@@ -394,22 +404,24 @@ func takeLostRaces(match func(refsync.Report) bool) []refsync.Report {
 			left = append(left, r)
 		}
 	}
+	if tell(taken) != nil {
+		return
+	}
 	if len(left) == 0 {
 		_ = os.Remove(path)
 	} else if b, err = json.Marshal(left); err == nil && len(taken) > 0 {
 		_ = ticket.WriteAtomic(path, b)
 	}
-	return taken
 }
 
 // forgetLostRace drops the filed refusals of a ticket's writes in this tree: a
-// fetch or a pull has just told how they ended, and the filed advice would have
-// the write made twice. Nothing else removes a line untold; a refused delete
+// fetch or a pull has told how they ended, and the filed advice would have the
+// write made twice. So it is called after that was printed. Nothing else removes a line untold; a refused delete
 // stays too, for neither command says anything about it.
 func forgetLostRace(root, id string) {
 	takeLostRaces(func(r refsync.Report) bool {
 		return r.Kind == outbox.KindTicket && r.Op == outbox.OpWrite && r.Root == root && r.ID == id
-	})
+	}, func([]refsync.Report) error { return nil })
 }
 
 // refGoneLine is what a fetch and a pull say when they lift the refusal of a
@@ -426,7 +438,11 @@ func tellLostRaces() {
 	if openedStore == nil || refs.Usable() != nil || background || g.jsonOut {
 		return
 	}
-	printReports(takeLostRaces(func(refsync.Report) bool { return true }))
+	// A reader that has gone away is then an error of the write rather than the
+	// end of the process, which would leave the file's lock behind.
+	signal.Ignore(syscall.SIGPIPE)
+	defer signal.Reset(syscall.SIGPIPE)
+	takeLostRaces(func(refsync.Report) bool { return true }, printReports)
 }
 
 // refSubject names what an outbox report is about: the key an agent reading
@@ -505,14 +521,15 @@ func rejectedAdvice(r refsync.Report) string {
 // warnRef writes to stderr in whichever shape the caller asked for. Never
 // stdout: a command's stdout is its result, and an agent parsing --json output
 // must not find a status line in the middle of it.
-func warnRef(payload map[string]any, format string, args ...any) {
+func warnRef(payload map[string]any, format string, args ...any) error {
 	if g.jsonOut {
 		if b, err := json.Marshal(payload); err == nil {
-			fmt.Fprintf(os.Stderr, "%s\n", b)
-			return
+			_, err = fmt.Fprintf(os.Stderr, "%s\n", b)
+			return err
 		}
 	}
-	fmt.Fprintf(os.Stderr, format+"\n", args...)
+	_, err := fmt.Fprintf(os.Stderr, format+"\n", args...)
+	return err
 }
 
 func errText(err error) string {

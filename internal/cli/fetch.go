@@ -104,15 +104,18 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 				return err
 			}
 			for _, p := range taken {
-				forgetLostRace(s.Root, p.ID)
+				var told error
 				if p.RefGone {
-					warnRef(map[string]any{"ticket": p.ID, "outcome": "ref-gone"},
+					told = warnRef(map[string]any{"ticket": p.ID, "outcome": "ref-gone"},
 						"jaira: %s", refGoneLine(p.ID))
-					continue
+				} else {
+					told = warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now, "kept": p.Kept},
+						"jaira: %s holds the version on its ref now (was: %s; now: %s)\n  repeat every command since your last write that was sent; your version is kept in %s",
+						ticket.Handle(p.ID), p.Was, p.Now, p.Kept)
 				}
-				warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now, "kept": p.Kept},
-					"jaira: %s holds the version on its ref now (was: %s; now: %s)\n  repeat every command since your last write that was sent; your version is kept in %s",
-					ticket.Handle(p.ID), p.Was, p.Now, p.Kept)
+				if told == nil {
+					forgetLostRace(s.Root, p.ID)
+				}
 			}
 			arrivals, err := refs.Incoming()
 			if err != nil {

@@ -78,17 +78,22 @@ no ref to read, so there is nothing to take over.`,
 				return err
 			}
 
-			if got.Kept != "" || got.RefGone { // it was refused, and the lines below say so
-				forgetLostRace(s.Root, got.ID)
-			}
 			if g.jsonOut {
-				return emit(cmd.OutOrStdout(), got)
+				if err := emit(cmd.OutOrStdout(), got); err != nil {
+					return err
+				}
+				if got.Kept != "" || got.RefGone { // it was refused, and this said so
+					forgetLostRace(s.Root, got.ID)
+				}
+				return nil
 			}
 			if got.Was != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "%s was behind its ref and is up to date now: %s\n", ticket.Handle(got.ID), got.Path)
 				fmt.Fprintf(cmd.OutOrStdout(), "  was: %s\n  now: %s\n", got.Was, got.Now)
 				if got.Kept != "" {
-					fmt.Fprintf(cmd.OutOrStdout(), "  your version, which was never sent, is kept in %s\n", got.Kept)
+					if _, err := fmt.Fprintf(cmd.OutOrStdout(), "  your version, which was never sent, is kept in %s\n", got.Kept); err == nil {
+						forgetLostRace(s.Root, got.ID)
+					}
 				}
 				if tk, lerr := s.Load(got.ID); lerr == nil && tk.Rejected.Kind != "" {
 					// The board no longer shows it; say why, and the way back.
@@ -98,7 +103,9 @@ no ref to read, so there is nothing to take over.`,
 				return nil
 			}
 			if got.RefGone {
-				fmt.Fprintln(cmd.OutOrStdout(), refGoneLine(got.ID))
+				if _, err := fmt.Fprintln(cmd.OutOrStdout(), refGoneLine(got.ID)); err == nil {
+					forgetLostRace(s.Root, got.ID)
+				}
 				return nil
 			}
 			if got.AlreadyHere {

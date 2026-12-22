@@ -23,15 +23,7 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 	}
 	main := cloneWithRemotes(t, "")
 	root := filepath.Dir(main)
-	bin := filepath.Join(root, "jaira")
-	if runtime.GOOS == "windows" {
-		bin += ".exe"
-	}
-	//wintrap:ok the .exe suffix is on bin already, from the lines above
-	build := exec.Command("go", "build", "-o", bin, "github.com/BeMuCa/jaira/cmd/jaira")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building the binary: %v\n%s", err, out)
-	}
+	bin := buildJaira(t, root)
 	jaira := func(who, dir string, args ...string) (stdout, stderr string, err error) {
 		t.Helper()
 		var o, e bytes.Buffer
@@ -120,6 +112,21 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 	if got := remoteTicketFile(t, bare, id); !strings.Contains(got, "grace's goal") || !strings.Contains(got, "bob's note") {
 		t.Errorf("one of the two changes is gone:\n%s", got)
 	}
+}
+
+// buildJaira builds the real binary into dir and returns its path.
+func buildJaira(t *testing.T, dir string) string {
+	t.Helper()
+	bin := filepath.Join(dir, "jaira")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	//wintrap:ok the .exe suffix is on bin already, from the lines above
+	build := exec.Command("go", "build", "-o", bin, "github.com/BeMuCa/jaira/cmd/jaira")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("building the binary: %v\n%s", err, out)
+	}
+	return bin
 }
 
 func waitUntil(t *testing.T, what string, cond func() bool) {

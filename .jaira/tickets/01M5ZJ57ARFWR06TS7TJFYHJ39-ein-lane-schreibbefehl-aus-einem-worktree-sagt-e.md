@@ -18,22 +18,22 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:17Z
-updated-at: 2026-12-22T20:35:58Z
+updated-at: 2026-12-22T20:44:03Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-1132898
 claimed-at: 2026-12-22T18:01:54Z
-outcome-what: "Round 4: a filed conflict is removed only once told; a write is leased on the state its freshness check saw; pull says when it lifts the refusal of a ticket taken off its ref"
-outcome-why: "The third hunt found a conflict nobody was told, a teammate's change lost when a refusal landed beside a write, and a silent pull"
-outcome-resolves: "All six items hold; race with the real binary 0 lost of 300 (18 of 100 before), each fix has a test that fails without it. Checked: concurrency, error paths, unusual input, permissions"
+outcome-what: "Round 5: a filed conflict is printed first and removed only when the printing succeeded"
+outcome-why: "The cleanup of round 4 removed it first, so an output that broke off lost it"
+outcome-resolves: "Item 2 also holds when the output breaks off; test reads one line and closes the pipe. Checked: concurrency (lock held, released on EPIPE), error paths, unusual input, permissions"
 review-summary: "none"
-round: 5
+round: 6
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "Round 4: forgetLostRace and tellLostRaces read, locked and rewrote lost-races.json each on their own; both go through takeLostRaces now. Left: the lease lookup in CheckFresh costs one git call and saves the one in Record."
-test-verdict: "pass: go test -race refsync/outbox/gitref/cli/tui/release RC=0 auf 92cbaabdd; volle Suite -race gruen auf 0a210ba19; 216 parallele Notizen ohne falsche Meldung"
-hunt-verdict: "fail: 92cbaabdd, 3 change, alle Blocker"
+review-gaps: "Round 5: nothing to remove; the test build of the binary is shared by both tests (buildJaira). Round 4: lost-races.json is read and rewritten in takeLostRaces only."
+test-verdict: "pass: go test -race of the whole tree RC=0 (core at b08984671, internal and cmd at 084d44304), vet 0; DoD 1-6 checked against the named tests; binary: 0 of 400 teammate writes lost beside a parallel note (18 of 100 before), 24 of 24 parallel notes land; failure path: ref removed while offline is told once, note exits 3 until pull or fetch has said so"
+hunt-verdict: "fail: bughunt done at 084d44304, 2 change (1 blocker: a filed conflict is removed before it is printed; 1 edge: own queued delete sent beside a write is told as somebody else's), 0 pre-existing"
 question: ""
 ---
 
@@ -44,7 +44,7 @@ question: ""
 - [x] Ein Schreibbefehl, dessen Inhalt schon auf dem Ref liegt, meldet nichts
   proof: core/refsync/send_test.go TestAWriteTheRefAlreadyCarriesIsSentSilently, TestAWriteOnTopOfThisTreesOwnWriteIsNotAConflict
 - [x] Ein echter Konflikt wird einmal gemeldet, nennt den Schreiber und sagt 'jaira fetch, dann wiederholen'
-  proof: internal/cli/resend_test.go TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree; internal/cli/lostraces_test.go TestARefusedDeleteMetInTheBackgroundIsTold, TestAConflictAFetchOrPullDealtWithIsNotToldAgain, TestAPullSaysThatTheTicketWasTakenOffItsRef; core/refsync/send_test.go TestAConflictBetweenTwoTreesIsToldOnceAndRepeatingLosesNothing
+  proof: internal/cli/resend_test.go TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree; internal/cli/lostraces_test.go TestARefusedDeleteMetInTheBackgroundIsTold, TestAConflictAFetchOrPullDealtWithIsNotToldAgain, TestAPullSaysThatTheTicketWasTakenOffItsRef, TestAFiledConflictSurvivesAnOutputThatBreaksOff; core/refsync/send_test.go TestAConflictBetweenTwoTreesIsToldOnceAndRepeatingLosesNothing
 - [x] Ein Test mit zwei Worktrees auf einem .git belegt beide Faelle
   proof: core/refsync/send_test.go twoTrees (git worktree add) + die Tests aus 1 und 2
 - [x] Release-Notiz in core/release/notes/<ID>.md
@@ -106,3 +106,12 @@ question: ""
 - **2026-12-22 18:47 · Sascha** — waiting: Entscheidung zu PR #290 (Teamlead, uds:/run/user/1000/cc-socks/9143.sock) since 19:47. #290 (feat/web-board) schreibt denselben Weg um: abgelehnter Schreibvorgang wird gemischt, Konflikt bleibt bis 'jaira resolve'. Kein vierter Umlauf vorher. Die drei offenen Funde stehen in den bughunt-Notizen zu 92cbaabdd und in der Notiz 'Dritte Rueckgabe aus testing'.
 - **2026-12-22 20:23 · Sascha** — decision (Alex, 2026-12-22): Option 1 - noch eine Runde mit genau den drei Korrekturen: refs.go:398 (loescht eine nie gesehene Konfliktzeile), refsync.go:166 (Ablehnung zwischen Frische-Pruefung und Einreihen geht verloren), pull.go:93 (hebt den Schutz bei einem vom Ref genommenen Ticket still auf). Jede mit Test, sonst nichts. PR #290 ist ohne Merge geschlossen, darauf wird nicht mehr gewartet.
 - **2026-12-22 20:35 · Sascha** — Runde 4, genau die drei Korrekturen. (1) Eine abgelegte Konfliktzeile verschwindet nur, wenn sie gedruckt ist oder fetch/pull das Ende der Ablehnung gesagt hat. (2) Anders als vorgeschlagen nicht ueber den Ticket-Lock: archive und logbook pruefen ohne ihn. Stattdessen nimmt Record das Lease, das CheckFresh beim Pruefen fand (das der wartenden Schreibung, sonst der Ref-Stand); bewegt sich der Ref danach, wird abgelehnt statt ueberschrieben. Der erste Versuch nahm nur den Ref-Stand und verlor weiter 28 von 200: ein fetch kann den Ref schon vor der Pruefung bewegt haben, waehrend die alte Schreibung noch wartet. Danach 0 von 300, vorher 18 von 100. (3) pull druckt, dass das Ticket vom Ref genommen wurde.
+- **2026-12-22 20:36 · Sascha** — waiting: bughunt Runde 4 (subagent) since 21:36
+- **2026-12-22 20:39 · Sascha** — bughunt: change: blocker: internal/cli/refs.go:429 (takeLostRaces, refs.go:397-402) - class: a filed conflict is removed from lost-races.json before it is printed, so a process that dies on its stderr drops every filed line untold; b08984671 printed first and removed after, 084d44304 turned that round; example: 'jaira list 2>&1 | head -n 1' with a refused delete on file - head exits, the write to stderr ends the process by SIGPIPE, the file is gone and nobody was told. A refused delete has no mark and no kept version, so nothing else ever says it; a refused write still has its mark and kept file. ran: a refused delete put into lost-races.json, that command 10 times each - binary with refs.go of b08984671 keeps the file 10/10, HEAD keeps it 1/10, the line was shown 0 times
+- **2026-12-22 20:39 · Sascha** — bughunt: change: core/refsync/refsync.go:1564-1577 - class: this tree's own queued delete, sent by another process between CheckFresh and Record, counts as somebody else's; the write keeps the delete's lease, and core/refsync/send.go:43 knows only own writes (Held), not an own delete that left no ref; example: ticket deleted here and not sent yet, its file brought back, a write runs while a background fetch sends the delete - the write is refused with 'somebody else took the ticket off its ref', though nobody else did. Edge, not a blocker: needs all three at once, the version is kept and 'jaira fetch' lifts it. ran: scratch test through go test -overlay (own Delete, file restored, second Syncer flushes inside Mutate) - HEAD: rejected, with refsync.go of 92cbaabdd: sent
+- **2026-12-22 20:39 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), as notes on FYHJ39 | read whole: internal/cli/lostraces_test.go; read as a diff since 92cbaabdd with the code around it: core/refsync/refsync.go, core/refsync/send_test.go, internal/cli/fetch.go, internal/cli/pull.go, internal/cli/refs.go; the other listed files have not changed since | not checked: Windows, where a closed pipe ends a process differently; go test -race on core/refsync, core/outbox (3 times) and the ref tests of internal/cli passed
+- **2026-12-22 20:39 · Sascha** — bughunt: done at 084d44304 - 2 findings (2 change, 0 pre-existing) in 3 modules, follow-up hunt since 92cbaabdd; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/outbox/outbox.go core/outbox/track.go core/refsync/export_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/refsync/send_test.go core/release/notes/FYHJ39.md docs/COMMANDS.md internal/cli/epics_test.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/milestoneref_test.go internal/cli/pull.go internal/cli/refs.go internal/cli/resend_test.go internal/cli/web.go
+- **2026-12-22 20:40 · Sascha** — Runde 4: ein Blocker wieder in refs.go (takeLostRaces, Zeile 397-402). Mein Aufraeum-Commit 084d44304 loescht die abgelegte Konfliktzeile, bevor sie gedruckt ist; stirbt der Befehl beim Drucken ('jaira list 2>&1 | head -n 1'), erfaehrt niemand davon. b08984671 druckte zuerst. 1. Zuerst drucken, dann loeschen, mit Test (Recommended). 2. 084d44304 zuruecknehmen, ohne neuen Test. 3. So zum Review, als bekannte Grenze. Kante, bleibt als Notiz: ein eigenes, noch nicht gesendetes Loeschen, das neben einem Schreiben hinausgeht, wird als fremdes gemeldet; Fassung bleibt erhalten, fetch hebt es auf. Die beiden anderen Stellen (refsync.go:166, pull.go:93) sind ohne Blocker.
+- **2026-12-22 20:40 · Sascha** — waiting: Entscheidung zum Blocker aus Runde 4 (Teamlead, uds:/run/user/1000/cc-socks/9143.sock) since 21:40
+- **2026-12-22 20:40 · Sascha** — decision (teamlead 2026-12-22): Variante 1 - erst drucken, dann loeschen, mit Test fuer eine Ausgabe, die mitten im Druck abbricht; danach Jagd nur ueber diese Aenderung. Grund: das Ziel des Tickets ist, dass kein Konflikt ungesagt bleibt; Variante 3 wuerde genau das zulassen. Eine Zeile, die nach einem Absturz zweimal erscheint, ist in Ordnung. Der kleine Rand (eigene ungesendete Loeschung heisst fremd) bleibt als note.
+- **2026-12-22 20:43 · Sascha** — Runde 5 (Blocker aus 084d44304): takeLostRaces druckt zuerst und loescht nur, wenn das Schreiben gelang; Test liest eine Zeile und schliesst die Pipe. Geschwister gleich mit: fetch und pull vergassen die Zeile vor ihrem eigenen Druck, jetzt danach. SIGPIPE ist waehrend des Druckens abgeschaltet: sonst bliebe lost-races.json.lock liegen und der naechste Befehl wartete 5 s.
