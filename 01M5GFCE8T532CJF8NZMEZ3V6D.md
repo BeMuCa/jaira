@@ -4,7 +4,7 @@ title: "Die Marken pull und behind verschwinden: Schreiben geht auch ohne Datei,
 status: backlog
 ready: true
 creator: berkc
-assignee: berkc
+assignee: Sascha
 goal: "Niemand muss mehr jaira pull tippen, um ein Ticket zu lesen oder zu aendern; die Marken '⇢ pull', '[pull it]', '⇣ pull' und '[behind ref: pull it]' gibt es nicht mehr."
 context: |-
   Wunsch von berkc am 22.10.2026: 'the pull it seems useless, throw it out. and regarding the fetching, Shouldnt we just updates the one that we do not work on? because this way we do not see the changes until its done right?'
@@ -24,7 +24,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:15:11Z
-updated-at: 2026-10-22T00:15:11Z
+updated-at: 2026-12-22T08:13:00Z
+updated-by: Sascha
 ---
 
 # Die Marken pull und behind verschwinden: Schreiben geht auch ohne Datei, und eine unveraenderte Datei holt jaira von selbst nach
@@ -46,4 +47,4 @@ updated-at: 2026-10-22T00:15:11Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-22 08:13 · Sascha** — Sascha took this ticket over from Berk
