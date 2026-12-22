@@ -40,3 +40,10 @@ test('a readable answer is handed over, and an error answer keeps the server mes
   answering('{"error":"no such ticket"}', 404);
   await assert.rejects(request('/x'), { status: 404, message: 'no such ticket' });
 });
+
+test('a 409 says whether the file changed on disk', async () => {
+  answering('{"error":"changed","stale":true}', 409);
+  await assert.rejects(request('/x'), { status: 409, stale: true });
+  answering('{"error":"keeps its id"}', 409);
+  await assert.rejects(request('/x'), { status: 409, stale: false });
+});

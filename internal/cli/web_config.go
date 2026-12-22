@@ -481,7 +481,7 @@ func (w *webSource) SaveLaneFile(id string, in web.LaneFileSave) (*web.LaneEdito
 		return nil, err
 	}
 	if in.Version != sha(cur) {
-		return nil, fmt.Errorf("the lane file changed since you opened it; reload it and edit again: %w", web.ErrConflict)
+		return nil, fmt.Errorf("the lane file changed since you opened it; reload it and edit again: %w", web.ErrStale)
 	}
 	// A file the board cannot load is never written: parse it first, as
 	// Load does, and keep the id, which is what the order file, the tickets

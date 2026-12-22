@@ -1,9 +1,11 @@
 // An error answer keeps its status, so a caller can tell a 404 from a crash.
 export class HttpError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  stale: boolean; // the file changed on disk since it was read
+  constructor(message: string, status: number, stale = false) {
     super(message);
     this.status = status;
+    this.stale = stale;
   }
 }
 
@@ -21,7 +23,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return {};
   });
   if (!res.ok) {
-    throw new HttpError(body.error ?? `${res.status} ${res.statusText}`, res.status);
+    throw new HttpError(body.error ?? `${res.status} ${res.statusText}`, res.status, body.stale === true);
   }
   return body as T;
 }

@@ -1629,7 +1629,7 @@ for (const [what, method, path, refuse] of [
       await textarea().waitFor();
     }
     if (what === 'Reload answer') {
-      await page.route((u) => held.test(u.pathname), (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 409, json: { error: 'changed' } }) : r.fallback()));
+      await page.route((u) => held.test(u.pathname), (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 409, json: { error: 'changed', stale: true } }) : r.fallback()));
       await editor().getByRole('button', { name: 'Save', exact: true }).click();
       await editor().getByRole('button', { name: 'Reload from disk' }).waitFor();
     }
@@ -1707,6 +1707,113 @@ test('a move still out when the repo is left is shown on coming back', async () 
   await page.unrouteAll();
   await moveElsewhere(one, id, -1);
 });
+
+// The first lane's file of repo one, put back after the test: all tests share
+// one repository.
+async function firstFile(t: TestContext) {
+  const repos = await repoTwo();
+  const [id] = await lanesOf(repos.one);
+  const fileOf = () => page.evaluate(async ([k, id]) => (await fetch(`/api/repos/${k}/lane-editor/lanes/${id}/file`)).json() as Promise<{ content: string; version: string; path: string }>, [repos.one, id]);
+  const { content, path } = await fileOf();
+  t.after(() => writeFileSync(path, content));
+  await laneRow(0).waitFor();
+  return { ...repos, id, content, fileOf };
+}
+// The settings above the editor have a Save of their own.
+const inEditor = (name: string) => editor().getByRole('button', { name, exact: true }).click();
+const laneFile = () => page.locator('#lane-file');
+const alerts = () => editor().getByRole('alert');
+const reload = () => editor().getByRole('button', { name: 'Reload from disk' });
+const openAgain = () => editor().getByRole('button', { name: 'Open again' });
+const alertSays = (what: string | RegExp) => alerts().filter({ hasText: what }).waitFor();
+const openFirst = async () => {
+  await laneRow(0).getByRole('button', { name: 'Edit' }).click();
+  await textarea().waitFor();
+};
+
+test('Reload from disk stands only beside a file that changed on disk', async (t) => {
+  const { one, id, content, fileOf } = await firstFile(t);
+  await openFirst();
+  const moved = content.replace(/^id: .*$/m, 'id: something-else');
+  await textarea().fill(moved);
+  await inEditor('Save');
+  await alertSays('keeps its id');
+  assert.equal(await reload().count(), 0);
+  assert.equal(await textarea().inputValue(), moved);
+
+  await textarea().fill(`${content}\nmine\n`);
+  const { version } = await fileOf();
+  await page.evaluate(async ([k, id, content, version]) => {
+    const res = await fetch(`/api/repos/${k}/lane-editor/lanes/${id}/file`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, version }) });
+    if (!res.ok) throw new Error(await res.text());
+  }, [one, id, `${content}\ntheirs\n`, version]);
+  await inEditor('Save');
+  await alertSays('changed since you opened it');
+  await reload().waitFor();
+});
+
+test('a new lane with an id the board has keeps its text', async (t) => {
+  const { id } = await firstFile(t);
+  const text = `---\nid: ${id}\nname: Taken\ndescription: d\nagentic: false\n---\n\n# Prompt\n\np\n`;
+  await editor().getByRole('button', { name: 'New lane…' }).click();
+  await textarea().fill(text);
+  await inEditor('Create');
+  await alertSays('already part of this board');
+  assert.equal(await reload().count(), 0);
+  assert.equal(await textarea().inputValue(), text);
+});
+
+for (const refuse of [false, true]) {
+  test(`Close while a save is out keeps the file closed, ${refuse ? 'and a refusal is told with the text' : 'when it lands'}`, async (t) => {
+    const { one, id, content } = await firstFile(t);
+    await openFirst();
+    const typed = `${content}\ntyped ${refuse}\n`;
+    await textarea().fill(typed);
+    const release = await holdBack('PUT', new RegExp(`/repos/${one}/lane-editor/lanes/[^/]+/file$`), refuse);
+    await inEditor('Save');
+    await inEditor('Close');
+    await release();
+    assert.equal(await laneFile().count(), 0);
+    if (!refuse) {
+      await editor().getByText(`saved ${id}`).waitFor();
+      return;
+    }
+    await alertSays(`Save ${id} failed: refused`);
+    await openAgain().click();
+    assert.equal(await textarea().inputValue(), typed);
+    await alertSays('refused');
+    assert.equal(await openAgain().count(), 0);
+    await page.unrouteAll();
+    await inEditor('Save');
+    await editor().getByText(`saved ${id}`).waitFor();
+    assert.equal(await alerts().count(), 0);
+  });
+}
+
+for (const what of ['move', 'save']) {
+  test(`a ${what} refused after a switch away and back is named on the page`, async (t) => {
+    const { one, toOne, toTwo, id, content } = await firstFile(t);
+    if (what === 'save') {
+      await openFirst();
+      await textarea().fill(`${content}\naway\n`);
+    }
+    const release = await holdBack(what === 'move' ? 'POST' : 'PUT', new RegExp(`/repos/${one}/lane-editor/lanes/[^/]+/(move|file)$`), true);
+    if (what === 'move') await page.getByRole('button', { name: `Move ${id} right` }).click();
+    else await inEditor('Save');
+    await lanesOfTwo(toTwo);
+    await toOne();
+    await laneRow(0).locator('code', { hasText: id }).waitFor();
+    await release();
+    await alertSays(what === 'move' ? `Move ${id} right failed: refused` : `Save ${id} failed: refused`);
+    if (what === 'save') {
+      await openAgain().click();
+      assert.equal(await textarea().inputValue(), `${content}\naway\n`);
+    } else {
+      await editor().getByRole('button', { name: 'Dismiss' }).click();
+    }
+    assert.equal(await alerts().filter({ hasText: `failed:` }).count(), 0);
+  });
+}
 
 // The roadmap of two repositories, a milestone of its own in each. Every call
 // makes new names: the second repository keeps them in the running server.

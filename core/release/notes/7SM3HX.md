@@ -1,0 +1,1 @@
+- In the web lane editor, read the red line after you close a lane file or switch repositories while a change is still being saved: a change the server refuses is named there, Open again brings your typed text back, and Reload from disk now stands only beside a file that did change on disk.

@@ -406,6 +406,9 @@ var (
 	ErrExists   = errors.New("exists already")
 	ErrInvalid  = errors.New("invalid")
 	ErrConflict = errors.New("does not apply")
+	// ErrStale is the conflict of a file that changed on disk since it was
+	// read: the answer says "stale": true, and only then does a reload help.
+	ErrStale = fmt.Errorf("%w", ErrConflict)
 )
 
 func statusOf(err error) int {
@@ -515,7 +518,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func writeError(w http.ResponseWriter, status int, err error) {
-	writeJSON(w, status, map[string]string{"error": err.Error()})
+	body := map[string]any{"error": err.Error()}
+	if errors.Is(err, ErrStale) {
+		body["stale"] = true
+	}
+	writeJSON(w, status, body)
 }
 
 // Listen opens a listener on loopback. port 0 picks a free one.
