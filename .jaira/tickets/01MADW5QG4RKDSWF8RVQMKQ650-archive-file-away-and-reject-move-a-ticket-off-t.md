@@ -1,7 +1,7 @@
 ---
 id: 01MADW5QG4RKDSWF8RVQMKQ650
 title: "Archive, File away and Reject move a ticket off the board without the ticket lock"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,20 +21,19 @@ related: []
 follows: 01MADG3KC9HPF2BEVQ0H82PDE7
 commits: []
 created-at: 2026-12-22T03:19:29Z
-updated-at: 2026-12-22T11:32:45Z
+updated-at: 2026-12-22T11:52:56Z
 updated-by: Kinan
 claimed-by: DZQ75T-1884202
 claimed-at: 2026-12-22T11:32:41Z
 outcome-what: "Archive, logbook, reject and delete check and move the ticket under its lock (Store.hold); logbook and sweeps re-check the lane inside it; the stale-file refresh of pull reads under it"
 outcome-why: "They moved or removed a file without the lock every write holds, so a parallel write left a ticket on the board and in the archive, or filed unfinished work"
 outcome-resolves: "A parallel write is now kept or refused as not_found: one place only; sweeps and logbook leave a ticket that left the lane; pull does not write a filed ticket back. Race tests fail before and pass after"
-review-summary: |-
-  BLOCKER core/ticket/store.go hold: the second lookup resolves the id from the file name as a prefix or suffix, so with a hand-named file a waiting delete, archive or write hits another ticket - look up the id the file declares, exactly
-  core/ticket/offboard_race_test.go: delete can be stopped through its check argument - add it to TestAWriteWhileLeavingTheBoard; today no test fails when Delete gives the lock back early
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "Tests only. behind_test.go: the two pull tests share pullWhileHeld; offboard_race_test.go: one-shot hook as an atomic flag, filed as a bool, the extra write operation without copying a row. Left: the three small recorders in ticket and edit tests, each does another thing in another package; the after-done check in both edit.Logbook and Store.Logbook, sweeps reach only the second; the lookup by id after the wait in hold. Mutants for early unlock, prefix lookup, no second lookup and pull without lock go red."
 ---
 
 # Archive, File away and Reject move a ticket off the board without the ticket lock
@@ -100,3 +99,7 @@ Checked, let stand:
 - A sweep that stamps commits on a ticket that left the lane: not this ticket's. The goal is about where the file ends up, your note of 11:03 names it, and the stamp adds only true commits and a new updated-at.
 - Syncer.restore is 83CTAD.
 - **2026-12-22 11:32 · Kinan** — Round 2: hold remembers the id the file declares and looks exactly that up after waiting. refsync's refresh uses localPath, an exact file-name id match, so it cannot take another ticket. The delete row of TestAWriteWhileLeavingTheBoard is red when Delete gives the lock back early. Seen, not changed, older: for a hand-named file hold's callers still record the file-name fragment as the ref id.
+- **2026-12-22 11:42 · Kinan** — critique round 2 of aded576a: no findings. The lookup after the wait is exact and takes the declared id, so the name part can no longer match another ticket; the three cases of round 1 answer 'not found'. Delete is now in the test with the check as its moment.
+Odd files, run: a file left without a readable id is refused with 'missing required field "id"'. Two files declaring one id: when the first leaves, the second is used, as any later command would. A file renamed by hand to its full name meanwhile is found.
+Not a finding, older than this branch: if a person puts another ticket under the very same hand-given file name while a command waits, the command acts on that one. Names jaira gives carry the full id, so it needs two renames by hand within the wait. Comparing t.ID with the declared id after LoadFile would refuse it.
+The ref named after the file name's fragment is real on 6517b0ef and filed as its own ticket following this one.

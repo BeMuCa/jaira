@@ -158,12 +158,10 @@ func TestAnUnsentWriteIsNotShownAsBehind(t *testing.T) {
 	}
 }
 
-// A pull that found the file behind waits for whoever holds the ticket. A file
-// filed away in that time is not written back beside the archived one.
-func TestAPullDoesNotWriteBackAFiledTicket(t *testing.T) {
-	ada, _, _ := twoSides(t)
-	id, file := sentTicket(t, ada, "filed beside")
-	moveRef(t, ada, id)
+// pullWhileHeld pulls id while somebody holds its lock, renames from to to once
+// the pull waits for it or is back already, and lets go.
+func pullWhileHeld(t *testing.T, ada side, id, from, to string) error {
+	t.Helper()
 	unlock, err := ada.store.Lock(id)
 	if err != nil {
 		t.Fatal(err)
@@ -173,22 +171,28 @@ func TestAPullDoesNotWriteBackAFiledTicket(t *testing.T) {
 		_, err := ada.syncer.Pull(id, false)
 		done <- err
 	}()
-	returned := false
 	select {
-	case err = <-done:
-		returned = true
+	case err := <-done:
+		done <- err
 	case <-time.After(2 * time.Second):
 	}
-	if err2 := os.MkdirAll(ada.store.ArchiveDir(), 0o755); err2 != nil {
-		t.Fatal(err2)
-	}
-	if err2 := os.Rename(file.Path, filepath.Join(ada.store.ArchiveDir(), filepath.Base(file.Path))); err2 != nil && !errors.Is(err2, os.ErrNotExist) {
-		t.Fatal(err2)
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
 	}
 	unlock()
-	if !returned {
-		err = <-done
+	return <-done
+}
+
+// A pull that found the file behind waits for whoever holds the ticket. A file
+// filed away in that time is not written back beside the archived one.
+func TestAPullDoesNotWriteBackAFiledTicket(t *testing.T) {
+	ada, _, _ := twoSides(t)
+	id, file := sentTicket(t, ada, "filed beside")
+	moveRef(t, ada, id)
+	if err := os.MkdirAll(ada.store.ArchiveDir(), 0o755); err != nil {
+		t.Fatal(err)
 	}
+	err := pullWhileHeld(t, ada, id, file.Path, filepath.Join(ada.store.ArchiveDir(), filepath.Base(file.Path)))
 	if !errors.Is(err, ticket.ErrNotFound) {
 		t.Errorf("pull = %v, want ErrNotFound", err)
 	}
@@ -203,30 +207,8 @@ func TestAPullFindsAFileRenamedWhileItWaited(t *testing.T) {
 	ada, _, _ := twoSides(t)
 	id, file := sentTicket(t, ada, "renamed beside")
 	moveRef(t, ada, id)
-	unlock, err := ada.store.Lock(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan error, 1)
-	go func() {
-		_, err := ada.syncer.Pull(id, false)
-		done <- err
-	}()
-	returned := false
-	select {
-	case err = <-done:
-		returned = true
-	case <-time.After(2 * time.Second):
-	}
 	renamed := filepath.Join(filepath.Dir(file.Path), ticket.Filename(id, "another title"))
-	if err2 := os.Rename(file.Path, renamed); err2 != nil && !returned {
-		t.Fatal(err2)
-	}
-	unlock()
-	if !returned {
-		err = <-done
-	}
-	if err != nil {
+	if err := pullWhileHeld(t, ada, id, file.Path, renamed); err != nil {
 		t.Fatalf("pull: %v", err)
 	}
 	got, err := ada.store.Load(id)
