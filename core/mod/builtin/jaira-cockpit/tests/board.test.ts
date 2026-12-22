@@ -17,6 +17,8 @@ type World = {
   usage: { tokens: number; rateLimits: SessionRateLimit[] }
   // What this session is doing, as $.session.info() says; idle unless set.
   state?: 'busy' | 'waiting' | 'unknown'
+  // Run at each `jaira show`, before it answers.
+  onShow?: () => void
   tickets: unknown[]
   tabs: { tab_id: string; label: string; agent_status?: string }[]
   // The old worker's pane went away after the tab list was read.
@@ -394,6 +396,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   })
   on('process.run', async ($, e) => {
     w.ran.push([...e.argv, `@${e.init?.cwd ?? ''}`])
+    if (e.argv[0] === 'jaira' && e.argv[1] === 'show') w.onShow?.()
     if (w.held && e.argv[0] === 'jaira' && e.argv[1] === 'move') await new Promise<void>(go => w.held!.push(go))
     if (w.heldPrs && e.argv[0] === 'jaira' && e.argv[1] === 'pr') await new Promise<void>(go => w.heldPrs!.push(go))
     if (w.heldTabs && e.argv[1] === 'tab' && e.argv[2] === 'list') await new Promise<void>(go => w.heldTabs!.push(go))
@@ -4432,7 +4435,6 @@ describe('the wake that keeps the cache warm', () => {
     await answer($)
     return w
   }
-  const failed = ($: Test$) => $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'e', reason: 'error' } as never)
 
   test('one wake at 10 minutes left, with the state in it, and none more for the same answer', async ($, on) => {
     const w = await lead($, on)
@@ -4534,15 +4536,40 @@ describe('the wake that keeps the cache warm', () => {
     })
   }
 
-  test('no wake once the cache is cold: a turn that ran past the hour, or one the API never answered', async ($, on) => {
+  for (const reason of ['aborted', 'error', 'refusal']) {
+    test(`no wake after a turn that ended with ${reason}: its last request may be hours old`, async ($, on) => {
+      const w = await lead($, on)
+      w.state = 'busy'
+      await go(w, 120)
+      await $.turn.complete({
+        answer: '', durationMs: 1, isAborted: reason === 'aborted', turnId: 'e', reason, ...(reason === 'refusal' ? { refusal: { category: null, explanation: null } } : {}),
+        usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 1, model: 'claude-opus-5-6' },
+      } as never)
+      w.state = undefined
+      await go(w, 70)
+      expect(warm(w)).toEqual([])
+      await answer($)
+      await go(w, 50)
+      expect(warm(w)).toHaveLength(1)
+    })
+  }
+
+  test('no wake where a turn starts while the board is read for it', async ($, on) => {
     const w = await lead($, on)
-    w.state = 'busy'
-    await go(w, 55)
-    await failed($)
-    await go(w, 5)
-    w.state = undefined
-    await go(w, 60)
+    await go(w, 49)
+    w.onShow = () => { w.state = 'busy' }
+    await go(w, 1)
     expect(warm(w)).toEqual([])
+  })
+
+  test('no wake beside another line of the cockpit in the same minute', async ($, on) => {
+    const w = await lead($, on)
+    await go(w, 47)
+    w.tickets = [{ ...WORKING, question: 'A or B?' }]
+    await go(w, 3)
+    expect(w.submitted.filter(x => x.includes('question: A or B?'))).toHaveLength(1)
+    await go(w, 9)
+    expect(w.submitted).toHaveLength(1)
   })
 
   test('a session that carries a ticket is never kept warm', async ($, on) => {
