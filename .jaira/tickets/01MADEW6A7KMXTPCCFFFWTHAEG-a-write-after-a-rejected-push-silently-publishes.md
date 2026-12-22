@@ -1,7 +1,7 @@
 ---
 id: 01MADEW6A7KMXTPCCFFFWTHAEG
 title: "A write after a rejected push silently publishes over the teammate's change"
-status: testing
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -25,25 +25,45 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T23:27:05Z
-updated-at: 2026-12-22T02:07:34Z
+updated-at: 2026-12-22T02:49:43Z
 updated-by: Kinan
-claimed-by: DZQ75T-3999039
-claimed-at: 2026-12-22T02:04:24Z
+claimed-by: DZQ75T-1249123
+claimed-at: 2026-12-22T02:40:36Z
 question: ""
-outcome-what: "A refused ticket push is merged and queued again, held on a double edit until 'jaira resolve'. The board pages its news within the screen and counts only what it drew in full; a flush that fails still returns and words its reports."
-outcome-why: "A later write could put old fields silently over a teammate's change; reports of it could be clipped, counted as seen under a dialog, or dropped with a flush error."
-outcome-resolves: "core/refsync/ticketstates_test.go, internal/tui/newsblock_test.go, */flusherr_test.go; gofmt, go vet and go test -race ./... green. Not checked by a person: status line (DoD 10)."
-review-summary: "none"
-round: 5
-back-from: critique
+outcome-what: "A refused ticket push is merged and queued again, held on a double edit until 'jaira resolve'. With nothing queued, a write leases the current ref only for the ref's own bytes or the same updated-at; otherwise (missing or unreadable stamp included) it is refused at the push and merged. A second flush reports a delivered write as sent. 'resolve' with both --take flags is a usage error (exit 2)."
+outcome-why: "A later write could put old fields silently over a teammate's change, also from a ticket file without updated-at; a delivered write could be reported as waiting."
+outcome-resolves: "core/refsync/nostamp_test.go (stamp table, equal-bytes case, entry gone), ticketstates_test.go, internal/cli TestResolveRefusesBothSides; gofmt, go vet, go test -race ./... green. Checked: concurrency (two flushes), error paths (unreadable ref content: entry kept), unusual input (CRLF, bad stamp). Open: seen-by-a-person item (status line); same-second stamps are J4GSJ9."
+review-summary: "Full review at 222eaecc. A ticket write the remote refuses now stays queued. Flush takes the teammate's version from the ref, merges it field by field with the local file, writes the result to the file and queues it again on top of their version. When both sides changed the same text field or the body, the ticket is held: ours stays in place, theirs is parked in conflict-theirs-<field>, and nothing is sent until 'jaira resolve'. Each write remembers which ref state its file was checked against, so a fetch in between makes the push refused and merged instead of overwriting. A file that does not continue the queued write is refused, and 'jaira pull' puts the queued write back. CLI, create, web and the board all word merged and held tickets; the board shows them on wrapped lines above the key hints. The background fetch sends only when nothing but milestones waits. One hole is left: a ticket file without updated-at still overwrites the teammate silently."
+round: 6
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 review-gaps: |-
-  Fixed: the 'move the file aside and pull again' hint of 'jaira pull' (it brings the queued write back, not the ref's state); the refusal now says the next write sends it merged, checked by running. Release note no longer says pull refuses. Folded: the 'remember what we moved on from' filter (3 callers) into outbox.Remember, which writes nothing when nothing is new; doubled CRLF restore in mergeRefusedTicket; two hand-written parses into parseTicket; unused entry parameter of restore; second wording of the held message in outbox.Flush (TicketLine is the only one). Left: rejectedAdvice's ticket text (now reached only without a store, harmless, has a test); separate SHA and Read in CheckFresh (a fetch in between then errs to the older lease, which is the safe side); every guard, error path and test.
-
-  Second pass (3a4d8285 to 0ef60928), no behaviour changed. Folded: the four copies of the result in fetchRefs (internal/tui/refs.go) into one message that is filled as it goes; the special case in webPush (internal/cli/web.go) that returned the same text; a max() in renderMessage (internal/tui/view.go) that could never apply. Tests: board setup in flushnews_test.go now uses newsBoard, a leftover t.Log, an unused board and an unused SHA read removed; no assertion removed. Left: conflict-theirs- is still written out in internal/cli/mergedriver.go beside core/merge's unexported prefix (older than this ticket, exporting it widens core/merge); webPush, ticketNews and warnReport word reports separately because each has its own audience, the ticket wording is already shared in Report.TicketLine; paging of the news and printing on quit untouched, as critique judged.
-test-verdict: "fail: DoD 8 unmet in the TUI: the footer cuts the held-ticket report at 80 and 120 columns. Else green at ba06879a (build, vet, go test -race ./... RC=0, npm test 202/202; live two-clone walk kept teammate text). DoD 10 left unticked for Kinan, pane text in the notes"
-hunt-verdict: "fail: bughunt done at ba06879a, 3 change (blocker: TUI status line replaces merged/held report with 'is yours' or drops it on err; resolve reports a release on a non-list merge-conflicts; resolve reads conflicts outside the ticket lock), 0 pre-existing"
+  blocker: DoD 4, data loss - core/refsync/refsync.go:1579 (CheckFresh) with isStale:1469: a ticket file without updated-at gets the current ref as its lease. Hand-written ticket in two clones, A sets goal and sends, B fetches, B sets context: B's push is "sent" and A's goal is gone from the remote, no message. J4GSJ9 covers only equal stamps, not a missing one
+  note: edge: fix-now: core/refsync/ticketmerge.go:32-36 - two flushes at once: the second finds the entry gone and reports "unsent", so the CLI says "waiting to be sent" and the web page shows "push failed" for a write that was sent (15 of 15 runs); report Sent when the entry is gone
+  note: elsewhere: J4GSJ9 - same updated-at second, a file the ref never carried and a fetch before the write still overwrite the teammate
+  note: limit: quitting the board while its flush runs loses that flush's one-time merge line; file and queue keep the text
+test-verdict: "pass: at 222eaecc go test -race -count=1 ./... RC=0, go vet RC=0, gofmt clean, npm test 415/415; DoD 1-9 checked (proof tests exist, stale name in DoD 8 proof fixed); two clones with the real binary: three steps, field and body conflict with take-ours and take-theirs, both flags refused, pull after reverted/removed file, background fetch, parallel writers lose nothing. DoD 10 (seen by a person) left unticked for Kinan, footer capture in a note. Judged non-blocking: news lost if quit mid-fetch"
+hunt-verdict: "pass: bughunt done at 222eaecc, 3 change findings, none a blocker (notes for review and the person), 0 pre-existing from the hunter, nothing filed"
+review-verdict: "send-back: DoD 4 - a ticket file without updated-at is still pushed over a teammate's fetched change, silently"
+review-round: 5
+review-verdict-gaps: |-
+  blocker: DoD 4, data loss - core/refsync/refsync.go:1579 (CheckFresh) with isStale:1469: a ticket file without updated-at gets the current ref as its lease. Hand-written ticket in two clones, A sets goal and sends, B fetches, B sets context: B's push is "sent" and A's goal is gone from the remote, no message. J4GSJ9 covers only equal stamps, not a missing one
+  note: edge: fix-now: core/refsync/ticketmerge.go:32-36 - two flushes at once: the second finds the entry gone and reports "unsent", so the CLI says "waiting to be sent" and the web page shows "push failed" for a write that was sent (15 of 15 runs); report Sent when the entry is gone
+  note: elsewhere: J4GSJ9 - same updated-at second, a file the ref never carried and a fetch before the write still overwrite the teammate
+  note: limit: quitting the board while its flush runs loses that flush's one-time merge line; file and queue keep the text
+review-check: |-
+  1. Run: go test ./core/refsync ./core/outbox ./core/merge ./internal/cli ./internal/tui - every line says ok.
+  2. Make two clones of a test repository that has a jaira board and a remote. Call them A and B. Both have the same ticket <id> as a file.
+  3. In A: jaira set <id> goal="from A"
+  4. In B, without fetching: jaira set <id> context="from B" - B prints that someone else wrote it first and the change was merged. Open the ticket file in B: both texts are in it.
+  5. In B: jaira note <id> "send" - this sends the merged ticket. In A: jaira fetch, then jaira pull <id> - both texts are there.
+  6. In A: jaira set <id> goal="A again". In B: jaira set <id> goal="B again" - B prints "is held, not sent: goal changed on both sides" and names jaira resolve.
+  7. In B: jaira resolve <id> - it shows both texts. Do not settle it yet.
+  8. Seen by a person (DoD 10): prepare a second ticket <id2> as in step 3 and 4, but make B's change in the open board (run jaira in B, terminal about 80 columns wide), so the board itself sends it. Wait for its next fetch (10 minutes by default, "fetch-every" in ~/.jaira/settings.json shortens it).
+  9. Look above the key hints at the bottom: the held ticket <id> comes first, with the field name and "jaira resolve <id>"; the merged ticket <id2> is below it. Nothing is cut at the right edge, and the key hints are still on screen. Tick DoD 10 if so.
+  10. Quit the board. In B: jaira resolve <id> --take-theirs - the goal is "A again" and the ticket is no longer held.
+  11. After the fix of the review blocker: put a ticket file without an updated-at line into both clones. In A: jaira set <id3> goal="from A". In B: jaira fetch, then jaira set <id3> context="from B". The goal "from A" must still be on the remote, or B must say merged or held.
 ---
 
 # A write after a rejected push silently publishes over the teammate's change
@@ -65,7 +85,7 @@ hunt-verdict: "fail: bughunt done at ba06879a, 3 change (blocker: TUI status lin
 - [x] Covered by tests: delete, logged/archived ticket, ref gone, ref rejected by a teammate, no file on this branch, hand-edited file, changed title, CRLF file, two flushes at once, unparseable side (nothing written, entry kept)
   proof: core/refsync/ticketmerge_test.go (delete, filed, ref gone, refused without move, no file, CRLF, title, two flushes, unreadable side); hand edit: core/refsync/ticketmerge_test.go:TestADivergedFileIsNotPushedOverTheRef
 - [x] Every caller of Flush (CLI, create, web, TUI) says when a ticket was merged or held and names the fields; no report is swallowed
-  proof: internal/tui/newsblock_test.go:TestTheNewsBlockPagesThroughEveryReport, TestAReportWaitsUnderEveryOtherView, TestAFetchErrorKeepsItsDismissHint, TestTheBoardWordsEveryOutcome, TestTheBoardFetchReportsBeforeTheFlushError; internal/cli/flusherr_test.go:TestEveryCLICallerReportsBeforeTheFlushError, TestTheBackgroundFetchLeavesTheQueue; core/refsync/flusherr_test.go:TestAFlushThatFailsStillReports
+  proof: internal/tui/newsblock_test.go:TestTheNewsBlockPagesThroughEveryReport, TestAReportWaitsUnderEveryOtherView, TestAFetchErrorKeepsItsDismissHint, TestTheBoardWordsEveryOutcome, TestTheBoardFetchReportsBeforeTheFlushError; internal/cli/flusherr_test.go:TestEveryCLICallerReportsBeforeTheFlushError, TestTheBackgroundFetchSendsAMilestone, TestTheBackgroundFetchLeavesAWaitingTicket; core/refsync/flusherr_test.go:TestAFlushThatFailsStillReports
 - [x] Acceptance rule: holding a ticket back needlessly is better than losing either side's text
   proof: core/refsync/ticketmerge.go:mergeRefusedTicket (every error path leaves file and entry); core/outbox/outbox.go:openConflicts holds
 - [ ] seen by a person: the board's status line after a background fetch merged one ticket and holds another, in a normal-width terminal
@@ -203,3 +223,35 @@ Let stand, do not reopen:
 - Store after the merge: Mutate, Lock, WriteAtomic and the freshness check are unchanged; LoadFile only folds three copies of the same read. The new delete with a version holds the ticket lock while it queues the delete; RecordDelete takes no ticket lock, so it cannot block itself.
 - Parked values: 15000 random goal/body pairs through SetScalar, merge.Merge and back (throwaway test, removed). At 4fbb18fa a tab was dropped from some parked values and some merges failed on values like '- a' or '? x'; with the umbrella's readsBack in core/ticket/frontmatter.go none are changed and none fail.
 Let stand: a block value whose last line is only exotic unicode whitespace (U+00A0, U+0085, U+2028) gets that line once more on each repeated merge. Same count before and after the umbrella, no visible text is lost.
+- **2026-12-22 02:12 · Kinan** — FOR KINAN - seen by a person (DoD 10), left unticked. Real board in tmux at head 222eaecc, two clones, one fetch with one ticket held (CW0G0Z), one merged (HPRTAS), one arrival (H85BYJ).
+80 columns:
+● CW0G0Z is held, not sent: goal changed on both sides; 'jaira resolve CW0G0Z'
+  settles it
+● HPRTAS: someone else wrote it first; your change was merged into theirs and
+  goes out with the next send
+● H85BYJ is yours: arrived-one
+enter open · l links · v compact · z thin empty · c still · t tags · u users
+M milestones · L roadmap · n new · m move · S settings · / filter · ? help
+q quit
+120 columns:
+● CW0G0Z is held, not sent: goal changed on both sides; 'jaira resolve CW0G0Z' settles it
+● HPRTAS: someone else wrote it first; your change was merged into theirs and goes out with the next send
+● H85BYJ is yours: arrived-one
+enter open · l links · v compact · z thin empty · c still · t tags · u users · M milestones · L roadmap · n new · m move
+S settings · / filter · ? help · q quit
+- **2026-12-22 02:31 · Kinan** — bughunt: change: internal/tui/refs.go:95 with internal/cli/plugin.go:174 - class: a flush report that exists only in the running fetch command is lost when the board quits before refFetchedMsg arrives (Flush has already merged, Incoming and FetchMilestones still run); Unseen() knows only news that reached the model, so nothing is printed, though the release note promises it. Hits every report said only once: ticket merged, version already says the rest (with the dropped value), gone, refused delete, merged milestone. A held ticket is reported again and is safe. No ticket data is lost, only the message. Example: queued goal=MINE, teammate wrote context=TEAM, board opened and quit during the second fetch: file is merged, nothing said, the next command says nothing either. ran: two real clones, git fetch/push slowed by 2 s, quit at 5.2 s (0 messages) against quit at 9 s (message shown)
+- **2026-12-22 02:31 · Kinan** — bughunt: change: internal/tui/view.go:1173 - class: news that wraps onto a second line is drawn up to 2 cells wider than the terminal, because wrap() adds its indent of 2 on top of the width it is given and newsBlock passes the full m.width (the other callers with an indent subtract it); the end of a continuation line falls off the right edge, a handle or command in it included. Example: news of repeated 5-cell words gives 61 cells at width 60, 81 at 80, 101 at 100, 121 at 120. ran: scratch test on newsBlock(20) and renderBoard at widths 60/80/100/120 (fails at all four)
+- **2026-12-22 02:31 · Kinan** — bughunt: change: internal/cli/mergedriver.go:347 - class: a cobra flag-group violation does not pass SetFlagErrorFunc, so it leaves as an unexpected error instead of a usage error; this is the only MarkFlagsMutuallyExclusive in internal/cli. Example: jaira resolve <id> --take-ours --take-theirs exits 1, with --json reason "error"; the documented contract (root.go ExitUsage) is exit 2, reason "usage", as an unknown flag gives. ran: jaira resolve <id> --take-ours --take-theirs; echo $? (1), --bogus (2)
+- **2026-12-22 02:31 · Kinan** — hunt report: 3 findings, all change, none a blocker, all as notes on WTHAEG | read whole: core/refsync/schedule.go, internal/cli/fetch.go, plugin.go, root.go; read as a diff since ba06879a: core/gitref, core/outbox, core/refsync, internal/cli/mergedriver.go, refs.go, web.go, internal/tui/model.go, refs.go, and the news and message hunks of internal/tui/view.go | not done: internal/tui/view.go is new to the list but was read only around the changed hunks, not whole; the new test files were not read whole; the full test suite was not run by this hunt; the hunter saw the ticket context and definition of done before reading the role, so this was not a fully blind read
+- **2026-12-22 02:31 · Kinan** — bughunt: done at 222eaecc - 3 findings (3 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/merge/merge.go core/merge/merge_test.go core/outbox/flusherr_test.go core/outbox/outbox.go core/outbox/outbox_test.go core/outbox/race_test.go core/refsync/flusherr_test.go core/refsync/refsync.go core/refsync/refsync_test.go core/refsync/schedule.go core/refsync/ticketmerge.go core/refsync/ticketmerge_test.go core/refsync/ticketstates_test.go core/release/notes/WTHAEG.md internal/cli/fetch.go internal/cli/flusherr_test.go internal/cli/mergedriver.go internal/cli/plugin.go internal/cli/pull.go internal/cli/refs.go internal/cli/root.go internal/cli/ticketmerge_test.go internal/cli/web.go internal/cli/web_written_test.go internal/tui/devbuild_test.go internal/tui/filereminder_test.go internal/tui/flushnews_test.go internal/tui/layer_test.go internal/tui/linklines_test.go internal/tui/model.go internal/tui/newsblock_test.go internal/tui/refs.go internal/tui/updatecheck_test.go internal/tui/view.go
+- **2026-12-22 02:32 · Kinan** — testing: note: bughunt 1 (news lost on quit, refs.go:95): not a blocker - needs a quit inside the few seconds of an in-flight fetch, no ticket data lost, a held ticket is reported again. It does fall short of 'no report is swallowed' (DoD 8) in that window, and the release note line 'news the board never showed is printed when you quit' promises more than that. For the person to decide.
+- **2026-12-22 02:32 · Kinan** — testing: note: bughunt 2 (view.go:1173, wrapped news up to 2 cells too wide): not a blocker - measured over 44 report texts at widths 60-160: 3 cases clip 1-2 letters of 'settles' (62/63 columns), no handle or command; none at 80/100/120. Fix is passing m.width-2 to wrap.
+- **2026-12-22 02:32 · Kinan** — testing: note: bughunt 3 (resolve with both --take flags exits 1, reason 'error', not 2/'usage'): not a blocker; confirmed rc=1 on the binary, nothing written.
+- **2026-12-22 02:32 · Kinan** — testing: note: a milestone entry left unsent by an earlier command is not sent by the background fetch ('jaira fetch --send-milestones-only' with nothing queued by itself: flushRefs returns on !refs.Dirty()). Same on origin/master, so pre-existing; the next command that writes sends it. A milestone the fetch queues itself is sent, a held or offline ticket waiting leaves all of it alone.
+- **2026-12-22 02:32 · Kinan** — testing: note: for the teamlead - scripts/check-ticket-commits.sh origin/master HEAD exits 1 on 6e724f62 (chore(78F7CD): ticket state at signoff, ticket file only). Not this ticket's commit; it is already on origin/feat/web-board and will fail CI on the umbrella PR.
+- **2026-12-22 02:39 · Kinan** — review: how the blocker was checked: throwaway two-clone tests in core/refsync. Raw ticket file (id, title, status, goal, no updated-at) in both clones; ada sets goal and flushes; grace Repo.Fetch, Mutate context, Flush = sent, remote has 'old goal'. Without the fetch the same case is held, which is right. Same loss when updated-at is removed by hand from a file the ref carried before.
+Tried in a copy, both fixes together, go test core/refsync, core/outbox, core/ticket, internal/cli green: (1) CheckFresh: '(t.UpdatedAt.IsZero() || t.UpdatedAt.After(ref.UpdatedAt))' in the condition that sets sha to empty, so the push is refused and merged or held; (2) mergeRefusedTicket: entry gone = outbox.Sent instead of later().
+Not in the copy: a new test for each. go test ./... at HEAD is green.
+- **2026-12-22 02:40 · Kinan** — review: done at 222eaecc
+- **2026-12-22 02:40 · Kinan** — review: blocker: DoD 4, data loss - a ticket file without updated-at gets the current ref as lease (CheckFresh, core/refsync/refsync.go:1579) and overwrites a teammate's fetched change without a word. Ride along, review: fix-now: two flushes at once report a sent write as unsent (core/refsync/ticketmerge.go:32-36). Add a test for both.
+- **2026-12-22 02:49 · Kinan** — in-progress round 6 (review's send-back). Blocker fixed in CheckFresh, not isStale: with nothing queued the current ref is leased only for its own bytes or a file carrying its exact stamp; missing/unparseable stamp or unreadable ref content = base unknown (test core/refsync/nostamp_test.go). Siblings checked: detached already refuses a stampless file against a stamped queued write (Before); refresh/Ahead never overwrite on no-order; mergeBase uses no stamps; all store writes pass CheckFresh. Unchanged: equal stamp, same second (J4GSJ9). Known, left: merge with base unknown still settles non-prose scalars (status, assignee) by newer stamp, ours counting as newer after the write stamps it, and names the dropped value in the message (merge driver rule, same as the newer-file path). Two flushes: entry gone + ref history holds the pushed bytes = sent; merged-then-sent by the other flush would still read unsent, needs two refusals inside one flush, not handled.

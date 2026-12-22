@@ -24,8 +24,13 @@ import (
 func (y *Syncer) mergeRefusedTicket(rep *Report) {
 	id := rep.ID
 	fail := func(err error) { rep.Outcome, rep.Err = outbox.Failed, err }
-	// another flush dealt with it
-	later := func() { rep.Outcome, rep.Err, rep.Winner = outbox.Unsent, nil, nil }
+	// another flush dealt with it: sent where the ref holds what was pushed
+	later := func() {
+		rep.Outcome, rep.Err, rep.Winner = outbox.Unsent, nil, nil
+		if _, queued := y.Box.Pending(id); !queued && y.Repo.Had(id, []byte(rep.Content)) {
+			rep.Outcome = outbox.Sent
+		}
+	}
 	if y.Store == nil {
 		return
 	}

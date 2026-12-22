@@ -220,6 +220,9 @@ working. The losing value is parked in a conflict-theirs-<field> key
 conflict is open the ticket is not sent to the remote; settling it releases it.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if takeOurs && takeTheirs {
+				return fail(ExitUsage, "usage", "--take-ours and --take-theirs keep different values; pass one")
+			}
 			s, err := openStore()
 			if err != nil {
 				return err
@@ -344,6 +347,5 @@ conflict is open the ticket is not sent to the remote; settling it releases it.`
 	}
 	cmd.Flags().BoolVar(&takeOurs, "take-ours", false, "keep this side's values")
 	cmd.Flags().BoolVar(&takeTheirs, "take-theirs", false, "adopt the incoming values")
-	cmd.MarkFlagsMutuallyExclusive("take-ours", "take-theirs")
 	return cmd
 }

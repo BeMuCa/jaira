@@ -8,5 +8,7 @@
 - Read the message after a send that says their version already says the rest: it names the value of yours that was dropped.
 - Read the board's news above the key hints: held tickets first; where it does not fit, a line says how many more follow and they are shown in turn, and news the board never showed is printed when you quit.
 - Expect a ticket write the background fetch finds waiting to be sent by your next write or from the board: the background fetch sends only when nothing but milestones waits.
-- ! Pass only one of --take-ours and --take-theirs to 'jaira resolve': both together are now refused.
+- ! Pass only one of --take-ours and --take-theirs to 'jaira resolve': both together are now a usage error, exit code 2.
 - Run 'jaira resolve <id> --take-ours' or '--take-theirs' when 'merge-conflicts' was hand-edited into something that is not a list: it settles the parked fields instead of reporting a release that did not happen.
+- Expect a write to be merged or held, never put over the ref, when 'updated-at' is missing or unreadable in the ticket file or on its ref and the file is not the ref's own bytes.
+- Read "sent" when two sends run at once: a write the other one delivered is no longer reported as waiting or as a failed push.

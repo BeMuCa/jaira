@@ -312,7 +312,7 @@ func TestResolveRefusesBothSides(t *testing.T) {
 	ada, grace, id := bothHoldATicket(t)
 	say(t, grace, "set", id, "goal=TEAM")
 	say(t, ada, "set", id, "goal=MINE")
-	if out, err := runCLI(t, ada, "resolve", id, "--take-ours", "--take-theirs"); err == nil {
+	if out, err := runCLI(t, ada, "resolve", id, "--take-ours", "--take-theirs"); exitCode(err) != ExitUsage {
 		t.Errorf("not refused:\n%s", out)
 	}
 }

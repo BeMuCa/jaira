@@ -616,6 +616,8 @@ type Result struct {
 	Err     error
 	// Fields are the conflicted fields of a held ticket.
 	Fields []string
+	// Content is what a refused write tried to send.
+	Content string
 	// File is the file a milestone entry was to be committed under, which is
 	// what carries the name a person knows it by; empty for a ticket.
 	File string
@@ -658,7 +660,7 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 			// winner and replaces it, and a failure on the way must not lose
 			// the edit — for an epic, which has no file on disk, the entry is
 			// the only copy of it. A refused delete is dropped.
-			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Rejected, Err: sendErr})
+			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Rejected, Err: sendErr, Content: e.Content})
 			if e.Op == OpDelete {
 				if err := b.Settle(e); err != nil {
 					return results, err

@@ -1552,10 +1552,11 @@ func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
 // does passes whatever the ref says, or a held ticket whose ref moves again
 // could be neither resolved (stale) nor pulled (unsent).
 //
-// What passes is remembered for Record. A file strictly newer than the ref
-// that the ref never carried, with nothing queued, is remembered with no ref
-// at all: nobody knows what it was built on, so its push is refused and merged
-// rather than put over the ref.
+// What passes is remembered for Record. With nothing queued, the current ref is
+// remembered only for a file that is its bytes or carries its very stamp. Any
+// other file, a newer one or one the stamps cannot order included, is
+// remembered with no ref at all: nobody knows what it was built on, so its push
+// is refused and merged rather than put over the ref.
 func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	if y == nil || t == nil || y.Usable() != nil {
 		return nil
@@ -1576,7 +1577,9 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	if t.Doc() == nil {
 		return nil
 	}
-	if !queued && ref != nil && !ref.UpdatedAt.IsZero() && t.UpdatedAt.After(ref.UpdatedAt) {
+	// content is nil where the ref holds no readable ticket.
+	if !queued && sha != "" && !bytes.Equal(toLF(t.Doc().Bytes()), toLF(content)) &&
+		(ref == nil || t.UpdatedAt.IsZero() || !t.UpdatedAt.Equal(ref.UpdatedAt)) {
 		sha = ""
 	}
 	y.okMu.Lock()
