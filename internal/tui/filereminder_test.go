@@ -78,12 +78,12 @@ func TestTheRenderedHintNamesTheFilingCommand(t *testing.T) {
 	}
 
 	fill(fileReminder - 1)
-	if bar := m.statusBar(); strings.Contains(bar, "to file") || strings.Contains(bar, fileCommand) {
+	if bar := m.statusBar(m.height); strings.Contains(bar, "to file") || strings.Contains(bar, fileCommand) {
 		t.Errorf("below the threshold the board mentioned filing: %q", bar)
 	}
 
 	fill(fileReminder)
-	bar := m.statusBar()
+	bar := m.statusBar(m.height)
 	if !strings.Contains(bar, "to file") {
 		t.Errorf("at the threshold the board said nothing about filing: %q", bar)
 	}

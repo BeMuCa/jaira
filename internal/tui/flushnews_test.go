@@ -37,7 +37,7 @@ func TestTheFooterShowsEveryFlushReport(t *testing.T) {
 					t.Fatal(err)
 				}
 				m.width, m.height = width, 40
-				bare := strings.Count(m.statusBar(), "\n")
+				bare := strings.Count(m.statusBar(m.height), "\n")
 
 				msg := refFetchedMsg{}
 				msg.held, msg.tickets = ticketNews(reports)
@@ -52,7 +52,7 @@ func TestTheFooterShowsEveryFlushReport(t *testing.T) {
 					m.mode = modeBoard // the message is read and closed
 				}
 
-				footer := ansi.Strip(m.statusBar())
+				footer := ansi.Strip(m.statusBar(m.height))
 				if width == 80 && with == "arrival" && name == "merged first" {
 					t.Log("\n" + footer)
 				}
@@ -100,12 +100,12 @@ func TestAFlushReportWaitsUntilTheBoardShowedIt(t *testing.T) {
 	}
 	m.width, m.height = 80, 40
 	m.Update(refFetchedMsg{tickets: []string{"AAAAAA: merged"}})
-	m.flashAt = m.flashAt.Add(-2 * flashFor) // the person was on another screen
+	age(m) // the person was on another screen
 	m.Update(refFetchedMsg{arrivals: []refsync.Arrival{{ID: "01BBBBBBBBBBBBBBBBBBBBBBBB", Mine: true, Changed: true}}})
-	if footer := ansi.Strip(m.statusBar()); !strings.Contains(footer, "AAAAAA: merged") || !strings.Contains(footer, "is yours") {
+	if footer := ansi.Strip(m.statusBar(m.height)); !strings.Contains(footer, "AAAAAA: merged") || !strings.Contains(footer, "is yours") {
 		t.Errorf("lost:\n%s", footer)
 	}
-	m.flashAt = m.flashAt.Add(-2 * flashFor)
+	age(m)
 	if line := m.flashLine(); line != "" {
 		t.Errorf("seen news stays for ever: %q", line)
 	}

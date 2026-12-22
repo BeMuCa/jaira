@@ -127,6 +127,8 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 		},
 	}
 	cmd.Flags().BoolVar(&quiet, "quiet", false, "do not raise a desktop notification")
+	cmd.Flags().BoolVar(&g.noSend, "no-send", false, "for the background fetch: leave queued writes to a command whose output is read")
+	_ = cmd.Flags().MarkHidden("no-send")
 	return cmd
 }
 

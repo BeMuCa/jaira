@@ -92,10 +92,7 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 		// somebody working a whole day in the board left the team looking at
 		// yesterday's tickets — and their own accepted work came back as a
 		// card, because the ref still said what it said this morning.
-		reports, err := y.Flush()
-		if err != nil {
-			return refFetchedMsg{err: err}
-		}
+		reports, flushErr := y.Flush()
 		var merged []string
 		held, tickets := ticketNews(reports)
 		for _, r := range reports {
@@ -103,12 +100,19 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 				continue
 			}
 			if r.Merged {
-				name, _, _ := milestone.FileIdentity(strings.TrimSuffix(r.File, ".md"))
-				if r.File == "" {
-					name = r.ID
+				name := milestoneName(r)
+				if len(r.Conflicts) > 0 {
+					var fields []string
+					for _, c := range r.Conflicts {
+						fields = append(fields, c.Field)
+					}
+					name += " (both changed " + strings.Join(fields, ", ") + ": theirs kept, yours is a comment in the file)"
 				}
 				merged = append(merged, name)
 			}
+		}
+		if flushErr != nil {
+			return refFetchedMsg{merged: merged, held: held, tickets: tickets, err: flushErr}
 		}
 		arrivals, err := y.Incoming()
 		if err != nil || y.Store == nil {
@@ -126,10 +130,39 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 	}
 }
 
-// ticketNews words what a flush did to tickets, the held ones apart.
+// milestoneName is the name a report's milestone goes by.
+func milestoneName(r refsync.Report) string {
+	if r.File == "" {
+		return r.ID
+	}
+	name, _, _ := milestone.FileIdentity(strings.TrimSuffix(r.File, ".md"))
+	return name
+}
+
+// ticketNews words what a flush did that did not simply go out, the held
+// tickets apart. A merged milestone is worded by milestoneNews; an unsent
+// write (no remote reached) is the card's marker, not news.
 func ticketNews(reports []refsync.Report) (held, other []string) {
 	for _, r := range reports {
-		switch line := r.TicketLine(); {
+		line := r.TicketLine()
+		if line == "" {
+			name := r.ID
+			switch r.Kind {
+			case outbox.KindTicket:
+				name = ticket.Handle(r.ID)
+			case outbox.KindMilestone:
+				name = "milestone " + milestoneName(r)
+			case outbox.KindEpic:
+				name = "epic " + r.ID
+			}
+			switch {
+			case r.Outcome == outbox.Failed:
+				line = fmt.Sprintf("%s could not be sent: %v", name, r.Err)
+			case r.Outcome == outbox.Rejected && !r.Merged:
+				line = name + " was not sent: someone else wrote it first"
+			}
+		}
+		switch {
 		case line == "":
 		case r.Outcome == outbox.Held:
 			held = append(held, line)

@@ -647,21 +647,23 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 
 		switch {
 		case sendErr == nil:
+			// Collected before the entry is touched: what is returned with an
+			// error is still reported.
+			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
 			if err := b.settle(e, &sha); err != nil {
 				return results, err
 			}
-			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
 		case errors.Is(sendErr, gitref.ErrRaceLost):
 			// A refused write stays queued: its caller merges it into the
 			// winner and replaces it, and a failure on the way must not lose
 			// the edit — for an epic, which has no file on disk, the entry is
 			// the only copy of it. A refused delete is dropped.
+			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Rejected, Err: sendErr})
 			if e.Op == OpDelete {
 				if err := b.Settle(e); err != nil {
 					return results, err
 				}
 			}
-			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Rejected, Err: sendErr})
 		case errors.Is(sendErr, gitref.ErrOffline), errors.Is(sendErr, gitref.ErrNoGit):
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Unsent, Err: sendErr})
 			return results, nil

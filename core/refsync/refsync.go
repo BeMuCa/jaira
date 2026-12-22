@@ -905,10 +905,10 @@ func (y *Syncer) Flush() ([]Report, error) {
 			queued[e.ID] = e
 		}
 	}
-	results, err := y.Box.Flush(y.Repo)
-	if err != nil {
-		return nil, err
-	}
+	// An error can come with results, a refused delete among them that has
+	// already left the outbox: they are reported like any other and returned
+	// with it, so a caller words the reports before it looks at the error.
+	results, flushErr := y.Box.Flush(y.Repo)
 	reports := make([]Report, 0, len(results))
 	for _, r := range results {
 		if r.Outcome == outbox.Rejected && r.Kind == outbox.KindEpic {
@@ -939,7 +939,7 @@ func (y *Syncer) Flush() ([]Report, error) {
 		}
 		reports = append(reports, rep)
 	}
-	return reports, nil
+	return reports, flushErr
 }
 
 // mergeRefused keeps the edit of a milestone write the remote refused, because

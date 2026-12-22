@@ -374,7 +374,7 @@ func TestLinkedCardMovesTheBoardOnlyForALegendLine(t *testing.T) {
 		row, lines := bottom(out)
 
 		shift := 0
-		if !legendFits(m.statusBar(), w, linkLegend(m.cursorLinks(m.selected()), 4)) {
+		if !legendFits(m.statusBar(m.height), w, linkLegend(m.cursorLinks(m.selected()), 4)) {
 			shift = 1
 		}
 		if row != plainRow-shift || lines != plainLines {

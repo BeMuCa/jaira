@@ -87,7 +87,7 @@ func TestBoardHeadNamesADevBuild(t *testing.T) {
 	if !strings.Contains(first, "jaira dev") {
 		t.Errorf("board first line = %q, want it to name the dev build", first)
 	}
-	sb := m.statusBar()
+	sb := m.statusBar(m.height)
 	if strings.Contains(sb, "jaira dev") {
 		t.Errorf("status bar = %q, the version moved to the top left and must not be here", sb)
 	}

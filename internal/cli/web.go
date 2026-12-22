@@ -329,9 +329,6 @@ func addrInUse(err error) bool {
 // of not arriving becomes the error it shows as "push failed".
 func webPush(y *refsync.Syncer) error {
 	reports, err := y.Flush()
-	if err != nil {
-		return err
-	}
 	// Every one of them: the first alone could hide the held ticket whose
 	// fields the page has to show.
 	var lines []string
@@ -350,6 +347,12 @@ func webPush(y *refsync.Syncer) error {
 		default:
 			lines = append(lines, fmt.Sprintf("%s is %s", name, r.Outcome))
 		}
+	}
+	if err != nil {
+		if len(lines) == 0 {
+			return err
+		}
+		lines = append(lines, err.Error())
 	}
 	if len(lines) > 0 {
 		return errors.New(strings.Join(lines, "; "))
@@ -370,7 +373,7 @@ func fetchInChild(root string) error {
 	if err != nil {
 		return err
 	}
-	c := exec.Command(exe, "-C", root, "fetch")
+	c := exec.Command(exe, "-C", root, "fetch", "--no-send")
 	// The child would otherwise schedule a background fetch of its own.
 	c.Env = append(os.Environ(), refsync.FetchDisableEnv+"=1")
 	var stderr bytes.Buffer

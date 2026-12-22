@@ -33,9 +33,11 @@ func FetchTask(stateDir, boardRoot string, every time.Duration) bgrun.Task {
 	return bgrun.Task{
 		Stamp:      filepath.Join(stateDir, "fetch.json"),
 		DisableEnv: FetchDisableEnv,
-		Args:       []string{"fetch", "--json"},
-		Dir:        boardRoot,
-		Every:      every,
+		// --no-send: nobody reads this child's output, and a flush reports a
+		// merge only once.
+		Args:  []string{"fetch", "--json", "--no-send"},
+		Dir:   boardRoot,
+		Every: every,
 	}
 }
 

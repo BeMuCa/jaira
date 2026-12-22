@@ -102,6 +102,9 @@ func fileOnRefOnly(t *ticket.Ticket) (onRefOnly bool, why error) {
 	}
 	reports, err := refs.Flush()
 	if err != nil {
+		for _, r := range reports {
+			warnReport(r)
+		}
 		return false, err
 	}
 	// The same flush can merge or refuse OTHER tickets, and only this call
@@ -279,17 +282,16 @@ func resolveID(s *ticket.Store, arg string) string {
 // something. A read command therefore stays entirely off the network, which is
 // what keeps 'jaira list' instant.
 func flushRefs() {
-	if !refs.Dirty() {
+	if g.noSend || !refs.Dirty() {
 		return
 	}
 	reports, err := refs.Flush()
+	for _, r := range reports {
+		warnReport(r)
+	}
 	if err != nil {
 		warnRef(map[string]any{"error": err.Error()},
 			"jaira: warning: the ticket could not be sent to the remote: %v", err)
-		return
-	}
-	for _, r := range reports {
-		warnReport(r)
 	}
 }
 
