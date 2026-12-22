@@ -3,6 +3,7 @@ package cli
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -54,19 +55,43 @@ func (w *webSource) settingsNow() (*web.SettingsData, error) {
 	if err != nil {
 		return nil, err
 	}
-	db, err := lane.LoadDefaultBoard()
+	_, data, err := defaultBoardNow(set)
 	if err != nil {
 		return nil, err
 	}
+	d.DefaultBoard = data
+	return d, nil
+}
+
+// defaultBoardNow reads the default board file and what the page shows of it
+// against the lanes of set. The version covers only what is on and the
+// warnings, so a new lane that is off refuses no save.
+func defaultBoardNow(set *lane.Set) (*lane.DefaultBoard, web.DefaultBoardData, error) {
+	db, err := lane.LoadDefaultBoard()
+	if err != nil {
+		return nil, web.DefaultBoardData{}, err
+	}
 	on, opts := db.Selected(set)
-	d.DefaultBoard = web.DefaultBoardData{Lanes: []web.DefaultLane{}, Options: []web.DefaultOption{}, Warnings: lane.Validate(db, set)}
+	d := web.DefaultBoardData{Lanes: []web.DefaultLane{}, Options: []web.DefaultOption{}, Warnings: lane.Validate(db, set)}
+	lanes, options := []string{}, []string{}
 	for _, l := range set.Lanes {
-		d.DefaultBoard.Lanes = append(d.DefaultBoard.Lanes, web.DefaultLane{ID: l.ID, Name: l.Name, On: on[l.ID]})
+		d.Lanes = append(d.Lanes, web.DefaultLane{ID: l.ID, Name: l.Name, On: on[l.ID]})
+		if on[l.ID] {
+			lanes = append(lanes, l.ID)
+		}
 	}
 	for _, o := range set.Options() {
-		d.DefaultBoard.Options = append(d.DefaultBoard.Options, web.DefaultOption{Name: o, On: opts[o]})
+		d.Options = append(d.Options, web.DefaultOption{Name: o, On: opts[o]})
+		if opts[o] {
+			options = append(options, o)
+		}
 	}
-	return d, nil
+	j, err := json.Marshal([]any{lanes, options, d.Warnings})
+	if err != nil {
+		return nil, web.DefaultBoardData{}, err
+	}
+	d.Version = sha(j)
+	return db, d, nil
 }
 
 func (w *webSource) PatchSettings(p web.SettingsPatch) (*web.SettingsData, error) {
@@ -90,6 +115,16 @@ func (w *webSource) PatchSettings(p web.SettingsPatch) (*web.SettingsData, error
 	}
 	var board *lane.DefaultBoard
 	if b := p.DefaultBoard; b != nil {
+		// Check and write are one step, also for two repositories of one
+		// server and for two servers: w.mu is per repository.
+		if err := os.MkdirAll(filepath.Dir(lane.DefaultBoardPath()), 0o755); err != nil {
+			return nil, err
+		}
+		unlock, err := ticket.LockFile(lane.DefaultBoardPath() + ".lock")
+		if err != nil {
+			return nil, err
+		}
+		defer unlock()
 		set, err := lane.Load("")
 		if err != nil {
 			return nil, err
@@ -129,9 +164,10 @@ func (w *webSource) PatchSettings(p web.SettingsPatch) (*web.SettingsData, error
 
 // defaultBoardFrom is the default board the request selects: the lanes and
 // options of set that are named, in set's order, the prose of the file kept.
-// A name set does not have is refused.
+// A name set does not have is refused, and so is a version that is not the
+// current one.
 func defaultBoardFrom(set *lane.Set, p web.DefaultBoardPatch) (*lane.DefaultBoard, error) {
-	db, err := lane.LoadDefaultBoard()
+	db, data, err := defaultBoardNow(set)
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +188,9 @@ func defaultBoardFrom(set *lane.Set, p web.DefaultBoardPatch) (*lane.DefaultBoar
 	opts, err := want(p.Options, func(o string) bool { return slices.Contains(set.Options(), o) }, "option")
 	if err != nil {
 		return nil, err
+	}
+	if p.Version != data.Version {
+		return nil, fmt.Errorf("the default board changed since this page read it; check the boxes and save again: %w", web.ErrConflict)
 	}
 	db.Lanes, db.Options = nil, nil
 	for _, l := range set.Lanes {

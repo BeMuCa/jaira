@@ -80,7 +80,7 @@
 <dt>milestones</dt>
 <dd>
   <Picker label="milestones" rows={milestoneRows} readonly={!takes(ticket, 'milestones')} busy={busy('milestones')}
-    onpick={(m, on) => post(repo, ticket.id, 'milestones', '/milestones', on ? { add: [m] } : { remove: [m] }, m)} />
+    onpick={(m, on) => post(repo, ticket.id, 'milestones', '/milestones', on ? { add: [m] } : { remove: [m] })} />
   {#if err('milestones')}<span class="err">{err('milestones')}</span>{/if}
 </dd>
 <dt>epics</dt>

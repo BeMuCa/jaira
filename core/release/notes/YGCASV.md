@@ -1,0 +1,1 @@
+- On the web roadmap, read the red line above the graph after you close a dialog while its change is still being saved: a change the server refuses is now named there until you dismiss it or make it again.

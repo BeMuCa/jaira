@@ -1,4 +1,5 @@
 import type { BoardData } from '@/entities/board';
+import { noted, pushFailure } from '@/shared/lib/push';
 import { postMove } from '../api/move';
 import { merge, retries, worthTelling, type Group, type MoveResult, type Pendings, type Values } from './moves';
 import { draggable } from './select';
@@ -104,9 +105,9 @@ async function send(d: Dialog, groups: Group[]) {
   for (const g of groups) {
     let results: MoveResult[];
     try {
-      const answer = await postMove(repo, { ...g.body, ids: g.ids, to: d.to, from: Object.fromEntries(g.ids.map((id) => [id, d.from[id]])) });
+      const answer = await noted(repo, () => postMove(repo, { ...g.body, ids: g.ids, to: d.to, from: Object.fromEntries(g.ids.map((id) => [id, d.from[id]])) }));
       results = answer.results;
-      d.pushError = answer.push_error ?? d.pushError;
+      d.pushError = pushFailure(answer) || d.pushError;
     } catch (e) {
       // A retry that never arrived keeps the refusals, to be tried again.
       d.failed = (e as Error).message;

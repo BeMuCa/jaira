@@ -18,10 +18,12 @@ export const withCurrent = (choices: string[], current: string) =>
 
 export const choiceLabel = (v: string) => (v === '' ? 'none' : v);
 
-// The default board selection as the PATCH sends it: the ids and names that are on.
+// The default board selection as the PATCH sends it: the ids and names that are
+// on, and the version that was read.
 export const selection = (db: Settings['default_board']) => ({
   lanes: db.lanes.filter((l) => l.on).map((l) => l.id),
   options: db.options.filter((o) => o.on).map((o) => o.name),
+  version: db.version,
 });
 
 // The chat model row's second line: what applies, and where from.

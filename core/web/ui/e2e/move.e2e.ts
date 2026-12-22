@@ -8,7 +8,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { chromium, firefox, type Browser, type Page, type Route } from 'playwright';
+import { chromium, firefox, type Browser, type Locator, type Page, type Route } from 'playwright';
 
 const bin = resolve(process.env.JAIRA_BIN ?? assert.fail('JAIRA_BIN names the jaira binary under test'));
 const root = mkdtempSync(join(tmpdir(), 'jaira-e2e-'));
@@ -23,6 +23,9 @@ const file = (id: string) => {
   const dir = join(repo, '.jaira', 'tickets');
   return join(dir, readdirSync(dir).find((f) => f.startsWith(id))!);
 };
+
+const milestoneId = (name: string) =>
+  (JSON.parse(jaira('milestone', 'ls', '--json')).milestones as { id: string; name: string }[]).find((m) => m.name === name)!.id;
 
 // A ticket in the given lane. Fixtures may force; the page under test may not.
 function ticket(title: string, lane = 'todo'): string {
@@ -575,6 +578,17 @@ test('m opens the lane picker and moves the focused card', async () => {
   await picker().waitFor({ state: 'detached' });
 });
 
+test('a link with a filter and no repository opens the first one with that filter', async () => {
+  const [tagged, plain] = [ticket('linked tag'), ticket('linked plain')];
+  jaira('tag', tagged, 'linked');
+  await page.goto(`${url}#/?q=tag:linked`);
+  await page.reload();
+  await until(() => /#\/[^/?]+\/board/.test(page.url()), 'no repository was picked');
+  await card(tagged).waitFor();
+  assert.match(decodeURIComponent(page.url()), /q=tag:linked/);
+  assert.equal(await card(plain).count(), 0);
+});
+
 test('a click anywhere on a card opens it, and so does Enter on its title', async () => {
   const id = ticket('open me');
   await inLane(id, 'todo');
@@ -763,9 +777,11 @@ test('a milestone write that was not queued stays in the panel until dismissed',
   const id = ticket('unqueued');
   jaira('milestone', 'create', 'round');
   await page.reload();
+  const round = milestoneId('round');
   await page.route('**/tickets/*/milestones', async (r) => {
     const response = await r.fetch();
-    await r.fulfill({ response, json: { ...(await response.json()), push_error: 'could not be queued', not_queued: 'could not be queued' } });
+    const text = 'could not be queued';
+    await r.fulfill({ response, json: { ...(await response.json()), push_error: text, not_queued: text, unqueued: { [round]: text } } });
   });
   await card(id).locator('.handle').click();
   await panel().getByRole('button', { name: 'Change milestones' }).click();
@@ -780,6 +796,140 @@ test('a milestone write that was not queued stays in the panel until dismissed',
   assert.equal(await panel().getByText('not pushed yet').count(), 0);
   await warning.getByRole('button', { name: 'Dismiss' }).click();
   await warning.waitFor({ state: 'detached' });
+});
+
+// The board here has no remote, so no answer of it names a queued ticket. This
+// adds what a board with a remote answers for a write that was queued.
+const remote = (id: string) =>
+  page.route('**/tickets/**', async (r) => {
+    if (r.request().method() === 'GET') return r.fallback();
+    const response = await r.fetch();
+    await r.fulfill({ response, json: { ...(await response.json()), queued: [id] } });
+  });
+// A ticket write that is saved and could not be queued, as the panel shows it.
+const unqueued = () => panel().getByRole('status').filter({ hasText: 'could not be queued' });
+const open = async (id: string) => {
+  await page.reload();
+  await card(id).locator('.handle').click();
+};
+const titled = (title: string) => (JSON.parse(jaira('list', '--json')).tickets as { title: string }[]).filter((t) => t.title === title).length;
+
+test('a note that was saved but not queued is written once and warned about until queued or dismissed', async () => {
+  const id = ticket('held note');
+  // Epics live on a remote's refs and this board has none: its answers are made up.
+  await open(id);
+  await page.route(/\/epics(\/held-epic\/tickets)?$/, (r) =>
+    r.fulfill({ json: r.request().method() === 'GET' ? [{ name: 'held-epic', title: '', description: '', tickets: [], closed: false }] : {} }));
+  await unqueue('note', /\/notes$/, '', 'POST');
+  const box = panel().getByRole('textbox', { name: 'New note' });
+  const add = panel().getByRole('button', { name: 'Add note' });
+  const note = async (text: string) => {
+    await box.fill(text);
+    await add.click();
+    await panel().getByRole('listitem').filter({ hasText: text }).waitFor();
+  };
+  await box.fill('only once');
+  await add.dblclick();
+  await unqueued().waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await box.inputValue(), '');
+  assert.equal(readFileSync(file(id), 'utf8').split('only once').length, 2);
+  assert.equal(await unqueued().count(), 1);
+  assert.equal(await panel().getByText('not pushed yet').count(), 0);
+  const joined = page.waitForResponse((r) => r.url().endsWith('/epics/held-epic/tickets'));
+  await panel().getByRole('button', { name: 'Change epics' }).click();
+  await panel().getByRole('checkbox', { name: 'held-epic' }).click();
+  await joined;
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape'); // closes the picker
+  assert.equal(await unqueued().count(), 1, 'an epic write is not the ticket\'s');
+  await page.unrouteAll();
+  jaira('archive', id);
+  await panel().getByRole('button', { name: 'Restore' }).click();
+  await until(() => onBoard(id), 'not restored');
+  await page.waitForTimeout(500);
+  assert.equal(await unqueued().count(), 1, 'a restore queues nothing');
+  // An answer that names no queued ticket queued nothing: the warning stays.
+  await note('nothing queued');
+  assert.equal(await unqueued().count(), 1);
+  await remote(id);
+  await note('queued after all');
+  await unqueued().waitFor({ state: 'detached' });
+  await unqueue('note', /\/notes$/, '', 'POST');
+  await note('lost again');
+  await unqueued().getByRole('button', { name: 'Dismiss' }).click();
+  await unqueued().waitFor({ state: 'detached' });
+});
+
+test('a delete that could not be queued leaves the panel open with the warning', async () => {
+  const id = ticket('held delete');
+  await open(id);
+  // Not sent on: with the queueing failed the ticket is still on its ref, and shown.
+  const text = 'delete could not be queued';
+  await page.route('**/tickets/*', (r) =>
+    r.request().method() === 'DELETE' ? r.fulfill({ json: { unqueued: { [id]: text }, not_queued: text, push_error: text } }) : r.fallback());
+  await panel().getByRole('button', { name: 'Delete…' }).click();
+  await panel().getByRole('textbox', { name: /to delete$/ }).fill(show(id).handle);
+  await panel().getByRole('button', { name: 'Delete for good' }).click();
+  await unqueued().waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await panel().getByRole('article', { name: 'held delete' }).count(), 1);
+  await page.unrouteAll();
+  await remote(id);
+  await panel().getByRole('button', { name: 'Delete for good' }).click();
+  await panel().waitFor({ state: 'detached' });
+  assert.equal(onBoard(id), false);
+});
+
+test('the new ticket form and the panel after Save show a write that was not queued', async () => {
+  await unqueue('form', /\/tickets\/[^/]+$/, '', 'PATCH');
+  await lane('backlog').getByRole('button', { name: /^New ticket in/ }).click();
+  await page.getByLabel('Title of the new ticket').fill('held form');
+  await page.keyboard.press('Enter');
+  await panel().getByLabel('Goal').fill('kept');
+  await panel().getByRole('button', { name: 'Save', exact: true }).click();
+  await panel().getByRole('article', { name: 'held form' }).waitFor();
+  assert.equal(await unqueued().count(), 1);
+});
+
+test('a new ticket that could not be queued is made once, and its form says so', async () => {
+  await unqueue('create', /\/tickets$/, '', 'POST');
+  await lane('backlog').getByRole('button', { name: /^New ticket in/ }).click();
+  await page.getByLabel('Title of the new ticket').fill('held create');
+  await page.keyboard.press('Enter');
+  await panel().getByRole('button', { name: 'Save', exact: true }).waitFor();
+  await unqueued().waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByLabel('Title of the new ticket').count(), 0);
+  assert.equal(titled('held create'), 1);
+});
+
+test('a follow-up that could not be queued is made once and opens with the warning', async () => {
+  const id = ticket('held source', 'signoff');
+  await open(id);
+  await unqueue('follow', /\/tickets$/, '', 'POST');
+  await panel().getByRole('button', { name: 'Raise follow-up' }).click();
+  const title = await panel().getByRole('form', { name: 'Follow-up' }).getByRole('textbox').first().inputValue();
+  await panel().getByRole('button', { name: 'Save follow-up' }).click();
+  await panel().getByRole('article', { name: title }).waitFor();
+  await unqueued().waitFor();
+  assert.equal(titled(title), 1);
+});
+
+test('a move that could not be queued says moved and the warning in the dialog', async () => {
+  const id = ticket('held move');
+  await page.route('**/tickets/move', async (r) => {
+    const response = await r.fetch();
+    const json = await response.json();
+    const text = 'move could not be queued';
+    json.results[0] = lost(json.results[0], text);
+    await r.fulfill({ response, json: { ...json, queued: [], unqueued: { [id]: text }, not_queued: text, push_error: text } });
+  });
+  await inLane(id, 'todo');
+  await drag(id, 'backlog');
+  await dialog().getByRole('status').filter({ hasText: 'move could not be queued' }).waitFor();
+  assert.equal(await dialog().getByText('moved', { exact: true }).count(), 1);
+  assert.equal(await dialog().getByText('Not pushed yet').count(), 0);
 });
 
 test('a card in flight stays put, cannot be dragged, and no older answer moves it back', async () => {
@@ -1147,10 +1297,15 @@ async function holdBack(method: string, path: RegExp, refuse = false) {
   };
 }
 
-// A settings write from another tab or the terminal.
+const settingsOf = (key: string) => page.evaluate(async (k) => (await fetch(`/api/repos/${k}/settings`)).json(), key);
+
+// A settings write from another tab or the terminal. A default board names the
+// version that is current then.
 const patchElsewhere = (key: string, p: object) =>
   page.evaluate(async ([k, p]) => {
-    const res = await fetch(`/api/repos/${k}/settings`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: p });
+    const body = JSON.parse(p);
+    if (body.default_board) body.default_board.version = (await (await fetch(`/api/repos/${k}/settings`)).json()).default_board.version;
+    const res = await fetch(`/api/repos/${k}/settings`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
   }, [key, JSON.stringify(p)]);
@@ -1328,6 +1483,231 @@ test('a value typed back while a save of a left repo is out hides nothing saved 
   await patchElsewhere(one, { logbook_days: was.logbook_days });
 });
 
+test('a default board changed elsewhere is not undone by a save here', async () => {
+  const { one } = await repoTwo();
+  await page.reload();
+  await page.locator('#set-days').waitFor();
+  const [first, second] = [page.locator('.boxes input').nth(0), page.locator('.boxes input').nth(1)];
+  const was = await settingsOf(one);
+  const lanesOn = async () => ((await settingsOf(one)).default_board.lanes as Ticked).slice(0, 2).map((l) => l.on);
+  const [a, b] = await lanesOn();
+  assert.deepEqual([await first.isChecked(), await second.isChecked()], [a, b]);
+
+  await second.click();
+  await patchElsewhere(one, { default_board: boardOf(was.default_board, true) });
+  await press('Save default board');
+  await page.getByRole('alert').getByText('changed since this page read it').waitFor();
+  assert.deepEqual(await lanesOn(), [!a, b], 'the refused save wrote something');
+  await until(async () => (await first.isChecked()) === !a, 'the change made elsewhere is not shown');
+  assert.equal(await second.isChecked(), !b, 'the tick is gone');
+
+  await press('Save default board');
+  await page.locator('p.saved').getByText('Saved').waitFor();
+  assert.deepEqual(await lanesOn(), [!a, !b]);
+  await patchElsewhere(one, { default_board: boardOf(was.default_board) });
+});
+
+test('Save default board waits for its own answer', async () => {
+  const { one } = await repoTwo();
+  await page.reload();
+  await page.locator('#set-days').waitFor();
+  const was = await settingsOf(one);
+  const save = page.getByRole('button', { name: 'Save default board' });
+
+  const release = await holdBack('PATCH', /\/settings$/);
+  await page.locator('.boxes input').nth(0).click();
+  await save.click();
+  await until(() => save.isDisabled(), 'the button takes a second press');
+  await release();
+  await page.unrouteAll();
+  await page.locator('.boxes input').nth(1).click();
+  await save.click();
+  await page.locator('p.saved').getByText('Saved').waitFor();
+  assert.equal(await page.getByRole('alert').count(), 0);
+  await patchElsewhere(one, { default_board: boardOf(was.default_board) });
+});
+
+// A value of the select other than the ones named.
+const otherValue = async (select: Locator, ...not: string[]) =>
+  (await select.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))).find((v) => !not.includes(v))!;
+
+for (const [row, id] of [['agents per ticket', '#set-dispatch'], ['chat model', '#set-model'], ['notes language', '#set-lang']]) {
+  test(`a refused ${row} goes back to the saved value`, async () => {
+    await repoTwo();
+    await page.reload();
+    const select = page.locator(id);
+    const alert = page.locator('.row', { has: select }).getByRole('alert');
+    const was = await select.inputValue();
+    await page.route('**/settings', (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 409, json: { error: 'refused' } }) : r.continue()));
+    await select.selectOption(await otherValue(select, was));
+    await alert.getByText('refused').waitFor();
+    await until(async () => (await select.inputValue()) === was, 'the refused value stays selected');
+    await page.waitForTimeout(500); // the read after the save
+    assert.deepEqual([await select.inputValue(), await alert.innerText()], [was, 'refused']);
+  });
+}
+
+test('an older refusal does not take away a newer pick', async () => {
+  const { one } = await repoTwo();
+  await page.reload();
+  const select = page.locator('#set-lang');
+  const was = await select.inputValue();
+  const first = await otherValue(select, was);
+  const second = await otherValue(select, was, first);
+  // Each PATCH waits for its own answer: the first is refused while the second is out.
+  const held: Route[] = [];
+  await page.route('**/settings', (r) => (r.request().method() === 'PATCH' ? void held.push(r) : r.continue()));
+  await select.selectOption(first);
+  await select.selectOption(second);
+  await until(() => held.length === 2, 'two saves never sent');
+  await held[0].fulfill({ status: 409, json: { error: 'refused' } });
+  await page.getByRole('alert').getByText('refused').waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await select.inputValue(), second, 'the newer pick is taken away');
+  await held[1].continue();
+  await page.locator('p.saved').getByText('Saved').waitFor();
+  await page.waitForTimeout(500);
+  assert.deepEqual([await select.inputValue(), (await settingsOf(one)).language], [second, second]);
+  await page.unrouteAll();
+  await patchElsewhere(one, { language: was });
+});
+
+test('a pick whose answer is lost shows what was saved', async () => {
+  const { one } = await repoTwo();
+  await page.reload();
+  const select = page.locator('#set-lang');
+  const was = await select.inputValue();
+  const picked = await otherValue(select, was);
+  await page.route('**/settings', async (r) => {
+    if (r.request().method() !== 'PATCH') return r.continue();
+    await r.fetch();
+    await r.abort();
+  });
+  await select.selectOption(picked);
+  await page.getByRole('alert').waitFor();
+  await page.waitForTimeout(500); // the read after the save
+  assert.deepEqual([await select.inputValue(), (await settingsOf(one)).language], [picked, picked]);
+  await page.unrouteAll();
+  await patchElsewhere(one, { language: was });
+});
+
+const editor = () => page.locator('section[aria-label="Lanes"]');
+const laneRow = (i: number) => editor().locator('ol li').nth(i);
+const textarea = () => page.getByRole('textbox', { name: 'Lane file' });
+const lanesOf = (key: string) =>
+  page.evaluate(async (k) => ((await (await fetch(`/api/repos/${k}/lane-editor`)).json()) as { lanes: { id: string }[] }).lanes.map((l) => l.id), key);
+const moveElsewhere = (key: string, id: string, delta: number) =>
+  page.evaluate(async ([k, id, delta]) => {
+    const res = await fetch(`/api/repos/${k}/lane-editor/lanes/${id}/move`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delta }) });
+    if (!res.ok) throw new Error(await res.text());
+  }, [key, id, delta] as const);
+
+// Switches to repo two and waits for its own editor.
+async function lanesOfTwo(toTwo: () => Promise<unknown>) {
+  await toTwo();
+  await until(async () => (await page.locator('#set-model').inputValue()) === 'model-of-two' && (await laneRow(0).count()) === 1, 'repo two never shown');
+}
+
+for (const [what, method, path, refuse] of [
+  ['move answer', 'POST', 'lanes/[^/]+/move', false],
+  ['move refusal', 'POST', 'lanes/[^/]+/move', true],
+  ['Edit answer', 'GET', 'lanes/[^/]+/file', false],
+  ['Edit refusal', 'GET', 'lanes/[^/]+/file', true],
+  ['Save answer', 'PUT', 'lanes/[^/]+/file', false],
+  ['Save refusal', 'PUT', 'lanes/[^/]+/file', true],
+  ['Reload answer', 'GET', 'lanes/[^/]+/file', false],
+] as const) {
+  test(`a late ${what} of a repo left behind changes nothing in the lane editor`, async () => {
+    const { one, toTwo } = await repoTwo();
+    const [id] = await lanesOf(one);
+    await laneRow(0).waitFor();
+    // Only repo one's requests are held.
+    const held = new RegExp(`/repos/${one}/lane-editor/${path}$`);
+    const move = what.startsWith('move');
+    if (what.startsWith('Save') || what === 'Reload answer') {
+      await laneRow(0).getByRole('button', { name: 'Edit' }).click();
+      await textarea().waitFor();
+    }
+    if (what === 'Reload answer') {
+      await page.route((u) => held.test(u.pathname), (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 409, json: { error: 'changed' } }) : r.fallback()));
+      await editor().getByRole('button', { name: 'Save', exact: true }).click();
+      await editor().getByRole('button', { name: 'Reload from disk' }).waitFor();
+    }
+    const release = await holdBack(method, held, refuse);
+    if (move) await page.getByRole('button', { name: `Move ${id} right` }).click();
+    else if (what.startsWith('Edit')) await laneRow(0).getByRole('button', { name: 'Edit' }).click();
+    else if (what.startsWith('Save')) await editor().getByRole('button', { name: 'Save', exact: true }).click();
+    else await editor().getByRole('button', { name: 'Reload from disk' }).click();
+
+    await lanesOfTwo(toTwo);
+    assert.ok(await laneRow(0).getByRole('button', { name: /^Move .* right$/ }).isEnabled(), 'Move right waits for repo one');
+    assert.ok(await laneRow(0).getByRole('button', { name: 'Edit' }).isEnabled(), 'Edit waits for repo one');
+    if (what === 'Edit answer') {
+      await laneRow(1).getByRole('button', { name: 'Edit' }).click();
+      await textarea().waitFor();
+      await until(() => textarea().evaluate((t) => t === document.activeElement), 'the file of repo two never focused');
+      const own = await textarea().inputValue();
+      await release();
+      assert.equal(await textarea().inputValue(), own);
+      assert.ok(await textarea().evaluate((t) => t === document.activeElement), 'the focus left the file');
+    } else {
+      const before = await editor().innerText();
+      await release();
+      assert.equal(await editor().innerText(), before);
+      assert.equal(await page.locator('#lane-file').count(), 0);
+    }
+    await page.unrouteAll();
+    if (what === 'move answer') await moveElsewhere(one, id, -1);
+  });
+}
+
+test('a repo switch closes the lane file and its questions', async (t) => {
+  const { one, toOne, toTwo } = await repoTwo();
+  const lane = '---\nid: mate-check\nname: Mate check\ndescription: d\nagentic: false\n---\n\n# Prompt\n\np\n';
+  const files = [join(repo, '.jaira', 'shared', 'mate'), join(root, 'two', '.jaira', 'shared', 'mate'), join(env.JAIRA_HOME!, 'lanes')].map((dir) => {
+    mkdirSync(dir, { recursive: true });
+    return join(dir, 'mate-check.md');
+  });
+  t.after(() => files.forEach((f) => rmSync(f, { force: true })));
+  const [id] = await lanesOf(one);
+  const switched = async () => {
+    await lanesOfTwo(toTwo);
+    assert.deepEqual(
+      [await page.locator('#lane-file').count(), await editor().getByRole('button', { name: 'Keep' }).count(), await editor().getByRole('button', { name: 'Overwrite' }).count()],
+      [0, 0, 0],
+    );
+    await toOne();
+    await laneRow(0).waitFor();
+  };
+
+  await laneRow(0).getByRole('button', { name: 'Remove' }).click();
+  await editor().getByRole('button', { name: 'New lane…' }).click();
+  await textarea().fill('typed for repo one');
+  assert.equal(await editor().getByRole('button', { name: 'Keep' }).count(), 1, id);
+  await switched();
+
+  for (const f of files) writeFileSync(f, lane);
+  await page.reload();
+  await editor().getByRole('button', { name: 'Adopt…' }).click();
+  await editor().getByRole('button', { name: 'Overwrite' }).waitFor();
+  await switched();
+});
+
+test('a move still out when the repo is left is shown on coming back', async () => {
+  const { one, toOne, toTwo } = await repoTwo();
+  const [id, next] = await lanesOf(one);
+  await laneRow(0).waitFor();
+  const release = await holdBack('POST', new RegExp(`/repos/${one}/lane-editor/lanes/[^/]+/move$`));
+  await page.getByRole('button', { name: `Move ${id} right` }).click();
+  await lanesOfTwo(toTwo);
+  await toOne();
+  await laneRow(0).locator('code', { hasText: id }).waitFor();
+  await release();
+  await until(async () => (await laneRow(0).locator('code').first().innerText()) === next, 'the order from before the move is shown');
+  await page.unrouteAll();
+  await moveElsewhere(one, id, -1);
+});
+
 // The roadmap of two repositories, a milestone of its own in each. Every call
 // makes new names: the second repository keeps them in the running server.
 let round = 0;
@@ -1365,7 +1745,7 @@ async function roadmaps() {
     async untouched() {
       await page.waitForTimeout(500);
       assert.deepEqual(
-        [await bubble(`two-${n}`).count(), await bubble(`one-a${n}`).count(), await modal().count(), await page.locator('aside.detail').count(), await page.locator('p.mark').allInnerTexts()],
+        [await bubble(`two-${n}`).count(), await bubble(`one-a${n}`).count(), await modal().count(), await page.locator('aside.detail').count(), await page.locator('.mark').allInnerTexts()],
         [1, 0, 0, 0, []],
       );
     },
@@ -1381,6 +1761,16 @@ async function roadmaps() {
 }
 const modal = () => page.locator('dialog[open]');
 const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+const refusals = () => page.locator('.mark.error');
+
+// Sends the write, closes its dialog while the request is out, then has it refused.
+async function refusedUnseen(method: string, path: RegExp, send: () => Promise<void>) {
+  const release = await holdBack(method, path, true);
+  await send();
+  await page.keyboard.press('Escape');
+  await until(async () => (await modal().count()) === 0, 'Escape left the dialog open');
+  await release();
+}
 
 type Road = Awaited<ReturnType<typeof roadmaps>>;
 const plusButton = () => page.locator('svg .plus').first().click();
@@ -1470,9 +1860,355 @@ for (const [how, refuse, again] of [
     await again(m);
     await release();
     assert.deepEqual([await modal().count(), await modal().getByRole('alert').count()], [1, 0]);
+    assert.equal(await refusals().count(), refuse ? 1 : 0);
     if (!refuse) assert.equal(await page.getByLabel('Name').inputValue(), 'typed since');
   });
 }
+
+for (const [name, method, path, send] of WRITES) {
+  // What the page calls the change: the milestone it is about, and the place.
+  const about = (m: Road) => ({ create: `new-${m.a} after ${m.a}`, connect: `${m.b} after ${m.a}` })[name] ?? m.a;
+
+  test(`a ${name} refused after its dialog was closed is told on the page`, async () => {
+    const m = await roadmaps();
+    await refusedUnseen(method, path, () => send(m));
+    const [text, ...more] = await refusals().allInnerTexts();
+    assert.equal(more.length, 0);
+    assert.ok(text?.includes(`${about(m)} failed: refused`), `the page says: ${text}`);
+    await press('Dismiss');
+    assert.equal(await refusals().count(), 0);
+  });
+
+  test(`a ${name} refused with its dialog open is told in the dialog only`, async () => {
+    const m = await roadmaps();
+    const release = await holdBack(method, path, true);
+    await send(m);
+    await release();
+    assert.equal(await modal().getByRole('alert').innerText(), 'refused');
+    assert.equal(await refusals().count(), 0);
+  });
+}
+
+test('a refusal on the page outlives another write and goes when the change is sent again', async () => {
+  const m = await roadmaps();
+  await refusedUnseen('POST', /\/unplace$/, async () => {
+    await askRemove(m);
+    await press('Remove');
+  });
+  const coloured = page.waitForResponse((r) => r.url().endsWith('/colour'));
+  await press('Next colour');
+  await coloured;
+  await page.waitForTimeout(500);
+  assert.equal(await refusals().count(), 1);
+  await page.unrouteAll();
+  await press('Remove from roadmap');
+  await press('Remove');
+  await until(async () => (await modal().count()) === 0, 'the second Remove left its dialog open');
+  assert.equal(await refusals().count(), 0);
+});
+
+// An answer as the server gives it when what the write was of could not be queued.
+const lost = (json: { id?: string; queued?: string[] }, not_queued: string) => ({
+  ...json, not_queued, queued: json.queued?.filter((id) => id !== json.id),
+  ...(json.id ? { unqueued: { [json.id]: not_queued } } : {}),
+});
+// Answers the writes on path as the server does when the ref could not be queued.
+const unqueue = (name: string, path: RegExp, push = '', method = '') =>
+  page.route((u) => path.test(u.pathname), async (r) => {
+    if (method && r.request().method() !== method) return r.fallback();
+    const response = await r.fetch();
+    const not_queued = `${name} could not be queued`;
+    await r.fulfill({ response, json: { ...lost(await response.json(), not_queued), push_error: push ? `${not_queued}; ${push}` : not_queued } });
+  });
+const warnings = () => page.locator('div.mark[role=status]');
+const warned = async () => (await warnings().allInnerTexts()).map((t) => t.replace(/\s*Dismiss$/, ''));
+// The board here has no remote: this adds to each roadmap write's answer what a
+// board with one says it queued. A route set after it answers first.
+const queuing = () =>
+  page.route((u) => /\/milestones(\/|$)/.test(u.pathname), async (r) => {
+    if (r.request().method() === 'GET') return r.fallback();
+    const response = await r.fetch();
+    const json = await response.json();
+    await r.fulfill({ response, json: { ...json, queued: [json.id] } });
+  });
+// Presses Next colour on this milestone and waits for the answer to show.
+async function recolour(m: Road, name: string) {
+  await m.bubble(name).click();
+  const answered = page.waitForResponse((r) => r.url().endsWith('/colour'));
+  await press('Next colour');
+  await answered;
+  await page.waitForTimeout(500);
+}
+
+test('a roadmap warning of a change not queued stays until dismissed or its milestone is queued', async () => {
+  const m = await roadmaps();
+  await unqueue('first', /\/colour$/);
+  await recolour(m, m.a);
+  assert.deepEqual(await warned(), ['first could not be queued']);
+  await unqueue('second', /\/colour$/);
+  await recolour(m, m.b);
+  assert.deepEqual((await warned()).sort(), ['first could not be queued', 'second could not be queued']);
+  await page.unrouteAll();
+  await queuing();
+  await recolour(m, m.b);
+  assert.deepEqual(await warned(), ['first could not be queued']);
+  // A Save that changes nothing queues nothing: the warning stays.
+  await page.unrouteAll();
+  const same = page.waitForResponse((r) => r.request().method() === 'PATCH');
+  await m.bubble(m.a).click();
+  await press('Edit');
+  await press('Save');
+  assert.equal((await (await same).json()).queued, undefined);
+  await page.waitForTimeout(500);
+  assert.deepEqual(await warned(), ['first could not be queued']);
+  await queuing();
+  await m.bubble(m.b).click();
+  const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
+  await press('Edit');
+  await press('Save');
+  await saved;
+  await page.waitForTimeout(500);
+  assert.deepEqual(await warned(), ['first could not be queued'], 'a write of another milestone');
+  await recolour(m, m.a);
+  assert.deepEqual(await warned(), []);
+  await unqueue('third', /\/colour$/);
+  await recolour(m, m.a);
+  await press('Dismiss');
+  assert.deepEqual(await warned(), []);
+});
+
+test('a push failure beside a change not queued is told once each', async () => {
+  const m = await roadmaps();
+  await unqueue('it', /\/colour$/, 'remote is away');
+  await recolour(m, m.a);
+  assert.deepEqual(await page.locator('p.mark').allInnerTexts(), ['Saved here, but not pushed: remote is away']);
+  assert.deepEqual(await warned(), ['it could not be queued']);
+  assert.equal(await page.getByText('it could not be queued').count(), 1);
+  await page.unrouteAll();
+  await recolour(m, m.b);
+  assert.equal(await page.locator('p.mark').count(), 0);
+  assert.deepEqual(await warned(), ['it could not be queued']);
+  await press('Dismiss');
+  await page.route('**/colour', async (r) => {
+    const response = await r.fetch();
+    await r.fulfill({ response, json: { ...(await response.json()), push_error: 'remote is away' } });
+  });
+  await recolour(m, m.b);
+  assert.deepEqual(await page.locator('p.mark').allInnerTexts(), ['Saved here, but not pushed: remote is away']);
+  assert.deepEqual(await warned(), []);
+});
+
+test('a roadmap warning belongs to its repo', async () => {
+  const m = await roadmaps();
+  await unqueue('late', /\/colour$/);
+  let open = () => {};
+  const gate = new Promise<void>((r) => (open = r));
+  await page.route('**/colour', async (r) => {
+    await gate;
+    await r.fallback(); // on to unqueue; holdBack would go past it
+  });
+  await m.bubble(m.a).click();
+  await press('Next colour');
+  await m.toTwo();
+  const answered = page.waitForResponse((r) => r.url().endsWith('/colour'));
+  open();
+  await answered;
+  await m.untouched();
+  await page.goBack();
+  await m.bubble(m.a).waitFor();
+  assert.deepEqual(await warned(), ['late could not be queued']);
+  await page.evaluate(() => (location.hash = location.hash.replace('/roadmap', '/board')));
+  await page.locator('section.lane').first().waitFor();
+  await page.goBack();
+  await m.bubble(m.a).waitFor();
+  assert.deepEqual(await warned(), ['late could not be queued']);
+});
+
+for (const firstUnqueued of [false, true]) {
+  test(`a late answer of an older write ${firstUnqueued ? 'does not restore' : 'does not clear'} a newer warning`, async () => {
+    const m = await roadmaps();
+    let asked = 0;
+    let open = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    await page.route('**/colour', async (r) => {
+      const mine = ++asked;
+      const response = await r.fetch();
+      if (mine === 1) await gate;
+      const json = await response.json();
+      const outcome = (mine === 1) === firstUnqueued ? { not_queued: 'lost', push_error: 'lost', unqueued: { [json.id]: 'lost' } } : { queued: [json.id] };
+      await r.fulfill({ response, json: { ...json, ...outcome } });
+    });
+    const want = firstUnqueued ? [] : ['lost'];
+    await m.bubble(m.a).click();
+    await press('Next colour');
+    await until(() => asked === 1, 'the first write was not sent');
+    const second = page.waitForResponse((r) => r.url().endsWith('/colour'));
+    await press('Next colour');
+    await second;
+    await page.waitForTimeout(500);
+    assert.deepEqual(await warned(), want);
+    const first = page.waitForResponse((r) => r.url().endsWith('/colour'));
+    open();
+    await first;
+    await page.waitForTimeout(500);
+    assert.deepEqual(await warned(), want);
+  });
+}
+
+test('an older answer of the panel does not clear a newer roadmap warning', async () => {
+  const id = ticket('slow panel');
+  const m = await roadmaps();
+  let open = () => {};
+  const gate = new Promise<void>((r) => (open = r));
+  await page.route('**/tickets/*/milestones', async (r) => {
+    const response = await r.fetch();
+    await gate;
+    const json = await response.json();
+    await r.fulfill({ response, json: { ...json, queued: [milestoneId(m.a)] } });
+  });
+  await unqueue('newer', /\/colour$/);
+  await address(id);
+  await panel().getByRole('button', { name: 'Change milestones' }).click();
+  const sent = page.waitForRequest((r) => r.url().endsWith('/milestones') && r.method() === 'POST');
+  await panel().getByRole('checkbox', { name: m.a, exact: true }).click();
+  await sent;
+  await panel().getByRole('button', { name: 'Close panel' }).click();
+  await recolour(m, m.a);
+  assert.deepEqual(await warned(), ['newer could not be queued']);
+  const answered = page.waitForResponse((r) => r.url().endsWith('/milestones') && r.request().method() === 'POST');
+  open();
+  await answered;
+  await page.waitForTimeout(500);
+  assert.deepEqual(await warned(), ['newer could not be queued']);
+});
+
+test('a milestone queued from the ticket panel ends its roadmap warning', async () => {
+  const id = ticket('roadmap member');
+  const m = await roadmaps();
+  await unqueue('panel', /\/colour$/);
+  await recolour(m, m.a);
+  assert.deepEqual(await warned(), ['panel could not be queued']);
+  await page.route('**/tickets/*/milestones', async (r) => {
+    const response = await r.fetch();
+    await r.fulfill({ response, json: { ...(await response.json()), queued: [milestoneId(m.a)] } });
+  });
+  await address(id);
+  await panel().getByRole('button', { name: 'Change milestones' }).click();
+  await panel().getByRole('checkbox', { name: m.a, exact: true }).click();
+  await until(async () => (await warnings().count()) === 0, 'the roadmap warning stayed');
+});
+
+test('a refused change sent again after a rename ends its line', async () => {
+  const m = await roadmaps();
+  await refusedUnseen('POST', /\/unplace$/, async () => {
+    await askRemove(m);
+    await press('Remove');
+  });
+  await page.unrouteAll();
+  await edit(m);
+  await page.getByLabel('Name', { exact: true }).fill(`${m.a}-renamed`);
+  await press('Save');
+  await m.bubble(`${m.a}-renamed`).click();
+  assert.equal(await refusals().count(), 1);
+  await press('Remove from roadmap');
+  await press('Remove');
+  await until(async () => (await modal().count()) === 0, 'the second Remove left its dialog open');
+  assert.equal(await refusals().count(), 0);
+});
+
+// Holds the writes to these paths; answer(i, refuse) lets the ith one go.
+async function heldWrites(method: string, path: RegExp) {
+  const held: ((refuse: boolean) => void)[] = [];
+  await page.route((u) => path.test(u.pathname), async (r) => {
+    if (r.request().method() !== method) return r.fallback();
+    const refuse = await new Promise<boolean>((open) => held.push(open));
+    await (refuse ? r.fulfill({ status: 409, json: { error: 'refused' } }) : r.continue());
+  });
+  return async (i: number, refuse: boolean) => {
+    await until(async () => held.length > i, 'the write was not sent');
+    const answered = page.waitForResponse((r) => r.request().method() === method && path.test(new URL(r.url()).pathname));
+    held[i](refuse);
+    await answered;
+    await page.waitForTimeout(500);
+  };
+}
+const escape = async () => {
+  await page.keyboard.press('Escape');
+  await until(async () => (await modal().count()) === 0, 'Escape left the dialog open');
+};
+const saveEdit = async (m: Road, shownAs: string, name: string, goal = '') => {
+  await m.bubble(shownAs).click();
+  await press('Edit');
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Goal').fill(goal);
+  await press('Save');
+};
+const EDIT = /\/milestones\/[^/]+$/;
+
+for (const [end, lines] of [['lands', 0], ['is refused too', 1]] as const) {
+  test(`a refusal of an older send of the same change is dropped, and the newer one ${end}`, async () => {
+    const m = await roadmaps();
+    const answer = await heldWrites('PATCH', EDIT);
+    for (let i = 0; i < 2; i++) {
+      await saveEdit(m, m.a, `${m.a}-one`);
+      await escape();
+    }
+    await answer(0, true);
+    assert.equal(await refusals().count(), 0);
+    await answer(1, end !== 'lands');
+    assert.equal(await refusals().count(), lines);
+  });
+}
+
+for (const [other, name, goal] of [['another name', 'two', ''], ['only a new goal', '', 'ship it']] as const) {
+  test(`a refused rename stays when ${other} is saved, and goes when it is sent again`, async () => {
+    const m = await roadmaps();
+    const answer = await heldWrites('PATCH', EDIT);
+    await saveEdit(m, m.a, `${m.a}-one`);
+    await escape();
+    const second = name ? `${m.a}-${name}` : m.a;
+    await saveEdit(m, m.a, second, goal);
+    await escape();
+    await answer(0, true);
+    assert.equal(await refusals().count(), 1);
+    await answer(1, false);
+    assert.equal(await refusals().count(), 1);
+    assert.match(await refusals().innerText(), new RegExp(`name ${m.a}-one`));
+    await page.unrouteAll();
+    await saveEdit(m, second, `${m.a}-one`);
+    await until(async () => (await modal().count()) === 0, 'the rename sent again left its dialog open');
+    assert.equal(await refusals().count(), 0);
+  });
+}
+
+test('a refused connect stays when another place is connected, and goes when it is sent again', async () => {
+  const m = await roadmaps();
+  const c = `${m.a}-c`;
+  await page.evaluate(async (name) => {
+    const key = location.hash.split('/')[1];
+    await fetch(`/api/repos/${key}/milestones`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, goal: '', after: [] }) });
+  }, c);
+  await m.bubble(c).waitFor();
+  const connectAt = async (at: string) => {
+    await m.bubble(at).click();
+    await press(`Add a milestone after ${at}`);
+    await press('Connect an existing one');
+    await modal().getByRole('button', { name: m.b, exact: true }).click();
+  };
+  const answer = await heldWrites('POST', /\/connect$/);
+  await connectAt(m.a);
+  await escape();
+  await connectAt(c);
+  await escape();
+  await answer(0, true);
+  await answer(1, false);
+  assert.equal(await refusals().count(), 1);
+  assert.match(await refusals().innerText(), new RegExp(`Connect ${m.b} after ${m.a} failed`));
+  await page.unrouteAll();
+  await connectAt(m.a);
+  await until(async () => (await modal().count()) === 0, 'the connect sent again left its dialog open');
+  assert.equal(await refusals().count(), 0);
+});
 
 test('a repo switch clears the roadmap notice', async () => {
   const m = await roadmaps();

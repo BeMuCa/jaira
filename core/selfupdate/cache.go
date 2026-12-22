@@ -97,12 +97,12 @@ func Write(c Check) error {
 
 // Stale reports whether c should be refreshed: an absent or unparseable
 // cache (ok == false) always is, and so is one whose CheckedAt is more than
-// MaxAge old.
+// MaxAge old, or more than MaxAge ahead of this clock.
 func Stale(c Check, ok bool) bool {
 	if !ok {
 		return true
 	}
-	return time.Since(c.CheckedAt) > MaxAge
+	return time.Since(c.CheckedAt).Abs() > MaxAge
 }
 
 // Disabled reports whether the background release check has been switched

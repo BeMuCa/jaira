@@ -35,6 +35,9 @@ type DefaultBoardData struct {
 	Lanes    []DefaultLane   `json:"lanes"`
 	Options  []DefaultOption `json:"options"`
 	Warnings []string        `json:"warnings"`
+	// Version is the hash of what is on plus the warnings. A save names the
+	// version it read and is refused 409 when that is no longer current.
+	Version string `json:"version"`
 }
 
 // SettingsData is every setting the terminal's settings screen edits.
@@ -58,6 +61,7 @@ type SettingsData struct {
 type DefaultBoardPatch struct {
 	Lanes   []string `json:"lanes"`
 	Options []string `json:"options"`
+	Version string   `json:"version"`
 }
 
 // SettingsPatch sets settings: a nil one stays as it is. Unknown keys are
@@ -167,7 +171,7 @@ func (h *Hub) configRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+s, h.config(func(c Config, _ http.ResponseWriter, _ *http.Request) (any, error) { return c.Settings() }))
 	mux.HandleFunc("PATCH "+s, h.config(func(c Config, w http.ResponseWriter, r *http.Request) (any, error) {
 		var p SettingsPatch
-		if err := need(w, r, &p, `{"logbook_days": 28, "dispatch": "lanes|worker", "chat_model": ..., "language": ..., "default_board": {"lanes": [...], "options": [...]}}`); err != nil {
+		if err := need(w, r, &p, `{"logbook_days": 28, "dispatch": "lanes|worker", "chat_model": ..., "language": ..., "default_board": {"lanes": [...], "options": [...], "version": "<from GET settings>"}}`); err != nil {
 			return nil, err
 		}
 		return c.PatchSettings(p)

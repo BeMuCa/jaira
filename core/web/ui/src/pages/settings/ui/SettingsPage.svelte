@@ -30,9 +30,12 @@
   let saved = $state('');
   let days = $state<string | null>(null);
   let ticks = $state<Ticks>({});
+  // What a select was set to while its save is out. Without it Svelte sees no
+  // change after a refusal and leaves the refused value on screen.
+  let picks = $state<Record<string, string>>({});
   const shownDays = $derived(days ?? String(s?.logbook_days ?? ''));
   const db = $derived(s && withTicks(s.default_board, ticks));
-  const saving: Record<string, number> = {}; // writes out, by row
+  const saving = $state<Record<string, number>>({}); // writes out, by row
   const putBack = () => s && ({ days, ticks } = settle(days, ticks, s, saving));
 
   const shown = createShown(fetchSettings, (x) => {
@@ -45,6 +48,7 @@
     untrack(() => {
       days = null;
       ticks = {};
+      picks = {};
       errors = {};
       saved = '';
       void shown.load(r);
@@ -81,7 +85,12 @@
     void write('days', { logbook_days: r.days });
   }
 
-  const pickValue = (e: Event) => (e.currentTarget as HTMLSelectElement).value;
+  async function pick(row: 'dispatch' | 'chat_model' | 'language', e: Event) {
+    const v = (e.currentTarget as HTMLSelectElement).value;
+    picks[row] = v;
+    await write(row, { [row]: v } as SettingsPatch);
+    if (picks[row] === v) delete picks[row];
+  }
   function toggle(key: string, on: boolean) {
     ticks[key] = on;
     putBack();
@@ -97,7 +106,7 @@
     <h3>This browser</h3>
     <div class="row">
       <label for="set-theme">Theme</label>
-      <select id="set-theme" value={mode} onchange={(e) => onmode(pickValue(e) as Mode)}>
+      <select id="set-theme" value={mode} onchange={(e) => onmode(e.currentTarget.value as Mode)}>
         <option value="system">system</option>
         <option value="light">light</option>
         <option value="dark">dark</option>
@@ -123,7 +132,7 @@
 
       <div class="row">
         <label for="set-dispatch">Agents per ticket</label>
-        <select id="set-dispatch" value={s.dispatch} onchange={(e) => write('dispatch', { dispatch: pickValue(e) })}>
+        <select id="set-dispatch" value={picks.dispatch ?? s.dispatch} onchange={(e) => pick('dispatch', e)}>
           {#each s.dispatch_choices as c}<option value={c}>{c}</option>{/each}
         </select>
         <p class="hint">lanes: one new agent per lane (jaira-dispatcher). worker: one agent carries the ticket, only a fresh-context lane such as review gets a new one (jaira-worker).</p>
@@ -132,16 +141,16 @@
 
       <div class="row">
         <label for="set-model">Chat model</label>
-        <select id="set-model" value={s.chat_model} onchange={(e) => write('model', { chat_model: pickValue(e) })}>
+        <select id="set-model" value={picks.chat_model ?? s.chat_model} onchange={(e) => pick('chat_model', e)}>
           {#each withCurrent(s.chat_model_choices, s.chat_model) as c}<option value={c}>{choiceLabel(c)}</option>{/each}
         </select>
         <p class="hint">The model the cockpit's explain and discuss chats start on, for everybody on this board (.jaira/chat-model). {chatModelNote(s)}</p>
-        {#if errors.model}<p class="error" role="alert">{errors.model}</p>{/if}
+        {#if errors.chat_model}<p class="error" role="alert">{errors.chat_model}</p>{/if}
       </div>
 
       <div class="row">
         <label for="set-lang">Notes language</label>
-        <select id="set-lang" value={s.language} onchange={(e) => write('language', { language: pickValue(e) })}>
+        <select id="set-lang" value={picks.language ?? s.language} onchange={(e) => pick('language', e)}>
           {#each withCurrent(s.language_choices, s.language) as c}<option value={c}>{choiceLabel(c)}</option>{/each}
         </select>
         <p class="hint">The language the cockpit shows a review's notes in, rewritten short by a cheap model, for you only. none shows them as the ticket has them.</p>
@@ -169,7 +178,7 @@
         </fieldset>
       </div>
       {#each s.default_board.warnings as w}<p class="warn">{w}</p>{/each}
-      <p><button onclick={() => db && write('board', { default_board: selection(db) })}>Save default board</button></p>
+      <p><button disabled={!!saving.board} onclick={() => db && write('board', { default_board: selection(db) })}>Save default board</button></p>
       {#if errors.board}<p class="error" role="alert">{errors.board}</p>{/if}
     </section>
   {/if}

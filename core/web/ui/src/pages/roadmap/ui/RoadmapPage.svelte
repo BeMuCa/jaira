@@ -5,7 +5,10 @@
     type Connectable, type Milestone, type MilestoneFields, type Roadmap, type Written,
   } from '@/entities/milestone';
   import { controlOwns, keyTaken } from '@/shared/lib/keys';
+  import { message } from '@/shared/lib/message';
+  import { noted, pushFailure } from '@/shared/lib/push';
   import { createShown } from '@/shared/lib/shown';
+  import { dismissUnqueued, unqueuedOf } from '@/features/edit-ticket';
   import { ChoosePlus, ConfirmRemove, ConnectPicker, MilestoneForm } from '@/features/edit-milestone';
   import { picture, same, settle, slotOf, step, targets, RoadmapGraph, type Dir, type Target } from '@/widgets/roadmap-graph';
 
@@ -23,6 +26,11 @@
   let data = $state<Roadmap | null>(null);
   let loadError = $state('');
   let notice = $state(''); // a write that stands although the remote could not be reached
+  // Refusals whose dialog was closed, by the change: the action, the milestone ID
+  // (a name can change in between) and everything the request sends. Only the
+  // same change sent again ends a line: one line too many is better than a change
+  // that failed in silence. what and why are what the page says.
+  let refused = $state<Record<string, { what: string; why: string }>>({});
   let sel = $state<Target>({ kind: 'bubble', id: '' }); // settles on the first bubble once there is a roadmap
   let detail = $state(''); // the milestone whose tickets are listed
   let removing = $state(''); // the milestone x or the drawer asked to remove; the dialog and remove() both read this, never open or selected
@@ -33,6 +41,7 @@
   let plus = $state<Connectable & { where: string }>({ after: [], choices: [], where: '' });
   let dialogError = $state('');
   let turn = 0; // moves when another dialog is asked for: a late answer leaves that one alone
+  const asked: Record<string, number> = {}; // sends per change: the newest one decides what the page says
   let dlg = $state<HTMLDialogElement>();
   let graph = $state<{ focusTarget(t: Target, keep?: boolean): void }>();
   let closing = false; // the dialog giving focus back must not move the selection
@@ -77,6 +86,7 @@
       sel = { kind: 'bubble', id: '' };
       detail = '';
       notice = '';
+      refused = {};
       close();
     });
   });
@@ -92,8 +102,12 @@
   // then. A refusal throws; the roadmap is read again either way, because a
   // rename can land while the rest is refused.
   async function write(fn: () => Promise<Written>): Promise<Written | null> {
-    const w = await shown.write(fn);
-    if (w) notice = w.push_error ? `Saved here, but not pushed: ${w.push_error}` : '';
+    // Noted inside: the warning is this repo's even when another is shown by then.
+    const w = await shown.write(() => noted(repo, fn, ''));
+    if (w) {
+      const failed = pushFailure(w);
+      notice = failed ? `Saved here, but not pushed: ${failed}` : '';
+    }
     return w;
   }
 
@@ -103,6 +117,23 @@
     dialogError = '';
   };
   const labelOf = (id: string) => byId[id]?.label ?? id;
+  // A write sent from a dialog. Null means there is no dialog left to act on: a
+  // refusal is thrown only while its dialog is open, and told on the page else.
+  async function dialogWrite(key: string, what: string, fn: () => Promise<Written>): Promise<Written | null> {
+    const mine = turn;
+    const k = `${repo}/${key}`;
+    const n = (asked[k] = (asked[k] ?? 0) + 1);
+    delete refused[key];
+    try {
+      const w = await write(fn);
+      return mine === turn ? w : null;
+    } catch (e) {
+      if (mine === turn) throw e;
+      if (n === asked[k]) refused[key] = { what, why: message(e) };
+      return null;
+    }
+  }
+
   const whereText = (after: string[]) => (after.length ? `after ${labelOf(after[0])}` : 'as a swimlane of its own');
 
   // True when this [+] opened its dialog.
@@ -136,24 +167,33 @@
   }
 
   async function submit(f: MilestoneFields) {
-    const mine = turn;
-    const { mode, id } = form;
-    const w = await write(() => (mode === 'create' ? createMilestone(repo, { ...f, after: plus.after }) : editMilestone(repo, id, f)));
-    if (mine !== turn) return;
-    const made = mode === 'create' ? w?.id : id;
+    const { mode, id, initial } = form;
+    const sent = mode === 'create' ? { ...f, after: plus.after } : f;
+    // What tells two lines apart: of an edit, the fields that differ from what the form showed.
+    const changed = [
+      f.name !== initial.name && `name ${f.name}`,
+      f.goal !== initial.goal && `goal "${f.goal}"`,
+      f.after && f.after.join(', ') !== initial.after && `after "${f.after.join(', ')}"`,
+    ].filter(Boolean).join(', ');
+    const what = mode === 'create'
+      ? `Create ${f.name} ${whereText(plus.after)}${f.goal ? `, goal "${f.goal}"` : ''}`
+      : `Edit ${labelOf(id)}${changed ? ` (${changed})` : ''}`;
+    const key = `${mode}/${id}/${JSON.stringify(sent)}`;
+    const w = await dialogWrite(key, what, () => (mode === 'create' ? createMilestone(repo, sent) : editMilestone(repo, id, sent)));
+    if (!w) return;
+    const made = mode === 'create' ? w.id : id;
     if (made) sel = { kind: 'bubble', id: made };
     close();
   }
 
   async function pick(id: string) {
-    const mine = turn;
+    const what = `Connect ${plus.choices.find((c) => c.id === id)?.label ?? labelOf(id)} ${whereText(plus.after)}`;
     try {
-      await write(() => connectMilestone(repo, id, plus.after));
-      if (mine !== turn) return;
+      if (!(await dialogWrite(`connect/${id}/${JSON.stringify(plus.after)}`, what, () => connectMilestone(repo, id, plus.after)))) return;
       sel = { kind: 'bubble', id };
       close();
     } catch (e) {
-      if (mine === turn) dialogError = (e as Error).message;
+      dialogError = message(e);
     }
   }
 
@@ -169,12 +209,10 @@
   async function remove() {
     const id = removing;
     if (!id) return;
-    const mine = turn;
     try {
-      await write(() => unplaceMilestone(repo, id));
-      if (mine === turn) close();
+      if (await dialogWrite(`remove/${id}`, `Remove ${labelOf(id)}`, () => unplaceMilestone(repo, id))) close();
     } catch (e) {
-      if (mine === turn) dialogError = (e as Error).message;
+      dialogError = message(e);
     }
   }
 
@@ -223,6 +261,12 @@
     <p class="keys">Arrows move, Enter opens, e edit, c colour, x remove, n new at a [+], b show on board.</p>
   </header>
   {#if loadError}<p class="mark error" role="alert">The roadmap could not be read: {loadError}</p>{/if}
+  {#each Object.entries(refused) as [key, { what, why }] (key)}
+    <div class="mark error" role="alert">{what} failed: {why} <button class="dismiss" onclick={() => delete refused[key]}>Dismiss</button></div>
+  {/each}
+  {#each unqueuedOf(repo, '') as [milestone, text] (milestone)}
+    <div class="mark" role="status">{text} <button class="dismiss" onclick={() => dismissUnqueued(repo, '', milestone)}>Dismiss</button></div>
+  {/each}
   {#if notice}<p class="mark" role="status">{notice}</p>{/if}
 
   {#if data}
@@ -299,6 +343,7 @@
   .keys { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--muted); }
   .mark { margin: 0 1.25rem 0.5rem; padding: 0.35rem 0.7rem; border-radius: var(--radius-sm); font-size: 0.85rem; border: 1px solid var(--line); color: var(--waiting); overflow-wrap: anywhere; }
   .mark.error { color: var(--error); border-color: currentColor; }
+  .dismiss { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 0 0.5rem; cursor: pointer; }
   .body { flex: 1; min-height: 0; display: flex; }
   .graph { flex: 1; min-width: 0; overflow: auto; padding: 0.5rem 0.75rem; }
   .empty { color: var(--muted); margin: 0.5rem 1.25rem; }

@@ -1,0 +1,2 @@
+- When the web board shows that a ticket change "could not be queued for the remote", do not make it again: it is saved. Fix the cause it names and follow the step beside it, or teammates will not get the change; an API answer is 200 with that text in not_queued and at the start of push_error, where it was 500.
+- When the web board says that a new ticket could not be queued for the remote, do not create it again: it exists. Fix the cause and change it once, and teammates get it.
