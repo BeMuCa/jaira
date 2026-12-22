@@ -17,7 +17,7 @@ import {
 import { body, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, stoneOf, workerKey, workersOf } from './overview.ts'
-import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
+import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
   acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
@@ -282,7 +282,10 @@ function keep($: EngineInterface, ticket: string, report: Report): Promise<void>
     const root = await project($)
     const key = keyOf(root, ticket)
     const before = await stored($, key)
-    await setLast($, key, capped([{ ...report, text: clipReport(report.text) }, ...before]))
+    // By the time each came: one that waited for Haiku is kept after a later one.
+    const older = before.findIndex(r => r.at <= report.at)
+    const at = older < 0 ? before.length : older
+    await setLast($, key, capped([...before.slice(0, at), { ...report, text: clipReport(report.text) }, ...before.slice(at)]))
     const tickets = projectKeys(await $.store.keys(), root)
     for (const old of tickets.slice(0, Math.max(0, tickets.length - TICKETS))) await $.store.delete(old)
   })
@@ -336,9 +339,9 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
 
 // Haiku's word on a message the rules leave unclear: the model that said to
 // file it, by the name the answer carries; undefined for anything else - not
-// switched on, unsure, no answer in time, no network - and the message wakes.
+// switched on, too long, unsure, no answer in time, no network - and the message wakes.
 async function filedBy($: EngineInterface, said: string): Promise<string | undefined> {
-  if (!isHaikuOn(await settingsJson($))) return undefined
+  if (!fitsHaiku(said) || !isHaikuOn(await settingsJson($))) return undefined
   try {
     const r = await $.model.complete({ model: HAIKU, system: HAIKU_RULES, prompt: haikuPrompt(said), maxTokens: HAIKU_ANSWER_TOKENS, timeoutMs: HAIKU_TIMEOUT_MS })
     return r.isAnswered && isMeasured(r.model ?? '') && isFiled(r.text) ? r.model : undefined

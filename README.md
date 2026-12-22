@@ -905,10 +905,10 @@ changes for anybody.
 - `"message-filter": "haiku"` in `~/.jaira/settings.json` lets the newest Haiku
   read the messages the rules are not sure about, one small request each (under
   3000 tokens, billed to your Claude account). Only its plain "file it" holds a
-  message back; unsure, an error, no network or no answer within ten seconds
-  lets it through. `Held back:` counts what a rule and what Haiku held, and
-  `/cockpit report <id>` names the model. Off by default; any other value, or
-  taking the line out, switches it off at once.
+  message back; unsure, an error, no network, no answer within ten seconds or a
+  message over 2000 bytes lets it through. `Held back:` counts what a rule and
+  what Haiku held, and `/cockpit report <id>` names the model. Off by default;
+  any other value, or taking the line out, switches it off at once.
 - Of what reaches the chat, short reports arrive whole; a long one is marked
   as shortened and keeps its first line, its questions and options, and where
   the work stands. `/cockpit report <id>` shows held and shortened ones whole.

@@ -1,7 +1,7 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
-import { HAIKU_RULES } from '../hooks/haiku.ts'
+import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { durationOf, stoneSize } from '../hooks/overview.ts'
 import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
@@ -1311,6 +1311,20 @@ describe('waiting for you', () => {
     expect(w.haikuAsked).toEqual([])
   })
 
+  test('a message too long for Haiku wakes unasked, whatever stands in its middle', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    w.haiku = () => filed()
+    await startSession($)
+    const steps = (word: string) => Array.from({ length: 20 }, (_, i) => `${word} ${i}: the parser reads one more form and the notes say which.`).join('\n')
+    for (const middle of ['keep the old flag?', 'the work is paused here until Berk has merged VW1WB1 into master', 'the lexer is next']) {
+      const text = `T8QS1Y in work.\n${steps('step')}\n${middle}\n${steps('form')}\nThe parser goes on.`
+      expect(new TextEncoder().encode(text).length).toBeGreaterThan(MESSAGE_BYTES)
+      expect((await receive($, text)).consumed).toBeUndefined()
+    }
+    expect(w.haikuAsked).toEqual([])
+  })
+
   test('what the rules or the ticket decide is never put to Haiku', async ($, on) => {
     const w = world(on, { herdr: true })
     switchOn(w)
@@ -1321,6 +1335,26 @@ describe('waiting for you', () => {
       expect((await receive($, text)).consumed).toBeUndefined()
     }
     expect(w.haikuAsked).toEqual([])
+  })
+
+  test('a message that waited for Haiku stays behind one that came after it', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    let answer: (() => void) | undefined
+    w.haiku = async () => {
+      await new Promise<void>(go => (answer = go))
+      return filed()
+    }
+    await startSession($)
+    const slow = receive($, UNCLEAR)
+    for (let i = 0; i < 20 && answer === undefined; i++) await w.clock.settle()
+    const came = Date.now()
+    while (Date.now() <= came) {}
+    await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')
+    answer!()
+    await slow
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(text!.indexOf('testing done')).toBeLessThan(text!.indexOf('step 3 of 5'))
   })
 
   test('two messages at once are each judged by their own answer', async ($, on) => {
