@@ -1,6 +1,9 @@
 package ticket
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // DropLeadingTitle removes the body's opening "# <title>" heading. Every new
 // ticket's body starts with one (see NewBody), but the pane already
@@ -24,7 +27,7 @@ func DropLeadingTitle(rest string) string {
 // StripChecklistSections removes what a screen draws from the three checklist
 // sections itself - the items, the proof kept for each and the Plan placeholder -
 // so it is not printed twice. Any other line stays under its heading, and a
-// section with nothing left goes, heading included.
+// section with nothing left goes, its heading too when that is only the name.
 func StripChecklistSections(body string) string {
 	lines := strings.Split(body, "\n")
 	kinds := [][]string{PlanHeadings(), DoDHeadings(), AfterDoneHeadings()}
@@ -77,8 +80,13 @@ func StripChecklistSections(body string) string {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "#") {
 			closeSection()
-			if kindOf(trimmed) >= 0 {
+			if k := kindOf(trimmed); k >= 0 {
 				head = len(out)
+				// Only a bare section name may go; a heading saying more is text.
+				name := dashAsSpace.Replace(strings.TrimLeft(trimmed, "# "))
+				kept = !slices.ContainsFunc(kinds[k], func(n string) bool {
+					return strings.EqualFold(name, dashAsSpace.Replace(n))
+				})
 			}
 		} else if drawn[i] {
 			line = "" // keeps the lines around it apart

@@ -42,6 +42,15 @@ func TestStripChecklistSectionsKeepsProse(t *testing.T) {
 			body: "## Plan\n\none\n\n## Options\n\n- [ ] o\n\n## Plan\n\ntwo\n",
 			want: []string{"one", "two", "- [ ] o"},
 		},
+		"headings with their own text stay": {
+			body: "### Plan B: after the freeze\n\n- [ ] item\n\n## Progress\n\n#plan the rollout with ops\n",
+			want: []string{"### Plan B: after the freeze", "#plan the rollout with ops"},
+			gone: []string{"item"},
+		},
+		"section names in any case, with dash or underscore": {
+			body: "## PLAN\n\n## Definition-of-Done\n\n## definition_of_done\n\n## After-Done\n\n- [ ] item\n\n#steps\n",
+			gone: []string{"#", "item"},
+		},
 		"empty sections": {
 			body: "## Plan\n\n## Definition of Done\n\n\n## After done\n",
 			gone: []string{"#"},

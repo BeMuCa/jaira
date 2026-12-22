@@ -1010,7 +1010,12 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 			l = strings.TrimPrefix(l, "- ")
 			lead := strings.Repeat(" ", 13)
 			if first {
-				lead = styMeta.Render(fmt.Sprintf("%-12s", strings.ToLower(label))) + " "
+				name := strings.ToLower(label)
+				lead = styMeta.Render(fmt.Sprintf("%-12s", name)) + " "
+				if lipgloss.Width(name) > 12 {
+					// Wider than its column: a line of its own, or the text beside it overflows.
+					lead = styleLines(styMeta, wrap(name, width, 0)) + "\n" + strings.Repeat(" ", 13)
+				}
 				first = false
 			}
 			b.WriteString(lead + wrap(l, max(10, width-14), 13) + "\n")
