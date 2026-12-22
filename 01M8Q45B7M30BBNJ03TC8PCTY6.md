@@ -4,7 +4,7 @@ title: "Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende
 status: done
 ready: true
 creator: Berk
-assignee: Berk
+assignee: Sascha
 goal: "Das Board sieht mit und ohne z wieder aus wie im alten Stand, den Berk als deutlich besser kennt, und z laesst bei einem Filter ohne Treffer nicht nur leere Streifen uebrig."
 context: |-
   Berk 30.11., zwei Screenshots aus jaira 0.6.10-dggq8q (master + DGGQ8Q):
@@ -24,8 +24,8 @@ commits:
   - 17cff629a7ea20db6d85daa7b12a8001a86a6040
   - 35b7597d1510848d1adb49e0732a63ac292d000f
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-12-07T11:42:02Z
-updated-by: Berk
+updated-at: 2026-12-22T19:57:33Z
+updated-by: Sascha
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
 outcome-what: "Under z every empty lane is again its own thin strip with its full name (4QMKAF fold reverted in internal/tui/view.go, lanefold_test.go removed); when every lane would be thin (a filter with no hits) the cursor lane stays full."
@@ -93,3 +93,4 @@ stop-after-fix: "true"
 - **2026-11-30 21:18 · Berk** — review: done at 35b7597d1
 - **2026-11-30 21:18 · Berk** — report: 4QMKAF-Faltung zurueck, Cursor-Lane voll bei lauter leeren Lanes (35b7597d1) | signoff | DoD 5 fuer Berk; Ticket-Datei uncommitted im Worktree (Lane ohne Code)
 - **2026-12-07 11:41 · Berk** — Berk accepted in the chat on 07.12.2026 (DoD 5 seen by him), Claude executed the move
+- **2026-12-22 19:57 · Sascha** — Sascha took this ticket over from Berk
