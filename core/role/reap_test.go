@@ -441,6 +441,64 @@ func TestReapKeepsWhatIsNotFinished(t *testing.T) {
 	}
 }
 
+// A recorded folder that lost its .git is no worktree with a detached HEAD: it
+// is named as what it is, and stays, since what is left in it may exist nowhere
+// else. Inside another repository git would answer for that one instead, with
+// its branch and its board.
+func TestReapKeepsAFolderThatIsNoWorktreeAnyMore(t *testing.T) {
+	t.Parallel()
+	noGit := func(t *testing.T, r *reapRig) {
+		if err := os.Remove(filepath.Join(r.wt, ".git")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, c := range map[string]struct {
+		setup func(t *testing.T, r *reapRig)
+		why   string
+	}{
+		"no .git": {noGit, r0 + " is not a git worktree any more"},
+		"no .git, inside another repository": {func(t *testing.T, r *reapRig) {
+			noGit(t, r)
+			r.git(t, filepath.Dir(r.wt), "init", "-q", "-b", "elsewhere")
+		}, r0 + " is not a git worktree any more"},
+		"a .git that points nowhere": {func(t *testing.T, r *reapRig) {
+			r.write(t, filepath.Join(r.wt, ".git"), "gitdir: "+filepath.Join(r.repo, "gone")+"\n")
+		}, "git cannot read " + r0 + ": fatal: not a git repository"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newReapRig(t)
+			r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))
+			r.write(t, r.shown, `{"status":"done"}`)
+			left := filepath.Join(r.wt, ".env")
+			r.write(t, left, "KEY=1\n")
+			c.setup(t, r)
+
+			out := r.run(t, r.repo, "reap.sh")
+			// The whole output: no line of git's own beside the reason.
+			if want := "kept AB12CD: " + strings.ReplaceAll(c.why, r0, r.wt); !strings.HasPrefix(out, want) || strings.Count(out, "\n") != 1 {
+				t.Errorf("want the one line %q, got:\n%s", want, out)
+			}
+			if _, err := os.Stat(left); err != nil {
+				t.Errorf("what was left in the folder went: %v", err)
+			}
+			if r.closedTabs() != "" || len(r.records(t)) != 2 {
+				t.Errorf("a tab was closed: %q, records %v", r.closedTabs(), r.records(t))
+			}
+
+			// Once the person has deleted it, the next round finishes the ticket.
+			if err := os.RemoveAll(r.wt); err != nil {
+				t.Fatal(err)
+			}
+			r.git(t, r.repo, "worktree", "prune")
+			out = r.run(t, r.repo, "reap.sh")
+			if !strings.Contains(out, "deleted branch feat/ab12cd") || len(r.records(t)) != 0 {
+				t.Errorf("the ticket was not finished, records %v:\n%s", r.records(t), out)
+			}
+		})
+	}
+}
+
 // herdr gives a closed tab's ids out again after a restart: a record whose
 // pane now sits in a tab labelled for something else closes nothing, and
 // goes, since the tab it named is gone.

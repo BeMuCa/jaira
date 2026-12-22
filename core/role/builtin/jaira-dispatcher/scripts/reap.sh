@@ -25,7 +25,10 @@ a GitHub fork — and no forge is asked about a pull request. A merged one is ke
   - one of its worktrees has changes that are not committed, as
     uncommitted.sh beside this file counts them (ticket and milestone files,
     which the board's refs hold, do not count),
-  - one of its worktrees has a detached HEAD,
+  - one of its worktrees has a detached HEAD, or git cannot read it,
+  - one of its recorded folders is still there but has no .git of its own any
+    more: what is left in it may exist nowhere else, so it is yours to look
+    through and delete; the round after that finishes the ticket,
   - something still runs in one of its worktrees, as busy.sh beside this
     file tells it: a lock a worker set for a long job (jaira-busy in the
     worktree's git directory), a process whose working directory is in it
@@ -109,7 +112,7 @@ if [ "${HERDR_ENV:-}" != 1 ] && [ -n "${HC_TERMINAL_ID:-}" ] \
   herdr="$here/herdr-hc.sh"
 fi
 common="$(git -C "$root" rev-parse --git-common-dir)"
-panes="$(cd "$root" && cd "$common" && pwd)/jaira/panes"
+panes="$(cd "$root" && cd "$common" && pwd -P)/jaira/panes"
 # No record, nothing to ask the forge about: the round costs nothing.
 ls "$panes"/* >/dev/null 2>&1 || exit 0
 # One run at a time per repository: every person's cockpit and every teamlead
@@ -140,6 +143,11 @@ herdr_up=""; "$herdr" tab list >/dev/null 2>&1 && herdr_up=1
 
 field() { sed -n "s/^$1=//p" "$2" | head -1; }
 
+# Whether a recorded folder still is a worktree. Asked of its .git and not of
+# git: in a folder without one, git -C goes up and answers for whatever
+# repository lies around it.
+is_worktree() { [ -e "$1/.git" ]; }
+
 # Asks herdr about one pane or tab: 'hget pane get <id>'. Its answer lands in
 # $hout, empty when herdr says the id does not exist - "not_found" is hc's
 # kind, "pane_not_found" old herdr's code; not command_not_found and the like,
@@ -169,7 +177,11 @@ if [ -n "$herdr_up" ]; then
     pane="$(field pane "$f")"
     [ "$pane" != "${HERDR_PANE_ID:-${HC_TERMINAL_ID:-}}" ] || continue
     w="$(field worktree "$f")"
-    [ -d "$w" ] || w="$root"
+    # A folder this repository does not answer for — gone, without its .git, or
+    # inside another repository — is not asked: close-tab.sh would read the
+    # ticket off that one's board, or never close the tab.
+    gd="$(cd "${w:-/}" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /)" && pwd -P)" || gd=""
+    [ "$gd/jaira/panes" = "$panes" ] || w="$root"
     "$here/close-tab.sh" ${dry:+--dry-run} --reap --pane "$pane" "$(field ticket "$f")" "$w" || true
   done
 fi
@@ -330,6 +342,7 @@ for t in $(for f in "$panes"/*; do [ -f "$f" ] && ticket_of "$f"; done | sort -u
     { [ "$w" = "$main" ] || [ "$w" = "$root" ]; } && continue
     case " ${wts[*]-} " in *" $w "*) continue ;; esac
     wts+=("$w")
+    is_worktree "$w" || continue
     [ -n "$branch" ] || branch="$(git -C "$w" symbolic-ref --short HEAD 2>/dev/null || true)"
   done
   [ -n "$branch" ] || branch="${JAIRA_BRANCH_PREFIX:-feat}/$(printf '%s' "$t" | tr '[:upper:]' '[:lower:]')"
@@ -380,9 +393,15 @@ for t in $(for f in "$panes"/*; do [ -f "$f" ] && ticket_of "$f"; done | sort -u
 
   dirty=""
   for w in "${wts[@]+"${wts[@]}"}"; do
+    if ! is_worktree "$w"; then
+      dirty="$w is not a git worktree any more: it has no .git"; break
+    fi
     # A detached HEAD — a rebase paused, a commit checked out — may carry
     # commits no branch holds, and removing the worktree would lose them.
-    if ! git -C "$w" symbolic-ref -q HEAD >/dev/null; then dirty="$w has a detached HEAD"; break; fi
+    # Only exit 1 says so; anything else is git failing to read the worktree.
+    rc=0; e="$(git -C "$w" symbolic-ref -q HEAD 2>&1 >/dev/null)" || rc=$?
+    if [ "$rc" = 1 ]; then dirty="$w has a detached HEAD"; break; fi
+    if [ "$rc" != 0 ]; then dirty="git cannot read $w: $(tail -1 <<<"$e")"; break; fi
     # What no commit and no ref holds: the rule close-tab.sh asks as well.
     # --force below would delete it.
     if ! d="$("$here/uncommitted.sh" "$w")"; then dirty="git status failed in $w"; break; fi
