@@ -172,6 +172,13 @@ func runBoard(m tea.Model) error {
 	stop := queueEvents()
 	defer stop()
 	_, err := tea.NewProgram(m).Run()
+	// News the board never drew (quit under a dialog, or before its page came)
+	// is reported only once: it is printed instead of lost.
+	if b, ok := m.(interface{ Unseen() []string }); ok {
+		for _, line := range b.Unseen() {
+			fmt.Fprintln(os.Stderr, "jaira:", line)
+		}
+	}
 	return err
 }
 

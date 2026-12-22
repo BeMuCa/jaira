@@ -206,7 +206,7 @@ func TestBoardHeadCarriesTheVersionIndicator(t *testing.T) {
 	if got := stripANSI(lines[1]); !strings.Contains(got, "^ 1.3.0") {
 		t.Errorf("board second line = %q, want the release pill under the version", got)
 	}
-	if sb := m.statusBar(); strings.Contains(sb, "1.3.0") || strings.Contains(sb, "jaira 1.0.0") {
+	if sb := m.statusBar(m.height); strings.Contains(sb, "1.3.0") || strings.Contains(sb, "jaira 1.0.0") {
 		t.Errorf("status bar = %q, want no version indicator", sb)
 	}
 }

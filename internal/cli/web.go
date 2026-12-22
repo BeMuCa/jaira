@@ -329,20 +329,30 @@ func addrInUse(err error) bool {
 // of not arriving becomes the error it shows as "push failed".
 func webPush(y *refsync.Syncer) error {
 	reports, err := y.Flush()
-	if err != nil {
-		return err
-	}
+	// Every one of them: the first alone could hide the held ticket whose
+	// fields the page has to show.
+	var lines []string
 	for _, r := range reports {
-		if r.Outcome != outbox.Sent {
-			_, name := refSubject(r.Kind, r.ID, r.File)
-			if r.Merged {
-				return fmt.Errorf("%s: someone else wrote it first; the change was merged into theirs and goes out with the next send", name)
-			}
-			if r.Err != nil {
-				return fmt.Errorf("%s is %s: %v", name, r.Outcome, r.Err)
-			}
-			return fmt.Errorf("%s is %s", name, r.Outcome)
+		if r.Outcome == outbox.Sent {
+			continue
 		}
+		_, name := refSubject(r.Kind, r.ID, r.File)
+		switch line := r.TicketLine(); {
+		case line != "":
+			lines = append(lines, line)
+		case r.Merged:
+			lines = append(lines, name+": someone else wrote it first; the change was merged into theirs and goes out with the next send")
+		case r.Err != nil:
+			lines = append(lines, fmt.Sprintf("%s is %s: %v", name, r.Outcome, r.Err))
+		default:
+			lines = append(lines, fmt.Sprintf("%s is %s", name, r.Outcome))
+		}
+	}
+	if err != nil {
+		lines = append(lines, err.Error())
+	}
+	if len(lines) > 0 {
+		return errors.New(strings.Join(lines, "; "))
 	}
 	if queued, err := y.Box.List(); err == nil && len(queued) > 0 {
 		return fmt.Errorf("the remote was not reached; %d change(s) wait to be sent", len(queued))
@@ -360,7 +370,7 @@ func fetchInChild(root string) error {
 	if err != nil {
 		return err
 	}
-	c := exec.Command(exe, "-C", root, "fetch")
+	c := exec.Command(exe, "-C", root, "fetch", "--send-milestones-only")
 	// The child would otherwise schedule a background fetch of its own.
 	c.Env = append(os.Environ(), refsync.FetchDisableEnv+"=1")
 	var stderr bytes.Buffer

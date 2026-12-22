@@ -1,0 +1,14 @@
+- Expect a ticket write that a teammate beat to the remote to be merged into their version, in your file, and sent with your next write or from the board; read the message, it names what was merged.
+- ! Run 'jaira resolve <id>' on a ticket reported as held: it has a merge conflict (also one left by a git merge) and is not sent until you settle it.
+- ! Look at both versions before you resolve a body conflict: the teammate's body is kept in conflict-theirs-body, and 'jaira resolve <id> --take-theirs' replaces yours with it.
+- Read "outcome": "merged" or "held", with "fields" and "notes", in the --json lines on stderr where a refused ticket write used to say "rejected".
+- Send or resolve a queued or held ticket before 'jaira release' on it: it now refuses while a write is unsent.
+- ! Run 'jaira pull <id>' when a write says the ticket file is not the one your unsent write was made from (a checkout, reset or old editor buffer): it puts the queued write back and keeps the replaced file under .jaira's state directory.
+- Run 'jaira resolve <id>' after removing conflict marks by hand: it releases the held ticket.
+- Read the message after a send that says their version already says the rest: it names the value of yours that was dropped.
+- Read the board's news above the key hints: held tickets first; where it does not fit, a line says how many more follow and they are shown in turn, and news the board never showed is printed when you quit.
+- Expect a ticket write the background fetch finds waiting to be sent by your next write or from the board: the background fetch sends only when nothing but milestones waits.
+- ! Pass only one of --take-ours and --take-theirs to 'jaira resolve': both together are now a usage error, exit code 2.
+- Run 'jaira resolve <id> --take-ours' or '--take-theirs' when 'merge-conflicts' was hand-edited into something that is not a list: it settles the parked fields instead of reporting a release that did not happen.
+- Expect a write to be merged or held, never put over the ref, when 'updated-at' is missing or unreadable in the ticket file or on its ref and the file is not the ref's own bytes.
+- Read "sent" when two sends run at once: a write the other one delivered is no longer reported as waiting or as a failed push.

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -290,16 +291,15 @@ type Model struct {
 	// refreshed from disk on every reload, never from the network.
 	unsent map[string]bool
 
-	// flashMsg is a line about something that arrived on its own, shown on the
-	// board itself rather than as a screen to dismiss, and forgotten after
-	// flashFor. It is deliberately not the message screen: that one belongs to
-	// what the person just did, this one to what happened while they were
-	// doing it.
-	flashMsg string
+	// news is what arrived on its own, shown on the board itself rather than
+	// as a screen to dismiss, and forgotten flashFor after the board drew it.
+	// It is deliberately not the message screen: that one belongs to what the
+	// person just did, this one to what happened while they were doing it.
+	// Held tickets come first.
+	news []newsItem
 	// twinned is the twins the board last flashed about, so a reload that
 	// finds the same ones does not say it again.
 	twinned string
-	flashAt time.Time
 
 	// watch carries filesystem events. A watcher is more responsive than the
 	// timer, but the timer stays as a backstop because change notifications are
@@ -874,7 +874,7 @@ const fileCommand = "jaira logbook --all"
 func (m *Model) readyToFile() int { return lane.ReadyToFile(m.lanes, m.tickets) }
 
 // flash puts a line on the board without taking the screen.
-func (m *Model) flash(msg string) { m.flashMsg, m.flashAt = msg, time.Now() }
+func (m *Model) flash(msg string) { m.addNews(false, msg) }
 
 // flashTwins says, once per set of twins, that two milestones share a name and
 // how to end it. The same twins found again on the next reload stay quiet.
@@ -898,12 +898,54 @@ func (m *Model) flashTwins() {
 	}
 }
 
-// flashLine returns what to show, or "" once it has been up long enough.
-func (m *Model) flashLine() string {
-	if m.flashMsg == "" || time.Since(m.flashAt) > flashFor {
-		return ""
+// newsItem is one piece of news. at is when the board drew it in full, zero
+// until then: news nobody has seen does not age out.
+type newsItem struct {
+	text string
+	held bool
+	at   time.Time
+}
+
+func (n newsItem) expired() bool { return !n.at.IsZero() && time.Since(n.at) > flashFor }
+
+// addNews queues what is not already there: a held ticket is reported by every
+// fetch.
+func (m *Model) addNews(held bool, texts ...string) {
+	m.news = slices.DeleteFunc(m.news, newsItem.expired)
+	for _, text := range texts {
+		if slices.ContainsFunc(m.news, func(n newsItem) bool { return n.text == text }) {
+			continue
+		}
+		at := len(m.news)
+		if held {
+			for at = 0; at < len(m.news) && m.news[at].held; at++ {
+			}
+		}
+		m.news = slices.Insert(m.news, at, newsItem{text: text, held: held})
 	}
-	return m.flashMsg
+}
+
+// flashLine returns all the news that is still current, drawn or waiting.
+func (m *Model) flashLine() string {
+	var lines []string
+	for _, n := range m.news {
+		if !n.expired() {
+			lines = append(lines, n.text)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// Unseen is the news the board never drew, for the caller to print once the
+// program has ended.
+func (m *Model) Unseen() []string {
+	var lines []string
+	for _, n := range m.news {
+		if n.at.IsZero() {
+			lines = append(lines, n.text)
+		}
+	}
+	return lines
 }
 
 type tickMsg time.Time
@@ -968,28 +1010,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.refRejected(msg)
 		return m, nil
 	case refFetchedMsg:
-		if msg.err != nil {
-			// A remote that cannot be reached is the normal state the outbox
-			// exists for, and a board that said so every minute would be
-			// noise. Anything else is worth one line.
-			m.notify(msg.err.Error(), true)
-			return m, nil
-		}
-		before := m.flashAt
-		m.announceMilestones(msg.milestones, msg.merged)
-		m.announceArrivals(msg.arrivals)
+		m.addNews(true, msg.held...)
+		m.addNews(false, slices.Concat(msg.tickets, milestoneNews(msg.milestones, msg.merged), arrivalNews(msg.arrivals))...)
 		if re := msg.warn; re != nil {
 			// The same words as 'jaira fetch': without them the board retries
 			// every few minutes in silence while the person believes the
-			// milestone reaches their teammates. On the status line beside the
-			// fetch's other news, not as a message: this arrives in the
-			// background, and a message would take the keys of whatever the
-			// person is typing.
-			news := re.Warning()
-			if m.flashAt != before {
-				news = m.flashMsg + "; " + news // this fetch's own news first
-			}
-			m.flash(news)
+			// milestone reaches their teammates. On the status line, not as a
+			// message: this arrives in the background, and a message would
+			// take the keys of whatever the person is typing.
+			m.addNews(false, re.Warning())
+		}
+		if msg.err != nil {
+			// A remote that cannot be reached is the normal state the outbox
+			// exists for, and a board that said so every minute would be
+			// noise. Anything else is worth one line. What the flush did
+			// before it failed is news on the board, not part of the error.
+			m.notify(msg.err.Error(), true)
 		}
 		// A teammate's 'jaira people alias' or 'rename' arrives with this
 		// fetch: the names the board shows and filters by are read again.

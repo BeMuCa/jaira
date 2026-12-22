@@ -812,7 +812,7 @@ func TestTwinnedMilestonesAreMarkedAndFlashed(t *testing.T) {
 	if line := m.flashLine(); !strings.Contains(line, "twin-AAAAAA") || !strings.Contains(line, "jaira milestone rename twin-AAAAAA") {
 		t.Errorf("the flash does not say how to resolve it: %q", line)
 	}
-	m.flashMsg = ""
+	m.news = nil
 	reloadOrFail(t, m)
 	if m.flashLine() != "" {
 		t.Errorf("the same twins flashed again on a reload: %q", m.flashLine())
@@ -847,7 +847,7 @@ func TestTwinFlashWaitsForAFetchLineStillUp(t *testing.T) {
 	if m.flashLine() != "milestones updated: x" {
 		t.Fatalf("the twin flash replaced the fetch line: %q", m.flashLine())
 	}
-	m.flashMsg = ""
+	m.news = nil
 	reloadOrFail(t, m)
 	if !strings.Contains(m.flashLine(), "twin-AAAAAA") {
 		t.Errorf("the twins were never flashed once the fetch line was gone: %q", m.flashLine())

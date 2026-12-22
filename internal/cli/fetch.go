@@ -127,6 +127,8 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 		},
 	}
 	cmd.Flags().BoolVar(&quiet, "quiet", false, "do not raise a desktop notification")
+	cmd.Flags().BoolVar(&g.milestonesOnly, "send-milestones-only", false, "for the background fetch: send only when nothing but milestones waits to be sent")
+	_ = cmd.Flags().MarkHidden("send-milestones-only")
 	return cmd
 }
 

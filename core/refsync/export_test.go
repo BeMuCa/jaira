@@ -9,3 +9,6 @@ func SetListBox(f func(*outbox.Box) ([]outbox.Entry, error)) (restore func()) {
 	listBox = f
 	return func() { listBox = old }
 }
+
+// MergeRefused is what Flush does with a refused ticket write.
+func MergeRefused(y *Syncer, rep *Report) { y.mergeRefusedTicket(rep) }
