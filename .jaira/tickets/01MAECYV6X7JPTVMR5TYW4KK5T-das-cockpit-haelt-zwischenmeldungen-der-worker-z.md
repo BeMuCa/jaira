@@ -1,7 +1,7 @@
 ---
 id: 01MAECYV6X7JPTVMR5TYW4KK5T
 title: "Das Cockpit haelt Zwischenmeldungen der Worker zurueck, statt den Teamlead damit zu wecken"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,18 +22,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T08:12:49Z
-updated-at: 2026-12-22T09:37:14Z
+updated-at: 2026-12-22T09:38:49Z
 updated-by: Sascha
 claimed-by: NX2CFP-79311
 claimed-at: 2026-12-22T08:56:13Z
 outcome-what: "Das Cockpit sortiert jede Nachricht eines Workers nach Regeln: Zwischenstaende werden am Ticket behalten, alles andere weckt den Teamlead. Dieselbe Tabelle entscheidet ueber Accept und Give back. Was nicht weckt, kommt einmal als kurze Zeile mit der naechsten Nachricht. Stehende Worker und Fragen am Board, von denen niemand erzaehlt hat, meldet der Minutentimer je einmal. Kurze Berichte kommen ganz an, lange behalten Frage, Optionen und Stand."
 outcome-why: "Jede Zwischenmeldung und jeder Klick kostete einen Modellzug mit dem ganzen Kontext des Teamleads, und eine Frage ging in der gekuerzten Zeile verloren; der Worker wartete rund 40 Minuten."
 outcome-resolves: "Der Teamlead wird nur geweckt, wenn er etwas zu tun hat; Fragen, 'needs you', Fehler und Endstaende kommen immer an, zurueckgehaltenes bleibt im Cockpit lesbar."
-review-summary: "1) core/mod/builtin/jaira-cockpit/hooks/register.tsx takeAside: Markieren und Zuruecknehmen ueber eine Menge aus Schluessel+Zeit+Text ist umstaendlich - statt dessen in told eine Marke schreiben und beim Zuruecknehmen genau diese Marke loeschen. 2) core/mod/builtin/jaira-cockpit/hooks/register.tsx wakeForQuestions: loescht die Merker auch fuer ein Board, das gerade nicht lesbar war; die Frage kaeme ein zweites Mal - nur aufraeumen, wenn alle Boards gelesen wurden. 3) core/mod/builtin/jaira-cockpit/hooks/texts.ts: filterWords.question wird nicht mehr benutzt - entfernen; zwei Kommentare stehen ueber dem falschen Text (toSessionAccepted, toSessionStalled) - an ihren Platz."
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "Pruefung 'gehoert mir oder niemandem' stand doppelt in board.ts (questionsOf, snapshotOf) - jetzt mineOr. Keine unbenutzten Namen oder Texte aus dieser Aenderung gefunden. Gelassen: Typfehler von 'claude plugin validate' in den Tests und in types/index.d.ts (Waiting ohne neuere Felder), die schon vor dem Ticket da waren."
 ---
 
 # Das Cockpit haelt Zwischenmeldungen der Worker zurueck, statt den Teamlead damit zu wecken
@@ -63,11 +64,11 @@ back-count: 1
 - [x] Ein Knopfdruck der Person im Cockpit weckt den Teamlead nur, wenn er etwas zu tun hat: ein anderes Ticket ist dadurch startbar, ein Schritt nach der Abnahme ist offen, oder etwas ging schief (kein Worker gestartet, Pull Request nicht geoeffnet); sonst nicht; Test je Fall (Entscheidung Alex 22.12.2026)
   proof: core/mod/builtin/jaira-cockpit/hooks/triage.ts:23 kindOfPress; tests/board.test.ts 'what a press costs the teamlead' (5 Faelle weckt, 4 weckt nicht, Give back ohne Worker), 'a pull request that never appears'
 - [x] Was den Teamlead nicht geweckt hat, steht am Ticket und kommt mit der naechsten Nachricht, die ihn ohnehin erreicht, als eine kurze Zeile mit (z. B. 'inzwischen angenommen: <ID>'), genau einmal; Test (Entscheidung Alex 22.12.2026)
-  proof: core/mod/builtin/jaira-cockpit/hooks/register.tsx:334 takeAside/wake/enter; tests/board.test.ts 'comes with the person's next message, exactly once', 'comes with a worker's report', 'a message that was dropped'; live: context erreicht das Modell bei getippter und bei Peer-Nachricht
+  proof: hooks/register.tsx takeAside/wake/enter; tests/board.test.ts 'comes with the person's next message, exactly once', 'comes with a worker's report', 'a message that was dropped'; live: context erreicht das Modell bei getippter und bei Peer-Nachricht
 - [x] Der Stand am Ticket geht vor dem Wortlaut: ist das Feld question gesetzt oder steht das Ticket in human oder signoff, wird eine Nachricht dazu nie zurueckgehalten, und ihre gekuerzte Zeile beginnt mit 'question:' oder 'needs you:' samt Frage; Test mit einer Nachricht, die im Text wie eine Zwischenmeldung aussieht
   proof: core/mod/builtin/jaira-cockpit/hooks/board.ts:185 asksOfTicket, register.tsx sorted; tests/board.test.ts 'a ticket that waits for somebody' (question, human, signoff)
 - [x] Sicherheitsnetz ohne Modell: der Timer des Cockpits findet Tickets mit gesetztem question-Feld, zu denen den Teamlead noch keine Zeile erreicht hat, und weckt ihn je Frage genau einmal; Test
-  proof: core/mod/builtin/jaira-cockpit/hooks/register.tsx:649 wakeForQuestions; tests/board.test.ts 'a question nobody told of wakes once', 'a question whose message arrived does not wake again'
+  proof: hooks/register.tsx wakeForQuestions; tests/board.test.ts 'a question nobody told of wakes once', 'a question whose message arrived does not wake again', 'a question of a board that could not be read'
 
 ## Options
 
@@ -93,3 +94,4 @@ back-count: 1
 - **2026-12-22 09:32 · Sascha** — decision: Klick und Zwischenmeldung gehen durch dieselbe Tabelle (ROUTE in triage.ts) und denselben Speicher (Berichte am Ticket). Was nicht weckt, haengt am naechsten Eingang als context, nicht im Text der Person; die Zeile des Cockpits selbst traegt es im Text, weil der Hook dort nicht laeuft. 'pull request #n is open' weckt nicht mehr, kommt mit der naechsten Nachricht; 'jaira pr --watch' unter einem Monitor weckt weiterhin je Aenderung, das gehoert nicht zum Cockpit. Neu: wird der Pull Request nach dem Accept 20 min nicht gefunden, weckt es.
 - **2026-12-22 09:32 · Sascha** — decision: Frage am Board: 2 min Frist, damit die Nachricht des Workers zuerst kommen kann. Bekannte Grenzen: setzt der Teamlead question selbst, wird er einmal an seine eigene Frage erinnert; nach /clear (neue Session) kommt die 'Meanwhile'-Zeile der alten Session nicht mehr, sie bleibt am Ticket.
 - **2026-12-22 09:36 · Sascha** — critique 1: 1) core/mod/builtin/jaira-cockpit/hooks/register.tsx takeAside: Markieren und Zuruecknehmen ueber eine Menge aus Schluessel+Zeit+Text ist umstaendlich - statt dessen in told eine Marke schreiben und beim Zuruecknehmen genau diese Marke loeschen. 2) core/mod/builtin/jaira-cockpit/hooks/register.tsx wakeForQuestions: loescht die Merker auch fuer ein Board, das gerade nicht lesbar war; die Frage kaeme ein zweites Mal - nur aufraeumen, wenn alle Boards gelesen wurden. 3) core/mod/builtin/jaira-cockpit/hooks/texts.ts: filterWords.question wird nicht mehr benutzt - entfernen; zwei Kommentare stehen ueber dem falschen Text (toSessionAccepted, toSessionStalled) - an ihren Platz.
+- **2026-12-22 09:37 · Sascha** — critique 2: nur die drei Punkte aus critique 1 gegen 'refactor(W4KK5T)' geprueft: alle behoben (Marke in told, Aufraeumen nur bei isWhole mit Test, Texte aufgeraeumt). none.

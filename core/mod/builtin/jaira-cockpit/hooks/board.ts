@@ -190,14 +190,21 @@ export function asksOfTicket(showJson: string, lanes: readonly string[]): Asks |
   return { question: oneLine(x.question), ...(isTheirs ? { lane: x.status } : {}) }
 }
 
+// Whether an assignee is this person (`me`, their names) or nobody; without
+// `me` everybody's counts.
+const mineOr = (me?: readonly string[]) => {
+  const names = new Set((me ?? []).map(n => n.toLowerCase()))
+  return (assignee: string | undefined) => {
+    const who = (assignee ?? '').trim().toLowerCase()
+    return me === undefined || who === '' || names.has(who)
+  }
+}
+
 // The tickets with a question set, of this person or nobody's.
 export function questionsOf(listJson: string, me?: readonly string[]): { id: string; question: string }[] {
-  const mine = new Set((me ?? []).map(n => n.toLowerCase()))
+  const isMine = mineOr(me)
   return (parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? [])
-    .filter(x => {
-      const assignee = (x.assignee ?? '').trim().toLowerCase()
-      return oneLine(x.question) !== '' && (me === undefined || assignee === '' || mine.has(assignee))
-    })
+    .filter(x => oneLine(x.question) !== '' && isMine(x.assignee))
     .map(x => ({ id: x.handle, question: oneLine(x.question) }))
 }
 
@@ -245,7 +252,7 @@ export function snapshotOf(
   agents: readonly Agent[],
   me?: readonly string[],
 ): { waiting: Waiting[]; theirs: Waiting[]; counts: Counts } {
-  const mine = new Set((me ?? []).map(n => n.toLowerCase()))
+  const isMineOr = mineOr(me)
   const lanes = parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []
   const tickets = parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []
   const byId = new Map(lanes.map(l => [l.id, l]))
@@ -258,7 +265,7 @@ export function snapshotOf(
     const lane = byId.get(t.status)
     if (lane === undefined || !isPersons(lane)) continue
     const assignee = (t.assignee ?? '').trim()
-    const isMine = me === undefined || assignee === '' || mine.has(assignee.toLowerCase())
+    const isMine = isMineOr(assignee)
     if (isMine) counts.person++
     // Through every approval lane in a row, to the first lane after them.
     // An approval lane is one a lane's requires-approval names: a person's
