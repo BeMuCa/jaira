@@ -157,31 +157,27 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 		dod = dods[0]
 	}
 	fields := map[string]string{
-		ticket.FieldID:        ticket.NewID(now),
-		ticket.FieldTitle:     title,
-		ticket.FieldStatus:    target,
-		ticket.FieldCreator:   sp.Creator,
-		ticket.FieldAssignee:  assignee,
-		ticket.FieldGoal:      goal,
-		ticket.FieldContext:   contextV,
-		ticket.FieldDoD:       dod,
-		ticket.FieldFollows:   followsID,
-		ticket.FieldParent:    parentID,
-		ticket.FieldModelTier: sp.Tier,
-		ticket.FieldCreatedAt: ticket.FormatTime(now),
-		ticket.FieldUpdatedAt: ticket.FormatTime(now),
+		ticket.FieldID:            ticket.NewID(now),
+		ticket.FieldTitle:         title,
+		ticket.FieldStatus:        target,
+		ticket.FieldCreator:       sp.Creator,
+		ticket.FieldAssignee:      assignee,
+		ticket.FieldGoal:          goal,
+		ticket.FieldContext:       contextV,
+		ticket.FieldDoD:           dod,
+		ticket.FieldFollows:       followsID,
+		ticket.FieldParent:        parentID,
+		ticket.FieldModelTier:     sp.Tier,
+		ticket.FieldQuestion:      sp.Question,
+		ticket.FieldMode:          sp.Mode,
+		ticket.FieldBlockedReason: sp.BlockedReason,
+		ticket.FieldCreatedAt:     ticket.FormatTime(now),
+		ticket.FieldUpdatedAt:     ticket.FormatTime(now),
 	}
 	// Today's board writes no board: line, so a ticket created on it is the
 	// same file it always was.
 	if board != "" {
 		fields[ticket.FieldBoard] = board
-	}
-	for k, v := range map[string]string{
-		ticket.FieldQuestion: sp.Question, ticket.FieldMode: sp.Mode, ticket.FieldBlockedReason: sp.BlockedReason,
-	} {
-		if v != "" {
-			fields[k] = v
-		}
 	}
 	// Tags are normalised before they are written, so the board never carries
 	// "UI" and "ui" as two subjects, and registered once the ticket exists — a

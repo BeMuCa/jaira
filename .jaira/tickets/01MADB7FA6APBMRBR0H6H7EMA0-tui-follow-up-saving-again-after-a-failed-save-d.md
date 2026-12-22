@@ -20,17 +20,19 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T22:23:20Z
-updated-at: 2026-12-22T10:28:13Z
+updated-at: 2026-12-22T10:45:19Z
 updated-by: Kinan
 claimed-by: DZQ75T-2050530
 claimed-at: 2026-12-22T10:20:51Z
 outcome-what: "A follow-up in the terminal board is saved in one write: edit.Create takes question, mode and waiting-on. The second write and its retry code are gone, and the draft closes before the board is read again."
 outcome-why: "A retry had to guess whether a value on the new ticket came from the failed write or from another session, and it guessed wrong."
 outcome-resolves: "A failed save writes nothing and keeps the draft; a refused mode leaves no ticket; a failed reload after the write leaves one ticket open. A create that fails after writing the file is XKW1VW."
-review-summary: "1. internal/tui/followup.go:251 records what a write left only when it failed. When the write works but the reload after it fails, the draft stays open and a field emptied again is not written: the old text stays and the draft closes as saved (definition-of-done item 5). 2. internal/tui/followup.go:268 noteLeft takes any difference as its own, so text another session writes during a failing save is later overwritten (item 4). Instead: drop left and noteLeft and keep only base. After every edit.Set, worked or failed, read the ticket back and set base to the draft value for each field that now holds it. Write a field when it differs from the ticket and from base."
-review-gaps: "none left. Commit 3a88aaa8 removes ctrlS and uses the existing save helper. Left alone: the older tests in followup_test.go that spell out the ctrl+s key are not part of this change."
-round: 4
-back-from: critique
+review-summary: "none"
+review-gaps: |-
+  1. core/edit/create.go, Create: delete the loop that copies question, mode and waiting-on into fields only when they are not empty. Put the three straight into the fields map beside the tier, as goal, context and tier already are. ticket.NewDoc leaves out empty fields, and a board template still fills an empty one, so the files stay the same. TestCreateWritesQuestionModeAndWaitingOn already checks that an empty one writes no line.
+  Nothing else to remove. Checked: writeRest, noteLeft, created, base and left are gone with no reference in the code. The message case for the editor in model.go and modal.go is still needed. Items marked as superseded match the teamlead decision.
+round: 5
+back-from: optimize
 back-by: lane
 back-count: 1
 test-verdict: "fail: a retry save erases a question, mode or waiting-on value somebody else wrote meanwhile (DoD 4 not met)"
@@ -129,3 +131,7 @@ What goes: writeRest, noteLeft, created, base, left and their tests. What stays:
 Danger found while planning: 'created' also protected the case where the create works and only reading the board again fails. The draft then stays open today. Without 'created' the next ctrl+s would make a second ticket, so the draft must close before the reload.
 A create that fails after the file was written still makes a second ticket after this commit, as before this branch. XKW1VW closes that in the next commit.
 CLI and web do not fill the three new Spec fields, so their tickets are the same bytes as before. A board template still supplies them where no body is given.
+- **2026-12-22 10:39 · Kinan** — hunt report: 0 findings | follow-up hunt since 26ee752b: internal/tui/followup.go and core/edit/create.go read whole, signoff.go and model.go around the changed calls, modal.go whole | not checked: core/edit/edit_test.go and internal/tui/followup_retry_test.go were not read for defects, and no tests were run for this ticket.
+- **2026-12-22 10:39 · Kinan** — bughunt: done at a5d131d8 - 0 findings (0 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/edit/create.go core/edit/edit_test.go core/release/notes/H7EMA0.md internal/tui/followup.go internal/tui/followup_retry_test.go internal/tui/modal.go internal/tui/model.go internal/tui/signoff.go
+- **2026-12-22 10:41 · Kinan** — optimize: sent back. 1. core/edit/create.go, Create: delete the loop that copies question, mode and waiting-on into fields only when they are not empty. Put the three straight into the fields map beside the tier, as goal, context and tier already are. ticket.NewDoc leaves out empty fields, and a board template still fills an empty one, so the files stay the same. TestCreateWritesQuestionModeAndWaitingOn already checks that an empty one writes no line.
+Nothing else to remove. Checked: writeRest, noteLeft, created, base and left are gone with no reference in the code. The message case for the editor in model.go and modal.go is still needed. Items marked as superseded match the teamlead decision.
