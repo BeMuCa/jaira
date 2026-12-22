@@ -424,6 +424,35 @@ test('signoff to done is accept', async () => {
   assert.equal(await dialog().count(), 0);
 });
 
+// The ticket's panel, open on its Accept button.
+async function onAccept(title: string) {
+  const id = ticket(title, 'signoff');
+  await inLane(id, 'signoff');
+  await card(id).locator('.handle').click();
+  const accept = page.locator('aside.panel').getByRole('button', { name: 'Accept', exact: true });
+  await accept.waitFor();
+  return { id, accept };
+}
+
+test('Accept in the panel moves a ticket still in signoff to done', async () => {
+  const { id, accept } = await onAccept('accept in the panel');
+  await accept.click();
+  await onDisk(id, 'done');
+  await inLane(id, 'done');
+});
+
+test('Accept after another session sent the ticket back is refused beside the button', async () => {
+  const { id, accept } = await onAccept('sent back under Accept');
+  // The request is on its way while the panel shows signoff; the CLI is first.
+  await page.route('**/tickets/*/move', async (r) => {
+    jaira('move', id, '--to', 'in-progress');
+    await r.continue();
+  });
+  await accept.click();
+  await page.getByRole('region', { name: 'Actions' }).getByRole('alert').getByText('it is in in-progress now, not signoff').waitFor();
+  assert.equal(show(id).status, 'in-progress');
+});
+
 test('Ctrl-clicked cards move together with a count; one refusal does not block the rest', async () => {
   const ids = [ticket('bulk one'), ticket('bulk two'), ticket('bulk three')];
   jaira('set', ids[2], 'question=already asked');

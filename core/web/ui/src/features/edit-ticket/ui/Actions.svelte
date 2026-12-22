@@ -86,7 +86,7 @@
   <h3>Actions</h3>
   <div class="row">
     {#if p.accept_to && takes(ticket, 'move')}
-      <button class="primary" disabled={busy('accept')} onclick={() => post(repo, id, 'accept', '/move', { to: p.accept_to })}>Accept</button>
+      <button class="primary" disabled={busy('accept')} onclick={() => post(repo, id, 'accept', '/move', { to: p.accept_to, from: ticket.status })}>Accept</button>
     {/if}
     {#if p.follow_up && takes(ticket, 'follow-up') && !open}
       <button onclick={raise}>Raise follow-up</button>
