@@ -5,6 +5,7 @@
 // set in their own settings.json (register.tsx translate).
 
 import { type LightReason, oneLine, type Reached } from './board.ts'
+import type { Who } from './sessions.ts'
 
 // A text a person typed, as part of one line: whitespace collapsed (board.ts
 // oneLine), cut at max characters with an ellipsis. Counted in code points:
@@ -123,17 +124,26 @@ export const t = {
   followUpsLost: (id: string, texts: string[]) => `These notes of ${id} were marked follow-up, but jaira created no ticket for them; the note on ${id} names each as not created:\n${texts.map(x => `- ${x}`).join('\n')}`,
   movedMeanwhile: (id: string, lane: string, now: string) => `${id} is no longer in ${lane} but in ${now}: someone else decided it meanwhile. Nothing was written.`,
   accepted: (id: string, lane: string) => `${id} accepted: ${lane}`,
-  returnedTo: (id: string, who: 'old' | 'new' | 'none', to: string) =>
-    who === 'none' ? `${id} back in ${to}; no worker started (the ticket's note says why)` : `${id} given back to ${who === 'old' ? 'the worker that carried it' : 'a new worker'}`,
-  tabsUnreadable: (id: string, to: string) => `${id} back in ${to}; Herdr's tab list could not be read, so it is unknown whether its worker still runs - no worker started. Check its tab, and start one only if none runs.`,
-  workerBlocked: (id: string, where: string, to: string) => `${id} back in ${to}; its worker waits at an approval dialog in ${where} - answer it there, then type the decision into it. No Enter was pressed for you.`,
-  dialogBeforeEnter: (id: string, pane: string) => `${id} given back to the worker that carried it; an approval dialog opened in pane ${pane} before the Enter - answer it there, then press Enter if the decision still waits in its input.`,
+  backIn: (id: string, to: string) => `${id} back in ${to}`,
+  acceptedBy: (head: string, who: Who) => `${head}; ${who === 'old' ? 'the worker that carried it' : 'a new worker'} goes on`,
+  noWorker: (head: string, why: string) => `${head}; no worker started: ${oneLine(why)}`,
+  notReached: (head: string, tab: string, what: string) => `${head}; its worker is at work in tab ${tab}, but could not be typed to - type ${what} there. No second worker started.`,
+  lookFirst: (head: string, why: string) => `${head}; ${oneLine(why)} - look there before you start a worker`,
+  whom: (who: Who) => (who === 'old' ? 'the old worker' : who === 'new' ? 'a new worker' : who === 'none' ? 'nobody (no worker started)' : 'nobody for sure'),
+  workerIs: (who: Who, worker: string) =>
+    `worker ${who === 'old' ? 'that carried it ' : who === 'new' ? 'new ' : ''}${oneLine(worker)}`,
+  returnedTo: (id: string, who: Who) => `${id} given back to ${who === 'old' ? 'the worker that carried it' : 'a new worker'}`,
+  tabsUnreadable: (head: string) => `${head}; Herdr's tab list could not be read, so it is unknown whether its worker still runs - no worker started. Check its tab, and start one only if none runs.`,
+  workerBlocked: (head: string, where: string, what: string) => `${head}; its worker waits at an approval dialog in ${where} - answer it there, then type ${what} into it. No Enter was pressed for you.`,
+  dialogBeforeEnter: (handed: string, pane: string, what: string) => `${handed}; an approval dialog opened in pane ${pane} before the Enter - answer it there, then press Enter if ${what} still waits in its input.`,
   // The one line Accept and Give back hand this session, the teamlead's,
   // after a move that went through: what happened, and what already runs.
   // Each says who decided — '(Person, Cockpit)' — and leads with the
   // ticket, so a teamlead stops listing it as open the moment it arrives.
-  toSessionAccepted: (id: string, from: string, to: string, next: string) =>
-    `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 200)}` : ''}`,
+  // worker: who carries it on, where Accept handed it over; never clipped,
+  // the teamlead has to read whether to start one.
+  toSessionAccepted: (id: string, from: string, to: string, next: string, worker?: string) =>
+    `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 200)}` : ''}${worker ? `; ${worker}` : ''}`,
   acceptedNote: (from: string, to: string) => `accepted by the person, ${from} -> ${to}`,
   stoppedBefore: (to: string) => `stopped before ${to}`,
   // Two named after the ticket, or several holding its newest commit: both
@@ -141,8 +151,8 @@ export const t = {
   branchAmbiguous: (id: string, branches: string[]) => `${branches.join(' and ')} could each be ${id}'s branch and none is its worktree's: no branch picked for it - start its worker or pull request on the right one by hand`,
   acceptAmbiguous: (id: string, branches: string[], to: string) => `${branches.join(' and ')} could each carry ${id}'s commits and none is its worktree's: nothing moved - check out the right one and run 'jaira move ${id} --to ${to} --force' there`,
   acceptNoteLost: (id: string, why: string) => `${id} accepted; the note saying so was not written: ${oneLine(why).slice(0, 120)}`,
-  toSessionGivenBack: (id: string, from: string, to: string, who: 'old' | 'new' | 'none', reason: string, worker: string) =>
-    `jaira-cockpit: ${id} given back: ${inLine(reason, 120)}, worker ${who === 'none' ? worker || "none (the ticket's note says why)" : `${who === 'old' ? 'that carried it' : 'new'} ${worker}`} (Person, Cockpit; ${from} -> ${to})`,
+  toSessionGivenBack: (id: string, from: string, to: string, who: Who, reason: string, worker: string) =>
+    `jaira-cockpit: ${id} given back: ${inLine(reason, 120)}, ${t.workerIs(who, worker)} (Person, Cockpit; ${from} -> ${to})`,
   afterAcceptFailed: (id: string) => `the next step after ${id} failed, see the cockpit`,
   failed: (what: string) => `${what} failed`,
   afterAccept: (id: string) => `Next step after ${id}`,
