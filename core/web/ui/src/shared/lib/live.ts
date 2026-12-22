@@ -6,8 +6,9 @@
 // Rules, each with a test:
 //  - one load in flight per kind, a burst queues exactly one more;
 //  - an answer for a repo or board no longer selected is dropped;
-//  - the stream dying is retried with backoff 1s..30s and a reconnect reloads
-//    everything, since events were missed meanwhile;
+//  - the stream dying is retried with backoff 1s..30s;
+//  - every open of the stream rereads everything, the first one too: what
+//    changed before it was open is never sent again;
 //  - while paused (a drag is on) nothing is applied; one reload on resume.
 
 import { message } from './message.ts';
@@ -100,7 +101,6 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
   let stream: Stream | null = null;
   let cancelRetry: (() => void) | null = null;
   let attempt = 0;
-  let dropped = false; // the stream failed at least once since it last opened
 
   const set = (p: Partial<LiveState<B>>) => {
     s = { ...s, ...p };
@@ -226,14 +226,10 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
     es.onopen = () => {
       attempt = 0;
       set({ connected: true });
-      if (dropped) {
-        dropped = false;
-        if (s.paused) dirty = true;
-        else reloadAll(); // events were missed while it was down
-      }
+      if (s.paused) dirty = true;
+      else reloadAll();
     };
     es.onerror = () => {
-      dropped = true;
       set({ connected: false });
       if (es.readyState === CLOSED && running) {
         es.close();

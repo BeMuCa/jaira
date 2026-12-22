@@ -236,18 +236,55 @@ test('the stream dying: backoff 1s doubling to 30s, reset on open, full reload o
   assert.equal(r.timers.at(-1)!.ms, 1000);
 });
 
-test('the very first open does not reload; a browser-side reconnect does', async () => {
+test('every open rereads, the first one too, and a browser-side reconnect', async () => {
   const r = await started([repo('a')], ['a', '']);
   await r.answer(B('a'), { n: 0 });
   r.log.length = 0;
   r.streams[0].onopen!({});
   await r.tick();
-  assert.deepEqual(r.log, []);
+  assert.deepEqual(r.log.sort(), ['/api/repos', B('a')].sort());
+  await r.answer('/api/repos', [repo('a')]);
+  await r.answer(B('a'), { n: 1 });
+  r.log.length = 0;
   r.streams[0].fail(0); // CONNECTING: the browser retries itself
   assert.equal(r.timers.length, 0);
   r.streams[0].onopen!({});
   await r.tick();
-  assert.equal(r.log.length, 2);
+  assert.deepEqual(r.log.sort(), ['/api/repos', B('a')].sort());
+});
+
+test('a change between the first board read and the stream opening is shown', async () => {
+  const r = await started([repo('a')], ['a', '']);
+  await r.answer(B('a'), { n: 'before the change' });
+  r.streams[0].onopen!({}); // no event is replayed for what happened meanwhile
+  await r.tick();
+  await r.answer(B('a'), { n: 'after the change' });
+  assert.deepEqual(r.state.data, { n: 'after the change' });
+});
+
+test('a stream open before the repo list is answered reads the board once', async () => {
+  const r = rig();
+  r.live.select('a', '');
+  r.live.start();
+  r.streams[0].onopen!({});
+  await r.answer('/api/repos', [repo('a')]);
+  await r.answer('/api/repos', [repo('a')]);
+  await r.answer(B('a'), { n: 1 });
+  assert.equal(r.log.filter((p) => p === B('a')).length, 1);
+  assert.deepEqual(r.pending, []);
+});
+
+test('an open while paused loads nothing until resume', async () => {
+  const r = await started([repo('a')], ['a', '']);
+  await r.answer(B('a'), { n: 0 });
+  r.log.length = 0;
+  r.live.pause();
+  r.streams[0].onopen!({});
+  await r.tick();
+  assert.deepEqual(r.log, []);
+  r.live.resume();
+  await r.tick();
+  assert.deepEqual(r.log.sort(), ['/api/repos', B('a')].sort());
 });
 
 test('events while paused: nothing loads, one reload on resume', async () => {
