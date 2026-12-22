@@ -1,7 +1,7 @@
 ---
 id: 01MAEG7KVYBX3R375KJWBGP5QW
 title: Self upgrade follows a redirect from https to plain http
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -20,16 +20,20 @@ related: []
 follows: 01MAEDKPES3AWERYXATH2X6DMR
 commits: []
 created-at: 2026-12-22T09:10:02Z
-updated-at: 2026-12-22T16:00:37Z
+updated-at: 2026-12-22T16:02:01Z
 updated-by: Kinan
-claimed-by: DZQ75T-4089562
-claimed-at: 2026-12-22T15:59:38Z
+claimed-by: DZQ75T-4105443
+claimed-at: 2026-12-22T16:01:46Z
 outcome-what: "New core/selfupdate/address.go (trusted, ShownAddress, CheckStep, NewHTTPClient, CleanError), used by both the release and the market client; market download_url checked too; release note."
 outcome-why: "net/http follows a redirect from https to plain http, and its errors print passwords and user names."
 outcome-resolves: "Redirects and listing addresses that leave https are refused and named; no error of either client shows user info. Checked: error paths, unusual input (unparsable, relative, unescaped secrets), permissions (server-sent Location and download_url); no shared state, so no concurrency."
-review-summary: "Both download clients (jaira self upgrade and jaira lanes market) now share one HTTP client that checks every redirect: https may only lead to https, plain http only from one address on this machine to another, at most ten hops. The lane market also checks every download address in the listing before it asks for it, because such an address is no redirect. Error texts are rebuilt with scheme, host and path only. Plain http from a remote host cannot get through in either client: each request goes through these checks or starts from an address already checked. The address with an unescaped ? is now hidden in a released build too, with one rest: core/market/market.go:70: the new branch looks only for a literal @, so a query that holds only a typed %40 is still re-encoded. Re-encoding drops a part with ; or a bad % and overwrites an own ref=, the %40 goes with it, and a released build then shows the host. Use the condition ShownAddress uses: if strings.Contains(u.RawQuery, \"@\") || strings.Contains(u.RawQuery, \"%40\") {"
+review-summary: "none"
 review-gaps: |-
-  blocker: DoD 4 - core/selfupdate/address.go:49 (ShownAddress): a released build still prints the user name and the start of the password of JAIRA_MARKET_API when the user part holds a ?. core/market/market.go:67-74 (apiBase) adds ref= and re-encodes the query, so the @ that ShownAddress looks for has become %40 and the address is shown.
+  optimize over 8637c291 and 954bdd99: nothing to remove, no edit. The @-or-%40 test stands once in apiBase and once in ShownAddress; a shared helper would be one more exported function for two short lines.
+  note: left: core/market/market_test.go has a new helper setVersion; four older tests still write out the same three lines. They are older than these commits.
+  note: left: the comment at core/selfupdate/address.go:46-47 gives re-encoding as the reason for %40. apiBase no longer re-encodes such a query; the check is still needed for a typed %40. Reword it when that file is next edited.
+  note: limit: if the server that a misread address names answers https with a valid certificate for that name and sends a relative redirect, a later error shows that name and leading digits of the password; older than these commits, in every build and for all three variables.
+  note: limit: an override with @ or %40 in its query and its own ref= sends both, its own first; a mirror that takes the first value serves that ref instead of the release tag.
   note: elsewhere: scripts/install.sh:20 and :33 use curl -L without --proto-redir =https, so a first install still follows https to plain http, there before this branch; filed as DR0HN0
 round: 5
 back-from: critique
@@ -123,3 +127,5 @@ Probe: 838656 runs, all three variables, dev and 0.3.6, separators ? # / // /../
 Shape, left as it is: always appending is shorter, but an override with its own ref= would then send its own value first and lose the pin. Deciding from the raw override alone does not work, because redirects bring new addresses.
 Left alone: a query with @ and its own ref= sends both, own value first. No secret is shown, but a mirror that takes the first value serves that ref and not the release tag. A normal query is unchanged: sorted, re-encoded, ref= set to the release tag, address shown.
 Left alone, older than this commit: when the misread host itself answers https with a valid certificate for that name and sends a relative redirect, the next address is https://us3r:12/rel without the @, and a later error shows it, in every build and for all three variables. It needs a server that proves the user name as its host name.
+- **2026-12-22 16:01 · Kinan** — critique at 954bdd99: no finding. The finding of 15:59 is carried out as written, with its test. Probe repeated on a clean archive of 954bdd99: 838656 runs, no user name or password shown except after a followed relative redirect, which stays as judged at 15:59. core/market and core/selfupdate green, gofmt clean.
+- **2026-12-22 16:01 · Kinan** — optimize at 954bdd99: no edit; what was left and why is in review-gaps.
