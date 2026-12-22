@@ -510,6 +510,18 @@ test('a repos event while an older list answer is in flight leads to one more re
   assert.deepEqual(r.state.data, { n: 1 });
 });
 
+test('a broken repo selected while the list that repairs it is in flight gets its board', async () => {
+  const r = await started([repo('a'), repo('b', { error: 'cannot open' })], ['a', '']);
+  await r.answer(B('a'), { n: 0 });
+  r.live.refresh();
+  await r.answer(B('a'), { n: 0 });
+  r.live.select('b', '');
+  await r.answer('/api/repos', [repo('a'), repo('b')]);
+  await r.answer(B('b'), { n: 1 });
+  assert.deepEqual(r.state.data, { n: 1 });
+  assert.equal(r.state.boardError, '');
+});
+
 test('a board without a repository opens that board of the first repo', async () => {
   const r = await started([repo('a'), repo('b')], ['', 'ops']);
   assert.deepEqual([r.state.repo, r.state.board], ['a', 'ops']);

@@ -12,6 +12,8 @@
 //  - an event, r or an open of the stream that finds the shown repo or its
 //    board in error reads the board once more, also when it arrives before the
 //    error does; a 404's own list reread does not, so it cannot loop;
+//  - so does the list alone calling the shown repo broken: a newer one that
+//    says repaired reads its board;
 //  - while paused (a drag is on) nothing is applied; one reload on resume.
 
 import { message } from './message.ts';
@@ -100,7 +102,7 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
   let wantQ = '';
   let running = false;
   let dirty = false; // something happened while paused
-  let recheck = false; // asked to look again, no board read started since
+  let recheck = false; // asked to look again, or the list alone decided; no board read started since
   let stream: Stream | null = null;
   let cancelRetry: (() => void) | null = null;
   let attempt = 0;
@@ -163,6 +165,8 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
     const info = s.repos.find((r) => r.key === repo);
     if (!repo || !info) return;
     if (info.error) {
+      // Nothing was read, the list alone decided: a newer one may say repaired.
+      recheck = true;
       set({ data: null, boardError: info.error });
       return;
     }

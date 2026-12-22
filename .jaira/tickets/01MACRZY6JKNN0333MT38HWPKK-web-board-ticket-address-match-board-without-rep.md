@@ -1,7 +1,7 @@
 ---
 id: 01MACRZY6JKNN0333MT38HWPKK
 title: "Web board: ticket address match, board without repo, keys while panel focused"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 goal: "Fix the three small web board edges review left on 2T196J, each with a test"
@@ -19,7 +19,7 @@ related: []
 follows: 01MA7AB0N5P69YHSDPQV2T196J
 commits: []
 created-at: 2026-12-21T17:04:39Z
-updated-at: 2026-12-22T07:39:24Z
+updated-at: 2026-12-22T07:43:34Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-3770686
@@ -27,6 +27,8 @@ claimed-at: 2026-12-22T07:25:48Z
 outcome-what: "isOpen() highlights the card the panel's answer names; an address with a board but no repository keeps the board; boardKey() leaves all but m to the ticket panel (data-ticket-panel); unit and browser tests, release note, dist rebuilt"
 outcome-why: Three web board edges left by review on 2T196J
 outcome-resolves: "DoD 1-5 covered by unit and e2e tests. Checked: unusual input (lowercase, prefix, ambiguous, unknown, stale panel answer), errors (unknown board falls to the existing 404 notice), no new concurrency or permissions. npm test 448/448, e2e Chromium 55/55 and Firefox 55/55, go vet and go test ./core/web/... ok"
+review-summary: none
+review-gaps: "left, not worth a round of its own: core/web/ui/src/shared/lib/neighbour.ts:10 '|| t.handle === open' and core/web/ui/src/app/App.svelte:101 '?? route.ticket' no longer have an effect, because step() now passes the found ticket's id; when no ticket is found, no list holds it either. If App.svelte is opened again: call neighbour() only with ticket.id, drop the handle match and its test at neighbour.test.ts:18"
 ---
 
 # Web board: ticket address match, board without repo, keys while panel focused
@@ -72,3 +74,5 @@ Address match: the panel's read already goes through store.go resolve(), and its
 Board without a repo: keep the choice rather than only show a notice; an unknown board falls into the existing 404 fallback, which has its notice.
 Focus is meant literally: a click on plain text in the panel leaves focus on the page body, and z and c work then.
 Merge: feat/cf12t1 also changes the UI, so core/web/ui/dist will conflict; rebuild it with npm run build, do not merge it by hand. No file of cf12t1 or tq4yrm is touched otherwise.
+- **2026-12-22 07:43 · Kinan** — critique: no finding. The address match reuses the panel's answer instead of a second match rule, the board without a repository falls into the existing 404 notice. The filter lost by such an address is older and already filed as 9Z37Y5.
+- **2026-12-22 07:43 · Kinan** — optimize: no code changed. left, not worth a round of its own: core/web/ui/src/shared/lib/neighbour.ts:10 '|| t.handle === open' and core/web/ui/src/app/App.svelte:101 '?? route.ticket' no longer have an effect, because step() now passes the found ticket's id; when no ticket is found, no list holds it either. If App.svelte is opened again: call neighbour() only with ticket.id, drop the handle match and its test at neighbour.test.ts:18
