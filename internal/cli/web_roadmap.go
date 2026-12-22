@@ -42,13 +42,13 @@ func msErr(err error) error {
 	return webErr(err)
 }
 
-// msDone drops the one error a milestone write may end with although it
-// happened: the file was saved and only its ref could not be queued, which the
-// push then reports.
+// msDone marks the one error a milestone write may end with although it
+// happened: the file was saved and only its ref could not be queued. No push
+// sends it later, so the person is told what to do.
 func msDone(err error) error {
 	var re *milestone.RecordError
 	if errors.As(err, &re) {
-		return nil
+		return &web.NotQueuedError{Err: fmt.Errorf("%s. Fix that and wait for the next fetch: if the change is gone then, make it again.", re.Warning())}
 	}
 	return msErr(err)
 }
@@ -143,10 +143,10 @@ func (w *webSource) CreateMilestone(in web.MilestoneInput) (string, error) {
 		return "", msErr(err)
 	}
 	ms, err := milestone.CreatePlaced(w.root, w.s, w.y, name, in.Goal, in.After)
-	if err = msDone(err); err != nil {
-		return "", err
+	if ms == nil {
+		return "", msErr(err)
 	}
-	return ms.ID, nil
+	return ms.ID, msDone(err)
 }
 
 func (w *webSource) EditMilestone(id string, in web.MilestoneInput) error {

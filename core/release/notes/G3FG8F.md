@@ -1,0 +1,2 @@
+- Text typed under Progress or between checklist items in a ticket body now shows in the web panel and the terminal detail view.
+- Keep a line such as '#79 is the cause' out of the Plan, Definition of Done and After done checklists: the web panel and terminal detail view show it as text now, but the checklist parser still reads it as a heading and misses the items below it; a heading with its own text and nothing under it now shows in the terminal detail view.

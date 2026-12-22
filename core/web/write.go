@@ -155,10 +155,40 @@ func (r *MoveResult) Fail(err error) {
 	}
 }
 
+// NotQueuedError says a write stands but its ref could not be queued for the
+// remote: it is answered 200, with the text as push_error.
+type NotQueuedError struct{ Err error }
+
+func (e *NotQueuedError) Error() string { return e.Err.Error() }
+func (e *NotQueuedError) Unwrap() error { return e.Err }
+
+// takeNotQueued splits a write's error: the text of a NotQueuedError, which is
+// no failure, and what is left to answer as one.
+func takeNotQueued(err error) (queued string, rest error) {
+	var nq *NotQueuedError
+	if errors.As(err, &nq) {
+		return nq.Error(), nil
+	}
+	return "", err
+}
+
+// pushError is an answer's push_error: what could not be queued and why the
+// push failed, either or both.
+func pushError(queued string, push error) string {
+	switch {
+	case push == nil:
+		return queued
+	case queued == "":
+		return push.Error()
+	}
+	return queued + "; " + push.Error()
+}
+
 // Writer is every ticket write the CLI can make, as one repository's source
 // takes it. Each one returns the refusal wrapped in ErrInvalid, ErrNotFound or
 // ErrConflict, so the handler answers 400, 404 or 409, and anything else 500.
 // Nothing here has a rule of its own: the implementation calls core/edit.
+// A *NotQueuedError is not a refusal: the write happened.
 type Writer interface {
 	CreateTicket(in TicketInput) (id string, wrote Written, err error)
 	PatchTicket(id string, p TicketPatch) (Written, error)
@@ -339,7 +369,9 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 // writes answers a ticket write: do runs it against the repository's Writer,
 // whatever part of it was recorded is pushed even when another part failed, and
 // the answer is the ticket as it read before that push, with push_error when the
-// remote could not be reached — the write stands and the next push retries it.
+// remote could not be reached — the write stands and the next push retries it —
+// or when the write could not be queued at all (NotQueuedError). That part is
+// in not_queued on its own too: the next push does not cure it.
 func (h *Hub) writes(do func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error)) http.HandlerFunc {
 	return h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		id, err := do(hd, w, r, id)
@@ -359,6 +391,7 @@ func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Requ
 			return
 		}
 		id, notes, err := do(hd, w, r, r.PathValue("id"))
+		queued, err := takeNotQueued(err)
 		// The answer is read before the push: that takes seconds, and what
 		// another writer changes meanwhile is not the state this write left.
 		ans, readErr := written(hd, r, id, notes.Wrote, err)
@@ -383,8 +416,11 @@ func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Requ
 		if notes.TrimError != "" {
 			ans["trim_error"] = notes.TrimError
 		}
-		if pushErr != nil {
-			ans["push_error"] = pushErr.Error()
+		if queued != "" {
+			ans["not_queued"] = queued
+		}
+		if msg := pushError(queued, pushErr); msg != "" {
+			ans["push_error"] = msg
 		}
 		writeJSON(w, http.StatusOK, ans)
 	}

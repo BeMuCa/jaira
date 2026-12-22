@@ -759,6 +759,29 @@ test('trim_error and push_error of a landed move are shown', async () => {
   await dialog().getByText('remote is away', { exact: false }).waitFor();
 });
 
+test('a milestone write that was not queued stays in the panel until dismissed', async () => {
+  const id = ticket('unqueued');
+  jaira('milestone', 'create', 'round');
+  await page.reload();
+  await page.route('**/tickets/*/milestones', async (r) => {
+    const response = await r.fetch();
+    await r.fulfill({ response, json: { ...(await response.json()), push_error: 'could not be queued', not_queued: 'could not be queued' } });
+  });
+  await card(id).locator('.handle').click();
+  await panel().getByRole('button', { name: 'Change milestones' }).click();
+  await panel().getByRole('checkbox', { name: 'round' }).click();
+  const warning = panel().getByRole('status').filter({ hasText: 'could not be queued' });
+  await warning.waitFor();
+  await page.keyboard.press('Escape'); // closes the picker
+  await panel().getByRole('textbox', { name: 'New note' }).fill('another write');
+  await panel().getByRole('button', { name: 'Add note' }).click();
+  await panel().getByRole('listitem').filter({ hasText: 'another write' }).waitFor();
+  assert.equal(await warning.count(), 1, 'once, and still there');
+  assert.equal(await panel().getByText('not pushed yet').count(), 0);
+  await warning.getByRole('button', { name: 'Dismiss' }).click();
+  await warning.waitFor({ state: 'detached' });
+});
+
 test('a card in flight stays put, cannot be dragged, and no older answer moves it back', async () => {
   const id = ticket('slow');
   const other = ticket('noise');
