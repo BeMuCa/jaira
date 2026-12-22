@@ -1,10 +1,152 @@
 # Worker message eval
 
 Can something cheaper than the teamlead decide which worker message has to wake
-it? Measured on 2026-12-22 (HN9YXE). Nothing was sent or held back: old messages
-were sorted again, and only numbers are written here.
+it? Measured on 2026-12-22, in this repository (HN9YXE) and in six more
+projects (MB7WNH). Nothing was sent or held back: old messages were sorted
+again, and only numbers are written here.
 
 ## Recommendation
+
+Updated on 2026-12-22 after a second measurement over six more projects
+(MB7WNH). It replaces the one from HN9YXE, which rested on this repository alone.
+
+1. **Do not build the foreman (XT42NY).** 11 of 1634 messages in the other
+   projects were for it, 0 of 487 here. All 11 were disputed.
+2. **Build the filter (W4KK5T) from rules and Haiku, but not on its own.** In
+   other projects it held back 14 to 18 of the 395 messages where work waits,
+   about 1 in 25. In this repository it was 0 or 1 of 49.
+3. **First make `needs you:` mandatory** whenever a worker waits for a person.
+   All 86 waiting messages that carried it woke the teamlead. It would have
+   caught 12 of the 18 missed in run 1.
+4. **Keep the timer and the cockpit display.** They have to catch the rest,
+   mostly workers that wait for another ticket.
+5. **Do not use laya.** With the rules it misses fewer (10 instead of 18), but
+   wakes the teamlead 130 times more for nothing, and it needs 7.5 GB.
+
+## All projects (MB7WNH)
+
+Six more projects have a jaira board and worker messages in old teamlead
+sessions. Three boards were left out: their main checkout has no session with
+worker messages. Nothing was tuned: same rules, same Haiku prompt, and laya
+trained on the same 227 messages of this repository. Opus labelled with the text
+Haiku got, which includes the decision on open pull requests.
+
+At most about 500 messages per project: whole tickets in the order of a hash of
+the ticket id, until the next ticket would pass 500. Three messages of A were
+taken out afterwards: their sender turned out to be a teamlead.
+
+| Project | Messages, all | Tickets, all | Measured | Tickets | Teamlead | Work waits | Foreman | File |
+|---|---|---|---|---|---|---|---|---|
+| A | 662 | 87 | 497 | 63 | 246 | 159 | 2 | 249 |
+| B | 101 | 17 | 101 | 17 | 26 | 18 | 0 | 75 |
+| C | 7 | 3 | 7 | 3 | 6 | 5 | 0 | 1 |
+| D | 653 | 116 | 495 | 85 | 216 | 109 | 6 | 273 |
+| E | 43 | 15 | 43 | 15 | 26 | 13 | 1 | 16 |
+| F | 917 | 243 | 491 | 114 | 217 | 91 | 2 | 272 |
+| **together** | **2383** | **481** | **1634** | **297** | **737** | **395** | **11** | **886** |
+
+"Work waits" is part of "Teamlead" and defined as in HN9YXE: the message is a
+question (320 of the 395), asks a person to do something before the ticket is
+finished, or says the worker is stuck. Opus called 186 more teamlead messages
+blocked: 177 report a finished ticket, nearly always in signoff, 9 are progress
+reports. They are not in this column; the misses among them are named below.
+
+### Result
+
+An abstention or "foreman" wakes the teamlead, as before.
+
+| Way | Missed, of 737 | Missed while work waits, of 395 | Missed questions, of 320 | Needless wakes, of 886 | Abstained | Held back, of 1634 |
+|---|---|---|---|---|---|---|
+| fixed rules | 74 | 42 | 24 | 173 | 132 | 790 |
+| Haiku | 76 | 31 | 13 | 38 | 1 | 930 |
+| laya | 29 | 14 | 5 | 224 | 578 | 692 |
+| **rules and Haiku, run 1** | **32** | **18** | **6** | **195** | 0 | **725** |
+| **rules and Haiku, run 2** | **27** | **14** | **4** | **190** | 0 | **725** |
+| rules and laya | 20 | 10 | 3 | 325 | 0 | 581 |
+
+Per project: missed / missed while work waits / needless wakes.
+
+| Project | Rules | Haiku | laya | Rules and Haiku, run 1 |
+|---|---|---|---|---|
+| A | 33 / 17 / 62 | 29 / 14 / 11 | 15 / 8 / 61 | 15 / 7 / 69 |
+| B | 2 / 1 / 8 | 2 / 1 / 2 | 1 / 1 / 10 | 1 / 0 / 10 |
+| C | 1 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| D | 19 / 12 / 35 | 19 / 9 / 11 | 6 / 2 / 59 | 9 / 6 / 42 |
+| E | 4 / 4 / 5 | 4 / 3 / 2 | 2 / 1 / 9 | 3 / 3 / 6 |
+| F | 15 / 8 / 63 | 22 / 4 / 12 | 5 / 2 / 85 | 4 / 2 / 68 |
+
+- Held back per project by rules and Haiku, run 1: 195, 66, 1, 242, 13, 208.
+- Run 2 asked Haiku only about the messages the rules hold back; the others
+  wake the teamlead anyway.
+- Of the 11 foreman messages rules and Haiku held back 2, both in project D.
+- All Haiku answers name `claude-haiku-5-5`, called through the alias `haiku`.
+- No times are given: the computer was overloaded while this ran.
+
+### Why messages were missed
+
+The 18 of run 1 where work waits, each read. Only 4 of them were clear to Opus;
+the other 14 it had marked as disputed.
+
+| Messages | Cause |
+|---|---|
+| 3 | an answer, a wording or a permission is awaited, but the text only says "waiting for ..." after a progress report |
+| 3 | the worker stands still until somebody starts Docker, reported as a status |
+| 3 | an OK on a diff or an access link is requested in the middle of a progress report |
+| 1 | the worker waits for the commit of another session in the same worktree |
+| 4 | the worker waits until another ticket is committed or merged and wants to be told |
+| 2 | a commit line for a person to run stands at the end of a report |
+| 1 | a link to create a merge request stands in a report that goes on |
+| 1 | a server is down; the worker says it is trying again for a while |
+
+Run 2 missed 13 of these 18 and one other: a worker waited for an approved text
+from the teamlead and said so only in its last line. The two runs differ on
+24 messages.
+
+Of the 186 blocked messages outside that column, run 1 missed 2 and run 2 one of
+the same two. Both are progress reports of one ticket in A that end with "waits
+for" a person's text or look-through. With them it is 20 of 581 and 15 of 581.
+
+The common cause: "waiting:" means both "waiting for my own review agent" and
+"waiting for you". Neither the rules nor Haiku can tell the two apart reliably.
+
+- The rules alone missed 24 more: mostly "I wait for your OK" on a diff, in
+  words the rules do not know.
+- Haiku alone missed 13 more: mostly a question to a person while the worker
+  goes on with something else.
+- laya missed 2 that neither of them missed: a wait for a choice, and Docker.
+
+### What else would have caught the 18
+
+- **A mandatory `needs you:` line** when a person has to act or answer: 12 of
+  18, and 5 of the 6 questions. The other 6 wait for another ticket (4), another
+  session (1) or a server (1).
+- **The state of the ticket** (an open question on it, or a lane a person owns):
+  0 of the 12 whose state at that moment can be rebuilt from git. Their question
+  field was empty and they stood in a working lane. It would probably have caught
+  2 more, both questions of one ticket in A: 4.5 hours earlier, its last recorded
+  lane was one a person owns. The other 4, one of them a question, cannot be
+  rebuilt: no history left, or no exact time of the message.
+
+### How far to trust it
+
+- 311 of the 1634 were disputed. 267 fall under the three patterns decided in
+  HN9YXE. 33 are a new one: a closing or status report without a question, such
+  as "the ticket is in signoff". It goes to the teamlead, because a person has
+  to accept it. Filed instead, rules and Haiku miss 25 of 704, and still 18 where
+  work waits. The last 11 are the foreman messages.
+- 75 messages had "foreman" as the second choice of Opus. Even if all of them
+  counted, it would be 86 of 1634, about 5 %.
+- The collector of HN9YXE only took workers whose session name holds a ticket
+  id. In project D that lost more than half, so here other session names count
+  too, with the ticket their messages name most often. The 487 messages of this
+  repository were not collected again.
+- The labels come from Opus alone; no person checked the clear ones.
+
+# This repository alone (HN9YXE)
+
+Everything below is the first measurement and stays as it was written.
+
+## Recommendation of HN9YXE, replaced above
 
 1. **Build the filter (W4KK5T).** Hold a message back only when the fixed rules
    *and* Haiku both say "file it". Anything else wakes the teamlead.
@@ -125,3 +267,7 @@ python3 score.py                     # every run side by side, with its model
 
 `haiku.py` always asks for the alias `haiku`, refuses an existing file and writes
 nothing when an answer is missing.
+
+The second measurement lies beside it in `mb7wnh`: `python3 score.py` prints
+every table above per project, `python3 state.py rules+haiku-run1` the ticket
+states. Its `haiku.py` makes 4 calls at a time.
