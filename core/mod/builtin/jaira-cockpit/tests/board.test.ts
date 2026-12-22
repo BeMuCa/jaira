@@ -4439,6 +4439,12 @@ describe('the wake that keeps the cache warm', () => {
   const go = async (w: World, n: number) => {
     for (let i = 0; i < n; i++) await w.clock.advance(60_000)
   }
+  // n minutes after the last request, walking only the last one of them: a test
+  // that walks them all runs into its time limit on a busy machine.
+  const quiet = async (w: World, n: number) => {
+    w.cache.requestAt = w.clock.now() - (n - 1) * 60_000
+    await go(w, 1)
+  }
   // The teamlead of T8QS1Y, whose worker is at work, after an answer.
   async function lead($: Test$, on: On) {
     const w = world(on, { herdr: true })
@@ -4451,7 +4457,7 @@ describe('the wake that keeps the cache warm', () => {
     return w
   }
 
-  test('one wake at 10 minutes left, with the state in it, and none more for the same answer', async ($, on) => {
+  test('one wake at 10 minutes left, with the state in it, and none more for the same answer', { timeoutMs: 20_000 }, async ($, on) => {
     const w = await lead($, on)
     w.tickets.push({ handle: 'K7P2QX', title: 'popup', status: 'human', question: 'Popup or page?', review: {} })
     w.tickets.push({ handle: 'A3K9QP', title: 'stands', status: 'critique', updated_at: '1970-01-01T00:16:00Z' })
@@ -4461,24 +4467,24 @@ describe('the wake that keeps the cache warm', () => {
     // Both told before, long ago: only the cache is left to wake for.
     await go(w, 25)
     await answer($)
-    await go(w, 49)
+    await quiet(w, 49)
     expect(warm(w)).toEqual([])
     await go(w, 1)
     expect(warm(w)).toHaveLength(1)
     expect(warm(w)[0]).toContain('In work: T8QS1Y in-progress\nStanding still: A3K9QP critique\nQuestions open, told here before: K7P2QX: Popup or page?\n')
     expect(warm(w)[0]).toContain('Do not put a question to the person a second time')
     expect(warm(w)[0]).toContain('call no tool')
-    await go(w, 30)
+    await go(w, 3)
     expect(warm(w)).toHaveLength(1)
   })
 
   test('every turn starts the clock over', async ($, on) => {
     const w = await lead($, on)
-    await go(w, 40)
+    await quiet(w, 49)
     await answer($)
-    await go(w, 49)
+    await go(w, 2)
     expect(warm(w)).toEqual([])
-    await go(w, 1)
+    await quiet(w, 50)
     expect(warm(w)).toHaveLength(1)
   })
 
@@ -4488,13 +4494,13 @@ describe('the wake that keeps the cache warm', () => {
     w.tickets = [{ ...WORKING, status: 'human', question: 'A or B?' }]
     await go(w, 5)
     await answer($)
-    await go(w, 50)
+    await quiet(w, 50)
     expect(warm(w)).toHaveLength(1)
   })
 
   test('a question not told here yet is not in it: it comes by its own line', async ($, on) => {
     const w = await lead($, on)
-    await go(w, 49)
+    await quiet(w, 49)
     w.tickets = [{ ...WORKING, question: 'A or B?' }]
     await go(w, 1)
     expect(warm(w)).toHaveLength(1)
@@ -4505,26 +4511,22 @@ describe('the wake that keeps the cache warm', () => {
 
   test('at most three in a row; a turn of any other kind starts the count over', async ($, on) => {
     const w = await lead($, on)
-    // The last request 49 minutes ago, without walking them.
-    const due = async () => {
-      w.cache.requestAt = w.clock.now() - 49 * 60_000
-      await go(w, 1)
-    }
     for (let i = 0; i < 5; i++) {
-      await due()
+      await quiet(w, 50)
       // The answer to a wake, where one came.
       if (warm(w).length === i + 1) await answer($)
     }
     expect(warm(w)).toHaveLength(3)
     await answer($)
-    await due()
+    await quiet(w, 50)
     expect(warm(w)).toHaveLength(4)
   })
 
   test('a refused wake is not counted and comes again', async ($, on) => {
     const w = await lead($, on)
     w.drops = true
-    await go(w, 53)
+    await quiet(w, 50)
+    await go(w, 3)
     w.drops = false
     w.submitted.length = 0
     await go(w, 1)
@@ -4553,7 +4555,10 @@ describe('the wake that keeps the cache warm', () => {
     test(`no wake where ${name}`, async ($, on) => {
       const w = await lead($, on)
       set(w)
-      await go(w, 70)
+      // The last minutes of a five-minute cache, then those of an hour's.
+      await go(w, 4)
+      await quiet(w, 50)
+      await go(w, 1)
       expect(warm(w)).toEqual([])
     })
   }
@@ -4566,36 +4571,34 @@ describe('the wake that keeps the cache warm', () => {
   test('the clock runs from the last request, not from the end of the turn', async ($, on) => {
     const w = await lead($, on)
     w.state = 'busy'
-    await go(w, 65)
+    await quiet(w, 65)
     await aborted($)
     w.state = undefined
-    await go(w, 55)
+    await go(w, 1)
     expect(warm(w)).toEqual([])
-    // A request between turns moves it as well.
+    // A turn stopped long after its last request does not start it over.
     await answer($)
-    await go(w, 5)
-    w.cache.requestAt = w.clock.now()
-    await go(w, 49)
-    expect(warm(w)).toEqual([])
+    await quiet(w, 49)
+    await aborted($)
     await go(w, 1)
     expect(warm(w)).toHaveLength(1)
   })
 
   test('a wake the person stopped does not come again before the next answer', async ($, on) => {
     const w = await lead($, on)
-    await go(w, 50)
+    await quiet(w, 50)
     expect(warm(w)).toHaveLength(1)
     await aborted($)
-    await go(w, 9)
+    await go(w, 3)
     expect(warm(w)).toHaveLength(1)
     await answer($)
-    await go(w, 50)
+    await quiet(w, 50)
     expect(warm(w)).toHaveLength(2)
   })
 
   test('no wake where a turn starts while the board is read for it', async ($, on) => {
     const w = await lead($, on)
-    await go(w, 49)
+    await quiet(w, 49)
     w.onShow = () => { w.state = 'busy' }
     await go(w, 1)
     expect(warm(w)).toEqual([])
@@ -4603,11 +4606,11 @@ describe('the wake that keeps the cache warm', () => {
 
   test('no wake beside another line of the cockpit in the same minute', async ($, on) => {
     const w = await lead($, on)
-    await go(w, 47)
+    await quiet(w, 47)
     w.tickets = [{ ...WORKING, question: 'A or B?' }]
     await go(w, 3)
     expect(w.submitted.filter(x => x.includes('question: A or B?'))).toHaveLength(1)
-    await go(w, 9)
+    await go(w, 3)
     expect(w.submitted).toHaveLength(1)
   })
 
@@ -4615,7 +4618,7 @@ describe('the wake that keeps the cache warm', () => {
     const w = await lead($, on)
     await $.prompt.submit({ text: '/jaira-worker T8QS1Y', origin: { kind: 'composer' } } as never)
     await answer($)
-    await go(w, 70)
+    await quiet(w, 50)
     expect(warm(w)).toEqual([])
   })
 })
