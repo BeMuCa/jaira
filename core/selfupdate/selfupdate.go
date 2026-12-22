@@ -121,12 +121,13 @@ func readOverride(name string) (value, reason string) {
 var releaseOverrides = []string{"JAIRA_RELEASE_API", "JAIRA_RELEASE_DOWNLOADS"}
 
 // Overridden reports which of the two host overrides are in effect, so a
-// command can name them before it replaces a binary with what they served.
+// command can name them before it replaces a binary with what they served. The
+// address is shown without its user info and query; see ShownAddress.
 func Overridden() []string {
 	var out []string
 	for _, name := range releaseOverrides {
 		if v := OverrideOf(name); v != "" {
-			out = append(out, name+"="+v)
+			out = append(out, name+"="+ShownAddress(v))
 		}
 	}
 	return out
