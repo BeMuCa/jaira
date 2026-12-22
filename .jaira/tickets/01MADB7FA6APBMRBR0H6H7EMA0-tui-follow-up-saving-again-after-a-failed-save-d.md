@@ -20,21 +20,21 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T22:23:20Z
-updated-at: 2026-12-22T09:53:11Z
+updated-at: 2026-12-22T10:09:39Z
 updated-by: Kinan
-claimed-by: DZQ75T-288929
-claimed-at: 2026-12-22T09:51:32Z
+claimed-by: DZQ75T-1151139
+claimed-at: 2026-12-22T10:07:22Z
 outcome-what: "The draft remembers what the create wrote; every save then writes the fields that differ, in one write. A message raised in the editor closes back to the editor. createFrom and setExtras are gone."
 outcome-why: "A second save after a failed write wrote only three fields, closed the draft and kept the old title without a word."
 outcome-resolves: "Tests make the second write fail, change fields and save again; another writer's field survives and an emptied field ends up empty."
 review-summary: none
-review-gaps: |-
-  1. internal/tui/followup_retry_test.go: delete ctrlS and call m.key(save()). save in edit_test.go of the same package is already the ctrl+s key press.
-  Nothing else to remove. Left alone: createFrom and setExtras are gone with no caller left; the older tests in followup_test.go that spell out the ctrl+s key are not part of this change.
-round: 2
-back-from: optimize
+review-gaps: "none left. Commit 3a88aaa8 removes ctrlS and uses the existing save helper. Left alone: the older tests in followup_test.go that spell out the ctrl+s key are not part of this change."
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+test-verdict: "fail: a retry save erases a question, mode or waiting-on value somebody else wrote meanwhile (DoD 4 not met)"
+hunt-verdict: "fail: bughunt done at 30ff8d05, 1 change (blocker: internal/tui/followup.go:236), 3 pre-existing (HKV7KM, XDKS0M, A38VPF)"
 ---
 
 # TUI follow-up: saving again after a failed save drops the edits made in between
@@ -48,7 +48,7 @@ back-count: 1
 - [x] the message after a failed second write names the ticket that already exists and says that its last changes are not written yet
   proof: failedSave checks the message for the handle and 'not written'; followup.go saveFollowUp
 - [x] the retry writes only fields the draft changed or whose write is in doubt: a change somebody else made to another field of the new ticket survives; test
-  proof: TestFollowUpRetryKeepsAnotherWritersField
+  proof: followup_retry_test.go TestFollowUpRetryOfFieldsCreateDoesNotWrite and TestFollowUpRetryKeepsAnotherWritersField; followup.go writeRest
 - [x] a field emptied again before the retry is empty on the ticket, also when the failed write had in fact reached the file; test
   proof: TestFollowUpRetryEmptiesAFieldTheFailedWriteReached
 - [x] acceptance rule: when both sides changed the same field, the text the person just saved wins, as in the normal field editor
@@ -82,3 +82,12 @@ Follow-up filed as XKW1VW, not part of this ticket: when the create itself fails
 - **2026-12-22 09:32 · Kinan** — The draft body cannot be edited, so only the fields can change between saves. A side effect of letting a message return to the editor: a field write refused on tab in an existing ticket now returns to the editor, not the board. A create that fails after writing the file is a separate, older fault and has its own follow-up ticket.
 - **2026-12-22 09:50 · Kinan** — optimize: sent back. 1. internal/tui/followup_retry_test.go: delete ctrlS and call m.key(save()). save in edit_test.go of the same package is already the ctrl+s key press.
 Nothing else to remove. Left alone: createFrom and setExtras are gone with no caller left; the older tests in followup_test.go that spell out the ctrl+s key are not part of this change.
+- **2026-12-22 09:58 · Kinan** — bughunt: change: blocker: internal/tui/followup.go:236 - A second save after a failed one can erase what somebody else wrote. It happens to the question, mode and waiting-on fields when the person left them empty: the draft has no record of them, sees a difference to the ticket and writes the empty value. Example: the first save fails, another session sets a question on the new ticket, ctrl+s again: the question is gone. Ran a temporary terminal board test (removed afterwards): question on disk after the retry was empty.
+- **2026-12-22 09:58 · Kinan** — bughunt: pre-existing: internal/tui/followup.go:86 - If the new ticket file is written but the step after it fails (recording it for the remote, or working out whether it is ready), the draft does not learn that the ticket exists. ctrl+s then creates a second copy. Ran a temporary test with the first record failing: 1 ticket after the failed save, 2 after the retry.
+- **2026-12-22 09:58 · Kinan** — bughunt: pre-existing: internal/tui/followup.go:264 - In the two-pane view after a follow-up is saved, pressing e starts editing but the editor is not drawn: the right pane still shows the ticket, so the person types and saves without seeing anything. Affects terminals wide and tall enough for two panes. Ran a temporary test at 140x40: editing was on, no editor and no typed text on screen.
+- **2026-12-22 09:58 · Kinan** — bughunt: pre-existing: internal/tui/edit.go:90 - When ctrl+s on an existing ticket is refused, no message appears and the typed value is lost: the view switches straight back to the ticket and covers the message. Example: mode set to 'conversatonal', or a title emptied. With tab instead of ctrl+s the message shows but the typed value is still gone. Ran a temporary test: message held but not shown.
+- **2026-12-22 09:58 · Kinan** — hunt report: 4 findings, 1 brought in by this branch, noted above | read whole: internal/tui/followup.go, internal/tui/signoff.go; edit.go, modal.go, model.go and view.go read around the save, message and drawing paths | not checked: model.go, view.go and modal.go were not read whole
+- **2026-12-22 09:58 · Kinan** — bughunt: done at 30ff8d05 - 4 findings (1 change, 3 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: internal/tui/followup.go internal/tui/signoff.go
+- **2026-12-22 09:59 · Kinan** — Line correction for the hunt notes above: the hidden editor is at internal/tui/followup.go:278 to 281 (not 264); the silent refused save is at internal/tui/edit.go:93 (not 90).
+- **2026-12-22 09:59 · Kinan** — bughunt: done at 30ff8d05 - 4 findings (1 change, 3 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: internal/tui/followup.go internal/tui/signoff.go
+- **2026-12-22 10:06 · Kinan** — testing: class: a field the create does not write has no record of what was written, so a retry writes the draft value over the disk even when the person never changed it; example: first save fails, another session sets a question on the new ticket, ctrl+s again: the question is empty (the hunter ran this as a temporary test); fix: after the create, record for every editable field what the new ticket holds (the empty ones too), so only changed or doubtful fields are written; test over question, mode and waiting-on with another writer in between. The full suite is green otherwise.

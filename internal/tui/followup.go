@@ -31,9 +31,9 @@ type draft struct {
 	// created is the ticket a save already wrote. A save whose second write
 	// failed saves again without creating a second ticket.
 	created string
-	// wrote holds, per field, the draft value that is known to be on that
-	// ticket. A field with no entry is unwritten or in doubt.
-	wrote map[string]string
+	// base holds, per field, what the create put on that ticket, and left what
+	// a later failed write got into the file all the same. See writeRest.
+	base, left map[string]string
 }
 
 // follow is the split view: the ticket a follow-up is being written for on the
@@ -89,9 +89,14 @@ func (m *Model) saveFollowUp() {
 			return
 		}
 		d.created = t.ID
-		d.wrote = map[string]string{}
+		d.base, d.left = map[string]string{}, map[string]string{}
+		for _, f := range editableFields {
+			d.base[f.field] = f.get(t)
+		}
+		// What create was given counts as the draft says it, not in the form
+		// it was stored in: an assignee's alias is no change by anybody.
 		for _, k := range []string{ticket.FieldTitle, ticket.FieldGoal, ticket.FieldContext, ticket.FieldAssignee, ticket.FieldModelTier} {
-			d.wrote[k] = d.fields[k]
+			d.base[k] = d.fields[k]
 		}
 	}
 	if err := m.writeRest(d); err != nil {
@@ -222,8 +227,10 @@ func (m *Model) createOnly(f map[string]string, body string) (*ticket.Ticket, er
 
 // writeRest brings the created ticket up to what the draft holds: the fields
 // create has no flag for, and whatever was changed since a save that failed.
-// A field the draft has not changed since it was written is left alone, so
-// what somebody else wrote there meanwhile survives.
+// A field is written when the ticket differs from the draft and either the
+// person changed it since the create, or the ticket holds what a failed write
+// left there. Otherwise the difference is somebody else's and stays. Where
+// both changed a field, the draft wins.
 func (m *Model) writeRest(d *draft) error {
 	disk, err := m.store.Load(d.created)
 	if err != nil {
@@ -231,9 +238,9 @@ func (m *Model) writeRest(d *draft) error {
 	}
 	var as []edit.Assignment
 	for _, f := range editableFields {
-		v := d.fields[f.field]
-		was, known := d.wrote[f.field]
-		if known && was == v || !known && f.get(disk) == v {
+		v, on := d.fields[f.field], f.get(disk)
+		left, failed := d.left[f.field]
+		if v == on || v == d.base[f.field] && !(failed && on == left) {
 			continue
 		}
 		as = append(as, edit.Assignment{Key: f.field, Value: v})
@@ -241,12 +248,28 @@ func (m *Model) writeRest(d *draft) error {
 	if len(as) == 0 {
 		return nil
 	}
-	// A write that fails may still have reached the file.
-	for _, a := range as {
-		delete(d.wrote, a.Key)
-	}
 	_, err = edit.Set(m.store, identity.People(m.store.Root), d.created, as, false)
+	if err != nil {
+		m.noteLeft(d, disk, as)
+	}
 	return err
+}
+
+// noteLeft records what a failed write of as got into the file, read back
+// against before. A ticket that cannot be read is taken to hold the values.
+func (m *Model) noteLeft(d *draft, before *ticket.Ticket, as []edit.Assignment) {
+	now, err := m.store.Load(d.created)
+	for _, a := range as {
+		for _, f := range editableFields {
+			switch {
+			case f.field != a.Key:
+			case err != nil:
+				d.left[a.Key] = a.Value
+			case f.get(now) != f.get(before):
+				d.left[a.Key] = f.get(now)
+			}
+		}
+	}
 }
 
 // renderSplit draws the follow-up beside the ticket it follows.

@@ -189,3 +189,84 @@ func TestFollowUpRetryThatCannotWriteKeepsTheDraft(t *testing.T) {
 		})
 	}
 }
+
+// Question, mode and waiting on are not written by the create: each is checked
+// with another session writing the new ticket between a failed save and the next.
+func TestFollowUpRetryOfFieldsCreateDoesNotWrite(t *testing.T) {
+	fields := []string{ticket.FieldQuestion, ticket.FieldMode, ticket.FieldBlockedReason}
+	for i, field := range fields {
+		mine, theirs := "mine", "theirs"
+		if field == ticket.FieldMode {
+			mine, theirs = ticket.ModeConversational, ticket.ModeConversational
+		}
+		// Another field of the three, so there is a write to fail when the one
+		// under test is left empty.
+		other := fields[(i+1)%len(fields)]
+		otherValue := "filled"
+		if other == ticket.FieldMode {
+			otherValue = ticket.ModeConversational
+		}
+		for _, tc := range []struct {
+			name      string
+			typed     bool // the person fills the field before the first save
+			reached   bool // the failed write got into the file
+			theirs    bool // another session then writes the field
+			emptied   bool // the person empties it again
+			failTwice bool // the next save fails too, before the file
+			want      string
+		}{
+			{name: "untouched, theirs stays", theirs: true, want: theirs},
+			{name: "both filled, mine wins", typed: true, theirs: true, want: mine},
+			{name: "reached and emptied", typed: true, reached: true, emptied: true, want: ""},
+			{name: "reached, emptied, failed again", typed: true, reached: true, emptied: true, failTwice: true, want: ""},
+			{name: "not reached and emptied, theirs stays", typed: true, theirs: true, emptied: true, want: theirs},
+		} {
+			t.Run(field+"/"+tc.name, func(t *testing.T) {
+				fail := &failingWrites{checkAt: 2}
+				if tc.reached {
+					fail = &failingWrites{recordAt: 3}
+				}
+				m := newTestModel(t, 140, 40)
+				src := openATicket(t, m)
+				m.store.Recorder = fail
+				press(m, "n")
+				retype(t, m, other, otherValue)
+				if tc.typed {
+					retype(t, m, field, mine)
+				}
+				m.key(save())
+				press(m, "esc")
+				if m.editDraft() == nil {
+					t.Fatalf("the first save was meant to fail, message %q", m.message)
+				}
+				id := m.editDraft().created
+				if tk := loaded(t, m, id); tk.Follows != src.ID {
+					t.Fatalf("follows = %q", tk.Follows)
+				}
+				if tc.theirs {
+					if _, err := edit.Set(m.store, nil, id, []edit.Assignment{{Key: field, Value: theirs}}, false); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tc.emptied {
+					retype(t, m, field, "")
+				}
+				if tc.failTwice {
+					fail.checkAt = fail.checks + 1
+					m.key(save())
+					press(m, "esc")
+				}
+				m.key(save())
+				if m.editDraft() != nil {
+					t.Fatalf("the draft is still open: %q", m.message)
+				}
+				got := loaded(t, m, id)
+				for _, f := range editableFields {
+					if f.field == field && f.get(got) != tc.want {
+						t.Errorf("%s = %q, want %q", f.name, f.get(got), tc.want)
+					}
+				}
+			})
+		}
+	}
+}
