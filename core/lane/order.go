@@ -1,6 +1,7 @@
 package lane
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -371,10 +372,35 @@ func ticketsIn(store *ticket.Store, id string) ([]string, error) {
 	return out, nil
 }
 
+// ErrManyLaneFiles is Remove's refusal when more than one file holds the lane:
+// one of them may be a copy somebody kept on purpose.
+var ErrManyLaneFiles = errors.New("more than one lane file")
+
+// laneFiles lists the files in dir that hold lane id, read now rather than
+// taken from Lane.Source, which names only the first and may be old. A file
+// that cannot be read or parsed holds no lane, as Load has it.
+func laneFiles(dir, id string) ([]string, error) {
+	matches, err := filepath.Glob(filepath.Join(dir, "*.md"))
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range matches {
+		b, err := os.ReadFile(m)
+		if err != nil {
+			continue
+		}
+		if l, err := parse(b, m, false); err == nil && l.ID == id {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
 // Remove takes a lane off this board — never out of the catalogue — refusing
 // when any ticket currently sits in it, naming them: a lane that vanishes
 // under a ticket leaves it in a lane nothing knows. The board is its lane
-// directory, so removing is deleting the file and its line in the order file;
+// directory, so removing is deleting the file that holds it and its line in the order file;
 // a shipped lane stays on offer in the catalogue and 'jaira lanes add' brings
 // it back.
 func Remove(root string, set *Set, store *ticket.Store, id string) (string, error) {
@@ -390,9 +416,21 @@ func Remove(root string, set *Set, store *ticket.Store, id string) (string, erro
 	if !ok {
 		return "", fmt.Errorf("no lane %q is part of this project", id)
 	}
-	path := filepath.Join(ProjectLanesDir(root), l.ID+".md")
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+	files, err := laneFiles(ProjectLanesDir(root), l.ID)
+	if err != nil {
 		return "", err
+	}
+	path := l.Source
+	switch len(files) {
+	case 0: // already gone: only the order file is left to clean
+	case 1:
+		path = files[0]
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+	default:
+		return "", fmt.Errorf("%w: lane %q is defined by %s — keep one of them and remove the lane again",
+			ErrManyLaneFiles, id, strings.Join(files, " and "))
 	}
 	ids, err := effectiveOrder(root, set)
 	if err != nil {
