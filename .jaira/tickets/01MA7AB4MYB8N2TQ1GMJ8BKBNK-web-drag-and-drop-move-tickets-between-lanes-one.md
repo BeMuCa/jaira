@@ -21,16 +21,16 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-22T01:09:47Z
+updated-at: 2026-12-22T01:37:28Z
 updated-by: Kinan
 claimed-by: DZQ75T-1667167
 claimed-at: 2026-12-22T01:09:36Z
-outcome-what: "Web board: drag and drop, multi-select, m lane picker and force; every move names the lane the page showed (from); a Retry or Force answered with an error for the typed text (400, 500) now keeps the refusal, so the field, the text, Retry and Force stay, in single and bulk retries"
+outcome-what: "Web board: drag and drop, multi-select, m lane picker and force; every move names the lane the page showed (from); a Retry or Force answered with an error for the typed text (400, 500) now keeps the refusal, so the field, the text, Retry and Force stay, in single and bulk retries A retry answered with any error other than \"moved meanwhile\" (new field elsewhere) or 404 now keeps the typed text, Retry and Force and shows the new message."
 outcome-why: "Moving tickets in the browser needs the same gates as jaira move, must not undo another session's move, and must not throw away what the person typed"
-outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts, moves.test.ts and the Go tests; DoD 10 is a person's check and is open. Checked for the fix: concurrency (moved meanwhile stays 409, no Retry), error paths (400, 500, 404, 409, request refused as a whole), unusual input (heading and checklist lines, control character), permissions (no new trust, error drawn as text)"
-review-summary: "Full review at aabac02c. Cards on the web board can be dragged onto a lane, one or several picked with Ctrl/Cmd- or Shift-click; the key m does the same with a lane list. The page shows the card in the new lane at once and sends one request to tickets/move. The server judges each ticket with the gates of jaira move. A refused card goes back, and a dialog shows the reasons, asks only for the fields the refusal names, and offers Retry, or Force behind a second confirm. Every move names the lane the person saw; core/move checks it inside the locked write, so a ticket another session moved meanwhile is refused, with Force too. Refreshing waits while a card is dragged. An answer that arrives after a board switch is still shown, with nothing to act on."
-round: 7
-back-from: review
+outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts, moves.test.ts and the Go tests; DoD 10 is a person's check and is open. Checked for the fix: concurrency (moved meanwhile stays 409, no Retry), error paths (400, 500, 404, 409, request refused as a whole), unusual input (heading and checklist lines, control character), permissions (no new trust, error drawn as text) Critique round 7: moves.test.ts table, TestWebBulkMoveNamesElsewhereOnly, move.e2e.ts retry cases."
+review-summary: "blocker, DoD 9 (keeps what was already typed) and lost input, reproduced: core/web/ui/src/features/move-ticket/model/moves.ts merge() drops the refusal, and with it field, text, Retry and Force, for every 409 on a Retry or Force, though only 'moved meanwhile' means the ticket left; a corrected outcome (outcome_not_yours) and a file older than its ref (ErrStale) lose the typed text too - mark 'moved meanwhile' in the answer (MoveResult.Elsewhere, core/web/write.go, set in internal/cli/web_move.go MoveMany), keep the refusal for every other 409, and show its message in ui/MoveDialog.svelte:55, which hides 409 today"
+round: 8
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: |-
@@ -319,3 +319,29 @@ Checked at aabac02c: npm test 214/214, dist rebuilt identical, e2e 38/38 in Chro
 - **2026-12-22 01:02 · Kinan** — Teamlead 2026-12-22: Go caches off /tmp (16 GB, shared, ran full). Mount ~/.cache/jaira-go for GOCACHE and GOMODCACHE in every docker golang run. A test failing with 'no space left on device' is rerun, it is no finding.
 - **2026-12-22 01:06 · Kinan** — Teamlead 2026-12-22: origin/feat/web-board is now d5ffe333 (F1KZNF merged). Merge it after the Retry fix and before testing, so testing, hunt and review cover the merged head once.
 - **2026-12-22 01:09 · Kinan** — Retry/Force answer keeps the refusal (so field, text, Retry, Force) for every error except 404 and 409, as the review note said (merge() in moves.ts). The page cannot tell 'moved meanwhile' from the other 409s, so these still drop typed text on a Retry: file older than its ref (ticket.ErrStale), outcome_not_yours. Read from code, not reproduced. Telling them apart needs a flag from core/web, outside this ticket's folder. A board switch during a retry also hides the fields (existing: nothing to act on).
+- **2026-12-22 01:17 · Kinan** — in-progress round 7: fix be00d5fb, then merged origin/feat/web-board d5ffe333 (F1KZNF) as 8853acc0, pushed. Conflicts: styles.css (kept both blocks, dialog.modal/.drag-image and .btn/.field), dist (rebuilt). Gates on 8853acc0: go vet ok, go test -race ./... RC=0, npm test 215/215, dist no difference, e2e Chromium 41/41 and Firefox 41/41. Temporary probe, both browsers, not committed: Epics page and its panel beside drag, m and the move dialog work.
+- **2026-12-22 01:20 · Kinan** — critique round 7, only db5bcce5, be00d5fb and the merges aabac02c and 8853acc0 against both parents. One finding, a blocker: DoD 9, lost input. It is the open point of the 01:09 note, now reproduced in Chromium on a build of 8853acc0.
+
+What goes wrong: a Retry or Force that is answered 409 for another reason than "moved meanwhile" still removes the text field, Retry and Force. Only Close is left and the typed text is gone. The ticket has not left its lane.
+Case 1, one person, no other session: drag a todo ticket onto done. Fill in What, Why and Resolves, press Retry. It is refused again (commits, definition of done), the text is still there, as it should be. Correct one word in "What was done", press Retry, or Force and Yes. The answer is "outcome-... already holds the account of the lane that produces it" (guardOutcome, internal/cli/flow.go:909): the first Retry had already stored the text on the ticket. The correction is lost, the first wording stays on disk, the forced move does not happen. Resending unchanged text is fine.
+Case 2, a teammate: drag a ticket out of human onto todo, type a long note. Meanwhile the teammate adds a note to that ticket and this clone fetches (jaira web does so every minute). Press Retry. The answer says "run 'jaira pull <id>' ..., then run this again" (ticket.ErrStale). The note is gone, and unlike case 1 it is nowhere on disk.
+
+Where: merge() in core/web/ui/src/features/move-ticket/model/moves.ts drops the refusal for every 409. The page cannot do better, because the server answers all of them alike.
+
+Fix, at the cause, small:
+1. core/web/write.go, MoveResult: add Elsewhere bool `json:"elsewhere,omitempty"`, true when the ticket has left the lane from names.
+2. internal/cli/web_move.go, MoveMany, beside res.Fail(moveErr): res.Elsewhere = errors.Is(moveErr, move.ErrElsewhere). webErr wraps with %w, so errors.Is finds it.
+3. moves.ts merge(): drop the old refusal only for status 404 or now.elsewhere, keep it for every other error. Put the new message in a field of its own: { ...now, refusal: old.refusal, rejected: now.error }.
+4. ui/MoveDialog.svelte:55 hides r.error when status is 409, so the kept 409 would show no message. Show r.rejected there instead, without the status check.
+5. Spec, row POST tickets/move: name elsewhere. Rebuild dist. No new release note line.
+"Moved meanwhile" and 404 stay as they are, no Retry there, as the review decided.
+
+Tests: moves.test.ts: a 409 without elsewhere keeps the refusal, with elsewhere it does not (today's test expects every 409 to drop it). Go: a stale from answers elsewhere true, an outcome_not_yours answers 409 without it. move.e2e.ts: case 1 with Retry and with Force: the message is shown, the corrected text is still in the field, Retry and Force are there.
+Not asked for: letting the corrected outcome through. With the text kept, the person can put the first wording back, or run the jaira set the message names, and press Retry.
+
+Looked at and right:
+- db5bcce5: from.go is gone without a remainder; two spellings of one ticket with two lanes are still refused (400).
+- be00d5fb for 400 and 500: right, tests cover Retry, Force and a bulk retry.
+- Both merges: every changed line of either side is there, dist aside, also in files merged without a conflict (App.svelte, spec). styles.css keeps both blocks.
+Not run: the full e2e suite, Firefox, the Go tests, the dist rebuild.
+- **2026-12-22 01:37 · Kinan** — in-progress, critique round 7 closed: tickets/move answers elsewhere:true only for move.ErrElsewhere; merge() keeps the refusal (fields, text, Retry, Force) for every other per-ticket error and shows it as rejected. Only elsewhere, 404, moved, unchanged drop it; a new refusal replaces it and brings its own force_allowed (needs_note takes none). Whole-request errors, broken-off and unanswered retries never reach merge(): send() keeps the old rows. Seen red on HEAD: moves.test table, Go TestWebBulkMoveNamesElsewhereOnly, e2e corrected-outcome x2 and stale-file. The stale-file e2e needs its own 'jaira web' started after 'git remote add': a running one did not check freshness in time. Not changed: a dialog marked stale (repo/board switched) still hides fields, as decided earlier.

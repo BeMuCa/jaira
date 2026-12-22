@@ -162,3 +162,46 @@ func TestWebMoveFromKeepsTypedFieldsOfAGateRefusal(t *testing.T) {
 		t.Errorf("status %q, outcome-what %q", got.Status, got.Outcome.What)
 	}
 }
+
+// elsewhere is the one thing that tells the page a retry of a 409 is pointless:
+// it is set for a ticket that left its lane and for no other conflict.
+func TestWebBulkMoveNamesElsewhereOnly(t *testing.T) {
+	one := func(b *writeBoard, id, body string) map[string]any {
+		t.Helper()
+		ans := b.want(200, "POST", "/move", `{"ids":[`+quote(id)+`],`+body+`}`)
+		return ans["results"].([]any)[0].(map[string]any)
+	}
+	check := func(name string, got map[string]any, elsewhere bool, says string) {
+		t.Helper()
+		msg, _ := got["error"].(string)
+		if got["status"] != 409.0 || (got["elsewhere"] == true) != elsewhere || !strings.Contains(msg, says) {
+			t.Errorf("%s: %v; want 409, elsewhere %v, a message with %q", name, got, elsewhere, says)
+		}
+	}
+
+	b := newWriteBoard(t)
+	gone, typed := b.create("Gone elsewhere"), b.create("Typed once")
+	b.setLane(gone, "in-progress")
+	b.setLane(typed, "todo")
+	check("moved meanwhile", one(b, gone, `"to":"backlog","from":{`+quote(gone)+`:"todo"}`), true, "in-progress")
+	// The refused move keeps the typed outcome, so a corrected one is not its.
+	one(b, typed, `"to":"done","from":{`+quote(typed)+`:"todo"},"what":"first"`)
+	check("outcome not yours", one(b, typed, `"to":"done","force":true,"from":{`+quote(typed)+`:"todo"},"what":"second"`), false, "already holds")
+
+	// A teammate wrote the ticket and this clone fetched: the file is older
+	// than its ref.
+	t.Setenv("JAIRA_USER", "ada")
+	clone := cloneWithRemotes(t, "origin")
+	h := ticketIn(t, clone, "noted meanwhile")
+	if out, err := runCLI(t, clone, "pull", h); err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, clone, "move", h, "--to", "human", "--question", "q", "--force"); err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	flushRefs()
+	old := hubOver(t, clone)
+	tk := old.load(h)
+	fileSays(t, tk.Path, "human", "2000-01-01T00:00:00Z")
+	check("file older than its ref", one(old, tk.ID, `"to":"todo","note":"long","from":{`+quote(tk.ID)+`:"human"}`), false, "jaira pull")
+}

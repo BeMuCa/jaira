@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -246,6 +247,7 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from map[string]str
 			}
 			if moveErr != nil {
 				res.Fail(moveErr)
+				res.Elsewhere = errors.Is(moveErr, move.ErrElsewhere)
 			}
 			results = append(results, res)
 		}

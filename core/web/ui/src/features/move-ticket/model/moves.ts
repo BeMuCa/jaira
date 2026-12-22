@@ -16,6 +16,10 @@ export interface MoveResult {
   error?: string;
   // What the single move would have answered.
   status?: number;
+  // The ticket left the lane from names.
+  elsewhere?: boolean;
+  // Set here: what rejected the last retry of a refusal that is kept.
+  rejected?: string;
   ticket?: { updated_at?: string };
 }
 
@@ -87,13 +91,13 @@ export interface Group {
   body: Record<string, string | boolean>;
 }
 
-// What a retried ticket shows now. An answer that rejects the request and not
-// the ticket (400 for the typed text, 500) keeps the refusal, and with it the
-// fields, Retry and Force: typed text is only dropped where a retry makes no
-// sense, 404 and 409 (moved meanwhile). A new refusal carries its own.
+// What a retried ticket shows now. An answer that is not a new refusal keeps
+// the old one, and with it the fields, Retry and Force: typed text is only
+// dropped where a retry makes no sense, a ticket that moved meanwhile or is
+// gone (404). A new refusal carries its own.
 export function merge(old: MoveResult | undefined, now: MoveResult): MoveResult {
-  if (!old?.refusal || now.refusal || !now.error || now.status === 404 || now.status === 409) return now;
-  return { ...now, refusal: old.refusal };
+  if (!old?.refusal || now.refusal || !now.error || now.status === 404 || now.elsewhere) return now;
+  return { ...now, refusal: old.refusal, rejected: now.error };
 }
 
 export function neededFields(results: MoveResult[], asked: Record<string, string[]>): string[] {

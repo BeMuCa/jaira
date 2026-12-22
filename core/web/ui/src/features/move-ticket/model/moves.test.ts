@@ -61,15 +61,42 @@ test('needed fields and blank values', () => {
   assert.equal(ready([], {}), true);
 });
 
-test('an answer to a retry keeps the refusal, and so the typed text, unless a retry makes no sense', () => {
+// Every answer a Retry or Force can get for one ticket: does the field with its
+// text stay, and Retry and Force. Only "moved meanwhile" and 404 drop them.
+// A request refused as a whole and a broken-off answer carry no result, so they
+// never reach merge(): move.e2e.ts covers those.
+test('an answer to a retry drops the typed text only when the ticket moved or is gone', () => {
   const old = refused('a', ['note']);
-  const error = (status: number): MoveResult => ({ id: 'a', moved: false, status, error: `e${status}` });
-  for (const status of [400, 500]) assert.deepEqual(merge(old, error(status)), { ...error(status), refusal: old.refusal });
-  // Kept over a second bad answer too.
-  assert.deepEqual(merge(merge(old, error(400)), error(400)).refusal, old.refusal);
-  const again = { ...refused('a', ['question']), status: 409, error: 'refused' };
-  for (const now of [error(404), error(409), again, { id: 'a', moved: true }, { id: 'a', moved: false, unchanged: true }]) assert.equal(merge(old, now), now);
-  assert.equal(merge(undefined, error(400)).refusal, undefined);
+  const error = (status?: number, more: Partial<MoveResult> = {}): MoveResult => ({ id: 'a', moved: false, status, error: `e${status}`, ...more });
+  const again = (force: boolean): MoveResult => ({ ...refused('a', ['question'], force), status: 409, error: 'refused' });
+  // [answer, what it is, field and text, Retry, Force]
+  const table: [MoveResult, string, boolean, boolean, boolean][] = [
+    [error(400), 'the typed text is rejected, or from names two lanes', true, true, true],
+    [error(409), 'file older than its ref, outcome not yours, ambiguous id', true, true, true],
+    [error(409, { elsewhere: true }), 'moved meanwhile', false, false, false],
+    [error(404), 'no such ticket', false, false, false],
+    [error(500), 'the write failed', true, true, true],
+    [error(502), 'any other status', true, true, true],
+    [error(undefined), 'no status at all', true, true, true],
+    [again(true), 'refused again', true, true, true],
+    [again(false), 'refused again, and this refusal takes no force', true, true, false],
+    [{ id: 'a', moved: true }, 'moved', false, false, false],
+    [{ id: 'a', moved: false, unchanged: true }, 'already there', false, false, false],
+  ];
+  for (const [now, name, field, retry, force] of table) {
+    // Twice: a second bad answer must not lose what the first one kept.
+    for (const got of [merge(old, now), merge(merge(old, now), now)]) {
+      const shown = got.refusal ? [got] : [];
+      assert.equal(neededFields(shown, { a: ['note'] }).includes('note'), field, `${name}: field`);
+      assert.equal(shown.length > 0, retry, `${name}: Retry`);
+      assert.equal(!!got.refusal?.force_allowed, force, `${name}: Force`);
+    }
+    // A kept refusal says what rejected the retry, beside its old reasons.
+    const kept = field && !now.refusal;
+    assert.equal(merge(old, now).rejected, kept ? now.error : undefined, `${name}: message`);
+    if (kept) assert.equal(merge(old, now).refusal, old.refusal, name);
+  }
+  assert.equal(merge(undefined, error(409)).refusal, undefined);
 });
 
 test('worthTelling', () => {

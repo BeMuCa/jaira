@@ -52,7 +52,7 @@
         {#if r.refusal}
           <span class="error">refused</span>
           <!-- Not the refusal itself: what rejected the last retry of it. -->
-          {#if r.error && r.status !== 409}<p class="error" role="alert">{r.error}</p>{/if}
+          {#if r.rejected}<p class="error" role="alert">{r.rejected}</p>{/if}
           <ul>
             {#each r.refusal.refused as v}<li>{v.message}</li>{/each}
           </ul>

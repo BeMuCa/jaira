@@ -137,8 +137,11 @@ type MoveResult struct {
 	Error string `json:"error,omitempty"`
 	// Status is what the single move would have answered: 404 for a ticket
 	// that is not there, 409 for a refusal or a stale one.
-	Status int            `json:"status,omitempty"`
-	Ticket map[string]any `json:"ticket,omitempty"`
+	Status int `json:"status,omitempty"`
+	// Elsewhere says the ticket has left the lane from names: the one 409 a
+	// retry cannot get past.
+	Elsewhere bool           `json:"elsewhere,omitempty"`
+	Ticket    map[string]any `json:"ticket,omitempty"`
 }
 
 // Fail records why the move did not land: a refusal with its data, anything

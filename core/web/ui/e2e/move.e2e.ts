@@ -8,7 +8,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { chromium, firefox, type Browser, type Page } from 'playwright';
+import { chromium, firefox, type Browser, type Page, type Route } from 'playwright';
 
 const bin = resolve(process.env.JAIRA_BIN ?? assert.fail('JAIRA_BIN names the jaira binary under test'));
 const root = mkdtempSync(join(tmpdir(), 'jaira-e2e-'));
@@ -51,6 +51,20 @@ let url = '';
 let sent: { ids: string[]; to: string; [k: string]: unknown }[] = [];
 const errors: string[] = [];
 
+// 'jaira web' on the board, and the address it prints.
+async function serve(): Promise<[ChildProcess, string]> {
+  const child = spawn(bin, ['web', '--port', '0', '--no-open'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  return [child, await new Promise<string>((done, fail) => {
+    const read = (chunk: Buffer) => {
+      const m = /http:\/\/127\.0\.0\.1:\d+\//.exec(String(chunk));
+      if (m) done(m[0]);
+    };
+    child.stdout!.on('data', read);
+    child.stderr!.on('data', read);
+    child.on('exit', (code) => fail(new Error(`jaira web ended with ${code}`)));
+  })];
+}
+
 before(async () => {
   mkdirSync(repo, { recursive: true });
   mkdirSync(env.HOME!, { recursive: true });
@@ -59,16 +73,7 @@ before(async () => {
   run('git', 'config', 'user.email', 'e2e@example.invalid');
   run('git', 'commit', '-q', '--allow-empty', '-m', 'init');
   jaira('init');
-  server = spawn(bin, ['web', '--port', '0', '--no-open'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  url = await new Promise<string>((done, fail) => {
-    const read = (chunk: Buffer) => {
-      const m = /http:\/\/127\.0\.0\.1:\d+\//.exec(String(chunk));
-      if (m) done(m[0]);
-    };
-    server.stdout!.on('data', read);
-    server.stderr!.on('data', read);
-    server.on('exit', (code) => fail(new Error(`jaira web ended with ${code}`)));
-  });
+  [server, url] = await serve();
   browser = await (process.env.JAIRA_E2E_BROWSER === 'firefox' ? firefox : chromium).launch();
   // Wide enough for every lane, so no drag has to scroll.
   page = await browser.newPage({ viewport: { width: 4200, height: 1000 } });
@@ -257,6 +262,84 @@ test('a forced text the server rejects keeps its field, text, Retry and Force', 
   await button('Yes, force').click();
   await onDisk(id, 'signoff');
   assert.equal(show(id).outcome.what, 'ab');
+});
+
+// A 409 that is not "moved meanwhile": the first Retry stored the outcome, so a
+// corrected one is not the person's to write. The correction stays in the field.
+for (const press of ['Retry', 'Force']) {
+  test(`a corrected outcome refused on ${press} keeps the field, its text, Retry and Force`, async () => {
+    const id = ticket(`corrected ${press}`);
+    await drag(id, 'done');
+    for (const label of ['What was done', 'Why', 'How it resolves the ticket']) await dialog().getByLabel(label).fill('first');
+    await button('Retry').click();
+    // Refused again by the gates, and the text is on the ticket now.
+    await until(() => show(id).outcome?.what === 'first', 'the first retry never stored the outcome');
+    const what = dialog().getByLabel('What was done');
+    await what.fill('corrected');
+    if (press === 'Force') {
+      await button('Force (f)').click();
+      await button('Yes, force').click();
+    } else await button('Retry').click();
+    await dialog().getByText('already holds').waitFor();
+    assert.equal(await what.inputValue(), 'corrected');
+    assert.equal(await button('Retry').count(), 1);
+    assert.equal(await button('Force (f)').count(), 1);
+    assert.equal(show(id).status, 'todo');
+  });
+}
+
+// The answers that carry no result per ticket: the request refused as a whole,
+// broken off, or never answered.
+test('a retry whose request fails as a whole keeps the field, its text, Retry and Force', async () => {
+  const id = ticket('whole request', 'in-progress');
+  await drag(id, 'signoff');
+  const what = dialog().getByLabel('What was done');
+  await what.fill('typed');
+  await dialog().getByLabel('Why').fill('y');
+  await dialog().getByLabel('How it resolves the ticket').fill('r');
+  const answers: [string, (r: Route) => Promise<void>][] = [
+    ...[400, 404, 409, 500].map((status): [string, (r: Route) => Promise<void>] =>
+      [`whole ${status}`, (r) => r.fulfill({ status, json: { error: `whole ${status}` } })]),
+    ['broke off', (r) => r.fulfill({ status: 200, body: '{"results":[' })],
+    ['Failed to fetch|NetworkError', (r) => r.abort()],
+  ];
+  for (const [says, answered] of answers) {
+    await page.unrouteAll();
+    await page.route('**/tickets/move', answered);
+    await button('Retry').click();
+    await dialog().getByText(new RegExp(says)).waitFor();
+    assert.equal(await what.inputValue(), 'typed', says);
+    assert.equal(await button('Retry').count(), 1, says);
+    assert.equal(await button('Force (f)').count(), 1, says);
+  }
+});
+
+// A teammate wrote the ticket and this clone fetched: the file is older than
+// its ref. The note is nowhere but in the dialog.
+test('a retry on a file older than its ref keeps the note until the pull', async (t) => {
+  const bare = join(root, 'origin.git');
+  run('git', 'init', '-q', '--bare', bare);
+  run('git', 'remote', 'add', 'origin', bare);
+  t.after(() => run('git', 'remote', 'remove', 'origin'));
+  const { id } = JSON.parse(jaira('create', 'stale file', '--goal', 'g', '--context', 'c', '--dod', 'd', '--assignee', 'e2e', '--json'));
+  jaira('pull', id);
+  jaira('move', id, '--to', 'human', '--question', 'q');
+  // A server of its own: it has the remote from the start.
+  const [own, at] = await serve();
+  t.after(() => own.kill());
+  await page.goto(at);
+  await drag(id, 'todo');
+  const note = dialog().getByLabel('What is still open');
+  await note.fill('a long note');
+  const current = readFileSync(file(id), 'utf8');
+  writeFileSync(file(id), current.replace(/^updated-at: .*$/m, 'updated-at: 2000-01-01T00:00:00Z'));
+  await button('Retry').click();
+  await dialog().getByText('jaira pull').waitFor();
+  assert.equal(await note.inputValue(), 'a long note');
+  jaira('pull', id);
+  await button('Retry').click();
+  await onDisk(id, 'todo');
+  assert.match(readFileSync(file(id), 'utf8'), /a long note/);
 });
 
 test('in a bulk retry one ticket is rejected for its text while the other moves', async () => {
