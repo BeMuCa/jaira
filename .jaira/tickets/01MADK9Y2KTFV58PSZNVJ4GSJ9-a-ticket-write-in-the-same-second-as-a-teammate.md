@@ -1,7 +1,7 @@
 ---
 id: 01MADK9Y2KTFV58PSZNVJ4GSJ9
 title: "A ticket write in the same second as a teammate's change can still overwrite it"
-status: testing
+status: critique
 ready: true
 creator: Kinan
 assignee: "Kinan"
@@ -23,22 +23,55 @@ related: []
 follows: 01MADEW6A7KMXTPCCFFFWTHAEG
 commits: []
 created-at: 2026-12-22T00:44:29Z
-updated-at: 2026-12-22T14:21:16Z
+updated-at: 2026-12-22T15:07:01Z
 updated-by: Kinan
-claimed-by: DZQ75T-1399285
-claimed-at: 2026-12-22T13:50:29Z
+claimed-by: DZQ75T-858943
+claimed-at: 2026-12-22T14:58:54Z
 question: ""
 outcome-what: "A ticket write over a queued delete keeps its own lease only if the replaced entry was not a merge; the pair table has merged and held old entries and every row asserts its outcome."
 outcome-why: "A merged file keeps the teammate's updated-by, so it passed for their write and went over their later change."
 outcome-resolves: "DoD 11: table 594 rows, 584 pass, 10 skipped (QW6F9B, older), 4 red before the condition. gofmt, go vet, go test -race ./... green."
-review-summary: "none"
-round: 6
-back-from: critique
+review-summary: "Every jaira write now gives a ticket its own updated-at: whole seconds as before, plus a fraction (.001) when one second sees several writes. Before a write, jaira looks up which earlier state of the shared ticket the file came from, by updated-at and updated-by, and pushes only against that state. If a teammate wrote since, the push is refused and both versions are merged, or held where both changed the same text. If no state fits, nothing is pushed over anything: it is merged, held, or reported as taken off the board. When a waiting write is replaced by a newer one, one commented rule in queueKind says which starting state counts, and a table of 163 cases tests it. Run by me with two clones and the built program: on the base build a teammate's same-second change was silently overwritten; now it is merged (not fetched yet), held (same field) or the write is refused (already fetched)."
+round: 7
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "pair table cut from 594 rows (about 110 s more for core/refsync) to 163 (5 to 8 s): one prepared repository pair copied per row, rows in parallel, dimensions no code reads left out and named in the comment; a delete nobody wrote against must now be carried out. Filing test uses the shared command map, sideAt replaces three copies of opening a clone. Nothing unneeded in core/outbox and core/refsync since 9c041827; nobase_test.go keeps the two smaller tests, only they name the reported line and cover archive and reject."
-test-verdict: "pass: at df045519: e2e Chromium 78/78 and Firefox 78/78, npm 470/470, core/outbox, core/refsync, internal/cli -race green (full vet and race suite reported green by the dispatcher); by hand: hand edit, note, teammate's same-second change, delete --force, git checkout, set keeps the teammate's text on the remote (927015b7 loses it); both round-2 delete cases hold; DoD 11: table has 270 rows, 10 skips named (QW6F9B); edge noted: 84 rows assert nothing; 0.6.13 same-second exit 3 (earlier note)"
-hunt-verdict: "fail: bughunt done at 9c041827, 1 change blocker (a delete inherits a no-base lease and is never sent)"
+back-count: 1
+review-gaps: |-
+  note: edge: fix-now: core/release/notes/J4GSJ9.md line 1 is not true for the usual case. It promises "merged or held", but when the teammate's change is already fetched the write is refused (exit 3, older than its ref), and the 'jaira pull' it names replaces the file and drops the hand edit. Run with two clones. Fix: say "merged, held or refused, never put over it; copy your edit before the jaira pull a refusal names"
+  note: limit: you copy a ticket file from another worktree whose write is not sent yet, and the same person writes that ticket from a third place in the very same second: that third write is still overwritten. By another person it is held
+  note: limit: a ticket that jaira 0.6.13 wrote twice in one second: a hand edit of the goal, context or body that differs between those two writes is held although nobody else wrote. It ends with the first write by the new version
+  note: limit: you change updated-by by hand and then write, archive, file or reject: held with "changed on both sides" although nobody else wrote. jaira resolve settles it, nothing is lost
+  note: limit: offline you add a note, delete the ticket, put the file back and add another note: held the same way although nobody else wrote. jaira resolve settles it, nothing is lost
+  note: limit: a colleague still on 0.6.13 who writes in the same second as the new version gets exit 3 although the change did land. Nothing is lost
+  note: limit: deleting a ticket also deletes a teammate's change that was already fetched here, without a word. A change not fetched yet stops the delete, except after your own change was merged or, with updated-by edited by hand, as named by the tester
+  note: limit: the refusal shows both times only to the minute, so for two writes in one minute both sides look the same
+  note: elsewhere: YWVG42 - jaira merges your waiting change, then offline you delete the ticket, put an old copy back, change it by hand and add a note: the teammate's change is overwritten. As old as the base
+  note: elsewhere: 0Q8VWN (filed by this review) - jaira pull after "older than its ref" throws away a hand edit without a copy. Same on the base
+  note: elsewhere: QW6F9B, BP933M, E041AR, K5M5X2 - a removed ticket coming back in rare orders, a deleted never-sent ticket coming back, a refused delete that runs later, a wrong 409 on the web board. All older; the table skips 6 rows for QW6F9B
+  note: elsewhere: core/outbox/outbox.go settle - a delete and a write of a put-back old file, both queued while an earlier write is just being sent, are pushed on top of that write without a merge. By reading only, not run; the base does the same; belongs to YWVG42
+test-verdict: "pass: at 49807f82: gofmt, vet, go test -race ./... (two groups), npm test 477/477, build leaves dist unchanged, e2e Chromium 123/123 and Firefox 123/123, commit check red on 6e724f62 only; DoD 11 table: 163 rows, 157 pass, 6 skipped and named (QW6F9B), a row without an assertion fails; the proof line still says 594 rows and 10 skips"
+hunt-verdict: "pass: bughunt done at 49807f82, 0 change blockers open; older findings filed (A5N81Q, BP933M, E041AR, K5M5X2, QW6F9B, XB6RBA, YWVG42), accepted edges named in the notes for signoff"
+review-verdict: "accept: no blocker; every definition-of-done item is met by the code, and in my two-clone runs the teammate's change survived each time. One release note line is untrue and goes back once as fix-now"
+review-round: 6
+review-verdict-gaps: |-
+  note: edge: fix-now: core/release/notes/J4GSJ9.md line 1 is not true for the usual case. It promises "merged or held", but when the teammate's change is already fetched the write is refused (exit 3, older than its ref), and the 'jaira pull' it names replaces the file and drops the hand edit. Run with two clones. Fix: say "merged, held or refused, never put over it; copy your edit before the jaira pull a refusal names"
+  note: limit: you copy a ticket file from another worktree whose write is not sent yet, and the same person writes that ticket from a third place in the very same second: that third write is still overwritten. By another person it is held
+  note: limit: a ticket that jaira 0.6.13 wrote twice in one second: a hand edit of the goal, context or body that differs between those two writes is held although nobody else wrote. It ends with the first write by the new version
+  note: limit: you change updated-by by hand and then write, archive, file or reject: held with "changed on both sides" although nobody else wrote. jaira resolve settles it, nothing is lost
+  note: limit: offline you add a note, delete the ticket, put the file back and add another note: held the same way although nobody else wrote. jaira resolve settles it, nothing is lost
+  note: limit: a colleague still on 0.6.13 who writes in the same second as the new version gets exit 3 although the change did land. Nothing is lost
+  note: limit: deleting a ticket also deletes a teammate's change that was already fetched here, without a word. A change not fetched yet stops the delete, except after your own change was merged or, with updated-by edited by hand, as named by the tester
+  note: limit: the refusal shows both times only to the minute, so for two writes in one minute both sides look the same
+  note: elsewhere: YWVG42 - jaira merges your waiting change, then offline you delete the ticket, put an old copy back, change it by hand and add a note: the teammate's change is overwritten. As old as the base
+  note: elsewhere: 0Q8VWN (filed by this review) - jaira pull after "older than its ref" throws away a hand edit without a copy. Same on the base
+  note: elsewhere: QW6F9B, BP933M, E041AR, K5M5X2 - a removed ticket coming back in rare orders, a deleted never-sent ticket coming back, a refused delete that runs later, a wrong 409 on the web board. All older; the table skips 6 rows for QW6F9B
+  note: elsewhere: core/outbox/outbox.go settle - a delete and a write of a put-back old file, both queued while an earlier write is just being sent, are pushed on top of that write without a merge. By reading only, not run; the base does the same; belongs to YWVG42
+review-check: |-
+  1. Use a build of the umbrella branch and a throwaway ticket on a board with a remote.
+  2. Run in one line: jaira set <id> external=1; jaira set <id> external=2; jaira set <id> external=3. Open its file in .jaira/tickets/: updated-at may end in a fraction such as .001Z, created-at does not.
+  3. Change the goal line in that file by hand and save. Run: jaira set <id> external=4. You see "Updated" and no "held" line.
+  4. Run: jaira fetch, then in a second clone jaira fetch and jaira show <id>. The new goal is there.
+  The same-second collision cannot be hit by hand reliably; go test ./core/refsync -run 'TestAnEqualStampNeverPutsAnOldFileOverTheRef|TestNoPairOfQueuedAndNewEntryLosesTheTeammate' covers it.
 ---
 
 # A ticket write in the same second as a teammate's change can still overwrite it
@@ -66,7 +99,7 @@ hunt-verdict: "fail: bughunt done at 9c041827, 1 change blocker (a delete inheri
 - [x] Mixed builds: this build writes a fraction, 0.6.13 writes the same ticket a second or more later, then this build again: nothing is dropped; shown by a test
   proof: core/refsync/samestamp_test.go TestAWriteAfterAnOlderBuildDropsNothing; run by hand with installed jaira 0.6.13
 - [x] Which lease a queued entry takes over from the one it replaces is one rule, stated in one comment, and a table test covers every pair of queued and new entry (write, delete, move off the board; same and different updated-by; same second and later): no row loses a teammate's text
-  proof: core/outbox/outbox.go queueKind comment 'Which lease wins'; core/refsync/nobase_test.go TestNoPairOfQueuedAndNewEntryLosesTheTeammate (594 rows, 10 skipped under QW6F9B)
+  proof: core/outbox/outbox.go queueKind (the rule in one comment); core/refsync/nobase_test.go TestNoPairOfQueuedAndNewEntryLosesTheTeammate: 163 rows, 157 pass, 6 skipped by name under QW6F9B (red on 6517b0ef too), a row without an assertion fails
 
 ## Options
 
@@ -217,3 +250,16 @@ To rebuild it if the cache is gone, on the helpers of core/refsync's tests:
 7. Second worktree: the last command runs there on a copy of ada's file; the first worktree keeps its own queue, so its unsent text is not lost (32 rows say BAD-OWNLOST for that reason alone).
 8. Flush up to 5 times. BAD: the ref lacks TEAM although no successful last delete had fetched it; the ref is gone for the same reason; MINE is missing on the ref after a successful write that is not held; the removed ref is back; the entry still waits and is not held.
 - **2026-12-22 14:21 · Kinan** — optimize: seven mutants, each turns the pair table red: without !old.Merged 4 rows, without the own lease for a write over a delete 5, without lease != "" 6, a delete inheriting no-base again 2, the current ref in place of builtOn 14, !queued in CheckFresh 12, an early return before the assertion 48 ('the row asserted nothing'). core/refsync alone: 60 s at 927015b7, 173 s for the old table by itself on 83bbc94a, 71 s now; with -race 66 s and 71 s. Gates: gofmt, vet, 42 packages -race green.
+- **2026-12-22 14:24 · Kinan** — bughunt: change: blocker: core/outbox/outbox.go:237-239 ('!old.Merged') - class: a write over a queued delete that came from a merged or held entry is leased on the delete's ref state, so any file CheckFresh lets through replaces the teammate's text there; example: teammate sets goal, then offline 'jaira set context=mine' (keep a copy of the file), 'jaira fetch' merges (queued, not sent), offline 'jaira delete --force', put the copy back with context changed by hand, 'jaira note': online the ref gets goal 'g', the teammate's goal is gone without a word. df045519 holds it ('body, context, goal changed'). detached() asks a merged entry's writes for the exact stamp, but is not run over a delete. Confirmed by running both builds' CLI in a scratch clone; 927015b7 had the same lease and I did not see it then.
+- **2026-12-22 14:24 · Kinan** — bughunt: change: blocker: core/refsync/refsync.go:1541 (detached) meeting internal/cli/web_late.go - class: with a merged or held entry waiting and a write that cannot be queued, the file no longer counts as its continuation, so every later step or write is refused as stale; example: held ticket, outbox folder unwritable, PATCH context on 'jaira web' answers 409 'run jaira pull' although the text IS in the file (the second step, refreshOwn, hit CheckFresh), and no not_queued (saved() drops it when err is set); POST dod, PATCH dod/1 and archive then answer 409 too, and the pull it names replaces the typed text with the queued one. The same predicate is behind edit's Checklist, Create, Archive, Logbook and Reject (two writes each; those by reading). Confirmed with jaira web and curl in a scratch clone.
+- **2026-12-22 14:24 · Kinan** — bughunt: change: internal/cli/web_late.go Record text - class: after a not-queued write the next one is leased 'no-base' and held, so 'change the ticket once more: that sends all of it' is not true even when nobody else wrote; example: POST note, make the outbox unwritable, POST note (200 with not_queued), make it writable, POST note: 'held, not sent: body changed on both sides', the remote has the first note only. Not a blocker: nothing is lost, and the text names the resolve way out. Confirmed with jaira web and curl.
+- **2026-12-22 14:24 · Kinan** — hunt report: 3 change findings (2 blockers) as notes on J4GSJ9 | diff df045519..5e76db70 of queueKind, web_late.go, web_write.go, web_move.go, core/web/write.go; core/web/ui: all uses of updated_at compare by Date.parse or show a day or age, none as text, the fraction is kept to the millisecond; no lock taken twice on the web write paths (by reading) | not run: web move, logbook, reject, delete and milestone writes with an unwritable outbox, core/ticket tests, parallel requests
+- **2026-12-22 14:24 · Kinan** — bughunt: done at 5e76db70 - 3 findings (3 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/refsync/refsync.go core/refsync/ticketmerge.go core/gitref/gitref.go core/merge/merge.go core/edit/set.go internal/cli/web_board.go core/web/ui/src/features/move-ticket/model/moves.ts core/release/notes/J4GSJ9.md core/outbox/outbox.go core/ticket/store.go internal/cli/web_late.go internal/cli/web_write.go internal/cli/web_move.go core/web/write.go
+- **2026-12-22 14:43 · Kinan** — bughunt: pre-existing: core/outbox/outbox.go queueKind - corrects the 'change: blocker' note on '!old.Merged': the same steps overwrite the teammate's goal on 6517b0ef, 9c041827, 01e4b021 and 5e76db70, 5 of 5 runs each with the teammate's write earlier or in the same second (merge step taken; without it 5 of 5 keep it; teammate later: restored file refused as stale, the delete removes the ticket). Only df045519 held it, 83bbc94a took that back for merged entries. Ran: CLI in a scratch clone.
+- **2026-12-22 14:44 · Kinan** — bughunt: pre-existing: core/refsync/refsync.go detached, last line '(e.Merged || len(e.Held()) > 0) && !file.UpdatedAt.Equal(q.UpdatedAt)' - corrects the 'change: blocker' note on web 409: same on 01e4b021. Needs a merged or held entry, a plain queued write or none answers 200 not_queued. patch and tick: 409 although the file is written; archive, logbook, reject: 409, ticket stays; delete and move: 200 not_queued. Ran: jaira web and curl, both builds, a debug print naming the clause.
+- **2026-12-22 14:44 · Kinan** — bughunt: pre-existing: internal/cli/web_late.go Record text 'sends all of it' - corrects the 'change' note: on 01e4b021 and 5e76db70 alike the next write after a not-queued one is held and the remote gets neither.
+- **2026-12-22 14:44 · Kinan** — bughunt: done at 5e76db70 - 3 findings (0 change, 3 pre-existing after comparing builds) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/refsync/refsync.go core/refsync/ticketmerge.go core/gitref/gitref.go core/merge/merge.go core/edit/set.go internal/cli/web_board.go core/web/ui/src/features/move-ticket/model/moves.ts core/release/notes/J4GSJ9.md core/outbox/outbox.go core/ticket/store.go internal/cli/web_late.go internal/cli/web_write.go internal/cli/web_move.go core/web/write.go
+- **2026-12-22 14:44 · Kinan** — Hunt at 5e76db70 settled: its three findings are all there on 01e4b021 without this branch, 0 change. FOR SIGNOFF, known limit, as old as 6517b0ef (5 of 5 runs each): fetch merges your waiting write, then offline you delete, put an old copy of the file back, change it by hand and add a note: the teammate's change is overwritten. No further repair here (teamlead decision 2026-12-22); it is YWVG42. The 409 instead of not_queued on a merged or held ticket and the 'sends all of it' text are K5M5X2.
+- **2026-12-22 14:48 · Kinan** — bughunt: done at 49807f82 - 0 findings (0 change), follow-up hunt: no code of this ticket changed since 5e76db70 (49807f82 is R0FRJ0's texts only); 5e76db70's findings were pre-existing; concurrency, error paths, input, permissions checked; files: core/refsync/refsync.go core/refsync/ticketmerge.go core/gitref/gitref.go core/merge/merge.go core/edit/set.go internal/cli/web_board.go core/web/ui/src/features/move-ticket/model/moves.ts core/release/notes/J4GSJ9.md core/outbox/outbox.go core/ticket/store.go internal/cli/web_late.go internal/cli/web_write.go internal/cli/web_move.go core/web/write.go
+- **2026-12-22 15:04 · Kinan** — review: done at 49807f82
+- **2026-12-22 15:05 · Kinan** — review: fix-now: core/release/notes/J4GSJ9.md line 1 says 'merged with their change or held'. With both sides on this build the teammate's same-second write is .001 later; once fetched, the write here is refused (exit 3) and the 'jaira pull' it names drops the hand edit. Say: merged, held or refused, never put over it; copy your edit before the 'jaira pull' a refusal names. One line. The loss through pull itself is older: 0Q8VWN, not this branch. My runs: ~/.cache/jaira-go/review.dIsuYs, one.sh with J=src/jaira-new and J=base/jaira-base.
