@@ -572,8 +572,10 @@ merge, and the message names who was quicker and where the ticket now is.
 **Writing works offline.** A write is queued, not pushed: sending happens
 after the command, and only in a process that actually wrote something, so
 `jaira list` never waits for a remote. If there is no route, the ticket is
-correct locally, the card says `unsent`, and it goes out with your next
-command. This is also why the board and the git merge driver can write tickets
+correct locally, the card says `unsent`, and it goes out with the next command
+that writes, or with `jaira fetch`, which says what was merged or held, or that
+the remote was not reached. The automatic background fetch sends no ticket.
+This is also why the board and the git merge driver can write tickets
 at all — neither may block on a network.
 
 **The ticket file stays in the code commit as well**, and the two answer

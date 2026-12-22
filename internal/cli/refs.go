@@ -293,6 +293,14 @@ func flushRefs() {
 	if err != nil {
 		warnRef(map[string]any{"error": err.Error()},
 			"jaira: warning: the ticket could not be sent to the remote: %v", err)
+		return
+	}
+	// An unreachable remote is no error and no report to Flush.
+	if refs.SendAsked() && len(reports) == 0 {
+		if queued, err := refs.Box.List(); err == nil && len(queued) > 0 {
+			warnRef(map[string]any{"outcome": outbox.Unsent, "waiting": len(queued)},
+				"jaira: the remote was not reached; %d change(s) wait to be sent", len(queued))
+		}
 	}
 }
 
@@ -342,7 +350,7 @@ func warnReport(r refsync.Report) {
 			name, line, rejectedAdvice(r.Kind))
 	case outbox.Unsent:
 		warnRef(map[string]any{key: r.ID, "outcome": "unsent"},
-			"jaira: %s is written locally and waiting to be sent; it goes out with your next command",
+			"jaira: %s is written locally and waiting to be sent; it goes out with the next command that writes, or with 'jaira fetch'",
 			name)
 	case outbox.Failed:
 		warnRef(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
@@ -405,7 +413,7 @@ func rejectedAdvice(kind outbox.Kind) string {
 	case outbox.KindMilestone:
 		return "the remote's version wins; your edit stays queued and is merged into it at the next send, unless there is nothing of it left to send"
 	case outbox.KindEpic:
-		return "your change is merged onto theirs and stays queued; it goes out with your next command"
+		return "your change is merged onto theirs and stays queued; it goes out with the next command that writes, or with 'jaira fetch'"
 	}
 	return "your file is unchanged; the board shows both sides once the ref is fetched"
 }

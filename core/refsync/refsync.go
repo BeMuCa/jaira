@@ -78,6 +78,8 @@ type Syncer struct {
 	// wrote a ticket has a reason to send, and jaira list must never wait for
 	// a remote.
 	dirty bool
+	// sendAsked records that a person asked for what waits to be sent.
+	sendAsked bool
 
 	// fetched records whether the last fetch reached the remote. Only then
 	// does "no ref in this tree" mean "no ref on the remote" — offline, it may
@@ -122,6 +124,18 @@ type extraEntry struct {
 // Dirty reports whether this process queued a write. A caller uses it to decide
 // whether flushing is worth a round trip at all.
 func (y *Syncer) Dirty() bool { return y != nil && y.dirty }
+
+// SendWaiting asks for the flush after this command to send what is queued,
+// whether or not this process queued any of it.
+func (y *Syncer) SendWaiting() {
+	if y != nil {
+		y.dirty, y.sendAsked = true, true
+	}
+}
+
+// SendAsked reports whether SendWaiting was called: a person who asked is told
+// when the remote was not reached.
+func (y *Syncer) SendAsked() bool { return y != nil && y.sendAsked }
 
 // Usable reports whether this board carries tickets on refs. A board with no
 // repository or no remote is not an error — it is jaira used the way it also
@@ -1930,7 +1944,7 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 	}
 	// Releasing removes the file, and a queued write would be left with none.
 	if _, pending := y.Pending(id); pending {
-		return nil, fmt.Errorf("%w: send or resolve it first, then release", ErrUnsent)
+		return nil, fmt.Errorf("%w: send it ('jaira fetch') or resolve it first, then release", ErrUnsent)
 	}
 	if err := y.fetch(); err != nil {
 		return nil, err
