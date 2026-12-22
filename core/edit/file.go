@@ -56,30 +56,36 @@ func Logbook(s *ticket.Store, id, folder string) (*LogbookResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	lanes, err := BoardLanes(s, t.Board)
-	if err != nil {
-		return nil, err
-	}
-	term := lanes.Terminal()
-	if term == nil {
-		return nil, refuse(Invalid, "not_terminal",
-			"no terminal lane is installed, so there is nowhere for %s to be logged from", ticket.Handle(t.ID))
-	}
-	if t.Status != term.ID {
-		return nil, refuse(Invalid, "not_terminal",
-			"%s is in %q, not the terminal lane %q — move it there first with 'jaira move %s --to %s'",
-			ticket.Handle(t.ID), t.Status, term.ID, ticket.Handle(t.ID), term.ID)
+	fileable := func(t *ticket.Ticket) error {
+		lanes, err := BoardLanes(s, t.Board)
+		if err != nil {
+			return err
+		}
+		term := lanes.Terminal()
+		if term == nil {
+			return refuse(Invalid, "not_terminal",
+				"no terminal lane is installed, so there is nowhere for %s to be logged from", ticket.Handle(t.ID))
+		}
+		if t.Status != term.ID {
+			return refuse(Invalid, "not_terminal",
+				"%s is in %q, not the terminal lane %q — move it there first with 'jaira move %s --to %s'",
+				ticket.Handle(t.ID), t.Status, term.ID, ticket.Handle(t.ID), term.ID)
+		}
+		if owes := t.AfterDoneRefusal(); owes != nil {
+			return refuse(Invalid, "after_done_open", "%v", owes)
+		}
+		return nil
 	}
 	// Before the stamp, which writes the ticket: a refused ticket stays on the
-	// board unchanged. Store.Logbook asks the same, for every other path.
-	if owes := t.AfterDoneRefusal(); owes != nil {
-		return nil, refuse(Invalid, "after_done_open", "%v", owes)
+	// board unchanged. Asked again under the lock the file moves under.
+	if err := fileable(t); err != nil {
+		return nil, err
 	}
 	merged, err := s.StampCommits(t, DeriveCommits(s))
 	if err != nil {
 		return nil, err
 	}
-	dst, err := s.Logbook(t.ID, folder)
+	dst, err := s.Logbook(t.ID, folder, fileable)
 	if err != nil {
 		return nil, err
 	}
@@ -149,21 +155,16 @@ func Delete(s *ticket.Store, id, version string, force bool, ask func(*ticket.Ti
 			return nil, "", err
 		}
 	}
+	var unchanged func(*ticket.Ticket) error
 	if version != "" {
-		unlock, err := s.Lock(t.ID)
-		if err != nil {
-			return nil, "", err
-		}
-		defer unlock()
-		now, err := s.Load(t.ID)
-		if err != nil {
-			return nil, "", err
-		}
-		if s.Newest(now).Version() != version {
-			return nil, "", refuse(Invalid, "changed", "%s was changed since; it is kept", handle)
+		unchanged = func(now *ticket.Ticket) error {
+			if s.Newest(now).Version() != version {
+				return refuse(Invalid, "changed", "%s was changed since; it is kept", handle)
+			}
+			return nil
 		}
 	}
-	path, err = s.Delete(t.ID)
+	path, err = s.Delete(t.ID, unchanged)
 	return t, path, err
 }
 

@@ -1702,7 +1702,17 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	if err := y.fetch(); err != nil && !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoGit) {
 		return nil, err
 	}
-	file, err := y.Store.Load(id)
+	unlock, err := y.Store.Lock(id)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	// By path, not Store.Load: that falls back to the ref, and a file archived
+	// meanwhile would be written back.
+	file, err := ticket.LoadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("%s: %w", ticket.Handle(id), ticket.ErrNotFound)
+	}
 	if err != nil {
 		return nil, err
 	}

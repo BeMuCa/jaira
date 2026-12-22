@@ -8,6 +8,19 @@ import (
 	"strings"
 )
 
+// errLeftLane keeps a ticket a sweep listed and somebody moved on since.
+var errLeftLane = errors.New("ticket: left the lane")
+
+// stillIn is the check a sweep files under: the lane it was listed in.
+func stillIn(lane string) func(*Ticket) error {
+	return func(t *Ticket) error {
+		if t.Status != lane {
+			return errLeftLane
+		}
+		return nil
+	}
+}
+
 // Trimmed records one ticket a lane cap moved off the board, so the caller can
 // say what happened — the cap is allowed to move files only because it never
 // does so silently.
@@ -90,7 +103,10 @@ func (s *Store) TrimLane(lane string, keep int, folder, newest string) (out []Tr
 		return nil, nil, err
 	}
 	for _, t := range over {
-		dst, err := s.Logbook(t.ID, folder)
+		dst, err := s.Logbook(t.ID, folder, stillIn(lane))
+		if errors.Is(err, errLeftLane) {
+			continue
+		}
 		var owes *AfterDoneOpenError
 		if errors.As(err, &owes) {
 			kept = append(kept, owes.Error())
@@ -187,7 +203,10 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) (out 
 				continue
 			}
 		}
-		dst, err := s.Logbook(t.ID, folder)
+		dst, err := s.Logbook(t.ID, folder, stillIn(lane))
+		if errors.Is(err, errLeftLane) {
+			continue
+		}
 		// Logbook asks again on the file as it is now: a step added since
 		// List read the lane is a keep as well, not a failure.
 		var owes *AfterDoneOpenError

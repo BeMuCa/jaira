@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -154,5 +155,44 @@ func TestAnUnsentWriteIsNotShownAsBehind(t *testing.T) {
 	}
 	if _, err := ada.syncer.Pull(id, false); !errors.Is(err, refsync.ErrUnsent) {
 		t.Errorf("pull over the unsent write: %v, want ErrUnsent", err)
+	}
+}
+
+// A pull that found the file behind waits for whoever holds the ticket. A file
+// filed away in that time is not written back beside the archived one.
+func TestAPullDoesNotWriteBackAFiledTicket(t *testing.T) {
+	ada, _, _ := twoSides(t)
+	id, file := sentTicket(t, ada, "filed beside")
+	moveRef(t, ada, id)
+	unlock, err := ada.store.Lock(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := ada.syncer.Pull(id, false)
+		done <- err
+	}()
+	returned := false
+	select {
+	case err = <-done:
+		returned = true
+	case <-time.After(2 * time.Second):
+	}
+	if err2 := os.MkdirAll(ada.store.ArchiveDir(), 0o755); err2 != nil {
+		t.Fatal(err2)
+	}
+	if err2 := os.Rename(file.Path, filepath.Join(ada.store.ArchiveDir(), filepath.Base(file.Path))); err2 != nil && !errors.Is(err2, os.ErrNotExist) {
+		t.Fatal(err2)
+	}
+	unlock()
+	if !returned {
+		err = <-done
+	}
+	if !errors.Is(err, ticket.ErrNotFound) {
+		t.Errorf("pull = %v, want ErrNotFound", err)
+	}
+	if _, err := os.Stat(file.Path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the ticket is back on the board (stat: %v)", err)
 	}
 }
