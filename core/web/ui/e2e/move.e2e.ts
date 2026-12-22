@@ -875,9 +875,16 @@ test('m moves the current card: the one clicked or stepped to, not one picked be
   await page.keyboard.press('Escape');
   assert.equal(await picked().count(), 0);
   await page.keyboard.press('m'); // the focus left the card, the cursor did not
+  assert.equal(await picker().locator('h2').innerText(), `Move ${show(at).handle} ${show(at).title}`);
   await picker().getByRole('button', { name: 'Backlog', exact: true }).click();
   await onDisk(at, 'backlog');
   assert.equal(show(other).status, 'in-progress');
+  await pick(at);
+  await pick(other);
+  await page.keyboard.press('m');
+  const heading = picker().locator('h2');
+  assert.equal(await heading.innerText(), 'Move 2 cards');
+  assert.equal(await picker().getAttribute('aria-describedby'), await heading.getAttribute('id'));
 });
 
 test('Esc takes the picker, then the selection, then the filter; a card the filter hid is not moved', async () => {

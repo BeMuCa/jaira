@@ -70,6 +70,13 @@
     if (ids.length) move.picking = lanesOf(shown.tickets, ids);
   }
 
+  // What the picker would move, so m never moves a card out of sight.
+  const movingName = (ids: string[]) => {
+    if (ids.length > 1) return `${ids.length} cards`;
+    const t = Object.values(shown.tickets).flat().find((t) => t.id === ids[0]);
+    return t ? `${t.handle} ${t.title}` : '';
+  };
+
   function key(e: KeyboardEvent) {
     // Esc, after the dialog, the title box and the panel: the selection, then the filter.
     if (closesPanel(e) && !ticket && (move.picked.length || filter)) {
@@ -114,6 +121,7 @@
 {/if}
 {#if move.picking}
   <LanePicker
+    what={movingName(Object.keys(move.picking))}
     lanes={data.lanes}
     current={Object.values(move.picking)[0]}
     onpick={(to) => {
