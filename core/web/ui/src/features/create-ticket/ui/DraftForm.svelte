@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { create, saveDraft } from '../model/draft.svelte';
+  import { create, discard, saveDraft } from '../model/draft.svelte';
 
   // The fields of a ticket just created, shown in the panel until saved. The
   // text lives in the draft, so leaving the form never loses it.
@@ -27,7 +27,11 @@
     <datalist id="draft-people">{#each people as p}<option value={p}></option>{/each}</datalist>
     <datalist id="draft-tags">{#each tags as t}<option value={t}></option>{/each}</datalist>
     {#if create.error}<p class="err" role="alert">{create.error}</p>{/if}
-    <button type="submit" disabled={create.busy || d.removing}>{create.busy ? 'Saving…' : 'Save'}</button>
+    <div class="actions">
+      <button type="submit" disabled={create.busy || d.removing}>{create.busy ? 'Saving…' : 'Save'}</button>
+      <!-- Discard first: closing the panel settles the draft behind it. -->
+      {#if d.gone}<button type="button" class="second" onclick={() => { void discard(); onclose(); }}>Discard</button>{/if}
+    </div>
   </form>
 {/if}
 
@@ -40,6 +44,8 @@
     background: var(--bg); color: var(--text); font: inherit; font-size: 0.9rem; resize: vertical;
   }
   .err { white-space: pre-wrap; margin: 0; color: var(--error); font-size: 0.85rem; overflow-wrap: anywhere; }
-  button { align-self: flex-start; padding: 0.4rem 1rem; border: 1px solid var(--text); border-radius: var(--radius-sm); background: var(--text); color: var(--bg); }
+  .actions { display: flex; gap: 0.5rem; }
+  .second { border-color: var(--line); background: transparent; color: var(--text); }
+  button { padding: 0.4rem 1rem; border: 1px solid var(--text); border-radius: var(--radius-sm); background: var(--text); color: var(--bg); }
   button:disabled { opacity: 0.5; }
 </style>
