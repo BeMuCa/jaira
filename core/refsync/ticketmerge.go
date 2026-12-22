@@ -242,11 +242,15 @@ func (r Report) TicketLine() string {
 	var line string
 	switch {
 	case r.Outcome == outbox.Held:
-		line = fmt.Sprintf("%s is held, not sent: %s changed on both sides; 'jaira resolve %s' settles it",
-			h, strings.Join(r.Fields, ", "), h)
+		// A bare resolve only shows the sides: name the flags that settle.
+		// Short: the board's footer draws this too.
+		settle := fmt.Sprintf("'jaira resolve %[1]s' shows both, 'jaira resolve %[1]s --take-ours' sends this one, 'jaira resolve %[1]s --take-theirs' takes the other", h)
+		line = fmt.Sprintf("%s is held, not sent: %s changed on both sides; %s", h, strings.Join(r.Fields, ", "), settle)
 		if r.Filed != "" {
-			line = fmt.Sprintf("%s is held, not sent: %s changed on both sides; it is filed away, so run 'jaira restore %s', 'jaira resolve %s', 'jaira logbook %s'",
-				h, strings.Join(r.Fields, ", "), r.Filed, h, h)
+			// Filed is a bare file name, so archived or logged is not known
+			// here, and logbook refuses an unfinished ticket.
+			line = fmt.Sprintf("%s is held, not sent: %s changed on both sides; it is filed away: 'jaira restore %s', %s, then 'jaira logbook %s' if finished, else 'jaira archive %s'",
+				h, strings.Join(r.Fields, ", "), r.Filed, settle, h, h)
 		}
 	case r.Merged:
 		line = h + ": someone else wrote it first; your change was merged into theirs and goes out with the next send"

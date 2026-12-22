@@ -828,7 +828,7 @@ unparseable and blank the ticket on everyone's board until someone resolved it.
 The same merge runs when the remote refuses a ticket push because a teammate
 wrote first: their version and yours are merged into your file and queued again.
 A ticket with an open conflict, from this or from a git merge, is **held**: it is
-not sent until `jaira resolve` settles it. Their body is parked in
+not sent until `jaira resolve <id> --take-ours` or `--take-theirs` settles it. Their body is parked in
 `conflict-theirs-body`.
 
 Registration writes to `.git/config`, because git deliberately does not let a
