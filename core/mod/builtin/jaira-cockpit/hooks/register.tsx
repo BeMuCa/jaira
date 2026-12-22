@@ -1204,8 +1204,8 @@ async function afterAccept($: EngineInterface, id: string, terminal: string, dir
   if (!board) return { said: [], outcome: {} }
   const step = await prAfterAccept($, board, id, terminal)
   // next reads one board, and a ticket may wait for one on another.
-  const waited = await Promise.all((lastLook?.boards ?? [{ lanes: '' }]).map(async b => {
-    const next = await run($, ['jaira', 'next', '--all', ...('name' in b && b.name !== undefined ? ['--board', b.name] : []), '--json'], dir, 30_000)
+  const waited = await Promise.all((lastLook?.boards ?? [{ name: undefined, lanes: '' }]).map(async b => {
+    const next = await run($, ['jaira', 'next', '--all', ...(b.name === undefined ? [] : ['--board', b.name]), '--json'], dir, 30_000)
     return next?.exitCode === 0 ? unblockedBy(next.stdout, b.lanes, id) : undefined
   }))
   const isRead = !waited.includes(undefined)

@@ -349,7 +349,7 @@ export const t = {
   asksFirst: (id: string, asks: { question: string; lane?: string }) =>
     asks.question !== '' ? `question: ${inLine(asks.question, 600)}` : `needs you: ${id} waits in ${asks.lane}`,
   toSessionAsked: (asked: { id: string; question: string }[]) =>
-    `jaira-cockpit: ${asked.length === 1 ? 'a question' : `${asked.length} questions`} set on the board and not told here yet:\n${asked.map(a => `${a.id}: question: ${inLine(a.question, 600)}`).join('\n')}`,
+    `jaira-cockpit: ${asked.length === 1 ? 'a question' : `${asked.length} questions`} set on the board and not told here yet - ask the person unless it is yours to decide:\n${asked.map(a => `${a.id}: question: ${inLine(a.question, 600)}`).join('\n')}`,
   // The line that wakes the teamlead for a worker nothing moves any more.
   toSessionStalled: (id: string, lane: string, how: string, minutes: number) =>
     `jaira-cockpit: ${id} stands still in ${lane}: its worker's tab is ${how} and nothing new came for ${minutes} min. Read its last note (jaira show ${id} --json), then tell the worker to go on or start a new one.`,

@@ -68,12 +68,8 @@ export const isUnscoped = (key: string) => /^report:[0-9A-Z]{6}$/.test(key)
 // nobody read yet goes last: the conversation was pointed at it, while a short
 // one it read whole is kept as read.
 export function capped(reports: readonly Report[]): Report[] {
-  const oldest = (of: readonly Report[], n: number) => of.slice(Math.max(0, of.length - n))
-  const over = (rows: readonly Report[], cap: number) => {
-    const many = Math.max(0, rows.length - cap)
-    const read = many === 0 ? [] : oldest(rows.filter(r => r.seen === true), many)
-    return [...read, ...(many > read.length ? oldest(rows.filter(r => r.seen !== true), many - read.length) : [])]
-  }
+  const over = (rows: readonly Report[], cap: number) =>
+    [...rows.filter(r => r.seen === true).reverse(), ...rows.filter(r => r.seen !== true).reverse()].slice(0, Math.max(0, rows.length - cap))
   const gone = new Set([...over(reports.filter(r => r.held === true), HELD_PER_TICKET), ...over(reports.filter(r => r.held !== true), REPORTS_PER_TICKET)])
   return reports.filter(r => !gone.has(r))
 }

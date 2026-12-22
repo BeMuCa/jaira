@@ -3694,7 +3694,7 @@ describe('a ticket that waits for somebody', () => {
     asks(w, { question: 'A or B?' })
     await startSession($)
     await minutes(w, 10)
-    expect(asked(w)).toEqual(['jaira-cockpit: a question set on the board and not told here yet:\nT8QS1Y: question: A or B?'])
+    expect(asked(w)).toEqual(['jaira-cockpit: a question set on the board and not told here yet - ask the person unless it is yours to decide:\nT8QS1Y: question: A or B?'])
     w.tickets = [SIGNOFF]
     asks(w, { question: 'C or D?' })
     await minutes(w, 10)
