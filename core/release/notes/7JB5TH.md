@@ -1,0 +1,1 @@
+- On the web roadmap, a late answer no longer shows the previous repository's milestones, opens its dialog or leaves its message after a repository switch; a switch closes an open dialog and drawer.

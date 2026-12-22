@@ -5,6 +5,7 @@
     type Connectable, type Milestone, type MilestoneFields, type Roadmap, type Written,
   } from '@/entities/milestone';
   import { controlOwns, keyTaken } from '@/shared/lib/keys';
+  import { createShown } from '@/shared/lib/shown';
   import { ChoosePlus, ConfirmRemove, ConnectPicker, MilestoneForm } from '@/features/edit-milestone';
   import { picture, same, settle, slotOf, step, targets, RoadmapGraph, type Dir, type Target } from '@/widgets/roadmap-graph';
 
@@ -31,7 +32,7 @@
   });
   let plus = $state<Connectable & { where: string }>({ after: [], choices: [], where: '' });
   let dialogError = $state('');
-  let reading = 0;
+  let turn = 0; // moves when another dialog is asked for: a late answer leaves that one alone
   let dlg = $state<HTMLDialogElement>();
   let graph = $state<{ focusTarget(t: Target, keep?: boolean): void }>();
   let closing = false; // the dialog giving focus back must not move the selection
@@ -57,63 +58,68 @@
   const open = $derived<Milestone | undefined>(byId[detail]);
   const selected = $derived<Milestone | undefined>(sel.kind === 'bubble' ? byId[sel.id] : undefined);
 
-  async function reload() {
-    const mine = ++reading;
-    try {
-      const d = await fetchRoadmap(repo);
-      if (mine !== reading) return; // a newer read is on its way
-      take(d);
-      loadError = '';
-    } catch (e) {
-      if (mine === reading) loadError = (e as Error).message;
-    }
-  }
-
   function take(d: Roadmap) {
     data = { grid: d.grid, milestones: d.milestones };
     sel = settle(d.grid, sel);
     if (detail && !d.milestones.some((m) => m.id === detail)) detail = ''; // taken off elsewhere
   }
 
+  const shown = createShown(fetchRoadmap, (x) => {
+    if (x.data) take(x.data);
+    else data = null;
+    loadError = x.error;
+  });
+
+  // Another repo: nothing selected, listed, said or asked about the last one stays.
+  $effect(() => {
+    void repo;
+    untrack(() => {
+      sel = { kind: 'bubble', id: '' };
+      detail = '';
+      notice = '';
+      close();
+    });
+  });
+
   // Read on open, and on every live change of the board.
   $effect(() => {
     void refresh;
-    void repo;
-    untrack(reload);
+    const r = repo;
+    untrack(() => void shown.load(r));
   });
 
-  // A write answers the fresh roadmap. A refusal throws; the roadmap is read
-  // again either way, because a rename can land while the rest is refused.
-  async function write(fn: () => Promise<Written>): Promise<Written> {
-    try {
-      const w = await fn();
-      reading++; // an older read must not replace this answer
-      take(w);
-      notice = w.push_error ? `Saved here, but not pushed: ${w.push_error}` : '';
-      return w;
-    } catch (e) {
-      await reload();
-      throw e;
-    }
+  // A write answers the fresh roadmap, or null when another repo is shown by
+  // then. A refusal throws; the roadmap is read again either way, because a
+  // rename can land while the rest is refused.
+  async function write(fn: () => Promise<Written>): Promise<Written | null> {
+    const w = (await shown.write(fn)) as Written | null;
+    if (w) notice = w.push_error ? `Saved here, but not pushed: ${w.push_error}` : '';
+    return w;
   }
 
   const close = () => {
+    turn++;
     stage = 'none';
     dialogError = '';
   };
   const labelOf = (id: string) => byId[id]?.label ?? id;
   const whereText = (after: string[]) => (after.length ? `after ${labelOf(after[0])}` : 'as a swimlane of its own');
 
+  // True when this [+] opened its dialog.
   async function activatePlus(t: Target) {
     const kind = slotOf(t);
-    if (!kind) return;
+    if (!kind) return false;
+    const mine = ++turn;
     try {
       const c = await fetchConnectable(repo, kind, t.id);
+      if (mine !== turn) return false;
       plus = { ...c, where: whereText(c.after) };
       dialogError = '';
       stage = 'choose';
+      return true;
     } catch (e) {
-      notice = (e as Error).message;
+      if (mine === turn) notice = (e as Error).message;
+      return false;
     }
   }
 
@@ -124,28 +130,30 @@
 
   function openEdit(m: Milestone | undefined) {
     if (!m) return;
+    turn++;
     form = { mode: 'edit', id: m.id, placed: m.placed, initial: { name: m.name, goal: m.goal, after: m.after_labels.join(', ') } };
     stage = 'form';
   }
 
   async function submit(f: MilestoneFields) {
-    if (form.mode === 'create') {
-      const w = await write(() => createMilestone(repo, { ...f, after: plus.after }));
-      if (w.id) sel = { kind: 'bubble', id: w.id };
-    } else {
-      await write(() => editMilestone(repo, form.id, f));
-      sel = { kind: 'bubble', id: form.id };
-    }
+    const mine = turn;
+    const { mode, id } = form;
+    const w = await write(() => (mode === 'create' ? createMilestone(repo, { ...f, after: plus.after }) : editMilestone(repo, id, f)));
+    if (mine !== turn) return;
+    const made = mode === 'create' ? w?.id : id;
+    if (made) sel = { kind: 'bubble', id: made };
     close();
   }
 
   async function pick(id: string) {
+    const mine = turn;
     try {
       await write(() => connectMilestone(repo, id, plus.after));
+      if (mine !== turn) return;
       sel = { kind: 'bubble', id };
       close();
     } catch (e) {
-      dialogError = (e as Error).message;
+      if (mine === turn) dialogError = (e as Error).message;
     }
   }
 
@@ -161,16 +169,18 @@
   async function remove() {
     const id = removing;
     if (!id) return;
+    const mine = turn;
     try {
       await write(() => unplaceMilestone(repo, id));
-      close();
+      if (mine === turn) close();
     } catch (e) {
-      dialogError = (e as Error).message;
+      if (mine === turn) dialogError = (e as Error).message;
     }
   }
 
   const askRemove = (m: Milestone | undefined) => {
     if (!m) return;
+    turn++;
     sel = { kind: 'bubble', id: m.id };
     removing = m.id;
     dialogError = '';
@@ -197,7 +207,7 @@
     else if (e.key === 'c' && selected) void recolour(selected);
     else if (e.key === 'x' && selected) askRemove(selected);
     else if (e.key === 'n' && sel.kind !== 'bubble') {
-      void activatePlus(sel).then(() => stage === 'choose' && openCreate());
+      void activatePlus(sel).then((opened) => opened && openCreate());
     } else if (e.key === 'b' && open) onshow(open.label);
     else if (e.key === 'Escape' && detail) detail = '';
     else return;

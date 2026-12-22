@@ -1060,11 +1060,12 @@ async function repoTwo() {
     const res = await fetch('/api/repos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ root }) });
     return (await res.json()).key as string;
   }, two);
-  const one = await page.evaluate(() => location.hash.split('/')[1]);
+  // Not read off the address: after an earlier test the app comes back on repo two.
+  const one = await page.evaluate(async (two) => ((await (await fetch('/api/repos')).json()) as { key: string }[]).find((r) => r.key !== two)!.key, key);
   const open = (k: string) => page.evaluate((k) => (location.hash = `#/${k}/settings`), k);
   await open(one);
   await page.locator('#set-days').waitFor();
-  return { toTwo: () => open(key), toOne: () => open(one) };
+  return { toTwo: () => open(key), toOne: () => open(one), one, two: key };
 }
 
 test('a settings answer of a repo left behind is dropped, and the switch empties the page', async () => {
@@ -1137,6 +1138,179 @@ test('a save, landed or refused, keeps typed days and unsaved ticks', async () =
   await days.press('Enter'); // its own row refused
   await until(async () => (await page.getByRole('alert').getByText('refused').count()) === 2, 'days refusal not shown');
   await kept();
+});
+
+// The roadmap of two repositories, a milestone of its own in each. Every call
+// makes new names: the second repository keeps them in the running server.
+let round = 0;
+async function roadmaps() {
+  const { one, two } = await repoTwo();
+  const n = ++round;
+  const add = (k: string, name: string) =>
+    page.evaluate(async ([k, name]) => {
+      const res = await fetch(`/api/repos/${k}/milestones`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, goal: '', after: [] }) });
+      if (!res.ok) throw new Error(await res.text());
+    }, [k, name]);
+  // Earlier rounds come off the roadmap: a wide graph puts targets out of Firefox's reach.
+  await page.evaluate(async (keys) => {
+    for (const k of keys) {
+      const { milestones } = (await (await fetch(`/api/repos/${k}/roadmap`)).json()) as { milestones: { id: string; placed: boolean }[] };
+      for (const m of milestones.filter((m) => m.placed)) await fetch(`/api/repos/${k}/milestones/${m.id}/unplace`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+    }
+  }, [one, two]);
+  await add(one, `one-a${n}`);
+  await add(one, `one-b${n}`);
+  await add(two, `two-${n}`);
+  const bubble = (name: string) => page.getByRole('button', { name: new RegExp(`^${name},`) });
+  const go = async (k: string, name: string) => {
+    await page.evaluate((k) => (location.hash = `#/${k}/roadmap`), k);
+    await bubble(name).waitFor();
+  };
+  await go(two, `two-${n}`);
+  await go(one, `one-a${n}`); // back now leads to repo two
+  return {
+    a: `one-a${n}`,
+    b: `one-b${n}`,
+    bubble,
+    toTwo: () => go(two, `two-${n}`),
+    // Repo two's graph stands, with nothing of repo one, no dialog, drawer or notice.
+    async untouched() {
+      await page.waitForTimeout(500);
+      assert.deepEqual(
+        [await bubble(`two-${n}`).count(), await bubble(`one-a${n}`).count(), await modal().count(), await page.locator('aside.detail').count(), await page.locator('p.mark').allInnerTexts()],
+        [1, 0, 0, 0, []],
+      );
+    },
+    async back() {
+      await page.goBack();
+      await bubble(`two-${n}`).waitFor();
+    },
+    async forward() {
+      await page.goForward();
+      await bubble(`one-a${n}`).waitFor();
+    },
+  };
+}
+const modal = () => page.locator('dialog[open]');
+const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+
+// Holds the next request of this kind until let go, and lets it through or refuses it.
+async function holdBack(method: string, path: RegExp, refuse = false) {
+  let open = () => {};
+  const gate = new Promise<void>((r) => (open = r));
+  await page.route((u) => path.test(u.pathname), async (r) => {
+    if (r.request().method() !== method) return r.fallback();
+    await gate;
+    await (refuse ? r.fulfill({ status: 409, json: { error: 'refused' } }) : r.continue());
+  });
+  return async () => {
+    const answered = page.waitForResponse((r) => r.request().method() === method && path.test(new URL(r.url()).pathname));
+    open();
+    await answered;
+    await page.waitForTimeout(500);
+  };
+}
+
+type Road = Awaited<ReturnType<typeof roadmaps>>;
+const plusButton = () => page.locator('svg .plus').first().click();
+const edit = async (m: Road) => {
+  await m.bubble(m.a).click();
+  await press('Edit');
+};
+const askRemove = async (m: Road) => {
+  await m.bubble(m.a).click();
+  await press('Remove from roadmap');
+};
+// Every write that is sent from a dialog.
+const WRITES: [string, string, RegExp, (m: Road) => Promise<void>][] = [
+  ['create', 'POST', /\/milestones$/, async (m) => {
+    await plusButton();
+    await press('New milestone');
+    await page.getByLabel('Name').fill(`new-${m.a}`);
+    await press('Create');
+  }],
+  ['edit', 'PATCH', /\/milestones\/[^/]+$/, async (m) => {
+    await edit(m);
+    await press('Save');
+  }],
+  ['connect', 'POST', /\/connect$/, async (m) => {
+    await m.bubble(m.a).click(); // the far [+] offers no swimlane: the one after a does
+    await press(`Add a milestone after ${m.a}`);
+    await press('Connect an existing one');
+    await modal().getByRole('button', { name: m.b }).click();
+  }],
+  ['remove', 'POST', /\/unplace$/, async (m) => {
+    await askRemove(m);
+    await press('Remove');
+  }],
+];
+
+for (const refuse of [false, true]) {
+  const how = refuse ? 'refusal' : 'answer';
+
+  test(`a late colour ${how} of a repo left behind changes nothing on the roadmap`, async () => {
+    const m = await roadmaps();
+    const release = await holdBack('POST', /\/colour$/, refuse);
+    await m.bubble(m.a).click();
+    await press('Next colour');
+    await m.toTwo();
+    await release();
+    await m.untouched();
+  });
+
+  test(`a late [+] ${how} of a repo left behind opens nothing`, async () => {
+    const m = await roadmaps();
+    const release = await holdBack('GET', /\/roadmap\/connectable$/, refuse);
+    await plusButton();
+    await m.toTwo();
+    await release();
+    await m.untouched();
+  });
+
+  for (const [name, method, path, send] of WRITES) {
+    test(`a repo switch closes the ${name} dialog, and its late ${how} changes nothing`, async () => {
+      const m = await roadmaps();
+      const release = await holdBack(method, path, refuse);
+      await send(m);
+      await m.back();
+      await until(async () => (await modal().count()) === 0, 'the dialog stayed over the other repo');
+      await release();
+      await m.untouched();
+    });
+  }
+}
+
+// Repo one, two, one: the answer is for the shown repo, its dialog is gone.
+for (const [how, refuse, again] of [
+  ['answer', false, async (m: Road) => {
+    await plusButton();
+    await press('New milestone');
+    await page.getByLabel('Name').fill('typed since');
+  }],
+  ['refusal', true, askRemove],
+] as const) {
+  test(`a late ${how} leaves the dialog opened after coming back as it is`, async () => {
+    const m = await roadmaps();
+    const release = await holdBack('POST', /\/unplace$/, refuse);
+    await askRemove(m);
+    await press('Remove');
+    await m.back();
+    await m.forward();
+    await again(m);
+    await release();
+    assert.deepEqual([await modal().count(), await modal().getByRole('alert').count()], [1, 0]);
+    if (!refuse) assert.equal(await page.getByLabel('Name').inputValue(), 'typed since');
+  });
+}
+
+test('a late [+] answer does not replace a form opened meanwhile', async () => {
+  const m = await roadmaps();
+  const release = await holdBack('GET', /\/roadmap\/connectable$/);
+  await plusButton();
+  await edit(m);
+  await page.getByLabel('Goal').fill('typed since');
+  await release();
+  assert.equal(await page.getByLabel('Goal').inputValue(), 'typed since');
 });
 
 test('no page error in any of it', () => assert.deepEqual(errors, []));

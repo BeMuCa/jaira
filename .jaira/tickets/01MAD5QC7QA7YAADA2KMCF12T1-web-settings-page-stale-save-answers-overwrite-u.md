@@ -21,7 +21,7 @@ related: []
 follows: 01MA7ACNACBM7N415J29095710
 commits: []
 created-at: 2026-12-21T20:47:10Z
-updated-at: 2026-12-22T07:42:38Z
+updated-at: 2026-12-22T07:59:04Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-3771844
@@ -86,3 +86,4 @@ Input classes: empty or invalid days stay typed under the message (parseDays, un
 Ruled out: {#key live.repo} in App.svelte as EpicsPage has it. App.svelte belongs to another session now, and it would not cover order or unsaved input. Ruled out: taking only the saved row from an answer; it needs a second rule for the same row and still shows a wrong value when the server took two saves in another order.
 Outside this ticket, seen in a browser on today's build: LaneEditor.svelte on the same page has the same gap, and a refused select keeps showing the refused value. Both are follow-up tickets.
 dist: parallel branches rebuild it too; on a merge conflict rebuild, never merge it by hand.
+- **2026-12-22 07:59 · Kinan** — teamlead 2026-12-22: origin/feat/web-board moved to 760c8006 (1KE1PC, 7QZGSR, 8HWPKK: live.ts, App.svelte, keys.ts, handle.ts, e2e/move.e2e.ts). Merge it into feat/cf12t1 after the 7JB5TH commit and before testing; rebuild dist from source, rerun all gates, push, send the sha to the teamlead.
