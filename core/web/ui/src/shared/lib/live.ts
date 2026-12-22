@@ -16,17 +16,15 @@ export interface RepoInfo {
   root: string;
   open: number;
   error?: string;
-  // The repo the epic portal's /api/ endpoints serve; the server says so.
+  // The repo 'jaira web' was started in; the server says so.
   start?: boolean;
   // The start repo when the project list does not hold it: only said so the UI
-  // knows what /api/ serves; never listed or selectable.
+  // knows it; never listed or selectable.
   hidden?: boolean;
 }
 
 export interface LiveState<B> {
   repos: RepoInfo[];
-  // The key of the repo the legacy /api/ endpoints serve, listed or not.
-  startKey: string;
   reposLoaded: boolean;
   reposError: string;
   // The repo and board actually shown. They differ from what was asked for
@@ -64,7 +62,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const statusOf = (e: unknown) => (e as { status?: number })?.status;
 
 export const initialState = <B>(): LiveState<B> => ({
-  repos: [], startKey: '', reposLoaded: false, reposError: '', repo: '', board: '', data: null,
+  repos: [], reposLoaded: false, reposError: '', repo: '', board: '', data: null,
   boardError: '', connected: false, paused: false,
 });
 
@@ -88,9 +86,6 @@ export function correctionNotice(fix: { repo: string; board: string }, want: { r
 // What the repo list shows: a failed answer is an error, not an empty list.
 export const repoListState = <B>(s: LiveState<B>): 'loading' | 'error' | 'empty' | 'ready' =>
   !s.reposLoaded ? 'loading' : s.repos.length > 0 ? 'ready' : s.reposError ? 'error' : 'empty';
-
-// Epics serves the start repo; say so whenever that is not the selected one.
-export const epicsNotice = <B>(s: LiveState<B>) => !!s.startKey && !!s.repo && s.repo !== s.startKey;
 
 export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
   let s = initialState<B>();
@@ -147,8 +142,7 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
       set({ reposError: 'unexpected answer from /api/repos', reposLoaded: true });
       return;
     }
-    const all = list as RepoInfo[];
-    set({ repos: all.filter((r) => !r.hidden), startKey: all.find((r) => r.start)?.key ?? '', reposError: '', reposLoaded: true });
+    set({ repos: (list as RepoInfo[]).filter((r) => !r.hidden), reposError: '', reposLoaded: true });
     reconcile();
   });
 

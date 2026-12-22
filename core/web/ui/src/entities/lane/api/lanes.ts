@@ -1,4 +1,4 @@
-import { request } from '@/shared/api';
+import { repoApi, request } from '@/shared/api';
 import type { Lane } from '../model/types';
 
-export const fetchLanes = () => request<Lane[]>('/api/lanes');
+export const fetchLanes = (repo: string) => request<Lane[]>(repoApi(repo, '/lanes'));
