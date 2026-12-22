@@ -1599,7 +1599,11 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 		return nil
 	}
 	if !queued && exists && !bytes.Equal(toLF(t.Doc().Bytes()), toLF(content)) {
-		sha = y.builtOn(t, sha)
+		// Searched from the ref as it is by now: a send between the two reads
+		// above put the state the file was built on there. Its stamp names it,
+		// so a later ref cannot match wrongly.
+		now, _ := y.Repo.SHA(t.ID)
+		sha = y.builtOn(t, now)
 	}
 	// "" means "no ref yet" to the push, which would bring a removed one back.
 	if exists && sha == "" {

@@ -111,3 +111,95 @@ func TestAPullMeetingAFlushKeepsTheSentWrite(t *testing.T) {
 	}
 	has(t, "the remote", remoteOf(t, remote, id), "goal: queued")
 }
+
+// A hand edit on a waiting write that is sent while the next write checks the
+// file: nobody else wrote, so nothing is held.
+func TestAHandEditOnAWriteBeingSentIsNotHeld(t *testing.T) {
+	ada, _, id, remote := bothHold(t)
+	setField(t, ada, id, "goal", "queued")
+	put(t, ticketPath(t, ada, id), fileOf(t, ada, id)+"- MINE\n")
+	err := meetingAFlush(t, ada, func() error {
+		_, err := ada.store.Mutate(id, func(tk *ticket.Ticket) error {
+			return tk.Doc().SetScalar("external", "ADA")
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settle(t, ada, id) {
+		t.Fatal("held against the person's own write")
+	}
+	has(t, "the remote", remoteOf(t, remote, id), "MINE", "goal: queued", "ADA")
+}
+
+// A pull that has read the ref must not write it over what another process
+// pulls, writes and sends meanwhile.
+func TestAPullDoesNotWriteAnEarlierStateOverALaterWrite(t *testing.T) {
+	ada, grace, id, remote := bothHold(t)
+	setField(t, grace, id, "context", "TEAM")
+	sent(t, grace)
+	fetch(t, ada)
+
+	st, err := ticket.At(ada.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Actor = "ada"
+	other := side{store: st, syncer: refsync.New(st, "origin", "ada"), dir: ada.dir}
+	st.Recorder = other.syncer
+
+	arm, held, release := holdRefRead(t)
+	arm()
+	first, second := make(chan error, 1), make(chan error, 1)
+	go func() { _, err := ada.syncer.Pull(id, false); first <- err }()
+	held()
+	go func() {
+		err := func() error {
+			if _, err := other.syncer.Pull(id, false); err != nil {
+				return err
+			}
+			if _, err := other.store.Mutate(id, setGoal("LATER")); err != nil {
+				return err
+			}
+			_, err := other.syncer.Flush()
+			return err
+		}()
+		second <- err
+	}()
+	// With the lock the second waits for the first; without, it is done by now.
+	select {
+	case err := <-second:
+		second <- err
+	case <-time.After(2 * time.Second):
+	}
+	release()
+	for _, ch := range []chan error{first, second} {
+		if err := <-ch; err != nil {
+			t.Fatal(err)
+		}
+	}
+	has(t, "the file", fileOf(t, ada, id), "goal: LATER")
+	has(t, "the remote", remoteOf(t, remote, id), "goal: LATER", "TEAM")
+}
+
+// The answer to "has the ref carried this file" is cached per ref state: the
+// same file is asked again once the ref has moved past it.
+func TestAFileIsJudgedAgainWhenTheRefMovesPastIt(t *testing.T) {
+	ada, _, _ := twoSides(t)
+	id, sentFile := sentTicket(t, ada, "cached")
+	file := fileOf(t, ada, id) + "- LATER\n"
+	put(t, sentFile.Path, file)
+	edited, err := ticket.LoadFile(sentFile.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ada.syncer.Ahead([]*ticket.Ticket{edited}); got[id] != nil {
+		t.Fatalf("a hand edit is behind its ref: %v", got)
+	}
+	onRef(t, ada, id, func(string) string { return file })
+	onRef(t, ada, id, func(c string) string { return c + "- PAST\n" })
+	if got := ada.syncer.Ahead([]*ticket.Ticket{edited}); got[id] == nil {
+		t.Fatal("the ref carried the file and moved past it, and the old answer stood")
+	}
+}

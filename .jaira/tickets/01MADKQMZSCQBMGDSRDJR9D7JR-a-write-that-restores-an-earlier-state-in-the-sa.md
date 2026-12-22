@@ -19,13 +19,21 @@ related: []
 follows: 01MA7AC9XJVA2EWBB890YWGZM3
 commits: []
 created-at: 2026-12-22T00:51:59Z
-updated-at: 2026-12-22T10:27:27Z
+updated-at: 2026-12-22T11:22:14Z
 updated-by: Kinan
 claimed-by: DZQ75T-1385882
 claimed-at: 2026-12-22T10:12:07Z
 outcome-what: "refTicket returns the commit it read; isStale and hadBefore search only that commit's history (gitref.HadAt), so CheckFresh, pull, detached and Ahead judge a file against the ref state they read."
 outcome-why: "Another process sending the queued write between the read and the history search made the file look old: exit 3 although it landed, and pull put the earlier state back."
 outcome-resolves: "DoD 1: CLI test, three writes in one second. DoD 2: two race tests with a held git call, red before, green after. Checked concurrency (send between read and search), error paths (unreadable ref leases nothing, as before), CRLF lookup kept."
+review-summary: |-
+  BLOCKER core/refsync/refsync.go refresh: pull overwrites the file without the ticket lock and puts an earlier state over a write another process just sent (definition of done 2) - take Store.Lock(id) and load under it; MKQ650 has this lock uncommitted, add the race test
+  core/refsync/refsync.go CheckFresh: a hand edit on a waiting write that is sent meanwhile is held against itself - search builtOn from the ref as it is now
+  core/refsync/refsync.go hadBefore: the commit in the cache key is untested - add a test with one Syncer before and after the ref moves
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # A write that restores an earlier state in the same second is refused although it landed
@@ -60,3 +68,9 @@ What is still open, reproduced here with a held git call: CheckFresh reads the r
 Same cause in Syncer.refresh: 'jaira pull' then overwrites the file with the state it read before the send. The remote keeps the right one.
 Fix: search the history of the commit that was read. The restored-state half (Box.Past knows the bytes) goes away with J4GSJ9, where no two writes share a stamp; that commit comes first.
 - **2026-12-22 10:27 · Kinan** — CatchUpMilestones also asks the live ref (MilestoneHad) but checks the queue first under the milestone lock, so no send can put the file's bytes there meanwhile: left alone. The git wrapper in flushrace_test.go holds the first 'git show' after arming, which is refTicket in CheckFresh and in refresh.
+- **2026-12-22 11:04 · Kinan** — critique round 1 of 855f3fd5 (read at 905f405e). Judging against the commit that was read is right, and both race tests are real: searching the live ref again turns them red. Findings:
+BLOCKER (definition of done 2, 'nor put back to the earlier state'; the release note promises it too): core/refsync/refsync.go refresh reads file and ref without the ticket's lock and then overwrites the file. Run: the file is behind its ref; 'jaira pull' has read the ref; another process pulls, sets a goal and sends; the first pull then writes the earlier state over that file. The remote keeps the goal; the next write here exits 3 as older than its ref. Also so on 6517b0ef. Fix: take Store.Lock(id) after the fetch and load the file under it, as restore does. With that the case is green. MKQ650 has exactly this lock uncommitted in this worktree: do not write it twice, add the race test here and let the fix arrive with whichever commits first.
+EDGE 1: core/refsync/refsync.go CheckFresh, builtOn(t, sha). A hand edit on a waiting write whose send lands between the read of the ref and the look at the queue: the state it was built on is not in the history of the old commit, so nothing is leased and the person's own write is held ('body, goal changed on both sides') though nobody else wrote. 6517b0ef holds goal in that case. Fix: search builtOn from the ref as it is now; updated-at and updated-by name the state, so a later ref cannot match wrongly. Tried: sent, and all of core/refsync green.
+EDGE 2: core/refsync/refsync.go hadBefore: with the commit taken out of the cache key no test fails. In a long-running board or web a cached 'not carried before' would then outlive the ref's next move. Add a test: same Syncer, a file asked about before and after the ref moves past it.
+Other callers looked at, left alone: mergeBase and 'later' in ticketmerge.go ask the live ref, which is right there; CatchUpMilestones as your note says.
+- **2026-12-22 11:22 · Kinan** — Round 2: the refresh race is closed by MKQ650's lock; TestAPullDoesNotWriteAnEarlierStateOverALaterWrite is red with the lock removed (scratch copy). builtOn now searches from the ref as it is by then. The cache-key test is red without the commit in the key.
