@@ -1,7 +1,7 @@
 ---
 id: 01MAEEB7HA1E7XJGTN3MHN9YXE
 title: "Messen, ob laya, Haiku oder feste Regeln entscheiden koennen, welche Worker-Nachricht den Teamlead braucht"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -21,9 +21,13 @@ blocked-by: []
 related:
   - 01MAECYV6X7JPTVMR5TYW4KK5T
 follows: 01MAECYZV0ETHTYEM3JRXT42NY
-commits: []
+commits:
+  - f548bc2d0b407edd109643ccf9e0e1832f1f7a05
+  - bc7910be084e1e7efdef358ebab7eab01e1b27a9
+  - 2471373155225d7597b0cc9a1f42d35e487be666
+  - 558561cf99ec29e260f9519cd0b0a95a8c489ad1
 created-at: 2026-12-22T08:37:03Z
-updated-at: 2026-12-22T09:24:51Z
+updated-at: 2026-12-22T09:52:22Z
 updated-by: Sascha
 claimed-by: NX2CFP-1623447
 claimed-at: 2026-12-22T09:22:10Z
@@ -31,25 +35,23 @@ question: ""
 outcome-what: "docs/WORKER-MESSAGE-EVAL.md: rules, Haiku and laya measured on 260 real worker messages, with a recommendation"
 outcome-why: Nobody knew whether a small model misses questions; now there are numbers to decide W4KK5T and XT42NY on
 outcome-resolves: "Build the filter with rules and Haiku, no foreman, no laya"
-review-summary: "Adds one page, docs/WORKER-MESSAGE-EVAL.md, and no program code. It reports how fixed rules, Haiku and laya sorted the same 260 old worker messages, 119 of them for the teamlead. No way missed an explicit question (0 of 36). It recommends to build the filter that holds a message back only when rules and Haiku both say file, and to build neither the foreman nor laya. It says that rules plus Haiku still missed 2 of 119 in one of three runs. Full review: the scoring was run again on the stored data and gives the same result table."
+review-summary: "Delta review from 247137315: only docs/WORKER-MESSAGE-EVAL.md changed, by 6 lines. The page now says that laya was told an older rule than Haiku and gives the numbers of a run with the corrected rule. It also separates Haiku's API time from the time of a whole claude call. Both findings of the last review are answered. The whole change is one page: it compares rules, Haiku and laya on 260 old worker messages and recommends a filter that holds a message back only when rules and Haiku both say file it, with no foreman and no laya."
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: docs/WORKER-MESSAGE-EVAL.md "How far to trust it" does not say that laya was told the old rule (an open pull request is for the teamlead) while the final labels say file; add one line: only Haiku got the corrected text, a rerun with it gave 2 missed, 1 waiting, 19 needless, and with the rules 1, 0, 42, so the conclusion stands
-  note: edge: fix-now: docs/WORKER-MESSAGE-EVAL.md time table: the 0.75 to 0.81 s for Haiku is only the API time (duration_api_ms in haiku.py); a whole claude -p call took 2.7 to 4.3 s in three calls here; name it API time and add the whole call, W4KK5T pays the whole call
-  note: limit: the labels come from Opus and the test set is small; the page says so itself and keeps the cockpit display and the timer as a safety net
-  note: limit: the counts of repeated obstacles under 'Why no foreman' (11, 5, 2, 22) have no stored script; this review did not confirm them, a rough word search gave similar but not equal numbers
-test-verdict: "pass: go build, vet and go test ./... green (RC=0, round 1; only the doc changed since); DoD 1-8 checked against the stored data, table reproduced by score.py; haiku.py refuses an existing file and writes nothing when calls fail (exit 1); the change writes nothing shared"
-hunt-verdict: "pass: bughunt done at 247137315, 1 change (edge: laya's prompt still had the old rule on open PRs, doc does not say so; result unchanged), 0 pre-existing"
-review-verdict: "accept: all 8 criteria are met and the result table comes out of the stored data again; two small gaps in the page are to be closed first"
-review-round: 3
+  note: limit: times vary with load: three whole claude calls here took 4.0 to 6.1 s (the page says 1.6 to 4.3 s in 11 calls) and laya took 0.55 s median (the page says 0.14 to 0.34 s); the recommendation does not rest on them, but W4KK5T should plan for about 6 s per message
+  note: limit: the labels come from Opus and the test set is small; the page says so and keeps the cockpit display and the timer as a safety net
+  note: limit: the counts of repeated obstacles under "Why no foreman" (11, 5, 2, 22) have no stored script and were not confirmed here
+test-verdict: "pass: only two text places in docs/WORKER-MESSAGE-EVAL.md changed since 247137315; go vet RC=0, score.py RC=0; numbers match the bughunt note and 8 timed calls"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
+review-verdict: "accept: both earlier findings are closed, the result table comes out of the stored data again, and a laya run with a corrected rule leads to the same conclusion (2 missed, 1 waiting, 17 needless; with rules 1, 0, 39)"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: docs/WORKER-MESSAGE-EVAL.md "How far to trust it" does not say that laya was told the old rule (an open pull request is for the teamlead) while the final labels say file; add one line: only Haiku got the corrected text, a rerun with it gave 2 missed, 1 waiting, 19 needless, and with the rules 1, 0, 42, so the conclusion stands
-  note: edge: fix-now: docs/WORKER-MESSAGE-EVAL.md time table: the 0.75 to 0.81 s for Haiku is only the API time (duration_api_ms in haiku.py); a whole claude -p call took 2.7 to 4.3 s in three calls here; name it API time and add the whole call, W4KK5T pays the whole call
-  note: limit: the labels come from Opus and the test set is small; the page says so itself and keeps the cockpit display and the timer as a safety net
-  note: limit: the counts of repeated obstacles under 'Why no foreman' (11, 5, 2, 22) have no stored script; this review did not confirm them, a rough word search gave similar but not equal numbers
+  note: limit: times vary with load: three whole claude calls here took 4.0 to 6.1 s (the page says 1.6 to 4.3 s in 11 calls) and laya took 0.55 s median (the page says 0.14 to 0.34 s); the recommendation does not rest on them, but W4KK5T should plan for about 6 s per message
+  note: limit: the labels come from Opus and the test set is small; the page says so and keeps the cockpit display and the timer as a safety net
+  note: limit: the counts of repeated obstacles under "Why no foreman" (11, 5, 2, 22) have no stored script and were not confirmed here
 review-check: |-
   1. Run: cd ~/.local/share/jaira-measure/hn9yxe && python3 score.py
   2. Look at the first line: test 260 need 119 waiting 49 questions 36 file 141
@@ -126,3 +128,12 @@ stop-after-fix: "true"
 - **2026-12-22 09:23 · Sascha** — review: done at 247137315
 - **2026-12-22 09:23 · Sascha** — review: fix-now: 1) docs/WORKER-MESSAGE-EVAL.md "How far to trust it" does not say that laya was told the old rule (an open pull request is for the teamlead) while the final labels say file; add one line: only Haiku got the corrected text, a rerun with it gave 2 missed, 1 waiting, 19 needless, and with the rules 1, 0, 42, so the conclusion stands. 2) docs/WORKER-MESSAGE-EVAL.md time table: the 0.75 to 0.81 s for Haiku is only the API time (duration_api_ms in haiku.py); a whole claude -p call took 2.7 to 4.3 s in three calls here; name it API time and add the whole call, W4KK5T pays the whole call
 - **2026-12-22 09:24 · Sascha** — fix-now beide geschlossen: laya-Beschreibung und Dauer eines ganzen claude-Aufrufs (selbst gemessen 1,6-2,0 s in 8 Aufrufen, Review 2,7-4,3 s in 3). stop-after-fix gesetzt: nur wenige Zeilen Text, kein Code.
+- **2026-12-22 09:25 · Sascha** — waiting: review round 2 (new fresh agent) since 10:25
+- **2026-12-22 09:32 · Sascha** — review: laya with my own wording of the corrected rule, in a private copy that is deleted again: 2 missed, 1 waiting, 17 needless, 55 abstained; with rules 1, 0, 39. Same conclusion as the page (19 and 42 with the hunt's wording).
+- **2026-12-22 09:32 · Sascha** — review: done at 558561cf9
+- **2026-12-22 09:33 · Sascha** — report: docs/WORKER-MESSAGE-EVAL.md: Regeln, Haiku, laya an 260 Nachrichten gemessen; Empfehlung Filter aus Regeln+Haiku, kein Vorarbeiter, kein laya | signoff, context 249k of 1000k, cache warm 60 min after last answer; Branch gepusht, kein PR | offen fuer Alex: reichen 2 uebersehene von 119 in einem von drei Laeufen, und XT42NY streichen
+- **2026-12-22 09:49 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: times vary with load: three whole claude calls here took 4.0 to 6.1 s (the page says 1.6 to 4.3 s in 11 calls) and laya took 0.55 s median (the page says 0.14 to 0.34 s); the recommendation does not rest on them, but W4KK5T should plan for about 6 s per message
+- note: limit: the labels come from Opus and the test set is small; the page says so and keeps the cockpit display and the timer as a safety net
+- note: limit: the counts of repeated obstacles under "Why no foreman" (11, 5, 2, 22) have no stored script and were not confirmed here
+- **2026-12-22 09:49 · Sascha** — cockpit: accepted by the person, signoff -> done
