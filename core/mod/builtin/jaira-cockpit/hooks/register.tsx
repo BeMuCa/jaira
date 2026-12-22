@@ -25,7 +25,7 @@ import {
 import { filterWords, overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf, type Written } from './asks.ts'
-import { answer as answerThread, answeredBy, answerLine, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
+import { answer as answerThread, answeredBy, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
 
 // The engine follows `$` only into functions declared in this same file, and
 // a module hooks each event once: so every call on `$` is here, one hook per
@@ -153,8 +153,9 @@ let personSaid: string | undefined
 // (seenBy), and the questions settled in the last 24 hours, kept with it.
 let threads: Thread[] = []
 let done: Ask[] = []
-// The open questions as the model was last told them; '' for none.
-let toldAsks = ''
+// The open questions as the model was last told them ('' for none), and the
+// session it was told in: /clear starts another one without a session.start.
+let toldAsks = { session: '', line: '' }
 // The Explain and Discuss chats this session opened, by their tab's label
 // (`<id>/explain`), with when: the tab goes once the chat has done its part.
 // copy is the ticket file pulled into the main checkout for the chat
@@ -1692,7 +1693,11 @@ async function deciding($: EngineInterface, id: string, text: string, action: Ac
     const cleared = await jaira($, dir, ['set', id, 'question='])
     if (!cleared.ok) return fail($, `${t.decide} ${id}`, cleared.why)
     if (waits !== undefined) {
-      const [question = '', ...choices] = questionChoices(waits.question, t.yes, t.no).split('\n')
+      // Its first line is the question, unless the options open the text.
+      const read = questionChoices(waits.question, t.yes, t.no).split('\n')
+      const hasLead = read[1]?.startsWith('1) ') === true
+      const question = hasLead ? read[0]! : waits.question
+      const choices = hasLead ? read.slice(1) : read
       const at = Date.parse(asked ?? '')
       await record($, {
         thread: 0, ticket: id, title: waits.title, question, options: choices.map(c => c.replace(/^\d+\) /, '')),
@@ -2471,7 +2476,7 @@ type List = { threads: Thread[]; done: Ask[] }
 // one written in any other form.
 async function fileTurn($: EngineInterface, human: string | undefined, answer: string): Promise<void> {
   const reply = human === undefined ? undefined : answeredBy(asksOf(threads), human)
-  if (reply !== undefined) await change($, ts => answerThread(ts, reply.ask.thread, turn), 'answered', new Map([[reply.ask.thread, reply.words]]))
+  if (reply !== undefined) await settle($, new Map([[askKey(reply.ask), reply.words]]))
   const known = threads
   const { asks, rest } = questionsIn(answer)
   await fileAsks($, asks)
@@ -2492,16 +2497,21 @@ async function classify($: EngineInterface, known: Thread[], asked: readonly Wri
   if (read === undefined) return
   // Only a question that was open before this turn can be answered by it, and
   // one the assistant asked again in it was not.
-  const open = new Set(known.filter(t => t.question !== undefined && !asked.some(a => a.title === t.question)).map(t => t.id))
-  const answered = read.answered.filter(id => open.has(id))
-  const filing = { ...read, answered, ...(board ? {} : { ticket: null, about: null }) }
+  const open = new Map(asksOf(known).filter(a => !asked.some(x => x.title === a.question)).map(a => [a.thread, a]))
+  const filing = { ...read, ...(board ? {} : { ticket: null, about: null }) }
   // The person's own words: what the model says they are only where they are.
   const said = (id: number) => {
     const words = read.words?.[id]
     return words !== undefined && human.includes(words) ? words : human
   }
   const me = await sessionId($)
-  await change($, (ts, now) => file(ts, filing, turn, now, me), 'replaced', new Map(answered.map(id => [id, said(id)])))
+  const answers = new Map(read.answered.flatMap(id => { const a = open.get(id); return a === undefined ? [] : [[askKey(a), said(id)] as const] }))
+  // Read against the list as it is now: a question another session put on the
+  // thread while the model was asked is not the one answered.
+  await change($, (ts, now) => {
+    const still = asksOf(ts).filter(a => answers.has(askKey(a))).map(a => a.thread)
+    return file(ts, { ...filing, answered: still }, turn, now, me)
+  }, 'replaced', answers)
 }
 
 async function fileAsks($: EngineInterface, asks: readonly Written[]): Promise<void> {
@@ -2537,18 +2547,20 @@ async function dialog($: EngineInterface, input: unknown): Promise<(result: unkn
   const asks = dialogQuestions(input)
   const worker = await carries($) ? carrying : undefined
   const askedAt = await $.clock.now()
+  let keys = new Map<string, string>()
   if (worker === undefined) {
     await fileAsks($, asks)
+    // Its own questions alone: another ticket may have one in the same words.
+    keys = new Map(threads.flatMap(x => {
+      const a = x.written ? asks.find(q => q.title === x.question && (board ? q.ticket : undefined) === x.about) : undefined
+      return a === undefined ? [] : [[a.title, askKey(asksOf([x])[0]!)] as const]
+    }))
     $.clock.after(0, () => void lookTitles($))
   }
   return async result => {
     const answers = dialogAnswers(result)
     if (worker === undefined) {
-      const given = new Map(threads.flatMap(t => {
-        const said = t.written && asks.some(a => a.title === t.question) ? answers.get(t.question!) : undefined
-        return said === undefined ? [] : [[t.id, said] as const]
-      }))
-      await change($, ts => ts.map(x => (given.has(x.id) ? answerThread([x], x.id, turn)[0]! : x)), 'answered', given)
+      await settle($, new Map([...answers].flatMap(([title, said]) => (keys.has(title) ? [[keys.get(title)!, said] as const] : []))))
       return
     }
     const answeredAt = await $.clock.now()
@@ -2597,9 +2609,10 @@ async function commit($: EngineInterface, f: (l: List, now: number) => List): Pr
 
 // The threads after a change, and every question it settled moved to the
 // pane's 'Answered' (CSQXKR): a pick, a filing, x, or its ticket moving on.
-// how: what settled them; answers: the person's words, by thread. A question
-// asked or settled is recorded, and an answer noted on its ticket.
-async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thread[], how?: Settled, answers?: ReadonlyMap<number, string>): Promise<void> {
+// how: what settled them; answers: the person's words, by askKey. A question
+// asked or settled is recorded, and an answer noted on its ticket. Answers
+// what it settled.
+async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thread[], how?: Settled, answers?: ReadonlyMap<string, string>): Promise<Ask[]> {
   let over: Ask[] = []
   const { before, after } = await commit($, (l, now) => {
     const next = f(l.threads, now)
@@ -2608,7 +2621,7 @@ async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thre
     over = settled(l.threads, next, now, how, answers)
     return { threads: next, done: recent([...over, ...l.done], now) }
   })
-  if (after === before) return
+  if (after === before) return over
   // Delete first so the key moves to the end of the store's insertion order,
   // as keep() does: session.start then drops the sessions heard from longest ago.
   const key = await threadsKey($)
@@ -2619,7 +2632,18 @@ async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thre
   await showThreads($)
   const was = new Set(asksOf(before.threads).map(a => JSON.stringify(a)))
   for (const a of [...asksOf(after.threads).filter(x => !was.has(JSON.stringify(x))), ...over]) await record($, a)
-  for (const a of over) if (a.answer !== undefined) await noteAnswer($, a)
+  // One after the other, and nobody waits: a note may pull the ticket first.
+  for (const a of over) if (a.answer !== undefined) noting = noting.then(() => noteAnswer($, a)).catch(() => undefined)
+  return over
+}
+
+// The person's words as the answer to exactly these questions (askKey). One
+// that is gone by now - another session settled or replaced it - is said.
+async function settle($: EngineInterface, answers: ReadonlyMap<string, string>): Promise<boolean> {
+  if (answers.size === 0) return false
+  const over = await change($, ts => answerThread(ts, answers, turn), 'answered', answers)
+  if (over.length < answers.size) await say($, t.askGone)
+  return over.length > 0
 }
 
 const questionsDir = async ($: EngineInterface) => `${await jairaHome($)}/questions`
@@ -2636,6 +2660,7 @@ async function record($: EngineInterface, a: Ask): Promise<void> {
 }
 
 // An answer goes onto the ticket it is about, wherever it was given.
+let noting: Promise<void> = Promise.resolve()
 async function noteAnswer($: EngineInterface, a: Ask): Promise<void> {
   if (!board || a.ticket === undefined) return
   const here = await ticketHere($, board, a.ticket)
@@ -2766,14 +2791,13 @@ async function translateAsks($: EngineInterface): Promise<void> {
 // what the mod submits itself, and hands back no answer for it, so nothing
 // tells that turn apart from an agent's (1M3X77, a known limit).
 async function answerAsk($: EngineInterface, a: Ask, choice: string): Promise<void> {
-  void wake($, answerLine(a, choice))
-  await change($, ts => answerThread(ts, a.thread, turn), 'answered', new Map([[a.thread, choice]]))
+  if (await settle($, new Map([[askKey(a), choice]]))) void wake($, answerLine(a, choice))
 }
 
 // x: settled without a word into the session - decided elsewhere, in the
 // Acceptance pane or by hand.
 async function dismissAsk($: EngineInterface, a: Ask): Promise<void> {
-  await change($, ts => answerThread(ts, a.thread, turn), 'dismissed')
+  await change($, ts => answerThread(ts, new Set([askKey(a)]), turn), 'dismissed')
 }
 
 // An answer the options did not offer is typed in the prompt, which starts
@@ -2850,14 +2874,15 @@ async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptS
   if (e.command !== undefined) return next(e)
   const open = asksOf(threads)
   const asks = open.length === 0 ? '' : openLine(open, await questionsDir($))
-  const news = asks === toldAsks ? [] : [asks === '' ? t.asksNoneOpen : asks]
+  const session = await sessionId($)
+  const news = asks === (toldAsks.session === session ? toldAsks.line : '') ? [] : [asks === '' ? t.asksNoneOpen : asks]
   const aside = await takeAside($)
   if (aside === undefined && news.length === 0) return next(e)
   let entered = false
   try {
     const r = await next({ ...e, context: [...(e.context ?? []), ...(aside === undefined ? [] : [aside.line]), ...news] })
     entered = r.drop === undefined
-    if (entered) toldAsks = asks
+    if (entered) toldAsks = { session, line: asks }
     return r
   } finally {
     if (!entered) await aside?.undo()
@@ -2899,7 +2924,7 @@ export const register: Register = (on, options) => {
         await showThreads($)
       }
     }
-    toldAsks = ''
+    toldAsks = { session: '', line: '' }
     await syncThreads($)
     await $.command.register({
       name: USAGE_COMMAND,

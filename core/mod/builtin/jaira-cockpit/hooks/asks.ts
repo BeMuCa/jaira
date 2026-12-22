@@ -20,23 +20,27 @@ export type Written = { ticket?: string; title: string; body?: string; options: 
 //
 // It runs to the next such line or the end of the text. A line too many in a
 // question is better than one lost, so what follows the options stays in it.
-const MARK = /^ {0,3}(?:#{1,6} +|[-*] +)?(?:\*\*|__)?needs you:(?:\*\*|__)?\s*(.*?)\s*$/i
-const FENCE = /^\s*(```|~~~)/
+// The options are the numbered list that marks one of its items recommended:
+// any other list may be an enumeration, and a wrong button is worse than none.
+const MARK = /^ {0,3}(?:#{1,6} +|[-*] +)?(\*\*|__)?needs you:(\*\*|__)?\s*(.*?)\s*$/i
+const FENCE = /^\s*(`{3,}|~{3,})(.*)$/
 const ITEM = /^ {0,2}(\d+)[.)]\s+(\S.*)$/
+const RECOMMENDED = /\((?:recommended|empfohlen|empfehlung|рекоменд\p{L}*)\)/iu
 // A handle set apart from the title; six capital letters count here too.
-const HEAD = /^([0-9A-HJKMNP-TV-Z]{6})\s*(?:[|·:–—-]\s*(.*))?$/
-const NOTHING = /^(?:-|–|—|none|nothing|nichts|nein|no|нет|ничего)?[.!]?$/i
+const HEAD = /^[*_`]*([0-9A-HJKMNP-TV-Z]{6})[*_`]*\s*(?:[|·:–—-]\s*(.*))?$/
+// "none", alone or with a remark after it; a question asks something.
+const NOTHING = /^(?:-|–|—|none|nothing|nichts|nein|no|нет|ничего)(?:\s*[.!(,;–—-][^?]*)?$/i
 
 // The lines inside a code fence: a block quoted there is an example. A fence
-// nothing closes is none.
+// is closed by one at least as long, and one nothing closes is none.
 function fenced(lines: readonly string[]): Set<number> {
   const inside = new Set<number>()
   let open: { at: number; mark: string } | undefined
   lines.forEach((l, i) => {
-    const mark = FENCE.exec(l)?.[1]
+    const [, mark, after] = FENCE.exec(l) ?? []
     if (mark === undefined) return
     if (open === undefined) open = { at: i, mark }
-    else if (open.mark === mark) {
+    else if (mark.startsWith(open.mark) && after!.trim() === '') {
       for (let j = open.at; j <= i; j++) inside.add(j)
       open = undefined
     }
@@ -44,28 +48,26 @@ function fenced(lines: readonly string[]): Set<number> {
   return inside
 }
 
-// The last list numbered 1, 2, … in the lines, and the lines left without it.
-// A line under an item belongs to it up to a blank one, or while indented.
+// The options in the lines, and the lines left without them. A line under an
+// item belongs to it up to a blank one, or while indented.
 function optionsOf(lines: readonly string[]): { options: string[]; rest: string[] } {
   const code = fenced(lines)
-  let run: number[][] = []
-  let last: number[][] = []
+  const lists: number[][][] = []
   let open = false
   lines.forEach((l, i) => {
     const n = code.has(i) ? undefined : ITEM.exec(l)?.[1]
-    if (n === '1') run = []
-    if (n !== undefined && Number(n) === run.length + 1) {
-      run.push([i])
+    if (n === '1') lists.push([])
+    const list = lists.at(-1)
+    if (n !== undefined && list !== undefined && Number(n) === list.length + 1) {
+      list.push([i])
       open = true
-      if (run.length > 1) last = run
     } else if (l.trim() === '') open = false
-    else if (run.length > 0 && (open || /^\s{2,}/.test(l))) run.at(-1)!.push(i)
+    else if (list !== undefined && (open || /^\s{2,}/.test(l))) list.at(-1)!.push(i)
   })
-  const taken = new Set(last.flat())
-  return {
-    options: last.map(item => item.map((i, k) => (k === 0 ? ITEM.exec(lines[i]!)![2]! : lines[i]!).trim()).join('\n')),
-    rest: lines.filter((_, i) => !taken.has(i)),
-  }
+  const textOf = (item: number[]) => item.map((i, k) => (k === 0 ? ITEM.exec(lines[i]!)![2]! : lines[i]!).trim()).join('\n')
+  const chosenList = lists.filter(list => list.length > 1 && list.some(item => RECOMMENDED.test(textOf(item)))).at(-1) ?? []
+  const taken = new Set(chosenList.flat())
+  return { options: chosenList.map(textOf), rest: lines.filter((_, i) => !taken.has(i)) }
 }
 
 // Every question written in the form above, and the text without them, which
@@ -78,14 +80,19 @@ export function questionsIn(text: string): { asks: Written[]; rest: string } {
   const rest = lines.slice(0, heads[0] ?? lines.length)
   heads.forEach((at, k) => {
     const block = lines.slice(at, heads[k + 1] ?? lines.length)
-    const head = MARK.exec(block[0]!)![1]!.replace(/\*\*|__|`/g, '').trim()
-    const read = optionsOf(block.slice(1))
-    const under = read.rest
+    const [, opened, closed, line] = MARK.exec(block[0]!)!
+    // '**needs you: …**': the mark around the whole line is no part of it.
+    const head = opened !== undefined && closed === undefined && line!.endsWith(opened) ? line!.slice(0, -opened.length).trim() : line!
+    const { options, rest: under } = optionsOf(block.slice(1))
     const named = HEAD.exec(head)
     let title = named === null ? head : named[2] ?? ''
-    if (NOTHING.test(title)) {
+    if (options.length === 0 && NOTHING.test(title)) {
+      rest.push(...block)
+      return
+    }
+    if (title === '') {
       // Nothing on the line itself: the first line under it is the question.
-      const first = named === null && title !== '' && read.options.length === 0 ? -1 : under.findIndex(l => l.trim() !== '')
+      const first = under.findIndex(l => l.trim() !== '')
       if (first < 0 && named === null) {
         rest.push(...block)
         return
@@ -94,7 +101,7 @@ export function questionsIn(text: string): { asks: Written[]; rest: string } {
     }
     const ticket = named?.[1] ?? ticketOf(head)
     const body = under.join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd()
-    asks.push({ ...(ticket !== undefined ? { ticket } : {}), title, ...(body !== '' ? { body } : {}), options: read.options })
+    asks.push({ ...(ticket !== undefined ? { ticket } : {}), title, ...(body !== '' ? { body } : {}), options })
   })
   return { asks, rest: rest.join('\n').trim() }
 }
@@ -126,9 +133,10 @@ export function dialogAnswers(result: unknown): Map<string, string> {
 export function chosen(options: readonly string[], said: string): string {
   const words = said.trim()
   const n = /^(\d+)[.)]?$/.exec(words)?.[1]
-  return (n !== undefined ? options[Number(n) - 1] : undefined)
-    ?? options.find(o => o === words)
+  // The text before the number: an option may itself be a number.
+  return options.find(o => o === words)
     ?? options.find(o => o.startsWith(`${words}${ABOUT}`))
+    ?? (n !== undefined ? options[Number(n) - 1] : undefined)
     ?? words
 }
 
@@ -148,8 +156,6 @@ export function openLine(asks: readonly Ask[], dir: string): string {
   const named = asks.slice(0, TOLD).map(a => cut(oneLine(`${a.ticket ?? ''} ${a.question}`), 80))
   return `open questions to the person (whole in ${dir}): ${named.join('; ')}${asks.length > TOLD ? `; +${asks.length - TOLD} more` : ''}`
 }
-
-const RECOMMENDED = /\((?:recommended|empfohlen|empfehlung|рекоменд\p{L}*)\)/iu
 
 // The file one question is kept in, and what it holds: written when it is
 // asked and again when it is settled. A file each, so that two sessions never

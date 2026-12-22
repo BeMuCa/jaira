@@ -207,8 +207,9 @@ export function filed(threads: readonly Thread[], asks: readonly Written[], turn
   for (const a of asks) {
     const at = next.findIndex(t => t.written && t.question === a.title && t.about === a.ticket)
     const old = next[at]
+    const { body: _, ...kept } = old ?? {} as Partial<Thread>
     const thread: Thread = {
-      ...(old ?? { id: Math.max(0, ...next.map(t => t.id)) + 1, title: clip(a.title, 80), lines: [], question: a.title, askedAt: now }),
+      ...(old !== undefined ? kept as Thread : { id: Math.max(0, ...next.map(t => t.id)) + 1, title: clip(a.title, 80), lines: [], question: a.title, askedAt: now }),
       written: true,
       ...(a.ticket !== undefined ? { about: a.ticket } : {}),
       ...(a.body !== undefined ? { body: a.body } : {}),
@@ -343,16 +344,16 @@ export function moved(threads: readonly Thread[], lanes: ReadonlyMap<string, str
 }
 
 // The questions open before a change and gone after it, settled at now by
-// how, or by the person's words in answers (by thread).
+// how, or by the person's words in answers (by askKey).
 // A thread missing from after was dropped to keep the list short, not
 // answered: its question settles nothing.
-export function settled(before: readonly Thread[], after: readonly Thread[], now: number, how?: Settled, answers?: ReadonlyMap<number, string>): Ask[] {
+export function settled(before: readonly Thread[], after: readonly Thread[], now: number, how?: Settled, answers?: ReadonlyMap<string, string>): Ask[] {
   const kept = new Set(after.map(t => t.id))
   const still = new Set(after.filter(t => t.question !== undefined).map(t => `${t.id}\n${t.question}`))
   return asksOf(before)
     .filter(a => kept.has(a.thread) && !still.has(`${a.thread}\n${a.question}`))
     .map(a => {
-      const said = answers?.get(a.thread)
+      const said = answers?.get(askKey(a))
       const by = said !== undefined ? 'answered' : how
       return { ...a, answeredAt: now, ...(by !== undefined ? { settled: by } : {}), ...(said !== undefined ? { answer: chosen(a.options, said) } : {}) }
     })
@@ -392,7 +393,15 @@ export function asksTranslatePrompt(language: string, texts: readonly string[]):
   ].join('\n')
 }
 
-// The threads with this thread's question taken as answered, at this turn.
-export function answer(threads: readonly Thread[], thread: number, turn: number): Thread[] {
-  return threads.map(t => (t.id === thread ? answered(t, turn) : t))
+// Which question it is: another session may have put a new one on its thread
+// since it was shown, and an answer to the old one is none to that.
+export function askKey(a: Ask): string {
+  return JSON.stringify([a.thread, a.question, a.askedAt ?? null])
+}
+const isAsk = (t: Thread, keys: { has: (key: string) => boolean }) =>
+  t.question !== undefined && keys.has(askKey({ thread: t.id, title: '', question: t.question, options: [], ...(t.askedAt !== undefined ? { askedAt: t.askedAt } : {}) }))
+
+// The threads with these questions (askKey) taken as answered, at this turn.
+export function answer(threads: readonly Thread[], keys: { has: (key: string) => boolean }, turn: number): Thread[] {
+  return threads.map(t => (isAsk(t, keys) ? answered(t, turn) : t))
 }

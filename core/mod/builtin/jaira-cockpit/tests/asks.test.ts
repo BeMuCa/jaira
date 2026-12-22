@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf } from '../hooks/asks.ts'
-import { answeredBy, asksOf, file, filed, moved, parseFiling, seenBy, settled, titled, type Ask, type Thread } from '../hooks/threads.ts'
+import { answeredBy, askKey, asksOf, file, filed, moved, parseFiling, seenBy, settled, titled, type Ask, type Thread } from '../hooks/threads.ts'
 
 const BLOCK = [
   'needs you: 2AYQY0 | Where do open questions live?',
@@ -28,13 +28,23 @@ describe('a question written in the fixed form (2AYQY0)', () => {
     ['no ticket', 'needs you: Popup or page?', [{ title: 'Popup or page?', options: [] }]],
     ['a ticket named in the title', 'needs you: accept MG677R in signoff', [{ ticket: 'MG677R', title: 'accept MG677R in signoff', options: [] }]],
     ['a handle of six letters', 'needs you: MMKENA: merge?', [{ ticket: 'MMKENA', title: 'merge?', options: [] }]],
-    ['the title on the next line', 'needs you:\n\nPopup or page?\n1. Popup\n2. Page', [{ title: 'Popup or page?', options: ['Popup', 'Page'] }]],
+    ['the title on the next line', 'needs you:\n\nPopup or page?\n1. Popup (Recommended)\n2. Page', [{ title: 'Popup or page?', options: ['Popup (Recommended)', 'Page'] }]],
     ['a ticket alone, the title under it', 'needs you: MG677R\nMerge now?', [{ ticket: 'MG677R', title: 'Merge now?', options: [] }]],
-    ['a list in the description: the last one is the options', 'needs you: MG677R | a?\n1. first\n2. then\n\nSo:\n1. yes\n2. no', [{ ticket: 'MG677R', title: 'a?', body: '1. first\n2. then\n\nSo:', options: ['yes', 'no'] }]],
+    ['a list before the options is description', 'needs you: MG677R | a?\n1. first\n2. then\n\nSo:\n1. yes\n2. no (Recommended)', [{ ticket: 'MG677R', title: 'a?', body: '1. first\n2. then\n\nSo:', options: ['yes', 'no (Recommended)'] }]],
+    ['a list after the options is description', 'needs you: MG677R | a?\n1. Yes (empfohlen)\n2. No\n\nAfter that:\n1. tag\n2. announce', [{ ticket: 'MG677R', title: 'a?', body: 'After that:\n1. tag\n2. announce', options: ['Yes (empfohlen)', 'No'] }]],
+    ['a list that recommends nothing is description', 'needs you: MG677R | Run it?\nIt does:\n1. build\n2. push', [{ ticket: 'MG677R', title: 'Run it?', body: 'It does:\n1. build\n2. push', options: [] }]],
+    ['names keep their marks', '**needs you:** Rename __init__.py to `a__b`, or **both**?', [{ title: 'Rename __init__.py to `a__b`, or **both**?', options: [] }]],
+    ['a mark around the whole line, or the handle', '**needs you: a?**\nneeds you: **MG677R** | b?\nneeds you: `MG677R`: c?', [{ title: 'a?', options: [] }, { ticket: 'MG677R', title: 'b?', options: [] }, { ticket: 'MG677R', title: 'c?', options: [] }]],
+    ['numbers that start at 0 or 2', 'needs you: a?\n0. x\n2. y (Recommended)', [{ title: 'a?', body: '0. x\n2. y (Recommended)', options: [] }]],
+    ['a longer fence around a shorter one', '````\n```\nneeds you: MG677R | quoted\n```\n````', []],
+    ['nothing, with a remark', 'needs you: none (all merged)', []],
+    ['nothing on a ticket', 'needs you: MG677R | none', []],
+    ['a dash, and text under it', 'needs you: MG677R | -\nThe worker goes on.', []],
+    ['a question that opens with no', 'needs you: No tests for the parser: merge anyway?', [{ title: 'No tests for the parser: merge anyway?', options: [] }]],
     ['a lone 1. is no choice', 'needs you: MG677R | a?\n1. only', [{ ticket: 'MG677R', title: 'a?', body: '1. only', options: [] }]],
-    ['what follows the options is kept', 'needs you: MG677R | a?\n1. yes\n2. no\n\nBoth cost a day.', [{ ticket: 'MG677R', title: 'a?', body: 'Both cost a day.', options: ['yes', 'no'] }]],
-    ['more than nine options', `needs you: MG677R | a?\n${Array.from({ length: 12 }, (_, i) => `${i + 1}) o${i}`).join('\n')}`, [{ ticket: 'MG677R', title: 'a?', options: Array.from({ length: 12 }, (_, i) => `o${i}`) }]],
-    ['numbers in a code block are no options', 'needs you: MG677R | a?\n```\n1. x\n2. y\n```', [{ ticket: 'MG677R', title: 'a?', body: '```\n1. x\n2. y\n```', options: [] }]],
+    ['what follows the options is kept', 'needs you: MG677R | a?\n1. yes (Recommended)\n2. no\n\nBoth cost a day.', [{ ticket: 'MG677R', title: 'a?', body: 'Both cost a day.', options: ['yes (Recommended)', 'no'] }]],
+    ['more than nine options', `needs you: MG677R | a?\n${Array.from({ length: 12 }, (_, i) => `${i + 1}) (recommended) o${i}`).join('\n')}`, [{ ticket: 'MG677R', title: 'a?', options: Array.from({ length: 12 }, (_, i) => `(recommended) o${i}`) }]],
+    ['numbers in a code block are no options', 'needs you: MG677R | a?\n```\n1. x (Recommended)\n2. y\n```', [{ ticket: 'MG677R', title: 'a?', body: '```\n1. x (Recommended)\n2. y\n```', options: [] }]],
     ['quoted in a code block', '```\nneeds you: MG677R | a?\n```', []],
     ['nothing', 'needs you: nothing', []],
     ['empty', 'needs you:', []],
@@ -46,8 +56,8 @@ describe('a question written in the fixed form (2AYQY0)', () => {
     expect(one(`\`\`\`\ncode\n${BLOCK}`)).toEqual([ASK])
   })
   test('several in one answer are taken one by one; the rest is what the model still reads', () => {
-    const { asks, rest } = questionsIn(`W4KK5T is done.\n\n${BLOCK}\n\nneeds you: MG677R | Merge?\n1. yes\n2. no`)
-    expect(asks).toEqual([ASK, { ticket: 'MG677R', title: 'Merge?', options: ['yes', 'no'] }])
+    const { asks, rest } = questionsIn(`W4KK5T is done.\n\n${BLOCK}\n\nneeds you: MG677R | Merge?\n1. yes (Recommended)\n2. no`)
+    expect(asks).toEqual([ASK, { ticket: 'MG677R', title: 'Merge?', options: ['yes (Recommended)', 'no'] }])
     expect(rest).toBe('W4KK5T is done.')
   })
   test('no line is lost: every word of a block is in its question', () => {
@@ -80,6 +90,11 @@ describe('the answer, the reminder and the record', () => {
   test('the note is one line, a long answer cut', () => {
     expect(answerNote({ ...a, answer: 'No,\nlater' })).toBe('answer: Merge? -> No, later')
     expect(answerNote({ ...a, answer: 'x'.repeat(5000) }).length).toBeLessThan(530)
+  })
+  test('an option that is a number is itself, not the one it counts to', () => {
+    expect(chosen(['2', '3', '5'], '3')).toBe('3')
+    expect(chosen(['2 - a', '3 - b', '5 - c'], '3')).toBe('3 - b')
+    expect(chosen(['two', 'three'], '2')).toBe('three')
   })
   test('the reminder is ticket and title, never the description, and counts what it leaves out', () => {
     expect(openLine([], '/q')).toBe('')
@@ -115,6 +130,8 @@ describe('written questions among the threads', () => {
     const again = filed(ts, [{ ...ASK, body: 'new' }], 2, NOW + 5, 'me')
     expect(again).toHaveLength(2)
     expect(again[0]).toMatchObject({ id: 1, body: 'new', askedAt: NOW })
+    const { body: _, ...bare } = ASK
+    expect(filed(ts, [bare], 2, NOW + 5, 'me')[0]!.body).toBeUndefined()
   })
   test('the cheap model\'s question never takes its place', () => {
     const f = parseFiling('{"thread": 1, "title": "Other", "line": "l", "question": "another?", "answered": []}')!
@@ -133,7 +150,7 @@ describe('written questions among the threads', () => {
     expect(answeredBy(asks, 'MG677R Merge?: 2')).toMatchObject({ ask: { thread: 2 }, words: '2' })
     expect(answeredBy(asks, 'MG677R Merge?: ')).toBeUndefined()
     expect(answeredBy(asks, 'and MG677R?')).toBeUndefined()
-    const [done] = settled(ts, ts.map(x => (x.id === 2 ? { ...x, question: undefined } : x)) as Thread[], NOW + 9, undefined, new Map([[2, '2']]))
+    const [done] = settled(ts, ts.map(x => (x.id === 2 ? { ...x, question: undefined } : x)) as Thread[], NOW + 9, undefined, new Map([[askKey(asksOf(ts)[0]!), '2']]))
     expect(done).toMatchObject({ thread: 2, answer: 'no', settled: 'answered', answeredAt: NOW + 9 })
   })
   test('another session sees the questions, not the subjects talked about', () => {

@@ -330,6 +330,7 @@ export const t = {
   asksAnswered: 'Answered',
   asksNoneOpen: 'open questions to the person: none',
   asksNotStored: 'The list of open questions could not be stored: it holds in this session only.',
+  askGone: 'That question is no longer open: it was settled or asked anew elsewhere. Your answer was not filed.',
   askNotRecorded: 'A question could not be written to ~/.jaira/questions.',
   answerNotNoted: (id: string, why: string) => `Your answer is not on ${id}: ${why}`,
   askedAt: (when: string) => `asked ${when}`,

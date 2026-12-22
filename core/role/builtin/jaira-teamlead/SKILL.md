@@ -123,7 +123,8 @@ needs you: <TICKET> | <the question>
 2. <option>
 ```
 
-The jaira-cockpit copies the block word for word into its `Waiting for you`
+The numbered list with `(Recommended)` on one item becomes the buttons; without
+that mark every list stays text. The jaira-cockpit copies the block word for word into its `Waiting for you`
 pane, where it outlives this session, and notes the answer on the ticket as
 `answer:` - do not note it a second time. The line `open questions to the
 person: …` in your context is that list: do not ask those again. The files in

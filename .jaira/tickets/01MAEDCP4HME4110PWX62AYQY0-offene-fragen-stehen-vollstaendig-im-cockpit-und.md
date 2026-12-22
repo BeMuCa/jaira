@@ -1,7 +1,7 @@
 ---
 id: 01MAEDCP4HME4110PWX62AYQY0
 title: Offene Fragen stehen vollstaendig im Cockpit und ueberleben den Wechsel der Teamlead-Session
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -27,15 +27,21 @@ related:
 commits:
   - 4e79a74f277181a0d99e60396ff17760d0cd856d
 created-at: 2026-12-22T08:20:22Z
-updated-at: 2026-12-22T11:38:38Z
+updated-at: 2026-12-22T11:59:02Z
 updated-by: Sascha
 claimed-by: NX2CFP-650285
 claimed-at: 2026-12-22T10:42:08Z
-outcome-what: "Fragen im Block 'needs you: <TICKET> | <Frage>' und aus AskUserQuestion kopiert das Cockpit woertlich ohne Modell; Liste gilt pro Projekt mit Vergleich beim Schreiben; Antworten als answer:-Notiz; jede Frage als JSON unter ~/.jaira/questions; Erinnerungszeile fuers Modell; Rolle, README, Release-Note, CI-Pin 2.1.355"
+outcome-what: "Fragen im Block 'needs you: <TICKET> | <Frage>' und aus AskUserQuestion kopiert das Cockpit woertlich ohne Modell; Liste gilt pro Projekt mit Vergleich beim Schreiben; eine Antwort trifft genau die gesehene Frage und steht als answer:-Notiz am Ticket; jede Frage als JSON unter ~/.jaira/questions; Erinnerungszeile fuers Modell; Rolle, README, Release-Note, CI-Pin 2.1.355"
 outcome-why: Offene Fragen gingen im Teamlead-Chat unter und starben mit der Session
-outcome-resolves: "DoD 1-14 mit Tests belegt; geprueft: zwei Schreiber, Store/Notiz/Datei-Fehler, leere/CRLF/Codeblock-Eingaben, Rechte (Archiv nur lokal). Offen: Punkt 15, eine Person sieht das Fenster im Terminal"
+outcome-resolves: "DoD 1-14, 16, 17 mit Tests belegt; alle 9 Funde des Bughunts behoben. Offen: Punkt 15, eine Person sieht das Fenster im Terminal"
 review-summary: none
 review-gaps: "replaced a private whitespace helper in asks.ts with board.ts oneLine; left the local cut() alone, threads.ts and digest.ts each keep their own unexported clip already"
+test-verdict: "pass: mod suite on 2.1.355 870 green at 0742ba4d7; go vet, core/mod, core/release, core/shipped green; core/role green but for reap 'hangs', red under load on the base commit too. DoD 1-14 verified; 15 left for the person. Seen with real claude -p sessions: a block recorded whole, a second session reminded of it, two sessions at once both kept, an unwritable JAIRA_HOME leaves the question on the list"
+hunt-verdict: "fail: bughunt at 0742ba4d7, 9 change (6 blocker): answers settle by thread number or text instead of the question seen, options and title misread"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Offene Fragen stehen vollstaendig im Cockpit und ueberleben den Wechsel der Teamlead-Session
@@ -71,6 +77,10 @@ review-gaps: "replaced a private whitespace helper in asks.ts with board.ts oneL
 - [x] Zwei Sessions, die gleichzeitig Fragen ablegen oder beantworten, ueberschreiben sich nicht; Test
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'questions the teamlead writes, kept for the board (2AYQY0)' > 'two sessions writing at once: neither question is lost'; 'what another session answered leaves this one's pane within the minute'
 - [ ] seen by a person: das Fenster 'Waiting for you' (Taste q) zeigt im Terminal eine Frage mit Beschreibung und Optionen lesbar, auch nach einem Neustart der Session
+- [x] Eine Antwort trifft genau die Frage, die die Person sah (Thread, Text und Zeitpunkt); ist sie inzwischen weg oder ersetzt, geht nichts in die Session und die Person erfaehrt es; Test fuer Klick, Chat und Dialog
+  proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts > 'a pick on a question gone/replaced by now answers nothing and says so', 'the chat's answer to a question gone/replaced while the model was asked is no other question's', 'AskUserQuestion answers its own question, not another ticket's in the same words'
+- [x] Akzeptanzregel Optionen: nur die nummerierte Liste mit '(Recommended)' wird zu Knoepfen; ohne diese Marke bleibt die Liste woertlich im Text. Ein fehlender Knopf ist besser als ein falscher; Test
+  proof: core/mod/builtin/jaira-cockpit/tests/asks.test.ts > 'a list after the options is description', 'a list that recommends nothing is description', 'a list before the options is description'
 
 ## Options
 
@@ -98,3 +108,17 @@ review-gaps: "replaced a private whitespace helper in asks.ts with board.ts oneL
 - **2026-12-22 11:10 · Sascha** — Token gemessen (Zeichen/4, Antwort mit drei Fragen, 1987 Zeichen; Schaetzung, keine echte Abrechnung). Haiku-Prompt des Zuges: vorher ~784, nachher ~294 Token, weil der Fragenblock nicht mehr hineingeht. Drei offene Fragen kosten Haiku in jedem weiteren Zug ~61 Token, wie bisher. Neu im Hauptmodell: Erinnerungszeile ~26 Token bei einer, ~44 bei drei Fragen, nur bei geaenderter Liste; Rolle ~340 Token einmal pro Session. Bei 20 Aenderungen am Tag also unter 1500 Token gegen rund 200k Kontext, den ein frischer Start nicht mehr mitschleppt. Die Zeile bleibt.
 - **2026-12-22 11:11 · Sascha** — Grenzen: turn.complete gibt nur den letzten Text eines Zuges; ein Block vor einem Tool-Aufruf wird nicht gesehen, darum sagt die Rolle 'am Ende der Antwort'. Wartezeit bei der Frage eines Tickets (Feld question) rechnet ab updated_at, einen eigenen Zeitpunkt hat das Feld nicht. Antworten stehen als Notiz auf dem Ticket und damit im Ref: Worte der Person bis 500 Zeichen.
 - **2026-12-22 11:36 · Sascha** — CI-Pin auf 2.1.355 angehoben: 2.1.329 kennt keine Versionen im Store; dort schreibt das Cockpit ohne Vergleich (alle neuen Tests gruen bis auf 'two sessions writing at once'). Ganze Suite auf 2.1.355 gruen, ausser Timeouts (5 s) bei Last ueber 30; 'a worker that stands still' braucht dann auf altem und neuem Stand gleich lang (3,2-5,0 s).
+- **2026-12-22 11:49 · Sascha** — testing: note: elsewhere: core/role TestReapTearsDownWhatTheSetupBuilt/hangs ist bei hoher Last rot (Grenze 20 s, gemessen 22-45 s); auf 914cdc29e ohne diese Aenderung genauso rot. Nicht von diesem Ticket.
+- **2026-12-22 11:49 · Sascha** — waiting: bug hunt (subagent) since 12:49
+- **2026-12-22 11:51 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/asks.ts:129 - class: eine Option, deren Text selbst eine Zahl ist, wird als Nummer der Option gelesen (chosen() prueft die Nummer vor dem gleichen Text; gilt fuer Klick im Fenster, AskUserQuestion und Chat); example: Optionen 2 / 3 / 5, die Person waehlt '3': die Session bekommt 3, Ticket-Notiz und Archiv sagen 5; ran: Scratch-Test in Kopie des Plugins, claude plugin test . -> 'answer: How many rounds? -> 5', im Dialog '-> 5 - c' statt '3 - b'
+- **2026-12-22 11:52 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2548 - class: die Antwort eines AskUserQuestion-Dialogs wird nur ueber den Fragetext zugeordnet, nicht ueber Ticket oder Thread; jede offene written-Frage des Projekts mit gleichem Text gilt als beantwortet, auch die einer anderen Session; example: offen 'K7P2QX | Merge now?', der Dialog fragt 'Merge now?' zu MG677R, Antwort Yes: auch K7P2QX bekommt 'answer: Merge now? -> Yes' und verschwindet aus der Liste; ran: Scratch-Test, claude plugin test . -> Notiz auf beiden Tickets
+- **2026-12-22 11:52 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2770 - class: eine Antwort trifft die Thread-Nummer, nicht die Frage, die die Person sah; die Liste ist jetzt pro Projekt und bis zu 60 s alt (auch dismissAsk 2776, fileTurn 2474, classify 2504 nach dem Haiku-Aufruf). answerAsk schickt ausserdem immer in die Session (2769), auch wenn die Frage schon weg ist; example 1: Session B stellt auf Thread 1 eine neue Frage zu K7P2QX, A zeigt noch die alte zu MG677R; Klick auf Yes in A schreibt 'answer: Drop the table? -> Yes (Recommended)' auf K7P2QX; example 2: B hat schon beantwortet, A klickt 'Tomorrow': A's Modell bekommt die Antwort, Ticket und Archiv nicht, kein Hinweis; ran: zwei Scratch-Tests (Liste im Store geaendert, dann Klick), claude plugin test . -> beide so
+- **2026-12-22 11:52 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/asks.ts:49 - class: optionsOf nimmt immer die letzte nummerierte Liste im Block als Optionen; example 1: '1. Yes 2. No', danach 'After that: 1. tag 2. announce': angeboten werden tag/announce, Yes/No stehen nur im Text; example 2: Frage ohne Optionen mit Aufzaehlung 'It does: 1. build 2. push': build/push werden Antwort-Knoepfe; ein Klick schreibt das als Antwort aufs Ticket; ran: questionsIn() im Scratch-Test
+- **2026-12-22 11:52 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/asks.ts:81 - class: der Titel ist nicht woertlich, **, __ und Backticks werden ueberall entfernt, auch in Namen (DoD 1 verlangt woertlich); example: 'Rename __init__.py to `a__b`?' steht als 'Rename init.py to ab?' in Fenster, Notiz und Archiv; ran: questionsIn() im Scratch-Test
+- **2026-12-22 11:52 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1695 - class: Archiv der Ticket-Frage ohne Text vor '1)': questionChoices liefert dann keine Fragezeile, die erste Option wird als Frage gespeichert und fehlt in options (DoD 11: volle Frage, Optionen), followed/recommended damit falsch; example: question '1) red 2) blue' -> question '1) red', options ['blue']; ran: questionChoices() im Scratch-Test, Zuordnung in 1695-1699 gelesen
+- **2026-12-22 11:52 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/asks.ts:28 - class: 'nichts offen' wird nur als einzelnes Wort ohne Ticket erkannt, sonst entsteht eine Scheinfrage in Liste, Archiv und Erinnerungszeile; example: 'needs you: none (all merged)' -> Frage 'none (all merged)'; 'needs you: 2AYQY0 | none' -> Frage '2AYQY0'; 'needs you: 2AYQY0 | -' mit Absatz darunter -> der Absatz wird die Frage; ran: questionsIn() im Scratch-Test
+- **2026-12-22 11:52 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/threads.ts:214 - class: dieselbe Frage neu gestellt ohne Beschreibung behaelt die alte Beschreibung, die Optionen werden aber ersetzt; example: erst 'q?' mit 'CI is red', dann 'q?' ohne Text: das Fenster zeigt weiter 'CI is red'; ran: filed() im Scratch-Test
+- **2026-12-22 11:52 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/asks.ts:24 - class: Codeblock mit mehr als drei Zeichen: FENCE liest nur die ersten drei, ein innerer Dreier-Zaun schliesst den aeusseren Vierer; example: vier Backticks um einen Dreier-Block mit 'needs you: X | quoted': das Beispiel wird als echte Frage abgelegt; ran: questionsIn() im Scratch-Test
+- **2026-12-22 11:52 · Sascha** — hunt report: 9 Funde, alle change (6 blocker, 3 Kanten), alle als Notiz hier | ganz gelesen: asks.ts, threads.ts, register.tsx, texts.ts, types/index.d.ts, ci.yaml, jaira-teamlead/SKILL.md, Release-Note; nur als Diff oder in Teilen: README.md, board.test.ts, asks.test.ts, shipped.sha256, .jaira/lanes/in-progress.md | nicht geprueft: echter Store von Claude Code (Version bei fehlendem Schluessel, zwei echte Prozesse) und ob nach /clear oder /compact die Erinnerungszeile wiederkommt, nur der Test-Store lief; Einschraenkung: der Hunter hat das Ticket versehentlich ganz gelesen, bevor er die Regel dagegen kannte, der Blick war also nicht ganz frei
+- **2026-12-22 11:52 · Sascha** — bughunt: done at 0742ba4d7 - 9 findings (9 change, 0 pre-existing) in 13 files, first hunt; concurrency, error paths, input, permissions checked; README, tests, shipped.sha256 and in-progress.md read only in part; files: .github/workflows/ci.yaml .jaira/lanes/in-progress.md README.md core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/asks.test.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2AYQY0.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256
+- **2026-12-22 11:58 · Sascha** — Runde 2: Antworten werden ueber askKey (Thread, Text, askedAt) zugeordnet, nicht ueber die Nummer; der Klick geht erst in die Session, wenn die Liste ihn angenommen hat. Optionen haengen an '(Recommended)' statt an der Lage der Liste - jede Regel nach Lage hatte ein Gegenbeispiel. Eine Antwort-Notiz laeuft nacheinander im Hintergrund, weil sie das Ticket erst ziehen kann.
