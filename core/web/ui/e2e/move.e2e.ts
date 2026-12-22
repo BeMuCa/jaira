@@ -1403,6 +1403,33 @@ test('days and a box put back show what is saved elsewhere since', async () => {
   await patch({ default_board: boardOf(was.default_board) });
 });
 
+test('a valid number of days ends the error under it', async () => {
+  const { one } = await repoTwo();
+  await page.reload();
+  const days = page.locator('#set-days');
+  await days.waitFor();
+  const saved = String((await settingsOf(one)).logbook_days);
+  const error = page.locator('#err-days');
+  const state = async () => [await error.count(), await days.getAttribute('aria-invalid')];
+  const refuse = async () => {
+    await days.fill('abc');
+    await days.press('Enter');
+    await error.waitFor();
+    assert.deepEqual(await state(), [1, 'true']);
+  };
+  await refuse();
+  for (const v of ['ab', '', '-1', '1.5', '10000']) {
+    await days.fill(v);
+    assert.deepEqual(await state(), [1, 'true'], `'${v}' ended the error`);
+  }
+  for (const v of [saved, '0', '9999', ' 7 ']) {
+    await refuse();
+    await days.fill(v);
+    assert.deepEqual(await state(), [0, 'false'], `'${v}' kept the error`);
+    assert.equal(await page.getByRole('button', { name: 'Save', exact: true }).first().isDisabled(), v === saved);
+  }
+});
+
 test('a save whose answer is lost keeps the value and the tick put back meanwhile', async () => {
   const { one } = await repoTwo();
   const days = page.locator('#set-days');

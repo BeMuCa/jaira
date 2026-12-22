@@ -95,6 +95,13 @@
     ticks[key] = on;
     putBack();
   }
+  // A valid value ends the message under the days, a refusal included: that was
+  // about another value. Only Save puts one there.
+  function typeDays(v: string) {
+    days = v;
+    putBack();
+    if (!('error' in parseDays(v))) errors.days = '';
+  }
 </script>
 
 <div class="page">
@@ -123,7 +130,7 @@
       <form class="row" onsubmit={saveDays}>
         <label for="set-days">Logbook on the board</label>
         <div class="control">
-          <input id="set-days" inputmode="numeric" value={shownDays} oninput={(e) => { days = e.currentTarget.value; putBack(); }} aria-invalid={!!errors.days} aria-describedby={errors.days ? 'err-days' : undefined} autocomplete="off" />
+          <input id="set-days" inputmode="numeric" value={shownDays} oninput={(e) => typeDays(e.currentTarget.value)} aria-invalid={!!errors.days} aria-describedby={errors.days ? 'err-days' : undefined} autocomplete="off" />
           <button type="submit" disabled={shownDays.trim() === String(s.logbook_days)}>Save</button>
         </div>
         <p class="hint">Days of the logbook the last lane shows below its tickets, and 'jaira logbook' lists. 0 hides them.</p>
