@@ -67,6 +67,8 @@ type World = {
   store: Map<string, unknown>
   // A key prefix whose writes the store refuses with an error.
   storeRefuses?: string
+  // The store fails altogether: no read, no write.
+  storeFails?: boolean
   status: (string | undefined)[]
   // What a dry run of a move refuses, by code: a person's lane always refuses
   // needs_human, the exit Accept stands for.
@@ -272,17 +274,28 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   }
   const hasBoard = opts.board ?? true
   // The store, readable by the test; insertion order kept as the engine's is.
-  on('store.get', ($, e) => ({ value: w.store.get(e.key) }))
+  const broken = () => {
+    if (w.storeFails) throw new Error('store I/O')
+  }
+  on('store.get', ($, e) => {
+    broken()
+    return { value: w.store.get(e.key) }
+  })
   on('store.set', ($, e) => {
+    broken()
     if (w.storeRefuses !== undefined && e.key.startsWith(w.storeRefuses)) throw new Error('store full')
     w.store.set(e.key, e.value)
     return { value: undefined } as never
   })
   on('store.delete', ($, e) => {
+    broken()
     w.store.delete(e.key)
     return { value: undefined } as never
   })
-  on('store.keys', () => ({ value: [...w.store.keys()] }))
+  on('store.keys', () => {
+    broken()
+    return { value: [...w.store.keys()] }
+  })
   mock.env(on, opts.env ?? { HOME: '/home/a', ...(opts.herdr ? { HERDR_ENV: '1', HERDR_BIN_PATH: 'herdr', HERDR_PANE_ID: 'w1:p1', CLAUDE_CODE_MESSAGING_SOCKET: '/tmp/cc-socks-1000/77.sock' } : {}) })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('command.register', () => ({ value: undefined }) as never)
@@ -3744,6 +3757,38 @@ describe('a ticket that waits for somebody', () => {
     expect(asked(w)).toHaveLength(dropped + 1)
   })
 
+  // The net holds where the store does not: each is told, once a session.
+  const failures: [string, (w: World) => void][] = [
+    ['takes no marks', w => { w.storeRefuses = '' }],
+    ['refuses the standstill marks only', w => { w.storeRefuses = 'stalled:' }],
+    ['refuses the question marks only', w => { w.storeRefuses = 'asked:' }],
+    ['fails altogether', w => { w.storeFails = true }],
+  ]
+  for (const [name, breaks] of failures) {
+    test(`a store that ${name}: the standstill and the question are still told, once each`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      w.tickets = [SIGNOFF, { handle: 'K7P2QX', title: 'still', status: 'critique', updated_at: '1970-01-01T00:16:00Z' }]
+      w.tabs = [{ tab_id: 'w1:t9', label: 'K7P2QX/worker', agent_status: 'idle' }]
+      asks(w, { question: 'A or B?' })
+      await startSession($)
+      breaks(w)
+      const still = () => w.submitted.filter(x => x.includes('K7P2QX stands still'))
+      await minutes(w, 40)
+      expect(asked(w)).toHaveLength(1)
+      expect(still()).toHaveLength(1)
+      // A new question is told as well, and so is the same one asked again.
+      w.tickets = [SIGNOFF]
+      asks(w, { question: 'C or D?' })
+      await minutes(w, 5)
+      expect(asked(w)).toHaveLength(2)
+      w.tickets = [SIGNOFF]
+      await minutes(w, 2)
+      asks(w, { question: 'C or D?' })
+      await minutes(w, 5)
+      expect(asked(w)).toHaveLength(3)
+    })
+  }
+
   test('a question whose message arrived does not wake again', async ($, on) => {
     const w = world(on, { herdr: true })
     w.tickets = [SIGNOFF]
@@ -5846,6 +5891,16 @@ describe('following a pull request (CRASZS)', () => {
     await w.clock.advance(60_000)
     expect(prReads(w)).toHaveLength(2)
     expect(inPassing(w).filter(x => x.includes('pull request #'))).toEqual([follow(12)])
+  })
+
+  test('a store that takes no writes: the pull request is handed over all the same', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.ahead = 3
+    w.prReads = [open(12)]
+    w.storeRefuses = ''
+    await press($)
+    await w.clock.advance(60_000)
+    expect(w.submitted.filter(x => x.includes('pull request #'))).toEqual([follow(12)])
   })
 
   test('a pull request handed over before is not handed over again, also by a later session', async ($, on) => {

@@ -300,7 +300,7 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   // the conversation has read it, so it is not news.
   await keep($, ticket, short === undefined ? { ...row, seen: true } : row)
   follow()
-  if (typeof asks === 'object' && asks.question !== '') await $.store.set(await askedKey($, ticket), asks.question)
+  if (typeof asks === 'object' && asks.question !== '') await mark($, await askedKey($, ticket), asks.question)
   // Where the ticket waits for somebody the message says so first, unless it
   // arrives whole and says it itself.
   const saysIt = typeof asks !== 'object' || (short === undefined && (asks.question !== '' ? oneLine(said).includes(asks.question) : kindOf(body(said)) === 'needed'))
@@ -327,6 +327,30 @@ async function asksOn($: EngineInterface, id: string): Promise<Asks | 'unread' |
 // The question of a ticket this project's teamlead was last told, by whatever
 // line: one entry for every session, so each is told once.
 const askedKey = async ($: EngineInterface, id: string) => `${ASKED_PREFIX}${await project($)}:${id}`
+
+// What was said already, so that it is said once: in the store for every
+// session, and in this one's memory where the store refuses the write. A store
+// that fails costs a line said twice, never one not said.
+const unstored = new Map<string, unknown>()
+async function mark($: EngineInterface, key: string, value: unknown): Promise<void> {
+  try {
+    await $.store.set(key, value)
+    unstored.delete(key)
+  } catch {
+    unstored.set(key, value)
+  }
+}
+async function isMarked($: EngineInterface, key: string, is: (value: unknown) => boolean): Promise<boolean> {
+  return is(unstored.get(key)) || is(await $.store.get(key).catch(() => undefined))
+}
+async function unmark($: EngineInterface, key: string): Promise<void> {
+  unstored.delete(key)
+  await $.store.delete(key).catch(() => undefined)
+}
+async function markedKeys($: EngineInterface, prefix: string): Promise<string[]> {
+  const kept = await $.store.keys().catch(() => [])
+  return [...new Set([...kept, ...unstored.keys()])].filter(k => k.startsWith(prefix))
+}
 
 // What went by without waking this session, taken for the message about to
 // reach it: the line, and what puts it back where that message did not. Marked
@@ -644,19 +668,18 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
   if (!board || lastLook === undefined) return
   const { boards, tabs } = lastLook
   const now = await $.clock.now()
-  const records = await readRecords($)
+  const records = await readRecords($).catch(() => [])
   const answeredAt = (id: string) => carrierOf(records, id)?.lastAnswerAt
   const root = await project($)
   for (const { id, lane, status, since } of boards.flatMap(b => stalledOf(b.lanes, b.list, tabs, now, answeredAt))) {
     const key = `${STALLED_PREFIX}${root}:${id}`
-    const said = (await $.store.get(key)) as number | undefined
-    if (said !== undefined && said >= since) continue
+    if (await isMarked($, key, said => typeof said === 'number' && said >= since)) continue
     if (await othersToTell($, board.dir, id)) continue
-    await $.store.set(key, since)
-    void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)), () => $.store.delete(key))
+    await mark($, key, since)
+    void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)), () => unmark($, key))
   }
-  const keys = (await $.store.keys()).filter(k => k.startsWith(STALLED_PREFIX))
-  for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await $.store.delete(old)
+  const keys = await markedKeys($, STALLED_PREFIX)
+  for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await unmark($, old)
 }
 
 // A question on the board nobody told this session of - its message lost, or
@@ -669,13 +692,13 @@ async function wakeForQuestions($: EngineInterface): Promise<void> {
   const open = lastLook.boards.flatMap(b => questionsOf(b.list, me))
   // Answered: the same question asked again later is a new one.
   const prefix = await askedKey($, '')
-  for (const k of (await $.store.keys()).filter(k => lastLook?.isWhole === true && k.startsWith(prefix))) {
-    if (!open.some(a => k === `${prefix}${a.id}`)) await $.store.delete(k)
+  for (const k of lastLook.isWhole ? await markedKeys($, prefix) : []) {
+    if (!open.some(a => k === `${prefix}${a.id}`)) await unmark($, k)
   }
   for (const id of [...unasked.keys()]) if (!open.some(a => a.id === id)) unasked.delete(id)
   const late: { id: string; question: string }[] = []
   for (const a of open) {
-    if ((await $.store.get(`${prefix}${a.id}`)) === a.question) {
+    if (await isMarked($, `${prefix}${a.id}`, told => told === a.question)) {
       unasked.delete(a.id)
       continue
     }
@@ -684,10 +707,19 @@ async function wakeForQuestions($: EngineInterface): Promise<void> {
     else if (now - seen.since >= ASK_GRACE_MS && !(await othersToTell($, board.dir, a.id))) late.push(a)
   }
   if (late.length === 0) return
-  for (const a of late) await $.store.set(`${prefix}${a.id}`, a.question)
+  for (const a of late) await mark($, `${prefix}${a.id}`, a.question)
   void wake($, t.toSessionAsked(late), async () => {
-    for (const a of late) await $.store.delete(`${prefix}${a.id}`)
+    for (const a of late) await unmark($, `${prefix}${a.id}`)
   })
+}
+
+// The minute's steps, one after the other: one that fails does not take the
+// next with it.
+async function eachMinute($: EngineInterface): Promise<void> {
+  await refreshBoard($).catch(() => undefined)
+  await wakeForStalled($).catch(() => undefined)
+  await wakeForQuestions($).catch(() => undefined)
+  await reapMerged($).catch(() => undefined)
 }
 
 // Whether the ticket's parent session is another one and still listens: what
@@ -717,7 +749,8 @@ async function refreshRelease($: EngineInterface): Promise<void> {
   try {
     cache = await $.fs.read(`${await jairaHome($)}/update-check.json`)
   } catch {}
-  const dismissed = (await $.store.get(DISMISSED_RELEASE)) as string | undefined
+  // A store that fails must not stop the board from being read after this.
+  const dismissed = (await $.store.get(DISMISSED_RELEASE).catch(() => undefined)) as string | undefined
   const offer = offeredRelease(installed, cache, dismissed) ?? null
   await update($, releaseAtom, () => offer)
 }
@@ -1316,8 +1349,8 @@ async function followNamed($: EngineInterface, named: { number: number; url: str
 // pull request was handed over before.
 async function handPr($: EngineInterface, n: number, tickets: string[]): Promise<void> {
   const key = `${FOLLOWED_PREFIX}${await project($)}:${n}`
-  if ((await $.store.get(key)) !== undefined) return
-  await $.store.set(key, true)
+  if (await isMarked($, key, handed => handed !== undefined)) return
+  await mark($, key, true)
   await tell($, tickets[0]!, t.followPr(n, tickets), t.briefPr(n, tickets), {})
 }
 
@@ -2744,7 +2777,7 @@ export const register: Register = (on, options) => {
     await refreshHeld($)
     // The board moves while nobody types; the countdown moves with the clock.
     $.clock.every(60_000, () => {
-      void refreshBoard($).then(() => wakeForStalled($)).then(() => wakeForQuestions($)).then(() => reapMerged($))
+      void eachMinute($)
       void refreshHeld($)
       void refreshCache($)
       void update($, minuteAtom, n => n + 1)
