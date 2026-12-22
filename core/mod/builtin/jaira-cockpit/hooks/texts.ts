@@ -121,7 +121,7 @@ export const t = {
   alreadyIn: (id: string, lane: string) => `${id} is already in ${lane}: someone else decided it meanwhile. Nothing was written.`,
   nothingToFix: (id: string) => `${id}: no note is marked fix now and nothing is typed - mark one, type what is missing, or press Execute to accept`,
   followUpsOf: (id: string) => `Follow-up tickets of ${id}`,
-  followUpsLost: (id: string, texts: string[]) => `These notes of ${id} were marked follow-up, but jaira created no ticket for them; the note on ${id} names each as not created:\n${texts.map(x => `- ${x}`).join('\n')}`,
+  followUpsLost: (id: string, texts: string[]) => `These notes of ${id} were marked follow-up, but jaira named no ticket for them; the note on ${id} says why for each:\n${texts.map(x => `- ${x}`).join('\n')}`,
   movedMeanwhile: (id: string, lane: string, now: string) => `${id} is no longer in ${lane} but in ${now}: someone else decided it meanwhile. Nothing was written.`,
   accepted: (id: string, lane: string) => `${id} accepted: ${lane}`,
   backIn: (id: string, to: string) => `${id} back in ${to}`,
@@ -154,6 +154,13 @@ export const t = {
   nextUnread: 'what can start now could not be read: look with jaira next --all',
   afterDone: (items: readonly string[]) => `still owed after done: ${inLine(items.join('; '), 200)}`,
   noPrSeen: (id: string, branch: string, why: string) => `jaira-cockpit: Accept on ${id} started the pull request for ${branch}, and none was found (${why}) - look at the tab ${id}/pr`,
+  // J5PZMF: a jaira still running at its time limit may have done its work.
+  noAnswer: 'jaira gave no answer in time, so it is unknown whether it did it',
+  gatesUnread: 'jaira gave no answer in time to whether the gates let it through, so it was not moved on',
+  moveUnknown: (id: string, to: string) => `${id}: jaira gave no answer in time, so it is unknown whether the move to ${to} went through - reading where the ticket is`,
+  moveWent: (id: string, to: string) => `${id} is in ${to}: the move went through`,
+  moveNot: (id: string, to: string, now: string) => `jaira gave no answer in time; read again, ${id} is in ${now}: the move to ${to} did not go through`,
+  moveUnread: (id: string, to: string) => `jaira gave no answer in time, and ${id} could not be read either: it is unknown whether the move to ${to} went through - look with jaira show ${id} before you press again`,
   acceptedNote: (from: string, to: string) => `accepted by the person, ${from} -> ${to}`,
   stoppedBefore: (to: string) => `stopped before ${to}`,
   // Two named after the ticket, or several holding its newest commit: both
@@ -329,6 +336,10 @@ export const t = {
   asksDone: 'x done',
   asksAnswered: 'Answered',
   asksNoneOpen: 'open questions to the person: none',
+  // J5PZMF: an answer goes to the session that asked, wherever it was given.
+  askSent: 'Your answer went to the session that asked.',
+  askerGone: (why: string) => `The session that asked could not be reached, so your answer stays in this one: ${oneLine(why).slice(0, 160)}`,
+  toAsker: (line: string) => `jaira-cockpit: the person answered your question in another session: ${line}`,
   asksNotStored: 'The list of open questions could not be stored: it holds in this session only.',
   askGone: 'That question is no longer open: it was settled or asked anew elsewhere. Your answer was not filed.',
   askAnswered: (said: string) => `That question already has an answer: ${said}. A second one was not filed.`,

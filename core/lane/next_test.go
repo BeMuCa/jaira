@@ -3,6 +3,7 @@ package lane
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -58,6 +59,30 @@ func TestNextWalksTheBoard(t *testing.T) {
 		}
 		if got.ID != c.want {
 			t.Errorf("from %s: next is %s, want %s", c.from, got.ID, c.want)
+		}
+	}
+}
+
+// Ahead is the whole way: no question or parking lane, no step the ticket did
+// not choose, and nothing where Next is nil.
+func TestAheadListsEveryLaneOnThePath(t *testing.T) {
+	s := builtinSet(t)
+	for _, c := range []struct {
+		t    *ticket.Ticket
+		want []string
+	}{
+		{inLane("todo"), []string{"in-progress", "review", "signoff", "done"}},
+		{inLane("todo", "planning"), []string{"pre-process", "in-progress", "review", "signoff", "done"}},
+		{inLane("human"), nil},
+		{inLane("done"), nil},
+		{inLane("no-such-lane"), nil},
+	} {
+		var got []string
+		for _, l := range s.Ahead(c.t) {
+			got = append(got, l.ID)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("from %s: ahead is %v, want %v", c.t.Status, got, c.want)
 		}
 	}
 }

@@ -33,6 +33,9 @@ export type Thread = {
   // only in its own.
   session?: string
   touchedAt?: number
+  // The full id of the session that asked the open question: where its answer
+  // goes (J5PZMF). Not `session`, which another session's turn may take over.
+  askedBy?: string
   lastTurn: number
 }
 
@@ -154,13 +157,13 @@ export function parseFiling(text: string): Filing | undefined {
 // A thread whose question is answered: the question goes, and with it what
 // belonged to it.
 export function answered(t: Thread, turn: number): Thread {
-  const { question: _q, about: _a, aboutTitle: _t, options: _o, askedAt: _at, aboutLane: _l, written: _w, body: _b, ...rest } = t
+  const { question: _q, about: _a, aboutTitle: _t, options: _o, askedAt: _at, aboutLane: _l, askedBy: _s, written: _w, body: _b, ...rest } = t
   return { ...rest, lastTurn: turn }
 }
 
 // The threads after this turn's filing; now: when it was asked, for a new
 // question.
-export function file(threads: readonly Thread[], f: Filing, turn: number, now?: number, session?: string): Thread[] {
+export function file(threads: readonly Thread[], f: Filing, turn: number, now?: number, session?: string, asker?: string): Thread[] {
   const next = threads.map(t => (f.answered.includes(t.id) ? answered(t, turn) : t))
   const found = f.thread === null ? -1 : next.findIndex(t => t.id === f.thread)
   // A question kept word for word is never replaced: another one gets a
@@ -181,6 +184,7 @@ export function file(threads: readonly Thread[], f: Filing, turn: number, now?: 
       ...answered(base, turn),
       question: f.question,
       ...(askedAt !== undefined ? { askedAt } : {}),
+      ...(asker !== undefined ? { askedBy: asker } : {}),
       ...(f.about !== null ? { about: f.about } : {}),
       ...(f.options.length > 0 ? { options: f.options } : {}),
     }
@@ -206,7 +210,7 @@ export const isSame = (t: Thread, a: Written) => t.written === true && t.questio
 // The threads with these questions, each on a thread of its own. One that is
 // open already - the same title on the same ticket - takes the new wording
 // and keeps the moment it was first asked.
-export function filed(threads: readonly Thread[], asks: readonly Written[], turn: number, now: number, session: string): Thread[] {
+export function filed(threads: readonly Thread[], asks: readonly Written[], turn: number, now: number, session: string, asker?: string): Thread[] {
   let next = [...threads]
   for (const a of asks) {
     const at = next.findIndex(t => isSame(t, a))
@@ -215,6 +219,7 @@ export function filed(threads: readonly Thread[], asks: readonly Written[], turn
     const thread: Thread = {
       ...(old !== undefined ? kept as Thread : { id: Math.max(0, ...next.map(t => t.id)) + 1, title: clip(a.title, 80), lines: [], question: a.title, askedAt: now }),
       written: true,
+      ...(asker !== undefined ? { askedBy: asker } : {}),
       ...(a.ticket !== undefined ? { about: a.ticket } : {}),
       ...(a.body !== undefined ? { body: a.body } : {}),
       options: a.options,
@@ -269,6 +274,7 @@ export type Ask = {
   // What stands under a question kept word for word.
   body?: string
   written?: true
+  askedBy?: string
   // Set once it is settled, with how; answer: what the person said.
   answeredAt?: number
   settled?: Settled
@@ -298,6 +304,7 @@ export function asksOf(threads: readonly Thread[]): Ask[] {
         ...(t.askedAt !== undefined ? { askedAt: t.askedAt } : {}),
         ...(t.written ? { written: true as const } : {}),
         ...(t.body !== undefined ? { body: t.body } : {}),
+        ...(t.askedBy !== undefined ? { askedBy: t.askedBy } : {}),
       }
     })
 }

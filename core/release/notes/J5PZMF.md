@@ -1,0 +1,5 @@
+- Press Execute on one ticket and open another's Acceptance pane meanwhile: the cockpit now closes only the pane of the ticket that moved, and your marks and words in the other stay.
+- When jaira gives no answer in time to an Accept or Give back, wait for the cockpit's next line before you press again: it says that the result is unknown, reads the ticket, and tells you whether the move went through.
+- Answer an open question from any session of the project: the answer now goes to the session that asked. Where that one is closed, the cockpit says so and your answer goes into the session you are in.
+- Press Accept before an approval lane with a question lane behind it: the ticket now goes to the lane jaira names, no longer to the question lane, whose gate refused it.
+- Read `next_lanes` in any ticket's `--json` for the whole way ahead: `next_lane` first, then every lane after it on that ticket's path.
