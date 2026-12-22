@@ -2029,7 +2029,7 @@ async function execute($: EngineInterface, w: Waiting, typed: string, share: num
     if (items.length === 0) return giveBack($, w.id, w.lane, w.backTo, async dir => (await first?.(dir), extra), share, () => closeAcceptance($, w.id))
     return giveBackWith($, w, items, extra, share, () => closeAcceptance($, w.id), first)
   }
-  await acceptWith($, w, items, e.asksWhy ? typed : '', share, (why, ticked) => refuse(`${ticked.length === 0 ? t.refused(w.id) : t.refusedTicked(w.id, ticked)}\n${why}`), seen, () => closeAcceptance($, w.id))
+  await acceptWith($, w, items, e.asksWhy ? typed : '', share, (why, ticked, unsure) => refuse(`${unsure !== undefined ? t.refusedUnsure(w.id, ticked, unsure) : ticked.length === 0 ? t.refused(w.id) : t.refusedTicked(w.id, ticked)}\n${why}`), seen, () => closeAcceptance($, w.id))
 }
 
 async function clearQuestion($: EngineInterface, dir: string, id: string): Promise<void> {
@@ -2189,11 +2189,13 @@ async function giveBackWith($: EngineInterface, w: Waiting, items: readonly GapI
 // the ticket as a decision of its own.
 // seen: the 'seen by a person' items the person ticked, each ticked on the
 // ticket before the gates run, the person named in its proof (DKMG91);
-// refused hears which of them were ticked before a later gate said no.
-async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapItem[], why: string, share: number, refused: (why: string, ticked: readonly number[]) => Promise<void>, seen: readonly SeenItem[] = [], onMoved?: () => Promise<void>): Promise<void> {
+// refused hears which of them were ticked before a later gate said no, and the
+// one (unsure) jaira gave no answer about.
+async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapItem[], why: string, share: number, refused: (why: string, ticked: readonly number[], unsure?: number) => Promise<void>, seen: readonly SeenItem[] = [], onMoved?: () => Promise<void>): Promise<void> {
   const stand = await stillIn($, w, t.accept)
   if (stand === undefined) return
   const done: number[] = []
+  let unsure: number | undefined
   await accept($, w, share, async dir => {
     const lines = decisionLines(items, await createFollowUps($, dir, w.id, stand.board, items))
     const notes = [...(lines === '' ? [] : [`Accepted from ${w.lane}: ${lines}`]), ...(why.trim() === '' ? [] : [`decision: ${t.acceptedDespite}: ${oneLine(why)}`])]
@@ -2201,14 +2203,17 @@ async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapIte
       const noted = await jaira($, dir, ['note', w.id, note])
       if (!noted.ok) await fail($, t.noteOn(w.id), t.noteLost(w.id, noted.why, note, w.acceptTo ?? ''))
     }
-  }, why => refused(why, done), seen.length === 0 ? undefined : async dir => {
+  }, why => refused(why, done, unsure), seen.length === 0 ? undefined : async dir => {
     const shown = await jaira($, dir, ['show', w.id, '--json'])
     if (!shown.ok) return shown.why
     const { tick, changed } = seenToTick(seen, shown.out)
     if (changed.length > 0) return t.seenChanged(changed)
     for (const n of tick) {
       const ticked = await jaira($, dir, ['dod', w.id, String(n), '--done', '--proof', seenProof(me?.[0])])
-      if (!ticked.ok) return ticked.why
+      if (!ticked.ok) {
+        if (ticked.isUnknown) unsure = n
+        return ticked.why
+      }
       done.push(n)
     }
     return undefined
@@ -3826,6 +3831,8 @@ export const register: Register = (on, options) => {
       overviewOpen = false
       stopFrames()
     }
+    // Closed by key: what a press still has to say no longer fits in it.
+    if (e.id === ACCEPTANCE) await update($, givingAtom, () => null)
     return next(e)
   }).catch(($, e, next) => next(e))
 

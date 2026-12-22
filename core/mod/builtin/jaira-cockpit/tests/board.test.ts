@@ -3,6 +3,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
+import { register } from '../hooks/register.tsx'
 import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
 import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing, type Thread } from '../hooks/threads.ts'
 
@@ -93,6 +94,8 @@ type World = {
   toasts: string[]
   // The definition-of-done item whose `jaira dod` fails (DKMG91).
   dodFails?: string
+  // The one it gives no answer about in time.
+  dodHangs?: string
   // What `jaira whoami --json` says; undefined: it says nothing.
   me?: { identity: string; aliases: string[] }
   // The ticket bodies `jaira show --json` gives, by id.
@@ -398,6 +401,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       if (w.moveHangs === 'unread') w.showExit = { [id!]: 1 }
       throw new Error('still running at its time limit')
     }
+    if (w.dodHangs !== undefined && e.argv[1] === 'dod' && e.argv[3] === w.dodHangs) throw new Error('still running at its time limit')
     const ok = (stdout = '') => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
     const [cmd, ...args] = e.argv
     const here = `@${e.init?.cwd ?? ''}`
@@ -7954,6 +7958,17 @@ describe('what the person checks themselves', () => {
     expect(ran(w, 'jaira', 'move').filter(r => r[1] === 'MG677R')).toEqual([])
   })
 
+  for (const [n, ticks] of [['2', ''], ['5', '; definition-of-done item 2 was ticked as seen by you']] as const) {
+    test(`no answer about item ${n}: never says nothing was changed, but which item to look at`, async ($, on) => {
+      const w = setUp(on)
+      w.dodHangs = n
+      const said = (await texts(await ticked($, w, TWO))).join('\n')
+      expect(said).toContain(`MG677R was not accepted${ticks}; look on the ticket whether item ${n} is ticked:\njaira gave no answer in time`)
+      expect(said).not.toContain('nothing was changed')
+      expect(ran(w, 'jaira', 'move').filter(r => r[1] === 'MG677R')).toEqual([])
+    })
+  }
+
   test('a gate refusing after the ticks names them too', async ($, on) => {
     const w = setUp(on)
     w.refusals = [...w.refusals, { code: 'needs_nonmodel_signal', message: 'criterion 1 is still open' }]
@@ -8497,6 +8512,24 @@ describe('the buttons do and say what happened (J5PZMF)', () => {
     await pressed
     expect((await paneTexts(second)).join()).not.toContain('criterion 1')
     expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-message', title: 'Acceptance of MG677R failed' })
+  })
+
+  // The kit raises no person's close, so the hook is called as the engine does.
+  // A refusal of a ticket the pane no longer shows goes to the message pane: above.
+  test('the Acceptance pane closed by key shows no ticket any more, another pane closed leaves it', async () => {
+    type Close = ($: unknown, e: { id: string; origin: string }, next: (e: unknown) => unknown) => Promise<unknown>
+    let close: Close | undefined
+    const chain: unknown = new Proxy(() => chain, { get: () => () => chain })
+    register(((event: string, ...rest: unknown[]) => {
+      if (event === 'ui.close') close = rest.at(-1) as Close
+      return chain
+    }) as never, {} as never)
+    const wrote: unknown[] = []
+    const $ = { state: { get: async () => ({ value: 'MG677R', version: 1 }), set: async (...a: unknown[]) => (wrote.push(a), { isSet: true }), update: async (...a: unknown[]) => void wrote.push(a) } }
+    await close!($, { id: 'cockpit-message', origin: 'person' }, () => undefined)
+    expect(wrote).toEqual([])
+    await close!($, { id: 'cockpit-acceptance', origin: 'person' }, () => undefined)
+    expect(JSON.stringify(wrote)).toContain('giving')
   })
 
   const failure = async ($: Test$, title: string) => (await (await $.ui.mount(MESSAGE(title))).findAll({ type: 'Text' })).map(x => x.text).join('\n')

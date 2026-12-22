@@ -102,6 +102,8 @@ export const t = {
   questionNotCleared: (id: string, why: string) => `${id}: the answer went back, but the question stays on the ticket - clear it with jaira set ${id} question=\n${why}`,
   refused: (id: string) => `${id} was not accepted, nothing was changed:`,
   refusedTicked: (id: string, ns: readonly number[]) => `${id} was not accepted; only definition-of-done item${ns.length === 1 ? '' : 's'} ${ns.join(', ')} ${ns.length === 1 ? 'was' : 'were'} ticked as seen by you:`,
+  // jaira gave no answer to ticking item n: it may be ticked (J5PZMF).
+  refusedUnsure: (id: string, ns: readonly number[], n: number) => `${id} was not accepted${ns.length === 0 ? '' : `; definition-of-done item${ns.length === 1 ? '' : 's'} ${ns.join(', ')} ${ns.length === 1 ? 'was' : 'were'} ticked as seen by you`}; look on the ticket whether item ${n} is ticked:`,
   seenChanged: (texts: string[]) => `${texts.length === 1 ? 'this item' : 'these items'} changed on the ticket since the pane opened - close it, open it again and look once more:\n${texts.map(x => `- ${x}`).join('\n')}`,
   explain: 'Explain',
   discuss: 'Discuss',
