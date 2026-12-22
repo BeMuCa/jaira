@@ -14,6 +14,10 @@ type BodyOption struct {
 	Ticked bool
 }
 
+// planPlaceholder is the line a new ticket carries under Plan. The views leave
+// it out; it stays in the file after steps are added.
+const planPlaceholder = "<Steps, in order — filled in by the pre-process step, or by you.>"
+
 // NewBody is the starting shape of a ticket's markdown, shared by the CLI and
 // the TUI so a ticket created either way looks the same.
 //
@@ -64,7 +68,7 @@ func NewBody(title string, dod []string, options []BodyOption) string {
 	// item would count as a plan, which would make the pre-process lane's
 	// promise to produce one satisfied by every ticket the moment it is created.
 	b.WriteString("\n## Plan\n\n")
-	b.WriteString("<Steps, in order — filled in by the pre-process step, or by you.>\n")
+	b.WriteString(planPlaceholder + "\n")
 	// "Progress", not "Notes": this is where 'jaira note' appends its
 	// timestamped entries, and seeding the same heading the writer targets is
 	// what keeps them landing here instead of in a second section at the end

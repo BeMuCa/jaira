@@ -1,0 +1,1 @@
+- Text typed under Progress or between checklist items in a ticket body now shows in the web panel and the terminal detail view.

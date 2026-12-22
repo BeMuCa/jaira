@@ -198,3 +198,37 @@ func TestWebPanelNamesAcceptFollowUpAndClaim(t *testing.T) {
 		t.Errorf("follow_up = %v", f)
 	}
 }
+
+// The panel's Body holds whatever a person typed: under Progress and between
+// checklist items. Notes and items are shown by their own parts, once.
+func TestWebPanelKeepsTypedProse(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Prose everywhere")
+	panel := func(id string) map[string]any {
+		var d map[string]any
+		webGet(t, b.h, b.base+"/"+id, &d)
+		return d
+	}
+	if rest := panel(id)["panel"].(map[string]any)["rest"].(string); !strings.HasPrefix(rest, "## Options") || strings.Contains(rest, "## Plan") || strings.Contains(rest, "## Progress") || strings.Contains(rest, "<") {
+		t.Errorf("fresh ticket: rest = %q; want Options only", rest)
+	}
+
+	editTicketFile(t, webSrc(t, b.dir), id, "", "", "progress prose\n\n- **2026-12-19 20:13 · Ada** — the note\n\n"+
+		"## Plan\n\nplan prose\n- [ ] plan item\n\n## Definition of Done\n\n- [ ] dod item\n  dod prose\n\n## After done\n\n- [ ] after item\nafter prose\n")
+	d := panel(id)
+	p := d["panel"].(map[string]any)
+	rest := p["rest"].(string)
+	for _, w := range []string{"progress prose", "plan prose", "dod prose", "after prose"} {
+		if strings.Count(rest, w) != 1 {
+			t.Errorf("%q not once in rest = %q", w, rest)
+		}
+	}
+	for _, g := range []string{"the note", "plan item", "dod item", "after item"} {
+		if strings.Contains(rest, g) {
+			t.Errorf("%q shown twice, in rest = %q", g, rest)
+		}
+		if n := strings.Count(fmt.Sprint(p["notes"], d["plan_items"], d["dod_items"], d["after_done_items"]), g); n == 0 {
+			t.Errorf("%q missing from its own part: %v", g, d)
+		}
+	}
+}

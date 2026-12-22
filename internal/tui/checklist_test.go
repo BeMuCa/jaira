@@ -209,3 +209,21 @@ func TestCardMarksAFileBehindItsRef(t *testing.T) {
 		}
 	}
 }
+
+// Prose typed between checklist items shows in the detail view, items once and
+// the Plan placeholder never.
+func TestDetailKeepsChecklistProse(t *testing.T) {
+	m := newTestModel(t, 150, 80)
+	m.detail = withChecklists("## Plan\n\n<Steps, in order — filled in by the pre-process step, or by you.>\nplan prose\n- [ ] plan item\n\n" +
+		"## Definition of Done\n\n- [ ] dod item\n  dod prose\n\n## After done\n\n- [ ] after item\nafter prose\n")
+	m.detail.AfterDoneItems = ticket.ParseAfterDoneItems(m.detail.Body)
+	out := stripANSI(m.renderDetail())
+	for _, w := range []string{"plan prose", "plan item", "dod prose", "dod item", "after prose", "after item"} {
+		if n := strings.Count(out, w); n != 1 {
+			t.Errorf("%q appears %d times, want 1:\n%s", w, n, out)
+		}
+	}
+	if strings.Contains(out, "<Steps") {
+		t.Errorf("placeholder shown:\n%s", out)
+	}
+}

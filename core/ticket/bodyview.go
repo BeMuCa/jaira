@@ -21,39 +21,90 @@ func DropLeadingTitle(rest string) string {
 	return rest
 }
 
-// StripChecklistSections removes the sections rendered above, so the remaining
-// body can be shown without printing the same checklists twice in two formats.
+// StripChecklistSections removes what a screen draws from the three checklist
+// sections itself - the items, the proof kept for each and the Plan placeholder -
+// so it is not printed twice. Any other line stays under its heading, and a
+// section with nothing left goes, heading included.
 func StripChecklistSections(body string) string {
-	var out []string
-	skipping := false
-	for _, line := range strings.Split(body, "\n") {
+	lines := strings.Split(body, "\n")
+	kinds := [][]string{PlanHeadings(), DoDHeadings(), AfterDoneHeadings()}
+	kindOf := func(trimmed string) int {
+		heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
+		for k, hs := range kinds {
+			if HeadingIn(heading, hs) {
+				return k
+			}
+		}
+		return -1
+	}
+
+	// Mark first: a later proof line under one item replaces the earlier one,
+	// as in checklistUnder, so the earlier one is prose again.
+	drawn := make([]bool, len(lines))
+	hasItem := make([]bool, len(kinds))
+	proofAt := make([]int, len(kinds)) // 1-based line of the last item's proof
+	kind := -1
+	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			skipping = false
-			for _, hs := range [][]string{PlanHeadings(), DoDHeadings(), AfterDoneHeadings()} {
-				if HeadingIn(heading, hs) {
-					skipping = true
-					break
-				}
-			}
-			if skipping {
-				continue
-			}
+			kind = kindOf(trimmed)
+			continue
 		}
-		if !skipping {
-			out = append(out, line)
+		if kind < 0 {
+			continue
+		}
+		if _, ok := parseCheckbox(trimmed); ok {
+			drawn[i], hasItem[kind], proofAt[kind] = true, true, 0
+		} else if hasItem[kind] && isProofLine(trimmed) {
+			if proofAt[kind] > 0 {
+				drawn[proofAt[kind]-1] = false
+			}
+			drawn[i], proofAt[kind] = true, i+1
+		} else if trimmed == planPlaceholder {
+			drawn[i] = true
 		}
 	}
+
+	var out []string
+	head, kept := -1, false // where the open checklist section starts in out
+	closeSection := func() {
+		if head >= 0 && !kept {
+			out = out[:head]
+		}
+		head, kept = -1, false
+	}
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "#") {
+			closeSection()
+			if kindOf(trimmed) >= 0 {
+				head = len(out)
+			}
+		} else if drawn[i] {
+			line = "" // keeps the lines around it apart
+		} else if trimmed != "" {
+			kept = true
+		}
+		out = append(out, line)
+	}
+	closeSection()
 	return strings.TrimSpace(strings.Join(out, "\n"))
 }
 
-// StripNotes removes the Progress section, which a screen that renders the
-// notes on their own (Notes) would otherwise show twice.
+// StripNotes removes the notes from the Progress section, which a screen that
+// renders them on their own (Notes) would otherwise show twice. Text before the
+// first note is no note and stays; the heading goes when nothing stands there.
 func StripNotes(body string) string {
 	start, end, ok := noteSpan(body)
 	if !ok {
 		return body
 	}
-	return strings.TrimSpace(body[:start-len(NoteHeading)] + body[end:])
+	cut := end
+	if at := noteStart.FindStringIndex(body[start:end]); at != nil {
+		cut = start + at[0]
+	}
+	if strings.TrimSpace(body[start:cut]) == "" {
+		cut = start - len(NoteHeading)
+	}
+	return strings.TrimSpace(body[:cut] + body[end:])
 }
