@@ -12,10 +12,11 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// holdRefRead puts a git on PATH that, once armed, holds the next read of a
-// ticket off its ref until release is called: what another jaira process does
-// meanwhile lands between that read and what follows it.
-func holdRefRead(t *testing.T) (arm func(), held func(), release func()) {
+// holdGit puts a git on PATH that, once armed, holds the next call carrying arg
+// after it has answered, until release is called: what another jaira process
+// does meanwhile lands between that call and what follows it. "show" is the
+// read of a ticket off its ref.
+func holdGit(t *testing.T, arg string) (arm func(), held func(), release func()) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("the git wrapper is a shell script")
@@ -27,7 +28,7 @@ func holdRefRead(t *testing.T) (arm func(), held func(), release func()) {
 	dir := t.TempDir()
 	script := `#!/bin/sh
 for a; do
-	if [ "$a" = show ] && mv "$H/armed" "$H/holding" 2>/dev/null; then
+	if [ "$a" = "$HOLD" ] && mv "$H/armed" "$H/holding" 2>/dev/null; then
 		"$REAL" "$@" >"$H/out"; rc=$?
 		: >"$H/held"
 		i=0; while [ ! -e "$H/release" ] && [ $i -lt 3000 ]; do sleep 0.01; i=$((i+1)); done
@@ -40,6 +41,7 @@ exec "$REAL" "$@"
 		t.Fatal(err)
 	}
 	t.Setenv("H", dir)
+	t.Setenv("HOLD", arg)
 	t.Setenv("REAL", real)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	mark := func(name string) {
@@ -63,7 +65,7 @@ exec "$REAL" "$@"
 func meetingAFlush(t *testing.T, ada side, act func() error) error {
 	t.Helper()
 	other := side{store: ada.store, syncer: refsync.New(ada.store, "origin", "ada"), dir: ada.dir}
-	arm, held, release := holdRefRead(t)
+	arm, held, release := holdGit(t, "show")
 	arm()
 	done := make(chan error, 1)
 	go func() { done <- act() }()
@@ -149,7 +151,7 @@ func TestAPullDoesNotWriteAnEarlierStateOverALaterWrite(t *testing.T) {
 	other := side{store: st, syncer: refsync.New(st, "origin", "ada"), dir: ada.dir}
 	st.Recorder = other.syncer
 
-	arm, held, release := holdRefRead(t)
+	arm, held, release := holdGit(t, "show")
 	arm()
 	first, second := make(chan error, 1), make(chan error, 1)
 	go func() { _, err := ada.syncer.Pull(id, false); first <- err }()
@@ -202,4 +204,28 @@ func TestAFileIsJudgedAgainWhenTheRefMovesPastIt(t *testing.T) {
 	if got := ada.syncer.Ahead([]*ticket.Ticket{edited}); got[id] == nil {
 		t.Fatal("the ref carried the file and moved past it, and the old answer stood")
 	}
+}
+
+// The clone has no ref yet and a fetch brings it while a write checks its
+// file: a teammate's change in it is not put over.
+func TestARefArrivingDuringAWriteIsNotOverwritten(t *testing.T) {
+	ada, grace, id, remote := bothHold(t)
+	put(t, ticketPath(t, ada, id), fileOf(t, ada, id)+"- MINE\n")
+	ref := "refs/jaira/tickets/" + id
+	run(t, ada.dir, "git", "update-ref", "-d", ref)
+	onRef(t, grace, id, func(c string) string {
+		return fm(t, fm(t, c, "context", "TEAM"), ticket.FieldUpdatedBy, "grace")
+	})
+	arm, held, release := holdGit(t, ref)
+	arm()
+	done := make(chan error, 1)
+	go func() { _, err := ada.store.Mutate(id, setGoal("ADA")); done <- err }()
+	held()
+	fetch(t, ada)
+	release()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	settle(t, ada, id)
+	has(t, "the remote", remoteOf(t, remote, id), "TEAM")
 }

@@ -1579,14 +1579,24 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 		return nil
 	}
 	// A git that cannot be asked refuses the write; no ref is no error.
-	_, err := y.Repo.SHA(t.ID)
+	sha, err := y.Repo.SHA(t.ID)
 	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
 		return err
 	}
-	exists := err == nil
+	// Whether there is a ref and what it holds come from this one look, or a
+	// fetch in between hands the lease a state nothing here was judged against.
 	// Read before the queue is asked: a send in between leaves an older ref and
-	// a newer file, never the other way round. sha is the lease.
-	ref, content, sha := y.refTicket(t.ID)
+	// a newer file, never the other way round.
+	exists := sha != ""
+	var ref *ticket.Ticket
+	var content []byte
+	if exists {
+		if b, err := y.Repo.ReadAt(t.ID, sha); err == nil {
+			if r, err := parseTicket(b); err == nil {
+				ref, content = r, b
+			}
+		}
+	}
 	e, queued := y.Pending(t.ID)
 	if queued && e.Op == outbox.OpWrite {
 		if off, q := y.detached(t, e); off {
@@ -1597,6 +1607,9 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	}
 	if t.Doc() == nil {
 		return nil
+	}
+	if ref == nil {
+		sha = "" // a ref that holds no readable ticket is nothing to build on
 	}
 	if !queued && exists && !bytes.Equal(toLF(t.Doc().Bytes()), toLF(content)) {
 		// Searched from the ref as it is by now: a send between the two reads
