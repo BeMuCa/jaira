@@ -18,7 +18,6 @@ import (
 	"net/url"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/release"
@@ -123,9 +122,8 @@ type Client struct {
 	HTTP *http.Client
 }
 
-// New returns a Client with an explicit timeout — the zero-value http.Client
-// has none, and a hung TLS handshake would hang the command forever.
-func New() *Client { return &Client{HTTP: &http.Client{Timeout: 30 * time.Second}} }
+// New returns a Client with the release host's timeout and redirect rule.
+func New() *Client { return &Client{HTTP: selfupdate.NewHTTPClient()} }
 
 func (c *Client) client() *http.Client {
 	if c.HTTP != nil {
@@ -160,7 +158,7 @@ func (c *Client) List(ctx context.Context) ([]Entry, []string, error) {
 		if it.Type != "file" || !strings.HasSuffix(it.Name, ".md") || strings.EqualFold(it.Name, "README.md") {
 			continue
 		}
-		raw, err := c.fetch(ctx, it.DownloadURL)
+		raw, err := c.download(ctx, it.DownloadURL)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("%s: could not fetch: %v", it.Path, err))
 			continue
@@ -174,6 +172,23 @@ func (c *Client) List(ctx context.Context) ([]Entry, []string, error) {
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Lane.ID < entries[j].Lane.ID })
 	return entries, warnings, nil
+}
+
+// download fetches a file the listing names. That address is no redirect, so
+// the client's CheckRedirect never sees it and it is checked here.
+func (c *Client) download(ctx context.Context, address string) ([]byte, error) {
+	from, err := url.Parse(apiBase())
+	if err != nil {
+		return nil, selfupdate.CleanError(err)
+	}
+	to, err := url.Parse(address)
+	if err != nil {
+		return nil, selfupdate.CleanError(err)
+	}
+	if err := selfupdate.CheckStep(from, to); err != nil {
+		return nil, err
+	}
+	return c.fetch(ctx, address)
 }
 
 // Fetch downloads one listed lane's file, as served — what an adoption
@@ -194,20 +209,20 @@ var errNotFound = errors.New("not found")
 func (c *Client) fetch(ctx context.Context, url string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, selfupdate.CleanError(err)
 	}
 	req.Header.Set("Accept", "application/vnd.github+json, text/plain;q=0.9, */*;q=0.8")
 	req.Header.Set("User-Agent", "jaira")
 	resp, err := c.client().Do(req)
 	if err != nil {
-		return nil, err
+		return nil, selfupdate.CleanError(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, errNotFound
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: HTTP %d", url, resp.StatusCode)
+		return nil, fmt.Errorf("%s: HTTP %d", selfupdate.ShownAddress(url), resp.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, maxBody))
 }

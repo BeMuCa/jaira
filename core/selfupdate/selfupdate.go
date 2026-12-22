@@ -28,7 +28,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 // repo is the GitHub repository releases are published under.
@@ -81,19 +80,10 @@ func downloadBase() string {
 func OverrideOf(name string) string {
 	v := strings.TrimSpace(os.Getenv(name))
 	u, err := url.Parse(v)
-	if err != nil || u.Hostname() == "" {
+	if err != nil || !trusted(u) {
 		return ""
 	}
-	switch {
-	case u.Scheme == "https":
-		return v
-	case u.Scheme == "http" && u.User == nil:
-		switch u.Hostname() {
-		case "localhost", "127.0.0.1", "::1":
-			return v
-		}
-	}
-	return ""
+	return v
 }
 
 // Overridden reports which of the two host overrides are in effect, so a
@@ -123,12 +113,12 @@ type Client struct {
 	HTTP *http.Client
 }
 
-// New returns a Client with an explicit timeout. The zero-value http.Client
-// has no timeout at all, so a hung TLS handshake would hang the command
-// forever — and this command sometimes runs detached (see core/selfupdate's
-// cache.go), where nobody would ever see it stuck.
+// New returns a Client with an explicit timeout that follows no redirect to
+// plain http — see NewHTTPClient. The timeout also matters because this command
+// sometimes runs detached (see core/selfupdate's cache.go), where nobody would
+// ever see it stuck.
 func New() *Client {
-	return &Client{HTTP: &http.Client{Timeout: 30 * time.Second}}
+	return &Client{HTTP: NewHTTPClient()}
 }
 
 func (c *Client) client() *http.Client {
@@ -252,11 +242,11 @@ func (c *Client) Binary(ctx context.Context, rel Release, goos, goarch string) (
 func (c *Client) fetch(ctx context.Context, url string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, CleanError(err)
 	}
 	resp, err := c.client().Do(req)
 	if err != nil {
-		return nil, err
+		return nil, CleanError(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
