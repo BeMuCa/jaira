@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:17Z
-updated-at: 2026-12-22T20:54:02Z
+updated-at: 2026-12-22T21:02:50Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-1132898
@@ -33,7 +33,7 @@ back-by: lane
 back-count: 1
 review-gaps: "Round 6: the lock, the rewriting of the shared list and the SIGPIPE handling are gone; nothing else to remove."
 test-verdict: "pass: go test -race internal and cmd RC=0 on the round 6 code (core unchanged since its green run at b08984671), vet 0; DoD 1-7 checked against the named tests; the new test and its neighbours 12 times green; binary: 0 of 60 teammate writes lost beside a parallel note, 24 of 24 parallel notes land"
-hunt-verdict: "fail: bughunt done at 73d2d80d4, 1 change (blocker: the lock on lost-races.json is held while printing, a paused output loses a conflict filed meanwhile), 0 pre-existing"
+hunt-verdict: "pass: bughunt done at 0cc3b1601, 1 change (edge in a test only: the resend test could end before its detached child; fixed in the next commit, 60 of 60 green), 0 pre-existing, no finding in the shipped code"
 question: ""
 ---
 
@@ -125,3 +125,7 @@ question: ""
 - **2026-12-22 20:46 · Sascha** — testing Runde 5, Zahlen: 0 von 60 fremden Aenderungen neben einer parallelen Notiz verloren, 24 von 24 parallelen Notizen angekommen. waiting: Entscheidung zum Blocker aus Runde 5 (Teamlead, uds:/run/user/1000/cc-socks/9143.sock) since 21:46
 - **2026-12-22 20:46 · Sascha** — decision (teamlead 2026-12-22): Variante 1 - ein Konflikt ist eine Datei; drucken, dann genau die gedruckten Dateien loeschen; Lock, gemeinsame Datei und SIGPIPE-Behandlung fallen weg. Grund: die Blocker der Runden 4 und 5 kommen beide aus der gemeinsamen Datei, eine Entwurfsaenderung beendet das statt einer weiteren Korrektur. Doppelt gezeigt ist erlaubt, verloren nicht.
 - **2026-12-22 20:53 · Sascha** — Runde 6: ein Konflikt = eine Datei unter lost-races/ (WriteAtomic, Name nach Zeit). Lock, gemeinsame Datei und SIGPIPE-Behandlung sind weg. lost-races.json war in keiner Version, also kein Uebergang. Geloescht wird erst, wenn alle Zeilen gedruckt sind: bricht die Ausgabe ab, kommen alle noch einmal. Nicht zu erkennen: Zeilen, die schon in der Pipe liegen und die der Leser nie liest.
+- **2026-12-22 20:54 · Sascha** — waiting: bughunt Runde 6 (subagent) since 21:54
+- **2026-12-22 21:01 · Sascha** — bughunt: change: internal/cli/resend_test.go:32 (JAIRA_NO_FETCH= turns the detached fetch on) - class: a test that starts detached jaira processes and does not wait for the last of them, so its temporary directory can be written to while it is being removed; example: TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree passes every check and then fails with 'TempDir RemoveAll cleanup: directory not empty'. Edge: a red CI run now and then, no effect on users. Older than 0cc3b1601, but the test came with this ticket; the snapshot and update-check switches added in 0cc3b1601 do not end it. Not settled: which child writes last, the detached fetch is the likely one. ran: go test -race with the other ref tests, -count=3: failed once at HEAD; the test alone, 12 at a time: 0 of 60 at HEAD, 1 of 60 at 73d2d80d4; one at a time 0 of 25 on both
+- **2026-12-22 21:01 · Sascha** — hunt report: 1 finding, change, an edge in a test, as a note on FYHJ39; none in the shipped code | read whole: none; read as a diff since 73d2d80d4 with the code around it: internal/cli/refs.go, internal/cli/lostraces_test.go, internal/cli/resend_test.go; the other files of the list are unchanged since | not independent of the story: the hunter printed the ticket with 'jaira show' before reading the skill's rule against it, earlier findings and decisions included; not checked: Windows only vetted (go vet), not run; a full disk or a kill while a conflict is being filed; the full test suite was not run
+- **2026-12-22 21:01 · Sascha** — bughunt: done at 0cc3b1601 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt since 73d2d80d4; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/outbox/outbox.go core/outbox/track.go core/refsync/export_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/refsync/send_test.go core/release/notes/FYHJ39.md docs/COMMANDS.md internal/cli/epics_test.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/milestoneref_test.go internal/cli/pull.go internal/cli/refs.go internal/cli/resend_test.go internal/cli/web.go

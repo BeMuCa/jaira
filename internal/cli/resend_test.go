@@ -24,12 +24,13 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 	main := cloneWithRemotes(t, "")
 	root := filepath.Dir(main)
 	bin := buildJaira(t, root)
+	noFetch := "" // detached fetches run; "1" stops them
 	jaira := func(who, dir string, args ...string) (stdout, stderr string, err error) {
 		t.Helper()
 		var o, e bytes.Buffer
 		cmd := exec.Command(bin, args...)
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "JAIRA_USER="+who, "JAIRA_NO_FETCH=", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1")
+		cmd.Env = append(os.Environ(), "JAIRA_USER="+who, "JAIRA_NO_FETCH="+noFetch, "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1")
 		cmd.Stdout, cmd.Stderr = &o, &e
 		err = cmd.Run()
 		return o.String(), e.String(), err
@@ -85,18 +86,16 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 	})
 
 	// A conflict met by such a background send is told by the next command.
+	// No detached child from here on: one that outlives the test writes into
+	// the directory that is being removed.
+	noFetch = "1"
 	ok("ada", main, "pull", h)
 	gitRun(t, main, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
 	ok("bob", wt, "note", h, "bob's note")
 	gitRun(t, main, "remote", "set-url", "origin", bare)
 	f := remoteTicketFile(t, bare, id)
 	secondWriter(t, bare, root, id, strings.Replace(f, "goal: g", "goal: grace's goal", 1))
-	if err := os.Remove(filepath.Join(ticketStore(t, main).RepoStateDir(), "resend.json")); err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	ok("ada", main, "list")
-	lost := filepath.Join(ticketStore(t, main).RepoStateDir(), "lost-races", "*.json")
-	waitUntil(t, "the conflict on file", func() bool { files, _ := filepath.Glob(lost); return len(files) == 1 })
+	ok("ada", main, "fetch", "--background")
 	_, stderr = ok("ada", main, "list")
 	if !strings.Contains(stderr, h+" was not sent: ") || !strings.Contains(stderr, "run 'jaira fetch' in "+wt) ||
 		!strings.Contains(stderr, "then repeat your command") {
