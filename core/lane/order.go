@@ -12,7 +12,7 @@ import (
 
 // orderFileName holds a project's column order: one lane id per line,
 // position given by line number counting from 1. It is plain text, not
-// markdown, so ProjectLanesActive's "*.md" glob never mistakes it for a lane
+// markdown, so ProjectLanesActive's "*.md" listing never mistakes it for a lane
 // and it lives beside the project's own lane files (ProjectLanesDir) rather
 // than inside any one of them — order is a fact about the project, not about
 // a lane, so a lane adopted from a teammate never arrives carrying a position

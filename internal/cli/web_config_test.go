@@ -660,3 +660,11 @@ func indexOf(ids []string, id string) int {
 	}
 	return -1
 }
+
+func TestWebLaneEditorOpensWhenSharedLanesCannotBeListed(t *testing.T) {
+	b := newCfgBoard(t)
+	if err := os.WriteFile(filepath.Join(b.dir, ".jaira", "shared"), []byte("not a folder\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b.want(200, "GET", "/lane-editor", nil)
+}
