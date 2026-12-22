@@ -90,21 +90,23 @@ func (s sender) refused(id, lease string, cause error) ([]byte, string, error) {
 // The outboxes are per tree and nothing else says which of them belong to one
 // repository, so without it a write that found no network waited for the next
 // write in the same tree — for hours, once its ticket had left the worktree.
-func (y *Syncer) waitingDir() string {
-	y.waitOnce.Do(func() {
-		if y.waitDir == "" && y.Store != nil {
-			y.waitDir = filepath.Join(y.Store.RepoStateDir(), "waiting")
+func (y *Syncer) waitingDir() string { return filepath.Join(y.RepoState(), "waiting") }
+
+// RepoState is the store's RepoStateDir, asked of git once per process: every
+// command needs it for several things after it has run, and each asking is a
+// git process.
+func (y *Syncer) RepoState() string {
+	y.repoStateOnce.Do(func() {
+		if y.repoState == "" {
+			y.repoState = y.Store.RepoStateDir()
 		}
 	})
-	return y.waitDir
+	return y.repoState
 }
 
 // noteWaiting brings this tree's file in waitingDir in line with its outbox.
 func (y *Syncer) noteWaiting() {
 	dir := y.waitingDir()
-	if dir == "" {
-		return
-	}
 	mark := filepath.Join(dir, filepath.Base(filepath.Dir(y.Box.Dir)))
 	entries, err := y.Box.List()
 	if err != nil {
@@ -172,7 +174,7 @@ func (y *Syncer) FlushAll() ([]Report, error) {
 func (y *Syncer) inTree(root string) *Syncer {
 	s := &ticket.Store{Root: root, Actor: y.Actor}
 	o := New(s, y.Repo.Remote, y.Actor)
-	o.Repo, o.IsMine, o.Name, o.waitDir = y.Repo, y.IsMine, y.Name, y.waitingDir()
+	o.Repo, o.IsMine, o.Name, o.repoState = y.Repo, y.IsMine, y.Name, y.RepoState()
 	if _, err := os.Stat(root); err != nil {
 		o.Store = nil
 	}

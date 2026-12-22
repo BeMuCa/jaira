@@ -223,7 +223,7 @@ func maybeFetch(s *ticket.Store) {
 	if s == nil || refs.Usable() != nil {
 		return
 	}
-	dir := s.RepoStateDir()
+	dir := refs.RepoState()
 	refs.SpawnFetch(dir, s.Root, settings.Load().FetchInterval())
 	// What this command wrote has just been tried; anybody else's command is
 	// the chance for what an earlier one could not send.
@@ -324,9 +324,7 @@ func printReports(reports []refsync.Report) {
 
 // lostRacesFile is where a background send leaves the conflicts it met. It has
 // no terminal, and a conflict nobody is told about is a lost write.
-func lostRacesFile(s *ticket.Store) string {
-	return filepath.Join(s.RepoStateDir(), "lost-races.json")
-}
+func lostRacesFile() string { return filepath.Join(refs.RepoState(), "lost-races.json") }
 
 // keepLostRaces files the refused writes of a background send for the next
 // command to tell. What is merely waiting is told by nobody here: the command
@@ -346,7 +344,7 @@ func keepLostRaces(s *ticket.Store, reports []refsync.Report) error {
 	if len(lost) == 0 {
 		return nil
 	}
-	path := lostRacesFile(s)
+	path := lostRacesFile()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -372,7 +370,7 @@ func tellLostRaces() {
 	if openedStore == nil || refs.Usable() != nil || background {
 		return
 	}
-	path := lostRacesFile(openedStore)
+	path := lostRacesFile()
 	if _, err := os.Stat(path); err != nil {
 		return
 	}

@@ -103,9 +103,9 @@ type Syncer struct {
 	// removed tree has a box and no store.
 	root string
 
-	// waitDir is waitingDir's answer, asked of git once.
-	waitOnce sync.Once
-	waitDir  string
+	// repoState is RepoState's answer, asked of git once.
+	repoStateOnce sync.Once
+	repoState     string
 }
 
 type extraEntry struct {
