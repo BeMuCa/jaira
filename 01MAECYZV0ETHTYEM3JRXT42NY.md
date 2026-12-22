@@ -24,7 +24,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:31:02Z
+updated-at: 2026-12-22T08:31:07Z
 updated-by: Sascha
 ---
 
@@ -36,7 +36,8 @@ updated-by: Sascha
 - [ ] Unklare Nachrichten gehen an ihn; er weckt den Teamlead oder legt sie ab, und jede Entscheidung ist im Cockpit nachlesbar (Entscheidung Alex 22.12.2026)
 - [-] Er beantwortet nur Fragen, fuer die eine geschriebene Regel in seiner Rolle steht, und notiert Antwort und Regel am Ticket; alles andere geht wortgleich an den Teamlead
   proof: Entscheidung Alex 22.12.2026: der Vorarbeiter antwortet vorerst nicht
-- [ ] Alex hat die Liste der Regeln bestaetigt
+- [-] Alex hat die Liste der Regeln bestaetigt
+  proof: Entscheidung Alex 22.12.2026: der Vorarbeiter antwortet vorerst nicht
 - [ ] 'needs you' geht nie ueber ihn, sondern direkt an den Teamlead; Test
 - [ ] Laeuft kein Vorarbeiter oder antwortet er nicht, weckt die Nachricht den Teamlead; Test
 - [ ] Der Teamlead kann eine Zusammenfassung mit einer Zeile pro Ticket abrufen
