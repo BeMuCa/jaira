@@ -5,6 +5,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/validate"
 )
@@ -16,8 +17,11 @@ import (
 // differently. Called with w.mu held.
 func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
 	notes := webNotes(t.Body)
+	// l is the ticket's lane on its own board; known is false when that board
+	// has no file for it, and the ticket is read-only.
+	l, known := set.Get(t.Status)
 	waiting := ""
-	if l, ok := set.Get(t.Status); ok {
+	if known {
 		switch {
 		case l.RequiresQuestion:
 			waiting = "answer"
@@ -50,15 +54,36 @@ func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
 	if ix, _, err := boardIndex(w.s); err == nil {
 		links = linksJSON(t, ix.Relations(t.ID))["links"].(map[string][]map[string]any)
 	}
+	// Accept and Raise follow-up are the sign-off screen's: only a lane a
+	// person has to leave offers them. The terminal lane is the one of the
+	// ticket's own board, which may not be the board on screen.
+	acceptTo := ""
+	var followUp map[string]string
+	if known && l.RequiresHumanExit {
+		if term := set.Terminal(); term != nil {
+			acceptTo = term.ID
+		}
+		title, context, assignee := edit.FollowUp(t, "Raised from the review of "+ticket.Handle(t.ID)+".", w.s.Actor)
+		followUp = map[string]string{"title": title, "context": context, "assignee": assignee}
+	}
+	// The lane 'jaira logbook' files from.
+	terminal := known && l.Terminal
+	// live: held by a claim that has not run out, whoever holds it.
+	_, live := session.ClaimActive(t, "")
 	return map[string]any{
-		"notes":       notes,
-		"rest":        ticket.DropLeadingTitle(ticket.StripNotes(ticket.StripChecklistSections(t.Body))),
-		"waiting":     waiting,
-		"owed":        owed,
-		"sources":     srcs,
-		"lane_fields": fields,
-		"missing":     append([]string{}, validate.Missing(t)...),
-		"commits":     commits,
-		"links":       links,
+		"accept_to":    acceptTo,
+		"terminal":     terminal,
+		"unknown_lane": !known && t.Status != "",
+		"follow_up":    followUp,
+		"claim":        map[string]any{"by": t.ClaimedBy, "live": live, "mine": t.ClaimedBy != "" && t.ClaimedBy == w.session()},
+		"notes":        notes,
+		"rest":         ticket.DropLeadingTitle(ticket.StripNotes(ticket.StripChecklistSections(t.Body))),
+		"waiting":      waiting,
+		"owed":         owed,
+		"sources":      srcs,
+		"lane_fields":  fields,
+		"missing":      append([]string{}, validate.Missing(t)...),
+		"commits":      commits,
+		"links":        links,
 	}
 }

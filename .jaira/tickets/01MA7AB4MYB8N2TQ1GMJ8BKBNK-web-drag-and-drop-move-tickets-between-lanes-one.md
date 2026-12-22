@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: in-progress
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,13 +21,13 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-21T23:49:21Z
+updated-at: 2026-12-22T00:05:22Z
 updated-by: Kinan
 claimed-by: DZQ75T-1638057
 claimed-at: 2026-12-21T23:47:04Z
 outcome-what: "Web board: drag and drop, multi-select, m lane picker and force; every move names the lane the page showed (from) and is refused when the ticket has left it, in a bulk move under any spelling of the ticket's id and never decided by order; a late refusal is still shown after a board switch; the Shift anchor follows the picks"
 outcome-why: "Moving tickets in the browser needs the same gates as jaira move, and must not undo another session's move"
-outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts (37 cases) and the Go tests (TestWebBulkMoveFromIsKeyedByTicket for the lane check); DoD 10 is a person's check and is open"
+outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts (38 cases) and the Go tests (TestWebBulkMoveFromIsKeyedByTicket for the lane check); DoD 10 is a person's check and is open"
 review-summary: "core/web/ui/e2e/move.e2e.ts:523 the test 'a card in flight stays put' drags the wrong card when the second ticket's card arrives between hover and mouse down (6 of 40 runs red, 0 of 40 with the fix); add 'await inLane(other, 'todo');' before stall(), as lines 466 and 479 do. Bulk from fix: no finding."
 round: 6
 back-from: critique
@@ -253,3 +253,4 @@ Bulk from, looked at and left alone:
 - core/web/from.go (39 lines) only guards one JSON object that carries the same key twice with two lanes. No client library writes that, and the same slip in the single move is let through. It is right and it refuses rather than moves, so it is no reason for a send-back; I would not have written it. optimize may drop it, with its three test rows and the words about it in the spec and the release note, or keep it. Not a decision for a person.
 - The Go tests were read, not run.
 - **2026-12-21 23:49 · Kinan** — Teamlead 2026-12-22: origin/feat/web-board is now a09dd15c with 7VBM68 merged (inline edit in the panel, write.go version/409 handling, loader.ts). Merge that head or a newer one before signoff, keep both sides, rebuild dist from source, rerun go test -race ./... and npm test, push, send the sha. No acceptance page: Kinan tests the whole umbrella branch at the end, DoD 10 included. The teamlead merges feat/8bkbnk into feat/web-board and deletes it; the dispatcher stops at signoff.
+- **2026-12-22 00:05 · Kinan** — in-progress, after critique round 5: db941b25 makes 'a card in flight stays put' wait for 'noise' before the drag (60 runs green: 40 before the merge, 20 after). Merged origin/feat/web-board a09dd15c (7VBM68). Conflicts: core/web/write.go moveMany keeps MoveMany(ids, in, from) with its error answer and reads the moved tickets before the push; spec keeps this ticket's two move rows and 7VBM68's create and dod rows; dist rebuilt from source. The panel+move case had no browser test, added one to move.e2e.ts: m and Esc in a panel field, and a drag of the open ticket while its Goal is being typed against a newer value on disk (conflict shown, nothing overwritten). Gates: go vet, go test -race ./..., npm test 202/202, fresh dist no difference, e2e Chromium 38/38 twice. Firefox not run. DoD 10 stays for Kinan.

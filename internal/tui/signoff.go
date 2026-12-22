@@ -214,29 +214,6 @@ func (m *Model) accept() {
 	m.notify(msg, false)
 }
 
-// followUpContext builds the new ticket's "why", replacing the previous body
-// prose so the reason for the ticket lives only in context, not split between
-// a frontmatter field and a body heading. It is naturally multi-line, which is
-// the end-to-end proof that a block scalar is readable in the file and in a
-// diff, not just in a unit test.
-// lead is the first sentence: only the sign-off path may claim a review happened.
-func followUpContext(src *ticket.Ticket, lead string) string {
-	parts := []string{lead}
-	// The commits are written into the prose as well as being reachable through
-	// follows:, because the context has to still answer "what was already done"
-	// after the predecessor has been archived off the board.
-	if len(src.Commits) > 0 {
-		parts = append(parts, "That work shipped in "+strings.Join(src.Commits, ", ")+".")
-	}
-	if why := firstNonEmpty(src.Context, src.Goal); strings.TrimSpace(why) != "" {
-		parts = append(parts, why)
-	}
-	if strings.TrimSpace(src.ReviewVerdict) != "" {
-		parts = append(parts, "The reviewer said:\n\n> "+strings.ReplaceAll(src.ReviewVerdict, "\n", "\n> "))
-	}
-	return strings.Join(parts, "\n\n")
-}
-
 // followUp creates a new backlog ticket carrying the reviewed ticket's context,
 // and links back to it. Rejecting work without recording what is left undone is
 // how the reason for a ticket gets lost, which is the failure this board exists

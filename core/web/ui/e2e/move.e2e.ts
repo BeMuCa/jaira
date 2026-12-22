@@ -669,4 +669,32 @@ test('the Shift range starts at the last card picked, and only at a picked one',
   assert.equal(await picked().count(), 1);
 });
 
+test('typing in the panel fires no board key, and a move of that ticket keeps the text without saving over a newer one', async () => {
+  const id = ticket('typed while moved');
+  await inLane(id, 'todo');
+  await card(id).locator('.handle').click();
+  const goal = panel().getByLabel('Goal', { exact: true });
+  await goal.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' mf');
+  assert.equal(await goal.inputValue(), 'g mf');
+  assert.equal(await page.getByRole('dialog').count(), 0, 'm in a field opens no picker');
+  await page.keyboard.press('Escape'); // the field's own: the old text back
+  assert.equal(await goal.inputValue(), 'g');
+  assert.equal(await panel().count(), 1, 'Esc in a field leaves the panel open');
+  await goal.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' typed');
+  jaira('set', id, 'goal=newer');
+  await drag(id, 'backlog'); // the mouse down leaves the field, which saves
+  await onDisk(id, 'backlog');
+  await inLane(id, 'backlog');
+  await panel().getByRole('alert').getByText('Goal was changed elsewhere').waitFor();
+  assert.equal(await goal.inputValue(), 'g typed');
+  assert.equal(show(id).goal, 'newer');
+  await panel().getByRole('button', { name: 'Write mine' }).click();
+  await until(() => show(id).goal === 'g typed', 'the picked text was not written');
+  assert.equal(show(id).status, 'backlog', 'the save keeps the move');
+});
+
 test('no page error in any of it', () => assert.deepEqual(errors, []));

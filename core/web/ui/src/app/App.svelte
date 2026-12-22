@@ -231,6 +231,9 @@
         notFound={panel.notFound}
         error={panelError}
         {parking}
+        repo={live.repo}
+        data={live.data}
+        onclose={() => go({ ticket: '', wide: false })}
         onopen={(id) => go({ ticket: id })}
         onstep={step}
       />
