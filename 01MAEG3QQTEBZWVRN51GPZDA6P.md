@@ -22,7 +22,8 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T09:07:55Z
+updated-at: 2026-12-22T13:53:11Z
+updated-by: Sascha
 ---
 
 # laya prueft als zweite Stimme, wie schwer ein Review-Befund ist
