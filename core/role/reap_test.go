@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // reapRig is a repository with one ticket's worktree, opened the way a
@@ -929,10 +928,12 @@ func TestReapTearsDownWhatTheSetupBuilt(t *testing.T) {
 		{name: "succeeds", script: "exit 0", mode: 0o755, record: true, want: "tore down <wt>", called: true, gone: true},
 		{name: "fails", script: "echo stack busy >&2; exit 3", mode: 0o755, record: true,
 			want: "kept AB12CD: teardown failed: <main>/.jaira/worktree-teardown <wt> bbb 9 <root> (exit 3)", called: true},
-		// A child that would outlive the teardown holds reap.sh's stderr
-		// open: the run returns early only when timeout killed it too.
-		{name: "hangs", script: "sleep 30; exit 0", mode: 0o755, record: true, timeout: "1",
-			want: "kept AB12CD: teardown failed: <main>/.jaira/worktree-teardown <wt> bbb 9 <root> (timed out after 1s)", called: true},
+		// The child holds reap.sh's stderr open, so the run cannot return
+		// before it is gone: one that timeout did not kill has written
+		// <outlived> by then. That file is the check, not a clock - reap.sh
+		// itself takes a minute on a loaded machine.
+		{name: "hangs", script: "(sleep 120 && : > '<outlived>'); exit 0", mode: 0o755, record: true, timeout: "5",
+			want: "kept AB12CD: teardown failed: <main>/.jaira/worktree-teardown <wt> bbb 9 <root> (timed out after 5s)", called: true},
 		// A machine without timeout(1): a teardown cannot be bounded, so a
 		// worktree that needs one stays; one without a record goes as before.
 		{name: "no timeout", script: "exit 0", mode: 0o755, record: true, noTimeout: true,
@@ -961,12 +962,13 @@ func TestReapTearsDownWhatTheSetupBuilt(t *testing.T) {
 				r.write(t, filepath.Join(gd, "jaira-setup"), "worktree="+r.wt+"\nslug=bbb\noffset=9\nroot="+root+"\n")
 			}
 			calls := filepath.Join(filepath.Dir(r.closed), "teardown-calls")
+			outlived := filepath.Join(filepath.Dir(r.closed), "teardown-child-outlived")
 			if c.script != "" {
 				// It records its arguments, whether the worktree still stood
 				// and which tabs were closed by then.
 				body := "#!/usr/bin/env bash\n" +
 					"{ printf '%s|' \"$@\"; [ -d \"$1\" ] && printf 'present|'; tr '\\n' ' ' < " + r.closed + "; echo; } >> " + calls + "\n" +
-					c.script + "\n"
+					strings.ReplaceAll(c.script, "<outlived>", outlived) + "\n"
 				p := filepath.Join(r.repo, ".jaira", "worktree-teardown")
 				r.write(t, p, body)
 				if err := os.Chmod(p, c.mode); err != nil {
@@ -1006,10 +1008,9 @@ func TestReapTearsDownWhatTheSetupBuilt(t *testing.T) {
 				t.Errorf("--dry-run does not name the teardown:\n%s", dry)
 			}
 
-			start := time.Now()
 			got := r.run(t, r.repo, "reap.sh")
-			if c.timeout != "" && time.Since(start) > 20*time.Second {
-				t.Errorf("reap.sh waited %v for a teardown bounded to %ss: its child outlived the timeout", time.Since(start), c.timeout)
+			if _, err := os.Stat(outlived); err == nil {
+				t.Errorf("the child of a teardown bounded to %ss outlived the timeout:\n%s", c.timeout, got)
 			}
 			b, _ := os.ReadFile(calls)
 			want := strings.NewReplacer("<wt>", r.wt, "<main>", r.repo, "<root>", root).Replace(c.want)

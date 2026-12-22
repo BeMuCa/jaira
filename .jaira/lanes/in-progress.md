@@ -125,10 +125,8 @@ send-back past the limit (`max_rounds`, exit 3), says the teamlead decides,
 or a person, and names the lane that person answers in. `rounds_left` in that lane's `--for-lane` payload says how many
 remain.
 
-In conversational mode you hand back commit lines instead of committing, so
-the bug hunt reads your work uncommitted; once that work is committed the
-hunt no longer covers HEAD and `bughunt` in `jaira show <id> --brief` reads
-`fail` until the next hunt.
+Work committed after the bug hunt read it is not covered by that hunt:
+`bughunt` in `jaira show <id> --brief` reads `fail` until the next hunt.
 
 ## Progress notes
 
