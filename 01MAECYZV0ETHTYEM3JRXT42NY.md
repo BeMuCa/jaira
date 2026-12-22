@@ -23,7 +23,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:17:46Z
+updated-at: 2026-12-22T08:17:53Z
 updated-by: Sascha
 ---
 
@@ -41,6 +41,7 @@ updated-by: Sascha
 - [ ] Release-Note in core/release/notes/<ID>.md
 - [ ] Der Vorarbeiter fuehrt ein Tagesjournal ausserhalb des Repos (eine Zeile pro Ereignis, nur anhaengen, nach 14 Tagen geloescht); der Teamlead liest daraus Weitergeleitetes und selbst Entschiedenes seit dem letzten Blick; Test
 - [ ] Ein neu gestarteter Vorarbeiter macht am gespeicherten Stand weiter: letzte Nachricht, offene Weiterleitungen; Test
+- [ ] Fragen der Worker, auch mit Optionen, gehen zuerst an den Vorarbeiter; ohne passende geschriebene Regel gibt er sie sofort und wortgleich an den Teamlead weiter, keine bleibt liegen; Test (Entscheidung Alex 22.12.2026)
 
 ## Options
 
