@@ -1651,6 +1651,29 @@ test('a save that lands late keeps the refusal of a days value typed since', asy
   await patchElsewhere(one, { logbook_days: was });
 });
 
+test('a refusal is told after the same row was answered in another repository', async () => {
+  const { one, toOne, toTwo } = await repoTwo();
+  const was = (await patchElsewhere(one, { logbook_days: 28 })).logbook_days;
+  await page.reload();
+  const days = page.locator('#set-days');
+  const error = page.locator('#err-days');
+  await days.waitFor();
+  const release = await holdBack('PATCH', new RegExp(`/repos/${one}/settings$`), true);
+  await days.fill('5');
+  await days.press('Enter');
+  await toTwo();
+  await until(async () => (await page.locator('#set-model').inputValue()) === 'model-of-two', 'repo two never shown');
+  await days.fill('abc');
+  await days.press('Enter');
+  await error.waitFor();
+  await toOne();
+  await until(async () => (await days.count()) === 1 && (await error.count()) === 0, 'repo one never shown');
+  await release();
+  assert.deepEqual(await error.allInnerTexts(), ['refused']);
+  await page.unrouteAll();
+  await patchElsewhere(one, { logbook_days: was });
+});
+
 test('a pick whose answer is lost shows what was saved', async () => {
   const { one } = await repoTwo();
   await page.reload();

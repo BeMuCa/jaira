@@ -56,14 +56,15 @@
   });
 
   // Of the saves of a row that were answered, the newest speaks for it: an older
-  // one answered late says nothing. A switch of repos leaves both counters
-  // running, so an answer from before stays older.
+  // one answered late says nothing. Each repository counts its own rows, under a
+  // key read when the save is sent; a switch leaves the counters running, so an
+  // answer from before stays older.
   const sent: Record<string, number> = {};
   const told: Record<string, number> = {};
-  const next = (row: string) => (sent[row] = (sent[row] ?? 0) + 1);
-  function tell(row: string, n: number, error: string) {
-    if (n <= (told[row] ?? 0)) return false;
-    told[row] = n;
+  const next = (k: string) => (sent[k] = (sent[k] ?? 0) + 1);
+  function tell(k: string, row: string, n: number, error: string) {
+    if (n <= (told[k] ?? 0)) return false;
+    told[k] = n;
     errors[row] = error;
     return true;
   }
@@ -71,7 +72,8 @@
   // One row's write. A refusal stays under the row; what was typed or ticked
   // stays too.
   async function write(row: string, p: SettingsPatch) {
-    const n = next(row);
+    const k = `${repo}/${row}`;
+    const n = next(k);
     errors[row] = '';
     saved = '';
     const typed = days;
@@ -81,11 +83,11 @@
       const answer = await shown.write(() => patchSettings(repo, p)).finally(() => saving[row]--);
       onwrite(); // also for a repo left behind: the logbook window is the person's
       if (!answer) return; // another repo is shown
-      if (tell(row, n, '')) saved = 'Saved';
+      if (tell(k, row, n, '')) saved = 'Saved';
       if (row === 'days' && days === typed) days = null;
       if (row === 'board') ticks = unsent(ticks, ticked);
     } catch (e) {
-      tell(row, n, (e as Error).message);
+      tell(k, row, n, (e as Error).message);
     }
   }
 
@@ -93,7 +95,8 @@
     e.preventDefault();
     const r = parseDays(shownDays);
     if ('error' in r) {
-      tell('days', next('days'), r.error); // an attempt too
+      const k = `${repo}/days`;
+      tell(k, 'days', next(k), r.error); // an attempt too
       return;
     }
     void write('days', { logbook_days: r.days });
