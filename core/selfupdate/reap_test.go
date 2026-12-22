@@ -60,7 +60,7 @@ func TestSpawnRefreshReapsItsChild(t *testing.T) {
 	for {
 		_, markerErr := os.Stat(filepath.Join(dir, childMarker))
 		// ps runs here, not in the parent, where it would count as a child.
-		out, err := exec.Command("ps", "-A", "-o", "ppid=,stat=").Output()
+		out, err := exec.Command("ps", "-A", "-o", "ppid=", "-o", "stat=").Output()
 		if err != nil {
 			t.Fatalf("ps: %v", err)
 		}

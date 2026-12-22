@@ -18,14 +18,19 @@ related: []
 follows: 01MA7ACSBQY1NWC65C1FJJMYP0
 commits: []
 created-at: 2026-12-21T17:07:34Z
-updated-at: 2026-12-22T07:59:12Z
+updated-at: 2026-12-22T08:13:51Z
 assignee: Kinan
 updated-by: Kinan
-claimed-by: DZQ75T-407000
-claimed-at: 2026-12-22T07:52:47Z
-outcome-what: SpawnRefresh reaps its refresh child in a goroutine; doc comment says who reaps it; regression test and release note added
+claimed-by: DZQ75T-928000
+claimed-at: 2026-12-22T08:11:49Z
+outcome-what: "SpawnRefresh reaps its refresh child in a goroutine; doc comment says who reaps it; regression test (ps with one -o per column, so BSD ps prints both) and release note added"
 outcome-why: jaira web (and the TUI) left one defunct child per hourly update check
-outcome-resolves: "DoD 1: TestSpawnRefreshReapsItsChild fails with a Z child before the fix and passes after. DoD 2: same test proves SpawnRefresh returns without waiting; doc comment names goroutine or init. Checked: concurrency (only new goroutine calls Wait on its own cmd), error paths (Start error returned as before, Wait error dropped on purpose: best effort), input and permissions not applicable"
+outcome-resolves: "DoD 1: TestSpawnRefreshReapsItsChild fails with a Z child without the Wait and passes with it. DoD 2: same test proves SpawnRefresh returns without waiting; doc comment names goroutine or init. Not run on macOS. Checked: concurrency (only the new goroutine calls Wait on its own cmd), error paths (Start error returned as before, Wait error dropped on purpose), input and permissions not applicable"
+review-summary: "core/selfupdate/reap_test.go:63 calls ps with '-o ppid=,stat='. By POSIX the text after the first '=' is the header up to the end of the argument, so BSD ps on macOS prints only the ppid column; no line has two fields, children stays empty and the test passes with a zombie present. CI runs it on macos-latest (.github/workflows/ci.yaml:152). Use two options: \"-o\", \"ppid=\", \"-o\", \"stat=\"."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # jaira web leaves a zombie child after each hourly update check
@@ -33,7 +38,7 @@ outcome-resolves: "DoD 1: TestSpawnRefreshReapsItsChild fails with a Z child bef
 ## Definition of Done
 
 - [x] SpawnRefresh reaps its child (Wait in a goroutine or equivalent); a test or a check with ps shows no zombie after a refresh in a long-running process
-  proof: core/selfupdate/reap_test.go TestSpawnRefreshReapsItsChild; red before fix (docker golang:1.27): 'reap_test.go:78: children of parent 102 left unreaped (ppid stat): 102 Z --- FAIL'; green after: -race -count=20 ok 42.567s; fix core/selfupdate/cache.go:158 go cmd.Wait()
+  proof: core/selfupdate/reap_test.go TestSpawnRefreshReapsItsChild (ps -o ppid= -o stat=); with 'go cmd.Wait()' removed (docker golang:1.27): 'children of parent 96 left unreaped (ppid stat): 96 Z' FAIL; restored: -race -count=20 ok 42.909s; fix core/selfupdate/cache.go:158
 - [x] SpawnRefresh still returns without waiting for its child, and its doc comment in core/selfupdate/cache.go says who reaps it (a goroutine while the parent lives, init after it exits)
   proof: same test: the child only finishes after SpawnRefresh returned; with cmd.Run instead of Start it fails 'child never ran'; doc comment core/selfupdate/cache.go:122 says goroutine reaps, else init
 
@@ -60,3 +65,5 @@ outcome-resolves: "DoD 1: TestSpawnRefreshReapsItsChild fails with a Z child bef
 - **2026-12-22 07:52 · Kinan** — pre-process: the fault class is "a long-lived process starts a child and never waits". Checked every cmd.Start in product code: notify.go, hook.go and browser.go do Wait; bgrun.go:141 does not, but SpawnFetch and snapshot SpawnRun are reached only through afterCommand (internal/cli/root.go:126), once at process end. The earlier note is right, no follow-up.
 - **2026-12-22 07:52 · Kinan** — pre-process: why the test copies its own binary. SpawnRefresh is a no-op when the executable is named *.test, and os.Executable resolves symlinks on Linux, so a copy under another name is what really spawns without a product seam. ps runs in the test process, not in the parent, or ps itself would be counted as its child. Do not probe with wait4: it would race with the goroutine and reap the zombie itself. Edges: a failed Start returns its error as before; parallel callers are held back by the cache touch in PollCache; permissions, encoding and paths do not apply. A manual check against jaira web needs a build with a version: core/web/release.go never polls when release.Current is "dev".
 - **2026-12-22 07:59 · Kinan** — Deviation from plan step 2: the refresh child in TestMain waits for a spawn-returned marker before writing child-ran, so the test also proves SpawnRefresh does not wait (mutation with cmd.Run fails it). Not checked: manual run against a versioned jaira web (release.Current 'dev' never polls).
+- **2026-12-22 08:04 · Kinan** — critique: one finding, in the test only. core/selfupdate/reap_test.go:63 calls ps with '-o ppid=,stat='. By POSIX the text after the first '=' is the header up to the end of the argument, so BSD ps on macOS prints only the ppid column; no line has two fields, children stays empty and the test passes with a zombie present. CI runs it on macos-latest (.github/workflows/ci.yaml:152). Use two options: "-o", "ppid=", "-o", "stat=".
+Read from the POSIX rule, not run on a Mac. The fix itself is right: 'go cmd.Wait()' is what core/web/browser.go:23 does, and the comment names who reaps.
