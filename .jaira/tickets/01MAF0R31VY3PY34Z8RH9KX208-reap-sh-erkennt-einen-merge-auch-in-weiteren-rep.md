@@ -1,7 +1,7 @@
 ---
 id: 01MAF0R31VY3PY34Z8RH9KX208
 title: "reap.sh erkennt einen Merge auch in weiteren Repos, die das Board nennt"
-status: signoff
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,13 +19,13 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T13:58:39Z
-updated-at: 2026-12-22T18:37:45Z
+updated-at: 2026-12-22T18:42:05Z
 updated-by: Sascha
 claimed-by: NX2CFP-3131265
 claimed-at: 2026-12-22T18:22:32Z
 outcome-what: reap.sh liest .jaira/repos und zaehlt einen Merge in jedem genannten Repo; Worktrees und Branches dort werden mit aufgeraeumt; ein eigenes Repo im Ticket-Worktree behaelt das Ticket
 outcome-why: "Tickets, deren Code in einem anderen Repo liegt, blieben fuer immer waiting und ihre Tabs offen"
-outcome-resolves: "Alle DoD-Punkte mit Tests in core/role/reap_repos_test.go; die drei fix-now des Reviews behoben"
+outcome-resolves: "Alle DoD-Punkte mit Tests in core/role/reap_repos_test.go; Bughunt-Fund an fd49f41df (HEAD als Symlink) behoben"
 review-summary: "Delta-Review ab 592284376 (33 Zeilen, drei fix-now). Gesamt: reap.sh liest .jaira/repos und räumt ein fertiges Ticket auch dann auf, wenn sein Branch in einem der dort genannten Repos gemergt wurde; jeder Branch wird im eigenen Repo verglichen, im Zweifel bleibt das Ticket. Neu in dieser Runde: ein Repo-Ordner ohne Leserecht gibt 'kept <ID>: <Repo>: ... cannot be read' statt Abbruch; ein Worktree, den der Teardown schon entfernt hat, wird übersprungen; Quellordner objects/ und refs/ gelten nur noch mit HEAD daneben als Bare-Repo."
 review-gaps: |-
   note: edge: reap.sh:564 - ein mitten im Rebase verschobener Worktree eines weiteren Repos wird nicht als fehlend erkannt: Tabs zu, Board-Worktree weg, dann in jeder Runde 'deleting branch ... failed'; kein Commit geht verloren; Fix braucht eine Regel für fehlende Worktrees mit losgelöstem HEAD (aus dem vorigen Review, bewusst offen)
@@ -33,9 +33,9 @@ review-gaps: |-
   note: limit: ein eigenes Repo oder Submodul im Ticket-Worktree behält das Ticket immer, bis ein Mensch es entfernt; so im Hilfetext beschrieben
 test-verdict: "pass: alle TestReap*, core/shipped, core/release und go vet gruen auf 0d700a320; die drei Korrekturen je mit Test"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
-round: 4
-back-from: review
-back-by: lane
+round: 5
+back-from: signoff
+back-by: person
 back-count: 1
 review-verdict: "accept: die drei fix-now sind behoben, ihre Tests schlagen mit dem alten Skript fehl und laufen mit dem neuen; core/role, core/shipped und core/release grün; kein Blocker"
 review-round: 4
@@ -135,3 +135,7 @@ stop-after-fix: "true"
 - **2026-12-22 18:28 · Sascha** — waiting: review Runde 2 (eigener Tab, run-lane.sh) since 19:28
 - **2026-12-22 18:31 · Sascha** — review: done at 0d700a320
 - **2026-12-22 18:37 · Sascha** — Nach dem Review: Hilfetext nennt die Projektwahl von glab bei mehreren Remotes (Grenze, Entscheidung Teamlead 22.12.2026); zwei Tests auf Windows uebersprungen, weil internal/wintrap (CI) sonst rot war. Kein Skriptverhalten geaendert.
+- **2026-12-22 18:38 · Sascha** — waiting: bughunt auf 592284376..fd49f41df (Subagent) since 19:38
+- **2026-12-22 18:40 · Sascha** — bughunt: change: blocker: core/role/builtin/jaira-dispatcher/scripts/reap.sh:617 - class: ein nacktes Repo, dessen HEAD ein Symlink auf einen Ref ohne eigene Datei ist (Ref gepackt oder noch nicht geboren), faellt durch nested(), weil [ -e "$d/HEAD" ] dem Symlink folgt; git liest so ein Repo normal (HEAD als Symlink: core.preferSymlinkRefs oder sehr alte Repos, also selten). example: git clone --bare in einen ignorierten Pfad des Ticket-Worktrees, core.preferSymlinkRefs true, symbolic-ref HEAD refs/heads/main, pack-refs --all: reap.sh meldet "removed <worktree>" und das Repo ist samt nie gepushter Commits weg, statt "is a repository of its own". Vor 0d700a320 (Stand 592284376) blieb es im selben Test stehen. Gleiches Muster an keiner anderen Stelle im Diff. ran: Wegwerf-Test in einer Kopie des Baums mit newReposRig + cloneInside(--bare), HEAD und 592284376 verglichen
+- **2026-12-22 18:40 · Sascha** — hunt report: 1 Fund, davon 1 change (Blocker nach der Regel Datenverlust, aber seltener Ausloeser), als Notiz auf 9KX208 | nichts ganz gelesen; als Diff seit 592284376: reap.sh, reap_repos_test.go, shipped.sha256; unveraendert seitdem: Release-Notiz, jaira-teamlead/SKILL.md, reap_test.go; go test ./core/role ./core/shipped gruen | nicht geprueft: Verhalten unter Windows und macOS, und welches Projekt glab bei mehreren Remotes wirklich fragt (nur der Hilfetext, kein glab-Aufruf)
+- **2026-12-22 18:40 · Sascha** — bughunt: done at fd49f41df - 1 findings (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/9KX208.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/reap_repos_test.go core/role/reap_test.go core/shipped/shipped.sha256

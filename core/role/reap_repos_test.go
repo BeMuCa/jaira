@@ -293,6 +293,16 @@ func TestReapWithNamedRepositoriesKeeps(t *testing.T) {
 		"a bare clone inside": {func(t *testing.T, r *reposRig) {
 			r.cloneInside(t, "--bare")
 		}, "/deep/sub is a repository of its own"},
+		"a bare clone inside, HEAD a symlink to a packed ref": {func(t *testing.T, r *reposRig) {
+			in := r.cloneInside(t, "--bare")
+			r.git(t, in, "pack-refs", "--all")
+			if err := os.Remove(filepath.Join(in, "HEAD")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink("refs/heads/main", filepath.Join(in, "HEAD")); err != nil {
+				t.Fatal(err)
+			}
+		}, "/deep/sub is a repository of its own"},
 		"a clone inside the worktree there": {func(t *testing.T, r *reposRig) {
 			r.write(t, filepath.Join(r.sub, ".git", "info", "exclude"), "/deep/\n")
 			r.git(t, r.repo, "clone", "-q", r.sub, filepath.Join(r.subwt, "deep", "x"))

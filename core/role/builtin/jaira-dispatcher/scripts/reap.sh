@@ -613,8 +613,9 @@ nested() {
   while IFS= read -r g; do
     [ -n "$g" ] || continue
     d="${g%/*}"
-    # A bare repository has refs and HEAD beside objects; source may have the first two.
-    case "$g" in */objects) [ -d "$d/refs" ] && [ -e "$d/HEAD" ] || continue ;; esac
+    # A bare repository has refs and HEAD beside objects; source may have the
+    # first two. HEAD can be a symlink to a ref that is packed: -e alone misses it.
+    case "$g" in */objects) [ -d "$d/refs" ] && { [ -e "$d/HEAD" ] || [ -L "$d/HEAD" ]; } || continue ;; esac
     for w in "${xwts[@]+"${xwts[@]}"}"; do [ "$w" != "$d" ] || continue 2; done
     echo "$d is a repository of its own and would go with $1: look what is in it, then remove it"; return
   done <<<"$all"
