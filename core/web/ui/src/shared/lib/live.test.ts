@@ -158,10 +158,8 @@ test('a board answer that breaks off leaves the board on screen and marks it sta
   await r.answer('/api/repos', [repo('a')]);
   // What the real request() makes of such an answer, handed to the store.
   globalThis.fetch = async () => new Response('{"lanes":[', { status: 200 });
-  const i = r.pending.findIndex((p) => p.path === B('a'));
-  const [p] = r.pending.splice(i, 1);
-  await request(p.path).then(p.ok, p.err);
-  await r.tick();
+  const e = await request(B('a')).catch((e) => e);
+  await r.fail(B('a'), e.status, e.message);
   assert.deepEqual(r.state.data, { n: 1 });
   assert.match(r.state.boardError, /broke off/);
 });
