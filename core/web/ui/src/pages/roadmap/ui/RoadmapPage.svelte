@@ -25,7 +25,9 @@
   let data = $state<Roadmap | null>(null);
   let loadError = $state('');
   let notice = $state(''); // a write that stands although the remote could not be reached
-  let refused = $state<Record<string, string>>({}); // refusals whose dialog was closed, by the change they are about
+  // Refusals whose dialog was closed, by what was asked of which milestone
+  // (a name can change in between); what and why are what the page says.
+  let refused = $state<Record<string, { what: string; why: string }>>({});
   let sel = $state<Target>({ kind: 'bubble', id: '' }); // settles on the first bubble once there is a roadmap
   let detail = $state(''); // the milestone whose tickets are listed
   let removing = $state(''); // the milestone x or the drawer asked to remove; the dialog and remove() both read this, never open or selected
@@ -118,15 +120,15 @@
   const labelOf = (id: string) => byId[id]?.label ?? id;
   // A write sent from a dialog. Null means there is no dialog left to act on: a
   // refusal is thrown only while its dialog is open, and told on the page else.
-  async function dialogWrite(what: string, fn: () => Promise<Written>): Promise<Written | null> {
+  async function dialogWrite(key: string, what: string, fn: () => Promise<Written>): Promise<Written | null> {
     const mine = turn;
-    delete refused[what];
+    delete refused[key];
     try {
       const w = await write(fn);
       return mine === turn ? w : null;
     } catch (e) {
       if (mine === turn) throw e;
-      refused[what] = message(e);
+      refused[key] = { what, why: message(e) };
       return null;
     }
   }
@@ -166,7 +168,8 @@
   async function submit(f: MilestoneFields) {
     const { mode, id } = form;
     const what = mode === 'create' ? `Create ${f.name}` : `Edit ${labelOf(id)}`;
-    const w = await dialogWrite(what, () => (mode === 'create' ? createMilestone(repo, { ...f, after: plus.after }) : editMilestone(repo, id, f)));
+    const key = mode === 'create' ? `create/${f.name}` : `edit/${id}`;
+    const w = await dialogWrite(key, what, () => (mode === 'create' ? createMilestone(repo, { ...f, after: plus.after }) : editMilestone(repo, id, f)));
     if (!w) return;
     const made = mode === 'create' ? w.id : id;
     if (made) sel = { kind: 'bubble', id: made };
@@ -176,7 +179,7 @@
   async function pick(id: string) {
     const what = `Connect ${plus.choices.find((c) => c.id === id)?.label ?? labelOf(id)}`;
     try {
-      if (!(await dialogWrite(what, () => connectMilestone(repo, id, plus.after)))) return;
+      if (!(await dialogWrite(`connect/${id}`, what, () => connectMilestone(repo, id, plus.after)))) return;
       sel = { kind: 'bubble', id };
       close();
     } catch (e) {
@@ -197,7 +200,7 @@
     const id = removing;
     if (!id) return;
     try {
-      if (await dialogWrite(`Remove ${labelOf(id)}`, () => unplaceMilestone(repo, id))) close();
+      if (await dialogWrite(`remove/${id}`, `Remove ${labelOf(id)}`, () => unplaceMilestone(repo, id))) close();
     } catch (e) {
       dialogError = message(e);
     }
@@ -248,8 +251,8 @@
     <p class="keys">Arrows move, Enter opens, e edit, c colour, x remove, n new at a [+], b show on board.</p>
   </header>
   {#if loadError}<p class="mark error" role="alert">The roadmap could not be read: {loadError}</p>{/if}
-  {#each Object.entries(refused) as [what, why] (what)}
-    <div class="mark error" role="alert">{what} failed: {why} <button class="dismiss" onclick={() => delete refused[what]}>Dismiss</button></div>
+  {#each Object.entries(refused) as [key, { what, why }] (key)}
+    <div class="mark error" role="alert">{what} failed: {why} <button class="dismiss" onclick={() => delete refused[key]}>Dismiss</button></div>
   {/each}
   {#each unqueuedOf(repo, '') as [milestone, text] (milestone)}
     <div class="mark" role="status">{text} <button class="dismiss" onclick={() => dismissUnqueued(repo, '', milestone)}>Dismiss</button></div>

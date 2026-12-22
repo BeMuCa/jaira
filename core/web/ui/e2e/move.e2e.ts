@@ -2087,6 +2087,24 @@ test('a milestone queued from the ticket panel ends its roadmap warning', async 
   await until(async () => (await warnings().count()) === 0, 'the roadmap warning stayed');
 });
 
+test('a refused change sent again after a rename ends its line', async () => {
+  const m = await roadmaps();
+  await refusedUnseen('POST', /\/unplace$/, async () => {
+    await askRemove(m);
+    await press('Remove');
+  });
+  await page.unrouteAll();
+  await edit(m);
+  await page.getByLabel('Name', { exact: true }).fill(`${m.a}-renamed`);
+  await press('Save');
+  await m.bubble(`${m.a}-renamed`).click();
+  assert.equal(await refusals().count(), 1);
+  await press('Remove from roadmap');
+  await press('Remove');
+  await until(async () => (await modal().count()) === 0, 'the second Remove left its dialog open');
+  assert.equal(await refusals().count(), 0);
+});
+
 test('a repo switch clears the roadmap notice', async () => {
   const m = await roadmaps();
   const release = await holdBack('POST', /\/colour$/, true);
