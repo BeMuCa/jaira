@@ -70,9 +70,10 @@
   const repoInfo = $derived(live.repos.find((r) => r.key === live.repo));
   const listState = $derived(repoListState(live));
   const lanes = $derived(live.data?.lanes ?? []);
+  // The address names a ticket by its id or its six-character handle.
+  const same = (x: { id: string; handle: string }) => x.id === route.ticket || x.handle === route.ticket;
   const ticket = $derived.by(() => {
     if (!route.ticket || !live.data) return null;
-    const same = (x: { id: string; handle: string }) => x.id === route.ticket || x.handle === route.ticket;
     for (const l of lanes) {
       const t = live.data.tickets[l.id]?.find(same);
       if (t) return t;
@@ -161,12 +162,12 @@
   // The new ticket's form is left by every way the panel is: Esc, x, another
   // ticket, view, board or repo. One effect sees them all.
   const onDraft = $derived(
-    !!create.draft && route.view === 'board' && route.ticket === create.draft.id &&
+    !!create.draft && route.view === 'board' && same(create.draft) &&
     route.repo === create.draft.repo && route.board === create.draft.board,
   );
   // One editor a ticket: while it is the draft, the panel is the form, never
   // the ticket's own fields.
-  const ourDraft = $derived(!!create.draft && route.ticket === create.draft.id && route.repo === create.draft.repo);
+  const ourDraft = $derived(!!create.draft && same(create.draft) && route.repo === create.draft.repo);
   watchTyped((repo, id) => draftsOf(repo, id).length > 0);
   let shown: Draft | null = null;
   $effect(() => {
