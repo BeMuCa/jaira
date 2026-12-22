@@ -82,7 +82,10 @@
     try {
       const answer = await shown.write(() => patchSettings(repo, p)).finally(() => saving[row]--);
       onwrite(); // also for a repo left behind: the logbook window is the person's
-      if (!answer) return; // another repo is shown
+      if (!answer) {
+        told[k] = Math.max(told[k] ?? 0, n); // another repo is shown: said nowhere, but answered
+        return;
+      }
       if (tell(k, row, n, '')) saved = 'Saved';
       if (row === 'days' && days === typed) days = null;
       if (row === 'board') ticks = unsent(ticks, ticked);

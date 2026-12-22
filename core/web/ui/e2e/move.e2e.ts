@@ -1674,6 +1674,36 @@ test('a refusal is told after the same row was answered in another repository', 
   await patchElsewhere(one, { logbook_days: was });
 });
 
+test('a save answered while another repository is shown keeps an older refusal out', async () => {
+  const { one, toOne, toTwo } = await repoTwo();
+  await page.reload();
+  const select = page.locator('#set-lang');
+  const was = await select.inputValue();
+  const first = await otherValue(select, was);
+  const second = await otherValue(select, was, first);
+  const held: Route[] = [];
+  await page.route((u) => u.pathname.endsWith(`/repos/${one}/settings`), (r) => (r.request().method() === 'PATCH' ? void held.push(r) : r.fallback()));
+  await select.selectOption(first);
+  await select.selectOption(second);
+  await until(() => held.length === 2, 'two saves never sent');
+  const answer = async (send: Promise<void>) => {
+    const answered = page.waitForResponse((r) => r.request().method() === 'PATCH');
+    await send;
+    await answered;
+    await page.waitForTimeout(500);
+  };
+  const modelShown = () => page.locator('#set-model').inputValue();
+  await toTwo();
+  await until(async () => (await modelShown()) === 'model-of-two', 'repo two never shown');
+  await answer(held[1].continue());
+  await toOne();
+  await until(async () => (await select.count()) === 1 && (await modelShown()) !== 'model-of-two', 'repo one never shown');
+  await answer(held[0].fulfill({ status: 409, json: { error: 'refused' } }));
+  assert.deepEqual([await page.getByRole('alert').allInnerTexts(), await select.inputValue()], [[], second]);
+  await page.unrouteAll();
+  await patchElsewhere(one, { language: was });
+});
+
 test('a pick whose answer is lost shows what was saved', async () => {
   const { one } = await repoTwo();
   await page.reload();

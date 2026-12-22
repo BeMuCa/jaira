@@ -20,20 +20,32 @@ related: []
 follows: 01MAEAJ3A3DC628ZDQ4MAD3K6D
 commits: []
 created-at: 2026-12-22T11:00:53Z
-updated-at: 2026-12-22T15:34:07Z
+updated-at: 2026-12-22T16:06:54Z
 updated-by: Kinan
 claimed-by: DZQ75T-199544
 claimed-at: 2026-12-22T14:42:08Z
-outcome-what: "Web Settings: saves are numbered per row and only an answer newer than the last one told sets the row's error or 'Saved' (tell() in SettingsPage.svelte); a days value the page refuses counts as an attempt."
+outcome-what: "Web Settings: saves are numbered per repository and row, and only an answer newer than the last one counted sets the row's error or 'Saved' (tell() in SettingsPage.svelte). An answer that lands while another repository is shown is said nowhere but counts; a days value the page refuses counts as an attempt."
 outcome-why: "A late refusal of an older save stayed under the row after the newest save had gone through, so nobody could tell whether the choice was saved."
-outcome-resolves: "DoD 1 and 3 by browser tests for the four answer orders and the typed-value case, all red without the change; DoD 2 after the full e2e run."
-review-summary: |-
-  BLOCKER core/web/ui/src/pages/settings/ui/SettingsPage.svelte next()/tell(): the counters are per row, not per repository. A save in repository B silences the refusal of the newest save of the same row in repository A. Count per `${repo}/${row}`, as refusals.send does.
-  note: core/web/ui/src/pages/settings/ui/SettingsPage.svelte saveDays(): 5 is being saved, abc + Enter is refused by the page, then a valid 7 is typed: a late refusal of 5 is told nowhere. Accepted by the plan (a value the page refuses is an attempt).
-round: 2
-back-from: critique
+outcome-resolves: "DoD 1 and 3 by browser tests for the four answer orders, the typed-value case, the two repository-switch cases, each red without the change; DoD 2 by npm test, rebuilt dist and the release note (focused settings tests in both browsers, full e2e in the testing lane)."
+review-summary: "Each save of a settings row gets a number, counted per repository and row. Only an answer newer than the last one already told may set the error under the row or the word Saved. So a late answer to an older save says nothing. A days value that the page itself refuses counts as an attempt too. One case is missed: an answer that arrives while another repository is shown is not counted."
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-gaps: |-
+  blocker: DoD 1 and 3 - an older refusal still appears after the newest save went through, when that newest answer arrived while another repository was shown (SettingsPage.svelte write(), the early return on !answer leaves told[k] behind); reproduced in a browser at adf71c7e
+  note: elsewhere: SettingsPage.svelte - Saved is one line for the whole page and is not taken back when a newer save is refused, so both can stand together; there before this change
+test-verdict: "pass: gates at adf71c7e green: go test -race -p 2 ./... 42 packages ok RC=0; e2e 136/136 Chromium and 136/136 Firefox; npm test 478/478; go vet, gofmt, windows cross vet+build clean; dist unchanged after npm run build; DoD 1-3 verified by the 'newest answered save speaks for its row' tests and the typed-days test in both browsers; browser-only change, exercised through the e2e suites, no separate manual run"
+hunt-verdict: "pass: bughunt done at adf71c7e, 0 change, 1 pre-existing (note)"
+review-verdict: "send-back: DoD 1 and 3 - the refusal of an older save appears although the newest save went through, when the newest was answered while another repository was shown"
+review-round: 2
+review-verdict-gaps: |-
+  blocker: DoD 1 and 3 - an older refusal still appears after the newest save went through, when that newest answer arrived while another repository was shown (SettingsPage.svelte write(), the early return on !answer leaves told[k] behind); reproduced in a browser at adf71c7e
+  note: elsewhere: SettingsPage.svelte - Saved is one line for the whole page and is not taken back when a newer save is refused, so both can stand together; there before this change
+review-check: |-
+  1. Run jaira web and open Settings.
+  2. Change Notes language twice, quickly. The second choice stays, Saved is shown at the top, and no red text stands under the row.
+  The order of late answers cannot be produced by hand; the browser tests 'the newest answered save speaks for its row' cover it.
 ---
 
 # Web Settings: an old refusal stays beside Saved when a newer save of the same row goes through
@@ -74,3 +86,15 @@ Change: count per repository and row, as refusals.send(`${repo}/${key}`) does on
 Do not reset the counters on a switch: an older answer would then speak again.
 Test in core/web/ui/e2e/move.e2e.ts, after "a save that lands late keeps the refusal of a days value typed since": hold the PATCH of repo one (days 5) with holdBack, its pattern bound to /repos/<one>/settings and refuse true; toTwo; days "abc" + Enter, wait for #err-days; toOne; wait until #set-days is back and #err-days is gone; release; #err-days must say "refused". Put logbook_days back. It must be red on 59500436.
 Then rebuild dist, npm test, e2e. No change to the release note.
+- **2026-12-22 15:37 · Kinan** — critique round 2: the blocker is closed by 34333462. sent and told are counted under repo and row, the key is read when the save is sent, errors stays by row, and the new browser test walks the reported path. Read by eye, browser test not run here. Nothing new opened.
+- **2026-12-22 15:46 · Kinan** — bughunt: pre-existing: core/web/ui/src/pages/settings/ui/SettingsPage.svelte:110-129 - class: the page-wide 'Saved' is not taken back by a newer refusal; example: change a row twice, the first save answers ok, the second is refused: 'Saved' stands beside the error under the row. ran: read (base 265ff936 had the same)
+- **2026-12-22 15:46 · Kinan** — hunt report: 1 finding, pre-existing | read whole: web/config.go web.go http.ts refusals.svelte.ts shown.ts LaneEditor RoadmapPage SettingsPage draft.svelte.ts draft.ts edit/{checklist,set,tags,file}.go cli/{web_write,web_config,web_late}.go milestone/write.go | not read: test and e2e files, built ui/dist; nothing executed, all findings are by reading
+- **2026-12-22 15:46 · Kinan** — bughunt: done at adf71c7e - 1 finding (0 change, 1 pre-existing), first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/739NXS.md core/web/ui/dist/assets/index-ByUR-HLi.js core/web/ui/dist/assets/index-Cmaxqg96.js core/web/ui/dist/assets/index-DyHqxUQZ.js core/web/ui/dist/index.html core/web/ui/e2e/move.e2e.ts core/web/ui/src/pages/settings/ui/SettingsPage.svelte
+- **2026-12-22 16:04 · Kinan** — review: done at adf71c7e
+- **2026-12-22 16:04 · Kinan** — review: BLOCKER, definition of done 1 and 3.
+Class: an answer that arrives while another repository is shown is not counted, so an older answer may speak after it.
+Example, reproduced in Chromium at adf71c7e: in repo A pick two languages, both saves out. Switch to repo B; the second save lands. Switch back to A; the first save is refused. Its text stands under the row, although the second choice is saved and shown. By reading, the same gap lets an older success say 'Saved' after the newest save was refused while B was shown.
+Where: core/web/ui/src/pages/settings/ui/SettingsPage.svelte, write(): 'if (!answer) return' leaves told[k] as it was.
+Fix, tried in a copy: if (!answer) { told[k] = Math.max(told[k] ?? 0, n); return; } - errors stays untouched, for another repository is shown. With it the example and the eight existing tests of these rows are green.
+Add the example as a browser test in core/web/ui/e2e/move.e2e.ts, after 'a refusal is told after the same row was answered in another repository'. Then rebuild dist.
+Weight: nothing wrong is saved, only the text is wrong, and it is rare.
