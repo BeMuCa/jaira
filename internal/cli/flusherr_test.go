@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -41,9 +40,6 @@ func failingFlush(t *testing.T) (*refsync.Syncer, string) {
 	lock := filepath.Join(y.Box.Dir, ".lock")
 	hook := "#!/bin/sh\nrm -f '" + lock + "'\nmkdir '" + lock + "'\n"
 	if err := os.WriteFile(filepath.Join(remote, "hooks", "pre-receive"), []byte(hook), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := (&gitref.Repo{Dir: ada}).SHA(id); err != nil {
 		t.Fatal(err)
 	}
 	return y, ticket.Handle(id) + " was not taken off the board"

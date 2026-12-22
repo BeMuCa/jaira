@@ -2,7 +2,6 @@ package tui
 
 import (
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -24,19 +23,7 @@ func TestTheFooterShowsEveryFlushReport(t *testing.T) {
 	for _, width := range []int{80, 120} {
 		for name, reports := range map[string][]refsync.Report{"merged first": {mr, hr}, "held first": {hr, mr}} {
 			for _, with := range []string{"alone", "arrival", "error"} {
-				t.Setenv("JAIRA_HOME", filepath.Join(t.TempDir(), "home"))
-				s, err := ticket.At(t.TempDir())
-				if err != nil {
-					t.Fatal(err)
-				}
-				if _, err := s.Init(); err != nil {
-					t.Fatal(err)
-				}
-				m, err := New(s)
-				if err != nil {
-					t.Fatal(err)
-				}
-				m.width, m.height = width, 40
+				m := newsBoard(t, width, 40)
 				bare := strings.Count(m.statusBar(m.height), "\n")
 
 				msg := refFetchedMsg{}
@@ -53,9 +40,6 @@ func TestTheFooterShowsEveryFlushReport(t *testing.T) {
 				}
 
 				footer := ansi.Strip(m.statusBar(m.height))
-				if width == 80 && with == "arrival" && name == "merged first" {
-					t.Log("\n" + footer)
-				}
 				flat := strings.Join(strings.Fields(footer), " ")
 				h := ticket.Handle(held)
 				for _, want := range []string{h + " is held", "goal, context", "'jaira resolve " + h + "'", ticket.Handle(merged) + ": someone else"} {
@@ -86,19 +70,7 @@ func TestTheFooterShowsEveryFlushReport(t *testing.T) {
 // A report nobody has had on screen neither ages out nor is replaced by the
 // next fetch's news.
 func TestAFlushReportWaitsUntilTheBoardShowedIt(t *testing.T) {
-	t.Setenv("JAIRA_HOME", filepath.Join(t.TempDir(), "home"))
-	s, err := ticket.At(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Init(); err != nil {
-		t.Fatal(err)
-	}
-	m, err := New(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.width, m.height = 80, 40
+	m := newsBoard(t, 80, 40)
 	m.Update(refFetchedMsg{tickets: []string{"AAAAAA: merged"}})
 	age(m) // the person was on another screen
 	m.Update(refFetchedMsg{arrivals: []refsync.Arrival{{ID: "01BBBBBBBBBBBBBBBBBBBBBBBB", Mine: true, Changed: true}}})

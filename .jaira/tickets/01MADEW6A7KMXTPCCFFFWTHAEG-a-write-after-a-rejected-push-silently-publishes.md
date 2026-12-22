@@ -1,7 +1,7 @@
 ---
 id: 01MADEW6A7KMXTPCCFFFWTHAEG
 title: "A write after a rejected push silently publishes over the teammate's change"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -25,20 +25,23 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T23:27:05Z
-updated-at: 2026-12-22T01:57:40Z
+updated-at: 2026-12-22T02:07:34Z
 updated-by: Kinan
-claimed-by: DZQ75T-3558860
-claimed-at: 2026-12-22T01:50:55Z
+claimed-by: DZQ75T-3999039
+claimed-at: 2026-12-22T02:04:24Z
 question: ""
 outcome-what: "A refused ticket push is merged and queued again, held on a double edit until 'jaira resolve'. The board pages its news within the screen and counts only what it drew in full; a flush that fails still returns and words its reports."
 outcome-why: "A later write could put old fields silently over a teammate's change; reports of it could be clipped, counted as seen under a dialog, or dropped with a flush error."
 outcome-resolves: "core/refsync/ticketstates_test.go, internal/tui/newsblock_test.go, */flusherr_test.go; gofmt, go vet and go test -race ./... green. Not checked by a person: status line (DoD 10)."
-review-summary: "internal/cli/refs.go flushRefs (g.noSend): the detached fetch no longer sends the milestones it queues itself, so they wait without limit for the next write; send when only milestones wait, skip only when a ticket or epic waits"
+review-summary: "none"
 round: 5
 back-from: critique
 back-by: lane
 back-count: 2
-review-gaps: "Fixed: the 'move the file aside and pull again' hint of 'jaira pull' (it brings the queued write back, not the ref's state); the refusal now says the next write sends it merged, checked by running. Release note no longer says pull refuses. Folded: the 'remember what we moved on from' filter (3 callers) into outbox.Remember, which writes nothing when nothing is new; doubled CRLF restore in mergeRefusedTicket; two hand-written parses into parseTicket; unused entry parameter of restore; second wording of the held message in outbox.Flush (TicketLine is the only one). Left: rejectedAdvice's ticket text (now reached only without a store, harmless, has a test); separate SHA and Read in CheckFresh (a fetch in between then errs to the older lease, which is the safe side); every guard, error path and test."
+review-gaps: |-
+  Fixed: the 'move the file aside and pull again' hint of 'jaira pull' (it brings the queued write back, not the ref's state); the refusal now says the next write sends it merged, checked by running. Release note no longer says pull refuses. Folded: the 'remember what we moved on from' filter (3 callers) into outbox.Remember, which writes nothing when nothing is new; doubled CRLF restore in mergeRefusedTicket; two hand-written parses into parseTicket; unused entry parameter of restore; second wording of the held message in outbox.Flush (TicketLine is the only one). Left: rejectedAdvice's ticket text (now reached only without a store, harmless, has a test); separate SHA and Read in CheckFresh (a fetch in between then errs to the older lease, which is the safe side); every guard, error path and test.
+
+  Second pass (3a4d8285 to 0ef60928), no behaviour changed. Folded: the four copies of the result in fetchRefs (internal/tui/refs.go) into one message that is filled as it goes; the special case in webPush (internal/cli/web.go) that returned the same text; a max() in renderMessage (internal/tui/view.go) that could never apply. Tests: board setup in flushnews_test.go now uses newsBoard, a leftover t.Log, an unused board and an unused SHA read removed; no assertion removed. Left: conflict-theirs- is still written out in internal/cli/mergedriver.go beside core/merge's unexported prefix (older than this ticket, exporting it widens core/merge); webPush, ticketNews and warnReport word reports separately because each has its own audience, the ticket wording is already shared in Report.TicketLine; paging of the news and printing on quit untouched, as critique judged.
 test-verdict: "fail: DoD 8 unmet in the TUI: the footer cuts the held-ticket report at 80 and 120 columns. Else green at ba06879a (build, vet, go test -race ./... RC=0, npm test 202/202; live two-clone walk kept teammate text). DoD 10 left unticked for Kinan, pane text in the notes"
 hunt-verdict: "fail: bughunt done at ba06879a, 3 change (blocker: TUI status line replaces merged/held report with 'is yours' or drops it on err; resolve reports a release on a non-list merge-conflicts; resolve reads conflicts outside the ticket lock), 0 pre-existing"
 ---
@@ -194,3 +197,9 @@ Let stand, do not reopen:
 - leftover, quitting while a flush runs loses its report: acceptable. Window of one network round trip, the text is not lost (file and queue keep it), a held ticket is reported again; only a one-time merge line can be missed. Waiting for the network on quit would be worse.
 - leftover, the web's push_error omits a dropped value on a sent write: acceptable, decided in round 2. The write is not 'not pushed', the page reads the ticket again and shows the winning value; CLI and board print the line.
 - **2026-12-22 01:57 · Kinan** — critique round 4 finding fixed: hidden 'fetch --no-send' is now '--send-milestones-only'; flushRefs flushes unless a non-milestone entry waits or the outbox cannot be listed. Tests: internal/cli/flusherr_test.go TestTheBackgroundFetchSendsAMilestone, TestTheBackgroundFetchLeavesAWaitingTicket. Merge e758fdee did not compile: the umbrella dropped the 'slices' import in internal/tui/model.go (fixed in e1983ced); no other added line of either side was missing.
+- **2026-12-22 02:03 · Kinan** — critique round 5, checked at 0ef60928: no finding.
+- 0ef60928 answers the 01:43 finding: the background fetch and the web hub's fetch send when only milestones wait, and leave the queue alone when a ticket or an epic waits or the outbox cannot be listed. Both callers pass the new flag, no 'no-send' is left in use.
+- Merge e758fdee: no hand resolution in it (git show --remerge-diff is empty). go build, go vet and go test ./... green at HEAD.
+- Store after the merge: Mutate, Lock, WriteAtomic and the freshness check are unchanged; LoadFile only folds three copies of the same read. The new delete with a version holds the ticket lock while it queues the delete; RecordDelete takes no ticket lock, so it cannot block itself.
+- Parked values: 15000 random goal/body pairs through SetScalar, merge.Merge and back (throwaway test, removed). At 4fbb18fa a tab was dropped from some parked values and some merges failed on values like '- a' or '? x'; with the umbrella's readsBack in core/ticket/frontmatter.go none are changed and none fail.
+Let stand: a block value whose last line is only exotic unicode whitespace (U+00A0, U+0085, U+2028) gets that line once more on each repeated merge. Same count before and after the umbrella, no visible text is lost.

@@ -349,9 +349,6 @@ func webPush(y *refsync.Syncer) error {
 		}
 	}
 	if err != nil {
-		if len(lines) == 0 {
-			return err
-		}
 		lines = append(lines, err.Error())
 	}
 	if len(lines) > 0 {

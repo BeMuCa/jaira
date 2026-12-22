@@ -93,8 +93,8 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 		// yesterday's tickets — and their own accepted work came back as a
 		// card, because the ref still said what it said this morning.
 		reports, flushErr := y.Flush()
-		var merged []string
-		held, tickets := ticketNews(reports)
+		var msg refFetchedMsg
+		msg.held, msg.tickets = ticketNews(reports)
 		for _, r := range reports {
 			if r.Kind == outbox.KindTicket {
 				continue
@@ -108,25 +108,25 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 					}
 					name += " (both changed " + strings.Join(fields, ", ") + ": theirs kept, yours is a comment in the file)"
 				}
-				merged = append(merged, name)
+				msg.merged = append(msg.merged, name)
 			}
 		}
 		if flushErr != nil {
-			return refFetchedMsg{merged: merged, held: held, tickets: tickets, err: flushErr}
+			msg.err = flushErr
+			return msg
 		}
-		arrivals, err := y.Incoming()
-		if err != nil || y.Store == nil {
-			return refFetchedMsg{arrivals: arrivals, merged: merged, held: held, tickets: tickets, err: err}
+		msg.arrivals, msg.err = y.Incoming()
+		if msg.err != nil || y.Store == nil {
+			return msg
 		}
 		// Milestones ride the same fetch, exactly as 'jaira fetch' takes them:
 		// a board that needed a command beside it to show a teammate's
 		// milestones would not be showing the team's plan.
-		ms, err := y.FetchMilestones(y.Store)
-		var re *milestone.RecordError
-		if errors.As(err, &re) {
-			err = nil // written here, only the queueing failed: a warning, as in the CLI
+		msg.milestones, msg.err = y.FetchMilestones(y.Store)
+		if errors.As(msg.err, &msg.warn) {
+			msg.err = nil // written here, only the queueing failed: a warning, as in the CLI
 		}
-		return refFetchedMsg{arrivals: arrivals, milestones: ms, merged: merged, held: held, tickets: tickets, warn: re, err: err}
+		return msg
 	}
 }
 

@@ -1621,7 +1621,7 @@ func (m *Model) renderMessage() string {
 	b.WriteString(style.Render(strings.ToUpper(label)) + "\n\n")
 	// As wide as the box's inside and as tall as it leaves beside the label
 	// and the hint: a long git error would otherwise push the hint out.
-	body := strings.Split(wrapLines(m.message, max(10, max(20, m.width-8)-4)), "\n")
+	body := strings.Split(wrapLines(m.message, max(20, m.width-8)-4), "\n")
 	if rows := max(1, m.modalContent()-4); m.height > 0 && len(body) > rows {
 		body = append(body[:rows-1], "…")
 	}

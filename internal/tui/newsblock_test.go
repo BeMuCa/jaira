@@ -165,8 +165,7 @@ func TestTheBoardWordsEveryOutcome(t *testing.T) {
 
 // The board's own flush words what it collected before it failed.
 func TestTheBoardFetchReportsBeforeTheFlushError(t *testing.T) {
-	m := newsBoard(t, 120, 40)
-	_ = m
+	t.Setenv("JAIRA_HOME", filepath.Join(t.TempDir(), "home"))
 	root := t.TempDir()
 	bare := filepath.Join(root, "board.git")
 	run(t, root, "git", "init", "--bare", "--quiet", bare)
