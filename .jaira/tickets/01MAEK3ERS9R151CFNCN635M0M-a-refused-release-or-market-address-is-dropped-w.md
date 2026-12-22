@@ -17,13 +17,19 @@ related: []
 follows: 01MAEDKPES3AWERYXATH2X6DMR
 commits: []
 created-at: 2026-12-22T10:00:11Z
-updated-at: 2026-12-22T15:00:52Z
+updated-at: 2026-12-22T15:30:47Z
 updated-by: Kinan
-claimed-by: DZQ75T-832865
-claimed-at: 2026-12-22T14:57:04Z
+claimed-by: DZQ75T-1298829
+claimed-at: 2026-12-22T15:10:12Z
 outcome-what: "readOverride gives a fixed reason per refused address; SkippedOverride/Skipped in core/selfupdate and core/market; self upgrade and lanes market [adopt] print one warning per skipped variable on stderr, also with --json."
 outcome-why: A refused override was dropped silently and jaira used GitHub instead.
 outcome-resolves: "Each skipped variable is named with its reason before the first request; no part of the address is quoted. Checked: error paths (request fails after the warning), unusual input (blank, unparsable, disguised hosts), permissions (env only); no shared state."
+review-summary: none
+review-gaps: "No send-back. Left: internal/cli/override_warning_test.go:32 holds its own lane text, marketGizmo in internal/cli/market_test.go:14 would do (test only). TestSkippedOverrideSaysWhy repeats the addresses of the older refusal test on purpose: that one had to stay unchanged. warnSkippedMarket has two callers; market.Skipped keeps the variable name in core/market like Overridden. No dead code."
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # A refused release or market address is dropped without a word
@@ -68,3 +74,7 @@ The hourly check runs 'self upgrade --check --json' as a child with stderr on th
 Why stderr also with --json: the existing 'overridden by' warnings of self upgrade are on stderr, but are left out with --json. A script that set a mirror and gets GitHub is exactly who has to hear it, and stderr does not disturb the JSON.
 Why before the request: on a machine without GitHub access the command fails, and the skipped address is the reason.
 Why the value is not shown: the variable name is enough to find it, and an address that does not parse cannot be cleaned (see the note on BGP5QW).
+- **2026-12-22 15:07 · Kinan** — critique at 5963c6c7: no finding. One rule (trusted) decides both use and refusal, the reasons are fixed texts, only self.go and market.go print them.
+- **2026-12-22 15:10 · Kinan** — dispatcher: waits in testing on purpose. The BGP5QW fix changes the market client these tests use, so testing and the hunt run once, for the whole branch, after all six tickets are built.
+- **2026-12-22 15:30 · Kinan** — dispatcher: back to in-progress, TestRepositoryIsClean in internal/wintrap is red: internal/cli/override_warning_test.go:41 joins a path with a literal '/'. Use filepath.Join. Check the rest of that file (NWV399 added to it) the same way.
+- **2026-12-22 15:30 · Kinan** — dispatcher: correction, override_warning_test.go:41 is a URL path (r.URL.Path), not a file path. filepath.Join would be wrong on Windows; the scan's exemption '//wintrap:ok <reason>' or package path is the fix.
