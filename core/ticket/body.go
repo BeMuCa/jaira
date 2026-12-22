@@ -149,27 +149,16 @@ var noteStart = regexp.MustCompile(`(?m)^- \*\*\d{4}-\d\d-\d\d \d\d:\d\d `)
 // ReadsAsStructure reports whether the parser would take a line of a note for
 // structure of the ticket: a section heading, a checklist item (any bracketed
 // mark) or another note's heading. It is built on the parser's own steps — the
-// section scan trims the line and takes any "#" line as a heading — so a line
-// indented four spaces counts, and so does "#Plan". A "#79" reference that
-// names no section stays a plain line.
+// section walk trims the line, asks HeadingText, and can also open Plan or
+// Definition of Done on any '#' line naming one. So a line indented four spaces
+// counts, "#plan" too, and "#79 is the cause" stays a plain line.
 func ReadsAsStructure(line string) bool {
 	line = strings.TrimSpace(line)
 	if _, ok := parseCheckbox(line); ok || noteStart.MatchString(line) {
 		return true
 	}
-	if !strings.HasPrefix(line, "#") {
-		return false
-	}
-	if _, ok := HeadingText(line); ok {
-		return true
-	}
-	heading := strings.ToLower(strings.TrimLeft(line, "# "))
-	for _, names := range [][]string{dodHeadings, optionHeadings, planHeadings, afterDoneHeadings} {
-		if HeadingIn(heading, names) {
-			return true
-		}
-	}
-	return false
+	_, heading := HeadingText(line)
+	return heading || strings.HasPrefix(line, "#") && sectionsNamed(line)&held != 0
 }
 
 // noteHead is the heading AppendNote writes: "- **<date> <time> · <who>** — ".

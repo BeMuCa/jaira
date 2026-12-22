@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -13,7 +12,7 @@ import (
 
 // orderFileName holds a project's column order: one lane id per line,
 // position given by line number counting from 1. It is plain text, not
-// markdown, so ProjectLanesActive's "*.md" glob never mistakes it for a lane
+// markdown, so ProjectLanesActive's "*.md" listing never mistakes it for a lane
 // and it lives beside the project's own lane files (ProjectLanesDir) rather
 // than inside any one of them — order is a fact about the project, not about
 // a lane, so a lane adopted from a teammate never arrives carrying a position
@@ -192,8 +191,7 @@ func Installable(set *Set) ([]*Lane, error) {
 	for _, l := range builtins {
 		add(l)
 	}
-	matches, _ := filepath.Glob(filepath.Join(UserLanesDir(), "*.md"))
-	sort.Strings(matches)
+	matches, _ := laneFilePaths(UserLanesDir())
 	for _, m := range matches {
 		b, err := os.ReadFile(m)
 		if err != nil {
@@ -376,22 +374,33 @@ func ticketsIn(store *ticket.Store, id string) ([]string, error) {
 // one of them may be a copy somebody kept on purpose.
 var ErrManyLaneFiles = errors.New("more than one lane file")
 
-// laneFiles lists the files in dir that hold lane id, read now rather than
-// taken from Lane.Source, which names only the first and may be old. A file
-// that cannot be read or parsed holds no lane, as Load has it. The folder is
-// listed, not searched by pattern: a [ or * in its name would reach into
-// another project.
-func laneFiles(dir, id string) ([]string, error) {
+// laneFilePaths lists the "*.md" files in dir, sorted by name; a missing folder
+// holds none. The folder is listed, not searched by pattern: a [ or * in its
+// name would reach into another project.
+func laneFilePaths(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
 	var out []string
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
-			continue
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".md") {
+			out = append(out, filepath.Join(dir, e.Name()))
 		}
-		m := filepath.Join(dir, e.Name())
+	}
+	return out, nil
+}
+
+// laneFiles lists the files in dir that hold lane id, read now rather than
+// taken from Lane.Source, which names only the first and may be old. A file
+// that cannot be read or parsed holds no lane, as Load has it.
+func laneFiles(dir, id string) ([]string, error) {
+	paths, err := laneFilePaths(dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range paths {
 		b, err := os.ReadFile(m)
 		if err != nil {
 			continue

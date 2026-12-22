@@ -118,6 +118,11 @@ pins (or downgrades to) an exact release.`,
 			}
 
 			ctx := context.Background()
+			// Before the first request, so it also shows when GitHub then
+			// fails; on stderr, so it does not disturb --json.
+			for _, line := range selfupdate.Skipped() {
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", line)
+			}
 			client := selfupdate.New()
 
 			var rel selfupdate.Release

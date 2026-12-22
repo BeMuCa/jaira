@@ -1,6 +1,10 @@
 package ticket
 
-import "testing"
+import (
+	"slices"
+	"strings"
+	"testing"
+)
 
 // A proof line rides directly beneath its item and must never be counted as a
 // criterion of its own — that is the one hard constraint the format exists to
@@ -196,5 +200,48 @@ func TestSetItemProofRejectsOutOfRangeItem(t *testing.T) {
 	body := "## Definition of Done\n\n- [ ] one\n"
 	if _, err := SetItemProof(body, SectionDoD, 5, "x"); err == nil {
 		t.Error("expected an error for an item number out of range")
+	}
+}
+
+// A "proof:" line inside a progress note is the note's text, not evidence for
+// the last checklist item above it.
+func TestProofInANoteIsNotTheItemsProof(t *testing.T) {
+	const note = "- **2026-01-01 10:00 · Ada** — note\nproof: from the note\n"
+	const head = "## Progress\n\n### Plan\n\n- [x] step\n"
+	reported := head + "  proof: real\n\n" + note
+	for name, tc := range map[string]struct {
+		body   string
+		proofs []string // of the Plan items
+		stays  int      // "from the note" left in the stripped body
+	}{
+		"reported body":       {reported, []string{"real"}, 1},
+		"crlf":                {strings.ReplaceAll(reported, "\n", "\r\n"), []string{"real"}, 1},
+		"note without proof":  {head + "  proof: real\n\n- **2026-01-01 10:00 · Ada** — note\n", []string{"real"}, 0},
+		"two notes":           {reported + note, []string{"real"}, 2},
+		"note between items":  {head + "  proof: real\n" + note + "- [ ] two\n  proof: second\n", []string{"real", "second"}, 1},
+		"hand-written shape":  {head + "  proof: real\n- **2026-01-01 10:00 Ada** wrote\nproof: from the note\n", []string{"real"}, 1},
+		"item without proof":  {head + "\n" + note, []string{""}, 1},
+		"later proof wins":    {head + "  proof: old\n  text\n  proof: real\n", []string{"real"}, 0},
+		"old one stays prose": {head + "  proof: from the note\n  proof: real\n", []string{"real"}, 1},
+	} {
+		var got []string
+		for _, it := range ParsePlanItems(tc.body) {
+			got = append(got, it.Proof)
+		}
+		if !slices.Equal(got, tc.proofs) {
+			t.Errorf("%s: proofs %q, want %q", name, got, tc.proofs)
+		}
+		stripped := StripChecklistSections(tc.body)
+		if n := strings.Count(stripped, "from the note"); n != tc.stays || strings.Contains(stripped, "real") {
+			t.Errorf("%s: stripped keeps the note's proof %d times, want %d: %q", name, n, tc.stays, stripped)
+		}
+		written, err := SetItemProof(tc.body, SectionPlan, 0, "rewritten")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := ParsePlanItems(written)[0].Proof; tc.proofs[0] != "" && name != "later proof wins" && name != "old one stays prose" &&
+			(got != "rewritten" || strings.Contains(written, "proof: real") || strings.Count(written, "from the note") != strings.Count(tc.body, "from the note")) {
+			t.Errorf("%s: rewrite gave %q in %q", name, got, written)
+		}
 	}
 }

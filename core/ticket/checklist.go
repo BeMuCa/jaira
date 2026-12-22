@@ -190,21 +190,13 @@ func replaceText(line, text string) string {
 // section, in order. Indexes are per-section, so a definition-of-done index can
 // never address a checkbox that lives under some other heading.
 func checklistLineIndexes(lines []string, sec Section) []int {
-	headings := sec.headings()
-	inSection := false
+	walk := scanSections(lines)
 	var out []int
 	for n, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			inSection = false
-			inSection = HeadingIn(heading, headings)
+		if walk[n].heading || !walk[n].in.has(sec) {
 			continue
 		}
-		if !inSection {
-			continue
-		}
-		if _, ok := parseCheckbox(trimmed); ok {
+		if _, ok := parseCheckbox(strings.TrimSpace(line)); ok {
 			out = append(out, n)
 		}
 	}
@@ -288,13 +280,8 @@ func AddItem(body string, sec Section, text string) (string, error) {
 }
 
 func sectionHeadingLine(lines []string, sec Section) int {
-	for n, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if !strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-		if HeadingIn(heading, sec.headings()) {
+	for n, line := range scanSections(lines) {
+		if line.heading && line.in.has(sec) {
 			return n
 		}
 	}

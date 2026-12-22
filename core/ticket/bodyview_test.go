@@ -48,7 +48,7 @@ func TestStripChecklistSectionsKeepsProse(t *testing.T) {
 			gone: []string{"item"},
 		},
 		"section names in any case, with dash or underscore": {
-			body: "## PLAN\n\n## Definition-of-Done\n\n## definition_of_done\n\n## After-Done\n\n- [ ] item\n\n#steps\n",
+			body: "## PLAN\n\n## Definition-of-Done\n\n## definition_of_done\n\n## After-Done\n\n- [ ] item\n\n#definition of done\n",
 			gone: []string{"#", "item"},
 		},
 		"empty sections": {

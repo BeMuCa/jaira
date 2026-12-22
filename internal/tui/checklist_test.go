@@ -259,7 +259,7 @@ func TestBodySectionsKeepHashLines(t *testing.T) {
 		"reference under Progress":     {"## Progress\n\n#79 is the cause\n", "progress #79 is the cause"},
 		"glued word under Progress":    {"## Progress\n\n#plan the rollout with ops\n", "progress #plan the rollout with ops"},
 		"heading above items":          {"### Plan B: after the freeze\n\n- [ ] item\n", "plan b: after the freeze"},
-		"reference between Plan items": {"## Plan\n\n- [ ] one\n#42 blocks this\n- [ ] two\n", "plan #42 blocks this [ ] two"},
+		"reference between Plan items": {"## Plan\n\n- [ ] one\n#42 blocks this\n- [ ] two\n", "plan #42 blocks this"},
 		"empty sections":               {"## Plan\n\n## Progress\n\n## Options\n\n##\n", ""},
 		"fresh ticket":                 {ticket.NewBody("T", nil, nil), ""},
 		"fresh ticket with CRLF":       {strings.ReplaceAll(ticket.NewBody("T", nil, nil), "\n", "\r\n"), ""},

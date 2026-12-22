@@ -187,6 +187,7 @@ type SharedLane struct {
 // parse, alongside the folder it came from and its path. A file that fails
 // to read or parse is skipped and reported in warnings rather than failing
 // the walk — one teammate's broken file must not hide everyone else's lanes.
+// A shared folder that cannot be listed is a warning too.
 //
 // Shared lanes are never loaded by Load: they are visible here, adoptable
 // through Adopt, and otherwise inert. That separation is the whole security
@@ -198,9 +199,15 @@ func Shared(root string) (lanes []SharedLane, warnings []string, err error) {
 		return nil, nil, nil
 	}
 	sharedDir := filepath.Join(root, ticket.DirName, ticket.SharedSubdir)
-	matches, globErr := filepath.Glob(filepath.Join(sharedDir, "*", "*.md"))
-	if globErr != nil {
-		return nil, nil, globErr
+	people, err := os.ReadDir(sharedDir)
+	if err != nil && !os.IsNotExist(err) {
+		warnings = append(warnings, fmt.Sprintf("could not read the shared lanes: %v", err))
+	}
+	var matches []string
+	for _, person := range people {
+		// An entry that is no folder has nothing to list; a linked one does.
+		files, _ := laneFilePaths(filepath.Join(sharedDir, person.Name()))
+		matches = append(matches, files...)
 	}
 	sort.Strings(matches)
 	for _, p := range matches {

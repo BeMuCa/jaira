@@ -567,7 +567,7 @@ func ProjectLanesActive(root string) bool {
 	if fi, err := os.Stat(projDir); err != nil || !fi.IsDir() {
 		return false
 	}
-	matches, _ := filepath.Glob(filepath.Join(projDir, "*.md"))
+	matches, _ := laneFilePaths(projDir)
 	return len(matches) > 0
 }
 
@@ -748,8 +748,7 @@ func readLaneDir(dir string, lanes []*Lane, builtinByID map[string]*Lane) ([]*La
 	if dir == "" {
 		return lanes, nil
 	}
-	matches, _ := filepath.Glob(filepath.Join(dir, "*.md"))
-	sort.Strings(matches)
+	matches, _ := laneFilePaths(dir)
 	seen := map[string]string{}
 	for _, m := range matches {
 		b, err := os.ReadFile(m)
