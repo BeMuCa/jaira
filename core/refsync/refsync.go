@@ -201,6 +201,7 @@ func (y *Syncer) RecordDelete(id string) error {
 	if y == nil || y.Usable() != nil {
 		return nil
 	}
+	judged, ok := y.judged.LoadAndDelete(id)
 	lease, err := y.Repo.SHA(id)
 	if err != nil {
 		if errors.Is(err, gitref.ErrNoRef) {
@@ -208,6 +209,9 @@ func (y *Syncer) RecordDelete(id string) error {
 			return nil
 		}
 		return err
+	}
+	if ok { // see Record
+		lease = judged.(string)
 	}
 	if err := y.Box.Queue(id, outbox.OpDelete, nil, lease, y.Actor); err != nil {
 		return err

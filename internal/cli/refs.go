@@ -430,13 +430,14 @@ func rejectedAdvice(r refsync.Report) string {
 	case outbox.KindEpic:
 		return "your change is merged onto theirs and stays queued; it goes out with your next command"
 	}
+	if r.Op == outbox.OpDelete {
+		// The file went with the command, so there is none a fetch could fill.
+		h := ticket.Handle(r.ID)
+		return "the ticket is still there, 'jaira show " + h + "' prints their version; to delete it all the same, take it first: 'jaira pull " + h + "', with --steal when it is somebody else's"
+	}
 	where := ""
 	if r.Root != "" && (openedStore == nil || r.Root != openedStore.Root) {
 		where = " in " + r.Root
-	}
-	if r.Op == outbox.OpDelete {
-		// The file went with the command, so there is none a fetch could fill.
-		return "the ticket is still there: run 'jaira pull " + ticket.Handle(r.ID) + "'" + where + " to see their version, then delete it again if you still want to"
 	}
 	return "run 'jaira fetch'" + where + " to take their version into your file, then repeat your command" + kept
 }

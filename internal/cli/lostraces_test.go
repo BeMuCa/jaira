@@ -3,10 +3,12 @@ package cli
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -79,6 +81,17 @@ func graceWrites(t *testing.T) func(bare, id string) {
 	}
 }
 
+// graceWritesLater is graceWrites with a stamp newer than any here.
+func graceWritesLater(t *testing.T, bare, id string) {
+	t.Helper()
+	f := remoteTicketFile(t, bare, id)
+	stamp := regexp.MustCompile(`(?m)^updated-at:.*$`)
+	if !stamp.MatchString(f) {
+		t.Fatalf("no stamp in %s", f)
+	}
+	secondWriter(t, bare, t.TempDir(), id, stamp.ReplaceAllString(f, "updated-at: 2099-01-01T00:00:00Z"))
+}
+
 func deleteIt(h string) []string { return []string{"delete", h, "--force"} }
 
 func filed(t *testing.T) []string {
@@ -106,16 +119,58 @@ func nextCommand(t *testing.T, clone string) string {
 // A refused delete marks no file, and nobody has seen it: it has to be told.
 func TestARefusedDeleteMetInTheBackgroundIsTold(t *testing.T) {
 	clone, id := filedConflict(t, deleteIt, graceWrites(t))
-	if got := nextCommand(t, clone); !strings.Contains(got, ticket.Handle(id)+" was not sent: ") ||
-		!strings.Contains(got, "run 'jaira pull "+ticket.Handle(id)+"'") || strings.Contains(got, "jaira fetch") {
-		t.Errorf("the refused delete is not told with what helps: %q", got)
+	h := ticket.Handle(id)
+	got := nextCommand(t, clone)
+	for _, want := range []string{h + " was not sent: ", "'jaira show " + h + "'", "'jaira pull " + h + "'"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the refused delete is told without %q: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "jaira fetch") {
+		t.Errorf("a fetch does not help here: %q", got)
 	}
 	if got := nextCommand(t, clone); strings.Contains(got, "was not sent") {
 		t.Errorf("told twice: %q", got)
 	}
 	// The advice is true.
-	mustCLI(t, clone, "pull", id)
-	mustCLI(t, clone, deleteIt(ticket.Handle(id))...)
+	mustCLI(t, clone, "show", h)
+	mustCLI(t, clone, "pull", h)
+	mustCLI(t, clone, deleteIt(h)...)
+}
+
+// The ref goes with the file, so a delete on an old file would take a
+// teammate's version off the remote. It is refused like any other write: after
+// a fetch brought their version, and after a refused write.
+func TestADeleteOnAnOldFileIsRefused(t *testing.T) {
+	for name, prepare := range map[string]func(t *testing.T) (clone, id string){
+		"after a fetch": func(t *testing.T) (string, string) {
+			clone := cloneWithRemotes(t, "")
+			h := ticketIn(t, clone, "shared")
+			id := onlyRefID(t, clone)
+			mustCLI(t, clone, "pull", h)
+			bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
+			graceWritesLater(t, bare, id)
+			mustCLI(t, clone, "fetch")
+			return clone, id
+		},
+		"after a refused note": func(t *testing.T) (string, string) {
+			return filedConflict(t, note, graceWrites(t))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			clone, id := prepare(t)
+			h := ticket.Handle(id)
+			_, err := runCLI(t, clone, deleteIt(h)...)
+			if !errors.Is(err, ticket.ErrStale) {
+				t.Fatalf("want it refused as stale, got %v", err)
+			}
+			if out := gitOut(t, clone, "ls-remote", "origin", gitref.RefName(id)); !strings.Contains(out, id) {
+				t.Errorf("their version is gone from the remote: %q", out)
+			}
+			mustCLI(t, clone, "pull", h)
+			mustCLI(t, clone, deleteIt(h)...)
+		})
+	}
 }
 
 // A fetch or a pull tells the refusals on file before it takes the other version

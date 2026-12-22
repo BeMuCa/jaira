@@ -107,7 +107,7 @@ func refusedLine(lost []refsync.LostRace) string {
 		parts = append(parts, "not sent, run 'jaira fetch' and repeat: "+strings.Join(who, ", "))
 	}
 	if len(kept) > 0 {
-		parts = append(parts, "not deleted, run 'jaira pull' and repeat: "+strings.Join(kept, ", "))
+		parts = append(parts, "not deleted, 'jaira show' prints their version: "+strings.Join(kept, ", "))
 	}
 	return strings.Join(parts, " · ")
 }

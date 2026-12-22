@@ -548,6 +548,10 @@ func (s *Store) Delete(id string) (string, error) {
 	if err := onlyOnRef(t); err != nil {
 		return "", err
 	}
+	// The ref goes with the file, and with it whatever is on it by now.
+	if err := s.CheckFresh(t); err != nil {
+		return "", err
+	}
 	real, err := filepath.EvalSymlinks(t.Path)
 	if err != nil {
 		real = t.Path

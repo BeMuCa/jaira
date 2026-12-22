@@ -1021,24 +1021,30 @@ func classify(stderr string, err error) error {
 	return fmt.Errorf("gitref: %w", err)
 }
 
-// rejection is why a push was refused: what the server said itself, or git's own
-// line about the ref. The first line of the output is neither, it names the
-// remote ("To <url>").
+// rejection is why a push was refused: git's own line about the ref, then
+// everything the server said. Which of a server's lines is the reason and which
+// is progress cannot be told from outside, so none is picked. The first line of
+// the output is neither, it names the remote ("To <url>").
 func rejection(stderr string) string {
 	status := ""
+	var said []string
 	for _, line := range strings.Split(stderr, "\n") {
 		line = strings.TrimSpace(line)
-		if said, ok := strings.CutPrefix(line, "remote:"); ok && strings.ContainsFunc(said, unicode.IsLetter) {
-			return strings.TrimSpace(said)
-		}
-		if status == "" && strings.Contains(line, "rejected]") {
+		if s, ok := strings.CutPrefix(line, "remote:"); ok {
+			if strings.ContainsFunc(s, unicode.IsLetter) {
+				said = append(said, strings.TrimSpace(s))
+			}
+		} else if status == "" && strings.Contains(line, "rejected]") {
 			status = strings.TrimSpace(strings.TrimPrefix(line, "!"))
 		}
 	}
-	if status != "" {
+	if status == "" {
+		status = firstLine(stderr)
+	}
+	if len(said) == 0 {
 		return status
 	}
-	return firstLine(stderr)
+	return status + ": " + strings.Join(said, "; ")
 }
 
 func firstLine(s string) string {
