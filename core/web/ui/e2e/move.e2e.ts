@@ -8,7 +8,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { chromium, firefox, type Browser, type Page, type Route } from 'playwright';
+import { chromium, firefox, type Browser, type Locator, type Page, type Route } from 'playwright';
 
 const bin = resolve(process.env.JAIRA_BIN ?? assert.fail('JAIRA_BIN names the jaira binary under test'));
 const root = mkdtempSync(join(tmpdir(), 'jaira-e2e-'));
@@ -1375,6 +1375,70 @@ test('Save default board waits for its own answer', async () => {
   await page.locator('p.saved').getByText('Saved').waitFor();
   assert.equal(await page.getByRole('alert').count(), 0);
   await patchElsewhere(one, { default_board: boardOf(was.default_board) });
+});
+
+// A value of the select other than the ones named.
+const otherValue = async (select: Locator, ...not: string[]) =>
+  (await select.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))).find((v) => !not.includes(v))!;
+
+for (const [row, id] of [['agents per ticket', '#set-dispatch'], ['chat model', '#set-model'], ['notes language', '#set-lang']]) {
+  test(`a refused ${row} goes back to the saved value`, async () => {
+    await repoTwo();
+    await page.reload();
+    const select = page.locator(id);
+    const alert = page.locator('.row', { has: select }).getByRole('alert');
+    const was = await select.inputValue();
+    await page.route('**/settings', (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 409, json: { error: 'refused' } }) : r.continue()));
+    await select.selectOption(await otherValue(select, was));
+    await alert.getByText('refused').waitFor();
+    await until(async () => (await select.inputValue()) === was, 'the refused value stays selected');
+    await page.waitForTimeout(500); // the read after the save
+    assert.deepEqual([await select.inputValue(), await alert.innerText()], [was, 'refused']);
+  });
+}
+
+test('an older refusal does not take away a newer pick', async () => {
+  const { one } = await repoTwo();
+  await page.reload();
+  const select = page.locator('#set-lang');
+  const was = await select.inputValue();
+  const first = await otherValue(select, was);
+  const second = await otherValue(select, was, first);
+  // Each PATCH waits for its own answer: the first is refused while the second is out.
+  const held: Route[] = [];
+  await page.route('**/settings', (r) => (r.request().method() === 'PATCH' ? void held.push(r) : r.continue()));
+  await select.selectOption(first);
+  await select.selectOption(second);
+  await until(() => held.length === 2, 'two saves never sent');
+  await held[0].fulfill({ status: 409, json: { error: 'refused' } });
+  await page.getByRole('alert').getByText('refused').waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await select.inputValue(), second, 'the newer pick is taken away');
+  await held[1].continue();
+  await page.locator('p.saved').getByText('Saved').waitFor();
+  await page.waitForTimeout(500);
+  assert.deepEqual([await select.inputValue(), (await settingsOf(one)).language], [second, second]);
+  await page.unrouteAll();
+  await patchElsewhere(one, { language: was });
+});
+
+test('a pick whose answer is lost shows what was saved', async () => {
+  const { one } = await repoTwo();
+  await page.reload();
+  const select = page.locator('#set-lang');
+  const was = await select.inputValue();
+  const picked = await otherValue(select, was);
+  await page.route('**/settings', async (r) => {
+    if (r.request().method() !== 'PATCH') return r.continue();
+    await r.fetch();
+    await r.abort();
+  });
+  await select.selectOption(picked);
+  await page.getByRole('alert').waitFor();
+  await page.waitForTimeout(500); // the read after the save
+  assert.deepEqual([await select.inputValue(), (await settingsOf(one)).language], [picked, picked]);
+  await page.unrouteAll();
+  await patchElsewhere(one, { language: was });
 });
 
 // The roadmap of two repositories, a milestone of its own in each. Every call
