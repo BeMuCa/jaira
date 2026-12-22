@@ -200,6 +200,21 @@ func TestReapWithNamedRepositoriesReaps(t *testing.T) {
 			in := filepath.Join(r.wt, "sub")
 			r.git(t, r.sub, "worktree", "move", r.subwt, in)
 		},
+		"source folders called objects and refs": func(t *testing.T, r *reposRig) {
+			r.write(t, filepath.Join(r.wt, "src", "objects", "a.go"), "a\n")
+			r.write(t, filepath.Join(r.wt, "src", "refs", "a.go"), "a\n")
+			r.git(t, r.wt, "add", "src")
+			r.answer(t, "jaira", "MERGED "+r.commit(t, r.wt))
+		},
+		"a teardown that removes the worktree there itself": func(t *testing.T, r *reposRig) {
+			p := filepath.Join(r.repo, ".jaira", "worktree-teardown")
+			body := "#!/bin/sh\ngit -C '" + r.sub + "' worktree remove '" + r.subwt + "'\n"
+			if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			r.write(t, filepath.Join(r.git(t, r.wt, "rev-parse", "--absolute-git-dir"), "jaira-setup"),
+				"worktree="+r.wt+"\nslug=ab12cd\noffset=1\nroot="+r.repo+"\n")
+		},
 		"no pull requests, and the landed branch there deleted by hand": func(t *testing.T, r *reposRig) {
 			r.noneOnBase(t)
 			r.git(t, r.repo, "update-ref", "refs/remotes/up/master", "master")
@@ -314,6 +329,17 @@ func TestReapWithNamedRepositoriesKeeps(t *testing.T) {
 			}
 		}, "/sub has a detached HEAD"},
 		"not there": {repos("sub\ngone\n"), "kept AB12CD: gone: "},
+		"not readable": {func(t *testing.T, r *reposRig) {
+			if os.Getuid() == 0 {
+				t.Skip("root reads everything")
+			}
+			d := filepath.Join(r.repo, "shut")
+			if err := os.Mkdir(d, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(d, 0o755) })
+			repos("sub\nshut\n")(t, r)
+		}, "/shut cannot be read"},
 		"no .git of its own": {func(t *testing.T, r *reposRig) {
 			r.write(t, filepath.Join(r.repo, "plain", "x"), "x\n")
 			repos("sub\nplain\n")(t, r)

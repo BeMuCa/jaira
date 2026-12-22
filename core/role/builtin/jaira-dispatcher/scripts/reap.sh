@@ -463,8 +463,9 @@ add_repo() {
   case "$name" in /*) d="$name" ;; *) d="$main/$name" ;; esac
   root="$d"
   if [ ! -d "$d" ]; then why="$d is not there"
+  elif ! g="$(cd "$d" 2>/dev/null && pwd -P)"; then why="$d cannot be read"
   else
-    d="$(cd "$d" && pwd -P)"; root="$d"
+    d="$g"; root="$d"
     # In a folder without a .git of its own git answers for the repository
     # around it: the board's, whose merges say nothing about this one.
     g="$(git -C "$d" rev-parse --show-toplevel 2>/dev/null || true)"
@@ -609,8 +610,8 @@ nested() {
   while IFS= read -r g; do
     [ -n "$g" ] || continue
     d="${g%/*}"
-    # A bare repository has refs beside objects; any other folder may be called that.
-    case "$g" in */objects) [ -d "$d/refs" ] || continue ;; esac
+    # A bare repository has refs and HEAD beside objects; source may have the first two.
+    case "$g" in */objects) [ -d "$d/refs" ] && [ -e "$d/HEAD" ] || continue ;; esac
     for w in "${xwts[@]+"${xwts[@]}"}"; do [ "$w" != "$d" ] || continue 2; done
     echo "$d is a repository of its own and would go with $1: look what is in it, then remove it"; return
   done <<<"$all"
@@ -798,6 +799,8 @@ for t in $tickets; do
   for w in "${xwts[@]+"${xwts[@]}"}"; do
     r="${xrep[$i]}"; i=$((i + 1))
     if [ -n "$dry" ]; then echo "would remove $w"
+    # The teardown may have removed it already.
+    elif [ ! -e "$w" ] && ! grep -qxF -- "worktree $w" <<<"$(git -C "$r" worktree list --porcelain)"; then continue
     elif git -C "$r" worktree remove --force "$w" >/dev/null; then echo "removed $w"
     else echo "kept $t: removing $w failed"; failed=1; fi
   done
