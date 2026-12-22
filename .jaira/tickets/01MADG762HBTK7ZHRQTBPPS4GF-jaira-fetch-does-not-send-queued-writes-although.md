@@ -1,7 +1,7 @@
 ---
 id: 01MADG762HBTK7ZHRQTBPPS4GF
 title: "jaira fetch does not send queued writes, although a refusal says it does"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,13 +22,15 @@ related: []
 follows: 01MADEW6A7KMXTPCCFFFWTHAEG
 commits: []
 created-at: 2026-12-21T23:50:33Z
-updated-at: 2026-12-22T10:36:11Z
+updated-at: 2026-12-22T11:52:51Z
 updated-by: Kinan
-claimed-by: DZQ75T-2364014
-claimed-at: 2026-12-22T10:29:11Z
+claimed-by: DZQ75T-3102500
+claimed-at: 2026-12-22T11:52:46Z
 outcome-what: "A typed 'jaira fetch' now sends what waits (Syncer.SendWaiting, one flush after the command), reports merged and held tickets, and says on stderr when the remote was not reached; texts that tell a person to send name 'jaira fetch'."
 outcome-why: "fetch never flushed because flushRefs only runs when the process queued something, although the reject refusal told people to run it."
 outcome-resolves: "DoD 1-6: tests in internal/cli/fetchsend_test.go, red before (queued note not sent, reject refused again, no lines), green after; background fetch unchanged; exit code unchanged. Checked: concurrency (same single flush as any writing command), error paths (flush error returns before the unreached line; offline covered), input (milestone entries count in N, as webPush), permissions (none new). gofmt, go vet, go test -race ./... green."
+review-summary: none
+review-gaps: "refs.go: the comments above flushRefs and afterCommand name the typed fetch (critique's note). fetchsend_test.go: helper refSHA dropped, the background test asks the existing remoteTicket for the note. Left: dirty and sendAsked stay two flags, a writing command is silent offline; the milestonesOnly check in fetch.go stays beside the one in flushRefs, without it a background fetch with waiting milestones would report offline."
 ---
 
 # jaira fetch does not send queued writes, although a refusal says it does
@@ -75,3 +77,5 @@ Order matters: the mark comes after Incoming succeeded. With a remote git cannot
 Found, not decided: with the remote unreachable (connection refused) 'jaira fetch' prints 'no tickets on refs yet' and exits 0, and Flush says nothing. The write stays queued, but nobody is told. Reported to the teamlead.
 - **2026-12-22 09:42 · Kinan** — Decision (dispatcher, follows from the goal): a typed 'jaira fetch' that did not reach the remote while writes wait says so with one line on stderr, in the wording webPush already uses ('the remote was not reached; N change(s) wait to be sent'). The background fetch stays silent. Exit code unchanged.
 - **2026-12-22 10:36 · Kinan** — Added to the plan for DoD 6: Syncer.SendAsked, read by flushRefs. Offline, Flush returns no reports and no error, so the line needs to know a person asked; kept on the per-command Syncer, not a global. A held entry plus an unreachable remote gives the count line (no report comes back then).
+- **2026-12-22 10:55 · Kinan** — critique of 0c5e89cd: no findings. Checked: two flags stay two, because dirty is also set by a command that wrote and that one stays silent offline; a merge and a held ticket are said once (one flush, no second one inside fetch); an unreachable remote with nothing waiting says nothing, plain and --json (own test); both background callers (schedule.go FetchTask, web.go fetchInChild) pass --send-milestones-only, nothing else spawns fetch; the --json line goes to stderr. Its tests and my two are green.
+For optimize, comments only: internal/cli/refs.go says above flushRefs 'It sends nothing ... unless this process actually queued something' and above afterCommand 'The flush only runs when this process actually wrote something'. Both leave out a typed fetch now.

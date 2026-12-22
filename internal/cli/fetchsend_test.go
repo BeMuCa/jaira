@@ -39,19 +39,6 @@ func waiting(t *testing.T) []outbox.Entry {
 	return queued
 }
 
-func refSHA(t *testing.T, clone, id string) string {
-	t.Helper()
-	r := &gitref.Repo{Dir: clone}
-	if err := r.Fetch(); err != nil {
-		t.Fatal(err)
-	}
-	sha, err := r.SHA(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return sha
-}
-
 func typedFetch(t *testing.T, clone string, args ...string) (stderr string) {
 	t.Helper()
 	return stderrOf(t, func() {
@@ -142,12 +129,11 @@ func TestTypedFetchReportsAMergeAndAHeldTicket(t *testing.T) {
 // Only a typed fetch sends a ticket: nobody reads the detached one.
 func TestBackgroundFetchSendsNoTicket(t *testing.T) {
 	clone, _, id := waitingNote(t)
-	before := refSHA(t, clone, id)
 	stderr := stderrOf(t, func() { backgroundFetch(t, clone) })
 	if stderr != "" {
 		t.Errorf("the background fetch said something:\n%s", stderr)
 	}
-	if after := refSHA(t, clone, id); after != before {
+	if strings.Contains(remoteTicket(t, clone, id).Body, "written offline") {
 		t.Error("the background fetch sent the ticket")
 	}
 	if q := waiting(t); len(q) != 1 {

@@ -227,7 +227,7 @@ var openedStore *ticket.Store
 // one is due.
 //
 // None of it is on the command path. The flush only runs when this process
-// actually wrote something, and the other two only decide — a file read — and
+// actually wrote something or a typed 'jaira fetch' asked for it, and the other two only decide — a file read — and
 // leave the work to a detached child. That is what lets a read command stay
 // instant while somebody who only ever reads still learns that a ticket was
 // assigned to them.
@@ -280,7 +280,7 @@ func resolveID(s *ticket.Store, arg string) string {
 // command did manage to write is a ticket the team should see.
 //
 // It sends nothing, and touches no network, unless this process actually queued
-// something. A read command therefore stays entirely off the network, which is
+// something or a typed 'jaira fetch' asked for it. A read command therefore stays entirely off the network, which is
 // what keeps 'jaira list' instant.
 func flushRefs() {
 	if !refs.Dirty() || (g.milestonesOnly && !onlyMilestonesWait()) {
