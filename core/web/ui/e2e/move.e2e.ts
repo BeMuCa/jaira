@@ -219,6 +219,69 @@ test('out of signoff asks what is still open and stores it as a note', async () 
   assert.match(readFileSync(file(id), 'utf8'), /the edge case/);
 });
 
+// The server answers these with 400: the text stays, to be rephrased.
+test('a retried note the server rejects keeps its field and text', async () => {
+  const id = ticket('bad note', 'signoff');
+  await drag(id, 'in-progress');
+  const note = dialog().getByLabel('What is still open');
+  for (const bad of ['still open:\n- [ ] the empty case', 'still open:\n# the empty case']) {
+    await note.fill(bad);
+    await button('Retry').click();
+    await dialog().getByText('rephrase it').waitFor();
+    assert.equal(await note.inputValue(), bad);
+    assert.equal(show(id).status, 'signoff');
+  }
+  await note.fill('still open:\nthe empty case');
+  await button('Retry').click();
+  await onDisk(id, 'in-progress');
+  assert.match(readFileSync(file(id), 'utf8'), /the empty case/);
+  await dialog().waitFor({ state: 'detached' });
+});
+
+test('a forced text the server rejects keeps its field, text, Retry and Force', async () => {
+  const id = ticket('bad force', 'in-progress');
+  await drag(id, 'signoff');
+  const what = dialog().getByLabel('What was done');
+  // Set, not typed: Firefox leaves the control character out of fill().
+  await what.evaluate((t: HTMLTextAreaElement) => {
+    t.value = 'a\u0007b';
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await button('Force (f)').click();
+  await button('Yes, force').click();
+  await dialog().getByText('U+0007').waitFor();
+  assert.equal(await what.inputValue(), 'a\u0007b');
+  assert.equal(await button('Retry').count(), 1);
+  await what.fill('ab');
+  await button('Force (f)').click();
+  await button('Yes, force').click();
+  await onDisk(id, 'signoff');
+  assert.equal(show(id).outcome.what, 'ab');
+});
+
+test('in a bulk retry one ticket is rejected for its text while the other moves', async () => {
+  // Only the one out of signoff is sent the note.
+  const ids = [ticket('bulk note', 'signoff'), ticket('bulk plain')];
+  await page.reload();
+  for (const id of ids) await pick(id);
+  await drag(ids[0], 'human');
+  const note = dialog().getByLabel('What is still open');
+  await note.fill('open:\n# heading');
+  await dialog().getByLabel('Question').fill('which?');
+  await button('Retry').click();
+  await onDisk(ids[1], 'human');
+  await dialog().getByText('rephrase it').waitFor();
+  assert.equal(await note.inputValue(), 'open:\n# heading');
+  assert.equal(show(ids[0]).status, 'signoff');
+  await note.fill('open');
+  await button('Retry').click();
+  // Now the gate asks it for the question, which is still there from before.
+  await dialog().getByLabel('Question').waitFor();
+  assert.equal(await dialog().getByLabel('Question').inputValue(), 'which?');
+  await button('Retry').click();
+  await onDisk(ids[0], 'human');
+});
+
 test('a note asked first survives a later gate refusal and the force', async () => {
   const id = ticket('note then gate', 'signoff');
   await drag(id, 'human');

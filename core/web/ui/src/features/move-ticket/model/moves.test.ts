@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { neededFields, overlay, ready, retries, settled, worthTelling, type MoveResult } from './moves.ts';
+import { neededFields, merge, overlay, ready, retries, settled, worthTelling, type MoveResult } from './moves.ts';
 
 const t = (id: string, status: string, at = '2026-01-01T10:00:00Z') => ({ id, handle: id, title: id, status, updated_at: at });
 const board = (...ts: ReturnType<typeof t>[]) => ({
@@ -59,6 +59,17 @@ test('needed fields and blank values', () => {
     assert.equal(ready(['note'], { note: blank as string }), false);
   assert.equal(ready(['note'], { note: 'x' }), true);
   assert.equal(ready([], {}), true);
+});
+
+test('an answer to a retry keeps the refusal, and so the typed text, unless a retry makes no sense', () => {
+  const old = refused('a', ['note']);
+  const error = (status: number): MoveResult => ({ id: 'a', moved: false, status, error: `e${status}` });
+  for (const status of [400, 500]) assert.deepEqual(merge(old, error(status)), { ...error(status), refusal: old.refusal });
+  // Kept over a second bad answer too.
+  assert.deepEqual(merge(merge(old, error(400)), error(400)).refusal, old.refusal);
+  const again = { ...refused('a', ['question']), status: 409, error: 'refused' };
+  for (const now of [error(404), error(409), again, { id: 'a', moved: true }, { id: 'a', moved: false, unchanged: true }]) assert.equal(merge(old, now), now);
+  assert.equal(merge(undefined, error(400)).refusal, undefined);
 });
 
 test('worthTelling', () => {

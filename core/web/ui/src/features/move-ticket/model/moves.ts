@@ -14,6 +14,8 @@ export interface MoveResult {
   overrode?: { message: string }[];
   trim_error?: string;
   error?: string;
+  // What the single move would have answered.
+  status?: number;
   ticket?: { updated_at?: string };
 }
 
@@ -83,6 +85,15 @@ export function settled(pending: Pendings, data: Tickets): Pendings {
 export interface Group {
   ids: string[];
   body: Record<string, string | boolean>;
+}
+
+// What a retried ticket shows now. An answer that rejects the request and not
+// the ticket (400 for the typed text, 500) keeps the refusal, and with it the
+// fields, Retry and Force: typed text is only dropped where a retry makes no
+// sense, 404 and 409 (moved meanwhile). A new refusal carries its own.
+export function merge(old: MoveResult | undefined, now: MoveResult): MoveResult {
+  if (!old?.refusal || now.refusal || !now.error || now.status === 404 || now.status === 409) return now;
+  return { ...now, refusal: old.refusal };
 }
 
 export function neededFields(results: MoveResult[], asked: Record<string, string[]>): string[] {

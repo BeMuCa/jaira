@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: review
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,21 +21,46 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-22T00:46:18Z
+updated-at: 2026-12-22T01:09:47Z
 updated-by: Kinan
-claimed-by: DZQ75T-3491101
-claimed-at: 2026-12-22T00:20:24Z
-outcome-what: "Web board: drag and drop, multi-select, m lane picker and force; every move names the lane the page showed (from) and is refused when the ticket has left it, in a bulk move under any spelling of the ticket's id and never decided by order; a late refusal is still shown after a board switch; the Shift anchor follows the picks"
-outcome-why: "Moving tickets in the browser needs the same gates as jaira move, and must not undo another session's move"
-outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts (38 cases) and the Go tests (TestWebBulkMoveFromIsKeyedByTicket for the lane check); DoD 10 is a person's check and is open"
-review-summary: "none"
-round: 6
-back-from: critique
+claimed-by: DZQ75T-1667167
+claimed-at: 2026-12-22T01:09:36Z
+outcome-what: "Web board: drag and drop, multi-select, m lane picker and force; every move names the lane the page showed (from); a Retry or Force answered with an error for the typed text (400, 500) now keeps the refusal, so the field, the text, Retry and Force stay, in single and bulk retries"
+outcome-why: "Moving tickets in the browser needs the same gates as jaira move, must not undo another session's move, and must not throw away what the person typed"
+outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts, moves.test.ts and the Go tests; DoD 10 is a person's check and is open. Checked for the fix: concurrency (moved meanwhile stays 409, no Retry), error paths (400, 500, 404, 409, request refused as a whole), unusual input (heading and checklist lines, control character), permissions (no new trust, error drawn as text)"
+review-summary: "Full review at aabac02c. Cards on the web board can be dragged onto a lane, one or several picked with Ctrl/Cmd- or Shift-click; the key m does the same with a lane list. The page shows the card in the new lane at once and sends one request to tickets/move. The server judges each ticket with the gates of jaira move. A refused card goes back, and a dialog shows the reasons, asks only for the fields the refusal names, and offers Retry, or Force behind a second confirm. Every move names the lane the person saw; core/move checks it inside the locked write, so a ticket another session moved meanwhile is refused, with Force too. Refreshing waits while a card is dragged. An answer that arrives after a board switch is still shown, with nothing to act on."
+round: 7
+back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "Round 6 (05f4a3a6, db941b25, merge 691b2fbe) removed: core/web/from.go, the refusal of one JSON object with the same from key sent twice, with its test rows and its words in spec and release note; the last lane named now counts, as for every other repeated field. Left: nothing else found. Round 4 (d3cd8f60) removed: the lane check and its refusal text written twice, now move.CheckFrom, called by core/move and web_move.go; the second-board fixture written three times in the e2e test. Left: two ways to stage in core/move (the CLI needs the one before the gate), the early check in web_move.go (it answers before the note and outcome guards), two drag types, MoveDialog's own key check, overlapping drag-end listeners, doubled drop handlers in Board.svelte (YWGZM3 edits it). Earlier rounds removed: request-group type written three times, the 'first' flag of send(), dialog checks and CSS without effect, two unused exports, repeated e2e blocks. Older fault filed as 78F7CD."
+review-gaps: |-
+  blocker: DoD 9 (keeps what was already typed) and lost input - core/web/ui/src/features/move-ticket/model/move.svelte.ts send(): when a Retry or Force is answered with a 400 for the typed text, the refusal is replaced by the error, so the text field, Retry and Force vanish and the typed text is gone, while the message says "rephrase it"; a send-back note with a line "- [ ] ..." or "# ..." after its first line does it, as does a pasted control character in a question; reproduced in Chromium
+  note: limit: move.svelte.ts send() - when the answer of a Retry breaks off, the dialog keeps the old refusal below the error, as the comment there says; the card shows the true lane and another Retry or Force writes nothing (moved meanwhile), so no wrong result is stored
+  note: elsewhere: Z5WFVA - Accept in the ticket panel sends no from (core/web/ui/src/features/edit-ticket/ui/Actions.svelte:89), so it can finish a ticket another session sent back
+  note: elsewhere: core/role/role_test.go:1085 TestHerdrHcTabListSaysWhichTerminalDidNotAnswer/ls_hangs failed once in the full race run on a busy host (load about 20), 3 of 3 green alone; this branch does not touch core/role
 test-verdict: "pass: round after fix at db5bcce5 on the merged tree. go vet clean, go test -race -count=1 ./... RC=0 (41 ok), node tests 202/202, dist equals a fresh build; browser suite Chromium 38/38, Firefox 37/38 (the one failure is 78F7CD 't.data.lanes is undefined'). Built server: from keyed by handle, full id, prefix, lower case, both id orders, disagreeing spellings (400), stranger keys (400), unresolvable id beside a ticket that moves, no from: all as demanded; 20 rounds of two API movers plus CLI: no double move. Drag, m and CLI move while the panel holds unsaved text (save failing and working, both browsers): move lands, text kept and saved afterwards. DoD 1-9 hold; DoD 10 (seen by a person) left unticked for the person."
 hunt-verdict: "pass: bughunt done at db5bcce5, 0 change, 1 pre-existing (note of 00:29 for the person: the panel's Accept, from 7VBM68, sends no 'from', so a stale panel can move a ticket to done; same subject as this goal, not filed)"
+review-verdict: "send-back: DoD 9 - a note or question the server answers with 400 on Retry is thrown away with its field, though the message asks to rephrase it"
+review-round: 6
+review-verdict-gaps: |-
+  blocker: DoD 9 (keeps what was already typed) and lost input - core/web/ui/src/features/move-ticket/model/move.svelte.ts send(): when a Retry or Force is answered with a 400 for the typed text, the refusal is replaced by the error, so the text field, Retry and Force vanish and the typed text is gone, while the message says "rephrase it"; a send-back note with a line "- [ ] ..." or "# ..." after its first line does it, as does a pasted control character in a question; reproduced in Chromium
+  note: limit: move.svelte.ts send() - when the answer of a Retry breaks off, the dialog keeps the old refusal below the error, as the comment there says; the card shows the true lane and another Retry or Force writes nothing (moved meanwhile), so no wrong result is stored
+  note: elsewhere: Z5WFVA - Accept in the ticket panel sends no from (core/web/ui/src/features/edit-ticket/ui/Actions.svelte:89), so it can finish a ticket another session sent back
+  note: elsewhere: core/role/role_test.go:1085 TestHerdrHcTabListSaysWhichTerminalDidNotAnswer/ls_hangs failed once in the full race run on a busy host (load about 20), 3 of 3 green alone; this branch does not touch core/role
+review-check: |-
+  Do this on the umbrella branch feat/web-board, on a throwaway board, never the real one.
+  1. In the repository run: git switch feat/web-board && docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e GOFLAGS=-buildvcs=false -v "$PWD":/src -v /tmp:/out -w /src golang:1.27 go build -o /out/jaira-try ./cmd/jaira  - it ends without an error.
+  2. Run: export HOME=$(mktemp -d); export JAIRA_HOME=$HOME/.jaira; mkdir $HOME/try; cd $HOME/try; git init -q; git config user.name try; git config user.email try@example.invalid; git commit -q --allow-empty -m init; /tmp/jaira-try init
+  3. Run: for n in one two three four; do id=$(/tmp/jaira-try create "card $n" --goal g --context c --dod d --assignee try --json | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p'); /tmp/jaira-try move $id --to todo; done
+  4. Run: /tmp/jaira-try web --no-open --port 0  and open the printed address in your own browser - four cards are in todo.
+  5. seen by a person: drag "card one" slowly over a wide lane and over a thin empty strip - the lane and the strip light up. Press Esc - the card is back in todo.
+  6. seen by a person: Ctrl-click "card two", "card three" and "card four", then drag one of them - the picture at the pointer shows the number 3. Press Esc - all three are back in todo. Press Esc again - no card is marked any more.
+  7. seen by a person: switch between dark and light theme in the settings and repeat steps 5 and 6 - highlight and number are easy to see in both.
+  8. Drop "card one" on backlog - it moves at once, no dialog.
+  9. Drop "card two" on the lane HITL (human) - it goes back to todo and a dialog asks for a question. Type one, press Retry - the card moves.
+  10. Drag "card two" from HITL to todo - the dialog asks what is still open. Type two lines, the second one: - [ ] the empty case  Press Retry - a message says to rephrase it, and your text is still in the field with Retry below it. Change the second line to: the empty case  Press Retry - the card moves.
+  11. Ctrl-click "card three", press m, choose the backlog lane with the arrow keys, press Enter - the card moves.
+  12. Stop the server with Ctrl-C and close this terminal, so HOME is your own again.
 ---
 
 # Web drag and drop: move tickets between lanes, one or many
@@ -59,7 +84,7 @@ hunt-verdict: "pass: bughunt done at db5bcce5, 0 change, 1 pre-existing (note of
 - [x] failure and concurrency: a network error or a 404/409 per ticket puts the card back and shows the message; a board answer older than the move does not make the card jump back; the live refresh always resumes, also when the dragged card or the board leaves the page mid-drag; a card whose move is in flight cannot be dragged again; trim_error and push_error of a landed move are shown
   proof: e2e 'a landed card does not jump back when the board answers late' (app/model/store.svelte.ts assigns only changed keys); 'a card in flight stays put'; 'a board switched during a retry of two groups still sends the second'
 - [x] a retry sends each ticket only the fields it was asked for (a note never lands on a ticket that needed none) and keeps what was already typed when the next refusal is a different one: signoff back to in-progress with a note, then refused by a gate, then forced, still stores the note
-  proof: core/web/ui/e2e/move.e2e.ts: 'a note asked first survives a later gate refusal and the force' (signoff to human); core/web/ui/src/features/move-ticket/model/moves.test.ts 'retries: each ticket gets only the fields it was ever asked for'
+  proof: core/web/ui/src/features/move-ticket/model/moves.ts merge(); moves.test.ts 'an answer to a retry keeps the refusal'; move.e2e.ts 'a retried note the server rejects...', 'a forced text the server rejects...', 'in a bulk retry one ticket is rejected...'
 - [ ] seen by a person: in your own browser, drag one card and then three Ctrl-clicked cards: the drag image shows the count badge, the target lane and a thin empty strip light up, Esc puts the cards back, in dark and light theme
 
 ## Options
@@ -277,3 +302,20 @@ Gates: go vet, go test -race ./..., npm test 202/202, dist rebuilt with no diffe
 - **2026-12-22 00:32 · Kinan** — Dispatcher: the hunt's pre-existing finding of 00:29 (panel Accept sends no from) is already filed as Z5WFVA by critique round 6. Nothing further to decide on it here.
 - **2026-12-22 00:39 · Kinan** — Teamlead 2026-12-22: CI (bash scripts/check-ticket-commits.sh origin/master HEAD) refuses a commit that carries only a ticket file. Commit the ticket file with code only; at signoff its last state stays uncommitted in the worktree and the teamlead takes it into the merge commit. The check is red on 6e724f62 (78F7CD), known and the teamlead's to clear. The hunt closed at db5bcce5; an umbrella merge with conflicts only in dist needs no new hunt.
 - **2026-12-22 00:46 · Kinan** — Merged origin/feat/web-board c0cb7f9b (78F7CD) into feat/8bkbnk. Conflicts only in core/web/ui/dist (index.html, index bundle); rebuilt from source, no source conflict. Gates on the merged tree: go vet ok; go test -race ./... 41 packages ok (docker golang:1.27, no root-owned files); npm test 214/214; second dist build no difference; e2e Chromium 38/38, Firefox 38/38 three times. Browser probe (Chromium and Firefox, with and without the event stream, proxy drops the socket mid-answer after the server applied the move): single and two-card move show 'the answer from jaira web broke off or is not JSON', cards sit in the server's lane, no page error. Left as is, not repaired: when a RETRY's answer breaks off, the lane is right but the dialog still lists the ticket as 'refused' with Retry and Force; pressing Retry answers 'moved meanwhile, nothing was written' (features/move-ticket/model/move.svelte.ts, send() keeps old results when d.results is not empty).
+- **2026-12-22 01:00 · Kinan** — review: done at aabac02c
+- **2026-12-22 01:00 · Kinan** — review: DoD 9 - a Retry that the server answers with 400 throws away what the person typed.
+
+What happens: drag a ticket from signoff to in-progress. Type as the note: still open: / next line: - [ ] the empty case. Press Retry. The dialog says "the note holds a line that starts like a heading, a checklist item or a note; rephrase it", but the text field, Retry and Force are gone and only Close is left. The text is lost. A second line starting with "# " does the same, and so does a control character pasted into a question. A plain "- one" list is fine. Reproduced in Chromium on a build of aabac02c.
+
+Where: core/web/ui/src/features/move-ticket/model/move.svelte.ts, send(), the loop at its end: d.results[i] = r replaces the old result. The new one has error and status 400 but no refusal, and neededFields, Retry and Force in ui/MoveDialog.svelte only look at results with a refusal.
+
+Fix: when the ticket had a refusal and the new answer is status 400 without one, keep the old refusal and show the new error beside it. Add status to MoveResult in moves.ts. Refusals carry an error text too, so MoveDialog must not simply print r.error for every refused ticket. Leave 409 (moved meanwhile) and 404 as they are: no Retry there, on purpose. A request refused as a whole already keeps the field.
+
+Test: one case in core/web/ui/e2e/move.e2e.ts: the note above, Retry, the message is shown, the field still holds the text, change the line, Retry, the ticket is in in-progress and the note is in the file. Run it for Force too, or cover the merge of the two results in moves.test.ts. Rebuild dist. No new release note line needed.
+
+The broken-off answer of a Retry (note of 00:46) needs no work: the error is shown, the card is in its true lane, and Retry or Force writes nothing.
+
+Checked at aabac02c: npm test 214/214, dist rebuilt identical, e2e 38/38 in Chromium and in Firefox, go vet ok, go test -race ./... green except core/role TestHerdrHcTabListSaysWhichTerminalDidNotAnswer once under load (3 of 3 green alone, package not touched here).
+- **2026-12-22 01:02 · Kinan** — Teamlead 2026-12-22: Go caches off /tmp (16 GB, shared, ran full). Mount ~/.cache/jaira-go for GOCACHE and GOMODCACHE in every docker golang run. A test failing with 'no space left on device' is rerun, it is no finding.
+- **2026-12-22 01:06 · Kinan** — Teamlead 2026-12-22: origin/feat/web-board is now d5ffe333 (F1KZNF merged). Merge it after the Retry fix and before testing, so testing, hunt and review cover the merged head once.
+- **2026-12-22 01:09 · Kinan** — Retry/Force answer keeps the refusal (so field, text, Retry, Force) for every error except 404 and 409, as the review note said (merge() in moves.ts). The page cannot tell 'moved meanwhile' from the other 409s, so these still drop typed text on a Retry: file older than its ref (ticket.ErrStale), outcome_not_yours. Read from code, not reproduced. Telling them apart needs a flag from core/web, outside this ticket's folder. A board switch during a retry also hides the fields (existing: nothing to act on).

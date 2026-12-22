@@ -51,6 +51,8 @@
         <strong>{d.names[r.id] ?? r.id}</strong>
         {#if r.refusal}
           <span class="error">refused</span>
+          <!-- Not the refusal itself: what rejected the last retry of it. -->
+          {#if r.error && r.status !== 409}<p class="error" role="alert">{r.error}</p>{/if}
           <ul>
             {#each r.refusal.refused as v}<li>{v.message}</li>{/each}
           </ul>

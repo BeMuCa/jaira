@@ -1,6 +1,6 @@
 import type { BoardData } from '@/entities/board';
 import { postMove } from '../api/move';
-import { retries, worthTelling, type Group, type MoveResult, type Pendings, type Values } from './moves';
+import { merge, retries, worthTelling, type Group, type MoveResult, type Pendings, type Values } from './moves';
 import { draggable } from './select';
 
 // What one move still has to say, and what it was asked for so far.
@@ -122,7 +122,7 @@ async function send(d: Dialog, groups: Group[]) {
     for (const r of results) {
       const i = d.results.findIndex((x) => x.id === r.id);
       if (i < 0) d.results.push(r);
-      else d.results[i] = r;
+      else d.results[i] = merge(d.results[i], r);
     }
   }
   d.busy = false;
