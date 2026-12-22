@@ -1866,8 +1866,8 @@ for (const [how, refuse, again] of [
 }
 
 for (const [name, method, path, send] of WRITES) {
-  // What the page calls the change: the milestone it is about.
-  const about = (m: Road) => ({ create: `new-${m.a}`, connect: m.b })[name] ?? m.a;
+  // What the page calls the change: the milestone it is about, and the place.
+  const about = (m: Road) => ({ create: `new-${m.a} after ${m.a}`, connect: `${m.b} after ${m.a}` })[name] ?? m.a;
 
   test(`a ${name} refused after its dialog was closed is told on the page`, async () => {
     const m = await roadmaps();
@@ -2116,34 +2116,99 @@ test('a refused change sent again after a rename ends its line', async () => {
   assert.equal(await refusals().count(), 0);
 });
 
+// Holds the writes to these paths; answer(i, refuse) lets the ith one go.
+async function heldWrites(method: string, path: RegExp) {
+  const held: ((refuse: boolean) => void)[] = [];
+  await page.route((u) => path.test(u.pathname), async (r) => {
+    if (r.request().method() !== method) return r.fallback();
+    const refuse = await new Promise<boolean>((open) => held.push(open));
+    await (refuse ? r.fulfill({ status: 409, json: { error: 'refused' } }) : r.continue());
+  });
+  return async (i: number, refuse: boolean) => {
+    await until(async () => held.length > i, 'the write was not sent');
+    const answered = page.waitForResponse((r) => r.request().method() === method && path.test(new URL(r.url()).pathname));
+    held[i](refuse);
+    await answered;
+    await page.waitForTimeout(500);
+  };
+}
+const escape = async () => {
+  await page.keyboard.press('Escape');
+  await until(async () => (await modal().count()) === 0, 'Escape left the dialog open');
+};
+const saveEdit = async (m: Road, shownAs: string, name: string, goal = '') => {
+  await m.bubble(shownAs).click();
+  await press('Edit');
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Goal').fill(goal);
+  await press('Save');
+};
+const EDIT = /\/milestones\/[^/]+$/;
+
 for (const [end, lines] of [['lands', 0], ['is refused too', 1]] as const) {
-  test(`a refusal of an older send is dropped, and the newer one ${end}`, async () => {
+  test(`a refusal of an older send of the same change is dropped, and the newer one ${end}`, async () => {
     const m = await roadmaps();
-    const held: ((refuse: boolean) => void)[] = [];
-    await page.route((u) => /\/milestones\/[^/]+$/.test(u.pathname), async (r) => {
-      if (r.request().method() !== 'PATCH') return r.fallback();
-      const refuse = await new Promise<boolean>((open) => held.push(open));
-      await (refuse ? r.fulfill({ status: 409, json: { error: 'refused' } }) : r.continue());
-    });
-    for (const name of [`${m.a}-one`, `${m.a}-two`]) {
-      await edit(m);
-      await page.getByLabel('Name', { exact: true }).fill(name);
-      await press('Save');
-      await page.keyboard.press('Escape');
-      await until(async () => (await modal().count()) === 0, 'Escape left the dialog open');
+    const answer = await heldWrites('PATCH', EDIT);
+    for (let i = 0; i < 2; i++) {
+      await saveEdit(m, m.a, `${m.a}-one`);
+      await escape();
     }
-    const answer = async (i: number, refuse: boolean) => {
-      const answered = page.waitForResponse((r) => r.request().method() === 'PATCH');
-      held[i](refuse);
-      await answered;
-      await page.waitForTimeout(500);
-    };
     await answer(0, true);
     assert.equal(await refusals().count(), 0);
     await answer(1, end !== 'lands');
     assert.equal(await refusals().count(), lines);
   });
 }
+
+for (const [other, name, goal] of [['another name', 'two', ''], ['only a new goal', '', 'ship it']] as const) {
+  test(`a refused rename stays when ${other} is saved, and goes when it is sent again`, async () => {
+    const m = await roadmaps();
+    const answer = await heldWrites('PATCH', EDIT);
+    await saveEdit(m, m.a, `${m.a}-one`);
+    await escape();
+    const second = name ? `${m.a}-${name}` : m.a;
+    await saveEdit(m, m.a, second, goal);
+    await escape();
+    await answer(0, true);
+    assert.equal(await refusals().count(), 1);
+    await answer(1, false);
+    assert.equal(await refusals().count(), 1);
+    assert.match(await refusals().innerText(), new RegExp(`name ${m.a}-one`));
+    await page.unrouteAll();
+    await saveEdit(m, second, `${m.a}-one`);
+    await until(async () => (await modal().count()) === 0, 'the rename sent again left its dialog open');
+    assert.equal(await refusals().count(), 0);
+  });
+}
+
+test('a refused connect stays when another place is connected, and goes when it is sent again', async () => {
+  const m = await roadmaps();
+  const c = `${m.a}-c`;
+  await page.evaluate(async (name) => {
+    const key = location.hash.split('/')[1];
+    await fetch(`/api/repos/${key}/milestones`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, goal: '', after: [] }) });
+  }, c);
+  await m.bubble(c).waitFor();
+  const connectAt = async (at: string) => {
+    await m.bubble(at).click();
+    await press(`Add a milestone after ${at}`);
+    await press('Connect an existing one');
+    await modal().getByRole('button', { name: m.b, exact: true }).click();
+  };
+  const answer = await heldWrites('POST', /\/connect$/);
+  await connectAt(m.a);
+  await escape();
+  await connectAt(c);
+  await escape();
+  await answer(0, true);
+  await answer(1, false);
+  assert.equal(await refusals().count(), 1);
+  assert.match(await refusals().innerText(), new RegExp(`Connect ${m.b} after ${m.a} failed`));
+  await page.unrouteAll();
+  await connectAt(m.a);
+  await until(async () => (await modal().count()) === 0, 'the connect sent again left its dialog open');
+  assert.equal(await refusals().count(), 0);
+});
 
 test('a repo switch clears the roadmap notice', async () => {
   const m = await roadmaps();

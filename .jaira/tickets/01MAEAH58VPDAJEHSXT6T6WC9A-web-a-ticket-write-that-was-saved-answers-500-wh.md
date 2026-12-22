@@ -1,7 +1,7 @@
 ---
 id: 01MAEAH58VPDAJEHSXT6T6WC9A
 title: "Web: a ticket write that was saved answers 500 when its ref cannot be queued"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -20,7 +20,7 @@ related: []
 follows: 01MADCS4JCQQG3SES03NTQ4YRM
 commits: []
 created-at: 2026-12-22T07:30:23Z
-updated-at: 2026-12-22T13:20:01Z
+updated-at: 2026-12-22T13:39:24Z
 updated-by: Kinan
 claimed-by: DZQ75T-1165988
 claimed-at: 2026-12-22T10:08:01Z
@@ -32,8 +32,10 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "Round 1 folded msRecorder and recordLog into lateRecorder, dropped the untrue fallback of msDone, folded three send hooks and four copies of the send step into noted in shared/lib/push.ts, and brought spec lines 104 and 109 up to date. Round 2 at 65265fbc: all three made as asked, no export, import or index entry left over. Left: draft.svelte.ts of create-ticket uses the type Draft without importing it, older than this branch; Recorded.add beside note; Unqueued.svelte beside the loop in RoadmapPage.svelte; the not_queued text of a bulk move can name a ticket a later move of the batch queued."
-test-verdict: "fail: suites green, but the not-queued message names 'jaira resolve <H>', which only lists the field; --take-ours is what sends it (definition of done 2)"
+review-gaps: |-
+  Round 1 folded msRecorder and recordLog into lateRecorder, dropped the untrue fallback of msDone, folded three send hooks and four copies of the send step into noted in shared/lib/push.ts, and brought spec lines 104 and 109 up to date. Round 2 at 65265fbc: all three made as asked, no export, import or index entry left over. Left: draft.svelte.ts of create-ticket uses the type Draft without importing it, older than this branch; Recorded.add beside note; Unqueued.svelte beside the loop in RoadmapPage.svelte; the not_queued text of a bulk move can name a ticket a later move of the batch queued.
+  Round 3 at fd20f159: none to cut. Recorded.into replaces the three ifs that a refused move would have repeated; writeFailure takes the record as a parameter, which only the ticket writes fill.
+test-verdict: "pass: 14c52ae4, own clone: go vet ok, core/web ok, internal/cli ok on the second -race run (first run red in one timing subtest, see note), npm test 477/477, build leaves dist unchanged, e2e 120/120 Chromium and Firefox. By hand with a second clone: after an unqueued note, title and tag the new message followed word for word delivers all three; a refused single move with typed text and a broken queue answers 409 with not_queued, keeps text and lane, claims nothing when nothing was typed."
 hunt-verdict: "fail: bughunt done at 65265fbc, 1 change (not a blocker, rides along with the round testing starts), 1 pre-existing filed as 8YD0P2"
 ---
 
@@ -116,3 +118,7 @@ Considered and left: Recorded.add in core/web/write.go beside note in web_late.g
 - **2026-12-22 13:07 · Kinan** — testing: note: edge: after one unqueued note, title or tag on an existing ticket the next write is held every time (6 of 6 plus 3 of 3), not only sometimes; the answer says 'change the ticket once more: that sends all of it. If it is held then, jaira resolve <H> settles it', and a bare resolve only lists the field. resolve --take-ours reaches the second clone. Fix if wanted: name --take-ours in the three texts of web_late.go.
 - **2026-12-22 13:08 · Kinan** — testing: class: the not-queued message names a command that does not do what it says; example: after an unqueued note, title or tag the next write is held every time, and the message says 'jaira resolve <H>' settles it, but the bare command only lists the field. fix: internal/cli/web_late.go, text of Record: say that 'jaira resolve <H>' shows both sides and 'jaira resolve <H> --take-ours' keeps this one and sends it; check the other two texts and the release note for the same; the Go test follows the text word by word. Rides along: the bughunt change note on core/web/write.go, a refused single move that had saved typed text answers 409 without not_queued, queued and unqueued.
 - **2026-12-22 13:19 · Kinan** — Testing and bughunt notes fixed: the not-queued text of a ticket write names 'jaira resolve <H> --take-ours' (only Record's text names resolve; release note and spec had no such wording), and writeFailure puts queued, unqueued and not_queued beside a refused move.
+- **2026-12-22 13:21 · Kinan** — critique at fd20f159, read only 65265fbc..14c52ae4 without dist: no findings. A refused single move carries queued, unqueued and not_queued only from its own record: moveOne empties it under the write lock, and a move with no typed text saves nothing, so its 409 looks as before. Only the two move refusals use the new fields; every other refusal, and every roadmap refusal, is the plain error as before. The 200 answers are built from the same three fields as before. 'jaira resolve --take-ours' exists and no other text of the web names a bare resolve. Let stand: a single move sent without 'from' that saved text and then fails with something other than a gate refusal (a stale ticket) answers the plain error without these fields; the page never sends that. No suite was run in this lane.
+- **2026-12-22 13:21 · Kinan** — hunt report: 0 new findings; the refused single move now carries not_queued/queued/unqueued (core/web/write.go writeFailure), its only other caller roadmapWrite passes none and needs none; the 'resolve --take-ours' advice matches the command and ours is the queued local content; the after-write-error finding (pre-existing) is unchanged | read as a diff since 65265fbc: write.go, roadmap.go, web_late.go, spec line | ran: the four Go tests this round touched (ok); no full suite, no e2e
+- **2026-12-22 13:22 · Kinan** — bughunt: done at 14c52ae4 - 0 findings, follow-up hunt of the diff since 65265fbc; concurrency, error paths, input, permissions checked; files: core/web/write.go core/web/roadmap.go internal/cli/web_late.go internal/cli/web_move.go internal/cli/web_roadmap.go internal/cli/web_source.go internal/cli/web_write.go core/web/ui/src/app/App.svelte core/web/ui/src/entities/milestone/model/types.ts core/web/ui/src/features/create-ticket/index.ts core/web/ui/src/features/create-ticket/model/draft.svelte.ts core/web/ui/src/features/edit-ticket/api/write.ts core/web/ui/src/features/edit-ticket/index.ts core/web/ui/src/features/edit-ticket/model/notices.ts core/web/ui/src/features/edit-ticket/model/store.svelte.ts core/web/ui/src/features/edit-ticket/ui/Actions.svelte core/web/ui/src/features/edit-ticket/ui/Unqueued.svelte core/web/ui/src/features/move-ticket/api/move.ts core/web/ui/src/features/move-ticket/model/move.svelte.ts core/web/ui/src/features/move-ticket/model/moves.ts core/web/ui/src/features/move-ticket/ui/MoveDialog.svelte core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte core/web/ui/src/shared/lib/push.ts core/web/ui/src/widgets/ticket-panel/ui/TicketPanel.svelte
+- **2026-12-22 13:39 · Kinan** — testing: note: flaky test: TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised/reject fails now and then under -race (1 full run; 2/40 and 2/100 alone at 14c52ae4, 4/100 at 65265fbc). The second reject is answered 'your change was merged into theirs and goes out with the next send', so grace does not have it yet; one more write delivered it in 6 of 6. Not a product fault, but it can turn CI red. Fix: in the test, when push_error says next send, make one more write before grace fetches, as the edit subtest handles 'held'.

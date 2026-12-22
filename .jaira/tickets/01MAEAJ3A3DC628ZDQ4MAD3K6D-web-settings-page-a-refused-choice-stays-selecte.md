@@ -20,7 +20,7 @@ related: []
 follows: 01MAD5QC7QA7YAADA2KMCF12T1
 commits: []
 created-at: 2026-12-22T07:30:54Z
-updated-at: 2026-12-22T13:07:38Z
+updated-at: 2026-12-22T13:21:44Z
 updated-by: Kinan
 claimed-by: DZQ75T-513609
 claimed-at: 2026-12-22T11:00:58Z
@@ -69,3 +69,4 @@ Checked for the same fault elsewhere: Theme cannot be refused; the ticket panel'
 - **2026-12-22 10:58 · Kinan** — critique at 60f1f1e1, whole diff read, no finding. Let stand: picks are compared by value, so the same value picked twice is dropped at the first answer; the select still ends on the saved value. Older than this ticket: write() does not clear a row's error when a newer save of that row lands after an older refusal, so the refusal stays beside Saved.
 - **2026-12-22 13:00 · Kinan** — hunt report: 0 findings | read whole: SettingsPage.svelte, shown.ts | not checked: test files, e2e, spec doc and release notes not read; no browser run, UI timing findings are by reading
 - **2026-12-22 13:01 · Kinan** — bughunt: done at 65265fbc - 0 findings, first hunt; concurrency, error paths, input, permissions checked; files: core/web/ui/src/pages/settings/ui/SettingsPage.svelte
+- **2026-12-22 13:21 · Kinan** — bughunt: done at 14c52ae4 - 0 findings, follow-up hunt: no change of this ticket's own since 65265fbc, nothing read; files: core/web/ui/src/pages/settings/ui/SettingsPage.svelte

@@ -20,7 +20,7 @@ related: []
 follows: 01MAD5QC7QA7YAADA2KMCF12T1
 commits: []
 created-at: 2026-12-22T08:33:18Z
-updated-at: 2026-12-22T13:07:35Z
+updated-at: 2026-12-22T13:21:40Z
 updated-by: Kinan
 claimed-by: DZQ75T-513609
 claimed-at: 2026-12-22T11:00:56Z
@@ -77,3 +77,4 @@ The other settings rows send one value each and undo nothing, so they get no ver
 - **2026-12-22 13:00 · Kinan** — bughunt: pre-existing: internal/tui/defaultboard.go:125-143 (also 'jaira lanes default', internal/cli/lanes.go:380-415) - class: the other writers of the default board take no lock and check no version; example: the terminal default-board screen is open, the web page saves, then the terminal saves its old selection and the web save is gone without a word. The web-to-web case is covered. read.
 - **2026-12-22 13:00 · Kinan** — hunt report: 1 finding (0 change), note on FXDNZS | read whole: web_config.go, core/web/config.go, edit-settings, SettingsPage.svelte, shown.ts | not checked: test files, e2e, spec doc and release notes not read; no browser run, UI timing findings are by reading
 - **2026-12-22 13:01 · Kinan** — bughunt: done at 65265fbc - 1 finding (0 change, 1 pre-existing), first hunt; concurrency, error paths, input, permissions checked; files: core/web/config.go internal/cli/web_config.go core/web/ui/src/features/edit-settings/model/settings.ts core/web/ui/src/features/edit-settings/model/types.ts core/web/ui/src/pages/settings/ui/SettingsPage.svelte
+- **2026-12-22 13:21 · Kinan** — bughunt: done at 14c52ae4 - 0 findings, follow-up hunt: no change of this ticket's own since 65265fbc, nothing read; files: core/web/config.go internal/cli/web_config.go core/web/ui/src/features/edit-settings/model/settings.ts core/web/ui/src/features/edit-settings/model/types.ts core/web/ui/src/pages/settings/ui/SettingsPage.svelte

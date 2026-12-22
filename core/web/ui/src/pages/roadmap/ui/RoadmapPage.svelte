@@ -26,8 +26,10 @@
   let data = $state<Roadmap | null>(null);
   let loadError = $state('');
   let notice = $state(''); // a write that stands although the remote could not be reached
-  // Refusals whose dialog was closed, by what was asked of which milestone
-  // (a name can change in between); what and why are what the page says.
+  // Refusals whose dialog was closed, by the change: the action, the milestone ID
+  // (a name can change in between) and everything the request sends. Only the
+  // same change sent again ends a line: one line too many is better than a change
+  // that failed in silence. what and why are what the page says.
   let refused = $state<Record<string, { what: string; why: string }>>({});
   let sel = $state<Target>({ kind: 'bubble', id: '' }); // settles on the first bubble once there is a roadmap
   let detail = $state(''); // the milestone whose tickets are listed
@@ -39,7 +41,7 @@
   let plus = $state<Connectable & { where: string }>({ after: [], choices: [], where: '' });
   let dialogError = $state('');
   let turn = 0; // moves when another dialog is asked for: a late answer leaves that one alone
-  const asked: Record<string, number> = {}; // sends per key: the newest one decides what the page says
+  const asked: Record<string, number> = {}; // sends per change: the newest one decides what the page says
   let dlg = $state<HTMLDialogElement>();
   let graph = $state<{ focusTarget(t: Target, keep?: boolean): void }>();
   let closing = false; // the dialog giving focus back must not move the selection
@@ -165,10 +167,19 @@
   }
 
   async function submit(f: MilestoneFields) {
-    const { mode, id } = form;
-    const what = mode === 'create' ? `Create ${f.name}` : `Edit ${labelOf(id)}`;
-    const key = mode === 'create' ? `create/${f.name}` : `edit/${id}`;
-    const w = await dialogWrite(key, what, () => (mode === 'create' ? createMilestone(repo, { ...f, after: plus.after }) : editMilestone(repo, id, f)));
+    const { mode, id, initial } = form;
+    const sent = mode === 'create' ? { ...f, after: plus.after } : f;
+    // What tells two lines apart: of an edit, the fields that differ from what the form showed.
+    const changed = [
+      f.name !== initial.name && `name ${f.name}`,
+      f.goal !== initial.goal && `goal "${f.goal}"`,
+      f.after && f.after.join(', ') !== initial.after && `after "${f.after.join(', ')}"`,
+    ].filter(Boolean).join(', ');
+    const what = mode === 'create'
+      ? `Create ${f.name} ${whereText(plus.after)}${f.goal ? `, goal "${f.goal}"` : ''}`
+      : `Edit ${labelOf(id)}${changed ? ` (${changed})` : ''}`;
+    const key = `${mode}/${id}/${JSON.stringify(sent)}`;
+    const w = await dialogWrite(key, what, () => (mode === 'create' ? createMilestone(repo, sent) : editMilestone(repo, id, sent)));
     if (!w) return;
     const made = mode === 'create' ? w.id : id;
     if (made) sel = { kind: 'bubble', id: made };
@@ -176,9 +187,9 @@
   }
 
   async function pick(id: string) {
-    const what = `Connect ${plus.choices.find((c) => c.id === id)?.label ?? labelOf(id)}`;
+    const what = `Connect ${plus.choices.find((c) => c.id === id)?.label ?? labelOf(id)} ${whereText(plus.after)}`;
     try {
-      if (!(await dialogWrite(`connect/${id}`, what, () => connectMilestone(repo, id, plus.after)))) return;
+      if (!(await dialogWrite(`connect/${id}/${JSON.stringify(plus.after)}`, what, () => connectMilestone(repo, id, plus.after)))) return;
       sel = { kind: 'bubble', id };
       close();
     } catch (e) {

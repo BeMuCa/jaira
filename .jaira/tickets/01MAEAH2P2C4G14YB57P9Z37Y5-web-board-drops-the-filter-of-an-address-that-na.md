@@ -21,7 +21,7 @@ related: []
 follows: 01MACRZY6JKNN0333MT38HWPKK
 commits: []
 created-at: 2026-12-22T07:30:20Z
-updated-at: 2026-12-22T13:07:47Z
+updated-at: 2026-12-22T13:21:53Z
 updated-by: Kinan
 claimed-by: DZQ75T-1165988
 claimed-at: 2026-12-22T10:08:06Z
@@ -60,3 +60,4 @@ test-verdict: "pass: 65265fbc, clean clone: go vet ok, go test -race 42 packages
 - **2026-12-22 12:39 · Kinan** — critique at ab54c23f, whole diff read, no finding. The one condition sits in step(), which every address change goes through; two named repositories still clear the filter, a removed one included, and route.test.ts asserts both.
 - **2026-12-22 13:01 · Kinan** — hunt report: 0 findings | read whole: route.ts | not checked: test files, e2e, spec doc and release notes not read; no browser run, UI timing findings are by reading
 - **2026-12-22 13:01 · Kinan** — bughunt: done at 65265fbc - 0 findings, first hunt; concurrency, error paths, input, permissions checked; files: core/web/ui/src/shared/lib/route.ts
+- **2026-12-22 13:21 · Kinan** — bughunt: done at 14c52ae4 - 0 findings, follow-up hunt: no change of this ticket's own since 65265fbc, nothing read; files: core/web/ui/src/shared/lib/route.ts
