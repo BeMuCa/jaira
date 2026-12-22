@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Every body lists the items each checklist must give, in Section order:
@@ -45,6 +46,15 @@ var sectionBodies = map[string]struct {
 	"unclosed fence":                        {"## Plan\n- [ ] a\n```\n## Definition of Done\n- [ ] b\n", [4]string{"b", "a"}},
 	"stray fence before a fenced block":     {"## Plan\n```\n## Definition of Done\n- [ ] a\n## Progress\n```\ncode\n```\n", [4]string{"a"}},
 	"inline backticks are no opening fence": {"## Plan\n``` x ``` y\n## Options\n- [ ] a\n```\n", [4]string{"", "", "a"}},
+	"glued done with a colon":               {"##Definition of Done:\n- [ ] a\n##After done:\n- [ ] b\n", [4]string{"a", "", "", "b"}},
+	"glued done extended":                   {"#Definition of Done (extended)\n- [ ] a\n", [4]string{"a"}},
+	"glued german with a colon":             {"##Akzeptanzkriterien:\n- [ ] a\n", [4]string{"a"}},
+	"notes subheading inside done":          {"## Definition of Done\n- [ ] a\n### Notes\n- [ ] b\n### Progress\n- [ ] c\n", [4]string{"a b c"}},
+	"bare names as subheadings of done":     {"## Definition of Done\n- [ ] a\n### Steps\n- [ ] b\n### Plan\n- [ ] c\n### Options\n- [ ] d\n", [4]string{"a b c d"}},
+	"fence naming a gate":                   {"## Definition of Done\n```\n# check the definition of done\n# comment\n```\n- [ ] a\n", [4]string{"a"}},
+	"fence in a bullet":                     {"## Definition of Done\n- ```sh\n  # comment\n  ```\n- [ ] a\n", [4]string{"a"}},
+	"fence in a numbered item":              {"## Definition of Done\n1. ```\n   # comment\n   ```\n- [ ] a\n", [4]string{"a"}},
+	"second level-one heading is no title":  {"# Title\n# Definition of Done (extended)\n- [ ] a\n## Backend\n- [ ] b\n", [4]string{"a b"}},
 }
 
 func parseAll(body string) [4][]DoDItem {
@@ -115,5 +125,18 @@ func TestCheckboxReadersAndWritersAgree(t *testing.T) {
 				t.Errorf("%s: add to %s: got %q, want %q", name, sec, got, want)
 			}
 		}
+	}
+}
+
+// A walk that searches the rest of the body for every opening fence takes
+// minutes on this; a linear one takes well under a second.
+func TestManyUnclosedFencesStayLinear(t *testing.T) {
+	body := "## Definition of Done\n" + strings.Repeat("```a\n", 200_000) + "- [ ] a\n"
+	start := time.Now()
+	if got := ParseDoDItems(body); len(got) != 1 {
+		t.Fatalf("got %d items, want 1", len(got))
+	}
+	if took := time.Since(start); took > 30*time.Second {
+		t.Errorf("walk took %s", took)
 	}
 }

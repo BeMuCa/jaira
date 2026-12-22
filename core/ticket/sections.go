@@ -1,6 +1,7 @@
 package ticket
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -40,31 +41,41 @@ func scanSections(lines []string) []sectionLine {
 	}
 	var stack []open
 	out := make([]sectionLine, len(lines))
-	fenceEnd := -1 // the line that closes the code fence being walked
+	fenceEnd := -1             // the line that closes the code fence being walked
+	unclosed := map[byte]int{} // per sign, the shortest fence nothing below closes
+	first := true
 	for i, line := range lines {
 		text, ok := HeadingText(line)
 		if i > fenceEnd {
-			if end := closingFence(lines, i); end > i {
+			if end := closingFence(lines, i, unclosed); end > i {
 				fenceEnd = end
 			}
 		}
-		if ok && i > fenceEnd {
+		var named sectionSet
+		if ok {
+			named = sectionsNamed(text)
+		}
+		// A gate heading counts inside a fence too: a stray fence sign that pairs
+		// with a later one must not take such a section away.
+		if ok && (i > fenceEnd || named&gates != 0) {
 			trimmed := strings.TrimSpace(line)
 			level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
 			for len(stack) > 0 && stack[len(stack)-1].level >= level {
 				stack = stack[:len(stack)-1]
 			}
 			out[i].heading = true
-			// A heading that only names its section, and the notes, always
-			// open one of their own.
-			own := BareSectionName(text) || noteHeadingLine.MatchString(line)
-			named := sectionsNamed(text)
+			// A heading that only names its section opens it, and so do the notes.
+			// Inside a gate section that takes level one or two, as jaira writes
+			// them: "### Steps" there is a subheading.
+			inGate := len(stack) > 0 && stack[len(stack)-1].in&gates != 0
+			own := noteHeadingLine.MatchString(line) || named != 0 && BareSectionName(text) && (level <= 2 || !inGate)
 			if n := len(stack); !own && n > 0 && stack[n-1].in != 0 && !stack[n-1].title && named&gates == 0 {
 				out[i].sub = true
 			} else {
-				// A title saying more than a section name holds no subheadings.
-				stack = append(stack, open{level, named, level == 1 && !own})
+				// The first heading, saying more than a section name, is a title: it holds no subheadings.
+				stack = append(stack, open{level, named, level == 1 && !own && first})
 			}
+			first = false
 		}
 		if n := len(stack); n > 0 {
 			out[i].in = stack[n-1].in
@@ -74,11 +85,11 @@ func scanSections(lines []string) []sectionLine {
 }
 
 // closingFence is the line that closes the code fence opening at line i, or -1
-// when none opens there. A fence that is never closed is plain text. So is one
-// with a definition-of-done or after-done heading inside: a stray fence sign
-// that pairs with a later one must not take such a section away.
-func closingFence(lines []string, i int) int {
+// when none opens there. A fence that is never closed is plain text;
+// unclosed remembers those, so that many of them do not make the walk quadratic.
+func closingFence(lines []string, i int, unclosed map[byte]int) int {
 	open := strings.TrimSpace(lines[i])
+	open = open[len(listMarker.FindString(open)):]
 	if len(open) < 3 || open[0] != '`' && open[0] != '~' {
 		return -1
 	}
@@ -87,17 +98,26 @@ func closingFence(lines []string, i int) int {
 	if n < 3 || open[0] == '`' && strings.Contains(info, "`") {
 		return -1
 	}
+	if m := unclosed[open[0]]; m > 0 && n >= m {
+		return -1
+	}
 	for j := i + 1; j < len(lines); j++ {
 		t := strings.TrimSpace(lines[j])
 		if len(t) >= n && strings.Trim(t, open[:1]) == "" {
 			return j
 		}
-		if text, ok := HeadingText(t); ok && sectionsNamed(text)&gates != 0 {
-			return -1
-		}
 	}
+	unclosed[open[0]] = n
 	return -1
 }
 
-// gateNames is the heading texts that name a gate section and nothing else.
-func gateNames() []string { return slices.Concat(DoDHeadings(), AfterDoneHeadings()) }
+// listMarker is what may stand before a fence that opens in a list item.
+var listMarker = regexp.MustCompile(`^(?:(?:[-*+]|\d+[.)])[ \t]+(?:\[.\][ \t]+)?)+`)
+
+// startsWithGateName reports whether a text begins with the name of a gate section.
+func startsWithGateName(s string) bool {
+	s = dashAsSpace.Replace(strings.ToLower(strings.TrimSpace(s)))
+	return slices.ContainsFunc(slices.Concat(DoDHeadings(), AfterDoneHeadings()), func(n string) bool {
+		return strings.HasPrefix(s, dashAsSpace.Replace(n))
+	})
+}
