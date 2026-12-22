@@ -57,7 +57,8 @@ carry them and a teammate who does not use jaira sees none of this.
 
 It also sends what waits to be sent, a write made offline for one, and says on
 stderr what was merged or held, or that the remote was not reached. The
-automatic background fetch sends milestones only, and no ticket.
+automatic background fetch sends milestones only, and only while no ticket
+or epic waits.
 
 Two milestones that share a name are warned about on stderr, with the rename
 that ends it (--json: milestones_twins); nothing is refused for it.
