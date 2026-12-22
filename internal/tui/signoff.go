@@ -225,7 +225,7 @@ func (m *Model) followUp() {
 	src := m.detail
 	fields, body := m.followUpFields(src, "Raised from the review of "+ticket.Handle(src.ID)+".")
 
-	t, err := m.createFrom(fields, body)
+	t, err := m.createOnly(fields, body)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return

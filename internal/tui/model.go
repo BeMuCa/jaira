@@ -1841,7 +1841,7 @@ func (m *Model) moveCard(d int) {
 func (m *Model) notify(msg string, isErr bool) {
 	m.message, m.isErr = msg, isErr
 	switch m.mode {
-	case modeBoard, modePipeline, modeLaneFocus, modeDetail, modeLinks, modeLayer,
+	case modeBoard, modePipeline, modeLaneFocus, modeDetail, modeEdit, modeLinks, modeLayer,
 		modeSettings, modeLanes, modeDefaultBoard, modeProjects:
 		m.returnTo = m.mode
 	case modeMove, modeMessage:

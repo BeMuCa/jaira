@@ -1,0 +1,1 @@
+- Close the message and press ctrl+s again when a follow-up in the terminal board says its last changes are not written: the editor stays open and the next save writes every field as it then stands.

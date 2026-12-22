@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -30,6 +31,9 @@ type draft struct {
 	// created is the ticket a save already wrote. A save whose second write
 	// failed saves again without creating a second ticket.
 	created string
+	// wrote holds, per field, the draft value that is known to be on that
+	// ticket. A field with no entry is unwritten or in doubt.
+	wrote map[string]string
 }
 
 // follow is the split view: the ticket a follow-up is being written for on the
@@ -85,9 +89,14 @@ func (m *Model) saveFollowUp() {
 			return
 		}
 		d.created = t.ID
+		d.wrote = map[string]string{}
+		for _, k := range []string{ticket.FieldTitle, ticket.FieldGoal, ticket.FieldContext, ticket.FieldAssignee, ticket.FieldModelTier} {
+			d.wrote[k] = d.fields[k]
+		}
 	}
-	if err := m.setExtras(d.created, d.fields); err != nil {
-		m.notify(err.Error(), true)
+	if err := m.writeRest(d); err != nil {
+		m.notify(fmt.Sprintf("%s exists, but its last changes are not written yet:\n%v\n\nctrl+s tries again.",
+			ticket.Handle(d.created), err), true)
 		return
 	}
 	if err := m.reload(); err != nil {
@@ -184,19 +193,11 @@ func (m *Model) followUpFields(src *ticket.Ticket, lead string) (map[string]stri
 	return fields, body
 }
 
-// createFrom writes a new ticket from the scalar fields a draft or a sign-off
+// createOnly writes a new ticket from the scalar fields a draft or a sign-off
 // follow-up holds, through edit.Create: the one create the CLI and the web
 // board use, so a title is checked, a text cleaned, an assignee stored under
 // its jaira name and readiness derived here as there. A follow-up stays on the
 // board its ticket is shown on; today's board writes no board: line.
-func (m *Model) createFrom(f map[string]string, body string) (*ticket.Ticket, error) {
-	t, err := m.createOnly(f, body)
-	if err != nil {
-		return nil, err
-	}
-	return t, m.setExtras(t.ID, f)
-}
-
 func (m *Model) createOnly(f map[string]string, body string) (*ticket.Ticket, error) {
 	// The extras are written after the ticket exists, so a refusal of one is
 	// found before: nothing is left behind for a draft the user then discards.
@@ -219,18 +220,32 @@ func (m *Model) createOnly(f map[string]string, body string) (*ticket.Ticket, er
 	return c.Ticket, nil
 }
 
-// setExtras writes the three fields the editor can hold and Create has no flag for.
-func (m *Model) setExtras(id string, f map[string]string) error {
+// writeRest brings the created ticket up to what the draft holds: the fields
+// create has no flag for, and whatever was changed since a save that failed.
+// A field the draft has not changed since it was written is left alone, so
+// what somebody else wrote there meanwhile survives.
+func (m *Model) writeRest(d *draft) error {
+	disk, err := m.store.Load(d.created)
+	if err != nil {
+		return err
+	}
 	var as []edit.Assignment
-	for _, k := range []string{ticket.FieldQuestion, ticket.FieldMode, ticket.FieldBlockedReason} {
-		if f[k] != "" {
-			as = append(as, edit.Assignment{Key: k, Value: f[k]})
+	for _, f := range editableFields {
+		v := d.fields[f.field]
+		was, known := d.wrote[f.field]
+		if known && was == v || !known && f.get(disk) == v {
+			continue
 		}
+		as = append(as, edit.Assignment{Key: f.field, Value: v})
 	}
 	if len(as) == 0 {
 		return nil
 	}
-	_, err := edit.Set(m.store, identity.People(m.store.Root), id, as, false)
+	// A write that fails may still have reached the file.
+	for _, a := range as {
+		delete(d.wrote, a.Key)
+	}
+	_, err = edit.Set(m.store, identity.People(m.store.Root), d.created, as, false)
 	return err
 }
 
