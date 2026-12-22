@@ -4,7 +4,7 @@ title: "Ein Vorarbeiter auf kleinem Modell entscheidet, ob eine unklare Worker-N
 status: backlog
 ready: true
 creator: Sascha
-assignee: Sascha
+assignee: ""
 goal: "Pro Board laeuft ein guenstiger Agent, der dem Teamlead abnimmt, was keine Entscheidung ist. Der Teamlead bleibt das Gespraech mit der Person."
 context: |-
   Der Filter im Cockpit (W4KK5T) erkennt klare Faelle ohne Modell. Uebrig bleiben unklare Nachrichten und Fragen, deren Antwort schon in einer Regel steht. Beides weckt heute den teuren Teamlead.
@@ -25,8 +25,12 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:37:59Z
+updated-at: 2026-12-22T10:54:00Z
 updated-by: Sascha
+rejected-kind: wontfix
+rejected-why: "Not needed: across 1634 worker messages from six projects only 11 fit a foreman, all of them disputed (MB7WNH). Unclear messages are read by Haiku inside the cockpit filter instead (DWWQMQ)."
+rejected-by: Sascha
+rejected-at: "2026-12-22T10:54:00Z"
 ---
 
 # Ein Vorarbeiter auf Haiku sortiert unklare Worker-Nachrichten und beantwortet mechanische Fragen
