@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -282,7 +283,7 @@ func resolveID(s *ticket.Store, arg string) string {
 // something. A read command therefore stays entirely off the network, which is
 // what keeps 'jaira list' instant.
 func flushRefs() {
-	if g.noSend || !refs.Dirty() {
+	if !refs.Dirty() || (g.milestonesOnly && !onlyMilestonesWait()) {
 		return
 	}
 	reports, err := refs.Flush()
@@ -293,6 +294,14 @@ func flushRefs() {
 		warnRef(map[string]any{"error": err.Error()},
 			"jaira: warning: the ticket could not be sent to the remote: %v", err)
 	}
+}
+
+// onlyMilestonesWait is whether a flush now would send milestones and nothing
+// else. An outbox that cannot be listed counts as no. A ticket another process
+// queues between this and the flush is accepted.
+func onlyMilestonesWait() bool {
+	queued, err := refs.Box.List()
+	return err == nil && !slices.ContainsFunc(queued, func(e outbox.Entry) bool { return e.Kind != outbox.KindMilestone })
 }
 
 // warnReport says what became of one queued write; a sent one says nothing, as

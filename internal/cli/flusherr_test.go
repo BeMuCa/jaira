@@ -95,27 +95,75 @@ func TestEveryCLICallerReportsBeforeTheFlushError(t *testing.T) {
 	})
 }
 
-// The detached fetch has nowhere to say anything, so it sends nothing: a merge
-// is reported once, and it would be reported to /dev/null.
-func TestTheBackgroundFetchLeavesTheQueue(t *testing.T) {
-	args := refsync.FetchTask(t.TempDir(), t.TempDir(), 0).Args
-	cmd, rest, err := newRoot("test").Find(args)
+// unsentMilestone puts a milestone file into dir that has no ref anywhere and
+// no queued write: the one a fetch queues itself.
+func unsentMilestone(t *testing.T, dir, other string) {
+	t.Helper()
+	if out, err := runCLI(t, other, "milestone", "create", "by-hand"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	files, err := filepath.Glob(filepath.Join(other, ".jaira", "milestones", "by-hand-*.md"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("milestone file: %v %v", files, err)
+	}
+	content, err := os.ReadFile(files[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { g.noSend, g.jsonOut = false, false }()
-	if err := cmd.ParseFlags(rest); err != nil || !g.noSend {
-		t.Fatalf("%v: %v, no-send %v", args, err, g.noSend)
+	to := filepath.Join(dir, ".jaira", "milestones")
+	if err := os.MkdirAll(to, 0o755); err != nil {
+		t.Fatal(err)
 	}
-	y, _ := failingFlush(t)
-	old := refs
-	refs = y
-	defer func() { refs = old }()
-	g.noSend = true
-	if out := stderrOf(t, flushRefs); out != "" {
-		t.Errorf("it flushed:\n%s", out)
+	if err := os.WriteFile(filepath.Join(to, filepath.Base(files[0])), content, 0o644); err != nil {
+		t.Fatal(err)
 	}
-	if queued, _ := y.Box.List(); len(queued) != 2 {
-		t.Errorf("queued: %d, want 2", len(queued))
+}
+
+// backgroundFetch runs what the detached fetch runs, flush included.
+func backgroundFetch(t *testing.T, dir string) {
+	t.Helper()
+	if out, err := runAndSend(t, dir, refsync.FetchTask(t.TempDir(), dir, 0).Args...); err != nil {
+		t.Fatalf("fetch: %v\n%s", err, out)
+	}
+}
+
+func TestTheBackgroundFetchSendsAMilestone(t *testing.T) {
+	ada, grace := twoBoards(t)
+	unsentMilestone(t, ada, grace)
+	backgroundFetch(t, ada)
+	if out := gitOut(t, ada, "ls-remote", "origin", "refs/jaira/milestones/*"); out == "" {
+		t.Error("the milestone did not reach the remote")
+	}
+}
+
+// The detached fetch has nowhere to say anything, and a ticket's merge is
+// reported only once: with a ticket write waiting it sends nothing.
+func TestTheBackgroundFetchLeavesAWaitingTicket(t *testing.T) {
+	ada, grace, id := bothHoldATicket(t)
+	say(t, grace, "set", id, "context=TEAM")
+	if out, err := runCLI(t, ada, "set", id, "context=MINE"); err != nil {
+		t.Fatalf("set: %v\n%s", err, out)
+	}
+	unsentMilestone(t, ada, grace)
+	backgroundFetch(t, ada)
+	if out := gitOut(t, ada, "ls-remote", "origin", "refs/jaira/milestones/*"); out != "" {
+		t.Errorf("it sent:\n%s", out)
+	}
+	s, err := ticket.At(ada)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queued, err := outbox.At(s).List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tickets int
+	for _, e := range queued {
+		if e.Kind == outbox.KindTicket && e.ID == id {
+			tickets++
+		}
+	}
+	if tickets != 1 {
+		t.Errorf("queued ticket writes: %d, want 1", tickets)
 	}
 }

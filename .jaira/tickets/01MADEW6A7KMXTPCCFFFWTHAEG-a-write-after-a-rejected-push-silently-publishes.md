@@ -1,7 +1,7 @@
 ---
 id: 01MADEW6A7KMXTPCCFFFWTHAEG
 title: "A write after a rejected push silently publishes over the teammate's change"
-status: in-progress
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -25,7 +25,7 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T23:27:05Z
-updated-at: 2026-12-22T01:50:55Z
+updated-at: 2026-12-22T01:57:40Z
 updated-by: Kinan
 claimed-by: DZQ75T-3558860
 claimed-at: 2026-12-22T01:50:55Z
@@ -193,3 +193,4 @@ Let stand, do not reopen:
 - paging of the news block: about 50 lines, one list instead of the three fields before. The cap, the 'more follow' line and the split of a too long line are each needed so that every report is readable once (DoD 8). Printing on quit alone would leave a board open all day silent. No smaller form found.
 - leftover, quitting while a flush runs loses its report: acceptable. Window of one network round trip, the text is not lost (file and queue keep it), a held ticket is reported again; only a one-time merge line can be missed. Waiting for the network on quit would be worse.
 - leftover, the web's push_error omits a dropped value on a sent write: acceptable, decided in round 2. The write is not 'not pushed', the page reads the ticket again and shows the winning value; CLI and board print the line.
+- **2026-12-22 01:57 · Kinan** — critique round 4 finding fixed: hidden 'fetch --no-send' is now '--send-milestones-only'; flushRefs flushes unless a non-milestone entry waits or the outbox cannot be listed. Tests: internal/cli/flusherr_test.go TestTheBackgroundFetchSendsAMilestone, TestTheBackgroundFetchLeavesAWaitingTicket. Merge e758fdee did not compile: the umbrella dropped the 'slices' import in internal/tui/model.go (fixed in e1983ced); no other added line of either side was missing.

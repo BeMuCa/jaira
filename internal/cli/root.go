@@ -102,8 +102,9 @@ type globals struct {
 	// dryRun is whether the running command was given --dry-run, whatever
 	// that command calls the variable behind it.
 	dryRun bool
-	// noSend keeps the flush after the command off: see 'fetch --no-send'.
-	noSend bool
+	// milestonesOnly limits the flush after the command: see
+	// 'fetch --send-milestones-only'.
+	milestonesOnly bool
 }
 
 var g globals

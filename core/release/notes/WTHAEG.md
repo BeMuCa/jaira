@@ -7,6 +7,6 @@
 - Run 'jaira resolve <id>' after removing conflict marks by hand: it releases the held ticket.
 - Read the message after a send that says their version already says the rest: it names the value of yours that was dropped.
 - Read the board's news above the key hints: held tickets first; where it does not fit, a line says how many more follow and they are shown in turn, and news the board never showed is printed when you quit.
-- Expect a write the background fetch queued to be sent by your next write or from the board: the background fetch no longer sends, so no report is lost with its output.
+- Expect a ticket write the background fetch finds waiting to be sent by your next write or from the board: the background fetch sends only when nothing but milestones waits.
 - ! Pass only one of --take-ours and --take-theirs to 'jaira resolve': both together are now refused.
 - Run 'jaira resolve <id> --take-ours' or '--take-theirs' when 'merge-conflicts' was hand-edited into something that is not a list: it settles the parked fields instead of reporting a release that did not happen.
