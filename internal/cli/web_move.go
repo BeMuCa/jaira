@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -86,6 +88,11 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		return res, webErr(err)
 	}
 	res.ID = t.ID
+	// Before anything is judged by the lane the ticket is in now; move.Move
+	// asks again inside the write.
+	if err := move.CheckFrom(t, in.From); err != nil {
+		return res, webErr(err)
+	}
 	env, err := w.moveGateEnv(t)
 	if err != nil {
 		return res, webErr(err)
@@ -126,7 +133,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 	stage := edit.StageMoveFields(question, reason, what, why, resolves)
 
 	req := move.Request{
-		To: target.ID, Actor: w.s.Actor, ActorAliases: coreidentity.Aliases(w.root),
+		To: target.ID, From: in.From, Actor: w.s.Actor, ActorAliases: coreidentity.Aliases(w.root),
 		Force: in.Force, Question: question, Reason: reason, Note: note,
 		Stage:  stage,
 		Reload: func() (gate.Env, error) { return w.moveGateEnv(t) },
@@ -186,31 +193,66 @@ func (w *webSource) Move(id string, in web.MoveInput) (web.MoveNotes, error) {
 	return res.MoveNotes, err
 }
 
-func (w *webSource) MoveMany(ids []string, in web.MoveInput) []web.MoveResult {
+// byTicket names ids and the keys of from by the ticket they resolve to, so
+// that no spelling of an id slips past its lane check: the distinct tickets in
+// the order of ids, the lane each was shown in, and those from gives two lanes.
+// An id that resolves to nothing stands for itself.
+func (w *webSource) byTicket(ids []string, from map[string]string) (tickets []string, lanes map[string]string, clash map[string]bool, err error) {
+	key := func(id string) string {
+		if t, err := w.s.Load(id); err == nil {
+			return t.ID
+		}
+		return id
+	}
+	named := map[string]bool{}
+	for _, id := range ids {
+		if k := key(id); !named[k] {
+			named[k] = true
+			tickets = append(tickets, k)
+		}
+	}
+	lanes, clash = map[string]string{}, map[string]bool{}
+	for _, id := range slices.Sorted(maps.Keys(from)) {
+		k := key(id)
+		if !named[k] {
+			return nil, nil, nil, invalid("from names %q, which ids does not", id)
+		}
+		if first, ok := lanes[k]; ok && first != from[id] {
+			clash[k] = true
+		}
+		lanes[k] = from[id]
+	}
+	return tickets, lanes, clash, nil
+}
+
+func (w *webSource) MoveMany(ids []string, in web.MoveInput, from map[string]string) ([]web.MoveResult, error) {
 	var landed []*ticket.Ticket
 	results := make([]web.MoveResult, 0, len(ids))
 	var actor string
+	var err error
 	func() {
 		defer w.begin()() // a panic in the move must not leave the write lock held
-		seen := map[string]bool{}
-		for _, id := range ids {
-			// A handle and the full id name one ticket: it moves once.
-			key := id
-			if t, err := w.s.Load(id); err == nil {
-				key = t.ID
+		tickets, lanes, clash, e := w.byTicket(ids, from)
+		if err = e; err != nil {
+			return
+		}
+		for _, id := range tickets {
+			res := web.MoveResult{ID: id}
+			var moveErr error
+			if clash[id] {
+				moveErr = invalid("from names two lanes for %s; nothing was written", id)
+			} else {
+				in.From = lanes[id]
+				res, moveErr = w.moveOne(id, in, &landed)
 			}
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			res, err := w.moveOne(id, in, &landed)
-			if err != nil {
-				res.Fail(err)
+			if moveErr != nil {
+				res.Fail(moveErr)
+				res.Elsewhere = errors.Is(moveErr, move.ErrElsewhere)
 			}
 			results = append(results, res)
 		}
 		actor = w.s.Actor
 	}()
 	fireMoved(w.root, actor, landed)
-	return results
+	return results, err
 }

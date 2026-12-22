@@ -7,6 +7,10 @@ import { createLive, initialState, type LiveState, type Stream } from '@/shared/
 // cards under the pointer.
 export const live = $state<LiveState<BoardData>>(initialState<BoardData>());
 
+// Only what changed is assigned: live is a proxy, and the same board assigned
+// again would count as a new board answer.
+let last = initialState<BoardData>();
+
 const controller = createLive<BoardData>(
   {
     get: (path) => request(path),
@@ -16,7 +20,10 @@ const controller = createLive<BoardData>(
       return () => clearTimeout(t);
     },
   },
-  (s) => Object.assign(live, s),
+  (s) => {
+    Object.assign(live, Object.fromEntries(Object.entries(s).filter(([k, v]) => v !== last[k as keyof typeof s])));
+    last = s;
+  },
 );
 
 export const start = () => controller.start();

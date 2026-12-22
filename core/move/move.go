@@ -8,6 +8,8 @@
 package move
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,7 +25,13 @@ import (
 // write, ClaimOnPull is the TUI's in-memory claim, Reload refreshes the env
 // after staging changed the board.
 type Request struct {
-	To           string
+	To string
+	// From is the lane the caller saw the ticket in. A ticket that is elsewhere
+	// is refused with ErrElsewhere and nothing is written, checked inside each
+	// write's own lock; Force does not reach it, as it overrides gates and not
+	// another session's move. Stage then writes together with the move or the
+	// refusal, never ahead of the check. Empty is not checked.
+	From         string
 	Actor        string
 	ActorAliases []string
 	// Interactive marks a human pressing a key — the one thing an agent
@@ -64,6 +72,18 @@ type Request struct {
 	Prepare func(*ticket.Ticket) error
 }
 
+// ErrElsewhere refuses a move made From a lane the ticket has left.
+var ErrElsewhere = errors.New("the ticket was moved meanwhile")
+
+// CheckFrom refuses with ErrElsewhere when t is not in the lane from; an empty
+// from is not checked.
+func CheckFrom(t *ticket.Ticket, from string) error {
+	if from != "" && t.Status != from {
+		return fmt.Errorf("%w: it is in %s now, not %s; nothing was written", ErrElsewhere, t.Status, from)
+	}
+	return nil
+}
+
 // Result reports what happened. Refused non-empty means nothing was written
 // (and Force was off); everything else describes the write that landed.
 type Result struct {
@@ -101,7 +121,30 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 	if err != nil {
 		return nil, err
 	}
-	if req.Stage != nil {
+	// Asked here so nothing is judged from the wrong lane, and again inside
+	// each write below, which is the answer that counts.
+	if err := CheckFrom(t, req.From); err != nil {
+		return nil, err
+	}
+	// The staged fields of a From move: applied to what was read, for the gate
+	// to judge, and written only by a write that has checked the lane.
+	staged := func(t *ticket.Ticket) error {
+		if err := req.Stage(t); err != nil {
+			return err
+		}
+		d, err := ticket.Decode(t.Doc(), t.Path)
+		if err != nil {
+			return err
+		}
+		*t = *d
+		return nil
+	}
+	later := req.From != "" && req.Stage != nil
+	if later {
+		if err := staged(t); err != nil {
+			return nil, err
+		}
+	} else if req.Stage != nil {
 		if _, err := s.Mutate(t.ID, req.Stage); err != nil {
 			return nil, err
 		}
@@ -137,6 +180,17 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		Interactive: req.Interactive, ByPerson: req.ByPerson,
 	})
 	if len(vs) > 0 && !req.Force {
+		if later {
+			// A refused move keeps what was typed, unless the ticket left.
+			if t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
+				if err := CheckFrom(t, req.From); err != nil {
+					return err
+				}
+				return staged(t)
+			}); err != nil {
+				return nil, err
+			}
+		}
 		return &Result{Ticket: t, Refused: vs}, nil
 	}
 
@@ -153,6 +207,14 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 
 	from := t.Status
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
+		if err := CheckFrom(t, req.From); err != nil {
+			return err
+		}
+		if later {
+			if err := staged(t); err != nil {
+				return err
+			}
+		}
 		if len(derived) > 0 {
 			merged := ticket.MergeCommits(derived, t.Commits)
 			if err := t.Doc().SetList(ticket.FieldCommits, merged); err != nil {

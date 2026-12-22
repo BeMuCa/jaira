@@ -44,6 +44,19 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h2 { font-size: 1rem; margin: 0 0 0.6rem; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The frame of a modal dialog; each sets its own width. */
+dialog.modal {
+  visibility: visible; max-height: calc(100vh - 2rem); padding: 1rem 1.1rem; /* shows over the board a wide panel hides */
+  color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
+}
+dialog.modal::backdrop { background: rgb(0 0 0 / 0.4); }
+/* What follows the pointer in a move drag; built off screen (features/move-ticket). */
+.drag-image {
+  position: fixed; top: -100px; left: 0; display: flex; align-items: center; gap: 0.5rem; max-width: 18rem;
+  padding: 0.4rem 0.6rem; background: var(--card); color: var(--text); border: 1px solid var(--accent); border-radius: 8px;
+}
+.drag-image span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.drag-image b { flex: none; min-width: 1.5rem; text-align: center; border-radius: 999px; background: var(--accent); color: var(--bg); }
 
 /* Shared by the Epics view's forms and buttons: soft rounded controls, the way
    the board's own header draws them. */

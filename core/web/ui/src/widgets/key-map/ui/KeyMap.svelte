@@ -9,7 +9,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<dialog use:open onclose={onclose} onkeydown={(e) => e.key === '?' && (e.preventDefault(), onclose())} aria-label="Key map">
+<dialog class="modal" use:open onclose={onclose} onkeydown={(e) => e.key === '?' && (e.preventDefault(), onclose())} aria-label="Key map">
   {#each GROUPS as [scope, name]}
     <h2>{name}</h2>
     <dl>
@@ -26,8 +26,7 @@
 </dialog>
 
 <style>
-  dialog { width: min(30rem, 92vw); max-height: 85vh; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
-  dialog::backdrop { background: #0006; }
+  dialog.modal { width: min(30rem, 92vw); max-height: 85vh; padding: 1rem 1.25rem; }
   h2 { margin: 0.75rem 0 0.35rem; font-size: 0.9rem; }
   dl { display: grid; grid-template-columns: 7rem 1fr; gap: 0.15rem 0.75rem; margin: 0; font-size: 0.85rem; }
   dd { margin: 0; color: var(--muted); }

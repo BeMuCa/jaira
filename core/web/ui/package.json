@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\""
+    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\"",
+    "e2e": "node --experimental-strip-types --test --test-concurrency=1 e2e/move.e2e.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "playwright": "1.65.2",
     "svelte": "5.57.1",
     "typescript": "5.9.3",
     "vite": "8.3.1"

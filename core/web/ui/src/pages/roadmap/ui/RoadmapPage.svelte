@@ -269,7 +269,7 @@
   {/if}
 </div>
 
-<dialog bind:this={dlg} onclose={close}>
+<dialog class="modal" bind:this={dlg} onclose={close}>
   {#if stage === 'choose'}
     <ChoosePlus where={plus.where} onnew={openCreate} onconnect={() => (stage = 'pick')} oncancel={close} />
   {:else if stage === 'form'}
@@ -282,11 +282,7 @@
 </dialog>
 
 <style>
-  dialog {
-    width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem 1.1rem;
-    color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
-  }
-  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+  dialog { width: min(30rem, calc(100vw - 2rem)); }
   .page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   header { padding: 0.9rem 1.25rem 0.4rem; }
   h1 { font-size: 1.05rem; margin: 0; }

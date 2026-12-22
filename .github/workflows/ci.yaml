@@ -72,7 +72,8 @@ jobs:
   # The page 'jaira web' serves is committed as a build (core/web/ui/dist):
   # go:embed reads the disk and 'go install' has no Node. This rebuilds it from
   # the Svelte sources and fails when the committed build is not what they make,
-  # and runs the page's own unit tests (npm test).
+  # runs the page's own unit tests (npm test) and
+  # the browser test of drag and drop (npm run e2e).
   web-dist:
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
@@ -97,6 +98,22 @@ jobs:
             echo "::error::core/web/ui/dist is stale: run 'npm ci && npm run build' in core/web/ui and commit dist"
             exit 1
           }
+      # The move by drag and drop needs a browser and the built binary, so it
+      # runs here, after the check that the embedded page is what the sources make.
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+      - name: Configure git for fixture repositories
+        run: |
+          git config --global user.name jaira-ci
+          git config --global user.email ci@example.invalid
+      - run: go build -o "$RUNNER_TEMP/jaira" ./cmd/jaira
+      - run: npx playwright install --with-deps chromium
+        working-directory: core/web/ui
+      - run: npm run e2e
+        working-directory: core/web/ui
+        env:
+          JAIRA_BIN: ${{ runner.temp }}/jaira
 
   # The jaira-cockpit mod's tests (core/mod/builtin/jaira-cockpit/tests) run
   # only inside Claude Code: 'claude plugin test' is its own test runner and

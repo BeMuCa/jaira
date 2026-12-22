@@ -348,7 +348,7 @@ func TestWebMovePanicReleasesTheWriteLock(t *testing.T) {
 	src.beforeMove = func() { panic("boom") }
 	for name, call := range map[string]func(){
 		"Move":     func() { src.Move(id, web.MoveInput{To: "todo"}) },
-		"MoveMany": func() { src.MoveMany([]string{id}, web.MoveInput{To: "todo"}) },
+		"MoveMany": func() { src.MoveMany([]string{id}, web.MoveInput{To: "todo"}, nil) },
 	} {
 		func() {
 			defer func() { recover() }()
