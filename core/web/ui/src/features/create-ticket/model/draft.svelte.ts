@@ -2,7 +2,7 @@
 // draft was taken back or could not be saved. The sequence is draft.ts's.
 import { request } from '@/shared/api';
 import { noted } from '@/shared/lib/push';
-import { dirty, drafts, noState, type Api, type Ticket, type Made, type State } from './draft';
+import { dirty, drafts, noState, type Api, type Draft, type Ticket, type Made, type State } from './draft';
 
 export const create = $state<State>(noState());
 

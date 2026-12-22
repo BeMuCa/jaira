@@ -116,8 +116,8 @@ type LaneEditorData struct {
 }
 
 // LaneFile is one lane's file as the textarea edits it. Version is the hash of
-// Content's bytes: a save names the version it read and is refused 409 when
-// the file was written since. Path is for display only. Builtin says the lane
+// Content's bytes: a save names the version it read and is refused 409 with
+// "stale": true when the file was written since. Path is for display only. Builtin says the lane
 // has no file of its own, and a save makes a catalogue override of it.
 type LaneFile struct {
 	ID      string `json:"id"`

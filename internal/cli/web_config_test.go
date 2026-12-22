@@ -482,13 +482,13 @@ func TestWebLaneFileSaveRefusalsLeaveTheFileAlone(t *testing.T) {
 	// A moved id: onto another lane's id and onto a free one are both refused.
 	other := b.pageIDs()[0]
 	for _, id := range []string{other, "something-else"} {
-		if code, ans := save(strings.Replace(deployLane, "id: deploy-check", "id: "+id, 1), ver); code != 409 {
-			t.Errorf("id %s: %d %v; want 409", id, code, ans)
+		if code, ans := save(strings.Replace(deployLane, "id: deploy-check", "id: "+id, 1), ver); code != 409 || ans["stale"] != nil {
+			t.Errorf("id %s: %d %v; want 409 without stale", id, code, ans)
 		}
 	}
 	// A stale version.
-	if code, _ := save(deployLane+"\nmore\n", "stale"); code != 409 {
-		t.Errorf("stale = %d", code)
+	if code, ans := save(deployLane+"\nmore\n", "stale"); code != 409 || ans["stale"] != true {
+		t.Errorf("stale = %d %v", code, ans)
 	}
 	if b.snapshot() != before {
 		t.Error("a refused save changed a file")
@@ -499,8 +499,8 @@ func TestWebLaneFileSaveRefusalsLeaveTheFileAlone(t *testing.T) {
 	if code != 200 || ans["version"] == ver {
 		t.Fatalf("save = %d %v", code, ans)
 	}
-	if code, _ := save(deployLane, ver); code != 409 {
-		t.Errorf("a second save with the old version = %d", code)
+	if code, ans := save(deployLane, ver); code != 409 || ans["stale"] != true {
+		t.Errorf("a second save with the old version = %d %v", code, ans)
 	}
 }
 
@@ -534,7 +534,9 @@ func TestWebNewLaneRules(t *testing.T) {
 	before := b.snapshot()
 	b.want(400, "POST", "/lane-editor/new", map[string]any{"content": lane.Template}) // the placeholder id
 	b.want(400, "POST", "/lane-editor/new", map[string]any{"content": ""})
-	b.want(409, "POST", "/lane-editor/new", map[string]any{"content": strings.Replace(deployLane, "deploy-check", b.pageIDs()[0], 1)})
+	if ans := b.want(409, "POST", "/lane-editor/new", map[string]any{"content": strings.Replace(deployLane, "deploy-check", b.pageIDs()[0], 1)}); ans["stale"] != nil {
+		t.Errorf("an id the board has is not a changed file: %v", ans)
+	}
 	if b.snapshot() != before {
 		t.Error("a refused new lane wrote something")
 	}

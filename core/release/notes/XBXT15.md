@@ -1,0 +1,1 @@
+- On the web Settings page, type a valid number of days under Logbook on the board to clear the error below that field; you no longer need another save or a repository switch.

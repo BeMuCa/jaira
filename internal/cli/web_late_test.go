@@ -345,3 +345,109 @@ func TestWebCreateThatCouldNotBeQueuedMakesOneTicket(t *testing.T) {
 		t.Errorf("grace lacks the new ticket: %v\n%s", err, out)
 	}
 }
+
+// Tags are on the ticket before the tag list is written: a list that fails is a
+// warning on a saved ticket, and pressing again adds nothing twice.
+func TestWebTagWithABrokenTagListIsSavedWithAWarning(t *testing.T) {
+	dir, s := lateBoard(t)
+	b := hubOver(t, dir)
+	id := b.create("One")
+	// A refusal writes nothing.
+	b.want(400, "POST", "/"+id+"/tags", `{"add":["a b!"]}`)
+	if tags := b.load(id).Tags; len(tags) != 0 {
+		t.Fatalf("a refused name left %v", tags)
+	}
+	blocked := blockTags(t, s)
+	for range 2 {
+		ans := b.want(200, "POST", "/"+id+"/tags", `{"add":["ui"]}`)
+		text, _ := ans["not_queued"].(string)
+		said, _ := ans["push_error"].(string)
+		if !strings.HasPrefix(text, ticket.Handle(id)+" has its tags, but a later step failed") || !strings.HasPrefix(said, text) {
+			t.Errorf("not_queued = %q beside push_error %q", text, said)
+		}
+		if tags := b.load(id).Tags; !slices.Equal(tags, []string{"ui"}) {
+			t.Errorf("tags = %v", tags)
+		}
+	}
+	if err := os.Remove(blocked); err != nil {
+		t.Fatal(err)
+	}
+	b.want(200, "POST", "/"+id+"/tags", `{"remove":["ui"]}`)
+	if ans := b.want(200, "POST", "/"+id+"/tags", `{"add":["ui"]}`); ans["not_queued"] != nil {
+		t.Errorf("not_queued = %v", ans["not_queued"])
+	}
+	data, err := os.ReadFile(filepath.Join(dir, ticket.DirName, "tags"))
+	if err != nil || !strings.Contains(string(data), "ui") {
+		t.Errorf("tag list: %v\n%s", err, data)
+	}
+}
+
+// staleAt is the page's recorder with the n-th freshness check failing: n=2 is
+// a step after a first write.
+type staleAt struct {
+	*lateRecorder
+	n, checks int
+}
+
+func (f *staleAt) CheckFresh(*ticket.Ticket) error {
+	if f.checks++; f.checks == f.n {
+		return errors.New("late")
+	}
+	return nil
+}
+
+func TestWebItemAndPatchWritesAreOneStep(t *testing.T) {
+	ada, _ := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	b := hubOver(t, ada)
+	goal, done := "the goal", "done"
+	writes := []struct {
+		what, mark string
+		do         func(*webSource, string) error
+	}{
+		{"add items", "third", func(w *webSource, id string) error {
+			return w.AddItems(id, web.ItemsAdd{Section: "dod", Items: []string{"third"}})
+		}},
+		{"tick item", "seen", func(w *webSource, id string) error {
+			_, err := w.SetItem(id, 1, web.ItemEdit{Section: "dod", State: &done, Proof: "seen"})
+			return err
+		}},
+		{"patch", "the goal", func(w *webSource, id string) error {
+			_, err := w.PatchTicket(id, web.TicketPatch{Goal: &goal})
+			return err
+		}},
+	}
+	for _, c := range writes {
+		for _, n := range []int{2, 1} {
+			id := b.create(c.what)
+			src, err := newWebSource(ada)
+			if err != nil {
+				t.Fatal(err)
+			}
+			src.s.Recorder = &staleAt{lateRecorder: src.late, n: n}
+			read := func() string {
+				data, err := os.ReadFile(b.load(id).Path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return string(data)
+			}
+			before := read()
+			err = c.do(src, id)
+			var rec *web.RecordedError
+			failed := err != nil && !errors.As(err, &rec)
+			if n == 2 {
+				if failed || !strings.Contains(read(), c.mark) {
+					t.Errorf("%s: err = %v\n%s", c.what, err, read())
+				}
+				continue
+			}
+			if !failed || read() != before {
+				t.Errorf("%s: err = %v, file changed = %v", c.what, err, read() != before)
+			}
+			if err := c.do(src, id); err != nil && !errors.As(err, &rec) || strings.Count(read(), c.mark) != 1 {
+				t.Errorf("%s again: err = %v\n%s", c.what, err, read())
+			}
+		}
+	}
+}

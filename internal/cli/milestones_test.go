@@ -1430,3 +1430,51 @@ func TestRestoreBesideAnOldRenamedToMarkerIsNotRefused(t *testing.T) {
 		t.Errorf("q4 not back on the board: %+v %v", ms, err)
 	}
 }
+
+// A removal writes the milestones that came after it too, and each one the
+// queue lost is named.
+func TestSetNoRoadmapNamesEveryMilestoneNotQueued(t *testing.T) {
+	ada, _ := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	run := func(args ...string) string {
+		return stderrOf(t, func() {
+			if out, err := runCLI(t, ada, append([]string{"milestone"}, args...)...); err != nil {
+				t.Fatalf("%v: %v\n%s", args, err, out)
+			}
+		})
+	}
+	place := func() {
+		// Sent, so that breakQueue finds the queue folder empty.
+		for _, args := range [][]string{{"a", "--after", ""}, {"b", "--after", "a"}, {"c", "--after", "a"}} {
+			if out, err := runAndSend(t, ada, append([]string{"milestone", "set"}, args...)...); err != nil {
+				t.Fatalf("%v: %v\n%s", args, err, out)
+			}
+		}
+	}
+	for _, n := range []string{"a", "b", "c"} {
+		run("create", n)
+	}
+	place()
+	if said := run("set", "a", "--no-roadmap"); strings.Contains(said, "could not be queued") {
+		t.Errorf("a queued removal says %q", said)
+	}
+	for _, asJSON := range []bool{false, true} {
+		place()
+		repair := breakQueue(t, ada, "milestone-ids")
+		args := []string{"set", "a", "--no-roadmap"}
+		if asJSON {
+			args = append(args, "--json")
+		}
+		said := run(args...)
+		repair()
+		want := []string{`milestone "a"`, `milestone "b"`, `milestone "c"`}
+		if asJSON {
+			want = []string{`"milestone":"a"`, `milestone \"b\"`, `milestone \"c\"`}
+		}
+		for _, w := range want {
+			if !strings.Contains(said, w) {
+				t.Errorf("json=%v: %q lacks %s", asJSON, said, w)
+			}
+		}
+	}
+}

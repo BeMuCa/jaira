@@ -34,7 +34,8 @@ type TagResult struct {
 // duplicate check without touching the line it came from. Added names are
 // registered with a colour in .jaira/tags — colour is the one asked for, or -1
 // for a free palette colour; a removed name keeps its registry line, because
-// the vocabulary outlives the last ticket wearing it.
+// the vocabulary outlives the last ticket wearing it. A TagResult beside an
+// error means the tags are on the ticket and only the tag list failed.
 func Tag(s *ticket.Store, id string, add, remove []string, colour int) (*TagResult, error) {
 	names, notes, err := NormalizeTags(add)
 	if err != nil {
@@ -85,7 +86,7 @@ func Tag(s *ticket.Store, id string, add, remove []string, colour int) (*TagResu
 	}
 	added, reused, err := tag.Register(s, names, colour)
 	if err != nil {
-		return nil, err
+		return &TagResult{Ticket: t, Lanes: lanes, Notes: notes}, err
 	}
 	return &TagResult{Ticket: t, Lanes: lanes, Notes: notes, Added: added, Reused: reused}, nil
 }
