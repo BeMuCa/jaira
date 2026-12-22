@@ -17,6 +17,10 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
+// background is whether this process is the detached fetch another command
+// started: nobody reads its output.
+var background bool
+
 // newFetchCmd is the read half of ticket refs: one round trip, no branch, no
 // checkout, no merge.
 func newFetchCmd() *cobra.Command {
@@ -55,6 +59,12 @@ the ref carries the whole ticket file, so it is readable with no checkout and
 nothing to merge. Refs are outside refs/heads, so the default refspec does not
 carry them and a teammate who does not use jaira sees none of this.
 
+It sends before it fetches: a write that found no network, made in any worktree
+of this repository, goes out here. And where the remote refused a write because
+somebody else had written the ticket first, it takes their version into the
+ticket file in this worktree, so that the command repeated afterwards adds to
+their change instead of undoing it.
+
 Two milestones that share a name are warned about on stderr, with the rename
 that ends it (--json: milestones_twins); nothing is refused for it.
 
@@ -69,6 +79,30 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			if err := refs.Usable(); err != nil {
 				return fail(ExitError, "no_remote",
 					"this board does not carry tickets on refs: %v", err)
+			}
+			// Sent before read, for every worktree of this clone: a write that
+			// found no network is what makes the remote's answer wrong.
+			sent, err := refs.FlushAll()
+			if err != nil {
+				return err
+			}
+			var taken []*refsync.Pulled
+			if background {
+				err = keepLostRaces(s, sent)
+			} else {
+				tellLostRaces() // before the lines about taking their version in
+				printReports(sent)
+				// Only here, where somebody asked for it: it replaces what
+				// the refused command wrote into the file.
+				taken, err = refs.TakeRefused()
+			}
+			if err != nil {
+				return err
+			}
+			for _, p := range taken {
+				warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now},
+					"jaira: %s holds the version on its ref now (was: %s; now: %s); repeat the command that was not sent",
+					ticket.Handle(p.ID), p.Was, p.Now)
 			}
 			arrivals, err := refs.Incoming()
 			if err != nil {
@@ -127,6 +161,8 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 		},
 	}
 	cmd.Flags().BoolVar(&quiet, "quiet", false, "do not raise a desktop notification")
+	cmd.Flags().BoolVar(&background, "background", false, "started by jaira itself: keep what a person has to read for the next command")
+	_ = cmd.Flags().MarkHidden("background")
 	return cmd
 }
 

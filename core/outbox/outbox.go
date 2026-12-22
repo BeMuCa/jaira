@@ -216,6 +216,11 @@ func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, leas
 			e.Migration = old.Migration
 		}
 	}
+	if kind == KindTicket && op == OpWrite {
+		if err := b.editTrackLocked(key, func(t *track) { t.hold(content) }); err != nil {
+			return err
+		}
+	}
 	return b.writeEntry(e)
 }
 

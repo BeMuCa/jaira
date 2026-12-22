@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/web"
@@ -159,7 +160,8 @@ func webPush() error {
 		return err
 	}
 	for _, r := range reports {
-		if r.Outcome != outbox.Sent {
+		// What found no network is counted below, once for all of them.
+		if r.Outcome != outbox.Sent && !errors.Is(r.Err, gitref.ErrOffline) {
 			_, name := refSubject(r.Kind, r.ID, r.File)
 			if r.Merged {
 				return fmt.Errorf("%s: someone else wrote it first; the change was merged into theirs and goes out with the next send", name)
@@ -186,7 +188,7 @@ func fetchInChild(root string) error {
 	if err != nil {
 		return err
 	}
-	c := exec.Command(exe, "-C", root, "fetch")
+	c := exec.Command(exe, "-C", root, "fetch", "--background")
 	// The child would otherwise schedule a background fetch of its own.
 	c.Env = append(os.Environ(), refsync.FetchDisableEnv+"=1")
 	var stderr bytes.Buffer

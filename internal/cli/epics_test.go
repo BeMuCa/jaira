@@ -150,7 +150,7 @@ func TestAnEpicIsReportedByItsName(t *testing.T) {
 	if key, name := refSubject(outbox.KindEpic, "feature", ""); key != "epic" || name != "feature" {
 		t.Errorf("refSubject = %q, %q; want epic, feature", key, name)
 	}
-	if a := rejectedAdvice(outbox.KindEpic); strings.Contains(a, "file") {
+	if a := rejectedAdvice(outbox.KindEpic, ""); strings.Contains(a, "file") {
 		t.Errorf("epic advice talks about a file it does not have: %q", a)
 	}
 }

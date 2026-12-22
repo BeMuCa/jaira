@@ -401,7 +401,7 @@ func TestARejectedMilestoneIsNamedAndSaysItWasMergedNotDropped(t *testing.T) {
 	if !strings.Contains(stderr, "both changed goal: theirs is kept") {
 		t.Errorf("the clash is not told:\n%s", stderr)
 	}
-	if strings.Contains(stderr, "your file is unchanged") {
+	if strings.Contains(stderr, "repeat your command") {
 		t.Errorf("the rejection tells a milestone writer a ticket's story:\n%s", stderr)
 	}
 	// the edit is neither lost nor left for the next fetch to overwrite
@@ -430,10 +430,10 @@ func TestRefSubjectNamesEachKindTheWayItIsAddressed(t *testing.T) {
 	if key, name := refSubject(outbox.KindMilestone, "next-release", ""); key != "milestone" || name != "next-release" {
 		t.Errorf("an entry an older build queued is (%q, %q), want (%q, %q)", key, name, "milestone", "next-release")
 	}
-	if a := rejectedAdvice(outbox.KindTicket); !strings.Contains(a, "your file is unchanged") {
+	if a := rejectedAdvice(outbox.KindTicket, ""); !strings.Contains(a, "'jaira fetch'") || !strings.Contains(a, "repeat your command") {
 		t.Errorf("the ticket advice changed: %q", a)
 	}
-	if a := rejectedAdvice(outbox.KindMilestone); strings.Contains(a, "your file is unchanged") {
+	if a := rejectedAdvice(outbox.KindMilestone, ""); strings.Contains(a, "repeat your command") {
 		t.Errorf("the milestone advice is still the ticket's: %q", a)
 	}
 }

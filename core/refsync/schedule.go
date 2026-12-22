@@ -33,10 +33,27 @@ func FetchTask(stateDir, boardRoot string, every time.Duration) bgrun.Task {
 	return bgrun.Task{
 		Stamp:      filepath.Join(stateDir, "fetch.json"),
 		DisableEnv: FetchDisableEnv,
-		Args:       []string{"fetch", "--json"},
+		Args:       []string{"fetch", "--json", "--background"},
 		Dir:        boardRoot,
 		Every:      every,
 	}
+}
+
+// ResendEvery is the least time between two background attempts to send what
+// is waiting. The first command after a failed send always tries; this only
+// keeps a machine that stays offline from starting a git process per command.
+const ResendEvery = 10 * time.Second
+
+// SpawnResend starts a detached fetch, which sends before it reads, when a
+// write of any working tree of this clone is waiting. A command that only
+// reads calls it, so such a command never waits for the network itself.
+func (y *Syncer) SpawnResend(stateDir, boardRoot string) {
+	if !y.Waiting() {
+		return
+	}
+	t := FetchTask(stateDir, boardRoot, ResendEvery)
+	t.Stamp = filepath.Join(stateDir, "resend.json")
+	t.Spawn()
 }
 
 // SpawnFetch starts a detached fetch if one is due, and never waits for it.

@@ -98,6 +98,14 @@ type Syncer struct {
 	// of the two does, so a steady board runs no git for it.
 	hadMu    sync.Mutex
 	hadCache map[string]bool
+
+	// root is the working tree Box belongs to, kept beside Store because a
+	// removed tree has a box and no store.
+	root string
+
+	// waitDir is waitingDir's answer, asked of git once.
+	waitOnce sync.Once
+	waitDir  string
 }
 
 type extraEntry struct {
@@ -134,6 +142,7 @@ func New(s *ticket.Store, remote, actor string) *Syncer {
 		Box:      outbox.At(s),
 		Actor:    actor,
 		Store:    s,
+		root:     s.Root,
 		SeenPath: filepath.Join(s.StateDir(), "refs-seen.json"),
 	}
 }
@@ -807,6 +816,9 @@ func (w Winner) Holds() string {
 type Report struct {
 	outbox.Result
 	Winner *Winner `json:"winner,omitempty"`
+	// Root is the working tree the write was made in, when that is another
+	// one than this syncer's (FlushAll).
+	Root string `json:"root,omitempty"`
 	// Merged is set on a refused milestone write whose edit was merged into
 	// the version that won, and queued again; Conflicts are the fields both
 	// sides changed, where the winner's value was kept.
@@ -837,12 +849,21 @@ func (y *Syncer) Flush() ([]Report, error) {
 	if len(entries) == 0 {
 		return nil, nil
 	}
+	// Before the network as well as after it: a command killed while it waits
+	// for a dead connection leaves its write for the others to find.
+	y.noteWaiting()
+	defer y.noteWaiting()
 	if err := y.fetch(); err != nil {
 		// An unreachable remote is not an error here: it is the state the
-		// outbox exists for. The queue stays as it is and the next command
-		// tries again.
-		if errors.Is(err, gitref.ErrOffline) || errors.Is(err, gitref.ErrNoGit) {
-			return nil, nil
+		// outbox exists for. The queue stays as it is, the next command tries
+		// again, and every entry says so.
+		if isOffline(err) {
+			reports := make([]Report, 0, len(entries))
+			for _, e := range entries {
+				reports = append(reports, Report{Result: outbox.Result{
+					ID: e.ID, Kind: e.Kind, Op: e.Op, File: e.File, Outcome: outbox.Unsent, Err: err}})
+			}
+			return reports, nil
 		}
 		// A remote that exists but is not a repository is the opposite case:
 		// no amount of waiting fixes it, and staying quiet would leave every
@@ -866,7 +887,7 @@ func (y *Syncer) Flush() ([]Report, error) {
 			queued[e.ID] = e
 		}
 	}
-	results, err := y.Box.Flush(y.Repo)
+	results, err := y.Box.Flush(sender{y.Repo, y})
 	if err != nil {
 		return nil, err
 	}
@@ -1419,6 +1440,11 @@ func (y *Syncer) isStale(file, ref *ticket.Ticket, refContent []byte) bool {
 	if ref == nil || file.UpdatedAt.IsZero() || ref.UpdatedAt.IsZero() {
 		return false
 	}
+	// A state the remote refused never became part of the ref, whatever its
+	// stamp says: writing on from it would put it over the write that won.
+	if file.Doc() != nil && y.Box.Refused(file.ID, file.Doc().Bytes()) {
+		return !bytes.Equal(file.Doc().Bytes(), refContent)
+	}
 	if !ref.UpdatedAt.Equal(file.UpdatedAt) {
 		return ref.UpdatedAt.After(file.UpdatedAt)
 	}
@@ -1556,6 +1582,9 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	if err := ticket.WriteAtomic(dst, content); err != nil {
 		return nil, err
 	}
+	if err := y.Box.Hold(id, content); err != nil {
+		return nil, err
+	}
 	// A title changed on the ref changes the filename; the old one would be a
 	// second file claiming the same id.
 	if dst != path {
@@ -1676,6 +1705,9 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	// document: what is on the board here and what the team sees on the ref are
 	// then the same file, byte for byte.
 	if err := ticket.WriteAtomic(path, taken); err != nil {
+		return nil, err
+	}
+	if err := y.Box.Hold(id, taken); err != nil {
 		return nil, err
 	}
 	return &Pulled{ID: id, Title: title, Path: path, TakenFrom: stolenFrom, Unrejected: unrejected}, nil

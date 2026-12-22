@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -162,6 +163,9 @@ func noRefReason(why error) string {
 	if errors.Is(why, gitref.ErrNoGit) {
 		return "git is not available on PATH, so nothing can be pushed to a ref"
 	}
+	if errors.Is(why, gitref.ErrOffline) {
+		return "the remote could not be reached"
+	}
 	// Everything a reader can act on is already in gitref's own sentence: the
 	// remote name that was looked for, the remotes this repository really has,
 	// and the git config line that settles it. So it is asked for by name —
@@ -203,6 +207,7 @@ var openedStore *ticket.Store
 // instant while somebody who only ever reads still learns that a ticket was
 // assigned to them.
 func afterCommand() {
+	tellLostRaces()
 	flushRefs()
 	maybeFetch(openedStore)
 	maybeSnapshot(openedStore)
@@ -218,7 +223,13 @@ func maybeFetch(s *ticket.Store) {
 	if s == nil || refs.Usable() != nil {
 		return
 	}
-	refs.SpawnFetch(s.RepoStateDir(), s.Root, settings.Load().FetchInterval())
+	dir := s.RepoStateDir()
+	refs.SpawnFetch(dir, s.Root, settings.Load().FetchInterval())
+	// What this command wrote has just been tried; anybody else's command is
+	// the chance for what an earlier one could not send.
+	if !refs.Dirty() {
+		refs.SpawnResend(dir, s.Root)
+	}
 }
 
 // resolveID turns whatever the user typed — a full id, a prefix, or the
@@ -243,17 +254,31 @@ func resolveID(s *ticket.Store, arg string) string {
 //
 // It sends nothing, and touches no network, unless this process actually queued
 // something. A read command therefore stays entirely off the network, which is
-// what keeps 'jaira list' instant.
+// what keeps 'jaira list' instant; what is still waiting then goes out from a
+// detached fetch (maybeFetch).
+//
+// It sends what the other working trees of this clone could not send as well:
+// each has a queue of its own, and the tree a ticket was worked in may never
+// run a command again.
 func flushRefs() {
 	if !refs.Dirty() {
 		return
 	}
-	reports, err := refs.Flush()
+	reports, err := refs.FlushAll()
+	printReports(reports)
 	if err != nil {
 		warnRef(map[string]any{"error": err.Error()},
-			"jaira: warning: the ticket could not be sent to the remote: %v", err)
-		return
+			"jaira: warning: the ticket could not be sent to the remote: %v\n  it stays queued; %s", err, whenSent)
 	}
+}
+
+// whenSent is the promise every line about an unsent write ends in.
+const whenSent = "it goes out with the next jaira command, from any worktree of this repository"
+
+// printReports says what a send did not deliver, on stderr.
+func printReports(reports []refsync.Report) {
+	var unsent []string
+	why := ""
 	for _, r := range reports {
 		key, name := refSubject(r.Kind, r.ID, r.File)
 		switch r.Outcome {
@@ -271,18 +296,100 @@ func flushRefs() {
 			if r.Winner != nil {
 				line = r.Winner.Describe()
 			}
-			warnRef(map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner},
-				"jaira: %s was not sent: %s\n  %s",
-				name, line, rejectedAdvice(r.Kind))
+			payload := map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner}
+			if r.Root != "" {
+				payload["root"] = r.Root
+			}
+			warnRef(payload, "jaira: %s was not sent: %s\n  %s", name, line, rejectedAdvice(r.Kind, r.Root))
 		case outbox.Unsent:
-			warnRef(map[string]any{key: r.ID, "outcome": "unsent"},
-				"jaira: %s is written locally and waiting to be sent; it goes out with your next command",
-				name)
+			// One line for all of them, after the loop: the network is a
+			// property of the machine, not of the ticket.
+			unsent = append(unsent, name)
+			if errors.Is(r.Err, gitref.ErrOffline) {
+				why = "the remote was not reached; "
+			}
+			if g.jsonOut {
+				warnRef(map[string]any{key: r.ID, "outcome": "unsent"}, "")
+			}
 		case outbox.Failed:
 			warnRef(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
-				"jaira: %s could not be sent: %v", name, r.Err)
+				"jaira: %s could not be sent: %v\n  it stays queued; %s", name, r.Err, whenSent)
 		}
 	}
+	if len(unsent) > 0 && !g.jsonOut {
+		warnRef(nil, "jaira: %swritten here and not sent yet: %s\n  %s",
+			why, strings.Join(unsent, ", "), whenSent)
+	}
+}
+
+// lostRacesFile is where a background send leaves the conflicts it met. It has
+// no terminal, and a conflict nobody is told about is a lost write.
+func lostRacesFile(s *ticket.Store) string {
+	return filepath.Join(s.RepoStateDir(), "lost-races.json")
+}
+
+// keepLostRaces files the refused writes of a background send for the next
+// command to tell. What is merely waiting is told by nobody here: the command
+// that wrote it has said so.
+func keepLostRaces(s *ticket.Store, reports []refsync.Report) error {
+	var lost []refsync.Report
+	for _, r := range reports {
+		if r.Outcome != outbox.Rejected {
+			continue
+		}
+		if r.Root == "" {
+			r.Root = s.Root
+		}
+		r.Err = nil // an error does not survive JSON, and Winner says it
+		lost = append(lost, r)
+	}
+	if len(lost) == 0 {
+		return nil
+	}
+	path := lostRacesFile(s)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	unlock, err := ticket.LockFile(path + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	var had []refsync.Report
+	if b, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(b, &had)
+	}
+	b, err := json.Marshal(append(had, lost...))
+	if err != nil {
+		return err
+	}
+	return ticket.WriteAtomic(path, b)
+}
+
+// tellLostRaces prints what keepLostRaces filed, once.
+func tellLostRaces() {
+	// The background fetch itself has nobody to tell.
+	if openedStore == nil || refs.Usable() != nil || background {
+		return
+	}
+	path := lostRacesFile(openedStore)
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	unlock, err := ticket.LockFile(path + ".lock")
+	if err != nil {
+		return
+	}
+	defer unlock()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return // another command has just told it
+	}
+	var lost []refsync.Report
+	if json.Unmarshal(b, &lost) == nil {
+		printReports(lost)
+	}
+	_ = os.Remove(path)
 }
 
 // refSubject names what an outbox report is about: the key an agent reading
@@ -325,8 +432,10 @@ func mergedClashes(cs []milestone.Conflict) string {
 // rejectedAdvice says what a lost race leaves behind, which differs by kind
 // because the two are reconciled in different places.
 //
-// A ticket's local file is left alone and both sides end up on the board, so
-// the conflict is visible and resolvable there. A milestone has no card and no
+// A ticket's local file is left alone until 'jaira fetch' puts the version that
+// won into it (refsync.TakeRefused), so the command repeated after that lands on
+// top of it. The fetch has to run in the tree that holds the file, which root
+// names when it is not this one. A milestone has no card and no
 // lane: its refused write stays queued and refsync merges it into the version
 // that won, which flushRefs reports as merged. This advice is for one that was
 // not merged this time: it is merged at the next send, or nothing of it was
@@ -335,14 +444,18 @@ func mergedClashes(cs []milestone.Conflict) string {
 //
 // An epic is merged rather than lost (refsync.rebaseEpic), so it reaches this
 // line only when the merge could not be sent either; the merge stays queued.
-func rejectedAdvice(kind outbox.Kind) string {
+func rejectedAdvice(kind outbox.Kind, root string) string {
 	switch kind {
 	case outbox.KindMilestone:
 		return "the remote's version wins; your edit stays queued and is merged into it at the next send, unless there is nothing of it left to send"
 	case outbox.KindEpic:
 		return "your change is merged onto theirs and stays queued; it goes out with your next command"
 	}
-	return "your file is unchanged; the board shows both sides once the ref is fetched"
+	where := ""
+	if root != "" && (openedStore == nil || root != openedStore.Root) {
+		where = " in " + root
+	}
+	return "run 'jaira fetch'" + where + " to take their version into your file, then repeat your command"
 }
 
 // warnRef writes to stderr in whichever shape the caller asked for. Never
