@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -102,17 +103,33 @@ func fileOnRefOnly(t *ticket.Ticket) (onRefOnly bool, why error) {
 	}
 	reports, err := refs.Flush()
 	if err != nil {
+		for _, r := range reports {
+			warnReport(r)
+		}
 		return false, err
+	}
+	// The same flush can merge or refuse OTHER tickets, and only this call
+	// ever hears of it.
+	for _, r := range reports {
+		if r.ID != t.ID && (r.Merged || r.Outcome == outbox.Rejected || r.TicketLine() != "") {
+			warnReport(r)
+		}
 	}
 	for _, r := range reports {
 		if r.ID != t.ID {
 			continue
 		}
 		if r.Outcome != outbox.Sent {
+			if line := r.TicketLine(); line != "" {
+				return false, errors.New(line)
+			}
 			if r.Err != nil {
 				return false, fmt.Errorf("the write is %s: %w", r.Outcome, r.Err)
 			}
 			return false, fmt.Errorf("the write is %s", r.Outcome)
+		}
+		if r.TicketLine() != "" {
+			warnReport(r)
 		}
 		if err := os.Remove(t.Path); err != nil {
 			return false, err
@@ -246,6 +263,15 @@ func resolveID(s *ticket.Store, arg string) string {
 	if t, err := s.Load(arg); err == nil && t.ID != "" {
 		return t.ID
 	}
+	// A ticket with neither file nor ref is still known by its unsent write.
+	if refs != nil {
+		queued, _ := refs.Box.List()
+		for _, e := range queued {
+			if e.Kind == outbox.KindTicket && strings.EqualFold(ticket.Handle(e.ID), arg) {
+				return e.ID
+			}
+		}
+	}
 	return ticket.NormalizeIDPrefix(arg)
 }
 
@@ -257,43 +283,70 @@ func resolveID(s *ticket.Store, arg string) string {
 // something. A read command therefore stays entirely off the network, which is
 // what keeps 'jaira list' instant.
 func flushRefs() {
-	if !refs.Dirty() {
+	if !refs.Dirty() || (g.milestonesOnly && !onlyMilestonesWait()) {
 		return
 	}
 	reports, err := refs.Flush()
+	for _, r := range reports {
+		warnReport(r)
+	}
 	if err != nil {
 		warnRef(map[string]any{"error": err.Error()},
 			"jaira: warning: the ticket could not be sent to the remote: %v", err)
+	}
+}
+
+// onlyMilestonesWait is whether a flush now would send milestones and nothing
+// else. An outbox that cannot be listed counts as no. A ticket another process
+// queues between this and the flush is accepted.
+func onlyMilestonesWait() bool {
+	queued, err := refs.Box.List()
+	return err == nil && !slices.ContainsFunc(queued, func(e outbox.Entry) bool { return e.Kind != outbox.KindMilestone })
+}
+
+// warnReport says what became of one queued write; a sent one says nothing, as
+// a line on every write would be noise on the one path every command takes.
+func warnReport(r refsync.Report) {
+	key, name := refSubject(r.Kind, r.ID, r.File)
+	if line := r.TicketLine(); line != "" {
+		payload := map[string]any{key: r.ID, "outcome": r.Outcome}
+		if r.Merged && r.Outcome != outbox.Held {
+			payload["outcome"] = "merged"
+		}
+		if len(r.Fields) > 0 {
+			payload["fields"] = r.Fields
+		}
+		if len(r.Notes) > 0 {
+			payload["notes"] = r.Notes
+		}
+		if r.Winner != nil {
+			payload["winner"] = r.Winner
+		}
+		warnRef(payload, "jaira: %s", line)
 		return
 	}
-	for _, r := range reports {
-		key, name := refSubject(r.Kind, r.ID, r.File)
-		switch r.Outcome {
-		case outbox.Sent:
-			// The normal case says nothing. A line on every write would be
-			// noise on the one path every command takes.
-		case outbox.Rejected:
-			if r.Merged {
-				warnRef(map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
-					"jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
-					name, mergedClashes(r.Conflicts))
-				continue
-			}
-			line := "someone else wrote it first"
-			if r.Winner != nil {
-				line = r.Winner.Describe()
-			}
-			warnRef(map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner},
-				"jaira: %s was not sent: %s\n  %s",
-				name, line, rejectedAdvice(r.Kind))
-		case outbox.Unsent:
-			warnRef(map[string]any{key: r.ID, "outcome": "unsent"},
-				"jaira: %s is written locally and waiting to be sent; it goes out with your next command",
-				name)
-		case outbox.Failed:
-			warnRef(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
-				"jaira: %s could not be sent: %v", name, r.Err)
+	switch r.Outcome {
+	case outbox.Rejected:
+		if r.Merged {
+			warnRef(map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
+				"jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
+				name, mergedClashes(r.Conflicts))
+			return
 		}
+		line := "someone else wrote it first"
+		if r.Winner != nil {
+			line = r.Winner.Describe()
+		}
+		warnRef(map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner},
+			"jaira: %s was not sent: %s\n  %s",
+			name, line, rejectedAdvice(r.Kind))
+	case outbox.Unsent:
+		warnRef(map[string]any{key: r.ID, "outcome": "unsent"},
+			"jaira: %s is written locally and waiting to be sent; it goes out with your next command",
+			name)
+	case outbox.Failed:
+		warnRef(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
+			"jaira: %s could not be sent: %v", name, r.Err)
 	}
 }
 
@@ -337,8 +390,8 @@ func mergedClashes(cs []milestone.Conflict) string {
 // rejectedAdvice says what a lost race leaves behind, which differs by kind
 // because the two are reconciled in different places.
 //
-// A ticket's local file is left alone and both sides end up on the board, so
-// the conflict is visible and resolvable there. A milestone has no card and no
+// A ticket's refused write is merged (refsync.mergeRefusedTicket) and reported
+// by Report.TicketLine, so it does not reach this. A milestone has no card and no
 // lane: its refused write stays queued and refsync merges it into the version
 // that won, which flushRefs reports as merged. This advice is for one that was
 // not merged this time: it is merged at the next send, or nothing of it was

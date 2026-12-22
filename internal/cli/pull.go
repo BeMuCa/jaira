@@ -38,6 +38,10 @@ branch that missed the lanes which commit nothing is. Then the file is brought
 up to the ref, and the output names both states. The claim on the ref stays as
 it was. A file holding a write that has not been sent is left alone.
 
+A write that has not been sent is put back into the file when the file is
+missing or is not what it was made from (a checkout, a reset, an old editor
+buffer). What the file held is kept under .jaira's state directory.
+
 This is the one command that needs the network. That is not an exception to
 working offline but a consequence of it: with no route to the remote there is
 no ref to read, so there is nothing to take over.`,
@@ -72,14 +76,20 @@ no ref to read, so there is nothing to take over.`,
 					ticket.Handle(id), describe(got))
 			case errors.Is(err, refsync.ErrUnsent):
 				return refusePull(got, "unsent",
-					"%s: %v\n  the file here is not lost; to take the ref's state instead, move the file aside and pull again",
-					ticket.Handle(id), err)
+					"%s: %v", ticket.Handle(id), err)
 			case err != nil:
 				return err
 			}
 
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), got)
+			}
+			if got.Restored {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s: your unsent write is back in %s\n", ticket.Handle(got.ID), got.Path)
+				if got.Kept != "" {
+					fmt.Fprintf(cmd.OutOrStdout(), "  what was in the file is kept in %s\n", got.Kept)
+				}
+				return nil
 			}
 			if got.Was != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "%s was behind its ref and is up to date now: %s\n", ticket.Handle(got.ID), got.Path)

@@ -35,7 +35,9 @@ func TestWebAnswersWhatTheWriteLeftNotWhatCameAfter(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Wired as every jaira writer is: its writes are queued for the ref.
 	agent := &ticket.Store{Root: b.dir, Actor: "agent"}
+	newRefSyncer(agent, nil)
 	set := func(t *testing.T, id string, assignments ...string) {
 		if _, err := edit.Set(agent, nil, id, edit.ParseAssignments(assignments), false); err != nil {
 			t.Error(err)
@@ -130,7 +132,7 @@ func TestWebAnswersWhatTheWriteLeftNotWhatCameAfter(t *testing.T) {
 			t.Fatal(err)
 		}
 		ans := b.want(200, "PATCH", "/"+id, `{"goal":"later"}`)
-		if ans["goal"] != "later" || !strings.Contains(fmt.Sprint(ans["push_error"]), "rejected") {
+		if ans["goal"] != "later" || !strings.Contains(fmt.Sprint(ans["push_error"]), "refused") {
 			t.Errorf("goal %q, push_error %v", ans["goal"], ans["push_error"])
 		}
 	})

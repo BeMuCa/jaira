@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -308,7 +309,8 @@ func (m *Model) renderBoard() string {
 	headLines := strings.Count(head, "\n") + 1
 	// The status bar is rendered first because it may wrap onto several lines
 	// on a narrow terminal, and the columns get whatever height remains.
-	sb := m.statusBar()
+	// One row is kept for the link legend, which may need a line of its own.
+	sb := m.statusBar(m.height - 4 - tabsLine - headLines - sessionPanelHeight(m.sessions) - 1)
 	sbLines := strings.Count(sb, "\n") + 1
 	// The cursor card's links are drawn only on the board itself, not under
 	// a dialog or while a move is being picked. Their legend goes flush right
@@ -1080,7 +1082,9 @@ func (m *Model) header() string {
 	return left + strings.Repeat(" ", gap) + right
 }
 
-func (m *Model) statusBar() string {
+// statusBar draws the foot of the board into room rows: the news, then the key
+// hints or the prompt.
+func (m *Model) statusBar(room int) string {
 	if m.mode == modeMove {
 		var parts []string
 		for i, l := range m.lanes.Lanes {
@@ -1126,10 +1130,6 @@ func (m *Model) statusBar() string {
 	if len(m.warnings) > 0 {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
 	}
-	// Something arrived while you were looking at something else.
-	if line := m.flashLine(); line != "" {
-		prefix += styAsks.Render("● " + line + " ")
-	}
 	// Finished tickets waiting to be filed. The board says how many and which
 	// command cuts them; it never files anything itself, because filing is a
 	// statement about bookkeeping that somebody makes days after the work — and
@@ -1150,7 +1150,67 @@ func (m *Model) statusBar() string {
 			lines[i] = styMeta.Render(l)
 		}
 	}
+	// Something arrived while you were looking at something else. On lines of
+	// its own, wrapped: beside the hints it was cut at the right edge and
+	// pushed the keys into a column.
+	if above := m.newsBlock(room - len(lines) - minColumnRows); len(above) > 0 {
+		lines = append(above, lines...)
+	}
 	return strings.Join(lines, "\n")
+}
+
+// minColumnRows is what the news leaves the columns, so the board stays usable.
+const minColumnRows = 8
+
+// newsBlock draws as much of the news as fits into rows, saying how much more
+// there is. Only what is drawn in full while the board is the screen counts as
+// seen; the rest is drawn once that has aged out. A piece too long to ever fit
+// is split, so every word of it gets its turn.
+func (m *Model) newsBlock(rows int) []string {
+	rows = max(2, rows) // one line of news and the line saying there is more
+	onBoard := m.mode == modeBoard
+	wrapNews := func(text string) []string {
+		return strings.Split(wrap("● "+text, max(1, m.width), 2), "\n")
+	}
+	unwrap := func(lines []string) string {
+		return strings.TrimPrefix(strings.Join(strings.Fields(strings.Join(lines, " ")), " "), "● ")
+	}
+	if onBoard {
+		m.news = slices.DeleteFunc(m.news, newsItem.expired)
+	}
+	var block []string
+	for i := 0; i < len(m.news); i++ {
+		if m.news[i].expired() {
+			continue
+		}
+		free := rows - len(block)
+		if i < len(m.news)-1 {
+			free-- // the "more follow" line
+		}
+		wrapped := wrapNews(m.news[i].text)
+		if len(wrapped) > free && len(block) == 0 {
+			// Too long for the block: its head goes now, the rest waits.
+			free = rows - 1
+			if onBoard {
+				tail := newsItem{text: "… " + unwrap(wrapped[free:]), held: m.news[i].held}
+				m.news[i].text = unwrap(wrapped[:free])
+				m.news = slices.Insert(m.news, i+1, tail)
+			}
+			wrapped = wrapped[:free]
+		}
+		if len(wrapped) > free {
+			block = append(block, fmt.Sprintf("● … %d more follow", len(m.news)-i))
+			break
+		}
+		block = append(block, wrapped...)
+		if onBoard && m.news[i].at.IsZero() {
+			m.news[i].at = time.Now()
+		}
+	}
+	for i := range block {
+		block[i] = styAsks.Render(block[i])
+	}
+	return block
 }
 
 // renderDetail draws the open ticket at the full width of the terminal.
@@ -1559,7 +1619,13 @@ func (m *Model) renderMessage() string {
 	}
 	var b strings.Builder
 	b.WriteString(style.Render(strings.ToUpper(label)) + "\n\n")
-	b.WriteString(wrapLines(m.message, max(10, m.width-2)) + "\n\n")
+	// As wide as the box's inside and as tall as it leaves beside the label
+	// and the hint: a long git error would otherwise push the hint out.
+	body := strings.Split(wrapLines(m.message, max(20, m.width-8)-4), "\n")
+	if rows := max(1, m.modalContent()-4); m.height > 0 && len(body) > rows {
+		body = append(body[:rows-1], "…")
+	}
+	b.WriteString(strings.Join(body, "\n") + "\n\n")
 	switch {
 	case m.pending == nil:
 		b.WriteString(styMeta.Render("esc dismiss"))

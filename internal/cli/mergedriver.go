@@ -55,7 +55,7 @@ func newMergeDriverCmd() *cobra.Command {
 			// Progress is measured in the ticket's own board's lanes: a lane
 			// of another board is unknown to today's, and an id both boards
 			// carry may sit in a different place on each.
-			lanes, err := lane.LoadBoard(bestEffortRoot(), mergeBoard(ours))
+			lanes, err := lane.LoadBoard(bestEffortRoot(), merge.BoardOf(ours))
 			if err != nil {
 				return err
 			}
@@ -187,6 +187,22 @@ func writeGitAttributes(s *ticket.Store) (changed bool, err error) {
 	return true, nil
 }
 
+// conflictsOf reads the open conflicts of a ticket. A merge-conflicts value
+// that is not a list still marks it (outbox.Held holds it); the parked keys
+// then say which fields are open.
+func conflictsOf(d *ticket.Doc) (fields []string, marked, unreadable bool) {
+	fields, err := d.List(merge.FieldConflicts)
+	if err == nil {
+		return fields, len(fields) > 0, false
+	}
+	for _, k := range d.Keys() {
+		if f, ok := strings.CutPrefix(k, "conflict-theirs-"); ok {
+			fields = append(fields, f)
+		}
+	}
+	return fields, true, true
+}
+
 func newResolveCmd() *cobra.Command {
 	var takeOurs, takeTheirs bool
 	cmd := &cobra.Command{
@@ -196,13 +212,17 @@ func newResolveCmd() *cobra.Command {
 
 Most concurrent edits never reach this command: lanes, dependencies and commit
 lists are merged structurally. What lands here is the case no rule can settle —
-two people rewriting the same prose.
+two people rewriting the same prose or the same body.
 
 The ticket stays valid YAML while a conflict is outstanding, so the board keeps
-working. The losing value is parked in a conflict-theirs-<field> key rather than
-being discarded.`,
+working. The losing value is parked in a conflict-theirs-<field> key
+(conflict-theirs-body for the body) rather than being discarded. While a
+conflict is open the ticket is not sent to the remote; settling it releases it.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if takeOurs && takeTheirs {
+				return fail(ExitUsage, "usage", "--take-ours and --take-theirs keep different values; pass one")
+			}
 			s, err := openStore()
 			if err != nil {
 				return err
@@ -211,36 +231,77 @@ being discarded.`,
 			if err != nil {
 				return err
 			}
-			fields, _ := t.Doc().List(merge.FieldConflicts)
-			if len(fields) == 0 {
+			h := ticket.Handle(t.ID)
+			fields, marked, unreadable := conflictsOf(t.Doc())
+			if !marked && refs != nil {
+				// Marks taken out by hand: the queued write still has them
+				// and holds the ticket until the file is recorded again.
+				if e, ok := refs.Pending(t.ID); ok && len(e.Held()) > 0 {
+					if _, err := s.Mutate(t.ID, func(t *ticket.Ticket) error {
+						if _, marked, _ := conflictsOf(t.Doc()); marked {
+							return fmt.Errorf("%s got a conflict while being released; nothing was released, run resolve again", h)
+						}
+						return nil
+					}); err != nil {
+						return err
+					}
+					if g.jsonOut {
+						return emit(cmd.OutOrStdout(), map[string]any{"resolved": true, "took": "file", "fields": e.Held()})
+					}
+					fmt.Fprintf(cmd.OutOrStdout(), "%s: taken as the file has it; the ticket is no longer held.\n", h)
+					return nil
+				}
+			}
+			none := func() error {
 				if g.jsonOut {
 					return emit(cmd.OutOrStdout(), map[string]any{"conflicted": false, "id": t.ID})
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "%s has no outstanding conflicts.\n", ticket.Handle(t.ID))
+				fmt.Fprintf(cmd.OutOrStdout(), "%s has no outstanding conflicts.\n", h)
 				return nil
+			}
+			if !marked {
+				return none()
 			}
 
 			if takeOurs || takeTheirs {
 				_, err := s.Mutate(t.ID, func(t *ticket.Ticket) error {
+					d := t.Doc()
+					// Read again under the lock: a background merge may have
+					// added a conflict, which must not be released unseen.
+					fields, marked, unreadable = conflictsOf(d)
+					if !marked {
+						return nil
+					}
+					if takeTheirs && unreadable && len(fields) == 0 {
+						return fmt.Errorf("%s: %s is not a list and nothing of theirs is parked; nothing was released, --take-ours keeps the file as it is", h, merge.FieldConflicts)
+					}
 					for _, f := range fields {
 						key := "conflict-theirs-" + f
-						theirs, ok, _ := t.Doc().Scalar(key)
+						theirs, ok, _ := d.Scalar(key)
 						if takeTheirs && ok {
-							if err := t.Doc().SetScalar(f, theirs); err != nil {
+							if f == "body" {
+								d.SetBody(theirs)
+							} else if f == ticket.FieldExternal {
+								// Parked as the whole entry, not its value.
+								if err := d.SetEntry(f, theirs); err != nil {
+									return err
+								}
+							} else if err := d.SetScalar(f, theirs); err != nil {
 								return err
 							}
 						}
 						// Either way the parked value is no longer needed.
-						if ok {
-							if err := t.Doc().SetScalar(key, ""); err != nil {
-								return err
-							}
+						if err := d.Remove(key); err != nil {
+							return err
 						}
 					}
-					return t.Doc().SetList(merge.FieldConflicts, nil)
+					return d.Remove(merge.FieldConflicts)
 				})
 				if err != nil {
 					return err
+				}
+				if !marked {
+					return none()
 				}
 				side := "ours"
 				if takeTheirs {
@@ -252,6 +313,9 @@ being discarded.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "Resolved %d field(s) in favour of %s.\n", len(fields), side)
 				return nil
 			}
+			if unreadable && !g.jsonOut {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s is not a list, so the ticket stays held. What is parked is below.\n", merge.FieldConflicts)
+			}
 
 			type row struct {
 				Field  string `json:"field"`
@@ -261,6 +325,9 @@ being discarded.`,
 			var rows []row
 			for _, f := range fields {
 				ours := fieldValue(t, f)
+				if f == "body" {
+					ours = t.Doc().Body()
+				}
 				theirs, _, _ := t.Doc().Scalar("conflict-theirs-" + f)
 				rows = append(rows, row{Field: f, Ours: ours, Theirs: theirs})
 			}
@@ -281,16 +348,4 @@ being discarded.`,
 	cmd.Flags().BoolVar(&takeOurs, "take-ours", false, "keep this side's values")
 	cmd.Flags().BoolVar(&takeTheirs, "take-theirs", false, "adopt the incoming values")
 	return cmd
-}
-
-// mergeBoard is the board the ticket runs on, read from our side. When the
-// other side moved it to another board the two disagree, and ours is used:
-// there is no one order to measure progress across two boards in.
-func mergeBoard(ours []byte) string {
-	d, err := ticket.ParseDoc(ours)
-	if err != nil {
-		return ""
-	}
-	b, _, _ := d.Scalar(ticket.FieldBoard)
-	return b
 }

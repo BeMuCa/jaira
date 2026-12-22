@@ -33,9 +33,12 @@ func FetchTask(stateDir, boardRoot string, every time.Duration) bgrun.Task {
 	return bgrun.Task{
 		Stamp:      filepath.Join(stateDir, "fetch.json"),
 		DisableEnv: FetchDisableEnv,
-		Args:       []string{"fetch", "--json"},
-		Dir:        boardRoot,
-		Every:      every,
+		// --send-milestones-only: nobody reads this child's output and a
+		// flush reports a ticket's merge only once, but a milestone the fetch
+		// queued itself must still go out.
+		Args:  []string{"fetch", "--json", "--send-milestones-only"},
+		Dir:   boardRoot,
+		Every: every,
 	}
 }
 

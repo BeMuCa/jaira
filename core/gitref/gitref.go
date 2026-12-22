@@ -383,6 +383,11 @@ func (r *Repo) readEntry(ref, sha, entry string) ([]byte, error) {
 	return []byte(out), nil
 }
 
+// ReadAt returns the ticket as one commit of its ref carried it.
+func (r *Repo) ReadAt(id, sha string) ([]byte, error) {
+	return r.readEntry(RefName(id), sha, id+".md")
+}
+
 // ReadParent returns the ticket file as it was one commit earlier on the ref —
 // the state this clone had already seen when it last wrote or fetched.
 //

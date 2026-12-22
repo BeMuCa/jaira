@@ -11,6 +11,7 @@ import (
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/notify"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -33,6 +34,10 @@ type refFetchedMsg struct {
 	// merged names the milestones whose queued edit the remote refused and
 	// that were merged into the version that won.
 	merged []string
+	// held and tickets are what the flush did to tickets that did not simply
+	// go out; held apart because those need a person and are said first.
+	held    []string
+	tickets []string
 	// warn is a milestone written here whose ref write could not be queued:
 	// the fetch worked, so it is not err, but the milestone will not reach
 	// anybody until it is, and nothing else would say so.
@@ -87,40 +92,90 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 		// somebody working a whole day in the board left the team looking at
 		// yesterday's tickets — and their own accepted work came back as a
 		// card, because the ref still said what it said this morning.
-		reports, err := y.Flush()
-		if err != nil {
-			return refFetchedMsg{err: err}
-		}
-		var merged []string
+		reports, flushErr := y.Flush()
+		var msg refFetchedMsg
+		msg.held, msg.tickets = ticketNews(reports)
 		for _, r := range reports {
+			if r.Kind == outbox.KindTicket {
+				continue
+			}
 			if r.Merged {
-				name, _, _ := milestone.FileIdentity(strings.TrimSuffix(r.File, ".md"))
-				if r.File == "" {
-					name = r.ID
+				name := milestoneName(r)
+				if len(r.Conflicts) > 0 {
+					var fields []string
+					for _, c := range r.Conflicts {
+						fields = append(fields, c.Field)
+					}
+					name += " (both changed " + strings.Join(fields, ", ") + ": theirs kept, yours is a comment in the file)"
 				}
-				merged = append(merged, name)
+				msg.merged = append(msg.merged, name)
 			}
 		}
-		arrivals, err := y.Incoming()
-		if err != nil || y.Store == nil {
-			return refFetchedMsg{arrivals: arrivals, merged: merged, err: err}
+		if flushErr != nil {
+			msg.err = flushErr
+			return msg
+		}
+		msg.arrivals, msg.err = y.Incoming()
+		if msg.err != nil || y.Store == nil {
+			return msg
 		}
 		// Milestones ride the same fetch, exactly as 'jaira fetch' takes them:
 		// a board that needed a command beside it to show a teammate's
 		// milestones would not be showing the team's plan.
-		ms, err := y.FetchMilestones(y.Store)
-		var re *milestone.RecordError
-		if errors.As(err, &re) {
-			err = nil // written here, only the queueing failed: a warning, as in the CLI
+		msg.milestones, msg.err = y.FetchMilestones(y.Store)
+		if errors.As(msg.err, &msg.warn) {
+			msg.err = nil // written here, only the queueing failed: a warning, as in the CLI
 		}
-		return refFetchedMsg{arrivals: arrivals, milestones: ms, merged: merged, warn: re, err: err}
+		return msg
 	}
 }
 
-// announceMilestones says what a fetch did to milestone files, as one line on
-// the board like arrivals. Names, not counts: a round of work you are in has
-// changed, and that is a name.
-func (m *Model) announceMilestones(f refsync.MilestonesFetched, merged []string) {
+// milestoneName is the name a report's milestone goes by.
+func milestoneName(r refsync.Report) string {
+	if r.File == "" {
+		return r.ID
+	}
+	name, _, _ := milestone.FileIdentity(strings.TrimSuffix(r.File, ".md"))
+	return name
+}
+
+// ticketNews words what a flush did that did not simply go out, the held
+// tickets apart. A merged milestone is worded by milestoneNews; an unsent
+// write (no remote reached) is the card's marker, not news.
+func ticketNews(reports []refsync.Report) (held, other []string) {
+	for _, r := range reports {
+		line := r.TicketLine()
+		if line == "" {
+			name := r.ID
+			switch r.Kind {
+			case outbox.KindTicket:
+				name = ticket.Handle(r.ID)
+			case outbox.KindMilestone:
+				name = "milestone " + milestoneName(r)
+			case outbox.KindEpic:
+				name = "epic " + r.ID
+			}
+			switch {
+			case r.Outcome == outbox.Failed:
+				line = fmt.Sprintf("%s could not be sent: %v", name, r.Err)
+			case r.Outcome == outbox.Rejected && !r.Merged:
+				line = name + " was not sent: someone else wrote it first"
+			}
+		}
+		switch {
+		case line == "":
+		case r.Outcome == outbox.Held:
+			held = append(held, line)
+		default:
+			other = append(other, line)
+		}
+	}
+	return held, other
+}
+
+// milestoneNews says what a fetch did to milestone files. Names, not counts: a
+// round of work you are in has changed, and that is a name.
+func milestoneNews(f refsync.MilestonesFetched, merged []string) []string {
 	var parts []string
 	if len(merged) > 0 {
 		parts = append(parts, "your edit of "+strings.Join(merged, ", ")+" was refused, a teammate wrote first; merged into theirs, sent next")
@@ -140,9 +195,7 @@ func (m *Model) announceMilestones(f refsync.MilestonesFetched, merged []string)
 	if len(f.Conflicts) > 0 {
 		parts = append(parts, fmt.Sprintf("%d milestone edit(s) of an older build clashed with yours, yours kept", len(f.Conflicts)))
 	}
-	if len(parts) > 0 {
-		m.flash(strings.Join(parts, "; "))
-	}
+	return parts
 }
 
 // refTick re-arms the background fetch.
@@ -152,13 +205,13 @@ func refTick() tea.Cmd {
 
 type refTickMsg struct{}
 
-// announceArrivals says what arrived, and raises a desktop notification for a
+// arrivalNews says what arrived, and raises a desktop notification for a
 // ticket that has just become mine.
 //
 // Only mine, and only changed: a ticket that has been assigned to me since last
 // week is not news, and a board that pops up on every fetch teaches the user to
 // ignore it.
-func (m *Model) announceArrivals(arrivals []refsync.Arrival) {
+func arrivalNews(arrivals []refsync.Arrival) []string {
 	notifyOK := settings.Load().NotifyEnabled()
 	var mine []refsync.Arrival
 	for _, a := range arrivals {
@@ -167,7 +220,7 @@ func (m *Model) announceArrivals(arrivals []refsync.Arrival) {
 		}
 	}
 	if len(mine) == 0 {
-		return
+		return nil
 	}
 	for _, a := range mine {
 		if !notifyOK {
@@ -184,8 +237,7 @@ func (m *Model) announceArrivals(arrivals []refsync.Arrival) {
 	// something: taking the screen for it would interrupt them and could
 	// swallow the keystroke they were already typing.
 	if len(mine) == 1 {
-		m.flash(fmt.Sprintf("%s is yours: %s", ticket.Handle(mine[0].ID), mine[0].Title))
-		return
+		return []string{fmt.Sprintf("%s is yours: %s", ticket.Handle(mine[0].ID), mine[0].Title)}
 	}
-	m.flash(fmt.Sprintf("%d tickets were assigned to you", len(mine)))
+	return []string{fmt.Sprintf("%d tickets were assigned to you", len(mine))}
 }
