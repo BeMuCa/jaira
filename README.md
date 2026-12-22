@@ -62,9 +62,8 @@ mixes committed content with scratch state.
   - Use case: see what runs, what is next and what was parked, in one place.
 - **Epics and `jaira web`.** `jaira epic create`, `add`, `ls` and `show` group
   tickets into features and count done X of Y, follow-ups included. `jaira web`
-  opens a page on 127.0.0.1: drag tickets onto epics, click one to read its
-  goal, context, definition of done and notes. Epics need a repository with a
-  remote.
+  opens the board on 127.0.0.1:4747; its Epics view drags tickets onto epics and
+  shows each epic's progress. Epics need a repository with a remote.
   - Use case: sort a backlog into features with the mouse, then see how far
     each feature is.
 - **Lanes are agent steps.** A lane can carry a prompt, a model tier and the
@@ -88,8 +87,8 @@ mixes committed content with scratch state.
   and says what makes it true.
   - Use case: months later, read what a ticket was for and what proved it done.
 - **Board filter.** `/` filters the board. `key:value` narrows to one field,
-  such as `lane:`, `assignee:`, `tag:` or `milestone:`; spaces combine, a comma
-  means or.
+  such as `lane:`, `assignee:`, `tag:`, `milestone:` or `epic:`; spaces combine,
+  a comma means or.
   - Use case: `lane:done milestone:webhooks` lists what is finished in one
     milestone.
 - **Tags with colours.** `jaira tags` lists the tags the board already uses;
@@ -1063,7 +1062,7 @@ grows by one with every send-back (parking in blocked does not count);
 ```
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
-jaira web                  the page in the browser: sort tickets into epics, read a ticket and its notes
+jaira web                  the board in the browser, every repository: Board, Epics (sort tickets into epics), Roadmap, Logbook, Release notes, Settings
 jaira web --install-service    keep the board running in the background from every login (--uninstall-service removes it)
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository

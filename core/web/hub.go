@@ -86,7 +86,7 @@ type BoardSource interface {
 
 // Handle is one opened repository.
 type Handle struct {
-	// Server carries the epic portal's source, fetch and push of this repo.
+	// Server carries the epic source, fetch and push of this repo.
 	Server *Server
 	Board  BoardSource
 	// Writer takes the ticket writes of /api/repos/{repo}/tickets...; nil
@@ -114,10 +114,10 @@ type RepoInfo struct {
 	Root  string `json:"root"`
 	Open  int    `json:"open"`
 	Error string `json:"error,omitzero"`
-	// Start marks the repository the epic portal's own /api/ endpoints serve.
+	// Start marks the repository 'jaira web' was started in.
 	Start bool `json:"start,omitzero"`
 	// Hidden marks the start repository when the project list does not hold
-	// it: listed so the UI knows what the legacy endpoints serve, never shown.
+	// it: listed so the UI knows it, never shown.
 	Hidden bool `json:"hidden,omitzero"`
 }
 
@@ -131,9 +131,8 @@ type RepoInfo struct {
 type Hub struct {
 	// Roots lists the repositories to serve, in the order they are listed.
 	Roots func() []string
-	// Start is the repository 'jaira web' was started in. The epic portal's
-	// own endpoints under /api/ serve it; "" means none, and they answer
-	// 404. It may be a linked worktree that Roots lists as its main checkout.
+	// Start is the repository 'jaira web' was started in; "" means none. It
+	// may be a linked worktree that Roots lists as its main checkout.
 	Start string
 	// Open builds the sources of the repository at root.
 	Open func(root string) (*Handle, error)
@@ -497,9 +496,8 @@ func (e *repoEntry) watch(h *Hub, hd *Handle) {
 	}()
 }
 
-// Handler is the whole address: the hub's own endpoints, the epic portal's
-// under /api/ for the Start repository and under /api/repos/{repo}/ for any,
-// and the page.
+// Handler is the whole address: the hub's own endpoints, the epic API under
+// /api/repos/{repo}/ for every repository, and the page.
 func (h *Hub) Handler() http.Handler {
 	h.init()
 	mux := http.NewServeMux()
@@ -515,7 +513,6 @@ func (h *Hub) Handler() http.Handler {
 	h.roadmapRoutes(mux)
 	h.configRoutes(mux)
 	mux.HandleFunc("/api/repos/{repo}/{rest...}", h.handleRepoAPI)
-	mux.HandleFunc("/api/{rest...}", h.handleLegacy)
 	mux.Handle("/", getOnly(pageHandler()))
 	return logRequests(h.Log, guard(mux))
 }
@@ -733,26 +730,10 @@ func (h *Hub) handleDetail(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, d)
 }
 
-// handleRepoAPI hands the rest of the path to the repository's epic portal
-// API, as if it had been asked under /api/.
+// handleRepoAPI hands the rest of the path to the repository's epic API, as
+// if it had been asked under /api/.
 func (h *Hub) handleRepoAPI(w http.ResponseWriter, r *http.Request) {
 	e, _ := h.repo(w, r.PathValue("repo"))
-	if e == nil {
-		return
-	}
-	serveAPI(e, w, r, r.PathValue("rest"))
-}
-
-// handleLegacy serves /api/... of the epic portal for the Start repository.
-func (h *Hub) handleLegacy(w http.ResponseWriter, r *http.Request) {
-	h.mu.RLock()
-	key := h.start
-	h.mu.RUnlock()
-	if key == "" {
-		writeError(w, http.StatusNotFound, fmt.Errorf("no board here: jaira web was started outside a jaira board, pick a repository under /api/repos/{repo}/: %w", ErrNotFound))
-		return
-	}
-	e, _ := h.repo(w, key)
 	if e == nil {
 		return
 	}

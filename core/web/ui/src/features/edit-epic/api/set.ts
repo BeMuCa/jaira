@@ -1,4 +1,4 @@
-import { request } from '@/shared/api';
+import { repoApi, request } from '@/shared/api';
 import type { SyncState } from '@/entities/sync';
 
 export interface EpicFields {
@@ -14,5 +14,5 @@ export interface EpicFields {
 export type EpicEdit = Partial<EpicFields> & { base: EpicFields; add_external?: string[]; drop_external?: string[] };
 
 // Rewrites refs/jaira/epics/<name> and pushes it, as 'jaira epic set' does.
-export const setEpic = (name: string, edit: EpicEdit) =>
-  request<SyncState>(`/api/epics/${encodeURIComponent(name)}`, { method: 'PATCH', body: JSON.stringify(edit) });
+export const setEpic = (repo: string, name: string, edit: EpicEdit) =>
+  request<SyncState>(repoApi(repo, `/epics/${encodeURIComponent(name)}`), { method: 'PATCH', body: JSON.stringify(edit) });

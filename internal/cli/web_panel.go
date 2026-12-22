@@ -5,6 +5,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/validate"
@@ -15,7 +16,7 @@ import (
 // through the same core helpers (gate.OwedBy, gate.LaneFields, validate.Missing,
 // ticket.MergeCommits, gitrepo.Stat), so the two cannot describe one ticket
 // differently. Called with w.mu held.
-func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
+func (w *webSource) panel(t *ticket.Ticket, set *lane.Set, ix *link.Index) map[string]any {
 	notes := webNotes(t.Body)
 	// l is the ticket's lane on its own board; known is false when that board
 	// has no file for it, and the ticket is read-only.
@@ -50,10 +51,8 @@ func (w *webSource) panel(t *ticket.Ticket, set *lane.Set) map[string]any {
 			commits["stat"] = stat
 		}
 	}
-	links := map[string][]map[string]any{}
-	if ix, _, err := boardIndex(w.s); err == nil {
-		links = linksJSON(t, ix.Relations(t.ID))["links"].(map[string][]map[string]any)
-	}
+	// A nil index has no relations, so the links come out empty.
+	links := linksJSON(t, ix.Relations(t.ID))["links"].(map[string][]map[string]any)
 	// Accept and Raise follow-up are the sign-off screen's: only a lane a
 	// person has to leave offers them. The terminal lane is the one of the
 	// ticket's own board, which may not be the board on screen.

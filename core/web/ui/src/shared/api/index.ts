@@ -1,2 +1,2 @@
-export { request } from './http';
+export { request, HttpError } from './http';
 export { repoApi } from './repo';

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { fetchEpics, type Epic } from '@/entities/epic';
-  import { fetchTicket, fetchUnassigned, type Ticket, type TicketDetail } from '@/entities/ticket';
+  import { fetchUnassigned, type Ticket } from '@/entities/ticket';
   import { fetchSync, type SyncState } from '@/entities/sync';
   import { fetchLanes, setLanes } from '@/entities/lane';
   import { assignToEpic, removeFromEpic } from '@/features/assign-to-epic';
@@ -12,7 +12,7 @@
   import { EpicList } from '@/widgets/epic-list';
   import { UnassignedList } from '@/widgets/unassigned-list';
   import { SyncStatus } from '@/widgets/sync-status';
-  import { TicketDetails } from '@/widgets/ticket-details';
+  import { HttpError } from '@/shared/api';
   import { clock } from '@/shared/lib';
 
   // The server fetches once a minute; the page rereads on the same beat, so
@@ -22,14 +22,17 @@
   // page whose command is gone says so before anybody drags onto it.
   const HEARTBEAT_MS = 10_000;
 
+  // The repository of the sidebar: the page is keyed on it, so switching the
+  // repo mounts a fresh page. rev changes whenever the live board data does (a
+  // ticket moved, a lane changed), which moves what an epic counts.
+  let { repo, rev, onopen }: { repo: string; rev: unknown; onopen: (id: string) => void } = $props();
+
   let epics = $state<Epic[]>([]);
   let unassigned = $state<Ticket[]>([]);
   let sync = $state<SyncState>({});
   let error = $state('');
   // When the page last failed to reach the command; null while it answers.
   let lostSince = $state<string | null>(null);
-  let opened = $state<TicketDetail | null>(null);
-  let dialog = $state<HTMLDialogElement>();
   // The filter starts from the address and is written back to it, so a link
   // opens the same list.
   let filter = $state(fromQuery(location.search));
@@ -72,9 +75,10 @@
   // only a change of the answer reloads, not every chip.
   const filed = $derived(wantsFiled(filter));
 
-  // Loads at once, and again whenever that answer changes.
+  // Loads at once, and again whenever that answer or the board changes.
   $effect(() => {
     void filed;
+    void rev;
     untrack(load);
   });
 
@@ -82,16 +86,19 @@
   // not answer in order. Only the one started last may write the page, or a
   // slow answer to the filter's old places would put it back.
   let loads = 0;
+  // Set when the page closes: a load still in flight must not write the shared
+  // lane colours of whatever view or repo came after it.
+  let gone = false;
   async function load() {
     const n = ++loads;
     try {
-      const answers = await Promise.all([fetchEpics(), fetchUnassigned(filed), fetchSync(), fetchLanes()]);
-      if (n !== loads) return;
+      const answers = await Promise.all([fetchEpics(repo), fetchUnassigned(repo, filed), fetchSync(repo), fetchLanes(repo)]);
+      if (n !== loads || gone) return;
       [epics, unassigned, sync] = answers;
       setLanes(answers[3]);
       error = '';
     } catch (e) {
-      if (n === loads) error = (e as Error).message;
+      if (n === loads && !gone) error = (e as Error).message;
     }
   }
 
@@ -109,7 +116,7 @@
   }
 
   async function create(name: string, title: string, description: string) {
-    sync = await createEpic(name, title, description);
+    sync = await createEpic(repo, name, title, description);
     await load();
   }
 
@@ -117,18 +124,9 @@
   // epic, and the page should show what it says now behind the open form.
   async function edit(name: string, e: EpicEdit) {
     try {
-      sync = await setEpic(name, e);
+      sync = await setEpic(repo, name, e);
     } finally {
       await load();
-    }
-  }
-
-  async function open(id: string) {
-    try {
-      opened = await fetchTicket(id);
-      dialog?.showModal();
-    } catch (e) {
-      error = (e as Error).message;
     }
   }
 
@@ -138,14 +136,32 @@
   // one included: what the fetch brought — a teammate's sorting, a person
   // renamed — shows within a beat instead of waiting for the next minute's
   // reread.
+  // The message the last beat left in error, so a good beat clears that one
+  // and not the message of a failed write.
+  let beatError = '';
   async function heartbeat() {
     const fetched = sync.last_fetch;
     try {
-      sync = await fetchSync();
-    } catch {
-      lostSince ??= new Date().toISOString();
+      sync = await fetchSync(repo);
+    } catch (e) {
+      // An HTTP error is an answer: the command runs and says what is wrong.
+      if (e instanceof HttpError) {
+        // Contact is back, so the page rereads first; the message goes on after
+        // it, as a successful load clears error.
+        if (lostSince) {
+          lostSince = null;
+          await load();
+        }
+        // The slot is shared with a failed write: the beat takes it only when
+        // it is free or already the beat's own, never over a write's message.
+        if (!error || error === beatError) beatError = error = `jaira web answered ${e.status}: ${e.message}`;
+      } else {
+        lostSince ??= new Date().toISOString();
+      }
       return;
     }
+    if (error === beatError) error = '';
+    beatError = '';
     if (lostSince) {
       lostSince = null;
       await load();
@@ -158,70 +174,57 @@
     const t = setInterval(load, REFRESH_MS);
     const h = setInterval(heartbeat, HEARTBEAT_MS);
     return () => {
+      gone = true;
       clearInterval(t);
       clearInterval(h);
     };
   });
 </script>
 
-<header class="top">
-  <h1>jaira</h1>
-  <SyncStatus {sync} />
-</header>
-{#if lostSince}
-  <p class="lost" role="alert">
-    jaira web has not answered since {clock(lostSince)} — is the command still running? What you see may be out of date; retrying every {HEARTBEAT_MS / 1000} s.
-  </p>
-{/if}
-<FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} />
-{#if error}<p class="error" role="alert">{error}</p>{/if}
-<main>
-  <UnassignedList
-    tickets={shown}
-    empty={narrows(filter) ? 'No ticket in no epic matches the filter.' : 'Every open ticket belongs to an epic.'}
-    onopen={open}
-    onremove={(epic, id) => change(() => removeFromEpic(epic, id))}
-  />
-  <EpicList
-    epics={shownEpics}
-    expanded={narrows(filter)}
-    onopen={open}
-    oncreate={create}
-    onedit={edit}
-    onassign={(epic, id, from, force) => change(() => assignToEpic(epic, id, from, force))}
-    onclose={(epic, force) => change(() => closeEpic(epic, force))}
-    onreopen={(epic) => change(() => reopenEpic(epic))}
-    onremove={(epic, id) => change(() => removeFromEpic(epic, id))}
-  />
-</main>
-
-<dialog bind:this={dialog} onclose={() => (opened = null)}>
-  {#if opened}
-    <TicketDetails ticket={opened} onclose={() => dialog?.close()} />
+<div class="page">
+  <div class="bar">
+    <FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} />
+    <SyncStatus {sync} />
+  </div>
+  {#if lostSince}
+    <p class="lost" role="alert">
+      jaira web has not answered since {clock(lostSince)} — is the command still running? What you see may be out of date; retrying every {HEARTBEAT_MS / 1000} s.
+    </p>
   {/if}
-</dialog>
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <div class="cols">
+    <UnassignedList
+      tickets={shown}
+      empty={narrows(filter) ? 'No ticket in no epic matches the filter.' : 'Every open ticket belongs to an epic.'}
+      {onopen}
+      onremove={(epic, id) => change(() => removeFromEpic(repo, epic, id))}
+    />
+    <EpicList
+      epics={shownEpics}
+      expanded={narrows(filter)}
+      {onopen}
+      oncreate={create}
+      onedit={edit}
+      onassign={(epic, id, from, force) => change(() => assignToEpic(repo, epic, id, from, force))}
+      onclose={(epic, force) => change(() => closeEpic(repo, epic, force))}
+      onreopen={(epic) => change(() => reopenEpic(repo, epic))}
+      onremove={(epic, id) => change(() => removeFromEpic(repo, epic, id))}
+    />
+  </div>
+</div>
 
 <style>
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-  h1 { margin: 0; font-size: 1.25rem; }
-  main { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem; }
-  @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
+  .page { padding: 0 1.25rem 1.25rem; }
+  .bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.9rem; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0.9rem; align-items: start; }
+  @media (max-width: 899px) { .cols { grid-template-columns: 1fr; } }
+  @media (max-width: 699px) { .page { padding: 0 0.75rem 1rem; } }
   .error { color: var(--error); }
   .lost {
-    margin: 1rem 0 0;
+    margin: 0 0 0.9rem;
     padding: 0.6rem 0.9rem;
     color: var(--error);
     border: 1px solid var(--error);
-    border-radius: 8px;
+    border-radius: 12px;
   }
-  dialog {
-    width: min(48rem, calc(100vw - 2rem));
-    max-height: calc(100vh - 4rem);
-    padding: 1rem 1.25rem;
-    color: inherit;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-  }
-  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 </style>

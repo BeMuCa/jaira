@@ -67,13 +67,6 @@ func (f *fakeSource) SetEpic(name string, edit EpicEdit) error {
 	return nil
 }
 func (f *fakeSource) Lanes() ([]Lane, error) { return nil, f.err }
-func (f *fakeSource) Ticket(id string) (TicketDetail, error) {
-	if id != "A" {
-		return TicketDetail{}, fmt.Errorf("ticket %s: %w", id, ErrNotFound)
-	}
-	return TicketDetail{ID: "A", Title: "Login", Notes: []Note{{Author: "ada", Text: "<script>x</script>"}}}, nil
-}
-
 func do(t *testing.T, h http.Handler, method, target, body string, hdr ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
@@ -217,19 +210,6 @@ func TestMoveRemoveCreate(t *testing.T) {
 	}
 	if pushes != 7 {
 		t.Errorf("pushes = %d; want one per write that reached the source", pushes)
-	}
-}
-
-// An opened ticket answers with its notes as written; rendering them safely
-// is the page's job, and the API must not alter the text.
-func TestTicketDetail(t *testing.T) {
-	h := (&Server{Source: &fakeSource{}}).Handler()
-	w := do(t, h, "GET", "/api/tickets/A", "")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"dod":[]`) || !strings.Contains(w.Body.String(), `\u003cscript\u003ex`) {
-		t.Fatalf("ticket: %d %s", w.Code, w.Body)
-	}
-	if w := do(t, h, "GET", "/api/tickets/Z", ""); w.Code != 404 {
-		t.Fatalf("unknown ticket: %d", w.Code)
 	}
 }
 

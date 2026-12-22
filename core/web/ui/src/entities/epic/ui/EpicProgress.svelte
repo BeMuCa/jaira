@@ -13,8 +13,8 @@
 </div>
 
 <style>
-  .progress { position: relative; height: 1.4rem; border-radius: 4px; background: var(--track); overflow: hidden; }
+  .progress { position: relative; height: 1.4rem; border-radius: 999px; background: var(--track); overflow: hidden; }
   .bar { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: 0.35; }
   .signoff { background: var(--waiting); }
-  span { position: relative; padding: 0 0.5rem; font-size: 0.85rem; line-height: 1.4rem; }
+  span { position: relative; padding: 0 0.7rem; font-size: 0.85rem; line-height: 1.4rem; }
 </style>
