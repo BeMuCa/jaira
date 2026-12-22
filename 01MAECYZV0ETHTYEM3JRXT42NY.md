@@ -24,7 +24,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:37:17Z
+updated-at: 2026-12-22T08:37:20Z
 updated-by: Sascha
 ---
 
@@ -48,7 +48,8 @@ updated-by: Sascha
   proof: Entscheidung Alex 22.12.2026: der Vorarbeiter antwortet vorerst nicht
 - [ ] Der Vorarbeiter beantwortet keine Fragen und schreibt keinem Worker; er entscheidet nur wecken oder ablegen, und im Zweifel weckt er; Test (Entscheidung Alex 22.12.2026)
 - [ ] Fragen der Worker gehen direkt an den Teamlead, nicht ueber den Vorarbeiter; Test (Entscheidung Alex 22.12.2026)
-- [ ] Ein Benchmark auf echten, anonymisierten Worker-Nachrichten mit Markierung vergleicht Regeln ohne Modell, Haiku und laya; Pflicht: keine uebersehene Frage, danach zaehlen unnoetige Weckrufe; das Ergebnis steht am Ticket (Entscheidung Alex 22.12.2026)
+- [-] Ein Benchmark auf echten, anonymisierten Worker-Nachrichten mit Markierung vergleicht Regeln ohne Modell, Haiku und laya; Pflicht: keine uebersehene Frage, danach zaehlen unnoetige Weckrufe; das Ergebnis steht am Ticket (Entscheidung Alex 22.12.2026)
+  proof: eigenes Ticket HN9YXE
 - [ ] Der Teamlead oder die Person kann eine falsche Entscheidung im Journal markieren; die Markierungen sind die Beispiele fuer den Benchmark
 - [ ] Ist der Prompt-Cache des Vorarbeiters abgelaufen, startet er frisch aus dem Journal, statt den alten Kontext neu zu schreiben; Test (Entscheidung Alex 22.12.2026)
 - [ ] Erster Versuch vor dem Bau des Vorarbeiters: laya bewertet echte Worker-Nachrichten und Fragen danach, was zum Teamlead muss und was der Vorarbeiter uebernehmen koennte; es wird nur gemessen, nichts danach verschickt; Ergebnis am Ticket (Entscheidung Alex 22.12.2026)
