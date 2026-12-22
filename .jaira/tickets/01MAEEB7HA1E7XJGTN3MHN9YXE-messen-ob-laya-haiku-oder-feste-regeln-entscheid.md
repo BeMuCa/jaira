@@ -23,22 +23,41 @@ related:
 follows: 01MAECYZV0ETHTYEM3JRXT42NY
 commits: []
 created-at: 2026-12-22T08:37:03Z
-updated-at: 2026-12-22T09:09:31Z
+updated-at: 2026-12-22T09:24:51Z
 updated-by: Sascha
-claimed-by: NX2CFP-3391375
-claimed-at: 2026-12-22T08:37:29Z
+claimed-by: NX2CFP-1623447
+claimed-at: 2026-12-22T09:22:10Z
 question: ""
 outcome-what: "docs/WORKER-MESSAGE-EVAL.md: rules, Haiku and laya measured on 260 real worker messages, with a recommendation"
 outcome-why: Nobody knew whether a small model misses questions; now there are numbers to decide W4KK5T and XT42NY on
 outcome-resolves: "Build the filter with rules and Haiku, no foreman, no laya"
-review-summary: none
-round: 3
-back-from: testing
+review-summary: "Adds one page, docs/WORKER-MESSAGE-EVAL.md, and no program code. It reports how fixed rules, Haiku and laya sorted the same 260 old worker messages, 119 of them for the teamlead. No way missed an explicit question (0 of 36). It recommends to build the filter that holds a message back only when rules and Haiku both say file, and to build neither the foreman nor laya. It says that rules plus Haiku still missed 2 of 119 in one of three runs. Full review: the scoring was run again on the stored data and gives the same result table."
+round: 4
+back-from: review
 back-by: lane
 back-count: 1
-review-gaps: none
-test-verdict: "fail: rerun section of docs/WORKER-MESSAGE-EVAL.md does not repeat the measurement; go build, vet, go test ./... green (RC=0)"
-hunt-verdict: "fail: bughunt done at bc7910be0, 3 change (2 blocker), 0 pre-existing"
+review-gaps: |-
+  note: edge: fix-now: docs/WORKER-MESSAGE-EVAL.md "How far to trust it" does not say that laya was told the old rule (an open pull request is for the teamlead) while the final labels say file; add one line: only Haiku got the corrected text, a rerun with it gave 2 missed, 1 waiting, 19 needless, and with the rules 1, 0, 42, so the conclusion stands
+  note: edge: fix-now: docs/WORKER-MESSAGE-EVAL.md time table: the 0.75 to 0.81 s for Haiku is only the API time (duration_api_ms in haiku.py); a whole claude -p call took 2.7 to 4.3 s in three calls here; name it API time and add the whole call, W4KK5T pays the whole call
+  note: limit: the labels come from Opus and the test set is small; the page says so itself and keeps the cockpit display and the timer as a safety net
+  note: limit: the counts of repeated obstacles under 'Why no foreman' (11, 5, 2, 22) have no stored script; this review did not confirm them, a rough word search gave similar but not equal numbers
+test-verdict: "pass: go build, vet and go test ./... green (RC=0, round 1; only the doc changed since); DoD 1-8 checked against the stored data, table reproduced by score.py; haiku.py refuses an existing file and writes nothing when calls fail (exit 1); the change writes nothing shared"
+hunt-verdict: "pass: bughunt done at 247137315, 1 change (edge: laya's prompt still had the old rule on open PRs, doc does not say so; result unchanged), 0 pre-existing"
+review-verdict: "accept: all 8 criteria are met and the result table comes out of the stored data again; two small gaps in the page are to be closed first"
+review-round: 3
+review-verdict-gaps: |-
+  note: edge: fix-now: docs/WORKER-MESSAGE-EVAL.md "How far to trust it" does not say that laya was told the old rule (an open pull request is for the teamlead) while the final labels say file; add one line: only Haiku got the corrected text, a rerun with it gave 2 missed, 1 waiting, 19 needless, and with the rules 1, 0, 42, so the conclusion stands
+  note: edge: fix-now: docs/WORKER-MESSAGE-EVAL.md time table: the 0.75 to 0.81 s for Haiku is only the API time (duration_api_ms in haiku.py); a whole claude -p call took 2.7 to 4.3 s in three calls here; name it API time and add the whole call, W4KK5T pays the whole call
+  note: limit: the labels come from Opus and the test set is small; the page says so itself and keeps the cockpit display and the timer as a safety net
+  note: limit: the counts of repeated obstacles under 'Why no foreman' (11, 5, 2, 22) have no stored script; this review did not confirm them, a rough word search gave similar but not equal numbers
+review-check: |-
+  1. Run: cd ~/.local/share/jaira-measure/hn9yxe && python3 score.py
+  2. Look at the first line: test 260 need 119 waiting 49 questions 36 file 141
+  3. Look at the rows rules+haiku-run1, -run2 and -run3: missed 0, 2, 0 and questions 0 in each
+  4. Open /home/alex/projects/.worktrees/jaira-hn9yxe/docs/WORKER-MESSAGE-EVAL.md and read only 'Recommendation': it says build the filter, no foreman, no laya
+  5. Compare the table 'Result on the 260 test messages' with the output of step 1: the numbers are the same
+  6. Decide whether 2 missed of 119 in one of three runs is good enough for the filter W4KK5T
+stop-after-fix: "true"
 ---
 
 # Messen, ob laya, Haiku oder feste Regeln entscheiden koennen, welche Worker-Nachricht den Teamlead braucht
@@ -99,3 +118,11 @@ hunt-verdict: "fail: bughunt done at bc7910be0, 3 change (2 blocker), 0 pre-exis
 - **2026-12-22 09:06 · Sascha** — hunt report: 3 findings, all change (2 blocker, 1 edge), notes on HN9YXE | docs/WORKER-MESSAGE-EVAL.md read whole, plus the scripts outside the repo that its numbers rest on | not blind: jaira show was run in full before the skill was read, so goal, outcome and notes were seen. Opus labels were not redone, single labels not judged; laya source only searched. laya time is not stable: a second run gave 0.14 s median instead of 0.34 s, cause not checked
 - **2026-12-22 09:07 · Sascha** — bughunt: done at bc7910be0 - 3 findings (3 change, 0 pre-existing) in 1 modules, first hunt; concurrency, error paths, input, permissions checked; files: docs/WORKER-MESSAGE-EVAL.md
 - **2026-12-22 09:09 · Sascha** — fix after hunt 1: rerun section now two commands that were run (haiku.py refuses an existing file); score.py compares all runs in the folder. Zahlen berichtigt: ab 22.11. ganzer Tag 155/53/21; 3. Haiku-Lauf 4/3/6, mit Regeln 0/0/31; drei Laeufe unterscheiden sich in 6 bis 9 von 260.
+- **2026-12-22 09:10 · Sascha** — waiting: bug hunt round 2 (subagent) since 10:10
+- **2026-12-22 09:21 · Sascha** — bughunt: change: docs/WORKER-MESSAGE-EVAL.md:87-96 - class: a condition of the comparison that differs between the ways is not stated; example: laya_run.py:7 still tells laya that an open pull request is TEAMLEAD, while the final labels it is trained and scored on say FILE; Haiku's description was updated to that decision, laya's was not, and the doc names only Haiku's. Edge: the conclusion does not depend on it; ran: laya_run.py in a private copy, unchanged (2 missed, 1 of 49 waiting, 16 needless, 53 abstained, as in the doc) and with the corrected description (2, 1, 19, 52; with rules 1, 0, 42)
+- **2026-12-22 09:21 · Sascha** — hunt report: 1 finding, change, edge, note on HN9YXE | docs/WORKER-MESSAGE-EVAL.md read as a diff since bc7910be0, plus the scripts outside the repo behind its numbers; result table, late-message counts, run differences and the two rerun commands reproduced (existing file, failed call and is_error refused with exit 1, claude stubbed) | not blind: jaira show was run in full before the skill was read. Haiku itself was not called again; Opus labels not redone. laya median was 0.39 and 0.38 s in my two runs, above the 0.14 to 0.34 s in the doc, cause not checked
+- **2026-12-22 09:21 · Sascha** — bughunt: done at 247137315 - 1 findings (1 change, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: docs/WORKER-MESSAGE-EVAL.md
+- **2026-12-22 09:21 · Sascha** — waiting: review (fresh agent, own tab) since 10:21
+- **2026-12-22 09:23 · Sascha** — review: done at 247137315
+- **2026-12-22 09:23 · Sascha** — review: fix-now: 1) docs/WORKER-MESSAGE-EVAL.md "How far to trust it" does not say that laya was told the old rule (an open pull request is for the teamlead) while the final labels say file; add one line: only Haiku got the corrected text, a rerun with it gave 2 missed, 1 waiting, 19 needless, and with the rules 1, 0, 42, so the conclusion stands. 2) docs/WORKER-MESSAGE-EVAL.md time table: the 0.75 to 0.81 s for Haiku is only the API time (duration_api_ms in haiku.py); a whole claude -p call took 2.7 to 4.3 s in three calls here; name it API time and add the whole call, W4KK5T pays the whole call
+- **2026-12-22 09:24 · Sascha** — fix-now beide geschlossen: laya-Beschreibung und Dauer eines ganzen claude-Aufrufs (selbst gemessen 1,6-2,0 s in 8 Aufrufen, Review 2,7-4,3 s in 3). stop-after-fix gesetzt: nur wenige Zeilen Text, kein Code.

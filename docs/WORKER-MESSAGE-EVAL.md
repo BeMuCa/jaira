@@ -66,7 +66,7 @@ An abstention wakes the teamlead, and so does "foreman", since there is none.
 | Way | Time per message | Tokens per message | Needs |
 |---|---|---|---|
 | fixed rules | under 1 ms | 0 | nothing |
-| Haiku | 0.75 to 0.81 s median, up to 1.6 s p95 | about 1500 in, 17 to 25 out; at most $0.20 per 1000 messages | network |
+| Haiku | API time 0.75 to 0.81 s median, up to 1.6 s p95; a whole `claude -p` call 1.6 to 4.3 s (11 calls) | about 1500 in, 17 to 25 out; at most $0.20 per 1000 messages | network |
 | laya | 0.14 to 0.34 s median over three runs | 0 | 5.7 GB environment, 1.8 GB model files, 1.7 GB GPU memory, 2.4 GB RAM, 3.5 min training |
 
 Haiku was called through the alias `haiku`. The answers name the model that ran:
@@ -92,6 +92,10 @@ judgement.
   messages from both halves while sorting the disputed ones.
 - Any two of the three Haiku runs disagree on 6 to 9 of 260 messages.
 - The combination of rules and Haiku was picked after seeing the test numbers.
+- laya's description of the classes still said that an open pull request is for
+  the teamlead; only Haiku got the corrected text. A laya run with the corrected
+  text gave 2 missed, 1 with work waiting, 19 needless wakes, and beside the
+  rules 1, 0 and 42. The conclusion stands.
 - laya ran with its default reader (0.8B) and two classes, because there was no
   foreman example to learn from.
 
