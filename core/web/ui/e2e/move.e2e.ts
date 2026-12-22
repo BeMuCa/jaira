@@ -1599,6 +1599,58 @@ test('an older refusal does not take away a newer pick', async () => {
   await patchElsewhere(one, { language: was });
 });
 
+// Two picks of one row, both held; then answered one by one, in the order given.
+for (const [name, order, stands] of [
+  ['the first refused, then the second lands', [[0, 'first'], [1, '']], ''],
+  ['the second lands, then the first is refused', [[1, ''], [0, 'first']], ''],
+  ['the second refused, then the first lands', [[1, 'second'], [0, '']], 'second'],
+  ['both refused, the second first', [[1, 'second'], [0, 'first']], 'second'],
+] as const) {
+  test(`the newest answered save speaks for its row: ${name}`, async () => {
+    const { one } = await repoTwo();
+    await page.reload();
+    const select = page.locator('#set-lang');
+    const was = await select.inputValue();
+    const first = await otherValue(select, was);
+    const second = await otherValue(select, was, first);
+    const held: Route[] = [];
+    await page.route('**/settings', (r) => (r.request().method() === 'PATCH' ? void held.push(r) : r.continue()));
+    await select.selectOption(first);
+    await select.selectOption(second);
+    await until(() => held.length === 2, 'two saves never sent');
+    for (const [i, error] of order) {
+      const answered = page.waitForResponse((r) => r.request().method() === 'PATCH');
+      await (error ? held[i].fulfill({ status: 409, json: { error } }) : held[i].continue());
+      await answered;
+      await page.waitForTimeout(500);
+    }
+    assert.deepEqual(
+      [await page.getByRole('alert').allInnerTexts(), await page.locator('p.saved').innerText()],
+      stands ? [[stands], ''] : [[], 'Saved'],
+    );
+    await page.unrouteAll();
+    await patchElsewhere(one, { language: was });
+  });
+}
+
+test('a save that lands late keeps the refusal of a days value typed since', async () => {
+  const { one } = await repoTwo();
+  const was = (await patchElsewhere(one, { logbook_days: 28 })).logbook_days;
+  await page.reload();
+  const days = page.locator('#set-days');
+  await days.waitFor();
+  const release = await holdBack('PATCH', /\/settings$/);
+  await days.fill('5');
+  await days.press('Enter');
+  await days.fill('abc');
+  await days.press('Enter');
+  await page.locator('#err-days').waitFor();
+  await release();
+  assert.deepEqual([await page.locator('#err-days').count(), await page.locator('p.saved').innerText()], [1, '']);
+  await page.unrouteAll();
+  await patchElsewhere(one, { logbook_days: was });
+});
+
 test('a pick whose answer is lost shows what was saved', async () => {
   const { one } = await repoTwo();
   await page.reload();
