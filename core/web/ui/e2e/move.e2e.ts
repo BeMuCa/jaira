@@ -978,6 +978,49 @@ for (const [how, off] of offBoard)
     }
   });
 
+// The rejection lands on the ticket's ref: the file here stays where it is, and
+// the read says filed_away "" and names the rejection.
+test('a new ticket a teammate rejected in another clone: off the board, nothing is written', async (t) => {
+  const bare = join(root, 'team.git');
+  const clone = join(root, 'teammate');
+  run('git', 'init', '-q', '--bare', bare);
+  run('git', 'remote', 'add', 'origin', bare);
+  t.after(() => run('git', 'remote', 'remove', 'origin'));
+  run('git', 'push', '-q', 'origin', 'HEAD');
+  run('git', 'clone', '-q', bare, clone);
+  // Their own HOME: a shared one would put the clone on the page's project list.
+  const home = join(root, 'teammate-home');
+  mkdirSync(home);
+  const theirs = { ...env, HOME: home, JAIRA_HOME: join(home, '.jaira') };
+  const there = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: clone, env: theirs, stdio: ['ignore', 'pipe', 'pipe'] });
+  there('git', 'config', 'user.name', 'mate');
+  there('git', 'config', 'user.email', 'mate@example.invalid');
+  there(bin, 'init');
+  // A server of its own: it has the remote from the start.
+  const [own, at] = await serve();
+  t.after(() => own.kill());
+  await page.goto(at);
+  const id = await newTicket('rejected by a teammate');
+  t.after(() => rmSync(file(id), { force: true }));
+  await panel().getByLabel('Goal').fill('mine');
+  there(bin, 'reject', id, '--why', 'no', '--force');
+  jaira('fetch');
+  const written: string[] = [];
+  const note = (r: { url(): string; method(): string }) => void (r.url().includes(id) && r.method() !== 'GET' && written.push(r.url()));
+  t.after(() => void page.off('request', note));
+  page.on('request', note);
+  for (const pulled of [false, true]) {
+    if (pulled) jaira('pull', id);
+    await formButton('Save').click();
+    await panel().getByText('the ticket is off the board').waitFor();
+    assert.equal(await panel().getByLabel('Goal').inputValue(), 'mine');
+  }
+  assert.deepEqual(written, []);
+  await formButton('Discard').click();
+  await panel().waitFor({ state: 'detached' });
+  await newTicket('after the rejection');
+});
+
 // The file is there and cannot be read: the server answers 404 for it too.
 test('a new ticket whose file cannot be read: not deleted, no Discard, saves once repaired', async () => {
   for (const [how, broken] of [

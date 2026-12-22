@@ -1,1 +1,1 @@
-- Web board: when a new ticket you are filling in is deleted, filed away, archived or rejected elsewhere, the form now says so and keeps your text; copy what you need, then press Discard to create the next ticket without reloading.
+- Web board: when the new ticket you are filling in is deleted, filed away or archived in this clone, or rejected here or by a teammate whose change you have fetched, the form now says so and keeps your text; copy what you need, then press Discard to create the next ticket without reloading.

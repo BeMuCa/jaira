@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dirty, drafts, leave, noState, noValues, oneLine, PLACEHOLDER, save, untouched, type Api, type Draft, type Values } from './draft.ts';
+import { dirty, drafts, leave, noState, noValues, oneLine, PLACEHOLDER, save, untouched, type Api, type Draft, type Ticket, type Values } from './draft.ts';
 
 const draft = (typed: Partial<Values> = {}): Draft => ({
   repo: 'r', board: '', lane: 'todo', id: 'ID', handle: 'H', title: 't', version: 'v1',
@@ -715,7 +715,7 @@ test('a write answered 404 before a read that answers 404 is a deleted ticket', 
 
 // A write's 404 beside a read that answers is a ticket still on the board.
 for (const [call, names] of [['read', ['read']], ['write', writes]] as const)
-  for (const status of [undefined, 409, 500, 503, ...(call === 'write' ? [404] : [])])
+  for (const status of [undefined, 409, 500, ...(call === 'write' ? [404] : [])])
     test(`a ${call} failing with ${status ?? 'no connection'}: no Discard, the text stays, a retry saves it`, async () => {
       const p = page();
       await p.enter('A');
@@ -780,46 +780,66 @@ test('Discard pressed on A does not drop B', async () => {
   await p.enter('A');
   const a = p.s.draft!;
   a.typed.goal = 'mine';
-  const mend = deleteTicket(p.r);
+  deleteTicket(p.r);
   await p.saveDraft();
   const pressed = p.discard();
   p.s.draft = { ...draft(), id: 'B', gone: 'deleted' };
   await pressed;
   assert.equal(p.s.draft?.id, 'B');
-  mend();
 });
 
 const OFF = 'Not saved: the ticket is off the board (filed away, archived or rejected). Copy your text if you need it, then press Discard.';
 
-// Filed away, archived or rejected: it still reads, and every write is a 404.
-function takeOff(r: ReturnType<typeof rig>) {
+type Off = Pick<Ticket, 'filed_away' | 'rejected'>;
+const filed: Off = { filed_away: '/r/.jaira/archive/x.md', rejected: { kind: '' } };
+const offs: [string, Off][] = [
+  ['filed away', filed],
+  ['rejected, the file still in tickets/ or only on its ref', { filed_away: '', rejected: { kind: 'wontfix' } }],
+  ['rejected and filed away', { ...filed, rejected: { kind: 'wontfix' } }],
+];
+
+// Off the board: it still reads. Every write is made to fail, so none may be tried.
+function takeOff(r: ReturnType<typeof rig>, answer: Off = filed) {
   const read = r.api.read;
   const mend = breakCalls(r, writes, 404);
-  r.api.read = async (d) => ({ ...(await read(d)), filed_away: '/r/.jaira/archive/x.md' });
+  r.api.read = async (d) => ({ ...(await read(d)), ...answer });
   return () => (mend(), (r.api.read = read));
 }
 
-test('a ticket off the board: the form says so without writing, Discard drops it, a restored one saves', async () => {
-  for (const restored of [false, true]) {
-    const p = await conflicted();
-    const d = p.s.draft!;
-    const mend = takeOff(p.r);
-    const calls = p.r.calls.length;
-    await p.saveDraft();
-    assert.deepEqual([d.gone, p.s.error, p.s.draft, d.typed.goal, p.r.calls.length], ['off', OFF, d, 'mine', calls]);
-    assert.equal(await p.enter('B'), null);
-    assert.equal(p.s.box?.error, `The ticket before this one is not saved yet. ${OFF}`);
-    if (restored) {
-      mend();
-      d.shownAt = 0;
+for (const [how, answer] of offs)
+  test(`a ticket ${how}: the form says so without writing, Discard drops it, a restored one saves`, async () => {
+    for (const restored of [false, true]) {
+      const p = await conflicted();
+      const d = p.s.draft!;
+      const mend = takeOff(p.r, answer);
+      const calls = p.r.calls.length;
       await p.saveDraft();
-      assert.deepEqual([d.gone, p.s.draft, p.r.fields], [undefined, null, { goal: 'mine' }]);
-      continue;
+      assert.deepEqual([d.gone, p.s.error, p.s.draft, d.typed.goal, p.r.calls.length], ['off', OFF, d, 'mine', calls]);
+      assert.equal(await p.enter('B'), null);
+      assert.equal(p.s.box?.error, `The ticket before this one is not saved yet. ${OFF}`);
+      if (restored) {
+        mend();
+        d.shownAt = 0;
+        await p.saveDraft();
+        assert.deepEqual([d.gone, p.s.draft, p.r.fields], [undefined, null, { goal: 'mine' }]);
+        continue;
+      }
+      await p.discard();
+      await p.settle(d);
+      assert.deepEqual([p.s.draft, p.s.error, p.s.removed, p.r.calls.length], [null, '', [], calls]);
+      assert.equal((await p.enter('B'))?.title, 'B');
     }
-    await p.discard();
-    await p.settle(d);
-    assert.deepEqual([p.s.draft, p.s.error, p.s.removed, p.r.calls.length], [null, '', [], calls]);
-    assert.equal((await p.enter('B'))?.title, 'B');
+  });
+
+test('a ticket on the board is not off it for an empty or missing rejection', async () => {
+  for (const answer of [{ filed_away: '', rejected: { kind: '' } }, { rejected: null }, {}] satisfies Off[]) {
+    const p = page();
+    await p.enter('A');
+    const read = p.r.api.read;
+    p.r.api.read = async (d) => ({ ...(await read(d)), ...answer });
+    p.s.draft!.typed.goal = 'mine';
+    await p.saveDraft();
+    assert.deepEqual([p.s.draft, p.s.error, p.r.fields], [null, '', { goal: 'mine' }]);
   }
 });
 

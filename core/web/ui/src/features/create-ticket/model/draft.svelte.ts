@@ -1,6 +1,6 @@
 // The one draft the page holds, the open title box, and the notice after a
 // draft was taken back or could not be saved. The sequence is draft.ts's.
-import { request } from '@/shared/api';
+import { repoApi, request } from '@/shared/api';
 import { noted } from '@/shared/lib/push';
 import { message } from '@/shared/lib/message';
 import { dirty, drafts, noState, type Api, type Draft, type Ticket, type Made, type State } from './draft';
@@ -26,7 +26,7 @@ const api: Api = {
   read: (d) =>
     request<Ticket>(one(d)).catch(async (e: { status?: number }) => {
       if (e.status !== 404) throw e;
-      const board = await request<{ warnings: string[] }>(`/api/repos/${encodeURIComponent(d.repo)}/board`).catch(
+      const board = await request<{ warnings: string[] }>(repoApi(d.repo, '/board')).catch(
         (x: unknown) => {
           throw new Error(message(x));
         },

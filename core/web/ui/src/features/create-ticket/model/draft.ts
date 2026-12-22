@@ -61,6 +61,9 @@ export type Ticket = Omit<Held, 'tags'> & {
   dod_items?: Item[];
   tags?: string[] | null;
   filed_away?: string; // its file, once archived, rejected or in the logbook
+  // Set with the file still in place, too: rejected on its ref by a teammate.
+  // On the board it is null, or its strings are empty.
+  rejected?: { kind: string } | null;
 };
 
 export interface Api {
@@ -114,7 +117,7 @@ async function look(d: Draft, api: Api, name: string): Promise<Ticket> {
     status = (e as { status?: number }).status;
     failed = message(e);
   }
-  d.gone = now?.filed_away ? 'off' : status === 404 ? 'deleted' : undefined;
+  d.gone = now?.filed_away || now?.rejected?.kind ? 'off' : status === 404 ? 'deleted' : undefined;
   if (d.gone) throw new Error(`Not saved: ${GONE[d.gone]}. Copy your text if you need it, then press Discard.`);
   if (!now) throw new Error(`Not saved: ${name} (${failed})`);
   return now;
