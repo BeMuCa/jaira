@@ -904,6 +904,108 @@ test('a new ticket that could not be queued is made once, and its form says so',
   assert.equal(titled('held create'), 1);
 });
 
+// The + of a lane, a title, Enter: the new ticket's form is open. Answers its id.
+async function newTicket(title: string): Promise<string> {
+  await lane('todo').getByRole('button', { name: /^New ticket in/ }).click();
+  await page.getByLabel('Title of the new ticket').fill(title);
+  const made = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/tickets'));
+  await page.keyboard.press('Enter');
+  const { id } = await (await made).json();
+  await panel().getByLabel('Goal').waitFor();
+  return id;
+}
+const formButton = (name: string) => panel().getByRole('button', { name, exact: true });
+
+test('a deleted new ticket: the form says so and keeps the text, Discard frees the next one', async (t) => {
+  const id = await newTicket('deleted elsewhere');
+  const goal = panel().getByLabel('Goal');
+  await goal.fill('mine');
+  jaira('set', id, 'goal=theirs');
+  await formButton('Save').click();
+  await panel().getByText('changed elsewhere').waitFor();
+  assert.equal(await formButton('Discard').count(), 0);
+  jaira('delete', id, '--force');
+  await page.waitForTimeout(1100); // a press sooner than the conflict can be read is ignored
+  await formButton('Save').click();
+  await panel().getByText('the ticket was deleted elsewhere').waitFor();
+  assert.equal(await goal.inputValue(), 'mine');
+
+  await lane('todo').getByRole('button', { name: /^New ticket in/ }).click();
+  const box = page.getByLabel('Title of the new ticket');
+  await box.fill('the next one');
+  await box.press('Enter');
+  await page.getByRole('alert').filter({ hasText: 'The ticket before this one is not saved yet' }).filter({ hasText: 'deleted elsewhere' }).first().waitFor();
+
+  const after: string[] = [];
+  const note = (r: { url(): string }) => void (r.url().includes(id) && after.push(r.url()));
+  t.after(() => void page.off('request', note));
+  page.on('request', note);
+  await formButton('Discard').click();
+  await panel().waitFor({ state: 'detached' });
+  await box.press('Enter');
+  await panel().getByRole('heading', { name: 'the next one' }).waitFor();
+  assert.equal(titled('the next one'), 1);
+  await card(id).waitFor({ state: 'detached' });
+  assert.equal(await page.getByRole('button', { name: 'Undo' }).count(), 0);
+  assert.deepEqual(after, []);
+});
+
+const offBoard: [string, (id: string) => void][] = [
+  ['archived', (id) => jaira('archive', id)],
+  ['filed in the logbook', (id) => (jaira('move', id, '--to', 'done', '--force'), jaira('logbook', id))],
+  ['rejected', (id) => jaira('reject', id, '--why', 'no', '--force')],
+];
+for (const [how, off] of offBoard)
+  test(`a new ticket ${how} elsewhere: off the board, Discard; restored, Save saves`, async () => {
+    for (const restored of [true, false]) {
+      const id = await newTicket(`${how} ${restored}`);
+      await panel().getByLabel('Goal').fill('mine');
+      off(id);
+      await formButton('Save').click();
+      await panel().getByText('the ticket is off the board').waitFor();
+      assert.equal(await panel().getByText('deleted elsewhere').count(), 0);
+      assert.equal(await panel().getByLabel('Goal').inputValue(), 'mine');
+      if (restored) {
+        jaira('restore', show(id).filed_away);
+        await formButton('Save').click();
+        await panel().getByRole('article').waitFor();
+        assert.equal(show(id).goal, 'mine');
+      } else {
+        await formButton('Discard').click();
+        await panel().waitFor({ state: 'detached' });
+        await newTicket(`after ${how}`);
+      }
+    }
+  });
+
+test('a 500, a lost connection or an unknown repository: no Discard, the text stays and saves later', async () => {
+  const id = await newTicket('flaky server');
+  const goal = panel().getByLabel('Goal');
+  await goal.fill('mine');
+  const reads = (answer: (r: Route) => Promise<void>) =>
+    page.route(/\/tickets\/[^/]+$/, (r) => (r.request().method() === 'GET' ? answer(r) : r.fallback()));
+  const fails: [string, () => Promise<unknown>][] = [
+    ['boom', () => reads((r) => r.fulfill({ status: 500, json: { error: 'boom' } }))],
+    ['Failed to fetch|NetworkError', () => reads((r) => r.abort())],
+    ['no repository here', async () => {
+      await reads((r) => r.fulfill({ status: 404, json: { error: 'no repository here' } }));
+      await page.route('**/api/repos', (r) => r.fulfill({ json: [] }));
+    }],
+  ];
+  for (const [says, fail] of fails) {
+    await page.unrouteAll();
+    await fail();
+    await formButton('Save').click();
+    await panel().getByText(new RegExp(says)).waitFor();
+    assert.equal(await goal.inputValue(), 'mine', says);
+    assert.equal(await formButton('Discard').count(), 0, says);
+  }
+  await page.unrouteAll();
+  await formButton('Save').click();
+  await panel().getByRole('article').waitFor();
+  assert.equal(show(id).goal, 'mine');
+});
+
 test('a follow-up that could not be queued is made once and opens with the warning', async () => {
   const id = ticket('held source', 'signoff');
   await open(id);

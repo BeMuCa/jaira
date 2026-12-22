@@ -32,6 +32,7 @@ export interface Draft {
   shown: Partial<Values>; // other text the person was told of: Save replaces it
   shownAt: number; // when, so that a press nobody could have meant is ignored
   removing?: boolean; // its delete is out: the form takes no text
+  gone?: 'deleted' | 'off'; // what the last read said; either offers Discard
 }
 
 type Field = 'goal' | 'context' | 'assignee';
@@ -55,10 +56,12 @@ export interface Item {
 export type Held = Partial<Values & { assignee: string }> & {
   version?: string;
   assignee_names?: string[]; // every name of the assignee
+  filed_away?: string; // its file, once archived, rejected or in the logbook
 };
 export type Ticket = Omit<Held, 'tags'> & { dod_items?: Item[]; tags?: string[] | null };
 
 export interface Api {
+  // Status 404 here means the ticket is deleted, and nothing else.
   read(d: Draft): Promise<Ticket>;
   // Both writes that carry a version are refused with status 409 when the
   // ticket was written since.
@@ -90,6 +93,33 @@ export const dirty = (d: Draft) =>
 
 // Nothing but the title was ever set.
 export const untouched = (d: Draft) => !dirty(d) && Object.values(d.saved).every((v) => v.trim() === '');
+
+const GONE = {
+  deleted: 'the ticket was deleted elsewhere',
+  off: 'the ticket is off the board (filed away, archived or rejected)',
+};
+
+// The read every write stands on, and the only thing that says the ticket is
+// gone: a write's 404 is also what a filed-away ticket answers.
+async function look(d: Draft, api: Api, name: string): Promise<Ticket> {
+  const now = await part(name, () =>
+    api.read(d).then(
+      (t) => {
+        d.gone = t.filed_away ? 'off' : undefined;
+        return t;
+      },
+      (e) => {
+        d.gone = (e as { status?: number }).status === 404 ? 'deleted' : undefined;
+        throw e;
+      },
+    ),
+  ).catch((e: unknown) => {
+    if (!d.gone) throw e;
+    return null;
+  });
+  if (!now || d.gone) throw new Error(`Not saved: ${GONE[d.gone!]}. Copy your text if you need it, then press Discard.`);
+  return now;
+}
 
 async function part<T>(name: string, run: () => Promise<T>): Promise<T> {
   try {
@@ -326,7 +356,7 @@ export async function save(d: Draft, api: Api, press = false): Promise<void> {
   const gone = { line: [] as string[], tag: [] as string[] };
   let name = changed.join(', ') || (dod ? 'the definition of done' : 'the tags');
   for (let turn = 0; ; turn++) {
-    const now = await part(name, () => api.read(d));
+    const now = await look(d, api, name);
     // Not written since the add went out: it never landed. Else it is taken to
     // have, and what is not there now was taken off.
     if (d.basis) {
@@ -369,8 +399,9 @@ export async function save(d: Draft, api: Api, press = false): Promise<void> {
         next.undo?.();
         d.basis = '';
       }
-      // 409: written since the read, by anybody and anything. Look again.
-      if (status !== 409 || ++refused > 3) throw new Error(`Not saved: ${name} (${message(e)})`);
+      // 409: written since the read, by anybody and anything. 404: the ticket
+      // may be gone, which only a read can say. Look again.
+      if ((status !== 409 && status !== 404) || ++refused > 3) throw new Error(`Not saved: ${name} (${message(e)})`);
     }
   }
   const kept = Object.entries(other).map(([k, text]) => `${k} (changed elsewhere, now "${text}"; Save again replaces it)`);
@@ -536,6 +567,18 @@ export function drafts(s: State, api: Api, post: Post) {
         s.removed.push(d);
         s.error = message(e);
         return null;
+      });
+    },
+
+    // Drop a draft whose ticket is gone, without a request and without Undo.
+    // Queued: a save that is out answers first, and may find the ticket again.
+    discard() {
+      const d = s.draft;
+      if (!d) return Promise.resolve();
+      return queued(async () => {
+        if (s.draft !== d || !d.gone) return;
+        s.draft = null;
+        s.error = '';
       });
     },
 

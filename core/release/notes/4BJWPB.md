@@ -1,0 +1,1 @@
+- Web board: when a new ticket you are filling in is deleted, filed away, archived or rejected elsewhere, the form now says so and keeps your text; copy what you need, then press Discard to create the next ticket without reloading.
