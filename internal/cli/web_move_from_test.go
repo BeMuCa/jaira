@@ -77,9 +77,6 @@ func TestWebBulkMoveFromIsKeyedByTicket(t *testing.T) {
 		{"both keyed, different", []string{"h", "f"}, from{{"h", right}, {"f", stale}}, 400},
 		{"both keyed, different, other order", []string{"f", "h"}, from{{"h", right}, {"f", stale}}, 400},
 		{"both keyed, one empty", []string{"h", "f"}, from{{"h", ""}, {"f", right}}, 400},
-		{"one key twice, stale first", []string{"h"}, from{{"h", stale}, {"h", right}}, -1},
-		{"one key twice, right first", []string{"h"}, from{{"h", right}, {"h", stale}}, -1},
-		{"one key twice, equal", []string{"h"}, from{{"h", right}, {"h", right}}, 0},
 	} {
 		g, stays := b.create("Gone "+c.name), b.create("Stays "+c.name)
 		b.setLane(g, right)
@@ -95,18 +92,14 @@ func TestWebBulkMoveFromIsKeyedByTicket(t *testing.T) {
 		}
 		body := `{"ids":` + quote2(append(ids, stays)) + `,"to":"backlog","force":true,"from":{` + strings.Join(entries, ",") + `}}`
 		before, _ := os.ReadFile(b.load(g).Path)
-		if c.code < 0 { // the request itself contradicts itself
-			b.want(400, "POST", "/move", body)
-		} else {
-			res := b.want(200, "POST", "/move", body)["results"].([]any)
-			if len(res) != 2 || res[1].(map[string]any)["moved"] != true {
-				t.Fatalf("%s: results = %v", c.name, res)
-			}
-			first := res[0].(map[string]any)
-			status, _ := first["status"].(float64)
-			if int(status) != c.code || (first["moved"] == true) != (c.code == 0) {
-				t.Errorf("%s: result = %v; want status %d", c.name, first, c.code)
-			}
+		res := b.want(200, "POST", "/move", body)["results"].([]any)
+		if len(res) != 2 || res[1].(map[string]any)["moved"] != true {
+			t.Fatalf("%s: results = %v", c.name, res)
+		}
+		first := res[0].(map[string]any)
+		status, _ := first["status"].(float64)
+		if int(status) != c.code || (first["moved"] == true) != (c.code == 0) {
+			t.Errorf("%s: result = %v; want status %d", c.name, first, c.code)
 		}
 		if after, _ := os.ReadFile(b.load(g).Path); c.code != 0 && string(after) != string(before) {
 			t.Errorf("%s: a refused ticket was written", c.name)

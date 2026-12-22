@@ -414,7 +414,7 @@ func (h *Hub) moveMany(w http.ResponseWriter, r *http.Request) {
 		IDs []string `json:"ids"`
 		MoveInput
 		// Shadows MoveInput's: one lane per ticket.
-		From laneByID `json:"from"`
+		From map[string]string `json:"from"`
 	}
 	err := need(w, r, &in, `{"ids": ["<ticket>"], "to": "<lane>", "from": {"<ticket>": "<lane>"}, "force": false, ...}`)
 	if err == nil && len(in.IDs) == 0 {

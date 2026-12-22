@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,19 +21,19 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-22T00:05:22Z
+updated-at: 2026-12-22T00:19:57Z
 updated-by: Kinan
 claimed-by: DZQ75T-1638057
 claimed-at: 2026-12-21T23:47:04Z
 outcome-what: "Web board: drag and drop, multi-select, m lane picker and force; every move names the lane the page showed (from) and is refused when the ticket has left it, in a bulk move under any spelling of the ticket's id and never decided by order; a late refusal is still shown after a board switch; the Shift anchor follows the picks"
 outcome-why: "Moving tickets in the browser needs the same gates as jaira move, and must not undo another session's move"
 outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts (38 cases) and the Go tests (TestWebBulkMoveFromIsKeyedByTicket for the lane check); DoD 10 is a person's check and is open"
-review-summary: "core/web/ui/e2e/move.e2e.ts:523 the test 'a card in flight stays put' drags the wrong card when the second ticket's card arrives between hover and mouse down (6 of 40 runs red, 0 of 40 with the fix); add 'await inLane(other, 'todo');' before stall(), as lines 466 and 479 do. Bulk from fix: no finding."
+review-summary: "none"
 round: 6
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: "Round 4 (d3cd8f60) removed: the lane check and its refusal text written twice, now move.CheckFrom, called by core/move and web_move.go; the second-board fixture written three times in the e2e test. Left: two ways to stage in core/move (the CLI needs the one before the gate), the early check in web_move.go (it answers before the note and outcome guards), two drag types, MoveDialog's own key check, overlapping drag-end listeners, doubled drop handlers in Board.svelte (YWGZM3 edits it). Earlier rounds removed: request-group type written three times, the 'first' flag of send(), dialog checks and CSS without effect, two unused exports, repeated e2e blocks. Older fault filed as 78F7CD."
+review-gaps: "Round 6 (05f4a3a6, db941b25, merge 691b2fbe) removed: core/web/from.go, the refusal of one JSON object with the same from key sent twice, with its test rows and its words in spec and release note; the last lane named now counts, as for every other repeated field. Left: nothing else found. Round 4 (d3cd8f60) removed: the lane check and its refusal text written twice, now move.CheckFrom, called by core/move and web_move.go; the second-board fixture written three times in the e2e test. Left: two ways to stage in core/move (the CLI needs the one before the gate), the early check in web_move.go (it answers before the note and outcome guards), two drag types, MoveDialog's own key check, overlapping drag-end listeners, doubled drop handlers in Board.svelte (YWGZM3 edits it). Earlier rounds removed: request-group type written three times, the 'first' flag of send(), dialog checks and CSS without effect, two unused exports, repeated e2e blocks. Older fault filed as 78F7CD."
 test-verdict: "pass: at dcbb574c go build, go vet, go test -race core/move core/web internal/cli core/release green; npm test 166/166; dist identical; e2e 37/37 Chromium and Firefox. Scratch board: stale drag, m picker, Retry (question, reason, note), Force, bulk drag and bulk Retry leave the CLI's move and file byte for byte; no from still moves; two quick own moves land; page+CLI 30 rounds lose nothing. The four 22:28 change findings are fixed, neighbours tried. DoD 1-9 stand; DoD 10 (seen by a person) left for the person. Not run: whole go test ./..., Safari."
 hunt-verdict: "fail: bughunt done at dcbb574c, 1 change (blocker, API only: one ticket under two spellings in tickets/move drops the from check), 0 pre-existing"
 ---
@@ -254,3 +254,19 @@ Bulk from, looked at and left alone:
 - The Go tests were read, not run.
 - **2026-12-21 23:49 · Kinan** — Teamlead 2026-12-22: origin/feat/web-board is now a09dd15c with 7VBM68 merged (inline edit in the panel, write.go version/409 handling, loader.ts). Merge that head or a newer one before signoff, keep both sides, rebuild dist from source, rerun go test -race ./... and npm test, push, send the sha. No acceptance page: Kinan tests the whole umbrella branch at the end, DoD 10 included. The teamlead merges feat/8bkbnk into feat/web-board and deletes it; the dispatcher stops at signoff.
 - **2026-12-22 00:05 · Kinan** — in-progress, after critique round 5: db941b25 makes 'a card in flight stays put' wait for 'noise' before the drag (60 runs green: 40 before the merge, 20 after). Merged origin/feat/web-board a09dd15c (7VBM68). Conflicts: core/web/write.go moveMany keeps MoveMany(ids, in, from) with its error answer and reads the moved tickets before the push; spec keeps this ticket's two move rows and 7VBM68's create and dod rows; dist rebuilt from source. The panel+move case had no browser test, added one to move.e2e.ts: m and Esc in a panel field, and a drag of the open ticket while its Goal is being typed against a newer value on disk (conflict shown, nothing overwritten). Gates: go vet, go test -race ./..., npm test 202/202, fresh dist no difference, e2e Chromium 38/38 twice. Firefox not run. DoD 10 stays for Kinan.
+- **2026-12-22 00:08 · Kinan** — critique round 6, only db941b25 and the merge 691b2fbe against both parents. No finding.
+- Nothing lost: every line either side changed since 4dcf961d is in the merge, dist aside. Beyond the two sides the merge adds only the new browser test. Checked by comparing the diffs of both sides, not only the conflicts.
+- core/web/write.go moveMany: right. The from check and its error answer stay, tickets are read before the push as in 7VBM68, and a request refused as a whole pushes nothing, as before.
+- Spec: this ticket's two move rows and 7VBM68's create and dod rows are all there.
+- Merged without a conflict and read together: App.svelte, web_write.go, keys, Esc, the panel's drafts and the move overlay. They fit. A save that a move overtakes gets a 409, reads again and writes only its own field.
+- db941b25 is the fix round 5 asked for.
+- Run on a build of 691b2fbe: the new panel test, 'a card in flight stays put' and the page error check, 3 times each in Chromium and in Firefox, all green. The rest of the suite, the Go tests and the dist rebuild were not rerun.
+- One fault in 7VBM68's code, not a reason to send this back: Accept in the panel sends no from, so a ticket another session sent back to in-progress goes to done. Reproduced. Filed as Z5WFVA.
+- For optimize: core/web/from.go, see the round 5 note, is still its call.
+- **2026-12-22 00:19 · Kinan** — optimize, only dcbb574c..691b2fbe (05f4a3a6, db941b25, this ticket's part of the merge): core/web/from.go dropped, nothing else found.
+- What it did: refuse one JSON object in tickets/move that carries the same from key twice with two lanes.
+- Why dropped: 39 lines for a request no JSON client library writes. The client contradicts itself there, no other session's move is hidden by a normal client. Every other field of the API, the single move's from included, takes the last of a repeated key.
+- What changes: such a request now checks the last lane named, instead of a 400.
+- Unchanged and still tested: two spellings of one ticket with two lanes (that ticket 400), a key that names no ticket of ids (request 400), a stale lane (409). A from of the wrong type stays 400 through decode in core/web/write.go; read, not tested.
+- Its three test rows and the words in the spec and the release note went with it.
+Gates: go vet, go test -race ./..., npm test 202/202, dist rebuilt with no difference, e2e 38/38 Chromium. Firefox not run.
