@@ -1464,15 +1464,26 @@ func stateOf(t *ticket.Ticket) string {
 // ticket. Whatever judges a file against them searches the history of that
 // commit: another process may send meanwhile, and the file is then in the ref.
 func (y *Syncer) refTicket(id string) (*ticket.Ticket, []byte, string) {
-	content, sha, err := y.Repo.Read(id)
+	sha, _ := y.Repo.SHA(id)
+	t, content := y.ticketAt(id, sha)
+	return t, content, sha
+}
+
+// ticketAt reads the ticket commit sha of its ref carries, with its bytes, or
+// nil when sha is "" or it does not hold a ticket.
+func (y *Syncer) ticketAt(id, sha string) (*ticket.Ticket, []byte) {
+	if sha == "" {
+		return nil, nil
+	}
+	content, err := y.Repo.ReadAt(id, sha)
 	if err != nil {
-		return nil, nil, ""
+		return nil, nil
 	}
 	t, err := parseTicket(content)
 	if err != nil {
-		return nil, nil, ""
+		return nil, nil
 	}
-	return t, content, sha
+	return t, content
 }
 
 // isStale is the one definition of "older than its ref": the ref was written
@@ -1588,15 +1599,7 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	// Read before the queue is asked: a send in between leaves an older ref and
 	// a newer file, never the other way round.
 	exists := sha != ""
-	var ref *ticket.Ticket
-	var content []byte
-	if exists {
-		if b, err := y.Repo.ReadAt(t.ID, sha); err == nil {
-			if r, err := parseTicket(b); err == nil {
-				ref, content = r, b
-			}
-		}
-	}
+	ref, content := y.ticketAt(t.ID, sha)
 	e, queued := y.Pending(t.ID)
 	if queued && e.Op == outbox.OpWrite {
 		if off, q := y.detached(t, e); off {

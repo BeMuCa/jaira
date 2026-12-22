@@ -9,14 +9,18 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// fm returns content with one frontmatter field set, updated-at untouched.
+// fm returns content with one frontmatter field set and no other touched.
 func fm(t *testing.T, content, key, val string) string {
 	t.Helper()
 	d, err := ticket.ParseDoc([]byte(content))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := d.SetScalar(key, val); err != nil {
+	set := d.SetScalar
+	if key == ticket.FieldUpdatedAt {
+		set = d.SetRaw // unquoted, as jaira writes it
+	}
+	if err := set(key, val); err != nil {
 		t.Fatal(err)
 	}
 	return string(d.Bytes())
@@ -85,11 +89,7 @@ func TestAnEqualStampNeverPutsAnOldFileOverTheRef(t *testing.T) {
 						d, _ := ticket.ParseDoc([]byte(old))
 						at, _, _ := d.Scalar(ticket.FieldUpdatedAt)
 						c = fm(t, fm(t, c, "context", "TEAM"), ticket.FieldUpdatedBy, by)
-						r, _ := ticket.ParseDoc([]byte(c))
-						if err := r.SetRaw(ticket.FieldUpdatedAt, at); err != nil {
-							t.Fatal(err)
-						}
-						return string(r.Bytes())
+						return fm(t, c, ticket.FieldUpdatedAt, at)
 					})
 					if fetched {
 						fetch(t, writer)
@@ -244,15 +244,9 @@ func TestAWriteAfterAnOlderBuildDropsNothing(t *testing.T) {
 			}
 			nextSecond()
 			onRef(t, grace, id, func(c string) string {
+				c = fm(t, fm(t, c, "context", "OLD-BUILD"), ticket.FieldUpdatedBy, "grace")
 				// 0.6.13 stamps a whole second.
-				d, err := ticket.ParseDoc([]byte(fm(t, fm(t, c, "context", "OLD-BUILD"), ticket.FieldUpdatedBy, "grace")))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := d.SetRaw(ticket.FieldUpdatedAt, ticket.FormatTime(time.Now())); err != nil {
-					t.Fatal(err)
-				}
-				return string(d.Bytes())
+				return fm(t, c, ticket.FieldUpdatedAt, ticket.FormatTime(time.Now()))
 			})
 			if fetched {
 				gitPull(t, ada, id)

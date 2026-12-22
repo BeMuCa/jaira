@@ -1,7 +1,7 @@
 ---
 id: 01MADK9Y2KTFV58PSZNVJ4GSJ9
 title: "A ticket write in the same second as a teammate's change can still overwrite it"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -23,7 +23,7 @@ related: []
 follows: 01MADEW6A7KMXTPCCFFFWTHAEG
 commits: []
 created-at: 2026-12-22T00:44:29Z
-updated-at: 2026-12-22T11:32:38Z
+updated-at: 2026-12-22T11:52:44Z
 updated-by: Kinan
 claimed-by: DZQ75T-1884202
 claimed-at: 2026-12-22T11:32:34Z
@@ -31,11 +31,12 @@ question: ""
 outcome-what: "Touch gives a second write in one second a millisecond fraction; CheckFresh leases the oldest ref state with the file's updated-at and updated-by (gitref.States, refsync.builtOn); the merge compares recency by whole second; every writer and hand-on of updated-at keeps the fraction."
 outcome-why: "A file that never held the ref's state could be put over a teammate's change when both carried the same second."
 outcome-resolves: "DoD 1-10, proofs on each item. Checked concurrency (equal stamps, second worktree, burst, mixed 0.6.13), error paths (States failing leases no ref), unusual input (missing, unreadable, far-future stamp, CRLF). Known limit: unsent copy from another worktree with the same updated-by. Accepted hold on a 0.6.13 history."
-review-summary: "round 2 (663c4423): the unknown base no longer brings a removed ticket back; all three edges of round 1 are repaired. One blocker, brought in by this repair: CheckFresh (core/refsync/refsync.go) asks whether the ref exists before it reads the ref; a ref that arrives in between is leased as it is now, and the teammate's text is overwritten. One-line fix in the note."
+review-summary: "none"
 round: 3
 back-from: critique
 back-by: lane
 back-count: 2
+review-gaps: "refsync.go: refTicket and CheckFresh read and parsed a ticket at a commit each on their own, both now call ticketAt; the single look for existence and content stays. Tests: failGit uses the shared git wrapper, fm sets updated-at too and replaces three hand-written copies. Left: 'ref == nil' clearing the lease in CheckFresh matters only when a queued write is sent between check and record, a guard; the second SHA read before builtOn; gitref.batch and States have one caller each beside ReadMany but no equal elsewhere. No behaviour change; mutants for NoBase, the single read, builtOn and the merge by whole second go red."
 ---
 
 # A ticket write in the same second as a teammate's change can still overwrite it
@@ -137,3 +138,5 @@ Run: the clone has the ticket file with a hand edit and no ref yet (a clone befo
 Smallest fix, tried: after refTicket, exists = exists || sha != "". The case is green with it, and so are the other tests of core/refsync and core/gitref. Add the case as a test; the probe is TestProbeRefArrivesBetweenReads in ~/.cache/jaira-go/crit.x8sd/r2/core/refsync/zz_probe_test.go (hold the first git call that names the ref, fetch, release).
 Holds: other updated-by, unreadable history, unreadable ref, changed and removed updated-at each end in 'was not sent: the ticket was taken off the board; your file is unchanged' (red on 2f7672f0). A ticket that never had a ref is still sent, also with a hand edit. Three plain hand edits in a row go out without a merge. NoBase itself never reaches a push. Archiving such a ticket: held while the ref exists, not sent once it is removed. Both fraction assertions are red with FormatTime put back.
 - **2026-12-22 11:32 · Kinan** — Round 3: CheckFresh takes existence and content from one rev-parse (ReadAt of that commit), so a fetch in between can only lead to a refused push; the second, later look for builtOn stays. TestARefArrivingDuringAWriteIsNotOverwritten red on 0d825d58.
+- **2026-12-22 11:42 · Kinan** — critique round 3 of abdde155 (read at aded576a): no findings, the blocker is closed for the whole write and not only at the one spot. Test: each git call of one write to a hand-edited file was held in turn, and meanwhile the ref arrived, moved in the same second, moved a second later, had the waiting write sent, had it sent and a teammate's change on top, or was removed. 57 cases: the teammate's text is always on the remote, the own text too unless it is held or refused as stale, a removed ref never comes back. The same sweep on 0d825d58 is red at exactly one place, the known one.
+Other places that ask for the ref twice, let stand: Record reads the commit before the content, so a move in between leaves an older lease and a refused push, never an overwrite; the merge of a refused write takes content and lease from one read; the view that merges file and ref reads the parent separately, which only affects what is shown. The probe is ~/.cache/jaira-go/crit.x8sd/r3/core/refsync/zz_sweep_test.go.

@@ -2,9 +2,6 @@ package refsync_test
 
 import (
 	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -14,48 +11,31 @@ import (
 // failGit puts a git on PATH that fails any call carrying arg, until restore.
 func failGit(t *testing.T, arg string) (restore func()) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the git wrapper is a shell script")
-	}
-	real, err := exec.LookPath("git")
-	if err != nil {
-		t.Skip("git is not on PATH")
-	}
-	dir := t.TempDir()
-	script := "#!/bin/sh\nfor a; do [ \"$a\" = \"" + arg + "\" ] && exit 128; done\nexec \"" + real + "\" \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	old := os.Getenv("PATH")
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+old)
-	return func() { os.Setenv("PATH", old) }
+	t.Setenv("FAIL", arg)
+	wrapGit(t, `#!/bin/sh
+for a; do [ "$a" = "$FAIL" ] && exit 128; done
+exec "$REAL" "$@"
+`)
+	return func() { t.Setenv("PATH", old) }
 }
 
 // A file nobody can place in the ref's history is never pushed: not over the
 // ref while it exists, and not as a new ref once somebody took it off.
 func TestAWriteWithAnUnknownBaseNeverRecreatesOrOverwritesTheRef(t *testing.T) {
-	stamp := func(set func(d *ticket.Doc) error) func(t *testing.T, file string) string {
-		return func(t *testing.T, file string) string {
-			d, err := ticket.ParseDoc([]byte(file))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := set(d); err != nil {
-				t.Fatal(err)
-			}
-			return string(d.Bytes())
-		}
+	field := func(key, val string) func(*testing.T, string) string {
+		return func(t *testing.T, file string) string { return fm(t, file, key, val) }
 	}
 	body := func(_ *testing.T, file string) string { return file + "- MINE\n" }
 	for _, c := range []struct {
 		name, fail string
 		edit       func(*testing.T, string) string
 	}{
-		{"other updated-by", "", stamp(func(d *ticket.Doc) error { return d.SetScalar(ticket.FieldUpdatedBy, "somebody") })},
+		{"other updated-by", "", field(ticket.FieldUpdatedBy, "somebody")},
 		{"history unreadable", "--reverse", body},
 		{"ref unreadable", "show", body},
-		{"changed updated-at", "", stamp(func(d *ticket.Doc) error { return d.SetRaw(ticket.FieldUpdatedAt, "2099-01-01T00:00:00Z") })},
-		{"removed updated-at", "", stamp(func(d *ticket.Doc) error { return d.Remove(ticket.FieldUpdatedAt) })},
+		{"changed updated-at", "", field(ticket.FieldUpdatedAt, "2099-01-01T00:00:00Z")},
+		{"removed updated-at", "", func(t *testing.T, file string) string { return stamped(t, file, "missing") }},
 	} {
 		for _, ref := range []string{"gone", "there"} {
 			t.Run(c.name+"/"+ref, func(t *testing.T) {
@@ -75,9 +55,7 @@ func TestAWriteWithAnUnknownBaseNeverRecreatesOrOverwritesTheRef(t *testing.T) {
 				if c.fail != "" {
 					restore = failGit(t, c.fail)
 				}
-				_, err := ada.store.Mutate(id, func(tk *ticket.Ticket) error {
-					return tk.Doc().SetScalar("external", "ADA")
-				})
+				_, err := ada.store.Mutate(id, setting("external", "ADA"))
 				restore()
 				if err != nil {
 					if ref == "there" {
