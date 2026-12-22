@@ -10,7 +10,7 @@ export type BoardView = { waiting: Waiting[]; theirs: Waiting[]; counts: Counts 
 export type CacheState = { tokens: number; lastAnswerAt: number | null; ttl: number }
 export type ThreadTally = { questions: number; stale: number }
 // One open question of the session's threads: this mirrors hooks/threads.ts Ask.
-export type Ask = { thread: number; ticket?: string; title: string; question: string; options: string[]; askedAt?: number; answeredAt?: number }
+export type Ask = { thread: number; ticket?: string; title: string; question: string; options: string[]; askedAt?: number; body?: string; written?: true; answeredAt?: number; settled?: 'answered' | 'dismissed' | 'moved' | 'replaced'; answer?: string }
 // What the Overview pane draws: these mirror hooks/overview.ts.
 export type OverviewRow = { id: string; lane: string; title: string; who: string; reason: string }
 export type OverviewEvent = OverviewRow & { kind: 'created' | 'parked'; at: string }

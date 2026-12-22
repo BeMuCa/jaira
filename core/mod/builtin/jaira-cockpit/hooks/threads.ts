@@ -4,6 +4,8 @@
 // cheap model files the turn under a thread and says where the thread stands.
 // Pure; register.tsx makes the model call and keeps the threads.
 
+import { chosen, type Written } from './asks.ts'
+
 export type Thread = {
   id: number
   title: string
@@ -22,7 +24,21 @@ export type Thread = {
   // settles the question (CSQXKR).
   askedAt?: number
   aboutLane?: string
+  // Set on a question kept word for word (2AYQY0): what stands under its
+  // first line. Nothing the cheap model files replaces such a question.
+  written?: true
+  body?: string
+  // The session the thread was last touched in, and when (ms). The list is
+  // the project's: a question shows in every session, a thread without one
+  // only in its own.
+  session?: string
+  touchedAt?: number
   lastTurn: number
+}
+
+// A session's own threads and every open question of the project.
+export function seenBy(threads: readonly Thread[], session: string): Thread[] {
+  return threads.filter(t => t.question !== undefined || t.session === undefined || t.session === session)
 }
 
 const OPTIONS = 9
@@ -30,6 +46,7 @@ const OPTIONS = 9
 export const STALE_TURNS = 5
 const LINES = 6
 const THREADS = 30
+const FOREIGN_MS = 7 * 24 * 60 * 60 * 1000
 
 export type Mark = '->' | '?' | '~' | ' '
 
@@ -74,7 +91,7 @@ export function classifyPrompt(threads: readonly Thread[], human: string, answer
       ? ' "about": "<the 6-character jaira ticket id that question is about, or null>",'
       : ' "about": null,',
     ' "options": [<the answers that question offered the person to choose from, each a short string as the assistant worded it; [] when it offered none>],',
-    ' "answered": [<numbers of threads whose open question the person\'s message answers>]}',
+    ' "answered": [{"thread": <number of a thread whose open question the person\'s message answers>, "answer": "<the words of that message that answer it, copied exactly>"}]}',
     '',
     'Threads so far:',
     known,
@@ -96,6 +113,8 @@ export type Filing = {
   about: string | null
   options: string[]
   answered: number[]
+  // The person's words that answered each of those threads, where given.
+  words?: Record<number, string>
 }
 
 export function parseFiling(text: string): Filing | undefined {
@@ -115,6 +134,10 @@ export function parseFiling(text: string): Filing | undefined {
   const options = Array.isArray(raw.options)
     ? raw.options.map(str).filter((o): o is string => o !== null).map(o => clip(o, 160)).slice(0, OPTIONS)
     : []
+  const settles = (Array.isArray(raw.answered) ? raw.answered : [])
+    .map(a => (typeof a === 'object' && a !== null ? a as { thread?: unknown; answer?: unknown } : { thread: a, answer: undefined }))
+    .filter((a): a is { thread: number; answer: unknown } => typeof a.thread === 'number')
+  const words = Object.fromEntries(settles.flatMap(a => { const w = str(a.answer); return w === null ? [] : [[a.thread, w]] }))
   return {
     thread: typeof raw.thread === 'number' ? raw.thread : null,
     title: str(raw.title) ?? '…',
@@ -123,22 +146,26 @@ export function parseFiling(text: string): Filing | undefined {
     question: str(raw.question),
     about: id(raw.about),
     options,
-    answered: Array.isArray(raw.answered) ? raw.answered.filter((n): n is number => typeof n === 'number') : [],
+    answered: settles.map(a => a.thread),
+    ...(Object.keys(words).length > 0 ? { words } : {}),
   }
 }
 
 // A thread whose question is answered: the question goes, and with it what
 // belonged to it.
 export function answered(t: Thread, turn: number): Thread {
-  const { question: _q, about: _a, aboutTitle: _t, options: _o, askedAt: _at, aboutLane: _l, ...rest } = t
+  const { question: _q, about: _a, aboutTitle: _t, options: _o, askedAt: _at, aboutLane: _l, written: _w, body: _b, ...rest } = t
   return { ...rest, lastTurn: turn }
 }
 
 // The threads after this turn's filing; now: when it was asked, for a new
 // question.
-export function file(threads: readonly Thread[], f: Filing, turn: number, now?: number): Thread[] {
+export function file(threads: readonly Thread[], f: Filing, turn: number, now?: number, session?: string): Thread[] {
   const next = threads.map(t => (f.answered.includes(t.id) ? answered(t, turn) : t))
-  const at = f.thread === null ? -1 : next.findIndex(t => t.id === f.thread)
+  const found = f.thread === null ? -1 : next.findIndex(t => t.id === f.thread)
+  // A question kept word for word is never replaced: another one gets a
+  // thread of its own.
+  const at = found >= 0 && f.question !== null && next[found]!.written ? -1 : found
   const base: Thread = at >= 0
     ? next[at]!
     : { id: Math.max(0, ...threads.map(t => t.id)) + 1, title: clip(f.title, 80), lines: [], lastTurn: turn }
@@ -162,21 +189,54 @@ export function file(threads: readonly Thread[], f: Filing, turn: number, now?: 
     lines: f.line === '' ? base.lines : [...base.lines, clip(f.line, 160)].slice(-LINES),
     lastTurn: turn,
     ...(f.ticket !== null ? { ticket: f.ticket } : {}),
+    ...touch(session, now),
   }
   if (at >= 0) next[at] = updated
   else next.push(updated)
-  return capped(next, updated.id)
+  return capped(next, updated.id, session, now)
+}
+
+const touch = (session: string | undefined, now: number | undefined) =>
+  ({ ...(session !== undefined ? { session } : {}), ...(now !== undefined ? { touchedAt: now } : {}) })
+
+// The threads with these questions, each on a thread of its own. One that is
+// open already - the same title on the same ticket - takes the new wording
+// and keeps the moment it was first asked.
+export function filed(threads: readonly Thread[], asks: readonly Written[], turn: number, now: number, session: string): Thread[] {
+  let next = [...threads]
+  for (const a of asks) {
+    const at = next.findIndex(t => t.written && t.question === a.title && t.about === a.ticket)
+    const old = next[at]
+    const thread: Thread = {
+      ...(old ?? { id: Math.max(0, ...next.map(t => t.id)) + 1, title: clip(a.title, 80), lines: [], question: a.title, askedAt: now }),
+      written: true,
+      ...(a.ticket !== undefined ? { about: a.ticket } : {}),
+      ...(a.body !== undefined ? { body: a.body } : {}),
+      options: a.options,
+      lastTurn: turn,
+      ...touch(session, now),
+    }
+    if (old !== undefined) next[at] = thread
+    else next.push(thread)
+    next = capped(next, thread.id, session, now)
+  }
+  return next
 }
 
 // At most THREADS threads: the ones touched longest ago go first. Neither
 // the thread this turn touched nor one whose question still waits is ever
 // dropped (CSQXKR), however many of them there are; nor is the newest, whose
 // id the next new thread counts on from.
-function capped(threads: Thread[], touched: number): Thread[] {
-  const over = threads.length - THREADS
+// Counted per session; another session's go once nobody touched them for a
+// week.
+function capped(all: Thread[], touched: number, session: string | undefined, now = 0): Thread[] {
+  const newest = Math.max(...all.map(t => t.id))
+  const isMine = (t: Thread) => session === undefined || t.session === undefined || t.session === session
+  const threads = all.filter(t => isMine(t) || t.question !== undefined || t.id === newest || now - (t.touchedAt ?? now) < FOREIGN_MS)
+  const mine = threads.filter(isMine)
+  const over = mine.length - THREADS
   if (over <= 0) return threads
-  const newest = Math.max(...threads.map(t => t.id))
-  const drop = new Set(threads.filter(t => t.question === undefined && t.id !== touched && t.id !== newest).sort((a, b) => a.lastTurn - b.lastTurn || a.id - b.id).slice(0, over).map(t => t.id))
+  const drop = new Set(mine.filter(t => t.question === undefined && t.id !== touched && t.id !== newest).sort((a, b) => a.lastTurn - b.lastTurn || a.id - b.id).slice(0, over).map(t => t.id))
   return threads.filter(t => !drop.has(t.id))
 }
 
@@ -201,9 +261,16 @@ export type Ask = {
   question: string
   options: string[]
   askedAt?: number
-  // Set once it is settled: answered, dismissed, or its ticket moved on.
+  // What stands under a question kept word for word.
+  body?: string
+  written?: true
+  // Set once it is settled, with how; answer: what the person said.
   answeredAt?: number
+  settled?: Settled
+  answer?: string
 }
+// replaced: another question took its place on its thread.
+export type Settled = 'answered' | 'dismissed' | 'moved' | 'replaced'
 
 // How long a settled question stays in the pane, dimmed.
 export const ANSWERED_MS = 24 * 60 * 60 * 1000
@@ -212,7 +279,8 @@ export const ANSWERED_MS = 24 * 60 * 60 * 1000
 export function asksOf(threads: readonly Thread[]): Ask[] {
   return [...threads]
     .filter(t => t.question !== undefined)
-    .sort((a, b) => b.lastTurn - a.lastTurn || b.id - a.id)
+    // Turns are counted per session, so the clock comes first.
+    .sort((a, b) => (b.askedAt ?? 0) - (a.askedAt ?? 0) || b.lastTurn - a.lastTurn || b.id - a.id)
     .map(t => {
       const ticket = t.about ?? t.ticket
       return {
@@ -223,14 +291,25 @@ export function asksOf(threads: readonly Thread[]): Ask[] {
         question: t.question!,
         options: t.options ?? [],
         ...(t.askedAt !== undefined ? { askedAt: t.askedAt } : {}),
+        ...(t.written ? { written: true as const } : {}),
+        ...(t.body !== undefined ? { body: t.body } : {}),
       }
     })
 }
 
 // What a pick sends into the session: the ticket, or the thread's title where
-// there is none, and the choice - 'VTSF24: yes'.
+// there is none, and the choice - 'VTSF24: yes'. A question kept word for
+// word is named too: a ticket may have several.
 export function answerLine(a: Ask, choice: string): string {
-  return `${a.ticket ?? a.title}: ${choice}`
+  return `${a.written ? [a.ticket, a.question].filter(x => x !== undefined).join(' ') : a.ticket ?? a.title}: ${choice}`
+}
+
+// The one question the person's message answers by its opening words - what
+// 'Answer in the chat' put into the prompt - and what they typed after them.
+export function answeredBy(asks: readonly Ask[], human: string): { ask: Ask; words: string } | undefined {
+  const hits = asks.filter(a => human.startsWith(answerLine(a, '').trimEnd()))
+  const words = hits.length === 1 ? human.slice(answerLine(hits[0]!, '').trimEnd().length).trim() : ''
+  return words === '' ? undefined : { ask: hits[0]!, words }
 }
 
 // The tickets a question names whose title is not looked up yet.
@@ -240,10 +319,11 @@ export function untitled(threads: readonly Thread[]): string[] {
 
 // The threads with a ticket's title written onto every question about it;
 // '' where jaira had none, so it is not looked up again. lane: the lane the
-// ticket stands in now, which the question waits on.
-export function titled(threads: readonly Thread[], ticket: string, title: string, lane?: string): Thread[] {
+// ticket stands in now, which the question waits on - a question kept word
+// for word only in a person's lane: a worker moving on answers nothing.
+export function titled(threads: readonly Thread[], ticket: string, title: string, lane?: string, isPersons = false): Thread[] {
   return threads.map(t => (t.question !== undefined && t.about === ticket && t.aboutTitle === undefined
-    ? { ...t, aboutTitle: clip(title, 120), ...(lane !== undefined && lane !== '' ? { aboutLane: lane } : {}) }
+    ? { ...t, aboutTitle: clip(title, 120), ...(lane !== undefined && lane !== '' && (isPersons || !t.written) ? { aboutLane: lane } : {}) }
     : t))
 }
 
@@ -262,17 +342,20 @@ export function moved(threads: readonly Thread[], lanes: ReadonlyMap<string, str
   })
 }
 
-// The questions open before a change and gone after it, settled at now:
-// answered, dismissed, moved on, or replaced by a new one on their thread.
+// The questions open before a change and gone after it, settled at now by
+// how, or by the person's words in answers (by thread).
 // A thread missing from after was dropped to keep the list short, not
-// answered: its question settles nothing. Their options go: the pane no
-// longer offers them.
-export function settled(before: readonly Thread[], after: readonly Thread[], now: number): Ask[] {
+// answered: its question settles nothing.
+export function settled(before: readonly Thread[], after: readonly Thread[], now: number, how?: Settled, answers?: ReadonlyMap<number, string>): Ask[] {
   const kept = new Set(after.map(t => t.id))
   const still = new Set(after.filter(t => t.question !== undefined).map(t => `${t.id}\n${t.question}`))
   return asksOf(before)
     .filter(a => kept.has(a.thread) && !still.has(`${a.thread}\n${a.question}`))
-    .map(a => ({ ...a, options: [], answeredAt: now }))
+    .map(a => {
+      const said = answers?.get(a.thread)
+      const by = said !== undefined ? 'answered' : how
+      return { ...a, answeredAt: now, ...(by !== undefined ? { settled: by } : {}), ...(said !== undefined ? { answer: chosen(a.options, said) } : {}) }
+    })
 }
 
 // The settled questions still shown: the last 24 hours, settled last first.
@@ -294,7 +377,7 @@ export function whenOf(at: number, now: number): string {
 // Every text the pane shows of these questions that a translation changes:
 // each question and each option, once.
 export function askTexts(asks: readonly Ask[]): string[] {
-  return [...new Set(asks.flatMap(a => [a.question, ...a.options]))]
+  return [...new Set(asks.flatMap(a => [a.question, ...(a.body !== undefined ? [a.body] : []), ...(a.answeredAt === undefined ? a.options : a.answer !== undefined ? [a.answer] : [])]))]
 }
 
 // The cheap model's prompt for the pane's Translate: every text in one call,
