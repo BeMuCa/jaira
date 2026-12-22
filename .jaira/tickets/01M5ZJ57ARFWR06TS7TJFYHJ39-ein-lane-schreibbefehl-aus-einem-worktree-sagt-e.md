@@ -18,22 +18,22 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:17Z
-updated-at: 2026-12-22T20:44:03Z
+updated-at: 2026-12-22T20:54:02Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-1132898
 claimed-at: 2026-12-22T18:01:54Z
-outcome-what: "Round 5: a filed conflict is printed first and removed only when the printing succeeded"
-outcome-why: "The cleanup of round 4 removed it first, so an output that broke off lost it"
-outcome-resolves: "Item 2 also holds when the output breaks off; test reads one line and closes the pipe. Checked: concurrency (lock held, released on EPIPE), error paths, unusual input, permissions"
+outcome-what: "Round 6: every conflict a background send meets is a file of its own; a command prints them and then removes the ones it printed"
+outcome-why: "The blockers of rounds 4 and 5 both came from one shared, locked file"
+outcome-resolves: "Item 7: test with an output that breaks off and one that stands still. Checked: concurrency (no lock, two readers may both tell), error paths (write and print failures keep the file), unusual input (unreadable file skipped, brackets in the path), permissions"
 review-summary: "none"
-round: 6
+round: 7
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "Round 5: nothing to remove; the test build of the binary is shared by both tests (buildJaira). Round 4: lost-races.json is read and rewritten in takeLostRaces only."
-test-verdict: "pass: go test -race of the whole tree RC=0 (core at b08984671, internal and cmd at 084d44304), vet 0; DoD 1-6 checked against the named tests; binary: 0 of 400 teammate writes lost beside a parallel note (18 of 100 before), 24 of 24 parallel notes land; failure path: ref removed while offline is told once, note exits 3 until pull or fetch has said so"
-hunt-verdict: "fail: bughunt done at 084d44304, 2 change (1 blocker: a filed conflict is removed before it is printed; 1 edge: own queued delete sent beside a write is told as somebody else's), 0 pre-existing"
+review-gaps: "Round 6: the lock, the rewriting of the shared list and the SIGPIPE handling are gone; nothing else to remove."
+test-verdict: "pass: go test -race internal and cmd RC=0 on the round 6 code (core unchanged since its green run at b08984671), vet 0; DoD 1-7 checked against the named tests; the new test and its neighbours 12 times green; binary: 0 of 60 teammate writes lost beside a parallel note, 24 of 24 parallel notes land"
+hunt-verdict: "fail: bughunt done at 73d2d80d4, 1 change (blocker: the lock on lost-races.json is held while printing, a paused output loses a conflict filed meanwhile), 0 pre-existing"
 question: ""
 ---
 
@@ -44,7 +44,7 @@ question: ""
 - [x] Ein Schreibbefehl, dessen Inhalt schon auf dem Ref liegt, meldet nichts
   proof: core/refsync/send_test.go TestAWriteTheRefAlreadyCarriesIsSentSilently, TestAWriteOnTopOfThisTreesOwnWriteIsNotAConflict
 - [x] Ein echter Konflikt wird einmal gemeldet, nennt den Schreiber und sagt 'jaira fetch, dann wiederholen'
-  proof: internal/cli/resend_test.go TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree; internal/cli/lostraces_test.go TestARefusedDeleteMetInTheBackgroundIsTold, TestAConflictAFetchOrPullDealtWithIsNotToldAgain, TestAPullSaysThatTheTicketWasTakenOffItsRef, TestAFiledConflictSurvivesAnOutputThatBreaksOff; core/refsync/send_test.go TestAConflictBetweenTwoTreesIsToldOnceAndRepeatingLosesNothing
+  proof: internal/cli/resend_test.go TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree; internal/cli/lostraces_test.go TestARefusedDeleteMetInTheBackgroundIsTold, TestAConflictAFetchOrPullDealtWithIsNotToldAgain, TestAPullSaysThatTheTicketWasTakenOffItsRef; core/refsync/send_test.go TestAConflictBetweenTwoTreesIsToldOnceAndRepeatingLosesNothing
 - [x] Ein Test mit zwei Worktrees auf einem .git belegt beide Faelle
   proof: core/refsync/send_test.go twoTrees (git worktree add) + die Tests aus 1 und 2
 - [x] Release-Notiz in core/release/notes/<ID>.md
@@ -53,6 +53,8 @@ question: ""
   proof: core/refsync/send_test.go TestAnUnsentWriteGoesOutFromAnotherTree; internal/cli/resend_test.go (Binary, 'jaira list' im anderen Worktree sendet nach)
 - [x] Nach einem echten Konflikt ueberschreibt das Wiederholen des Befehls die fremde Aenderung nicht; Test
   proof: core/refsync/send_test.go TestAConflictBetweenTwoTreesIsToldOnceAndRepeatingLosesNothing, TestARefThatMovesDuringAWriteIsNotOverwritten, TestARefusedFileStaysRefusedWhateverIsDoneToItsBytes, TestARefusedWriteOfARemovedTreeIsKept, TestAnOlderSendDoesNotGoOverANewerWrite
+- [x] Ein nicht gesendeter Konflikt liegt in einer eigenen Datei und wird erst nach dem Drucken geloescht; auch bei abgebrochener oder stehender Ausgabe geht keiner verloren; Test fuer beides (Entscheidung Teamlead 22.12.2026)
+  proof: internal/cli/lostraces_test.go TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill; internal/cli/refs.go keepLostRaces, takeLostRaces
 
 ## Options
 
@@ -115,3 +117,11 @@ question: ""
 - **2026-12-22 20:40 · Sascha** — waiting: Entscheidung zum Blocker aus Runde 4 (Teamlead, uds:/run/user/1000/cc-socks/9143.sock) since 21:40
 - **2026-12-22 20:40 · Sascha** — decision (teamlead 2026-12-22): Variante 1 - erst drucken, dann loeschen, mit Test fuer eine Ausgabe, die mitten im Druck abbricht; danach Jagd nur ueber diese Aenderung. Grund: das Ziel des Tickets ist, dass kein Konflikt ungesagt bleibt; Variante 3 wuerde genau das zulassen. Eine Zeile, die nach einem Absturz zweimal erscheint, ist in Ordnung. Der kleine Rand (eigene ungesendete Loeschung heisst fremd) bleibt als note.
 - **2026-12-22 20:43 · Sascha** — Runde 5 (Blocker aus 084d44304): takeLostRaces druckt zuerst und loescht nur, wenn das Schreiben gelang; Test liest eine Zeile und schliesst die Pipe. Geschwister gleich mit: fetch und pull vergassen die Zeile vor ihrem eigenen Druck, jetzt danach. SIGPIPE ist waehrend des Druckens abgeschaltet: sonst bliebe lost-races.json.lock liegen und der naechste Befehl wartete 5 s.
+- **2026-12-22 20:44 · Sascha** — waiting: bughunt Runde 5 (subagent) since 21:44
+- **2026-12-22 20:45 · Sascha** — bughunt: change: blocker: internal/cli/refs.go:407 - class: the lock on lost-races.json is held while writing to an output somebody else controls, so a reader that pauses (not one that goes away) blocks every other user of the file; example: 'jaira list' stands still in tell() on a paused stderr while a background fetch meets a refusal: keepLostRaces gives up after 5s (lockTimeout), its send has already left the queue and fetch.go:91 returns the error to nobody - the conflict is never filed. After 30s (lockStale) the lock is broken instead, the conflict is filed, and the paused command then removes the file it read earlier, the new conflict with it (refs.go:411; the WriteAtomic at :413 has the same pattern but is not reached by a tell-all), and its unlock can remove a lock another process holds. Either way a refused write is told to nobody. Rare in time, but nothing bounds the pause. Before 73d2d80d4 the lock was released before printing. ran: scratch test, stderr a full pipe with 2000 filed entries, keepLostRaces meanwhile: 'timed out waiting for lock' after 5.018s, and with the lock aged 31s err=nil; both times the new conflict is neither told nor on file, and list exits 0
+- **2026-12-22 20:45 · Sascha** — hunt report: 1 finding, 1 change (blocker), as a note on FYHJ39 | read whole: none; read as a diff since 084d44304: internal/cli/fetch.go, internal/cli/pull.go, internal/cli/refs.go, internal/cli/lostraces_test.go, internal/cli/resend_test.go; the other files of the list are unchanged since | not checked: the pause on a real terminal (Ctrl-S, text selection in a Windows console) - reproduced with a full pipe only, and the 30s case by ageing the lock file; Windows only vetted (go vet), not run
+- **2026-12-22 20:46 · Sascha** — bughunt: done at 73d2d80d4 - 1 finding (1 change, 0 pre-existing) in 5 modules, follow-up hunt since 084d44304; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/outbox/outbox.go core/outbox/track.go core/refsync/export_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/refsync/send_test.go core/release/notes/FYHJ39.md docs/COMMANDS.md internal/cli/epics_test.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/milestoneref_test.go internal/cli/pull.go internal/cli/refs.go internal/cli/resend_test.go internal/cli/web.go
+- **2026-12-22 20:46 · Sascha** — Runde 5: wieder ein Blocker in refs.go (takeLostRaces, Zeile 407), Folge der letzten Korrektur. Der Lock auf lost-races.json bleibt waehrend des Druckens gehalten; steht die Ausgabe still (angehaltenes Terminal, volle Pipe), kann ein Hintergrund-Senden seinen neuen Konflikt nicht ablegen, und niemand erfaehrt davon. 1. Kleinerer Entwurf: ein Konflikt = eine eigene Datei; drucken, dann genau die gedruckten Dateien loeschen. Kein Lock, kein Umschreiben, keine SIGPIPE-Behandlung (Recommended). 2. Lock vor dem Drucken freigeben, danach neu nehmen und nur die gedruckten Zeilen entfernen: kleiner, der Lock und das Umschreiben bleiben. 3. So zum Review, als bekannte Grenze: selten, aber eine Meldung geht verloren.
+- **2026-12-22 20:46 · Sascha** — testing Runde 5, Zahlen: 0 von 60 fremden Aenderungen neben einer parallelen Notiz verloren, 24 von 24 parallelen Notizen angekommen. waiting: Entscheidung zum Blocker aus Runde 5 (Teamlead, uds:/run/user/1000/cc-socks/9143.sock) since 21:46
+- **2026-12-22 20:46 · Sascha** — decision (teamlead 2026-12-22): Variante 1 - ein Konflikt ist eine Datei; drucken, dann genau die gedruckten Dateien loeschen; Lock, gemeinsame Datei und SIGPIPE-Behandlung fallen weg. Grund: die Blocker der Runden 4 und 5 kommen beide aus der gemeinsamen Datei, eine Entwurfsaenderung beendet das statt einer weiteren Korrektur. Doppelt gezeigt ist erlaubt, verloren nicht.
+- **2026-12-22 20:53 · Sascha** — Runde 6: ein Konflikt = eine Datei unter lost-races/ (WriteAtomic, Name nach Zeit). Lock, gemeinsame Datei und SIGPIPE-Behandlung sind weg. lost-races.json war in keiner Version, also kein Uebergang. Geloescht wird erst, wenn alle Zeilen gedruckt sind: bricht die Ausgabe ab, kommen alle noch einmal. Nicht zu erkennen: Zeilen, die schon in der Pipe liegen und die der Leser nie liest.

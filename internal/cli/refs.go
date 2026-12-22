@@ -5,10 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"strings"
-	"syscall"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/hook"
@@ -335,16 +334,18 @@ func printReports(reports []refsync.Report) error {
 	return errors.Join(errs...)
 }
 
-// lostRacesFile is where a background send leaves the conflicts it met. It has
-// no terminal, and a conflict nobody is told about is a lost write.
-func lostRacesFile() string { return filepath.Join(refs.RepoState(), "lost-races.json") }
+// lostRacesDir is where a background send leaves the conflicts it met, each in
+// a file of its own. It has no terminal, and a conflict nobody is told about is
+// a lost write. Files rather than one list: a list needs a lock, and the lock
+// would be held while a line is printed to an output that may stand still.
+func lostRacesDir() string { return filepath.Join(refs.RepoState(), "lost-races") }
 
 // keepLostRaces files the refused writes of a background send for the next
 // command to tell. What is merely waiting is told by nobody here: the command
 // that wrote it has said so.
 func keepLostRaces(s *ticket.Store, reports []refsync.Report) error {
-	var lost []refsync.Report
-	for _, r := range reports {
+	var errs []error
+	for i, r := range reports {
 		if r.Outcome != outbox.Rejected {
 			continue
 		}
@@ -352,72 +353,58 @@ func keepLostRaces(s *ticket.Store, reports []refsync.Report) error {
 			r.Root = s.Root
 		}
 		r.Err = nil // an error does not survive JSON, and Winner says it
-		lost = append(lost, r)
+		b, err := json.Marshal(r)
+		if err == nil {
+			err = os.MkdirAll(lostRacesDir(), 0o755)
+		}
+		if err == nil {
+			// Sorted by name they are told in the order they happened.
+			name := fmt.Sprintf("%020d-%d-%04d.json", time.Now().UnixNano(), os.Getpid(), i)
+			err = ticket.WriteAtomic(filepath.Join(lostRacesDir(), name), b)
+		}
+		errs = append(errs, err)
 	}
-	if len(lost) == 0 {
-		return nil
-	}
-	path := lostRacesFile()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	unlock, err := ticket.LockFile(path + ".lock")
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	var had []refsync.Report
-	if b, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(b, &had)
-	}
-	b, err := json.Marshal(append(had, lost...))
-	if err != nil {
-		return err
-	}
-	return ticket.WriteAtomic(path, b)
+	return errors.Join(errs...)
 }
 
 // takeLostRaces hands the filed refusals that match to tell and then removes
-// them from the file. In that order, and only when tell succeeded: a command can
-// die on its output ('2>&1 | head -n 1'), and a line told twice is better than
-// one nobody has seen.
+// their files. In that order, and only when tell succeeded: a command can die
+// on its output ('2>&1 | head -n 1'), and a line two commands tell is better
+// than one nobody has seen.
 func takeLostRaces(match func(refsync.Report) bool, tell func([]refsync.Report) error) {
-	path := lostRacesFile()
-	if _, err := os.Stat(path); err != nil {
-		return
-	}
-	unlock, err := ticket.LockFile(path + ".lock")
+	files, err := os.ReadDir(lostRacesDir())
 	if err != nil {
-		return // still on file for the next command
+		return // nothing was ever filed here
 	}
-	defer unlock()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return // another command has just told it
-	}
-	var all, taken, left []refsync.Report
-	_ = json.Unmarshal(b, &all) // an unreadable file goes: it can tell nobody
-	for _, r := range all {
-		if match(r) {
-			taken = append(taken, r)
-		} else {
-			left = append(left, r)
+	var taken []refsync.Report
+	var told []string
+	for _, e := range files {
+		f := filepath.Join(lostRacesDir(), e.Name())
+		if filepath.Ext(f) != ".json" {
+			continue // one that is being written
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue // another command has just told it
+		}
+		var r refsync.Report
+		if json.Unmarshal(b, &r) == nil && match(r) {
+			taken, told = append(taken, r), append(told, f)
 		}
 	}
-	if tell(taken) != nil {
+	if len(taken) == 0 || tell(taken) != nil {
 		return
 	}
-	if len(left) == 0 {
-		_ = os.Remove(path)
-	} else if b, err = json.Marshal(left); err == nil && len(taken) > 0 {
-		_ = ticket.WriteAtomic(path, b)
+	for _, f := range told {
+		_ = os.Remove(f) // gone already, or told once more
 	}
 }
 
 // forgetLostRace drops the filed refusals of a ticket's writes in this tree: a
 // fetch or a pull has told how they ended, and the filed advice would have the
-// write made twice. So it is called after that was printed. Nothing else removes a line untold; a refused delete
-// stays too, for neither command says anything about it.
+// write made twice. So it is called after that was printed. Nothing else
+// removes a line untold; a refused delete stays too, for neither command says
+// anything about it.
 func forgetLostRace(root, id string) {
 	takeLostRaces(func(r refsync.Report) bool {
 		return r.Kind == outbox.KindTicket && r.Op == outbox.OpWrite && r.Root == root && r.ID == id
@@ -438,10 +425,6 @@ func tellLostRaces() {
 	if openedStore == nil || refs.Usable() != nil || background || g.jsonOut {
 		return
 	}
-	// A reader that has gone away is then an error of the write rather than the
-	// end of the process, which would leave the file's lock behind.
-	signal.Ignore(syscall.SIGPIPE)
-	defer signal.Reset(syscall.SIGPIPE)
 	takeLostRaces(func(refsync.Report) bool { return true }, printReports)
 }
 

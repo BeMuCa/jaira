@@ -2,14 +2,15 @@ package cli
 
 import (
 	"bufio"
-	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -54,10 +55,19 @@ func filedConflict(t *testing.T, args func(h string) []string, theirs func(bare,
 	gitRun(t, clone, "remote", "set-url", "origin", bare)
 	theirs(bare, id)
 	ok("fetch", "--background")
-	if _, err := os.Stat(lostRacesFile()); err != nil {
-		t.Fatalf("no conflict on file: %v", err)
+	if n := len(filed(t)); n != 1 {
+		t.Fatalf("%d conflicts on file, want 1", n)
 	}
 	return clone, id
+}
+
+func filed(t *testing.T) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(lostRacesDir(), "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
 }
 
 func note(h string) []string { return []string{"note", h, "mine"} }
@@ -143,80 +153,84 @@ func TestAPullSaysThatTheTicketWasTakenOffItsRef(t *testing.T) {
 	}
 }
 
-// The reader of a command's stderr goes away in the middle of the filed lines,
-// as in 'jaira list 2>&1 | head -n 1'. What was not read stays on file, and the
-// next command tells it.
-func TestAFiledConflictSurvivesAnOutputThatBreaksOff(t *testing.T) {
+// The output of a command is not the command's: its reader goes away in the
+// middle of the filed lines ('jaira list 2>&1 | head -n 1'), or stands still
+// while a background send meets the next conflict. Neither loses one.
+func TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the binary")
 	}
-	clone, _ := filedConflict(t,
-		func(h string) []string { return []string{"delete", h, "--force"} },
-		func(bare, id string) {
-			f := remoteTicketFile(t, bare, id)
-			secondWriter(t, bare, t.TempDir(), id, strings.Replace(f, "title: shared", "title: shared by grace", 1))
-		})
-	lost := lostRacesFile()
-	b, err := os.ReadFile(lost)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var one, many []refsync.Report
-	if err := json.Unmarshal(b, &one); err != nil {
-		t.Fatal(err)
-	}
-	for range 2000 { // more than a pipe holds, so the command is still writing
-		many = append(many, one...)
-	}
-	if b, err = json.Marshal(many); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(lost, b, 0o644); err != nil {
-		t.Fatal(err)
-	}
-
+	clone := cloneWithRemotes(t, "")
+	ticketIn(t, clone, "shared")
 	bin := buildJaira(t, t.TempDir())
-	list := func() *exec.Cmd {
+	s := ticketStore(t, clone)
+	conflict := func(id, kept string) refsync.Report {
+		return refsync.Report{Kept: kept, Result: outbox.Result{
+			ID: id, Kind: outbox.KindTicket, Op: outbox.OpWrite, Outcome: outbox.Rejected}}
+	}
+	list := func(stderr io.Writer) *exec.Cmd {
 		cmd := exec.Command(bin, "list")
 		cmd.Dir = clone
-		cmd.Env = append(os.Environ(), "JAIRA_NO_FETCH=1")
+		cmd.Env = append(os.Environ(), "JAIRA_NO_FETCH=1", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1")
+		cmd.Stderr = stderr
 		return cmd
 	}
-	cmd := list()
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd.Stderr = w
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	w.Close()
-	in := bufio.NewReader(r)
-	for line := ""; !strings.Contains(line, "was not sent"); {
-		if line, err = in.ReadString('\n'); err != nil {
-			t.Fatalf("no filed line before the end: %v", err)
+	for _, breaks := range []bool{true, false} {
+		// Each line is more than a pipe holds, so the command is still writing.
+		long := strings.Repeat("x", 200_000)
+		if err := keepLostRaces(s, []refsync.Report{conflict("01AAAAAAAAAAAAAAAAAAAAAAA1", long), conflict("01AAAAAAAAAAAAAAAAAAAAAAA2", long)}); err != nil {
+			t.Fatal(err)
 		}
-	}
-	r.Close()
-	_ = cmd.Wait() // killed by the pipe, or not, depending on the system
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := list(w)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		w.Close()
+		in := bufio.NewReader(r)
+		for line := ""; !strings.Contains(line, "was not sent"); {
+			if line, err = in.ReadString('\n'); err != nil {
+				t.Fatalf("no filed line before the end: %v", err)
+			}
+		}
 
-	if now, err := os.ReadFile(lost); err != nil || string(now) != string(b) {
-		t.Fatalf("the filed lines are gone or changed: %v (%d of %d bytes)", err, len(now), len(b))
-	}
-	if _, err := os.Stat(lost + ".lock"); !os.IsNotExist(err) {
-		t.Errorf("the lock is left behind: %v", err)
-	}
-	var next strings.Builder
-	cmd = list()
-	cmd.Stderr = &next
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("list: %v\n%.500s", err, next.String())
-	}
-	if got := strings.Count(next.String(), "was not sent"); got != len(many) {
-		t.Errorf("the next command told %d of %d", got, len(many))
-	}
-	if _, err := os.Stat(lost); !os.IsNotExist(err) {
-		t.Errorf("told and still on file: %v", err)
+		want := []string{"AAAAA1", "AAAAA2"} // what the next command has to tell
+		if breaks {
+			r.Close()
+			_ = cmd.Wait() // killed by the pipe, or not, depending on the system
+		} else {
+			if err := keepLostRaces(s, []refsync.Report{conflict("01AAAAAAAAAAAAAAAAAAAAAAA3", "")}); err != nil {
+				t.Fatalf("a conflict met while the output stands still: %v", err)
+			}
+			if _, err := io.Copy(io.Discard, in); err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Wait(); err != nil {
+				t.Fatal(err)
+			}
+			r.Close()
+			want = []string{"AAAAA3"}
+		}
+		if n := len(filed(t)); n != len(want) {
+			t.Errorf("breaks=%v: %d on file, want %d", breaks, n, len(want))
+		}
+		var next strings.Builder
+		if err := list(&next).Run(); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Count(next.String(), "was not sent"); got != len(want) {
+			t.Errorf("breaks=%v: the next command told %d, want %d", breaks, got, len(want))
+		}
+		for _, h := range want {
+			if !strings.Contains(next.String(), h+" was not sent") {
+				t.Errorf("breaks=%v: %s is not told", breaks, h)
+			}
+		}
+		if n := len(filed(t)); n != 0 {
+			t.Errorf("breaks=%v: %d told and still on file", breaks, n)
+		}
 	}
 }

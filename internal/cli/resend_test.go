@@ -29,7 +29,7 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 		var o, e bytes.Buffer
 		cmd := exec.Command(bin, args...)
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "JAIRA_USER="+who, "JAIRA_NO_FETCH=")
+		cmd.Env = append(os.Environ(), "JAIRA_USER="+who, "JAIRA_NO_FETCH=", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1")
 		cmd.Stdout, cmd.Stderr = &o, &e
 		err = cmd.Run()
 		return o.String(), e.String(), err
@@ -95,8 +95,8 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 		t.Fatal(err)
 	}
 	ok("ada", main, "list")
-	lost := filepath.Join(ticketStore(t, main).RepoStateDir(), "lost-races.json")
-	waitUntil(t, "the conflict on file", func() bool { _, err := os.Stat(lost); return err == nil })
+	lost := filepath.Join(ticketStore(t, main).RepoStateDir(), "lost-races", "*.json")
+	waitUntil(t, "the conflict on file", func() bool { files, _ := filepath.Glob(lost); return len(files) == 1 })
 	_, stderr = ok("ada", main, "list")
 	if !strings.Contains(stderr, h+" was not sent: ") || !strings.Contains(stderr, "run 'jaira fetch' in "+wt) ||
 		!strings.Contains(stderr, "then repeat your command") {
