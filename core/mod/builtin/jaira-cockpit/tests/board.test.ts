@@ -96,6 +96,8 @@ type World = {
   dodFails?: string
   // The one it gives no answer about in time.
   dodHangs?: string
+  // Any other command that gives none: its argv in one line.
+  hangs?: RegExp
   // What `jaira whoami --json` says; undefined: it says nothing.
   me?: { identity: string; aliases: string[] }
   // The ticket bodies `jaira show --json` gives, by id.
@@ -401,6 +403,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       if (w.moveHangs === 'unread') w.showExit = { [id!]: 1 }
       throw new Error('still running at its time limit')
     }
+    if (w.hangs?.test(e.argv.join(' '))) throw new Error('still running at its time limit')
     if (w.dodHangs !== undefined && e.argv[1] === 'dod' && e.argv[3] === w.dodHangs) throw new Error('still running at its time limit')
     const ok = (stdout = '') => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
     const [cmd, ...args] = e.argv
@@ -8570,6 +8573,55 @@ describe('the buttons do and say what happened (J5PZMF)', () => {
     })
   }
 
+  // Every write a press makes after its move: without an answer it may be on
+  // the ticket, so the cockpit says to look and never that it is not there.
+  const giveBackOne = async ($: Test$, w: World) => {
+    const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
+    await cycle(pane, 'MG677R', 0)
+    await pane.press({ key: 'execute-MG677R' })
+    await w.clock.settle()
+  }
+  const acceptOne = async ($: Test$, w: World) => {
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+  }
+  const answerOne = async ($: Test$, w: World) => {
+    const pane = await quietly($, await $.ui.mount(BAND), 'K7P2QX', w)
+    await pane.input({ key: 'typed-K7P2QX', text: 'Popup' })
+    await w.clock.settle()
+  }
+  const pickOne = async ($: Test$, w: World) => {
+    await answer($, 'needs you: MG677R | Merge today?\nCI is green.\n1. Yes (Recommended)\n2. No')
+    await w.clock.settle()
+    await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-0' })
+    await w.clock.settle()
+  }
+  const lost: [string, RegExp, ($: Test$, w: World) => Promise<void>, string | undefined, string][] = [
+    ['the reason of a Give back', /^jaira note MG677R Given back/, giveBackOne, 'Note on MG677R failed', 'look on the ticket whether the note with your reason is there: jaira gave no answer in time, so it is unknown whether it did it\nOnly if it is not, add it by hand: jaira note MG677R'],
+    ['the decisions of an Accept', /^jaira note MG677R Accepted from/, acceptOne, 'Note on MG677R failed', 'look on the ticket whether the note with your reason is there'],
+    ['the note of an Accept', /^jaira note MG677R cockpit: accepted/, acceptOne, undefined, 'MG677R accepted; look on the ticket whether the note saying so is there'],
+    ['the question an answer clears', /^jaira set K7P2QX question=/, answerOne, 'Answer K7P2QX failed', 'look on the ticket whether the question is still there; if so, clear it with jaira set K7P2QX question='],
+    ['the answer to a question of the list', /^jaira note MG677R answer:/, pickOne, undefined, 'Look on MG677R whether your answer is there'],
+    ['the copy taken away after a press', /^git clean/, acceptOne, undefined, 'may still be there and hide its ref'],
+  ]
+  for (const [what, hangs, press, title, line] of lost) {
+    test(`no answer about ${what}: says to look, not that it is not there`, async ($, on) => {
+      const w = world(on)
+      w.tickets = [{ ...SIGNOFF, review: { verdict: 'approve', gaps: 'note: the clock' } }, HUMAN]
+      if (hangs.source.includes('clean')) {
+        w.worktrees = ''
+        w.disk['@/repo'] = 'ref-only'
+      }
+      w.hangs = hangs
+      await startSession($)
+      await press($, w)
+      expect(w.ran.some(r => hangs.test(r.join(' ')))).toBe(true)
+      const said = title === undefined ? w.toasts.join('\n') : await failure($, title)
+      expect(said).toContain(line)
+      expect(said).not.toMatch(/was not written|stays on the ticket|is not on|is still there and/)
+    })
+  }
+
   const LIST = 'questions:/repo'
   const asked = (askedBy?: string) => ({ threads: [{ id: 1, title: 'Merge today?', lines: [], question: 'Merge today?', written: true, about: 'MG677R', aboutTitle: 'cache key', options: ['Yes', 'No'], askedAt: 900_000, lastTurn: 1, session: 'other123', ...(askedBy !== undefined ? { askedBy } : {}) }], done: [] })
   const pick = async ($: Test$, w: World) => {
@@ -8674,6 +8726,31 @@ describe('the buttons do and say what happened (J5PZMF)', () => {
     const order = 'Ticket MG677R: testing done, waiting: bug hunt'
     expect((await $.session.receive({ origin: { kind: 'peer' }, text: order })).text).toBe(order)
   })
+  // A question of the model's own dialog while that read fails: nobody knows
+  // whose session it is, so the project's list hears of it only once it is
+  // known to be a person's; the archive has it either way.
+  const DIALOG = { tool: 'AskUserQuestion', questions: [{ question: 'Merge MG677R?', header: 'Merge', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never
+  const archived = (w: World) => [...w.files].filter(([k]) => k.startsWith('/home/a/.jaira/questions/')).map(([, v]) => JSON.parse(v) as Record<string, unknown>)
+  const WORKER = { 'carrying:abcdef12': { ticket: 'MG677R', role: 'worker', lane: '' } }
+  for (const [how, store, readBy, isListed] of [
+    ['a worker, never read', WORKER, 'never', false],
+    ['a worker, read by the answer', WORKER, 'answer', false],
+    ['a person\'s session, never read', {}, 'never', false],
+    ['a person\'s session, read by the answer', {}, 'answer', true],
+  ] as const) {
+    test(`a dialog question while the mark cannot be read (${how}): ${isListed ? 'on the list' : 'on no list'}, and recorded`, async ($, on) => {
+      const w = world(on, { store: { ...store } })
+      w.answer = 'Yes'
+      w.storeFailsGets = 1_000
+      await startSession($)
+      w.storeFailsGets = readBy === 'answer' ? 1 : 1_000
+      await $.tool.call(DIALOG)
+      await w.clock.settle()
+      expect(w.store.has(LIST)).toBe(isListed)
+      expect(archived(w)).toMatchObject([{ ticket: 'MG677R', answer: 'Yes' }])
+      expect(ran(w, 'jaira', 'note', 'MG677R').map(r => r[3])).toEqual(isListed ? ['answer: Merge MG677R? -> Yes'] : [])
+    })
+  }
   test('a person\'s session has its band again once the read works', async ($, on) => {
     const w = world(on)
     w.storeFailsGets = 2

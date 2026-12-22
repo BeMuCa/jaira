@@ -3,3 +3,4 @@
 - Answer an open question from any session of the project: the answer now goes to the session that asked. Where that one is closed, the cockpit says so and your answer goes into the session you are in.
 - Press Accept before an approval lane with a question lane behind it: the ticket now goes to the lane jaira names, no longer to the question lane, whose gate refused it.
 - Read `next_lanes` in any ticket's `--json` for the whole way ahead: `next_lane` first, then every lane after it on that ticket's path.
+- When the cockpit says "look on the ticket whether …", jaira gave no answer in time to a note or an answered question: look first and write it by hand only if it is missing; before, the cockpit said it was not written and you could end up with it twice.

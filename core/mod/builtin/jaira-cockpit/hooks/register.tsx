@@ -934,7 +934,7 @@ async function ticketHere($: EngineInterface, b: { dir: string; repo: string }, 
       const r = await run($, ['git', 'clean', '-fqx', '--', path], dir)
       // A line beside the band, never the message pane: that already holds
       // what the press itself had to say (a refusal, a note that was lost).
-      if (r?.exitCode !== 0) await say($, t.copyNotRemoved(id, path, output(r)))
+      if (r?.exitCode !== 0) await say($, t.copyNotRemoved(id, path, { why: output(r), isUnknown: r === undefined }))
     },
   }
 }
@@ -1112,7 +1112,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
     const next = w.acceptEnds ? await afterAccept($, w.id, to, dir) : { said: [], outcome: {} }
     // On the ticket first: a teamlead in another session reads it there, where the cockpit's own session is not its own.
     const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}${h === undefined ? '' : `; goes on with ${t.whom(h.who)} - ${h.why}`}`])
-    if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted.why))
+    if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted))
     // This session, the teamlead's, hears of it once the press has done all it
     // does: at once where it has to go on from there, else in passing. A lane
     // nobody works by itself is left to it too.
@@ -2034,7 +2034,7 @@ async function execute($: EngineInterface, w: Waiting, typed: string, share: num
 
 async function clearQuestion($: EngineInterface, dir: string, id: string): Promise<void> {
   const cleared = await jaira($, dir, ['set', id, 'question='])
-  if (!cleared.ok) await fail($, `${t.answer} ${id}`, t.questionNotCleared(id, cleared.why))
+  if (!cleared.ok) await fail($, `${t.answer} ${id}`, t.questionNotCleared(id, cleared))
 }
 
 // The 'seen by a person' items the Acceptance pane lists for this ticket.
@@ -2201,7 +2201,7 @@ async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapIte
     const notes = [...(lines === '' ? [] : [`Accepted from ${w.lane}: ${lines}`]), ...(why.trim() === '' ? [] : [`decision: ${t.acceptedDespite}: ${oneLine(why)}`])]
     for (const note of notes) {
       const noted = await jaira($, dir, ['note', w.id, note])
-      if (!noted.ok) await fail($, t.noteOn(w.id), t.noteLost(w.id, noted.why, note, w.acceptTo ?? ''))
+      if (!noted.ok) await fail($, t.noteOn(w.id), t.noteLost(w.id, noted, note, w.acceptTo ?? ''))
     }
   }, why => refused(why, done, unsure), seen.length === 0 ? undefined : async dir => {
     const shown = await jaira($, dir, ['show', w.id, '--json'])
@@ -2301,7 +2301,7 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   // sits in `to`, and nothing here could hand it out again.
   const note = `Given back from ${lane}: ${reason}`
   const noted = await jaira($, dir, ['note', id, note])
-  if (!noted.ok) await fail($, t.noteOn(id), t.noteLost(id, noted.why, note, to))
+  if (!noted.ok) await fail($, t.noteOn(id), t.noteLost(id, noted, note, to))
   const h = await handOver($, id, { text: backMessage(id, lane, to, reason), head: t.backIn(id, to), handed: t.returnedTo(id, 'old'), what: 'the decision' }, share, dir)
   // Who got it, as it happened: the note and the toast say only that.
   const told = await jaira($, dir, ['note', id, `cockpit: given back to ${t.whom(h.who)} - ${h.why}`])
@@ -2692,31 +2692,34 @@ async function lookTitles($: EngineInterface): Promise<void> {
 // The model's own question dialog: its questions are filed before it opens,
 // so one that is dismissed, or a session that ends under it, leaves them open,
 // and settled with what the person picked. A worker asking in its own tab has
-// no list; its questions are recorded only.
+// no list; its questions are recorded only. A session whose mark could not be
+// read counts as one (carries) and is looked at again once the answer is in.
 async function dialog($: EngineInterface, input: unknown): Promise<(result: unknown) => Promise<void>> {
-  const worker = await carries($) ? carrying : undefined
-  const asks = worker === undefined ? onBoard(dialogQuestions(input)) : dialogQuestions(input)
   const askedAt = await $.clock.now()
-  let keys = new Map<string, string>()
-  if (worker === undefined) {
+  const file = async () => {
+    // A session whose mark was just read has not looked for its board yet.
+    if (board === undefined) await refreshBoard($)
+    const asks = onBoard(dialogQuestions(input))
     await fileAsks($, asks)
+    $.clock.after(0, () => void lookTitles($))
     // Its own questions alone: another ticket may have one in the same words.
-    keys = new Map(threads.flatMap(x => {
+    return new Map(threads.flatMap(x => {
       const a = asks.find(q => isSame(x, q))
       return a === undefined ? [] : [[a.title, askKey(asksOf([x])[0]!)] as const]
     }))
-    $.clock.after(0, () => void lookTitles($))
   }
+  const filed = await carries($) ? undefined : await file()
   return async result => {
     const answers = dialogAnswers(result)
-    if (worker === undefined) {
+    const keys = filed ?? (await carries($) ? undefined : await file())
+    if (keys !== undefined) {
       await late($, await settle($, new Map([...answers].flatMap(([title, said]) => (keys.has(title) ? [[keys.get(title)!, said] as const] : [])))))
       return
     }
     const answeredAt = await $.clock.now()
-    for (const [i, a] of asks.entries()) {
+    for (const [i, a] of dialogQuestions(input).entries()) {
       const said = answers.get(a.title)
-      await record($, { ticket: worker.ticket, ...a, thread: i + 1, question: a.title, askedAt, ...(said !== undefined ? { answeredAt, answer: chosen(a.options, said), settled: 'answered' as const } : {}) })
+      await record($, { ...(carrying === undefined ? {} : { ticket: carrying.ticket }), ...a, thread: i + 1, question: a.title, askedAt, ...(said !== undefined ? { answeredAt, answer: chosen(a.options, said), settled: 'answered' as const } : {}) })
     }
   }
 }
@@ -2860,10 +2863,10 @@ function noteAnswers($: EngineInterface, asks: readonly Ask[]): void {
 async function noteAnswer($: EngineInterface, a: Ask): Promise<void> {
   if (!board || a.ticket === undefined) return
   const here = await ticketHere($, board, a.ticket)
-  if (!here.ok) return say($, t.answerNotNoted(a.ticket, here.why))
+  if (!here.ok) return say($, t.answerNotNoted(a.ticket, here))
   try {
     const noted = await jaira($, here.dir, ['note', a.ticket, answerNote(a)])
-    if (!noted.ok) await say($, t.answerNotNoted(a.ticket, noted.why))
+    if (!noted.ok) await say($, t.answerNotNoted(a.ticket, noted))
   } finally {
     await here.leave()
   }
