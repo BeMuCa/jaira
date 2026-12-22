@@ -24,7 +24,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:22:56Z
+updated-at: 2026-12-22T08:23:01Z
 updated-by: Sascha
 ---
 
@@ -56,3 +56,4 @@ updated-by: Sascha
 ## Progress
 - **2026-12-22 08:13 · Sascha** — Idee von Alex 22.12.2026, ueber eine andere Teamlead-Session weitergegeben: Journal pro Tag und Stand fuer den Neustart. Vorschlag dazu: ~/.jaira/foreman/<board>/<YYYY-MM-DD>.jsonl mit Zeit, Ticket, Art (progress, nudged, decided-by-rule, escalated), kurzem Text, Worker; daneben state.json. Nicht in einem Temp-Ordner, denn den leert ein Neustart. Nie committen: Wichtiges steht als Notiz am Ticket. Im Plan klaeren: gibt es schon einen Ordner pro Board, den man mitnutzt, und zeigt das Cockpit das Journal an.
 - **2026-12-22 08:17 · Sascha** — Entscheidung Alex 22.12.2026: Alex hat die Gesamtidee bestaetigt. Fragen der Worker gehen zuerst an den Vorarbeiter, nur 'needs you' geht an ihm vorbei direkt zum Teamlead. Bekanntes Risiko: irrt er sich, erreicht eine Frage die Person nicht; deshalb im Zweifel weitergeben und jede eigene Antwort ins Journal.
+- **2026-12-22 08:23 · Sascha** — Entscheidung Alex 22.12.2026: Reihenfolge ist Filter (W4KK5T), dann Fragen im Cockpit (2AYQY0), dann der Vorarbeiter. Fragen, die er weitergibt, nutzen das Format aus 2AYQY0.
