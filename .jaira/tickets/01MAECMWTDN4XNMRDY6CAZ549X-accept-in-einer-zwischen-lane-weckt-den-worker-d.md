@@ -22,13 +22,18 @@ related:
   - 01M7157NFTE0AME0MS7MX6JHQX
 commits: []
 created-at: 2026-12-22T08:07:23Z
-updated-at: 2026-12-22T08:19:23Z
+updated-at: 2026-12-22T08:21:29Z
 updated-by: Sascha
 claimed-by: NX2CFP-1104366
 claimed-at: 2026-12-22T08:07:51Z
-outcome-what: "Accept im Cockpit in eine Lane, die ein Agent bearbeitet, uebergibt das Ticket ueber handOver() an den alten oder genau einen neuen Worker - derselbe Weg wie Give back, aus givingBack() herausgeloest. Toast, Notiz und Teamlead-Zeile nennen, wer weiterarbeitet; das Acceptance-Pane schliesst sich, sobald das Ticket verschoben ist."
+outcome-what: "Accept im Cockpit in eine Lane, die ein Agent bearbeitet, uebergibt das Ticket ueber handOver() an den alten oder genau einen neuen Worker - derselbe Weg wie Give back, aus givingBack() herausgeloest. Toast, Notiz und Teamlead-Zeile nennen, wer weiterarbeitet; onMoved schliesst das Acceptance-Pane, sobald das Ticket verschoben ist."
 outcome-why: "Der Worker blieb nach einem Accept in einer Zwischen-Lane im Leerlauf, weil accepting() nur die eigene Session und das Ticket informierte."
-outcome-resolves: "Nach Accept in einer Zwischen-Lane arbeitet ein Worker weiter, ohne dass jemand ihm schreibt. Geprueft: Gleichzeitigkeit (zweiter Druck, Dialog vor Enter), Fehlerwege (Tab-Liste, spawn.sh, Branch), Eingaben (lange Fehlertexte), Rechte (kein Enter in einen Dialog)."
+outcome-resolves: "Nach Accept in einer Zwischen-Lane arbeitet ein Worker weiter, ohne dass jemand ihm schreibt. Geprueft: Gleichzeitigkeit, Fehlerwege, lange Fehlertexte, kein Enter in einen Dialog."
+review-summary: "hooks/register.tsx accept()/accepting()/acceptWith() still return whether the ticket moved, and since onMoved nobody reads it: two signals for one fact - return void, onMoved is the one signal"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Accept in einer Zwischen-Lane weckt den Worker des Tickets, statt ihn im Leerlauf stehen zu lassen
@@ -72,3 +77,4 @@ outcome-resolves: "Nach Accept in einer Zwischen-Lane arbeitet ein Worker weiter
 - **2026-12-22 08:07 · Sascha** — parent session: uds:/run/user/1000/cc-socks/1003991.sock
 - **2026-12-22 08:09 · Sascha** — Entscheidungen im Plan: (1) Geweckt wird nur bei einer agentic Ziel-Lane. Durchgangs-Lanes ohne Agent (todo, backlog) starten nichts - dort entscheidet der Teamlead, was laeuft. (2) Eine fresh-Lane (human -> review) weckt den Worker ebenfalls: er uebergibt die Lane selbst an einen neuen Agenten. (3) Eine Notiz statt zwei: die accepted-Notiz nennt den Worker gleich mit. (4) toWorker() (PYR4JK) passt nicht: es startet nie einen neuen Worker und fragt chooseWorker nicht.
 - **2026-12-22 08:19 · Sascha** — Die Cockpit-Tests brauchen in einem Lauf ~65 s; aufgeteilt nach describe-Bloecken in 5 Kopien ~20 s, gleiche Summe. Falle: endet ein Test, bevor nach dem Druck alles fertig ist, meldet der Lauf 'the file ran to its end' (unbehandelte Rejection) statt des Tests - w.clock.settle() ans Ende. shipped-history.sh --write sortiert das ganze Manifest um; darum nur die eigenen 5 Zeilen angehaengt.
+- **2026-12-22 08:19 · Sascha** — critique: hooks/register.tsx accept()/accepting()/acceptWith() still return whether the ticket moved, and since onMoved nobody reads it: two signals for one fact - return void, onMoved is the one signal. Stehen gelassen: toWorker() neben handOver() - es startet absichtlich nie einen Worker (PYR4JK).

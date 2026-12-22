@@ -691,8 +691,7 @@ async function fail($: EngineInterface, what: string, why: string): Promise<void
 // dry run; --force follows only when the human exit is all they refuse, so
 // an open definition-of-done item or plan step still stops the press.
 // refused: where a gate's refusal goes instead of the message pane - the
-// Acceptance pane shows it beside the choices it keeps. True once the ticket
-// moved.
+// Acceptance pane shows it beside the choices it keeps.
 type Refused = (why: string) => Promise<void>
 
 // before: what runs in the ticket's checkout ahead of the gates - the
@@ -700,26 +699,26 @@ type Refused = (why: string) => Promise<void>
 // counts them; a reason it gives stops the press as a gate's refusal does.
 // onMoved: as for Give back, called once the ticket moved - the Acceptance
 // pane closes then, and does not wait for a new worker to start.
-async function accept($: EngineInterface, w: Waiting, share: number, after?: (dir: string) => Promise<void>, refused?: Refused, before?: (dir: string) => Promise<string | undefined>, onMoved?: () => void): Promise<boolean> {
-  if (!board || w.acceptTo === null) return false
+async function accept($: EngineInterface, w: Waiting, share: number, after?: (dir: string) => Promise<void>, refused?: Refused, before?: (dir: string) => Promise<string | undefined>, onMoved?: () => void): Promise<void> {
+  if (!board || w.acceptTo === null) return
   const here = await ticketHere($, board, w.id, w.acceptTo)
   if (!here.ok) {
     await fail($, `${t.accept} ${w.id}`, here.why)
-    return false
+    return
   }
   try {
     const stopped = before === undefined ? undefined : await before(here.dir)
     if (stopped !== undefined) {
       await (refused !== undefined ? refused(stopped) : fail($, `${t.accept} ${w.id}`, stopped))
-      return false
+      return
     }
-    return await accepting($, w, w.acceptTo, share, here.dir, after, refused, onMoved)
+    await accepting($, w, w.acceptTo, share, here.dir, after, refused, onMoved)
   } finally {
     await here.leave()
   }
 }
 
-async function accepting($: EngineInterface, w: Waiting, to: string, share: number, dir: string, after?: (dir: string) => Promise<void>, onRefused?: Refused, onMoved?: () => void): Promise<boolean> {
+async function accepting($: EngineInterface, w: Waiting, to: string, share: number, dir: string, after?: (dir: string) => Promise<void>, onRefused?: Refused, onMoved?: () => void): Promise<void> {
   // The approval lanes on the way first, one move each, so each records its
   // own approval: a gate refusing one of them stops the press there, and
   // the ticket waits in that lane for the person, its earlier approvals kept.
@@ -735,7 +734,6 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   const stopped = async (why: string) => {
     await partly(`${t.stoppedBefore(to)}: ${why}`)
     await (onRefused !== undefined ? onRefused(why) : fail($, `${t.accept} ${w.id}`, why))
-    return false
   }
   // Where there are approval lanes to pass, the signoff hold comes before
   // any move - it says nothing was moved, and that must stay true - and
@@ -753,7 +751,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
       const stop = await refusalTo(lane, ['needs_approval'])
       if (stop !== undefined) return stopped(stop)
     }
-    if (await heldInSignoff($, w)) return false
+    if (await heldInSignoff($, w)) return
   }
   for (const via of w.acceptVia ?? []) {
     const stop = await refusalTo(via)
@@ -766,12 +764,12 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   if (refused !== undefined) return stopped(refused)
   // After the gates, never before: a ticket an open definition-of-done item
   // still refuses opens no pull request either.
-  if (!chained && await heldInSignoff($, w)) return false
+  if (!chained && await heldInSignoff($, w)) return
   const done = await jaira($, dir, ['move', w.id, '--to', to, '--force'])
   if (movedBefore(done, w.id, to)) {
     await partly(`${w.id} was already in ${to}`)
     await movedFirst($, t.accept, w.id, to)
-    return false
+    return
   }
   if (done.ok) {
     onMoved?.()
@@ -803,7 +801,6 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
     await fail($, `${t.accept} ${w.id}`, done.why)
   }
   await refreshBoard($)
-  return done.ok
 }
 
 // On a board whose .jaira/pr-when says signoff (JG3REW) the pull request
@@ -1799,11 +1796,11 @@ async function giveBackWith($: EngineInterface, w: Waiting, items: readonly GapI
 // seen: the 'seen by a person' items the person ticked, each ticked on the
 // ticket before the gates run, the person named in its proof (DKMG91);
 // refused hears which of them were ticked before a later gate said no.
-async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapItem[], why: string, share: number, refused: (why: string, ticked: readonly number[]) => Promise<void>, seen: readonly SeenItem[] = [], onMoved?: () => void): Promise<boolean> {
+async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapItem[], why: string, share: number, refused: (why: string, ticked: readonly number[]) => Promise<void>, seen: readonly SeenItem[] = [], onMoved?: () => void): Promise<void> {
   const stand = await stillIn($, w, t.accept)
-  if (stand === undefined) return false
+  if (stand === undefined) return
   const done: number[] = []
-  return accept($, w, share, async dir => {
+  await accept($, w, share, async dir => {
     const lines = decisionLines(items, await createFollowUps($, dir, w.id, stand.board, items))
     const notes = [...(lines === '' ? [] : [`Accepted from ${w.lane}: ${lines}`]), ...(why.trim() === '' ? [] : [`decision: ${t.acceptedDespite}: ${oneLine(why)}`])]
     for (const note of notes) {
