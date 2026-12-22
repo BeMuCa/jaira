@@ -1,7 +1,7 @@
 ---
 id: 01MAEF1EBQZZ9HSD4CSMKG1XQ3
 title: "Die Overview im Cockpit zeigt offene Pull Requests: welcher auf die Person wartet und wo CI laeuft"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -23,7 +23,7 @@ related:
   - 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T08:49:11Z
-updated-at: 2026-12-22T18:17:56Z
+updated-at: 2026-12-22T18:25:52Z
 updated-by: Sascha
 claimed-by: NX2CFP-458086
 claimed-at: 2026-12-22T17:54:23Z
@@ -31,11 +31,13 @@ outcome-what: "Overview hat oben den Abschnitt 'Pull requests' aus 'jaira pr --a
 outcome-why: "Offene PRs standen nirgends im Cockpit; der Teamlead meldete sie von Hand, und jede solche Nachricht weckte ihn. Ein 'needs you:' um ein Zitat herum ging verloren."
 outcome-resolves: "DoD 1-11 mit Test belegt. Geprueft: Gleichzeitigkeit (nie zwei Abfragen zugleich), Fehlerpfade (kein Netz, keine Forge, kein JSON, altes jaira), Eingaben (300 PRs, leere Felder, fremde Adresse), Rechte (Link nur http/https, kein Kommando). Offen: 12, eine Person sieht den Abschnitt im Terminal und klickt die Nummer."
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "optimize: import order in overview.ts, one comment in register.tsx. Looked for duplicates: pullRequestsOf (board.ts) is extended, not copied; section and pulls share folding() in overview-pane.tsx. Left: 'draft' has no group of its own, it is only named in the row."
+test-verdict: "pass: Cockpit-Suite 1018 Tests gruen, go test ganze Suite rc 0 (ohne -race, kein Go-Code geaendert), go vet 0, shipped-history --check 0. DoD 1-11 im Code und an den Tests geprueft. Mit echtem 'jaira pr' gelesen: 2 offene PRs richtig einsortiert; ohne Forge kein Abschnitt; ohne Netz eine Zeile mit Grund. Geschrieben wird nichts ausser dem Zustand der Sitzung. Offen fuer die Person: 12 (Terminal, Klick)."
+hunt-verdict: "fail: bughunt done at be77add1f, 3 change, 2 davon Blocker (Bitte im Code-Zitat oder als zweite Adresse; Text hinter einem Zitat ganz vorn)"
 ---
 
 # Die Overview im Cockpit zeigt offene Pull Requests: welcher auf die Person wartet und wo CI laeuft
@@ -49,7 +51,7 @@ review-gaps: "optimize: import order in overview.ts, one comment in register.tsx
 - [x] Kein offener Pull Request, keine Forge oder kein Netz: der Abschnitt fehlt oder sagt es in einer Zeile, der Rest der Overview bleibt schnell; Test
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'no pull requests to show, and the board all the same' (5 Faelle), 'a forge that does not answer holds up nothing, and is not asked twice at once'
 - [x] Der Filter legt 'PR ist offen, wartet auf Review/Merge' nur noch ab; Frage, rotes CI oder eine weitere Bitte an den Menschen wecken den Teamlead weiter; Test (Entscheidung Alex 22.12.2026)
-  proof: core/mod/builtin/jaira-cockpit/hooks/triage.ts isOpenedPr; tests/triage.test.ts 'the report of an opened pull request' (7 gehalten, 23 wecken); core/role/builtin/jaira-role-pr/SKILL.md 'Where your stops and your report go'
+  proof: core/mod/builtin/jaira-cockpit/hooks/triage.ts isOpenedPr; core/mod/builtin/jaira-cockpit/tests/triage.test.ts 'the report of an opened pull request' (7 gehalten, 33 wecken); core/role/builtin/jaira-role-pr/SKILL.md 'Where your stops and your report go'
 - [x] Kein Modellaufruf fuer diesen Abschnitt
   proof: core/mod/builtin/jaira-cockpit/hooks/register.tsx readPrs ruft nur 'jaira pr'; Test aus Punkt 1 prueft modelCalls 0
 - [x] Release-Note in core/release/notes/<ID>.md
@@ -57,13 +59,13 @@ review-gaps: "optimize: import order in overview.ts, one comment in register.tsx
 - [x] Zitiert eine Nachricht einen <task-notification>-Block, wird der ganze Text beurteilt und behalten, nicht nur das Zitat; ein 'needs you:' darum herum geht nicht verloren (register.tsx, sorted; Befund aus DWWQMQ); Test
   proof: core/mod/builtin/jaira-cockpit/hooks/register.tsx sorted, hooks/frame.ts body; core/mod/builtin/jaira-cockpit/tests/triage.test.ts 'a message that quotes a frame'
 - [x] Regel fuer den PR-Bericht: ein unnoetiger Weckruf ist besser als eine verlorene Bitte; gehalten nur, wenn jeder Satz erkannt ist; Test mit Zusatzsatz, Frage, rotem CI, 'needs you:' auf Englisch, Deutsch und Russisch
-  proof: core/mod/builtin/jaira-cockpit/tests/triage.test.ts PR_ASKS (23 Faelle, EN/DE/RU)
+  proof: core/mod/builtin/jaira-cockpit/tests/triage.test.ts PR_ASKS (33 Faelle, EN/DE/RU; Code-Zitat, zweite Adresse, Grossbuchstaben)
 - [x] Eingaben der PR-Liste: kein, viele, sehr langer Titel, Titel mit Zeilenumbruch, PR ohne Ticket, ohne CI, Entwurf, Adresse die kein http ist, kaputtes JSON, altes jaira ohne 'pr'; Test
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts PRS (ohne Ticket, ohne CI, Entwurf, javascript-Adresse, Zeilenumbruch), 'many pull requests are all listed' (300, Titel 5000 Zeichen), NO_PRS (kein JSON, altes jaira)
 - [x] Zwei Abfragen laufen nie gleichzeitig; eine haengende Abfrage haelt weder Overview noch die uebrigen Abschnitte auf; Test
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'a forge that does not answer holds up nothing, and is not asked twice at once'
 - [x] Klasse zum zitierten Block: ein Rahmen gilt nur dort, wo ihn die Engine setzt, nicht als Zitat im Text; auch in /cockpit report und in der Zeile im Workers-Tab; Test
-  proof: core/mod/builtin/jaira-cockpit/tests/triage.test.ts 'a message that quotes a frame' (5 Lagen, 2 Wege; Workers-Tab; eigener Bericht mit Zitat); hooks/digest.ts reportLine
+  proof: core/mod/builtin/jaira-cockpit/tests/triage.test.ts 'a message that quotes a frame' (8 Lagen, 2 Wege; Rahmen der Engine mit und ohne Artifact-Warnung; Workers-Tab; eigener Bericht mit Zitat)
 - [ ] seen by a person: in Claude Code zeigt Overview den Abschnitt Pull requests lesbar, und ein Klick auf die Nummer oeffnet den Pull Request im Browser
 
 ## Options
@@ -92,3 +94,10 @@ review-gaps: "optimize: import order in overview.ts, one comment in register.tsx
 - **2026-12-22 18:13 · Sascha** — Korrektur Messung: nach Verschaerfung (nach 'Contains' ist nur der erste Satz frei; die alte Ausnahme 'waiting: merge' ist weg, sie hielt auch Nachrichten mit einer weiteren Bitte) Training 7 von 15, Pruefhaelfte 3 von 19 PR-Berichte gehalten, insgesamt 65 statt 57 von 267 Zwischenstaenden (HN9YXE), MB7WNH unveraendert 120 von 886. Zusaetzlich verpasst 0. Grund fuer den Rest: Fehlerworte, 'Entscheidung des Maintainers', freie Zusatzsaetze.
 - **2026-12-22 18:14 · Sascha** — critique: core/mod/builtin/jaira-cockpit/hooks/triage.ts isOpenedPr: rund 60 Zeilen Wortlisten (Contains, Scan, Reviewer, Tests) lesen den freien Dreizeiler von jaira-role-pr und halten trotzdem nur 10 von 34. Stattdessen core/role/builtin/jaira-role-pr/SKILL.md: ist nur noch Review/Merge offen, meldet die Rolle genau eine Zeile '<ID>: PR opened - <link>. Waiting on: CI, review, merge.', alles Weitere als 'needs you:'; was drin ist, steht im Pull Request. Der Filter erkennt dann nur Kopf und Warten.
 - **2026-12-22 18:16 · Sascha** — Endgueltige Regel nach critique: der Filter kennt nur 'PR offen' + 'wartet auf CI/Review/Merge' (triage.ts isOpenedPr, rund 15 Zeilen); jaira-role-pr meldet kuenftig genau diese zwei Zeilen. Die Zahlen der beiden Messnotizen oben gelten damit nicht mehr: alte Dreizeiler wecken wie bisher (0 von 34 gehalten), neue Berichte werden gehalten, sobald 'jaira update --roles' lief. Verpasst weiterhin nichts zusaetzlich (0 von 957).
+- **2026-12-22 18:18 · Sascha** — waiting: bug hunt agent und eigener Testlauf since 19:18
+- **2026-12-22 18:22 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/triage.ts:114-115 (kindOf -> isOpenedPr) - class: isOpenedPr judges a text from which code spans, addresses and a leading six-character capital word (HANDLE, line 101) were already removed, so an ask made of one of those is never seen and the PR report is held; example: 'K7P2QX: PR opened - <url>' + 'Waiting on: review, merge' + a last line in backticks 'needs you: rotate the token' -> interim, held; same for 'Waiting on: review, merge https://github.com/acme/app/pull/11' (another pull request to merge) and a last line 'REVOKE'. The version before the ticket held these too, but the rule on this path is this ticket's (d545c706e). ran: node on a copy of triage.ts; claude plugin test on a copy, through session.receive and prompt.submit (code span and second address: held on both)
+- **2026-12-22 18:22 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/frame.ts:11,54 (body), also peerText frame.ts:19,28 - class: a quoted frame at the very front of a message is taken for the engine's own, and what stands after its closing tag is dropped; <task-notification> is anchored at its end, <agent-message> and <cross-session-message> are not; example: a message whose text is '<agent-message from="a1">K7P2QX testing done. Waiting: bug hunt agent.</agent-message>' and on the next line 'needs you: start the server for K7P2QX' -> body() gives only the quote, kindOf says interim, the message is held; /cockpit report prints body() too, so the ask is not shown there either. The version before the ticket did the same, but line 11 was rewritten by this ticket (ff4f193a5). ran: claude plugin test on a copy, session.receive and prompt.submit (held on both); cross-session-message at the front: node on frame.ts
+- **2026-12-22 18:22 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/triage.ts:99 (PR_NEEDS) - class: filler words count as a full wait by themselves, so a wait that names no check, review or merge is recognised; example: 'K7P2QX: PR opened - <url>' + 'Waiting on: maintainer' (or 'Waiting on: the') -> interim, held; before the ticket 'Waiting on: maintainer' was unclear and woke. No blocker: the pull request itself stands in the Overview. ran: node on copies of triage.ts, new against 8cdfff60d; 'the' by reading
+- **2026-12-22 18:22 · Sascha** — hunt report: 3 findings, all change, 2 of them blockers, notes on KG1XQ3 | read whole: frame.ts, triage.ts, digest.ts, filter.ts, overview.ts, overview-pane.tsx, KG1XQ3.md; internal/cli/pr.go and core/pr/pr.go as what the section relies on; NOT whole: register.tsx (filter, pull request, overview, timer and pane parts), board.ts (pull request and parsing parts); as a diff only: texts.ts, types/index.d.ts, both test files, README.md, jaira-role-pr/SKILL.md; shipped.sha256 not read | not checked: whether the engine ever puts two <task-notification> blocks into one delivery (NOTIFICATION in filter.ts is now greedy and would treat them as one report); a click on the link in a real terminal; the full plugin suite did not finish in 110 s, only triage.test.ts ran. The hunter saw the whole ticket once before reading the role, so this hunt was not blind to its story
+- **2026-12-22 18:22 · Sascha** — bughunt: done at be77add1f - 3 findings (3 change, 0 pre-existing) in 16 files, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/triage.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/KG1XQ3.md core/role/builtin/jaira-role-pr/SKILL.md core/shipped/shipped.sha256
+- **2026-12-22 18:25 · Sascha** — Fix nach Hunt 1, als Klasse: isOpenedPr liest den rohen Text, nicht den von Code und Adressen befreiten; ein Warten muss CI, Review oder Merge nennen. Ein Rahmen gilt nur, wenn hinter ihm nichts oder die eigene Notiz der Engine steht; Worte einer anderen Session werden nicht noch einmal ausgepackt. Selbst gefunden an 45 echten Zeilen: vor '[Subagent hand-back]' steht in 8 eine Artifact-Warnung der Engine, die der erste Anker nicht kannte.

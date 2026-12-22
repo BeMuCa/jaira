@@ -6,9 +6,11 @@
 
 // Each is a frame only where the engine puts it, at the front: an agent quotes
 // one like any other text, and what stands around a quote must not get lost.
-// For the same reason each runs to its last closing tag.
-const HANDBACK = /^\s*\[Subagent hand-back\][\s\S]*?The report follows:\s*\n/
-const AGENT_MESSAGE = /^\s*(?:Another Claude session sent a message:\s*)?<agent-message\b[^>]*>([\s\S]*)<\/agent-message>/
+// For the same reason each runs to its last closing tag, and only the engine's
+// own note may follow it.
+const HANDBACK = /^\s*(?:<artifact-content-authored-by-others\/>\s*This agent read Artifact content[^\n]*\n\s*)?\[Subagent hand-back\][\s\S]*?The report follows:\s*\n/
+const AGENT_MESSAGE = /^\s*(?:Another Claude session sent a message:\s*)?<agent-message\b[^>]*>([\s\S]*)<\/agent-message>([\s\S]*)$/
+const ENGINE_NOTE = /^\s*(?:(?:That "other Claude session" is|This came from another Claude session)[\s\S]*permission laundering\.?\s*)?$/
 const NOTIFICATION = /^\s*<task-notification>([\s\S]*)<\/task-notification>\s*$/
 const RESULT = /<result>([\s\S]*)<\/result>/
 
@@ -25,7 +27,7 @@ const PEER_NOTE = '<artifact-content-authored-by-others/>'
 export function peerText(text: string): string | undefined {
   const open = PEER_OPEN.exec(text)
   const close = text.lastIndexOf(PEER_CLOSE)
-  if (open === null || close < open[0].length) return undefined
+  if (open === null || close < open[0].length || !ENGINE_NOTE.test(text.slice(close + PEER_CLOSE.length))) return undefined
   const inner = text.slice(open[0].length, close)
   const note = inner.lastIndexOf(PEER_NOTE)
   return (note < 0 ? inner : inner.slice(0, note)).trim()
@@ -51,7 +53,7 @@ export function body(text: string): string {
   const handback = HANDBACK.exec(text)
   if (handback !== null) return dedent(text.slice(handback[0].length)).trim()
   const message = AGENT_MESSAGE.exec(text)
-  if (message !== null) return body(message[1]!)
+  if (message !== null && ENGINE_NOTE.test(message[2]!)) return body(message[1]!)
   const notification = NOTIFICATION.exec(text)?.[1]
   const result = RESULT.exec(notification ?? '')
   const head = result === null ? notification : notification!.slice(0, result.index)

@@ -1,4 +1,3 @@
-import { pullRequestsIn } from './board.ts'
 import { endsAsking, isFailure, needsYouOf, QUESTION_MARK, statusLineOf } from './digest.ts'
 
 // Which message from another agent is worth a turn of the teamlead's model.
@@ -91,17 +90,22 @@ const BY_A_PERSON = words('person, human, maintainer*, teamlead, parent, answer*
 const GOES_ON = /(?<![\p{L}\p{N}])(?:now(?: in)?|moving on to|next:?|сейчас|дальше|ид[её]т|перехожу к|jetzt(?: in)?|weiter mit)\s+(?:the\s+)?(?:pre-process|in-progress|critique|optimize|testing|bug ?hunt|review)(?![\p{L}\p{N}])/iu
 
 // A pull request that is open and waits for its checks, its review and its
-// merge, as jaira-role-pr reports it: the Overview shows all of that. Every
-// part of the message has to be one of these two; a word more may be an ask,
-// and the message is judged like any other.
-const PR_OPENED = /^(?:the )?(?:PR|MR|pull request|merge request)(?:\s+#(\d+))?\s+(?:(?:is |ist )?(?:open(?:ed)?|offen|geöffnet)|открыт)[\s:—–-]*$/iu
+// merge, as jaira-role-pr reports it: the Overview shows all of that. Read off
+// the text as it was sent, every part of it has to be one of these two; a word
+// more - in backticks, a second address - may be an ask, and the message is
+// judged like any other.
+const PR_OPENED = /^(?:[0-9A-Z]{6}[\s:—–-]+)?(?:the )?(?:PR|MR|pull request|merge request)(\s+#\d+)?\s+(?:(?:is |ist )?(?:open(?:ed)?|offen|geöffnet)|открыт)[\s:—–-]*(https?:\/\/[^\s?#]+\/(?:pull|-\/merge_requests)\/\d+\/?)?$/iu
 const PR_WAITS = /^(?:waiting(?: on| for)?|waits (?:on|for)|wartet(?: noch)?(?: auf)?|жд[её]т|ожидает)(?!\p{L})[\s:]*/iu
-const PR_NEEDS = /^(?:(?:CI|checks?|reviews?|merge|and|und|и|the|a|maintainer(?:['’]s)?|ревью|м[её]рж(?:а)?|слияни[ея]|проверк[аиу])(?:[\s/+&]+|$))+$/iu
-function isOpenedPr(said: string, hasAddress: boolean): boolean {
-  const parts = said.split(/[\n,;()]|\.(?=\s|$)/).map(p => p.replace(HANDLE, '').replace(/^[\s:—–-]+/, '').trim()).filter(p => p !== '')
-  const opened = PR_OPENED.exec(parts[0] ?? '')
-  if (opened === null || (!hasAddress && opened[1] === undefined) || !PR_WAITS.test(parts[1] ?? '')) return false
-  return parts.slice(1).every(p => PR_NEEDS.test(p.replace(PR_WAITS, '')))
+const PR_NEEDS = words('CI, check, checks, review, reviews, merge, ревью, мерж, мержа, мёрж, мёржа, слияние, слияния, проверка, проверки, проверку')
+const PR_FILLER = words('and, und, и, the, maintainer, maintainers')
+function isOpenedPr(text: string): boolean {
+  const [head = '', ...waits] = text.split(/[\n,;]|\.(?=\s|$)/).map(p => p.trim()).filter(p => p !== '')
+  const opened = PR_OPENED.exec(head)
+  if (opened === null || (opened[1] ?? opened[2]) === undefined || !PR_WAITS.test(waits[0] ?? '')) return false
+  return waits.every(p => {
+    const said = p.replace(PR_WAITS, '').replace(/['’]s\b/, '').split(/[\s/+&]+/)
+    return said.some(x => PR_NEEDS.test(x)) && said.every(x => /^\p{L}+$/u.test(x) && (PR_NEEDS.test(x) || PR_FILLER.test(x)))
+  })
 }
 
 // asks: the ticket itself waits for somebody (board.ts asksOfTicket). That goes
@@ -110,9 +114,9 @@ function isOpenedPr(said: string, hasAddress: boolean): boolean {
 export function kindOf(text: string, asks = false): Kind {
   if (asks) return 'needed'
   if (needsYouOf(text) !== undefined || statusLineOf(text) !== undefined || isFailure(text)) return 'needed'
+  if (isOpenedPr(text)) return 'interim'
   // Code is quoted, not said, and so is an address.
   const said = text.replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, withoutAddress).replace(NO_QUESTIONS, ' ')
-  if (isOpenedPr(said, pullRequestsIn(text).length > 0)) return 'interim'
   if (hasOptions(said) || [ASKS, QUESTION_MARK, ADDRESSED, TROUBLE].some(sign => sign.test(said))) return 'needed'
   if (said.length > INTERIM_CHARS) return 'unclear'
   // What is waited for may be a test; what stands after it in the same

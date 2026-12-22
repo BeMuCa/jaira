@@ -308,6 +308,8 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   if (DIGESTED.test(text)) return {}
   const report = (origin === 'task-notification' ? NOTIFICATION.exec(text)?.[0] : undefined) ?? text
   const said = peerText(report) ?? report
+  // A peer's words are out of their frame: whatever frame they hold is a quote.
+  const words = peerText(report) ?? body(report)
   // The sender's name stands in where its words name no ticket.
   const ticket = statusLineOf(said)?.ticket ?? ticketOf(said) ?? ticketOf(peerName(report))
   if (ticket === undefined) return {}
@@ -318,15 +320,15 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   }
   const asks = await asksOn($, ticket)
   // A background task that ended is no worker reporting on its way.
-  const kind = origin === 'task-notification' || asks === 'unread' ? 'needed' : kindOf(body(said), asks !== undefined)
-  const by = kind === 'unclear' ? await filedBy($, body(said)) : undefined
+  const kind = origin === 'task-notification' || asks === 'unread' ? 'needed' : kindOf(words, asks !== undefined)
+  const by = kind === 'unclear' ? await filedBy($, words) : undefined
   if (by !== undefined || ROUTE[kind] === 'keep') {
     await keep($, ticket, { ...row, held: true, ...(by === undefined ? {} : { by }) })
     await refreshHeld($)
     follow()
     return { held: ticket }
   }
-  const short = digest(said)
+  const short = digest(said, words)
   // One that passes whole is kept too, for the ticket pane and the Workers tab;
   // the conversation has read it, so it is not news.
   await keep($, ticket, short === undefined ? { ...row, seen: true } : row)
@@ -334,7 +336,7 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   if (typeof asks === 'object' && asks.question !== '') await mark($, await askedKey($, ticket), asks.question)
   // Where the ticket waits for somebody the message says so first, unless it
   // arrives whole and says it itself.
-  const saysIt = typeof asks !== 'object' || (short === undefined && (asks.question !== '' ? oneLine(said).includes(asks.question) : kindOf(body(said)) === 'needed'))
+  const saysIt = typeof asks !== 'object' || (short === undefined && (asks.question !== '' ? oneLine(said).includes(asks.question) : kindOf(words) === 'needed'))
   if (saysIt) return short === undefined ? {} : { text: text.replace(said, () => short.line) }
   const { question, lane } = asks as Asks
   const line = short?.line ?? said
