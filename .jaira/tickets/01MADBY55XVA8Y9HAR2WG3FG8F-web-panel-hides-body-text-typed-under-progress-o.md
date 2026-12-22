@@ -1,7 +1,7 @@
 ---
 id: 01MADBY55XVA8Y9HAR2WG3FG8F
 title: Web panel hides body text typed under Progress or inside a checklist section
-status: critique
+status: review
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,23 +21,21 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T22:35:43Z
-updated-at: 2026-12-22T09:09:36Z
+updated-at: 2026-12-22T09:35:47Z
 updated-by: Kinan
-claimed-by: DZQ75T-2344600
-claimed-at: 2026-12-22T09:06:43Z
+claimed-by: DZQ75T-3394099
+claimed-at: 2026-12-22T09:35:30Z
 outcome-what: "Only '#' signs followed by a space are a heading in the terminal detail view and in the checklist strip; a heading with its own text and nothing below keeps its label; bare section names still go when empty. The web panel strips the notes before the checklists."
 outcome-why: "Lines like '#79 is the cause' never reached the terminal, and text after an emptied checklist section below Progress never reached the web panel."
 outcome-resolves: "DoD 7: TestBodySectionsKeepHashLines. Round 4: TestWebPanelKeepsTypedProse shows '### Details' and its prose after an emptied '## After done' once, note and item once; StripNotes has no other caller beside StripChecklistSections."
-review-summary: "internal/cli/web_panel.go:79 strips the checklists before the notes, so body text after an emptied checklist section below Progress is in no place in the web panel; call StripNotes first: DropLeadingTitle(StripChecklistSections(StripNotes(t.Body)))"
+review-summary: "none"
 round: 4
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: |-
-  note: elsewhere: internal/tui/view.go:1034 the terminal takes every line starting with # for a section label and drops it when nothing stands under it, so "#79 is the cause" alone under Progress shows on the web and not in the terminal, and the release note is too wide by that case; rule older than this ticket (6b77a3b5), goal and criteria 1, 2, 4 are about the web panel. New ticket: decide what counts as a heading and which empty ones show
-  note: limit: criterion 6 (seen by a person) was struck out in favour of a rendering test, nobody has looked at it; step 4 of the check covers it
-test-verdict: "pass: at 84beab9c gates green (go vet, go test -race -count=1 RC=0, npm 449/449, dist identical, e2e 56/56 x2); DoD 1-5 checked: running jaira web puts each prose line once in panel.rest, notes and items once, fresh ticket (also CRLF) rest is Options only, unknown ticket 404; TUI at 60/80/120 shows prose once, fits, no placeholder; read-only change, no writers. DoD 6 'seen by a person' is marked [-] not needed by the teamlead's rule, left as is for the person"
-hunt-verdict: "pass: bughunt done at 84beab9c, 1 marked change (older terminal '#' rule, noted, not a blocker), 0 pre-existing"
+review-gaps: "none: read 1ee98695 and 87684229, nothing to cut. HeadingText and isOneOf already replace the copies in ReadsAsStructure and StripChecklistSections; the parsers' own '#' scan stays, it reads '#Plan' as a heading on purpose"
+test-verdict: "pass: 87684229: same gates green; DoD 1-5 and 7 verified, 6 left as it stood for the person; '#79', '#42' between items, '### Plan B' and prose after an emptied section show once in the panel answer and in the terminal at 60/80/120; fresh and CRLF tickets show no empty section; unknown ticket 404 / exit 5; the change writes nothing"
+hunt-verdict: "pass: bughunt done at 87684229, 1 change finding, not a blocker (release note wording), 1 pre-existing filed as 6XEGVB"
 review-verdict: "accept: criteria 1 to 5 hold, no text is lost in the web panel; no blocker. Criterion 6 is struck, not seen"
 review-round: 2
 review-check: |-
@@ -88,6 +86,11 @@ Class of fault: a view cuts more than the other view shows. Input classes for th
 2. internal/tui/view.go:1013 renderBodySections pads the label to 12 columns but 'definition of done' has 18, so the first prose line now shown under it runs 2 columns past the width and the follow-up split pane cuts a word (reproduced at widths 60, 80, 100). Wrap the first line by the real label width, or put a label longer than 12 on its own line. Add a test with a long prose line under Definition of Done.
 Older tickets, checked over all 337 files: notes outside Progress (this ticket has 3 under Definition of Done) show as text under that heading in both views; before, neither showed them. Notes in the older form '- **date** — text' without an author are not parsed as notes; the panel hid them, now it shows them under Progress. Both are better than before, nothing to change. They are not counted as notes and stand as raw markdown.
 - **2026-12-22 08:18 · Kinan** — critique round 2: none. Both round-1 findings are fixed: headings with their own text stay (core/ticket/bodyview.go:86), a label over 12 columns gets its own line (internal/tui/view.go:1015). Callers checked: the web panel and the terminal detail body, which the split pane shares. A throwaway test over 318 ticket and logbook files found no body line lost and no checklist item doubled. Left alone per the round-1 note: the terminal still hides a heading with nothing under it.
+- **2026-12-22 09:14 · Kinan** — critique: round 4, no finding. The finding of 08:58 is fixed in 87684229: internal/cli/web_panel.go:79 calls StripNotes first, and TestWebPanelKeepsTypedProse has the body.
+Compared old and new order: all 341 markdown files under .jaira give the same text. 600000 random bodies: nothing doubled, 1667 lines the old order lost now show.
+One case shows less than before (10 lines in the random bodies): a checklist section typed inside Progress, an item with a proof, then a note with its own 'proof:' line. The parser gives the note's proof to the item, so the item's real proof shows nowhere.
+Let stand: the cause is checklistUnder in core/ticket/schema.go (e7577d98, older than this branch), and no ticket has such a body. Follow-up ticket filed.
+Tests: core/ticket and internal/tui green. internal/cli had one failure, TestWebMoveRefusesATicketThatLeftTheLaneShown, 'TempDir RemoveAll cleanup: directory not empty', no assertion; alone it passes 5 of 5.
 
 ## Options
 
@@ -129,3 +132,10 @@ Why: the strip drops the emptied '## After done' heading, so the notes section i
 Add this body to the Go test of the web panel (internal/cli/web_panel_test.go).
 Checked: 200000 random bodies with '#79', '#plan x', '# x', CRLF, items, proofs. Every line shows exactly once in the terminal; in the web panel too when the order is swapped.
 Let stand: a hand-edited note that holds a line such as '#plan' and then a checkbox shows that item in the note and in the checklist. The parser reads it so, it is older, and 'jaira note' guards against it (ReadsAsStructure). Twice is better than lost.
+- **2026-12-22 09:26 · Kinan** — bughunt: change: core/release/notes/G3FG8F.md:2 - class: the note says a '#79 ...' line is text now, not a heading, which holds for the views only; the checklist parser (core/ticket/checklist.go:616-619, older than the ticket) still ends the section on any '#' line, or starts one if it names a section; example: DoD '- [x] one / #79 is the cause / - [ ] two' parses as 1 item, so the unticked 'two' is not read by the gate; ran: scratch go test on checklistUnder (1 [{one done}]). not a blocker: the note line is what this change wrote wrong; fix by narrowing the line
+- **2026-12-22 09:26 · Kinan** — bughunt: pre-existing: core/ticket/checklist.go:616-619 - class: any line starting '#' ends or starts a checklist section, unlike HeadingText; also the first pass of StripChecklistSections (core/ticket/bodyview.go:74-77) follows the same rule; example: an unticked Done-when item below a hand-typed '#79 ...' line is not counted, so the terminal gate can pass with it open; blame: older than the ticket's commits; ran: scratch go test (2 boxes, 1 parsed)
+- **2026-12-22 09:26 · Kinan** — hunt report: 2 findings (1 change not a blocker, 1 pre-existing), notes on G3FG8F | follow-up hunt, diff 84beab9c..87684229 only, with body.go, bodyview.go and the TUI section renderer around it | not run: the go test suites and e2e
+- **2026-12-22 09:26 · Kinan** — bughunt: done at 87684229 - 2 findings (1 change, 1 pre-existing) in 8 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/G3FG8F.md core/ticket/body.go core/ticket/bodyview.go core/ticket/bodyview_test.go internal/cli/web_panel.go internal/cli/web_panel_test.go internal/tui/checklist_test.go internal/tui/view.go
+- **2026-12-22 09:28 · Kinan** — hunt correction: both findings above name core/ticket/checklist.go:616-619; the file is core/ticket/schema.go:616-619 (checklistUnder at 610). git blame: 0bcb3e803 and 1ac96d71f, neither names G3FG8F, so the pre-existing mark holds
+- **2026-12-22 09:28 · Kinan** — bughunt: done at 87684229 - 2 findings (1 change, 1 pre-existing) in 8 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/G3FG8F.md core/ticket/body.go core/ticket/bodyview.go core/ticket/bodyview_test.go internal/cli/web_panel.go internal/cli/web_panel_test.go internal/tui/checklist_test.go internal/tui/view.go
+- **2026-12-22 09:35 · Kinan** — testing: note: edge: hunter's release-note finding stays for review (core/release/notes/G3FG8F.md:2 says a '#79' line is text; true for the views, not for the checklist parser). The pre-existing parser finding is filed as 6XEGVB, with the '### Plan B' heading inside Definition of Done that is read as a Plan section (seen: dodone listed under plan, DoD items empty).
