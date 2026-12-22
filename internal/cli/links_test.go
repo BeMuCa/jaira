@@ -44,7 +44,7 @@ func linkStore(t *testing.T) (dir, epic, child, filed string) {
 	epic = mk("The epic", "todo", nil)
 	child = mk("The child", "todo", map[string]string{ticket.FieldParent: epic})
 	filed = mk("The finished blocker", "done", nil)
-	if _, err := s.Logbook(filed, "as-20260911"); err != nil {
+	if _, err := s.Logbook(filed, "as-20260911", nil); err != nil {
 		t.Fatal(err)
 	}
 	return dir, epic, child, filed

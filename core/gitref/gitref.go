@@ -274,6 +274,14 @@ func (r *Repo) refSHA(ref string) (string, error) {
 	return "", ErrNoRef
 }
 
+// NoBase is the lease of a ticket write whose ref existed while nothing says
+// which of its states the write was made from. It matches no ref, and unlike
+// the empty lease it does not mean "no ref yet": the write is refused without a
+// push, so it neither replaces the ref nor brings a removed one back.
+const NoBase = "no-base"
+
+var errNoBase = fmt.Errorf("%w: the state this write was made from is unknown", ErrRaceLost)
+
 // Read returns the ticket file carried by the local ref.
 func (r *Repo) Read(id string) ([]byte, string, error) {
 	content, sha, err := r.refRead(RefName(id), id+".md")
@@ -425,6 +433,9 @@ func (r *Repo) ReadParent(id string) ([]byte, error) {
 // An empty lease means "no ref yet" and requires the remote to have none
 // either.
 func (r *Repo) Write(id string, content []byte, lease string) (string, error) {
+	if lease == NoBase {
+		return "", errNoBase
+	}
 	return r.refWrite(RefName(id), id+".md", content, lease)
 }
 
@@ -567,6 +578,9 @@ func (r *Repo) publish(ref, commit, lease string) (string, error) {
 // archived ticket is off the board, and leaving its ref behind would keep it on
 // everybody else's.
 func (r *Repo) Delete(id, lease string) error {
+	if lease == NoBase {
+		return errNoBase
+	}
 	ref := RefName(id)
 	if err := r.pushRefspec(ref, ":"+ref, lease); err != nil {
 		return err
@@ -588,11 +602,58 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 	if len(ids) == 0 {
 		return out, nil
 	}
-	var in strings.Builder
-	for _, id := range ids {
-		fmt.Fprintf(&in, "%s:%s.md\n", RefName(id), id)
+	names := make([]string, len(ids))
+	for i, id := range ids {
+		names[i] = fmt.Sprintf("%s:%s.md", RefName(id), id)
 	}
-	stdout, _, err := r.run(in.String(), "cat-file", "--batch")
+	blobs, err := r.batch(names)
+	if err != nil {
+		return nil, err
+	}
+	for i, b := range blobs {
+		if b != nil {
+			out[ids[i]] = b
+		}
+	}
+	return out, nil
+}
+
+// States returns the ticket file of every state behind commit sha, itself
+// included, oldest first.
+func (r *Repo) States(id, sha string) ([]State, error) {
+	list, _, err := r.run("", "rev-list", "--reverse", sha)
+	if err != nil {
+		return nil, fmt.Errorf("gitref: rev-list: %w", err)
+	}
+	shas := strings.Fields(list)
+	names := make([]string, len(shas))
+	for i, c := range shas {
+		names[i] = c + ":" + id + ".md"
+	}
+	blobs, err := r.batch(names)
+	if err != nil {
+		return nil, err
+	}
+	var out []State
+	for i, b := range blobs {
+		if b != nil {
+			out = append(out, State{SHA: shas[i], Content: b})
+		}
+	}
+	return out, nil
+}
+
+// State is one commit of a ticket's ref and the file it carries.
+type State struct {
+	SHA     string
+	Content []byte
+}
+
+// batch reads many objects in one git invocation. The answer is in the order of
+// names, nil where there is nothing to read.
+func (r *Repo) batch(names []string) ([][]byte, error) {
+	out := make([][]byte, len(names))
+	stdout, _, err := r.run(strings.Join(names, "\n")+"\n", "cat-file", "--batch")
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return nil, err
@@ -604,7 +665,7 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 	// than by scanning for the next header is what makes a ticket containing
 	// the word "blob" harmless.
 	rest := stdout
-	for _, id := range ids {
+	for i := range names {
 		nl := strings.IndexByte(rest, '\n')
 		if nl < 0 {
 			break
@@ -619,7 +680,7 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 		if _, err := fmt.Sscanf(fields[2], "%d", &size); err != nil || size > len(rest) {
 			break
 		}
-		out[id] = []byte(rest[:size])
+		out[i] = []byte(rest[:size])
 		rest = rest[size:]
 		rest = strings.TrimPrefix(rest, "\n")
 	}
@@ -943,6 +1004,10 @@ func (r *Repo) MilestoneHad(key string, content []byte) bool {
 func (r *Repo) Had(id string, content []byte) bool {
 	return r.had(RefName(id), content)
 }
+
+// HadAt is Had as of commit sha: whether that commit or one before it carried
+// content, whatever the ref points at by now.
+func (r *Repo) HadAt(sha string, content []byte) bool { return r.had(sha, content) }
 
 func (r *Repo) had(ref string, content []byte) bool {
 	want, _, err := r.run(string(content), "hash-object", "--stdin")

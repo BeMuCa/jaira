@@ -1,0 +1,1 @@
+- Run 'jaira fetch' to send a write that is still waiting: it now sends it and says on stderr what was merged or held, or that the remote was not reached. The automatic background fetch still sends no ticket.

@@ -43,19 +43,25 @@ func twoSides(t *testing.T) (ada, grace side, remote string) {
 		run(t, root, "git", "clone", "--quiet", bare, dir)
 		run(t, dir, "git", "config", "user.name", name)
 		run(t, dir, "git", "config", "user.email", name+"@example.test")
-		s, err := ticket.At(dir)
-		if err != nil {
-			t.Fatalf("store at %s: %v", dir, err)
-		}
-		if _, err := s.Init(); err != nil {
-			t.Fatalf("init %s: %v", dir, err)
-		}
-		s.Actor = name
-		y := refsync.New(s, "origin", name)
-		s.Recorder = y
-		return side{store: s, syncer: y, dir: dir}
+		return sideAt(t, dir, name)
 	}
 	return mk("ada"), mk("grace"), bare
+}
+
+// sideAt opens the clone in dir as the board of the person name.
+func sideAt(t *testing.T, dir, name string) side {
+	t.Helper()
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatalf("store at %s: %v", dir, err)
+	}
+	if _, err := s.Init(); err != nil {
+		t.Fatalf("init %s: %v", dir, err)
+	}
+	s.Actor = name
+	y := refsync.New(s, "origin", name)
+	s.Recorder = y
+	return side{store: s, syncer: y, dir: dir}
 }
 
 // create files a ticket the way capture works: nobody owns it. A captured

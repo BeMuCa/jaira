@@ -14,7 +14,7 @@ func TestAFlushThatFailsStillReports(t *testing.T) {
 	ada, grace, id, remote := bothHold(t)
 	setField(t, grace, id, "context", "TEAM")
 	sent(t, grace)
-	if _, err := ada.store.Delete(id); err != nil {
+	if _, err := ada.store.Delete(id, nil); err != nil {
 		t.Fatal(err)
 	}
 	create(t, ada, "second")

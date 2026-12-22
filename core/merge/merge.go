@@ -127,7 +127,8 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 	// a mix of both sides.
 	ourTime := stampOf(od)
 	theirTime := stampOf(td)
-	theirsIsNewer := theirTime.After(ourTime)
+	// The fraction counts writes on one copy and says nothing between two copies.
+	theirsIsNewer := theirTime.Truncate(time.Second).After(ourTime.Truncate(time.Second))
 
 	// Read before the loop writes into od: which conflicts were already open.
 	bo, _ := bd.List(FieldConflicts)
@@ -162,7 +163,7 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 				newest = theirTime
 			}
 			if !newest.IsZero() {
-				if err := od.SetRaw(ticket.FieldUpdatedAt, ticket.FormatTime(newest)); err != nil {
+				if err := od.SetRaw(ticket.FieldUpdatedAt, ticket.FormatStamp(newest)); err != nil {
 					return nil, err
 				}
 			}

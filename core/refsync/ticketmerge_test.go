@@ -290,7 +290,7 @@ func TestADeleteTheRemoteRefusesLeavesTheTicket(t *testing.T) {
 	ada, grace, id, remote := bothHold(t)
 	setField(t, grace, id, "context", "TEAM")
 	sent(t, grace)
-	if _, err := ada.store.Delete(id); err != nil {
+	if _, err := ada.store.Delete(id, nil); err != nil {
 		t.Fatal(err)
 	}
 	if r := one(t, ada); r.Outcome != outbox.Rejected {
@@ -307,7 +307,7 @@ func TestAFiledTicketIsMergedWhereItLies(t *testing.T) {
 	setField(t, grace, id, "goal", "THEIRS")
 	sent(t, grace)
 	setField(t, ada, id, "goal", "OURS")
-	dst, err := ada.store.Logbook(id, "ada")
+	dst, err := ada.store.Logbook(id, "ada", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
