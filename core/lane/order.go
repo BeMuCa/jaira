@@ -400,9 +400,9 @@ func laneFiles(dir, id string) ([]string, error) {
 // Remove takes a lane off this board — never out of the catalogue — refusing
 // when any ticket currently sits in it, naming them: a lane that vanishes
 // under a ticket leaves it in a lane nothing knows. The board is its lane
-// directory, so removing is deleting the file that holds it and its line in the order file;
-// a shipped lane stays on offer in the catalogue and 'jaira lanes add' brings
-// it back.
+// directory, so removing is deleting the file that holds it and its line in
+// the order file; a shipped lane stays on offer in the catalogue and 'jaira
+// lanes add' brings it back.
 func Remove(root string, set *Set, store *ticket.Store, id string) (string, error) {
 	held, err := ticketsIn(store, id)
 	if err != nil {

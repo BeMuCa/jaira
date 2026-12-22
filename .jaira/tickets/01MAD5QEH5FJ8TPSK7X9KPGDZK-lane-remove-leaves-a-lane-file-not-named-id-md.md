@@ -20,14 +20,25 @@ related: []
 follows: 01MA7ACNACBM7N415J29095710
 commits: []
 created-at: 2026-12-21T20:47:12Z
-updated-at: 2026-12-22T09:23:28Z
+updated-at: 2026-12-22T09:52:42Z
 assignee: Kinan
 updated-by: Kinan
-claimed-by: DZQ75T-2625439
-claimed-at: 2026-12-22T09:13:50Z
+claimed-by: DZQ75T-288929
+claimed-at: 2026-12-22T09:51:26Z
 outcome-what: "lane.Remove deletes the file whose id is the lane, not <id>.md. Two files with the same id are refused, both named. 'jaira lanes remove' exits with the validation code for that."
 outcome-why: "A lane in a differently named file came back on the next load, and a <id>.md holding another lane was deleted."
 outcome-resolves: "Tests cover another file name, two files with one id and an <id>.md holding another lane. Each failed on the old code. The full test run is still to tick."
+review-summary: none
+review-gaps: |-
+  1. Open item: the web lane editor must answer 409 with both files named when two files hold the lane. In internal/cli/web_config.go, RemoveLane, add errors.Is(err, lane.ErrManyLaneFiles) to the condition that already wraps web.ErrConflict, not a second block. One test.
+  2. core/lane/remove_test.go: delete hasID. Every case in the table holds a human lane, so its check is always true; test only that human is still on the board.
+  3. core/lane/remove_test.go: delete writeFile and use writeLane from lane_test.go in the same package; it also creates the lane directory. Write the order file with SaveOrder or writeLane.
+  4. core/lane/order.go, comment on Remove: re-wrap the line that grew too long.
+  Left alone: laneFiles reads lane files in a loop like readLaneDir, but readLaneDir drops the second file with the same id, which is the one Remove has to see.
+round: 2
+back-from: optimize
+back-by: lane
+back-count: 1
 ---
 
 # lane remove leaves a lane file not named <id>.md
@@ -38,13 +49,16 @@ outcome-resolves: "Tests cover another file name, two files with one id and an <
   proof: core/lane/remove_test.go TestRemoveDeletesTheFileThatHoldsTheLane/other_file_name
 - [x] after remove, the lane does not appear in 'jaira lanes' or on the board; test
   proof: internal/cli/lanes_test.go TestLanesRemoveDropsALaneHeldByAnotherFileName; remove_test.go loads the board again
-- [ ] go test ./... -race green; release note line in core/release/notes/<ID>.md if the behaviour visible to users changes
+- [x] go test ./... -race green; release note line in core/release/notes/<ID>.md if the behaviour visible to users changes
+  proof: head 31e3fd61: go vet ./... and go test -race ./... ok, except core/role TestReapTearsDownWhatTheSetupBuilt/hangs timed out under load and passed 3 of 3 alone; core/release/notes/KPGDZK.md
 - [x] two files with the same lane id: remove is refused, both files are named, nothing is deleted and the order file is unchanged; test
   proof: remove_test.go TestRemoveDeletesTheFileThatHoldsTheLane/two_files,_one_id
 - [x] a file named <id>.md that holds another lane is never deleted, and that other lane is still on the board afterwards; test
   proof: remove_test.go TestRemoveDeletesTheFileThatHoldsTheLane/id.md_holds_another_lane
 - [x] acceptance rule: refusing a remove is better than deleting a file that holds something else
   proof: core/lane/order.go Remove: two or more files refuse before anything is written
+- [x] The web lane editor answers 409, with the files named, when two files hold the lane to remove; test
+  proof: internal/cli/web_config_test.go TestWebLaneRemoveRefusesALaneHeldByTwoFiles
 
 ## Options
 
@@ -73,3 +87,10 @@ Checked and fine: Export refuses to overwrite an existing <id>.md, and refresh a
 Not a defect: removing the very last lane sets the board up again with the default lanes on the next load. Load documents that.
 Edges: a symlink is only unlinked, not followed. Named boards (.jaira/boards) are not reached by Remove, as today.
 - **2026-12-22 09:23 · Kinan** — Checked: a second file or an order write failing halfway leaves at worst the file gone and the order line kept, which Load ignores; unreadable files hold no lane, as in Load; two writers unchanged from before. Full go test -race (item 3) is ticked only after the run over the head.
+- **2026-12-22 09:48 · Kinan** — critique: nothing to change in this diff. Left open: when two files hold the lane, the web board's remove answers with status 500 instead of 409, because RemoveLane in internal/cli/web_config.go:305 knows only the refusal for a lane that holds tickets. The text naming both files is still sent. That file is off limits on this branch, so it is reported and not sent back.
+- **2026-12-22 09:50 · Kinan** — Decision by the teamlead, 2026-12-22: internal/cli/web_config.go may be changed for this ticket. When two files hold the lane, the web lane editor must answer 409 with the text that names the files, not 500: RemoveLane also checks errors.Is(err, lane.ErrManyLaneFiles). One test.
+- **2026-12-22 09:50 · Kinan** — optimize: sent back. 1. Open item: the web lane editor must answer 409 with both files named when two files hold the lane. In internal/cli/web_config.go, RemoveLane, add errors.Is(err, lane.ErrManyLaneFiles) to the condition that already wraps web.ErrConflict, not a second block. One test.
+2. core/lane/remove_test.go: delete hasID. Every case in the table holds a human lane, so its check is always true; test only that human is still on the board.
+3. core/lane/remove_test.go: delete writeFile and use writeLane from lane_test.go in the same package; it also creates the lane directory. Write the order file with SaveOrder or writeLane.
+4. core/lane/order.go, comment on Remove: re-wrap the line that grew too long.
+Left alone: laneFiles reads lane files in a loop like readLaneDir, but readLaneDir drops the second file with the same id, which is the one Remove has to see.

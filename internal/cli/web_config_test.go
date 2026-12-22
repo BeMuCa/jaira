@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -255,6 +256,29 @@ func TestWebLaneRemoveRefusesALaneHoldingTickets(t *testing.T) {
 	}
 	before := b.snapshot()
 	b.want(409, "DELETE", "/lane-editor/lanes/"+held, nil)
+	if b.snapshot() != before {
+		t.Error("a refused remove wrote something")
+	}
+}
+
+func TestWebLaneRemoveRefusesALaneHeldByTwoFiles(t *testing.T) {
+	b := newCfgBoard(t)
+	b.laneIDs() // the board's lane files are written on first read
+	dir := lane.ProjectLanesDir(b.dir)
+	src, err := os.ReadFile(filepath.Join(dir, "blocked.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a-copy.md"), src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before := b.snapshot()
+	ans := fmt.Sprint(b.want(409, "DELETE", "/lane-editor/lanes/blocked", nil))
+	for _, name := range []string{"a-copy.md", "blocked.md"} {
+		if !strings.Contains(ans, name) {
+			t.Errorf("answer %s does not name %s", ans, name)
+		}
+	}
 	if b.snapshot() != before {
 		t.Error("a refused remove wrote something")
 	}

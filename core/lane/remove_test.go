@@ -26,13 +26,13 @@ func TestRemoveDeletesTheFileThatHoldsTheLane(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			dir := ProjectLanesDir(root)
-			if err := errors.Join(os.MkdirAll(dir, 0o755), os.MkdirAll(filepath.Join(root, ticket.DirName, "tickets"), 0o755)); err != nil {
+			if err := os.MkdirAll(filepath.Join(root, ticket.DirName, "tickets"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			for f, id := range tc.files {
-				writeFile(t, filepath.Join(dir, f), "---\nid: "+id+"\nname: "+id+"\n---\nprompt\n")
+				writeLane(t, dir, f, "---\nid: "+id+"\nname: "+id+"\n---\nprompt\n")
 			}
-			writeFile(t, orderPath(root), "human\nreview\n")
+			writeLane(t, dir, orderFileName, "human\nreview\n")
 			store, err := ticket.At(root)
 			if err != nil {
 				t.Fatal(err)
@@ -75,25 +75,9 @@ func TestRemoveDeletesTheFileThatHoldsTheLane(t *testing.T) {
 			if _, ok := after.Get("review"); ok != (tc.gone == "") {
 				t.Errorf("review on the board = %v", ok)
 			}
-			if _, ok := after.Get("human"); !ok && hasID(tc.files, "human") {
+			if _, ok := after.Get("human"); !ok {
 				t.Error("human lane is gone")
 			}
 		})
-	}
-}
-
-func hasID(files map[string]string, id string) bool {
-	for _, v := range files {
-		if v == id {
-			return true
-		}
-	}
-	return false
-}
-
-func writeFile(t *testing.T, path, body string) {
-	t.Helper()
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
 	}
 }
