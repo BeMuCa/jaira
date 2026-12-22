@@ -97,8 +97,8 @@ func (r *atCheck) CheckFresh(t *Ticket) error {
 }
 
 func TestAWriteWhileLeavingTheBoard(t *testing.T) {
-	// delete asks no CheckFresh, so it has no such moment to stop at.
-	for _, op := range offboard[:3] {
+	// delete asks no CheckFresh: its moment is the check it takes.
+	for _, op := range offboard {
 		t.Run(op.name, func(t *testing.T) {
 			s, ts := trimStore(t, 1)
 			var got <-chan error
@@ -107,7 +107,14 @@ func TestAWriteWhileLeavingTheBoard(t *testing.T) {
 				got = beside(func() error { _, err := s.Mutate(ts[0].ID, note); return err })
 			}
 			s.Recorder = r
-			if err := op.run(s, ts[0].ID); err != nil {
+			run := op.run
+			if op.name == "delete" {
+				run = func(s *Store, id string) error {
+					_, err := s.Delete(id, func(*Ticket) error { r.hook(); return nil })
+					return err
+				}
+			}
+			if err := run(s, ts[0].ID); err != nil {
 				t.Fatalf("%s: %v", op.name, err)
 			}
 			if got == nil {
@@ -142,5 +149,50 @@ func TestAWriteFindsAFileRenamedWhileItWaited(t *testing.T) {
 	}
 	if _, err := os.Stat(ts[0].Path); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the old name was written again (stat: %v)", err)
+	}
+}
+
+// A file named by hand has an id in its name that is only a fragment, here one
+// that ends another ticket's id. Where the file left while an operation waited
+// for the lock, the operation finds nothing, and never that other ticket.
+func TestAWaitingOperationNeverTakesAnotherTicketForAHandNamedFile(t *testing.T) {
+	ops := append(offboard[:len(offboard):len(offboard)], offboard[0])
+	ops[len(ops)-1].name = "write"
+	ops[len(ops)-1].run = func(s *Store, id string) error { _, err := s.Mutate(id, note); return err }
+	for _, op := range ops {
+		t.Run(op.name, func(t *testing.T) {
+			s, _ := trimStore(t, 0)
+			mk := func(id string) *Ticket {
+				tk, err := s.Create(map[string]string{FieldID: id, FieldTitle: id, FieldStatus: "done"}, nil, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				return tk
+			}
+			mine, other := mk("01MAEN3ZSTVY0K0V26DZ7A728Z"), mk("01MAEN40NQ6TR9T7MYCD8WNAH1")
+			hand := filepath.Join(s.TicketsDir(), "1-fix.md")
+			if err := os.Rename(mine.Path, hand); err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.ReadFile(other.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			unlock, err := s.Lock("1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := beside(func() error { return op.run(s, mine.ID) })
+			if err := os.Remove(hand); err != nil {
+				t.Fatal(err)
+			}
+			unlock()
+			if err := <-got; !errors.Is(err, ErrNotFound) {
+				t.Errorf("%s = %v, want ErrNotFound", op.name, err)
+			}
+			if after, err := os.ReadFile(other.Path); err != nil || string(after) != string(before) {
+				t.Errorf("the other ticket was touched: %v", err)
+			}
+		})
 	}
 }

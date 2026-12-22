@@ -21,13 +21,20 @@ related: []
 follows: 01MADG3KC9HPF2BEVQ0H82PDE7
 commits: []
 created-at: 2026-12-22T03:19:29Z
-updated-at: 2026-12-22T11:09:14Z
+updated-at: 2026-12-22T11:32:45Z
 updated-by: Kinan
-claimed-by: DZQ75T-2994734
-claimed-at: 2026-12-22T09:26:47Z
+claimed-by: DZQ75T-1884202
+claimed-at: 2026-12-22T11:32:41Z
 outcome-what: "Archive, logbook, reject and delete check and move the ticket under its lock (Store.hold); logbook and sweeps re-check the lane inside it; the stale-file refresh of pull reads under it"
 outcome-why: "They moved or removed a file without the lock every write holds, so a parallel write left a ticket on the board and in the archive, or filed unfinished work"
 outcome-resolves: "A parallel write is now kept or refused as not_found: one place only; sweeps and logbook leave a ticket that left the lane; pull does not write a filed ticket back. Race tests fail before and pass after"
+review-summary: |-
+  BLOCKER core/ticket/store.go hold: the second lookup resolves the id from the file name as a prefix or suffix, so with a hand-named file a waiting delete, archive or write hits another ticket - look up the id the file declares, exactly
+  core/ticket/offboard_race_test.go: delete can be stopped through its check argument - add it to TestAWriteWhileLeavingTheBoard; today no test fails when Delete gives the lock back early
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Archive, File away and Reject move a ticket off the board without the ticket lock
@@ -81,3 +88,15 @@ Other branches: feat/2x6dmr changes only the text of the 'referenced' refusal in
 - **2026-12-22 09:42 · Kinan** — Decision (dispatcher): the lock around the stale-file refresh of 'jaira pull' stays in this ticket, because its goal (never both on the board and in the archive) is broken without it. Release, restore and placing on a ref stay in 83CTAD. Before building: take in origin/feat/web-board if feat/2x6dmr is in it.
 - **2026-12-22 11:03 · Kinan** — Built as planned. Decided: a writer that waits while a pull renames the file (title changed on the ref) also gets 'not found' (a raw ENOENT before); running it again works. A sweep still runs prepare (commit stamp) on a ticket that left the lane before it is refused the move, and a ticket gone meanwhile is reported as before. The refsync test must not receive from its channel twice: the first version hung on the unfixed code.
 - **2026-12-22 11:09 · Kinan** — Critique finding, confirmed by two tests and fixed: a write or pull that waited behind a title rename read the old path and said 'not found'. Store.hold and refsync refresh now look the file up again under the lock, files only. Replaces what the earlier note says about that case.
+- **2026-12-22 11:23 · Kinan** — critique round 1 of 1534b81d and 2f7672f0. Store.hold with check and move under one lock is the right shape. One blocker, one edge.
+BLOCKER: core/ticket/store.go hold, the second lookup (2f7672f0). It calls resolve(id) with the id taken from the file NAME. A ticket file may be named by hand; resolve then takes that name part as a prefix or suffix and can match another ticket. Run: ticket A lies in 1-fix.md, ticket B has an id ending in 1. 'delete A' waits for the lock, A is archived meanwhile, and B is deleted, with no error. Archive moves B away and a write goes into B the same way. 1534b81d alone answers not found. Fix: remember the id the file declares (idOf(path) before the lock) and look that one up exactly in idIndex, never by prefix. Tried: all three cases answer not found, core/ticket and core/edit green, the rename test included.
+EDGE: core/ticket/offboard_race_test.go says delete has no moment to stop at. It has one now, the check argument. If Delete gives its lock back right after taking it, no test fails. Add delete to TestAWriteWhileLeavingTheBoard with the write started from check.
+Checked, let stand:
+- No ticket lock is taken twice: a build that panics on any ticket-lock timeout ran core/ticket, edit, refsync, move, lane, web, snapshot, internal/cli and tui without one.
+- No network under the lock: pull and the merge of a refused write fetch before it. Under it only local git calls (freshness, record), as in every write before.
+- Process killed: between move and record the file is filed and the ref keeps its last sent state; between Reject's write and its move a rejected file stays in tickets/, as before, with a shorter window.
+- Refused writer: CLI not_found, web 404, TUI shows the text. Reject on a ref-only ticket now says so instead of 'not found', like archive; the callers send such a ticket to the ref path before.
+- Mutants red: archive, logbook, reject giving the lock back early, no lane check in the sweeps, no second check in logbook, no version check in delete, no second lookup. Pull giving the lock back early stays green; the race test R9D7JR owes covers that.
+- A sweep that stamps commits on a ticket that left the lane: not this ticket's. The goal is about where the file ends up, your note of 11:03 names it, and the stamp adds only true commits and a new updated-at.
+- Syncer.restore is 83CTAD.
+- **2026-12-22 11:32 · Kinan** — Round 2: hold remembers the id the file declares and looks exactly that up after waiting. refsync's refresh uses localPath, an exact file-name id match, so it cannot take another ticket. The delete row of TestAWriteWhileLeavingTheBoard is red when Delete gives the lock back early. Seen, not changed, older: for a hand-named file hold's callers still record the file-name fragment as the ref id.

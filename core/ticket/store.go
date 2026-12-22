@@ -1696,6 +1696,12 @@ func (s *Store) hold(idOrPrefix string) (t *Ticket, unlock func(), err error) {
 		return nil, nil, err
 	}
 	id := IDFromFilename(filepath.Base(path))
+	// Gone or unreadable already: the name's id, which the exact lookup below
+	// takes or leaves.
+	declared, err := s.idOf(path)
+	if err != nil || declared == "" {
+		declared = id
+	}
 
 	unlock, err = s.lock(id)
 	if err != nil {
@@ -1705,15 +1711,22 @@ func (s *Store) hold(idOrPrefix string) (t *Ticket, unlock func(), err error) {
 	// and acquiring the lock.
 	t, err = LoadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		// A pull renames the file when the title changed on the ref.
-		if path, err = s.resolve(id); err == nil {
-			t, err = LoadFile(path)
+		// A pull renames the file when the title changed on the ref. Looked
+		// up by the id the file declared, exactly: the one in a hand-given
+		// name is a fragment that may match another ticket.
+		var ids map[string]string
+		if ids, err = s.idIndex(); err == nil {
+			if path = ids[declared]; path == "" {
+				err = ErrNotFound
+			} else {
+				t, err = LoadFile(path)
+			}
 		}
 	}
 	if err != nil {
 		unlock()
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrNotFound) {
-			err = fmt.Errorf("%s: %w", Handle(id), ErrNotFound)
+			err = fmt.Errorf("%s: %w", Handle(declared), ErrNotFound)
 		}
 		return nil, nil, err
 	}
