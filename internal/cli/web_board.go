@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/epic"
+	"github.com/BeMuCa/jaira/core/filter"
 	"github.com/BeMuCa/jaira/core/gate"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -40,7 +41,7 @@ func openWebRepo(root string) (*web.Handle, error) {
 		srv.Fetch = func() error { return fetchInChild(src.root) }
 		srv.Push = src.push
 	}
-	return &web.Handle{Server: srv, Board: src, Writer: src, Roadmap: src, Config: src, Root: src.root, StateDir: src.s.StateDir()}, nil
+	return &web.Handle{Server: srv, Board: src, Writer: src, Roadmap: src, Config: src, Search: src.Search, Root: src.root, StateDir: src.s.StateDir()}, nil
 }
 
 // WatchDirs are the directories a change in which the page shows live: the
@@ -90,8 +91,9 @@ func partial(err error) (warnings []string, fatal error) {
 // Board is the board 'jaira list' shows, read for the page in one go: the
 // lanes of the board name, the tickets in each as ticketJSON prints them
 // (newest change first, as the terminal board sorts them), the colours cards
-// are drawn with, the sessions and what is wrong with the lane files.
-func (w *webSource) Board(name string) (*web.Board, error) {
+// are drawn with, the sessions and what is wrong with the lane files. A ticket
+// the filter q does not match is marked hidden, never left out.
+func (w *webSource) Board(name, q string) (*web.Board, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	board, err := lane.NormalizeBoard(name)
@@ -134,8 +136,11 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	if board == "" {
 		b.Board = lane.DefaultBoardName
 	}
+	def := set.Default()
 	for _, l := range set.Columns(statuses) {
-		b.Lanes = append(b.Lanes, webLane(l))
+		wl := webLane(l)
+		wl.Default = def != nil && l.ID == def.ID
+		b.Lanes = append(b.Lanes, wl)
 		b.Tickets[l.ID] = []map[string]any{}
 	}
 	ix := link.Build(w.s, set, all)
@@ -143,9 +148,21 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 	isMe := coreidentity.Matcher(w.root)
 	b.StaleAfterMS = session.StaleAfter.Milliseconds()
 	epics := epic.Names(w.y, ix)
+	ms, msErr := milestone.LoadAll(w.root)
+	match := filter.Env{People: env.People, Epics: func() map[string][]string { return epics }}
+	if msErr == nil {
+		match.Milestones = milestone.Build(ms)
+	}
+	b.Marks = filter.Marks(q)
+	query := filter.Parse(q)
+	flags := func(t *ticket.Ticket) web.Card {
+		c := cardFlags(t, set, env, isMe, now)
+		c.Hidden = !query.Match(t, match)
+		return c
+	}
 	for _, t := range mine {
 		j := ticketJSONAs(t, set, who)
-		j["card"] = cardFlags(t, set, env, isMe, now)
+		j["card"] = flags(t)
 		j["epics"] = epicsOf(epics, t.ID)
 		b.Tickets[t.Status] = append(b.Tickets[t.Status], j)
 	}
@@ -157,7 +174,7 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 			continue
 		}
 		j := ticketJSONAs(l.Ticket, set, who)
-		j["card"] = cardFlags(l.Ticket, set, env, isMe, now)
+		j["card"] = flags(l.Ticket)
 		j["epics"] = epicsOf(epics, l.Ticket.ID)
 		j["filed"] = l.Day.Format("2006-01-02")
 		b.Logbook = append(b.Logbook, j)
@@ -169,7 +186,7 @@ func (w *webSource) Board(name string) (*web.Board, error) {
 			}
 		}
 	}
-	if ms, err := milestone.LoadAll(w.root); err == nil {
+	if msErr == nil {
 		for _, m := range ms {
 			b.Milestones = append(b.Milestones, web.MilestoneInfo{ID: m.ID, Name: m.Name, Colour: m.Colour, Status: m.Status, Members: m.Members()})
 		}
@@ -217,6 +234,8 @@ func (w *webSource) detailOf(t *ticket.Ticket, path string) (map[string]any, err
 	// together; PATCH takes it back as "version" to refuse a change made on a
 	// stale read (updated_at has a resolution of one second).
 	d["version"] = t.Version()
+	// The assignee reads as one name; a form that sent another needs them all.
+	d["assignee_names"] = coreidentity.People(w.root).Names(t.Assignee)
 	d["epics"] = []string{}
 	// One index for the epics and the panel's links; nil when it cannot be built.
 	ix, _, err := boardIndex(w.s)

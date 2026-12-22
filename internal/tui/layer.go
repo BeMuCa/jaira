@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/BeMuCa/jaira/core/filter"
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -384,7 +385,7 @@ func (m *Model) renamed(from, to string, renamed *milestone.Milestone) {
 	// A rename keeps the ID, so the cursor, the open detail and the form
 	// still name the milestone; only the form's idea of its name moves.
 	m.layer.form.edit, m.layer.form.editID = to, renamed.ID
-	_, names := splitTerm(m.filter, "milestone")
+	_, names := filter.Split(m.filter, "milestone")
 	if i := slices.Index(names, from); i >= 0 {
 		names[i] = to
 		m.setFilterTerm("milestone", names...)

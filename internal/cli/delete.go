@@ -38,7 +38,7 @@ repair those first, or pass --force and accept the board it leaves.`,
 			if err != nil {
 				return err
 			}
-			t, path, err := edit.Delete(s, args[0], force, func(t *ticket.Ticket) string {
+			t, path, err := edit.Delete(s, args[0], "", force, func(t *ticket.Ticket) string {
 				// The prompt goes to stderr so --json on stdout stays parseable,
 				// and the answer is read from stdin: a caller with nothing to say
 				// gets EOF, which is not the handle, which deletes nothing.

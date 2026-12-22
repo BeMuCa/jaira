@@ -1358,15 +1358,7 @@ func (s *Store) loadHeader(path string) (*Ticket, error) {
 		}
 		return e.t.Clone(), nil
 	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	d, err := ParseDoc(raw)
-	if err != nil {
-		return nil, err
-	}
-	return Decode(d, path)
+	return LoadFile(path)
 }
 
 func hasClosingDelim(b []byte) bool {
@@ -1437,6 +1429,11 @@ func (s *Store) Load(idOrPrefix string) (*Ticket, error) {
 	if err != nil {
 		return nil, err
 	}
+	return LoadFile(path)
+}
+
+// LoadFile reads one ticket file in full, wherever it lies.
+func LoadFile(path string) (*Ticket, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -1491,17 +1488,9 @@ func (s *Store) LoadAnywhere(idOrPrefix string) (*Ticket, string, error) {
 	if !ok {
 		return nil, "", err
 	}
-	raw, rerr := os.ReadFile(path)
-	if rerr != nil {
-		return nil, "", rerr
-	}
-	d, derr := ParseDoc(raw)
-	if derr != nil {
-		return nil, "", derr
-	}
-	filed, derr := Decode(d, path)
-	if derr != nil {
-		return nil, "", derr
+	filed, err := LoadFile(path)
+	if err != nil {
+		return nil, "", err
 	}
 	return filed, path, nil
 }

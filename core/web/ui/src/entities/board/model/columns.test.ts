@@ -61,3 +61,25 @@ test('b goes to the next board, wraps, and the default is spelled empty', () => 
   assert.equal(nextBoard(['default'], ''), '');
   assert.equal(nextBoard([], 'x'), 'x');
 });
+
+test('the filter and needs-me hide cards only; a question shows anywhere and the draft always', () => {
+  const t = (id: string, over: object = {}) => ({ id, handle: id, title: id, status: 'x', ...over });
+  const hidden = { card: { hidden: true } };
+  const d = {
+    lanes: [{ id: 'todo', name: 'todo', kind: 'work' }, { id: 'human', name: 'human', kind: 'human' }],
+    tickets: { todo: [t('a'), t('b', hidden), t('c', { question: 'why?' }), t('new', hidden)], human: [t('d'), t('e', hidden)] },
+    logbook: [],
+  } as never;
+  const ids = (show: object) => columns(d, false, show).map((c) => c.cards.map((x) => x.ticket.id));
+  assert.deepEqual(ids({}), [['a', 'c'], ['d']]);
+  assert.deepEqual(ids({ needsMe: true }), [['c'], ['d']]);
+  assert.deepEqual(ids({ needsMe: true, draft: 'new' }), [['c', 'new'], ['d']]);
+  assert.deepEqual(ids({ needsMe: true, draft: 'new', open: 'a' }), [['a', 'c', 'new'], ['d']]);
+  assert.equal(columns(d)[0].count, 2);
+});
+
+test('200 and more cards: every one is placed, filtered and counted', () => {
+  const todo = Array.from({ length: 450 }, (_, i) => ({ id: `${i}`, handle: `${i}`, title: `t${i}`, status: 'todo', card: { hidden: i % 3 === 0 } }));
+  const d = { lanes: [{ id: 'todo', name: 'todo', kind: 'work' }], tickets: { todo }, logbook: [] } as never;
+  assert.equal(columns(d)[0].count, 300);
+});

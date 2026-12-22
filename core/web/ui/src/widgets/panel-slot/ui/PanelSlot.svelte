@@ -36,7 +36,8 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => closesPanel(e) && onclose()} />
+<!-- preventDefault: this press closed the panel and clears no filter. -->
+<svelte:window onkeydown={(e) => closesPanel(e) && (e.preventDefault(), onclose())} />
 
 <aside class="panel" class:narrow class:wide style:width={narrow ? '100%' : wide ? undefined : `${width}px`} aria-label="Ticket {ticket?.handle ?? id}">
   {#if !narrow && !wide}
