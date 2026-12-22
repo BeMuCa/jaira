@@ -759,6 +759,17 @@ test('trim_error and push_error of a landed move are shown', async () => {
   await dialog().getByText('remote is away', { exact: false }).waitFor();
 });
 
+test('a milestone write that was not queued is shown in the panel', async () => {
+  const id = ticket('unqueued');
+  jaira('milestone', 'create', 'round');
+  await page.reload();
+  await page.route('**/tickets/*/milestones', (r) => r.fulfill({ json: { ...show(id), push_error: 'could not be queued' } }));
+  await card(id).locator('.handle').click();
+  await panel().getByRole('button', { name: 'Change milestones' }).click();
+  await panel().getByRole('checkbox', { name: 'round' }).click();
+  await panel().getByRole('status').filter({ hasText: 'Saved here, not pushed yet: could not be queued' }).waitFor();
+});
+
 test('a card in flight stays put, cannot be dragged, and no older answer moves it back', async () => {
   const id = ticket('slow');
   const other = ticket('noise');

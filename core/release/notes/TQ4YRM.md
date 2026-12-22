@@ -1,0 +1,1 @@
+- When the web board shows that a milestone change "could not be queued for the remote", fix the cause it names, wait for the next fetch and make the change again if it is gone.

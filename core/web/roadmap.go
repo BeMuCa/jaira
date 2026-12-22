@@ -74,7 +74,8 @@ type MilestoneInput struct {
 // Roadmap is the milestone roadmap of one repository. Each write returns the
 // refusal wrapped in ErrInvalid, ErrNotFound or ErrConflict, as Writer does,
 // and nothing here has a rule of its own: the implementation calls
-// core/milestone.
+// core/milestone. A *NotQueuedError is not a refusal: the write happened, and
+// CreateMilestone returns the ID beside it.
 type Roadmap interface {
 	Roadmap() (*RoadmapData, error)
 	// Connectable lists what the [+] of this kind on this milestone ("" for the
@@ -172,7 +173,7 @@ func (h *Hub) roadmapRead(do func(rm Roadmap, r *http.Request) (any, error)) htt
 // roadmapWrite answers a milestone write the way writes answers a ticket's:
 // what was written is pushed even when part of it failed, and the answer is the
 // roadmap as it reads now with the written milestone's id and push_error when
-// the remote could not be reached. A refusal answers its status and the error
+// the remote could not be reached or the write not queued. A refusal answers its status and the error
 // only; the page re-reads, because a rename can land while the rest is refused.
 func (h *Hub) roadmapWrite(do func(rm Roadmap, w http.ResponseWriter, r *http.Request, id string) (string, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -182,6 +183,7 @@ func (h *Hub) roadmapWrite(do func(rm Roadmap, w http.ResponseWriter, r *http.Re
 		}
 		rm := hd.Roadmap
 		id, err := do(rm, w, r, r.PathValue("id"))
+		queued, err := takeNotQueued(err)
 		var pushErr error
 		if hd.Server != nil && !errors.Is(err, ErrInvalid) {
 			pushErr = hd.Server.pushNow()
@@ -200,9 +202,7 @@ func (h *Hub) roadmapWrite(do func(rm Roadmap, w http.ResponseWriter, r *http.Re
 			ID        string `json:"id,omitempty"`
 			PushError string `json:"push_error,omitempty"`
 		}{RoadmapData: d, ID: id}
-		if pushErr != nil {
-			ans.PushError = pushErr.Error()
-		}
+		ans.PushError = pushError(queued, pushErr)
 		writeJSON(w, http.StatusOK, ans)
 	}
 }

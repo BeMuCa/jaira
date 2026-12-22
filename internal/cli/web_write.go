@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -186,17 +185,9 @@ func (w *webSource) SetMilestones(id string, add, remove []string) error {
 	}
 	// The names are looked up and written under one milestone lock, so a
 	// request naming one that does not exist (or was filed meanwhile) changes
-	// nothing. Only a ref that could not be queued is let through: the file is
-	// written, and the push reports it.
+	// nothing. A ref that could not be queued is no refusal (msDone).
 	err = edit.MembersAll(w.s, w.y, t.ID, add, remove)
-	var re *milestone.RecordError
-	switch {
-	case errors.As(err, &re):
-		return nil
-	case errors.Is(err, os.ErrNotExist):
-		return fmt.Errorf("%v: %w", err, web.ErrNotFound)
-	}
-	return webErr(err)
+	return msDone(err)
 }
 
 // session is who a claim from the page is made as: the page has no shell, so

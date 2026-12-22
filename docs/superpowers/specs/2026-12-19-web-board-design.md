@@ -101,7 +101,7 @@ failed to open is retried on each.
 ### Writes (`GET tags` planned; `move` built in 94ZZ46, the rest in V5CF3Y)
 
 All under `/api/repos/{repo}/`. Each maps to the CLI command named and calls the
-same core function (`core/edit`). Every write answers with the ticket as `jaira show --json` prints it, plus `push_error` when the remote could not be reached. That ticket is read before the push, and for create, `PATCH` and the item `PATCH` it is the one the write itself returned (7VBM68): its fields and `version` are the state the write left, not what another writer did meanwhile. A malformed body or a refusal of usage is 400, a ticket or milestone that is not there 404, a rule of the board, a stale file or a ticket on its ref only 409. Bodies are JSON, at most 1 MiB, unknown keys refused.
+same core function (`core/edit`). Every write answers with the ticket as `jaira show --json` prints it, plus `push_error` when the remote could not be reached. A milestone write (the ticket's `/milestones` and the roadmap's) whose ref could not be queued is written all the same: it answers 200 with `push_error` naming the milestone, the cause and what to do, joined to the push's own failure by `; `, and nothing sends it later. That ticket is read before the push, and for create, `PATCH` and the item `PATCH` it is the one the write itself returned (7VBM68): its fields and `version` are the state the write left, not what another writer did meanwhile. A malformed body or a refusal of usage is 400, a ticket or milestone that is not there 404, a rule of the board, a stale file or a ticket on its ref only 409. Bodies are JSON, at most 1 MiB, unknown keys refused.
 
 | Method, path | CLI equivalent |
 |---|---|
