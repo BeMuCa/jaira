@@ -149,7 +149,7 @@ func (w *webSource) Board(name, q string) (*web.Board, error) {
 	b.StaleAfterMS = session.StaleAfter.Milliseconds()
 	epics := epic.Names(w.y, ix)
 	ms, msErr := milestone.LoadAll(w.root)
-	match := filter.Env{People: env.People}
+	match := filter.Env{People: env.People, Epics: func() map[string][]string { return epics }}
 	if msErr == nil {
 		match.Milestones = milestone.Build(ms)
 	}

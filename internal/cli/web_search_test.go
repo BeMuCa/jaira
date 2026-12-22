@@ -152,3 +152,55 @@ func TestWebSearchFindsATicketRejectedOnlyOnItsRef(t *testing.T) {
 		}
 	}
 }
+
+// epic:<name> narrows the board and the search alike, to the members and what
+// follows them.
+func TestWebBoardAndSearchFilterByEpic(t *testing.T) {
+	dir, _ := twoBoards(t)
+	member := createTicket(t, dir, "Login form")
+	follow := createTicket(t, dir, "Login errors")
+	other := createTicket(t, dir, "Export")
+	for _, args := range [][]string{
+		{"pull", follow},
+		{"set", follow, "follows=" + member},
+		{"epic", "create", "magic-login", "--title", "Magic login"},
+		{"epic", "add", "magic-login", member},
+	} {
+		if out, err := runCLI(t, dir, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	src := webSrc(t, dir)
+	board, err := src.Board("", "epic:Magic-Login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := []string{}
+	for _, ts := range board.Tickets {
+		for _, tk := range ts {
+			if !tk["card"].(web.Card).Hidden {
+				shown = append(shown, tk["id"].(string))
+			}
+		}
+	}
+	want := []string{member, follow}
+	slices.Sort(shown)
+	slices.Sort(want)
+	if !slices.Equal(shown, want) {
+		t.Errorf("board shows %v, want %v (not %s)", shown, want, other)
+	}
+	for q, want := range map[string][]string{"epic:magic-login": want, `epic:"magic login"`: {}} {
+		hits, _, err := src.Search(context.Background(), q, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []string{}
+		for _, h := range hits {
+			got = append(got, h.ID)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("search %q = %v, want %v", q, got, want)
+		}
+	}
+}

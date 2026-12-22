@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"sync"
 
+	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/filter"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -28,6 +30,14 @@ func (w *webSource) Search(ctx context.Context, q string, limit int) ([]web.Sear
 		return nil, false, err
 	}
 	env := filter.Env{People: coreidentity.People(w.root)}
+	// Read only when the query names epic:, and once for all the tickets.
+	env.Epics = sync.OnceValue(func() map[string][]string {
+		ix, _, err := boardIndex(w.s)
+		if err != nil {
+			return nil
+		}
+		return epic.Names(w.y, ix)
+	})
 	if ms, err := milestone.LoadAll(w.root); err == nil {
 		env.Milestones = milestone.Build(ms)
 	}

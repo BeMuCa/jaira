@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:03Z
-updated-at: 2026-12-22T01:06:20Z
+updated-at: 2026-12-22T01:15:12Z
 updated-by: Kinan
 question: ""
 claimed-by: DZQ75T-4159146
@@ -91,7 +91,8 @@ review-verdict-gaps: |-
   proof: keys.test.ts 'every listed key is the one its handler looks up', 'Ctrl-K and Cmd-K search'; cursor.test.ts; TestWebSearchFindsFiledTickets
 - [x] go test ./... -race green; dist committed; release note line added
   proof: go vet + go test -race ./... in golang:1.27 exit 0; npm test pass; core/web/ui/dist committed; core/release/notes/YWGZM3.md
-- [ ] epic:<name> typed in the web board filter box narrows the board to that epic's tickets, same as the TUI filter (moved here from F1KZNF DoD 3, decision teamlead 2026-12-21)
+- [x] epic:<name> typed in the web board filter box narrows the board to that epic's tickets, same as the TUI filter (moved here from F1KZNF DoD 3, decision teamlead 2026-12-21)
+  proof: internal/cli/web_search_test.go TestWebBoardAndSearchFilterByEpic; core/filter/filter_test.go TestEpicKey; browser at 3c8988d9: epic:Magic-Login narrowed 43 cards to 1, Ctrl-K found the same ticket
 - [x] The create flow is title first: an inline title box in the lane, Enter creates the ticket in that lane and opens the panel with a form for goal, context, DoD, assignee and tags; closing deletes it only if nothing but the title was ever set, with an undo-able 'empty ticket removed' notice (decision Kinan 2026-12-21)
   proof: features/create-ticket/ui/TitleBox.svelte, DraftForm.svelte; draft.test.ts; browser run: Enter creates, form, Esc shows 'Empty ticket removed', Undo recreates
 - [x] class: the page never decides what matches. TUI, board?q= and /api/search all call core/filter; the page only composes key:value terms, and one shared case table (quotes, comma in a name, 'tag: ui', upper case, unbalanced quote, empty value) passes in Go and in node
@@ -126,7 +127,8 @@ review-verdict-gaps: |-
 
 - [x] base: merge origin/feat/web-board into feat/ywgzm3 once MF8HD1 (read panel, accepted, still only on feat/mf8hd1) is in it; the panel, j/k, wide and route steps build on it. If F1KZNF is in too, take it along. If MF8HD1 is missing, merge feat/mf8hd1 as 7VBM68 did
 - [x] new package core/filter: move matches, filterTerms, filterValues, splitOutsideQuotes, splitTerm, matchesTerm, matchField out of internal/tui/model.go as Match(t, q, Env), Split(filter, key), Set(filter, key, values). Env{People, Milestones, Epics func() map[string][]string} replaces the globals. internal/tui keeps matches(t, q, ms) and splitTerm as one-line wrappers, so filter_test.go and tags_test.go stay unedited and prove unchanged behaviour
-- [ ] DEPENDS ON F1KZNF: once it is in origin/feat/web-board, merge that, move its case "epic" from matchField into core/filter reading Env.Epics, and let the TUI pass its existing boardEpics lookup. Do not write the epic key or epic.Names here before that. Its TestFilterNarrowsToAnEpic must pass unedited
+- [x] DEPENDS ON F1KZNF: once it is in origin/feat/web-board, merge that, move its case "epic" from matchField into core/filter reading Env.Epics, and let the TUI pass its existing boardEpics lookup. Do not write the epic key or epic.Names here before that. Its TestFilterNarrowsToAnEpic must pass unedited
+  proof: ef81c50a moves case epic into core/filter reading Env.Epics, TUI passes boardEpics; internal/tui TestFilterNarrowsToAnEpic passes unedited
 - [x] core/filter Marks(q): the words a card may highlight, as {field, text}, field empty for plain words, else title, goal, id, assignee; server-side so the page never parses the filter. Table tests in Go
 - [x] server: GET board takes q; BoardSource.Board(name, q) and its test callers. The answer stays complete: a ticket or logbook card that does not match carries card.hidden=true, and marks lists the words. Do not leave tickets out: notify arrivals, the open panel, the pickers and 8BKBNK's selection read the full board. Env.Epics uses epic.Names(w.y, ix), read only when the query names epic:
 - [x] server: web.Lane gets default (lane.Set.Default), so n knows its lane; DELETE tickets/{id} takes an optional version, checked against the ticket under the store's lock in core/edit.Delete; changed since: 409 and the file stays. Tests for both

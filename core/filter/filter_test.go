@@ -93,3 +93,36 @@ func TestParseTakesALongQueryInLinearTime(t *testing.T) {
 		t.Fatalf("parsing took %s", d)
 	}
 }
+
+// epic:<name> is exact on the name, whatever its case, and reads the epics only
+// when it is asked for.
+func TestEpicKey(t *testing.T) {
+	read := 0
+	env := Env{Epics: func() map[string][]string {
+		read++
+		return map[string][]string{"A": {"magic-login", "Big Thing"}}
+	}}
+	a, b := &ticket.Ticket{ID: "A", Title: "a"}, &ticket.Ticket{ID: "B", Title: "b"}
+	for q, want := range map[string]bool{
+		"epic:magic-login": true, "EPIC:Magic-Login": true, "epic: magic-login": true, `epic:"big thing"`: true,
+		"epic:other,magic-login": true, "epic:magic": false, `epic:"magic login"`: false, "epic:big": false,
+		"epic:": true, "epic:magic-login b": false,
+	} {
+		if got := Match(a, q, env); got != want {
+			t.Errorf("%q = %v, want %v", q, got, want)
+		}
+	}
+	if Match(b, "epic:magic-login", env) {
+		t.Error("a ticket no epic counts matched")
+	}
+	read = 0
+	if !Match(a, "title:a", env) || read != 0 {
+		t.Errorf("the epics were read %d times for a filter that names none", read)
+	}
+	if Match(a, "epic:magic-login", Env{}) {
+		t.Error("an Env with no epics matched one")
+	}
+	if m := Marks("epic:magic-login"); len(m) != 0 {
+		t.Errorf("marks = %v, want none", m)
+	}
+}
