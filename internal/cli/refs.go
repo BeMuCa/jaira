@@ -208,7 +208,7 @@ var openedStore *ticket.Store
 // assigned to them.
 func afterCommand() {
 	flushRefs()
-	tellLostRaces()
+	tellLostRaces(false)
 	maybeFetch(openedStore)
 	maybeSnapshot(openedStore)
 }
@@ -307,17 +307,6 @@ func printReports(reports []refsync.Report) {
 	}
 }
 
-// forgetLostRace drops the filed refusals of a ticket's writes in this tree: a
-// fetch or a pull has told how they ended, and the filed advice would have the
-// write made twice. So it is called after that was printed. Nothing else
-// removes a line untold; a refused delete stays too, for neither command says
-// anything about it.
-func forgetLostRace(root, id string) {
-	refs.Told(slices.DeleteFunc(refs.LostRaces(), func(l refsync.LostRace) bool {
-		return l.Kind != outbox.KindTicket || l.Op != outbox.OpWrite || l.Root != root || l.ID != id
-	}))
-}
-
 // refGoneLine is what a fetch and a pull say when they lift the refusal of a
 // ticket somebody took off its ref.
 func refGoneLine(id string) string {
@@ -328,16 +317,19 @@ func refGoneLine(id string) string {
 // met them: this command, one in another tree, the board or a detached fetch. In
 // that order, and only when the printing succeeded: a command can die on its
 // output ('2>&1 | head -n 1'), and a line two commands tell is better than one
-// nobody has seen.
-func tellLostRaces() {
+// nobody has seen. Nothing else removes one, and this only what it printed.
+//
+// A --json command tells only what it met itself: the cockpit runs one on every
+// refresh and reads nothing but its stdout. all is for the two that end a refusal,
+// fetch and pull. They call it before they take the other version in, because
+// told after that the advice would have the write made twice.
+func tellLostRaces(all bool) {
 	// The background fetch itself has nobody to tell.
 	if openedStore == nil || refs.Usable() != nil || background {
 		return
 	}
 	lost := refs.LostRaces()
-	if g.jsonOut {
-		// Nor has a --json command for certain: the cockpit runs one on every
-		// refresh and reads nothing but its stdout. It tells what it met itself.
+	if g.jsonOut && !all {
 		lost = slices.DeleteFunc(lost, func(l refsync.LostRace) bool { return !refs.FiledHere(l) })
 	}
 	var errs []error
@@ -441,6 +433,10 @@ func rejectedAdvice(r refsync.Report) string {
 	where := ""
 	if r.Root != "" && (openedStore == nil || r.Root != openedStore.Root) {
 		where = " in " + r.Root
+	}
+	if r.Op == outbox.OpDelete {
+		// The file went with the command, so there is none a fetch could fill.
+		return "the ticket is still there: run 'jaira pull " + ticket.Handle(r.ID) + "'" + where + " to see their version, then delete it again if you still want to"
 	}
 	return "run 'jaira fetch'" + where + " to take their version into your file, then repeat your command" + kept
 }

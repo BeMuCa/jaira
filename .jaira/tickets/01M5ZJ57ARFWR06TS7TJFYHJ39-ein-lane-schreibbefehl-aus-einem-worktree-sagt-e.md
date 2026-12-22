@@ -18,37 +18,39 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:17Z
-updated-at: 2026-12-22T21:45:24Z
+updated-at: 2026-12-22T22:17:09Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NX2CFP-3823742
-claimed-at: 2026-12-22T21:13:12Z
-outcome-what: "Round 8: a write and a delete are sent and judged in one place; a push refused twice stays queued, a superseded entry is left alone"
-outcome-why: "A delete refused at its second push left the queue without being filed"
-outcome-resolves: "Item 8: every way out of the queue is sent, filed or not taken; tests for write and delete, teammate and server. Checked: concurrency, error paths, unusual input, permissions"
+claimed-by: NX2CFP-1031259
+claimed-at: 2026-12-22T21:49:19Z
+outcome-what: "Round 9: one place removes a filed conflict, and only what it printed; fetch and pull tell before they take the other version in; a refusal names its reason; a refused delete points to jaira pull"
+outcome-why: "Review: a second conflict filed while fetch stood still was removed untold; two edges marked fix-now"
+outcome-resolves: "Item 7 and both fix-now notes, each with a test. Checked: concurrency (a conflict filed during fetch and pull), error paths (output that fails removes nothing), unusual input (server output with and without remote lines), permissions"
 review-summary: "none"
-round: 9
-back-from: testing
+round: 10
+back-from: review
 back-by: lane
-back-count: 1
-review-gaps: "Round 8: Write and Delete shared the judgement by copy, now one function; nothing else to remove. Round 7: one filing path in core/refsync/lost.go."
-test-verdict: "pass: go test -race of the whole tree RC=0 except one test of round 4 that depended on the second it ran in; fixed, core/refsync and core/outbox rerun RC=0, 50 of 50 under load; vet 0; DoD 1-8 checked against the named tests; binary: 0 of 60 teammate writes lost beside a parallel note, 24 of 24 parallel notes land"
-hunt-verdict: "fail: bughunt done at 0b4c1939f, 1 change (blocker: a delete refused at its second push leaves the queue without being filed), 0 pre-existing"
+back-count: "0"
+review-gaps: "Round 9: forgetLostRace and its four call sites are gone; nothing else to remove."
+test-verdict: "pass: go test -race of the whole tree RC=0, vet 0 (also GOOS=windows); the new fetch/pull test fails when a second removal is put back; DoD 1-8 checked against the named tests; binary: 0 of 60 teammate writes lost beside a parallel note, 24 of 24 parallel notes land"
+hunt-verdict: "pass: bughunt done at ed01779fe, 1 change (edge, note for the person: a server that refuses without a reason of its own is reported with the remote's address instead of 'hook declined'; the write stays queued), 0 pre-existing"
 question: ""
-review-verdict: "send-back: DoD 2 and 7 - 'jaira create' and an output that breaks off in the foreground both lose a conflict without a word"
-review-round: 7
+review-verdict: "send-back: DoD 7 - ein zweiter Konflikt geht verloren, wenn die Ausgabe von 'jaira fetch' steht"
+review-round: 9
 review-check: |-
-  After the fix, in two clones A and B of one test remote, with one ticket <ID> pulled in A:
-  1. In A: git remote set-url origin http://127.0.0.1:1/none, then jaira note <ID> mine. You see one line 'the remote was not reached' with the promise when it is sent.
-  2. In B: jaira pull <ID> --steal, then jaira note <ID> theirs.
-  3. In A: set the origin URL back, then jaira create Other --goal g --context c --dod d. You must see '<ID> was not sent: <name> wrote it first' (today: nothing).
-  4. In A: jaira note <ID> again. It is refused and names the way out.
-  5. In A: jaira fetch, then jaira note <ID> mine. Both notes, theirs and mine, are in the ticket.
-  6. In B: jaira fetch, then jaira note <ID> theirs2. In A: (jaira note <ID> x 2>&1 1>/dev/null) | true, then jaira list. The list must print the conflict (today: nothing).
-  7. go test ./core/refsync ./internal/cli covers the rest.
+  Erst nach der Korrektur. Zwei Klone A und B eines Test-Remotes, in beiden laeuft jaira, B hat einen anderen git user.name.
+  1. In A: jaira create test --goal g --context c --dod d, dann jaira pull <ID>.
+  2. In A: git remote get-url origin (Adresse merken), git remote set-url origin http://127.0.0.1:1/none, dann jaira note <ID> mine. Zu sehen: einmal "the remote was not reached" und wann es nachgesendet wird.
+  3. In B: jaira fetch, jaira pull <ID> --steal, jaira note <ID> theirs.
+  4. In A: git remote set-url origin <gemerkte Adresse>, dann jaira create zwei --goal g --context c --dod d. Zu sehen: "<ID> was not sent: <Name aus B> wrote it first" mit 'jaira fetch' als naechstem Schritt.
+  5. In A: jaira list. Zu sehen: die Meldung kommt nicht noch einmal.
+  6. In A: jaira note <ID> mine. Zu sehen: abgelehnt, exit 3.
+  7. In A: jaira fetch, dann jaira note <ID> mine, dann jaira show <ID>. Zu sehen: beide Notizen, theirs und mine.
+  8. Stehende Ausgabe geht von Hand schlecht: dafuer der neue Test, den die Korrektur mitbringt.
 review-verdict-gaps: |-
-  blocker: DoD 2 and 7 - a queued write refused while 'jaira create' sends the queue is never reported: fileOnRefOnly (internal/cli/refs.go:93) skips reports of other tickets, the entry has left the queue, and nothing is filed. Ran it: offline note, a second clone writes the ticket, then 'jaira create' prints only its own success and the next 'jaira list' prints no conflict line. Same class, read only: 'jaira release' (putOnRef), the open board (internal/tui/refs.go:90 handles only Merged) and the web page (internal/cli/web.go:158 returns the first report and drops the rest). Older than this ticket, but the DoD promises it. Fix: every caller of Flush that does not print a Rejected report files it with keepLostRaces
-  blocker: DoD 7 - a conflict met by a foreground send is never filed, so an output that breaks off loses its line: flushRefs (internal/cli/refs.go:268) and fetch (internal/cli/fetch.go:96) only print. Ran it: a refused 'jaira note' with stderr closed ends with 141, no lost-races file, the next list has no line; the same for 'jaira delete --force', where the ticket is simply back on the board. The next write on a refused note is still stopped, so no foreign change is overwritten. Fix: file first, then print and remove, the same path as the background send
+  blocker: DoD 7 - ein zweiter Konflikt auf demselben Ticket wird ungedruckt geloescht, wenn die Ausgabe von 'jaira fetch' steht: forgetLostRace (internal/cli/refs.go, gerufen aus fetch.go und pull.go) liest die Ablage erst nach dem Drucken neu und loescht alles zu diesem Ticket, auch was inzwischen dazukam. Mit dem gebauten Binary nachgestellt: abgelegte Datei weg, keine Zeile. Fix: LostRaces vor TakeRefused bzw. Pull lesen und nur diese loeschen; Test mit stehender Ausgabe
+  note: edge: fix-now: core/refsync/send.go reason() zeigt bei einer Server-Ablehnung ohne eigene remote-Zeile nur "To <url>" statt der Ursache, die Release-Notiz verspricht aber den Grund (nachgestellt mit einem stummen pre-receive-Hook). Fix: die Zeile mit "rejected" nehmen, Test dazu
+  note: edge: fix-now: rejectedAdvice (internal/cli/refs.go) sagt nach einem abgelehnten 'jaira delete' "fetch, dann wiederholen", aber die Datei ist weg und das Wiederholen endet mit exit 3 "pull it first". Fix: bei OpDelete 'jaira pull <ID>' nennen, Test dazu
 ---
 
 # Ein Lane-Schreibbefehl aus einem Worktree sagt einmal, wenn der Ref ihn nicht genommen hat, und was zu tun ist
@@ -68,7 +70,7 @@ review-verdict-gaps: |-
 - [x] Nach einem echten Konflikt ueberschreibt das Wiederholen des Befehls die fremde Aenderung nicht; Test
   proof: core/refsync/send_test.go TestAConflictBetweenTwoTreesIsToldOnceAndRepeatingLosesNothing, TestARefThatMovesDuringAWriteIsNotOverwritten, TestARefusedFileStaysRefusedWhateverIsDoneToItsBytes, TestARefusedWriteOfARemovedTreeIsKept, TestAnOlderSendDoesNotGoOverANewerWrite
 - [x] Ein nicht gesendeter Konflikt liegt in einer eigenen Datei und wird erst nach dem Drucken geloescht; auch bei abgebrochener oder stehender Ausgabe geht keiner verloren; Test fuer beides (Entscheidung Teamlead 22.12.2026)
-  proof: internal/cli/lostraces_test.go TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill; core/refsync/lost.go fileLost, internal/cli/refs.go tellLostRaces
+  proof: internal/cli/refs.go tellLostRaces (einzige Stelle, die loescht, und nur das Gedruckte), core/refsync/lost.go fileLost; internal/cli/lostraces_test.go TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill, TestAFetchOrPullTellsFirstAndRemovesOnlyWhatItTold
 - [x] Jeder abgelehnte Schreibvorgang wird in Syncer.Flush gespeichert, bevor er die Schlange verlaesst; gemeldet wird er bei create, release, im TUI und im Web ebenso; Test fuer create und fuer abgebrochene Ausgabe im Vordergrund (Entscheidung Teamlead 22.12.2026)
   proof: core/refsync/send.go sender.send, core/refsync/lost.go fileLost; core/refsync/send_test.go TestAnEntryRefusedAtItsSecondPushStaysQueued, TestASupersededDeleteLeavesTheNewerWriteAlone; internal/cli/lostraces_test.go TestAConflictMetByAnotherTicketsCommandIsTold (create, release), TestTheWebPageShowsARefusedWrite, TestAConflictMetInTheForegroundSurvivesAClosedOutput; internal/tui/refused_test.go TestTheBoardShowsAWriteATeammateBeat
 
@@ -161,3 +163,15 @@ review-verdict-gaps: |-
 - **2026-12-22 21:33 · Sascha** — Runde 7: ein Blocker in core/refsync/send.go:71. Wird ein Loeschen beim zweiten Push noch einmal abgelehnt (jemand schreibt genau dazwischen, oder ein Server-Hook lehnt ab), geht der Eintrag aus der Schlange, ohne abgelegt zu sein: das Ticket ist wieder da, niemand sagt es. Beim Schreiben bleibt derselbe Fall richtig in der Schlange. 1. Delete wie Write: der zweite Push laeuft durch dieselbe Stelle, der Eintrag bleibt und wird beim naechsten Senden neu beurteilt; Test fuer beide Beispiele (Recommended). 2. So zum Review, als bekannte Grenze. waiting: Entscheidung (Teamlead, uds:/run/user/1000/cc-socks/9143.sock) since 22:33
 - **2026-12-22 21:33 · Sascha** — decision (teamlead 2026-12-22): Variante 1 - Delete wird wie Write behandelt, der zweite Push laeuft ueber eine gemeinsame Stelle, und ein abgelehnter Eintrag bleibt in der Schlange. Grund: DoD 8 verlangt es, und Write macht es schon so.
 - **2026-12-22 21:44 · Sascha** — Runde 8: Write und Delete gehen durch ein sender.send; seine Antwort entscheidet ueber den Eintrag. Alle Wege durchgesehen: gesendet oder schon so auf dem Ref -> weg; verloren -> abgelegt, dann weg; alles andere -> bleibt. Ein zweiter Fall dabei: ein ueberholtes Delete galt als gesendet und setzte der neueren Schreibung das Lease 'kein Ref'; jetzt ErrSuperseded, der Eintrag bleibt unberuehrt. Dazu ein Test aus Runde 4, der beim Sekundenwechsel fiel (11 von 30 unter Last), Reihenfolge der Schreibungen darin berichtigt: 50 von 50.
+- **2026-12-22 21:45 · Sascha** — waiting: bughunt Runde 8 (subagent) since 22:45
+- **2026-12-22 21:48 · Sascha** — bughunt: change: core/refsync/send.go:94 (reason, used at :72 and :111) - class: a server refusal that prints no "remote:" line of its own is reported with the remote URL instead of the cause, because gitref.go:1002 keeps only the first line of the git output and that is "To <url>"; example: a pre-receive hook that exits 1 silently gives "the second push was refused as well: To /path/board.git", while "! [remote rejected] ... (pre-receive hook declined)" is dropped; the entry stays queued correctly, only the told reason is useless; firstLine is older (03961b0ca), but showing it as the reason is new with this ticket; edge, not a blocker; ran: go test -overlay (send_test.go with a log of got[0].Err) -run TestAnEntryRefusedAtItsSecondPushStaysQueued -v
+- **2026-12-22 21:48 · Sascha** — hunt report: 1 finding, 1 change (edge, no blocker), as a note on FYHJ39 | read as a diff since 0b4c1939f: core/outbox/outbox.go, core/refsync/send.go, export_test.go, send_test.go, with their callers; no module read whole, no new file; go vet and go test -race -count=3 on core/refsync and core/outbox pass | not checked: the full test suite, and real servers (GitHub, GitLab) - only local bare repositories
+- **2026-12-22 21:48 · Sascha** — bughunt: done at ed01779fe - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt since 0b4c1939f; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/outbox/outbox.go core/outbox/track.go core/refsync/export_test.go core/refsync/lost.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/refsync/send_test.go core/release/notes/FYHJ39.md core/web/ui/dist/assets/index-BppOAc_B.js core/web/ui/dist/assets/index-D5OzgEeO.css core/web/ui/dist/assets/index-JL5MHJeB.js core/web/ui/dist/index.html core/web/ui/src/entities/sync/model/types.ts core/web/ui/src/widgets/sync-status/ui/SyncStatus.svelte core/web/web.go docs/COMMANDS.md internal/cli/epics_test.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/milestoneref_test.go internal/cli/pull.go internal/cli/refs.go internal/cli/resend_test.go internal/cli/web.go internal/tui/model.go internal/tui/refs.go internal/tui/refused_test.go internal/tui/view.go
+- **2026-12-22 21:49 · Sascha** — waiting: review (neuer Agent, run-lane) since 22:49
+- **2026-12-22 21:57 · Sascha** — Review geprueft: go vet, alle Tests, core/refsync und core/outbox mit -race, UI-Build gleich dem eingecheckten dist, Zwei-Klone-Ablauf mit dem Binary (create, fetch, pull, delete, --json, abgebrochene Ausgabe): ausser den drei Befunden wie verlangt. Nicht geprueft: Windows, echte Server, Browser und Board von Hand.
+- **2026-12-22 21:57 · Sascha** — review: fix-now: (1) core/refsync/send.go reason() nennt bei stummer Server-Ablehnung nur 'To <url>' statt der Zeile mit 'rejected'. (2) rejectedAdvice nach einem abgelehnten delete soll 'jaira pull <ID>' nennen, fetch allein bringt die Datei nicht zurueck.
+- **2026-12-22 21:57 · Sascha** — review: done at ed01779fe
+- **2026-12-22 21:57 · Sascha** — review: blocker: DoD 7 - forgetLostRace (internal/cli/refs.go; Aufrufer fetch.go, pull.go) loescht nach dem Drucken alle abgelegten Konflikte des Tickets, auch einen neueren, den niemand sah. Nachgestellt: Konflikt 1 gemeldet; 'jaira fetch' haengt an voller stderr-Pipe in der Zeile 'holds the version on its ref now'; inzwischen neue Notiz im selben Worktree, erneut abgelehnt und von 'fetch --background' abgelegt; Pipe geleert, fetch endet, die Datei ist weg, 'jaira list' sagt nichts. Kein Datenverlust: die Fassung ist aufgehoben und der naechste Schreibbefehl wird abgelehnt. Fix: LostRaces vor TakeRefused bzw. Pull lesen und nur diese Eintraege loeschen; Test mit stehender Ausgabe.
+- **2026-12-22 21:58 · Sascha** — Review bei ed01779fe: ein Blocker, zwei kleine Kanten (fix-now). Blocker: es gibt zwei Stellen, die Konfliktdateien loeschen. forgetLostRace (nach fetch und pull) liest die Ablage erst nach dem Drucken und loescht auch einen neueren Konflikt desselben Tickets, den niemand sah; nur wenn die Ausgabe von 'jaira fetch' steht. 1. forgetLostRace streichen: fetch und pull drucken die abgelegten Konflikte, bevor sie die Datei anfassen, auch mit --json; geloescht wird nur noch in tellLostRaces, genau das Gedruckte (Recommended). 2. Wie im Review: vor TakeRefused und Pull lesen und nur diese loeschen; zwei Loeschstellen bleiben. 3. So zum Signoff, als bekannte Grenze; DoD 7 waere verletzt. Bei 1 und 2 gehen die zwei Kanten mit: Ursache einer stummen Server-Ablehnung nennen; nach abgelehntem delete 'jaira pull' raten. waiting: Entscheidung (Teamlead, uds:/run/user/1000/cc-socks/9143.sock) since 22:58
+- **2026-12-22 21:59 · Sascha** — decision (teamlead 2026-12-22): Variante 1 - forgetLostRace faellt weg, geloescht wird nur in tellLostRaces; Zeilen auf stderr auch bei --json sind erlaubt, stdout bleibt reines JSON; beide Kanten in derselben Aenderung, je mit Test. Danach Hunt, neues Review, signoff. Kein Push vor der Antwort von Alex zum force-push.
+- **2026-12-22 22:16 · Sascha** — Runde 9: forgetLostRace ist weg. fetch und pull drucken die abgelegten Konflikte, bevor sie die fremde Fassung holen (danach gedruckt waere der Rat falsch: die Notiz kaeme doppelt), und loeschen nur das Gedruckte; mit --json auf stderr. Der neue Test legt einen zweiten Konflikt ab, waehrend fetch/pull laeuft; mit einem Loeschen danach faellt er. Kanten: gitref.rejection nennt die Zeile des Servers oder '[remote rejected] ... (hook declined)' statt 'To <url>'; nach abgelehntem delete raten Befehl und Board zu 'jaira pull', im Test wirklich ausgefuehrt.

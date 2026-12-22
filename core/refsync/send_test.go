@@ -546,6 +546,9 @@ func TestAnEntryRefusedAtItsSecondPushStaysQueued(t *testing.T) {
 				if err != nil || len(got) != 1 || got[0].Outcome != outbox.Failed {
 					t.Fatalf("want it reported as not sent, got %+v, %v", got, err)
 				}
+				if by == "the server" && !strings.Contains(got[0].Err.Error(), "hook declined") {
+					t.Errorf("the reason is not told: %v", got[0].Err)
+				}
 				if _, ok := wt.syncer.Pending(id); !ok {
 					t.Fatal("it left the queue")
 				}

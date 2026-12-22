@@ -89,7 +89,7 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			var taken []*refsync.Pulled
 			if !background {
 				printReports(sent)
-				tellLostRaces() // before the lines about taking their version in
+				tellLostRaces(true)
 				// Only here, where somebody asked for it: it replaces what
 				// the refused command wrote into the file.
 				var terr error
@@ -99,18 +99,14 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 				}
 			}
 			for _, p := range taken {
-				var told error
 				if p.RefGone {
-					told = warnRef(map[string]any{"ticket": p.ID, "outcome": "ref-gone"},
+					warnRef(map[string]any{"ticket": p.ID, "outcome": "ref-gone"},
 						"jaira: %s", refGoneLine(p.ID))
-				} else {
-					told = warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now, "kept": p.Kept},
-						"jaira: %s holds the version on its ref now (was: %s; now: %s)\n  repeat every command since your last write that was sent; your version is kept in %s",
-						ticket.Handle(p.ID), p.Was, p.Now, p.Kept)
+					continue
 				}
-				if told == nil {
-					forgetLostRace(s.Root, p.ID)
-				}
+				warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now, "kept": p.Kept},
+					"jaira: %s holds the version on its ref now (was: %s; now: %s)\n  repeat every command since your last write that was sent; your version is kept in %s",
+					ticket.Handle(p.ID), p.Was, p.Now, p.Kept)
 			}
 			arrivals, err := refs.Incoming()
 			if err != nil {

@@ -80,7 +80,7 @@ func (m *Model) refMarks() {
 // file and never takes them off: a board nobody looks at has told nobody. A
 // 'jaira fetch' tells the rest and ends it.
 func refusedLine(lost []refsync.LostRace) string {
-	var who []string
+	var who, kept []string
 	for _, l := range lost {
 		if !l.Unsent() {
 			continue
@@ -94,14 +94,22 @@ func refusedLine(lost []refsync.LostRace) string {
 		} else if l.Winner == nil && l.Kind == outbox.KindTicket {
 			name += " (taken off its ref)"
 		}
-		if !slices.Contains(who, name) {
-			who = append(who, name)
+		list := &who
+		if l.Op == outbox.OpDelete {
+			list = &kept // no file here a fetch could bring up
+		}
+		if !slices.Contains(*list, name) {
+			*list = append(*list, name)
 		}
 	}
-	if len(who) == 0 {
-		return ""
+	var parts []string
+	if len(who) > 0 {
+		parts = append(parts, "not sent, run 'jaira fetch' and repeat: "+strings.Join(who, ", "))
 	}
-	return "not sent, run 'jaira fetch' and repeat: " + strings.Join(who, ", ")
+	if len(kept) > 0 {
+		parts = append(parts, "not deleted, run 'jaira pull' and repeat: "+strings.Join(kept, ", "))
+	}
+	return strings.Join(parts, " · ")
 }
 
 // fetchRefs asks the remote what the ticket refs now say, off the update loop.

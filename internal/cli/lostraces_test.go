@@ -99,27 +99,53 @@ func nextCommand(t *testing.T, clone string) string {
 		if out, err := runCLI(t, clone, "list"); err != nil {
 			t.Fatalf("list: %v\n%s", err, out)
 		}
-		tellLostRaces()
+		tellLostRaces(false)
 	})
 }
 
 // A refused delete marks no file, and nobody has seen it: it has to be told.
 func TestARefusedDeleteMetInTheBackgroundIsTold(t *testing.T) {
 	clone, id := filedConflict(t, deleteIt, graceWrites(t))
-	if got := nextCommand(t, clone); !strings.Contains(got, ticket.Handle(id)+" was not sent: ") {
-		t.Errorf("the refused delete is not told: %q", got)
+	if got := nextCommand(t, clone); !strings.Contains(got, ticket.Handle(id)+" was not sent: ") ||
+		!strings.Contains(got, "run 'jaira pull "+ticket.Handle(id)+"'") || strings.Contains(got, "jaira fetch") {
+		t.Errorf("the refused delete is not told with what helps: %q", got)
 	}
 	if got := nextCommand(t, clone); strings.Contains(got, "was not sent") {
 		t.Errorf("told twice: %q", got)
 	}
+	// The advice is true.
+	mustCLI(t, clone, "pull", id)
+	mustCLI(t, clone, deleteIt(ticket.Handle(id))...)
 }
 
-// A fetch or pull for a program tells how the refusal ended, so the filed line
-// goes: its advice would have the note written a second time.
-func TestAConflictAFetchOrPullDealtWithIsNotToldAgain(t *testing.T) {
+// A fetch or a pull tells the refusals on file before it takes the other version
+// in, for a program too: told after that, their advice would have the note
+// written a second time. It removes what it told and nothing else: a conflict of
+// the same ticket that is filed while it runs is for the next command.
+func TestAFetchOrPullTellsFirstAndRemovesOnlyWhatItTold(t *testing.T) {
 	for _, cmd := range []string{"fetch", "pull"} {
 		t.Run(cmd, func(t *testing.T) {
 			clone, id := filedConflict(t, note, graceWrites(t))
+			first := filed(t)[0]
+			b, err := os.ReadFile(first)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The next conflict comes up while the command talks to the remote
+			// and has told the first: this runs in place of git-upload-pack.
+			next := filepath.Join(t.TempDir(), "next")
+			if err := os.WriteFile(next, b, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			script := filepath.Join(t.TempDir(), "upload-pack")
+			dst := filepath.Join(filepath.Dir(first), "09999999999999999999-1-000001.json")
+			sh := "#!/bin/sh\n[ -e '" + filepath.ToSlash(first) + "' ] || [ ! -e '" + filepath.ToSlash(next) + "' ] || mv '" +
+				filepath.ToSlash(next) + "' '" + filepath.ToSlash(dst) + "'\nexec git-upload-pack \"$@\"\n"
+			if err := os.WriteFile(script, []byte(sh), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			gitRun(t, clone, "config", "remote.origin.uploadpack", "'"+filepath.ToSlash(script)+"'")
+
 			args := []string{cmd, "--json"}
 			if cmd == "pull" {
 				args = append(args, id)
@@ -131,11 +157,20 @@ func TestAConflictAFetchOrPullDealtWithIsNotToldAgain(t *testing.T) {
 					t.Fatalf("%v: %v\n%s", args, err, out)
 				}
 			})
+			if !json.Valid([]byte(out)) {
+				t.Errorf("stdout is not JSON alone: %q", out)
+			}
+			if !strings.Contains(errOut, `"outcome":"rejected"`) {
+				t.Errorf("%s does not tell the refusal: %q", cmd, errOut)
+			}
 			if !strings.Contains(out+errOut, `"kept"`) {
 				t.Errorf("%s does not say where the refused version is kept:\n%s%s", cmd, out, errOut)
 			}
-			if got := nextCommand(t, clone); strings.Contains(got, "was not sent") {
-				t.Errorf("told after it was dealt with: %q", got)
+			if left := filed(t); len(left) != 1 || left[0] != dst {
+				t.Fatalf("on file: %q, want the one filed meanwhile", left)
+			}
+			if got := nextCommand(t, clone); strings.Count(got, "was not sent") != 1 {
+				t.Errorf("the one filed meanwhile is not told once: %q", got)
 			}
 		})
 	}
