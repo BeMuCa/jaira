@@ -1124,6 +1124,27 @@ async function holdBack(method: string, path: RegExp, refuse = false) {
   };
 }
 
+// A settings write from another tab or the terminal.
+const patchElsewhere = (key: string, p: object) =>
+  page.evaluate(async ([k, p]) => {
+    const res = await fetch(`/api/repos/${k}/settings`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: p });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }, [key, JSON.stringify(p)]);
+
+// The default board of a settings answer as a write sends it, the first lane flipped or not.
+type Ticked = { id: string; name: string; on: boolean }[];
+const boardOf = (db: { lanes: Ticked; options: Ticked }, flip = false) => ({
+  lanes: db.lanes.filter((l, i) => l.on !== (flip && !i)).map((l) => l.id),
+  options: db.options.filter((o) => o.on).map((o) => o.name),
+});
+
+// Saves the dispatch row, after which the page reads the settings again.
+const flipDispatch = async () => {
+  const dispatch = page.locator('#set-dispatch');
+  await dispatch.selectOption((await dispatch.inputValue()) === 'worker' ? 'lanes' : 'worker');
+};
+
 test('a settings answer of a repo left behind is dropped, and the switch empties the page', async () => {
   const { toTwo, toOne } = await repoTwo();
   const days = page.locator('#set-days');
@@ -1187,12 +1208,7 @@ test('days and a box put back show what is saved elsewhere since', async () => {
   const { one } = await repoTwo();
   const days = page.locator('#set-days');
   const box = page.locator('.boxes input').first();
-  const patch = (p: object) =>
-    page.evaluate(async ([k, p]) => {
-      const res = await fetch(`/api/repos/${k}/settings`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: p });
-      if (!res.ok) throw new Error(await res.text());
-      return res.json();
-    }, [one, JSON.stringify(p)]);
+  const patch = (p: object) => patchElsewhere(one, p);
   const was = await patch({ logbook_days: 28 });
   await page.reload();
   await days.waitFor();
@@ -1202,15 +1218,91 @@ test('days and a box put back show what is saved elsewhere since', async () => {
   await box.click();
   await box.click();
 
-  const ids = (l: { id: string; on: boolean }[]) => l.filter((x) => x.on).map((x) => x.id);
-  const names = was.default_board.options.filter((o: { on: boolean }) => o.on).map((o: { name: string }) => o.name);
-  const lanes = was.default_board.lanes.map((l: { id: string; on: boolean }, i: number) => (i ? l : { ...l, on: !on }));
-  await patch({ logbook_days: 99, default_board: { lanes: ids(lanes), options: names } });
-  const dispatch = page.locator('#set-dispatch');
-  await dispatch.selectOption((await dispatch.inputValue()) === 'worker' ? 'lanes' : 'worker');
+  await patch({ logbook_days: 99, default_board: boardOf(was.default_board, true) });
+  await flipDispatch();
   await until(async () => (await days.inputValue()) === '99', 'the days saved elsewhere are hidden');
   assert.equal(await box.isChecked(), !on);
-  await patch({ default_board: { lanes: ids(was.default_board.lanes), options: names } });
+  await patch({ default_board: boardOf(was.default_board) });
+});
+
+test('a save whose answer is lost keeps the value and the tick put back meanwhile', async () => {
+  const { one } = await repoTwo();
+  const days = page.locator('#set-days');
+  const box = page.locator('.boxes input').first();
+  const was = await patchElsewhere(one, { logbook_days: 28 });
+  await page.reload();
+  await days.waitFor();
+  const on = await box.isChecked();
+
+  // The write lands; the answer breaks off once the value is typed back.
+  const lose = async (save: () => Promise<void>, back: () => Promise<void>) => {
+    let open = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    await page.route('**/settings', async (r) => {
+      if (r.request().method() !== 'PATCH') return r.continue();
+      await r.fetch();
+      await gate;
+      await r.abort();
+    });
+    await save();
+    await back();
+    open();
+    await page.getByRole('alert').waitFor();
+    await page.waitForTimeout(500); // the read after the save
+    await page.unrouteAll();
+  };
+
+  await days.fill('5');
+  await lose(() => days.press('Enter'), () => days.fill('28'));
+  assert.equal(await days.inputValue(), '28');
+  await box.click();
+  await lose(() => press('Save default board'), () => box.click());
+  assert.equal(await box.isChecked(), on);
+  await patchElsewhere(one, { logbook_days: was.logbook_days, default_board: boardOf(was.default_board) });
+});
+
+test('a typed value and a tick the server comes to hold hide nothing saved later', async () => {
+  const { one } = await repoTwo();
+  const days = page.locator('#set-days');
+  const box = page.locator('.boxes input').first();
+  const was = await patchElsewhere(one, { logbook_days: 28 });
+  await page.reload();
+  await days.waitFor();
+  const on = await box.isChecked();
+  await days.fill('99');
+  await box.click();
+
+  await patchElsewhere(one, { logbook_days: 99, default_board: boardOf(was.default_board, true) });
+  await flipDispatch();
+  await page.locator('p.saved').getByText('Saved').waitFor();
+  await page.waitForTimeout(500);
+  await patchElsewhere(one, { logbook_days: 14, default_board: boardOf(was.default_board) });
+  await flipDispatch();
+  await until(async () => (await days.inputValue()) === '14', 'the days saved later are hidden');
+  assert.equal(await box.isChecked(), on);
+  await patchElsewhere(one, { logbook_days: was.logbook_days });
+});
+
+test('a value typed back while a save of a left repo is out hides nothing saved later', async () => {
+  const { one, toTwo } = await repoTwo();
+  const days = page.locator('#set-days');
+  const was = await patchElsewhere(one, { logbook_days: 28 });
+  await page.reload();
+  await days.waitFor();
+
+  const release = await holdBack('PATCH', /\/settings$/, true);
+  await days.fill('5');
+  await days.press('Enter');
+  await toTwo();
+  await until(async () => (await page.locator('#set-model').inputValue()) === 'model-of-two', 'repo two never shown');
+  await days.fill('6');
+  await days.fill('28');
+  await release();
+  await page.unrouteAll();
+  await patchElsewhere(one, { logbook_days: 77 });
+  await flipDispatch();
+  await until(async () => (await days.inputValue()) === '77', 'the days saved later are hidden');
+  await patchElsewhere(one, { logbook_days: was.logbook_days });
 });
 
 // The roadmap of two repositories, a milestone of its own in each. Every call

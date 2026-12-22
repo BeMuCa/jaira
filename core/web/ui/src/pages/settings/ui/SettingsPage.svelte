@@ -38,6 +38,7 @@
   const shown = createShown(fetchSettings, (x) => {
     s = x.data;
     loadError = x.error;
+    if (!x.error) putBack();
   });
   $effect(() => {
     const r = repo;
@@ -67,7 +68,6 @@
       if (row === 'board') ticks = unsent(ticks, ticked);
     } catch (e) {
       errors[row] = (e as Error).message;
-      putBack(); // nothing was written: what equals the server is not unsaved
     }
   }
 

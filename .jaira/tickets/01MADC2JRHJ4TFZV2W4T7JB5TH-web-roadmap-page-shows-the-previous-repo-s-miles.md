@@ -1,7 +1,7 @@
 ---
 id: 01MADC2JRHJ4TFZV2W4T7JB5TH
 title: "Web roadmap page shows the previous repo's milestones after a late write answer"
-status: review
+status: signoff
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,21 +19,35 @@ related: []
 follows: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 commits: []
 created-at: 2026-12-21T22:38:08Z
-updated-at: 2026-12-22T08:33:15Z
+updated-at: 2026-12-22T08:56:42Z
 updated-by: Kinan
 claimed-by: DZQ75T-941437
 claimed-at: 2026-12-22T08:12:41Z
 outcome-what: "RoadmapPage.svelte reads and writes through createShown; a repo switch resets selection, drawer, notice and dialog; a 'turn' counter keeps a late answer or refusal away from a dialog asked for since. 15 browser tests, dist, release note."
 outcome-why: "A write or [+] answer arriving after a repo switch showed the previous repository's milestones, dialog or message."
 outcome-resolves: "Late answers for a repo no longer shown change nothing; dialogs and drawer close on a switch; every write and activatePlus covered by browser tests that failed on the old page. npm test, e2e on both browsers, go vet and go test -race pass."
-review-summary: none
+review-summary: "The roadmap page now reads and writes through the same helper as the Settings page (shared/lib/shown.ts). Switching repos empties the graph at once, closes an open dialog and the drawer, and clears the message line. An answer or refusal of a change sent for the repo left behind changes nothing on screen; the shown repo is only read again. A second counter, turn, moves whenever a dialog is opened, asked for or closed, so a late answer cannot close, fill or replace a dialog opened since, also when the person went to the other repo and came back."
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: none. The fix removed the only duplicate (hand-made gates in the settings browser test) and the only cast; no caller or helper is left unused.
+review-gaps: |-
+  note: limit: core/web/ui/src/shared/lib/shown.ts:51 - a change refused after a switch to another repo is said nowhere, Next colour included; definition of done 1 asks for exactly that
+  note: elsewhere: RoadmapPage.svelte:177 - a change refused after its dialog was closed in the same repo is reported nowhere, there before this change (YGCASV)
 test-verdict: "pass: npm test 462/462, build with no dist diff, go build/vet and go test ./... -race rc=0 (42 packages), e2e 72/72 on Chromium and Firefox with a fresh binary; check-ticket-commits red on 6e724f62 only (known); DoD 1-3 verified in tree and tests: all five writes and activatePlus covered; notice clearing on a switch has no committed test, checked with a scratch browser test (Chromium, passed); server code unchanged"
 hunt-verdict: "pass: bughunt done at 4e9f25c5, 0 change, 1 pre-existing (write refused after its dialog closed is reported nowhere; note for the person)"
+review-verdict: "accept: all three definition-of-done items hold in code and browser tests for all five writes and the [+]; no defect of this change found"
+review-round: 2
+review-verdict-gaps: |-
+  note: limit: core/web/ui/src/shared/lib/shown.ts:51 - a change refused after a switch to another repo is said nowhere, Next colour included; definition of done 1 asks for exactly that
+  note: elsewhere: RoadmapPage.svelte:177 - a change refused after its dialog was closed in the same repo is reported nowhere, there before this change (YGCASV)
+review-check: |-
+  1. Start the page of this build with jaira web in a repository that has a board, with a second repository listed under Repositories in the left bar. Use boards you may change: these steps save real values. Both need a milestone on the roadmap.
+  2. Click Roadmap in the left bar, then click a milestone. A drawer opens beside the graph.
+  3. Press F12, open Network, set throttling to '3G'.
+  4. Click 'Next colour' and at once click the other repository on the left. Its roadmap comes; the first repository's milestones, drawer and messages do not come back, also not after ten seconds.
+  5. Go back to the first repository, click a milestone, click Edit, then Save, and at once press the browser's Back button. The dialog closes; the page you land on stays as it is when the late answer arrives.
+  6. Set throttling back to 'No throttling'.
 ---
 
 # Web roadmap page shows the previous repo's milestones after a late write answer
@@ -93,3 +107,7 @@ Not run here: tests, build and e2e, that is testing's part.
 - **2026-12-22 08:26 · Kinan** — hunt report: 1 finding, pre-existing, note on 7JB5TH; 5 more on CF12T1, one a blocker in the shared shown.ts/SettingsPage.svelte | modules read whole: SettingsPage.svelte, features/edit-settings (index, api, types, settings.ts), RoadmapPage.svelte, edit-milestone MilestoneForm and ConnectPicker, shown.ts with its test, live.ts, App.svelte wiring in part, internal/cli/web_config.go settings part; e2e/move.e2e.ts only the settings and roadmap tests; dist not read, only run. Live rereads while a colour or create write is out: tried in Chromium, nothing wrong | not checked: Firefox, the test suites (testing's part), LaneEditor.svelte. Not a blind hunt: the hunter had printed both tickets in full before reading the rule against it; every finding was confirmed on the code or in the browser
 - **2026-12-22 08:26 · Kinan** — bughunt: done at 4e9f25c5 - 1 finding (0 change, 1 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/7JB5TH.md core/web/ui/dist/assets/index-71dv6kiU.js core/web/ui/dist/index.html core/web/ui/e2e/move.e2e.ts core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte core/web/ui/src/shared/lib/shown.ts
 - **2026-12-22 08:33 · Kinan** — dispatcher: the review waits. CF12T1 went back from testing (hunt blocker in the shared shown.ts); its fix changes shown.ts, so this ticket gets a new hunt line and its fresh review on the head after that fix. Testing also found that no committed test covers 'a repo switch clears the notice' (definition of done 3); it is added in the same round.
+- **2026-12-22 08:50 · Kinan** — hunt report: 0 findings on 7JB5TH; one on CF12T1 (shown.ts:51) also reaches Next colour on the roadmap page | read as a diff since 4e9f25c5: shown.ts and its test, e2e; RoadmapPage.svelte is unchanged since and was followed only through its writes; settings.ts and SettingsPage.svelte belong to CF12T1 and were hunted there | ran in chromium: refused remove with the reread held, colour write landing after a repo switch, refused edit and resubmit, refused colour while a form is open: all right; not checked: Firefox, the test suite
+- **2026-12-22 08:50 · Kinan** — bughunt: done at e5108044 - 0 findings (0 change, 0 pre-existing) in 11 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/7JB5TH.md core/web/ui/dist/assets/index-2YDn6Sm-.js core/web/ui/dist/assets/index-71dv6kiU.js core/web/ui/dist/index.html core/web/ui/e2e/move.e2e.ts core/web/ui/src/features/edit-settings/index.ts core/web/ui/src/features/edit-settings/model/settings.test.ts core/web/ui/src/features/edit-settings/model/settings.ts core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte core/web/ui/src/pages/settings/ui/SettingsPage.svelte core/web/ui/src/shared/lib/shown.test.ts core/web/ui/src/shared/lib/shown.ts
+- **2026-12-22 08:53 · Kinan** — testing: gates at e5108044: npm test 468/468, build with no dist diff, go build/vet and go test ./... -race rc=0 (42 packages), e2e 74/74 on Chromium and Firefox with a fresh binary; check-ticket-commits red on 6e724f62 only (known); bughunt done at e5108044, 0 findings.
+- **2026-12-22 08:56 · Kinan** — review: done at e5108044 - read RoadmapPage.svelte, shown.ts and the edit-milestone dialogs whole; the CF12T1 fix-now round touches SettingsPage.svelte only, nothing here

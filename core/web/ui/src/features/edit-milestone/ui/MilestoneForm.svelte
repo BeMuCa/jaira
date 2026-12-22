@@ -5,7 +5,7 @@
 
   // The form behind a new milestone (name, goal) and behind e (name, goal and
   // what it comes after). What the server refuses stays in the dialog as it
-  // said it; the page has re-read the roadmap by then, since a rename can land
+  // said it; the page re-reads the roadmap, since a rename can land
   // while the rest is refused.
   let { mode, where = '', placed = true, initial, onsubmit, oncancel }: {
     mode: 'create' | 'edit';
