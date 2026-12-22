@@ -19,7 +19,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:07Z
-updated-at: 2026-12-22T00:30:56Z
+updated-at: 2026-12-22T00:31:37Z
 updated-by: Kinan
 claimed-by: DZQ75T-1564629
 claimed-at: 2026-12-21T23:44:41Z
@@ -141,3 +141,4 @@ Left alone: Server.Handler() single-repo kept for tests/embedders, NoteItem, Hub
 - **2026-12-21 23:53 · Kinan** — review: done at d6307dd9
 - **2026-12-22 00:30 · Kinan** — teamlead 2026-12-22: umbrella now c0cb7f9b (78F7CD http.ts merged), take that head in before signoff and rerun gates on it. Workers: no rm -rf on variable paths (stops the tab on a permission prompt); use mktemp -d with literal paths, no deletes. svelte-check is not a gate.
 - **2026-12-22 00:30 · Kinan** — merge: origin/feat/web-board (a09dd15c) into feat/f1kznf. App.svelte: kept EpicsPage and their notify, release-notes, panel, keys imports; dropped the ReviewPage and unused epicsNotice imports. entities/ticket/index.ts: placeLabel and handleOf from theirs, no TicketDetail or fetchTicket. shared/api: kept HttpError. Header: their extra snippet plus our search flag. PanelSlot: theirs (children only); our epic chips are covered by the epics row of their Pickers, follow-ups included. web_board.go: detail carries both epics and panel. web_source.go: Ticket() stays deleted, their webNotes kept. TicketDetails.svelte: stays deleted, their only change was the placeLabel rename. core/web/web.go: restored the Note type, their panel needs it. dist rebuilt from source.
+- **2026-12-22 00:31 · Kinan** — merge: second merge, origin/feat/web-board (c0cb7f9b, adds 78F7CD). live.test.ts: our import line without epicsNotice plus their request import. http.ts auto-merged, HttpError export kept. dist rebuilt from source, the conflicting asset names removed.

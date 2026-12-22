@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { backoff, CLOSED, correction, correctionNotice, createLive, initialState, repoListState, type Deps, type LiveState, type RepoInfo, type Stream } from './live.ts';
+import { request } from '../api/http.ts';
 
 class FakeStream implements Stream {
   readyState = 1;
@@ -148,6 +149,19 @@ test('a board failing with another status keeps what was shown and says why', as
   await r.fail(B('a'), 500, 'boom');
   assert.deepEqual(r.state.data, { n: 1 });
   assert.equal(r.state.boardError, 'boom');
+});
+
+test('a board answer that breaks off leaves the board on screen and marks it stale', async () => {
+  const r = await started([repo('a')], ['a', '']);
+  await r.answer(B('a'), { n: 1 });
+  r.streams[0].emit('change', '{"repo":"a"}');
+  await r.answer('/api/repos', [repo('a')]);
+  // What the real request() makes of such an answer, handed to the store.
+  globalThis.fetch = async () => new Response('{"lanes":[', { status: 200 });
+  const e = await request(B('a')).catch((e) => e);
+  await r.fail(B('a'), e.status, e.message);
+  assert.deepEqual(r.state.data, { n: 1 });
+  assert.match(r.state.boardError, /broke off/);
 });
 
 test('a burst of change events: one load in flight and one queued', async () => {
