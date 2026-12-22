@@ -14,8 +14,8 @@ export const closesPanel = (e: KeyLike) =>
   !e.target?.closest?.(EDITABLE);
 
 // The board's own keys, the terminal board's: z widens the empty lanes, c
-// turns the band round a worked card off, b goes to the next board. Never
-// while typing, and never with a modifier (Ctrl-C is copy).
+// turns the band round a worked card off, b goes to the next board, m moves a
+// card. Never while typing, and never with a modifier (Ctrl-C is copy).
 export interface BoardKeyLike extends KeyLike {
   ctrlKey: boolean;
   metaKey: boolean;
@@ -28,9 +28,9 @@ export const keyTaken = (e: BoardKeyLike) =>
   e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !!e.target?.closest?.(EDITABLE);
 
 // Every key the page knows, once: the handlers look them up here and the ?
-// overlay lists them. `board` is the board page without an open ticket (and z,
-// c), `panel` an open ticket, `global` every page. A row whose name no handler
-// takes (move, open, back, search) is there to be listed.
+// overlay lists them. `board` is the board page without an open ticket (z, c
+// and m with one too), `panel` an open ticket, `global` every page. A row whose
+// name no handler takes (force, open, back, search) is there to be listed.
 export type Scope = 'board' | 'panel' | 'global';
 export interface KeyRow {
   name: string;
@@ -45,7 +45,7 @@ export const KEYS = [
   { scope: 'global', key: 'r', name: 'refresh', text: 'reload' },
   { scope: 'global', key: 'L', name: 'roadmap', text: 'milestone roadmap' },
   { scope: 'global', key: 'S', name: 'settings', text: 'settings' },
-  { scope: 'global', key: 'Escape', name: 'back', text: 'close the dialog, title box or panel, then clear the filter' },
+  { scope: 'global', key: 'Escape', name: 'back', text: 'close the dialog, title box or panel, then clear the picked cards, then the filter' },
   { scope: 'board', key: 'n', name: 'new', text: 'new ticket' },
   { scope: 'board', key: '/', name: 'filter', text: 'filter' },
   { scope: 'board', key: 'u', name: 'people', text: 'pick people' },
@@ -61,7 +61,8 @@ export const KEYS = [
   { scope: 'board', key: 'g', name: 'first', text: 'first card' },
   { scope: 'board', key: 'G', name: 'last', text: 'last card' },
   { scope: 'board', key: 'Enter', name: 'open', text: 'open the card' },
-  { scope: 'board', key: 'm', name: 'move', text: 'move to a lane' },
+  { scope: 'board', key: 'm', name: 'move', text: 'move the picked cards, else the open or current ticket' },
+  { scope: 'board', key: 'f', name: 'force', text: 'force a refused move, in its dialog' },
   { scope: 'board', key: 'z', name: 'widen', text: 'widen empty lanes' },
   { scope: 'board', key: 'c', name: 'band', text: 'worked band on or off' },
   { scope: 'board', key: 'b', name: 'board', text: 'next board' },

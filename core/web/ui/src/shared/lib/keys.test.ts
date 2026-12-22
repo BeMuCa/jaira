@@ -75,6 +75,11 @@ test('controlOwns: Enter on a button or link and arrows in a list stay with the 
   assert.equal(controlOwns(press('Enter', { target: inside('ul') })), false);
 });
 
+test('m is the move key, M the milestone picker', () => {
+  assert.equal(boardKey(press('m')), 'move');
+  assert.equal(boardKey(press('M')), 'milestone');
+});
+
 test('no key is listed twice in one scope', async () => {
   const { KEYS } = await import('./keys.ts');
   const seen = KEYS.map((r) => `${r.scope} ${r.key}`);

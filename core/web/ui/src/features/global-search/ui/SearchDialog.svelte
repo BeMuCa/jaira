@@ -62,7 +62,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<dialog use:open onclose={onclose} onkeydown={key} aria-label="Search all repositories">
+<dialog class="modal" use:open onclose={onclose} onkeydown={key} aria-label="Search all repositories">
   <input bind:value={text} oninput={typed} placeholder="Search all repositories" aria-label="Search all repositories" />
   <div class="results" bind:this={list} role="listbox" aria-label="Results">
     {#each groups as g (g.hits[0].repo)}
@@ -83,8 +83,7 @@
 </dialog>
 
 <style>
-  dialog { width: min(40rem, 94vw); max-height: 80vh; margin-top: 8vh; padding: 0.75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
-  dialog::backdrop { background: #0006; }
+  dialog.modal { width: min(40rem, 94vw); max-height: 80vh; margin-top: 8vh; padding: 0.75rem; }
   input { width: 100%; padding: 0.5rem 0.65rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
   .results { max-height: 60vh; overflow-y: auto; }
   h3 { margin: 0.75rem 0 0.25rem; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }

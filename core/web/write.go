@@ -87,6 +87,10 @@ type MoveInput struct {
 	What     string `json:"what"`
 	Why      string `json:"why"`
 	Resolves string `json:"resolves"`
+	// From is the lane the page showed the ticket in. A ticket that is
+	// elsewhere by the time of the write is refused and nothing is written;
+	// Force does not override it. Empty is not checked.
+	From string `json:"from"`
 }
 
 // MoveRefusal is a move the board refused, as data a page can show: why, whether
@@ -133,8 +137,11 @@ type MoveResult struct {
 	Error string `json:"error,omitempty"`
 	// Status is what the single move would have answered: 404 for a ticket
 	// that is not there, 409 for a refusal or a stale one.
-	Status int            `json:"status,omitempty"`
-	Ticket map[string]any `json:"ticket,omitempty"`
+	Status int `json:"status,omitempty"`
+	// Elsewhere says the ticket has left the lane from names: the one 409 a
+	// retry cannot get past.
+	Elsewhere bool           `json:"elsewhere,omitempty"`
+	Ticket    map[string]any `json:"ticket,omitempty"`
 }
 
 // Fail records why the move did not land: a refusal with its data, anything
@@ -174,8 +181,10 @@ type Writer interface {
 	// notes are what the landed move reports besides moved.
 	Move(id string, in MoveInput) (MoveNotes, error)
 	// MoveMany moves each ticket on its own gates, one result per distinct id
-	// in the order given; one refusal never stops the others.
-	MoveMany(ids []string, in MoveInput) []MoveResult
+	// in the order given; one refusal never stops the others. from is
+	// MoveInput.From per ticket, keyed by any spelling of its id; in.From is not
+	// read. A key that names none of ids is ErrInvalid and nothing moves.
+	MoveMany(ids []string, in MoveInput, from map[string]string) ([]MoveResult, error)
 	// Delete removes the file for good; confirm must be the ticket's handle.
 	// A version refuses it when the ticket was written since that read.
 	Delete(id, confirm, version string) error
@@ -285,7 +294,7 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("POST "+t+"/{id}/move", h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		var in MoveInput
-		if err := need(w, r, &in, `{"to": "<lane>", "force": false, "question": ..., "reason": ..., "note": ..., "what": ..., "why": ..., "resolves": ...}`); err != nil {
+		if err := need(w, r, &in, `{"to": "<lane>", "from": "<lane>", "force": false, "question": ..., "reason": ..., "note": ..., "what": ..., "why": ..., "resolves": ...}`); err != nil {
 			return "", MoveNotes{}, err
 		}
 		notes, err := hd.Writer.Move(id, in)
@@ -409,8 +418,10 @@ func (h *Hub) moveMany(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		IDs []string `json:"ids"`
 		MoveInput
+		// Shadows MoveInput's: one lane per ticket.
+		From map[string]string `json:"from"`
 	}
-	err := need(w, r, &in, `{"ids": ["<ticket>"], "to": "<lane>", "force": false, ...}`)
+	err := need(w, r, &in, `{"ids": ["<ticket>"], "to": "<lane>", "from": {"<ticket>": "<lane>"}, "force": false, ...}`)
 	if err == nil && len(in.IDs) == 0 {
 		err = fmt.Errorf("ids names no ticket: %w", ErrInvalid)
 	}
@@ -418,7 +429,11 @@ func (h *Hub) moveMany(w http.ResponseWriter, r *http.Request) {
 		writeError(w, statusOf(err), err)
 		return
 	}
-	results := hd.Writer.MoveMany(in.IDs, in.MoveInput)
+	results, err := hd.Writer.MoveMany(in.IDs, in.MoveInput, in.From)
+	if err != nil {
+		writeError(w, statusOf(err), err)
+		return
+	}
 	for i := range results {
 		if results[i].Moved {
 			if t, err := hd.Board.Detail(results[i].ID); err == nil {

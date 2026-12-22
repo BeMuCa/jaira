@@ -27,7 +27,7 @@
   import { install, installApp } from './model/install.svelte';
   import { go, route } from './model/route.svelte';
   import { shell } from './model/shell.svelte';
-  import { live, refresh, select, start } from './model/store.svelte';
+  import { live, pause, refresh, resume, select, start } from './model/store.svelte';
   import { setMode, theme } from './model/theme.svelte';
 
   onMount(start);
@@ -269,6 +269,8 @@
             <BoardPage
               data={live.data}
               repo={live.repo}
+              hold={(on) => (on ? pause() : resume())}
+              {refresh}
               {show}
               filter={route.q}
               onaction={act}
@@ -381,7 +383,7 @@
 <style>
   .shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .main.covered { display: none; }
+  .main.covered { position: absolute; inset: 0; visibility: hidden; }
   .view { flex: 1; min-height: 0; overflow: auto; }
   .state { padding: 1.25rem; }
   .state.full { padding: 0; height: 100%; }
