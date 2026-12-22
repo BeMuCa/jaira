@@ -46,16 +46,28 @@ your head that the board does not know:
 ## When you wait
 
 A worker that ends its turn to wait — for the bug hunter, a fresh-lane agent,
-the parent's answer — looks from outside exactly like one that hangs. So
-before you end a turn to wait, say on what:
+a long test run — looks from outside exactly like one that hangs. So
+before you end a turn to wait, say on what, on the ticket and nowhere else:
 
-- `jaira note <id> "waiting: <what> (<agent or session>) since <HH:MM>"`
-- started with `--parent`, send the same line to the parent with `SendMessage`
+```bash
+jaira note <id> "waiting: <what> (<agent or session>) since <HH:MM>"
+```
+
+`waiting:` is only for what goes on without a person: an agent, a test run,
+CI. Where a person has to do or answer something first — start a service, run a
+command, allow a push, pick an option — it is never `waiting:`, however much
+you only wait. Send the parent a message whose first line is
+`needs you: <what, in one line>`, every time, and write the same line on the
+ticket. Without a parent, say it in your tab.
+
+Never send a `waiting:` line to the parent: it wakes a session for a whole turn to
+tell it that nothing is wanted. The cockpit watches your tab and the ticket,
+and wakes the teamlead itself when both stand still for 20 minutes.
 
 What comes back is the hand-back, whatever shape it arrives in: a
-task-notification, an agent's message, or one line that only says
-`[shortened by jaira-cockpit] <ID> — full report: /cockpit report <ID>`. That
-line is not noise and not a link for the person — it is your agent's report.
+task-notification, an agent's message, or a text that starts with
+`[shortened by jaira-cockpit] <ID>` and ends with where the full report is.
+That is not noise and not a link for the person — it is your agent's report.
 Read the result off the board (`jaira show <id> --json`, the agent's note) and
 carry on in the same turn. Never end a turn on a hand-back without either the
 next step done or a new `waiting:` note.
@@ -434,12 +446,17 @@ Stop and report the moment any of these is true:
 
 ## Do not swallow what the human should hear
 
-Report per lane, not only at the end: one line upward when a lane finishes —
-the lane, and the single thing a person would want to know from it. A decision
+Report per lane, not only at the end — as a `jaira note`: one line when a lane
+finishes, with the single thing a person would want to know from it. A decision
 taken, a surprise found, a number measured. A lane that produced nothing worth
-saying gets "done" and nothing else. One line, never a paragraph: every line
-you send the parent stays in the teamlead's context for the rest of its
-session.
+saying gets no line; its move is on the ticket.
+
+**Where things stand goes onto the ticket, never to the parent.** Every message
+costs the teamlead a turn over its whole context. The parent gets a
+`SendMessage` for four things only: a question, a `needs you:`, a failure you
+cannot get past yourself, and the report at the end. "Testing done, waiting for
+the bug hunt" is none of them. The cockpit holds such a message back, so
+nobody acts on it; put nothing in one that somebody has to read.
 
 ## Handing it on for acceptance
 
@@ -501,8 +518,9 @@ jaira: <ID> <from> -> <to> · branch: <branch> · commits: <first>..<last> (<n>)
   it comes last and may hold any text
 
 Keys and their order are fixed; an empty value is `-`, never a missing key.
-The cockpit shortens the report to this line and keeps the rest for
-`/cockpit report <ID>`; a report without it shows only the ticket id.
+The cockpit passes a short report on whole; from a long one it keeps this
+line, the first line, the questions and the `needs you:` line, and the rest is
+in `/cockpit report <ID>`.
 
 Started with `--parent`, the short report — the status line, and the
 `needs you:` line where there is one — goes to the parent with `SendMessage`.

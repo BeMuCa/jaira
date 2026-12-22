@@ -1,7 +1,7 @@
 ---
 id: 01MAEWMQ8JH7YYDR1A2G0XSYXV
 title: Zwei Tests messen Sekunden und sind auf einer vollen Maschine rot
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,33 +17,39 @@ tags:
   - ci
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 372ff287acd9365b2f90b23f266130712042d9f9
+  - d37ea3d6f0b77401e9463ab179083169dc2b18f7
+  - 2ddbdc03c4c713770e32915632836759a816beb1
 created-at: 2026-12-22T12:46:54Z
-updated-at: 2026-12-22T15:40:27Z
+updated-at: 2026-12-22T17:52:29Z
 updated-by: Sascha
-claimed-by: NX2CFP-2257120
-claimed-at: 2026-12-22T13:59:03Z
+claimed-by: NX2CFP-492628
+claimed-at: 2026-12-22T15:49:19Z
 outcome-what: "Beide Tests pruefen Verhalten statt Uhrzeit: die zwei Schreiber treffen sich je Runde neu, und 'hangs' prueft eine Datei, die nur ein ueberlebendes Kind schreibt. Die Tests von core/role laufen unter WSL ohne die /mnt-Ordner im PATH."
 outcome-why: "Kein echter Fehler: langsames fsync liess den zweiten Schreiber am Lock verhungern, und die 20-s-Grenze mass den ganzen reap.sh-Lauf. Geprueft: Nebenlaeufigkeit (Lock-Mutanten rot), Fehlerwege (ueberlebendes Kind rot), Eingaben und Rechte nicht betroffen, nur Tests geaendert."
 outcome-resolves: go test wird bei diesen zwei Tests durch Last allein nicht mehr rot; ein haengendes Lock oder ein ueberlebendes Kind faellt weiter auf.
-review-summary: "Nur Tests geaendert, dazu der ausgelieferte Text der Lane in-progress (gleich mit core/lane/builtin). 1) TestUpdateTwoWritersAtOnce: zwei Schreiber starten je Runde neu (20 Runden), statt je 50-mal ohne Pause zu schreiben; keiner wartet laenger als eine Schreibung, und das Ergebnis wird nach jeder Runde geprueft. 2) hangs: statt 20 s auf der Uhr prueft der Test eine Datei, die nur ein Kind schreibt, das den Timeout ueberlebt. 3) Die Tests von core/role lassen unter WSL die langsamen /mnt-Ordner aus dem PATH. Selbst geprueft an d37ea3d6f: 16 Schleifen auf 16 Kernen, settings 10/10 mit -race, reap 3/3; beide Pakete ganz gruen; Lock nie frei, kein Lock und ueberlebendes Kind machen die Tests rot."
+review-summary: "Delta-Review ab d37ea3d6f (8 Zeilen in core/role/main_test.go). Der PATH-Filter der Tests in core/role nimmt unter WSL jetzt nur noch Windows-Laufwerke heraus (/mnt/c, /mnt/d ...); eine Linux-Platte wie /mnt/data/go/bin bleibt. Damit ist der einzige fix-now-Punkt aus Runde 1 erledigt. Unveraendert der Rest: die zwei Schreiber treffen sich je Runde neu, statt sich am Lock auszuhungern, und 'hangs' prueft eine Datei, die nur ein ueberlebendes Kind schreibt, statt 20 Sekunden zu messen."
 review-gaps: |-
-  note: edge: fix-now: core/role/main_test.go:36 dropWindowsPath wirft unter WSL jeden PATH-Ordner unter /mnt/ weg, auch /mnt/data/go/bin auf einer Linux-Platte; Folge "go: executable file not found", rot ohne echten Fehler (vom Bughunt nachgestellt). Fix: nur Laufwerksbuchstaben treffen, z.B. regexp ^/mnt/[a-z](/|$)
-  note: limit: core/ticket/store.go:1773 das Lock ist nicht fair: wer pausenlos schreibt, kann einen Wartenden nach 5 s in den Fehler treiben; das Ticket laesst das bewusst so, im Betrieb schreibt niemand so
+  note: limit: core/role/main_test.go:29 ein Linux-Ordner, der auf einem Laufwerksbuchstaben eingehaengt ist (/mnt/f/bin), faellt weiter weg; am Ticket bewusst so notiert, der Fehler ist laut
+  note: limit: core/settings/settings_test.go TestUpdateTwoWritersAtOnce haengt weiter am 5-s-Limit des Locks (core/ticket/store.go:68): dauert eine einzige Schreibung laenger, wird er rot; gemessen rund 0,2 s je Schreibung, einmal beim parallelen Bauen rund 1 s
+  note: limit: core/ticket/store.go:1773 das Lock ist nicht fair: wer pausenlos schreibt, kann einen Wartenden nach 5 s in den Fehler treiben; das Ticket laesst das bewusst so
   note: elsewhere: internal/tui und internal/cli koennen auf voller Maschine weiter in das 600-s-Limit von go test laufen (gemessen in der Lane testing, von mir nicht wiederholt); neues Ticket
-test-verdict: "pass: alle Tests mit -race gruen, aber nicht in einem Lauf: internal/tui lief zuerst in das 20-min-Limit (Last, kein Haengen), dann in 4 Teilen 468/468 gruen; core/role und core/settings getrennt gruen; vet Linux und Windows sauber; DoD 1-3 geprueft; unter Last je 10/10 gruen; Fehlerwege: Lock nie frei, ohne Lock, ueberlebendes Kind -> jeweils rot; zwei Schreiber: beide Schreibungen in jeder der 20 Runden da"
-hunt-verdict: "pass: bughunt done at d37ea3d6f, 1 change (kein Blocker, als edge-Notiz), 0 pre-existing"
-review-verdict: "accept: DoD 1-3 erfuellt, kein Blocker; eine kleine Luecke im PATH-Filter geht einmal zurueck"
-review-round: 1
+test-verdict: "pass: Runde 2, nur der Fix 2ddbdc03c: core/role ganz mit -race gruen (RC=0), vet sauber; Filter geprueft: /mnt/c/Windows und /mnt/d fallen weg, /mnt/data/go/bin, /mnt/wsl/x und /mnt bleiben. Der Fix schreibt nichts. Runde 1: alle Pakete gruen, internal/tui in 4 Teilen"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
+review-verdict: "accept: DoD 1-3 erfuellt, der fix-now-Punkt aus Runde 1 ist geschlossen, kein Blocker"
+review-round: 2
 review-check: |-
   1. cd /home/alex/projects/.worktrees/jaira-0xsyxv
-  2. go test -count=1 ./core/settings -run TestUpdateTwoWritersAtOnce - es erscheint "ok"
-  3. go test -count=1 ./core/role -run TestReapTearsDownWhatTheSetupBuilt - es erscheint "ok", auch wenn es auf voller Maschine ein bis drei Minuten dauert
-  4. Gegenprobe: in core/role/builtin/jaira-dispatcher/scripts/reap.sh Zeile 503 hinter "$tbin" das Wort --foreground einfuegen und Schritt 3 wiederholen - nach etwa zwei Minuten erscheint FAIL mit "outlived the timeout"
-  5. git checkout core/role/builtin/jaira-dispatcher/scripts/reap.sh - die Gegenprobe ist zurueckgenommen
+  2. go test -count=1 ./core/settings -run TestUpdateTwoWritersAtOnce - es erscheint "ok", meist nach 10 bis 40 Sekunden
+  3. go test -count=1 ./core/role -run TestReapTearsDownWhatTheSetupBuilt - es erscheint "ok", auf voller Maschine nach ein bis drei Minuten
+  4. Gegenprobe: sed -i 's/rc=0; "$tbin" -k/rc=0; "$tbin" --foreground -k/' core/role/builtin/jaira-dispatcher/scripts/reap.sh
+  5. Schritt 3 wiederholen - nach etwa zwei Minuten erscheint FAIL mit "outlived the timeout"
+  6. git checkout core/role/builtin/jaira-dispatcher/scripts/reap.sh - die Gegenprobe ist zurueckgenommen
 review-verdict-gaps: |-
-  note: edge: fix-now: core/role/main_test.go:36 dropWindowsPath wirft unter WSL jeden PATH-Ordner unter /mnt/ weg, auch /mnt/data/go/bin auf einer Linux-Platte; Folge "go: executable file not found", rot ohne echten Fehler (vom Bughunt nachgestellt). Fix: nur Laufwerksbuchstaben treffen, z.B. regexp ^/mnt/[a-z](/|$)
-  note: limit: core/ticket/store.go:1773 das Lock ist nicht fair: wer pausenlos schreibt, kann einen Wartenden nach 5 s in den Fehler treiben; das Ticket laesst das bewusst so, im Betrieb schreibt niemand so
+  note: limit: core/role/main_test.go:29 ein Linux-Ordner, der auf einem Laufwerksbuchstaben eingehaengt ist (/mnt/f/bin), faellt weiter weg; am Ticket bewusst so notiert, der Fehler ist laut
+  note: limit: core/settings/settings_test.go TestUpdateTwoWritersAtOnce haengt weiter am 5-s-Limit des Locks (core/ticket/store.go:68): dauert eine einzige Schreibung laenger, wird er rot; gemessen rund 0,2 s je Schreibung, einmal beim parallelen Bauen rund 1 s
+  note: limit: core/ticket/store.go:1773 das Lock ist nicht fair: wer pausenlos schreibt, kann einen Wartenden nach 5 s in den Fehler treiben; das Ticket laesst das bewusst so
   note: elsewhere: internal/tui und internal/cli koennen auf voller Maschine weiter in das 600-s-Limit von go test laufen (gemessen in der Lane testing, von mir nicht wiederholt); neues Ticket
 round: 2
 back-from: review
@@ -94,3 +100,16 @@ stop-after-fix: "true"
 - **2026-12-22 15:38 · Sascha** — review: done at d37ea3d6f
 - **2026-12-22 15:38 · Sascha** — review: fix-now: note: edge: fix-now: core/role/main_test.go:36 dropWindowsPath wirft unter WSL jeden PATH-Ordner unter /mnt/ weg, auch /mnt/data/go/bin auf einer Linux-Platte; Folge "go: executable file not found", rot ohne echten Fehler (vom Bughunt nachgestellt). Fix: nur Laufwerksbuchstaben treffen, z.B. regexp ^/mnt/[a-z](/|$)
 - **2026-12-22 15:39 · Sascha** — stop-after-fix gesetzt: der Fix ist unter 50 Zeilen, ohne Lock und Parser. fix-now erledigt: core/role/main_test.go laesst nur noch Laufwerke /mnt/<buchstabe> weg; /mnt/data/go/bin bleibt. Offen bleibt Linux-Go per Bind-Mount auf einem Laufwerksbuchstaben (/mnt/f/bin): nur eine 9p-Pruefung deckte das ab, groesser als der Fall wert ist.
+- **2026-12-22 15:41 · Sascha** — waiting: core/role mit -race nach dem Fix seit 16:41
+- **2026-12-22 15:44 · Sascha** — waiting: review Runde 2 (frischer Subagent) seit 16:44
+- **2026-12-22 15:49 · Sascha** — review: done at 2ddbdc03c
+- **2026-12-22 15:50 · Sascha** — report: zwei Tests pruefen Verhalten statt Sekunden, core/role-Tests ohne Windows-Laufwerke im PATH; Branch auf origin gepusht, kein PR | signoff, context 161k of 1000k (vor dem Review gemessen), cache warm 60 min | offen: Abnahme durch Alex; internal/tui (>20 min) und internal/cli (886 s) brauchen auf voller Maschine laenger als das Standardlimit, neues Ticket ist seine Entscheidung
+- **2026-12-22 16:07 · Sascha** — Korrektur zur report-Notiz: der Branch ist NICHT gepusht. git push origin scheiterte: 'Could not resolve hostname github.com: Temporary failure in name resolution'. waiting: Push-Wiederholung im Hintergrund, bis 25 min, seit 17:07
+- **2026-12-22 17:48 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: core/role/main_test.go:29 ein Linux-Ordner, der auf einem Laufwerksbuchstaben eingehaengt ist (/mnt/f/bin), faellt weiter weg; am Ticket bewusst so notiert, der Fehler ist laut
+- note: limit: core/settings/settings_test.go TestUpdateTwoWritersAtOnce haengt weiter am 5-s-Limit des Locks (core/ticket/store.go:68): dauert eine einzige Schreibung laenger, wird er rot; gemessen rund 0,2 s je Schreibung, einmal beim parallelen Bauen rund 1 s
+- note: limit: core/ticket/store.go:1773 das Lock ist nicht fair: wer pausenlos schreibt, kann einen Wartenden nach 5 s in den Fehler treiben; das Ticket laesst das bewusst so
+- note: elsewhere: internal/tui und internal/cli koennen auf voller Maschine weiter in das 600-s-Limit von go test laufen (gemessen in der Lane testing, von mir nicht wiederholt); neues Ticket
+- **2026-12-22 17:48 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-22 17:48 · Sascha** — parent session (neu nach Absturz 17:08): uds:/run/user/1000/cc-socks/9143.sock
+- **2026-12-22 17:48 · Sascha** — Korrektur: feat/0xsyxv ist jetzt auf origin, 2ddbdc03c, mit ls-remote geprueft. waiting: Follow-up-Hunt auf HEAD (frischer Subagent) seit 18:48

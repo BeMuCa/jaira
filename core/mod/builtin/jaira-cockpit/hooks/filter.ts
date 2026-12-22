@@ -14,13 +14,19 @@ type SessionAppendInput = Args<'session.append'>
 // so the key carries the project and the report the session it came from.
 // `seen` is set once /cockpit report or the report tool has shown it: read
 // once, in any session of the project, it is no longer news. Reports kept
-// before the flag existed have none and count as unseen.
-export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean }
+// before the flag existed have none and count as unseen. `held` is set on a
+// message that never reached the conversation (triage.ts); `brief` on one the
+// cockpit wrote itself about a press of the person, as it is told later. `told`
+// is set once a later message carried word of it, and names that message.
+export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; brief?: string; told?: string }
 
 const PREFIX = 'report:'
 // The store holds 4 MiB of JSON in all: 20 tickets of 10 reports of 12,000
 // characters stay well below it per project, escaping included.
 export const REPORTS_PER_TICKET = 10
+// Held messages are counted apart: they come several to a lane, and must not
+// push out the reports the conversation was pointed at.
+export const HELD_PER_TICKET = 20
 export const TICKETS = 20
 export const REPORT_CHARS = 12_000
 
@@ -58,13 +64,53 @@ export function projectKeys(keys: readonly string[], project: string): string[] 
 // no project, so no project may show them.
 export const isUnscoped = (key: string) => /^report:[0-9A-Z]{6}$/.test(key)
 
+// A ticket's reports, newest first, cut to what is kept of each sort. One
+// nobody read yet goes last: the conversation was pointed at it, while a short
+// one it read whole is kept as read.
+export function capped(reports: readonly Report[]): Report[] {
+  const over = (rows: readonly Report[], cap: number) =>
+    [...rows.filter(r => r.seen === true).reverse(), ...rows.filter(r => r.seen !== true).reverse()].slice(0, Math.max(0, rows.length - cap))
+  const gone = new Set([...over(reports.filter(r => r.held === true), HELD_PER_TICKET), ...over(reports.filter(r => r.held !== true), REPORTS_PER_TICKET)])
+  return reports.filter(r => !gone.has(r))
+}
+
+// What went by since the conversation last heard anything, as the one line that
+// rides along with the next message: the presses by name, held reports as a
+// count per ticket. undefined: nothing. Only what this session held back; a
+// chat beside the teamlead's must not take the word away from it.
+const ASIDE_ITEMS = 8
+export const isAside = (r: Report, session: string) => r.held === true && r.told === undefined && r.session === session
+export function asideOf(rows: ReadonlyArray<readonly [string, Report[]]>, session: string): string | undefined {
+  const mine = rows.map(([k, reports]) => ({ id: ticketOfKey(k), held: reports.filter(r => isAside(r, session)) })).filter(x => x.held.length > 0)
+  const done = mine.flatMap(x => x.held).filter(r => r.brief !== undefined).sort((a, b) => a.at.localeCompare(b.at)).map(r => r.brief!)
+  const held = mine.map(x => ({ id: x.id, n: x.held.filter(r => r.brief === undefined).length })).filter(x => x.n > 0)
+  if (done.length + held.length === 0) return undefined
+  const more = (all: number) => (all > ASIDE_ITEMS ? [`+${all - ASIDE_ITEMS} more`] : [])
+  return words.aside([
+    ...done.slice(0, ASIDE_ITEMS), ...more(done.length),
+    ...(held.length === 0 ? [] : [words.heldReports([...held.slice(0, ASIDE_ITEMS).map(x => `${x.id} ${x.n}`), ...more(held.length)])]),
+  ])
+}
+
+// Held and unread longer than this, a message is history: the band drops it,
+// /cockpit report still has it.
+const HELD_SHOWN_MS = 24 * 60 * 60_000
+
+// The band's row: how many held messages of each ticket nobody has read,
+// most recent ticket first.
+export function heldOf(rows: ReadonlyArray<readonly [string, Report[]]>, now: number): { id: string; n: number }[] {
+  return rows
+    .map(([k, reports]) => ({ id: ticketOfKey(k), n: reports.filter(r => r.held === true && r.brief === undefined && r.seen !== true && now - Date.parse(r.at) < HELD_SHOWN_MS).length }))
+    .filter(x => x.n > 0)
+}
+
 export function clipReport(text: string): string {
   return text.length <= REPORT_CHARS ? text : `${text.slice(0, REPORT_CHARS)}\n[… cut at ${REPORT_CHARS} characters]`
 }
 
 // A delivery already shortened at `session.receive` reaches `prompt.submit`
 // again; it is not a report a second time.
-export const DIGESTED = /\/cockpit report [0-9A-Z]{6}$/
+export const DIGESTED = /\/cockpit report [0-9A-Z]{6}\s*(?:$|<\/|<artifact-)/
 // The notification itself, without the warning the engine wraps it in.
 export const NOTIFICATION = /<task-notification>[\s\S]*?<\/task-notification>/
 
@@ -128,7 +174,7 @@ export function showReport(ticket: string, kept: readonly Report[], all: boolean
   if (reports.length === 0) return words.nothingNew(ticket, kept.length)
   return reports
     .map((r, i) => {
-      const head = [ticket, `${i + 1} ${words.of} ${reports.length}`, stamp(r.at), r.origin, r.session ? `session ${r.session}` : '']
+      const head = [ticket, `${i + 1} ${words.of} ${reports.length}`, stamp(r.at), r.origin, r.held === true ? words.held : '', r.session ? `session ${r.session}` : '']
         .filter(p => p !== '')
         .join(' · ')
       return `── ${head} ──\n${body(r.text)}`

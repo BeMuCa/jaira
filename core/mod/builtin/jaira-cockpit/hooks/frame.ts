@@ -8,6 +8,30 @@ const HANDBACK = /\[Subagent hand-back\][\s\S]*?The report follows:\s*\n/
 const AGENT_MESSAGE = /<agent-message\b[^>]*>\s*([\s\S]*?)\s*<\/agent-message>/
 const NOTIFICATION = /<task-notification>([\s\S]*?)<\/task-notification>/
 
+// Another session's message: its text between the engine's tags, and under it
+// the engine's own paragraph about what that session has read. The last of
+// each is the engine's: one the message quotes stands before it.
+const PEER_OPEN = /^\s*<cross-session-message\b[^\n]*?>[ \t]*\n/
+const PEER_CLOSE = '</cross-session-message>'
+const PEER_NOTE = '<artifact-content-authored-by-others/>'
+
+// What another session wrote, as it stands in `text`; undefined where the text
+// is no such message. A digest takes its place inside the frame, so the
+// address to answer to and the engine's paragraph stay.
+export function peerText(text: string): string | undefined {
+  const open = PEER_OPEN.exec(text)
+  const close = text.lastIndexOf(PEER_CLOSE)
+  if (open === null || close < open[0].length) return undefined
+  const inner = text.slice(open[0].length, close)
+  const note = inner.lastIndexOf(PEER_NOTE)
+  return (note < 0 ? inner : inner.slice(0, note)).trim()
+}
+
+// The name the sending session goes by: a worker's names its ticket.
+export function peerName(text: string): string {
+  return /\bfrom-name="([^"]*)"/.exec(PEER_OPEN.exec(text)?.[0] ?? '')?.[1] ?? ''
+}
+
 function tag(xml: string, name: string): string | undefined {
   return new RegExp(`<${name}>\\s*([\\s\\S]*?)\\s*</${name}>`).exec(xml)?.[1]
 }
@@ -18,6 +42,8 @@ function dedent(text: string): string {
 
 // What the agent itself said, with no frame of the engine's around it.
 export function body(text: string): string {
+  const peer = peerText(text)
+  if (peer !== undefined) return peer
   const handback = HANDBACK.exec(text)
   if (handback !== null) return dedent(text.slice(handback.index + handback[0].length)).trim()
   const message = AGENT_MESSAGE.exec(text)

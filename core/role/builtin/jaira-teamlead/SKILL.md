@@ -398,7 +398,10 @@ The cockpit's Give back button decides by itself, and so does its Accept into
 a lane an agent works: the line it hands you names the worker that carries on
 (`worker that carried it …`, `worker new …`), so start none beside it. Where
 it says `worker none` or that the worker was not reached, do what the line or
-the ticket's note says. When you send it back:
+the ticket's note says. A press that leaves you nothing to do starts no turn: it
+comes with a later message, as one line `[jaira-cockpit] Meanwhile, nothing for
+you to do: ...`. Take note of it and answer the message it came with. When you
+send it back:
 
 1. Ask the `workers` tool. The ticket's line ends in
    `next round: same worker (…)` or `next round: new worker (…)`. That is the
