@@ -1,7 +1,7 @@
 ---
 id: 01MAECYV6X7JPTVMR5TYW4KK5T
 title: "Das Cockpit haelt Zwischenmeldungen der Worker zurueck, statt den Teamlead damit zu wecken"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T08:12:49Z
-updated-at: 2026-12-22T09:55:38Z
+updated-at: 2026-12-22T10:05:19Z
 updated-by: Sascha
 claimed-by: NX2CFP-79311
 claimed-at: 2026-12-22T08:56:13Z
@@ -30,13 +30,13 @@ outcome-what: "Das Cockpit sortiert jede Nachricht eines Workers nach Regeln: Zw
 outcome-why: "Jede Zwischenmeldung und jeder Klick kostete einen Modellzug mit dem ganzen Kontext des Teamleads, und eine Frage ging in der gekuerzten Zeile verloren; der Worker wartete rund 40 Minuten."
 outcome-resolves: "Der Teamlead wird nur geweckt, wenn er etwas zu tun hat; Fragen, 'needs you', Fehler und Endstaende kommen immer an, zurueckgehaltenes bleibt im Cockpit lesbar."
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "Runde 1: mineOr statt doppelter Pruefung. Runde 2: capped() auf eine Reihenfolge gekuerzt (gelesene zuerst weg), Board-Schalter ohne 'in'-Pruefung. Gelassen: alte Typfehler von 'claude plugin validate'."
 test-verdict: "pass: go test ./... RC=0, Cockpit-Tests gruen, live: Accept ohne Folgen weckt nicht und kommt mit der naechsten Nachricht, Accept mit frei gewordenem Ticket weckt, Accept ohne Commit abgelehnt ohne Aenderung"
-hunt-verdict: "fail: 3 Blocker aus dieser Aenderung (Fehlerworte, andere Boards, told ohne Anzeige)"
+hunt-verdict: "fail: Teilerfolg bei Tests gilt als Zwischenstand; ungelesenes Board wird beim Accept nicht gemeldet"
 ---
 
 # Das Cockpit haelt Zwischenmeldungen der Worker zurueck, statt den Teamlead damit zu wecken
@@ -108,3 +108,8 @@ hunt-verdict: "fail: 3 Blocker aus dieser Aenderung (Fehlerworte, andere Boards,
 - **2026-12-22 09:43 · Sascha** — bughunt: done at 8e330daa0 - 6 findings (6 change, 0 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/triage.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/cockpit.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/W4KK5T.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256
 - **2026-12-22 09:53 · Sascha** — fix nach bughunt 1: alle 6 Funde. (1) Regel statt laengerer Wortliste: was ueber Tests, Build oder Checks gesagt wird, muss gut ausgegangen sein, und kein Satz darf verneint sein; sonst weckt es. Kostet Ersparnis: Trainingshaelfte jetzt 51 von 126 Zwischenstaenden gehalten (vorher 64), weiter 0 von 101 noetigen. Bekannte Grenze: ein Fehler ohne Bezug zu Test/Build und ohne Verneinung ('the tab disappears after start. Waiting: agent') gilt als Zwischenstand; er steht unter Held back. (2) jaira next wird fuer jedes Board gefragt. (3) told nur fuer Zeilen dieser Session, die der Aufruf auch zeigt. (4) gelesene Berichte weichen vor ungelesenen. (5) kommt die Zeile nicht an, wird die Merkung zurueckgenommen. (6) schlaegt 'jaira boards' fehl, wird nichts als beantwortet geloescht.
 - **2026-12-22 09:55 · Sascha** — critique 3: nur die Aenderung seit 8e330daa0 gelesen. Form stimmt: eine Entscheidungsstelle, keine neue Ablage. none.
+- **2026-12-22 09:55 · Sascha** — waiting: bug hunt 2 (Subagent) since 10:55
+- **2026-12-22 10:04 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/triage.ts:82 with 57-59 and 81 - class: a failed test or build is held back as interim although the message says so, because one word of success anywhere in the sentence clears all of it, and the text after 'Waiting:' is cut out before the check for denials; three forms: a) partial or zero success ('pass' counts, the numbers and 'no/none' do not): '118 of 120 tests pass. Waiting: bug hunt agent.', 'none of the tests pass. Waiting: CI.', 'nur 3 von 12 Tests grün. Warte auf CI.', 'прошло 3 из 12 тестов. Жду CI.'; b) one check went well, the next did not, or 'done' stands beside the bad news: 'vet clean, go test rc=1. Waiting: bug hunt agent.', 'lint ok, build gives rc 2. Now in testing.', 'Test run done, 3 regressions. Waiting: bug hunt agent.', 'build finished without a binary. Waiting: CI.'; c) the denial stands in the wait itself: 'critique done. Waiting: bug hunt agent, it does not respond.', 'Waiting: CI, it never starts.'; all of them give interim, so the teamlead is not woken; ran: node --experimental-strip-types on kindOf with these texts
+- **2026-12-22 10:04 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1207 (afterAccept) with 536 - class: a board the last refresh could not read is missing from lastLook.boards, and afterAccept does not look at lastLook.isWhole, so that board is neither asked nor reported as unread; example: 'jaira lanes --board video' failed or timed out once, A is accepted, T8QS1Y on video waited for A: no line, the teamlead later reads 'nothing for you to do' instead of 'what can start now could not be read'; edge, not a blocker: it needs a failed read in the refresh before the press; ran: scratch test in a copy of the plugin, claude plugin test (board video without lanes, its next lists T8QS1Y: submitted [] )
+- **2026-12-22 10:04 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), as notes on W4KK5T | follow-up hunt: read as the diff since 8e330daa0 with the functions around it: .jaira/lanes/in-progress.md, hooks/filter.ts, register.tsx, texts.ts, triage.ts, the tests, shipped.sha256; no file is new to the change | not checked: the plugin's full test suite did not finish (machine load above 100, stopped), only the 'what a press costs the teamlead' block ran (18 of its own tests pass); no live run in a real session. Not blind: jaira show was run in full before the hunt's rules were loaded, so goal, notes and definition of done had been seen
+- **2026-12-22 10:04 · Sascha** — bughunt: done at 468d2181d - 2 findings (2 change, 0 pre-existing) in 7 files, follow-up hunt since 8e330daa0; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/triage.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/cockpit.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/W4KK5T.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256

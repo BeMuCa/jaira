@@ -25,7 +25,9 @@ a GitHub fork — and no forge is asked about a pull request. A merged one is ke
   - one of its worktrees has changes that are not committed, as
     uncommitted.sh beside this file counts them (ticket and milestone files,
     which the board's refs hold, do not count),
-  - one of its worktrees has a detached HEAD,
+  - one of its worktrees has a detached HEAD, or git cannot read it,
+  - one of its recorded folders is there but has no .git of its own that
+    belongs to this repository: look what is in it, it may exist nowhere else,
   - something still runs in one of its worktrees, as busy.sh beside this
     file tells it: a lock a worker set for a long job (jaira-busy in the
     worktree's git directory), a process whose working directory is in it
@@ -109,7 +111,7 @@ if [ "${HERDR_ENV:-}" != 1 ] && [ -n "${HC_TERMINAL_ID:-}" ] \
   herdr="$here/herdr-hc.sh"
 fi
 common="$(git -C "$root" rev-parse --git-common-dir)"
-panes="$(cd "$root" && cd "$common" && pwd)/jaira/panes"
+panes="$(cd "$root" && cd "$common" && pwd -P)/jaira/panes"
 # No record, nothing to ask the forge about: the round costs nothing.
 ls "$panes"/* >/dev/null 2>&1 || exit 0
 # One run at a time per repository: every person's cockpit and every teamlead
@@ -139,6 +141,25 @@ fi
 herdr_up=""; "$herdr" tab list >/dev/null 2>&1 && herdr_up=1
 
 field() { sed -n "s/^$1=//p" "$2" | head -1; }
+
+# Sets top to the worktree a recorded folder is in: itself, or the one around
+# it where spawn.sh --no-worktree ran in a subdirectory, which git tracks files
+# in. Fails, with the reason in why, when it is no worktree of this repository:
+# in a folder that lost its .git, git goes up and answers for whatever
+# repository lies around it, which may be this one. Paths are compared as the
+# shell spells them: git prints C:/... in Git Bash.
+worktree_of() {
+  local e
+  why="$1 has no .git of its own that belongs to this repository"
+  if ! e="$(LC_ALL=C git -C "$1" rev-parse --show-toplevel 2>&1)"; then
+    # "(or any of the parent directories)": git refused nothing, it found none.
+    case "$e" in *"(or any "*) ;; *) why="git cannot read $1: $(head -1 <<<"$e")" ;; esac
+    return 1
+  fi
+  top="$(cd "$1" && cd "$(git rev-parse --show-toplevel)" && pwd -P)" || return 1
+  [ "$(cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P)/jaira/panes" = "$panes" ] || return 1
+  [ "$top" = "$(cd "$1" && pwd -P)" ] || [ -n "$(git -C "$1" ls-files | head -1)" ]
+}
 
 # Asks herdr about one pane or tab: 'hget pane get <id>'. Its answer lands in
 # $hout, empty when herdr says the id does not exist - "not_found" is hc's
@@ -170,6 +191,9 @@ if [ -n "$herdr_up" ]; then
     [ "$pane" != "${HERDR_PANE_ID:-${HC_TERMINAL_ID:-}}" ] || continue
     w="$(field worktree "$f")"
     [ -d "$w" ] || w="$root"
+    # close-tab.sh would read the ticket off the board of the repository around
+    # the folder, and cannot tell what the worker left there.
+    if ! worktree_of "$w"; then echo "kept $(field ticket "$f"): $why"; continue; fi
     "$here/close-tab.sh" ${dry:+--dry-run} --reap --pane "$pane" "$(field ticket "$f")" "$w" || true
   done
 fi
@@ -321,11 +345,12 @@ for t in $(for f in "$panes"/*; do [ -f "$f" ] && ticket_of "$f"; done | sort -u
   done
 
   # Its worktrees, apart from the main one, and the branch they have out.
-  wts=(); branch=""
+  wts=(); branch=""; lost=""
   for f in "${recs[@]}"; do
     w="$(field worktree "$f")"
     [ -d "$w" ] || continue
-    w="$(cd "$w" && pwd -P)"
+    if ! worktree_of "$w"; then lost="$why"; continue; fi
+    w="$top"
     # Neither the main worktree nor the one this runs in is ever removed.
     { [ "$w" = "$main" ] || [ "$w" = "$root" ]; } && continue
     case " ${wts[*]-} " in *" $w "*) continue ;; esac
@@ -378,8 +403,9 @@ for t in $(for f in "$panes"/*; do [ -f "$f" ] && ticket_of "$f"; done | sort -u
     echo "kept $t: $branch is not at the merged head ${head:0:12}"; continue
   fi
 
-  dirty=""
+  dirty="$lost"
   for w in "${wts[@]+"${wts[@]}"}"; do
+    [ -z "$dirty" ] || break
     # A detached HEAD — a rebase paused, a commit checked out — may carry
     # commits no branch holds, and removing the worktree would lose them.
     if ! git -C "$w" symbolic-ref -q HEAD >/dev/null; then dirty="$w has a detached HEAD"; break; fi
