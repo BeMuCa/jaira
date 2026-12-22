@@ -1,4 +1,4 @@
-import type { Settings, SettingsPatch } from './types';
+import type { Settings } from './types';
 
 export const MAX_DAYS = 9999;
 
@@ -32,7 +32,34 @@ export const chatModelNote = (s: Pick<Settings, 'chat_model' | 'chat_model_effec
       ? `None set for the board: chats start on ${s.chat_model_effective} ${s.chat_model_source}.`
       : 'None set: chats start on the account default.';
 
-// The server's answer after one row's write. Ticks in the default board are
-// local until that row is saved, so another row's answer keeps them.
-export const afterWrite = (local: Settings | null, server: Settings, p: SettingsPatch): Settings =>
-  local && !p.default_board ? { ...server, default_board: local.default_board } : server;
+// Ticks not saved yet, by 'lanes:<id>' or 'options:<name>'.
+export type Ticks = Record<string, boolean>;
+
+export const withTicks = (db: Settings['default_board'], ticks: Ticks): Settings['default_board'] => ({
+  ...db,
+  lanes: db.lanes.map((l) => ({ ...l, on: ticks[`lanes:${l.id}`] ?? l.on })),
+  options: db.options.map((o) => ({ ...o, on: ticks[`options:${o.name}`] ?? o.on })),
+});
+
+// What stays unsaved after a board save: all but what was sent and not ticked
+// again since.
+export const unsent = (ticks: Ticks, sent: Ticks): Ticks =>
+  Object.fromEntries(Object.entries(ticks).filter(([k, on]) => sent[k] !== on));
+
+export const boardTicks = (db: Settings['default_board']): Ticks =>
+  Object.fromEntries([
+    ...db.lanes.map((l) => [`lanes:${l.id}`, l.on]),
+    ...db.options.map((o) => [`options:${o.name}`, o.on]),
+  ]);
+
+// A value put back to what the server holds is not unsaved, unless that row's
+// save is out: then it is a change the answer must not take away.
+export const settle = (
+  days: string | null,
+  ticks: Ticks,
+  s: Pick<Settings, 'logbook_days' | 'default_board'>,
+  saving: { days?: number; board?: number },
+) => ({
+  days: !saving.days && days === String(s.logbook_days) ? null : days,
+  ticks: saving.board ? ticks : unsent(ticks, boardTicks(s.default_board)),
+});

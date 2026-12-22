@@ -1111,4 +1111,388 @@ test('z and c are quiet with focus in the panel, and work from the board beside 
   }
 });
 
+// A second repository, served beside the first and told apart by its chat
+// model, and the first one's settings page to leave it from.
+async function repoTwo() {
+  const two = join(root, 'two');
+  mkdirSync(join(two, '.jaira'), { recursive: true });
+  for (const [cmd, ...args] of [['git', 'init', '-q'], [bin, 'init']]) execFileSync(cmd, args, { cwd: two, env, stdio: 'ignore' });
+  writeFileSync(join(two, '.jaira', 'chat-model'), 'model-of-two\n');
+  const key = await page.evaluate(async (root) => {
+    const res = await fetch('/api/repos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ root }) });
+    return (await res.json()).key as string;
+  }, two);
+  // Not read off the address: after an earlier test the app comes back on repo two.
+  const one = await page.evaluate(async (two) => ((await (await fetch('/api/repos')).json()) as { key: string }[]).find((r) => r.key !== two)!.key, key);
+  const open = (k: string) => page.evaluate((k) => (location.hash = `#/${k}/settings`), k);
+  await open(one);
+  await page.locator('#set-days').waitFor();
+  return { toTwo: () => open(key), toOne: () => open(one), one, two: key };
+}
+
+// Holds the next request of this kind until let go, and lets it through or refuses it.
+async function holdBack(method: string, path: RegExp, refuse = false) {
+  let open = () => {};
+  const gate = new Promise<void>((r) => (open = r));
+  await page.route((u) => path.test(u.pathname), async (r) => {
+    if (r.request().method() !== method) return r.fallback();
+    await gate;
+    await (refuse ? r.fulfill({ status: 409, json: { error: 'refused' } }) : r.continue());
+  });
+  return async () => {
+    const answered = page.waitForResponse((r) => r.request().method() === method && path.test(new URL(r.url()).pathname));
+    open();
+    await answered;
+    await page.waitForTimeout(500);
+  };
+}
+
+// A settings write from another tab or the terminal.
+const patchElsewhere = (key: string, p: object) =>
+  page.evaluate(async ([k, p]) => {
+    const res = await fetch(`/api/repos/${k}/settings`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: p });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }, [key, JSON.stringify(p)]);
+
+// The default board of a settings answer as a write sends it, the first lane flipped or not.
+type Ticked = { id: string; name: string; on: boolean }[];
+const boardOf = (db: { lanes: Ticked; options: Ticked }, flip = false) => ({
+  lanes: db.lanes.filter((l, i) => l.on !== (flip && !i)).map((l) => l.id),
+  options: db.options.filter((o) => o.on).map((o) => o.name),
+});
+
+// Saves the dispatch row, after which the page reads the settings again.
+const flipDispatch = async () => {
+  const dispatch = page.locator('#set-dispatch');
+  await dispatch.selectOption((await dispatch.inputValue()) === 'worker' ? 'lanes' : 'worker');
+};
+
+test('a settings answer of a repo left behind is dropped, and the switch empties the page', async () => {
+  const { toTwo, toOne } = await repoTwo();
+  const days = page.locator('#set-days');
+  const model = page.locator('#set-model');
+  const box = page.locator('.boxes input').first();
+  const saved = page.locator('p.saved');
+  const before = [await days.inputValue(), await box.isChecked()] as const;
+
+  const release = await holdBack('PATCH', /\/settings$/);
+  await days.fill('7');
+  await box.click();
+  const reads = await holdBack('GET', /\/settings$/);
+  await page.locator('#set-model').selectOption({ index: 1 });
+  await toTwo();
+  await days.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.boxes input').count(), 0);
+  await reads();
+  await days.waitFor();
+  await release();
+  assert.deepEqual([await model.inputValue(), await saved.innerText()], ['model-of-two', '']);
+  assert.deepEqual([await days.inputValue(), await box.isChecked()], before);
+
+  // 'Saved' and a refusal of one repo are gone in the other.
+  await toOne();
+  await days.waitFor();
+  await page.locator('#set-dispatch').selectOption('worker');
+  await saved.getByText('Saved').waitFor();
+  await days.fill('x');
+  await days.press('Enter');
+  await page.locator('#err-days').waitFor();
+  await toTwo();
+  await until(async () => (await days.count()) === 1 && (await model.inputValue()) === 'model-of-two', 'repo two never shown');
+  assert.deepEqual([await saved.innerText(), await page.locator('#err-days').count(), await days.inputValue()], ['', 0, before[0]]);
+});
+
+test('a save, landed or refused, keeps typed days and unsaved ticks', async () => {
+  await repoTwo();
+  const days = page.locator('#set-days');
+  const box = page.locator('.boxes input').first();
+  const dispatch = page.locator('#set-dispatch');
+  await days.fill('7');
+  await box.click();
+  const ticked = await box.isChecked();
+  const kept = async () => assert.deepEqual([await days.inputValue(), await box.isChecked()], ['7', ticked]);
+
+  await dispatch.selectOption((await dispatch.inputValue()) === 'worker' ? 'lanes' : 'worker');
+  await page.locator('p.saved').getByText('Saved').waitFor();
+  await page.waitForTimeout(500); // the read after the save
+  await kept();
+
+  await page.route('**/settings', (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 400, json: { error: 'refused' } }) : r.continue()));
+  await dispatch.selectOption((await dispatch.inputValue()) === 'worker' ? 'lanes' : 'worker');
+  await page.getByRole('alert').getByText('refused').waitFor();
+  await kept();
+  await days.press('Enter'); // its own row refused
+  await until(async () => (await page.getByRole('alert').getByText('refused').count()) === 2, 'days refusal not shown');
+  await kept();
+});
+
+test('days and a box put back show what is saved elsewhere since', async () => {
+  const { one } = await repoTwo();
+  const days = page.locator('#set-days');
+  const box = page.locator('.boxes input').first();
+  const patch = (p: object) => patchElsewhere(one, p);
+  const was = await patch({ logbook_days: 28 });
+  await page.reload();
+  await days.waitFor();
+  const on = await box.isChecked();
+  await days.fill('5');
+  await days.fill('28');
+  await box.click();
+  await box.click();
+
+  await patch({ logbook_days: 99, default_board: boardOf(was.default_board, true) });
+  await flipDispatch();
+  await until(async () => (await days.inputValue()) === '99', 'the days saved elsewhere are hidden');
+  assert.equal(await box.isChecked(), !on);
+  await patch({ default_board: boardOf(was.default_board) });
+});
+
+test('a save whose answer is lost keeps the value and the tick put back meanwhile', async () => {
+  const { one } = await repoTwo();
+  const days = page.locator('#set-days');
+  const box = page.locator('.boxes input').first();
+  const was = await patchElsewhere(one, { logbook_days: 28 });
+  await page.reload();
+  await days.waitFor();
+  const on = await box.isChecked();
+
+  // The write lands; the answer breaks off once the value is typed back.
+  const lose = async (save: () => Promise<void>, back: () => Promise<void>) => {
+    let open = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    await page.route('**/settings', async (r) => {
+      if (r.request().method() !== 'PATCH') return r.continue();
+      await r.fetch();
+      await gate;
+      await r.abort();
+    });
+    await save();
+    await back();
+    open();
+    await page.getByRole('alert').waitFor();
+    await page.waitForTimeout(500); // the read after the save
+    await page.unrouteAll();
+  };
+
+  await days.fill('5');
+  await lose(() => days.press('Enter'), () => days.fill('28'));
+  assert.equal(await days.inputValue(), '28');
+  await box.click();
+  await lose(() => press('Save default board'), () => box.click());
+  assert.equal(await box.isChecked(), on);
+  await patchElsewhere(one, { logbook_days: was.logbook_days, default_board: boardOf(was.default_board) });
+});
+
+test('a typed value and a tick the server comes to hold hide nothing saved later', async () => {
+  const { one } = await repoTwo();
+  const days = page.locator('#set-days');
+  const box = page.locator('.boxes input').first();
+  const was = await patchElsewhere(one, { logbook_days: 28 });
+  await page.reload();
+  await days.waitFor();
+  const on = await box.isChecked();
+  await days.fill('99');
+  await box.click();
+
+  await patchElsewhere(one, { logbook_days: 99, default_board: boardOf(was.default_board, true) });
+  await flipDispatch();
+  await page.locator('p.saved').getByText('Saved').waitFor();
+  await page.waitForTimeout(500);
+  await patchElsewhere(one, { logbook_days: 14, default_board: boardOf(was.default_board) });
+  await flipDispatch();
+  await until(async () => (await days.inputValue()) === '14', 'the days saved later are hidden');
+  assert.equal(await box.isChecked(), on);
+  await patchElsewhere(one, { logbook_days: was.logbook_days });
+});
+
+test('a value typed back while a save of a left repo is out hides nothing saved later', async () => {
+  const { one, toTwo } = await repoTwo();
+  const days = page.locator('#set-days');
+  const was = await patchElsewhere(one, { logbook_days: 28 });
+  await page.reload();
+  await days.waitFor();
+
+  const release = await holdBack('PATCH', /\/settings$/, true);
+  await days.fill('5');
+  await days.press('Enter');
+  await toTwo();
+  await until(async () => (await page.locator('#set-model').inputValue()) === 'model-of-two', 'repo two never shown');
+  await days.fill('6');
+  await days.fill('28');
+  await release();
+  await page.unrouteAll();
+  await patchElsewhere(one, { logbook_days: 77 });
+  await flipDispatch();
+  await until(async () => (await days.inputValue()) === '77', 'the days saved later are hidden');
+  await patchElsewhere(one, { logbook_days: was.logbook_days });
+});
+
+// The roadmap of two repositories, a milestone of its own in each. Every call
+// makes new names: the second repository keeps them in the running server.
+let round = 0;
+async function roadmaps() {
+  const { one, two } = await repoTwo();
+  const n = ++round;
+  const add = (k: string, name: string) =>
+    page.evaluate(async ([k, name]) => {
+      const res = await fetch(`/api/repos/${k}/milestones`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, goal: '', after: [] }) });
+      if (!res.ok) throw new Error(await res.text());
+    }, [k, name]);
+  // Earlier rounds come off the roadmap: a wide graph puts targets out of Firefox's reach.
+  await page.evaluate(async (keys) => {
+    for (const k of keys) {
+      const { milestones } = (await (await fetch(`/api/repos/${k}/roadmap`)).json()) as { milestones: { id: string; placed: boolean }[] };
+      for (const m of milestones.filter((m) => m.placed)) await fetch(`/api/repos/${k}/milestones/${m.id}/unplace`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+    }
+  }, [one, two]);
+  await add(one, `one-a${n}`);
+  await add(one, `one-b${n}`);
+  await add(two, `two-${n}`);
+  const bubble = (name: string) => page.getByRole('button', { name: new RegExp(`^${name},`) });
+  const go = async (k: string, name: string) => {
+    await page.evaluate((k) => (location.hash = `#/${k}/roadmap`), k);
+    await bubble(name).waitFor();
+  };
+  await go(two, `two-${n}`);
+  await go(one, `one-a${n}`); // back now leads to repo two
+  return {
+    a: `one-a${n}`,
+    b: `one-b${n}`,
+    bubble,
+    toTwo: () => go(two, `two-${n}`),
+    // Repo two's graph stands, with nothing of repo one, no dialog, drawer or notice.
+    async untouched() {
+      await page.waitForTimeout(500);
+      assert.deepEqual(
+        [await bubble(`two-${n}`).count(), await bubble(`one-a${n}`).count(), await modal().count(), await page.locator('aside.detail').count(), await page.locator('p.mark').allInnerTexts()],
+        [1, 0, 0, 0, []],
+      );
+    },
+    async back() {
+      await page.goBack();
+      await bubble(`two-${n}`).waitFor();
+    },
+    async forward() {
+      await page.goForward();
+      await bubble(`one-a${n}`).waitFor();
+    },
+  };
+}
+const modal = () => page.locator('dialog[open]');
+const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+
+type Road = Awaited<ReturnType<typeof roadmaps>>;
+const plusButton = () => page.locator('svg .plus').first().click();
+const edit = async (m: Road) => {
+  await m.bubble(m.a).click();
+  await press('Edit');
+};
+const askRemove = async (m: Road) => {
+  await m.bubble(m.a).click();
+  await press('Remove from roadmap');
+};
+// Every write that is sent from a dialog.
+const WRITES: [string, string, RegExp, (m: Road) => Promise<void>][] = [
+  ['create', 'POST', /\/milestones$/, async (m) => {
+    await plusButton();
+    await press('New milestone');
+    await page.getByLabel('Name').fill(`new-${m.a}`);
+    await press('Create');
+  }],
+  ['edit', 'PATCH', /\/milestones\/[^/]+$/, async (m) => {
+    await edit(m);
+    await press('Save');
+  }],
+  ['connect', 'POST', /\/connect$/, async (m) => {
+    await m.bubble(m.a).click(); // the far [+] offers no swimlane: the one after a does
+    await press(`Add a milestone after ${m.a}`);
+    await press('Connect an existing one');
+    await modal().getByRole('button', { name: m.b }).click();
+  }],
+  ['remove', 'POST', /\/unplace$/, async (m) => {
+    await askRemove(m);
+    await press('Remove');
+  }],
+];
+
+for (const refuse of [false, true]) {
+  const how = refuse ? 'refusal' : 'answer';
+
+  test(`a late colour ${how} of a repo left behind changes nothing on the roadmap`, async () => {
+    const m = await roadmaps();
+    const release = await holdBack('POST', /\/colour$/, refuse);
+    await m.bubble(m.a).click();
+    await press('Next colour');
+    await m.toTwo();
+    await release();
+    await m.untouched();
+  });
+
+  test(`a late [+] ${how} of a repo left behind opens nothing`, async () => {
+    const m = await roadmaps();
+    const release = await holdBack('GET', /\/roadmap\/connectable$/, refuse);
+    await plusButton();
+    await m.toTwo();
+    await release();
+    await m.untouched();
+  });
+
+  for (const [name, method, path, send] of WRITES) {
+    test(`a repo switch closes the ${name} dialog, and its late ${how} changes nothing`, async () => {
+      const m = await roadmaps();
+      const release = await holdBack(method, path, refuse);
+      await send(m);
+      await m.back();
+      await until(async () => (await modal().count()) === 0, 'the dialog stayed over the other repo');
+      await release();
+      await m.untouched();
+    });
+  }
+}
+
+// Repo one, two, one: the answer is for the shown repo, its dialog is gone.
+for (const [how, refuse, again] of [
+  ['answer', false, async (m: Road) => {
+    await plusButton();
+    await press('New milestone');
+    await page.getByLabel('Name').fill('typed since');
+  }],
+  ['refusal', true, askRemove],
+] as const) {
+  test(`a late ${how} leaves the dialog opened after coming back as it is`, async () => {
+    const m = await roadmaps();
+    const release = await holdBack('POST', /\/unplace$/, refuse);
+    await askRemove(m);
+    await press('Remove');
+    await m.back();
+    await m.forward();
+    await again(m);
+    await release();
+    assert.deepEqual([await modal().count(), await modal().getByRole('alert').count()], [1, 0]);
+    if (!refuse) assert.equal(await page.getByLabel('Name').inputValue(), 'typed since');
+  });
+}
+
+test('a repo switch clears the roadmap notice', async () => {
+  const m = await roadmaps();
+  const release = await holdBack('POST', /\/colour$/, true);
+  await m.bubble(m.a).click();
+  await press('Next colour');
+  await release();
+  assert.deepEqual(await page.locator('p.mark').allInnerTexts(), ['refused']);
+  await m.toTwo();
+  await m.untouched();
+});
+
+test('a late [+] answer does not replace a form opened meanwhile', async () => {
+  const m = await roadmaps();
+  const release = await holdBack('GET', /\/roadmap\/connectable$/);
+  await plusButton();
+  await edit(m);
+  await page.getByLabel('Goal').fill('typed since');
+  await release();
+  assert.equal(await page.getByLabel('Goal').inputValue(), 'typed since');
+});
+
 test('no page error in any of it', () => assert.deepEqual(errors, []));
