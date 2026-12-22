@@ -21,7 +21,7 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T14:03:14Z
+updated-at: 2026-12-22T14:05:35Z
 updated-by: Sascha
 claimed-by: NX2CFP-2329707
 claimed-at: 2026-12-22T14:02:35Z
@@ -50,3 +50,4 @@ claimed-at: 2026-12-22T14:02:35Z
 ## Progress
 - **2026-12-22 13:53 · Sascha** — Teamlead 22.12.2026: gestartet auf Wunsch von Alex. Zuerst nur die Messung (DoD 1), kein Eingriff ins Cockpit; dessen Dateien aendern gerade 2AYQY0 und DWWQMQ. Mit den Zahlen als Frage an Alex (DoD 2). HN9YXE/MB7WNH: fuer Worker-Nachrichten lohnt laya nicht; hier ist es eine andere Aufgabe. Umgebung liegt in ~/.local/share/jaira-measure. Hoechstens 4 Modellaufrufe gleichzeitig. Keine Projektnamen oder Texte aus anderen Projekten in Ticket und Commit. Der Commit mit .jaira/lanes/in-progress.md ist vom Teamlead und Absicht: jaira schreibt diese Datei sonst in jedem Worktree neu, und die Aenderung sperrt den Wechsel nach signoff.
 - **2026-12-22 14:02 · Sascha** — parent session: uds:/run/user/1000/cc-socks/1003991.sock
+- **2026-12-22 14:05 · Sascha** — Messung laeuft in ~/.local/share/jaira-measure/pzda6p (collect.py, prep.py, laya_run.py; laya.log). 1053 eingestufte Befunde aus 137 Tickets aus der git-Historie. Funde beim Sammeln: der Bughunter schreibt sein Urteil in den Satz ('not a blocker: ...', 185 Kanten) - ohne Ausschneiden misst man nur das Abschreiben. Blocker des Reviews schicken das Ticket zurueck, bevor ein Mensch sie sieht: es gibt keine Entscheidung der Person zu einem Blocker, nur zu edge/limit/elsewhere.
