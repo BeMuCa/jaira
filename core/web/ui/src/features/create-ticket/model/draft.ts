@@ -403,8 +403,15 @@ export async function leave(d: Draft, api: Api): Promise<boolean> {
   try {
     await api.remove(d);
     return true;
-  } catch {
-    return false; // changed since, referenced, or the server is away: it stays
+  } catch (e) {
+    const status = (e as { status?: number }).status ?? 0;
+    // Refused: changed since or referenced, it stays.
+    if (status >= 400 && status < 500) return false;
+    // No whole answer says nothing: gone is what a read cannot find.
+    return api.read(d).then(
+      () => false,
+      (x) => (x as { status?: number }).status === 404,
+    );
   } finally {
     d.removing = false;
   }

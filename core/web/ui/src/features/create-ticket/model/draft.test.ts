@@ -613,3 +613,38 @@ test('a value the server stores differently from what was sent does not trap the
     assert.equal(await leave(d, r.api), false);
   }
 });
+
+// request() rejects a 2xx answer that broke off with that 2xx: the write may
+// have landed, so it is not one the server refused.
+const brokenOff = () => Object.assign(new Error('broke off'), { status: 200 });
+
+test('a broken-off answer: a field write that landed is not sent or asked about again', async () => {
+  const r = rig();
+  const patch = r.api.patch;
+  r.api.patch = async (d, fields, version) => {
+    await patch(d, fields, version);
+    throw brokenOff();
+  };
+  const d = draft({ goal: 'g' });
+  await assert.rejects(save(d, r.api, true), /Not saved: goal \(broke off\)/);
+  await save(d, r.api, true);
+  assert.deepEqual([r.calls, on(r, 'goal'), dirty(d)], [['patch'], 'g', false]);
+});
+
+test('a broken-off answer: a create keeps the title and says so, and opens no form', async () => {
+  const s = noState();
+  const q = drafts(s, rig().api, async () => Promise.reject(brokenOff()));
+  q.openBox('r', '', 'todo');
+  s.box!.title = 'A';
+  assert.equal(await q.submit(), null);
+  assert.deepEqual([s.box?.title, s.box?.error, s.box?.busy, s.draft], ['A', 'broke off', false, null]);
+});
+
+test('a broken-off answer: the delete of an untouched ticket offers Undo only when it is gone', async () => {
+  for (const landed of [true, false]) {
+    const r = rig();
+    r.api.remove = async () => Promise.reject(brokenOff());
+    if (landed) r.api.read = async () => Promise.reject(Object.assign(new Error('no such ticket'), { status: 404 }));
+    assert.equal(await leave(draft(), r.api), landed);
+  }
+});
