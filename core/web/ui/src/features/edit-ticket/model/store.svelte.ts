@@ -2,9 +2,9 @@
 // a reader of draftOf or draftsOf is told. It lives as long as the page, so a
 // closed panel or another ticket keeps what was typed.
 import { putPanel } from '@/entities/ticket';
-import { send, server, type Answer } from '../api/write';
+import { send, server, watchSends, type Answer } from '../api/write';
 import { createDrafts, message, type Draft } from './drafts';
-import { moveNote, notePush, noteQueue, pushFailure, queuedOf } from './notices';
+import { moveNote, notePush, noteQueue, noteRecorded, pushFailure, queuedOf, type Recorded } from './notices';
 
 let rev = $state(0);
 
@@ -20,6 +20,17 @@ const refusals = $state<Record<string, string>>({});
 const under = $state<Record<string, boolean>>({});
 
 const at = (repo: string, id: string) => `${repo}/${id}`;
+
+// The writes sent, and per repo and ID the last one that spoke for it.
+let sends = 0;
+const spoke: Record<string, number> = {};
+// Called as a write is sent; what it returns files that write's answer
+// (noteRecorded). Every writer of the page goes through it.
+export function sending(repo: string) {
+  const n = ++sends;
+  return (a: Recorded) => noteRecorded(queued, spoke, repo, n, a);
+}
+watchSends(sending);
 
 // What an answer says about the remote; milestone is the one a write was of.
 function sent(repo: string, id: string, t: { push_error?: string; not_queued?: string }, milestone = '') {
@@ -52,7 +63,7 @@ export function draftsOf(repo: string, id: string): Draft[] {
 
 // A button's write: in the ticket's line behind the saves, its refusal kept
 // beside the button, a second press while it runs ignored.
-export async function act(repo: string, id: string, name: string, fn: () => Promise<Answer | { push_error?: string }>, milestone?: string): Promise<boolean> {
+export async function act(repo: string, id: string, name: string, fn: () => Promise<Answer | { push_error?: string; not_queued?: string }>, milestone?: string): Promise<boolean> {
   const k = `${at(repo, id)}/${name}`;
   if (under[k]) return false;
   under[k] = true;

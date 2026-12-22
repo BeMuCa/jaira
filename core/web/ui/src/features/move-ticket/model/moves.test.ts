@@ -106,3 +106,8 @@ test('worthTelling', () => {
   assert.equal(worthTelling([{ id: 'a', moved: true, trim_error: 'x' }]), true);
   assert.equal(worthTelling([{ id: 'a', moved: true }], 'push failed'), true);
 });
+
+test('a move that could not be queued is worth telling', () => {
+  assert.equal(worthTelling([{ id: 'T1', moved: true }]), false);
+  assert.equal(worthTelling([{ id: 'T1', moved: true, not_queued: 'held here' }]), true);
+});

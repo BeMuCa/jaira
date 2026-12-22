@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveNote, notePush, noteQueue, pushFailure, queuedOf } from './notices.ts';
+import { moveNote, notePush, noteQueue, pushFailure, noteRecorded, queuedOf } from './notices.ts';
 
 test('a later push that goes through clears what the repository had not pushed', () => {
   const n: Record<string, string> = {};
@@ -28,6 +28,34 @@ test('a not-queued warning outlives other writes and goes by dismiss or its own 
   noteQueue(q, 'r', 'T1', 'm1'); // the same milestone went through; dismiss does the same
   assert.deepEqual(queuedOf(q, 'r', 'T1'), [['m2', 'm2 not queued']]);
   assert.equal(queuedOf(q, 'r', 'T2').length, 1);
+});
+
+test("a ticket's own warning, under the empty milestone, clears apart from a milestone's", () => {
+  const q: Record<string, string> = {};
+  noteQueue(q, 'r', 'T1', '', 'ticket');
+  noteQueue(q, 'r', 'T1', 'm1', 'milestone');
+  assert.deepEqual(queuedOf(q, 'r', 'T1'), [['', 'ticket'], ['m1', 'milestone']]);
+  noteQueue(q, 'r', 'T1', '');
+  assert.deepEqual(queuedOf(q, 'r', 'T1'), [['m1', 'milestone']]);
+  noteQueue(q, 'r', 'T1', '', 'again');
+  noteQueue(q, 'r', 'T1', 'm1');
+  assert.deepEqual(queuedOf(q, 'r', 'T1'), [['', 'again']]);
+});
+
+test('an answer clears what it queued and files the rest under its ID; the write sent last decides', () => {
+  const q: Record<string, string> = {};
+  const seen: Record<string, number> = {};
+  noteRecorded(q, seen, 'r', 2, { unqueued: { T1: 'one', T2: 'two' } });
+  noteRecorded(q, seen, 'r', 3, {}); // a write that changed nothing
+  noteRecorded(q, seen, 'r', 1, { queued: ['T1'] }); // sent before, answered late
+  assert.deepEqual(queuedOf(q, 'r', 'T1'), [['', 'one']]);
+  noteRecorded(q, seen, 'r', 4, { queued: ['T1'] });
+  assert.deepEqual(queuedOf(q, 'r', 'T1'), []);
+  noteRecorded(q, seen, 'r', 2, { unqueued: { T1: 'old' } }); // an old failure does not come back
+  assert.deepEqual(queuedOf(q, 'r', 'T1'), []);
+  assert.deepEqual(queuedOf(q, 'r', 'T2'), [['', 'two']]);
+  noteRecorded(q, seen, 'other', 1, { queued: ['T2'] }); // another checkout, the same ID
+  assert.deepEqual(queuedOf(q, 'r', 'T2'), [['', 'two']]);
 });
 
 test('the failed-push part of an answer leaves out what was not queued', () => {

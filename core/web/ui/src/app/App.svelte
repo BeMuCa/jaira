@@ -13,8 +13,9 @@
   import { SessionsStrip } from '@/widgets/sessions-strip';
   import { isOpen, loadPanel, panel } from '@/entities/ticket';
   import { columns, cursor } from '@/entities/board';
-  import { create, DraftForm, openBox, settle, undo, unsaved, watchTyped, type Draft } from '@/features/create-ticket';
-  import { draftsOf } from '@/features/edit-ticket';
+  import { create, DraftForm, openBox, settle, undo, unsaved, watchSends as watchDraftSends, watchTyped, type Draft } from '@/features/create-ticket';
+  import { draftsOf, sending, Unqueued } from '@/features/edit-ticket';
+  import { watchSends as watchMoveSends } from '@/features/move-ticket';
   import { rows, TickPicker } from '@/features/filter-board';
   import { SearchDialog, type Hit } from '@/features/global-search';
   import { KeyMap } from '@/widgets/key-map';
@@ -169,6 +170,8 @@
   // the ticket's own fields.
   const ourDraft = $derived(!!create.draft && same(create.draft) && route.repo === create.draft.repo);
   watchTyped((repo, id) => draftsOf(repo, id).length > 0);
+  watchDraftSends(sending);
+  watchMoveSends(sending);
   let shown: Draft | null = null;
   $effect(() => {
     const here = onDraft ? create.draft : null;
@@ -324,6 +327,7 @@
       onwide={() => go({ wide: !route.wide })}
     >
       {#if ourDraft}
+        <Unqueued repo={live.repo} id={create.draft!.id} />
         <DraftForm
           people={live.data ? rows(live.data, 'user').map((r) => r.value) : []}
           tags={live.data ? rows(live.data, 'tag').map((r) => r.value) : []}

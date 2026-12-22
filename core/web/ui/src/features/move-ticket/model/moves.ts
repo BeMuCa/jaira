@@ -13,6 +13,8 @@ export interface MoveResult {
   refusal?: Refusal;
   overrode?: { message: string }[];
   trim_error?: string;
+  // Tickets this move wrote that could not be queued for the remote.
+  not_queued?: string;
   error?: string;
   // What the single move would have answered.
   status?: number;
@@ -130,4 +132,4 @@ export function retries(
 }
 
 export const worthTelling = (results: MoveResult[], pushError = '') =>
-  !!pushError || results.some((r) => r.refusal || r.error || r.trim_error);
+  !!pushError || results.some((r) => r.refusal || r.error || r.trim_error || r.not_queued);

@@ -1,4 +1,5 @@
 import type { BoardData } from '@/entities/board';
+import { pushFailure } from '@/shared/lib/push';
 import { postMove } from '../api/move';
 import { merge, retries, worthTelling, type Group, type MoveResult, type Pendings, type Values } from './moves';
 import { draggable } from './select';
@@ -40,6 +41,12 @@ interface Board {
   hold: (on: boolean) => void;
   refresh: () => void;
 }
+
+// Told when a move is sent; what it returns is told the answer. The app says
+// who shows what could not be queued.
+type Recorded = { queued?: string[]; unqueued?: Record<string, string> };
+let sending = (_repo: string) => (_a: Recorded) => {};
+export const watchSends = (f: typeof sending) => (sending = f);
 
 let at: Board | null = null;
 let generation = 0;
@@ -104,9 +111,11 @@ async function send(d: Dialog, groups: Group[]) {
   for (const g of groups) {
     let results: MoveResult[];
     try {
+      const note = sending(repo);
       const answer = await postMove(repo, { ...g.body, ids: g.ids, to: d.to, from: Object.fromEntries(g.ids.map((id) => [id, d.from[id]])) });
+      note(answer);
       results = answer.results;
-      d.pushError = answer.push_error ?? d.pushError;
+      d.pushError = pushFailure(answer) || d.pushError;
     } catch (e) {
       // A retry that never arrived keeps the refusals, to be tried again.
       d.failed = (e as Error).message;

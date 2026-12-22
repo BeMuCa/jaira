@@ -1,0 +1,293 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// checkUnqueued says an answer names this ticket as saved but not queued.
+func checkUnqueued(t *testing.T, what, id string, ans map[string]any) {
+	t.Helper()
+	text, _ := ans["not_queued"].(string)
+	said, _ := ans["push_error"].(string)
+	if !strings.Contains(text, ticket.Handle(id)) || !strings.Contains(text, "could not be queued") || !strings.HasPrefix(said, text) {
+		t.Errorf("%s: not_queued = %q beside push_error %q", what, text, said)
+	}
+	lost, _ := ans["unqueued"].(map[string]any)
+	if held, _ := lost[id].(string); held == "" || !strings.Contains(text, held) || queuedIn(ans, id) {
+		t.Errorf("%s: unqueued = %v, queued = %v; want %s unqueued only", what, lost, ans["queued"], id)
+	}
+}
+
+func queuedIn(ans map[string]any, id string) bool {
+	ids, _ := ans["queued"].([]any)
+	return slices.Contains(ids, any(id))
+}
+
+// filesOf are the files under .jaira that are this ticket, as "folder/name".
+func filesOf(t *testing.T, dir, id string) []string {
+	t.Helper()
+	var found []string
+	root := filepath.Join(dir, ticket.DirName)
+	for _, pattern := range []string{"tickets/*.md", "archive/*.md", "logbook/*/*.md"} {
+		m, err := filepath.Glob(filepath.Join(root, pattern))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range m {
+			if strings.HasPrefix(filepath.Base(p), id) {
+				rel, _ := filepath.Rel(root, p)
+				found = append(found, strings.Split(filepath.ToSlash(rel), "/")[0])
+			}
+		}
+	}
+	return found
+}
+
+// keepDone makes done a lane that keeps its tickets, up to holds, as the
+// builtin one files each on entry.
+func keepDone(t *testing.T, dir string, holds int) {
+	t.Helper()
+	if out, err := runCLI(t, dir, "list"); err != nil {
+		t.Fatalf("materialise lanes: %v\n%s", err, out)
+	}
+	lane := fmt.Sprintf("---\nid: done\nname: Done\nafter: signoff\nprecedence: 60\nagentic: false\nterminal: true\nholds: %d\ndescription: kept for these tests\n---\n", holds)
+	if err := os.WriteFile(filepath.Join(dir, ticket.DirName, "lanes", "done.md"), []byte(lane), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Every ticket write of the page that is saved but cannot be queued is answered
+// as made, and is made whole: the warning stands beside it.
+func TestWebReportsATicketWriteThatCouldNotBeQueued(t *testing.T) {
+	ada, _ := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	keepDone(t, ada, 10)
+	b := hubOver(t, ada)
+	read := func(id string) string {
+		data, err := os.ReadFile(b.load(id).Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	type write struct {
+		what, method, path, body string
+		setup                    func(id string)
+		landed                   func(id string) bool
+	}
+	writes := []write{
+		{"goal", "PATCH", "", `{"goal":"new goal"}`, nil, func(id string) bool { return b.load(id).Goal == "new goal" }},
+		{"body", "PATCH", "", `{"body":"# t\n\nfree text\n"}`, nil, func(id string) bool { return strings.Contains(read(id), "free text") }},
+		{"note", "POST", "/notes", `{"text":"only once"}`, nil, func(id string) bool { return strings.Count(read(id), "only once") == 1 }},
+		{"add item", "POST", "/dod", `{"section":"dod","items":["third"]}`, nil, func(id string) bool { return strings.Contains(read(id), "third") }},
+		{"tick item", "PATCH", "/dod/1", `{"section":"dod","state":"done","proof":"seen"}`, nil, func(id string) bool { return strings.Contains(read(id), "seen") }},
+		{"tag", "POST", "/tags", `{"add":["ui"]}`, nil, func(id string) bool { return len(b.load(id).Tags) == 1 }},
+		{"claim", "POST", "/claim", "", nil, func(id string) bool { return b.load(id).ClaimedBy != "" }},
+		{"release", "POST", "/release", "", func(id string) { b.want(200, "POST", "/"+id+"/claim", "") },
+			func(id string) bool { return b.load(id).ClaimedBy == "" }},
+		{"move", "POST", "/move", `{"to":"todo"}`, nil, func(id string) bool { return b.load(id).Status == "todo" }},
+		{"archive", "POST", "/archive", "", nil, func(id string) bool { return fmt.Sprint(filesOf(t, ada, id)) == "[archive]" }},
+		{"logbook", "POST", "/logbook", "", func(id string) { b.want(200, "POST", "/"+id+"/move", `{"to":"done","force":true}`) },
+			func(id string) bool { return fmt.Sprint(filesOf(t, ada, id)) == "[logbook]" }},
+		{"reject", "POST", "/reject", `{"why":"not worth it"}`, nil, func(id string) bool { return fmt.Sprint(filesOf(t, ada, id)) == "[archive]" }},
+		{"delete", "DELETE", "", "", nil, func(id string) bool { return len(filesOf(t, ada, id)) == 0 }},
+	}
+	ids := make([]string, len(writes))
+	for i, w := range writes {
+		ids[i] = b.create(w.what)
+		if w.setup != nil {
+			w.setup(ids[i])
+		}
+	}
+	breakQueue(t, ada, "tickets")
+	for i, w := range writes {
+		id, body := ids[i], w.body
+		if w.what == "delete" {
+			body = `{"confirm":` + quote(ticket.Handle(id)) + `}`
+		}
+		ans := b.want(200, w.method, "/"+id+w.path, body)
+		checkUnqueued(t, w.what, id, ans)
+		if w.what != "delete" && ans["id"] != id {
+			t.Errorf("%s: the answer holds no ticket: %v", w.what, ans)
+		}
+		if !w.landed(id) {
+			t.Errorf("%s: the change is not on disk", w.what)
+		}
+	}
+}
+
+func TestWebQueuedAgainClearsTheTicketWarning(t *testing.T) {
+	ada, _ := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	b := hubOver(t, ada)
+	id := b.create("One")
+	repair := breakQueue(t, ada, "tickets")
+	checkUnqueued(t, "note", id, b.want(200, "POST", "/"+id+"/notes", `{"text":"lost"}`))
+	// A refusal stays a refusal.
+	b.want(400, "POST", "/"+id+"/notes", `{"text":""}`)
+	b.want(404, "POST", "/ZZZZZZ/notes", `{"text":"x"}`)
+	b.want(409, "PATCH", "/"+id, `{"goal":"x","version":"stale"}`)
+	repair()
+	gone := b.create("Gone")
+	b.want(200, "POST", "/"+gone+"/archive", "")
+	if ans := b.want(200, "POST", "/"+gone+"/restore", ""); ans["queued"] != nil {
+		t.Errorf("a restore says queued = %v", ans["queued"])
+	}
+	// Only a write that queued the ticket says so: a page keeps its warning
+	// through every other answer. A write that leaves the file as it was is
+	// still queued, but a move to the lane the ticket is in writes nothing.
+	for _, c := range []struct{ what, method, path, body string }{
+		{"same goal", "PATCH", "", `{"goal":"g"}`},
+		{"tag", "POST", "/tags", `{"add":["ui"]}`},
+		{"same tag", "POST", "/tags", `{"add":["ui"]}`},
+		{"tick", "PATCH", "/dod/1", `{"section":"dod","state":"done"}`},
+		{"same tick", "PATCH", "/dod/1", `{"section":"dod","state":"done"}`},
+		{"claim", "POST", "/claim", ""},
+		{"claim again", "POST", "/claim", ""},
+		{"same lane", "POST", "/move", `{"to":"backlog"}`},
+		{"note", "POST", "/notes", `{"text":"again"}`},
+	} {
+		ans := b.want(200, c.method, "/"+id+c.path, c.body)
+		if want := c.what != "same lane"; queuedIn(ans, id) != want || ans["not_queued"] != nil {
+			t.Errorf("%s: queued = %v, not_queued = %v; want queued %v", c.what, ans["queued"], ans["not_queued"], want)
+		}
+	}
+}
+
+// What the warning of each kind of write tells the person to do reaches the
+// other clone.
+func TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
+	setup := func(t *testing.T) (ada, grace string, b *writeBoard, id string, cli func(dir string, args ...string) string) {
+		ada, grace = twoBoards(t)
+		t.Setenv("JAIRA_USER", "ada")
+		b = hubOver(t, ada)
+		id = b.create("One")
+		cli = func(dir string, args ...string) string {
+			out, err := runAndSend(t, dir, args...)
+			if err != nil {
+				t.Fatalf("%v: %v\n%s", args, err, out)
+			}
+			return out
+		}
+		return
+	}
+	// unqueued makes one write while the queue is broken, then repairs it.
+	unqueued := func(t *testing.T, ada string, b *writeBoard, id, method, path, body string) {
+		repair := breakQueue(t, ada, "tickets")
+		checkUnqueued(t, path, id, b.want(200, method, "/"+id+path, body))
+		repair()
+	}
+
+	t.Run("edit", func(t *testing.T) {
+		ada, grace, b, id, cli := setup(t)
+		unqueued(t, ada, b, id, "PATCH", "", `{"goal":"the new goal"}`)
+		cli(ada, "fetch")
+		cli(grace, "fetch")
+		if out := cli(grace, "show", id); strings.Contains(out, "the new goal") {
+			t.Fatalf("grace has the unqueued edit already; the advice assumes she does not:\n%s", out)
+		}
+		time.Sleep(1100 * time.Millisecond) // the stamp has second resolution: equal stamps hide a held write
+		ans := b.want(200, "POST", "/"+id+"/notes", `{"text":"one more"}`)
+		if strings.Contains(fmt.Sprint(ans["push_error"]), "held") {
+			cli(ada, "resolve", id, "--take-ours")
+		}
+		cli(grace, "fetch")
+		if out := cli(grace, "show", id); !strings.Contains(out, "the new goal") || !strings.Contains(out, "one more") {
+			t.Errorf("grace lacks the edit:\n%s", out)
+		}
+	})
+	t.Run("reject", func(t *testing.T) {
+		ada, grace, b, id, cli := setup(t)
+		unqueued(t, ada, b, id, "POST", "/reject", `{"why":"superseded by events"}`)
+		b.want(200, "POST", "/"+id+"/restore", "")
+		cli(ada, "pull", ticket.Handle(id))
+		b.want(200, "POST", "/"+id+"/reject", `{"why":"superseded by events"}`)
+		cli(grace, "fetch")
+		if out := cli(grace, "show", id); !strings.Contains(out, "superseded by events") {
+			t.Errorf("grace lacks the reason:\n%s", out)
+		}
+	})
+	// Filing keeps the ref (refsync.RecordFiled): what reaches the others is
+	// the ref holding the archived state.
+	t.Run("archive", func(t *testing.T) {
+		ada, grace, b, id, cli := setup(t)
+		unqueued(t, ada, b, id, "POST", "/archive", "")
+		b.want(200, "POST", "/"+id+"/restore", "")
+		cli(ada, "pull", ticket.Handle(id))
+		b.want(200, "POST", "/"+id+"/archive", "")
+		b.create("Another")
+		cli(grace, "fetch")
+		s, err := ticket.At(grace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ref, _, err := newRefSyncer(s, nil).Repo.Read(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := filepath.Glob(filepath.Join(ada, ticket.DirName, "archive", id+"*.md"))
+		if err != nil || len(m) != 1 {
+			t.Fatalf("archived files = %v %v", m, err)
+		}
+		file, err := os.ReadFile(m[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The send may restamp the ref: the stamp is no part of the state.
+		stamp := regexp.MustCompile(`updated-at: .*`)
+		if got, want := stamp.ReplaceAll(ref, nil), stamp.ReplaceAll(file, nil); string(got) != string(want) {
+			t.Errorf("the ref differs from the archived file:\n%s\n---\n%s", got, want)
+		}
+	})
+	t.Run("delete", func(t *testing.T) {
+		ada, grace, b, id, cli := setup(t)
+		confirm := `{"confirm":` + quote(ticket.Handle(id)) + `}`
+		unqueued(t, ada, b, id, "DELETE", "", confirm)
+		cli(ada, "pull", ticket.Handle(id))
+		b.want(200, "DELETE", "/"+id, confirm)
+		cli(grace, "fetch")
+		if out, err := runCLI(t, grace, "show", id); err == nil {
+			t.Errorf("grace still finds the deleted ticket:\n%s", out)
+		}
+	})
+}
+
+// A new ticket that could not be queued is one ticket, answered as made, plain
+// and as a follow-up; its next write sends it.
+func TestWebCreateThatCouldNotBeQueuedMakesOneTicket(t *testing.T) {
+	ada, grace := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	b := hubOver(t, ada)
+	src := b.create("Source")
+	repair := breakQueue(t, ada, "tickets")
+	var ids []string
+	for _, body := range []string{`{"title":"Plain"}`, `{"title":"Follow-up: Source","follows":` + quote(ticket.Handle(src)) + `}`} {
+		ans := b.want(200, "POST", "", body)
+		id, _ := ans["id"].(string)
+		checkUnqueued(t, body, id, ans)
+		if n := len(filesOf(t, ada, id)); n != 1 {
+			t.Errorf("%s: %d files", body, n)
+		}
+		ids = append(ids, id)
+	}
+	if n := len(ticketFiles(t, ada)); n != 3 {
+		t.Errorf("%d tickets, want the source and one each", n)
+	}
+	repair()
+	b.want(200, "POST", "/"+ids[0]+"/notes", `{"text":"send it"}`)
+	if out, err := runAndSend(t, grace, "fetch"); err != nil {
+		t.Fatalf("fetch: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, grace, "show", ids[0]); err != nil || !strings.Contains(out, "Plain") {
+		t.Errorf("grace lacks the new ticket: %v\n%s", err, out)
+	}
+}

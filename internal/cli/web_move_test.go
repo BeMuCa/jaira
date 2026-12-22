@@ -360,3 +360,45 @@ func TestWebMovePanicReleasesTheWriteLock(t *testing.T) {
 		src.mu.Unlock()
 	}
 }
+
+// A move says which tickets it could not queue, one ticket or several, moved or
+// refused, and the lane's trim goes on past a ticket it could not queue.
+func TestWebBulkMoveReportsWhatCouldNotBeQueued(t *testing.T) {
+	ada, _ := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	keepDone(t, ada, 1)
+	b := hubOver(t, ada)
+	one, two, old := b.create("One"), b.create("Two"), b.create("Old")
+	b.want(200, "POST", "/"+old+"/move", `{"to":"done","force":true}`)
+	breakQueue(t, ada, "tickets")
+
+	ans := b.want(200, "POST", "/move", `{"ids":["`+one+`","`+two+`"],"to":"todo"}`)
+	checkUnqueued(t, "bulk", one, ans)
+	for i, id := range []string{one, two} {
+		r := ans["results"].([]any)[i].(map[string]any)
+		text := fmt.Sprint(r["not_queued"])
+		lost, _ := ans["unqueued"].(map[string]any)
+		if r["moved"] != true || !strings.Contains(text, ticket.Handle(id)) || !strings.Contains(fmt.Sprint(ans["not_queued"]), text) || lost[id] != text || queuedIn(ans, id) {
+			t.Errorf("result %d = %v", i, r)
+		}
+	}
+
+	ans = b.want(200, "POST", "/move", `{"ids":["`+one+`"],"to":"human","note":"typed","question":""}`)
+	r := ans["results"].([]any)[0].(map[string]any)
+	if r["moved"] != false || r["refusal"] == nil {
+		t.Errorf("want a refusal, got %v", r)
+	}
+
+	ans = b.want(200, "POST", "/"+two+"/move", `{"to":"done","force":true}`)
+	text := fmt.Sprint(ans["not_queued"])
+	lost, _ := ans["unqueued"].(map[string]any)
+	if lost[two] == nil || lost[old] == nil {
+		t.Errorf("full lane: unqueued = %v; want the moved and the filed ticket", lost)
+	}
+	if ans["trim_error"] != nil || !strings.Contains(text, ticket.Handle(two)) || !strings.Contains(text, ticket.Handle(old)) {
+		t.Errorf("full lane: trim_error %v, not_queued %q", ans["trim_error"], text)
+	}
+	if got := fmt.Sprint(filesOf(t, ada, old)); got != "[logbook]" {
+		t.Errorf("the oldest ticket is in %s, want logbook", got)
+	}
+}

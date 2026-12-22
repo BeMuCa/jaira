@@ -48,7 +48,7 @@ func msErr(err error) error {
 func msDone(err error) error {
 	var re *milestone.RecordError
 	if errors.As(err, &re) {
-		return &web.NotQueuedError{Err: fmt.Errorf("%s. Fix that and wait for the next fetch: if the change is gone then, make it again.", re.Warning())}
+		return &web.RecordedError{Recorded: web.Recorded{NotQueued: re.Warning() + ". Fix that and wait for the next fetch: if the change is gone then, make it again."}}
 	}
 	return msErr(err)
 }

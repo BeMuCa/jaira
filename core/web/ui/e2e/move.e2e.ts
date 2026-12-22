@@ -782,6 +782,140 @@ test('a milestone write that was not queued stays in the panel until dismissed',
   await warning.waitFor({ state: 'detached' });
 });
 
+// The board here has no remote, so no answer of it names a queued ticket. This
+// adds what a board with a remote answers for a write that was queued.
+const remote = (id: string) =>
+  page.route('**/tickets/**', async (r) => {
+    if (r.request().method() === 'GET') return r.fallback();
+    const response = await r.fetch();
+    await r.fulfill({ response, json: { ...(await response.json()), queued: [id] } });
+  });
+// A ticket write that is saved and could not be queued, as the panel shows it.
+const unqueued = () => panel().getByRole('status').filter({ hasText: 'could not be queued' });
+const open = async (id: string) => {
+  await page.reload();
+  await card(id).locator('.handle').click();
+};
+const titled = (title: string) => (JSON.parse(jaira('list', '--json')).tickets as { title: string }[]).filter((t) => t.title === title).length;
+
+test('a note that was saved but not queued is written once and warned about until queued or dismissed', async () => {
+  const id = ticket('held note');
+  // Epics live on a remote's refs and this board has none: its answers are made up.
+  await open(id);
+  await page.route(/\/epics(\/held-epic\/tickets)?$/, (r) =>
+    r.fulfill({ json: r.request().method() === 'GET' ? [{ name: 'held-epic', title: '', description: '', tickets: [], closed: false }] : {} }));
+  await unqueue('note', /\/notes$/, '', 'POST');
+  const box = panel().getByRole('textbox', { name: 'New note' });
+  const add = panel().getByRole('button', { name: 'Add note' });
+  const note = async (text: string) => {
+    await box.fill(text);
+    await add.click();
+    await panel().getByRole('listitem').filter({ hasText: text }).waitFor();
+  };
+  await box.fill('only once');
+  await add.dblclick();
+  await unqueued().waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await box.inputValue(), '');
+  assert.equal(readFileSync(file(id), 'utf8').split('only once').length, 2);
+  assert.equal(await unqueued().count(), 1);
+  assert.equal(await panel().getByText('not pushed yet').count(), 0);
+  const joined = page.waitForResponse((r) => r.url().endsWith('/epics/held-epic/tickets'));
+  await panel().getByRole('button', { name: 'Change epics' }).click();
+  await panel().getByRole('checkbox', { name: 'held-epic' }).click();
+  await joined;
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape'); // closes the picker
+  assert.equal(await unqueued().count(), 1, 'an epic write is not the ticket\'s');
+  await page.unrouteAll();
+  jaira('archive', id);
+  await panel().getByRole('button', { name: 'Restore' }).click();
+  await until(() => onBoard(id), 'not restored');
+  await page.waitForTimeout(500);
+  assert.equal(await unqueued().count(), 1, 'a restore queues nothing');
+  // An answer that names no queued ticket queued nothing: the warning stays.
+  await note('nothing queued');
+  assert.equal(await unqueued().count(), 1);
+  await remote(id);
+  await note('queued after all');
+  await unqueued().waitFor({ state: 'detached' });
+  await unqueue('note', /\/notes$/, '', 'POST');
+  await note('lost again');
+  await unqueued().getByRole('button', { name: 'Dismiss' }).click();
+  await unqueued().waitFor({ state: 'detached' });
+});
+
+test('a delete that could not be queued leaves the panel open with the warning', async () => {
+  const id = ticket('held delete');
+  await open(id);
+  // Not sent on: with the queueing failed the ticket is still on its ref, and shown.
+  const text = 'delete could not be queued';
+  await page.route('**/tickets/*', (r) =>
+    r.request().method() === 'DELETE' ? r.fulfill({ json: { unqueued: { [id]: text }, not_queued: text, push_error: text } }) : r.fallback());
+  await panel().getByRole('button', { name: 'Delete…' }).click();
+  await panel().getByRole('textbox', { name: /to delete$/ }).fill(show(id).handle);
+  await panel().getByRole('button', { name: 'Delete for good' }).click();
+  await unqueued().waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await panel().getByRole('article', { name: 'held delete' }).count(), 1);
+  await page.unrouteAll();
+  await remote(id);
+  await panel().getByRole('button', { name: 'Delete for good' }).click();
+  await panel().waitFor({ state: 'detached' });
+  assert.equal(onBoard(id), false);
+});
+
+test('the new ticket form and the panel after Save show a write that was not queued', async () => {
+  await unqueue('form', /\/tickets\/[^/]+$/, '', 'PATCH');
+  await lane('backlog').getByRole('button', { name: /^New ticket in/ }).click();
+  await page.getByLabel('Title of the new ticket').fill('held form');
+  await page.keyboard.press('Enter');
+  await panel().getByLabel('Goal').fill('kept');
+  await panel().getByRole('button', { name: 'Save', exact: true }).click();
+  await panel().getByRole('article', { name: 'held form' }).waitFor();
+  assert.equal(await unqueued().count(), 1);
+});
+
+test('a new ticket that could not be queued is made once, and its form says so', async () => {
+  await unqueue('create', /\/tickets$/, '', 'POST');
+  await lane('backlog').getByRole('button', { name: /^New ticket in/ }).click();
+  await page.getByLabel('Title of the new ticket').fill('held create');
+  await page.keyboard.press('Enter');
+  await panel().getByRole('button', { name: 'Save', exact: true }).waitFor();
+  await unqueued().waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByLabel('Title of the new ticket').count(), 0);
+  assert.equal(titled('held create'), 1);
+});
+
+test('a follow-up that could not be queued is made once and opens with the warning', async () => {
+  const id = ticket('held source', 'signoff');
+  await open(id);
+  await unqueue('follow', /\/tickets$/, '', 'POST');
+  await panel().getByRole('button', { name: 'Raise follow-up' }).click();
+  const title = await panel().getByRole('form', { name: 'Follow-up' }).getByRole('textbox').first().inputValue();
+  await panel().getByRole('button', { name: 'Save follow-up' }).click();
+  await panel().getByRole('article', { name: title }).waitFor();
+  await unqueued().waitFor();
+  assert.equal(titled(title), 1);
+});
+
+test('a move that could not be queued says moved and the warning in the dialog', async () => {
+  const id = ticket('held move');
+  await page.route('**/tickets/move', async (r) => {
+    const response = await r.fetch();
+    const json = await response.json();
+    const text = 'move could not be queued';
+    json.results[0] = lost(json.results[0], text);
+    await r.fulfill({ response, json: { ...json, queued: [], unqueued: { [id]: text }, not_queued: text, push_error: text } });
+  });
+  await inLane(id, 'todo');
+  await drag(id, 'backlog');
+  await dialog().getByRole('status').filter({ hasText: 'move could not be queued' }).waitFor();
+  assert.equal(await dialog().getByText('moved', { exact: true }).count(), 1);
+  assert.equal(await dialog().getByText('Not pushed yet').count(), 0);
+});
+
 test('a card in flight stays put, cannot be dragged, and no older answer moves it back', async () => {
   const id = ticket('slow');
   const other = ticket('noise');
@@ -1757,12 +1891,18 @@ test('a refusal on the page outlives another write and goes when the change is s
   assert.equal(await refusals().count(), 0);
 });
 
+// An answer as the server gives it when what the write was of could not be queued.
+const lost = (json: { id?: string; queued?: string[] }, not_queued: string) => ({
+  ...json, not_queued, queued: json.queued?.filter((id) => id !== json.id),
+  ...(json.id ? { unqueued: { [json.id]: not_queued } } : {}),
+});
 // Answers the writes on path as the server does when the ref could not be queued.
-const unqueue = (name: string, path: RegExp, push = '') =>
+const unqueue = (name: string, path: RegExp, push = '', method = '') =>
   page.route((u) => path.test(u.pathname), async (r) => {
+    if (method && r.request().method() !== method) return r.fallback();
     const response = await r.fetch();
     const not_queued = `${name} could not be queued`;
-    await r.fulfill({ response, json: { ...(await response.json()), not_queued, push_error: push ? `${not_queued}; ${push}` : not_queued } });
+    await r.fulfill({ response, json: { ...lost(await response.json(), not_queued), push_error: push ? `${not_queued}; ${push}` : not_queued } });
   });
 const warnings = () => page.locator('div.mark[role=status]');
 const warned = async () => (await warnings().allInnerTexts()).map((t) => t.replace(/\s*Dismiss$/, ''));

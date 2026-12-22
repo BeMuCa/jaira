@@ -36,6 +36,7 @@ type webSource struct {
 	root string
 	s    *ticket.Store
 	y    *refsync.Syncer
+	late *lateRecorder // y as the store's recorder, for the ticket writes
 	// pushing is held by a push, which runs outside mu, and by actAsNow while
 	// it renames who acts: the syncer reads Actor while it flushes.
 	pushing sync.Mutex
@@ -75,6 +76,8 @@ func newWebSource(root string) (*webSource, error) {
 	w := &webSource{root: s.Root, s: s, cfgPath: cfg}
 	w.cfgSig = fileSig(cfg)
 	w.y = newRefSyncer(s, func(name string) string { return coreidentity.People(s.Root).Canonical(name) })
+	w.late = &lateRecorder{Syncer: w.y}
+	s.Recorder = w.late
 	s.EnableCache()
 	return w, nil
 }

@@ -60,6 +60,7 @@ func invalid(format string, args ...any) error {
 func (w *webSource) begin() func() {
 	w.mu.Lock()
 	w.actAsNow()
+	w.late.wrote = nil
 	return w.mu.Unlock
 }
 
@@ -69,10 +70,16 @@ func (w *webSource) CreateTicket(in web.TicketInput) (string, web.Written, error
 		Title: in.Title, Goal: in.Goal, Context: in.Context, Assignee: in.Assignee, Creator: w.s.Actor,
 		Lane: in.Lane, Board: in.Board, DoD: in.DoD, Tags: in.Tags, Follows: in.Follows,
 	}, time.Now())
-	if err != nil {
+	// A ticket beside the error is in its file: it is answered as made, so that
+	// nobody makes it a second time. The queueing is not among those errors,
+	// lateRecorder keeps it.
+	if c == nil {
 		return "", nil, webErr(err)
 	}
-	return c.Ticket.ID, w.written(c.Ticket), nil
+	if err != nil {
+		w.late.warn(c.Ticket.ID, fmt.Sprintf("%s is created, but a later step failed: %v. Open it and check its fields and tags.", ticket.Handle(c.Ticket.ID), err))
+	}
+	return c.Ticket.ID, w.written(c.Ticket), w.saved(nil)
 }
 
 func (w *webSource) PatchTicket(id string, p web.TicketPatch) (web.Written, error) {
@@ -98,13 +105,13 @@ func (w *webSource) PatchTicket(id string, p web.TicketPatch) (web.Written, erro
 	if err != nil {
 		return nil, webErr(err)
 	}
-	return w.written(res.Ticket), nil
+	return w.written(res.Ticket), w.saved(nil)
 }
 
 func (w *webSource) AddNote(id, text string) error {
 	defer w.begin()()
 	_, err := edit.Note(w.s, id, text, w.s.Actor, time.Now())
-	return webErr(err)
+	return w.saved(webErr(err))
 }
 
 func (w *webSource) SetItem(id string, n int, e web.ItemEdit) (web.Written, error) {
@@ -130,7 +137,7 @@ func (w *webSource) SetItem(id string, n int, e web.ItemEdit) (web.Written, erro
 	if err != nil {
 		return nil, webErr(err)
 	}
-	return w.written(t), nil
+	return w.written(t), w.saved(nil)
 }
 
 func (w *webSource) AddItems(id string, a web.ItemsAdd) error {
@@ -143,7 +150,7 @@ func (w *webSource) AddItems(id string, a web.ItemsAdd) error {
 		return invalid("no items to add")
 	}
 	_, err := edit.AddItems(w.s, id, sec, a.Items)
-	return webErr(err)
+	return w.saved(webErr(err))
 }
 
 func (w *webSource) SetTags(id string, add, remove []string) error {
@@ -152,7 +159,7 @@ func (w *webSource) SetTags(id string, add, remove []string) error {
 		return invalid("nothing to change: name tags to add or remove")
 	}
 	_, err := edit.Tag(w.s, id, add, remove, -1)
-	return webErr(err)
+	return w.saved(webErr(err))
 }
 
 // SetMilestones is 'jaira milestone add' and 'rm' for one ticket: a ticket may
@@ -196,13 +203,13 @@ func (w *webSource) session() string { return "web:" + w.s.Actor }
 func (w *webSource) Claim(id string) error {
 	defer w.begin()()
 	_, err := edit.Claim(w.s, id, w.session(), false, time.Now())
-	return webErr(err)
+	return w.saved(webErr(err))
 }
 
 func (w *webSource) Release(id string) error {
 	defer w.begin()()
 	_, err := edit.ReleaseClaim(w.s, id, w.session())
-	return webErr(err)
+	return w.saved(webErr(err))
 }
 
 // Reject holds w.mu across its network round trip (the fetch for a ticket that
@@ -225,13 +232,13 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 		return webErr(err)
 	}
 	_, err = edit.Reject(w.s, w.y, t, kind, why, r.DuplicateOf, time.Now())
-	return webErr(err)
+	return w.saved(webErr(err))
 }
 
 func (w *webSource) Archive(id string) error {
 	defer w.begin()()
 	_, _, err := edit.Archive(w.s, id)
-	return webErr(err)
+	return w.saved(webErr(err))
 }
 
 func (w *webSource) Restore(id string) error {
@@ -243,7 +250,7 @@ func (w *webSource) Restore(id string) error {
 func (w *webSource) Logbook(id string) error {
 	defer w.begin()()
 	_, err := edit.Logbook(w.s, id, coreidentity.LogbookFolder(w.s.Actor, time.Now()))
-	return webErr(err)
+	return w.saved(webErr(err))
 }
 
 // Delete with a version is the page taking back a ticket it just created: one
@@ -256,7 +263,7 @@ func (w *webSource) Delete(id, confirm, version string) error {
 		}
 	}
 	_, _, err := edit.Delete(w.s, id, version, false, func(*ticket.Ticket) string { return confirm })
-	return webErr(err)
+	return w.saved(webErr(err))
 }
 
 // listed refuses a ticket that a milestone or an epic holds: those lists live

@@ -74,7 +74,7 @@ type MilestoneInput struct {
 // Roadmap is the milestone roadmap of one repository. Each write returns the
 // refusal wrapped in ErrInvalid, ErrNotFound or ErrConflict, as Writer does,
 // and nothing here has a rule of its own: the implementation calls
-// core/milestone. A *NotQueuedError is not a refusal: the write happened, and
+// core/milestone. A *RecordedError is not a refusal: the write happened, and
 // CreateMilestone returns the ID beside it.
 type Roadmap interface {
 	Roadmap() (*RoadmapData, error)
@@ -174,7 +174,7 @@ func (h *Hub) roadmapRead(do func(rm Roadmap, r *http.Request) (any, error)) htt
 // what was written is pushed even when part of it failed, and the answer is the
 // roadmap as it reads now with the written milestone's id and push_error when
 // the remote could not be reached or the write not queued (not_queued holds that
-// part alone). A refusal answers its
+// part alone, beside what else Recorded says). A refusal answers its
 // status and the error only; the page re-reads, because a rename can land while
 // the rest is refused.
 func (h *Hub) roadmapWrite(do func(rm Roadmap, w http.ResponseWriter, r *http.Request, id string) (string, error)) http.HandlerFunc {
@@ -185,7 +185,7 @@ func (h *Hub) roadmapWrite(do func(rm Roadmap, w http.ResponseWriter, r *http.Re
 		}
 		rm := hd.Roadmap
 		id, err := do(rm, w, r, r.PathValue("id"))
-		queued, err := takeNotQueued(err)
+		rec, err := takeRecorded(err)
 		var pushErr error
 		if hd.Server != nil && !errors.Is(err, ErrInvalid) {
 			pushErr = hd.Server.pushNow()
@@ -203,8 +203,8 @@ func (h *Hub) roadmapWrite(do func(rm Roadmap, w http.ResponseWriter, r *http.Re
 			*RoadmapData
 			ID        string `json:"id,omitempty"`
 			PushError string `json:"push_error,omitempty"`
-			NotQueued string `json:"not_queued,omitempty"`
-		}{RoadmapData: d, ID: id, PushError: pushError(queued, pushErr), NotQueued: queued}
+			Recorded
+		}{RoadmapData: d, ID: id, PushError: pushError(rec.NotQueued, pushErr), Recorded: rec}
 		writeJSON(w, http.StatusOK, ans)
 	}
 }

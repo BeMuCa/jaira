@@ -648,17 +648,17 @@ func TestWebPatchKeepsOneLineFieldsOneLine(t *testing.T) {
 	}
 }
 
-// breakMilestoneQueue makes queueing any milestone write of the board at dir
-// fail until the returned repair runs: a dangling link where the queue's folder
-// goes fails the write, also as root, and reads as "nothing waiting", so the
-// push itself stays silent.
-func breakMilestoneQueue(t *testing.T, dir string) (repair func()) {
+// breakQueue makes queueing any write of one kind ("tickets", "milestone-ids")
+// of the board at dir fail until the returned repair runs: a dangling link
+// where the queue's folder goes fails the write, also as root, and reads as
+// "nothing waiting", so the push itself stays silent.
+func breakQueue(t *testing.T, dir, folder string) (repair func()) {
 	t.Helper()
 	s, err := ticket.At(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	q := filepath.Join(outbox.At(s).Dir, "milestone-ids")
+	q := filepath.Join(outbox.At(s).Dir, folder)
 	if err := os.MkdirAll(filepath.Dir(q), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -688,7 +688,7 @@ func TestWebReportsAMilestoneThatCouldNotBeQueued(t *testing.T) {
 		t.Fatalf("a queued write says push_error = %v", ans["push_error"])
 	}
 
-	breakMilestoneQueue(t, ada)
+	breakQueue(t, ada, "milestone-ids")
 	for _, c := range []struct {
 		what, path, method, body, name string
 		landed                         func() bool
@@ -758,7 +758,7 @@ func TestWebUnqueuedMilestoneWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 	}
 
 	add := func() { b.writeBoard.want(200, "POST", "/"+id+"/milestones", `{"add":["round"]}`) }
-	repair := breakMilestoneQueue(t, ada)
+	repair := breakQueue(t, ada, "milestone-ids")
 	add()
 	b.create("fresh", "")
 	repair()
