@@ -1,11 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import {
-    afterWrite, chatModelNote, choiceLabel, fetchSettings, parseDays, patchSettings, selection, withCurrent,
-    type Settings, type SettingsPatch,
+    chatModelNote, choiceLabel, fetchSettings, parseDays, patchSettings, selection, unsent, withCurrent, withTicks,
+    type Settings, type SettingsPatch, type Ticks,
   } from '@/features/edit-settings';
   import { LaneEditor } from '@/widgets/lane-editor';
   import type { Mode } from '@/shared/lib/theme';
+  import { createShown } from '@/shared/lib/shown';
 
   // The terminal's settings screen (S), in the browser: logbook days, agents per
   // ticket, chat model, notes language and the default board, written through
@@ -20,51 +21,53 @@
     onwrite: () => void; // a write that changes what the board shows: the page re-reads it
   } = $props();
 
+  // s holds only what the server said; what is typed or ticked and not saved
+  // is in days (null: none) and ticks.
   let s = $state<Settings | null>(null);
   let loadError = $state('');
   let errors = $state<Record<string, string>>({});
   let saved = $state('');
-  let days = $state('');
-  let reading = 0;
+  let days = $state<string | null>(null);
+  let ticks = $state<Ticks>({});
+  const shownDays = $derived(days ?? String(s?.logbook_days ?? ''));
+  const db = $derived(s && withTicks(s.default_board, ticks));
 
-  async function load() {
-    const mine = ++reading;
-    try {
-      const d = await fetchSettings(repo);
-      if (mine !== reading) return;
-      s = d;
-      days = String(d.logbook_days);
-      loadError = '';
-    } catch (e) {
-      if (mine === reading) loadError = (e as Error).message;
-    }
-  }
+  const shown = createShown(fetchSettings, (x) => {
+    s = x.data;
+    loadError = x.error;
+  });
   $effect(() => {
-    void repo;
-    untrack(load);
+    const r = repo;
+    untrack(() => {
+      days = null;
+      ticks = {};
+      errors = {};
+      saved = '';
+      void shown.load(r);
+    });
   });
 
-  // One row's write. A refusal stays under the row and the row shows what the
-  // file holds, not what was typed.
+  // One row's write. A refusal stays under the row; what was typed or ticked
+  // stays too.
   async function write(row: string, p: SettingsPatch) {
     errors[row] = '';
     saved = '';
+    const typed = days;
+    const ticked = { ...ticks };
     try {
-      const d = await patchSettings(repo, p);
-      reading++;
-      s = afterWrite(s, d, p);
-      days = String(d.logbook_days);
+      if (!(await shown.write(() => patchSettings(repo, p)))) return; // another repo is shown
       saved = 'Saved';
+      if (row === 'days' && days === typed) days = null;
+      if (row === 'board') ticks = unsent(ticks, ticked);
       onwrite();
     } catch (e) {
       errors[row] = (e as Error).message;
-      if (s) days = String(s.logbook_days);
     }
   }
 
   function saveDays(e: SubmitEvent) {
     e.preventDefault();
-    const r = parseDays(days);
+    const r = parseDays(shownDays);
     if ('error' in r) {
       errors.days = r.error;
       return;
@@ -73,10 +76,7 @@
   }
 
   const pickValue = (e: Event) => (e.currentTarget as HTMLSelectElement).value;
-  const toggle = (kind: 'lanes' | 'options', i: number, on: boolean) => {
-    if (!s) return;
-    s.default_board[kind][i].on = on;
-  };
+  const toggle = (key: string, on: boolean) => (ticks[key] = on);
 </script>
 
 <div class="page">
@@ -105,8 +105,8 @@
       <form class="row" onsubmit={saveDays}>
         <label for="set-days">Logbook on the board</label>
         <div class="control">
-          <input id="set-days" inputmode="numeric" bind:value={days} aria-invalid={!!errors.days} aria-describedby={errors.days ? 'err-days' : undefined} autocomplete="off" />
-          <button type="submit" disabled={days.trim() === String(s.logbook_days)}>Save</button>
+          <input id="set-days" inputmode="numeric" value={shownDays} oninput={(e) => (days = e.currentTarget.value)} aria-invalid={!!errors.days} aria-describedby={errors.days ? 'err-days' : undefined} autocomplete="off" />
+          <button type="submit" disabled={shownDays.trim() === String(s.logbook_days)}>Save</button>
         </div>
         <p class="hint">Days of the logbook the last lane shows below its tickets, and 'jaira logbook' lists. 0 hides them.</p>
         {#if errors.days}<p id="err-days" class="error" role="alert">{errors.days}</p>{/if}
@@ -146,21 +146,21 @@
       <div class="boxes">
         <fieldset>
           <legend>Lanes</legend>
-          {#each s.default_board.lanes as l, i (l.id)}
-            <label class="box"><input type="checkbox" checked={l.on} onchange={(e) => toggle('lanes', i, e.currentTarget.checked)} /> {l.name || l.id} <code>{l.id}</code></label>
+          {#each db!.lanes as l (l.id)}
+            <label class="box"><input type="checkbox" checked={l.on} onchange={(e) => toggle(`lanes:${l.id}`, e.currentTarget.checked)} /> {l.name || l.id} <code>{l.id}</code></label>
           {/each}
         </fieldset>
         <fieldset>
           <legend>Options ticked on a new ticket</legend>
-          {#each s.default_board.options as o, i (o.name)}
-            <label class="box"><input type="checkbox" checked={o.on} onchange={(e) => toggle('options', i, e.currentTarget.checked)} /> {o.name}</label>
+          {#each db!.options as o (o.name)}
+            <label class="box"><input type="checkbox" checked={o.on} onchange={(e) => toggle(`options:${o.name}`, e.currentTarget.checked)} /> {o.name}</label>
           {:else}
             <p class="muted">No lane asks for an option.</p>
           {/each}
         </fieldset>
       </div>
       {#each s.default_board.warnings as w}<p class="warn">{w}</p>{/each}
-      <p><button onclick={() => s && write('board', { default_board: selection(s.default_board) })}>Save default board</button></p>
+      <p><button onclick={() => db && write('board', { default_board: selection(db) })}>Save default board</button></p>
       {#if errors.board}<p class="error" role="alert">{errors.board}</p>{/if}
     </section>
   {/if}

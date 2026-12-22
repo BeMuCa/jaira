@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterWrite, chatModelNote, parseDays, selection, withCurrent } from './settings.ts';
+import { chatModelNote, parseDays, selection, unsent, withCurrent, withTicks } from './settings.ts';
+import type { Settings, SettingsPatch } from './types.ts';
+import { createShown } from '../../../shared/lib/shown.ts';
 
 test('days: whole numbers 0 to 9999', () => {
   assert.deepEqual(parseDays(' 28 '), { days: 28 });
@@ -27,10 +29,78 @@ test('the chat model note says what applies', () => {
   assert.match(chatModelNote({ chat_model: '', chat_model_effective: '', chat_model_source: '' }), /account default/);
 });
 
-test('afterWrite: another row keeps unsaved default-board ticks, the board row takes the server', () => {
-  const mk = (on: boolean) => ({ dispatch: 'lanes', default_board: { lanes: [{ id: 'todo', name: '', on }], options: [], warnings: [] } }) as never;
-  const local = mk(true), server = mk(false);
-  assert.equal(afterWrite(local, server, { dispatch: 'worker' }).default_board, local.default_board);
-  assert.equal(afterWrite(local, server, { default_board: { lanes: [], options: [] } }), server);
-  assert.equal(afterWrite(null, server, { dispatch: 'worker' }), server);
+const settings = (p: Partial<Settings> = {}) =>
+  ({
+    dispatch: 'lanes',
+    chat_model: '',
+    default_board: { lanes: [{ id: 'todo', name: '', on: true }], options: [{ name: 'o', on: false }], warnings: [] },
+    ...p,
+  }) as Settings;
+
+// The page's wiring: createShown over the settings, PATCH answers given by hand.
+function page() {
+  const reads: ((s: Settings) => void)[] = [];
+  const patches: ((s: Settings) => void)[] = [];
+  let s: Settings | null = null;
+  const shown = createShown<Settings>(() => new Promise((res) => reads.push(res)), (x) => (s = x.data));
+  // The fake patchSettings.
+  const patch = (_p: SettingsPatch) => new Promise<Settings>((res) => patches.push(res));
+  const save = (p: SettingsPatch) => shown.write(() => patch(p));
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const open = async (repo: string, data: Settings) => {
+    void shown.load(repo);
+    reads.at(-1)!(data);
+    await tick();
+  };
+  return { shown, reads, patches, save, open, tick, state: () => s };
+}
+
+test('a PATCH answer for a repo other than the one shown is dropped', async () => {
+  const p = page();
+  await p.open('A', settings());
+  const saving = p.save({ dispatch: 'worker' });
+  await p.open('B', settings({ chat_model: 'b' }));
+  p.patches[0](settings({ dispatch: 'worker', chat_model: 'a' }));
+  assert.equal(await saving, null);
+  assert.deepEqual([p.state()?.chat_model, p.state()?.dispatch], ['b', 'lanes']);
+});
+
+for (const [name, first, second] of [
+  ['the same row', { dispatch: 'worker' }, { dispatch: 'lanes' }],
+  ['two rows', { dispatch: 'worker' }, { chat_model: 'opus' }],
+] as const) {
+  test(`an older PATCH answer after a newer one is dropped: ${name}`, async () => {
+    const p = page();
+    await p.open('A', settings());
+    void p.save(first);
+    void p.save(second);
+    const both = settings({ ...first, ...second });
+    p.patches[1](both);
+    await p.tick();
+    p.patches[0](settings(first));
+    await p.tick();
+    assert.deepEqual(p.state(), both);
+    p.reads.at(-1)!(both);
+    await p.tick();
+    assert.deepEqual(p.state(), both);
+  });
+}
+
+const on = (db: Settings['default_board']) => [db.lanes.map((l) => l.on), db.options.map((o) => o.on)];
+
+test('unsaved default-board ticks lie over every answer', async () => {
+  const p = page();
+  await p.open('A', settings());
+  const ticks = { 'lanes:todo': false, 'options:o': true, 'lanes:gone': true };
+  void p.save({ dispatch: 'worker' });
+  p.patches[0](settings({ dispatch: 'worker' }));
+  await p.tick();
+  assert.deepEqual(on(withTicks(p.state()!.default_board, ticks)), [[false], [true]]);
+  assert.deepEqual(on(p.state()!.default_board), [[true], [false]], 'the server rows are not changed');
+});
+
+test('a board save lets go of what it sent, not of what was ticked meanwhile', () => {
+  const sent = { 'lanes:todo': false, 'options:o': true };
+  assert.deepEqual(unsent({ ...sent }, sent), {});
+  assert.deepEqual(unsent({ 'lanes:todo': true, 'options:o': true, 'lanes:new': true }, sent), { 'lanes:todo': true, 'lanes:new': true });
 });

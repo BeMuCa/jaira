@@ -1,0 +1,88 @@
+---
+id: 01MAD5QC7QA7YAADA2KMCF12T1
+title: "web Settings page: stale save answers overwrite unsaved rows"
+status: critique
+ready: true
+creator: Kinan
+goal: "A save on the web Settings page never overwrites what the person has typed or ticked but not saved, and never shows another repo's settings."
+context: |-
+  What is wrong: core/web/ui/src/pages/settings/ui/SettingsPage.svelte write() (lines 52-62) puts the server's PATCH answer straight into the page state s.
+  Case 1, wrong repo: save a row in repo A, switch to repo B before the answer arrives. write() does reading++, which drops B's in-flight load(), then sets s to A's settings. B now shows A's dispatch, chat model and language, and no reload follows.
+  Case 2, out of order: two rows saved back to back; if the older answer arrives last, s holds the older state.
+  Case 3, unsaved input lost: an unsaved logbook-days value resets when another row saves. Ticks made while 'Save default board' is in flight are overwritten by its answer.
+  Nothing wrong is written to disk: only what the page shows is wrong, during one in-flight PATCH.
+  Found by the bug hunt and testing on 095710 (web settings and lane editor); accepted at signoff 2026-12-21 as a follow-up, not a blocker.
+  Fix the hunt suggested: capture the repo at call time plus a per-page write sequence number, and drop answers that are stale; keep the local value of rows other than the one saved.
+definition-of-done: a PATCH answer for a repo other than the one shown is dropped; test in core/web/ui settings model
+tags:
+  - web
+blocked-by: []
+related: []
+follows: 01MA7ACNACBM7N415J29095710
+commits: []
+created-at: 2026-12-21T20:47:10Z
+updated-at: 2026-12-22T07:42:38Z
+assignee: Kinan
+updated-by: Kinan
+claimed-by: DZQ75T-3771844
+claimed-at: 2026-12-22T07:25:42Z
+outcome-what: "New core/web/ui/src/shared/lib/shown.ts (createShown) decides which answer the Settings page shows. SettingsPage.svelte keeps the server's settings apart from typed days and unsaved default-board ticks (withTicks, unsent); afterWrite removed. Unit tests, two browser tests, rebuilt dist, release note."
+outcome-why: "A save answer was put straight into the page state: it could show another repo's settings, go back to an older state, or drop unsaved input."
+outcome-resolves: "DoD 1-2: answers for a left repo and older writes are dropped (settings.test.ts, shown.test.ts). DoD 3 and 6: typed days and ticks survive landed and refused saves (e2e). DoD 5: a repo switch empties the page at once (e2e). DoD 4: npm test, go vet, go test -race, e2e on Chromium and Firefox green, dist rebuilt with no diff. Categories checked: concurrency (late and out-of-order answers, reads crossing writes); errors (refusal, failed re-read keeps data); unusual input (empty or invalid days stay typed, ticks for unlisted lanes ignored); permissions unchanged, server untouched."
+---
+
+# web Settings page: stale save answers overwrite unsaved rows
+
+## Definition of Done
+
+- [x] a PATCH answer for a repo other than the one shown is dropped; test in core/web/ui settings model
+  proof: test 'a PATCH answer for a repo other than the one shown is dropped' (core/web/ui/src/features/edit-settings/model/settings.test.ts); e2e 'a settings answer of a repo left behind is dropped'
+- [x] an older PATCH answer arriving after a newer one is dropped; test
+  proof: tests 'an older PATCH answer after a newer one is dropped: the same row / two rows' (settings.test.ts)
+- [x] saving one row keeps unsaved values of other rows (logbook days, default-board ticks); test
+  proof: tests 'unsaved default-board ticks lie over every answer', 'a board save lets go of what it sent'; e2e 'a save, landed or refused, keeps typed days and unsaved ticks' (Chromium, Firefox)
+- [x] npm test and go test ./... -race green; dist rebuilt from source; release note line in core/release/notes/<ID>.md
+  proof: npm test 442 pass; go vet and go test ./... -race ok (golang:1.27); npm run build leaves no dist diff; e2e 55/55 Chromium and Firefox; core/release/notes/CF12T1.md
+- [x] switching repo empties the page at once: no row, typed value, tick, error or 'Saved' of the previous repo is shown while the new one loads; test
+  proof: e2e 'a settings answer of a repo left behind is dropped, and the switch empties the page' (core/web/ui/e2e/move.e2e.ts), Chromium and Firefox; red on the old page
+- [x] a refused save resets nothing the person typed or ticked, in its own row or another; test
+  proof: e2e 'a save, landed or refused, keeps typed days and unsaved ticks' (core/web/ui/e2e/move.e2e.ts), Chromium and Firefox; red on the old page
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] Write core/web/ui/src/shared/lib/shown.test.ts first (red), promises answered by hand as in entities/ticket/model/loader.test.ts: another repo clears the data at once; a write answer, a refusal, and a refusal whose follow-up read crosses the switch all change nothing and return null once another repo is shown, and the new repo's own read still lands; an older write answer after a newer one is dropped; every write answer drops the reads already out and reads again; a failed read keeps the last good data; repo A, B, A again: A's answer is shown
+- [x] Write core/web/ui/src/shared/lib/shown.ts: createShown<T>(get, onState) with load(repo) and write(fn), the rules of entities/ticket/model/loader.ts without its ticket parts (sketch in the note). This is the one shared answer; 7JB5TH uses it unchanged. loader.ts stays as it is
+- [x] Tests in core/web/ui/src/features/edit-settings/model/settings.test.ts (red), through createShown with a fake patchSettings: DoD 1 answer for another repo dropped; DoD 2 older answer after a newer one dropped, for the same row and for two different rows, and after the read both rows show their saved value; DoD 3 ticks survive another row's save, ticks changed during 'Save default board' survive its answer, ticks sent unchanged are let go
+- [x] features/edit-settings/model/settings.ts: add withTicks(db, ticks) (server rows with the unsaved ticks laid over) and unsent(ticks, sent) (drops what was sent and not changed since); delete afterWrite and its test, export the new two in index.ts instead
+- [x] SettingsPage.svelte, state: s holds only what the server said, set by createShown; ticks (Record 'lanes:<id>' / 'options:<name>' -> boolean) and days (string or null, null shows s.logbook_days) hold what is not saved. toggle() writes ticks, never s; the boxes and selection() read withTicks(s.default_board, ticks); the days box and its Save button read days ?? s.logbook_days
+- [x] SettingsPage.svelte, write(): go through shown.write(() => patchSettings(repo, p)); null (another repo is shown) returns without saved, errors, days, ticks or onwrite. On success set saved, call onwrite, let days go only for the days row and only if the text is still the one sent, and ticks through unsent only for the board row. A refusal sets errors[row] and resets nothing typed or ticked
+- [x] SettingsPage.svelte, repo switch: the effect on repo empties days, ticks, errors and saved and calls shown.load(repo), which empties s and loadError. The board prop only feeds LaneEditor's hint, so a board switch drops nothing
+- [x] Browser test in core/web/ui/e2e/move.e2e.ts, before the last test ('no page error in any of it'): a helper repoTwo() makes a second repo under root and adds it with POST /api/repos {root}; stall PATCH **/settings in repo one, switch by the address, let it through: repo two's chat model stays and no 'Saved' shows; then typed days and a tick survive a save of the dispatch row, and a refused one
+- [x] Release note core/release/notes/CF12T1.md, one line: on the web Settings page a typed logbook window and unsaved default-board ticks stay while another row saves, and a late save answer no longer shows another repository's settings
+- [x] Rebuild dist from source: npm ci && npm run build in core/web/ui; run npm test, build the binary after the dist build, npm run e2e with JAIRA_BIN, go test ./... -race (docker golang:1.27, no Go on this machine); one commit fix(CF12T1) with sources, dist, note and ticket file, before 7JB5TH starts
+
+## Progress
+- **2026-12-22 07:25 · Kinan** — parent session: Orca terminal term_e8a5dee8-1982-4ab6-8927-6afdda1e8b50 (orca orchestration send --to term_e8a5dee8-1982-4ab6-8927-6afdda1e8b50)
+- **2026-12-22 07:30 · Kinan** — pre-process: why the plan looks like this.
+Class: a page applies an async answer without asking whether it still belongs to what is shown. createLoader (entities/ticket/model/loader.ts, 7VBM68 commits 8d8be12c, d796a33c) already has the rules: clear on another repo, drop late answers, show a write's answer and then read again. It is typed to a ticket (id, updated_at, 404), and settings and roadmap have neither id nor stamp, so its rules are reused, not its code.
+Sketch of shared/lib/shown.ts: state repo, reading, sent, landed. load(r): if r differs from repo, set repo and emit {data:null, error:''}; mine = ++reading; emit only while mine is the newest, a failure emits the error and keeps the data. write(fn): r = repo, n = ++sent; await fn; if r is no longer repo return null; if n > landed, landed = n and emit the answer; then void load(repo) and return the answer. On a refusal: if r is no longer repo return null; await load(repo); check r again; throw.
+Older/newer: by the order sent, counted over the whole page, because each answer is the whole settings. Only an answered write counts as newer; a refused one does not, so an older success after a newer refusal is shown.
+Different rows out of order: the older answer is dropped too. It can hold a row the newer one lacks, because the server may take them in another order than they were sent. That is why every write reads again: the last answer's read starts after all answered writes, so it has every row.
+Ticks: today they live inside s.default_board, the server's own object (toggle() mutates it), so any answer replaces them. They move to a state of their own; then every answer and every read may replace s. That also covers ticks made while the board save is in flight.
+- **2026-12-22 07:30 · Kinan** — pre-process: each place on SettingsPage where something can arrive late.
+Read answer or read error after a switch: dropped by load(), as today. New: s is emptied at the switch, today repo A's rows stay until B's read is in.
+Save answer after a switch: dropped, no Saved, no onwrite, and B's own read is not cancelled. Back on A before the answer: it is shown, it is A's.
+Refusal after a switch: dropped with its text. The read after a refusal that crosses a switch: dropped as well.
+Refusal on the same repo: only errors[row] and a fresh read of s; typed days and ticks stay, in the days row too (today it resets them on any row's refusal). A refusal is shown even when a newer save of that row landed: it is true, and the row's next save clears it.
+Board prop: settings do not depend on it, nothing is dropped on a board switch.
+Input classes: empty or invalid days stay typed under the message (parseDays, unchanged); a tick for a lane the server no longer lists is ignored; a value changed elsewhere shows with the read after a save; failure halfway is the refusal path; encoding, CRLF, Windows, permissions do not apply, the server is untouched.
+Ruled out: {#key live.repo} in App.svelte as EpicsPage has it. App.svelte belongs to another session now, and it would not cover order or unsaved input. Ruled out: taking only the saved row from an answer; it needs a second rule for the same row and still shows a wrong value when the server took two saves in another order.
+Outside this ticket, seen in a browser on today's build: LaneEditor.svelte on the same page has the same gap, and a refused select keeps showing the refused value. Both are follow-up tickets.
+dist: parallel branches rebuild it too; on a merge conflict rebuild, never merge it by hand.

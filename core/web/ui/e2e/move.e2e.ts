@@ -1049,4 +1049,94 @@ test('the + and the title box of a lane take a drop, and a card just created dra
   assert.equal(show(made).status, 'todo');
 });
 
+// A second repository, served beside the first and told apart by its chat
+// model, and the first one's settings page to leave it from.
+async function repoTwo() {
+  const two = join(root, 'two');
+  mkdirSync(join(two, '.jaira'), { recursive: true });
+  for (const [cmd, ...args] of [['git', 'init', '-q'], [bin, 'init']]) execFileSync(cmd, args, { cwd: two, env, stdio: 'ignore' });
+  writeFileSync(join(two, '.jaira', 'chat-model'), 'model-of-two\n');
+  const key = await page.evaluate(async (root) => {
+    const res = await fetch('/api/repos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ root }) });
+    return (await res.json()).key as string;
+  }, two);
+  const one = await page.evaluate(() => location.hash.split('/')[1]);
+  const open = (k: string) => page.evaluate((k) => (location.hash = `#/${k}/settings`), k);
+  await open(one);
+  await page.locator('#set-days').waitFor();
+  return { toTwo: () => open(key), toOne: () => open(one) };
+}
+
+test('a settings answer of a repo left behind is dropped, and the switch empties the page', async () => {
+  const { toTwo, toOne } = await repoTwo();
+  const days = page.locator('#set-days');
+  const model = page.locator('#set-model');
+  const box = page.locator('.boxes input').first();
+  const saved = page.locator('p.saved');
+  const before = [await days.inputValue(), await box.isChecked()] as const;
+
+  let release = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let reads = () => {};
+  const readGate = new Promise<void>((r) => (reads = r));
+  let holdReads = false;
+  await page.route('**/settings', async (r) => {
+    if (r.request().method() === 'PATCH') await gate;
+    else if (holdReads) await readGate;
+    await r.continue();
+  });
+  await days.fill('7');
+  await box.click();
+  await page.locator('#set-model').selectOption({ index: 1 });
+  holdReads = true;
+  const answered = page.waitForResponse((r) => r.request().method() === 'PATCH');
+  await toTwo();
+  await days.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.boxes input').count(), 0);
+  holdReads = false;
+  reads();
+  await days.waitFor();
+  release();
+  await answered;
+  await page.waitForTimeout(500);
+  assert.deepEqual([await model.inputValue(), await saved.innerText()], ['model-of-two', '']);
+  assert.deepEqual([await days.inputValue(), await box.isChecked()], before);
+
+  // 'Saved' and a refusal of one repo are gone in the other.
+  await toOne();
+  await days.waitFor();
+  await page.locator('#set-dispatch').selectOption('worker');
+  await saved.getByText('Saved').waitFor();
+  await days.fill('x');
+  await days.press('Enter');
+  await page.locator('#err-days').waitFor();
+  await toTwo();
+  await until(async () => (await days.count()) === 1 && (await model.inputValue()) === 'model-of-two', 'repo two never shown');
+  assert.deepEqual([await saved.innerText(), await page.locator('#err-days').count(), await days.inputValue()], ['', 0, before[0]]);
+});
+
+test('a save, landed or refused, keeps typed days and unsaved ticks', async () => {
+  await repoTwo();
+  const days = page.locator('#set-days');
+  const box = page.locator('.boxes input').first();
+  const dispatch = page.locator('#set-dispatch');
+  await days.fill('7');
+  await box.click();
+  const ticked = await box.isChecked();
+  const kept = async () => assert.deepEqual([await days.inputValue(), await box.isChecked()], ['7', ticked]);
+
+  await dispatch.selectOption((await dispatch.inputValue()) === 'worker' ? 'lanes' : 'worker');
+  await page.locator('p.saved').getByText('Saved').waitFor();
+  await page.waitForTimeout(500); // the read after the save
+  await kept();
+
+  await page.route('**/settings', (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 400, json: { error: 'refused' } }) : r.continue()));
+  await dispatch.selectOption((await dispatch.inputValue()) === 'worker' ? 'lanes' : 'worker');
+  await page.getByRole('alert').getByText('refused').waitFor();
+  await kept();
+  await days.press('Enter'); // its own row refused
+  await until(async () => (await page.getByRole('alert').getByText('refused').count()) === 2, 'days refusal not shown');
+  await kept();
+});
+
 test('no page error in any of it', () => assert.deepEqual(errors, []));
