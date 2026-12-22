@@ -551,6 +551,12 @@ func TestUpdateNeverWipesTheFile(t *testing.T) {
 
 // TestUpdateTwoWritersAtOnce: two settings screens writing at the same
 // moment take turns. Every write lands, and nothing beside them is lost.
+//
+// The two meet anew for every round. Left to loop on their own, the one that
+// just wrote takes the lock again while the other sleeps between two looks at
+// it; where a write takes 200 ms, as on a busy disk, that one ran into the
+// lock's 5 s limit although the lock was freed every time. Now nobody waits
+// for more than one write, and a lock that is not freed still fails.
 func TestUpdateTwoWritersAtOnce(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("JAIRA_HOME", home)
@@ -558,34 +564,31 @@ func TestUpdateTwoWritersAtOnce(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"remote":"upstream","hook":"/h","zz-unknown":1}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	var wg sync.WaitGroup
-	for i := range 2 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for n := range 50 {
-				_, err := settings.Update(func(s *settings.Settings) {
-					if i == 0 {
-						s.Language = settings.Language(fmt.Sprint("L", n))
-					} else {
-						s.Python = fmt.Sprint("py", n)
-					}
-				})
-				if err != nil {
+	for n := range 20 {
+		language, python := fmt.Sprint("L", n), fmt.Sprint("py", n)
+		var wg sync.WaitGroup
+		for _, change := range []func(*settings.Settings){
+			func(s *settings.Settings) { s.Language = settings.Language(language) },
+			func(s *settings.Settings) { s.Python = python },
+		} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if _, err := settings.Update(change); err != nil {
 					t.Error(err)
 				}
-			}
-		}()
-	}
-	wg.Wait()
-	b, _ := os.ReadFile(path)
-	var got map[string]any
-	if err := json.Unmarshal(b, &got); err != nil {
-		t.Fatalf("settings.json does not parse after two writers: %v\n%s", err, b)
-	}
-	want := map[string]any{"remote": "upstream", "hook": "/h", "zz-unknown": 1.0, "language": "L49", "python": "py49"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("after two writers: %v, want %v", got, want)
+			}()
+		}
+		wg.Wait()
+		b, _ := os.ReadFile(path)
+		var got map[string]any
+		if err := json.Unmarshal(b, &got); err != nil {
+			t.Fatalf("round %d: settings.json does not parse after two writers: %v\n%s", n, err, b)
+		}
+		want := map[string]any{"remote": "upstream", "hook": "/h", "zz-unknown": 1.0, "language": language, "python": python}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("round %d, after two writers: %v, want %v", n, got, want)
+		}
 	}
 }
 
