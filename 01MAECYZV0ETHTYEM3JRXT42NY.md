@@ -24,7 +24,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:30:53Z
+updated-at: 2026-12-22T08:30:58Z
 updated-by: Sascha
 ---
 
@@ -32,7 +32,7 @@ updated-by: Sascha
 
 ## Definition of Done
 
-- [ ] Eine Rolle Vorarbeiter laeuft in eigenem Tab auf Haiku, genau einmal pro Board, und ueberlebt das Ende der Teamlead-Session; Test fuer den Start
+- [ ] Eine Rolle Vorarbeiter laeuft in eigenem Tab auf dem Modell, das der Benchmark waehlt (Vorgabe Haiku), genau einmal pro Board, und ueberlebt das Ende der Teamlead-Session; Test fuer den Start
 - [ ] Unklare Nachrichten gehen an ihn; er weckt den Teamlead oder legt sie ab, und jede Entscheidung ist im Cockpit nachlesbar (Entscheidung Alex 22.12.2026)
 - [ ] Er beantwortet nur Fragen, fuer die eine geschriebene Regel in seiner Rolle steht, und notiert Antwort und Regel am Ticket; alles andere geht wortgleich an den Teamlead
 - [ ] Alex hat die Liste der Regeln bestaetigt
