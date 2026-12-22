@@ -1,10 +1,10 @@
 ---
 id: 01MADK9Y2KTFV58PSZNVJ4GSJ9
 title: "A ticket write in the same second as a teammate's change can still overwrite it"
-status: testing
+status: in-progress
 ready: true
 creator: Kinan
-assignee: Kinan
+assignee: "Kinan"
 goal: "A write whose file never contained the ref's current state is merged or refused, also when both carry the same updated-at second"
 context: |-
   A teammate's field can vanish from the remote without a word, but only when three things meet.
@@ -23,20 +23,22 @@ related: []
 follows: 01MADEW6A7KMXTPCCFFFWTHAEG
 commits: []
 created-at: 2026-12-22T00:44:29Z
-updated-at: 2026-12-22T11:52:44Z
+updated-at: 2026-12-22T12:07:21Z
 updated-by: Kinan
-claimed-by: DZQ75T-1884202
-claimed-at: 2026-12-22T11:32:34Z
+claimed-by: DZQ75T-3756501
+claimed-at: 2026-12-22T12:07:16Z
 question: ""
 outcome-what: "Touch gives a second write in one second a millisecond fraction; CheckFresh leases the oldest ref state with the file's updated-at and updated-by (gitref.States, refsync.builtOn); the merge compares recency by whole second; every writer and hand-on of updated-at keeps the fraction."
 outcome-why: "A file that never held the ref's state could be put over a teammate's change when both carried the same second."
 outcome-resolves: "DoD 1-10, proofs on each item. Checked concurrency (equal stamps, second worktree, burst, mixed 0.6.13), error paths (States failing leases no ref), unusual input (missing, unreadable, far-future stamp, CRLF). Known limit: unsent copy from another worktree with the same updated-by. Accepted hold on a 0.6.13 history."
 review-summary: "none"
-round: 3
-back-from: critique
+round: 4
+back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 review-gaps: "refsync.go: refTicket and CheckFresh read and parsed a ticket at a commit each on their own, both now call ticketAt; the single look for existence and content stays. Tests: failGit uses the shared git wrapper, fm sets updated-at too and replaces three hand-written copies. Left: 'ref == nil' clearing the lease in CheckFresh matters only when a queued write is sent between check and record, a guard; the second SHA read before builtOn; gitref.batch and States have one caller each beside ReadMany but no equal elsewhere. No behaviour change; mutants for NoBase, the single read, builtOn and the merge by whole second go red."
+test-verdict: "pass: gates green at 9c041827 (gofmt, vet, go test -race all packages, npm 470/470); DoD 1-10 checked, named tests exist and ran; scratch boards: teammate text never overwritten, plain hand edit sent, stamps move forward, mixed 0.6.13 a second apart drops nothing; unknown id exit 5, read-only dir exit 1 unchanged; 12x2 parallel sets both land; edge noted: 0.6.13 write in the same second exits 3 though it landed"
+hunt-verdict: "fail: bughunt done at 9c041827, 1 change blocker (a delete inherits a no-base lease and is never sent)"
 ---
 
 # A ticket write in the same second as a teammate's change can still overwrite it
@@ -140,3 +142,9 @@ Holds: other updated-by, unreadable history, unreadable ref, changed and removed
 - **2026-12-22 11:32 · Kinan** — Round 3: CheckFresh takes existence and content from one rev-parse (ReadAt of that commit), so a fetch in between can only lead to a refused push; the second, later look for builtOn stays. TestARefArrivingDuringAWriteIsNotOverwritten red on 0d825d58.
 - **2026-12-22 11:42 · Kinan** — critique round 3 of abdde155 (read at aded576a): no findings, the blocker is closed for the whole write and not only at the one spot. Test: each git call of one write to a hand-edited file was held in turn, and meanwhile the ref arrived, moved in the same second, moved a second later, had the waiting write sent, had it sent and a teammate's change on top, or was removed. 57 cases: the teammate's text is always on the remote, the own text too unless it is held or refused as stale, a removed ref never comes back. The same sweep on 0d825d58 is red at exactly one place, the known one.
 Other places that ask for the ref twice, let stand: Record reads the commit before the content, so a move in between leaves an older lease and a refused push, never an overwrite; the merge of a refused write takes content and lease from one read; the view that merges file and ref reads the parent separately, which only affects what is shown. The probe is ~/.cache/jaira-go/crit.x8sd/r3/core/refsync/zz_sweep_test.go.
+- **2026-12-22 11:57 · Kinan** — bughunt: change: blocker: core/gitref/gitref.go:581 (with core/outbox/outbox.go:231 and core/refsync/refsync.go:228) - class: a delete inherits the queued write's 'no-base' lease, which never matches and has no merge path, so it can never be sent; example: offline, a ticket file whose stamp matches no state of its ref (updated-by edited by hand, or a file from a teammate's unpushed state), then 'jaira note', then 'jaira delete <id> --force' (exit 0, 'is gone'); back online the send says 'was not taken off the board: someone else wrote it first' although nobody wrote it, drops the entry, and the ticket is back on every board without the offline note. Confirmed by running the CLI in a scratch clone with an unreachable remote URL, then 'jaira fetch'. The same steps on the build before 0f328a2e delete the ref. Without the hand edit the delete works on both.
+- **2026-12-22 11:57 · Kinan** — hunt report: 1 finding, 1 change (blocker), as a note on J4GSJ9; one joint hunt with R9D7JR, PPS4GF, MKQ650 | read whole: core/refsync/refsync.go and ticketmerge.go, core/gitref/gitref.go, core/merge/merge.go, core/edit/set.go and file.go, core/ticket/trim.go, internal/cli/fetch.go, refs.go and web_board.go, moves.ts; in part: core/ticket/store.go (write, lock, off-board and lookup paths), schema.go and internal/cli/tickets.go (changed hunks only), core/outbox/outbox.go and core/refsync/schedule.go (callees) | not read: test files of the change, README.md and docs/COMMANDS.md beyond the PPS4GF hunks, core/refsync/epic.go; no race run under parallel load; concurrency, error paths, input, permissions checked for what was read
+- **2026-12-22 11:57 · Kinan** — bughunt: done at 9c041827 - 1 finding (1 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/refsync/refsync.go core/refsync/ticketmerge.go core/gitref/gitref.go core/merge/merge.go core/edit/set.go internal/cli/web_board.go core/web/ui/src/features/move-ticket/model/moves.ts core/release/notes/J4GSJ9.md
+- **2026-12-22 12:01 · Kinan** — FOR SIGNOFF: after an edit jaira cannot place in the ticket's history (e.g. updated-by changed by hand) with an unsent note, a following archive, logbook or reject is held with 'body changed on both sides' although nobody else wrote; 'jaira resolve' settles it, nothing is lost.
+- **2026-12-22 12:06 · Kinan** — testing: note: edge (from this change, outside DoD 10's 'a second or more later'): jaira 0.6.13 'set' in the same second as a write of this build exits 3 'older than its ref' although its text IS on the ref and in its file; a second later exit 0, old-after-old exit 0. Nothing lost. Reproduce: new build 'set goal', old build 'pull' then 'set context' in that second.
+- **2026-12-22 12:06 · Kinan** — testing: note: older behaviour, not a finding of this change: after the stale refusal (exit 3) of a hand-edited file, the suggested 'jaira pull' replaces the file and drops the unsent hand edit.

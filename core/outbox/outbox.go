@@ -228,7 +228,12 @@ func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, leas
 	}
 	defer unlock()
 	if old, ok := b.pendingKind(kind, key); ok {
-		e.Lease, e.Base = old.Lease, old.Base
+		// A delete has no merge to settle an unknown base with, and no file
+		// content that could be built on the wrong state: it keeps its own
+		// lease, the ref as this clone has last seen it.
+		if op != OpDelete || old.Lease != gitref.NoBase {
+			e.Lease, e.Base = old.Lease, old.Base
+		}
 		e.QueuedAt, e.Merged = old.QueuedAt, old.Merged
 		if e.Migration == nil && e.Lease == "" {
 			e.Migration = old.Migration
