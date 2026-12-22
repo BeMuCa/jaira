@@ -148,12 +148,12 @@ field() { sed -n "s/^$1=//p" "$2" | head -1; }
 # it where spawn.sh --no-worktree ran in a subdirectory. Fails when that is no
 # worktree of this repository: in a folder that lost its .git, git goes up and
 # answers for whatever repository lies around it.
-worktree_of() {
-  local c
-  c="$(cd "$1" && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /)" && pwd -P)" || return 1
-  [ "$c/jaira/panes" = "$panes" ] || return 1
+# A subshell: its cd must not move this script.
+worktree_of() (
+  c="$(cd "$1" && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /)" && pwd -P)" || exit 1
+  [ "$c/jaira/panes" = "$panes" ] || exit 1
   c="$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)" && cd "$c" && pwd -P
-}
+)
 
 # Why worktree_of failed for a folder that is there, for the 'kept' line.
 no_worktree() {

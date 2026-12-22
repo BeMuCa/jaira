@@ -20,19 +20,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T08:07:27Z
-updated-at: 2026-12-22T08:21:42Z
+updated-at: 2026-12-22T08:22:57Z
 updated-by: Sascha
 claimed-by: NX2CFP-1105977
 claimed-at: 2026-12-22T08:07:58Z
 outcome-what: "reap.sh resolves every recorded folder through one helper, worktree_of: git's answer counts only when the folder belongs to this repository, and a subdirectory stands for its worktree. A folder that is no worktree any more keeps the ticket and its tabs, with the true reason: no .git, git's own error, or another repository."
 outcome-why: "Every failure of git symbolic-ref was read as a detached HEAD, git's fatal line went through on every run, and inside another repository its branch was asked about at the forge."
 outcome-resolves: "DoD 1-9, each with a test or file as proof. Checked: concurrency (unchanged, reap.lock), error paths (git failing), unusual input (nested repository, broken and empty .git, subdirectory, space in the path), permissions (nothing new trusted)."
-review-summary: none
+review-summary: "reap.sh worktree_of: its cd changes the script's own directory when called outside a command substitution (parked-tab loop), so a relative HERDR_BIN_PATH breaks after it; make the function body a subshell"
 review-gaps: "none: is_worktree is used twice, no existing helper in the scripts does the same (busy.sh and close-tab.sh ask git, which answers for a surrounding repository); one extra git call only per parked tab"
 test-verdict: "pass: go build, vet and the whole suite green (3 shards, RC=0); DoD 1-7 verified in the tree; reap.sh run by hand on a scratch board with a space in the path: detached, no .git, no .git inside another repository, broken .git, dirty, intact - right reason each, exit 0, .env still there; two runs at once: one works, one skips; an intact worktree is still removed"
 hunt-verdict: "fail: bughunt done at 9de39a23c, 3 change: a subdirectory of a live worktree is called no worktree; a parked tab closes over a running job; an empty .git directory lets git answer for the outer repository"
-round: 2
-back-from: testing
+round: 3
+back-from: critique
 back-by: lane
 back-count: 1
 ---
@@ -86,3 +86,4 @@ back-count: 1
 - **2026-12-22 08:18 · Sascha** — hunt report: 3 findings, all change (2 blockers, 1 edge), as notes on Y127JK | read whole: reap.sh, reap_test.go, closetab_test.go, the release note, and beside them close-tab.sh, busy.sh, uncommitted.sh; read as a diff only: shipped.sha256, .jaira/lanes/in-progress.md; of spawn.sh only the parts that write the record | not checked: macOS, Windows, a real herdr closing a real tab; the hunter saw the ticket's full text before reading the rule against it, so this hunt was not blind to its story; go test ./core/role ./core/shipped passes
 - **2026-12-22 08:18 · Sascha** — bughunt: done at 9de39a23c - 3 findings (3 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md core/release/notes/Y127JK.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/closetab_test.go core/role/reap_test.go core/shipped/shipped.sha256
 - **2026-12-22 08:19 · Sascha** — decision (worker): one helper worktree_of replaces both checks: git's answer counts only when the folder belongs to this repository, and the folder is then its worktree's top. Dropped the '.git exists' test and judging a parked tab on the main checkout: a parked tab whose folder is not ours is kept, as before. Limit: a leftover inside a checkout of this same repository cannot be told from a subdirectory; it is left alone, never deleted.
+- **2026-12-22 08:22 · Sascha** — critique: reap.sh worktree_of: its cd changes the script's own directory when called outside a command substitution (parked-tab loop), so a relative HERDR_BIN_PATH breaks after it; make the function body a subshell
