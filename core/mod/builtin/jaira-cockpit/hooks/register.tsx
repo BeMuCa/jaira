@@ -2002,6 +2002,9 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
   // One reason, said alike to the ticket, the teamlead and the person;
   // before: what the note adds ahead of it.
   const none = (reason: string, before = '') => nobody(`${before}${reason}`, `none: ${reason}`, t.noWorker(round.head, reason))
+  // A worker may run in the tab the reason names, or not: nobody is told to
+  // start one before looking there.
+  const unsure = (why: string, reason: string): Handed => ({ who: 'unsure', why, worker: `none for sure: ${reason} - look there before you start one`, said: t.lookFirst(round.head, reason) })
   if (!board) return none('no board here')
   const bin = await herdr($)
   // No Herdr: nobody to hand it to from here; the board says where it is.
@@ -2051,17 +2054,24 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
       }
     }
     if (typed === 'typed') return { who: 'old', why, worker: `${tab?.label ?? `${id}/worker`} (pane ${record.pane})` }
+    // The tab said working, its pane since names no claude: ended meanwhile,
+    // or the recorded pane is not the tab's own.
+    if (working && typed === 'ended') {
+      const reason = `tab ${tab?.label} was at work, but no claude runs in pane ${record.pane} any more`
+      return unsure(`${reason}; no second worker started`, reason)
+    }
     why = `${why}, but ${typed === 'ended' ? 'no claude runs in its pane any more' : 'its pane took no text'}`
   }
   if (working) return nobody(`${why}; nothing recorded reaches its pane, tell it in tab ${tab?.label} - no second worker started`, `${tab?.label} at work, not reached: type ${round.what} into its tab, start no other`, t.notReached(round.head, tab?.label ?? '', round.what))
   const script = await spawnScript($)
   // Nothing to start a new one with: the old tab stays, so the ticket keeps
-  // whatever worker it has.
-  if (script === undefined) return none('no spawn.sh found (jaira roles install)', `${why}; old tab left open; `)
+  // whatever worker it has, and whoever starts one by hand hears of it.
+  const open = tab === undefined ? '' : `; the old worker's tab ${tab.label} is still open`
+  if (script === undefined) return none(`no spawn.sh found (jaira roles install)${open}`, `${why}; `)
   const place = await workPlace($, board, id)
   // No branch it can tell for the ticket's own: nothing is started, the old
   // tab stays, and the person hears which branches it is between.
-  if (place.stop) return none(place.why, `${why}; old tab left open; `)
+  if (place.stop) return none(`${place.why}${open}`, `${why}; `)
   if (tab !== undefined) await run($, [bin, 'tab', 'close', tab.tab_id], dir)
   // In its own tab, on the branch the ticket's commits ride on, reporting to
   // the ticket's teamlead.
@@ -2075,7 +2085,7 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
   const left = after?.exitCode === 0 ? carrierTab(tabsOf(after.stdout), id) : undefined
   if (after?.exitCode === 0 && left === undefined) return none(failed, `${why}; ${where}; `)
   const look = left === undefined ? 'whether a tab came up could not be read' : `tab ${left.label} is open`
-  return { who: 'unsure', why: `${why}; ${where}; ${failed}; ${look}`, worker: `none for sure: ${failed}; ${look} - look there before you start one`, said: t.lookFirst(round.head, `${failed}; ${look}`) }
+  return unsure(`${why}; ${where}; ${failed}; ${look}`, `${failed}; ${look}`)
 }
 
 // Types text into the tab of the worker that carries a ticket, when one
