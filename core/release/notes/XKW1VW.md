@@ -1,0 +1,1 @@
+- Do not create a ticket again when the terminal board says it is written but something failed: it now opens that ticket, and a second 'jaira sync-tasks' run finds it instead of making another.

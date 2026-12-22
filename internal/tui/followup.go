@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -27,9 +28,6 @@ const splitMinHeight = 20
 type draft struct {
 	fields map[string]string
 	body   string
-	// created is the ticket a save already wrote. A save whose second write
-	// failed saves again without creating a second ticket.
-	created string
 }
 
 // follow is the split view: the ticket a follow-up is being written for on the
@@ -77,33 +75,42 @@ func (m *Model) saveFollowUp() {
 	if f == nil || f.draft == nil {
 		return
 	}
-	d := f.draft
-	if d.created == "" {
-		t, err := m.createOnly(d.fields, d.body)
-		if err != nil {
-			m.notify(err.Error(), true)
-			return
-		}
-		d.created = t.ID
-	}
-	if err := m.setExtras(d.created, d.fields); err != nil {
+	t, err := m.createOnly(f.draft.fields, f.draft.body)
+	if t == nil {
 		m.notify(err.Error(), true)
 		return
 	}
-	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	full, err := m.store.Load(d.created)
-	if err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
+	// The ticket is written, so the draft is closed before anything else can
+	// fail: a draft left open would be saved as a second ticket.
 	f.draft = nil
-	m.detail = full
+	m.openWritten(t, err, false)
+}
+
+// openWritten shows a ticket whose file has just been written, in the detail
+// view or the field editor. What failed, in the create or in reading the board
+// again, is said over it.
+func (m *Model) openWritten(t *ticket.Ticket, failed error, editor bool) {
+	m.detail = t
 	m.detailScroll = 0
 	m.editBuf = ""
 	m.mode = modeDetail
+	err := m.reload()
+	if err == nil {
+		m.selectByID(t.ID)
+		var full *ticket.Ticket
+		if full, err = m.store.Load(t.ID); err == nil {
+			m.detail = full
+		}
+	}
+	if editor {
+		m.startEdit()
+	}
+	if failed == nil {
+		failed = err
+	}
+	if failed != nil {
+		m.notify(fmt.Sprintf("%s is written, but:\n%v", ticket.Handle(t.ID), failed), true)
+	}
 }
 
 // closeFollowUp leaves the split, whether the follow-up was written or not, and
@@ -116,6 +123,8 @@ func (m *Model) closeFollowUp() {
 	}
 	m.follow = nil
 	m.detail = f.src
+	// A save moved the cursor to the follow-up; the keys act on the card under it.
+	m.selectByID(f.src.ID)
 	m.detailScroll = f.srcScroll
 	m.editBuf = ""
 	m.mode = modeDetail
@@ -184,54 +193,22 @@ func (m *Model) followUpFields(src *ticket.Ticket, lead string) (map[string]stri
 	return fields, body
 }
 
-// createFrom writes a new ticket from the scalar fields a draft or a sign-off
+// createOnly writes a new ticket from the scalar fields a draft or a sign-off
 // follow-up holds, through edit.Create: the one create the CLI and the web
 // board use, so a title is checked, a text cleaned, an assignee stored under
 // its jaira name and readiness derived here as there. A follow-up stays on the
 // board its ticket is shown on; today's board writes no board: line.
-func (m *Model) createFrom(f map[string]string, body string) (*ticket.Ticket, error) {
-	t, err := m.createOnly(f, body)
-	if err != nil {
-		return nil, err
-	}
-	return t, m.setExtras(t.ID, f)
-}
-
 func (m *Model) createOnly(f map[string]string, body string) (*ticket.Ticket, error) {
-	// The extras are written after the ticket exists, so a refusal of one is
-	// found before: nothing is left behind for a draft the user then discards.
-	for _, k := range []string{ticket.FieldQuestion, ticket.FieldMode, ticket.FieldBlockedReason} {
-		if _, err := edit.CleanText(k, f[k]); err != nil {
-			return nil, err
-		}
-	}
-	if _, err := edit.CheckMode(f[ticket.FieldMode]); err != nil {
-		return nil, err
-	}
 	c, err := edit.Create(m.store, identity.People(m.store.Root), edit.Spec{
 		Title: f[ticket.FieldTitle], Goal: f[ticket.FieldGoal], Context: f[ticket.FieldContext],
 		Assignee: f[ticket.FieldAssignee], Creator: identity.Current(m.store.Root),
 		Tier: f[ticket.FieldModelTier], Follows: f[ticket.FieldFollows], Board: m.boardName, Body: body,
+		Question: f[ticket.FieldQuestion], Mode: f[ticket.FieldMode], BlockedReason: f[ticket.FieldBlockedReason],
 	}, time.Now())
-	if err != nil {
+	if c == nil {
 		return nil, err
 	}
-	return c.Ticket, nil
-}
-
-// setExtras writes the three fields the editor can hold and Create has no flag for.
-func (m *Model) setExtras(id string, f map[string]string) error {
-	var as []edit.Assignment
-	for _, k := range []string{ticket.FieldQuestion, ticket.FieldMode, ticket.FieldBlockedReason} {
-		if f[k] != "" {
-			as = append(as, edit.Assignment{Key: k, Value: f[k]})
-		}
-	}
-	if len(as) == 0 {
-		return nil
-	}
-	_, err := edit.Set(m.store, identity.People(m.store.Root), id, as, false)
-	return err
+	return c.Ticket, err
 }
 
 // renderSplit draws the follow-up beside the ticket it follows.
