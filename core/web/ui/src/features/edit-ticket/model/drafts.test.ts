@@ -577,6 +577,12 @@ test('a write that closes the ticket goes ahead after the save before it, not af
   void s.save();
   await assert.rejects(close(), /you have unsaved text/);
   s.d.discard('r', 'T1', 'field/goal');
+  s.type('mine', 'new goal');
+  s.other({ goal: 'theirs' });
+  await s.save();
+  assert.equal(s.goal()?.status, 'conflict');
+  await assert.rejects(close(), /you have unsaved text/);
+  await s.d.resolve('r', 'T1', 'field/goal', 'theirs');
   s.d.type('r', 'T1', { kind: 'new', name: 'reject' }, 'duplicate', '');
   await close('new/reject');
   await assert.rejects(close(), /you have unsaved text/);
