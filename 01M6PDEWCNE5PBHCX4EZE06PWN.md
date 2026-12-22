@@ -18,7 +18,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-05T17:52:42Z
-updated-at: 2026-11-05T17:52:42Z
+updated-at: 2026-12-22T20:13:39Z
+assignee: Sascha
+updated-by: Sascha
 ---
 
 # Der Teamlead schneidet eine grosse Aufgabe in mehrere kleine Tickets
