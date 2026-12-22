@@ -20,19 +20,19 @@ related: []
 follows: 01MAEDKPES3AWERYXATH2X6DMR
 commits: []
 created-at: 2026-12-22T09:10:02Z
-updated-at: 2026-12-22T15:56:00Z
+updated-at: 2026-12-22T16:00:37Z
 updated-by: Kinan
-claimed-by: DZQ75T-3956733
-claimed-at: 2026-12-22T15:52:40Z
+claimed-by: DZQ75T-4089562
+claimed-at: 2026-12-22T15:59:38Z
 outcome-what: "New core/selfupdate/address.go (trusted, ShownAddress, CheckStep, NewHTTPClient, CleanError), used by both the release and the market client; market download_url checked too; release note."
 outcome-why: "net/http follows a redirect from https to plain http, and its errors print passwords and user names."
 outcome-resolves: "Redirects and listing addresses that leave https are refused and named; no error of either client shows user info. Checked: error paths, unusual input (unparsable, relative, unescaped secrets), permissions (server-sent Location and download_url); no shared state, so no concurrency."
-review-summary: "Both download clients (jaira self upgrade and jaira lanes market) now share one HTTP client that checks every redirect: https may only lead to https, plain http only from one address on this machine to another, at most ten hops. The lane market also checks every download address in the listing before it asks for it, because such an address is no redirect. Error texts are rebuilt with scheme, host and path only. Plain http from a remote host cannot get through in either client: each request goes through these checks or starts from an address already checked. Hiding the user part has one hole, see the gaps."
+review-summary: "Both download clients (jaira self upgrade and jaira lanes market) now share one HTTP client that checks every redirect: https may only lead to https, plain http only from one address on this machine to another, at most ten hops. The lane market also checks every download address in the listing before it asks for it, because such an address is no redirect. Error texts are rebuilt with scheme, host and path only. Plain http from a remote host cannot get through in either client: each request goes through these checks or starts from an address already checked. The address with an unescaped ? is now hidden in a released build too, with one rest: core/market/market.go:70: the new branch looks only for a literal @, so a query that holds only a typed %40 is still re-encoded. Re-encoding drops a part with ; or a bad % and overwrites an own ref=, the %40 goes with it, and a released build then shows the host. Use the condition ShownAddress uses: if strings.Contains(u.RawQuery, \"@\") || strings.Contains(u.RawQuery, \"%40\") {"
 review-gaps: |-
   blocker: DoD 4 - core/selfupdate/address.go:49 (ShownAddress): a released build still prints the user name and the start of the password of JAIRA_MARKET_API when the user part holds a ?. core/market/market.go:67-74 (apiBase) adds ref= and re-encodes the query, so the @ that ShownAddress looks for has become %40 and the address is shown.
   note: elsewhere: scripts/install.sh:20 and :33 use curl -L without --proto-redir =https, so a first install still follows https to plain http, there before this branch; filed as DR0HN0
-round: 4
-back-from: review
+round: 5
+back-from: critique
 back-by: lane
 back-count: 1
 test-verdict: "pass: gates at 70c52da2: gofmt and vet clean, go test -race -p 2 ./... RC=0, npm test 477/477, check-ticket-commits red only on 6e724f62 (known); DoD 1-6 verified, named tests run; real binary against local TLS/HTTP servers: https->https works, down/hop-down/down-up/remote/bad Location/loop refused with 0 hits on the http server, loopback override works, http download_url skipped, refused upgrade leaves the binary untouched; browser tests not run; writes nothing concurrently"
@@ -113,3 +113,13 @@ Run with golang:1.27 on a copy: vet of core/market and core/selfupdate, tests of
 Example, release.Current=0.3.6, JAIRA_MARKET_API=https://us3r:12?s3cr@mirror.invalid/lanes, jaira lanes market prints 'Get https://us3r:12: ... us3r:12'. A token with a ? in it (https://tok?en@host) shows its first part the same way. Not in a dev build, which adds no ref: that is why every test is green. JAIRA_RELEASE_API and JAIRA_RELEASE_DOWNLOADS are not affected.
 Fix: in ShownAddress also return hiddenAddress when u.RawQuery contains %40. Tried in a copy: core/market and core/selfupdate green, no leak left over 15 user-part forms in a dev and a released build.
 Test: in core/market set release.Current to a version, run List over the user parts us3r:12?s3cr, us3r?s3cr and us3r:?s3cr with a transport that fails naming the host, and expect neither us3r nor s3cr in the error; add a ShownAddress case with %40 in the query in core/selfupdate/address_test.go.
+- **2026-12-22 15:59 · Kinan** — critique round at 8637c291: one finding, sent back.
+core/market/market.go:70: the new branch looks only for a literal @, so a query that holds only a typed %40 is still re-encoded. Re-encoding drops a part with ; or a bad % and overwrites an own ref=, the %40 goes with it, and a released build then shows the host. Use the condition ShownAddress uses: if strings.Contains(u.RawQuery, "@") || strings.Contains(u.RawQuery, "%40") {
+Example, version 0.3.6: JAIRA_MARKET_API='https://us3r:12?s3;cr%40mirror.invalid/lanes' prints 'Get https://us3r:12: ...' and 'https://us3r:12: HTTP 403'; a dev build prints (address not shown). Same with ?s3cr%zz%40 and ?ref=s3cr%40.
+Comment above it: say 'An @ or %40 in the query'.
+Test, core/market/market_test.go, TestReleasedBuildHidesAMisreadUserPart: before the info loop build 'var starts []string', append info+"@" and info+"%40" for every info, range over starts, and set the variable to "https://"+info+"mirror.invalid/lanes". Tried in a copy: 9 failures without the edit, core/market and core/selfupdate green with it.
+Why this is complete: ShownAddress decides by @ in path or fragment, which apiBase never changes, and by @ or %40 in the query, which is then never re-encoded.
+Probe: 838656 runs, all three variables, dev and 0.3.6, separators ? # / // /../ ; & % space backslash, HTTPS, IPv6, @ and %40, failed connection, 403, refused, invalid and relative redirects. Without a followed redirect this is the only leak.
+Shape, left as it is: always appending is shorter, but an override with its own ref= would then send its own value first and lose the pin. Deciding from the raw override alone does not work, because redirects bring new addresses.
+Left alone: a query with @ and its own ref= sends both, own value first. No secret is shown, but a mirror that takes the first value serves that ref and not the release tag. A normal query is unchanged: sorted, re-encoded, ref= set to the release tag, address shown.
+Left alone, older than this commit: when the misread host itself answers https with a valid certificate for that name and sends a relative redirect, the next address is https://us3r:12/rel without the @, and a later error shows it, in every build and for all three variables. It needs a server that proves the user name as its host name.

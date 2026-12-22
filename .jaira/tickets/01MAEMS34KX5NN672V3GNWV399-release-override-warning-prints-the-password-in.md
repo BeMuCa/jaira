@@ -20,14 +20,14 @@ related: []
 follows: 01MAEDKPES3AWERYXATH2X6DMR
 commits: []
 created-at: 2026-12-22T10:29:29Z
-updated-at: 2026-12-22T15:56:04Z
+updated-at: 2026-12-22T16:00:40Z
 updated-by: Kinan
-claimed-by: DZQ75T-3956733
-claimed-at: 2026-12-22T15:52:45Z
+claimed-by: DZQ75T-4089562
+claimed-at: 2026-12-22T15:59:48Z
 outcome-what: "Overridden in core/selfupdate and core/market shows the address through ShownAddress (no user info, no query); tests for warnings and errors of all three variables."
 outcome-why: "The override warning printed the whole address, password included, into CI logs."
 outcome-resolves: "Warnings, --json override key and errors show host and path only, the mirror still gets user and password. Checked: error paths (401, refused connection, unparsable version), unusual input (every user-info form), permissions (server-sent addresses only in the 'url' key, unchanged); no shared state."
-review-summary: "The warning about an overridden release or lane address now prints scheme, host and path only; user name, password and query are left out, and an address that cannot be cleaned safely is shown as (address not shown). The same holds for the override key of the --json output and for errors. The mirror itself still receives the user name and password. The warnings are clean in every form tried. One error text is not, see the gaps."
+review-summary: "The warning about an overridden release or lane address now prints scheme, host and path only; user name, password and query are left out, and an address that cannot be cleaned safely is shown as (address not shown). The same holds for the override key of the --json output and for errors. The mirror itself still receives the user name and password. The warnings are clean in every form tried. The address with an unescaped ? is now hidden in a released build too, with one rest: core/market/market.go:70: the new branch looks only for a literal @, so a query that holds only a typed %40 is still re-encoded. Re-encoding drops a part with ; or a bad % and overwrites an own ref=, the %40 goes with it, and a released build then shows the host. Use the condition ShownAddress uses: if strings.Contains(u.RawQuery, \"@\") || strings.Contains(u.RawQuery, \"%40\") {"
 review-gaps: |-
   blocker: DoD 2 and 3 - core/selfupdate/address.go:49 (ShownAddress): a released build still prints the user name and the start of the password of JAIRA_MARKET_API when the user part holds a ?. core/market/market.go:67-74 (apiBase) adds ref= and re-encodes the query, so the @ that ShownAddress looks for has become %40 and the address is shown. Same cause and same fix as BGP5QW, one commit closes both.
   note: limit: the url key of jaira lanes market --json is the download address the listing sent, query included; kept on purpose (note of 14:49)
@@ -41,8 +41,8 @@ review-verdict-gaps: |-
   blocker: DoD 2 and 3 - core/selfupdate/address.go:49 (ShownAddress): a released build still prints the user name and the start of the password of JAIRA_MARKET_API when the user part holds a ?. core/market/market.go:67-74 (apiBase) adds ref= and re-encodes the query, so the @ that ShownAddress looks for has become %40 and the address is shown. Same cause and same fix as BGP5QW, one commit closes both.
   note: limit: the url key of jaira lanes market --json is the download address the listing sent, query included; kept on purpose (note of 14:49)
   note: limit: a secret in the path of a mirror address is shown; host and path stay visible on purpose
-round: 2
-back-from: review
+round: 3
+back-from: critique
 back-by: lane
 back-count: 1
 ---
@@ -98,3 +98,13 @@ Example, release.Current=0.3.6, JAIRA_MARKET_API=https://us3r:12?s3cr@mirror.inv
 Fix: in ShownAddress also return hiddenAddress when u.RawQuery contains %40. Tried in a copy: core/market and core/selfupdate green, no leak left over 15 user-part forms in a dev and a released build.
 Test: in core/market set release.Current to a version, run List over the user parts us3r:12?s3cr, us3r?s3cr and us3r:?s3cr with a transport that fails naming the host, and expect neither us3r nor s3cr in the error; add a ShownAddress case with %40 in the query in core/selfupdate/address_test.go.
 Same fix as BGP5QW: one commit naming both tickets.
+- **2026-12-22 15:59 · Kinan** — critique round at 8637c291: one finding, sent back.
+core/market/market.go:70: the new branch looks only for a literal @, so a query that holds only a typed %40 is still re-encoded. Re-encoding drops a part with ; or a bad % and overwrites an own ref=, the %40 goes with it, and a released build then shows the host. Use the condition ShownAddress uses: if strings.Contains(u.RawQuery, "@") || strings.Contains(u.RawQuery, "%40") {
+Example, version 0.3.6: JAIRA_MARKET_API='https://us3r:12?s3;cr%40mirror.invalid/lanes' prints 'Get https://us3r:12: ...' and 'https://us3r:12: HTTP 403'; a dev build prints (address not shown). Same with ?s3cr%zz%40 and ?ref=s3cr%40.
+Comment above it: say 'An @ or %40 in the query'.
+Test, core/market/market_test.go, TestReleasedBuildHidesAMisreadUserPart: before the info loop build 'var starts []string', append info+"@" and info+"%40" for every info, range over starts, and set the variable to "https://"+info+"mirror.invalid/lanes". Tried in a copy: 9 failures without the edit, core/market and core/selfupdate green with it.
+Why this is complete: ShownAddress decides by @ in path or fragment, which apiBase never changes, and by @ or %40 in the query, which is then never re-encoded.
+Probe: 838656 runs, all three variables, dev and 0.3.6, separators ? # / // /../ ; & % space backslash, HTTPS, IPv6, @ and %40, failed connection, 403, refused, invalid and relative redirects. Without a followed redirect this is the only leak.
+Shape, left as it is: always appending is shorter, but an override with its own ref= would then send its own value first and lose the pin. Deciding from the raw override alone does not work, because redirects bring new addresses.
+Left alone: a query with @ and its own ref= sends both, own value first. No secret is shown, but a mirror that takes the first value serves that ref and not the release tag. A normal query is unchanged: sorted, re-encoded, ref= set to the release tag, address shown.
+Left alone, older than this commit: when the misread host itself answers https with a valid certificate for that name and sends a relative redirect, the next address is https://us3r:12/rel without the @, and a later error shows it, in every build and for all three variables. It needs a server that proves the user name as its host name.

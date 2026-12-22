@@ -380,9 +380,14 @@ func TestReleasedBuildHidesAMisreadUserPart(t *testing.T) {
 	}
 	// Query parts that re-encoding drops whole, the @ with them.
 	infos = append(infos, "us3r:12?s3;cr", "us3r:12?s3cr%zz", "us3r:12?ref=s3cr", "us3r:12?x&s3cr")
+	// The @ as the address has it, and typed encoded.
+	var starts []string
 	for _, info := range infos {
+		starts = append(starts, info+"@", info+"%40")
+	}
+	for _, info := range starts {
 		for name, transport := range transports {
-			t.Setenv("JAIRA_MARKET_API", "https://"+info+"@mirror.invalid/lanes")
+			t.Setenv("JAIRA_MARKET_API", "https://"+info+"mirror.invalid/lanes")
 			c := New()
 			c.HTTP.Transport = transport
 			_, _, err := c.List(context.Background())
