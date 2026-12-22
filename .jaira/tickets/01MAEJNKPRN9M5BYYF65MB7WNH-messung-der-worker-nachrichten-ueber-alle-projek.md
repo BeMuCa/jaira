@@ -20,13 +20,21 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:52:38Z
-updated-at: 2026-12-22T10:33:16Z
+updated-at: 2026-12-22T10:39:06Z
 updated-by: Sascha
 claimed-by: NX2CFP-2873607
 claimed-at: 2026-12-22T09:52:57Z
 outcome-what: "docs/WORKER-MESSAGE-EVAL.md: rules, Haiku and laya measured unchanged on 1634 worker messages of six more projects"
 outcome-why: "HN9YXE had measured this repository only, where rules and prompt were written"
 outcome-resolves: "No foreman (11 of 1634); filter only together with a mandatory needs you: line and the timer"
+review-summary: none
+review-gaps: "none: one page and private scripts outside the repo; old numbers kept on purpose (definition of done 8)"
+test-verdict: "pass: go test ./... green (RC=0); score.py reprints every number of both new tables; rules.py and rubric.md byte-identical to hn9yxe; haiku.py refuses an existing file (RC=1, file untouched); private-text check empty; the change writes nothing in the repo, so no two-writer test"
+hunt-verdict: "fail: 'work waits' leaves out 9 messages Opus marked blocked, 2 of them missed and without a cause; ticket-state line drops 2 likely catches"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Messung der Worker-Nachrichten ueber alle Projekte mit jaira, nicht nur dieses
@@ -44,7 +52,7 @@ outcome-resolves: "No foreman (11 of 1634); filter only together with a mandator
 - [x] Die Zahl der Nachrichten fuer einen Vorarbeiter steht je Projekt da, dazu eine klare Empfehlung: Vorarbeiter bauen oder nicht, Filter aus Regeln und Haiku oder anders
   proof: docs/WORKER-MESSAGE-EVAL.md table column Foreman (2/0/0/6/1/2) and 'Recommendation' 1 and 2
 - [x] Jede uebersehene Nachricht, bei der Arbeit wartet, ist angesehen und ihre Ursache in einem Satz ohne echten Text genannt
-  proof: docs/WORKER-MESSAGE-EVAL.md 'Why messages were missed': 18 of run 1 in 8 causes, 1 more of run 2, the single ways summed up
+  proof: docs/WORKER-MESSAGE-EVAL.md 'Why messages were missed': 18 of run 1 in 8 causes, 1 more of run 2, 2 blocked ones outside the column, the single ways summed up
 - [x] Kein Projektname, Pfad, Personenname oder Nachrichtentext in Commit, Ticket oder Dokument; Rohdaten bleiben in ~/.local/share/jaira-measure mit Rechten nur fuer den Benutzer
   proof: private.py: no 6-word overlap with 2386 messages, no project, person or foreign ticket id in document and ticket; folder mode 700
 - [x] docs/WORKER-MESSAGE-EVAL.md enthaelt das neue Ergebnis kurz, die alten Zahlen bleiben erkennbar
@@ -81,3 +89,9 @@ outcome-resolves: "No foreman (11 of 1634); filter only together with a mandator
 - **2026-12-22 10:16 · Sascha** — Nach der Ziehung entfernt: 3 Nachrichten in A, deren Absender laut Text ein Teamlead war. Stichprobe also 1634. Worker mit gleichlautendem Session-Titel (rund 45 Nachrichten) teilen sich ein Ticket in der Gruppierung; das betrifft nur, welche ganzen Tickets gezogen wurden.
 - **2026-12-22 10:25 · Sascha** — Dokument entworfen (docs/WORKER-MESSAGE-EVAL.md), es fehlen Zeile und Ursachen von Haiku-Lauf 2. Lauf 2 fragt nur die 791 Nachrichten, die die Regeln zurueckhalten: nur sie koennen durch die Kombination uebersehen werden. laya: 29/14/5 uebersehen, mit Regeln 20/10/3, aber 325 unnoetige Weckrufe.
 - **2026-12-22 10:25 · Sascha** — waiting: Haiku-Lauf 2 mit 4 Aufrufen (background) since 11:25
+- **2026-12-22 10:34 · Sascha** — waiting: bug hunt (subagent) und go test since 11:34. .jaira/lanes/in-progress.md ist im Worktree geaendert: das war jaira selbst beim Holen des Tickets, nicht diese Arbeit; nicht committet.
+- **2026-12-22 10:38 · Sascha** — bughunt: change: blocker: docs/WORKER-MESSAGE-EVAL.md:16,59-60,81-99 (from score.py, 'wait') - class: 'work waits' counts only the kinds question/person/stuck and drops messages Opus itself marked blocked=true but kind 'progress' (9 with final label teamlead, all in need of the teamlead); two of them are held back by rules and Haiku and appear in no cause table; example: a message in project A whose last lines say the worker waits for a text and a look-through by a person - blocked, not disputed, held back in run 1. Counted in, run 1 misses 20 of 404 instead of 18 of 395, run 2 15 instead of 14, rules alone 48 instead of 42; the document nowhere defines 'work waits' or names this exclusion. Message ids: 4465970e9771 (run 1), eac86a31a3b9 (both runs); ran: recount with score.py plus labels.json 'blocked'
+- **2026-12-22 10:38 · Sascha** — bughunt: change: docs/WORKER-MESSAGE-EVAL.md:115-119 - class: evidence against the claim is dropped as 'only an old state'; example: 'The state of the ticket: 0 of the 12' leaves out two missed questions of one ticket in project A whose last recorded lane before both messages is a lane only a person moves on (agentic: false, requires-human-exit: true) and whose next recorded lane is done, so no commit shows it left that lane in between. A check for 'a lane a person owns' on the last recorded state would have woken the teamlead for both: 2 of 14, not 0 of 12. The true lane at that minute stays unproven (record 4.5 h old), so say so with the 2 named; ran: python3 state.py rules+haiku-run1, then the ticket file's git history and the lane file
+- **2026-12-22 10:38 · Sascha** — hunt report: 2 findings, both change, 1 of them a blocker, as notes on MB7WNH | read whole: docs/WORKER-MESSAGE-EVAL.md, .jaira/lanes/in-progress.md (uncommitted, identical to core/lane/builtin/20-in-progress.md) and the private scripts the numbers come from; every number of the two result tables and the project table recomputed and equal; private.py finds nothing in document or ticket; no code in this change, so concurrency only concerns the scripts | not checked: the Opus labels themselves, and Haiku and laya were not run again; the hunter had seen the ticket text (jaira show run in full before the skill was read), so this hunt was not blind to the story
+- **2026-12-22 10:38 · Sascha** — bughunt: done at 3ee29c07a - 2 findings (2 change, 0 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md docs/WORKER-MESSAGE-EVAL.md
+- **2026-12-22 10:38 · Sascha** — fix after hunt 1: 'Arbeit wartet' ist jetzt im Dokument definiert (gleich wie HN9YXE, damit die Zahlen vergleichbar bleiben); die 186 uebrigen blockierten stehen daneben, ihre 2 uebersehenen mit Ursache (20 bzw. 15 von 581). Ticketzustand: 0 von 12 sicher, 2 weitere wahrscheinlich.

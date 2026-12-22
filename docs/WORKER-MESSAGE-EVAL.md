@@ -45,7 +45,11 @@ taken out afterwards: their sender turned out to be a teamlead.
 | F | 917 | 243 | 491 | 114 | 217 | 91 | 2 | 272 |
 | **together** | **2383** | **481** | **1634** | **297** | **737** | **395** | **11** | **886** |
 
-"Work waits" is part of "Teamlead"; 320 of the 395 are explicit questions.
+"Work waits" is part of "Teamlead" and defined as in HN9YXE: the message is a
+question (320 of the 395), asks a person to do something before the ticket is
+finished, or says the worker is stuck. Opus called 186 more teamlead messages
+blocked: 177 report a finished ticket, nearly always in signoff, 9 are progress
+reports. They are not in this column; the misses among them are named below.
 
 ### Result
 
@@ -98,6 +102,10 @@ Run 2 missed 13 of these 18 and one other: a worker waited for an approved text
 from the teamlead and said so only in its last line. The two runs differ on
 24 messages.
 
+Of the 186 blocked messages outside that column, run 1 missed 2 and run 2 one of
+the same two. Both are progress reports of one ticket in A that end with "waits
+for" a person's text or look-through. With them it is 20 of 581 and 15 of 581.
+
 The common cause: "waiting:" means both "waiting for my own review agent" and
 "waiting for you". Neither the rules nor Haiku can tell the two apart reliably.
 
@@ -114,9 +122,10 @@ The common cause: "waiting:" means both "waiting for my own review agent" and
   session (1) or a server (1).
 - **The state of the ticket** (an open question on it, or a lane a person owns):
   0 of the 12 whose state at that moment can be rebuilt from git. Their question
-  field was empty and they stood in a working lane. The other 6, 3 of them
-  questions, cannot be rebuilt: no history left, only an old state, or no exact
-  time of the message.
+  field was empty and they stood in a working lane. It would probably have caught
+  2 more, both questions of one ticket in A: 4.5 hours earlier, its last recorded
+  lane was one a person owns. The other 4, one of them a question, cannot be
+  rebuilt: no history left, or no exact time of the message.
 
 ### How far to trust it
 
