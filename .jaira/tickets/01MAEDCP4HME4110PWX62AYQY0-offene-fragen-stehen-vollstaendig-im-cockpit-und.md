@@ -1,7 +1,7 @@
 ---
 id: 01MAEDCP4HME4110PWX62AYQY0
 title: Offene Fragen stehen vollstaendig im Cockpit und ueberleben den Wechsel der Teamlead-Session
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -24,12 +24,18 @@ blocked-by: []
 related:
   - 01M86HC8QKQYKNWGHCQ7CSQXKR
   - 01M8537VMKP5N8TJ2YC91M3X77
-commits: []
+commits:
+  - 4e79a74f277181a0d99e60396ff17760d0cd856d
 created-at: 2026-12-22T08:20:22Z
-updated-at: 2026-12-22T11:36:12Z
+updated-at: 2026-12-22T11:38:38Z
 updated-by: Sascha
 claimed-by: NX2CFP-650285
 claimed-at: 2026-12-22T10:42:08Z
+outcome-what: "Fragen im Block 'needs you: <TICKET> | <Frage>' und aus AskUserQuestion kopiert das Cockpit woertlich ohne Modell; Liste gilt pro Projekt mit Vergleich beim Schreiben; Antworten als answer:-Notiz; jede Frage als JSON unter ~/.jaira/questions; Erinnerungszeile fuers Modell; Rolle, README, Release-Note, CI-Pin 2.1.355"
+outcome-why: Offene Fragen gingen im Teamlead-Chat unter und starben mit der Session
+outcome-resolves: "DoD 1-14 mit Tests belegt; geprueft: zwei Schreiber, Store/Notiz/Datei-Fehler, leere/CRLF/Codeblock-Eingaben, Rechte (Archiv nur lokal). Offen: Punkt 15, eine Person sieht das Fenster im Terminal"
+review-summary: none
+review-gaps: "replaced a private whitespace helper in asks.ts with board.ts oneLine; left the local cut() alone, threads.ts and digest.ts each keep their own unexported clip already"
 ---
 
 # Offene Fragen stehen vollstaendig im Cockpit und ueberleben den Wechsel der Teamlead-Session

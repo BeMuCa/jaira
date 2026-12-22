@@ -3,6 +3,7 @@
 // and the record each leaves under ~/.jaira/questions. Pure; register.tsx
 // keeps the list, writes the records and notes the answers.
 
+import { oneLine } from './board.ts'
 import { ticketOf } from './digest.ts'
 import type { Ask } from './threads.ts'
 
@@ -131,12 +132,11 @@ export function chosen(options: readonly string[], said: string): string {
     ?? words
 }
 
-const flat = (s: string) => s.replace(/\s+/g, ' ').trim()
 const cut = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1)}…`)
 
 // What the note on the ticket says of an answer; the record has it whole.
 export function answerNote(a: Ask): string {
-  return `answer: ${cut(flat(a.question), 300)} -> ${cut(flat(a.answer ?? ''), 500)}`
+  return `answer: ${cut(oneLine(a.question), 300)} -> ${cut(oneLine(a.answer ?? ''), 500)}`
 }
 
 const TOLD = 10
@@ -145,7 +145,7 @@ const TOLD = 10
 // where each stands whole. '' for none.
 export function openLine(asks: readonly Ask[], dir: string): string {
   if (asks.length === 0) return ''
-  const named = asks.slice(0, TOLD).map(a => cut(flat(`${a.ticket ?? ''} ${a.question}`), 80))
+  const named = asks.slice(0, TOLD).map(a => cut(oneLine(`${a.ticket ?? ''} ${a.question}`), 80))
   return `open questions to the person (whole in ${dir}): ${named.join('; ')}${asks.length > TOLD ? `; +${asks.length - TOLD} more` : ''}`
 }
 
