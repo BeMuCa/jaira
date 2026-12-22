@@ -172,13 +172,14 @@ func (m *Model) editDraft() *draft {
 // drift apart. lead is the first sentence of the context: only the sign-off path
 // may claim a review happened.
 func (m *Model) followUpFields(src *ticket.Ticket, lead string) (map[string]string, string) {
+	title, context, assignee := edit.FollowUp(src, lead, identity.Current(m.store.Root))
 	fields := map[string]string{
-		ticket.FieldTitle:    "Follow-up: " + src.Title,
-		ticket.FieldAssignee: firstNonEmpty(src.Assignee, identity.Current(m.store.Root)),
-		ticket.FieldContext:  followUpContext(src, lead),
+		ticket.FieldTitle:    title,
+		ticket.FieldAssignee: assignee,
+		ticket.FieldContext:  context,
 		ticket.FieldFollows:  src.ID,
 	}
-	body := "# Follow-up: " + src.Title + "\n\n" +
+	body := "# " + title + "\n\n" +
 		"## Definition of Done\n\n- [ ] <What must be true that is not true yet>\n\n## Progress\n\n"
 	return fields, body
 }

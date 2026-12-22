@@ -54,8 +54,8 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 	clean("the goal", &sp.Goal)
 	clean("the context", &sp.Context)
 	clean("the body", &sp.Body)
-	clean("the assignee", &sp.Assignee)
-	clean("the tier", &sp.Tier)
+	line("the assignee", &sp.Assignee)
+	line("the tier", &sp.Tier)
 	sp.DoD = append([]string(nil), sp.DoD...)
 	for i := range sp.DoD {
 		line("the definition of done", &sp.DoD[i])
