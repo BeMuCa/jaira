@@ -29,7 +29,12 @@ const NO_QUESTIONS = /(?:no (?:open )?questions?|keine (?:offenen )?fragen?|во
 // A question, or a choice of numbered options.
 const ASKS = words('question*, frage*, вопрос*, decision*, decide*, entscheid*, реши*, решени*')
 const QUESTION_MARK = /\?(?=[\s"'»“”)\]*]|$)/
-const OPTIONS = /(?:^|\s)1[.)]\s[\s\S]*\s2[.)]\s/
+// Two searches and not one pattern across the text: that one would try every
+// "1." against every "2.", and an agent writes the text.
+const hasOptions = (text: string) => {
+  const first = text.search(/(?:^|\s)1[.)]\s/)
+  return first >= 0 && /\s2[.)]\s/.test(text.slice(first))
+}
 // Said to the reader, or in need of somebody.
 const ADDRESSED = words('needs you, you, your, please, bitte, dich, dir, dein*, Ihnen, вы, вас, вам, ваш*, прошу, сообщаю, нужн*, approval, approve*, permission*, login, freigabe, genehmigung, одобр*, разрешени*')
 // Broken or stopped, beyond the words isFailure reads.
@@ -53,7 +58,7 @@ export function kindOf(text: string): Kind {
   const pr = pullRequestsIn(text).length > 0
   // Code and addresses are quoted, not said.
   const said = text.replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(NO_QUESTIONS, ' ')
-  if ([ASKS, QUESTION_MARK, OPTIONS, ADDRESSED, TROUBLE].some(sign => sign.test(said))) return 'needed'
+  if (hasOptions(said) || [ASKS, QUESTION_MARK, ADDRESSED, TROUBLE].some(sign => sign.test(said))) return 'needed'
   if (said.length > INTERIM_CHARS) return 'unclear'
   const waits = [...said.matchAll(WAITS)].map(m => m[1]!)
   if (waits.length === 0) return GOES_ON.test(said) ? 'interim' : 'unclear'

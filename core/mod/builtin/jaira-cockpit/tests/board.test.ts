@@ -4653,7 +4653,7 @@ describe('metrics and the pane', () => {
     const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Ticket MG677R', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never)
     expect(await pane.find({ type: 'Text', text: 'Ticket MG677R: review -> signoff, review-verdict="approve"' })).toBeDefined()
     expect((await $.command.run(typed('report MG677R'))).text).toStartWith('Nothing new for MG677R')
-    await $.session.receive({ origin: { kind: 'peer' }, text: 'Ticket MG677R: signoff -> review' })
+    await $.session.receive({ origin: { kind: 'peer' }, text: `Ticket MG677R: signoff -> review.\n${'It reads the header once. '.repeat(20)}\nIt goes on.` })
     expect((await $.command.run(typed('report MG677R'))).text).toContain('signoff -> review')
   })
 })

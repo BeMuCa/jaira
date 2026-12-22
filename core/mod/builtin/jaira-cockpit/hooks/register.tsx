@@ -265,8 +265,8 @@ function keep($: EngineInterface, ticket: string, report: Report): Promise<void>
 
 // What becomes of an agent's message: `held` names its ticket, and the message
 // is kept without reaching the conversation (triage.ts says which); `text` is
-// what the conversation gets instead, the report kept; neither, and it passes
-// on as it came. A held message is kept before it is taken away: where the
+// what the conversation gets instead; neither, and it passes on as it came.
+// Whatever names a ticket is kept. A held message is kept before it is taken away: where the
 // store refuses it, this throws and the hook's .catch lets it through.
 async function sorted($: EngineInterface, text: string, origin: string, agent?: string): Promise<{ held?: string; text?: string }> {
   if (DIGESTED.test(text)) return {}
@@ -288,7 +288,9 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
     return { held: ticket }
   }
   const short = digest(said)
-  if (short !== undefined) await keep($, short.ticket, row)
+  // One that passes whole is kept too, for the ticket pane and the Workers tab;
+  // the conversation has read it, so it is not news.
+  await keep($, ticket, short === undefined ? { ...row, seen: true } : row)
   follow()
   return short === undefined ? {} : { text: text.replace(said, () => short.line) }
 }

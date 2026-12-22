@@ -55,6 +55,21 @@ describe('kindOf', () => {
   for (const c of UNCLEAR) test(`unclear: ${c.name}`, () => expect(kindOf(c.text)).toBe('unclear'))
 })
 
+// An agent writes the text, and it may be any: no pattern may take longer on
+// it than reading it does.
+describe('a huge text is read in time', () => {
+  for (const unit of ['1. ', 'waiting: ', 'a ', '\n', ' \t', '`', '<a ', '? ', 'https://a/pull/1 ']) {
+    test(JSON.stringify(unit), () => {
+      const text = `K7P2QX ${unit.repeat(100_000 / unit.length)}`
+      const start = performance.now()
+      kindOf(text)
+      digest(text)
+      peerText(text)
+      expect(performance.now() - start).toBeLessThan(1000)
+    })
+  }
+})
+
 // A session beneath the plugin, which records what entered it.
 function session(on: On) {
   const entered: string[] = []
@@ -135,6 +150,8 @@ describe('what the teamlead reads', () => {
     expect((await $.session.receive({ origin: PEER, text })).text).toBe(text)
     expect((await $.prompt.submit({ text, origin: PEER, wait: false })).text).toBe(text)
     expect(entered).toEqual([text, text])
+    // Kept once, and read already: the conversation has it.
+    expect((await $.command.run(typed('report K7P2QX'))).text).toStartWith('Nothing new for K7P2QX since it was last read; 1 older')
   })
 
   test('a long question keeps its core, every question and option, and the address to answer to', async ($, on) => {

@@ -41,7 +41,7 @@ export function ticketOf(text: string): string | undefined {
 // summary is not a failure; "3 failed" is. FAIL in capitals is how go test
 // reports one, and only in capitals, so it is matched without /i.
 const FAILURE =
-  /\b(?:fehlgeschlagen|abgebrochen|aborted|crashed|timed out|killed|panic:|approval dialog)|(?<!\b0 )\b(?:failed|failures?)\b|\bexit (?:code |status )?[1-9]\d*\b|^\s*error\b/im
+  /\b(?:fehlgeschlagen|abgebrochen|aborted|crashed|timed out|killed|panic:|approval dialog)|(?<!\b0 )\b(?:failed|failures?)\b|\bexit (?:code |status )?[1-9]\d*\b|^[ \t]*error\b/im
 const GO_FAIL = /\bFAIL\b/
 const STATUS = /<status>\s*([a-z_-]+)\s*<\/status>/i
 

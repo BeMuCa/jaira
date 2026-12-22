@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T08:12:49Z
-updated-at: 2026-12-22T08:59:07Z
+updated-at: 2026-12-22T09:17:34Z
 updated-by: Sascha
 claimed-by: NX2CFP-79311
 claimed-at: 2026-12-22T08:56:13Z
@@ -34,15 +34,26 @@ claimed-at: 2026-12-22T08:56:13Z
 
 - [x] Live geprueft und als Notiz festgehalten: eine zurueckgehaltene Nachricht einer anderen Session startet keinen Zug des Teamleads
   proof: Notiz 'Live geprueft 22.12.2026' auf dem Ticket (consumed und drop, beide ohne turn.start)
-- [ ] Eine erkannte Zwischenmeldung eines Workers startet keinen Zug; Test mit fuenf echten, anonymisierten Beispielen
-- [ ] 'needs you', Frage mit Optionen, Fehler und Statuszeile wecken den Teamlead immer, auch wenn 'Waiting:' im Text steht; Test
-- [ ] Eine unklare Nachricht weckt den Teamlead, solange kein Vorarbeiter laeuft; Test
-- [ ] Zurueckgehaltene Nachrichten gehen nicht verloren: das Cockpit zeigt sie je Ticket, und /cockpit report <ID> liefert den ganzen Text; Test
-- [ ] Steht ein Worker still (Tab im Leerlauf, etwa 20 Minuten nichts Neues am Ticket, Ticket in einer Agenten-Lane), weckt das Cockpit den Teamlead genau einmal mit einer Zeile; Test (Entscheidung Alex 22.12.2026)
-- [ ] Die Worker-Rolle sagt ausdruecklich: Zwischenstaende nur als jaira note, nie an den Parent
-- [ ] Release-Note in core/release/notes/<ID>.md
-- [ ] Eine Nachricht, die beim Teamlead ankommt, sagt ihren Inhalt selbst: kurze Nachrichten bleiben ungekuerzt, lange behalten Kernaussage, Frage und Stand, nicht nur die Ticket-ID; Test mit den Beispielen (Entscheidung Alex 22.12.2026)
-- [ ] Laesst sich eine Nachricht nicht zurueckhalten, bleibt der heutige Weg (kuerzen und ablegen) in der verbesserten Form; er wird nicht entfernt (Entscheidung Alex 22.12.2026)
+- [x] Eine erkannte Zwischenmeldung eines Workers startet keinen Zug; Test mit fuenf echten, anonymisierten Beispielen
+  proof: tests/triage.test.ts 'a message of another session > is held back and kept' (8 anonymisierte Beispiele); hooks/triage.ts kindOf
+- [x] 'needs you', Frage mit Optionen, Fehler und Statuszeile wecken den Teamlead immer, auch wenn 'Waiting:' im Text steht; Test
+  proof: tests/triage.test.ts 'reaches the teamlead: ...' (13 Faelle, alle mit 'Waiting' im Text); hooks/triage.ts kindOf
+- [x] Eine unklare Nachricht weckt den Teamlead, solange kein Vorarbeiter laeuft; Test
+  proof: tests/triage.test.ts UNCLEAR-Faelle in 'reaches the teamlead'; Ziel an einer Stelle: hooks/triage.ts ROUTE
+- [x] Zurueckgehaltene Nachrichten gehen nicht verloren: das Cockpit zeigt sie je Ticket, und /cockpit report <ID> liefert den ganzen Text; Test
+  proof: tests/triage.test.ts 'is held back and kept', 'held ones never push out a report'; tests/board.test.ts 'a held message shows in the frame by ticket, until its pane was read'
+- [x] Steht ein Worker still (Tab im Leerlauf, etwa 20 Minuten nichts Neues am Ticket, Ticket in einer Agenten-Lane), weckt das Cockpit den Teamlead genau einmal mit einer Zeile; Test (Entscheidung Alex 22.12.2026)
+  proof: tests/board.test.ts 'a worker that stands still wakes the teamlead once...', 'a standstill is left to the ticket's parent session'; tests/triage.test.ts stalledOf
+- [x] Die Worker-Rolle sagt ausdruecklich: Zwischenstaende nur als jaira note, nie an den Parent
+  proof: core/role/builtin/jaira-worker/SKILL.md 'When you wait' und 'Do not swallow what the human should hear'
+- [x] Release-Note in core/release/notes/<ID>.md
+  proof: core/release/notes/W4KK5T.md
+- [x] Eine Nachricht, die beim Teamlead ankommt, sagt ihren Inhalt selbst: kurze Nachrichten bleiben ungekuerzt, lange behalten Kernaussage, Frage und Stand, nicht nur die Ticket-ID; Test mit den Beispielen (Entscheidung Alex 22.12.2026)
+  proof: tests/triage.test.ts 'what the teamlead reads'; hooks/digest.ts digest
+- [x] Laesst sich eine Nachricht nicht zurueckhalten, bleibt der heutige Weg (kuerzen und ablegen) in der verbesserten Form; er wird nicht entfernt (Entscheidung Alex 22.12.2026)
+  proof: hooks/register.tsx sorted() ruft digest() weiter auf; tests/cockpit.test.ts 'a long report naming a ticket is shortened and kept'
+- [ ] Ein Knopfdruck der Person im Cockpit weckt den Teamlead nur, wenn er etwas zu tun hat: ein anderes Ticket ist dadurch startbar, ein Schritt nach der Abnahme ist offen, oder etwas ging schief (kein Worker gestartet, Pull Request nicht geoeffnet); sonst nicht; Test je Fall (Entscheidung Alex 22.12.2026)
+- [ ] Was den Teamlead nicht geweckt hat, steht am Ticket und kommt mit der naechsten Nachricht, die ihn ohnehin erreicht, als eine kurze Zeile mit (z. B. 'inzwischen angenommen: <ID>'), genau einmal; Test (Entscheidung Alex 22.12.2026)
 
 ## Options
 
@@ -61,3 +72,6 @@ claimed-at: 2026-12-22T08:56:13Z
 - **2026-12-22 08:56 · Sascha** — parent session: uds:/run/user/1000/cc-socks/1003991.sock
 - **2026-12-22 08:56 · Sascha** — Teamlead 22.12.2026: AZ549X kam auf zwei kleine Aenderungen in handOver() (hooks/register.tsx) und deren Texten zurueck. handOver() und ihre Texte hier nicht anfassen; sobald der Parent den sha schickt, feat/az549x per merge (kein rebase) hineinholen.
 - **2026-12-22 08:59 · Sascha** — Live geprueft 22.12.2026, Claude Code 2.1.355, eigene Testsession mit Probe-Plugin, Nachrichten per SendMessage aus dieser Session: session.receive mit { consumed } -> kein prompt.submit, kein turn.start, keine Zeile im Chat. prompt.submit mit { drop } (origin peer) -> kein turn.start, im Chat steht 'Prompt dropped by a hook: <reason>'. Eine Nachricht ohne beides startet den Zug (Gegenprobe). Also consumed fuer andere Sessions, drop nur fuer eigene Subagenten (die kommen allein durch prompt.submit). Nebenfund: zwei verschiedene Nachrichten, die auf dieselbe Zeile gekuerzt werden, verwirft die Engine als 'identical to the previous message' - die alte Kurzform ohne Inhalt verlor so jede zweite Meldung. Der from-name im Rahmen <cross-session-message> traegt oft selbst eine Ticket-ID; der Rahmen und der Absatz <artifact-content-authored-by-others/> muessen vor dem Einordnen weg.
+- **2026-12-22 09:16 · Sascha** — Entscheidung Alex 22.12.2026: Knopfdruecke im Cockpit wecken den Teamlead nur bei Bedarf. Heute schickt jeder Accept und jede Rueckgabe eine Zeile per prompt.submit in seine Session (register.tsx, toSessionAccepted und toSessionGivenBack) und startet einen Zug. Ebenso die Zeile 'pull request #n is open - follow it': sie weckt fuer jede Aenderung am Pull Request. Regeln ohne Modell. 'Startbar' heisst: jaira next nennt nach dem Accept ein Ticket, das vorher blockiert war.
+- **2026-12-22 09:17 · Sascha** — decision: gehalten wird nur, was als Zwischenstand erkannt ist UND kein Zeichen fuer Frage, Anrede, Fehler traegt; alles andere weckt. Gemessen an den markierten Nachrichten aus HN9YXE (nur Zahlen): Trainingshaelfte 0 von 101 noetigen Nachrichten gehalten, 64 von 126 Zwischenstaenden gespart; Pruefhaelfte (einmal, danach nichts mehr angepasst) 0 von 119 gehalten, 66 von 141 gespart. 'PR offen, wartet auf CI/Review' wird gehalten (Entscheidung Alex A2 in HN9YXE).
+- **2026-12-22 09:17 · Sascha** — decision: der stehende Worker wird nur von der Parent-Session des Tickets gemeldet, solange deren Socket lebt; sonst meldet die Session, die es zuerst sieht (ein Eintrag im gemeinsamen store). Bekannte Grenze: ein Worker, der laenger als 20 min nur auf einen eigenen Subagenten wartet, wird einmal gemeldet - Herdr zeigt seinen Tab als idle. Live geprueft mit dem fertigen Mod: Zwischenstand gehalten ohne Zug und unter 'Held back:' sichtbar, Frage kam ganz an.
