@@ -9,8 +9,9 @@ export interface Shown<T> {
 // entities/ticket/model/loader.ts for data with no id and no stamp:
 //  - another repo clears the data at once;
 //  - a read's answer is shown only while it is the newest ask;
-//  - a write's answer is shown unless a write sent later has answered, then the
-//    repo is read again, which also drops the reads already out.
+//  - a write's answer is shown unless a write sent later has answered, or
+//    another repo is shown; then the repo shown is read again, which also
+//    drops the reads already out.
 export function createShown<T>(get: (repo: string) => Promise<T>, onState: (s: Shown<T>) => void) {
   let repo = '';
   let s: Shown<T> = { data: null, error: '' };
@@ -37,8 +38,8 @@ export function createShown<T>(get: (repo: string) => Promise<T>, onState: (s: S
   return {
     load,
     // Resolves to the answer, or to null when another repo is shown by then:
-    // the caller then has nothing to say about it. Throws a refusal, after the
-    // repo was read again.
+    // the caller then has nothing to say about it. Throws a refusal at once.
+    // The repo shown is read again either way, not waited for.
     async write<W extends T>(fn: () => Promise<W>): Promise<W | null> {
       const r = repo;
       const n = ++sent;
@@ -46,18 +47,17 @@ export function createShown<T>(get: (repo: string) => Promise<T>, onState: (s: S
       try {
         data = await fn();
       } catch (e) {
-        if (r !== repo) return null;
-        await load(r);
+        void load(repo);
         if (r !== repo) return null;
         throw e;
       }
-      if (r !== repo) return null;
-      if (n > landed) {
+      if (r === repo && n > landed) {
         landed = n;
         set({ data, error: '' });
       }
-      void load(r);
-      return data;
+      // Also after a switch: what was saved may belong to the person, not to r.
+      void load(repo);
+      return r === repo ? data : null;
     },
   };
 }

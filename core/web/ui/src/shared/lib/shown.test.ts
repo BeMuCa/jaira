@@ -39,43 +39,43 @@ for (const [name, finish] of [
   ['answer', async (t: ReturnType<typeof setup>) => t.writes[0].res('a-new')],
   ['refusal', async (t: ReturnType<typeof setup>) => t.writes[0].rej(new Error('no'))],
 ] as const) {
-  test(`a write ${name} after a repo switch changes nothing and returns null`, async () => {
+  test(`a write ${name} after a repo switch is dropped, returns null and reads the shown repo again`, async () => {
     const t = setup();
     await t.open('A', 'a');
     const out = t.write();
-    void t.shown.load('B');
+    await t.open('B', 'b-before');
     await finish(t);
     await tick();
-    assert.deepEqual([out, t.state().data, t.reads.length], [{ v: null }, null, 2]);
-    t.reads[1].res('b');
+    assert.deepEqual([out, t.state().data, t.reads.length, t.reads[2]?.repo], [{ v: null }, 'b-before', 3, 'B']);
+    t.reads[2].res('b-after');
     await tick();
-    assert.equal(t.state().data, 'b');
+    assert.equal(t.state().data, 'b-after');
   });
 }
 
-test('a refusal whose follow-up read crosses a switch is dropped', async () => {
+test('a refusal is thrown at once; the read after it is not waited for', async () => {
   const t = setup();
   await t.open('A', 'a');
   const out = t.write();
+  t.writes[0].rej(new Error('no'));
+  await tick();
+  assert.deepEqual([out, t.reads.length], [{ e: 'no' }, 2]);
+  t.reads[1].res('a2');
+  await tick();
+  assert.equal(t.state().data, 'a2');
+});
+
+test('the read after a refusal that crosses a switch is dropped', async () => {
+  const t = setup();
+  await t.open('A', 'a');
+  t.write();
   t.writes[0].rej(new Error('no'));
   await tick();
   void t.shown.load('B');
   t.reads[2].res('b');
   t.reads[1].res('a2');
   await tick();
-  assert.deepEqual([out, t.state().data], [{ v: null }, 'b']);
-});
-
-test('a refusal on the repo shown reads again, then throws', async () => {
-  const t = setup();
-  await t.open('A', 'a');
-  const out = t.write();
-  t.writes[0].rej(new Error('no'));
-  await tick();
-  assert.deepEqual(out, {});
-  t.reads[1].res('a2');
-  await tick();
-  assert.deepEqual([out, t.state().data], [{ e: 'no' }, 'a2']);
+  assert.equal(t.state().data, 'b');
 });
 
 test('an older write answer after a newer one is dropped; every answer reads again', async () => {

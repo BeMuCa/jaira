@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chatModelNote, parseDays, selection, unsent, withCurrent, withTicks } from './settings.ts';
+import { boardTicks, chatModelNote, parseDays, selection, settle, unsent, withCurrent, withTicks } from './settings.ts';
 import type { Settings, SettingsPatch } from './types.ts';
 import { createShown } from '../../../shared/lib/shown.ts';
 
@@ -103,4 +103,40 @@ test('a board save lets go of what it sent, not of what was ticked meanwhile', (
   const sent = { 'lanes:todo': false, 'options:o': true };
   assert.deepEqual(unsent({ ...sent }, sent), {});
   assert.deepEqual(unsent({ 'lanes:todo': true, 'options:o': true, 'lanes:new': true }, sent), { 'lanes:todo': true, 'lanes:new': true });
+});
+
+// Saved for the person, not for the repo: the repo now shown has them too.
+for (const [row, patch] of Object.entries({
+  logbook_days: { logbook_days: 7 },
+  dispatch: { dispatch: 'worker' },
+  language: { language: 'de' },
+  default_board: { default_board: { lanes: [], options: [], warnings: [] } },
+})) {
+  test(`${row} saved in a repo left behind reaches the one shown`, async () => {
+    const p = page();
+    await p.open('A', settings());
+    const saving = p.save({});
+    await p.open('B', settings({ chat_model: 'b' }));
+    p.patches[0](settings(patch as Partial<Settings>));
+    assert.equal(await saving, null);
+    p.reads.at(-1)!(settings({ chat_model: 'b', ...(patch as Partial<Settings>) }));
+    await p.tick();
+    assert.deepEqual(p.state(), settings({ chat_model: 'b', ...(patch as Partial<Settings>) }));
+  });
+}
+
+const server = settings({ logbook_days: 28 });
+const putBack = { 'lanes:todo': true, 'options:o': false }; // what the server holds
+const changed = { 'lanes:todo': false, 'options:o': true, 'lanes:gone': true };
+
+test('a value put back to what the server holds is not unsaved', () => {
+  assert.deepEqual(boardTicks(server.default_board), putBack);
+  assert.deepEqual(settle('28', { ...putBack }, server, {}), { days: null, ticks: {} });
+  assert.deepEqual(settle('5', { ...changed }, server, {}), { days: '5', ticks: changed });
+  assert.deepEqual(settle(null, {}, server, { days: 0, board: 0 }), { days: null, ticks: {} });
+});
+
+test('while its own row is being saved, a value put back is a change', () => {
+  assert.deepEqual(settle('28', { ...putBack }, server, { days: 1 }), { days: '28', ticks: {} });
+  assert.deepEqual(settle('28', { ...putBack }, server, { board: 1 }), { days: null, ticks: putBack });
 });

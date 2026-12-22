@@ -1,7 +1,7 @@
 ---
 id: 01MADC2JRHJ4TFZV2W4T7JB5TH
 title: "Web roadmap page shows the previous repo's milestones after a late write answer"
-status: critique
+status: review
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,21 +19,21 @@ related: []
 follows: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 commits: []
 created-at: 2026-12-21T22:38:08Z
-updated-at: 2026-12-22T08:21:36Z
+updated-at: 2026-12-22T08:33:15Z
 updated-by: Kinan
 claimed-by: DZQ75T-941437
 claimed-at: 2026-12-22T08:12:41Z
 outcome-what: "RoadmapPage.svelte reads and writes through createShown; a repo switch resets selection, drawer, notice and dialog; a 'turn' counter keeps a late answer or refusal away from a dialog asked for since. 15 browser tests, dist, release note."
 outcome-why: "A write or [+] answer arriving after a repo switch showed the previous repository's milestones, dialog or message."
 outcome-resolves: "Late answers for a repo no longer shown change nothing; dialogs and drawer close on a switch; every write and activatePlus covered by browser tests that failed on the old page. npm test, e2e on both browsers, go vet and go test -race pass."
-review-summary: |-
-  1. core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte:95 casts the answer with 'as Written | null', because write() in core/web/ui/src/shared/lib/shown.ts:42 forgets the type it was given. Change shown.ts to 'async write<W extends T>(fn: () => Promise<W>): Promise<W | null>' and its 'let data: T' to 'let data: W'; then drop the cast and its brackets on line 95. SettingsPage needs no change.
-  2. core/web/ui/e2e/move.e2e.ts, test 'a settings answer of a repo left behind is dropped, and the switch empties the page' (lines 1079-1102): builds two request gates by hand (gate, readGate, holdReads, page.route, answered), the job of holdBack() further down in the same file. Move holdBack() above that test and use it twice: holdBack('PATCH', /\/settings$/) before the save, holdBack('GET', /\/settings$/) right before the model is picked. Release the GET after the check that the page is empty, the PATCH once #set-days is back. Keep every assertion.
-  3. core/release/notes/7JB5TH.md: 'no longer shows ..., opens its dialog or leaves its message' can be read as if it now opens the dialog. Replace the line with: - Switch repositories on the web roadmap while a change is still being saved: the page now shows only the new repository, closes an open dialog and drawer, and drops the late answer.
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: none. The fix removed the only duplicate (hand-made gates in the settings browser test) and the only cast; no caller or helper is left unused.
+test-verdict: "pass: npm test 462/462, build with no dist diff, go build/vet and go test ./... -race rc=0 (42 packages), e2e 72/72 on Chromium and Firefox with a fresh binary; check-ticket-commits red on 6e724f62 only (known); DoD 1-3 verified in tree and tests: all five writes and activatePlus covered; notice clearing on a switch has no committed test, checked with a scratch browser test (Chromium, passed); server code unchanged"
+hunt-verdict: "pass: bughunt done at 4e9f25c5, 0 change, 1 pre-existing (write refused after its dialog closed is reported nowhere; note for the person)"
 ---
 
 # Web roadmap page shows the previous repo's milestones after a late write answer
@@ -85,3 +85,11 @@ Browser tests go into e2e/move.e2e.ts: npm run e2e names that one file and its s
 3. core/release/notes/7JB5TH.md: 'no longer shows ..., opens its dialog or leaves its message' can be read as if it now opens the dialog. Replace the line with: - Switch repositories on the web roadmap while a change is still being saved: the page now shows only the new repository, closes an open dialog and drawer, and drops the late answer.
 Judged and let stand, do not change: the turn counter in RoadmapPage.svelte. It is needed beside the repo check (repo one, two, one; Escape and then another dialog; a late [+] over an open form), and one number is its simplest form. The two effects stay two: one runs on a repo switch only, the other on every live change. The browser table of four writes, each answered and refused, is what definition of done 1 and 3 ask for.
 After the fix: npm test, npm run check if there is one, npm run build (types only, dist should not change), npm run e2e.
+- **2026-12-22 08:22 · Kinan** — critique and optimize, round 2, on 4e9f25c5: all three findings of round 1 are fixed as written, nothing new.
+shown.write returns the type it was given and the cast in RoadmapPage.svelte is gone. The settings browser test uses holdBack() twice with every assertion kept; the GET gate lets the PATCH fall through to its own gate. The release note is the agreed line.
+Merge 2ac30444: RoadmapPage, SettingsPage and shown.ts are untouched by it. live.ts now reads again on every open of the event stream, so the roadmap may read once more; an older read is dropped by shown.load, so nothing changes on screen.
+Not run here: tests, build and e2e, that is testing's part.
+- **2026-12-22 08:26 · Kinan** — bughunt: pre-existing: core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte:177 - class: a write refused after its dialog was closed is reported nowhere, so the person takes it for done; also pick() :156 and create/edit through MilestoneForm.svelte:35 (the form is gone), those by reading. Example: Remove from roadmap, Remove, Escape while the request is out, server answers 409: no text anywhere on the page. blame: the catch is 1a38b1dd2 (before the ticket); the turn check of 717f903d6 on the same line only changes where the lost text went. ran: scratch playwright script, same result in the build before the ticket
+- **2026-12-22 08:26 · Kinan** — hunt report: 1 finding, pre-existing, note on 7JB5TH; 5 more on CF12T1, one a blocker in the shared shown.ts/SettingsPage.svelte | modules read whole: SettingsPage.svelte, features/edit-settings (index, api, types, settings.ts), RoadmapPage.svelte, edit-milestone MilestoneForm and ConnectPicker, shown.ts with its test, live.ts, App.svelte wiring in part, internal/cli/web_config.go settings part; e2e/move.e2e.ts only the settings and roadmap tests; dist not read, only run. Live rereads while a colour or create write is out: tried in Chromium, nothing wrong | not checked: Firefox, the test suites (testing's part), LaneEditor.svelte. Not a blind hunt: the hunter had printed both tickets in full before reading the rule against it; every finding was confirmed on the code or in the browser
+- **2026-12-22 08:26 · Kinan** — bughunt: done at 4e9f25c5 - 1 finding (0 change, 1 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/7JB5TH.md core/web/ui/dist/assets/index-71dv6kiU.js core/web/ui/dist/index.html core/web/ui/e2e/move.e2e.ts core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte core/web/ui/src/shared/lib/shown.ts
+- **2026-12-22 08:33 · Kinan** — dispatcher: the review waits. CF12T1 went back from testing (hunt blocker in the shared shown.ts); its fix changes shown.ts, so this ticket gets a new hunt line and its fresh review on the head after that fix. Testing also found that no committed test covers 'a repo switch clears the notice' (definition of done 3); it is added in the same round.

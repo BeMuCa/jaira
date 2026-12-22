@@ -1183,6 +1183,36 @@ test('a save, landed or refused, keeps typed days and unsaved ticks', async () =
   await kept();
 });
 
+test('days and a box put back show what is saved elsewhere since', async () => {
+  const { one } = await repoTwo();
+  const days = page.locator('#set-days');
+  const box = page.locator('.boxes input').first();
+  const patch = (p: object) =>
+    page.evaluate(async ([k, p]) => {
+      const res = await fetch(`/api/repos/${k}/settings`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: p });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }, [one, JSON.stringify(p)]);
+  const was = await patch({ logbook_days: 28 });
+  await page.reload();
+  await days.waitFor();
+  const on = await box.isChecked();
+  await days.fill('5');
+  await days.fill('28');
+  await box.click();
+  await box.click();
+
+  const ids = (l: { id: string; on: boolean }[]) => l.filter((x) => x.on).map((x) => x.id);
+  const names = was.default_board.options.filter((o: { on: boolean }) => o.on).map((o: { name: string }) => o.name);
+  const lanes = was.default_board.lanes.map((l: { id: string; on: boolean }, i: number) => (i ? l : { ...l, on: !on }));
+  await patch({ logbook_days: 99, default_board: { lanes: ids(lanes), options: names } });
+  const dispatch = page.locator('#set-dispatch');
+  await dispatch.selectOption((await dispatch.inputValue()) === 'worker' ? 'lanes' : 'worker');
+  await until(async () => (await days.inputValue()) === '99', 'the days saved elsewhere are hidden');
+  assert.equal(await box.isChecked(), !on);
+  await patch({ default_board: { lanes: ids(was.default_board.lanes), options: names } });
+});
+
 // The roadmap of two repositories, a milestone of its own in each. Every call
 // makes new names: the second repository keeps them in the running server.
 let round = 0;
@@ -1328,6 +1358,17 @@ for (const [how, refuse, again] of [
     if (!refuse) assert.equal(await page.getByLabel('Name').inputValue(), 'typed since');
   });
 }
+
+test('a repo switch clears the roadmap notice', async () => {
+  const m = await roadmaps();
+  const release = await holdBack('POST', /\/colour$/, true);
+  await m.bubble(m.a).click();
+  await press('Next colour');
+  await release();
+  assert.deepEqual(await page.locator('p.mark').allInnerTexts(), ['refused']);
+  await m.toTwo();
+  await m.untouched();
+});
 
 test('a late [+] answer does not replace a form opened meanwhile', async () => {
   const m = await roadmaps();

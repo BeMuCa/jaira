@@ -45,3 +45,21 @@ export const withTicks = (db: Settings['default_board'], ticks: Ticks): Settings
 // again since.
 export const unsent = (ticks: Ticks, sent: Ticks): Ticks =>
   Object.fromEntries(Object.entries(ticks).filter(([k, on]) => sent[k] !== on));
+
+export const boardTicks = (db: Settings['default_board']): Ticks =>
+  Object.fromEntries([
+    ...db.lanes.map((l) => [`lanes:${l.id}`, l.on]),
+    ...db.options.map((o) => [`options:${o.name}`, o.on]),
+  ]);
+
+// A value put back to what the server holds is not unsaved, unless that row's
+// save is out: then it is a change the answer must not take away.
+export const settle = (
+  days: string | null,
+  ticks: Ticks,
+  s: Pick<Settings, 'logbook_days' | 'default_board'>,
+  saving: { days?: number; board?: number },
+) => ({
+  days: !saving.days && days === String(s.logbook_days) ? null : days,
+  ticks: saving.board ? ticks : unsent(ticks, boardTicks(s.default_board)),
+});

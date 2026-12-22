@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import {
-    chatModelNote, choiceLabel, fetchSettings, parseDays, patchSettings, selection, unsent, withCurrent, withTicks,
+    chatModelNote, choiceLabel, fetchSettings, boardTicks, parseDays, patchSettings, selection, settle, unsent, withCurrent, withTicks,
     type Settings, type SettingsPatch, type Ticks,
   } from '@/features/edit-settings';
   import { LaneEditor } from '@/widgets/lane-editor';
@@ -22,7 +22,8 @@
   } = $props();
 
   // s holds only what the server said; what is typed or ticked and not saved
-  // is in days (null: none) and ticks.
+  // is in days (null: none) and ticks. A value put back to the server's is
+  // neither (settle).
   let s = $state<Settings | null>(null);
   let loadError = $state('');
   let errors = $state<Record<string, string>>({});
@@ -31,6 +32,8 @@
   let ticks = $state<Ticks>({});
   const shownDays = $derived(days ?? String(s?.logbook_days ?? ''));
   const db = $derived(s && withTicks(s.default_board, ticks));
+  const saving: Record<string, number> = {}; // writes out, by row
+  const putBack = () => s && ({ days, ticks } = settle(days, ticks, s, saving));
 
   const shown = createShown(fetchSettings, (x) => {
     s = x.data;
@@ -53,15 +56,18 @@
     errors[row] = '';
     saved = '';
     const typed = days;
-    const ticked = { ...ticks };
+    const ticked = db ? boardTicks(db) : {}; // what a board save sends
+    saving[row] = (saving[row] ?? 0) + 1;
     try {
-      if (!(await shown.write(() => patchSettings(repo, p)))) return; // another repo is shown
+      const answer = await shown.write(() => patchSettings(repo, p)).finally(() => saving[row]--);
+      onwrite(); // also for a repo left behind: the logbook window is the person's
+      if (!answer) return; // another repo is shown
       saved = 'Saved';
       if (row === 'days' && days === typed) days = null;
       if (row === 'board') ticks = unsent(ticks, ticked);
-      onwrite();
     } catch (e) {
       errors[row] = (e as Error).message;
+      putBack(); // nothing was written: what equals the server is not unsaved
     }
   }
 
@@ -76,7 +82,10 @@
   }
 
   const pickValue = (e: Event) => (e.currentTarget as HTMLSelectElement).value;
-  const toggle = (key: string, on: boolean) => (ticks[key] = on);
+  function toggle(key: string, on: boolean) {
+    ticks[key] = on;
+    putBack();
+  }
 </script>
 
 <div class="page">
@@ -105,7 +114,7 @@
       <form class="row" onsubmit={saveDays}>
         <label for="set-days">Logbook on the board</label>
         <div class="control">
-          <input id="set-days" inputmode="numeric" value={shownDays} oninput={(e) => (days = e.currentTarget.value)} aria-invalid={!!errors.days} aria-describedby={errors.days ? 'err-days' : undefined} autocomplete="off" />
+          <input id="set-days" inputmode="numeric" value={shownDays} oninput={(e) => { days = e.currentTarget.value; putBack(); }} aria-invalid={!!errors.days} aria-describedby={errors.days ? 'err-days' : undefined} autocomplete="off" />
           <button type="submit" disabled={shownDays.trim() === String(s.logbook_days)}>Save</button>
         </div>
         <p class="hint">Days of the logbook the last lane shows below its tickets, and 'jaira logbook' lists. 0 hides them.</p>
