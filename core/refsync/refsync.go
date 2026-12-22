@@ -1576,12 +1576,11 @@ func (y *Syncer) hadBefore(id string, file, ref []byte, sha string) bool {
 // branch would otherwise be written under a perfectly current lease. Reading
 // the local ref also keeps a write off the network.
 //
-// While a write is queued, the file has to continue it (detached): that entry
-// keeps its own lease, which guards only what it was made from. A file that
+// While a write is queued, the file has to continue it (detached). A file that
 // does passes whatever the ref says, or a held ticket whose ref moves again
 // could be neither resolved (stale) nor pulled (unsent).
 //
-// What passes is remembered for Record. With nothing queued, a file that is the
+// What passes is remembered for Record. With no write queued, a file that is the
 // current ref's bytes leases it. Any other file leases the state it was built
 // on (builtOn), or gitref.NoBase where that is unknown: its push is refused, and
 // merged or reported gone, rather than put over a state it never held.
@@ -1614,7 +1613,7 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	if ref == nil {
 		sha = "" // a ref that holds no readable ticket is nothing to build on
 	}
-	if !queued && exists && !bytes.Equal(toLF(t.Doc().Bytes()), toLF(content)) {
+	if !(queued && e.Op == outbox.OpWrite) && exists && !bytes.Equal(toLF(t.Doc().Bytes()), toLF(content)) {
 		// Searched from the ref as it is by now: a send between the two reads
 		// above put the state the file was built on there. Its stamp names it,
 		// so a later ref cannot match wrongly.

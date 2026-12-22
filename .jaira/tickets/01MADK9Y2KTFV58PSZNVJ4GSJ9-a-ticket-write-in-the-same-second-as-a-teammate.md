@@ -1,7 +1,7 @@
 ---
 id: 01MADK9Y2KTFV58PSZNVJ4GSJ9
 title: "A ticket write in the same second as a teammate's change can still overwrite it"
-status: in-progress
+status: critique
 ready: true
 creator: Kinan
 assignee: "Kinan"
@@ -23,21 +23,21 @@ related: []
 follows: 01MADEW6A7KMXTPCCFFFWTHAEG
 commits: []
 created-at: 2026-12-22T00:44:29Z
-updated-at: 2026-12-22T12:07:21Z
+updated-at: 2026-12-22T12:40:10Z
 updated-by: Kinan
-claimed-by: DZQ75T-3756501
-claimed-at: 2026-12-22T12:07:16Z
+claimed-by: DZQ75T-702581
+claimed-at: 2026-12-22T12:40:05Z
 question: ""
-outcome-what: "Touch gives a second write in one second a millisecond fraction; CheckFresh leases the oldest ref state with the file's updated-at and updated-by (gitref.States, refsync.builtOn); the merge compares recency by whole second; every writer and hand-on of updated-at keeps the fraction."
-outcome-why: "A file that never held the ref's state could be put over a teammate's change when both carried the same second."
-outcome-resolves: "DoD 1-10, proofs on each item. Checked concurrency (equal stamps, second worktree, burst, mixed 0.6.13), error paths (States failing leases no ref), unusual input (missing, unreadable, far-future stamp, CRLF). Known limit: unsent copy from another worktree with the same updated-by. Accepted hold on a 0.6.13 history."
-review-summary: "none"
-round: 4
-back-from: testing
+outcome-what: "A ticket write that replaces a queued delete is leased on the state its file was built on, not on the delete's; a table test covers every pair of queued and new entry (write, delete, filing)."
+outcome-why: "A restored file written after a delete could be put over a teammate's fetched change."
+outcome-resolves: "DoD 6: TestNoPairOfQueuedAndNewEntryLosesTheTeammate, 270 rows, 260 pass, 10 skipped (QW6F9B, older). gofmt, go vet, go test -race ./... green."
+review-summary: "round after the hunt (968fdc49): the delete itself is right, it leases the ref as last seen. One blocker: a write queued on top of that delete inherits its lease, so a file of unknown base goes over a teammate's fetched change (core/outbox/outbox.go queueKind, core/refsync/refsync.go CheckFresh). Two-condition fix in the note."
+round: 5
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "refsync.go: refTicket and CheckFresh read and parsed a ticket at a commit each on their own, both now call ticketAt; the single look for existence and content stays. Tests: failGit uses the shared git wrapper, fm sets updated-at too and replaces three hand-written copies. Left: 'ref == nil' clearing the lease in CheckFresh matters only when a queued write is sent between check and record, a guard; the second SHA read before builtOn; gitref.batch and States have one caller each beside ReadMany but no equal elsewhere. No behaviour change; mutants for NoBase, the single read, builtOn and the merge by whole second go red."
-test-verdict: "pass: gates green at 9c041827 (gofmt, vet, go test -race all packages, npm 470/470); DoD 1-10 checked, named tests exist and ran; scratch boards: teammate text never overwritten, plain hand edit sent, stamps move forward, mixed 0.6.13 a second apart drops nothing; unknown id exit 5, read-only dir exit 1 unchanged; 12x2 parallel sets both land; edge noted: 0.6.13 write in the same second exits 3 though it landed"
+test-verdict: "pass: at 927015b7: core/outbox, core/refsync, internal/cli -race green (full vet and race suite reported green by the dispatcher); built binary: offline hand edit of updated-by, note, delete --force, fetch removes the ref; with a teammate's write between, their change stays and 'not taken off the board' is true; e2e green at 927015b7 (Chromium 78/78, Firefox 78/78); DoD and function passes from 9c041827; edge noted: 0.6.13 write in the same second exits 3 though it landed"
 hunt-verdict: "fail: bughunt done at 9c041827, 1 change blocker (a delete inherits a no-base lease and is never sent)"
 ---
 
@@ -65,6 +65,7 @@ hunt-verdict: "fail: bughunt done at 9c041827, 1 change blocker (a delete inheri
   proof: core/ticket/touch_test.go TestAStampWithAFractionIsLaterThanTheWholeSecond; UI and cockpit use Date.parse, collect.py takes the date prefix
 - [x] Mixed builds: this build writes a fraction, 0.6.13 writes the same ticket a second or more later, then this build again: nothing is dropped; shown by a test
   proof: core/refsync/samestamp_test.go TestAWriteAfterAnOlderBuildDropsNothing; run by hand with installed jaira 0.6.13
+- [ ] Which lease a queued entry takes over from the one it replaces is one rule, stated in one comment, and a table test covers every pair of queued and new entry (write, delete, move off the board; same and different updated-by; same second and later): no row loses a teammate's text
 
 ## Options
 
@@ -148,3 +149,29 @@ Other places that ask for the ref twice, let stand: Record reads the commit befo
 - **2026-12-22 12:01 · Kinan** — FOR SIGNOFF: after an edit jaira cannot place in the ticket's history (e.g. updated-by changed by hand) with an unsent note, a following archive, logbook or reject is held with 'body changed on both sides' although nobody else wrote; 'jaira resolve' settles it, nothing is lost.
 - **2026-12-22 12:06 · Kinan** — testing: note: edge (from this change, outside DoD 10's 'a second or more later'): jaira 0.6.13 'set' in the same second as a write of this build exits 3 'older than its ref' although its text IS on the ref and in its file; a second later exit 0, old-after-old exit 0. Nothing lost. Reproduce: new build 'set goal', old build 'pull' then 'set context' in that second.
 - **2026-12-22 12:06 · Kinan** — testing: note: older behaviour, not a finding of this change: after the stale refusal (exit 3) of a hand-edited file, the suggested 'jaira pull' replaces the file and drops the unsent hand edit.
+- **2026-12-22 12:14 · Kinan** — Repair after the hunt: 968fdc49 lets a delete keep its own lease instead of an unknown base; tests in core/refsync/nobase_test.go. Never shipped, so no release note line. The tester's 'note' and 'delete' race (delete stays queued) fails the same way on 6517b0ef: filed as E041AR, not fixed here. Gates on 927015b7: gofmt clean, vet ok, 42 packages -race.
+- **2026-12-22 12:16 · Kinan** — bughunt: change: core/refsync/ticketmerge.go mergeBase (with refsync.go CheckFresh, gitref.NoBase) - class: a write with an unknown base is merged from an empty base, so it is held on differing text although nobody else wrote; example: edit updated-by by hand on a pulled ticket, 'jaira note', the send says 'held, not sent: body changed on both sides' and waits for 'jaira resolve'; the same after 'jaira archive' offline, with the ticket already filed away. Not a blocker: nothing is lost or overwritten and resolve settles it, it reads as the designed refusal. Confirmed by running the CLI in a scratch clone at 927015b7.
+- **2026-12-22 12:16 · Kinan** — bughunt: pre-existing: core/refsync/refsync.go:222 (RecordDelete) - class: a delete of a ticket with no local ref returns without touching its queued write, so the next send creates the deleted ticket; example: offline 'jaira create', 'jaira delete <id> --force' (exit 0), back online the next writing command or 'jaira fetch' puts it on the remote and it shows as a card again; same on the build before 0f328a2e; ran: the CLI in a scratch clone.
+- **2026-12-22 12:16 · Kinan** — hunt report: blocker from 9c041827 is gone (offline delete after a hand edit deletes the ref, also after two queued writes; a teammate's later write still refuses the delete and keeps theirs); 1 new change edge and 1 pre-existing, as notes on J4GSJ9 | diff 9c041827..927015b7, core/outbox/outbox.go and core/ticket/store.go now read whole | not read: core/refsync/nobase_test.go and other tests; no test suite, no parallel load
+- **2026-12-22 12:16 · Kinan** — bughunt: done at 927015b7 - 2 findings (1 change, 1 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/refsync/refsync.go core/refsync/ticketmerge.go core/gitref/gitref.go core/merge/merge.go core/edit/set.go internal/cli/web_board.go core/web/ui/src/features/move-ticket/model/moves.ts core/release/notes/J4GSJ9.md core/outbox/outbox.go core/ticket/store.go
+- **2026-12-22 12:16 · Kinan** — Decision (dispatcher) on the hunt's change edge at 927015b7: accepted, no send-back. Editing updated-by by hand makes the file match no state of the ref; 6517b0ef refused such a write, now it is held and 'jaira resolve' settles it. Nothing is lost, and item 6 says holding is better than putting a file over a state it was not built on. FOR SIGNOFF: the message says 'changed on both sides' although nobody else wrote.
+- **2026-12-22 12:23 · Kinan** — critique of 968fdc49 (read at 927015b7).
+BLOCKER, breaks definition of done 6: a write after a queued delete is leased on the delete's state, not on the state the file was built on. The teammate's fetched text is gone from the remote, nothing is held.
+Run: hand edit with another updated-by, a note (unknown base), a teammate's change of the context in the same second is fetched, 'delete', the file comes back (git checkout), a set, send. On 6517b0ef and 9c041827 the text survives; since 968fdc49 it is lost, because the unknown base no longer travels through the delete.
+Without the note first the same loss is older: red on 6517b0ef, 9c041827 and 927015b7. It is this ticket's own fault class, and one fix closes both.
+Causes: core/refsync/refsync.go CheckFresh skips builtOn when anything is queued, a delete too; core/outbox/outbox.go queueKind gives a write the lease of the delete it replaces.
+Smallest fix, tried: (1) in CheckFresh, !(queued && e.Op == outbox.OpWrite) in place of !queued; (2) in queueKind, a ticket write that replaces a delete keeps its own lease. All 12 cases green with it, also the 57-case sweep and all of core/refsync, core/outbox and core/edit. Test to take over: TestZZWriteAfterDelete in ~/.cache/jaira-go/crit.x8sd/zz3_test.go; two rows are enough, same second with and without the note first.
+Holds: the delete never removes a change this clone has not fetched (refused, 'someone else wrote it first', dropped, the ticket stays). A change already fetched goes with it, as with any delete that has nothing queued. The waiting note goes with the deleted ticket, as with any delete after a note. A delete after a merge leases the merged state. A flush already under way with the old note leaves the newer delete alone.
+For optimize: in core/refsync/nobase_test.go the three 'unchanged' rows of TestFilingAfterAWriteOfUnknownBaseKeepsTheTeammate assert nothing about the outcome, and the whole test is green without 968fdc49. Drop those rows, or assert 'held'.
+E041AR is older: two overlapping Box.Flush calls leave the delete queued on 6517b0ef as well.
+- **2026-12-22 12:24 · Kinan** — J4GSJ9: critique has sent it back for the third time in all (not in a row: round 3 passed). My stop rule says I ask before another round. Nothing else is open: R9D7JR, PPS4GF and MKQ650 wait for the review, and testing, hunt and browser tests are green at 927015b7.
+
+Finding, verbatim: "a write queued after that delete can now overwrite a teammate's change": a file hand-edited with another updated-by, then a note; a teammate's change of the same second is fetched; the ticket is deleted and its file comes back by git checkout; then set and send: the teammate's text is gone from the remote. New since 968fdc49; without the note the same loss is there on 6517b0ef too.
+
+Which kind of loop: it converges. The findings get rarer in use and smaller (one line, one line, two conditions), but each came from the repair before it, all at one spot: which lease a queued entry takes over from the one it replaces.
+
+Yes or no:
+1. (Recommended) Yes, one more round: two conditions (CheckFresh treats a queued delete as 'no write waiting'; a ticket write that replaces a delete keeps its own lease). Already tried: 12 variants, the 57-case sweep, core/refsync, core/outbox and core/edit green. With it a table test over every pair of queued entry and new entry, so the spot is closed as a whole. If critique finds something there again, I stop for good.
+2. No: accept it as a known limit, note it for signoff, go on to the review.
+- **2026-12-22 12:24 · Kinan** — TEAMLEAD DECISION 2026-12-22: one more repair round, yes. It is a loss of a teammate's text that this branch introduced and the repair is tried. Part of the round: a table test over every pair of queued entry and new entry (write, delete, move off the board; same and different updated-by; same second and later), and one comment at that spot stating which lease wins. Critique reads the table for missing rows. If it then finds another loss there that this branch introduced: stop, ask the teamlead with the option to take the last repair out; a loss already on 6517b0ef becomes a follow-up.
+- **2026-12-22 12:40 · Kinan** — Repair of the critique blocker: a ticket write over a queued delete keeps its own lease (outbox.queueKind, rule in the comment there), and CheckFresh runs builtOn unless a write is queued. One change to the tried fix: not when that lease is empty, else a ref removed after the delete was queued came back (8 table rows). Table: core/refsync/nobase_test.go TestNoPairOfQueuedAndNewEntryLosesTheTeammate, 270 rows, 10 skipped: ref removed and fetched before anything was queued, red on 6517b0ef too, the open question of QW6F9B.
