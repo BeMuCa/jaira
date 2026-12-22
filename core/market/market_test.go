@@ -267,8 +267,13 @@ func TestListSkipsAPlainHTTPDownloadAddress(t *testing.T) {
 	if len(entries) != 1 || entries[0].Path != "lanes/good.md" || len(warnings) != 3 {
 		t.Fatalf("entries = %+v, warnings = %v", entries, warnings)
 	}
-	if all := strings.Join(warnings, "\n"); strings.Contains(all, "us3r") || strings.Contains(all, "s3cr") {
+	all := strings.Join(warnings, "\n")
+	if strings.Contains(all, "us3r") || strings.Contains(all, "s3cr") {
 		t.Errorf("warnings show the secret: %s", all)
+	}
+	// A failed connection warns too, so the count alone does not prove the check.
+	if n := strings.Count(all, "refused to go from "); n != 2 {
+		t.Errorf("refused %d addresses, want plain.md and local.md: %s", n, all)
 	}
 }
 

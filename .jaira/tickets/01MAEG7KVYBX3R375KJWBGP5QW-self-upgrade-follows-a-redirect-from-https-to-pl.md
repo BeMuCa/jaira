@@ -20,17 +20,17 @@ related: []
 follows: 01MAEDKPES3AWERYXATH2X6DMR
 commits: []
 created-at: 2026-12-22T09:10:02Z
-updated-at: 2026-12-22T15:11:22Z
+updated-at: 2026-12-22T15:30:52Z
 updated-by: Kinan
-claimed-by: DZQ75T-1298829
-claimed-at: 2026-12-22T15:10:09Z
+claimed-by: DZQ75T-1716008
+claimed-at: 2026-12-22T15:16:53Z
 outcome-what: "New core/selfupdate/address.go (trusted, ShownAddress, CheckStep, NewHTTPClient, CleanError), used by both the release and the market client; market download_url checked too; release note."
 outcome-why: "net/http follows a redirect from https to plain http, and its errors print passwords and user names."
 outcome-resolves: "Redirects and listing addresses that leave https are refused and named; no error of either client shows user info. Checked: error paths, unusual input (unparsable, relative, unescaped secrets), permissions (server-sent Location and download_url); no shared state, so no concurrency."
-review-summary: "none. Smaller, no send-back: core/market/market.go Fetch calls c.fetch and relies on List having checked the entry's URL, c.download would make it hold on its own; 'lanes market adopt' drops List's warnings (older), so a lane refused for a plain http download_url reads as 'no lane'; scripts/install.sh uses curl -L without --proto-redir, GitHub only, outside this ticket."
-review-gaps: "1 finding, sent back: core/market/market.go:181-196 download goes, its CheckStep moves into fetch (line 213), so Fetch (line 203) is checked too; 21 lines out, 13 in. Left: the two fetch functions of core/market and core/selfupdate (headers, size limit and status text differ, older than this ticket); no dead code."
-round: 2
-back-from: optimize
+review-summary: "none. Round 2 at 16c90ccd: the optimize finding is answered, every request of the market client (listing, download_url, Fetch) passes CheckStep in core/market/market.go fetch, a loopback override included. Smaller, no send-back: TestListSkipsAPlainHTTPDownloadAddress stays green without the check, because its bad addresses fail to connect anyway and it only counts warnings; TestFetchRefusesAPlainHTTPAddress guards the shared check. 'lanes market adopt' drops List's warnings (older), so a lane refused for a plain http download_url reads as 'no lane'; scripts/install.sh uses curl -L without --proto-redir, GitHub only, outside this ticket."
+review-gaps: "none for 16c90ccd: download is gone with no caller or comment left, fetch parses the address once, gofmt clean, no dead code. Left: the two fetch functions of core/market and core/selfupdate (headers, size limit and status text differ, older than this ticket); apiBase is parsed again for each file, no cost beside a network request."
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 ---
@@ -90,3 +90,8 @@ The parameter 'url' of fetch hides the package net/url: rename it to address, li
 Why: Fetch (line 203) calls c.fetch with an address nobody checked there; it relies on List. With the check in fetch no request of this client can skip it. The catalogue address itself passes, OverrideOf only returns trusted ones.
 Add one test: New().Fetch with Entry URL http://us3r:s3cr@mirror.invalid/x.md is refused and shows no secret.
 Tried in a copy of 5963c6c7 with golang:1.27: vet, core/market, core/selfupdate and the market, override and self upgrade tests of internal/cli are green, and that test passes.
+- **2026-12-22 15:17 · Kinan** — critique round 2 at 16c90ccd: no finding. The check sits in fetch, which List and Fetch both use; the listing request compares apiBase with itself, so a trusted override passes, plain http on loopback too (the tests built on serve run that way). The rename url to address ends the shadowing of net/url; errors still go through CleanError or ShownAddress.
+Run with golang:1.27 on a copy: vet of core/market and core/selfupdate, tests of core/market, core/selfupdate and internal/cli green. With the CheckStep call removed TestFetchRefusesAPlainHTTPAddress fails. TestListSkipsAPlainHTTPDownloadAddress does not: it counts warnings, and a failed lookup is a warning as well. Left alone: List goes through the same fetch.
+- **2026-12-22 15:17 · Kinan** — optimize round 2 at 16c90ccd: nothing to do, no edit. Its own finding of 15:10 is carried out as written.
+- **2026-12-22 15:17 · Kinan** — dispatcher: open small point for the next code round: TestListSkipsAPlainHTTPDownloadAddress in core/market/market_test.go stays green without the address check, so it proves nothing for definition-of-done item 3. Make it fail without CheckStep (a server that would answer, and a look at the warning text).
+- **2026-12-22 15:25 · Kinan** — teamlead 2026-12-22, load rule until further notice: one heavy job per branch at a time (full Go suite, -race, or a full e2e run in one browser), full Go suites with -p 2. Focused tests may run beside it. No test is dropped. A timeout or red test from this period counts only after it was repeated alone; no raised timeout, no code change because of it.
