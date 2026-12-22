@@ -3,6 +3,7 @@ package refsync_test
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -71,15 +72,7 @@ func TestADeleteAfterAWriteOfUnknownBaseIsSent(t *testing.T) {
 // Filing and rejecting are writes: they merge with the ref, never over it, and
 // never bring a removed ticket back.
 func TestFilingAfterAWriteOfUnknownBaseKeepsTheTeammate(t *testing.T) {
-	ops := map[string]func(s side, id string) error{
-		"archive": func(s side, id string) error { _, err := s.store.Archive(id); return err },
-		"logbook": func(s side, id string) error { _, err := s.store.Logbook(id, "as-20261222", nil); return err },
-		"reject": func(s side, id string) error {
-			_, err := s.store.Reject(id, ticket.RejectWontfix, "no", "", time.Now())
-			return err
-		},
-	}
-	for name, op := range ops {
+	for _, name := range []string{"archive", "logbook", "reject"} {
 		for _, ref := range []string{"unchanged", "teammate", "removed"} {
 			t.Run(name+"/"+ref, func(t *testing.T) {
 				ada, grace, id, remote, online := handEditedOffline(t)
@@ -90,7 +83,7 @@ func TestFilingAfterAWriteOfUnknownBaseKeepsTheTeammate(t *testing.T) {
 				case "removed":
 					run(t, remote, "git", "update-ref", "-d", "refs/jaira/tickets/"+id)
 				}
-				if err := op(ada, id); err != nil {
+				if _, err := entryOps[name](ada, id); err != nil {
 					t.Fatal(err)
 				}
 				online()
@@ -151,28 +144,79 @@ func stampOf(t *testing.T, content string) time.Time {
 // Every queued entry followed by every new one, over a file edited by hand, the
 // teammate writing before or after the queued one: their change goes only with
 // a delete that had fetched it, the own write arrives or is held or refused,
-// and a removed ref stays removed. A file that left the board is brought back
-// as 'git checkout' does. 'logbook' stands for every filing: they all queue
-// through RecordFiled. "merged" and "held" are a write the remote refused,
-// waiting with the teammate's change merged into it.
+// a removed ref stays removed, and a delete nobody wrote against is carried out.
+// A file that left the board is brought back as 'git checkout' does. "merged"
+// and "held" are a write the remote refused, waiting with the teammate's change
+// merged into it.
+//
+// Left out, as no code tells it apart from a row that is here:
+//   - archive and reject: every filing goes through RecordFiled, as logbook does
+//   - a filing over the other entries: Record queues it like the write beside it
+//   - the other updated-by after a merge: the write keeps the queued lease
+//   - a later stamp with anything but the fetch after the queued entry: isStale
+//     refuses it by the time alone
+//   - a removal not fetched yet: the flush fetches it first
 func TestNoPairOfQueuedAndNewEntryLosesTheTeammate(t *testing.T) {
-	queuedKinds := []string{"write", "delete", "note+delete", "logbook", "note+logbook",
-		"merged", "merged+delete", "merged+logbook", "held", "held+delete", "held+logbook"}
-	for _, queued := range queuedKinds {
-		for _, next := range []string{"write", "delete", "logbook"} {
-			for _, by := range []string{"same by", "other by"} {
-				for _, team := range []string{"same stamp", "later", "removed"} {
-					for _, when := range []string{"fetched before the queued", "fetched after it", "unfetched"} {
-						name := queued + "/" + next + "/" + by + "/" + team + "/" + when
-						t.Run(name, func(t *testing.T) { pairRow(t, queued, next, by, team, when) })
+	const before, after, unfetched = "fetched before the queued", "fetched after it", "unfetched"
+	_, _, id, remote := bothHold(t)
+	root := filepath.Dir(remote)
+	for _, dir := range []string{"board.git", "ada", "grace"} { // two processes less per fetch and push
+		run(t, filepath.Join(root, dir), "git", "config", "maintenance.auto", "false")
+		run(t, filepath.Join(root, dir), "git", "config", "receive.autogc", "false")
+	}
+	for _, pair := range []struct {
+		queued string
+		next   []string
+		bys    []string
+	}{
+		{"write", []string{"write", "delete", "logbook"}, []string{"same by", "other by"}},
+		{"delete", []string{"write", "delete", "logbook"}, []string{"same by", "other by"}},
+		{"note+delete", []string{"write", "delete"}, []string{"same by", "other by"}},
+		{"logbook", []string{"write"}, []string{"same by", "other by"}},
+		{"merged", []string{"write", "delete"}, []string{"same by"}},
+		{"merged+delete", []string{"write", "delete", "logbook"}, []string{"same by"}},
+		{"held", []string{"write", "delete"}, []string{"same by"}},
+		{"held+delete", []string{"write", "delete"}, []string{"same by"}},
+	} {
+		for _, next := range pair.next {
+			for _, by := range pair.bys {
+				for _, c := range [][2]string{
+					{"same stamp", before}, {"same stamp", after}, {"same stamp", unfetched},
+					{"later", after}, {"removed", before}, {"removed", after}, {"nobody", after},
+				} {
+					team, when := c[0], c[1]
+					if team == "later" && by == "other by" || team == "nobody" && next != "delete" {
+						continue
 					}
+					t.Run(strings.Join([]string{pair.queued, next, by, team, when}, "/"), func(t *testing.T) {
+						t.Parallel() // JAIRA_HOME is set by bothHold, and its state is kept per directory
+						pairRow(t, root, id, pair.queued, next, by, team, when)
+					})
 				}
 			}
 		}
 	}
 }
 
-func pairRow(t *testing.T, queued, next, by, team, when string) {
+// copyOfBoth is what bothHold made under root, copied instead of cloned. Only
+// the repositories: other rows write to the home beside them.
+func copyOfBoth(t *testing.T, root string) (ada, grace side, remote string) {
+	t.Helper()
+	to := t.TempDir()
+	for _, dir := range []string{"board.git", "ada", "grace"} {
+		if err := os.CopyFS(filepath.Join(to, dir), os.DirFS(filepath.Join(root, dir))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remote = filepath.Join(to, "board.git")
+	open := func(name string) side {
+		run(t, filepath.Join(to, name), "git", "remote", "set-url", "origin", remote)
+		return sideAt(t, filepath.Join(to, name), name)
+	}
+	return open("ada"), open("grace"), remote
+}
+
+func pairRow(t *testing.T, root, id, queued, next, by, team, when string) {
 	before := when == "fetched before the queued"
 	// Older than this table: once the removal is fetched and nothing is queued,
 	// nothing says the ticket ever had a ref (QW6F9B).
@@ -193,7 +237,7 @@ func pairRow(t *testing.T, queued, next, by, team, when string) {
 		}
 	}()
 
-	ada, grace, id, remote := bothHold(t)
+	ada, grace, remote := copyOfBoth(t, root)
 	path := ticketPath(t, ada, id)
 	first, after, _ := strings.Cut(queued, "+")
 	switch first {
@@ -228,6 +272,9 @@ func pairRow(t *testing.T, queued, next, by, team, when string) {
 		first = ""
 	}
 	teammate := func(seen string) {
+		if team == "nobody" {
+			return
+		}
 		if team == "removed" {
 			run(t, remote, "git", "update-ref", "-d", "refs/jaira/tickets/"+id)
 			return
@@ -286,8 +333,14 @@ func pairRow(t *testing.T, queued, next, by, team, when string) {
 		}
 	}
 	_, pending := ada.syncer.Pending(id)
-	check(held || !pending, "neither sent nor held: the entry still waits")
+	if pending && !held {
+		t.Error("neither sent nor held: the entry still waits")
+	}
 
+	if team == "nobody" {
+		check(!onRemote(t, remote, id), "nobody else wrote, and the delete was not carried out")
+		return
+	}
 	if team == "removed" {
 		check(!onRemote(t, remote, id), "the removed ticket is back")
 		return

@@ -1,7 +1,7 @@
 ---
 id: 01MADK9Y2KTFV58PSZNVJ4GSJ9
 title: "A ticket write in the same second as a teammate's change can still overwrite it"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: "Kinan"
@@ -23,7 +23,7 @@ related: []
 follows: 01MADEW6A7KMXTPCCFFFWTHAEG
 commits: []
 created-at: 2026-12-22T00:44:29Z
-updated-at: 2026-12-22T13:50:36Z
+updated-at: 2026-12-22T14:21:16Z
 updated-by: Kinan
 claimed-by: DZQ75T-1399285
 claimed-at: 2026-12-22T13:50:29Z
@@ -31,12 +31,12 @@ question: ""
 outcome-what: "A ticket write over a queued delete keeps its own lease only if the replaced entry was not a merge; the pair table has merged and held old entries and every row asserts its outcome."
 outcome-why: "A merged file keeps the teammate's updated-by, so it passed for their write and went over their later change."
 outcome-resolves: "DoD 11: table 594 rows, 584 pass, 10 skipped (QW6F9B, older), 4 red before the condition. gofmt, go vet, go test -race ./... green."
-review-summary: "df045519: one more loss at the same spot, new with this commit, so the ticket stays in critique for the teamlead. A merged write that waits, then a delete, the file comes back, a write: the teammate's change of that second is overwritten. core/outbox/outbox.go queueKind; one-condition fix tried and green, in the note."
+review-summary: "none"
 round: 6
 back-from: critique
 back-by: lane
 back-count: 2
-review-gaps: "refsync.go: refTicket and CheckFresh read and parsed a ticket at a commit each on their own, both now call ticketAt; the single look for existence and content stays. Tests: failGit uses the shared git wrapper, fm sets updated-at too and replaces three hand-written copies. Left: 'ref == nil' clearing the lease in CheckFresh matters only when a queued write is sent between check and record, a guard; the second SHA read before builtOn; gitref.batch and States have one caller each beside ReadMany but no equal elsewhere. No behaviour change; mutants for NoBase, the single read, builtOn and the merge by whole second go red."
+review-gaps: "pair table cut from 594 rows (about 110 s more for core/refsync) to 163 (5 to 8 s): one prepared repository pair copied per row, rows in parallel, dimensions no code reads left out and named in the comment; a delete nobody wrote against must now be carried out. Filing test uses the shared command map, sideAt replaces three copies of opening a clone. Nothing unneeded in core/outbox and core/refsync since 9c041827; nobase_test.go keeps the two smaller tests, only they name the reported line and cover archive and reject."
 test-verdict: "pass: at df045519: e2e Chromium 78/78 and Firefox 78/78, npm 470/470, core/outbox, core/refsync, internal/cli -race green (full vet and race suite reported green by the dispatcher); by hand: hand edit, note, teammate's same-second change, delete --force, git checkout, set keeps the teammate's text on the remote (927015b7 loses it); both round-2 delete cases hold; DoD 11: table has 270 rows, 10 skips named (QW6F9B); edge noted: 84 rows assert nothing; 0.6.13 same-second exit 3 (earlier note)"
 hunt-verdict: "fail: bughunt done at 9c041827, 1 change blocker (a delete inherits a no-base lease and is never sent)"
 ---
@@ -205,3 +205,15 @@ Numbers from the critic's own wider table (1584 chains of two to four entries, w
 Everything else on df045519 is green: race runs, npm test 470 of 470, e2e 78 of 78 on Chromium and Firefox, hunt without a blocker. The other three tickets wait for the review.
 - **2026-12-22 13:36 · Kinan** — TEAMLEAD DECISION 2026-12-22 (second): add the condition !old.Merged; the numbers decide it (chains that lose text: 6517b0ef 96, 9c041827 24, df045519 1, with the condition 0 of 1584). Same commit: the missing table rows, an assertion in each of the 84 silent rows, a check that a row without an assertion fails the test, and the critic's chain generator as a test if it runs in a few seconds, else a note how to run it. Critique then runs only the 1584 chains, the 594 second-worktree chains and the committed table. A chain that still loses text is no further repair: known limit for signoff, unless it is worse than on 6517b0ef, then the numbers go to the teamlead.
 - **2026-12-22 13:50 · Kinan** — Critic's chain generator, not committed: about 1600 rows take 4 shards and minutes, and its helpers use t.Setenv, so no t.Parallel. Idea: chains of 1 to 3 queued commands (write, delete, logbook, archive, reject, held, merged) then a last one, x updated-by, x teammate stamp or removal, x fetched or not, x second worktree; a row is BAD on lost teammate text, lost own text, a ref back or gone, or a stuck entry. To run: copy ~/.cache/jaira-go/crit.x8sd/zz5_test.go into core/refsync, then 'go test -c -o /tmp/t ./core/refsync' and, inside core/refsync, 'SHARD=<0..3> /tmp/t -test.run ZZChains -test.timeout 40m'; count the ROW lines with BAD. That file is in a cache and can be lost; the committed table holds the two-step pairs.
+- **2026-12-22 14:16 · Kinan** — critique of 83bbc94a, as decided only the chains and the table. 1584 chains: none loses the teammate's text (6517b0ef: 96). 594 chains ending in a second worktree: none. Committed table green. No known limit to name for signoff from this. In 126 and 76 of them a removed ticket is back, no more than on 6517b0ef: QW6F9B and BP933M.
+- **2026-12-22 14:21 · Kinan** — How to run the chain generator (replaces the note of 13:50). Copy ~/.cache/jaira-go/crit.x8sd/zz5_test.go (TestZZChains, 1584 rows) and zz6_test.go (TestZZWT, 594 rows) into core/refsync; do not commit them. 'go test -c -o /tmp/t ./core/refsync', then inside core/refsync, for each i of 0..3 at the same time: 'SHARD=$i /tmp/t -test.run "ZZChains|ZZWT" -test.timeout 60m'. Every row prints 'ROW <name>: <verdict>'; count the BAD ones. About 5 minutes.
+To rebuild it if the cache is gone, on the helpers of core/refsync's tests:
+1. Setup per row: bothHold. For a chain starting with 'merged' or 'held' grace writes size (merged) or goal (held) on the ref, ada sets goal and flushes once; the entry must wait, with or without held fields.
+2. ada's file gets the line '- MINE' by hand, and for 'other by' another updated-by.
+3. First part of the chain, 22: write, delete, logbook, archive, reject; write followed by delete, logbook, archive, reject or write; held and merged, each alone, with delete, with logbook; delete write, delete logbook, logbook write, logbook delete, write delete write, delete write delete.
+4. Last command, 5: write, delete, logbook, archive, reject (archive and reject only with 'other by'). A write is a note.
+5. The teammate changes the context on the ref, updated-by grace, with the file's updated-at cut to the second (same) or 2 s more (later), or the ref is deleted on the remote (removed). This happens before the chain and fetched, or before the last command, fetched or not.
+6. After a command that takes the file off the board the filed copy is removed and the file put back as it was, like 'git checkout'.
+7. Second worktree: the last command runs there on a copy of ada's file; the first worktree keeps its own queue, so its unsent text is not lost (32 rows say BAD-OWNLOST for that reason alone).
+8. Flush up to 5 times. BAD: the ref lacks TEAM although no successful last delete had fetched it; the ref is gone for the same reason; MINE is missing on the ref after a successful write that is not held; the removed ref is back; the entry still waits and is not held.
+- **2026-12-22 14:21 · Kinan** — optimize: seven mutants, each turns the pair table red: without !old.Merged 4 rows, without the own lease for a write over a delete 5, without lease != "" 6, a delete inheriting no-base again 2, the current ref in place of builtOn 14, !queued in CheckFresh 12, an early return before the assertion 48 ('the row asserted nothing'). core/refsync alone: 60 s at 927015b7, 173 s for the old table by itself on 83bbc94a, 71 s now; with -race 66 s and 71 s. Gates: gofmt, vet, 42 packages -race green.
