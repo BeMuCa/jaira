@@ -227,7 +227,7 @@ var openedStore *ticket.Store
 // one is due.
 //
 // None of it is on the command path. The flush only runs when this process
-// actually wrote something, and the other two only decide — a file read — and
+// actually wrote something or a typed 'jaira fetch' asked for it, and the other two only decide — a file read — and
 // leave the work to a detached child. That is what lets a read command stay
 // instant while somebody who only ever reads still learns that a ticket was
 // assigned to them.
@@ -280,7 +280,7 @@ func resolveID(s *ticket.Store, arg string) string {
 // command did manage to write is a ticket the team should see.
 //
 // It sends nothing, and touches no network, unless this process actually queued
-// something. A read command therefore stays entirely off the network, which is
+// something or a typed 'jaira fetch' asked for it. A read command therefore stays entirely off the network, which is
 // what keeps 'jaira list' instant.
 func flushRefs() {
 	if !refs.Dirty() || (g.milestonesOnly && !onlyMilestonesWait()) {
@@ -293,6 +293,14 @@ func flushRefs() {
 	if err != nil {
 		warnRef(map[string]any{"error": err.Error()},
 			"jaira: warning: the ticket could not be sent to the remote: %v", err)
+		return
+	}
+	// An unreachable remote is no error and no report to Flush.
+	if refs.SendAsked() && len(reports) == 0 {
+		if queued, err := refs.Box.List(); err == nil && len(queued) > 0 {
+			warnRef(map[string]any{"outcome": outbox.Unsent, "waiting": len(queued)},
+				"jaira: the remote was not reached; %d change(s) wait to be sent", len(queued))
+		}
 	}
 }
 
@@ -342,7 +350,7 @@ func warnReport(r refsync.Report) {
 			name, line, rejectedAdvice(r.Kind))
 	case outbox.Unsent:
 		warnRef(map[string]any{key: r.ID, "outcome": "unsent"},
-			"jaira: %s is written locally and waiting to be sent; it goes out with your next command",
+			"jaira: %s is written locally and waiting to be sent; it goes out with the next command that writes, or with 'jaira fetch'",
 			name)
 	case outbox.Failed:
 		warnRef(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
@@ -405,7 +413,7 @@ func rejectedAdvice(kind outbox.Kind) string {
 	case outbox.KindMilestone:
 		return "the remote's version wins; your edit stays queued and is merged into it at the next send, unless there is nothing of it left to send"
 	case outbox.KindEpic:
-		return "your change is merged onto theirs and stays queued; it goes out with your next command"
+		return "your change is merged onto theirs and stays queued; it goes out with the next command that writes, or with 'jaira fetch'"
 	}
 	return "your file is unchanged; the board shows both sides once the ref is fetched"
 }

@@ -753,7 +753,7 @@ type Rejection struct {
 func (t *Ticket) Doc() *Doc { return t.doc }
 
 // Version is an opaque token for the file as it is: it changes with every
-// write, however close together, which updated_at (whole seconds) does not.
+// write, however close together, a hand edit included, which updated_at does not.
 // A client hands back the one it read to say what its change was made against.
 func (t *Ticket) Version() string {
 	sum := sha256.Sum256(t.doc.Bytes())
@@ -917,6 +917,11 @@ func parseTime(s string) time.Time {
 // FormatTime renders a timestamp the way tickets store it.
 func FormatTime(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
+// FormatStamp renders updated-at, the one time that may carry a fraction of a
+// second (Touch). Every place that writes or hands it on uses this, so two
+// states of one second do not look alike.
+func FormatStamp(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
+
 // NewDoc builds a fresh ticket document with fields in canonical order. Only
 // non-empty fields are written, so a new ticket file stays readable rather than
 // being padded with empty keys.
@@ -987,8 +992,18 @@ func NewDoc(fields map[string]string, lists map[string][]string, body string) *D
 
 // Touch stamps updated-at. Every mutation path calls this so recency-based
 // conflict resolution has something to work with.
+//
+// A stamp names one state: two writes in one second, or one by a clock behind
+// the last writer's, still move it forward, by a millisecond so it does not run
+// ahead of the clock. A stamp an hour or more ahead is a wrong clock or a typo
+// and is not carried on.
 func Touch(d *Doc, now time.Time) error {
-	return d.SetRaw(FieldUpdatedAt, FormatTime(now))
+	now = now.Truncate(time.Second)
+	v, _, _ := d.Scalar(FieldUpdatedAt)
+	if last := parseTime(v); !last.Before(now) && last.Sub(now) < time.Hour {
+		now = last.Add(time.Millisecond)
+	}
+	return d.SetRaw(FieldUpdatedAt, FormatStamp(now))
 }
 
 // TouchBy records who made a change, beside when Touch records that it

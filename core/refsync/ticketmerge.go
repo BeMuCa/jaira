@@ -156,11 +156,11 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 				fail(err)
 				return
 			}
-			if next := t.UpdatedAt.Add(time.Second); next.After(stamp) {
-				stamp = next
+			if !t.UpdatedAt.Before(stamp) {
+				stamp = t.UpdatedAt.Add(time.Millisecond)
 			}
 		}
-		if err := merged.Doc().SetRaw(ticket.FieldUpdatedAt, ticket.FormatTime(stamp)); err != nil {
+		if err := merged.Doc().SetRaw(ticket.FieldUpdatedAt, ticket.FormatStamp(stamp)); err != nil {
 			fail(err)
 			return
 		}
@@ -242,11 +242,16 @@ func (r Report) TicketLine() string {
 	var line string
 	switch {
 	case r.Outcome == outbox.Held:
-		line = fmt.Sprintf("%s is held, not sent: %s changed on both sides; 'jaira resolve %s' settles it",
-			h, strings.Join(r.Fields, ", "), h)
+		// A bare resolve only shows the sides: name the flags that settle.
+		// Short: the board's footer draws this too.
+		settle := fmt.Sprintf("'jaira resolve %[1]s' shows both sides, 'jaira resolve %[1]s --take-ours' keeps yours and sends it, 'jaira resolve %[1]s --take-theirs' takes theirs", h)
+		line = fmt.Sprintf("%s is held, not sent: %s changed on both sides; %s", h, strings.Join(r.Fields, ", "), settle)
 		if r.Filed != "" {
-			line = fmt.Sprintf("%s is held, not sent: %s changed on both sides; it is filed away, so run 'jaira restore %s', 'jaira resolve %s', 'jaira logbook %s'",
-				h, strings.Join(r.Fields, ", "), r.Filed, h, h)
+			// Filed is a bare file name, so how it was filed is not known here.
+			// logbook refuses an unfinished ticket; restore takes a rejection
+			// off, and reject without --force is refused.
+			line = fmt.Sprintf("%[1]s is held, not sent: %[2]s changed on both sides; it is filed away (if rejected, note the reason and kind first): 'jaira restore %[3]s', %[4]s, then 'jaira reject %[1]s --why \"reason\" --force' if it was rejected (a person's call; add '--kind obsolete' or '--duplicate-of <id>' if it had that), 'jaira logbook %[1]s' if finished, else 'jaira archive %[1]s'",
+				h, strings.Join(r.Fields, ", "), r.Filed, settle)
 		}
 	case r.Merged:
 		line = h + ": someone else wrote it first; your change was merged into theirs and goes out with the next send"

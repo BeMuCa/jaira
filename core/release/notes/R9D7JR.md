@@ -1,0 +1,1 @@
+- Trust the exit code of a ticket write made while another jaira process is sending: it no longer exits 3 as older than its ref although it landed, and jaira pull no longer puts the earlier state back into the file.

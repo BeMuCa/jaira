@@ -572,8 +572,10 @@ merge, and the message names who was quicker and where the ticket now is.
 **Writing works offline.** A write is queued, not pushed: sending happens
 after the command, and only in a process that actually wrote something, so
 `jaira list` never waits for a remote. If there is no route, the ticket is
-correct locally, the card says `unsent`, and it goes out with your next
-command. This is also why the board and the git merge driver can write tickets
+correct locally, the card says `unsent`, and it goes out with the next command
+that writes, or with `jaira fetch`, which says what was merged or held, or that
+the remote was not reached. The automatic background fetch sends no ticket.
+This is also why the board and the git merge driver can write tickets
 at all — neither may block on a network.
 
 **The ticket file stays in the code commit as well**, and the two answer
@@ -826,7 +828,7 @@ unparseable and blank the ticket on everyone's board until someone resolved it.
 The same merge runs when the remote refuses a ticket push because a teammate
 wrote first: their version and yours are merged into your file and queued again.
 A ticket with an open conflict, from this or from a git merge, is **held**: it is
-not sent until `jaira resolve` settles it. Their body is parked in
+not sent until `jaira resolve <id> --take-ours` or `--take-theirs` settles it. Their body is parked in
 `conflict-theirs-body`.
 
 Registration writes to `.git/config`, because git deliberately does not let a
@@ -1103,7 +1105,7 @@ jaira checkpoint           record what this session is doing
 jaira sessions             sessions working this tree
 jaira sync-tasks           mirror an agent task list into the backlog
 jaira tasks                emit the board as a task list
-jaira resolve <id>         settle the fields a merge could not resolve
+jaira resolve <id>         show the fields a merge could not resolve; --take-ours or --take-theirs settles
 jaira projects             boards you have opened
 jaira projects add <path>  register a board (--scan searches two levels down)
 jaira whoami               the identity jaira acts as, and the state of this board
