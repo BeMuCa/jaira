@@ -19,7 +19,7 @@ related: []
 follows: 01MAD5QC7QA7YAADA2KMCF12T1
 commits: []
 created-at: 2026-12-22T09:13:45Z
-updated-at: 2026-12-22T15:13:42Z
+updated-at: 2026-12-22T15:28:20Z
 updated-by: Kinan
 claimed-by: DZQ75T-199544
 claimed-at: 2026-12-22T14:42:01Z
@@ -34,7 +34,8 @@ outcome-resolves: "DoD 1 and 3 by the browser test 'a valid number of days ends 
 
 - [x] typing a valid value into logbook days clears its error and aria-invalid; browser test
   proof: core/web/ui/e2e/move.e2e.ts 'a valid number of days ends the error under it'; SettingsPage.svelte typeDays()
-- [ ] npm test and npm run e2e green; dist rebuilt; release note line added
+- [x] npm test and npm run e2e green; dist rebuilt; release note line added
+  proof: npm test 478/478; npm run e2e 135/135 Chromium and Firefox; dist rebuilt from source; core/release/notes/XBXT15.md
 - [x] an invalid value typed after the error keeps it (0 to 9999, whole days: empty, abc, -1, 1.5, 10000 stay invalid; 0, 9999 and ' 7 ' are valid)
   proof: core/web/ui/e2e/move.e2e.ts 'a valid number of days ends the error under it': empty, ab, -1, 1.5, 10000 keep it; saved, 0, 9999, ' 7 ' end it
 

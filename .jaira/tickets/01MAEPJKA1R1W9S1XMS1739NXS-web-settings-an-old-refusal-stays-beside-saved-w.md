@@ -20,7 +20,7 @@ related: []
 follows: 01MAEAJ3A3DC628ZDQ4MAD3K6D
 commits: []
 created-at: 2026-12-22T11:00:53Z
-updated-at: 2026-12-22T15:15:58Z
+updated-at: 2026-12-22T15:28:22Z
 updated-by: Kinan
 claimed-by: DZQ75T-199544
 claimed-at: 2026-12-22T14:42:08Z
@@ -35,7 +35,8 @@ outcome-resolves: "DoD 1 and 3 by browser tests for the four answer orders and t
 
 - [x] when the newest save of a row goes through, an error of an older save of that row is gone; an error of the newest save stays; browser test
   proof: core/web/ui/e2e/move.e2e.ts 'the newest answered save speaks for its row' (4 orders); SettingsPage.svelte tell()
-- [ ] npm test and npm run e2e green; dist rebuilt from source; release note line in core/release/notes/<ID>.md
+- [x] npm test and npm run e2e green; dist rebuilt from source; release note line in core/release/notes/<ID>.md
+  proof: npm test 478/478; npm run e2e 135/135 Chromium and Firefox; dist rebuilt from source; core/release/notes/739NXS.md
 - [x] an older save answered late says nothing: its refusal does not appear after the newest save went through, does not replace the newest refusal, and its success does not clear the newest refusal or a typed value refused by the page; browser test
   proof: core/web/ui/e2e/move.e2e.ts 'the newest answered save speaks for its row' and 'a save that lands late keeps the refusal of a days value typed since'
 
