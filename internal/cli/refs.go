@@ -39,6 +39,7 @@ func attachRefs(s *ticket.Store) {
 	refs.IsMine = func(assignee string) bool {
 		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
 	}
+	refs.Name = shownName
 	// A write that finds its file behind the ref brings it up first; this is
 	// where that is said, on stderr, so a command's stdout stays its result.
 	refs.OnBroughtUp = func(p *refsync.Pulled) error {

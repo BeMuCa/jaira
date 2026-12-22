@@ -77,6 +77,11 @@ next round (section 3).
 jaira show <id> --json      # goal, definition of done, review-check, notes, tags, follows, outcome-what
 ```
 
+Every `note:` line of the ticket's `review.gaps` goes into its `candidates`,
+verbatim and without the prefix: a review note is a candidate for a ticket,
+and the person decides which, if any, becomes one. A `blocker:` line never
+reaches you — the review sent that ticket back.
+
 A ticket without a `review-check` cannot be accepted by hand. Do not invent one
 from the diff — report it as "needs review-check" and leave it off the page.
 
@@ -88,6 +93,10 @@ A step is **machine** when it is a command whose result is text: a test runner
 Run it now, in the ticket's worktree. Record `status` (`pass`/`fail`), a
 one-line `summary` (`5 passed`, `no output`), the last ~40 lines as `output`,
 and the time as `ran_at`.
+
+A step for a definition-of-done item that starts with `seen by a person:` is
+always **person**, even when it is a command: the item exists because a
+machine's answer is not what the person sees.
 
 Never run, even though it is a command:
 - anything that writes: `curl -X POST`, `jaira dod --done`, an SQL update
@@ -142,11 +151,18 @@ This is the part that saves the person's time. Do it with care.
     "steps": [{"id": "b3-s01", "do": "Tab 1: 'Qualität prüfen' → 'Prüfung starten'",
                "expect": "the run starts and shows its progress", "covers": ["Q0G6H8", "6T77WD"], "costly": true}]
   }],
-  "tickets": [{"id": "Q0G6H8", "title": "...", "goal": "...", "dod": ["..."], "round": 1,
-               "next_lane": "review", "return_lane": "in-progress"}]
+  "tickets": [{"id": "Q0G6H8", "title": "...", "goal": "...", "dod": ["..."], "person": [], "round": 1,
+               "next_lane": "review", "return_lane": "in-progress",
+               "candidates": ["the export test covers 1MB, not 40MB"]}]
 }
 ```
 
+`person` lists the ticket's **open** definition-of-done items that start with
+`seen by a person:`, as `{"n": <.dod_items[].n>, "text": ...}` — not the
+ticked or superseded ones (`.state` `todo` or `doing` only). `[]` when there
+are none; always write it, even empty. A ticket without the key (a set built
+before it existed) reads as none — when you extend such a set, fill it in for
+every old ticket. An item of any other shape is refused by `build.py`.
 `next_lane` is the ticket's `next_lane` from `jaira show --json`;
 `return_lane` is the lane where this board does the work (the lane before the
 review loop, `in-progress` on the default board) — read it off `jaira lanes`,
@@ -203,6 +219,12 @@ next lane is the route's next step, not the terminal lane the board's `a` key
 jumps to: the page confirms behaviour, and whatever the board still asks after
 the person — a model review, a sign-off — still runs.
 
+A `seen by a person:` item is not ticked by you, and `--force` would carry
+the ticket past it unticked. So for an accepted ticket that has one,
+`build.py plan` prints the item and a single line for the person: its tick,
+then the move. Hand that line to the person and do not run it — they run it
+once they have looked. Their other accepted tickets you move as above.
+
 **Every failed step is a case, and working it out is your job, not the
 person's.** A "no" says something is wrong; it does not say what. For each
 case read what the person saw, the step's expectation, the definition of done
@@ -227,6 +249,12 @@ ticket's diff. Then decide one of:
 
 A failed machine check sends its tickets back with the check named.
 
+**A candidate becomes a ticket only when the person's comment on that ticket
+names it** — `jaira create ... --follows <id>`, written like any ticket, the
+comment quoted in its context. Every candidate the comment does not name stays
+a line in `review-gaps`; `plan` lists them so you see them, not so you file
+them. A candidate never changes whether the ticket is accepted.
+
 Write every decision to `decisions.json` as a list of `{"step", "ticket",
 "kind", "reason", "result"}` — `result` is the new ticket's id or the lane the
 ticket went to. A block note goes onto the tickets it is about with `jaira
@@ -245,8 +273,9 @@ $(jaira roles list --json | jaira json get python) <this skill's folder>/build.p
 
 Publish report.html as its own artifact (no capabilities, `icon` `report`)
 and give the person its link; keep `report.md` beside data.json. Per block it
-lists accepted, not accepted and open tickets, and for every failed step what
-was expected, what was seen and what you decided. Each read-back writes a new
+lists accepted, not accepted and open tickets, the open `seen by a person:`
+items, and for every failed step what was expected, what was seen and what
+you decided. Each read-back writes a new
 record; an older one stays as it was.
 
 Reply: accepted n, back n (ids), new bugs n (ids), open n, questions, and the
@@ -271,4 +300,5 @@ they left it.
 - accept a ticket whose steps the person did not all mark ok
 - leave a "no" to the person to analyse, or decide a case you could not tell
 - turn a return into a new ticket when it belongs to this one
+- create a ticket from a review note the person did not name
 - edit page.html by hand — change data.json and rebuild

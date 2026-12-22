@@ -64,6 +64,15 @@ const EpicPrefix = Root + "epics/"
 // EpicRefName is the ref an epic travels on.
 func EpicRefName(name string) string { return EpicPrefix + name }
 
+// PeopleRef is where the board's people travel: one file, PeopleFile, naming
+// each person once with every other name that means them. One ref for all of
+// them rather than one per person, because a rename turns one person into
+// another and must land as one write, never as two that can half-arrive.
+const PeopleRef = Root + "people"
+
+// PeopleFile is the one file PeopleRef carries.
+const PeopleFile = "people"
+
 // DefaultRemote is where refs go when nothing is configured.
 const DefaultRemote = "origin"
 
@@ -281,41 +290,58 @@ func (r *Repo) ReadMilestone(key string) (file string, content []byte, sha strin
 	if err != nil {
 		return "", nil, "", err
 	}
-	out, errb, runErr := r.run("", "ls-tree", "--name-only", sha)
+	out, errb, runErr := r.run("", "ls-tree", "-z", "--name-only", sha)
 	if runErr != nil {
 		if errors.Is(runErr, ErrNoGit) {
 			return "", nil, "", runErr
 		}
 		return "", nil, "", fmt.Errorf("gitref: ref %s: %s", ref, strings.TrimSpace(errb))
 	}
-	entries := strings.Fields(out)
-	if len(entries) != 1 || !strings.HasSuffix(entries[0], ".md") {
+	file, ok := soleMarkdown(out)
+	if !ok {
 		return "", nil, "", fmt.Errorf("gitref: ref %s does not carry exactly one .md file", ref)
 	}
-	content, err = r.readEntry(ref, sha, entries[0])
+	content, err = r.readEntry(ref, sha, file)
 	if err != nil {
 		return "", nil, "", err
 	}
-	return entries[0], content, sha, nil
+	return file, content, sha, nil
+}
+
+// soleMarkdown reads the output of 'ls-tree -z --name-only' over a milestone
+// commit: the one .md file it carries. -z because without it git quotes a
+// name with a space or a non-ASCII letter, and a name somebody gave a file by
+// hand may have either.
+func soleMarkdown(out string) (string, bool) {
+	var entries []string
+	for _, e := range strings.Split(out, "\x00") {
+		if e != "" {
+			entries = append(entries, e)
+		}
+	}
+	if len(entries) != 1 || !strings.HasSuffix(entries[0], ".md") {
+		return "", false
+	}
+	return entries[0], true
 }
 
 // ReadMilestoneFileAt returns the milestone file the commit sha carries, and
 // the name it carries it under: the state a write was leased on, which is what
 // a refused write is merged from.
 func (r *Repo) ReadMilestoneFileAt(sha string) (string, []byte, error) {
-	out, errb, err := r.run("", "ls-tree", "--name-only", sha)
+	out, errb, err := r.run("", "ls-tree", "-z", "--name-only", sha)
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return "", nil, err
 		}
 		return "", nil, fmt.Errorf("gitref: commit %s: %s", sha, strings.TrimSpace(errb))
 	}
-	entries := strings.Fields(out)
-	if len(entries) != 1 || !strings.HasSuffix(entries[0], ".md") {
+	file, ok := soleMarkdown(out)
+	if !ok {
 		return "", nil, fmt.Errorf("gitref: commit %s does not carry exactly one .md file", sha)
 	}
-	content, err := r.readEntry(sha, sha, entries[0])
-	return entries[0], content, err
+	content, err := r.readEntry(sha, sha, file)
+	return file, content, err
 }
 
 // ReadEpic returns the epic file carried by the local ref, with its lease.
@@ -411,6 +437,24 @@ func (r *Repo) WriteEpic(name string, content []byte, lease string) (string, err
 	return r.refWrite(EpicRefName(name), name+".md", content, lease)
 }
 
+// PeopleBlob is the blob of the people file the local ref carries, or "" when
+// there is none.
+func (r *Repo) PeopleBlob() string {
+	return r.Rev(PeopleRef + ":" + PeopleFile)
+}
+
+// ReadPeople returns the people file the local ref carries, with its lease.
+// A board nobody has named a person on yet wraps ErrNoRef.
+func (r *Repo) ReadPeople() ([]byte, string, error) {
+	return r.refRead(PeopleRef, PeopleFile)
+}
+
+// WritePeople puts the people file on its ref and pushes it, under the same
+// compare-and-swap as an epic.
+func (r *Repo) WritePeople(content []byte, lease string) (string, error) {
+	return r.refWrite(PeopleRef, PeopleFile, content, lease)
+}
+
 // MigratedFromTrailer is the message trailer of the commit that moved a
 // milestone to its ID ref: the tip of the old name ref it came from, or "none".
 const MigratedFromTrailer = "Jaira-Migrated-From"
@@ -501,7 +545,14 @@ func (r *Repo) publish(ref, commit, lease string) (string, error) {
 	}
 	// Only now is the local ref moved: it records what the remote accepted, so
 	// the next lease is a SHA the remote has really seen.
-	if _, err := r.value("update-ref", ref, commit); err != nil {
+	//
+	// It waits up to a second for a ref lock another git process holds — a
+	// fetch running beside this command — where git gives up after 100 ms. A
+	// local ref left behind the remote is the lease of the next write, and that
+	// write would lose against this one. A ref that stays unwritable is still
+	// an error: swallowing it would make every later write lose with no cause
+	// shown.
+	if _, err := r.value("-c", "core.filesRefLockTimeout=1000", "update-ref", ref, commit); err != nil {
 		return commit, err
 	}
 	return commit, nil
@@ -649,8 +700,13 @@ func (r *Repo) Tree(entries map[string]string) (string, error) {
 }
 
 // Nest wraps a tree under a single directory name and returns the outer tree.
-func (r *Repo) Nest(dir, tree string) (string, error) {
-	out, errb, err := r.run(fmt.Sprintf("040000 tree %s\t%s\n", tree, dir), "mktree")
+// files are blobs to put beside the directory, name to blob.
+func (r *Repo) Nest(dir, tree string, files map[string]string) (string, error) {
+	in := fmt.Sprintf("040000 tree %s\t%s\n", tree, dir)
+	for name, blob := range files {
+		in += fmt.Sprintf("100644 blob %s\t%s\n", blob, name)
+	}
+	out, errb, err := r.run(in, "mktree")
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return "", err
@@ -868,12 +924,23 @@ func namesFrom(out, prefix string, refOf func(string) string) []string {
 // key has carried: its blob is reachable from the ref. False when there is no
 // ref, and on any error.
 func (r *Repo) MilestoneHad(key string, content []byte) bool {
+	return r.had(MilestoneRefName(key), content)
+}
+
+// Had reports whether content is a state the ref of this ticket has carried:
+// its blob is reachable from the ref. False when there is no ref, and on any
+// error.
+func (r *Repo) Had(id string, content []byte) bool {
+	return r.had(RefName(id), content)
+}
+
+func (r *Repo) had(ref string, content []byte) bool {
 	want, _, err := r.run(string(content), "hash-object", "--stdin")
 	if err != nil {
 		return false
 	}
 	want = strings.TrimSpace(want)
-	out, _, err := r.run("", "rev-list", "--objects", MilestoneRefName(key))
+	out, _, err := r.run("", "rev-list", "--objects", ref)
 	if err != nil || want == "" {
 		return false
 	}

@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -40,6 +41,9 @@ type Ticket struct {
 	// Direct is false for a ticket that belongs to an epic only because it
 	// follows, or is a child of, one of its members.
 	Direct bool `json:"direct"`
+	// Via is, for a ticket that is not Direct, the id of the member it is
+	// counted through: the line that would have to go to take it out.
+	Via string `json:"via,omitzero"`
 	// Place is where the ticket lies: board, ref, logbook or archive. A
 	// filed ticket is shown, never dragged.
 	Place string `json:"place"`
@@ -56,6 +60,11 @@ type Ticket struct {
 	FiledAt time.Time `json:"filed_at,omitzero"`
 	// Rejected is the kind of no, for a ticket 'jaira reject' archived.
 	Rejected string `json:"rejected,omitzero"`
+	// RejectedWhy is the reason 'jaira reject' gave, shown on the card.
+	RejectedWhy string `json:"rejected_why,omitzero"`
+	// BehindRef says the ticket file in this checkout is older than the
+	// ticket's ref, and what the page shows is the ref.
+	BehindRef bool `json:"behind_ref,omitzero"`
 }
 
 // Rejection is why nobody will do a ticket, as 'jaira reject' wrote it.
@@ -66,14 +75,59 @@ type Rejection struct {
 	At   time.Time `json:"at,omitzero"`
 }
 
-// Epic is one function of the product with its progress.
+// Epic is one function of the product with its progress. Body is its
+// markdown text as the file has it, for the editor; Text is the same as a
+// person reads it, without the heading that repeats the title and without
+// comments, for the page.
 type Epic struct {
-	Name        string   `json:"name"`
-	Title       string   `json:"title"`
-	Description string   `json:"description"`
-	Done        int      `json:"done"`
-	Total       int      `json:"total"`
-	Tickets     []Ticket `json:"tickets"`
+	Name        string `json:"name"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Body        string `json:"body"`
+	Text        string `json:"text"`
+	Done        int    `json:"done"`
+	// Signoff counts the tickets waiting in the signoff lane for a person to
+	// accept them; they are not in Done.
+	Signoff int      `json:"signoff"`
+	Total   int      `json:"total"`
+	Tickets []Ticket `json:"tickets"`
+	// Closed is an epic 'jaira epic close' closed: it takes a ticket only
+	// with force, and the page hides it unless asked to show it.
+	Closed bool `json:"closed"`
+	// External are the keys of the tasks in another system the epic stands
+	// for. Link is the URL when it is one the page may open, empty when the
+	// file carries none or something else.
+	External []External `json:"external"`
+}
+
+// External is one key of a task in another system, as the epic carries it.
+type External struct {
+	Key  string `json:"key"`
+	URL  string `json:"url"`
+	Link string `json:"link,omitzero"`
+}
+
+// EpicFields are what a person writes about an epic.
+type EpicFields struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Body        string `json:"body"`
+}
+
+// EpicEdit rewrites an epic: a nil field stays as it is. Base is what the
+// editor read; a field it changes that somebody else changed since is
+// refused with ErrConflict, and nothing is written.
+type EpicEdit struct {
+	Title       *string     `json:"title"`
+	Description *string     `json:"description"`
+	Body        *string     `json:"body"`
+	Base        *EpicFields `json:"base"`
+	// AddExternal puts keys on the epic or relinks one it carries, each
+	// "<KEY> [<URL>]"; DropExternal takes keys off. The editor sends what
+	// changed against what it read, so two editors adding a key each both
+	// keep theirs.
+	AddExternal  []string `json:"add_external"`
+	DropExternal []string `json:"drop_external"`
 }
 
 // Lane is one lane of the board, in the board's order. Kind is what the
@@ -119,6 +173,8 @@ type TicketDetail struct {
 	Notes   []Note  `json:"notes"`
 	// Rejected is nil for a ticket that was never rejected.
 	Rejected *Rejection `json:"rejected,omitempty"`
+	// BehindRef: as on Ticket.
+	BehindRef bool `json:"behind_ref,omitzero"`
 }
 
 // Source is where the page's data comes from and where a change goes.
@@ -133,10 +189,16 @@ type Source interface {
 	Ticket(id string) (TicketDetail, error)
 	Lanes() ([]Lane, error)
 	CreateEpic(name, title, description string) error
+	SetEpic(name string, edit EpicEdit) error
 	// Assign puts a ticket into epic; with from set it takes it out of that
-	// epic as well, which is a move.
-	Assign(epic, from, ticketID string) error
+	// epic as well, which is a move. A closed epic refuses it with
+	// ErrConflict unless force is set, and stays closed when it is.
+	Assign(epic, from, ticketID string, force bool) error
 	Unassign(epic, ticketID string) error
+	// SetClosed closes an epic or opens it again. Closing one that still
+	// counts an unfinished ticket is refused with ErrConflict unless force
+	// is set.
+	SetClosed(epic string, closed, force bool) error
 }
 
 // Sync is what the page says about the last round trip to the remote.
@@ -154,6 +216,9 @@ type Server struct {
 	// queued. Either may be nil on a board with no remote.
 	Fetch func() error
 	Push  func() error
+	// Log records every error answer, failed fetch or push, and panic, with
+	// its time and cause. nil records nothing.
+	Log *log.Logger
 
 	mu   sync.Mutex
 	sync Sync
@@ -175,7 +240,10 @@ func (s *Server) FetchNow() {
 	if s.Fetch == nil {
 		return
 	}
-	err := s.Fetch()
+	err := recovered(s.Fetch)
+	if err != nil {
+		s.logf("fetch failed: %v", err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sync.LastFetch = time.Now()
@@ -188,7 +256,10 @@ func (s *Server) pushNow() error {
 	}
 	s.pushing.Lock()
 	defer s.pushing.Unlock()
-	err := s.Push()
+	err := recovered(s.Push)
+	if err != nil {
+		s.logf("push failed: %v", err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sync.LastPush = time.Now()
@@ -234,15 +305,18 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/tickets/{id}", s.handleTicket)
 	mux.HandleFunc("GET /api/lanes", s.handleLanes)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
+	mux.HandleFunc("PATCH /api/epics/{name}", s.handleSetEpic)
 	mux.HandleFunc("POST /api/epics/{name}/tickets", s.handleAssign)
 	mux.HandleFunc("DELETE /api/epics/{name}/tickets/{id}", s.handleUnassign)
+	mux.HandleFunc("POST /api/epics/{name}/close", s.handleClose)
+	mux.HandleFunc("POST /api/epics/{name}/reopen", s.handleReopen)
 	mux.HandleFunc("GET /api/sync", s.handleSync)
 	dist, err := fs.Sub(distFS, "ui/dist")
 	if err != nil {
 		panic(err)
 	}
 	mux.Handle("GET /", http.FileServerFS(dist))
-	return guard(mux)
+	return s.logged(guard(mux))
 }
 
 func guard(next http.Handler) http.Handler {
@@ -365,16 +439,46 @@ func (s *Server) handleCreateEpic(w http.ResponseWriter, r *http.Request) {
 	s.write(w, s.Source.CreateEpic(body.Name, body.Title, body.Description))
 }
 
-func (s *Server) handleAssign(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ID   string `json:"id"`
-		From string `json:"from"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID == "" {
-		writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"id": "<ticket id>", "from": "<epic it leaves, if any>"}`))
+func (s *Server) handleSetEpic(w http.ResponseWriter, r *http.Request) {
+	var edit EpicEdit
+	if err := json.NewDecoder(r.Body).Decode(&edit); err != nil ||
+		edit.Title == nil && edit.Description == nil && edit.Body == nil && len(edit.AddExternal) == 0 && len(edit.DropExternal) == 0 {
+		writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"title": ..., "description": ..., "body": ..., "add_external": [...], "drop_external": [...], "base": <what the editor read>}`))
 		return
 	}
-	s.write(w, s.Source.Assign(r.PathValue("name"), body.From, body.ID))
+	s.write(w, s.Source.SetEpic(r.PathValue("name"), edit))
+}
+
+func (s *Server) handleAssign(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID    string `json:"id"`
+		From  string `json:"from"`
+		Force bool   `json:"force"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID == "" {
+		writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"id": "<ticket id>", "from": "<epic it leaves, if any>", "force": <true into a closed epic>}`))
+		return
+	}
+	s.write(w, s.Source.Assign(r.PathValue("name"), body.From, body.ID, body.Force))
+}
+
+// handleClose closes an epic. The body is optional: {"force": true} closes
+// one that still counts unfinished tickets.
+func (s *Server) handleClose(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Force bool `json:"force"`
+	}
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"force": <true to close with unfinished tickets>} or no body`))
+			return
+		}
+	}
+	s.write(w, s.Source.SetClosed(r.PathValue("name"), true, body.Force))
+}
+
+func (s *Server) handleReopen(w http.ResponseWriter, r *http.Request) {
+	s.write(w, s.Source.SetClosed(r.PathValue("name"), false, false))
 }
 
 func (s *Server) handleUnassign(w http.ResponseWriter, r *http.Request) {

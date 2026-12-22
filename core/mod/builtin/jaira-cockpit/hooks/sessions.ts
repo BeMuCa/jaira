@@ -33,7 +33,11 @@ export type SessionRecord = {
 
 // The line spawn.sh types to start an agent on a ticket names the ticket:
 // `/jaira-worker <id>`, `/jaira-dispatcher <id>`, `/jaira-role-lane <id> <lane>`.
-const START = /^\s*\/jaira-(worker|dispatcher|role-lane)\s+([0-9A-Za-z]{6})\b(?:\s+([a-z][a-z-]*))?/
+// Herdr App delivers a line another tab typed wrapped as `<hc from="t3">…</hc>`
+// (origin `human`); missed, the session counts as a person's and its own
+// subagents' reports are shortened to a link it never follows. A lane id may
+// hold digits (qa2, 2-review), as core/lane accepts.
+const START = /^\s*(?:<hc\b[^>]*>\s*)?\/jaira-(worker|dispatcher|role-lane)\s+([0-9A-Za-z]{6})\b(?:\s+([a-z0-9][a-z0-9-]*))?/
 
 export function startOf(prompt: string): { ticket: string; role: Role; lane: string } | undefined {
   const m = START.exec(prompt)
@@ -66,13 +70,13 @@ function contextLimit(record: SessionRecord, sharePercent: number): number {
 export type Choice = { reuse: boolean; why: string }
 
 // Whom a ticket coming back for a new round goes to: the worker that carried
-// it while its tab lives, its cache is warm and its context under the limit;
+// it while it runs in its tab (tabAlive: claudeIn), its cache is warm and its context under the limit;
 // otherwise a new one. Give back asks it, and the teamlead reads its answer
 // off `workers` — one rule for both. The reason is written onto the ticket,
 // so it says what was measured.
 export function chooseWorker(input: { record?: SessionRecord; tabAlive: boolean; now: number; share: number }): Choice {
   const { record, tabAlive, now, share } = input
-  if (!tabAlive) return { reuse: false, why: 'the old worker has no Herdr tab open any more' }
+  if (!tabAlive) return { reuse: false, why: 'the old worker runs in no Herdr tab any more' }
   if (record === undefined) return { reuse: false, why: 'nothing recorded about the old worker session (cache and context unknown)' }
   const k = Math.round(record.tokens / 1000)
   const limit = contextLimit(record, share)
@@ -102,6 +106,14 @@ export function carrierTab(tabs: readonly Tab[], ticket: string): Tab | undefine
   return tabs.find(t => t.label === `${ticket}/worker` || t.label === `${ticket}/dispatch`)
 }
 
+// Whether an agent runs in the tab. A tab outlives its claude: the shell stays
+// open, and what is typed there reaches nobody. '-' is how herdr-hc.sh prints
+// a terminal without one; plain Herdr says it of the pane (register.tsx
+// typeInto).
+export function claudeIn(tab: Tab | undefined): boolean {
+  return tab !== undefined && tab.agent_status !== '-'
+}
+
 const size = (tokens: number, window: number | undefined) =>
   `context ${Math.round(tokens / 1000)}k${window ? ` of ${Math.round(window / 1000)}k` : ''}`
 
@@ -113,7 +125,8 @@ export function selfLine(tokens: number, window: number | undefined, ttl: number
 
 // Every agent carrying a ticket of this board — a worker or a dispatcher —
 // with its ticket's lane, its context, its cache, and whom a new round of
-// that ticket would go to by chooseWorker. With Herdr (`tabs` given) only
+// that ticket would go to by chooseWorker — or, held at an approval dialog
+// (Herdr's `blocked`), that it waits for one. With Herdr (`tabs` given) only
 // those whose tab is open: a closed tab carries nothing any more. One at work
 // is never judged: nothing is decided about a worker while it works.
 export function workerLines(input: {
@@ -143,9 +156,11 @@ export function workerLines(input: {
     }
     const left = record.lastAnswerAt === undefined ? 0 : record.lastAnswerAt + record.ttl - now
     const cache = tab?.agent_status === 'working' ? 'cache warm (working)' : left > 0 ? `cache ${Math.ceil(left / 60_000)} min left` : 'cache cold'
-    const next = tab?.agent_status === 'working'
+    const next = tab?.agent_status === 'blocked'
+      ? 'waits for approval: answer the dialog in its tab'
+      : tab?.agent_status === 'working'
       ? 'working: nothing to decide'
-      : (c => `next round: ${c.reuse ? 'same worker' : 'new worker'} (${c.why})`)(chooseWorker({ record, tabAlive: tab !== undefined, now, share }))
+      : (c => `next round: ${c.reuse ? 'same worker' : 'new worker'} (${c.why})`)(chooseWorker({ record, tabAlive: claudeIn(tab), now, share }))
     lines.push(`${head} · ${size(record.tokens, record.window)} · ${cache} · ${next}`)
   }
   return lines
@@ -157,9 +172,21 @@ export function workerLines(input: {
 export const TYPED_BY_COCKPIT = '[jaira-cockpit]'
 
 // What the old worker is told when work comes back to it.
-export function backMessage(ticket: string, lane: string, reason: string): string {
-  return `${TYPED_BY_COCKPIT} Ticket ${ticket} came back from ${lane} to in-progress. Reason: ${reason} - also a note on the ticket. Carry it on as before (jaira show ${ticket} --json).`
+// One line: the text is typed into the worker's prompt, where a line break
+// would send it half-written; the note on the ticket keeps the lines.
+export function backMessage(ticket: string, lane: string, to: string, reason: string): string {
+  return `${TYPED_BY_COCKPIT} Ticket ${ticket} came back from ${lane} to ${to}. Reason: ${reason.replace(/\s*\n\s*/g, ' ')} - also a note on the ticket. Carry it on as before (jaira show ${ticket} --json).`
 }
+
+// What the worker is told when the person accepted the ticket into another
+// lane an agent works: it goes on there, nothing was asked to change.
+export function acceptedMessage(ticket: string, lane: string, to: string): string {
+  return `${TYPED_BY_COCKPIT} The person accepted ticket ${ticket}: ${lane} -> ${to}. Go on in ${to} - what the person decided is noted on the ticket (jaira show ${ticket} --json).`
+}
+
+// Who carries a ticket on after Give back or Accept. unsure: spawn.sh failed
+// but may have left a worker starting in its tab.
+export type Who = 'old' | 'new' | 'none' | 'unsure'
 
 export function isExpired(record: SessionRecord, now: number): boolean {
   return now - record.updatedAt > RECORD_MAX_AGE_MS

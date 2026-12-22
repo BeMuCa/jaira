@@ -133,7 +133,7 @@ func logbookAll(s *ticket.Store, w, errw io.Writer) error {
 		return fail(ExitValidation, "not_terminal", "this board has no terminal lane, so nothing can be finished into the logbook")
 	}
 	var skipped string
-	filed, err := s.FileLane(terminal.ID, logbookFolder(), func(t *ticket.Ticket) error {
+	filed, kept, err := s.FileLane(terminal.ID, logbookFolder(), func(t *ticket.Ticket) error {
 		_, err := s.StampCommits(t, env.DeriveCommits)
 		return err
 	})
@@ -161,10 +161,16 @@ func logbookAll(s *ticket.Store, w, errw io.Writer) error {
 		// skipping rides along with the result rather than replacing it.
 		// 'move' carries its sweep failure the same way (flow.go, trim_error),
 		// and prose on stderr is the one channel a --json reader does not read.
+		if len(kept) > 0 {
+			res["kept"] = kept
+		}
 		if skipped != "" {
 			res["trim_error"] = skipped
 		}
 		return emit(w, res)
+	}
+	for _, k := range kept {
+		fmt.Fprintf(w, "kept in %s: %s\n", terminal.ID, k)
 	}
 	if len(filed) == 0 {
 		fmt.Fprintf(w, "nothing in %s to file\n", terminal.ID)
@@ -302,6 +308,12 @@ func logbookOut(s *ticket.Store, idArg string, w io.Writer) error {
 			ticket.Handle(t.ID), t.Status, term.ID, ticket.Handle(t.ID), term.ID)
 	}
 
+	// Before the stamp, which writes the ticket: a refused ticket stays on
+	// the board unchanged. Store.Logbook asks the same, for every other path.
+	if owes := t.AfterDoneRefusal(); owes != nil {
+		return fail(ExitValidation, "after_done_open", "%v", owes)
+	}
+
 	// Stamp before moving: this is the moment every commit is finally known,
 	// and the commits belong to the ticket record whether or not the move
 	// that follows succeeds.
@@ -429,7 +441,15 @@ func logbookMilestone(s *ticket.Store, key, name string, w io.Writer) error {
 	if err := ms.Save(s.Root); err != nil {
 		return err
 	}
-	recordMilestone(ms)
+	// Without the mark on its ref every other clone keeps the milestone, and
+	// a fetch here would write it back beside the logbook copy: not filed.
+	if err := recordMilestone(ms); err != nil {
+		ms.SetStatus("")
+		if serr := ms.Save(s.Root); serr != nil {
+			err = errors.Join(err, serr)
+		}
+		return fail(ExitError, "record_failed", "milestone %q was not filed: its ref could not be queued for the remote: %v", name, err)
+	}
 
 	folder := logbookFolder()
 	dst, err := s.LogbookMilestone(ms.FileName(), folder)

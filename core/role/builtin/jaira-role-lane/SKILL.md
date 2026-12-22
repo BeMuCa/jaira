@@ -82,12 +82,15 @@ reads, and reports what it finds to the dispatcher that started it:
   from the lane whose outputs name them (in-progress). Every later lane reads
   the outcome as its input: it moves without them, and a move that would
   replace the outcome is refused
+- the ticket's code lives in a second repository? Add `--commits-from <dir of
+  that repository>` to the move, or its commits stay off the ticket
 - **did you change code?** Then commit it and the ticket file together:
   `git add` the files you changed and `.jaira/tickets/<this ticket>.md` by path
   — never `-A`, another session may be working in the same worktree — and name
   the ticket id in the commit subject, `fix(A3K9QP): …`. That handle is what
   jaira derives the ticket's commit list from; without it the move into the last
-  lane is refused.
+  lane is refused. On a board not shared yet (`.jaira/` out of git until
+  `jaira share`) there is no ticket file to add: `git add` the code alone.
 - **did you change no code? Then commit nothing.** A lane that only left a note
   and a lane change has nothing to show a reviewer, and a commit for that alone
   turns the branch history into one entry per lane with the actual work buried
@@ -118,8 +121,8 @@ gone the moment your session is.
 
 Empty is the normal case and everything above stands unchanged.
 
-`conversational` means a person found open design decisions on this ticket and
-is reading along. Three things change, and only these three:
+`conversational` means a person asked to read along while this ticket is
+built. Two things change, and only these two:
 
 **1. Are you the critique that runs beside the work? Then write nothing.**
 
@@ -141,7 +144,7 @@ case and says nothing; `pre-process` on a ticket still in `todo` is a
 `critique` beside a `status` that is not `critique` is this critique. Then
 read, and hand every finding to the dispatcher in the moment you have it —
 and write nothing at all: no `jaira claim`, no `jaira dod`, no `jaira note`, no
-`jaira set`, no `jaira move`, no `review-summary`, no commit line. Everything
+`jaira set`, no `jaira move`, no `review-summary`, no commit. Everything
 this file tells a worker to write is off, claiming the ticket included. Exactly
 one place writes those, and it is the dispatcher that started you.
 
@@ -167,6 +170,13 @@ work in a key of its own, beside `diff` and never inside it:
   judged, not yours.
 - `worktree_diff` is the work running beside you, and that is your judgment
   object.
+
+The worker beside you commits at the end of its lane, in this mode as in any
+other, so a short lane can be committed before you read anything, and its
+work is then in `diff` and not in `worktree_diff`. Do not go looking for it:
+say to the dispatcher that the worktree held nothing to judge, and stop. The
+critique lane that follows judges the whole committed diff, so nothing goes
+unread — the early look is lost, not the review.
 
 Read the key, do not search the text for a boundary. There used to be one, the
 line `uncommitted work in the working tree` inside `diff`, and it could not be
@@ -268,37 +278,13 @@ in the checked-out directory rather than one of its own.
 Late is the expensive time to disagree with a shape. That is the whole reason
 the mode exists.
 
-**3. Do not commit. Hand back the commit line instead.**
-
-You still `jaira move` the ticket, and you still leave the ticket file changed
-in the worktree. What you do not do is run `git commit`.
-
-Changed no code? Then hand back no line either — the rule above still holds, and
-a mode does not suspend it. critique, testing and review run in this mode too,
-because the mode sits on the ticket and not on a lane, and a commit line handed
-to a person there produces a commit carrying the ticket file alone. In this mode
-that lands harder than elsewhere: a line written out ready to paste reads as
-already decided, and the person pastes it. Leave the ticket file in the worktree
-for the next commit that carries code, exactly as you would outside the mode.
-
-Changed code? Write the command out ready to paste, with the paths already
-filled in:
-
-```bash
-git add <the files you changed> .jaira/tickets/<this ticket>.md
-git commit -m "fix(A3K9QP): <what changed>"
-```
-
-**The handle in the subject is not decoration.** jaira derives the ticket's
-commit list from two places — the ticket file's own history, which is thin on
-purpose, and the commits naming its id. A commit written by hand without the
-handle leaves that list empty, and the move into the last lane is then refused
-however finished the work is. So hand back the whole line, handle included and
-the ticket file already in the `git add`, rather than telling the person to
-commit.
-
-(The pattern is jaira-role-pr's: invoked by an agent it hands back the create
-line instead of running it.)
+The mode does not take the commit away from you. Commit by the ordinary
+rules, at the end of the lane — ticket handle in the subject, ticket file in
+the same commit — and not item by item: until then the lane's work stays in
+`worktree_diff`, where the critique beside you reads it. A commit line handed back instead left the ticket's
+commit list empty until the person pasted it, and the move into the last lane
+was refused meanwhile. A lane that changed no code commits nothing, in this
+mode as in any other.
 
 ## You never ask the person yourself
 
@@ -316,18 +302,25 @@ goes onto the ticket, and then you stop:
 2. `jaira set <id> question="<the question in one line>"` — this is what the
    dispatcher's wait notices. Leave the ticket in your lane; do not `jaira
    move` it, and do not move it into `human` either.
-3. Report the same numbered list as the last thing in your pane, and stop. Do
-   not pick an option yourself because nobody answered.
+3. Report the same numbered list as the last thing in your pane, with only
+   the status line (see "Boundaries") below it, and stop. Do not pick an
+   option yourself because nobody answered.
 
 The answer comes back as a `jaira note` on the ticket, and the lane runs again
 in a fresh worker that reads it there.
 
+The third send-back from one lane is such a decision too. Where the lane's
+prompt or a `max_rounds` refusal tells you to move the ticket to `human`, do
+the three steps above instead: the dispatcher and the teamlead above it decide
+first, and only they take it on to a person.
+
 A question about your role — which of the two critiques you are, see above —
 is not one of these: only the dispatcher knows that answer, and the person does
 not. You have no line to the dispatcher, though — nothing tells you its name.
-So write it as the last line in your pane, set no `question` field and no note,
-and stop. The dispatcher reads your pane when its wait comes back without the
-lane having moved.
+So write it as the last line in your pane, with only the status line (see
+"Boundaries") below it, set no `question` field and no note, and stop. The
+dispatcher reads your pane when its wait comes back without the lane having
+moved.
 
 ## Boundaries
 
@@ -342,3 +335,18 @@ lane having moved.
 - When you are done, report in three lines: what changed, what the next lane is,
   what is still open. A teamlead reads your pane, so the last thing on screen
   should be that summary and not a wall of diff.
+- Then one line more, always the last line of the report, in exactly the
+  format `jaira-worker` describes under "Report" — the jaira-cockpit shortens
+  a report to this line alone and shows only the ticket id when it is missing:
+
+  ```
+  jaira: <ID> <from> -> <to> · branch: <branch> · commits: <first>..<last> (<n>) · gates: ok|red|none · notes: <n> · verdict: <text>
+  ```
+
+  `<from>` is your lane, `<to>` the lane the ticket sits in when you stop —
+  the same lane when you stopped on a question. `gates` is what you ran
+  before a push, `none` where you pushed nothing; `verdict` is the outcome
+  your lane produced (`review-verdict`, `test-verdict`, the critique's
+  summary in a few words). A value you do not have is `-`, never a missing
+  key. It comes after everything else, a question's list included. The
+  critique beside the work writes no such line: it moved nothing.

@@ -201,7 +201,10 @@ func TestMoveWhatOnAStaleInProgressFileKeepsTheOutcomeOnTheRef(t *testing.T) {
 	}
 }
 
-func TestLogbookAllOnADoneFileWhoseRefIsNotDoneFilesNothingAndNamesIt(t *testing.T) {
+// The board reads a file behind its ref as the ref's state (K6BGB0), so
+// logbook --all never sees this ticket in done: it stays where the board shows
+// it, in todo, and nothing is filed.
+func TestLogbookAllOnADoneFileWhoseRefIsNotDoneFilesNothing(t *testing.T) {
 	clone, h, path, putBack := staleBoard(t)
 	if out, err := runCLI(t, clone, "move", h, "--to", "todo", "--force"); err != nil {
 		t.Fatalf("move: %v\n%s", err, out)
@@ -216,16 +219,9 @@ func TestLogbookAllOnADoneFileWhoseRefIsNotDoneFilesNothingAndNamesIt(t *testing
 	if m, _ := filepath.Glob(filepath.Join(clone, ".jaira", "logbook", "*", "*")); len(m) != 0 {
 		t.Errorf("logbook --all filed a ticket whose ref is in todo: %v", m)
 	}
-	if !strings.Contains(out+errString(err), h) {
-		t.Errorf("logbook --all did not name %s:\n%s %v", h, out, err)
+	if err != nil {
+		t.Errorf("logbook --all: %v\n%s", err, out)
 	}
-}
-
-func errString(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
 }
 
 // staleSyncedTicket opens the store on a ticket sync owns, whose file is stamped

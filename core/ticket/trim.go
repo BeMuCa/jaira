@@ -80,21 +80,28 @@ func (s *Store) Overflow(lane string, keep int, newest string) ([]*Ticket, error
 // beyond the newest keep leave for the given logbook folder, oldest first.
 // newest is passed through to Overflow so the just-landed ticket is never
 // trimmed. It returns what moved — including on error, so a caller can still
-// report the tickets that had already left before the failure.
-func (s *Store) TrimLane(lane string, keep int, folder, newest string) ([]Trimmed, error) {
+// report the tickets that had already left before the failure — and, apart
+// from any error, what it kept on purpose: a ticket still owing an after-done
+// step stays over the cap until the step is kept. That is a hold, not a
+// failure, so it never rides the error channel every caller words as one.
+func (s *Store) TrimLane(lane string, keep int, folder, newest string) (out []Trimmed, kept []string, err error) {
 	over, err := s.Overflow(lane, keep, newest)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []Trimmed
 	for _, t := range over {
 		dst, err := s.Logbook(t.ID, folder)
+		var owes *AfterDoneOpenError
+		if errors.As(err, &owes) {
+			kept = append(kept, owes.Error())
+			continue
+		}
 		if err != nil {
-			return out, err
+			return out, kept, err
 		}
 		out = append(out, Trimmed{ID: t.ID, Title: t.Title, Path: dst})
 	}
-	return out, nil
+	return out, kept, nil
 }
 
 // StampCommits writes the MergeCommits union onto the ticket and returns what
@@ -146,14 +153,16 @@ func MergeCommits(derived, recorded []string) []string {
 // name collision in the folder — is skipped and named rather than allowed to
 // jam the doorway: a sweep aborts on nothing, because the same failure would
 // repeat on every later landing and the lane would block for good. What moved
-// and what was skipped are both always reported.
-func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Trimmed, error) {
+// and what was skipped are both always reported. A ticket still owing an
+// after-done step is kept, not skipped: it comes back in kept, beside the
+// error rather than in it, as TrimLane does.
+func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) (out []Trimmed, kept []string, err error) {
 	all, err := s.List()
 	var problems []string
 	if err != nil {
 		var perr *PartialError
 		if !errors.As(err, &perr) {
-			return nil, err
+			return nil, nil, err
 		}
 		// Unlike a cap, a doorway makes no ordering decision an unreadable
 		// ticket could corrupt — the readable ones still leave.
@@ -166,12 +175,19 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Tr
 		}
 		return ts[i].UpdatedAt.Before(ts[j].UpdatedAt)
 	})
-	var out []Trimmed
 	for _, t := range ts {
 		// Bring the file up before prepare: prepare writes, a write brings the
 		// file up itself, and Logbook would then compare two equal lanes.
-		if _, err := s.bringUpInLane(t); err != nil {
+		nt, err := s.bringUpInLane(t)
+		if err != nil {
 			problems = append(problems, err.Error())
+			continue
+		}
+		// Asked before prepare, which stamps commits: a ticket that stays on
+		// the board must not be written to on the way past. Asked of the
+		// brought-up state, which is the one prepare and Logbook would write.
+		if owes := nt.AfterDoneRefusal(); owes != nil {
+			kept = append(kept, owes.Error())
 			continue
 		}
 		if prepare != nil {
@@ -181,6 +197,13 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Tr
 			}
 		}
 		dst, err := s.Logbook(t.ID, folder)
+		// Logbook asks again on the file as it is now: a step added since
+		// List read the lane is a keep as well, not a failure.
+		var owes *AfterDoneOpenError
+		if errors.As(err, &owes) {
+			kept = append(kept, owes.Error())
+			continue
+		}
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("%s: %v", Handle(t.ID), err))
 			continue
@@ -188,9 +211,11 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) ([]Tr
 		out = append(out, Trimmed{ID: t.ID, Title: t.Title, Path: dst})
 	}
 	if len(problems) > 0 {
-		return out, &PartialError{Problems: problems}
+		// Not "could not be read": a stamp failure or a name collision is not
+		// a reading problem, and each of them stays on the board.
+		return out, kept, &PartialError{Problems: problems, What: "left on the board, not filed"}
 	}
-	return out, nil
+	return out, kept, nil
 }
 
 // CommitsSource names where a merged commit list came from: "git" when the
