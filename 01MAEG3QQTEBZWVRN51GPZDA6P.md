@@ -16,13 +16,12 @@ context: |-
 definition-of-done: "Messung an alten Befunden: wie oft laya der Klasse des Reviews und der spaeteren Entscheidung der Person zustimmt, und wie viele Blocker es uebersieht; Ergebnis am Ticket"
 tags:
   - gates
-blocked-by:
-  - 01MAEEB7HA1E7XJGTN3MHN9YXE
+blocked-by: []
 related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T13:53:11Z
+updated-at: 2026-12-22T13:53:16Z
 updated-by: Sascha
 ---
 
