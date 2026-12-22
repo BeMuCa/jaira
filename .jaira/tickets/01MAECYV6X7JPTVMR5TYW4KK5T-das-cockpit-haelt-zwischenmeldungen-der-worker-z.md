@@ -1,7 +1,7 @@
 ---
 id: 01MAECYV6X7JPTVMR5TYW4KK5T
 title: "Das Cockpit haelt Zwischenmeldungen der Worker zurueck, statt den Teamlead damit zu wecken"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T08:12:49Z
-updated-at: 2026-12-22T10:05:19Z
+updated-at: 2026-12-22T10:19:09Z
 updated-by: Sascha
 claimed-by: NX2CFP-79311
 claimed-at: 2026-12-22T08:56:13Z
@@ -34,7 +34,7 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "Runde 1: mineOr statt doppelter Pruefung. Runde 2: capped() auf eine Reihenfolge gekuerzt (gelesene zuerst weg), Board-Schalter ohne 'in'-Pruefung. Gelassen: alte Typfehler von 'claude plugin validate'."
+review-gaps: "Runde 1: mineOr statt doppelter Pruefung. Runde 2: capped() auf eine Reihenfolge gekuerzt. Runde 3: WENT_WELL-Liste durch CLEAN_RUN ersetzt, nichts Weiteres. Gelassen: alte Typfehler von 'claude plugin validate'."
 test-verdict: "pass: go test ./... RC=0, Cockpit-Tests gruen, live: Accept ohne Folgen weckt nicht und kommt mit der naechsten Nachricht, Accept mit frei gewordenem Ticket weckt, Accept ohne Commit abgelehnt ohne Aenderung"
 hunt-verdict: "fail: Teilerfolg bei Tests gilt als Zwischenstand; ungelesenes Board wird beim Accept nicht gemeldet"
 ---
@@ -71,6 +71,8 @@ hunt-verdict: "fail: Teilerfolg bei Tests gilt als Zwischenstand; ungelesenes Bo
   proof: core/mod/builtin/jaira-cockpit/hooks/board.ts:185 asksOfTicket, register.tsx sorted; tests/board.test.ts 'a ticket that waits for somebody' (question, human, signoff)
 - [x] Sicherheitsnetz ohne Modell: der Timer des Cockpits findet Tickets mit gesetztem question-Feld, zu denen den Teamlead noch keine Zeile erreicht hat, und weckt ihn je Frage genau einmal; Test
   proof: hooks/register.tsx wakeForQuestions; tests/board.test.ts 'a question nobody told of wakes once', 'a question whose message arrived does not wake again', 'a question of a board that could not be read'
+- [x] Die Worker-Rolle verlangt die Zeile 'needs you: <was>' bei jeder Nachricht, nach der ein Mensch etwas tun oder beantworten muss, auch wenn der Worker nur wartet (z. B. Dienst starten, Befehl ausfuehren, Push freigeben); 'waiting:' steht nur fuer das, was ohne Menschen weitergeht
+  proof: core/role/builtin/jaira-worker/SKILL.md:56 'When you wait'
 
 ## Options
 
@@ -113,3 +115,7 @@ hunt-verdict: "fail: Teilerfolg bei Tests gilt als Zwischenstand; ungelesenes Bo
 - **2026-12-22 10:04 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1207 (afterAccept) with 536 - class: a board the last refresh could not read is missing from lastLook.boards, and afterAccept does not look at lastLook.isWhole, so that board is neither asked nor reported as unread; example: 'jaira lanes --board video' failed or timed out once, A is accepted, T8QS1Y on video waited for A: no line, the teamlead later reads 'nothing for you to do' instead of 'what can start now could not be read'; edge, not a blocker: it needs a failed read in the refresh before the press; ran: scratch test in a copy of the plugin, claude plugin test (board video without lanes, its next lists T8QS1Y: submitted [] )
 - **2026-12-22 10:04 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), as notes on W4KK5T | follow-up hunt: read as the diff since 8e330daa0 with the functions around it: .jaira/lanes/in-progress.md, hooks/filter.ts, register.tsx, texts.ts, triage.ts, the tests, shipped.sha256; no file is new to the change | not checked: the plugin's full test suite did not finish (machine load above 100, stopped), only the 'what a press costs the teamlead' block ran (18 of its own tests pass); no live run in a real session. Not blind: jaira show was run in full before the hunt's rules were loaded, so goal, notes and definition of done had been seen
 - **2026-12-22 10:04 · Sascha** — bughunt: done at 468d2181d - 2 findings (2 change, 0 pre-existing) in 7 files, follow-up hunt since 8e330daa0; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/triage.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/cockpit.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/W4KK5T.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256
+- **2026-12-22 10:14 · Sascha** — fix nach bughunt 2, kleinerer Entwurf statt laengerer Listen: gehalten wird eine Aussage ueber Tests, Build oder Checks nur, wenn sie allein aus den Worten eines sauberen Laufs besteht ('go test ./... green', 'suite 480/480 green'); ein Wort mehr und sie weckt. Verneinung zaehlt auch hinter 'Waiting:'. Preis: Trainingshaelfte 42 von 126 Zwischenstaenden gehalten, Pruefhaelfte 41 von 141; noetige Nachrichten gehalten: 0 von 101 und 0 von 119. Ein Board, das beim letzten Blick nicht lesbar war, weckt beim Accept mit 'could not be read'.
+- **2026-12-22 10:14 · Sascha** — Zwischenstand MB7WNH (1637 Nachrichten aus sechs weiteren Projekten): alle 86 Nachrichten mit 'needs you:' wurden erkannt. Regeln und Haiku zusammen uebersahen 18 Nachrichten, bei denen Arbeit wartet; 10 davon waren als 'waiting: ...' formuliert, obwohl ein Mensch handeln musste. Darum gehoert die Zeile in die Rolle, nicht nur eine Regel in den Filter.
+- **2026-12-22 10:14 · Sascha** — waiting: Testlauf, die Maschine ist voll belegt (load ueber 90 durch fremde Prozesse) since 11:14
+- **2026-12-22 10:18 · Sascha** — critique 4: nur die Aenderung seit 468d2181d (Regel fuer saubere Laeufe, isWhole, Rollentext DoD 15) gelesen; die Liste nennt jetzt das Gute statt das Schlechte, das ist die kleinere Form. none.

@@ -46,14 +46,21 @@ your head that the board does not know:
 ## When you wait
 
 A worker that ends its turn to wait — for the bug hunter, a fresh-lane agent,
-the parent's answer — looks from outside exactly like one that hangs. So
+a long test run — looks from outside exactly like one that hangs. So
 before you end a turn to wait, say on what, on the ticket and nowhere else:
 
 ```bash
 jaira note <id> "waiting: <what> (<agent or session>) since <HH:MM>"
 ```
 
-Never send that line to the parent: it wakes a session for a whole turn to
+`waiting:` is only for what goes on without a person: an agent, a test run,
+CI. Where a person has to do or answer something first — start a service, run a
+command, allow a push, pick an option — it is never `waiting:`, however much
+you only wait. Send the parent a message whose first line is
+`needs you: <what, in one line>`, every time, and write the same line on the
+ticket. Without a parent, say it in your tab.
+
+Never send a `waiting:` line to the parent: it wakes a session for a whole turn to
 tell it that nothing is wanted. The cockpit watches your tab and the ticket,
 and wakes the teamlead itself when both stand still for 20 minutes.
 
