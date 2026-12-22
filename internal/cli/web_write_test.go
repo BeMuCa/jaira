@@ -7,10 +7,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
@@ -643,5 +645,133 @@ func TestWebPatchKeepsOneLineFieldsOneLine(t *testing.T) {
 	}
 	if got := jsonCLI(t, b.dir, "show", id)["title"]; got != "one two" {
 		t.Errorf("title = %q after the refused writes", got)
+	}
+}
+
+// breakMilestoneQueue makes queueing any milestone write of the board at dir
+// fail until the returned repair runs: a dangling link where the queue's folder
+// goes fails the write, also as root, and reads as "nothing waiting", so the
+// push itself stays silent.
+func breakMilestoneQueue(t *testing.T, dir string) (repair func()) {
+	t.Helper()
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := filepath.Join(outbox.At(s).Dir, "milestone-ids")
+	if err := os.MkdirAll(filepath.Dir(q), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(q); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, "no-such", "queue"), q); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	return func() {
+		if err := os.Remove(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Every milestone write of the page that cannot be queued is answered as
+// written, with push_error saying which milestone, why, and what to do.
+func TestWebReportsAMilestoneThatCouldNotBeQueued(t *testing.T) {
+	ada, _ := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	b := roadmapBoard{hubOver(t, ada)}
+	id := b.writeBoard.create("One")
+	b.create("base", "")
+	mid := b.create("round", "")
+	if ans := b.writeBoard.want(200, "POST", "/"+id+"/milestones", `{"add":["base"]}`); ans["push_error"] != nil {
+		t.Fatalf("a queued write says push_error = %v", ans["push_error"])
+	}
+
+	breakMilestoneQueue(t, ada)
+	for _, c := range []struct {
+		what, path, method, body, name string
+		landed                         func() bool
+	}{
+		{"add", "/tickets/" + id + "/milestones", "POST", `{"add":["round"]}`, "round",
+			func() bool { return b.ms("round").Total == 1 }},
+		{"remove", "/tickets/" + id + "/milestones", "POST", `{"remove":["round"]}`, "round",
+			func() bool { return b.ms("round").Total == 0 }},
+		{"create", "/milestones", "POST", `{"name":"fresh"}`, "fresh",
+			func() bool { return b.ms("fresh").ID != "" }},
+		{"edit", "/milestones/" + mid, "PATCH", `{"name":"round","goal":"ship"}`, "round",
+			func() bool { return b.ms("round").Goal == "ship" }},
+		{"connect", "/milestones/" + mid + "/connect", "POST", `{"after":["base"]}`, "round",
+			func() bool { return slices.Equal(b.ms("round").AfterLabels, []string{"base"}) }},
+		{"colour", "/milestones/" + mid + "/colour", "POST", "", "round",
+			func() bool { return b.ms("round").Colour != b.ms("base").Colour }},
+		{"unplace", "/milestones/" + mid + "/unplace", "POST", "", "round",
+			func() bool { return !b.ms("round").Placed }},
+	} {
+		var ans struct {
+			ID        string `json:"id"`
+			PushError string `json:"push_error"`
+			NotQueued string `json:"not_queued"`
+		}
+		if err := json.Unmarshal([]byte(b.want(200, c.method, c.path, c.body)), &ans); err != nil {
+			t.Fatal(err)
+		}
+		for _, part := range []string{`milestone "` + c.name + `"`, "could not be queued", "milestone-ids", "make it again"} {
+			if !strings.Contains(ans.PushError, part) {
+				t.Errorf("%s: push_error = %q; want it to hold %q", c.what, ans.PushError, part)
+			}
+		}
+		if ans.NotQueued == "" || !strings.HasPrefix(ans.PushError, ans.NotQueued) {
+			t.Errorf("%s: not_queued = %q beside push_error %q", c.what, ans.NotQueued, ans.PushError)
+		}
+		if !c.landed() {
+			t.Errorf("%s: the change is not in the file", c.what)
+		}
+		if c.what == "create" && ans.ID != b.ms("fresh").ID {
+			t.Errorf("create: id = %q", ans.ID)
+		}
+	}
+	// A refusal stays a refusal.
+	b.want(404, "POST", "/tickets/"+id+"/milestones", `{"add":["no-such"]}`)
+	b.want(409, "POST", "/milestones", `{"name":"round"}`)
+}
+
+// What the message tells the person to do reaches the other clone.
+func TestWebUnqueuedMilestoneWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
+	ada, grace := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	b := roadmapBoard{hubOver(t, ada)}
+	id := b.writeBoard.create("One")
+	b.create("round", "")
+	count := func(dir, name string) int {
+		for _, m := range jsonCLI(t, dir, "milestone", "ls")["milestones"].([]any) {
+			if m := m.(map[string]any); m["name"] == name {
+				return int(m["count"].(float64))
+			}
+		}
+		return -1
+	}
+	fetch := func(dir string) {
+		if out, err := runAndSend(t, dir, "fetch"); err != nil {
+			t.Fatalf("fetch: %v\n%s", err, out)
+		}
+	}
+
+	add := func() { b.writeBoard.want(200, "POST", "/"+id+"/milestones", `{"add":["round"]}`) }
+	repair := breakMilestoneQueue(t, ada)
+	add()
+	b.create("fresh", "")
+	repair()
+	fetch(ada)
+	if n := count(ada, "round"); n != 0 {
+		t.Fatalf("ada's count after her fetch = %d; the advice assumes the change is gone", n)
+	}
+	add()
+	fetch(grace)
+	if n := count(grace, "round"); n != 1 {
+		t.Errorf("grace's count of round = %d; want the repeated add", n)
+	}
+	if n := count(grace, "fresh"); n != 0 {
+		t.Errorf("grace's count of fresh = %d; want the new milestone without another write", n)
 	}
 }

@@ -76,7 +76,7 @@ func (w *webSource) panel(t *ticket.Ticket, set *lane.Set, ix *link.Index) map[s
 		"follow_up":    followUp,
 		"claim":        map[string]any{"by": t.ClaimedBy, "live": live, "mine": t.ClaimedBy != "" && t.ClaimedBy == w.session()},
 		"notes":        notes,
-		"rest":         ticket.DropLeadingTitle(ticket.StripNotes(ticket.StripChecklistSections(t.Body))),
+		"rest":         ticket.DropLeadingTitle(ticket.StripChecklistSections(ticket.StripNotes(t.Body))),
 		"waiting":      waiting,
 		"owed":         owed,
 		"sources":      srcs,

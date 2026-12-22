@@ -2,8 +2,11 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -160,4 +163,99 @@ func TestRoadmapAnswers404WhenTheRepositoryHasNone(t *testing.T) {
 			t.Errorf("%s %s: %d, want 404", c[0], c[1], w.Code)
 		}
 	}
+}
+
+// fakeWriter answers SetMilestones by the ticket id it is given.
+type fakeWriter struct{ Writer }
+
+func (fakeWriter) SetMilestones(id string, _, _ []string) error {
+	switch id {
+	case "UNQUEUED":
+		return &NotQueuedError{Err: errors.New("not queued")}
+	case "REFUSED":
+		return fmt.Errorf("refused: %w", ErrConflict)
+	}
+	return nil
+}
+
+// anyTicket is a board that knows every ticket asked for.
+type anyTicket struct{ BoardSource }
+
+func (anyTicket) Detail(id string) (map[string]any, error) { return map[string]any{"id": id}, nil }
+
+// A write that could not be queued is answered 200 with push_error, beside the
+// push's own failure, and with not_queued holding that part alone; a refusal keeps its status; and a request never gets
+// another's text.
+func TestNotQueuedWritesAnswerWithPushError(t *testing.T) {
+	rm := &fakeRoadmap{data: &RoadmapData{}}
+	var down atomic.Bool
+	f := newFixture(t, "alpha")
+	inner := f.hub.Open
+	f.hub.Open = func(root string) (*Handle, error) {
+		hd, err := inner(root)
+		if hd != nil {
+			hd.Roadmap, hd.Writer, hd.Board = rm, fakeWriter{}, anyTicket{hd.Board}
+			hd.Server.Push = func() error {
+				if down.Load() {
+					return errors.New("remote down")
+				}
+				return nil
+			}
+		}
+		return hd, err
+	}
+	f.hub.Reconcile()
+	base := "/api/repos/" + f.repos()[0].Key
+	h := f.hub.Handler()
+
+	ask := func(path, body string) (int, string, string) {
+		w := do(t, h, "POST", base+path, body)
+		var ans struct {
+			PushError string `json:"push_error"`
+			NotQueued string `json:"not_queued"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &ans)
+		return w.Code, ans.PushError, ans.NotQueued
+	}
+	const ticketWrite = `{"add":["m"]}`
+	for _, c := range []struct {
+		down    bool
+		ticket  string
+		rmErr   error
+		code    int
+		pushErr string
+	}{
+		{false, "OK", nil, 200, ""},
+		{false, "UNQUEUED", &NotQueuedError{Err: errors.New("not queued")}, 200, "not queued"},
+		{true, "UNQUEUED", &NotQueuedError{Err: errors.New("not queued")}, 200, "not queued; remote down"},
+		{true, "OK", nil, 200, "remote down"},
+		{true, "REFUSED", fmt.Errorf("refused: %w", ErrConflict), 409, ""},
+	} {
+		down.Store(c.down)
+		rm.err = c.rmErr
+		for path, body := range map[string]string{"/tickets/" + c.ticket + "/milestones": ticketWrite, "/milestones/A/colour": ""} {
+			alone := ""
+			if c.ticket == "UNQUEUED" {
+				alone = "not queued"
+			}
+			if code, got, nq := ask(path, body); code != c.code || got != c.pushErr || nq != alone {
+				t.Errorf("%s down=%v: %d %q %q; want %d %q %q", path, c.down, code, got, nq, c.code, c.pushErr, alone)
+			}
+		}
+	}
+
+	down.Store(false)
+	var wg sync.WaitGroup
+	for range 20 {
+		for id, want := range map[string]string{"UNQUEUED": "not queued", "OK": ""} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if _, got, _ := ask("/tickets/"+id+"/milestones", ticketWrite); got != want {
+					t.Errorf("%s: push_error = %q; want %q", id, got, want)
+				}
+			}()
+		}
+	}
+	wg.Wait()
 }

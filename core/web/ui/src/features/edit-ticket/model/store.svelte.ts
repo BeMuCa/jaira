@@ -4,12 +4,14 @@
 import { putPanel } from '@/entities/ticket';
 import { send, server, type Answer } from '../api/write';
 import { createDrafts, message, type Draft } from './drafts';
-import { moveNote, notePush } from './notices';
+import { moveNote, notePush, noteQueue, pushFailure, queuedOf } from './notices';
 
 let rev = $state(0);
 
 // What the last write of a ticket had to say beside succeeding.
 const notices = $state<Record<string, string>>({});
+// Writes that could not be queued, per ticket and milestone (noteQueue).
+const queued = $state<Record<string, string>>({});
 // What its last move still had to say; not about the push, so only that ticket's
 // next write replaces it.
 const moved = $state<Record<string, string>>({});
@@ -19,8 +21,14 @@ const under = $state<Record<string, boolean>>({});
 
 const at = (repo: string, id: string) => `${repo}/${id}`;
 
-function landed(repo: string, t: Answer) {
-  notePush(notices, repo, t.id, t.push_error);
+// What an answer says about the remote; milestone is the one a write was of.
+function sent(repo: string, id: string, t: { push_error?: string; not_queued?: string }, milestone = '') {
+  notePush(notices, repo, id, pushFailure(t));
+  if (milestone) noteQueue(queued, repo, id, milestone, t.not_queued);
+}
+
+function landed(repo: string, t: Answer, milestone?: string) {
+  sent(repo, t.id, t, milestone);
   moved[at(repo, t.id)] = moveNote(t);
   putPanel(repo, t);
 }
@@ -40,7 +48,7 @@ export function draftsOf(repo: string, id: string): Draft[] {
 
 // A button's write: in the ticket's line behind the saves, its refusal kept
 // beside the button, a second press while it runs ignored.
-export async function act(repo: string, id: string, name: string, fn: () => Promise<Answer | { push_error?: string }>): Promise<boolean> {
+export async function act(repo: string, id: string, name: string, fn: () => Promise<Answer | { push_error?: string }>, milestone?: string): Promise<boolean> {
   const k = `${at(repo, id)}/${name}`;
   if (under[k]) return false;
   under[k] = true;
@@ -49,8 +57,8 @@ export async function act(repo: string, id: string, name: string, fn: () => Prom
     await drafts.run(repo, id, async () => {
       const t = await fn();
       // A delete or an epic answers without the ticket, yet its push counts.
-      if ('version' in t) landed(repo, t);
-      else notePush(notices, repo, id, t.push_error);
+      if ('version' in t) landed(repo, t, milestone);
+      else sent(repo, id, t);
     });
     return true;
   } catch (e) {
@@ -63,12 +71,15 @@ export async function act(repo: string, id: string, name: string, fn: () => Prom
 
 // A button that posts to the ticket. repo and id are the ones at the click: the
 // write runs in line, maybe after another ticket is open.
-export const post = (repo: string, id: string, name: string, path: string, body?: unknown) =>
-  act(repo, id, name, () => send(repo, id, 'POST', path, body));
+export const post = (repo: string, id: string, name: string, path: string, body?: unknown, milestone?: string) =>
+  act(repo, id, name, () => send(repo, id, 'POST', path, body), milestone);
 
 export const busyOf = (repo: string, id: string, name: string) => !!under[`${at(repo, id)}/${name}`];
 export const refusalOf = (repo: string, id: string, name: string) => refusals[`${at(repo, id)}/${name}`] ?? '';
 export const noticeOf = (repo: string, id: string) => [moved[at(repo, id)], notices[at(repo, id)]].filter(Boolean).join(' ');
+
+export const unqueuedOf = (repo: string, id: string) => queuedOf(queued, repo, id);
+export const dismissUnqueued = (repo: string, id: string, milestone: string) => noteQueue(queued, repo, id, milestone);
 
 // Typed text does not survive the page: ask before it is left.
 window.addEventListener('beforeunload', (e) => {
