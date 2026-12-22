@@ -198,9 +198,15 @@ func Shared(root string) (lanes []SharedLane, warnings []string, err error) {
 		return nil, nil, nil
 	}
 	sharedDir := filepath.Join(root, ticket.DirName, ticket.SharedSubdir)
-	matches, globErr := filepath.Glob(filepath.Join(sharedDir, "*", "*.md"))
-	if globErr != nil {
-		return nil, nil, globErr
+	people, err := os.ReadDir(sharedDir)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, nil, err
+	}
+	var matches []string
+	for _, person := range people {
+		// An entry that is no folder has nothing to list; a linked one does.
+		files, _ := laneFilePaths(filepath.Join(sharedDir, person.Name()))
+		matches = append(matches, files...)
 	}
 	sort.Strings(matches)
 	for _, p := range matches {

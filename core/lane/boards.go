@@ -125,7 +125,7 @@ func BoardOf(t *ticket.Ticket) string {
 // hasLaneFiles reports whether dir holds a lane file: what makes a directory
 // under .jaira/boards/ a board.
 func hasLaneFiles(dir string) bool {
-	m, _ := filepath.Glob(filepath.Join(dir, "*.md"))
+	m, _ := laneFilePaths(dir)
 	return len(m) > 0
 }
 
