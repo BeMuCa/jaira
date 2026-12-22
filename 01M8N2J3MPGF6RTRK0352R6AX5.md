@@ -19,7 +19,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-11-30T01:54:23Z
-updated-at: 2026-12-22T19:57:11Z
+updated-at: 2026-12-22T19:58:01Z
 updated-by: Sascha
 claimed-by: worker-2r6ax5
 claimed-at: 2026-11-30T02:02:07Z
@@ -51,3 +51,4 @@ back-count: 1
 - **2026-11-30 02:02 · Berk** — Nachgestellt (tmux, Scratch-Board ohne Remote, Build von master 4a3a361f9): Milestone beta nach alpha, L, auf beta, x oeffnet den Dialog. Die Taste Y einer deutschen QWERTZ-Tastatur, wie ein Kitty-Terminal sie meldet (ESC[121::122u = Text y, PC-101-Basistaste z), tut nichts, after: bleibt. Ein einfaches y nimmt beta herunter (after:-Zeile weg) - der Schreibweg (layer.go:612 removeFromLayer, milestone.Edit) ist in Ordnung. Ursache: internal/tui/keylayout.go:101-111 (physicalRune) nimmt Key.BaseCode auch fuer lateinische Buchstaben; layer.go:175 liest die Taste ueber cmdKey, bekommt z statt y, und keyLayerRemove (layer.go:602-609) kennt kein z. Dieselbe Ursache wie DGGQ8Q (dort z statt y im Board); der Fix liegt dort schon: feat/dggq8q 0400bf4fd, keylayout.go:106.
 - **2026-12-07 00:29 · Berk** — Entscheidung berkc 07.12 (Interview): Option 1 - feat/2r6ax5 auf feat/dggq8q stapeln, dieser Branch bringt nur den Roadmap-Test und die Release-Note-Zeile. ACHTUNG 07.12: feat/dggq8q und 0400bf4fd sind weder lokal noch auf origin zu finden; kein Code-Commit nennt DGGQ8Q. Erst muss der Branch von DGGQ8Q gepusht sein.
 - **2026-12-22 19:57 · Sascha** — Sascha took this ticket over from Berk
+- **2026-12-22 19:58 · Sascha** — Sascha hat nur den Namen eines fremden Projekts aus dem Kontext entfernt (das Repo ist oeffentlich). Das Ticket gehoert weiter Berk, Lane und Inhalt sind unveraendert. Vor der naechsten Aenderung einmal: jaira pull 2R6AX5
