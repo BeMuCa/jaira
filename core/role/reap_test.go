@@ -452,6 +452,17 @@ func TestReapKeepsAFolderThatIsNoWorktreeAnyMore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// git's own switch for a worktree that belongs to somebody else. The empty
+	// entry drops what the system's gitconfig allows: GitHub's Ubuntu image
+	// has safe.directory = * there, and git would refuse nothing.
+	otherOwner := func(t *testing.T, r *reapRig) {
+		cfg := filepath.Join(filepath.Dir(r.closed), "gitconfig")
+		r.write(t, cfg, "[safe]\n\tdirectory =\n\tdirectory = "+r.repo+"\n\tdirectory = "+filepath.Join(r.repo, ".git")+"\n")
+		r.env = append(r.env, "GIT_CONFIG_GLOBAL="+cfg, "GIT_TEST_ASSUME_DIFFERENT_OWNER=1")
+	}
+	// Stands for the first line this machine's git prints for the folder: its
+	// wording differs between versions.
+	const gitSays = "<git's own words>"
 	for name, c := range map[string]struct {
 		setup func(t *testing.T, r *reapRig)
 		why   string
@@ -463,7 +474,7 @@ func TestReapKeepsAFolderThatIsNoWorktreeAnyMore(t *testing.T) {
 		}, r0 + " has no .git of its own"},
 		"a .git that points nowhere": {func(t *testing.T, r *reapRig) {
 			r.write(t, filepath.Join(r.wt, ".git"), "gitdir: "+filepath.Join(r.repo, "gone")+"\n")
-		}, "git cannot read " + r0 + ": fatal: not a git repository"},
+		}, "git cannot read " + r0 + ": " + gitSays},
 		"an empty .git, inside another repository": {func(t *testing.T, r *reapRig) {
 			noGit(t, r)
 			if err := os.Mkdir(filepath.Join(r.wt, ".git"), 0o755); err != nil {
@@ -487,12 +498,7 @@ func TestReapKeepsAFolderThatIsNoWorktreeAnyMore(t *testing.T) {
 			r.wt = in
 			noGit(t, r)
 		}, r0 + " has no .git of its own"},
-		// git's own switch for a worktree that belongs to somebody else.
-		"refused over its owner": {func(t *testing.T, r *reapRig) {
-			cfg := filepath.Join(filepath.Dir(r.closed), "gitconfig")
-			r.write(t, cfg, "[safe]\n\tdirectory = "+r.repo+"\n\tdirectory = "+filepath.Join(r.repo, ".git")+"\n")
-			r.env = append(r.env, "GIT_CONFIG_GLOBAL="+cfg, "GIT_TEST_ASSUME_DIFFERENT_OWNER=1")
-		}, "git cannot read " + r0 + ": fatal: detected dubious ownership"},
+		"refused over its owner": {otherOwner, "git cannot read " + r0 + ": fatal: detected dubious ownership"},
 		// The reason is git's for a subdirectory too, which has no .git either.
 		"a subdirectory of one refused over its owner": {func(t *testing.T, r *reapRig) {
 			sub := filepath.Join(r.wt, "sub")
@@ -506,9 +512,7 @@ func TestReapKeepsAFolderThatIsNoWorktreeAnyMore(t *testing.T) {
 				}
 				r.write(t, rec, strings.ReplaceAll(string(b), r.wt, sub))
 			}
-			cfg := filepath.Join(filepath.Dir(r.closed), "gitconfig")
-			r.write(t, cfg, "[safe]\n\tdirectory = "+r.repo+"\n\tdirectory = "+filepath.Join(r.repo, ".git")+"\n")
-			r.env = append(r.env, "GIT_CONFIG_GLOBAL="+cfg, "GIT_TEST_ASSUME_DIFFERENT_OWNER=1")
+			otherOwner(t, r)
 		}, "git cannot read " + r0 + "/sub: fatal: detected dubious ownership"},
 		"a repository of its own": {func(t *testing.T, r *reapRig) {
 			noGit(t, r)
@@ -523,10 +527,21 @@ func TestReapKeepsAFolderThatIsNoWorktreeAnyMore(t *testing.T) {
 			r.write(t, filepath.Join(r.wt, ".env"), "KEY=1\n")
 			c.setup(t, r)
 			left := filepath.Join(r.wt, ".env")
+			why := strings.ReplaceAll(c.why, r0, r.wt)
+			if strings.Contains(why, gitSays) {
+				cmd := exec.Command("git", "-C", r.wt, "rev-parse", "--show-toplevel")
+				cmd.Env = append(slices.Clone(r.env), "LC_ALL=C")
+				said, err := cmd.CombinedOutput()
+				if err == nil {
+					t.Fatalf("git reads the folder: %s", said)
+				}
+				first, _, _ := strings.Cut(string(said), "\n")
+				why = strings.ReplaceAll(why, gitSays, first)
+			}
 
 			out := r.run(t, r.repo, "reap.sh")
 			// The whole output: no line of git's own beside the reason.
-			if want := "kept AB12CD: " + strings.ReplaceAll(c.why, r0, r.wt); !strings.HasPrefix(out, want) || strings.Count(out, "\n") != 1 {
+			if want := "kept AB12CD: " + why; !strings.HasPrefix(out, want) || strings.Count(out, "\n") != 1 {
 				t.Errorf("want the one line %q, got:\n%s", want, out)
 			}
 			if _, err := os.Stat(left); err != nil {
