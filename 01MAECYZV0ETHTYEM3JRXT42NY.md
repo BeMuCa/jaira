@@ -23,7 +23,8 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:12:53Z
+updated-at: 2026-12-22T08:13:27Z
+updated-by: Sascha
 ---
 
 # Ein Vorarbeiter auf Haiku sortiert unklare Worker-Nachrichten und beantwortet mechanische Fragen
