@@ -119,12 +119,13 @@ describe('kindOf', () => {
 // jaira-role-pr's report: the cockpit's Overview shows what it says.
 const PR_URL = 'https://github.com/acme/app/pull/12'
 const PR_OPEN = [
-  `K7P2QX: PR opened — ${PR_URL}\nContains: 2 fix commits (the reader went wrong on an empty file), the logbook commit. Full suite -race exit 0, 588 tests pass.\nWaiting on: maintainer review/merge; no pr_reviewer configured. Scan: 2 warnings for this machine's name in the ticket file (push allowed), no denylist present.`,
-  `K7P2QX: PR открыт — ${PR_URL}\nСодержит: фикс (тест падал после слияния), release note. Все проверки зелёные.\nЖдёт: ревью и мерж от мейнтейнера (ревьюер на доске не задан).`,
-  `K7P2QX: PR ist offen — ${PR_URL}\nEnthält: Korrektur am Leser, Release-Note.\nWartet auf: CI, Review und Merge. Kein Reviewer eingetragen.`,
+  `K7P2QX: PR opened - ${PR_URL}\nWaiting on: CI, review, merge`,
+  `K7P2QX: PR opened — ${PR_URL}\r\nWaiting on: CI and the maintainer's review.\r\n`,
+  `K7P2QX: MR opened - https://gitlab.com/acme/app/-/merge_requests/12\nWaiting on: review.`,
+  `K7P2QX: PR ist offen: ${PR_URL}\nWartet auf: CI, Review und Merge.`,
+  `K7P2QX: PR открыт — ${PR_URL}\nЖдёт: ревью и мержа.`,
   'K7P2QX: PR #12 is open, waiting for review and merge.',
   'K7P2QX: PR #12 ist offen, wartet auf Review/Merge.',
-  `K7P2QX: MR opened - https://gitlab.com/acme/app/-/merge_requests/12\r\nTests: 525/525, green.\r\nWaiting on: CI and the maintainer's review.\r\n`,
 ]
 const OPENED = `K7P2QX: PR opened — ${PR_URL}`
 const PR_ASKS = [
@@ -146,6 +147,7 @@ const PR_ASKS = [
   { name: 'something to do by hand', text: `${OPENED}\nСодержит: миграцию, базу обновить вручную.\nЖдёт: ревью.` },
   { name: 'a wait for a decision', text: `${OPENED}\nWaiting on: CI and the maintainer's decision.` },
   { name: 'a hit of the scan', text: `${OPENED}\nWaiting on: review. Denylist hit in the ticket file.` },
+  { name: 'what is in it, where a question may hide', text: `${OPENED}\nContains: the reader.\nWaiting on: review.` },
   { name: 'no wait named', text: `${OPENED}\nContains: the reader.` },
   { name: 'not opened', text: `K7P2QX: PR not opened, the token is gone.\nWaiting on: review.` },
   { name: 'no pull request named', text: 'K7P2QX: PR is open, waiting for review and merge.' },
@@ -200,7 +202,8 @@ describe('a huge text is read in time', () => {
   for (const unit of ['1. ', 'waiting: ', 'a ', '\n', ' \t', '`', '<a ', '? ', '?', 'https://a/pull/1 ', 'https://a?']) {
     test(JSON.stringify(unit), () => {
       const text = `K7P2QX ${unit.repeat(100_000 / unit.length)}`
-      kindOf(`${OPENED}\nContains: ${unit.repeat(1400 / unit.length)}\nWaiting on: ${unit.repeat(40 / unit.length)}`)
+      kindOf(`${OPENED}\nWaiting on: ${unit.repeat(100_000 / unit.length)}`)
+      kindOf(`${OPENED}\nWaiting on: ${'review '.repeat(14_000)}!`)
       const start = performance.now()
       kindOf(text)
       digest(text)
