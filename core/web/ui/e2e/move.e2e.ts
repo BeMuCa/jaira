@@ -1049,4 +1049,43 @@ test('the + and the title box of a lane take a drop, and a card just created dra
   assert.equal(show(made).status, 'todo');
 });
 
+const selected = (id: string) => card(id).locator('.card.selected').waitFor();
+const address = (ref: string) => page.evaluate((r) => (location.hash = `${location.hash.split('?')[0]}?ticket=${r}`), ref);
+
+test('a lowercase handle or an id prefix in the address highlights the card, and j steps from it', async () => {
+  const ids = [ticket('addressed one', 'in-progress'), ticket('addressed two', 'in-progress')];
+  for (const id of ids) await inLane(id, 'in-progress');
+  const [from, next] = await lane('in-progress').locator('li[data-card]:not([inert])').evaluateAll((l) => l.map((li) => li.getAttribute('data-card')!));
+  for (const ref of [show(from).handle.toLowerCase(), from.slice(0, -1)]) {
+    await address(ref);
+    await selected(from);
+    await page.keyboard.press('j');
+    await selected(next);
+  }
+  await address('01'); // every id starts so: ambiguous
+  await panel().waitFor();
+  await page.waitForTimeout(1000);
+  assert.equal(await page.locator('.card.selected').count(), 0);
+});
+
+test('z and c are quiet with focus in the panel, and work from the board beside it', async () => {
+  const id = ticket('keys beside the panel');
+  await inLane(id, 'todo');
+  await card(id).locator('.handle').click();
+  await panel().waitFor();
+  const view = () => page.evaluate(() => `${document.querySelectorAll('section.lane.thin').length} ${JSON.stringify(localStorage)}`);
+  const before = await view();
+  await panel().getByRole('button', { name: 'Wide panel' }).focus();
+  for (const k of ['z', 'c']) await page.keyboard.press(k);
+  await page.waitForTimeout(300);
+  assert.equal(await view(), before);
+  await card(id).getByRole('button').focus();
+  for (const k of ['z', 'c']) {
+    const was = await view();
+    await page.keyboard.press(k);
+    await until(async () => (await view()) !== was, `${k} changed nothing`);
+    await page.keyboard.press(k); // back, for the tests after
+  }
+});
+
 test('no page error in any of it', () => assert.deepEqual(errors, []));

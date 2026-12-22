@@ -28,8 +28,9 @@ export const keyTaken = (e: BoardKeyLike) =>
   e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !!e.target?.closest?.(EDITABLE);
 
 // Every key the page knows, once: the handlers look them up here and the ?
-// overlay lists them. `board` is the board page without an open ticket (z, c
-// and m with one too), `panel` an open ticket, `global` every page. A row whose
+// overlay lists them. `board` is the board page without an open ticket (with
+// one, z and c too while focus is outside its panel, and m wherever it is),
+// `panel` an open ticket, `global` every page. A row whose
 // name no handler takes (force, open, back, search) is there to be listed.
 export type Scope = 'board' | 'panel' | 'global';
 export interface KeyRow {
@@ -78,7 +79,12 @@ type Name<S extends Scope> = Extract<(typeof KEYS)[number], { scope: S }>['name'
 const named = <S extends Scope>(scope: S, key: string) =>
   (KEYS.find((r) => r.scope === scope && r.key === key)?.name ?? null) as Name<S> | null;
 
-export const boardKey = (e: BoardKeyLike) => (keyTaken(e) ? null : named('board', e.key));
+// With focus inside the ticket panel only m is the board's: it moves that ticket.
+export const boardKey = (e: BoardKeyLike) => {
+  if (keyTaken(e)) return null;
+  const name = named('board', e.key);
+  return name !== 'move' && e.target?.closest?.('[data-ticket-panel]') ? null : name;
+};
 
 // The keys that work on every page, the terminal board's. Never while typing,
 // and never with Ctrl, Alt or Meta; the Shift that makes a capital is the key.
