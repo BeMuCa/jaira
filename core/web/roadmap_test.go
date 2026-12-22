@@ -184,7 +184,7 @@ type anyTicket struct{ BoardSource }
 func (anyTicket) Detail(id string) (map[string]any, error) { return map[string]any{"id": id}, nil }
 
 // A write that could not be queued is answered 200 with push_error, beside the
-// push's own failure; a refusal keeps its status; and a request never gets
+// push's own failure, and with not_queued holding that part alone; a refusal keeps its status; and a request never gets
 // another's text.
 func TestNotQueuedWritesAnswerWithPushError(t *testing.T) {
 	rm := &fakeRoadmap{data: &RoadmapData{}}
@@ -208,13 +208,14 @@ func TestNotQueuedWritesAnswerWithPushError(t *testing.T) {
 	base := "/api/repos/" + f.repos()[0].Key
 	h := f.hub.Handler()
 
-	ask := func(path, body string) (int, string) {
+	ask := func(path, body string) (int, string, string) {
 		w := do(t, h, "POST", base+path, body)
 		var ans struct {
 			PushError string `json:"push_error"`
+			NotQueued string `json:"not_queued"`
 		}
 		_ = json.Unmarshal(w.Body.Bytes(), &ans)
-		return w.Code, ans.PushError
+		return w.Code, ans.PushError, ans.NotQueued
 	}
 	const ticketWrite = `{"add":["m"]}`
 	for _, c := range []struct {
@@ -233,8 +234,12 @@ func TestNotQueuedWritesAnswerWithPushError(t *testing.T) {
 		down.Store(c.down)
 		rm.err = c.rmErr
 		for path, body := range map[string]string{"/tickets/" + c.ticket + "/milestones": ticketWrite, "/milestones/A/colour": ""} {
-			if code, got := ask(path, body); code != c.code || got != c.pushErr {
-				t.Errorf("%s down=%v: %d %q; want %d %q", path, c.down, code, got, c.code, c.pushErr)
+			alone := ""
+			if c.ticket == "UNQUEUED" {
+				alone = "not queued"
+			}
+			if code, got, nq := ask(path, body); code != c.code || got != c.pushErr || nq != alone {
+				t.Errorf("%s down=%v: %d %q %q; want %d %q %q", path, c.down, code, got, nq, c.code, c.pushErr, alone)
 			}
 		}
 	}
@@ -246,7 +251,7 @@ func TestNotQueuedWritesAnswerWithPushError(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				if _, got := ask("/tickets/"+id+"/milestones", ticketWrite); got != want {
+				if _, got, _ := ask("/tickets/"+id+"/milestones", ticketWrite); got != want {
 					t.Errorf("%s: push_error = %q; want %q", id, got, want)
 				}
 			}()

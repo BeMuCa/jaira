@@ -1,1 +1,1 @@
-- When the web board shows that a milestone change "could not be queued for the remote", fix the cause it names, wait for the next fetch and make the change again if it is gone.
+- When the web board shows that a milestone change "could not be queued for the remote", fix the cause it names, wait for the next fetch and make the change again if it is gone; the ticket panel keeps the warning until you dismiss it or write that milestone there again, and an API answer carries it alone as not_queued.

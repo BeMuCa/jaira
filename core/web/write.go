@@ -370,7 +370,8 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 // whatever part of it was recorded is pushed even when another part failed, and
 // the answer is the ticket as it read before that push, with push_error when the
 // remote could not be reached — the write stands and the next push retries it —
-// or when the write could not be queued at all (NotQueuedError).
+// or when the write could not be queued at all (NotQueuedError). That part is
+// in not_queued on its own too: the next push does not cure it.
 func (h *Hub) writes(do func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error)) http.HandlerFunc {
 	return h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		id, err := do(hd, w, r, id)
@@ -414,6 +415,9 @@ func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Requ
 		}
 		if notes.TrimError != "" {
 			ans["trim_error"] = notes.TrimError
+		}
+		if queued != "" {
+			ans["not_queued"] = queued
 		}
 		if msg := pushError(queued, pushErr); msg != "" {
 			ans["push_error"] = msg

@@ -711,6 +711,7 @@ func TestWebReportsAMilestoneThatCouldNotBeQueued(t *testing.T) {
 		var ans struct {
 			ID        string `json:"id"`
 			PushError string `json:"push_error"`
+			NotQueued string `json:"not_queued"`
 		}
 		if err := json.Unmarshal([]byte(b.want(200, c.method, c.path, c.body)), &ans); err != nil {
 			t.Fatal(err)
@@ -719,6 +720,9 @@ func TestWebReportsAMilestoneThatCouldNotBeQueued(t *testing.T) {
 			if !strings.Contains(ans.PushError, part) {
 				t.Errorf("%s: push_error = %q; want it to hold %q", c.what, ans.PushError, part)
 			}
+		}
+		if ans.NotQueued == "" || !strings.HasPrefix(ans.PushError, ans.NotQueued) {
+			t.Errorf("%s: not_queued = %q beside push_error %q", c.what, ans.NotQueued, ans.PushError)
 		}
 		if !c.landed() {
 			t.Errorf("%s: the change is not in the file", c.what)

@@ -6,7 +6,7 @@
   import type { Epic } from '@/entities/epic';
   import type { FullTicket } from '@/entities/ticket';
   import Picker from '@/shared/ui/Picker.svelte';
-  import { epicMember, epicsOf } from '../api/write';
+  import { epicMember, epicsOf, send } from '../api/write';
   import { takes } from '../model/places';
   import { act, busyOf, post, refusalOf } from '../model/store.svelte';
 
@@ -68,6 +68,11 @@
     loadEpics(at);
     return taken;
   }
+  function milestone(m: string, on: boolean) {
+    const at = repo;
+    const of = ticket.id;
+    return act(at, of, 'milestones', () => send(at, of, 'POST', '/milestones', on ? { add: [m] } : { remove: [m] }), m);
+  }
   const claim = $derived(ticket.panel.claim);
 </script>
 
@@ -80,7 +85,7 @@
 <dt>milestones</dt>
 <dd>
   <Picker label="milestones" rows={milestoneRows} readonly={!takes(ticket, 'milestones')} busy={busy('milestones')}
-    onpick={(m, on) => post(repo, ticket.id, 'milestones', '/milestones', on ? { add: [m] } : { remove: [m] })} />
+    onpick={milestone} />
   {#if err('milestones')}<span class="err">{err('milestones')}</span>{/if}
 </dd>
 <dt>epics</dt>
