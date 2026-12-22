@@ -1,0 +1,1 @@
+- ! Look at both versions before you resolve a body conflict: the teammate's body is kept in conflict-theirs-body, and 'jaira resolve <id> --take-theirs' replaces yours with it.

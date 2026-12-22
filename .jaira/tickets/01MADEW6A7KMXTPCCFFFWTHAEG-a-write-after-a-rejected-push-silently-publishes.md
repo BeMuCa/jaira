@@ -1,0 +1,106 @@
+---
+id: 01MADEW6A7KMXTPCCFFFWTHAEG
+title: "A write after a rejected push silently publishes over the teammate's change"
+status: in-progress
+ready: true
+creator: Kinan
+assignee: Kinan
+goal: "After a ticket push is rejected, no later write publishes over what the teammate wrote without saying so first"
+context: |-
+  A teammate's change to a ticket disappears from the remote, without a warning. CLI and web panel alike.
+  Steps, one remote, two clones A and B, both hold the ticket:
+  1. B: jaira set <id> context=TEAM  (reaches the remote)
+  2. A, not fetched: jaira set <id> goal=X  -> 'was not sent: ada wrote it first ... your file is unchanged'
+  3. A: jaira set <id> goal=Y  -> no message. The ticket ref now has goal=Y and A's old context. TEAM is only in the ref's history.
+  In the web panel step 2 shows 'Saved here, not pushed yet: ... moved since it was read'; step 3 clears the notice.
+  'behind ref' does not appear: A's file has the newer updated-at.
+  Seen 2026-12-22 by running it, testing 7VBM68 at 8d8be12c. core/refsync, core/gitref and core/outbox are unchanged by 7VBM68, so it is older.
+  Likely place: core/refsync/refsync.go Flush. A rejected ticket is only reported (winner); milestones are merged (mergeRefused), epics rebased (rebaseEpic), tickets neither.
+definition-of-done: "After a rejected ticket push, the next write either merges the teammate's fields or is refused naming them; a two-clone test shows the teammate's field still on the ref"
+tags:
+  - cli
+  - concurrency
+blocked-by: []
+related: []
+follows: 01MA7AC5ZATBSKW5YFWB7VBM68
+commits: []
+created-at: 2026-12-21T23:27:05Z
+updated-at: 2026-12-22T00:15:16Z
+updated-by: Kinan
+claimed-by: DZQ75T-1767837
+claimed-at: 2026-12-21T23:51:35Z
+question: ""
+---
+
+# A write after a rejected push silently publishes over the teammate's change
+
+## Definition of Done
+
+- [x] After a rejected ticket push, the next write either merges the teammate's fields or is refused naming them; a two-clone test shows the teammate's field still on the ref
+  proof: core/refsync/ticketmerge_test.go:TestAWriteAfterARejectedPushKeepsTheTeammatesField; internal/cli/ticketmerge_test.go:TestASecondSetAfterARejectedPushKeepsTheTeammatesField
+- [x] The web panel does not clear the not-pushed notice while the teammate's change is still missing from the local ticket
+  proof: internal/cli/ticketmerge_test.go:TestWebKeepsPushErrorWhileATicketIsHeld
+- [x] A rejected ticket push is merged with the teammate's version in Flush and queued again; when both sides changed the same text field or the body, nothing is sent until jaira resolve settles it, and the message and web notice name the fields (decision teamlead 2026-12-22)
+  proof: core/refsync/ticketmerge_test.go:TestAFieldBothChangedIsHeldUntilResolved, TestABodyBothChangedIsHeldWithBoth
+- [x] No ticket write leases on a ref state its file never contained: a fetch without a flush (background fetch, web hub, TUI timer) between two writes, or during one, ends in a merge or a refusal; tested with a teammate clock running behind
+  proof: core/refsync/ticketmerge_test.go:TestAFetchDuringAWriteDoesNotMoveTheLease, TestATeammatesSlowClockDoesNotMakeAnOldFileCurrent
+- [x] Merge base is right when the remote moved several commits, when the file came by git pull before the ref was fetched, and when no common state is known (then differing text is a conflict, never a silent pick)
+  proof: core/refsync/ticketmerge_test.go:TestTheMergeBaseIsRightAfterSeveralCommits, TestAFileThatCameByGitPullMergesClean, TestADivergedFileIsNotPushedOverTheRef
+- [x] A held ticket stays unsent through later writes, survives the ref moving again and a killed flush, and 'jaira resolve' (--take-ours and --take-theirs, body included) releases it; no state where resolve and pull both refuse
+  proof: core/refsync/ticketmerge_test.go:TestAFieldBothChangedIsHeldUntilResolved, TestAKilledFlushMergesAgainToTheSameFile; internal/cli/ticketmerge_test.go:TestAHeldTicketGoesOutOnlyAfterResolve (ours and theirs); core/merge/merge_test.go:TestTheirBodyIsParkedByteForByte
+- [x] Covered by tests: delete, logged/archived ticket, ref gone, ref rejected by a teammate, no file on this branch, hand-edited file, changed title, CRLF file, two flushes at once, unparseable side (nothing written, entry kept)
+  proof: core/refsync/ticketmerge_test.go (delete, filed, ref gone, refused without move, no file, CRLF, title, two flushes, unreadable side); hand edit: core/refsync/ticketmerge_test.go:TestADivergedFileIsNotPushedOverTheRef
+- [x] Every caller of Flush (CLI, create, web, TUI) says when a ticket was merged or held and names the fields; no report is swallowed
+  proof: internal/cli/refs.go:warnReport and fileOnRefOnly; internal/cli/web.go:webPush; internal/tui/refs.go:fetchRefs; wording core/refsync/ticketmerge.go:TicketLine
+- [x] Acceptance rule: holding a ticket back needlessly is better than losing either side's text
+  proof: core/refsync/ticketmerge.go:mergeRefusedTicket (every error path leaves file and entry); core/outbox/outbox.go:openConflicts holds
+- [ ] seen by a person: the board's status line after a background fetch merged one ticket and holds another, in a normal-width terminal
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] Failing tests first, core/refsync/ticketmerge_test.go (twoSides, writes through Mutate): (a) the ticket's own three steps, (b) grace moves the ref by three commits before ada flushes, (c) both change goal, (d) both change the body, (e) background Fetch between ada's file read and Record, (f) delete, filed ticket, ref gone, ref unchanged but push refused
+- [x] core/merge/merge.go: park their body in conflict-theirs-body like every other conflict (drop the 'body' continue); merge merge-conflicts itself three-way (kept if both have it or one side added it) and union the new names into it, so a second merge never orphans an open conflict; export the ticket's board lookup (mergeBoard in internal/cli/mergedriver.go) so refsync uses the same one. Tests: body survives byte for byte, CRLF, one-sided resolve
+- [x] internal/cli/mergedriver.go resolve: 'body' reads Doc.Body() and --take-theirs writes it with SetBody (today it would write a frontmatter key named body); remove merge-conflicts and the parked keys instead of leaving them empty. Update the help text and README 'Concurrency'
+- [x] core/outbox: Entry gets 'base' (json, omitempty): the file's bytes before the first unsent write, kept like Lease when a newer write supersedes, cleared by settle and Replace. New queue method that takes it; Queue keeps its signature. A refused ticket OpWrite stays queued like a milestone; a refused OpDelete is settled as today
+- [x] core/outbox Flush: new Outcome 'held': a ticket OpWrite whose content lists merge-conflicts is not sent, stays queued and is reported with an Err naming the fields and 'jaira resolve <handle>'. No held flag anywhere: every later write keeps merge-conflicts in the file, so it stays held; resolve removes it and its own write releases the entry. OpDelete is never held
+- [x] core/refsync CheckFresh/Record: CheckFresh remembers per id (mutex) the ref SHA and the file bytes it approved; Record leases that SHA, not whatever the local ref is by then - current ref only when its content equals those bytes or nothing was remembered. File newer than the ref, no entry queued, not a state the ref ever had: lease empty, so the push is refused and merged instead of overwriting (covers boards the old build left diverged)
+- [x] core/refsync isStale: a file that is an earlier state of the ref is stale whatever the clocks say (hadBefore, today only on a tie). CheckFresh lets a write pass while an entry is queued and the file is not older than that entry: the entry's own lease guards it. Without this a held ticket whose ref moves again is refused by both resolve (stale) and pull (unsent). Pull of a ticket without a file here refuses with ErrUnsent while an entry is queued
+- [x] core/refsync mergeRefusedTicket, called from Flush: outside any lock, refetch once if the local ref still equals the refused lease; still equal = the remote refused for another reason, report failed, keep queued. Then under Store.Lock(<id>) re-read the entry; gone or leased elsewhere = another flush handled it. Base: Entry.base if the ref's history has it, else the content at the lease commit (new gitref.ReadAt(id, sha)), else empty. Never ReadParent: it is one commit back only
+- [x] Same function, sides and writing: ours = the file on the board or filed away when its updated-at is not older than the entry's, else the entry's content. merge.Merge with the board's lanes, line endings normalised for the merge and ours kept in the result. Write the file first, then Box.Replace leased on the winner's SHA, so a crash in between merges again to the same result. Same path always, no rename on a changed title (Mutate resolves the path before it locks). No file: only requeue, except on a conflict, where the file is written to .jaira/tickets so resolve can reach it. Result equal to theirs: write it, settle, report sent. Any error: file untouched, entry stays, reported
+- [x] Report: Merged, Fields (conflicts) and Notes (scalars where the newer side won, without updated-by) for tickets. Ref gone: settle as today, but say the ticket was taken off the board. Refused delete: say the ticket stays with their change
+- [x] Callers, all four: flushRefs (text + --json outcome merged/held with fields and notes), fileOnRefOnly (prints the reports of OTHER tickets, today it swallows them), webPush in internal/cli/web.go (joins every unsent report instead of the first, so the held ticket's fields are always in push_error), tui fetchRefs/announceMilestones (handle for a ticket, not the full id; held named). Filed ticket held: the line names restore, resolve, logbook. core/web and its UI stay untouched (checked at a09dd15c): notePush shows push_error and clears only when a push of the repository succeeds, which a held entry never allows; the write's answer is taken before the push, and loader.ts put() reads the ticket again, so the merged text appears
+- [x] CLI two-clone tests in internal/cli: set/set/set as in the context, conflict then 'jaira set' then resolve --take-ours and --take-theirs then send; web test: push_error stays while held, clears only after resolve; adapt TestARejectedWriteNamesWhoWasQuicker (its 'file untouched' claim is the old behaviour)
+- [x] core/release/notes/WTHAEG.md: merged on refusal; held until 'jaira resolve', also for conflicts a git merge left; body conflicts keep both sides; new outcome values in --json. gofmt own files, go vet, go test -race for core/... and internal/...
+
+## Progress
+- **2026-12-21 23:33 · Kinan** — parent session: Orca terminal term_e8a5dee8-1982-4ab6-8927-6afdda1e8b50 (orca orchestration send --to ...)
+- **2026-12-21 23:33 · Kinan** — Two decisions are open before planning. Both concern core/refsync Flush, when a ticket push is rejected because a teammate wrote first. The definition of done allows "merge" as well as "refuse".
+
+Question 1: What happens to a ticket write the remote rejected?
+  1. Merge at once in Flush (Recommended). core/merge, the resolver the git merge driver already uses, merges the write with the teammate's version. The result goes into the file and is queued again, leased on their version. Milestones already work this way (mergeRefused). CLI, TUI and web all get it; the person does nothing in the normal case.
+  2. Refuse the next write and name the teammate's fields. Nothing is merged unasked, but every rejected push stops the person, and 'jaira pull' refuses today while an unsent write exists, so it needs a new way out as well.
+
+Question 2 (only with 1.1): What if both changed the same text field (title, goal, context, ...) or both changed the body (checklist, notes)?
+  1. Hold it back (Recommended). Fields only one side changed are merged into the local file, but nothing is sent while a conflict is open. Message and web notice name the fields. The person settles them with the existing 'jaira resolve', then it goes out. The ref keeps the teammate's version until then. The body needs a small addition: core/merge does not keep the teammate's body today, only their frontmatter fields.
+  2. The teammate's value wins, as with milestones. It goes out without waiting, and the local value is only named in the message, so the person has to type it in again.
+  3. Send it with both values in it (merge-conflicts plus conflict-theirs-<field>). Nothing waits, but the teammate then sees an open conflict on their board, and a body conflict would still lose their body.
+- **2026-12-21 23:43 · Kinan** — decision (teamlead 2026-12-22, Kinan asked for autonomous work): question 1 option 1 - merge at once in Flush with core/merge, as milestones do, because all writers get it and the normal case stops nobody. Question 2 option 1 - same field or body changed on both sides: hold it back, name the fields, settle with jaira resolve, because neither side's text may be lost silently.
+- **2026-12-21 23:49 · Kinan** — teamlead 2026-12-22: merge origin/feat/web-board (a09dd15c or newer) before signoff, no acceptance page needed; the teamlead merges and deletes the branch. Branch fast-forwarded to a09dd15c before any code.
+- **2026-12-21 23:50 · Kinan** — pre-process, why the plan looks like this.
+Class of fault: a write leased on a ref state its file never contained. The dropped refusal is one way in. Others: Record reads the local ref after the write, so a fetch during a write moves the lease; a teammate clock running behind makes an old file look current; boards the old build already left diverged.
+Held needs no flag: the content's merge-conflicts list is the state, resolve clears it. Consequence, wanted: a conflict left by a git merge is now held too, until now it was published.
+Entry.base exists because of 'git pull' without 'jaira fetch': file is newer than the local ref, lease is an old commit, and merging from there reports conflicts nobody made.
+CheckFresh with an entry queued: found by reading, today such a ticket is refused by set (stale) AND by pull (unsent). A hold would make that common.
+Merged writes are queued, not resent in the same flush: same as milestones, per the decision.
+Not text fields for core/merge (review-summary, test-verdict, ...): newer side wins as in git merges; the dropped value is named in the message (Notes). Making them conflicts would also change every git merge.
+Body: two people each adding a note is a conflict, per the decision. Checked: a body survives SetScalar/Scalar unchanged (indents, trailing spaces, '---' lines); only a body of one bare newline becomes empty.
+Known limits, left: jaira delete does not check freshness (a person types the handle); Logbook/Archive do not take the ticket lock, the same small window Mutate has today. Permissions: nothing new, git decides who may push.
+- **2026-12-21 23:51 · Kinan** — pre-process: plan re-checked at a09dd15c (7VBM68 merged in). core/refsync, outbox, gitref, merge and webPush unchanged. A merge during the push changes the file, so a page write made on the version from before it gets 409; drafts.ts reads again and retries, no change needed. A conflict settled in the terminal leaves the page's notice up until that repository's next push from the page.
+- **2026-12-22 00:15 · Kinan** — in-progress: plan followed. Kept the plan's 'file strictly newer than ref, never on it, nothing queued -> lease empty' rule: it makes a write by a tool that bypasses the recorder (or a failed Record) end held with base unknown. That is a needless hold, not a loss. TestWebAnswersWhatTheWriteLeftNotWhatCameAfter had such a writer; it now queues like real writers. Added beyond plan: Release refuses while a write is queued (else: file gone, resolve and pull both refuse). Known, left: two flushes at once can fail on git's ref lock during fetch (older behaviour), next send retries.

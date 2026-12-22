@@ -55,7 +55,7 @@ func newMergeDriverCmd() *cobra.Command {
 			// Progress is measured in the ticket's own board's lanes: a lane
 			// of another board is unknown to today's, and an id both boards
 			// carry may sit in a different place on each.
-			lanes, err := lane.LoadBoard(bestEffortRoot(), mergeBoard(ours))
+			lanes, err := lane.LoadBoard(bestEffortRoot(), merge.BoardOf(ours))
 			if err != nil {
 				return err
 			}
@@ -196,11 +196,12 @@ func newResolveCmd() *cobra.Command {
 
 Most concurrent edits never reach this command: lanes, dependencies and commit
 lists are merged structurally. What lands here is the case no rule can settle —
-two people rewriting the same prose.
+two people rewriting the same prose or the same body.
 
 The ticket stays valid YAML while a conflict is outstanding, so the board keeps
-working. The losing value is parked in a conflict-theirs-<field> key rather than
-being discarded.`,
+working. The losing value is parked in a conflict-theirs-<field> key
+(conflict-theirs-body for the body) rather than being discarded. While a
+conflict is open the ticket is not sent to the remote; settling it releases it.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -222,22 +223,23 @@ being discarded.`,
 
 			if takeOurs || takeTheirs {
 				_, err := s.Mutate(t.ID, func(t *ticket.Ticket) error {
+					d := t.Doc()
 					for _, f := range fields {
 						key := "conflict-theirs-" + f
-						theirs, ok, _ := t.Doc().Scalar(key)
+						theirs, ok, _ := d.Scalar(key)
 						if takeTheirs && ok {
-							if err := t.Doc().SetScalar(f, theirs); err != nil {
+							if f == "body" {
+								d.SetBody(theirs)
+							} else if err := d.SetScalar(f, theirs); err != nil {
 								return err
 							}
 						}
 						// Either way the parked value is no longer needed.
-						if ok {
-							if err := t.Doc().SetScalar(key, ""); err != nil {
-								return err
-							}
+						if err := d.Remove(key); err != nil {
+							return err
 						}
 					}
-					return t.Doc().SetList(merge.FieldConflicts, nil)
+					return d.Remove(merge.FieldConflicts)
 				})
 				if err != nil {
 					return err
@@ -261,6 +263,9 @@ being discarded.`,
 			var rows []row
 			for _, f := range fields {
 				ours := fieldValue(t, f)
+				if f == "body" {
+					ours = t.Doc().Body()
+				}
 				theirs, _, _ := t.Doc().Scalar("conflict-theirs-" + f)
 				rows = append(rows, row{Field: f, Ours: ours, Theirs: theirs})
 			}
@@ -281,16 +286,4 @@ being discarded.`,
 	cmd.Flags().BoolVar(&takeOurs, "take-ours", false, "keep this side's values")
 	cmd.Flags().BoolVar(&takeTheirs, "take-theirs", false, "adopt the incoming values")
 	return cmd
-}
-
-// mergeBoard is the board the ticket runs on, read from our side. When the
-// other side moved it to another board the two disagree, and ours is used:
-// there is no one order to measure progress across two boards in.
-func mergeBoard(ours []byte) string {
-	d, err := ticket.ParseDoc(ours)
-	if err != nil {
-		return ""
-	}
-	b, _, _ := d.Scalar(ticket.FieldBoard)
-	return b
 }

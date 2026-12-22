@@ -2,6 +2,7 @@ package merge
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -295,5 +296,46 @@ func TestAnEmptyBaseIsAnAbsentAncestorNotABrokenFile(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("the conflict is not on goal: %+v", res.Conflicts)
+	}
+}
+
+func TestTheirBodyIsParkedByteForByte(t *testing.T) {
+	const head = "---\nid: A\nupdated-at: 2026-01-01T00:00:00Z\n---\n"
+	theirs := "# t\n\n  indented  \n---\ntrailing \n\n\n"
+	res, err := Merge([]byte(head+"base\n"), []byte(head+"ours\n"), []byte(head+theirs), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := ticket.ParseDoc(res.Merged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := d.Scalar("conflict-theirs-body"); got != theirs || d.Body() != "ours\n" {
+		t.Errorf("theirs %q ours %q", got, d.Body())
+	}
+}
+
+// A second merge keeps an open conflict listed, and a side that resolved it
+// takes the name and the parked value with it.
+func TestOpenConflictsSurviveAnotherMerge(t *testing.T) {
+	doc := func(extra string) []byte {
+		return []byte("---\nid: A\n" + extra + "updated-at: 2026-01-01T00:00:00Z\n---\n")
+	}
+	open := "goal: g\nmerge-conflicts:\n  - goal\nconflict-theirs-goal: t\n"
+	res, err := Merge(doc("goal: g\n"), doc(open+"context: ours\n"), doc("goal: g\ncontext: theirs\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := ticket.ParseDoc(res.Merged)
+	if got, _ := d.List(FieldConflicts); !slices.Equal(got, []string{"context", "goal"}) {
+		t.Errorf("names %v", got)
+	}
+
+	res, err = Merge(doc(open), doc(open), doc("goal: g\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(res.Merged), "conflict") {
+		t.Errorf("a resolved conflict came back:\n%s", res.Merged)
 	}
 }
