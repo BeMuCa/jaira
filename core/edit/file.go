@@ -142,7 +142,7 @@ func Delete(s *ticket.Store, id, version string, force bool, ask func(*ticket.Ti
 	}
 	if len(refs) > 0 && !force {
 		return nil, "", refuse(Invalid, "referenced",
-			"%s is still referenced by %s; delete or repair those first, or pass --force", handle, strings.Join(refs, ", "))
+			"%s is still referenced by %s; delete or repair those first", handle, strings.Join(refs, ", "))
 	}
 	if !force {
 		if err := ConfirmHandle(t, ask(t)); err != nil {

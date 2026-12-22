@@ -2,6 +2,7 @@ package edit
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -149,5 +150,33 @@ func TestChecklistRefusesAStaleVersion(t *testing.T) {
 	}
 	if _, err := Checklist(s, c.Ticket.ID, ticket.SectionDoD, 1, ItemEdit{State: &done, IfVersion: before.Version()}); err != nil {
 		t.Fatalf("Checklist with the current version: %v", err)
+	}
+}
+
+// The board and the web show this refusal as it is and have no --force, so the
+// shared text does not offer one; the command adds it itself.
+func TestDeleteReferencedRefusalOffersNoForce(t *testing.T) {
+	s, err := ticket.At(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Create(s, nil, Spec{Title: "Blocker"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Create(map[string]string{
+		ticket.FieldID:     ticket.NewID(time.Now()),
+		ticket.FieldTitle:  "waits",
+		ticket.FieldStatus: "backlog",
+	}, map[string][]string{ticket.FieldBlockedBy: {c.Ticket.ID}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = Delete(s, c.Ticket.ID, "", false, func(*ticket.Ticket) string { return ticket.Handle(c.Ticket.ID) })
+	var r *Refusal
+	if !errors.As(err, &r) || r.Reason != "referenced" {
+		t.Fatalf("Delete = %v, want a referenced refusal", err)
+	}
+	if strings.Contains(r.Message, "--force") {
+		t.Errorf("refusal offers --force: %q", r.Message)
 	}
 }
