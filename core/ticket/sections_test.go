@@ -55,6 +55,18 @@ var sectionBodies = map[string]struct {
 	"fence in a bullet":                     {"## Definition of Done\n- ```sh\n  # comment\n  ```\n- [ ] a\n", [4]string{"a"}},
 	"fence in a numbered item":              {"## Definition of Done\n1. ```\n   # comment\n   ```\n- [ ] a\n", [4]string{"a"}},
 	"second level-one heading is no title":  {"# Title\n# Definition of Done (extended)\n- [ ] a\n## Backend\n- [ ] b\n", [4]string{"a b"}},
+	"glued plan below the notes":            {"## Notes\n##Plan\n- [ ] a\n## Definition of Done\n- [ ] b\n", [4]string{"b", "a"}},
+	"glued options below done":              {"## Definition of Done\n- [ ] a\n##Options\n- [ ] o\n", [4]string{"a", "", "o"}},
+	"glued steps below done":                {"## Definition of Done\n- [ ] a\n##Steps\n- [ ] b\n", [4]string{"a", "b"}},
+	"glued progress ends the section":       {"## Definition of Done\n- [ ] a\n##Progress\n  proof: not a\n- [ ] b\n", [4]string{"a"}},
+	"glued plan at level three in done":     {"## Definition of Done\n- [ ] a\n###Plan\n- [ ] b\n", [4]string{"a b"}},
+	"glued plan with a colon is text":       {"## Definition of Done\n- [ ] a\n##Plan:\n- [ ] b\n", [4]string{"a b"}},
+	"one glued sign is text":                {"## Definition of Done\n- [ ] a\n#Plan\n#Options\n- [ ] b\n", [4]string{"a b"}},
+	"checkbox before a fence sign":          {"## Definition of Done\n- [ ] ```\n## Options\n- [ ] o\n## Progress\n```\n", [4]string{"```", "", "o"}},
+	"stray fences over the plan":            {"## Notes\n```\n## Plan\n- [ ] x\n```\n## Definition of Done\n- [ ] a\n", [4]string{"a", "x"}},
+	"stray fences over the options":         {"## Definition of Done\n- [ ] a\n```\n## Options\n- [ ] o\n```\n", [4]string{"a o"}},
+	"fenced comments that only hold plan":   {"## Definition of Done\n```\n### Plan\n## Plan B\n```\n- [ ] a\n", [4]string{"a"}},
+	"fenced level-one plan comment":         {"## Definition of Done\n```sh\n# plan\n```\n- [ ] a\n", [4]string{"", "a"}},
 }
 
 func parseAll(body string) [4][]DoDItem {

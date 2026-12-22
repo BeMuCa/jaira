@@ -55,11 +55,13 @@ func scanSections(lines []string) []sectionLine {
 		if ok {
 			named = sectionsNamed(text)
 		}
-		// A gate heading counts inside a fence too: a stray fence sign that pairs
-		// with a later one must not take such a section away.
-		if ok && (i > fenceEnd || named&gates != 0) {
-			trimmed := strings.TrimSpace(line)
-			level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
+		trimmed := strings.TrimSpace(line)
+		level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
+		bare := named != 0 && BareSectionName(text)
+		// A stray fence sign that pairs with a later one must not take away a
+		// section the gate reads: inside a fence a gate heading still counts, and
+		// so does a bare Plan name as jaira writes it, at level one or two.
+		if ok && (i > fenceEnd || named&gates != 0 || bare && level <= 2 && named.has(SectionPlan)) {
 			for len(stack) > 0 && stack[len(stack)-1].level >= level {
 				stack = stack[:len(stack)-1]
 			}
@@ -68,7 +70,7 @@ func scanSections(lines []string) []sectionLine {
 			// Inside a gate section that takes level one or two, as jaira writes
 			// them: "### Steps" there is a subheading.
 			inGate := len(stack) > 0 && stack[len(stack)-1].in&gates != 0
-			own := noteHeadingLine.MatchString(line) || named != 0 && BareSectionName(text) && (level <= 2 || !inGate)
+			own := noteHeadingLine.MatchString(line) || bare && (level <= 2 || !inGate)
 			if n := len(stack); !own && n > 0 && stack[n-1].in != 0 && !stack[n-1].title && named&gates == 0 {
 				out[i].sub = true
 			} else {
@@ -112,7 +114,7 @@ func closingFence(lines []string, i int, unclosed map[byte]int) int {
 }
 
 // listMarker is what may stand before a fence that opens in a list item.
-var listMarker = regexp.MustCompile(`^(?:(?:[-*+]|\d+[.)])[ \t]+(?:\[.\][ \t]+)?)+`)
+var listMarker = regexp.MustCompile(`^(?:(?:[-*+]|\d+[.)])[ \t]+)+`)
 
 // startsWithGateName reports whether a text begins with the name of a gate section.
 func startsWithGateName(s string) bool {

@@ -63,6 +63,20 @@ func TestUnfinishedPlanBlocksTerminalLane(t *testing.T) {
 	}
 }
 
+// An open step stays open to the gate however its heading is typed: glued to the
+// signs, or fenced over by two stray fence signs.
+func TestOpenStepUnderAnUnusualPlanHeadingBlocks(t *testing.T) {
+	for name, plan := range map[string]string{
+		"glued":  "##Plan\n- [ ] hidden\n",
+		"fenced": "```\n## Plan\n- [ ] hidden\n```\n",
+	} {
+		tk := ticketWith("## Notes\n" + plan + "## Definition of Done\n- [x] a\n")
+		if vs := CheckAdvance(testEnv(t), tk, Request{To: "done"}); !hasCode(vs, CodePlanIncomplete) {
+			t.Errorf("%s: move to done not refused for the open step: %v", name, vs)
+		}
+	}
+}
+
 // A plan is optional. Tickets that do not carry one must be unaffected.
 func TestAbsentPlanDoesNotBlock(t *testing.T) {
 	tk := ticketWith("## Definition of Done\n\n- [x] the criterion\n")
