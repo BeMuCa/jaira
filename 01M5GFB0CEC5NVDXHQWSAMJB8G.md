@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-22T21:33:59Z
+updated-at: 2026-12-22T21:34:21Z
 updated-by: Berk
 claimed-by: fable-amjb8g
 claimed-at: 2026-11-30T22:37:23Z
@@ -56,3 +56,4 @@ Risiken: R1 Lease-Bedeutung kippt, alte Builds pushen mit falschem Lease - Spike
 Vorgeschlagene Folge-Tickets (nicht angelegt): T1 Board merkt Ref-Aenderung per Ereignis; T2 = FWEF0J ueber RepoStateDir; T3 Spike lokaler Ref sofort + bestaetigter Stand auf zweitem Ref; T4 Schreibbefehle ohne Datei (loest 1K3RA8 ab); T5 logbook/archive schreiben Datei aus dem Ref + CLAUDE.md-Text (loest DPSFGE ab); T6 jaira update hebt alte Ticket-Dateien verlustfrei auf den Ref; T7 jaira edit.
 Offen fuer Berk: F1 darf ein Board ohne git Dateien behalten; F2 Constraint-Wortlaut in CLAUDE.md; F3 reicht jaira edit; F4 Sicherheits-Tick 30 s oder null.
 Nicht geprueft: reftable, natives Windows, WSL auf /mnt/c, CPU-Kosten des Ticks, ob ein alter Build wirklich falsch pusht (aus Code geschlossen).
+- **2026-12-22 21:34 · Berk** — Berk 22.12.2026: an Sascha (Alex) uebergeben. 1K3RA8 ist jetzt durch dieses Ticket blockiert: wird Weg B gewaehlt, loest Folge-Ticket T4 (Schreibbefehle ohne Datei) 1K3RA8 ab; bei Weg A geht 1K3RA8 weiter (Branch feat/1K3RA8).
