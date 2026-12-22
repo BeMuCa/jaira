@@ -527,9 +527,12 @@ Stop and report the moment any of these is true:
 
 ## Do not swallow what the human should hear
 
-Report **per lane**, not only at the end. When a lane finishes, pass one line
-upward before starting the next: the lane, and the single thing a person would
-want to know from it. A decision taken, a surprise found, a number measured.
+Report **per lane**, not only at the end. When a lane finishes, write one line
+before starting the next: the lane, and the single thing a person would want to
+know from it. A decision taken, a surprise found, a number measured. Started
+with `--parent`, that line is a `jaira note`, never a message: the parent gets
+a `SendMessage` for a question, a `needs you:`, a failure you cannot get past
+and the report at the end — each one costs it a whole turn.
 
 A dispatcher that stays silent for eight lanes and then summarises has eaten
 everything the human could have reacted to while it was still cheap to react.

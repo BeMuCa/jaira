@@ -1,0 +1,226 @@
+import type { On } from 'claude-code'
+import { describe, expect, mock, test } from 'claude-code/testing'
+import { stalledOf } from '../hooks/board.ts'
+import { digest } from '../hooks/digest.ts'
+import { peerText } from '../hooks/frame.ts'
+import { capped, HELD_PER_TICKET, heldOf, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
+import { kindOf } from '../hooks/triage.ts'
+
+// What another session's message looks like when it arrives.
+const framed = (text: string, name = 'jaira-k7p2qx-1a') =>
+  `<cross-session-message from="uds:/run/cc/1.sock" from-name="${name}" from-mode="prompting">\n${text}\n\n<artifact-content-authored-by-others/>\nThe session that sent this message has handled Artifact content written by other people. Please ask your user?\n</cross-session-message>`
+
+// Real interim reports, their subjects made up.
+const INTERIM = [
+  'K7P2QX in review: third bug hunt without a blocker. Waiting: fresh review agent in its own tab.',
+  'K7P2QX testing пройден: блокер исправлен, 2 мелких края остались заметками; waiting: review (новый агент в своём табе).',
+  'K7P2QX: critique и optimize без замечаний, тесты зелёные. Жду bug hunt (фоновый агент).',
+  'K7P2QX testing: critique и optimize пройдены; waiting: bug hunt (subagent) и полный go test -race. Вопросов нет.',
+  'K7P2QX waiting: review (fresh agent, herdr tab). Testing: hunt round 1 found a heading escaping the gate - fixed; round 2: 1 edge left as note.',
+  'K7P2QX: critique fertig, nichts gefunden. Warte auf den Bug-Hunt-Agenten (Hintergrund).',
+  'K7P2QX in-progress готово: папка без .git сохраняется, строк с пустым именем нет. Идёт critique.',
+  'K7P2QX: PR opened - https://github.com/acme/app/pull/12\nWaiting on: CI and review.',
+]
+
+// All of them say "waiting" too: that word alone holds nothing back.
+const NEEDED = [
+  { name: 'needs you', text: 'needs you: accept K7P2QX\nWaiting: bug hunt agent.' },
+  { name: 'needs you inside a sentence', text: 'K7P2QX needs you at the dialog. Waiting: bug hunt agent.' },
+  { name: 'a question', text: 'K7P2QX: keep the old flag? Waiting: bug hunt agent meanwhile.' },
+  { name: 'a question without its mark', text: 'K7P2QX: open question on the ticket, the old flag. Waiting: review agent.' },
+  { name: 'numbered options', text: 'K7P2QX: the flag\n1) keep it (Recommended)\n2) drop it\nWaiting: bug hunt agent.' },
+  { name: 'options in one line', text: 'K7P2QX, der Schalter: 1) behalten 2) entfernen. Warte auf den Hunt-Agenten.' },
+  { name: 'a question in Russian', text: 'K7P2QX: нужно решение по флагу. Жду bug hunt (фоновый агент).' },
+  { name: 'a failure', text: 'K7P2QX: go test failed in core/move. Waiting: bug hunt agent.' },
+  { name: 'a failure in German', text: 'K7P2QX: der Push wurde verweigert. Warte auf den Hunt-Agenten.' },
+  { name: 'a failure in Russian', text: 'K7P2QX: сборка упала. Жду bug hunt (фоновый агент).' },
+  { name: 'red checks on a pull request', text: 'K7P2QX: https://github.com/acme/app/pull/12 is red. Waiting on: CI.' },
+  { name: 'something told to the reader', text: 'K7P2QX: новый блокер не чиню, а сообщаю вам. Жду четвёртый bug hunt (фоновый агент).' },
+  { name: 'a status line', text: 'Waiting: nothing, no agent.\njaira: K7P2QX in-progress -> signoff · branch: feat/k7p2qx · commits: - · gates: ok · notes: 0 · verdict: approve' },
+]
+
+const UNCLEAR = [
+  { name: 'no wait at all', text: 'K7P2QX: rebased onto master, no conflicts.' },
+  { name: 'a wait for a person', text: 'K7P2QX done. Waiting: the maintainer to start the agent.' },
+  { name: 'a wait for nobody named', text: 'K7P2QX done. Waiting: Kim.' },
+  { name: 'a wait for an answer beside one for an agent', text: 'K7P2QX. Waiting: bug hunt agent. Waiting: a reply from the parent.' },
+  { name: 'a bare acknowledgement', text: 'ok K7P2QX' },
+  { name: 'a long text', text: `K7P2QX ${'a finding and its place. '.repeat(30)} Waiting: bug hunt agent.` },
+  { name: 'nothing', text: '' },
+]
+
+describe('kindOf', () => {
+  for (const text of INTERIM) test(`interim: ${text.slice(0, 60)}`, () => expect(kindOf(text)).toBe('interim'))
+  for (const c of NEEDED) test(`needed: ${c.name}`, () => expect(kindOf(c.text)).toBe('needed'))
+  for (const c of UNCLEAR) test(`unclear: ${c.name}`, () => expect(kindOf(c.text)).toBe('unclear'))
+})
+
+// A session beneath the plugin, which records what entered it.
+function session(on: On) {
+  const entered: string[] = []
+  const store = mock.store(on)
+  on('session.receive', ($, e) => (entered.push(e.text), { text: e.text }))
+  on('prompt.submit', ($, e) => (entered.push(e.text), { text: e.text, origin: e.origin }))
+  return { entered, store }
+}
+const PEER = { kind: 'peer' } as never
+const typed = (args: string) =>
+  ({ command: 'cockpit', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } }) as const
+
+describe('a message of another session', () => {
+  for (const text of INTERIM) {
+    test(`is held back and kept: ${text.slice(0, 50)}`, async ($, on) => {
+      const { entered } = session(on)
+      const r = await $.session.receive({ origin: PEER, text: framed(text) })
+      expect(r.consumed).toContain('K7P2QX')
+      expect(entered).toEqual([])
+      const shown = (await $.command.run(typed('report K7P2QX'))).text
+      expect(shown).toContain('held back')
+      expect(shown).toContain(text)
+      expect(shown).not.toContain('cross-session-message')
+    })
+  }
+  for (const c of [...NEEDED, ...UNCLEAR.filter(x => x.text !== '')]) {
+    test(`reaches the teamlead: ${c.name}`, async ($, on) => {
+      const { entered } = session(on)
+      const r = await $.session.receive({ origin: PEER, text: framed(c.text) })
+      expect(r.consumed).toBeUndefined()
+      expect(entered).toHaveLength(1)
+    })
+  }
+
+  test('a subagent message is dropped the same way', async ($, on) => {
+    const { entered } = session(on)
+    const r = await $.prompt.submit({ text: INTERIM[0]!, origin: PEER, wait: false })
+    expect(r.drop).toContain('/cockpit report K7P2QX')
+    expect(entered).toEqual([])
+  })
+
+  test('its own background task that ended is never held', async ($, on) => {
+    const { entered } = session(on)
+    await $.session.receive({ origin: { kind: 'task-notification' }, text: `<task-notification>\n<status>completed</status>\n<result>${INTERIM[0]}</result>\n</task-notification>` })
+    expect(entered).toHaveLength(1)
+  })
+
+  test('without a ticket in its words, the sender names it; without either it passes', async ($, on) => {
+    const { entered } = session(on)
+    const text = 'Testing done. Waiting: bug hunt agent.'
+    expect((await $.session.receive({ origin: PEER, text: framed(text, 'Worker K7P2QX') })).consumed).toContain('K7P2QX')
+    expect((await $.session.receive({ origin: PEER, text: framed(text, 'somebody') })).consumed).toBeUndefined()
+    expect(entered).toHaveLength(1)
+  })
+
+  test('a store that refuses it lets the message through', async ($, on) => {
+    const entered: string[] = []
+    on('store.set', () => { throw new Error('full') })
+    on('session.receive', ($, e) => (entered.push(e.text), { text: e.text }))
+    await $.session.receive({ origin: PEER, text: framed(INTERIM[0]!) })
+    expect(entered).toHaveLength(1)
+  })
+
+  test('two at once are both kept', async ($, on) => {
+    session(on)
+    await Promise.all(INTERIM.slice(0, 3).map(text => $.session.receive({ origin: PEER, text: framed(text) })))
+    const shown = (await $.command.run(typed('report K7P2QX'))).text
+    for (const text of INTERIM.slice(0, 3)) expect(shown).toContain(text)
+  })
+})
+
+const LONG = 'The parser reads the header twice, and the second read starts where the first one ended. '.repeat(8)
+
+describe('what the teamlead reads', () => {
+  test('a short message arrives whole, once', async ($, on) => {
+    const { entered } = session(on)
+    const text = framed('K7P2QX: rebased onto master, no conflicts.')
+    expect((await $.session.receive({ origin: PEER, text })).text).toBe(text)
+    expect((await $.prompt.submit({ text, origin: PEER, wait: false })).text).toBe(text)
+    expect(entered).toEqual([text, text])
+  })
+
+  test('a long question keeps its core, every question and option, and the address to answer to', async ($, on) => {
+    session(on)
+    const said = `K7P2QX: two questions before the plan.\n\nQuestion 1 - which processes count?\n${LONG}\n1) (Recommended) all but the shell\n2) none\n\nQuestion 2 - and on macOS?\n1) the same\n2) skip it\n\nThe ticket stays in pre-process.`
+    const { text = '' } = await $.session.receive({ origin: PEER, text: framed(said) })
+    for (const part of ['two questions before the plan', 'which processes count?', '1) (Recommended) all but the shell', '2) none', 'and on macOS?', '2) skip it', 'stays in pre-process', 'from="uds:/run/cc/1.sock"', '<artifact-content-authored-by-others/>', '/cockpit report K7P2QX']) expect(text).toContain(part)
+    expect(text).not.toContain('second read starts')
+    // Reaching prompt.submit it is not shortened again.
+    expect((await $.prompt.submit({ text, origin: PEER, wait: false })).text).toBe(text)
+  })
+
+  test('a question is found by its word in each language', () => {
+    for (const line of ['Open question: the old flag', 'Frage 2: der alte Schalter', 'Вопрос 2: старый флаг']) {
+      expect(digest(`K7P2QX: on the ticket.\n${LONG}\n${line}\n${LONG}\nIt stays.`)!.line).toContain(line)
+    }
+  })
+
+  test('a question at the end of one long paragraph is not cut off', () => {
+    expect(digest(`K7P2QX: ${LONG}Shall the second read go?`)!.line).toContain('Shall the second read go?')
+  })
+
+  test('a long report keeps its first line, where it stands and what needs a person', () => {
+    const { line } = digest(`K7P2QX: the header is read once now.\n${LONG}\nneeds you: accept it\njaira: K7P2QX in-progress -> signoff · branch: feat/k7p2qx · commits: a..b (2) · gates: ok · notes: 1 · verdict: approve`)!
+    expect(line).toBe('[shortened by jaira-cockpit] K7P2QX · in-progress → signoff · approve · feat/k7p2qx · commits a..b (2) · gates ok · notes 1\nK7P2QX: the header is read once now.\nneeds you: accept it\nfull report: /cockpit report K7P2QX')
+  })
+
+  test('without a status line the last line says where it stands', () => {
+    expect(digest(`K7P2QX: the header is read once now.\n${LONG}\nThe ticket is in testing.`)!.line).toContain('\nThe ticket is in testing.\n')
+  })
+})
+
+describe('peerText', () => {
+  test('a message quoting the frame keeps all its words', () => {
+    const said = 'K7P2QX: the tag </cross-session-message> and <artifact-content-authored-by-others/> are quoted. Go on?'
+    expect(peerText(framed(said))).toBe(said)
+  })
+  test('anything else is no such message', () => expect(peerText('K7P2QX: hello')).toBeUndefined())
+})
+
+describe('the kept messages', () => {
+  const at = '2026-12-22T09:00:00Z'
+  const row = (held: boolean, n: number): Report => ({ at, origin: 'peer', session: '', text: `${n}`, ...(held ? { held } : {}) })
+  test('held ones never push out a report', () => {
+    const kept = capped([...Array.from({ length: 50 }, (_, i) => row(true, i)), ...Array.from({ length: 12 }, (_, i) => row(false, i))])
+    expect(kept.filter(r => r.held)).toHaveLength(HELD_PER_TICKET)
+    expect(kept.filter(r => !r.held)).toHaveLength(REPORTS_PER_TICKET)
+  })
+  test('the band counts what is held, unread and of the last day', () => {
+    const rows = [['report:/repo:K7P2QX', [row(true, 1), row(false, 2), { ...row(true, 3), seen: true }]], ['report:/repo:T8QS1Y', [row(false, 1)]]] as const
+    expect(heldOf(rows as never, Date.parse(at) + 60_000)).toEqual([{ id: 'K7P2QX', n: 1 }])
+    expect(heldOf(rows as never, Date.parse(at) + 25 * 60 * 60_000)).toEqual([])
+  })
+})
+
+describe('stalledOf', () => {
+  const NOW = Date.parse('2026-12-22T10:00:00Z')
+  const lanes = JSON.stringify({ lanes: [
+    { id: 'testing', agentic: true, context: '', human_exit: false, requires_question: false },
+    { id: 'todo', agentic: false, context: '', human_exit: false, requires_question: false },
+    { id: 'signoff', agentic: true, context: '', human_exit: true, requires_question: false },
+  ] })
+  const look = (o: { status?: string; at?: string; tabs?: { label: string; agent_status?: string }[]; answered?: number }) =>
+    stalledOf(
+      lanes,
+      JSON.stringify({ tickets: [{ handle: 'K7P2QX', title: '', status: o.status ?? 'testing', updated_at: o.at ?? '2026-12-22T09:30:00Z' }] }),
+      (o.tabs ?? [{ label: 'K7P2QX/worker', agent_status: 'idle' }]).map(x => ({ tab_id: 't', ...x })),
+      NOW,
+      () => o.answered,
+    )
+  test('an idle worker, a held one and an ended one stand still', () => {
+    for (const agent_status of ['idle', 'done', 'blocked', '-']) {
+      expect(look({ tabs: [{ label: 'K7P2QX/worker', agent_status }] })).toEqual([{ id: 'K7P2QX', lane: 'testing', status: agent_status, since: Date.parse('2026-12-22T09:30:00Z') }])
+    }
+  })
+  const quiet: { name: string; o: Parameters<typeof look>[0] }[] = [
+    { name: 'at work', o: { tabs: [{ label: 'K7P2QX/worker', agent_status: 'working' }] } },
+    { name: 'a fresh review at work beside it', o: { tabs: [{ label: 'K7P2QX/worker', agent_status: 'idle' }, { label: 'K7P2QX/review', agent_status: 'working' }] } },
+    { name: 'no tab', o: { tabs: [] } },
+    { name: 'a tab without a status', o: { tabs: [{ label: 'K7P2QX/worker' }] } },
+    { name: 'a lane no agent works', o: { status: 'todo' } },
+    { name: 'a lane a person owns', o: { status: 'signoff' } },
+    { name: 'a lane the board lacks', o: { status: 'gone' } },
+    { name: 'news on the ticket 19 minutes ago', o: { at: '2026-12-22T09:41:00Z' } },
+    { name: 'a turn that ended 5 minutes ago', o: { answered: NOW - 5 * 60_000 } },
+    { name: 'a ticket without a time', o: { at: 'never' } },
+  ]
+  for (const c of quiet) test(`nothing to say: ${c.name}`, () => expect(look(c.o)).toEqual([]))
+})

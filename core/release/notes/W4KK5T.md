@@ -1,0 +1,4 @@
+- Expect fewer turns in a teamlead session: the cockpit holds a worker's interim reports ("testing done, waiting: bug hunt") back instead of waking the model. Read them under `Held back:` in the cockpit's frame or with `/cockpit report <id>`; questions, `needs you:`, failures and status lines still arrive.
+- Read a worker's message where it arrives: the cockpit passes short ones on whole and keeps the first line, the questions with their options and the status of a long one, instead of only the ticket id.
+- When the cockpit says a ticket `stands still`, look at its worker: its tab was not working and the ticket had no news for 20 minutes. It says so once per standstill.
+- Run `jaira update --roles` so workers and dispatchers write where they stand onto the ticket and message the teamlead only for a question, a `needs you:`, a failure or the final report.

@@ -3,18 +3,18 @@ import type { ElementTable, EngineInterface, Register } from 'claude-code'
 import type { BoardView, CacheState, ThreadTally } from '../types'
 import {
   acceptTreeFor, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, stalledOf, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type NoteClass, type Option, type Waiting,
 } from './board.ts'
 import { cacheView, dollars, guard, isPersonsPrompt, ttlMs, windowsUsed } from './cache.ts'
-import { digest, reportLine } from './digest.ts'
+import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
 import {
-  agentName, AGENT_ORIGINS, clipReport, DIGESTED, isAgentReport, isUnscoped, keyOf, listReports, NOTIFICATION,
-  projectKeys, reportArgs, REPORTS_PER_TICKET, rewriteRow, showReport, stamp, TICKETS, type Report,
+  agentName, AGENT_ORIGINS, capped, clipReport, heldOf, DIGESTED, isAgentReport, isUnscoped, keyOf, listReports, NOTIFICATION,
+  projectKeys, reportArgs, rewriteRow, showReport, stamp, TICKETS, type Report,
 } from './filter.ts'
-import { body, source } from './frame.ts'
+import { body, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, stoneOf, workerKey, workersOf } from './overview.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
@@ -22,14 +22,16 @@ import {
   acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
-import { overviewWords, t } from './texts.ts'
+import { filterWords, overviewWords, t } from './texts.ts'
+import { kindOf, ROUTE } from './triage.ts'
 import { answer as answerThread, answerLine, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, listThreads, moved, parseFiling, recent, settled, tally, titled, untitled, watched, whenOf, type Ask, type Thread } from './threads.ts'
 
 // The engine follows `$` only into functions declared in this same file, and
 // a module hooks each event once: so every call on `$` is here, one hook per
 // event, and the other files are rules and words that take plain values.
 //
-// The parts: the noise filter (agent reports as one line, /cockpit report);
+// The parts: the noise filter (an agent's interim report held back, a long
+// one shortened, /cockpit report);
 // the band above the prompt (tickets waiting for a person with Accept / Give
 // back / Explain / Discuss, context and cache, conversation threads); the
 // cache guard; the status line; the pane per ticket; the message pane for an
@@ -54,6 +56,7 @@ const choosingAtom = atom({ plugin: 'jaira-cockpit', key: 'choosing' } as const,
 const seenAtom = atom({ plugin: 'jaira-cockpit', key: 'seen' } as const, null)
 const paneAtom = atom({ plugin: 'jaira-cockpit', key: 'paneTicket' } as const, null)
 const minuteAtom = atom({ plugin: 'jaira-cockpit', key: 'minute' } as const, 0)
+const heldAtom = atom({ plugin: 'jaira-cockpit', key: 'held' } as const, [])
 const noticeAtom = atom({ plugin: 'jaira-cockpit', key: 'notice' } as const, null)
 const messageAtom = atom({ plugin: 'jaira-cockpit', key: 'message' } as const, null)
 const explainedAtom = atom({ plugin: 'jaira-cockpit', key: 'explained' } as const, {})
@@ -168,6 +171,10 @@ let reading = false
 // has a tab, so it runs at most every REAP_EVERY_MS, not with each refresh.
 let reapedAt: number | undefined
 const REAP_EVERY_MS = 10 * 60_000
+// What refreshBoard last read, for wakeForStalled: each board's lanes and
+// tickets as jaira printed them, and the Herdr tabs.
+let lastLook: { boards: { lanes: string; list: string }[]; tabs: Tab[] } | undefined
+const STALLED_PREFIX = 'stalled:'
 
 // ── shared helpers ───────────────────────────────────────────────────────
 
@@ -250,28 +257,59 @@ function keep($: EngineInterface, ticket: string, report: Report): Promise<void>
     // Delete first so the key moves to the end of the store's insertion order:
     // the first keys are then the tickets heard from longest ago.
     await $.store.delete(key)
-    await $.store.set(key, [{ ...report, text: clipReport(report.text) }, ...before].slice(0, REPORTS_PER_TICKET))
+    await $.store.set(key, capped([{ ...report, text: clipReport(report.text) }, ...before]))
     const tickets = projectKeys(await $.store.keys(), root)
     for (const old of tickets.slice(0, Math.max(0, tickets.length - TICKETS))) await $.store.delete(old)
   })
 }
 
-// The text the conversation gets instead, with the report kept; undefined
-// when it passes on unchanged.
-async function shorten($: EngineInterface, text: string, origin: string, agent?: string): Promise<string | undefined> {
-  if (DIGESTED.test(text)) return undefined
+// What becomes of an agent's message: `held` names its ticket, and the message
+// is kept without reaching the conversation (triage.ts says which); `text` is
+// what the conversation gets instead, the report kept; neither, and it passes
+// on as it came. A held message is kept before it is taken away: where the
+// store refuses it, this throws and the hook's .catch lets it through.
+async function sorted($: EngineInterface, text: string, origin: string, agent?: string): Promise<{ held?: string; text?: string }> {
+  if (DIGESTED.test(text)) return {}
   const report = NOTIFICATION.exec(text)?.[0] ?? text
-  const short = digest(report)
-  if (short === undefined) return undefined
-  await keep($, short.ticket, {
-    at: new Date().toISOString(),
-    origin: source(report, origin, agent),
-    session: await sessionId($),
-    text: report,
-  })
-  const named = pullRequestsIn(report)
-  if (named.length > 0) $.clock.after(0, () => void followNamed($, named, short.ticket))
-  return text.replace(report, () => short.line)
+  const said = peerText(report) ?? report
+  // The sender's name stands in where its words name no ticket.
+  const ticket = statusLineOf(said)?.ticket ?? ticketOf(said) ?? ticketOf(peerName(report))
+  if (ticket === undefined) return {}
+  const row = { at: new Date().toISOString(), origin: source(report, origin, agent), session: await sessionId($), text: report }
+  const follow = () => {
+    const named = pullRequestsIn(said)
+    if (named.length > 0) $.clock.after(0, () => void followNamed($, named, ticket))
+  }
+  // A background task that ended is no worker reporting on its way.
+  if (origin !== 'task-notification' && ROUTE[kindOf(body(said))] === 'keep') {
+    await keep($, ticket, { ...row, held: true })
+    await refreshHeld($)
+    follow()
+    return { held: ticket }
+  }
+  const short = digest(said)
+  if (short !== undefined) await keep($, short.ticket, row)
+  follow()
+  return short === undefined ? {} : { text: text.replace(said, () => short.line) }
+}
+
+// The held messages nobody has read yet, for the band. Best-effort: a store
+// that cannot be read leaves the row as it is.
+async function refreshHeld($: EngineInterface): Promise<void> {
+  try {
+    const now = await $.clock.now()
+    const held = await locked(async () => {
+      const keys = projectKeys(await $.store.keys(), await project($)).reverse()
+      return heldOf(await Promise.all(keys.map(async k => [k, await stored($, k)] as const)), now)
+    })
+    await update($, heldAtom, () => held)
+  } catch {}
+}
+
+// The ticket pane: its reports, held ones too.
+async function openTicket($: EngineInterface, id: string): Promise<void> {
+  await update($, paneAtom, () => id)
+  await $.ui.open({ id: PANE, title: t.paneTitle(id) })
 }
 
 async function stored($: EngineInterface, key: string): Promise<Report[]> {
@@ -282,7 +320,7 @@ async function stored($: EngineInterface, key: string): Promise<Report[]> {
 // the ticket empty. The project is taken inside it: read and write one key.
 async function reports($: EngineInterface, args: string): Promise<string> {
   const { ticket, all } = reportArgs(args)
-  return locked(async () => {
+  const shown = await locked(async () => {
     const root = await project($)
     if (ticket === '') {
       const keys = projectKeys(await $.store.keys(), root).reverse()
@@ -290,6 +328,8 @@ async function reports($: EngineInterface, args: string): Promise<string> {
     }
     return showReport(ticket, await readReports($, keyOf(root, ticket)), all)
   })
+  await refreshHeld($)
+  return shown
 }
 
 // A ticket's kept reports, marked read: shown once, the next report call
@@ -382,6 +422,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   }
   const view: BoardView = snapshotOf(lanes.stdout, list.stdout, tabs, agents, me)
   const lists = [list.stdout]
+  const looked = [{ lanes: lanes.stdout, list: list.stdout }]
   // Every other board of the repository, each by its own lanes: a ticket
   // there waits in a lane today's board may not have. A board whose read
   // fails — a jaira whose lanes take no --board — is left out, not the band.
@@ -393,6 +434,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
     ])
     if (l?.exitCode !== 0 || li?.exitCode !== 0) continue
     lists.push(li.stdout)
+    looked.push({ lanes: l.stdout, list: li.stdout })
     const other = snapshotOf(l.stdout, li.stdout, tabs, agents, me)
     view.waiting.push(...other.waiting)
     view.theirs.push(...other.theirs)
@@ -400,6 +442,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
     view.counts.review += other.counts.review
     view.counts.person += other.counts.person
   }
+  lastLook = { boards: looked, tabs }
   await update($, boardAtom, () => view)
   await settleMoved($, b.dir, lists)
   // What an Explain chat wrote back onto the tickets the band shows, Explain
@@ -482,6 +525,34 @@ async function reapMerged($: EngineInterface): Promise<void> {
   if (script === undefined) return
   const [sh = 'bash', spawn = ''] = script
   await run($, [sh, spawn.replace(/spawn\.sh$/, 'reap.sh'), board.repo], board.repo, 120_000)
+}
+
+// A worker that stands still wakes the teamlead, once per standstill: what is
+// held back above costs nothing, so nobody would notice one that stopped. Run
+// from the minute timer, not at the start, as reapMerged. One session says it
+// - the ticket's parent session while that listens, else whichever looks
+// first: the store all sessions share holds the last sign it was said for,
+// and only a later one makes a new standstill.
+async function wakeForStalled($: EngineInterface): Promise<void> {
+  if (await carries($)) return
+  if (!board || lastLook === undefined) return
+  const { boards, tabs } = lastLook
+  const now = await $.clock.now()
+  const records = await readRecords($)
+  const answeredAt = (id: string) => carrierOf(records, id)?.lastAnswerAt
+  const root = await project($)
+  for (const { id, lane, status, since } of boards.flatMap(b => stalledOf(b.lanes, b.list, tabs, now, answeredAt))) {
+    const key = `${STALLED_PREFIX}${root}:${id}`
+    const said = (await $.store.get(key)) as number | undefined
+    if (said !== undefined && said >= since) continue
+    const parent = (await noteOn($, board.dir, id, 'parent session'))?.text.split(/\s/)[0]?.replace(/`/g, '') ?? ''
+    const socket = parent.replace(/^uds:/, '')
+    if (parent.startsWith('uds:') && socket !== (await $.env.get('CLAUDE_CODE_MESSAGING_SOCKET')) && await $.fs.exists(socket).catch(() => false)) continue
+    await $.store.set(key, since)
+    void $.prompt.submit({ text: t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)) })
+  }
+  const keys = (await $.store.keys()).filter(k => k.startsWith(STALLED_PREFIX))
+  for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await $.store.delete(old)
 }
 
 // Once a session, when the board is found: a jaira older than the cockpit
@@ -2455,7 +2526,7 @@ export const register: Register = (on, options) => {
     await $.tool.register({
       name: 'report',
       description:
-        'Returns the full text of the agent reports and task-notifications about one jaira ticket that reached this conversation shortened to one line, newest first — only those not read yet, unless all is true. Without a ticket, lists the tickets that have kept reports.',
+        'Returns the full text of the agent reports and task-notifications about one jaira ticket that reached this conversation shortened, or were held back from it as interim reports, newest first — only those not read yet, unless all is true. Without a ticket, lists the tickets that have kept reports.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -2472,9 +2543,11 @@ export const register: Register = (on, options) => {
     })
     await refreshBoard($)
     await refreshCache($)
+    await refreshHeld($)
     // The board moves while nobody types; the countdown moves with the clock.
     $.clock.every(60_000, () => {
-      void refreshBoard($).then(() => reapMerged($))
+      void refreshBoard($).then(() => wakeForStalled($)).then(() => reapMerged($))
+      void refreshHeld($)
       void refreshCache($)
       void update($, minuteAtom, n => n + 1)
     })
@@ -2487,7 +2560,11 @@ export const register: Register = (on, options) => {
       untouched.add(e.text)
       return next(e)
     }
-    const text = await shorten($, e.text, e.origin.kind)
+    const { held, text } = await sorted($, e.text, e.origin.kind)
+    // Taken here, another session's message starts no turn and leaves no row.
+    if (held !== undefined) return { consumed: t.heldReason(held) }
+    // What passes whole reaches prompt.submit next: sorted once is enough.
+    if (text === undefined) untouched.add(e.text)
     return next(text === undefined ? e : { ...e, text })
   }).catch(($, e, next) => next(e))
 
@@ -2497,7 +2574,9 @@ export const register: Register = (on, options) => {
     if (AGENT_ORIGINS.has(e.origin.kind)) {
       // A background task of this session always reports in its own block.
       if (e.origin.kind === 'task-notification' && !NOTIFICATION.test(e.text)) return next(e)
-      const text = await shorten($, e.text, e.origin.kind, agentName(e))
+      const { held, text } = await sorted($, e.text, e.origin.kind, agentName(e))
+      // A subagent's message comes this way alone; a drop starts no turn.
+      if (held !== undefined) return { drop: t.heldReason(held) }
       if (text === undefined) return next(e)
       shortened.set(e.text, text)
       // A row that never came keeps nothing alive for long.
@@ -2565,8 +2644,7 @@ export const register: Register = (on, options) => {
     if (sub === 'threads') return { text: listThreads(threads, turn, t.threadsTitle, t.threadsNone) }
     if (sub === 'ticket' && rest[0]) {
       const id = rest[0].toUpperCase()
-      await update($, paneAtom, () => id)
-      await $.ui.open({ id: PANE, title: t.paneTitle(id) })
+      await openTicket($, id)
       return { text: t.paneTitle(id) }
     }
     return { text: t.usageText }
@@ -2577,6 +2655,7 @@ export const register: Register = (on, options) => {
     const view = await read($, boardAtom)
     const cache = await read($, cacheAtom)
     const counts = await read($, threadsAtom)
+    const held = await read($, heldAtom)
     const notice = await read($, noticeAtom)
     const explained = await read($, explainedAtom)
     const decided = await read($, decidedAtom)
@@ -2599,7 +2678,7 @@ export const register: Register = (on, options) => {
       ...(view !== null ? [t.workers(view.counts.worker), t.reviews(view.counts.review), t.waitingFor(view.counts.person)] : []),
       ...(used !== '' ? [used] : []),
     ]
-    if (head.length === 0 && waiting.length === 0 && theirs.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && notice === null && release === null) return next(e)
+    if (head.length === 0 && waiting.length === 0 && theirs.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null) return next(e)
     const table = $.ui.resolve(e)
     const { Box, Button, Text } = table
     const plain = e.surface === 'terminal' ? true : undefined
@@ -2695,6 +2774,15 @@ export const register: Register = (on, options) => {
             <Button key={`decision-${id}`} label={t.readDecision} onPress={() => void readDecision($, id, text)} />
           </Box>
         ))}
+        {held.length > 0
+          ? (
+            <Box flexDirection="row">
+              <Text dimColor>{t.heldTitle} </Text>
+              {held.slice(0, BAND_TICKETS).map(x => <Button key={`held-${x.id}`} label={t.heldCount(x.id, x.n)} onPress={() => void openTicket($, x.id)} />)}
+              {held.length > BAND_TICKETS ? <Text dimColor> {t.heldMore(held.length - BAND_TICKETS)}</Text> : null}
+            </Box>
+          )
+          : null}
         {theirs.length > 0
           ? (
             <Box flexDirection="row" marginTop={1}>
@@ -3171,6 +3259,7 @@ export const register: Register = (on, options) => {
     if (id === null) return nothingPane({ Box, Button, Text }, 'ticket-head', { key: 'ticket-close', onPress: () => void $.ui.close({ id: PANE }) })
     // Opening a ticket reads its reports: they count as read, as after report.
     const kept = await locked(async () => readReports($, keyOf(await project($), id)))
+    if (kept.some(r => r.held === true && r.seen !== true)) $.clock.after(0, () => void refreshHeld($))
     let csv = ''
     try {
       csv = await $.fs.read(`${await home($)}/.jaira/metrics.csv`)
@@ -3185,7 +3274,7 @@ export const register: Register = (on, options) => {
         {kept.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : null}
         {kept.map((r, i) => (
           <Box key={`r-${i}`} flexDirection="column">
-            <Text dimColor>── {stamp(r.at)} · {r.origin} ──</Text>
+            <Text dimColor>── {stamp(r.at)} · {r.origin}{r.held === true ? ` · ${filterWords.held}` : ''} ──</Text>
             <Text>{body(r.text)}</Text>
           </Box>
         ))}

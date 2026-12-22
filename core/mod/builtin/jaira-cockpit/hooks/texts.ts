@@ -329,11 +329,21 @@ export const t = {
   workersNone: 'No agent carries a ticket of this board.',
   workersNoBoard: 'No jaira board here.',
   paneTitle: (id: string) => `Ticket ${id}`,
+  // The band's row for messages kept without a turn, and what the chat says
+  // where the engine shows a reason.
+  heldTitle: 'Held back:',
+  heldCount: (id: string, n: number) => `${id} ${n}`,
+  heldMore: (n: number) => `+${n} more: /cockpit report`,
+  heldReason: (id: string) => `interim report on ${id} held back - /cockpit report ${id}`,
+  // The line that wakes the teamlead for a worker nothing moves any more.
+  toSessionStalled: (id: string, lane: string, how: string, minutes: number) =>
+    `jaira-cockpit: ${id} stands still in ${lane}: its worker's tab is ${how} and nothing new came for ${minutes} min. Read its last note (jaira show ${id} --json), then tell the worker to go on or start a new one.`,
+  stalledHow: (status: string) => (status === 'blocked' ? 'held at an approval dialog' : status === '-' ? 'open but its claude has ended' : 'idle'),
   paneReports: 'Reports',
   paneUsage: 'Usage per agent',
   paneNothing: 'nothing recorded yet',
   usageText:
-    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  full text of the agent reports shortened for a ticket that were not read yet, newest first; all: the older ones too; without an id, the tickets that have some\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        a pane with the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it',
+    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  full text of the agent reports shortened or held back for a ticket that were not read yet, newest first; all: the older ones too; without an id, the tickets that have some\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        a pane with the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it',
 }
 
 // The noise filter's own words: the digest line and /cockpit report.
@@ -343,6 +353,7 @@ export const filterWords = {
   marker: '[shortened by jaira-cockpit]',
   question: 'question',
   needsYou: 'needs you',
+  held: 'held back',
   fullReport: 'full report',
   // The fields of a worker's status line, as the digest names them.
   commits: 'commits',

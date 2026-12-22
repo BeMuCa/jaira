@@ -898,8 +898,15 @@ roles. Claude Code loads it by itself from the next session on — from
 `--project` once you have trusted the workspace. Without that install nothing
 changes for anybody.
 
-- Agent reports and task notifications that name a ticket reach the chat as
-  one line, marked as shortened; `/cockpit report <id>` shows them whole.
+- A worker's interim report ("testing done, waiting: bug hunt") is held back:
+  it starts no turn of the model. The frame counts it under `Held back:`, a
+  press on the ticket shows it. Questions, `needs you:`, failures, status lines
+  and anything the mod is not sure about still reach the chat.
+- Of what reaches the chat, short reports arrive whole; a long one is marked
+  as shortened and keeps its first line, its questions and options, and where
+  the work stands. `/cockpit report <id>` shows held and shortened ones whole.
+- A worker whose tab is not working and whose ticket had no news for 20 minutes
+  is reported to the chat once, in the ticket's parent session where that runs.
 - Everything the mod shows sits in one frame above the prompt, titled
   `jaira-cockpit`; its head line counts the workers and reviews at work (their
   Herdr tabs, or this session's subagents) and the tickets waiting for you,

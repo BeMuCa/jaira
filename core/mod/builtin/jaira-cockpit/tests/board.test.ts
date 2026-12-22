@@ -1149,6 +1149,59 @@ describe('waiting for you', () => {
     expect(ran(w, 'bash', REAP)).toHaveLength(2)
   })
 
+  // W4KK5T: a worker that stands still wakes the teamlead, once per standstill.
+  const still = (id: string, at: string) => ({ handle: id, title: id, status: 'critique', updated_at: at })
+  const said = (w: World) => w.submitted.filter(x => x.includes('stands still'))
+  // mock.clock starts at 1_000_000 ms, 16 minutes past midnight of 1970.
+  const T0 = '1970-01-01T00:16:00Z'
+
+  test('a worker that stands still wakes the teamlead once, and again only after new signs of life', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets.push(still('T8QS1Y', T0))
+    w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
+    await startSession($)
+    for (let i = 0; i < 18; i++) await w.clock.advance(60_000)
+    expect(said(w)).toEqual([])
+    for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
+    expect(said(w)).toHaveLength(1)
+    expect(said(w)[0]).toMatch(/^jaira-cockpit: T8QS1Y stands still in critique: its worker's tab is idle and nothing new came for 20 min\./)
+    for (let i = 0; i < 30; i++) await w.clock.advance(60_000)
+    expect(said(w)).toHaveLength(1)
+    // The ticket moves, and stops again.
+    w.tickets.splice(w.tickets.findIndex(x => (x as { handle: string }).handle === 'T8QS1Y'), 1, still('T8QS1Y', '1970-01-01T01:14:00Z'))
+    for (let i = 0; i < 30; i++) await w.clock.advance(60_000)
+    expect(said(w)).toHaveLength(2)
+  })
+
+  test('a standstill is left to the ticket\'s parent session while that listens', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets.push(still('T8QS1Y', T0))
+    w.bodies.T8QS1Y = '- **2026-11-20 10:00 · Alex** — parent session: uds:/run/lead.sock\n'
+    w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
+    w.files.set('/run/lead.sock', '')
+    await startSession($)
+    for (let i = 0; i < 30; i++) await w.clock.advance(60_000)
+    expect(said(w)).toEqual([])
+    w.files.delete('/run/lead.sock')
+    await w.clock.advance(60_000)
+    expect(said(w)).toHaveLength(1)
+  })
+
+  test('a held message shows in the frame by ticket, until its pane was read', async ($, on) => {
+    const w = world(on, { herdr: true })
+    await startSession($)
+    // The band counts a day from the clock beneath; reports carry the wall's.
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(text).toContain('No agent reports')
+    await $.session.receive({ origin: { kind: 'peer' } as never, text: 'T8QS1Y: testing done. Waiting: bug hunt agent.' })
+    expect(w.submitted).toEqual([])
+    const ui = await $.ui.render(BAND)
+    expect(JSON.stringify(ui)).toContain('Held back:')
+    expect(JSON.stringify(ui)).toContain('T8QS1Y 1')
+    await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(JSON.stringify(await $.ui.render(BAND))).not.toContain('Held back:')
+  })
+
   test('a tab spawn.sh opened runs no reap.sh, though its role line comes only after the start', async ($, on) => {
     const w = world(on, { herdr: true })
     await startSession($)

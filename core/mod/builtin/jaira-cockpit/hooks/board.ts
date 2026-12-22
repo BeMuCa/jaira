@@ -4,7 +4,7 @@
 // so it is the same in both dispatch modes and with Herdr tabs. register.tsx
 // runs the commands; this file only reads what they printed.
 
-import type { Tab } from './sessions.ts'
+import { carrierTab, type Tab } from './sessions.ts'
 
 export type Waiting = {
   id: string
@@ -93,6 +93,7 @@ type Ticket = {
   // absent: unknown, a verdict from before jaira counted rounds).
   round?: number
   review_round?: number
+  updated_at?: string
 }
 
 export function parse<T>(json: string): T | undefined {
@@ -155,6 +156,34 @@ export const WORKING = new Set(['pending', 'running', 'waiting'])
 // A Herdr tab whose agent is in its turn: at work, or held at an approval
 // dialog (`blocked`) that ends only when a person answers it.
 export const IN_TURN = new Set(['working', 'blocked'])
+
+// How long a worker may stand still before the teamlead hears of it.
+export const STALLED_MS = 20 * 60_000
+
+export type Stalled = { id: string; lane: string; status: string; since: number }
+
+// The tickets whose worker stands still: in a lane an agent works, the
+// worker's tab open and not working, no other tab of the ticket at work - a
+// fresh review runs in its own while the worker waits - and neither the
+// ticket nor the worker heard of for STALLED_MS. since is the last sign of
+// either; answeredAt says when the ticket's worker last ended a turn. A tab
+// without a status says nothing.
+export function stalledOf(lanesJson: string, listJson: string, tabs: readonly Tab[], now: number, answeredAt: (id: string) => number | undefined): Stalled[] {
+  const lanes = new Map((parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []).map(l => [l.id, l]))
+  const out: Stalled[] = []
+  for (const t of parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []) {
+    const lane = lanes.get(t.status)
+    if (lane === undefined || !lane.agentic || lane.terminal === true || isPersons(lane)) continue
+    const own = tabs.filter(x => x.label.startsWith(`${t.handle}/`))
+    const status = carrierTab(own, t.handle)?.agent_status
+    if (status === undefined || own.some(x => x.agent_status === 'working')) continue
+    const since = Math.max(Date.parse(t.updated_at ?? ''), answeredAt(t.handle) ?? 0)
+    // Number.isNaN: a ticket without a time is never judged.
+    if (Number.isNaN(since) || now - since < STALLED_MS) continue
+    out.push({ id: t.handle, lane: t.status, status, since })
+  }
+  return out
+}
 
 // The tickets waiting in a lane a person owns: those of the person this
 // session is (`me`, their name and aliases from `jaira whoami`) or of nobody,
