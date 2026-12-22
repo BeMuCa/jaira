@@ -116,3 +116,10 @@ test('Ctrl-K and Cmd-K search, also from a field, never over a dialog', async ()
   for (const where of ['dialog', '[role="dialog"]'])
     assert.equal(searchKey(press('k', { ctrlKey: true, target: inside(where) })), false, where);
 });
+
+test('z, c and b are quiet with focus inside the ticket panel; m is not, and outside all work', () => {
+  const panel = inside('[data-ticket-panel]');
+  for (const k of ['z', 'c', 'b']) assert.equal(boardKey(press(k, { target: panel })), null, k);
+  assert.equal(boardKey(press('m', { target: panel })), 'move');
+  assert.deepEqual(['z', 'c', 'b', 'm'].map((k) => boardKey(press(k))), ['widen', 'band', 'board', 'move']);
+});
