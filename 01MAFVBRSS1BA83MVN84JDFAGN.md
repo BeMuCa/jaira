@@ -22,7 +22,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-22T21:43:47Z
-updated-at: 2026-12-22T21:46:20Z
+updated-at: 2026-12-22T21:46:23Z
 updated-by: Sascha
 ---
 
@@ -42,4 +42,4 @@ updated-by: Sascha
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-22 21:46 · Sascha** — Plan fuer den 23.12.2026 (Alex): zuerst Alex' Einwaende sammeln und den Plan von vorn durchgehen, vorher nichts bauen, auch den Versuch nicht. Dann: 1. Weg B bestaetigen oder aendern; 2. die offenen Fragen aus dem Kontext beantworten; 3. Berks Antwort einholen; 4. erst danach den Versuch starten; 5. nach dem Versuch in Tickets schneiden und ueber 1K3RA8 und EZ3V6D entscheiden.
