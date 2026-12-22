@@ -23,7 +23,7 @@ related:
 follows: 01MAECYZV0ETHTYEM3JRXT42NY
 commits: []
 created-at: 2026-12-22T08:37:03Z
-updated-at: 2026-12-22T09:02:12Z
+updated-at: 2026-12-22T09:09:31Z
 updated-by: Sascha
 claimed-by: NX2CFP-3391375
 claimed-at: 2026-12-22T08:37:29Z
@@ -31,13 +31,14 @@ question: ""
 outcome-what: "docs/WORKER-MESSAGE-EVAL.md: rules, Haiku and laya measured on 260 real worker messages, with a recommendation"
 outcome-why: Nobody knew whether a small model misses questions; now there are numbers to decide W4KK5T and XT42NY on
 outcome-resolves: "Build the filter with rules and Haiku, no foreman, no laya"
-review-summary: |-
-  docs/WORKER-MESSAGE-EVAL.md 'Result': the claim that the needs-you line does most of the work is false, only 2 of the 20 waiting messages carry it; say where the misses come from instead
-  docs/WORKER-MESSAGE-EVAL.md 'Recommendation' 3: 'laya is not better than Haiku' hides that it misses fewer alone; state the real reason
-round: 2
-back-from: critique
+review-summary: none
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: none
+test-verdict: "fail: rerun section of docs/WORKER-MESSAGE-EVAL.md does not repeat the measurement; go build, vet, go test ./... green (RC=0)"
+hunt-verdict: "fail: bughunt done at bc7910be0, 3 change (2 blocker), 0 pre-existing"
 ---
 
 # Messen, ob laya, Haiku oder feste Regeln entscheiden koennen, welche Worker-Nachricht den Teamlead braucht
@@ -51,7 +52,7 @@ back-count: 1
 - [x] Trainings- und Pruefbeispiele sind getrennt; keine Nachricht desselben Tickets liegt in beiden
   proof: split.py asserts no shared ticket; docs/WORKER-MESSAGE-EVAL.md section Data: 227 train, 260 test
 - [x] Regeln, Haiku und laya sind auf denselben Pruefbeispielen gemessen: uebersehene Fragen, unnoetige Weckrufe, Enthaltungen, Zeit, Token
-  proof: docs/WORKER-MESSAGE-EVAL.md section 'Result on the 260 test messages', both tables
+  proof: docs/WORKER-MESSAGE-EVAL.md 'Result on the 260 test messages', both tables; reproduced by score.py
 - [x] laya laeuft ueber uv in eigener Umgebung; Installationsschritte, Groesse der Modelldateien und Speicherbedarf stehen am Ticket
   proof: docs/WORKER-MESSAGE-EVAL.md section 'laya setup' and the needs column; ticket note 'laya: uv venv'
 - [x] Empfehlung in wenigen Zeilen: welcher Weg, oder keiner; Pflicht ist keine uebersehene Frage, und die Zahl der Pruefbeispiele steht dabei
@@ -59,7 +60,7 @@ back-count: 1
 - [x] Kein Text aus echten Nachrichten in Commit, Ticket oder Release-Note
   proof: 6-word-overlap check of the doc against all 487 messages: none; no release note, nothing user-visible
 - [x] Haiku heisst immer die neueste Haiku-Version (heute 5.5, spaeter die naechste), ueber den Alias statt einer festen Versionsnummer; nie 4.5. Das tatsaechlich benutzte Modell steht im Ergebnis (Entscheidung Alex 22.12.2026)
-  proof: haiku.py uses --model haiku; modelUsage names claude-haiku-5-5 in all 520 answers; docs/WORKER-MESSAGE-EVAL.md table note
+  proof: haiku.py asks for the alias haiku; modelUsage names claude-haiku-5-5 in all 1040 answers; docs/WORKER-MESSAGE-EVAL.md names it under the time table
 
 ## Options
 
@@ -91,3 +92,10 @@ back-count: 1
 - **2026-12-22 09:00 · Sascha** — laya: uv venv --python 3.12 .venv; uv pip install --python .venv/bin/python laya==0.6.0. Umgebung 5,7 GB, Modelldateien 1,8 GB, GPU-Speicher 1,7 GB, RAM 2,4 GB, Training 3,5 min auf 227 Beispielen. Klassen am Ende: 220 Teamlead, 0 Vorarbeiter, 267 ablegen. Einschraenkung: die Regeln schrieb jemand, der beim Sortieren der strittigen auch Pruefnachrichten gesehen hatte.
 - **2026-12-22 09:01 · Sascha** — critique: 'needs you:' ist nicht der Hebel (nur 2 von 20 wartenden tragen die Zeile, die Notiz 'Empfehlung' ist darin falsch); 6 der 13 von Regeln oder Haiku uebersehenen Nachrichten stammen von einem Ticket mit Push-Bitten in ein fremdes Repo. laya uebersieht allein weniger als Haiku, Begruendung korrigieren.
 - **2026-12-22 09:02 · Sascha** — Korrektur zur Empfehlung: 'needs you:' ist nicht der wichtigste Hebel, nur 2 von 20 wartenden tragen sie. Richtig: spaetere Nachrichten (ab 22.11.) waren leichter, 0 von 20 wartenden uebersehen; wuerde jede Bitte an einen Menschen die Zeile tragen, fingen die Regeln sie immer.
+- **2026-12-22 09:02 · Sascha** — waiting: bug hunt (subagent) since 10:02
+- **2026-12-22 09:06 · Sascha** — bughunt: change: blocker: docs/WORKER-MESSAGE-EVAL.md:108-111 - class: the listed steps do not repeat the measurement, one step silently returns old results; example: haiku.py skips every id already in haiku.json, so a rerun makes 0 model calls, exits 0 and prints the old claude-haiku-5-5 answers as if the newest Haiku had been measured. Same section: laya_run.py without an argument ends in IndexError (needs 0.8b); score.py ends in FileNotFoundError without haiku-oldrubric.json and haiku-run2.json, and the order names neither haiku2.py nor anything that writes the first; ran: haiku.py with a claude stub in PATH (0 calls, 260 of 260, exit 0), laya_run.py, score.py with each file missing, all in a private copy
+- **2026-12-22 09:06 · Sascha** — bughunt: change: blocker: docs/WORKER-MESSAGE-EVAL.md:58,89 - class: a stated number does not match the stored data as the sentence describes it; examples: line 89 says two Haiku runs disagreed on 6 of 260, the files give 7, both by label and by wake/file. Line 58 says from 2026-11-22 on 149 messages, 51 teamlead, 20 waiting, but score.py cuts at 2026-11-22T12:02; the whole day gives 155, 53 and 21. No way misses one of the 21 either, so the conclusion stands, but line 62 (2 of 20) and line 84 (0 in 20) use the same cut; ran: recount over split.json, haiku.json, haiku-run2.json, raw.json; score.py reproduces the result table
+- **2026-12-22 09:06 · Sascha** — bughunt: change: docs/WORKER-MESSAGE-EVAL.md:85 - class: a stated condition of the comparison does not match how it was run; example: the doc says Haiku got the same description of the classes as Opus, but labels.json is from 09:42 and rubric.md was changed at 09:53, after the decision on the disputed ones; the reported Haiku runs used the changed text. The doc also leaves out the earlier Haiku run on the same 260 messages with the old text (4 missed, 2 of 49 waiting, 17 needless wakes). Edge: the ranking does not depend on it; read: file times, label.py, haiku.py; ran: score.py (row haiku-oldrubric)
+- **2026-12-22 09:06 · Sascha** — hunt report: 3 findings, all change (2 blocker, 1 edge), notes on HN9YXE | docs/WORKER-MESSAGE-EVAL.md read whole, plus the scripts outside the repo that its numbers rest on | not blind: jaira show was run in full before the skill was read, so goal, outcome and notes were seen. Opus labels were not redone, single labels not judged; laya source only searched. laya time is not stable: a second run gave 0.14 s median instead of 0.34 s, cause not checked
+- **2026-12-22 09:07 · Sascha** — bughunt: done at bc7910be0 - 3 findings (3 change, 0 pre-existing) in 1 modules, first hunt; concurrency, error paths, input, permissions checked; files: docs/WORKER-MESSAGE-EVAL.md
+- **2026-12-22 09:09 · Sascha** — fix after hunt 1: rerun section now two commands that were run (haiku.py refuses an existing file); score.py compares all runs in the folder. Zahlen berichtigt: ab 22.11. ganzer Tag 155/53/21; 3. Haiku-Lauf 4/3/6, mit Regeln 0/0/31; drei Laeufe unterscheiden sich in 6 bis 9 von 260.

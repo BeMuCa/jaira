@@ -45,30 +45,32 @@ An abstention wakes the teamlead, and so does "foreman", since there is none.
 | fixed rules | 7 | 4 | 26 | 11 | 122 |
 | Haiku, run 1 | 5 | 4 | 5 | 0 | 141 |
 | Haiku, run 2 | 7 | 5 | 4 | 0 | 144 |
+| Haiku, run 3 | 4 | 3 | 6 | 0 | 139 |
 | laya, trained | 2 | 1 | 16 | 53 | 127 |
 | **rules and Haiku, run 1** | **0** | **0** | **29** | 0 | **112** |
 | **rules and Haiku, run 2** | **2** | **1** | **29** | 0 | **114** |
+| **rules and Haiku, run 3** | **0** | **0** | **31** | 0 | **110** |
 | rules and laya | 1 | 0 | 39 | 0 | 103 |
 
 - **None of them missed an explicit question** (0 of 36). What they miss is a
   message where a person has to do something and no question is asked.
-- The misses are not spread evenly: rules and the two Haiku runs missed 13
+- The misses are not spread evenly: rules and the three Haiku runs missed 13
   different messages, and 6 of them come from one early ticket whose worker
   kept asking for pushes to another repository.
-- Later messages were easier. From 2026-11-22 on there are 149 test messages,
-  51 for the teamlead, 20 with work waiting, and no way missed one of the 20.
+- Later messages were easier. From 2026-11-22 on there are 155 test messages,
+  53 for the teamlead, 21 with work waiting, and no way missed one of the 21.
   Rules, laya and the second Haiku run missed one other message, the same one.
 - A `needs you:` line on every request to a person would close this gap: the
-  rules always catch it. Today only 2 of those 20 carry it.
+  rules always catch it. Today only 2 of those 21 carry it.
 
 | Way | Time per message | Tokens per message | Needs |
 |---|---|---|---|
 | fixed rules | under 1 ms | 0 | nothing |
-| Haiku | 0.75 s median, 1.3 s p95 | about 1500 in, 20 out; at most $0.20 per 1000 messages | network |
-| laya | 0.34 s median, 0.68 s p95 | 0 | 5.7 GB environment, 1.8 GB model files, 1.7 GB GPU memory, 2.4 GB RAM, 3.5 min training |
+| Haiku | 0.75 to 0.81 s median, up to 1.6 s p95 | about 1500 in, 17 to 25 out; at most $0.20 per 1000 messages | network |
+| laya | 0.14 to 0.34 s median over three runs | 0 | 5.7 GB environment, 1.8 GB model files, 1.7 GB GPU memory, 2.4 GB RAM, 3.5 min training |
 
 Haiku was called through the alias `haiku`. The answers name the model that ran:
-`claude-haiku-5-5`, all 520 of them.
+`claude-haiku-5-5`, all 1040 of them.
 
 ## Why no foreman
 
@@ -81,12 +83,14 @@ judgement.
 ## How far to trust it
 
 - The test set is small. 0 misses in 36 still allows a true rate of up to 8 %,
-  and 0 in 20 up to 14 % (95 %).
-- The labels come from Opus, and Haiku got the same description of the classes.
-  That favours Haiku.
+  and 0 in 21 up to 13 % (95 %).
+- The labels come from Opus. Haiku got the same description of the classes, with
+  the decision on open pull requests added afterwards. That favours Haiku.
+- An earlier Haiku run with the description Opus had, before that addition,
+  missed 4 of 119 and 2 of 49, with 17 needless wakes.
 - The rules were written on the training half, but their author had read
   messages from both halves while sorting the disputed ones.
-- Two Haiku runs disagreed on 6 of 260 messages.
+- Any two of the three Haiku runs disagree on 6 to 9 of 260 messages.
 - The combination of rules and Haiku was picked after seeing the test numbers.
 - laya ran with its default reader (0.8B) and two classes, because there was no
   foreman example to learn from.
@@ -106,6 +110,14 @@ not audited).
 ## Run it again
 
 The messages are private, so scripts and data stay on the machine that has the
-sessions, in `~/.local/share/jaira-measure/hn9yxe`. Order: `collect.py`,
-`label.py`, `kind.py`, `split.py`, `prcheck.py`, `haiku.py`, `laya_run.py`,
-`score.py`. `haiku.py` always uses the alias, so it measures the newest Haiku.
+sessions, in `~/.local/share/jaira-measure/hn9yxe`. To measure the newest Haiku
+on the same 260 messages:
+
+```bash
+cd ~/.local/share/jaira-measure/hn9yxe
+python3 haiku.py haiku-<name>.json   # a new name each time; about a minute
+python3 score.py                     # every run side by side, with its model
+```
+
+`haiku.py` always asks for the alias `haiku`, refuses an existing file and writes
+nothing when an answer is missing.
