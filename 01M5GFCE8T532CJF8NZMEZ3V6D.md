@@ -25,7 +25,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-10-22T00:15:11Z
-updated-at: 2026-12-22T08:13:03Z
+updated-at: 2026-12-22T08:13:07Z
 updated-by: Sascha
 ---
 
@@ -37,6 +37,7 @@ updated-by: Sascha
 - [ ] Eine Datei, die hinter ihrem Ref liegt und keine lokalen Aenderungen hat, wird beim naechsten Lesen nachgezogen; Test
 - [ ] Die Marken '⇢ pull', '[pull it]', '⇣ pull', '[behind ref: pull it]' sind entfernt; nur der echte Konflikt (lokale Aenderung + Ref weiter) meldet sich; Test
 - [ ] Release-Note-Zeile in core/release/notes/<ID>.md
+- [ ] jaira set und 'jaira dod --add' auf ein Ticket ohne Datei schreiben ebenfalls auf den Ref, ohne eine Datei anzulegen; Test
 
 ## Options
 
