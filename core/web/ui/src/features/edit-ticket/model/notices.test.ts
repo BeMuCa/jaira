@@ -58,6 +58,22 @@ test('an answer clears what it queued and files the rest under its ID; the write
   assert.deepEqual(queuedOf(q, 'r', 'T2'), [['', 'two']]);
 });
 
+test('the roadmap and the panel write one milestone: one order for both, per repo', () => {
+  const q: Record<string, string> = {};
+  const seen: Record<string, number> = {};
+  noteRecorded(q, seen, 'r', 2, { unqueued: { m1: 'road' } }, '');
+  noteRecorded(q, seen, 'r', 1, { queued: ['m1'] }, 'T1'); // an older panel answer, late
+  assert.deepEqual(queuedOf(q, 'r', ''), [['m1', 'road']]);
+  noteRecorded(q, seen, 'r', 4, { queued: ['m1'] }, 'T1');
+  assert.deepEqual(queuedOf(q, 'r', ''), []);
+  noteRecorded(q, seen, 'r', 3, { unqueued: { m1: 'old' } }, ''); // an older roadmap answer, late
+  assert.deepEqual(queuedOf(q, 'r', ''), []);
+  noteRecorded(q, seen, 'r', 5, { unqueued: { m1: 'panel' } }, 'T1');
+  assert.deepEqual(queuedOf(q, 'r', 'T1'), [['m1', 'panel']]);
+  noteRecorded(q, seen, 'r', 6, { queued: ['m1'] }, ''); // a queued roadmap write leaves the panel's warning
+  assert.deepEqual(queuedOf(q, 'r', 'T1'), [['m1', 'panel']]);
+});
+
 test('the failed-push part of an answer leaves out what was not queued', () => {
   assert.equal(pushFailure({}), undefined);
   assert.equal(pushFailure({ push_error: 'remote down' }), 'remote down');

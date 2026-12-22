@@ -42,17 +42,6 @@ func msErr(err error) error {
 	return webErr(err)
 }
 
-// msDone marks the one error a milestone write may end with although it
-// happened: the file was saved and only its ref could not be queued. No push
-// sends it later, so the person is told what to do.
-func msDone(err error) error {
-	var re *milestone.RecordError
-	if errors.As(err, &re) {
-		return &web.RecordedError{Recorded: web.Recorded{NotQueued: re.Warning() + ". Fix that and wait for the next fetch: if the change is gone then, make it again."}}
-	}
-	return msErr(err)
-}
-
 func (w *webSource) Roadmap() (*web.RoadmapData, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -142,33 +131,33 @@ func (w *webSource) CreateMilestone(in web.MilestoneInput) (string, error) {
 	if err != nil {
 		return "", msErr(err)
 	}
-	ms, err := milestone.CreatePlaced(w.root, w.s, w.y, name, in.Goal, in.After)
+	ms, err := milestone.CreatePlaced(w.root, w.s, w.ms, name, in.Goal, in.After)
 	if ms == nil {
 		return "", msErr(err)
 	}
-	return ms.ID, msDone(err)
+	return ms.ID, w.msDone(err)
 }
 
 func (w *webSource) EditMilestone(id string, in web.MilestoneInput) error {
 	defer w.begin()()
-	_, _, err := milestone.EditFields(w.root, w.s, w.y, id, in.Name, in.Goal, in.After)
-	return msDone(err)
+	_, _, err := milestone.EditFields(w.root, w.s, w.ms, id, in.Name, in.Goal, in.After)
+	return w.msDone(err)
 }
 
 func (w *webSource) ConnectMilestone(id string, after []string) error {
 	defer w.begin()()
-	_, err := milestone.Connect(w.root, w.s, w.y, id, after)
-	return msDone(err)
+	_, err := milestone.Connect(w.root, w.s, w.ms, id, after)
+	return w.msDone(err)
 }
 
 func (w *webSource) NextColour(id string) error {
 	defer w.begin()()
-	_, err := milestone.NextColour(w.root, w.s, w.y, id)
-	return msDone(err)
+	_, err := milestone.NextColour(w.root, w.s, w.ms, id)
+	return w.msDone(err)
 }
 
 func (w *webSource) Unplace(id string) error {
 	defer w.begin()()
-	_, err := milestone.Unplace(w.root, w.s, w.y, id)
-	return msDone(err)
+	_, err := milestone.Unplace(w.root, w.s, w.ms, id)
+	return w.msDone(err)
 }

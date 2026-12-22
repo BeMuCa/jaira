@@ -17,25 +17,35 @@ export function noteQueue(queued: Record<string, string>, repo: string, id: stri
   else delete queued[`${repo}/${id}/${milestone}`];
 }
 
-// What a write put into the remote's queue, by ticket ID, and what it could not.
+// What a write put into the remote's queue, by ticket or milestone ID, and what
+// it could not.
 export interface Recorded {
   queued?: string[];
   unqueued?: Record<string, string>; // ID to what to do about it
 }
 
 // Files the answer of the write sent as the nth: the warning of each queued ID
-// goes, each unqueued ID gets its own. A write that changed nothing names no
-// ID and clears nothing. Of two writes of one ticket the one sent last decides,
+// goes, each unqueued ID gets its own. A write that changed nothing may name no
+// ID and then clears nothing. Of two writes of one ID the one sent last decides,
 // so an ID a later write has spoken for is left alone.
+//
+// under says whose IDs the answer names. Left out, tickets: each warning stands
+// at its ticket. For a milestone write it is the ticket whose panel made it, or
+// '' for the roadmap page. The panel's queued milestone write sends the whole
+// file, so it ends the roadmap's warning too.
 export function noteRecorded(
-  queued: Record<string, string>, answered: Record<string, number>, repo: string, n: number, a: Recorded,
+  queued: Record<string, string>, answered: Record<string, number>, repo: string, n: number, a: Recorded, under?: string,
 ) {
   const outcomes = [...(a.queued ?? []).map((id) => [id, '']), ...Object.entries(a.unqueued ?? {})];
   for (const [id, message] of outcomes) {
     const k = `${repo}/${id}`;
     if (n < (answered[k] ?? 0)) continue;
     answered[k] = n;
-    noteQueue(queued, repo, id, '', message);
+    if (under === undefined) noteQueue(queued, repo, id, '', message);
+    else {
+      noteQueue(queued, repo, under, id, message);
+      if (under && !message) noteQueue(queued, repo, '', id);
+    }
   }
 }
 

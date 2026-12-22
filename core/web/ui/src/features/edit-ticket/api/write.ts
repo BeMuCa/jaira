@@ -8,17 +8,19 @@ export type Answer = FullTicket & Recorded & { push_error?: string; not_queued?:
 
 // Told when a write is sent; what it returns is told the answer. The store
 // registers it, to order the warnings of overlapping writes.
-let sending = (_repo: string) => (_a: Recorded) => {};
+// under is the ticket of a milestone write (noteRecorded).
+let sending = (_repo: string, _under?: string) => (_a: Recorded) => {};
 export const watchSends = (f: typeof sending) => (sending = f);
-const noted = <T extends Recorded>(repo: string, path: string, init: RequestInit) => {
-  const note = sending(repo);
+const noted = <T extends Recorded>(repo: string, path: string, init: RequestInit, under?: string) => {
+  const note = sending(repo, under);
   return request<T>(path, init).then((a) => (note(a), a));
 };
 
 const ticketPath = (repo: string, id: string, path: string) => repoApi(repo, `/tickets/${encodeURIComponent(id)}${path}`);
 
 export const send = (repo: string, id: string, method: string, path: string, body?: unknown) =>
-  noted<Answer>(repo, ticketPath(repo, id, path), { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  noted<Answer>(repo, ticketPath(repo, id, path), { method, body: body === undefined ? undefined : JSON.stringify(body) },
+    path === '/milestones' ? id : undefined);
 
 export const createTicket = (repo: string, body: unknown) =>
   noted<Answer>(repo, repoApi(repo, '/tickets'), { method: 'POST', body: JSON.stringify(body) });

@@ -25,25 +25,21 @@ const at = (repo: string, id: string) => `${repo}/${id}`;
 let sends = 0;
 const spoke: Record<string, number> = {};
 // Called as a write is sent; what it returns files that write's answer
-// (noteRecorded). Every writer of the page goes through it.
-export function sending(repo: string) {
+// (noteRecorded, which says what under is). Every writer of the page goes
+// through it.
+export function sending(repo: string, under?: string) {
   const n = ++sends;
-  return (a: Recorded) => noteRecorded(queued, spoke, repo, n, a);
+  return (a: Recorded) => noteRecorded(queued, spoke, repo, n, a, under);
 }
 watchSends(sending);
 
-// What an answer says about the remote; milestone is the one a write was of.
-function sent(repo: string, id: string, t: { push_error?: string; not_queued?: string }, milestone = '') {
+// What an answer says about the push.
+function sent(repo: string, id: string, t: { push_error?: string; not_queued?: string }) {
   notePush(notices, repo, id, pushFailure(t));
-  if (milestone) {
-    noteQueue(queued, repo, id, milestone, t.not_queued);
-    // A queued write sends the whole milestone file, so it ends the roadmap's warning too.
-    if (!t.not_queued) noteUnqueued(repo, milestone);
-  }
 }
 
-function landed(repo: string, t: Answer, milestone?: string) {
-  sent(repo, t.id, t, milestone);
+function landed(repo: string, t: Answer) {
+  sent(repo, t.id, t);
   moved[at(repo, t.id)] = moveNote(t);
   putPanel(repo, t);
 }
@@ -63,7 +59,7 @@ export function draftsOf(repo: string, id: string): Draft[] {
 
 // A button's write: in the ticket's line behind the saves, its refusal kept
 // beside the button, a second press while it runs ignored.
-export async function act(repo: string, id: string, name: string, fn: () => Promise<Answer | { push_error?: string; not_queued?: string }>, milestone?: string): Promise<boolean> {
+export async function act(repo: string, id: string, name: string, fn: () => Promise<Answer | { push_error?: string; not_queued?: string }>): Promise<boolean> {
   const k = `${at(repo, id)}/${name}`;
   if (under[k]) return false;
   under[k] = true;
@@ -72,7 +68,7 @@ export async function act(repo: string, id: string, name: string, fn: () => Prom
     await drafts.run(repo, id, async () => {
       const t = await fn();
       // A delete or an epic answers without the ticket, yet its push counts.
-      if ('version' in t) landed(repo, t, milestone);
+      if ('version' in t) landed(repo, t);
       else sent(repo, id, t);
     });
     return true;
@@ -86,15 +82,13 @@ export async function act(repo: string, id: string, name: string, fn: () => Prom
 
 // A button that posts to the ticket. repo and id are the ones at the click: the
 // write runs in line, maybe after another ticket is open.
-export const post = (repo: string, id: string, name: string, path: string, body?: unknown, milestone?: string) =>
-  act(repo, id, name, () => send(repo, id, 'POST', path, body), milestone);
+export const post = (repo: string, id: string, name: string, path: string, body?: unknown) =>
+  act(repo, id, name, () => send(repo, id, 'POST', path, body));
 
 export const busyOf = (repo: string, id: string, name: string) => !!under[`${at(repo, id)}/${name}`];
 export const refusalOf = (repo: string, id: string, name: string) => refusals[`${at(repo, id)}/${name}`] ?? '';
 export const noticeOf = (repo: string, id: string) => [moved[at(repo, id)], notices[at(repo, id)]].filter(Boolean).join(' ');
 
-// A write of the milestone itself (roadmap page) has no ticket: it stands under the empty id.
-export const noteUnqueued = (repo: string, milestone: string, message?: string) => noteQueue(queued, repo, '', milestone, message);
 export const unqueuedOf = (repo: string, id: string) => queuedOf(queued, repo, id);
 export const dismissUnqueued = (repo: string, id: string, milestone: string) => noteQueue(queued, repo, id, milestone);
 

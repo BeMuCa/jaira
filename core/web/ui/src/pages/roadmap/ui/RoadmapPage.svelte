@@ -1,10 +1,3 @@
-<script lang="ts" module>
-  // Roadmap writes sent, and per milestone the last one answered: of two writes
-  // of one milestone the one sent last decides about its not-queued warning.
-  // Module state like the warnings' store, so it outlives the page too.
-  const sends = { asked: 0, answered: {} as Record<string, number> };
-</script>
-
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import {
@@ -14,7 +7,7 @@
   import { controlOwns, keyTaken } from '@/shared/lib/keys';
   import { message } from '@/shared/lib/message';
   import { createShown } from '@/shared/lib/shown';
-  import { dismissUnqueued, noteUnqueued, pushFailure, unqueuedOf } from '@/features/edit-ticket';
+  import { dismissUnqueued, pushFailure, sending, unqueuedOf } from '@/features/edit-ticket';
   import { ChoosePlus, ConfirmRemove, ConnectPicker, MilestoneForm } from '@/features/edit-milestone';
   import { picture, same, settle, slotOf, step, targets, RoadmapGraph, type Dir, type Target } from '@/widgets/roadmap-graph';
 
@@ -103,15 +96,11 @@
   // then. A refusal throws; the roadmap is read again either way, because a
   // rename can land while the rest is refused.
   async function write(fn: () => Promise<Written>): Promise<Written | null> {
-    const r = repo;
-    const n = ++sends.asked;
-    // Noted inside: the warning is r's even when another repo is shown by then.
+    // Noted inside: the warning is this repo's even when another is shown by then.
+    const note = sending(repo, '');
     const w = await shown.write(async () => {
       const a = await fn();
-      if (a.id && n > (sends.answered[a.id] ?? 0)) {
-        sends.answered[a.id] = n;
-        noteUnqueued(r, a.id, a.not_queued);
-      }
+      note(a);
       return a;
     });
     if (w) {

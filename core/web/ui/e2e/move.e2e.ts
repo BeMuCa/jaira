@@ -24,6 +24,9 @@ const file = (id: string) => {
   return join(dir, readdirSync(dir).find((f) => f.startsWith(id))!);
 };
 
+const milestoneId = (name: string) =>
+  (JSON.parse(jaira('milestone', 'ls', '--json')).milestones as { id: string; name: string }[]).find((m) => m.name === name)!.id;
+
 // A ticket in the given lane. Fixtures may force; the page under test may not.
 function ticket(title: string, lane = 'todo'): string {
   const { id } = JSON.parse(jaira('create', title, '--goal', 'g', '--context', 'c', '--dod', 'd', '--assignee', 'e2e', '--json'));
@@ -763,9 +766,11 @@ test('a milestone write that was not queued stays in the panel until dismissed',
   const id = ticket('unqueued');
   jaira('milestone', 'create', 'round');
   await page.reload();
+  const round = milestoneId('round');
   await page.route('**/tickets/*/milestones', async (r) => {
     const response = await r.fetch();
-    await r.fulfill({ response, json: { ...(await response.json()), push_error: 'could not be queued', not_queued: 'could not be queued' } });
+    const text = 'could not be queued';
+    await r.fulfill({ response, json: { ...(await response.json()), push_error: text, not_queued: text, unqueued: { [round]: text } } });
   });
   await card(id).locator('.handle').click();
   await panel().getByRole('button', { name: 'Change milestones' }).click();
@@ -1906,6 +1911,15 @@ const unqueue = (name: string, path: RegExp, push = '', method = '') =>
   });
 const warnings = () => page.locator('div.mark[role=status]');
 const warned = async () => (await warnings().allInnerTexts()).map((t) => t.replace(/\s*Dismiss$/, ''));
+// The board here has no remote: this adds to each roadmap write's answer what a
+// board with one says it queued. A route set after it answers first.
+const queuing = () =>
+  page.route((u) => /\/milestones(\/|$)/.test(u.pathname), async (r) => {
+    if (r.request().method() === 'GET') return r.fallback();
+    const response = await r.fetch();
+    const json = await response.json();
+    await r.fulfill({ response, json: { ...json, queued: [json.id] } });
+  });
 // Presses Next colour on this milestone and waits for the answer to show.
 async function recolour(m: Road, name: string) {
   await m.bubble(name).click();
@@ -1924,8 +1938,19 @@ test('a roadmap warning of a change not queued stays until dismissed or its mile
   await recolour(m, m.b);
   assert.deepEqual((await warned()).sort(), ['first could not be queued', 'second could not be queued']);
   await page.unrouteAll();
+  await queuing();
   await recolour(m, m.b);
   assert.deepEqual(await warned(), ['first could not be queued']);
+  // A Save that changes nothing queues nothing: the warning stays.
+  await page.unrouteAll();
+  const same = page.waitForResponse((r) => r.request().method() === 'PATCH');
+  await m.bubble(m.a).click();
+  await press('Edit');
+  await press('Save');
+  assert.equal((await (await same).json()).queued, undefined);
+  await page.waitForTimeout(500);
+  assert.deepEqual(await warned(), ['first could not be queued']);
+  await queuing();
   await m.bubble(m.b).click();
   const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
   await press('Edit');
@@ -1998,8 +2023,9 @@ for (const firstUnqueued of [false, true]) {
       const mine = ++asked;
       const response = await r.fetch();
       if (mine === 1) await gate;
-      const lost = (mine === 1) === firstUnqueued ? { not_queued: 'lost', push_error: 'lost' } : {};
-      await r.fulfill({ response, json: { ...(await response.json()), ...lost } });
+      const json = await response.json();
+      const outcome = (mine === 1) === firstUnqueued ? { not_queued: 'lost', push_error: 'lost', unqueued: { [json.id]: 'lost' } } : { queued: [json.id] };
+      await r.fulfill({ response, json: { ...json, ...outcome } });
     });
     const want = firstUnqueued ? [] : ['lost'];
     await m.bubble(m.a).click();
@@ -2018,12 +2044,43 @@ for (const firstUnqueued of [false, true]) {
   });
 }
 
+test('an older answer of the panel does not clear a newer roadmap warning', async () => {
+  const id = ticket('slow panel');
+  const m = await roadmaps();
+  let open = () => {};
+  const gate = new Promise<void>((r) => (open = r));
+  await page.route('**/tickets/*/milestones', async (r) => {
+    const response = await r.fetch();
+    await gate;
+    const json = await response.json();
+    await r.fulfill({ response, json: { ...json, queued: [milestoneId(m.a)] } });
+  });
+  await unqueue('newer', /\/colour$/);
+  await address(id);
+  await panel().getByRole('button', { name: 'Change milestones' }).click();
+  const sent = page.waitForRequest((r) => r.url().endsWith('/milestones') && r.method() === 'POST');
+  await panel().getByRole('checkbox', { name: m.a, exact: true }).click();
+  await sent;
+  await panel().getByRole('button', { name: 'Close panel' }).click();
+  await recolour(m, m.a);
+  assert.deepEqual(await warned(), ['newer could not be queued']);
+  const answered = page.waitForResponse((r) => r.url().endsWith('/milestones') && r.request().method() === 'POST');
+  open();
+  await answered;
+  await page.waitForTimeout(500);
+  assert.deepEqual(await warned(), ['newer could not be queued']);
+});
+
 test('a milestone queued from the ticket panel ends its roadmap warning', async () => {
   const id = ticket('roadmap member');
   const m = await roadmaps();
   await unqueue('panel', /\/colour$/);
   await recolour(m, m.a);
   assert.deepEqual(await warned(), ['panel could not be queued']);
+  await page.route('**/tickets/*/milestones', async (r) => {
+    const response = await r.fetch();
+    await r.fulfill({ response, json: { ...(await response.json()), queued: [milestoneId(m.a)] } });
+  });
   await address(id);
   await panel().getByRole('button', { name: 'Change milestones' }).click();
   await panel().getByRole('checkbox', { name: m.a, exact: true }).click();

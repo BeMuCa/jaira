@@ -736,6 +736,46 @@ func TestWebReportsAMilestoneThatCouldNotBeQueued(t *testing.T) {
 	b.want(409, "POST", "/milestones", `{"name":"round"}`)
 }
 
+// A milestone write names what it queued and, of several files, the one it
+// could not: a page clears and files its warnings by those IDs.
+func TestWebMilestoneAnswerNamesWhatWasQueued(t *testing.T) {
+	ada, _ := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	b := roadmapBoard{hubOver(t, ada)}
+	first := b.create("first", "")
+	next := b.create("next", "")
+	b.want(200, "POST", "/milestones/"+next+"/connect", `{"after":["first"]}`)
+	call := func(method, path, body string) (rec web.Recorded) {
+		if err := json.Unmarshal([]byte(b.want(200, method, path, body)), &rec); err != nil {
+			t.Fatal(err)
+		}
+		return rec
+	}
+	if rec := call("PATCH", "/milestones/"+first, `{"name":"first","goal":"ship"}`); !slices.Equal(rec.Queued, []string{first}) || rec.Unqueued != nil {
+		t.Errorf("an edit: %+v", rec)
+	}
+	if rec := call("PATCH", "/milestones/"+first, `{"name":"first","goal":"ship"}`); rec.Queued != nil || rec.Unqueued != nil {
+		t.Errorf("an edit that changes nothing queued nothing: %+v", rec)
+	}
+	// Taking first off the roadmap saves next too; only next's queueing fails.
+	s, err := ticket.At(ada)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocked := filepath.Join(outbox.At(s).Dir, "milestone-ids", next+".json")
+	_ = os.Remove(blocked)
+	if err := os.MkdirAll(blocked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := call("POST", "/milestones/"+first+"/unplace", "")
+	if !slices.Equal(rec.Queued, []string{first}) || len(rec.Unqueued) != 1 || rec.Unqueued[next] == "" || rec.NotQueued != rec.Unqueued[next] {
+		t.Errorf("remove: %+v; want %s queued and %s not", rec, first, next)
+	}
+	if !strings.Contains(rec.NotQueued, `milestone "next"`) {
+		t.Errorf("not_queued = %q; want it to name next", rec.NotQueued)
+	}
+}
+
 // What the message tells the person to do reaches the other clone.
 func TestWebUnqueuedMilestoneWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 	ada, grace := twoBoards(t)
