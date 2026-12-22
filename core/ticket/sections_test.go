@@ -66,7 +66,11 @@ var sectionBodies = map[string]struct {
 	"stray fences over the plan":            {"## Notes\n```\n## Plan\n- [ ] x\n```\n## Definition of Done\n- [ ] a\n", [4]string{"a", "x"}},
 	"stray fences over the options":         {"## Definition of Done\n- [ ] a\n```\n## Options\n- [ ] o\n```\n", [4]string{"a o"}},
 	"fenced comments that only hold plan":   {"## Definition of Done\n```\n### Plan\n## Plan B\n```\n- [ ] a\n", [4]string{"a"}},
-	"fenced level-one plan comment":         {"## Definition of Done\n```sh\n# plan\n```\n- [ ] a\n", [4]string{"", "a"}},
+	"plan below the options":                {"## Options\n### Implementation plan\n- [ ] a\n#### Backend\n- [ ] b\n", [4]string{"", "a b"}},
+	"glued plan with a colon below notes":   {"## Notes\n##Plan:\n- [ ] a\n", [4]string{"", "a"}},
+	"stray fences over a longer plan name":  {"## Notes\n```\n### Plan (revised)\n- [ ] a\n```\n", [4]string{"", "a"}},
+	"plan subheading below after done":      {"## After done\n### Migration plan\n- [ ] a\n", [4]string{"", "", "", "a"}},
+	"fenced level-one plan comment":         {"## Definition of Done\n```sh\n# plan\n```\n- [ ] a\n", [4]string{"a"}},
 }
 
 func parseAll(body string) [4][]DoDItem {

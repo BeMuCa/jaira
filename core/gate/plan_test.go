@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -63,16 +64,28 @@ func TestUnfinishedPlanBlocksTerminalLane(t *testing.T) {
 	}
 }
 
-// An open step stays open to the gate however its heading is typed: glued to the
-// signs, or fenced over by two stray fence signs.
-func TestOpenStepUnderAnUnusualPlanHeadingBlocks(t *testing.T) {
-	for name, plan := range map[string]string{
-		"glued":  "##Plan\n- [ ] hidden\n",
-		"fenced": "```\n## Plan\n- [ ] hidden\n```\n",
+// Before 6XEGVB any '#' line holding the name of Plan or Definition of Done
+// opened that section. However such a line is typed and whatever stands above it,
+// an open box below it still refuses the last lane.
+func TestAnOpenBoxBelowAPlanOrDoneLineAlwaysBlocks(t *testing.T) {
+	env := testEnv(t)
+	for name, body := range map[string]string{
+		"glued":                    "- [x] a\n#Plan\n- [ ] open\n",
+		"glued with a colon":       "- [x] a\n##Plan:\n- [ ] open\n",
+		"glued longer name":        "## Notes\n##our definition of done\n- [ ] open\n",
+		"longer name, fenced":      "## Notes\n```\n### Plan (revised)\n- [ ] open\n```\n",
+		"a number before the name": "- [x] a\n#79 blocks the plan\n- [ ] open\n",
+		"between two fence signs":  "- [x] a\n```\n### Plan\n```\n- [ ] open\n",
+		"non-breaking space":       "- [x] a\n```\n##\u00a0Plan\n```\n- [ ] open\n",
+		"in a list fence":          "- [x] a\n- ```\n  ### Plan\n- [ ] open\n  ```\n",
+		"below the notes":          "## Notes\n##Plan\n- [ ] open\n## Definition of Done\n- [x] a\n",
+		"below the options":        "## Options\n### Implementation plan\n- [ ] open\n",
+		"below after done":         "## After done\n##Definition-of-Done:\n- [ ] open\n",
+		"below a title with plan":  "# Explain the plan\n## Notes\n##Plan:\n- [ ] open\n",
+		"right under such a title": "# Explain the plan\n- [ ] open\n",
 	} {
-		tk := ticketWith("## Notes\n" + plan + "## Definition of Done\n- [x] a\n")
-		if vs := CheckAdvance(testEnv(t), tk, Request{To: "done"}); !hasCode(vs, CodePlanIncomplete) {
-			t.Errorf("%s: move to done not refused for the open step: %v", name, vs)
+		if vs := CheckAdvance(env, ticketWith(body), Request{To: "done"}); !strings.Contains(fmt.Sprint(vs), `"open"`) {
+			t.Errorf("%s: move to done not refused for the open box: %v", name, vs)
 		}
 	}
 }
