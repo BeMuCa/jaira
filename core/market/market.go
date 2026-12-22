@@ -89,6 +89,10 @@ func Overridden() string {
 	return ""
 }
 
+// Skipped names a JAIRA_MARKET_API that is set but not used, and why; see
+// selfupdate.SkippedOverride.
+func Skipped() string { return selfupdate.SkippedOverride("JAIRA_MARKET_API") }
+
 // Unpinned reports that this build fetches the catalogue unpinned, empty when
 // it is pinned to its own tag. The text is returned rather than printed, like
 // Overridden above it: apiBase is a pure function called on every request,

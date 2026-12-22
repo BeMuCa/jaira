@@ -97,3 +97,59 @@ func TestSpawnRefreshDoesNothingFromATestBinary(t *testing.T) {
 		}
 	}
 }
+
+// A set address that is not used is named with the reason and never quoted.
+func TestSkippedOverrideSaysWhy(t *testing.T) {
+	const (
+		invalid = "it is not a valid address"
+		noHost  = "it names no host, write it as https://host/path"
+		user    = "plain http may not carry a user name"
+		remote  = "plain http is only allowed for localhost, 127.0.0.1 and ::1, use https"
+		scheme  = "only https is allowed"
+	)
+	for v, why := range map[string]string{
+		"http://evil.example.com": remote,
+		"http://192.168.1.5:8080": remote,
+		"ftp://example.com":       scheme,
+		"file:///tmp":             noHost,
+		"example.com":             noHost,
+		"":                        "",
+		"  ":                      "",
+		"http://localhost:80@evil.example.com/dl":   remote,
+		"http://127.0.0.1@evil.example.com":         remote,
+		"http://[::1]@evil.example.com":             invalid,
+		"http://@localhost":                         user,
+		"http://user:pw@127.0.0.1:80":               user,
+		`http://localhost\@evil.example.com`:        invalid,
+		"http://localhost.evil.com":                 remote,
+		"http://%6cocalhost":                        invalid,
+		"http://":                                   noHost,
+		"http://:8080":                              noHost,
+		"http://localhost.":                         remote,
+		"http://127.0.0.2":                          remote,
+		"http://0.0.0.0":                            remote,
+		"http://[::1%25lo]":                         remote,
+		"http:localhost":                            noHost,
+		"https:///dl":                               noHost,
+		"https:example.com":                         noHost,
+		"https://us3r:s3cr@mirror.invalid/%zz":      invalid,
+		"https://us3r:s3 cr@mirror.invalid":         invalid,
+		"https://us3r:s3cr@mirror.invalid":          "",
+		"http://us3r:s3cr@mirror.invalid/dl?t=s3cr": remote,
+		"http://127.0.0.1:1":                        "",
+	} {
+		t.Setenv("JAIRA_RELEASE_DOWNLOADS", v)
+		want := ""
+		if why != "" {
+			want = "JAIRA_RELEASE_DOWNLOADS is set but not used: " + why + "; jaira asks GitHub instead"
+		}
+		if got := SkippedOverride("JAIRA_RELEASE_DOWNLOADS"); got != want {
+			t.Errorf("SkippedOverride for %q = %q, want %q", v, got, want)
+		}
+	}
+	t.Setenv("JAIRA_RELEASE_API", "ftp://example.com")
+	t.Setenv("JAIRA_RELEASE_DOWNLOADS", "http://example.com")
+	if got := Skipped(); len(got) != 2 || !strings.HasPrefix(got[0], "JAIRA_RELEASE_API ") || !strings.HasPrefix(got[1], "JAIRA_RELEASE_DOWNLOADS ") {
+		t.Errorf("Skipped() = %q, want one line per variable", got)
+	}
+}
