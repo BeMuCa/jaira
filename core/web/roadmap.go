@@ -173,8 +173,9 @@ func (h *Hub) roadmapRead(do func(rm Roadmap, r *http.Request) (any, error)) htt
 // roadmapWrite answers a milestone write the way writes answers a ticket's:
 // what was written is pushed even when part of it failed, and the answer is the
 // roadmap as it reads now with the written milestone's id and push_error when
-// the remote could not be reached or the write not queued. A refusal answers its status and the error
-// only; the page re-reads, because a rename can land while the rest is refused.
+// the remote could not be reached or the write not queued. A refusal answers its
+// status and the error only; the page re-reads, because a rename can land while
+// the rest is refused.
 func (h *Hub) roadmapWrite(do func(rm Roadmap, w http.ResponseWriter, r *http.Request, id string) (string, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		hd := h.roadmap(w, r)
@@ -201,8 +202,7 @@ func (h *Hub) roadmapWrite(do func(rm Roadmap, w http.ResponseWriter, r *http.Re
 			*RoadmapData
 			ID        string `json:"id,omitempty"`
 			PushError string `json:"push_error,omitempty"`
-		}{RoadmapData: d, ID: id}
-		ans.PushError = pushError(queued, pushErr)
+		}{RoadmapData: d, ID: id, PushError: pushError(queued, pushErr)}
 		writeJSON(w, http.StatusOK, ans)
 	}
 }

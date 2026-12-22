@@ -186,8 +186,7 @@ func (w *webSource) SetMilestones(id string, add, remove []string) error {
 	// The names are looked up and written under one milestone lock, so a
 	// request naming one that does not exist (or was filed meanwhile) changes
 	// nothing. A ref that could not be queued is no refusal (msDone).
-	err = edit.MembersAll(w.s, w.y, t.ID, add, remove)
-	return msDone(err)
+	return msDone(edit.MembersAll(w.s, w.y, t.ID, add, remove))
 }
 
 // session is who a claim from the page is made as: the page has no shell, so

@@ -143,8 +143,7 @@ func (w *webSource) CreateMilestone(in web.MilestoneInput) (string, error) {
 		return "", msErr(err)
 	}
 	ms, err := milestone.CreatePlaced(w.root, w.s, w.y, name, in.Goal, in.After)
-	var re *milestone.RecordError
-	if err != nil && !errors.As(err, &re) {
+	if ms == nil {
 		return "", msErr(err)
 	}
 	return ms.ID, msDone(err)
