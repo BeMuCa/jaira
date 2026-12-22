@@ -21,11 +21,11 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T15:39:40Z
+updated-at: 2026-12-22T15:39:47Z
 updated-by: Sascha
 claimed-by: NX2CFP-2329707
 claimed-at: 2026-12-22T14:02:35Z
-question: "laya als zweite Stimme einbauen? 1) Nein, ablehnen (Recommended) 2) Haiku statt laya als neues Ticket 3) laya trotzdem einbauen. Zahlen in den Notizen."
+question: ""
 ---
 
 # laya prueft als zweite Stimme, wie schwer ein Review-Befund ist
