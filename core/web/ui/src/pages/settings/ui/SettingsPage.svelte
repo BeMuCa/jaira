@@ -32,7 +32,7 @@
   let ticks = $state<Ticks>({});
   const shownDays = $derived(days ?? String(s?.logbook_days ?? ''));
   const db = $derived(s && withTicks(s.default_board, ticks));
-  const saving: Record<string, number> = {}; // writes out, by row
+  const saving = $state<Record<string, number>>({}); // writes out, by row
   const putBack = () => s && ({ days, ticks } = settle(days, ticks, s, saving));
 
   const shown = createShown(fetchSettings, (x) => {
@@ -169,7 +169,7 @@
         </fieldset>
       </div>
       {#each s.default_board.warnings as w}<p class="warn">{w}</p>{/each}
-      <p><button onclick={() => db && write('board', { default_board: selection(db) })}>Save default board</button></p>
+      <p><button disabled={!!saving.board} onclick={() => db && write('board', { default_board: selection(db) })}>Save default board</button></p>
       {#if errors.board}<p class="error" role="alert">{errors.board}</p>{/if}
     </section>
   {/if}

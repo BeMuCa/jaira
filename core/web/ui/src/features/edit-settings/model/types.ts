@@ -22,10 +22,10 @@ export interface Settings {
   chat_model_source: string;
   language: string;
   language_choices: string[];
-  default_board: { lanes: DefaultLane[]; options: DefaultOption[]; warnings: string[] };
+  default_board: { lanes: DefaultLane[]; options: DefaultOption[]; warnings: string[]; version: string };
 }
 
 // A patch names only what changes; the server refuses what it does not know.
 export type SettingsPatch = Partial<Pick<Settings, 'logbook_days' | 'dispatch' | 'chat_model' | 'language'>> & {
-  default_board?: { lanes: string[]; options: string[] };
+  default_board?: { lanes: string[]; options: string[]; version: string };
 };

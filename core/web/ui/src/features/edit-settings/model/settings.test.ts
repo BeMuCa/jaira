@@ -19,8 +19,13 @@ test('a value written by hand stays in the choices', () => {
 });
 
 test('the default board selection is what is on', () => {
-  const db = { lanes: [{ id: 'a', name: 'A', on: true }, { id: 'b', name: 'B', on: false }], options: [{ name: 'o', on: true }], warnings: [] };
-  assert.deepEqual(selection(db), { lanes: ['a'], options: ['o'] });
+  const db = { lanes: [{ id: 'a', name: 'A', on: true }, { id: 'b', name: 'B', on: false }], options: [{ name: 'o', on: true }], warnings: [], version: 'v1' };
+  assert.deepEqual(selection(db), { lanes: ['a'], options: ['o'], version: 'v1' });
+});
+
+test('a selection with ticks over it names the version that was read', () => {
+  const db = { lanes: [{ id: 'a', name: 'A', on: true }], options: [], warnings: [], version: 'v1' };
+  assert.deepEqual(selection(withTicks(db, { 'lanes:a': false })), { lanes: [], options: [], version: 'v1' });
 });
 
 test('the chat model note says what applies', () => {
@@ -33,7 +38,7 @@ const settings = (p: Partial<Settings> = {}) =>
   ({
     dispatch: 'lanes',
     chat_model: '',
-    default_board: { lanes: [{ id: 'todo', name: '', on: true }], options: [{ name: 'o', on: false }], warnings: [] },
+    default_board: { lanes: [{ id: 'todo', name: '', on: true }], options: [{ name: 'o', on: false }], warnings: [], version: 'v1' },
     ...p,
   }) as Settings;
 
@@ -110,7 +115,7 @@ for (const [row, patch] of Object.entries({
   logbook_days: { logbook_days: 7 },
   dispatch: { dispatch: 'worker' },
   language: { language: 'de' },
-  default_board: { default_board: { lanes: [], options: [], warnings: [] } },
+  default_board: { default_board: { lanes: [], options: [], warnings: [], version: 'v2' } },
 })) {
   test(`${row} saved in a repo left behind reaches the one shown`, async () => {
     const p = page();

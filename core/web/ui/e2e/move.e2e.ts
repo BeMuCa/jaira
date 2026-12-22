@@ -1147,10 +1147,15 @@ async function holdBack(method: string, path: RegExp, refuse = false) {
   };
 }
 
-// A settings write from another tab or the terminal.
+const settingsOf = (key: string) => page.evaluate(async (k) => (await fetch(`/api/repos/${k}/settings`)).json(), key);
+
+// A settings write from another tab or the terminal. A default board names the
+// version that is current then.
 const patchElsewhere = (key: string, p: object) =>
   page.evaluate(async ([k, p]) => {
-    const res = await fetch(`/api/repos/${k}/settings`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: p });
+    const body = JSON.parse(p);
+    if (body.default_board) body.default_board.version = (await (await fetch(`/api/repos/${k}/settings`)).json()).default_board.version;
+    const res = await fetch(`/api/repos/${k}/settings`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
   }, [key, JSON.stringify(p)]);
@@ -1326,6 +1331,50 @@ test('a value typed back while a save of a left repo is out hides nothing saved 
   await flipDispatch();
   await until(async () => (await days.inputValue()) === '77', 'the days saved later are hidden');
   await patchElsewhere(one, { logbook_days: was.logbook_days });
+});
+
+test('a default board changed elsewhere is not undone by a save here', async () => {
+  const { one } = await repoTwo();
+  await page.reload();
+  await page.locator('#set-days').waitFor();
+  const [first, second] = [page.locator('.boxes input').nth(0), page.locator('.boxes input').nth(1)];
+  const was = await settingsOf(one);
+  const lanesOn = async () => ((await settingsOf(one)).default_board.lanes as Ticked).slice(0, 2).map((l) => l.on);
+  const [a, b] = await lanesOn();
+  assert.deepEqual([await first.isChecked(), await second.isChecked()], [a, b]);
+
+  await second.click();
+  await patchElsewhere(one, { default_board: boardOf(was.default_board, true) });
+  await press('Save default board');
+  await page.getByRole('alert').getByText('changed since this page read it').waitFor();
+  assert.deepEqual(await lanesOn(), [!a, b], 'the refused save wrote something');
+  await until(async () => (await first.isChecked()) === !a, 'the change made elsewhere is not shown');
+  assert.equal(await second.isChecked(), !b, 'the tick is gone');
+
+  await press('Save default board');
+  await page.locator('p.saved').getByText('Saved').waitFor();
+  assert.deepEqual(await lanesOn(), [!a, !b]);
+  await patchElsewhere(one, { default_board: boardOf(was.default_board) });
+});
+
+test('Save default board waits for its own answer', async () => {
+  const { one } = await repoTwo();
+  await page.reload();
+  await page.locator('#set-days').waitFor();
+  const was = await settingsOf(one);
+  const save = page.getByRole('button', { name: 'Save default board' });
+
+  const release = await holdBack('PATCH', /\/settings$/);
+  await page.locator('.boxes input').nth(0).click();
+  await save.click();
+  await until(() => save.isDisabled(), 'the button takes a second press');
+  await release();
+  await page.unrouteAll();
+  await page.locator('.boxes input').nth(1).click();
+  await save.click();
+  await page.locator('p.saved').getByText('Saved').waitFor();
+  assert.equal(await page.getByRole('alert').count(), 0);
+  await patchElsewhere(one, { default_board: boardOf(was.default_board) });
 });
 
 // The roadmap of two repositories, a milestone of its own in each. Every call
