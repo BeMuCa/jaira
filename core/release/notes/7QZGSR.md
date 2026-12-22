@@ -1,0 +1,1 @@
+- On the web board, a repository that could not be opened shows its board again by itself once it is fixed; you no longer have to press `r` twice or wait for a ticket to change.

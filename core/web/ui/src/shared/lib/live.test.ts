@@ -424,3 +424,87 @@ test('an answer for an older filter is dropped and the old board stays until the
   await r.answer(B('a'), { n: 4 });
   assert.equal(r.state.data?.n, 4);
 });
+
+const broken = () => [repo('a', { error: 'cannot open' })];
+const boardReads = (r: ReturnType<typeof rig>) => r.log.filter((p) => p === B('a')).length;
+
+// The ways a repair reaches the page. Each answers the list after the store has
+// already looked at the old, broken entry.
+const repairs: [string, (r: ReturnType<typeof rig>) => void][] = [
+  ['a repos event', (r) => r.streams[0].emit('repos')],
+  ['r', (r) => r.live.refresh()],
+  ['a reconnect', (r) => {
+    r.streams[0].fail(0);
+    r.streams[0].onopen!({});
+  }],
+  ['a change event', (r) => r.streams[0].emit('change', '{"repo":"a"}')],
+  ['a garbled event', (r) => r.streams[0].emit('change', '{nope')],
+];
+for (const [name, repair] of repairs) {
+  test(`a repaired repo shows its board again, seen through ${name}`, async () => {
+    const r = await started(broken(), ['a', '']);
+    repair(r);
+    await r.answer('/api/repos', [repo('a')]);
+    await r.answer(B('a'), { n: 1 });
+    assert.deepEqual(r.state.data, { n: 1 });
+    assert.equal(r.state.boardError, '');
+  });
+}
+
+test('a board read that failed is read again after a repos event', async () => {
+  const r = await started([repo('a')], ['a', '']);
+  await r.fail(B('a'), 500, 'boom');
+  r.streams[0].emit('repos');
+  await r.answer('/api/repos', [repo('a')]);
+  await r.answer(B('a'), { n: 1 });
+  assert.equal(r.state.boardError, '');
+});
+
+test('a repo that breaks while shown says so, and its board comes back when repaired', async () => {
+  const r = await started([repo('a')], ['a', '']);
+  await r.answer(B('a'), { n: 1 });
+  r.streams[0].emit('repos');
+  await r.answer('/api/repos', broken());
+  assert.equal(r.state.boardError, 'cannot open');
+  assert.equal(r.state.data, null);
+  r.streams[0].emit('repos');
+  await r.answer('/api/repos', [repo('a')]);
+  await r.answer(B('a'), { n: 2 });
+  assert.deepEqual(r.state.data, { n: 2 });
+});
+
+test('a 404 for a repo still listed reads the board once per event, not in a loop', async () => {
+  const r = await started([repo('a')], ['a', '']);
+  await r.fail(B('a'), 404, 'gone');
+  await r.answer('/api/repos', [repo('a')]);
+  assert.equal(boardReads(r), 1);
+  r.streams[0].emit('repos');
+  await r.answer('/api/repos', [repo('a')]);
+  await r.fail(B('a'), 404, 'gone');
+  await r.answer('/api/repos', [repo('a')]);
+  assert.equal(boardReads(r), 2);
+  assert.deepEqual(r.pending, []);
+});
+
+test('a repos event while the failing board read is in flight leads to one more read', async () => {
+  const r = await started([repo('a')], ['a', '']);
+  r.streams[0].emit('repos');
+  await r.answer('/api/repos', [repo('a')]);
+  await r.fail(B('a'), 500, 'boom');
+  await r.answer(B('a'), { n: 1 });
+  assert.equal(boardReads(r), 2);
+  assert.deepEqual(r.state.data, { n: 1 });
+});
+
+test('a repos event while an older list answer is in flight leads to one more read', async () => {
+  const r = await started([repo('a')], ['a', '']);
+  await r.answer(B('a'), { n: 0 });
+  r.log.length = 0;
+  r.streams[0].emit('repos');
+  r.streams[0].emit('repos'); // queued behind the first
+  await r.answer('/api/repos', broken());
+  await r.answer('/api/repos', [repo('a')]);
+  await r.answer(B('a'), { n: 1 });
+  assert.equal(boardReads(r), 1);
+  assert.deepEqual(r.state.data, { n: 1 });
+});
