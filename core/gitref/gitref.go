@@ -991,6 +991,10 @@ func (r *Repo) Had(id string, content []byte) bool {
 	return r.had(RefName(id), content)
 }
 
+// HadAt is Had as of commit sha: whether that commit or one before it carried
+// content, whatever the ref points at by now.
+func (r *Repo) HadAt(sha string, content []byte) bool { return r.had(sha, content) }
+
 func (r *Repo) had(ref string, content []byte) bool {
 	want, _, err := r.run(string(content), "hash-object", "--stdin")
 	if err != nil {
