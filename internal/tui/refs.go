@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/notify"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -33,6 +35,8 @@ type refFetchedMsg struct {
 	// merged names the milestones whose queued edit the remote refused and
 	// that were merged into the version that won.
 	merged []string
+	// tickets is what the flush did to tickets that did not simply go out.
+	tickets []string
 	// warn is a milestone written here whose ref write could not be queued:
 	// the fetch worked, so it is not err, but the milestone will not reach
 	// anybody until it is, and nothing else would say so.
@@ -92,7 +96,14 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 			return refFetchedMsg{err: err}
 		}
 		var merged []string
+		var tickets []string
 		for _, r := range reports {
+			if r.Kind == outbox.KindTicket {
+				if line := r.TicketLine(); line != "" {
+					tickets = append(tickets, line)
+				}
+				continue
+			}
 			if r.Merged {
 				name, _, _ := milestone.FileIdentity(strings.TrimSuffix(r.File, ".md"))
 				if r.File == "" {
@@ -103,7 +114,7 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 		}
 		arrivals, err := y.Incoming()
 		if err != nil || y.Store == nil {
-			return refFetchedMsg{arrivals: arrivals, merged: merged, err: err}
+			return refFetchedMsg{arrivals: arrivals, merged: merged, tickets: tickets, err: err}
 		}
 		// Milestones ride the same fetch, exactly as 'jaira fetch' takes them:
 		// a board that needed a command beside it to show a teammate's
@@ -113,15 +124,16 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 		if errors.As(err, &re) {
 			err = nil // written here, only the queueing failed: a warning, as in the CLI
 		}
-		return refFetchedMsg{arrivals: arrivals, milestones: ms, merged: merged, warn: re, err: err}
+		return refFetchedMsg{arrivals: arrivals, milestones: ms, merged: merged, tickets: tickets, warn: re, err: err}
 	}
 }
 
 // announceMilestones says what a fetch did to milestone files, as one line on
 // the board like arrivals. Names, not counts: a round of work you are in has
 // changed, and that is a name.
-func (m *Model) announceMilestones(f refsync.MilestonesFetched, merged []string) {
-	var parts []string
+func (m *Model) announceMilestones(f refsync.MilestonesFetched, merged, tickets []string) {
+	// First: the line is cut at the right edge, and a held ticket needs a person.
+	parts := slices.Clone(tickets)
 	if len(merged) > 0 {
 		parts = append(parts, "your edit of "+strings.Join(merged, ", ")+" was refused, a teammate wrote first; merged into theirs, sent next")
 	}

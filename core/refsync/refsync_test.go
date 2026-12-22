@@ -150,8 +150,8 @@ func TestARejectedWriteNamesWhoWasQuicker(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ada flush: %v", err)
 	}
-	if len(reports) != 1 || reports[0].Outcome != outbox.Rejected {
-		t.Fatalf("want one rejected, got %+v", reports)
+	if len(reports) != 1 || !reports[0].Merged {
+		t.Fatalf("want one merged, got %+v", reports)
 	}
 	w := reports[0].Winner
 	if w == nil {
@@ -167,14 +167,14 @@ func TestARejectedWriteNamesWhoWasQuicker(t *testing.T) {
 		t.Errorf("the line shown to the user is %q", line)
 	}
 
-	// Ada's local file is untouched by the rejection: the board reconciles it
-	// with the ref, and nothing about that belongs to the queue.
+	// The refused write is merged into grace's version: her lane is further
+	// along and her assignee is kept, in Ada's file too.
 	tk, err := ada.store.Load(id)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if tk.Status != "in-progress" {
-		t.Errorf("the local file was changed by a rejection: %q", tk.Status)
+	if tk.Status != "review" || tk.Assignee != "grace" {
+		t.Errorf("the local file is %q / %q, want grace's version merged in", tk.Status, tk.Assignee)
 	}
 }
 

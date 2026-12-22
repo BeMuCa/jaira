@@ -824,6 +824,12 @@ file being filled with markers. Conflict markers would make the frontmatter
 unparseable and blank the ticket on everyone's board until someone resolved it.
 `jaira resolve` shows both sides and can take either.
 
+The same merge runs when the remote refuses a ticket push because a teammate
+wrote first: their version and yours are merged into your file and queued again.
+A ticket with an open conflict, from this or from a git merge, is **held**: it is
+not sent until `jaira resolve` settles it. Their body is parked in
+`conflict-theirs-body`.
+
 Registration writes to `.git/config`, because git deliberately does not let a
 clone configure an executable on your behalf. jaira says so when it does it rather
 than acting quietly.

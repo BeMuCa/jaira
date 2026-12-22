@@ -104,11 +104,21 @@ func fileOnRefOnly(t *ticket.Ticket) (onRefOnly bool, why error) {
 	if err != nil {
 		return false, err
 	}
+	// The same flush can merge or refuse OTHER tickets, and only this call
+	// ever hears of it.
+	for _, r := range reports {
+		if r.ID != t.ID && (r.Merged || r.Outcome == outbox.Rejected) {
+			warnReport(r)
+		}
+	}
 	for _, r := range reports {
 		if r.ID != t.ID {
 			continue
 		}
 		if r.Outcome != outbox.Sent {
+			if line := r.TicketLine(); line != "" {
+				return false, errors.New(line)
+			}
 			if r.Err != nil {
 				return false, fmt.Errorf("the write is %s: %w", r.Outcome, r.Err)
 			}
@@ -267,33 +277,56 @@ func flushRefs() {
 		return
 	}
 	for _, r := range reports {
-		key, name := refSubject(r.Kind, r.ID, r.File)
-		switch r.Outcome {
-		case outbox.Sent:
-			// The normal case says nothing. A line on every write would be
-			// noise on the one path every command takes.
-		case outbox.Rejected:
-			if r.Merged {
-				warnRef(map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
-					"jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
-					name, mergedClashes(r.Conflicts))
-				continue
+		warnReport(r)
+	}
+}
+
+// warnReport says what became of one queued write; a sent one says nothing, as
+// a line on every write would be noise on the one path every command takes.
+func warnReport(r refsync.Report) {
+	key, name := refSubject(r.Kind, r.ID, r.File)
+	if line := r.TicketLine(); line != "" {
+		payload := map[string]any{key: r.ID, "outcome": r.Outcome}
+		if r.Merged {
+			payload["outcome"] = "merged"
+			if r.Outcome == outbox.Held {
+				payload["outcome"] = "held"
 			}
-			line := "someone else wrote it first"
-			if r.Winner != nil {
-				line = r.Winner.Describe()
-			}
-			warnRef(map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner},
-				"jaira: %s was not sent: %s\n  %s",
-				name, line, rejectedAdvice(r.Kind))
-		case outbox.Unsent:
-			warnRef(map[string]any{key: r.ID, "outcome": "unsent"},
-				"jaira: %s is written locally and waiting to be sent; it goes out with your next command",
-				name)
-		case outbox.Failed:
-			warnRef(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
-				"jaira: %s could not be sent: %v", name, r.Err)
 		}
+		if len(r.Fields) > 0 {
+			payload["fields"] = r.Fields
+		}
+		if len(r.Notes) > 0 {
+			payload["notes"] = r.Notes
+		}
+		if r.Winner != nil {
+			payload["winner"] = r.Winner
+		}
+		warnRef(payload, "jaira: %s", line)
+		return
+	}
+	switch r.Outcome {
+	case outbox.Rejected:
+		if r.Merged {
+			warnRef(map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
+				"jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
+				name, mergedClashes(r.Conflicts))
+			return
+		}
+		line := "someone else wrote it first"
+		if r.Winner != nil {
+			line = r.Winner.Describe()
+		}
+		warnRef(map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner},
+			"jaira: %s was not sent: %s\n  %s",
+			name, line, rejectedAdvice(r.Kind))
+	case outbox.Unsent:
+		warnRef(map[string]any{key: r.ID, "outcome": "unsent"},
+			"jaira: %s is written locally and waiting to be sent; it goes out with your next command",
+			name)
+	case outbox.Failed:
+		warnRef(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
+			"jaira: %s could not be sent: %v", name, r.Err)
 	}
 }
 
@@ -337,8 +370,8 @@ func mergedClashes(cs []milestone.Conflict) string {
 // rejectedAdvice says what a lost race leaves behind, which differs by kind
 // because the two are reconciled in different places.
 //
-// A ticket's local file is left alone and both sides end up on the board, so
-// the conflict is visible and resolvable there. A milestone has no card and no
+// A ticket's refused write is merged (refsync.mergeRefusedTicket) and reported
+// by Report.TicketLine, so it does not reach this. A milestone has no card and no
 // lane: its refused write stays queued and refsync merges it into the version
 // that won, which flushRefs reports as merged. This advice is for one that was
 // not merged this time: it is merged at the next send, or nothing of it was

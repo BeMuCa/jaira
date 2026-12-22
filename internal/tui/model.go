@@ -1123,7 +1123,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		before := m.flashAt
-		m.announceMilestones(msg.milestones, msg.merged)
+		m.announceMilestones(msg.milestones, msg.merged, msg.tickets)
 		m.announceArrivals(msg.arrivals)
 		if re := msg.warn; re != nil {
 			// The same words as 'jaira fetch': without them the board retries

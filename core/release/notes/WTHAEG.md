@@ -1,1 +1,5 @@
+- Expect a ticket write that a teammate beat to the remote to be merged into their version, in your file, and sent with your next write or from the board; read the message, it names what was merged.
+- ! Run 'jaira resolve <id>' on a ticket reported as held: it has a merge conflict (also one left by a git merge) and is not sent until you settle it.
 - ! Look at both versions before you resolve a body conflict: the teammate's body is kept in conflict-theirs-body, and 'jaira resolve <id> --take-theirs' replaces yours with it.
+- Read "outcome": "merged" or "held", with "fields" and "notes", in the --json lines on stderr where a refused ticket write used to say "rejected".
+- Send a queued or held ticket before 'jaira release' or 'jaira pull' on it: both now refuse while a write is unsent.

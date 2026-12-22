@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/merge"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -103,6 +104,11 @@ type Entry struct {
 	// replaced Content in the meantime.
 	Migration *Migration `json:"migration,omitempty"`
 
+	// Base is a ticket file's bytes before the first unsent write: the state
+	// a refused write is merged from, where the ref's history has it. Like
+	// Lease it survives being superseded.
+	Base string `json:"base,omitempty"`
+
 	QueuedAt  time.Time `json:"queued-at"`
 	UpdatedAt time.Time `json:"updated-at"`
 	By        string    `json:"by,omitempty"`
@@ -158,19 +164,24 @@ func (b *Box) legacyPath(id string) string { return filepath.Join(b.Dir, id+".js
 // ticket. Superseding is correct rather than lossy: the entry carries the whole
 // ticket, so the newer bytes already contain everything the older ones said.
 func (b *Box) Queue(id string, op Op, content []byte, lease, by string) error {
-	return b.queueKind(KindTicket, id, "", op, content, lease, by, nil)
+	return b.queueKind(KindTicket, id, "", op, content, lease, by, nil, nil)
+}
+
+// QueueBased is Queue for a ticket write whose file held base before it.
+func (b *Box) QueueBased(id string, content, base []byte, lease, by string) error {
+	return b.queueKind(KindTicket, id, "", OpWrite, content, lease, by, nil, base)
 }
 
 // QueueMilestone files a pending write of a milestone file, under the same
 // rules: whole content, the lease the remote last confirmed, superseding any
 // earlier unsent write of the same milestone.
 func (b *Box) QueueMilestone(key, file string, op Op, content []byte, lease, by string) error {
-	return b.queueKind(KindMilestone, key, file, op, content, lease, by, nil)
+	return b.queueKind(KindMilestone, key, file, op, content, lease, by, nil, nil)
 }
 
 // QueueEpic files a pending write of an epic, under the same rules.
 func (b *Box) QueueEpic(name string, content []byte, lease, by string) error {
-	return b.queueKind(KindEpic, name, "", OpWrite, content, lease, by, nil)
+	return b.queueKind(KindEpic, name, "", OpWrite, content, lease, by, nil, nil)
 }
 
 // PendingEpic returns the unsent write of one epic. It is what an epic is
@@ -183,11 +194,11 @@ func (b *Box) PendingEpic(name string) (Entry, bool) { return b.pendingKind(Kind
 // "none"), which are sent as a commit of their own. Later edits replace the
 // content and leave the migration as it is.
 func (b *Box) QueueMigration(key, file string, migrated []byte, from, by string) error {
-	return b.queueKind(KindMilestone, key, file, OpWrite, migrated, "", by, &Migration{File: file, Content: string(migrated), From: from})
+	return b.queueKind(KindMilestone, key, file, OpWrite, migrated, "", by, &Migration{File: file, Content: string(migrated), From: from}, nil)
 }
 
 // queueKind is what all of those are.
-func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, lease, by string, mig *Migration) error {
+func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, lease, by string, mig *Migration, base []byte) error {
 	if strings.TrimSpace(key) == "" {
 		return errors.New("outbox: no id")
 	}
@@ -202,7 +213,7 @@ func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, leas
 	e := Entry{
 		ID: key, Op: op, Ref: ref, Kind: kind,
 		Lease: lease, Content: string(content), File: file,
-		QueuedAt: now, UpdatedAt: now, By: by, Migration: mig,
+		QueuedAt: now, UpdatedAt: now, By: by, Migration: mig, Base: string(base),
 	}
 	unlock, err := b.lock()
 	if err != nil {
@@ -210,7 +221,7 @@ func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, leas
 	}
 	defer unlock()
 	if old, ok := b.pendingKind(kind, key); ok {
-		e.Lease = old.Lease
+		e.Lease, e.Base = old.Lease, old.Base
 		e.QueuedAt = old.QueuedAt
 		if e.Migration == nil && e.Lease == "" {
 			e.Migration = old.Migration
@@ -412,7 +423,7 @@ func (b *Box) settle(seen Entry, lease *string) error {
 		return nil
 	}
 	// The migration rode on the write just sent; leased, it is not sent again.
-	now.Lease, now.Migration = *lease, nil
+	now.Lease, now.Migration, now.Base = *lease, nil, ""
 	return b.writeEntry(now)
 }
 
@@ -432,7 +443,7 @@ func (b *Box) Replace(seen Entry, content []byte, lease, by string) error {
 		return nil
 	}
 	e := seen
-	e.Kind, e.Content, e.Lease, e.By, e.Migration = kind, string(content), lease, by, nil
+	e.Kind, e.Content, e.Lease, e.By, e.Migration, e.Base = kind, string(content), lease, by, nil, ""
 	e.UpdatedAt = time.Now().UTC()
 	return b.writeEntry(e)
 }
@@ -522,9 +533,9 @@ type Outcome string
 const (
 	// Sent means the remote accepted it and the entry is gone.
 	Sent Outcome = "sent"
-	// Rejected means someone else wrote the ticket first. The entry is
-	// dropped: replaying it would only lose again, and the local file is still
-	// there for the board to merge the ref into.
+	// Rejected means someone else wrote the ticket first. A refused write
+	// stays queued for its caller to merge into the winner; a refused delete
+	// is dropped.
 	Rejected Outcome = "rejected"
 	// Unsent means the remote could not be reached. The entry stays.
 	Unsent Outcome = "unsent"
@@ -532,6 +543,9 @@ const (
 	// the cause is unknown and discarding a write on an unknown error is the
 	// one outcome that loses work.
 	Failed Outcome = "failed"
+	// Held means the ticket still carries unresolved merge conflicts: it is
+	// not sent, and stays until a later write without them replaces it.
+	Held Outcome = "held"
 )
 
 // Result reports one entry's fate.
@@ -541,6 +555,8 @@ type Result struct {
 	Op      Op
 	Outcome Outcome
 	Err     error
+	// Fields are the conflicted fields of a held ticket.
+	Fields []string
 	// File is the file a milestone entry was to be committed under, which is
 	// what carries the name a person knows it by; empty for a ticket.
 	File string
@@ -564,6 +580,11 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 	var results []Result
 	for _, e := range entries {
 		kind := e.Kind.or(KindTicket)
+		if fields := openConflicts(kind, e); len(fields) > 0 {
+			results = append(results, Result{ID: e.ID, Kind: kind, Op: e.Op, Outcome: Held, Fields: fields,
+				Err: fmt.Errorf("%s changed on both sides; 'jaira resolve %s' settles it", strings.Join(fields, ", "), ticket.Handle(e.ID))})
+			continue
+		}
 		sha, sendErr := send(s, kind, e)
 
 		switch {
@@ -573,11 +594,11 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 			}
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
 		case errors.Is(sendErr, gitref.ErrRaceLost):
-			// A refused milestone or epic write stays queued: its caller merges
-			// it into the winner and replaces it, and a failure on the way must
-			// not lose the edit — for an epic, which has no file on disk, the
-			// entry is the only copy of it.
-			if kind != KindMilestone && kind != KindEpic {
+			// A refused write stays queued: its caller merges it into the
+			// winner and replaces it, and a failure on the way must not lose
+			// the edit — for an epic, which has no file on disk, the entry is
+			// the only copy of it. A refused delete is dropped.
+			if e.Op == OpDelete {
 				if err := b.Settle(e); err != nil {
 					return results, err
 				}
@@ -591,6 +612,24 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 		}
 	}
 	return results, nil
+}
+
+// openConflicts is what a ticket write still lists as unresolved. The content
+// is the only state there is: every later write keeps the list until 'jaira
+// resolve' removes it.
+func openConflicts(kind Kind, e Entry) []string {
+	if kind != KindTicket || e.Op != OpWrite {
+		return nil
+	}
+	d, err := ticket.ParseDoc([]byte(e.Content))
+	if err != nil {
+		return nil
+	}
+	fields, err := d.List(merge.FieldConflicts)
+	if err != nil {
+		return []string{merge.FieldConflicts} // there, but not readable: hold
+	}
+	return fields
 }
 
 // send picks the transport call for one entry. An op nothing recognises comes
