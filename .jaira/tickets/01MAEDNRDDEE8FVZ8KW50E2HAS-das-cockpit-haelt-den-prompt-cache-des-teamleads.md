@@ -1,7 +1,7 @@
 ---
 id: 01MAEDNRDDEE8FVZ8KW50E2HAS
 title: "Das Cockpit haelt den Prompt-Cache des Teamleads warm, solange Arbeit laeuft"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -24,7 +24,7 @@ related:
 follows: 01MAECYZV0ETHTYEM3JRXT42NY
 commits: []
 created-at: 2026-12-22T08:25:20Z
-updated-at: 2026-12-22T20:14:22Z
+updated-at: 2026-12-22T20:21:10Z
 updated-by: Sascha
 claimed-by: NX2CFP-751626
 claimed-at: 2026-12-22T19:46:54Z
@@ -36,7 +36,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: NUDGE-Konstanten nicht mehr exportiert; parentOf ersetzt drei gleiche Ausdruecke; runningOf und stalledOf bleiben getrennt (arbeitet gegen steht still); sonst nichts
+review-gaps: "Runde 2: keepWarm sendet selbst statt ueber wake(), weil zwischen Pruefung und Senden kein Warten liegen darf; sonst nichts"
 test-verdict: "pass: go test ./... RC=0, Cockpit 1101 Tests gruen, live drei Weckrufe gesehen"
 hunt-verdict: "fail: bughunt done at a96e906aa, 2 change (Bedingungen vor dem Senden veraltet; Cache-Uhr nach abgebrochenem Zug falsch)"
 ---
@@ -99,3 +99,6 @@ hunt-verdict: "fail: bughunt done at a96e906aa, 2 change (Bedingungen vor dem Se
 - **2026-12-22 20:09 · Sascha** — hunt report: 2 findings, beide change und blocker, als Notizen auf 0E2HAS | nur der Diff seit feat/j5pzmf und die Wege um ihn gelesen, wie beauftragt; kein Modul ganz gelesen | nicht geprueft: beide Faelle in einer echten Session. Der Hunter hat vor dem Lesen der Rolle einmal das ganze Ticket ausgegeben, war also nicht ohne Vorwissen
 - **2026-12-22 20:09 · Sascha** — bughunt: done at a96e906aa - 2 findings (2 change, 0 pre-existing) in 5 modules, first hunt, diff since feat/j5pzmf only; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/.claude-plugin/plugin.json core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/cache.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/0E2HAS.md core/shipped/shipped.sha256
 - **2026-12-22 20:10 · Sascha** — Korrektur zur Grenze 3: die Uhr fuer Band und Cache-Waechter bleibt wie vorher. Der Weckruf hat eine eigene (warmSince), die nur ein mit Antwort beendeter Zug stellt; nach Abbruch oder Fehler kommt kein Weckruf bis zur naechsten Antwort.
+- **2026-12-22 20:15 · Sascha** — waiting: bug hunt Runde 2 (subagent) since 21:15
+- **2026-12-22 20:21 · Sascha** — hunt report: 0 findings in Runde 2 | nur als Diff seit a96e906aa gelesen: hooks/register.tsx (wake, keepWarm, isNudgeDue, turn.complete), tests/board.test.ts, core/shipped/shipped.sha256; kein Modul ganz; claude plugin test: 1105 pass, 0 fail | nicht geprueft: die Wege in einer echten Session; dass reason 'answer' eine Antwort des Modells heisst, steht nur in den Typen von 2.1.356. Der Hunter hat vor dem Lesen der Rolle einmal das ganze Ticket ausgegeben, war also nicht ohne Vorwissen
+- **2026-12-22 20:21 · Sascha** — bughunt: done at 859546aed - 0 findings (0 change, 0 pre-existing) in 3 modules, follow-up hunt, diff since a96e906aa only; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/.claude-plugin/plugin.json core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/cache.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/0E2HAS.md core/shipped/shipped.sha256
