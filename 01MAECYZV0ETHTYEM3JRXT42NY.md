@@ -23,7 +23,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:13:27Z
+updated-at: 2026-12-22T08:13:30Z
 updated-by: Sascha
 ---
 
@@ -39,6 +39,7 @@ updated-by: Sascha
 - [ ] Laeuft kein Vorarbeiter oder antwortet er nicht, weckt die Nachricht den Teamlead; Test
 - [ ] Der Teamlead kann eine Zusammenfassung mit einer Zeile pro Ticket abrufen
 - [ ] Release-Note in core/release/notes/<ID>.md
+- [ ] Der Vorarbeiter fuehrt ein Tagesjournal ausserhalb des Repos (eine Zeile pro Ereignis, nur anhaengen, nach 14 Tagen geloescht); der Teamlead liest daraus Weitergeleitetes und selbst Entschiedenes seit dem letzten Blick; Test
 
 ## Options
 
