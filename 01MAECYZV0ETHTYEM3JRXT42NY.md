@@ -23,7 +23,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:13:35Z
+updated-at: 2026-12-22T08:13:40Z
 updated-by: Sascha
 ---
 
@@ -52,4 +52,4 @@ updated-by: Sascha
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-22 08:13 · Sascha** — Idee von Alex 22.12.2026, ueber eine andere Teamlead-Session weitergegeben: Journal pro Tag und Stand fuer den Neustart. Vorschlag dazu: ~/.jaira/foreman/<board>/<YYYY-MM-DD>.jsonl mit Zeit, Ticket, Art (progress, nudged, decided-by-rule, escalated), kurzem Text, Worker; daneben state.json. Nicht in einem Temp-Ordner, denn den leert ein Neustart. Nie committen: Wichtiges steht als Notiz am Ticket. Im Plan klaeren: gibt es schon einen Ordner pro Board, den man mitnutzt, und zeigt das Cockpit das Journal an.
