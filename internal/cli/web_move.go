@@ -52,6 +52,8 @@ func (w *webSource) moveGateEnv(t *ticket.Ticket) (gate.Env, error) {
 // gone.
 func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticket) (res web.MoveResult, err error) {
 	res.ID = id
+	w.late.wrote = nil
+	defer func() { res.Recorded = w.late.recorded() }()
 	if w.beforeMove != nil {
 		w.beforeMove()
 	}

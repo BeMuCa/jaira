@@ -11,8 +11,10 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// A create can fail after the ticket file is written. The command, the web and
-// sync-tasks answer that as a failure, never as a success.
+// A create can fail after the ticket file is written. The command and
+// sync-tasks answer that as a failure; the web answers 200 with the text beside
+// the ticket, so that nobody presses Create for it a second time. Never a plain
+// success.
 
 // blockOutbox puts a plain file where the outbox keeps its tickets, so that
 // recording a write fails; blockTags a folder where the tag list belongs.
@@ -56,11 +58,12 @@ func TestCreateThatFailsLateIsNoSuccess(t *testing.T) {
 		name  string
 		block func(*testing.T, *ticket.Store) string
 		want  string // in the error; "" for any
+		late  string // in the web's not_queued
 		body  string // what the web is sent
 		args  []string
 	}{
-		{"recording", blockOutbox, "was not recorded for the remote", `{"title":"x"}`, []string{"create", "x"}},
-		{"tag list", blockTags, "tags", `{"title":"x","tags":["a"]}`, []string{"create", "x", "--tag", "a"}},
+		{"recording", blockOutbox, "was not recorded for the remote", "could not be queued", `{"title":"x"}`, []string{"create", "x"}},
+		{"tag list", blockTags, "tags", "is created, but a later step failed", `{"title":"x","tags":["a"]}`, []string{"create", "x", "--tag", "a"}},
 	} {
 		t.Run("command/"+tc.name, func(t *testing.T) {
 			dir, s := lateBoard(t)
@@ -83,9 +86,12 @@ func TestCreateThatFailsLateIsNoSuccess(t *testing.T) {
 			dir, s := lateBoard(t)
 			wb := hubOver(t, dir)
 			tc.block(t, s)
-			w := webDo(t, wb.h, "POST", wb.base, tc.body)
-			if w.Code != 500 || !strings.Contains(w.Body.String(), tc.want) {
-				t.Errorf("POST = %d %s", w.Code, w.Body.String())
+			ans := wb.want(200, "POST", "", tc.body)
+			id, _ := ans["id"].(string)
+			text, _ := ans["not_queued"].(string)
+			said, _ := ans["push_error"].(string)
+			if id == "" || !strings.Contains(text, ticket.Handle(id)) || !strings.Contains(text, tc.late) || !strings.HasPrefix(said, text) {
+				t.Errorf("id %q, not_queued %q, push_error %q; want %q", id, text, said, tc.late)
 			}
 			if n := len(ticketFiles(t, dir)); n != 1 {
 				t.Errorf("%d tickets, want the written one", n)

@@ -171,7 +171,7 @@ type fakeWriter struct{ Writer }
 func (fakeWriter) SetMilestones(id string, _, _ []string) error {
 	switch id {
 	case "UNQUEUED":
-		return &NotQueuedError{Err: errors.New("not queued")}
+		return &RecordedError{Recorded{NotQueued: "not queued"}}
 	case "REFUSED":
 		return fmt.Errorf("refused: %w", ErrConflict)
 	}
@@ -226,8 +226,8 @@ func TestNotQueuedWritesAnswerWithPushError(t *testing.T) {
 		pushErr string
 	}{
 		{false, "OK", nil, 200, ""},
-		{false, "UNQUEUED", &NotQueuedError{Err: errors.New("not queued")}, 200, "not queued"},
-		{true, "UNQUEUED", &NotQueuedError{Err: errors.New("not queued")}, 200, "not queued; remote down"},
+		{false, "UNQUEUED", &RecordedError{Recorded{NotQueued: "not queued"}}, 200, "not queued"},
+		{true, "UNQUEUED", &RecordedError{Recorded{NotQueued: "not queued"}}, 200, "not queued; remote down"},
 		{true, "OK", nil, 200, "remote down"},
 		{true, "REFUSED", fmt.Errorf("refused: %w", ErrConflict), 409, ""},
 	} {

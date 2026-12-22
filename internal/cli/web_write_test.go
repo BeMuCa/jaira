@@ -648,17 +648,17 @@ func TestWebPatchKeepsOneLineFieldsOneLine(t *testing.T) {
 	}
 }
 
-// breakMilestoneQueue makes queueing any milestone write of the board at dir
-// fail until the returned repair runs: a dangling link where the queue's folder
-// goes fails the write, also as root, and reads as "nothing waiting", so the
-// push itself stays silent.
-func breakMilestoneQueue(t *testing.T, dir string) (repair func()) {
+// breakQueue makes queueing any write of one kind ("tickets", "milestone-ids")
+// of the board at dir fail until the returned repair runs: a dangling link
+// where the queue's folder goes fails the write, also as root, and reads as
+// "nothing waiting", so the push itself stays silent.
+func breakQueue(t *testing.T, dir, folder string) (repair func()) {
 	t.Helper()
 	s, err := ticket.At(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	q := filepath.Join(outbox.At(s).Dir, "milestone-ids")
+	q := filepath.Join(outbox.At(s).Dir, folder)
 	if err := os.MkdirAll(filepath.Dir(q), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -688,7 +688,7 @@ func TestWebReportsAMilestoneThatCouldNotBeQueued(t *testing.T) {
 		t.Fatalf("a queued write says push_error = %v", ans["push_error"])
 	}
 
-	breakMilestoneQueue(t, ada)
+	breakQueue(t, ada, "milestone-ids")
 	for _, c := range []struct {
 		what, path, method, body, name string
 		landed                         func() bool
@@ -736,6 +736,46 @@ func TestWebReportsAMilestoneThatCouldNotBeQueued(t *testing.T) {
 	b.want(409, "POST", "/milestones", `{"name":"round"}`)
 }
 
+// A milestone write names what it queued and, of several files, the one it
+// could not: a page clears and files its warnings by those IDs.
+func TestWebMilestoneAnswerNamesWhatWasQueued(t *testing.T) {
+	ada, _ := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	b := roadmapBoard{hubOver(t, ada)}
+	first := b.create("first", "")
+	next := b.create("next", "")
+	b.want(200, "POST", "/milestones/"+next+"/connect", `{"after":["first"]}`)
+	call := func(method, path, body string) (rec web.Recorded) {
+		if err := json.Unmarshal([]byte(b.want(200, method, path, body)), &rec); err != nil {
+			t.Fatal(err)
+		}
+		return rec
+	}
+	if rec := call("PATCH", "/milestones/"+first, `{"name":"first","goal":"ship"}`); !slices.Equal(rec.Queued, []string{first}) || rec.Unqueued != nil {
+		t.Errorf("an edit: %+v", rec)
+	}
+	if rec := call("PATCH", "/milestones/"+first, `{"name":"first","goal":"ship"}`); rec.Queued != nil || rec.Unqueued != nil {
+		t.Errorf("an edit that changes nothing queued nothing: %+v", rec)
+	}
+	// Taking first off the roadmap saves next too; only next's queueing fails.
+	s, err := ticket.At(ada)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocked := filepath.Join(outbox.At(s).Dir, "milestone-ids", next+".json")
+	_ = os.Remove(blocked)
+	if err := os.MkdirAll(blocked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := call("POST", "/milestones/"+first+"/unplace", "")
+	if !slices.Equal(rec.Queued, []string{first}) || len(rec.Unqueued) != 1 || rec.Unqueued[next] == "" || rec.NotQueued != rec.Unqueued[next] {
+		t.Errorf("remove: %+v; want %s queued and %s not", rec, first, next)
+	}
+	if !strings.Contains(rec.NotQueued, `milestone "next"`) {
+		t.Errorf("not_queued = %q; want it to name next", rec.NotQueued)
+	}
+}
+
 // What the message tells the person to do reaches the other clone.
 func TestWebUnqueuedMilestoneWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 	ada, grace := twoBoards(t)
@@ -758,7 +798,7 @@ func TestWebUnqueuedMilestoneWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 	}
 
 	add := func() { b.writeBoard.want(200, "POST", "/"+id+"/milestones", `{"add":["round"]}`) }
-	repair := breakMilestoneQueue(t, ada)
+	repair := breakQueue(t, ada, "milestone-ids")
 	add()
 	b.create("fresh", "")
 	repair()

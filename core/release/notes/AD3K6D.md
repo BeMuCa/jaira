@@ -1,0 +1,1 @@
+- When the web Settings page refuses a choice, the select goes back to the saved value: read the message under the row and pick again.

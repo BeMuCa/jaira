@@ -6,7 +6,7 @@
   import { createTicket, send } from '../api/write';
   import { keyOf } from '../model/drafts';
   import { takes } from '../model/places';
-  import { act, busyOf, draftOf, drafts, post, refusalOf } from '../model/store.svelte';
+  import { act, busyOf, draftOf, drafts, post, refusalOf, unqueuedOf } from '../model/store.svelte';
   import NewText from './NewText.svelte';
 
   let { repo, address, ticket, onopen, onclose }: {
@@ -86,7 +86,9 @@
     const ok = await act(at, src, 'delete', () => send(at, src, 'DELETE', '', { confirm }));
     if (!ok) return;
     for (const d of drafts.list(at, src)) drafts.discard(at, src, d.key);
-    if (stillOn(at, src)) onclose();
+    // A delete that could not be queued leaves the ticket on its ref: the panel
+    // stays, shows it from there and says why.
+    if (stillOn(at, src) && !unqueuedOf(at, src).some(([milestone]) => !milestone)) onclose();
   }
 </script>
 

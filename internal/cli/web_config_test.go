@@ -6,11 +6,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/settings"
+	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -100,7 +103,7 @@ func (b *cfgBoard) laneFile(id string) string {
 func (b *cfgBoard) snapshot() string {
 	b.t.Helper()
 	var sb strings.Builder
-	for _, root := range []string{lane.ProjectLanesDir(b.dir), b.catalogue, filepath.Join(b.dir, ".jaira", "shared"), settings.Path()} {
+	for _, root := range []string{lane.ProjectLanesDir(b.dir), b.catalogue, filepath.Join(b.dir, ".jaira", "shared"), settings.Path(), lane.DefaultBoardPath()} {
 		_ = filepath.Walk(root, func(p string, fi os.FileInfo, err error) error {
 			if err == nil && !fi.IsDir() {
 				raw, _ := os.ReadFile(p)
@@ -185,7 +188,7 @@ func TestWebDefaultBoardSettingRoundTrip(t *testing.T) {
 		t.Fatal("no lanes offered")
 	}
 	first := lanes[0].(map[string]any)["id"].(string)
-	ans := b.want(200, "PATCH", "/settings", map[string]any{"default_board": map[string]any{"lanes": []string{first}, "options": []string{}}})
+	ans := b.want(200, "PATCH", "/settings", map[string]any{"default_board": map[string]any{"lanes": []string{first}, "options": []string{}, "version": db["version"]}})
 	got, err := lane.LoadDefaultBoard()
 	if err != nil || len(got.Lanes) != 1 || got.Lanes[0] != first {
 		t.Fatalf("default board = %+v, %v", got, err)
@@ -195,6 +198,125 @@ func TestWebDefaultBoardSettingRoundTrip(t *testing.T) {
 		if m["on"] != (m["id"] == first) {
 			t.Errorf("row %v", m)
 		}
+	}
+}
+
+// defaultBoard reads the default board as the page does.
+func (b *cfgBoard) defaultBoard() map[string]any {
+	b.t.Helper()
+	return b.want(200, "GET", "/settings", nil)["default_board"].(map[string]any)
+}
+
+// onOf is the ids or names of rows that are on.
+func onOf(rows any, key string) []string {
+	out := []string{}
+	for _, r := range rows.([]any) {
+		if m := r.(map[string]any); m["on"] == true {
+			out = append(out, m[key].(string))
+		}
+	}
+	return out
+}
+
+func TestWebDefaultBoardSaveRefusedWhenChangedElsewhere(t *testing.T) {
+	b := newCfgBoard(t)
+	v0 := b.defaultBoard()
+	lanes, options := onOf(v0["lanes"], "id"), onOf(v0["options"], "name")
+	if len(lanes) < 2 {
+		t.Fatalf("lanes on: %v", lanes)
+	}
+	var off []string
+	for _, r := range v0["options"].([]any) {
+		if m := r.(map[string]any); m["on"] != true {
+			off = append(off, m["name"].(string))
+		}
+	}
+	if len(off) == 0 {
+		t.Fatal("no option is off to turn on")
+	}
+	patch := func(version any, extra ...string) map[string]any {
+		db := map[string]any{"lanes": lanes, "options": options}
+		if version != nil {
+			db["version"] = version
+		}
+		p := map[string]any{"default_board": db}
+		if len(extra) > 0 {
+			p["logbook_days"] = 3
+		}
+		return p
+	}
+	elsewhere := func(t *testing.T, ls, os []string) {
+		t.Helper()
+		db := &lane.DefaultBoard{Path: lane.DefaultBoardPath(), Lanes: ls, Options: os, Body: "My own words."}
+		if err := lane.SaveDefaultBoard(db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		name   string
+		change func(t *testing.T)
+		body   map[string]any
+	}{
+		{"a lane fewer", func(t *testing.T) { elsewhere(t, lanes[1:], options) }, patch(v0["version"])},
+		{"an option more", func(t *testing.T) { elsewhere(t, lanes, append([]string{off[0]}, options...)) }, patch(v0["version"])},
+		{"a lane nobody has", func(t *testing.T) { elsewhere(t, append([]string{"no-such"}, lanes...), options) }, patch(v0["version"])},
+		{"no version", func(*testing.T) {}, patch(nil)},
+		{"another field beside it", func(t *testing.T) { elsewhere(t, lanes[1:], options) }, patch(v0["version"], "logbook_days")},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			elsewhere(t, lanes, options)
+			c.change(t)
+			before := b.snapshot()
+			code, ans := b.do("PATCH", "/settings", c.body)
+			if code != 409 {
+				t.Fatalf("= %d %v; want 409", code, ans)
+			}
+			if b.snapshot() != before {
+				t.Error("a refused save wrote something")
+			}
+		})
+	}
+	elsewhere(t, lanes[1:], options)
+	v1 := b.defaultBoard()["version"]
+	ans := b.want(200, "PATCH", "/settings", patch(v1))
+	got, err := lane.LoadDefaultBoard()
+	if err != nil || got.Body != "My own words." || !slices.Equal(got.Lanes, lanes) {
+		t.Fatalf("default board = %+v, %v", got, err)
+	}
+	b.want(200, "PATCH", "/settings", patch(ans["default_board"].(map[string]any)["version"]))
+}
+
+func TestWebDefaultBoardVersionIgnoresOtherWrites(t *testing.T) {
+	b := newCfgBoard(t)
+	v0 := b.defaultBoard()["version"]
+	b.want(200, "PATCH", "/settings", map[string]any{"logbook_days": 3})
+	b.newLane(deployLane) // offered, and off
+	if v := b.defaultBoard()["version"]; v != v0 {
+		t.Errorf("version %v became %v", v0, v)
+	}
+}
+
+func TestWebDefaultBoardSaveWaitsForTheLock(t *testing.T) {
+	b := newCfgBoard(t)
+	db := b.defaultBoard()
+	lanes := onOf(db["lanes"], "id")
+	unlock, err := ticket.LockFile(lane.DefaultBoardPath() + ".lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := make(chan int, 1)
+	go func() {
+		c, _ := b.do("PATCH", "/settings", map[string]any{"default_board": map[string]any{"lanes": lanes, "options": []string{}, "version": db["version"]}})
+		code <- c
+	}()
+	time.Sleep(50 * time.Millisecond)
+	err = lane.SaveDefaultBoard(&lane.DefaultBoard{Path: lane.DefaultBoardPath(), Lanes: lanes[1:]})
+	unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := <-code; c != 409 {
+		t.Errorf("= %d; want 409", c)
 	}
 }
 

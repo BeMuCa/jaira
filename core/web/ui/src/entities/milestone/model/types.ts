@@ -1,3 +1,5 @@
+import type { Recorded } from '@/shared/lib/push';
+
 // What /api/repos/<repo>/roadmap answers: the grid milestone.Layout arranges
 // the placed milestones on (the terminal's L view reads the same one) and every
 // milestone on the board.
@@ -55,9 +57,13 @@ export interface Roadmap {
 
 // What every write answers: the fresh roadmap, the id the write was about, and
 // push_error when the remote could not be reached (the write stands).
-export interface Written extends Roadmap {
+// queued names the milestones the write put into the remote's queue, unqueued
+// the ones it could not, with what to do; not_queued is those texts, which
+// push_error holds too, in front of a push failure.
+export interface Written extends Roadmap, Recorded {
   id?: string;
   push_error?: string;
+  not_queued?: string;
 }
 
 export type Slot = 'right' | 'below' | 'far';

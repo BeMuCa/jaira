@@ -14,7 +14,7 @@
   import { isOpen, loadPanel, panel } from '@/entities/ticket';
   import { columns, cursor } from '@/entities/board';
   import { create, DraftForm, openBox, settle, undo, unsaved, watchTyped, type Draft } from '@/features/create-ticket';
-  import { draftsOf } from '@/features/edit-ticket';
+  import { draftsOf, Unqueued } from '@/features/edit-ticket';
   import { rows, TickPicker } from '@/features/filter-board';
   import { SearchDialog, type Hit } from '@/features/global-search';
   import { KeyMap } from '@/widgets/key-map';
@@ -324,6 +324,7 @@
       onwide={() => go({ wide: !route.wide })}
     >
       {#if ourDraft}
+        <Unqueued repo={live.repo} id={create.draft!.id} />
         <DraftForm
           people={live.data ? rows(live.data, 'user').map((r) => r.value) : []}
           tags={live.data ? rows(live.data, 'tag').map((r) => r.value) : []}
