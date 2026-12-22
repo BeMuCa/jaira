@@ -407,7 +407,8 @@ test('a correction names the repository when that is what is gone, else the boar
   assert.match(correctionNotice({ repo: 'a', board: '' }, { repo: 'a', board: 'ops' }), /board "ops"/);
   assert.equal(correctionNotice({ repo: 'a', board: 'ops' }, { repo: 'a', board: 'ops' }), '');
   assert.equal(correctionNotice({ repo: 'a', board: '' }, { repo: '', board: '' }), '');
-  assert.equal(correctionNotice({ repo: 'a', board: '' }, { repo: '', board: 'ops' }), '');
+  assert.match(correctionNotice({ repo: 'a', board: '' }, { repo: '', board: 'ops' }), /board "ops"/);
+  assert.equal(correctionNotice({ repo: 'a', board: 'ops' }, { repo: '', board: 'ops' }), '');
 });
 
 test('an answer for an older filter is dropped and the old board stays until the new one is there', async () => {
@@ -507,4 +508,20 @@ test('a repos event while an older list answer is in flight leads to one more re
   await r.answer(B('a'), { n: 1 });
   assert.equal(boardReads(r), 1);
   assert.deepEqual(r.state.data, { n: 1 });
+});
+
+test('a board without a repository opens that board of the first repo', async () => {
+  const r = await started([repo('a'), repo('b')], ['', 'ops']);
+  assert.deepEqual([r.state.repo, r.state.board], ['a', 'ops']);
+  assert.equal(correctionNotice(correction(r.state, { repo: '', board: 'ops' })!, { repo: '', board: 'ops' }), '');
+  await r.answer(B('a', 'ops'), { n: 1 });
+  assert.deepEqual(r.state.data, { n: 1 });
+});
+
+test('a board without a repository that the first repo lacks is named in the notice', async () => {
+  const r = await started([repo('a')], ['', 'ops']);
+  r.live.select('a', 'ops'); // the address, corrected to the repo shown
+  await r.fail(B('a', 'ops'), 404, 'no such board');
+  const want = { repo: 'a', board: 'ops' };
+  assert.match(correctionNotice(correction(r.state, want)!, want), /board "ops" does not exist/);
 });

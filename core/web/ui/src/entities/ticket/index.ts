@@ -1,7 +1,7 @@
 export type { Ticket } from './model/types';
 export { badgeLane, isFiled, placeLabel } from './model/place';
 export { fetchUnassigned } from './api/tickets';
-export { handleOf } from './model/handle';
+export { handleOf, isOpen } from './model/handle';
 export { behindRef } from './model/behind';
 export { default as TicketCard } from './ui/TicketCard.svelte';
 export { default as NoteItem } from './ui/NoteItem.svelte';

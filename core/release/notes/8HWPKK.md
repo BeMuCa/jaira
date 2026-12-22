@@ -1,0 +1,3 @@
+- On the web board, an address with a lowercase handle or a unique id prefix (`?ticket=2t196j`) now highlights that card, and `j`/`k` step on from it.
+- An address that names a board but no repository (`#/?board=ops`) now opens that board of the first repository, or says that it has no such board.
+- On the web board, `z` and `c` do nothing while the focus is inside the ticket panel; click a card or press Tab back to the board to use them.

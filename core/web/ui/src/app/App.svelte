@@ -11,7 +11,7 @@
   import { PanelSlot } from '@/widgets/panel-slot';
   import { TicketPanel } from '@/widgets/ticket-panel';
   import { SessionsStrip } from '@/widgets/sessions-strip';
-  import { loadPanel, panel } from '@/entities/ticket';
+  import { isOpen, loadPanel, panel } from '@/entities/ticket';
   import { columns, cursor } from '@/entities/board';
   import { create, DraftForm, openBox, settle, undo, unsaved, watchTyped, type Draft } from '@/features/create-ticket';
   import { draftsOf } from '@/features/edit-ticket';
@@ -70,8 +70,7 @@
   const repoInfo = $derived(live.repos.find((r) => r.key === live.repo));
   const listState = $derived(repoListState(live));
   const lanes = $derived(live.data?.lanes ?? []);
-  // The address names a ticket by its id or its six-character handle.
-  const same = (x: { id: string; handle: string }) => x.id === route.ticket || x.handle === route.ticket;
+  const same = (x: { id: string; handle: string }) => isOpen(x, route.ticket, panel);
   const ticket = $derived.by(() => {
     if (!route.ticket || !live.data) return null;
     for (const l of lanes) {
@@ -99,8 +98,9 @@
   const step = (dir: 1 | -1) => {
     const cols = live.data ? columns(live.data, false, { ...show, open: ticket?.id }) : [];
     const lists = Object.fromEntries(cols.map((c) => [c.lane.id, c.cards.filter((x) => !x.filed).map((x) => x.ticket)]));
-    const next = live.data ? neighbour(lists, route.ticket, dir) : null;
-    if (next && next !== route.ticket) go({ ticket: next });
+    const open = ticket?.id ?? route.ticket;
+    const next = live.data ? neighbour(lists, open, dir) : null;
+    if (next && next !== open) go({ ticket: next });
   };
   const error = $derived(
     live.reposError || (live.reposLoaded && !live.connected ? 'Live updates offline, retrying' : live.boardError),

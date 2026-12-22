@@ -82,8 +82,7 @@ export function correction<B>(s: LiveState<B>, want: { repo: string; board: stri
 // What a correction tells the reader: the repo is named when it is the one
 // that is gone (the board is dropped with it), the board only when it alone is.
 export function correctionNotice(fix: { repo: string; board: string }, want: { repo: string; board: string }): string {
-  if (want.repo === '') return ''; // no address asked for: nothing to blame
-  if (fix.repo !== want.repo) return `The repository "${want.repo}" does not exist; showing the first repository.`;
+  if (want.repo !== '' && fix.repo !== want.repo) return `The repository "${want.repo}" does not exist; showing the first repository.`;
   if (want.board !== '' && fix.board === '') return `The board "${want.board}" does not exist; showing the default board.`;
   return '';
 }
@@ -196,7 +195,8 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
   // Settle which repo and board are shown from what is wanted and what exists.
   function reconcile() {
     const repo = s.repos.some((r) => r.key === wantRepo) ? wantRepo : (s.repos[0]?.key ?? '');
-    const board = repo === wantRepo ? wantBoard : '';
+    // No repo asked for keeps the board asked for; a repo that is gone does not.
+    const board = wantRepo === '' || repo === wantRepo ? wantBoard : '';
     if (repo === s.repo && board === s.board) return;
     wantRepo = repo;
     wantBoard = board;
