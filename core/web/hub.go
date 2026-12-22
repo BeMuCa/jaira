@@ -92,9 +92,18 @@ type Handle struct {
 	// Writer takes the ticket writes of /api/repos/{repo}/tickets...; nil
 	// answers them 404.
 	Writer Writer
+	// Roadmap takes the milestone roadmap's reads and writes of
+	// /api/repos/{repo}/roadmap and .../milestones...; nil answers them 404.
+	Roadmap Roadmap
+	// Config takes the settings and lane editor of /api/repos/{repo}/settings
+	// and .../lane-editor...; nil answers them 404.
+	Config Config
 	// Root is the board root the repository resolved to when it is not the
 	// root asked for - Open walks up from a subdirectory. "" means as asked.
 	Root string
+	// StateDir is the working tree's state directory, where the release notes
+	// the page and the terminal board have read are recorded. "" records none.
+	StateDir string
 }
 
 // RepoInfo is a repository as /api/repos lists it. A repository that could
@@ -129,6 +138,9 @@ type Hub struct {
 	Open func(root string) (*Handle, error)
 	// Version is what /api/hello reports.
 	Version string
+	// Latest is the newest published release the update check knows, when it
+	// knows one; nil says none.
+	Latest func() (string, bool)
 	// FetchEvery is how often each repository fetches; 0 never.
 	FetchEvery time.Duration
 	// Rescan is the interval of the reconcile and fingerprint pass; 0 is 2 s.
@@ -495,7 +507,11 @@ func (h *Hub) Handler() http.Handler {
 	mux.HandleFunc("GET /api/events", h.handleEvents)
 	mux.HandleFunc("GET /api/repos/{repo}/board", h.handleBoard)
 	mux.HandleFunc("GET /api/repos/{repo}/tickets/{id}", h.handleDetail)
+	mux.HandleFunc("GET /api/repos/{repo}/release", h.handleRelease)
+	mux.HandleFunc("POST /api/repos/{repo}/release/seen", h.handleReleaseSeen)
 	h.writeRoutes(mux)
+	h.roadmapRoutes(mux)
+	h.configRoutes(mux)
 	mux.HandleFunc("/api/repos/{repo}/{rest...}", h.handleRepoAPI)
 	mux.Handle("/", getOnly(pageHandler()))
 	return logRequests(h.Log, guard(mux))

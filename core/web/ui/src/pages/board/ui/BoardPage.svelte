@@ -22,6 +22,7 @@
 
   function key(e: KeyboardEvent) {
     const k = boardKey(e);
+    if (k === 'board' && ticket) return; // an open ticket's panel owns b: its first blocker
     if (k === 'widen') toggleWiden();
     else if (k === 'band') toggleBand();
     else if (k === 'board') onboard(untrack(() => nextBoard(data.boards, data.board)));

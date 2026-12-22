@@ -255,6 +255,10 @@ func modelName(v string) string {
 	return word(v, "._-[]")
 }
 
+// ValidModel reports whether v is, as written, a model name the board's
+// chat-model file reads back: what modelName keeps, with nothing to trim.
+func ValidModel(v string) bool { return v != "" && modelName(v) == v }
+
 // word returns v trimmed when it holds nothing but ASCII letters, digits and
 // the runes in extra, and "" otherwise — for a board value that ends up on a
 // command line.

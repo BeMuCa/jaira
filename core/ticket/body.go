@@ -94,23 +94,37 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 	}
 	entry := fmt.Sprintf("- **%s · %s** — %s", now.UTC().Format("2006-01-02 15:04"), who, text)
 	body := d.Body()
-	if idx := strings.Index(body, NoteHeading); idx >= 0 {
+	if _, end, ok := noteSpan(body); ok {
 		// Append under the existing heading, after anything already there, and
 		// before whatever section follows it.
-		rest := body[idx:]
-		next := strings.Index(rest[len(NoteHeading):], "\n## ")
-		if next < 0 {
-			body = strings.TrimRight(body, "\n") + "\n" + entry + "\n"
-		} else {
-			at := idx + len(NoteHeading) + next
-			body = strings.TrimRight(body[:at], "\n") + "\n" + entry + "\n" + body[at:]
-		}
+		body = strings.TrimRight(body[:end], "\n") + "\n" + entry + "\n" + body[end:]
 	} else {
 		body = strings.TrimRight(body, "\n") + "\n\n" + NoteHeading + "\n\n" + entry + "\n"
 	}
 	d.SetBody(body)
 	return nil
 }
+
+// noteSpan finds the Progress section of a body: the text after the heading
+// is body[start:end], and end is where the next "## " section begins (or the
+// end of the body). ok is false when there is no Progress heading. The heading
+// is a whole line, trailing blanks aside: "### Progress so far" and
+// "## Progress notes" are other sections. start is just past the heading
+// text, so StripNotes can cut back from it by len(NoteHeading).
+func noteSpan(body string) (start, end int, ok bool) {
+	loc := noteHeadingLine.FindStringIndex(body)
+	if loc == nil {
+		return 0, 0, false
+	}
+	start = loc[0] + len(NoteHeading)
+	end = len(body)
+	if next := strings.Index(body[start:], "\n## "); next >= 0 {
+		end = start + next
+	}
+	return start, end, true
+}
+
+var noteHeadingLine = regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(NoteHeading) + `[ \t\r]*$`)
 
 // Note is one progress note as AppendNote wrote it.
 type Note struct {
@@ -162,14 +176,11 @@ var noteHead = regexp.MustCompile(`^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d) · (.*?)\*
 // section ends at the next heading. A dated entry written by hand in another
 // shape still counts as a note; it just has no author, and its Text is Raw.
 func Notes(body string) []Note {
-	idx := strings.Index(body, NoteHeading)
-	if idx < 0 {
+	start, end, ok := noteSpan(body)
+	if !ok {
 		return nil
 	}
-	section := body[idx+len(NoteHeading):]
-	if next := strings.Index(section, "\n## "); next >= 0 {
-		section = section[:next]
-	}
+	section := body[start:end]
 	starts := noteStart.FindAllStringIndex(section, -1)
 	out := make([]Note, 0, len(starts))
 	for i, at := range starts {

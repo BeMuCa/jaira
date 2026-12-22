@@ -40,7 +40,7 @@ func openWebRepo(root string) (*web.Handle, error) {
 		srv.Fetch = func() error { return fetchInChild(src.root) }
 		srv.Push = src.push
 	}
-	return &web.Handle{Server: srv, Board: src, Writer: src, Root: src.root}, nil
+	return &web.Handle{Server: srv, Board: src, Writer: src, Roadmap: src, Config: src, Root: src.root, StateDir: src.s.StateDir()}, nil
 }
 
 // WatchDirs are the directories a change in which the page shows live: the
@@ -201,7 +201,11 @@ func (w *webSource) Detail(id string) (map[string]any, error) {
 		}
 		return nil, err
 	}
-	t = w.s.Newest(t)
+	return w.detailOf(w.s.Newest(t), path)
+}
+
+// detailOf is Detail of a ticket already in hand; w.mu is held.
+func (w *webSource) detailOf(t *ticket.Ticket, path string) (map[string]any, error) {
 	set, err := lane.LoadBoard(w.root, lane.BoardOf(t))
 	if err != nil {
 		if set, err = lane.Load(w.root); err != nil {
@@ -217,6 +221,7 @@ func (w *webSource) Detail(id string) (map[string]any, error) {
 	if ix, _, err := boardIndex(w.s); err == nil {
 		d["epics"] = epicsOf(epic.Names(w.y, ix), t.ID)
 	}
+	d["panel"] = w.panel(t, set)
 	return d, nil
 }
 

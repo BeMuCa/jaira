@@ -28,7 +28,7 @@ export interface Ticket {
   behind_ref?: boolean;
 }
 
-export type Place = 'board' | 'ref' | 'logbook' | 'archive';
+export type Place = 'board' | 'ref' | 'logbook' | 'archive' | 'unknown';
 
 // One progress note; text is markdown as its author wrote it.
 export interface Note {

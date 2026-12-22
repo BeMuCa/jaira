@@ -168,6 +168,13 @@ const (
 	LaneParking  = "parking"
 )
 
+// Note is one progress note; Text is markdown as its author wrote it.
+type Note struct {
+	At     time.Time `json:"at"`
+	Author string    `json:"author"`
+	Text   string    `json:"text"`
+}
+
 // Source is where the page's data comes from and where a change goes.
 //
 // The writes only record the change locally (and queue its ref); sending it

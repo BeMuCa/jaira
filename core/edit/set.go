@@ -31,6 +31,14 @@ func ParseAssignments(args []string) []Assignment {
 // listFields take a comma-separated value.
 var listFields = map[string]bool{ticket.FieldBlockedBy: true, ticket.FieldCommits: true, ticket.FieldTags: true, ticket.FieldRelated: true}
 
+// oneLineFields are read as part of a row, so a line break in one is folded to
+// a space: goal, context, question, blocked-reason, definition-of-done and the
+// outcome and review texts are prose and keep theirs.
+var oneLineFields = map[string]bool{
+	ticket.FieldTitle: true, ticket.FieldAssignee: true, ticket.FieldCreator: true,
+	ticket.FieldModelTier: true, ticket.FieldExecutedBy: true, ticket.FieldExternal: true,
+}
+
 // linkFields are the fields whose value is another ticket. What is typed is a
 // handle — that is what every other command prints — but what has to be stored
 // is the full id, because that is what the other end of the link is matched on.
@@ -94,9 +102,8 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 	landed := ""
 	reviewWritten := false
 	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
-		if ifVersion != "" && ifVersion != t.Version() {
-			return refuse(Invalid, "stale", "%s was written (last at %s) after the version this change was made against; read it again",
-				ticket.Handle(t.ID), ticket.FormatTime(t.UpdatedAt))
+		if err := stale(t, ifVersion); err != nil {
+			return err
 		}
 		if body != nil {
 			t.Doc().SetBody(*body)
@@ -125,7 +132,7 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 			if listFields[k] {
 				var items []string
 				for _, p := range strings.Split(v, ",") {
-					if p = strings.TrimSpace(p); p == "" {
+					if p = foldLine(p); p == "" {
 						continue
 					}
 					if k == ticket.FieldBlockedBy {
@@ -164,6 +171,13 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 				if old, _, oldErr := t.Doc().Scalar(k); oldErr == nil && strings.TrimSpace(old) != "" {
 					v = old + "\n" + v
 				}
+			}
+			// After append, which joins with a newline.
+			if oneLineFields[k] {
+				v = foldLine(v)
+			}
+			if k == ticket.FieldTitle && v == "" {
+				return refuse(Usage, "usage", "a ticket needs a title")
 			}
 			// board is checked against the disk, and a ticket whose lane the
 			// new board lacks is put in that board's first lane: a ticket in a
@@ -234,10 +248,20 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 	if err != nil {
 		return nil, err
 	}
-	if t, err = refreshReady(s, t.ID); err != nil {
+	if t, err = refreshOwn(s, t); err != nil {
 		return nil, err
 	}
 	return &SetResult{Ticket: t, Before: cur, Landed: landed}, nil
+}
+
+// stale refuses a write made against an older read of t: ifVersion is the
+// Version the caller read, empty for a caller that does not guard.
+func stale(t *ticket.Ticket, ifVersion string) error {
+	if ifVersion == "" || ifVersion == t.Version() {
+		return nil
+	}
+	return refuse(Invalid, "stale", "%s was written (last at %s) after the version this change was made against; read it again",
+		ticket.Handle(t.ID), ticket.FormatTime(t.UpdatedAt))
 }
 
 // refreshReady keeps the derived readiness flag honest after any edit: the
@@ -246,6 +270,21 @@ func refreshReady(s *ticket.Store, id string) (*ticket.Ticket, error) {
 	return s.Mutate(id, func(t *ticket.Ticket) error {
 		return ticket.SetReady(t.Doc(), gate.Ready(t))
 	})
+}
+
+// refreshOwn is refreshReady for a caller that answers with the ticket: the
+// result is the state wrote left. Where another writer got in between the write
+// and the flag, that is wrote itself, as it was before them.
+func refreshOwn(s *ticket.Store, wrote *ticket.Ticket) (*ticket.Ticket, error) {
+	alone := false
+	t, err := s.Mutate(wrote.ID, func(t *ticket.Ticket) error {
+		alone = t.Version() == wrote.Version()
+		return ticket.SetReady(t.Doc(), gate.Ready(t))
+	})
+	if err != nil || alone {
+		return t, err
+	}
+	return wrote, nil
 }
 
 // SetBody replaces a ticket's body, the checklists with it.

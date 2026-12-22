@@ -583,3 +583,65 @@ func TestAWebRemoveTakesATagAsStored(t *testing.T) {
 		t.Errorf("tags = %s; want the stored tag removed", got)
 	}
 }
+
+// A body just under the request limit is written whole.
+func TestWebPatchesABodyNearTheLimit(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Large")
+	body := "# Large\n\n" + strings.Repeat("x", 1_000_000) + "\n"
+	if got := b.want(200, "PATCH", "/"+id, `{"body":`+quote(body)+`}`)["body"]; got != body {
+		t.Errorf("body came back %d bytes long; want %d", len(fmt.Sprint(got)), len(body))
+	}
+}
+
+// A checklist write with the version of an older read is 409 and changes
+// nothing: item numbers move when another session adds or removes one.
+func TestWebRefusesAChecklistWriteOnAStaleVersion(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Versions")
+	read := b.want(200, "PATCH", "/"+id, `{"goal":"g2"}`)["version"].(string)
+	now := b.want(200, "POST", "/"+id+"/dod", `{"items":["third"]}`)
+	ans := b.want(409, "PATCH", "/"+id+"/dod/1", `{"state":"done","version":`+quote(read)+`}`)
+	if !strings.Contains(fmt.Sprint(ans["error"]), "read it again") {
+		t.Errorf("error = %v", ans["error"])
+	}
+	if got := jsonCLI(t, b.dir, "show", id); strings.Contains(fmt.Sprint(got["dod_items"]), "done:true") {
+		t.Errorf("the refused write ticked an item: %v", got["dod_items"])
+	}
+	b.want(200, "PATCH", "/"+id+"/dod/1", `{"state":"done","version":`+quote(now["version"].(string))+`}`)
+}
+
+// POST tickets takes follows, as 'jaira create --follows' does: a handle is
+// stored as the full id, and one that names nothing creates no ticket.
+func TestWebCreatesAFollowUp(t *testing.T) {
+	b := newWriteBoard(t)
+	src := b.create("Original")
+	ans := b.want(200, "POST", "", `{"title":"Follow-up: Original","follows":`+quote(ticket.Handle(src))+`}`)
+	if ans["follows"] != src {
+		t.Errorf("follows = %v; want %s", ans["follows"], src)
+	}
+	before := len(jsonCLI(t, b.dir, "list")["tickets"].([]any))
+	b.want(409, "POST", "", `{"title":"x","follows":"ZZZZZZ"}`)
+	if after := len(jsonCLI(t, b.dir, "list")["tickets"].([]any)); after != before {
+		t.Errorf("a refused follow-up still created a ticket")
+	}
+}
+
+// A one-line field sent with a line break is stored as one line, and an empty
+// title is refused: either would break the ticket's row in 'jaira list'.
+func TestWebPatchKeepsOneLineFieldsOneLine(t *testing.T) {
+	b := newWriteBoard(t)
+	id := b.create("Rows")
+	got := b.want(200, "PATCH", "/"+id, `{"title":"one\ntwo","assignee":"a\r\nb","tier":"c\nd","question":"e\nf"}`)
+	for k, want := range map[string]string{"title": "one two", "assignee": "a b", "model_tier": "c d", "question": "e\nf"} {
+		if got[k] != want {
+			t.Errorf("%s = %q, want %q", k, got[k], want)
+		}
+	}
+	for _, empty := range []string{`""`, `"  "`, `"\n"`} {
+		b.want(400, "PATCH", "/"+id, `{"title":`+empty+`}`)
+	}
+	if got := jsonCLI(t, b.dir, "show", id)["title"]; got != "one two" {
+		t.Errorf("title = %q after the refused writes", got)
+	}
+}

@@ -108,52 +108,12 @@ func (v *notesView) render(width, height int) string {
 	return b.String()
 }
 
-// markSeen records the running version as read (release.MarkNotesSeen). A dev
-// build has no version to record, so it writes nothing. Best effort: failing
-// to remember means the popup shows once more, which is not worth an error on
-// a board.
-func markSeen(dir string) {
-	if release.Current == "dev" || release.Current == "" {
-		return
-	}
-	_ = release.MarkNotesSeen(dir)
-}
-
-// notesBase is the version whose notes the popup should show everything after,
-// or "" for no popup. The seen record wins; without one the board's stamp
-// stands in. A stamp of "" (a board never prepared) or "dev" says nothing about
-// what the user last saw, and a base that is not older than current is a
-// downgrade or no change.
-func notesBase(current, seen, stamped string) string {
-	if current == "dev" || seen == current {
-		return ""
-	}
-	base := seen
-	if base == "" {
-		base = stamped
-	}
-	if base == "" || base == "dev" || !release.Newer(current, base) {
-		return ""
-	}
-	return base
-}
-
 // openReleaseNotes shows the notes since the last version the user read, once,
 // when the board opens. Called from New only: a board reached with 1-9 shows it
 // the next time it is opened.
 func (m *Model) openReleaseNotes() {
-	dir := m.store.StateDir()
-	seen := release.NotesSeen(dir)
-	base := notesBase(release.Current, seen, release.Stamped(dir))
-	if base == "" {
-		if seen != release.Current {
-			markSeen(dir)
-		}
-		return
-	}
-	entries := release.Since(base)
+	base, entries := release.Pending(m.store.StateDir())
 	if len(entries) == 0 {
-		markSeen(dir)
 		return
 	}
 	m.notes = newNotesView(fmt.Sprintf("What is new since %s · %d unread", base, len(entries)), entries)

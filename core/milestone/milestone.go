@@ -555,7 +555,11 @@ func (m *Milestone) Unplace() {
 // refused when a name cannot be one, rather than having it quietly left out.
 // Empty is the empty list: a swimlane top.
 func ParseNames(raw string) ([]string, error) {
-	parts := strings.Split(raw, ",")
+	return checkNames(strings.Split(raw, ","))
+}
+
+// checkNames is ParseNames on names already split apart.
+func checkNames(parts []string) ([]string, error) {
 	for _, p := range parts {
 		if strings.TrimSpace(p) == "" {
 			continue

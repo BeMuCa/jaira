@@ -3,10 +3,8 @@ package tui
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -154,20 +152,11 @@ func (m *Model) milestoneByID(id string) *milestone.Milestone {
 	return nil
 }
 
-// milestoneDone counts a milestone's tickets and how many of them are done,
-// asking the relation index the link window and the gate ask: a ticket in a
-// terminal lane, one filed into the logbook on any day, or one archived from
-// a terminal lane. The board loads only the last days of the logbook; the
-// index sees all of it.
+// milestoneDone counts a milestone's tickets and how many of them are done;
+// milestone.Progress holds the rule, shared with the web roadmap.
 func (m *Model) milestoneDone(ms *milestone.Milestone) (done, total int) {
-	ix := m.linkIndex()
-	members := ms.Members()
-	for _, id := range members {
-		if ix.Satisfied(id) {
-			done++
-		}
-	}
-	return done, len(members)
+	done, total, _ = milestone.Progress(ms, m.linkIndex(), m.lanes)
+	return done, total
 }
 
 // keyLayer drives the layer and whatever is open on top of it.
@@ -229,19 +218,22 @@ func (m *Model) keyLayer(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 // placement is where a [+] puts what is chosen on it: the predecessor list a
-// new milestone is written with. A sibling shares the bubble's first
-// predecessor, a successor comes after the bubble itself, and the far [+]
-// starts a swimlane of its own — no predecessor at all.
+// new milestone is written with (milestone.Placement).
 func (m *Model) placement(t layerTarget) []string {
-	switch t.kind {
+	return milestone.Placement(m.milestones, slotOf(t.kind), t.id)
+}
+
+// slotOf is the roadmap slot a cursor target stands for; a bubble is none.
+func slotOf(k layerKind) milestone.Slot {
+	switch k {
 	case onRight:
-		if ms := m.milestoneByID(t.id); ms != nil && len(ms.After) > 0 {
-			return []string{milestone.SpellAsID(m.milestones, ms.After[0])}
-		}
+		return milestone.SlotRight
 	case onBelow:
-		return []string{t.id}
+		return milestone.SlotBelow
+	case onFar:
+		return milestone.SlotFar
 	}
-	return []string{}
+	return ""
 }
 
 // placementText says in words what a [+] would create, for the header and
@@ -339,10 +331,7 @@ func (m *Model) submitLayerForm() {
 	// would rename a hand-named Q4.md to q4 on every save of its goal.
 	name := strings.TrimSpace(f.vals[0])
 	if f.edit == "" || name != f.edit {
-		n, _, err := milestone.NormalizeName(name)
-		if name == "" {
-			err = errors.New("a milestone needs a name")
-		}
+		n, err := milestone.TypedName(name)
 		if err != nil {
 			l.err = err.Error()
 			return
@@ -359,47 +348,24 @@ func (m *Model) submitLayerForm() {
 		return
 	}
 
-	// Goal and predecessors are checked before the name changes, so a form
-	// these checks refuse has written nothing; the rename goes the way 'jaira
-	// milestone rename' goes, and the rest is written under the new name.
+	// Name, goal and predecessors are checked before anything is written, so a
+	// form those checks refuse has written nothing (milestone.EditFields).
 	preds, err := milestone.ParseNames(f.vals[2])
 	if err != nil {
 		l.err = err.Error()
 		return
 	}
-	all, err := milestone.LoadAll(m.store.Root)
-	if err == nil {
-		_, err = milestone.ResolveRefs(all, f.editID, preds)
+	from := m.milestoneLabel(f.editID)
+	if preds == nil {
+		preds = []string{} // typed empty is a swimlane top; nil would leave them as they are
 	}
-	if err != nil {
-		l.err = err.Error()
-		return
+	ms, renamed, err := milestone.EditFields(m.store.Root, m.store, m.refSync, f.editID, name, f.vals[1], preds)
+	if renamed {
+		m.renamed(from, name, ms)
 	}
-	id := f.editID
-	if name != f.edit {
-		renamed, err := m.renameMilestone(f.editID, name)
-		if err != nil {
-			l.err = err.Error()
-			return
-		}
-		id = renamed.ID
-	}
-	_, err = milestone.Edit(m.store.Root, m.store, m.refSync, id, func(ms *milestone.Milestone) error {
-		all, err := milestone.LoadAll(m.store.Root)
-		if err != nil {
-			return err
-		}
-		ids, err := milestone.ResolveRefs(all, id, preds)
-		if err != nil {
-			return err
-		}
-		ms.SetGoal(f.vals[1])
-		ms.SetAfter(ids)
-		return nil
-	})
 	if err := m.recordOnly(err); err != nil {
 		l.err = err.Error()
-		if name != f.edit {
+		if renamed {
 			// The rename went through and only the rest was refused: the
 			// picture behind the open form shows the new name.
 			if err := m.reload(); err != nil {
@@ -408,56 +374,32 @@ func (m *Model) submitLayerForm() {
 		}
 		return
 	}
-	m.layerWritten(id, m.formReturn())
+	m.layerWritten(ms.ID, m.formReturn())
 }
 
-// renameMilestone renames through milestone.Rename, the path 'jaira milestone
-// rename' takes, refusing a new name that is taken the way createMilestone
-// refuses it. From then on the open form and detail are about the new name,
-// and a board narrowed to the old name stays narrowed to the milestone.
-func (m *Model) renameMilestone(fromID, to string) (*milestone.Milestone, error) {
-	from := m.milestoneLabel(fromID)
-	renamed, err := milestone.Rename(m.store.Root, m.store, m.refSync, fromID, to)
-	if err := m.recordOnly(err); err != nil {
-		return nil, err
-	}
-	l := m.layer
-	if l.detailID == fromID {
-		l.detailID = renamed.ID
-	}
-	if l.sel.id == fromID {
-		l.sel.id = renamed.ID
-	}
-	l.form.edit, l.form.editID = to, renamed.ID
+// renamed is what a rename leaves behind on screen: from then on the open
+// form and detail are about the new name, and a board narrowed to the old name
+// stays narrowed to the milestone.
+func (m *Model) renamed(from, to string, renamed *milestone.Milestone) {
+	// A rename keeps the ID, so the cursor, the open detail and the form
+	// still name the milestone; only the form's idea of its name moves.
+	m.layer.form.edit, m.layer.form.editID = to, renamed.ID
 	_, names := splitTerm(m.filter, "milestone")
 	if i := slices.Index(names, from); i >= 0 {
 		names[i] = to
 		m.setFilterTerm("milestone", names...)
 	}
-	return renamed, nil
 }
 
-// createMilestone writes a new milestone placed after the given names, as
-// 'jaira milestone create --goal --after' does: under the lock, with a colour
-// no other milestone uses, refusing a name a milestone on the board has.
+// createMilestone writes a new milestone placed after the given names
+// (milestone.CreatePlaced, as 'jaira milestone create --goal --after' does).
 func (m *Model) createMilestone(name, goal string, after []string) (*milestone.Milestone, error) {
-	root := m.store.Root
-	ms, err := milestone.Create(root, m.store, m.refSync, func(existing []*milestone.Milestone) (*milestone.Milestone, error) {
-		var ee *milestone.ExistsError
-		if err := milestone.CheckFree(root, name); errors.As(err, &ee) {
-			return nil, fmt.Errorf("milestone %q already exists — c on a [+] connects it", name)
-		} else if err != nil {
-			return nil, err
-		}
-		ms := milestone.New(name, milestone.AssignColour(existing, name), time.Now())
-		ids, err := milestone.ResolveRefs(existing, ms.ID, after)
-		if err != nil {
-			return nil, err
-		}
-		ms.SetGoal(goal)
-		ms.SetAfter(ids)
-		return ms, nil
-	})
+	ms, err := milestone.CreatePlaced(m.store.Root, m.store, m.refSync, name, goal, after)
+	var ee *milestone.ExistsError
+	if errors.As(err, &ee) {
+		// Only this screen has the key; the web page's refusal must not name it.
+		return nil, fmt.Errorf("milestone %q already exists — c on a [+] connects it", ee.Name)
+	}
 	return ms, m.recordOnly(err)
 }
 
@@ -488,35 +430,9 @@ func (m *Model) layerWritten(id string, back layerStage) {
 	}
 }
 
-// connectable lists what c on a [+] may connect there: every milestone but
-// the bubble itself, without one that already comes after the same
-// predecessor or that the write's own check (CheckAfter) would refuse — a
-// loop. The far [+] starts a swimlane, so it offers only the milestones not in
-// the layer yet — a placed one there would gain no arrow.
+// connectable lists what c on a [+] may connect there (milestone.Connectable).
 func (m *Model) connectable(t layerTarget) []string {
-	after := m.placement(t)
-	var out []string
-	for _, ms := range m.milestones {
-		if ms.ID == t.id {
-			continue
-		}
-		if len(after) == 0 {
-			if !ms.Placed {
-				out = append(out, ms.ID)
-			}
-			continue
-		}
-		p := after[0]
-		pid := milestone.Resolve(m.milestones, p)
-		if ms.Placed && slices.ContainsFunc(ms.After, func(tok string) bool { return milestone.Resolve(m.milestones, tok) == pid }) {
-			continue
-		}
-		if milestone.CheckAfter(m.milestones, ms.ID, []string{p}) != nil {
-			continue
-		}
-		out = append(out, ms.ID)
-	}
-	return out
+	return milestone.Connectable(m.milestones, slotOf(t.kind), t.id)
 }
 
 func (m *Model) keyLayerPick(s string) {
@@ -540,28 +456,11 @@ func (m *Model) keyLayerPick(s string) {
 	}
 }
 
-// connectMilestone puts an existing milestone where the [+] was. One that is
-// not in the layer yet is placed there; one that is keeps its place and only
-// gains the arrow, because moving a bubble somebody arranged is not what
-// "connect" says.
+// connectMilestone puts an existing milestone where the [+] was
+// (milestone.Connect).
 func (m *Model) connectMilestone(id string, after []string) {
 	l := m.layer
-	_, err := milestone.Edit(m.store.Root, m.store, m.refSync, id, func(ms *milestone.Milestone) error {
-		all, err := milestone.LoadAll(m.store.Root)
-		if err != nil {
-			return err
-		}
-		ids, err := milestone.ResolveRefs(all, id, after)
-		if err != nil {
-			return err
-		}
-		next := ids
-		if ms.Placed {
-			next = append(slices.Clone(ms.After), ids...)
-		}
-		ms.SetAfter(next)
-		return nil
-	})
+	_, err := milestone.Connect(m.store.Root, m.store, m.refSync, id, after)
 	if err := m.recordOnly(err); err != nil {
 		l.err = err.Error()
 		return
@@ -569,29 +468,10 @@ func (m *Model) connectMilestone(id string, after []string) {
 	m.layerWritten(id, stageLayer)
 }
 
-// nextMilestoneColour gives the milestone the next colour of the palette that
-// no other milestone wears, so two neighbours that came out alike can be told
-// apart in a keypress or two. Once every colour is taken it is simply the next.
+// nextMilestoneColour gives the milestone the next free colour of the palette
+// (milestone.NextColour).
 func (m *Model) nextMilestoneColour(id string) {
-	used := map[int]bool{}
-	for _, other := range m.milestones {
-		if other.ID != id {
-			used[other.Colour] = true
-		}
-	}
-	_, err := milestone.Edit(m.store.Root, m.store, m.refSync, id, func(ms *milestone.Milestone) error {
-		n := len(milestone.Palette)
-		i := slices.Index(milestone.Palette, ms.Colour)
-		next := milestone.Palette[(i+1)%n]
-		for k := 1; k < n; k++ {
-			if c := milestone.Palette[(i+k)%n]; !used[c] {
-				next = c
-				break
-			}
-		}
-		ms.SetColour(next)
-		return nil
-	})
+	_, err := milestone.NextColour(m.store.Root, m.store, m.refSync, id)
 	if err := m.recordOnly(err); err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -609,23 +489,12 @@ func (m *Model) keyLayerRemove(s string) {
 	}
 }
 
-// removeFromLayer takes a milestone out of the layer — its after line goes,
-// its tickets stay — and milestone.Edit closes the chain behind it under the
-// same lock, exactly as 'jaira milestone set --no-roadmap' does: what came after
-// it now comes after what came before it. The cursor goes to the first of
-// those, so the change is the thing in front of the reader.
+// removeFromLayer takes a milestone out of the layer (milestone.Unplace). The
+// cursor goes to the first milestone that came after it, so the change is the
+// thing in front of the reader.
 func (m *Model) removeFromLayer(id string) {
 	m.layer.stage = stageLayer
-	moved := slices.SortedFunc(maps.Keys(milestone.ReattachSuccessors(m.milestones, id)), func(a, b string) int {
-		if c := strings.Compare(m.milestoneLabel(a), m.milestoneLabel(b)); c != 0 {
-			return c
-		}
-		return strings.Compare(a, b)
-	})
-	_, err := milestone.Edit(m.store.Root, m.store, m.refSync, id, func(ms *milestone.Milestone) error {
-		ms.Unplace()
-		return nil
-	})
+	moved, err := milestone.Unplace(m.store.Root, m.store, m.refSync, id)
 	if err := m.recordOnly(err); err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -651,31 +520,13 @@ func (m *Model) openMilestoneDetail(id string) {
 	l.stage = stageDetail
 }
 
-// memberRows lists a milestone's tickets where they are now — the lane of
-// one on the board, the logbook, the archive — as the relation index finds
-// them, which reads a filed ticket's header for its title and nothing more.
+// memberRows lists a milestone's tickets where they are now, as
+// milestone.Progress finds them.
 func (m *Model) memberRows(ms *milestone.Milestone) []memberRow {
-	ix := m.linkIndex()
+	_, _, members := milestone.Progress(ms, m.linkIndex(), m.lanes)
 	var out []memberRow
-	for _, id := range ms.Members() {
-		ref, _ := ix.Lookup(id)
-		r := memberRow{id: id, title: ref.Title, place: ref.Place}
-		switch ref.Place {
-		case link.PlaceBoard, link.PlaceRef:
-			r.where = ref.Lane
-			if ln, ok := m.lanes.Get(ref.Lane); ok {
-				r.where = ln.Name
-			}
-		case link.PlaceLogbook:
-			r.where = "logbook"
-		case link.PlaceArchive:
-			r.where = "archived"
-		case link.PlaceRejected:
-			r.where = "rejected"
-		default:
-			r.where = "not on this board"
-		}
-		out = append(out, r)
+	for _, x := range members {
+		out = append(out, memberRow{id: x.ID, title: x.Title, place: x.Place, where: x.Where})
 	}
 	return out
 }

@@ -483,3 +483,12 @@ func (w *webSource) SetClosed(name string, closed, force bool) error {
 	}
 	return err
 }
+
+// webNotes is a body's progress notes as the page's wire type.
+func webNotes(body string) []web.Note {
+	notes := []web.Note{}
+	for _, n := range ticket.Notes(body) {
+		notes = append(notes, web.Note{At: n.At, Author: n.Author, Text: n.Text})
+	}
+	return notes
+}

@@ -901,7 +901,9 @@ List fields take a comma-separated value, for example blocked-by=01AAA,01BBB.
 
 --append keeps what is already there instead of overwriting it: a scalar gains
 the new value on its own line below the old one, a list gains the new items at
-its end. Review fields keep their history across loop rounds that way.`,
+its end. Review fields keep their history across loop rounds that way. The
+one-line fields title, assignee, creator, model-tier, executed-by and external
+gain it after a space instead.`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -86,13 +87,13 @@ func (m *Model) renderSignOff() string {
 	// slotted into it without guessing where it belongs. Appended, it is still
 	// on the screen — which is the point, because the gate refuses the move on
 	// it and the person accepting the work would otherwise never see it.
-	for _, f := range m.laneFields(t, owed) {
+	for _, f := range gate.LaneFields(m.lanes, t, owed) {
 		b.WriteString("\n")
-		if strings.TrimSpace(f.value) != "" {
-			fieldRow(&b, f.label, sourced(srcs, f.field, f.value), min(w, paneWidth))
+		if strings.TrimSpace(f.Value) != "" {
+			fieldRow(&b, f.Field, sourced(srcs, f.Field, f.Value), min(w, paneWidth))
 			continue
 		}
-		owedRow(&b, f.label, owed[f.field], min(w, paneWidth))
+		owedRow(&b, f.Field, owed[f.Field], min(w, paneWidth))
 	}
 
 	// What is being accepted: the same Commits block the detail pane shows.
@@ -119,7 +120,7 @@ func (m *Model) renderSignOff() string {
 			b.WriteString(styMeta.Render("  " + label))
 		}
 		b.WriteString("\n")
-		if stat, err := (&gitStat{root: m.store.Root}).of(shas); err == nil && stat != "" {
+		if stat, err := gitrepo.Stat(m.store.Root, shas); err == nil && stat != "" {
 			b.WriteString(styMeta.Render(wrapLines(stat, max(10, min(w, paneWidth)))) + "\n")
 		} else {
 			fieldRow(&b, "commits", strings.Join(shas, " "), min(w, paneWidth))
@@ -211,29 +212,6 @@ func (m *Model) accept() {
 		return
 	}
 	m.notify(msg, false)
-}
-
-// followUpContext builds the new ticket's "why", replacing the previous body
-// prose so the reason for the ticket lives only in context, not split between
-// a frontmatter field and a body heading. It is naturally multi-line, which is
-// the end-to-end proof that a block scalar is readable in the file and in a
-// diff, not just in a unit test.
-// lead is the first sentence: only the sign-off path may claim a review happened.
-func followUpContext(src *ticket.Ticket, lead string) string {
-	parts := []string{lead}
-	// The commits are written into the prose as well as being reachable through
-	// follows:, because the context has to still answer "what was already done"
-	// after the predecessor has been archived off the board.
-	if len(src.Commits) > 0 {
-		parts = append(parts, "That work shipped in "+strings.Join(src.Commits, ", ")+".")
-	}
-	if why := firstNonEmpty(src.Context, src.Goal); strings.TrimSpace(why) != "" {
-		parts = append(parts, why)
-	}
-	if strings.TrimSpace(src.ReviewVerdict) != "" {
-		parts = append(parts, "The reviewer said:\n\n> "+strings.ReplaceAll(src.ReviewVerdict, "\n", "\n> "))
-	}
-	return strings.Join(parts, "\n\n")
 }
 
 // followUp creates a new backlog ticket carrying the reviewed ticket's context,

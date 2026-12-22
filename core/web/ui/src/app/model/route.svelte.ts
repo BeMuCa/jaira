@@ -19,6 +19,7 @@ function sync(r: Route) {
   route.view = r.view;
   route.board = r.board;
   route.ticket = r.ticket;
+  route.wide = r.wide;
 }
 
 // A step the back button should return to (repo, board, view) pushes; opening

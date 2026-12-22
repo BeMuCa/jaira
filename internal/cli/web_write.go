@@ -60,19 +60,19 @@ func (w *webSource) begin() func() {
 	return w.mu.Unlock
 }
 
-func (w *webSource) CreateTicket(in web.TicketInput) (string, error) {
+func (w *webSource) CreateTicket(in web.TicketInput) (string, web.Written, error) {
 	defer w.begin()()
 	c, err := edit.Create(w.s, coreidentity.People(w.root), edit.Spec{
 		Title: in.Title, Goal: in.Goal, Context: in.Context, Assignee: in.Assignee, Creator: w.s.Actor,
-		Lane: in.Lane, Board: in.Board, DoD: in.DoD, Tags: in.Tags,
+		Lane: in.Lane, Board: in.Board, DoD: in.DoD, Tags: in.Tags, Follows: in.Follows,
 	}, time.Now())
 	if err != nil {
-		return "", webErr(err)
+		return "", nil, webErr(err)
 	}
-	return c.Ticket.ID, nil
+	return c.Ticket.ID, w.written(c.Ticket), nil
 }
 
-func (w *webSource) PatchTicket(id string, p web.TicketPatch) error {
+func (w *webSource) PatchTicket(id string, p web.TicketPatch) (web.Written, error) {
 	defer w.begin()()
 	var as []edit.Assignment
 	for _, f := range []struct {
@@ -88,11 +88,14 @@ func (w *webSource) PatchTicket(id string, p web.TicketPatch) error {
 		}
 	}
 	if len(as) == 0 && p.Body == nil {
-		return invalid("nothing to change")
+		return nil, invalid("nothing to change")
 	}
 	// One write: a field or the body refused leaves the ticket as it was.
-	_, err := edit.Patch(w.s, coreidentity.People(w.root), id, as, p.Body, p.Version, false)
-	return webErr(err)
+	res, err := edit.Patch(w.s, coreidentity.People(w.root), id, as, p.Body, p.Version, false)
+	if err != nil {
+		return nil, webErr(err)
+	}
+	return w.written(res.Ticket), nil
 }
 
 func (w *webSource) AddNote(id, text string) error {
@@ -101,27 +104,30 @@ func (w *webSource) AddNote(id, text string) error {
 	return webErr(err)
 }
 
-func (w *webSource) SetItem(id string, n int, e web.ItemEdit) error {
+func (w *webSource) SetItem(id string, n int, e web.ItemEdit) (web.Written, error) {
 	defer w.begin()()
 	sec, ok := edit.Section(e.Section)
 	if !ok {
-		return invalid("section is dod, plan or after-done, not %q", e.Section)
+		return nil, invalid("section is dod, plan or after-done, not %q", e.Section)
 	}
-	ie := edit.ItemEdit{Text: e.Text, Proof: e.Proof}
+	ie := edit.ItemEdit{Text: e.Text, Proof: e.Proof, IfVersion: e.Version}
 	if e.State != nil {
 		st, ok := map[string]ticket.State{
 			"todo": ticket.StateTodo, "doing": ticket.StateDoing, "done": ticket.StateDone, "superseded": ticket.StateSuperseded,
 		}[*e.State]
 		if !ok {
-			return invalid("state is todo, doing, done or superseded, not %q", *e.State)
+			return nil, invalid("state is todo, doing, done or superseded, not %q", *e.State)
 		}
 		ie.State = &st
 	}
 	if ie.State == nil && e.Text == "" && e.Proof == "" {
-		return invalid("nothing to change: give a state, a text or a proof")
+		return nil, invalid("nothing to change: give a state, a text or a proof")
 	}
-	_, err := edit.Checklist(w.s, id, sec, n, ie)
-	return webErr(err)
+	t, err := edit.Checklist(w.s, id, sec, n, ie)
+	if err != nil {
+		return nil, webErr(err)
+	}
+	return w.written(t), nil
 }
 
 func (w *webSource) AddItems(id string, a web.ItemsAdd) error {

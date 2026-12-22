@@ -22,10 +22,37 @@ export interface BoardKeyLike extends KeyLike {
   altKey: boolean;
 }
 
+// A key a page leaves alone: one with a modifier, one already handled, one
+// typed into an input or a dialog.
+export const keyTaken = (e: BoardKeyLike) =>
+  e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !!e.target?.closest?.(EDITABLE);
+
 export function boardKey(e: BoardKeyLike): 'widen' | 'band' | 'board' | null {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return null;
-  if (e.target?.closest?.(EDITABLE)) {
-    return null;
-  }
+  if (keyTaken(e)) return null;
   return e.key === 'z' ? 'widen' : e.key === 'c' ? 'band' : e.key === 'b' ? 'board' : null;
+}
+
+// The keys that work on every page, the terminal board's: L opens the
+// milestone roadmap, S the settings. Never while typing, and never with Ctrl,
+// Alt or Meta; the Shift that makes the capital is the key.
+export function globalKey(e: BoardKeyLike): 'roadmap' | 'settings' | null {
+  if (keyTaken(e)) return null;
+  return e.key === 'L' ? 'roadmap' : e.key === 'S' ? 'settings' : null;
+}
+
+// Enter on a focused button or link presses it, and an arrow in a list scrolls
+// it: a page's own key for either must leave the key to the control.
+export const controlOwns = (e: KeyLike) =>
+  (e.key === 'Enter' && !!e.target?.closest?.('button, a[href], summary, [role="button"]')) ||
+  (e.key.startsWith('Arrow') && !!e.target?.closest?.('ul, ol, select, [data-scroll]'));
+
+// The panel's own keys: y copies the id, j and k step to the next and previous
+// ticket, b follows the first blocker, l goes to the links. Typing in a field
+// or holding a modifier is never one of them.
+export type PanelKey = 'y' | 'j' | 'k' | 'b' | 'l';
+
+export function panelKey(e: KeyLike & { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }): PanelKey | null {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (e.target?.closest?.(EDITABLE)) return null;
+  return e.key === 'y' || e.key === 'j' || e.key === 'k' || e.key === 'b' || e.key === 'l' ? e.key : null;
 }

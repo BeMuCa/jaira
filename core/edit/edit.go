@@ -132,8 +132,10 @@ func CleanLine(what, text string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return lineBreak.ReplaceAllString(strings.TrimSpace(text), " "), nil
+	return foldLine(text), nil
 }
+
+func foldLine(text string) string { return lineBreak.ReplaceAllString(strings.TrimSpace(text), " ") }
 
 // CleanNote is CleanText for a note. A note may run over several lines, but
 // none after the first may read as a heading, a checklist item or another note: that

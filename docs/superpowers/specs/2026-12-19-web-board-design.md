@@ -95,21 +95,21 @@ failed to open is retried on each.
 | Method, path | Status | Answer |
 |---|---|---|
 | `GET /api/repos/{repo}/board?board=` | built | `{board, boards, lanes[{id,name,kind}], tickets{<lane>: [...]}, tags{name: ansi256}, milestones[{id,name,colour,status,members}], sessions, unsent[ids], warnings}`. `kind` is `work`, `human`, `terminal` or `parking`. Tickets per lane are the `jaira list --json` objects, sorted `updated_at` newest first. Unknown board: 404. |
-| `GET /api/repos/{repo}/tickets/{id}` | built | The ticket as `jaira show --json` prints it, found wherever it lies (board, ref, logbook, archive). Unknown id: 404. |
+| `GET /api/repos/{repo}/tickets/{id}` | built | The ticket as `jaira show --json` prints it, found wherever it lies (board, ref, logbook, archive), every key unchanged, plus one key, `panel`: `{notes[{at,author,text}], rest, waiting (answer\|sign-off\|""), owed{field: lane}, sources{field: [lane]}, lane_fields[{field,value}], missing[], commits{shas, source, stat}, links{<kind>: [...]}, accept_to (terminal lane of the ticket's own board, only in a human-exit lane), follow_up{title, context, assignee} (null outside a human-exit lane), claim{by, live, mine}, terminal, unknown_lane}` - the pieces the TUI detail and sign-off screens derive, computed by the same core helpers (`gitrepo.Stat`, `gate.LaneFields`, `validate.Missing`, `gate.OwedBy`, `ticket.DropLeadingTitle`/`StripChecklistSections`/`StripNotes`). `stat` is empty when git cannot produce it. Unknown id: 404. |
 
 ### Writes (`GET tags` planned; `move` built in 94ZZ46, the rest in V5CF3Y)
 
 All under `/api/repos/{repo}/`. Each maps to the CLI command named and calls the
-same core function (`core/edit`). Every write answers with the ticket as `jaira show --json` prints it, plus `push_error` when the remote could not be reached; a malformed body or a refusal of usage is 400, a ticket or milestone that is not there 404, a rule of the board, a stale file or a ticket on its ref only 409. Bodies are JSON, at most 1 MiB, unknown keys refused.
+same core function (`core/edit`). Every write answers with the ticket as `jaira show --json` prints it, plus `push_error` when the remote could not be reached. That ticket is read before the push, and for create, `PATCH` and the item `PATCH` it is the one the write itself returned (7VBM68): its fields and `version` are the state the write left, not what another writer did meanwhile. A malformed body or a refusal of usage is 400, a ticket or milestone that is not there 404, a rule of the board, a stale file or a ticket on its ref only 409. Bodies are JSON, at most 1 MiB, unknown keys refused.
 
 | Method, path | CLI equivalent |
 |---|---|
 | `POST tickets/{id}/move` `{to, force?, question?, reason?, note?, what?, why?, resolves?}` | `jaira move` as a person makes it; **built** (94ZZ46). Same gates and `move.Move` as the terminal board: a person's move (claims an unassigned ticket, a send-back is the person's), and a forward move out of a human-exit lane into the terminal lane is the board's accept. `question`, `reason` and the outcome are staged before the gate and kept by a refused move, as the CLI does. A refusal is 409 `{error, refused[{code, field, message}], force_allowed, needs[]}`; `needs` names the fields (`question`, `reason`, `note`, `what`, `why`, `resolves`) that would satisfy it. A send-back out of a person's lane without `note` is refused with `needs: [note]` and `force_allowed: false`; an unknown lane is 400 and cannot be forced; a move to the lane the ticket is in writes nothing. The move hook and plugins fire as for the CLI. The answer of a landed move carries `overrode[]` (what force switched off), `dod_unticked` (the size of a definition of done with no item ticked) and `trim_error` (the lane's trim or logbook filing failed after the write), each only when set. Any local request that reaches the page is a person: a bare JSON POST to loopback accepts signoff into done (decided, pinned by `TestWebAcceptIsAnyLocalRequests`) |
 | `POST tickets/move` `{ids[], to, ...as above}` | bulk move (D10); **built** (94ZZ46). 200 `{results[{id, moved, unchanged?, refusal?, overrode?, dod_unticked?, trim_error?, error?, status?, ticket?}]}` in request order, duplicates moved once, each ticket on its own gates and its own board's lanes; empty `ids` is 400; one push after the batch |
-| `POST tickets` `{title, goal, context, dod[], assignee, tags[], board?, lane?}` | `jaira create`; **built** (V5CF3Y), answers the ticket |
+| `POST tickets` `{title, goal, context, dod[], assignee, tags[], board?, lane?, follows?}` | `jaira create`; **built** (V5CF3Y), answers the ticket; `follows` since 7VBM68, one naming nothing is 409 |
 | `PATCH tickets/{id}` `{title?, goal?, context?, assignee?, tier?, question?, mode?, waiting_on?, body?, version?}` | `jaira set`; **built** (V5CF3Y). `waiting_on` is the `blocked-reason` field. `version` is the opaque token every ticket answer (`GET tickets/{id}`, each write) carries as `version`, derived from the file's bytes, so it changes with every write, within one second too; given and no longer current: 409, checked under the write's lock (`updated_at` has a resolution of one second and is not a guard). `status`, `id`, `approved` and any other key: 400 |
 | `POST tickets/{id}/notes` `{text}` | `jaira note`; **built** (V5CF3Y) |
-| `PATCH tickets/{id}/dod/{n}` `{section?: dod|plan|after-done, state?, text?, proof?}`, `POST tickets/{id}/dod` `{section?, items[]}` | `jaira dod`, `jaira dod --add`; **built** (V5CF3Y). Out of range: 409 |
+| `PATCH tickets/{id}/dod/{n}` `{section?: dod|plan|after-done, state?, text?, proof?, version?}`, `POST tickets/{id}/dod` `{section?, items[]}` | `jaira dod`, `jaira dod --add`; **built** (V5CF3Y). Out of range: 409. `version` as for `PATCH tickets/{id}` (7VBM68): a number read before another write cannot reach another item |
 | `POST tickets/{id}/tags` `{add[], remove[]}`, `GET tags` | `jaira tag`, `jaira tags`; the POST is **built** (V5CF3Y), a new name gets a colour in `.jaira/tags`; remove has no CLI command |
 | `POST tickets/{id}/milestones` `{add[], remove[]}` | `jaira milestone add`, `rm`; **built** (V5CF3Y), a ticket may sit in several milestones so naming one drops no other. The rest of `milestones...` is planned |
 | `POST tickets/{id}/claim`, `.../release` | `jaira claim`, `jaira claim --release` (not `jaira release`, which gives the ticket back to its ref); **built** (V5CF3Y), session `web:<actor>` |
@@ -120,7 +120,9 @@ same core function (`core/edit`). Every write answers with the ticket as `jaira 
 | `DELETE tickets/{id}` `{confirm: <handle>}` | `jaira delete`, handle typed back; **built** (V5CF3Y) |
 | epics: `GET epics`, `POST epics`, `PATCH epics/{name}`, `POST epics/{name}/tickets`, `DELETE epics/{name}/tickets/{id}`, `POST epics/{name}/close`, `.../reopen`, `GET unassigned` | built, the old portal (D9) |
 | `GET lanes` | built (legacy shape: id, name, kind) |
-| `GET/PATCH settings` | the TUI settings screen (`S`): default board, days of logbook the terminal lane shows; the theme is client-side |
+| `GET/PATCH settings` | the TUI settings screen (`S`): `logbook_days` (0..9999), `dispatch` (lanes\|worker), `chat_model` (the board's `.jaira/chat-model`), `language`, `default_board` `{lanes, options}`; unknown keys and out-of-range values 400, written through `settings.Update`; the theme is client-side; **built** (095710) |
+| `GET lane-editor`, `POST lane-editor/lanes` `{id}`, `DELETE lane-editor/lanes/{id}`, `POST .../lanes/{id}/move` `{delta}`, `.../publish`, `.../refresh`, `POST lane-editor/adopt` `{folder, id, overwrite}` | the TUI lane screen: the default board's lanes, by id, never by path (404 for an unknown id or folder); the same refusals as `jaira lanes` (a lane holding tickets, a move past either end: 409); **built** (095710) |
+| `GET/PUT lane-editor/lanes/{id}/file`, `POST lane-editor/new` | a lane file as text with its version (sha256); a save that does not parse, is over 1 MiB, keeps no id, or names the placeholder id is 400/409 and writes nothing; a stale version 409; a project lane is written through to its catalogue twin as the TUI does; **built** (095710) |
 | `GET release-notes` | what `jaira update` shows: the embedded notes since this board's last build |
 
 ### Live events
@@ -288,7 +290,6 @@ action; the web keeps the same letters. Not active while a text field has focus.
   leave the machine.
 - A server-side store, a database, a queue. Files, refs and git are the store.
 - Manual ordering inside a lane (D7).
-- Editing lane definitions in the page. Lanes are files under `.jaira/lanes`.
 - Real-time collaboration beyond git: two people see each other's changes on the
   next fetch (a minute), as the CLI does.
 - Non-loopback binding or TLS.

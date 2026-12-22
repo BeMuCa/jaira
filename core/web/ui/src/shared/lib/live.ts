@@ -259,6 +259,9 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
       wantBoard = board;
       if (s.reposLoaded) reconcile();
     },
+    // Read everything again now: a write the watcher does not see (settings.json,
+    // the catalogue) changes what the board shows.
+    refresh: () => reloadAll(),
     pause() {
       if (!s.paused) set({ paused: true });
     },

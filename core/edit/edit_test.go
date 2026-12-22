@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // One check for every text a write takes: what a ticket file cannot hold is
@@ -115,5 +117,37 @@ func TestCleanNoteRefusesWhatTheParserReadsAsStructure(t *testing.T) {
 func TestStripControlKeepsCRLineBreaks(t *testing.T) {
 	if got := StripControl("a\rb\r\nc\x1bd"); got != "a\nb\ncd" {
 		t.Fatalf("StripControl = %q", got)
+	}
+}
+
+// A checklist write names the version it was made against: the item numbers of
+// an older read can point at another item, so a ticket written since is refused
+// and left as it is.
+func TestChecklistRefusesAStaleVersion(t *testing.T) {
+	root := t.TempDir()
+	s, err := ticket.At(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Create(s, nil, Spec{Title: "Versions", DoD: []string{"first", "second"}}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := c.Ticket.Version()
+	if _, err := AddItems(s, c.Ticket.ID, ticket.SectionDoD, []string{"third"}); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := s.Load(c.Ticket.ID)
+	done := ticket.StateDone
+	_, err = Checklist(s, c.Ticket.ID, ticket.SectionDoD, 1, ItemEdit{State: &done, IfVersion: read})
+	var r *Refusal
+	if !errors.As(err, &r) || r.Kind != Invalid || r.Reason != "stale" {
+		t.Fatalf("Checklist with an old version = %v; want a stale refusal", err)
+	}
+	if after, _ := s.Load(c.Ticket.ID); after.Version() != before.Version() {
+		t.Error("the refused write changed the ticket")
+	}
+	if _, err := Checklist(s, c.Ticket.ID, ticket.SectionDoD, 1, ItemEdit{State: &done, IfVersion: before.Version()}); err != nil {
+		t.Fatalf("Checklist with the current version: %v", err)
 	}
 }

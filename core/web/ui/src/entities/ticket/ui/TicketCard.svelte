@@ -2,7 +2,7 @@
   import { age, date } from '@/shared/lib';
   import { behindRef } from '../model/behind';
   import type { Ticket } from '../model/types';
-  import { PLACE_LABELS, badgeLane, fate } from '../model/place';
+  import { placeLabel, badgeLane, fate } from '../model/place';
   import { shortAssignee } from '../model/assignee';
   import { handleOf } from '../model/handle';
   import { LaneBadge } from '@/entities/lane';
@@ -41,7 +41,7 @@
     <span class="assignee" title={ticket.assignee}>{shortAssignee(ticket.assignee)}</span>
   {/if}
   {#if ticket.place && ticket.place !== 'board'}
-    <span class="where">{PLACE_LABELS[ticket.place]}{#if how === 'left'}{' · left unfinished'}{/if}</span>
+    <span class="where">{placeLabel(ticket.place)}{#if how === 'left'}{' · left unfinished'}{/if}</span>
   {/if}
   {#if how === 'rejected'}
     <span class="why">rejected: {ticket.rejected}{#if ticket.rejected_why}{' – '}{ticket.rejected_why}{/if}</span>

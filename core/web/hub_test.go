@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/release"
 )
 
 // fakeBoard is a repository's board data for the hub tests.
@@ -84,7 +86,7 @@ func newFixture(t *testing.T, names ...string) *fixture {
 			b := &fakeBoard{name: name, fp: "a", open: 1, dirs: []string{root}}
 			f.boards[root] = b
 			src := &fakeSource{epics: []Epic{{Name: "epic-of-" + name}}}
-			return &Handle{Server: &Server{Source: src}, Board: b, Root: f.rootOf[root]}, nil
+			return &Handle{Server: &Server{Source: src}, Board: b, Root: f.rootOf[root], StateDir: filepath.Join(root, "state")}, nil
 		},
 		Rescan: time.Hour, // tests call Reconcile themselves
 	}
@@ -819,5 +821,61 @@ func TestHubAddRefusesAPathInsideAServedBoard(t *testing.T) {
 	}
 	if repos := f.repos(); len(repos) != 1 || len(f.hub.added) != 0 {
 		t.Errorf("listed %+v, added %v", repos, f.hub.added)
+	}
+}
+
+func TestReleaseNotesUnreadOnceThenSeen(t *testing.T) {
+	old := release.Current
+	release.Current = "0.5.1"
+	t.Cleanup(func() { release.Current = old })
+	f := newFixture(t, "a")
+	f.hub.Latest = func() (string, bool) { return "9.0.0", true }
+	f.hub.Reconcile()
+	if err := release.Stamp(filepath.Join(f.root("a"), "state")); err != nil { // stamp = 0.5.1, so no popup
+		t.Fatal(err)
+	}
+	var info ReleaseInfo
+	key := f.repos()[0].Key
+	if code := f.get("/api/repos/"+key+"/release", &info); code != 200 {
+		t.Fatalf("release: %d", code)
+	}
+	if info.Current != "0.5.1" || info.Latest != "9.0.0" || info.Unread != 0 || len(info.Notes) == 0 {
+		t.Fatalf("up to date board: %+v", info)
+	}
+	// An older stamp makes the notes since it unread, with '- !' lines marked.
+	if err := os.WriteFile(filepath.Join(f.root("a"), "state", "version"), []byte("0.4.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Remove(filepath.Join(f.root("a"), "state", "notes-seen"))
+	f.get("/api/repos/"+key+"/release", &info)
+	if info.Since != "0.4.0" || info.Unread == 0 {
+		t.Fatalf("after an upgrade: %+v", info)
+	}
+	important := false
+	for _, v := range info.Notes {
+		for _, c := range v.Changes {
+			important = important || c.Important
+			if strings.HasPrefix(c.Text, "! ") {
+				t.Fatalf("marker left in text: %q", c.Text)
+			}
+		}
+	}
+	if !important {
+		t.Fatal("no important change carried the flag")
+	}
+	// Reading it here is reading it in the terminal board: the same record.
+	w := do(t, f.hub.Handler(), "POST", "/api/repos/"+key+"/release/seen", "{}")
+	if w.Code != 200 || release.NotesSeen(filepath.Join(f.root("a"), "state")) != "0.5.1" {
+		t.Fatalf("seen: %d %q", w.Code, release.NotesSeen(filepath.Join(f.root("a"), "state")))
+	}
+	f.get("/api/repos/"+key+"/release", &info)
+	if info.Unread != 0 {
+		t.Fatalf("still unread after seen: %+v", info)
+	}
+	// A dev build never claims a newer release.
+	release.Current, info = "dev", ReleaseInfo{}
+	f.get("/api/repos/"+key+"/release", &info)
+	if info.Latest != "" {
+		t.Fatalf("dev build got latest %q", info.Latest)
 	}
 }

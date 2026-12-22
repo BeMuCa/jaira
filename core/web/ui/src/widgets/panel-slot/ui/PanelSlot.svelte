@@ -1,19 +1,21 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { BoardTicket } from '@/entities/board';
   import { closesPanel } from '@/shared/lib/keys';
   import Icon from '@/shared/ui/Icon.svelte';
 
   // The right panel. It is open while a ticket id is in the route; what is
-  // inside is the ticket-panel ticket's (MF8HD1), which fills `children`.
-  let { id, ticket, width, narrow, onclose, onresize, children }: {
+  // inside is TicketPanel, which fills `children`.
+  let { id, ticket, width, narrow, wide, onclose, onresize, onwide, children }: {
     id: string;
-    ticket: BoardTicket | null;
+    ticket: { handle: string; title: string } | null;
     width: number;
     narrow: boolean;
+    // The panel covers the main area (the page hides it).
+    wide: boolean;
     onclose: () => void;
     onresize: (w: number) => void;
-    children?: Snippet;
+    onwide: () => void;
+    children: Snippet;
   } = $props();
 
   let dragging = $state(false);
@@ -36,8 +38,8 @@
 
 <svelte:window onkeydown={(e) => closesPanel(e) && onclose()} />
 
-<aside class="panel" class:narrow style:width={narrow ? '100%' : `${width}px`} aria-label="Ticket {ticket?.handle ?? id}">
-  {#if !narrow}
+<aside class="panel" class:narrow class:wide style:width={narrow ? '100%' : wide ? undefined : `${width}px`} aria-label="Ticket {ticket?.handle ?? id}">
+  {#if !narrow && !wide}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <!-- A focusable separator is the ARIA pattern for a resizable split. -->
     <div
@@ -50,17 +52,15 @@
   <div class="bar">
     <span class="handle">{ticket?.handle ?? id}</span>
     <span class="grow"></span>
+    {#if !narrow}
+      <button class="x" onclick={onwide} aria-pressed={wide} aria-label="Wide panel" title={wide ? 'Narrow panel' : 'Wide panel'}>
+        <Icon name={wide ? 'narrow' : 'wide'} />
+      </button>
+    {/if}
     <button class="x" onclick={onclose} aria-label="Close panel" title="Close (Esc)"><Icon name="close" /></button>
   </div>
   <div class="body">
-    {#if children}
-      {@render children()}
-    {:else}
-      <h2>{ticket?.title ?? 'Ticket not on this board'}</h2>
-      {#if ticket?.epics?.length}
-        <p class="epics">Epic {#each ticket.epics as e (e)}<span class="epic">{e}</span>{/each}</p>
-      {/if}
-    {/if}
+    {@render children()}
   </div>
 </aside>
 
@@ -69,6 +69,7 @@
     position: relative; display: flex; flex-direction: column; flex: none; height: 100%;
     background: var(--panel); border-left: 1px solid var(--line);
   }
+  .panel.wide { flex: 1; min-width: 0; }
   .panel.narrow { position: fixed; z-index: 20; inset: 0; border: 0; }
   .grip { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 2; touch-action: none; }
   .grip:hover, .grip.dragging, .grip:focus-visible { background: var(--accent); opacity: 0.5; }
@@ -77,8 +78,5 @@
   .grow { flex: 1; }
   .x { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); }
   .x:hover { background: var(--hover); color: var(--text); }
-  .body { flex: 1; overflow-y: auto; padding: 0 1.25rem 1.25rem; }
-  .body h2 { font-size: 1.25rem; font-weight: 650; }
-  .epics { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0; color: var(--muted); font-size: 0.85rem; }
-  .epic { padding: 0 0.5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-family: var(--mono); font-size: 0.8rem; }
+  .body { flex: 1; min-width: 0; overflow-y: auto; padding: 0 1.25rem 1.25rem; }
 </style>
