@@ -20,13 +20,18 @@ related: []
 follows: 01MADB7FA6APBMRBR0H6H7EMA0
 commits: []
 created-at: 2026-12-22T09:10:04Z
-updated-at: 2026-12-22T10:35:50Z
+updated-at: 2026-12-22T10:45:26Z
 updated-by: Kinan
-claimed-by: DZQ75T-2050530
-claimed-at: 2026-12-22T10:20:54Z
+claimed-by: DZQ75T-3054855
+claimed-at: 2026-12-22T10:40:50Z
 outcome-what: edit.Create hands back the written ticket beside the error. The terminal board opens it and says what failed; sync-tasks keeps it in its task map; the store create reads the ticket back before writing the file.
 outcome-why: "A create that failed after writing the file returned no ticket, so saving or syncing again made a second one."
 outcome-resolves: "Command and web answer as before, pinned by tests green before and after. Late failures in the board open one ticket, and a second sync run finds the first."
+review-summary: "internal/tui/followup.go:99 openWritten now puts the board cursor on the new follow-up, also when it is saved in the two-pane view. esc then leads back to the ticket it was written for, but closeFollowUp leaves the cursor on the follow-up, and the key m moves the card under the cursor: the wrong ticket is moved. Before this commit the cursor stayed on the source. In closeFollowUp add m.selectByID(f.src.ID) after m.detail = f.src, with a test."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # A create that fails after writing the file makes a second ticket on retry
@@ -38,7 +43,7 @@ outcome-resolves: "Command and web answer as before, pinned by tests green befor
 - [x] After a create that failed after writing the file, text the person typed is on the ticket or still on screen; test
   proof: TestFollowUpThatFailsLateIsOneTicket: typed goal and question are on the ticket
 - [x] CLI create, web create and sync-tasks answer a create that failed after writing the file as they do today: same exit code, same answer; a test each, or the existing one named in the proof
-  proof: internal/cli/latecreate_test.go TestCreateThatFailsLateIsNoSuccess (command, web) and TestSyncTasksThatFailsLateIsNoSuccess, green before and after the change
+  proof: internal/cli/latecreate_test.go TestCreateThatFailsLateIsNoSuccess (command, web) and TestSyncTasksDoesNotWriteATicketTwice; the answers were pinned green before the change
 - [x] edit.Create returns a ticket exactly when its file is on the disk, beside the error when a later step failed; one table test over the three late failures (recording, readiness, tag list) and one refusal with no file and no ticket
   proof: core/edit/latecreate_test.go TestCreateReturnsTheTicketItWroteBesideTheError
 - [x] the store create leaves no file behind when the new ticket cannot be read back; test
@@ -81,3 +86,12 @@ Why not go on after a failed recording: the answer has to stay an error anyway. 
 New-ticket prompt: decided to treat it the same, since the typed title is on the ticket. A refusal that wrote nothing still loses the typed title there; that is older and not part of this.
 A retried 'jaira create' or a second press in the web still makes a second ticket, because their answers must stay. T6WC9A changes the web answer; a ticket beside the error is what it needs.
 HKV7KM in the backlog describes the same fault as this ticket. It can be rejected as a duplicate by a person.
+- **2026-12-22 10:38 · Kinan** — bughunt: pre-existing: internal/cli/tickets.go:252 - class: a caller drops the ticket that edit.Create hands back beside the error, so nothing says it exists and doing it again makes a second one; example: 'jaira create x' on a board with a remote whose outbox cannot be written exits with 'the write was not recorded for the remote' and no id, and the second run leaves two tickets. The same happens when the readiness write or the tag list fails. EDH4T7 says XKW1VW covers create, and T6WC9A covers only the web create (internal/cli/web_write.go:72). blame: the return is older than the XKW1VW commit; ran: temporary Go test running create twice with a plain file at outbox/tickets (2 tickets).
+- **2026-12-22 10:39 · Kinan** — bughunt: pre-existing: internal/cli/sync.go:217 - class: sync-tasks saves its task map only at the end, so any failure after a create in the same run forgets that ticket and the next run writes it again; the same early returns are at sync.go:204 when Create returns no ticket and sync.go:228 for blocked-by; example: a payload with a new task followed by a renamed mapped task whose ticket lock is held: the run fails with 'timed out waiting for lock' after writing the new ticket, and the next run creates it a second time. blame: 8081e7daf, before the ticket; ran: temporary Go test (2 tickets after the failed run, 3 after the next).
+- **2026-12-22 10:39 · Kinan** — hunt report: 2 findings, 0 change, 2 pre-existing, both as notes on XKW1VW | first hunt: core/edit/create.go, internal/tui/followup.go, signoff.go and internal/cli/latecreate_test.go, core/edit/latecreate_test.go read whole; core/ticket/store.go, internal/tui/model.go and internal/cli/sync.go read only around create, reload, notify and the sync command | not checked: the rest of those three large files and internal/tui/latecreate_test.go past its first 60 lines; no full package tests run because of machine load.
+- **2026-12-22 10:39 · Kinan** — bughunt: done at a5d131d8 - 2 findings (0 change, 2 pre-existing) in 9 files, first hunt; concurrency, error paths, input, permissions checked; files: core/edit/create.go core/edit/latecreate_test.go core/release/notes/XKW1VW.md core/ticket/store.go internal/cli/latecreate_test.go internal/cli/sync.go internal/tui/followup.go internal/tui/latecreate_test.go internal/tui/model.go internal/tui/signoff.go
+- **2026-12-22 10:40 · Kinan** — critique: one finding. internal/tui/followup.go:99 openWritten now puts the board cursor on the new follow-up, also when it is saved in the two-pane view. esc then leads back to the ticket it was written for, but closeFollowUp leaves the cursor on the follow-up, and the key m moves the card under the cursor: the wrong ticket is moved. Before this commit the cursor stayed on the source. In closeFollowUp add m.selectByID(f.src.ID) after m.detail = f.src, with a test.
+How to see it: open a ticket, n, type a title, ctrl+s, esc, then m and a lane. The follow-up moves, not the ticket on screen. Shown on 2026-12-22 with a throwaway test in a copy outside the worktree; with the one line added it passes.
+Test to add: after ctrl+s and esc the ticket on screen is also the one m moves.
+Checked and fine: the only callers of edit.Create are 'jaira create', the web and three places in the terminal board, and of the store create edit.Create and sync-tasks. The command and the web return on the error before they touch the ticket; web_write.go is unchanged. The change in core/ticket/store.go only checks before it writes, and a failing write leaves no file. A trial merge with feat/j4gsj9 (0c5e89cd) and with feat/0z7v07, written to no branch, has no conflict. In the copy the tests of core/ticket, core/edit and internal/tui and the create and sync tests of internal/cli pass.
+- **2026-12-22 10:45 · Kinan** — blockTags keeps its unread return value: it shares the table type with blockOutbox, whose path the sync test needs.

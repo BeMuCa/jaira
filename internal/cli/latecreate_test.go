@@ -51,16 +51,6 @@ func lateBoard(t *testing.T) (string, *ticket.Store) {
 	return dir, s
 }
 
-// ticketsAt counts the ticket files on disk.
-func ticketsAt(t *testing.T, s *ticket.Store) int {
-	t.Helper()
-	all, err := s.List()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return len(all)
-}
-
 func TestCreateThatFailsLateIsNoSuccess(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -85,7 +75,7 @@ func TestCreateThatFailsLateIsNoSuccess(t *testing.T) {
 			if err == nil || errors.As(err, &coded) || !strings.Contains(err.Error(), tc.want) || out.String() != "" {
 				t.Errorf("err %v, stdout %q", err, out.String())
 			}
-			if n := ticketsAt(t, s); n != 1 {
+			if n := len(ticketFiles(t, dir)); n != 1 {
 				t.Errorf("%d tickets, want the written one", n)
 			}
 		})
@@ -97,14 +87,16 @@ func TestCreateThatFailsLateIsNoSuccess(t *testing.T) {
 			if w.Code != 500 || !strings.Contains(w.Body.String(), tc.want) {
 				t.Errorf("POST = %d %s", w.Code, w.Body.String())
 			}
-			if n := ticketsAt(t, s); n != 1 {
+			if n := len(ticketFiles(t, dir)); n != 1 {
 				t.Errorf("%d tickets, want the written one", n)
 			}
 		})
 	}
 }
 
-func TestSyncTasksThatFailsLateIsNoSuccess(t *testing.T) {
+// A run that fails late is no success, and the ticket it wrote is in the task
+// map, so the next run finds it instead of writing another.
+func TestSyncTasksDoesNotWriteATicketTwice(t *testing.T) {
 	dir, s := lateBoard(t)
 	blocked := blockOutbox(t, s)
 	payload := syncPayload(t, "a task", "d", "")
@@ -119,23 +111,10 @@ func TestSyncTasksThatFailsLateIsNoSuccess(t *testing.T) {
 	if err := os.Remove(blocked); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// The ticket a failed run wrote is in the task map, so the next run finds it.
-func TestSyncTasksDoesNotWriteATicketTwice(t *testing.T) {
-	dir, s := lateBoard(t)
-	blocked := blockOutbox(t, s)
-	payload := syncPayload(t, "a task", "d", "")
-	if _, err := runCLIStdin(t, dir, payload, "sync-tasks"); err == nil {
-		t.Fatal("the first run was meant to fail")
-	}
-	if err := os.Remove(blocked); err != nil {
-		t.Fatal(err)
-	}
 	if out, err := runCLIStdin(t, dir, payload, "sync-tasks"); err != nil || !strings.Contains(out, "0 created") {
 		t.Errorf("second run = %v\n%s", err, out)
 	}
-	if n := ticketsAt(t, s); n != 1 {
+	if n := len(ticketFiles(t, dir)); n != 1 {
 		t.Errorf("%d tickets, want 1", n)
 	}
 }

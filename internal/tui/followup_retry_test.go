@@ -168,3 +168,27 @@ func TestFollowUpIsClosedOnceWrittenEvenIfTheReloadFails(t *testing.T) {
 		t.Errorf("%d -> %d tickets, mode %v", before, after, m.mode)
 	}
 }
+
+// The keys act on the card under the cursor, so closing a saved follow-up puts
+// the cursor back on the ticket it was written for, which is the one on screen.
+func TestClosingASavedFollowUpPutsTheCursorBackOnItsSource(t *testing.T) {
+	for name, width := range map[string]int{"two panes": 140, "one pane": 70} {
+		t.Run(name, func(t *testing.T) {
+			m := newTestModel(t, width, 40)
+			src := openATicket(t, m)
+			press(m, "n")
+			m.key(save())
+			if m.detail == nil || m.detail.ID == src.ID {
+				t.Fatalf("the follow-up was not saved: %q", m.message)
+			}
+			press(m, "esc")
+			if m.detail == nil || m.detail.ID != src.ID {
+				t.Fatalf("esc did not come back to the source, mode %v", m.mode)
+			}
+			press(m, "m")
+			if got := m.selected(); m.mode != modeMove || got == nil || got.ID != src.ID {
+				t.Errorf("m in mode %v acts on %v, want the source %s", m.mode, got, ticket.Handle(src.ID))
+			}
+		})
+	}
+}

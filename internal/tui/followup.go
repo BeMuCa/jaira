@@ -123,6 +123,8 @@ func (m *Model) closeFollowUp() {
 	}
 	m.follow = nil
 	m.detail = f.src
+	// A save moved the cursor to the follow-up; the keys act on the card under it.
+	m.selectByID(f.src.ID)
 	m.detailScroll = f.srcScroll
 	m.editBuf = ""
 	m.mode = modeDetail
