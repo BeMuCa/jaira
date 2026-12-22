@@ -7,6 +7,7 @@
   import { controlOwns, keyTaken } from '@/shared/lib/keys';
   import { message } from '@/shared/lib/message';
   import { noted, pushFailure } from '@/shared/lib/push';
+  import { createRefusals } from '@/shared/lib/refusals.svelte';
   import { createShown } from '@/shared/lib/shown';
   import { dismissUnqueued, unqueuedOf } from '@/features/edit-ticket';
   import { ChoosePlus, ConfirmRemove, ConnectPicker, MilestoneForm } from '@/features/edit-milestone';
@@ -26,11 +27,9 @@
   let data = $state<Roadmap | null>(null);
   let loadError = $state('');
   let notice = $state(''); // a write that stands although the remote could not be reached
-  // Refusals whose dialog was closed, by the change: the action, the milestone ID
-  // (a name can change in between) and everything the request sends. Only the
-  // same change sent again ends a line: one line too many is better than a change
-  // that failed in silence. what and why are what the page says.
-  let refused = $state<Record<string, { what: string; why: string }>>({});
+  // Refusals whose dialog was closed. A key has the milestone ID, not its name,
+  // which can change in between.
+  const refusals = createRefusals();
   let sel = $state<Target>({ kind: 'bubble', id: '' }); // settles on the first bubble once there is a roadmap
   let detail = $state(''); // the milestone whose tickets are listed
   let removing = $state(''); // the milestone x or the drawer asked to remove; the dialog and remove() both read this, never open or selected
@@ -41,7 +40,6 @@
   let plus = $state<Connectable & { where: string }>({ after: [], choices: [], where: '' });
   let dialogError = $state('');
   let turn = 0; // moves when another dialog is asked for: a late answer leaves that one alone
-  const asked: Record<string, number> = {}; // sends per change: the newest one decides what the page says
   let dlg = $state<HTMLDialogElement>();
   let graph = $state<{ focusTarget(t: Target, keep?: boolean): void }>();
   let closing = false; // the dialog giving focus back must not move the selection
@@ -86,7 +84,7 @@
       sel = { kind: 'bubble', id: '' };
       detail = '';
       notice = '';
-      refused = {};
+      refusals.clear();
       close();
     });
   });
@@ -121,15 +119,13 @@
   // refusal is thrown only while its dialog is open, and told on the page else.
   async function dialogWrite(key: string, what: string, fn: () => Promise<Written>): Promise<Written | null> {
     const mine = turn;
-    const k = `${repo}/${key}`;
-    const n = (asked[k] = (asked[k] ?? 0) + 1);
-    delete refused[key];
+    const tell = refusals.send(`${repo}/${key}`);
     try {
       const w = await write(fn);
       return mine === turn ? w : null;
     } catch (e) {
       if (mine === turn) throw e;
-      if (n === asked[k]) refused[key] = { what, why: message(e) };
+      tell(what, message(e));
       return null;
     }
   }
@@ -261,8 +257,8 @@
     <p class="keys">Arrows move, Enter opens, e edit, c colour, x remove, n new at a [+], b show on board.</p>
   </header>
   {#if loadError}<p class="mark error" role="alert">The roadmap could not be read: {loadError}</p>{/if}
-  {#each Object.entries(refused) as [key, { what, why }] (key)}
-    <div class="mark error" role="alert">{what} failed: {why} <button class="dismiss" onclick={() => delete refused[key]}>Dismiss</button></div>
+  {#each Object.entries(refusals.lines) as [key, { what, why }] (key)}
+    <div class="mark error" role="alert">{what} failed: {why} <button class="dismiss" onclick={() => refusals.dismiss(key)}>Dismiss</button></div>
   {/each}
   {#each unqueuedOf(repo, '') as [milestone, text] (milestone)}
     <div class="mark" role="status">{text} <button class="dismiss" onclick={() => dismissUnqueued(repo, '', milestone)}>Dismiss</button></div>

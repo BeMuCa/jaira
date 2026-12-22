@@ -4,6 +4,8 @@
     addLane, adoptLane, fetchLaneEditor, fetchLaneFile, moveLane, newLane, publishLane, refreshLane, removeLane, saveLaneFile,
     type LaneEditor, type LaneFile, type LaneRow,
   } from '@/entities/lane';
+  import { HttpError } from '@/shared/api/http';
+  import { createRefusals } from '@/shared/lib/refusals.svelte';
   import { createShown } from '@/shared/lib/shown';
 
   // The terminal's lane screen, in the browser: reorder, remove, add from the
@@ -28,8 +30,10 @@
   let edit = $state<Edit | null>(null);
   let editError = $state('');
   let stale = $state(false); // the save was refused because the file changed meanwhile
-  // Moves when the repo changes or the editor is closed: a late answer then
-  // leaves the screen alone.
+  // Refusals of writes whose form or page is gone.
+  const refusals = createRefusals();
+  // Moves when the repo changes or the page is left: a late answer then leaves
+  // the screen alone.
   let visit = 0;
 
   const shown = createShown(fetchLaneEditor, (x) => {
@@ -45,6 +49,7 @@
       removing = '';
       adopting = '';
       msg = null;
+      refusals.clear();
       busy = false;
       void shown.load(r);
     });
@@ -54,8 +59,10 @@
   });
 
   // One action at a time: its answer is the editor as it reads now.
-  async function act(fn: () => Promise<LaneEditor>) {
+  // what names the whole change: it is what the page says and what tells two lines apart.
+  async function act(what: string, fn: () => Promise<LaneEditor>) {
     const mine = visit;
+    const tell = refusals.send(`${repo}/${what}`);
     busy = true;
     msg = null;
     try {
@@ -65,6 +72,7 @@
       if (d.message) msg = { text: d.message, error: !!d.message_error };
     } catch (e) {
       if (mine === visit) msg = { text: (e as Error).message, error: true };
+      else tell(what, (e as Error).message);
     } finally {
       if (mine === visit) {
         busy = false;
@@ -74,7 +82,7 @@
     }
   }
 
-  const move = (l: LaneRow, delta: -1 | 1) => act(() => moveLane(repo, l.id, delta));
+  const move = (l: LaneRow, delta: -1 | 1) => act(`Move ${l.id} ${delta < 0 ? 'left' : 'right'}`, () => moveLane(repo, l.id, delta));
 
   async function openEdit(l: LaneRow) {
     const mine = visit;
@@ -115,6 +123,8 @@
     if (!edit) return;
     const cur = edit;
     const mine = visit;
+    const what = cur.mode === 'new' ? 'Create a new lane' : `Save ${cur.id}`;
+    const tell = refusals.send(`${repo}/save/${cur.mode}/${cur.id}/${cur.content}`);
     busy = true;
     editError = '';
     stale = false;
@@ -123,13 +133,25 @@
       onwrite();
       if (!d || mine !== visit) return;
       msg = d.message ? { text: d.message, error: !!d.message_error } : null;
-      // The file stays open on what was saved; a new lane becomes an edit of itself.
-      edit = { ...cur, mode: 'edit', id: d.id ?? cur.id, version: d.version ?? cur.version };
+      // The file stays open on what was saved; a new lane becomes an edit of
+      // itself. A file closed meanwhile stays closed.
+      if (edit === cur) edit = { ...cur, mode: 'edit', id: d.id ?? cur.id, version: d.version ?? cur.version };
     } catch (err) {
-      if (mine !== visit) return;
+      const why = (err as Error).message;
+      const changed = err instanceof HttpError && err.stale;
       // Under the textarea, in the server's words; the file on disk is as it was.
-      editError = (err as Error).message;
-      stale = (err as { status?: number }).status === 409;
+      if (edit === cur) {
+        editError = why;
+        stale = changed;
+      } else {
+        // Closed, or another repo: the page says it and keeps the typed text.
+        tell(what, why, () => {
+          edit = cur;
+          editError = why;
+          stale = changed;
+          void reveal();
+        });
+      }
     } finally {
       if (mine === visit) busy = false;
     }
@@ -159,6 +181,13 @@
     <p class="note">The lane editor changes the default board's lanes, not the lanes of "{board}".</p>
   {/if}
   {#if loadError}<p class="error" role="alert">{loadError}</p>{/if}
+  {#each Object.entries(refusals.lines) as [key, { what, why, again }] (key)}
+    <p class="error" role="alert">
+      {what} failed: {why}
+      {#if again}<button disabled={!!edit || busy} title={edit ? 'A file is open: close it first' : undefined} onclick={() => { again(); refusals.dismiss(key); }}>Open again</button>{/if}
+      <button onclick={() => refusals.dismiss(key)}>Dismiss</button>
+    </p>
+  {/each}
   {#if msg}<p class:error={msg.error} class="msg" role={msg.error ? 'alert' : 'status'}>{msg.text}</p>{/if}
 
   {#if !data && !loadError}
@@ -182,13 +211,13 @@
               <button disabled={busy || i === 0} aria-label="Move {l.id} left" title="Move left" onclick={() => move(l, -1)}>←</button>
               <button disabled={busy || i === data.lanes.length - 1} aria-label="Move {l.id} right" title="Move right" onclick={() => move(l, 1)}>→</button>
               <button disabled={busy} onclick={() => openEdit(l)}>Edit</button>
-              <button disabled={busy} title="Copy to .jaira/shared for teammates to adopt" onclick={() => act(() => publishLane(repo, l.id))}>Publish</button>
+              <button disabled={busy} title="Copy to .jaira/shared for teammates to adopt" onclick={() => act(`Publish ${l.id}`, () => publishLane(repo, l.id))}>Publish</button>
               {#if l.drifted}
-                <button disabled={busy} title="Pull the catalogue copy over this board's" onclick={() => act(() => refreshLane(repo, l.id))}>Refresh</button>
+                <button disabled={busy} title="Pull the catalogue copy over this board's" onclick={() => act(`Refresh ${l.id}`, () => refreshLane(repo, l.id))}>Refresh</button>
               {/if}
               {#if removing === l.id}
                 <span class="confirm">Remove {l.id}?
-                  <button class="danger" disabled={busy} onclick={() => act(() => removeLane(repo, l.id))}>Remove</button>
+                  <button class="danger" disabled={busy} onclick={() => act(`Remove ${l.id}`, () => removeLane(repo, l.id))}>Remove</button>
                   <button onclick={() => (removing = '')}>Keep</button>
                 </span>
               {:else}
@@ -214,7 +243,7 @@
             </div>
             <div class="acts">
               <button disabled={busy} onclick={() => openEdit(l)}>Edit</button>
-              <button class="primary" disabled={busy} onclick={() => act(() => addLane(repo, l.id))}>Add</button>
+              <button class="primary" disabled={busy} onclick={() => act(`Add ${l.id}`, () => addLane(repo, l.id))}>Add</button>
             </div>
           </li>
         {/each}
@@ -260,13 +289,13 @@
             <div class="acts">
               {#if adopting === s.folder + '/' + s.id}
                 <span class="confirm">Replace {s.id} in your catalogue?
-                  <button class="danger" disabled={busy} onclick={() => act(() => adoptLane(repo, s.folder, s.id, true))}>Overwrite</button>
+                  <button class="danger" disabled={busy} onclick={() => act(`Adopt ${s.folder}/${s.id} over yours`, () => adoptLane(repo, s.folder, s.id, true))}>Overwrite</button>
                   <button onclick={() => (adopting = '')}>Cancel</button>
                 </span>
               {:else if s.exists}
                 <button disabled={busy} onclick={() => (adopting = s.folder + '/' + s.id)}>Adopt…</button>
               {:else}
-                <button class="primary" disabled={busy} onclick={() => act(() => adoptLane(repo, s.folder, s.id, false))}>Adopt</button>
+                <button class="primary" disabled={busy} onclick={() => act(`Adopt ${s.folder}/${s.id}`, () => adoptLane(repo, s.folder, s.id, false))}>Adopt</button>
               {/if}
             </div>
           </li>

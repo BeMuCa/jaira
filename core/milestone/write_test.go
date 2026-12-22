@@ -2,6 +2,7 @@ package milestone
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -443,4 +444,60 @@ type rivalLock struct{ onLock func() }
 func (r *rivalLock) Lock(string) (func(), error) {
 	r.onLock()
 	return func() {}, nil
+}
+
+// A removal writes the successors too: a queue that fails names every
+// milestone it lost, in the Warning and in Name plus Err, which is all the
+// terminal roadmap prints.
+func TestRecordErrorNamesEveryMilestoneNotQueued(t *testing.T) {
+	late := errors.New("late")
+	board := func() string {
+		root := t.TempDir()
+		write(t, root, "a", "---\ncolor: 45\nafter: []\n---\n")
+		write(t, root, "b", "---\ncolor: 46\nafter: [a]\n---\n")
+		write(t, root, "c", "---\ncolor: 47\nafter: [a]\n---\n")
+		return root
+	}
+	unplace := func(root string, rec Recorder) error {
+		_, err := Edit(root, &fakeLock{}, rec, "a", func(m *Milestone) error { m.Unplace(); return nil })
+		return err
+	}
+	editAll := func(root string, rec Recorder) error {
+		return EditAll(root, &fakeLock{}, rec, []string{"b", "c"}, func(_ int, m *Milestone) error { m.SetGoal("g"); return nil })
+	}
+	for _, tc := range []struct {
+		what  string
+		write func(string, Recorder) error
+		names []string
+	}{
+		{"edit", unplace, []string{"a", "b", "c"}},
+		{"edit all", editAll, []string{"b", "c"}},
+	} {
+		if err := tc.write(board(), &fakeRec{}); err != nil {
+			t.Errorf("%s, all queued: %v", tc.what, err)
+		}
+		rec := &fakeRec{err: late}
+		err := tc.write(board(), rec)
+		var re *RecordError
+		if !errors.As(err, &re) || !errors.Is(err, late) || len(rec.names) != len(tc.names) {
+			t.Fatalf("%s: err = %v, recorded %v", tc.what, err, rec.names)
+		}
+		for _, text := range []string{re.Warning(), fmt.Sprintf("%q %v", re.Name, re.Err)} {
+			for _, n := range tc.names {
+				if strings.Count(text, fmt.Sprintf("milestone %q", n))+strings.Count(text, fmt.Sprintf("%q late", n)) == 0 {
+					t.Errorf("%s: %q lacks %s", tc.what, text, n)
+				}
+			}
+		}
+	}
+	// One milestone alone reads as before.
+	err := unplace(func() string {
+		root := t.TempDir()
+		write(t, root, "a", "---\ncolor: 45\nafter: []\n---\n")
+		return root
+	}(), &fakeRec{err: late})
+	var re *RecordError
+	if !errors.As(err, &re) || re.Warning() != `milestone "a" was written here but could not be queued for the remote: late` {
+		t.Errorf("one milestone: %v", err)
+	}
 }

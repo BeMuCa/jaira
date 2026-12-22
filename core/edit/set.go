@@ -241,14 +241,13 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 			}
 		}
 		if reviewWritten {
-			return keepVerdictGaps(t)
+			if err := keepVerdictGaps(t); err != nil {
+				return err
+			}
 		}
-		return nil
+		return setReady(t)
 	})
 	if err != nil {
-		return nil, err
-	}
-	if t, err = refreshOwn(s, t); err != nil {
 		return nil, err
 	}
 	return &SetResult{Ticket: t, Before: cur, Landed: landed}, nil
@@ -264,27 +263,24 @@ func stale(t *ticket.Ticket, ifVersion string) error {
 		ticket.Handle(t.ID), ticket.FormatStamp(t.UpdatedAt))
 }
 
-// refreshReady keeps the derived readiness flag honest after any edit: the
-// gate is its one authority, and a field, a checklist item or a link feeds it.
+// setReady puts the derived readiness flag into the write at hand, as the last
+// thing its Mutate callback does: the gate is its one authority, and a field, a
+// checklist item or a link feeds it. t is decoded again, for it still holds what
+// was there before the edit.
+func setReady(t *ticket.Ticket) error {
+	now, err := ticket.Decode(t.Doc(), t.Path)
+	if err != nil {
+		return err
+	}
+	return ticket.SetReady(t.Doc(), gate.Ready(now))
+}
+
+// refreshReady is setReady as a write of its own, for Create, whose ticket is
+// written before it can be judged.
 func refreshReady(s *ticket.Store, id string) (*ticket.Ticket, error) {
 	return s.Mutate(id, func(t *ticket.Ticket) error {
 		return ticket.SetReady(t.Doc(), gate.Ready(t))
 	})
-}
-
-// refreshOwn is refreshReady for a caller that answers with the ticket: the
-// result is the state wrote left. Where another writer got in between the write
-// and the flag, that is wrote itself, as it was before them.
-func refreshOwn(s *ticket.Store, wrote *ticket.Ticket) (*ticket.Ticket, error) {
-	alone := false
-	t, err := s.Mutate(wrote.ID, func(t *ticket.Ticket) error {
-		alone = t.Version() == wrote.Version()
-		return ticket.SetReady(t.Doc(), gate.Ready(t))
-	})
-	if err != nil || alone {
-		return t, err
-	}
-	return wrote, nil
 }
 
 // SetBody replaces a ticket's body, the checklists with it.
@@ -300,13 +296,10 @@ func SetBody(s *ticket.Store, id, body string) (*ticket.Ticket, error) {
 	if _, err := Writable(s, cur); err != nil {
 		return nil, err
 	}
-	if _, err := s.Mutate(id, func(t *ticket.Ticket) error {
+	return s.Mutate(cur.ID, func(t *ticket.Ticket) error {
 		t.Doc().SetBody(body)
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	return refreshReady(s, cur.ID)
+		return setReady(t)
+	})
 }
 
 // keepVerdictGaps copies review-gaps beside the verdict while both belong to

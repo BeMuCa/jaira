@@ -815,3 +815,23 @@ func TestWebUnqueuedMilestoneWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 		t.Errorf("grace's count of fresh = %d; want the new milestone without another write", n)
 	}
 }
+
+func TestWebRemovalNamesEveryMilestoneNotQueued(t *testing.T) {
+	ada, _ := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	b := roadmapBoard{hubOver(t, ada)}
+	ids := []string{b.create("a", ""), b.create("b", ""), b.create("c", "")}
+	for _, id := range ids[1:] {
+		b.want(200, "POST", "/milestones/"+id+"/connect", `{"after":["a"]}`)
+	}
+	breakQueue(t, ada, "milestone-ids")
+	var rec web.Recorded
+	if err := json.Unmarshal([]byte(b.want(200, "POST", "/milestones/"+ids[0]+"/unplace", "")), &rec); err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range []string{"a", "b", "c"} {
+		if rec.Unqueued[ids[i]] == "" || strings.Count(rec.NotQueued, fmt.Sprintf("milestone %q", name)) != 1 {
+			t.Errorf("%s: unqueued = %v, not_queued = %q", name, rec.Unqueued, rec.NotQueued)
+		}
+	}
+}

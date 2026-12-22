@@ -1403,6 +1403,33 @@ test('days and a box put back show what is saved elsewhere since', async () => {
   await patch({ default_board: boardOf(was.default_board) });
 });
 
+test('a valid number of days ends the error under it', async () => {
+  const { one } = await repoTwo();
+  await page.reload();
+  const days = page.locator('#set-days');
+  await days.waitFor();
+  const saved = String((await settingsOf(one)).logbook_days);
+  const error = page.locator('#err-days');
+  const state = async () => [await error.count(), await days.getAttribute('aria-invalid')];
+  const refuse = async () => {
+    await days.fill('abc');
+    await days.press('Enter');
+    await error.waitFor();
+    assert.deepEqual(await state(), [1, 'true']);
+  };
+  await refuse();
+  for (const v of ['ab', '', '-1', '1.5', '10000']) {
+    await days.fill(v);
+    assert.deepEqual(await state(), [1, 'true'], `'${v}' ended the error`);
+  }
+  for (const v of [saved, '0', '9999', ' 7 ']) {
+    await refuse();
+    await days.fill(v);
+    assert.deepEqual(await state(), [0, 'false'], `'${v}' kept the error`);
+    assert.equal(await page.getByRole('button', { name: 'Save', exact: true }).first().isDisabled(), v === saved);
+  }
+});
+
 test('a save whose answer is lost keeps the value and the tick put back meanwhile', async () => {
   const { one } = await repoTwo();
   const days = page.locator('#set-days');
@@ -1572,6 +1599,111 @@ test('an older refusal does not take away a newer pick', async () => {
   await patchElsewhere(one, { language: was });
 });
 
+// Two picks of one row, both held; then answered one by one, in the order given.
+for (const [name, order, stands] of [
+  ['the first refused, then the second lands', [[0, 'first'], [1, '']], ''],
+  ['the second lands, then the first is refused', [[1, ''], [0, 'first']], ''],
+  ['the second refused, then the first lands', [[1, 'second'], [0, '']], 'second'],
+  ['both refused, the second first', [[1, 'second'], [0, 'first']], 'second'],
+] as const) {
+  test(`the newest answered save speaks for its row: ${name}`, async () => {
+    const { one } = await repoTwo();
+    await page.reload();
+    const select = page.locator('#set-lang');
+    const was = await select.inputValue();
+    const first = await otherValue(select, was);
+    const second = await otherValue(select, was, first);
+    const held: Route[] = [];
+    await page.route('**/settings', (r) => (r.request().method() === 'PATCH' ? void held.push(r) : r.continue()));
+    await select.selectOption(first);
+    await select.selectOption(second);
+    await until(() => held.length === 2, 'two saves never sent');
+    for (const [i, error] of order) {
+      const answered = page.waitForResponse((r) => r.request().method() === 'PATCH');
+      await (error ? held[i].fulfill({ status: 409, json: { error } }) : held[i].continue());
+      await answered;
+      await page.waitForTimeout(500);
+    }
+    assert.deepEqual(
+      [await page.getByRole('alert').allInnerTexts(), await page.locator('p.saved').innerText()],
+      stands ? [[stands], ''] : [[], 'Saved'],
+    );
+    await page.unrouteAll();
+    await patchElsewhere(one, { language: was });
+  });
+}
+
+test('a save that lands late keeps the refusal of a days value typed since', async () => {
+  const { one } = await repoTwo();
+  const was = (await patchElsewhere(one, { logbook_days: 28 })).logbook_days;
+  await page.reload();
+  const days = page.locator('#set-days');
+  await days.waitFor();
+  const release = await holdBack('PATCH', /\/settings$/);
+  await days.fill('5');
+  await days.press('Enter');
+  await days.fill('abc');
+  await days.press('Enter');
+  await page.locator('#err-days').waitFor();
+  await release();
+  assert.deepEqual([await page.locator('#err-days').count(), await page.locator('p.saved').innerText()], [1, '']);
+  await page.unrouteAll();
+  await patchElsewhere(one, { logbook_days: was });
+});
+
+test('a refusal is told after the same row was answered in another repository', async () => {
+  const { one, toOne, toTwo } = await repoTwo();
+  const was = (await patchElsewhere(one, { logbook_days: 28 })).logbook_days;
+  await page.reload();
+  const days = page.locator('#set-days');
+  const error = page.locator('#err-days');
+  await days.waitFor();
+  const release = await holdBack('PATCH', new RegExp(`/repos/${one}/settings$`), true);
+  await days.fill('5');
+  await days.press('Enter');
+  await toTwo();
+  await until(async () => (await page.locator('#set-model').inputValue()) === 'model-of-two', 'repo two never shown');
+  await days.fill('abc');
+  await days.press('Enter');
+  await error.waitFor();
+  await toOne();
+  await until(async () => (await days.count()) === 1 && (await error.count()) === 0, 'repo one never shown');
+  await release();
+  assert.deepEqual(await error.allInnerTexts(), ['refused']);
+  await page.unrouteAll();
+  await patchElsewhere(one, { logbook_days: was });
+});
+
+test('a save answered while another repository is shown keeps an older refusal out', async () => {
+  const { one, toOne, toTwo } = await repoTwo();
+  await page.reload();
+  const select = page.locator('#set-lang');
+  const was = await select.inputValue();
+  const first = await otherValue(select, was);
+  const second = await otherValue(select, was, first);
+  const held: Route[] = [];
+  await page.route((u) => u.pathname.endsWith(`/repos/${one}/settings`), (r) => (r.request().method() === 'PATCH' ? void held.push(r) : r.fallback()));
+  await select.selectOption(first);
+  await select.selectOption(second);
+  await until(() => held.length === 2, 'two saves never sent');
+  const answer = async (send: Promise<void>) => {
+    const answered = page.waitForResponse((r) => r.request().method() === 'PATCH');
+    await send;
+    await answered;
+    await page.waitForTimeout(500);
+  };
+  const modelShown = () => page.locator('#set-model').inputValue();
+  await toTwo();
+  await until(async () => (await modelShown()) === 'model-of-two', 'repo two never shown');
+  await answer(held[1].continue());
+  await toOne();
+  await until(async () => (await select.count()) === 1 && (await modelShown()) !== 'model-of-two', 'repo one never shown');
+  await answer(held[0].fulfill({ status: 409, json: { error: 'refused' } }));
+  assert.deepEqual([await page.getByRole('alert').allInnerTexts(), await select.inputValue()], [[], second]);
+  await page.unrouteAll();
+  await patchElsewhere(one, { language: was });
+});
+
 test('a pick whose answer is lost shows what was saved', async () => {
   const { one } = await repoTwo();
   await page.reload();
@@ -1629,7 +1761,7 @@ for (const [what, method, path, refuse] of [
       await textarea().waitFor();
     }
     if (what === 'Reload answer') {
-      await page.route((u) => held.test(u.pathname), (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 409, json: { error: 'changed' } }) : r.fallback()));
+      await page.route((u) => held.test(u.pathname), (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 409, json: { error: 'changed', stale: true } }) : r.fallback()));
       await editor().getByRole('button', { name: 'Save', exact: true }).click();
       await editor().getByRole('button', { name: 'Reload from disk' }).waitFor();
     }
@@ -1707,6 +1839,113 @@ test('a move still out when the repo is left is shown on coming back', async () 
   await page.unrouteAll();
   await moveElsewhere(one, id, -1);
 });
+
+// The first lane's file of repo one, put back after the test: all tests share
+// one repository.
+async function firstFile(t: TestContext) {
+  const repos = await repoTwo();
+  const [id] = await lanesOf(repos.one);
+  const fileOf = () => page.evaluate(async ([k, id]) => (await fetch(`/api/repos/${k}/lane-editor/lanes/${id}/file`)).json() as Promise<{ content: string; version: string; path: string }>, [repos.one, id]);
+  const { content, path } = await fileOf();
+  t.after(() => writeFileSync(path, content));
+  await laneRow(0).waitFor();
+  return { ...repos, id, content, fileOf };
+}
+// The settings above the editor have a Save of their own.
+const inEditor = (name: string) => editor().getByRole('button', { name, exact: true }).click();
+const laneFile = () => page.locator('#lane-file');
+const alerts = () => editor().getByRole('alert');
+const reload = () => editor().getByRole('button', { name: 'Reload from disk' });
+const openAgain = () => editor().getByRole('button', { name: 'Open again' });
+const alertSays = (what: string | RegExp) => alerts().filter({ hasText: what }).waitFor();
+const openFirst = async () => {
+  await laneRow(0).getByRole('button', { name: 'Edit' }).click();
+  await textarea().waitFor();
+};
+
+test('Reload from disk stands only beside a file that changed on disk', async (t) => {
+  const { one, id, content, fileOf } = await firstFile(t);
+  await openFirst();
+  const moved = content.replace(/^id: .*$/m, 'id: something-else');
+  await textarea().fill(moved);
+  await inEditor('Save');
+  await alertSays('keeps its id');
+  assert.equal(await reload().count(), 0);
+  assert.equal(await textarea().inputValue(), moved);
+
+  await textarea().fill(`${content}\nmine\n`);
+  const { version } = await fileOf();
+  await page.evaluate(async ([k, id, content, version]) => {
+    const res = await fetch(`/api/repos/${k}/lane-editor/lanes/${id}/file`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, version }) });
+    if (!res.ok) throw new Error(await res.text());
+  }, [one, id, `${content}\ntheirs\n`, version]);
+  await inEditor('Save');
+  await alertSays('changed since you opened it');
+  await reload().waitFor();
+});
+
+test('a new lane with an id the board has keeps its text', async (t) => {
+  const { id } = await firstFile(t);
+  const text = `---\nid: ${id}\nname: Taken\ndescription: d\nagentic: false\n---\n\n# Prompt\n\np\n`;
+  await editor().getByRole('button', { name: 'New lane…' }).click();
+  await textarea().fill(text);
+  await inEditor('Create');
+  await alertSays('already part of this board');
+  assert.equal(await reload().count(), 0);
+  assert.equal(await textarea().inputValue(), text);
+});
+
+for (const refuse of [false, true]) {
+  test(`Close while a save is out keeps the file closed, ${refuse ? 'and a refusal is told with the text' : 'when it lands'}`, async (t) => {
+    const { one, id, content } = await firstFile(t);
+    await openFirst();
+    const typed = `${content}\ntyped ${refuse}\n`;
+    await textarea().fill(typed);
+    const release = await holdBack('PUT', new RegExp(`/repos/${one}/lane-editor/lanes/[^/]+/file$`), refuse);
+    await inEditor('Save');
+    await inEditor('Close');
+    await release();
+    assert.equal(await laneFile().count(), 0);
+    if (!refuse) {
+      await editor().getByText(`saved ${id}`).waitFor();
+      return;
+    }
+    await alertSays(`Save ${id} failed: refused`);
+    await openAgain().click();
+    assert.equal(await textarea().inputValue(), typed);
+    await alertSays('refused');
+    assert.equal(await openAgain().count(), 0);
+    await page.unrouteAll();
+    await inEditor('Save');
+    await editor().getByText(`saved ${id}`).waitFor();
+    assert.equal(await alerts().count(), 0);
+  });
+}
+
+for (const what of ['move', 'save']) {
+  test(`a ${what} refused after a switch away and back is named on the page`, async (t) => {
+    const { one, toOne, toTwo, id, content } = await firstFile(t);
+    if (what === 'save') {
+      await openFirst();
+      await textarea().fill(`${content}\naway\n`);
+    }
+    const release = await holdBack(what === 'move' ? 'POST' : 'PUT', new RegExp(`/repos/${one}/lane-editor/lanes/[^/]+/(move|file)$`), true);
+    if (what === 'move') await page.getByRole('button', { name: `Move ${id} right` }).click();
+    else await inEditor('Save');
+    await lanesOfTwo(toTwo);
+    await toOne();
+    await laneRow(0).locator('code', { hasText: id }).waitFor();
+    await release();
+    await alertSays(what === 'move' ? `Move ${id} right failed: refused` : `Save ${id} failed: refused`);
+    if (what === 'save') {
+      await openAgain().click();
+      assert.equal(await textarea().inputValue(), `${content}\naway\n`);
+    } else {
+      await editor().getByRole('button', { name: 'Dismiss' }).click();
+    }
+    assert.equal(await alerts().filter({ hasText: `failed:` }).count(), 0);
+  });
+}
 
 // The roadmap of two repositories, a milestone of its own in each. Every call
 // makes new names: the second repository keeps them in the running server.

@@ -55,9 +55,25 @@
     });
   });
 
+  // Of the saves of a row that were answered, the newest speaks for it: an older
+  // one answered late says nothing. Each repository counts its own rows, under a
+  // key read when the save is sent; a switch leaves the counters running, so an
+  // answer from before stays older.
+  const sent: Record<string, number> = {};
+  const told: Record<string, number> = {};
+  const next = (k: string) => (sent[k] = (sent[k] ?? 0) + 1);
+  function tell(k: string, row: string, n: number, error: string) {
+    if (n <= (told[k] ?? 0)) return false;
+    told[k] = n;
+    errors[row] = error;
+    return true;
+  }
+
   // One row's write. A refusal stays under the row; what was typed or ticked
   // stays too.
   async function write(row: string, p: SettingsPatch) {
+    const k = `${repo}/${row}`;
+    const n = next(k);
     errors[row] = '';
     saved = '';
     const typed = days;
@@ -66,12 +82,15 @@
     try {
       const answer = await shown.write(() => patchSettings(repo, p)).finally(() => saving[row]--);
       onwrite(); // also for a repo left behind: the logbook window is the person's
-      if (!answer) return; // another repo is shown
-      saved = 'Saved';
+      if (!answer) {
+        told[k] = Math.max(told[k] ?? 0, n); // another repo is shown: said nowhere, but answered
+        return;
+      }
+      if (tell(k, row, n, '')) saved = 'Saved';
       if (row === 'days' && days === typed) days = null;
       if (row === 'board') ticks = unsent(ticks, ticked);
     } catch (e) {
-      errors[row] = (e as Error).message;
+      tell(k, row, n, (e as Error).message);
     }
   }
 
@@ -79,7 +98,8 @@
     e.preventDefault();
     const r = parseDays(shownDays);
     if ('error' in r) {
-      errors.days = r.error;
+      const k = `${repo}/days`;
+      tell(k, 'days', next(k), r.error); // an attempt too
       return;
     }
     void write('days', { logbook_days: r.days });
@@ -94,6 +114,13 @@
   function toggle(key: string, on: boolean) {
     ticks[key] = on;
     putBack();
+  }
+  // A valid value ends the message under the days, a refusal included: that was
+  // about another value. Only Save puts one there.
+  function typeDays(v: string) {
+    days = v;
+    putBack();
+    if (!('error' in parseDays(v))) errors.days = '';
   }
 </script>
 
@@ -123,7 +150,7 @@
       <form class="row" onsubmit={saveDays}>
         <label for="set-days">Logbook on the board</label>
         <div class="control">
-          <input id="set-days" inputmode="numeric" value={shownDays} oninput={(e) => { days = e.currentTarget.value; putBack(); }} aria-invalid={!!errors.days} aria-describedby={errors.days ? 'err-days' : undefined} autocomplete="off" />
+          <input id="set-days" inputmode="numeric" value={shownDays} oninput={(e) => typeDays(e.currentTarget.value)} aria-invalid={!!errors.days} aria-describedby={errors.days ? 'err-days' : undefined} autocomplete="off" />
           <button type="submit" disabled={shownDays.trim() === String(s.logbook_days)}>Save</button>
         </div>
         <p class="hint">Days of the logbook the last lane shows below its tickets, and 'jaira logbook' lists. 0 hides them.</p>
