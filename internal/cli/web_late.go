@@ -43,7 +43,7 @@ const msAdvice = ". Fix that and wait for the next fetch: if the change is gone 
 
 func (r *lateRecorder) Record(id string, content []byte) error {
 	return r.keep(id, r.Syncer.Record(id, content),
-		"%[1]s is saved here but could not be queued for the remote: %[2]v. Fix that, then change the ticket once more: that sends all of it. If it is held then, 'jaira resolve %[1]s' settles it.")
+		"%[1]s is saved here but could not be queued for the remote: %[2]v. Fix that, then change the ticket once more: that sends all of it. If it is held then, 'jaira resolve %[1]s' shows both sides and 'jaira resolve %[1]s --take-ours' keeps this one and sends it.")
 }
 
 func (r *lateRecorder) RecordFiled(id string, content []byte) error {

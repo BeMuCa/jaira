@@ -389,9 +389,16 @@ func TestWebBulkMoveReportsWhatCouldNotBeQueued(t *testing.T) {
 		t.Errorf("want a refusal, got %v", r)
 	}
 
+	// A refused single move keeps the typed text, so it says what was not queued.
+	ans = b.want(409, "POST", "/"+two+"/move", `{"to":"human","what":"typed"}`)
+	lost, _ := ans["unqueued"].(map[string]any)
+	if ans["refused"] == nil || lost[two] == nil || lost[two] != ans["not_queued"] || queuedIn(ans, two) {
+		t.Errorf("refused single move: %v; want the refusal and %s unqueued", ans, two)
+	}
+
 	ans = b.want(200, "POST", "/"+two+"/move", `{"to":"done","force":true}`)
 	text := fmt.Sprint(ans["not_queued"])
-	lost, _ := ans["unqueued"].(map[string]any)
+	lost, _ = ans["unqueued"].(map[string]any)
 	if lost[two] == nil || lost[old] == nil {
 		t.Errorf("full lane: unqueued = %v; want the moved and the filed ticket", lost)
 	}

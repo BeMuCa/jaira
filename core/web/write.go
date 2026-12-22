@@ -190,6 +190,19 @@ func (r *Recorded) add(o Recorded) {
 	}
 }
 
+// into adds the fields to an answer, each only when set.
+func (r Recorded) into(ans map[string]any) {
+	if r.Queued != nil {
+		ans["queued"] = r.Queued
+	}
+	if r.Unqueued != nil {
+		ans["unqueued"] = r.Unqueued
+	}
+	if r.NotQueued != "" {
+		ans["not_queued"] = r.NotQueued
+	}
+}
+
 // RecordedError carries Recorded as the error of a write that stands: it is no
 // failure and is answered 200, NotQueued also as push_error. A new ticket made
 // whose later step failed says so in NotQueued too.
@@ -439,7 +452,7 @@ func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Requ
 			pushErr = hd.Server.pushNow()
 		}
 		if err != nil {
-			writeFailure(w, err)
+			writeFailure(w, err, rec)
 			return
 		}
 		if readErr != nil {
@@ -455,15 +468,7 @@ func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Requ
 		if notes.TrimError != "" {
 			ans["trim_error"] = notes.TrimError
 		}
-		if rec.Queued != nil {
-			ans["queued"] = rec.Queued
-		}
-		if rec.Unqueued != nil {
-			ans["unqueued"] = rec.Unqueued
-		}
-		if rec.NotQueued != "" {
-			ans["not_queued"] = rec.NotQueued
-		}
+		rec.into(ans)
 		if msg := pushError(rec.NotQueued, pushErr); msg != "" {
 			ans["push_error"] = msg
 		}
@@ -472,13 +477,16 @@ func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Requ
 }
 
 // writeFailure answers a refused write: a refused move carries the data a page
-// shows, anything else is the plain error.
-func writeFailure(w http.ResponseWriter, err error) {
+// shows, anything else is the plain error. rec stands beside a refused move,
+// which keeps the typed text.
+func writeFailure(w http.ResponseWriter, err error, rec Recorded) {
 	var mr *MoveRefusal
 	if errors.As(err, &mr) {
-		writeJSON(w, http.StatusConflict, map[string]any{
+		body := map[string]any{
 			"error": err.Error(), "refused": mr.Refused, "force_allowed": mr.ForceAllowed, "needs": mr.Needs,
-		})
+		}
+		rec.into(body)
+		writeJSON(w, http.StatusConflict, body)
 		return
 	}
 	writeError(w, statusOf(err), err)

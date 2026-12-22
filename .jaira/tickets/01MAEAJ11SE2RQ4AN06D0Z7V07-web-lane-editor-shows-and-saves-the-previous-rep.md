@@ -21,7 +21,7 @@ related: []
 follows: 01MAD5QC7QA7YAADA2KMCF12T1
 commits: []
 created-at: 2026-12-22T07:30:52Z
-updated-at: 2026-12-22T11:01:00Z
+updated-at: 2026-12-22T13:07:56Z
 updated-by: Kinan
 claimed-by: DZQ75T-513609
 claimed-at: 2026-12-22T11:01:00Z
@@ -30,6 +30,7 @@ outcome-why: "Late answers of the repo left behind were shown in the next one, a
 outcome-resolves: "Late answers and refusals change nothing in the other repo, nothing typed carries over, coming back shows the saved order. Checked: concurrency (late answers, switch while out), error paths (refusals after switch), unusual input (Close or another file during Reload), permissions (no change)."
 review-summary: none
 review-gaps: "none to cut (read at 076ea98a). Considered and left: visit beside createShown, because only visit tells one-two-one apart; the resets of editError and stale on a repo switch in LaneEditor.svelte repeat what openEdit and openNew do, two harmless lines not worth a round."
+test-verdict: "pass: 65265fbc, clean clone: go vet ok, go test -race 42 packages ok, npm test 477/477, npm run build leaves dist unchanged, e2e 118/118 Chromium and Firefox. DoD 1-4 verified (e2e late-answer and repo-switch tests). Browser probe, both browsers, repo one-two-one with an answer out: screen matches disk, repo two's buttons free, a late save does not touch a newly opened file, a second move lands. Page change only, no new write. One edge in a note."
 ---
 
 # Web lane editor shows and saves the previous repo's lanes after a repo switch
@@ -73,3 +74,8 @@ Unit tests: shown.test.ts already covers the data rule; the new code is wiring i
 Left as it is, not part of this ticket: Close pressed while a save is out opens the file again when the answer lands.
 - **2026-12-22 10:56 · Kinan** — Built as planned. Without the fix 8 of the 9 new tests fail, mostly already at the busy check; 'a move still out ... shown on coming back' passes without it, because the old code showed the late answer too. With the visit guards removed only Edit, Edit refusal and Reload fail: createShown already drops late move and Save answers of another repo. Untested: the one-two-one case the visit counter exists for. Close pressed while a save is out still reopens the file (left as planned).
 - **2026-12-22 10:58 · Kinan** — critique at 076ea98a, whole diff read, no finding. visit beside createShown is not a second rule: createShown decides the data, visit decides messages, questions, busy and the open file, and only visit tells one-two-one apart. Close during a save reopening the file is left as the planning note accepted it.
+- **2026-12-22 13:00 · Kinan** — bughunt: pre-existing: core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte save()/reloadFile() - class: every 409 is taken for 'the file changed on disk'; example: New lane with an id that exists shows 'Reload from disk', which does nothing (reloadFile returns for mode new); in an edit, changing the id gets 409 and the offered Reload throws the typed text away. read (status===409 and the early return are older than the ticket).
+- **2026-12-22 13:00 · Kinan** — bughunt: pre-existing: core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte save() and Close button - class: Close does not end a request that is out; example: press Save then Close: a success opens the closed form again, a refusal is stored in editError with no form to show it, so the failure is never seen. The comment at 'let visit' says it moves when the editor is closed; it moves only on repo change and unmount. read.
+- **2026-12-22 13:00 · Kinan** — hunt report: 2 findings (0 change), notes on 0Z7V07 | read whole: LaneEditor.svelte, shown.ts, web_config.go | not checked: test files, e2e, spec doc and release notes not read; no browser run, UI timing findings are by reading
+- **2026-12-22 13:01 · Kinan** — bughunt: done at 65265fbc - 2 findings (0 change, 2 pre-existing), first hunt; concurrency, error paths, input, permissions checked; files: core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte
+- **2026-12-22 13:07 · Kinan** — testing: note: edge: in the lane editor, a move or file save that is refused after switching to another repo and back is dropped without a message (the screen shows the disk, the switch had closed the file). Seen in the browser probe at 65265fbc; DoD 1 allows it. Fix if wanted: tell a late refusal on the page, as YGCASV does for the roadmap.

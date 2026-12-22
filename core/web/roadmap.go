@@ -191,7 +191,7 @@ func (h *Hub) roadmapWrite(do func(rm Roadmap, w http.ResponseWriter, r *http.Re
 			pushErr = hd.Server.pushNow()
 		}
 		if err != nil {
-			writeFailure(w, err)
+			writeFailure(w, err, Recorded{})
 			return
 		}
 		d, err := rm.Roadmap()

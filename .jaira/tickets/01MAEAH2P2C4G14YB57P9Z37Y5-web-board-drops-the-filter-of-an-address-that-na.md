@@ -21,7 +21,7 @@ related: []
 follows: 01MACRZY6JKNN0333MT38HWPKK
 commits: []
 created-at: 2026-12-22T07:30:20Z
-updated-at: 2026-12-22T12:42:32Z
+updated-at: 2026-12-22T13:07:47Z
 updated-by: Kinan
 claimed-by: DZQ75T-1165988
 claimed-at: 2026-12-22T10:08:06Z
@@ -30,6 +30,7 @@ outcome-why: An address without a repository lost q and me when the page picked 
 outcome-resolves: "Filter and me are kept for an address with no repository and still dropped between two; npm test 477/477, e2e 118/118 Chromium and Firefox."
 review-summary: none
 review-gaps: "none (read at ab54c23f): one condition in step(), the only place an address change goes through."
+test-verdict: "pass: 65265fbc, clean clone: go vet ok, go test -race 42 packages ok, npm test 477/477, npm run build leaves dist unchanged, e2e 118/118 Chromium and Firefox. DoD 1 verified (route.test.ts, e2e filter link). Browser probe: #/?q=tag:ui opens the first repository with the filter kept. Page only, writes nothing."
 ---
 
 # Web board drops the filter of an address that names no repository
@@ -57,3 +58,5 @@ review-gaps: "none (read at ab54c23f): one condition in step(), the only place a
 ## Progress
 - **2026-12-22 10:23 · Kinan** — Planned as one more condition in step(). Run in a throwaway clone with node: "" to "a" keeps q and me, "z" to "a" still clears them, the 8 existing route tests pass. The address is corrected by the effect in App.svelte with go(fix, true), which replaces the history entry, so Back does not lead to the address without a repository. ?repo=a in the search with a filter in the hash was never affected: parse() reads the repository first. An address that names a removed repository keeps losing its filter, on purpose: that filter was written for another board.
 - **2026-12-22 12:39 · Kinan** — critique at ab54c23f, whole diff read, no finding. The one condition sits in step(), which every address change goes through; two named repositories still clear the filter, a removed one included, and route.test.ts asserts both.
+- **2026-12-22 13:01 · Kinan** — hunt report: 0 findings | read whole: route.ts | not checked: test files, e2e, spec doc and release notes not read; no browser run, UI timing findings are by reading
+- **2026-12-22 13:01 · Kinan** — bughunt: done at 65265fbc - 0 findings, first hunt; concurrency, error paths, input, permissions checked; files: core/web/ui/src/shared/lib/route.ts

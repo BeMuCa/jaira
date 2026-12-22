@@ -215,8 +215,15 @@ func TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 	// unqueued makes one write while the queue is broken, then repairs it.
 	unqueued := func(t *testing.T, ada string, b *writeBoard, id, method, path, body string) {
 		repair := breakQueue(t, ada, "tickets")
-		checkUnqueued(t, path, id, b.want(200, method, "/"+id+path, body))
+		ans := b.want(200, method, "/"+id+path, body)
+		checkUnqueued(t, path, id, ans)
 		repair()
+		if h := ticket.Handle(id); method == "PATCH" {
+			want := "If it is held then, 'jaira resolve " + h + "' shows both sides and 'jaira resolve " + h + " --take-ours' keeps this one and sends it."
+			if text := fmt.Sprint(ans["not_queued"]); !strings.HasSuffix(text, want) {
+				t.Errorf("not_queued = %q; want it to end %q", text, want)
+			}
+		}
 	}
 
 	t.Run("edit", func(t *testing.T) {

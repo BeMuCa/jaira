@@ -18,7 +18,7 @@ related: []
 follows: 01MACS596QTPXG0PV45817AV52
 commits: []
 created-at: 2026-12-22T08:24:15Z
-updated-at: 2026-12-22T12:42:35Z
+updated-at: 2026-12-22T13:07:50Z
 updated-by: Kinan
 claimed-by: DZQ75T-1165988
 claimed-at: 2026-12-22T10:08:12Z
@@ -27,6 +27,7 @@ outcome-why: "A checked_at written while the clock was ahead counted as fresh un
 outcome-resolves: A stamp more than an hour ahead is stale and replaced; go vet and go test -race ./... pass (42 packages).
 review-summary: none
 review-gaps: "none (read at ab54c23f): one call to Duration.Abs. The threshold rows and the PollCache test prove different things and both stay."
+test-verdict: "pass: 65265fbc, clean clone: go vet ok, go test -race 42 packages ok, npm test 477/477, npm run build leaves dist unchanged, e2e 118/118 Chromium and Firefox. DoD 1 verified (TestStaleAtThresholds, TestPollCacheReplacesAFutureTimestamp). Release build: stamp 48 h ahead or 2 h old replaced, 30 min ahead kept; two runs at once leave one valid file and no temp file; unwritable home exits 0 and writes nothing."
 ---
 
 # Update check never refreshes after a cache timestamp from the future
@@ -57,3 +58,5 @@ review-gaps: "none (read at ab54c23f): one call to Duration.Abs. The threshold r
 - **2026-12-22 10:26 · Kinan** — Teamlead, 2026-12-22: changing internal/tui/devbuild_test.go is fine; keep what the test proves, that a dev build does not ask for a release.
 - **2026-12-22 12:35 · Kinan** — devbuild_test.go now dates its cache in 2000 and asserts the stamp is unchanged after versionLine: PollCache restamps a stale file before it asks, so an unchanged stamp proves a dev build did not ask. Seen failing with PollCache put into the dev branch.
 - **2026-12-22 12:39 · Kinan** — critique at ab54c23f, whole diff read, no finding. PollCache is the only caller of Stale. devbuild_test.go still proves its point: PollCache restamps a stale file before it asks, so an unchanged stamp from 2000 means a dev build did not ask.
+- **2026-12-22 13:01 · Kinan** — hunt report: 0 findings | read whole: core/selfupdate/cache.go | not checked: test files, e2e, spec doc and release notes not read; no browser run, UI timing findings are by reading
+- **2026-12-22 13:01 · Kinan** — bughunt: done at 65265fbc - 0 findings, first hunt; concurrency, error paths, input, permissions checked; files: core/selfupdate/cache.go

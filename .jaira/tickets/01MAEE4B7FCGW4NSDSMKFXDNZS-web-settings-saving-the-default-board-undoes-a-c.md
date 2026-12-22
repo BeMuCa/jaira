@@ -20,7 +20,7 @@ related: []
 follows: 01MAD5QC7QA7YAADA2KMCF12T1
 commits: []
 created-at: 2026-12-22T08:33:18Z
-updated-at: 2026-12-22T11:00:56Z
+updated-at: 2026-12-22T13:07:35Z
 updated-by: Kinan
 claimed-by: DZQ75T-513609
 claimed-at: 2026-12-22T11:00:56Z
@@ -29,6 +29,7 @@ outcome-why: "The whole selection was saved unchecked, so it silently undid a la
 outcome-resolves: "A stale or missing version writes nothing and shows a message; ticks stay, other boxes show the disk, a second press saves both. Checked: concurrency (lock file, two repos/servers; terminal and editor take no lock), error paths (409 writes nothing, lost answer re-reads), unusual input (no version, broken or missing file), permissions (nothing new trusted from the client)."
 review-summary: none
 review-gaps: "none to cut (read at 076ea98a). Considered and left: the lanes and options lists in defaultBoardNow, because Selected also returns what is off and hashing its maps would refuse a save after a new lane that is off; LockFile, sha and ErrConflict are the existing helpers; MkdirAll before the lock is the pattern of settings.Update."
+test-verdict: "pass: 65265fbc, clean clone: go vet ok, go test -race 42 packages ok, npm test 477/477, npm run build leaves dist unchanged, e2e 118/118 Chromium and Firefox. DoD 1-4 verified (TestWebDefaultBoard*, e2e default-board tests). Real servers: stale or missing version 409 and nothing written, logbook_days in the same request included; two servers saving at once, 30 rounds, always one 200 and one 409."
 ---
 
 # Web Settings: saving the default board undoes a change made elsewhere since the page was read
@@ -73,3 +74,6 @@ Edges: file missing or broken (same path, no special case); answer lost after th
 The other settings rows send one value each and undo nothing, so they get no version.
 - **2026-12-22 10:30 · Kinan** — Plan followed as written. go test -race full run: core/role TestHerdrHcTabListSaysWhichTerminalDidNotAnswer/ls_hangs failed once under load, passed alone; untouched package.
 - **2026-12-22 10:58 · Kinan** — critique at 076ea98a, whole diff read, no finding. Let stand: (1) a save that names a lane whose file left the catalogue answers 400, not 409, because the names are checked first; it still writes nothing, and no change to the default board itself can cause it. (2) The disabled Save button also covers a save still out from the repository left behind; right, because the default board is one file per person. (3) When another row's answer lands out of order, the old version stays until the read that follows; a press in that moment is refused, never written.
+- **2026-12-22 13:00 · Kinan** — bughunt: pre-existing: internal/tui/defaultboard.go:125-143 (also 'jaira lanes default', internal/cli/lanes.go:380-415) - class: the other writers of the default board take no lock and check no version; example: the terminal default-board screen is open, the web page saves, then the terminal saves its old selection and the web save is gone without a word. The web-to-web case is covered. read.
+- **2026-12-22 13:00 · Kinan** — hunt report: 1 finding (0 change), note on FXDNZS | read whole: web_config.go, core/web/config.go, edit-settings, SettingsPage.svelte, shown.ts | not checked: test files, e2e, spec doc and release notes not read; no browser run, UI timing findings are by reading
+- **2026-12-22 13:01 · Kinan** — bughunt: done at 65265fbc - 1 finding (0 change, 1 pre-existing), first hunt; concurrency, error paths, input, permissions checked; files: core/web/config.go internal/cli/web_config.go core/web/ui/src/features/edit-settings/model/settings.ts core/web/ui/src/features/edit-settings/model/types.ts core/web/ui/src/pages/settings/ui/SettingsPage.svelte
