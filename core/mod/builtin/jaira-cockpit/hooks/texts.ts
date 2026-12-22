@@ -125,13 +125,14 @@ export const t = {
   movedMeanwhile: (id: string, lane: string, now: string) => `${id} is no longer in ${lane} but in ${now}: someone else decided it meanwhile. Nothing was written.`,
   accepted: (id: string, lane: string) => `${id} accepted: ${lane}`,
   backIn: (id: string, to: string) => `${id} back in ${to}`,
-  acceptedBy: (head: string, who: Who) =>
-    who === 'none' ? `${head}; no worker started (the ticket's note says why)` : `${head}; ${who === 'old' ? 'the worker that carried it' : 'a new worker'} goes on`,
-  whom: (who: Who) => (who === 'old' ? 'the old worker' : who === 'new' ? 'a new worker' : 'nobody (no worker started)'),
+  acceptedBy: (head: string, who: Who) => `${head}; ${who === 'old' ? 'the worker that carried it' : 'a new worker'} goes on`,
+  noWorker: (head: string, why: string) => `${head}; no worker started: ${oneLine(why)}`,
+  notReached: (head: string, tab: string, what: string) => `${head}; its worker is at work in tab ${tab}, but could not be typed to - type ${what} there. No second worker started.`,
+  lookFirst: (head: string, why: string) => `${head}; ${oneLine(why)} - look there before you start a worker`,
+  whom: (who: Who) => (who === 'old' ? 'the old worker' : who === 'new' ? 'a new worker' : who === 'none' ? 'nobody (no worker started)' : 'nobody for sure'),
   workerIs: (who: Who, worker: string) =>
-    `worker ${who === 'none' ? worker || "none (the ticket's note says why)" : `${who === 'old' ? 'that carried it' : 'new'} ${worker}`}`,
-  returnedTo: (id: string, who: Who, to: string) =>
-    who === 'none' ? `${id} back in ${to}; no worker started (the ticket's note says why)` : `${id} given back to ${who === 'old' ? 'the worker that carried it' : 'a new worker'}`,
+    `worker ${who === 'old' ? 'that carried it ' : who === 'new' ? 'new ' : ''}${oneLine(worker)}`,
+  returnedTo: (id: string, who: Who) => `${id} given back to ${who === 'old' ? 'the worker that carried it' : 'a new worker'}`,
   tabsUnreadable: (head: string) => `${head}; Herdr's tab list could not be read, so it is unknown whether its worker still runs - no worker started. Check its tab, and start one only if none runs.`,
   workerBlocked: (head: string, where: string, what: string) => `${head}; its worker waits at an approval dialog in ${where} - answer it there, then type ${what} into it. No Enter was pressed for you.`,
   dialogBeforeEnter: (handed: string, pane: string, what: string) => `${handed}; an approval dialog opened in pane ${pane} before the Enter - answer it there, then press Enter if ${what} still waits in its input.`,
@@ -142,7 +143,7 @@ export const t = {
   // worker: who carries it on, where Accept handed it over; never clipped,
   // the teamlead has to read whether to start one.
   toSessionAccepted: (id: string, from: string, to: string, next: string, worker?: string) =>
-    `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 200)}` : ''}${worker ? `; ${oneLine(worker)}` : ''}`,
+    `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 200)}` : ''}${worker ? `; ${worker}` : ''}`,
   acceptedNote: (from: string, to: string) => `accepted by the person, ${from} -> ${to}`,
   stoppedBefore: (to: string) => `stopped before ${to}`,
   // Two named after the ticket, or several holding its newest commit: both

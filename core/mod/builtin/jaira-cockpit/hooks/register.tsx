@@ -784,7 +784,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
     const h = w.acceptWakes
       ? await handOver($, w.id, { text: acceptedMessage(w.id, w.lane, to), head, handed: t.acceptedBy(head, 'old'), what: `'go on in ${to}'` }, share, dir)
       : undefined
-    await say($, h === undefined ? head : t.acceptedBy(head, h.who))
+    await say($, h === undefined ? head : h.said ?? t.acceptedBy(head, h.who))
     // A pull request or a landing follows only the move that ends the work.
     const next = w.acceptEnds ? await afterAccept($, w.id, to) : ''
     // One line into this session, the teamlead's, once the press has done
@@ -795,7 +795,6 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
     // there, where the cockpit's own session is not its own.
     const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}${h === undefined ? '' : `; goes on with ${t.whom(h.who)} - ${h.why}`}`])
     if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted.why))
-    if (h?.said !== undefined) await say($, h.said)
   } else {
     await partly(`${t.stoppedBefore(to)}: ${done.why}`)
     await fail($, `${t.accept} ${w.id}`, done.why)
@@ -1903,15 +1902,14 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   const note = `Given back from ${lane}: ${reason}`
   const noted = await jaira($, dir, ['note', id, note])
   if (!noted.ok) await fail($, t.noteOn(id), t.noteLost(id, noted.why, note, to))
-  const h = await handOver($, id, { text: backMessage(id, lane, to, reason), head: t.backIn(id, to), handed: t.returnedTo(id, 'old', to), what: 'the decision' }, share, dir)
+  const h = await handOver($, id, { text: backMessage(id, lane, to, reason), head: t.backIn(id, to), handed: t.returnedTo(id, 'old'), what: 'the decision' }, share, dir)
   // Who got it, as it happened: the note and the toast say only that.
   await jaira($, dir, ['note', id, `cockpit: given back to ${t.whom(h.who)} - ${h.why}`])
-  await say($, t.returnedTo(id, h.who, to))
+  await say($, h.said ?? t.returnedTo(id, h.who))
   // One line into this session, the teamlead's: the work is back and who
   // carries it now, so it starts no second worker beside this one.
   void $.prompt.submit({ text: t.toSessionGivenBack(id, lane, to, h.who, reason, h.worker) })
   await refreshBoard($)
-  if (h.said !== undefined) await say($, h.said)
 }
 
 // What a press hands a ticket's worker once the ticket moved: text is typed
@@ -1920,18 +1918,23 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
 // where the cockpit could not.
 type Round = { text: string; head: string; handed: string; what: string }
 // Who carries the ticket on, as it happened. why goes onto the ticket, worker
-// names the tab for the teamlead, said is what the person has to do or know.
+// says it to the teamlead in one piece, said to the person: always set where
+// nobody was handed the ticket, so each reads the reason itself and not only
+// where to find it.
 type Handed = { who: Who; why: string; worker: string; said?: string }
 
 // The one way a ticket's next round reaches a worker, for Give back and for
 // an Accept into a lane an agent works: the worker that carried it, or a new
 // one, never two. Writes nothing on the ticket; the caller says who got it.
 async function handOver($: EngineInterface, id: string, round: Round, share: number, dir: string): Promise<Handed> {
-  const nobody = (why: string, worker = '', said?: string): Handed => ({ who: 'none', why, worker, ...(said !== undefined ? { said } : {}) })
-  if (!board) return nobody('no board here')
+  const nobody = (why: string, worker: string, said: string): Handed => ({ who: 'none', why, worker, said })
+  // One reason, said alike to the ticket, the teamlead and the person;
+  // before: what the note adds ahead of it.
+  const none = (reason: string, before = '') => nobody(`${before}${reason}`, `none: ${reason}`, t.noWorker(round.head, reason))
+  if (!board) return none('no board here')
   const bin = await herdr($)
   // No Herdr: nobody to hand it to from here; the board says where it is.
-  if (bin === undefined) return nobody('no Herdr in this session')
+  if (bin === undefined) return none('no Herdr in this session')
   const tabs = await run($, [bin, 'tab', 'list'], dir)
   // A tab list Herdr did not give (timeout, refusal) says nothing about the
   // old worker: read as "no tab", it would start a second worker beside one
@@ -1977,17 +1980,17 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
       }
     }
     if (typed === 'typed') return { who: 'old', why, worker: `${tab?.label ?? `${id}/worker`} (pane ${record.pane})` }
-    why = `${why}, but its pane took no text`
+    why = `${why}, but ${typed === 'ended' ? 'no claude runs in its pane any more' : 'its pane took no text'}`
   }
-  if (working) return nobody(`${why}; nothing recorded reaches its pane, tell it in tab ${tab?.label} - no second worker started`, `${tab?.label} at work, not reached: type ${round.what} into its tab, start no other`)
+  if (working) return nobody(`${why}; nothing recorded reaches its pane, tell it in tab ${tab?.label} - no second worker started`, `${tab?.label} at work, not reached: type ${round.what} into its tab, start no other`, t.notReached(round.head, tab?.label ?? '', round.what))
   const script = await spawnScript($)
   // Nothing to start a new one with: the old tab stays, so the ticket keeps
   // whatever worker it has.
-  if (script === undefined) return nobody(`${why}; no spawn.sh found (jaira roles install), old tab left open`)
+  if (script === undefined) return none('no spawn.sh found (jaira roles install)', `${why}; old tab left open; `)
   const place = await workPlace($, board, id)
   // No branch it can tell for the ticket's own: nothing is started, the old
   // tab stays, and the person hears which branches it is between.
-  if (place.stop) return nobody(`${why}; ${place.why}, old tab left open`, `none: ${place.why}`, `${id}: ${place.why}`)
+  if (place.stop) return none(place.why, `${why}; old tab left open; `)
   if (tab !== undefined) await run($, [bin, 'tab', 'close', tab.tab_id], dir)
   // In its own tab, on the branch the ticket's commits ride on, reporting to
   // the ticket's teamlead.
@@ -1999,9 +2002,9 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
   // may be starting there, so nobody is told to start another beside it.
   const after = await run($, [bin, 'tab', 'list'], dir)
   const left = after?.exitCode === 0 ? carrierTab(tabsOf(after.stdout), id) : undefined
-  if (after?.exitCode === 0 && left === undefined) return nobody(`${why}; ${where}; ${failed}`)
+  if (after?.exitCode === 0 && left === undefined) return none(failed, `${why}; ${where}; `)
   const look = left === undefined ? 'whether a tab came up could not be read' : `tab ${left.label} is open`
-  return nobody(`${why}; ${where}; ${failed}; ${look}`, `none for sure: ${failed}; ${look} - look there before you start one`)
+  return { who: 'unsure', why: `${why}; ${where}; ${failed}; ${look}`, worker: `none for sure: ${failed}; ${look} - look there before you start one`, said: t.lookFirst(round.head, `${failed}; ${look}`) }
 }
 
 // Types text into the tab of the worker that carries a ticket, when one
@@ -2027,6 +2030,7 @@ async function toWorker($: EngineInterface, id: string, text: string, dir: strin
   return typed === 'typed' ? { to: where }
     : typed === 'dialogBeforeEnter' ? { held: t.enterLeft(where) }
     : typed === 'dialog' ? { held: `${where} waits at an approval dialog` }
+    : typed === 'ended' && tab.agent_status !== 'working' ? { none: `no claude runs in ${where} any more` }
     : { held: `${where} took no text` }
 }
 
@@ -2034,16 +2038,19 @@ async function toWorker($: EngineInterface, id: string, text: string, dir: strin
 // worker its round: never into a pane at an approval dialog, where the
 // Enter would answer it for the person unseen, and Herdr is asked again
 // after the text, since a dialog can open in the second before the Enter.
-// 'gone': the pane took no text - it may have gone since the tab list, or
-// its claude ended and left the shell, where the text would run as a command.
-async function typeInto($: EngineInterface, bin: string, pane: string, text: string, dir: string): Promise<'typed' | 'dialog' | 'dialogBeforeEnter' | 'gone'> {
+// 'gone': the pane took no text - it may have gone since the tab list.
+// 'ended': no claude runs in it, before the text or before the Enter, and
+// what is entered there runs in the shell it left.
+async function typeInto($: EngineInterface, bin: string, pane: string, text: string, dir: string): Promise<'typed' | 'dialog' | 'dialogBeforeEnter' | 'ended' | 'gone'> {
   const before = await paneState($, bin, pane, dir)
   if (before === 'blocked') return 'dialog'
-  if (before === 'ended') return 'gone'
+  if (before === 'ended') return 'ended'
   const sent = await run($, [bin, 'pane', 'send-text', pane, text], dir)
   if (sent?.exitCode !== 0) return 'gone'
   await $.clock.sleep(1000)
-  if (await paneState($, bin, pane, dir) === 'blocked') return 'dialogBeforeEnter'
+  const now = await paneState($, bin, pane, dir)
+  if (now === 'blocked') return 'dialogBeforeEnter'
+  if (now === 'ended') return 'ended'
   await run($, [bin, 'pane', 'send-keys', pane, 'enter'], dir)
   return 'typed'
 }

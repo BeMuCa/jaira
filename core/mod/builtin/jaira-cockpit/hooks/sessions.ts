@@ -184,8 +184,9 @@ export function acceptedMessage(ticket: string, lane: string, to: string): strin
   return `${TYPED_BY_COCKPIT} The person accepted ticket ${ticket}: ${lane} -> ${to}. Go on in ${to} - what the person decided is noted on the ticket (jaira show ${ticket} --json).`
 }
 
-// Who carries a ticket on after Give back or Accept.
-export type Who = 'old' | 'new' | 'none'
+// Who carries a ticket on after Give back or Accept. unsure: spawn.sh failed
+// but may have left a worker starting in its tab.
+export type Who = 'old' | 'new' | 'none' | 'unsure'
 
 export function isExpired(record: SessionRecord, now: number): boolean {
   return now - record.updatedAt > RECORD_MAX_AGE_MS
