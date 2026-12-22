@@ -521,20 +521,25 @@ func (b *Box) dropKind(kind Kind, key string) error {
 // pastKept caps the states remembered per ticket; the oldest go first.
 const pastKept = 500
 
-// Remember records ticket file states this working tree has moved on from, so
-// one that turns up again (a checkout, a reset, an editor's old buffer) is
-// known as old whatever its stamp says. Line endings do not count.
-func (b *Box) Remember(id string, states ...[]byte) error {
+// Remember records the ticket file states this working tree moves on from to
+// next, so one that turns up again (a checkout, a reset, an editor's old
+// buffer) is known as old whatever its stamp says. Empty states and next itself
+// are skipped. Line endings do not count.
+func (b *Box) Remember(id string, next []byte, states ...[]byte) error {
 	unlock, err := b.lock()
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	have := b.past(id)
+	have, current := b.past(id), digest(next)
+	known := len(have)
 	for _, s := range states {
-		if d := digest(s); len(s) > 0 && !slices.Contains(have, d) {
+		if d := digest(s); len(s) > 0 && d != current && !slices.Contains(have, d) {
 			have = append(have, d)
 		}
+	}
+	if len(have) == known {
+		return nil
 	}
 	if len(have) > pastKept {
 		have = have[len(have)-pastKept:]
@@ -635,8 +640,7 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 	for _, e := range entries {
 		kind := e.Kind.or(KindTicket)
 		if fields := e.Held(); len(fields) > 0 {
-			results = append(results, Result{ID: e.ID, Kind: kind, Op: e.Op, Outcome: Held, Fields: fields,
-				Err: fmt.Errorf("%s changed on both sides; 'jaira resolve %s' settles it", strings.Join(fields, ", "), ticket.Handle(e.ID))})
+			results = append(results, Result{ID: e.ID, Kind: kind, Op: e.Op, Outcome: Held, Fields: fields})
 			continue
 		}
 		sha, sendErr := send(s, kind, e)

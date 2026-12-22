@@ -76,8 +76,7 @@ no ref to read, so there is nothing to take over.`,
 					ticket.Handle(id), describe(got))
 			case errors.Is(err, refsync.ErrUnsent):
 				return refusePull(got, "unsent",
-					"%s: %v\n  the file here is not lost; to take the ref's state instead, move the file aside and pull again",
-					ticket.Handle(id), err)
+					"%s: %v", ticket.Handle(id), err)
 			case err != nil:
 				return err
 			}

@@ -183,12 +183,8 @@ func (y *Syncer) Record(id string, content []byte) error {
 	}
 	// The states this write moves on from, before they are superseded.
 	old, _ := y.Box.Pending(id)
-	for _, s := range [][]byte{base, []byte(old.Content)} {
-		if len(s) > 0 && !bytes.Equal(toLF(s), toLF(content)) {
-			if err := y.Box.Remember(id, s); err != nil {
-				return err
-			}
-		}
+	if err := y.Box.Remember(id, content, base, []byte(old.Content)); err != nil {
+		return err
 	}
 	if err := y.Box.QueueBased(id, content, base, lease, y.Actor); err != nil {
 		return err
@@ -1456,11 +1452,7 @@ func (y *Syncer) refTicket(id string) (*ticket.Ticket, []byte) {
 	if err != nil {
 		return nil, nil
 	}
-	d, err := ticket.ParseDoc(content)
-	if err != nil {
-		return nil, nil
-	}
-	t, err := ticket.Decode(d, "")
+	t, err := parseTicket(content)
 	if err != nil {
 		return nil, nil
 	}
@@ -1680,11 +1672,11 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 		return out, nil
 	}
 	if _, pending := y.Pending(id); pending {
-		return out, fmt.Errorf("%w: nothing was overwritten, and the ref has moved on since (%s here, %s on the ref)",
+		return out, fmt.Errorf("%w: nothing was overwritten, and the ref has moved on since (%s here, %s on the ref); your next write here sends it, merged with the ref",
 			ErrUnsent, stateOf(file), stateOf(ref))
 	}
 	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, ref.Title))
-	if err := y.Box.Remember(id, file.Doc().Bytes()); err != nil {
+	if err := y.Box.Remember(id, content, file.Doc().Bytes()); err != nil {
 		return nil, err
 	}
 	if err := ticket.WriteAtomic(dst, content); err != nil {
@@ -1703,18 +1695,18 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	return out, nil
 }
 
-// restore puts the queued write e back into the ticket file, when the file is
+// restore puts the queued write back into the ticket file, when the file is
 // missing or does not continue it: the queued bytes are the newest state this
 // clone has, with any teammate's text merged in, and without them in the file
 // neither 'resolve' nor any other write can go on. What the file held is kept
 // under the state directory. It returns nil when there is nothing to restore.
-func (y *Syncer) restore(id, path string, e outbox.Entry) (*Pulled, error) {
+func (y *Syncer) restore(id, path string) (*Pulled, error) {
 	unlock, err := y.Store.Lock(id)
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
-	// Again, under the lock: a flush may have merged or sent it since.
+	// Read under the lock: a flush may have merged or sent it since.
 	e, ok := y.Pending(id)
 	if !ok || e.Op != outbox.OpWrite {
 		return nil, nil
@@ -1737,11 +1729,7 @@ func (y *Syncer) restore(id, path string, e outbox.Entry) (*Pulled, error) {
 		if err != nil {
 			return nil, err
 		}
-		d, err := ticket.ParseDoc(have)
-		if err != nil {
-			return nil, err
-		}
-		file, err := ticket.Decode(d, path)
+		file, err := parseTicket(have)
 		if err != nil {
 			return nil, err
 		}
@@ -1799,7 +1787,7 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	path, here := y.localPath(id)
 	// A queued write comes before the ref: it is what this clone has not sent.
 	if e, pending := y.Pending(id); pending && e.Op == outbox.OpWrite {
-		if out, err := y.restore(id, path, e); out != nil || err != nil {
+		if out, err := y.restore(id, path); out != nil || err != nil {
 			return out, err
 		}
 	} else if pending && !here {

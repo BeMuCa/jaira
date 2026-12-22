@@ -1,7 +1,7 @@
 ---
 id: 01MADEW6A7KMXTPCCFFFWTHAEG
 title: "A write after a rejected push silently publishes over the teammate's change"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -25,24 +25,20 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T23:27:05Z
-updated-at: 2026-12-22T00:31:20Z
+updated-at: 2026-12-22T00:55:34Z
 updated-by: Kinan
-claimed-by: DZQ75T-4016302
-claimed-at: 2026-12-22T00:31:15Z
+claimed-by: DZQ75T-570246
+claimed-at: 2026-12-22T00:45:33Z
 question: ""
 outcome-what: "A refused ticket push is merged into the teammate's version and queued again, held on a double edit until 'jaira resolve'. A file that does not continue the queued write (checkout, reset, old buffer, missing) is refused and 'jaira pull' puts the queued write back; hand-removed conflict marks, dropped values and 'resolve --take-theirs' on external are handled."
 outcome-why: "A later write could put old fields silently over a teammate's change, and a held ticket with a reverted or missing file could not be got out."
 outcome-resolves: "State table file x entry x ref: teammate text stays on the remote and pull is always a way out (core/refsync/ticketstates_test.go); findings 3 to 5 in internal/cli/ticketmerge_test.go. Checked: concurrency (restore under the ticket lock), error paths (no file write or settle on failure), CRLF, permissions unchanged. Not checked by a person: status line (DoD 10)."
-review-summary: |-
-  1) BLOCKER core/refsync/refsync.go:1514 CheckFresh + core/refsync/ticketmerge.go: a file put back to its pre-merge state (git checkout, reset --hard, an editor saving an old buffer) is written over the teammate after a merge, silently. Give the merged result a stamp newer than both sides, and refuse a file older than the queued write.
-  2) BLOCKER core/refsync/refsync.go:1611 refresh and :1668 Pull: a held ticket whose file was reverted or removed is stuck; set, resolve and pull all refuse. Let pull write the queued content back to the file.
-  3) internal/cli/mergedriver.go resolve: conflict marks removed by hand (its own text says "Edit directly") leave the ticket held while resolve says "no outstanding conflicts". Queue the file then.
-  4) core/refsync/ticketmerge.go TicketLine: a merge whose result equals theirs reports Sent, and the Notes naming our dropped value are never shown.
-  5) internal/cli/mergedriver.go resolve --take-theirs on external writes external: "external: GH-1" and sends it. Use SetEntry.
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "Fixed: the 'move the file aside and pull again' hint of 'jaira pull' (it brings the queued write back, not the ref's state); the refusal now says the next write sends it merged, checked by running. Release note no longer says pull refuses. Folded: the 'remember what we moved on from' filter (3 callers) into outbox.Remember, which writes nothing when nothing is new; doubled CRLF restore in mergeRefusedTicket; two hand-written parses into parseTicket; unused entry parameter of restore; second wording of the held message in outbox.Flush (TicketLine is the only one). Left: rejectedAdvice's ticket text (now reached only without a store, harmless, has a test); separate SHA and Read in CheckFresh (a fetch in between then errs to the older lease, which is the safe side); every guard, error path and test."
 ---
 
 # A write after a rejected push silently publishes over the teammate's change
@@ -136,3 +132,19 @@ Looked at and left:
 - putOnRef records without CheckFresh, but only runs when no ref exists.
 - two flushes at once failing on git's ref lock: accepted in the in-progress note.
 - **2026-12-22 00:31 · Kinan** — in-progress round 2 (critique's 5 fixed). Stamps cannot tell a reverted file from a current one (same second, teammate clocks), so: outbox/past/<id> keeps digests of file states this clone moved past (Box.Remember), and a queued write is inherited only by a file that continues it (refsync detached). A merged result is stamped newer than both sides, which covers old editor buffers jaira never saw. 'pull' restores the queued write and keeps the replaced file in state/replaced/. States covered: core/refsync/ticketstates_test.go. Known limit, left: a hand edit on a sent file while a teammate with a slow clock wrote after it still leases the current ref (no queued entry, stamps cannot order them; isStale rule unchanged from before this ticket).
+- **2026-12-22 00:39 · Kinan** — teamlead 2026-12-22: umbrella head is c0cb7f9b, merged in by the dispatcher before testing. The hunt closing line must name the branch head; a later umbrella merge without conflicts outside dist needs no new hunt. Commit the ticket file only with code (bash scripts/check-ticket-commits.sh origin/master HEAD); at signoff its last state stays uncommitted, the teamlead takes it along in the merge commit.
+- **2026-12-22 00:44 · Kinan** — critique round 2: no finding that needs a round. All five findings of round 1 are closed, checked as a class with throwaway tests (scratch copy, removed again): the state matrix file x entry again with the teammate's stamp one hour behind and equal, each with and without outbox/past. go test core/refsync, outbox, merge, internal/cli green.
+
+Known limit, DoD 4: accepted, and it is smaller than the round 2 note says. A slow teammate clock alone loses nothing: the ref is then older than the file, the write gets no lease, the push is refused and merged or held (hand edit and second worktree both tested). It overwrites only when both stamps are the same second AND the file was never on the ref AND the change was fetched before the write. The simple fix (no lease on any equal stamp) would hold every plain hand edit. Follow-up: J4GSJ9.
+
+What the round added:
+- outbox/past/<id>: per working tree, 500 digests (32 KB) per ticket, not removed when a ticket is filed away. Small enough. Lost, or in another worktree: the newer stamp on merged results, the ref's history and the lease rule still protect; only the equal-second case above is left.
+- newer stamp on merged results: right place, needed exactly where past does not know the file.
+- pull puts the queued write back: right place, keeps the replaced file. Killed second merge: nothing lost.
+
+For the optimize lane, one line to correct: internal/cli/pull.go, the ErrUnsent case says 'to take the ref's state instead, move the file aside and pull again'. Since this ticket that puts the queued write back, not the ref's state. Drop that half sentence; the error before it already names the state.
+
+Left, no round:
+- held ticket whose file cannot be parsed (git conflict markers typed in): set, resolve and pull fail until the file is repaired or moved aside; pull then restores it.
+- 'resolve --take-theirs' after only the merge-conflicts list was removed by hand: takes the file as it is, says so, and the conflict-theirs-<field> line stays in the ticket.
+- **2026-12-22 00:55 · Kinan** — optimize: hint checked with a throwaway two-clone test. File moved aside + pull = queued write back; 'jaira set' after the refusal = sent, merged, both fields on the remote. 'jaira fetch' does not send queued writes, although jaira reject says so: already PPS4GF, so the new pull text says 'your next write' and not fetch. go test -race green: core/refsync, outbox, merge, gitref, internal/cli, internal/tui; vet and gofmt clean.

@@ -299,11 +299,8 @@ func warnReport(r refsync.Report) {
 	key, name := refSubject(r.Kind, r.ID, r.File)
 	if line := r.TicketLine(); line != "" {
 		payload := map[string]any{key: r.ID, "outcome": r.Outcome}
-		if r.Merged {
+		if r.Merged && r.Outcome != outbox.Held {
 			payload["outcome"] = "merged"
-			if r.Outcome == outbox.Held {
-				payload["outcome"] = "held"
-			}
 		}
 		if len(r.Fields) > 0 {
 			payload["fields"] = r.Fields

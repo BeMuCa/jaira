@@ -138,10 +138,6 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 		fail(err)
 		return
 	}
-	out := res.Merged
-	if bytes.Contains(ours, []byte("\r\n")) {
-		out = bytes.ReplaceAll(out, []byte("\n"), []byte("\r\n"))
-	}
 	same := len(fields) == 0 && bytes.Equal(res.Merged, toLF(theirs))
 
 	// A result that changed ours is stamped newer than both sides: a file from
@@ -164,10 +160,10 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 			return
 		}
 		res.Merged = merged.Doc().Bytes()
-		out = res.Merged
-		if bytes.Contains(ours, []byte("\r\n")) {
-			out = bytes.ReplaceAll(out, []byte("\n"), []byte("\r\n"))
-		}
+	}
+	out := res.Merged
+	if bytes.Contains(ours, []byte("\r\n")) {
+		out = bytes.ReplaceAll(out, []byte("\n"), []byte("\r\n"))
 	}
 
 	// A ticket with no file here is only requeued, except on a conflict:
@@ -179,13 +175,9 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 			return
 		}
 	}
-	for _, s := range [][]byte{file, []byte(e.Content)} {
-		if len(s) > 0 && !bytes.Equal(toLF(s), toLF(out)) {
-			if err := y.Box.Remember(id, s); err != nil {
-				fail(err)
-				return
-			}
-		}
+	if err := y.Box.Remember(id, out, file, []byte(e.Content)); err != nil {
+		fail(err)
+		return
 	}
 	// File first: killed before the entry is replaced, the next flush merges
 	// again to the same result.
