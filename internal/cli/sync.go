@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -194,6 +195,12 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 					}
 					t, err := s.Create(fields, lists, "")
 					if err != nil {
+						// The file can be there all the same. Kept in the map,
+						// the next run finds it instead of writing another.
+						if t != nil {
+							m.remember(task, t.ID)
+							err = errors.Join(err, m.save(mapPath))
+						}
 						return err
 					}
 					m.remember(task, t.ID)

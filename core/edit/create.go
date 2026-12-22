@@ -41,6 +41,9 @@ type Created struct {
 // worth writing only once it resolves, a person is stored under their jaira
 // name, tags are normalised and registered, and a board template, if the board
 // has one, supplies the body and the defaults no flag gave.
+//
+// An error always means this was not a success. A Created beside it means the
+// ticket's file exists all the same, and a later step failed.
 func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created, error) {
 	var err error
 	clean := func(what string, text *string) {
@@ -221,17 +224,22 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 		}
 	}
 	t, err := s.Create(fields, lists, body)
+	if t == nil {
+		return nil, err
+	}
+	made := &Created{Ticket: t, Lanes: lanes, Target: target, FollowID: followsID, TagNotes: tagNotes}
 	if err != nil {
-		return nil, err
+		return made, err
 	}
-	if t, err = refreshReady(s, t.ID); err != nil {
-		return nil, err
+	ready, err := refreshReady(s, t.ID)
+	if ready != nil {
+		made.Ticket = ready
 	}
-	added, _, err := tag.Register(s, tagNames, -1)
 	if err != nil {
-		return nil, err
+		return made, err
 	}
-	return &Created{Ticket: t, Lanes: lanes, Target: target, FollowID: followsID, TagNotes: tagNotes, TagNew: added}, nil
+	made.TagNew, _, err = tag.Register(s, tagNames, -1)
+	return made, err
 }
 
 // templateBody returns the board's own ticket template if it has one.

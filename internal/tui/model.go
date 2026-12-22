@@ -2235,24 +2235,15 @@ func (m *Model) createTicket(title string) {
 	c, err := edit.Create(m.store, identity.People(m.store.Root), edit.Spec{
 		Title: title, Creator: identity.Current(m.store.Root), Board: m.boardName,
 	}, time.Now())
-	if err != nil {
+	if c == nil {
 		m.notify(err.Error(), true)
 		return
 	}
-	t := c.Ticket
-	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	m.selectByID(t.ID)
 	// Capture stays cheap — the prompt still asks only for a title — but a ticket
 	// with nothing but a title cannot leave the backlog, and sending the user to
 	// the CLI to fix that was the reason the board could capture work but not
 	// specify it. Hand straight over to the field editor instead.
-	if full, err := m.store.Load(t.ID); err == nil {
-		m.detail = full
-		m.startEdit()
-	}
+	m.openWritten(c.Ticket, err, true)
 }
 
 // confirmDelete removes the open ticket if what was typed is its handle.

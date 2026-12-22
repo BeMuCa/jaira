@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -75,27 +76,41 @@ func (m *Model) saveFollowUp() {
 		return
 	}
 	t, err := m.createOnly(f.draft.fields, f.draft.body)
-	if err != nil {
+	if t == nil {
 		m.notify(err.Error(), true)
 		return
 	}
 	// The ticket is written, so the draft is closed before anything else can
 	// fail: a draft left open would be saved as a second ticket.
 	f.draft = nil
+	m.openWritten(t, err, false)
+}
+
+// openWritten shows a ticket whose file has just been written, in the detail
+// view or the field editor. What failed, in the create or in reading the board
+// again, is said over it.
+func (m *Model) openWritten(t *ticket.Ticket, failed error, editor bool) {
 	m.detail = t
 	m.detailScroll = 0
 	m.editBuf = ""
 	m.mode = modeDetail
-	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-		return
+	err := m.reload()
+	if err == nil {
+		m.selectByID(t.ID)
+		var full *ticket.Ticket
+		if full, err = m.store.Load(t.ID); err == nil {
+			m.detail = full
+		}
 	}
-	full, err := m.store.Load(t.ID)
-	if err != nil {
-		m.notify(err.Error(), true)
-		return
+	if editor {
+		m.startEdit()
 	}
-	m.detail = full
+	if failed == nil {
+		failed = err
+	}
+	if failed != nil {
+		m.notify(fmt.Sprintf("%s is written, but:\n%v", ticket.Handle(t.ID), failed), true)
+	}
 }
 
 // closeFollowUp leaves the split, whether the follow-up was written or not, and
@@ -188,10 +203,10 @@ func (m *Model) createOnly(f map[string]string, body string) (*ticket.Ticket, er
 		Tier: f[ticket.FieldModelTier], Follows: f[ticket.FieldFollows], Board: m.boardName, Body: body,
 		Question: f[ticket.FieldQuestion], Mode: f[ticket.FieldMode], BlockedReason: f[ticket.FieldBlockedReason],
 	}, time.Now())
-	if err != nil {
+	if c == nil {
 		return nil, err
 	}
-	return c.Ticket, nil
+	return c.Ticket, err
 }
 
 // renderSplit draws the follow-up beside the ticket it follows.
