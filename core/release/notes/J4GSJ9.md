@@ -1,4 +1,4 @@
 - Expect a hand edit made on a ticket a teammate changed in the same second to be merged with their change or held, never put over it.
 - Compare updated-at as a time, not as text: after several writes in one second it carries a fraction of a second (09:55:47.001Z).
-- Run 'jaira resolve' if a hand edit of a goal, a context or the body is held on a ticket an older jaira wrote twice in one second.
+- Run 'jaira resolve <id> --take-ours' or '--take-theirs' if a hand edit of a goal, a context or the body is held on a ticket an older jaira wrote twice in one second.
 - Expect 'not sent: the ticket was taken off the board' for an edit jaira cannot place in the ticket's history once somebody removed it, instead of the ticket coming back.

@@ -1105,7 +1105,7 @@ jaira checkpoint           record what this session is doing
 jaira sessions             sessions working this tree
 jaira sync-tasks           mirror an agent task list into the backlog
 jaira tasks                emit the board as a task list
-jaira resolve <id>         settle the fields a merge could not resolve
+jaira resolve <id>         show the fields a merge could not resolve; --take-ours or --take-theirs settles
 jaira projects             boards you have opened
 jaira projects add <path>  register a board (--scan searches two levels down)
 jaira whoami               the identity jaira acts as, and the state of this board

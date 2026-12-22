@@ -3,6 +3,7 @@ package cli
 import (
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,24 +14,24 @@ import (
 
 func TestHeldTextNamesWhatSettlesIt(t *testing.T) {
 	r := refsync.Report{Result: outbox.Result{ID: "01MAF1V76V6YBS2ZFQ5VR0FRJ0", Kind: outbox.KindTicket, Outcome: outbox.Held, Fields: []string{"goal"}}}
-	const settle = "'jaira resolve R0FRJ0' shows both, 'jaira resolve R0FRJ0 --take-ours' sends this one, 'jaira resolve R0FRJ0 --take-theirs' takes the other"
+	const settle = "'jaira resolve R0FRJ0' shows both sides, 'jaira resolve R0FRJ0 --take-ours' keeps yours and sends it, 'jaira resolve R0FRJ0 --take-theirs' takes theirs"
 	want := "R0FRJ0 is held, not sent: goal changed on both sides; " + settle
 	if got := r.TicketLine(); got != want {
 		t.Errorf("on the board:\n got %q\nwant %q", got, want)
 	}
 	r.Filed = "x.md"
-	want = "R0FRJ0 is held, not sent: goal changed on both sides; it is filed away: 'jaira restore x.md', " +
-		settle + ", then 'jaira logbook R0FRJ0' if finished, else 'jaira archive R0FRJ0'"
+	want = "R0FRJ0 is held, not sent: goal changed on both sides; it is filed away (if rejected, note the reason first): 'jaira restore x.md', " +
+		settle + ", then 'jaira reject R0FRJ0 --why \"reason\" --force' if it was rejected (a person's call), 'jaira logbook R0FRJ0' if finished, else 'jaira archive R0FRJ0'"
 	if got := r.TicketLine(); got != want {
 		t.Errorf("filed away:\n got %q\nwant %q", got, want)
 	}
 }
 
 // Every command in the printed text is typed as it stands, in its order; of the
-// two sides one is chosen, and of the two ways to file again the one that fits.
+// two sides one is chosen, and of the ways to file again the one that fits.
 func TestFollowingTheHeldTextSendsTheChange(t *testing.T) {
 	quoted := regexp.MustCompile(`'jaira ([^']+)'`)
-	for _, where := range []string{"board", "logbook", "archive"} {
+	for _, where := range []string{"board", "logbook", "archive", "reject"} {
 		for _, side := range []string{"ours", "theirs"} {
 			t.Run(where+" "+side, func(t *testing.T) {
 				ada, grace, id := bothHoldATicket(t)
@@ -51,6 +52,8 @@ func TestFollowingTheHeldTextSendsTheChange(t *testing.T) {
 						say(t, ada, "logbook", id)
 					case "archive":
 						say(t, ada, "archive", id)
+					case "reject":
+						say(t, ada, "reject", id, "--why", "superseded", "--force")
 					}
 				})
 				say(t, grace, "set", id, "goal=TEAM")
@@ -66,8 +69,11 @@ func TestFollowingTheHeldTextSendsTheChange(t *testing.T) {
 					switch {
 					case strings.HasPrefix(args[len(args)-1], "--take-") && args[len(args)-1] != "--take-"+side:
 						continue
-					case (args[0] == "logbook" || args[0] == "archive") && args[0] != where:
+					case (args[0] == "logbook" || args[0] == "archive" || args[0] == "reject") && args[0] != where:
 						continue
+					}
+					if i := slices.Index(args, `"reason"`); i >= 0 {
+						args[i] = "superseded"
 					}
 					say(t, ada, args...)
 					ran[args[0]] = true
@@ -79,6 +85,9 @@ func TestFollowingTheHeldTextSendsTheChange(t *testing.T) {
 				got := remoteTicket(t, grace, id)
 				if got.Goal != want || got.Context != "more" {
 					t.Errorf("second clone has goal %q context %q, want %q\n%s", got.Goal, got.Context, want, line)
+				}
+				if where == "reject" && (got.Rejected.Kind != ticket.RejectWontfix || got.Rejected.Why != "superseded") {
+					t.Errorf("the remote lost the rejection: %+v\n%s", got.Rejected, line)
 				}
 				if s, err := ticket.At(ada); err != nil || (s.FiledAwayIDs()[got.ID] != "") != (where != "board") {
 					t.Errorf("filed away again: %v %v", s.FiledAwayIDs(), err)

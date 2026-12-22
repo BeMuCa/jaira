@@ -244,13 +244,14 @@ func (r Report) TicketLine() string {
 	case r.Outcome == outbox.Held:
 		// A bare resolve only shows the sides: name the flags that settle.
 		// Short: the board's footer draws this too.
-		settle := fmt.Sprintf("'jaira resolve %[1]s' shows both, 'jaira resolve %[1]s --take-ours' sends this one, 'jaira resolve %[1]s --take-theirs' takes the other", h)
+		settle := fmt.Sprintf("'jaira resolve %[1]s' shows both sides, 'jaira resolve %[1]s --take-ours' keeps yours and sends it, 'jaira resolve %[1]s --take-theirs' takes theirs", h)
 		line = fmt.Sprintf("%s is held, not sent: %s changed on both sides; %s", h, strings.Join(r.Fields, ", "), settle)
 		if r.Filed != "" {
-			// Filed is a bare file name, so archived or logged is not known
-			// here, and logbook refuses an unfinished ticket.
-			line = fmt.Sprintf("%s is held, not sent: %s changed on both sides; it is filed away: 'jaira restore %s', %s, then 'jaira logbook %s' if finished, else 'jaira archive %s'",
-				h, strings.Join(r.Fields, ", "), r.Filed, settle, h, h)
+			// Filed is a bare file name, so how it was filed is not known here.
+			// logbook refuses an unfinished ticket; restore takes a rejection
+			// off, and reject without --force is refused.
+			line = fmt.Sprintf("%[1]s is held, not sent: %[2]s changed on both sides; it is filed away (if rejected, note the reason first): 'jaira restore %[3]s', %[4]s, then 'jaira reject %[1]s --why \"reason\" --force' if it was rejected (a person's call), 'jaira logbook %[1]s' if finished, else 'jaira archive %[1]s'",
+				h, strings.Join(r.Fields, ", "), r.Filed, settle)
 		}
 	case r.Merged:
 		line = h + ": someone else wrote it first; your change was merged into theirs and goes out with the next send"
