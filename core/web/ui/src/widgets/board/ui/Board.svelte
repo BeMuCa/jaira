@@ -79,17 +79,15 @@
 
 <div class="board">
   {#each cols as c (c.lane.id)}
-    {#if c.thin && boxLane !== c.lane.id}
-      <section class="lane thin" data-lane={c.lane.id} class:over={over === c.lane.id} aria-label="{c.title}, empty" style:--lane={laneColour(c.lane.id)}
-        ondragover={(e) => dragover(e, c.lane.id, c.lane.unknown)} ondragleave={dragleave} ondrop={(e) => drop(e, c.lane.id)}>
+    {@const thin = c.thin && boxLane !== c.lane.id}
+    <section class="lane" class:thin data-lane={c.lane.id} class:over={over === c.lane.id} aria-label={thin ? `${c.title}, empty` : c.title} style:--lane={laneColour(c.lane.id)}
+      ondragover={(e) => dragover(e, c.lane.id, c.lane.unknown)} ondragleave={dragleave} ondrop={(e) => drop(e, c.lane.id)}>
+      {#if thin}
         {#if takes(c.lane)}
           <button class="add" onclick={() => openBox(repo, board, c.lane.id)} aria-label="New ticket in {c.title}" title="New ticket">+</button>
         {/if}
         <span class="vname">{c.title}</span>
-      </section>
-    {:else}
-      <section class="lane" data-lane={c.lane.id} class:over={over === c.lane.id} aria-label={c.title} style:--lane={laneColour(c.lane.id)}
-        ondragover={(e) => dragover(e, c.lane.id, c.lane.unknown)} ondragleave={dragleave} ondrop={(e) => drop(e, c.lane.id)}>
+      {:else}
         <header>
           <span class="kind" title={c.lane.kind}><Icon name={KIND[c.lane.kind] ?? 'work'} size={15} /></span>
           <h2>{c.title}</h2>
@@ -108,7 +106,7 @@
             <!-- The title button stays the control; the keyboard's drag is m. -->
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <li data-card={card.key} onfocusin={() => (cursor.id = card.key)} onclick={(e) => current(e.currentTarget, card.key)} animate:flip={{ duration: glide }} in:receive={{ key: card.key }} out:send={{ key: card.key }}
-              data-id={card.filed ? undefined : id} draggable={can} class:picked aria-label={picked ? `picked: ${card.ticket.title}` : undefined}
+              draggable={can} class:picked aria-label={picked ? `picked: ${card.ticket.title}` : undefined}
               onclickcapture={(e) => pick(e, id, c.cards.filter((x) => canDrag(x.ticket, x.filed, move.pending)).map((x) => x.ticket.id), can)}
               onmousedown={(e) => e.shiftKey && e.preventDefault()}
               ondragstart={(e) => can && start(e, id, card.ticket.title)}
@@ -123,8 +121,8 @@
             </li>
           {/each}
         </ul>
-      </section>
-    {/if}
+      {/if}
+    </section>
   {/each}
 </div>
 

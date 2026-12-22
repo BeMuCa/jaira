@@ -5,7 +5,7 @@
   } from '@/entities/board';
   import { setLanes } from '@/entities/lane';
   import { Board } from '@/widgets/board';
-  import { draggable, endDrag, LanePicker, lanesOf, move, MoveDialog, moveTo, overlay, prune, scope, settled } from '@/features/move-ticket';
+  import { canDrag, draggable, endDrag, LanePicker, lanesOf, move, MoveDialog, moveTo, overlay, prune, scope, settled } from '@/features/move-ticket';
   import type { Draft } from '@/features/create-ticket';
   import { boardKey, closesPanel } from '@/shared/lib/keys';
 
@@ -47,10 +47,8 @@
   const cols = $derived(columns(shown, boardView.widen, show));
   const none = $derived(!!(filter || show.needsMe) && cols.every((c) => c.cards.length === 0));
   // The cards a person can see and move: a filter hides, so it unpicks too.
-  const visible = () => draggable(
-    { tickets: Object.fromEntries(cols.map((c) => [c.lane.id, c.cards.filter((x) => !x.filed).map((x) => x.ticket)])) },
-    move.pending,
-  );
+  const visible = () =>
+    new Set(cols.flatMap((c) => c.cards).filter((x) => canDrag(x.ticket, x.filed, move.pending)).map((x) => x.ticket.id));
 
   // A picked card a refresh or filter took off the board is no longer picked.
   $effect(() => {
@@ -67,7 +65,7 @@
   // keyboard cursor). The open ticket is in sight in its panel, filtered or not.
   function pick() {
     const ids = move.picked.length
-      ? prune(move.picked, visible())
+      ? move.picked // pruned above
       : ticket ? prune([ticket], draggable(shown, move.pending)) : prune([cursor.id], visible());
     if (ids.length) move.picking = lanesOf(shown.tickets, ids);
   }

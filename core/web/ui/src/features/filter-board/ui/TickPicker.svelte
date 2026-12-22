@@ -40,7 +40,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<dialog use:open onclose={onclose} onkeydown={key} aria-label={title}>
+<dialog class="modal" use:open onclose={onclose} onkeydown={key} aria-label={title}>
   <h2>{title}</h2>
   <ul bind:this={list}>
     {#each rows as r (r.value)}
@@ -66,8 +66,7 @@
 </dialog>
 
 <style>
-  dialog { width: min(24rem, 92vw); max-height: 80vh; padding: 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
-  dialog::backdrop { background: #0006; }
+  dialog.modal { width: min(24rem, 92vw); max-height: 80vh; padding: 1rem; }
   ul { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; }
   label { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.35rem; border-radius: var(--radius-sm); cursor: pointer; }
   label:hover, label:focus-within { background: var(--hover); }

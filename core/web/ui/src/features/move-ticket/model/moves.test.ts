@@ -96,7 +96,7 @@ test('an answer to a retry drops the typed text only when the ticket moved or is
     assert.equal(merge(old, now).rejected, kept ? now.error : undefined, `${name}: message`);
     if (kept) assert.equal(merge(old, now).refusal, old.refusal, name);
   }
-  assert.equal(merge(undefined, error(409)).refusal, undefined);
+  assert.equal(merge(error(400), error(409)).refusal, undefined);
 });
 
 test('worthTelling', () => {

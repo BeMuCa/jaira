@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: optimize
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,10 +21,10 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-22T02:05:04Z
+updated-at: 2026-12-22T02:15:00Z
 updated-by: Kinan
-claimed-by: DZQ75T-1667167
-claimed-at: 2026-12-22T01:09:36Z
+claimed-by: DZQ75T-617877
+claimed-at: 2026-12-22T02:14:53Z
 outcome-what: "Web board: drag and drop, multi-select, m lane picker and force; every move names the lane the page showed (from); a Retry or Force answered with an error for the typed text (400, 500) now keeps the refusal, so the field, the text, Retry and Force stay, in single and bulk retries A retry answered with any error other than \"moved meanwhile\" (new field elsewhere) or 404 now keeps the typed text, Retry and Force and shows the new message."
 outcome-why: "Moving tickets in the browser needs the same gates as jaira move, must not undo another session's move, and must not throw away what the person typed"
 outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts, moves.test.ts and the Go tests; DoD 10 is a person's check and is open. Checked for the fix: concurrency (moved meanwhile stays 409, no Retry), error paths (400, 500, 404, 409, request refused as a whole), unusual input (heading and checklist lines, control character), permissions (no new trust, error drawn as text) Critique round 7: moves.test.ts table, TestWebBulkMoveNamesElsewhereOnly, move.e2e.ts retry cases."
@@ -33,11 +33,7 @@ round: 8
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: |-
-  blocker: DoD 9 (keeps what was already typed) and lost input - core/web/ui/src/features/move-ticket/model/move.svelte.ts send(): when a Retry or Force is answered with a 400 for the typed text, the refusal is replaced by the error, so the text field, Retry and Force vanish and the typed text is gone, while the message says "rephrase it"; a send-back note with a line "- [ ] ..." or "# ..." after its first line does it, as does a pasted control character in a question; reproduced in Chromium
-  note: limit: move.svelte.ts send() - when the answer of a Retry breaks off, the dialog keeps the old refusal below the error, as the comment there says; the card shows the true lane and another Retry or Force writes nothing (moved meanwhile), so no wrong result is stored
-  note: elsewhere: Z5WFVA - Accept in the ticket panel sends no from (core/web/ui/src/features/edit-ticket/ui/Actions.svelte:89), so it can finish a ticket another session sent back
-  note: elsewhere: core/role/role_test.go:1085 TestHerdrHcTabListSaysWhichTerminalDidNotAnswer/ls_hangs failed once in the full race run on a busy host (load about 20), 3 of 3 green alone; this branch does not touch core/role
+review-gaps: "Read be00d5fb, 11fb2b4f and the merge d56ffe33 against both parents: no line of either side lost by accident. Folded: the thin and the wide lane of Board.svelte are one section with one set of drop handlers; data-id removed, data-card already names the card; visible() in BoardPage asks canDrag directly instead of rebuilding the lane lists App.svelte also builds; the second prune of the picked cards; the search, key map and tick picker dialogs use the shared dialog.modal frame instead of three copies of it; merge() no longer takes an undefined it never gets; the comment in keys.ts still said no handler takes m. Left: the + button written twice in Board.svelte (YWGZM3's, two places, different layout); arrow stepping in LanePicker and TickPicker (three lines each, buttons against checkboxes); showModal by effect in the move dialogs and by use:open in the others (same result, MoveDialog needs the element anyway)."
 test-verdict: "pass: round after fix at db5bcce5 on the merged tree. go vet clean, go test -race -count=1 ./... RC=0 (41 ok), node tests 202/202, dist equals a fresh build; browser suite Chromium 38/38, Firefox 37/38 (the one failure is 78F7CD 't.data.lanes is undefined'). Built server: from keyed by handle, full id, prefix, lower case, both id orders, disagreeing spellings (400), stranger keys (400), unresolvable id beside a ticket that moves, no from: all as demanded; 20 rounds of two API movers plus CLI: no double move. Drag, m and CLI move while the panel holds unsaved text (save failing and working, both browsers): move lands, text kept and saved afterwards. DoD 1-9 hold; DoD 10 (seen by a person) left unticked for the person."
 hunt-verdict: "pass: bughunt done at db5bcce5, 0 change, 1 pre-existing (note of 00:29 for the person: the panel's Accept, from 7VBM68, sends no 'from', so a stale panel can move a ticket to done; same subject as this goal, not filed)"
 review-verdict: "send-back: DoD 9 - a note or question the server answers with 400 on Retry is thrown away with its field, though the message asks to rephrase it"
@@ -355,3 +351,4 @@ Not run: the full e2e suite, Firefox, the Go tests, the dist rebuild.
 - Run on 11fb2b4f: Go tests for web move and from (without -race), npm test 215/215, dist rebuilt identical, e2e Chromium 45/45 and Firefox 45/45. Full go test -race not run.
 - Next, per the teamlead note of 01:40: merge origin/feat/web-board 2018ff6d before optimize starts.
 - **2026-12-22 02:05 · Kinan** — Merged origin/feat/web-board 2018ff6d (YWGZM3) into feat/8bkbnk. Conflicts: keys.ts = YWGZM3's KEYS table (own m case dropped; row f added, m and Esc texts changed); keys.test.ts both; App and BoardPage both sides; Board.svelte both (thin lane: + and drop; li: cursor and drag); BoardCard keeps the unstretched title (Firefox drag) with Marked; PanelSlot comment; dist rebuilt. Changed to work together: one current card = cursor.id (a click sets it); picked and current pruned against the cards the filter leaves; Esc clears picked before filter; picked card filled, current ringed; cursor focus skips the inert crossfade twin (Firefox lost j there); spec and release note. Test fix: the Shift range in 'with the panel open' assumed three tickets adjacent, but a lane sorts by whole-second updated_at then id. Gates: go vet ok, go test -race ./... RC=0, npm test 428/428, dist no difference, e2e Chromium 48/48, Firefox 48/48. No YWGZM3-only fault found (its code was not reviewed beyond the merge). Open, no decision taken: m acts on the cursor card even while the focus ring is not shown, and the picker does not name the card.
+- **2026-12-22 02:14 · Kinan** — optimize round 8, cleanup only, no behaviour changed. There is one current card (cursor.id), one key table and one Esc order after the merge, no second mechanism for them. Checked: computed styles, backdrop and position of the five dialogs in both themes and all lanes are equal between a build of d56ffe33 and this one. Gates: go vet ok, go test -race ./... RC=0, npm test 428/428, dist rebuilt identical, e2e Chromium 48/48 and Firefox 48/48. The Go run was in a container without the worktree's .git, which prints 'not a git repository' twice.

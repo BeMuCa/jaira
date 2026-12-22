@@ -100,9 +100,9 @@ beforeEach(async () => {
 });
 
 // Not the inert twin a crossfade leaves behind for a moment.
-const card = (id: string) => page.locator(`li[data-id="${id}"]:not([inert])`);
+const card = (id: string) => page.locator(`li[data-card="${id}"]:not([inert])`);
 const lane = (id: string) => page.locator(`section[data-lane="${id}"]`);
-const inLane = (id: string, l: string) => lane(l).locator(`li[data-id="${id}"]`).waitFor();
+const inLane = (id: string, l: string) => lane(l).locator(`li[data-card="${id}"]`).waitFor();
 const dialog = () => page.getByRole('dialog', { name: /^Move to/ });
 const picker = () => page.getByRole('dialog', { name: 'Move to lane' });
 const picked = () => page.locator('li.picked:not([inert])');
@@ -503,7 +503,7 @@ test('with the panel open: a picking click does not open, a plain click does, Es
   // Meta first: the lane's order among these three varies, and Shift only adds.
   await card(ids[1]).click({ modifiers: ['Meta'] });
   // The range takes whatever lies between: by the second a ticket was written, another may.
-  const order = await lane('todo').locator('li[data-id]:not([inert])').evaluateAll((l) => l.map((li) => li.getAttribute('data-id')!));
+  const order = await lane('todo').locator('li[data-card]:not([inert])').evaluateAll((l) => l.map((li) => li.getAttribute('data-card')!));
   const [from, to] = [order.indexOf(ids[1]), order.indexOf(ids[2])].sort((x, y) => x - y);
   await card(ids[2]).click({ modifiers: ['Shift'] });
   assert.equal(await panel().count(), 0, 'a picking click opens no panel');
@@ -620,7 +620,7 @@ test('a write during a drag shows only after it, and the refresh resumes', async
   await hold(id, 'backlog');
   jaira('move', other, '--to', 'backlog');
   await page.waitForTimeout(2500);
-  assert.equal(await lane('todo').locator(`li[data-id="${other}"]`).count(), 1, 'refresh is held');
+  assert.equal(await lane('todo').locator(`li[data-card="${other}"]`).count(), 1, 'refresh is held');
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await inLane(other, 'backlog');
@@ -678,7 +678,7 @@ test('a card in flight stays put, cannot be dragged, and no older answer moves i
   // A board answer from before the move: the card must stay where it was put.
   jaira('move', other, '--to', 'backlog');
   await inLane(other, 'backlog');
-  assert.equal(await lane('backlog').locator(`li[data-id="${id}"]`).count(), 1);
+  assert.equal(await lane('backlog').locator(`li[data-card="${id}"]`).count(), 1);
   release();
   await onDisk(id, 'backlog');
   await inLane(id, 'backlog');
@@ -760,7 +760,7 @@ test('a second drag before the board has caught up is not refused by the first',
   await drag(id, 'backlog');
   await onDisk(id, 'backlog');
   await until(() => sent.length === 1, 'the first move');
-  await page.locator(`section[data-lane="backlog"] li[data-id="${id}"][draggable="true"]`).waitFor();
+  await page.locator(`section[data-lane="backlog"] li[data-card="${id}"][draggable="true"]`).waitFor();
   await card(id).hover();
   await page.mouse.down();
   await lane('todo').hover();
@@ -807,7 +807,7 @@ test('a refusal left open across a board switch is not shown twice', async (t) =
 test('the Shift range starts at the last card picked, and only at a picked one', async () => {
   const ids = [ticket('range 1'), ticket('range 2'), ticket('range 3'), ticket('range 4')];
   for (const id of ids) await inLane(id, 'todo');
-  const order = await lane('todo').locator('li[data-id]:not([inert])').evaluateAll((l) => l.map((li) => li.getAttribute('data-id')!));
+  const order = await lane('todo').locator('li[data-card]:not([inert])').evaluateAll((l) => l.map((li) => li.getAttribute('data-card')!));
   const shift = (id: string) => card(id).click({ modifiers: ['Shift'] });
   await shift(order[0]);
   await shift(order[3]);
@@ -853,7 +853,7 @@ const filtered = async (q: string, gone: string) => {
   await filterBox().fill(q);
   await card(gone).waitFor({ state: 'detached' });
 };
-const current = () => page.evaluate(() => document.activeElement?.closest('li')?.getAttribute('data-id'));
+const current = () => page.evaluate(() => document.activeElement?.closest('li')?.getAttribute('data-card'));
 const look = (id: string) => card(id).locator('.card').evaluate((c) => `${getComputedStyle(c).backgroundColor} ${getComputedStyle(c).outlineStyle}`);
 
 test('m moves the current card: the one clicked or stepped to, not one picked before', async () => {
@@ -937,8 +937,8 @@ test('the + and the title box of a lane take a drop, and a card just created dra
   await box.fill('born just now');
   await page.keyboard.press('Enter');
   await panel().waitFor();
-  const born = lane('backlog').locator('li[data-id]:not([inert])', { hasText: 'born just now' });
-  const made = (await born.getAttribute('data-id'))!;
+  const born = lane('backlog').locator('li[data-card]:not([inert])', { hasText: 'born just now' });
+  const made = (await born.getAttribute('data-card'))!;
   await drag(made, 'todo'); // nothing but a title: the gate says so, force moves it
   await button('Force (f)').click();
   await button('Yes, force').click();

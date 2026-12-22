@@ -28,9 +28,9 @@ export const keyTaken = (e: BoardKeyLike) =>
   e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || !!e.target?.closest?.(EDITABLE);
 
 // Every key the page knows, once: the handlers look them up here and the ?
-// overlay lists them. `board` is the board page without an open ticket (and z,
-// c), `panel` an open ticket, `global` every page. A row whose name no handler
-// takes (move, force, open, back, search) is there to be listed.
+// overlay lists them. `board` is the board page without an open ticket (z, c
+// and m with one too), `panel` an open ticket, `global` every page. A row whose
+// name no handler takes (force, open, back, search) is there to be listed.
 export type Scope = 'board' | 'panel' | 'global';
 export interface KeyRow {
   name: string;

@@ -95,8 +95,8 @@ export interface Group {
 // the old one, and with it the fields, Retry and Force: typed text is only
 // dropped where a retry makes no sense, a ticket that moved meanwhile or is
 // gone (404). A new refusal carries its own.
-export function merge(old: MoveResult | undefined, now: MoveResult): MoveResult {
-  if (!old?.refusal || now.refusal || !now.error || now.status === 404 || now.elsewhere) return now;
+export function merge(old: MoveResult, now: MoveResult): MoveResult {
+  if (!old.refusal || now.refusal || !now.error || now.status === 404 || now.elsewhere) return now;
   return { ...now, refusal: old.refusal, rejected: now.error };
 }
 
