@@ -4707,9 +4707,38 @@ describe('questions the teamlead writes, kept for the board (2AYQY0)', () => {
       w.modelHeld.splice(0).forEach(go => go())
       await w.clock.settle()
       expect(ran(w, 'jaira', 'note')).toEqual([])
+      expect(w.toasts.some(x => x.startsWith('That question is no longer open'))).toBe(true)
       expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toHaveLength(threads.length)
     })
+    for (const [form, text] of [['in the person\'s words', 'ja'], ['with the question named', 'MG677R Popup or page?: ja']] as const) {
+      test(`the chat's answer ${form} to a question ${how} during the turn is no other question's, and that is said`, async ($, on) => {
+        const w = world(on)
+        await startSession($)
+        await answer($, 'needs you: MG677R | Popup or page?')
+        await w.clock.settle()
+        w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "ja"}]}'
+        await $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+        w.store.set(LIST, { threads, done: [] })
+        await w.clock.advance(61_000)
+        await answer($, 'ok')
+        await w.clock.settle()
+        expect(ran(w, 'jaira', 'note')).toEqual([])
+        expect(w.toasts.some(x => x.startsWith('That question is no longer open'))).toBe(true)
+        expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toHaveLength(threads.length)
+      })
+    }
   }
+  test('a dialog opened after the person wrote, and left open, is not answered by it', async ($, on) => {
+    const w = world(on)
+    w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "ja"}]}'
+    await startSession($)
+    await $.prompt.submit({ text: 'ja', origin: { kind: 'composer' }, wait: false })
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [{ question: 'Drop the table?', header: 'K7P2QX', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never)
+    await answer($, 'ok')
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'note')).toEqual([])
+    expect(await paneText($)).toContain('? Drop the table?')
+  })
   test('AskUserQuestion answers its own question, not another ticket\'s in the same words', async ($, on) => {
     const w = world(on)
     w.answer = 'Yes'

@@ -1440,8 +1440,8 @@ e93d24c5236d17c9f3f8b9b8e9f5c982cff5d9210a71783bab27bbf9d2e624fe  core/role/jair
 ed2fa361d7ca067dc83b00effc018df51e076e9b7ff08bba8caa94854f759497  core/role/jaira/SKILL.md
 f7edf0c6cbbba221c42eedf7d29ff01620bcb540961975a688e11b28591520f8  core/role/jaira/SKILL.md
 ff3723b545abc2ca383efd8ea3ee8164f094912881a5051b732580015cb4c65e  core/role/jaira/SKILL.md
-3cbb78b0d3b2b008923f7013409f9019f6a7561b3f72f663568e396f284249b8  core/mod/builtin/jaira-cockpit/hooks/asks.ts
-30040f7edb9c9ea5108709c8cb233551fff059008088ef8c261252726e86b06d  core/mod/builtin/jaira-cockpit/hooks/register.tsx
+4a9d95dfdd64062556025e7f3f4f472b59e66ed3139403c871f91e47de0ac76c  core/mod/builtin/jaira-cockpit/hooks/asks.ts
+506a6a5b06843d88a11334f723b76ad13c3fb9fab1e8acc2ae105bacda9e8a54  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 31e215132c92ef1a2f166da372d500ef91da312e589417ad847c875ad1bd718e  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 6ce8253b1e09d85d59197433c30b676ad0cf1963f533f4325e289853410f09e6  core/mod/builtin/jaira-cockpit/hooks/threads.ts
 0c3d0fd0460ab745f99aa5ce31e6a694652e8a274ff540942c34806c233c0b70  core/mod/builtin/jaira-cockpit/types/index.d.ts

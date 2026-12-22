@@ -148,7 +148,9 @@ let startedAt = 0
 let totals: Totals = emptyTotals()
 let turn = 0
 // The person's message of the turn running, for the threads.
-let personSaid: string | undefined
+// saw: the threads as they stood when it was sent - a question asked later
+// is none it can answer.
+let personSaid: { text: string; saw: Thread[] } | undefined
 // The project's list as last read or written, as this session sees it
 // (seenBy), and the questions settled in the last 24 hours, kept with it.
 let threads: Thread[] = []
@@ -2474,17 +2476,19 @@ type List = { threads: Thread[]; done: Ask[] }
 // cheap model per turn of the person's, never per agent report: it files the
 // turn under a thread, says which questions the person answered, and finds
 // one written in any other form.
-async function fileTurn($: EngineInterface, human: string | undefined, answer: string): Promise<void> {
-  const reply = human === undefined ? undefined : answeredBy(asksOf(threads), human)
+async function fileTurn($: EngineInterface, human: typeof personSaid, answer: string): Promise<void> {
+  const reply = human && answeredBy(asksOf(human.saw), human.text)
   if (reply !== undefined) await settle($, new Map([[askKey(reply.ask), reply.words]]))
-  const known = threads
+  const saw = (human?.saw ?? []).filter(x => x.question !== undefined && x.id !== reply?.ask.thread)
+  // The list as it is, but with every question the person saw still on it.
+  const known = [...threads.filter(x => !saw.some(s => s.id === x.id)), ...saw].sort((a, b) => a.id - b.id)
   const { asks, rest } = questionsIn(answer)
   await fileAsks($, asks)
-  if (human !== undefined) await classify($, known, asks, human, asks.length > 0 && rest === '' ? '(only questions, filed already)' : rest)
+  if (human !== undefined) await classify($, known, saw, asks, human.text, asks.length > 0 && rest === '' ? '(only questions, filed already)' : rest)
   await lookTitles($)
 }
 
-async function classify($: EngineInterface, known: Thread[], asked: readonly Written[], human: string, answer: string): Promise<void> {
+async function classify($: EngineInterface, known: Thread[], saw: Thread[], asked: readonly Written[], human: string, answer: string): Promise<void> {
   let text: string
   try {
     const result = await $.model.complete({ model: 'haiku', prompt: classifyPrompt(known, human, answer, Boolean(board)), maxTokens: 600 })
@@ -2495,9 +2499,9 @@ async function classify($: EngineInterface, known: Thread[], asked: readonly Wri
   }
   const read = parseFiling(text)
   if (read === undefined) return
-  // Only a question that was open before this turn can be answered by it, and
-  // one the assistant asked again in it was not.
-  const open = new Map(asksOf(known).filter(a => !asked.some(x => x.title === a.question)).map(a => [a.thread, a]))
+  // Only a question the person saw can be answered by what they wrote, and
+  // one the assistant asked again after it was not.
+  const open = new Map(asksOf(saw).filter(a => !asked.some(x => x.title === a.question)).map(a => [a.thread, a]))
   const filing = { ...read, ...(board ? {} : { ticket: null, about: null }) }
   // The person's own words: what the model says they are only where they are.
   const said = (id: number) => {
@@ -2507,11 +2511,13 @@ async function classify($: EngineInterface, known: Thread[], asked: readonly Wri
   const me = await sessionId($)
   const answers = new Map(read.answered.flatMap(id => { const a = open.get(id); return a === undefined ? [] : [[askKey(a), said(id)] as const] }))
   // Read against the list as it is now: a question another session put on the
-  // thread while the model was asked is not the one answered.
+  // thread since is not the one answered, and one that is gone is said.
+  let still: number[] = []
   await change($, (ts, now) => {
-    const still = asksOf(ts).filter(a => answers.has(askKey(a))).map(a => a.thread)
+    still = asksOf(ts).filter(a => answers.has(askKey(a))).map(a => a.thread)
     return file(ts, { ...filing, answered: still }, turn, now, me)
   }, 'replaced', answers)
+  if (still.length < answers.size) await say($, t.askGone)
 }
 
 async function fileAsks($: EngineInterface, asks: readonly Written[]): Promise<void> {
@@ -3003,7 +3009,7 @@ export const register: Register = (on, options) => {
     }
     const held = await guarded($, e.text, e.origin.kind, threshold, usdPerMTok)
     if (held !== undefined) return held
-    personSaid = isPersonsPrompt(e.origin.kind, e.text) ? e.text : undefined
+    personSaid = isPersonsPrompt(e.origin.kind, e.text) ? { text: e.text, saw: threads } : undefined
     return enter($, e, next)
   }).catch(($, e, next) => next(e))
 

@@ -28,17 +28,20 @@ const ITEM = /^ {0,2}(\d+)[.)]\s+(\S.*)$/
 const RECOMMENDED = /\((?:recommended|empfohlen|empfehlung|рекоменд\p{L}*)\)/iu
 // A handle set apart from the title; six capital letters count here too.
 const HEAD = /^[*_`]*([0-9A-HJKMNP-TV-Z]{6})[*_`]*\s*(?:[|·:–—-]\s*(.*))?$/
-// "none", alone or with a remark after it; a question asks something.
-const NOTHING = /^(?:-|–|—|none|nothing|nichts|nein|no|нет|ничего)(?:\s*[.!(,;–—-][^?]*)?$/i
+// Nothing open is said by the word alone, or with a remark in brackets. Any
+// other line is a question: one too many is better than one lost. What stands
+// under such a line is ordinary text of the answer.
+const NOTHING = /^(?:-|–|—|none|nothing|nichts|nein|no|нет|ничего)[.!]?(?:\s*\([^()?]*\)[.!]?)?$/i
 
 // The lines inside a code fence: a block quoted there is an example. A fence
-// is closed by one at least as long, and one nothing closes is none.
+// is closed by one at least as long, and one nothing closes is none; nor is
+// '```code```' on one line.
 function fenced(lines: readonly string[]): Set<number> {
   const inside = new Set<number>()
   let open: { at: number; mark: string } | undefined
   lines.forEach((l, i) => {
     const [, mark, after] = FENCE.exec(l) ?? []
-    if (mark === undefined) return
+    if (mark === undefined || (mark.startsWith('`') && after!.includes('`'))) return
     if (open === undefined) open = { at: i, mark }
     else if (mark.startsWith(open.mark) && after!.trim() === '') {
       for (let j = open.at; j <= i; j++) inside.add(j)
