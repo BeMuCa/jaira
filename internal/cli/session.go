@@ -31,11 +31,17 @@ Session state is per working tree and is never committed.`,
 			if err != nil {
 				return err
 			}
-			// 'jaira sessions' prints both in one row.
+			// The board and 'jaira sessions' show all four in the session's row.
 			if sessionID, err = edit.CleanLine("the session id", sessionID); err != nil {
 				return err
 			}
 			if focus, err = edit.CleanLine("the focus", focus); err != nil {
+				return err
+			}
+			if reasoning, err = edit.CleanLine("the reason", reasoning); err != nil {
+				return err
+			}
+			if model, err = edit.CleanLine("the model", model); err != nil {
 				return err
 			}
 			if sessionID == "" {

@@ -1,1 +1,1 @@
-- Expect a line break to be stored as a space in the titles and owners 'jaira sync-tasks' writes, in 'move --executed-by' and its commits, in 'dod --option', 'claim --session' and 'checkpoint --focus'.
+- Expect a line break to be stored as a space in the titles and owners 'jaira sync-tasks' writes, in 'move --executed-by' and its commits, in 'dod --option', 'claim --session' and 'checkpoint --focus', '--why', '--model' and '--session'.

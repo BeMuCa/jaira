@@ -109,11 +109,11 @@ func TestCommandsStoreOneLine(t *testing.T) {
 			}},
 		{"claim session", "", []string{"claim", "ID", "--session", broken},
 			func(t *testing.T, s *ticket.Store, id string) string { return load(t, s, id).ClaimedBy }},
-		{"checkpoint focus and session", "", []string{"checkpoint", "--focus", broken, "--session", broken},
+		{"checkpoint", "", []string{"checkpoint", "--focus", broken, "--session", broken, "--model", broken, "--why", broken},
 			func(t *testing.T, s *ticket.Store, _ string) string {
 				all, err := session.Load(s)
-				if err != nil || len(all) != 1 || all[0].ID != all[0].Focus {
-					t.Fatalf("sessions %v, %v", all, err)
+				if err != nil || len(all) != 1 || all[0].ID != all[0].Focus || all[0].Model != all[0].Focus || all[0].Reasoning != all[0].Focus {
+					t.Fatalf("sessions %+v, %v", all, err)
 				}
 				return all[0].Focus
 			}},

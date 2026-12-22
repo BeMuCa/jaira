@@ -22,13 +22,18 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T22:38:48Z
-updated-at: 2026-12-22T09:45:49Z
+updated-at: 2026-12-22T09:50:49Z
 updated-by: Kinan
-claimed-by: DZQ75T-3112741
-claimed-at: 2026-12-22T09:32:14Z
-outcome-what: "sync-tasks, move's executed-by and commits, dod --option, claim --session and checkpoint --focus and --session now store one line."
+claimed-by: DZQ75T-238051
+claimed-at: 2026-12-22T09:49:39Z
+outcome-what: "sync-tasks, move's executed-by and commits, dod --option, claim --session and checkpoint --focus, --why, --model and --session now store one line."
 outcome-why: "A line break split one row in two, and in dod --option it added a second item that was already ticked."
-outcome-resolves: "Tests with LF, CRLF, a lone CR, a trailing break and control characters; each failed before the change."
+outcome-resolves: "Tests with LF, CRLF, a lone CR, a trailing break and control characters; the checkpoint case covers focus, why, model and session and failed before the change."
+review-summary: "internal/cli/session.go:67 stores 'checkpoint --model' without cleaning it, and the note with the list of writers does not name it, so definition-of-done item 3 is not met. The terminal board puts the model, and the text of --why, in the session's one row (internal/tui/view.go:415-419), and a line break in either splits that row. Clean both with edit.CleanLine next to session and focus."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # sync-tasks and move --executed-by still store line breaks that split a row in jaira list
@@ -82,3 +87,5 @@ release.go: writes an empty assignee. mergedriver.go: puts back a value that ano
 reject --why: folded in core/edit. tags: only letters, digits and dashes survive. epic title and description, milestone goal: folded in their own packages. milestone and epic names: kebab form. people names: a line break is refused.
 Why StripControl for a synced task: CleanLine refuses a control character. A refusal in the middle of a list would stop the sync before the task map is saved, and the next run would create the first tickets again.
 - **2026-12-22 09:45 · Kinan** — Added to the list of writers: 'checkpoint --session' is printed in the same row as the focus by 'jaira sessions', so it is cleaned too. Task descriptions stay as they came: the goal is prose.
+- **2026-12-22 09:48 · Kinan** — critique: 'jaira checkpoint --model' was missed. internal/cli/session.go:67 stores 'checkpoint --model' without cleaning it, and the note with the list of writers does not name it, so definition-of-done item 3 is not met. The terminal board puts the model, and the text of --why, in the session's one row (internal/tui/view.go:415-419), and a line break in either splits that row. Clean both with edit.CleanLine next to session and focus. Tried on 2026-12-22 with a throwaway test: a model of 'opus, line break, BROKEN' puts BROKEN on a row of its own on the board, and so does --why. The earlier note let --why stand as text of several lines; that does not hold, because the board shows it in the same row as the focus. To do: add model and why to the cleaning in internal/cli/session.go, extend the checkpoint case in internal/cli/oneline_test.go to both, correct the list of writers in a note, and name 'checkpoint --model' and '--why' in the line of core/release/notes/HFZQ85.md. Everything else in this diff stands.
+- **2026-12-22 09:50 · Kinan** — Writers list corrected: 'checkpoint --why' and 'checkpoint --model' are one-row fields and are now cleaned in internal/cli/session.go; the earlier line that let 'session --why' stand as several lines was wrong, because the board shows it in the focus row. Swept again: the other parts of a session row are the id and focus (cleaned), the host name read from the system and the ticket handle.
