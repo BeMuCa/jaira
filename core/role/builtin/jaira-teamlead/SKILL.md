@@ -38,7 +38,10 @@ It closes every tab `spawn.sh` opened for a ticket whose pull request is
 merged — worker, dispatcher, lane and review agents alike — and removes that
 ticket's worktree and local branch. A merged ticket it keeps — not done, its
 branch past the merged head, or uncommitted changes in its worktree — comes
-with the reason. Tell the person, in one line each, what it `closed` and what
+with the reason. Where tickets change code in other repositories than the
+board's, a committed `.jaira/repos` names them, one path a line relative to the
+main checkout, and a merge there counts too (`reap.sh --help`); without it such
+a ticket stays `waiting` for good. Tell the person, in one line each, what it `closed` and what
 it `kept`; `waiting` lines are work in flight and not news; nothing either way:
 say nothing. `--dry-run` shows the same without doing it.
 
