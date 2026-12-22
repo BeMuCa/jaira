@@ -21,7 +21,7 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T15:09:45Z
+updated-at: 2026-12-22T15:09:51Z
 updated-by: Sascha
 claimed-by: NX2CFP-2329707
 claimed-at: 2026-12-22T14:02:35Z
@@ -53,3 +53,4 @@ claimed-at: 2026-12-22T14:02:35Z
 - **2026-12-22 14:05 · Sascha** — Messung laeuft in ~/.local/share/jaira-measure/pzda6p (collect.py, prep.py, laya_run.py; laya.log). 1053 eingestufte Befunde aus 137 Tickets aus der git-Historie. Funde beim Sammeln: der Bughunter schreibt sein Urteil in den Satz ('not a blocker: ...', 185 Kanten) - ohne Ausschneiden misst man nur das Abschreiben. Blocker des Reviews schicken das Ticket zurueck, bevor ein Mensch sie sieht: es gibt keine Entscheidung der Person zu einem Blocker, nur zu edge/limit/elsewhere.
 - **2026-12-22 14:19 · Sascha** — waiting: laya-Lauf (eigener Hintergrundjob, Maschine ueberlastet, Load 100) since 15:19. Haiku als Vergleich an 158 Befunden fertig (haiku.json, zehn je Aufruf); danach python3 score.py in ~/.local/share/jaira-measure/pzda6p
 - **2026-12-22 15:09 · Sascha** — Ergebnis Messung (DoD 1): 1047 alte Befunde aus 137 Tickets, nach Ticket geteilt: 574 zum Lernen, 473 zum Pruefen. Vorher aus dem Text geschnitten: das eigene Urteil des Finders. laya untrainiert: enthaelt sich bei 158 von 158. laya trainiert, erste Wahl zaehlt immer: gleiche Klasse wie Review/Bughunt bei 302 von 473 (64 %; immer 'edge' raten ergibt 43 %). Von 105 Blockern nennt es 35 Blocker und uebersieht 70 (nur Blocker des Reviews: 6 von 15 erkannt); 21 von 368 anderen nennt es faelschlich Blocker. Mit seiner eigenen Vorsicht (route=review gilt als Enthaltung): 317 von 473 Enthaltungen, 4 von 105 Blockern erkannt.
+- **2026-12-22 15:09 · Sascha** — Ergebnis gegen die Person: 78 Pruefbefunde mit Entscheidung (beheben = blocker/edge, angenommen oder Folge-Ticket = limit/elsewhere). laya passt bei 50, das Review selbst bei 70. In den 8 Faellen, wo Review und Person auseinandergingen, war laya 1-mal auf Seite der Person: ein Widerspruch zeigt also nicht auf die Fehler. Anzeige im Cockpit: Widerspruch an 70 von 180 Review-Notizen, in 33 von 49 Tickets; mit Enthaltungen an 145 von 180. Grenzen: nur 3 der 78 wurden behoben; zu Blockern gibt es keine Entscheidung der Person; das Cockpit waehlt je Klasse vor, das hilft dem Review; die Klasse des Finders ist selbst nicht geprueft.
