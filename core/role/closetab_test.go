@@ -165,14 +165,14 @@ func TestReapClosesAParkedTabOnceItsCacheIsCold(t *testing.T) {
 			if err := os.Remove(filepath.Join(r.wt, ".git")); err != nil {
 				t.Fatal(err)
 			}
-		}, false, "is not a git worktree any more"},
+		}, false, "has no .git of its own"},
 		"ticket done, worktree without .git in another repository": {func(t *testing.T, r *reapRig) {
 			r.write(t, r.shown, `{"status":"done","question":""}`)
 			if err := os.Remove(filepath.Join(r.wt, ".git")); err != nil {
 				t.Fatal(err)
 			}
 			r.git(t, filepath.Dir(r.wt), "init", "-q")
-		}, false, "is not a git worktree any more"},
+		}, false, "has no .git of its own"},
 		"given back to the same worker": {func(t *testing.T, r *reapRig) {
 			r.write(t, r.shown, `{"status":"in-progress","question":""}`)
 			r.env = append(r.env, "JAIRA_CACHE_WINDOW=0")

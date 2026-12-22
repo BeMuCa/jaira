@@ -26,10 +26,8 @@ a GitHub fork — and no forge is asked about a pull request. A merged one is ke
     uncommitted.sh beside this file counts them (ticket and milestone files,
     which the board's refs hold, do not count),
   - one of its worktrees has a detached HEAD, or git cannot read it,
-  - one of its recorded folders is still there but no worktree of this
-    repository any more, its .git gone: what is left in it may exist nowhere
-    else, so it is yours to look through and delete; the round after that
-    finishes the ticket,
+  - one of its recorded folders is there but has no .git of its own that
+    belongs to this repository: look what is in it, it may exist nowhere else,
   - something still runs in one of its worktrees, as busy.sh beside this
     file tells it: a lock a worker set for a long job (jaira-busy in the
     worktree's git directory), a process whose working directory is in it
@@ -148,20 +146,19 @@ field() { sed -n "s/^$1=//p" "$2" | head -1; }
 # it where spawn.sh --no-worktree ran in a subdirectory, which git tracks files
 # in. Fails, with the reason in why, when it is no worktree of this repository:
 # in a folder that lost its .git, git goes up and answers for whatever
-# repository lies around it, which may be this one.
+# repository lies around it, which may be this one. Paths are compared as the
+# shell spells them: git prints C:/... in Git Bash.
 worktree_of() {
-  local o
-  if o="$(git -C "$1" rev-parse --path-format=absolute --show-toplevel --git-common-dir 2>/dev/null)"; then
-    top="${o%%$'\n'*}"
-    if [ "${o#*$'\n'}/jaira/panes" = "$panes" ] \
-      && { [ "$top" = "$(cd "$1" && pwd -P)" ] || [ -n "$(git -C "$1" ls-files | head -1)" ]; }; then return 0; fi
-    why="$1 is not a worktree of this repository any more"
-  else
-    why="git cannot read $1: $(git -C "$1" rev-parse --show-toplevel 2>&1 | head -1)"
+  local e
+  why="$1 has no .git of its own that belongs to this repository"
+  if ! e="$(LC_ALL=C git -C "$1" rev-parse --show-toplevel 2>&1)"; then
+    # "(or any of the parent directories)": git refused nothing, it found none.
+    case "$e" in *"(or any "*) ;; *) why="git cannot read $1: $(head -1 <<<"$e")" ;; esac
+    return 1
   fi
-  # Not asked of a folder that may not be entered: there it cannot be told.
-  if [ -x "$1" ] && [ ! -e "$1/.git" ]; then why="$1 is not a git worktree any more: it has no .git"; fi
-  return 1
+  top="$(cd "$1" && cd "$(git rev-parse --show-toplevel)" && pwd -P)" || return 1
+  [ "$(cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P)/jaira/panes" = "$panes" ] || return 1
+  [ "$top" = "$(cd "$1" && pwd -P)" ] || [ -n "$(git -C "$1" ls-files | head -1)" ]
 }
 
 # Asks herdr about one pane or tab: 'hget pane get <id>'. Its answer lands in
