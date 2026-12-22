@@ -8,7 +8,7 @@ assignee: "Sascha"
 goal: "Die Windows-Ausgabe von jaira lässt sich beim Kunden herunterladen und starten, ohne dass ein Virenscanner sie meldet oder in Quarantäne schiebt."
 context: |-
   Was ist falsch:
-  - Alex (30.10.2026, beim Kunden BMW): der Virenscanner meldet das Windows-Zip von jaira als Virus.
+  - Alex (30.10.2026, bei einem Kunden): der Virenscanner meldet das Windows-Zip von jaira als Virus.
   - Welcher Scanner und welcher Fundname: noch unbekannt – beim nächsten Mal Screenshot/Name festhalten.
   - Alex fragte auch: warum gibt es zwei Windows-Zips im Release? Klären, ob eins reicht.
   Vermutung, nicht geprüft: unsigniertes Binary (typischer Fehlalarm bei selbst gebauten Go/CLI-Programmen).
@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-01T17:41:46Z
-updated-at: 2026-12-22T19:56:02Z
+updated-at: 2026-12-22T19:56:30Z
 updated-by: Sascha
 ---
 
