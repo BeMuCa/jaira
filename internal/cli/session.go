@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -28,6 +29,13 @@ Session state is per working tree and is never committed.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			s, err := openStore()
 			if err != nil {
+				return err
+			}
+			// 'jaira sessions' prints both in one row.
+			if sessionID, err = edit.CleanLine("the session id", sessionID); err != nil {
+				return err
+			}
+			if focus, err = edit.CleanLine("the focus", focus); err != nil {
 				return err
 			}
 			if sessionID == "" {
