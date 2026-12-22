@@ -1208,7 +1208,7 @@ async function afterAccept($: EngineInterface, id: string, terminal: string, dir
     const next = await run($, ['jaira', 'next', '--all', ...(b.name === undefined ? [] : ['--board', b.name]), '--json'], dir, 30_000)
     return next?.exitCode === 0 ? unblockedBy(next.stdout, b.lanes, id) : undefined
   }))
-  const isRead = !waited.includes(undefined)
+  const isRead = lastLook?.isWhole !== false && !waited.includes(undefined)
   const startable = waited.flatMap(ids => ids ?? [])
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)
   const owed = shown?.exitCode === 0 ? owedOf(shown.stdout) : []

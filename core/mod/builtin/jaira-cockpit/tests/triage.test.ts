@@ -16,7 +16,7 @@ const INTERIM = [
   'K7P2QX testing пройден: блокер исправлен, 2 мелких края остались заметками; waiting: review (новый агент в своём табе).',
   'K7P2QX: critique и optimize без замечаний, тесты зелёные. Жду bug hunt (фоновый агент).',
   'K7P2QX testing: critique и optimize пройдены; waiting: bug hunt (subagent) и полный go test -race. Вопросов нет.',
-  'K7P2QX waiting: review (fresh agent, herdr tab). Testing: hunt round 1 found a heading escaping the gate - fixed; round 2: 1 edge left as note.',
+  'K7P2QX waiting: review (fresh agent, herdr tab). Testing: hunt round 1 found a heading escaping the pane - fixed; round 2: 1 edge left as note.',
   'K7P2QX: critique fertig, nichts gefunden. Warte auf den Bug-Hunt-Agenten (Hintergrund).',
   'K7P2QX in-progress готово: папка без .git сохраняется, пустые имена пропущены. Идёт critique.',
   'K7P2QX: PR opened - https://github.com/acme/app/pull/12\nWaiting on: CI and review.',
@@ -56,6 +56,28 @@ const BROKEN = [
   'tests explode, now in testing',
   'merge conflict in register.tsx. Waiting: CI.',
   'this needs a human look. Waiting: review agent.',
+  '118 of 120 tests pass. Waiting: bug hunt agent.',
+  '0 tests pass. Waiting: bug hunt agent.',
+  'suite 479/480 green; now in review.',
+  'none of the tests pass. Waiting: CI.',
+  'nur 3 von 12 Tests grün. Warte auf CI.',
+  'прошло 3 из 12 тестов. Жду CI.',
+  'vet clean, go test rc=1. Waiting: bug hunt agent.',
+  'lint ok, build gives rc 2. Now in testing.',
+  'Test run done, 3 regressions. Waiting: bug hunt agent.',
+  'build finished without a binary. Waiting: CI.',
+  'tests green except Windows. Waiting: bug hunt agent.',
+  'critique done. Waiting: bug hunt agent, it does not respond.',
+  'Waiting: CI, it never starts.',
+]
+// A clean run, in the words it is reported with.
+const CLEAN = [
+  'testing pass, bughunt 0 findings - now in review.',
+  'suite 480/480 green; now in review.',
+  'critique done, go test ./... -race exit 0. Waiting: bug hunt agent.',
+  'vet clean, rc=0, 480 tests pass. Waiting: bug hunt agent.',
+  'Tests grün. Jetzt review.',
+  'все тесты зелёные. Жду багхант.',
 ]
 
 const UNCLEAR = [
@@ -71,6 +93,7 @@ const UNCLEAR = [
 describe('kindOf', () => {
   for (const text of INTERIM) test(`interim: ${text.slice(0, 60)}`, () => expect(kindOf(text)).toBe('interim'))
   for (const c of NEEDED) test(`needed: ${c.name}`, () => expect(kindOf(c.text)).toBe('needed'))
+  for (const text of CLEAN) test(`held back: ${text}`, () => expect(kindOf(`K7P2QX: ${text}`)).toBe('interim'))
   for (const text of BROKEN) test(`goes through: ${text}`, () => expect(ROUTE[kindOf(`K7P2QX: ${text}`)]).toBe('teamlead'))
   for (const c of UNCLEAR) test(`unclear: ${c.name}`, () => expect(kindOf(c.text)).toBe('unclear'))
 })

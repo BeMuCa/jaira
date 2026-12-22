@@ -3555,6 +3555,13 @@ describe('what a press costs the teamlead', () => {
     expect(w.submitted).toEqual([expect.stringContaining('can start now: T8QS1Y')])
   })
 
+  test('Accept wakes where a board could not be read: what waits there is unknown', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.boards.video = { tickets: [], next: [blockedBy('MG677R', 'cut')] }
+    await press($, w)
+    expect(w.submitted).toEqual([expect.stringContaining('what can start now could not be read')])
+  })
+
   const REPORT = (args: string) => ({ command: 'cockpit', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } }) as const
   test('a report call that prints the press tells of it; one that does not leaves the word to the next message', async ($, on) => {
     const w = world(on, { herdr: true })

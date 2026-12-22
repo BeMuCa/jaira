@@ -37,6 +37,8 @@ const NO_QUESTIONS = /(?:no (?:open )?questions?|keine (?:offenen )?fragen?|во
 // A question, or a choice of numbered options.
 const ASKS = words('question*, frage*, вопрос*, decision*, decide*, entscheid*, реши*, решени*')
 const QUESTION_MARK = /\?(?=[\s"'»“”)\]*]|$)/
+// Not said of anything: the ticket a phrase begins with.
+const HANDLE = /^\s*[0-9A-Z]{6}(?![\p{L}\p{N}])/u
 // Two searches and not one pattern across the text: that one would try every
 // "1." against every "2.", and an agent writes the text.
 const hasOptions = (text: string) => {
@@ -51,12 +53,19 @@ const TROUBLE = words("error*, fail*, lost, lose, loses, verloren, потеря�
 // What the worker waits for, up to the end of that sentence. A dot inside a
 // word or a number ends none.
 const WAITS = /(?<![\p{L}\p{N}])(?:waiting(?: on| for)?|warte(?: noch)?(?: auf)?|wartet auf|жду|ожидаю)(?![\p{L}\p{N}])\s*:?\s*([^\n]*?)(?=[.!](?:\s|$)|\n|$)/giu
-// Broken in so many words has no end to list. So what is said about tests, a
-// build or a check has to say that it went well, and nothing anywhere may be
-// denied: "not green yet" is no news of a success.
-const CHECKED = words('test*, suite, build*, compil*, kompil*, lint*, gate*, vet, check*, CI, pipeline, тест*, сборк*, проверк*')
-const WENT_WELL = words('done, finished, complete*, pass, passed, passes, passing, green, clean, ok, fixed, added, updated, exit 0, exit code 0, rc=0, rc 0, without, fertig, durch, erledigt, bestanden, grün*, sauber*, behoben, gefixt, ergänzt, ohne, готов*, пройден*, прош*, зелён*, зелен*, чист*, исправлен*, добавлен*, без')
-const DENIED = words("not, never, \\p{L}*n't, \\p{L}*n’t, nicht, kein*, nie, не, нет, нельзя")
+// Broken in so many words has no end to list, and neither has half a success
+// ("118 of 120 pass"). So it is the good news that is listed: a phrase that
+// names a test, a build or a check, beyond waiting for it, may hold nothing but
+// the words of a clean run. One word more, and the teamlead reads it.
+const CHECKED = words('test, tests, suite, suites, build*, compil*, kompil*, lint*, gate, gates, vet, check*, CI, pipeline, pass, passes, passing, green, grün*, rc, exit, regress*, тест, тесты, тестов, зелен*, зелён*, сборк*, проверк*')
+const CLEAN_RUN = new RegExp(`^(?:${[
+  'go|claude|plugin|cockpit|npm|full|whole|local|race|all|alle|the|and|und|on|merged|tip|testing|bughunt|все|всё|полный|локально|и',
+  'tests?|suites?|builds?|lint|gates?|vet|checks?|CI|pipeline|shipped-history|тест(?:ы|ов)?|сборк[аи]|проверк[аи]',
+  'pass(?:ed|es|ing)?|green|clean|ok|grün|sauber|bestanden|зел[её]н(?:ый|ая|ые|о)|пройден[аоы]?|чист[аоы]?',
+  '-race|\\./\\.{0,3}|[1-9]\\d{2,}|(\\d+)/\\1',
+].join('|')})$`, 'iu')
+const isClean = (phrase: string) => phrase.replace(/(?<![\p{L}\p{N}])(?:exit(?: code)?|rc)[ =:]+0(?![\p{L}\p{N}])/giu, 'ok').split(/[\s:+=&]+/).every(w => w === '' || CLEAN_RUN.test(w))
+const DENIED = words("not, never, \\p{L}*n't, \\p{L}*n’t, except, nicht, kein*, nie, ausser, außer, bis auf, не, нет, нельзя, кроме")
 // An agent or a machine ends that wait by itself …
 const BY_ITSELF = words('agent*, subagent*, агент*, субагент*, fresh review, frische* review, свеж* review, hunt, hunter, bughunt, багхант, critique, optimize, go test, test run, test suite, testlauf, тест*, CI')
 // … a person does not, whatever else the sentence names.
@@ -78,8 +87,8 @@ export function kindOf(text: string, asks = false): Kind {
   const said = text.replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(NO_QUESTIONS, ' ')
   if (hasOptions(said) || [ASKS, QUESTION_MARK, ADDRESSED, TROUBLE].some(sign => sign.test(said))) return 'needed'
   if (said.length > INTERIM_CHARS) return 'unclear'
-  const sentences = said.replace(WAITS, ' ').replace(GOES_ON, ' ').split(/\n|(?<=[^.\s][.!;])\s/)
-  if (sentences.some(l => DENIED.test(l) || (CHECKED.test(l) && !WENT_WELL.test(l)))) return 'unclear'
+  const phrases = said.replace(WAITS, ' ').replace(GOES_ON, ' ').split(/[,;()\n]|\.(?=\s|$)|\s[-—–]\s/)
+  if (DENIED.test(said) || phrases.some(p => CHECKED.test(p) && !isClean(p.replace(HANDLE, '')))) return 'unclear'
   const waits = [...said.matchAll(WAITS)].map(m => m[1]!)
   if (waits.length === 0) return GOES_ON.test(said) ? 'interim' : 'unclear'
   const isOwn = (wait: string) => (pr && PR_WAIT.test(wait)) || (BY_ITSELF.test(wait) && !BY_A_PERSON.test(wait))
