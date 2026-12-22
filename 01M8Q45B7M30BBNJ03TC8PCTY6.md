@@ -24,7 +24,7 @@ commits:
   - 17cff629a7ea20db6d85daa7b12a8001a86a6040
   - 35b7597d1510848d1adb49e0732a63ac292d000f
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-12-22T19:57:36Z
+updated-at: 2026-12-22T19:58:10Z
 updated-by: Sascha
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
@@ -94,3 +94,4 @@ stop-after-fix: "true"
 - **2026-11-30 21:18 · Berk** — report: 4QMKAF-Faltung zurueck, Cursor-Lane voll bei lauter leeren Lanes (35b7597d1) | signoff | DoD 5 fuer Berk; Ticket-Datei uncommitted im Worktree (Lane ohne Code)
 - **2026-12-07 11:41 · Berk** — Berk accepted in the chat on 07.12.2026 (DoD 5 seen by him), Claude executed the move
 - **2026-12-22 19:57 · Sascha** — Sascha took this ticket over from Berk
+- **2026-12-22 19:58 · Sascha** — Sascha hat nur den Namen eines fremden Projekts aus dem Kontext entfernt (das Repo ist oeffentlich). Das Ticket gehoert weiter Berk, Lane und Inhalt sind unveraendert. Vor der naechsten Aenderung einmal: jaira pull 8PCTY6
