@@ -3,6 +3,8 @@ package ticket
 import (
 	"errors"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -116,5 +118,29 @@ func TestAWriteWhileLeavingTheBoard(t *testing.T) {
 			}
 			onePlace(t, s, ts[0], op.filed)
 		})
+	}
+}
+
+// A file renamed while a write waited for the lock is still the ticket.
+func TestAWriteFindsAFileRenamedWhileItWaited(t *testing.T) {
+	s, ts := trimStore(t, 1)
+	unlock, err := s.Lock(ts[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := beside(func() error { _, err := s.Mutate(ts[0].ID, note); return err })
+	renamed := filepath.Join(s.TicketsDir(), Filename(ts[0].ID, "another title"))
+	if err := os.Rename(ts[0].Path, renamed); err != nil {
+		t.Fatal(err)
+	}
+	unlock()
+	if err := <-got; err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if raw, err := os.ReadFile(renamed); err != nil || !strings.Contains(string(raw), "beside") {
+		t.Errorf("the note is not in the renamed file (%v)", err)
+	}
+	if _, err := os.Stat(ts[0].Path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the old name was written again (stat: %v)", err)
 	}
 }

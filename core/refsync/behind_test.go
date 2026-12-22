@@ -196,3 +196,47 @@ func TestAPullDoesNotWriteBackAFiledTicket(t *testing.T) {
 		t.Errorf("the ticket is back on the board (stat: %v)", err)
 	}
 }
+
+// A pull that waits for whoever holds the ticket finds the file again when it
+// was renamed in that time, as another pull does after a title change.
+func TestAPullFindsAFileRenamedWhileItWaited(t *testing.T) {
+	ada, _, _ := twoSides(t)
+	id, file := sentTicket(t, ada, "renamed beside")
+	moveRef(t, ada, id)
+	unlock, err := ada.store.Lock(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := ada.syncer.Pull(id, false)
+		done <- err
+	}()
+	returned := false
+	select {
+	case err = <-done:
+		returned = true
+	case <-time.After(2 * time.Second):
+	}
+	renamed := filepath.Join(filepath.Dir(file.Path), ticket.Filename(id, "another title"))
+	if err2 := os.Rename(file.Path, renamed); err2 != nil && !returned {
+		t.Fatal(err2)
+	}
+	unlock()
+	if !returned {
+		err = <-done
+	}
+	if err != nil {
+		t.Fatalf("pull: %v", err)
+	}
+	got, err := ada.store.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "todo" || got.Path != file.Path {
+		t.Errorf("status %q at %s, want the ref's todo at %s", got.Status, got.Path, file.Path)
+	}
+	if _, err := os.Stat(renamed); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the renamed file is still there beside it (stat: %v)", err)
+	}
+}

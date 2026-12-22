@@ -1704,9 +1704,15 @@ func (s *Store) hold(idOrPrefix string) (t *Ticket, unlock func(), err error) {
 	// Read inside the lock: the file may have changed or left between resolve
 	// and acquiring the lock.
 	t, err = LoadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		// A pull renames the file when the title changed on the ref.
+		if path, err = s.resolve(id); err == nil {
+			t, err = LoadFile(path)
+		}
+	}
 	if err != nil {
 		unlock()
-		if errors.Is(err, os.ErrNotExist) {
+		if errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrNotFound) {
 			err = fmt.Errorf("%s: %w", Handle(id), ErrNotFound)
 		}
 		return nil, nil, err

@@ -1707,12 +1707,15 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 		return nil, err
 	}
 	defer unlock()
-	// By path, not Store.Load: that falls back to the ref, and a file archived
-	// meanwhile would be written back.
-	file, err := ticket.LoadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
+	// Looked up again, the file may have been renamed; and by file only, not
+	// Store.Load: that falls back to the ref, and a file archived meanwhile
+	// would be written back.
+	path, here := y.localPath(id)
+	if !here {
 		return nil, fmt.Errorf("%s: %w", ticket.Handle(id), ticket.ErrNotFound)
 	}
+	out.Path = path
+	file, err := ticket.LoadFile(path)
 	if err != nil {
 		return nil, err
 	}
