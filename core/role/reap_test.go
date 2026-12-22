@@ -100,7 +100,7 @@ case "$*" in
     if [ -e "` + r.merged + `.notfork" ]; then
       echo '{"isFork":false,"nameWithOwner":"renamed/jaira"}'
     else
-      echo '{"isFork":true,"nameWithOwner":"someone/jaira","parent":{"name":"jaira","owner":{"login":"upstream"}}}'
+      echo '{"isFork":true,"nameWithOwner":"someone/jaira","url":"https://ghe.example.com/someone/jaira","parent":{"name":"jaira","owner":{"login":"upstream"}}}'
     fi ;;
   "repo view git@github.com:formerly/jaira.git --json nameWithOwner")
     echo '{"nameWithOwner":"upstream/jaira"}' ;;

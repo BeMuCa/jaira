@@ -108,6 +108,18 @@ func (r *reposRig) kept(t *testing.T, want string) {
 	}
 }
 
+// cloneInside puts a clone of sub into the ticket's worktree, where the
+// board ignores the path and git status says nothing about it.
+func (r *reposRig) cloneInside(t *testing.T) string {
+	t.Helper()
+	r.write(t, filepath.Join(r.repo, ".git", "info", "exclude"), "/deep/\n")
+	in := filepath.Join(r.wt, "deep", "sub")
+	r.git(t, r.repo, "clone", "-q", "-b", "feat/ab12cd", r.sub, in)
+	r.git(t, in, "config", "user.email", "t@example.com")
+	r.git(t, in, "config", "user.name", "t")
+	return in
+}
+
 func (r *reposRig) reaped(t *testing.T) string {
 	t.Helper()
 	out := r.run(t, r.repo, "reap.sh")
@@ -189,6 +201,20 @@ func TestReapWithNamedRepositoriesReaps(t *testing.T) {
 			in := filepath.Join(r.wt, "sub")
 			r.git(t, r.sub, "worktree", "move", r.subwt, in)
 		},
+		// Git keeps it registered, and with it the branch.
+		"its folder there deleted by hand": func(t *testing.T, r *reposRig) {
+			if err := os.RemoveAll(r.subwt); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a clone inside the ticket's worktree, all of it merged": func(t *testing.T, r *reposRig) { r.cloneInside(t) },
+		"no pull requests, and the landed branch there deleted by hand": func(t *testing.T, r *reposRig) {
+			r.noneOnBase(t)
+			r.git(t, r.repo, "update-ref", "refs/remotes/up/master", "master")
+			r.git(t, r.sub, "update-ref", "refs/remotes/origin/main", r.tip)
+			r.git(t, r.sub, "worktree", "remove", r.subwt)
+			r.git(t, r.sub, "branch", "-D", "feat/ab12cd")
+		},
 		"no pull requests on the board": func(t *testing.T, r *reposRig) {
 			r.noneOnBase(t)
 			r.git(t, r.repo, "update-ref", "refs/remotes/up/master", "master")
@@ -251,6 +277,20 @@ func TestReapWithNamedRepositoriesKeeps(t *testing.T) {
 			r.git(t, r.sub, "checkout", "-q", "feat/ab12cd")
 			r.write(t, filepath.Join(r.sub, "code"), "two\n")
 		}, "/sub has uncommitted changes: code"},
+		"a clone inside, uncommitted": {func(t *testing.T, r *reposRig) {
+			r.write(t, filepath.Join(r.cloneInside(t), "code"), "two\n")
+		}, "/deep/sub has uncommitted changes: code"},
+		"a clone inside, not pushed": {func(t *testing.T, r *reposRig) { r.commit(t, r.cloneInside(t)) },
+			"/deep/sub holds commits or stashes that are on no remote"},
+		"a clone inside, a stash": {func(t *testing.T, r *reposRig) {
+			in := r.cloneInside(t)
+			r.write(t, filepath.Join(in, "code"), "two\n")
+			r.git(t, in, "stash", "-q")
+		}, "/deep/sub holds commits or stashes that are on no remote"},
+		"a clone inside, pushed past the merge": {func(t *testing.T, r *reposRig) {
+			in := r.cloneInside(t)
+			r.git(t, in, "update-ref", "refs/remotes/origin/feat/ab12cd", r.commit(t, in))
+		}, "/deep/sub: feat/ab12cd is not at a merged head"},
 		"not there": {repos("sub\ngone\n"), "kept AB12CD: gone: "},
 		"no .git of its own": {func(t *testing.T, r *reposRig) {
 			r.write(t, filepath.Join(r.repo, "plain", "x"), "x\n")
@@ -340,5 +380,64 @@ func TestReapWithAnEmptyReposFileIsAsBefore(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(r.tmp, "asked")); !os.IsNotExist(err) {
 		t.Errorf("without repositories nothing is asked through graphql (%v)", err)
+	}
+}
+
+// Each forge is asked on origin's own host: without one named, glab falls back
+// to gitlab.com and gh to github.com, where another project may have the name.
+func TestReapAsksTheForgeOfOriginsHost(t *testing.T) {
+	t.Parallel()
+	for origin, want := range map[string]string{
+		"git@gitlab.example.com:group/sub.git":            `--hostname gitlab.example.com -f query={r:project(fullPath:"group/sub")`,
+		"gitlab.example.com:group/sub":                    `--hostname gitlab.example.com -f query={r:project(fullPath:"group/sub")`,
+		"ssh://git@gitlab.example.com:2222/group/sub.git": `--hostname gitlab.example.com -f query={r:project(fullPath:"group/sub")`,
+		"ssh://gitlab.example.com:2222/group/sub.git":     `--hostname gitlab.example.com -f query={r:project(fullPath:"group/sub")`,
+		"https://me@gitlab.example.com:8443/a/b/sub.git/": `--hostname gitlab.example.com:8443 -f query={r:project(fullPath:"a/b/sub")`,
+		"git@gitlab.example.com:group/2048":               `--hostname gitlab.example.com -f query={r:project(fullPath:"group/2048")`,
+	} {
+		t.Run(origin, func(t *testing.T) {
+			t.Parallel()
+			r := newReposRig(t)
+			r.git(t, r.sub, "remote", "set-url", "origin", origin)
+			r.run(t, r.repo, "reap.sh", "--dry-run")
+			b, err := os.ReadFile(filepath.Join(r.tmp, "asked"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(b), want) || !strings.Contains(string(b), "--hostname ghe.example.com") {
+				t.Errorf("want %q and the board's own host, got:\n%s", want, b)
+			}
+		})
+	}
+}
+
+// Under none a run that could not finish is taken up by the next one: the
+// branch in sub is still there to tell that the work landed.
+func TestReapOnANoneBoardComesBackWithNamedRepositories(t *testing.T) {
+	t.Parallel()
+	r := newReposRig(t)
+	r.noneOnBase(t)
+	r.git(t, r.repo, "update-ref", "refs/remotes/up/master", "master")
+	r.git(t, r.sub, "update-ref", "refs/remotes/origin/main", r.tip)
+	r.git(t, r.repo, "worktree", "lock", r.wt)
+	if out := r.run(t, r.repo, "reap.sh"); !strings.Contains(out, "removing "+r.wt+" failed") || strings.Contains(out, "deleted branch") {
+		t.Fatalf("a locked worktree, want it kept and no branch deleted:\n%s", out)
+	}
+	r.git(t, r.repo, "worktree", "unlock", r.wt)
+	if err := os.Remove(r.closed); err != nil { // the stub closes a tab as often as it is asked
+		t.Fatal(err)
+	}
+	r.reaped(t)
+}
+
+// An entry of jaira/panes/ that is no file is passed over, wherever it sorts.
+func TestReapPassesOverAnEntryThatIsNoRecord(t *testing.T) {
+	t.Parallel()
+	r := newReapRig(t)
+	if err := os.Mkdir(filepath.Join(r.repo, ".git", "jaira", "panes", "zz"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out := r.run(t, r.repo, "reap.sh"); !strings.Contains(out, "waiting AB12CD") {
+		t.Errorf("want the ticket's line, got:\n%s", out)
 	}
 }
