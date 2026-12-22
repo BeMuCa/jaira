@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-22T19:57:46Z
+updated-at: 2026-12-22T19:58:15Z
 updated-by: Sascha
 outcome-what: "Neue Leiste links in der Board-Ansicht (internal/tui/boardtabs.go): jedes aktive Board (plus das offene, falls inaktiv) senkrecht Buchstabe fuer Buchstabe, gekuerzt auf (Hoehe-4)/3 Buchstaben, hoechstens 8, Rest als ⋮; ▌ markiert das offene Board; ▲/▼ wenn nicht alle passen, das Fenster haelt das offene Board sichtbar. 3 Spalten breit, nur ab zwei Boards; renderBoard gibt den Lanes 3 Spalten weniger und verschiebt die Link-Linien-Koordinaten. Liste wird in reload() und beim Umschalten im b-Fenster gelesen, nicht pro Frame. Release-Notiz QNTDN9.md."
 outcome-why: "Man soll jederzeit sehen, auf welchem Board man steht und welche anderen aktiv sind, ohne die Kopfzeile zu lesen (Berk 09.12./13.12.)."
@@ -88,3 +88,4 @@ review-verdict-gaps: |-
 - **2026-12-13 23:15 · Berk** — bughunt: done at 327bb67fd - 0 findings (0 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/QNTDN9.md internal/tui/boardtabs.go internal/tui/boardtabs_test.go internal/tui/boardwindow.go internal/tui/model.go internal/tui/view.go
 - **2026-12-13 23:17 · Berk** — review: done at 327bb67fd
 - **2026-12-22 19:57 · Sascha** — Sascha took this ticket over from Berk
+- **2026-12-22 19:58 · Sascha** — Sascha hat nur den Namen eines fremden Projekts aus dem Kontext entfernt (das Repo ist oeffentlich). Das Ticket gehoert weiter Berk, Lane und Inhalt sind unveraendert. Vor der naechsten Aenderung einmal: jaira pull QNTDN9
