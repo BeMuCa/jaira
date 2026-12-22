@@ -578,6 +578,17 @@ test('m opens the lane picker and moves the focused card', async () => {
   await picker().waitFor({ state: 'detached' });
 });
 
+test('a link with a filter and no repository opens the first one with that filter', async () => {
+  const [tagged, plain] = [ticket('linked tag'), ticket('linked plain')];
+  jaira('tag', tagged, 'linked');
+  await page.goto(`${url}#/?q=tag:linked`);
+  await page.reload();
+  await until(() => /#\/[^/?]+\/board/.test(page.url()), 'no repository was picked');
+  await card(tagged).waitFor();
+  assert.match(decodeURIComponent(page.url()), /q=tag:linked/);
+  assert.equal(await card(plain).count(), 0);
+});
+
 test('a click anywhere on a card opens it, and so does Enter on its title', async () => {
   const id = ticket('open me');
   await inLane(id, 'todo');

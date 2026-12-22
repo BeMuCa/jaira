@@ -74,8 +74,9 @@ export function pushes(a: Route, b: Route): boolean {
 }
 
 // What a step leads to. Another repository starts unfiltered, as the terminal
-// board does when it opens one; another board keeps the filter.
+// board does when it opens one; another board keeps the filter. An address that
+// named no repository keeps its filter when one is picked.
 export function step(cur: Route, next: Partial<Route>): Route {
-  const cleared = next.repo !== undefined && next.repo !== cur.repo ? { q: '', me: false } : {};
+  const cleared = cur.repo && next.repo !== undefined && next.repo !== cur.repo ? { q: '', me: false } : {};
   return { ...cur, ...cleared, ...next };
 }

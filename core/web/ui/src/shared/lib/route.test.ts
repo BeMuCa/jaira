@@ -65,3 +65,11 @@ test('another repo drops the filter, another board keeps it, a q change replaces
   assert.equal(step(a, { repo: a.repo }).me, true);
   assert.equal(pushes(a, { ...a, q: 'other', me: false }), false);
 });
+
+test('an address without a repository keeps its filter when the first one is picked', () => {
+  const pick = (hash: string) => step(parse(hash), { repo: 'a', board: '' });
+  const { q, me, ticket } = pick('#/?q=tag:ui&me=1&ticket=T1');
+  assert.deepEqual([q, me, ticket], ['tag:ui', true, 'T1']);
+  // A named repository that is gone is a change between two.
+  assert.deepEqual([pick('#/z?q=tag:ui&me=1').q, pick('#/z?q=tag:ui&me=1').me], ['', false]);
+});
