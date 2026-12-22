@@ -3,7 +3,6 @@ package tui
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -35,7 +34,9 @@ type refFetchedMsg struct {
 	// merged names the milestones whose queued edit the remote refused and
 	// that were merged into the version that won.
 	merged []string
-	// tickets is what the flush did to tickets that did not simply go out.
+	// held and tickets are what the flush did to tickets that did not simply
+	// go out; held apart because those need a person and are said first.
+	held    []string
 	tickets []string
 	// warn is a milestone written here whose ref write could not be queued:
 	// the fetch worked, so it is not err, but the milestone will not reach
@@ -96,12 +97,9 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 			return refFetchedMsg{err: err}
 		}
 		var merged []string
-		var tickets []string
+		held, tickets := ticketNews(reports)
 		for _, r := range reports {
 			if r.Kind == outbox.KindTicket {
-				if line := r.TicketLine(); line != "" {
-					tickets = append(tickets, line)
-				}
 				continue
 			}
 			if r.Merged {
@@ -114,7 +112,7 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 		}
 		arrivals, err := y.Incoming()
 		if err != nil || y.Store == nil {
-			return refFetchedMsg{arrivals: arrivals, merged: merged, tickets: tickets, err: err}
+			return refFetchedMsg{arrivals: arrivals, merged: merged, held: held, tickets: tickets, err: err}
 		}
 		// Milestones ride the same fetch, exactly as 'jaira fetch' takes them:
 		// a board that needed a command beside it to show a teammate's
@@ -124,16 +122,28 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 		if errors.As(err, &re) {
 			err = nil // written here, only the queueing failed: a warning, as in the CLI
 		}
-		return refFetchedMsg{arrivals: arrivals, milestones: ms, merged: merged, tickets: tickets, warn: re, err: err}
+		return refFetchedMsg{arrivals: arrivals, milestones: ms, merged: merged, held: held, tickets: tickets, warn: re, err: err}
 	}
 }
 
-// announceMilestones says what a fetch did to milestone files, as one line on
-// the board like arrivals. Names, not counts: a round of work you are in has
-// changed, and that is a name.
-func (m *Model) announceMilestones(f refsync.MilestonesFetched, merged, tickets []string) {
-	// First: the line is cut at the right edge, and a held ticket needs a person.
-	parts := slices.Clone(tickets)
+// ticketNews words what a flush did to tickets, the held ones apart.
+func ticketNews(reports []refsync.Report) (held, other []string) {
+	for _, r := range reports {
+		switch line := r.TicketLine(); {
+		case line == "":
+		case r.Outcome == outbox.Held:
+			held = append(held, line)
+		default:
+			other = append(other, line)
+		}
+	}
+	return held, other
+}
+
+// milestoneNews says what a fetch did to milestone files. Names, not counts: a
+// round of work you are in has changed, and that is a name.
+func milestoneNews(f refsync.MilestonesFetched, merged []string) []string {
+	var parts []string
 	if len(merged) > 0 {
 		parts = append(parts, "your edit of "+strings.Join(merged, ", ")+" was refused, a teammate wrote first; merged into theirs, sent next")
 	}
@@ -152,9 +162,7 @@ func (m *Model) announceMilestones(f refsync.MilestonesFetched, merged, tickets 
 	if len(f.Conflicts) > 0 {
 		parts = append(parts, fmt.Sprintf("%d milestone edit(s) of an older build clashed with yours, yours kept", len(f.Conflicts)))
 	}
-	if len(parts) > 0 {
-		m.flash(strings.Join(parts, "; "))
-	}
+	return parts
 }
 
 // refTick re-arms the background fetch.
@@ -164,13 +172,13 @@ func refTick() tea.Cmd {
 
 type refTickMsg struct{}
 
-// announceArrivals says what arrived, and raises a desktop notification for a
+// arrivalNews says what arrived, and raises a desktop notification for a
 // ticket that has just become mine.
 //
 // Only mine, and only changed: a ticket that has been assigned to me since last
 // week is not news, and a board that pops up on every fetch teaches the user to
 // ignore it.
-func (m *Model) announceArrivals(arrivals []refsync.Arrival) {
+func arrivalNews(arrivals []refsync.Arrival) []string {
 	notifyOK := settings.Load().NotifyEnabled()
 	var mine []refsync.Arrival
 	for _, a := range arrivals {
@@ -179,7 +187,7 @@ func (m *Model) announceArrivals(arrivals []refsync.Arrival) {
 		}
 	}
 	if len(mine) == 0 {
-		return
+		return nil
 	}
 	for _, a := range mine {
 		if !notifyOK {
@@ -196,8 +204,7 @@ func (m *Model) announceArrivals(arrivals []refsync.Arrival) {
 	// something: taking the screen for it would interrupt them and could
 	// swallow the keystroke they were already typing.
 	if len(mine) == 1 {
-		m.flash(fmt.Sprintf("%s is yours: %s", ticket.Handle(mine[0].ID), mine[0].Title))
-		return
+		return []string{fmt.Sprintf("%s is yours: %s", ticket.Handle(mine[0].ID), mine[0].Title)}
 	}
-	m.flash(fmt.Sprintf("%d tickets were assigned to you", len(mine)))
+	return []string{fmt.Sprintf("%d tickets were assigned to you", len(mine))}
 }

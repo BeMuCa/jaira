@@ -6,3 +6,6 @@
 - ! Run 'jaira pull <id>' when a write says the ticket file is not the one your unsent write was made from (a checkout, reset or old editor buffer): it puts the queued write back and keeps the replaced file under .jaira's state directory.
 - Run 'jaira resolve <id>' after removing conflict marks by hand: it releases the held ticket.
 - Read the message after a send that says their version already says the rest: it names the value of yours that was dropped.
+- Read the board's news above the key hints: one line or more per fetch, held tickets first, and a ticket report stays until the board has shown it.
+- ! Pass only one of --take-ours and --take-theirs to 'jaira resolve': both together are now refused.
+- Run 'jaira resolve <id> --take-ours' or '--take-theirs' when 'merge-conflicts' was hand-edited into something that is not a list: it settles the parked fields instead of reporting a release that did not happen.

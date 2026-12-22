@@ -187,6 +187,22 @@ func writeGitAttributes(s *ticket.Store) (changed bool, err error) {
 	return true, nil
 }
 
+// conflictsOf reads the open conflicts of a ticket. A merge-conflicts value
+// that is not a list still marks it (outbox.Held holds it); the parked keys
+// then say which fields are open.
+func conflictsOf(d *ticket.Doc) (fields []string, marked, unreadable bool) {
+	fields, err := d.List(merge.FieldConflicts)
+	if err == nil {
+		return fields, len(fields) > 0, false
+	}
+	for _, k := range d.Keys() {
+		if f, ok := strings.CutPrefix(k, "conflict-theirs-"); ok {
+			fields = append(fields, f)
+		}
+	}
+	return fields, true, true
+}
+
 func newResolveCmd() *cobra.Command {
 	var takeOurs, takeTheirs bool
 	cmd := &cobra.Command{
@@ -212,32 +228,50 @@ conflict is open the ticket is not sent to the remote; settling it releases it.`
 			if err != nil {
 				return err
 			}
-			fields, _ := t.Doc().List(merge.FieldConflicts)
-			if len(fields) == 0 && refs != nil {
+			h := ticket.Handle(t.ID)
+			fields, marked, unreadable := conflictsOf(t.Doc())
+			if !marked && refs != nil {
 				// Marks taken out by hand: the queued write still has them
 				// and holds the ticket until the file is recorded again.
 				if e, ok := refs.Pending(t.ID); ok && len(e.Held()) > 0 {
-					if _, err := s.Mutate(t.ID, func(*ticket.Ticket) error { return nil }); err != nil {
+					if _, err := s.Mutate(t.ID, func(t *ticket.Ticket) error {
+						if _, marked, _ := conflictsOf(t.Doc()); marked {
+							return fmt.Errorf("%s got a conflict while being released; nothing was released, run resolve again", h)
+						}
+						return nil
+					}); err != nil {
 						return err
 					}
 					if g.jsonOut {
 						return emit(cmd.OutOrStdout(), map[string]any{"resolved": true, "took": "file", "fields": e.Held()})
 					}
-					fmt.Fprintf(cmd.OutOrStdout(), "%s: taken as the file has it; the ticket is no longer held.\n", ticket.Handle(t.ID))
+					fmt.Fprintf(cmd.OutOrStdout(), "%s: taken as the file has it; the ticket is no longer held.\n", h)
 					return nil
 				}
 			}
-			if len(fields) == 0 {
+			none := func() error {
 				if g.jsonOut {
 					return emit(cmd.OutOrStdout(), map[string]any{"conflicted": false, "id": t.ID})
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "%s has no outstanding conflicts.\n", ticket.Handle(t.ID))
+				fmt.Fprintf(cmd.OutOrStdout(), "%s has no outstanding conflicts.\n", h)
 				return nil
+			}
+			if !marked {
+				return none()
 			}
 
 			if takeOurs || takeTheirs {
 				_, err := s.Mutate(t.ID, func(t *ticket.Ticket) error {
 					d := t.Doc()
+					// Read again under the lock: a background merge may have
+					// added a conflict, which must not be released unseen.
+					fields, marked, unreadable = conflictsOf(d)
+					if !marked {
+						return nil
+					}
+					if takeTheirs && unreadable && len(fields) == 0 {
+						return fmt.Errorf("%s: %s is not a list and nothing of theirs is parked; nothing was released, --take-ours keeps the file as it is", h, merge.FieldConflicts)
+					}
 					for _, f := range fields {
 						key := "conflict-theirs-" + f
 						theirs, ok, _ := d.Scalar(key)
@@ -263,6 +297,9 @@ conflict is open the ticket is not sent to the remote; settling it releases it.`
 				if err != nil {
 					return err
 				}
+				if !marked {
+					return none()
+				}
 				side := "ours"
 				if takeTheirs {
 					side = "theirs"
@@ -272,6 +309,9 @@ conflict is open the ticket is not sent to the remote; settling it releases it.`
 				}
 				fmt.Fprintf(cmd.OutOrStdout(), "Resolved %d field(s) in favour of %s.\n", len(fields), side)
 				return nil
+			}
+			if unreadable && !g.jsonOut {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s is not a list, so the ticket stays held. What is parked is below.\n", merge.FieldConflicts)
 			}
 
 			type row struct {
@@ -304,5 +344,6 @@ conflict is open the ticket is not sent to the remote; settling it releases it.`
 	}
 	cmd.Flags().BoolVar(&takeOurs, "take-ours", false, "keep this side's values")
 	cmd.Flags().BoolVar(&takeTheirs, "take-theirs", false, "adopt the incoming values")
+	cmd.MarkFlagsMutuallyExclusive("take-ours", "take-theirs")
 	return cmd
 }

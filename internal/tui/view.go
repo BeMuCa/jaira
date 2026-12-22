@@ -1126,10 +1126,6 @@ func (m *Model) statusBar() string {
 	if len(m.warnings) > 0 {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
 	}
-	// Something arrived while you were looking at something else.
-	if line := m.flashLine(); line != "" {
-		prefix += styAsks.Render("● " + line + " ")
-	}
 	// Finished tickets waiting to be filed. The board says how many and which
 	// command cuts them; it never files anything itself, because filing is a
 	// statement about bookkeeping that somebody makes days after the work — and
@@ -1148,6 +1144,22 @@ func (m *Model) statusBar() string {
 			lines[i] = prefix + styMeta.Render(l)
 		} else {
 			lines[i] = styMeta.Render(l)
+		}
+	}
+	// Something arrived while you were looking at something else. On lines of
+	// its own, wrapped: beside the hints it was cut at the right edge and
+	// pushed the keys into a column.
+	if news := m.flashLine(); news != "" {
+		var above []string
+		for _, n := range strings.Split(news, "\n") {
+			for _, l := range strings.Split(wrap("● "+n, max(1, m.width), 2), "\n") {
+				above = append(above, styAsks.Render(l))
+			}
+		}
+		lines = append(above, lines...)
+		if len(m.unseenHeld)+len(m.unseen) > 0 {
+			// Now it is on screen: its time starts here.
+			m.unseenHeld, m.unseen, m.flashAt = nil, nil, time.Now()
 		}
 	}
 	return strings.Join(lines, "\n")

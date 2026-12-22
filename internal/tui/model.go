@@ -301,6 +301,9 @@ type Model struct {
 	// finds the same ones does not say it again.
 	twinned string
 	flashAt time.Time
+	// unseenHeld and unseen are ticket reports not yet drawn on the board:
+	// until then the flash neither ages out nor is replaced without them.
+	unseenHeld, unseen []string
 
 	// watch carries filesystem events. A watcher is more responsive than the
 	// timer, but the timer stays as a backstop because change notifications are
@@ -1055,6 +1058,17 @@ func (m *Model) readyToFile() int { return lane.ReadyToFile(m.lanes, m.tickets) 
 // flash puts a line on the board without taking the screen.
 func (m *Model) flash(msg string) { m.flashMsg, m.flashAt = msg, time.Now() }
 
+// union appends the lines of add that are not in have: a held ticket is
+// reported by every fetch.
+func union(have, add []string) []string {
+	for _, l := range add {
+		if !slices.Contains(have, l) {
+			have = append(have, l)
+		}
+	}
+	return have
+}
+
 // flashTwins says, once per set of twins, that two milestones share a name and
 // how to end it. The same twins found again on the next reload stay quiet.
 func (m *Model) flashTwins() {
@@ -1079,7 +1093,7 @@ func (m *Model) flashTwins() {
 
 // flashLine returns what to show, or "" once it has been up long enough.
 func (m *Model) flashLine() string {
-	if m.flashMsg == "" || time.Since(m.flashAt) > flashFor {
+	if m.flashMsg == "" || len(m.unseenHeld)+len(m.unseen) == 0 && time.Since(m.flashAt) > flashFor {
 		return ""
 	}
 	return m.flashMsg
@@ -1147,28 +1161,29 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.refRejected(msg)
 		return m, nil
 	case refFetchedMsg:
-		if msg.err != nil {
-			// A remote that cannot be reached is the normal state the outbox
-			// exists for, and a board that said so every minute would be
-			// noise. Anything else is worth one line.
-			m.notify(msg.err.Error(), true)
-			return m, nil
-		}
-		before := m.flashAt
-		m.announceMilestones(msg.milestones, msg.merged, msg.tickets)
-		m.announceArrivals(msg.arrivals)
+		// One block for the whole fetch: a second flash would replace the
+		// first, and a merge or a dropped value is reported only once.
+		// Ticket reports the board has not drawn yet are carried along.
+		m.unseenHeld = union(m.unseenHeld, msg.held)
+		m.unseen = union(m.unseen, msg.tickets)
+		news := slices.Concat(m.unseenHeld, m.unseen, milestoneNews(msg.milestones, msg.merged), arrivalNews(msg.arrivals))
 		if re := msg.warn; re != nil {
 			// The same words as 'jaira fetch': without them the board retries
 			// every few minutes in silence while the person believes the
-			// milestone reaches their teammates. On the status line beside the
-			// fetch's other news, not as a message: this arrives in the
-			// background, and a message would take the keys of whatever the
-			// person is typing.
-			news := re.Warning()
-			if m.flashAt != before {
-				news = m.flashMsg + "; " + news // this fetch's own news first
-			}
-			m.flash(news)
+			// milestone reaches their teammates. On the status line, not as a
+			// message: this arrives in the background, and a message would
+			// take the keys of whatever the person is typing.
+			news = append(news, re.Warning())
+		}
+		if len(news) > 0 {
+			m.flash(strings.Join(news, "\n"))
+		}
+		if msg.err != nil {
+			// A remote that cannot be reached is the normal state the outbox
+			// exists for, and a board that said so every minute would be
+			// noise. Anything else is worth one line, with what the flush
+			// had already done under it.
+			m.notify(strings.Join(slices.Concat([]string{msg.err.Error()}, msg.held, msg.tickets), "\n"), true)
 		}
 		// A teammate's 'jaira people alias' or 'rename' arrives with this
 		// fetch: the names the board shows and filters by are read again.

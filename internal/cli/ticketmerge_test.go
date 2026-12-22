@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/merge"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // bothHoldATicket is two clones that both have the same ticket as a file.
@@ -160,5 +162,157 @@ func TestResolveTakeTheirsKeepsExternalWellFormed(t *testing.T) {
 	raw, _, _ := got.Doc().Scalar("external")
 	if raw != "GH-1" {
 		t.Errorf("external is %q\n%s", raw, got.Doc().Bytes())
+	}
+}
+
+func adaFile(t *testing.T, ada, id string) string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(ada, ".jaira", "tickets", id+"*.md"))
+	if err != nil || len(paths) != 1 {
+		t.Fatalf("ada's file: %v %v", paths, err)
+	}
+	return paths[0]
+}
+
+func rewrite(t *testing.T, path, old, new string) {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), old) {
+		t.Fatalf("no %q in:\n%s", old, b)
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(string(b), old, new, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A merge-conflicts value that is not a list holds the ticket (outbox.Held):
+// resolve must really release it or say that it did not.
+func TestResolveOfAnUnreadableConflictList(t *testing.T) {
+	for _, value := range []string{"goal", "{goal: x}", ""} {
+		for _, side := range []string{"ours", "theirs"} {
+			t.Run(value+" "+side, func(t *testing.T) {
+				ada, grace, id := bothHoldATicket(t)
+				say(t, grace, "set", id, "goal=TEAM")
+				say(t, ada, "set", id, "goal=MINE")
+				path := adaFile(t, ada, id)
+				b, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				doc := string(b)
+				from := strings.Index(doc, "merge-conflicts:")
+				to := strings.Index(doc[from:], "goal") + from + len("goal\n")
+				rewrite(t, path, doc[from:to], "merge-conflicts: "+value+"\n")
+
+				if out := say(t, ada, "resolve", id); strings.Contains(out, "no longer held") || !strings.Contains(out, "not a list") {
+					t.Errorf("plain resolve says:\n%s", out)
+				}
+				out := say(t, ada, "resolve", id, "--take-"+side)
+				if strings.Contains(out, "taken as the file has it") {
+					t.Errorf("claims a release:\n%s", out)
+				}
+				want := map[string]string{"ours": "MINE", "theirs": "TEAM"}[side]
+				say(t, ada, "set", id, "context=more")
+				if got := remoteTicket(t, grace, id); got.Goal != want || got.Context != "more" {
+					t.Errorf("remote has goal %q context %q\n%s", got.Goal, got.Context, out)
+				}
+			})
+		}
+	}
+}
+
+// Unreadable and nothing parked: there is no theirs to take, so nothing is released.
+func TestResolveTakeTheirsWithNothingParkedRefuses(t *testing.T) {
+	ada, grace, id := bothHoldATicket(t)
+	say(t, grace, "set", id, "goal=TEAM")
+	say(t, ada, "set", id, "goal=MINE")
+	path := adaFile(t, ada, id)
+	d, err := ticket.ParseDoc(fileBytes(t, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Remove("conflict-theirs-goal"); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Remove(merge.FieldConflicts); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetScalar(merge.FieldConflicts, "goal"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, d.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, ada, "resolve", id, "--take-theirs"); err == nil {
+		t.Errorf("not refused:\n%s", out)
+	}
+	say(t, ada, "resolve", id, "--take-ours")
+	if got := remoteTicket(t, grace, id); got.Goal != "MINE" {
+		t.Errorf("remote has goal %q", got.Goal)
+	}
+}
+
+// A conflict added while resolve waits for the ticket lock is not released unseen.
+func TestResolveReadsTheConflictsUnderTheLock(t *testing.T) {
+	ada, grace, id := bothHoldATicket(t)
+	say(t, grace, "set", id, "goal=TEAM")
+	say(t, ada, "set", id, "goal=MINE")
+	path := adaFile(t, ada, id)
+	s, err := ticket.At(ada)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, err := s.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := s.Lock(tk.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan string)
+	go func() {
+		out, err := runCLI(t, ada, "resolve", id, "--take-theirs")
+		done <- fmt.Sprint(out, err)
+	}()
+	time.Sleep(500 * time.Millisecond) // resolve has read and waits
+	d, err := ticket.ParseDoc(fileBytes(t, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetList(merge.FieldConflicts, []string{"goal", "context"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetScalar("conflict-theirs-context", "LATE"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, d.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	unlock()
+	out := <-done
+	if got := string(fileBytes(t, path)); !strings.Contains(got, "context: LATE") || strings.Contains(got, "conflict-theirs-") {
+		t.Errorf("the late conflict was not settled: %s\n%s", out, got)
+	}
+}
+
+func fileBytes(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestResolveRefusesBothSides(t *testing.T) {
+	ada, grace, id := bothHoldATicket(t)
+	say(t, grace, "set", id, "goal=TEAM")
+	say(t, ada, "set", id, "goal=MINE")
+	if out, err := runCLI(t, ada, "resolve", id, "--take-ours", "--take-theirs"); err == nil {
+		t.Errorf("not refused:\n%s", out)
 	}
 }
