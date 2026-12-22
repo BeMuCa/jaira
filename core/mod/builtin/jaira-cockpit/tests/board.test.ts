@@ -3,7 +3,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { durationOf, stoneSize } from '../hooks/overview.ts'
-import { ANSWERED_MS, answer as answerThread, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
+import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
 
 // A world beneath the plugin: a repository at /repo with a board, jaira, git
 // and Herdr answering from memory, and every command the plugin runs
@@ -67,6 +67,10 @@ type World = {
   store: Map<string, unknown>
   // A key prefix whose writes the store refuses with an error.
   storeRefuses?: string
+  // The session's id, where /clear gave it another.
+  session?: string
+  // Run once, between a versioned read and the write that follows it.
+  beforeSet?: (store: Map<string, unknown>) => void
   // The store fails altogether: no read, no write.
   storeFails?: boolean
   // jaira list fails.
@@ -276,18 +280,33 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   }
   const hasBoard = opts.board ?? true
   // The store, readable by the test; insertion order kept as the engine's is.
+  // A key's version is the write it last had; w.beforeSet is another session
+  // writing between this one's read and its write.
+  const versions = new Map<string, number>()
+  let writes = 0
+  const versionOf = (key: string) => (w.store.has(key) ? versions.get(key) ?? 1 : 0)
   const broken = () => {
     if (w.storeFails) throw new Error('store I/O')
   }
   on('store.get', ($, e) => {
     broken()
-    return { value: w.store.get(e.key) }
+    const value = w.store.get(e.key)
+    return { value, ...((e as { isVersioned?: true }).isVersioned ? { version: versionOf(e.key) } : {}) } as never
   })
   on('store.set', ($, e) => {
     broken()
     if (w.storeRefuses !== undefined && e.key.startsWith(w.storeRefuses)) throw new Error('store full')
-    w.store.set(e.key, e.value)
-    return { value: undefined } as never
+    const { ifVersion } = e as { ifVersion?: number }
+    if (ifVersion !== undefined && w.beforeSet !== undefined) {
+      const other = w.beforeSet
+      w.beforeSet = undefined
+      other(w.store)
+      versions.set(e.key, 1_000 + ++writes)
+    }
+    if (ifVersion !== undefined && ifVersion !== versionOf(e.key)) return { value: { isSet: false, version: versionOf(e.key) } } as never
+    w.store.set(e.key, JSON.parse(JSON.stringify(e.value)))
+    versions.set(e.key, 1_000 + ++writes)
+    return { value: ifVersion === undefined ? undefined : { isSet: true, version: versionOf(e.key) } } as never
   })
   on('store.delete', ($, e) => {
     broken()
@@ -335,7 +354,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('turn.complete', ($, e) => ({ text: e.answer, ...(e.usage ? { usage: e.usage } : {}) }))
   on('session.cwd', () => ({ value: '/repo' }))
   on('session.repo', () => ({ value: { root: '/repo', remote: null, internal: false, name: null } }))
-  on('session.id', () => ({ value: 'abcdef123456' }))
+  on('session.id', () => ({ value: w.session ?? 'abcdef123456' }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: w.usage.tokens, window: 1_000_000 }, rateLimits: w.usage.rateLimits } }))
   on('fs.exists', ($, e) => ({ value: (hasBoard && e.path === '/repo/.jaira') || (e.path === SPAWN && opts.spawn !== false) || (e.path === SOCKET && opts.socket !== false) || w.files.has(e.path) }))
   on('fs.read', ($, e) => (w.files.has(e.path) ? { value: w.files.get(e.path)! } : { deny: 'no such file' }))
@@ -4489,7 +4508,7 @@ describe('open questions with their ticket and options (1M3X77)', () => {
     const again = file(ts, f({ thread: 1, question: 'Welche Farbe?' }), 2)
     expect(asksOf(again)).toEqual([{ thread: 1, title: 'Release', question: 'Welche Farbe?', options: [] }])
     // Answered by a filing, or by a pick: nothing of it is left.
-    for (const done of [file(ts, f({ thread: 1, answered: [1] }), 2), answerThread(ts, 1, 2)]) {
+    for (const done of [file(ts, f({ thread: 1, answered: [1] }), 2), answerThread(ts, new Set([askKey(asksOf(ts)[0]!)]), 2)]) {
       expect(asksOf(done)).toEqual([])
       expect(Object.keys(done[0]!).sort()).toEqual(['id', 'lastTurn', 'lines', 'title'])
     }
@@ -4581,6 +4600,380 @@ describe('open questions with their ticket and options (1M3X77)', () => {
   })
 })
 
+describe('questions the teamlead writes, kept for the board (2AYQY0)', () => {
+  const LIST = 'questions:/repo'
+  const DIR = '/home/a/.jaira/questions/'
+  const QUIET = '{"thread": null, "title": "T", "line": "l", "ticket": null, "question": null, "answered": []}'
+  const Q = 'needs you: MG677R | Merge today?\nCI is green, one note is open.\n1. Yes (Recommended)\n2. Tomorrow'
+  const paneText = async ($: Test$) => {
+    const pane = await $.ui.mount(ASKS_PANE)
+    const text = (await pane.find({ type: 'Box' }))!.text
+    await pane.unmount()
+    return text
+  }
+  const records = (w: World) => [...w.files].filter(([k]) => k.startsWith(DIR)).map(([, v]) => JSON.parse(v) as Record<string, unknown>)
+  const says = async ($: Test$, w: World, text: string, reply: string) => {
+    await $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+    await answer($, reply)
+    await w.clock.settle()
+  }
+  const told = (w: World) => w.contexts.flat().filter(c => c.startsWith('open questions'))
+  const notes = (w: World, id = 'MG677R') => ran(w, 'jaira', 'note', id).map(r => r[3])
+
+  test('stands whole in the pane after an agent\'s turn too, without a model call; several are kept one by one', async ($, on) => {
+    const w = world(on)
+    w.shows['MG677R'] = { title: 'cache key' }
+    await startSession($)
+    await answer($, `Worker is done.\n\n${Q}\n\nneeds you: Popup or page?`)
+    await w.clock.settle()
+    expect(w.modelCalls).toBe(0)
+    const text = await paneText($)
+    for (const part of ['MG677R', 'cache key', 'Merge today?', 'CI is green, one note is open.', 'Yes (Recommended)', 'Tomorrow', 'Popup or page?']) expect(text).toContain(part)
+    expect(records(w).map(r => [r.ticket, r.title, r.question, r.recommended, r.answer])).toEqual([
+      [null, 'Popup or page?', 'Popup or page?', null, null],
+      ['MG677R', 'cache key', 'Merge today?\nCI is green, one note is open.', 'Yes (Recommended)', null],
+    ])
+  })
+
+  test('the cheap model reads only the rest of the answer, and still finds a question in another form', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    w.model = '{"thread": null, "title": "Logo", "line": "l", "ticket": null, "question": "Wie gross?", "answered": []}'
+    await says($, w, 'Und das Logo?', `Wie gross?\n\n${Q}`)
+    expect(w.modelCalls).toBe(1)
+    expect(w.prompts[0]).not.toContain('CI is green')
+    const text = await paneText($)
+    expect(text).toContain('Wie gross?')
+    expect(text).toContain('Merge today?')
+  })
+
+  test('a new session of the project shows them at once, with the last answers, and tells the model in one line', async ($, on) => {
+    const thread = { id: 4, title: 'Merge today?', lines: [], question: 'Merge today?', written: true, body: 'CI is green.', about: 'MG677R', aboutTitle: 'cache key', options: ['Yes', 'No'], askedAt: 900_000, lastTurn: 7, session: 'gone' }
+    const subject = { id: 5, title: 'talked about elsewhere', lines: [], lastTurn: 1, session: 'gone' }
+    const over = { thread: 3, title: 'Logo', question: 'Logo?', options: ['a'], answer: 'the blue one', answeredAt: 950_000, settled: 'answered' }
+    const w = world(on, { store: { [LIST]: { threads: [thread, subject], done: [over] } } })
+    w.model = QUIET
+    await startSession($)
+    const text = await paneText($)
+    for (const part of ['Merge today?', 'CI is green.', 'Yes', 'Logo?', 'the blue one']) expect(text).toContain(part)
+    expect((await $.command.run(typed('threads'))).text).not.toContain('talked about elsewhere')
+    await says($, w, 'Hallo', 'ok')
+    await says($, w, 'Und weiter?', 'ok')
+    // Once: the list has not changed since.
+    expect(told(w)).toEqual(['open questions to the person (whole in /home/a/.jaira/questions): MG677R Merge today?'])
+    const pane = await $.ui.mount(ASKS_PANE)
+    await pane.press({ key: 'ask-4-done' })
+    await w.clock.settle()
+    await says($, w, 'Gut', 'ok')
+    expect(told(w).slice(1)).toEqual(['open questions to the person: none'])
+    expect(records(w)).toMatchObject([{ answer: null, settled: 'dismissed' }])
+    expect(notes(w)).toEqual([])
+  })
+
+  test('a prompt that never entered did not tell the model', async ($, on) => {
+    const w = world(on)
+    w.model = QUIET
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    w.drops = true
+    await $.prompt.submit({ text: 'a', origin: { kind: 'composer' }, wait: false })
+    w.drops = false
+    await $.prompt.submit({ text: 'b', origin: { kind: 'composer' }, wait: false })
+    expect(told(w)).toHaveLength(2)
+  })
+
+  test('no question: nothing is added to a prompt', async ($, on) => {
+    const w = world(on)
+    w.model = QUIET
+    await startSession($)
+    await says($, w, 'Hallo', 'ok')
+    expect(told(w)).toEqual([])
+  })
+
+  for (const [name, reply, model, want] of [
+    ['by its number, as the cheap model quotes it', 'gut, 2 bitte', '{"thread": 1, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "2"}]}', 'Tomorrow'],
+    ['in words the model made up: the message itself', 'lieber nicht', '{"thread": 1, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}', 'lieber nicht'],
+    ['after the prompt\'s opening words, with no model needed', 'MG677R Merge today?: 1', 'broken', 'Yes (Recommended)'],
+  ] as const) {
+    test(`an answer in the chat goes onto the ticket and into the record: ${name}`, async ($, on) => {
+      const w = world(on)
+      await startSession($)
+      await answer($, Q)
+      await w.clock.settle()
+      await w.clock.advance(5 * 60_000)
+      w.model = model
+      await says($, w, reply, 'ok')
+      expect(notes(w)).toEqual([`answer: Merge today? -> ${want}`])
+      expect(records(w)).toMatchObject([{ answer: want, settled: 'answered', waited_min: 5 }])
+      expect(await paneText($)).toContain('No question is waiting for you.')
+    })
+  }
+
+  test('a pick in the pane is noted on the ticket and names the question to the session', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-1' })
+    await w.clock.settle()
+    expect(w.submitted).toContain('MG677R Merge today?: Tomorrow')
+    expect(notes(w)).toEqual(['answer: Merge today? -> Tomorrow'])
+    expect(records(w)).toMatchObject([{ answer: 'Tomorrow', followed: false }])
+  })
+
+  test('a question asked again in the turn that answered another stays open', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    w.model = '{"thread": 1, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "hm"}]}'
+    await says($, w, 'hm', Q)
+    expect(await paneText($)).toContain('? Merge today?')
+    expect(notes(w)).toEqual([])
+  })
+
+  const DIALOG = { tool: 'AskUserQuestion', questions: [{ question: 'Merge MG677R?', header: 'Merge', multiSelect: false, options: [{ label: 'Yes', description: 'today' }, { label: 'No', description: 'later' }] }] } as never
+  test('AskUserQuestion: what the person picked is recorded and noted', async ($, on) => {
+    const w = world(on)
+    w.answer = 'No'
+    await startSession($)
+    expect((await $.tool.call(DIALOG)).text).toBe('No')
+    await w.clock.settle()
+    expect(w.asked).toHaveLength(1)
+    expect(notes(w)).toEqual(['answer: Merge MG677R? -> No - later'])
+    expect(records(w)).toMatchObject([{ question: 'Merge MG677R?', options: ['Yes - today', 'No - later'], answer: 'No - later' }])
+    expect(await paneText($)).toContain('No question is waiting for you.')
+  })
+  test('AskUserQuestion dismissed: the question stays open in the pane', async ($, on) => {
+    const w = world(on)
+    w.answer = ''
+    await startSession($)
+    await $.tool.call(DIALOG)
+    await w.clock.settle()
+    expect(await paneText($)).toContain('? Merge MG677R?')
+  })
+  test('a worker asking in its own tab: recorded, on no list', async ($, on) => {
+    const w = world(on)
+    w.answer = 'Yes'
+    await startSession($)
+    await $.prompt.submit({ text: '/jaira-worker K7P2QX', origin: { kind: 'composer' }, wait: false })
+    await $.tool.call(DIALOG)
+    expect(records(w)).toMatchObject([{ ticket: 'MG677R', answer: 'Yes - today' }])
+    expect(w.store.has(LIST)).toBe(false)
+  })
+
+  test('two sessions writing at once: neither question is lost', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    w.beforeSet = store => store.set(LIST, { threads: [{ id: 1, title: 'theirs?', lines: [], question: 'theirs?', written: true, options: [], askedAt: 1, lastTurn: 1, session: 'other' }], done: [] })
+    await answer($, Q)
+    await w.clock.settle()
+    const { threads } = w.store.get(LIST) as { threads: { id: number; question: string }[] }
+    expect(threads.map(x => [x.id, x.question])).toEqual([[1, 'theirs?'], [2, 'Merge today?']])
+    expect(await paneText($)).toContain('theirs?')
+  })
+  test('what another session answered leaves this one\'s pane within the minute', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    w.store.set(LIST, { threads: [], done: [] })
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(await paneText($)).toContain('No question is waiting for you.')
+  })
+
+  // Another session settled the question, or put another one on its thread,
+  // since it was drawn or read here.
+  const changed: [string, unknown[]][] = [
+    ['gone', []],
+    ['replaced', [{ id: 1, title: 'Drop?', lines: [], question: 'Drop the table?', written: true, about: 'K7P2QX', aboutTitle: 'x', options: ['Yes (Recommended)', 'No'], askedAt: 2_000_000, lastTurn: 1, session: 'other' }]],
+  ]
+  for (const [how, threads] of changed) {
+    test(`a pick on a question ${how} by now answers nothing and says so`, async ($, on) => {
+      const w = world(on)
+      await startSession($)
+      await answer($, Q)
+      await w.clock.settle()
+      const pane = await $.ui.mount(ASKS_PANE)
+      w.store.set(LIST, { threads, done: [] })
+      await pane.press({ key: 'ask-1-0' })
+      await w.clock.settle()
+      expect(w.submitted).toEqual([])
+      expect(ran(w, 'jaira', 'note')).toEqual([])
+      expect(w.toasts.some(x => x.startsWith('That question is no longer open'))).toBe(true)
+      expect((w.store.get(LIST) as { threads: unknown[] }).threads).toHaveLength(threads.length)
+    })
+    test(`the chat's answer to a question ${how} while the model was asked is no other question's`, async ($, on) => {
+      const w = world(on)
+      await startSession($)
+      await answer($, Q)
+      await w.clock.settle()
+      w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "ja"}]}'
+      w.modelHeld = []
+      await $.prompt.submit({ text: 'ja', origin: { kind: 'composer' }, wait: false })
+      await answer($, 'ok')
+      await w.clock.settle()
+      w.store.set(LIST, { threads, done: [] })
+      w.modelHeld.splice(0).forEach(go => go())
+      await w.clock.settle()
+      expect(ran(w, 'jaira', 'note')).toEqual([])
+      expect(w.toasts.some(x => x.startsWith('That question is no longer open'))).toBe(true)
+      expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toHaveLength(threads.length)
+    })
+    for (const [form, text] of [['in the person\'s words', 'ja'], ['with the question named', 'MG677R Popup or page?: ja']] as const) {
+      test(`the chat's answer ${form} to a question ${how} during the turn is no other question's, and that is said`, async ($, on) => {
+        const w = world(on)
+        await startSession($)
+        await answer($, 'needs you: MG677R | Popup or page?')
+        await w.clock.settle()
+        w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "ja"}]}'
+        await $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+        w.store.set(LIST, { threads, done: [] })
+        await w.clock.advance(61_000)
+        await answer($, 'ok')
+        await w.clock.settle()
+        expect(ran(w, 'jaira', 'note')).toEqual([])
+        expect(w.toasts.some(x => x.startsWith('That question is no longer open'))).toBe(true)
+        expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toHaveLength(threads.length)
+      })
+    }
+  }
+  for (const text of ['yes', 'MG677R Accept?: yes']) {
+    test(`'${text}' in the chat, and the same turn moves the ticket on: the answer is kept`, async ($, on) => {
+      const w = world(on)
+      w.shows['MG677R'] = { status: 'signoff', title: 'x' }
+      await startSession($)
+      await answer($, 'needs you: MG677R | Accept?')
+      await w.clock.settle()
+      w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}'
+      await $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+      w.shows['MG677R'] = { status: 'done', title: 'x' }
+      w.tickets = w.tickets.filter(x => (x as { handle: string }).handle !== 'MG677R')
+      await answer($, 'Accepted.')
+      await w.clock.settle()
+      expect(notes(w)).toEqual(['answer: Accept? -> yes'])
+      expect(records(w)).toMatchObject([{ question: 'Accept?', answer: 'yes', settled: 'answered' }])
+      expect(w.toasts.filter(x => x.startsWith('That question'))).toEqual([])
+    })
+  }
+  test('answered in the chat and in a dialog of the same turn: the dialog\'s answer stands, and that is said', async ($, on) => {
+    const w = world(on)
+    w.answer = 'Yes'
+    await startSession($)
+    await answer($, 'needs you: MG677R | Merge now?')
+    await w.clock.settle()
+    w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}'
+    await $.prompt.submit({ text: 'yes', origin: { kind: 'composer' }, wait: false })
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [{ question: 'Merge now?', header: 'MG677R', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never)
+    await answer($, 'ok')
+    await w.clock.settle()
+    expect(notes(w)).toEqual(['answer: Merge now? -> Yes'])
+    expect(w.toasts.filter(x => x.startsWith('That question'))).toEqual(['That question already has an answer: Yes. A second one was not filed.'])
+  })
+  test('the reply asks another ticket the same words: the answer still settles the first', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await answer($, 'needs you: MG677R | Accept?')
+    await w.clock.settle()
+    w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}'
+    await says($, w, 'yes', 'needs you: K7P2QX | Accept?')
+    expect(notes(w)).toEqual(['answer: Accept? -> yes'])
+    expect(notes(w, 'K7P2QX')).toEqual([])
+  })
+  test('a dialog opened after the person wrote, and left open, is not answered by it', async ($, on) => {
+    const w = world(on)
+    w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "ja"}]}'
+    await startSession($)
+    await $.prompt.submit({ text: 'ja', origin: { kind: 'composer' }, wait: false })
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [{ question: 'Drop the table?', header: 'K7P2QX', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never)
+    await answer($, 'ok')
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'note')).toEqual([])
+    expect(await paneText($)).toContain('? Drop the table?')
+  })
+  test('AskUserQuestion answers its own question, not another ticket\'s in the same words', async ($, on) => {
+    const w = world(on)
+    w.answer = 'Yes'
+    await startSession($)
+    await answer($, 'needs you: K7P2QX | Merge now?')
+    await w.clock.settle()
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [{ question: 'Merge now?', header: 'MG677R', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never)
+    await w.clock.settle()
+    expect(notes(w, 'K7P2QX')).toEqual([])
+    expect(notes(w)).toEqual(['answer: Merge now? -> Yes'])
+    expect(await paneText($)).toContain('? Merge now?')
+  })
+  test('/clear starts another session: the model is reminded there', async ($, on) => {
+    const w = world(on)
+    w.model = QUIET
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    await says($, w, 'a', 'ok')
+    w.session = 'fedcba987654'
+    await says($, w, 'b', 'ok')
+    expect(told(w)).toHaveLength(2)
+  })
+
+  test('the store refusing: the question still shows here, is recorded, and the person is told', async ($, on) => {
+    const w = world(on)
+    w.storeRefuses = 'questions:'
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    expect(await paneText($)).toContain('Merge today?')
+    expect(records(w)).toHaveLength(1)
+    expect(w.toasts.some(x => x.includes('could not be stored'))).toBe(true)
+  })
+  test('a ticket that takes no note: the person is told, the answer is recorded', async ($, on) => {
+    const w = world(on)
+    w.worktrees = ''
+    w.disk['@/repo'] = 'ref-only'
+    w.pullFails = 'jaira: held by somebody else'
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-0' })
+    await w.clock.settle()
+    expect(w.toasts.some(x => x.startsWith('Your answer is not on MG677R'))).toBe(true)
+    expect(records(w)).toMatchObject([{ followed: true }])
+  })
+
+  test('the list an older build kept for this session moves into the project\'s, numbered on', async ($, on) => {
+    const old = { id: 1, title: 'Alt', lines: [], question: 'alt?', lastTurn: 3 }
+    const theirs = { id: 1, title: 'Neu', lines: [], question: 'neu?', lastTurn: 1, session: 'x' }
+    const w = world(on, { store: { 'threads:abcdef12': { turn: 3, threads: [old] }, [LIST]: { threads: [theirs], done: [] } } })
+    await startSession($)
+    expect((w.store.get(LIST) as { threads: { id: number }[] }).threads.map(x => x.id)).toEqual([1, 2])
+    expect(w.store.get('threads:abcdef12')).toEqual({ turn: 3 })
+    const text = await paneText($)
+    expect(text).toContain('alt?')
+    expect(text).toContain('neu?')
+  })
+
+  test('the answer on a ticket\'s own question is recorded too', async ($, on) => {
+    const w = world(on)
+    w.shows['K7P2QX'] = { updated_at: new Date(1_000_000 - 30 * 60_000).toISOString() }
+    w.tickets = [SIGNOFF, { ...HUMAN, question: 'Figurenblatt ok? 1) ja, so (Recommended) 2) Variante B' }, WORKING]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    await (await $.ui.mount(EXPLANATION('Answer on K7P2QX'))).press({ key: 'pick-K7P2QX-2' })
+    await w.clock.settle()
+    expect(records(w)).toMatchObject([{ ticket: 'K7P2QX', question: 'Figurenblatt ok?', options: ['ja, so (Recommended)', 'Variante B'], answer: 'Variante B', followed: false, waited_min: 30 }])
+  })
+  test('a ticket\'s question that is options alone is recorded with all of them', async ($, on) => {
+    const w = world(on)
+    w.tickets = [SIGNOFF, { ...HUMAN, question: '1) red (Recommended) 2) blue' }, WORKING]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    await (await $.ui.mount(EXPLANATION('Answer on K7P2QX'))).press({ key: 'pick-K7P2QX-1' })
+    await w.clock.settle()
+    expect(records(w)).toMatchObject([{ question: '1) red (Recommended) 2) blue', options: ['red (Recommended)', 'blue'], followed: true }])
+  })
+})
+
 describe('settling questions, their times and Translate (CSQXKR)', () => {
   const f = (o: Partial<Filing>): Filing => ({ thread: null, title: 'Release', line: '', ticket: null, question: null, about: null, options: [], answered: [], ...o })
   const NOW = new Date(2026, 10, 24, 9, 30).getTime()
@@ -4616,8 +5009,8 @@ describe('settling questions, their times and Translate (CSQXKR)', () => {
 
   test('what a change settled carries both times; a day later it is gone', () => {
     const before = file([], f({ question: 'a?', options: ['x'] }), 1, NOW - 60_000)
-    const done = settled(before, answerThread(before, 1, 2), NOW)
-    expect(done).toEqual([{ thread: 1, title: 'Release', question: 'a?', options: [], askedAt: NOW - 60_000, answeredAt: NOW }])
+    const done = settled(before, answerThread(before, new Set([askKey(asksOf(before)[0]!)]), 2), NOW)
+    expect(done).toEqual([{ thread: 1, title: 'Release', question: 'a?', options: ['x'], askedAt: NOW - 60_000, answeredAt: NOW }])
     // A new question on the same thread settles the one it replaces.
     expect(settled(before, file(before, f({ thread: 1, question: 'b?' }), 2, NOW), NOW).map(a => a.question)).toEqual(['a?'])
     expect(settled(before, before, NOW)).toEqual([])

@@ -24,7 +24,8 @@ import {
 } from './sessions.ts'
 import { filterWords, overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
-import { answer as answerThread, answerLine, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, listThreads, moved, parseFiling, recent, settled, tally, titled, untitled, watched, whenOf, type Ask, type Thread } from './threads.ts'
+import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf, type Written } from './asks.ts'
+import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
 
 // The engine follows `$` only into functions declared in this same file, and
 // a module hooks each event once: so every call on `$` is here, one hook per
@@ -147,10 +148,16 @@ let startedAt = 0
 let totals: Totals = emptyTotals()
 let turn = 0
 // The person's message of the turn running, for the threads.
-let personSaid: string | undefined
+// saw: the threads as they stood when it was sent - a question asked later
+// is none it can answer.
+let personSaid: { text: string; saw: Thread[] } | undefined
+// The project's list as last read or written, as this session sees it
+// (seenBy), and the questions settled in the last 24 hours, kept with it.
 let threads: Thread[] = []
-// The questions settled in the last 24 hours, kept with the threads.
 let done: Ask[] = []
+// The open questions as the model was last told them ('' for none), and the
+// session it was told in: /clear starts another one without a session.start.
+let toldAsks = { session: '', line: '' }
 // The Explain and Discuss chats this session opened, by their tab's label
 // (`<id>/explain`), with when: the tab goes once the chat has done its part.
 // copy is the ticket file pulled into the main checkout for the chat
@@ -1722,6 +1729,9 @@ async function decide($: EngineInterface, id: string, text: string, action: Acti
 }
 
 async function deciding($: EngineInterface, id: string, text: string, action: Action | undefined, share: number, dir: string, answers = false): Promise<void> {
+  // Read before the note, which moves it: when the question was last written.
+  const waits = answers ? await waitingTicket($, id) : undefined
+  const asked = waits === undefined ? undefined : parse<{ updated_at?: string }>((await run($, ['jaira', 'show', id, '--json'], dir))?.stdout ?? '')?.updated_at
   const done = await jaira($, dir, ['note', id, `decision: ${text}`])
   if (!done.ok) return fail($, `${t.decide} ${id}`, done.why)
   if (answers) {
@@ -1730,6 +1740,18 @@ async function deciding($: EngineInterface, id: string, text: string, action: Ac
     // worker started later reads.
     const cleared = await jaira($, dir, ['set', id, 'question='])
     if (!cleared.ok) return fail($, `${t.decide} ${id}`, cleared.why)
+    if (waits !== undefined) {
+      // Its first line is the question, unless the options open the text.
+      const read = questionChoices(waits.question, t.yes, t.no).split('\n')
+      const hasLead = read[1]?.startsWith('1) ') === true
+      const question = hasLead ? read[0]! : waits.question
+      const choices = hasLead ? read.slice(1) : read
+      const at = Date.parse(asked ?? '')
+      await record($, {
+        thread: 0, ticket: id, title: waits.title, question, options: choices.map(c => c.replace(/^\d+\) /, '')),
+        ...(Number.isNaN(at) ? {} : { askedAt: at }), answeredAt: await $.clock.now(), settled: 'answered', answer: text.replace(/^\d+\) /, ''),
+      })
+    }
     const worker = await toWorker($, id, `jaira-cockpit: ${id}: the person answered your question: ${text} (noted on the ticket as decision:, question cleared) - carry on`, dir)
     await say($, t.answeredTo(id, worker))
     await tell($, id, t.answerFor(id, text, worker), t.briefAnswered(id), { wrong: !('to' in worker) })
@@ -2487,52 +2509,264 @@ async function threadsKey($: EngineInterface): Promise<string> {
   return THREADS_PREFIX + (await sessionId($))
 }
 
-// One call of the cheap model per turn of the person's, never per agent
-// report: it files the turn under a thread and says where the thread stands.
-async function fileTurn($: EngineInterface, human: string, answer: string): Promise<void> {
-  const result = await $.model.complete({ model: 'haiku', prompt: classifyPrompt(threads, human, answer, Boolean(board)), maxTokens: 400 })
-  if (!result.isAnswered) return
-  const filing = parseFiling(result.text)
-  if (filing === undefined) return
-  await change($, (ts, now) => file(ts, board ? filing : { ...filing, ticket: null, about: null }, turn, now))
-  // The title of a ticket a question names, read once: the pane shows it
-  // beside the id. A ticket jaira does not know keeps the thread's title,
-  // and is not asked about again.
+// The project's threads and questions, in one entry every session shares, so
+// a new teamlead session has the questions of the one before (2AYQY0).
+const LIST_PREFIX = 'questions:'
+const LIST_TRIES = 20
+type List = { threads: Thread[]; done: Ask[] }
+
+// What a turn left behind. The questions the assistant wrote in the fixed form
+// are copied without a model, whoever started the turn. Then one call of the
+// cheap model per turn of the person's, never per agent report: it files the
+// turn under a thread, says which questions the person answered, and finds
+// one written in any other form.
+async function fileTurn($: EngineInterface, human: typeof personSaid, answer: string): Promise<void> {
+  const reply = human && answeredBy(asksOf(human.saw), human.text)
+  if (reply !== undefined) await late($, await settle($, new Map([[askKey(reply.ask), reply.words]])))
+  const saw = (human?.saw ?? []).filter(x => x.question !== undefined && x.id !== reply?.ask.thread)
+  // The list as it is, but with every question the person saw still on it.
+  const known = [...threads.filter(x => !saw.some(s => s.id === x.id)), ...saw].sort((a, b) => a.id - b.id)
+  const { asks: written, rest } = questionsIn(answer)
+  const asks = onBoard(written)
+  await fileAsks($, asks)
+  if (human !== undefined) await classify($, known, saw, asks, human.text, asks.length > 0 && rest === '' ? '(only questions, filed already)' : rest)
+  await lookTitles($)
+}
+
+async function classify($: EngineInterface, known: Thread[], saw: Thread[], asked: readonly Written[], human: string, answer: string): Promise<void> {
+  let text: string
+  try {
+    const result = await $.model.complete({ model: 'haiku', prompt: classifyPrompt(known, human, answer, Boolean(board)), maxTokens: 600 })
+    if (!result.isAnswered) return
+    text = result.text
+  } catch {
+    return
+  }
+  const read = parseFiling(text)
+  if (read === undefined) return
+  // Only a question the person saw can be answered by what they wrote, and
+  // one the assistant asked again after it was not.
+  const open = new Map(asksOf(saw.filter(x => !asked.some(a => isSame(x, a)))).map(a => [a.thread, a]))
+  const filing = { ...read, ...(board ? {} : { ticket: null, about: null }) }
+  // The person's own words: what the model says they are only where they are.
+  const said = (id: number) => {
+    const words = read.words?.[id]
+    return words !== undefined && human.includes(words) ? words : human
+  }
+  const me = await sessionId($)
+  const answers = new Map(read.answered.flatMap(id => { const a = open.get(id); return a === undefined ? [] : [[askKey(a), said(id)] as const] }))
+  // Read against the list as it is now: a question another session put on the
+  // thread since is not the one answered, and one that is gone is said.
+  let still: number[] = []
+  await change($, (ts, now) => {
+    still = asksOf(ts).filter(a => answers.has(askKey(a))).map(a => a.thread)
+    return file(ts, { ...filing, answered: still }, turn, now, me)
+  }, 'replaced', answers)
+  const met = new Set(still.map(id => askKey(open.get(id)!)))
+  await late($, new Map([...answers].filter(([key]) => !met.has(key))))
+}
+
+async function fileAsks($: EngineInterface, asks: readonly Written[]): Promise<void> {
+  if (asks.length === 0) return
+  const me = await sessionId($)
+  await change($, (ts, now) => filed(ts, asks, turn, now, me))
+}
+
+// Without a board a question is about no ticket.
+const onBoard = (asks: Written[]): Written[] => (board ? asks : asks.map(({ ticket: _, ...a }) => a))
+
+// The title of a ticket a question names, read once: the pane shows it
+// beside the id. A ticket jaira does not know keeps the thread's title,
+// and is not asked about again.
+async function lookTitles($: EngineInterface): Promise<void> {
   const b = board
-  const ids = untitled(threads)
-  if (!b || ids.length === 0) return
-  for (const id of ids) {
+  if (!b) return
+  for (const id of untitled(threads)) {
     const shown = await run($, ['jaira', 'show', id, '--json'], b.dir)
-    const title = shown?.exitCode === 0 ? titleOf(shown.stdout) : undefined
     // No answer at all - a timeout - is tried again after the next turn;
     // an answer without a title is not. The lane read with it is the one
     // the question waits on.
     if (shown === undefined) continue
-    threads = titled(threads, id, title ?? '', shown.exitCode === 0 ? standOf(shown.stdout).status : undefined)
+    const isKnown = shown.exitCode === 0
+    const isPersons = isKnown && asksOfTicket(shown.stdout, (lastLook?.boards ?? []).map(l => l.lanes))?.lane !== undefined
+    await change($, ts => titled(ts, id, (isKnown ? titleOf(shown.stdout) : undefined) ?? '', isKnown ? standOf(shown.stdout).status : undefined, isPersons))
   }
-  await keepThreads($)
 }
 
-// The threads stored for this session, and what the band and the 'Waiting
-// for you' pane draw from them.
-async function keepThreads($: EngineInterface): Promise<void> {
-  const key = await threadsKey($)
-  // Last, so that session.start drops the sessions heard from longest ago.
-  await setLast($, key, { turn, threads, done })
-  await showThreads($)
+// The model's own question dialog: its questions are filed before it opens,
+// so one that is dismissed, or a session that ends under it, leaves them open,
+// and settled with what the person picked. A worker asking in its own tab has
+// no list; its questions are recorded only.
+async function dialog($: EngineInterface, input: unknown): Promise<(result: unknown) => Promise<void>> {
+  const worker = await carries($) ? carrying : undefined
+  const asks = worker === undefined ? onBoard(dialogQuestions(input)) : dialogQuestions(input)
+  const askedAt = await $.clock.now()
+  let keys = new Map<string, string>()
+  if (worker === undefined) {
+    await fileAsks($, asks)
+    // Its own questions alone: another ticket may have one in the same words.
+    keys = new Map(threads.flatMap(x => {
+      const a = asks.find(q => isSame(x, q))
+      return a === undefined ? [] : [[a.title, askKey(asksOf([x])[0]!)] as const]
+    }))
+    $.clock.after(0, () => void lookTitles($))
+  }
+  return async result => {
+    const answers = dialogAnswers(result)
+    if (worker === undefined) {
+      await late($, await settle($, new Map([...answers].flatMap(([title, said]) => (keys.has(title) ? [[keys.get(title)!, said] as const] : [])))))
+      return
+    }
+    const answeredAt = await $.clock.now()
+    for (const [i, a] of asks.entries()) {
+      const said = answers.get(a.title)
+      await record($, { ticket: worker.ticket, ...a, thread: i + 1, question: a.title, askedAt, ...(said !== undefined ? { answeredAt, answer: chosen(a.options, said), settled: 'answered' as const } : {}) })
+    }
+  }
+}
+
+// One change of the project's list, written only over the state it was worked
+// out from: another session's write in between is read and the change worked
+// out again, so neither overwrites the other. Where the store fails the
+// change still holds in this session.
+async function commit($: EngineInterface, f: (l: List, now: number) => List): Promise<{ before: List; after: List }> {
+  const me = await sessionId($)
+  const take = (l: List) => {
+    threads = seenBy(l.threads, me)
+    done = l.done
+  }
+  try {
+    const key = LIST_PREFIX + (await project($))
+    for (let i = 0; i < LIST_TRIES; i++) {
+      // A Claude Code whose store has no versions (2.1.329) answers the value
+      // alone; there the write is a plain one.
+      const held = (await $.store.get(key, { isVersioned: true })) as { value?: unknown; version?: number } | List | undefined
+      const version = held !== undefined && 'version' in held ? held.version : undefined
+      const before = (version === undefined ? held : (held as { value?: unknown }).value) as List | undefined ?? { threads: [], done: [] }
+      const after = f(before, await $.clock.now())
+      let isSet = true
+      if (after !== before && version === undefined) await $.store.set(key, after)
+      else if (after !== before) isSet = (await $.store.set(key, after, { ifVersion: version! })).isSet
+      if (isSet) {
+        take(after)
+        return { before, after }
+      }
+    }
+  } catch {}
+  const now = await $.clock.now()
+  const before = { threads, done }
+  const after = f(before, now)
+  take(after)
+  if (after !== before) $.ui.toast(t.asksNotStored)
+  return { before, after }
 }
 
 // The threads after a change, and every question it settled moved to the
 // pane's 'Answered' (CSQXKR): a pick, a filing, x, or its ticket moving on.
-// The change is worked out from the threads as they are after the clock is
-// read, with no await between, so two changes never overwrite each other.
-async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thread[]): Promise<void> {
-  const now = await $.clock.now()
-  const next = f(threads, now)
-  if (next.length === threads.length && next.every((x, i) => x === threads[i])) return
-  done = recent([...settled(threads, next, now), ...done], now)
-  threads = next
-  await keepThreads($)
+// how: what settled them; answers: the person's words, by askKey. A question
+// asked or settled is recorded, and an answer noted on its ticket. Answers
+// what it settled.
+async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thread[], how?: Settled, answers?: ReadonlyMap<string, string>): Promise<Ask[]> {
+  let over: Ask[] = []
+  const { before, after } = await commit($, (l, now) => {
+    const next = f(l.threads, now)
+    over = []
+    if (next.length === l.threads.length && next.every((x, i) => x === l.threads[i])) return l
+    over = settled(l.threads, next, now, how, answers)
+    return { threads: next, done: recent([...over, ...l.done], now) }
+  })
+  if (after === before) return over
+  // Last, so that session.start drops the sessions heard from longest ago.
+  try {
+    await setLast($, await threadsKey($), { turn })
+  } catch {}
+  await showThreads($)
+  const was = new Set(asksOf(before.threads).map(a => JSON.stringify(a)))
+  for (const a of [...asksOf(after.threads).filter(x => !was.has(JSON.stringify(x))), ...over]) await record($, a)
+  noteAnswers($, over)
+  return over
+}
+
+// The person's words as the answer to exactly these questions (askKey).
+// Answers with those that are no longer open.
+async function settle($: EngineInterface, answers: ReadonlyMap<string, string>): Promise<Map<string, string>> {
+  if (answers.size === 0) return new Map()
+  const over = new Set((await change($, ts => answerThread(ts, answers, turn), 'answered', answers)).map(askKey))
+  return new Map([...answers].filter(([key]) => !over.has(key)))
+}
+
+// What the person said in the session to questions no longer open. One that
+// was settled without an answer - 'Accept?', and the same turn moved the
+// ticket - gets it now; of any other the person is told.
+async function late($: EngineInterface, answers: ReadonlyMap<string, string>): Promise<void> {
+  if (answers.size === 0) return
+  let over: Ask[] = []
+  await commit($, (l, now) => {
+    const at = answeredLate(l.done, answers, now)
+    over = at.over
+    return over.length === 0 ? l : { ...l, done: at.done }
+  })
+  if (over.length > 0) await showThreads($)
+  for (const a of over) await record($, a)
+  noteAnswers($, over)
+  const filedNow = new Set(over.map(askKey))
+  for (const key of answers.keys()) {
+    if (filedNow.has(key)) continue
+    const said = done.find(a => askKey(a) === key)?.answer
+    await say($, said === undefined ? t.askGone : t.askAnswered(said))
+  }
+}
+
+const questionsDir = async ($: EngineInterface) => `${await jairaHome($)}/questions`
+
+// The question as it stands, in a file of its own under ~/.jaira: never in
+// the repository, it may hold what is private.
+async function record($: EngineInterface, a: Ask): Promise<void> {
+  try {
+    const { path, text } = recordOf(a, await project($))
+    await $.fs.write(`${await questionsDir($)}/${path}`, text)
+  } catch {
+    $.ui.toast(t.askNotRecorded)
+  }
+}
+
+// An answer goes onto the ticket it is about, wherever it was given.
+// One after the other, and nobody waits: a note may pull the ticket first.
+let noting: Promise<void> = Promise.resolve()
+function noteAnswers($: EngineInterface, asks: readonly Ask[]): void {
+  for (const a of asks) if (a.answer !== undefined) noting = noting.then(() => noteAnswer($, a)).catch(() => undefined)
+}
+async function noteAnswer($: EngineInterface, a: Ask): Promise<void> {
+  if (!board || a.ticket === undefined) return
+  const here = await ticketHere($, board, a.ticket)
+  if (!here.ok) return say($, t.answerNotNoted(a.ticket, here.why))
+  try {
+    const noted = await jaira($, here.dir, ['note', a.ticket, answerNote(a)])
+    if (!noted.ok) await say($, t.answerNotNoted(a.ticket, noted.why))
+  } finally {
+    await here.leave()
+  }
+}
+
+// What other sessions changed on the list since it was last read here.
+async function syncThreads($: EngineInterface): Promise<void> {
+  if (await carries($)) return
+  const was = JSON.stringify([threads, done])
+  await commit($, l => l)
+  if (JSON.stringify([threads, done]) !== was) await showThreads($)
+}
+
+// The list a build before 2AYQY0 kept for this session alone, moved into the
+// project's; its threads are numbered on from those there.
+async function importThreads($: EngineInterface, old: { threads: Thread[]; done?: Ask[] }): Promise<void> {
+  const me = await sessionId($)
+  await commit($, l => {
+    const from = Math.max(0, ...l.threads.map(x => x.id))
+    return {
+      threads: [...l.threads, ...old.threads.map(x => ({ ...x, id: x.id + from, session: me }))],
+      done: [...l.done, ...(old.done ?? []).map(a => ({ ...a, thread: a.thread + from }))],
+    }
+  })
 }
 
 async function showThreads($: EngineInterface): Promise<void> {
@@ -2572,7 +2806,7 @@ async function settleMoved($: EngineInterface, dir: string, lists: readonly stri
     if (shown?.exitCode === 5) lanes.set(id, null)
     else if (status !== undefined) lanes.set(id, status)
   }
-  await change($, ts => moved(ts, lanes, turn))
+  await change($, ts => moved(ts, lanes, turn), 'moved')
 }
 
 async function openAsks($: EngineInterface): Promise<void> {
@@ -2632,14 +2866,14 @@ async function translateAsks($: EngineInterface): Promise<void> {
 // what the mod submits itself, and hands back no answer for it, so nothing
 // tells that turn apart from an agent's (1M3X77, a known limit).
 async function answerAsk($: EngineInterface, a: Ask, choice: string): Promise<void> {
+  if ((await settle($, new Map([[askKey(a), choice]]))).size > 0) return say($, t.askGone)
   void wake($, answerLine(a, choice))
-  await change($, ts => answerThread(ts, a.thread, turn))
 }
 
 // x: settled without a word into the session - decided elsewhere, in the
 // Acceptance pane or by hand.
 async function dismissAsk($: EngineInterface, a: Ask): Promise<void> {
-  await change($, ts => answerThread(ts, a.thread, turn))
+  await change($, ts => answerThread(ts, new Set([askKey(a)]), turn), 'dismissed')
 }
 
 // An answer the options did not offer is typed in the prompt, which starts
@@ -2710,17 +2944,24 @@ async function guarded($: EngineInterface, text: string, origin: string, thresho
 }
 
 // A message on its way to the model takes along, beside its words, what went
-// by without one. A slash command does not: a built-in asks no model.
+// by without one, and the open questions where they are not as it was last told
+// them. A slash command does not: a built-in asks no model.
 async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptSubmitInput) => Promise<PromptSubmitResult>): Promise<PromptSubmitResult> {
-  const aside = e.command === undefined ? await takeAside($) : undefined
-  if (aside === undefined) return next(e)
+  if (e.command !== undefined) return next(e)
+  const open = asksOf(threads)
+  const asks = open.length === 0 ? '' : openLine(open, await questionsDir($))
+  const session = await sessionId($)
+  const news = asks === (toldAsks.session === session ? toldAsks.line : '') ? [] : [asks === '' ? t.asksNoneOpen : asks]
+  const aside = await takeAside($)
+  if (aside === undefined && news.length === 0) return next(e)
   let entered = false
   try {
-    const r = await next({ ...e, context: [...(e.context ?? []), aside.line] })
+    const r = await next({ ...e, context: [...(e.context ?? []), ...(aside === undefined ? [] : [aside.line]), ...news] })
     entered = r.drop === undefined
+    if (entered) toldAsks = { session, line: asks }
     return r
   } finally {
-    if (!entered) await aside.undo()
+    if (!entered) await aside?.undo()
   }
 }
 
@@ -2750,13 +2991,17 @@ export const register: Register = (on, options) => {
     const threadKeys = (await $.store.keys()).filter(k => k.startsWith(THREADS_PREFIX))
     for (const old of threadKeys.slice(0, Math.max(0, threadKeys.length - THREAD_SESSIONS))) await $.store.delete(old)
     await readRecords($)
-    const kept = (await $.store.get(await threadsKey($))) as { turn: number; threads: Thread[]; done?: Ask[] } | undefined
+    const kept = (await $.store.get(await threadsKey($))) as { turn: number; threads?: Thread[]; done?: Ask[] } | undefined
     if (kept !== undefined) {
       turn = kept.turn
-      threads = kept.threads
-      done = kept.done ?? []
-      await showThreads($)
+      if (kept.threads !== undefined) {
+        await importThreads($, { ...kept, threads: kept.threads })
+        await $.store.set(await threadsKey($), { turn })
+        await showThreads($)
+      }
     }
+    toldAsks = { session: '', line: '' }
+    await syncThreads($)
     await $.command.register({
       name: USAGE_COMMAND,
       description: 'The jaira cockpit: report [id], threads, ticket <id>, workers.',
@@ -2788,6 +3033,7 @@ export const register: Register = (on, options) => {
     $.clock.every(60_000, () => {
       void eachMinute($)
       void refreshHeld($)
+      void syncThreads($)
       void refreshCache($)
       void update($, minuteAtom, n => n + 1)
     })
@@ -2833,7 +3079,7 @@ export const register: Register = (on, options) => {
     }
     const held = await guarded($, e.text, e.origin.kind, threshold, usdPerMTok)
     if (held !== undefined) return held
-    personSaid = isPersonsPrompt(e.origin.kind, e.text) ? e.text : undefined
+    personSaid = isPersonsPrompt(e.origin.kind, e.text) ? { text: e.text, saw: threads } : undefined
     return enter($, e, next)
   }).catch(($, e, next) => next(e))
 
@@ -2856,7 +3102,7 @@ export const register: Register = (on, options) => {
     await refreshBoard($)
     const human = personSaid
     personSaid = undefined
-    if (human !== undefined && e.answer !== '') $.clock.after(0, () => void fileTurn($, human, e.answer))
+    if (e.answer !== '') $.clock.after(0, () => void fileTurn($, human, e.answer))
     return result
   }).catch(($, e, next) => next(e))
 
@@ -2868,6 +3114,13 @@ export const register: Register = (on, options) => {
     }
     if (e.tool === 'mcp__jaira-cockpit__workers') return { result: await workers($, share) }
     totals = { ...totals, tools: totals.tools + 1 }
+    // The cockpit's own cache guard asks through the same tool.
+    if (e.tool === 'AskUserQuestion' && !e.questions.some(q => q.header === t.guardHeader)) {
+      const settle = await dialog($, e).catch(() => undefined)
+      const answered = await next(e)
+      await settle?.(answered.result).catch(() => undefined)
+      return answered
+    }
     return next(e)
    }).catch(($, e, next) => next(e))
 
@@ -3377,6 +3630,7 @@ export const register: Register = (on, options) => {
           <Box key={`ask-${a.thread}`} flexDirection="column" marginTop={i > 0 ? 1 : 0}>
             {top(a)}
             <Text wrap="wrap">? {inShown(a.question)}</Text>
+            {a.body !== undefined ? <Text wrap="wrap">{inShown(a.body)}</Text> : null}
             {a.options.map((o, j) => {
               n++
               return (
@@ -3407,6 +3661,7 @@ export const register: Register = (on, options) => {
                 <Box key={`asked-${a.thread}-${a.answeredAt}-${i}`} flexDirection="column" marginTop={i > 0 ? 1 : 0}>
                   <Text dimColor wrap="truncate-end">{a.ticket ?? t.asksNoTicket}{SEP}{a.title}{when(a) !== '' ? `${SEP}${when(a)}` : ''}</Text>
                   <Text dimColor wrap="wrap">? {inShown(a.question)}</Text>
+                  {a.answer !== undefined ? <Text dimColor wrap="wrap">-&gt; {inShown(a.answer)}</Text> : null}
                 </Box>
               ))}
             </Box>

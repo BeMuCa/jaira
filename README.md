@@ -959,6 +959,12 @@ changes for anybody.
 - After each of your turns a cheap model files it under a conversation
   thread; `/cockpit threads` shows which became a ticket, which wait for your
   answer and which were left lying.
+- `q` opens **Waiting for you**: the open questions of the project, whichever
+  session asked them. One written as a `needs you: <TICKET> | <question>`
+  block with numbered options, or asked with `AskUserQuestion`, stands there
+  word for word, copied without a model. Your answer is noted on the ticket as
+  `answer:`, and every question with its answer is kept on this machine under
+  `~/.jaira/questions/`.
 - `/cockpit ticket <id>` opens a pane with a ticket's reports and what its
   agents used (`~/.jaira/metrics.csv`, one row per session, in the columns of
   `scripts/lane-eval/metrics.sh`).
