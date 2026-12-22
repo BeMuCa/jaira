@@ -31,8 +31,17 @@ func sectionsNamed(heading string) (set sectionSet) {
 // gates is the two checklists something waits for: the last lane and the logbook.
 const gates = sectionSet(1<<SectionDoD | 1<<SectionAfterDone)
 
+// held is the two checklists the move into the last lane is refused on.
+const held = sectionSet(1<<SectionDoD | 1<<SectionPlan)
+
 // scanSections is the one walk over a body's headings. Every reader and writer
 // of a checklist asks it which section a line stands in.
+//
+// The stack holds the headings open at a line; the top one says which
+// checklists the line stands in. Two kinds of line change it: a heading, and,
+// only while neither Plan nor Definition of Done is open, any '#' line naming
+// one of those two. A box counted too often is visible and fixable, an open box
+// that passes the last lane is not.
 func scanSections(lines []string) []sectionLine {
 	type open struct {
 		level int
@@ -44,6 +53,7 @@ func scanSections(lines []string) []sectionLine {
 	fenceEnd := -1             // the line that closes the code fence being walked
 	unclosed := map[byte]int{} // per sign, the shortest fence nothing below closes
 	first := true
+	var in sectionSet // the checklists open here
 	for i, line := range lines {
 		text, ok := HeadingText(line)
 		if i > fenceEnd {
@@ -51,27 +61,32 @@ func scanSections(lines []string) []sectionLine {
 				fenceEnd = end
 			}
 		}
-		var named sectionSet
-		if ok {
-			named = sectionsNamed(text)
-		}
 		trimmed := strings.TrimSpace(line)
-		level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
-		bare := named != 0 && BareSectionName(text)
-		// A stray fence sign that pairs with a later one must not take away a
-		// section the gate reads: inside a fence a gate heading still counts, and
-		// so does a bare Plan name as jaira writes it, at level one or two.
-		if ok && (i > fenceEnd || named&gates != 0 || bare && level <= 2 && named.has(SectionPlan)) {
+		var named sectionSet // what any '#' line names, heading or not
+		if strings.HasPrefix(trimmed, "#") {
+			named = sectionsNamed(trimmed)
+		}
+		// A '#' line in a code fence is no heading, unless it names a gate: a
+		// stray fence sign that pairs with a later one must not hide such a section.
+		isHeading := ok && (i > fenceEnd || named&gates != 0)
+		opensHeld := in&held == 0 && named&held != 0
+		if isHeading || opensHeld {
+			level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
 			for len(stack) > 0 && stack[len(stack)-1].level >= level {
 				stack = stack[:len(stack)-1]
 			}
 			out[i].heading = true
-			// A heading that only names its section opens it, and so do the notes.
-			// Inside a gate section that takes level one or two, as jaira writes
-			// them: "### Steps" there is a subheading.
+			// own: the heading opens what it names whatever stands above it. That
+			// is the notes, and a bare section name. Inside a gate section the bare
+			// name needs level one or two, as jaira writes it: "### Steps" there is
+			// a subheading.
 			inGate := len(stack) > 0 && stack[len(stack)-1].in&gates != 0
-			own := noteHeadingLine.MatchString(line) || bare && (level <= 2 || !inGate)
-			if n := len(stack); !own && n > 0 && stack[n-1].in != 0 && !stack[n-1].title && named&gates == 0 {
+			own := noteHeadingLine.MatchString(line) || named != 0 && BareSectionName(text) && (level <= 2 || !inGate)
+			// Any other heading below a section is a subheading of it and stays
+			// there, unless it names a gate, or names Plan below Options: nothing
+			// waits for an option.
+			if n := len(stack); !own && n > 0 && !stack[n-1].title && named&gates == 0 &&
+				(stack[n-1].in&(held|gates) != 0 || stack[n-1].in != 0 && named&held == 0) {
 				out[i].sub = true
 			} else {
 				// The first heading, saying more than a section name, is a title: it holds no subheadings.
@@ -80,8 +95,9 @@ func scanSections(lines []string) []sectionLine {
 			first = false
 		}
 		if n := len(stack); n > 0 {
-			out[i].in = stack[n-1].in
+			in = stack[n-1].in
 		}
+		out[i].in = in
 	}
 	return out
 }

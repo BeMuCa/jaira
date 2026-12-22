@@ -24,21 +24,22 @@ related: []
 follows: 01MADBY55XVA8Y9HAR2WG3FG8F
 commits: []
 created-at: 2026-12-22T09:35:17Z
-updated-at: 2026-12-22T15:58:34Z
+updated-at: 2026-12-22T16:12:35Z
 updated-by: Kinan
-claimed-by: DZQ75T-3365283
-claimed-at: 2026-12-22T15:43:02Z
-outcome-what: "One walk over the headings (core/ticket/sections.go) used by all four checklist parsers, the writers, StripChecklistSections and ReadsAsStructure; only HeadingText lines are headings, subheadings stay in their section, '#' lines in closed code fences are text."
-outcome-why: "A hand-typed '#79' line, a subheading or a code-block comment ended a section, so open checkboxes were not counted and the gate passed."
-outcome-resolves: "Items below such lines are counted again (TestSectionsOfHeadings); readers and writers agree for every body (TestCheckboxReadersAndWritersAgree); 349 existing ticket files parse identically. Checked: unusual input (CRLF, indent, stray and unclosed fences); no concurrency, error-path or permission change, the parser is pure."
-review-summary: "none"
-round: 3
-back-from: testing
+claimed-by: DZQ75T-4127973
+claimed-at: 2026-12-22T16:04:46Z
+outcome-what: "Where neither Plan nor Definition of Done is open, any # line naming one opens it, glued or fenced; a Plan subheading below Options no longer stays in Options. Gate and logbook tests, release note line."
+outcome-why: "304455b1 let open boxes through the move to done that it refused before the ticket."
+outcome-resolves: "Criterion 9: no body refused before passes, except After done subheadings, which jaira logbook refuses. Criteria 1-8 hold. Checked unusual input (generated bodies, fences, odd spellings); no new I/O, concurrency or permission path."
+review-summary: "1 finding: the invariant (an open box that refused the move to done before still refuses) does not hold at 304455b1. core/ticket/sections.go:60-78: let any '#' line that names Plan or Definition of Done open it, glued or fenced, wherever no Plan or Definition of Done is open, and never keep a plan heading inside Options. Tested patch: /tmp/claude-1000/s/979885652024/scratchpad/6XEGVB-round3.patch"
+round: 4
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "none; every new helper (closingFence, startsWithGateName, listMarker) has a use, gateNames is gone, no second fence reader in the repository"
 test-verdict: "fail: DoD 4 and 7 unmet at 70c52da2: an open plan step under a glued ##Plan or between two fence signs moves to done (rc 0), the umbrella binary refuses; gates green (race RC=0, npm 477/477), DoD 6 confirmed for all ticket files, the #79/subheading/fence/glued-DoD gate cases refuse as demanded"
 hunt-verdict: "fail: bughunt done at 70c52da2, 2 change blockers (glued ##Plan/##Options and paired stray fences hide Plan/Options, boxes counted elsewhere or lost), 1 pre-existing (title with \"plan\" takes plan items, note for the person)"
+blocker-rule: "a body whose move to done was refused on 265ff936 passes now, or a normal heading ('## Plan', '## Definition of Done') is read wrongly; everything else is a note: limit"
 ---
 
 # A hand-typed '#79 ...' line in a ticket body hides the checklist items below it from the gate
@@ -52,15 +53,17 @@ hunt-verdict: "fail: bughunt done at 70c52da2, 2 change blockers (glued ##Plan/#
 - [x] Items below a subheading inside a section are counted in that section, also when the subheading names nothing ('### Backend'); a subheading that names Definition of Done or After done opens that section; tested
   proof: TestSectionsOfHeadings 'subheading naming nothing', 'subheading opens definition of done', 'subheading opens after done', 'notes subheading inside done', 'bare names as subheadings of done'
 - [x] No section that is found today is lost: '(extended)' and ', as agreed with ...' behind the name, dash and underscore, any case, indented, CRLF, the German names, '## Implementation plan' beside the other sections, a glued '#Definition of Done'; tested. A ticket title that contains plan, steps or nach der Abnahme swallows no section below it; tested
-  proof: TestSectionsOfHeadings 'extended', 'agreed with', 'dash', 'underscore', 'any case', 'indented', 'crlf', 'german', 'implementation plan', 'glued ...', 'title with ...'; TestOpenStepUnderAnUnusualPlanHeadingBlocks (core/gate/plan_test.go)
+  proof: TestSectionsOfHeadings 'extended', 'agreed with', 'dash', 'underscore', 'any case', 'indented', 'crlf', 'german', 'implementation plan', 'glued ...', 'title with ...'; TestAnOpenBoxBelowAPlanOrDoneLineAlwaysBlocks (core/gate/plan_test.go)
 - [x] Every reader and writer uses the same walk: ParseX, SetItemState, SetItemProof, SetItemText, AddItem, StripChecklistSections; the test that compares them covers every body of the table
   proof: TestCheckboxReadersAndWritersAgree; walk in core/ticket/sections.go scanSections
 - [x] The tickets of this repository give the same items and proofs before and after the change
-  proof: one-off old(1e2f8b84^)/new compare of .jaira tickets, logbook, archive: 370 files, 3874 items, 0 files differ
+  proof: one-off parse compare of .jaira tickets, logbook, archive, 1e2f8b84^ and 265ff936 against this change: 354 files, 3871 items, identical
 - [x] Acceptance rule: counting one checkbox too many is better than missing one, and a Definition of Done or After done section is never lost
-  proof: TestSectionsOfHeadings 'glued plan below the notes', 'stray fences over the plan', 'stray fences over the options', 'checkbox before a fence sign', 'unclosed fence', 'fence naming a gate'; TestOpenStepUnderAnUnusualPlanHeadingBlocks; limits in the round 3 note
+  proof: TestAnOpenBoxBelowAPlanOrDoneLineAlwaysBlocks (core/gate/plan_test.go); TestSectionsOfHeadings 'glued plan below the notes', 'stray fences over the plan', 'stray fences over the options', 'stray fences over a longer plan name', 'plan below the options', 'checkbox before a fence sign', 'unclosed fence', 'fence naming a gate'
 - [x] A '# comment' line inside a code fence under Definition of Done does not end the section; the box below the fence is counted; a checkbox inside the fence counts as it did before; tested (decision teamlead 2026-12-22)
   proof: TestSectionsOfHeadings 'comment in a backtick fence' and the other fence rows, 'fenced comments that only hold plan', 'fenced level-one plan comment'; TestManyUnclosedFencesStayLinear
+- [x] No body the move to done refused before this ticket passes now, except boxes in a subheading below After done, which jaira logbook still refuses; both tested (decision teamlead 2026-12-22)
+  proof: TestAnOpenBoxBelowAPlanOrDoneLineAlwaysBlocks (core/gate/plan_test.go); TestLogbookWaitsForABoxInASubheadingBelowAfterDone (core/ticket/afterdone_test.go); one-off CheckAdvance compare 265ff936 against this change, 400000 bodies: none refused before passes, except 1279 with the box in After done
 A subheading that only contains the word plan does not move Definition of Done items into Plan; tested
 
 ## Options
@@ -133,3 +136,18 @@ Limits as in round 1.
 Tests: rows for '##Options', '##Plan', '##Progress', '#plan' and the checkbox line with a fence sign, with a note below that holds one.
 - **2026-12-22 15:50 · Kinan** — dispatcher, correction to my decision above, point 2: testing showed that a pair of fence signs can also HIDE work: under '## Notes' a swallowed '## Plan' drops its open step and the move to done succeeds. So: inside a fence a heading counts when it names a gate section (as now) or is a bare Plan name at level one or two. Boxes below a '## Plan' comment in a fence then land in Plan, whose open steps the gate refuses too, so nothing gets past. '## Options' inside a fence stays text: opening it would take boxes out of the gate. Point 1 and the checkbox part of point 2 stand. Test over the class on the gate itself: with '##Plan' and with a fenced-over '## Plan' below '## Notes' the move to done is refused.
 - **2026-12-22 15:56 · Kinan** — Round 3: dispatcher decisions built (glued names at 2+ signs in HeadingText, listMarker without checkbox, bare Plan counts inside a fence at level 1-2). Corpus 370 files identical to 1e2f8b84^. 200000 generated bodies vs 1e2f8b84^: some Plan items found then are gone or moved now, three classes, all inside the decision's limits: (1) '#Plan' and '##Plan:' are text; (2) a Plan heading that is not bare level 1-2 ('## Implementation plan', '## Plan (revised)', '### Plan') swallowed by two fence signs loses its steps; (3) a Plan-named subheading stays in the section above (ticket rule), so under After done its steps are no longer checked by the move to done. Same compare vs 70c52da2: moves only from the now recognised headings; '##Progress' now ends a section like '## Progress'. DoD items themselves never go missing vs 1e2f8b84^.
+- **2026-12-22 15:59 · Kinan** — dispatcher, the measure from here on: an open box that refused the move to done before this ticket still refuses it now. It may move between Plan and Definition of Done; to After done only where the heading names it or the box stands in a subheading below After done. More refusals than before are allowed, fewer are not. Critique checks 304455b1 against this on the gate's own decision.
+- **2026-12-22 16:04 · Kinan** — critique of 304455b1, optimize included: the invariant does not hold. Measured on the gate itself (CheckAdvance to done), 200000 generated bodies with one open box, 1e2f8b84^ against 304455b1: 98218 refused before, 12540 of them pass now without the After done exception.
+Lost classes: '#Plan', '#plan', '##Plan:', '##our definition of done' (glued) below nothing, Notes, Options or After done; a longer plan name between two fence signs; and one without any odd typing: '## Options' then '### Implementation plan' keeps its step in Options, where nothing waits for it.
+One rule instead of the cases, in scanSections: where no Plan or Definition of Done is open, any '#' line that names one of them opens it, glued, fenced or not. Where one is open, such a line may stay text, the boxes below are held anyway. A subheading that names one of them never stays in Options.
+It replaces the special case for a bare Plan at level one or two in a fence (sections.go:64), so the dispatcher's last decision is met without it: a '# plan' comment in a fence below Definition of Done now leaves its boxes in Definition of Done.
+Patch, applies on 954bdd99: /tmp/claude-1000/s/979885652024/scratchpad/6XEGVB-round3.patch (git apply). It holds sections.go, body.go, four new rows and one changed row in sections_test.go, and TestAnOpenBoxBelowAPlanOrDoneLineAlwaysBlocks in core/gate/plan_test.go, which lists above x name x signs x gap x fence on the gate; without the fix 1078 of its cases fail.
+body.go ReadsAsStructure: a note line such as '#plan ...' or '#79 blocks the plan' is refused again as before the ticket, because the walk can take it for a section.
+Optimize: TestOpenStepUnderAnUnusualPlanHeadingBlocks is covered by the new gate test; delete it and name the new one in the proofs of criteria 4 and 7. Nothing else to cut.
+Measured with the patch: 400000 bodies in two seeds, no refusal lost except boxes in a subheading below After done; 354 ticket files parse as before 1e2f8b84; readers and writers agree on 60000 bodies; core/ticket, core/gate, core/edit and the focused cli and tui tests green; 200000 unclosed fences 0.03 s. No change in internal/tui, release note fits.
+Remaining, the smaller mistake each time: two stray fence signs below Definition of Done count the Plan and Options boxes between them there, one refusal too many instead of one missed; '#79 blocks the plan' below Notes or After done opens Plan, as before the ticket; '### Migration plan' below After done stays there, so the logbook waits for it and not the move to done (ticket rule).
+- **2026-12-22 16:05 · Kinan** — dispatcher: question sent to the teamlead about the round 3 patch. 1. take it: where no Plan or Definition of Done is open, any '#' line naming one opens it (Recommended). 2. stay strictly with HeadingText as in 304455b1 and say so in the release note. The patch is prepared in the worktree, not committed before the answer.
+- **2026-12-22 16:05 · Kinan** — decision (teamlead 2026-12-22): take the round 3 patch. The gate must not let through what it refused before the ticket: a box counted too often is visible and fixable, an open box that passes is not. HeadingText stays the only rule for what a heading is and what ends a section; the extra opening by a '#' line applies only where neither Plan nor Definition of Done is open.
+Conditions: a test proves that jaira logbook refuses the excepted boxes in a subheading below After done; a small fixed table of the odd spellings is the test, the generated comparison stays out of the repository; the release note says that a '#' line naming the plan, such as '#79 blocks the plan', can open Plan, as before.
+Stop rule: this is the last design round. A later finding goes back only if a body refused on 265ff936 passes now, or if a normal heading ('## Plan', '## Definition of Done') is read wrongly. Everything else is a note that starts with 'limit:'.
+- **2026-12-22 16:12 · Kinan** — Round 4: round 3 patch taken (teamlead). Gate test is a fixed table of 13 odd spellings; the full combination (3456 bodies) ran once in the scratchpad only: green, 1078 fail on 954bdd99. TestOpenStepUnderAnUnusualPlanHeadingBlocks deleted, the table covers it. CheckAdvance compare against 265ff936 and 1e2f8b84^, 400000 bodies each: no refusal lost except 1279 with the box in After done, held by jaira logbook. ./internal/cli, tui, core green.

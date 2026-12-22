@@ -28,7 +28,8 @@ func DropLeadingTitle(rest string) string {
 // or nothing at all. "#79 is the cause" is a line a person typed. A name glued
 // to the signs counts when it begins with definition of done or after done, the
 // two sections that must never get lost, or when two or more signs carry nothing
-// but a section name: "##Plan" is a heading, "#plan" a tag.
+// but a section name: "##Plan" is a heading, "#plan" is not. scanSections may
+// still open Plan or Definition of Done on a line that is no heading.
 func HeadingText(line string) (string, bool) {
 	line = strings.TrimSpace(line)
 	rest := strings.TrimLeft(line, "#")

@@ -114,6 +114,22 @@ func TestLogbookWaitsForTheAfterDoneChecklist(t *testing.T) {
 	}
 }
 
+// A box in a subheading below After done does not hold the move to done, so the
+// logbook has to.
+func TestLogbookWaitsForABoxInASubheadingBelowAfterDone(t *testing.T) {
+	s, id := syncTestStore(t)
+	if _, err := s.Mutate(id, func(tk *Ticket) error {
+		tk.Doc().SetBody(tk.Doc().Body() + "\n## After done\n### Migration plan\n- [ ] x\n")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var owes *AfterDoneOpenError
+	if _, err := s.Logbook(id, "as-20261214", nil); !errors.As(err, &owes) {
+		t.Fatalf("Logbook = %v, want an AfterDoneOpenError", err)
+	}
+}
+
 // The sweeps that file without a person naming the ticket — a doorway lane,
 // logbook --all, a lane cap — leave a ticket with open after-done steps where
 // it is, file the rest, and never write to the one they leave behind.
