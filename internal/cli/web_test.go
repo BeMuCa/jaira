@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -197,13 +198,12 @@ func TestWebCreatesMovesRemovesAndOpens(t *testing.T) {
 		t.Fatalf("after the remove unassigned = %+v; want the ticket and its follow-up", loose)
 	}
 
-	var d web.TicketDetail
-	webGet(t, h, "/api/tickets/"+a, &d)
-	if d.Title != "Login form" || d.Goal != "g" || len(d.DoD) != 1 || len(d.Notes) == 0 {
-		t.Fatalf("detail = %+v", d)
+	d, err := src.Detail(a)
+	if err != nil {
+		t.Fatalf("detail: %v", err)
 	}
-	if last := d.Notes[len(d.Notes)-1]; last.Text != "**bold** and <script>alert(1)</script>" || last.Author == "" || last.At.IsZero() {
-		t.Fatalf("last note = %+v; want the text verbatim with its author and time", last)
+	if d["title"] != "Login form" || d["goal"] != "g" {
+		t.Fatalf("detail = %v", d)
 	}
 }
 
@@ -280,18 +280,14 @@ func TestWebListsFiledTicketsAndOpensThem(t *testing.T) {
 		t.Errorf("rejected = %+v; want place archive, rejected wontfix for nobody needs it, filed 2026-10-02", c)
 	}
 
-	var d web.TicketDetail
-	webGet(t, h, "/api/tickets/"+logged, &d)
-	if d.Place != "logbook" || d.Rejected != nil {
-		t.Errorf("logged detail = %+v", d)
-	}
-	webGet(t, h, "/api/tickets/"+rejected, &d)
-	if d.Place != "archive" || d.Rejected == nil || d.Rejected.Kind != "wontfix" || d.Rejected.Why != "nobody needs it" {
-		t.Errorf("rejected detail = %+v; want its rejection", d)
-	}
-	webGet(t, h, "/api/tickets/"+open, &d)
-	if d.Place != "board" {
-		t.Errorf("open detail place = %q", d.Place)
+	for id, want := range map[string]bool{logged: true, rejected: true, open: false} {
+		d, err := src.Detail(id)
+		if err != nil {
+			t.Fatalf("detail %s: %v", id, err)
+		}
+		if filed := d["filed_away"] != ""; filed != want {
+			t.Errorf("detail of %s: filed_away = %v; want filed %v", id, d["filed_away"], want)
+		}
 	}
 }
 
@@ -449,12 +445,14 @@ func TestWebShowsTheNewerOfFileAndRef(t *testing.T) {
 		if len(loose) != 1 {
 			t.Fatalf("unassigned = %+v; want the one ticket", loose)
 		}
-		var d web.TicketDetail
-		webGet(t, h2, "/api/tickets/"+tk.ID, &d)
-		if loose[0].BehindRef != d.BehindRef {
-			t.Errorf("behind_ref: card %v, detail %v; want the same", loose[0].BehindRef, d.BehindRef)
+		d, err := src.Detail(tk.ID)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return loose[0].Lane, d.Lane, loose[0]
+		if behind, _ := d["behind-ref"].(bool); loose[0].BehindRef != behind {
+			t.Errorf("behind_ref: card %v, detail %v; want the same", loose[0].BehindRef, behind)
+		}
+		return loose[0].Lane, fmt.Sprint(d["status"]), loose[0]
 	}
 
 	fileSays(t, tk.Path, "in-progress", "2026-09-10T08:00:00Z")
