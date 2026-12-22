@@ -21,7 +21,7 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T15:10:39Z
+updated-at: 2026-12-22T15:39:40Z
 updated-by: Sascha
 claimed-by: NX2CFP-2329707
 claimed-at: 2026-12-22T14:02:35Z
@@ -59,3 +59,4 @@ question: "laya als zweite Stimme einbauen? 1) Nein, ablehnen (Recommended) 2) H
 - **2026-12-22 15:09 · Sascha** — Vergleich Haiku 5.5 untrainiert, 158 der Pruefbefunde, zehn je Aufruf: erkennt 27 von 31 Blockern, nennt aber 33 von 127 anderen faelschlich Blocker; gleiche Klasse 95 von 158. laya trainiert auf denselben 158: 104 gleiche Klasse. Kosten laya: Training 22 min bei ueberlastetem Rechner (Load um 100), 0,56 s je Befund, 7,5 GB Platte, GPU.
 - **2026-12-22 15:10 · Sascha** — Frage an Alex (DoD 2): laya als zweite Stimme einbauen? 1) Nein, Ticket ablehnen (Recommended): laya uebersieht 2 von 3 Blockern und widerspricht in 2 von 3 Tickets, meist zu Unrecht. 2) Haiku statt laya weiterverfolgen, als neues Ticket: findet 27 von 31 Blockern, schlaegt aber bei jedem vierten anderen Befund falschen Alarm. 3) Trotzdem laya einbauen, wie im Ticket beschrieben.
 - **2026-12-22 15:10 · Sascha** — Korrektur: 1) laya trainiert auf den 158 Haiku-Befunden: 105 gleiche Klasse, nicht 104. 2) Das Cockpit waehlt edge, limit und elsewhere alle mit 'annehmen' vor; das hilft nicht dem Review, sondern zieht die Entscheidungen zu 'angenommen' (75 von 78). Der Vergleich mit der Person sagt darum wenig; tragend ist die Zahl der uebersehenen Blocker. waiting: Antwort von Alex auf DoD 2 (parent) since 16:10
+- **2026-12-22 15:39 · Sascha** — Entscheidung Alex 22.12.2026: nein, laya wird nicht die zweite Stimme fuer Review-Befunde (uebersieht 70 von 105 Blockern). Auch Haiku dafuer wird nicht weiterverfolgt. Ticket wird abgelehnt.
