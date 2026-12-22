@@ -34,7 +34,8 @@ type Recorder interface {
 // RecordError reports that the file was saved and only the ref could not be
 // written. The milestone is returned beside it: the write happened, so a
 // caller that wants the old best-effort behaviour downgrades this to a warning
-// and carries on.
+// and carries on. Err also holds the later milestones of the same write, by
+// name, because every reader prints Name and Err.
 type RecordError struct {
 	Name string
 	Err  error
@@ -42,6 +43,11 @@ type RecordError struct {
 
 func (e *RecordError) Error() string { return fmt.Sprintf("milestone %q: %v", e.Name, e.Err) }
 func (e *RecordError) Unwrap() error { return e.Err }
+
+// also adds a later milestone of the same write that was not queued either.
+func (e *RecordError) also(o *RecordError) {
+	e.Err = fmt.Errorf("%w; nor could milestone %q: %w", e.Err, o.Name, o.Err)
+}
 
 // Warning is how a command or the board tells the person: the milestone is
 // written here, and reaches nobody until its ref write is queued.
@@ -154,8 +160,8 @@ func Edit(root string, lock Locker, rec Recorder, name string, fn func(*Mileston
 // is loaded and checked (it exists, it is not filed) under the lock before the
 // first file is written, so the check and the writes see the same state and a
 // name that cannot be written changes none. fn gets the index in names. A ref
-// that could not be queued for a written file does not stop the rest; the
-// first such error comes back at the end.
+// that could not be queued for a written file does not stop the rest; one
+// *RecordError naming all of them comes back at the end.
 func EditAll(root string, lock Locker, rec Recorder, names []string, fn func(i int, ms *Milestone) error) error {
 	unlock, err := lockAndMigrate(root, lock, rec)
 	if err != nil {
@@ -174,18 +180,23 @@ func EditAll(root string, lock Locker, rec Recorder, names []string, fn func(i i
 			return &FiledError{Name: ms.Name, File: ms.FileName()}
 		}
 	}
-	var recErr error
+	var recErr *RecordError
 	for i, name := range names {
 		_, err := editLocked(root, rec, name, func(ms *Milestone) error { return fn(i, ms) })
 		var re *RecordError
 		switch {
 		case errors.As(err, &re):
 			if recErr == nil {
-				recErr = err
+				recErr = re
+			} else {
+				recErr.also(re)
 			}
 		case err != nil:
 			return err
 		}
+	}
+	if recErr == nil {
+		return nil
 	}
 	return recErr
 }
@@ -436,20 +447,25 @@ func Create(root string, lock Locker, rec Recorder, build func(existing []*Miles
 
 // saveAll saves every milestone and queues each for its ref. Every file is
 // saved before a ref failure is reported: the ref is best effort, the save is
-// the write. A failed save stops it; otherwise the first ref failure comes
-// back, as a *RecordError.
+// the write. A failed save stops it; otherwise the ref failures come back, as
+// one *RecordError naming all of them.
 func saveAll(root string, rec Recorder, ms []*Milestone) error {
-	var recErr error
+	var recErr *RecordError
 	for _, m := range ms {
 		switch err := saveAndRecord(root, rec, m).(type) {
 		case nil:
 		case *RecordError:
 			if recErr == nil {
 				recErr = err
+			} else {
+				recErr.also(err)
 			}
 		default:
 			return err
 		}
+	}
+	if recErr == nil {
+		return nil
 	}
 	return recErr
 }
