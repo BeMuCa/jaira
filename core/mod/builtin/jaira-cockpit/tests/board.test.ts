@@ -1,8 +1,9 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
-import { durationOf, stoneSize } from '../hooks/overview.ts'
+import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
 import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
 
 // A world beneath the plugin: a repository at /repo with a board, jaira, git
@@ -63,6 +64,9 @@ type World = {
   // When set, every cheap-model call waits here, in order, answering with
   // what w.model held when it was made.
   modelHeld?: (() => void)[]
+  // Haiku's answer about an unclear message, and the requests it was sent.
+  haiku?: (prompt: string) => object | Promise<object>
+  haikuAsked: Record<string, unknown>[]
   filled: string[]
   store: Map<string, unknown>
   // A key prefix whose writes the store refuses with an error.
@@ -146,6 +150,8 @@ type World = {
   dryRunExit: number
   // The terminal has no room for a pane: $.ui.open places nothing.
   noRoom?: boolean
+  // When set, every `jaira pr` waits here until the test lets it go.
+  heldPrs?: (() => void)[]
   // When set, every `herdr tab list` waits here until the test lets it go.
   heldTabs?: (() => void)[]
   // Every `herdr tab list` fails with this on stderr (W80HNH).
@@ -231,6 +237,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     paneGone: false,
     paneStates: [],
     held: undefined,
+    haikuAsked: [],
     agents: [],
     oldJaira: false,
     boards: {},
@@ -365,6 +372,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('process.run', async ($, e) => {
     w.ran.push([...e.argv, `@${e.init?.cwd ?? ''}`])
     if (w.held && e.argv[0] === 'jaira' && e.argv[1] === 'move') await new Promise<void>(go => w.held!.push(go))
+    if (w.heldPrs && e.argv[0] === 'jaira' && e.argv[1] === 'pr') await new Promise<void>(go => w.heldPrs!.push(go))
     if (w.heldTabs && e.argv[1] === 'tab' && e.argv[2] === 'list') await new Promise<void>(go => w.heldTabs!.push(go))
     if (w.heldSpawn && e.argv[0] === 'bash' && e.argv[1] === SPAWN) await new Promise<void>(go => w.heldSpawn!.push(go))
     const ok = (stdout = '') => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
@@ -537,6 +545,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('agent.list', () => ({ value: w.agents }) as never)
   on('model.complete', async ($, e) => {
     const prompt = (e as { prompt: string }).prompt
+    if ((e as { system?: string }).system === HAIKU_RULES) {
+      w.haikuAsked.push(e as never)
+      return { value: await w.haiku!(prompt) } as never
+    }
     // Explain on one note is a call of its own, answered from its own field
     // and never held: the counts and the holds below are Translate's.
     if (prompt.startsWith('A person decides whether to accept')) {
@@ -1244,9 +1256,127 @@ describe('waiting for you', () => {
     expect(w.submitted).toEqual([])
     const ui = await $.ui.render(BAND)
     expect(JSON.stringify(ui)).toContain('Held back:')
-    expect(JSON.stringify(ui)).toContain('T8QS1Y 1')
+    expect(JSON.stringify(ui)).toContain('T8QS1Y 1 (1 by rule)')
     await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(JSON.stringify(await $.ui.render(BAND))).not.toContain('Held back:')
+  })
+
+  // DWWQMQ: what the rules leave unclear, Haiku reads - once the person's settings say so.
+  const UNCLEAR = 'T8QS1Y: the parser reads both forms, step 3 of 5 is done.'
+  const filed = (model = 'claude-haiku-5-5', text = 'FILE') => ({ isAnswered: true, text, model, usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } })
+  const switchOn = (w: World) => w.files.set('/home/a/.jaira/settings.json', '{"message-filter":"haiku"}')
+  const receive = ($: Test$, text: string) => $.session.receive({ origin: { kind: 'peer' } as never, text }) as Promise<{ consumed?: string }>
+
+  test('an unclear message Haiku files is held back, and says that Haiku did, by the model\'s name', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    w.haiku = () => filed()
+    await startSession($)
+    expect((await receive($, UNCLEAR)).consumed).toContain('T8QS1Y')
+    await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')
+    // One request of its own: the alias, the rules, the message, nothing else.
+    expect(w.haikuAsked).toHaveLength(1)
+    const { model, system, prompt, tools, from, maxTokens, timeoutMs } = w.haikuAsked[0]!
+    expect([model, system, prompt, tools, from, maxTokens, timeoutMs]).toEqual(['haiku', HAIKU_RULES, `<message>\n${UNCLEAR}\n</message>`, undefined, undefined, 16, 10_000])
+    expect(JSON.stringify(await $.ui.render(BAND))).toContain('T8QS1Y 2 (1 by rule, 1 by Haiku)')
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(text).toContain('held back by claude-haiku-5-5')
+    expect(text).toContain('held back by rule')
+    expect(text).toContain(UNCLEAR)
+  })
+
+  const wakes: [string, (prompt: string) => object][] = [
+    ['it says WAKE', () => filed(undefined, 'WAKE')],
+    ['it is unsure', () => filed(undefined, 'UNSURE')],
+    ['it says more than the word', () => filed(undefined, 'FILE, I think')],
+    ['it does not answer in time', () => ({ isAnswered: false, reason: 'aborted' })],
+    ['there is no network', () => ({ isAnswered: false, reason: 'api-error' })],
+    ['the call is refused', () => { throw new Error('blocked model') }],
+    ['Haiku 4.5 answered', () => filed('claude-haiku-4-5')],
+  ]
+  for (const [name, haiku] of wakes) {
+    test(`an unclear message wakes the teamlead where ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      switchOn(w)
+      w.haiku = haiku
+      await startSession($)
+      expect((await receive($, UNCLEAR)).consumed).toBeUndefined()
+      expect(w.haikuAsked).toHaveLength(1)
+    })
+  }
+
+  test('without the setting nobody is asked, and unclear wakes as before', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.haiku = () => filed()
+    await startSession($)
+    expect((await receive($, UNCLEAR)).consumed).toBeUndefined()
+    expect((await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')).consumed).toBeDefined()
+    expect(w.haikuAsked).toEqual([])
+  })
+
+  test('a message too long for Haiku wakes unasked, whatever stands in its middle', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    w.haiku = () => filed()
+    await startSession($)
+    const steps = (word: string) => Array.from({ length: 20 }, (_, i) => `${word} ${i}: the parser reads one more form and the notes say which.`).join('\n')
+    for (const middle of ['keep the old flag?', 'the work is paused here until Berk has merged VW1WB1 into master', 'the lexer is next']) {
+      const text = `T8QS1Y in work.\n${steps('step')}\n${middle}\n${steps('form')}\nThe parser goes on.`
+      expect(new TextEncoder().encode(text).length).toBeGreaterThan(MESSAGE_BYTES)
+      expect((await receive($, text)).consumed).toBeUndefined()
+    }
+    expect(w.haikuAsked).toEqual([])
+  })
+
+  test('what the rules or the ticket decide is never put to Haiku', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    w.haiku = () => filed()
+    await startSession($)
+    const about = (id: string) => UNCLEAR.replace('T8QS1Y', id)
+    for (const text of ['needs you: start the service for T8QS1Y', 'T8QS1Y: keep the old flag?', 'T8QS1Y: go test failed in core/move.', about('K7P2QX'), about('MG677R')]) {
+      expect((await receive($, text)).consumed).toBeUndefined()
+    }
+    expect(w.haikuAsked).toEqual([])
+  })
+
+  test('a message that waited for Haiku stays behind one that came after it', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    let answer: (() => void) | undefined
+    w.haiku = async () => {
+      await new Promise<void>(go => (answer = go))
+      return filed()
+    }
+    await startSession($)
+    const slow = receive($, UNCLEAR)
+    for (let i = 0; i < 20 && answer === undefined; i++) await w.clock.settle()
+    const came = Date.now()
+    while (Date.now() <= came) {}
+    await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')
+    answer!()
+    await slow
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(text!.indexOf('testing done')).toBeLessThan(text!.indexOf('step 3 of 5'))
+  })
+
+  test('two messages at once are each judged by their own answer', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    const answers: (() => void)[] = []
+    w.haiku = async prompt => {
+      await new Promise<void>(go => answers.push(go))
+      return filed(undefined, prompt.includes('step 3') ? 'FILE' : 'WAKE')
+    }
+    await startSession($)
+    const both = [receive($, UNCLEAR), receive($, 'T8QS1Y: the parser reads both forms, step 4 of 5 is done.')]
+    for (let i = 0; i < 20 && answers.length < 2; i++) await w.clock.settle()
+    expect(answers).toHaveLength(2)
+    answers[1]!()
+    answers[0]!()
+    const [first, second] = await Promise.all(both)
+    expect(first!.consumed).toBeDefined()
+    expect(second!.consumed).toBeUndefined()
   })
 
   test('a tab spawn.sh opened runs no reap.sh, though its role line comes only after the start', async ($, on) => {
@@ -5505,6 +5635,108 @@ describe('the overview', () => {
     expect(texts.filter(x => /MG677R|K7P2QX|D1D1D1|W2W2W2/.test(x))).toEqual([])
     await pane.press({ key: 'overview-close' })
     expect(w.closed).toContain('cockpit-overview')
+  })
+
+  const PR = (number: number, o: Record<string, unknown> = {}) => ({
+    number, title: `change ${number}`, state: 'open', url: `https://github.com/acme/repo/pull/${number}`, draft: false, tickets: ['T8QS1Y'],
+    threads: { waiting: 0, answered: 0, resolved: 3 }, ci: 'success', changes_requested: [], settled: true, unsettled: [], ...o,
+  })
+  const PRS = JSON.stringify({ prs: [
+    PR(1),
+    PR(2, { ci: 'pending', unsettled: ['CI running'] }),
+    PR(3, { ci: 'failure', unsettled: ['CI red'], tickets: ['T8QS1Y', 'K7P2QX'] }),
+    PR(4, { threads: { waiting: 0, answered: 1, resolved: 0 }, ci: 'pending', unsettled: ['1 open thread', 'CI running'] }),
+    PR(5, { ci: 'none', unsettled: ['review pending: berk'], tickets: [], draft: true, title: 'a title\non two lines' }),
+    PR(6, { changes_requested: ['berk'], unsettled: ['changes requested: berk'], url: 'javascript:alert(1)' }),
+  ] })
+  const textsOf = async (pane: { findAll: (q: { type: 'Text' }) => Promise<{ text: string }[]> }) => (await pane.findAll({ type: 'Text' })).map(x => x.text)
+
+  test('the open pull requests stand first, by whose turn it is, each with its link, tickets and title', async ($, on) => {
+    const w = world(on)
+    w.prReads = [PRS]
+    await startSession($)
+    w.ran = []
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(ran(w, 'jaira', 'pr')).toEqual([['jaira', 'pr', '--all', '--json', '@/repo']])
+    const pane = await $.ui.mount(OVERVIEW)
+    // The test kit writes a link's address before its text.
+    const lines = (await textsOf(pane)).map(x => x.replace(/^ {2}https:\S+(?=#)/, '  ')).filter(x => /^(Waiting for a person|CI )|^ {2}#/.test(x))
+    expect(lines).toEqual([
+      'Waiting for a person (2)',
+      '  #1 | T8QS1Y | change 1',
+      '  #5 | no ticket | a title on two lines | draft | review pending: berk',
+      'CI red or open threads (3)',
+      '  #3 | T8QS1Y, K7P2QX | change 3 | CI red',
+      '  #4 | T8QS1Y | change 4 | 1 open thread',
+      '  #6 | T8QS1Y | change 6 | changes requested: berk',
+      'CI running (1)',
+      '  #2 | T8QS1Y | change 2',
+    ])
+    // An address no browser opens is no link.
+    expect((await pane.findAll({ type: 'Link' } as never)).map(l => (l.props as { href: string }).href)).toEqual([1, 5, 3, 4, 2].map(n => `https://github.com/acme/repo/pull/${n}`))
+    await pane.press({ key: 'overview-fold-prs' })
+    expect((await textsOf(pane)).filter(x => x.startsWith('  #'))).toEqual([])
+    expect(w.modelCalls).toBe(0)
+  })
+
+  const NO_PRS = [
+    { name: 'none open', read: JSON.stringify({ prs: [] }), line: undefined },
+    { name: 'no forge', read: `!${JSON.stringify({ error: { code: 3, reason: 'no_forge', message: 'pr: no forge: this repository has no remote origin' } })}`, line: undefined },
+    { name: 'no network', read: `?${JSON.stringify({ error: { code: 1, reason: 'x', message: 'pr: gh: could not\nresolve host' } })}`, line: 'Pull requests could not be read: pr: gh: could not resolve host' },
+    { name: 'a jaira without the command', read: `!${OLDER}\nunknown command "pr" for "jaira"`, line: 'Pull requests could not be read: unknown command "pr" for "jaira"' },
+    { name: 'an answer that is no JSON', read: '<html>', line: 'Pull requests could not be read.' },
+  ]
+  for (const c of NO_PRS) {
+    test(`no pull requests to show, and the board all the same: ${c.name}`, async ($, on) => {
+      const w = world(on)
+      w.prReads = [c.read]
+      await startSession($)
+      await (await $.ui.mount(BAND)).press({ key: 'overview' })
+      const pane = await $.ui.mount(OVERVIEW)
+      const texts = await textsOf(pane)
+      expect(texts.filter(x => /^.?.?Pull requests/.test(x))).toEqual(c.line === undefined ? [] : [c.line])
+      expect(await pane.find({ key: 'overview-fold-working' })).toBeDefined()
+    })
+  }
+
+  test('a forge that does not answer holds up nothing, and is not asked twice at once', async ($, on) => {
+    const w = world(on)
+    w.heldPrs = []
+    w.prReads = [PRS]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    const pane = await $.ui.mount(OVERVIEW)
+    expect(await textsOf(pane)).toContain('Pull requests: reading …')
+    expect(await pane.find({ key: 'overview-fold-queue' })).toBeDefined()
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(1)
+    const release = w.heldPrs
+    w.heldPrs = undefined
+    for (const go of release) go()
+    await w.clock.advance(0)
+    expect(await textsOf(pane)).toContain('Waiting for a person (2)')
+  })
+
+  test('open, it asks again every five minutes; closed, never', async ($, on) => {
+    const w = world(on)
+    w.prReads = [PRS]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    await w.clock.advance(4 * 60_000)
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(1)
+    await w.clock.advance(60_000)
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(2)
+    await (await $.ui.mount(OVERVIEW)).press({ key: 'overview-close' })
+    await w.clock.advance(20 * 60_000)
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(2)
+  })
+
+  test('many pull requests are all listed', () => {
+    const { rows } = prsOf(JSON.stringify({ prs: Array.from({ length: 300 }, (_, i) => PR(i + 1, { title: 'x'.repeat(5000) })) }))
+    expect(rows).toHaveLength(300)
+    // Fields an older or a partial answer leaves out.
+    expect(prsOf(JSON.stringify({ prs: [{ number: 7, threads: null, changes_requested: null }, { title: 'no number' }] })).rows)
+      .toEqual([{ group: 'person', number: 7, url: '', tickets: [], title: '', draft: false, reason: '' }])
   })
 
   test('the history: created and put back over the last seven days, by day, newest first, with who', async ($, on) => {

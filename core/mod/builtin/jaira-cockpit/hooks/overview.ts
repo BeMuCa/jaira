@@ -5,7 +5,7 @@
 // a session: so it is the same after a night, a restart or another session.
 // register.tsx runs the commands; this file only reads what they printed.
 
-import { isOpen, isPersons, oneLine, openOf, parse, PERSONS_TABS, WORKING, type Agent, type Item, type Lane } from './board.ts'
+import { isOpen, isPersons, oneLine, openOf, parse, PERSONS_TABS, pullRequestsOf, withoutWarnings, WORKING, type Agent, type Item, type Lane, type PullRequest } from './board.ts'
 import type { Tab } from './sessions.ts'
 
 export type Row = {
@@ -120,6 +120,46 @@ export function overviewOf(lanesJson: string, listJson: string, nextJson: string
     history.at(-1)!.events.push(e)
   }
   return { owed, working, queue, parked, history, lanes: [...lanes.keys()] }
+}
+
+// ── the open pull requests ────────────────────────────────────────────────
+
+// Which side has the next step: `broken` an agent's or the author's (CI red, a
+// thread open, changes asked for), `running` nobody's, `person` a person's -
+// its review or its merge. Each pull request stands in one group only: red
+// before running before waiting.
+export type PrGroup = 'person' | 'running' | 'broken'
+export const PR_GROUPS: readonly PrGroup[] = ['person', 'broken', 'running']
+export type PrRow = { group: PrGroup; number: number; url: string; tickets: string[]; title: string; draft: boolean; reason: string }
+// What the section shows: the rows, or in one line why there are none to show.
+export type Prs = { rows: PrRow[]; failed?: string }
+
+const groupOf = (p: PullRequest): PrGroup =>
+  p.ci === 'failure' || p.threads > 0 || p.changes.length > 0 ? 'broken' : p.ci === 'pending' ? 'running' : 'person'
+
+// `jaira pr --all --json`, read. `said`: what the command said where it failed;
+// undefined where it did not. A repository without a forge has no pull
+// requests, which is no failure.
+export function prsOf(prJson: string, said?: string): Prs {
+  const open = said === undefined ? pullRequestsOf(prJson) : undefined
+  if (open === undefined) {
+    const why = withoutWarnings(said ?? '')
+    const error = parse<{ error?: { message?: string; reason?: string } }>(why)?.error
+    return error?.reason === 'no_forge' ? { rows: [] } : { rows: [], failed: oneLine(error?.message ?? why).slice(0, 200) }
+  }
+  return {
+    rows: open.map(p => ({
+      group: groupOf(p),
+      number: p.number,
+      // Only what a browser opens; any other address is shown as no link.
+      url: /^https?:\/\//i.test(p.url) ? p.url : '',
+      tickets: p.tickets,
+      title: p.title,
+      draft: p.draft,
+      // The heading says it already.
+      reason: p.unsettled.map(oneLine).filter(u => u !== 'CI running').join('; '),
+    })),
+  }
 }
 
 // ── the Workers tab: every agent on the board at one stone ───────────────

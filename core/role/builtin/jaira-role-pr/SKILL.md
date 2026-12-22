@@ -47,6 +47,20 @@ your recommendation first — then send the same text to `<session>` with
 final report — pushed or not, the pull request's link or why there is none —
 goes there in one message too, after you have written it in your pane.
 
+A pull request that is open and waits for nothing but its checks, its review
+and its merge is reported there in exactly these two lines - the cockpit shows
+the rest in its Overview, and what is in it stands in the pull request:
+
+```
+<id>: PR opened - <url>
+Waiting on: CI, review, merge
+```
+
+Anything a person still has to do, answer or know - a red check, a denylist
+hit, an order of merging - goes under them as a line `needs you: <what>`. Any
+other line wakes the session it goes to, so scan warnings that stopped nothing
+stay in your pane.
+
 A parent `SendMessage` cannot reach is not replaced by another peer: note on
 the ticket that it was unreachable, then ask and report in your own tab, as
 without one. **Without `--parent`** nothing changes: you stop and report in
@@ -653,6 +667,7 @@ removes its own copy when the same words of the same login stand above it.
 - Never force-push a branch someone has already reviewed. If history must
   change, say so and ask first.
 - Never close a pull request that a person opened.
-- Report in three lines: the pull request URL — or the branch you pushed, when
-  an agent invoked you and the create line went back instead — what it contains,
-  what it is waiting on.
+- Report in three lines in your pane: the pull request URL — or the branch you
+  pushed, when an agent invoked you and the create line went back instead — what
+  it contains, what it is waiting on. What a parent session gets instead is said
+  under **Where your stops and your report go**.

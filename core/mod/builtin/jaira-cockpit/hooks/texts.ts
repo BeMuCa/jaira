@@ -348,7 +348,7 @@ export const t = {
   // The band's row for messages kept without a turn, and what the chat says
   // where the engine shows a reason.
   heldTitle: 'Held back:',
-  heldCount: (id: string, n: number) => `${id} ${n}`,
+  heldCount: (id: string, n: number, byModel = 0) => `${id} ${n} (${[...(n > byModel ? [`${n - byModel} by rule`] : []), ...(byModel > 0 ? [`${byModel} by Haiku`] : [])].join(', ')})`,
   heldMore: (n: number) => `+${n} more: /cockpit report`,
   heldReason: (id: string) => `interim report on ${id} held back - /cockpit report ${id}`,
   // Leads a message about a ticket that waits for somebody.
@@ -374,6 +374,7 @@ export const filterWords = {
   marker: '[shortened by jaira-cockpit]',
   needsYou: 'needs you',
   held: 'held back',
+  heldBy: (model?: string) => `held back by ${model ?? 'rule'}`,
   aside: (items: string[]) => `[jaira-cockpit] Meanwhile, nothing for you to do: ${items.join('; ')}`,
   heldReports: (counts: string[]) => `interim reports held back (/cockpit report <id>): ${counts.join(', ')}`,
   fullReport: 'full report',
@@ -397,6 +398,13 @@ export const filterWords = {
 export const overviewWords = {
   button: 'Overview',
   title: 'Board overview',
+  // The open pull requests, by whose turn it is.
+  prs: 'Pull requests',
+  prGroups: { person: 'Waiting for a person', running: 'CI running', broken: 'CI red or open threads' },
+  prDraft: 'draft',
+  prNoTicket: 'no ticket',
+  prsReading: 'Pull requests: reading …',
+  prsFailed: (why: string) => `Pull requests could not be read${why === '' ? '.' : `: ${why}`}`,
   // Steps still open on a ticket's after-done checklist; logbook waits for them.
   owed: 'Owed after done',
   working: 'In work',

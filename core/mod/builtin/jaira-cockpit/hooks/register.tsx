@@ -11,18 +11,19 @@ import {
 import { cacheView, dollars, guard, isPersonsPrompt, ttlMs, windowsUsed } from './cache.ts'
 import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
 import {
-  agentName, AGENT_ORIGINS, asideOf, capped, clipReport, heldOf, DIGESTED, isAgentReport, isAside, isUnscoped, keyOf, listReports, NOTIFICATION,
+  agentName, AGENT_ORIGINS, asideOf, capped, clipReport, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnscoped, keyOf, listReports, NOTIFICATION,
   projectKeys, reportArgs, rewriteRow, showReport, stamp, TICKETS, type Report,
 } from './filter.ts'
 import { body, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
-import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, stoneOf, workerKey, workersOf } from './overview.ts'
+import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf } from './overview.ts'
+import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
   acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
-import { filterWords, overviewWords, t } from './texts.ts'
+import { overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf, type Written } from './asks.ts'
 import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
@@ -76,6 +77,7 @@ const expandedAtom = atom({ plugin: 'jaira-cockpit', key: 'expanded' } as const,
 const theirsOpenAtom = atom({ plugin: 'jaira-cockpit', key: 'theirsOpen' } as const, false)
 const busyAtom = atom({ plugin: 'jaira-cockpit', key: 'busy' } as const, {})
 const overviewAtom = atom({ plugin: 'jaira-cockpit', key: 'overview' } as const, null)
+const overviewPrsAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewPrs' } as const, null)
 const overviewTabAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewTab' } as const, 'queue')
 const overviewFoldedAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewFolded' } as const, {})
 const overviewPeopleAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewPeopleFilter' } as const, NO_FILTER)
@@ -171,6 +173,12 @@ let frames: { cancel: () => void } | undefined
 let overviewDir: string | undefined
 // Whether the Overview pane is on screen: placed by its open, until it closes.
 let overviewOpen = false
+// Whether the forge is being asked for the open pull requests right now, and
+// when it last was: it is asked when the Overview opens and, while it stays
+// open, every PRS_EVERY_MS - beside the board, never before it.
+let readingPrs = false
+let prsReadAt = 0
+const PRS_EVERY_MS = 5 * 60_000
 // Whether the Workers tab is reading the board right now: a read that takes
 // longer than READ_FRAMES is not started a second time beside it.
 let reading = false
@@ -281,7 +289,10 @@ function keep($: EngineInterface, ticket: string, report: Report): Promise<void>
     const root = await project($)
     const key = keyOf(root, ticket)
     const before = await stored($, key)
-    await setLast($, key, capped([{ ...report, text: clipReport(report.text) }, ...before]))
+    // By the time each came: one that waited for Haiku is kept after a later one.
+    const older = before.findIndex(r => r.at <= report.at)
+    const at = older < 0 ? before.length : older
+    await setLast($, key, capped([...before.slice(0, at), { ...report, text: clipReport(report.text) }, ...before.slice(at)]))
     const tickets = projectKeys(await $.store.keys(), root)
     for (const old of tickets.slice(0, Math.max(0, tickets.length - TICKETS))) await $.store.delete(old)
   })
@@ -295,8 +306,10 @@ function keep($: EngineInterface, ticket: string, report: Report): Promise<void>
 // through.
 async function sorted($: EngineInterface, text: string, origin: string, agent?: string): Promise<{ held?: string; text?: string }> {
   if (DIGESTED.test(text)) return {}
-  const report = NOTIFICATION.exec(text)?.[0] ?? text
+  const report = (origin === 'task-notification' ? NOTIFICATION.exec(text)?.[0] : undefined) ?? text
   const said = peerText(report) ?? report
+  // A peer's words are out of their frame: whatever frame they hold is a quote.
+  const words = peerText(report) ?? body(report)
   // The sender's name stands in where its words name no ticket.
   const ticket = statusLineOf(said)?.ticket ?? ticketOf(said) ?? ticketOf(peerName(report))
   if (ticket === undefined) return {}
@@ -307,13 +320,15 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   }
   const asks = await asksOn($, ticket)
   // A background task that ended is no worker reporting on its way.
-  if (origin !== 'task-notification' && asks !== 'unread' && ROUTE[kindOf(body(said), asks !== undefined)] === 'keep') {
-    await keep($, ticket, { ...row, held: true })
+  const kind = origin === 'task-notification' || asks === 'unread' ? 'needed' : kindOf(words, asks !== undefined)
+  const by = kind === 'unclear' ? await filedBy($, words) : undefined
+  if (by !== undefined || ROUTE[kind] === 'keep') {
+    await keep($, ticket, { ...row, held: true, ...(by === undefined ? {} : { by }) })
     await refreshHeld($)
     follow()
     return { held: ticket }
   }
-  const short = digest(said)
+  const short = digest(said, words)
   // One that passes whole is kept too, for the ticket pane and the Workers tab;
   // the conversation has read it, so it is not news.
   await keep($, ticket, short === undefined ? { ...row, seen: true } : row)
@@ -321,7 +336,7 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   if (typeof asks === 'object' && asks.question !== '') await mark($, await askedKey($, ticket), asks.question)
   // Where the ticket waits for somebody the message says so first, unless it
   // arrives whole and says it itself.
-  const saysIt = typeof asks !== 'object' || (short === undefined && (asks.question !== '' ? oneLine(said).includes(asks.question) : kindOf(body(said)) === 'needed'))
+  const saysIt = typeof asks !== 'object' || (short === undefined && (asks.question !== '' ? oneLine(said).includes(asks.question) : kindOf(words) === 'needed'))
   if (saysIt) return short === undefined ? {} : { text: text.replace(said, () => short.line) }
   const { question, lane } = asks as Asks
   const line = short?.line ?? said
@@ -329,6 +344,19 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   const own = question === '' ? /^needs you: .*$/m.exec(line)?.[0] : undefined
   const rest = own === undefined ? line : line.replace(`${own}\n`, () => '')
   return { text: text.replace(said, () => `${own ?? t.asksFirst(ticket, { question, lane })}\n${rest}`) }
+}
+
+// Haiku's word on a message the rules leave unclear: the model that said to
+// file it, by the name the answer carries; undefined for anything else - not
+// switched on, too long, unsure, no answer in time, no network - and the message wakes.
+async function filedBy($: EngineInterface, said: string): Promise<string | undefined> {
+  if (!fitsHaiku(said) || !isHaikuOn(await settingsJson($))) return undefined
+  try {
+    const r = await $.model.complete({ model: HAIKU, system: HAIKU_RULES, prompt: haikuPrompt(said), maxTokens: HAIKU_ANSWER_TOKENS, timeoutMs: HAIKU_TIMEOUT_MS })
+    return r.isAnswered && isMeasured(r.model ?? '') && isFiled(r.text) ? r.model : undefined
+  } catch {
+    return undefined
+  }
 }
 
 // What the ticket a message is about waits for by itself; undefined: nothing,
@@ -1320,7 +1348,8 @@ async function startPrLane($: EngineInterface, b: { dir: string; repo: string },
 
 // ── following a pull request (CRASZS) ────────────────────────────────────
 //
-// The cockpit polls no pull request: the teamlead follows one itself with
+// The cockpit wakes nobody for a pull request's changes: the Overview shows
+// where each stands (readPrs), and the teamlead follows one itself with
 // 'jaira pr --watch' under a Monitor. What the cockpit adds is the one line
 // that says a pull request is there to follow — once per pull request, kept
 // in the store so a restarted session does not say it again. It comes from
@@ -1587,7 +1616,28 @@ async function openOverview($: EngineInterface, dir: string): Promise<void> {
     $.ui.toast(overviewWords.noRoom)
     return stopFrames()
   }
+  void readPrs($)
   await showTab($, await read($, overviewTabAtom))
+}
+
+// The open pull requests, for the Overview alone: nobody is woken for one.
+async function readPrs($: EngineInterface): Promise<void> {
+  const dir = overviewDir
+  if (dir === undefined || readingPrs) return
+  readingPrs = true
+  try {
+    prsReadAt = await $.clock.now()
+    const r = await run($, ['jaira', 'pr', '--all', '--json'], dir, 60_000)
+    const prs = prsOf(r?.stdout ?? '', r?.exitCode === 0 ? undefined : output(r))
+    await update($, overviewPrsAtom, () => prs)
+  } finally {
+    readingPrs = false
+  }
+}
+
+// Each minute: due only while the pane is open.
+async function refreshPrs($: EngineInterface): Promise<void> {
+  if (overviewOpen && (await $.clock.now()) - prsReadAt >= PRS_EVERY_MS) await readPrs($)
 }
 
 // A tab of the Overview pane; Workers reads who stands where and starts its
@@ -3033,6 +3083,7 @@ export const register: Register = (on, options) => {
     $.clock.every(60_000, () => {
       void eachMinute($)
       void refreshHeld($)
+      void refreshPrs($)
       void syncThreads($)
       void refreshCache($)
       void update($, minuteAtom, n => n + 1)
@@ -3271,7 +3322,7 @@ export const register: Register = (on, options) => {
           ? (
             <Box flexDirection="row">
               <Text dimColor>{t.heldTitle} </Text>
-              {held.slice(0, BAND_TICKETS).map(x => <Button key={`held-${x.id}`} label={t.heldCount(x.id, x.n)} onPress={() => void openTicket($, x.id)} />)}
+              {held.slice(0, BAND_TICKETS).map(x => <Button key={`held-${x.id}`} label={t.heldCount(x.id, x.n, x.byModel)} onPress={() => void openTicket($, x.id)} />)}
               {held.length > BAND_TICKETS ? <Text dimColor> {t.heldMore(held.length - BAND_TICKETS)}</Text> : null}
             </Box>
           )
@@ -3672,7 +3723,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: OVERVIEW }, async ($, e) =>
-    drawOverview($.ui.resolve(e), await read($, overviewAtom), { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom) }, {
+    drawOverview($.ui.resolve(e), await read($, overviewAtom), await read($, overviewPrsAtom), { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom) }, {
       close: () => {
         overviewOpen = false
         stopFrames()
@@ -3769,7 +3820,7 @@ export const register: Register = (on, options) => {
         {kept.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : null}
         {kept.map((r, i) => (
           <Box key={`r-${i}`} flexDirection="column">
-            <Text dimColor>── {stamp(r.at)} · {r.origin}{r.held === true ? ` · ${filterWords.held}` : ''} ──</Text>
+            <Text dimColor>── {stamp(r.at)} · {r.origin}{r.held === true ? ` · ${heldLabel(r)}` : ''} ──</Text>
             <Text>{body(r.text)}</Text>
           </Box>
         ))}

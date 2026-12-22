@@ -15,10 +15,11 @@ type SessionAppendInput = Args<'session.append'>
 // `seen` is set once /cockpit report or the report tool has shown it: read
 // once, in any session of the project, it is no longer news. Reports kept
 // before the flag existed have none and count as unseen. `held` is set on a
-// message that never reached the conversation (triage.ts); `brief` on one the
+// message that never reached the conversation (triage.ts), `by` the model that
+// held it back, absent where a rule did; `brief` on one the
 // cockpit wrote itself about a press of the person, as it is told later. `told`
 // is set once a later message carried word of it, and names that message.
-export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; brief?: string; told?: string }
+export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; by?: string; brief?: string; told?: string }
 
 const PREFIX = 'report:'
 // The store holds 4 MiB of JSON in all: 20 tickets of 10 reports of 12,000
@@ -96,13 +97,24 @@ export function asideOf(rows: ReadonlyArray<readonly [string, Report[]]>, sessio
 // /cockpit report still has it.
 const HELD_SHOWN_MS = 24 * 60 * 60_000
 
+// Tickets by the time their newest report came. The store's order is when each
+// was written, and one that waited for Haiku is written late.
+type Rows = ReadonlyArray<readonly [string, Report[]]>
+const newestFirst = (rows: Rows) => [...rows].sort(([, a], [, b]) => (b[0]?.at ?? '').localeCompare(a[0]?.at ?? ''))
+
 // The band's row: how many held messages of each ticket nobody has read,
-// most recent ticket first.
-export function heldOf(rows: ReadonlyArray<readonly [string, Report[]]>, now: number): { id: string; n: number }[] {
-  return rows
-    .map(([k, reports]) => ({ id: ticketOfKey(k), n: reports.filter(r => r.held === true && r.brief === undefined && r.seen !== true && now - Date.parse(r.at) < HELD_SHOWN_MS).length }))
+// most recent ticket first, and how many of them the model held back.
+export function heldOf(rows: Rows, now: number): { id: string; n: number; byModel?: number }[] {
+  return newestFirst(rows)
+    .map(([k, reports]) => {
+      const held = reports.filter(r => r.held === true && r.brief === undefined && r.seen !== true && now - Date.parse(r.at) < HELD_SHOWN_MS)
+      return { id: ticketOfKey(k), n: held.length, byModel: held.filter(r => r.by !== undefined).length }
+    })
     .filter(x => x.n > 0)
 }
+
+// Who held a message back, a rule or the model by its name; '' where nobody did.
+export const heldLabel = (r: Report) => (r.held !== true ? '' : r.brief !== undefined ? words.held : words.heldBy(r.by))
 
 export function clipReport(text: string): string {
   return text.length <= REPORT_CHARS ? text : `${text.slice(0, REPORT_CHARS)}\n[… cut at ${REPORT_CHARS} characters]`
@@ -111,8 +123,10 @@ export function clipReport(text: string): string {
 // A delivery already shortened at `session.receive` reaches `prompt.submit`
 // again; it is not a report a second time.
 export const DIGESTED = /\/cockpit report [0-9A-Z]{6}\s*(?:$|<\/|<artifact-)/
-// The notification itself, without the warning the engine wraps it in.
-export const NOTIFICATION = /<task-notification>[\s\S]*?<\/task-notification>/
+// The notification itself, without the warning the engine wraps it in, to its
+// last closing tag: the report in it may quote another. Only for a delivery
+// that is one by its origin; in any other message the block is a quote.
+export const NOTIFICATION = /<task-notification>[\s\S]*<\/task-notification>/
 
 // The engine's paragraph under an agent's message, telling the model whose
 // words these are. Under a shortened line it outweighs the line itself, so
@@ -150,9 +164,9 @@ export function stamp(at: string): string {
 }
 
 // The tickets of this project that have reports, most recent first.
-export function listReports(rows: ReadonlyArray<readonly [string, Report[]]>): string {
+export function listReports(rows: Rows): string {
   if (rows.length === 0) return words.none
-  const lines = rows.map(([k, reports]) =>
+  const lines = newestFirst(rows).map(([k, reports]) =>
     `${ticketOfKey(k)}  ${words.count(reports.length)}, ${words.unread(reports.filter(r => r.seen !== true).length)}, ${words.last} ${stamp(reports[0]?.at ?? '?')}`)
   return `${words.list}\n${lines.join('\n')}\n\n${words.hint}`
 }
@@ -174,7 +188,7 @@ export function showReport(ticket: string, kept: readonly Report[], all: boolean
   if (reports.length === 0) return words.nothingNew(ticket, kept.length)
   return reports
     .map((r, i) => {
-      const head = [ticket, `${i + 1} ${words.of} ${reports.length}`, stamp(r.at), r.origin, r.held === true ? words.held : '', r.session ? `session ${r.session}` : '']
+      const head = [ticket, `${i + 1} ${words.of} ${reports.length}`, stamp(r.at), r.origin, heldLabel(r), r.session ? `session ${r.session}` : '']
         .filter(p => p !== '')
         .join(' · ')
       return `── ${head} ──\n${body(r.text)}`
