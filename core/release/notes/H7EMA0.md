@@ -1,1 +1,1 @@
-- Close the message and press ctrl+s again when a follow-up in the terminal board says its last changes are not written: the editor stays open, and the next save writes what you changed while a field somebody else set meanwhile stays.
+- Close the message and press ctrl+s again when a follow-up in the terminal board cannot be saved: the editor stays open with what you typed, and the follow-up is now written in one write.

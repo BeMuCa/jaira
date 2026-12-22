@@ -180,3 +180,47 @@ func TestDeleteReferencedRefusalOffersNoForce(t *testing.T) {
 		t.Errorf("refusal offers --force: %q", r.Message)
 	}
 }
+
+// Create writes question, mode and waiting-on with everything else, and refuses
+// what a ticket cannot hold before any file exists.
+func TestCreateWritesQuestionModeAndWaitingOn(t *testing.T) {
+	s, err := ticket.At(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Create(s, nil, Spec{Title: "All", Question: "which\none?", Mode: ticket.ModeConversational, BlockedReason: "a key"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Ticket; got.Question != "which\none?" || got.Mode != ticket.ModeConversational || got.BlockedReason != "a key" {
+		t.Errorf("question %q, mode %q, waiting on %q", got.Question, got.Mode, got.BlockedReason)
+	}
+	plain, err := Create(s, nil, Spec{Title: "None"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{ticket.FieldQuestion, ticket.FieldMode, ticket.FieldBlockedReason} {
+		if _, ok, _ := plain.Ticket.Doc().Scalar(k); ok {
+			t.Errorf("a Spec without %s wrote its line", k)
+		}
+	}
+
+	for name, sp := range map[string]Spec{
+		"question":   {Title: "x", Question: "a\x1bb"},
+		"waiting on": {Title: "x", BlockedReason: "a\x00b"},
+		"mode":       {Title: "x", Mode: "conversatonal"},
+	} {
+		s, err := ticket.At(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := Create(s, nil, sp, time.Now())
+		var r *Refusal
+		if c != nil || !errors.As(err, &r) || r.Kind != Usage {
+			t.Errorf("%s: Create = %v, %v, want a usage refusal", name, c, err)
+		}
+		if all, _ := s.List(); len(all) != 0 {
+			t.Errorf("%s: a refused create wrote a file", name)
+		}
+	}
+}

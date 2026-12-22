@@ -22,6 +22,9 @@ type Spec struct {
 	Fallback                                 string
 	Lane, Board, Tier, Body, Follows, Parent string
 	DoD, BlockedBy, Related, Tags            []string
+	// Question, Mode and BlockedReason are written with the ticket, so a
+	// caller that has them needs no second write that could fail on its own.
+	Question, Mode, BlockedReason string
 }
 
 // Created is a ticket that was made, with what the caller says about it.
@@ -56,6 +59,11 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 	clean("the body", &sp.Body)
 	line("the assignee", &sp.Assignee)
 	line("the tier", &sp.Tier)
+	clean("the question", &sp.Question)
+	clean("the waiting-on reason", &sp.BlockedReason)
+	if err == nil {
+		sp.Mode, err = CheckMode(sp.Mode)
+	}
 	sp.DoD = append([]string(nil), sp.DoD...)
 	for i := range sp.DoD {
 		line("the definition of done", &sp.DoD[i])
@@ -164,6 +172,13 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 	// same file it always was.
 	if board != "" {
 		fields[ticket.FieldBoard] = board
+	}
+	for k, v := range map[string]string{
+		ticket.FieldQuestion: sp.Question, ticket.FieldMode: sp.Mode, ticket.FieldBlockedReason: sp.BlockedReason,
+	} {
+		if v != "" {
+			fields[k] = v
+		}
 	}
 	// Tags are normalised before they are written, so the board never carries
 	// "UI" and "ui" as two subjects, and registered once the ticket exists — a
