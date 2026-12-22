@@ -1,0 +1,52 @@
+---
+id: 01MAECYZV0ETHTYEM3JRXT42NY
+title: Ein Vorarbeiter auf Haiku sortiert unklare Worker-Nachrichten und beantwortet mechanische Fragen
+status: backlog
+ready: true
+creator: Sascha
+assignee: Sascha
+goal: "Pro Board laeuft ein guenstiger Agent, der dem Teamlead abnimmt, was keine Entscheidung ist. Der Teamlead bleibt das Gespraech mit der Person."
+context: |-
+  Der Filter im Cockpit (W4KK5T) erkennt klare Faelle ohne Modell. Uebrig bleiben unklare Nachrichten und Fragen, deren Antwort schon in einer Regel steht. Beides weckt heute den teuren Teamlead.
+  Idee von Alex, Entscheidung 22.12.2026: Filter und Vorarbeiter werden beide gebaut, und bei unklaren Nachrichten entscheidet Haiku, ob sie den Teamlead wecken.
+  Rahmen: eigener Herdr-Tab, einer pro Board. Kein Subagent, denn der stirbt mit der Teamlead-Session und hat keine Adresse.
+  Er entscheidet nichts, was Abwaegung braucht. Beispiel: eine Bughunt-Schleife nach Runde 3 beenden, das brauchte zweimaliges Lesen der Befunde.
+  Stehende Worker bemerkt das Cockpit per Timer (W4KK5T), nicht der Vorarbeiter.
+  Vor dem Bauen im Plan klaeren: wie Nachrichten zu ihm kommen (Weiterleitung durch das Cockpit oder Adresse ueber spawn.sh --parent) und welche Fragen er selbst beantworten darf. Die Liste der Regeln bestaetigt Alex.
+  NV33JM streicht die Rolle jaira-dispatcher (ein Agent pro Ticket). Der Vorarbeiter ist einer pro Board und darf sie nicht wieder einfuehren.
+definition-of-done: "Eine Rolle Vorarbeiter laeuft in eigenem Tab auf Haiku, genau einmal pro Board, und ueberlebt das Ende der Teamlead-Session; Test fuer den Start"
+tags:
+  - cockpit
+blocked-by:
+  - 01MAECYV6X7JPTVMR5TYW4KK5T
+related: []
+follows: 01MAECYV6X7JPTVMR5TYW4KK5T
+commits: []
+created-at: 2026-12-22T08:12:53Z
+updated-at: 2026-12-22T08:12:53Z
+---
+
+# Ein Vorarbeiter auf Haiku sortiert unklare Worker-Nachrichten und beantwortet mechanische Fragen
+
+## Definition of Done
+
+- [ ] Eine Rolle Vorarbeiter laeuft in eigenem Tab auf Haiku, genau einmal pro Board, und ueberlebt das Ende der Teamlead-Session; Test fuer den Start
+- [ ] Unklare Nachrichten gehen an ihn; er weckt den Teamlead oder legt sie ab, und jede Entscheidung ist im Cockpit nachlesbar (Entscheidung Alex 22.12.2026)
+- [ ] Er beantwortet nur Fragen, fuer die eine geschriebene Regel in seiner Rolle steht, und notiert Antwort und Regel am Ticket; alles andere geht wortgleich an den Teamlead
+- [ ] Alex hat die Liste der Regeln bestaetigt
+- [ ] 'needs you' geht nie ueber ihn, sondern direkt an den Teamlead; Test
+- [ ] Laeuft kein Vorarbeiter oder antwortet er nicht, weckt die Nachricht den Teamlead; Test
+- [ ] Der Teamlead kann eine Zusammenfassung mit einer Zeile pro Ticket abrufen
+- [ ] Release-Note in core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
