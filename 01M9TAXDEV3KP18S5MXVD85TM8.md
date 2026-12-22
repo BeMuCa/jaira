@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:16Z
-updated-at: 2026-12-22T19:57:55Z
+updated-at: 2026-12-22T19:58:20Z
 updated-by: Sascha
 ---
 
@@ -46,3 +46,4 @@ updated-by: Sascha
 ## Progress
 - **2026-12-15 11:15 · Berk** — Berk 15.12.2026: 'nur logbook oder archiviert, nur datum in klammern wanns gemacht wurde.' DoD 1 entsprechend umformuliert.
 - **2026-12-22 19:57 · Sascha** — Sascha took this ticket over from Berk
+- **2026-12-22 19:58 · Sascha** — Sascha hat nur den Namen eines fremden Projekts aus dem Kontext entfernt (das Repo ist oeffentlich). Das Ticket gehoert weiter Berk, Lane und Inhalt sind unveraendert. Vor der naechsten Aenderung einmal: jaira pull D85TM8
