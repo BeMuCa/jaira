@@ -160,7 +160,7 @@ func ReadsAsStructure(line string) bool {
 	if !strings.HasPrefix(line, "#") {
 		return false
 	}
-	if h := strings.TrimLeft(line, "#"); h == "" || h[0] == ' ' || h[0] == '\t' {
+	if _, ok := HeadingText(line); ok {
 		return true
 	}
 	heading := strings.ToLower(strings.TrimLeft(line, "# "))

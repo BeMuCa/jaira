@@ -981,8 +981,8 @@ func renderChecklist(b *strings.Builder, label string, items []ticket.DoDItem, w
 // and whatever headings a hand edit added — in the same two-column shape as
 // every other field: the heading as the left label, its lines in the content
 // column. Raw "## Heading" markdown between styled fields read as a second
-// document glued below the ticket. A heading with nothing under it is skipped
-// entirely; the seeded empty Progress section says nothing yet.
+// document glued below the ticket. A bare section name with nothing under it is
+// skipped; the seeded empty Progress section says nothing yet.
 func renderBodySections(b *strings.Builder, body string, width int) {
 	label := ""
 	var content []string
@@ -995,6 +995,10 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 			}
 		}
 		if !filled {
+			// A heading saying more than a section's name is text of its own.
+			if label != "" && !ticket.BareSectionName(label) {
+				b.WriteString("\n" + styleLines(styMeta, wrap(strings.ToLower(label), width, 0)) + "\n")
+			}
 			label, content = "", nil
 			return
 		}
@@ -1023,10 +1027,9 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 		label, content = "", nil
 	}
 	for _, line := range strings.Split(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
+		if heading, ok := ticket.HeadingText(line); ok {
 			flush()
-			label = strings.TrimSpace(strings.TrimLeft(trimmed, "# "))
+			label = heading
 			continue
 		}
 		content = append(content, line)

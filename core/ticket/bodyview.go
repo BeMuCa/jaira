@@ -24,6 +24,32 @@ func DropLeadingTitle(rest string) string {
 	return rest
 }
 
+// HeadingText is the text of a markdown heading: '#' signs followed by a space,
+// or nothing at all. "#79 is the cause" is a line a person typed.
+func HeadingText(line string) (string, bool) {
+	line = strings.TrimSpace(line)
+	rest := strings.TrimLeft(line, "#")
+	if rest == line || rest != "" && rest[0] != ' ' && rest[0] != '\t' {
+		return "", false
+	}
+	return strings.TrimSpace(rest), true
+}
+
+// BareSectionName reports whether a heading's text is only the name of a section
+// jaira itself writes: with nothing under it, it says nothing.
+func BareSectionName(heading string) bool {
+	return isOneOf(heading, slices.Concat(PlanHeadings(), DoDHeadings(), AfterDoneHeadings(),
+		OptionHeadings(), []string{strings.TrimLeft(NoteHeading, "# "), "notes"}))
+}
+
+// isOneOf matches a heading whole, in any case, a dash or underscore as a space.
+func isOneOf(heading string, names []string) bool {
+	heading = dashAsSpace.Replace(heading)
+	return slices.ContainsFunc(names, func(n string) bool {
+		return strings.EqualFold(heading, dashAsSpace.Replace(n))
+	})
+}
+
 // StripChecklistSections removes what a screen draws from the three checklist
 // sections itself - the items, the proof kept for each and the Plan placeholder -
 // so it is not printed twice. Any other line stays under its heading, and a
@@ -78,15 +104,17 @@ func StripChecklistSections(body string) string {
 	}
 	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
+		k := -1
 		if strings.HasPrefix(trimmed, "#") {
+			k = kindOf(trimmed)
+		}
+		// A "#79 ..." line naming no section is text of the section it stands in.
+		if _, heading := HeadingText(trimmed); heading || k >= 0 {
 			closeSection()
-			if k := kindOf(trimmed); k >= 0 {
+			if k >= 0 {
 				head = len(out)
 				// Only a bare section name may go; a heading saying more is text.
-				name := dashAsSpace.Replace(strings.TrimLeft(trimmed, "# "))
-				kept = !slices.ContainsFunc(kinds[k], func(n string) bool {
-					return strings.EqualFold(name, dashAsSpace.Replace(n))
-				})
+				kept = !isOneOf(strings.TrimLeft(trimmed, "# "), kinds[k])
 			}
 		} else if drawn[i] {
 			line = "" // keeps the lines around it apart

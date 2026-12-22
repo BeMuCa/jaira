@@ -246,3 +246,28 @@ func TestDetailProseUnderLongLabelFits(t *testing.T) {
 		}
 	}
 }
+
+// Only '#' signs followed by a space are a heading. '#79 ...' is a line a person
+// typed, and a heading with text of its own keeps its label with nothing below.
+func TestBodySectionsKeepHashLines(t *testing.T) {
+	render := func(body string, width int) string {
+		var b strings.Builder
+		renderBodySections(&b, ticket.DropLeadingTitle(ticket.StripChecklistSections(body)), width)
+		return strings.Join(strings.Fields(stripANSI(b.String())), " ")
+	}
+	for name, tc := range map[string]struct{ body, want string }{
+		"reference under Progress":     {"## Progress\n\n#79 is the cause\n", "progress #79 is the cause"},
+		"glued word under Progress":    {"## Progress\n\n#plan the rollout with ops\n", "progress #plan the rollout with ops"},
+		"heading above items":          {"### Plan B: after the freeze\n\n- [ ] item\n", "plan b: after the freeze"},
+		"reference between Plan items": {"## Plan\n\n- [ ] one\n#42 blocks this\n- [ ] two\n", "plan #42 blocks this [ ] two"},
+		"empty sections":               {"## Plan\n\n## Progress\n\n## Options\n\n##\n", ""},
+		"fresh ticket":                 {ticket.NewBody("T", nil, nil), ""},
+		"fresh ticket with CRLF":       {strings.ReplaceAll(ticket.NewBody("T", nil, nil), "\n", "\r\n"), ""},
+	} {
+		for _, width := range []int{80, 24} {
+			if got := render(tc.body, width); got != tc.want {
+				t.Errorf("%s at %d: %q, want %q", name, width, got, tc.want)
+			}
+		}
+	}
+}

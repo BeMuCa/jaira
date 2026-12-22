@@ -1,1 +1,2 @@
 - Text typed under Progress or between checklist items in a ticket body now shows in the web panel and the terminal detail view.
+- A ticket body line such as '#79 is the cause' is text now, not a heading: write '# ' with a space to start a section; a heading with its own text and nothing under it shows in the terminal detail view.

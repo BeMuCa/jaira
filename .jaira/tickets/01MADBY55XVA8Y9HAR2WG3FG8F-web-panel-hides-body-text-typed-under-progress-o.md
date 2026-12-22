@@ -21,20 +21,35 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T22:35:43Z
-updated-at: 2026-12-22T08:13:45Z
+updated-at: 2026-12-22T08:48:57Z
 updated-by: Kinan
-claimed-by: DZQ75T-832528
-claimed-at: 2026-12-22T08:08:18Z
-outcome-what: "StripChecklistSections leaves out only parsed items, the proof kept per item and the Plan placeholder; an empty section drops its heading only when the heading is exactly a section name. StripNotes cuts from the first note to the section end. Terminal detail view puts a label wider than 12 columns on its own wrapped line. No UI or dist change."
-outcome-why: "Both functions cut whole sections, so typed prose was saved in the file but shown in neither the web panel nor the terminal detail view (Progress prose: web only)."
-outcome-resolves: "DoD 1-5 proven by the tests named on each item; DoD 6 stays superseded by TestDetailKeepsChecklistProse. go vet ./... and go test ./... pass. Checked: concurrency, permissions, failure halfway do not apply (read-only functions); unusual input: empty, CRLF, indented lines, code block, duplicate section names, double proof, own-text headings, long heading."
-review-summary: |-
-  1. core/ticket/bodyview.go:67 closeSection drops a checklist heading that has no prose under it even when the heading itself says something: '### Plan B: after the freeze' above items, or '#plan the rollout with ops' typed under Progress, vanish from the panel. Definition-of-done item 5 lists what may be left out and headings with own text are not on it. Drop the heading only when its text is exactly a section name (compare with the names in kinds, dash and underscore as space, case ignored); otherwise count it as kept.
-  2. internal/tui/view.go:1013 renderBodySections pads the label to 12 columns but 'definition of done' has 18, so the first prose line now shown under it runs 2 columns past the width and the follow-up split pane cuts a word (reproduced at widths 60, 80, 100). Wrap the first line by the real label width, or put a label longer than 12 on its own line.
-round: 2
-back-from: critique
+claimed-by: DZQ75T-1620420
+claimed-at: 2026-12-22T08:40:37Z
+outcome-what: "Only '#' signs followed by a space are a heading in the terminal detail view and in the checklist strip; a heading with its own text and nothing below keeps its label; bare section names still go when empty."
+outcome-why: "Lines like '#79 is the cause' or '#42 blocks this' are ordinary text and never reached the terminal."
+outcome-resolves: "DoD 7: TestBodySectionsKeepHashLines renders the hunt's four examples through renderBodySections at widths 80 and 24, and fresh tickets (LF and CRLF) render nothing. Checked: concurrency and permissions not touched (pure rendering); error paths none; input: empty, CRLF, bare '##', glued '#word', long labels."
+review-summary: "The web panel and the terminal detail view used to cut the whole Plan, Definition of Done and After done sections out of the ticket text because they draw those lists themselves, and the web panel cut all of Progress. Anything typed there was saved but invisible. Now only what is drawn elsewhere is left out: the list items, the proof shown for each, the notes, and the untouched placeholder line of a new ticket. Everything else stays under its own heading, below the lists. A section with nothing left disappears together with its plain name, so a new ticket shows no empty headings. In the terminal a long section name gets a line of its own, so the text beside it fits."
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-gaps: |-
+  note: elsewhere: internal/tui/view.go:1034 the terminal takes every line starting with # for a section label and drops it when nothing stands under it, so "#79 is the cause" alone under Progress shows on the web and not in the terminal, and the release note is too wide by that case; rule older than this ticket (6b77a3b5), goal and criteria 1, 2, 4 are about the web panel. New ticket: decide what counts as a heading and which empty ones show
+  note: limit: criterion 6 (seen by a person) was struck out in favour of a rendering test, nobody has looked at it; step 4 of the check covers it
+test-verdict: "pass: at 84beab9c gates green (go vet, go test -race -count=1 RC=0, npm 449/449, dist identical, e2e 56/56 x2); DoD 1-5 checked: running jaira web puts each prose line once in panel.rest, notes and items once, fresh ticket (also CRLF) rest is Options only, unknown ticket 404; TUI at 60/80/120 shows prose once, fits, no placeholder; read-only change, no writers. DoD 6 'seen by a person' is marked [-] not needed by the teamlead's rule, left as is for the person"
+hunt-verdict: "pass: bughunt done at 84beab9c, 1 marked change (older terminal '#' rule, noted, not a blocker), 0 pre-existing"
+review-verdict: "accept: criteria 1 to 5 hold, no text is lost in the web panel; no blocker. Criterion 6 is struck, not seen"
+review-round: 2
+review-check: |-
+  1. In this repository: docker run --rm -u $(id -u):$(id -g) -v "$PWD":/w -v /tmp:/out -w /w -e HOME=/tmp -e GOCACHE=/tmp/c -e GOPATH=/tmp/g golang:1.27 go build -buildvcs=false -o /out/jaira-try ./cmd/jaira ; J=/tmp/jaira-try
+  2. In a throwaway board (steps 2 and 3 of the check on TQ4YRM) run $J pull <id of Demo> and open the file in .jaira/tickets/ in an editor. Type: Prose under plan. below ## Plan ; Prose between. below the item in ## Definition of Done ; Prose under progress. below ## Progress . Save. Then $J note <id> a note
+  3. $J web --port 4811 , open the ticket Demo. The Body part shows each of the three sentences once, under Plan, Definition of Done and Progress. The item and the note each show once, in their own lists. The line <Steps, in order ...> is nowhere.
+  4. Stop the web board, run $J in the terminal, open Demo. The three sentences stand readable below the checklists, none runs past the edge; make the window narrow and look again.
+  5. Create a second ticket and open it on the web: no empty Plan or Progress heading.
+review-verdict-gaps: |-
+  note: elsewhere: internal/tui/view.go:1034 the terminal takes every line starting with # for a section label and drops it when nothing stands under it, so "#79 is the cause" alone under Progress shows on the web and not in the terminal, and the release note is too wide by that case; rule older than this ticket (6b77a3b5), goal and criteria 1, 2, 4 are about the web panel. New ticket: decide what counts as a heading and which empty ones show
+  note: limit: criterion 6 (seen by a person) was struck out in favour of a rendering test, nobody has looked at it; step 4 of the check covers it
+question: ""
 ---
 
 # Web panel hides body text typed under Progress or inside a checklist section
@@ -53,6 +68,8 @@ back-count: 1
   proof: core/ticket/bodyview.go: a heading goes only when empty and exactly a section name; TestStripChecklistSectionsKeepsProse (headings with their own text stay, second proof, orphan proof, angle brackets)
 - [-] seen by a person: 'jaira' in a terminal, detail view of a ticket with prose under Plan: the prose stands readable below the checklists
   proof: not needed: the Go test over the rendered terminal detail view (plan item 7) proves it; the teamlead allows a person's item only where nothing else can
+- [x] Terminal detail view: only '#' signs followed by a space are a heading, a heading with its own text and nothing below it keeps its label, and the hunt's four examples show; tested through renderBodySections; a fresh ticket still shows no empty section
+  proof: internal/tui/checklist_test.go TestBodySectionsKeepHashLines: hunt's four examples and fresh ticket through renderBodySections at 80 and 24; rule in core/ticket/bodyview.go HeadingText and BareSectionName
 - **2026-12-22 07:25 · Kinan** — parent session: orca terminal term_e8a5dee8-1982-4ab6-8927-6afdda1e8b50 (teamlead); branch feat/tq4yrm carries TQ4YRM, G3FG8F, 17AV52 in this order, base origin/feat/web-board 9c6cc3f4
 - **2026-12-22 07:40 · Kinan** — Found by a run (throwaway Go tests over NewBody tickets and the terminal detail view, deleted again).
 Web panel: lost are prose and indented lines under an item in Plan, Definition of Done and After done, and prose under '## Progress' with no note and before the first note. 'rest' held only the Options section each time. Notes and items showed once.
@@ -70,6 +87,7 @@ Class of fault: a view cuts more than the other view shows. Input classes for th
 1. core/ticket/bodyview.go:67 closeSection drops a checklist heading that has no prose under it even when the heading itself says something: '### Plan B: after the freeze' above items, or '#plan the rollout with ops' typed under Progress, vanish from the panel. Definition-of-done item 5 lists what may be left out and headings with own text are not on it. Drop the heading only when its text is exactly a section name (compare with the names in kinds, dash and underscore as space, case ignored); otherwise count it as kept. The earlier note accepts this loss; item 5 does not, and item 4 asks for no bare heading only on a fresh ticket. None of the 337 ticket files here has such a heading today. Add a case each to TestStripChecklistSectionsKeepsProse. The terminal hides headings with nothing under them by its own older rule; leave that.
 2. internal/tui/view.go:1013 renderBodySections pads the label to 12 columns but 'definition of done' has 18, so the first prose line now shown under it runs 2 columns past the width and the follow-up split pane cuts a word (reproduced at widths 60, 80, 100). Wrap the first line by the real label width, or put a label longer than 12 on its own line. Add a test with a long prose line under Definition of Done.
 Older tickets, checked over all 337 files: notes outside Progress (this ticket has 3 under Definition of Done) show as text under that heading in both views; before, neither showed them. Notes in the older form '- **date** — text' without an author are not parsed as notes; the panel hid them, now it shows them under Progress. Both are better than before, nothing to change. They are not counted as notes and stand as raw markdown.
+- **2026-12-22 08:18 · Kinan** — critique round 2: none. Both round-1 findings are fixed: headings with their own text stay (core/ticket/bodyview.go:86), a label over 12 columns gets its own line (internal/tui/view.go:1015). Callers checked: the web panel and the terminal detail body, which the split pane shares. A throwaway test over 318 ticket and logbook files found no body line lost and no checklist item doubled. Left alone per the round-1 note: the terminal still hides a heading with nothing under it.
 
 ## Options
 
@@ -92,3 +110,16 @@ Older tickets, checked over all 337 files: notes outside Progress (this ticket h
 
 ## Progress
 - **2026-12-22 08:13 · Kinan** — Critique round 1 fixed. An empty checklist heading goes only when its text is exactly a section name (any case, dash/underscore as space); '##Plan ##' or 'Plan:' therefore stays, on purpose. Terminal: a label wider than 12 columns takes its own wrapped line, so prose keeps the normal column.
+- **2026-12-22 08:22 · Kinan** — bughunt: change: blocker: internal/tui/view.go:1034 - class: renderBodySections turns every line starting '#' into a section label and drops a label with no text under it, so lines the strip now keeps never reach the terminal; also view.go:989 (flush, not filled). Examples: under ## Progress '#79 is the cause' or '#plan the rollout with ops' renders nothing; '### Plan B: after the freeze' above checklist items renders nothing; '#42 blocks this' between Plan items renders nothing. Web shows all four (rest keeps them). Unclear mark: the dropping code is older than the ticket, but the ticket's own test inputs (core/ticket/bodyview_test.go 'headings with their own text stay') and its release note promise them in the terminal view. ran: scratch test on a copy rendering StripChecklistSections output through renderBodySections at width 80, all four give ""
+- **2026-12-22 08:22 · Kinan** — hunt report: 1 finding (1 change, blocker), note on G3FG8F | read whole: core/ticket/body.go, core/ticket/bodyview.go, internal/tui/view.go (plus checklist.go and the parser part of schema.go); read as diff or call site only: bodyview_test.go, checklist_test.go, web_panel_test.go, release note | not checked: rest of core/ticket and internal/tui packages; whether raw escape sequences in a ticket body reach the terminal through the renderer.
+- **2026-12-22 08:22 · Kinan** — bughunt: done at 84beab9c - 1 finding (1 change, 0 pre-existing) in 6 files, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/G3FG8F.md core/ticket/body.go core/ticket/bodyview.go core/ticket/bodyview_test.go internal/cli/web_panel_test.go internal/tui/checklist_test.go internal/tui/view.go
+- **2026-12-22 08:30 · Kinan** — testing: note: edge: hunter's 'change: blocker' view.go:1034 counted as not blocking. The terminal treats every '#' line as a section label and drops one with nothing under it; that renderer rule predates this ticket (same at 9c6cc3f4), critique round 1 said leave it, and the goal is the web panel, which shows all such lines. Release note says 'shows in the web panel and the terminal detail view': true except for lines starting '#' with no text below. Fix if wanted: treat only '#' followed by space as a heading and keep an empty label.
+- **2026-12-22 08:38 · Kinan** — review: terminal drops lines starting with # that have nothing under them: follow-up, not this ticket. The rule in view.go:1034 is older, the goal is the web panel, which shows them. A fix must decide which empty headings show. No ticket filed: the lane prompt leaves that to the person.
+- **2026-12-22 08:38 · Kinan** — review: done at 84beab9c
+- **2026-12-22 08:39 · Kinan** — review: verdict accept, no blocker, but the move to signoff is refused by the installed jaira 0.6.13: 'no bug hunt finished on it'. The hunt note is there (bughunt: done at 84beab9c); 0.6.13 looks for notes under the first '## Progress' it finds, which on this ticket is inside a criterion. Options:
+1. Move with the branch build, which finds Progress by whole line: /tmp/claude-1000/s/991345195485/scratchpad/jaira-branch move G3FG8F --to signoff (recommended; needs the teamlead's word, the house rules allow that build for notes only)
+2. A person moves it with the installed jaira and --force
+3. Leave it in review until the installed jaira has the MF8HD1 fix
+- **2026-12-22 08:39 · Kinan** — decision (teamlead 2026-12-22): the hunt finding on internal/tui/view.go:1034 (flush, 989) is fixed in this ticket, in one more round. Lines like '#79 is the cause' or '#42 blocks this' are ordinary text and the release note says the terminal shows them. Only '#' signs followed by a space are a heading, and a heading with no text below it keeps its label. Test through renderBodySections with the hunt's four examples. An empty section the views leave out today (a fresh ticket's Progress, an untouched Plan) still must not appear: definition-of-done item 4 stands.
+- **2026-12-22 08:40 · Kinan** — decision (teamlead 2026-12-22): the move review -> signoff is made with a build of this branch, without --force, once the follow-up hunt's closing line names the new head and the dry run passes. Why: the installed jaira 0.6.13 finds '## Progress' inside a criterion of this ticket and so does not see the hunt note; this branch matches the heading as a whole line (MF8HD1).
+- **2026-12-22 08:48 · Kinan** — Round 3: one rule, ticket.HeadingText ('#' signs then space or end), used by renderBodySections, StripChecklistSections and ReadsAsStructure. A '#42 ...' line naming no section now stays inside its checklist section; the parsers are unchanged and still end the section there, so items after it are unparsed and show as text. Bare names that may go when empty: the checklist and options names, Progress, and Notes (older tickets seed it).
