@@ -1056,7 +1056,7 @@ grows by one with every send-back (parking in blocked does not count);
 ```
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
-jaira web                  the board in the browser, every repository: Board, Epics (sort tickets into epics), Roadmap, Logbook
+jaira web                  the board in the browser, every repository: Board, Epics (sort tickets into epics), Roadmap, Logbook, Release notes, Settings
 jaira web --install-service    keep the board running in the background from every login (--uninstall-service removes it)
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository

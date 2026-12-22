@@ -218,10 +218,12 @@ func (w *webSource) detailOf(t *ticket.Ticket, path string) (map[string]any, err
 	// stale read (updated_at has a resolution of one second).
 	d["version"] = t.Version()
 	d["epics"] = []string{}
-	if ix, _, err := boardIndex(w.s); err == nil {
+	// One index for the epics and the panel's links; nil when it cannot be built.
+	ix, _, err := boardIndex(w.s)
+	if err == nil {
 		d["epics"] = epicsOf(epic.Names(w.y, ix), t.ID)
 	}
-	d["panel"] = w.panel(t, set)
+	d["panel"] = w.panel(t, set, ix)
 	return d, nil
 }
 

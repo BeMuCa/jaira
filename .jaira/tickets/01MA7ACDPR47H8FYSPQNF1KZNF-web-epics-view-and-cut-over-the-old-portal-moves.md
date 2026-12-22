@@ -1,7 +1,7 @@
 ---
 id: 01MA7ACDPR47H8FYSPQNF1KZNF
 title: "Web Epics view and cut-over: the old portal moves into the new shell"
-status: review
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,18 +19,18 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:07Z
-updated-at: 2026-12-22T00:31:37Z
+updated-at: 2026-12-22T00:46:16Z
 updated-by: Kinan
-claimed-by: DZQ75T-1564629
-claimed-at: 2026-12-21T23:44:41Z
-outcome-what: "Heartbeat HTTP error no longer overwrites a failed write's message in the Epics page"
-outcome-why: "Heartbeat and writes share one error slot; the beat's message replaced the write's and a later good beat cleared it"
-outcome-resolves: "bughunt finding at EpicsPage.svelte:155"
+claimed-by: DZQ75T-298426
+claimed-at: 2026-12-22T00:39:59Z
+outcome-what: "One ticket detail builds the board index once and passes it to the panel; README and docs/COMMANDS.md name Release notes and Settings among the web views"
+outcome-why: "Since the merge one detail built the index twice under w.mu; the view list was incomplete"
+outcome-resolves: "detailOf (internal/cli/web_board.go) calls boardIndex once and panel() takes it; one epic.LoadAll per detail as needed for the epics key, which is unchanged. Checked: concurrency (index stays local under w.mu), error path (failed build gives nil index, epics [] and empty links as before), input and permissions unchanged. gofmt, go vet, go test -race ./... green"
 review-summary: "Delta review from b8c10d7d to d6307dd9 (32 changed lines; no Go file changed). The Epics page asks every 10 s whether jaira web still answers. Its own 'jaira web answered 500' message now goes away with the next good answer, and it no longer replaces the message of a failed write. When the server comes back but answers with an error, the page now rereads its data before showing that error. docs/COMMANDS.md no longer promises an epic: filter on the web board. The committed dist is what the sources build. Both findings of the previous review are answered; the rest of the change was read whole in that review."
-round: 6
-back-from: review
-back-by: lane
-back-count: 2
+round: 7
+back-from: signoff
+back-by: person
+back-count: 1
 question: ""
 review-gaps: |-
   note: edge: core/web/ui/src/pages/epics/ui/EpicsPage.svelte:101,163 - an error left by load() itself (server answers 500 while the page rereads) is not the heartbeat's, so a good beat leaves it; seen in a browser: the message stays after the server is well again until the next reread, up to 60 s; fix: have load() remember its message too, so a good beat clears it
@@ -39,6 +39,10 @@ review-gaps: |-
   note: limit: DoD 3 web header epic: filter rides with YWGZM3 (teamlead decision 2026-12-21 19:47); YWGZM3 carries a DoD item for it
   note: limit: Server.Handler() keeps the root /api/ mux for tests and embedders only; jaira web serves the Hub, which no longer mounts root paths
   note: elsewhere: core/web/ui/src/widgets/epic-list/ui/EpicList.svelte:84 a duplicate external key crashes the keyed each; core/epic/epic.go:228 lets one through when an epic file carries two hand-written external: lines - there before this change, already noted for the person
+  note: edge: internal/cli/web_board.go:221 with internal/cli/web_panel.go:54 - since the merge, one ticket detail builds the board index twice and also reads every epic (two git processes per epic without an unsent edit), under w.mu, on every panel load, ticket write and bulk-move ticket; fix: build the index once in detailOf and pass it to panel(), keep the epics key
+  note: edge: core/web/ui/src/features/edit-epic/ui/EditEpicForm.svelte:41-51 - an epic edit that is saved but whose answer breaks off (an error since 78F7CD) makes the form say somebody else changed the field; no data lost; fix: name only fields whose new value differs from what was typed
+  note: edge: docs/COMMANDS.md:57 and README.md:1059 - the view list misses Settings and Release notes, which the merged sidebar has; fix: add the two names
+  note: limit: core/web/config.go:163 and internal/cli/web_board.go:31 - comments still name the legacy GET lanes and the epic portal
 test-verdict: "pass: go vet + go test -race -count=1 ./... green (RC=0, 41 pkgs ok), npm test 102/102, npm run build leaves dist unchanged vs committed; DoD 1-7 ticked, round-6 delta (EpicsPage heartbeat guard) exercised on a model of the heartbeat logic: HTTP error and good beat both leave a write's error, beat takes a free slot, good beat clears only its own message, lost-contact then HTTP error reloads first then shows message, network error shows only the lost banner; no component test covers the heartbeat and nothing was run in a browser; writes nothing server-side"
 hunt-verdict: "pass: bughunt done at d6307dd9, 0 change, 0 pre-existing"
 review-verdict: "accept: both findings of the previous review are fixed, DoD 1-7 hold at d6307dd9, no blocker; two small edges about how long an error message stays on the Epics page"
@@ -50,6 +54,10 @@ review-verdict-gaps: |-
   note: limit: DoD 3 web header epic: filter rides with YWGZM3 (teamlead decision 2026-12-21 19:47); YWGZM3 carries a DoD item for it
   note: limit: Server.Handler() keeps the root /api/ mux for tests and embedders only; jaira web serves the Hub, which no longer mounts root paths
   note: elsewhere: core/web/ui/src/widgets/epic-list/ui/EpicList.svelte:84 a duplicate external key crashes the keyed each; core/epic/epic.go:228 lets one through when an epic file carries two hand-written external: lines - there before this change, already noted for the person
+  note: edge: internal/cli/web_board.go:221 with internal/cli/web_panel.go:54 - since the merge, one ticket detail builds the board index twice and also reads every epic (two git processes per epic without an unsent edit), under w.mu, on every panel load, ticket write and bulk-move ticket; fix: build the index once in detailOf and pass it to panel(), keep the epics key
+  note: edge: core/web/ui/src/features/edit-epic/ui/EditEpicForm.svelte:41-51 - an epic edit that is saved but whose answer breaks off (an error since 78F7CD) makes the form say somebody else changed the field; no data lost; fix: name only fields whose new value differs from what was typed
+  note: edge: docs/COMMANDS.md:57 and README.md:1059 - the view list misses Settings and Release notes, which the merged sidebar has; fix: add the two names
+  note: limit: core/web/config.go:163 and internal/cli/web_board.go:31 - comments still name the legacy GET lanes and the epic portal
 review-check: "1. cd into a repo with a jaira board and a remote; run: jaira web  2. the browser opens http://127.0.0.1:4747; click Epics in the sidebar - you see open tickets in no epic on the left, epics with done X of Y on the right  3. drag a ticket onto an epic - it moves into that epic and the sync line updates  4. pick another repository in the sidebar - the Epics view now shows that repository's epics  5. switch to Board - the moved ticket's card shows a ◈ <epic> flag; click it - the panel shows an Epic chip  6. in a terminal run: curl -s -o /dev/null -w \"%{http_code}\\n\" http://127.0.0.1:4747/api/epics - prints 404; the same under /api/repos/<key>/epics (key from /api/repos) prints 200  7. in the terminal board (jaira board) press / and type epic:<that epic> - only its tickets and follow-ups stay  8. open the Epics view again, stop jaira web with Ctrl-C and wait 15 s - a red banner says it has not answered; start jaira web again - the banner goes away within about 10 s"
 ---
 
@@ -62,7 +70,7 @@ review-check: "1. cd into a repo with a jaira board and a remote; run: jaira web
 - [x] The old Svelte pages and widgets and the endpoints no view uses any more are deleted; nothing references them; the CI dist check passes
   proof: pages/review and widgets/ticket-details deleted (git rm), TicketDetail/fetchTicket/handleTicket/Source.Ticket removed; rg for /api/epics|unassigned|lanes|sync|tickets in core/web/ui/src finds only repoApi paths; npm run build leaves dist unchanged
 - [x] epic:<name> works in the TUI board filter, and epics show on web board cards and in the panel; the web header filter for epic: rides with YWGZM3
-  proof: TestFilterNarrowsToAnEpic (internal/tui/filter_test.go:176); card epic flag + panel chips core/web/ui/src/widgets/panel-slot/ui/PanelSlot.svelte:60; web header filter rides with YWGZM3
+  proof: TestFilterNarrowsToAnEpic (internal/tui/filter_test.go:176); card epic flag core/web/ui/src/entities/ticket/model/card.ts:53; panel epics row in Pickers.svelte:86 since the merge of 7VBM68; web header filter rides with YWGZM3
 - [x] docs/COMMANDS.md jaira web row is rewritten for the new board (port 4747, all repos, flags); a release note line starts with '- ! ' because the old portal's behaviour changes
   proof: docs/COMMANDS.md jaira web row; README; internal/cli/web.go help; core/release/notes/F1KZNF.md first line starts '- ! '
 - [x] go test ./... -race green; dist committed
@@ -142,3 +150,7 @@ Left alone: Server.Handler() single-repo kept for tests/embedders, NoteItem, Hub
 - **2026-12-22 00:30 · Kinan** — teamlead 2026-12-22: umbrella now c0cb7f9b (78F7CD http.ts merged), take that head in before signoff and rerun gates on it. Workers: no rm -rf on variable paths (stops the tab on a permission prompt); use mktemp -d with literal paths, no deletes. svelte-check is not a gate.
 - **2026-12-22 00:30 · Kinan** — merge: origin/feat/web-board (a09dd15c) into feat/f1kznf. App.svelte: kept EpicsPage and their notify, release-notes, panel, keys imports; dropped the ReviewPage and unused epicsNotice imports. entities/ticket/index.ts: placeLabel and handleOf from theirs, no TicketDetail or fetchTicket. shared/api: kept HttpError. Header: their extra snippet plus our search flag. PanelSlot: theirs (children only); our epic chips are covered by the epics row of their Pickers, follow-ups included. web_board.go: detail carries both epics and panel. web_source.go: Ticket() stays deleted, their webNotes kept. TicketDetails.svelte: stays deleted, their only change was the placeLabel rename. core/web/web.go: restored the Note type, their panel needs it. dist rebuilt from source.
 - **2026-12-22 00:31 · Kinan** — merge: second merge, origin/feat/web-board (c0cb7f9b, adds 78F7CD). live.test.ts: our import line without epicsNotice plus their request import. http.ts auto-merged, HttpError export kept. dist rebuilt from source, the conflicting asset names removed.
+- **2026-12-22 00:35 · Kinan** — review: merges 91a2cc76 (a09dd15c) and a553524e (c0cb7f9b) checked by a fresh opus agent at a553524e: accept, no blocker, 3 edges and 1 limit appended to review-gaps
+- **2026-12-22 00:38 · Kinan** — report: Epics view and portal cut-over reviewed and merged with origin/feat/web-board c0cb7f9b, head a553524e pushed; go vet, go test -race (41 pkgs), npm test 202/202, dist identical to a rebuild | signoff, context 125k of 1000k, cache warm 60 min | open: 5 edges in review-gaps, the one worth fixing soon is the doubled board index per ticket detail (web_board.go:221, web_panel.go:54); check-ticket-commits.sh fails on 6e724f62 (ticket-only commit of 78F7CD, already on feat/web-board); this ticket's signoff state is uncommitted in the f1kznf worktree
+- **2026-12-22 00:39 · Kinan** — review: teamlead sends back 2026-12-22, one short round before the umbrella merge. Fix only: (1) internal/cli/web_board.go:221 with internal/cli/web_panel.go:54 - build the board index once in detailOf and pass it to panel(); keep the epics key; no epic reads under w.mu that the detail does not need. (2) docs/COMMANDS.md:57 and README.md:1059 - add Settings and Release notes to the view list. Other edges and limits stay. Ticket file goes in the same commit as the code, no ticket-only commit ever. Testing: go test -race ./..., npm test, and a follow-up bug hunt whose closing line names the new head and covers the merge resolution since d6307dd9 (91a2cc76, a553524e). check-ticket-commits.sh red on 6e724f62 only is known, the teamlead clears it. Before signoff take in origin/feat/web-board if it moved; a merge without conflicts outside dist needs no new hunt.
+- **2026-12-22 00:46 · Kinan** — in-progress 2026-12-22 round after teamlead send-back: detailOf builds the board index once and hands it to panel(). Epic reads stay one epic.LoadAll per detail under w.mu: every epic's member list is needed to say which ones count the ticket (follow-ups carry no line), the detail promises 'epics', and w.y is swapped under w.mu (actAsNow), so the read was not moved out. Bulk move still does one Detail per moved ticket. No new test: index build count has no observable; web_hub_test.go (detail epics) and web_panel_test.go (panel links) cover the values. No release note: nothing user-visible.
