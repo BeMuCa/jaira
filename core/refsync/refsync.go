@@ -99,6 +99,10 @@ type Syncer struct {
 	hadMu    sync.Mutex
 	hadCache map[string]bool
 
+	// judged is the lease CheckFresh found for a ticket's file when it passed
+	// it, by id, until Record queues the write with it.
+	judged sync.Map
+
 	// root is the working tree Box belongs to, kept beside Store because a
 	// removed tree has a box and no store.
 	root string
@@ -155,6 +159,11 @@ func New(s *ticket.Store, remote, actor string) *Syncer {
 // to us", which is what a compare-and-swap has to be checked against. A ticket
 // with no ref yet leases the empty string, meaning "I expect this ref not to
 // exist".
+//
+// After a freshness check the lease is the one that check found, not the SHA the
+// ref has by now: a fetch or a refusal in another process can move the ref in
+// between, and leased on that, a write that never saw the teammate's version
+// would go over it. Leased on the older SHA it is refused and judged instead.
 func (y *Syncer) Record(id string, content []byte) error {
 	if y == nil || y.Usable() != nil {
 		// A board without a repository or without a remote does not carry
@@ -163,9 +172,14 @@ func (y *Syncer) Record(id string, content []byte) error {
 		// would show "unsent" forever.
 		return nil
 	}
-	lease, err := y.Repo.SHA(id)
-	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
-		return err
+	var lease string
+	if sha, ok := y.judged.LoadAndDelete(id); ok {
+		lease = sha.(string)
+	} else {
+		var err error
+		if lease, err = y.Repo.SHA(id); err != nil && !errors.Is(err, gitref.ErrNoRef) {
+			return err
+		}
 	}
 	if err := y.Box.Queue(id, outbox.OpWrite, content, lease, y.Actor); err != nil {
 		return err
@@ -1543,12 +1557,24 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	if y == nil || t == nil || y.Usable() != nil {
 		return nil
 	}
+	// Read before the content and the mark: whatever moves the ref after this
+	// makes the lease too old, never too new. A write still waiting has the
+	// older lease, and this one builds on it: it may be refused, and gone from
+	// the queue, before this one is queued. The mark is set before it goes.
+	lease, err := y.Repo.SHA(t.ID)
+	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
+		return err
+	}
+	if e, ok := y.Box.Pending(t.ID); ok {
+		lease = e.Lease
+	}
 	refused := y.Box.Refused(t.ID) != ""
 	// Refused with no ref: what won was taking the ticket off. A fetch says so
 	// and lifts this, and the write after it puts the ticket back knowingly.
 	if ref, content := y.refTicket(t.ID); y.isStale(t, ref, content) || (refused && ref == nil) {
 		return &StaleError{ID: t.ID, File: t, Ref: ref, Refused: refused}
 	}
+	y.judged.Store(t.ID, lease)
 	return nil
 }
 

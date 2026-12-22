@@ -437,3 +437,55 @@ func TestABrokenRefusedFileDoesNotStopTheOthers(t *testing.T) {
 		t.Fatalf("want the readable one taken and the other reported, got %+v, %v", taken, err)
 	}
 }
+
+// Another process moves the ref while a write is between its freshness check
+// and its queueing, or has moved it just before and refuses this tree's waiting
+// write in between. The write never saw ada's version, so it must lose to it.
+func TestARefThatMovesDuringAWriteIsNotOverwritten(t *testing.T) {
+	for name, tc := range map[string]struct{ waiting, movedBefore bool }{
+		"a refusal":                    {waiting: true},
+		"a refusal, fetched before":    {waiting: true, movedBefore: true},
+		"a fetch, with nothing queued": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			main, wt, id, remote := twoTrees(t)
+			if tc.waiting {
+				setGoal(t, wt, id, "bob's first")
+			}
+			ada := func() { // moves the ref both trees share
+				if _, err := main.store.Mutate(id, func(tk *ticket.Ticket) error {
+					return tk.Doc().SetScalar(ticket.FieldContext, "ada's context")
+				}); err != nil {
+					t.Fatal(err)
+				}
+				flushSent(t, main)
+			}
+			if tc.movedBefore {
+				ada()
+			}
+			other := refsync.New(wt.store, "origin", "bob")
+			if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
+				if !tc.movedBefore {
+					ada()
+				}
+				got, err := other.Flush()
+				if err != nil || (len(got) == 1) != tc.waiting {
+					t.Fatalf("the send beside the write: %+v, %v", got, err)
+				}
+				return tk.Doc().SetScalar(ticket.FieldGoal, "bob's second")
+			}); err != nil {
+				t.Fatal(err)
+			}
+			got, err := wt.syncer.Flush()
+			if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
+				t.Fatalf("want the write refused, got %+v, %v", got, err)
+			}
+			if now := onRemote(t, remote, id); !strings.Contains(now, "ada's context") {
+				t.Errorf("ada's change is gone:\n%s", now)
+			}
+			if wt.syncer.Box.Refused(id) == "" {
+				t.Error("the refusal is not on record")
+			}
+		})
+	}
+}

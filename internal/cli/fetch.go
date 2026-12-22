@@ -104,10 +104,10 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 				return err
 			}
 			for _, p := range taken {
+				forgetLostRace(s.Root, p.ID)
 				if p.RefGone {
 					warnRef(map[string]any{"ticket": p.ID, "outcome": "ref-gone"},
-						"jaira: %s was taken off its ref by somebody else; your file is unchanged, and the next write puts the ticket back",
-						ticket.Handle(p.ID))
+						"jaira: %s", refGoneLine(p.ID))
 					continue
 				}
 				warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now, "kept": p.Kept},

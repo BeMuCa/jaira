@@ -78,6 +78,9 @@ no ref to read, so there is nothing to take over.`,
 				return err
 			}
 
+			if got.Kept != "" || got.RefGone { // it was refused, and the lines below say so
+				forgetLostRace(s.Root, got.ID)
+			}
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), got)
 			}
@@ -92,6 +95,10 @@ no ref to read, so there is nothing to take over.`,
 					fmt.Fprintf(cmd.OutOrStdout(), "  rejected by %s (%s: %s) — it is off the board; to work it after all, delete this file and pull again\n",
 						tk.Rejected.By, tk.Rejected.Kind, tk.Rejected.Why)
 				}
+				return nil
+			}
+			if got.RefGone {
+				fmt.Fprintln(cmd.OutOrStdout(), refGoneLine(got.ID))
 				return nil
 			}
 			if got.AlreadyHere {

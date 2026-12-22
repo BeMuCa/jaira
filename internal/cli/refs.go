@@ -370,6 +370,46 @@ func keepLostRaces(s *ticket.Store, reports []refsync.Report) error {
 	return ticket.WriteAtomic(path, b)
 }
 
+// forgetLostRace takes the filed refusals of a ticket's writes in this tree
+// off the file: a fetch or a pull has just told how they ended, and the filed
+// advice would have the write made twice. Nothing else removes a line untold;
+// a refused delete stays too, for neither command says anything about it.
+func forgetLostRace(root, id string) {
+	path := lostRacesFile()
+	if _, err := os.Stat(path); err != nil {
+		return
+	}
+	unlock, err := ticket.LockFile(path + ".lock")
+	if err != nil {
+		return // told once too often is better than not at all
+	}
+	defer unlock()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	var lost []refsync.Report
+	if json.Unmarshal(b, &lost) != nil {
+		return
+	}
+	left := slices.DeleteFunc(lost, func(r refsync.Report) bool {
+		return r.Kind == outbox.KindTicket && r.Op == outbox.OpWrite && r.Root == root && r.ID == id
+	})
+	if len(left) == 0 {
+		_ = os.Remove(path)
+		return
+	}
+	if b, err = json.Marshal(left); err == nil {
+		_ = ticket.WriteAtomic(path, b)
+	}
+}
+
+// refGoneLine is what a fetch and a pull say when they lift the refusal of a
+// ticket somebody took off its ref.
+func refGoneLine(id string) string {
+	return ticket.Handle(id) + " was taken off its ref by somebody else; your file is unchanged, and the next write puts the ticket back"
+}
+
 // tellLostRaces prints what keepLostRaces filed, once.
 func tellLostRaces() {
 	// The background fetch itself has nobody to tell.
@@ -393,12 +433,7 @@ func tellLostRaces() {
 	}
 	var lost []refsync.Report
 	if json.Unmarshal(b, &lost) == nil {
-		// Dealt with since, by a fetch or a pull in that tree: its advice
-		// would have the write made twice.
-		printReports(slices.DeleteFunc(lost, func(r refsync.Report) bool {
-			return r.Kind == outbox.KindTicket && !r.Gone &&
-				outbox.At(&ticket.Store{Root: r.Root}).Refused(r.ID) == ""
-		}))
+		printReports(lost)
 	}
 	_ = os.Remove(path)
 }
