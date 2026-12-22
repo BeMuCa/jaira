@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -303,8 +304,8 @@ func TestReapWithNamedRepositoriesKeeps(t *testing.T) {
 			r.answer(t, "jaira", "MERGED "+r.git(t, r.wt, "rev-parse", "HEAD"))
 		}, "has submodules"},
 		"a folder inside that cannot be read": {func(t *testing.T, r *reposRig) {
-			if os.Getuid() == 0 {
-				t.Skip("root reads everything")
+			if runtime.GOOS == "windows" || os.Getuid() == 0 {
+				t.Skip("Windows has no permission bits, and root reads everything")
 			}
 			r.write(t, filepath.Join(r.repo, ".git", "info", "exclude"), "/deep/\n")
 			d := filepath.Join(r.wt, "deep", "x")
@@ -330,8 +331,8 @@ func TestReapWithNamedRepositoriesKeeps(t *testing.T) {
 		}, "/sub has a detached HEAD"},
 		"not there": {repos("sub\ngone\n"), "kept AB12CD: gone: "},
 		"not readable": {func(t *testing.T, r *reposRig) {
-			if os.Getuid() == 0 {
-				t.Skip("root reads everything")
+			if runtime.GOOS == "windows" || os.Getuid() == 0 {
+				t.Skip("Windows has no permission bits, and root reads everything")
 			}
 			d := filepath.Join(r.repo, "shut")
 			if err := os.Mkdir(d, 0); err != nil {

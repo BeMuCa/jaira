@@ -1,7 +1,7 @@
 ---
 id: 01MAF0R31VY3PY34Z8RH9KX208
 title: "reap.sh erkennt einen Merge auch in weiteren Repos, die das Board nennt"
-status: critique
+status: signoff
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,35 +19,29 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T13:58:39Z
-updated-at: 2026-12-22T18:28:16Z
+updated-at: 2026-12-22T18:37:45Z
 updated-by: Sascha
 claimed-by: NX2CFP-3131265
 claimed-at: 2026-12-22T18:22:32Z
 outcome-what: reap.sh liest .jaira/repos und zaehlt einen Merge in jedem genannten Repo; Worktrees und Branches dort werden mit aufgeraeumt; ein eigenes Repo im Ticket-Worktree behaelt das Ticket
 outcome-why: "Tickets, deren Code in einem anderen Repo liegt, blieben fuer immer waiting und ihre Tabs offen"
 outcome-resolves: "Alle DoD-Punkte mit Tests in core/role/reap_repos_test.go; die drei fix-now des Reviews behoben"
-review-summary: "reap.sh liest im Haupt-Checkout die Datei .jaira/repos (ein Pfad je Zeile). Für jedes genannte Repo fragt es die Forge einmal je Lauf nach allen Ticket-Branches. Ein Ticket gilt als gemergt, wenn mindestens ein Repo gemergt hat, keines einen offenen Pull Request hat und keines eigene Commits hinter dem gemergten Stand hält. Dann gehen auch die Worktrees und Branches des Tickets in den weiteren Repos mit weg. Was sich nicht klären lässt (Repo fehlt, Forge antwortet nicht oder in fremder Form, eigenes Repo im Worktree), behält das Ticket mit Grund. Ohne die Datei läuft der bisherige Weg. Volles Review auf 592284376, kein Delta; go test ./core/role ./core/shipped ./core/release grün ohne Cache."
+review-summary: "Delta-Review ab 592284376 (33 Zeilen, drei fix-now). Gesamt: reap.sh liest .jaira/repos und räumt ein fertiges Ticket auch dann auf, wenn sein Branch in einem der dort genannten Repos gemergt wurde; jeder Branch wird im eigenen Repo verglichen, im Zweifel bleibt das Ticket. Neu in dieser Runde: ein Repo-Ordner ohne Leserecht gibt 'kept <ID>: <Repo>: ... cannot be read' statt Abbruch; ein Worktree, den der Teardown schon entfernt hat, wird übersprungen; Quellordner objects/ und refs/ gelten nur noch mit HEAD daneben als Bare-Repo."
 review-gaps: |-
-  note: edge: fix-now: reap.sh:467 - ein Ordner aus .jaira/repos ohne Leserecht (cd schlägt fehl) beendet reap.sh unter set -e mit exit 1, kein Ticket bekommt eine Zeile; Fix: den fehlgeschlagenen cd in why auffangen, damit 'kept <ID>: <Repo>: <Grund>' erscheint, plus Testfall (Probetest: exit 1)
-  note: edge: fix-now: reap.sh:801 - räumt .jaira/worktree-teardown den Worktree im weiteren Repo selbst mit 'git worktree remove' weg, meldet derselbe Lauf 'kept: removing ... failed' und ruft den Teardown in der nächsten Runde noch einmal; Fix: einen nach dem Teardown nicht mehr registrierten Worktree überspringen, plus Test (Probetest: zweite Runde räumt fertig auf)
-  note: edge: fix-now: reap.sh:613 - Quellcode mit objects/ und refs/ im selben Ordner gilt als Bare-Repo und behält das Ticket für immer; Fix: zusätzlich verlangen, dass daneben eine Datei HEAD liegt (auch leer), plus Test (Probetest bestätigt)
-  note: edge: reap.sh:563 - ein mitten im Rebase verschobener Worktree eines weiteren Repos wird nicht als fehlend erkannt: Tabs zu, Board-Worktree weg, dann in jeder Runde 'deleting branch ... failed'; kein Commit geht verloren; Fix braucht eine Regel für fehlende Worktrees mit losgelöstem HEAD (Probetest bestätigt)
-  note: edge: reap.sh:440 - hat ein GitLab-Repo mehrere Remotes, wählt glab das Projekt selbst (upstream vor origin, nur Hosts mit Login); DoD 11 'auf dem Host von origin' gilt also sicher nur bei einem Remote. Commits hinter dem gemergten Stand behalten das Ticket trotzdem. Entscheidung nötig: so lassen und im Hilfetext nennen, oder den Host prüfen (aus dem bughunt mit glab 1.114, hier nicht nachgestellt)
+  note: edge: reap.sh:564 - ein mitten im Rebase verschobener Worktree eines weiteren Repos wird nicht als fehlend erkannt: Tabs zu, Board-Worktree weg, dann in jeder Runde 'deleting branch ... failed'; kein Commit geht verloren; Fix braucht eine Regel für fehlende Worktrees mit losgelöstem HEAD (aus dem vorigen Review, bewusst offen)
+  note: edge: reap.sh:440 - hat ein GitLab-Repo mehrere Remotes, wählt glab das Projekt selbst; DoD 11 'auf dem Host von origin' gilt sicher nur bei einem Remote. Commits hinter dem gemergten Stand behalten das Ticket trotzdem. Entscheidung nötig: so lassen und im Hilfetext nennen, oder den Host prüfen (aus dem vorigen Review, hier nicht nachgestellt)
   note: limit: ein eigenes Repo oder Submodul im Ticket-Worktree behält das Ticket immer, bis ein Mensch es entfernt; so im Hilfetext beschrieben
-test-verdict: "pass: reap-Tests und shipped gruen auf 592284376, Live-Lauf gegen GitHub und GitLab, unbekannter Host behaelt; volle Suite mit -race auf 988526f15; zwei Laeufe zugleich: einer uebersprungen"
-hunt-verdict: "pass: bughunt done at 592284376, 3 change, alle drei Raender ohne Datenverlust (Notizen), 0 pre-existing"
+test-verdict: "pass: alle TestReap*, core/shipped, core/release und go vet gruen auf 0d700a320; die drei Korrekturen je mit Test"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: kein Blocker, kein Weg zu Datenverlust gefunden; drei kleine Ränder gehen als fix-now einmal zurück"
-review-round: 3
+review-verdict: "accept: die drei fix-now sind behoben, ihre Tests schlagen mit dem alten Skript fehl und laufen mit dem neuen; core/role, core/shipped und core/release grün; kein Blocker"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: reap.sh:467 - ein Ordner aus .jaira/repos ohne Leserecht (cd schlägt fehl) beendet reap.sh unter set -e mit exit 1, kein Ticket bekommt eine Zeile; Fix: den fehlgeschlagenen cd in why auffangen, damit 'kept <ID>: <Repo>: <Grund>' erscheint, plus Testfall (Probetest: exit 1)
-  note: edge: fix-now: reap.sh:801 - räumt .jaira/worktree-teardown den Worktree im weiteren Repo selbst mit 'git worktree remove' weg, meldet derselbe Lauf 'kept: removing ... failed' und ruft den Teardown in der nächsten Runde noch einmal; Fix: einen nach dem Teardown nicht mehr registrierten Worktree überspringen, plus Test (Probetest: zweite Runde räumt fertig auf)
-  note: edge: fix-now: reap.sh:613 - Quellcode mit objects/ und refs/ im selben Ordner gilt als Bare-Repo und behält das Ticket für immer; Fix: zusätzlich verlangen, dass daneben eine Datei HEAD liegt (auch leer), plus Test (Probetest bestätigt)
-  note: edge: reap.sh:563 - ein mitten im Rebase verschobener Worktree eines weiteren Repos wird nicht als fehlend erkannt: Tabs zu, Board-Worktree weg, dann in jeder Runde 'deleting branch ... failed'; kein Commit geht verloren; Fix braucht eine Regel für fehlende Worktrees mit losgelöstem HEAD (Probetest bestätigt)
-  note: edge: reap.sh:440 - hat ein GitLab-Repo mehrere Remotes, wählt glab das Projekt selbst (upstream vor origin, nur Hosts mit Login); DoD 11 'auf dem Host von origin' gilt also sicher nur bei einem Remote. Commits hinter dem gemergten Stand behalten das Ticket trotzdem. Entscheidung nötig: so lassen und im Hilfetext nennen, oder den Host prüfen (aus dem bughunt mit glab 1.114, hier nicht nachgestellt)
+  note: edge: reap.sh:564 - ein mitten im Rebase verschobener Worktree eines weiteren Repos wird nicht als fehlend erkannt: Tabs zu, Board-Worktree weg, dann in jeder Runde 'deleting branch ... failed'; kein Commit geht verloren; Fix braucht eine Regel für fehlende Worktrees mit losgelöstem HEAD (aus dem vorigen Review, bewusst offen)
+  note: edge: reap.sh:440 - hat ein GitLab-Repo mehrere Remotes, wählt glab das Projekt selbst; DoD 11 'auf dem Host von origin' gilt sicher nur bei einem Remote. Commits hinter dem gemergten Stand behalten das Ticket trotzdem. Entscheidung nötig: so lassen und im Hilfetext nennen, oder den Host prüfen (aus dem vorigen Review, hier nicht nachgestellt)
   note: limit: ein eigenes Repo oder Submodul im Ticket-Worktree behält das Ticket immer, bis ein Mensch es entfernt; so im Hilfetext beschrieben
 review-check: |-
   1. cd /home/alex/projects/.worktrees/jaira-9kx208
@@ -138,3 +132,6 @@ stop-after-fix: "true"
 - **2026-12-22 18:26 · Sascha** — review: done at 592284376
 - **2026-12-22 18:26 · Sascha** — review: fix-now: (1) reap.sh:467 Repo-Ordner ohne Leserecht: 'kept' statt exit 1; (2) reap.sh:801 Worktree, den der Teardown schon entfernt hat, überspringen; (3) reap.sh:613 Bare-Repo nur mit HEAD daneben. Je ein Test. Danach shipped.sha256 nachziehen.
 - **2026-12-22 18:28 · Sascha** — Runde 4: genau die drei fix-now (unlesbarer Repo-Ordner, Worktree schon vom Teardown entfernt, Bare-Repo nur mit HEAD), je ein Test in reap_repos_test.go. stop-after-fix=true gesetzt: 33 Zeilen, kein Lock, kein Parser (nur eine exakte Zeilensuche in 'git worktree list'). Offen gelassen, wie vom Review genannt: im Rebase verschobener Worktree, mehrere GitLab-Remotes.
+- **2026-12-22 18:28 · Sascha** — waiting: review Runde 2 (eigener Tab, run-lane.sh) since 19:28
+- **2026-12-22 18:31 · Sascha** — review: done at 0d700a320
+- **2026-12-22 18:37 · Sascha** — Nach dem Review: Hilfetext nennt die Projektwahl von glab bei mehreren Remotes (Grenze, Entscheidung Teamlead 22.12.2026); zwei Tests auf Windows uebersprungen, weil internal/wintrap (CI) sonst rot war. Kein Skriptverhalten geaendert.

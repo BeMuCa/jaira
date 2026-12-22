@@ -51,10 +51,13 @@ branch; a main checkout is looked at, never removed. Any other repository
 inside one of these worktrees — a clone, a submodule — keeps the ticket until
 a person has looked into it and removed it. Which forge a repository is on:
 its own 'git config jaira.forge', else the host of its origin, else
-jaira.forge of the board's repository. The forge is asked once per repository
-and run about all branches. A repository that is not there, or whose forge
-does not answer, keeps every ticket: 'kept <ticket>: <repo>: <reason>'. Under
-.jaira/pr none, landing on the default branch is what counts there too.
+jaira.forge of the board's repository. On GitLab glab picks the project from
+the repository's remotes: with several, one named upstream goes before origin,
+and only hosts it has a login for count. The forge is asked once per
+repository and run about all branches. A repository that is not there, or
+whose forge does not answer, keeps every ticket: 'kept <ticket>: <repo>:
+<reason>'. Under .jaira/pr none, landing on the default branch is what counts
+there too.
 
   --dry-run   Print what would be closed and removed, change nothing. With
               .jaira/repos also 'merged <ticket>: <repo>, ...', the
