@@ -1,0 +1,59 @@
+---
+id: 01M5GFB0CEC5NVDXHQWSAMJB8G
+title: "Pruefen, ob Tickets ganz auf Refs leben koennen statt als Dateien im Repo (Archiv inklusive)"
+status: todo
+ready: true
+creator: berkc
+assignee: Sascha
+goal: "Entschieden und begruendet: offene Tickets leben nur auf ihrem Ref, abgelegte (logbook, archive) bleiben Dateien im Repo; die Folge-Tickets fuer Ereignis-Board, Sessions, lokalen Ref, dateilose Schreibbefehle, Migration und jaira edit sind angelegt."
+context: |-
+  Frage von berkc am 19.10.2026: warum muss das Archivieren in git gepusht werden? Wenn wir mit Refs arbeiten, koennen die Tickets nicht ganz aus dem Repo raus, und jeder neue Nutzer liest nur die Refs?
+  Stand (geprueft): jaira archive verschiebt die Datei nach .jaira/archive/ im Repo - das braucht einen Commit. Der Ref bleibt und bekommt den Endstand (core/refsync/refsync.go:191 RecordFiled = Record). Nur jaira delete loescht den Ref (recordDelete). GWK31K (Human Review) schreibt beim Archivieren zusaetzlich eine Zeile 'archived:' auf den Ref, damit jedes Board das Ticket sofort ausblendet - ohne Commit.
+  Was Dateien im Repo heute leisten:
+  - Das Ticket faehrt im PR mit (Regel in CLAUDE.md: 'the ticket rides with the code'): Reviewer sehen Aenderung und Zweck an einer Stelle.
+  - GitHub zeigt Dateien, Refs zeigt es nicht.
+  - Von Hand lesbar und editierbar (Constraint 'Storage: Markdown ... inside the repo').
+  - git clone holt refs/jaira/* nicht von selbst; jaira holt sie mit eigener Refspec.
+  Was nur-Refs braechte: kein 'pull it', kein Commit fuer Archiv/Logbook, keine Merge-Konflikte in Ticket-Dateien.
+definition-of-done: "Entscheidungsnotiz: was Dateien im Repo leisten, was nur-Refs leistet, was dabei verloren ginge, mit Empfehlung"
+tags:
+  - concurrency
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-10-22T00:14:24Z
+updated-at: 2026-12-22T21:34:21Z
+updated-by: Berk
+claimed-by: fable-amjb8g
+claimed-at: 2026-11-30T22:37:23Z
+---
+
+# Pruefen, ob Tickets ganz auf Refs leben koennen statt als Dateien im Repo (Archiv inklusive)
+
+## Definition of Done
+
+- [ ] Entscheidungsnotiz: was Dateien im Repo leisten, was nur-Refs leistet, was dabei verloren ginge, mit Empfehlung
+- [ ] Falls nur-Refs: Folge-Tickets fuer Migration, PR-Ansicht des Tickets und Lesbarkeit auf GitHub angelegt
+
+## Options
+
+- [x] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-11-30 22:37 · Berk** — Brainstorm 30.11. (Kurzfassung; volle Notiz lag in der Session, Kernpunkte hier):
+Was wirklich so ist: Der Ref ist schon die Wahrheit, die Datei ist aber der Schreibort (ErrOnRefOnly, core/ticket/store.go:152/:1549). Der lokale Ref bewegt sich erst NACH angenommenem Push (core/gitref/gitref.go:515-524) und ist der Lease; die Outbox liegt pro Arbeitsordner (core/outbox/outbox.go:127). Folge: ohne Netz/Remote sieht das Haupt-Board einen Worker-Move nicht. Board ohne Remote hat gar keine Refs (gitref.go:127). Refs werden nach dem Landen geloescht (jaira snapshot) - danach gibt es das Ticket nur als Logbook-Datei.
+Weg A: Dateien bleiben, flicken (8PSE04, 1K3RA8, DPSFGE). Billig je Stueck, die Klasse 'Kopie haengt hinterher' bleibt.
+Weg B (Empfehlung): Hybrid. Offene Tickets nur auf dem Ref, keine Datei im Checkout; logbook/archive schreiben die Datei aus dem Ref in den Branch, dieser Commit traegt sie in den PR. Voraussetzung: lokaler Ref bewegt sich sofort (lokales CAS per update-ref), der vom Remote bestaetigte Stand auf einem zweiten Ref. Kostet: Hand-Editieren im Checkout (Ersatz jaira edit), Migration, evtl. zwei Speicherarten fuer Boards ohne git.
+Weg C: alles auf Refs inkl. Archiv/Logbook - abgelehnt: kein Ticket im PR, nichts auf GitHub, widerspricht dem Loeschen gelandeter Refs, bricht den Constraint 'Markdown inside the repo'.
+Ereignisse statt Tick: gemessen im Scratch-Repo (git 2.43, fsnotify). Watch auf .git/refs/jaira/tickets allein reicht NICHT: git pack-refs/gc loescht den leeren Ordner, der Watch ist weg, spaetere update-ref kommen ohne Ereignis. packed-refs wird per Umbenennen ersetzt. Also .git (packed-refs nach Name) + refs-Kette beobachten, bei CREATE neu anmelden, und ein langsamer Sicherheits-Tick (30 s) bleibt.
+Sessions (FWEF0J): RepoStateDir (store.go:893), nicht Ref. Herzschlag als Commit+Push ist zu teuer, core/session/session.go:3-6 schliesst einen Sync-Kanal mit Absicht aus, Session-IDs tragen den Rechnernamen (QYK8MD).
+Risiken: R1 Lease-Bedeutung kippt, alte Builds pushen mit falschem Lease - Spike zuerst. R2 zwei Speicherarten = mehr Code statt weniger. R3 offenes Ticket liegt nur in .git, vor dem Push unsichtbar fuer ls/grep/Backup.
+Vorgeschlagene Folge-Tickets (nicht angelegt): T1 Board merkt Ref-Aenderung per Ereignis; T2 = FWEF0J ueber RepoStateDir; T3 Spike lokaler Ref sofort + bestaetigter Stand auf zweitem Ref; T4 Schreibbefehle ohne Datei (loest 1K3RA8 ab); T5 logbook/archive schreiben Datei aus dem Ref + CLAUDE.md-Text (loest DPSFGE ab); T6 jaira update hebt alte Ticket-Dateien verlustfrei auf den Ref; T7 jaira edit.
+Offen fuer Berk: F1 darf ein Board ohne git Dateien behalten; F2 Constraint-Wortlaut in CLAUDE.md; F3 reicht jaira edit; F4 Sicherheits-Tick 30 s oder null.
+Nicht geprueft: reftable, natives Windows, WSL auf /mnt/c, CPU-Kosten des Ticks, ob ein alter Build wirklich falsch pusht (aus Code geschlossen).
+- **2026-12-22 21:34 · Berk** — Berk 22.12.2026: an Sascha (Alex) uebergeben. 1K3RA8 ist jetzt durch dieses Ticket blockiert: wird Weg B gewaehlt, loest Folge-Ticket T4 (Schreibbefehle ohne Datei) 1K3RA8 ab; bei Weg A geht 1K3RA8 weiter (Branch feat/1K3RA8).
