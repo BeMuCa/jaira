@@ -3,6 +3,7 @@ package role
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -24,6 +25,9 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+// windowsDrive is where WSL mounts a drive, /mnt/c; /mnt/data is a Linux disk.
+var windowsDrive = regexp.MustCompile(`^/mnt/[a-z](/|$)`)
+
 // dropWindowsPath takes the Windows folders WSL appends to PATH out of it.
 // Every lookup of a program that is not there walks all of them over a slow
 // file share, and the scripts look up many: one test took 71 s with them and
@@ -32,8 +36,6 @@ func dropWindowsPath() {
 	if os.Getenv("WSL_DISTRO_NAME") == "" {
 		return
 	}
-	dirs := slices.DeleteFunc(filepath.SplitList(os.Getenv("PATH")), func(d string) bool {
-		return strings.HasPrefix(d, "/mnt/")
-	})
+	dirs := slices.DeleteFunc(filepath.SplitList(os.Getenv("PATH")), windowsDrive.MatchString)
 	os.Setenv("PATH", strings.Join(dirs, string(os.PathListSeparator)))
 }
