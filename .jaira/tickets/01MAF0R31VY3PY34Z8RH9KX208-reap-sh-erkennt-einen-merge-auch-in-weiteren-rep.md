@@ -19,21 +19,21 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T13:58:39Z
-updated-at: 2026-12-22T18:10:45Z
+updated-at: 2026-12-22T18:18:05Z
 updated-by: Sascha
 claimed-by: NX2CFP-110803
 claimed-at: 2026-12-22T17:49:27Z
-outcome-what: reap.sh liest .jaira/repos und zaehlt einen Merge in jedem genannten Repo; Worktrees und Branches dort werden mit aufgeraeumt; Klone im Ticket-Worktree werden vorher geprueft
+outcome-what: reap.sh liest .jaira/repos und zaehlt einen Merge in jedem genannten Repo; Worktrees und Branches dort werden mit aufgeraeumt; ein eigenes Repo im Ticket-Worktree behaelt das Ticket
 outcome-why: "Tickets, deren Code in einem anderen Repo liegt, blieben fuer immer waiting und ihre Tabs offen"
 outcome-resolves: "Alle DoD-Punkte mit Tests in core/role/reap_repos_test.go; Nebenlaeufigkeit, Fehlerpfade, Eingaben und Rechte durchgesehen"
 review-summary: none
-review-gaps: "none; geprueft: Repo-Ermittlung (read_forge, land_remote, default_base, landed_head) wird fuer weitere Repos wiederverwendet, nicht kopiert; keine toten Zweige"
-test-verdict: "fail: glab/gh koennen beim falschen Host fragen (kein --hostname); sonst Suite und Live-Lauf gruen"
-hunt-verdict: "fail: bughunt done at 988526f15, 4 change, 2 davon Blocker"
-round: 2
+review-gaps: "none; Haupt-Checkouts der weiteren Repos in eigenes Array xmain gezogen statt Markierung in xrep"
+test-verdict: "pass: Tests von reap.sh mit -race gruen, ohne .jaira/repos Ausgabe auf dem echten Board zeilengleich"
+hunt-verdict: "fail: bughunt done at f523ad749, 4 change, 2 davon Blocker"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # reap.sh erkennt einen Merge auch in weiteren Repos, die das Board nennt
@@ -59,9 +59,9 @@ back-count: 1
 - [x] Eingabeklassen von .jaira/repos: Leerzeilen, #, CRLF, Leerzeichen im Pfad, letzte Zeile ohne Umbruch, doppelte Zeile, das Board-Repo selbst, Ordner ohne eigenes .git (nie das Board-Repo darum herum lesen); Test
   proof: TestReapReadsTheReposFile; TestReapWithNamedRepositoriesKeeps: no .git of its own
 - [x] Regel: ein Ticket zu lange behalten ist besser als eine Arbeit zu verlieren; eine Forge-Antwort in unerwarteter Form behaelt das Ticket; Test
-  proof: ask_forge in reap.sh; TestReapWithNamedRepositoriesKeeps: another shape, no answer at all, an error in the answer, more than one page
+  proof: ask_forge in reap.sh; TestReapWithNamedRepositoriesKeeps: another shape, no answer at all, an error in the answer, more than one page, a folder inside that cannot be read
 - [x] Ein eigenes Repo (Klon, Submodul) in einem Worktree des Tickets behaelt das Ticket, solange es etwas haelt, das auf keinem Remote liegt oder hinter dem gemergten Stand ist; jede Forge wird auf dem Host von origin gefragt; Test
-  proof: nested und ask_forge in reap.sh; TestReapWithNamedRepositoriesKeeps (a clone inside ...), TestReapAsksTheForgeOfOriginsHost
+  proof: nested in reap.sh behaelt bei jedem eigenen Repo im Worktree (strenger als gefordert); TestReapWithNamedRepositoriesKeeps (a clone inside, bare, damaged, submodule), TestReapAsksTheForgeOfOriginsHost
 
 ## Options
 
@@ -95,3 +95,13 @@ back-count: 1
 - **2026-12-22 18:04 · Sascha** — hunt report: 4 findings, all change, 2 of them blockers, as notes on 9KX208 | read whole: reap.sh, reap_repos_test.go, 9KX208.md; read as a diff: jaira-teamlead/SKILL.md (prose); shipped.sha256 only as commit stat (generated hashes), and no part of the role package beyond the reap/close-tab/uncommitted parts reap.sh calls | not checked: the GraphQL queries against a real GitHub or GitLab (stubs only), a GitLab fork whose merge requests live in the parent project (ask_forge asks origin's path only), a GitLab under a sub-path URL, macOS bash 3.2, Git Bash
 - **2026-12-22 18:04 · Sascha** — bughunt: done at 988526f15 - 4 findings (4 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/9KX208.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/reap_repos_test.go core/shipped/shipped.sha256
 - **2026-12-22 18:10 · Sascha** — Runde 2 behoben: alle vier bughunt-Funde und der Host-Fund. Landing unter none wird in weiteren Repos auch ohne lokalen Branch erkannt; deren Branches gehen erst nach dem Board-Worktree. Grenze: ohne .jaira/repos bleibt ein ignorierter Klon im Worktree ungeprueft wie bisher (DoD 7).
+- **2026-12-22 18:10 · Sascha** — critique: Runde 2, nur die Funde und ihre Korrektur gelesen; nichts offen
+- **2026-12-22 18:11 · Sascha** — waiting: bughunt Runde 2 (Subagent) since 19:11
+- **2026-12-22 18:13 · Sascha** — bughunt: change: blocker: core/role/builtin/jaira-dispatcher/scripts/reap.sh:623 (find -name .git) with :602-610 - class: data loss - nested() only sees a repository through a .git entry that git accepts, and reads every other one as nothing there; examples, each with a commit that is on no remote, sub's pull request merged, the path ignored by the board: (a) a bare clone deep/x.git with its worktree deep/x: the worktree is waved through at :606-609 as one 'of a repository elsewhere, which keeps its branches', but that repository lies in the same ticket worktree; (b) a submodule after 'git submodule deinit -f': its repository lives on under .git/worktrees/<name>/modules/<sub> and goes with the worktree; (c) a clone whose .git/HEAD is empty (damaged): git goes up and answers for the ticket's own clean worktree. All three: 'removed <ticket worktree>', commit gone, no 'kept'. Same class: find's errors go to /dev/null, so a folder it cannot read counts as empty; there git's removal stopped halfway with the tabs already closed. Marked change: a merge in sub alone reaches this removal only since this ticket; ran: scratch Go tests on the reposRig in a copy of the tree, real git 2.43
+- **2026-12-22 18:13 · Sascha** — bughunt: change: blocker: core/role/builtin/jaira-dispatcher/scripts/reap.sh:431 - class: the host taken from origin's URL is not the host of the API; example: origin https://oauth2:TOKEN@gitlab.example.com/group/team/sub.git (user and password in the URL) gives '--hostname oauth2', because the scp rule 's#^([^/:]*):...#' runs before the user is cut off; the real glab cannot reach that host, so every ticket would stay 'kept <ID>: sub: asking gitlab failed' for good (that last step read, the stub answers any host), against the definition-of-done item that each forge is asked on origin's host. Same class: an ssh alias (git@gitlab.com-work:g/x.git gives gitlab.com-work) and GitLab's ssh-over-443 host (ssh://git@altssh.gitlab.com:443/g/x.git gives altssh.gitlab.com). Brought in by f523ad749, 988526f15 passed no host; ran: scratch Go test (the logged glab call) and the sed line alone over the four URLs
+- **2026-12-22 18:13 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/reap.sh:555-583 with :834-842 - class: a branch in a further repository that git holds for a rebase is not seen as the ticket's work before anything is removed: 'worktree list' says detached there, and scan_repos takes a detached checkout only with the ticket's id in its path, a main checkout never; example: sub's main checkout is in the middle of a rebase of feat/ab12cd, pull request merged: tabs closed, the board's worktree and branch removed, then 'error: cannot delete branch used by worktree' and 'kept AB12CD: deleting branch feat/ab12cd in sub failed' on every run until the rebase ends. No commit is lost. Since f523ad749 the failure comes after the board's worktree is gone, so the next run works the branch name out as feat/<id>: a ticket on a differently named branch would then be asked about under the wrong name (that last part read, not run); ran: scratch Go test, two runs
+- **2026-12-22 18:13 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/reap.sh:567-568 with :693 and :810 - class: a worktree folder that is not there is read as deleted by hand, though it may only be out of reach (moved without 'git worktree move', a disk not mounted), and none of the uncommitted, busy or detached checks can look at it; example: sub's worktree moved away with a staged change: 'removed <old path>' and 'deleted branch feat/ab12cd in sub'; the files stay where they are, but their index and registration are gone and the folder is no worktree any more. Where it was locked with 'git worktree lock' the removal is refused, but only after the tabs were closed. Not a blocker: the files themselves survive; ran: scratch Go tests
+- **2026-12-22 18:14 · Sascha** — hunt report: 4 findings, all change, 2 of them blockers, as notes on 9KX208 | read whole: reap_test.go only in part (its first 420 lines, the rest was cut off in the output); read as a diff since 988526f15: reap.sh (whole script read around it), reap_repos_test.go; 9KX208.md, jaira-teamlead/SKILL.md unchanged since; shipped.sha256 one generated line, not checked | not checked: a real glab or gh against a host (stubs only), macOS bash 3.2 and Git Bash, lsof path of busy.sh; jaira show printed the whole ticket once at the start, so this hunt was not blind to its story
+- **2026-12-22 18:14 · Sascha** — hunt report, correction: reap_test.go was read whole after the report above was written (all but about 20 lines), no finding in it; the rest of that report stands
+- **2026-12-22 18:14 · Sascha** — bughunt: done at f523ad749 - 4 findings (4 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/9KX208.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/reap_repos_test.go core/role/reap_test.go core/shipped/shipped.sha256
+- **2026-12-22 18:18 · Sascha** — Runde 3: kleinerer Entwurf statt weiterer Sonderfaelle. (1) Ein eigenes Repo im Worktree des Tickets behaelt das Ticket immer, sein Inhalt wird nicht mehr beurteilt; Preis: ein Board mit .jaira/repos und Submodulen im Worktree raeumt solche Tickets nicht selbst auf. (2) Host und Projekt bestimmt glab selbst (-F p=:fullpath), kein eigenes URL-Parsen; ein unbekannter Host ist ein Fehler. (3) Fehlender Worktree-Ordner und laufender Rebase/Bisect behalten das Ticket, bevor ein Tab schliesst.

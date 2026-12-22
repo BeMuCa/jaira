@@ -47,15 +47,14 @@ that branch past the merged head or never merged at all; each branch is
 measured in its own repository. The worktrees there that have the branch out,
 lie inside the ticket's worktree, or have a detached HEAD and the ticket's id
 in their path follow the rules above and go with the ticket, and so does the
-branch; a main checkout is looked at, never removed. A repository of its own
-inside one of these worktrees — a clone, a submodule — keeps the ticket while
-it holds anything that is on no remote or past the merged head. Which forge a
-repository is on: its own 'git config jaira.forge', else the host of its
-origin, else jaira.forge of the board's repository. The forge is asked once
-per repository and run about all branches. A repository that is not there, or
-whose forge does not answer, keeps every ticket: 'kept <ticket>: <repo>:
-<reason>'. Under .jaira/pr none, landing on the default branch is what counts
-there too.
+branch; a main checkout is looked at, never removed. Any other repository
+inside one of these worktrees — a clone, a submodule — keeps the ticket until
+a person has looked into it and removed it. Which forge a repository is on:
+its own 'git config jaira.forge', else the host of its origin, else
+jaira.forge of the board's repository. The forge is asked once per repository
+and run about all branches. A repository that is not there, or whose forge
+does not answer, keeps every ticket: 'kept <ticket>: <repo>: <reason>'. Under
+.jaira/pr none, landing on the default branch is what counts there too.
 
   --dry-run   Print what would be closed and removed, change nothing. With
               .jaira/repos also 'merged <ticket>: <repo>, ...', the
@@ -411,7 +410,7 @@ reposfile="$main/.jaira/repos"
 # not understood to the last entry fails with the reason in why: read as
 # nothing there, it would cost the worktree of work still open.
 ask_forge() {
-  local q="" list="" b s i=0 path="" host="" out err rc=0
+  local q="" list="" b s i=0 out err rc=0
   said=""; why=""
   case "$forge" in
     github)
@@ -424,35 +423,31 @@ ask_forge() {
       done <<<"$quoted"
       q="{r:repository(owner:\"${repo%%/*}\",name:\"${repo#*/}\"){$q}}" ;;
     gitlab)
-      # The project's path is origin's URL without host and .git. The host is
-      # named in the call: without a login for it glab asks gitlab.com, where
-      # another project may have the same path. An ssh port is not the API's.
-      path="$(git -C "$root" remote get-url origin 2>/dev/null || true)"
-      host="$(sed -E 's#^(ssh://[^/:]*):[0-9]+/#\1/#; s#^(ssh://[^/]*@[^/:]*):[0-9]+/#\1/#; s#^[a-z+]+://([^/]*)/.*#\1#; s#^([^/:]*):.*[^0-9].*#\1#; s#^.*@##' <<<"$path")"
-      path="$(sed -E 's#^[a-z+]+://[^/]*/##; s#^[^/:]*:/?##; s#/*$##; s#[.]git$##' <<<"$path")"
-      [ -n "$path" ] || { why="it has no origin to ask gitlab about"; return 1; }
+      # Host and project are glab's to work out from the remotes (:fullpath), as
+      # for 'glab mr list': it fails where no remote is on a host it has a login
+      # for, where a bare 'glab api' would ask gitlab.com.
       # One list per state, not one per branch: gitlab caps a query's complexity.
       list="$(tr '\n' ',' <<<"$quoted")"; list="${list%,}"
       for s in opened merged; do
         q="$q $s:mergeRequests(state:$s,sourceBranches:[$list],sort:CREATED_DESC,first:100){pageInfo{hasNextPage} nodes{state sha:diffHeadSha branch:sourceBranch}}"
       done
-      q="{r:project(fullPath:\"$path\"){$q}}" ;;
+      q="query(\$p:ID!){r:project(fullPath:\$p){$q}}" ;;
     *) why="cannot tell the forge from origin; set it there with 'git config jaira.forge github' (or gitlab)"; return 1 ;;
   esac
   err="$(mktemp)"
   case "$forge" in
     github) out="$(cd "$root" && gh api graphql --hostname "$ghhost" -f query="$q" 2>"$err")" || rc=$? ;;
-    gitlab) out="$(cd "$root" && glab api graphql --hostname "$host" -f query="$q" 2>"$err")" || rc=$? ;;
+    gitlab) out="$(cd "$root" && glab api graphql -F p=:fullpath -f query="$q" 2>"$err")" || rc=$? ;;
   esac
   if [ "$rc" != 0 ]; then
-    why="asking $forge failed: $( (sed '/^[[:space:]]*$/d' "$err" | tail -1) | tr -d '\r')"
+    why="asking $forge failed: $(tr -s '[:space:]' ' ' <"$err" | head -c 300 | sed 's/^ //; s/ $//')"
     rm -f "$err"; return 1
   fi
   rm -f "$err"
   case "$out" in
     *'"errors":'*) why="$forge answered with an error: $(head -c 200 <<<"$out" | tr '\n' ' ')"; return 1 ;;
     *'"r":{'*) ;;
-    *) why="$forge does not know ${path:-$repo}, or this login may not see it"; return 1 ;;
+    *) why="$forge does not know the project, or this login may not see it"; return 1 ;;
   esac
   case "$out" in *'"hasNextPage":true'*) why="$forge has more than 100 merge requests of these branches"; return 1 ;; esac
   said="$(grep -oE '[{]"state":"[A-Za-z]+","sha":"[0-9a-f]+","branch":"[^"]*"[}]' <<<"$out" \
@@ -547,9 +542,10 @@ heads_in_repos() {
 # Sets for ticket $1: xwts, its worktrees in the further repositories; xrep,
 # the repository of each; xmain, the main checkouts there that have the branch
 # out — looked at like the others, never removed; rstay, per repository, whether
-# its main checkout is one of them.
+# its main checkout is one of them. A worktree there that is registered but
+# missing goes into lost.
 scan_repos() {
-  local k l w b first id
+  local k l w b f g first id
   id="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
   xwts=(); xrep=(); xmain=(); rstay=("")
   for k in "${!rdir[@]}"; do
@@ -562,11 +558,19 @@ scan_repos() {
         "branch "*)   b="${l#branch refs/heads/}" ;;
         detached)     b="|detached" ;;
         "")
-          # A folder deleted by hand is still registered, and git refuses to
-          # delete its branch until the registration goes.
+          # Registered, but not there: deleted, moved or on a disk not mounted.
+          # Nothing can be checked, and git would not let go of the branch.
           if [ -n "$w" ] && [ ! -d "$w" ]; then
-            if [ -z "$first" ] && [ "$b" = "$branch" ]; then xwts+=("$w"); xrep+=("${rdir[$k]}"); fi
+            [ "$b" != "$branch" ] || lost="${rname[$k]}: its worktree $w is not there; if it was deleted, run 'git worktree prune' there"
           elif [ -n "$w" ]; then
+            # Detached in the middle of a rebase or a bisect of the branch, it
+            # is still the branch's checkout.
+            if [ "$b" = "|detached" ]; then
+              g="$(git -C "$w" rev-parse --absolute-git-dir 2>/dev/null || true)"
+              for f in rebase-merge/head-name rebase-apply/head-name BISECT_START; do
+                [ "$(sed 's#^refs/heads/##' "$g/$f" 2>/dev/null)" != "$branch" ] || b="$branch"
+              done
+            fi
             w="$(cd "$w" && pwd -P)"
             if [ -n "$first" ]; then
               if [ "$b" = "$branch" ]; then rstay[$k]=1; xmain+=("$w"); fi
@@ -589,38 +593,27 @@ in_wts() {
   return 1
 }
 
-# Prints why worktree $1 cannot go: a repository inside it that is none of the
-# ticket's worktrees — a clone, a submodule, a worktree of something else —
-# would be deleted with it, and git status does not show it where its path is
-# ignored. It may go only when nothing in it exists there alone.
+# Prints why worktree $1 cannot go: a repository inside it — a clone, a bare
+# one, a submodule's, a worktree of something else — would be deleted with it,
+# and git status does not show it where its path is ignored. Never judged by
+# what it holds: whoever knows it looks. The ticket's worktrees of the further
+# repositories do not count, they are checked and removed on their own.
 nested() {
-  local g d w d2 h ok tip
+  local g d w all
+  if [ -d "$(git -C "$1" rev-parse --absolute-git-dir)/modules" ]; then
+    echo "$1 has submodules, whose repositories would go with it: look what is in them, then remove it"; return
+  fi
+  if ! all="$(find "$1" -mindepth 2 \( -name .git -prune -o -type d -name objects \) -print 2>/dev/null)"; then
+    echo "cannot read all of $1"; return
+  fi
   while IFS= read -r g; do
     [ -n "$g" ] || continue
-    d="$(cd "$(dirname "$g")" && pwd -P)" || { echo "cannot read $g"; return; }
+    d="${g%/*}"
+    # A bare repository has refs beside objects; any other folder may be called that.
+    case "$g" in */objects) [ -d "$d/refs" ] || continue ;; esac
     for w in "${xwts[@]+"${xwts[@]}"}"; do [ "$w" != "$d" ] || continue 2; done
-    if ! d2="$("$here/uncommitted.sh" "$d" 2>/dev/null)"; then echo "git status failed in $d"; return; fi
-    if [ -n "$d2" ]; then echo "$d has uncommitted changes: $d2"; return; fi
-    d2="$("$here/busy.sh" "$d")"
-    if [ -n "$d2" ]; then echo "$d2"; return; fi
-    if [ "$(git -C "$d" rev-parse --absolute-git-dir)" != "$(cd "$d" && cd "$(git rev-parse --git-common-dir)" && pwd -P)" ]; then
-      # A worktree of a repository elsewhere, which keeps its branches.
-      git -C "$d" symbolic-ref -q HEAD >/dev/null || { echo "$d has a detached HEAD"; return; }
-      continue
-    fi
-    h="$(git -C "$d" rev-parse --verify -q refs/stash || true)"
-    # shellcheck disable=SC2086
-    if ! d2="$(git -C "$d" rev-list -n 1 --branches HEAD $h --not --remotes 2>/dev/null)" || [ -n "$d2" ]; then
-      echo "$d holds commits or stashes that are on no remote"; return
-    fi
-    # Pushed, but past what was merged: still work.
-    tip="$(git -C "$d" rev-parse --verify -q "refs/heads/$branch")" || continue
-    ok=""
-    for h in "${heads[@]}" "$(root="$d"; default_base origin)"; do
-      [ -n "$h" ] && git -C "$d" merge-base --is-ancestor "$tip" "$h" 2>/dev/null && ok=1
-    done
-    [ -n "$ok" ] || { echo "$d: $branch is not at a merged head"; return; }
-  done <<<"$(find "$1" -mindepth 2 -name .git -prune 2>/dev/null)"
+    echo "$d is a repository of its own and would go with $1: look what is in it, then remove it"; return
+  done <<<"$all"
 }
 
 for t in $tickets; do
@@ -690,7 +683,6 @@ for t in $tickets; do
   dirty="$lost"
   for w in "${wts[@]+"${wts[@]}"}" "${xwts[@]+"${xwts[@]}"}" "${xmain[@]+"${xmain[@]}"}"; do
     [ -z "$dirty" ] || break
-    [ -d "$w" ] || continue
     # A detached HEAD — a rebase paused, a commit checked out — may carry
     # commits no branch holds, and removing the worktree would lose them.
     if ! git -C "$w" symbolic-ref -q HEAD >/dev/null; then dirty="$w has a detached HEAD"; break; fi
@@ -707,7 +699,6 @@ for t in $tickets; do
   if [ "${#rdir[@]}" -gt 1 ] && [ -z "$dirty" ]; then
     # Not the main checkouts: they stay, and so does what is in them.
     for w in "${wts[@]+"${wts[@]}"}" "${xwts[@]+"${xwts[@]}"}"; do
-      [ -d "$w" ] || continue
       dirty="$(nested "$w")"
       [ -z "$dirty" ] || break
     done

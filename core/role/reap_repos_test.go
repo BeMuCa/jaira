@@ -2,6 +2,7 @@ package role
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -31,7 +32,7 @@ func newReposRig(t *testing.T) *reposRig {
 if [ "$1 $2" = "api graphql" ]; then
   n="$(basename "$PWD")"
   echo "$n $*" >> "`+r.tmp+`/asked"
-  cat "`+r.tmp+`/answer/$n" || { echo "connection refused" >&2; exit 1; }
+  cat "`+r.tmp+`/answer/$n" 2>/dev/null || { echo "connection refused" >&2; exit 1; }
   exit 0
 fi
 `+other+"\n"), 0o755); err != nil {
@@ -110,13 +111,11 @@ func (r *reposRig) kept(t *testing.T, want string) {
 
 // cloneInside puts a clone of sub into the ticket's worktree, where the
 // board ignores the path and git status says nothing about it.
-func (r *reposRig) cloneInside(t *testing.T) string {
+func (r *reposRig) cloneInside(t *testing.T, flags ...string) string {
 	t.Helper()
 	r.write(t, filepath.Join(r.repo, ".git", "info", "exclude"), "/deep/\n")
 	in := filepath.Join(r.wt, "deep", "sub")
-	r.git(t, r.repo, "clone", "-q", "-b", "feat/ab12cd", r.sub, in)
-	r.git(t, in, "config", "user.email", "t@example.com")
-	r.git(t, in, "config", "user.name", "t")
+	r.git(t, r.repo, append(append([]string{"clone", "-q"}, flags...), r.sub, in)...)
 	return in
 }
 
@@ -163,7 +162,7 @@ func TestReapCountsAMergeInANamedRepository(t *testing.T) {
 	if len(asked) != 2 {
 		t.Errorf("want one call per repository, got %d:\n%s", len(asked), b)
 	}
-	for _, want := range []string{`project(fullPath:"group/team/sub")`, `sourceBranches:["feat/ab12cd","feat/ef34gh"]`,
+	for _, want := range []string{`sourceBranches:["feat/ab12cd","feat/ef34gh"]`,
 		`repository(owner:"upstream",name:"jaira")`, `headRefName:"feat/ab12cd",states:OPEN`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the calls lack %q:\n%s", want, b)
@@ -201,13 +200,6 @@ func TestReapWithNamedRepositoriesReaps(t *testing.T) {
 			in := filepath.Join(r.wt, "sub")
 			r.git(t, r.sub, "worktree", "move", r.subwt, in)
 		},
-		// Git keeps it registered, and with it the branch.
-		"its folder there deleted by hand": func(t *testing.T, r *reposRig) {
-			if err := os.RemoveAll(r.subwt); err != nil {
-				t.Fatal(err)
-			}
-		},
-		"a clone inside the ticket's worktree, all of it merged": func(t *testing.T, r *reposRig) { r.cloneInside(t) },
 		"no pull requests, and the landed branch there deleted by hand": func(t *testing.T, r *reposRig) {
 			r.noneOnBase(t)
 			r.git(t, r.repo, "update-ref", "refs/remotes/up/master", "master")
@@ -277,20 +269,50 @@ func TestReapWithNamedRepositoriesKeeps(t *testing.T) {
 			r.git(t, r.sub, "checkout", "-q", "feat/ab12cd")
 			r.write(t, filepath.Join(r.sub, "code"), "two\n")
 		}, "/sub has uncommitted changes: code"},
-		"a clone inside, uncommitted": {func(t *testing.T, r *reposRig) {
-			r.write(t, filepath.Join(r.cloneInside(t), "code"), "two\n")
-		}, "/deep/sub has uncommitted changes: code"},
-		"a clone inside, not pushed": {func(t *testing.T, r *reposRig) { r.commit(t, r.cloneInside(t)) },
-			"/deep/sub holds commits or stashes that are on no remote"},
-		"a clone inside, a stash": {func(t *testing.T, r *reposRig) {
-			in := r.cloneInside(t)
-			r.write(t, filepath.Join(in, "code"), "two\n")
-			r.git(t, in, "stash", "-q")
-		}, "/deep/sub holds commits or stashes that are on no remote"},
-		"a clone inside, pushed past the merge": {func(t *testing.T, r *reposRig) {
-			in := r.cloneInside(t)
-			r.git(t, in, "update-ref", "refs/remotes/origin/feat/ab12cd", r.commit(t, in))
-		}, "/deep/sub: feat/ab12cd is not at a merged head"},
+		"a clone inside the ticket's worktree": {func(t *testing.T, r *reposRig) { r.cloneInside(t) },
+			"/deep/sub is a repository of its own"},
+		"a damaged clone inside": {func(t *testing.T, r *reposRig) {
+			r.write(t, filepath.Join(r.cloneInside(t), ".git", "HEAD"), "")
+		}, "/deep/sub is a repository of its own"},
+		"a bare clone inside": {func(t *testing.T, r *reposRig) {
+			r.cloneInside(t, "--bare")
+		}, "/deep/sub is a repository of its own"},
+		"a clone inside the worktree there": {func(t *testing.T, r *reposRig) {
+			r.write(t, filepath.Join(r.sub, ".git", "info", "exclude"), "/deep/\n")
+			r.git(t, r.repo, "clone", "-q", r.sub, filepath.Join(r.subwt, "deep", "x"))
+		}, "/deep/x is a repository of its own"},
+		"a submodule, deinitialised": {func(t *testing.T, r *reposRig) {
+			r.git(t, r.wt, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", r.sub, "mod")
+			r.git(t, r.wt, "commit", "-q", "-m", "feat(AB12CD): mod")
+			r.git(t, r.wt, "submodule", "--quiet", "deinit", "-f", "mod")
+			r.answer(t, "jaira", "MERGED "+r.git(t, r.wt, "rev-parse", "HEAD"))
+		}, "has submodules"},
+		"a folder inside that cannot be read": {func(t *testing.T, r *reposRig) {
+			if os.Getuid() == 0 {
+				t.Skip("root reads everything")
+			}
+			r.write(t, filepath.Join(r.repo, ".git", "info", "exclude"), "/deep/\n")
+			d := filepath.Join(r.wt, "deep", "x")
+			r.write(t, filepath.Join(d, "y"), "")
+			if err := os.Chmod(d, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(d, 0o755) })
+		}, "cannot read all of"},
+		"its folder there gone": {func(t *testing.T, r *reposRig) {
+			if err := os.Rename(r.subwt, r.subwt+"-moved"); err != nil {
+				t.Fatal(err)
+			}
+		}, "kept AB12CD: sub: its worktree " + subwt + " is not there"},
+		"a rebase in the clone itself": {func(t *testing.T, r *reposRig) {
+			r.git(t, r.sub, "worktree", "remove", r.subwt)
+			r.git(t, r.sub, "checkout", "-q", "feat/ab12cd")
+			cmd := exec.Command("git", "rebase", "-q", "--force-rebase", "--exec", "false", "HEAD~1")
+			cmd.Dir = r.sub
+			if out, err := cmd.CombinedOutput(); err == nil {
+				t.Fatalf("the rebase did not stop:\n%s", out)
+			}
+		}, "/sub has a detached HEAD"},
 		"not there": {repos("sub\ngone\n"), "kept AB12CD: gone: "},
 		"no .git of its own": {func(t *testing.T, r *reposRig) {
 			r.write(t, filepath.Join(r.repo, "plain", "x"), "x\n")
@@ -310,7 +332,7 @@ func TestReapWithNamedRepositoriesKeeps(t *testing.T) {
 		}, "kept AB12CD: sub: asking gitlab failed: connection refused"},
 		"the board's forge does not answer": {func(t *testing.T, r *reposRig) { r.write(t, r.merged+".gh-down", "") },
 			"kept AB12CD: jaira: gh repo view did not answer"},
-		"forge does not know it": {raw(`{"data":{"r":null}}`), "kept AB12CD: sub: gitlab does not know group/team/sub"},
+		"forge does not know it": {raw(`{"data":{"r":null}}`), "kept AB12CD: sub: gitlab does not know the project"},
 		"an error in the answer": {raw(`{"data":{"r":{"m":null}},"errors":[{"message":"timeout"}]}`), "kept AB12CD: sub: gitlab answered with an error"},
 		"no answer at all":       {raw(""), "kept AB12CD: sub: gitlab does not know"},
 		"another shape": {raw(`{"data":{"r":{"m":{"nodes":[{"state":"opened","sha":null,"branch":"feat/ab12cd"}]}}}}`),
@@ -344,7 +366,7 @@ func TestReapReadsTheReposFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(b), "\n"); n != 3 || !strings.Contains(string(b), `fullPath:"group/my-sub"`) {
+	if n := strings.Count(string(b), "\n"); n != 3 || !strings.Contains(string(b), "my sub api graphql") {
 		t.Errorf("want jaira, sub and 'my sub' asked once each, got %d:\n%s", n, b)
 	}
 }
@@ -383,31 +405,21 @@ func TestReapWithAnEmptyReposFileIsAsBefore(t *testing.T) {
 	}
 }
 
-// Each forge is asked on origin's own host: without one named, glab falls back
-// to gitlab.com and gh to github.com, where another project may have the name.
+// Each forge is asked on origin's own host: a bare 'api graphql' goes to
+// gitlab.com or github.com, where another project may have the name. glab
+// works host and project out from the remotes once :fullpath is asked for.
 func TestReapAsksTheForgeOfOriginsHost(t *testing.T) {
 	t.Parallel()
-	for origin, want := range map[string]string{
-		"git@gitlab.example.com:group/sub.git":            `--hostname gitlab.example.com -f query={r:project(fullPath:"group/sub")`,
-		"gitlab.example.com:group/sub":                    `--hostname gitlab.example.com -f query={r:project(fullPath:"group/sub")`,
-		"ssh://git@gitlab.example.com:2222/group/sub.git": `--hostname gitlab.example.com -f query={r:project(fullPath:"group/sub")`,
-		"ssh://gitlab.example.com:2222/group/sub.git":     `--hostname gitlab.example.com -f query={r:project(fullPath:"group/sub")`,
-		"https://me@gitlab.example.com:8443/a/b/sub.git/": `--hostname gitlab.example.com:8443 -f query={r:project(fullPath:"a/b/sub")`,
-		"git@gitlab.example.com:group/2048":               `--hostname gitlab.example.com -f query={r:project(fullPath:"group/2048")`,
-	} {
-		t.Run(origin, func(t *testing.T) {
-			t.Parallel()
-			r := newReposRig(t)
-			r.git(t, r.sub, "remote", "set-url", "origin", origin)
-			r.run(t, r.repo, "reap.sh", "--dry-run")
-			b, err := os.ReadFile(filepath.Join(r.tmp, "asked"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !strings.Contains(string(b), want) || !strings.Contains(string(b), "--hostname ghe.example.com") {
-				t.Errorf("want %q and the board's own host, got:\n%s", want, b)
-			}
-		})
+	r := newReposRig(t)
+	r.run(t, r.repo, "reap.sh", "--dry-run")
+	b, err := os.ReadFile(filepath.Join(r.tmp, "asked"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"jaira api graphql --hostname ghe.example.com ", "sub api graphql -F p=:fullpath -f query=query($p:ID!){r:project(fullPath:$p)"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("want %q, got:\n%s", want, b)
+		}
 	}
 }
 
