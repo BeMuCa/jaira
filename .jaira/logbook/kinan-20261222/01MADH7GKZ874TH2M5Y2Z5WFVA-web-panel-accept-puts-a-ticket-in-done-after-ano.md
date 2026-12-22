@@ -1,7 +1,7 @@
 ---
 id: 01MADH7GKZ874TH2M5Y2Z5WFVA
 title: "Web panel: Accept puts a ticket in done after another session sent it back"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,9 +22,12 @@ blocked-by: []
 related:
   - 01MADG3KC9HPF2BEVQ0H82PDE7
 follows: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
-commits: []
+commits:
+  - afaca54344bbb42378d52886cb6ca05caa1cd82d
+  - dfe0253fb5268c79ff39a9e0b83282596b753166
+  - a9900cf3d1569787e2100747b2be9c6e7cb1d6db
 created-at: 2026-12-22T00:08:13Z
-updated-at: 2026-12-22T03:39:52Z
+updated-at: 2026-12-22T07:22:25Z
 updated-by: Kinan
 claimed-by: DZQ75T-1915458
 claimed-at: 2026-12-22T02:56:26Z
@@ -75,3 +78,4 @@ review-verdict-gaps: "note: limit: only Accept names the lane it showed, as the 
 - **2026-12-22 03:26 · Kinan** — Umbrella 128b7c75 (WTHAEG) merged as dfe0253f, no conflicts, dist rebuilt and unchanged. Gates on dfe0253f: go vet clean; go test -race ./... rc 0, 42 packages ok; npm test 429/429; e2e 53/53 Chromium, 53/53 Firefox. Ticket-commit check red on 6e724f62 only. The hunt read 6d2fb769; by the teamlead's word no new hunt, as the merge had no conflict and does not touch core/web.
 - **2026-12-22 03:29 · Kinan** — review: done at dfe0253f
 - **2026-12-22 03:39 · Kinan** — report: Accept in the web panel sends from, the lane shown at the click; reviewed at dfe0253f, final branch head be470ee6 adds only a unit test for 82PDE7 | signoff, context 146k of 1000k, cache warm 60 min after the last answer | open: Kinan's signoff; Archive and Reject send no lane (limit)
+- **2026-12-22 07:22 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets"); moved to done with --force on that word.

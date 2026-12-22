@@ -1,7 +1,7 @@
 ---
 id: 01MA7AC9XJVA2EWBB890YWGZM3
 title: "Web create flow, filter, pickers and key map"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -18,9 +18,34 @@ blocked-by:
   - 01MA7AARXF7HVE5QYNZXV5CF3Y
   - 01MA7AB0N5P69YHSDPQV2T196J
 related: []
-commits: []
+commits:
+  - a5aac75a262b4b66099b00dc482cd02b473e4b04
+  - e33b6a9762ce97ff152e63a7d912fc6d46fde7a8
+  - 22b6ccdfa3e6a36edc0d84423fb7018446732d4e
+  - dc2bd2a65e291d9336c224a8074db4877a901701
+  - ec239b44a8ab652db5ea2886058d17e10ff41ffb
+  - 44fdb5a45feb260f6897aedba73df0116ddb0e76
+  - 53381f87c5dbeb22bf6b91a93c4575059412271e
+  - 7142b76a7f7563bffe060ab0918cd975790bb661
+  - 61f34d1f2c049f222279e855115bfd542cdba92f
+  - a013728c5e8b9c728795309a9776b5eb603630b3
+  - 991936250ed9daeacb601bc66b99f8a0b724087d
+  - 804f15acdd9926d84075c45bd51ebe944dc21dae
+  - ac186cfcb99aa6e0aa8775abd34734ae72489fd0
+  - c42fd44dc4b1a6f41d5fcd083f4703aa6e061adb
+  - 9134e9be37e5fd9b1d65e3cbf97c3fbf99e7ff0c
+  - 4f8993b6a7ba8c4b93fdbd1340c9de6d8cc223e8
+  - 1e2514dd3f323d04f9ab86ecd904758dd6ac53ed
+  - 9b8c73e09352bd00baaa14ce002f98588e8f4670
+  - 965a79c3fe1180b6c61c5b7a586b072d0b690d44
+  - ef81c50a54e5bdd5488f8118770ddc33949cc2b0
+  - 5c27bab9f14ecf0910d1e675544dc1ac1a90bbcc
+  - 9989a4d3f8f1b4d9282ccd1598e4e4061b85ef44
+  - 2018ff6db30504fa18ce1bb61c041603bff4c24b
+  - d56ffe33e27b3b65a54dbbc46cac6b6776ac188e
+  - 3c8205bd7bc577012ad85744724ac48d2863eacc
 created-at: 2026-12-19T14:13:03Z
-updated-at: 2026-12-22T01:40:00Z
+updated-at: 2026-12-22T07:21:44Z
 updated-by: Kinan
 question: ""
 claimed-by: DZQ75T-2483333
@@ -324,3 +349,4 @@ Cause, as I see it: the form is a second copy of what 7VBM68 builds. It saves al
 - **2026-12-22 01:34 · Kinan** — testing: note: pre-existing: at 400 px the Epics page's own filter bar (features/filter-tickets/ui/FilterBar.svelte, F1KZNF/PG9P9Y) is 445 px in 376: Tag select and the second date field are cut off, reachable only by scrolling the page sideways. Header on Board and Epics is fine. Not filed.
 - **2026-12-22 01:39 · Kinan** — review: done at 9989a4d3
 - **2026-12-22 01:40 · Kinan** — report: web create flow with form and Undo, filter with tag, milestone, person and epic: keys, Ctrl/Cmd-K search, needs-me and key map; head 9989a4d3, pushed, origin/feat/web-board d5ffe333 merged, gates green on this head | signoff, context 172k of 1000k, cache warm 60 min after the last answer | open for a person: DoD 15 and 16 in the browser (steps in review-check); three rare edges and three limits in review-verdict-gaps, none loses data; search.go:77 is a two-line lock fix left out on purpose
+- **2026-12-22 07:21 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets"); moved to done with --force on that word. The 'seen by a person' items were open when Kinan accepted; they are left unticked because Kinan did not say they had been looked at. They belong to the test of feat/web-board before master.

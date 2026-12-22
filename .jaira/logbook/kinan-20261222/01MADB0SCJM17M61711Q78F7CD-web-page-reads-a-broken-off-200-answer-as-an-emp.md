@@ -1,7 +1,7 @@
 ---
 id: 01MADB0SCJM17M61711Q78F7CD
 title: Web page reads a broken-off 200 answer as an empty object and crashes
-status: signoff
+status: done
 ready: true
 creator: Kinan
 goal: "An answer of 'jaira web' that breaks off is shown as a failed load, and never replaces the board or the ticket on screen."
@@ -17,9 +17,16 @@ tags:
 blocked-by: []
 related: []
 follows: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
-commits: []
+commits:
+  - 35de0929a0abefe0d2a1018bc73da54a16aa223c
+  - 05ec28ff756b55c8a3344822f522cc39b1e52e1b
+  - 66e8ed2b7a4e3c60681a0e69693924bdf1691f88
+  - 6e724f62cbf27f9b661de7110d133ace04adf31a
+  - c0cb7f9bde4e174376bc94d9745198a9ea47be12
+  - 1e2514dd3f323d04f9ab86ecd904758dd6ac53ed
+  - aabac02c582c0d9dc869291c4328d14103935f73
 created-at: 2026-12-21T22:19:41Z
-updated-at: 2026-12-22T00:21:10Z
+updated-at: 2026-12-22T07:21:51Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-2398951
@@ -84,3 +91,4 @@ review-check: "Works on this branch and on the umbrella branch feat/web-board. U
 - **2026-12-22 00:20 · Kinan** — review: checked in Chromium with the real binary at 66e8ed2b: steps 2-9 of review-check behave as written, no page error. npm test 202/202, dist rebuild byte-identical, and with the res.ok check taken out 6 of the new tests fail. Go tests not rerun; no Go file changed.
 - **2026-12-22 00:20 · Kinan** — review: done at 66e8ed2b
 - **2026-12-22 00:21 · Kinan** — report: request() rejects a 2xx answer without readable JSON, so board and ticket stay on screen; umbrella a09dd15c merged, pushed at 66e8ed2b | signoff, context 136k of 1000k, cache warm 60 min after the last answer | open for the person, none blocking: a write that landed but whose answer broke off can be stored twice on a second press; an open ticket whose reread fails shows no error; rerun the Firefox e2e on feat/web-board once 8BKBNK is in; 1KE1PC filed
+- **2026-12-22 07:21 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets"); moved to done with --force on that word.

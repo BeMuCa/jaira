@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,9 +19,28 @@ blocked-by:
   - 01MA7AB0N5P69YHSDPQV2T196J
   - 01MA7AAN0GW40J2497GQ94ZZ46
 related: []
-commits: []
+commits:
+  - 668097cb686fdce502f7000863f8fd6dbdaedd92
+  - e02c9e76da4de01e16696b6d5f613983092344c4
+  - 89b69ba8f366204fa450310b78658f054c3a0d25
+  - dec50d088faafac8ddaa45495b0bfa58c98184de
+  - d7bebbf785a941503d73eb10a7c00eb34f2da3a9
+  - d3cd8f605962b7285cbb7070ec0441617ecfdecb
+  - dcbb574c0a8abcd8ed3fd1a1008c7499bae69bac
+  - 05f4a3a6d54fcbedb027b355216cc51b20ecf7ab
+  - db941b253a74f14e3f9ebd1f111e21d047ead600
+  - 691b2fbedd04273458216a7e4bbd1fb5ebcd67a4
+  - db5bcce5e4f855c2807492421c4116a9a74a2abb
+  - aabac02c582c0d9dc869291c4328d14103935f73
+  - be00d5fbcc7657572a56f2a51b85aea573d5f21c
+  - 8853acc0ea24a55d4610d1c039a18e3e0c19c68d
+  - 11fb2b4f4e1e62b44e3aafc2f09cf023843b1f34
+  - d56ffe33e27b3b65a54dbbc46cac6b6776ac188e
+  - 3c8205bd7bc577012ad85744724ac48d2863eacc
+  - 7105dd13523663ee7b5db3cb924976a592998d2a
+  - 49121a1048de91659bb7646dacb77b699c2c0a0c
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-22T02:55:31Z
+updated-at: 2026-12-22T07:21:57Z
 updated-by: Kinan
 claimed-by: DZQ75T-1841148
 claimed-at: 2026-12-22T02:54:47Z
@@ -398,3 +417,4 @@ Not part of this round: dod_unticked on a landed drag (see review-gaps), that is
 - **2026-12-22 02:50 · Kinan** — testing: note: edge: the m picker's heading is not capped. Example: a title of about 1100 characters fills the dialog at 600px height (scrollHeight 1406 of 566) and the lane buttons are out of view until scrolled; Enter and a click after scrolling still move, seen in Chromium and Firefox. Fix if wanted: clamp h2 to a few lines in LanePicker.svelte.
 - **2026-12-22 02:55 · Kinan** — review: done at 7105dd13
 - **2026-12-22 02:55 · Kinan** — report: cards on the web board move by drag, multi-drag or m through the CLI gates, with refusal, force and question dialogs; a move from an old view is refused instead of undoing another session (from, elsewhere in the move API) | signoff at 7105dd13, umbrella 2018ff6d merged in, context 352k of 1000k, cache warm 60 min after the last answer | open for Kinan: DoD 10 on the umbrella branch (steps in review-check), and whether a landed drag out of in-progress with no DoD item ticked should say so. Two small picker edges are in review-gaps. This file's last state is uncommitted for the teamlead's merge commit.
+- **2026-12-22 07:21 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets"); moved to done with --force on that word. The 'seen by a person' items were open when Kinan accepted; they are left unticked because Kinan did not say they had been looked at. They belong to the test of feat/web-board before master.

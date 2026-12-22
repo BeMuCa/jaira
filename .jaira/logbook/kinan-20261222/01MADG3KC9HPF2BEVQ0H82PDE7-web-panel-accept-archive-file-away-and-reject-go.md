@@ -1,7 +1,7 @@
 ---
 id: 01MADG3KC9HPF2BEVQ0H82PDE7
 title: "Web panel: Accept, Archive, File away and Reject go ahead while text on the ticket is unsaved"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -17,9 +17,14 @@ tags:
 blocked-by: []
 related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
-commits: []
+commits:
+  - 758444e5bb68f6c1b241450c0542eab533c8a0af
+  - 6d2fb76979f3b70eca9d55123d199429af46b287
+  - dfe0253fb5268c79ff39a9e0b83282596b753166
+  - be470ee63b67f18a937c9056a0e3a7a7f0e3b753
+  - a9900cf3d1569787e2100747b2be9c6e7cb1d6db
 created-at: 2026-12-21T23:48:36Z
-updated-at: 2026-12-22T03:39:54Z
+updated-at: 2026-12-22T07:22:18Z
 updated-by: Kinan
 claimed-by: DZQ75T-3256260
 claimed-at: 2026-12-22T03:31:04Z
@@ -84,3 +89,4 @@ back-count: 1
 - **2026-12-22 03:39 · Kinan** — review: delta since dfe0253f read (6 lines, drafts.test.ts). drafts.test.ts 31/31; in a scratch copy with requireSaved ignoring conflict drafts it fails at line 584. Steps 1-3 of review-check run at be470ee6 in a scratch folder: build, three tickets in signoff, page answers 200; the browser steps were not clicked again, no product code changed since they were.
 - **2026-12-22 03:39 · Kinan** — review: done at be470ee6
 - **2026-12-22 03:39 · Kinan** — report: Accept, Archive, File away and Reject stop with 'you have unsaved text'; reviewed at be470ee6 | signoff, context 146k of 1000k, cache warm 60 min after the last answer | open: Kinan's signoff; a spaces-only note blocks the buttons (edge); lock race filed as MKQ650
+- **2026-12-22 07:22 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets"); moved to done with --force on that word.

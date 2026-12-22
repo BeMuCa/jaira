@@ -1,7 +1,7 @@
 ---
 id: 01MA7ACDPR47H8FYSPQNF1KZNF
 title: "Web Epics view and cut-over: the old portal moves into the new shell"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -17,9 +17,27 @@ tags:
 blocked-by:
   - 01MA7AAWTXH4X07XHQEB4ZWKCM
 related: []
-commits: []
+commits:
+  - a6201cf96cba98a88ab3f68b331aa451e1ee88a5
+  - 02e57db77c864807e793f05c9ef7141e0b00db54
+  - acf67cef58bf170b7388a388f958e70011e224f3
+  - 1554922498e8406c6b2e0816f15963e86acf1bb3
+  - e11e3d3e927137abe28951bbdcba19ad989d8681
+  - 8262aec576efef4ddd5e83abd417b2538d3c2330
+  - 3ceb4fed769022eaf17ad0750b3e997bbc1c0845
+  - 0da77795b4f838f52b470fac5e5789dd6a987f4a
+  - b8c10d7dca1e11948afed21f5b22fd70af7b9ac4
+  - 036f5dccd269367d1a2fedb8fd0eb52e3ab56a6a
+  - 649e286fea31e68f79a5203bfc8e254783e8c9ef
+  - d6307dd95ac4392866d0d1cac67051134768fbb9
+  - 91a2cc76f8e5c77ccf8a26d2772773e1be96a077
+  - a553524eb80d218e7264912c75499e6c7ef9e3ff
+  - e5cd062145be9c272cfacdd6930db5c15d44765b
+  - d5ffe3335389c2eed10152612c621395068be9bb
+  - ef81c50a54e5bdd5488f8118770ddc33949cc2b0
+  - 8853acc0ea24a55d4610d1c039a18e3e0c19c68d
 created-at: 2026-12-19T14:13:07Z
-updated-at: 2026-12-22T01:05:31Z
+updated-at: 2026-12-22T07:22:04Z
 updated-by: Kinan
 claimed-by: DZQ75T-298426
 claimed-at: 2026-12-22T00:39:59Z
@@ -162,3 +180,4 @@ Left alone: Server.Handler() single-repo kept for tests/embedders, NoteItem, Hub
 - **2026-12-22 01:02 · Kinan** — teamlead 2026-12-22: Go caches off /tmp (ran full): mount ~/.cache/jaira-go for GOCACHE and GOMODCACHE in every docker run; a 'no space left on device' failure is rerun, no finding
 - **2026-12-22 01:04 · Kinan** — review: done at e5cd0621
 - **2026-12-22 01:05 · Kinan** — report: ticket detail builds the board index once, docs name all web views, merges with origin/feat/web-board c0cb7f9b reviewed and hunted (0 findings) at e5cd0621, pushed | signoff, context 170k of 1000k (estimate), cache warm 60 min | open: 4 edges in review-gaps, none a blocker; check-ticket-commits.sh red on 6e724f62 only (teamlead clears it); the ticket's signoff state is uncommitted in the f1kznf worktree for the teamlead's merge commit
+- **2026-12-22 07:22 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets"); moved to done with --force on that word.

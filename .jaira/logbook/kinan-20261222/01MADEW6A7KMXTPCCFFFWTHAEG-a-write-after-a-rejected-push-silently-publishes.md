@@ -1,7 +1,7 @@
 ---
 id: 01MADEW6A7KMXTPCCFFFWTHAEG
 title: "A write after a rejected push silently publishes over the teammate's change"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -23,9 +23,25 @@ tags:
 blocked-by: []
 related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
-commits: []
+commits:
+  - 779ae6faf8be37af5a2dd77667e32d3173b0eb94
+  - dde813744ac23f726a7c291b8b401a67552a51e3
+  - 8e74b208fea9d3b9c3c09747e145875fc2c6fbff
+  - 1b816a24be0733d6714033a952434841e16112bc
+  - ba06879aa9dbe09d89dcc89d056f409eae9e9812
+  - c0ff7b9970e537a7a65fd0dec3f03dac775fc7f5
+  - 3a4d828572e422c899d8c8ede21600b9f0057df5
+  - 4fbb18fa869e7461f59f2abda4096d8203a8df22
+  - e758fdee21df42f38e9b0b5b01b4a4d5efa6fe2f
+  - e1983ced707e23fad6d8cb1e193761ebe67b25cb
+  - 0ef609286165130428d4506628161be95b288317
+  - 222eaecc8efeb9f9276cae99326a1efe114d3e25
+  - b5ddfd562e1bcc705f629c41fdcc4b4a075c4084
+  - 2af554c72f438195eb388577dbfb22e2dd024905
+  - 128b7c75c3a8f8e7d18550cddd5ab2f153d29b88
+  - dfe0253fb5268c79ff39a9e0b83282596b753166
 created-at: 2026-12-21T23:27:05Z
-updated-at: 2026-12-22T03:13:13Z
+updated-at: 2026-12-22T07:22:11Z
 updated-by: Kinan
 claimed-by: DZQ75T-2783727
 claimed-at: 2026-12-22T03:09:47Z
@@ -274,3 +290,4 @@ Not in the copy: a new test for each. go test ./... at HEAD is green.
 - **2026-12-22 03:12 · Kinan** — review: how it was checked: core/refsync, outbox, move and merge tests green at 2af554c7; nostamp_test.go red with the old CheckFresh condition restored (scratch copy); built binary with two clones: stampless ticket, both sides changing goal, web move with a stale and a right 'from' on a held ticket, web move against a CLI move. Not run again: the full race suite and npm test (dispatcher note), a real terminal (DoD 10).
 - **2026-12-22 03:12 · Kinan** — review: done at 2af554c7
 - **2026-12-22 03:13 · Kinan** — report: a refused ticket push is merged with the teammate's version, or held until jaira resolve when both changed the same text; CLI, TUI and web all say so; core/web unchanged | signoff at 2af554c7, context 275k of 1000k, cache warm 60 min after the last answer | open: DoD 10, the TUI status line, needs Kinan (steps 9-10 in review-check, pane capture in the notes); follow-ups J4GSJ9 and PPS4GF in the backlog; two edge notes in review-gaps
+- **2026-12-22 07:22 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets"); moved to done with --force on that word. The 'seen by a person' items were open when Kinan accepted; they are left unticked because Kinan did not say they had been looked at. They belong to the test of feat/web-board before master.
