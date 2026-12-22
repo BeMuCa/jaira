@@ -158,21 +158,21 @@ func TestReapClosesAParkedTabOnceItsCacheIsCold(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, true, "closing AB12CD tp1"},
-		// What is left of the worktree has no repository of its own: the
-		// ticket is read off this one's board, as for a worktree that is gone.
+		// Nobody can tell what still runs in what is left of the worktree,
+		// and the board around it is not the ticket's: the tab stays.
 		"ticket done, worktree without .git": {func(t *testing.T, r *reapRig) {
 			r.write(t, r.shown, `{"status":"done","question":""}`)
 			if err := os.Remove(filepath.Join(r.wt, ".git")); err != nil {
 				t.Fatal(err)
 			}
-		}, true, "closing AB12CD tp1"},
+		}, false, "is not a git worktree any more"},
 		"ticket done, worktree without .git in another repository": {func(t *testing.T, r *reapRig) {
 			r.write(t, r.shown, `{"status":"done","question":""}`)
 			if err := os.Remove(filepath.Join(r.wt, ".git")); err != nil {
 				t.Fatal(err)
 			}
 			r.git(t, filepath.Dir(r.wt), "init", "-q")
-		}, true, "closing AB12CD tp1"},
+		}, false, "is not a git worktree any more"},
 		"given back to the same worker": {func(t *testing.T, r *reapRig) {
 			r.write(t, r.shown, `{"status":"in-progress","question":""}`)
 			r.env = append(r.env, "JAIRA_CACHE_WINDOW=0")
