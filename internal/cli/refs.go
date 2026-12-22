@@ -300,7 +300,10 @@ func printReports(reports []refsync.Report) {
 			if r.Root != "" {
 				payload["root"] = r.Root
 			}
-			warnRef(payload, "jaira: %s was not sent: %s\n  %s", name, line, rejectedAdvice(r.Kind, r.Root))
+			if r.Kept != "" {
+				payload["kept"] = r.Kept
+			}
+			warnRef(payload, "jaira: %s was not sent: %s\n  %s", name, line, rejectedAdvice(r))
 		case outbox.Unsent:
 			// One line for all of them, after the loop: the network is a
 			// property of the machine, not of the ticket.
@@ -367,7 +370,9 @@ func keepLostRaces(s *ticket.Store, reports []refsync.Report) error {
 // tellLostRaces prints what keepLostRaces filed, once.
 func tellLostRaces() {
 	// The background fetch itself has nobody to tell.
-	if openedStore == nil || refs.Usable() != nil || background {
+	// Nor has a --json command for certain: the cockpit runs one on every
+	// refresh and reads nothing but its stdout.
+	if openedStore == nil || refs.Usable() != nil || background || g.jsonOut {
 		return
 	}
 	path := lostRacesFile()
@@ -442,18 +447,25 @@ func mergedClashes(cs []milestone.Conflict) string {
 //
 // An epic is merged rather than lost (refsync.rebaseEpic), so it reaches this
 // line only when the merge could not be sent either; the merge stays queued.
-func rejectedAdvice(kind outbox.Kind, root string) string {
-	switch kind {
+func rejectedAdvice(r refsync.Report) string {
+	kept := ""
+	if r.Kept != "" {
+		kept = "\n  your version is kept in " + r.Kept
+	}
+	if r.Gone && r.Kept != "" {
+		return "the worktree it was made in is gone: run 'jaira fetch', then repeat here what their version lacks" + kept
+	}
+	switch r.Kind {
 	case outbox.KindMilestone:
 		return "the remote's version wins; your edit stays queued and is merged into it at the next send, unless there is nothing of it left to send"
 	case outbox.KindEpic:
 		return "your change is merged onto theirs and stays queued; it goes out with your next command"
 	}
 	where := ""
-	if root != "" && (openedStore == nil || root != openedStore.Root) {
-		where = " in " + root
+	if r.Root != "" && (openedStore == nil || r.Root != openedStore.Root) {
+		where = " in " + r.Root
 	}
-	return "run 'jaira fetch'" + where + " to take their version into your file, then repeat your command"
+	return "run 'jaira fetch'" + where + " to take their version into your file, then repeat your command" + kept
 }
 
 // warnRef writes to stderr in whichever shape the caller asked for. Never

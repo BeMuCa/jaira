@@ -819,6 +819,10 @@ type Report struct {
 	// Root is the working tree the write was made in, when that is another
 	// one than this syncer's (FlushAll).
 	Root string `json:"root,omitempty"`
+	// Gone is set when that working tree has been removed since.
+	Gone bool `json:"gone,omitempty"`
+	// Kept is the file a refused write is kept in, for one that left the queue.
+	Kept string `json:"kept,omitempty"`
 	// Merged is set on a refused milestone write whose edit was merged into
 	// the version that won, and queued again; Conflicts are the fields both
 	// sides changed, where the winner's value was kept.
@@ -847,6 +851,8 @@ func (y *Syncer) Flush() ([]Report, error) {
 		return nil, err
 	}
 	if len(entries) == 0 {
+		// Emptied by a process that was killed before it could say so.
+		y.noteWaiting()
 		return nil, nil
 	}
 	// Before the network as well as after it: a command killed while it waits
@@ -898,7 +904,15 @@ func (y *Syncer) Flush() ([]Report, error) {
 		}
 		rep := Report{Result: r}
 		if r.Outcome == outbox.Rejected && r.Kind == outbox.KindMilestone {
-			if e, ok := queued[r.ID]; ok {
+			if e, ok := queued[r.ID]; ok && y.Store == nil {
+				// Its working tree is gone, and with it the file to merge into.
+				if rep.Kept, err = y.Box.Keep(e.ID, []byte(e.Content)); err != nil {
+					return reports, err
+				}
+				if err := y.Box.Settle(e); err != nil {
+					return reports, err
+				}
+			} else if ok {
 				rep.Merged, rep.Conflicts = y.mergeRefused(e)
 			}
 		}
@@ -908,6 +922,7 @@ func (y *Syncer) Flush() ([]Report, error) {
 			if w, err := y.winner(r.ID); err == nil {
 				rep.Winner = w
 			}
+			rep.Kept = y.Box.Refused(r.ID)
 		}
 		reports = append(reports, rep)
 	}
@@ -930,10 +945,6 @@ func (y *Syncer) Flush() ([]Report, error) {
 // a write another session queued since is the newer state and is what gets
 // merged. On any failure the file is left as it is and the entry stays queued.
 func (y *Syncer) mergeRefused(e outbox.Entry) (bool, []milestone.Conflict) {
-	if y.Store == nil {
-		_ = y.Box.DropMilestone(e.ID)
-		return false, nil
-	}
 	unlock, err := y.Store.Lock(milestone.LockName)
 	if err != nil {
 		return false, nil
@@ -1393,10 +1404,18 @@ func (y *Syncer) Reconcile(id string, lanes *lane.Set) (*Reconciled, error) {
 type StaleError struct {
 	ID        string
 	File, Ref *ticket.Ticket
+	// Refused is set when the file is not old but lost a race: its last write
+	// was not sent because somebody else had written the ticket.
+	Refused bool
 }
 
 func (e *StaleError) Error() string {
 	h := ticket.Handle(e.ID)
+	if e.Refused {
+		return fmt.Sprintf("%s: the last write here was not sent, because somebody else had written the ticket; writing on would undo their change\n"+
+			"  file: %s\n  ref:  %s\n  run 'jaira pull %s' to take their version (yours is kept beside it, and named), then repeat your writes",
+			h, stateOf(e.File), stateOf(e.Ref), h)
+	}
 	return fmt.Sprintf("%s: the ticket file here is older than its ref; writing it would put that old state back on the ref\n"+
 		"  file: %s\n  ref:  %s\n  run 'jaira pull %s' to bring the file up to the ref, then run this again",
 		h, stateOf(e.File), stateOf(e.Ref), h)
@@ -1440,10 +1459,10 @@ func (y *Syncer) isStale(file, ref *ticket.Ticket, refContent []byte) bool {
 	if ref == nil || file.UpdatedAt.IsZero() || ref.UpdatedAt.IsZero() {
 		return false
 	}
-	// A state the remote refused never became part of the ref, whatever its
+	// A version the remote refused never became part of the ref, whatever its
 	// stamp says: writing on from it would put it over the write that won.
-	if file.Doc() != nil && y.Box.Refused(file.ID, file.Doc().Bytes()) {
-		return !bytes.Equal(file.Doc().Bytes(), refContent)
+	if file.Doc() != nil && y.Box.Refused(file.ID) != "" {
+		return !sameText(file.Doc().Bytes(), refContent)
 	}
 	if !ref.UpdatedAt.Equal(file.UpdatedAt) {
 		return ref.UpdatedAt.After(file.UpdatedAt)
@@ -1459,10 +1478,10 @@ func (y *Syncer) isStale(file, ref *ticket.Ticket, refContent []byte) bool {
 // every ticket with CRLF while the ref holds LF, and that is the same ticket.
 // The answer is cached per pair of contents.
 func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
-	lf := bytes.ReplaceAll(file, []byte("\r\n"), []byte("\n"))
-	if bytes.Equal(lf, bytes.ReplaceAll(ref, []byte("\r\n"), []byte("\n"))) {
+	if sameText(file, ref) {
 		return false
 	}
+	lf := toLF(file)
 	f, r := sha256.Sum256(file), sha256.Sum256(ref)
 	key := id + string(f[:]) + string(r[:])
 	y.hadMu.Lock()
@@ -1480,6 +1499,11 @@ func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
 	y.hadMu.Unlock()
 	return v
 }
+
+func toLF(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
+
+// sameText reports whether two files differ in nothing but line endings.
+func sameText(a, b []byte) bool { return bytes.Equal(toLF(a), toLF(b)) }
 
 // CheckFresh refuses a write whose file is older than the ticket's ref. It
 // satisfies ticket.FreshnessChecker, so every write through the store asks it.
@@ -1500,7 +1524,7 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 		return nil
 	}
 	if ref, content := y.refTicket(t.ID); y.isStale(t, ref, content) {
-		return &StaleError{ID: t.ID, File: t, Ref: ref}
+		return &StaleError{ID: t.ID, File: t, Ref: ref, Refused: y.Box.Refused(t.ID) != ""}
 	}
 	return nil
 }
@@ -1534,6 +1558,10 @@ type Pulled struct {
 	// claim on the ticket does either.
 	Was string `json:"was,omitempty"`
 	Now string `json:"now,omitempty"`
+
+	// Kept is where the version that was in the file went, when the remote had
+	// refused it: it holds writes the ref does not.
+	Kept string `json:"kept,omitempty"`
 
 	// TakenFrom names who the ticket was taken from, when it was taken with
 	// --steal. A silent steal would leave the other person's board saying the
@@ -1572,11 +1600,23 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	out.Title = file.Title
 	ref, content := y.refTicket(id)
 	if !y.isStale(file, ref, content) {
-		return out, nil
+		return out, y.Box.ClearRefused(id)
 	}
 	if _, pending := y.Pending(id); pending {
 		return out, fmt.Errorf("%w: nothing was overwritten, and the ref has moved on since (%s here, %s on the ref)",
 			ErrUnsent, stateOf(file), stateOf(ref))
+	}
+	// A file that lost a race holds what the ref does not: every write since
+	// the last one sent, and whatever was added by hand after the refusal.
+	refused := y.Box.Refused(id) != ""
+	if refused {
+		have, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		if out.Kept, err = y.Box.Keep(id, have); err != nil {
+			return nil, err
+		}
 	}
 	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, ref.Title))
 	if err := ticket.WriteAtomic(dst, content); err != nil {
@@ -1589,6 +1629,11 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	// second file claiming the same id.
 	if dst != path {
 		if err := os.Remove(path); err != nil {
+			return nil, err
+		}
+	}
+	if refused {
+		if err := y.Box.ClearRefused(id); err != nil {
 			return nil, err
 		}
 	}

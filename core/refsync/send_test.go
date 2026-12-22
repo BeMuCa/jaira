@@ -157,6 +157,9 @@ func TestAConflictBetweenTwoTreesIsToldOnceAndRepeatingLosesNothing(t *testing.T
 	if err != nil || len(taken) != 1 {
 		t.Fatalf("TakeRefused: %+v, %v", taken, err)
 	}
+	if kept, err := os.ReadFile(taken[0].Kept); err != nil || !strings.Contains(string(kept), "bob's") {
+		t.Errorf("bob's version is not kept: %v\n%s", err, kept)
+	}
 	setGoal(t, wt, id, "bob's")
 	flushSent(t, wt)
 	if now := onRemote(t, remote, id); !strings.Contains(now, "ada's context") || !strings.Contains(now, "bob's") {
@@ -223,5 +226,118 @@ func TestAnUnsentWriteGoesOutFromAnotherTree(t *testing.T) {
 		if main.syncer.Waiting() {
 			t.Error("the mark outlived the write")
 		}
+	}
+}
+
+// conflict makes bob's write in wt lose against one of ada's, several writes
+// deep, with the later stamp on bob's side.
+func conflict(t *testing.T, main, wt side, id string) refsync.Report {
+	t.Helper()
+	setGoal(t, wt, id, "bob's first")
+	setGoal(t, wt, id, "bob's second")
+	if _, err := main.store.Mutate(id, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(ticket.FieldContext, "ada's context")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	flushSent(t, main)
+	got, err := wt.syncer.Flush()
+	if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
+		t.Fatalf("want one refusal, got %+v, %v", got, err)
+	}
+	return got[0]
+}
+
+// The refusal holds for the file, not for the bytes it had when it lost.
+func TestARefusedFileStaysRefusedWhateverIsDoneToItsBytes(t *testing.T) {
+	for name, change := range map[string]func([]byte) []byte{
+		"a line added": func(b []byte) []byte { return append(b, "by hand\n"...) },
+		"CRLF":         func(b []byte) []byte { return []byte(strings.ReplaceAll(string(b), "\n", "\r\n")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			main, wt, id, _ := twoTrees(t)
+			conflict(t, main, wt, id)
+			f, err := wt.store.Load(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := os.ReadFile(f.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := change(b)
+			if err := os.WriteFile(f.Path, want, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
+				return tk.Doc().SetScalar(ticket.FieldGoal, "over it")
+			}); err == nil {
+				t.Fatal("the write went over ada's version")
+			}
+			taken, err := wt.syncer.TakeRefused()
+			if err != nil || len(taken) != 1 {
+				t.Fatalf("taken: %+v, %v", taken, err)
+			}
+			if kept, err := os.ReadFile(taken[0].Kept); err != nil || string(kept) != string(want) {
+				t.Errorf("what was in the file is not kept: %v", err)
+			}
+		})
+	}
+}
+
+// A process that listed the outbox before this tree wrote again must not put
+// its older entry over the newer one, sent or still queued.
+func TestAnOlderSendDoesNotGoOverANewerWrite(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
+	setGoal(t, wt, id, "older")
+	old, _ := wt.syncer.Pending(id)
+	setGoal(t, wt, id, "newer")
+	flushSent(t, wt)
+	if _, err := refsync.SendForTest(wt.syncer, id, []byte(old.Content), old.Lease); err != nil {
+		t.Fatalf("a superseded send is reported: %v", err)
+	}
+	if now := onRemote(t, remote, id); !strings.Contains(now, "newer") {
+		t.Errorf("the older write went over the newer:\n%s", now)
+	}
+}
+
+// The tree is gone and its write loses: nothing merges it any more, so it is
+// kept, and the report says so.
+func TestARefusedWriteOfARemovedTreeIsKept(t *testing.T) {
+	main, wt, id, remote := twoTrees(t)
+	run(t, wt.dir, "git", "remote", "set-url", "origin", "http://127.0.0.1:1/none")
+	setGoal(t, wt, id, "bob's")
+	if _, err := wt.syncer.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	run(t, wt.dir, "git", "remote", "set-url", "origin", remote)
+	run(t, main.dir, "git", "worktree", "remove", "--force", wt.dir)
+	setGoal(t, main, id, "ada's")
+	got, err := main.syncer.FlushAll()
+	if err != nil || len(got) != 2 || got[1].Outcome != outbox.Rejected || !got[1].Gone {
+		t.Fatalf("want ada's sent and bob's refused, got %+v, %v", got, err)
+	}
+	if kept, err := os.ReadFile(got[1].Kept); err != nil || !strings.Contains(string(kept), "bob's") {
+		t.Errorf("bob's version is not kept in %q: %v", got[1].Kept, err)
+	}
+}
+
+// A mark left by a killed process goes with the next look at the empty queue.
+func TestAWaitingMarkOfAnEmptyQueueIsRemoved(t *testing.T) {
+	main, wt, id, remote := twoTrees(t)
+	run(t, wt.dir, "git", "remote", "set-url", "origin", "http://127.0.0.1:1/none")
+	setGoal(t, wt, id, "x")
+	if _, err := wt.syncer.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	run(t, wt.dir, "git", "remote", "set-url", "origin", remote)
+	if err := wt.syncer.Box.Drop(id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := main.syncer.FlushAll(); err != nil {
+		t.Fatal(err)
+	}
+	if main.syncer.Waiting() {
+		t.Error("the mark outlived the queue")
 	}
 }

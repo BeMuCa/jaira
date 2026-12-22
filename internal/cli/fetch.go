@@ -100,9 +100,9 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 				return err
 			}
 			for _, p := range taken {
-				warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now},
-					"jaira: %s holds the version on its ref now (was: %s; now: %s); repeat the command that was not sent",
-					ticket.Handle(p.ID), p.Was, p.Now)
+				warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now, "kept": p.Kept},
+					"jaira: %s holds the version on its ref now (was: %s; now: %s)\n  repeat every command since your last write that was sent; your version is kept in %s",
+					ticket.Handle(p.ID), p.Was, p.Now, p.Kept)
 			}
 			arrivals, err := refs.Incoming()
 			if err != nil {

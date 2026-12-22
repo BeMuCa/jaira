@@ -8,19 +8,21 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // track is what this working tree knows about one ticket's file beyond the
-// write that is waiting: which states the file has been in here, and which one
-// the remote refused. Digests, not contents: they are only ever compared.
+// write that is waiting: which states the file has been in here, as digests, and
+// whether the remote refused the last one.
 type track struct {
 	// Held are the last states this tree's file was written in, oldest first.
 	// A ref that holds one of them was written from here, and the file has
 	// moved on from it since.
 	Held []string `json:"held,omitempty"`
-	// Refused is the state a teammate's write beat.
+	// Refused is the file holding the version a teammate's write beat, while
+	// the ticket's file here still is that version.
 	Refused string `json:"refused,omitempty"`
 }
 
@@ -83,18 +85,35 @@ func (b *Box) Held(id string, content []byte) bool {
 	return slices.Contains(b.track(id).Held, digest(content))
 }
 
-// Refuse records that the remote refused content because somebody else had
-// written the ticket.
-func (b *Box) Refuse(id string, content []byte) error {
-	return b.editTrack(id, func(t *track) { t.Refused = digest(content) })
+// Refuse keeps the version of a ticket the remote refused because somebody
+// else had written it, and marks the ticket until ClearRefused. It returns the
+// file the version is kept in. The mark is on the ticket and not on those
+// bytes: a line added by hand or a checkout with other line endings does not
+// make the file any less a version that lost.
+func (b *Box) Refuse(id string, content []byte) (string, error) {
+	path, err := b.Keep(id, content)
+	if err != nil {
+		return "", err
+	}
+	return path, b.editTrack(id, func(t *track) { t.Refused = path })
 }
 
-// Refused reports whether content is the state the remote last refused.
-func (b *Box) Refused(id string, content []byte) bool {
-	return b.track(id).Refused == digest(content)
+// Keep writes content to a file of its own beside the queue. A refused write
+// leaves the queue, and may have been the only copy.
+func (b *Box) Keep(id string, content []byte) (string, error) {
+	dir := filepath.Join(b.Dir, "refused")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, id+"-"+time.Now().UTC().Format("20060102T150405.000000000")+".md")
+	return path, ticket.WriteAtomic(path, content)
 }
 
-// RefusedIDs lists the tickets with a refused state on record.
+// Refused is the file the ticket's refused version is kept in, "" when no
+// refusal is open.
+func (b *Box) Refused(id string) string { return b.track(id).Refused }
+
+// RefusedIDs lists the tickets with a refusal open.
 func (b *Box) RefusedIDs() []string {
 	entries, err := os.ReadDir(filepath.Join(b.Dir, trackDir))
 	if err != nil {
@@ -109,7 +128,8 @@ func (b *Box) RefusedIDs() []string {
 	return ids
 }
 
-// ClearRefused forgets the refused state of a ticket.
+// ClearRefused ends a refusal: the ticket's file holds the ref's version now.
+// The kept version stays where it is.
 func (b *Box) ClearRefused(id string) error {
 	return b.editTrack(id, func(t *track) { t.Refused = "" })
 }

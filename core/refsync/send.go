@@ -1,6 +1,7 @@
 package refsync
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -30,23 +31,28 @@ func (s sender) Write(id string, content []byte, lease string) (string, error) {
 		return sha, err
 	}
 	now, tip, err := s.refused(id, lease, err)
-	if err == nil {
-		if tip != "" && string(now) == string(content) {
-			return tip, nil // the ref says exactly this already
-		}
-		if tip == "" || !s.y.Box.Held(id, now) {
-			err = fmt.Errorf("%w: somebody else wrote it", gitref.ErrRaceLost)
-		} else {
-			// The ref holds an earlier state of this tree's own file.
-			sha, err = s.Repo.Write(id, content, tip)
-		}
+	if err != nil {
+		return "", err
 	}
-	if errors.Is(err, gitref.ErrRaceLost) {
-		if rerr := s.y.Box.Refuse(id, content); rerr != nil {
-			return "", rerr // the entry stays queued and is judged again
-		}
+	if tip != "" && bytes.Equal(now, content) {
+		return tip, nil // the ref says exactly this already
 	}
-	return sha, err
+	if sup, ok := s.superseded(id, outbox.OpWrite, content); ok {
+		return sup, nil
+	}
+	if tip != "" && s.y.Box.Held(id, now) {
+		// The ref holds an earlier state of this tree's own file. Lost again,
+		// it is judged again at the next send rather than here.
+		sha, err = s.Repo.Write(id, content, tip)
+		if errors.Is(err, gitref.ErrRaceLost) {
+			err = errors.New("the ref moved twice during one send")
+		}
+		return sha, err
+	}
+	if _, err := s.y.Box.Refuse(id, content); err != nil {
+		return "", err // the entry stays queued and is judged again
+	}
+	return "", fmt.Errorf("%w: somebody else wrote it", gitref.ErrRaceLost)
 }
 
 func (s sender) Delete(id, lease string) error {
@@ -55,15 +61,26 @@ func (s sender) Delete(id, lease string) error {
 		return err
 	}
 	now, tip, err := s.refused(id, lease, err)
-	switch {
-	case err != nil:
+	if err != nil {
 		return err
-	case tip == "":
-		return nil // gone already
-	case s.y.Box.Held(id, now):
+	}
+	if _, ok := s.superseded(id, outbox.OpDelete, nil); ok || tip == "" {
+		return nil // taken back since, or gone already
+	}
+	if s.y.Box.Held(id, now) {
 		return s.Repo.Delete(id, tip)
 	}
 	return fmt.Errorf("%w: somebody else wrote it", gitref.ErrRaceLost)
+}
+
+// superseded reports whether the write being sent is no longer the one that is
+// queued: another process sent or judged it, or the file has been written
+// again, after this one listed the outbox. Sending it now would put an older
+// state over a newer one. The lease returned is the queued entry's own, so
+// that settling this write leaves that entry as it is.
+func (s sender) superseded(id string, op outbox.Op, content []byte) (string, bool) {
+	e, ok := s.y.Box.Pending(id)
+	return e.Lease, !ok || e.Op != op || e.Content != string(content)
 }
 
 // refused reads what the ref holds after a refusal: its content and tip, both
@@ -152,9 +169,7 @@ func (y *Syncer) FlushAll() ([]Report, error) {
 		other := y.inTree(root)
 		got, err := other.Flush()
 		for i := range got {
-			if other.Store != nil {
-				got[i].Root = root
-			}
+			got[i].Root, got[i].Gone = root, other.Store == nil
 		}
 		reports = append(reports, got...)
 		if err != nil {
@@ -169,8 +184,8 @@ func (y *Syncer) FlushAll() ([]Report, error) {
 
 // inTree is this syncer for another working tree of the same clone. Git runs
 // in this tree, because the other may have been removed since; a removed one
-// also gets no Store, so a refused milestone write is not merged into a file
-// that is gone.
+// also gets no Store, so a refused milestone write is kept instead of merged
+// into a file that is gone.
 func (y *Syncer) inTree(root string) *Syncer {
 	s := &ticket.Store{Root: root, Actor: y.Actor}
 	o := New(s, y.Repo.Remote, y.Actor)
@@ -195,29 +210,32 @@ func isOffline(err error) bool {
 }
 
 // TakeRefused puts the ref's version into every ticket file here whose write
-// was refused, and reports them. It is the second half of a conflict: the
-// person has been told that somebody wrote first and to fetch, and the command
-// they repeat then runs on that person's version instead of over it.
+// was refused, and reports them with the file their own version is kept in. It
+// is the second half of a conflict: the person has been told that somebody
+// wrote first and to fetch, and the command they repeat then runs on that
+// person's version instead of over it.
 func (y *Syncer) TakeRefused() ([]*Pulled, error) {
 	if y == nil || y.Store == nil || y.Usable() != nil {
 		return nil, nil
 	}
 	var out []*Pulled
 	for _, id := range y.Box.RefusedIDs() {
-		if path, ok := y.localPath(id); ok {
-			p, err := y.refresh(id, path)
-			if errors.Is(err, ErrUnsent) {
-				continue // a newer write is on its way and is judged first
-			}
-			if err != nil {
+		path, ok := y.localPath(id)
+		if !ok { // no file here that could go over anything
+			if err := y.Box.ClearRefused(id); err != nil {
 				return out, err
 			}
-			if !p.AlreadyHere {
-				out = append(out, p)
-			}
+			continue
 		}
-		if err := y.Box.ClearRefused(id); err != nil {
+		p, err := y.refresh(id, path)
+		if errors.Is(err, ErrUnsent) {
+			continue // a newer write is on its way and is judged first
+		}
+		if err != nil {
 			return out, err
+		}
+		if !p.AlreadyHere {
+			out = append(out, p)
 		}
 	}
 	return out, nil

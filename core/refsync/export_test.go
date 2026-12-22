@@ -9,3 +9,8 @@ func SetListBox(f func(*outbox.Box) ([]outbox.Entry, error)) (restore func()) {
 	listBox = f
 	return func() { listBox = old }
 }
+
+// SendForTest sends one ticket write as a flush that listed it earlier would.
+func SendForTest(y *Syncer, id string, content []byte, lease string) (string, error) {
+	return sender{y.Repo, y}.Write(id, content, lease)
+}
