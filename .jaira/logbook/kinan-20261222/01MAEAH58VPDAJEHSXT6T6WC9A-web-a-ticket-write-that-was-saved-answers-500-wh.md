@@ -1,7 +1,7 @@
 ---
 id: 01MAEAH58VPDAJEHSXT6T6WC9A
 title: "Web: a ticket write that was saved answers 500 when its ref cannot be queued"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -18,9 +18,15 @@ tags:
 blocked-by: []
 related: []
 follows: 01MADCS4JCQQG3SES03NTQ4YRM
-commits: []
+commits:
+  - 75f07c250d788b1e77b6a6841dfb4abcd96640af
+  - 65265fbc9cd5a733804490df3fd0a66e91729dd8
+  - fd20f159e9ed53bc9db4a16435c07f3dd514da66
+  - 8d110e524cd6f71372b79c874c2db40b76d49bbe
+  - ebb050a715347ce017f9eede43eef45d1c90116b
+  - 01e4b02111e801a370a66ed2edcadbec61937817
 created-at: 2026-12-22T07:30:23Z
-updated-at: 2026-12-22T14:18:49Z
+updated-at: 2026-12-22T14:26:12Z
 updated-by: Kinan
 claimed-by: DZQ75T-1165988
 claimed-at: 2026-12-22T10:08:01Z
@@ -151,3 +157,4 @@ Considered and left: Recorded.add in core/web/write.go beside note in web_late.g
 - **2026-12-22 13:52 · Kinan** — bughunt: done at ebb050a7 - 0 findings, follow-up hunt of the test-only diff since 14c52ae4; files: core/web/write.go core/web/roadmap.go internal/cli/web_late.go internal/cli/web_move.go internal/cli/web_roadmap.go internal/cli/web_source.go internal/cli/web_write.go core/web/ui/src/app/App.svelte core/web/ui/src/entities/milestone/model/types.ts core/web/ui/src/features/create-ticket/index.ts core/web/ui/src/features/create-ticket/model/draft.svelte.ts core/web/ui/src/features/edit-ticket/api/write.ts core/web/ui/src/features/edit-ticket/index.ts core/web/ui/src/features/edit-ticket/model/notices.ts core/web/ui/src/features/edit-ticket/model/store.svelte.ts core/web/ui/src/features/edit-ticket/ui/Actions.svelte core/web/ui/src/features/edit-ticket/ui/Unqueued.svelte core/web/ui/src/features/move-ticket/api/move.ts core/web/ui/src/features/move-ticket/model/move.svelte.ts core/web/ui/src/features/move-ticket/model/moves.ts core/web/ui/src/features/move-ticket/ui/MoveDialog.svelte core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte core/web/ui/src/shared/lib/push.ts core/web/ui/src/widgets/ticket-panel/ui/TicketPanel.svelte internal/cli/web_late_test.go
 - **2026-12-22 14:00 · Kinan** — review: done at ebb050a7
 - **2026-12-22 14:18 · Kinan** — report: a ticket write that is saved but not queued answers 200 with queued, unqueued and not_queued; head ebb050a7 on umbrella a61456ca | signoff, context 271k of 1000k, cache warm 60 min after the last answer | nothing for a person; follow-ups EDH4T7, 8YD0P2, 6ZEWGE, R0FRJ0
+- **2026-12-22 14:26 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word

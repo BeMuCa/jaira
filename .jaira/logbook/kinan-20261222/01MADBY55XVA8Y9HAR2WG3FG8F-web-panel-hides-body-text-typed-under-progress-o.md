@@ -1,7 +1,7 @@
 ---
 id: 01MADBY55XVA8Y9HAR2WG3FG8F
 title: Web panel hides body text typed under Progress or inside a checklist section
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,9 +19,15 @@ tags:
 blocked-by: []
 related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
-commits: []
+commits:
+  - 1b90b9f2857fe59ca450a9a914fc37053f80e120
+  - d24178a8a792097d2013669b2df07657bfc18b96
+  - 1ee986951b7f2eb16631417ab8ecbc3a8fd7f965
+  - 8768422946fc9aaa3b27cfd938ec35ca285105a9
+  - 027e7524704e77d044e4f12e5e88f1561fbbd0e3
+  - 3f4b63a99824865fb055048a16e53ffe71ec81ca
 created-at: 2026-12-21T22:35:43Z
-updated-at: 2026-12-22T10:06:05Z
+updated-at: 2026-12-22T14:24:24Z
 updated-by: Kinan
 claimed-by: DZQ75T-951767
 claimed-at: 2026-12-22T10:01:36Z
@@ -89,6 +95,7 @@ Compared old and new order: all 341 markdown files under .jaira give the same te
 One case shows less than before (10 lines in the random bodies): a checklist section typed inside Progress, an item with a proof, then a note with its own 'proof:' line. The parser gives the note's proof to the item, so the item's real proof shows nowhere.
 Let stand: the cause is checklistUnder in core/ticket/schema.go (e7577d98, older than this branch), and no ticket has such a body. Follow-up ticket filed.
 Tests: core/ticket and internal/tui green. internal/cli had one failure, TestWebMoveRefusesATicketThatLeftTheLaneShown, 'TempDir RemoveAll cleanup: directory not empty', no assertion; alone it passes 5 of 5.
+- **2026-12-22 14:24 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word
 
 ## Options
 

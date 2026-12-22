@@ -1,7 +1,7 @@
 ---
 id: 01MADABJG17PNVFERXMRFZBPD2
 title: TUI delete removes a ticket that others still reference
-status: signoff
+status: done
 ready: true
 creator: Kinan
 goal: "Deleting in the TUI refuses a referenced ticket, as CLI and web do"
@@ -15,9 +15,13 @@ tags:
 blocked-by: []
 related: []
 follows: 01MA7AC9XJVA2EWBB890YWGZM3
-commits: []
+commits:
+  - cf493b3fa11355644f4f9293be5960b39a28d694
+  - 30ff8d05cef66a6df5e433289a88984cacdd91cc
+  - a61456ca6d5f30c7646c8982bfcb1355aa25eaf8
+  - 0536ad042839920c1a59ce0832c2dd915c7be292
 created-at: 2026-12-21T22:08:06Z
-updated-at: 2026-12-22T11:02:04Z
+updated-at: 2026-12-22T14:24:58Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-379641
@@ -107,3 +111,4 @@ Nothing else to remove. Left alone: the command adds the --force hint by looking
 - **2026-12-22 10:28 · Kinan** — review: done at 26ee752b
 - **2026-12-22 11:01 · Kinan** — testing: checks rerun on 84e39066 and green (build, gofmt, vet, race tests, npm test, e2e in both browsers; check-ticket-commits red on 6e724f62 only).
 - **2026-12-22 11:02 · Kinan** — report: fixed, reviewed and accepted on feat/2x6dmr, head 84e39066 | signoff, context unknown | open: nothing for this ticket; Kinan accepts it with the whole umbrella
+- **2026-12-22 14:24 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word

@@ -1,7 +1,7 @@
 ---
 id: 01MADHR6PG397W8MBP531KE1PC
 title: Web board misses a change that lands before the live stream opens
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,9 +19,13 @@ tags:
 blocked-by: []
 related: []
 follows: 01MADB0SCJM17M61711Q78F7CD
-commits: []
+commits:
+  - 116b72c40068981bb38d5252af70656f7cece34d
+  - ec8db0638cf9a78097854048f26cc17f9b77fa09
+  - 760c800691d7eb9a84d33bc7b0699ff7485f0a6a
+  - 84beab9ca9334f38802cfe3ebeaac3bf44ea31d7
 created-at: 2026-12-22T00:17:20Z
-updated-at: 2026-12-22T07:58:15Z
+updated-at: 2026-12-22T14:23:37Z
 updated-by: Kinan
 claimed-by: DZQ75T-515273
 claimed-at: 2026-12-22T07:57:17Z
@@ -79,3 +83,4 @@ Tried on a scratch copy of live.ts together with the 7QZGSR and 8HWPKK changes: 
 - **2026-12-22 07:48 · Kinan** — bughunt: done at ec8db063 - 0 findings in 5 files, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/1KE1PC.md core/web/ui/dist/assets/index-D7yzpAm_.js core/web/ui/dist/index.html core/web/ui/src/shared/lib/live.test.ts core/web/ui/src/shared/lib/live.ts
 - **2026-12-22 07:57 · Kinan** — review: done at ec8db063
 - **2026-12-22 07:58 · Kinan** — report: the page rereads list and board on every open of the event stream, the first included | signoff, context 134k of 1000k, cache warm 60 min after the last answer | nothing open; board is read twice when the stream opens after the list answer, accepted
+- **2026-12-22 14:23 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word

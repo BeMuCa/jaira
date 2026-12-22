@@ -1,7 +1,7 @@
 ---
 id: 01MAD5QEH5FJ8TPSK7X9KPGDZK
 title: "lane remove leaves a lane file not named <id>.md"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 goal: "Removing a lane removes its file whatever the file is named, so the lane does not come back on the next load."
@@ -18,9 +18,14 @@ tags:
 blocked-by: []
 related: []
 follows: 01MA7ACNACBM7N415J29095710
-commits: []
+commits:
+  - 4c9dbd6904fe727bfaa2aaccd32839951a1e5ad5
+  - d978406fb9595100c4b014fc8fe6a59c445703fa
+  - 256406b28a9034abe567b8efbe1cb74b71f48053
+  - a61456ca6d5f30c7646c8982bfcb1355aa25eaf8
+  - 0536ad042839920c1a59ce0832c2dd915c7be292
 created-at: 2026-12-21T20:47:12Z
-updated-at: 2026-12-22T11:02:01Z
+updated-at: 2026-12-22T14:24:50Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-1151139
@@ -117,3 +122,4 @@ Left alone: laneFiles reads lane files in a loop like readLaneDir, but readLaneD
 - **2026-12-22 10:28 · Kinan** — review: done at 26ee752b
 - **2026-12-22 11:01 · Kinan** — testing: checks rerun on 84e39066 and green (build, gofmt, vet, race tests, npm test, e2e in both browsers; check-ticket-commits red on 6e724f62 only).
 - **2026-12-22 11:02 · Kinan** — report: fixed, reviewed and accepted on feat/2x6dmr, head 84e39066 | signoff, context unknown | open: nothing for this ticket; Kinan accepts it with the whole umbrella
+- **2026-12-22 14:24 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word

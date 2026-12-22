@@ -1,7 +1,7 @@
 ---
 id: 01MADABG882W8ZPV9G7W7QZGSR
 title: Web board stays on Loading after a broken repo is fixed
-status: signoff
+status: done
 ready: true
 creator: Kinan
 goal: "The selected repo shows its board again once it can be opened, without pressing r"
@@ -15,9 +15,13 @@ tags:
 blocked-by: []
 related: []
 follows: 01MA7AC9XJVA2EWBB890YWGZM3
-commits: []
+commits:
+  - 4713fdd323b06a2526459f3f3586db85a8ac4ec2
+  - ec8db0638cf9a78097854048f26cc17f9b77fa09
+  - 760c800691d7eb9a84d33bc7b0699ff7485f0a6a
+  - 84beab9ca9334f38802cfe3ebeaac3bf44ea31d7
 created-at: 2026-12-21T22:08:03Z
-updated-at: 2026-12-22T07:58:18Z
+updated-at: 2026-12-22T14:23:45Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-515273
@@ -93,3 +97,4 @@ Let stand: the flag itself. Reading the list first and then always the board wou
 - **2026-12-22 07:48 · Kinan** — bughunt: done at ec8db063 - 0 findings in 6 files, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/7QZGSR.md core/web/ui/dist/assets/index-BT_yyeZe.js core/web/ui/dist/assets/index-By5GPfan.js core/web/ui/dist/index.html core/web/ui/src/shared/lib/live.test.ts core/web/ui/src/shared/lib/live.ts
 - **2026-12-22 07:57 · Kinan** — review: done at ec8db063
 - **2026-12-22 07:58 · Kinan** — report: a repaired repo shows its board again by itself; one round back from critique (broken repo selected while a newer list was in flight), fixed in ec8db063 | signoff, context 134k of 1000k, cache warm 60 min after the last answer | nothing open
+- **2026-12-22 14:23 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word

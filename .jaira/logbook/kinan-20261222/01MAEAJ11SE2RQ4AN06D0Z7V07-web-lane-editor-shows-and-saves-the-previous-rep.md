@@ -1,7 +1,7 @@
 ---
 id: 01MAEAJ11SE2RQ4AN06D0Z7V07
 title: "Web lane editor shows and saves the previous repo's lanes after a repo switch"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,9 +19,15 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAD5QC7QA7YAADA2KMCF12T1
-commits: []
+commits:
+  - 076ea98aae9339a267c2ea90ed405dafbb10f357
+  - 0536ad042839920c1a59ce0832c2dd915c7be292
+  - 65265fbc9cd5a733804490df3fd0a66e91729dd8
+  - fd20f159e9ed53bc9db4a16435c07f3dd514da66
+  - 8d110e524cd6f71372b79c874c2db40b76d49bbe
+  - 01e4b02111e801a370a66ed2edcadbec61937817
 created-at: 2026-12-22T07:30:52Z
-updated-at: 2026-12-22T14:18:42Z
+updated-at: 2026-12-22T14:25:49Z
 updated-by: Kinan
 claimed-by: DZQ75T-513609
 claimed-at: 2026-12-22T11:01:00Z
@@ -104,3 +110,4 @@ Left as it is, not part of this ticket: Close pressed while a save is out opens 
 - **2026-12-22 13:52 · Kinan** — bughunt: done at ebb050a7 - 0 findings, follow-up hunt: no change of this ticket's own since 14c52ae4, nothing read; files: core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte
 - **2026-12-22 14:00 · Kinan** — review: done at ebb050a7
 - **2026-12-22 14:18 · Kinan** — report: the lane editor shows and writes only the repository in the address; head ebb050a7 on umbrella a61456ca | signoff, context 271k of 1000k, cache warm 60 min after the last answer | decision for later: a save refused after switching away and back is told nowhere; older faults in 7SM3HX
+- **2026-12-22 14:25 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word
