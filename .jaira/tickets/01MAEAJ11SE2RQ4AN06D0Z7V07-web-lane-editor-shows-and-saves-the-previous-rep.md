@@ -1,7 +1,7 @@
 ---
 id: 01MAEAJ11SE2RQ4AN06D0Z7V07
 title: "Web lane editor shows and saves the previous repo's lanes after a repo switch"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,13 +21,15 @@ related: []
 follows: 01MAD5QC7QA7YAADA2KMCF12T1
 commits: []
 created-at: 2026-12-22T07:30:52Z
-updated-at: 2026-12-22T10:56:15Z
+updated-at: 2026-12-22T11:01:00Z
 updated-by: Kinan
-claimed-by: DZQ75T-1165988
-claimed-at: 2026-12-22T10:07:43Z
+claimed-by: DZQ75T-513609
+claimed-at: 2026-12-22T11:01:00Z
 outcome-what: The lane editor reads and writes through createShown; a repo switch closes the open file and its questions and frees the buttons; openEdit and Reload ignore answers that are no longer theirs.
 outcome-why: "Late answers of the repo left behind were shown in the next one, and an open file could be saved into it."
 outcome-resolves: "Late answers and refusals change nothing in the other repo, nothing typed carries over, coming back shows the saved order. Checked: concurrency (late answers, switch while out), error paths (refusals after switch), unusual input (Close or another file during Reload), permissions (no change)."
+review-summary: none
+review-gaps: "none to cut (read at 076ea98a). Considered and left: visit beside createShown, because only visit tells one-two-one apart; the resets of editError and stale on a repo switch in LaneEditor.svelte repeat what openEdit and openNew do, two harmless lines not worth a round."
 ---
 
 # Web lane editor shows and saves the previous repo's lanes after a repo switch
@@ -70,3 +72,4 @@ busy must be reset on the switch, or a stalled request of repo one locks repo tw
 Unit tests: shown.test.ts already covers the data rule; the new code is wiring in a component, so it is proven in the browser.
 Left as it is, not part of this ticket: Close pressed while a save is out opens the file again when the answer lands.
 - **2026-12-22 10:56 · Kinan** — Built as planned. Without the fix 8 of the 9 new tests fail, mostly already at the busy check; 'a move still out ... shown on coming back' passes without it, because the old code showed the late answer too. With the visit guards removed only Edit, Edit refusal and Reload fail: createShown already drops late move and Save answers of another repo. Untested: the one-two-one case the visit counter exists for. Close pressed while a save is out still reopens the file (left as planned).
+- **2026-12-22 10:58 · Kinan** — critique at 076ea98a, whole diff read, no finding. visit beside createShown is not a second rule: createShown decides the data, visit decides messages, questions, busy and the open file, and only visit tells one-two-one apart. Close during a save reopening the file is left as the planning note accepted it.

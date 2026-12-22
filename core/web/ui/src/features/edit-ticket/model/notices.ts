@@ -1,11 +1,11 @@
+import type { Recorded } from '../../../shared/lib/push.ts';
+
 // "not pushed yet", one per ticket under `${repo}/${id}`. A push sends the
 // whole repository's queue, so one that goes through answers for all of them.
 export function notePush(notices: Record<string, string>, repo: string, id: string, error?: string) {
   if (error) notices[`${repo}/${id}`] = `Saved here, not pushed yet: ${error}`;
   else for (const k of Object.keys(notices)) if (k.startsWith(`${repo}/`)) delete notices[k];
 }
-
-export { pushFailure } from '../../../shared/lib/push.ts';
 
 // What could not be queued, under `${repo}/${id}/${milestone}`. Nothing sends it
 // later, so only a write of that milestone on that ticket that goes through (it
@@ -15,13 +15,6 @@ export { pushFailure } from '../../../shared/lib/push.ts';
 export function noteQueue(queued: Record<string, string>, repo: string, id: string, milestone: string, message?: string) {
   if (message) queued[`${repo}/${id}/${milestone}`] = message;
   else delete queued[`${repo}/${id}/${milestone}`];
-}
-
-// What a write put into the remote's queue, by ticket or milestone ID, and what
-// it could not.
-export interface Recorded {
-  queued?: string[];
-  unqueued?: Record<string, string>; // ID to what to do about it
 }
 
 // Files the answer of the write sent as the nth: the warning of each queued ID

@@ -1,7 +1,7 @@
 ---
 id: 01MAEE4DQRT5EH9RWWJGYGCASV
 title: "Web roadmap: a write refused after its dialog was closed is reported nowhere"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -20,18 +20,19 @@ related: []
 follows: 01MADC2JRHJ4TFZV2W4T7JB5TH
 commits: []
 created-at: 2026-12-22T08:33:20Z
-updated-at: 2026-12-22T12:26:23Z
+updated-at: 2026-12-22T12:42:27Z
 updated-by: Kinan
 claimed-by: DZQ75T-1165988
 claimed-at: 2026-12-22T10:07:50Z
 outcome-what: "Refusals are keyed by action and milestone ID instead of the shown label."
 outcome-why: "After a rename the same change sent again had another key, so its old refusal stayed."
 outcome-resolves: "Browser test with a rename in between passes in Chromium and Firefox; full run 116/116 other tests in both, npm test 476/476."
-review-summary: "core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte:134,140,179,188,211 keys a refusal by its shown text, which holds the label. Rename the milestone in between and the same change sent again has another key: Remove a refused after Escape, Edit a to a2, Remove a2 goes through, and 'Remove a failed' stays. Key it by what was asked and the milestone's ID (remove/<id>, edit/<id>, connect/<id>, create/<name>) and keep the text beside the reason as the value."
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "none to cut (read at ab54c23f). Considered and left: dialogWrite replaces three copies of the same turn check; refused beside notice and the not-queued lines, because each ends differently."
 ---
 
 # Web roadmap: a write refused after its dialog was closed is reported nowhere
@@ -82,3 +83,4 @@ Left as it is: a refusal that arrives after a repo switch, or after the roadmap 
 createShown.write is used by its present contract only: null after a repo switch, throws a refusal. If FXDNZS or AD3K6D changes shown.ts, check these two.
 - **2026-12-22 11:48 · Kinan** — critique at 338c4c6f, round 1, must fix (definition of done 3, 'goes when the same change is sent again'): core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte:134,140,179,188,211 keys a refusal by its shown text, which holds the label. Rename the milestone in between and the same change sent again has another key: Remove a refused after Escape, Edit a to a2, Remove a2 goes through, and 'Remove a failed' stays. Key it by what was asked and the milestone's ID (remove/<id>, edit/<id>, connect/<id>, create/<name>) and keep the text beside the reason as the value. Add a browser test with that rename. Let stand: three kinds of notice, because they end differently (planning note); colour and [+] refusals stay in notice; a refusal after a repo switch or after leaving the page is dropped (planning note); refusals in the edit-ticket store are not reused, they belong to a ticket's buttons.
 - **2026-12-22 12:25 · Kinan** — Critique round 1 fixed: a refusal is keyed by what was asked and the milestone ID (create/<name>, edit/<id>, connect/<id>, remove/<id>); the shown text is the value. Test: 'a refused change sent again after a rename ends its line'.
+- **2026-12-22 12:39 · Kinan** — critique at ab54c23f, round 2: the finding of round 1 is fixed. A refusal is keyed by action and milestone ID, its text is only the value, and the browser test renames in between. No new finding.

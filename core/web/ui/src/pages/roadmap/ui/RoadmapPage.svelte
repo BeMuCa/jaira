@@ -6,8 +6,9 @@
   } from '@/entities/milestone';
   import { controlOwns, keyTaken } from '@/shared/lib/keys';
   import { message } from '@/shared/lib/message';
+  import { noted, pushFailure } from '@/shared/lib/push';
   import { createShown } from '@/shared/lib/shown';
-  import { dismissUnqueued, pushFailure, sending, unqueuedOf } from '@/features/edit-ticket';
+  import { dismissUnqueued, unqueuedOf } from '@/features/edit-ticket';
   import { ChoosePlus, ConfirmRemove, ConnectPicker, MilestoneForm } from '@/features/edit-milestone';
   import { picture, same, settle, slotOf, step, targets, RoadmapGraph, type Dir, type Target } from '@/widgets/roadmap-graph';
 
@@ -99,12 +100,7 @@
   // rename can land while the rest is refused.
   async function write(fn: () => Promise<Written>): Promise<Written | null> {
     // Noted inside: the warning is this repo's even when another is shown by then.
-    const note = sending(repo, '');
-    const w = await shown.write(async () => {
-      const a = await fn();
-      note(a);
-      return a;
-    });
+    const w = await shown.write(() => noted(repo, fn, ''));
     if (w) {
       const failed = pushFailure(w);
       notice = failed ? `Saved here, but not pushed: ${failed}` : '';

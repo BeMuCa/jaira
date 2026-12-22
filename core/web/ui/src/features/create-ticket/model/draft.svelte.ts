@@ -1,6 +1,7 @@
 // The one draft the page holds, the open title box, and the notice after a
 // draft was taken back or could not be saved. The sequence is draft.ts's.
 import { request } from '@/shared/api';
+import { noted } from '@/shared/lib/push';
 import { dirty, drafts, noState, type Api, type Ticket, type Made, type State } from './draft';
 
 export const create = $state<State>(noState());
@@ -10,22 +11,11 @@ export const create = $state<State>(noState());
 let typedIn = (_repo: string, _id: string) => false;
 export const watchTyped = (f: typeof typedIn) => (typedIn = f);
 
-// Told when a write of the draft is sent; what it returns is told the answer.
-// The app says who shows its warnings.
-type Recorded = { queued?: string[]; unqueued?: Record<string, string> };
-let sending = (_repo: string) => (_a: Recorded) => {};
-export const watchSends = (f: typeof sending) => (sending = f);
-
 const tickets = (repo: string) => `/api/repos/${encodeURIComponent(repo)}/tickets`;
 const one = (d: Draft) => `${tickets(d.repo)}/${encodeURIComponent(d.id)}`;
-const send = (method: string, path: string, body: unknown) => request(path, { method, body: JSON.stringify(body) });
-const noted = async (repo: string, method: string, path: string, body: unknown) => {
-  const note = sending(repo);
-  const a = await send(method, path, body);
-  note(a as Recorded);
-  return a;
-};
-const write = (d: Draft, method: string, path: string, body: unknown) => noted(d.repo, method, path, body);
+const send = (repo: string, method: string, path: string, body: unknown) =>
+  noted(repo, () => request(path, { method, body: JSON.stringify(body) }));
+const write = (d: Draft, method: string, path: string, body: unknown) => send(d.repo, method, path, body);
 
 const api: Api = {
   read: (d) => request<Ticket>(one(d)),
@@ -38,6 +28,6 @@ const api: Api = {
 };
 
 export const { openBox, settle, submit, undo, saveDraft } = drafts(create, api, (repo, board, lane, title) =>
-  noted(repo, 'POST', tickets(repo), { title, board, lane }) as Promise<Made>);
+  send(repo, 'POST', tickets(repo), { title, board, lane }) as Promise<Made>);
 
 export const unsaved = () => !!create.draft && dirty(create.draft);

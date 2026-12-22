@@ -131,7 +131,7 @@ func (w *webSource) CreateMilestone(in web.MilestoneInput) (string, error) {
 	if err != nil {
 		return "", msErr(err)
 	}
-	ms, err := milestone.CreatePlaced(w.root, w.s, w.ms, name, in.Goal, in.After)
+	ms, err := milestone.CreatePlaced(w.root, w.s, w.late, name, in.Goal, in.After)
 	if ms == nil {
 		return "", msErr(err)
 	}
@@ -140,24 +140,24 @@ func (w *webSource) CreateMilestone(in web.MilestoneInput) (string, error) {
 
 func (w *webSource) EditMilestone(id string, in web.MilestoneInput) error {
 	defer w.begin()()
-	_, _, err := milestone.EditFields(w.root, w.s, w.ms, id, in.Name, in.Goal, in.After)
+	_, _, err := milestone.EditFields(w.root, w.s, w.late, id, in.Name, in.Goal, in.After)
 	return w.msDone(err)
 }
 
 func (w *webSource) ConnectMilestone(id string, after []string) error {
 	defer w.begin()()
-	_, err := milestone.Connect(w.root, w.s, w.ms, id, after)
+	_, err := milestone.Connect(w.root, w.s, w.late, id, after)
 	return w.msDone(err)
 }
 
 func (w *webSource) NextColour(id string) error {
 	defer w.begin()()
-	_, err := milestone.NextColour(w.root, w.s, w.ms, id)
+	_, err := milestone.NextColour(w.root, w.s, w.late, id)
 	return w.msDone(err)
 }
 
 func (w *webSource) Unplace(id string) error {
 	defer w.begin()()
-	_, err := milestone.Unplace(w.root, w.s, w.ms, id)
+	_, err := milestone.Unplace(w.root, w.s, w.late, id)
 	return w.msDone(err)
 }

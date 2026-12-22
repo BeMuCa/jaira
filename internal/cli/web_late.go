@@ -12,24 +12,21 @@ import (
 	"github.com/BeMuCa/jaira/core/web"
 )
 
-// lateRecorder queues the page's ticket writes and remembers what became of
-// each instead of failing one that could not be queued: the file is saved by
-// then, and an error would stop a write of several steps half way. w.mu guards
-// it.
+// lateRecorder queues the page's writes and remembers what became of each
+// ticket and milestone. A ticket write that could not be queued is not failed:
+// the file is saved by then, and an error would stop a write of several steps
+// half way. w.mu guards it.
 type lateRecorder struct {
 	*refsync.Syncer
-	recordLog
+	wrote []lateWrite
 }
 
-// msRecorder is the syncer a milestone write of the page records through. It
-// remembers per milestone what became of it and hands the failure on as it is:
-// core/milestone saves every file before it reports one. w.mu guards it.
-type msRecorder struct {
-	*refsync.Syncer
-	recordLog
-}
+// lateWrite is one outcome, the last per ID; lost is empty when it was queued.
+type lateWrite struct{ id, lost string }
 
-func (r *msRecorder) RecordMilestone(key, file string, content []byte) error {
+// RecordMilestone hands the failure on as it is: core/milestone saves every
+// file before it reports one.
+func (r *lateRecorder) RecordMilestone(key, file string, content []byte) error {
 	err := r.Syncer.RecordMilestone(key, file, content)
 	if err != nil {
 		lost := &milestone.RecordError{Name: strings.TrimSuffix(file, "-"+key+".md"), Err: err}
@@ -43,12 +40,6 @@ func (r *msRecorder) RecordMilestone(key, file string, content []byte) error {
 // msAdvice ends the warning of a milestone that could not be queued: no push
 // sends it later.
 const msAdvice = ". Fix that and wait for the next fetch: if the change is gone then, make it again."
-
-// recordLog is what one write of the page recorded, the last outcome per ID.
-type recordLog struct{ wrote []lateWrite }
-
-// lateWrite is one outcome; lost is empty when it was queued.
-type lateWrite struct{ id, lost string }
 
 func (r *lateRecorder) Record(id string, content []byte) error {
 	return r.keep(id, r.Syncer.Record(id, content),
@@ -77,14 +68,14 @@ func (r *lateRecorder) keep(id string, err error, text string) error {
 	return nil
 }
 
-func (r *recordLog) note(id, lost string) {
+func (r *lateRecorder) note(id, lost string) {
 	r.wrote = slices.DeleteFunc(r.wrote, func(w lateWrite) bool { return w.id == id })
 	r.wrote = append(r.wrote, lateWrite{id, lost})
 }
 
 // warn puts text in front of what is held for the ticket, for a failure that is
 // not the queueing's.
-func (r *recordLog) warn(id, text string) {
+func (r *lateRecorder) warn(id, text string) {
 	for _, w := range r.wrote {
 		if w.id == id && w.lost != "" {
 			text += " " + w.lost
@@ -93,7 +84,7 @@ func (r *recordLog) warn(id, text string) {
 	r.note(id, text)
 }
 
-func (r *recordLog) recorded() web.Recorded {
+func (r *lateRecorder) recorded() web.Recorded {
 	var rec web.Recorded
 	var lost []string
 	for _, w := range r.wrote {
@@ -111,7 +102,7 @@ func (r *recordLog) recorded() web.Recorded {
 	return rec
 }
 
-// saved is a ticket write's error: err as it is, and for a write that landed
+// saved is a write's error: err as it is, and for a write that landed
 // what it recorded, which is no refusal.
 func (w *webSource) saved(err error) error {
 	rec := w.late.recorded()
@@ -121,21 +112,12 @@ func (w *webSource) saved(err error) error {
 	return &web.RecordedError{Recorded: rec}
 }
 
-// msDone is a milestone write's error: a refusal as msErr answers it, and for a
-// write that landed what it recorded. The one error it may end with although it
-// happened is a ref that could not be queued (milestone.RecordError).
+// msDone is a milestone write's error. A ref that could not be queued
+// (milestone.RecordError) is none: the write is made and the record says so.
 func (w *webSource) msDone(err error) error {
 	var re *milestone.RecordError
-	lost := errors.As(err, &re)
-	if err != nil && !lost {
-		return msErr(err)
+	if errors.As(err, &re) {
+		err = nil
 	}
-	rec := w.ms.recorded()
-	if lost && rec.NotQueued == "" {
-		rec.NotQueued = re.Warning() + msAdvice
-	}
-	if rec.Queued == nil && rec.NotQueued == "" {
-		return nil
-	}
-	return &web.RecordedError{Recorded: rec}
+	return w.saved(msErr(err))
 }

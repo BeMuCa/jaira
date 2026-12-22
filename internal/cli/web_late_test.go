@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/web"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -62,6 +65,35 @@ func keepDone(t *testing.T, dir string, holds int) {
 	lane := fmt.Sprintf("---\nid: done\nname: Done\nafter: signoff\nprecedence: 60\nagentic: false\nterminal: true\nholds: %d\ndescription: kept for these tests\n---\n", holds)
 	if err := os.WriteFile(filepath.Join(dir, ticket.DirName, "lanes", "done.md"), []byte(lane), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// An edit that renames records its milestone twice. Queued the second time, the
+// whole file is on its way: the first failure is not reported.
+func TestWebMilestoneQueuedTheSecondTimeReportsNoFailure(t *testing.T) {
+	ada, _ := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	src, err := newWebSource(ada)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "FWTGZ4"
+	record := func() error { return src.late.RecordMilestone(id, "m-"+id+".md", []byte("m\n")) }
+	repair := breakQueue(t, ada, "milestone-ids")
+	first := record()
+	if first == nil {
+		t.Fatal("the broken queue took the write")
+	}
+	repair()
+	if err := record(); err != nil {
+		t.Fatal(err)
+	}
+	var got *web.RecordedError
+	if err := src.msDone(&milestone.RecordError{Name: "m", Err: first}); !errors.As(err, &got) {
+		t.Fatalf("msDone = %v", err)
+	}
+	if got.NotQueued != "" || got.Unqueued != nil || !slices.Equal(got.Queued, []string{id}) {
+		t.Errorf("answer = %+v; want %s queued only", got.Recorded, id)
 	}
 }
 

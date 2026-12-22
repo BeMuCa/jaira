@@ -2,9 +2,10 @@
 // a reader of draftOf or draftsOf is told. It lives as long as the page, so a
 // closed panel or another ticket keeps what was typed.
 import { putPanel } from '@/entities/ticket';
-import { send, server, watchSends, type Answer } from '../api/write';
+import { send, server, type Answer } from '../api/write';
 import { createDrafts, message, type Draft } from './drafts';
-import { moveNote, notePush, noteQueue, noteRecorded, pushFailure, queuedOf, type Recorded } from './notices';
+import { pushFailure, watchSends, type Recorded } from '@/shared/lib/push';
+import { moveNote, notePush, noteQueue, noteRecorded, queuedOf } from './notices';
 
 let rev = $state(0);
 
@@ -27,7 +28,7 @@ const spoke: Record<string, number> = {};
 // Called as a write is sent; what it returns files that write's answer
 // (noteRecorded, which says what under is). Every writer of the page goes
 // through it.
-export function sending(repo: string, under?: string) {
+function sending(repo: string, under?: string) {
   const n = ++sends;
   return (a: Recorded) => noteRecorded(queued, spoke, repo, n, a, under);
 }

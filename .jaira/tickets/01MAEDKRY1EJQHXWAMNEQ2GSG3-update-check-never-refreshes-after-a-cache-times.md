@@ -1,7 +1,7 @@
 ---
 id: 01MAEDKRY1EJQHXWAMNEQ2GSG3
 title: Update check never refreshes after a cache timestamp from the future
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -18,13 +18,15 @@ related: []
 follows: 01MACS596QTPXG0PV45817AV52
 commits: []
 created-at: 2026-12-22T08:24:15Z
-updated-at: 2026-12-22T12:35:58Z
+updated-at: 2026-12-22T12:42:35Z
 updated-by: Kinan
 claimed-by: DZQ75T-1165988
 claimed-at: 2026-12-22T10:08:12Z
 outcome-what: Stale compares the absolute age with MaxAge.
 outcome-why: "A checked_at written while the clock was ahead counted as fresh until that date, so no release check ran."
 outcome-resolves: A stamp more than an hour ahead is stale and replaced; go vet and go test -race ./... pass (42 packages).
+review-summary: none
+review-gaps: "none (read at ab54c23f): one call to Duration.Abs. The threshold rows and the PollCache test prove different things and both stay."
 ---
 
 # Update check never refreshes after a cache timestamp from the future
@@ -54,3 +56,4 @@ outcome-resolves: A stamp more than an hour ahead is stale and replaced; go vet 
 - **2026-12-22 10:23 · Kinan** — Planned as one line, Duration.Abs. The change was tried in a throwaway clone: core/selfupdate and the version line tests of internal/tui pass. One place relied on the old behaviour: internal/tui/devbuild_test.go dates its cache 100 years ahead. Edges: a zero checked_at is still stale; an unparseable date is no cache at all; several processes at once behave as before, the first one rewrites the stamp. PollCache is the only caller of Stale outside tests.
 - **2026-12-22 10:26 · Kinan** — Teamlead, 2026-12-22: changing internal/tui/devbuild_test.go is fine; keep what the test proves, that a dev build does not ask for a release.
 - **2026-12-22 12:35 · Kinan** — devbuild_test.go now dates its cache in 2000 and asserts the stamp is unchanged after versionLine: PollCache restamps a stale file before it asks, so an unchanged stamp proves a dev build did not ask. Seen failing with PollCache put into the dev branch.
+- **2026-12-22 12:39 · Kinan** — critique at ab54c23f, whole diff read, no finding. PollCache is the only caller of Stale. devbuild_test.go still proves its point: PollCache restamps a stale file before it asks, so an unchanged stamp from 2000 means a dev build did not ask.

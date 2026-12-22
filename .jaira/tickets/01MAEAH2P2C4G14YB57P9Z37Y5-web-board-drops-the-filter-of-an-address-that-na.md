@@ -1,7 +1,7 @@
 ---
 id: 01MAEAH2P2C4G14YB57P9Z37Y5
 title: Web board drops the filter of an address that names no repository
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,13 +21,15 @@ related: []
 follows: 01MACRZY6JKNN0333MT38HWPKK
 commits: []
 created-at: 2026-12-22T07:30:20Z
-updated-at: 2026-12-22T12:31:16Z
+updated-at: 2026-12-22T12:42:32Z
 updated-by: Kinan
 claimed-by: DZQ75T-1165988
 claimed-at: 2026-12-22T10:08:06Z
 outcome-what: route.ts step() clears the filter only between two named repositories.
 outcome-why: An address without a repository lost q and me when the page picked the first one.
 outcome-resolves: "Filter and me are kept for an address with no repository and still dropped between two; npm test 477/477, e2e 118/118 Chromium and Firefox."
+review-summary: none
+review-gaps: "none (read at ab54c23f): one condition in step(), the only place an address change goes through."
 ---
 
 # Web board drops the filter of an address that names no repository
@@ -54,3 +56,4 @@ outcome-resolves: "Filter and me are kept for an address with no repository and 
 
 ## Progress
 - **2026-12-22 10:23 · Kinan** — Planned as one more condition in step(). Run in a throwaway clone with node: "" to "a" keeps q and me, "z" to "a" still clears them, the 8 existing route tests pass. The address is corrected by the effect in App.svelte with go(fix, true), which replaces the history entry, so Back does not lead to the address without a repository. ?repo=a in the search with a filter in the hash was never affected: parse() reads the repository first. An address that names a removed repository keeps losing its filter, on purpose: that filter was written for another board.
+- **2026-12-22 12:39 · Kinan** — critique at ab54c23f, whole diff read, no finding. The one condition sits in step(), which every address change goes through; two named repositories still clear the filter, a removed one included, and route.test.ts asserts both.

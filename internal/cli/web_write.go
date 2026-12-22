@@ -60,7 +60,7 @@ func invalid(format string, args ...any) error {
 func (w *webSource) begin() func() {
 	w.mu.Lock()
 	w.actAsNow()
-	w.late.wrote, w.ms.wrote = nil, nil
+	w.late.wrote = nil
 	return w.mu.Unlock
 }
 
@@ -193,7 +193,7 @@ func (w *webSource) SetMilestones(id string, add, remove []string) error {
 	// The names are looked up and written under one milestone lock, so a
 	// request naming one that does not exist (or was filed meanwhile) changes
 	// nothing. A ref that could not be queued is no refusal (msDone).
-	return w.msDone(edit.MembersAll(w.s, w.ms, t.ID, add, remove))
+	return w.msDone(edit.MembersAll(w.s, w.late, t.ID, add, remove))
 }
 
 // session is who a claim from the page is made as: the page has no shell, so

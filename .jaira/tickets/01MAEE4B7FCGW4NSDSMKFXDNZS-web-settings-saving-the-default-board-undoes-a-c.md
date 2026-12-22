@@ -1,7 +1,7 @@
 ---
 id: 01MAEE4B7FCGW4NSDSMKFXDNZS
 title: "Web Settings: saving the default board undoes a change made elsewhere since the page was read"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -20,13 +20,15 @@ related: []
 follows: 01MAD5QC7QA7YAADA2KMCF12T1
 commits: []
 created-at: 2026-12-22T08:33:18Z
-updated-at: 2026-12-22T10:30:47Z
+updated-at: 2026-12-22T11:00:56Z
 updated-by: Kinan
-claimed-by: DZQ75T-1165988
-claimed-at: 2026-12-22T10:07:31Z
+claimed-by: DZQ75T-513609
+claimed-at: 2026-12-22T11:00:56Z
 outcome-what: A default-board save now names the version it read (hash of what is on plus warnings) and is refused 409 when the board changed; check and write are under a lock file; the Save button is disabled while its own save is out.
 outcome-why: "The whole selection was saved unchecked, so it silently undid a lane or option changed elsewhere since the page was read."
 outcome-resolves: "A stale or missing version writes nothing and shows a message; ticks stay, other boxes show the disk, a second press saves both. Checked: concurrency (lock file, two repos/servers; terminal and editor take no lock), error paths (409 writes nothing, lost answer re-reads), unusual input (no version, broken or missing file), permissions (nothing new trusted from the client)."
+review-summary: none
+review-gaps: "none to cut (read at 076ea98a). Considered and left: the lanes and options lists in defaultBoardNow, because Selected also returns what is off and hashing its maps would refuse a save after a new lane that is off; LockFile, sha and ErrConflict are the existing helpers; MkdirAll before the lock is the pattern of settings.Update."
 ---
 
 # Web Settings: saving the default board undoes a change made elsewhere since the page was read
@@ -70,3 +72,4 @@ Who calls PATCH /api/repos/<repo>/settings with default_board: only SettingsPage
 Edges: file missing or broken (same path, no special case); answer lost after the write landed (page reads again, next press has the new version); two servers or two repositories at once (lock file). Known limit: the terminal and an editor take no lock, so a write in the milliseconds between check and save is not seen.
 The other settings rows send one value each and undo nothing, so they get no version.
 - **2026-12-22 10:30 · Kinan** — Plan followed as written. go test -race full run: core/role TestHerdrHcTabListSaysWhichTerminalDidNotAnswer/ls_hangs failed once under load, passed alone; untouched package.
+- **2026-12-22 10:58 · Kinan** — critique at 076ea98a, whole diff read, no finding. Let stand: (1) a save that names a lane whose file left the catalogue answers 400, not 409, because the names are checked first; it still writes nothing, and no change to the default board itself can cause it. (2) The disabled Save button also covers a save still out from the repository left behind; right, because the default board is one file per person. (3) When another row's answer lands out of order, the old version stays until the read that follows; a press in that moment is refused, never written.

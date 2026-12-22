@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveNote, notePush, noteQueue, pushFailure, noteRecorded, queuedOf } from './notices.ts';
+import { pushFailure } from '../../../shared/lib/push.ts';
+import { moveNote, notePush, noteQueue, noteRecorded, queuedOf } from './notices.ts';
 
 test('a later push that goes through clears what the repository had not pushed', () => {
   const n: Record<string, string> = {};
