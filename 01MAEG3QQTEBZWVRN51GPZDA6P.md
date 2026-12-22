@@ -21,7 +21,7 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T15:09:51Z
+updated-at: 2026-12-22T15:09:58Z
 updated-by: Sascha
 claimed-by: NX2CFP-2329707
 claimed-at: 2026-12-22T14:02:35Z
@@ -54,3 +54,4 @@ claimed-at: 2026-12-22T14:02:35Z
 - **2026-12-22 14:19 · Sascha** — waiting: laya-Lauf (eigener Hintergrundjob, Maschine ueberlastet, Load 100) since 15:19. Haiku als Vergleich an 158 Befunden fertig (haiku.json, zehn je Aufruf); danach python3 score.py in ~/.local/share/jaira-measure/pzda6p
 - **2026-12-22 15:09 · Sascha** — Ergebnis Messung (DoD 1): 1047 alte Befunde aus 137 Tickets, nach Ticket geteilt: 574 zum Lernen, 473 zum Pruefen. Vorher aus dem Text geschnitten: das eigene Urteil des Finders. laya untrainiert: enthaelt sich bei 158 von 158. laya trainiert, erste Wahl zaehlt immer: gleiche Klasse wie Review/Bughunt bei 302 von 473 (64 %; immer 'edge' raten ergibt 43 %). Von 105 Blockern nennt es 35 Blocker und uebersieht 70 (nur Blocker des Reviews: 6 von 15 erkannt); 21 von 368 anderen nennt es faelschlich Blocker. Mit seiner eigenen Vorsicht (route=review gilt als Enthaltung): 317 von 473 Enthaltungen, 4 von 105 Blockern erkannt.
 - **2026-12-22 15:09 · Sascha** — Ergebnis gegen die Person: 78 Pruefbefunde mit Entscheidung (beheben = blocker/edge, angenommen oder Folge-Ticket = limit/elsewhere). laya passt bei 50, das Review selbst bei 70. In den 8 Faellen, wo Review und Person auseinandergingen, war laya 1-mal auf Seite der Person: ein Widerspruch zeigt also nicht auf die Fehler. Anzeige im Cockpit: Widerspruch an 70 von 180 Review-Notizen, in 33 von 49 Tickets; mit Enthaltungen an 145 von 180. Grenzen: nur 3 der 78 wurden behoben; zu Blockern gibt es keine Entscheidung der Person; das Cockpit waehlt je Klasse vor, das hilft dem Review; die Klasse des Finders ist selbst nicht geprueft.
+- **2026-12-22 15:09 · Sascha** — Vergleich Haiku 5.5 untrainiert, 158 der Pruefbefunde, zehn je Aufruf: erkennt 27 von 31 Blockern, nennt aber 33 von 127 anderen faelschlich Blocker; gleiche Klasse 95 von 158. laya trainiert auf denselben 158: 104 gleiche Klasse. Kosten laya: Training 22 min bei ueberlastetem Rechner (Load um 100), 0,56 s je Befund, 7,5 GB Platte, GPU.
