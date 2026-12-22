@@ -22,13 +22,18 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T08:12:49Z
-updated-at: 2026-12-22T09:35:28Z
+updated-at: 2026-12-22T09:37:14Z
 updated-by: Sascha
 claimed-by: NX2CFP-79311
 claimed-at: 2026-12-22T08:56:13Z
 outcome-what: "Das Cockpit sortiert jede Nachricht eines Workers nach Regeln: Zwischenstaende werden am Ticket behalten, alles andere weckt den Teamlead. Dieselbe Tabelle entscheidet ueber Accept und Give back. Was nicht weckt, kommt einmal als kurze Zeile mit der naechsten Nachricht. Stehende Worker und Fragen am Board, von denen niemand erzaehlt hat, meldet der Minutentimer je einmal. Kurze Berichte kommen ganz an, lange behalten Frage, Optionen und Stand."
 outcome-why: "Jede Zwischenmeldung und jeder Klick kostete einen Modellzug mit dem ganzen Kontext des Teamleads, und eine Frage ging in der gekuerzten Zeile verloren; der Worker wartete rund 40 Minuten."
 outcome-resolves: "Der Teamlead wird nur geweckt, wenn er etwas zu tun hat; Fragen, 'needs you', Fehler und Endstaende kommen immer an, zurueckgehaltenes bleibt im Cockpit lesbar."
+review-summary: "1) core/mod/builtin/jaira-cockpit/hooks/register.tsx takeAside: Markieren und Zuruecknehmen ueber eine Menge aus Schluessel+Zeit+Text ist umstaendlich - statt dessen in told eine Marke schreiben und beim Zuruecknehmen genau diese Marke loeschen. 2) core/mod/builtin/jaira-cockpit/hooks/register.tsx wakeForQuestions: loescht die Merker auch fuer ein Board, das gerade nicht lesbar war; die Frage kaeme ein zweites Mal - nur aufraeumen, wenn alle Boards gelesen wurden. 3) core/mod/builtin/jaira-cockpit/hooks/texts.ts: filterWords.question wird nicht mehr benutzt - entfernen; zwei Kommentare stehen ueber dem falschen Text (toSessionAccepted, toSessionStalled) - an ihren Platz."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Das Cockpit haelt Zwischenmeldungen der Worker zurueck, statt den Teamlead damit zu wecken
@@ -87,3 +92,4 @@ outcome-resolves: "Der Teamlead wird nur geweckt, wenn er etwas zu tun hat; Frag
 - **2026-12-22 09:21 · Sascha** — Vorfall 22.12.2026 auf einem anderen Board (gemeldet von dessen Teamlead): Nach der dritten Rueckgabe setzte ein Worker question mit drei Optionen und schrieb dem Teamlead. An kam nur '[shortened by jaira-cockpit] <ID> - full report: ...', ohne Frage. Der Teamlead hielt es fuer eine Zwischenmeldung, der Worker wartete rund 40 Minuten, bemerkt hat es die Person. Bei einem zweiten Ticket stand die Frage in der gekuerzten Zeile und wurde sofort beantwortet. Folge: nicht nur am Wortlaut entscheiden, sondern am Ticket.
 - **2026-12-22 09:32 · Sascha** — decision: Klick und Zwischenmeldung gehen durch dieselbe Tabelle (ROUTE in triage.ts) und denselben Speicher (Berichte am Ticket). Was nicht weckt, haengt am naechsten Eingang als context, nicht im Text der Person; die Zeile des Cockpits selbst traegt es im Text, weil der Hook dort nicht laeuft. 'pull request #n is open' weckt nicht mehr, kommt mit der naechsten Nachricht; 'jaira pr --watch' unter einem Monitor weckt weiterhin je Aenderung, das gehoert nicht zum Cockpit. Neu: wird der Pull Request nach dem Accept 20 min nicht gefunden, weckt es.
 - **2026-12-22 09:32 · Sascha** — decision: Frage am Board: 2 min Frist, damit die Nachricht des Workers zuerst kommen kann. Bekannte Grenzen: setzt der Teamlead question selbst, wird er einmal an seine eigene Frage erinnert; nach /clear (neue Session) kommt die 'Meanwhile'-Zeile der alten Session nicht mehr, sie bleibt am Ticket.
+- **2026-12-22 09:36 · Sascha** — critique 1: 1) core/mod/builtin/jaira-cockpit/hooks/register.tsx takeAside: Markieren und Zuruecknehmen ueber eine Menge aus Schluessel+Zeit+Text ist umstaendlich - statt dessen in told eine Marke schreiben und beim Zuruecknehmen genau diese Marke loeschen. 2) core/mod/builtin/jaira-cockpit/hooks/register.tsx wakeForQuestions: loescht die Merker auch fuer ein Board, das gerade nicht lesbar war; die Frage kaeme ein zweites Mal - nur aufraeumen, wenn alle Boards gelesen wurden. 3) core/mod/builtin/jaira-cockpit/hooks/texts.ts: filterWords.question wird nicht mehr benutzt - entfernen; zwei Kommentare stehen ueber dem falschen Text (toSessionAccepted, toSessionStalled) - an ihren Platz.

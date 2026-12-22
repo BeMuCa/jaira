@@ -3678,6 +3678,21 @@ describe('a ticket that waits for somebody', () => {
     expect(asked(w)).toHaveLength(3)
   })
 
+  test('a question of a board that could not be read for a while is not told again', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    const lanes = [{ id: 'cut', agentic: true, context: '', rejects_to: null }]
+    w.boards.video = { lanes, tickets: [{ handle: 'T8QS1Y', title: 'asks', status: 'cut', question: 'A or B?' }] }
+    await startSession($)
+    await minutes(w, 4)
+    expect(asked(w)).toHaveLength(1)
+    w.boards.video.lanes = undefined
+    await minutes(w, 2)
+    w.boards.video.lanes = lanes
+    await minutes(w, 5)
+    expect(asked(w)).toHaveLength(1)
+  })
+
   test('a question whose message arrived does not wake again', async ($, on) => {
     const w = world(on, { herdr: true })
     w.tickets = [SIGNOFF]

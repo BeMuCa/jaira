@@ -17,8 +17,8 @@ type SessionAppendInput = Args<'session.append'>
 // before the flag existed have none and count as unseen. `held` is set on a
 // message that never reached the conversation (triage.ts); `brief` on one the
 // cockpit wrote itself about a press of the person, as it is told later. `told`
-// is set once a later message carried word of it.
-export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; brief?: string; told?: boolean }
+// is set once a later message carried word of it, and names that message.
+export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; brief?: string; told?: string }
 
 const PREFIX = 'report:'
 // The store holds 4 MiB of JSON in all: 20 tickets of 10 reports of 12,000
@@ -76,7 +76,7 @@ export function capped(reports: readonly Report[]): Report[] {
 // count per ticket. undefined: nothing. Only what this session held back; a
 // chat beside the teamlead's must not take the word away from it.
 const ASIDE_ITEMS = 8
-export const isAside = (r: Report, session: string) => r.held === true && r.told !== true && r.session === session
+export const isAside = (r: Report, session: string) => r.held === true && r.told === undefined && r.session === session
 export function asideOf(rows: ReadonlyArray<readonly [string, Report[]]>, session: string): string | undefined {
   const mine = rows.map(([k, reports]) => ({ id: ticketOfKey(k), held: reports.filter(r => isAside(r, session)) })).filter(x => x.held.length > 0)
   const done = mine.flatMap(x => x.held).filter(r => r.brief !== undefined).sort((a, b) => a.at.localeCompare(b.at)).map(r => r.brief!)

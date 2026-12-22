@@ -2,8 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResult, Register } from 'claude-code'
 import type { BoardView, CacheState, ThreadTally } from '../types'
 import {
-  asksOfTicket, type Asks, questionsOf,
-  acceptTreeFor, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
+  acceptTreeFor, asksOfTicket, type Asks, questionsOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
@@ -174,7 +173,8 @@ let reapedAt: number | undefined
 const REAP_EVERY_MS = 10 * 60_000
 // What refreshBoard last read, for wakeForStalled: each board's lanes and
 // tickets as jaira printed them, and the Herdr tabs.
-let lastLook: { boards: { lanes: string; list: string }[]; tabs: Tab[] } | undefined
+// isWhole: no board was left out for a read that failed.
+let lastLook: { boards: { lanes: string; list: string }[]; isWhole: boolean; tabs: Tab[] } | undefined
 const STALLED_PREFIX = 'stalled:'
 const ASKED_PREFIX = 'asked:'
 // Questions seen on the board and not told yet, and since when: the worker
@@ -272,8 +272,9 @@ function keep($: EngineInterface, ticket: string, report: Report): Promise<void>
 // What becomes of an agent's message: `held` names its ticket, and the message
 // is kept without reaching the conversation (triage.ts says which); `text` is
 // what the conversation gets instead; neither, and it passes on as it came.
-// Whatever names a ticket is kept. A held message is kept before it is taken away: where the
-// store refuses it, this throws and the hook's .catch lets it through.
+// Whatever names a ticket is kept. A held message is kept before it is taken
+// away: where the store refuses it, this throws and the hook's .catch lets it
+// through.
 async function sorted($: EngineInterface, text: string, origin: string, agent?: string): Promise<{ held?: string; text?: string }> {
   if (DIGESTED.test(text)) return {}
   const report = NOTIFICATION.exec(text)?.[0] ?? text
@@ -331,25 +332,27 @@ const askedKey = async ($: EngineInterface, id: string) => `${ASKED_PREFIX}${awa
 // reach it: the line, and what puts it back where that message did not. Marked
 // told under the lock, so of two messages at once one carries it. Best-effort:
 // a store that fails leaves the message without it.
+let asides = 0
 async function takeAside($: EngineInterface): Promise<{ line: string; undo: () => Promise<void> } | undefined> {
-  const mark = async (keys: readonly string[], from: (r: Report) => boolean, told: boolean) => {
-    for (const k of keys) await $.store.set(k, (await stored($, k)).map(r => (from(r) ? { ...r, told } : r)))
-  }
   try {
     const me = await sessionId($)
+    const root = await project($)
+    const rowsNow = async () => Promise.all(projectKeys(await $.store.keys(), root).map(async k => [k, await stored($, k)] as const))
+    // The mark names this taking, so that undo finds its own rows again.
+    const mark = `${me}:${Date.now()}:${asides++}`
     return await locked(async () => {
-      const root = await project($)
-      const rows = await Promise.all(projectKeys(await $.store.keys(), root).map(async k => [k, await stored($, k)] as const))
+      const rows = await rowsNow()
       const line = asideOf(rows, me)
       if (line === undefined) return undefined
-      const taken = rows.filter(([, reports]) => reports.some(r => isAside(r, me)))
-      const keys = taken.map(([k]) => k)
-      const which = new Set(taken.flatMap(([k, reports]) => reports.filter(r => isAside(r, me)).map(r => `${k} ${r.at} ${r.text}`)))
-      await mark(keys, r => isAside(r, me), true)
+      for (const [k, kept] of rows) {
+        if (kept.some(r => isAside(r, me))) await $.store.set(k, kept.map(r => (isAside(r, me) ? { ...r, told: mark } : r)))
+      }
       return {
         line,
         undo: () => locked(async () => {
-          for (const k of keys) await mark([k], r => which.has(`${k} ${r.at} ${r.text}`), false)
+          for (const [k, kept] of await rowsNow()) {
+            if (kept.some(r => r.told === mark)) await $.store.set(k, kept.map(({ told, ...r }) => (told === mark || told === undefined ? r : { ...r, told })))
+          }
         }).catch(() => undefined),
       }
     })
@@ -428,9 +431,9 @@ async function reports($: EngineInterface, args: string): Promise<string> {
 // told: the conversation itself reads them, so no later message tells of them.
 async function readReports($: EngineInterface, key: string, told = false): Promise<Report[]> {
   const kept = await stored($, key)
-  if (kept.some(r => r.seen !== true || (told && r.held === true && r.told !== true))) {
+  if (kept.some(r => r.seen !== true || (told && r.held === true && r.told === undefined))) {
     try {
-      await $.store.set(key, kept.map(r => ({ ...r, seen: true, ...(told && r.held === true ? { told } : {}) })))
+      await $.store.set(key, kept.map(r => ({ ...r, seen: true, ...(told && r.held === true ? { told: r.told ?? 'read' } : {}) })))
     } catch {}
   }
   return kept
@@ -513,6 +516,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   const view: BoardView = snapshotOf(lanes.stdout, list.stdout, tabs, agents, me)
   const lists = [list.stdout]
   const looked = [{ lanes: lanes.stdout, list: list.stdout }]
+  let isWhole = true
   // Every other board of the repository, each by its own lanes: a ticket
   // there waits in a lane today's board may not have. A board whose read
   // fails — a jaira whose lanes take no --board — is left out, not the band.
@@ -522,7 +526,10 @@ async function refreshBoard($: EngineInterface): Promise<void> {
       run($, ['jaira', 'lanes', '--board', name, '--json'], b.dir),
       run($, ['jaira', 'list', '--board', name, '--json'], b.dir),
     ])
-    if (l?.exitCode !== 0 || li?.exitCode !== 0) continue
+    if (l?.exitCode !== 0 || li?.exitCode !== 0) {
+      isWhole = false
+      continue
+    }
     lists.push(li.stdout)
     looked.push({ lanes: l.stdout, list: li.stdout })
     const other = snapshotOf(l.stdout, li.stdout, tabs, agents, me)
@@ -532,7 +539,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
     view.counts.review += other.counts.review
     view.counts.person += other.counts.person
   }
-  lastLook = { boards: looked, tabs }
+  lastLook = { boards: looked, isWhole, tabs }
   await update($, boardAtom, () => view)
   await settleMoved($, b.dir, lists)
   // What an Explain chat wrote back onto the tickets the band shows, Explain
@@ -653,7 +660,7 @@ async function wakeForQuestions($: EngineInterface): Promise<void> {
   const open = lastLook.boards.flatMap(b => questionsOf(b.list, me))
   // Answered: the same question asked again later is a new one.
   const prefix = await askedKey($, '')
-  for (const k of (await $.store.keys()).filter(k => k.startsWith(prefix))) {
+  for (const k of (await $.store.keys()).filter(k => lastLook?.isWhole === true && k.startsWith(prefix))) {
     if (!open.some(a => k === `${prefix}${a.id}`)) await $.store.delete(k)
   }
   for (const id of [...unasked.keys()]) if (!open.some(a => a.id === id)) unasked.delete(id)
@@ -983,8 +990,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
     await say($, h === undefined ? head : h.said ?? t.acceptedBy(head, h.who))
     // A pull request or a landing follows only the move that ends the work.
     const next = w.acceptEnds ? await afterAccept($, w.id, to, dir) : { said: [], outcome: {} }
-    // On the ticket first: a teamlead in another session reads it
-    // there, where the cockpit's own session is not its own.
+    // On the ticket first: a teamlead in another session reads it there, where the cockpit's own session is not its own.
     const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}${h === undefined ? '' : `; goes on with ${t.whom(h.who)} - ${h.why}`}`])
     if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted.why))
     // This session, the teamlead's, hears of it once the press has done all it

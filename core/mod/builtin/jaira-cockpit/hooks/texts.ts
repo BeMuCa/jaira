@@ -142,6 +142,8 @@ export const t = {
   // ticket, so a teamlead stops listing it as open the moment it arrives.
   // worker: who carries it on, where Accept handed it over; never clipped,
   // the teamlead has to read whether to start one.
+  toSessionAccepted: (id: string, from: string, to: string, next: string, worker?: string) =>
+    `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 400)}` : ''}${worker ? `; ${worker}` : ''}`,
   // What a press that needs nothing of the teamlead says later, in passing.
   briefAccepted: (id: string, from: string, to: string, next: string) => `accepted ${id}, ${from} -> ${to}${next ? ` (${inLine(next, 120)})` : ''}`,
   briefGivenBack: (id: string, to: string, who: Who) => `${id} given back to ${to}, with ${who === 'old' ? 'the worker that carried it' : 'a new worker'}`,
@@ -152,8 +154,6 @@ export const t = {
   nextUnread: 'what can start now could not be read: look with jaira next --all',
   afterDone: (items: readonly string[]) => `still owed after done: ${inLine(items.join('; '), 200)}`,
   noPrSeen: (id: string, branch: string, why: string) => `jaira-cockpit: Accept on ${id} started the pull request for ${branch}, and none was found (${why}) - look at the tab ${id}/pr`,
-  toSessionAccepted: (id: string, from: string, to: string, next: string, worker?: string) =>
-    `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 400)}` : ''}${worker ? `; ${worker}` : ''}`,
   acceptedNote: (from: string, to: string) => `accepted by the person, ${from} -> ${to}`,
   stoppedBefore: (to: string) => `stopped before ${to}`,
   // Two named after the ticket, or several holding its newest commit: both
@@ -345,12 +345,12 @@ export const t = {
   heldCount: (id: string, n: number) => `${id} ${n}`,
   heldMore: (n: number) => `+${n} more: /cockpit report`,
   heldReason: (id: string) => `interim report on ${id} held back - /cockpit report ${id}`,
-  // The line that wakes the teamlead for a worker nothing moves any more.
   // Leads a message about a ticket that waits for somebody.
   asksFirst: (id: string, asks: { question: string; lane?: string }) =>
     asks.question !== '' ? `question: ${inLine(asks.question, 600)}` : `needs you: ${id} waits in ${asks.lane}`,
   toSessionAsked: (asked: { id: string; question: string }[]) =>
     `jaira-cockpit: ${asked.length === 1 ? 'a question' : `${asked.length} questions`} set on the board and not told here yet:\n${asked.map(a => `${a.id}: question: ${inLine(a.question, 600)}`).join('\n')}`,
+  // The line that wakes the teamlead for a worker nothing moves any more.
   toSessionStalled: (id: string, lane: string, how: string, minutes: number) =>
     `jaira-cockpit: ${id} stands still in ${lane}: its worker's tab is ${how} and nothing new came for ${minutes} min. Read its last note (jaira show ${id} --json), then tell the worker to go on or start a new one.`,
   stalledHow: (status: string) => (status === 'blocked' ? 'held at an approval dialog' : status === '-' ? 'open but its claude has ended' : 'idle'),
@@ -366,7 +366,6 @@ export const filterWords = {
   // Leads every digest, so the model never takes the line for the agent's
   // own words.
   marker: '[shortened by jaira-cockpit]',
-  question: 'question',
   needsYou: 'needs you',
   held: 'held back',
   aside: (items: string[]) => `[jaira-cockpit] Meanwhile, nothing for you to do: ${items.join('; ')}`,
