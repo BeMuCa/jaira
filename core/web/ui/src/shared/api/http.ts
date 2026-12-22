@@ -14,7 +14,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
-  const body = await res.json().catch(() => ({}));
+  // Only an error answer may lack JSON. A 2xx body that cannot be read broke
+  // off on the way, and handing it on as {} would replace what is on screen.
+  const body = await res.json().catch(() => {
+    if (res.ok) throw new HttpError('the answer from jaira web broke off or is not JSON', res.status);
+    return {};
+  });
   if (!res.ok) {
     throw new HttpError(body.error ?? `${res.status} ${res.statusText}`, res.status);
   }
