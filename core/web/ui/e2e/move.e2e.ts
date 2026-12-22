@@ -978,6 +978,29 @@ for (const [how, off] of offBoard)
     }
   });
 
+// The file is there and cannot be read: the server answers 404 for it too.
+test('a new ticket whose file cannot be read: not deleted, no Discard, saves once repaired', async () => {
+  for (const [how, broken] of [
+    ['conflict markers', (text: string) => text.replace(/^---\n/, '---\n<<<<<<< HEAD\nstatus: todo\n=======\nstatus: done\n>>>>>>> theirs\n')],
+    ['emptied', () => ''],
+  ] as const) {
+    const id = await newTicket(`unreadable ${how}`);
+    await panel().getByLabel('Goal').fill('mine');
+    const path = file(id);
+    const text = readFileSync(path, 'utf8');
+    writeFileSync(path, broken(text));
+    await formButton('Save').click();
+    await panel().getByRole('alert').filter({ hasText: `${id}-` }).waitFor();
+    assert.equal(await panel().getByText('deleted elsewhere').count(), 0, how);
+    assert.equal(await formButton('Discard').count(), 0, how);
+    assert.equal(await panel().getByLabel('Goal').inputValue(), 'mine', how);
+    writeFileSync(path, text);
+    await formButton('Save').click();
+    await panel().getByRole('article').waitFor();
+    assert.equal(show(id).goal, 'mine', how);
+  }
+});
+
 test('a 500, a lost connection or an unknown repository: no Discard, the text stays and saves later', async () => {
   const id = await newTicket('flaky server');
   const goal = panel().getByLabel('Goal');
@@ -989,7 +1012,7 @@ test('a 500, a lost connection or an unknown repository: no Discard, the text st
     ['Failed to fetch|NetworkError', () => reads((r) => r.abort())],
     ['no repository here', async () => {
       await reads((r) => r.fulfill({ status: 404, json: { error: 'no repository here' } }));
-      await page.route('**/api/repos', (r) => r.fulfill({ json: [] }));
+      await page.route(/\/api\/repos\/[^/]+\/board/, (r) => r.fulfill({ status: 404, json: { error: 'no repository here' } }));
     }],
   ];
   for (const [says, fail] of fails) {

@@ -56,9 +56,12 @@ export interface Item {
 export type Held = Partial<Values & { assignee: string }> & {
   version?: string;
   assignee_names?: string[]; // every name of the assignee
+};
+export type Ticket = Omit<Held, 'tags'> & {
+  dod_items?: Item[];
+  tags?: string[] | null;
   filed_away?: string; // its file, once archived, rejected or in the logbook
 };
-export type Ticket = Omit<Held, 'tags'> & { dod_items?: Item[]; tags?: string[] | null };
 
 export interface Api {
   // Status 404 here means the ticket is deleted, and nothing else.
@@ -102,31 +105,19 @@ const GONE = {
 // The read every write stands on, and the only thing that says the ticket is
 // gone: a write's 404 is also what a filed-away ticket answers.
 async function look(d: Draft, api: Api, name: string): Promise<Ticket> {
-  const now = await part(name, () =>
-    api.read(d).then(
-      (t) => {
-        d.gone = t.filed_away ? 'off' : undefined;
-        return t;
-      },
-      (e) => {
-        d.gone = (e as { status?: number }).status === 404 ? 'deleted' : undefined;
-        throw e;
-      },
-    ),
-  ).catch((e: unknown) => {
-    if (!d.gone) throw e;
-    return null;
-  });
-  if (!now || d.gone) throw new Error(`Not saved: ${GONE[d.gone!]}. Copy your text if you need it, then press Discard.`);
-  return now;
-}
-
-async function part<T>(name: string, run: () => Promise<T>): Promise<T> {
+  let now: Ticket | undefined;
+  let status: number | undefined;
+  let failed = '';
   try {
-    return await run();
+    now = await api.read(d);
   } catch (e) {
-    throw new Error(`Not saved: ${name} (${message(e)})`);
+    status = (e as { status?: number }).status;
+    failed = message(e);
   }
+  d.gone = now?.filed_away ? 'off' : status === 404 ? 'deleted' : undefined;
+  if (d.gone) throw new Error(`Not saved: ${GONE[d.gone]}. Copy your text if you need it, then press Discard.`);
+  if (!now) throw new Error(`Not saved: ${name} (${failed})`);
+  return now;
 }
 
 // What `saved` holds while a request is out, and after it failed: whether it

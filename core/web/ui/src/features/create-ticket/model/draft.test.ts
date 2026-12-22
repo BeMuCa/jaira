@@ -713,7 +713,7 @@ test('a write answered 404 before a read that answers 404 is a deleted ticket', 
   assert.deepEqual([p.s.draft?.gone, p.s.error], ['deleted', GONE]);
 });
 
-// A write's 404 beside a read that answers is a ticket filed away, not deleted.
+// A write's 404 beside a read that answers is a ticket still on the board.
 for (const [call, names] of [['read', ['read']], ['write', writes]] as const)
   for (const status of [undefined, 409, 500, 503, ...(call === 'write' ? [404] : [])])
     test(`a ${call} failing with ${status ?? 'no connection'}: no Discard, the text stays, a retry saves it`, async () => {
