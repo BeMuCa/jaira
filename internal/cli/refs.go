@@ -5,9 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/hook"
@@ -208,8 +207,8 @@ var openedStore *ticket.Store
 // instant while somebody who only ever reads still learns that a ticket was
 // assigned to them.
 func afterCommand() {
-	tellLostRaces()
 	flushRefs()
+	tellLostRaces()
 	maybeFetch(openedStore)
 	maybeSnapshot(openedStore)
 }
@@ -276,13 +275,9 @@ func flushRefs() {
 // whenSent is the promise every line about an unsent write ends in.
 const whenSent = "it goes out with the next jaira command, from any worktree of this repository"
 
-// printReports says what a send did not deliver, on stderr. The error is that of
-// the writing, for a caller that has to know the lines arrived.
-func printReports(reports []refsync.Report) error {
-	var errs []error
-	warn := func(payload map[string]any, format string, args ...any) {
-		errs = append(errs, warnRef(payload, format, args...))
-	}
+// printReports says what a send left in the queue, on stderr. What the remote
+// refused is on file, and tellLostRaces says it.
+func printReports(reports []refsync.Report) {
 	var unsent []string
 	why := ""
 	for _, r := range reports {
@@ -291,27 +286,6 @@ func printReports(reports []refsync.Report) error {
 		case outbox.Sent:
 			// The normal case says nothing. A line on every write would be
 			// noise on the one path every command takes.
-		case outbox.Rejected:
-			if r.Merged {
-				warn(map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
-					"jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
-					name, mergedClashes(r.Conflicts))
-				continue
-			}
-			line := "someone else wrote it first"
-			if r.Winner != nil {
-				line = r.Winner.Describe()
-			} else if r.Kind == outbox.KindTicket {
-				line = "somebody else took the ticket off its ref"
-			}
-			payload := map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner}
-			if r.Root != "" {
-				payload["root"] = r.Root
-			}
-			if r.Kept != "" {
-				payload["kept"] = r.Kept
-			}
-			warn(payload, "jaira: %s was not sent: %s\n  %s", name, line, rejectedAdvice(r))
 		case outbox.Unsent:
 			// One line for all of them, after the loop: the network is a
 			// property of the machine, not of the ticket.
@@ -320,83 +294,16 @@ func printReports(reports []refsync.Report) error {
 				why = "the remote was not reached; "
 			}
 			if g.jsonOut {
-				warn(map[string]any{key: r.ID, "outcome": "unsent"}, "")
+				warnRef(map[string]any{key: r.ID, "outcome": "unsent"}, "")
 			}
 		case outbox.Failed:
-			warn(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
+			warnRef(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
 				"jaira: %s could not be sent: %v\n  it stays queued; %s", name, r.Err, whenSent)
 		}
 	}
 	if len(unsent) > 0 && !g.jsonOut {
-		warn(nil, "jaira: %swritten here and not sent yet: %s\n  %s",
+		warnRef(nil, "jaira: %swritten here and not sent yet: %s\n  %s",
 			why, strings.Join(unsent, ", "), whenSent)
-	}
-	return errors.Join(errs...)
-}
-
-// lostRacesDir is where a background send leaves the conflicts it met, each in
-// a file of its own. It has no terminal, and a conflict nobody is told about is
-// a lost write. Files rather than one list: a list needs a lock, and the lock
-// would be held while a line is printed to an output that may stand still.
-func lostRacesDir() string { return filepath.Join(refs.RepoState(), "lost-races") }
-
-// keepLostRaces files the refused writes of a background send for the next
-// command to tell. What is merely waiting is told by nobody here: the command
-// that wrote it has said so.
-func keepLostRaces(s *ticket.Store, reports []refsync.Report) error {
-	var errs []error
-	for i, r := range reports {
-		if r.Outcome != outbox.Rejected {
-			continue
-		}
-		if r.Root == "" {
-			r.Root = s.Root
-		}
-		r.Err = nil // an error does not survive JSON, and Winner says it
-		b, err := json.Marshal(r)
-		if err == nil {
-			err = os.MkdirAll(lostRacesDir(), 0o755)
-		}
-		if err == nil {
-			// Sorted by name they are told in the order they happened.
-			name := fmt.Sprintf("%020d-%d-%04d.json", time.Now().UnixNano(), os.Getpid(), i)
-			err = ticket.WriteAtomic(filepath.Join(lostRacesDir(), name), b)
-		}
-		errs = append(errs, err)
-	}
-	return errors.Join(errs...)
-}
-
-// takeLostRaces hands the filed refusals that match to tell and then removes
-// their files. In that order, and only when tell succeeded: a command can die
-// on its output ('2>&1 | head -n 1'), and a line two commands tell is better
-// than one nobody has seen.
-func takeLostRaces(match func(refsync.Report) bool, tell func([]refsync.Report) error) {
-	files, err := os.ReadDir(lostRacesDir())
-	if err != nil {
-		return // nothing was ever filed here
-	}
-	var taken []refsync.Report
-	var told []string
-	for _, e := range files {
-		f := filepath.Join(lostRacesDir(), e.Name())
-		if filepath.Ext(f) != ".json" {
-			continue // one that is being written
-		}
-		b, err := os.ReadFile(f)
-		if err != nil {
-			continue // another command has just told it
-		}
-		var r refsync.Report
-		if json.Unmarshal(b, &r) == nil && match(r) {
-			taken, told = append(taken, r), append(told, f)
-		}
-	}
-	if len(taken) == 0 || tell(taken) != nil {
-		return
-	}
-	for _, f := range told {
-		_ = os.Remove(f) // gone already, or told once more
 	}
 }
 
@@ -406,9 +313,9 @@ func takeLostRaces(match func(refsync.Report) bool, tell func([]refsync.Report) 
 // removes a line untold; a refused delete stays too, for neither command says
 // anything about it.
 func forgetLostRace(root, id string) {
-	takeLostRaces(func(r refsync.Report) bool {
-		return r.Kind == outbox.KindTicket && r.Op == outbox.OpWrite && r.Root == root && r.ID == id
-	}, func([]refsync.Report) error { return nil })
+	refs.Told(slices.DeleteFunc(refs.LostRaces(), func(l refsync.LostRace) bool {
+		return l.Kind != outbox.KindTicket || l.Op != outbox.OpWrite || l.Root != root || l.ID != id
+	}))
 }
 
 // refGoneLine is what a fetch and a pull say when they lift the refusal of a
@@ -417,15 +324,52 @@ func refGoneLine(id string) string {
 	return ticket.Handle(id) + " was taken off its ref by somebody else; your file is unchanged, and the next write puts the ticket back"
 }
 
-// tellLostRaces prints what keepLostRaces filed, once.
+// tellLostRaces prints the refused writes on file and then removes them, whoever
+// met them: this command, one in another tree, the board or a detached fetch. In
+// that order, and only when the printing succeeded: a command can die on its
+// output ('2>&1 | head -n 1'), and a line two commands tell is better than one
+// nobody has seen.
 func tellLostRaces() {
 	// The background fetch itself has nobody to tell.
-	// Nor has a --json command for certain: the cockpit runs one on every
-	// refresh and reads nothing but its stdout.
-	if openedStore == nil || refs.Usable() != nil || background || g.jsonOut {
+	if openedStore == nil || refs.Usable() != nil || background {
 		return
 	}
-	takeLostRaces(func(refsync.Report) bool { return true }, printReports)
+	lost := refs.LostRaces()
+	if g.jsonOut {
+		// Nor has a --json command for certain: the cockpit runs one on every
+		// refresh and reads nothing but its stdout. It tells what it met itself.
+		lost = slices.DeleteFunc(lost, func(l refsync.LostRace) bool { return !refs.FiledHere(l) })
+	}
+	var errs []error
+	for _, l := range lost {
+		payload, text := lostLine(l.Report)
+		errs = append(errs, warnRef(payload, "%s", text))
+	}
+	if errors.Join(errs...) == nil {
+		refs.Told(lost)
+	}
+}
+
+// lostLine is what is said about a refused write: the payload for --json and the
+// sentence with the next step.
+func lostLine(r refsync.Report) (payload map[string]any, text string) {
+	key, name := refSubject(r.Kind, r.ID, r.File)
+	if r.Merged {
+		return map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
+			fmt.Sprintf("jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
+				name, mergedClashes(r.Conflicts))
+	}
+	line := "someone else wrote it first"
+	if r.Winner != nil {
+		line = r.Winner.Describe()
+	} else if r.Kind == outbox.KindTicket {
+		line = "somebody else took the ticket off its ref"
+	}
+	payload = map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner, "root": r.Root}
+	if r.Kept != "" {
+		payload["kept"] = r.Kept
+	}
+	return payload, fmt.Sprintf("jaira: %s was not sent: %s\n  %s", name, line, rejectedAdvice(r))
 }
 
 // refSubject names what an outbox report is about: the key an agent reading

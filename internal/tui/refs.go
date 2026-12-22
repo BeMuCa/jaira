@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/notify"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -61,6 +63,7 @@ func newSyncer(s *ticket.Store, me string) *refsync.Syncer {
 // hands them to List like any other ticket, so they are cards.
 func (m *Model) refMarks() {
 	m.unsent = map[string]bool{}
+	m.refused = ""
 	if m.refSync == nil || m.refSync.Usable() != nil {
 		return
 	}
@@ -69,6 +72,36 @@ func (m *Model) refMarks() {
 			m.unsent[e.ID] = true
 		}
 	}
+	m.refused = refusedLine(m.refSync.LostRaces())
+}
+
+// refusedLine says which writes the remote refused because somebody else had
+// written first, and what to do. The board shows it for as long as they are on
+// file and never takes them off: a board nobody looks at has told nobody. A
+// 'jaira fetch' tells the rest and ends it.
+func refusedLine(lost []refsync.LostRace) string {
+	var who []string
+	for _, l := range lost {
+		if !l.Unsent() {
+			continue
+		}
+		name := ticket.Handle(l.ID)
+		if l.Kind == outbox.KindMilestone {
+			name, _, _ = milestone.FileIdentity(strings.TrimSuffix(l.File, ".md"))
+		}
+		if l.Winner != nil && l.Winner.UpdatedBy != "" {
+			name += " (" + l.Winner.UpdatedBy + " wrote it first)"
+		} else if l.Winner == nil && l.Kind == outbox.KindTicket {
+			name += " (taken off its ref)"
+		}
+		if !slices.Contains(who, name) {
+			who = append(who, name)
+		}
+	}
+	if len(who) == 0 {
+		return ""
+	}
+	return "not sent, run 'jaira fetch' and repeat: " + strings.Join(who, ", ")
 }
 
 // fetchRefs asks the remote what the ticket refs now say, off the update loop.

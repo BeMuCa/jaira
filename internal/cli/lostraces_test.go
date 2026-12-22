@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -13,6 +14,7 @@ import (
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
 )
 
 // stderrOf is what fn writes to stderr, where every line about a ref goes.
@@ -34,36 +36,54 @@ func stderrOf(t *testing.T, fn func()) string {
 	return string(b)
 }
 
-// filedConflict leaves one refused command on file, the way a background send
-// does: args run without a network, theirs happens on the remote, and a
-// detached fetch meets it.
-func filedConflict(t *testing.T, args func(h string) []string, theirs func(bare, id string)) (clone, id string) {
+// waitingConflict is a clone in which args ran without a network and theirs has
+// happened on the remote since: the next send meets the conflict.
+func waitingConflict(t *testing.T, args func(h string) []string, theirs func(bare, id string)) (clone, id string) {
 	t.Helper()
 	clone = cloneWithRemotes(t, "")
 	h := ticketIn(t, clone, "shared")
 	id = onlyRefID(t, clone)
-	ok := func(args ...string) {
-		t.Helper()
-		if out, err := runCLI(t, clone, args...); err != nil {
-			t.Fatalf("jaira %v: %v\n%s", args, err, out)
-		}
-	}
-	ok("pull", h)
+	mustCLI(t, clone, "pull", h)
 	bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
 	gitRun(t, clone, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
-	ok(args(h)...)
+	mustCLI(t, clone, args(h)...)
 	gitRun(t, clone, "remote", "set-url", "origin", bare)
 	theirs(bare, id)
-	ok("fetch", "--background")
+	return clone, id
+}
+
+// filedConflict is waitingConflict after a detached fetch has met it.
+func filedConflict(t *testing.T, args func(h string) []string, theirs func(bare, id string)) (clone, id string) {
+	t.Helper()
+	clone, id = waitingConflict(t, args, theirs)
+	mustCLI(t, clone, "fetch", "--background")
 	if n := len(filed(t)); n != 1 {
 		t.Fatalf("%d conflicts on file, want 1", n)
 	}
 	return clone, id
 }
 
+func mustCLI(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if out, err := runCLI(t, dir, args...); err != nil {
+		t.Fatalf("jaira %v: %v\n%s", args, err, out)
+	}
+}
+
+// graceWrites puts another version of the ticket on its ref.
+func graceWrites(t *testing.T) func(bare, id string) {
+	return func(bare, id string) {
+		t.Helper()
+		f := remoteTicketFile(t, bare, id)
+		secondWriter(t, bare, t.TempDir(), id, strings.Replace(f, "title: shared", "title: shared by grace", 1))
+	}
+}
+
+func deleteIt(h string) []string { return []string{"delete", h, "--force"} }
+
 func filed(t *testing.T) []string {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(lostRacesDir(), "*.json"))
+	files, err := filepath.Glob(filepath.Join(refs.RepoState(), "lost-races", "*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,12 +105,7 @@ func nextCommand(t *testing.T, clone string) string {
 
 // A refused delete marks no file, and nobody has seen it: it has to be told.
 func TestARefusedDeleteMetInTheBackgroundIsTold(t *testing.T) {
-	clone, id := filedConflict(t,
-		func(h string) []string { return []string{"delete", h, "--force"} },
-		func(bare, id string) {
-			f := remoteTicketFile(t, bare, id)
-			secondWriter(t, bare, t.TempDir(), id, strings.Replace(f, "title: shared", "title: shared by grace", 1))
-		})
+	clone, id := filedConflict(t, deleteIt, graceWrites(t))
 	if got := nextCommand(t, clone); !strings.Contains(got, ticket.Handle(id)+" was not sent: ") {
 		t.Errorf("the refused delete is not told: %q", got)
 	}
@@ -104,10 +119,7 @@ func TestARefusedDeleteMetInTheBackgroundIsTold(t *testing.T) {
 func TestAConflictAFetchOrPullDealtWithIsNotToldAgain(t *testing.T) {
 	for _, cmd := range []string{"fetch", "pull"} {
 		t.Run(cmd, func(t *testing.T) {
-			clone, id := filedConflict(t, note, func(bare, id string) {
-				f := remoteTicketFile(t, bare, id)
-				secondWriter(t, bare, t.TempDir(), id, strings.Replace(f, "title: shared", "title: shared by grace", 1))
-			})
+			clone, id := filedConflict(t, note, graceWrites(t))
 			args := []string{cmd, "--json"}
 			if cmd == "pull" {
 				args = append(args, id)
@@ -153,6 +165,133 @@ func TestAPullSaysThatTheTicketWasTakenOffItsRef(t *testing.T) {
 	}
 }
 
+// A send meets whatever is queued, not only what its command wrote: 'create' and
+// 'release' look at their own ticket alone, and the other one's refusal still
+// has to reach a person.
+func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
+	for _, cmd := range []string{"create", "release"} {
+		t.Run(cmd, func(t *testing.T) {
+			var other string
+			clone, id := waitingConflict(t, note, graceWrites(t))
+			args := []string{"create", "Other", "--goal", "g", "--context", "c", "--dod", "d"}
+			if cmd == "release" {
+				bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
+				gitRun(t, clone, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
+				mustCLI(t, clone, args...) // no network: it stays a file, and release is what sends it
+				gitRun(t, clone, "remote", "set-url", "origin", bare)
+				for _, tk := range mustList(t, clone) {
+					if tk.ID != id {
+						other = tk.ID
+					}
+				}
+				args = []string{"release", other}
+			}
+			got := stderrOf(t, func() {
+				mustCLI(t, clone, args...)
+				afterCommand()
+			})
+			if !strings.Contains(got, ticket.Handle(id)+" was not sent: ") || !strings.Contains(got, "run 'jaira fetch'") {
+				t.Errorf("%s met the conflict and nobody was told: %q", cmd, got)
+			}
+			if n := len(filed(t)); n != 0 {
+				t.Errorf("%d told and still on file", n)
+			}
+		})
+	}
+}
+
+func mustList(t *testing.T, dir string) []*ticket.Ticket {
+	t.Helper()
+	all, err := ticketStore(t, dir).List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return all
+}
+
+// The page shows a refused write with its next step, for as long as it is on
+// file, and takes nothing off: a page nobody looks at has told nobody.
+func TestTheWebPageShowsARefusedWrite(t *testing.T) {
+	clone, id := waitingConflict(t, note, graceWrites(t))
+	g.dir = clone
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := (&web.Server{Source: newWebSource(s), Push: webPush, Refused: webRefused}).Handler()
+	if w := webDo(t, h, "POST", "/api/epics", `{"name":"later"}`); w.Code != 200 || strings.Contains(w.Body.String(), "push_error") {
+		t.Fatalf("create an epic: %d %s", w.Code, w.Body)
+	}
+	for range 2 {
+		var st web.Sync
+		webGet(t, h, "/api/sync", &st)
+		if len(st.Refused) != 1 || !strings.Contains(st.Refused[0], ticket.Handle(id)+" was not sent: ") || !strings.Contains(st.Refused[0], "run 'jaira fetch'") {
+			t.Fatalf("the page is told %q", st.Refused)
+		}
+	}
+	mustCLI(t, clone, "fetch")
+	var st web.Sync
+	webGet(t, h, "/api/sync", &st)
+	if len(st.Refused) != 0 {
+		t.Errorf("a fetch dealt with it and the page still shows %q", st.Refused)
+	}
+}
+
+// binCmd is a command of the real binary that starts nothing detached.
+func binCmd(bin, dir string, stderr io.Writer, args ...string) *exec.Cmd {
+	cmd := exec.Command(bin, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "JAIRA_NO_FETCH=1", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1")
+	cmd.Stderr = stderr
+	return cmd
+}
+
+// The command that meets the conflict itself loses its output: the refusal is on
+// file before it is printed, and the next command tells it.
+func TestAConflictMetInTheForegroundSurvivesAClosedOutput(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds the binary")
+	}
+	bin := buildJaira(t, t.TempDir())
+	for name, args := range map[string]func(h string) []string{"note": note, "delete": deleteIt} {
+		t.Run(name, func(t *testing.T) {
+			// The write waits, and a second command's send meets the conflict.
+			clone, id := waitingConflict(t, args, graceWrites(t))
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.Close()
+			_ = binCmd(bin, clone, w, "fetch").Run() // killed by the pipe, or not
+			w.Close()
+			var next strings.Builder
+			if err := binCmd(bin, clone, &next, "list").Run(); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(next.String(), ticket.Handle(id)+" was not sent: ") {
+				t.Errorf("the next command does not tell it: %q", next.String())
+			}
+		})
+	}
+	t.Run("the writing command", func(t *testing.T) {
+		clone, id := waitingConflict(t, note, graceWrites(t))
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Close()
+		_ = binCmd(bin, clone, w, "note", ticket.Handle(id), "second").Run()
+		w.Close()
+		var next strings.Builder
+		if err := binCmd(bin, clone, &next, "list").Run(); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(next.String(), ticket.Handle(id)+" was not sent: ") {
+			t.Errorf("the next command does not tell it: %q", next.String())
+		}
+	})
+}
+
 // The output of a command is not the command's: its reader goes away in the
 // middle of the filed lines ('jaira list 2>&1 | head -n 1'), or stands still
 // while a background send meets the next conflict. Neither loses one.
@@ -160,32 +299,30 @@ func TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill(t *testing.T)
 	if testing.Short() {
 		t.Skip("builds the binary")
 	}
-	clone := cloneWithRemotes(t, "")
-	ticketIn(t, clone, "shared")
 	bin := buildJaira(t, t.TempDir())
-	s := ticketStore(t, clone)
-	conflict := func(id, kept string) refsync.Report {
-		return refsync.Report{Kept: kept, Result: outbox.Result{
-			ID: id, Kind: outbox.KindTicket, Op: outbox.OpWrite, Outcome: outbox.Rejected}}
-	}
-	list := func(stderr io.Writer) *exec.Cmd {
-		cmd := exec.Command(bin, "list")
-		cmd.Dir = clone
-		cmd.Env = append(os.Environ(), "JAIRA_NO_FETCH=1", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1")
-		cmd.Stderr = stderr
-		return cmd
-	}
 	for _, breaks := range []bool{true, false} {
-		// Each line is more than a pipe holds, so the command is still writing.
-		long := strings.Repeat("x", 200_000)
-		if err := keepLostRaces(s, []refsync.Report{conflict("01AAAAAAAAAAAAAAAAAAAAAAA1", long), conflict("01AAAAAAAAAAAAAAAAAAAAAAA2", long)}); err != nil {
+		clone, id := waitingConflict(t, note, graceWrites(t))
+		dir := filepath.Join(refs.RepoState(), "lost-races")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
+		}
+		for _, n := range []string{"1", "2"} {
+			b, err := json.Marshal(refsync.Report{
+				// More than a pipe holds, so the command is still writing.
+				Kept:   strings.Repeat("x", 200_000),
+				Result: outbox.Result{ID: "01AAAAAAAAAAAAAAAAAAAAAAA" + n, Kind: outbox.KindTicket, Op: outbox.OpWrite, Outcome: outbox.Rejected}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, n+".json"), b, 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
 		r, w, err := os.Pipe()
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd := list(w)
+		cmd := binCmd(bin, clone, w, "list")
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
@@ -202,9 +339,7 @@ func TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill(t *testing.T)
 			r.Close()
 			_ = cmd.Wait() // killed by the pipe, or not, depending on the system
 		} else {
-			if err := keepLostRaces(s, []refsync.Report{conflict("01AAAAAAAAAAAAAAAAAAAAAAA3", "")}); err != nil {
-				t.Fatalf("a conflict met while the output stands still: %v", err)
-			}
+			mustCLI(t, clone, "fetch", "--background") // meets the next one meanwhile
 			if _, err := io.Copy(io.Discard, in); err != nil {
 				t.Fatal(err)
 			}
@@ -212,13 +347,13 @@ func TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill(t *testing.T)
 				t.Fatal(err)
 			}
 			r.Close()
-			want = []string{"AAAAA3"}
+			want = []string{ticket.Handle(id)}
 		}
 		if n := len(filed(t)); n != len(want) {
 			t.Errorf("breaks=%v: %d on file, want %d", breaks, n, len(want))
 		}
 		var next strings.Builder
-		if err := list(&next).Run(); err != nil {
+		if err := binCmd(bin, clone, &next, "list").Run(); err != nil {
 			t.Fatal(err)
 		}
 		if got := strings.Count(next.String(), "was not sent"); got != len(want) {

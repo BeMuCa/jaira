@@ -87,11 +87,9 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 				return err
 			}
 			var taken []*refsync.Pulled
-			if background {
-				err = keepLostRaces(s, sent)
-			} else {
-				tellLostRaces() // before the lines about taking their version in
+			if !background {
 				printReports(sent)
+				tellLostRaces() // before the lines about taking their version in
 				// Only here, where somebody asked for it: it replaces what
 				// the refused command wrote into the file.
 				var terr error
@@ -99,9 +97,6 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 					warnRef(map[string]any{"error": terr.Error()},
 						"jaira: warning: a refused ticket file could not take the version on its ref: %v", terr)
 				}
-			}
-			if err != nil {
-				return err
 			}
 			for _, p := range taken {
 				var told error

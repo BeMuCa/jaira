@@ -18,23 +18,37 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:17Z
-updated-at: 2026-12-22T21:02:50Z
+updated-at: 2026-12-22T21:29:10Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NX2CFP-1132898
-claimed-at: 2026-12-22T18:01:54Z
-outcome-what: "Round 6: every conflict a background send meets is a file of its own; a command prints them and then removes the ones it printed"
-outcome-why: "The blockers of rounds 4 and 5 both came from one shared, locked file"
-outcome-resolves: "Item 7: test with an output that breaks off and one that stands still. Checked: concurrency (no lock, two readers may both tell), error paths (write and print failures keep the file), unusual input (unreadable file skipped, brackets in the path), permissions"
+claimed-by: NX2CFP-3823742
+claimed-at: 2026-12-22T21:13:12Z
+outcome-what: "Round 7: every send files a refused write before it leaves the queue, whoever runs it; commands print from the files, the board and the web page show them until told"
+outcome-why: "Review: a refusal met by create, release, the board, the web page or a command whose output broke off reached nobody"
+outcome-resolves: "Items 2, 7 and 8; tests for create, release, web, board, closed and paused output. Checked: concurrency (files, no lock), error paths (filing fails: stays queued), unusual input, permissions"
 review-summary: "none"
-round: 7
-back-from: testing
+round: 8
+back-from: review
 back-by: lane
-back-count: 1
-review-gaps: "Round 6: the lock, the rewriting of the shared list and the SIGPIPE handling are gone; nothing else to remove."
-test-verdict: "pass: go test -race internal and cmd RC=0 on the round 6 code (core unchanged since its green run at b08984671), vet 0; DoD 1-7 checked against the named tests; the new test and its neighbours 12 times green; binary: 0 of 60 teammate writes lost beside a parallel note, 24 of 24 parallel notes land"
+back-count: "0"
+review-gaps: "Round 7: keepLostRaces, takeLostRaces and the Rejected branch of printReports are gone, one filing path in core/refsync/lost.go. Left: the board keeps its short text for a merged milestone, which was there before."
+test-verdict: "pass: go test -race of the whole tree RC=0, vet 0 (also GOOS=windows), web build and its 25 tests ok; DoD 1-8 checked against the named tests; binary: 0 of 60 teammate writes lost beside a parallel note, 24 of 24 parallel notes land; the refusal seen on the web page and on the board"
 hunt-verdict: "pass: bughunt done at 0cc3b1601, 1 change (edge in a test only: the resend test could end before its detached child; fixed in the next commit, 60 of 60 green), 0 pre-existing, no finding in the shipped code"
 question: ""
+review-verdict: "send-back: DoD 2 and 7 - 'jaira create' and an output that breaks off in the foreground both lose a conflict without a word"
+review-round: 7
+review-check: |-
+  After the fix, in two clones A and B of one test remote, with one ticket <ID> pulled in A:
+  1. In A: git remote set-url origin http://127.0.0.1:1/none, then jaira note <ID> mine. You see one line 'the remote was not reached' with the promise when it is sent.
+  2. In B: jaira pull <ID> --steal, then jaira note <ID> theirs.
+  3. In A: set the origin URL back, then jaira create Other --goal g --context c --dod d. You must see '<ID> was not sent: <name> wrote it first' (today: nothing).
+  4. In A: jaira note <ID> again. It is refused and names the way out.
+  5. In A: jaira fetch, then jaira note <ID> mine. Both notes, theirs and mine, are in the ticket.
+  6. In B: jaira fetch, then jaira note <ID> theirs2. In A: (jaira note <ID> x 2>&1 1>/dev/null) | true, then jaira list. The list must print the conflict (today: nothing).
+  7. go test ./core/refsync ./internal/cli covers the rest.
+review-verdict-gaps: |-
+  blocker: DoD 2 and 7 - a queued write refused while 'jaira create' sends the queue is never reported: fileOnRefOnly (internal/cli/refs.go:93) skips reports of other tickets, the entry has left the queue, and nothing is filed. Ran it: offline note, a second clone writes the ticket, then 'jaira create' prints only its own success and the next 'jaira list' prints no conflict line. Same class, read only: 'jaira release' (putOnRef), the open board (internal/tui/refs.go:90 handles only Merged) and the web page (internal/cli/web.go:158 returns the first report and drops the rest). Older than this ticket, but the DoD promises it. Fix: every caller of Flush that does not print a Rejected report files it with keepLostRaces
+  blocker: DoD 7 - a conflict met by a foreground send is never filed, so an output that breaks off loses its line: flushRefs (internal/cli/refs.go:268) and fetch (internal/cli/fetch.go:96) only print. Ran it: a refused 'jaira note' with stderr closed ends with 141, no lost-races file, the next list has no line; the same for 'jaira delete --force', where the ticket is simply back on the board. The next write on a refused note is still stopped, so no foreign change is overwritten. Fix: file first, then print and remove, the same path as the background send
 ---
 
 # Ein Lane-Schreibbefehl aus einem Worktree sagt einmal, wenn der Ref ihn nicht genommen hat, und was zu tun ist
@@ -54,7 +68,9 @@ question: ""
 - [x] Nach einem echten Konflikt ueberschreibt das Wiederholen des Befehls die fremde Aenderung nicht; Test
   proof: core/refsync/send_test.go TestAConflictBetweenTwoTreesIsToldOnceAndRepeatingLosesNothing, TestARefThatMovesDuringAWriteIsNotOverwritten, TestARefusedFileStaysRefusedWhateverIsDoneToItsBytes, TestARefusedWriteOfARemovedTreeIsKept, TestAnOlderSendDoesNotGoOverANewerWrite
 - [x] Ein nicht gesendeter Konflikt liegt in einer eigenen Datei und wird erst nach dem Drucken geloescht; auch bei abgebrochener oder stehender Ausgabe geht keiner verloren; Test fuer beides (Entscheidung Teamlead 22.12.2026)
-  proof: internal/cli/lostraces_test.go TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill; internal/cli/refs.go keepLostRaces, takeLostRaces
+  proof: internal/cli/lostraces_test.go TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill; core/refsync/lost.go fileLost, internal/cli/refs.go tellLostRaces
+- [x] Jeder abgelehnte Schreibvorgang wird in Syncer.Flush gespeichert, bevor er die Schlange verlaesst; gemeldet wird er bei create, release, im TUI und im Web ebenso; Test fuer create und fuer abgebrochene Ausgabe im Vordergrund (Entscheidung Teamlead 22.12.2026)
+  proof: core/refsync/lost.go fileLost, sender.lost; internal/cli/lostraces_test.go TestAConflictMetByAnotherTicketsCommandIsTold (create, release), TestTheWebPageShowsARefusedWrite, TestAConflictMetInTheForegroundSurvivesAClosedOutput; internal/tui/refused_test.go TestTheBoardShowsAWriteATeammateBeat
 
 ## Options
 
@@ -129,3 +145,12 @@ question: ""
 - **2026-12-22 21:01 · Sascha** — bughunt: change: internal/cli/resend_test.go:32 (JAIRA_NO_FETCH= turns the detached fetch on) - class: a test that starts detached jaira processes and does not wait for the last of them, so its temporary directory can be written to while it is being removed; example: TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree passes every check and then fails with 'TempDir RemoveAll cleanup: directory not empty'. Edge: a red CI run now and then, no effect on users. Older than 0cc3b1601, but the test came with this ticket; the snapshot and update-check switches added in 0cc3b1601 do not end it. Not settled: which child writes last, the detached fetch is the likely one. ran: go test -race with the other ref tests, -count=3: failed once at HEAD; the test alone, 12 at a time: 0 of 60 at HEAD, 1 of 60 at 73d2d80d4; one at a time 0 of 25 on both
 - **2026-12-22 21:01 · Sascha** — hunt report: 1 finding, change, an edge in a test, as a note on FYHJ39; none in the shipped code | read whole: none; read as a diff since 73d2d80d4 with the code around it: internal/cli/refs.go, internal/cli/lostraces_test.go, internal/cli/resend_test.go; the other files of the list are unchanged since | not independent of the story: the hunter printed the ticket with 'jaira show' before reading the skill's rule against it, earlier findings and decisions included; not checked: Windows only vetted (go vet), not run; a full disk or a kill while a conflict is being filed; the full test suite was not run
 - **2026-12-22 21:01 · Sascha** — bughunt: done at 0cc3b1601 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt since 73d2d80d4; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/outbox/outbox.go core/outbox/track.go core/refsync/export_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/refsync/send_test.go core/release/notes/FYHJ39.md docs/COMMANDS.md internal/cli/epics_test.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/milestoneref_test.go internal/cli/pull.go internal/cli/refs.go internal/cli/resend_test.go internal/cli/web.go
+- **2026-12-22 21:02 · Sascha** — waiting: Merge von PR #294 (master rot bis dahin), danach upstream/master einziehen und review; since 22:02
+- **2026-12-22 21:12 · Sascha** — waiting: review (neuer Agent) since 22:12; upstream/master fa46689fa ist drin, ganze Suite mit -race RC=0
+- **2026-12-22 21:13 · Sascha** — Gate ticket-commits ist rot, erst nach dem Push von fba6f55a2 gelesen: 91bd2712d traegt nur die Ticketdatei. Der PR wird daran rot. Behebung nur durch Umschreiben der Historie: 91bd2712d in den naechsten Code-Commit b08984671 falten, Inhalt bleibt gleich, danach force-with-lease auf origin feat/fyhj39. Frage an den Teamlead, erst nach dem Review. waiting: review (run-lane) since 22:13
+- **2026-12-22 21:18 · Sascha** — review: done at fba6f55a2
+- **2026-12-22 21:18 · Sascha** — review: blocker: DoD 2 und 7 - zwei Wege, auf denen ein Konflikt ungesagt bleibt, beide mit dem gebauten Binary nachgestellt. (1) Offline 'jaira note X', jemand anders schreibt X, danach 'jaira create': fileOnRefOnly (internal/cli/refs.go:93) sendet die ganze Queue und uebergeht die Ablehnung von X; keine Zeile, nichts abgelegt. Gleiche Klasse, nur gelesen: release (putOnRef), internal/tui/refs.go:90, internal/cli/web.go:158. Der Hunt hatte es am 22.12. um 18:21 als pre-existing notiert, danach steht keine Entscheidung dazu. (2) Ablehnung im Vordergrund bei abgebrochener Ausgabe: flushRefs (refs.go:268) und fetch.go:96 drucken nur, legen nichts ab. Eine gemeinsame Loesung: jede Ablehnung zuerst mit keepLostRaces ablegen, dann ueber takeLostRaces drucken und loeschen; Aufrufer ohne Ausgabe legen nur ab. Je ein Test fuer create und fuer den Abbruch im Vordergrund.
+- **2026-12-22 21:18 · Sascha** — Review bei fba6f55a2: zwei Blocker, eine Ursache - ein Konflikt wird nur abgelegt, wenn ihn das Hintergrund-Senden trifft. (a) Trifft ihn 'jaira create', sagt es niemand; nur gelesen: ebenso release, TUI, web. (b) Bricht die Ausgabe eines Befehls im Vordergrund ab, ist die Zeile weg. 1. An einer Stelle loesen: Syncer.Flush legt jede Ticket-Ablehnung selbst ab, bevor der Eintrag als erledigt gilt; gedruckt wird nur noch aus den Dateien. Deckt alle Aufrufer (Recommended). 2. Wie im Review: jeder Aufrufer legt selbst ab; fuenf Stellen, die naechste kann es wieder vergessen. 3. Nur (b) hier, (a) als Folge-Ticket, weil aelter als dieses Ticket; DoD 2 muss dann enger werden. waiting: Entscheidung (Teamlead, uds:/run/user/1000/cc-socks/9143.sock) since 22:18
+- **2026-12-22 21:19 · Sascha** — decision (teamlead 2026-12-22): Variante 1 - Syncer.Flush speichert jedes abgelehnte Ticket selbst, bevor der Schreibvorgang die Schlange verlaesst; gedruckt wird nur aus den Dateien. Grund: eine Stelle statt fuenf, und DoD 2 verspricht es fuer jeden Weg, auch create.
+- **2026-12-22 21:21 · Sascha** — Runde 7, Entwurf: core/refsync/lost.go legt im Sender (Ticket) bzw. in Flush (Milestone, Epic) jede Ablehnung ab, bevor der Eintrag geht; schlaegt das fehl, bleibt der Eintrag in der Schlange. CLI druckt nur aus den Dateien und loescht danach. TUI und Web zeigen, solange die Datei liegt, und loeschen nie: dort weiss niemand, ob jemand hinsah.
+- **2026-12-22 21:28 · Sascha** — Runde 7: sichtbar geprueft mit dem Binary: Web zeigt die volle Zeile neben 'Last sync' (Chrome-Screenshot), das Board eine eigene Zeile ueber den Tasten (tmux, 130 Spalten; 60 im Test), create und release drucken sie danach. Beendet man das Board oder 'jaira web', druckt der Befehl sie auf seinem Terminal und loescht die Datei erst dann.

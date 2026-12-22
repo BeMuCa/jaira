@@ -22,6 +22,7 @@ func runAndSend(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
 	out, err := runCLI(t, dir, args...)
 	flushRefs()
+	tellLostRaces()
 	return out, err
 }
 

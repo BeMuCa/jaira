@@ -103,6 +103,10 @@ type Syncer struct {
 	// it, by id, until Record queues the write with it.
 	judged sync.Map
 
+	// filed are the files of the refusals this process met (FiledHere), shared
+	// with the syncers of the other trees it sends for.
+	filed *sync.Map
+
 	// root is the working tree Box belongs to, kept beside Store because a
 	// removed tree has a box and no store.
 	root string
@@ -147,6 +151,7 @@ func New(s *ticket.Store, remote, actor string) *Syncer {
 		Actor:    actor,
 		Store:    s,
 		root:     s.Root,
+		filed:    &sync.Map{},
 		SeenPath: filepath.Join(s.StateDir(), "refs-seen.json"),
 	}
 }
@@ -861,6 +866,10 @@ var listBox = (*outbox.Box).List
 // for a race that has in fact already been resolved on the remote. Fetching
 // also makes the winner readable, which is the difference between "you lost"
 // and "Grace moved it to review".
+//
+// Every refused write is on file by the time this returns (LostRaces), a
+// ticket's before it leaves the queue: a caller may show its reports or not,
+// but it need not, and no caller can lose one.
 func (y *Syncer) Flush() ([]Report, error) {
 	if y == nil || y.Usable() != nil {
 		return nil, nil
@@ -928,6 +937,9 @@ func (y *Syncer) Flush() ([]Report, error) {
 				if rep.Kept, err = y.Box.Keep(e.ID, []byte(e.Content)); err != nil {
 					return reports, err
 				}
+				if err := y.fileLost(rep); err != nil {
+					return reports, err
+				}
 				if err := y.Box.Settle(e); err != nil {
 					return reports, err
 				}
@@ -942,6 +954,9 @@ func (y *Syncer) Flush() ([]Report, error) {
 				rep.Winner = w
 			}
 			rep.Kept = y.Box.Refused(r.ID)
+		} else if r.Outcome == outbox.Rejected && rep.Kept == "" {
+			// Still queued, so nothing is lost when this fails.
+			_ = y.fileLost(rep)
 		}
 		reports = append(reports, rep)
 	}

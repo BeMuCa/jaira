@@ -52,7 +52,7 @@ func (s sender) Write(id string, content []byte, lease string) (string, error) {
 	if _, err := s.y.Box.Refuse(id, content); err != nil {
 		return "", err // the entry stays queued and is judged again
 	}
-	return "", fmt.Errorf("%w: somebody else wrote it", gitref.ErrRaceLost)
+	return "", s.lost(id, outbox.OpWrite)
 }
 
 func (s sender) Delete(id, lease string) error {
@@ -70,7 +70,7 @@ func (s sender) Delete(id, lease string) error {
 	if s.y.Box.Held(id, now) {
 		return s.Repo.Delete(id, tip)
 	}
-	return fmt.Errorf("%w: somebody else wrote it", gitref.ErrRaceLost)
+	return s.lost(id, outbox.OpDelete)
 }
 
 // superseded reports whether the write being sent is no longer the one that is
@@ -189,7 +189,7 @@ func (y *Syncer) FlushAll() ([]Report, error) {
 func (y *Syncer) inTree(root string) *Syncer {
 	s := &ticket.Store{Root: root, Actor: y.Actor}
 	o := New(s, y.Repo.Remote, y.Actor)
-	o.Repo, o.IsMine, o.Name, o.repoState = y.Repo, y.IsMine, y.Name, y.RepoState()
+	o.Repo, o.IsMine, o.Name, o.repoState, o.filed = y.Repo, y.IsMine, y.Name, y.RepoState(), y.filed
 	if _, err := os.Stat(root); err != nil {
 		o.Store = nil
 	}
