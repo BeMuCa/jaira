@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -295,6 +296,8 @@ func printReports(reports []refsync.Report) {
 			line := "someone else wrote it first"
 			if r.Winner != nil {
 				line = r.Winner.Describe()
+			} else if r.Kind == outbox.KindTicket {
+				line = "somebody else took the ticket off its ref"
 			}
 			payload := map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner}
 			if r.Root != "" {
@@ -390,7 +393,12 @@ func tellLostRaces() {
 	}
 	var lost []refsync.Report
 	if json.Unmarshal(b, &lost) == nil {
-		printReports(lost)
+		// Dealt with since, by a fetch or a pull in that tree: its advice
+		// would have the write made twice.
+		printReports(slices.DeleteFunc(lost, func(r refsync.Report) bool {
+			return r.Kind == outbox.KindTicket && !r.Gone &&
+				outbox.At(&ticket.Store{Root: r.Root}).Refused(r.ID) == ""
+		}))
 	}
 	_ = os.Remove(path)
 }

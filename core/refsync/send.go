@@ -219,11 +219,12 @@ func (y *Syncer) TakeRefused() ([]*Pulled, error) {
 		return nil, nil
 	}
 	var out []*Pulled
+	var errs []error // one broken file does not keep the others from theirs
 	for _, id := range y.Box.RefusedIDs() {
 		path, ok := y.localPath(id)
 		if !ok { // no file here that could go over anything
 			if err := y.Box.ClearRefused(id); err != nil {
-				return out, err
+				errs = append(errs, err)
 			}
 			continue
 		}
@@ -232,11 +233,12 @@ func (y *Syncer) TakeRefused() ([]*Pulled, error) {
 			continue // a newer write is on its way and is judged first
 		}
 		if err != nil {
-			return out, err
+			errs = append(errs, fmt.Errorf("%s: %w", ticket.Handle(id), err))
+			continue
 		}
-		if !p.AlreadyHere {
+		if !p.AlreadyHere || p.RefGone {
 			out = append(out, p)
 		}
 	}
-	return out, nil
+	return out, errors.Join(errs...)
 }

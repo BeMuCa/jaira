@@ -94,12 +94,22 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 				printReports(sent)
 				// Only here, where somebody asked for it: it replaces what
 				// the refused command wrote into the file.
-				taken, err = refs.TakeRefused()
+				var terr error
+				if taken, terr = refs.TakeRefused(); terr != nil {
+					warnRef(map[string]any{"error": terr.Error()},
+						"jaira: warning: a refused ticket file could not take the version on its ref: %v", terr)
+				}
 			}
 			if err != nil {
 				return err
 			}
 			for _, p := range taken {
+				if p.RefGone {
+					warnRef(map[string]any{"ticket": p.ID, "outcome": "ref-gone"},
+						"jaira: %s was taken off its ref by somebody else; your file is unchanged, and the next write puts the ticket back",
+						ticket.Handle(p.ID))
+					continue
+				}
 				warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now, "kept": p.Kept},
 					"jaira: %s holds the version on its ref now (was: %s; now: %s)\n  repeat every command since your last write that was sent; your version is kept in %s",
 					ticket.Handle(p.ID), p.Was, p.Now, p.Kept)

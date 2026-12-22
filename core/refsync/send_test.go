@@ -341,3 +341,99 @@ func TestAWaitingMarkOfAnEmptyQueueIsRemoved(t *testing.T) {
 		t.Error("the mark outlived the queue")
 	}
 }
+
+// The other side took the ticket off its ref. Repeating the write must not put
+// it back unasked: it is refused until a fetch has said so.
+func TestARefusedWriteDoesNotBringARemovedTicketBackUnasked(t *testing.T) {
+	main, wt, id, remote := twoTrees(t)
+	lease, err := main.syncer.Repo.SHA(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setGoal(t, wt, id, "bob's")
+	run(t, remote, "git", "update-ref", "-d", gitref.RefName(id), lease)
+	if got, err := wt.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
+		t.Fatalf("want a refusal, got %+v, %v", got, err)
+	}
+	write := func() error {
+		_, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
+			return tk.Doc().SetScalar(ticket.FieldGoal, "again")
+		})
+		return err
+	}
+	if err := write(); err == nil || !strings.Contains(err.Error(), "off its ref") {
+		t.Fatalf("want a refusal that says the ref is gone, got %v", err)
+	}
+	if taken, err := wt.syncer.TakeRefused(); err != nil || len(taken) != 1 || !taken[0].RefGone {
+		t.Fatalf("taken: %+v, %v", taken, err)
+	}
+	if err := write(); err != nil {
+		t.Fatalf("after the fetch it is the person's choice: %v", err)
+	}
+}
+
+// A refused file whose stamp is missing cannot be compared by time.
+func TestARefusedFileWithoutAStampIsStillRefused(t *testing.T) {
+	main, wt, id, _ := twoTrees(t)
+	conflict(t, main, wt, id)
+	f, err := wt.store.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(f.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keep []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if !strings.HasPrefix(l, "updated-at:") {
+			keep = append(keep, l)
+		}
+	}
+	if err := os.WriteFile(f.Path, []byte(strings.Join(keep, "\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(ticket.FieldGoal, "over it")
+	}); err == nil {
+		t.Fatal("the write went over ada's version")
+	}
+}
+
+// The refusal ends with the file that lost: once the file holds the ref's
+// version, writes pass again, also several without a send between them.
+func TestARefusalEndsWhenTheFileIsCurrentAgain(t *testing.T) {
+	main, wt, id, _ := twoTrees(t)
+	conflict(t, main, wt, id)
+	f, err := wt.store.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(f.Path); err != nil {
+		t.Fatal(err)
+	}
+	wt.syncer.IsMine = func(string) bool { return true }
+	if _, err := wt.syncer.Pull(id, false); err != nil {
+		t.Fatal(err)
+	}
+	setGoal(t, wt, id, "one")
+	setGoal(t, wt, id, "two")
+	flushSent(t, wt)
+}
+
+// One refused file nobody can read does not keep the others from theirs.
+func TestABrokenRefusedFileDoesNotStopTheOthers(t *testing.T) {
+	main, wt, id, _ := twoTrees(t)
+	conflict(t, main, wt, id)
+	broken := "01AAAAAAAAAAAAAAAAAAAAAAAA"
+	if err := os.WriteFile(filepath.Join(wt.store.TicketsDir(), broken+"-x.md"), []byte("<<<<<<< ours\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wt.syncer.Box.Refuse(broken, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	taken, err := wt.syncer.TakeRefused()
+	if err == nil || len(taken) != 1 || taken[0].ID != id {
+		t.Fatalf("want the readable one taken and the other reported, got %+v, %v", taken, err)
+	}
+}

@@ -66,7 +66,11 @@ func (b *Box) editTrackLocked(id string, edit func(*track)) error {
 	return ticket.WriteAtomic(b.trackPath(id), append(data, '\n'))
 }
 
+// hold records content as the file's state now. It ends a refusal: a write is
+// queued only after the freshness check let it pass, and a pull has just put
+// the ref's version there, so the file is no longer the one that lost.
 func (t *track) hold(content []byte) {
+	t.Refused = ""
 	d := digest(content)
 	t.Held = append(slices.DeleteFunc(t.Held, func(h string) bool { return h == d }), d)
 	if n := len(t.Held) - heldMax; n > 0 {
@@ -128,8 +132,8 @@ func (b *Box) RefusedIDs() []string {
 	return ids
 }
 
-// ClearRefused ends a refusal: the ticket's file holds the ref's version now.
-// The kept version stays where it is.
+// ClearRefused ends a refusal of a ticket whose file has no version to take
+// over. The kept version stays where it is.
 func (b *Box) ClearRefused(id string) error {
 	return b.editTrack(id, func(t *track) { t.Refused = "" })
 }

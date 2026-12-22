@@ -685,6 +685,11 @@ func (y *Syncer) OldRefHad(name string, content []byte) bool {
 // fetch is Repo.Fetch, remembering whether it reached the remote.
 func (y *Syncer) fetch() error {
 	err := y.Repo.Fetch()
+	if err != nil && !isOffline(err) && !errors.Is(err, gitref.ErrNoRepo) {
+		// A send beside this one moved a ref while git was updating it, which
+		// git reports as a failed fetch. The second one finds it moved.
+		err = y.Repo.Fetch()
+	}
 	y.fetched.Store(err == nil)
 	return err
 }
@@ -1411,6 +1416,10 @@ type StaleError struct {
 
 func (e *StaleError) Error() string {
 	h := ticket.Handle(e.ID)
+	if e.Ref == nil {
+		return fmt.Sprintf("%s: the last write here was not sent, because somebody else had taken the ticket off its ref; writing on would put it back\n"+
+			"  run 'jaira fetch' first; the write after that puts it back, if that is what you want", h)
+	}
 	if e.Refused {
 		return fmt.Sprintf("%s: the last write here was not sent, because somebody else had written the ticket; writing on would undo their change\n"+
 			"  file: %s\n  ref:  %s\n  run 'jaira pull %s' to take their version (yours is kept beside it, and named), then repeat your writes",
@@ -1456,13 +1465,16 @@ func (y *Syncer) refTicket(id string) (*ticket.Ticket, []byte) {
 // are a state the ref has carried before is behind it. refContent is the
 // ref's bytes.
 func (y *Syncer) isStale(file, ref *ticket.Ticket, refContent []byte) bool {
-	if ref == nil || file.UpdatedAt.IsZero() || ref.UpdatedAt.IsZero() {
+	if ref == nil {
 		return false
 	}
 	// A version the remote refused never became part of the ref, whatever its
 	// stamp says: writing on from it would put it over the write that won.
 	if file.Doc() != nil && y.Box.Refused(file.ID) != "" {
 		return !sameText(file.Doc().Bytes(), refContent)
+	}
+	if file.UpdatedAt.IsZero() || ref.UpdatedAt.IsZero() {
+		return false
 	}
 	if !ref.UpdatedAt.Equal(file.UpdatedAt) {
 		return ref.UpdatedAt.After(file.UpdatedAt)
@@ -1491,6 +1503,14 @@ func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
 		return v
 	}
 	v = y.Repo.Had(id, file) || (len(lf) != len(file) && y.Repo.Had(id, lf))
+	if v {
+		// The history is the ref's as it is now, and another process may have
+		// sent this very file since ref was read: then it is what the ref
+		// holds, not something it held before.
+		if now, _, err := y.Repo.Read(id); err == nil && !bytes.Equal(now, ref) {
+			return y.hadBefore(id, file, now)
+		}
+	}
 	y.hadMu.Lock()
 	if y.hadCache == nil {
 		y.hadCache = map[string]bool{}
@@ -1523,8 +1543,11 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	if y == nil || t == nil || y.Usable() != nil {
 		return nil
 	}
-	if ref, content := y.refTicket(t.ID); y.isStale(t, ref, content) {
-		return &StaleError{ID: t.ID, File: t, Ref: ref, Refused: y.Box.Refused(t.ID) != ""}
+	refused := y.Box.Refused(t.ID) != ""
+	// Refused with no ref: what won was taking the ticket off. A fetch says so
+	// and lifts this, and the write after it puts the ticket back knowingly.
+	if ref, content := y.refTicket(t.ID); y.isStale(t, ref, content) || (refused && ref == nil) {
+		return &StaleError{ID: t.ID, File: t, Ref: ref, Refused: refused}
 	}
 	return nil
 }
@@ -1563,6 +1586,10 @@ type Pulled struct {
 	// refused it: it holds writes the ref does not.
 	Kept string `json:"kept,omitempty"`
 
+	// RefGone is set when the refused write lost to somebody taking the ticket
+	// off its ref: there is no version to take, and the file is left as it is.
+	RefGone bool `json:"ref-gone,omitempty"`
+
 	// TakenFrom names who the ticket was taken from, when it was taken with
 	// --steal. A silent steal would leave the other person's board saying the
 	// ticket is theirs, with nothing anywhere saying why it stopped being.
@@ -1600,6 +1627,7 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	out.Title = file.Title
 	ref, content := y.refTicket(id)
 	if !y.isStale(file, ref, content) {
+		out.RefGone = ref == nil && y.Box.Refused(id) != ""
 		return out, y.Box.ClearRefused(id)
 	}
 	if _, pending := y.Pending(id); pending {
@@ -1629,11 +1657,6 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	// second file claiming the same id.
 	if dst != path {
 		if err := os.Remove(path); err != nil {
-			return nil, err
-		}
-	}
-	if refused {
-		if err := y.Box.ClearRefused(id); err != nil {
 			return nil, err
 		}
 	}
