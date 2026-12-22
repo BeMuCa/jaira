@@ -1,7 +1,7 @@
 ---
 id: 01MAECMWTDN4XNMRDY6CAZ549X
 title: "Accept in einer Zwischen-Lane weckt den Worker des Tickets, statt ihn im Leerlauf stehen zu lassen"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,43 +20,44 @@ tags:
 blocked-by: []
 related:
   - 01M7157NFTE0AME0MS7MX6JHQX
-commits: []
+commits:
+  - 5c34676b3e2903b408c2dd18d6c137d65b07b1ee
+  - 970d74488681be31083d66bd871428cc66b3cc75
+  - a7cfe1de2bbb4698d5cc7b4c963c62a3762c904e
+  - e06945e3285d0d60418c80ad2314496bfe5303a4
+  - 8e4142d8c4394345d5cd9f655b6a67d3c7bf43b1
 created-at: 2026-12-22T08:07:23Z
-updated-at: 2026-12-22T08:59:27Z
+updated-at: 2026-12-22T09:19:35Z
 updated-by: Sascha
 claimed-by: NX2CFP-295780
 claimed-at: 2026-12-22T08:59:16Z
 outcome-what: "Accept im Cockpit in eine Lane, die ein Agent bearbeitet, uebergibt das Ticket ueber handOver() an den alten oder genau einen neuen Worker - derselbe Weg wie Give back. Notiz, Toast und Teamlead-Zeile nennen, wer weiterarbeitet, oder den Grund, warum niemand, samt noch offenem altem Tab. Ein Tab oder Pane ohne laufenden Claude zaehlt nicht als Worker; Unklares (spawn.sh gescheitert mit offenem Tab, Tab 'working' ohne Claude im Pane) heisst: erst dort nachsehen."
 outcome-why: "Der Worker blieb nach einem Accept in einer Zwischen-Lane im Leerlauf, weil accepting() nur die eigene Session und das Ticket informierte."
 outcome-resolves: "Nach Accept in einer Zwischen-Lane arbeitet ein Worker weiter, ohne dass jemand ihm schreibt. Geprueft: Gleichzeitigkeit, Fehlerwege, lange Fehlertexte, kein Text in Dialog oder Shell."
-review-summary: "Volles Review (Diff seit a7cfe1de2 über 50 Zeilen). Drückt eine Person im Cockpit Accept und die nächste Lane bearbeitet ein Agent, übergibt das Cockpit das Ticket nach dem Move selbst: der alte Worker bekommt eine Zeile in seinen Tab ('Go on in <Lane>'), oder sein Tab wird geschlossen und genau ein neuer startet. Das macht handOver() (hooks/register.tsx), dieselbe Funktion wie für Give back. Bei Freigabe-Dialog oder unlesbarer Tab-Liste wird nichts getippt und nichts gestartet; nach done, in Personen-Lanes, bei einer halb gelaufenen Freigabe-Kette und bei einem schon verschobenen Ticket passiert nichts weiter. Ein Tab ohne laufendes Claude gilt nicht mehr als Worker. Neu seit der letzten Runde: Toast und Teamlead-Zeile nennen den Grund selbst, wenn niemand startet; scheitert spawn.sh mit offenem Tab, nennen alle drei Texte diesen Tab; die Antwort auf eine offene Frage erkennt ein beendetes Claude."
+review-summary: "Volle Review (58 geänderte Zeilen seit e06945e32, daher keine Delta-Review). Nimmt eine Person ein Ticket im Cockpit in eine Lane an, die ein Agent bearbeitet, übergibt das Cockpit es jetzt selbst: Der alte Worker bekommt eine Zeile in seinen Tab, wenn dort noch Claude läuft, der Cache warm und der Kontext klein genug ist. Sonst wird sein Tab geschlossen und genau ein neuer Worker gestartet. Give back und Accept benutzen dafür dieselbe Funktion handOver(). Bei einem Freigabe-Dialog, unlesbarer Tab-Liste, fehlendem Herdr oder spawn.sh oder mehreren möglichen Branches wird nichts getippt; Toast, Notiz und Teamlead-Zeile nennen den Grund. Nach done oder in eine Personen-Lane wird niemand geweckt. Neu seit der Rückgabe: Ist der Tab \"working\", im Pane läuft aber kein Claude mehr, sagen alle drei Texte \"erst dort nachsehen\"; bleibt der Tab des alten Workers offen, weil kein neuer starten kann, nennen ihn alle drei."
 round: 5
 back-from: signoff
 back-by: person
 back-count: 1
 review-gaps: |-
-  note: edge: hooks/register.tsx handOver(), Zweig if (working) - meldet die Tab-Liste "working", das Pane danach aber kein Claude mehr, startet niemand, und Toast und Teamlead-Zeile sagen "at work ... type 'go on in build' there" und "start no other", die Notiz sagt zugleich "no claude runs in its pane any more"; per Test auf einer Kopie bestätigt, Fenster von wenigen Sekunden. Fix: bei typed "ended" den Text von lookFirst nehmen (erst in den Tab schauen), dazu ein Test mit working und paneStates "-"
-  note: edge: hooks/register.tsx handOver(), none() bei fehlendem spawn.sh und bei mehreren möglichen Branches - der Tab des alten, ruhenden Workers bleibt offen, das steht nur in der Notiz ("old tab left open"); Toast und Teamlead-Zeile sagen "start its worker ... by hand", so kann ein zweiter Worker neben dem alten entstehen; per Test auf einer Kopie bestätigt. Fix: den offenen Tab in beide Texte aufnehmen, wenn tab gesetzt ist, dazu ein Test
-  note: limit: auf dem ausgelieferten Board weckt Accept nie jemanden: nach human nennt jaira keine next_lane (core/lane/next.go), nach signoff kommt done; es greift nur auf Boards mit einer Freigabe-Lane in der Mitte, so steht es auch in den Notes
+  note: limit: auf dem ausgelieferten Board weckt Accept nie jemanden: nach human nennt jaira keine next_lane (core/lane/next.go), nach signoff kommt done; es greift nur auf Boards mit einer Freigabe-Lane in der Mitte (bei der Rückgabe angenommen)
   note: elsewhere: hooks/board.ts snapshotOf - hinter einer Freigabe-Lane nimmt der Lauf den direkten Nachbarn statt lane.OnPath, eine Frage-Lane kann so Ziel werden; älter als dieses Ticket, new ticket
   note: elsewhere: hooks/register.tsx closeAcceptance schließt auch das Acceptance-Pane eines anderen Tickets, das inzwischen geöffnet wurde; älter als dieses Ticket, new ticket
   note: elsewhere: hooks/register.tsx jaira() meldet einen Timeout nach 30 s als "jaira did not run", obwohl der Move gelaufen sein kann; älter als dieses Ticket, new ticket
-test-verdict: "pass: round 3 over the diff since a7cfe1de2 - cockpit 631 pass, go test core/role,shipped,release,mod RC=0 (whole suite -race RC=0 in round 1); DoD 1-8 and 10 in the tree, DoD 7: note, toast and teamlead line each carry the reason for no Herdr, no spawn.sh, failed spawn.sh, ambiguous branch; DoD 9 left for the person"
-hunt-verdict: "pass: bughunt done at e06945e32, 2 change edges (no blocker, notes for the review), 0 pre-existing"
-review-verdict: "accept: DoD 1-8 und 10 erfüllt, der Blocker zu DoD 7 und die drei fix-now sind behoben; kein Blocker, zwei kleine Kanten offen; DoD 9 prüft die Person"
-review-round: 4
+test-verdict: "pass: round after the give-back, over the diff since e06945e32 - cockpit 637 pass, go vet and go test core/role,shipped,release,mod RC=0; both given-back edges covered by tests (tab working with pane '-', open old tab with no spawn.sh and with several branches); DoD 9 left for the person"
+hunt-verdict: "pass: bughunt done at 8e4142d8c, 0 change, 0 pre-existing"
+review-verdict: "accept: DoD 1-8 und 10 erfüllt, beide Kanten der Rückgabe behoben und getestet (637 Tests, 0 Fehler); kein Blocker, keine offene Kante; DoD 9 prüft die Person"
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: hooks/register.tsx handOver(), Zweig if (working) - meldet die Tab-Liste "working", das Pane danach aber kein Claude mehr, startet niemand, und Toast und Teamlead-Zeile sagen "at work ... type 'go on in build' there" und "start no other", die Notiz sagt zugleich "no claude runs in its pane any more"; per Test auf einer Kopie bestätigt, Fenster von wenigen Sekunden. Fix: bei typed "ended" den Text von lookFirst nehmen (erst in den Tab schauen), dazu ein Test mit working und paneStates "-"
-  note: edge: hooks/register.tsx handOver(), none() bei fehlendem spawn.sh und bei mehreren möglichen Branches - der Tab des alten, ruhenden Workers bleibt offen, das steht nur in der Notiz ("old tab left open"); Toast und Teamlead-Zeile sagen "start its worker ... by hand", so kann ein zweiter Worker neben dem alten entstehen; per Test auf einer Kopie bestätigt. Fix: den offenen Tab in beide Texte aufnehmen, wenn tab gesetzt ist, dazu ein Test
-  note: limit: auf dem ausgelieferten Board weckt Accept nie jemanden: nach human nennt jaira keine next_lane (core/lane/next.go), nach signoff kommt done; es greift nur auf Boards mit einer Freigabe-Lane in der Mitte, so steht es auch in den Notes
+  note: limit: auf dem ausgelieferten Board weckt Accept nie jemanden: nach human nennt jaira keine next_lane (core/lane/next.go), nach signoff kommt done; es greift nur auf Boards mit einer Freigabe-Lane in der Mitte (bei der Rückgabe angenommen)
   note: elsewhere: hooks/board.ts snapshotOf - hinter einer Freigabe-Lane nimmt der Lauf den direkten Nachbarn statt lane.OnPath, eine Frage-Lane kann so Ziel werden; älter als dieses Ticket, new ticket
   note: elsewhere: hooks/register.tsx closeAcceptance schließt auch das Acceptance-Pane eines anderen Tickets, das inzwischen geöffnet wurde; älter als dieses Ticket, new ticket
   note: elsewhere: hooks/register.tsx jaira() meldet einen Timeout nach 30 s als "jaira did not run", obwohl der Move gelaufen sein kann; älter als dieses Ticket, new ticket
 review-check: |-
   1. In einem Tab unter Herdr in ein Repository gehen, dessen Board eine Freigabe-Lane in der Mitte hat (z. B. script-approval, danach voice), und dort starten: claude --plugin-dir /home/alex/projects/.worktrees/jaira-az549x/core/mod/builtin/jaira-cockpit
   2. (seen by a person, DoD 9) Ein Ticket nehmen, das in dieser Freigabe-Lane wartet und dessen Worker-Tab <ID>/worker noch offen ist. Im Cockpit seine Acceptance öffnen und Execute drücken.
-  3. In den Tab <ID>/worker schauen: dort steht "[jaira-cockpit] The person accepted ticket <ID>: ... Go on in <Lane>", und der Worker arbeitet los. Es gibt keinen zweiten Worker-Tab.
-  4. jaira show <ID> eingeben: die letzte cockpit-Notiz sagt "goes on with the old worker - ...". War der Cache des Workers kalt, ist stattdessen der alte Tab zu, genau ein neuer offen, und die Notiz sagt "a new worker".
+  3. In den Tab <ID>/worker schauen: dort steht "[jaira-cockpit] The person accepted ticket <ID>: ... Go on in <Lane>", und der Worker arbeitet los. Es gibt keinen zweiten Worker-Tab. War sein Cache kalt oder Claude dort beendet, ist stattdessen der alte Tab zu und genau ein neuer offen.
+  4. jaira show <ID> eingeben: die letzte cockpit-Notiz sagt "goes on with the old worker - ..." oder, im zweiten Fall, "goes on with a new worker - ...".
   5. Dasselbe mit einem anderen Ticket in einer Claude-Session ohne Herdr: das Ticket ist verschoben, kein Worker startet, und der Toast endet auf "no worker started: no Herdr in this session".
   6. Alles Übrige decken Tests ab: cd /home/alex/projects/.worktrees/jaira-az549x/core/mod/builtin/jaira-cockpit && claude plugin test . - am Ende steht "0 fail" (gut 2 Minuten).
 ---
@@ -81,7 +82,8 @@ review-check: |-
   proof: tests/board.test.ts "Accept in the middle of the board hands the ticket to a worker" > no Herdr; no spawn.sh; a spawn.sh that fails; several branches that could be its own: Grund in Notiz, Toast und Teamlead-Zeile; hooks/register.tsx handOver() none()
 - [x] Ein zweiter Druck auf ein schon verschobenes Ticket und ein Accept, das unterwegs in einer Freigabe-Lane stehen bleibt, wecken und starten keinen Worker; Test
   proof: tests/board.test.ts "Accept in the middle of the board hands the ticket to a worker" > a ticket somebody else moved first; a chain of approvals that stops partway wakes nobody
-- [ ] seen by a person: im Cockpit unter Herdr ein Ticket aus einer Freigabe-Lane mitten im Board annehmen (z. B. script-approval -> voice, offener Worker-Tab) - der Worker bekommt die Zeile und arbeitet weiter
+- [x] seen by a person: im Cockpit unter Herdr ein Ticket aus einer Freigabe-Lane mitten im Board annehmen (z. B. script-approval -> voice, offener Worker-Tab) - der Worker bekommt die Zeile und arbeitet weiter
+  proof: seen by Sascha in the cockpit
 - [x] Ein Worker-Tab, in dem kein Claude mehr laeuft, zaehlt nicht als lebender Worker: nichts wird in die Shell getippt, genau ein neuer startet; Test
   proof: tests/board.test.ts "Accept in the middle of the board hands the ticket to a worker" > the tab / the pane alone / the pane, once the text is in, says no claude runs in it any more; hooks/sessions.ts claudeIn(), hooks/register.tsx paneState()
 
@@ -143,3 +145,17 @@ angenommen:
 - **2026-12-22 08:56 · Sascha** — cockpit: given back to nobody (no worker started) - herdr tab list failed: herdr-hc.sh: tab list incomplete: hc get gave no answer for t2z7 t2z9 t2zg t2zp t2zr t2zs t2zt; the tab state could not be read, so no worker started and nothing typed
 - **2026-12-22 08:56 · Sascha** — teamlead 2026-12-22: Rueckgabe an den alten Worker geschickt (SendMessage), sein Cache ist warm; das Cockpit konnte die Tab-Liste nicht lesen und hatte niemanden gestartet.
 - **2026-12-22 08:59 · Sascha** — Rueckgabe abgearbeitet, nur die zwei Kanten: (1) Tab 'working', Pane ohne Claude -> unsure() mit lookFirst; (2) none() bei fehlendem spawn.sh und mehreren Branches nennt den offenen alten Tab in Toast, Teamlead-Zeile und Notiz. Rest wie angenommen gelassen.
+- **2026-12-22 08:59 · Sascha** — waiting: bug hunt nach der Rueckgabe (subagent), seit 09:59
+- **2026-12-22 09:02 · Sascha** — hunt report: 0 findings, no notes written | read as a diff since e06945e32: register.tsx (handOver), board.test.ts, shipped.sha256; the other 5 files of the list are unchanged since then; callers accepting/givingBack, typeInto, spawnWorker, sessions.ts and herdr-hc.sh read as context; ran: claude plugin test (637 pass, exit 0) | not checked: a real Herdr or Herdr App terminal whose claude ends while its tab still says working - only the mocked pane states of the tests; the hunter saw the ticket's goal and context by mistake before reading the role, so this hunt was not fully blind
+- **2026-12-22 09:02 · Sascha** — bughunt: done at 8e4142d8c - 0 findings (0 change, 0 pre-existing) in 8 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/AZ549X.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256
+- **2026-12-22 09:02 · Sascha** — bughunt: done at 8e4142d8c - 0 findings (0 change, 0 pre-existing) in 9 files (3 changed since the last hunt, 6 unchanged; corrects the count in the two notes above), follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/AZ549X.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256
+- **2026-12-22 09:03 · Sascha** — waiting: review nach der Rueckgabe (eigener Tab, run-lane.sh), seit 10:03
+- **2026-12-22 09:06 · Sascha** — review: '-' am echten Herdr App geprüft (nur gelesen): bei einem Worker-Tab ohne Claude ist im Vordergrund bash und tab list wie pane get sagen '-'; bei einem laufenden sagen beide claude/working. claudeIn() und paneState() lesen das richtig. 8e4142d8c ist noch nicht gepusht.
+- **2026-12-22 09:06 · Sascha** — review: done at 8e4142d8c
+- **2026-12-22 09:07 · Sascha** — report: beide zurueckgegebenen Kanten behoben (8e4142d8c, neuer Commit, nichts umgeschrieben), gepusht | signoff, context 335k of 1000k, cache warm 60 min nach der letzten Antwort | offen: nur DoD 9 (ein Klick unter Herdr, review-check) fuer eine Person
+- **2026-12-22 09:10 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: auf dem ausgelieferten Board weckt Accept nie jemanden: nach human nennt jaira keine next_lane (core/lane/next.go), nach signoff kommt done; es greift nur auf Boards mit einer Freigabe-Lane in der Mitte (bei der Rückgabe angenommen)
+- note: elsewhere: hooks/board.ts snapshotOf - hinter einer Freigabe-Lane nimmt der Lauf den direkten Nachbarn statt lane.OnPath, eine Frage-Lane kann so Ziel werden; älter als dieses Ticket, new ticket
+- note: elsewhere: hooks/register.tsx closeAcceptance schließt auch das Acceptance-Pane eines anderen Tickets, das inzwischen geöffnet wurde; älter als dieses Ticket, new ticket
+- note: elsewhere: hooks/register.tsx jaira() meldet einen Timeout nach 30 s als "jaira did not run", obwohl der Move gelaufen sein kann; älter als dieses Ticket, new ticket
+- **2026-12-22 09:10 · Sascha** — cockpit: accepted by the person, signoff -> done
