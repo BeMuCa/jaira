@@ -4,6 +4,7 @@
     addLane, adoptLane, fetchLaneEditor, fetchLaneFile, moveLane, newLane, publishLane, refreshLane, removeLane, saveLaneFile,
     type LaneEditor, type LaneFile, type LaneRow,
   } from '@/entities/lane';
+  import { createShown } from '@/shared/lib/shown';
 
   // The terminal's lane screen, in the browser: reorder, remove, add from the
   // catalogue, make a lane, edit its file, publish, pull a drifted lane back from
@@ -27,61 +28,69 @@
   let edit = $state<Edit | null>(null);
   let editError = $state('');
   let stale = $state(false); // the save was refused because the file changed meanwhile
-  let reading = 0;
+  // Moves when the repo changes or the editor is closed: a late answer then
+  // leaves the screen alone.
+  let visit = 0;
 
-  async function load() {
-    const mine = ++reading;
-    try {
-      const d = await fetchLaneEditor(repo);
-      if (mine !== reading) return;
-      data = d;
-      loadError = '';
-    } catch (e) {
-      if (mine === reading) loadError = (e as Error).message;
-    }
-  }
+  const shown = createShown(fetchLaneEditor, (x) => {
+    data = x.data;
+    loadError = x.error;
+  });
   $effect(() => {
-    void repo;
-    untrack(load);
+    const r = repo;
+    untrack(() => {
+      edit = null;
+      editError = '';
+      stale = false;
+      removing = '';
+      adopting = '';
+      msg = null;
+      busy = false;
+      void shown.load(r);
+    });
+    return () => {
+      visit++;
+    };
   });
 
   // One action at a time: its answer is the editor as it reads now.
-  async function act(fn: () => Promise<LaneEditor>): Promise<LaneEditor | null> {
+  async function act(fn: () => Promise<LaneEditor>) {
+    const mine = visit;
     busy = true;
     msg = null;
     try {
-      const d = await fn();
-      reading++; // an older read must not replace this answer
-      data = d;
-      if (d.message) msg = { text: d.message, error: !!d.message_error };
+      const d = await shown.write(fn);
       onwrite();
-      return d;
+      if (!d || mine !== visit) return;
+      if (d.message) msg = { text: d.message, error: !!d.message_error };
     } catch (e) {
-      msg = { text: (e as Error).message, error: true };
-      void load(); // a refusal can mean what the page shows is out of date
-      return null;
+      if (mine === visit) msg = { text: (e as Error).message, error: true };
     } finally {
-      busy = false;
-      removing = '';
-      adopting = '';
+      if (mine === visit) {
+        busy = false;
+        removing = '';
+        adopting = '';
+      }
     }
   }
 
   const move = (l: LaneRow, delta: -1 | 1) => act(() => moveLane(repo, l.id, delta));
 
   async function openEdit(l: LaneRow) {
+    const mine = visit;
     busy = true;
     msg = null;
     try {
       const f: LaneFile = await fetchLaneFile(repo, l.id);
+      if (mine !== visit) return;
       edit = { mode: 'edit', id: l.id, content: f.content, version: f.version, builtin: f.builtin, path: f.path };
       editError = '';
       stale = false;
       void reveal();
     } catch (e) {
-      msg = { text: (e as Error).message, error: true };
+      if (mine === visit) msg = { text: (e as Error).message, error: true };
     } finally {
-      busy = false;
+      if (mine === visit) busy = false;
     }
   }
 
@@ -105,35 +114,39 @@
     e.preventDefault();
     if (!edit) return;
     const cur = edit;
+    const mine = visit;
     busy = true;
     editError = '';
     stale = false;
     try {
-      const d = cur.mode === 'new' ? await newLane(repo, cur.content) : await saveLaneFile(repo, cur.id, cur.content, cur.version);
-      reading++;
-      data = d;
-      msg = d.message ? { text: d.message, error: !!d.message_error } : null;
+      const d = await shown.write(() => (cur.mode === 'new' ? newLane(repo, cur.content) : saveLaneFile(repo, cur.id, cur.content, cur.version)));
       onwrite();
+      if (!d || mine !== visit) return;
+      msg = d.message ? { text: d.message, error: !!d.message_error } : null;
       // The file stays open on what was saved; a new lane becomes an edit of itself.
       edit = { ...cur, mode: 'edit', id: d.id ?? cur.id, version: d.version ?? cur.version };
     } catch (err) {
+      if (mine !== visit) return;
       // Under the textarea, in the server's words; the file on disk is as it was.
       editError = (err as Error).message;
       stale = (err as { status?: number }).status === 409;
     } finally {
-      busy = false;
+      if (mine === visit) busy = false;
     }
   }
 
   async function reloadFile() {
-    if (!edit || edit.mode !== 'edit') return;
+    const cur = edit;
+    if (!cur || cur.mode !== 'edit') return;
     try {
-      const f = await fetchLaneFile(repo, edit.id);
-      edit = { ...edit, content: f.content, version: f.version, builtin: f.builtin, path: f.path };
+      const f = await fetchLaneFile(repo, cur.id);
+      // Another repo, Close or another file since: not this one's answer.
+      if (edit !== cur) return;
+      edit = { ...cur, content: f.content, version: f.version, builtin: f.builtin, path: f.path };
       editError = '';
       stale = false;
     } catch (err) {
-      editError = (err as Error).message;
+      if (edit === cur) editError = (err as Error).message;
     }
   }
 

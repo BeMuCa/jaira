@@ -1,0 +1,72 @@
+---
+id: 01MAEAJ11SE2RQ4AN06D0Z7V07
+title: "Web lane editor shows and saves the previous repo's lanes after a repo switch"
+status: critique
+ready: true
+creator: Kinan
+assignee: Kinan
+goal: The lane editor on the web Settings page only ever shows and writes the repo in the address.
+context: |-
+  Switch repos on the web Settings page and the lane editor can show the other repo's lanes.
+  Where: core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte. act(), save(), openEdit() and reloadFile() apply their answer without checking which repo is shown.
+  Seen 2026-12-22 in Chromium with two repos: 'Move right' in repo one stalled, switch to repo two, answer let through: repo two shows repo one's lane order until the page is opened again.
+  Also seen: a lane file opened with Edit in repo one stays open after the switch. From the code: its Save then goes to repo two; an unchanged-version check refuses most edits, but a new lane would be created in repo two.
+  Same class as CF12T1 (settings rows) and 7JB5TH (roadmap). CF12T1 adds core/web/ui/src/shared/lib/shown.ts for it; reuse that here.
+  Older than CF12T1, came with 095710.
+definition-of-done: "an answer or refusal of act(), save(), openEdit() or reloadFile() for a repo no longer shown changes nothing on screen; test"
+tags:
+  - web
+blocked-by: []
+related: []
+follows: 01MAD5QC7QA7YAADA2KMCF12T1
+commits: []
+created-at: 2026-12-22T07:30:52Z
+updated-at: 2026-12-22T10:56:15Z
+updated-by: Kinan
+claimed-by: DZQ75T-1165988
+claimed-at: 2026-12-22T10:07:43Z
+outcome-what: The lane editor reads and writes through createShown; a repo switch closes the open file and its questions and frees the buttons; openEdit and Reload ignore answers that are no longer theirs.
+outcome-why: "Late answers of the repo left behind were shown in the next one, and an open file could be saved into it."
+outcome-resolves: "Late answers and refusals change nothing in the other repo, nothing typed carries over, coming back shows the saved order. Checked: concurrency (late answers, switch while out), error paths (refusals after switch), unusual input (Close or another file during Reload), permissions (no change)."
+---
+
+# Web lane editor shows and saves the previous repo's lanes after a repo switch
+
+## Definition of Done
+
+- [x] an answer or refusal of act(), save(), openEdit() or reloadFile() for a repo no longer shown changes nothing on screen; test
+  proof: e2e 'a late move/Edit/Save/Reload answer or refusal of a repo left behind changes nothing in the lane editor' (7 tests, core/web/ui/e2e/move.e2e.ts)
+- [x] a repo switch closes an open lane file and its remove and adopt questions, so nothing typed for repo one can be saved into repo two; test
+  proof: e2e 'a repo switch closes the lane file and its questions'
+- [x] npm test and npm run e2e green; dist rebuilt from source; release note line in core/release/notes/<ID>.md
+  proof: npm test 471/471; e2e 94/94 Chromium and Firefox; core/web/ui/dist rebuilt; core/release/notes/0Z7V07.md
+- [x] while an action of repo one is still out, repo two's buttons work at once; coming back to repo one shows what that action saved, not the order from before it; browser test
+  proof: Move right and Edit enabled in repo two while repo one is held (the late-answer e2e tests); 'a move still out when the repo is left is shown on coming back'
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] Do this after AD3K6D. core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte: replace load(), reading and its $effect by const shown = createShown(fetchLaneEditor, (x) => { data = x.data; loadError = x.error; }) from @/shared/lib/shown, as SettingsPage does. Do not change shown.ts and do not wrap the editor in {#key repo}.
+- [x] core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte: add let visit = 0 ('moves when the repo changes or the editor is closed: a late answer then leaves the screen alone') and one $effect: const r = repo; untrack(() => { edit = null; editError = ''; stale = false; removing = ''; adopting = ''; msg = null; busy = false; void shown.load(r); }); return () => { visit++; }. The cleanup runs on a repo switch and when the page is left.
+- [x] core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte act(): const mine = visit; busy = true; msg = null; try { const d = await shown.write(fn); onwrite(); if (!d || mine !== visit) return; if (d.message) msg = ... } catch (e) { if (mine === visit) msg = the error } finally { if (mine === visit) { busy = false; removing = ''; adopting = ''; } }. Drop its own load() and reading++ (shown.write reads again by itself) and return nothing: no caller uses the value. onwrite() stays before the check, as in SettingsPage.
+- [x] core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte save(): const mine = visit beside const cur = edit; await shown.write(() => cur.mode === 'new' ? newLane(...) : saveLaneFile(...)); onwrite(); if (!d || mine !== visit) return; then msg and edit as now. In catch return first when mine !== visit; in finally clear busy only when mine === visit.
+- [x] core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte openEdit(): const mine = visit; after the await return when mine !== visit, before edit is set and reveal() is called (reveal looks up #lane-file in the whole page and would scroll and focus the other repo's file); same check in catch and for busy in finally. reloadFile(): const cur = edit; after the await and in catch return when edit !== cur, which covers a switch, Close and another file opened meanwhile; build the new edit from cur.
+- [x] core/web/ui/e2e/move.e2e.ts, after the settings tests, on repoTwo() and holdBack(): one loop of tests 'a late <what> of a repo left behind changes nothing in the lane editor' for: move answered (POST .../move), move refused, Edit answered (GET .../file), Edit refused, Save answered (PUT .../file), Save refused, Reload from disk answered. Put repo one's key into the holdBack pattern, or it also holds repo two's requests. Each: start it in repo one, toTwo, wait for model-of-two and the lane list, remember the innerText of section[aria-label=Lanes], check a Move right and an Edit button are enabled there, release, then the text is the same and #lane-file is absent. For Reload first answer one PUT with 409 so the button shows. For the Edit answer open a file in repo two before the release and check instead that its textarea content and the focus stay.
+- [x] same file: test 'a repo switch closes the lane file and its questions': in repo one press Remove on a lane (question open), New lane... with text typed; toTwo: no #lane-file, no 'Keep' button. Same for Adopt...: before opening the page write one lane file under .jaira/shared/mate/ of both repos and under home/.jaira/lanes, press Adopt... in repo one, toTwo: no Overwrite button; delete exactly those three files at the end. Test 'a move still out when the repo is left is shown on coming back': hold the move, toTwo, toOne, release: the list has the new order. Put moved lanes back at the end.
+- [x] Release note core/release/notes/0Z7V07.md, one line: save an open lane file on the web Settings page before you switch repositories; the switch now closes it, and the lane editor shows and writes only the repository in the address.
+- [x] npm test; npm run build (dist); npm run e2e in Chromium and Firefox; commit fix(0Z7V07).
+
+## Progress
+- **2026-12-22 10:14 · Kinan** — Planned. Two parts: the lanes come from createShown (the rule CF12T1 and 7JB5TH use), the rest of the screen is reset on a switch and guarded by a counter, visit.
+Why a counter and not a compare of repo names: one, two, one again has the same name, but the answer belongs to the earlier visit and would close a question asked since.
+Why not {#key repo}: a fresh editor would drop the late answer and could keep showing the order it read before that write landed. It also would not stop openEdit(), whose reveal() finds #lane-file by id in the whole page.
+busy must be reset on the switch, or a stalled request of repo one locks repo two's buttons.
+Unit tests: shown.test.ts already covers the data rule; the new code is wiring in a component, so it is proven in the browser.
+Left as it is, not part of this ticket: Close pressed while a save is out opens the file again when the answer lands.
+- **2026-12-22 10:56 · Kinan** — Built as planned. Without the fix 8 of the 9 new tests fail, mostly already at the busy check; 'a move still out ... shown on coming back' passes without it, because the old code showed the late answer too. With the visit guards removed only Edit, Edit refusal and Reload fail: createShown already drops late move and Save answers of another repo. Untested: the one-two-one case the visit counter exists for. Close pressed while a save is out still reopens the file (left as planned).

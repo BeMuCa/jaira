@@ -1441,6 +1441,123 @@ test('a pick whose answer is lost shows what was saved', async () => {
   await patchElsewhere(one, { language: was });
 });
 
+const editor = () => page.locator('section[aria-label="Lanes"]');
+const laneRow = (i: number) => editor().locator('ol li').nth(i);
+const textarea = () => page.getByRole('textbox', { name: 'Lane file' });
+const lanesOf = (key: string) =>
+  page.evaluate(async (k) => ((await (await fetch(`/api/repos/${k}/lane-editor`)).json()) as { lanes: { id: string }[] }).lanes.map((l) => l.id), key);
+const moveElsewhere = (key: string, id: string, delta: number) =>
+  page.evaluate(async ([k, id, delta]) => {
+    const res = await fetch(`/api/repos/${k}/lane-editor/lanes/${id}/move`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delta }) });
+    if (!res.ok) throw new Error(await res.text());
+  }, [key, id, delta] as const);
+
+// Switches to repo two and waits for its own editor.
+async function lanesOfTwo(toTwo: () => Promise<unknown>) {
+  await toTwo();
+  await until(async () => (await page.locator('#set-model').inputValue()) === 'model-of-two' && (await laneRow(0).count()) === 1, 'repo two never shown');
+}
+
+for (const [what, method, path, refuse] of [
+  ['move answer', 'POST', 'lanes/[^/]+/move', false],
+  ['move refusal', 'POST', 'lanes/[^/]+/move', true],
+  ['Edit answer', 'GET', 'lanes/[^/]+/file', false],
+  ['Edit refusal', 'GET', 'lanes/[^/]+/file', true],
+  ['Save answer', 'PUT', 'lanes/[^/]+/file', false],
+  ['Save refusal', 'PUT', 'lanes/[^/]+/file', true],
+  ['Reload answer', 'GET', 'lanes/[^/]+/file', false],
+] as const) {
+  test(`a late ${what} of a repo left behind changes nothing in the lane editor`, async () => {
+    const { one, toTwo } = await repoTwo();
+    const [id] = await lanesOf(one);
+    await laneRow(0).waitFor();
+    // Only repo one's requests are held.
+    const held = new RegExp(`/repos/${one}/lane-editor/${path}$`);
+    const move = what.startsWith('move');
+    if (what.startsWith('Save') || what === 'Reload answer') {
+      await laneRow(0).getByRole('button', { name: 'Edit' }).click();
+      await textarea().waitFor();
+    }
+    if (what === 'Reload answer') {
+      await page.route((u) => held.test(u.pathname), (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 409, json: { error: 'changed' } }) : r.fallback()));
+      await editor().getByRole('button', { name: 'Save', exact: true }).click();
+      await editor().getByRole('button', { name: 'Reload from disk' }).waitFor();
+    }
+    const release = await holdBack(method, held, refuse);
+    if (move) await page.getByRole('button', { name: `Move ${id} right` }).click();
+    else if (what.startsWith('Edit')) await laneRow(0).getByRole('button', { name: 'Edit' }).click();
+    else if (what.startsWith('Save')) await editor().getByRole('button', { name: 'Save', exact: true }).click();
+    else await editor().getByRole('button', { name: 'Reload from disk' }).click();
+
+    await lanesOfTwo(toTwo);
+    assert.ok(await laneRow(0).getByRole('button', { name: /^Move .* right$/ }).isEnabled(), 'Move right waits for repo one');
+    assert.ok(await laneRow(0).getByRole('button', { name: 'Edit' }).isEnabled(), 'Edit waits for repo one');
+    if (what === 'Edit answer') {
+      await laneRow(1).getByRole('button', { name: 'Edit' }).click();
+      await textarea().waitFor();
+      await until(() => textarea().evaluate((t) => t === document.activeElement), 'the file of repo two never focused');
+      const own = await textarea().inputValue();
+      await release();
+      assert.equal(await textarea().inputValue(), own);
+      assert.ok(await textarea().evaluate((t) => t === document.activeElement), 'the focus left the file');
+    } else {
+      const before = await editor().innerText();
+      await release();
+      assert.equal(await editor().innerText(), before);
+      assert.equal(await page.locator('#lane-file').count(), 0);
+    }
+    await page.unrouteAll();
+    if (what === 'move answer') await moveElsewhere(one, id, -1);
+  });
+}
+
+test('a repo switch closes the lane file and its questions', async (t) => {
+  const { one, toOne, toTwo } = await repoTwo();
+  const lane = '---\nid: mate-check\nname: Mate check\ndescription: d\nagentic: false\n---\n\n# Prompt\n\np\n';
+  const files = [join(repo, '.jaira', 'shared', 'mate'), join(root, 'two', '.jaira', 'shared', 'mate'), join(env.JAIRA_HOME!, 'lanes')].map((dir) => {
+    mkdirSync(dir, { recursive: true });
+    return join(dir, 'mate-check.md');
+  });
+  t.after(() => files.forEach((f) => rmSync(f, { force: true })));
+  const [id] = await lanesOf(one);
+  const switched = async () => {
+    await lanesOfTwo(toTwo);
+    assert.deepEqual(
+      [await page.locator('#lane-file').count(), await editor().getByRole('button', { name: 'Keep' }).count(), await editor().getByRole('button', { name: 'Overwrite' }).count()],
+      [0, 0, 0],
+    );
+    await toOne();
+    await laneRow(0).waitFor();
+  };
+
+  await laneRow(0).getByRole('button', { name: 'Remove' }).click();
+  await editor().getByRole('button', { name: 'New lane…' }).click();
+  await textarea().fill('typed for repo one');
+  assert.equal(await editor().getByRole('button', { name: 'Keep' }).count(), 1, id);
+  await switched();
+
+  for (const f of files) writeFileSync(f, lane);
+  await page.reload();
+  await editor().getByRole('button', { name: 'Adopt…' }).click();
+  await editor().getByRole('button', { name: 'Overwrite' }).waitFor();
+  await switched();
+});
+
+test('a move still out when the repo is left is shown on coming back', async () => {
+  const { one, toOne, toTwo } = await repoTwo();
+  const [id, next] = await lanesOf(one);
+  await laneRow(0).waitFor();
+  const release = await holdBack('POST', new RegExp(`/repos/${one}/lane-editor/lanes/[^/]+/move$`));
+  await page.getByRole('button', { name: `Move ${id} right` }).click();
+  await lanesOfTwo(toTwo);
+  await toOne();
+  await laneRow(0).locator('code', { hasText: id }).waitFor();
+  await release();
+  await until(async () => (await laneRow(0).locator('code').first().innerText()) === next, 'the order from before the move is shown');
+  await page.unrouteAll();
+  await moveElsewhere(one, id, -1);
+});
+
 // The roadmap of two repositories, a milestone of its own in each. Every call
 // makes new names: the second repository keeps them in the running server.
 let round = 0;
