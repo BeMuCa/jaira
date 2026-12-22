@@ -983,9 +983,7 @@ func TestReapTearsDownWhatTheSetupBuilt(t *testing.T) {
 				if c.noTimeout {
 					dir = pathWithout(t, r.env, "timeout", "gtimeout")
 				} else {
-					// macOS runners have neither timeout nor gtimeout: one
-					// last on PATH, so the host's own still goes first.
-					dir += string(os.PathListSeparator) + stubTimeout(t, r)
+					dir = pathWithTimeout(t, r)
 				}
 				if c.fakeTimeout {
 					fake := t.TempDir()
@@ -1057,6 +1055,14 @@ func pathOf(env []string) string {
 		}
 	}
 	return path
+}
+
+// pathWithTimeout is the rig's PATH with a timeout(1) last on it, so the
+// host's own still goes first: macOS runners have neither timeout nor
+// gtimeout, and reap.sh calls no teardown without one.
+func pathWithTimeout(t *testing.T, r *reapRig) string {
+	t.Helper()
+	return pathOf(r.env) + string(os.PathListSeparator) + stubTimeout(t, r)
 }
 
 // stubTimeout is a directory holding a timeout(1) that takes -k as

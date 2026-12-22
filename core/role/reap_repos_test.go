@@ -208,6 +208,7 @@ func TestReapWithNamedRepositoriesReaps(t *testing.T) {
 			r.answer(t, "jaira", "MERGED "+r.commit(t, r.wt))
 		},
 		"a teardown that removes the worktree there itself": func(t *testing.T, r *reposRig) {
+			r.env = append(r.env, "PATH="+pathWithTimeout(t, r.reapRig))
 			p := filepath.Join(r.repo, ".jaira", "worktree-teardown")
 			body := "#!/bin/sh\ngit -C '" + r.sub + "' worktree remove '" + r.subwt + "'\n"
 			if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
