@@ -93,6 +93,9 @@ type World = {
   contains: Record<string, string[]>
   // What the plugin submitted to this session's conversation itself.
   submitted: string[]
+  // What rode along with each message that entered, and whether one is refused.
+  contexts: string[][]
+  drops: boolean
   // The panes the plugin opened, and closed, by id and title.
   opened: { id: string; title?: string; focus?: boolean }[]
   closed: string[]
@@ -104,7 +107,7 @@ type World = {
   prs: unknown[] | null
   origin: string | null
   forge: string
-  next: string[]
+  next: (string | object)[]
   // `git branch --list '*/<slug>'`, read where the ticket has no worktree.
   branches: string[]
   // `git log --format=%s master..<branch>`; the commits on branches the
@@ -244,6 +247,8 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     hunts: {},
     contains: {},
     submitted: [],
+    contexts: [],
+    drops: false,
     prReads: [],
     opened: [],
     closed: [],
@@ -308,6 +313,8 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('session.receive', ($, e) => ({ text: e.text }))
   on('prompt.submit', ($, e) => {
     if (e.origin.kind === 'plugin') w.submitted.push(e.text)
+    w.contexts.push([...(e.context ?? [])])
+    if (w.drops) return { drop: 'refused beneath' }
     return { text: e.text, origin: e.origin }
   })
   on('turn.complete', ($, e) => ({ text: e.answer, ...(e.usage ? { usage: e.usage } : {}) }))
@@ -402,7 +409,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'move' && !args.includes('--force') && /^0\.3\.[0-6]$/.test(w.version)) {
       return { value: { exitCode: 3, stdout: '', stderr: 'jaira: lane "signoff" is a human checkpoint; use --force', isStdoutTruncated: false, isStderrTruncated: false } }
     }
-    if (cmd === 'jaira' && args[0] === 'note' && w.noteFails && args[2]?.startsWith('Given back')) {
+    if (cmd === 'jaira' && args[0] === 'note' && w.noteFails && /^(Given back|cockpit: accepted)/.test(args[2] ?? '')) {
       return { value: { exitCode: 1, stdout: '', stderr: 'jaira: ticket file is locked', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'dod' && args[2] === w.dodFails) return { value: { exitCode: 3, stdout: '', stderr: 'jaira: the board is locked', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -476,7 +483,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     }
     if (cmd === 'gh' || cmd === 'glab') return ok(JSON.stringify(w.prs))
     if (cmd === 'jaira' && args[0] === 'next' && w.nextFails) return failed('jaira: board unreadable')
-    if (cmd === 'jaira' && args[0] === 'next') return ok(JSON.stringify({ count: w.next.length, tickets: w.next.map(handle => ({ handle })) }))
+    if (cmd === 'jaira' && args[0] === 'next') return ok(JSON.stringify({ count: w.next.length, tickets: w.next.map(x => (typeof x === 'string' ? { handle: x } : x)) }))
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsFail !== undefined) return failed(w.tabsFail)
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsIncomplete !== undefined) return { value: { exitCode: 3, stdout: JSON.stringify({ result: { tabs: w.tabs } }), stderr: w.tabsIncomplete, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list') return ok(JSON.stringify({ result: { tabs: w.tabs } }))
@@ -576,6 +583,11 @@ async function quietly($: Test$, band: Pressable, id: string, w?: World) {
   }
   return pane
 }
+// What a press left for later instead of waking the session: the lines kept
+// on the tickets, oldest first.
+const inPassing = (w: World) => [...w.store.values()].flat()
+  .filter((x): x is { at: string; brief: string; text: string } => (x as { brief?: string } | null)?.brief !== undefined)
+  .sort((a, b) => a.at.localeCompare(b.at)).map(x => x.text)
 async function pressAccept($: Test$, band: Pressable, id: string, w?: World) {
   const pane = await quietly($, band, id, w)
   await pane.press({ key: `execute-${id}` })
@@ -1165,11 +1177,11 @@ describe('waiting for you', () => {
     for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
     expect(said(w)[0]).toMatch(/^jaira-cockpit: T8QS1Y stands still in critique: its worker's tab is idle and nothing new came for 20 min\./)
-    for (let i = 0; i < 30; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 5; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
     // The ticket moves, and stops again.
-    w.tickets.splice(w.tickets.findIndex(x => (x as { handle: string }).handle === 'T8QS1Y'), 1, still('T8QS1Y', '1970-01-01T01:14:00Z'))
-    for (let i = 0; i < 30; i++) await w.clock.advance(60_000)
+    w.tickets.splice(w.tickets.findIndex(x => (x as { handle: string }).handle === 'T8QS1Y'), 1, still('T8QS1Y', '1970-01-01T00:49:00Z'))
+    for (let i = 0; i < 22; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(2)
   })
 
@@ -1547,7 +1559,8 @@ describe('waiting for you', () => {
     await (await $.ui.mount(EXPLANATION('Explanation of MG677R'))).press({ key: 'pick-MG677R-2' })
     expect(ran(w, 'jaira', 'note').map(r => r[3])).toEqual(['decision: 2) accept it as it is', 'cockpit: accepted by the person, signoff -> done'])
     expect(ran(w, 'jaira', 'move', 'MG677R', '--to', 'done', '--force')).toHaveLength(1)
-    expect(w.submitted).toEqual(['jaira-cockpit: MG677R: accepted, signoff -> done (Person, Cockpit)'])
+    expect(w.submitted).toEqual([])
+    expect(inPassing(w)).toEqual(['jaira-cockpit: MG677R: accepted, signoff -> done (Person, Cockpit)'])
   })
 
   // M5JSE9: mid-board the decision answers the question: it is cleared before
@@ -1942,7 +1955,6 @@ describe('after Accept', () => {
     w.next = ['T8QS1Y', 'AB12CD']
     await press($, w)
     // Which ticket runs next is the teamlead's call, never the button's (X6JHQX).
-    expect(ran(w, 'jaira', 'next')).toEqual([])
     expect(ran(w, 'bash', SPAWN)).toEqual([])
     expect(w.opened).toEqual([])
     expect(w.toasts.at(-1)).toBe('MG677R accepted: done')
@@ -2571,7 +2583,8 @@ describe('give back', () => {
     await giveBack($, w)
     expect(spawned(w)).toEqual([['--no-worktree', '--parent', 'uds:/run/lead.sock', 'mg677r', 'MG677R', 'worker', '/.worktrees/repo-mg677r']])
     expect(lastNote(w)).toContain("reports to uds:/run/lead.sock, the ticket's parent session")
-    expect(w.submitted).toEqual(['jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel, worker new MG677R/worker (pane w1:p42, on feat/mg677r) (Person, Cockpit; signoff -> in-progress)'])
+    expect(w.submitted).toEqual([])
+    expect(inPassing(w)).toEqual(['jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel, worker new MG677R/worker (pane w1:p42, on feat/mg677r) (Person, Cockpit; signoff -> in-progress)'])
   })
 
   test('a parent session that is gone: this session takes the reports, never no parent at once', async ($, on) => {
@@ -3486,6 +3499,210 @@ describe('give back with the review notes', () => {
   })
 })
 
+// W4KK5T: a press wakes the teamlead only where it has something to do; the
+// rest is told in passing, once, with the next message that reaches it anyway.
+describe('what a press costs the teamlead', () => {
+  const press = async ($: Test$, w: World) => {
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+  }
+  const LINE = 'jaira-cockpit: MG677R: accepted, signoff -> done (Person, Cockpit)'
+  const PERSON = { origin: { kind: 'composer' }, wait: false } as const
+  const ASIDE = '[jaira-cockpit] Meanwhile, nothing for you to do: accepted MG677R, signoff -> done'
+  const blockedBy = (id: string, status = 'todo') => ({ handle: 'T8QS1Y', status, blocked_by: [`01M21PJ9TQZGG6XTHCPA${id}`] })
+  const owed = (done: boolean) => ({ after_done_items: [{ n: 1, done, state: done ? 'done' : 'todo', text: 'announce it' }] })
+
+  const wakes: [string, (w: World) => void, string][] = [
+    ['another ticket can start now', w => { w.next = ['AB12CD', blockedBy('MG677R')] }, 'can start now: T8QS1Y'],
+    ['a step after done is open', w => { w.shows.MG677R = owed(false) }, 'still owed after done: announce it'],
+    ['what can start could not be read', w => { w.nextFails = true }, 'what can start now could not be read: look with jaira next --all'],
+    ['the pull request could not be opened', w => { w.ahead = 3; w.prListFails = true }, 'pull requests not checked (gh: HTTP 401'],
+    ['the note on the ticket was lost', w => { w.noteFails = true }, ''],
+  ]
+  for (const [name, set, says] of wakes) {
+    test(`Accept wakes: ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      set(w)
+      await press($, w)
+      expect(w.submitted).toHaveLength(1)
+      expect(w.submitted[0]).toStartWith(LINE)
+      expect(w.submitted[0]).toContain(says)
+      expect(inPassing(w)).toEqual([])
+    })
+  }
+
+  const quiet: [string, (w: World) => void][] = [
+    ['nothing follows from it', () => {}],
+    ['the next ticket waited for another one, or for nobody', w => { w.next = ['AB12CD', blockedBy('K7P2QX')] }],
+    ['the freed ticket sits in a person\'s lane', w => { w.next = [blockedBy('MG677R', 'signoff')] }],
+    ['every step after done is kept', w => { w.shows.MG677R = owed(true) }],
+  ]
+  for (const [name, set] of quiet) {
+    test(`Accept does not wake: ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      set(w)
+      await press($, w)
+      expect(w.submitted).toEqual([])
+      expect(inPassing(w)).toEqual([LINE])
+    })
+  }
+
+  test('Give back wakes where no worker took it', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'acceptance-MG677R' })
+    await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'fehlt' })
+    await w.clock.settle()
+    expect(w.submitted).toEqual([expect.stringMatching(/^jaira-cockpit: MG677R given back: fehlt/)])
+    expect(inPassing(w)).toEqual([])
+  })
+
+  test('a store that keeps nothing: the line wakes instead of being lost', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.storeRefuses = 'report:'
+    await press($, w)
+    expect(w.submitted).toEqual([LINE])
+  })
+
+  test('what did not wake comes with the person\'s next message, exactly once, and stays readable at the ticket', async ($, on) => {
+    const w = world(on, { herdr: true })
+    await press($, w)
+    await $.session.receive({ origin: { kind: 'peer' } as never, text: 'T8QS1Y: testing done. Waiting: bug hunt agent.' })
+    expect(w.contexts).toEqual([])
+    await $.prompt.submit({ text: 'und jetzt?', ...PERSON })
+    expect(w.contexts).toEqual([[`${ASIDE}; interim reports held back (/cockpit report <id>): T8QS1Y 1`]])
+    await $.prompt.submit({ text: 'weiter', ...PERSON })
+    expect(w.contexts.at(-1)).toEqual([])
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report MG677R all', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(text).toContain(LINE)
+  })
+
+  test('it comes with a worker\'s report that goes through, and with a line of the cockpit\'s own', async ($, on) => {
+    const w = world(on, { herdr: true })
+    await press($, w)
+    const { text } = await $.session.receive({ origin: { kind: 'peer' } as never, text: 'T8QS1Y: which one? 1) a 2) b' })
+    await $.prompt.submit({ text: text!, origin: { kind: 'peer' } as never, wait: false })
+    expect(w.contexts).toEqual([[ASIDE]])
+    // The cockpit's own line runs no hook of this mod: it carries it itself.
+    await $.session.receive({ origin: { kind: 'peer' } as never, text: 'T8QS1Y: testing done. Waiting: bug hunt agent.' })
+    w.tickets.push({ handle: 'AB12CD', title: 'asks', status: 'critique', question: 'A or B?' })
+    for (let i = 0; i < 4; i++) await w.clock.advance(60_000)
+    expect(w.submitted).toEqual([expect.stringMatching(/AB12CD: question: A or B\?[^]*\n\[jaira-cockpit\] Meanwhile, nothing for you to do: interim reports held back \(\/cockpit report <id>\): T8QS1Y 1$/)])
+  })
+
+  test('a message that was dropped, and a slash command, take nothing with them', async ($, on) => {
+    const w = world(on, { herdr: true })
+    await press($, w)
+    await $.prompt.submit({ text: '/model', command: 'model', ...PERSON } as never)
+    expect(w.contexts.at(-1)).toEqual([])
+    w.drops = true
+    await $.prompt.submit({ text: 'eins', ...PERSON })
+    w.drops = false
+    await $.prompt.submit({ text: 'zwei', ...PERSON })
+    expect(w.contexts.at(-1)).toEqual([ASIDE])
+  })
+
+  test('what another session held back is not told here', async ($, on) => {
+    const w = world(on, { herdr: true, store: { 'report:/repo:MG677R': [{ at: '2026-12-22T10:00:00Z', origin: 'cockpit', session: 'other', text: LINE, held: true, seen: true, brief: 'x' }] } })
+    await startSession($)
+    await $.prompt.submit({ text: 'hallo', ...PERSON })
+    expect(w.contexts).toEqual([[]])
+  })
+})
+
+// W4KK5T: the ticket goes before the wording. A worker that set a question may
+// still write like one that goes on, and its question then never arrived.
+describe('a ticket that waits for somebody', () => {
+  const INTERIM = 'T8QS1Y: testing done. Waiting: bug hunt agent.'
+  const receive = ($: Test$, text: string) => $.session.receive({ origin: { kind: 'peer' } as never, text })
+  const asks = (w: World, extra: object) => {
+    w.tickets.push({ handle: 'T8QS1Y', title: 'asks', status: 'critique', question: '', ...extra })
+    w.shows.T8QS1Y = { status: 'critique', question: '', ...extra }
+  }
+
+  const cases: [string, object, string][] = [
+    ['with a question set', { question: 'Welche Variante?\n1) kurz 2) lang' }, 'question: Welche Variante? 1) kurz 2) lang\n'],
+    ['in a human lane', { status: 'human' }, 'needs you: T8QS1Y waits in human\n'],
+    ['in signoff', { status: 'signoff' }, 'needs you: T8QS1Y waits in signoff\n'],
+  ]
+  for (const [name, extra, lead] of cases) {
+    test(`${name}: a message that reads like an interim report arrives, led by what is asked`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      asks(w, extra)
+      await startSession($)
+      expect((await receive($, INTERIM)).text).toBe(lead + INTERIM)
+      const long = `T8QS1Y: testing done.\n${'It reads the header once and hands the rest on. '.repeat(20)}\nWaiting: bug hunt agent.`
+      expect((await receive($, long)).text).toStartWith(`${lead}[shortened by jaira-cockpit] T8QS1Y`)
+    })
+  }
+
+  test('what the worker itself asks for goes first, said once', async ($, on) => {
+    const w = world(on, { herdr: true })
+    asks(w, { status: 'signoff' })
+    await startSession($)
+    const { text } = await receive($, `T8QS1Y done.\n${'It reads the header once and hands the rest on. '.repeat(20)}\nneeds you: try the button\njaira: T8QS1Y review -> signoff · verdict: approve`)
+    expect(text).toStartWith('needs you: try the button\n[shortened by jaira-cockpit] T8QS1Y')
+    expect(text!.match(/needs you/g)).toHaveLength(1)
+  })
+
+  test('without either it is held; a ticket that cannot be read lets it through', async ($, on) => {
+    const w = world(on, { herdr: true })
+    asks(w, {})
+    await startSession($)
+    expect(await receive($, INTERIM)).toEqual({ consumed: expect.stringContaining('T8QS1Y') })
+    w.showExit = { T8QS1Y: 1 }
+    expect((await receive($, INTERIM)).text).toBe(INTERIM)
+  })
+
+  const asked = (w: World) => w.submitted.filter(x => x.includes('not told here yet'))
+  const minutes = async (w: World, n: number) => { for (let i = 0; i < n; i++) await w.clock.advance(60_000) }
+
+  test('a question nobody told of wakes once, and a new one on the same ticket once more', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    asks(w, { question: 'A or B?' })
+    await startSession($)
+    await minutes(w, 10)
+    expect(asked(w)).toEqual(['jaira-cockpit: a question set on the board and not told here yet:\nT8QS1Y: question: A or B?'])
+    w.tickets = [SIGNOFF]
+    asks(w, { question: 'C or D?' })
+    await minutes(w, 10)
+    expect(asked(w)).toHaveLength(2)
+    expect(asked(w)[1]).toContain('T8QS1Y: question: C or D?')
+    // Answered, and asked again in the same words.
+    w.tickets = [SIGNOFF]
+    await minutes(w, 2)
+    asks(w, { question: 'C or D?' })
+    await minutes(w, 10)
+    expect(asked(w)).toHaveLength(3)
+  })
+
+  test('a question whose message arrived does not wake again', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    asks(w, { question: 'A or B?' })
+    await startSession($)
+    await receive($, INTERIM)
+    await minutes(w, 10)
+    expect(asked(w)).toEqual([])
+  })
+
+  test('a question is left to the ticket\'s parent session while that listens', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    asks(w, { question: 'A or B?' })
+    w.bodies.T8QS1Y = '- **2026-11-20 10:00 · Alex** — parent session: uds:/run/lead.sock\n'
+    w.files.set('/run/lead.sock', '')
+    await startSession($)
+    await minutes(w, 10)
+    expect(asked(w)).toEqual([])
+    w.files.delete('/run/lead.sock')
+    await minutes(w, 1)
+    expect(asked(w)).toHaveLength(1)
+  })
+})
+
 // 409XCV: the teamlead's session hears of a press in the same minute, as one
 // line, and only of a move that went through.
 describe('the line a press hands this session', () => {
@@ -3494,7 +3711,8 @@ describe('the line a press hands this session', () => {
     w.ahead = 3
     await startSession($)
     await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
-    expect(w.submitted).toEqual(['jaira-cockpit: MG677R: accepted, signoff -> done (Person, Cockpit); MG677R: opening the pull request for feat/mg677r in a Herdr tab'])
+    expect(w.submitted).toEqual([])
+    expect(inPassing(w)).toEqual(['jaira-cockpit: MG677R: accepted, signoff -> done (Person, Cockpit); MG677R: opening the pull request for feat/mg677r in a Herdr tab'])
   })
 
   test('Accept whose next step fails: still one line, since the ticket is in done', async ($, on) => {
@@ -3514,8 +3732,8 @@ describe('the line a press hands this session', () => {
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'acceptance-MG677R' })
     await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'der Branch\nfehlt   im Schluessel ' + 'x'.repeat(200) })
-    expect(w.submitted).toHaveLength(1)
-    const line = w.submitted[0]!
+    expect(w.submitted).toEqual([])
+    const line = inPassing(w)[0]!
     expect(line.startsWith('jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel xx')).toBe(true)
     expect(line).not.toContain('\n')
     expect(line.endsWith('…, worker new MG677R/worker (pane w1:p42, on feat/mg677r) (Person, Cockpit; signoff -> in-progress)')).toBe(true)
@@ -5525,9 +5743,9 @@ describe('following a pull request (CRASZS)', () => {
     expect(prReads(w)).toEqual([])
     await w.clock.advance(60_000)
     expect(prReads(w)).toEqual([['jaira', 'pr', 'feat/mg677r', '--json', '@/repo']])
-    expect(w.submitted.filter(x => x.includes('pull request #'))).toEqual([])
+    expect(inPassing(w).filter(x => x.includes('pull request #'))).toEqual([])
     await w.clock.advance(60_000)
-    expect(w.submitted.filter(x => x.includes('pull request #'))).toEqual([follow(12)])
+    expect(inPassing(w).filter(x => x.includes('pull request #'))).toEqual([follow(12)])
     await w.clock.advance(10 * 60_000)
     expect(prReads(w)).toHaveLength(2)
   })
@@ -5538,7 +5756,9 @@ describe('following a pull request (CRASZS)', () => {
     await press($)
     for (let i = 0; i < 40; i++) await w.clock.advance(60_000)
     expect(prReads(w)).toHaveLength(20)
-    expect(w.submitted.filter(x => x.includes('pull request #'))).toEqual([])
+    // Nobody else would say so: the teamlead is woken, once.
+    expect(w.submitted.filter(x => x.includes('none was found'))).toEqual(['jaira-cockpit: Accept on MG677R started the pull request for feat/mg677r, and none was found (looked for 20 minutes) - look at the tab MG677R/pr'])
+    expect(inPassing(w).filter(x => x.includes('pull request #'))).toEqual([])
   })
 
   test('jaira pr refusing (no gh, no sign-in) ends the looking at once', async ($, on) => {
@@ -5548,6 +5768,7 @@ describe('following a pull request (CRASZS)', () => {
     await press($)
     for (let i = 0; i < 5; i++) await w.clock.advance(60_000)
     expect(prReads(w)).toHaveLength(1)
+    expect(w.submitted.filter(x => x.includes('none was found'))).toEqual([expect.stringContaining('none was found (jaira pr: jaira: pr: not signed in)')])
   })
 
   test('a forge failing for a minute (exit 1) is asked again; the pull request is handed over once it answers', async ($, on) => {
@@ -5558,7 +5779,7 @@ describe('following a pull request (CRASZS)', () => {
     await w.clock.advance(60_000)
     await w.clock.advance(60_000)
     expect(prReads(w)).toHaveLength(2)
-    expect(w.submitted.filter(x => x.includes('pull request #'))).toEqual([follow(12)])
+    expect(inPassing(w).filter(x => x.includes('pull request #'))).toEqual([follow(12)])
   })
 
   test('a pull request handed over before is not handed over again, also by a later session', async ($, on) => {
@@ -5568,7 +5789,7 @@ describe('following a pull request (CRASZS)', () => {
     await press($)
     await w.clock.advance(60_000)
     expect(prReads(w)).toHaveLength(1)
-    expect(w.submitted.filter(x => x.includes('pull request #'))).toEqual([])
+    expect(inPassing(w).filter(x => x.includes('pull request #'))).toEqual([])
   })
 
   describe('.jaira/pr-when says signoff', () => {
@@ -5586,7 +5807,8 @@ describe('following a pull request (CRASZS)', () => {
       expect(moved(w)).toEqual([])
       expect(ran(w, 'bash', SPAWN)).toEqual([['bash', SPAWN, '--no-worktree', '--parent', 'uds:/tmp/cc-socks-1000/77.sock', 'mg677r', 'MG677R', 'pr', '/.worktrees/repo-mg677r', '@/.worktrees/repo-mg677r']])
       expect(w.toasts.at(-1)).toContain('MG677R stays in signoff: opening the pull request for feat/mg677r')
-      expect(w.submitted).toEqual(['jaira-cockpit: the person pressed Accept on MG677R; this board opens the pull request in signoff, so the pr lane is opening it for feat/mg677r and MG677R stays in signoff until the review round is settled'])
+      expect(w.submitted).toEqual([])
+    expect(inPassing(w)).toEqual(['jaira-cockpit: the person pressed Accept on MG677R; this board opens the pull request in signoff, so the pr lane is opening it for feat/mg677r and MG677R stays in signoff until the review round is settled'])
     })
 
     test('a pull request open and not settled: nothing moves, and the pane says what is in the way', async ($, on) => {
@@ -7035,7 +7257,8 @@ describe('Accept in the middle of the board hands the ticket to a worker', () =>
     expect(at('herdr', 'pane', 'send-text')).toBeGreaterThan(w.ran.findIndex(r => r[1] === 'move' && r.includes('--force')))
     expect(spawns(w)).toEqual([])
     expect(note(w)).toBe('cockpit: accepted by the person, script-approval -> build; goes on with the old worker - tab alive, cache warm for 55 more min, context 80k')
-    expect(w.submitted).toEqual([`${HEAD}worker that carried it K7P2QX/worker (pane w1:p9)`])
+    expect(w.submitted).toEqual([])
+    expect(inPassing(w)).toEqual([`${HEAD}worker that carried it K7P2QX/worker (pane w1:p9)`])
     expect(w.toasts.at(-1)).toBe('K7P2QX accepted: build; the worker that carried it goes on')
     expect(w.closed).toContain('cockpit-acceptance')
   })
@@ -7062,7 +7285,8 @@ describe('Accept in the middle of the board hands the ticket to a worker', () =>
       expect(closes.map(r => r[3])).toEqual(tabs.map(x => x.tab_id))
       if (closes.length > 0) expect(w.ran.indexOf(closes[0]!)).toBeLessThan(w.ran.indexOf(spawns(w)[0]!))
       expect(note(w)).toStartWith('cockpit: accepted by the person, script-approval -> build; goes on with a new worker - ')
-      expect(w.submitted).toEqual([`${HEAD}worker new K7P2QX/worker (pane w1:p42, on a new branch)`])
+      expect(w.submitted).toEqual([])
+      expect(inPassing(w)).toEqual([`${HEAD}worker new K7P2QX/worker (pane w1:p42, on a new branch)`])
       expect(w.toasts.at(-1)).toBe('K7P2QX accepted: build; a new worker goes on')
     })
   }
@@ -7080,7 +7304,8 @@ describe('Accept in the middle of the board hands the ticket to a worker', () =>
       expect(ran(w, 'herdr', 'pane', 'send-keys')).toEqual([])
       expect(ran(w, 'herdr', 'tab', 'close').map(r => r[3])).toEqual(['w1:t9'])
       expect(spawns(w)).toHaveLength(1)
-      expect(w.submitted[0]).toContain('worker new K7P2QX/worker')
+      expect(w.submitted).toEqual([])
+      expect(inPassing(w)[0]).toContain('worker new K7P2QX/worker')
     })
   }
 
@@ -7227,7 +7452,8 @@ describe('Accept in the middle of the board hands the ticket to a worker', () =>
     await acceptIt($, w)
     expect(ran(w, 'jaira', 'move', 'K7P2QX', '--to', 'draft-approval', '--force')).toHaveLength(1)
     untouched(w)
-    expect(w.submitted).toEqual(['jaira-cockpit: K7P2QX: accepted, script-approval -> draft-approval (Person, Cockpit)'])
+    expect(w.submitted).toEqual([])
+    expect(inPassing(w)).toEqual(['jaira-cockpit: K7P2QX: accepted, script-approval -> draft-approval (Person, Cockpit)'])
   })
 
   test('only a lane an agent works wakes one: not the terminal one, a person\'s, one nobody works, or none', () => {
@@ -7268,7 +7494,8 @@ describe('Accept in the middle of the board hands the ticket to a worker', () =>
       await acceptIt($, w, 'MG677R')
       if (stops) return untouched(w)
       expect(sent(w).map(r => r[4])).toEqual([expect.stringContaining('draft-approval -> voice. Go on in voice')])
-      expect(w.submitted).toEqual(['jaira-cockpit: MG677R: accepted, draft-approval -> voice (Person, Cockpit); worker that carried it MG677R/worker (pane w1:p9)'])
+      expect(w.submitted).toEqual([])
+    expect(inPassing(w)).toEqual(['jaira-cockpit: MG677R: accepted, draft-approval -> voice (Person, Cockpit); worker that carried it MG677R/worker (pane w1:p9)'])
     })
   }
 
@@ -7321,7 +7548,8 @@ describe('answering an open question on the card (6E52FW)', () => {
     expect(sent[0]?.[4]).toContain('2) Variante B')
     expect(ran(w, 'herdr', 'pane', 'send-keys', 'w1:p9', 'enter')).toHaveLength(1)
     expect(ran(w, 'jaira', 'move')).toEqual([])
-    expect(w.submitted.at(-1)).toContain('forward nothing')
+    expect(w.submitted).toEqual([])
+    expect(inPassing(w).at(-1)).toContain('forward nothing')
   })
 
   test('a question without options offers Yes and No; with no worker running the answer goes to this session', async ($, on) => {

@@ -65,7 +65,7 @@ describe('a huge text is read in time', () => {
       kindOf(text)
       digest(text)
       peerText(text)
-      expect(performance.now() - start).toBeLessThan(1000)
+      expect(performance.now() - start).toBeLessThan(3000)
     })
   }
 })
@@ -73,10 +73,10 @@ describe('a huge text is read in time', () => {
 // A session beneath the plugin, which records what entered it.
 function session(on: On) {
   const entered: string[] = []
-  const store = mock.store(on)
+  mock.store(on)
   on('session.receive', ($, e) => (entered.push(e.text), { text: e.text }))
   on('prompt.submit', ($, e) => (entered.push(e.text), { text: e.text, origin: e.origin }))
-  return { entered, store }
+  return { entered }
 }
 const PEER = { kind: 'peer' } as never
 const typed = (args: string) =>

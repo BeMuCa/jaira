@@ -15,8 +15,10 @@ type SessionAppendInput = Args<'session.append'>
 // `seen` is set once /cockpit report or the report tool has shown it: read
 // once, in any session of the project, it is no longer news. Reports kept
 // before the flag existed have none and count as unseen. `held` is set on a
-// message that never reached the conversation (triage.ts).
-export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean }
+// message that never reached the conversation (triage.ts); `brief` on one the
+// cockpit wrote itself about a press of the person, as it is told later. `told`
+// is set once a later message carried word of it.
+export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; brief?: string; told?: boolean }
 
 const PREFIX = 'report:'
 // The store holds 4 MiB of JSON in all: 20 tickets of 10 reports of 12,000
@@ -67,6 +69,24 @@ export function capped(reports: readonly Report[]): Report[] {
   let shown = 0
   let held = 0
   return reports.filter(r => (r.held === true ? held++ < HELD_PER_TICKET : shown++ < REPORTS_PER_TICKET))
+}
+
+// What went by since the conversation last heard anything, as the one line that
+// rides along with the next message: the presses by name, held reports as a
+// count per ticket. undefined: nothing. Only what this session held back; a
+// chat beside the teamlead's must not take the word away from it.
+const ASIDE_ITEMS = 8
+export const isAside = (r: Report, session: string) => r.held === true && r.told !== true && r.session === session
+export function asideOf(rows: ReadonlyArray<readonly [string, Report[]]>, session: string): string | undefined {
+  const mine = rows.map(([k, reports]) => ({ id: ticketOfKey(k), held: reports.filter(r => isAside(r, session)) })).filter(x => x.held.length > 0)
+  const done = mine.flatMap(x => x.held).filter(r => r.brief !== undefined).sort((a, b) => a.at.localeCompare(b.at)).map(r => r.brief!)
+  const held = mine.map(x => ({ id: x.id, n: x.held.filter(r => r.brief === undefined).length })).filter(x => x.n > 0)
+  if (done.length + held.length === 0) return undefined
+  const more = (all: number) => (all > ASIDE_ITEMS ? [`+${all - ASIDE_ITEMS} more`] : [])
+  return words.aside([
+    ...done.slice(0, ASIDE_ITEMS), ...more(done.length),
+    ...(held.length === 0 ? [] : [words.heldReports([...held.slice(0, ASIDE_ITEMS).map(x => `${x.id} ${x.n}`), ...more(held.length)])]),
+  ])
 }
 
 // Held and unread longer than this, a message is history: the band drops it,

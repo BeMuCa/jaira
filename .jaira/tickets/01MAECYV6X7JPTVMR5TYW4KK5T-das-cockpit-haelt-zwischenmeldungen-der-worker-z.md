@@ -1,7 +1,7 @@
 ---
 id: 01MAECYV6X7JPTVMR5TYW4KK5T
 title: "Das Cockpit haelt Zwischenmeldungen der Worker zurueck, statt den Teamlead damit zu wecken"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,10 +22,13 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T08:12:49Z
-updated-at: 2026-12-22T09:17:34Z
+updated-at: 2026-12-22T09:35:28Z
 updated-by: Sascha
 claimed-by: NX2CFP-79311
 claimed-at: 2026-12-22T08:56:13Z
+outcome-what: "Das Cockpit sortiert jede Nachricht eines Workers nach Regeln: Zwischenstaende werden am Ticket behalten, alles andere weckt den Teamlead. Dieselbe Tabelle entscheidet ueber Accept und Give back. Was nicht weckt, kommt einmal als kurze Zeile mit der naechsten Nachricht. Stehende Worker und Fragen am Board, von denen niemand erzaehlt hat, meldet der Minutentimer je einmal. Kurze Berichte kommen ganz an, lange behalten Frage, Optionen und Stand."
+outcome-why: "Jede Zwischenmeldung und jeder Klick kostete einen Modellzug mit dem ganzen Kontext des Teamleads, und eine Frage ging in der gekuerzten Zeile verloren; der Worker wartete rund 40 Minuten."
+outcome-resolves: "Der Teamlead wird nur geweckt, wenn er etwas zu tun hat; Fragen, 'needs you', Fehler und Endstaende kommen immer an, zurueckgehaltenes bleibt im Cockpit lesbar."
 ---
 
 # Das Cockpit haelt Zwischenmeldungen der Worker zurueck, statt den Teamlead damit zu wecken
@@ -52,8 +55,14 @@ claimed-at: 2026-12-22T08:56:13Z
   proof: tests/triage.test.ts 'what the teamlead reads'; hooks/digest.ts digest
 - [x] Laesst sich eine Nachricht nicht zurueckhalten, bleibt der heutige Weg (kuerzen und ablegen) in der verbesserten Form; er wird nicht entfernt (Entscheidung Alex 22.12.2026)
   proof: hooks/register.tsx sorted() ruft digest() weiter auf; tests/cockpit.test.ts 'a long report naming a ticket is shortened and kept'
-- [ ] Ein Knopfdruck der Person im Cockpit weckt den Teamlead nur, wenn er etwas zu tun hat: ein anderes Ticket ist dadurch startbar, ein Schritt nach der Abnahme ist offen, oder etwas ging schief (kein Worker gestartet, Pull Request nicht geoeffnet); sonst nicht; Test je Fall (Entscheidung Alex 22.12.2026)
-- [ ] Was den Teamlead nicht geweckt hat, steht am Ticket und kommt mit der naechsten Nachricht, die ihn ohnehin erreicht, als eine kurze Zeile mit (z. B. 'inzwischen angenommen: <ID>'), genau einmal; Test (Entscheidung Alex 22.12.2026)
+- [x] Ein Knopfdruck der Person im Cockpit weckt den Teamlead nur, wenn er etwas zu tun hat: ein anderes Ticket ist dadurch startbar, ein Schritt nach der Abnahme ist offen, oder etwas ging schief (kein Worker gestartet, Pull Request nicht geoeffnet); sonst nicht; Test je Fall (Entscheidung Alex 22.12.2026)
+  proof: core/mod/builtin/jaira-cockpit/hooks/triage.ts:23 kindOfPress; tests/board.test.ts 'what a press costs the teamlead' (5 Faelle weckt, 4 weckt nicht, Give back ohne Worker), 'a pull request that never appears'
+- [x] Was den Teamlead nicht geweckt hat, steht am Ticket und kommt mit der naechsten Nachricht, die ihn ohnehin erreicht, als eine kurze Zeile mit (z. B. 'inzwischen angenommen: <ID>'), genau einmal; Test (Entscheidung Alex 22.12.2026)
+  proof: core/mod/builtin/jaira-cockpit/hooks/register.tsx:334 takeAside/wake/enter; tests/board.test.ts 'comes with the person's next message, exactly once', 'comes with a worker's report', 'a message that was dropped'; live: context erreicht das Modell bei getippter und bei Peer-Nachricht
+- [x] Der Stand am Ticket geht vor dem Wortlaut: ist das Feld question gesetzt oder steht das Ticket in human oder signoff, wird eine Nachricht dazu nie zurueckgehalten, und ihre gekuerzte Zeile beginnt mit 'question:' oder 'needs you:' samt Frage; Test mit einer Nachricht, die im Text wie eine Zwischenmeldung aussieht
+  proof: core/mod/builtin/jaira-cockpit/hooks/board.ts:185 asksOfTicket, register.tsx sorted; tests/board.test.ts 'a ticket that waits for somebody' (question, human, signoff)
+- [x] Sicherheitsnetz ohne Modell: der Timer des Cockpits findet Tickets mit gesetztem question-Feld, zu denen den Teamlead noch keine Zeile erreicht hat, und weckt ihn je Frage genau einmal; Test
+  proof: core/mod/builtin/jaira-cockpit/hooks/register.tsx:649 wakeForQuestions; tests/board.test.ts 'a question nobody told of wakes once', 'a question whose message arrived does not wake again'
 
 ## Options
 
@@ -75,3 +84,6 @@ claimed-at: 2026-12-22T08:56:13Z
 - **2026-12-22 09:16 · Sascha** — Entscheidung Alex 22.12.2026: Knopfdruecke im Cockpit wecken den Teamlead nur bei Bedarf. Heute schickt jeder Accept und jede Rueckgabe eine Zeile per prompt.submit in seine Session (register.tsx, toSessionAccepted und toSessionGivenBack) und startet einen Zug. Ebenso die Zeile 'pull request #n is open - follow it': sie weckt fuer jede Aenderung am Pull Request. Regeln ohne Modell. 'Startbar' heisst: jaira next nennt nach dem Accept ein Ticket, das vorher blockiert war.
 - **2026-12-22 09:17 · Sascha** — decision: gehalten wird nur, was als Zwischenstand erkannt ist UND kein Zeichen fuer Frage, Anrede, Fehler traegt; alles andere weckt. Gemessen an den markierten Nachrichten aus HN9YXE (nur Zahlen): Trainingshaelfte 0 von 101 noetigen Nachrichten gehalten, 64 von 126 Zwischenstaenden gespart; Pruefhaelfte (einmal, danach nichts mehr angepasst) 0 von 119 gehalten, 66 von 141 gespart. 'PR offen, wartet auf CI/Review' wird gehalten (Entscheidung Alex A2 in HN9YXE).
 - **2026-12-22 09:17 · Sascha** — decision: der stehende Worker wird nur von der Parent-Session des Tickets gemeldet, solange deren Socket lebt; sonst meldet die Session, die es zuerst sieht (ein Eintrag im gemeinsamen store). Bekannte Grenze: ein Worker, der laenger als 20 min nur auf einen eigenen Subagenten wartet, wird einmal gemeldet - Herdr zeigt seinen Tab als idle. Live geprueft mit dem fertigen Mod: Zwischenstand gehalten ohne Zug und unter 'Held back:' sichtbar, Frage kam ganz an.
+- **2026-12-22 09:21 · Sascha** — Vorfall 22.12.2026 auf einem anderen Board (gemeldet von dessen Teamlead): Nach der dritten Rueckgabe setzte ein Worker question mit drei Optionen und schrieb dem Teamlead. An kam nur '[shortened by jaira-cockpit] <ID> - full report: ...', ohne Frage. Der Teamlead hielt es fuer eine Zwischenmeldung, der Worker wartete rund 40 Minuten, bemerkt hat es die Person. Bei einem zweiten Ticket stand die Frage in der gekuerzten Zeile und wurde sofort beantwortet. Folge: nicht nur am Wortlaut entscheiden, sondern am Ticket.
+- **2026-12-22 09:32 · Sascha** — decision: Klick und Zwischenmeldung gehen durch dieselbe Tabelle (ROUTE in triage.ts) und denselben Speicher (Berichte am Ticket). Was nicht weckt, haengt am naechsten Eingang als context, nicht im Text der Person; die Zeile des Cockpits selbst traegt es im Text, weil der Hook dort nicht laeuft. 'pull request #n is open' weckt nicht mehr, kommt mit der naechsten Nachricht; 'jaira pr --watch' unter einem Monitor weckt weiterhin je Aenderung, das gehoert nicht zum Cockpit. Neu: wird der Pull Request nach dem Accept 20 min nicht gefunden, weckt es.
+- **2026-12-22 09:32 · Sascha** — decision: Frage am Board: 2 min Frist, damit die Nachricht des Workers zuerst kommen kann. Bekannte Grenzen: setzt der Teamlead question selbst, wird er einmal an seine eigene Frage erinnert; nach /clear (neue Session) kommt die 'Meanwhile'-Zeile der alten Session nicht mehr, sie bleibt am Ticket.

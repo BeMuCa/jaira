@@ -16,6 +16,14 @@ export type Kind = 'needed' | 'interim' | 'unclear'
 // long as nobody cheaper reads it first.
 export const ROUTE: Record<Kind, 'teamlead' | 'keep'> = { needed: 'teamlead', interim: 'keep', unclear: 'teamlead' }
 
+// What the person did in the cockpit and what came of it. The teamlead is
+// needed only where that leaves it something to do: tickets that can start
+// now, a step still open, or something that went wrong or could not be read.
+export type Outcome = { startable?: readonly string[]; open?: boolean; wrong?: boolean }
+export function kindOfPress(o: Outcome): Kind {
+  return (o.startable ?? []).length > 0 || o.open === true || o.wrong === true ? 'needed' : 'interim'
+}
+
 // Longer than this, a text holds more than where the work stands.
 const INTERIM_CHARS = 600
 
@@ -53,7 +61,11 @@ const GOES_ON = /(?<![\p{L}\p{N}])(?:now(?: in)?|moving on to|next:?|сейча�
 // cockpit shows both.
 const PR_WAIT = words('CI, checks, review, merge')
 
-export function kindOf(text: string): Kind {
+// asks: the ticket itself waits for somebody (board.ts asksOfTicket). That goes
+// before any wording: a worker that set a question may still write like one
+// that goes on.
+export function kindOf(text: string, asks = false): Kind {
+  if (asks) return 'needed'
   if (needsYouOf(text) !== undefined || statusLineOf(text) !== undefined || isFailure(text)) return 'needed'
   const pr = pullRequestsIn(text).length > 0
   // Code and addresses are quoted, not said.

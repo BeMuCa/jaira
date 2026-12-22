@@ -907,6 +907,15 @@ changes for anybody.
   the work stands. `/cockpit report <id>` shows held and shortened ones whole.
 - A worker whose tab is not working and whose ticket had no news for 20 minutes
   is reported to the chat once, in the ticket's parent session where that runs.
+- The ticket goes before the wording: where it has a question set, or sits in a
+  lane a person owns, a message about it is never held back and starts with
+  `question:` or `needs you:`. A question nobody told the chat of within about
+  two minutes is told by the cockpit, once.
+- **Accept** and **Give back** start a turn only where that leaves the chat
+  something to do: another ticket can start now, a step after done is open, or
+  something went wrong (no worker started, no pull request opened). The rest is
+  kept at the ticket and comes with the next message as one short line,
+  `Meanwhile, nothing for you to do: accepted K7P2QX, signoff -> done`.
 - Everything the mod shows sits in one frame above the prompt, titled
   `jaira-cockpit`; its head line counts the workers and reviews at work (their
   Herdr tabs, or this session's subagents) and the tickets waiting for you,

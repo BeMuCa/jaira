@@ -82,9 +82,15 @@ describe('session.receive', () => {
   // session to follow — once per pull request, and only one of this
   // repository's own, as jaira pr reads it (a fork's parent included).
   test('a report naming a pull request it opened hands it over to follow, once, after the report', async ($, on) => {
-    mock.store(on)
+    const store = new Map<string, unknown>()
+    on('store.get', ($, e) => ({ value: store.get(e.key) }))
+    on('store.set', ($, e) => { store.set(e.key, e.value); return { value: undefined } as never })
+    on('store.delete', ($, e) => { store.delete(e.key); return { value: undefined } as never })
+    on('store.keys', () => ({ value: [...store.keys()] }))
     on('session.receive', ($, e) => ({ text: e.text }))
     const clock = mock.clock(on, { now: 0 })
+    // Told in passing: kept on the ticket, no turn of its own (W4KK5T).
+    const handed = () => ([...store.values()].flat() as { brief?: string; text: string }[]).filter(x => x?.brief !== undefined).map(x => x.text).reverse()
     const submitted: string[] = []
     on('prompt.submit', ($, e) => {
       if (e.origin.kind === 'plugin') submitted.push(e.text)
@@ -110,14 +116,15 @@ describe('session.receive', () => {
     // The report reaches the session at once, shortened as any other.
     expect(first.text).toBe('[shortened by jaira-cockpit] T8QS1Y\nReport.\nTicket T8QS1Y sits in done.\nfull report: /cockpit report T8QS1Y')
     await clock.settle()
-    expect(submitted).toEqual([follow(42)])
+    expect(handed()).toEqual([follow(42)])
     await $.session.receive({ origin: { kind: 'peer-send-message' }, text: report.replace('pushed', 'answered comments on') })
     await clock.settle()
-    expect(submitted).toEqual([follow(42)])
+    expect(handed()).toEqual([follow(42)])
     // Another project's pull request quoted first is passed by.
     await $.session.receive({ origin: { kind: 'peer-send-message' }, text: 'T8QS1Y: like https://github.com/other/lib/pull/9, opened https://github.com/upstream/repo/pull/43 — ticket T8QS1Y in done.' })
     await clock.settle()
-    expect(submitted).toEqual([follow(42), follow(43)])
+    expect(handed()).toEqual([follow(42), follow(43)])
+    expect(submitted).toEqual([])
   })
 
   test('the status line keeps a verdict with its reservation', async ($, on) => {

@@ -1,9 +1,10 @@
 import { atom, read, update } from 'claude-code'
-import type { ElementTable, EngineInterface, Register } from 'claude-code'
+import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResult, Register } from 'claude-code'
 import type { BoardView, CacheState, ThreadTally } from '../types'
 import {
+  asksOfTicket, type Asks, questionsOf,
   acceptTreeFor, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, stalledOf, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type NoteClass, type Option, type Waiting,
@@ -11,7 +12,7 @@ import {
 import { cacheView, dollars, guard, isPersonsPrompt, ttlMs, windowsUsed } from './cache.ts'
 import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
 import {
-  agentName, AGENT_ORIGINS, capped, clipReport, heldOf, DIGESTED, isAgentReport, isUnscoped, keyOf, listReports, NOTIFICATION,
+  agentName, AGENT_ORIGINS, asideOf, capped, clipReport, heldOf, DIGESTED, isAgentReport, isAside, isUnscoped, keyOf, listReports, NOTIFICATION,
   projectKeys, reportArgs, rewriteRow, showReport, stamp, TICKETS, type Report,
 } from './filter.ts'
 import { body, peerName, peerText, source } from './frame.ts'
@@ -23,7 +24,7 @@ import {
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
 import { filterWords, overviewWords, t } from './texts.ts'
-import { kindOf, ROUTE } from './triage.ts'
+import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { answer as answerThread, answerLine, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, listThreads, moved, parseFiling, recent, settled, tally, titled, untitled, watched, whenOf, type Ask, type Thread } from './threads.ts'
 
 // The engine follows `$` only into functions declared in this same file, and
@@ -175,6 +176,11 @@ const REAP_EVERY_MS = 10 * 60_000
 // tickets as jaira printed them, and the Herdr tabs.
 let lastLook: { boards: { lanes: string; list: string }[]; tabs: Tab[] } | undefined
 const STALLED_PREFIX = 'stalled:'
+const ASKED_PREFIX = 'asked:'
+// Questions seen on the board and not told yet, and since when: the worker
+// that set one is given a moment to send it.
+const unasked = new Map<string, { question: string; since: number }>()
+const ASK_GRACE_MS = 2 * 60_000
 
 // ── shared helpers ───────────────────────────────────────────────────────
 
@@ -280,8 +286,9 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
     const named = pullRequestsIn(said)
     if (named.length > 0) $.clock.after(0, () => void followNamed($, named, ticket))
   }
+  const asks = await asksOn($, ticket)
   // A background task that ended is no worker reporting on its way.
-  if (origin !== 'task-notification' && ROUTE[kindOf(body(said))] === 'keep') {
+  if (origin !== 'task-notification' && asks !== 'unread' && ROUTE[kindOf(body(said), asks !== undefined)] === 'keep') {
     await keep($, ticket, { ...row, held: true })
     await refreshHeld($)
     follow()
@@ -292,7 +299,87 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   // the conversation has read it, so it is not news.
   await keep($, ticket, short === undefined ? { ...row, seen: true } : row)
   follow()
-  return short === undefined ? {} : { text: text.replace(said, () => short.line) }
+  if (typeof asks === 'object' && asks.question !== '') await $.store.set(await askedKey($, ticket), asks.question)
+  // Where the ticket waits for somebody the message says so first, unless it
+  // arrives whole and says it itself.
+  const saysIt = typeof asks !== 'object' || (short === undefined && (asks.question !== '' ? oneLine(said).includes(asks.question) : kindOf(body(said)) === 'needed'))
+  if (saysIt) return short === undefined ? {} : { text: text.replace(said, () => short.line) }
+  const { question, lane } = asks as Asks
+  const line = short?.line ?? said
+  // What the worker itself wrote after "needs you:" says more than the lane.
+  const own = question === '' ? /^needs you: .*$/m.exec(line)?.[0] : undefined
+  const rest = own === undefined ? line : line.replace(`${own}\n`, () => '')
+  return { text: text.replace(said, () => `${own ?? t.asksFirst(ticket, { question, lane })}\n${rest}`) }
+}
+
+// What the ticket a message is about waits for by itself; undefined: nothing,
+// or no board here to ask. 'unread': there is a board and it gave no answer -
+// then nothing is held back on the wording alone.
+async function asksOn($: EngineInterface, id: string): Promise<Asks | 'unread' | undefined> {
+  if (!board) return undefined
+  const shown = await run($, ['jaira', 'show', id, '--json'], board.dir)
+  const asks = shown?.exitCode === 0 ? asksOfTicket(shown.stdout, (lastLook?.boards ?? []).map(b => b.lanes)) : undefined
+  if (asks === undefined) return 'unread'
+  return asks.question !== '' || asks.lane !== undefined ? asks : undefined
+}
+
+// The question of a ticket this project's teamlead was last told, by whatever
+// line: one entry for every session, so each is told once.
+const askedKey = async ($: EngineInterface, id: string) => `${ASKED_PREFIX}${await project($)}:${id}`
+
+// What went by without waking this session, taken for the message about to
+// reach it: the line, and what puts it back where that message did not. Marked
+// told under the lock, so of two messages at once one carries it. Best-effort:
+// a store that fails leaves the message without it.
+async function takeAside($: EngineInterface): Promise<{ line: string; undo: () => Promise<void> } | undefined> {
+  const mark = async (keys: readonly string[], from: (r: Report) => boolean, told: boolean) => {
+    for (const k of keys) await $.store.set(k, (await stored($, k)).map(r => (from(r) ? { ...r, told } : r)))
+  }
+  try {
+    const me = await sessionId($)
+    return await locked(async () => {
+      const root = await project($)
+      const rows = await Promise.all(projectKeys(await $.store.keys(), root).map(async k => [k, await stored($, k)] as const))
+      const line = asideOf(rows, me)
+      if (line === undefined) return undefined
+      const taken = rows.filter(([, reports]) => reports.some(r => isAside(r, me)))
+      const keys = taken.map(([k]) => k)
+      const which = new Set(taken.flatMap(([k, reports]) => reports.filter(r => isAside(r, me)).map(r => `${k} ${r.at} ${r.text}`)))
+      await mark(keys, r => isAside(r, me), true)
+      return {
+        line,
+        undo: () => locked(async () => {
+          for (const k of keys) await mark([k], r => which.has(`${k} ${r.at} ${r.text}`), false)
+        }).catch(() => undefined),
+      }
+    })
+  } catch {
+    return undefined
+  }
+}
+
+// A line of the cockpit's own that starts a turn. The engine runs no hook of
+// this mod on it, so what went by meanwhile is added here.
+async function wake($: EngineInterface, text: string): Promise<void> {
+  const aside = await takeAside($)
+  try {
+    const r = await $.prompt.submit({ text: aside === undefined ? text : `${text}\n${aside.line}` })
+    if (r.drop !== undefined) await aside?.undo()
+  } catch {
+    await aside?.undo()
+  }
+}
+
+// What the person's press came to, for this session, the teamlead's: a line
+// that wakes it where it has something to do, else kept like a held report
+// and told in passing (triage.ts decides both). Kept nowhere, it wakes.
+async function tell($: EngineInterface, id: string, line: string, brief: string, outcome: Outcome): Promise<void> {
+  if (ROUTE[kindOfPress(outcome)] === 'keep') {
+    try {
+      return await keep($, id, { at: new Date().toISOString(), origin: 'cockpit', session: await sessionId($), text: line, held: true, seen: true, brief })
+    } catch {}
+  }
+  void wake($, line)
 }
 
 // The held messages nobody has read yet, for the band. Best-effort: a store
@@ -328,7 +415,7 @@ async function reports($: EngineInterface, args: string): Promise<string> {
       const keys = projectKeys(await $.store.keys(), root).reverse()
       return listReports(await Promise.all(keys.map(async k => [k, await stored($, k)] as const)))
     }
-    return showReport(ticket, await readReports($, keyOf(root, ticket)), all)
+    return showReport(ticket, await readReports($, keyOf(root, ticket), true), all)
   })
   await refreshHeld($)
   return shown
@@ -338,11 +425,12 @@ async function reports($: EngineInterface, args: string): Promise<string> {
 // brings only what arrived after it. Call it under the lock. The mark is
 // best-effort: a store that refuses the write (full, I/O) still shows the
 // reports, which then come again on the next read.
-async function readReports($: EngineInterface, key: string): Promise<Report[]> {
+// told: the conversation itself reads them, so no later message tells of them.
+async function readReports($: EngineInterface, key: string, told = false): Promise<Report[]> {
   const kept = await stored($, key)
-  if (kept.some(r => r.seen !== true)) {
+  if (kept.some(r => r.seen !== true || (told && r.held === true && r.told !== true))) {
     try {
-      await $.store.set(key, kept.map(r => ({ ...r, seen: true })))
+      await $.store.set(key, kept.map(r => ({ ...r, seen: true, ...(told && r.held === true ? { told } : {}) })))
     } catch {}
   }
   return kept
@@ -547,14 +635,49 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
     const key = `${STALLED_PREFIX}${root}:${id}`
     const said = (await $.store.get(key)) as number | undefined
     if (said !== undefined && said >= since) continue
-    const parent = (await noteOn($, board.dir, id, 'parent session'))?.text.split(/\s/)[0]?.replace(/`/g, '') ?? ''
-    const socket = parent.replace(/^uds:/, '')
-    if (parent.startsWith('uds:') && socket !== (await $.env.get('CLAUDE_CODE_MESSAGING_SOCKET')) && await $.fs.exists(socket).catch(() => false)) continue
+    if (await othersToTell($, board.dir, id)) continue
     await $.store.set(key, since)
-    void $.prompt.submit({ text: t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)) })
+    void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)))
   }
   const keys = (await $.store.keys()).filter(k => k.startsWith(STALLED_PREFIX))
   for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await $.store.delete(old)
+}
+
+// A question on the board nobody told this session of - its message lost, or
+// never sent - wakes it, once per question, all of them in one line. Whose it
+// is to say goes as for a worker that stands still.
+async function wakeForQuestions($: EngineInterface): Promise<void> {
+  if (await carries($)) return
+  if (!board || lastLook === undefined) return
+  const now = await $.clock.now()
+  const open = lastLook.boards.flatMap(b => questionsOf(b.list, me))
+  // Answered: the same question asked again later is a new one.
+  const prefix = await askedKey($, '')
+  for (const k of (await $.store.keys()).filter(k => k.startsWith(prefix))) {
+    if (!open.some(a => k === `${prefix}${a.id}`)) await $.store.delete(k)
+  }
+  for (const id of [...unasked.keys()]) if (!open.some(a => a.id === id)) unasked.delete(id)
+  const late: { id: string; question: string }[] = []
+  for (const a of open) {
+    if ((await $.store.get(`${prefix}${a.id}`)) === a.question) {
+      unasked.delete(a.id)
+      continue
+    }
+    const seen = unasked.get(a.id)
+    if (seen?.question !== a.question) unasked.set(a.id, { question: a.question, since: now })
+    else if (now - seen.since >= ASK_GRACE_MS && !(await othersToTell($, board.dir, a.id))) late.push(a)
+  }
+  if (late.length === 0) return
+  for (const a of late) await $.store.set(`${prefix}${a.id}`, a.question)
+  void wake($, t.toSessionAsked(late))
+}
+
+// Whether the ticket's parent session is another one and still listens: what
+// the board shows about the ticket is then that session's to hear.
+async function othersToTell($: EngineInterface, dir: string, id: string): Promise<boolean> {
+  const parent = (await noteOn($, dir, id, 'parent session'))?.text.split(/\s/)[0]?.replace(/`/g, '') ?? ''
+  const socket = parent.replace(/^uds:/, '')
+  return parent.startsWith('uds:') && socket !== (await $.env.get('CLAUDE_CODE_MESSAGING_SOCKET')) && await $.fs.exists(socket).catch(() => false)
 }
 
 // Once a session, when the board is found: a jaira older than the cockpit
@@ -801,7 +924,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   const partly = async (end: string) => {
     if (at === w.lane) return
     await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, at)}; ${oneLine(end)}`])
-    void $.prompt.submit({ text: t.toSessionAccepted(w.id, w.lane, at, end) })
+    void wake($, t.toSessionAccepted(w.id, w.lane, at, end))
     await refreshBoard($)
   }
   const stopped = async (why: string) => {
@@ -824,7 +947,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
       const stop = await refusalTo(lane, ['needs_approval'])
       if (stop !== undefined) return stopped(stop)
     }
-    if (await heldInSignoff($, w)) return
+    if (await heldInSignoff($, w, dir)) return
   }
   for (const via of w.acceptVia ?? []) {
     const stop = await refusalTo(via)
@@ -837,7 +960,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   if (refused !== undefined) return stopped(refused)
   // After the gates, never before: a ticket an open definition-of-done item
   // still refuses opens no pull request either.
-  if (!chained && await heldInSignoff($, w)) return
+  if (!chained && await heldInSignoff($, w, dir)) return
   const done = await jaira($, dir, ['move', w.id, '--to', to, '--force'])
   if (movedBefore(done, w.id, to)) {
     await partly(`${w.id} was already in ${to}`)
@@ -859,15 +982,19 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
       : undefined
     await say($, h === undefined ? head : h.said ?? t.acceptedBy(head, h.who))
     // A pull request or a landing follows only the move that ends the work.
-    const next = w.acceptEnds ? await afterAccept($, w.id, to) : ''
-    // One line into this session, the teamlead's, once the press has done
-    // all it does: it goes on from there — logbook, the next worker — without
-    // the person typing it, and never starts the pull request Accept started.
-    void $.prompt.submit({ text: t.toSessionAccepted(w.id, w.lane, to, next, h && t.workerIs(h.who, h.worker)) })
-    // The same line on the ticket: a teamlead in another session reads it
+    const next = w.acceptEnds ? await afterAccept($, w.id, to, dir) : { said: [], outcome: {} }
+    // On the ticket first: a teamlead in another session reads it
     // there, where the cockpit's own session is not its own.
     const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}${h === undefined ? '' : `; goes on with ${t.whom(h.who)} - ${h.why}`}`])
     if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted.why))
+    // This session, the teamlead's, hears of it once the press has done all it
+    // does: at once where it has to go on from there, else in passing. A lane
+    // nobody works by itself is left to it too.
+    await tell($, w.id, t.toSessionAccepted(w.id, w.lane, to, next.said.join('; '), h && t.workerIs(h.who, h.worker)), t.briefAccepted(w.id, w.lane, to, next.said.join('; ')), {
+      ...next.outcome,
+      open: next.outcome.open === true || w.acceptIdle === true,
+      wrong: next.outcome.wrong === true || !noted.ok || (h !== undefined && leftToDo(h)),
+    })
   } else {
     await partly(`${t.stoppedBefore(to)}: ${done.why}`)
     await fail($, `${t.accept} ${w.id}`, done.why)
@@ -889,7 +1016,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
 // ticket by hand. Answers whether it held the ticket. A board saying done, a
 // .jaira/pr saying none, a board without a signoff lane before done, and a
 // board whose pr-when cannot be read are not touched.
-async function heldInSignoff($: EngineInterface, w: Waiting): Promise<boolean> {
+async function heldInSignoff($: EngineInterface, w: Waiting, dir: string): Promise<boolean> {
   if (!board || w.acceptTo === null || !w.acceptEnds) return false
   const b = board
   const hold = async (why: string) => {
@@ -919,7 +1046,8 @@ async function heldInSignoff($: EngineInterface, w: Waiting): Promise<boolean> {
     const failed = await startPrLane($, b, w.id, branch, false, porcelain)
     if (failed !== undefined) return hold(failed)
     await say($, t.prOpensInSignoff(w.id, branch))
-    void $.prompt.submit({ text: t.toSessionPrInSignoff(w.id, branch) })
+    const noted = await jaira($, dir, ['note', w.id, `cockpit: Accept pressed; opening the pull request for ${branch}, the ticket stays in ${w.lane}`])
+    await tell($, w.id, t.toSessionPrInSignoff(w.id, branch), t.briefPrInSignoff(w.id, branch), { wrong: !noted.ok })
     return true
   }
   if (has === true && branch !== undefined) {
@@ -1052,27 +1180,45 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
 // starts nothing and says why in the message pane; the ticket stays in done,
 // where the press put it: accepted is accepted, and what follows is the
 // person's to start by hand then. It answers what it said, for the line
-// Accept hands this session; '' where it said nothing.
-async function afterAccept($: EngineInterface, id: string, terminal: string): Promise<string> {
-  if (!board) return ''
-  const b = board
+// Accept hands this session, and what of it the teamlead has to act on: a pull
+// request that is not there, tickets that waited for this one, and steps the
+// ticket owes after done.
+async function afterAccept($: EngineInterface, id: string, terminal: string, dir: string): Promise<{ said: string[]; outcome: Outcome }> {
+  if (!board) return { said: [], outcome: {} }
+  const step = await prAfterAccept($, board, id, terminal)
+  const next = await run($, ['jaira', 'next', '--all', '--json'], dir, 30_000)
+  const startable = next?.exitCode === 0 ? unblockedBy(next.stdout, lastLook?.boards[0]?.lanes ?? '', id) : undefined
+  const shown = await run($, ['jaira', 'show', id, '--json'], dir)
+  const owed = shown?.exitCode === 0 ? owedOf(shown.stdout) : []
+  return {
+    said: [
+      ...(step.said === '' ? [] : [step.said]),
+      ...(startable === undefined ? [t.nextUnread] : startable.length > 0 ? [t.startable(startable)] : []),
+      ...(owed.length > 0 ? [t.afterDone(owed)] : []),
+    ],
+    outcome: { startable: startable ?? [], open: owed.length > 0, wrong: step.wrong || startable === undefined },
+  }
+}
+
+async function prAfterAccept($: EngineInterface, b: { dir: string; repo: string }, id: string, terminal: string): Promise<{ said: string; wrong: boolean }> {
   const trees = await run($, ['git', 'worktree', 'list', '--porcelain'], b.dir)
   const decided = await decideStep($, b, id, terminal, trees?.exitCode === 0 ? trees.stdout : '')
   const stuck = async (why: string) => {
     await fail($, t.afterAccept(id), `${why}\n${t.staysDone(id)}`)
-    return t.afterAcceptFailed(id)
+    return { said: t.afterAcceptFailed(id), wrong: true }
   }
-  const said = async (text: string) => {
+  const said = async (text: string, wrong: boolean) => {
     await say($, text)
-    return text
+    return { said: text, wrong }
   }
   if (typeof decided === 'string') return stuck(decided)
-  const { step, branch, hint, land } = decided
+  const { step, branch, hint, land, pending } = decided
   // No pull request to open: only why not, where there is a reason.
-  if (step !== 'pr' || branch === undefined) return hint ? said(t.acceptedNoPr(id, hint)) : ''
+  // One that waits for the branch's other tickets is as it should be.
+  if (step !== 'pr' || branch === undefined) return hint ? said(t.acceptedNoPr(id, hint), (pending ?? []).length === 0) : { said: '', wrong: false }
   const failed = await startPrLane($, b, id, branch, land === true, trees?.exitCode === 0 ? trees.stdout : '')
   if (failed !== undefined) return stuck(failed)
-  return said(land ? t.landStarted(id, branch) : t.prStarted(id, branch))
+  return said(land ? t.landStarted(id, branch) : t.prStarted(id, branch), false)
 }
 
 // The pr lane of spawn.sh on the ticket's branch, in the worktree that
@@ -1110,7 +1256,7 @@ const PR_LOOKS = 20
 const FOLLOWED_PREFIX = 'pr-followed:'
 
 function followPullRequest($: EngineInterface, id: string, branch: string, repo: string, looks: number): void {
-  if (looks <= 0) return
+  if (looks <= 0) return void wake($, t.noPrSeen(id, branch, `looked for ${PR_LOOKS} minutes`))
   $.clock.after(PR_LOOK_EVERY_MS, () => void lookForPullRequest($, id, branch, repo, looks - 1))
 }
 
@@ -1119,11 +1265,10 @@ async function lookForPullRequest($: EngineInterface, id: string, branch: string
   // No forge, no gh, no sign-in (exit 3), a usage error (2): asking again
   // changes nothing. A forge that failed (1) or a call that timed out may
   // answer next minute.
-  if (r !== undefined && r.exitCode !== 0 && r.exitCode !== 1) return
+  if (r !== undefined && r.exitCode !== 0 && r.exitCode !== 1) return void wake($, t.noPrSeen(id, branch, `jaira pr: ${output(r).slice(-160)}`))
   const open = r?.exitCode === 0 ? pullRequestsOf(r.stdout)?.[0] : undefined
   if (open === undefined) return followPullRequest($, id, branch, repo, looks)
-  const line = await followLine($, open.number, open.tickets.length > 0 ? open.tickets : [id])
-  if (line !== undefined) void $.prompt.submit({ text: line })
+  await handPr($, open.number, open.tickets.length > 0 ? open.tickets : [id])
 }
 
 // The pull requests a report names by address, asked of jaira one by one:
@@ -1138,19 +1283,19 @@ async function followNamed($: EngineInterface, named: { number: number; url: str
     const r = await run($, ['jaira', 'pr', '--number', String(number), '--json'], dir, 60_000)
     const pr = r?.exitCode === 0 ? pullRequestsOf(r.stdout)?.[0] : undefined
     if (pr === undefined || !sameAddress(pr.url, url)) continue
-    const line = await followLine($, number, pr.tickets.length > 0 ? pr.tickets : [ticket])
-    if (line !== undefined) void $.prompt.submit({ text: line })
+    await handPr($, number, pr.tickets.length > 0 ? pr.tickets : [ticket])
     return
   }
 }
 
-// The line that hands a pull request to the teamlead, or undefined where
-// this project's pull request was handed over before.
-async function followLine($: EngineInterface, n: number, tickets: string[]): Promise<string | undefined> {
+// Hands a pull request to the teamlead, in passing: one that is open and waits
+// for its review and its checks needs nobody yet. Nothing where this project's
+// pull request was handed over before.
+async function handPr($: EngineInterface, n: number, tickets: string[]): Promise<void> {
   const key = `${FOLLOWED_PREFIX}${await project($)}:${n}`
-  if ((await $.store.get(key)) !== undefined) return undefined
+  if ((await $.store.get(key)) !== undefined) return
   await $.store.set(key, true)
-  return t.followPr(n, tickets)
+  await tell($, tickets[0]!, t.followPr(n, tickets), t.briefPr(n, tickets), {})
 }
 
 // origin's default branch as a remote-tracking name: origin/HEAD where it
@@ -1304,7 +1449,7 @@ async function openChat($: EngineInterface, id: string, kind: 'explain' | 'discu
   if ((await herdr($)) === undefined) {
     await opened()
     await say($, kind === 'explain' ? t.explainAsked(id) : t.discussHere(id))
-    void $.prompt.submit({ text: kind === 'explain' ? t.explainBySubagent(id, dir, copy) : t.discussInThisChat(id, dir, back, copy) })
+    void wake($, kind === 'explain' ? t.explainBySubagent(id, dir, copy) : t.discussInThisChat(id, dir, back, copy))
     return 'hold'
   }
   const script = await spawnScript($)
@@ -1518,7 +1663,7 @@ async function deciding($: EngineInterface, id: string, text: string, action: Ac
     if (!cleared.ok) return fail($, `${t.decide} ${id}`, cleared.why)
     const worker = await toWorker($, id, `jaira-cockpit: ${id}: the person answered your question: ${text} (noted on the ticket as decision:, question cleared) - carry on`, dir)
     await say($, t.answeredTo(id, worker))
-    void $.prompt.submit({ text: t.answerFor(id, text, worker) })
+    await tell($, id, t.answerFor(id, text, worker), t.briefAnswered(id), { wrong: !('to' in worker) })
     await refreshBoard($)
     return
   }
@@ -1541,7 +1686,7 @@ async function deciding($: EngineInterface, id: string, text: string, action: Ac
     return
   }
   await say($, t.decidedOn(id))
-  void $.prompt.submit({ text: t.decisionFor(id, text) })
+  void wake($, t.decisionFor(id, text))
 }
 
 // The Acceptance pane (2V50Y5): one window instead of Accept, Give back and
@@ -1977,11 +2122,11 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   if (!noted.ok) await fail($, t.noteOn(id), t.noteLost(id, noted.why, note, to))
   const h = await handOver($, id, { text: backMessage(id, lane, to, reason), head: t.backIn(id, to), handed: t.returnedTo(id, 'old'), what: 'the decision' }, share, dir)
   // Who got it, as it happened: the note and the toast say only that.
-  await jaira($, dir, ['note', id, `cockpit: given back to ${t.whom(h.who)} - ${h.why}`])
+  const told = await jaira($, dir, ['note', id, `cockpit: given back to ${t.whom(h.who)} - ${h.why}`])
   await say($, h.said ?? t.returnedTo(id, h.who))
-  // One line into this session, the teamlead's: the work is back and who
-  // carries it now, so it starts no second worker beside this one.
-  void $.prompt.submit({ text: t.toSessionGivenBack(id, lane, to, h.who, reason, h.worker) })
+  // For this session, the teamlead's: the work is back and who carries it now,
+  // so it starts no second worker beside this one.
+  await tell($, id, t.toSessionGivenBack(id, lane, to, h.who, reason, h.worker), t.briefGivenBack(id, to, h.who), { wrong: leftToDo(h) || !noted.ok || !told.ok })
   await refreshBoard($)
 }
 
@@ -1995,6 +2140,9 @@ type Round = { text: string; head: string; handed: string; what: string }
 // nobody was handed the ticket, so each reads the reason itself and not only
 // where to find it.
 type Handed = { who: Who; why: string; worker: string; said?: string }
+// Whether somebody still has to see to it: nobody surely has the ticket, or
+// the worker's line waits behind a dialog, which only `said` tells.
+const leftToDo = (h: Handed) => h.who === 'none' || h.who === 'unsure' || h.said !== undefined
 
 // The one way a ticket's next round reaches a worker, for Give back and for
 // an Accept into a lane an agent works: the worker that carried it, or a new
@@ -2419,7 +2567,7 @@ async function translateAsks($: EngineInterface): Promise<void> {
 // what the mod submits itself, and hands back no answer for it, so nothing
 // tells that turn apart from an agent's (1M3X77, a known limit).
 async function answerAsk($: EngineInterface, a: Ask, choice: string): Promise<void> {
-  void $.prompt.submit({ text: answerLine(a, choice) })
+  void wake($, answerLine(a, choice))
   await change($, ts => answerThread(ts, a.thread, turn))
 }
 
@@ -2496,6 +2644,21 @@ async function guarded($: EngineInterface, text: string, origin: string, thresho
   return { drop: choice }
 }
 
+// A message on its way to the model takes along, beside its words, what went
+// by without one. A slash command does not: a built-in asks no model.
+async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptSubmitInput) => Promise<PromptSubmitResult>): Promise<PromptSubmitResult> {
+  const aside = e.command === undefined ? await takeAside($) : undefined
+  if (aside === undefined) return next(e)
+  let entered = false
+  try {
+    const r = await next({ ...e, context: [...(e.context ?? []), aside.line] })
+    entered = r.drop === undefined
+    return r
+  } finally {
+    if (!entered) await aside.undo()
+  }
+}
+
 // ── the hooks ────────────────────────────────────────────────────────────
 
 const USAGE_COMMAND = 'cockpit'
@@ -2558,7 +2721,7 @@ export const register: Register = (on, options) => {
     await refreshHeld($)
     // The board moves while nobody types; the countdown moves with the clock.
     $.clock.every(60_000, () => {
-      void refreshBoard($).then(() => wakeForStalled($)).then(() => reapMerged($))
+      void refreshBoard($).then(() => wakeForStalled($)).then(() => wakeForQuestions($)).then(() => reapMerged($))
       void refreshHeld($)
       void refreshCache($)
       void update($, minuteAtom, n => n + 1)
@@ -2575,25 +2738,25 @@ export const register: Register = (on, options) => {
     const { held, text } = await sorted($, e.text, e.origin.kind)
     // Taken here, another session's message starts no turn and leaves no row.
     if (held !== undefined) return { consumed: t.heldReason(held) }
-    // What passes whole reaches prompt.submit next: sorted once is enough.
-    if (text === undefined) untouched.add(e.text)
+    // It reaches prompt.submit next: sorted once is enough.
+    untouched.add(text ?? e.text)
     return next(text === undefined ? e : { ...e, text })
   }).catch(($, e, next) => next(e))
 
   on('prompt.submit', async ($, e, next) => {
-    if (untouched.delete(e.text)) return next(e)
+    if (untouched.delete(e.text)) return enter($, e, next)
     if (await carries($)) return next(e)
     if (AGENT_ORIGINS.has(e.origin.kind)) {
       // A background task of this session always reports in its own block.
-      if (e.origin.kind === 'task-notification' && !NOTIFICATION.test(e.text)) return next(e)
+      if (e.origin.kind === 'task-notification' && !NOTIFICATION.test(e.text)) return enter($, e, next)
       const { held, text } = await sorted($, e.text, e.origin.kind, agentName(e))
       // A subagent's message comes this way alone; a drop starts no turn.
       if (held !== undefined) return { drop: t.heldReason(held) }
-      if (text === undefined) return next(e)
+      if (text === undefined) return enter($, e, next)
       shortened.set(e.text, text)
       // A row that never came keeps nothing alive for long.
       for (const old of [...shortened.keys()].slice(0, Math.max(0, shortened.size - 20))) shortened.delete(old)
-      return next({ ...e, text })
+      return enter($, { ...e, text }, next)
     }
     const start = startOf(e.text)
     if (start !== undefined) {
@@ -2606,7 +2769,7 @@ export const register: Register = (on, options) => {
     const held = await guarded($, e.text, e.origin.kind, threshold, usdPerMTok)
     if (held !== undefined) return held
     personSaid = isPersonsPrompt(e.origin.kind, e.text) ? e.text : undefined
-    return next(e)
+    return enter($, e, next)
   }).catch(($, e, next) => next(e))
 
   // Only the doors a delivery arrives by. The engine's own security default

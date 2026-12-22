@@ -42,6 +42,9 @@ export type Waiting = {
   // Whether an agent works acceptTo: only there does Accept hand the ticket
   // to a worker. Not where the work ends, a person answers, or no one works.
   acceptWakes: boolean
+  // Accept puts it into a lane nobody works by itself (todo): someone has to
+  // take it on from there.
+  acceptIdle?: boolean
   // Where Give back moves it: the lane that does the work before the
   // person's lane it sits in (backLaneOf) - in-progress on the shipped
   // board, build before draft-approval on a video board (PGXJG0).
@@ -94,6 +97,9 @@ type Ticket = {
   round?: number
   review_round?: number
   updated_at?: string
+  // The tickets it waits for, by id or handle.
+  blocked_by?: string[]
+  after_done_items?: Item[]
 }
 
 export function parse<T>(json: string): T | undefined {
@@ -157,6 +163,44 @@ export const WORKING = new Set(['pending', 'running', 'waiting'])
 // dialog (`blocked`) that ends only when a person answers it.
 export const IN_TURN = new Set(['working', 'blocked'])
 
+// The tickets of `jaira next --all` that waited for `id`: what its Accept made
+// startable. next lists only those that wait for nothing more. One in a
+// person's lane is the person's, not a start. undefined: unreadable.
+export function unblockedBy(nextJson: string, lanesJson: string, id: string): string[] | undefined {
+  const tickets = parse<{ tickets: Ticket[] | null }>(nextJson)
+  if (tickets === undefined) return undefined
+  const persons = new Set((parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []).filter(isPersons).map(l => l.id))
+  return (tickets.tickets ?? []).filter(x => !persons.has(x.status) && (x.blocked_by ?? []).some(b => b.slice(-6).toUpperCase() === id)).map(x => x.handle)
+}
+
+// The after-done items still open on a ticket, from `jaira show --json`.
+export function owedOf(showJson: string): string[] {
+  return (parse<Ticket>(showJson)?.after_done_items ?? []).filter(isOpen).map(i => oneLine(i.text))
+}
+
+// What a ticket itself waits for, whatever is written about it: the question
+// set on it, or the person whose lane it sits in. lanes: what `jaira lanes`
+// printed for each board; a lane none of them knows is judged by its name.
+export type Asks = { question: string; lane?: string }
+export function asksOfTicket(showJson: string, lanes: readonly string[]): Asks | undefined {
+  const x = parse<Ticket>(showJson)
+  if (x === undefined) return undefined
+  const known = lanes.flatMap(l => parse<{ lanes: Lane[] }>(l)?.lanes ?? []).find(l => l.id === x.status)
+  const isTheirs = known === undefined ? PERSON_LANES.has(x.status) : isPersons(known)
+  return { question: oneLine(x.question), ...(isTheirs ? { lane: x.status } : {}) }
+}
+
+// The tickets with a question set, of this person or nobody's.
+export function questionsOf(listJson: string, me?: readonly string[]): { id: string; question: string }[] {
+  const mine = new Set((me ?? []).map(n => n.toLowerCase()))
+  return (parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? [])
+    .filter(x => {
+      const assignee = (x.assignee ?? '').trim().toLowerCase()
+      return oneLine(x.question) !== '' && (me === undefined || assignee === '' || mine.has(assignee))
+    })
+    .map(x => ({ id: x.handle, question: oneLine(x.question) }))
+}
+
 // How long a worker may stand still before the teamlead hears of it.
 export const STALLED_MS = 20 * 60_000
 
@@ -167,13 +211,13 @@ export type Stalled = { id: string; lane: string; status: string; since: number 
 // fresh review runs in its own while the worker waits - and neither the
 // ticket nor the worker heard of for STALLED_MS. since is the last sign of
 // either; answeredAt says when the ticket's worker last ended a turn. A tab
-// without a status says nothing.
+// without a status says nothing, and a ticket with a question is told of by that.
 export function stalledOf(lanesJson: string, listJson: string, tabs: readonly Tab[], now: number, answeredAt: (id: string) => number | undefined): Stalled[] {
   const lanes = new Map((parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []).map(l => [l.id, l]))
   const out: Stalled[] = []
   for (const t of parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []) {
     const lane = lanes.get(t.status)
-    if (lane === undefined || !lane.agentic || lane.terminal === true || isPersons(lane)) continue
+    if (lane === undefined || !lane.agentic || lane.terminal === true || isPersons(lane) || oneLine(t.question) !== '') continue
     const own = tabs.filter(x => x.label.startsWith(`${t.handle}/`))
     const status = carrierTab(own, t.handle)?.agent_status
     if (status === undefined || own.some(x => x.agent_status === 'working')) continue
@@ -242,6 +286,7 @@ export function snapshotOf(
       acceptTo: next?.id ?? null,
       acceptVia: via,
       acceptEnds: next?.terminal === true,
+      acceptIdle: next !== undefined && !next.agentic && next.terminal !== true && !isPersons(next),
       acceptWakes: next !== undefined && next.agentic && next.terminal !== true && !isPersons(next),
       backTo: backLaneOf(lanes, t.status),
       assignee,
