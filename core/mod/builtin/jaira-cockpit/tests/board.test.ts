@@ -18,7 +18,7 @@ type World = {
   // The old worker's pane went away after the tab list was read.
   paneGone: boolean
   // What each `herdr pane get` answers as the pane's agent_status, in order;
-  // once used up, the pane is idle.
+  // once used up, the pane is idle. '-' is a pane its claude has left.
   paneStates: string[]
   // When set, every `jaira move` waits here, in order, until the test lets it go.
   held: (() => void)[] | undefined
@@ -166,6 +166,8 @@ type World = {
   diskId?: string
   // What spawn.sh fails with; undefined: it opens its tab.
   spawnFails?: string
+  // The tab a failing spawn.sh leaves open.
+  tabAfterSpawn?: World['tabs'][number]
   // What `jaira pull` refuses with; undefined: it pulls.
   pullFails?: string
   // What `git clean` refuses with; undefined: it removes the file.
@@ -328,7 +330,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     const [cmd, ...args] = e.argv
     const here = `@${e.init?.cwd ?? ''}`
     const refuse = (stderr: string) => ({ value: { exitCode: 1, stdout: '', stderr, isStdoutTruncated: false, isStderrTruncated: false } })
-    if (cmd === 'bash' && args[0] === SPAWN && w.spawnFails !== undefined) return refuse(w.spawnFails)
+    if (cmd === 'bash' && args[0] === SPAWN && w.spawnFails !== undefined) {
+      if (w.tabAfterSpawn !== undefined) w.tabs = [w.tabAfterSpawn]
+      return refuse(w.spawnFails)
+    }
     if (cmd === 'jaira' && args[0] === 'pull') {
       if (w.pullFails !== undefined) return refuse(w.pullFails)
       delete w.disk[here]
@@ -475,7 +480,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsFail !== undefined) return failed(w.tabsFail)
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsIncomplete !== undefined) return { value: { exitCode: 3, stdout: JSON.stringify({ result: { tabs: w.tabs } }), stderr: w.tabsIncomplete, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list') return ok(JSON.stringify({ result: { tabs: w.tabs } }))
-    if (cmd === 'herdr' && args[0] === 'pane' && args[1] === 'get' && !w.paneGone) return ok(JSON.stringify({ result: { pane: { agent: 'claude', agent_status: w.paneStates.shift() ?? 'idle' } } }))
+    if (cmd === 'herdr' && args[0] === 'pane' && args[1] === 'get' && !w.paneGone) {
+      const state = w.paneStates.shift() ?? 'idle'
+      return ok(JSON.stringify({ result: { pane: { agent: state === '-' ? '-' : 'claude', agent_status: state } } }))
+    }
     if (cmd === 'herdr' && args[0] === 'pane' && w.paneGone) return { value: { exitCode: 1, stdout: '', stderr: 'no such pane', isStdoutTruncated: false, isStderrTruncated: false } }
     return ok()
   })
@@ -958,7 +966,7 @@ describe('waiting for you', () => {
     expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('Execute: accept → review')
     await pane.press({ key: 'execute-K7P2QX' })
     expect(ran(w, 'jaira', 'move', 'K7P2QX').map(r => r.slice(3, 6))).toEqual([['--to', 'review', '--dry-run'], ['--to', 'review', '--force']])
-    expect(ran(w, 'jaira', 'note', 'K7P2QX').map(r => r[3])).toContain('cockpit: accepted by the person, human -> review')
+    expect(ran(w, 'jaira', 'note', 'K7P2QX').map(r => r[3])).toContain('cockpit: accepted by the person, human -> review; goes on with nobody (no worker started) - no Herdr in this session')
   })
 
   test('a question still open in a lane that does not end the work: Execute moves nothing and asks for the answer', async ($, on) => {
@@ -1475,7 +1483,7 @@ describe('waiting for you', () => {
     expect(ran(w, 'jaira', 'note').map(r => r[3]).slice(0, 2)).toEqual(['decision: 1) add the branch to the key', 'Given back from signoff: 1) add the branch to the key'])
     expect(ran(w, 'jaira', 'move', 'MG677R')[0]?.slice(0, 5)).toEqual(['jaira', 'move', 'MG677R', '--to', 'in-progress'])
     // The decision itself is not sent: only the line every Give back hands this session.
-    expect(w.submitted).toEqual(["jaira-cockpit: MG677R given back: 1) add the branch to the key, worker none (the ticket's note says why) (Person, Cockpit; signoff -> in-progress)"])
+    expect(w.submitted).toEqual(["jaira-cockpit: MG677R given back: 1) add the branch to the key, worker none: no Herdr in this session (Person, Cockpit; signoff -> in-progress)"])
   })
 
   test('an option marked [accept] accepts the ticket as the band\'s Accept does', async ($, on) => {
@@ -2555,7 +2563,7 @@ describe('give back', () => {
     expect(lastNote(w)).toContain("feat/0gmyqb and fix-login could each be MG677R's branch and none is its worktree's")
     expect(w.submitted[0]).toContain('worker none: feat/0gmyqb and fix-login could each be')
     // The band says why, not only the note.
-    expect(w.toasts.at(-1)).toContain("MG677R: feat/0gmyqb and fix-login could each be MG677R's branch")
+    expect(w.toasts.at(-1)).toContain("MG677R back in in-progress; no worker started: feat/0gmyqb and fix-login could each be MG677R's branch")
   })
 
   test('a branch whose worktree was removed is checked out again', async ($, on) => {
@@ -3613,7 +3621,7 @@ describe('give back, the edges', () => {
     await ui.press({ key: 'acceptance-MG677R' })
     await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'Schnitt zu lang' })
     expect(ran(w, 'jaira', 'move', 'MG677R')[0]?.slice(0, 5)).toEqual(['jaira', 'move', 'MG677R', '--to', 'build'])
-    expect(await ui.find({ type: 'Text', text: "MG677R back in build; no worker started (the ticket's note says why)" })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: "MG677R back in build; no worker started: no Herdr in this session" })).toBeDefined()
     expect(w.submitted.at(-1)).toMatch(/\(Person, Cockpit; draft-approval -> build\)$/)
   })
 
@@ -3651,7 +3659,7 @@ describe('give back, the edges', () => {
     const ui = await $.ui.mount(BAND)
     await ui.press({ key: 'acceptance-MG677R' })
     await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'fehlt' })
-    expect(await ui.find({ type: 'Text', text: "MG677R back in in-progress; no worker started (the ticket's note says why)" })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: "MG677R back in in-progress; no worker started: no Herdr in this session" })).toBeDefined()
     expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toBe('cockpit: given back to nobody (no worker started) - no Herdr in this session')
     expect(ran(w, 'bash', SPAWN)).toEqual([])
   })
@@ -3669,7 +3677,7 @@ describe('give back with nothing to start a worker', () => {
     await ui.press({ key: 'acceptance-MG677R' })
     await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'fehlt' })
     expect(ran(w, 'herdr', 'tab', 'close')).toEqual([])
-    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toStartWith('cockpit: given back to nobody (no worker started) - old worker\'s prompt cache cold for 10 min; no spawn.sh found')
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toStartWith('cockpit: given back to nobody (no worker started) - old worker\'s prompt cache cold for 10 min; no spawn.sh found (jaira roles install); the old worker\'s tab MG677R/worker is still open')
   })
 })
 
@@ -5758,7 +5766,7 @@ describe('a ticket not on the disk the press writes from', () => {
 describe('the verdict light', () => {
   const ready: Waiting = {
     id: 'MG677R', title: 'cache key', goal: '', lane: 'signoff', verdict: 'approve', question: '', dodComplete: true,
-    dodOpen: { person: 0, other: 0 }, acceptTo: 'done', acceptVia: [], acceptEnds: true, backTo: 'in-progress', assignee: '', blockers: [], notes: [], findingsKnown: true, gaps: '',
+    dodOpen: { person: 0, other: 0 }, acceptTo: 'done', acceptVia: [], acceptEnds: true, acceptWakes: false, backTo: 'in-progress', assignee: '', blockers: [], notes: [], findingsKnown: true, gaps: '',
   }
   const first = (w: Waiting, hunt: Parameters<typeof lightOf>[1]) => {
     const l = lightOf(w, hunt)
@@ -6916,6 +6924,315 @@ describe('ghRepoOf', () => {
   }
 })
 
+// AZ549X: accepted into a lane an agent works, the ticket goes to a worker the
+// way Give back hands it over: the one that carried it, or one new one.
+describe('Accept in the middle of the board hands the ticket to a worker', () => {
+  const MIN = 60_000
+  const record = (ago: number) => ({ 'session:old': {
+    session: 'old', pane: 'w1:p9', cwd: '/x', repo: '/repo', ticket: 'K7P2QX', role: 'worker', lane: '',
+    lastAnswerAt: 1_000_000 - ago * MIN, tokens: 80_000, window: 1_000_000, ttl: 60 * MIN, updatedAt: 1_000_000 - ago * MIN,
+  } })
+  const APPROVALS = [
+    { id: 'script', agentic: true, context: '', rejects_to: null },
+    { id: 'script-approval', agentic: false, context: '', human_exit: true, rejects_to: null },
+    { id: 'build', agentic: true, context: '', rejects_to: null },
+    { id: 'draft-approval', agentic: false, context: '', human_exit: true, rejects_to: null },
+    { id: 'voice-approval', agentic: false, context: '', human_exit: true, rejects_to: null },
+    { id: 'voice', agentic: true, context: '', rejects_to: null, requires_approval: 'voice-approval' },
+    { id: 'done', agentic: false, context: '', terminal: true, rejects_to: null },
+  ]
+  const TAB = { tab_id: 'w1:t9', label: 'K7P2QX/worker' }
+  const TEXT = '[jaira-cockpit] The person accepted ticket K7P2QX: script-approval -> build. Go on in build - what the person decided is noted on the ticket (jaira show K7P2QX --json).'
+  const HEAD = 'jaira-cockpit: K7P2QX: accepted, script-approval -> build (Person, Cockpit); '
+  function midBoard(on: On, opts: { store?: Record<string, unknown>; herdr?: boolean; spawn?: boolean } = {}): World {
+    const w = world(on, { herdr: true, ...opts })
+    // A person's approval between two lanes agents work: the shape where jaira
+    // names a next lane (lane.Next names none after a question-only lane).
+    w.tickets = [SIGNOFF]
+    w.boards.video = { lanes: APPROVALS, tickets: [{ handle: 'K7P2QX', title: 'intro', status: 'script-approval', next_lane: 'build', question: '', review: {} }] }
+    w.shows.K7P2QX = { status: 'script-approval', board: 'video' }
+    return w
+  }
+  async function acceptIt($: Test$, w: World, id = 'K7P2QX') {
+    const pane = await quietly($, await $.ui.mount(BAND), id, w)
+    const pressed = pane.press({ key: `execute-${id}` })
+    // Herdr is given a second between the text and its Enter.
+    await w.clock.advance(1000)
+    await pressed
+    await w.clock.settle()
+  }
+  const sent = (w: World) => ran(w, 'herdr', 'pane', 'send-text')
+  const spawns = (w: World) => ran(w, 'bash', SPAWN)
+  const note = (w: World, id = 'K7P2QX') => ran(w, 'jaira', 'note', id).at(-1)?.[3] ?? ''
+  const untouched = (w: World) => {
+    expect(sent(w)).toEqual([])
+    expect(ran(w, 'herdr', 'pane', 'send-keys')).toEqual([])
+    expect(ran(w, 'herdr', 'tab', 'close')).toEqual([])
+    expect(spawns(w)).toEqual([])
+  }
+
+  test('the worker that carried it is told what was accepted and where it goes on, after the move', async ($, on) => {
+    const w = midBoard(on, { store: record(5) })
+    w.tabs = [TAB]
+    await startSession($)
+    await acceptIt($, w)
+    expect(sent(w).map(r => r.slice(3, 5))).toEqual([['w1:p9', TEXT]])
+    expect(ran(w, 'herdr', 'pane', 'send-keys', 'w1:p9', 'enter')).toHaveLength(1)
+    const at = (...prefix: string[]) => w.ran.findIndex(r => prefix.every((p, i) => r[i] === p))
+    expect(at('herdr', 'pane', 'send-text')).toBeGreaterThan(w.ran.findIndex(r => r[1] === 'move' && r.includes('--force')))
+    expect(spawns(w)).toEqual([])
+    expect(note(w)).toBe('cockpit: accepted by the person, script-approval -> build; goes on with the old worker - tab alive, cache warm for 55 more min, context 80k')
+    expect(w.submitted).toEqual([`${HEAD}worker that carried it K7P2QX/worker (pane w1:p9)`])
+    expect(w.toasts.at(-1)).toBe('K7P2QX accepted: build; the worker that carried it goes on')
+    expect(w.closed).toContain('cockpit-acceptance')
+  })
+
+  test('a worker at work gets the line too, however cold its cache: no second one starts', async ($, on) => {
+    const w = midBoard(on, { store: record(70) })
+    w.tabs = [{ ...TAB, agent_status: 'working' }]
+    await startSession($)
+    await acceptIt($, w)
+    expect(sent(w)).toHaveLength(1)
+    expect(spawns(w)).toEqual([])
+  })
+
+  for (const [name, tabs] of [['no worker tab open', []], ['a tab whose worker is too cold', [TAB]]] as const) {
+    test(`${name}: exactly one new worker, the old tab closed first`, async ($, on) => {
+      const w = midBoard(on, { store: record(70) })
+      w.tabs = [...tabs]
+      await startSession($)
+      await acceptIt($, w)
+      expect(sent(w)).toEqual([])
+      expect(spawns(w)).toHaveLength(1)
+      expect(spawns(w)[0]?.slice(-5, -2)).toEqual(['k7p2qx', 'K7P2QX', 'worker'])
+      const closes = ran(w, 'herdr', 'tab', 'close')
+      expect(closes.map(r => r[3])).toEqual(tabs.map(x => x.tab_id))
+      if (closes.length > 0) expect(w.ran.indexOf(closes[0]!)).toBeLessThan(w.ran.indexOf(spawns(w)[0]!))
+      expect(note(w)).toStartWith('cockpit: accepted by the person, script-approval -> build; goes on with a new worker - ')
+      expect(w.submitted).toEqual([`${HEAD}worker new K7P2QX/worker (pane w1:p42, on a new branch)`])
+      expect(w.toasts.at(-1)).toBe('K7P2QX accepted: build; a new worker goes on')
+    })
+  }
+
+  // The claude ended, its shell stayed: a line typed there reaches nobody.
+  // Before the text, or in the second between it and its Enter.
+  for (const [name, status, states, texts] of [['the tab', '-', [], 0], ['the pane alone', 'idle', ['-'], 0], ['the pane, once the text is in,', 'idle', ['idle', '-'], 1]] as const) {
+    test(`${name} says no claude runs in it any more: no Enter, one new worker`, async ($, on) => {
+      const w = midBoard(on, { store: record(5) })
+      w.tabs = [{ ...TAB, agent_status: status }]
+      w.paneStates = [...states]
+      await startSession($)
+      await acceptIt($, w)
+      expect(sent(w)).toHaveLength(texts)
+      expect(ran(w, 'herdr', 'pane', 'send-keys')).toEqual([])
+      expect(ran(w, 'herdr', 'tab', 'close').map(r => r[3])).toEqual(['w1:t9'])
+      expect(spawns(w)).toHaveLength(1)
+      expect(w.submitted[0]).toContain('worker new K7P2QX/worker')
+    })
+  }
+
+  for (const states of [['-'], ['working', '-']]) {
+    test(`a tab at work whose pane says ${states.join(', then ')}: nobody started, everybody told to look there first`, async ($, on) => {
+      const w = midBoard(on, { store: record(5) })
+      w.tabs = [{ ...TAB, agent_status: 'working' }]
+      w.paneStates = [...states]
+      await startSession($)
+      await acceptIt($, w)
+      expect(ran(w, 'herdr', 'pane', 'send-keys')).toEqual([])
+      expect(ran(w, 'herdr', 'tab', 'close')).toEqual([])
+      expect(spawns(w)).toEqual([])
+      const reason = 'tab K7P2QX/worker was at work, but no claude runs in pane w1:p9 any more'
+      expect(w.toasts.at(-1)).toBe(`K7P2QX accepted: build; ${reason} - look there before you start a worker`)
+      expect(w.submitted).toEqual([`${HEAD}worker none for sure: ${reason} - look there before you start one`])
+      expect(note(w)).toBe(`cockpit: accepted by the person, script-approval -> build; goes on with nobody for sure - ${reason}; no second worker started`)
+    })
+  }
+
+  // The old worker rests in its tab, its cache cold, and nothing can replace it.
+  for (const [name, opts, branches] of [['no spawn.sh', { spawn: false }, []], ['several branches', {}, ['feat/k7p2qx', 'fix/k7p2qx']]] as const) {
+    for (const tabs of [[TAB], []]) {
+      test(`${name}, the old tab ${tabs.length > 0 ? 'open: toast, teamlead line and note name it' : 'gone: none is named'}`, async ($, on) => {
+        const w = midBoard(on, { store: record(70), ...opts })
+        w.tabs = [...tabs]
+        w.worktrees = 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n'
+        w.branches = [...branches]
+        await startSession($)
+        await acceptIt($, w)
+        untouched(w)
+        const open = "the old worker's tab K7P2QX/worker is still open"
+        for (const text of [w.toasts.at(-1), w.submitted[0], note(w)]) {
+          if (tabs.length > 0) expect(text).toContain(open)
+          else expect(text).not.toContain('still open')
+        }
+      })
+    }
+  }
+
+  test('a spawn.sh that fails with its tab up: everybody is told to look there first, nobody that no worker runs', async ($, on) => {
+    const w = midBoard(on)
+    w.spawnFails = 'claude did not come up'
+    w.tabAfterSpawn = TAB
+    await startSession($)
+    await acceptIt($, w)
+    expect(spawns(w)).toHaveLength(1)
+    expect(note(w)).toContain('goes on with nobody for sure - ')
+    expect(w.toasts.at(-1)).toBe('K7P2QX accepted: build; spawn.sh failed: claude did not come up; tab K7P2QX/worker is open - look there before you start a worker')
+    expect(note(w)).toContain('spawn.sh failed: claude did not come up; tab K7P2QX/worker is open')
+    expect(w.submitted[0]).toEndWith('worker none for sure: spawn.sh failed: claude did not come up; tab K7P2QX/worker is open - look there before you start one')
+  })
+
+  test('the pane closes once the ticket moved, before a slow new worker is up', async ($, on) => {
+    const w = midBoard(on)
+    w.heldSpawn = []
+    await startSession($)
+    const pane = await quietly($, await $.ui.mount(BAND), 'K7P2QX', w)
+    const pressed = pane.press({ key: 'execute-K7P2QX' })
+    await w.clock.settle()
+    expect(w.heldSpawn).toHaveLength(1)
+    expect(w.closed).toContain('cockpit-acceptance')
+    w.heldSpawn[0]!()
+    await pressed
+    await w.clock.settle()
+  })
+
+  // Nobody can be handed the ticket: nothing typed, nothing started, and the
+  // person, the ticket and the teamlead each read why.
+  const stuck: [string, { store?: Record<string, unknown>; herdr?: boolean; spawn?: boolean }, (w: World) => void, { note: string; toast: string; line: string }][] = [
+    ['a tab at an approval dialog', { store: record(5) }, w => { w.tabs = [{ ...TAB, agent_status: 'blocked' }] }, {
+      note: 'waits at an approval dialog in tab K7P2QX/worker',
+      toast: "K7P2QX accepted: build; its worker waits at an approval dialog in tab K7P2QX/worker - answer it there, then type 'go on in build' into it. No Enter was pressed for you.",
+      line: 'worker tab K7P2QX/worker waits at an approval dialog: answer it there',
+    }],
+    ['a pane at a dialog under an idle tab', { store: record(5) }, w => { w.tabs = [TAB]; w.paneStates = ['blocked'] }, {
+      note: 'waits at an approval dialog in pane w1:p9',
+      toast: 'its worker waits at an approval dialog in pane w1:p9',
+      line: 'worker pane w1:p9 waits at an approval dialog',
+    }],
+    ['an unreadable tab list', { store: record(70) }, w => { w.tabs = [TAB]; w.tabsFail = 'herdr: timed out ' + 'x'.repeat(150) }, {
+      note: 'the tab state could not be read, so no worker started and nothing typed',
+      toast: "K7P2QX accepted: build; Herdr's tab list could not be read",
+      // The teamlead's advice stands at the end: never clipped.
+      line: "check the ticket's worker tab, then start one if none runs",
+    }],
+    ['a worker at work whose pane nobody recorded', {}, w => { w.tabs = [{ ...TAB, agent_status: 'working' }] }, {
+      note: 'tell it in tab K7P2QX/worker - no second worker started', toast: "its worker is at work in tab K7P2QX/worker, but could not be typed to - type 'go on in build' there", line: 'start no other',
+    }],
+    ['no Herdr', { herdr: false }, () => {}, { note: 'no Herdr in this session', toast: 'accepted: build; no worker started: no Herdr in this session', line: 'worker none: no Herdr in this session' }],
+    ['no spawn.sh', { spawn: false }, () => {}, { note: 'no spawn.sh found', toast: 'accepted: build; no worker started: no spawn.sh found (jaira roles install)', line: 'worker none: no spawn.sh found (jaira roles install)' }],
+    ['a spawn.sh that fails', {}, w => { w.spawnFails = 'no pane' }, { note: 'spawn.sh failed: no pane', toast: 'accepted: build; no worker started: spawn.sh failed: no pane', line: 'worker none: spawn.sh failed: no pane' }],
+    ['several branches that could be its own', {}, w => {
+      w.worktrees = 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n'
+      w.branches = ['feat/k7p2qx', 'fix/k7p2qx']
+    }, { note: 'feat/k7p2qx and fix/k7p2qx could each be', toast: 'feat/k7p2qx and fix/k7p2qx could each be', line: 'worker none: feat/k7p2qx and fix/k7p2qx could each be' }],
+  ]
+  for (const [name, opts, set, want] of stuck) {
+    test(`${name}: accepted, nobody typed to or started, and why is said`, async ($, on) => {
+      const w = midBoard(on, opts)
+      set(w)
+      await startSession($)
+      await acceptIt($, w)
+      expect(ran(w, 'jaira', 'move', 'K7P2QX', '--to', 'build', '--force')).toHaveLength(1)
+      expect(sent(w)).toEqual([])
+      expect(ran(w, 'herdr', 'pane', 'send-keys')).toEqual([])
+      expect(ran(w, 'herdr', 'tab', 'close')).toEqual([])
+      if (w.spawnFails === undefined) expect(spawns(w)).toEqual([])
+      expect(note(w)).toContain('goes on with nobody (no worker started) - ')
+      expect(note(w)).toContain(want.note)
+      expect(w.toasts.at(-1)).toContain(want.toast)
+      expect(w.submitted).toHaveLength(1)
+      expect(w.submitted[0]).toContain(want.line)
+    })
+  }
+
+  test('a dialog that opens before the Enter: the old worker has the line, and no Enter is pressed', async ($, on) => {
+    const w = midBoard(on, { store: record(5) })
+    w.tabs = [TAB]
+    w.paneStates = ['idle', 'blocked']
+    await startSession($)
+    await acceptIt($, w)
+    expect(sent(w)).toHaveLength(1)
+    expect(ran(w, 'herdr', 'pane', 'send-keys')).toEqual([])
+    expect(spawns(w)).toEqual([])
+    expect(w.toasts.at(-1)).toBe("K7P2QX accepted: build; the worker that carried it goes on; an approval dialog opened in pane w1:p9 before the Enter - answer it there, then press Enter if 'go on in build' still waits in its input.")
+  })
+
+  test('accepted into done: no worker is woken or started', async ($, on) => {
+    const w = midBoard(on, { store: { 'session:old': { ...record(5)['session:old'], ticket: 'MG677R' } } })
+    w.tabs = [{ tab_id: 'w1:t9', label: 'MG677R/worker' }]
+    await startSession($)
+    await acceptIt($, w, 'MG677R')
+    expect(ran(w, 'jaira', 'move', 'MG677R', '--to', 'done', '--force')).toHaveLength(1)
+    untouched(w)
+    expect(note(w, 'MG677R')).toBe('cockpit: accepted by the person, signoff -> done')
+  })
+
+  test('accepted into a lane a person answers in: no worker is woken or started', async ($, on) => {
+    const w = midBoard(on, { store: record(5) })
+    w.boards.video!.tickets = [{ handle: 'K7P2QX', title: 'intro', status: 'script-approval', next_lane: 'draft-approval', question: '', review: {} }]
+    w.tabs = [TAB]
+    await startSession($)
+    await acceptIt($, w)
+    expect(ran(w, 'jaira', 'move', 'K7P2QX', '--to', 'draft-approval', '--force')).toHaveLength(1)
+    untouched(w)
+    expect(w.submitted).toEqual(['jaira-cockpit: K7P2QX: accepted, script-approval -> draft-approval (Person, Cockpit)'])
+  })
+
+  test('only a lane an agent works wakes one: not the terminal one, a person\'s, one nobody works, or none', () => {
+    const lanes = JSON.stringify({ lanes: [
+      { id: 'human', agentic: false, context: '', requires_question: true },
+      { id: 'todo', agentic: false, context: '' },
+      { id: 'build', agentic: true, context: '' },
+      { id: 'review', agentic: true, context: 'fresh' },
+      { id: 'approval', agentic: true, context: '', human_exit: true },
+      { id: 'done', agentic: false, context: '', terminal: true },
+      { id: 'publish', agentic: true, context: '', terminal: true },
+    ] })
+    const wakes = (next?: string) => snapshotOf(lanes, JSON.stringify({ tickets: [{ handle: 'K7P2QX', title: 't', status: 'human', next_lane: next, review: {} }] }), [], []).waiting[0]!.acceptWakes
+    expect(['build', 'review', 'todo', 'approval', 'done', 'publish', undefined].map(wakes)).toEqual([true, true, false, false, false, false, false])
+  })
+
+  test('a ticket somebody else moved first: nobody is handed anything', async ($, on) => {
+    const w = midBoard(on, { store: record(5) })
+    w.tabs = [TAB]
+    w.movedFirst = true
+    await startSession($)
+    await acceptIt($, w)
+    untouched(w)
+    expect(w.submitted).toEqual([])
+  })
+
+  // Through the approval lanes of a video board: a worker only once the
+  // ticket is in the lane an agent works.
+  for (const stops of [false, true]) {
+    test(`a chain of approvals ${stops ? 'that stops partway wakes nobody' : 'wakes the worker once, at its end'}`, async ($, on) => {
+      const w = world(on, { herdr: true, store: { 'session:old': { ...record(5)['session:old'], ticket: 'MG677R' } } })
+      w.tickets = []
+      w.boards.video = { lanes: APPROVALS, tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {} }] }
+      w.shows.MG677R = { status: 'draft-approval', board: 'video' }
+      w.tabs = [{ tab_id: 'w1:t9', label: 'MG677R/worker' }]
+      if (stops) w.failMoveTo = 'voice'
+      await startSession($)
+      await acceptIt($, w, 'MG677R')
+      if (stops) return untouched(w)
+      expect(sent(w).map(r => r[4])).toEqual([expect.stringContaining('draft-approval -> voice. Go on in voice')])
+      expect(w.submitted).toEqual(['jaira-cockpit: MG677R: accepted, draft-approval -> voice (Person, Cockpit); worker that carried it MG677R/worker (pane w1:p9)'])
+    })
+  }
+
+  test('an option marked [accept] wakes the worker as Execute does', async ($, on) => {
+    const w = midBoard(on, { store: record(5) })
+    w.bodies.K7P2QX = '\n## Notes\n\n- **2026-12-01 10:00 · Alex** — explain: Popup or page\n1) a page [give back]\n2) the popup [accept]\n'
+    w.tabs = [TAB]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'read-K7P2QX' })
+    const picked = (await $.ui.mount(EXPLANATION('Explanation of K7P2QX'))).press({ key: 'pick-K7P2QX-2' })
+    await w.clock.advance(1000)
+    await picked
+    await w.clock.settle()
+    expect(sent(w).map(r => r[4])).toEqual([TEXT])
+  })
+})
+
 describe('answering an open question on the card (6E52FW)', () => {
   test('numbered options are read inline; none gives Yes and No; a lone 1) or numbers out of order leave the question whole', () => {
     expect(questionChoices('Figurenblatt ok? 1) ja, so 2) Variante B 3) neu zeichnen', 'Yes', 'No')).toBe('Figurenblatt ok?\n1) ja, so\n2) Variante B\n3) neu zeichnen')
@@ -6978,6 +7295,18 @@ describe('answering an open question on the card (6E52FW)', () => {
     expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: 2) No')
     // It still runs: the teamlead is told so, and starts no second one.
     expect(w.submitted.at(-1)).toContain('start no second worker')
+  })
+
+  for (const where of ['tab', 'pane'] as const) test(`a worker ${where} whose claude ended: nothing typed, and the teamlead hears no worker runs`, async ($, on) => {
+    const w = world(on, { herdr: true, store: carrier })
+    w.tabs = [{ tab_id: 'w1:t9', label: 'K7P2QX/worker', agent_status: where === 'tab' ? '-' : 'idle' }]
+    w.paneStates = ['-']
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    await (await $.ui.mount(EXPLANATION('Answer on K7P2QX'))).press({ key: 'pick-K7P2QX-1' })
+    await w.clock.settle()
+    expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
+    expect(w.submitted.at(-1)).toContain('no worker runs - carry it on')
   })
 
   test('an own answer stays an answer when another pane opened while it was typed', async ($, on) => {

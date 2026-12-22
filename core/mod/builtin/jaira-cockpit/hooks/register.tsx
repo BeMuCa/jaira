@@ -19,8 +19,8 @@ import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, stoneOf, workerKey, workersOf } from './overview.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
-  backMessage, carrierOf, carrierTab, chooseWorker, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
-  workerLines, type Role, type SessionRecord, type Tab,
+  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
+  workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
 import { overviewWords, t } from './texts.ts'
 import { answer as answerThread, answerLine, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, listThreads, moved, parseFiling, recent, settled, tally, titled, untitled, watched, whenOf, type Ask, type Thread } from './threads.ts'
@@ -691,33 +691,34 @@ async function fail($: EngineInterface, what: string, why: string): Promise<void
 // dry run; --force follows only when the human exit is all they refuse, so
 // an open definition-of-done item or plan step still stops the press.
 // refused: where a gate's refusal goes instead of the message pane - the
-// Acceptance pane shows it beside the choices it keeps. True once the ticket
-// moved.
+// Acceptance pane shows it beside the choices it keeps.
 type Refused = (why: string) => Promise<void>
 
 // before: what runs in the ticket's checkout ahead of the gates - the
 // 'seen by a person' items the person ticked (DKMG91), so the dry run already
 // counts them; a reason it gives stops the press as a gate's refusal does.
-async function accept($: EngineInterface, w: Waiting, after?: (dir: string) => Promise<void>, refused?: Refused, before?: (dir: string) => Promise<string | undefined>): Promise<boolean> {
-  if (!board || w.acceptTo === null) return false
+// onMoved: as for Give back, called once the ticket moved - the Acceptance
+// pane closes then, and does not wait for a new worker to start.
+async function accept($: EngineInterface, w: Waiting, share: number, after?: (dir: string) => Promise<void>, refused?: Refused, before?: (dir: string) => Promise<string | undefined>, onMoved?: () => void): Promise<void> {
+  if (!board || w.acceptTo === null) return
   const here = await ticketHere($, board, w.id, w.acceptTo)
   if (!here.ok) {
     await fail($, `${t.accept} ${w.id}`, here.why)
-    return false
+    return
   }
   try {
     const stopped = before === undefined ? undefined : await before(here.dir)
     if (stopped !== undefined) {
       await (refused !== undefined ? refused(stopped) : fail($, `${t.accept} ${w.id}`, stopped))
-      return false
+      return
     }
-    return await accepting($, w, w.acceptTo, here.dir, after, refused)
+    await accepting($, w, w.acceptTo, share, here.dir, after, refused, onMoved)
   } finally {
     await here.leave()
   }
 }
 
-async function accepting($: EngineInterface, w: Waiting, to: string, dir: string, after?: (dir: string) => Promise<void>, onRefused?: Refused): Promise<boolean> {
+async function accepting($: EngineInterface, w: Waiting, to: string, share: number, dir: string, after?: (dir: string) => Promise<void>, onRefused?: Refused, onMoved?: () => void): Promise<void> {
   // The approval lanes on the way first, one move each, so each records its
   // own approval: a gate refusing one of them stops the press there, and
   // the ticket waits in that lane for the person, its earlier approvals kept.
@@ -733,7 +734,6 @@ async function accepting($: EngineInterface, w: Waiting, to: string, dir: string
   const stopped = async (why: string) => {
     await partly(`${t.stoppedBefore(to)}: ${why}`)
     await (onRefused !== undefined ? onRefused(why) : fail($, `${t.accept} ${w.id}`, why))
-    return false
   }
   // Where there are approval lanes to pass, the signoff hold comes before
   // any move - it says nothing was moved, and that must stay true - and
@@ -751,7 +751,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, dir: string
       const stop = await refusalTo(lane, ['needs_approval'])
       if (stop !== undefined) return stopped(stop)
     }
-    if (await heldInSignoff($, w)) return false
+    if (await heldInSignoff($, w)) return
   }
   for (const via of w.acceptVia ?? []) {
     const stop = await refusalTo(via)
@@ -764,35 +764,42 @@ async function accepting($: EngineInterface, w: Waiting, to: string, dir: string
   if (refused !== undefined) return stopped(refused)
   // After the gates, never before: a ticket an open definition-of-done item
   // still refuses opens no pull request either.
-  if (!chained && await heldInSignoff($, w)) return false
+  if (!chained && await heldInSignoff($, w)) return
   const done = await jaira($, dir, ['move', w.id, '--to', to, '--force'])
   if (movedBefore(done, w.id, to)) {
     await partly(`${w.id} was already in ${to}`)
     await movedFirst($, t.accept, w.id, to)
-    return false
+    return
   }
   if (done.ok) {
+    onMoved?.()
     // What the person decided on the review's notes goes onto the ticket once
     // it is accepted, as Give back writes it once the ticket went back: a
     // refused or failed Accept writes nothing and creates no follow-up.
     if (after !== undefined) await after(dir)
-    await say($, t.accepted(w.id, to))
+    // Into a lane an agent works, the ticket's worker goes on there (AZ549X);
+    // anywhere else what runs next is the teamlead's to decide, never the
+    // button's.
+    const head = t.accepted(w.id, to)
+    const h = w.acceptWakes
+      ? await handOver($, w.id, { text: acceptedMessage(w.id, w.lane, to), head, handed: t.acceptedBy(head, 'old'), what: `'go on in ${to}'` }, share, dir)
+      : undefined
+    await say($, h === undefined ? head : h.said ?? t.acceptedBy(head, h.who))
     // A pull request or a landing follows only the move that ends the work.
     const next = w.acceptEnds ? await afterAccept($, w.id, to) : ''
     // One line into this session, the teamlead's, once the press has done
     // all it does: it goes on from there — logbook, the next worker — without
     // the person typing it, and never starts the pull request Accept started.
-    void $.prompt.submit({ text: t.toSessionAccepted(w.id, w.lane, to, next) })
+    void $.prompt.submit({ text: t.toSessionAccepted(w.id, w.lane, to, next, h && t.workerIs(h.who, h.worker)) })
     // The same line on the ticket: a teamlead in another session reads it
     // there, where the cockpit's own session is not its own.
-    const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}`])
+    const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}${h === undefined ? '' : `; goes on with ${t.whom(h.who)} - ${h.why}`}`])
     if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted.why))
   } else {
     await partly(`${t.stoppedBefore(to)}: ${done.why}`)
     await fail($, `${t.accept} ${w.id}`, done.why)
   }
   await refreshBoard($)
-  return done.ok
 }
 
 // On a board whose .jaira/pr-when says signoff (JG3REW) the pull request
@@ -1457,7 +1464,7 @@ async function deciding($: EngineInterface, id: string, text: string, action: Ac
       const cleared = await jaira($, dir, ['set', id, 'question='])
       if (!cleared.ok) return fail($, `${t.accept} ${id}`, cleared.why)
     }
-    await accept($, w)
+    await accept($, w, share)
     return
   }
   await say($, t.decidedOn(id))
@@ -1629,8 +1636,7 @@ async function execute($: EngineInterface, w: Waiting, typed: string, share: num
     if (items.length === 0) return giveBack($, w.id, w.lane, w.backTo, async dir => (await first?.(dir), extra), share, () => closeAcceptance($))
     return giveBackWith($, w, items, extra, share, () => closeAcceptance($), first)
   }
-  const moved = await acceptWith($, w, items, e.asksWhy ? typed : '', (why, ticked) => refuse(`${ticked.length === 0 ? t.refused(w.id) : t.refusedTicked(w.id, ticked)}\n${why}`), seen)
-  if (moved) closeAcceptance($)
+  await acceptWith($, w, items, e.asksWhy ? typed : '', share, (why, ticked) => refuse(`${ticked.length === 0 ? t.refused(w.id) : t.refusedTicked(w.id, ticked)}\n${why}`), seen, () => closeAcceptance($))
 }
 
 async function clearQuestion($: EngineInterface, dir: string, id: string): Promise<void> {
@@ -1789,11 +1795,11 @@ async function giveBackWith($: EngineInterface, w: Waiting, items: readonly GapI
 // seen: the 'seen by a person' items the person ticked, each ticked on the
 // ticket before the gates run, the person named in its proof (DKMG91);
 // refused hears which of them were ticked before a later gate said no.
-async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapItem[], why: string, refused: (why: string, ticked: readonly number[]) => Promise<void>, seen: readonly SeenItem[] = []): Promise<boolean> {
+async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapItem[], why: string, share: number, refused: (why: string, ticked: readonly number[]) => Promise<void>, seen: readonly SeenItem[] = [], onMoved?: () => void): Promise<void> {
   const stand = await stillIn($, w, t.accept)
-  if (stand === undefined) return false
+  if (stand === undefined) return
   const done: number[] = []
-  return accept($, w, async dir => {
+  await accept($, w, share, async dir => {
     const lines = decisionLines(items, await createFollowUps($, dir, w.id, stand.board, items))
     const notes = [...(lines === '' ? [] : [`Accepted from ${w.lane}: ${lines}`]), ...(why.trim() === '' ? [] : [`decision: ${t.acceptedDespite}: ${oneLine(why)}`])]
     for (const note of notes) {
@@ -1811,7 +1817,7 @@ async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapIte
       done.push(n)
     }
     return undefined
-  })
+  }, onMoved)
 }
 
 // Every session with a Herdr pane writes where it stands, so the session a
@@ -1896,19 +1902,42 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   const note = `Given back from ${lane}: ${reason}`
   const noted = await jaira($, dir, ['note', id, note])
   if (!noted.ok) await fail($, t.noteOn(id), t.noteLost(id, noted.why, note, to))
+  const h = await handOver($, id, { text: backMessage(id, lane, to, reason), head: t.backIn(id, to), handed: t.returnedTo(id, 'old'), what: 'the decision' }, share, dir)
   // Who got it, as it happened: the note and the toast say only that.
-  const handedTo = async (who: 'old' | 'new' | 'none', why: string, worker = '') => {
-    const whom = who === 'old' ? 'the old worker' : who === 'new' ? 'a new worker' : 'nobody (no worker started)'
-    await jaira($, dir, ['note', id, `cockpit: given back to ${whom} - ${why}`])
-    await say($, t.returnedTo(id, who, to))
-    // One line into this session, the teamlead's: the work is back and who
-    // carries it now, so it starts no second worker beside this one.
-    void $.prompt.submit({ text: t.toSessionGivenBack(id, lane, to, who, reason, worker) })
-    await refreshBoard($)
-  }
+  await jaira($, dir, ['note', id, `cockpit: given back to ${t.whom(h.who)} - ${h.why}`])
+  await say($, h.said ?? t.returnedTo(id, h.who))
+  // One line into this session, the teamlead's: the work is back and who
+  // carries it now, so it starts no second worker beside this one.
+  void $.prompt.submit({ text: t.toSessionGivenBack(id, lane, to, h.who, reason, h.worker) })
+  await refreshBoard($)
+}
+
+// What a press hands a ticket's worker once the ticket moved: text is typed
+// into its tab; head, handed and what are the press's own words for where the
+// ticket is, that the old worker has it, and what the person tells the worker
+// where the cockpit could not.
+type Round = { text: string; head: string; handed: string; what: string }
+// Who carries the ticket on, as it happened. why goes onto the ticket, worker
+// says it to the teamlead in one piece, said to the person: always set where
+// nobody was handed the ticket, so each reads the reason itself and not only
+// where to find it.
+type Handed = { who: Who; why: string; worker: string; said?: string }
+
+// The one way a ticket's next round reaches a worker, for Give back and for
+// an Accept into a lane an agent works: the worker that carried it, or a new
+// one, never two. Writes nothing on the ticket; the caller says who got it.
+async function handOver($: EngineInterface, id: string, round: Round, share: number, dir: string): Promise<Handed> {
+  const nobody = (why: string, worker: string, said: string): Handed => ({ who: 'none', why, worker, said })
+  // One reason, said alike to the ticket, the teamlead and the person;
+  // before: what the note adds ahead of it.
+  const none = (reason: string, before = '') => nobody(`${before}${reason}`, `none: ${reason}`, t.noWorker(round.head, reason))
+  // A worker may run in the tab the reason names, or not: nobody is told to
+  // start one before looking there.
+  const unsure = (why: string, reason: string): Handed => ({ who: 'unsure', why, worker: `none for sure: ${reason} - look there before you start one`, said: t.lookFirst(round.head, reason) })
+  if (!board) return none('no board here')
   const bin = await herdr($)
   // No Herdr: nobody to hand it to from here; the board says where it is.
-  if (bin === undefined) return handedTo('none', 'no Herdr in this session')
+  if (bin === undefined) return none('no Herdr in this session')
   const tabs = await run($, [bin, 'tab', 'list'], dir)
   // A tab list Herdr did not give (timeout, refusal) says nothing about the
   // old worker: read as "no tab", it would start a second worker beside one
@@ -1916,8 +1945,7 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   // hears that the tabs could not be read.
   if (tabs?.exitCode !== 0) {
     const why = tabs === undefined ? 'herdr tab list gave no answer' : `herdr tab list failed: ${(tabs.stderr || tabs.stdout).trim().slice(-160) || `exit ${tabs.exitCode}`}`
-    await handedTo('none', `${why}; the tab state could not be read, so no worker started and nothing typed`, `none: tab state unreadable (${why}) - check the ticket's worker tab, then start one if none runs`)
-    return say($, t.tabsUnreadable(id, to))
+    return nobody(`${why}; the tab state could not be read, so no worker started and nothing typed`, `none: tab state unreadable (${why}) - check the ticket's worker tab, then start one if none runs`, t.tabsUnreadable(round.head))
   }
   const tab = carrierTab(tabsOf(tabs.stdout), id)
   const record = carrierOf(await readRecords($), id)
@@ -1925,55 +1953,68 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   // in the dialog and the Enter would answer it for the person, unseen.
   // spawn.sh refuses the same pane for the same reason. Nor is it replaced:
   // the old one would still hang at its dialog beside a new one.
-  const atDialog = async (where: string) => {
-    await handedTo('none', `the old worker waits at an approval dialog in ${where}; no Enter pressed, no second worker started`, `${where} waits at an approval dialog: answer it there, then type the decision into it`)
-    return say($, t.workerBlocked(id, where, to))
-  }
+  const atDialog = (where: string) =>
+    nobody(`the old worker waits at an approval dialog in ${where}; no Enter pressed, no second worker started`, `${where} waits at an approval dialog: answer it there, then type ${round.what} into it`, t.workerBlocked(round.head, where, round.what))
   if (tab?.agent_status === 'blocked') return atDialog(`tab ${tab.label}`)
   // A worker at work is never replaced: closing its tab would end it in the
   // middle of a step, and a new one beside it is the second worker this
-  // press must never make. It gets the decision typed in like any old
+  // press must never make. It gets its line typed in like any old
   // worker, whatever its cache and context say.
   const working = tab?.agent_status === 'working'
   const choice = working
     ? { reuse: true, why: 'the old worker is at work in its tab' }
-    : chooseWorker({ ...(record ? { record } : {}), tabAlive: tab !== undefined, now: await $.clock.now(), share })
+    : chooseWorker({ ...(record ? { record } : {}), tabAlive: claudeIn(tab), now: await $.clock.now(), share })
   let why = choice.why
   if (choice.reuse && record) {
     // The keys go to the recorded pane, which need not be the tab above,
     // and a dialog can open in the second before the Enter: Herdr is asked
     // about that pane itself, before the text and again before the Enter.
-    const typed = await typeInto($, bin, record.pane, backMessage(id, lane, to, reason), dir)
+    const typed = await typeInto($, bin, record.pane, round.text, dir)
     if (typed === 'dialog') return atDialog(`pane ${record.pane}`)
     // The text has arrived either way: Herdr App's hc send pressed Enter
     // with it, plain Herdr holds it in the input under the dialog. So it
     // is the old worker's, and only the Enter is left to the person.
     if (typed === 'dialogBeforeEnter') {
-      await handedTo('old', `${why}; a dialog opened before the Enter, none pressed`, `${tab?.label ?? `${id}/worker`} (pane ${record.pane}) at an approval dialog: answer it, then press Enter there if the decision still waits in its input`)
-      return say($, t.dialogBeforeEnter(id, record.pane))
+      return {
+        who: 'old',
+        why: `${why}; a dialog opened before the Enter, none pressed`,
+        worker: `${tab?.label ?? `${id}/worker`} (pane ${record.pane}) at an approval dialog: answer it, then press Enter there if ${round.what} still waits in its input`,
+        said: t.dialogBeforeEnter(round.handed, record.pane, round.what),
+      }
     }
-    if (typed === 'typed') return handedTo('old', why, `${tab?.label ?? `${id}/worker`} (pane ${record.pane})`)
-    why = `${why}, but its pane took no text`
+    if (typed === 'typed') return { who: 'old', why, worker: `${tab?.label ?? `${id}/worker`} (pane ${record.pane})` }
+    // The tab said working, its pane since names no claude: ended meanwhile,
+    // or the recorded pane is not the tab's own.
+    if (working && typed === 'ended') {
+      const reason = `tab ${tab?.label} was at work, but no claude runs in pane ${record.pane} any more`
+      return unsure(`${reason}; no second worker started`, reason)
+    }
+    why = `${why}, but ${typed === 'ended' ? 'no claude runs in its pane any more' : 'its pane took no text'}`
   }
-  if (working) return handedTo('none', `${why}; nothing recorded reaches its pane, tell it in tab ${tab?.label} - no second worker started`, `${tab?.label} at work, not reached: type the decision into its tab, start no other`)
+  if (working) return nobody(`${why}; nothing recorded reaches its pane, tell it in tab ${tab?.label} - no second worker started`, `${tab?.label} at work, not reached: type ${round.what} into its tab, start no other`, t.notReached(round.head, tab?.label ?? '', round.what))
   const script = await spawnScript($)
   // Nothing to start a new one with: the old tab stays, so the ticket keeps
-  // whatever worker it has.
-  if (script === undefined) return handedTo('none', `${why}; no spawn.sh found (jaira roles install), old tab left open`)
+  // whatever worker it has, and whoever starts one by hand hears of it.
+  const open = tab === undefined ? '' : `; the old worker's tab ${tab.label} is still open`
+  if (script === undefined) return none(`no spawn.sh found (jaira roles install)${open}`, `${why}; `)
   const place = await workPlace($, board, id)
   // No branch it can tell for the ticket's own: nothing is started, the old
   // tab stays, and the person hears which branches it is between.
-  if (place.stop) {
-    await handedTo('none', `${why}; ${place.why}, old tab left open`, `none: ${place.why}`)
-    return say($, `${id}: ${place.why}`)
-  }
+  if (place.stop) return none(`${place.why}${open}`, `${why}; `)
   if (tab !== undefined) await run($, [bin, 'tab', 'close', tab.tab_id], dir)
   // In its own tab, on the branch the ticket's commits ride on, reporting to
   // the ticket's teamlead.
   const started = await spawnWorker($, script, id, place)
   const where = `${place.why}; ${started.parentWhy}`
-  if (started.ok) return handedTo('new', `${why}; ${where}`, `${id}/worker (${started.pane ? `pane ${started.pane}, ` : ''}on ${place.branch ?? 'a new branch'})`)
-  await handedTo('none', `${why}; ${where}; spawn.sh failed: ${started.err.slice(-160)}`)
+  if (started.ok) return { who: 'new', why: `${why}; ${where}`, worker: `${id}/worker (${started.pane ? `pane ${started.pane}, ` : ''}on ${place.branch ?? 'a new branch'})` }
+  const failed = `spawn.sh failed: ${started.err.slice(-160)}`
+  // It may have failed, or run out of time, with its tab already up: a worker
+  // may be starting there, so nobody is told to start another beside it.
+  const after = await run($, [bin, 'tab', 'list'], dir)
+  const left = after?.exitCode === 0 ? carrierTab(tabsOf(after.stdout), id) : undefined
+  if (after?.exitCode === 0 && left === undefined) return none(failed, `${why}; ${where}; `)
+  const look = left === undefined ? 'whether a tab came up could not be read' : `tab ${left.label} is open`
+  return unsure(`${why}; ${where}; ${failed}; ${look}`, `${failed}; ${look}`)
 }
 
 // Types text into the tab of the worker that carries a ticket, when one
@@ -1990,6 +2031,7 @@ async function toWorker($: EngineInterface, id: string, text: string, dir: strin
   if (tabs?.exitCode !== 0) return { held: 'the tab list could not be read' }
   const tab = carrierTab(tabsOf(tabs.stdout), id)
   if (tab === undefined) return { none: 'no worker tab' }
+  if (!claudeIn(tab)) return { none: `no claude runs in ${tab.label} any more` }
   if (tab.agent_status === 'blocked') return { held: `${tab.label} waits at an approval dialog` }
   const record = carrierOf(await readRecords($), id)
   if (record === undefined) return { held: `${tab.label} runs, but no pane is recorded for it` }
@@ -1998,6 +2040,7 @@ async function toWorker($: EngineInterface, id: string, text: string, dir: strin
   return typed === 'typed' ? { to: where }
     : typed === 'dialogBeforeEnter' ? { held: t.enterLeft(where) }
     : typed === 'dialog' ? { held: `${where} waits at an approval dialog` }
+    : typed === 'ended' && tab.agent_status !== 'working' ? { none: `no claude runs in ${where} any more` }
     : { held: `${where} took no text` }
 }
 
@@ -2006,22 +2049,31 @@ async function toWorker($: EngineInterface, id: string, text: string, dir: strin
 // Enter would answer it for the person unseen, and Herdr is asked again
 // after the text, since a dialog can open in the second before the Enter.
 // 'gone': the pane took no text - it may have gone since the tab list.
-async function typeInto($: EngineInterface, bin: string, pane: string, text: string, dir: string): Promise<'typed' | 'dialog' | 'dialogBeforeEnter' | 'gone'> {
-  if (await paneBlocked($, bin, pane, dir)) return 'dialog'
+// 'ended': no claude runs in it, before the text or before the Enter, and
+// what is entered there runs in the shell it left.
+async function typeInto($: EngineInterface, bin: string, pane: string, text: string, dir: string): Promise<'typed' | 'dialog' | 'dialogBeforeEnter' | 'ended' | 'gone'> {
+  const before = await paneState($, bin, pane, dir)
+  if (before === 'blocked') return 'dialog'
+  if (before === 'ended') return 'ended'
   const sent = await run($, [bin, 'pane', 'send-text', pane, text], dir)
   if (sent?.exitCode !== 0) return 'gone'
   await $.clock.sleep(1000)
-  if (await paneBlocked($, bin, pane, dir)) return 'dialogBeforeEnter'
+  const now = await paneState($, bin, pane, dir)
+  if (now === 'blocked') return 'dialogBeforeEnter'
+  if (now === 'ended') return 'ended'
   await run($, [bin, 'pane', 'send-keys', pane, 'enter'], dir)
   return 'typed'
 }
 
 // Herdr's own word on one pane, as spawn.sh reads it: blocked is its state
-// for an approval dialog. A pane it cannot read is not called blocked; the
-// send-text after it finds out whether the pane is still there.
-async function paneBlocked($: EngineInterface, bin: string, pane: string, dir: string): Promise<boolean> {
+// for an approval dialog, ended a pane it names no claude in. A pane it
+// cannot read is neither; the send-text after it finds out whether the pane
+// is still there.
+async function paneState($: EngineInterface, bin: string, pane: string, dir: string): Promise<'blocked' | 'ended' | 'other'> {
   const got = await run($, [bin, 'pane', 'get', pane], dir)
-  return got?.exitCode === 0 && parse<{ result?: { pane?: { agent_status?: string } } }>(got.stdout)?.result?.pane?.agent_status === 'blocked'
+  const read = got?.exitCode === 0 ? parse<{ result?: { pane?: { agent?: string; agent_status?: string } } }>(got.stdout)?.result?.pane : undefined
+  if (read === undefined) return 'other'
+  return read.agent_status === 'blocked' ? 'blocked' : read.agent !== 'claude' ? 'ended' : 'other'
 }
 
 // Where a new worker for a ticket starts, and what spawn.sh is handed for
@@ -2086,7 +2138,7 @@ async function spawnWorker($: EngineInterface, script: string[], id: string, pla
   for (const tried of tries) {
     const r = await run($, [...script, ...place.args, ...tried.flags, place.slug, id, 'worker', place.root], place.root, 120_000)
     if (r?.exitCode === 0) return { ok: true, pane: r.stdout.trim().split('\n').at(-1) ?? '', parentWhy: tried.why }
-    err = (r?.stderr || r?.stdout || 'spawn.sh did not run').trim()
+    err = (r?.stderr || r?.stdout || 'spawn.sh did not run, or gave no answer in two minutes').trim()
     const refusedParent = r?.exitCode === 2 && tried.flags[0] === '--parent' && err.includes(`--parent ${tried.flags[1]}: no `)
     if (!refusedParent) return { ok: false, err, parentWhy: tried.why }
   }
