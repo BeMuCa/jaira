@@ -24,7 +24,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:32:13Z
+updated-at: 2026-12-22T08:32:18Z
 updated-by: Sascha
 ---
 
@@ -68,3 +68,4 @@ updated-by: Sascha
 - **2026-12-22 08:17 · Sascha** — Entscheidung Alex 22.12.2026: Alex hat die Gesamtidee bestaetigt. Fragen der Worker gehen zuerst an den Vorarbeiter, nur 'needs you' geht an ihm vorbei direkt zum Teamlead. Bekanntes Risiko: irrt er sich, erreicht eine Frage die Person nicht; deshalb im Zweifel weitergeben und jede eigene Antwort ins Journal.
 - **2026-12-22 08:23 · Sascha** — Entscheidung Alex 22.12.2026: Reihenfolge ist Filter (W4KK5T), dann Fragen im Cockpit (2AYQY0), dann der Vorarbeiter. Fragen, die er weitergibt, nutzen das Format aus 2AYQY0.
 - **2026-12-22 08:31 · Sascha** — Entscheidung Alex 22.12.2026, ersetzt die vom selben Tag: der Vorarbeiter antwortet vorerst niemandem, weil ein kleines Modell sich irren kann. Er sortiert nur Unklares; Fragen gehen direkt an den Teamlead. Antworten kommen spaeter, Regel fuer Regel, wenn der Benchmark es traegt. Reicht der Filter ohne Modell, entfaellt das Modell. Kandidat laya (https://github.com/nandhakishorm/laya): laeuft lokal, waehlt nur unter festen Antworten, lernt aus Beispielen, meldet Unsicherheit (abstain). Braucht Python und Modelldateien, darf also hoechstens eine freiwillige Ergaenzung sein, denn jaira ist eine einzelne Binary. Bisher nur die README gelesen, nichts ausprobiert.
+- **2026-12-22 08:32 · Sascha** — Entscheidung Alex 22.12.2026: laya kommt ueber uv, damit niemand Python selbst einrichten muss. Erster Versuch ist die Frage: was muss zum Teamlead, was reicht beim Vorarbeiter. Der Vorarbeiter antwortet weiterhin nicht; der Versuch misst nur, ob man ihm das spaeter zutrauen kann.
