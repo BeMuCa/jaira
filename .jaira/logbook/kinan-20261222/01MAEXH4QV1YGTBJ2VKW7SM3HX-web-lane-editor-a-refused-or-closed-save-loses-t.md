@@ -1,7 +1,7 @@
 ---
 id: 01MAEXH4QV1YGTBJ2VKW7SM3HX
 title: "Web lane editor: a refused or closed save loses text or is told nowhere"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -18,9 +18,13 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAEAJ11SE2RQ4AN06D0Z7V07
-commits: []
+commits:
+  - a63e2d273b337aebce2130a0c0577be007f7f426
+  - 7067b7ee1e92b9d67b5cf2d083e86bfa8e8cdbab
+  - adf71c7e9098de64f88d1c42b3b7228cf1d97b85
+  - 1b018ff3b8ee606c59f942b1a0a90efff0a2157e
 created-at: 2026-12-22T13:02:26Z
-updated-at: 2026-12-22T16:21:40Z
+updated-at: 2026-12-22T16:35:02Z
 updated-by: Kinan
 claimed-by: DZQ75T-199544
 claimed-at: 2026-12-22T14:41:54Z
@@ -112,3 +116,4 @@ Checked by reading: Open again while busy, with another file open, after a switc
 - **2026-12-22 16:04 · Kinan** — review: done at adf71c7e
 - **2026-12-22 16:07 · Kinan** — bughunt: done at ece19097 - nothing of this ticket changed since adf71c7e (of its files only ui/dist and 739NXS's new test in e2e/move.e2e.ts differ); files: core/release/notes/7SM3HX.md core/web/config.go core/web/ui/dist/assets/index-BhGIXITi.js core/web/ui/dist/assets/index-mD6jx7Jc.js core/web/ui/dist/index.html core/web/ui/e2e/move.e2e.ts core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte core/web/ui/src/shared/api/http.test.ts core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/lib/refusals.svelte.ts core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte core/web/web.go internal/cli/web_config.go internal/cli/web_config_test.go
 - **2026-12-22 16:21 · Kinan** — report: six tickets 7SM3HX, XBXT15, 739NXS, 6ZEWGE, 8YD0P2, KK1RZX built on feat/7sm3hx, head ece19097, contains umbrella 265ff936 | all in signoff, context 191k of 1000k, cache warm 60 min after the last answer | open: nothing blocks; limit: a lane save refused while another repository is shown loses its text silently, see review-gaps
+- **2026-12-22 16:34 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets once the three branches are merged"); moved to done with --force on that word

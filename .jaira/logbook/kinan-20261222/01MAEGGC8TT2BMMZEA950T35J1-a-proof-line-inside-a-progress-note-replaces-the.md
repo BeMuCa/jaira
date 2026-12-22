@@ -1,7 +1,7 @@
 ---
 id: 01MAEGGC8TT2BMMZEA950T35J1
 title: "A 'proof:' line inside a progress note replaces the proof of a checklist item above it"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -20,9 +20,11 @@ tags:
 blocked-by: []
 related: []
 follows: 01MADBY55XVA8Y9HAR2WG3FG8F
-commits: []
+commits:
+  - 3750204ebe8c7c43bbacce90879995b6fec5fbbf
+  - 3a5d58368a3c09b0d2190d054c5ed92f45fa4fab
 created-at: 2026-12-22T09:14:49Z
-updated-at: 2026-12-22T16:33:42Z
+updated-at: 2026-12-22T16:36:14Z
 updated-by: Kinan
 claimed-by: DZQ75T-1102504
 claimed-at: 2026-12-22T16:29:23Z
@@ -97,3 +99,4 @@ The condition heading-or-noteStart stands twice (schema.go:618, bodyview.go:78);
 - **2026-12-22 16:26 · Kinan** — bughunt: done at b2cd356e - 0 findings, 0 modules read whole, follow-up hunt of the merge seam since 0794b3cd; concurrency, error paths, input, permissions checked; files: core/release/notes/0T35J1.md core/ticket/bodyview.go core/ticket/proof_test.go core/ticket/schema.go internal/cli/web_note_proof_test.go
 - **2026-12-22 16:29 · Kinan** — review: done at b2cd356e
 - **2026-12-22 16:33 · Kinan** — report: a note's dated line ends the checklist item above it, so its proof line stays with the note | lane signoff, dispatcher context 269k of 1000k, cache warm 60 min after its last answer | head b2cd356e, contains feat/web-board 1b018ff3: race suite, vet, npm test 478, browser tests 137/137 in Chromium and Firefox green; ticket-commit check red on 6e724f62 only; last ticket state left uncommitted in the worktree | open: nothing for a person
+- **2026-12-22 16:36 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets once the three branches are merged"); moved to done with --force on that word

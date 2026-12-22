@@ -1,7 +1,7 @@
 ---
 id: 01MAEMS34KX5NN672V3GNWV399
 title: Release override warning prints the password in the address
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -18,9 +18,13 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAEDKPES3AWERYXATH2X6DMR
-commits: []
+commits:
+  - 5963c6c77cb22c46bd40ad50c47b3249702ec224
+  - 8637c29159e34a745fb3a1d2086db84a6edd9f6f
+  - 954bdd999e832c11d43e8f91c255b811ccab6740
+  - 3a5d58368a3c09b0d2190d054c5ed92f45fa4fab
 created-at: 2026-12-22T10:29:29Z
-updated-at: 2026-12-22T16:33:38Z
+updated-at: 2026-12-22T16:36:00Z
 updated-by: Kinan
 claimed-by: DZQ75T-1146149
 claimed-at: 2026-12-22T16:32:26Z
@@ -121,3 +125,4 @@ Left alone, older than this commit: when the misread host itself answers https w
 - **2026-12-22 16:26 · Kinan** — bughunt: done at b2cd356e - 0 findings, 0 modules read whole, follow-up hunt of the merge seam since 0794b3cd; concurrency, error paths, input, permissions checked; files: core/market/market.go core/market/market_test.go core/release/notes/NWV399.md core/selfupdate/address.go core/selfupdate/address_test.go core/selfupdate/override_test.go core/selfupdate/selfupdate.go internal/cli/override_warning_test.go
 - **2026-12-22 16:32 · Kinan** — review: done at b2cd356e
 - **2026-12-22 16:33 · Kinan** — report: override warnings show no user info and no query, in dev and released builds | lane signoff, dispatcher context 269k of 1000k, cache warm 60 min after its last answer | head b2cd356e, contains feat/web-board 1b018ff3: race suite, vet, npm test 478, browser tests 137/137 in Chromium and Firefox green; ticket-commit check red on 6e724f62 only; last ticket state left uncommitted in the worktree | open: nothing for a person; limits are in review-gaps
+- **2026-12-22 16:35 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets once the three branches are merged"); moved to done with --force on that word

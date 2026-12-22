@@ -1,7 +1,7 @@
 ---
 id: 01MAF1V76V6YBS2ZFQ5VR0FRJ0
 title: "The 'held, not sent' message names a jaira resolve that settles nothing"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,9 +19,15 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAEAH58VPDAJEHSXT6T6WC9A
-commits: []
+commits:
+  - 082431a6fec20a513f8b1f81d1be89d3f0299033
+  - e805fc82fbf92e4a5e85f4c6fe73076daa618df8
+  - 49807f82dfba2ea29c7c6be3a16451c46b2a8e4f
+  - fa0d85484f7056ef812312ede6ef4a302f25fd74
+  - 265ff93605dc5cf5dee7a0fca406c57645bbc93d
+  - adf71c7e9098de64f88d1c42b3b7228cf1d97b85
 created-at: 2026-12-22T14:17:50Z
-updated-at: 2026-12-22T15:31:46Z
+updated-at: 2026-12-22T16:34:55Z
 updated-by: Kinan
 claimed-by: DZQ75T-2798707
 claimed-at: 2026-12-22T15:30:03Z
@@ -101,3 +107,4 @@ Note, no finding: the printed 'jaira reject' always writes kind wontfix. A ticke
 - **2026-12-22 15:21 · Kinan** — critique and optimize: done at fa0d8548. The printed commands were followed by TestFollowingTheHeldTextSendsTheChange, 12 of 12 rows green; a ticket rejected as obsolete or as a duplicate keeps kind, reason and original on the remote, with --take-ours and --take-theirs.
 - **2026-12-22 15:31 · Kinan** — review: done at fa0d8548
 - **2026-12-22 15:31 · Kinan** — report: all code pushed at fa0d8548, contains umbrella bd43c45c; gates on it: vet, go test -race ./..., npm test 477/477, e2e 123/123 on Chromium and on Firefox, dist unchanged; hunt closed at fa0d8548 | signoff, context 342k of 1000k, cache warm 60 min after the last answer | open: Kinan's signoff, limits per ticket are in review-gaps
+- **2026-12-22 16:34 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets once the three branches are merged"); moved to done with --force on that word

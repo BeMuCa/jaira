@@ -1,7 +1,7 @@
 ---
 id: 01MADKQMZSCQBMGDSRDJR9D7JR
 title: A write that restores an earlier state in the same second is refused although it landed
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: "Kinan"
@@ -17,9 +17,15 @@ tags: []
 blocked-by: []
 related: []
 follows: 01MA7AC9XJVA2EWBB890YWGZM3
-commits: []
+commits:
+  - 855f3fd5c7e450beb9396cd2add1a5444df28c9b
+  - 905f405e61da9011ae5ad385925d8216fb4ffc7e
+  - 0d825d58f1aede39c360240b1c3d29f6a618972c
+  - 390a0b1b41097d0667252715b4e660451ef3188a
+  - 265ff93605dc5cf5dee7a0fca406c57645bbc93d
+  - adf71c7e9098de64f88d1c42b3b7228cf1d97b85
 created-at: 2026-12-22T00:51:59Z
-updated-at: 2026-12-22T15:31:39Z
+updated-at: 2026-12-22T16:34:33Z
 updated-by: Kinan
 claimed-by: DZQ75T-858943
 claimed-at: 2026-12-22T14:58:59Z
@@ -96,3 +102,4 @@ Other callers looked at, left alone: mergeBase and 'later' in ticketmerge.go ask
 - **2026-12-22 15:04 · Kinan** — review: done at 49807f82
 - **2026-12-22 15:13 · Kinan** — bughunt: done at fa0d8548 - 0 findings (0 change), follow-up hunt: no code of this ticket changed since 49807f82 (fa0d8548 is texts only); concurrency, error paths, input, permissions checked; files: core/refsync/refsync.go core/gitref/gitref.go core/release/notes/R9D7JR.md
 - **2026-12-22 15:31 · Kinan** — report: all code pushed at fa0d8548, contains umbrella bd43c45c; gates on it: vet, go test -race ./..., npm test 477/477, e2e 123/123 on Chromium and on Firefox, dist unchanged; hunt closed at fa0d8548 | signoff, context 342k of 1000k, cache warm 60 min after the last answer | open: Kinan's signoff, limits per ticket are in review-gaps
+- **2026-12-22 16:34 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets once the three branches are merged"); moved to done with --force on that word

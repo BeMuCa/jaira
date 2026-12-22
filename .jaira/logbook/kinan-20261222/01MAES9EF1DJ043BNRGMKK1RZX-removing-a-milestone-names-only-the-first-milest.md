@@ -1,7 +1,7 @@
 ---
 id: 01MAES9EF1DJ043BNRGMKK1RZX
 title: Removing a milestone names only the first milestone that could not be queued
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,9 +19,11 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAEF979NTMF1WFWACH63W0N2
-commits: []
+commits:
+  - bf2b0fd2546be808666bd260a33898acca8017ca
+  - 1b018ff3b8ee606c59f942b1a0a90efff0a2157e
 created-at: 2026-12-22T11:48:19Z
-updated-at: 2026-12-22T16:07:52Z
+updated-at: 2026-12-22T16:35:39Z
 updated-by: Kinan
 claimed-by: DZQ75T-199544
 claimed-at: 2026-12-22T14:42:29Z
@@ -94,3 +96,4 @@ Definition of done 2 is still open: full suite with -race on the merged state.
 - **2026-12-22 15:46 · Kinan** — bughunt: done at adf71c7e - 2 findings (0 change, 2 pre-existing), first hunt; concurrency, error paths, input, permissions checked; files: core/milestone/write.go core/milestone/write_test.go core/release/notes/KK1RZX.md internal/cli/milestones_test.go internal/cli/web_write_test.go
 - **2026-12-22 16:04 · Kinan** — review: done at adf71c7e
 - **2026-12-22 16:07 · Kinan** — bughunt: done at ece19097 - nothing of this ticket changed since adf71c7e; files: core/milestone/write.go core/milestone/write_test.go core/release/notes/KK1RZX.md internal/cli/milestones_test.go internal/cli/web_write_test.go
+- **2026-12-22 16:35 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets once the three branches are merged"); moved to done with --force on that word

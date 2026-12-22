@@ -1,7 +1,7 @@
 ---
 id: 01MADK9Y2KTFV58PSZNVJ4GSJ9
 title: "A ticket write in the same second as a teammate's change can still overwrite it"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: "Kinan"
@@ -21,9 +21,24 @@ tags:
 blocked-by: []
 related: []
 follows: 01MADEW6A7KMXTPCCFFFWTHAEG
-commits: []
+commits:
+  - 0f328a2ec94b276648b321a12a4efd481b3217d7
+  - 905f405e61da9011ae5ad385925d8216fb4ffc7e
+  - 52e91f047ffcb9c628d8e341221ea186cbed5aa8
+  - 663c44230d0b53f9f90deecaf1b9187b67b25104
+  - abdde1559fb591a5f53ec8334f48ed148f9d8ad8
+  - 218f54064c1b79d8e5be11136a24bc7edef48cf8
+  - 968fdc494384bd7790191cf1759fe4d580263e5a
+  - df045519424dd037dfea196dd22ad1e44c745de0
+  - 83bbc94a2c9dc1db3bf1ca8304fa343e43a1e1e7
+  - 727d0193d0d36d8fd428406e891bbb4a33e06c03
+  - 5e76db707e1b7b55edcd0f718138b9c38680dd3a
+  - e805fc82fbf92e4a5e85f4c6fe73076daa618df8
+  - 1f0a513c2ebc4bcdb0b681516196d17ce60488fb
+  - 265ff93605dc5cf5dee7a0fca406c57645bbc93d
+  - adf71c7e9098de64f88d1c42b3b7228cf1d97b85
 created-at: 2026-12-22T00:44:29Z
-updated-at: 2026-12-22T15:31:37Z
+updated-at: 2026-12-22T16:34:25Z
 updated-by: Kinan
 claimed-by: DZQ75T-2798707
 claimed-at: 2026-12-22T15:29:58Z
@@ -267,3 +282,4 @@ To rebuild it if the cache is gone, on the helpers of core/refsync's tests:
 - **2026-12-22 15:21 · Kinan** — critique and optimize: done at 1f0a513c, one release note line. It is true and can be followed: pull does replace the file (0Q8VWN). The limits in review-gaps stay as the reviewer wrote them.
 - **2026-12-22 15:31 · Kinan** — review: done at fa0d8548
 - **2026-12-22 15:31 · Kinan** — report: all code pushed at fa0d8548, contains umbrella bd43c45c; gates on it: vet, go test -race ./..., npm test 477/477, e2e 123/123 on Chromium and on Firefox, dist unchanged; hunt closed at fa0d8548 | signoff, context 342k of 1000k, cache warm 60 min after the last answer | open: Kinan's signoff, limits per ticket are in review-gaps
+- **2026-12-22 16:34 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets once the three branches are merged"); moved to done with --force on that word

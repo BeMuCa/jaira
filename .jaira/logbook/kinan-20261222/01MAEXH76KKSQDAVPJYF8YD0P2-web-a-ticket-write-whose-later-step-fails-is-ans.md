@@ -1,7 +1,7 @@
 ---
 id: 01MAEXH76KKSQDAVPJYF8YD0P2
 title: "Web: a ticket write whose later step fails is answered as failed although it is saved"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,9 +19,11 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAEAH58VPDAJEHSXT6T6WC9A
-commits: []
+commits:
+  - 2ed0f5af4bcad63141d100e271bbcc614845b5b4
+  - 1b018ff3b8ee606c59f942b1a0a90efff0a2157e
 created-at: 2026-12-22T13:02:28Z
-updated-at: 2026-12-22T16:07:48Z
+updated-at: 2026-12-22T16:35:31Z
 updated-by: Kinan
 claimed-by: DZQ75T-199544
 claimed-at: 2026-12-22T14:42:22Z
@@ -104,3 +106,4 @@ Left, on the planning note of 14:49: 'jaira tag' still exits with an error when 
 - **2026-12-22 15:59 · Kinan** — testing: note: edge: class: the command reports failure for a write that landed; example: with .jaira/tags a directory, 'jaira tag <id> cli' exits 1 ('read .../.jaira/tags: is a directory') and the ticket carries 'cli'; fix, if wanted: print the tags-are-on warning and exit 0, as the web does. Planned that way (note 15:37), not this goal (the page). Not a blocker.
 - **2026-12-22 16:04 · Kinan** — review: done at adf71c7e
 - **2026-12-22 16:07 · Kinan** — bughunt: done at ece19097 - nothing of this ticket changed since adf71c7e; files: core/edit/checklist.go core/edit/oncewrite_test.go core/edit/set.go core/edit/tags.go core/release/notes/8YD0P2.md internal/cli/web_late_test.go internal/cli/web_write.go
+- **2026-12-22 16:35 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets once the three branches are merged"); moved to done with --force on that word

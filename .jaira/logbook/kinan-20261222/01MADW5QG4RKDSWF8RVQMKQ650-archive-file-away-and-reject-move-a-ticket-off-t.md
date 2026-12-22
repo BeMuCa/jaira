@@ -1,7 +1,7 @@
 ---
 id: 01MADW5QG4RKDSWF8RVQMKQ650
 title: "Archive, File away and Reject move a ticket off the board without the ticket lock"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: "Kinan"
@@ -19,9 +19,16 @@ tags:
 blocked-by: []
 related: []
 follows: 01MADG3KC9HPF2BEVQ0H82PDE7
-commits: []
+commits:
+  - 1534b81d191ea9d2da2dbc2cd732fa5e35d0997f
+  - 52e91f047ffcb9c628d8e341221ea186cbed5aa8
+  - 2f7672f044304b89148bc79e1d05f8c5acd372af
+  - aded576a65471f688b318bcd12999c42336b3969
+  - 9c0418271c088b3145207735af6bef7bfcb25a23
+  - 265ff93605dc5cf5dee7a0fca406c57645bbc93d
+  - adf71c7e9098de64f88d1c42b3b7228cf1d97b85
 created-at: 2026-12-22T03:19:29Z
-updated-at: 2026-12-22T15:31:44Z
+updated-at: 2026-12-22T16:34:48Z
 updated-by: Kinan
 claimed-by: DZQ75T-858943
 claimed-at: 2026-12-22T14:59:08Z
@@ -138,3 +145,4 @@ The ref named after the file name's fragment is real on 6517b0ef and filed as it
 - **2026-12-22 15:04 · Kinan** — review: done at 49807f82
 - **2026-12-22 15:14 · Kinan** — bughunt: done at fa0d8548 - 0 findings (0 change), follow-up hunt: no code of this ticket changed since 49807f82 (fa0d8548 is texts only); concurrency, error paths, input, permissions checked; files: core/refsync/refsync.go core/edit/file.go core/ticket/trim.go core/ticket/store.go core/release/notes/MKQ650.md
 - **2026-12-22 15:31 · Kinan** — report: all code pushed at fa0d8548, contains umbrella bd43c45c; gates on it: vet, go test -race ./..., npm test 477/477, e2e 123/123 on Chromium and on Firefox, dist unchanged; hunt closed at fa0d8548 | signoff, context 342k of 1000k, cache warm 60 min after the last answer | open: Kinan's signoff, limits per ticket are in review-gaps
+- **2026-12-22 16:34 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets once the three branches are merged"); moved to done with --force on that word

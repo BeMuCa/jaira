@@ -1,7 +1,7 @@
 ---
 id: 01MAEHNVXBHSZV5K78BA6XEGVB
 title: "A hand-typed '#79 ...' line in a ticket body hides the checklist items below it from the gate"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,9 +22,14 @@ tags:
 blocked-by: []
 related: []
 follows: 01MADBY55XVA8Y9HAR2WG3FG8F
-commits: []
+commits:
+  - 1e2f8b84f2c87f47fa474dfeaeb726f4812520b0
+  - 1b0a1a376dbb078dc114839134090ea7f01a6f26
+  - 304455b15c9182dcb5e085043537b0640de27834
+  - a14313e1ba5fa868ff0ce27c95cadcd72b2434c1
+  - 3a5d58368a3c09b0d2190d054c5ed92f45fa4fab
 created-at: 2026-12-22T09:35:17Z
-updated-at: 2026-12-22T16:33:40Z
+updated-at: 2026-12-22T16:36:07Z
 updated-by: Kinan
 claimed-by: DZQ75T-156634
 claimed-at: 2026-12-22T16:14:25Z
@@ -187,3 +192,4 @@ limit: two stray fence signs below Definition of Done count the Plan and Options
 - **2026-12-22 16:30 · Kinan** — limit: sorts the 16:16 'change: blocker' hunt note on sections.go:91-92 - a '### Migration plan' (or '###Plan') subheading below After done does not open Plan and does not hold the move to done. No blocker: it is the exception of definition-of-done item 9, decided by the teamlead. Seen on dev and release builds of b2cd356e: move --dry-run to done allowed, jaira logbook refuses with exit 3.
 - **2026-12-22 16:32 · Kinan** — review: done at b2cd356e
 - **2026-12-22 16:33 · Kinan** — report: every box below a line that is no heading of another section counts; one walk over the headings for readers and writers | lane signoff, dispatcher context 269k of 1000k, cache warm 60 min after its last answer | head b2cd356e, contains feat/web-board 1b018ff3: race suite, vet, npm test 478, browser tests 137/137 in Chromium and Firefox green; ticket-commit check red on 6e724f62 only; last ticket state left uncommitted in the worktree | open: nothing for a person; tickets that went through before can be refused now, the release note says so; limits are in review-gaps
+- **2026-12-22 16:36 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all signoff tickets once the three branches are merged"); moved to done with --force on that word
