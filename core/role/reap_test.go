@@ -470,7 +470,29 @@ func TestReapKeepsAFolderThatIsNoWorktreeAnyMore(t *testing.T) {
 				t.Fatal(err)
 			}
 			r.git(t, filepath.Dir(r.wt), "init", "-q", "-b", "elsewhere")
-		}, "git cannot read " + r0 + ": fatal: not a git repository"},
+		}, r0 + " is not a worktree of this repository any more"},
+		"no .git, inside a checkout of this repository": {func(t *testing.T, r *reapRig) {
+			in := filepath.Join(r.repo, ".claude", "worktrees", "x")
+			if err := os.MkdirAll(filepath.Dir(in), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			r.git(t, r.repo, "worktree", "move", r.wt, in)
+			for _, rec := range r.records(t) {
+				b, err := os.ReadFile(rec)
+				if err != nil {
+					t.Fatal(err)
+				}
+				r.write(t, rec, strings.ReplaceAll(string(b), r.wt, in))
+			}
+			r.wt = in
+			noGit(t, r)
+		}, r0 + " is not a git worktree any more"},
+		// git's own switch for a worktree that belongs to somebody else.
+		"refused over its owner": {func(t *testing.T, r *reapRig) {
+			cfg := filepath.Join(filepath.Dir(r.closed), "gitconfig")
+			r.write(t, cfg, "[safe]\n\tdirectory = "+r.repo+"\n\tdirectory = "+filepath.Join(r.repo, ".git")+"\n")
+			r.env = append(r.env, "GIT_CONFIG_GLOBAL="+cfg, "GIT_TEST_ASSUME_DIFFERENT_OWNER=1")
+		}, "git cannot read " + r0 + ": fatal: detected dubious ownership"},
 		"a repository of its own": {func(t *testing.T, r *reapRig) {
 			noGit(t, r)
 			r.git(t, r.wt, "init", "-q", "-b", "elsewhere")
@@ -481,9 +503,9 @@ func TestReapKeepsAFolderThatIsNoWorktreeAnyMore(t *testing.T) {
 			r := newReapRig(t)
 			r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))
 			r.write(t, r.shown, `{"status":"done"}`)
-			left := filepath.Join(r.wt, ".env")
-			r.write(t, left, "KEY=1\n")
+			r.write(t, filepath.Join(r.wt, ".env"), "KEY=1\n")
 			c.setup(t, r)
+			left := filepath.Join(r.wt, ".env")
 
 			out := r.run(t, r.repo, "reap.sh")
 			// The whole output: no line of git's own beside the reason.
@@ -517,9 +539,9 @@ func TestReapTakesASubdirectoryForItsWorktree(t *testing.T) {
 	r := newReapRig(t)
 	for _, top := range []string{r.wt, r.repo} {
 		sub := filepath.Join(top, "sub")
-		if err := os.Mkdir(sub, 0o755); err != nil {
-			t.Fatal(err)
-		}
+		r.write(t, filepath.Join(sub, "f"), "one\n")
+		r.git(t, top, "add", "sub")
+		r.git(t, top, "commit", "-q", "-m", "sub")
 		r.run(t, sub, "spawn.sh", "--no-worktree", "ab12cd", "AB12CD", "critique", sub)
 	}
 	r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))

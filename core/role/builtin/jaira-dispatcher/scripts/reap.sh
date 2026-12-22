@@ -25,11 +25,11 @@ a GitHub fork — and no forge is asked about a pull request. A merged one is ke
   - one of its worktrees has changes that are not committed, as
     uncommitted.sh beside this file counts them (ticket and milestone files,
     which the board's refs hold, do not count),
-  - one of its worktrees has a detached HEAD,
+  - one of its worktrees has a detached HEAD, or git cannot read it,
   - one of its recorded folders is still there but no worktree of this
-    repository any more, its .git gone or unreadable: what is left in it may
-    exist nowhere else, so it is yours to look through and delete; the round
-    after that finishes the ticket,
+    repository any more, its .git gone: what is left in it may exist nowhere
+    else, so it is yours to look through and delete; the round after that
+    finishes the ticket,
   - something still runs in one of its worktrees, as busy.sh beside this
     file tells it: a lock a worker set for a long job (jaira-busy in the
     worktree's git directory), a process whose working directory is in it
@@ -144,23 +144,24 @@ herdr_up=""; "$herdr" tab list >/dev/null 2>&1 && herdr_up=1
 
 field() { sed -n "s/^$1=//p" "$2" | head -1; }
 
-# The top of the worktree a recorded folder is in: itself, or the one around
-# it where spawn.sh --no-worktree ran in a subdirectory. Fails when that is no
-# worktree of this repository: in a folder that lost its .git, git goes up and
-# answers for whatever repository lies around it.
-# A subshell: its cd must not move this script.
-worktree_of() (
-  c="$(cd "$1" && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /)" && pwd -P)" || exit 1
-  [ "$c/jaira/panes" = "$panes" ] || exit 1
-  c="$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)" && cd "$c" && pwd -P
-)
-
-# Why worktree_of failed for a folder that is there, for the 'kept' line.
-no_worktree() {
-  local e
-  if [ ! -e "$1/.git" ]; then echo "$1 is not a git worktree any more: it has no .git"
-  elif ! e="$(git --git-dir="$1/.git" rev-parse --git-dir 2>&1)"; then echo "git cannot read $1: $(tail -1 <<<"$e")"
-  else echo "$1 is not a worktree of this repository any more"; fi
+# Sets top to the worktree a recorded folder is in: itself, or the one around
+# it where spawn.sh --no-worktree ran in a subdirectory, which git tracks files
+# in. Fails, with the reason in why, when it is no worktree of this repository:
+# in a folder that lost its .git, git goes up and answers for whatever
+# repository lies around it, which may be this one.
+worktree_of() {
+  local o
+  if o="$(git -C "$1" rev-parse --path-format=absolute --show-toplevel --git-common-dir 2>/dev/null)"; then
+    top="${o%%$'\n'*}"
+    if [ "${o#*$'\n'}/jaira/panes" = "$panes" ] \
+      && { [ "$top" = "$(cd "$1" && pwd -P)" ] || [ -n "$(git -C "$1" ls-files | head -1)" ]; }; then return 0; fi
+    why="$1 is not a worktree of this repository any more"
+  else
+    why="git cannot read $1: $(git -C "$1" rev-parse --show-toplevel 2>&1 | head -1)"
+  fi
+  # Not asked of a folder that may not be entered: there it cannot be told.
+  if [ -x "$1" ] && [ ! -e "$1/.git" ]; then why="$1 is not a git worktree any more: it has no .git"; fi
+  return 1
 }
 
 # Asks herdr about one pane or tab: 'hget pane get <id>'. Its answer lands in
@@ -195,7 +196,7 @@ if [ -n "$herdr_up" ]; then
     [ -d "$w" ] || w="$root"
     # close-tab.sh would read the ticket off the board of the repository around
     # the folder, and cannot tell what the worker left there.
-    if ! worktree_of "$w" >/dev/null; then echo "kept $(field ticket "$f"): $(no_worktree "$w")"; continue; fi
+    if ! worktree_of "$w"; then echo "kept $(field ticket "$f"): $why"; continue; fi
     "$here/close-tab.sh" ${dry:+--dry-run} --reap --pane "$pane" "$(field ticket "$f")" "$w" || true
   done
 fi
@@ -351,7 +352,7 @@ for t in $(for f in "$panes"/*; do [ -f "$f" ] && ticket_of "$f"; done | sort -u
   for f in "${recs[@]}"; do
     w="$(field worktree "$f")"
     [ -d "$w" ] || continue
-    if ! top="$(worktree_of "$w")"; then lost="$(no_worktree "$w")"; continue; fi
+    if ! worktree_of "$w"; then lost="$why"; continue; fi
     w="$top"
     # Neither the main worktree nor the one this runs in is ever removed.
     { [ "$w" = "$main" ] || [ "$w" = "$root" ]; } && continue
