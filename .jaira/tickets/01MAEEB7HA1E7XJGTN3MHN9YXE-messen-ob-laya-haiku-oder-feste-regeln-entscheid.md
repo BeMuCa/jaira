@@ -23,7 +23,7 @@ related:
 follows: 01MAECYZV0ETHTYEM3JRXT42NY
 commits: []
 created-at: 2026-12-22T08:37:03Z
-updated-at: 2026-12-22T09:01:28Z
+updated-at: 2026-12-22T09:02:12Z
 updated-by: Sascha
 claimed-by: NX2CFP-3391375
 claimed-at: 2026-12-22T08:37:29Z
@@ -31,6 +31,13 @@ question: ""
 outcome-what: "docs/WORKER-MESSAGE-EVAL.md: rules, Haiku and laya measured on 260 real worker messages, with a recommendation"
 outcome-why: Nobody knew whether a small model misses questions; now there are numbers to decide W4KK5T and XT42NY on
 outcome-resolves: "Build the filter with rules and Haiku, no foreman, no laya"
+review-summary: |-
+  docs/WORKER-MESSAGE-EVAL.md 'Result': the claim that the needs-you line does most of the work is false, only 2 of the 20 waiting messages carry it; say where the misses come from instead
+  docs/WORKER-MESSAGE-EVAL.md 'Recommendation' 3: 'laya is not better than Haiku' hides that it misses fewer alone; state the real reason
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Messen, ob laya, Haiku oder feste Regeln entscheiden koennen, welche Worker-Nachricht den Teamlead braucht
@@ -82,3 +89,5 @@ outcome-resolves: "Build the filter with rules and Haiku, no foreman, no laya"
 - **2026-12-22 08:59 · Sascha** — Ergebnis (260 Pruefnachrichten, 119 fuer den Teamlead, 49 mit wartender Arbeit, 141 ablegen). Uebersehen/49 wartend/unnoetige Weckrufe/Enthaltungen: Regeln 7/4/26/11; Haiku 5/4/5/0 und im 2. Lauf 7/5/4/0; laya 2/1/16/53; Regeln+Haiku 0/0/29 und 2/1/29. Ausdrueckliche Fragen: keiner uebersah eine (0 von 36). Zeit je Nachricht: Regeln <1 ms, Haiku 0,75 s, laya 0,34 s. Token: Haiku rund 1500 rein, 20 raus, sonst 0. Modell laut Antwort: claude-haiku-5-5 (alle 520 Antworten).
 - **2026-12-22 09:00 · Sascha** — Empfehlung: Filter W4KK5T bauen, zurueckhalten nur wenn Regeln UND Haiku 'ablegen' sagen. Vorarbeiter XT42NY nicht bauen: 0 von 487 Nachrichten sind fuer ihn. laya nicht: nicht besser als Haiku, braucht 7,5 GB und GPU. Kein Weg ist nachweislich fehlerfrei (0 von 36 laesst bis 8 % zu), deshalb bleiben Anzeige im Cockpit und Timer Pflicht. Wichtigster Hebel: die Zeile 'needs you:'; seit es sie gibt, 0 von 20 wartenden uebersehen.
 - **2026-12-22 09:00 · Sascha** — laya: uv venv --python 3.12 .venv; uv pip install --python .venv/bin/python laya==0.6.0. Umgebung 5,7 GB, Modelldateien 1,8 GB, GPU-Speicher 1,7 GB, RAM 2,4 GB, Training 3,5 min auf 227 Beispielen. Klassen am Ende: 220 Teamlead, 0 Vorarbeiter, 267 ablegen. Einschraenkung: die Regeln schrieb jemand, der beim Sortieren der strittigen auch Pruefnachrichten gesehen hatte.
+- **2026-12-22 09:01 · Sascha** — critique: 'needs you:' ist nicht der Hebel (nur 2 von 20 wartenden tragen die Zeile, die Notiz 'Empfehlung' ist darin falsch); 6 der 13 von Regeln oder Haiku uebersehenen Nachrichten stammen von einem Ticket mit Push-Bitten in ein fremdes Repo. laya uebersieht allein weniger als Haiku, Begruendung korrigieren.
+- **2026-12-22 09:02 · Sascha** — Korrektur zur Empfehlung: 'needs you:' ist nicht der wichtigste Hebel, nur 2 von 20 wartenden tragen sie. Richtig: spaetere Nachrichten (ab 22.11.) waren leichter, 0 von 20 wartenden uebersehen; wuerde jede Bitte an einen Menschen die Zeile tragen, fingen die Regeln sie immer.

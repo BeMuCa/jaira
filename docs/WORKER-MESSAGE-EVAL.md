@@ -10,8 +10,9 @@ were sorted again, and only numbers are written here.
    *and* Haiku both say "file it". Anything else wakes the teamlead.
 2. **Do not build the foreman (XT42NY).** After the disputed cases were decided,
    0 of 487 messages were for it.
-3. **Do not use laya.** It is not better than Haiku here and needs 7.5 GB on
-   disk and a GPU.
+3. **Do not use laya.** Alone it misses fewer than Haiku, but beside the rules
+   it gains nothing: 1 missed, 10 more needless wakes. It needs 7.5 GB on disk
+   and was measured on a GPU.
 4. **Keep a safety net.** Held messages stay visible in the cockpit, and the
    timer for silent workers stays in W4KK5T. No way is proven free of misses.
 
@@ -51,11 +52,14 @@ An abstention wakes the teamlead, and so does "foreman", since there is none.
 
 - **None of them missed an explicit question** (0 of 36). What they miss is a
   message where a person has to do something and no question is asked.
-- Since workers write a `needs you:` line (2026-11-22) there are 149 test
-  messages, 51 for the teamlead, 20 with work waiting. No way missed one of the
-  20. Rules and laya each missed one other message, Haiku none.
-- So the `needs you:` line does most of the work. A worker that waits for a
-  person has to write it, even when it asks nothing.
+- The misses are not spread evenly: rules and the two Haiku runs missed 13
+  different messages, and 6 of them come from one early ticket whose worker
+  kept asking for pushes to another repository.
+- Later messages were easier. From 2026-11-22 on there are 149 test messages,
+  51 for the teamlead, 20 with work waiting, and no way missed one of the 20.
+  Rules, laya and the second Haiku run missed one other message, the same one.
+- A `needs you:` line on every request to a person would close this gap: the
+  rules always catch it. Today only 2 of those 20 carry it.
 
 | Way | Time per message | Tokens per message | Needs |
 |---|---|---|---|
