@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -38,8 +36,6 @@ func (f *failingWrites) Record(string, []byte) error {
 func (f *failingWrites) RecordFiled(string, []byte) error { return nil }
 func (f *failingWrites) RecordDelete(string) error        { return nil }
 
-func ctrlS(m *Model) { m.key(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl}) }
-
 // retype tabs to a field and replaces what it holds, key by key.
 func retype(t *testing.T, m *Model, field, value string) {
 	t.Helper()
@@ -67,7 +63,7 @@ func failedSave(t *testing.T, fail *failingWrites) (*Model, *ticket.Ticket) {
 	press(m, "n")
 	retype(t, m, ticket.FieldGoal, "first goal")
 	retype(t, m, ticket.FieldQuestion, "which one?")
-	ctrlS(m)
+	m.key(save())
 
 	if ticketCount(t, m) != before+1 || m.follow == nil || m.follow.draft == nil {
 		t.Fatalf("want one new ticket and the draft open, mode %v, message %q", m.mode, m.message)
@@ -121,7 +117,7 @@ func TestFollowUpRetryWritesWhatTheDraftHoldsNow(t *testing.T) {
 	for f, v := range want {
 		retype(t, m, f, v)
 	}
-	ctrlS(m)
+	m.key(save())
 
 	if m.mode != modeDetail || ticketCount(t, m) != count {
 		t.Fatalf("mode %v, message %q, %d tickets", m.mode, m.message, ticketCount(t, m))
@@ -142,7 +138,7 @@ func TestFollowUpRetryEmptiesAFieldTheFailedWriteReached(t *testing.T) {
 		t.Fatal("the failed write was meant to reach the file")
 	}
 	retype(t, m, ticket.FieldQuestion, "")
-	ctrlS(m)
+	m.key(save())
 	if q := loaded(t, m, created.ID).Question; q != "" || m.mode != modeDetail {
 		t.Errorf("question = %q, mode %v, want it empty and the draft saved", q, m.mode)
 	}
@@ -159,7 +155,7 @@ func TestFollowUpRetryKeepsAnotherWritersField(t *testing.T) {
 		t.Fatal(err)
 	}
 	retype(t, m, ticket.FieldTitle, "my title")
-	ctrlS(m)
+	m.key(save())
 	got := loaded(t, m, created.ID)
 	if got.Goal != "their goal" || got.Title != "my title" {
 		t.Errorf("goal = %q, title = %q", got.Goal, got.Title)
@@ -183,7 +179,7 @@ func TestFollowUpRetryThatCannotWriteKeepsTheDraft(t *testing.T) {
 			m, created := failedSave(t, &failingWrites{checkAt: 2})
 			tc.spoil(t, m, created.ID)
 			count := ticketCount(t, m)
-			ctrlS(m)
+			m.key(save())
 			if m.editDraft() == nil || !strings.Contains(m.message, "not written") {
 				t.Errorf("message = %q, draft %v", m.message, m.editDraft())
 			}

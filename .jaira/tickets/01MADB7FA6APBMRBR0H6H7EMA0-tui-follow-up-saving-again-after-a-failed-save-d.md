@@ -20,13 +20,21 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T22:23:20Z
-updated-at: 2026-12-22T09:32:09Z
+updated-at: 2026-12-22T09:53:11Z
 updated-by: Kinan
-claimed-by: DZQ75T-2324415
-claimed-at: 2026-12-22T09:05:07Z
+claimed-by: DZQ75T-288929
+claimed-at: 2026-12-22T09:51:32Z
 outcome-what: "The draft remembers what the create wrote; every save then writes the fields that differ, in one write. A message raised in the editor closes back to the editor. createFrom and setExtras are gone."
 outcome-why: "A second save after a failed write wrote only three fields, closed the draft and kept the old title without a word."
 outcome-resolves: "Tests make the second write fail, change fields and save again; another writer's field survives and an emptied field ends up empty."
+review-summary: none
+review-gaps: |-
+  1. internal/tui/followup_retry_test.go: delete ctrlS and call m.key(save()). save in edit_test.go of the same package is already the ctrl+s key press.
+  Nothing else to remove. Left alone: createFrom and setExtras are gone with no caller left; the older tests in followup_test.go that spell out the ctrl+s key are not part of this change.
+round: 2
+back-from: optimize
+back-by: lane
+back-count: 1
 ---
 
 # TUI follow-up: saving again after a failed save drops the edits made in between
@@ -72,3 +80,5 @@ Why no version check on the retry: a changed ticket would then refuse every furt
 Why the doubt rule: a write can reach the file and still return an error, when recording it for the remote fails.
 Follow-up filed as XKW1VW, not part of this ticket: when the create itself fails after writing the file, a second save makes a second ticket.
 - **2026-12-22 09:32 · Kinan** — The draft body cannot be edited, so only the fields can change between saves. A side effect of letting a message return to the editor: a field write refused on tab in an existing ticket now returns to the editor, not the board. A create that fails after writing the file is a separate, older fault and has its own follow-up ticket.
+- **2026-12-22 09:50 · Kinan** — optimize: sent back. 1. internal/tui/followup_retry_test.go: delete ctrlS and call m.key(save()). save in edit_test.go of the same package is already the ctrl+s key press.
+Nothing else to remove. Left alone: createFrom and setExtras are gone with no caller left; the older tests in followup_test.go that spell out the ctrl+s key are not part of this change.
