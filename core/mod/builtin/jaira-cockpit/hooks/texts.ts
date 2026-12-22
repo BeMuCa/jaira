@@ -7,6 +7,9 @@
 import { type LightReason, oneLine, type Reached } from './board.ts'
 import type { Who } from './sessions.ts'
 
+// A write that failed, as register.tsx's Done says it.
+type Lost = { why: string; isUnknown?: boolean }
+
 // A text a person typed, as part of one line: whitespace collapsed (board.ts
 // oneLine), cut at max characters with an ellipsis. Counted in code points:
 // a cut by UTF-16 index splits an emoji and leaves a lone surrogate in the
@@ -99,9 +102,13 @@ export const t = {
   answerPlaceholder: 'goes onto the ticket as a note and back to the worker',
   answered: (question: string, text: string) => `answer to "${question}": ${text}`,
   answer: 'Answer',
-  questionNotCleared: (id: string, why: string) => `${id}: the answer went back, but the question stays on the ticket - clear it with jaira set ${id} question=\n${why}`,
+  // isUnknown, here and below: jaira gave no answer, so the write may be on the
+  // ticket. The line then says to look, never that it is not there (J5PZMF).
+  questionNotCleared: (id: string, { why, isUnknown }: Lost) => `${id}: the answer went back, ${isUnknown ? 'but look on the ticket whether the question is still there; if so,' : 'but the question stays on the ticket -'} clear it with jaira set ${id} question=\n${why}`,
   refused: (id: string) => `${id} was not accepted, nothing was changed:`,
   refusedTicked: (id: string, ns: readonly number[]) => `${id} was not accepted; only definition-of-done item${ns.length === 1 ? '' : 's'} ${ns.join(', ')} ${ns.length === 1 ? 'was' : 'were'} ticked as seen by you:`,
+  // jaira gave no answer to ticking item n: it may be ticked (J5PZMF).
+  refusedUnsure: (id: string, ns: readonly number[], n: number) => `${id} was not accepted${ns.length === 0 ? '' : `; definition-of-done item${ns.length === 1 ? '' : 's'} ${ns.join(', ')} ${ns.length === 1 ? 'was' : 'were'} ticked as seen by you`}; look on the ticket whether item ${n} is ticked:`,
   seenChanged: (texts: string[]) => `${texts.length === 1 ? 'this item' : 'these items'} changed on the ticket since the pane opened - close it, open it again and look once more:\n${texts.map(x => `- ${x}`).join('\n')}`,
   explain: 'Explain',
   discuss: 'Discuss',
@@ -121,7 +128,7 @@ export const t = {
   alreadyIn: (id: string, lane: string) => `${id} is already in ${lane}: someone else decided it meanwhile. Nothing was written.`,
   nothingToFix: (id: string) => `${id}: no note is marked fix now and nothing is typed - mark one, type what is missing, or press Execute to accept`,
   followUpsOf: (id: string) => `Follow-up tickets of ${id}`,
-  followUpsLost: (id: string, texts: string[]) => `These notes of ${id} were marked follow-up, but jaira created no ticket for them; the note on ${id} names each as not created:\n${texts.map(x => `- ${x}`).join('\n')}`,
+  followUpsLost: (id: string, texts: string[]) => `These notes of ${id} were marked follow-up, but jaira named no ticket for them; the note on ${id} says why for each:\n${texts.map(x => `- ${x}`).join('\n')}`,
   movedMeanwhile: (id: string, lane: string, now: string) => `${id} is no longer in ${lane} but in ${now}: someone else decided it meanwhile. Nothing was written.`,
   accepted: (id: string, lane: string) => `${id} accepted: ${lane}`,
   backIn: (id: string, to: string) => `${id} back in ${to}`,
@@ -154,13 +161,20 @@ export const t = {
   nextUnread: 'what can start now could not be read: look with jaira next --all',
   afterDone: (items: readonly string[]) => `still owed after done: ${inLine(items.join('; '), 200)}`,
   noPrSeen: (id: string, branch: string, why: string) => `jaira-cockpit: Accept on ${id} started the pull request for ${branch}, and none was found (${why}) - look at the tab ${id}/pr`,
+  // J5PZMF: a jaira still running at its time limit may have done its work.
+  noAnswer: 'jaira gave no answer in time, so it is unknown whether it did it',
+  gatesUnread: 'jaira gave no answer in time to whether the gates let it through, so it was not moved on',
+  moveUnknown: (id: string, to: string) => `${id}: jaira gave no answer in time, so it is unknown whether the move to ${to} went through - reading where the ticket is`,
+  moveWent: (id: string, to: string) => `${id} is in ${to}: the move went through`,
+  moveNot: (id: string, to: string, now: string) => `jaira gave no answer in time; read again, ${id} is in ${now}: the move to ${to} did not go through`,
+  moveUnread: (id: string, to: string) => `jaira gave no answer in time, and ${id} could not be read either: it is unknown whether the move to ${to} went through - look with jaira show ${id} before you press again`,
   acceptedNote: (from: string, to: string) => `accepted by the person, ${from} -> ${to}`,
   stoppedBefore: (to: string) => `stopped before ${to}`,
   // Two named after the ticket, or several holding its newest commit: both
   // are 'could each be its branch', and the line says only that.
   branchAmbiguous: (id: string, branches: string[]) => `${branches.join(' and ')} could each be ${id}'s branch and none is its worktree's: no branch picked for it - start its worker or pull request on the right one by hand`,
   acceptAmbiguous: (id: string, branches: string[], to: string) => `${branches.join(' and ')} could each carry ${id}'s commits and none is its worktree's: nothing moved - check out the right one and run 'jaira move ${id} --to ${to} --force' there`,
-  acceptNoteLost: (id: string, why: string) => `${id} accepted; the note saying so was not written: ${oneLine(why).slice(0, 120)}`,
+  acceptNoteLost: (id: string, { why, isUnknown }: Lost) => `${id} accepted; ${isUnknown ? 'look on the ticket whether the note saying so is there' : 'the note saying so was not written'}: ${oneLine(why).slice(0, 120)}`,
   toSessionGivenBack: (id: string, from: string, to: string, who: Who, reason: string, worker: string) =>
     `jaira-cockpit: ${id} given back: ${inLine(reason, 120)}, ${t.workerIs(who, worker)} (Person, Cockpit; ${from} -> ${to})`,
   afterAcceptFailed: (id: string) => `the next step after ${id} failed, see the cockpit`,
@@ -192,8 +206,8 @@ export const t = {
   landNeedsHerdr: (branch: string) => `${branch} lands on the default branch from a Herdr tab of its own (HERDR_ENV=1 or Herdr App, and spawn.sh from jaira roles install).`,
   prNeedsHerdr: (branch: string) => `${branch} needs a pull request, which opens in a Herdr tab of its own (HERDR_ENV=1 or Herdr App, and spawn.sh from jaira roles install).`,
   noteOn: (id: string) => `Note on ${id}`,
-  copyNotRemoved: (id: string, path: string, why: string) => `${id}: the copy pulled into the main checkout is still there and hides its ref (${oneLine(why)}); remove it: git clean -fqx -- ${shellQuoted(path)}`,
-  noteLost: (id: string, why: string, note: string, to: string) => `${id} moved to ${to}, but the note with your reason was not written: ${why}\nAdd it by hand: jaira note ${id} '${note.replaceAll("'", `'\\''`)}'`,
+  copyNotRemoved: (id: string, path: string, { why, isUnknown }: Lost) => `${id}: the copy pulled into the main checkout ${isUnknown ? 'may still be there and hide' : 'is still there and hides'} its ref (${oneLine(why)}); remove it: git clean -fqx -- ${shellQuoted(path)}`,
+  noteLost: (id: string, { why, isUnknown }: Lost, note: string, to: string) => `${id} moved to ${to}, but ${isUnknown ? 'look on the ticket whether the note with your reason is there' : 'the note with your reason was not written'}: ${why}\n${isUnknown ? 'Only if it is not, add' : 'Add'} it by hand: jaira note ${id} '${note.replaceAll("'", `'\\''`)}'`,
   tooOld: (installed: string, needed: string) => `jaira ${installed} is too old for this cockpit: it needs ${needed} or later. Give back will be refused until you update jaira.`,
   released: (latest: string, installed: string) => `jaira ${latest} is released (this is ${installed})`,
   update: 'Update',
@@ -329,11 +343,15 @@ export const t = {
   asksDone: 'x done',
   asksAnswered: 'Answered',
   asksNoneOpen: 'open questions to the person: none',
+  // J5PZMF: an answer goes to the session that asked, wherever it was given.
+  askSent: 'Your answer went to the session that asked.',
+  askerGone: (why: string) => `The session that asked could not be reached, so your answer stays in this one: ${oneLine(why).slice(0, 160)}`,
+  toAsker: (line: string) => `jaira-cockpit: the person answered your question in another session: ${line}`,
   asksNotStored: 'The list of open questions could not be stored: it holds in this session only.',
   askGone: 'That question is no longer open: it was settled or asked anew elsewhere. Your answer was not filed.',
   askAnswered: (said: string) => `That question already has an answer: ${said}. A second one was not filed.`,
   askNotRecorded: 'A question could not be written to ~/.jaira/questions.',
-  answerNotNoted: (id: string, why: string) => `Your answer is not on ${id}: ${why}`,
+  answerNotNoted: (id: string, { why, isUnknown }: Lost) => `${isUnknown ? `Look on ${id} whether your answer is there` : `Your answer is not on ${id}`}: ${why}`,
   askedAt: (when: string) => `asked ${when}`,
   answeredAt: (when: string) => `answered ${when}`,
   threadsTitle: 'Conversation threads (? open question to you, ~ left lying, -> ticket):',

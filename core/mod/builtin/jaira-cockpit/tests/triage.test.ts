@@ -247,6 +247,7 @@ describe('a huge text is read in time', () => {
 function session(on: On) {
   const entered: string[] = []
   mock.store(on)
+  on('session.id', () => ({ value: 'abcdef123456' }))
   on('session.receive', ($, e) => (entered.push(e.text), { text: e.text }))
   on('prompt.submit', ($, e) => (entered.push(e.text), { text: e.text, origin: e.origin }))
   return { entered }
@@ -301,6 +302,7 @@ describe('a message of another session', () => {
   test('a store that refuses it lets the message through', async ($, on) => {
     const entered: string[] = []
     on('store.set', () => { throw new Error('full') })
+    on('session.id', () => ({ value: 'abcdef123456' }))
     on('session.receive', ($, e) => (entered.push(e.text), { text: e.text }))
     await $.session.receive({ origin: PEER, text: framed(INTERIM[0]!) })
     expect(entered).toHaveLength(1)

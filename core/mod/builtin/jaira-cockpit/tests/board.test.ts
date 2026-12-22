@@ -3,8 +3,9 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
+import { register } from '../hooks/register.tsx'
 import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
-import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
+import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing, type Thread } from '../hooks/threads.ts'
 
 // A world beneath the plugin: a repository at /repo with a board, jaira, git
 // and Herdr answering from memory, and every command the plugin runs
@@ -93,6 +94,10 @@ type World = {
   toasts: string[]
   // The definition-of-done item whose `jaira dod` fails (DKMG91).
   dodFails?: string
+  // The one it gives no answer about in time.
+  dodHangs?: string
+  // Any other command that gives none: its argv in one line.
+  hangs?: RegExp
   // What `jaira whoami --json` says; undefined: it says nothing.
   me?: { identity: string; aliases: string[] }
   // The ticket bodies `jaira show --json` gives, by id.
@@ -189,6 +194,14 @@ type World = {
   pullFails?: string
   // What `git clean` refuses with; undefined: it removes the file.
   cleanFails?: string
+  // A move without an answer in time (J5PZMF): it went through all the same,
+  // it did not, or the ticket cannot be read afterwards either.
+  moveHangs?: 'went' | 'not' | 'unread'
+  // The store fails this many more reads, then works.
+  storeFailsGets?: number
+  // What went to another session, and why it is refused there.
+  sent: { to: unknown; text: string }[]
+  sendFails?: string
   // Parents spawn.sh refuses as no session listening there (exit 2).
   deadParents?: string[]
 }
@@ -262,6 +275,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     hunts: {},
     contains: {},
     submitted: [],
+    sent: [],
     contexts: [],
     drops: false,
     prReads: [],
@@ -297,6 +311,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   }
   on('store.get', ($, e) => {
     broken()
+    if (w.storeFailsGets !== undefined && w.storeFailsGets > 0 && e.key.startsWith('carrying:')) {
+      w.storeFailsGets--
+      throw new Error('store I/O')
+    }
     const value = w.store.get(e.key)
     return { value, ...((e as { isVersioned?: true }).isVersioned ? { version: versionOf(e.key) } : {}) } as never
   })
@@ -361,6 +379,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('turn.complete', ($, e) => ({ text: e.answer, ...(e.usage ? { usage: e.usage } : {}) }))
   on('session.cwd', () => ({ value: '/repo' }))
   on('session.repo', () => ({ value: { root: '/repo', remote: null, internal: false, name: null } }))
+  on('session.send', ($, e) => {
+    w.sent.push({ to: (e as { to: unknown }).to, text: e.text })
+    return (w.sendFails === undefined ? { isDelivered: true } : { isDelivered: false, reason: w.sendFails }) as never
+  })
   on('session.id', () => ({ value: w.session ?? 'abcdef123456' }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: w.usage.tokens, window: 1_000_000 }, rateLimits: w.usage.rateLimits } }))
   on('fs.exists', ($, e) => ({ value: (hasBoard && e.path === '/repo/.jaira') || (e.path === SPAWN && opts.spawn !== false) || (e.path === SOCKET && opts.socket !== false) || w.files.has(e.path) }))
@@ -375,6 +397,14 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (w.heldPrs && e.argv[0] === 'jaira' && e.argv[1] === 'pr') await new Promise<void>(go => w.heldPrs!.push(go))
     if (w.heldTabs && e.argv[1] === 'tab' && e.argv[2] === 'list') await new Promise<void>(go => w.heldTabs!.push(go))
     if (w.heldSpawn && e.argv[0] === 'bash' && e.argv[1] === SPAWN) await new Promise<void>(go => w.heldSpawn!.push(go))
+    if (w.moveHangs !== undefined && e.argv[0] === 'jaira' && e.argv[1] === 'move' && !e.argv.includes('--dry-run')) {
+      const [, , id, , to] = e.argv
+      if (w.moveHangs === 'went') w.tickets = w.tickets.map(x => ((x as { handle: string }).handle === id ? { ...(x as object), status: to } : x))
+      if (w.moveHangs === 'unread') w.showExit = { [id!]: 1 }
+      throw new Error('still running at its time limit')
+    }
+    if (w.hangs?.test(e.argv.join(' '))) throw new Error('still running at its time limit')
+    if (w.dodHangs !== undefined && e.argv[1] === 'dod' && e.argv[3] === w.dodHangs) throw new Error('still running at its time limit')
     const ok = (stdout = '') => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
     const [cmd, ...args] = e.argv
     const here = `@${e.init?.cwd ?? ''}`
@@ -7931,6 +7961,17 @@ describe('what the person checks themselves', () => {
     expect(ran(w, 'jaira', 'move').filter(r => r[1] === 'MG677R')).toEqual([])
   })
 
+  for (const [n, ticks] of [['2', ''], ['5', '; definition-of-done item 2 was ticked as seen by you']] as const) {
+    test(`no answer about item ${n}: never says nothing was changed, but which item to look at`, async ($, on) => {
+      const w = setUp(on)
+      w.dodHangs = n
+      const said = (await texts(await ticked($, w, TWO))).join('\n')
+      expect(said).toContain(`MG677R was not accepted${ticks}; look on the ticket whether item ${n} is ticked:\njaira gave no answer in time`)
+      expect(said).not.toContain('nothing was changed')
+      expect(ran(w, 'jaira', 'move').filter(r => r[1] === 'MG677R')).toEqual([])
+    })
+  }
+
   test('a gate refusing after the ticks names them too', async ($, on) => {
     const w = setUp(on)
     w.refusals = [...w.refusals, { code: 'needs_nonmodel_signal', message: 'criterion 1 is still open' }]
@@ -8418,5 +8459,304 @@ describe('answering an open question on the card (6E52FW)', () => {
     expect(ran(w, 'jaira', 'note', 'K7P2QX')[0]?.[3]).toBe('decision: eigene Seite')
     expect(ran(w, 'jaira', 'set', 'K7P2QX')[0]?.[3]).toBe('question=')
     expect(ran(w, 'jaira', 'move', 'K7P2QX')).toEqual([])
+  })
+})
+
+// The five faults of the cockpit's buttons (J5PZMF).
+describe('the buttons do and say what happened (J5PZMF)', () => {
+  const paneTexts = async (pane: Awaited<ReturnType<typeof acceptancePane>>) => (await pane.findAll({ type: 'Text' })).map(x => x.text)
+  const OTHER = { ...SIGNOFF, handle: 'T8QS1Y', title: 'filter', review: { verdict: 'approve', gaps: 'note: the size' } }
+
+  for (const [press, choice] of [['Accept', 0], ['Give back', 1]] as const) {
+    test(`${press} on a ticket leaves another ticket's Acceptance pane open, its marks and words in it`, async ($, on) => {
+      const w = world(on)
+      w.tickets = [{ ...SIGNOFF, review: { verdict: 'approve', gaps: 'note: the clock' } }, OTHER]
+      await startSession($)
+      const band = await $.ui.mount(BAND)
+      const first = await acceptancePane($, band, 'MG677R')
+      if (choice === 1) await cycle(first, 'MG677R', 0)
+      w.held = []
+      const pressed = first.press({ key: 'execute-MG677R' })
+      await w.clock.settle()
+      const second = await acceptancePane($, band, 'T8QS1Y')
+      await second.input({ key: 'typed-T8QS1Y', text: 'half a sentence', kind: 'change' })
+      await cycle(second, 'T8QS1Y', 0)
+      const marks = (await second.find({ key: 'now-T8QS1Y-0' }))?.text
+      for (let i = 0; i < 4; i++) {
+        w.held.splice(0).forEach(go => go())
+        await w.clock.settle()
+      }
+      await pressed
+      expect(ran(w, 'jaira', 'move', 'MG677R').filter(r => !r.includes('--dry-run'))).toHaveLength(1)
+      expect(w.closed).not.toContain('cockpit-acceptance')
+      expect(marks).toBe('[•fix]')
+      expect((await second.find({ key: 'now-T8QS1Y-0' }))?.text).toBe(marks)
+      // The words are what Execute takes with it.
+      w.held = undefined
+      await second.press({ key: 'execute-T8QS1Y' })
+      await w.clock.settle()
+      expect(ran(w, 'jaira', 'note', 'T8QS1Y').map(r => r[3]).join()).toContain('half a sentence')
+      expect(w.closed).toContain('cockpit-acceptance')
+    })
+  }
+
+  test('a gate refusing a ticket whose pane is no longer up is said in the message pane', async ($, on) => {
+    const w = world(on)
+    w.tickets = [SIGNOFF, OTHER]
+    w.refusals = [...w.refusals, { code: 'needs_nonmodel_signal', message: 'criterion 1 is still open' }]
+    await startSession($)
+    const band = await $.ui.mount(BAND)
+    const first = await acceptancePane($, band, 'MG677R')
+    w.held = []
+    const pressed = first.press({ key: 'execute-MG677R' })
+    await w.clock.settle()
+    const second = await acceptancePane($, band, 'T8QS1Y')
+    w.held.splice(0).forEach(go => go())
+    await pressed
+    expect((await paneTexts(second)).join()).not.toContain('criterion 1')
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-message', title: 'Acceptance of MG677R failed' })
+  })
+
+  // The kit raises no person's close, so the hook is called as the engine does.
+  // A refusal of a ticket the pane no longer shows goes to the message pane: above.
+  test('the Acceptance pane closed by key shows no ticket any more, another pane closed leaves it', async () => {
+    type Close = ($: unknown, e: { id: string; origin: string }, next: (e: unknown) => unknown) => Promise<unknown>
+    let close: Close | undefined
+    const chain: unknown = new Proxy(() => chain, { get: () => () => chain })
+    register(((event: string, ...rest: unknown[]) => {
+      if (event === 'ui.close') close = rest.at(-1) as Close
+      return chain
+    }) as never, {} as never)
+    const wrote: unknown[] = []
+    const $ = { state: { get: async () => ({ value: 'MG677R', version: 1 }), set: async (...a: unknown[]) => (wrote.push(a), { isSet: true }), update: async (...a: unknown[]) => void wrote.push(a) } }
+    await close!($, { id: 'cockpit-message', origin: 'person' }, () => undefined)
+    expect(wrote).toEqual([])
+    await close!($, { id: 'cockpit-acceptance', origin: 'person' }, () => undefined)
+    expect(JSON.stringify(wrote)).toContain('giving')
+  })
+
+  const failure = async ($: Test$, title: string) => (await (await $.ui.mount(MESSAGE(title))).findAll({ type: 'Text' })).map(x => x.text).join('\n')
+  for (const press of ['Accept', 'Give back'] as const) {
+    const start = async ($: Test$, w: World) => {
+      w.tickets = [{ ...SIGNOFF, review: { verdict: 'approve', gaps: 'note: the clock' } }]
+      await startSession($)
+      const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
+      if (press === 'Give back') await cycle(pane, 'MG677R', 0)
+      await pane.press({ key: 'execute-MG677R' })
+      await w.clock.settle()
+    }
+    test(`${press}: a move without an answer that went through is said and carried on from`, async ($, on) => {
+      const w = world(on)
+      w.moveHangs = 'went'
+      await start($, w)
+      const to = press === 'Accept' ? 'done' : 'in-progress'
+      expect(w.toasts.some(x => x.includes(`it is unknown whether the move to ${to} went through`))).toBe(true)
+      expect(w.toasts).toContain(`MG677R is in ${to}: the move went through`)
+      expect(ran(w, 'jaira', 'note', 'MG677R').length).toBeGreaterThan(0)
+      expect(w.opened.filter(o => o.id === 'cockpit-message')).toEqual([])
+      expect(w.closed).toContain('cockpit-acceptance')
+    })
+    test(`${press}: one that did not go through is said, and nothing is written`, async ($, on) => {
+      const w = world(on)
+      w.moveHangs = 'not'
+      await start($, w)
+      expect(await failure($, `${press} MG677R failed`)).toContain('read again, MG677R is in signoff: the move to')
+      expect(ran(w, 'jaira', 'note', 'MG677R')).toEqual([])
+      expect(w.closed).not.toContain('cockpit-acceptance')
+    })
+    test(`${press}: where the ticket cannot be read either, it stays unknown`, async ($, on) => {
+      const w = world(on)
+      w.moveHangs = 'unread'
+      await start($, w)
+      expect(await failure($, `${press} MG677R failed`)).toContain('look with jaira show MG677R before you press again')
+      expect(ran(w, 'jaira', 'note', 'MG677R')).toEqual([])
+    })
+  }
+
+  // Every write a press makes after its move: without an answer it may be on
+  // the ticket, so the cockpit says to look and never that it is not there.
+  const giveBackOne = async ($: Test$, w: World) => {
+    const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
+    await cycle(pane, 'MG677R', 0)
+    await pane.press({ key: 'execute-MG677R' })
+    await w.clock.settle()
+  }
+  const acceptOne = async ($: Test$, w: World) => {
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    await w.clock.settle()
+  }
+  const answerOne = async ($: Test$, w: World) => {
+    const pane = await quietly($, await $.ui.mount(BAND), 'K7P2QX', w)
+    await pane.input({ key: 'typed-K7P2QX', text: 'Popup' })
+    await w.clock.settle()
+  }
+  const pickOne = async ($: Test$, w: World) => {
+    await answer($, 'needs you: MG677R | Merge today?\nCI is green.\n1. Yes (Recommended)\n2. No')
+    await w.clock.settle()
+    await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-0' })
+    await w.clock.settle()
+  }
+  const lost: [string, RegExp, ($: Test$, w: World) => Promise<void>, string | undefined, string][] = [
+    ['the reason of a Give back', /^jaira note MG677R Given back/, giveBackOne, 'Note on MG677R failed', 'look on the ticket whether the note with your reason is there: jaira gave no answer in time, so it is unknown whether it did it\nOnly if it is not, add it by hand: jaira note MG677R'],
+    ['the decisions of an Accept', /^jaira note MG677R Accepted from/, acceptOne, 'Note on MG677R failed', 'look on the ticket whether the note with your reason is there'],
+    ['the note of an Accept', /^jaira note MG677R cockpit: accepted/, acceptOne, undefined, 'MG677R accepted; look on the ticket whether the note saying so is there'],
+    ['the question an answer clears', /^jaira set K7P2QX question=/, answerOne, 'Answer K7P2QX failed', 'look on the ticket whether the question is still there; if so, clear it with jaira set K7P2QX question='],
+    ['the answer to a question of the list', /^jaira note MG677R answer:/, pickOne, undefined, 'Look on MG677R whether your answer is there'],
+    ['the copy taken away after a press', /^git clean/, acceptOne, undefined, 'may still be there and hide its ref'],
+  ]
+  for (const [what, hangs, press, title, line] of lost) {
+    test(`no answer about ${what}: says to look, not that it is not there`, async ($, on) => {
+      const w = world(on)
+      w.tickets = [{ ...SIGNOFF, review: { verdict: 'approve', gaps: 'note: the clock' } }, HUMAN]
+      if (hangs.source.includes('clean')) {
+        w.worktrees = ''
+        w.disk['@/repo'] = 'ref-only'
+      }
+      w.hangs = hangs
+      await startSession($)
+      await press($, w)
+      expect(w.ran.some(r => hangs.test(r.join(' ')))).toBe(true)
+      const said = title === undefined ? w.toasts.join('\n') : await failure($, title)
+      expect(said).toContain(line)
+      expect(said).not.toMatch(/was not written|stays on the ticket|is not on|is still there and/)
+    })
+  }
+
+  const LIST = 'questions:/repo'
+  const asked = (askedBy?: string) => ({ threads: [{ id: 1, title: 'Merge today?', lines: [], question: 'Merge today?', written: true, about: 'MG677R', aboutTitle: 'cache key', options: ['Yes', 'No'], askedAt: 900_000, lastTurn: 1, session: 'other123', ...(askedBy !== undefined ? { askedBy } : {}) }], done: [] })
+  const pick = async ($: Test$, w: World) => {
+    await startSession($)
+    await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-0' })
+    await w.clock.settle()
+  }
+  test('a pick on a question another session asked goes to that session, not into this one', async ($, on) => {
+    const w = world(on, { store: { [LIST]: asked('other123-full') } })
+    await pick($, w)
+    expect(w.sent).toHaveLength(1)
+    expect(JSON.stringify(w.sent[0]!.to)).toContain('other123-full')
+    expect(w.sent[0]!.text).toContain('MG677R Merge today?: Yes')
+    expect(w.submitted).toEqual([])
+    expect(w.toasts).toContain('Your answer went to the session that asked.')
+    expect(ran(w, 'jaira', 'note', 'MG677R').map(r => r[3])).toEqual(['answer: Merge today? -> Yes'])
+  })
+  test('that session closed: it is said, and the answer goes into this one', async ($, on) => {
+    const w = world(on, { store: { [LIST]: asked('other123-full') } })
+    w.sendFails = 'no session other123-full is running'
+    await pick($, w)
+    expect(w.toasts).toContain('The session that asked could not be reached, so your answer stays in this one: no session other123-full is running')
+    expect(w.submitted).toEqual(['MG677R Merge today?: Yes'])
+  })
+  for (const [name, by] of [['this session asked', 'abcdef123456'], ['an older cockpit kept without its session', undefined]] as const) {
+    test(`a pick on a question ${name} stays here`, async ($, on) => {
+      const w = world(on, { store: { [LIST]: asked(by) } })
+      await pick($, w)
+      expect(w.sent).toEqual([])
+      expect(w.submitted).toEqual(['MG677R Merge today?: Yes'])
+    })
+  }
+  test('an answer typed here goes to the session that asked as well', async ($, on) => {
+    const w = world(on, { store: { [LIST]: asked('other123-full') } })
+    w.model = 'broken'
+    await startSession($)
+    await $.prompt.submit({ text: 'MG677R Merge today?: not yet', origin: { kind: 'composer' }, wait: false })
+    await answer($)
+    await w.clock.settle()
+    expect(w.sent.map(x => x.text)).toEqual(['jaira-cockpit: the person answered your question in another session: MG677R Merge today?: not yet'])
+    expect(w.submitted).toEqual([])
+  })
+  test('a question is kept with the full id of the session that asked it', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await answer($, 'needs you: MG677R | Merge today?\n1. Yes (Recommended)\n2. No')
+    await w.clock.settle()
+    expect((w.store.get(LIST) as { threads: unknown[] }).threads).toMatchObject([{ question: 'Merge today?', askedBy: 'abcdef123456' }])
+  })
+  test('another session filing a turn under the thread does not become the asker', () => {
+    const [x] = file(asked('other123-full').threads as Thread[], parseFiling('{"thread": 1, "title": "T", "line": "l", "question": null, "answered": []}')!, 2, 1_000_000, 'abcdef12', 'abcdef123456')
+    expect(x).toMatchObject({ session: 'abcdef12', askedBy: 'other123-full' })
+  })
+  test('an answer passed on by another cockpit arrives whole, never held or shortened', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    const text = 'jaira-cockpit: the person answered your question in another session: MG677R testing done?: waiting: bug hunt'
+    expect(await $.session.receive({ origin: { kind: 'peer', plugin: 'jaira-cockpit' }, text } as never)).toMatchObject({ text })
+    expect([...w.store.keys()].filter(k => k.startsWith('report'))).toEqual([])
+  })
+
+  // draft-approval, voice-approval, human, voice.
+  const CHAIN = [
+    { id: 'build', agentic: true, context: '' },
+    { id: 'draft-approval', agentic: false, context: '', human_exit: true },
+    { id: 'voice-approval', agentic: false, context: '', human_exit: true },
+    { id: 'human', agentic: false, context: '', requires_question: true },
+    { id: 'subtitles', agentic: true, context: '' },
+    { id: 'voice', agentic: true, context: '', requires_approval: 'voice-approval' },
+    { id: 'done', agentic: false, context: '', terminal: true },
+  ]
+  const aim = (ticket: object) => {
+    const w = snapshotOf(JSON.stringify({ lanes: CHAIN }), JSON.stringify({ tickets: [{ handle: 'MG677R', title: 'intro', status: 'draft-approval', next_lane: 'voice-approval', question: '', review: {}, ...ticket }] }), [], []).waiting[0]!
+    return [w.acceptVia, w.acceptTo]
+  }
+  test('Accept past an approval lane goes where jaira says: past the question lane and a lane the ticket opted out of', () => {
+    expect(aim({ next_lanes: ['voice-approval', 'voice', 'done'] })).toEqual([['voice-approval'], 'voice'])
+    expect(aim({ next_lanes: ['voice-approval', 'subtitles', 'voice', 'done'] })).toEqual([['voice-approval'], 'subtitles'])
+  })
+  test('a jaira that names no path: the question lane is passed by', () => {
+    expect(aim({})).toEqual([['voice-approval'], 'subtitles'])
+  })
+
+  test('a worker stays one when the first reads after a reload fail', async ($, on) => {
+    const w = world(on, { herdr: true, store: { 'carrying:abcdef12': { ticket: 'MG677R', role: 'worker', lane: '' } } })
+    w.storeFailsGets = 2
+    await startSession($)
+    const order = 'Ticket MG677R: testing done, waiting: bug hunt'
+    for (let i = 0; i < 3; i++) expect((await $.session.receive({ origin: { kind: 'peer' }, text: order })).text).toBe(order)
+    await answer($, 'done')
+    expect(w.storeFailsGets).toBe(0)
+    expect(w.store.get('session:abcdef12')).toMatchObject({ ticket: 'MG677R', role: 'worker' })
+    expect(await (await $.ui.mount(BAND)).find({ text: /Waiting for you/ })).toBeUndefined()
+  })
+  test('the line that starts a worker is heard while that read still fails', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.storeFailsGets = 3
+    await startSession($)
+    await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
+    expect(w.store.get('carrying:abcdef12')).toMatchObject({ ticket: 'MG677R', role: 'worker' })
+    w.storeFailsGets = 0
+    const order = 'Ticket MG677R: testing done, waiting: bug hunt'
+    expect((await $.session.receive({ origin: { kind: 'peer' }, text: order })).text).toBe(order)
+  })
+  // A question of the model's own dialog while that read fails: nobody knows
+  // whose session it is, so the project's list hears of it only once it is
+  // known to be a person's; the archive has it either way.
+  const DIALOG = { tool: 'AskUserQuestion', questions: [{ question: 'Merge MG677R?', header: 'Merge', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never
+  const archived = (w: World) => [...w.files].filter(([k]) => k.startsWith('/home/a/.jaira/questions/')).map(([, v]) => JSON.parse(v) as Record<string, unknown>)
+  const WORKER = { 'carrying:abcdef12': { ticket: 'MG677R', role: 'worker', lane: '' } }
+  for (const [how, store, readBy, isListed] of [
+    ['a worker, never read', WORKER, 'never', false],
+    ['a worker, read by the answer', WORKER, 'answer', false],
+    ['a person\'s session, never read', {}, 'never', false],
+    ['a person\'s session, read by the answer', {}, 'answer', true],
+  ] as const) {
+    test(`a dialog question while the mark cannot be read (${how}): ${isListed ? 'on the list' : 'on no list'}, and recorded`, async ($, on) => {
+      const w = world(on, { store: { ...store } })
+      w.answer = 'Yes'
+      w.storeFailsGets = 1_000
+      await startSession($)
+      w.storeFailsGets = readBy === 'answer' ? 1 : 1_000
+      await $.tool.call(DIALOG)
+      await w.clock.settle()
+      expect(w.store.has(LIST)).toBe(isListed)
+      expect(archived(w)).toMatchObject([{ ticket: 'MG677R', answer: 'Yes' }])
+      expect(ran(w, 'jaira', 'note', 'MG677R').map(r => r[3])).toEqual(isListed ? ['answer: Merge MG677R? -> Yes'] : [])
+    })
+  }
+  test('a person\'s session has its band again once the read works', async ($, on) => {
+    const w = world(on)
+    w.storeFailsGets = 2
+    await startSession($)
+    await w.clock.advance(120_000)
+    await w.clock.settle()
+    expect(await (await $.ui.mount(BAND)).find({ key: 'acceptance-MG677R' })).toBeDefined()
   })
 })
