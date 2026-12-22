@@ -20,11 +20,12 @@ definition-of-done: jaira note/move/dod/claim auf ein Ticket ohne Datei schreibe
 tags:
   - tui
   - concurrency
-blocked-by: []
+blocked-by:
+  - 01M5MNWJF240306ZVDA41K3RA8
 related: []
 commits: []
 created-at: 2026-10-22T00:15:11Z
-updated-at: 2026-12-22T08:13:00Z
+updated-at: 2026-12-22T08:13:03Z
 updated-by: Sascha
 ---
 
