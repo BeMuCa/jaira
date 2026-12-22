@@ -4,7 +4,7 @@ title: "Milestone-Ansicht: abgelegte Tickets heißen 'not on this board', wenn d
 status: backlog
 ready: true
 creator: Berk
-assignee: Berk
+assignee: Sascha
 goal: "Ein Milestone zeigt jedes Ticket, das auf dem Standard-Branch von origin abgelegt ist, als 'logbook (auf origin/<branch>, pull)' oder 'archiviert (auf origin/<branch>, pull)' statt 'not on this board'"
 context: |-
   Was falsch ist: Im requirementsgenie-Board zeigt Milestone bild-tabellen-3 (27 Tickets) 16 Tickets als 'not on this board'.
@@ -21,8 +21,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:16Z
-updated-at: 2026-12-15T11:15:45Z
-updated-by: Berk
+updated-at: 2026-12-22T19:57:53Z
+updated-by: Sascha
 ---
 
 # Milestone-Ansicht: abgelegte Tickets heißen 'not on this board', wenn der Checkout hinter origin liegt
@@ -45,3 +45,4 @@ updated-by: Berk
 
 ## Progress
 - **2026-12-15 11:15 · Berk** — Berk 15.12.2026: 'nur logbook oder archiviert, nur datum in klammern wanns gemacht wurde.' DoD 1 entsprechend umformuliert.
+- **2026-12-22 19:57 · Sascha** — Sascha took this ticket over from Berk
