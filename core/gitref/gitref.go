@@ -274,6 +274,14 @@ func (r *Repo) refSHA(ref string) (string, error) {
 	return "", ErrNoRef
 }
 
+// NoBase is the lease of a ticket write whose ref existed while nothing says
+// which of its states the write was made from. It matches no ref, and unlike
+// the empty lease it does not mean "no ref yet": the write is refused without a
+// push, so it neither replaces the ref nor brings a removed one back.
+const NoBase = "no-base"
+
+var errNoBase = fmt.Errorf("%w: the state this write was made from is unknown", ErrRaceLost)
+
 // Read returns the ticket file carried by the local ref.
 func (r *Repo) Read(id string) ([]byte, string, error) {
 	content, sha, err := r.refRead(RefName(id), id+".md")
@@ -425,6 +433,9 @@ func (r *Repo) ReadParent(id string) ([]byte, error) {
 // An empty lease means "no ref yet" and requires the remote to have none
 // either.
 func (r *Repo) Write(id string, content []byte, lease string) (string, error) {
+	if lease == NoBase {
+		return "", errNoBase
+	}
 	return r.refWrite(RefName(id), id+".md", content, lease)
 }
 
@@ -567,6 +578,9 @@ func (r *Repo) publish(ref, commit, lease string) (string, error) {
 // archived ticket is off the board, and leaving its ref behind would keep it on
 // everybody else's.
 func (r *Repo) Delete(id, lease string) error {
+	if lease == NoBase {
+		return errNoBase
+	}
 	ref := RefName(id)
 	if err := r.pushRefspec(ref, ":"+ref, lease); err != nil {
 		return err

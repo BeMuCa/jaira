@@ -1478,7 +1478,8 @@ func (y *Syncer) refTicket(id string) (*ticket.Ticket, []byte, string) {
 // isStale is the one definition of "older than its ref": the ref was written
 // strictly after the file, or the file's bytes differ from the ref's and are a
 // state the ref has carried before. The second half holds whatever the clocks
-// say: the stamp has second resolution, and a teammate's clock may run behind.
+// say: a teammate's clock may run behind, and older builds left several states
+// with one stamp.
 // A file or ref without a timestamp gives no verdict. refContent is the ref's
 // bytes and sha the commit they are from.
 func (y *Syncer) isStale(file, ref *ticket.Ticket, refContent []byte, sha string) bool {
@@ -1571,19 +1572,20 @@ func (y *Syncer) hadBefore(id string, file, ref []byte, sha string) bool {
 //
 // What passes is remembered for Record. With nothing queued, a file that is the
 // current ref's bytes leases it. Any other file leases the state it was built
-// on (builtOn), or no ref at all where that is unknown: its push is refused and
-// merged rather than put over a state it never held.
+// on (builtOn), or gitref.NoBase where that is unknown: its push is refused, and
+// merged or reported gone, rather than put over a state it never held.
 func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	if y == nil || t == nil || y.Usable() != nil {
 		return nil
 	}
 	// A git that cannot be asked refuses the write; no ref is no error.
-	if _, err := y.Repo.SHA(t.ID); err != nil && !errors.Is(err, gitref.ErrNoRef) {
+	_, err := y.Repo.SHA(t.ID)
+	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
 		return err
 	}
+	exists := err == nil
 	// Read before the queue is asked: a send in between leaves an older ref and
-	// a newer file, never the other way round. sha is the lease, "" where the
-	// ref holds no readable ticket.
+	// a newer file, never the other way round. sha is the lease.
 	ref, content, sha := y.refTicket(t.ID)
 	e, queued := y.Pending(t.ID)
 	if queued && e.Op == outbox.OpWrite {
@@ -1596,8 +1598,12 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	if t.Doc() == nil {
 		return nil
 	}
-	if !queued && sha != "" && !bytes.Equal(toLF(t.Doc().Bytes()), toLF(content)) {
+	if !queued && exists && !bytes.Equal(toLF(t.Doc().Bytes()), toLF(content)) {
 		sha = y.builtOn(t, sha)
+	}
+	// "" means "no ref yet" to the push, which would bring a removed one back.
+	if exists && sha == "" {
+		sha = gitref.NoBase
 	}
 	y.okMu.Lock()
 	defer y.okMu.Unlock()

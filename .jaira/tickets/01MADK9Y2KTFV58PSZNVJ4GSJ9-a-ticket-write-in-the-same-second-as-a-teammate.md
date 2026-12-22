@@ -23,7 +23,7 @@ related: []
 follows: 01MADEW6A7KMXTPCCFFFWTHAEG
 commits: []
 created-at: 2026-12-22T00:44:29Z
-updated-at: 2026-12-22T10:11:54Z
+updated-at: 2026-12-22T11:22:09Z
 updated-by: Kinan
 claimed-by: DZQ75T-289469
 claimed-at: 2026-12-22T09:51:27Z
@@ -31,6 +31,14 @@ question: ""
 outcome-what: "Touch gives a second write in one second a millisecond fraction; CheckFresh leases the oldest ref state with the file's updated-at and updated-by (gitref.States, refsync.builtOn); the merge compares recency by whole second; every writer and hand-on of updated-at keeps the fraction."
 outcome-why: "A file that never held the ref's state could be put over a teammate's change when both carried the same second."
 outcome-resolves: "DoD 1-10, proofs on each item. Checked concurrency (equal stamps, second worktree, burst, mixed 0.6.13), error paths (States failing leases no ref), unusual input (missing, unreadable, far-future stamp, CRLF). Known limit: unsent copy from another worktree with the same updated-by. Accepted hold on a 0.6.13 history."
+review-summary: |-
+  core/release/notes/J4GSJ9.md:3 leaves out the body, which is held too - say 'a goal, a context or the body'
+  internal/cli/web_board.go:278 and internal/cli/tickets.go nonZero: dropping the fraction there fails no test - add one assertion each
+  core/refsync/refsync.go isStale and core/web/ui/src/features/move-ticket/model/moves.ts:68: comments still say whole seconds - correct them
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # A ticket write in the same second as a teammate's change can still overwrite it
@@ -118,3 +126,11 @@ Please answer with two numbers.
 FOR SIGNOFF: name this hold beside the known limit of the unsent copy.
 - **2026-12-22 10:05 · Kinan** — STOPPED before commit 1, decided rule implemented, uncommitted. One row fails: TestAWriteAfterABurst.../unfetched/same-second. Grace's stamp comes from her older file, so it lands below Ada's .00N in the same second, and merge.go takes Ada's assignee as newer (0.6.13 behaviour: tie, ours wins). Candidate fix, tried and reverted: core/merge/merge.go theirsIsNewer := theirTime.Truncate(time.Second).After(ourTime.Truncate(time.Second)) -- then refsync, ticket, merge, edit, web, internal/... all green. It compares recency by whole second, which DoD item 9 words against. Manual mixed run with installed 0.6.13 done on a scratch board: fraction, 0.6.13 whole second, fraction again, nothing dropped.
 - **2026-12-22 10:05 · Kinan** — Decision (dispatcher, follows from item 7 and today's behaviour): the merge compares which side is newer by whole second, a tie goes to the sender as in 0.6.13. Reason: the fraction counts writes on one copy, it is no clock time, so between two copies it says nothing about who wrote later. The stamp the merge writes keeps the fraction. Item 9 names this one exception.
+- **2026-12-22 11:03 · Kinan** — critique round 1 of 0f328a2e (read at 905f405e). The design stands: oldest state with the same updated-at and updated-by, a fraction only when needed, merge by whole second. No blocker, no case found that loses text beyond the accepted known limit. Three edges to repair:
+1. core/release/notes/J4GSJ9.md:3 names only 'a goal or context'. The body is held too: two notes 0.6.13 wrote in one second, then a hand edit of the body, gives 'held: body changed on both sides' (run). Write 'a goal, a context or the body'.
+2. Two places that must keep the fraction have no test; with FormatTime put back, the web, show and list tests stay green: internal/cli/web_board.go:278 (page fingerprint: a second write in one second would not refresh the page) and internal/cli/tickets.go nonZero (updated_at in --json). One assertion each.
+3. Comments that are no longer true: core/refsync/refsync.go isStale 'the stamp has second resolution'; core/web/ui/src/features/move-ticket/model/moves.ts:68 'updated_at has whole seconds'.
+Not for this ticket: an empty lease puts a ticket deleted on the remote back. Older than this branch, filed as QW6F9B. This branch widens it to a file whose updated-by alone differs, and to a history that cannot be read.
+Checked, let stand: the new history lookup runs only for a write to a hand-edited file (2 more git processes); 'jaira list' and 'next' run 30 git processes before and after, 31 tickets, 10 hand-edited. Mutants killed: newest instead of oldest, no updated-by check, no match leasing the current ref, merge comparing the fraction, both merge stamps, Touch not moving forward.
+- **2026-12-22 11:04 · Kinan** — Dispatcher, for this round, beside the critique's findings: QW6F9B says J4GSJ9 made one old defect wider. On 6517b0ef a write was refused when only updated-by differs, or when reading the ref's history fails; since 0f328a2e it queues an empty lease and can put a ticket deleted on the remote back. A regression of this branch is fixed on this branch: both cases must again end in 'not sent' (merge or hold while the ref exists), with a test that fails on 0f328a2e. The older part (updated-at itself changed or removed) stays in QW6F9B unless the very same line settles it; then say so on QW6F9B.
+- **2026-12-22 11:22 · Kinan** — Round 2: an unknown base on an existing ref is now the lease gitref.NoBase (refused without a push; merged while the ref exists, 'gone' once removed, also for a delete that inherits it). This one line also covers QW6F9B's changed and removed updated-at (core/refsync/goneref_test.go). An older binary reading a queued no-base entry fails to send it and keeps it queued. dist rebuilt from source in a scratch copy: unchanged.

@@ -65,8 +65,8 @@ export function overlay<D extends Tickets>(data: D, pending: Pendings): D {
   return { ...data, tickets };
 }
 
-// Called once per new board answer. updated_at has whole seconds, so the same
-// second in another lane may be the old answer; one load is in flight at most,
+// Called once per new board answer. updated_at need not differ between two
+// lanes, so an equal time in another lane may be the old answer; one load is in flight at most,
 // so the second answer since the move is fresh whatever it says.
 export function settled(pending: Pendings, data: Tickets): Pendings {
   const out: Pendings = {};
