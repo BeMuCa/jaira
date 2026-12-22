@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T08:12:49Z
-updated-at: 2026-12-22T10:19:09Z
+updated-at: 2026-12-22T10:28:22Z
 updated-by: Sascha
 claimed-by: NX2CFP-79311
 claimed-at: 2026-12-22T08:56:13Z
@@ -30,13 +30,14 @@ outcome-what: "Das Cockpit sortiert jede Nachricht eines Workers nach Regeln: Zw
 outcome-why: "Jede Zwischenmeldung und jeder Klick kostete einen Modellzug mit dem ganzen Kontext des Teamleads, und eine Frage ging in der gekuerzten Zeile verloren; der Worker wartete rund 40 Minuten."
 outcome-resolves: "Der Teamlead wird nur geweckt, wenn er etwas zu tun hat; Fragen, 'needs you', Fehler und Endstaende kommen immer an, zurueckgehaltenes bleibt im Cockpit lesbar."
 review-summary: "none"
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 review-gaps: "Runde 1: mineOr statt doppelter Pruefung. Runde 2: capped() auf eine Reihenfolge gekuerzt. Runde 3: WENT_WELL-Liste durch CLEAN_RUN ersetzt, nichts Weiteres. Gelassen: alte Typfehler von 'claude plugin validate'."
-test-verdict: "pass: go test ./... RC=0, Cockpit-Tests gruen, live: Accept ohne Folgen weckt nicht und kommt mit der naechsten Nachricht, Accept mit frei gewordenem Ticket weckt, Accept ohne Commit abgelehnt ohne Aenderung"
-hunt-verdict: "fail: Teilerfolg bei Tests gilt als Zwischenstand; ungelesenes Board wird beim Accept nicht gemeldet"
+test-verdict: "pass: Cockpit 793 Tests gruen (auch mit Claude Code 2.1.329 aus der CI vor dem Merge: 773), vet 0, Accept und Frage am Board live geprueft"
+hunt-verdict: "fail: dritte Rueckgabe aus testing, wieder dieselbe Klasse: ein Teilerfolg bei Tests in freiem Text wird gehalten; wartet auf Entscheidung"
+question: ""
 ---
 
 # Das Cockpit haelt Zwischenmeldungen der Worker zurueck, statt den Teamlead damit zu wecken
@@ -73,6 +74,10 @@ hunt-verdict: "fail: Teilerfolg bei Tests gilt als Zwischenstand; ungelesenes Bo
   proof: hooks/register.tsx wakeForQuestions; tests/board.test.ts 'a question nobody told of wakes once', 'a question whose message arrived does not wake again', 'a question of a board that could not be read'
 - [x] Die Worker-Rolle verlangt die Zeile 'needs you: <was>' bei jeder Nachricht, nach der ein Mensch etwas tun oder beantworten muss, auch wenn der Worker nur wartet (z. B. Dienst starten, Befehl ausfuehren, Push freigeben); 'waiting:' steht nur fuer das, was ohne Menschen weitergeht
   proof: core/role/builtin/jaira-worker/SKILL.md:56 'When you wait'
+- [x] Eine Zahl neben einem Testwort wird nur als N/N mit gleichem N groesser 0 als sauberer Lauf gelesen, jede andere Zahl weckt; der Text hinter 'Waiting' wird genauso geprueft; Test mit den Saetzen aus bughunt 3 (Entscheidung Teamlead 22.12.2026)
+  proof: hooks/triage.ts isCounted, kindOf (Text hinter 'Waiting'); tests/triage.test.ts BROKEN 'goes through: 500 tests: 480 pass...' bis 'Жду CI, прошло 3 из 12 тестов'
+- [x] Die Grenze der Textregel steht in einem Satz in der Rolle oder im Code: eine schlechte Nachricht in unbekannten Worten kann gehalten werden, sie bleibt unter 'Held back' sichtbar, und der Timer meldet stehende Arbeit
+  proof: hooks/triage.ts Kopfkommentar 'The limit of that'
 
 ## Options
 
@@ -119,3 +124,13 @@ hunt-verdict: "fail: Teilerfolg bei Tests gilt als Zwischenstand; ungelesenes Bo
 - **2026-12-22 10:14 · Sascha** — Zwischenstand MB7WNH (1637 Nachrichten aus sechs weiteren Projekten): alle 86 Nachrichten mit 'needs you:' wurden erkannt. Regeln und Haiku zusammen uebersahen 18 Nachrichten, bei denen Arbeit wartet; 10 davon waren als 'waiting: ...' formuliert, obwohl ein Mensch handeln musste. Darum gehoert die Zeile in die Rolle, nicht nur eine Regel in den Filter.
 - **2026-12-22 10:14 · Sascha** — waiting: Testlauf, die Maschine ist voll belegt (load ueber 90 durch fremde Prozesse) since 11:14
 - **2026-12-22 10:18 · Sascha** — critique 4: nur die Aenderung seit 468d2181d (Regel fuer saubere Laeufe, isWhole, Rollentext DoD 15) gelesen; die Liste nennt jetzt das Gute statt das Schlechte, das ist die kleinere Form. none.
+- **2026-12-22 10:19 · Sascha** — waiting: bug hunt 3 (Subagent) since 11:19
+- **2026-12-22 10:23 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/triage.ts:65 and :90-91 - class: a partial success is held back as interim when its numbers and its test word do not stand as one mismatching phrase. Two ways: (a) CLEAN_RUN takes any bare number from 100 up as clean and never compares two of them; (b) the split at , ; ( ) newline and dash cuts the count off the word tests, so CHECKED never sees it. Examples, all interim: "500 tests: 480 pass. Now in review.", "480 tests, 479 pass. Waiting: bug hunt agent.", "Tests (118 of 120). Waiting: CI.", "tests - 3 of 480. Waiting: CI.", "suite 480 (118 skipped). Waiting: CI."; also 0/0 through (\d+)/\1: "0/0 tests pass. Waiting: CI." The teamlead is not woken for a failed gate. ran: node --experimental-strip-types on kindOf, each prefixed "K7P2QX: "
+- **2026-12-22 10:23 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/triage.ts:90 - class: a result said inside the waiting sentence is never checked: replace(WAITS) removes everything from the word waiting to the end of the sentence before the CHECKED test, and isOwn at :94 needs only one agent or CI word in it. Examples, all interim: "Waiting: CI, build gives rc 2.", "Waiting: CI, 3 of 12 tests pass.", "Warte auf CI, nur 3 von 12 Tests grün.", "Жду CI, прошло 3 из 12 тестов." The same words before the waiting sentence do go through. ran: node --experimental-strip-types on kindOf, each prefixed "K7P2QX: "
+- **2026-12-22 10:23 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/triage.ts:49-52 and :91-95 - class: bad news that names no test, build or check and uses no word of the TROUBLE list is held, because one waiting or now-in clause is enough for interim and the rest of the text is not looked at; an edge, since no word list ends. Examples, all interim: "migration dropped the tickets table. Waiting: CI.", "server returns 500 on every call. Waiting: bug hunt agent.", "binary missing. Waiting: CI." ran: node --experimental-strip-types on kindOf, each prefixed "K7P2QX: "
+- **2026-12-22 10:23 · Sascha** — hunt report: 3 findings, all change (2 blockers, 1 edge), as notes on W4KK5T | no module read whole; read as a diff since 468d2181d: hooks/triage.ts (whole function around it), hooks/register.tsx (afterAccept, the report path), tests, worker SKILL.md, in-progress lane, release note; go test core/shipped core/role core/release green | the filter was not tried in a live session and the cockpit's own test suite was not run; the hunter saw the ticket's goal and context once, in a jaira show before the skill was loaded
+- **2026-12-22 10:23 · Sascha** — bughunt: done at a3b07e27c - 3 findings (3 change, 0 pre-existing) in 7 files, follow-up hunt since 468d2181d; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/triage.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/cockpit.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/W4KK5T.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256
+- **2026-12-22 10:24 · Sascha** — question an den Teamlead, dritte Rueckgabe aus testing. Funde (bughunt 3): '500 tests: 480 pass. Now in review.' und 'Tests (118 of 120). Waiting: CI.' werden gehalten; 'Waiting: CI, build gives rc 2.' ebenso, weil der Text hinter 'Waiting' nicht geprueft wird; Kleinkram: 'migration dropped the tickets table. Waiting: CI.' Einschaetzung: DoD 2 und 4 stimmen, aber die Schleife endet nicht von selbst - Jagd auf erfundene Saetze findet immer einen neuen. An echten Nachrichten: 0 von 220 noetigen gehalten, 83 von 267 Zwischenstaenden gespart. Eine reine Erlaubt-Liste ist gemessen und wertlos (2 von 267 gespart). Optionen: 1) (Recommended) Zahlen neben Testworten nur als N/N, Text hinter 'Waiting' mitpruefen, Rest ist bekannte Grenze: Gehaltenes bleibt unter 'Held back' sichtbar, stehende Worker und Fragen meldet der Timer. 2) Textregel streichen: kein Risiko, aber nur die neue Rolle spart, alte Worker wecken weiter. 3) kleines Modell fuer Unklares: spart mehr, kostet je Nachricht einen Aufruf, eigenes Ticket. Go-Volllauf auf a3b07e27c laeuft noch.
+- **2026-12-22 10:24 · Sascha** — decision (teamlead 2026-12-22): Option 1. Die zwei Funde werden geschlossen, danach ist die Textregel fertig. Warum: an echten Nachrichten haelt sie 0 von 220 noetigen zurueck und spart 83 von 267; Fragen und stehende Arbeit sichert der Ticketstand und der Timer, nicht der Text. Option 2 gaebe die Ersparnis auf, Option 3 (Haiku) wartet auf MB7WNH und wird ein eigenes Ticket. Neue erfundene Saetze, die gehalten werden, sind ab jetzt note: limit und kein Blocker. Blocker bleibt: eine echte Nachricht aus der Messung wird faelschlich gehalten, eine Nachricht mit 'needs you:' oder Frage oder zu einem Ticket mit question/human/signoff wird gehalten, oder eine Nachricht geht verloren.
+- **2026-12-22 10:26 · Sascha** — fix nach decision (teamlead 2026-12-22): Zahl neben einem Testwort = im Abstand von hoechstens zwei Woertern, egal welches Satzzeichen dazwischen steht; nur N/N ist sauber. Preis, neu gemessen: 57 von 267 Zwischenstaenden gespart (vorher 83), weil '480 tests pass' jetzt weckt; noetige gehalten: 0 von 220.
+- **2026-12-22 10:28 · Sascha** — critique 5: nur die Aenderung seit a3b07e27c gelesen (isCounted, Text hinter 'Waiting', Grenze im Kopf von triage.ts). Entspricht der Entscheidung des Teamleads, keine neuen Wortlisten. none.

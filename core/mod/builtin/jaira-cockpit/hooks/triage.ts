@@ -6,7 +6,11 @@ import { isFailure, needsYouOf, statusLineOf } from './digest.ts'
 // Waiting: bug hunt") is held back and kept; everything a person or the
 // teamlead has to act on goes through. Rules only, no model, and one way to be
 // wrong on purpose: a message is held only where it is recognised as an
-// interim report and carries no sign of anything else. Pure, like digest.ts.
+// interim report and carries no sign of anything else. The limit of that: bad
+// news in words nobody foresaw can be held; it stays in sight under "Held
+// back:", and the minute timer tells of work that stands still and of a
+// question on the ticket. More words are not the answer to that. Pure, like
+// digest.ts.
 
 // needed: it asks, failed, or ends the work. interim: the worker goes on by
 // itself. unclear: neither is certain.
@@ -62,9 +66,20 @@ const CLEAN_RUN = new RegExp(`^(?:${[
   'go|claude|plugin|cockpit|npm|full|whole|local|race|all|alle|the|and|und|on|merged|tip|testing|bughunt|все|всё|полный|локально|и',
   'tests?|suites?|builds?|lint|gates?|vet|checks?|CI|pipeline|shipped-history|тест(?:ы|ов)?|сборк[аи]|проверк[аи]',
   'pass(?:ed|es|ing)?|green|clean|ok|grün|sauber|bestanden|зел[её]н(?:ый|ая|ые|о)|пройден[аоы]?|чист[аоы]?',
-  '-race|\\./\\.{0,3}|[1-9]\\d{2,}|(\\d+)/\\1',
+  '-race|\\./\\.{0,3}|(\\d+)/\\1',
 ].join('|')})$`, 'iu')
-const isClean = (phrase: string) => phrase.replace(/(?<![\p{L}\p{N}])(?:exit(?: code)?|rc)[ =:]+0(?![\p{L}\p{N}])/giu, 'ok').split(/[\s:+=&]+/).every(w => w === '' || CLEAN_RUN.test(w))
+const isClean = (phrase: string) => phrase.split(/[\s:+=&]+/).every(w => w === '' || CLEAN_RUN.test(w))
+const EXIT_0 = /(?<![\p{L}\p{N}])(?:exit(?: code)?|rc)[ =:]+0(?![\p{L}\p{N}])/giu
+// A number beside a word of a test - next to it or one word off, whatever
+// comma or bracket stands between - is a count: only "480/480" says that none
+// is left out.
+const NEAR = 2
+const COUNT = /^\d+(?:\/\d+)?$/
+const isFull = (count: string) => /^([1-9]\d*)\/\1$/.test(count)
+const isCounted = (text: string) => {
+  const tokens = text.match(/\d+\/\d+|[\p{L}\p{N}-]+/gu) ?? []
+  return tokens.some((n, i) => COUNT.test(n) && !isFull(n) && tokens.slice(Math.max(0, i - NEAR), i + NEAR + 1).some(w => CHECKED.test(w)))
+}
 const DENIED = words("not, never, \\p{L}*n't, \\p{L}*n’t, except, nicht, kein*, nie, ausser, außer, bis auf, не, нет, нельзя, кроме")
 // An agent or a machine ends that wait by itself …
 const BY_ITSELF = words('agent*, subagent*, агент*, субагент*, fresh review, frische* review, свеж* review, hunt, hunter, bughunt, багхант, critique, optimize, go test, test run, test suite, testlauf, тест*, CI')
@@ -87,8 +102,12 @@ export function kindOf(text: string, asks = false): Kind {
   const said = text.replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(NO_QUESTIONS, ' ')
   if (hasOptions(said) || [ASKS, QUESTION_MARK, ADDRESSED, TROUBLE].some(sign => sign.test(said))) return 'needed'
   if (said.length > INTERIM_CHARS) return 'unclear'
-  const phrases = said.replace(WAITS, ' ').replace(GOES_ON, ' ').split(/[,;()\n]|\.(?=\s|$)|\s[-—–]\s/)
+  // What is waited for may be a test; what stands after it in the same
+  // sentence is said like anything else.
+  const told = said.replace(EXIT_0, 'ok')
+  const phrases = told.replace(WAITS, (_, wait: string) => ` ,${wait.split(/[,;(]/).slice(1).join(',')}`).replace(GOES_ON, ' ').split(/[,;()\n]|\.(?=\s|$)|\s[-—–]\s/)
   if (DENIED.test(said) || phrases.some(p => CHECKED.test(p) && !isClean(p.replace(HANDLE, '')))) return 'unclear'
+  if (told.split(/\n|[.!](?=\s|$)/).some(isCounted)) return 'unclear'
   const waits = [...said.matchAll(WAITS)].map(m => m[1]!)
   if (waits.length === 0) return GOES_ON.test(said) ? 'interim' : 'unclear'
   const isOwn = (wait: string) => (pr && PR_WAIT.test(wait)) || (BY_ITSELF.test(wait) && !BY_A_PERSON.test(wait))
