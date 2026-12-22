@@ -1,7 +1,7 @@
 ---
 id: 01MADKQMZSCQBMGDSRDJR9D7JR
 title: A write that restores an earlier state in the same second is refused although it landed
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,21 +19,19 @@ related: []
 follows: 01MA7AC9XJVA2EWBB890YWGZM3
 commits: []
 created-at: 2026-12-22T00:51:59Z
-updated-at: 2026-12-22T11:22:14Z
+updated-at: 2026-12-22T11:52:39Z
 updated-by: Kinan
-claimed-by: DZQ75T-1385882
-claimed-at: 2026-12-22T10:12:07Z
+claimed-by: DZQ75T-3102500
+claimed-at: 2026-12-22T11:52:34Z
 outcome-what: "refTicket returns the commit it read; isStale and hadBefore search only that commit's history (gitref.HadAt), so CheckFresh, pull, detached and Ahead judge a file against the ref state they read."
 outcome-why: "Another process sending the queued write between the read and the history search made the file look old: exit 3 although it landed, and pull put the earlier state back."
 outcome-resolves: "DoD 1: CLI test, three writes in one second. DoD 2: two race tests with a held git call, red before, green after. Checked concurrency (send between read and search), error paths (unreadable ref leases nothing, as before), CRLF lookup kept."
-review-summary: |-
-  BLOCKER core/refsync/refsync.go refresh: pull overwrites the file without the ticket lock and puts an earlier state over a write another process just sent (definition of done 2) - take Store.Lock(id) and load under it; MKQ650 has this lock uncommitted, add the race test
-  core/refsync/refsync.go CheckFresh: a hand edit on a waiting write that is sent meanwhile is held against itself - search builtOn from the ref as it is now
-  core/refsync/refsync.go hadBefore: the commit in the cache key is untested - add a test with one Syncer before and after the ref moves
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "Tests only. flushrace_test.go: git wrapper setup split out (wrapGit) so J4GSJ9's failGit uses it too, setGoal widened to setting(key,val) for three equal closures; restoredstate_test.go uses the existing remoteTicket and onlyRefID, history taken out of its comment. Left: the race tests for write, pull and hand edit look alike but each goes red for another fix (mutants run); hadBefore keeps the ref bytes beside the commit, they save git calls for a CRLF file; the Set-up of a second syncer stands twice, one with and one without a recorder."
 ---
 
 # A write that restores an earlier state in the same second is refused although it landed
@@ -74,3 +72,4 @@ EDGE 1: core/refsync/refsync.go CheckFresh, builtOn(t, sha). A hand edit on a wa
 EDGE 2: core/refsync/refsync.go hadBefore: with the commit taken out of the cache key no test fails. In a long-running board or web a cached 'not carried before' would then outlive the ref's next move. Add a test: same Syncer, a file asked about before and after the ref moves past it.
 Other callers looked at, left alone: mergeBase and 'later' in ticketmerge.go ask the live ref, which is right there; CatchUpMilestones as your note says.
 - **2026-12-22 11:22 · Kinan** — Round 2: the refresh race is closed by MKQ650's lock; TestAPullDoesNotWriteAnEarlierStateOverALaterWrite is red with the lock removed (scratch copy). builtOn now searches from the ref as it is by then. The cache-key test is red without the commit in the key.
+- **2026-12-22 11:28 · Kinan** — critique round 2 of 0d825d58: no findings. Searching from the ref as it is by then also holds when a teammate writes on top of the send before the search: nothing held, the remote has both texts, fetched here or not (2f7672f0 holds the unfetched case). Oldest state with the same updated-at and updated-by, so J4GSJ9's rule is unchanged. The pull race test is red without the lock, the cache test red without the commit in the key. The blocker in the same function belongs to J4GSJ9 (663c4423).

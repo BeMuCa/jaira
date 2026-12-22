@@ -12,11 +12,9 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// holdGit puts a git on PATH that, once armed, holds the next call carrying arg
-// after it has answered, until release is called: what another jaira process
-// does meanwhile lands between that call and what follows it. "show" is the
-// read of a ticket off its ref.
-func holdGit(t *testing.T, arg string) (arm func(), held func(), release func()) {
+// wrapGit puts script on PATH as git: $REAL is the git it stands before, $H
+// the directory it lies in, which is returned.
+func wrapGit(t *testing.T, script string) (dir string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("the git wrapper is a shell script")
@@ -25,8 +23,24 @@ func holdGit(t *testing.T, arg string) (arm func(), held func(), release func())
 	if err != nil {
 		t.Skip("git is not on PATH")
 	}
-	dir := t.TempDir()
-	script := `#!/bin/sh
+	dir = t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("H", dir)
+	t.Setenv("REAL", real)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return dir
+}
+
+// holdGit puts a git on PATH that, once armed, holds the next call carrying arg
+// after it has answered, until release is called: what another jaira process
+// does meanwhile lands between that call and what follows it. "show" is the
+// read of a ticket off its ref.
+func holdGit(t *testing.T, arg string) (arm func(), held func(), release func()) {
+	t.Helper()
+	t.Setenv("HOLD", arg)
+	dir := wrapGit(t, `#!/bin/sh
 for a; do
 	if [ "$a" = "$HOLD" ] && mv "$H/armed" "$H/holding" 2>/dev/null; then
 		"$REAL" "$@" >"$H/out"; rc=$?
@@ -36,14 +50,7 @@ for a; do
 	fi
 done
 exec "$REAL" "$@"
-`
-	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("H", dir)
-	t.Setenv("HOLD", arg)
-	t.Setenv("REAL", real)
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+`)
 	mark := func(name string) {
 		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
 			t.Fatal(err)
@@ -75,8 +82,8 @@ func meetingAFlush(t *testing.T, ada side, act func() error) error {
 	return <-done
 }
 
-func setGoal(v string) func(*ticket.Ticket) error {
-	return func(tk *ticket.Ticket) error { return tk.Doc().SetScalar("goal", v) }
+func setting(key, val string) func(*ticket.Ticket) error {
+	return func(tk *ticket.Ticket) error { return tk.Doc().SetScalar(key, val) }
 }
 
 // The last write restores the first one's value, and another process sends the
@@ -87,7 +94,7 @@ func TestAWriteMeetingAnotherFlushIsNotStale(t *testing.T) {
 	sent(t, ada)
 	setField(t, ada, id, "goal", "second")
 	err := meetingAFlush(t, ada, func() error {
-		_, err := ada.store.Mutate(id, setGoal("first"))
+		_, err := ada.store.Mutate(id, setting("goal", "first"))
 		return err
 	})
 	if err != nil {
@@ -121,9 +128,7 @@ func TestAHandEditOnAWriteBeingSentIsNotHeld(t *testing.T) {
 	setField(t, ada, id, "goal", "queued")
 	put(t, ticketPath(t, ada, id), fileOf(t, ada, id)+"- MINE\n")
 	err := meetingAFlush(t, ada, func() error {
-		_, err := ada.store.Mutate(id, func(tk *ticket.Ticket) error {
-			return tk.Doc().SetScalar("external", "ADA")
-		})
+		_, err := ada.store.Mutate(id, setting("external", "ADA"))
 		return err
 	})
 	if err != nil {
@@ -161,7 +166,7 @@ func TestAPullDoesNotWriteAnEarlierStateOverALaterWrite(t *testing.T) {
 			if _, err := other.syncer.Pull(id, false); err != nil {
 				return err
 			}
-			if _, err := other.store.Mutate(id, setGoal("LATER")); err != nil {
+			if _, err := other.store.Mutate(id, setting("goal", "LATER")); err != nil {
 				return err
 			}
 			_, err := other.syncer.Flush()
@@ -219,7 +224,7 @@ func TestARefArrivingDuringAWriteIsNotOverwritten(t *testing.T) {
 	arm, held, release := holdGit(t, ref)
 	arm()
 	done := make(chan error, 1)
-	go func() { _, err := ada.store.Mutate(id, setGoal("ADA")); done <- err }()
+	go func() { _, err := ada.store.Mutate(id, setting("goal", "ADA")); done <- err }()
 	held()
 	fetch(t, ada)
 	release()

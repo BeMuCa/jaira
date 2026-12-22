@@ -1,30 +1,18 @@
 package cli
 
 import (
-	"strings"
 	"testing"
 	"time"
-
-	"github.com/BeMuCa/jaira/core/gitref"
-	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// R9D7JR: three writes in one second whose last brings the ticket back to an
-// earlier state all land and exit 0. Green since WTHAEG; this pins it.
+// Three writes in one second whose last brings the ticket back to an earlier
+// state all land and exit 0.
 func TestAWriteThatRestoresAnEarlierStateInTheSameSecondLands(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	clone := cloneWithRemotes(t, "origin")
 	h := ticketIn(t, clone, "restored state")
 	if out, err := runAndSend(t, clone, "pull", h); err != nil {
 		t.Fatalf("pull: %v\n%s", err, out)
-	}
-	s, err := ticket.At(clone)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tk, err := s.Load(h)
-	if err != nil {
-		t.Fatal(err)
 	}
 	for range 5 {
 		second := time.Now().Truncate(time.Second).Add(time.Second)
@@ -35,12 +23,8 @@ func TestAWriteThatRestoresAnEarlierStateInTheSameSecondLands(t *testing.T) {
 			}
 		}
 		if time.Now().Truncate(time.Second).Equal(second) {
-			ref, _, err := (&gitref.Repo{Dir: clone}).Read(tk.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !strings.Contains(string(ref), "tags: []") {
-				t.Fatalf("the ref does not hold the restored state:\n%s", ref)
+			if tags := remoteTicket(t, clone, onlyRefID(t, clone)).Tags; len(tags) != 0 {
+				t.Fatalf("the ref does not hold the restored state: tags %v", tags)
 			}
 			return
 		}
