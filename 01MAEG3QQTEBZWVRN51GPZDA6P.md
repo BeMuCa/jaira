@@ -21,7 +21,7 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T13:53:16Z
+updated-at: 2026-12-22T13:53:25Z
 updated-by: Sascha
 ---
 
@@ -46,4 +46,4 @@ updated-by: Sascha
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-22 13:53 · Sascha** — Teamlead 22.12.2026: gestartet auf Wunsch von Alex. Zuerst nur die Messung (DoD 1), kein Eingriff ins Cockpit; dessen Dateien aendern gerade 2AYQY0 und DWWQMQ. Mit den Zahlen als Frage an Alex (DoD 2). HN9YXE/MB7WNH: fuer Worker-Nachrichten lohnt laya nicht; hier ist es eine andere Aufgabe. Umgebung liegt in ~/.local/share/jaira-measure. Hoechstens 4 Modellaufrufe gleichzeitig. Keine Projektnamen oder Texte aus anderen Projekten in Ticket und Commit. Der Commit mit .jaira/lanes/in-progress.md ist vom Teamlead und Absicht: jaira schreibt diese Datei sonst in jedem Worktree neu, und die Aenderung sperrt den Wechsel nach signoff.
