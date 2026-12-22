@@ -92,7 +92,7 @@
   // then. A refusal throws; the roadmap is read again either way, because a
   // rename can land while the rest is refused.
   async function write(fn: () => Promise<Written>): Promise<Written | null> {
-    const w = (await shown.write(fn)) as Written | null;
+    const w = await shown.write(fn);
     if (w) notice = w.push_error ? `Saved here, but not pushed: ${w.push_error}` : '';
     return w;
   }

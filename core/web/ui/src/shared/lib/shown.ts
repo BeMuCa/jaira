@@ -39,10 +39,10 @@ export function createShown<T>(get: (repo: string) => Promise<T>, onState: (s: S
     // Resolves to the answer, or to null when another repo is shown by then:
     // the caller then has nothing to say about it. Throws a refusal, after the
     // repo was read again.
-    async write(fn: () => Promise<T>): Promise<T | null> {
+    async write<W extends T>(fn: () => Promise<W>): Promise<W | null> {
       const r = repo;
       const n = ++sent;
-      let data: T;
+      let data: W;
       try {
         data = await fn();
       } catch (e) {

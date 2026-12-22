@@ -1107,6 +1107,23 @@ async function repoTwo() {
   return { toTwo: () => open(key), toOne: () => open(one), one, two: key };
 }
 
+// Holds the next request of this kind until let go, and lets it through or refuses it.
+async function holdBack(method: string, path: RegExp, refuse = false) {
+  let open = () => {};
+  const gate = new Promise<void>((r) => (open = r));
+  await page.route((u) => path.test(u.pathname), async (r) => {
+    if (r.request().method() !== method) return r.fallback();
+    await gate;
+    await (refuse ? r.fulfill({ status: 409, json: { error: 'refused' } }) : r.continue());
+  });
+  return async () => {
+    const answered = page.waitForResponse((r) => r.request().method() === method && path.test(new URL(r.url()).pathname));
+    open();
+    await answered;
+    await page.waitForTimeout(500);
+  };
+}
+
 test('a settings answer of a repo left behind is dropped, and the switch empties the page', async () => {
   const { toTwo, toOne } = await repoTwo();
   const days = page.locator('#set-days');
@@ -1115,30 +1132,17 @@ test('a settings answer of a repo left behind is dropped, and the switch empties
   const saved = page.locator('p.saved');
   const before = [await days.inputValue(), await box.isChecked()] as const;
 
-  let release = () => {};
-  const gate = new Promise<void>((r) => (release = r));
-  let reads = () => {};
-  const readGate = new Promise<void>((r) => (reads = r));
-  let holdReads = false;
-  await page.route('**/settings', async (r) => {
-    if (r.request().method() === 'PATCH') await gate;
-    else if (holdReads) await readGate;
-    await r.continue();
-  });
+  const release = await holdBack('PATCH', /\/settings$/);
   await days.fill('7');
   await box.click();
+  const reads = await holdBack('GET', /\/settings$/);
   await page.locator('#set-model').selectOption({ index: 1 });
-  holdReads = true;
-  const answered = page.waitForResponse((r) => r.request().method() === 'PATCH');
   await toTwo();
   await days.waitFor({ state: 'detached' });
   assert.equal(await page.locator('.boxes input').count(), 0);
-  holdReads = false;
-  reads();
+  await reads();
   await days.waitFor();
-  release();
-  await answered;
-  await page.waitForTimeout(500);
+  await release();
   assert.deepEqual([await model.inputValue(), await saved.innerText()], ['model-of-two', '']);
   assert.deepEqual([await days.inputValue(), await box.isChecked()], before);
 
@@ -1232,23 +1236,6 @@ async function roadmaps() {
 }
 const modal = () => page.locator('dialog[open]');
 const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
-
-// Holds the next request of this kind until let go, and lets it through or refuses it.
-async function holdBack(method: string, path: RegExp, refuse = false) {
-  let open = () => {};
-  const gate = new Promise<void>((r) => (open = r));
-  await page.route((u) => path.test(u.pathname), async (r) => {
-    if (r.request().method() !== method) return r.fallback();
-    await gate;
-    await (refuse ? r.fulfill({ status: 409, json: { error: 'refused' } }) : r.continue());
-  });
-  return async () => {
-    const answered = page.waitForResponse((r) => r.request().method() === method && path.test(new URL(r.url()).pathname));
-    open();
-    await answered;
-    await page.waitForTimeout(500);
-  };
-}
 
 type Road = Awaited<ReturnType<typeof roadmaps>>;
 const plusButton = () => page.locator('svg .plus').first().click();
