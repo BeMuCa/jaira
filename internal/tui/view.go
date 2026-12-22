@@ -1078,10 +1078,9 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 		label, content = "", nil
 	}
 	for _, line := range strings.Split(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
+		if text, ok := ticket.HeadingText(line); ok {
 			flush()
-			label = strings.TrimSpace(strings.TrimLeft(trimmed, "# "))
+			label = text
 			continue
 		}
 		content = append(content, line)
@@ -1106,33 +1105,6 @@ func dropLeadingTitle(rest string) string {
 		break
 	}
 	return rest
-}
-
-// stripChecklistSections removes the sections rendered above, so the remaining
-// body can be shown without printing the same checklists twice in two formats.
-func stripChecklistSections(body string) string {
-	var out []string
-	skipping := false
-	for _, line := range strings.Split(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			skipping = false
-			for _, hs := range [][]string{ticket.PlanHeadings(), ticket.DoDHeadings(), ticket.AfterDoneHeadings()} {
-				if ticket.HeadingIn(heading, hs) {
-					skipping = true
-					break
-				}
-			}
-			if skipping {
-				continue
-			}
-		}
-		if !skipping {
-			out = append(out, line)
-		}
-	}
-	return strings.TrimSpace(strings.Join(out, "\n"))
 }
 
 // boardProjectLine is a single line of numbered board names above the
@@ -1656,7 +1628,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	renderChecklist(&b, "done when", t.DoDItems, width)
 	renderChecklist(&b, "after done", t.AfterDoneItems, width)
 
-	renderBodySections(&b, dropLeadingTitle(stripChecklistSections(t.Body)), width)
+	renderBodySections(&b, dropLeadingTitle(ticket.StripChecklistSections(t.Body)), width)
 	return b.String()
 }
 

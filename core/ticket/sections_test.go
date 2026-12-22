@@ -1,0 +1,119 @@
+package ticket
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// Every body lists the items each checklist must give, in Section order:
+// definition of done, plan, options, after done.
+var sectionBodies = map[string]struct {
+	body string
+	want [4]string
+}{
+	"hash reference between items": {"## Definition of Done\n\n- [ ] a\n#79 is the cause\n- [ ] b\n", [4]string{"a b"}},
+	"glued words are text":         {"## Definition of Done\n\n- [ ] a\n#plan\n#plan the rollout\n- [ ] b\n", [4]string{"a b"}},
+	"subheading with the word plan": {"## Definition of Done\n\n- [ ] a\n### Plan B: after the freeze\n- [ ] b\n",
+		[4]string{"a b"}},
+	"subheading naming nothing": {"## Definition of Done\n\n### Backend\n- [ ] a\n#### Frontend\n- [ ] b\n## Other\n- [ ] no\n",
+		[4]string{"a b"}},
+	"sibling heading ends the section":      {"## Definition of Done\n- [ ] a\n## Backend\n- [ ] no\n", [4]string{"a"}},
+	"subheading opens definition of done":   {"## Plan\n- [ ] a\n### Definition of Done of this step\n- [ ] b\n", [4]string{"b", "a"}},
+	"subheading opens after done":           {"## Plan\n- [ ] a\n### After done steps\n- [ ] b\n", [4]string{"", "a", "", "b"}},
+	"bare plan below level-one done":        {"# Definition of Done\n- [ ] a\n## Plan\n- [ ] b\n", [4]string{"a", "b"}},
+	"progress below level-one done":         {"# Definition of Done\n- [ ] a\n## Progress\n- [ ] no\n", [4]string{"a"}},
+	"extended":                              {"## Definition of Done (extended)\n- [ ] a\n", [4]string{"a"}},
+	"agreed with":                           {"## Definition of Done, as agreed with ops\n- [ ] a\n", [4]string{"a"}},
+	"dash":                                  {"## Definition-of-Done\n- [ ] a\n## After-Done\n- [ ] b\n", [4]string{"a", "", "", "b"}},
+	"underscore":                            {"## definition_of_done\n- [ ] a\n## after_done\n- [ ] b\n", [4]string{"a", "", "", "b"}},
+	"any case":                              {"## DEFINITION OF DONE\n- [ ] a\n## PLAN\n- [ ] b\n", [4]string{"a", "b"}},
+	"indented":                              {"    ## Definition of Done\n    - [ ] a\n", [4]string{"a"}},
+	"crlf":                                  {"## Definition of Done\r\n\r\n- [ ] a\r\n## Plan\r\n- [ ] b\r\n", [4]string{"a", "b"}},
+	"german":                                {"## Akzeptanzkriterien\n- [ ] a\n## Vorgehen\n- [ ] b\n## Optionen\n- [x] c\n## Nach der Abnahme\n- [ ] d\n", [4]string{"a", "b", "c", "d"}},
+	"implementation plan":                   {"## Definition of Done\n- [ ] a\n## Implementation plan\n- [ ] b\n## Progress\n", [4]string{"a", "b"}},
+	"glued definition of done":              {"#Definition of Done\n- [ ] a\n#After done\n- [ ] b\n", [4]string{"a", "", "", "b"}},
+	"title with plan":                       {"# Explain the plan\n\n## Definition of Done (extended)\n- [ ] a\n", [4]string{"a"}},
+	"title with steps":                      {"# Fix the steps\n\n## Definition of Done, agreed\n- [ ] a\n## Backend\n- [ ] no\n", [4]string{"a"}},
+	"title with nach der Abnahme":           {"# Aufraeumen nach der Abnahme\n\n## Definition of Done (extended)\n- [ ] a\n", [4]string{"a"}},
+	"items right under a title":             {"# Explain the plan\n- [ ] a\n", [4]string{"", "a"}},
+	"proof stays with its item":             {"## Definition of Done\n- [ ] a\n  proof: x\n- [ ] b\n### Backend\n  proof: not b\n", [4]string{"a(x) b"}},
+	"comment in a backtick fence":           {"## Definition of Done\n- [ ] a\n```\n# comment\n- [ ] in\n```\n- [ ] b\n", [4]string{"a in b"}},
+	"comment in a tilde fence":              {"## Definition of Done\n~~~\n# comment\n~~~\n- [ ] a\n", [4]string{"a"}},
+	"fence with a language":                 {"## Definition of Done\n  ```sh\n  # comment\n  ```\n- [ ] a\n", [4]string{"a"}},
+	"longer fence holds a shorter one":      {"## Definition of Done\n````\n```\n# comment\n````\n- [ ] a\n", [4]string{"a"}},
+	"unclosed fence":                        {"## Plan\n- [ ] a\n```\n## Definition of Done\n- [ ] b\n", [4]string{"b", "a"}},
+	"stray fence before a fenced block":     {"## Plan\n```\n## Definition of Done\n- [ ] a\n## Progress\n```\ncode\n```\n", [4]string{"a"}},
+	"inline backticks are no opening fence": {"## Plan\n``` x ``` y\n## Options\n- [ ] a\n```\n", [4]string{"", "", "a"}},
+}
+
+func parseAll(body string) [4][]DoDItem {
+	return [4][]DoDItem{
+		SectionDoD:       ParseDoDItems(body),
+		SectionPlan:      ParsePlanItems(body),
+		SectionOptions:   ParseOptions(body),
+		SectionAfterDone: ParseAfterDoneItems(body),
+	}
+}
+
+func TestSectionsOfHeadings(t *testing.T) {
+	for name, tc := range sectionBodies {
+		var got [4]string
+		for sec, items := range parseAll(tc.body) {
+			var texts []string
+			for _, it := range items {
+				if it.Proof != "" {
+					it.Text += "(" + it.Proof + ")"
+				}
+				texts = append(texts, it.Text)
+			}
+			got[sec] = strings.Join(texts, " ")
+		}
+		// Section counts DoD, plan, options, after done.
+		if got != tc.want {
+			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestCheckboxReadersAndWritersAgree(t *testing.T) {
+	texts := func(items []DoDItem) (out []string) {
+		for _, it := range items {
+			out = append(out, it.Text)
+		}
+		return out
+	}
+	for name, tc := range sectionBodies {
+		stripped := StripChecklistSections(tc.body)
+		for sec, items := range parseAll(tc.body) {
+			sec := Section(sec)
+			for i, it := range items {
+				body, err := SetItemState(tc.body, sec, i, StateSuperseded)
+				if err == nil {
+					body, err = SetItemProof(body, sec, i, "p")
+				}
+				if err == nil {
+					body, err = SetItemText(body, sec, i, "new")
+				}
+				if err != nil {
+					t.Fatalf("%s: %s item %d: %v", name, sec, i, err)
+				}
+				got := parseAll(body)[sec]
+				if len(got) != len(items) || got[i].Text != "new" || got[i].Proof != "p" || got[i].State != StateSuperseded {
+					t.Errorf("%s: %s item %d (%s) written elsewhere: %+v", name, sec, i, it.Text, got)
+				}
+				// The views draw the other three checklists themselves.
+				if sec != SectionOptions && strings.Contains(stripped+"\n", "] "+it.Text+"\n") {
+					t.Errorf("%s: %s item %q left in the stripped body: %q", name, sec, it.Text, stripped)
+				}
+			}
+			body, err := AddItem(tc.body, sec, "added")
+			if err != nil {
+				t.Fatalf("%s: add to %s: %v", name, sec, err)
+			}
+			if got, want := texts(parseAll(body)[sec]), append(texts(items), "added"); !slices.Equal(got, want) {
+				t.Errorf("%s: add to %s: got %q, want %q", name, sec, got, want)
+			}
+		}
+	}
+}
