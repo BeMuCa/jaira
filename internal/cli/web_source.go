@@ -306,38 +306,6 @@ func rejection(path string, who *people.List) *web.Rejection {
 	return r
 }
 
-// Ticket is one ticket opened on the page, read the way 'jaira show' reads
-// it: past the board, so a finished ticket a card links to still opens. Like
-// the cards, it shows the ref when the file here is older.
-func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	t, path, err := w.s.LoadAnywhere(id)
-	if err != nil {
-		if errors.Is(err, ticket.ErrNotFound) {
-			return web.TicketDetail{}, fmt.Errorf("ticket %s: %w", id, web.ErrNotFound)
-		}
-		return web.TicketDetail{}, err
-	}
-	t = w.s.Newest(t)
-	place := link.PlaceBoard
-	switch {
-	case t.ReadOnly:
-		place = link.PlaceRef
-	case w.s.FiledAwayIDs()[t.ID] == path:
-		place = link.PlaceOf(path)
-	}
-	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context, BehindRef: t.BehindRef}
-	if place == link.PlaceArchive {
-		d.Rejected = rejection(path, coreidentity.People(w.s.Root))
-	}
-	for _, it := range t.DoDItems {
-		d.DoD = append(d.DoD, web.Check{Text: it.Text, Done: it.Checked()})
-	}
-	d.Notes = webNotes(t.Body)
-	return d, nil
-}
-
 // Lanes is the board's lanes in its order, each with the kind the page
 // colours it by.
 func (w *webSource) Lanes() ([]web.Lane, error) {

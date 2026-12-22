@@ -284,3 +284,50 @@ func TestWebScanSeesThePRCache(t *testing.T) {
 		t.Error("a merged answer did not move the fingerprint")
 	}
 }
+
+// Epics live on refs, so sorting a ticket in or out moves no file and no
+// ticket: the fingerprint has to carry them or an open page never reloads.
+func TestWebScanSeesAnEpicChange(t *testing.T) {
+	dir, _ := twoBoards(t)
+	a := createTicket(t, dir, "Login form")
+	if out, err := runCLI(t, dir, "epic", "create", "magic-login", "--title", "Magic login"); err != nil {
+		t.Fatalf("epic create: %v\n%s", err, out)
+	}
+	src := webSrc(t, dir)
+	fp := func() string {
+		sc, err := src.Scan()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sc.Fingerprint
+	}
+	before := fp()
+	if fp() != before {
+		t.Fatal("the fingerprint moves with nothing changed")
+	}
+	if out, err := runCLI(t, dir, "epic", "add", "magic-login", a); err != nil {
+		t.Fatalf("epic add: %v\n%s", err, out)
+	}
+	if fp() == before {
+		t.Error("a ticket added to an epic did not move the fingerprint")
+	}
+	// An unsent edit moves no ref tip, and a second one to the same queued epic
+	// keeps the outbox's id list as it was: only the content tells them apart.
+	if src.y.Usable() != nil {
+		return
+	}
+	settled := fp()
+	if err := src.y.Box.QueueEpic("magic-login", []byte("first"), "", "t"); err != nil {
+		t.Fatal(err)
+	}
+	first := fp()
+	if first == settled {
+		t.Error("an unsent epic edit did not move the fingerprint")
+	}
+	if err := src.y.Box.QueueEpic("magic-login", []byte("second"), "", "t"); err != nil {
+		t.Fatal(err)
+	}
+	if fp() == first {
+		t.Error("a second unsent edit to a queued epic did not move the fingerprint")
+	}
+}

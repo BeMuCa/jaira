@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { EpicsPage } from '@/pages/epics';
   import { BellButton, notify, toggle as toggleNotify, watch as watchNotify } from '@/features/notify';
   import { NotesPage, release, UpdatePill, watchRelease } from '@/features/release-notes';
-  import { ReviewPage } from '@/pages/review';
   import { BoardPage } from '@/pages/board';
   import { RoadmapPage, withMilestone } from '@/pages/roadmap';
   import { SettingsPage } from '@/pages/settings';
@@ -20,7 +20,7 @@
   import { KeyMap } from '@/widgets/key-map';
   import { setTerm, splitTerm } from '@/shared/lib/filterterm';
   import { neighbour } from '@/shared/lib/neighbour';
-  import { correction, correctionNotice, epicsNotice, repoListState } from '@/shared/lib/live';
+  import { correction, correctionNotice, repoListState } from '@/shared/lib/live';
   import { globalKey, KEYS, searchKey } from '@/shared/lib/keys';
   import type { View } from '@/shared/lib/route';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
@@ -228,6 +228,7 @@
       onnew={newTicket}
       onpick={(which) => (dialog = which)}
       onsearch={() => (dialog = 'search')}
+      search={route.view !== 'epics'}
       {error}
       warnings={live.data?.warnings ?? []}
       toFile={live.data?.to_file ?? 0}
@@ -243,12 +244,14 @@
     {#if route.view === 'board'}<SessionsStrip sessions={live.data?.sessions ?? []} staleAfterMs={live.data?.stale_after_ms ?? 0} />{/if}
     <main class="view">
       {#if route.view === 'epics'}
-        <div class="portal">
-          {#if epicsNotice(live)}
-            <p class="muted">Epics shows the repository jaira web was started in. Other repositories come later.</p>
-          {/if}
-          <ReviewPage />
-        </div>
+        {#if live.repo && !repoInfo?.error}
+          <!-- Keyed on the repo: switching it in the sidebar mounts a fresh page. -->
+          {#key live.repo}
+            <EpicsPage repo={live.repo} rev={live.data} onopen={(id) => go({ ticket: id })} />
+          {/key}
+        {:else}
+          <div class="state"><p class="muted">{repoInfo?.error ?? 'Select a repository.'}</p></div>
+        {/if}
       {:else if route.view === 'board'}
         <div class="state" class:full={!!live.data && !repoInfo?.error}>
           {#if listState === 'loading'}
@@ -380,7 +383,6 @@
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .main.covered { display: none; }
   .view { flex: 1; min-height: 0; overflow: auto; }
-  .portal { padding: 0.25rem 1.25rem 1.25rem; }
   .state { padding: 1.25rem; }
   .state.full { padding: 0; height: 100%; }
   .muted { color: var(--muted); }
@@ -392,8 +394,4 @@
   .toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .toast .why { color: var(--error); white-space: normal; }
   .toast button { padding: 0.2rem 0.7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
-
-  @media (max-width: 699px) {
-    .portal { padding: 0.25rem 0.75rem 1rem; }
-  }
 </style>

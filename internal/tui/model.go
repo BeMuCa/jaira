@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 
 	"github.com/BeMuCa/jaira/core/edit"
+	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/filter"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
@@ -495,6 +497,8 @@ func (m *Model) reload() error {
 	// The relation index is built from the tickets this reload is about to
 	// read, so it goes with them rather than outliving them.
 	m.index = nil
+	look := m.epicLookup()
+	boardEpics.Store(&look)
 	m.prCheck = nil
 	// A reload is exactly the moment the git state behind a derived commit
 	// list may have changed — a teammate's commit naming the handle arrives,
@@ -777,9 +781,32 @@ func (m *Model) currentLane() *lane.Lane {
 // while the update loop may be reading the list again.
 var boardPeople atomic.Pointer[people.List]
 
+// boardEpics says which epics count a ticket, by ticket id: the lookup the
+// epic: filter key reads. Like boardPeople it sits outside the Model because
+// the filter is a free function. It is set on every reload and does its work
+// the first time a filter names an epic, so a board nobody filters by epic
+// never reads the epic refs; nil, or a board with nowhere to keep epics,
+// counts no ticket in any epic.
+var boardEpics atomic.Pointer[func() map[string][]string]
+
+// epicLookup is the lookup boardEpics holds for this reload.
+func (m *Model) epicLookup() func() map[string][]string {
+	return sync.OnceValue(func() map[string][]string {
+		names := map[string][]string{}
+		if m.refSync == nil {
+			return names
+		}
+		return epic.Names(m.refSync, m.linkIndex())
+	})
+}
+
 // matches reports whether t passes the board filter q, as core/filter reads it.
 func matches(t *ticket.Ticket, q string, ms milestone.Index) bool {
-	return filter.Match(t, q, filter.Env{People: boardPeople.Load(), Milestones: ms})
+	env := filter.Env{People: boardPeople.Load(), Milestones: ms}
+	if look := boardEpics.Load(); look != nil {
+		env.Epics = *look
+	}
+	return filter.Match(t, q, env)
 }
 
 // setFilterTerm puts key's condition into the board filter with values as

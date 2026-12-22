@@ -124,14 +124,6 @@ func TestWebHubServesTwoReposWithoutTouchingTheCLIsGlobals(t *testing.T) {
 			}()
 		}
 	}
-	// a legacy write goes to the repo the server was started in
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		if w := webDo(t, h, "POST", "/api/epics", `{"name":"legacy"}`); w.Code != 200 {
-			t.Errorf("legacy create: %d %s", w.Code, w.Body)
-		}
-	}()
 	wg.Wait()
 
 	// the other repo's ticket is not reachable under this repo's key
@@ -145,12 +137,6 @@ func TestWebHubServesTwoReposWithoutTouchingTheCLIsGlobals(t *testing.T) {
 				t.Errorf("%s's epic %d is authored by %q", who, i, author)
 			}
 		}
-	}
-	if author := strings.TrimSpace(gitOut(t, ada, "log", "-1", "--format=%an", "refs/jaira/epics/legacy")); author != "ada" {
-		t.Errorf("the legacy epic is authored by %q, want ada (the start repo)", author)
-	}
-	if out := gitOut(t, grace, "for-each-ref", "refs/jaira/epics/legacy"); strings.TrimSpace(out) != "" {
-		t.Errorf("the legacy write reached grace's repo: %s", out)
 	}
 	if g.dir != filepath.Join(base, "nowhere") || refs != nil || peopleCache != nil || openedStore != nil {
 		t.Errorf("the web path wrote a CLI global: g.dir=%q refs=%v peopleCache=%v openedStore=%v", g.dir, refs, peopleCache, openedStore)
@@ -200,6 +186,51 @@ func TestWebBoardShapeAndNamedBoards(t *testing.T) {
 	}
 	if w := webDo(t, h, "GET", "/api/repos/"+key+"/board?board=Bad%20Name", ""); w.Code != 400 {
 		t.Errorf("invalid board name: %d %s", w.Code, w.Body)
+	}
+}
+
+// Every board card and the opened ticket say which epics count it, so the
+// page can filter and label by epic: a member, and a follow-up that is counted
+// through its member, both name the epic; a ticket in none carries an empty
+// list, never a missing field.
+func TestWebBoardAndDetailNameTheEpicsOfATicket(t *testing.T) {
+	ada, _ := twoBoards(t)
+	a := createTicket(t, ada, "Login form")
+	f := createTicket(t, ada, "Fix the form", "--follows", a)
+	c := createTicket(t, ada, "Unrelated")
+	if out, err := runCLI(t, ada, "epic", "create", "magic-login", "--title", "Magic login"); err != nil {
+		t.Fatalf("epic create: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, ada, "epic", "add", "magic-login", a); err != nil {
+		t.Fatalf("epic add: %v\n%s", err, out)
+	}
+	hub := webHubFor(ada)
+	t.Cleanup(hub.Close)
+	hub.Reconcile()
+	h := hub.Handler()
+	key := web.RepoKey(project.Canonical(ada))
+
+	var b web.Board
+	webGet(t, h, "/api/repos/"+key+"/board", &b)
+	got := map[string]any{}
+	for _, ts := range b.Tickets {
+		for _, tk := range ts {
+			got[tk["id"].(string)] = tk["epics"]
+		}
+	}
+	for id, want := range map[string]string{a: "[magic-login]", f: "[magic-login]", c: "[]"} {
+		if fmt.Sprint(got[id]) != want {
+			t.Errorf("board card %s epics = %v; want %s", id, got[id], want)
+		}
+	}
+	var d map[string]any
+	webGet(t, h, "/api/repos/"+key+"/tickets/"+a, &d)
+	if fmt.Sprint(d["epics"]) != "[magic-login]" {
+		t.Errorf("detail epics = %v", d["epics"])
+	}
+	webGet(t, h, "/api/repos/"+key+"/tickets/"+c, &d)
+	if fmt.Sprint(d["epics"]) != "[]" {
+		t.Errorf("detail of a ticket in no epic: epics = %v; want an empty list", d["epics"])
 	}
 }
 

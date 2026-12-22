@@ -1,8 +1,11 @@
 package tui
 
 import (
+	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -165,5 +168,69 @@ func TestFilterQuotesKeepACommaInAValue(t *testing.T) {
 	}
 	if matches(tk, `title:"zz, then"`, nil) {
 		t.Error("a quoted value was split at its comma")
+	}
+}
+
+// epic:<name> narrows the board to the tickets an epic counts, exactly on the
+// name, and a name no epic carries shows nothing.
+func TestFilterNarrowsToAnEpic(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("JAIRA_HOME", filepath.Join(root, "home"))
+	bare := filepath.Join(root, "board.git")
+	run(t, root, "git", "init", "--bare", "--quiet", bare)
+	clone := filepath.Join(root, "ada")
+	run(t, root, "git", "clone", "--quiet", bare, clone)
+	run(t, clone, "git", "config", "user.name", "ada")
+	run(t, clone, "git", "config", "user.email", "ada@example.test")
+	s, err := ticket.At(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	s.Actor = "ada"
+	mk := func(title string) string {
+		id := ticket.NewID(time.Now())
+		if _, err := s.Create(map[string]string{
+			ticket.FieldID: id, ticket.FieldTitle: title, ticket.FieldStatus: "backlog", ticket.FieldCreator: "ada",
+		}, nil, "# "+title+"\n"); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	in, out := mk("in the epic"), mk("outside")
+	m, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.width, m.height = 150, 32
+	if _, err := epic.Create(s, m.refSync, "magic-login", "Magic login", "", []string{in}); err != nil {
+		t.Fatalf("epic create: %v", err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	shown := func(q string) []string {
+		m.filter = q
+		m.rebuild()
+		var seen []string
+		for _, c := range m.cols {
+			for _, got := range c.tickets {
+				seen = append(seen, got.ID)
+			}
+		}
+		return seen
+	}
+	if got := shown("epic:magic-login"); len(got) != 1 || got[0] != in {
+		t.Errorf("epic:magic-login showed %v, want only %s (not %s)", got, in, out)
+	}
+	if got := shown("epic:Magic-Login,nope"); len(got) != 1 || got[0] != in {
+		t.Errorf("a comma lists alternatives and the case does not matter: showed %v", got)
+	}
+	for _, q := range []string{"epic:magic", "epic:nope"} {
+		if got := shown(q); len(got) != 0 {
+			t.Errorf("%s showed %v; the name is matched whole", q, got)
+		}
 	}
 }

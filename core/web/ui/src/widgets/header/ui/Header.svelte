@@ -3,7 +3,7 @@
   import Icon from '@/shared/ui/Icon.svelte';
 
   let {
-    title, open, q, scope, needsMe, error, onmenu, extra, warnings = [], toFile = 0,
+    title, open, q, scope, needsMe, error, onmenu, extra, warnings = [], toFile = 0, search = true,
     onquery, onneeds, onnew, onpick, onsearch,
   }: {
     title: string;
@@ -23,6 +23,8 @@
     // wait to be filed; each chip is left out at nothing.
     warnings?: string[];
     toFile?: number;
+    // false on a view with a filter of its own (Epics): the box would do nothing there.
+    search?: boolean;
   } = $props();
 
   // The box holds its own text and tells the address 200 ms after the last key;
@@ -72,20 +74,22 @@
   {#if error}<span class="error" title={error}>{error}</span>{/if}
   <span class="grow"></span>
   {@render extra?.()}
-  <label class="search">
-    <Icon name="search" size={16} />
-    <input id="board-filter" type="search" placeholder="Filter" aria-label="Filter tickets" bind:value={text} oninput={typed} onkeydown={key} />
-  </label>
-  <span class="picks">
-    <button class="toggle" onclick={() => onpick('people')} title="Pick people (u)">People</button>
-    <button class="toggle" onclick={() => onpick('milestone')} title="Pick milestones (M)">Milestones</button>
-    <button class="toggle" onclick={() => onpick('tags')} title="Pick tags (t)">Tags</button>
-  </span>
+  {#if search}
+    <label class="search">
+      <Icon name="search" size={16} />
+      <input id="board-filter" type="search" placeholder="Filter" aria-label="Filter tickets" bind:value={text} oninput={typed} onkeydown={key} />
+    </label>
+    <span class="picks">
+      <button class="toggle" onclick={() => onpick('people')} title="Pick people (u)">People</button>
+      <button class="toggle" onclick={() => onpick('milestone')} title="Pick milestones (M)">Milestones</button>
+      <button class="toggle" onclick={() => onpick('tags')} title="Pick tags (t)">Tags</button>
+    </span>
+    <button class="toggle" class:on={needsMe} aria-pressed={needsMe} onclick={onneeds} title="Only what needs a person (h)">
+      <Icon name="user" size={16} /><span>Needs me</span>
+    </button>
+  {/if}
   <button class="toggle" onclick={onsearch} title="Search all repositories (Ctrl/Cmd-K)" aria-label="Search all repositories">
     <Icon name="search" size={16} />
-  </button>
-  <button class="toggle" class:on={needsMe} aria-pressed={needsMe} onclick={onneeds} title="Only what needs a person (h)">
-    <Icon name="user" size={16} /><span>Needs me</span>
   </button>
   <button class="new" onclick={onnew} title="New ticket (n)" aria-label="New ticket">
     <Icon name="plus" size={16} /><span>New ticket</span>

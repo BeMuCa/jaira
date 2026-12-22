@@ -15,10 +15,14 @@ import (
 )
 
 // Env is what a condition needs beside the ticket. The zero value compares
-// names as plain strings and knows no milestone.
+// names as plain strings and knows no milestone and no epic.
 type Env struct {
 	People     *people.List
 	Milestones milestone.Index
+	// Epics says which epics count each ticket, by id (epic.Names). It is
+	// asked only by an epic: condition, once a ticket, so it has to keep what
+	// it read.
+	Epics func() map[string][]string
 }
 
 // Match reports whether t passes the board filter q. Each word of q is a
@@ -279,6 +283,14 @@ func matchField(t *ticket.Ticket, key, val string, env Env) (hit, known bool) {
 		// board's own gesture writes into the filter, so a loose match
 		// would quietly widen a filter nobody typed.
 		return env.Milestones.Matches(t.ID, val), true
+	case "epic":
+		// Exact on the epic's name, like milestone and tag: an epic is a
+		// name from a closed set. A ticket an epic counts through a follow-up
+		// or a parent is in it too, as 'jaira epic show' lists it.
+		if env.Epics == nil {
+			return false, true
+		}
+		return slices.ContainsFunc(env.Epics()[t.ID], func(n string) bool { return strings.EqualFold(n, val) }), true
 	case "lane", "status":
 		field = t.Status
 	case "body":

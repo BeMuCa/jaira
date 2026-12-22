@@ -74,14 +74,14 @@
     grid-template-columns: auto 1fr auto auto;
     gap: 0.5rem;
     align-items: baseline;
-    padding: 0.4rem 0.6rem;
+    padding: 0.5rem 0.7rem;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: 10px;
     background: var(--card);
     list-style: none;
   }
   .card[draggable='true'] { cursor: grab; }
-  .handle { font-family: ui-monospace, monospace; color: var(--muted); }
+  .handle { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
   .title { all: unset; cursor: pointer; overflow-wrap: anywhere; }
   .title:hover, .title:focus-visible { text-decoration: underline; }
   .via, .where, .why, .assignee, .dates { grid-column: 2 / -1; font-size: 0.75rem; color: var(--muted); }
@@ -91,7 +91,7 @@
   .rejected { border-left: 3px solid var(--error); }
   .why { color: var(--error); overflow-wrap: anywhere; }
   .indirect { border-style: dashed; }
-  .remove { font: inherit; font-size: 0.75rem; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 0.2rem 0.5rem; min-height: 1.75rem; cursor: pointer; }
+  .remove { font: inherit; font-size: 0.75rem; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.5rem; min-height: 1.75rem; cursor: pointer; }
   .remove:hover, .remove:focus-visible { color: inherit; border-color: currentColor; }
   .link { all: unset; cursor: pointer; font-family: ui-monospace, monospace; text-decoration: underline; }
 </style>

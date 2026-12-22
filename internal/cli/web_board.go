@@ -5,12 +5,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/filter"
 	"github.com/BeMuCa/jaira/core/gate"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
@@ -140,9 +143,11 @@ func (w *webSource) Board(name, q string) (*web.Board, error) {
 		b.Lanes = append(b.Lanes, wl)
 		b.Tickets[l.ID] = []map[string]any{}
 	}
-	env := gate.Env{People: coreidentity.People(w.root), Lanes: set, All: all, Satisfied: link.Build(w.s, set, all).Satisfied, PR: prCacheWaiter(w.s)}
+	ix := link.Build(w.s, set, all)
+	env := gate.Env{People: coreidentity.People(w.root), Lanes: set, All: all, Satisfied: ix.Satisfied, PR: prCacheWaiter(w.s)}
 	isMe := coreidentity.Matcher(w.root)
 	b.StaleAfterMS = session.StaleAfter.Milliseconds()
+	epics := epic.Names(w.y, ix)
 	ms, msErr := milestone.LoadAll(w.root)
 	match := filter.Env{People: env.People}
 	if msErr == nil {
@@ -158,6 +163,7 @@ func (w *webSource) Board(name, q string) (*web.Board, error) {
 	for _, t := range mine {
 		j := ticketJSONAs(t, set, who)
 		j["card"] = flags(t)
+		j["epics"] = epicsOf(epics, t.ID)
 		b.Tickets[t.Status] = append(b.Tickets[t.Status], j)
 	}
 	b.ToFile = lane.ReadyToFile(set, mine)
@@ -169,6 +175,7 @@ func (w *webSource) Board(name, q string) (*web.Board, error) {
 		}
 		j := ticketJSONAs(l.Ticket, set, who)
 		j["card"] = flags(l.Ticket)
+		j["epics"] = epicsOf(epics, l.Ticket.ID)
 		j["filed"] = l.Day.Format("2006-01-02")
 		b.Logbook = append(b.Logbook, j)
 	}
@@ -229,15 +236,29 @@ func (w *webSource) detailOf(t *ticket.Ticket, path string) (map[string]any, err
 	d["version"] = t.Version()
 	// The assignee reads as one name; a form that sent another needs them all.
 	d["assignee_names"] = coreidentity.People(w.root).Names(t.Assignee)
-	d["panel"] = w.panel(t, set)
+	d["epics"] = []string{}
+	// One index for the epics and the panel's links; nil when it cannot be built.
+	ix, _, err := boardIndex(w.s)
+	if err == nil {
+		d["epics"] = epicsOf(epic.Names(w.y, ix), t.ID)
+	}
+	d["panel"] = w.panel(t, set, ix)
 	return d, nil
+}
+
+// epicsOf is the list for one ticket, empty and never nil so it reads as [].
+func epicsOf(names map[string][]string, id string) []string {
+	if n := names[id]; n != nil {
+		return n
+	}
+	return []string{}
 }
 
 // Scan is the cheap look the rescan takes: how many tickets are open and a
 // hash of everything a card shows that a file change would not announce - the
 // id, lane, time of change and ref state of every ticket, the writes waiting
-// in the outbox, the session files and the tag, milestone and lane files. A
-// move on a ref changes it though no file did, and so does an inotify event
+// in the outbox, the epics, the session files and the tag, milestone and lane
+// files. A move on a ref changes it though no file did, and so does an inotify event
 // that never came.
 func (w *webSource) Scan() (web.Scanned, error) {
 	w.mu.Lock()
@@ -275,6 +296,22 @@ func (w *webSource) Scan() (web.Scanned, error) {
 			}
 			sort.Strings(ids)
 			fmt.Fprintf(h, "outbox|%s\n", strings.Join(ids, ","))
+			// An unsent epic edit moves no ref tip, and with no file on disk the
+			// queue holds its only copy: hash the content, not just the id.
+			for _, e := range queued {
+				if e.Kind == outbox.KindEpic {
+					fmt.Fprintf(h, "epic-unsent|%s|%x\n", e.ID, sha256.Sum256([]byte(e.Content)))
+				}
+			}
+		}
+		// The epics live on refs, never in a file: a ticket sorted in or out moves
+		// no ticket and no watched file, yet it changes the epic flags on the
+		// cards and the panel. One for-each-ref over the tips, as Ahead does,
+		// since this runs every two seconds.
+		if tips, err := w.y.Repo.EpicHashes(); err == nil {
+			for _, n := range slices.Sorted(maps.Keys(tips)) {
+				fmt.Fprintf(h, "epic|%s|%s\n", n, tips[n])
+			}
 		}
 	}
 	if files, err := filepath.Glob(filepath.Join(w.s.SessionsDir(), "*.json")); err == nil {

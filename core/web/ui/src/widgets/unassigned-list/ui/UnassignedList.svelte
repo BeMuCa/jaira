@@ -34,8 +34,9 @@
 </DropTarget>
 
 <style>
-  section { min-height: 6rem; }
-  ul { display: grid; gap: 0.4rem; padding: 0; margin: 0; }
+  section { min-height: 8rem; padding: 0.75rem; border-radius: 16px; background: var(--well); }
+  h2 { display: flex; align-items: baseline; gap: 0.5rem; margin: 0.1rem 0.25rem 0.75rem; font-size: 0.95rem; font-weight: 600; }
+  ul { display: grid; gap: 0.5rem; padding: 0; margin: 0; }
   small { color: var(--muted); font-weight: normal; }
-  .empty { color: var(--muted); }
+  .empty { margin: 0.25rem; color: var(--muted); }
 </style>

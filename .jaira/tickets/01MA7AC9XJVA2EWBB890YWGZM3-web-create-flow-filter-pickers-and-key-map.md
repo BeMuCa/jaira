@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:03Z
-updated-at: 2026-12-22T01:02:54Z
+updated-at: 2026-12-22T01:06:20Z
 updated-by: Kinan
 question: ""
 claimed-by: DZQ75T-4159146
@@ -311,3 +311,4 @@ Cause, as I see it: the form is a second copy of what 7VBM68 builds. It saves al
 - **2026-12-22 01:02 · Kinan** — review: done at 9b8c73e0
 - **2026-12-22 01:02 · Kinan** — Teamlead, 2026-12-22: /tmp is shared and nearly full. Every docker run with Go mounts ~/.cache/jaira-go for GOCACHE and GOMODCACHE, never a scratchpad folder. A test that fails with 'no space left on device' is rerun, it is no finding.
 - **2026-12-22 01:02 · Kinan** — Dispatcher, 2026-12-22: review accepts 9b8c73e0, no blocker. Back to in-progress for two things: the fix-now edge (App.svelte onDraft/ourDraft must also accept the draft's six-character handle), and plan step 3 with DoD 6 (epic: filter) as soon as F1KZNF is in origin/feat/web-board. The other review edges and limits stay as notes for signoff. After it: critique, optimize, testing and review read only the new commits.
+- **2026-12-22 01:06 · Kinan** — Teamlead merged F1KZNF: origin/feat/web-board is d5ffe333. The in-progress worker merges it now and builds plan step 3 with DoD 6 (epic: filter).

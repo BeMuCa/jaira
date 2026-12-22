@@ -24,7 +24,7 @@
 <div class="chips" role="group" aria-label={label} {title}>
   <span>{label}</span>
   <div class="row">
-    <select onchange={pick} aria-label="Add a {label.toLowerCase()}">
+    <select class="field" onchange={pick} aria-label="Add a {label.toLowerCase()}">
       <option value="">{chips.length ? '+ add' : any}</option>
       {#each left as o (o)}<option value={o} style:color={colour?.(o)}>{colour ? '● ' : ''}{o}</option>{/each}
     </select>
@@ -40,10 +40,9 @@
 <style>
   .chips { display: grid; gap: 0.15rem; font-size: 0.85rem; color: var(--muted); }
   .row { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
-  .chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-left-width: 4px; border-radius: 4px; background: var(--card); color: var(--text); }
+  .chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-left-width: 4px; border-radius: 999px; background: var(--well); color: var(--text); }
   .chip button { all: unset; cursor: pointer; padding: 0.2rem 0.35rem; }
   .chip button:focus-visible { outline: 2px solid var(--line); }
-  select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0.25rem 0.4rem; }
   .remove { color: var(--muted); }
   .not { border-style: dashed; }
   .not .toggle { color: var(--muted); }
