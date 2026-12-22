@@ -21,7 +21,7 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T15:10:06Z
+updated-at: 2026-12-22T15:10:14Z
 updated-by: Sascha
 claimed-by: NX2CFP-2329707
 claimed-at: 2026-12-22T14:02:35Z
@@ -31,7 +31,8 @@ claimed-at: 2026-12-22T14:02:35Z
 
 ## Definition of Done
 
-- [ ] Messung an alten Befunden: wie oft laya der Klasse des Reviews und der spaeteren Entscheidung der Person zustimmt, und wie viele Blocker es uebersieht; Ergebnis am Ticket
+- [x] Messung an alten Befunden: wie oft laya der Klasse des Reviews und der spaeteren Entscheidung der Person zustimmt, und wie viele Blocker es uebersieht; Ergebnis am Ticket
+  proof: Notizen 'Ergebnis Messung' und 'Ergebnis gegen die Person' am Ticket; Skripte und Rohdaten in ~/.local/share/jaira-measure/pzda6p (score.py, forced.py)
 - [ ] Alex hat das Ergebnis gesehen und dem Einbau zugestimmt
 - [ ] Bei Widerspruch oder Enthaltung zeigt das Cockpit beide Einschaetzungen am Befund; stimmen beide ueberein, aendert sich nichts an der Anzeige; Test
 - [ ] laya stuft nie von selbst herab: ein Blocker des Reviews bleibt ein Blocker, bis Review oder Person es aendern; Test
