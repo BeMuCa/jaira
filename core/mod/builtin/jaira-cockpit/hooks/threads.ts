@@ -199,13 +199,17 @@ export function file(threads: readonly Thread[], f: Filing, turn: number, now?: 
 const touch = (session: string | undefined, now: number | undefined) =>
   ({ ...(session !== undefined ? { session } : {}), ...(now !== undefined ? { touchedAt: now } : {}) })
 
+// Whether the thread's question is this one: a ticket's own, as another may
+// ask in the same words.
+export const isSame = (t: Thread, a: Written) => t.written === true && t.question === a.title && t.about === a.ticket
+
 // The threads with these questions, each on a thread of its own. One that is
 // open already - the same title on the same ticket - takes the new wording
 // and keeps the moment it was first asked.
 export function filed(threads: readonly Thread[], asks: readonly Written[], turn: number, now: number, session: string): Thread[] {
   let next = [...threads]
   for (const a of asks) {
-    const at = next.findIndex(t => t.written && t.question === a.title && t.about === a.ticket)
+    const at = next.findIndex(t => isSame(t, a))
     const old = next[at]
     const { body: _, ...kept } = old ?? {} as Partial<Thread>
     const thread: Thread = {
@@ -357,6 +361,19 @@ export function settled(before: readonly Thread[], after: readonly Thread[], now
       const by = said !== undefined ? 'answered' : how
       return { ...a, answeredAt: now, ...(by !== undefined ? { settled: by } : {}), ...(said !== undefined ? { answer: chosen(a.options, said) } : {}) }
     })
+}
+
+// The settled questions with the person's words (by askKey) on those that were
+// settled without any; over: these.
+export function answeredLate(done: readonly Ask[], answers: ReadonlyMap<string, string>, now: number): { done: Ask[]; over: Ask[] } {
+  const over: Ask[] = []
+  const rest = done.filter(a => {
+    const said = answers.get(askKey(a))
+    if (said === undefined || a.answer !== undefined) return true
+    over.push({ ...a, answeredAt: now, settled: 'answered', answer: chosen(a.options, said) })
+    return false
+  })
+  return { done: recent([...over, ...rest], now), over }
 }
 
 // The settled questions still shown: the last 24 hours, settled last first.

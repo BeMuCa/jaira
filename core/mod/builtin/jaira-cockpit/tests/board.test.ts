@@ -71,6 +71,10 @@ type World = {
   session?: string
   // Run once, between a versioned read and the write that follows it.
   beforeSet?: (store: Map<string, unknown>) => void
+  // The store fails altogether: no read, no write.
+  storeFails?: boolean
+  // jaira list fails.
+  listFails?: boolean
   status: (string | undefined)[]
   // What a dry run of a move refuses, by code: a person's lane always refuses
   // needs_human, the exit Accept stands for.
@@ -281,11 +285,16 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   const versions = new Map<string, number>()
   let writes = 0
   const versionOf = (key: string) => (w.store.has(key) ? versions.get(key) ?? 1 : 0)
+  const broken = () => {
+    if (w.storeFails) throw new Error('store I/O')
+  }
   on('store.get', ($, e) => {
+    broken()
     const value = w.store.get(e.key)
     return { value, ...((e as { isVersioned?: true }).isVersioned ? { version: versionOf(e.key) } : {}) } as never
   })
   on('store.set', ($, e) => {
+    broken()
     if (w.storeRefuses !== undefined && e.key.startsWith(w.storeRefuses)) throw new Error('store full')
     const { ifVersion } = e as { ifVersion?: number }
     if (ifVersion !== undefined && w.beforeSet !== undefined) {
@@ -300,10 +309,14 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     return { value: ifVersion === undefined ? undefined : { isSet: true, version: versionOf(e.key) } } as never
   })
   on('store.delete', ($, e) => {
+    broken()
     w.store.delete(e.key)
     return { value: undefined } as never
   })
-  on('store.keys', () => ({ value: [...w.store.keys()] }))
+  on('store.keys', () => {
+    broken()
+    return { value: [...w.store.keys()] }
+  })
   mock.env(on, opts.env ?? { HOME: '/home/a', ...(opts.herdr ? { HERDR_ENV: '1', HERDR_BIN_PATH: 'herdr', HERDR_PANE_ID: 'w1:p1', CLAUDE_CODE_MESSAGING_SOCKET: '/tmp/cc-socks-1000/77.sock' } : {}) })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('command.register', () => ({ value: undefined }) as never)
@@ -390,6 +403,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'lanes' && on !== undefined) return ok(JSON.stringify({ lanes: on.lanes }))
     if (cmd === 'jaira' && args[0] === 'list' && on !== undefined) return ok(JSON.stringify({ count: on.tickets.length, tickets: on.tickets }))
     if (cmd === 'jaira' && args[0] === 'lanes') return ok(JSON.stringify(w.oldJaira ? { lanes: LANES.lanes.map(({ human_exit, requires_question, ...l }) => l) } : LANES))
+    if (cmd === 'jaira' && args[0] === 'list' && w.listFails) return refuse('jaira: timed out')
     if (cmd === 'jaira' && args[0] === 'list') return ok(JSON.stringify({ count: w.tickets.length, tickets: w.tickets }))
     if (cmd === 'jaira' && args[0] === 'move' && w.movedFirst && !args.includes('--dry-run')) return ok(`${args[1]} is already in ${args[3]}\n`)
     if (cmd === 'jaira' && args[0] === 'move' && args[3] === 'in-progress' && w.moveFails !== undefined) return { value: { exitCode: 3, stdout: '', stderr: w.moveFails, isStdoutTruncated: false, isStderrTruncated: false } }
@@ -3765,6 +3779,104 @@ describe('a ticket that waits for somebody', () => {
     expect(asked(w)).toHaveLength(dropped + 1)
   })
 
+  // The net holds where the store does not: each is told, once a session.
+  const failures: [string, (w: World) => void][] = [
+    ['takes no marks', w => { w.storeRefuses = '' }],
+    ['refuses the standstill marks only', w => { w.storeRefuses = 'stalled:' }],
+    ['refuses the question marks only', w => { w.storeRefuses = 'asked:' }],
+    ['fails altogether', w => { w.storeFails = true }],
+  ]
+  for (const [name, breaks] of failures) {
+    test(`a store that ${name}: the standstill and the question are still told, once each`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      w.tickets = [SIGNOFF, { handle: 'K7P2QX', title: 'still', status: 'critique', updated_at: '1970-01-01T00:00:00Z' }]
+      w.tabs = [{ tab_id: 'w1:t9', label: 'K7P2QX/worker', agent_status: 'idle' }]
+      asks(w, { question: 'A or B?' })
+      await startSession($)
+      breaks(w)
+      const still = () => w.submitted.filter(x => x.includes('K7P2QX stands still'))
+      await minutes(w, 8)
+      expect(asked(w)).toHaveLength(1)
+      expect(still()).toHaveLength(1)
+      // A new question is told as well, and so is the same one asked again.
+      w.tickets = [SIGNOFF]
+      asks(w, { question: 'C or D?' })
+      await minutes(w, 5)
+      expect(asked(w)).toHaveLength(2)
+      w.tickets = [SIGNOFF]
+      await minutes(w, 2)
+      asks(w, { question: 'C or D?' })
+      await minutes(w, 5)
+      expect(asked(w)).toHaveLength(3)
+    })
+  }
+
+  test('a store that takes no more: what was held before is still there', async ($, on) => {
+    const w = world(on, { herdr: true })
+    asks(w, {})
+    await startSession($)
+    await receive($, INTERIM)
+    w.storeRefuses = 'report:'
+    expect((await receive($, 'T8QS1Y: critique done. Waiting: bug hunt agent.')).text).toContain('critique done')
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y all', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(text).toContain(INTERIM)
+  })
+
+  test('a question told while the board was being read is not told again', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    await startSession($)
+    // The list is read, the tabs are not yet.
+    w.heldTabs = []
+    await minutes(w, 1)
+    asks(w, { question: 'A or B?' })
+    await receive($, INTERIM)
+    const held = w.heldTabs
+    w.heldTabs = undefined
+    expect(held.length).toBeGreaterThan(0)
+    for (const go of held) go()
+    await minutes(w, 8)
+    expect(asked(w)).toEqual([])
+  })
+
+  test('a board that is no longer read asks nothing: not what was answered since, nor twice what was told', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    asks(w, { question: 'A or B?' })
+    await startSession($)
+    await minutes(w, 1)
+    w.listFails = true
+    await minutes(w, 5)
+    expect(asked(w)).toEqual([])
+    // Still open once the board is read again: told then, once.
+    w.listFails = false
+    await minutes(w, 5)
+    expect(asked(w)).toHaveLength(1)
+    // Answered, asked again in the same words and told by the worker, unread.
+    w.tickets = [SIGNOFF]
+    await minutes(w, 2)
+    w.listFails = true
+    asks(w, { question: 'A or B?' })
+    await receive($, INTERIM)
+    await minutes(w, 5)
+    w.listFails = false
+    await minutes(w, 5)
+    expect(asked(w)).toHaveLength(1)
+  })
+
+  test('a board that is no longer read ages nobody into a standstill', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [{ handle: 'K7P2QX', title: 'still', status: 'critique', updated_at: '1970-01-01T00:16:00Z' }]
+    w.tabs = [{ tab_id: 'w1:t9', label: 'K7P2QX/worker', agent_status: 'idle' }]
+    await startSession($)
+    w.listFails = true
+    await minutes(w, 30)
+    expect(w.submitted).toEqual([])
+    w.listFails = false
+    await minutes(w, 1)
+    expect(w.submitted.filter(x => x.includes('K7P2QX stands still'))).toHaveLength(1)
+  })
+
   test('a question whose message arrived does not wake again', async ($, on) => {
     const w = world(on, { herdr: true })
     w.tickets = [SIGNOFF]
@@ -4728,6 +4840,48 @@ describe('questions the teamlead writes, kept for the board (2AYQY0)', () => {
       })
     }
   }
+  for (const text of ['yes', 'MG677R Accept?: yes']) {
+    test(`'${text}' in the chat, and the same turn moves the ticket on: the answer is kept`, async ($, on) => {
+      const w = world(on)
+      w.shows['MG677R'] = { status: 'signoff', title: 'x' }
+      await startSession($)
+      await answer($, 'needs you: MG677R | Accept?')
+      await w.clock.settle()
+      w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}'
+      await $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+      w.shows['MG677R'] = { status: 'done', title: 'x' }
+      w.tickets = w.tickets.filter(x => (x as { handle: string }).handle !== 'MG677R')
+      await answer($, 'Accepted.')
+      await w.clock.settle()
+      expect(notes(w)).toEqual(['answer: Accept? -> yes'])
+      expect(records(w)).toMatchObject([{ question: 'Accept?', answer: 'yes', settled: 'answered' }])
+      expect(w.toasts.filter(x => x.startsWith('That question'))).toEqual([])
+    })
+  }
+  test('answered in the chat and in a dialog of the same turn: the dialog\'s answer stands, and that is said', async ($, on) => {
+    const w = world(on)
+    w.answer = 'Yes'
+    await startSession($)
+    await answer($, 'needs you: MG677R | Merge now?')
+    await w.clock.settle()
+    w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}'
+    await $.prompt.submit({ text: 'yes', origin: { kind: 'composer' }, wait: false })
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [{ question: 'Merge now?', header: 'MG677R', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never)
+    await answer($, 'ok')
+    await w.clock.settle()
+    expect(notes(w)).toEqual(['answer: Merge now? -> Yes'])
+    expect(w.toasts.filter(x => x.startsWith('That question'))).toEqual(['That question already has an answer: Yes. A second one was not filed.'])
+  })
+  test('the reply asks another ticket the same words: the answer still settles the first', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await answer($, 'needs you: MG677R | Accept?')
+    await w.clock.settle()
+    w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}'
+    await says($, w, 'yes', 'needs you: K7P2QX | Accept?')
+    expect(notes(w)).toEqual(['answer: Accept? -> yes'])
+    expect(notes(w, 'K7P2QX')).toEqual([])
+  })
   test('a dialog opened after the person wrote, and left open, is not answered by it', async ($, on) => {
     const w = world(on)
     w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "ja"}]}'
@@ -6199,6 +6353,16 @@ describe('following a pull request (CRASZS)', () => {
     await w.clock.advance(60_000)
     expect(prReads(w)).toHaveLength(2)
     expect(inPassing(w).filter(x => x.includes('pull request #'))).toEqual([follow(12)])
+  })
+
+  test('a store that takes no writes: the pull request is handed over all the same', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.ahead = 3
+    w.prReads = [open(12)]
+    w.storeRefuses = ''
+    await press($)
+    await w.clock.advance(60_000)
+    expect(w.submitted.filter(x => x.includes('pull request #'))).toEqual([follow(12)])
   })
 
   test('a pull request handed over before is not handed over again, also by a later session', async ($, on) => {

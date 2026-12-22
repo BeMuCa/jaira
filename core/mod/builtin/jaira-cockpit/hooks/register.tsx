@@ -25,7 +25,7 @@ import {
 import { filterWords, overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf, type Written } from './asks.ts'
-import { answer as answerThread, answeredBy, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
+import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
 
 // The engine follows `$` only into functions declared in this same file, and
 // a module hooks each event once: so every call on `$` is here, one hook per
@@ -180,8 +180,13 @@ let reapedAt: number | undefined
 const REAP_EVERY_MS = 10 * 60_000
 // What refreshBoard last read, for wakeForStalled: each board's lanes and
 // tickets as jaira printed them, and the Herdr tabs.
-// isWhole: no board was left out for a read that failed.
-let lastLook: { boards: { name?: string; lanes: string; list: string }[]; isWhole: boolean; tabs: Tab[] } | undefined
+// isWhole: no board was left out for a read that failed. at, asked: when it
+// was taken, and which questions were marked as told by then - what came after
+// it, it says nothing about.
+let lastLook: { boards: { name?: string; lanes: string; list: string }[]; isWhole: boolean; tabs: Tab[]; at: number; asked: string[] } | undefined
+// The look wakeForQuestions judged last: where the board is no longer read, an
+// old one says nothing new about what is still asked.
+let judged: typeof lastLook
 const STALLED_PREFIX = 'stalled:'
 const ASKED_PREFIX = 'asked:'
 // Questions seen on the board and not told yet, and since when: the worker
@@ -262,15 +267,21 @@ function locked<T>(work: () => Promise<T>): Promise<T> {
   return run
 }
 
+// Sets key and moves it to the end of the store's insertion order, so that the
+// first keys are the ones heard from longest ago. Set before it is deleted: a
+// store that refuses the new value then still holds the old one.
+async function setLast($: EngineInterface, key: string, value: unknown): Promise<void> {
+  await $.store.set(key, value)
+  await $.store.delete(key)
+  await $.store.set(key, value)
+}
+
 function keep($: EngineInterface, ticket: string, report: Report): Promise<void> {
   return locked(async () => {
     const root = await project($)
     const key = keyOf(root, ticket)
     const before = await stored($, key)
-    // Delete first so the key moves to the end of the store's insertion order:
-    // the first keys are then the tickets heard from longest ago.
-    await $.store.delete(key)
-    await $.store.set(key, capped([{ ...report, text: clipReport(report.text) }, ...before]))
+    await setLast($, key, capped([{ ...report, text: clipReport(report.text) }, ...before]))
     const tickets = projectKeys(await $.store.keys(), root)
     for (const old of tickets.slice(0, Math.max(0, tickets.length - TICKETS))) await $.store.delete(old)
   })
@@ -307,7 +318,7 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   // the conversation has read it, so it is not news.
   await keep($, ticket, short === undefined ? { ...row, seen: true } : row)
   follow()
-  if (typeof asks === 'object' && asks.question !== '') await $.store.set(await askedKey($, ticket), asks.question)
+  if (typeof asks === 'object' && asks.question !== '') await mark($, await askedKey($, ticket), asks.question)
   // Where the ticket waits for somebody the message says so first, unless it
   // arrives whole and says it itself.
   const saysIt = typeof asks !== 'object' || (short === undefined && (asks.question !== '' ? oneLine(said).includes(asks.question) : kindOf(body(said)) === 'needed'))
@@ -334,6 +345,30 @@ async function asksOn($: EngineInterface, id: string): Promise<Asks | 'unread' |
 // The question of a ticket this project's teamlead was last told, by whatever
 // line: one entry for every session, so each is told once.
 const askedKey = async ($: EngineInterface, id: string) => `${ASKED_PREFIX}${await project($)}:${id}`
+
+// What was said already, so that it is said once: in the store for every
+// session, and in this one's memory where the store refuses the write. A store
+// that fails costs a line said twice, never one not said.
+const unstored = new Map<string, unknown>()
+async function mark($: EngineInterface, key: string, value: unknown): Promise<void> {
+  try {
+    await $.store.set(key, value)
+    unstored.delete(key)
+  } catch {
+    unstored.set(key, value)
+  }
+}
+async function isMarked($: EngineInterface, key: string, is: (value: unknown) => boolean): Promise<boolean> {
+  return is(unstored.get(key)) || is(await $.store.get(key).catch(() => undefined))
+}
+async function unmark($: EngineInterface, key: string): Promise<void> {
+  unstored.delete(key)
+  await $.store.delete(key).catch(() => undefined)
+}
+async function markedKeys($: EngineInterface, prefix: string): Promise<string[]> {
+  const kept = await $.store.keys().catch(() => [])
+  return [...new Set([...kept, ...unstored.keys()])].filter(k => k.startsWith(prefix))
+}
 
 // What went by without waking this session, taken for the message about to
 // reach it: the line, and what puts it back where that message did not. Marked
@@ -517,6 +552,8 @@ async function refreshBoard($: EngineInterface): Promise<void> {
     return
   }
   await refreshRelease($)
+  const at = await $.clock.now()
+  const asked = await markedKeys($, await askedKey($, ''))
   const [lanes, list, boards] = await Promise.all([
     run($, ['jaira', 'lanes', '--json'], board.dir),
     run($, ['jaira', 'list', '--json'], board.dir),
@@ -555,7 +592,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
     view.counts.review += other.counts.review
     view.counts.person += other.counts.person
   }
-  lastLook = { boards: looked, isWhole, tabs }
+  lastLook = { boards: looked, isWhole, tabs, at, asked }
   await update($, boardAtom, () => view)
   await settleMoved($, b.dir, lists)
   // What an Explain chat wrote back onto the tickets the band shows, Explain
@@ -649,21 +686,19 @@ async function reapMerged($: EngineInterface): Promise<void> {
 async function wakeForStalled($: EngineInterface): Promise<void> {
   if (await carries($)) return
   if (!board || lastLook === undefined) return
-  const { boards, tabs } = lastLook
-  const now = await $.clock.now()
-  const records = await readRecords($)
+  const { boards, tabs, at: now } = lastLook
+  const records = await readRecords($).catch(() => [])
   const answeredAt = (id: string) => carrierOf(records, id)?.lastAnswerAt
   const root = await project($)
   for (const { id, lane, status, since } of boards.flatMap(b => stalledOf(b.lanes, b.list, tabs, now, answeredAt))) {
     const key = `${STALLED_PREFIX}${root}:${id}`
-    const said = (await $.store.get(key)) as number | undefined
-    if (said !== undefined && said >= since) continue
+    if (await isMarked($, key, said => typeof said === 'number' && said >= since)) continue
     if (await othersToTell($, board.dir, id)) continue
-    await $.store.set(key, since)
-    void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)), () => $.store.delete(key))
+    await mark($, key, since)
+    void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)), () => unmark($, key))
   }
-  const keys = (await $.store.keys()).filter(k => k.startsWith(STALLED_PREFIX))
-  for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await $.store.delete(old)
+  const keys = await markedKeys($, STALLED_PREFIX)
+  for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await unmark($, old)
 }
 
 // A question on the board nobody told this session of - its message lost, or
@@ -671,18 +706,19 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
 // is to say goes as for a worker that stands still.
 async function wakeForQuestions($: EngineInterface): Promise<void> {
   if (await carries($)) return
-  if (!board || lastLook === undefined) return
+  if (!board || lastLook === undefined || lastLook === judged) return
+  judged = lastLook
   const now = await $.clock.now()
   const open = lastLook.boards.flatMap(b => questionsOf(b.list, me))
   // Answered: the same question asked again later is a new one.
   const prefix = await askedKey($, '')
-  for (const k of (await $.store.keys()).filter(k => lastLook?.isWhole === true && k.startsWith(prefix))) {
-    if (!open.some(a => k === `${prefix}${a.id}`)) await $.store.delete(k)
+  for (const k of lastLook.isWhole ? lastLook.asked : []) {
+    if (!open.some(a => k === `${prefix}${a.id}`)) await unmark($, k)
   }
   for (const id of [...unasked.keys()]) if (!open.some(a => a.id === id)) unasked.delete(id)
   const late: { id: string; question: string }[] = []
   for (const a of open) {
-    if ((await $.store.get(`${prefix}${a.id}`)) === a.question) {
+    if (await isMarked($, `${prefix}${a.id}`, told => told === a.question)) {
       unasked.delete(a.id)
       continue
     }
@@ -691,10 +727,19 @@ async function wakeForQuestions($: EngineInterface): Promise<void> {
     else if (now - seen.since >= ASK_GRACE_MS && !(await othersToTell($, board.dir, a.id))) late.push(a)
   }
   if (late.length === 0) return
-  for (const a of late) await $.store.set(`${prefix}${a.id}`, a.question)
+  for (const a of late) await mark($, `${prefix}${a.id}`, a.question)
   void wake($, t.toSessionAsked(late), async () => {
-    for (const a of late) await $.store.delete(`${prefix}${a.id}`)
+    for (const a of late) await unmark($, `${prefix}${a.id}`)
   })
+}
+
+// The minute's steps, one after the other: one that fails does not take the
+// next with it.
+async function eachMinute($: EngineInterface): Promise<void> {
+  await refreshBoard($).catch(() => undefined)
+  await wakeForStalled($).catch(() => undefined)
+  await wakeForQuestions($).catch(() => undefined)
+  await reapMerged($).catch(() => undefined)
 }
 
 // Whether the ticket's parent session is another one and still listens: what
@@ -724,7 +769,8 @@ async function refreshRelease($: EngineInterface): Promise<void> {
   try {
     cache = await $.fs.read(`${await jairaHome($)}/update-check.json`)
   } catch {}
-  const dismissed = (await $.store.get(DISMISSED_RELEASE)) as string | undefined
+  // A store that fails must not stop the board from being read after this.
+  const dismissed = (await $.store.get(DISMISSED_RELEASE).catch(() => undefined)) as string | undefined
   const offer = offeredRelease(installed, cache, dismissed) ?? null
   await update($, releaseAtom, () => offer)
 }
@@ -1323,8 +1369,8 @@ async function followNamed($: EngineInterface, named: { number: number; url: str
 // pull request was handed over before.
 async function handPr($: EngineInterface, n: number, tickets: string[]): Promise<void> {
   const key = `${FOLLOWED_PREFIX}${await project($)}:${n}`
-  if ((await $.store.get(key)) !== undefined) return
-  await $.store.set(key, true)
+  if (await isMarked($, key, handed => handed !== undefined)) return
+  await mark($, key, true)
   await tell($, tickets[0]!, t.followPr(n, tickets), t.briefPr(n, tickets), {})
 }
 
@@ -1993,12 +2039,10 @@ async function rephrased($: EngineInterface, key: string, language: string, text
   return shown
 }
 
-// A model's answer kept in the store under key: deleted first so the key
-// moves to the end of the store's insertion order, as keep() does, and the
-// tickets read longest ago under the same prefix drop out.
+// A model's answer kept in the store under key, the last one; the tickets read
+// longest ago under the same prefix drop out.
 async function storeNewest($: EngineInterface, prefix: string, key: string, value: unknown): Promise<void> {
-  await $.store.delete(key)
-  await $.store.set(key, value)
+  await setLast($, key, value)
   const keys = (await $.store.keys()).filter(k => k.startsWith(prefix))
   for (const old of keys.slice(0, Math.max(0, keys.length - REPHRASED_TICKETS))) await $.store.delete(old)
 }
@@ -2478,11 +2522,12 @@ type List = { threads: Thread[]; done: Ask[] }
 // one written in any other form.
 async function fileTurn($: EngineInterface, human: typeof personSaid, answer: string): Promise<void> {
   const reply = human && answeredBy(asksOf(human.saw), human.text)
-  if (reply !== undefined) await settle($, new Map([[askKey(reply.ask), reply.words]]))
+  if (reply !== undefined) await late($, await settle($, new Map([[askKey(reply.ask), reply.words]])))
   const saw = (human?.saw ?? []).filter(x => x.question !== undefined && x.id !== reply?.ask.thread)
   // The list as it is, but with every question the person saw still on it.
   const known = [...threads.filter(x => !saw.some(s => s.id === x.id)), ...saw].sort((a, b) => a.id - b.id)
-  const { asks, rest } = questionsIn(answer)
+  const { asks: written, rest } = questionsIn(answer)
+  const asks = onBoard(written)
   await fileAsks($, asks)
   if (human !== undefined) await classify($, known, saw, asks, human.text, asks.length > 0 && rest === '' ? '(only questions, filed already)' : rest)
   await lookTitles($)
@@ -2501,7 +2546,7 @@ async function classify($: EngineInterface, known: Thread[], saw: Thread[], aske
   if (read === undefined) return
   // Only a question the person saw can be answered by what they wrote, and
   // one the assistant asked again after it was not.
-  const open = new Map(asksOf(saw).filter(a => !asked.some(x => x.title === a.question)).map(a => [a.thread, a]))
+  const open = new Map(asksOf(saw.filter(x => !asked.some(a => isSame(x, a)))).map(a => [a.thread, a]))
   const filing = { ...read, ...(board ? {} : { ticket: null, about: null }) }
   // The person's own words: what the model says they are only where they are.
   const said = (id: number) => {
@@ -2517,15 +2562,18 @@ async function classify($: EngineInterface, known: Thread[], saw: Thread[], aske
     still = asksOf(ts).filter(a => answers.has(askKey(a))).map(a => a.thread)
     return file(ts, { ...filing, answered: still }, turn, now, me)
   }, 'replaced', answers)
-  if (still.length < answers.size) await say($, t.askGone)
+  const met = new Set(still.map(id => askKey(open.get(id)!)))
+  await late($, new Map([...answers].filter(([key]) => !met.has(key))))
 }
 
 async function fileAsks($: EngineInterface, asks: readonly Written[]): Promise<void> {
   if (asks.length === 0) return
   const me = await sessionId($)
-  const kept = board ? asks : asks.map(({ ticket: _, ...a }) => a)
-  await change($, (ts, now) => filed(ts, kept, turn, now, me))
+  await change($, (ts, now) => filed(ts, asks, turn, now, me))
 }
+
+// Without a board a question is about no ticket.
+const onBoard = (asks: Written[]): Written[] => (board ? asks : asks.map(({ ticket: _, ...a }) => a))
 
 // The title of a ticket a question names, read once: the pane shows it
 // beside the id. A ticket jaira does not know keeps the thread's title,
@@ -2550,15 +2598,15 @@ async function lookTitles($: EngineInterface): Promise<void> {
 // and settled with what the person picked. A worker asking in its own tab has
 // no list; its questions are recorded only.
 async function dialog($: EngineInterface, input: unknown): Promise<(result: unknown) => Promise<void>> {
-  const asks = dialogQuestions(input)
   const worker = await carries($) ? carrying : undefined
+  const asks = worker === undefined ? onBoard(dialogQuestions(input)) : dialogQuestions(input)
   const askedAt = await $.clock.now()
   let keys = new Map<string, string>()
   if (worker === undefined) {
     await fileAsks($, asks)
     // Its own questions alone: another ticket may have one in the same words.
     keys = new Map(threads.flatMap(x => {
-      const a = x.written ? asks.find(q => q.title === x.question && (board ? q.ticket : undefined) === x.about) : undefined
+      const a = asks.find(q => isSame(x, q))
       return a === undefined ? [] : [[a.title, askKey(asksOf([x])[0]!)] as const]
     }))
     $.clock.after(0, () => void lookTitles($))
@@ -2566,7 +2614,7 @@ async function dialog($: EngineInterface, input: unknown): Promise<(result: unkn
   return async result => {
     const answers = dialogAnswers(result)
     if (worker === undefined) {
-      await settle($, new Map([...answers].flatMap(([title, said]) => (keys.has(title) ? [[keys.get(title)!, said] as const] : []))))
+      await late($, await settle($, new Map([...answers].flatMap(([title, said]) => (keys.has(title) ? [[keys.get(title)!, said] as const] : [])))))
       return
     }
     const answeredAt = await $.clock.now()
@@ -2628,28 +2676,45 @@ async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thre
     return { threads: next, done: recent([...over, ...l.done], now) }
   })
   if (after === before) return over
-  // Delete first so the key moves to the end of the store's insertion order,
-  // as keep() does: session.start then drops the sessions heard from longest ago.
-  const key = await threadsKey($)
+  // Last, so that session.start drops the sessions heard from longest ago.
   try {
-    await $.store.delete(key)
-    await $.store.set(key, { turn })
+    await setLast($, await threadsKey($), { turn })
   } catch {}
   await showThreads($)
   const was = new Set(asksOf(before.threads).map(a => JSON.stringify(a)))
   for (const a of [...asksOf(after.threads).filter(x => !was.has(JSON.stringify(x))), ...over]) await record($, a)
-  // One after the other, and nobody waits: a note may pull the ticket first.
-  for (const a of over) if (a.answer !== undefined) noting = noting.then(() => noteAnswer($, a)).catch(() => undefined)
+  noteAnswers($, over)
   return over
 }
 
-// The person's words as the answer to exactly these questions (askKey). One
-// that is gone by now - another session settled or replaced it - is said.
-async function settle($: EngineInterface, answers: ReadonlyMap<string, string>): Promise<boolean> {
-  if (answers.size === 0) return false
-  const over = await change($, ts => answerThread(ts, answers, turn), 'answered', answers)
-  if (over.length < answers.size) await say($, t.askGone)
-  return over.length > 0
+// The person's words as the answer to exactly these questions (askKey).
+// Answers with those that are no longer open.
+async function settle($: EngineInterface, answers: ReadonlyMap<string, string>): Promise<Map<string, string>> {
+  if (answers.size === 0) return new Map()
+  const over = new Set((await change($, ts => answerThread(ts, answers, turn), 'answered', answers)).map(askKey))
+  return new Map([...answers].filter(([key]) => !over.has(key)))
+}
+
+// What the person said in the session to questions no longer open. One that
+// was settled without an answer - 'Accept?', and the same turn moved the
+// ticket - gets it now; of any other the person is told.
+async function late($: EngineInterface, answers: ReadonlyMap<string, string>): Promise<void> {
+  if (answers.size === 0) return
+  let over: Ask[] = []
+  await commit($, (l, now) => {
+    const at = answeredLate(l.done, answers, now)
+    over = at.over
+    return over.length === 0 ? l : { ...l, done: at.done }
+  })
+  if (over.length > 0) await showThreads($)
+  for (const a of over) await record($, a)
+  noteAnswers($, over)
+  const filedNow = new Set(over.map(askKey))
+  for (const key of answers.keys()) {
+    if (filedNow.has(key)) continue
+    const said = done.find(a => askKey(a) === key)?.answer
+    await say($, said === undefined ? t.askGone : t.askAnswered(said))
+  }
 }
 
 const questionsDir = async ($: EngineInterface) => `${await jairaHome($)}/questions`
@@ -2666,7 +2731,11 @@ async function record($: EngineInterface, a: Ask): Promise<void> {
 }
 
 // An answer goes onto the ticket it is about, wherever it was given.
+// One after the other, and nobody waits: a note may pull the ticket first.
 let noting: Promise<void> = Promise.resolve()
+function noteAnswers($: EngineInterface, asks: readonly Ask[]): void {
+  for (const a of asks) if (a.answer !== undefined) noting = noting.then(() => noteAnswer($, a)).catch(() => undefined)
+}
 async function noteAnswer($: EngineInterface, a: Ask): Promise<void> {
   if (!board || a.ticket === undefined) return
   const here = await ticketHere($, board, a.ticket)
@@ -2797,7 +2866,8 @@ async function translateAsks($: EngineInterface): Promise<void> {
 // what the mod submits itself, and hands back no answer for it, so nothing
 // tells that turn apart from an agent's (1M3X77, a known limit).
 async function answerAsk($: EngineInterface, a: Ask, choice: string): Promise<void> {
-  if (await settle($, new Map([[askKey(a), choice]]))) void wake($, answerLine(a, choice))
+  if ((await settle($, new Map([[askKey(a), choice]]))).size > 0) return say($, t.askGone)
+  void wake($, answerLine(a, choice))
 }
 
 // x: settled without a word into the session - decided elsewhere, in the
@@ -2961,7 +3031,7 @@ export const register: Register = (on, options) => {
     await refreshHeld($)
     // The board moves while nobody types; the countdown moves with the clock.
     $.clock.every(60_000, () => {
-      void refreshBoard($).then(() => wakeForStalled($)).then(() => wakeForQuestions($)).then(() => reapMerged($))
+      void eachMinute($)
       void refreshHeld($)
       void syncThreads($)
       void refreshCache($)

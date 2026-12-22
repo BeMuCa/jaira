@@ -27,7 +27,7 @@ related:
 commits:
   - 4e79a74f277181a0d99e60396ff17760d0cd856d
 created-at: 2026-12-22T08:20:22Z
-updated-at: 2026-12-22T12:16:58Z
+updated-at: 2026-12-22T12:29:32Z
 updated-by: Sascha
 claimed-by: NX2CFP-650285
 claimed-at: 2026-12-22T10:42:08Z
@@ -35,13 +35,13 @@ outcome-what: "Fragen im Block 'needs you: <TICKET> | <Frage>' und aus AskUserQu
 outcome-why: Offene Fragen gingen im Teamlead-Chat unter und starben mit der Session
 outcome-resolves: "DoD 1-14, 16, 17 mit Tests belegt; alle 9 Funde des Bughunts behoben. Offen: Punkt 15, eine Person sieht das Fenster im Terminal"
 review-summary: none
-review-gaps: "none (round 2 read the fix alone; round 1 replaced a private whitespace helper with board.ts oneLine)"
-test-verdict: "pass: at ee0d5b371 mod suite 888 green on 2.1.355, go vet, core/mod, core/release, core/shipped and core/role skill tests green (reap 'hangs' red under load on the base commit too, noted). DoD 1-14, 16, 17 verified, each hunt finding has a test; 15 left for the person. Round 1 with real claude -p sessions: block recorded whole, second session reminded, two sessions at once both kept, unwritable JAIRA_HOME keeps the question"
-hunt-verdict: "fail: bughunt at ee0d5b371, 4 change (3 blocker): what was open before the turn is read only at its end, a lost chat answer is not said, 'nothing open' judged by the first word"
-round: 3
+review-gaps: "none (round 3 read the fix alone; round 1 replaced a private whitespace helper with board.ts oneLine)"
+test-verdict: "pass: at 2dba8ec67 mod suite 896 green on 2.1.355; go vet, core/mod, core/release, core/shipped and core/role skill tests green (reap 'hangs' red under load on the base commit too, noted). DoD 1-14, 16-18 verified, the new tests are red on the code before the fix; 15 left for the person"
+hunt-verdict: "fail: bughunt at 2dba8ec67, 2 change blocker: a chat answer to a question the same turn settled otherwise is lost; asked again is told by title without the ticket"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 ---
 
 # Offene Fragen stehen vollstaendig im Cockpit und ueberleben den Wechsel der Teamlead-Session
@@ -83,6 +83,8 @@ back-count: 2
   proof: core/mod/builtin/jaira-cockpit/tests/asks.test.ts > 'a list after the options is description', 'a list that recommends nothing is description', 'a list before the options is description'
 - [x] Akzeptanzregel 'nichts offen': nur das Wort allein (none, nichts, -), auch mit Bemerkung in Klammern, legt keine Frage an; jede andere Zeile ist eine Frage. Text unter so einer Zeile ist gewoehnlicher Text; Test
   proof: core/mod/builtin/jaira-cockpit/tests/asks.test.ts > 'nothing, with a remark', 'more than the word is a question', 'a request that opens with no', 'a dash, and text under it'
+- [x] Eine Antwort im Chat auf eine Frage, die derselbe Zug anders erledigt (das Ticket zieht weiter), geht nicht verloren: sie steht am Ticket und im Archiv; dieselben Worte an einem anderen Ticket sind eine andere Frage; Test
+  proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts > ''yes' / 'MG677R Accept?: yes' in the chat, and the same turn moves the ticket on: the answer is kept', 'the reply asks another ticket the same words: the answer still settles the first', 'answered in the chat and in a dialog of the same turn: the dialog's answer stands, and that is said'
 
 ## Options
 
@@ -133,3 +135,10 @@ back-count: 2
 - **2026-12-22 12:08 · Sascha** — hunt report: 4 Funde, alle change (3 blocker, 1 Kante), alle als Notiz hier | nur als Diff seit 0742ba4d7 gelesen, mit den Funktionen darum: asks.ts, threads.ts, register.tsx, texts.ts, asks.test.ts, board.test.ts, jaira-teamlead/SKILL.md, .jaira/lanes/in-progress.md; shipped.sha256 per go test ./core/shipped; keine neue Datei | nicht geprueft: ob echtes Haiku die falsche Zuordnung macht (Antwort war im Test gestellt), echter Store mit zwei Prozessen, Erinnerungszeile nach /compact; Einschraenkung: der Hunter hat das Ticket versehentlich ganz gelesen, bevor er die Rolle kannte, der Blick war nicht frei. Plugin-Suite in der Kopie: 888 gruen, rot nur die 4 Scratch-Tests
 - **2026-12-22 12:09 · Sascha** — bughunt: done at ee0d5b371 - 4 findings (4 change, 0 pre-existing) in 13 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: .github/workflows/ci.yaml .jaira/lanes/in-progress.md README.md core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/asks.test.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2AYQY0.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256
 - **2026-12-22 12:16 · Sascha** — Runde 3: Was die Person beim Absenden sah, wird mit ihrer Nachricht festgehalten (personSaid.saw); nur diese Fragen kann sie beantworten, und eine inzwischen weggefallene wird gemeldet - auch im Chat. Akzeptanzregel 'nichts offen': nur das Wort allein oder mit Klammer-Bemerkung, sonst ist es eine Frage (eine zu viel ist besser als eine verlorene). 'none yet' wird also bewusst zur Frage; Text unter '| -' ist bewusst gewoehnlicher Text wie jede Frage ausserhalb der festen Form, fuer den nur Haiku zustaendig ist. Jede feinere Wortregel hatte ein neues Gegenbeispiel.
+- **2026-12-22 12:17 · Sascha** — waiting: bug hunt round 3 (subagent) since 13:17
+- **2026-12-22 12:21 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2517 (classify) and :2481 (fileTurn -> settle, :2651) - class: a question the person answered in the chat that this very turn settles by another way before turn.complete files it; the answer is matched only against questions still open, so it is dropped and called "settled elsewhere". Example 1 (data loss): open "MG677R | Accept?" in signoff, the person types "yes" (or "MG677R Accept?: yes"), the teamlead moves the ticket to done in that turn; turn.complete runs refreshBoard -> settleMoved (:2740) before fileTurn, so the question is settled as "moved": record has answer null, no note on the ticket, toast "Your answer was not filed". This is the ordinary course of an accept in the chat. Example 2 (false toast only): the person types "yes", the model then asks the same question by AskUserQuestion and gets "Yes"; that answer is filed and noted, and the toast still says it was not. ran: scratch tests with claude plugin test, commit 2dba8ec67 (3 of 3 cases)
+- **2026-12-22 12:21 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2504 - class: "asked again in this turn" is decided by the title alone, without the ticket, while filed() (threads.ts) and dialog() tell questions apart by title and ticket; so the answer to a question is dropped when the reply asks another ticket the same words. Example: open "MG677R | Accept?", the person types "yes", the reply ends with "needs you: K7P2QX | Accept?": MG677R stays open, answer null in the record, no note, no toast. ran: scratch test with claude plugin test, commit 2dba8ec67
+- **2026-12-22 12:21 · Sascha** — hunt report: 2 findings, 2 change (both blocker), 0 pre-existing, both as notes on 2AYQY0 | read whole: none; read as a diff since ee0d5b371: .jaira/lanes/in-progress.md, asks.ts, register.tsx, asks.test.ts, board.test.ts, shipped.sha256 (with asks.ts and threads.ts around them); the other 7 files are unchanged since | not checked: a live Claude Code session (what the real Haiku answers, when a message queued behind a running turn is submitted); the full plugin suite was not run to its end; the hunter called jaira show unfiltered once and saw the ticket's goal and context, so this hunt was not wholly blind to them
+- **2026-12-22 12:21 · Sascha** — bughunt: done at 2dba8ec67 - 2 findings (2 change, 0 pre-existing) in 13 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: .github/workflows/ci.yaml .jaira/lanes/in-progress.md README.md core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/asks.test.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2AYQY0.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256
+- **2026-12-22 12:21 · Sascha** — decision (teamlead 2026-12-22): feat/w4kk5t (10dbdadc7) per merge ohne rebase zusammen mit den Korrekturen aus Hunt-Runde 3 einziehen, danach Tests und Hunt nur ueber die Differenz samt Merge-Stellen. Wortregeln nicht weiter verfeinern: einfachste Regel, Rest als 'note: limit:'. Blocker nur, wenn eine Frage in fester Form verloren geht, verfaelscht wird oder die Antwort am falschen Ticket landet
+- **2026-12-22 12:29 · Sascha** — Runde 4: Eine Antwort im Chat steht schon in der Session; ist ihre Frage in diesem Zug ohne Antwort erledigt worden (Ticket zog weiter), wird sie nachgetragen (late/answeredLate), hat sie schon eine, sagt der Hinweis welche. Nur der Klick auf eine weggefallene Frage schickt nichts. feat/w4kk5t bei ed71c89a0 eingezogen (Spitze, nicht 10dbdadc7: W4KK5T stand da wieder in critique)

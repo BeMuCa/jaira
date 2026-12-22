@@ -1,5 +1,5 @@
 import { pullRequestsIn } from './board.ts'
-import { isFailure, needsYouOf, statusLineOf } from './digest.ts'
+import { endsAsking, isFailure, needsYouOf, QUESTION_MARK, statusLineOf } from './digest.ts'
 
 // Which message from another agent is worth a turn of the teamlead's model.
 // A turn costs its whole context, so an interim report ("testing done.
@@ -40,7 +40,9 @@ const words = (list: string) =>
 const NO_QUESTIONS = /(?:no (?:open )?questions?|keine (?:offenen )?fragen?|вопросов нет|нет вопросов)/giu
 // A question, or a choice of numbered options.
 const ASKS = words('question*, frage*, вопрос*, decision*, decide*, entscheid*, реши*, решени*')
-const QUESTION_MARK = /\?(?=[\s"'»“”)\]*]|$)/
+// An address is quoted, not said, but for the question it stands at the end of
+// ("merge https://…/pull/12?").
+const withoutAddress = (url: string) => (endsAsking(url) ? ' ? ' : ' ')
 // Not said of anything: the ticket a phrase begins with.
 const HANDLE = /^\s*[0-9A-Z]{6}(?![\p{L}\p{N}])/u
 // Two searches and not one pattern across the text: that one would try every
@@ -98,8 +100,8 @@ export function kindOf(text: string, asks = false): Kind {
   if (asks) return 'needed'
   if (needsYouOf(text) !== undefined || statusLineOf(text) !== undefined || isFailure(text)) return 'needed'
   const pr = pullRequestsIn(text).length > 0
-  // Code and addresses are quoted, not said.
-  const said = text.replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(NO_QUESTIONS, ' ')
+  // Code is quoted, not said, and so is an address.
+  const said = text.replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, withoutAddress).replace(NO_QUESTIONS, ' ')
   if (hasOptions(said) || [ASKS, QUESTION_MARK, ADDRESSED, TROUBLE].some(sign => sign.test(said))) return 'needed'
   if (said.length > INTERIM_CHARS) return 'unclear'
   // What is waited for may be a test; what stands after it in the same
