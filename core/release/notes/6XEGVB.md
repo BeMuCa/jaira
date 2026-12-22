@@ -1,0 +1,1 @@
+- ! Look at your open tickets once: checkboxes below a line such as #79 is the cause, below a subheading inside Plan, Definition of Done or After done, or below a # line in a code block, are counted now, so a ticket that went through before can be refused until they are ticked.

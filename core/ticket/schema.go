@@ -577,20 +577,20 @@ func AfterDoneHeadings() []string { return afterDoneHeadings }
 //
 // Only that section is read: checkboxes elsewhere in a ticket (an open-questions
 // list, say) are not acceptance criteria and must not be mistaken for them.
-func ParseDoDItems(body string) []DoDItem { return checklistUnder(body, dodHeadings) }
+func ParseDoDItems(body string) []DoDItem { return checklistUnder(body, SectionDoD) }
 
 // ParsePlanItems extracts the checkboxes under a Plan heading.
 //
 // The Plan is how the work is being done — write the spec, design it, implement
 // it — and carries the in-progress marker. It deliberately does not gate the
 // terminal lane: following a method is not the same as having met the criteria.
-func ParsePlanItems(body string) []DoDItem { return checklistUnder(body, planHeadings) }
+func ParsePlanItems(body string) []DoDItem { return checklistUnder(body, SectionPlan) }
 
 // ParseOptions extracts the checkboxes under an Options heading.
-func ParseOptions(body string) []DoDItem { return checklistUnder(body, optionHeadings) }
+func ParseOptions(body string) []DoDItem { return checklistUnder(body, SectionOptions) }
 
 // ParseAfterDoneItems extracts the checkboxes under an "After done" heading.
-func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, afterDoneHeadings) }
+func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, SectionAfterDone) }
 
 // AfterDoneRefusal is why this ticket may not go into the logbook yet: its
 // after-done items neither done nor superseded, or nil when there are none.
@@ -607,24 +607,24 @@ func (t *Ticket) AfterDoneRefusal() *AfterDoneOpenError {
 	return &AfterDoneOpenError{Handle: Handle(t.ID), Open: open}
 }
 
-func checklistUnder(body string, headings []string) []DoDItem {
+func checklistUnder(body string, sec Section) []DoDItem {
 	lines := strings.Split(body, "\n")
-	inSection := false
+	walk := scanSections(lines)
 	var out []DoDItem
-	for _, line := range lines {
+	open := false // a proof line here belongs to the last item
+	for i, line := range lines {
+		if walk[i].heading {
+			open = false
+			continue
+		}
+		if !walk[i].in.has(sec) {
+			continue
+		}
 		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			inSection = false
-			inSection = HeadingIn(heading, headings)
-			continue
-		}
-		if !inSection {
-			continue
-		}
 		item, ok := parseCheckbox(trimmed)
 		if ok {
 			out = append(out, item)
+			open = true
 			continue
 		}
 		// A proof line is evidence for the item directly above it, not a
@@ -633,7 +633,7 @@ func checklistUnder(body string, headings []string) []DoDItem {
 		// "[x]"/"[~]" marker, so this can never be mistaken for another
 		// criterion. Last one wins if a hand-edited file somehow carries two;
 		// the writer guarantees one.
-		if len(out) > 0 && isProofLine(trimmed) {
+		if open && isProofLine(trimmed) {
 			out[len(out)-1].Proof = proofText(trimmed)
 		}
 	}
