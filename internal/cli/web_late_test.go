@@ -226,6 +226,19 @@ func TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 		}
 	}
 
+	// sendRest is for the write whose arrival grace is about to check. The ticket
+	// stamp has second resolution, so its push may find the ref changed and only
+	// merge: one more write then sends it. Any other push_error fails the test.
+	sendRest := func(t *testing.T, b *writeBoard, id string, ans map[string]any) {
+		switch said := ans["push_error"]; said {
+		case nil:
+		case ticket.Handle(id) + ": someone else wrote it first; your change was merged into theirs and goes out with the next send":
+			b.create("Next send")
+		default:
+			t.Errorf("push_error = %v", said)
+		}
+	}
+
 	t.Run("edit", func(t *testing.T) {
 		ada, grace, b, id, cli := setup(t)
 		unqueued(t, ada, b, id, "PATCH", "", `{"goal":"the new goal"}`)
@@ -238,6 +251,8 @@ func TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 		ans := b.want(200, "POST", "/"+id+"/notes", `{"text":"one more"}`)
 		if strings.Contains(fmt.Sprint(ans["push_error"]), "held") {
 			cli(ada, "resolve", id, "--take-ours")
+		} else {
+			sendRest(t, b, id, ans)
 		}
 		cli(grace, "fetch")
 		if out := cli(grace, "show", id); !strings.Contains(out, "the new goal") || !strings.Contains(out, "one more") {
@@ -249,7 +264,7 @@ func TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 		unqueued(t, ada, b, id, "POST", "/reject", `{"why":"superseded by events"}`)
 		b.want(200, "POST", "/"+id+"/restore", "")
 		cli(ada, "pull", ticket.Handle(id))
-		b.want(200, "POST", "/"+id+"/reject", `{"why":"superseded by events"}`)
+		sendRest(t, b, id, b.want(200, "POST", "/"+id+"/reject", `{"why":"superseded by events"}`))
 		cli(grace, "fetch")
 		if out := cli(grace, "show", id); !strings.Contains(out, "superseded by events") {
 			t.Errorf("grace lacks the reason:\n%s", out)
@@ -262,7 +277,7 @@ func TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 		unqueued(t, ada, b, id, "POST", "/archive", "")
 		b.want(200, "POST", "/"+id+"/restore", "")
 		cli(ada, "pull", ticket.Handle(id))
-		b.want(200, "POST", "/"+id+"/archive", "")
+		sendRest(t, b, id, b.want(200, "POST", "/"+id+"/archive", ""))
 		b.create("Another")
 		cli(grace, "fetch")
 		s, err := ticket.At(grace)
@@ -292,7 +307,7 @@ func TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 		confirm := `{"confirm":` + quote(ticket.Handle(id)) + `}`
 		unqueued(t, ada, b, id, "DELETE", "", confirm)
 		cli(ada, "pull", ticket.Handle(id))
-		b.want(200, "DELETE", "/"+id, confirm)
+		sendRest(t, b, id, b.want(200, "DELETE", "/"+id, confirm))
 		cli(grace, "fetch")
 		if out, err := runCLI(t, grace, "show", id); err == nil {
 			t.Errorf("grace still finds the deleted ticket:\n%s", out)
