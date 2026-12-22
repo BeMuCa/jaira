@@ -18,22 +18,22 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:17Z
-updated-at: 2026-12-22T21:29:10Z
+updated-at: 2026-12-22T21:45:24Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-3823742
 claimed-at: 2026-12-22T21:13:12Z
-outcome-what: "Round 7: every send files a refused write before it leaves the queue, whoever runs it; commands print from the files, the board and the web page show them until told"
-outcome-why: "Review: a refusal met by create, release, the board, the web page or a command whose output broke off reached nobody"
-outcome-resolves: "Items 2, 7 and 8; tests for create, release, web, board, closed and paused output. Checked: concurrency (files, no lock), error paths (filing fails: stays queued), unusual input, permissions"
+outcome-what: "Round 8: a write and a delete are sent and judged in one place; a push refused twice stays queued, a superseded entry is left alone"
+outcome-why: "A delete refused at its second push left the queue without being filed"
+outcome-resolves: "Item 8: every way out of the queue is sent, filed or not taken; tests for write and delete, teammate and server. Checked: concurrency, error paths, unusual input, permissions"
 review-summary: "none"
-round: 8
-back-from: review
+round: 9
+back-from: testing
 back-by: lane
-back-count: "0"
-review-gaps: "Round 7: keepLostRaces, takeLostRaces and the Rejected branch of printReports are gone, one filing path in core/refsync/lost.go. Left: the board keeps its short text for a merged milestone, which was there before."
-test-verdict: "pass: go test -race of the whole tree RC=0, vet 0 (also GOOS=windows), web build and its 25 tests ok; DoD 1-8 checked against the named tests; binary: 0 of 60 teammate writes lost beside a parallel note, 24 of 24 parallel notes land; the refusal seen on the web page and on the board"
-hunt-verdict: "pass: bughunt done at 0cc3b1601, 1 change (edge in a test only: the resend test could end before its detached child; fixed in the next commit, 60 of 60 green), 0 pre-existing, no finding in the shipped code"
+back-count: 1
+review-gaps: "Round 8: Write and Delete shared the judgement by copy, now one function; nothing else to remove. Round 7: one filing path in core/refsync/lost.go."
+test-verdict: "pass: go test -race of the whole tree RC=0 except one test of round 4 that depended on the second it ran in; fixed, core/refsync and core/outbox rerun RC=0, 50 of 50 under load; vet 0; DoD 1-8 checked against the named tests; binary: 0 of 60 teammate writes lost beside a parallel note, 24 of 24 parallel notes land"
+hunt-verdict: "fail: bughunt done at 0b4c1939f, 1 change (blocker: a delete refused at its second push leaves the queue without being filed), 0 pre-existing"
 question: ""
 review-verdict: "send-back: DoD 2 and 7 - 'jaira create' and an output that breaks off in the foreground both lose a conflict without a word"
 review-round: 7
@@ -70,7 +70,7 @@ review-verdict-gaps: |-
 - [x] Ein nicht gesendeter Konflikt liegt in einer eigenen Datei und wird erst nach dem Drucken geloescht; auch bei abgebrochener oder stehender Ausgabe geht keiner verloren; Test fuer beides (Entscheidung Teamlead 22.12.2026)
   proof: internal/cli/lostraces_test.go TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill; core/refsync/lost.go fileLost, internal/cli/refs.go tellLostRaces
 - [x] Jeder abgelehnte Schreibvorgang wird in Syncer.Flush gespeichert, bevor er die Schlange verlaesst; gemeldet wird er bei create, release, im TUI und im Web ebenso; Test fuer create und fuer abgebrochene Ausgabe im Vordergrund (Entscheidung Teamlead 22.12.2026)
-  proof: core/refsync/lost.go fileLost, sender.lost; internal/cli/lostraces_test.go TestAConflictMetByAnotherTicketsCommandIsTold (create, release), TestTheWebPageShowsARefusedWrite, TestAConflictMetInTheForegroundSurvivesAClosedOutput; internal/tui/refused_test.go TestTheBoardShowsAWriteATeammateBeat
+  proof: core/refsync/send.go sender.send, core/refsync/lost.go fileLost; core/refsync/send_test.go TestAnEntryRefusedAtItsSecondPushStaysQueued, TestASupersededDeleteLeavesTheNewerWriteAlone; internal/cli/lostraces_test.go TestAConflictMetByAnotherTicketsCommandIsTold (create, release), TestTheWebPageShowsARefusedWrite, TestAConflictMetInTheForegroundSurvivesAClosedOutput; internal/tui/refused_test.go TestTheBoardShowsAWriteATeammateBeat
 
 ## Options
 
@@ -154,3 +154,10 @@ review-verdict-gaps: |-
 - **2026-12-22 21:19 · Sascha** — decision (teamlead 2026-12-22): Variante 1 - Syncer.Flush speichert jedes abgelehnte Ticket selbst, bevor der Schreibvorgang die Schlange verlaesst; gedruckt wird nur aus den Dateien. Grund: eine Stelle statt fuenf, und DoD 2 verspricht es fuer jeden Weg, auch create.
 - **2026-12-22 21:21 · Sascha** — Runde 7, Entwurf: core/refsync/lost.go legt im Sender (Ticket) bzw. in Flush (Milestone, Epic) jede Ablehnung ab, bevor der Eintrag geht; schlaegt das fehl, bleibt der Eintrag in der Schlange. CLI druckt nur aus den Dateien und loescht danach. TUI und Web zeigen, solange die Datei liegt, und loeschen nie: dort weiss niemand, ob jemand hinsah.
 - **2026-12-22 21:28 · Sascha** — Runde 7: sichtbar geprueft mit dem Binary: Web zeigt die volle Zeile neben 'Last sync' (Chrome-Screenshot), das Board eine eigene Zeile ueber den Tasten (tmux, 130 Spalten; 60 im Test), create und release drucken sie danach. Beendet man das Board oder 'jaira web', druckt der Befehl sie auf seinem Terminal und loescht die Datei erst dann.
+- **2026-12-22 21:29 · Sascha** — waiting: bughunt Runde 7 (subagent) since 22:29
+- **2026-12-22 21:32 · Sascha** — bughunt: change: blocker: core/refsync/send.go:71 (sender.Delete returns the second s.Repo.Delete unchanged) - class: a delete refused at its second push leaves the queue without being filed. The first push loses to a stale lease, the ref holds an earlier state of this tree (Held), and the second push is refused too; that error is ErrRaceLost, so Box.Flush settles the entry, but s.lost is never called. Since printReports no longer prints Rejected, no command, board or page says it: the ticket is simply back. sender.Write turns the same case into another error and stays queued. Examples: (1) a teammate writes the ref between the two pushes; (2) a server hook refuses the second push. Breaks DoD 8 (filed before it leaves the queue). Before 0b4c1939f a foreground command still printed it. ran: scratch Go test, both examples: outcome rejected, queued=false, filed=0, ref still on the remote
+- **2026-12-22 21:32 · Sascha** — hunt report: 1 finding, change, blocker, as a note on FYHJ39 | read as a diff since fba6f55a2 with the functions around it: core/refsync (refsync.go, send.go), core/web/web.go and the two ui/src files, internal/cli fetch.go, refs.go, web.go, internal/tui model.go, refs.go, view.go, the tests; read whole: core/refsync/lost.go, internal/tui/refused_test.go. core/web, internal/tui and their files are new to the list but were read only as a diff, because the hunt was ordered for the changes since fba6f55a2 | not independent of the story: the hunter printed the ticket with 'jaira show' before reading the skill's rule against it, earlier findings and the review included; not checked: the built files in core/web/ui/dist against their source, the page in a browser, native Windows, the live cockpit; ran and green: go test ./core/refsync ./core/web ./internal/tui, and in internal/cli only the tests matching Lost, Conflict, Refused, Resend, Web, Pull
+- **2026-12-22 21:32 · Sascha** — bughunt: done at 0b4c1939f - 1 finding (1 change, 0 pre-existing) in 5 modules, follow-up hunt since fba6f55a2; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/outbox/outbox.go core/outbox/track.go core/refsync/export_test.go core/refsync/lost.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/refsync/send_test.go core/release/notes/FYHJ39.md core/web/ui/dist/assets/index-BppOAc_B.js core/web/ui/dist/assets/index-D5OzgEeO.css core/web/ui/dist/assets/index-JL5MHJeB.js core/web/ui/dist/index.html core/web/ui/src/entities/sync/model/types.ts core/web/ui/src/widgets/sync-status/ui/SyncStatus.svelte core/web/web.go docs/COMMANDS.md internal/cli/epics_test.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/milestoneref_test.go internal/cli/pull.go internal/cli/refs.go internal/cli/resend_test.go internal/cli/web.go internal/tui/model.go internal/tui/refs.go internal/tui/refused_test.go internal/tui/view.go
+- **2026-12-22 21:33 · Sascha** — Runde 7: ein Blocker in core/refsync/send.go:71. Wird ein Loeschen beim zweiten Push noch einmal abgelehnt (jemand schreibt genau dazwischen, oder ein Server-Hook lehnt ab), geht der Eintrag aus der Schlange, ohne abgelegt zu sein: das Ticket ist wieder da, niemand sagt es. Beim Schreiben bleibt derselbe Fall richtig in der Schlange. 1. Delete wie Write: der zweite Push laeuft durch dieselbe Stelle, der Eintrag bleibt und wird beim naechsten Senden neu beurteilt; Test fuer beide Beispiele (Recommended). 2. So zum Review, als bekannte Grenze. waiting: Entscheidung (Teamlead, uds:/run/user/1000/cc-socks/9143.sock) since 22:33
+- **2026-12-22 21:33 · Sascha** — decision (teamlead 2026-12-22): Variante 1 - Delete wird wie Write behandelt, der zweite Push laeuft ueber eine gemeinsame Stelle, und ein abgelehnter Eintrag bleibt in der Schlange. Grund: DoD 8 verlangt es, und Write macht es schon so.
+- **2026-12-22 21:44 · Sascha** — Runde 8: Write und Delete gehen durch ein sender.send; seine Antwort entscheidet ueber den Eintrag. Alle Wege durchgesehen: gesendet oder schon so auf dem Ref -> weg; verloren -> abgelegt, dann weg; alles andere -> bleibt. Ein zweiter Fall dabei: ein ueberholtes Delete galt als gesendet und setzte der neueren Schreibung das Lease 'kein Ref'; jetzt ErrSuperseded, der Eintrag bleibt unberuehrt. Dazu ein Test aus Runde 4, der beim Sekundenwechsel fiel (11 von 30 unter Last), Reihenfolge der Schreibungen darin berichtigt: 50 von 50.

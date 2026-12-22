@@ -26,7 +26,28 @@ type sender struct {
 }
 
 func (s sender) Write(id string, content []byte, lease string) (string, error) {
-	sha, err := s.Repo.Write(id, content, lease)
+	return s.send(id, outbox.OpWrite, content, lease)
+}
+
+func (s sender) Delete(id, lease string) error {
+	_, err := s.send(id, outbox.OpDelete, nil, lease)
+	return err
+}
+
+func (s sender) push(id string, op outbox.Op, content []byte, lease string) (string, error) {
+	if op == outbox.OpDelete {
+		return "", s.Repo.Delete(id, lease)
+	}
+	return s.Repo.Write(id, content, lease)
+}
+
+// send pushes one ticket entry and judges a refusal. Its answer decides what
+// happens to the entry (outbox.Flush): nil when the ref says what the entry
+// says; ErrRaceLost when somebody else beat it, and then it is on file;
+// ErrSuperseded when it is no longer the queued one; any other error leaves it
+// queued.
+func (s sender) send(id string, op outbox.Op, content []byte, lease string) (string, error) {
+	sha, err := s.push(id, op, content, lease)
 	if !errors.Is(err, gitref.ErrRaceLost) {
 		return sha, err
 	}
@@ -34,53 +55,44 @@ func (s sender) Write(id string, content []byte, lease string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if tip != "" && bytes.Equal(now, content) {
+	if op == outbox.OpDelete && tip == "" {
+		return "", nil // gone already
+	}
+	if op == outbox.OpWrite && tip != "" && bytes.Equal(now, content) {
 		return tip, nil // the ref says exactly this already
 	}
-	if sup, ok := s.superseded(id, outbox.OpWrite, content); ok {
-		return sup, nil
+	if s.superseded(id, op, content) {
+		return "", outbox.ErrSuperseded
 	}
 	if tip != "" && s.y.Box.Held(id, now) {
 		// The ref holds an earlier state of this tree's own file. Lost again,
 		// it is judged again at the next send rather than here.
-		sha, err = s.Repo.Write(id, content, tip)
+		sha, err = s.push(id, op, content, tip)
 		if errors.Is(err, gitref.ErrRaceLost) {
-			err = errors.New("the ref moved twice during one send")
+			err = fmt.Errorf("the second push was refused as well: %s", reason(err))
 		}
 		return sha, err
 	}
-	if _, err := s.y.Box.Refuse(id, content); err != nil {
-		return "", err // the entry stays queued and is judged again
+	if op == outbox.OpWrite {
+		if _, err := s.y.Box.Refuse(id, content); err != nil {
+			return "", err
+		}
 	}
-	return "", s.lost(id, outbox.OpWrite)
+	return "", s.lost(id, op)
 }
 
-func (s sender) Delete(id, lease string) error {
-	err := s.Repo.Delete(id, lease)
-	if !errors.Is(err, gitref.ErrRaceLost) {
-		return err
-	}
-	now, tip, err := s.refused(id, lease, err)
-	if err != nil {
-		return err
-	}
-	if _, ok := s.superseded(id, outbox.OpDelete, nil); ok || tip == "" {
-		return nil // taken back since, or gone already
-	}
-	if s.y.Box.Held(id, now) {
-		return s.Repo.Delete(id, tip)
-	}
-	return s.lost(id, outbox.OpDelete)
-}
-
-// superseded reports whether the write being sent is no longer the one that is
+// superseded reports whether the entry being sent is no longer the one that is
 // queued: another process sent or judged it, or the file has been written
 // again, after this one listed the outbox. Sending it now would put an older
-// state over a newer one. The lease returned is the queued entry's own, so
-// that settling this write leaves that entry as it is.
-func (s sender) superseded(id string, op outbox.Op, content []byte) (string, bool) {
+// state over a newer one.
+func (s sender) superseded(id string, op outbox.Op, content []byte) bool {
 	e, ok := s.y.Box.Pending(id)
-	return e.Lease, !ok || e.Op != op || e.Content != string(content)
+	return !ok || e.Op != op || e.Content != string(content)
+}
+
+// reason is what git said about a refused push.
+func reason(err error) string {
+	return strings.TrimPrefix(err.Error(), gitref.ErrRaceLost.Error()+": ")
 }
 
 // refused reads what the ref holds after a refusal: its content and tip, both
@@ -96,8 +108,7 @@ func (s sender) refused(id, lease string, cause error) ([]byte, string, error) {
 		return nil, "", err
 	}
 	if tip == lease {
-		why := strings.TrimPrefix(cause.Error(), gitref.ErrRaceLost.Error()+": ")
-		return nil, "", fmt.Errorf("the remote refused it: %s", why)
+		return nil, "", fmt.Errorf("the remote refused it: %s", reason(cause))
 	}
 	return now, tip, nil
 }

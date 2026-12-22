@@ -1,6 +1,7 @@
 package refsync_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -293,7 +294,7 @@ func TestAnOlderSendDoesNotGoOverANewerWrite(t *testing.T) {
 	old, _ := wt.syncer.Pending(id)
 	setGoal(t, wt, id, "newer")
 	flushSent(t, wt)
-	if _, err := refsync.SendForTest(wt.syncer, id, []byte(old.Content), old.Lease); err != nil {
+	if _, err := refsync.SendForTest(wt.syncer, id, []byte(old.Content), old.Lease); !errors.Is(err, outbox.ErrSuperseded) {
 		t.Fatalf("a superseded send is reported: %v", err)
 	}
 	if now := onRemote(t, remote, id); !strings.Contains(now, "newer") {
@@ -449,24 +450,30 @@ func TestARefThatMovesDuringAWriteIsNotOverwritten(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			main, wt, id, remote := twoTrees(t)
-			if tc.waiting {
-				setGoal(t, wt, id, "bob's first")
-			}
-			ada := func() { // moves the ref both trees share
+			adaWrites := func() {
+				t.Helper()
 				if _, err := main.store.Mutate(id, func(tk *ticket.Ticket) error {
 					return tk.Doc().SetScalar(ticket.FieldContext, "ada's context")
 				}); err != nil {
 					t.Fatal(err)
 				}
-				flushSent(t, main)
 			}
 			if tc.movedBefore {
-				ada()
+				// Written before bob's, so that no stamp gives his file away as
+				// the older one, and sent after it.
+				adaWrites()
+			}
+			if tc.waiting {
+				setGoal(t, wt, id, "bob's first")
+			}
+			if tc.movedBefore {
+				flushSent(t, main) // moves the ref both trees share
 			}
 			other := refsync.New(wt.store, "origin", "bob")
 			if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
 				if !tc.movedBefore {
-					ada()
+					adaWrites()
+					flushSent(t, main)
 				}
 				got, err := other.Flush()
 				if err != nil || (len(got) == 1) != tc.waiting {
@@ -487,5 +494,104 @@ func TestARefThatMovesDuringAWriteIsNotOverwritten(t *testing.T) {
 				t.Error("the refusal is not on record")
 			}
 		})
+	}
+}
+
+// The ref holds an earlier write of this tree, so the entry is pushed a second
+// time, and that push is refused as well: by a teammate who wrote in between, or
+// by the server. Whatever the entry is, it stays queued, and the next send
+// judges it: sent once the server lets it, on file when the teammate won.
+func TestAnEntryRefusedAtItsSecondPushStaysQueued(t *testing.T) {
+	for _, op := range []outbox.Op{outbox.OpWrite, outbox.OpDelete} {
+		for _, by := range []string{"a teammate", "the server"} {
+			t.Run(string(op)+" "+by, func(t *testing.T) {
+				main, wt, id, remote := twoTrees(t)
+				ref := gitref.RefName(id)
+				old, err := wt.syncer.Repo.SHA(id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// ada's commit is on the remote, and not on the ref yet.
+				setGoal(t, main, id, "ada's")
+				flushSent(t, main)
+				adas, err := main.syncer.Repo.SHA(id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				run(t, remote, "git", "update-ref", ref, old)
+				rewindRef(t, wt, id, old)
+
+				setGoal(t, wt, id, "bob's first")
+				flushSent(t, wt)
+				rewindRef(t, wt, id, old) // the lease of what follows is stale
+				if op == outbox.OpWrite {
+					setGoal(t, wt, id, "bob's second")
+				} else if err := wt.syncer.RecordDelete(id); err != nil {
+					t.Fatal(err)
+				}
+				// A stale lease never reaches the server, so the hook sees the
+				// second push only.
+				script := "#!/bin/sh\nexit 1\n"
+				if by == "a teammate" {
+					script = "#!/bin/sh\nunset GIT_QUARANTINE_PATH\ngit update-ref " + ref + " " + adas + "\n"
+				}
+				hook := filepath.Join(remote, "hooks", "pre-receive")
+				if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(hook, []byte(script), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				got, err := wt.syncer.Flush()
+				if err != nil || len(got) != 1 || got[0].Outcome != outbox.Failed {
+					t.Fatalf("want it reported as not sent, got %+v, %v", got, err)
+				}
+				if _, ok := wt.syncer.Pending(id); !ok {
+					t.Fatal("it left the queue")
+				}
+
+				if err := os.Remove(hook); err != nil {
+					t.Fatal(err)
+				}
+				want, files := outbox.Sent, 0
+				if by == "a teammate" {
+					want, files = outbox.Rejected, 1
+				}
+				got, err = wt.syncer.Flush()
+				if err != nil || len(got) != 1 || got[0].Outcome != want {
+					t.Fatalf("want %s, got %+v, %v", want, got, err)
+				}
+				if n := len(wt.syncer.LostRaces()); n != files {
+					t.Errorf("%d on file, want %d", n, files)
+				}
+			})
+		}
+	}
+}
+
+// A delete that a newer write replaced leaves that write as it is queued, lease
+// included: nothing was deleted, so "no ref" is not what it builds on.
+func TestASupersededDeleteLeavesTheNewerWriteAlone(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
+	old, err := wt.syncer.Repo.SHA(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setGoal(t, wt, id, "first")
+	flushSent(t, wt)
+	rewindRef(t, wt, id, old)
+	if err := wt.syncer.RecordDelete(id); err != nil {
+		t.Fatal(err)
+	}
+	setGoal(t, wt, id, "newer")
+	if err := refsync.DeleteForTest(wt.syncer, id, old); !errors.Is(err, outbox.ErrSuperseded) {
+		t.Fatalf("want superseded, got %v", err)
+	}
+	if e, ok := wt.syncer.Pending(id); !ok || e.Lease != old || !strings.Contains(e.Content, "newer") {
+		t.Fatalf("the newer write changed: %+v", e)
+	}
+	flushSent(t, wt)
+	if !strings.Contains(onRemote(t, remote, id), "newer") {
+		t.Error("the newer write did not arrive")
 	}
 }

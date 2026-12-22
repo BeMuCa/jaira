@@ -14,3 +14,6 @@ func SetListBox(f func(*outbox.Box) ([]outbox.Entry, error)) (restore func()) {
 func SendForTest(y *Syncer, id string, content []byte, lease string) (string, error) {
 	return sender{y.Repo, y}.Write(id, content, lease)
 }
+
+// DeleteForTest is SendForTest for a delete.
+func DeleteForTest(y *Syncer, id, lease string) error { return sender{y.Repo, y}.Delete(id, lease) }

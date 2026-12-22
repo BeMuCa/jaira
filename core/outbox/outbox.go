@@ -551,6 +551,11 @@ type Result struct {
 	File string
 }
 
+// ErrSuperseded is a sender's answer for an entry that is no longer the queued
+// one: another process has dealt with it, or a newer write replaced it. There is
+// nothing to tell and nothing to take off the queue.
+var ErrSuperseded = errors.New("outbox: a newer write replaced this one")
+
 // Flush sends what it can and reports each entry.
 //
 // It stops at the first unreachable remote instead of walking the rest of the
@@ -576,6 +581,10 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 			if err := b.settle(e, &sha); err != nil {
 				return results, err
 			}
+			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
+		case errors.Is(sendErr, ErrSuperseded):
+			// Not this one's to settle: what is queued now, if anything is, keeps
+			// its lease and goes out by itself.
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
 		case errors.Is(sendErr, gitref.ErrRaceLost):
 			// A refused milestone or epic write stays queued: its caller merges
