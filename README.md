@@ -907,9 +907,10 @@ changes for anybody.
   the session cost). The mod keeps no status line of its own.
 - The frame lists the tickets waiting in a lane a person owns that are yours
   (their assignee is a name `jaira whoami` gives you) or nobody's, with
-  **Accept** (moves it to done in the ticket's own worktree; offered only
-  where the next lane ends the board, and refused while an item of the
-  definition of done is open) and **Give back** (asks in a pane of its own
+  **Accept** (moves it to its next lane in the ticket's own worktree, and is
+  refused while an item of the definition of done is open; where an agent
+  works that lane, the ticket's worker is told to go on, or a new one starts,
+  by the rule Give back follows) and **Give back** (asks in a pane of its own
   what is missing, notes it, moves it to in-progress and hands it to the
   worker that carried it while that is still cheaper, else to a new one).
   Three show at first; **+N more** opens the rest with their buttons, **show

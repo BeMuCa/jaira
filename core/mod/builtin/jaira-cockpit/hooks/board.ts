@@ -39,6 +39,9 @@ export type Waiting = {
   // end the work - a pull request, the signoff hold - and does a question
   // stop being what the ticket waits for.
   acceptEnds: boolean
+  // Whether an agent works acceptTo: only there does Accept hand the ticket
+  // to a worker. Not where the work ends, a person answers, or no one works.
+  acceptWakes: boolean
   // Where Give back moves it: the lane that does the work before the
   // person's lane it sits in (backLaneOf) - in-progress on the shipped
   // board, build before draft-approval on a video board (PGXJG0).
@@ -210,6 +213,7 @@ export function snapshotOf(
       acceptTo: next?.id ?? null,
       acceptVia: via,
       acceptEnds: next?.terminal === true,
+      acceptWakes: next !== undefined && next.agentic && next.terminal !== true && !isPersons(next),
       backTo: backLaneOf(lanes, t.status),
       assignee,
       // Before a review there are no review notes; after a later round's

@@ -391,7 +391,11 @@ time.
 
 The tab is decided about once, when the ticket comes back into a new round —
 given back from signoff or a human lane, a review comment, a failing CI run.
-The cockpit's Give back button decides by itself. When you send it back:
+The cockpit's Give back button decides by itself, and so does its Accept into
+a lane an agent works: the line it hands you names the worker that carries on
+(`worker that carried it …`, `worker new …`), so start none beside it. Where
+it says `worker none` or that the worker was not reached, do what the line or
+the ticket's note says. When you send it back:
 
 1. Ask the `workers` tool. The ticket's line ends in
    `next round: same worker (…)` or `next round: new worker (…)`. That is the

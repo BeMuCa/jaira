@@ -170,6 +170,15 @@ export function backMessage(ticket: string, lane: string, to: string, reason: st
   return `${TYPED_BY_COCKPIT} Ticket ${ticket} came back from ${lane} to ${to}. Reason: ${reason.replace(/\s*\n\s*/g, ' ')} - also a note on the ticket. Carry it on as before (jaira show ${ticket} --json).`
 }
 
+// What the worker is told when the person accepted the ticket into another
+// lane an agent works: it goes on there, nothing was asked to change.
+export function acceptedMessage(ticket: string, lane: string, to: string): string {
+  return `${TYPED_BY_COCKPIT} The person accepted ticket ${ticket}: ${lane} -> ${to}. Go on in ${to} - what the person decided is noted on the ticket (jaira show ${ticket} --json).`
+}
+
+// Who carries a ticket on after Give back or Accept.
+export type Who = 'old' | 'new' | 'none'
+
 export function isExpired(record: SessionRecord, now: number): boolean {
   return now - record.updatedAt > RECORD_MAX_AGE_MS
 }
