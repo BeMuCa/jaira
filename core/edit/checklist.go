@@ -40,7 +40,7 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 	if _, err := Writable(s, cur); err != nil {
 		return nil, err
 	}
-	wrote, err := s.Mutate(cur.ID, func(t *ticket.Ticket) error {
+	return s.Mutate(cur.ID, func(t *ticket.Ticket) error {
 		if err := stale(t, e.IfVersion); err != nil {
 			return err
 		}
@@ -67,13 +67,9 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 			body = next
 		}
 		t.Doc().SetBody(body)
-		return nil
+		// The body changed, so readiness may have too.
+		return setReady(t)
 	})
-	if err != nil {
-		return nil, err
-	}
-	// The body changed, so readiness may have too.
-	return refreshOwn(s, wrote)
 }
 
 // AddItems appends new items to a section, inside the right heading: a checkbox
@@ -95,7 +91,7 @@ func AddItems(s *ticket.Store, id string, sec ticket.Section, items []string) (*
 	if _, err := Writable(s, cur); err != nil {
 		return nil, err
 	}
-	t, err := s.Mutate(cur.ID, func(t *ticket.Ticket) error {
+	return s.Mutate(cur.ID, func(t *ticket.Ticket) error {
 		body := t.Doc().Body()
 		for _, text := range clean {
 			next, err := ticket.AddItem(body, sec, text)
@@ -105,13 +101,9 @@ func AddItems(s *ticket.Store, id string, sec ticket.Section, items []string) (*
 			body = next
 		}
 		t.Doc().SetBody(body)
-		return nil
+		// The definition of done feeds readiness.
+		return setReady(t)
 	})
-	if err != nil {
-		return nil, err
-	}
-	// The definition of done feeds readiness, so it has to be recomputed.
-	return refreshReady(s, t.ID)
 }
 
 // Section is the checklist a name addresses: dod, plan or after-done.

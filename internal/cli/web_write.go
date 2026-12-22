@@ -158,8 +158,15 @@ func (w *webSource) SetTags(id string, add, remove []string) error {
 	if len(add)+len(remove) == 0 {
 		return invalid("nothing to change: name tags to add or remove")
 	}
-	_, err := edit.Tag(w.s, id, add, remove, -1)
-	return w.saved(webErr(err))
+	res, err := edit.Tag(w.s, id, add, remove, -1)
+	if res == nil {
+		return webErr(err)
+	}
+	// The tags are in the file, so the answer is no failure (as CreateTicket).
+	if err != nil {
+		w.late.warn(res.Ticket.ID, fmt.Sprintf("%s has its tags, but a later step failed: %v. Fix that, then take the added tag off and put it on again: that puts it into the tag list.", ticket.Handle(res.Ticket.ID), err))
+	}
+	return w.saved(nil)
 }
 
 // SetMilestones is 'jaira milestone add' and 'rm' for one ticket: a ticket may
