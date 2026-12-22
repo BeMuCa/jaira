@@ -91,9 +91,9 @@ const GOES_ON = /(?<![\p{L}\p{N}])(?:now(?: in)?|moving on to|next:?|сейча�
 
 // A pull request that is open and waits for its checks, its review and its
 // merge, as jaira-role-pr reports it: the Overview shows all of that. Read off
-// the text as it was sent, every part of it has to be one of these two; a word
-// more - in backticks, a second address - may be an ask, and the message is
-// judged like any other.
+// the text as it was sent, every part of it has to be one of these two. Any
+// other message that names a pull request may hold an ask, and is never interim.
+const NAMES_PR = /(?<![\p{L}\p{N}])(?:PRs?|MRs?|(?:pull|merge)[ -]?requests?|пул+[ -]?реквест\p{L}*)(?![\p{L}\p{N}])|\/(?:pull|merge_requests)\/\d/iu
 // The ticket in front, told from a word ("Please:", "REVOKE:") by its digit; one
 // without a digit wakes.
 const PR_TICKET = /^(?=[A-Z]*[0-9])[0-9A-HJKMNP-TV-Z]{6}[\s:—–-]+/
@@ -121,7 +121,7 @@ export function kindOf(text: string, asks = false): Kind {
   // Code is quoted, not said, and so is an address.
   const said = text.replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, withoutAddress).replace(NO_QUESTIONS, ' ')
   if (hasOptions(said) || [ASKS, QUESTION_MARK, ADDRESSED, TROUBLE].some(sign => sign.test(said))) return 'needed'
-  if (said.length > INTERIM_CHARS) return 'unclear'
+  if (said.length > INTERIM_CHARS || NAMES_PR.test(text)) return 'unclear'
   // What is waited for may be a test; what stands after it in the same
   // sentence is said like anything else.
   const told = said.replace(EXIT_0, 'ok')

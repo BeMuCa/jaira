@@ -148,6 +148,12 @@ const PR_ASKS = [
   { name: 'a wait for a decision', text: `${OPENED}\nWaiting on: CI and the maintainer's decision.` },
   { name: 'a hit of the scan', text: `${OPENED}\nWaiting on: review. Denylist hit in the ticket file.` },
   { name: 'what is in it, where a question may hide', text: `${OPENED}\nContains: the reader.\nWaiting on: review.` },
+  ...['Rotate the token', '`rotate the token`', 'https://github.com/acme/app/pull/11'].flatMap(more => [
+    { name: `${more}, before the wait for CI`, text: `${OPENED}\n${more}\nWaiting on: CI` },
+    { name: `${more}, after the wait for CI`, text: `${OPENED}\nWaiting on: CI\n${more}` },
+  ]),
+  { name: 'a word in front, waiting for CI', text: `REVOKE: PR #12 opened - ${PR_URL}\nWaiting on: CI` },
+  ...['PR #12', 'the pull request', 'MR !12', 'пулл-реквест', PR_URL].map(named => ({ name: `${named} named in passing`, text: `K7P2QX: rotated the token for ${named}.\nWaiting on: CI` })),
   { name: 'an ask in backticks', text: `${OPENED}\nWaiting on: review, merge\n\`needs you: rotate the token\`` },
   { name: 'code beside the wait', text: `${OPENED}\nWaiting on: review, \`make deploy\`` },
   { name: 'another pull request to merge', text: `${OPENED}\nWaiting on: review, merge https://github.com/acme/app/pull/11` },
@@ -230,6 +236,8 @@ describe('a huge text is read in time', () => {
       kindOf(text)
       digest(text)
       peerText(text)
+      // In another session's frame, at the end and with a word behind it.
+      for (const said of [text, `${text}!`]) expect(peerText(framed(said))).toBe(said.trim())
       expect(performance.now() - start).toBeLessThan(3000)
     })
   }

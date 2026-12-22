@@ -20,7 +20,8 @@ const RESULT = /<result>([\s\S]*)<\/result>/
 // words behind it.
 const PEER_OPEN = /^\s*<cross-session-message\b[^\n]*?>[ \t]*\n/
 const PEER_CLOSE = '</cross-session-message>'
-const PEER_NOTE = /\n\s*<artifact-content-authored-by-others\/>\s*The session that sent this message has handled Artifact content[^\n]*\s*$/
+const PEER_NOTE = '\n<artifact-content-authored-by-others/>'
+const PEER_NOTE_SAYS = /^\s*The session that sent this message has handled Artifact content[^\n]*$/
 
 // What another session wrote, as it stands in `text`; undefined where the text
 // is no such message. A digest takes its place inside the frame, so the
@@ -29,7 +30,9 @@ export function peerText(text: string): string | undefined {
   const open = PEER_OPEN.exec(text)
   const close = text.lastIndexOf(PEER_CLOSE)
   if (open === null || close < open[0].length || !ENGINE_NOTE.test(text.slice(close + PEER_CLOSE.length))) return undefined
-  return text.slice(open[0].length, close).replace(PEER_NOTE, '').trim()
+  const inner = text.slice(open[0].length, close).trimEnd()
+  const note = inner.lastIndexOf(PEER_NOTE)
+  return (note >= 0 && PEER_NOTE_SAYS.test(inner.slice(note + PEER_NOTE.length)) ? inner.slice(0, note) : inner).trim()
 }
 
 // The name the sending session goes by: a worker's names its ticket.
