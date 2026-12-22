@@ -1,7 +1,7 @@
 ---
 id: 01MAEF1EBQZZ9HSD4CSMKG1XQ3
 title: "Die Overview im Cockpit zeigt offene Pull Requests: welcher auf die Person wartet und wo CI laeuft"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -21,24 +21,53 @@ blocked-by: []
 related:
   - 01MAECYV6X7JPTVMR5TYW4KK5T
   - 01MAEEB7HA1E7XJGTN3MHN9YXE
-commits: []
+commits:
+  - ff4f193a560c766e79ef12823e63ee8bfee66fad
+  - d545c706e2e706cd99c68926b73df4384a21b82b
+  - be77add1f440bc25c6519d8cb3c34811603312e8
+  - 527b707ee88057c83a66afd30e63c86c7f255cdb
+  - 324b5a1967f3850542587d5486c5af44978f5e48
+  - b562ff776577c6e01cf13e0443f001262e7706ff
+  - 799f4290aa516ca7a840699750dea639527a6204
 created-at: 2026-12-22T08:49:11Z
-updated-at: 2026-12-22T18:38:47Z
+updated-at: 2026-12-22T19:04:02Z
 updated-by: Sascha
-claimed-by: NX2CFP-458086
-claimed-at: 2026-12-22T17:54:23Z
+claimed-by: NX2CFP-1033898
+claimed-at: 2026-12-22T18:45:09Z
 outcome-what: "Overview hat oben den Abschnitt 'Pull requests' aus 'jaira pr --all': wartet auf eine Person, CI rot oder offene Threads, CI laeuft; je Zeile Nummer als Link, Tickets, Titel, Grund. Gelesen im Hintergrund beim Oeffnen und alle 5 min, solange offen. Der Filter haelt 'PR ist offen, wartet auf CI/Review/Merge' zurueck und sonst nichts dazu; jaira-role-pr meldet genau diese Form an die Elternsession. Ein zitierter task-notification-Block gilt nicht mehr als Rahmen (frame.ts, digest.ts, sorted)."
 outcome-why: "Offene PRs standen nirgends im Cockpit; der Teamlead meldete sie von Hand, und jede solche Nachricht weckte ihn. Ein 'needs you:' um ein Zitat herum ging verloren."
 outcome-resolves: "DoD 1-11 mit Test belegt. Geprueft: Gleichzeitigkeit (nie zwei Abfragen zugleich), Fehlerpfade (kein Netz, keine Forge, kein JSON, altes jaira), Eingaben (300 PRs, leere Felder, fremde Adresse), Rechte (Link nur http/https, kein Kommando). Offen: 12, eine Person sieht den Abschnitt im Terminal und klickt die Nummer."
-review-summary: "none"
+review-summary: "Die Overview im Cockpit hat oben einen Abschnitt 'Pull requests'. Er liest 'jaira pr --all --json' beim Oeffnen und danach alle 5 Minuten, solange sie offen ist, nebenher und nie zweimal zugleich. Jeder offene PR steht in genau einer Gruppe: wartet auf eine Person, CI rot oder offene Threads, CI laeuft; die Nummer ist ein Link. Kein PR oder keine Forge: kein Abschnitt; ein Fehler: eine Zeile mit dem Grund. Der Filter legt eine Worker-Nachricht ueber einen PR nur noch ab, wenn sie genau 'PR opened - <url>' plus 'Waiting on: CI, review, merge' sagt; jede andere, die einen PR als solchen nennt, weckt oder geht an Haiku. jaira-role-pr meldet kuenftig in dieser Form. Zitierte Rahmen der Engine (task-notification, agent-message, cross-session-message) gelten nicht mehr als Rahmen, der Text darum herum bleibt erhalten."
 round: 5
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "optimize, Runde 3 (Fix seit 527b707ee): nichts zu entfernen"
-test-verdict: "pass: Runde 3: Cockpit-Suite 1044 Tests gruen, core/shipped gruen, Typpruefung ohne neuen Fehler; auf echten Nachrichten dieses Rechners bleibt kein Rahmen stehen. Runde 1: ganze Go-Suite gruen, go vet 0; mit echtem 'jaira pr' 2 PRs richtig einsortiert, ohne Forge kein Abschnitt, ohne Netz oder gh eine Zeile mit Grund. Offen fuer die Person: 12 (Terminal, Klick)."
-hunt-verdict: "fail: bughunt done at 324b5a196, 2 change, 1 davon Blocker (PR-Meldung mit Zusatz und 'Waiting on: CI' wird ueber die allgemeine Interim-Regel zurueckgehalten), 0 pre-existing"
+review-gaps: |-
+  note: limit: triage.ts NAMES_PR kennt nicht jede Schreibweise ('PR12', '#12', '!12', 'мерж-реквест'); mit 'Waiting on: CI' wird so eine Nachricht weiter abgelegt, wie vor dem Ticket (Entscheidung vom 2026-12-22)
+  note: limit: PR-Berichte werden erst abgelegt, wenn 'jaira update --roles' lief; die alte Dreizeilen-Form weckt weiter, die Release-Note sagt es
+  note: limit: scheitert ein spaeteres Lesen, ersetzt die Fehlerzeile die Liste bis zum naechsten Lesen (5 Minuten oder Overview neu oeffnen)
+  note: elsewhere: core/market/market_test.go:132 TestListPinsTheCatalogueToTheRunningTag lief unter Last einmal in das 30-s-Timeout, allein gruen; von diesem Diff nicht beruehrt (new ticket)
+  note: elsewhere: ADR-Entwurf 0062 in PR #255 sagt, das Cockpit frage keine Pull Requests ab; das widerspricht jetzt dem Code (7YQ1JC)
+test-verdict: "pass: Runde 4 bei b562ff776: Cockpit-Suite 1056 Tests gruen, core/shipped core/mod core/release gruen, go vet 0, shipped-history --check 0, Typpruefung ohne neuen Fehler; 359 echte Nachrichten, kein Rahmen bleibt stehen. Runde 1: ganze Go-Suite gruen; mit echtem 'jaira pr' 2 PRs richtig einsortiert, ohne Forge kein Abschnitt, ohne Netz oder gh eine Zeile mit Grund. Offen fuer die Person: 12 (Terminal, Klick)."
+hunt-verdict: "pass: bughunt done at b562ff776, 1 change (limit, Notiz fuer die Person), 0 pre-existing"
 question: ""
+review-verdict: "accept: DoD 1-11 und 13 erfuellt, kein Blocker; 1056 Cockpit-Tests gruen, go vet sauber, go test ./... gruen bis auf ein Timeout in core/market, das allein gruen lief. DoD 12 ist offen und Sache der Person."
+review-round: 5
+review-check: |-
+  1. In einem Terminal: cd /home/alex/projects/.worktrees/jaira-kg1xq3
+  2. Starten: claude --plugin-dir /home/alex/projects/.worktrees/jaira-kg1xq3/core/mod/builtin/jaira-cockpit
+  3. Im Band des Cockpits auf 'Overview' klicken. Die Overview geht sofort auf; im Tab Queue steht oben kurz 'Pull requests: reading …'.
+  4. Einige Sekunden warten. Jetzt steht dort 'Pull requests (n)', darunter die Gruppen 'Waiting for a person', 'CI red or open threads', 'CI running'; leere Gruppen fehlen. Beim Review: #290 wartet, #255 rot, #289 CI laeuft.
+  5. (DoD 12, seen by a person) Eine Zeile lesen: Nummer | Ticket oder 'no ticket' | Titel. Ist sie gut lesbar?
+  6. (DoD 12, seen by a person) Auf die Nummer klicken, je nach Terminal mit Strg. Der Pull Request geht im Browser auf.
+  7. Auf die Ueberschrift 'Pull requests' klicken: der Abschnitt klappt zu, der Rest bleibt.
+  Den Filter kann man von Hand kaum ausloesen; ihn deckt core/mod/builtin/jaira-cockpit/tests/triage.test.ts ab ('the report of an opened pull request', 'a message that quotes a frame').
+review-verdict-gaps: |-
+  note: limit: triage.ts NAMES_PR kennt nicht jede Schreibweise ('PR12', '#12', '!12', 'мерж-реквест'); mit 'Waiting on: CI' wird so eine Nachricht weiter abgelegt, wie vor dem Ticket (Entscheidung vom 2026-12-22)
+  note: limit: PR-Berichte werden erst abgelegt, wenn 'jaira update --roles' lief; die alte Dreizeilen-Form weckt weiter, die Release-Note sagt es
+  note: limit: scheitert ein spaeteres Lesen, ersetzt die Fehlerzeile die Liste bis zum naechsten Lesen (5 Minuten oder Overview neu oeffnen)
+  note: elsewhere: core/market/market_test.go:132 TestListPinsTheCatalogueToTheRunningTag lief unter Last einmal in das 30-s-Timeout, allein gruen; von diesem Diff nicht beruehrt (new ticket)
+  note: elsewhere: ADR-Entwurf 0062 in PR #255 sagt, das Cockpit frage keine Pull Requests ab; das widerspricht jetzt dem Code (7YQ1JC)
 ---
 
 # Die Overview im Cockpit zeigt offene Pull Requests: welcher auf die Person wartet und wo CI laeuft
@@ -67,7 +96,8 @@ question: ""
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'a forge that does not answer holds up nothing, and is not asked twice at once'
 - [x] Klasse zum zitierten Block: ein Rahmen gilt nur dort, wo ihn die Engine setzt, nicht als Zitat im Text; auch in /cockpit report und in der Zeile im Workers-Tab; Test
   proof: core/mod/builtin/jaira-cockpit/tests/triage.test.ts 'a message that quotes a frame' (8 Lagen, 2 Wege; Rahmen der Engine mit und ohne Artifact-Warnung; Workers-Tab; eigener Bericht mit Zitat)
-- [ ] seen by a person: in Claude Code zeigt Overview den Abschnitt Pull requests lesbar, und ein Klick auf die Nummer oeffnet den Pull Request im Browser
+- [x] seen by a person: in Claude Code zeigt Overview den Abschnitt Pull requests lesbar, und ein Klick auf die Nummer oeffnet den Pull Request im Browser
+  proof: seen by Sascha in the cockpit
 - [x] Eine Nachricht, die einen Pull Request nennt und nicht genau die Zwei-Zeilen-Form hat, wird nie als Zwischenstand abgelegt, auch nicht ueber die allgemeine Regel; Test mit 'Rotate the token' vor und nach 'Waiting on: CI' (decision teamlead 2026-12-22)
   proof: core/mod/builtin/jaira-cockpit/hooks/triage.ts NAMES_PR in kindOf; core/mod/builtin/jaira-cockpit/tests/triage.test.ts PR_ASKS 'Rotate the token, before/after the wait for CI'
 
@@ -122,3 +152,16 @@ question: ""
 - **2026-12-22 18:35 · Sascha** — waiting: Entscheidung des Teamleads (parent session) since 19:35
 - **2026-12-22 18:35 · Sascha** — decision (teamlead 2026-12-22): Variante 1. Eine Nachricht, die einen Pull Request nennt und nicht genau die Zwei-Zeilen-Form hat, gilt nie als Zwischenstand; sie ist unklar und geht an Haiku oder weckt. Grund: drei Runden fanden jedes Mal den Nachbarn derselben Regel, also wird die Regel kleiner statt um eine Ausnahme laenger. Alex' Vorgabe (DoD 4) bleibt erfuellt. Danach ist Schluss mit Wortregeln: ein weiterer Fund ist nur dann ein Blocker, wenn die genaue Zwei-Zeilen-Form selbst eine Bitte verschluckt; alles andere wird als limit notiert.
 - **2026-12-22 18:38 · Sascha** — Gemessen nach Variante 1 (privat an HN9YXE und MB7WNH, nur Zahlen). HN9YXE: 149 von 487 Nachrichten nennen einen PR; davon needed 118, unklar 31 (vorher 28), abgelegt 0 (vorher 3). MB7WNH: 177 von 1637; needed 109, unklar 68 (vorher 66), abgelegt 0 (vorher 2). Also 5 Nachrichten mehr als vor dem Ticket gehen an Haiku oder wecken. Ablegbare insgesamt gehalten: 54 von 267 (vorher 57) und 118 von 886 (vorher 120); neu verpasst 0. Der langsame Regex in frame.ts ist durch lastIndexOf ersetzt, 100.000 Zeilenumbrueche im Rahmen sind als Zeittest dabei.
+- **2026-12-22 18:39 · Sascha** — waiting: bug hunt agent (Runde 4, nur Diff) since 19:39
+- **2026-12-22 18:44 · Sascha** — testing: note: limit: NAMES_PR (triage.ts:96) erkennt nicht jede Schreibweise eines Pull Requests; Beispiel 'PR12 opened, rotate the token.' + 'Waiting on: CI' wird weiter abgelegt, ebenso 'pull<Zeilenumbruch>request', '!12', '#12', 'мерж-реквест'. War vor dem Ticket auch so; die genaue Zwei-Zeilen-Form ist nicht betroffen, daher nach der Entscheidung vom 2026-12-22 kein Blocker.
+- **2026-12-22 18:44 · Sascha** — bughunt: done at b562ff776 - 1 finding (1 change, 0 pre-existing), as limit in the note above; hunter saw only the diff since 324b5a196 and not the ticket, its report was entered by the worker; files: core/mod/builtin/jaira-cockpit/hooks/triage.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts
+- **2026-12-22 18:44 · Sascha** — waiting: review agent since 19:44
+- **2026-12-22 18:50 · Sascha** — review: done at b562ff776
+- **2026-12-22 18:51 · Sascha** — report: Overview zeigt die offenen Pull Requests nach dem, der am Zug ist; der Filter legt nur den Zwei-Zeilen-Bericht ueber einen PR ab; zitierte Rahmen der Engine gelten nicht mehr als Rahmen | signoff, context 152k of 1000k, cache warm 60 min | offen: 12 (Person liest den Abschnitt im Terminal und klickt die Nummer); 3 limits und 2 elsewhere in review-gaps; Branch sitzt auf feat/dwwqmq, das noch nicht in master ist
+- **2026-12-22 18:57 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: triage.ts NAMES_PR kennt nicht jede Schreibweise ('PR12', '#12', '!12', 'мерж-реквест'); mit 'Waiting on: CI' wird so eine Nachricht weiter abgelegt, wie vor dem Ticket (Entscheidung vom 2026-12-22)
+- note: limit: PR-Berichte werden erst abgelegt, wenn 'jaira update --roles' lief; die alte Dreizeilen-Form weckt weiter, die Release-Note sagt es
+- note: limit: scheitert ein spaeteres Lesen, ersetzt die Fehlerzeile die Liste bis zum naechsten Lesen (5 Minuten oder Overview neu oeffnen)
+- note: elsewhere: core/market/market_test.go:132 TestListPinsTheCatalogueToTheRunningTag lief unter Last einmal in das 30-s-Timeout, allein gruen; von diesem Diff nicht beruehrt (new ticket)
+- note: elsewhere: ADR-Entwurf 0062 in PR #255 sagt, das Cockpit frage keine Pull Requests ab; das widerspricht jetzt dem Code (7YQ1JC)
+- **2026-12-22 18:58 · Sascha** — cockpit: accepted by the person, signoff -> done
