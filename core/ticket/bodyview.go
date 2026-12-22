@@ -75,7 +75,7 @@ func StripChecklistSections(body string) string {
 	hasItem := false
 	proofAt := 0 // 1-based line of the last item's proof
 	for i, line := range lines {
-		if walk[i].heading {
+		if walk[i].heading || noteStart.MatchString(line) {
 			hasItem = false
 			continue
 		}

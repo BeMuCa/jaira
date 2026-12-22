@@ -613,7 +613,9 @@ func checklistUnder(body string, sec Section) []DoDItem {
 	var out []DoDItem
 	open := false // a proof line here belongs to the last item
 	for i, line := range lines {
-		if walk[i].heading {
+		// A heading or a note's dated line ends the item above it, so a
+		// "proof:" line further down is not its proof.
+		if walk[i].heading || noteStart.MatchString(line) {
 			open = false
 			continue
 		}
