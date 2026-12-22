@@ -3677,7 +3677,7 @@ describe('give back with nothing to start a worker', () => {
     await ui.press({ key: 'acceptance-MG677R' })
     await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'fehlt' })
     expect(ran(w, 'herdr', 'tab', 'close')).toEqual([])
-    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toStartWith('cockpit: given back to nobody (no worker started) - old worker\'s prompt cache cold for 10 min; old tab left open; no spawn.sh found')
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toStartWith('cockpit: given back to nobody (no worker started) - old worker\'s prompt cache cold for 10 min; no spawn.sh found (jaira roles install); the old worker\'s tab MG677R/worker is still open')
   })
 })
 
@@ -7029,6 +7029,43 @@ describe('Accept in the middle of the board hands the ticket to a worker', () =>
       expect(spawns(w)).toHaveLength(1)
       expect(w.submitted[0]).toContain('worker new K7P2QX/worker')
     })
+  }
+
+  for (const states of [['-'], ['working', '-']]) {
+    test(`a tab at work whose pane says ${states.join(', then ')}: nobody started, everybody told to look there first`, async ($, on) => {
+      const w = midBoard(on, { store: record(5) })
+      w.tabs = [{ ...TAB, agent_status: 'working' }]
+      w.paneStates = [...states]
+      await startSession($)
+      await acceptIt($, w)
+      expect(ran(w, 'herdr', 'pane', 'send-keys')).toEqual([])
+      expect(ran(w, 'herdr', 'tab', 'close')).toEqual([])
+      expect(spawns(w)).toEqual([])
+      const reason = 'tab K7P2QX/worker was at work, but no claude runs in pane w1:p9 any more'
+      expect(w.toasts.at(-1)).toBe(`K7P2QX accepted: build; ${reason} - look there before you start a worker`)
+      expect(w.submitted).toEqual([`${HEAD}worker none for sure: ${reason} - look there before you start one`])
+      expect(note(w)).toBe(`cockpit: accepted by the person, script-approval -> build; goes on with nobody for sure - ${reason}; no second worker started`)
+    })
+  }
+
+  // The old worker rests in its tab, its cache cold, and nothing can replace it.
+  for (const [name, opts, branches] of [['no spawn.sh', { spawn: false }, []], ['several branches', {}, ['feat/k7p2qx', 'fix/k7p2qx']]] as const) {
+    for (const tabs of [[TAB], []]) {
+      test(`${name}, the old tab ${tabs.length > 0 ? 'open: toast, teamlead line and note name it' : 'gone: none is named'}`, async ($, on) => {
+        const w = midBoard(on, { store: record(70), ...opts })
+        w.tabs = [...tabs]
+        w.worktrees = 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n'
+        w.branches = [...branches]
+        await startSession($)
+        await acceptIt($, w)
+        untouched(w)
+        const open = "the old worker's tab K7P2QX/worker is still open"
+        for (const text of [w.toasts.at(-1), w.submitted[0], note(w)]) {
+          if (tabs.length > 0) expect(text).toContain(open)
+          else expect(text).not.toContain('still open')
+        }
+      })
+    }
   }
 
   test('a spawn.sh that fails with its tab up: everybody is told to look there first, nobody that no worker runs', async ($, on) => {
