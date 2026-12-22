@@ -1,7 +1,7 @@
 ---
 id: 01MACS596QTPXG0PV45817AV52
 title: jaira web leaves a zombie child after each hourly update check
-status: signoff
+status: done
 ready: true
 creator: Kinan
 goal: "The update check child process is reaped, so a long-running jaira web collects no zombies"
@@ -16,9 +16,12 @@ tags:
 blocked-by: []
 related: []
 follows: 01MA7ACSBQY1NWC65C1FJJMYP0
-commits: []
+commits:
+  - 2aea8c7c8a31b92a07550ae4a1006d3e8422ba0f
+  - 0c75e5a01c0fab83f0b5071104c2bb2d151cd5be
+  - 3f4b63a99824865fb055048a16e53ffe71ec81ca
 created-at: 2026-12-21T17:07:34Z
-updated-at: 2026-12-22T10:06:07Z
+updated-at: 2026-12-22T14:24:34Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-1592902
@@ -85,3 +88,4 @@ Read from the POSIX rule, not run on a Mac. The fix itself is right: 'go cmd.Wai
 - **2026-12-22 08:31 · Kinan** — testing: note: hunter's two pre-existing findings are another subject, filed as 2X6DMR (release override loopback bypass, security) and Q2GSG3 (future cache timestamp). Manual check done here with a build stamped main.version=0.0.1; no network needed: a local hanging proxy kept the refresh child alive.
 - **2026-12-22 08:38 · Kinan** — review: done at 84beab9c
 - **2026-12-22 10:06 · Kinan** — report: SpawnRefresh reaps its child, a running jaira web leaves no zombie | signoff, context unknown | open: follow-ups 2X6DMR (security, older), Q2GSG3; ps check not run on a Mac, CI does; merge is the teamlead's
+- **2026-12-22 14:24 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word

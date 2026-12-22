@@ -1,7 +1,7 @@
 ---
 id: 01MACRZY6JKNN0333MT38HWPKK
 title: "Web board: ticket address match, board without repo, keys while panel focused"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 goal: "Fix the three small web board edges review left on 2T196J, each with a test"
@@ -17,9 +17,13 @@ tags:
 blocked-by: []
 related: []
 follows: 01MA7AB0N5P69YHSDPQV2T196J
-commits: []
+commits:
+  - 99e1223d911ecb81a3c3b52a45b0b887795429a4
+  - ec8db0638cf9a78097854048f26cc17f9b77fa09
+  - 760c800691d7eb9a84d33bc7b0699ff7485f0a6a
+  - 84beab9ca9334f38802cfe3ebeaac3bf44ea31d7
 created-at: 2026-12-21T17:04:39Z
-updated-at: 2026-12-22T07:58:20Z
+updated-at: 2026-12-22T14:23:53Z
 assignee: Kinan
 updated-by: Kinan
 claimed-by: DZQ75T-515273
@@ -102,3 +106,4 @@ Merge: feat/cf12t1 also changes the UI, so core/web/ui/dist will conflict; rebui
 - **2026-12-22 07:53 · Kinan** — testing: note: the hunter's pre-existing finding (route.ts:79, q and me cleared on an address without a repo) is already filed as 9Z37Y5; nothing new filed. Seen on the page too: #/?board=two&q=one ends as #/<repo>/board?board=two.
 - **2026-12-22 07:57 · Kinan** — review: done at ec8db063
 - **2026-12-22 07:58 · Kinan** — report: lowercase handle and id prefix highlight the card, a board without a repo is kept, z and c are quiet with focus in the panel, m stays | signoff, context 134k of 1000k, cache warm 60 min after the last answer | nothing open; lost filter on an address without a repo is older, filed as 9Z37Y5
+- **2026-12-22 14:23 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word

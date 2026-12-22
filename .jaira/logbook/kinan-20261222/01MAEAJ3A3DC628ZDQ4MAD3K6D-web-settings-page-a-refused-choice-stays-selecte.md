@@ -1,7 +1,7 @@
 ---
 id: 01MAEAJ3A3DC628ZDQ4MAD3K6D
 title: "Web Settings page: a refused choice stays selected although it was not saved"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -18,9 +18,14 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAD5QC7QA7YAADA2KMCF12T1
-commits: []
+commits:
+  - 60f1f1e1a7be37f2de89558ca05241ca7d7cb3dd
+  - 65265fbc9cd5a733804490df3fd0a66e91729dd8
+  - fd20f159e9ed53bc9db4a16435c07f3dd514da66
+  - 8d110e524cd6f71372b79c874c2db40b76d49bbe
+  - 01e4b02111e801a370a66ed2edcadbec61937817
 created-at: 2026-12-22T07:30:54Z
-updated-at: 2026-12-22T14:18:40Z
+updated-at: 2026-12-22T14:25:41Z
 updated-by: Kinan
 claimed-by: DZQ75T-513609
 claimed-at: 2026-12-22T11:00:58Z
@@ -88,3 +93,4 @@ Checked for the same fault elsewhere: Theme cannot be refused; the ticket panel'
 - **2026-12-22 13:52 · Kinan** — bughunt: done at ebb050a7 - 0 findings, follow-up hunt: no change of this ticket's own since 14c52ae4, nothing read; files: core/web/ui/src/pages/settings/ui/SettingsPage.svelte
 - **2026-12-22 13:59 · Kinan** — review: done at ebb050a7
 - **2026-12-22 14:18 · Kinan** — report: a refused select goes back to the saved value; head ebb050a7 on umbrella a61456ca | signoff, context 271k of 1000k, cache warm 60 min after the last answer | nothing for a person; old refusal beside Saved filed as 739NXS
+- **2026-12-22 14:25 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word

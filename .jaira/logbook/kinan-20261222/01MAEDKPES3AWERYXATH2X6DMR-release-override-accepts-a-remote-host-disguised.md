@@ -1,7 +1,7 @@
 ---
 id: 01MAEDKPES3AWERYXATH2X6DMR
 title: Release override accepts a remote host disguised as loopback
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -17,9 +17,14 @@ tags:
 blocked-by: []
 related: []
 follows: 01MACS596QTPXG0PV45817AV52
-commits: []
+commits:
+  - e4d6c3bfed082e1b0601509a31befd2b476d27f2
+  - 3a6675033dad1ace8811198604d88a0d578fe554
+  - 34241251377d2cf710d1e6f567eb05de6a219bd6
+  - a61456ca6d5f30c7646c8982bfcb1355aa25eaf8
+  - 0536ad042839920c1a59ce0832c2dd915c7be292
 created-at: 2026-12-22T08:24:12Z
-updated-at: 2026-12-22T11:01:59Z
+updated-at: 2026-12-22T14:24:42Z
 updated-by: Kinan
 claimed-by: DZQ75T-226508
 claimed-at: 2026-12-22T09:48:32Z
@@ -96,3 +101,4 @@ Not part of this ticket: a redirect from https to plain http is followed by http
 - **2026-12-22 10:28 · Kinan** — review: done at 26ee752b
 - **2026-12-22 11:00 · Kinan** — testing: checks rerun on 84e39066 and green (build, gofmt, vet, race tests, npm test, e2e in both browsers; check-ticket-commits red on 6e724f62 only).
 - **2026-12-22 11:01 · Kinan** — report: fixed, reviewed and accepted on feat/2x6dmr, head 84e39066 | signoff, context unknown | open: nothing for this ticket; Kinan accepts it with the whole umbrella
+- **2026-12-22 14:24 · Kinan** — accepted by Kinan in the teamlead session on 2026-12-22 ("accept all tickets that are in signoff"); moved to done with --force on that word
