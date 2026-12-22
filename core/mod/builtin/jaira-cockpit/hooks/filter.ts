@@ -64,11 +64,18 @@ export function projectKeys(keys: readonly string[], project: string): string[] 
 // no project, so no project may show them.
 export const isUnscoped = (key: string) => /^report:[0-9A-Z]{6}$/.test(key)
 
-// A ticket's reports, newest first, cut to what is kept of each sort.
+// A ticket's reports, newest first, cut to what is kept of each sort. One
+// nobody read yet goes last: the conversation was pointed at it, while a short
+// one it read whole is kept as read.
 export function capped(reports: readonly Report[]): Report[] {
-  let shown = 0
-  let held = 0
-  return reports.filter(r => (r.held === true ? held++ < HELD_PER_TICKET : shown++ < REPORTS_PER_TICKET))
+  const oldest = (of: readonly Report[], n: number) => of.slice(Math.max(0, of.length - n))
+  const over = (rows: readonly Report[], cap: number) => {
+    const many = Math.max(0, rows.length - cap)
+    const read = many === 0 ? [] : oldest(rows.filter(r => r.seen === true), many)
+    return [...read, ...(many > read.length ? oldest(rows.filter(r => r.seen !== true), many - read.length) : [])]
+  }
+  const gone = new Set([...over(reports.filter(r => r.held === true), HELD_PER_TICKET), ...over(reports.filter(r => r.held !== true), REPORTS_PER_TICKET)])
+  return reports.filter(r => !gone.has(r))
 }
 
 // What went by since the conversation last heard anything, as the one line that
@@ -97,7 +104,7 @@ const HELD_SHOWN_MS = 24 * 60 * 60_000
 // most recent ticket first.
 export function heldOf(rows: ReadonlyArray<readonly [string, Report[]]>, now: number): { id: string; n: number }[] {
   return rows
-    .map(([k, reports]) => ({ id: ticketOfKey(k), n: reports.filter(r => r.held === true && r.seen !== true && now - Date.parse(r.at) < HELD_SHOWN_MS).length }))
+    .map(([k, reports]) => ({ id: ticketOfKey(k), n: reports.filter(r => r.held === true && r.brief === undefined && r.seen !== true && now - Date.parse(r.at) < HELD_SHOWN_MS).length }))
     .filter(x => x.n > 0)
 }
 

@@ -31,7 +31,7 @@ type World = {
   oldJaira: boolean
   // The repository's boards besides today's, as `jaira boards --json` names
   // them; one without lanes is a board whose `lanes --board` read fails.
-  boards: Record<string, { lanes?: unknown[]; tickets: unknown[] }>
+  boards: Record<string, { lanes?: unknown[]; tickets: unknown[]; next?: (string | object)[] }>
   asked: string[]
   answer: string
   model: string
@@ -483,7 +483,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     }
     if (cmd === 'gh' || cmd === 'glab') return ok(JSON.stringify(w.prs))
     if (cmd === 'jaira' && args[0] === 'next' && w.nextFails) return failed('jaira: board unreadable')
-    if (cmd === 'jaira' && args[0] === 'next') return ok(JSON.stringify({ count: w.next.length, tickets: w.next.map(x => (typeof x === 'string' ? { handle: x } : x)) }))
+    if (cmd === 'jaira' && args[0] === 'next') return ok(JSON.stringify({ count: w.next.length, tickets: (args.includes('--board') ? w.boards[args[args.indexOf('--board') + 1]!]?.next ?? [] : w.next).map(x => (typeof x === 'string' ? { handle: x } : x)) }))
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsFail !== undefined) return failed(w.tabsFail)
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsIncomplete !== undefined) return { value: { exitCode: 3, stdout: JSON.stringify({ result: { tabs: w.tabs } }), stderr: w.tabsIncomplete, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list') return ok(JSON.stringify({ result: { tabs: w.tabs } }))
@@ -3548,6 +3548,36 @@ describe('what a press costs the teamlead', () => {
     })
   }
 
+  test('Accept wakes for a ticket of another board that waited for this one', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.boards.video = { lanes: [{ id: 'cut', agentic: true, context: '', rejects_to: null }], tickets: [], next: [blockedBy('MG677R', 'cut')] }
+    await press($, w)
+    expect(w.submitted).toEqual([expect.stringContaining('can start now: T8QS1Y')])
+  })
+
+  const REPORT = (args: string) => ({ command: 'cockpit', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } }) as const
+  test('a report call that prints the press tells of it; one that does not leaves the word to the next message', async ($, on) => {
+    const w = world(on, { herdr: true })
+    await press($, w)
+    expect((await $.command.run(REPORT('report MG677R'))).text).toContain(LINE)
+    await $.prompt.submit({ text: 'eins', ...PERSON })
+    expect(w.contexts.at(-1)).toEqual([])
+    // Seen in the pane, by the person: the model has not heard of it.
+    const [key, rows] = [...w.store].find(([k]) => k.startsWith('report:'))!
+    w.store.set(key, (rows as object[]).map(r => ({ ...r, told: undefined, seen: true })))
+    expect((await $.command.run(REPORT('report MG677R'))).text).not.toContain(LINE)
+    await $.prompt.submit({ text: 'zwei', ...PERSON })
+    expect(w.contexts.at(-1)).toEqual([ASIDE])
+  })
+
+  test('a report call in another session leaves the word to the one that held it back', async ($, on) => {
+    const row = { at: '2026-12-22T10:00:00Z', origin: 'peer', session: 'other', text: 'x', held: true }
+    const w = world(on, { herdr: true, store: { 'report:/repo:T8QS1Y': [row] } })
+    await startSession($)
+    await $.command.run(REPORT('report T8QS1Y'))
+    expect(w.store.get('report:/repo:T8QS1Y')).toEqual([{ ...row, seen: true }])
+  })
+
   test('Give back wakes where no worker took it', async ($, on) => {
     const w = world(on)
     await startSession($)
@@ -3574,7 +3604,7 @@ describe('what a press costs the teamlead', () => {
     expect(w.contexts).toEqual([[`${ASIDE}; interim reports held back (/cockpit report <id>): T8QS1Y 1`]])
     await $.prompt.submit({ text: 'weiter', ...PERSON })
     expect(w.contexts.at(-1)).toEqual([])
-    const { text } = await $.command.run({ command: 'cockpit', args: 'report MG677R all', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report MG677R', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text).toContain(LINE)
   })
 
@@ -3604,7 +3634,7 @@ describe('what a press costs the teamlead', () => {
   })
 
   test('what another session held back is not told here', async ($, on) => {
-    const w = world(on, { herdr: true, store: { 'report:/repo:MG677R': [{ at: '2026-12-22T10:00:00Z', origin: 'cockpit', session: 'other', text: LINE, held: true, seen: true, brief: 'x' }] } })
+    const w = world(on, { herdr: true, store: { 'report:/repo:MG677R': [{ at: '2026-12-22T10:00:00Z', origin: 'cockpit', session: 'other', text: LINE, held: true, brief: 'x' }] } })
     await startSession($)
     await $.prompt.submit({ text: 'hallo', ...PERSON })
     expect(w.contexts).toEqual([[]])
@@ -3691,6 +3721,20 @@ describe('a ticket that waits for somebody', () => {
     w.boards.video.lanes = lanes
     await minutes(w, 5)
     expect(asked(w)).toHaveLength(1)
+  })
+
+  test('a question whose line never entered is told again', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    asks(w, { question: 'A or B?' })
+    w.drops = true
+    await startSession($)
+    await minutes(w, 4)
+    w.drops = false
+    const dropped = asked(w).length
+    await minutes(w, 4)
+    expect(dropped).toBeGreaterThan(0)
+    expect(asked(w)).toHaveLength(dropped + 1)
   })
 
   test('a question whose message arrived does not wake again', async ($, on) => {

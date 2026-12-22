@@ -174,7 +174,7 @@ const REAP_EVERY_MS = 10 * 60_000
 // What refreshBoard last read, for wakeForStalled: each board's lanes and
 // tickets as jaira printed them, and the Herdr tabs.
 // isWhole: no board was left out for a read that failed.
-let lastLook: { boards: { lanes: string; list: string }[]; isWhole: boolean; tabs: Tab[] } | undefined
+let lastLook: { boards: { name?: string; lanes: string; list: string }[]; isWhole: boolean; tabs: Tab[] } | undefined
 const STALLED_PREFIX = 'stalled:'
 const ASKED_PREFIX = 'asked:'
 // Questions seen on the board and not told yet, and since when: the worker
@@ -363,14 +363,15 @@ async function takeAside($: EngineInterface): Promise<{ line: string; undo: () =
 
 // A line of the cockpit's own that starts a turn. The engine runs no hook of
 // this mod on it, so what went by meanwhile is added here.
-async function wake($: EngineInterface, text: string): Promise<void> {
+// undo: what was marked as said for this line, taken back where it never entered.
+async function wake($: EngineInterface, text: string, undo?: () => Promise<void>): Promise<void> {
   const aside = await takeAside($)
   try {
     const r = await $.prompt.submit({ text: aside === undefined ? text : `${text}\n${aside.line}` })
-    if (r.drop !== undefined) await aside?.undo()
-  } catch {
-    await aside?.undo()
-  }
+    if (r.drop === undefined) return
+  } catch {}
+  await aside?.undo()
+  await undo?.().catch(() => undefined)
 }
 
 // What the person's press came to, for this session, the teamlead's: a line
@@ -379,7 +380,7 @@ async function wake($: EngineInterface, text: string): Promise<void> {
 async function tell($: EngineInterface, id: string, line: string, brief: string, outcome: Outcome): Promise<void> {
   if (ROUTE[kindOfPress(outcome)] === 'keep') {
     try {
-      return await keep($, id, { at: new Date().toISOString(), origin: 'cockpit', session: await sessionId($), text: line, held: true, seen: true, brief })
+      return await keep($, id, { at: new Date().toISOString(), origin: 'cockpit', session: await sessionId($), text: line, held: true, brief })
     } catch {}
   }
   void wake($, line)
@@ -418,22 +419,30 @@ async function reports($: EngineInterface, args: string): Promise<string> {
       const keys = projectKeys(await $.store.keys(), root).reverse()
       return listReports(await Promise.all(keys.map(async k => [k, await stored($, k)] as const)))
     }
-    return showReport(ticket, await readReports($, keyOf(root, ticket), true), all)
+    return showReport(ticket, await readReports($, keyOf(root, ticket), await toldBy($, all)), all)
   })
   await refreshHeld($)
   return shown
+}
+
+// What a report call tells this conversation: its own rows, and of those only
+// the ones it prints.
+async function toldBy($: EngineInterface, all: boolean): Promise<(r: Report) => boolean> {
+  const me = await sessionId($)
+  return r => isAside(r, me) && (all || r.seen !== true)
 }
 
 // A ticket's kept reports, marked read: shown once, the next report call
 // brings only what arrived after it. Call it under the lock. The mark is
 // best-effort: a store that refuses the write (full, I/O) still shows the
 // reports, which then come again on the next read.
-// told: the conversation itself reads them, so no later message tells of them.
-async function readReports($: EngineInterface, key: string, told = false): Promise<Report[]> {
+// isTold: which of them this conversation reads here, so that no later message
+// tells of them.
+async function readReports($: EngineInterface, key: string, isTold: (r: Report) => boolean = () => false): Promise<Report[]> {
   const kept = await stored($, key)
-  if (kept.some(r => r.seen !== true || (told && r.held === true && r.told === undefined))) {
+  if (kept.some(r => r.seen !== true || isTold(r))) {
     try {
-      await $.store.set(key, kept.map(r => ({ ...r, seen: true, ...(told && r.held === true ? { told: r.told ?? 'read' } : {}) })))
+      await $.store.set(key, kept.map(r => ({ ...r, seen: true, ...(isTold(r) ? { told: 'read' } : {}) })))
     } catch {}
   }
   return kept
@@ -515,8 +524,8 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   }
   const view: BoardView = snapshotOf(lanes.stdout, list.stdout, tabs, agents, me)
   const lists = [list.stdout]
-  const looked = [{ lanes: lanes.stdout, list: list.stdout }]
-  let isWhole = true
+  const looked: { name?: string; lanes: string; list: string }[] = [{ lanes: lanes.stdout, list: list.stdout }]
+  let isWhole = boards?.exitCode === 0
   // Every other board of the repository, each by its own lanes: a ticket
   // there waits in a lane today's board may not have. A board whose read
   // fails — a jaira whose lanes take no --board — is left out, not the band.
@@ -531,7 +540,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
       continue
     }
     lists.push(li.stdout)
-    looked.push({ lanes: l.stdout, list: li.stdout })
+    looked.push({ name, lanes: l.stdout, list: li.stdout })
     const other = snapshotOf(l.stdout, li.stdout, tabs, agents, me)
     view.waiting.push(...other.waiting)
     view.theirs.push(...other.theirs)
@@ -644,7 +653,7 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
     if (said !== undefined && said >= since) continue
     if (await othersToTell($, board.dir, id)) continue
     await $.store.set(key, since)
-    void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)))
+    void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)), () => $.store.delete(key))
   }
   const keys = (await $.store.keys()).filter(k => k.startsWith(STALLED_PREFIX))
   for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await $.store.delete(old)
@@ -676,7 +685,9 @@ async function wakeForQuestions($: EngineInterface): Promise<void> {
   }
   if (late.length === 0) return
   for (const a of late) await $.store.set(`${prefix}${a.id}`, a.question)
-  void wake($, t.toSessionAsked(late))
+  void wake($, t.toSessionAsked(late), async () => {
+    for (const a of late) await $.store.delete(`${prefix}${a.id}`)
+  })
 }
 
 // Whether the ticket's parent session is another one and still listens: what
@@ -1192,17 +1203,23 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
 async function afterAccept($: EngineInterface, id: string, terminal: string, dir: string): Promise<{ said: string[]; outcome: Outcome }> {
   if (!board) return { said: [], outcome: {} }
   const step = await prAfterAccept($, board, id, terminal)
-  const next = await run($, ['jaira', 'next', '--all', '--json'], dir, 30_000)
-  const startable = next?.exitCode === 0 ? unblockedBy(next.stdout, lastLook?.boards[0]?.lanes ?? '', id) : undefined
+  // next reads one board, and a ticket may wait for one on another.
+  const waited = await Promise.all((lastLook?.boards ?? [{ lanes: '' }]).map(async b => {
+    const next = await run($, ['jaira', 'next', '--all', ...('name' in b && b.name !== undefined ? ['--board', b.name] : []), '--json'], dir, 30_000)
+    return next?.exitCode === 0 ? unblockedBy(next.stdout, b.lanes, id) : undefined
+  }))
+  const isRead = !waited.includes(undefined)
+  const startable = waited.flatMap(ids => ids ?? [])
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)
   const owed = shown?.exitCode === 0 ? owedOf(shown.stdout) : []
   return {
     said: [
       ...(step.said === '' ? [] : [step.said]),
-      ...(startable === undefined ? [t.nextUnread] : startable.length > 0 ? [t.startable(startable)] : []),
+      ...(startable.length > 0 ? [t.startable(startable)] : []),
+      ...(isRead ? [] : [t.nextUnread]),
       ...(owed.length > 0 ? [t.afterDone(owed)] : []),
     ],
-    outcome: { startable: startable ?? [], open: owed.length > 0, wrong: step.wrong || startable === undefined },
+    outcome: { startable, open: owed.length > 0, wrong: step.wrong || !isRead },
   }
 }
 

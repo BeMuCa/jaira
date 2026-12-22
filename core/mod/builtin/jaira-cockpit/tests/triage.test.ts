@@ -4,7 +4,7 @@ import { stalledOf } from '../hooks/board.ts'
 import { digest } from '../hooks/digest.ts'
 import { peerText } from '../hooks/frame.ts'
 import { capped, HELD_PER_TICKET, heldOf, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
-import { kindOf } from '../hooks/triage.ts'
+import { kindOf, ROUTE } from '../hooks/triage.ts'
 
 // What another session's message looks like when it arrives.
 const framed = (text: string, name = 'jaira-k7p2qx-1a') =>
@@ -18,7 +18,7 @@ const INTERIM = [
   'K7P2QX testing: critique и optimize пройдены; waiting: bug hunt (subagent) и полный go test -race. Вопросов нет.',
   'K7P2QX waiting: review (fresh agent, herdr tab). Testing: hunt round 1 found a heading escaping the gate - fixed; round 2: 1 edge left as note.',
   'K7P2QX: critique fertig, nichts gefunden. Warte auf den Bug-Hunt-Agenten (Hintergrund).',
-  'K7P2QX in-progress готово: папка без .git сохраняется, строк с пустым именем нет. Идёт critique.',
+  'K7P2QX in-progress готово: папка без .git сохраняется, пустые имена пропущены. Идёт critique.',
   'K7P2QX: PR opened - https://github.com/acme/app/pull/12\nWaiting on: CI and review.',
 ]
 
@@ -39,8 +39,27 @@ const NEEDED = [
   { name: 'a status line', text: 'Waiting: nothing, no agent.\njaira: K7P2QX in-progress -> signoff · branch: feat/k7p2qx · commits: - · gates: ok · notes: 0 · verdict: approve' },
 ]
 
+// The ways to say that something broke have no end to list: what is said of a
+// test, a build or a check has to say it went well, and nothing is denied.
+const BROKEN = [
+  '3 tests failing on Windows. Waiting: CI.',
+  'TestX fails on Windows. Waiting: CI.',
+  'go test schlägt fehl. Warte auf den Testlauf.',
+  'тесты не проходят. Жду CI.',
+  'spawn.sh crashes on start. Waiting: fresh review agent.',
+  "spawn.sh doesn't start. Waiting: bug hunt agent.",
+  'tests do not compile. Waiting: CI.',
+  'der Build geht nicht. Warte auf CI.',
+  'CI kaputt. Jetzt critique.',
+  'сборка сломалась. Жду CI.',
+  'the suite hangs. Now in testing.',
+  'tests explode, now in testing',
+  'merge conflict in register.tsx. Waiting: CI.',
+  'this needs a human look. Waiting: review agent.',
+]
+
 const UNCLEAR = [
-  { name: 'no wait at all', text: 'K7P2QX: rebased onto master, no conflicts.' },
+  { name: 'no wait at all', text: 'K7P2QX: rebased onto master.' },
   { name: 'a wait for a person', text: 'K7P2QX done. Waiting: the maintainer to start the agent.' },
   { name: 'a wait for nobody named', text: 'K7P2QX done. Waiting: Kim.' },
   { name: 'a wait for an answer beside one for an agent', text: 'K7P2QX. Waiting: bug hunt agent. Waiting: a reply from the parent.' },
@@ -52,6 +71,7 @@ const UNCLEAR = [
 describe('kindOf', () => {
   for (const text of INTERIM) test(`interim: ${text.slice(0, 60)}`, () => expect(kindOf(text)).toBe('interim'))
   for (const c of NEEDED) test(`needed: ${c.name}`, () => expect(kindOf(c.text)).toBe('needed'))
+  for (const text of BROKEN) test(`goes through: ${text}`, () => expect(ROUTE[kindOf(`K7P2QX: ${text}`)]).toBe('teamlead'))
   for (const c of UNCLEAR) test(`unclear: ${c.name}`, () => expect(kindOf(c.text)).toBe('unclear'))
 })
 
@@ -146,7 +166,7 @@ const LONG = 'The parser reads the header twice, and the second read starts wher
 describe('what the teamlead reads', () => {
   test('a short message arrives whole, once', async ($, on) => {
     const { entered } = session(on)
-    const text = framed('K7P2QX: rebased onto master, no conflicts.')
+    const text = framed('K7P2QX: rebased onto master.')
     expect((await $.session.receive({ origin: PEER, text })).text).toBe(text)
     expect((await $.prompt.submit({ text, origin: PEER, wait: false })).text).toBe(text)
     expect(entered).toEqual([text, text])
@@ -199,6 +219,10 @@ describe('the kept messages', () => {
     const kept = capped([...Array.from({ length: 50 }, (_, i) => row(true, i)), ...Array.from({ length: 12 }, (_, i) => row(false, i))])
     expect(kept.filter(r => r.held)).toHaveLength(HELD_PER_TICKET)
     expect(kept.filter(r => !r.held)).toHaveLength(REPORTS_PER_TICKET)
+  })
+  test('short ones read whole never push out one the conversation was pointed at', () => {
+    const kept = capped([...Array.from({ length: 30 }, (_, i) => ({ ...row(false, i), seen: true })), row(false, 99)])
+    expect(kept.map(r => r.text)).toEqual([...Array.from({ length: REPORTS_PER_TICKET - 1 }, (_, i) => `${i}`), '99'])
   })
   test('the band counts what is held, unread and of the last day', () => {
     const rows = [['report:/repo:K7P2QX', [row(true, 1), row(false, 2), { ...row(true, 3), seen: true }]], ['report:/repo:T8QS1Y', [row(false, 1)]]] as const

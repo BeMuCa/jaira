@@ -44,13 +44,19 @@ const hasOptions = (text: string) => {
   return first >= 0 && /\s2[.)]\s/.test(text.slice(first))
 }
 // Said to the reader, or in need of somebody.
-const ADDRESSED = words('needs you, you, your, please, bitte, dich, dir, dein*, Ihnen, вы, вас, вам, ваш*, прошу, сообщаю, нужн*, approval, approve*, permission*, login, freigabe, genehmigung, одобр*, разрешени*')
+const ADDRESSED = words('needs you, needs a, need a, needs human, you, your, please, bitte, dich, dir, dein*, Ihnen, вы, вас, вам, ваш*, прошу, сообщаю, нужн*, approval, approve*, permission*, login, freigabe, genehmigung, одобр*, разрешени*')
 // Broken or stopped, beyond the words isFailure reads.
-const TROUBLE = words("error*, broken, blocked, stuck, cannot, can't, refuse*, denied, red, rot, fehler*, blockiert, verweigert, scheiter*, ошибк*, упал*, красн*, не удал*, не могу, не пускает, заблокирован*, завис*, отказ*")
+const TROUBLE = words("error*, fail*, lost, lose, loses, verloren, потерян*, crash*, conflict*, hang, hangs, hung, timeout*, timed out, panic*, wrong, schlägt, schlagen, fehl, konflikt*, abstürz*, abgestürzt, hängt, конфликт*, пада*, сломан*, broken, blocked, stuck, cannot, can't, refuse*, denied, red, rot, fehler*, blockiert, verweigert, scheiter*, ошибк*, упал*, красн*, не удал*, не могу, не пускает, заблокирован*, завис*, отказ*")
 
 // What the worker waits for, up to the end of that sentence. A dot inside a
 // word or a number ends none.
 const WAITS = /(?<![\p{L}\p{N}])(?:waiting(?: on| for)?|warte(?: noch)?(?: auf)?|wartet auf|жду|ожидаю)(?![\p{L}\p{N}])\s*:?\s*([^\n]*?)(?=[.!](?:\s|$)|\n|$)/giu
+// Broken in so many words has no end to list. So what is said about tests, a
+// build or a check has to say that it went well, and nothing anywhere may be
+// denied: "not green yet" is no news of a success.
+const CHECKED = words('test*, suite, build*, compil*, kompil*, lint*, gate*, vet, check*, CI, pipeline, тест*, сборк*, проверк*')
+const WENT_WELL = words('done, finished, complete*, pass, passed, passes, passing, green, clean, ok, fixed, added, updated, exit 0, exit code 0, rc=0, rc 0, without, fertig, durch, erledigt, bestanden, grün*, sauber*, behoben, gefixt, ergänzt, ohne, готов*, пройден*, прош*, зелён*, зелен*, чист*, исправлен*, добавлен*, без')
+const DENIED = words("not, never, \\p{L}*n't, \\p{L}*n’t, nicht, kein*, nie, не, нет, нельзя")
 // An agent or a machine ends that wait by itself …
 const BY_ITSELF = words('agent*, subagent*, агент*, субагент*, fresh review, frische* review, свеж* review, hunt, hunter, bughunt, багхант, critique, optimize, go test, test run, test suite, testlauf, тест*, CI')
 // … a person does not, whatever else the sentence names.
@@ -72,6 +78,8 @@ export function kindOf(text: string, asks = false): Kind {
   const said = text.replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(NO_QUESTIONS, ' ')
   if (hasOptions(said) || [ASKS, QUESTION_MARK, ADDRESSED, TROUBLE].some(sign => sign.test(said))) return 'needed'
   if (said.length > INTERIM_CHARS) return 'unclear'
+  const sentences = said.replace(WAITS, ' ').replace(GOES_ON, ' ').split(/\n|(?<=[^.\s][.!;])\s/)
+  if (sentences.some(l => DENIED.test(l) || (CHECKED.test(l) && !WENT_WELL.test(l)))) return 'unclear'
   const waits = [...said.matchAll(WAITS)].map(m => m[1]!)
   if (waits.length === 0) return GOES_ON.test(said) ? 'interim' : 'unclear'
   const isOwn = (wait: string) => (pr && PR_WAIT.test(wait)) || (BY_ITSELF.test(wait) && !BY_A_PERSON.test(wait))
