@@ -71,8 +71,8 @@ export async function act(repo: string, id: string, name: string, fn: () => Prom
 
 // A button that posts to the ticket. repo and id are the ones at the click: the
 // write runs in line, maybe after another ticket is open.
-export const post = (repo: string, id: string, name: string, path: string, body?: unknown) =>
-  act(repo, id, name, () => send(repo, id, 'POST', path, body));
+export const post = (repo: string, id: string, name: string, path: string, body?: unknown, milestone?: string) =>
+  act(repo, id, name, () => send(repo, id, 'POST', path, body), milestone);
 
 export const busyOf = (repo: string, id: string, name: string) => !!under[`${at(repo, id)}/${name}`];
 export const refusalOf = (repo: string, id: string, name: string) => refusals[`${at(repo, id)}/${name}`] ?? '';

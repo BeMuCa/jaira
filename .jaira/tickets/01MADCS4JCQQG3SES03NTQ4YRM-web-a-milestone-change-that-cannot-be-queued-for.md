@@ -1,7 +1,7 @@
 ---
 id: 01MADCS4JCQQG3SES03NTQ4YRM
 title: "Web: a milestone change that cannot be queued for the remote is reported as saved"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,20 +19,15 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T22:50:27Z
-updated-at: 2026-12-22T08:55:01Z
+updated-at: 2026-12-22T09:06:01Z
 updated-by: Kinan
-claimed-by: DZQ75T-2040320
-claimed-at: 2026-12-22T08:49:05Z
+claimed-by: DZQ75T-2187518
+claimed-at: 2026-12-22T08:58:11Z
 outcome-what: "Answers carry not_queued; the ticket panel keeps that warning per ticket and milestone with a Dismiss button, apart from the failed-push notice; dist rebuilt, spec and release note updated."
 outcome-why: "A warning that a change was not queued vanished at the next write that went through, though nothing resends the first one."
 outcome-resolves: "DoD 5: notices.test.ts and the e2e case in move.e2e.ts; Go tables check not_queued. Checked: concurrency (warnings keyed per repo, ticket and milestone, writes of a ticket run in line), error paths (refused write leaves warnings alone), input (not_queued absent, alone, joined), permissions unchanged."
-review-summary: "A milestone change made on the web page is saved in a file and then queued for the remote. When the queueing failed, the page used to answer as if all was well, and the next fetch silently undid the change. Now the answer stays 200 but carries push_error: which milestone, the cause, and \"wait for the next fetch, make it again if it is gone\". This holds for putting a ticket in or out of a milestone and for create, edit, connect, colour and unplace on the roadmap. The error travels with its own request, so two requests cannot swap texts, and it is joined to a failed push by \"; \". Refusals keep 400, 404 and 409. The change itself is not sent later; the text says so."
-review-gaps: |-
-  note: edge: the warning does not last until the person can act on it: notices.ts:3-6 drops it on the next clean write of any ticket in the repository, and replaces it when a second pick on the same ticket fails too; run on a scratch board, two failed picks, both gone after the fetch, only the last one named. Needs a rule for when it ends (keep it apart from push failures, collect per milestone); accepted as a known limit before the work, and best done once for both pages
-  note: elsewhere: core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte:92 (file of feat/cf12t1) replaces its notice on every write in the same way; same fix, new ticket
-  note: edge: one write of several milestone files names only the first that was not queued (core/milestone/write.go:183 EditAll, :447 saveAll). The page reaches it by unplacing a milestone with successors; repeating the whole action restores all when all failed. Fix: carry every name in the RecordError, which also changes the CLI and terminal text
-  note: elsewhere: core/milestone/roadmap.go:173 a rename that was not queued goes unmentioned when the rest of the same edit is refused; there before this change, new ticket
-  note: elsewhere: core/milestone/write.go lockAndMigrate: a later write can undo an unqueued one before any fetch, when the file equals an older state of its ref; there before this change, new ticket
+review-summary: "none"
+review-gaps: "Pickers.svelte milestone() repeated what post already does: folded into post, which now takes the milestone. Left: pushFailure (tied to the '; ' join in core/web/write.go, but keeps each text shown once), and the pushError join, both needed. No dead code. dist rebuilt."
 test-verdict: "pass: at 84beab9c go vet and go test -race -count=1 RC=0 (42 ok), npm test 449/449, dist rebuilt identical, e2e 56/56 Chromium and Firefox; DoD 1-4 checked; real jaira web with queue broken: add, remove, create, edit, connect, colour, unplace answer 200 + push_error, 404/409 unchanged, after repair + fetch the change is gone and making it again reaches the second clone, a new milestone arrives without repeat; parallel healthy writes both land; parallel unqueued removes can undo one (older catch-up, noted)"
 hunt-verdict: "pass: bughunt done at 84beab9c, 2 marked change (accepted limit; API-only under-report; both noted, neither a blocker), 1 pre-existing (note for the person)"
 review-verdict: "accept: all four criteria hold in the code, in go test -race and on a running jaira web; no blocker. The warning can disappear before the person acts on it, that is the note to read first"
@@ -133,3 +128,6 @@ Let stand, not blocking: (1) saving the same change again before the next fetch 
 - **2026-12-22 08:40 · Kinan** — decision (teamlead 2026-12-22): (1) the hunt finding on core/web/ui/src/features/edit-ticket/model/notices.ts:7 is fixed in this ticket, in one more round. A 'could not be queued' warning is not cured by another write that goes through, because nothing resends the first one and the next fetch removes the change. It stays until the person dismisses it or the same write succeeds. A failed-push notice keeps today's rule. Test in notices.test.ts. RoadmapPage.svelte:92 belongs to feat/cf12t1: same fix here if that branch is in the umbrella by then, else a follow-up ticket. (2) limit: several milestones in one write name only the first not queued (core/milestone/write.go:183): left as it is.
 - **2026-12-22 08:40 · Kinan** — correction to the decision note, point (2) (teamlead 2026-12-22): the limit stays, but not only an API caller reaches it. The roadmap page does too, by unplacing a milestone with successors (core/milestone/write.go:447 saveAll); then only the first milestone that could not be queued is named. Repeating the whole action restores all when all failed.
 - **2026-12-22 08:54 · Kinan** — Round 2: the answer carries not_queued beside push_error (ticket and roadmap routes). Panel keys warnings by ticket and milestone; the milestone is the one Pickers sent, so no id comes back from the server. A second unqueued write of the same milestone replaces its own text (same file, same advice); another milestone adds one. Roadmap page follow-up: 63W0N2.
+- **2026-12-22 08:58 · Kinan** — critique round 2: no finding on d5efd53a. When a warning ends: only by Dismiss, or by a write of the same milestone on the same ticket that answers without not_queued. Tags, notes, epics, a refused write, another repository and the same milestone from another ticket leave it. Another ticket's queued write does send the whole file, so the first warning can then be out of date; it stays until dismissed, which is the safe side. Delete is refused while a milestone holds the ticket. Keys use the milestone ID, so a rename changes nothing. A failed push at the same time shows its own text once, in the other notice.
+Limit, let stand: an add of a ticket the file already lists changes no bytes (core/milestone/write.go editLocked), so it queues nothing and answers clean, and that would clear the warning. The picker sends the opposite of what it shows, so it takes a list that is out of date to get there.
+tsc --noEmit: two errors, create-ticket/model/draft.svelte.ts:14 and vite.config.ts:1. Both files are unchanged against origin/feat/web-board, so older than this branch.
