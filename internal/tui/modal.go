@@ -85,6 +85,12 @@ func (m *Model) underlying(md mode) string {
 		return m.renderDetail()
 	case modeLaneFocus:
 		return m.renderLaneFocus()
+	case modeEdit:
+		// A refused save: the editor, with what was typed, stays in view.
+		if m.follow != nil {
+			return m.renderSplit()
+		}
+		return m.renderEdit()
 	case modePipeline:
 		return m.renderPipeline()
 	case modeLinks:

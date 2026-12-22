@@ -127,6 +127,18 @@ one the real move would have returned.`,
 				commits = append(commits, out.Commits...)
 			}
 
+			// Both can come from a lane agent's output and are shown in one
+			// row. Cleaned before anything is staged, so a refused text stops
+			// the move and the dry run before a write.
+			if executedBy, err = edit.CleanLine("executed-by", executedBy); err != nil {
+				return err
+			}
+			for i := range commits {
+				if commits[i], err = edit.CleanLine("a commit", commits[i]); err != nil {
+					return err
+				}
+			}
+
 			// Idempotent: re-running a satisfied move is a no-op success rather
 			// than an error, because parallel agents retry.
 			if t.Status == to && question == "" && reason == "" && what == "" && why == "" && resolves == "" && len(commits) == 0 {

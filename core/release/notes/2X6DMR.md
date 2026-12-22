@@ -1,0 +1,1 @@
+- ! Use https, or plain http to localhost, 127.0.0.1 or [::1] without a user name, in JAIRA_RELEASE_API, JAIRA_RELEASE_DOWNLOADS and JAIRA_MARKET_API: an http address with a user name in front of the host is ignored now.

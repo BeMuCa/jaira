@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -47,6 +48,11 @@ repair those first, or pass --force and accept the board it leaves.`,
 				return line
 			})
 			if err != nil {
+				// Only the command has --force, so only it offers it.
+				var r *edit.Refusal
+				if errors.As(err, &r) && r.Reason == "referenced" {
+					r.Message += ", or pass --force"
+				}
 				return err
 			}
 			handle := ticket.Handle(t.ID)

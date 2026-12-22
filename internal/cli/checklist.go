@@ -234,6 +234,10 @@ func setOption(cmd *cobra.Command, id, name string, on bool) error {
 	if err != nil {
 		return err
 	}
+	// Cleaned before the lookup, so a second call finds the item the first made.
+	if name, err = edit.CleanLine("the option", name); err != nil {
+		return err
+	}
 	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
 		body := t.Doc().Body()
 		// Add the option if the ticket has never heard of it, so turning a step on

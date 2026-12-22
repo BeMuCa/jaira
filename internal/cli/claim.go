@@ -70,6 +70,9 @@ another session is actively renewing is refused.`,
 			if err != nil {
 				return err
 			}
+			if sessionID, err = edit.CleanLine("the session id", sessionID); err != nil {
+				return err
+			}
 			if sessionID == "" {
 				sessionID = session.DefaultID()
 			}

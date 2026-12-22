@@ -342,7 +342,7 @@ func (w *webSource) RemoveLane(id string) (*web.LaneEditorData, error) {
 		return nil, err
 	}
 	if _, err := lane.Remove(w.root, set, w.s, id); err != nil {
-		if strings.Contains(err.Error(), "cannot be removed") {
+		if strings.Contains(err.Error(), "cannot be removed") || errors.Is(err, lane.ErrManyLaneFiles) {
 			return nil, fmt.Errorf("%w: %w", err, web.ErrConflict)
 		}
 		return nil, err
