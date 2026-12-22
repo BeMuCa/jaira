@@ -1,7 +1,7 @@
 ---
 id: 01MAEDCP4HME4110PWX62AYQY0
 title: Offene Fragen stehen vollstaendig im Cockpit und ueberleben den Wechsel der Teamlead-Session
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -26,22 +26,51 @@ related:
   - 01M8537VMKP5N8TJ2YC91M3X77
 commits:
   - 4e79a74f277181a0d99e60396ff17760d0cd856d
+  - 0742ba4d7a7f2f44bb00474e3f3022c3d4dfb25f
+  - ee0d5b3716d57c26bfaa5d9de3016ef5a7a562d6
+  - 2dba8ec679a4fd32898b431a424bef0581185d5d
+  - 52e982da3988f00cee5f412f57e24b7631212ce6
+  - 37d86cfde5bbc1eb088cb1498be7d96f9a3492f1
 created-at: 2026-12-22T08:20:22Z
-updated-at: 2026-12-22T12:29:32Z
+updated-at: 2026-12-22T18:03:38Z
 updated-by: Sascha
-claimed-by: NX2CFP-650285
-claimed-at: 2026-12-22T10:42:08Z
+claimed-by: NX2CFP-358297
+claimed-at: 2026-12-22T12:48:52Z
 outcome-what: "Fragen im Block 'needs you: <TICKET> | <Frage>' und aus AskUserQuestion kopiert das Cockpit woertlich ohne Modell; Liste gilt pro Projekt mit Vergleich beim Schreiben; eine Antwort trifft genau die gesehene Frage und steht als answer:-Notiz am Ticket; jede Frage als JSON unter ~/.jaira/questions; Erinnerungszeile fuers Modell; Rolle, README, Release-Note, CI-Pin 2.1.355"
 outcome-why: Offene Fragen gingen im Teamlead-Chat unter und starben mit der Session
 outcome-resolves: "DoD 1-14, 16, 17 mit Tests belegt; alle 9 Funde des Bughunts behoben. Offen: Punkt 15, eine Person sieht das Fenster im Terminal"
-review-summary: none
-review-gaps: "none (round 3 read the fix alone; round 1 replaced a private whitespace helper with board.ts oneLine)"
-test-verdict: "pass: at 2dba8ec67 mod suite 896 green on 2.1.355; go vet, core/mod, core/release, core/shipped and core/role skill tests green (reap 'hangs' red under load on the base commit too, noted). DoD 1-14, 16-18 verified, the new tests are red on the code before the fix; 15 left for the person"
-hunt-verdict: "fail: bughunt at 2dba8ec67, 2 change blocker: a chat answer to a question the same turn settled otherwise is lost; asked again is told by title without the ticket"
+review-summary: "Full review of the whole change at 52e982da3. The cockpit now copies every question the teamlead writes as 'needs you: <TICKET> | <question>', and every question of the AskUserQuestion dialog, word for word into the 'Waiting for you' pane, without a model. The cheap model still reads the rest of the answer and finds questions in any other form. The list belongs to the project, not to the session, and each write checks that no other session wrote in between, so a new teamlead session shows the open questions at once. An answer (click, dialog or chat) settles only the exact question the person saw, is noted on the ticket as 'answer: ...' and kept with the question as a JSON file under ~/.jaira/questions; if the question is gone, the person is told. The model gets one short line of open questions at the start and when the list changed. The teamlead role describes the form and how to read the archive on request."
+review-gaps: |-
+  note: edge: a question answered in the ticket's own decision field (register.tsx deciding(), the question= field) does not settle the same question standing as a needs-you block in Waiting for you: it stays open there and in the reminder line until x is pressed or the ticket leaves a person's lane, and the archive keeps a second file with answer null; needs a rule which block belongs to a ticket's question
+  note: edge: with two sessions open in one project, a click in session B on a question session A asked goes only into B (register.tsx answerAsk -> wake); A sees the question leave its reminder line but not the answer, and for a question without a ticket no note says it either; needs a choice where the answer should go
+  note: limit: text directly under the last option without a blank line becomes part of that option's button; the ticket prefers a line too many to a lost one
+  note: limit: on a Claude Code older than store versions (2.1.329) the shared list is written without the comparison, so two sessions writing at the same moment can lose a question there; CI is pinned to 2.1.355
+  note: elsewhere: W4KK5T - this branch contains feat/w4kk5t (ed71c89a0), which is not on master yet; it has to land first or together
+  note: elsewhere: .jaira/lanes/in-progress.md is changed in the worktree and not committed (a paragraph on conversational mode replaced); no ticket code, decide separately whether to commit or drop it
+test-verdict: "pass: at 52e982da3 (with feat/w4kk5t ed71c89a0) mod suite 947 green on 2.1.355; go vet, core/mod, core/release, core/shipped and core/role skill tests green (reap 'hangs' red under load on the base commit too, noted). DoD 1-14, 16-19 verified, the new tests are red without the fix; 15 left for the person"
+hunt-verdict: "pass: bughunt at 52e982da3, 0 blocker; 1 edge kept as note: limit. Rounds 1-3 found 15, all closed with tests"
 round: 4
 back-from: testing
 back-by: lane
 back-count: 3
+review-verdict: "accept: DoD 1-14 and 16-19 hold in code and tests, no blocker found; item 15 is left for a person; cockpit suite 947 of 947 green on 2.1.355"
+review-round: 4
+review-check: |-
+  1. Open a terminal and run: cd /home/alex/projects/jaira && claude --plugin-dir /home/alex/projects/.worktrees/jaira-2ayqy0/core/mod/builtin/jaira-cockpit
+  2. Type this message: Answer with exactly these five lines, no code block: "needs you: 2AYQY0 | Test question, which colour?" / "This is the description line." / "1. Red (Recommended)" / "2. Blue" / "3. Green"
+  3. When the answer is there, open the pane Waiting for you with the key q. You should see 2AYQY0, the question, the description line under it and three options, all readable and not cut off. (This is the DoD item seen by a person.)
+  4. Close the pane, leave with /exit and start the same command from step 1 again.
+  5. Press q again. The same question with description and options should be there at once, before you typed anything. (Second half of the same DoD item.)
+  6. Press x on the question, unless you want a test answer noted on the real ticket. It should move under Answered, dimmed.
+  7. Run: ls -t ~/.jaira/questions/2026-12/ | head -1 - then cat that file in the folder. You should see the full question, the three options, recommended "Red (Recommended)" and settled "dismissed".
+review-verdict-gaps: |-
+  note: edge: a question answered in the ticket's own decision field (register.tsx deciding(), the question= field) does not settle the same question standing as a needs-you block in Waiting for you: it stays open there and in the reminder line until x is pressed or the ticket leaves a person's lane, and the archive keeps a second file with answer null; needs a rule which block belongs to a ticket's question
+  note: edge: with two sessions open in one project, a click in session B on a question session A asked goes only into B (register.tsx answerAsk -> wake); A sees the question leave its reminder line but not the answer, and for a question without a ticket no note says it either; needs a choice where the answer should go
+  note: limit: text directly under the last option without a blank line becomes part of that option's button; the ticket prefers a line too many to a lost one
+  note: limit: on a Claude Code older than store versions (2.1.329) the shared list is written without the comparison, so two sessions writing at the same moment can lose a question there; CI is pinned to 2.1.355
+  note: elsewhere: W4KK5T - this branch contains feat/w4kk5t (ed71c89a0), which is not on master yet; it has to land first or together
+  note: elsewhere: .jaira/lanes/in-progress.md is changed in the worktree and not committed (a paragraph on conversational mode replaced); no ticket code, decide separately whether to commit or drop it
+question: ""
 ---
 
 # Offene Fragen stehen vollstaendig im Cockpit und ueberleben den Wechsel der Teamlead-Session
@@ -76,7 +105,8 @@ back-count: 3
   proof: core/mod/builtin/jaira-cockpit/tests/asks.test.ts > 'a question written in the fixed form (2AYQY0)': CRLF, code block, no options, list in the description, 'no line is lost'
 - [x] Zwei Sessions, die gleichzeitig Fragen ablegen oder beantworten, ueberschreiben sich nicht; Test
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'questions the teamlead writes, kept for the board (2AYQY0)' > 'two sessions writing at once: neither question is lost'; 'what another session answered leaves this one's pane within the minute'
-- [ ] seen by a person: das Fenster 'Waiting for you' (Taste q) zeigt im Terminal eine Frage mit Beschreibung und Optionen lesbar, auch nach einem Neustart der Session
+- [x] seen by a person: das Fenster 'Waiting for you' (Taste q) zeigt im Terminal eine Frage mit Beschreibung und Optionen lesbar, auch nach einem Neustart der Session
+  proof: Alex 22.12.2026 im Terminal gesehen: Fragenfenster funktioniert
 - [x] Eine Antwort trifft genau die Frage, die die Person sah (Thread, Text und Zeitpunkt); ist sie inzwischen weg oder ersetzt, geht nichts in die Session und die Person erfaehrt es; Test fuer Klick, Chat und Dialog
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts > 'a pick on a question gone/replaced by now answers nothing and says so', 'the chat's answer in the person's words / with the question named to a question gone/replaced during the turn is no other question's, and that is said', 'a dialog opened after the person wrote, and left open, is not answered by it', 'AskUserQuestion answers its own question, not another ticket's in the same words'
 - [x] Akzeptanzregel Optionen: nur die nummerierte Liste mit '(Recommended)' wird zu Knoepfen; ohne diese Marke bleibt die Liste woertlich im Text. Ein fehlender Knopf ist besser als ein falscher; Test
@@ -142,3 +172,29 @@ back-count: 3
 - **2026-12-22 12:21 · Sascha** — bughunt: done at 2dba8ec67 - 2 findings (2 change, 0 pre-existing) in 13 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: .github/workflows/ci.yaml .jaira/lanes/in-progress.md README.md core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/asks.test.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2AYQY0.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256
 - **2026-12-22 12:21 · Sascha** — decision (teamlead 2026-12-22): feat/w4kk5t (10dbdadc7) per merge ohne rebase zusammen mit den Korrekturen aus Hunt-Runde 3 einziehen, danach Tests und Hunt nur ueber die Differenz samt Merge-Stellen. Wortregeln nicht weiter verfeinern: einfachste Regel, Rest als 'note: limit:'. Blocker nur, wenn eine Frage in fester Form verloren geht, verfaelscht wird oder die Antwort am falschen Ticket landet
 - **2026-12-22 12:29 · Sascha** — Runde 4: Eine Antwort im Chat steht schon in der Session; ist ihre Frage in diesem Zug ohne Antwort erledigt worden (Ticket zog weiter), wird sie nachgetragen (late/answeredLate), hat sie schon eine, sagt der Hinweis welche. Nur der Klick auf eine weggefallene Frage schickt nichts. feat/w4kk5t bei ed71c89a0 eingezogen (Spitze, nicht 10dbdadc7: W4KK5T stand da wieder in critique)
+- **2026-12-22 12:30 · Sascha** — waiting: bug hunt round 4 (subagent) since 13:30
+- **2026-12-22 12:45 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2549 (isSame, threads.ts:204) - class: an open question the reply asks again in the same words, but not as the identical written question on the identical ticket, no longer counts as asked again, so a message that did not settle it is filed as its answer; two forms: the first was found by the cheap model (written unset), or the block asks again without the ticket. Example: open 'MG677R | Which branch?', the person writes 'not master', the reply asks 'needs you: Which branch?' - the ticket gets the note 'answer: Which branch? -> not master' and the record says answered, while the same question stands open on a second thread. At 2dba8ec67 the comparison by title held this off; 52e982da3 narrowed it. No blocker: it needs the cheap model to report an answer, and the question asked again stays open. ran: scratch test in a copy of the mod with claude plugin test, model reply stubbed - both forms fail at 52e982da3, pass at 2dba8ec67, control (same ticket, both written) passes on both; the real haiku with classifyPrompt's prompt reports 'not master' as the answer in 2 of 3 runs, a counter-question in 0 of 6
+- **2026-12-22 12:45 · Sascha** — hunt report: 1 finding, 1 change (an edge, no blocker), as a note on 2AYQY0 | read whole: none; read as a diff since 2dba8ec67: all 13 files, with the surrounding functions in register.tsx and all of threads.ts and asks.ts | not checked: the full cockpit suite at 52e982da3 did not finish within 280 s on a loaded machine (load 10-20), only the scratch tests ran through; go test ./core/role fails in TestReapTearsDownWhatTheSetupBuilt/hangs (reap_test.go:1012, waited 44 s and 34 s, 2 of 2 runs under the same load) - no file in core/role changed since 2dba8ec67, whether load or a defect is open; go tests of core/mod, core/shipped and core/release pass
+- **2026-12-22 12:45 · Sascha** — bughunt: done at 52e982da3 - 1 finding (1 change, 0 pre-existing) in 13 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: .github/workflows/ci.yaml .jaira/lanes/in-progress.md README.md core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/asks.test.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2AYQY0.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256
+- **2026-12-22 12:46 · Sascha** — note: limit: Fragt die Antwort dieselbe Frage in denselben Worten noch einmal, aber ohne das Ticket oder nachdem nur Haiku sie gefunden hatte, kann eine Gegenrede ('not master') als Antwort am Ticket stehen; die neu gestellte Frage bleibt offen. In fester Form mit Ticket passiert es nicht (Hunt-Runde 4, kein Blocker)
+- **2026-12-22 12:46 · Sascha** — waiting: review (fresh agent) since 13:46
+- **2026-12-22 12:48 · Sascha** — waiting: review (fresh subagent) since 13:48; zwei Starts im Tab scheiterten: die Shell dort war noch beim Laden (starship wartet auf go), der getippte Startbefehl ging verloren
+- **2026-12-22 12:54 · Sascha** — review: done at 52e982da3
+- **2026-12-22 12:54 · Sascha** — review: accept is written, but the move to signoff is refused: .jaira/lanes/in-progress.md is uncommitted in the worktree and the bug hunt at 52e982da3 read it. The change is not ticket code: it is the regenerated lane text of Y14JME, byte for byte the same uncommitted change as in the main checkout. What to do with it?
+1. Drop it here (git restore .jaira/lanes/in-progress.md), then jaira move 2AYQY0 --to signoff (recommended) - HEAD stays 52e982da3, hunt and review stay valid, the same text is still in the main checkout
+2. Commit it on this branch - mixes board upkeep into the ticket, and HEAD moves past the hunt and the review
+3. A person moves with --force - leaves the change lying in the worktree
+- **2026-12-22 12:55 · Sascha** — waiting: Entscheidung des Teamleads zu .jaira/lanes/in-progress.md (parent session) since 13:55; Review: accept, 0 Blocker
+- **2026-12-22 13:12 · Sascha** — Gates bei 52e982da3: go test ./... in 3 Shards wie CI: alles gruen bis auf zwei Zeitgrenzen unter Last: core/role reap 'hangs' (28 s statt 20 s, auf der Basis unter Last ebenso rot) und core/settings TestUpdateTwoWritersAtOnce (Lock-Timeout; einzeln 3 von 3 gruen, core/settings ist auf diesem Branch unveraendert). vet linux+windows, build, shipped-history, ticket-commits gruen; Mod-Suite 947 gruen. Nicht gelaufen: Web-UI-Build (unberuehrt), macOS/Windows-Laeufe, -race
+- **2026-12-22 14:05 · Sascha** — decision (2026-12-22): .jaira/lanes/in-progress.md in diesem Worktree zurueckgesetzt, von Alex selbst (laut Teamlead); Hunt und Review auf 52e982da3 gelten weiter
+- **2026-12-22 14:06 · Sascha** — report: offene Fragen stehen vollstaendig und projektweit im Cockpit, Antworten kommen ans Ticket und ins Archiv unter ~/.jaira/questions; Branch feat/2ayqy0 bei 52e982da3 auf origin | signoff, context 210k of 1000k, cache warm 60 min | offen: DoD 15 (Person sieht das Fenster), 2 edges und 2 limits in review-gaps; Gates rot nur in zwei Zeitgrenzen-Tests unter Last (reap hangs, TestUpdateTwoWritersAtOnce); W4KK5T hat danach upstream/master eingezogen (5ac394b6e), das ist hier nicht enthalten
+- **2026-12-22 17:56 · Sascha** — teamlead: der Wechsel nach signoff um 14:06 kam nicht auf den Ref (GitHub nicht erreichbar); mit dieser Notiz noch einmal gesendet.
+- **2026-12-22 17:58 · Sascha** — answer: Test question, which colour? -> Blue
+- **2026-12-22 17:58 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: a question answered in the ticket's own decision field (register.tsx deciding(), the question= field) does not settle the same question standing as a needs-you block in Waiting for you: it stays open there and in the reminder line until x is pressed or the ticket leaves a person's lane, and the archive keeps a second file with answer null; needs a rule which block belongs to a ticket's question
+- note: edge: with two sessions open in one project, a click in session B on a question session A asked goes only into B (register.tsx answerAsk -> wake); A sees the question leave its reminder line but not the answer, and for a question without a ticket no note says it either; needs a choice where the answer should go
+- note: limit: text directly under the last option without a blank line becomes part of that option's button; the ticket prefers a line too many to a lost one
+- note: limit: on a Claude Code older than store versions (2.1.329) the shared list is written without the comparison, so two sessions writing at the same moment can lose a question there; CI is pinned to 2.1.355
+- note: elsewhere: W4KK5T - this branch contains feat/w4kk5t (ed71c89a0), which is not on master yet; it has to land first or together
+- note: elsewhere: .jaira/lanes/in-progress.md is changed in the worktree and not committed (a paragraph on conversational mode replaced); no ticket code, decide separately whether to commit or drop it
+- **2026-12-22 17:58 · Sascha** — cockpit: accepted by the person, signoff -> done

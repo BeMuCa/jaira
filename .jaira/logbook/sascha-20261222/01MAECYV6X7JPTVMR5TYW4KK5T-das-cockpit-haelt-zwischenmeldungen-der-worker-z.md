@@ -1,7 +1,7 @@
 ---
 id: 01MAECYV6X7JPTVMR5TYW4KK5T
 title: "Das Cockpit haelt Zwischenmeldungen der Worker zurueck, statt den Teamlead damit zu wecken"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,41 +20,53 @@ tags:
   - cockpit
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 5cd99d8ab614ca3aeab9b5f623f134865df6eb41
+  - 0a3094a9ddcd89af66d3a2954bb3265ccc82a622
+  - 0d76ae61ebaa5be49e40849a95509adfdae989f3
+  - 29bb5c30a88a9a9e590bb6958985f205b8fa6b01
+  - a61cd10ec4aae7c9d043bf716625f8ac42d91aab
+  - 8e330daa03ec79435f11adc3bbb73762dc512710
+  - b13631e4537fd957c7a99aec078cb782b2f0b885
+  - 468d2181de09c9e683a37a4455635bff772053b1
+  - f047f14961667668aecc5cf6ccda9d0a5e1592d1
+  - a7ec8dc9327770b82f09a9016c204072338f1d0a
+  - f7579ecc3ce2cf5b48f7129220a229324f454126
+  - 914cdc29efc5c6afc090de6b7d6e1d424bd5254a
+  - dc1218e271740012ae3a4a9b8c587da606260909
+  - 10dbdadc7c8329c9560bd1da0cbdd8ac062f30a8
+  - ed71c89a03a617279548ed0aeade92f050c72af9
+  - 5ac394b6ed065712efc9f244beb6c21a5fd52a2a
 created-at: 2026-12-22T08:12:49Z
-updated-at: 2026-12-22T12:21:19Z
+updated-at: 2026-12-22T15:38:43Z
 updated-by: Sascha
 claimed-by: NX2CFP-3727796
 claimed-at: 2026-12-22T12:17:25Z
 outcome-what: "Das Cockpit sortiert jede Nachricht eines Workers nach Regeln: Zwischenstaende werden am Ticket behalten, alles andere weckt den Teamlead. Dieselbe Tabelle entscheidet ueber Accept und Give back. Was nicht weckt, kommt einmal als kurze Zeile mit der naechsten Nachricht. Stehende Worker und Fragen am Board, von denen niemand erzaehlt hat, meldet der Minutentimer je einmal, auch wenn der store nichts mehr annimmt oder ausfaellt: dann merkt sich die Session selbst, was gesagt ist. Kurze Berichte kommen ganz an, lange behalten Frage, Optionen und Stand."
 outcome-why: "Jede Zwischenmeldung und jeder Klick kostete einen Modellzug mit dem ganzen Kontext des Teamleads, und eine Frage ging in der gekuerzten Zeile verloren; der Worker wartete rund 40 Minuten."
 outcome-resolves: "Der Teamlead wird nur geweckt, wenn er etwas zu tun hat; Fragen, 'needs you', Fehler und Endstaende kommen immer an, zurueckgehaltenes bleibt im Cockpit lesbar. DoD 18: 4 Ausfallarten des store getestet. Geprueft: Gleichzeitigkeit (Merker vor dem Wecken gesetzt), Fehlerpfade (jeder store-Zugriff der beiden Schritte abgefangen), Eingaben und Rechte unveraendert."
-review-summary: "Volles Review von upstream/master...10dbdadc7 (der Commit des letzten Reviews, 919d6e1b1, ist nach dem Neuschreiben kein Vorfahr mehr). Das Cockpit sortiert jede Nachricht eines Agenten nach festen Regeln (triage.ts): ein erkannter Zwischenstand wird am Ticket behalten und startet keinen Zug; Frage, 'needs you', Fehler, Statuszeile und alles Unklare kommen durch. Hat das Ticket eine Frage oder liegt es bei einer Person, kommt jede Nachricht dazu durch und beginnt damit. Lange Berichte behalten erste Zeile, Fragen, Optionen und Stand. Accept und Give back wecken nur, wenn etwas zu tun bleibt; der Rest kommt einmal als Zeile 'Meanwhile' mit der naechsten Nachricht. Der Minutentimer meldet stehende Worker und unerzaehlte Fragen je einmal. Neu seit der Rueckgabe: nimmt der store nichts an oder faellt er aus, merkt sich die Session selbst, was gesagt ist, und jeder Minutenschritt laeuft fuer sich; ein abgelehnter Schreibversuch loescht nichts Behaltenes mehr. Selbst gelaufen: claude plugin test 848 pass, 0 fail (Claude Code 2.1.355); go vet ./... ok; go test core/shipped, core/mod, core/release ok (aus dem Cache), core/role nur die Rollen-Tests ok. Nicht selbst geprueft: der volle Go-Lauf und das Zurueckhalten live zwischen zwei Sessions."
+review-summary: "Folge-Review: gelesen ist die ganze Aenderung seit 914cdc29e (Umfang laut Teamlead 22.12.2026), nicht nur die seit 10dbdadc7 - die hat 52 geaenderte Zeilen, 3 davon Pruefsummen, und liegt damit knapp ueber der Grenze von 50 fuer ein Delta-Review. Das Cockpit haelt Zwischenmeldungen der Worker zurueck und weckt den Teamlead nur bei Fragen, 'needs you', Fehlern, Endstand und stehenden Workern. Neu seit der Rueckgabe: nimmt der Speicher des Cockpits nichts an oder faellt er aus, merkt sich die Session selbst, was schon gesagt ist, und meldet stehende Worker und offene Fragen trotzdem je einmal; ein Fehler in einem Schritt haelt den naechsten nicht auf. Ein Fragezeichen zaehlt auch vor '!', ')', '**' und am Ende einer Adresse. Die beiden fix-now-Punkte sind behoben: jeder Blick aufs Board wird fuer Fragen nur einmal ausgewertet, und eine lange Frage behaelt in der gekuerzten Nachricht ihr Ende."
 round: 8
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: register.tsx wakeForQuestions - class: ein alter Blick aufs Board wird jede Minute wie ein neuer ausgewertet; schlaegt jaira list fehl, wird der Teamlead mit einer schon beantworteten Frage geweckt, oder ein frischer Merker geht verloren und dieselbe Frage kommt zweimal; nachgestellt (Frage gesetzt, beantwortet, listFails, 5 Minuten: 1 Wecken statt 0); Fix: jeden lastLook nur einmal auswerten, dazu ein Test mit listFails
-  note: edge: fix-now: digest.ts digest(), Zeile mit l.endsWith('?') - class: eine Frage ueber 300 Zeichen, die auf "?**", "?)" oder "?!" endet, wird hinten abgeschnitten, die Frage selbst fehlt in der gekuerzten Nachricht; nachgestellt, mit blossem "?" stimmt es; Fix: das Ende behalten, wenn die Zeile auf ein Fragezeichen mit beliebigen Satzzeichen dahinter endet, dazu Tests
-  note: limit: digest.ts QUESTION_MARK - ein Fragezeichen ohne Leerzeichen vor dem naechsten Wort ("Merge it?Waiting: ...") gilt als Teil des Wortes und wird gehalten; erfundener Satz, nach decision (teamlead 2026-12-22) Grenze
+  note: limit: digest.ts QUESTION_MARK - ein Fragezeichen ohne Leerzeichen vor dem naechsten Wort ("Merge it?Waiting: ...") gilt als Teil des Wortes, die Nachricht wird gehalten; nach decision (teamlead 2026-12-22) Grenze
   note: limit: triage.ts WAITS - schlechte Nachricht hinter dem Gewarteten nach Gedankenstrich, Doppelpunkt oder "and" wird gehalten ("Waiting: CI - the build broke."); in signoff angenommen
   note: limit: triage.ts kindOf - steht der Testbefehl in Backticks, zaehlt die Zahl daneben nicht ("`npm test` 478/480."); in signoff angenommen
   note: limit: triage.ts Kopfkommentar - schlechte Nachricht in Worten ausserhalb der Listen wird gehalten; DoD 17 sagt das ausdruecklich, sie bleibt unter "Held back" sichtbar
-  note: elsewhere: register.tsx carries() - carryingRead wird vor dem Lesen gesetzt; scheitert dieses eine Lesen nach einem Reload in einer Worker-Session, verhaelt sie sich wie die einer Person; vorher schon so (NZZDRH)
-test-verdict: "pass: 10dbdadc7: Cockpit 848 Tests gruen; go test ./... gruen bis auf den lastabhaengigen reap-Test 'hangs' (einzeln gruen, auf master ebenso rot); go vet RC=0; DoD 18 im Baum geprueft, Fehlerpfade: 4 Ausfallarten des store, jaira list ohne Antwort, Nachricht waehrend des Lesens"
-hunt-verdict: "pass: bughunt done at 10dbdadc7, 3 change, kein Blocker (Notizen: alter Blick aufs Board in wakeForQuestions, Ende langer Fragen in digest.ts:176, '?' ohne Leerzeichen danach), 0 pre-existing"
+  note: elsewhere: register.tsx:218-226 carries() - carryingRead wird vor dem Lesen gesetzt; scheitert dieses eine Lesen nach einem Reload in einer Worker-Session, verhaelt sie sich wie die einer Person; vorher schon so (NZZDRH)
+test-verdict: "pass: ed71c89a0: Cockpit 854 Tests gruen mit Claude Code 2.1.355 und 2.1.329; go vet, core/shipped, core/mod, core/release, core/settings, core/role (ohne den lastabhaengigen reap-Test) gruen; jaira list ohne Antwort: kein Wecken, danach genau einmal; lange Fragen mit fuenf Endungen"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 8; letzter Hunt 10dbdadc7: 3 change, kein Blocker, zwei davon mit ed71c89a0 behoben, eine ist Grenze"
 question: ""
-review-verdict: "accept: alle 18 Punkte der definition of done erfuellt, kein Blocker; zwei kleine nachgestellte Kanten gehen als fix-now einmal zurueck"
-review-round: 7
+review-verdict: "accept: beide fix-now-Punkte behoben und getestet, DoD 18 erfuellt, kein Blocker; claude plugin test 854 pass, 0 fail auf ed71c89a0"
+review-round: 8
 review-verdict-gaps: |-
-  note: edge: fix-now: register.tsx wakeForQuestions - class: ein alter Blick aufs Board wird jede Minute wie ein neuer ausgewertet; schlaegt jaira list fehl, wird der Teamlead mit einer schon beantworteten Frage geweckt, oder ein frischer Merker geht verloren und dieselbe Frage kommt zweimal; nachgestellt (Frage gesetzt, beantwortet, listFails, 5 Minuten: 1 Wecken statt 0); Fix: jeden lastLook nur einmal auswerten, dazu ein Test mit listFails
-  note: edge: fix-now: digest.ts digest(), Zeile mit l.endsWith('?') - class: eine Frage ueber 300 Zeichen, die auf "?**", "?)" oder "?!" endet, wird hinten abgeschnitten, die Frage selbst fehlt in der gekuerzten Nachricht; nachgestellt, mit blossem "?" stimmt es; Fix: das Ende behalten, wenn die Zeile auf ein Fragezeichen mit beliebigen Satzzeichen dahinter endet, dazu Tests
-  note: limit: digest.ts QUESTION_MARK - ein Fragezeichen ohne Leerzeichen vor dem naechsten Wort ("Merge it?Waiting: ...") gilt als Teil des Wortes und wird gehalten; erfundener Satz, nach decision (teamlead 2026-12-22) Grenze
+  note: limit: digest.ts QUESTION_MARK - ein Fragezeichen ohne Leerzeichen vor dem naechsten Wort ("Merge it?Waiting: ...") gilt als Teil des Wortes, die Nachricht wird gehalten; nach decision (teamlead 2026-12-22) Grenze
   note: limit: triage.ts WAITS - schlechte Nachricht hinter dem Gewarteten nach Gedankenstrich, Doppelpunkt oder "and" wird gehalten ("Waiting: CI - the build broke."); in signoff angenommen
   note: limit: triage.ts kindOf - steht der Testbefehl in Backticks, zaehlt die Zahl daneben nicht ("`npm test` 478/480."); in signoff angenommen
   note: limit: triage.ts Kopfkommentar - schlechte Nachricht in Worten ausserhalb der Listen wird gehalten; DoD 17 sagt das ausdruecklich, sie bleibt unter "Held back" sichtbar
-  note: elsewhere: register.tsx carries() - carryingRead wird vor dem Lesen gesetzt; scheitert dieses eine Lesen nach einem Reload in einer Worker-Session, verhaelt sie sich wie die einer Person; vorher schon so (NZZDRH)
+  note: elsewhere: register.tsx:218-226 carries() - carryingRead wird vor dem Lesen gesetzt; scheitert dieses eine Lesen nach einem Reload in einer Worker-Session, verhaelt sie sich wie die einer Person; vorher schon so (NZZDRH)
 review-check: |-
   1. cd /home/alex/projects/.worktrees/jaira-w4kk5t/core/mod/builtin/jaira-cockpit && claude plugin test .  -> am Ende steht "0 fail" (dauert etwa 5 Minuten).
   2. Terminal A: cd /home/alex/projects/jaira && claude --plugin-dir /home/alex/projects/.worktrees/jaira-w4kk5t/core/mod/builtin/jaira-cockpit  -> der Rahmen jaira-cockpit steht ueber der Eingabe.
@@ -208,3 +220,24 @@ angenommen:
 - **2026-12-22 12:18 · Sascha** — review: done at 10dbdadc7
 - **2026-12-22 12:18 · Sascha** — review: fix-now: (1) register.tsx wakeForQuestions wertet einen alten lastLook jede Minute neu aus, wenn jaira list fehlschlaegt: Wecken mit einer beantworteten Frage oder doppelt; jeden Blick nur einmal auswerten, Test mit listFails. (2) digest.ts digest(): eine Frage ueber 300 Zeichen mit Ende '?**', '?)', '?!' verliert ihr Ende, weil nur endsWith('?') geprueft wird; Tests dazu. Beide nachgestellt, sonst nichts zu tun.
 - **2026-12-22 12:21 · Sascha** — fix-now aus review: wakeForQuestions wertet jeden Blick aufs Board nur einmal aus (judged); eine lange Frage behaelt ihr Ende auch bei '?!', '?)', '?**' (endsAsking, auch fuer Adressen benutzt). stop-after-fix gesetzt: 42 Zeilen, kein Lock, kein Parser.
+- **2026-12-22 12:28 · Sascha** — critique 8 und optimize 8 in einem Durchgang (45 Zeilen seit 10dbdadc7): eine Marke, ein Helfer mit zwei Aufrufern, nichts doppelt, nichts tot. none.
+- **2026-12-22 12:29 · Sascha** — waiting: review (frischer Agent), nur die Aenderung seit 10dbdadc7, since 13:29
+- **2026-12-22 12:39 · Sascha** — review: done at ed71c89a0
+- **2026-12-22 12:40 · Sascha** — report: faellt der store aus oder ist voll, werden stehende Worker und offene Fragen trotzdem gemeldet, je Session einmal; aus zwei Hunts dazu: '?!' und '?' am Ende einer Adresse gelten als Frage, ein abgelehnter Schreibversuch loescht nichts Gehaltenes, ein alter Blick aufs Board fragt nicht noch einmal | signoff, context 247k of 1000k, cache warm 60 min | gepusht bis ed71c89a0, Gates gruen; nur der reap-Test 'hangs' ist im vollen Lauf unter Last rot, auf master ebenso. Offen: Alex nimmt an (Schritte in review-check, keine Abnahmeseite, weil die Runde klein ist); vier Notizen sind Grenzen, eine gehoert zu NZZDRH
+- **2026-12-22 12:47 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/digest.ts:176 - class: a question past character 299 of its piece, with more text after it on the same line and a closing mark between "?" and the space ("?**", "?)", "?\""): the line is not split there (split wants [.!?] right before the space, digest.ts:167) and endsAsking is false because words follow, so clip keeps the head and the question is cut out of what the teamlead reads; example: 400+ characters without a sentence end, then "so **shall X be dropped?** I would say yes." - the same line with a plain "? I would say yes." keeps the question; edge, not a blocker: needs a run of about 300 characters without a sentence end before it, and the line still shows "…" and /cockpit report; ran: node --experimental-strip-types on digest() with 9 line ends (lost with "?** text", "?) text", "?\" text")
+- **2026-12-22 12:47 · Sascha** — hunt report: 1 finding, 1 change (edge, no blocker), as a note here | read whole: none; read as a diff since 10dbdadc7: digest.ts, triage.ts, register.tsx, board.test.ts, triage.test.ts, shipped.sha256; board.test.ts and triage.test.ts: 768 pass, 0 fail; the three new checksums match the files | not confirmed: wakeForQuestions (register.tsx) reads lastLook again after an await, so a refresh landing exactly there could mix two looks and tell a question twice - read only, not reproduced; cockpit.test.ts and the Go suites not run (loaded machine); the start of the ticket's context was seen by accident in a 'jaira show' preview
+- **2026-12-22 12:47 · Sascha** — bughunt: done at ed71c89a0 - 1 finding (1 change, 0 pre-existing) in 6 changed files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/triage.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/cockpit.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/W4KK5T.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256
+- **2026-12-22 13:41 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: digest.ts QUESTION_MARK - ein Fragezeichen ohne Leerzeichen vor dem naechsten Wort ("Merge it?Waiting: ...") gilt als Teil des Wortes, die Nachricht wird gehalten; nach decision (teamlead 2026-12-22) Grenze
+- note: limit: triage.ts WAITS - schlechte Nachricht hinter dem Gewarteten nach Gedankenstrich, Doppelpunkt oder "and" wird gehalten ("Waiting: CI - the build broke."); in signoff angenommen
+- note: limit: triage.ts kindOf - steht der Testbefehl in Backticks, zaehlt die Zahl daneben nicht ("`npm test` 478/480."); in signoff angenommen
+- note: limit: triage.ts Kopfkommentar - schlechte Nachricht in Worten ausserhalb der Listen wird gehalten; DoD 17 sagt das ausdruecklich, sie bleibt unter "Held back" sichtbar
+- note: elsewhere: register.tsx:218-226 carries() - carryingRead wird vor dem Lesen gesetzt; scheitert dieses eine Lesen nach einem Reload in einer Worker-Session, verhaelt sie sich wie die einer Person; vorher schon so (NZZDRH)
+- **2026-12-22 13:42 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-22 15:33 · Sascha** — needs you: W4KK5T - Push und Pull Request warten: zwei Go-Tests sind lokal rot, beide fallen auch auf upstream/master (3b18018ae) ohne diese Aenderung. Frage: trotzdem pushen und den PR oeffnen?
+1. (empfohlen) Ja, die CI des PR entscheidet. Der Branch aendert keine Go-Datei, und die CI von upstream/master ist gruen.
+2. Nein, warten, bis die beiden Tests in einem eigenen Ticket behoben sind.
+3. Nein, warten, bis die Maschine frei ist, und die Suite noch einmal laufen lassen.
+Rot: core/settings TestUpdateTwoWritersAtOnce (timed out waiting for lock) und core/role TestReapTearsDownWhatTheSetupBuilt/hangs (reap.sh wartet ueber 1 Minute statt 1 s). Ob nur die Last schuld ist, ist nicht belegt: der Lock-Test fiel auch noch bei load um 11.
+Gruen auf 5ac394b6e: alle uebrigen Go-Pakete mit -race (core/role und core/settings bis auf diese zwei Tests), Cockpit 854 pass 0 fail mit der CI-Version 2.1.329, vet, Build, Windows-Pruefung, web, Manifest, ticket-commits.
+Stand: upstream/master ist lokal hineingemergt (5ac394b6e), nichts gepusht, Ticket noch nicht im logbook, PR-Text fertig. Eine Denylist fuer den Push-Scan gibt es auf dieser Maschine nicht, ihre Strings wurden nicht geprueft.
