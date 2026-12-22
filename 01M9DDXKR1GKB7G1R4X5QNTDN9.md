@@ -4,11 +4,11 @@ title: "Die aktiven Boards stehen als Reiter senkrecht am linken Rand, das offen
 status: signoff
 ready: true
 creator: Berk
-assignee: Sascha
+assignee: Berk
 goal: "Man sieht jederzeit, auf welchem Board man ist und welche anderen aktiv sind, ohne die Kopfzeile zu lesen."
 context: |-
   Folgt auf KVMG0K (Board-Fenster auf b, Shift+Pfeil wechselt Boards; Branch feat/KVMG0K-board-switch, in signoff, nicht auf master).
-  Heute stehen die Projekte/Boards als Reiter oben ('1 jAIra | 2 requirementsgenie | ...'). Berk am 09.12. (Skizze): eine Leiste ganz links, senkrecht, das offene Board ausgeschrieben.
+  Heute stehen die Projekte/Boards als Reiter oben ('1 jAIra | 2 anderes-projekt | ...'). Berk am 09.12. (Skizze): eine Leiste ganz links, senkrecht, das offene Board ausgeschrieben.
   Ein Terminal kann Text nicht drehen. Senkrecht geht nur ein Zeichen pro Zeile (Buchstaben untereinander) oder eine schmale Spalte mit Nummer und Kurzname.
   Kostet Breite: jede Spalte links fehlt den Lanes.
 definition-of-done: "Ganz links steht eine Leiste mit einem Eintrag je aktivem Board; das offene ist ausgeschrieben (Buchstaben untereinander), die anderen zeigen Nummer und Anfangsbuchstaben"
@@ -19,7 +19,7 @@ related: []
 follows: 01M5GFAS95B6CDJQYQFCKVMG0K
 commits: []
 created-at: 2026-12-09T12:54:41Z
-updated-at: 2026-12-22T19:57:43Z
+updated-at: 2026-12-22T19:57:46Z
 updated-by: Sascha
 outcome-what: "Neue Leiste links in der Board-Ansicht (internal/tui/boardtabs.go): jedes aktive Board (plus das offene, falls inaktiv) senkrecht Buchstabe fuer Buchstabe, gekuerzt auf (Hoehe-4)/3 Buchstaben, hoechstens 8, Rest als ⋮; ▌ markiert das offene Board; ▲/▼ wenn nicht alle passen, das Fenster haelt das offene Board sichtbar. 3 Spalten breit, nur ab zwei Boards; renderBoard gibt den Lanes 3 Spalten weniger und verschiebt die Link-Linien-Koordinaten. Liste wird in reload() und beim Umschalten im b-Fenster gelesen, nicht pro Frame. Release-Notiz QNTDN9.md."
 outcome-why: "Man soll jederzeit sehen, auf welchem Board man steht und welche anderen aktiv sind, ohne die Kopfzeile zu lesen (Berk 09.12./13.12.)."
