@@ -1,7 +1,7 @@
 ---
 id: 01MAECN14Y7F8EVNYEM2Y127JK
 title: reap.sh haelt einen Ordner ohne .git nicht mehr fuer einen Worktree mit detached HEAD
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,24 +18,47 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 9de39a23cb7dcfa213e00ffd2be23e980ee168a0
+  - 7545c2f00c19282bfc71a5cb65ede435247c5555
+  - 7e88555e24b7891d2442fb874845f504a2dcbd21
+  - 87ab6603e3b02f37e2e58be06f540505b172c243
+  - 1a2c1d98ffcff5ec9c3abf1faebb5e5c9237d7e1
 created-at: 2026-12-22T08:07:27Z
-updated-at: 2026-12-22T08:39:48Z
+updated-at: 2026-12-22T09:01:13Z
 updated-by: Sascha
-claimed-by: NX2CFP-1105977
-claimed-at: 2026-12-22T08:07:58Z
+claimed-by: NX2CFP-3995562
+claimed-at: 2026-12-22T08:47:28Z
 outcome-what: "reap.sh asks git about each recorded folder through worktree_of: it must be a worktree of this repository, or a subdirectory git tracks files in. Anything else keeps the ticket and its tabs with one reason, 'has no .git of its own that belongs to this repository', or git's own error where git refuses."
 outcome-why: "Every failure of git symbolic-ref was read as a detached HEAD, git's fatal line went through on every run, and inside another repository its branch was asked about at the forge."
 outcome-resolves: "DoD 1-11, each with a test or file as proof. Checked: concurrency (unchanged, reap.lock), error paths (git refusing, unreadable folder), unusual input (nested repositories, broken and empty .git, subdirectory, space in the path, Git Bash paths), permissions (foreign owner)."
-review-summary: "none"
-review-gaps: "none: the two helpers are one function with one git question; close-tab.sh and busy.sh ask git without checking whose repository answers, left alone"
-test-verdict: "pass: core/role, core/shipped and go vet green on 87ab6603e (RC=0; whole suite green in round 1, no Go code outside core/role tests changed since); DoD 1-11 verified in the tree; by hand on a scratch board: a folder with mode 000 is kept with git's 'cannot change to', two runs at once - one removes the intact worktree, one skips"
-hunt-verdict: "fail: bughunt done at 87ab6603e, 2 change: raw git paths compared with shell paths (Git Bash, git before 2.31), blocker; a live subdirectory called 'no .git', edge"
+review-summary: "reap.sh now asks git about every folder a tab was recorded for before it trusts git's answers there. The folder counts only when it is a worktree or checkout of this repository, or a subdirectory of one that git tracks files in. Otherwise the ticket, its tabs and the folder stay, with one line: '<path> has no .git of its own that belongs to this repository', or git's own error where git refuses (broken .git, foreign owner, no permission). Before, every git failure was called a detached HEAD, with a raw 'fatal:' line above it, and in a folder inside another repository that repository's branch and board were read. A real detached HEAD is still kept with that reason. Full review, not a delta."
+review-gaps: |-
+  note: edge: reap.sh worktree_of, line with --git-common-dir - on a file system that ignores case, a main checkout recorded in another case (cd repo, folder is Repo) reads as not this repository: its merged ticket and parked tab stay, nothing is lost; fix: ask for the common directory from $top instead of $1. Found by the last hunt, read here in the code, not re-run on Windows; left for signoff by the teamlead's decision
+  note: limit: a recorded subdirectory with no tracked files (ignored or empty, e.g. build/) cannot be told from a leftover folder, so DoD 8 holds only for subdirectories with tracked files; the ticket is kept until somebody looks, nothing is closed or deleted
+  note: limit: the new reason shows only once the work is merged and the ticket is done; before that the line is still 'waiting ...', also where the lost worktree was on a branch not named feat/<id>
+  note: elsewhere: .jaira/lanes/in-progress.md is changed but uncommitted in this worktree: a board file as jaira update writes it, identical to core/lane/builtin/20-in-progress.md, not part of this ticket
+test-verdict: "pass: core/role, core/shipped, core/release and go vet green on 1a2c1d98f (RC=0; whole suite green in round 1, only reap.sh, its tests, hash and note changed since); DoD 1-11 verified in the tree; worktree_of run in real Git Bash (git 2.56.1.windows.2) and on Linux: worktree, subdirectory, main checkout recognised, leftover, lost .git and broken .git refused with the right reason"
+hunt-verdict: "pass: bughunt done at 1a2c1d98f, 1 change (edge, no blocker, note for signoff), 0 pre-existing; earlier rounds' blockers fixed"
 round: 5
 back-from: testing
 back-by: lane
 back-count: 1
 question: ""
+review-verdict: "accept: no blocker; DoD 1-11 met (8 with the limit named in the gaps), core/role, core/shipped and core/release pass uncached on 1a2c1d98f, worktree_of tried on 11 kinds of folder"
+review-round: 5
+review-verdict-gaps: |-
+  note: edge: reap.sh worktree_of, line with --git-common-dir - on a file system that ignores case, a main checkout recorded in another case (cd repo, folder is Repo) reads as not this repository: its merged ticket and parked tab stay, nothing is lost; fix: ask for the common directory from $top instead of $1. Found by the last hunt, read here in the code, not re-run on Windows; left for signoff by the teamlead's decision
+  note: limit: a recorded subdirectory with no tracked files (ignored or empty, e.g. build/) cannot be told from a leftover folder, so DoD 8 holds only for subdirectories with tracked files; the ticket is kept until somebody looks, nothing is closed or deleted
+  note: limit: the new reason shows only once the work is merged and the ticket is done; before that the line is still 'waiting ...', also where the lost worktree was on a branch not named feat/<id>
+  note: elsewhere: .jaira/lanes/in-progress.md is changed but uncommitted in this worktree: a board file as jaira update writes it, identical to core/lane/builtin/20-in-progress.md, not part of this ticket
+review-check: |-
+  1. cd /home/alex/projects/.worktrees/jaira-y127jk
+  2. Run: go test -count=1 ./core/role -run 'TestReapKeepsAFolderThatIsNoWorktreeAnyMore|TestReapTakesASubdirectoryForItsWorktree|TestReapKeepsWhatIsNotFinished|TestReapClosesAParkedTabOnceItsCacheIsCold'
+  3. You see one line starting with 'ok'. These tests build the lost folders and check that nothing in them is deleted.
+  4. Now the real case. Run it on the repository where you saw the wrong lines: bash /home/alex/projects/.worktrees/jaira-y127jk/core/role/builtin/jaira-dispatcher/scripts/reap.sh --dry-run <path of that repository>   (--dry-run closes and deletes nothing)
+  5. Look at the lines for the folders without .git: they say 'kept <ticket>: <path> has no .git of its own that belongs to this repository'. A ticket not merged yet says 'waiting' instead.
+  6. No line starts with 'fatal: not a git repository', and none of these folders is called 'detached HEAD'.
 ---
 
 # reap.sh haelt einen Ordner ohne .git nicht mehr fuer einen Worktree mit detached HEAD
@@ -106,3 +129,23 @@ question: ""
 - **2026-12-22 08:35 · Sascha** — question to the teamlead: testing sent this back three times. Findings of round 3 (full text: the two 'bughunt: change:' notes before 'done at 87ab6603e'): (a) BLOCKER reap.sh worktree_of compares git's raw --path-format=absolute output with the shell's own paths; in Git Bash (C:/ against /tmp) and with git before 2.31 every live worktree reads as 'not a worktree of this repository any more', so no merged ticket is finished; (b) edge: a recorded subdirectory that is ignored or untracked, or whose checkout git refuses over its owner, is called 'has no .git' and the help text says to delete it. DoD wrong or loop without end? Neither: (a) is a regression of my last fix, its cause is known; (b) comes from a text that claims more than can be known. One more round? 1) Yes, small (Recommended): compare paths through cd + pwd -P again, message only 'has no .git of its own', delete advice reworded to 'look before you delete'; then one more hunt. 2) Yes, only (a): (b) stays as a note for signoff. 3) Take it to the person.
 - **2026-12-22 08:35 · Sascha** — waiting: teamlead's decision on a fourth round (parent session) since 09:35
 - **2026-12-22 08:36 · Sascha** — decision (teamlead 2026-12-22): eine weitere, kleine Runde (Option 1), aber mit weniger Regeln statt mehr. Alle Befunde von drei Runden haengen an worktree_of. (1) Pfade nur ueber cd + pwd -P vergleichen, nie gits Rohausgabe. (2) Ein einziger Grundtext, der nur sagt, was sicher ist: 'has no .git of its own', oder gits eigene Fehlerzeile, wenn git ablehnt; diese nie ueberschreiben. (3) Der Rat zum Loeschen entfaellt in Hilfe und Release-Note; dort steht nur: nachsehen. (4) Danach ein Hunt. Nur ein Blocker geht noch einmal zurueck, alles andere wird 'note: edge:' oder 'note: limit:' fuer signoff. Findet der Hunt wieder einen Blocker in worktree_of, keine weitere Reparatur, sondern beim Teamlead melden: dann wird die Regel gestrichen.
+- **2026-12-22 08:40 · Sascha** — waiting: fourth bug hunt (background agent) since 09:40
+- **2026-12-22 08:43 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/reap.sh:160 (worktree_of), used at the parked-tab loop and the record loop - class: on a file system that ignores case, a recorded path of the main checkout (or a subdirectory of it) spelled in another case than the disk's; git answers --git-common-dir relative there, so cd + pwd -P keeps the recorded case, while panes comes from git's --show-toplevel in the disk's case. example, Git Bash: the folder is Repo, the record says .../repo (spawn.sh --no-worktree started after 'cd repo'): reap.sh says '.../repo has no .git of its own that belongs to this repository', which is false, keeps the merged ticket every round and never closes its parked tab. A linked worktree is not hit: git answers absolute there. Asking for the common directory from top instead of from the recorded folder would avoid it. Edge, no blocker: narrow, nothing is closed or deleted; read from the pre-ticket script, a merged ticket ended in 'kept' there too (git refuses to remove the main worktree), but its parked tab was closed. Read to the letter, definition-of-done item 8 covers it; whoever carries the ticket decides. ran: worktree_of and the panes lines of 1a2c1d98f in real Git Bash on a throwaway repository: exact case ok, other case fails for the main checkout and its tracked subdirectory; macOS not tried
+- **2026-12-22 08:43 · Sascha** — hunt report: 1 finding, change (edge, no blocker), as a note on Y127JK | read as a diff since 87ab6603e: reap.sh (re-read from its argument parsing to the worktree removal), reap_test.go, closetab_test.go, the release note, shipped.sha256, .jaira/lanes/in-progress.md (uncommitted, identical to core/lane/builtin/20-in-progress.md); no module read whole. The two blocker examples of the last round are answered: in real Git Bash main checkout, worktree, subdirectory, and C:/ spelling pass; --path-format is gone. Still so from the last round, not filed again: a recorded subdirectory with no tracked files is kept for good, now with a true reason | not checked: macOS; the whole reap.sh on Windows (only worktree_of ran there); a real git before 2.31, a real foreign owner, a real herdr. This hunter ran a full 'jaira show' before reading the rule against it, so the hunt was not blind to the ticket's story. go test ./core/role ./core/shipped passes
+- **2026-12-22 08:43 · Sascha** — bughunt: done at 1a2c1d98f - 1 finding (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md core/release/notes/Y127JK.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/closetab_test.go core/role/reap_test.go core/shipped/shipped.sha256
+- **2026-12-22 08:43 · Sascha** — testing: note: edge: the one finding of the hunt at 1a2c1d98f (its bughunt: change note) stays open for signoff, as the teamlead decided: no blocker, nothing closed or deleted
+- **2026-12-22 08:44 · Sascha** — waiting: review (fresh agent in its own tab, run-lane.sh) since 09:44
+- **2026-12-22 08:47 · Sascha** — review: done at 1a2c1d98f
+- **2026-12-22 08:48 · Sascha** — question (review): the review is finished (accept, no blocker), but 'jaira move --to signoff' is refused: .jaira/lanes/in-progress.md is changed and uncommitted, and the last hunt at 1a2c1d98f listed it among its files. The change is the board file as jaira update writes it (identical to core/lane/builtin/20-in-progress.md), no code of this ticket. Review did not touch it and did not pass --force. What to do with it?
+1) Restore it to HEAD (git restore .jaira/lanes/in-progress.md), then move to signoff (Recommended): keeps the branch to this ticket, HEAD stays the hunted and reviewed commit; the next jaira update writes the file again.
+2) Commit it on this branch with Y127JK in the subject, then move: the board file arrives with this pull request, though it is not this ticket's; HEAD moves past the hunted commit, so the gate may ask for another hunt.
+3) A person passes --force: nothing changes on disk, the file stays uncommitted in the worktree.
+- **2026-12-22 08:48 · Sascha** — waiting: teamlead's answer on .jaira/lanes/in-progress.md (parent session) since 09:48
+- **2026-12-22 08:49 · Sascha** — decision (teamlead 2026-12-22): .jaira/lanes/in-progress.md auf HEAD zuruecksetzen. Der Stand ist im Haupt-Checkout unveraendert vorhanden und gehoert nicht zu diesem Ticket.
+- **2026-12-22 08:50 · Sascha** — report: reap.sh keeps a folder that is no worktree of this repository with its true reason and without git's fatal line; branch pushed, 5 commits; the first pre-push scan had no denylist on this machine | signoff, context 213k of 1000k, cache warm 60 min after the last answer | open for a person: accept; 4 review notes (1 edge, 2 limits, 1 elsewhere, the last one settled: in-progress.md restored)
+- **2026-12-22 08:53 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: reap.sh worktree_of, line with --git-common-dir - on a file system that ignores case, a main checkout recorded in another case (cd repo, folder is Repo) reads as not this repository: its merged ticket and parked tab stay, nothing is lost; fix: ask for the common directory from $top instead of $1. Found by the last hunt, read here in the code, not re-run on Windows; left for signoff by the teamlead's decision
+- note: limit: a recorded subdirectory with no tracked files (ignored or empty, e.g. build/) cannot be told from a leftover folder, so DoD 8 holds only for subdirectories with tracked files; the ticket is kept until somebody looks, nothing is closed or deleted
+- note: limit: the new reason shows only once the work is merged and the ticket is done; before that the line is still 'waiting ...', also where the lost worktree was on a branch not named feat/<id>
+- note: elsewhere: .jaira/lanes/in-progress.md is changed but uncommitted in this worktree: a board file as jaira update writes it, identical to core/lane/builtin/20-in-progress.md, not part of this ticket
+- **2026-12-22 08:54 · Sascha** — cockpit: accepted by the person, signoff -> done
