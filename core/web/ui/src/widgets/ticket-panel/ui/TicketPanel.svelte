@@ -5,7 +5,7 @@
   } from '@/entities/ticket';
   import type { BoardData } from '@/entities/board';
   import {
-    Actions, Checklist, NewText, Pickers, SavedText, Unsaved, send, draftOf, draftsOf, noticeOf,
+    Actions, Checklist, NewText, Pickers, SavedText, Unsaved, send, draftOf, draftsOf, noticeOf, unqueuedOf, dismissUnqueued,
     keyOf, itemsOf, shownInRow, readOnly, takes, type Draft, type FieldName, type Section,
   } from '@/features/edit-ticket';
   import { LaneBadge } from '@/entities/lane';
@@ -169,6 +169,11 @@
     </h2>
     {#if locked}<p class="flag">{locked}</p>{/if}
     {#if noticeOf(repo, ticket.id)}<p class="flag err" role="status">{noticeOf(repo, ticket.id)}</p>{/if}
+    {#each unqueuedOf(repo, ticket.id) as [milestone, message]}
+      <div class="flag err" role="status">
+        {message} <button class="more" onclick={() => dismissUnqueued(repo, ticket!.id, milestone)}>Dismiss</button>
+      </div>
+    {/each}
     {#if ticket.rejected?.kind}
       <p class="flag err">Rejected: {ticket.rejected.kind}{ticket.rejected.why ? ` - ${ticket.rejected.why}` : ''}</p>
     {/if}

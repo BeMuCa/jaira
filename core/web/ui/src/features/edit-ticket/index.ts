@@ -7,4 +7,4 @@ export { default as Unsaved } from './ui/Unsaved.svelte';
 export { send } from './api/write';
 export { keyOf, itemsOf, shownInRow, type Draft, type FieldName, type Section } from './model/drafts';
 export { readOnly, takes } from './model/places';
-export { draftOf, draftsOf, noticeOf } from './model/store.svelte';
+export { draftOf, draftsOf, noticeOf, unqueuedOf, dismissUnqueued } from './model/store.svelte';
