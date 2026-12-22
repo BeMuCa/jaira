@@ -424,12 +424,15 @@ test('signoff to done is accept', async () => {
   assert.equal(await dialog().count(), 0);
 });
 
+const actions = () => page.getByRole('region', { name: 'Actions' });
+const act = (name: string) => actions().getByRole('button', { name, exact: true });
+
 // The ticket's panel, open on its Accept button.
 async function onAccept(title: string) {
   const id = ticket(title, 'signoff');
   await inLane(id, 'signoff');
   await card(id).locator('.handle').click();
-  const accept = page.locator('aside.panel').getByRole('button', { name: 'Accept', exact: true });
+  const accept = act('Accept');
   await accept.waitFor();
   return { id, accept };
 }
@@ -449,12 +452,11 @@ test('Accept after another session sent the ticket back is refused beside the bu
     await r.continue();
   });
   await accept.click();
-  await page.getByRole('region', { name: 'Actions' }).getByRole('alert').getByText('it is in in-progress now, not signoff').waitFor();
+  await actions().getByRole('alert').getByText('it is in in-progress now, not signoff').waitFor();
   assert.equal(show(id).status, 'in-progress');
 });
 
-const act = (name: string) => page.getByRole('region', { name: 'Actions' }).getByRole('button', { name, exact: true });
-const refused = (n: number) => until(async () => (await page.getByRole('region', { name: 'Actions' }).getByRole('alert').filter({ hasText: 'you have unsaved text' }).count()) === n, `${n} refusals for unsaved text`);
+const refused = (n: number) => until(async () => (await actions().getByRole('alert').filter({ hasText: 'you have unsaved text' }).count()) === n, `${n} refusals for unsaved text`);
 const onBoard = (id: string) => readdirSync(join(repo, '.jaira', 'tickets')).some((f) => f.startsWith(id));
 
 test('with unsent text Accept, Reject, File away and Archive stop; without it they go through', async () => {
