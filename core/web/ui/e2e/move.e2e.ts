@@ -1595,7 +1595,7 @@ async function roadmaps() {
     async untouched() {
       await page.waitForTimeout(500);
       assert.deepEqual(
-        [await bubble(`two-${n}`).count(), await bubble(`one-a${n}`).count(), await modal().count(), await page.locator('aside.detail').count(), await page.locator('p.mark').allInnerTexts()],
+        [await bubble(`two-${n}`).count(), await bubble(`one-a${n}`).count(), await modal().count(), await page.locator('aside.detail').count(), await page.locator('.mark').allInnerTexts()],
         [1, 0, 0, 0, []],
       );
     },
@@ -1611,6 +1611,16 @@ async function roadmaps() {
 }
 const modal = () => page.locator('dialog[open]');
 const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+const refusals = () => page.locator('.mark.error');
+
+// Sends the write, closes its dialog while the request is out, then has it refused.
+async function refusedUnseen(method: string, path: RegExp, send: () => Promise<void>) {
+  const release = await holdBack(method, path, true);
+  await send();
+  await page.keyboard.press('Escape');
+  await until(async () => (await modal().count()) === 0, 'Escape left the dialog open');
+  await release();
+}
 
 type Road = Awaited<ReturnType<typeof roadmaps>>;
 const plusButton = () => page.locator('svg .plus').first().click();
@@ -1700,9 +1710,52 @@ for (const [how, refuse, again] of [
     await again(m);
     await release();
     assert.deepEqual([await modal().count(), await modal().getByRole('alert').count()], [1, 0]);
+    assert.equal(await refusals().count(), refuse ? 1 : 0);
     if (!refuse) assert.equal(await page.getByLabel('Name').inputValue(), 'typed since');
   });
 }
+
+for (const [name, method, path, send] of WRITES) {
+  // What the page calls the change: the milestone it is about.
+  const about = (m: Road) => ({ create: `new-${m.a}`, connect: m.b })[name] ?? m.a;
+
+  test(`a ${name} refused after its dialog was closed is told on the page`, async () => {
+    const m = await roadmaps();
+    await refusedUnseen(method, path, () => send(m));
+    const [text, ...more] = await refusals().allInnerTexts();
+    assert.equal(more.length, 0);
+    assert.ok(text?.includes(`${about(m)} failed: refused`), `the page says: ${text}`);
+    await press('Dismiss');
+    assert.equal(await refusals().count(), 0);
+  });
+
+  test(`a ${name} refused with its dialog open is told in the dialog only`, async () => {
+    const m = await roadmaps();
+    const release = await holdBack(method, path, true);
+    await send(m);
+    await release();
+    assert.equal(await modal().getByRole('alert').innerText(), 'refused');
+    assert.equal(await refusals().count(), 0);
+  });
+}
+
+test('a refusal on the page outlives another write and goes when the change is sent again', async () => {
+  const m = await roadmaps();
+  await refusedUnseen('POST', /\/unplace$/, async () => {
+    await askRemove(m);
+    await press('Remove');
+  });
+  const coloured = page.waitForResponse((r) => r.url().endsWith('/colour'));
+  await press('Next colour');
+  await coloured;
+  await page.waitForTimeout(500);
+  assert.equal(await refusals().count(), 1);
+  await page.unrouteAll();
+  await press('Remove from roadmap');
+  await press('Remove');
+  await until(async () => (await modal().count()) === 0, 'the second Remove left its dialog open');
+  assert.equal(await refusals().count(), 0);
+});
 
 test('a repo switch clears the roadmap notice', async () => {
   const m = await roadmaps();
