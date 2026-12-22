@@ -206,7 +206,7 @@ Board:
 ```
 ← →       lane            enter   open ticket      n   new ticket
 j k ↓ ↑   card            /       filter (key:value narrows to one field:
-                                  id title goal context assignee user lane tag body;
+                                  id title goal context assignee user lane tag epic body;
                                   spaces combine, a comma means or, "quotes" keep words together)
 g G       first / last    m       move ticket      ?   help
 v         compact view    x       archive          r   reload

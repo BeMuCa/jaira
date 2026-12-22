@@ -1,7 +1,7 @@
 ---
 id: 01MA7AC9XJVA2EWBB890YWGZM3
 title: "Web create flow, filter, pickers and key map"
-status: in-progress
+status: optimize
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:03Z
-updated-at: 2026-12-22T01:15:12Z
+updated-at: 2026-12-22T01:22:15Z
 updated-by: Kinan
 question: ""
 claimed-by: DZQ75T-4159146
@@ -29,21 +29,44 @@ outcome-what: "core/filter now holds the TUI filter; the web board gained filter
 outcome-why: "The web board could not create, filter, search or be driven from the keyboard like the TUI."
 outcome-resolves: "DoD 1-5, 7-14, 17, 18 ticked with proofs. DoD 6 open: F1KZNF is not in origin/feat/web-board (a09dd15c). DoD 15 and 16 are seen-by-a-person."
 review-summary: |-
-  The terminal board's filter moved, unchanged in what it matches, from the TUI into core/filter, and the TUI, the web board (board?q=) and the new GET /api/search all call it. The board answer stays whole: a ticket the filter does not match is only marked hidden, so notifications, the open panel and the pickers still see it, and the server sends the words to highlight. The page got a filter box, three tick pickers (u, M, t), a needs-me toggle (h), a search over all repositories (Ctrl/Cmd-K), a card cursor and a key map (?), all looked up in one key table; filter and needs-me live in the address.
-  n or a lane's + opens a title box; Enter creates the ticket there and opens a form with one Save button. Leaving the form saves typed text; a ticket that got nothing but its title is deleted with an Undo notice. That delete carries the version from creation and is refused under the ticket's lock when anybody wrote since, or when a ticket, milestone or epic names it. Save reads the ticket before every write, does one write a turn with that version, and shows text changed elsewhere instead of overwriting it.
-  Also shipped: one-line values with a tab or a leading '- ' or '? ' are now stored exactly as typed.
-  Full review at 9b8c73e0. Run by the reviewer: 180000 random form runs on three new seeds; the page in Chromium on throwaway boards (create, Esc, Undo, CLI note before close, conflict and second Save, pickers, needs-me, cursor keys, search into the logbook and archive); the delete against a git remote with a second clone writing.
+  none
+  Round 12: pass. Judged: 9b8c73e0, 965a79c3, this ticket's part of the merge ef81c50a, and 5c27bab9 (head). Nothing that must be fixed.
+  CHECKED
+  - Merge: App.svelte, Header.svelte, web_board.go and model.go compared with both parents, line by line. Nothing of either side is lost. What is gone was replaced on purpose: the old portal page with its notice, the local filter state (now in the address), the disabled New ticket button, the matcher code in model.go (now core/filter).
+  - epic: in the TUI: F1KZNF's own matcher, taken from d5ffe333, and the moved one give the same answer in 15 million random comparisons, 368,000 of them hits of filters with epic:.
+  - epic: on the web: board, search and 'jaira epic show' name the same tickets on a test board with members, follow-ups two steps down, a filed and a rejected member, two epics, capitals, commas and an unknown name. The rejected member shows in the search only, because the board never shows rejected tickets.
+  - Delete with a broken-off answer: gone only when the read answers 404; a refusal and any other failure keep the ticket.
+  - The draft named by its handle is the same draft in both places that ask.
+  - Epics page: filter box, pickers and Needs me are hidden, and their keys are dead there, because the board page that listens for them is not mounted. New ticket and the search stay visible and work. The page's own filter is in another part of the address and does not mix with the board's.
+  - npm test 415 of 415. go test passes for core/filter, core/epic, core/web, internal/tui, and the Web and Epic tests of internal/cli. Not run: a browser, the rest of the Go suite, -race.
+  NOTES, nothing to do
+  1. web_search.go: boardIndex failing gives 'no results' without an error. By reading, it needs lane.Load to fail (lane files missing and not writable, or a broken default board) or the ticket folder to become unreadable between two reads of one request. With such lane files the board itself shows the error. Practically never.
+  2. Epics that can not be read from git count as no epics, silently, in the TUI, the board and the search alike. That is epic.Names of F1KZNF.
+  3. With a ticket open on the Epics page, j and k step through the lane as the board shows it, so a board filter or Needs me left on skips tickets although neither is visible there. Harmless: it only changes which ticket opens next.
+  Not findings: DoD 15 and 16 are for a person.
 round: 12
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: elsewhere: DoD 6 (epic:<name> in the filter, plan step 3) is not built; it waits for F1KZNF in origin/feat/web-board and has to follow before signoff. DoD 15 and 16 are open for the person.
-  note: edge: fix-now: core/web/ui/src/app/App.svelte:163-169 onDraft and ourDraft compare route.ticket with the draft's full id only, though the address also takes the six-character handle: changing the address by hand to the handle while the form of an untouched new ticket is open counts as leaving it, and the ticket is removed (Undo is offered). Very unlikely, no link in the page does it. Fix: accept create.draft.handle in both comparisons.
-  note: edge: core/web/ui/src/features/create-ticket/model/draft.ts:329 and :486 a draft whose text met a conflict and whose ticket is then deleted elsewhere can never be dropped: clearing the field still fails with 'not found', and every new ticket is refused with 'The ticket before this one is not saved yet' until the page is reloaded. Reproduced in Chromium. Rare: needs an unresolved conflict plus a removal elsewhere. Needs a choice: a Discard button, or a 404 on the read lets the draft go.
-  note: edge: core/web/ui/src/features/create-ticket/model/draft.ts:487 a create whose answer is lost keeps the title in the box, and Enter again makes a second ticket when the first one landed. Rare (connection breaks within the request), both tickets show on the board, nothing is lost. Needs a rule, such as a request id the server remembers.
-  note: limit: core/web/ui/src/features/create-ticket/model/draft.ts:404 when a teammate pushed a change to a new ticket that this clone has not fetched yet, closing the untouched form says 'Empty ticket removed', but the push of the removal is refused, the teammate's version stays on the remote and is back on the board after the next fetch. Nothing is lost; only the notice is wrong.
-  note: limit: core/web/ui/src/features/create-ticket/model/draft.ts:142 the handling of own.sent in compare() is dead code, because save() empties that list before every compare (found by optimize, about eight lines).
+  Round 6, 9b8c73e0, 965a79c3, this ticket's part of the merge ef81c50a, and 5c27bab9: nothing is worth a round. No source edited, no test run; read only. Line numbers are those of 5c27bab9; draft.ts is core/web/ui/src/features/create-ticket/model/draft.ts. The notes of the review stay in review-verdict-gaps.
+  Is anything there twice after the merge? No matcher, epic lookup, filter bar helper or key is.
+  - Matcher: core/filter matchField is the only one. matches() in internal/tui/model.go only builds the filter.Env and calls it.
+  - Epic lookup: board, search and TUI all call epic.Names. web_board.go reads it once for the cards and the filter. web_search.go lists the tickets a second time for it, but only when the query names epic:. epic.LoadAll in web_write.go:285 answers another question, direct membership.
+  - Keys: no key is listed twice within a scope of shared/lib/keys.ts.
+  Is anything left that nobody calls? No. boardEpics and epicLookup in the TUI still feed matches(); epicsNotice is gone everywhere.
+  Small leftovers, to take along when the file is changed for another reason. New in round 6:
+  1. The status of an error is read by hand in draft.ts:366, :407 and :413 and in LaneEditor.svelte:122, and as the same one-line statusOf() in shared/lib/live.ts:63, entities/ticket/model/loader.ts:15 and features/edit-ticket/model/drafts.ts:96. One statusOf() beside shared/lib/message.ts would do. Only the draft.ts lines are this ticket's.
+  2. App.svelte:74 same() and shared/lib/neighbour.ts:10 both compare id or handle. One line each; leave it unless a third place needs it.
+  3. pages/roadmap/model/show.ts withMilestone() only forwards to setTerm(), with one caller, App.svelte:293. Its four tests mostly repeat those of filterterm.
+  4. Not a cut but a gap: the ? overlay, widgets/key-map/ui/KeyMap.svelte:23, lists the filter fields and does not name epic. One word.
+  Still open from round 5:
+  5. draft.ts compare(), :131-160, handles own.sent, which is always empty there, because save() :332-338 empties it before the compare. Cut: landed, the line that shortens own.sent, own.sent from the three minus(...) calls, and both "const list = own.has.includes(t) ? ..." choices. About eight lines. own.sent itself stays, save() needs it.
+  6. draft.ts:370: d.basis = '' after a 4xx does nothing, because undo has just emptied own.sent. All writes have an undo, so "undo?" need not be optional.
+  7. draft.svelte.ts:13 builds /api/repos/<repo>/tickets by hand; shared/api has repoApi.
+  8. features/edit-ticket/model/drafts.ts:95 has its own message(), the same as shared/lib/message.ts. That is 7VBM68's file.
+  9. draft.random.test.ts keeps api.fields, api.dod, sent, sentTags, draft.own?. and two casts through unknown for older forms. Cut them, so the type checker sees the test again.
+  Looks superfluous but stays: watchTyped and typedElsewhere. Since 965a79c3 the draft is known by id and by handle, but the server also finds a ticket by a prefix of its id; opened that way it shows its own fields, and text typed there must keep it from being deleted. Also told, asked, dropped and retired: each keeps a case apart that the others do not.
 test-verdict: "pass: at 9b8c73e0 go vet and go test -race ./... RC=0, npm test 412/412, dist rebuild identical; Chromium + CLI on a scratch board: both round-2 blockers fixed with neighbours, values with tab/'- '/'? ' read back (jaira set trims a leading tab off assignee only), conflicts, double click, 7VBM68 seam, Undo incl. broken-off delete, CLI write during slow push, filter/pickers/needs-me/reload/Ctrl-K/?/Esc. DoD 6 waits for F1KZNF; DoD 15, 16 left for a person. 1 edge note."
 hunt-verdict: "pass: bughunt done at 9b8c73e0, 1 change (edge, not a blocker: draft whose ticket is removed elsewhere blocks new tickets until reload), 0 pre-existing from the hunt; testing filed R9D7JR (CLI, pre-existing)"
 review-verdict: "accept: no blocker. Every built item of the definition of done holds in the code and in the browser; DoD 6 is not built yet and must follow before signoff, DoD 15 and 16 are the person's. One small fix-now edge."
@@ -314,3 +337,4 @@ Cause, as I see it: the form is a second copy of what 7VBM68 builds. It saves al
 - **2026-12-22 01:02 · Kinan** — Teamlead, 2026-12-22: /tmp is shared and nearly full. Every docker run with Go mounts ~/.cache/jaira-go for GOCACHE and GOMODCACHE, never a scratchpad folder. A test that fails with 'no space left on device' is rerun, it is no finding.
 - **2026-12-22 01:02 · Kinan** — Dispatcher, 2026-12-22: review accepts 9b8c73e0, no blocker. Back to in-progress for two things: the fix-now edge (App.svelte onDraft/ourDraft must also accept the draft's six-character handle), and plan step 3 with DoD 6 (epic: filter) as soon as F1KZNF is in origin/feat/web-board. The other review edges and limits stay as notes for signoff. After it: critique, optimize, testing and review read only the new commits.
 - **2026-12-22 01:06 · Kinan** — Teamlead merged F1KZNF: origin/feat/web-board is d5ffe333. The in-progress worker merges it now and builds plan step 3 with DoD 6 (epic: filter).
+- **2026-12-22 01:22 · Kinan** — Dispatcher, 2026-12-22: optimize round 6 asks for nothing but names one gap: the ? overlay does not list epic as a filter field. It is one word, fixed before testing without a new critique round; testing and the fresh review read that commit.

@@ -20,7 +20,7 @@
     </dl>
   {/each}
   <h2>Filter</h2>
-  <p>Words must all match. <code>key:value</code> narrows to one field: title, goal, context, user, assignee, tag, milestone, lane, id, body.</p>
+  <p>Words must all match. <code>key:value</code> narrows to one field: title, goal, context, user, assignee, tag, milestone, epic, lane, id, body.</p>
   <p><code>a,b</code> is either. <code>"two words"</code> stays whole.</p>
   <button onclick={onclose}>Close</button>
 </dialog>
