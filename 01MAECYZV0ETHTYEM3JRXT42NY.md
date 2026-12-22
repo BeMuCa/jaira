@@ -24,7 +24,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:31:12Z
+updated-at: 2026-12-22T08:31:16Z
 updated-by: Sascha
 ---
 
@@ -46,6 +46,11 @@ updated-by: Sascha
 - [ ] Ein neu gestarteter Vorarbeiter macht am gespeicherten Stand weiter: letzte Nachricht, offene Weiterleitungen; Test
 - [-] Fragen der Worker, auch mit Optionen, gehen zuerst an den Vorarbeiter; ohne passende geschriebene Regel gibt er sie sofort und wortgleich an den Teamlead weiter, keine bleibt liegen; Test (Entscheidung Alex 22.12.2026)
   proof: Entscheidung Alex 22.12.2026: der Vorarbeiter antwortet vorerst nicht
+- [ ] Der Vorarbeiter beantwortet keine Fragen und schreibt keinem Worker; er entscheidet nur wecken oder ablegen, und im Zweifel weckt er; Test (Entscheidung Alex 22.12.2026)
+- [ ] Fragen der Worker gehen direkt an den Teamlead, nicht ueber den Vorarbeiter; Test (Entscheidung Alex 22.12.2026)
+- [ ] Ein Benchmark auf echten, anonymisierten Worker-Nachrichten mit Markierung vergleicht Regeln ohne Modell, Haiku und laya; Pflicht: keine uebersehene Frage, danach zaehlen unnoetige Weckrufe; das Ergebnis steht am Ticket (Entscheidung Alex 22.12.2026)
+- [ ] Der Teamlead oder die Person kann eine falsche Entscheidung im Journal markieren; die Markierungen sind die Beispiele fuer den Benchmark
+- [ ] Ist der Prompt-Cache des Vorarbeiters abgelaufen, startet er frisch aus dem Journal, statt den alten Kontext neu zu schreiben; Test (Entscheidung Alex 22.12.2026)
 
 ## Options
 
