@@ -225,19 +225,12 @@ func (m *Model) followUp() {
 	src := m.detail
 	fields, body := m.followUpFields(src, "Raised from the review of "+ticket.Handle(src.ID)+".")
 
-	t, err := m.createFrom(fields, body)
-	if err != nil {
+	t, err := m.createOnly(fields, body)
+	if t == nil {
 		m.notify(err.Error(), true)
 		return
 	}
-	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	if full, err := m.store.Load(t.ID); err == nil {
-		m.detail = full
-		m.startEdit()
-	}
+	m.openWritten(t, err, true)
 }
 
 // atHumanCheckpoint reports whether the open ticket is parked in a lane that

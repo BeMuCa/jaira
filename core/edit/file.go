@@ -148,10 +148,10 @@ func Delete(s *ticket.Store, id, version string, force bool, ask func(*ticket.Ti
 	}
 	if len(refs) > 0 && !force {
 		return nil, "", refuse(Invalid, "referenced",
-			"%s is still referenced by %s; delete or repair those first, or pass --force", handle, strings.Join(refs, ", "))
+			"%s is still referenced by %s; delete or repair those first", handle, strings.Join(refs, ", "))
 	}
 	if !force {
-		if err := ConfirmHandle(t, ask(t)); err != nil {
+		if err := confirmHandle(t, ask(t)); err != nil {
 			return nil, "", err
 		}
 	}
@@ -168,8 +168,8 @@ func Delete(s *ticket.Store, id, version string, force bool, ask func(*ticket.Ti
 	return t, path, err
 }
 
-// ConfirmHandle checks what was typed back against the ticket's handle.
-func ConfirmHandle(t *ticket.Ticket, typed string) error {
+// confirmHandle checks what was typed back against the ticket's handle.
+func confirmHandle(t *ticket.Ticket, typed string) error {
 	handle := ticket.Handle(t.ID)
 	if !strings.EqualFold(strings.TrimSpace(typed), handle) {
 		return refuse(Invalid, "not_confirmed", "that is not %s; nothing was deleted", handle)

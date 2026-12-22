@@ -1639,7 +1639,8 @@ func (s *Store) idOf(path string) (string, error) {
 	return NormalizeIDPrefix(v), err
 }
 
-// Create writes a new ticket file and returns it.
+// Create writes a new ticket file and returns it. A returned ticket means the
+// file is written, also beside an error from recording it.
 func (s *Store) Create(fields map[string]string, lists map[string][]string, body string) (*Ticket, error) {
 	if err := os.MkdirAll(s.TicketsDir(), 0o755); err != nil {
 		return nil, err
@@ -1653,11 +1654,12 @@ func (s *Store) Create(fields map[string]string, lists map[string][]string, body
 		return nil, fmt.Errorf("ticket: %s already exists", filepath.Base(path))
 	}
 	d := NewDoc(fields, lists, body)
-	if err := WriteAtomic(path, d.Bytes()); err != nil {
-		return nil, err
-	}
+	// Read back before writing, so no file is left that cannot be read.
 	t, err := Decode(d, path)
 	if err != nil {
+		return nil, err
+	}
+	if err := WriteAtomic(path, d.Bytes()); err != nil {
 		return nil, err
 	}
 	return t, s.record(id, d.Bytes())

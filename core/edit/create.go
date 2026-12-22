@@ -22,6 +22,9 @@ type Spec struct {
 	Fallback                                 string
 	Lane, Board, Tier, Body, Follows, Parent string
 	DoD, BlockedBy, Related, Tags            []string
+	// Question, Mode and BlockedReason are written with the ticket, so a
+	// caller that has them needs no second write that could fail on its own.
+	Question, Mode, BlockedReason string
 }
 
 // Created is a ticket that was made, with what the caller says about it.
@@ -38,6 +41,9 @@ type Created struct {
 // worth writing only once it resolves, a person is stored under their jaira
 // name, tags are normalised and registered, and a board template, if the board
 // has one, supplies the body and the defaults no flag gave.
+//
+// An error always means this was not a success. A Created beside it means the
+// ticket's file exists all the same, and a later step failed.
 func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created, error) {
 	var err error
 	clean := func(what string, text *string) {
@@ -56,6 +62,11 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 	clean("the body", &sp.Body)
 	line("the assignee", &sp.Assignee)
 	line("the tier", &sp.Tier)
+	clean("the question", &sp.Question)
+	clean("the waiting-on reason", &sp.BlockedReason)
+	if err == nil {
+		sp.Mode, err = CheckMode(sp.Mode)
+	}
 	sp.DoD = append([]string(nil), sp.DoD...)
 	for i := range sp.DoD {
 		line("the definition of done", &sp.DoD[i])
@@ -146,19 +157,22 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 		dod = dods[0]
 	}
 	fields := map[string]string{
-		ticket.FieldID:        ticket.NewID(now),
-		ticket.FieldTitle:     title,
-		ticket.FieldStatus:    target,
-		ticket.FieldCreator:   sp.Creator,
-		ticket.FieldAssignee:  assignee,
-		ticket.FieldGoal:      goal,
-		ticket.FieldContext:   contextV,
-		ticket.FieldDoD:       dod,
-		ticket.FieldFollows:   followsID,
-		ticket.FieldParent:    parentID,
-		ticket.FieldModelTier: sp.Tier,
-		ticket.FieldCreatedAt: ticket.FormatTime(now),
-		ticket.FieldUpdatedAt: ticket.FormatTime(now),
+		ticket.FieldID:            ticket.NewID(now),
+		ticket.FieldTitle:         title,
+		ticket.FieldStatus:        target,
+		ticket.FieldCreator:       sp.Creator,
+		ticket.FieldAssignee:      assignee,
+		ticket.FieldGoal:          goal,
+		ticket.FieldContext:       contextV,
+		ticket.FieldDoD:           dod,
+		ticket.FieldFollows:       followsID,
+		ticket.FieldParent:        parentID,
+		ticket.FieldModelTier:     sp.Tier,
+		ticket.FieldQuestion:      sp.Question,
+		ticket.FieldMode:          sp.Mode,
+		ticket.FieldBlockedReason: sp.BlockedReason,
+		ticket.FieldCreatedAt:     ticket.FormatTime(now),
+		ticket.FieldUpdatedAt:     ticket.FormatTime(now),
 	}
 	// Today's board writes no board: line, so a ticket created on it is the
 	// same file it always was.
@@ -206,17 +220,22 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 		}
 	}
 	t, err := s.Create(fields, lists, body)
+	if t == nil {
+		return nil, err
+	}
+	made := &Created{Ticket: t, Lanes: lanes, Target: target, FollowID: followsID, TagNotes: tagNotes}
 	if err != nil {
-		return nil, err
+		return made, err
 	}
-	if t, err = refreshReady(s, t.ID); err != nil {
-		return nil, err
+	ready, err := refreshReady(s, t.ID)
+	if ready != nil {
+		made.Ticket = ready
 	}
-	added, _, err := tag.Register(s, tagNames, -1)
 	if err != nil {
-		return nil, err
+		return made, err
 	}
-	return &Created{Ticket: t, Lanes: lanes, Target: target, FollowID: followsID, TagNotes: tagNotes, TagNew: added}, nil
+	made.TagNew, _, err = tag.Register(s, tagNames, -1)
+	return made, err
 }
 
 // templateBody returns the board's own ticket template if it has one.

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -157,25 +159,26 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 			now := time.Now()
 
 			for _, task := range p.Tasks {
-				if strings.TrimSpace(task.Subject) == "" {
+				title := storedLine(task.Subject)
+				if title == "" {
 					continue
 				}
 				id := m.resolve(s, task)
 
 				if id == "" {
 					if dryRun {
-						created = append(created, task.Subject)
+						created = append(created, title)
 						continue
 					}
 					tid := ticket.NewID(now)
 					now = now.Add(time.Millisecond) // keep ULIDs ordered within a burst
-					owner := task.Owner
+					owner := storedLine(task.Owner)
 					if owner == "" {
 						owner = me
 					}
 					fields := map[string]string{
 						ticket.FieldID:        tid,
-						ticket.FieldTitle:     task.Subject,
+						ticket.FieldTitle:     title,
 						ticket.FieldStatus:    "backlog",
 						ticket.FieldReady:     "false",
 						ticket.FieldCreator:   me,
@@ -192,6 +195,12 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 					}
 					t, err := s.Create(fields, lists, "")
 					if err != nil {
+						// The file can be there all the same. Kept in the map,
+						// the next run finds it instead of writing another.
+						if t != nil {
+							m.remember(task, t.ID)
+							err = errors.Join(err, m.save(mapPath))
+						}
 						return err
 					}
 					m.remember(task, t.ID)
@@ -273,6 +282,16 @@ func syncOwned(t *ticket.Ticket) bool {
 	return err == nil && v == sourceAgentTask
 }
 
+// storedLine is a title or an owner as a ticket holds it: one line. A control
+// character is dropped rather than refused: a refusal in the middle of a list
+// would stop the sync before the task map is saved, and the next run would
+// create the earlier tickets again.
+func storedLine(text string) string {
+	// CleanLine refuses only what StripControl has already removed.
+	line, _ := edit.CleanLine("a task field", edit.StripControl(text))
+	return line
+}
+
 // resolve finds the ticket already mirroring a task.
 //
 // A candidate is accepted only if it is sync-owned. An id claimed in task
@@ -325,7 +344,8 @@ func (m *taskMap) update(s *ticket.Store, id string, task Task) (bool, error) {
 		return false, nil
 	}
 	desc := strings.TrimSpace(task.Description)
-	titleSame := cur.Title == task.Subject
+	title := storedLine(task.Subject)
+	titleSame := cur.Title == title
 	// A task description may only SEED an empty goal. Once any goal exists —
 	// whether a person wrote it or an earlier sync did — an external list does not
 	// get to replace it. The earlier version of this rule protected only tickets
@@ -338,7 +358,7 @@ func (m *taskMap) update(s *ticket.Store, id string, task Task) (bool, error) {
 	}
 	_, err = s.Mutate(id, func(t *ticket.Ticket) error {
 		if !titleSame {
-			if err := t.Doc().SetScalar(ticket.FieldTitle, task.Subject); err != nil {
+			if err := t.Doc().SetScalar(ticket.FieldTitle, title); err != nil {
 				return err
 			}
 		}

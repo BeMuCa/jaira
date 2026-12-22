@@ -1,0 +1,1 @@
+- Remove the blocked-by or follows link first when the terminal board refuses to delete a ticket that other tickets point at.
