@@ -3,6 +3,7 @@ package market
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -284,16 +285,19 @@ func TestListStatusErrorHidesSecrets(t *testing.T) {
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	t.Cleanup(srv.Close)
-	for _, info := range []string{"us3r", "us3r:s3cr", "us3r:s3%40cr"} {
-		t.Setenv("JAIRA_MARKET_API", strings.Replace(srv.URL, "://", "://"+info+"@", 1)+"/contents/lanes?t=s3cr")
-		c := New()
-		c.HTTP.Transport = srv.Client().Transport
-		_, _, err := c.List(context.Background())
-		if err == nil || !strings.Contains(err.Error(), "HTTP 403") {
-			t.Fatalf("err = %v, want the status", err)
-		}
-		if strings.Contains(err.Error(), "us3r") || strings.Contains(err.Error(), "s3") {
-			t.Errorf("err shows the secret: %v", err)
+	for _, version := range []string{"dev", "0.3.6"} {
+		setVersion(t, version)
+		for _, info := range []string{"us3r", "us3r:s3cr", "us3r:s3%40cr"} {
+			t.Setenv("JAIRA_MARKET_API", strings.Replace(srv.URL, "://", "://"+info+"@", 1)+"/contents/lanes?t=s3cr")
+			c := New()
+			c.HTTP.Transport = srv.Client().Transport
+			_, _, err := c.List(context.Background())
+			if err == nil || !strings.Contains(err.Error(), "HTTP 403") {
+				t.Fatalf("err = %v, want the status", err)
+			}
+			if strings.Contains(err.Error(), "us3r") || strings.Contains(err.Error(), "s3") {
+				t.Errorf("err shows the secret: %v", err)
+			}
 		}
 	}
 }
@@ -314,11 +318,14 @@ func TestMarketSkippedOverrideIsNamed(t *testing.T) {
 // TestMarketOverriddenHidesTheUserInfo: the note names the host, never the user
 // part or the query.
 func TestMarketOverriddenHidesTheUserInfo(t *testing.T) {
-	for _, info := range []string{"us3r", "us3r:s3cr", "us3r:s3%40cr", "us3r:s3cr@x", "us3r:12/s3cr", "us3r:12#s3cr", "us3r:12?s3cr", "us3r:s3cr:x"} {
-		t.Setenv("JAIRA_MARKET_API", "https://"+info+"@mirror.invalid/lanes?sig=s3cr")
-		got := Overridden() + Skipped()
-		if got == "" || strings.Contains(got, "us3r") || strings.Contains(got, "s3") {
-			t.Errorf("%q: line = %q", info, got)
+	for _, version := range []string{"dev", "0.3.6"} {
+		setVersion(t, version)
+		for _, info := range []string{"us3r", "us3r:s3cr", "us3r:s3%40cr", "us3r:s3cr@x", "us3r:12/s3cr", "us3r:12#s3cr", "us3r:12?s3cr", "us3r:s3cr:x"} {
+			t.Setenv("JAIRA_MARKET_API", "https://"+info+"@mirror.invalid/lanes?sig=s3cr")
+			got := Overridden() + Skipped()
+			if got == "" || strings.Contains(got, "us3r") || strings.Contains(got, "s3") {
+				t.Errorf("%q: line = %q", info, got)
+			}
 		}
 	}
 	t.Setenv("JAIRA_MARKET_API", "https://us3r:s3cr@mirror.invalid/lanes")
@@ -337,5 +344,63 @@ func TestFetchRefusesAPlainHTTPAddress(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "us3r") || strings.Contains(err.Error(), "s3cr") {
 		t.Errorf("err shows the secret: %v", err)
+	}
+}
+
+func setVersion(t *testing.T, v string) {
+	t.Helper()
+	old := release.Current
+	t.Cleanup(func() { release.Current = old })
+	release.Current = v
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// TestReleasedBuildHidesAMisreadUserPart: a released build adds ref= to the
+// address, and that must not hide the @ of a password read as host and query.
+func TestReleasedBuildHidesAMisreadUserPart(t *testing.T) {
+	setVersion(t, "0.3.6")
+	answer := func(status int, location string) roundTrip {
+		return func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: status, Header: http.Header{"Location": {location}}, Body: http.NoBody, Request: r}, nil
+		}
+	}
+	transports := map[string]roundTrip{
+		"failed connection": func(r *http.Request) (*http.Response, error) {
+			return nil, errors.New("cannot reach " + r.URL.Host)
+		},
+		"refused redirect": answer(http.StatusFound, "http://mirror.invalid/x"),
+		"error status":     answer(http.StatusForbidden, ""),
+	}
+	var infos []string
+	for _, sep := range []string{"?", "#", "/"} {
+		infos = append(infos, "us3r:12"+sep+"s3cr", "us3r"+sep+"s3cr", "us3r:"+sep+"s3cr")
+	}
+	// Query parts that re-encoding drops whole, the @ with them.
+	infos = append(infos, "us3r:12?s3;cr", "us3r:12?s3cr%zz", "us3r:12?ref=s3cr", "us3r:12?x&s3cr")
+	for _, info := range infos {
+		for name, transport := range transports {
+			t.Setenv("JAIRA_MARKET_API", "https://"+info+"@mirror.invalid/lanes")
+			c := New()
+			c.HTTP.Transport = transport
+			_, _, err := c.List(context.Background())
+			if err == nil {
+				t.Fatalf("%q, %s: no error", info, name)
+			}
+			if got := err.Error() + Overridden(); strings.Contains(got, "us3r") || strings.Contains(got, "s3") {
+				t.Errorf("%q, %s: shows the secret: %s", info, name, got)
+			}
+		}
+	}
+
+	// A harmless query does not hide the address.
+	t.Setenv("JAIRA_MARKET_API", "https://mirror.invalid/lanes?token=abc")
+	c := New()
+	c.HTTP.Transport = transports["failed connection"]
+	_, _, err := c.List(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "https://mirror.invalid/lanes") {
+		t.Errorf("err = %v, want the address", err)
 	}
 }

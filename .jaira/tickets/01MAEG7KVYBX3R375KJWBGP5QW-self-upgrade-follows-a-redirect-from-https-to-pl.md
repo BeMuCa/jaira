@@ -20,19 +20,29 @@ related: []
 follows: 01MAEDKPES3AWERYXATH2X6DMR
 commits: []
 created-at: 2026-12-22T09:10:02Z
-updated-at: 2026-12-22T15:30:52Z
+updated-at: 2026-12-22T15:56:00Z
 updated-by: Kinan
-claimed-by: DZQ75T-1716008
-claimed-at: 2026-12-22T15:16:53Z
+claimed-by: DZQ75T-3956733
+claimed-at: 2026-12-22T15:52:40Z
 outcome-what: "New core/selfupdate/address.go (trusted, ShownAddress, CheckStep, NewHTTPClient, CleanError), used by both the release and the market client; market download_url checked too; release note."
 outcome-why: "net/http follows a redirect from https to plain http, and its errors print passwords and user names."
 outcome-resolves: "Redirects and listing addresses that leave https are refused and named; no error of either client shows user info. Checked: error paths, unusual input (unparsable, relative, unescaped secrets), permissions (server-sent Location and download_url); no shared state, so no concurrency."
-review-summary: "none. Round 2 at 16c90ccd: the optimize finding is answered, every request of the market client (listing, download_url, Fetch) passes CheckStep in core/market/market.go fetch, a loopback override included. Smaller, no send-back: TestListSkipsAPlainHTTPDownloadAddress stays green without the check, because its bad addresses fail to connect anyway and it only counts warnings; TestFetchRefusesAPlainHTTPAddress guards the shared check. 'lanes market adopt' drops List's warnings (older), so a lane refused for a plain http download_url reads as 'no lane'; scripts/install.sh uses curl -L without --proto-redir, GitHub only, outside this ticket."
-review-gaps: "none for 16c90ccd: download is gone with no caller or comment left, fetch parses the address once, gofmt clean, no dead code. Left: the two fetch functions of core/market and core/selfupdate (headers, size limit and status text differ, older than this ticket); apiBase is parsed again for each file, no cost beside a network request."
-round: 3
-back-from: testing
+review-summary: "Both download clients (jaira self upgrade and jaira lanes market) now share one HTTP client that checks every redirect: https may only lead to https, plain http only from one address on this machine to another, at most ten hops. The lane market also checks every download address in the listing before it asks for it, because such an address is no redirect. Error texts are rebuilt with scheme, host and path only. Plain http from a remote host cannot get through in either client: each request goes through these checks or starts from an address already checked. Hiding the user part has one hole, see the gaps."
+review-gaps: |-
+  blocker: DoD 4 - core/selfupdate/address.go:49 (ShownAddress): a released build still prints the user name and the start of the password of JAIRA_MARKET_API when the user part holds a ?. core/market/market.go:67-74 (apiBase) adds ref= and re-encodes the query, so the @ that ShownAddress looks for has become %40 and the address is shown.
+  note: elsewhere: scripts/install.sh:20 and :33 use curl -L without --proto-redir =https, so a first install still follows https to plain http, there before this branch; filed as DR0HN0
+round: 4
+back-from: review
 back-by: lane
 back-count: 1
+test-verdict: "pass: gates at 70c52da2: gofmt and vet clean, go test -race -p 2 ./... RC=0, npm test 477/477, check-ticket-commits red only on 6e724f62 (known); DoD 1-6 verified, named tests run; real binary against local TLS/HTTP servers: https->https works, down/hop-down/down-up/remote/bad Location/loop refused with 0 hits on the http server, loopback override works, http download_url skipped, refused upgrade leaves the binary untouched; browser tests not run; writes nothing concurrently"
+hunt-verdict: "pass: bughunt done at 70c52da2, 0 change, 0 pre-existing"
+review-verdict: "send-back: DoD 4 - in a released build an error of jaira lanes market shows the user name and part of the password when the user part of JAIRA_MARKET_API holds a ?"
+review-round: 3
+review-check: "Nothing needs a person. The refusals need a test server with its own certificate: go test ./core/selfupdate ./core/market -run 'TestRedirectSteps|TestRedirectLimitIsTen|TestList|TestFetch|TestCleanError' covers them. After the fix, the new test for a released build covers the open point."
+review-verdict-gaps: |-
+  blocker: DoD 4 - core/selfupdate/address.go:49 (ShownAddress): a released build still prints the user name and the start of the password of JAIRA_MARKET_API when the user part holds a ?. core/market/market.go:67-74 (apiBase) adds ref= and re-encodes the query, so the @ that ShownAddress looks for has become %40 and the address is shown.
+  note: elsewhere: scripts/install.sh:20 and :33 use curl -L without --proto-redir =https, so a first install still follows https to plain http, there before this branch; filed as its own ticket
 ---
 
 # Self upgrade follows a redirect from https to plain http
@@ -46,7 +56,7 @@ back-count: 1
 - [x] The lane market follows the same rule for redirects and for every download_url in the listing; a test for each
   proof: TestListRefusesARedirectToPlainHTTP, TestListSkipsAPlainHTTPDownloadAddress
 - [x] No error of either client prints a password or user name: refused redirect target, failed connection, address that does not parse, Location that does not parse; tested with user only, user:password, percent-encoded, @ / # ? : and a space in the password
-  proof: TestShownAddressHidesSecrets, TestCleanErrorHidesSecrets, TestListStatusErrorHidesSecrets
+  proof: TestReleasedBuildHidesAMisreadUserPart, TestShownAddressHidesSecrets, TestCleanErrorHidesSecrets, TestListStatusErrorHidesSecrets (dev and released)
 - [x] A plain http override on localhost, 127.0.0.1 and ::1 works as before; the existing override tests pass unchanged
   proof: TestReleaseHostOverride* unchanged and green; TestRedirectSteps loopback cases
 - [x] Acceptance rule: refusing a harmless redirect is better than fetching over plain http, and hiding a harmless address is better than showing a secret
@@ -95,3 +105,11 @@ Run with golang:1.27 on a copy: vet of core/market and core/selfupdate, tests of
 - **2026-12-22 15:17 · Kinan** — optimize round 2 at 16c90ccd: nothing to do, no edit. Its own finding of 15:10 is carried out as written.
 - **2026-12-22 15:17 · Kinan** — dispatcher: open small point for the next code round: TestListSkipsAPlainHTTPDownloadAddress in core/market/market_test.go stays green without the address check, so it proves nothing for definition-of-done item 3. Make it fail without CheckStep (a server that would answer, and a look at the warning text).
 - **2026-12-22 15:25 · Kinan** — teamlead 2026-12-22, load rule until further notice: one heavy job per branch at a time (full Go suite, -race, or a full e2e run in one browser), full Go suites with -p 2. Focused tests may run beside it. No test is dropped. A timeout or red test from this period counts only after it was repeated alone; no raised timeout, no code change because of it.
+- **2026-12-22 15:33 · Kinan** — critique at 56b8a2f7 (test only): no finding. The open point of 15:17 is closed: with CheckStep switched off in a copy the test fails with 'refused 0 addresses', with it core/market is green (golang:1.27, vet and gofmt clean).
+- **2026-12-22 15:43 · Kinan** — hunt report: 0 findings; checked concurrency, error paths, input, permissions | modules read whole: the source files of this ticket's commits, plus core/selfupdate/cache.go; read as a diff: none (first hunt); test files of the list only run, not read | not checked: a real GitHub request, an HTTP proxy, Windows; go test of core/selfupdate and core/market passed
+- **2026-12-22 15:44 · Kinan** — bughunt: done at 70c52da2 - 0 findings in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/market/market.go core/market/market_test.go core/release/notes/BGP5QW.md core/selfupdate/address.go core/selfupdate/address_test.go core/selfupdate/selfupdate.go
+- **2026-12-22 15:52 · Kinan** — review: done at 70c52da2
+- **2026-12-22 15:53 · Kinan** — review: core/selfupdate/address.go:49 (ShownAddress): a released build still prints the user name and the start of the password of JAIRA_MARKET_API when the user part holds a ?. core/market/market.go:67-74 (apiBase) adds ref= and re-encodes the query, so the @ that ShownAddress looks for has become %40 and the address is shown.
+Example, release.Current=0.3.6, JAIRA_MARKET_API=https://us3r:12?s3cr@mirror.invalid/lanes, jaira lanes market prints 'Get https://us3r:12: ... us3r:12'. A token with a ? in it (https://tok?en@host) shows its first part the same way. Not in a dev build, which adds no ref: that is why every test is green. JAIRA_RELEASE_API and JAIRA_RELEASE_DOWNLOADS are not affected.
+Fix: in ShownAddress also return hiddenAddress when u.RawQuery contains %40. Tried in a copy: core/market and core/selfupdate green, no leak left over 15 user-part forms in a dev and a released build.
+Test: in core/market set release.Current to a version, run List over the user parts us3r:12?s3cr, us3r?s3cr and us3r:?s3cr with a transport that fails naming the host, and expect neither us3r nor s3cr in the error; add a ShownAddress case with %40 in the query in core/selfupdate/address_test.go.
