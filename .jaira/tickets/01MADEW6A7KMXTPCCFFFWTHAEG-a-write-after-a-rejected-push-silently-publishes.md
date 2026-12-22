@@ -1,7 +1,7 @@
 ---
 id: 01MADEW6A7KMXTPCCFFFWTHAEG
 title: "A write after a rejected push silently publishes over the teammate's change"
-status: critique
+status: in-progress
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -25,22 +25,19 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T23:27:05Z
-updated-at: 2026-12-22T01:39:04Z
+updated-at: 2026-12-22T01:50:55Z
 updated-by: Kinan
-claimed-by: DZQ75T-2494051
-claimed-at: 2026-12-22T01:27:06Z
+claimed-by: DZQ75T-3558860
+claimed-at: 2026-12-22T01:50:55Z
 question: ""
 outcome-what: "A refused ticket push is merged and queued again, held on a double edit until 'jaira resolve'. The board pages its news within the screen and counts only what it drew in full; a flush that fails still returns and words its reports."
 outcome-why: "A later write could put old fields silently over a teammate's change; reports of it could be clipped, counted as seen under a dialog, or dropped with a flush error."
 outcome-resolves: "core/refsync/ticketstates_test.go, internal/tui/newsblock_test.go, */flusherr_test.go; gofmt, go vet and go test -race ./... green. Not checked by a person: status line (DoD 10)."
-review-summary: |-
-  internal/tui/view.go:1149-1163 - class: a ticket report counts as seen although it was not readable. statusBar clears unseen/unseenHeld and starts the 30 s as soon as it runs, but (a) clampBlock cuts the footer at the bottom, and (b) statusBar also runs for the board underneath a dialog. Measured: 80x24 with 10 merge reports: 9 on screen; with 20: 9; 80x40 with 20: 17; unseen is 0 each time, so the rest never comes back. One report arriving while a full-width dialog is open (message, release notes at startup): 0 on screen, unseen 0, gone 30 s later. Instead: clear only when m.mode == modeBoard, and only the reports drawn in full; limit the block to the rows left over after the key hints and the minimum column height, held first, then a line "N more follow"; the rest stays unseen and is drawn when the shown ones have aged out. That also keeps the key hints on screen (from 8 reports at 80x24 "q quit" is cut off today).
-  internal/tui/model.go:1181-1186 - the fetch error message repeats the held/ticket reports that the news block already carries. At 80x24 with 8 reports the dialog is clipped and its own "esc dismiss" line is cut. Instead: notify only msg.err.Error(); with finding 1 the reports wait for the board. Do it together with finding 1, not before it.
-  core/refsync/refsync.go Flush (after y.Box.Flush) - class: reports dropped when the flush also returns an error. outbox.Flush returns the results so far with the error, refsync.Flush throws them away. What is really lost is one thing: a refused delete ("was not taken off the board"), because its entry is already dropped. Refused writes and held tickets stay queued and are reported again. Reproduced in core/outbox: refused delete, then the outbox lock fails on the next entry: result there, entry gone. Instead: work through the results as usual and return reports together with the error; the four callers (internal/cli/refs.go fileOnRefOnly and flushRefs, internal/cli/web.go webPush, internal/tui/refs.go fetchRefs) word the reports before they handle the error. core/refsync is not off limits.
-round: 4
+review-summary: "internal/cli/refs.go flushRefs (g.noSend): the detached fetch no longer sends the milestones it queues itself, so they wait without limit for the next write; send when only milestones wait, skip only when a ticket or epic waits"
+round: 5
 back-from: critique
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "Fixed: the 'move the file aside and pull again' hint of 'jaira pull' (it brings the queued write back, not the ref's state); the refusal now says the next write sends it merged, checked by running. Release note no longer says pull refuses. Folded: the 'remember what we moved on from' filter (3 callers) into outbox.Remember, which writes nothing when nothing is new; doubled CRLF restore in mergeRefusedTicket; two hand-written parses into parseTicket; unused entry parameter of restore; second wording of the held message in outbox.Flush (TicketLine is the only one). Left: rejectedAdvice's ticket text (now reached only without a store, harmless, has a test); separate SHA and Read in CheckFresh (a fetch in between then errs to the older lease, which is the safe side); every guard, error path and test."
 test-verdict: "fail: DoD 8 unmet in the TUI: the footer cuts the held-ticket report at 80 and 120 columns. Else green at ba06879a (build, vet, go test -race ./... RC=0, npm test 202/202; live two-clone walk kept teammate text). DoD 10 left unticked for Kinan, pane text in the notes"
 hunt-verdict: "fail: bughunt done at ba06879a, 3 change (blocker: TUI status line replaces merged/held report with 'is yours' or drops it on err; resolve reports a release on a non-list merge-conflicts; resolve reads conflicts outside the ticket lock), 0 pre-existing"
@@ -183,3 +180,16 @@ testing: note: edge: 'jaira resolve <id> --take-ours --take-theirs' exits 0 and 
 5. TUI (fetchRefs -> Update -> news -> statusBar): merged/held/failed/refused, milestone merged (with clashed fields) and epic are all news; the error dialog holds the error only. News counts as seen only when drawn in full while m.mode==modeBoard; paged, long text split; never drawn -> printed to stderr on quit (cli/plugin.go runBoard). Unsent is the card marker, not news.
 6. Detached fetch (background and web hub): could flush (a fetch that queues a milestone) with stderr to /dev/null. Hidden 'fetch --no-send' now keeps it off.
 Left: quitting the board while its flush is still running loses that flush's report (process ends under the goroutine).
+- **2026-12-22 01:43 · Kinan** — critique: 1 finding, a regression from round 4. internal/cli/refs.go flushRefs with g.noSend (core/refsync/schedule.go, internal/cli/web.go fetchInChild): the detached fetch sends nothing at all, so a milestone it queues itself stays on this disk with no time limit.
+What it queues: only milestones. FetchMilestones queues a hand-made or never-sent file (publishUnsent), an old file moved to its ID, and edits an older build made. No ticket and no epic. Background and web hub are both affected.
+Measured, two binaries, a milestone file with an ID and no ref, then 'jaira list' with the background fetch due: at 3a4d8285 the ref is on the remote seconds later. At 4fbb18fa it is not. A typed 'jaira fetch' after it does not send it and says nothing (the entry already waits, so the process is not dirty), nor does 'jaira list'. Only the next jaira write or the open board sends it. Someone who only reads never sends it, and teammates never see the milestone: exactly what publishUnsent is there to prevent.
+Worse than the lost message: that one needed a refused ticket already waiting in the outbox at the same fetch. This one hits every milestone a background fetch queues.
+Instead: let the detached fetch send when only milestones wait, and leave the queue alone when a ticket or an epic waits. In flushRefs: with g.noSend, list refs.Box and return only if an entry is not KindMilestone (or the list fails). No ticket report can then go to /dev/null, and a milestone edit that clashes is still written into the file as a comment, as before this ticket. A ticket queued by another process in the milliseconds between the check and the flush is accepted. No stored reports, no new state. Rename the hidden flag or fix its help so it says that, and the comment in schedule.go.
+Tests: a fetch run with the FetchTask arguments and an unsent milestone puts its ref on the remote; with a refused ticket write waiting it sends nothing and the entry stays. Reword line 10 of core/release/notes/WTHAEG.md.
+Not part of this: a typed 'jaira fetch' that sends what waits is PPS4GF.
+- **2026-12-22 01:43 · Kinan** — critique round 4, checked at 4fbb18fa. The three findings of round 3 are closed as a class: news counts as seen only when drawn in full on the board (also run at 80 columns, 12 to 24 rows, with 0, 3 and 8 session lines: report readable, 'q quit' on screen); the error dialog holds the error only; Flush returns its reports with the error and all four callers word them first. go test internal/tui, internal/cli, core/outbox, core/refsync green.
+Let stand, do not reopen:
+- runBoard asks the right object: every Update path returns the same *Model, switchBoard changes it in place and keeps the news. So Unseen prints. No test covers runBoard itself.
+- paging of the news block: about 50 lines, one list instead of the three fields before. The cap, the 'more follow' line and the split of a too long line are each needed so that every report is readable once (DoD 8). Printing on quit alone would leave a board open all day silent. No smaller form found.
+- leftover, quitting while a flush runs loses its report: acceptable. Window of one network round trip, the text is not lost (file and queue keep it), a held ticket is reported again; only a one-time merge line can be missed. Waiting for the network on quit would be worse.
+- leftover, the web's push_error omits a dropped value on a sent write: acceptable, decided in round 2. The write is not 'not pushed', the page reads the ticket again and shows the winning value; CLI and board print the line.
