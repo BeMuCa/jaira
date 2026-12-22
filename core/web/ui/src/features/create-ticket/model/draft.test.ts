@@ -591,3 +591,25 @@ test('a ticket with text typed into its own fields is not deleted', async () => 
   assert.equal(await leave(draft(), r.api), false);
   assert.equal(r.removed, false);
 });
+
+test('a value the server stores differently from what was sent does not trap the form', async () => {
+  for (const lost of [false, true]) {
+    const r = rig();
+    const patch = r.api.patch;
+    let drop = lost;
+    r.api.patch = async (d, fields, version) => {
+      await patch(d, fields.context ? { ...fields, context: fields.context.replace('\t', '') } : fields, version);
+      if (drop) throw ((drop = false), new Error('lost'));
+      return { ...r.fields };
+    };
+    const d = draft({ context: 'a\tb' });
+    if (lost) {
+      await assert.rejects(save(d, r.api, true), /lost/);
+      // Nobody can tell that text from somebody else's: asked once, not for ever.
+      await assert.rejects(save(d, r.api, true), /now "ab"/);
+    }
+    await save(d, r.api, true);
+    assert.deepEqual([on(r, 'context'), dirty(d)], ['ab', false]);
+    assert.equal(await leave(d, r.api), false);
+  }
+});

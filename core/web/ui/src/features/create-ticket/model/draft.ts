@@ -192,7 +192,7 @@ function answered(own: Own, added: string[], removed: string[] = []) {
 interface Write {
   name: string; // the part it belongs to
   run: () => Promise<unknown>;
-  done: () => void;
+  done: (answer: unknown) => void;
   undo?: () => void; // refused as stale: it did not happen
 }
 
@@ -228,9 +228,12 @@ function fieldWrite(d: Draft, api: Api, now: Ticket, typed: Values, changed: Fie
           for (const k of fields) (d.unsure[k] ??= []).push(write[k]!); // before the call: an answer may get lost
           return api.patch(d, write, now.version ?? '');
         },
-        done: () => {
+        done: (answer) => {
           for (const k of fields) {
-            d.known[k] = write[k];
+            // The server may store it otherwise than sent: that is what it holds
+            // now, and no change of somebody else's to compare again.
+            d.known[k] = (answer as Held | undefined)?.[k] ?? write[k];
+            changed.splice(changed.indexOf(k), 1);
             d.saved[k] = typed[k];
             delete d.unsure[k];
             delete d.shown[k];
@@ -358,8 +361,7 @@ export async function save(d: Draft, api: Api, press = false): Promise<void> {
     name = next.name;
     try {
       if (turn > 200) throw new Error('the ticket does not take the text');
-      await next.run();
-      next.done();
+      next.done(await next.run());
     } catch (e) {
       const status = (e as { status?: number }).status ?? 0;
       // Refused by the server, so it did not happen. No answer says nothing.

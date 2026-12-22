@@ -502,7 +502,11 @@ func encodeScalarLike(old, val string) string {
 		case '"':
 			return `"` + escapeDouble(val) + `"`
 		case '\'':
-			return `'` + strings.ReplaceAll(val, "'", "''") + `'`
+			// Single quotes have no escapes, so not every value survives them.
+			if q := `'` + strings.ReplaceAll(val, "'", "''") + `'`; readsBack(q, val) {
+				return q
+			}
+			return `"` + escapeDouble(val) + `"`
 		}
 	}
 	return encodeScalar(val)
@@ -622,10 +626,20 @@ func encodeScalar(v string) string {
 	if v == "" {
 		return `""`
 	}
-	if needsQuoting(v) {
+	// The list in needsQuoting keeps the style of what is already written; the
+	// read catches whatever it misses, so no value is changed on the way.
+	if needsQuoting(v) || !readsBack(v, v) {
 		return `"` + escapeDouble(v) + `"`
 	}
 	return v
+}
+
+// readsBack reports whether enc, written as a value, is read as v.
+func readsBack(enc, v string) bool {
+	// With a comment behind it, as a written value may carry one.
+	d := Doc{fm: "k: " + enc + " # c\n"}
+	got, ok, err := d.Scalar("k")
+	return err == nil && ok && got == v
 }
 
 func needsQuoting(v string) bool {

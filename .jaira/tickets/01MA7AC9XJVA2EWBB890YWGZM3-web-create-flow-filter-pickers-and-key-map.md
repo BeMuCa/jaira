@@ -20,7 +20,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:13:03Z
-updated-at: 2026-12-21T23:51:14Z
+updated-at: 2026-12-22T00:06:39Z
 updated-by: Kinan
 question: ""
 claimed-by: DZQ75T-122724
@@ -28,16 +28,9 @@ claimed-at: 2026-12-21T23:11:12Z
 outcome-what: "core/filter now holds the TUI filter; the web board gained filter box with highlights, u/M/t pickers, needs-me, state in the URL, title-first create with draft form and Undo, Ctrl/Cmd-K search over all repos, the keys.ts key table and ? overlay. The create form reads the ticket once, then writes only what the person changed: fields, DoD lines and tags through one rule, DoD rewrites with the item version. origin/feat/web-board (with 7VBM68) is merged in; the draft's panel is the form. The epic: filter key waits for F1KZNF."
 outcome-why: "The web board could not create, filter, search or be driven from the keyboard like the TUI."
 outcome-resolves: "DoD 1-5, 7-14, 17, 18 ticked with proofs. DoD 6 open: F1KZNF is not in origin/feat/web-board (a09dd15c). DoD 15 and 16 are seen-by-a-person."
-review-summary: |-
-  none
-  Round 9: pass. Commit 804f15ac has nothing that must be fixed.
-  - The back-out of a conflict is gone from code, tests, release note and spec. saveFields() is identical to a013728c. The double-click guard stays.
-  - draft.random.test.ts checks the same rules as the critique's own random script. It can fail: it fails on 99193625, on a copy where leaving the form confirms a conflict, and on a copy without the UNKNOWN marks. With its check of saved against ticket content switched off, it still finds the lost text from round 8 on 99193625 (run 7220 of 10000).
-  - An independent random script found no violation in 1,000,000 runs (4 seeds). npm test: 354 of 354 pass.
-  - Not run in this round: Go tests and the browser. The commit changes no Go code.
-  Not findings: DoD 6, 15, 16.
-round: 10
-back-from: testing
+review-summary: "Round 10: send back, one finding with a one-line fix. Judged: c42fd44d and what this ticket did in the merges ac186cfc and 9134e9be.\nMUST FIX\n1. A tab in a one-line goal, context or assignee makes the form claim a change nobody made, and it can not be saved or left. Seen with a real 'jaira web': context a<TAB>b, Save: 'Not saved: context (changed elsewhere, now \"ab\"; Save again replaces it)'. Four more presses and leaving say the same. The ticket holds 'ab'.\n   Cause: core/ticket/frontmatter.go needsQuoting() does not list the tab, so the value is written bare and the YAML reader drops the tab. This is older than the ticket and the CLI does it too. New since c42fd44d is that the form reads again after each write and takes the difference for somebody else's; 804f15ac closed, with the tab silently lost.\n   Likelihood: low, it takes pasted text with a tab and no line break or other character that forces quotes. Visible: yes, but the reason shown is false, and only removing the tab by hand gets out. The typed text is not lost; the ticket's text has two words joined.\n   Fix: add the tab to the characters in needsQuoting(), escapeDouble() writes it already. Take '- ' and '? ' at the start along: a one-line goal '- item' is refused today with a YAML error. Tried in a copy: all six cases save and close, go test ./core/ticket passes. Add a round-trip test.\nNOTES, nothing to do\n2. 'Removed elsewhere' shown although nothing was: only after a write with no answer or a 5xx plus another write. Visible. Save puts the line there once, never twice, and nothing comes back unseen.\n3. The same line typed twice, one copy removed and announced, then the other removed before the next Save: Save puts both back, the second one unseen. 131 of 400,000 runs with far more failures and foreign writes than real use. No text is lost.\nCHECKED\n- DoD 18 holds: own random script with removals, retirements, rewordings, reordering and ticks elsewhere, item version with 409, 4xx, 5xx, lost answers and presets. 400,000 runs, 4 seeds: nothing put back unseen except note 3, no ticked or foreign line touched, no form stuck. The script does fail when the 'was it said' check is taken out of draft.ts.\n- Real CLI writes against a real server: retired line and removed tag stay off until the second Save; a tick between read and write gives 409, the line stays done and is not reworded.\n- One mechanism: one loop with one read and at most one write a turn; lines and tags share compare(). Fields keep their own compare, as a value and not a list.\n- Seam to 7VBM68, by reading: the form is shown whenever the open ticket is the draft, the inline fields otherwise; text typed into those fields stops the delete. The merge keeps all of 7VBM68's keys in keys.ts. n is new ticket on the board and new milestone on the roadmap page.\n- npm test: 396 of 396 pass. Not run: a browser, the whole Go suite.\nNot findings: DoD 6, 15, 16."
+round: 11
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: |-
