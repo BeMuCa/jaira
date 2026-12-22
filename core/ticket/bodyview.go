@@ -26,12 +26,12 @@ func DropLeadingTitle(rest string) string {
 
 // HeadingText is the text of a markdown heading: '#' signs followed by a space,
 // or nothing at all. "#79 is the cause" is a line a person typed. A name glued
-// to the signs counts only when it is all of definition of done or after done,
+// to the signs counts only when it begins with definition of done or after done,
 // the two sections that must never get lost.
 func HeadingText(line string) (string, bool) {
 	line = strings.TrimSpace(line)
 	rest := strings.TrimLeft(line, "#")
-	if rest == line || rest != "" && rest[0] != ' ' && rest[0] != '\t' && !isOneOf(strings.TrimSpace(rest), gateNames()) {
+	if rest == line || rest != "" && rest[0] != ' ' && rest[0] != '\t' && !startsWithGateName(rest) {
 		return "", false
 	}
 	return strings.TrimSpace(rest), true

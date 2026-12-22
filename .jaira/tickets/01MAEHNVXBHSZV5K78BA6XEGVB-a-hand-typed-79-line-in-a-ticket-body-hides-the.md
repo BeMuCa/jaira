@@ -24,13 +24,18 @@ related: []
 follows: 01MADBY55XVA8Y9HAR2WG3FG8F
 commits: []
 created-at: 2026-12-22T09:35:17Z
-updated-at: 2026-12-22T15:13:51Z
+updated-at: 2026-12-22T15:38:45Z
 updated-by: Kinan
-claimed-by: DZQ75T-199472
-claimed-at: 2026-12-22T14:42:23Z
+claimed-by: DZQ75T-2831865
+claimed-at: 2026-12-22T15:30:53Z
 outcome-what: "One walk over the headings (core/ticket/sections.go) used by all four checklist parsers, the writers, StripChecklistSections and ReadsAsStructure; only HeadingText lines are headings, subheadings stay in their section, '#' lines in closed code fences are text."
 outcome-why: "A hand-typed '#79' line, a subheading or a code-block comment ended a section, so open checkboxes were not counted and the gate passed."
 outcome-resolves: "Items below such lines are counted again (TestSectionsOfHeadings); readers and writers agree for every body (TestCheckboxReadersAndWritersAgree); 349 existing ticket files parse identically. Checked: unusual input (CRLF, indent, stray and unclosed fences); no concurrency, error-path or permission change, the parser is pure."
+review-summary: "6 findings, exact edits in the note 'critique round 1' and in /tmp/claude-1000/s/979885652024/scratchpad/6XEGVB-round1.patch: bodyview.go:34 glued '##Definition of Done:' is lost, use a prefix match; sections.go:60 '### Notes'/'### Steps' inside Definition of Done hide boxes, bare names open only at level one or two there; sections.go:95 a gate name in a fence cancels the fence, let only that heading count; sections.go:80 fence in a list item not seen, cut the marker; sections.go:66 only the first heading is the title; sections.go:90 quadratic, remember unclosed fences"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # A hand-typed '#79 ...' line in a ticket body hides the checklist items below it from the gate
@@ -42,17 +47,17 @@ outcome-resolves: "Items below such lines are counted again (TestSectionsOfHeadi
 - [x] A subheading that only contains the word plan does not move Definition of Done items into Plan; tested
   proof: TestSectionsOfHeadings 'subheading with the word plan'
 - [x] Items below a subheading inside a section are counted in that section, also when the subheading names nothing ('### Backend'); a subheading that names Definition of Done or After done opens that section; tested
-  proof: TestSectionsOfHeadings 'subheading naming nothing', 'subheading opens definition of done', 'subheading opens after done'
+  proof: TestSectionsOfHeadings 'subheading naming nothing', 'subheading opens definition of done', 'subheading opens after done', 'notes subheading inside done', 'bare names as subheadings of done'
 - [x] No section that is found today is lost: '(extended)' and ', as agreed with ...' behind the name, dash and underscore, any case, indented, CRLF, the German names, '## Implementation plan' beside the other sections, a glued '#Definition of Done'; tested. A ticket title that contains plan, steps or nach der Abnahme swallows no section below it; tested
-  proof: TestSectionsOfHeadings 'extended', 'agreed with', 'dash', 'underscore', 'any case', 'indented', 'crlf', 'german', 'implementation plan', 'glued definition of done', 'title with ...'
+  proof: TestSectionsOfHeadings 'extended', 'agreed with', 'dash', 'underscore', 'any case', 'indented', 'crlf', 'german', 'implementation plan', 'glued ...' (four rows), 'title with ...', 'second level-one heading is no title'
 - [x] Every reader and writer uses the same walk: ParseX, SetItemState, SetItemProof, SetItemText, AddItem, StripChecklistSections; the test that compares them covers every body of the table
   proof: TestCheckboxReadersAndWritersAgree; walk in core/ticket/sections.go scanSections
 - [x] The tickets of this repository give the same items and proofs before and after the change
   proof: one-off old/new dump of .jaira tickets, logbook, archive: 349 files, 3805 items, cmp identical
 - [x] Acceptance rule: counting one checkbox too many is better than missing one, and a Definition of Done or After done section is never lost
-  proof: TestSectionsOfHeadings 'unclosed fence', 'stray fence before a fenced block', 'title with ...'
+  proof: TestSectionsOfHeadings 'unclosed fence', 'stray fence before a fenced block', 'fence naming a gate', 'glued ...', 'title with ...'
 - [x] A '# comment' line inside a code fence under Definition of Done does not end the section; the box below the fence is counted; a checkbox inside the fence counts as it did before; tested (decision teamlead 2026-12-22)
-  proof: TestSectionsOfHeadings 'comment in a backtick fence' and the other fence rows
+  proof: TestSectionsOfHeadings 'comment in a backtick fence' and the other fence rows, incl. 'fence naming a gate', 'fence in a bullet', 'fence in a numbered item'; TestManyUnclosedFencesStayLinear
 A subheading that only contains the word plan does not move Definition of Done items into Plan; tested
 
 ## Options
@@ -94,3 +99,16 @@ internal/tui: view.go calls HeadingText, BareSectionName and StripChecklistSecti
 Seen and left alone, older, outside this ticket: '# comment' inside a code fence under Definition of Done still ends the section (HeadingText knows no fences; tried with 0.6.13: dod_complete true with an open box below it). progressNotes in internal/cli/resume.go and trimNotes in internal/cli/tickets.go have their own '#' rule: a '#79' line in a note hides the later notes from jaira resume.
 - **2026-12-22 14:52 · Kinan** — decision (teamlead 2026-12-22): fix the code fence here too. A line starting with '#' inside a code fence must not end the section, because the goal says every checkbox is counted and dod_complete=true with an open box lets unfinished work through. Limits: whether a checkbox INSIDE the fence counts stays as it is today; no internal/tui change. If it needs more than the one walk over the headings, stop and leave it out as a line in the review notes. This replaces the last paragraph of the planner's note ('seen and left alone') for fences only.
 - **2026-12-22 15:13 · Kinan** — Deviations from the plan: the walk is scanSections(lines), a whole-body function, not a line-fed sectionScan type, because a fence needs to see its closing line. A fence with a heading naming definition of done or after done inside is treated as no fence (a stray ``` pairing with a later one must not hide such a section); there the old behaviour stays. Rule 1 uses BareSectionName, which also knows 'notes'. Old/new parser over 349 ticket files: 3805 items, identical. One-off dump files parked in the session scratchpad, none in the worktree. go vet and go test core+internal green except internal/wintrap TestRepositoryIsClean: internal/cli/override_warning_test.go:41, not from this ticket.
+- **2026-12-22 15:29 · Kinan** — critique round 1, commit 1e2f8b84, optimize findings included so one round fixes both. All edits below are in one tested patch: /tmp/claude-1000/s/979885652024/scratchpad/6XEGVB-round1.patch (git apply; it applies on 3750204e too).
+1. Regression, a gate section found before is lost. core/ticket/bodyview.go:34: a glued name counts only when it is the whole rest, so '##Definition of Done:', '#Definition of Done (extended)', '##Akzeptanzkriterien:' and '##After done:' lose all their items; with a second Definition of Done section dod_complete is true with an open box, and a lost After done opens the logbook. Edit: replace !isOneOf(strings.TrimSpace(rest), gateNames()) by !startsWithGateName(rest), a prefix match on the same names; gateNames (sections.go:102) goes.
+2. Hidden box, core/ticket/sections.go:60: '### Notes' or '### Progress' inside Definition of Done opens a section of nothing (BareSectionName also knows 'notes', the plan said only the four lists), '### Steps', '### Plan' or '### Options' takes the boxes out of the gate. Edit: own = noteHeadingLine match, or named != 0 && BareSectionName(text) && (level <= 2 || the section on top is no gate section). This narrows the planner's note on a bare '### Plan': its reason, jaira's own '## Plan' below '# Definition of Done', is level two and still works.
+3. Hidden box, sections.go:95: a fence with a gate name in a comment ('# check the definition of done', then '# comment') is no fence at all, so '# comment' ends the section, and its closing sign then opens a wrong fence. Edit: drop the check in closingFence; in scanSections let a heading count when i > fenceEnd || named&gates != 0. A stray fence still cannot swallow a gate section.
+4. Hidden box, sections.go:80: a fence opened in a list item ('- ```sh', '1. ```') is not seen, and its closing sign opens a wrong one. Edit: cut a list marker (regexp listMarker) before looking for the sign.
+5. Hidden box, sections.go:66: every level-one heading is a title, so below '# Title' a '# Definition of Done (extended)' loses the boxes under '## Backend'. Edit: only the first heading of the body can be the title.
+6. Cost, sections.go:90: quadratic, 20000 lines of an unclosed '```a' take 5 s, 1 ms before the commit. Edit: remember per sign the shortest fence that nothing closes; 20 ms then.
+Rows to add to sectionBodies in core/ticket/sections_test.go: one per body named in 1 to 5, and a many-unclosed-fences body for 6.
+Checked with the patch: 200000 generated bodies old against new, no gate item lost; every ticket file under .jaira parses as before; core/ticket green, focused cli and tui checklist tests green. Release note fits as it is.
+Let stand: a plain '# comment' in an indented code block or an unclosed fence still ends the section (older); '# after done' as a comment in a fence moves the boxes below it to After done, where the logbook still waits for them; '# Definition of Done (extended)' as the very first heading counts as the title.
+Optimize: gateNames goes with 1. StripChecklistSections, sectionsNamed and ReadsAsStructure: nothing to cut, no second fence recogniser in the repository.
+- **2026-12-22 15:32 · Kinan** — teamlead 2026-12-22: umbrella moved to 265ff936 (feat/j4gsj9 merged). Dispatcher merges origin/feat/web-board into this branch once no worker writes, before the joint testing run, the hunt and the review.
+- **2026-12-22 15:38 · Kinan** — Round 2: patch from critique round 1 applied unchanged plus one comment fix. 9 new rows and the fence cost test failed before (walk 5m47s), pass after. Old (1e2f8b84^) vs new dump: 349 files, 3805 items, identical. Checked: unusual input (glued names, list-item fences, 200000 unclosed fences); no I/O, concurrency or permission change. Release note unchanged.
