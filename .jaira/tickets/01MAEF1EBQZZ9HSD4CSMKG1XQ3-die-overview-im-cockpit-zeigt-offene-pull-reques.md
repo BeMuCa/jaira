@@ -1,7 +1,7 @@
 ---
 id: 01MAEF1EBQZZ9HSD4CSMKG1XQ3
 title: "Die Overview im Cockpit zeigt offene Pull Requests: welcher auf die Person wartet und wo CI laeuft"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -23,18 +23,19 @@ related:
   - 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T08:49:11Z
-updated-at: 2026-12-22T18:17:21Z
+updated-at: 2026-12-22T18:17:56Z
 updated-by: Sascha
 claimed-by: NX2CFP-458086
 claimed-at: 2026-12-22T17:54:23Z
 outcome-what: "Overview hat oben den Abschnitt 'Pull requests' aus 'jaira pr --all': wartet auf eine Person, CI rot oder offene Threads, CI laeuft; je Zeile Nummer als Link, Tickets, Titel, Grund. Gelesen im Hintergrund beim Oeffnen und alle 5 min, solange offen. Der Filter haelt 'PR ist offen, wartet auf CI/Review/Merge' zurueck und sonst nichts dazu; jaira-role-pr meldet genau diese Form an die Elternsession. Ein zitierter task-notification-Block gilt nicht mehr als Rahmen (frame.ts, digest.ts, sorted)."
 outcome-why: "Offene PRs standen nirgends im Cockpit; der Teamlead meldete sie von Hand, und jede solche Nachricht weckte ihn. Ein 'needs you:' um ein Zitat herum ging verloren."
 outcome-resolves: "DoD 1-11 mit Test belegt. Geprueft: Gleichzeitigkeit (nie zwei Abfragen zugleich), Fehlerpfade (kein Netz, keine Forge, kein JSON, altes jaira), Eingaben (300 PRs, leere Felder, fremde Adresse), Rechte (Link nur http/https, kein Kommando). Offen: 12, eine Person sieht den Abschnitt im Terminal und klickt die Nummer."
-review-summary: "core/mod/builtin/jaira-cockpit/hooks/triage.ts isOpenedPr: rund 60 Zeilen Wortlisten (Contains, Scan, Reviewer, Tests) lesen den freien Dreizeiler von jaira-role-pr und halten trotzdem nur 10 von 34. Stattdessen core/role/builtin/jaira-role-pr/SKILL.md: ist nur noch Review/Merge offen, meldet die Rolle genau eine Zeile '<ID>: PR opened - <link>. Waiting on: CI, review, merge.', alles Weitere als 'needs you:'; was drin ist, steht im Pull Request. Der Filter erkennt dann nur Kopf und Warten."
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "optimize: import order in overview.ts, one comment in register.tsx. Looked for duplicates: pullRequestsOf (board.ts) is extended, not copied; section and pulls share folding() in overview-pane.tsx. Left: 'draft' has no group of its own, it is only named in the row."
 ---
 
 # Die Overview im Cockpit zeigt offene Pull Requests: welcher auf die Person wartet und wo CI laeuft

@@ -1633,6 +1633,7 @@ async function readPrs($: EngineInterface): Promise<void> {
   }
 }
 
+// Each minute: due only while the pane is open.
 async function refreshPrs($: EngineInterface): Promise<void> {
   if (overviewOpen && (await $.clock.now()) - prsReadAt >= PRS_EVERY_MS) await readPrs($)
 }

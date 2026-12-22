@@ -5,7 +5,7 @@
 // a session: so it is the same after a night, a restart or another session.
 // register.tsx runs the commands; this file only reads what they printed.
 
-import { isOpen, isPersons, oneLine, openOf, parse, PERSONS_TABS, pullRequestsOf, WORKING, type Agent, type Item, withoutWarnings, type Lane, type PullRequest } from './board.ts'
+import { isOpen, isPersons, oneLine, openOf, parse, PERSONS_TABS, pullRequestsOf, withoutWarnings, WORKING, type Agent, type Item, type Lane, type PullRequest } from './board.ts'
 import type { Tab } from './sessions.ts'
 
 export type Row = {
