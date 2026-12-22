@@ -143,7 +143,17 @@ export const t = {
   // worker: who carries it on, where Accept handed it over; never clipped,
   // the teamlead has to read whether to start one.
   toSessionAccepted: (id: string, from: string, to: string, next: string, worker?: string) =>
-    `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 200)}` : ''}${worker ? `; ${worker}` : ''}`,
+    `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 400)}` : ''}${worker ? `; ${worker}` : ''}`,
+  // What a press that needs nothing of the teamlead says later, in passing.
+  briefAccepted: (id: string, from: string, to: string, next: string) => `accepted ${id}, ${from} -> ${to}${next ? ` (${inLine(next, 120)})` : ''}`,
+  briefGivenBack: (id: string, to: string, who: Who) => `${id} given back to ${to}, with ${who === 'old' ? 'the worker that carried it' : 'a new worker'}`,
+  briefAnswered: (id: string) => `${id}'s question answered, its worker has the answer`,
+  briefPr: (n: number, tickets: string[]) => `pull request #${n} for ${tickets.join(', ')} is open ('jaira pr --watch --number ${n}' follows it)`,
+  briefPrInSignoff: (id: string, branch: string) => `Accept on ${id}: the pull request for ${branch} is being opened, ${id} stays in signoff`,
+  startable: (ids: readonly string[]) => `can start now: ${ids.join(', ')}`,
+  nextUnread: 'what can start now could not be read: look with jaira next --all',
+  afterDone: (items: readonly string[]) => `still owed after done: ${inLine(items.join('; '), 200)}`,
+  noPrSeen: (id: string, branch: string, why: string) => `jaira-cockpit: Accept on ${id} started the pull request for ${branch}, and none was found (${why}) - look at the tab ${id}/pr`,
   acceptedNote: (from: string, to: string) => `accepted by the person, ${from} -> ${to}`,
   stoppedBefore: (to: string) => `stopped before ${to}`,
   // Two named after the ticket, or several holding its newest commit: both
@@ -329,11 +339,26 @@ export const t = {
   workersNone: 'No agent carries a ticket of this board.',
   workersNoBoard: 'No jaira board here.',
   paneTitle: (id: string) => `Ticket ${id}`,
+  // The band's row for messages kept without a turn, and what the chat says
+  // where the engine shows a reason.
+  heldTitle: 'Held back:',
+  heldCount: (id: string, n: number) => `${id} ${n}`,
+  heldMore: (n: number) => `+${n} more: /cockpit report`,
+  heldReason: (id: string) => `interim report on ${id} held back - /cockpit report ${id}`,
+  // Leads a message about a ticket that waits for somebody.
+  asksFirst: (id: string, asks: { question: string; lane?: string }) =>
+    asks.question !== '' ? `question: ${inLine(asks.question, 600)}` : `needs you: ${id} waits in ${asks.lane}`,
+  toSessionAsked: (asked: { id: string; question: string }[]) =>
+    `jaira-cockpit: ${asked.length === 1 ? 'a question' : `${asked.length} questions`} set on the board and not told here yet - ask the person unless it is yours to decide:\n${asked.map(a => `${a.id}: question: ${inLine(a.question, 600)}`).join('\n')}`,
+  // The line that wakes the teamlead for a worker nothing moves any more.
+  toSessionStalled: (id: string, lane: string, how: string, minutes: number) =>
+    `jaira-cockpit: ${id} stands still in ${lane}: its worker's tab is ${how} and nothing new came for ${minutes} min. Read its last note (jaira show ${id} --json), then tell the worker to go on or start a new one.`,
+  stalledHow: (status: string) => (status === 'blocked' ? 'held at an approval dialog' : status === '-' ? 'open but its claude has ended' : 'idle'),
   paneReports: 'Reports',
   paneUsage: 'Usage per agent',
   paneNothing: 'nothing recorded yet',
   usageText:
-    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  full text of the agent reports shortened for a ticket that were not read yet, newest first; all: the older ones too; without an id, the tickets that have some\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        a pane with the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it',
+    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  full text of the agent reports shortened or held back for a ticket that were not read yet, newest first; all: the older ones too; without an id, the tickets that have some\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        a pane with the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it',
 }
 
 // The noise filter's own words: the digest line and /cockpit report.
@@ -341,8 +366,10 @@ export const filterWords = {
   // Leads every digest, so the model never takes the line for the agent's
   // own words.
   marker: '[shortened by jaira-cockpit]',
-  question: 'question',
   needsYou: 'needs you',
+  held: 'held back',
+  aside: (items: string[]) => `[jaira-cockpit] Meanwhile, nothing for you to do: ${items.join('; ')}`,
+  heldReports: (counts: string[]) => `interim reports held back (/cockpit report <id>): ${counts.join(', ')}`,
   fullReport: 'full report',
   // The fields of a worker's status line, as the digest names them.
   commits: 'commits',

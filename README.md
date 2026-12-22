@@ -898,8 +898,24 @@ roles. Claude Code loads it by itself from the next session on — from
 `--project` once you have trusted the workspace. Without that install nothing
 changes for anybody.
 
-- Agent reports and task notifications that name a ticket reach the chat as
-  one line, marked as shortened; `/cockpit report <id>` shows them whole.
+- A worker's interim report ("testing done, waiting: bug hunt") is held back:
+  it starts no turn of the model. The frame counts it under `Held back:`, a
+  press on the ticket shows it. Questions, `needs you:`, failures, status lines
+  and anything the mod is not sure about still reach the chat.
+- Of what reaches the chat, short reports arrive whole; a long one is marked
+  as shortened and keeps its first line, its questions and options, and where
+  the work stands. `/cockpit report <id>` shows held and shortened ones whole.
+- A worker whose tab is not working and whose ticket had no news for 20 minutes
+  is reported to the chat once, in the ticket's parent session where that runs.
+- The ticket goes before the wording: where it has a question set, or sits in a
+  lane a person owns, a message about it is never held back and starts with
+  `question:` or `needs you:`. A question nobody told the chat of within about
+  two minutes is told by the cockpit, once.
+- **Accept** and **Give back** start a turn only where that leaves the chat
+  something to do: another ticket can start now, a step after done is open, or
+  something went wrong (no worker started, no pull request opened). The rest is
+  kept at the ticket and comes with the next message as one short line,
+  `Meanwhile, nothing for you to do: accepted K7P2QX, signoff -> done`.
 - Everything the mod shows sits in one frame above the prompt, titled
   `jaira-cockpit`; its head line counts the workers and reviews at work (their
   Herdr tabs, or this session's subagents) and the tickets waiting for you,
