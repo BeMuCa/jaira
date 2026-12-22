@@ -398,6 +398,13 @@ export const filterWords = {
 export const overviewWords = {
   button: 'Overview',
   title: 'Board overview',
+  // The open pull requests, by whose turn it is.
+  prs: 'Pull requests',
+  prGroups: { person: 'Waiting for a person', running: 'CI running', broken: 'CI red or open threads' },
+  prDraft: 'draft',
+  prNoTicket: 'no ticket',
+  prsReading: 'Pull requests: reading …',
+  prsFailed: (why: string) => `Pull requests could not be read${why === '' ? '.' : `: ${why}`}`,
   // Steps still open on a ticket's after-done checklist; logbook waits for them.
   owed: 'Owed after done',
   working: 'In work',

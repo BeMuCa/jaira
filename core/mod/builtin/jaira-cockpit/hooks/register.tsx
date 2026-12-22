@@ -16,7 +16,7 @@ import {
 } from './filter.ts'
 import { body, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
-import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, stoneOf, workerKey, workersOf } from './overview.ts'
+import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf } from './overview.ts'
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
@@ -77,6 +77,7 @@ const expandedAtom = atom({ plugin: 'jaira-cockpit', key: 'expanded' } as const,
 const theirsOpenAtom = atom({ plugin: 'jaira-cockpit', key: 'theirsOpen' } as const, false)
 const busyAtom = atom({ plugin: 'jaira-cockpit', key: 'busy' } as const, {})
 const overviewAtom = atom({ plugin: 'jaira-cockpit', key: 'overview' } as const, null)
+const overviewPrsAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewPrs' } as const, null)
 const overviewTabAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewTab' } as const, 'queue')
 const overviewFoldedAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewFolded' } as const, {})
 const overviewPeopleAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewPeopleFilter' } as const, NO_FILTER)
@@ -172,6 +173,12 @@ let frames: { cancel: () => void } | undefined
 let overviewDir: string | undefined
 // Whether the Overview pane is on screen: placed by its open, until it closes.
 let overviewOpen = false
+// Whether the forge is being asked for the open pull requests right now, and
+// when it last was: it is asked when the Overview opens and, while it stays
+// open, every PRS_EVERY_MS - beside the board, never before it.
+let readingPrs = false
+let prsReadAt = 0
+const PRS_EVERY_MS = 5 * 60_000
 // Whether the Workers tab is reading the board right now: a read that takes
 // longer than READ_FRAMES is not started a second time beside it.
 let reading = false
@@ -299,7 +306,7 @@ function keep($: EngineInterface, ticket: string, report: Report): Promise<void>
 // through.
 async function sorted($: EngineInterface, text: string, origin: string, agent?: string): Promise<{ held?: string; text?: string }> {
   if (DIGESTED.test(text)) return {}
-  const report = NOTIFICATION.exec(text)?.[0] ?? text
+  const report = (origin === 'task-notification' ? NOTIFICATION.exec(text)?.[0] : undefined) ?? text
   const said = peerText(report) ?? report
   // The sender's name stands in where its words name no ticket.
   const ticket = statusLineOf(said)?.ticket ?? ticketOf(said) ?? ticketOf(peerName(report))
@@ -1339,7 +1346,8 @@ async function startPrLane($: EngineInterface, b: { dir: string; repo: string },
 
 // ── following a pull request (CRASZS) ────────────────────────────────────
 //
-// The cockpit polls no pull request: the teamlead follows one itself with
+// The cockpit wakes nobody for a pull request's changes: the Overview shows
+// where each stands (readPrs), and the teamlead follows one itself with
 // 'jaira pr --watch' under a Monitor. What the cockpit adds is the one line
 // that says a pull request is there to follow — once per pull request, kept
 // in the store so a restarted session does not say it again. It comes from
@@ -1606,7 +1614,27 @@ async function openOverview($: EngineInterface, dir: string): Promise<void> {
     $.ui.toast(overviewWords.noRoom)
     return stopFrames()
   }
+  void readPrs($)
   await showTab($, await read($, overviewTabAtom))
+}
+
+// The open pull requests, for the Overview alone: nobody is woken for one.
+async function readPrs($: EngineInterface): Promise<void> {
+  const dir = overviewDir
+  if (dir === undefined || readingPrs) return
+  readingPrs = true
+  try {
+    prsReadAt = await $.clock.now()
+    const r = await run($, ['jaira', 'pr', '--all', '--json'], dir, 60_000)
+    const prs = prsOf(r?.stdout ?? '', r?.exitCode === 0 ? undefined : output(r))
+    await update($, overviewPrsAtom, () => prs)
+  } finally {
+    readingPrs = false
+  }
+}
+
+async function refreshPrs($: EngineInterface): Promise<void> {
+  if (overviewOpen && (await $.clock.now()) - prsReadAt >= PRS_EVERY_MS) await readPrs($)
 }
 
 // A tab of the Overview pane; Workers reads who stands where and starts its
@@ -3052,6 +3080,7 @@ export const register: Register = (on, options) => {
     $.clock.every(60_000, () => {
       void eachMinute($)
       void refreshHeld($)
+      void refreshPrs($)
       void syncThreads($)
       void refreshCache($)
       void update($, minuteAtom, n => n + 1)
@@ -3691,7 +3720,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: OVERVIEW }, async ($, e) =>
-    drawOverview($.ui.resolve(e), await read($, overviewAtom), { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom) }, {
+    drawOverview($.ui.resolve(e), await read($, overviewAtom), await read($, overviewPrsAtom), { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom) }, {
       close: () => {
         overviewOpen = false
         stopFrames()

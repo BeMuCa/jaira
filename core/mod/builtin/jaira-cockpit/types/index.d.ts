@@ -18,6 +18,13 @@ export type Overview = {
   working: OverviewRow[]; queue: OverviewRow[]; parked: OverviewRow[]; history: { day: string; events: OverviewEvent[] }[]; lanes: string[]
 }
 
+// The open pull requests the Overview pane lists, or why they could not be
+// read: this mirrors hooks/overview.ts Prs.
+export type OverviewPrs = {
+  rows: { group: 'person' | 'running' | 'broken'; number: number; url: string; tickets: string[]; title: string; draft: boolean; reason: string }[]
+  failed?: string
+}
+
 // What the Workers tab draws: these mirror hooks/overview.ts.
 export type Worker = { id: string; role: string; state: 'working' | 'idle' | 'question' | 'blocked'; lane: string; title: string; open: number }
 
@@ -112,6 +119,8 @@ declare module 'claude-code' {
       // The board the Overview pane shows, read when its button was pressed;
       // null when that read failed.
       overview: Overview | null
+      // The open pull requests, null until first read.
+      overviewPrs: OverviewPrs | null
       // The Overview pane's tab, its folded sections and the people its Log
       // is filtered to — chosen and left out, per row — kept for the session
       // across closing and opening it. New keys, not overviewPeople/Lanes:

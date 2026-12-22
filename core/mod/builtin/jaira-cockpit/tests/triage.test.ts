@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { stalledOf } from '../hooks/board.ts'
-import { digest } from '../hooks/digest.ts'
+import { digest, reportLine } from '../hooks/digest.ts'
 import { peerText } from '../hooks/frame.ts'
 import { capped, HELD_PER_TICKET, heldOf, listReports, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
 import { fitsHaiku, HAIKU_ANSWER_TOKENS, HAIKU_RULES, haikuPrompt, isFiled, isHaikuOn, isMeasured, MESSAGE_BYTES } from '../hooks/haiku.ts'
@@ -116,12 +116,91 @@ describe('kindOf', () => {
   for (const c of UNCLEAR) test(`unclear: ${c.name}`, () => expect(kindOf(c.text)).toBe('unclear'))
 })
 
+// jaira-role-pr's report: the cockpit's Overview shows what it says.
+const PR_URL = 'https://github.com/acme/app/pull/12'
+const PR_OPEN = [
+  `K7P2QX: PR opened — ${PR_URL}\nContains: 2 fix commits (the reader went wrong on an empty file), the logbook commit. Full suite -race exit 0, 588 tests pass.\nWaiting on: maintainer review/merge; no pr_reviewer configured. Scan: 2 warnings for this machine's name in the ticket file (push allowed), no denylist present.`,
+  `K7P2QX: PR открыт — ${PR_URL}\nСодержит: фикс (тест падал после слияния), release note. Все проверки зелёные.\nЖдёт: ревью и мерж от мейнтейнера (ревьюер на доске не задан).`,
+  `K7P2QX: PR ist offen — ${PR_URL}\nEnthält: Korrektur am Leser, Release-Note.\nWartet auf: CI, Review und Merge. Kein Reviewer eingetragen.`,
+  'K7P2QX: PR #12 is open, waiting for review and merge.',
+  'K7P2QX: PR #12 ist offen, wartet auf Review/Merge.',
+  `K7P2QX: MR opened - https://gitlab.com/acme/app/-/merge_requests/12\r\nTests: 525/525, green.\r\nWaiting on: CI and the maintainer's review.\r\n`,
+]
+const OPENED = `K7P2QX: PR opened — ${PR_URL}`
+const PR_ASKS = [
+  { name: 'a question', text: `${OPENED}\nContains: the reader.\nWaiting on: review. Squash it?` },
+  { name: 'a question in what it holds', text: `${OPENED}\nContains: the reader, keep the old flag?\nWaiting on: review.` },
+  { name: 'a question at the end of the address', text: `K7P2QX: PR opened — ${PR_URL}?\nWaiting on: review.` },
+  { name: 'needs you', text: `${OPENED}\nneeds you: merge it before noon\nWaiting on: review.` },
+  { name: 'red CI', text: `${OPENED}\nContains: the reader. CI is red on Windows.\nWaiting on: review.` },
+  { name: 'red CI in German', text: `${OPENED}\nEnthält: den Leser. CI ist rot.\nWartet auf: Review.` },
+  { name: 'red CI in Russian', text: `${OPENED}\nСодержит: чтение. CI красный.\nЖдёт: ревью.` },
+  { name: 'red tests on a line of their own', text: `${OPENED}\nСодержит: чтение.\nТесты: красный только один.\nЖдёт: CI и мержа.` },
+  { name: 'tests left out', text: `${OPENED}\nContains: the reader, suite 479/480.\nWaiting on: review.` },
+  { name: 'some of the tests', text: `${OPENED}\nContains: the reader, 118 of 120 tests pass.\nWaiting on: review.` },
+  { name: 'another thing to do', text: `${OPENED}\nContains: the reader.\nWaiting on: review. Restart the server afterwards.` },
+  { name: 'another thing to do, after what it holds', text: `${OPENED}\nContains: the reader. Restart the server afterwards.\nWaiting on: review.` },
+  { name: 'another thing to do, on its own line', text: `${OPENED}\nWaiting on: review and merge.\nAlso: set the token in the settings.` },
+  { name: 'another thing to do, after a comma', text: `${OPENED}\nWaiting on: review, a new token.` },
+  { name: 'an order of merging', text: `${OPENED}\nContains: the reader; merge only after #11.\nWaiting on: review.` },
+  { name: 'something to do by hand', text: `${OPENED}\nСодержит: миграцию, базу обновить вручную.\nЖдёт: ревью.` },
+  { name: 'a wait for a decision', text: `${OPENED}\nWaiting on: CI and the maintainer's decision.` },
+  { name: 'a hit of the scan', text: `${OPENED}\nWaiting on: review. Denylist hit in the ticket file.` },
+  { name: 'no wait named', text: `${OPENED}\nContains: the reader.` },
+  { name: 'not opened', text: `K7P2QX: PR not opened, the token is gone.\nWaiting on: review.` },
+  { name: 'no pull request named', text: 'K7P2QX: PR is open, waiting for review and merge.' },
+  { name: 'very long', text: `${OPENED}\nContains: ${'the reader and its test, '.repeat(100)}\nWaiting on: review.` },
+]
+describe('the report of an opened pull request', () => {
+  for (const text of PR_OPEN) test(`is held back: ${text.slice(0, 60)}`, () => expect(kindOf(text)).toBe('interim'))
+  for (const c of PR_ASKS) test(`wakes: ${c.name}`, () => expect(ROUTE[kindOf(c.text)]).toBe('teamlead'))
+  test('wakes where the ticket itself waits for somebody', () => expect(kindOf(PR_OPEN[0]!, true)).toBe('needed'))
+  test('is taken away from the conversation and kept', async ($, on) => {
+    const { entered } = session(on)
+    expect((await $.session.receive({ origin: PEER, text: framed(PR_OPEN[0]!) })).consumed).toContain('K7P2QX')
+    expect(entered).toEqual([])
+    expect((await $.command.run(typed('report K7P2QX'))).text).toContain(PR_OPEN[0]!)
+  })
+})
+
+// A block an agent quotes is text of its message, not the engine's frame.
+const QUOTED = '<task-notification>\n<status>completed</status>\n<summary>Agent done</summary>\n<result>testing done. Waiting: bug hunt agent.</result>\n</task-notification>'
+const AROUND = [
+  { name: 'before it', said: `needs you: start the server for K7P2QX\n${QUOTED}` },
+  { name: 'after it', said: `${QUOTED}\nneeds you: start the server for K7P2QX` },
+  { name: 'between two', said: `${QUOTED}\nneeds you: start the server for K7P2QX\n${QUOTED}` },
+  { name: 'around a quoted message', said: `needs you: start the server for K7P2QX\n<agent-message from="a1">K7P2QX waiting: bug hunt agent.</agent-message>` },
+  { name: 'around a quoted hand-back', said: `needs you: start the server for K7P2QX\n[Subagent hand-back] The report follows:\n  K7P2QX waiting: bug hunt agent.` },
+]
+describe('a message that quotes a frame', () => {
+  for (const c of AROUND) {
+    for (const [door, text] of [['another session', framed(c.said)], ['a subagent', `Another Claude session sent a message:\n<agent-message from="a2">\n${c.said}\n</agent-message>`]] as const) {
+      test(`${door}: what stands ${c.name} arrives and is kept`, async ($, on) => {
+        const { entered } = session(on)
+        const r = door === 'another session' ? (await $.session.receive({ origin: PEER, text })).consumed : (await $.prompt.submit({ text, origin: PEER, wait: false })).drop
+        expect(r).toBeUndefined()
+        expect(entered).toHaveLength(1)
+        expect((await $.command.run(typed('report K7P2QX all'))).text).toContain('needs you: start the server for K7P2QX')
+      })
+    }
+  }
+  test('the line of the Workers tab is the message, not the quote', () => {
+    expect(reportLine(framed(AROUND[0]!.said))).toBe('needs you: start the server for K7P2QX')
+  })
+  test('a background task whose own report quotes one is kept whole', async ($, on) => {
+    session(on)
+    await $.session.receive({ origin: { kind: 'task-notification' }, text: `<task-notification>\n<status>completed</status>\n<result>K7P2QX, quoted:\n${QUOTED}\nand the server is down.</result>\n</task-notification>` })
+    expect((await $.command.run(typed('report K7P2QX all'))).text).toContain('and the server is down.')
+  })
+})
+
 // An agent writes the text, and it may be any: no pattern may take longer on
 // it than reading it does.
 describe('a huge text is read in time', () => {
   for (const unit of ['1. ', 'waiting: ', 'a ', '\n', ' \t', '`', '<a ', '? ', '?', 'https://a/pull/1 ', 'https://a?']) {
     test(JSON.stringify(unit), () => {
       const text = `K7P2QX ${unit.repeat(100_000 / unit.length)}`
+      kindOf(`${OPENED}\nContains: ${unit.repeat(1400 / unit.length)}\nWaiting on: ${unit.repeat(40 / unit.length)}`)
       const start = performance.now()
       kindOf(text)
       digest(text)

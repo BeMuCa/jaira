@@ -123,8 +123,10 @@ export function clipReport(text: string): string {
 // A delivery already shortened at `session.receive` reaches `prompt.submit`
 // again; it is not a report a second time.
 export const DIGESTED = /\/cockpit report [0-9A-Z]{6}\s*(?:$|<\/|<artifact-)/
-// The notification itself, without the warning the engine wraps it in.
-export const NOTIFICATION = /<task-notification>[\s\S]*?<\/task-notification>/
+// The notification itself, without the warning the engine wraps it in, to its
+// last closing tag: the report in it may quote another. Only for a delivery
+// that is one by its origin; in any other message the block is a quote.
+export const NOTIFICATION = /<task-notification>[\s\S]*<\/task-notification>/
 
 // The engine's paragraph under an agent's message, telling the model whose
 // words these are. Under a shortened line it outweighs the line itself, so

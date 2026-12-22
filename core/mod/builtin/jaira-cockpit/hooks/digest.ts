@@ -207,6 +207,6 @@ const TAG = /^<[^<>]*>$/
 const ELEMENT = /^<([a-z][\w-]*)(?:\s[^<>]*)?>[^<>]*<\/\1>$/i
 const tagsOnly = (line: string) => line.replace(/>\s*</g, '>\n<').split('\n').every(p => TAG.test(p) || ELEMENT.test(p))
 export function reportLine(text: string): string {
-  const body = /<result>([\s\S]*?)(?:<\/result>|$)/.exec(text)?.[1] ?? text
+  const body = /^\s*<task-notification>[\s\S]*?<result>([\s\S]*?)(?:<\/result>|$)/.exec(text)?.[1] ?? text
   return body.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).find(l => l !== '' && !tagsOnly(l)) ?? ''
 }

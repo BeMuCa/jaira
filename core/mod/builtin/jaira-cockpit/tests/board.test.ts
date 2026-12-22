@@ -3,7 +3,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
-import { durationOf, stoneSize } from '../hooks/overview.ts'
+import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
 import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
 
 // A world beneath the plugin: a repository at /repo with a board, jaira, git
@@ -150,6 +150,8 @@ type World = {
   dryRunExit: number
   // The terminal has no room for a pane: $.ui.open places nothing.
   noRoom?: boolean
+  // When set, every `jaira pr` waits here until the test lets it go.
+  heldPrs?: (() => void)[]
   // When set, every `herdr tab list` waits here until the test lets it go.
   heldTabs?: (() => void)[]
   // Every `herdr tab list` fails with this on stderr (W80HNH).
@@ -370,6 +372,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('process.run', async ($, e) => {
     w.ran.push([...e.argv, `@${e.init?.cwd ?? ''}`])
     if (w.held && e.argv[0] === 'jaira' && e.argv[1] === 'move') await new Promise<void>(go => w.held!.push(go))
+    if (w.heldPrs && e.argv[0] === 'jaira' && e.argv[1] === 'pr') await new Promise<void>(go => w.heldPrs!.push(go))
     if (w.heldTabs && e.argv[1] === 'tab' && e.argv[2] === 'list') await new Promise<void>(go => w.heldTabs!.push(go))
     if (w.heldSpawn && e.argv[0] === 'bash' && e.argv[1] === SPAWN) await new Promise<void>(go => w.heldSpawn!.push(go))
     const ok = (stdout = '') => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
@@ -5632,6 +5635,108 @@ describe('the overview', () => {
     expect(texts.filter(x => /MG677R|K7P2QX|D1D1D1|W2W2W2/.test(x))).toEqual([])
     await pane.press({ key: 'overview-close' })
     expect(w.closed).toContain('cockpit-overview')
+  })
+
+  const PR = (number: number, o: Record<string, unknown> = {}) => ({
+    number, title: `change ${number}`, state: 'open', url: `https://github.com/acme/repo/pull/${number}`, draft: false, tickets: ['T8QS1Y'],
+    threads: { waiting: 0, answered: 0, resolved: 3 }, ci: 'success', changes_requested: [], settled: true, unsettled: [], ...o,
+  })
+  const PRS = JSON.stringify({ prs: [
+    PR(1),
+    PR(2, { ci: 'pending', unsettled: ['CI running'] }),
+    PR(3, { ci: 'failure', unsettled: ['CI red'], tickets: ['T8QS1Y', 'K7P2QX'] }),
+    PR(4, { threads: { waiting: 0, answered: 1, resolved: 0 }, ci: 'pending', unsettled: ['1 open thread', 'CI running'] }),
+    PR(5, { ci: 'none', unsettled: ['review pending: berk'], tickets: [], draft: true, title: 'a title\non two lines' }),
+    PR(6, { changes_requested: ['berk'], unsettled: ['changes requested: berk'], url: 'javascript:alert(1)' }),
+  ] })
+  const textsOf = async (pane: { findAll: (q: { type: 'Text' }) => Promise<{ text: string }[]> }) => (await pane.findAll({ type: 'Text' })).map(x => x.text)
+
+  test('the open pull requests stand first, by whose turn it is, each with its link, tickets and title', async ($, on) => {
+    const w = world(on)
+    w.prReads = [PRS]
+    await startSession($)
+    w.ran = []
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(ran(w, 'jaira', 'pr')).toEqual([['jaira', 'pr', '--all', '--json', '@/repo']])
+    const pane = await $.ui.mount(OVERVIEW)
+    // The test kit writes a link's address before its text.
+    const lines = (await textsOf(pane)).map(x => x.replace(/^ {2}https:\S+(?=#)/, '  ')).filter(x => /^(Waiting for a person|CI )|^ {2}#/.test(x))
+    expect(lines).toEqual([
+      'Waiting for a person (2)',
+      '  #1 | T8QS1Y | change 1',
+      '  #5 | no ticket | a title on two lines | draft | review pending: berk',
+      'CI red or open threads (3)',
+      '  #3 | T8QS1Y, K7P2QX | change 3 | CI red',
+      '  #4 | T8QS1Y | change 4 | 1 open thread',
+      '  #6 | T8QS1Y | change 6 | changes requested: berk',
+      'CI running (1)',
+      '  #2 | T8QS1Y | change 2',
+    ])
+    // An address no browser opens is no link.
+    expect((await pane.findAll({ type: 'Link' } as never)).map(l => (l.props as { href: string }).href)).toEqual([1, 5, 3, 4, 2].map(n => `https://github.com/acme/repo/pull/${n}`))
+    await pane.press({ key: 'overview-fold-prs' })
+    expect((await textsOf(pane)).filter(x => x.startsWith('  #'))).toEqual([])
+    expect(w.modelCalls).toBe(0)
+  })
+
+  const NO_PRS = [
+    { name: 'none open', read: JSON.stringify({ prs: [] }), line: undefined },
+    { name: 'no forge', read: `!${JSON.stringify({ error: { code: 3, reason: 'no_forge', message: 'pr: no forge: this repository has no remote origin' } })}`, line: undefined },
+    { name: 'no network', read: `?${JSON.stringify({ error: { code: 1, reason: 'x', message: 'pr: gh: could not\nresolve host' } })}`, line: 'Pull requests could not be read: pr: gh: could not resolve host' },
+    { name: 'a jaira without the command', read: `!${OLDER}\nunknown command "pr" for "jaira"`, line: 'Pull requests could not be read: unknown command "pr" for "jaira"' },
+    { name: 'an answer that is no JSON', read: '<html>', line: 'Pull requests could not be read.' },
+  ]
+  for (const c of NO_PRS) {
+    test(`no pull requests to show, and the board all the same: ${c.name}`, async ($, on) => {
+      const w = world(on)
+      w.prReads = [c.read]
+      await startSession($)
+      await (await $.ui.mount(BAND)).press({ key: 'overview' })
+      const pane = await $.ui.mount(OVERVIEW)
+      const texts = await textsOf(pane)
+      expect(texts.filter(x => /^.?.?Pull requests/.test(x))).toEqual(c.line === undefined ? [] : [c.line])
+      expect(await pane.find({ key: 'overview-fold-working' })).toBeDefined()
+    })
+  }
+
+  test('a forge that does not answer holds up nothing, and is not asked twice at once', async ($, on) => {
+    const w = world(on)
+    w.heldPrs = []
+    w.prReads = [PRS]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    const pane = await $.ui.mount(OVERVIEW)
+    expect(await textsOf(pane)).toContain('Pull requests: reading …')
+    expect(await pane.find({ key: 'overview-fold-queue' })).toBeDefined()
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(1)
+    const release = w.heldPrs
+    w.heldPrs = undefined
+    for (const go of release) go()
+    await w.clock.advance(0)
+    expect(await textsOf(pane)).toContain('Waiting for a person (2)')
+  })
+
+  test('open, it asks again every five minutes; closed, never', async ($, on) => {
+    const w = world(on)
+    w.prReads = [PRS]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    await w.clock.advance(4 * 60_000)
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(1)
+    await w.clock.advance(60_000)
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(2)
+    await (await $.ui.mount(OVERVIEW)).press({ key: 'overview-close' })
+    await w.clock.advance(20 * 60_000)
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(2)
+  })
+
+  test('many pull requests are all listed', () => {
+    const { rows } = prsOf(JSON.stringify({ prs: Array.from({ length: 300 }, (_, i) => PR(i + 1, { title: 'x'.repeat(5000) })) }))
+    expect(rows).toHaveLength(300)
+    // Fields an older or a partial answer leaves out.
+    expect(prsOf(JSON.stringify({ prs: [{ number: 7, threads: null, changes_requested: null }, { title: 'no number' }] })).rows)
+      .toEqual([{ group: 'person', number: 7, url: '', tickets: [], title: '', draft: false, reason: '' }])
   })
 
   test('the history: created and put back over the last seven days, by day, newest first, with who', async ($, on) => {

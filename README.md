@@ -57,7 +57,8 @@ mixes committed content with scratch state.
   - Use case: answer a review finding in a few keys, with the answer kept on
     the ticket.
 - **Overview pane.** The cockpit's Overview button shows In work, Queue and Put
-  back. Its Log tab lists what was created or put back in the last seven days,
+  back, and above them the open pull requests: which wait for a person, where CI
+  runs, where it is red or a thread is open. Its Log tab lists what was created or put back in the last seven days,
   and filters by person, each person in their own colour.
   - Use case: see what runs, what is next and what was parked, in one place.
 - **Epics and `jaira web`.** `jaira epic create`, `add`, `ls` and `show` group
@@ -942,7 +943,11 @@ changes for anybody.
   more as waiting for you. When a button fails, the error opens whole in a
   pane of its own.
 - The **Overview** button opens a board view with In work, Queue and Put back
-  columns; its Log tab filters by person, each person in their own colour.
+  sections. Above them stand the open pull requests (`jaira pr --all`), read
+  when the pane opens and every five minutes while it stays open: waiting for a
+  person, CI red or open threads, CI running. The number is a link to the pull
+  request. A worker's report that only says a pull request is open and waits for
+  its review and merge is held back. Its Log tab filters by person, each person in their own colour.
 - A verdict with a reservation gets **Explain**, an open question **Discuss**:
   each opens a Herdr tab of its own. The Explain chat writes its explanation
   onto the ticket and the frame offers it as **Read explanation**. The Discuss

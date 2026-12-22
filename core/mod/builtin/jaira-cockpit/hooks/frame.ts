@@ -4,9 +4,13 @@
 // XML around a background task's end. /cockpit report shows the report, so
 // the frame is taken off here and kept as one header line. Pure, like digest.ts.
 
-const HANDBACK = /\[Subagent hand-back\][\s\S]*?The report follows:\s*\n/
-const AGENT_MESSAGE = /<agent-message\b[^>]*>\s*([\s\S]*?)\s*<\/agent-message>/
-const NOTIFICATION = /<task-notification>([\s\S]*?)<\/task-notification>/
+// Each is a frame only where the engine puts it, at the front: an agent quotes
+// one like any other text, and what stands around a quote must not get lost.
+// For the same reason each runs to its last closing tag.
+const HANDBACK = /^\s*\[Subagent hand-back\][\s\S]*?The report follows:\s*\n/
+const AGENT_MESSAGE = /^\s*(?:Another Claude session sent a message:\s*)?<agent-message\b[^>]*>([\s\S]*)<\/agent-message>/
+const NOTIFICATION = /^\s*<task-notification>([\s\S]*)<\/task-notification>\s*$/
+const RESULT = /<result>([\s\S]*)<\/result>/
 
 // Another session's message: its text between the engine's tags, and under it
 // the engine's own paragraph about what that session has read. The last of
@@ -45,17 +49,16 @@ export function body(text: string): string {
   const peer = peerText(text)
   if (peer !== undefined) return peer
   const handback = HANDBACK.exec(text)
-  if (handback !== null) return dedent(text.slice(handback.index + handback[0].length)).trim()
+  if (handback !== null) return dedent(text.slice(handback[0].length)).trim()
   const message = AGENT_MESSAGE.exec(text)
   if (message !== null) return body(message[1]!)
-  const notification = NOTIFICATION.exec(text)
-  if (notification !== null) {
-    const inner = notification[1]!
-    const result = tag(inner, 'result')
-    if (result !== undefined) return body(result)
-    return tag(inner, 'summary') ?? inner.replace(/<[^>]+>/g, '').trim()
-  }
-  return text.trim()
+  const notification = NOTIFICATION.exec(text)?.[1]
+  const result = RESULT.exec(notification ?? '')
+  const head = result === null ? notification : notification!.slice(0, result.index)
+  // One that ends before its result begins is a quote, and another follows it.
+  if (head === undefined || head.includes('</task-notification>')) return text.trim()
+  if (result !== null) return body(result[1]!)
+  return tag(head, 'summary') ?? head.replace(/<[^>]+>/g, '').trim()
 }
 
 // Who sent it, in a few words: the origin, and the agent where the frame

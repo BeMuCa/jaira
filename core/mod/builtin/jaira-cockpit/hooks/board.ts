@@ -1254,16 +1254,33 @@ export function sameAddress(a: string, b: string): boolean {
 
 // One pull request as `jaira pr --json` prints it, as far as the cockpit
 // reads it.
-export type PullRequest = { number: number; url: string; tickets: string[]; settled: boolean; unsettled: string[] }
+// ci: success, failure, pending or none. threads: the review threads not
+// resolved yet. changes: who asked for changes.
+export type PullRequest = {
+  number: number; url: string; title: string; tickets: string[]; draft: boolean
+  ci: string; threads: number; changes: string[]; settled: boolean; unsettled: string[]
+}
+type PrintedPr = Partial<Omit<PullRequest, 'threads' | 'changes'>> & { state?: string; threads?: { waiting?: number; answered?: number } | null; changes_requested?: string[] | null }
 
 // The open pull requests `jaira pr --json` lists; undefined where the
 // answer is not that command's.
 export function pullRequestsOf(prJson: string): PullRequest[] | undefined {
-  const st = parse<{ prs?: (Partial<PullRequest> & { state?: string })[] }>(withoutWarnings(prJson))
+  const st = parse<{ prs?: PrintedPr[] }>(withoutWarnings(prJson))
   if (!Array.isArray(st?.prs)) return undefined
   return st.prs
     .filter(p => typeof p.number === 'number' && (p.state ?? 'open') === 'open')
-    .map(p => ({ number: p.number!, url: p.url ?? '', tickets: p.tickets ?? [], settled: p.settled === true, unsettled: p.unsettled ?? [] }))
+    .map(p => ({
+      number: p.number!,
+      url: p.url ?? '',
+      title: oneLine(p.title),
+      tickets: p.tickets ?? [],
+      draft: p.draft === true,
+      ci: p.ci ?? 'none',
+      threads: (p.threads?.waiting ?? 0) + (p.threads?.answered ?? 0),
+      changes: p.changes_requested ?? [],
+      settled: p.settled === true,
+      unsettled: p.unsettled ?? [],
+    }))
 }
 
 // When a board's pull request opens, from `jaira roles list --json`:

@@ -5,15 +5,15 @@
 // the board, keeps tab and folds, and hooks the pane, since every call on
 // `$` lives there.
 
-import type { ElementTable } from 'claude-code'
-import { clockOf, COLORS, durationOf, HATS, HISTORY_DAYS, passes, slotOf, SPINNER, stoneOf, stoneSize, workerKey, type Event, type Filter, type Overview, type Row, type Worker } from './overview.ts'
+import type { ElementTable, RenderChildren } from 'claude-code'
+import { clockOf, COLORS, durationOf, HATS, HISTORY_DAYS, passes, PR_GROUPS, slotOf, SPINNER, stoneOf, stoneSize, workerKey, type Event, type Filter, type Overview, type Prs, type Row, type Worker } from './overview.ts'
 import { overviewWords as w } from './texts.ts'
 
 const SEP = ' | '
 
 // Each group its own colour, at its heading and at every row's handle, so the
 // three read apart at a glance. Theme keys: they follow the person's theme.
-const GROUP = { owed: 'error', working: 'claude', queue: 'suggestion', parked: 'warning' } as const
+const GROUP = { prs: 'success', owed: 'error', working: 'claude', queue: 'suggestion', parked: 'warning' } as const
 
 // A person's colour, derived from the name and nothing else: the same person
 // reads the same in both tabs and after every reopening.
@@ -206,8 +206,8 @@ export function headRow({ Box, Button }: Pick<ElementTable, 'Box' | 'Button'>, k
   )
 }
 
-// `view` null: the board could not be read.
-export function drawOverview({ Box, Button, Text }: ElementTable, view: Overview | null, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
+// `view` null: the board could not be read. `prs` null: not read yet.
+export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Overview | null, prs: Prs | null, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
   const person = (who: string) => <Text key="who" color={personColor(who)}>{who}</Text>
   const close = { key: 'overview-close', label: w.close, onPress: act.close }
   if (view === null) return <Box flexDirection="column">{headRow({ Box, Button }, 'overview-top-row', close)}<Text dimColor>{w.unread}</Text></Box>
@@ -217,29 +217,50 @@ export function drawOverview({ Box, Button, Text }: ElementTable, view: Overview
     <Button key={`overview-tab-${tab}`} label={label} variant={state.tab === tab ? 'primary' : undefined} dimColor={state.tab !== tab} onPress={() => act.tab(tab)} />
   )
   // A section folds at its heading; open until the person folds it.
-  const section = (key: keyof typeof GROUP, heading: string, rows: Row[]) => {
+  const folding = (key: keyof typeof GROUP, heading: string, n: number, body: () => RenderChildren) => {
     const open = state.folded[key] !== true
-    const label = `${open ? '▾' : '▸'} ${heading} (${rows.length})`
+    const label = `${open ? '▾' : '▸'} ${heading} (${n})`
     return (
       <Box key={key} flexDirection="column" marginTop={1}>
         <Box flexDirection="row">
           <Button key={`overview-fold-${key}`} label={label} onPress={() => act.fold(key)}><Text bold color={GROUP[key]}>{label}</Text></Button>
         </Box>
-        {open && rows.length === 0 ? <Text dimColor>{w.none}</Text> : null}
-        {open
-          ? rows.map(r => (
-            <Box key={`${key}-${r.id}`} flexDirection="column">
-              <Text wrap="wrap"><Text bold color={GROUP[key]}>{r.id}</Text><Text dimColor>{SEP}{r.lane}{SEP}</Text>{r.title}</Text>
-              {r.who !== '' || r.reason !== ''
-                ? <Text wrap="wrap">  {r.who !== '' ? person(r.who) : null}{r.reason !== '' ? <Text dimColor>{r.who !== '' ? ': ' : ''}{r.reason}</Text> : null}</Text>
-                : null}
-            </Box>
-          ))
-          : null}
+        {open ? body() : null}
       </Box>
     )
   }
+  const section = (key: Exclude<keyof typeof GROUP, 'prs'>, heading: string, rows: Row[]) => folding(key, heading, rows.length, () => (rows.length === 0 ? [<Text key="none" dimColor>{w.none}</Text>] : rows.map(r => (
+    <Box key={`${key}-${r.id}`} flexDirection="column">
+      <Text wrap="wrap"><Text bold color={GROUP[key]}>{r.id}</Text><Text dimColor>{SEP}{r.lane}{SEP}</Text>{r.title}</Text>
+      {r.who !== '' || r.reason !== ''
+        ? <Text wrap="wrap">  {r.who !== '' ? person(r.who) : null}{r.reason !== '' ? <Text dimColor>{r.who !== '' ? ': ' : ''}{r.reason}</Text> : null}</Text>
+        : null}
+    </Box>
+  ))))
+  // The open pull requests, by whose turn it is. No open one, no section; not
+  // read yet or not readable, one line and the board beneath it as always.
+  const pulls = () => {
+    if (prs === null) return <Text key="prs" dimColor>{w.prsReading}</Text>
+    if (prs.failed !== undefined) return <Text key="prs" dimColor wrap="wrap">{w.prsFailed(prs.failed)}</Text>
+    if (prs.rows.length === 0) return null
+    return folding('prs', w.prs, prs.rows.length, () => PR_GROUPS.flatMap(group => {
+      const rows = prs.rows.filter(r => r.group === group)
+      if (rows.length === 0) return []
+      const color = group === 'broken' ? 'error' : group === 'person' ? 'warning' : undefined
+      return [
+        <Text key={`prs-${group}`} bold color={color}>{w.prGroups[group]} ({rows.length})</Text>,
+        ...rows.map(r => (
+          <Text key={`pr-${r.number}`} wrap="wrap">
+            {'  '}{r.url === '' ? <Text bold>#{r.number}</Text> : <Link href={r.url}>#{r.number}</Link>}
+            <Text dimColor>{SEP}</Text>{r.tickets.length > 0 ? r.tickets.join(', ') : w.prNoTicket}<Text dimColor>{SEP}</Text>{r.title}
+            {r.draft ? <Text dimColor>{SEP}{w.prDraft}</Text> : null}{r.reason !== '' ? <Text dimColor>{SEP}{r.reason}</Text> : null}
+          </Text>
+        )),
+      ]
+    }))
+  }
   const queue = [
+    pulls(),
     // Only where something is owed: an empty section here would be a
     // heading on every board that has never used the checklist.
     (view.owed ?? []).length > 0 ? section('owed', w.owed, view.owed) : null,
