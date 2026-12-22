@@ -805,7 +805,11 @@ async function keepWarm($: EngineInterface, threshold: number, limit: number): P
     return rows.filter((_, i) => parents[i] === own)
   }
   const running = await mine(look.boards.flatMap(b => runningOf(b.list, look.tabs)))
-  const asked = await mine(look.boards.flatMap(b => questionsOf(b.list, me)))
+  // Only a question told here before: a new one comes by its own line.
+  const asked: { id: string; question: string }[] = []
+  for (const a of await mine(look.boards.flatMap(b => questionsOf(b.list, me)))) {
+    if (await isMarked($, await askedKey($, a.id), told => told === a.question)) asked.push(a)
+  }
   if (running.length + asked.length === 0) return
   const records = await readRecords($).catch(() => [])
   const still = await mine(look.boards.flatMap(b => stalledOf(b.lanes, b.list, look.tabs, now, id => carrierOf(records, id)?.lastAnswerAt)))

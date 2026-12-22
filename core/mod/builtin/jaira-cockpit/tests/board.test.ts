@@ -4448,8 +4448,8 @@ describe('the wake that keeps the cache warm', () => {
     expect(warm(w)).toEqual([])
     await go(w, 1)
     expect(warm(w)).toHaveLength(1)
-    expect(warm(w)[0]).toContain('In work: T8QS1Y in-progress\nStanding still: A3K9QP critique\nQuestions open: K7P2QX: Popup or page?\n')
-    expect(warm(w)[0]).toContain('do not ask them again')
+    expect(warm(w)[0]).toContain('In work: T8QS1Y in-progress\nStanding still: A3K9QP critique\nQuestions open, told here before: K7P2QX: Popup or page?\n')
+    expect(warm(w)[0]).toContain('Do not put a question to the person a second time')
     expect(warm(w)[0]).toContain('call no tool')
     await go(w, 30)
     expect(warm(w)).toHaveLength(1)
@@ -4473,6 +4473,17 @@ describe('the wake that keeps the cache warm', () => {
     await answer($)
     await go(w, 50)
     expect(warm(w)).toHaveLength(1)
+  })
+
+  test('a question not told here yet is not in it: it comes by its own line', async ($, on) => {
+    const w = await lead($, on)
+    await go(w, 49)
+    w.tickets = [{ ...WORKING, question: 'A or B?' }]
+    await go(w, 1)
+    expect(warm(w)).toHaveLength(1)
+    expect(warm(w)[0]).toContain('told here before: none')
+    await go(w, 3)
+    expect(w.submitted.filter(x => x.includes('question: A or B?'))).toHaveLength(1)
   })
 
   test('at most three in a row; a turn of any other kind starts the count over', async ($, on) => {

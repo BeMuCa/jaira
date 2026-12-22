@@ -373,7 +373,7 @@ export const t = {
   toSessionWarm: (x: { running: { id: string; lane: string }[]; still: { id: string; lane: string }[]; asked: { id: string; question: string }[] }) => {
     const list = (rows: { id: string; lane: string }[]) => rows.map(r => `${r.id} ${r.lane}`).join(', ') || 'none'
     const asked = x.asked.map(a => `${a.id}: ${inLine(a.question, 120)}`).join('; ') || 'none'
-    return `jaira-cockpit: a look at the board that keeps your prompt cache warm; nobody wrote.\nIn work: ${list(x.running)}\nStanding still: ${list(x.still)}\nQuestions open: ${asked}\nThe person knows the open questions: do not ask them again. Nothing to do: answer with one short line and call no tool.`
+    return `jaira-cockpit: a look at the board that keeps your prompt cache warm; nobody wrote.\nIn work: ${list(x.running)}\nStanding still: ${list(x.still)}\nQuestions open, told here before: ${asked}\nDo not put a question to the person a second time. Nothing to do: answer with one short line and call no tool.`
   },
   // The line that wakes the teamlead for a worker nothing moves any more.
   toSessionStalled: (id: string, lane: string, how: string, minutes: number) =>

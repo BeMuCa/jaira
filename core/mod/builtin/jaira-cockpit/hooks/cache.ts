@@ -88,8 +88,8 @@ export function guard(input: {
 
 // How long before the cache runs out the teamlead is woken to keep it warm,
 // and the least that must be left: a wake that arrives late writes it all anew.
-export const NUDGE_AT_MS = 10 * 60_000
-export const NUDGE_LATEST_MS = 60_000
+const NUDGE_AT_MS = 10 * 60_000
+const NUDGE_LATEST_MS = 60_000
 // Wakes in a row with nothing else in between; 0 is none at all.
 export const DEFAULT_NUDGES = 3
 

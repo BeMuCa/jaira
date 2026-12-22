@@ -24,10 +24,18 @@ related:
 follows: 01MAECYZV0ETHTYEM3JRXT42NY
 commits: []
 created-at: 2026-12-22T08:25:20Z
-updated-at: 2026-12-22T19:58:38Z
+updated-at: 2026-12-22T20:01:01Z
 updated-by: Sascha
 claimed-by: NX2CFP-751626
 claimed-at: 2026-12-22T19:46:54Z
+outcome-what: "Das Cockpit schickt der Teamlead-Session etwa 10 Minuten vor Ablauf des Prompt-Caches einen Weckruf mit der Lage, hoechstens drei hintereinander (cacheWakes)"
+outcome-why: "Ein Cache-Lesen kostet bei 200k Kontext 0,04 Dollar, das Neuschreiben 1,60"
+outcome-resolves: "Der Teamlead verliert seinen Cache nicht mehr, waehrend seine Worker laufen oder eine Frage offen ist"
+review-summary: "core/mod/builtin/jaira-cockpit/hooks/texts.ts toSessionWarm: behauptet 'The person knows the open questions' auch fuer eine Frage, die dieser Session noch nicht gesagt wurde (Wartezeit 2 min); so verdeckt der Weckruf sie. Stattdessen nur schon gesagte Fragen nennen (isMarked askedKey) und nichts ueber die Person behaupten"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Das Cockpit haelt den Prompt-Cache von Teamlead und Vorarbeiter warm, solange Arbeit laeuft
@@ -45,7 +53,7 @@ claimed-at: 2026-12-22T19:46:54Z
 - [-] Gilt fuer Teamlead und Vorarbeiter, nicht fuer Worker, die auf eine Abnahme warten; Test
   proof: Vorarbeiter XT42NY abgelehnt, 22.12.2026
 - [x] Der Weckruf stellt keine Frage an die Person neu und verdeckt keine offene
-  proof: texts.ts toSessionWarm sagt 'do not ask them again'; core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'no wake where a dialog waits for the person'
+  proof: register.tsx keepWarm nennt nur schon gesagte Fragen; core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'a question not told here yet is not in it: it comes by its own line', 'no wake where a dialog waits for the person'
 - [x] Kosten gemessen und notiert: Cache-Lesen durch Weckrufe gegen vermiedenes Neuschreiben an einem Arbeitstag
   proof: Notiz 'Messung vorher': 18.11.2026: 3 Weckrufe 0,11 Dollar gegen 1,01 Dollar vermiedenes Neuschreiben; nachgerechnet aus echten Transkripten
 - [x] Release-Note in core/release/notes/<ID>.md
@@ -79,3 +87,4 @@ claimed-at: 2026-12-22T19:46:54Z
 - **2026-12-22 19:51 · Sascha** — Messung vorher (simuliert aus echten Transkripten von drei Teamlead-Sessions, 17.11.-22.12.2026, 13 Tage mit Pausen ueber 60 min; Opus 5.6: Lesen 0,20, Schreiben 1h 8,00 Dollar je MTok). 35-mal lief der Cache ab. Nur wenn ein Worker arbeitet: 3 Weckrufe, 1 kalter Cache vermieden, Kosten 0,11, gespart 1,01 Dollar. Mit dem Filter W4KK5T als Obergrenze gerechnet (gar keine Worker-Nachricht weckt mehr): 10 Weckrufe, 4 vermieden, 0,43 gegen 5,98 Dollar. Grund: meist laeuft der Cache ab, wenn gar nichts laeuft und die Person weg ist. Bei jeder Stille wecken (nicht verlangt, DoD 3 verbietet es) haette bei Obergrenze 3 74 Weckrufe, 3,59 gegen 23,21 Dollar.
 - **2026-12-22 19:58 · Sascha** — Am echten Claude Code 2.1.356 geprueft (Probe-Mod, Haiku): session.info().state ist im Leerlauf 'idle', ein eigener prompt.submit startet einen Zug, und turn.complete kommt mit usage beim selben Mod an. Der Zaehler haengt daran.
 - **2026-12-22 19:58 · Sascha** — Bekannte Grenzen: 1) Startet der Teamlead neu, hat er eine neue Adresse; laufende Tickets nennen die alte, also kein Weckruf bis neue Worker starten. 2) Laeuft ein Subagent der Teamlead-Session selbst, meldet Claude Code 'busy', also kein Weckruf. 3) Ein Zug ohne usage (API-Fehler, Abbruch vor der Antwort) stellt die Cache-Uhr jetzt nicht mehr neu, auch nicht fuer Band und Cache-Waechter.
+- **2026-12-22 19:59 · Sascha** — critique: core/mod/builtin/jaira-cockpit/hooks/texts.ts toSessionWarm: behauptet 'The person knows the open questions' auch fuer eine Frage, die dieser Session noch nicht gesagt wurde (Wartezeit 2 min); so verdeckt der Weckruf sie. Stattdessen nur schon gesagte Fragen nennen (isMarked askedKey) und nichts ueber die Person behaupten
