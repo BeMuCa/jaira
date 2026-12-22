@@ -119,12 +119,12 @@ func Disabled() bool {
 // be the same switch a user flips to turn the whole thing off, so there is
 // one mechanism here, not two.
 //
-// There is no Wait() — that is the whole point. The parent is about to
-// exit; the child is reparented to init and reaped there. There is
-// deliberately no attempt to setsid: that needs per-OS SysProcAttr and buys
-// only immunity from a Ctrl-C sent to the process group, and losing a
-// best-effort release check to a Ctrl-C costs nothing — the cache stays
-// stale and the next command retries.
+// The caller never waits. While the parent lives (jaira web, the TUI), a
+// goroutine reaps the child, or each refresh would leave a zombie behind; a
+// parent that exits first leaves it to init. There is deliberately no attempt
+// to setsid: that needs per-OS SysProcAttr and buys only immunity from a
+// Ctrl-C sent to the process group, and losing a best-effort release check to
+// a Ctrl-C costs nothing — the cache stays stale and the next command retries.
 //
 // Stdio goes to os.DevNull rather than being inherited, because a child
 // writing to the parent's terminal after the parent has already exited is
@@ -152,7 +152,11 @@ func SpawnRefresh() error {
 	cmd := exec.Command(exe, "self", "upgrade", "--check", "--json")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = devNull, devNull, devNull
 	cmd.Env = append(os.Environ(), "JAIRA_NO_UPDATE_CHECK=1")
-	return cmd.Start()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
 }
 
 // isTestBinary reports whether exe is a Go test binary, which 'go test' names
