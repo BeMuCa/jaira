@@ -24,7 +24,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:32:10Z
+updated-at: 2026-12-22T08:32:13Z
 updated-by: Sascha
 ---
 
@@ -51,6 +51,8 @@ updated-by: Sascha
 - [ ] Ein Benchmark auf echten, anonymisierten Worker-Nachrichten mit Markierung vergleicht Regeln ohne Modell, Haiku und laya; Pflicht: keine uebersehene Frage, danach zaehlen unnoetige Weckrufe; das Ergebnis steht am Ticket (Entscheidung Alex 22.12.2026)
 - [ ] Der Teamlead oder die Person kann eine falsche Entscheidung im Journal markieren; die Markierungen sind die Beispiele fuer den Benchmark
 - [ ] Ist der Prompt-Cache des Vorarbeiters abgelaufen, startet er frisch aus dem Journal, statt den alten Kontext neu zu schreiben; Test (Entscheidung Alex 22.12.2026)
+- [ ] Erster Versuch vor dem Bau des Vorarbeiters: laya bewertet echte Worker-Nachrichten und Fragen danach, was zum Teamlead muss und was der Vorarbeiter uebernehmen koennte; es wird nur gemessen, nichts danach verschickt; Ergebnis am Ticket (Entscheidung Alex 22.12.2026)
+- [ ] laya ist eine freiwillige Ergaenzung und wird ueber uv installiert; ohne uv oder laya laeuft alles wie sonst; Test (Entscheidung Alex 22.12.2026)
 
 ## Options
 
