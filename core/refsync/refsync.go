@@ -181,6 +181,15 @@ func (y *Syncer) Record(id string, content []byte) error {
 			lease = a.sha
 		}
 	}
+	// The states this write moves on from, before they are superseded.
+	old, _ := y.Box.Pending(id)
+	for _, s := range [][]byte{base, []byte(old.Content)} {
+		if len(s) > 0 && !bytes.Equal(toLF(s), toLF(content)) {
+			if err := y.Box.Remember(id, s); err != nil {
+				return err
+			}
+		}
+	}
 	if err := y.Box.QueueBased(id, content, base, lease, y.Actor); err != nil {
 		return err
 	}
@@ -1416,10 +1425,18 @@ func (y *Syncer) Reconcile(id string, lanes *lane.Set) (*Reconciled, error) {
 type StaleError struct {
 	ID        string
 	File, Ref *ticket.Ticket
+	// Queued is the unsent write the file is not a continuation of; Ref is
+	// nil then.
+	Queued *ticket.Ticket
 }
 
 func (e *StaleError) Error() string {
 	h := ticket.Handle(e.ID)
+	if e.Queued != nil {
+		return fmt.Sprintf("%s: the ticket file here is not the one your unsent write was made from; writing it would drop what is queued\n"+
+			"  file:   %s\n  queued: %s\n  run 'jaira pull %s' to put the queued write back into the file (what is there now is kept aside), then run this again",
+			h, stateOf(e.File), stateOf(e.Queued), h)
+	}
 	return fmt.Sprintf("%s: the ticket file here is older than its ref; writing it would put that old state back on the ref\n"+
 		"  file: %s\n  ref:  %s\n  run 'jaira pull %s' to bring the file up to the ref, then run this again",
 		h, stateOf(e.File), stateOf(e.Ref), h)
@@ -1466,7 +1483,42 @@ func (y *Syncer) isStale(file, ref *ticket.Ticket, refContent []byte) bool {
 	if file.Doc() == nil {
 		return false
 	}
-	return y.hadBefore(file.ID, file.Doc().Bytes(), refContent)
+	b := file.Doc().Bytes()
+	if !bytes.Equal(toLF(b), toLF(refContent)) && y.Box.Past(file.ID, b) {
+		return true
+	}
+	return y.hadBefore(file.ID, b, refContent)
+}
+
+// detached reports whether the file is not a continuation of the queued write
+// e: writing from it would inherit that write's lease, and so put a file that
+// never held a teammate's text over it. The queued bytes themselves are the
+// sure case. Anything else passes only as a hand edit on top of them: not a
+// state jaira moved on from, not older, and, where the write carries a
+// teammate's text or is held, stamped exactly as it is.
+func (y *Syncer) detached(file *ticket.Ticket, e outbox.Entry) (bool, *ticket.Ticket) {
+	q, err := parseTicket([]byte(e.Content))
+	if err != nil {
+		return true, &ticket.Ticket{}
+	}
+	if file.Doc() == nil {
+		return false, q
+	}
+	b := file.Doc().Bytes()
+	if bytes.Equal(toLF(b), toLF([]byte(e.Content))) {
+		return false, q
+	}
+	if y.Box.Past(file.ID, b) {
+		return true, q
+	}
+	if ref, content := y.refTicket(file.ID); ref != nil &&
+		(bytes.Equal(toLF(b), toLF(content)) || y.hadBefore(file.ID, b, content)) {
+		return true, q
+	}
+	if file.UpdatedAt.Before(q.UpdatedAt) {
+		return true, q
+	}
+	return (e.Merged || len(e.Held()) > 0) && !file.UpdatedAt.Equal(q.UpdatedAt), q
 }
 
 // hadBefore reports whether file is a state the ref carried before it came to
@@ -1503,9 +1555,10 @@ func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
 // branch would otherwise be written under a perfectly current lease. Reading
 // the local ref also keeps a write off the network.
 //
-// While a write is queued, a file not older than it passes: that entry keeps
-// its own lease, which guards it. Without this a held ticket whose ref moves
-// again could be neither resolved (stale) nor pulled (unsent).
+// While a write is queued, the file has to continue it (detached): that entry
+// keeps its own lease, which guards only what it was made from. A file that
+// does passes whatever the ref says, or a held ticket whose ref moves again
+// could be neither resolved (stale) nor pulled (unsent).
 //
 // What passes is remembered for Record. A file strictly newer than the ref
 // that the ref never carried, with nothing queued, is remembered with no ref
@@ -1521,13 +1574,11 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	}
 	ref, content := y.refTicket(t.ID)
 	e, queued := y.Pending(t.ID)
-	guarded := false
 	if queued && e.Op == outbox.OpWrite {
-		if et, err := parseTicket([]byte(e.Content)); err == nil {
-			guarded = !et.UpdatedAt.After(t.UpdatedAt)
+		if off, q := y.detached(t, e); off {
+			return &StaleError{ID: t.ID, File: t, Queued: q}
 		}
-	}
-	if !guarded && y.isStale(t, ref, content) {
+	} else if y.isStale(t, ref, content) {
 		return &StaleError{ID: t.ID, File: t, Ref: ref}
 	}
 	if t.Doc() == nil {
@@ -1583,6 +1634,12 @@ type Pulled struct {
 	Was string `json:"was,omitempty"`
 	Now string `json:"now,omitempty"`
 
+	// Restored is set when the pull put the unsent write back into the file,
+	// which was missing or was not what that write was made from. Kept is
+	// where the replaced file went.
+	Restored bool   `json:"restored,omitempty"`
+	Kept     string `json:"kept,omitempty"`
+
 	// TakenFrom names who the ticket was taken from, when it was taken with
 	// --steal. A silent steal would leave the other person's board saying the
 	// ticket is theirs, with nothing anywhere saying why it stopped being.
@@ -1627,6 +1684,9 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 			ErrUnsent, stateOf(file), stateOf(ref))
 	}
 	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, ref.Title))
+	if err := y.Box.Remember(id, file.Doc().Bytes()); err != nil {
+		return nil, err
+	}
 	if err := ticket.WriteAtomic(dst, content); err != nil {
 		return nil, err
 	}
@@ -1640,6 +1700,66 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	out.AlreadyHere = false
 	out.Path, out.Title = dst, ref.Title
 	out.Was, out.Now = stateOf(file), stateOf(ref)
+	return out, nil
+}
+
+// restore puts the queued write e back into the ticket file, when the file is
+// missing or does not continue it: the queued bytes are the newest state this
+// clone has, with any teammate's text merged in, and without them in the file
+// neither 'resolve' nor any other write can go on. What the file held is kept
+// under the state directory. It returns nil when there is nothing to restore.
+func (y *Syncer) restore(id, path string, e outbox.Entry) (*Pulled, error) {
+	unlock, err := y.Store.Lock(id)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	// Again, under the lock: a flush may have merged or sent it since.
+	e, ok := y.Pending(id)
+	if !ok || e.Op != outbox.OpWrite {
+		return nil, nil
+	}
+	q, err := parseTicket([]byte(e.Content))
+	if err != nil {
+		return nil, fmt.Errorf("refsync: the queued write of %s cannot be read: %w", ticket.Handle(id), err)
+	}
+	out := &Pulled{ID: id, Title: q.Title, Path: path, Restored: true}
+	if path == "" {
+		if filed := y.Store.FiledAwayIDs()[id]; filed != "" {
+			return nil, fmt.Errorf("%w: the ticket is filed away here; run 'jaira restore %s' first", ErrUnsent, filepath.Base(filed))
+		}
+		if err := os.MkdirAll(y.Store.TicketsDir(), 0o755); err != nil {
+			return nil, err
+		}
+		out.Path = filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, q.Title))
+	} else {
+		have, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		d, err := ticket.ParseDoc(have)
+		if err != nil {
+			return nil, err
+		}
+		file, err := ticket.Decode(d, path)
+		if err != nil {
+			return nil, err
+		}
+		if off, _ := y.detached(file, e); !off {
+			return nil, nil
+		}
+		dir := filepath.Join(y.Store.StateDir(), "replaced")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, err
+		}
+		out.Kept = filepath.Join(dir, fmt.Sprintf("%s-%d.md", id, time.Now().UnixNano()))
+		if err := ticket.WriteAtomic(out.Kept, have); err != nil {
+			return nil, err
+		}
+	}
+	if err := ticket.WriteAtomic(out.Path, []byte(e.Content)); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -1676,13 +1796,17 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	// ticket to the lane it is already in — unless the file is behind its ref.
 	// The question is whether there is a FILE, not whether the board can see
 	// the ticket — it can see every ref.
-	if path, ok := y.localPath(id); ok {
-		return y.refresh(id, path)
+	path, here := y.localPath(id)
+	// A queued write comes before the ref: it is what this clone has not sent.
+	if e, pending := y.Pending(id); pending && e.Op == outbox.OpWrite {
+		if out, err := y.restore(id, path, e); out != nil || err != nil {
+			return out, err
+		}
+	} else if pending && !here {
+		return nil, fmt.Errorf("%w: the ticket is being taken off the board", ErrUnsent)
 	}
-	// No file, but a write still queued: a new file from the ref would be
-	// written over it.
-	if _, pending := y.Pending(id); pending {
-		return nil, fmt.Errorf("%w: it goes out with your next write ('jaira resolve' settles one that is held)", ErrUnsent)
+	if here {
+		return y.refresh(id, path)
 	}
 	if err := y.fetch(); err != nil {
 		return nil, err
@@ -1747,7 +1871,7 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	}
 
 	title, _, _ := d.Scalar(ticket.FieldTitle)
-	path := filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, title))
+	path = filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, title))
 	if err := os.MkdirAll(y.Store.TicketsDir(), 0o755); err != nil {
 		return nil, err
 	}

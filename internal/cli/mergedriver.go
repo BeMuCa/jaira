@@ -213,6 +213,20 @@ conflict is open the ticket is not sent to the remote; settling it releases it.`
 				return err
 			}
 			fields, _ := t.Doc().List(merge.FieldConflicts)
+			if len(fields) == 0 && refs != nil {
+				// Marks taken out by hand: the queued write still has them
+				// and holds the ticket until the file is recorded again.
+				if e, ok := refs.Pending(t.ID); ok && len(e.Held()) > 0 {
+					if _, err := s.Mutate(t.ID, func(*ticket.Ticket) error { return nil }); err != nil {
+						return err
+					}
+					if g.jsonOut {
+						return emit(cmd.OutOrStdout(), map[string]any{"resolved": true, "took": "file", "fields": e.Held()})
+					}
+					fmt.Fprintf(cmd.OutOrStdout(), "%s: taken as the file has it; the ticket is no longer held.\n", ticket.Handle(t.ID))
+					return nil
+				}
+			}
 			if len(fields) == 0 {
 				if g.jsonOut {
 					return emit(cmd.OutOrStdout(), map[string]any{"conflicted": false, "id": t.ID})
@@ -230,6 +244,11 @@ conflict is open the ticket is not sent to the remote; settling it releases it.`
 						if takeTheirs && ok {
 							if f == "body" {
 								d.SetBody(theirs)
+							} else if f == ticket.FieldExternal {
+								// Parked as the whole entry, not its value.
+								if err := d.SetEntry(f, theirs); err != nil {
+									return err
+								}
 							} else if err := d.SetScalar(f, theirs); err != nil {
 								return err
 							}

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -85,7 +86,7 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 		fail(fmt.Errorf("the ticket on the ref cannot be read, nothing was merged: %w", err))
 		return
 	}
-	queued, err := parseTicket([]byte(e.Content))
+	_, err = parseTicket([]byte(e.Content))
 	if err != nil {
 		fail(fmt.Errorf("the queued write cannot be read, nothing was merged: %w", err))
 		return
@@ -107,8 +108,13 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 			fail(fmt.Errorf("%s cannot be read, nothing was merged: %w", path, err))
 			return
 		}
-		if !queued.UpdatedAt.After(ft.UpdatedAt) {
+		if off, _ := y.detached(ft, e); !off {
 			ours = file
+		} else {
+			// Not a continuation of the queued write (checked out, reverted):
+			// left as it is, for 'jaira pull' to replace.
+			path = ""
+			file = nil
 		}
 	}
 
@@ -138,13 +144,47 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 	}
 	same := len(fields) == 0 && bytes.Equal(res.Merged, toLF(theirs))
 
+	// A result that changed ours is stamped newer than both sides: a file from
+	// before the merge, an old editor buffer included, is then older than it.
+	// Merging again to the same result leaves the stamp as it is.
+	if !same && !bytes.Equal(res.Merged, toLF(ours)) {
+		stamp := time.Now().Truncate(time.Second)
+		for _, side := range [][]byte{ours, theirs} {
+			t, err := parseTicket(side)
+			if err != nil {
+				fail(err)
+				return
+			}
+			if next := t.UpdatedAt.Add(time.Second); next.After(stamp) {
+				stamp = next
+			}
+		}
+		if err := merged.Doc().SetRaw(ticket.FieldUpdatedAt, ticket.FormatTime(stamp)); err != nil {
+			fail(err)
+			return
+		}
+		res.Merged = merged.Doc().Bytes()
+		out = res.Merged
+		if bytes.Contains(ours, []byte("\r\n")) {
+			out = bytes.ReplaceAll(out, []byte("\n"), []byte("\r\n"))
+		}
+	}
+
 	// A ticket with no file here is only requeued, except on a conflict:
 	// 'jaira resolve' needs a file.
-	if path == "" && len(fields) > 0 {
+	if path == "" && len(fields) > 0 && !onBoard && y.Store.FiledAwayIDs()[id] == "" {
 		path = filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, merged.Title))
 		if err := os.MkdirAll(y.Store.TicketsDir(), 0o755); err != nil {
 			fail(err)
 			return
+		}
+	}
+	for _, s := range [][]byte{file, []byte(e.Content)} {
+		if len(s) > 0 && !bytes.Equal(toLF(s), toLF(out)) {
+			if err := y.Box.Remember(id, s); err != nil {
+				fail(err)
+				return
+			}
 		}
 	}
 	// File first: killed before the entry is replaced, the next flush merges
@@ -215,6 +255,8 @@ func (r Report) TicketLine() string {
 		line = h + ": someone else wrote it first; your change was merged into theirs and goes out with the next send"
 	case r.Gone:
 		line = h + " was not sent: the ticket was taken off the board; your file is unchanged"
+	case r.Outcome == outbox.Sent && len(r.Notes) > 0:
+		line = h + ": someone else wrote it first and their version already says the rest; nothing more is sent"
 	case r.Outcome == outbox.Rejected && r.Op == outbox.OpDelete:
 		line = h + " was not taken off the board: someone else wrote it first, and it stays with their change"
 	default:

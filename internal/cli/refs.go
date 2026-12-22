@@ -107,7 +107,7 @@ func fileOnRefOnly(t *ticket.Ticket) (onRefOnly bool, why error) {
 	// The same flush can merge or refuse OTHER tickets, and only this call
 	// ever hears of it.
 	for _, r := range reports {
-		if r.ID != t.ID && (r.Merged || r.Outcome == outbox.Rejected) {
+		if r.ID != t.ID && (r.Merged || r.Outcome == outbox.Rejected || r.TicketLine() != "") {
 			warnReport(r)
 		}
 	}
@@ -123,6 +123,9 @@ func fileOnRefOnly(t *ticket.Ticket) (onRefOnly bool, why error) {
 				return false, fmt.Errorf("the write is %s: %w", r.Outcome, r.Err)
 			}
 			return false, fmt.Errorf("the write is %s", r.Outcome)
+		}
+		if r.TicketLine() != "" {
+			warnReport(r)
 		}
 		if err := os.Remove(t.Path); err != nil {
 			return false, err
@@ -255,6 +258,15 @@ func maybeFetch(s *ticket.Store) {
 func resolveID(s *ticket.Store, arg string) string {
 	if t, err := s.Load(arg); err == nil && t.ID != "" {
 		return t.ID
+	}
+	// A ticket with neither file nor ref is still known by its unsent write.
+	if refs != nil {
+		queued, _ := refs.Box.List()
+		for _, e := range queued {
+			if e.Kind == outbox.KindTicket && strings.EqualFold(ticket.Handle(e.ID), arg) {
+				return e.ID
+			}
+		}
 	}
 	return ticket.NormalizeIDPrefix(arg)
 }

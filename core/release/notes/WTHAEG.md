@@ -3,3 +3,6 @@
 - ! Look at both versions before you resolve a body conflict: the teammate's body is kept in conflict-theirs-body, and 'jaira resolve <id> --take-theirs' replaces yours with it.
 - Read "outcome": "merged" or "held", with "fields" and "notes", in the --json lines on stderr where a refused ticket write used to say "rejected".
 - Send a queued or held ticket before 'jaira release' or 'jaira pull' on it: both now refuse while a write is unsent.
+- ! Run 'jaira pull <id>' when a write says the ticket file is not the one your unsent write was made from (a checkout, reset or old editor buffer): it puts the queued write back and keeps the replaced file under .jaira's state directory.
+- Run 'jaira resolve <id>' after removing conflict marks by hand: it releases the held ticket.
+- Read the message after a send that says their version already says the rest: it names the value of yours that was dropped.

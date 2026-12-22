@@ -493,7 +493,9 @@ func TestPullAndReleaseLeaveAQueuedWriteAlone(t *testing.T) {
 	if err := os.Remove(paths[0]); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ada.syncer.Pull(id, true); err == nil {
-		t.Error("pull over an unsent write")
+	// The unsent write comes back, not the ref's older state.
+	if got, err := ada.syncer.Pull(id, true); err != nil || !got.Restored {
+		t.Fatalf("pull: %+v %v", got, err)
 	}
+	has(t, "ada's file", fileOf(t, ada, id), "goal: X")
 }

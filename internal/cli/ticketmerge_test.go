@@ -2,10 +2,12 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 )
@@ -91,5 +93,72 @@ func TestWebKeepsPushErrorWhileATicketIsHeld(t *testing.T) {
 	say(t, ada, "resolve", id, "--take-ours")
 	if ans := b.want(200, "PATCH", "/"+id, `{"context":"after"}`); ans["push_error"] != nil {
 		t.Errorf("push_error after resolve: %v", ans["push_error"])
+	}
+}
+
+// Conflict marks taken out by hand, as 'resolve' itself suggests.
+func TestAConflictSettledByHandIsReleasedByResolve(t *testing.T) {
+	ada, grace, id := bothHoldATicket(t)
+	say(t, grace, "set", id, "goal=TEAM")
+	say(t, ada, "set", id, "goal=MINE")
+	paths, _ := filepath.Glob(filepath.Join(ada, ".jaira", "tickets", id+"*.md"))
+	body, err := os.ReadFile(paths[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keep []string
+	drop := false
+	for _, line := range strings.Split(string(body), "\n") {
+		if drop && strings.HasPrefix(line, " ") || drop && strings.HasPrefix(line, "-") && line != "---" {
+			continue
+		}
+		drop = strings.HasPrefix(line, "merge-conflicts:") || strings.HasPrefix(line, "conflict-theirs-")
+		if !drop {
+			keep = append(keep, line)
+		}
+	}
+	if err := os.WriteFile(paths[0], []byte(strings.Join(keep, "\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	say(t, ada, "resolve", id)
+	if got := remoteTicket(t, grace, id); got.Goal != "MINE" {
+		t.Errorf("remote has goal %q", got.Goal)
+	}
+}
+
+// The merged result is theirs, so nothing is sent: what was dropped is still
+// said, also by the command that flushes it on the way to another ticket.
+func TestADroppedValueIsNamedEvenWhenTheirsWins(t *testing.T) {
+	ada, grace, id := bothHoldATicket(t)
+	if out, err := runCLI(t, ada, "set", id, "review-verdict=ADA"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	time.Sleep(1100 * time.Millisecond)
+	say(t, grace, "set", id, "review-verdict=GRACE")
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stderr
+	os.Stderr = w
+	createTicket(t, ada, "other", "--assignee", "ada")
+	os.Stderr = old
+	w.Close()
+	out, _ := io.ReadAll(r)
+	if !strings.Contains(string(out), "ADA") {
+		t.Errorf("the dropped value is not named:\n%s", out)
+	}
+}
+
+func TestResolveTakeTheirsKeepsExternalWellFormed(t *testing.T) {
+	ada, grace, id := bothHoldATicket(t)
+	say(t, grace, "set", id, "external=GH-1")
+	say(t, ada, "set", id, "external=GH-2")
+	say(t, ada, "resolve", id, "--take-theirs")
+	got := remoteTicket(t, grace, id)
+	raw, _, _ := got.Doc().Scalar("external")
+	if raw != "GH-1" {
+		t.Errorf("external is %q\n%s", raw, got.Doc().Bytes())
 	}
 }

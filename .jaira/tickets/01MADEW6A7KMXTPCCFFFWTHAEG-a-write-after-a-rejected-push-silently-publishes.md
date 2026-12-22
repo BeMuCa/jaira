@@ -1,7 +1,7 @@
 ---
 id: 01MADEW6A7KMXTPCCFFFWTHAEG
 title: "A write after a rejected push silently publishes over the teammate's change"
-status: in-progress
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -25,11 +25,24 @@ related: []
 follows: 01MA7AC5ZATBSKW5YFWB7VBM68
 commits: []
 created-at: 2026-12-21T23:27:05Z
-updated-at: 2026-12-22T00:15:16Z
+updated-at: 2026-12-22T00:31:20Z
 updated-by: Kinan
-claimed-by: DZQ75T-1767837
-claimed-at: 2026-12-21T23:51:35Z
+claimed-by: DZQ75T-4016302
+claimed-at: 2026-12-22T00:31:15Z
 question: ""
+outcome-what: "A refused ticket push is merged into the teammate's version and queued again, held on a double edit until 'jaira resolve'. A file that does not continue the queued write (checkout, reset, old buffer, missing) is refused and 'jaira pull' puts the queued write back; hand-removed conflict marks, dropped values and 'resolve --take-theirs' on external are handled."
+outcome-why: "A later write could put old fields silently over a teammate's change, and a held ticket with a reverted or missing file could not be got out."
+outcome-resolves: "State table file x entry x ref: teammate text stays on the remote and pull is always a way out (core/refsync/ticketstates_test.go); findings 3 to 5 in internal/cli/ticketmerge_test.go. Checked: concurrency (restore under the ticket lock), error paths (no file write or settle on failure), CRLF, permissions unchanged. Not checked by a person: status line (DoD 10)."
+review-summary: |-
+  1) BLOCKER core/refsync/refsync.go:1514 CheckFresh + core/refsync/ticketmerge.go: a file put back to its pre-merge state (git checkout, reset --hard, an editor saving an old buffer) is written over the teammate after a merge, silently. Give the merged result a stamp newer than both sides, and refuse a file older than the queued write.
+  2) BLOCKER core/refsync/refsync.go:1611 refresh and :1668 Pull: a held ticket whose file was reverted or removed is stuck; set, resolve and pull all refuse. Let pull write the queued content back to the file.
+  3) internal/cli/mergedriver.go resolve: conflict marks removed by hand (its own text says "Edit directly") leave the ticket held while resolve says "no outstanding conflicts". Queue the file then.
+  4) core/refsync/ticketmerge.go TicketLine: a merge whose result equals theirs reports Sent, and the Notes naming our dropped value are never shown.
+  5) internal/cli/mergedriver.go resolve --take-theirs on external writes external: "external: GH-1" and sends it. Use SetEntry.
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # A write after a rejected push silently publishes over the teammate's change
@@ -104,3 +117,22 @@ Body: two people each adding a note is a conflict, per the decision. Checked: a 
 Known limits, left: jaira delete does not check freshness (a person types the handle); Logbook/Archive do not take the ticket lock, the same small window Mutate has today. Permissions: nothing new, git decides who may push.
 - **2026-12-21 23:51 · Kinan** — pre-process: plan re-checked at a09dd15c (7VBM68 merged in). core/refsync, outbox, gitref, merge and webPush unchanged. A merge during the push changes the file, so a page write made on the version from before it gets 409; drafts.ts reads again and retries, no change needed. A conflict settled in the terminal leaves the page's notice up until that repository's next push from the page.
 - **2026-12-22 00:15 · Kinan** — in-progress: plan followed. Kept the plan's 'file strictly newer than ref, never on it, nothing queued -> lease empty' rule: it makes a write by a tool that bypasses the recorder (or a failed Record) end held with base unknown. That is a needless hold, not a loss. TestWebAnswersWhatTheWriteLeftNotWhatCameAfter had such a writer; it now queues like real writers. Added beyond plan: Release refuses while a write is queued (else: file gone, resolve and pull both refuse). Known, left: two flushes at once can fail on git's ref lock during fetch (older behaviour), next send retries.
+- **2026-12-22 00:16 · Kinan** — teamlead 2026-12-22, for the testing lane: the definition-of-done item about the TUI status line does not wait for a person. Prove it with a Go test on the rendered status line, or the real board in tmux against two clones with the pane text captured (one ticket merged, one held). Tick it only with that proof; if neither works, leave it open and say so. Testing also reruns the full go test -race ./... on the head.
+- **2026-12-22 00:19 · Kinan** — critique: whole diff read once, 5 findings, each reproduced with throwaway tests (removed again). Shape is right: merge in Flush beside the milestone path, merge-conflicts as the only held state, no simpler form found.
+
+1) BLOCKER, teammate's text lost silently. ada writes goal=X, push refused, merged with TEAM. Her file goes back to the state before the merge. Next 'jaira set' is sent; TEAM is off the remote. Three ways in, all reproduced:
+   a. merged entry still queued: file and entry have the same updated-at (merge keeps the newest stamp), so CheckFresh reads it as guarded and the write inherits the entry's lease on the winner
+   b. merged entry already sent: file and ref have the same stamp, the file was never on the ref, so isStale says current
+   c. held ticket, ada wrote last: the write replaces the held entry without its merge-conflicts, so the hold is gone and THEIRS too
+   Fix, both halves needed: (i) mergeRefusedTicket gives the result an updated-at later than both sides and not before now (max of now and newest+1s), only when the merge changed ours, so a repeated merge after a kill stays identical; result equal to theirs keeps theirs. (ii) CheckFresh: a write is queued and the file is older than it -> StaleError. Today that case falls through to isStale against the ref, passes when the teammate's stamp is older, and still inherits the lease. Tests for a, b, c, with the teammate writing BEFORE ada.
+2) BLOCKER, stuck. Held ticket, file reverted or missing (branch switch, reset): set = stale, pull = unsent, resolve = no conflicts / not found. Nothing gets it out. (ii) above sends more people here, so fix together: when a write is queued and the file is missing or older than it, 'jaira pull' writes the queued content to the file (nothing is lost, it is the newest local state) and says so; then resolve works. Not for a ticket filed away here: there keep the refusal and name 'jaira restore'. Stale message and pull message must name the way that works.
+3) Hand-edited conflict: resolve prints 'Edit <path> directly'. Doing so changes no entry; every flush says held, resolve says no conflicts. When the file has none and the queued write still lists some, resolve records the file (an empty Mutate is enough) and says it is released.
+4) Swallowed report (DoD 8). ada review-verdict=ADA, later grace =GRACE: result equals theirs, outcome sent, Notes filled, TicketLine ''. Return a line for Sent with Notes; CLI and TUI print it, fileOnRefOnly also for other tickets. Not as web push_error: it was not 'not pushed'.
+5) external: the parked value is the whole entry line, take-theirs uses SetScalar. Old code, but holding now makes resolve the normal way out and sends the broken value. SetEntry for that field, one test.
+
+Looked at and left:
+- file newer than the ref, base unknown -> held: rare, not ordinary use. 'git pull' then 'jaira set' before a fetch merges clean, because Flush fetches first and Repo.Had finds the file's bytes. A file produced by the git merge driver was byte-equal to the ref's version in the linear case. Left: hand-edited updated-at, a tool bypassing the recorder, a teammate who pushed the file by git before the ref was sent. A needless hold there is what DoD 9 accepts.
+- the outbox is per working tree, so worktrees do not overwrite each other's entries.
+- putOnRef records without CheckFresh, but only runs when no ref exists.
+- two flushes at once failing on git's ref lock: accepted in the in-progress note.
+- **2026-12-22 00:31 · Kinan** — in-progress round 2 (critique's 5 fixed). Stamps cannot tell a reverted file from a current one (same second, teammate clocks), so: outbox/past/<id> keeps digests of file states this clone moved past (Box.Remember), and a queued write is inherited only by a file that continues it (refsync detached). A merged result is stamped newer than both sides, which covers old editor buffers jaira never saw. 'pull' restores the queued write and keeps the replaced file in state/replaced/. States covered: core/refsync/ticketstates_test.go. Known limit, left: a hand edit on a sent file while a teammate with a slow clock wrote after it still leases the current ref (no queued entry, stamps cannot order them; isStale rule unchanged from before this ticket).
