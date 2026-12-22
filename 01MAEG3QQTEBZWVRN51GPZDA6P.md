@@ -1,7 +1,7 @@
 ---
 id: 01MAEG3QQTEBZWVRN51GPZDA6P
 title: "laya prueft als zweite Stimme, wie schwer ein Review-Befund ist"
-status: todo
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -21,7 +21,7 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T14:02:56Z
+updated-at: 2026-12-22T14:03:14Z
 updated-by: Sascha
 claimed-by: NX2CFP-2329707
 claimed-at: 2026-12-22T14:02:35Z
