@@ -1,7 +1,7 @@
 ---
 id: 01MAEXH4QV1YGTBJ2VKW7SM3HX
 title: "Web lane editor: a refused or closed save loses text or is told nowhere"
-status: critique
+status: optimize
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -20,13 +20,18 @@ related: []
 follows: 01MAEAJ11SE2RQ4AN06D0Z7V07
 commits: []
 created-at: 2026-12-22T13:02:26Z
-updated-at: 2026-12-22T15:12:19Z
+updated-at: 2026-12-22T15:32:04Z
 updated-by: Kinan
 claimed-by: DZQ75T-199544
 claimed-at: 2026-12-22T14:41:54Z
 outcome-what: "Lane editor: the server marks only the changed-on-disk 409 with stale: true and Reload from disk shows for that one alone. A save refused after Close or a repo switch, and a lane action refused after switching away and back, is named in a red line, with Open again for a save. The roadmap's refusal lines moved to shared/lib/refusals.svelte.ts, used by both pages. A file closed while its save lands stays closed."
 outcome-why: "Typed lane text was thrown away by a Reload offered for any 409, a closed file opened again, and refusals arriving with no form open were dropped."
 outcome-resolves: "DoD 1-5, each proven by browser tests in core/web/ui/e2e/move.e2e.ts and the Go test of the 409 answers. Checked: concurrency (newest send per key decides), error paths (every write refusal ends under the file, in msg or in a line), unusual input (moved id, taken id), permissions (no new input trusted)."
+review-summary: |-
+  No blocker. Shape is right: one refusal rule in core/web/ui/src/shared/lib/refusals.svelte.ts for both pages, roadmap behaviour unchanged (same key per repo, same counter, cleared on a switch).
+  note: core/release/notes/7SM3HX.md says too much: after a switch the refusal is named only if the person is back before the answer arrives. An answer that arrives while the other repository is shown is told nowhere. Write "or switch repositories and come back while a change is still being saved".
+  note: core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte save(): text of a save refused while another repository is shown is lost, and a repo switch also clears a line that still has Open again. The planning note accepts this limit (same as YGCASV); the goal sentence promises more. For a person to know, not to repair here.
+  note: core/web/ui/src/widgets/lane-editor/ui/LaneEditor.svelte: Open again is disabled without a reason while another file is open; a title "Close the open file first" would say it.
 ---
 
 # Web lane editor: a refused or closed save loses text or is told nowhere
@@ -74,3 +79,8 @@ Left as it is, same limit as YGCASV: a refusal that arrives while another repo i
 Seen, not touched: Edit or New lane pressed while another file is open replaces its unsaved text without asking.
 Edges: two saves at once cannot happen (busy), except after a switch and back; empty and over-large text are 400 and keep the text; CRLF is untouched; permissions do not apply (loopback page).
 - **2026-12-22 15:12 · Kinan** — New browser tests: 6/6 green on the new binary, 6/6 red on a binary built from bd43c45c. Scope presses to the lane editor in e2e: the settings above have a Save of their own. Not fixed, seen by reading: leaving the Settings page unmounts the editor, so a refusal arriving after that is still not told (older than the branch); Reload pressed and then Save before it answers ends with the save told as a line with Open again.
+- **2026-12-22 15:31 · Kinan** — critique: no blocker, on to optimize. For optimize, wording only: core/release/notes/7SM3HX.md must say 'or switch repositories and come back while a change is still being saved'. Today it promises a red line after every switch, but an answer that arrives while the other repository is shown is told nowhere.
+Left alone, standing on the planning note of 14:48 and the plan's 'same limit as YGCASV': that silence, and that a repo switch clears a line with Open again.
+Checked by reading: Open again while busy, with another file open, after a switch and back, text typed after Save was pressed, the changed-on-disk flag on reopen. No text lost in these.
+- **2026-12-22 15:31 · Kinan** — Accepted limit, for the person at signoff: a lane file save that is refused while another repository is shown is told nowhere and its text is gone, and switching the repository clears a line that still offers 'Open again'. Same limit as YGCASV; switching with an open editor drops its text on master too. Not fixed here.
+- **2026-12-22 15:32 · Kinan** — Correction to the note before: not master (the web lane editor does not exist there) but bd43c45c, the base of this branch, already closes an open editor and drops its text on a repository switch (LaneEditor.svelte:42 there).

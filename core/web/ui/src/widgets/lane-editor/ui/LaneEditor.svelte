@@ -184,7 +184,7 @@
   {#each Object.entries(refusals.lines) as [key, { what, why, again }] (key)}
     <p class="error" role="alert">
       {what} failed: {why}
-      {#if again}<button disabled={!!edit || busy} onclick={() => { again(); refusals.dismiss(key); }}>Open again</button>{/if}
+      {#if again}<button disabled={!!edit || busy} title={edit ? 'A file is open: close it first' : undefined} onclick={() => { again(); refusals.dismiss(key); }}>Open again</button>{/if}
       <button onclick={() => refusals.dismiss(key)}>Dismiss</button>
     </p>
   {/each}
