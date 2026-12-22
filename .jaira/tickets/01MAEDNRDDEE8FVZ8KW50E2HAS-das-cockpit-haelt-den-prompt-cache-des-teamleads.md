@@ -1,7 +1,7 @@
 ---
 id: 01MAEDNRDDEE8FVZ8KW50E2HAS
 title: "Das Cockpit haelt den Prompt-Cache des Teamleads warm, solange Arbeit laeuft"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -24,21 +24,31 @@ related:
 follows: 01MAECYZV0ETHTYEM3JRXT42NY
 commits: []
 created-at: 2026-12-22T08:25:20Z
-updated-at: 2026-12-22T20:21:10Z
+updated-at: 2026-12-22T21:49:17Z
 updated-by: Sascha
-claimed-by: NX2CFP-751626
-claimed-at: 2026-12-22T19:46:54Z
+claimed-by: NX2CFP-1964664
+claimed-at: 2026-12-22T20:23:41Z
 outcome-what: "Das Cockpit schickt der Teamlead-Session etwa 10 Minuten vor Ablauf des Prompt-Caches einen Weckruf mit der Lage, hoechstens drei hintereinander (cacheWakes)"
 outcome-why: "Ein Cache-Lesen kostet bei 200k Kontext 0,04 Dollar, das Neuschreiben 1,60"
 outcome-resolves: "Der Teamlead verliert seinen Cache nicht mehr, waehrend seine Worker laufen oder eine Frage offen ist"
-review-summary: "none"
-round: 3
-back-from: testing
+review-summary: "Jede Minute prüft das Cockpit in der Teamlead-Session, ob seit der letzten Antwort rund 50 Minuten vergangen sind. Wenn ja, und wenn ein eigenes Ticket (parent session = diese Session) gerade bearbeitet wird oder eine schon gesagte Frage offen hat, schickt es eine kurze Lagezeile: Tickets in Arbeit, stehende Worker, offene Fragen. Die Antwort darauf liest den Prompt-Cache und hält ihn eine weitere Stunde warm. Höchstens drei solche Zeilen hintereinander (cacheWakes, 0 = aus). Kein Weckruf bei laufendem Zug, offenem Dialog, kleinem Kontext, vollem Abo-Fenster, altem Blick aufs Board oder nach einem abgebrochenen Zug. Ob der Cache wirklich noch warm ist, schätzt das Cockpit selbst, statt den Wert von Claude Code zu lesen."
+round: 4
+back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "Runde 2: keepWarm sendet selbst statt ueber wake(), weil zwischen Pruefung und Senden kein Warten liegen darf; sonst nichts"
-test-verdict: "pass: go test ./... RC=0, Cockpit 1101 Tests gruen, live drei Weckrufe gesehen"
-hunt-verdict: "fail: bughunt done at a96e906aa, 2 change (Bedingungen vor dem Senden veraltet; Cache-Uhr nach abgebrochenem Zug falsch)"
+review-gaps: |-
+  blocker: DoD 3 - core/mod/builtin/jaira-cockpit/hooks/register.tsx isNudgeDue schätzt Restzeit und TTL (rateLimits nicht leer = 1 Stunde, Uhr ab Zugende) und liest $.session.usage().promptCache (isWarm, expiresAt, ttl) nicht. Meldet Claude Code ttl 5m und isWarm false, geht der Weckruf trotzdem raus und schreibt den ganzen Kontext neu, bis zu dreimal. Nachgestellt mit einem eigenen Test im Wake-Block: 1 Weckruf statt 0. Erreichbar im Abo mit FORCE_PROMPT_CACHING_5M; nicht in einer echten Session geprüft
+  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/cache.ts:12 ttlMs - Band und Cache-Wächter nutzen dieselbe Schätzung der TTL, das war vor dieser Änderung schon so
+  note: limit: startet der Teamlead neu, hat er eine neue Adresse; laufende Tickets nennen die alte, also kein Weckruf, bis neue Worker starten (steht so in den Notizen)
+test-verdict: "pass: go test ./... RC=0 in Runde 1; nach dem Merge von feat/j5pzmf 1115 Cockpit-Tests, core/role, core/mod, core/release gruen; DoD geprueft; live drei Weckrufe, dann keiner; Fehlerpfade: abgelehnter Weckruf, Board nicht lesbar, Zug abgebrochen; schreibt keine gemeinsame Datei"
+hunt-verdict: "pass: bughunt done at 859546aed, 0 change, 0 pre-existing; danach nur feat/j5pzmf eingemergt, ohne Konflikt"
+review-verdict: "send-back: DoD 3 - der Weckruf geht auch dann raus, wenn Claude Code selbst den Cache als kalt oder die TTL als 5 Minuten meldet"
+review-round: 3
+review-verdict-gaps: |-
+  blocker: DoD 3 - core/mod/builtin/jaira-cockpit/hooks/register.tsx isNudgeDue schätzt Restzeit und TTL (rateLimits nicht leer = 1 Stunde, Uhr ab Zugende) und liest $.session.usage().promptCache (isWarm, expiresAt, ttl) nicht. Meldet Claude Code ttl 5m und isWarm false, geht der Weckruf trotzdem raus und schreibt den ganzen Kontext neu, bis zu dreimal. Nachgestellt mit einem eigenen Test im Wake-Block: 1 Weckruf statt 0. Erreichbar im Abo mit FORCE_PROMPT_CACHING_5M; nicht in einer echten Session geprüft
+  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/cache.ts:12 ttlMs - Band und Cache-Wächter nutzen dieselbe Schätzung der TTL, das war vor dieser Änderung schon so
+  note: limit: startet der Teamlead neu, hat er eine neue Adresse; laufende Tickets nennen die alte, also kein Weckruf, bis neue Worker starten (steht so in den Notizen)
+review-check: "1. cd core/mod/builtin/jaira-cockpit im Worktree jaira-0e2has  2. claude plugin test . (dauert rund 2 Minuten)  3. Am Ende steht 0 fail, und unter 'the wake that keeps the cache warm' steht nach der Korrektur auch ein Fall, in dem usage().promptCache isWarm false oder ttl 5m meldet: kein Weckruf  4. Teamlead-Session mit claude --plugin-dir <Worktree>/core/mod/builtin/jaira-cockpit starten und von dort einen Worker starten, der länger als 50 Minuten arbeitet  5. 50 Minuten nichts tippen: es erscheint genau eine Zeile 'jaira-cockpit: a look at the board that keeps your prompt cache warm' mit dem Ticket hinter 'In work', und der Teamlead antwortet mit einer kurzen Zeile ohne Werkzeug  6. Im Band steht danach wieder rund 60 Minuten Cache-Restzeit"
 ---
 
 # Das Cockpit haelt den Prompt-Cache von Teamlead und Vorarbeiter warm, solange Arbeit laeuft
@@ -50,7 +60,7 @@ hunt-verdict: "fail: bughunt done at a96e906aa, 2 change (Bedingungen vor dem Se
 - [x] Der Weckruf enthaelt die Lage schon: Tickets in Arbeit, stehende Worker, offene Fragen; der Agent braucht im Normalfall keinen Werkzeugaufruf und antwortet mit einer Zeile, wenn nichts zu tun ist
   proof: texts.ts toSessionWarm; core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'one wake at 10 minutes left, with the state in it, ...'
 - [x] Kein Weckruf, wenn keine Arbeit laeuft, der Cache schon kalt ist oder die TTL nur 5 Minuten betraegt; Test
-  proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'no wake where nothing runs and nothing is asked', 'no wake where the cache lives five minutes', 'no wake after a turn that ended with aborted|error|refusal: ...'
+  proof: cache.ts nudgeDue liest promptCache (isWarm, expiresAt, ttl) aus session.usage(); core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'no wake where nothing runs and nothing is asked', 'no wake where the cache lives five minutes, on a subscription too', 'no wake where the engine calls the cache cold', 'no wake where the engine says nothing of the cache', 'the clock runs from the last request, not from the end of the turn'
 - [x] Eine Obergrenze fuer Weckrufe hintereinander ohne echte Arbeit ist gesetzt und einstellbar; Test
   proof: plugin.json cacheWakes (Vorgabe 3); core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'at most three in a row; a turn of any other kind starts the count over'
 - [-] Gilt fuer Teamlead und Vorarbeiter, nicht fuer Worker, die auf eine Abnahme warten; Test
@@ -64,7 +74,7 @@ hunt-verdict: "fail: bughunt done at a96e906aa, 2 change (Bedingungen vor dem Se
 - [x] Gilt nur fuer die Teamlead-Session, nicht fuer Worker, die auf eine Abnahme warten; Test
   proof: register.tsx keepWarm (parentOf === eigene Adresse); core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'a session that carries a ticket is never kept warm', 'no wake where the ticket reports to another session'
 - [x] Kein Weckruf in einen laufenden Zug oder offenen Dialog, bei kleinem Kontext, bei ausgeschoepftem Abo-Fenster oder altem Blick aufs Board; im Zweifel kein Weckruf; Test
-  proof: register.tsx isNudgeDue direkt vor dem Senden; core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'no wake where ...' (12 Faelle), 'no wake where a turn starts while the board is read for it', 'no wake beside another line of the cockpit in the same minute'
+  proof: register.tsx isNudgeDue direkt vor dem Senden; core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'no wake where ...' (14 Faelle), 'no wake where a turn starts while the board is read for it', 'no wake beside another line of the cockpit in the same minute', 'a wake the person stopped does not come again before the next answer'
 
 ## Options
 
@@ -102,3 +112,14 @@ hunt-verdict: "fail: bughunt done at a96e906aa, 2 change (Bedingungen vor dem Se
 - **2026-12-22 20:15 · Sascha** — waiting: bug hunt Runde 2 (subagent) since 21:15
 - **2026-12-22 20:21 · Sascha** — hunt report: 0 findings in Runde 2 | nur als Diff seit a96e906aa gelesen: hooks/register.tsx (wake, keepWarm, isNudgeDue, turn.complete), tests/board.test.ts, core/shipped/shipped.sha256; kein Modul ganz; claude plugin test: 1105 pass, 0 fail | nicht geprueft: die Wege in einer echten Session; dass reason 'answer' eine Antwort des Modells heisst, steht nur in den Typen von 2.1.356. Der Hunter hat vor dem Lesen der Rolle einmal das ganze Ticket ausgegeben, war also nicht ohne Vorwissen
 - **2026-12-22 20:21 · Sascha** — bughunt: done at 859546aed - 0 findings (0 change, 0 pre-existing) in 3 modules, follow-up hunt, diff since a96e906aa only; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/.claude-plugin/plugin.json core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/cache.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/0E2HAS.md core/shipped/shipped.sha256
+- **2026-12-22 20:23 · Sascha** — review: der Branch sitzt auf feat/j5pzmf; der eigene Diff ist git diff feat/j5pzmf...HEAD
+- **2026-12-22 20:23 · Sascha** — waiting: review (run-lane.sh) since 21:23
+- **2026-12-22 20:35 · Sascha** — review: Tests selbst gelaufen: claude plugin test 1115 pass, 0 fail; go test core/shipped core/mod core/release ok. Übrige DoD-Punkte am Code bestätigt, auch die Prüfung direkt vor dem Senden.
+- **2026-12-22 20:35 · Sascha** — review: done at 8c303244e
+- **2026-12-22 20:35 · Sascha** — review: blocker: DoD 3 - isNudgeDue (register.tsx) liest promptCache von $.session.usage() nicht. Vorschlag: isWarm, expiresAt und ttl von dort nehmen statt warmSince und rateLimits zu schätzen; fehlt der Wert, im Zweifel kein Weckruf. Laut Typen (2.1.355 und 2.1.356) rückt jede Anfrage expiresAt vor; damit könnte die eigene Uhr warmSince samt Abbruch-Sonderfall wegfallen. Vorher einmal live ansehen, ob das Feld im Abo gefüllt ist. Test: promptCache {isWarm: false, ttl: '5m'} ergibt keinen Weckruf.
+- **2026-12-22 21:49 · Sascha** — Blocker der Review behoben: der Weckruf nimmt isWarm, expiresAt und ttl aus session.usage().promptCache; fehlt der Wert, kein Weckruf. Die eigene Uhr warmSince ist weg. Geblieben ist ein Schalter 'woken': ein Weckruf je Antwort, auch wenn die Person ihn mit Esc abbricht. Live auf 2.1.356 im Abo gesehen: ttl '1h' und mit FORCE_PROMPT_CACHING_5M '5m'; expiresAt rueckt mit jeder Anfrage vor, auch mit einer zwischen den Zuegen.
+- **2026-12-22 21:49 · Sascha** — Basis: feat/j5pzmf e8850b1e9 mit upstream/master fa46689fa eingemergt; eigener Diff ist git diff e8850b1e9...HEAD
+
+## After done
+
+- [ ] Nach dem Release 0.6.14 (uebernommen von J5PZMF): im installierten Cockpit ansehen, dass mit 'message-filter: haiku' bei 'Held back:' Haiku als Grund steht und /cockpit report das Modell nennt

@@ -146,13 +146,10 @@ let installed: string | undefined
 // The ticket this session carries, read off the line that started it.
 let carrying: { ticket: string; role: Role; lane: string } | undefined
 let lastAnswerAt: number | undefined
-// When the last turn ended with an answer, and so with a request that read the
-// cache just before; undefined after one that ended any other way, whose last
-// request may be hours old. wokenAfter: the one a wake of the cockpit's own
-// last followed: one wake is enough to keep its cache warm. And the wakes sent for the cache alone
+// Whether a line of the cockpit's own woke the session since its last answer:
+// one is enough to keep its cache warm. And the wakes sent for the cache alone
 // since a turn of any other kind, with whether the next turn to end is one.
-let warmSince: number | undefined
-let wokenAfter: number | undefined
+let woken = false
 let nudges = 0
 let nudging = false
 let startedAt = 0
@@ -456,14 +453,14 @@ async function takeAside($: EngineInterface): Promise<{ line: string; undo: () =
 // undo: what was marked as said for this line, taken back where it never entered.
 async function wake($: EngineInterface, text: string, undo?: () => Promise<void>): Promise<void> {
   // Before any wait, so that keepWarm sends none beside it.
-  const before = wokenAfter
-  wokenAfter = warmSince
+  const before = woken
+  woken = true
   const aside = await takeAside($)
   try {
     const r = await $.prompt.submit({ text: aside === undefined ? text : `${text}\n${aside.line}` })
     if (r.drop === undefined) return
   } catch {}
-  wokenAfter = before
+  woken = before
   await aside?.undo()
   await undo?.().catch(() => undefined)
 }
@@ -814,13 +811,13 @@ async function keepWarm($: EngineInterface, threshold: number, limit: number): P
   // Asked again last, with no wait between it and the sending: meanwhile the
   // person may have started a turn, or another line may have woken the session.
   if (!(await isNudgeDue($, threshold, limit))) return
-  const before = wokenAfter
-  wokenAfter = warmSince
+  const before = woken
+  woken = true
   nudges++
   nudging = true
   const r = await $.prompt.submit({ text: t.toSessionWarm({ running, still, asked }) }).catch(() => undefined)
   if (r !== undefined && r.drop === undefined) return
-  wokenAfter = before
+  woken = before
   nudges--
   nudging = false
 }
@@ -829,9 +826,9 @@ async function isNudgeDue($: EngineInterface, threshold: number, limit: number):
   const usage = await $.session.usage()
   const now = await $.clock.now()
   const { state } = await $.session.info()
-  return state?.status === 'idle' && wokenAfter !== warmSince && nudgeDue({
-    now, lastAnswerAt: warmSince, threshold, limit, sent: nudges,
-    ttl: ttlMs(usage.rateLimits), tokens: usage.context.tokens ?? 0, percentUsed: usage.rateLimits.map(w => w.percentUsed),
+  return state?.status === 'idle' && !woken && nudgeDue({
+    now, cache: usage.promptCache, threshold, limit, sent: nudges,
+    tokens: usage.context.tokens ?? 0, percentUsed: usage.rateLimits.map(w => w.percentUsed),
   })
 }
 
@@ -3295,7 +3292,7 @@ export const register: Register = (on, options) => {
     if (e.agentId !== undefined) return result
     if (result.usage !== undefined) totals = add(totals, result.usage)
     lastAnswerAt = await $.clock.now()
-    warmSince = e.reason === 'answer' ? lastAnswerAt : undefined
+    if (e.reason === 'answer') woken = false
     if (!nudging) nudges = 0
     nudging = false
     turn++

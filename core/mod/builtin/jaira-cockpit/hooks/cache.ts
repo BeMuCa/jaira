@@ -95,22 +95,22 @@ export const DEFAULT_NUDGES = 3
 
 // Whether to wake the session now so that its cache lives on. When in doubt
 // not: a wake saved costs one cache write, a wake onto a cold cache is one.
+// `cache` is what the engine itself says of it; each request moves its expiry.
 // A used-up window means the hour is not certain (past it the engine caches
 // for five minutes) and no answer may come at all.
 export function nudgeDue(input: {
   now: number
-  lastAnswerAt: number | undefined
-  ttl: number
+  cache: { isWarm: boolean; expiresAt?: number; ttl: string } | undefined
   tokens: number
   threshold: number
   percentUsed: readonly number[]
   sent: number
   limit: number
 }): boolean {
-  const { now, lastAnswerAt, ttl, tokens, threshold, percentUsed, sent, limit } = input
-  if (lastAnswerAt === undefined || ttl <= NUDGE_AT_MS || tokens < threshold || sent >= limit) return false
-  if (percentUsed.some(p => p >= 100)) return false
-  const left = lastAnswerAt + ttl - now
+  const { now, cache, tokens, threshold, percentUsed, sent, limit } = input
+  if (!cache?.isWarm || cache.expiresAt === undefined || cache.ttl !== '1h') return false
+  if (tokens < threshold || sent >= limit || percentUsed.some(p => p >= 100)) return false
+  const left = cache.expiresAt - now
   return left <= NUDGE_AT_MS && left > NUDGE_LATEST_MS
 }
 

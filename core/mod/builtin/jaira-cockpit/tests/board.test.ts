@@ -15,6 +15,9 @@ type World = {
   ran: string[][]
   files: Map<string, string>
   usage: { tokens: number; rateLimits: SessionRateLimit[] }
+  // What the engine says of the prompt cache: `requestAt` is its last request,
+  // moved by every answer; `isUnsaid` leaves the figure out.
+  cache: { requestAt?: number; ttl: '5m' | '1h'; isCold?: boolean; isUnsaid?: boolean }
   // What this session is doing, as $.session.info() says; idle unless set.
   state?: 'busy' | 'waiting' | 'unknown'
   // Run at each `jaira show`, before it answers.
@@ -249,6 +252,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     ran: [],
     files: new Map(),
     usage: { tokens: 0, rateLimits: [{ kind: 'five_hour', percentUsed: 34 }] },
+    cache: { ttl: '1h' },
     tickets: [SIGNOFF, HUMAN, WORKING],
     tabs: [],
     paneGone: false,
@@ -380,7 +384,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (w.drops) return { drop: 'refused beneath' }
     return { text: e.text, origin: e.origin }
   })
-  on('turn.complete', ($, e) => ({ text: e.answer, ...(e.usage ? { usage: e.usage } : {}) }))
+  on('turn.complete', ($, e) => {
+    if (e.reason === 'answer') w.cache.requestAt = w.clock.now()
+    return { text: e.answer, ...(e.usage ? { usage: e.usage } : {}) }
+  })
   on('session.cwd', () => ({ value: '/repo' }))
   on('session.repo', () => ({ value: { root: '/repo', remote: null, internal: false, name: null } }))
   on('session.send', ($, e) => {
@@ -389,7 +396,12 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   })
   on('session.id', () => ({ value: w.session ?? 'abcdef123456' }))
   on('session.info', () => ({ value: w.state === 'unknown' ? {} : { state: { status: w.state ?? 'idle' } } }) as never)
-  on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: w.usage.tokens, window: 1_000_000 }, rateLimits: w.usage.rateLimits } }))
+  on('session.usage', () => {
+    const { requestAt, ttl, isCold, isUnsaid } = w.cache
+    const expiresAt = requestAt === undefined ? undefined : requestAt + (ttl === '1h' ? 60 : 5) * 60_000
+    const promptCache = { isWarm: !isCold && expiresAt !== undefined && expiresAt > w.clock.now(), ttl, ...(expiresAt === undefined ? {} : { expiresAt }) }
+    return { value: { startedAt: 0, context: { tokens: w.usage.tokens, window: 1_000_000 }, rateLimits: w.usage.rateLimits, ...(isUnsaid ? {} : { promptCache }) } }
+  })
   on('fs.exists', ($, e) => ({ value: (hasBoard && e.path === '/repo/.jaira') || (e.path === SPAWN && opts.spawn !== false) || (e.path === SOCKET && opts.socket !== false) || w.files.has(e.path) }))
   on('fs.read', ($, e) => (w.files.has(e.path) ? { value: w.files.get(e.path)! } : { deny: 'no such file' }))
   on('fs.write', ($, e) => {
@@ -4493,14 +4505,19 @@ describe('the wake that keeps the cache warm', () => {
 
   test('at most three in a row; a turn of any other kind starts the count over', async ($, on) => {
     const w = await lead($, on)
+    // The last request 49 minutes ago, without walking them.
+    const due = async () => {
+      w.cache.requestAt = w.clock.now() - 49 * 60_000
+      await go(w, 1)
+    }
     for (let i = 0; i < 5; i++) {
-      await go(w, 50)
+      await due()
       // The answer to a wake, where one came.
       if (warm(w).length === i + 1) await answer($)
     }
     expect(warm(w)).toHaveLength(3)
     await answer($)
-    await go(w, 50)
+    await due()
     expect(warm(w)).toHaveLength(4)
   })
 
@@ -4522,7 +4539,9 @@ describe('the wake that keeps the cache warm', () => {
     ['only a chat the person opened is at work', w => { w.tabs[0]!.label = 'T8QS1Y/discuss' }],
     ['the ticket reports to another session', w => { w.bodies.T8QS1Y = '- **2026-12-22 10:00 · Alex** — parent session: uds:/run/lead.sock\n' }],
     ['the ticket names no parent session', w => { w.bodies.T8QS1Y = '' }],
-    ['the cache lives five minutes', w => { w.usage.rateLimits = [] }],
+    ['the cache lives five minutes, on a subscription too', w => { w.cache.ttl = '5m' }],
+    ['the engine calls the cache cold', w => { w.cache.isCold = true }],
+    ['the engine says nothing of the cache', w => { w.cache.isUnsaid = true }],
     ['a window of the subscription is used up', w => { w.usage.rateLimits = [{ kind: 'five_hour', percentUsed: 100 }] }],
     ['the context is small', w => { w.usage.tokens = 20_000 }],
     ['a turn runs', w => { w.state = 'busy' }],
@@ -4539,23 +4558,40 @@ describe('the wake that keeps the cache warm', () => {
     })
   }
 
-  for (const reason of ['aborted', 'error', 'refusal']) {
-    test(`no wake after a turn that ended with ${reason}: its last request may be hours old`, async ($, on) => {
-      const w = await lead($, on)
-      w.state = 'busy'
-      await go(w, 120)
-      await $.turn.complete({
-        answer: '', durationMs: 1, isAborted: reason === 'aborted', turnId: 'e', reason, ...(reason === 'refusal' ? { refusal: { category: null, explanation: null } } : {}),
-        usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 1, model: 'claude-opus-5-6' },
-      } as never)
-      w.state = undefined
-      await go(w, 70)
-      expect(warm(w)).toEqual([])
-      await answer($)
-      await go(w, 50)
-      expect(warm(w)).toHaveLength(1)
-    })
-  }
+  const aborted = ($: Test$) => $.turn.complete({
+    answer: '', durationMs: 1, isAborted: true, turnId: 'e', reason: 'aborted',
+    usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 1, model: 'claude-opus-5-6' },
+  } as never)
+
+  test('the clock runs from the last request, not from the end of the turn', async ($, on) => {
+    const w = await lead($, on)
+    w.state = 'busy'
+    await go(w, 65)
+    await aborted($)
+    w.state = undefined
+    await go(w, 55)
+    expect(warm(w)).toEqual([])
+    // A request between turns moves it as well.
+    await answer($)
+    await go(w, 5)
+    w.cache.requestAt = w.clock.now()
+    await go(w, 49)
+    expect(warm(w)).toEqual([])
+    await go(w, 1)
+    expect(warm(w)).toHaveLength(1)
+  })
+
+  test('a wake the person stopped does not come again before the next answer', async ($, on) => {
+    const w = await lead($, on)
+    await go(w, 50)
+    expect(warm(w)).toHaveLength(1)
+    await aborted($)
+    await go(w, 9)
+    expect(warm(w)).toHaveLength(1)
+    await answer($)
+    await go(w, 50)
+    expect(warm(w)).toHaveLength(2)
+  })
 
   test('no wake where a turn starts while the board is read for it', async ($, on) => {
     const w = await lead($, on)

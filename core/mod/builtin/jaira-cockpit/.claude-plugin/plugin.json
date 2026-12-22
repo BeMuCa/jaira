@@ -16,7 +16,7 @@
     "cacheWakes": {
       "type": "number",
       "title": "Wakes that keep the cache warm",
-      "description": "How many times in a row the teamlead is woken about 10 minutes before its prompt cache runs out, while a ticket of its own is worked on or waits with a question and nothing else happens. 0 turns it off. Only on a subscription, whose cache lives an hour.",
+      "description": "How many times in a row the teamlead is woken about 10 minutes before its prompt cache runs out, while a ticket of its own is worked on or waits with a question and nothing else happens. 0 turns it off. Only where the cache lives an hour, as on a subscription.",
       "default": 3
     },
     "usdPerMTok": {
