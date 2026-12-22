@@ -4,7 +4,7 @@ title: "laya prueft als zweite Stimme, wie schwer ein Review-Befund ist"
 status: in-progress
 ready: true
 creator: Sascha
-assignee: Sascha
+assignee: ""
 goal: "Jeder offene Befund aus Review oder Bughunt traegt zwei unabhaengige Einschaetzungen, und die Person sieht sofort, wo sie sich widersprechen."
 context: |-
   Wie schwer ein Befund ist, entscheidet heute allein der Agent, der ihn gefunden hat: blocker, edge, limit oder elsewhere. Niemand prueft diese Einstufung.
@@ -21,11 +21,15 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T15:39:47Z
+updated-at: 2026-12-22T15:48:45Z
 updated-by: Sascha
 claimed-by: NX2CFP-2329707
 claimed-at: 2026-12-22T14:02:35Z
 question: ""
+rejected-kind: wontfix
+rejected-why: Laya missed 70 of 105 blockers in the measurement
+rejected-by: Sascha
+rejected-at: "2026-12-22T15:48:45Z"
 ---
 
 # laya prueft als zweite Stimme, wie schwer ein Review-Befund ist
