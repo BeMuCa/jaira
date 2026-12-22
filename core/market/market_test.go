@@ -321,3 +321,16 @@ func TestMarketOverriddenHidesTheUserInfo(t *testing.T) {
 		t.Errorf("Overridden() = %q, want the host and path", got)
 	}
 }
+
+// TestFetchRefusesAPlainHTTPAddress: Fetch does not rely on List having
+// checked the entry's address.
+func TestFetchRefusesAPlainHTTPAddress(t *testing.T) {
+	t.Setenv("JAIRA_MARKET_API", "")
+	_, err := New().Fetch(context.Background(), Entry{Path: "lanes/x.md", URL: "http://us3r:s3cr@mirror.invalid/x.md"})
+	if err == nil || !strings.Contains(err.Error(), "refused to go from ") {
+		t.Fatalf("err = %v, want a refusal", err)
+	}
+	if strings.Contains(err.Error(), "us3r") || strings.Contains(err.Error(), "s3cr") {
+		t.Errorf("err shows the secret: %v", err)
+	}
+}

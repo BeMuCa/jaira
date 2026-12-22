@@ -20,13 +20,19 @@ related: []
 follows: 01MAEDKPES3AWERYXATH2X6DMR
 commits: []
 created-at: 2026-12-22T09:10:02Z
-updated-at: 2026-12-22T14:56:53Z
+updated-at: 2026-12-22T15:11:22Z
 updated-by: Kinan
-claimed-by: DZQ75T-622387
-claimed-at: 2026-12-22T14:50:18Z
+claimed-by: DZQ75T-1298829
+claimed-at: 2026-12-22T15:10:09Z
 outcome-what: "New core/selfupdate/address.go (trusted, ShownAddress, CheckStep, NewHTTPClient, CleanError), used by both the release and the market client; market download_url checked too; release note."
 outcome-why: "net/http follows a redirect from https to plain http, and its errors print passwords and user names."
 outcome-resolves: "Redirects and listing addresses that leave https are refused and named; no error of either client shows user info. Checked: error paths, unusual input (unparsable, relative, unescaped secrets), permissions (server-sent Location and download_url); no shared state, so no concurrency."
+review-summary: "none. Smaller, no send-back: core/market/market.go Fetch calls c.fetch and relies on List having checked the entry's URL, c.download would make it hold on its own; 'lanes market adopt' drops List's warnings (older), so a lane refused for a plain http download_url reads as 'no lane'; scripts/install.sh uses curl -L without --proto-redir, GitHub only, outside this ticket."
+review-gaps: "1 finding, sent back: core/market/market.go:181-196 download goes, its CheckStep moves into fetch (line 213), so Fetch (line 203) is checked too; 21 lines out, 13 in. Left: the two fetch functions of core/market and core/selfupdate (headers, size limit and status text differ, older than this ticket); no dead code."
+round: 2
+back-from: optimize
+back-by: lane
+back-count: 1
 ---
 
 # Self upgrade follows a redirect from https to plain http
@@ -76,3 +82,11 @@ https to http on loopback is refused: the definition of done says https to plain
 Setting CheckRedirect switches off Go's own limit of ten, so it is written out.
 Edges that do not apply: file paths, CRLF, two writers. Not in scope: an invalid HTTP_PROXY value, which Go prints itself.
 - **2026-12-22 14:56 · Kinan** — Past the plan: CleanError also keeps the redirect-limit text (errTooMany) - with a relative Location the url.Error URL is the bare path, shown as hidden. The market's 'HTTP <status>' line uses ShownAddress already here (DoD 4); NWV399 only needs tests for it.
+- **2026-12-22 15:07 · Kinan** — critique at 5963c6c7: no finding. Every request of both clients goes through NewHTTPClient, download_url through CheckStep; loopback rule and ten-redirect limit unchanged. Probe: 18 user-info forms x 3 hosts x 5 schemes through redirect, download_url, redirect after download_url, override and errors, no secret in any text. Left alone: an invalid HTTP_PROXY value (note 14:48).
+- **2026-12-22 15:10 · Kinan** — optimize at 5963c6c7: one finding, sent back because it adds a check to Fetch and so changes behaviour.
+core/market/market.go:181-196, func download: delete it. Line 165 calls c.fetch(ctx, it.DownloadURL) again.
+Its check moves into func fetch (line 213), directly after the error check of NewRequestWithContext: parse apiBase() (error through selfupdate.CleanError), then 'if err := selfupdate.CheckStep(from, req.URL); err != nil { return nil, err }'. req.URL is the parsed address, so the second url.Parse goes.
+The parameter 'url' of fetch hides the package net/url: rename it to address, line 229 too. Move the reason of the download comment (a listed address is no redirect, CheckRedirect never sees it) onto fetch.
+Why: Fetch (line 203) calls c.fetch with an address nobody checked there; it relies on List. With the check in fetch no request of this client can skip it. The catalogue address itself passes, OverrideOf only returns trusted ones.
+Add one test: New().Fetch with Entry URL http://us3r:s3cr@mirror.invalid/x.md is refused and shows no secret.
+Tried in a copy of 5963c6c7 with golang:1.27: vet, core/market, core/selfupdate and the market, override and self upgrade tests of internal/cli are green, and that test passes.
