@@ -231,4 +231,17 @@ func TestWebPanelKeepsTypedProse(t *testing.T) {
 			t.Errorf("%q missing from its own part: %v", g, d)
 		}
 	}
+
+	// An emptied checklist section below Progress loses its heading; what
+	// follows it must not then read as part of the last note.
+	id = b.create("Prose after an emptied section")
+	editTicketFile(t, webSrc(t, b.dir), id, "", "", "- **2026-12-19 20:13 · Ada** — the note\n\n## After done\n\n- [ ] after item\n\n### Details\n\ndetails prose\n")
+	d = panel(id)
+	p = d["panel"].(map[string]any)
+	shown := p["rest"].(string) + fmt.Sprint(p["notes"], d["after_done_items"])
+	for _, w := range []string{"### Details", "details prose", "the note", "after item"} {
+		if n := strings.Count(shown, w); n != 1 {
+			t.Errorf("%q shown %d times in %q", w, n, shown)
+		}
+	}
 }
