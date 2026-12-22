@@ -588,11 +588,58 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 	if len(ids) == 0 {
 		return out, nil
 	}
-	var in strings.Builder
-	for _, id := range ids {
-		fmt.Fprintf(&in, "%s:%s.md\n", RefName(id), id)
+	names := make([]string, len(ids))
+	for i, id := range ids {
+		names[i] = fmt.Sprintf("%s:%s.md", RefName(id), id)
 	}
-	stdout, _, err := r.run(in.String(), "cat-file", "--batch")
+	blobs, err := r.batch(names)
+	if err != nil {
+		return nil, err
+	}
+	for i, b := range blobs {
+		if b != nil {
+			out[ids[i]] = b
+		}
+	}
+	return out, nil
+}
+
+// States returns the ticket file of every state behind commit sha, itself
+// included, oldest first.
+func (r *Repo) States(id, sha string) ([]State, error) {
+	list, _, err := r.run("", "rev-list", "--reverse", sha)
+	if err != nil {
+		return nil, fmt.Errorf("gitref: rev-list: %w", err)
+	}
+	shas := strings.Fields(list)
+	names := make([]string, len(shas))
+	for i, c := range shas {
+		names[i] = c + ":" + id + ".md"
+	}
+	blobs, err := r.batch(names)
+	if err != nil {
+		return nil, err
+	}
+	var out []State
+	for i, b := range blobs {
+		if b != nil {
+			out = append(out, State{SHA: shas[i], Content: b})
+		}
+	}
+	return out, nil
+}
+
+// State is one commit of a ticket's ref and the file it carries.
+type State struct {
+	SHA     string
+	Content []byte
+}
+
+// batch reads many objects in one git invocation. The answer is in the order of
+// names, nil where there is nothing to read.
+func (r *Repo) batch(names []string) ([][]byte, error) {
+	out := make([][]byte, len(names))
+	stdout, _, err := r.run(strings.Join(names, "\n")+"\n", "cat-file", "--batch")
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return nil, err
@@ -604,7 +651,7 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 	// than by scanning for the next header is what makes a ticket containing
 	// the word "blob" harmless.
 	rest := stdout
-	for _, id := range ids {
+	for i := range names {
 		nl := strings.IndexByte(rest, '\n')
 		if nl < 0 {
 			break
@@ -619,7 +666,7 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 		if _, err := fmt.Sscanf(fields[2], "%d", &size); err != nil || size > len(rest) {
 			break
 		}
-		out[id] = []byte(rest[:size])
+		out[i] = []byte(rest[:size])
 		rest = rest[size:]
 		rest = strings.TrimPrefix(rest, "\n")
 	}

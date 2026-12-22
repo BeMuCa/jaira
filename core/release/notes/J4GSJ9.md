@@ -1,0 +1,3 @@
+- Expect a hand edit made on a ticket a teammate changed in the same second to be merged with their change or held, never put over it.
+- Compare updated-at as a time, not as text: after several writes in one second it carries a fraction of a second (09:55:47.001Z).
+- Run 'jaira resolve' if a hand edit of a goal or context is held on a ticket an older jaira wrote twice in one second.

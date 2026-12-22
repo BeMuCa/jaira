@@ -275,7 +275,7 @@ func (w *webSource) Scan() (web.Scanned, error) {
 	}
 	h := sha256.New()
 	for _, t := range all {
-		fmt.Fprintf(h, "%s|%s|%s|%s|%t|%t\n", t.ID, t.Board, t.Status, ticket.FormatTime(t.UpdatedAt), t.ReadOnly, t.BehindRef)
+		fmt.Fprintf(h, "%s|%s|%s|%s|%t|%t\n", t.ID, t.Board, t.Status, ticket.FormatStamp(t.UpdatedAt), t.ReadOnly, t.BehindRef)
 	}
 	// What the clock and a process decide, which no file announces: an agent's
 	// ring going out, and the day a logbook card leaves its window.

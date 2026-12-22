@@ -1552,11 +1552,10 @@ func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
 // does passes whatever the ref says, or a held ticket whose ref moves again
 // could be neither resolved (stale) nor pulled (unsent).
 //
-// What passes is remembered for Record. With nothing queued, the current ref is
-// remembered only for a file that is its bytes or carries its very stamp. Any
-// other file, a newer one or one the stamps cannot order included, is
-// remembered with no ref at all: nobody knows what it was built on, so its push
-// is refused and merged rather than put over the ref.
+// What passes is remembered for Record. With nothing queued, a file that is the
+// current ref's bytes leases it. Any other file leases the state it was built
+// on (builtOn), or no ref at all where that is unknown: its push is refused and
+// merged rather than put over a state it never held.
 func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	if y == nil || t == nil || y.Usable() != nil {
 		return nil
@@ -1578,9 +1577,8 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 		return nil
 	}
 	// content is nil where the ref holds no readable ticket.
-	if !queued && sha != "" && !bytes.Equal(toLF(t.Doc().Bytes()), toLF(content)) &&
-		(ref == nil || t.UpdatedAt.IsZero() || !t.UpdatedAt.Equal(ref.UpdatedAt)) {
-		sha = ""
+	if !queued && sha != "" && !bytes.Equal(toLF(t.Doc().Bytes()), toLF(content)) {
+		sha = y.builtOn(t, sha)
 	}
 	y.okMu.Lock()
 	defer y.okMu.Unlock()
@@ -1589,6 +1587,26 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	}
 	y.approved[t.ID] = approval{sha: sha, file: t.Doc().Bytes()}
 	return nil
+}
+
+// builtOn is the state behind sha a file that is not the ref's bytes was built
+// on. A hand edit keeps updated-at and updated-by, so these two name it. The
+// oldest such state, because jaira 0.6.13 and before left several with one
+// stamp. "" for a file without a stamp, no match, or an error.
+func (y *Syncer) builtOn(t *ticket.Ticket, sha string) string {
+	if t.UpdatedAt.IsZero() {
+		return ""
+	}
+	states, err := y.Repo.States(t.ID, sha)
+	if err != nil {
+		return ""
+	}
+	for _, s := range states {
+		if r, err := parseTicket(s.Content); err == nil && r.UpdatedAt.Equal(t.UpdatedAt) && r.UpdatedBy == t.UpdatedBy {
+			return s.SHA
+		}
+	}
+	return ""
 }
 
 func parseTicket(content []byte) (*ticket.Ticket, error) {

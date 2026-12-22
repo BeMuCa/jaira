@@ -156,11 +156,11 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 				fail(err)
 				return
 			}
-			if next := t.UpdatedAt.Add(time.Second); next.After(stamp) {
-				stamp = next
+			if !t.UpdatedAt.Before(stamp) {
+				stamp = t.UpdatedAt.Add(time.Millisecond)
 			}
 		}
-		if err := merged.Doc().SetRaw(ticket.FieldUpdatedAt, ticket.FormatTime(stamp)); err != nil {
+		if err := merged.Doc().SetRaw(ticket.FieldUpdatedAt, ticket.FormatStamp(stamp)); err != nil {
 			fail(err)
 			return
 		}

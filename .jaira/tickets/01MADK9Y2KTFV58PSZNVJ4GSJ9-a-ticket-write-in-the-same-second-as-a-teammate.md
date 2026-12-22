@@ -1,0 +1,120 @@
+---
+id: 01MADK9Y2KTFV58PSZNVJ4GSJ9
+title: "A ticket write in the same second as a teammate's change can still overwrite it"
+status: critique
+ready: true
+creator: Kinan
+assignee: Kinan
+goal: "A write whose file never contained the ref's current state is merged or refused, also when both carry the same updated-at second"
+context: |-
+  A teammate's field can vanish from the remote without a word, but only when three things meet.
+  1. Your ticket file is sent (nothing queued) and differs from the ref in bytes the ref never carried: edited by hand, or an old copy from another worktree.
+  2. A teammate changed the ticket after that, and their updated-at is exactly the same second as your file's. That needs a clock running behind by just that much.
+  3. Their change was fetched here before your next 'jaira set'.
+  Then CheckFresh in core/refsync/refsync.go takes the file as current, the write leases the ref as it is now, and the push replaces their text.
+  One second earlier or later is safe: an older ref makes the push merge or hold, a newer ref refuses the write.
+  Found in the second critique of WTHAEG, with throwaway tests (hand edit and second worktree, stamp equal).
+  Ruled out: treating every unknown file with an equal stamp as 'base unknown'. A plain hand edit followed by 'jaira set' looks the same and would be held every time.
+definition-of-done: "Two-clone test: hand-edited sent file, teammate's change with the same updated-at fetched, then a set: the teammate's field stays on the remote"
+tags:
+  - concurrency
+blocked-by: []
+related: []
+follows: 01MADEW6A7KMXTPCCFFFWTHAEG
+commits: []
+created-at: 2026-12-22T00:44:29Z
+updated-at: 2026-12-22T10:11:54Z
+updated-by: Kinan
+claimed-by: DZQ75T-289469
+claimed-at: 2026-12-22T09:51:27Z
+question: ""
+outcome-what: "Touch gives a second write in one second a millisecond fraction; CheckFresh leases the oldest ref state with the file's updated-at and updated-by (gitref.States, refsync.builtOn); the merge compares recency by whole second; every writer and hand-on of updated-at keeps the fraction."
+outcome-why: "A file that never held the ref's state could be put over a teammate's change when both carried the same second."
+outcome-resolves: "DoD 1-10, proofs on each item. Checked concurrency (equal stamps, second worktree, burst, mixed 0.6.13), error paths (States failing leases no ref), unusual input (missing, unreadable, far-future stamp, CRLF). Known limit: unsent copy from another worktree with the same updated-by. Accepted hold on a 0.6.13 history."
+---
+
+# A ticket write in the same second as a teammate's change can still overwrite it
+
+## Definition of Done
+
+- [x] Two-clone test: hand-edited sent file, teammate's change with the same updated-at fetched, then a set: the teammate's field stays on the remote
+  proof: core/refsync/samestamp_test.go TestAnEqualStampNeverPutsAnOldFileOverTheRef/hand-edit/*/fetched
+- [x] Same test with the old file in a second worktree of the clone
+  proof: core/refsync/samestamp_test.go TestAnEqualStampNeverPutsAnOldFileOverTheRef/worktree/*/fetched
+- [x] A plain hand edit followed by 'jaira set' with no teammate change is still sent without being held; the only exception is the one in item 8
+  proof: core/refsync/samestamp_test.go TestAHandEditOnTheCurrentStateIsSent
+- [x] Every jaira write moves updated-at forward, also several in one second (by a fraction of a second, whole seconds otherwise) and behind a clock up to one hour ahead; no other time in the file gets a fraction
+  proof: core/ticket/touch_test.go TestEveryWriteMovesUpdatedAtForward; core/ticket/schema.go Touch, FormatStamp
+- [x] Missing or unreadable updated-at, CRLF files, a fresh clone and a second worktree need no stored state and lose no teammate's text (nostamp, ticketstates and ticketmerge tests stay green unchanged)
+  proof: nostamp, ticketstates, ticketmerge tests green unchanged under go test -race ./...; no stored state added
+- [x] Acceptance rule: holding or refusing a write that was fine is better than putting a file over a ref state it was not built on
+  proof: core/refsync/refsync.go builtOn: oldest matching state, no match leases no ref
+- [x] After a burst of writes in one second a teammate with a correct clock writes the same field a moment later, once on the fetched state and once on an unfetched one: their write is neither dropped nor taken for the older one; shown by a test
+  proof: core/refsync/samestamp_test.go TestAWriteAfterABurstIsNotTakenForTheOlderOne (fetched and unfetched, same and next second); core/merge/merge.go theirsIsNewer
+- [x] On a history written by jaira 0.6.13 a plain hand edit without a teammate change is sent, except an edit of the same prose field that differs between two states 0.6.13 wrote in one second: that is held with a message naming 'jaira resolve'; a test for the sent case and one for the exception
+  proof: core/refsync/samestamp_test.go TestAHandEditOnASharedStampHistoryIsSent, TestAHandEditOfTheDifferingProseOnASharedStampHistoryIsHeld
+- [x] No reader of updated-at compares stamps as text or fails on a fraction: Go, core/web/ui, cockpit mod, role scripts; a test for the order of 09:55:47Z and 09:55:47.001Z. Only the merge ignores the fraction on purpose when it asks which of two copies is newer
+  proof: core/ticket/touch_test.go TestAStampWithAFractionIsLaterThanTheWholeSecond; UI and cockpit use Date.parse, collect.py takes the date prefix
+- [x] Mixed builds: this build writes a fraction, 0.6.13 writes the same ticket a second or more later, then this build again: nothing is dropped; shown by a test
+  proof: core/refsync/samestamp_test.go TestAWriteAfterAnOlderBuildDropsNothing; run by hand with installed jaira 0.6.13
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] Failing test first, core/refsync/samestamp_test.go TestAnEqualStampNeverPutsAnOldFileOverTheRef: table hand edit / second worktree (worktreeOf, needs one git commit first) / unsent copy from another worktree, times teammate's updated-by same or 'grace', times fetched or not; the teammate's write goes through onRef with the stamp unchanged. Expect TEAM on the remote, own edit there too unless held. Today the fetched rows report 'sent' and TEAM is gone. Leave out the row unsent copy + same updated-by (known limit, see note).
+- [x] Failing test, core/ticket (beside the Mutate tests) TestEveryWriteMovesUpdatedAtForward: three Mutates in one second have three rising stamps; a last stamp up to one hour ahead gives last+1s; more than one hour ahead, missing or unreadable gives now. Fails today: the three stamps are equal.
+- [x] Guard tests in samestamp_test.go, green today and to stay green: plain hand edit, and a hand edit of a field that two sent writes set in the same second, are sent unmerged and unheld, fetched or not. The second one is held as soon as the lookup exists without the Touch change.
+- [x] core/ticket/schema.go Touch: whole seconds; where now is not after the stamp the document holds and that is less than one hour ahead, write that stamp plus one second. All stamping writers pass through it (Mutate, Pull, Release, Reject). Leave the merge's own stamp in ticketmerge.go alone.
+- [x] core/gitref/gitref.go: States(id, sha), all states behind one commit, oldest first (rev-list, then one cat-file --batch); share the batch parser with ReadMany instead of copying it.
+- [x] core/refsync/refsync.go: builtOn(t, sha), the oldest state with the file's updated-at AND updated-by; '' for no stamp, no match or an error. CheckFresh leases it for a file that is not the ref's bytes and has nothing queued, in place of the equal-stamp condition; rewrite the CheckFresh comment to the new rule.
+- [x] Write core/release/notes/J4GSJ9.md, each one line: '- Expect a hand edit made on a ticket a teammate changed in the same second to be merged with their change or held, never put over it.' and '- Expect updated-at to run a few seconds ahead of the clock after several writes in one second: every write now moves it forward by at least one second.'
+- [x] go vet and go test ./... in the container, gofmt on the changed files, then commit 1: fix(J4GSJ9): code, tests, note and this ticket file
+
+## Progress
+- **2026-12-22 03:10 · Kinan** — From WTHAEG (teamlead decision 2026-12-22: stays a ticket of its own). The bug hunter of WTHAEG rated this a blocker at b5ddfd56: silent data loss, core/refsync/refsync.go CheckFresh leases the current ref for a file with the ref's exact stamp. Reproduced by them: hand edit in ada's file, grace writes context=TEAM in the same second, ada fetches, ada sets external=ADA: reported sent, TEAM gone from the remote. Without the fetch the same case merges correctly.
+Why holding every such file is no option: a plain hand edit keeps the old updated-at, so it also has the ref's stamp and other bytes. Ticket files must stay hand-editable.
+What a fix has to tell apart, both with equal stamps and bytes that differ from the ref:
+1. file = the current ref plus a hand edit -> send, nothing held
+2. file = an older ref state plus a hand edit, and the ref has moved since -> merge or refuse
+Neither stamp nor bytes can say which. It needs to know which ref state the file was last in step with. Idea, not checked: remember that ref commit per ticket when jaira writes, pulls or sends the file, and lease that one instead of the current ref.
+- **2026-12-22 09:26 · Kinan** — parent session: Orca terminal term_e8a5dee8-1982-4ab6-8927-6afdda1e8b50. One worktree (feat/j4gsj9, base origin/feat/web-board 6517b0ef) carries J4GSJ9, R9D7JR, PPS4GF, MKQ650 in this order; at least one commit per ticket. Workers are subagents of the dispatcher.
+- **2026-12-22 09:48 · Kinan** — Plan reasoning (pre-process). One rule for J4GSJ9 and R9D7JR: a stamp names one ref state, and a file is judged against the one ref commit that was read.
+1. Every jaira write moves updated-at forward by at least a second. A hand edit keeps updated-at and updated-by, so these two say which ref state it was built on.
+2. A file that is not the ref's bytes leases the OLDEST ref state with its stamp and updated-by; none means no lease. The push is then refused and merged from the right base. Oldest, because older jaira builds left several states with one stamp.
+Why not the remembered ref commit per ticket (the idea above): a second worktree's files come from git checkout, so it has no record exactly there; a checkout or reset that puts an older file back makes the record wrong; it adds a write that can be lost in a crash. The rule here needs no new file, field or state.
+Why a limit of one hour: a clock or typo far in the future (2999) would otherwise stay on the ticket forever. Beyond it the write takes the real time, as today.
+Checked with a prototype in a scratch copy, not in this branch: all existing core and internal tests stay green; hand edit and second worktree merge clean.
+KNOWN LIMIT: a file copied from another worktree while that write is still unsent, and a write by the SAME person (or both without updated-by) with the very same stamp from a third place: still overwrites. Nothing in the file tells the two apart. By a different person it is held.
+- **2026-12-22 09:49 · Kinan** — Decision (dispatcher): updated-at may run some seconds ahead of the clock after a burst of writes; it is no new field and the release note says so. The known limit (copy of another worktree's unsent write, same updated-by, same second) is accepted for this ticket. No stored state.
+- **2026-12-22 09:49 · Kinan** — Teamlead accepted the plan and the known limit. FOR SIGNOFF, known limit: if a file is a copy of another worktree's UNSENT write, and the same person (or nobody, no updated-by) wrote the ref from a third place in the very same second, that write is still overwritten; nothing in the file tells the two apart. By a different person it is held.
+- **2026-12-22 09:55 · Kinan** — STOPPED before commit 1; code and tests are uncommitted in this worktree (schema.go, gitref.go, refsync.go, samestamp_test.go, touch_test.go). Planned tests green; the two new proofs fail (core/refsync/samestamp_test.go).
+A) TestAWriteAfterABurst.../unfetched: ada's 10 writes push updated-at about 9s ahead; grace writes assignee later, unfetched; the merge takes ada's value as newer, grace's is dropped with only a note. Caused by the new Touch.
+B) TestAHandEditOnASharedStampHistory/changed-field: two states with one stamp differ in goal only, hand edit of goal on the newest: held. Such a file is byte-identical to the same edit on the older state, so no stateless rule can send it without breaking DoD 6.
+Options: 1 (recommended) A: Touch writes milliseconds and bumps by 1ms instead of 1s (prototype: A green, all other refsync tests green, reverted; merge.go and ticketmerge.go FormatTime would still drop the fraction, to be handled). B: accept one hold for a prose field on a 0.6.13 history and reword DoD 8. 2: keep whole seconds and accept A as a second known limit.
+- **2026-12-22 09:56 · Kinan** — J4GSJ9: both proofs you asked for fail with the accepted plan. Two decisions; nothing is committed, R9D7JR waits behind this one.
+
+DECISION 1: how updated-at moves forward when one second sees several writes.
+Whole seconds run ahead of the clock: after 10 quick writes by Ada, Grace's later unfetched change of the same field (assignee) is taken for the older one and dropped, with a note. The old code does not do that.
+1. (Recommended) Add a fraction only when it is needed: the first write in a second stays 09:55:47Z, the next is 09:55:47.001Z. Stamps never run ahead by a noticeable amount and files look as today outside bursts. A person can see the fraction in a ticket file after a burst. Checked: installed 0.6.13 reads such a stamp and writes whole seconds again.
+2. Always write milliseconds. Same safety, but every ticket file changes its look at its next write.
+3. Keep whole seconds running ahead and accept the dropped field as a second known limit.
+4. Do not touch updated-at. Then a hand edit of a field that two of your own writes changed in the same second is held, also in the future, and R9D7JR needs its own answer for a restored state.
+
+DECISION 2: histories written by 0.6.13, two ref states with the same stamp and person.
+A plain hand edit is sent, except in one case: it edits the very prose field (goal, context) that differs between those two states. That one is held and needs 'jaira resolve'. The file is byte for byte the same as an edit made on the older state, so nothing in it can tell the two apart.
+1. (Recommended) Accept that hold, reword the definition-of-done item, and name it at signoff. New writes get distinct stamps, so it ends with the first write by the new build.
+2. Remember per worktree, inside the git directory, which ref commit a file was last in step with. Covers most of these cases, but a second worktree has no record, and a checkout can make the record wrong; more code on the write path.
+
+Please answer with two numbers.
+- **2026-12-22 09:56 · Kinan** — TEAMLEAD DECISIONS 2026-12-22.
+1. updated-at keeps whole seconds and gets a fraction only when needed: 09:55:47Z, then 09:55:47.001Z, .002Z. Reason: whole seconds running ahead made a teammate's later unfetched change of the same field look older and it was dropped; a fraction does not run ahead noticeably. 0.6.13 reads it (checked on a scratch board) and writes whole seconds again. Conditions: (a) no reader of updated-at (Go, core/web/ui, cockpit mod, role scripts in Python, jq, shell) compares stamps as text or parses whole seconds only; '09:55:47.001Z' sorts before '09:55:47Z'. (b) mixed test with 0.6.13. (c) only updated-at gets a fraction. (d) release note says it.
+2. The one hold on a 0.6.13 history is accepted. Reason: the file is byte for byte what the same edit on the older state would give, so nothing in it tells the two apart; it ends with the first write by the new build.
+FOR SIGNOFF: name this hold beside the known limit of the unsent copy.
+- **2026-12-22 10:05 · Kinan** — STOPPED before commit 1, decided rule implemented, uncommitted. One row fails: TestAWriteAfterABurst.../unfetched/same-second. Grace's stamp comes from her older file, so it lands below Ada's .00N in the same second, and merge.go takes Ada's assignee as newer (0.6.13 behaviour: tie, ours wins). Candidate fix, tried and reverted: core/merge/merge.go theirsIsNewer := theirTime.Truncate(time.Second).After(ourTime.Truncate(time.Second)) -- then refsync, ticket, merge, edit, web, internal/... all green. It compares recency by whole second, which DoD item 9 words against. Manual mixed run with installed 0.6.13 done on a scratch board: fraction, 0.6.13 whole second, fraction again, nothing dropped.
+- **2026-12-22 10:05 · Kinan** — Decision (dispatcher, follows from item 7 and today's behaviour): the merge compares which side is newer by whole second, a tie goes to the sender as in 0.6.13. Reason: the fraction counts writes on one copy, it is no clock time, so between two copies it says nothing about who wrote later. The stamp the merge writes keeps the fraction. Item 9 names this one exception.

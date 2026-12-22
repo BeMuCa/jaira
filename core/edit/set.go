@@ -261,7 +261,7 @@ func stale(t *ticket.Ticket, ifVersion string) error {
 		return nil
 	}
 	return refuse(Invalid, "stale", "%s was written (last at %s) after the version this change was made against; read it again",
-		ticket.Handle(t.ID), ticket.FormatTime(t.UpdatedAt))
+		ticket.Handle(t.ID), ticket.FormatStamp(t.UpdatedAt))
 }
 
 // refreshReady keeps the derived readiness flag honest after any edit: the
