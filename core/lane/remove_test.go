@@ -81,3 +81,36 @@ func TestRemoveDeletesTheFileThatHoldsTheLane(t *testing.T) {
 		})
 	}
 }
+
+// The folder name is not a pattern: a remove in x[1] must not reach into x1.
+func TestRemoveReadsItsOwnFolderWhateverItsNameIs(t *testing.T) {
+	parent := t.TempDir()
+	file := func(project string) string {
+		return filepath.Join(ProjectLanesDir(filepath.Join(parent, project)), "review.md")
+	}
+	for _, project := range []string{"x1", "x[1]"} {
+		if err := os.MkdirAll(filepath.Join(parent, project, ticket.DirName, "tickets"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeLane(t, filepath.Dir(file(project)), "review.md", "---\nid: review\nname: Review\n---\nprompt\n")
+	}
+	root := filepath.Join(parent, "x[1]")
+	store, err := ticket.At(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := Load(filepath.Join(parent, "x1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if path, err := Remove(root, set, store, "review"); err != nil || path != file("x[1]") {
+		t.Fatalf("Remove = %q, %v, want %s", path, err, file("x[1]"))
+	}
+	if _, err := os.Stat(file("x1")); err != nil {
+		t.Errorf("the other project's lane is gone: %v", err)
+	}
+	if _, err := os.Stat(file("x[1]")); !os.IsNotExist(err) {
+		t.Errorf("this project's lane is still there: %v", err)
+	}
+}

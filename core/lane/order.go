@@ -378,14 +378,20 @@ var ErrManyLaneFiles = errors.New("more than one lane file")
 
 // laneFiles lists the files in dir that hold lane id, read now rather than
 // taken from Lane.Source, which names only the first and may be old. A file
-// that cannot be read or parsed holds no lane, as Load has it.
+// that cannot be read or parsed holds no lane, as Load has it. The folder is
+// listed, not searched by pattern: a [ or * in its name would reach into
+// another project.
 func laneFiles(dir, id string) ([]string, error) {
-	matches, err := filepath.Glob(filepath.Join(dir, "*.md"))
-	if err != nil {
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
 	var out []string
-	for _, m := range matches {
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		m := filepath.Join(dir, e.Name())
 		b, err := os.ReadFile(m)
 		if err != nil {
 			continue
