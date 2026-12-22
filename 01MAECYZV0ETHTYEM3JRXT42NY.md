@@ -25,7 +25,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:37:52Z
+updated-at: 2026-12-22T08:37:59Z
 updated-by: Sascha
 ---
 
@@ -56,6 +56,7 @@ updated-by: Sascha
 - [-] Erster Versuch vor dem Bau des Vorarbeiters: laya bewertet echte Worker-Nachrichten und Fragen danach, was zum Teamlead muss und was der Vorarbeiter uebernehmen koennte; es wird nur gemessen, nichts danach verschickt; Ergebnis am Ticket (Entscheidung Alex 22.12.2026)
   proof: eigenes Ticket HN9YXE
 - [ ] laya ist eine freiwillige Ergaenzung und wird ueber uv installiert; ohne uv oder laya laeuft alles wie sonst; Test (Entscheidung Alex 22.12.2026)
+- [ ] Haiku heisst immer die neueste Haiku-Version (heute 5.5, spaeter die naechste), ueber den Alias statt einer festen Versionsnummer; nie 4.5. Das tatsaechlich benutzte Modell steht im Ergebnis bzw. im Journal (Entscheidung Alex 22.12.2026)
 
 ## Options
 
