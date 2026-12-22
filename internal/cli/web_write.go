@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/edit"
+	"github.com/BeMuCa/jaira/core/epic"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/move"
@@ -255,8 +256,43 @@ func (w *webSource) Logbook(id string) error {
 	return webErr(err)
 }
 
-func (w *webSource) Delete(id, confirm string) error {
+// Delete with a version is the page taking back a ticket it just created: one
+// that a milestone or an epic names by now is kept, as is one written since.
+func (w *webSource) Delete(id, confirm, version string) error {
 	defer w.begin()()
-	_, _, err := edit.Delete(w.s, id, false, func(*ticket.Ticket) string { return confirm })
+	if version != "" {
+		if err := w.listed(id); err != nil {
+			return webErr(err)
+		}
+	}
+	_, _, err := edit.Delete(w.s, id, version, false, func(*ticket.Ticket) string { return confirm })
 	return webErr(err)
+}
+
+// listed refuses a ticket that a milestone or an epic holds: those lists live
+// in their own files, so putting a ticket in one does not change its version.
+func (w *webSource) listed(id string) error {
+	t, err := w.s.Load(id)
+	if err != nil {
+		return err
+	}
+	ms, err := milestone.LoadAll(w.root)
+	if err != nil {
+		return err
+	}
+	for _, m := range ms {
+		if m.Has(t.ID) {
+			return fmt.Errorf("%s is in milestone %s; it is kept: %w", ticket.Handle(t.ID), m.Name, web.ErrConflict)
+		}
+	}
+	epics, err := epic.LoadAll(w.y)
+	if err != nil && !errors.Is(err, epic.ErrNoRefs) {
+		return err
+	}
+	for _, e := range epics {
+		if e.Has(t.ID) {
+			return fmt.Errorf("%s is in epic %s; it is kept: %w", ticket.Handle(t.ID), e.Name, web.ErrConflict)
+		}
+	}
+	return nil
 }

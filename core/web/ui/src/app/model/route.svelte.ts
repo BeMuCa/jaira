@@ -1,4 +1,4 @@
-import { emptyRoute, format, parse, pushes, stripRepo, type Route } from '@/shared/lib/route';
+import { emptyRoute, format, parse, pushes, step, stripRepo, type Route } from '@/shared/lib/route';
 
 // ?repo=<key> is what 'jaira web' opens. It moves into the hash and leaves
 // the search, so the portal's own filter query (?q=...) is not clobbered.
@@ -20,13 +20,15 @@ function sync(r: Route) {
   route.board = r.board;
   route.ticket = r.ticket;
   route.wide = r.wide;
+  route.q = r.q;
+  route.me = r.me;
 }
 
 // A step the back button should return to (repo, board, view) pushes; opening
 // a ticket or a fallback correction replaces the entry.
 export function go(next: Partial<Route>, replace = false) {
   const cur = { ...route };
-  const r = { ...cur, ...next };
+  const r = step(cur, next);
   if (format(r) === format(cur)) return;
   sync(r);
   const url = location.pathname + location.search + format(r);

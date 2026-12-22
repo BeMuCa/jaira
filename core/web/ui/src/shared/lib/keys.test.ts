@@ -75,7 +75,44 @@ test('controlOwns: Enter on a button or link and arrows in a list stay with the 
   assert.equal(controlOwns(press('Enter', { target: inside('ul') })), false);
 });
 
-test('m is the move key', () => {
+test('m is the move key, M the milestone picker', () => {
   assert.equal(boardKey(press('m')), 'move');
-  assert.equal(boardKey(press('M')), null);
+  assert.equal(boardKey(press('M')), 'milestone');
+});
+
+test('no key is listed twice in one scope', async () => {
+  const { KEYS } = await import('./keys.ts');
+  const seen = KEYS.map((r) => `${r.scope} ${r.key}`);
+  assert.equal(new Set(seen).size, seen.length);
+});
+
+test('every listed key is the one its handler looks up', async () => {
+  const { KEYS, globalKey } = await import('./keys.ts');
+  const look = { board: boardKey, panel: panelKey, global: globalKey };
+  for (const r of KEYS)
+    if (r.key !== 'Ctrl/Cmd-K') assert.equal(look[r.scope](press(r.key)), r.name, `${r.scope} ${r.key}`);
+});
+
+test('the new board and global keys stay out of fields, dialogs and modifiers', async () => {
+  const { KEYS, globalKey } = await import('./keys.ts');
+  for (const r of KEYS.filter((r) => r.scope !== 'panel')) {
+    const look = r.scope === 'board' ? boardKey : globalKey;
+    for (const where of ['input', 'textarea', 'select', '[contenteditable]', 'dialog', '[role="dialog"]'])
+      assert.equal(look(press(r.key, { target: inside(where) })), null, `${r.key} in ${where}`);
+    assert.equal(look(press(r.key, { ctrlKey: true })), null, r.key);
+    assert.equal(look(press(r.key, { defaultPrevented: true })), null, r.key);
+  }
+});
+
+test('Ctrl-K and Cmd-K search, also from a field, never over a dialog', async () => {
+  const { searchKey } = await import('./keys.ts');
+  assert.equal(searchKey(press('k', { ctrlKey: true })), true);
+  assert.equal(searchKey(press('K', { metaKey: true })), true);
+  assert.equal(searchKey(press('k', { ctrlKey: true, target: inside('input') })), true);
+  assert.equal(searchKey(press('k')), false);
+  assert.equal(searchKey(press('k', { ctrlKey: true, altKey: true })), false);
+  assert.equal(searchKey(press('k', { ctrlKey: true, shiftKey: true })), false);
+  assert.equal(searchKey(press('k', { ctrlKey: true, defaultPrevented: true })), false);
+  for (const where of ['dialog', '[role="dialog"]'])
+    assert.equal(searchKey(press('k', { ctrlKey: true, target: inside(where) })), false, where);
 });

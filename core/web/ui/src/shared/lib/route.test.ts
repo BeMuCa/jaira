@@ -1,15 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_VIEW, format, parse, pushes, stripRepo, type Route } from './route.ts';
+import { DEFAULT_VIEW, format, parse, pushes, step, stripRepo, type Route } from './route.ts';
 
 const cases: Route[] = [
-  { repo: 'jaira-3f9a1c', view: 'board', board: '', ticket: '', wide: false },
-  { repo: 'jaira-3f9a1c', view: 'board', board: 'my board', ticket: 'ABC123', wide: true },
-  { repo: 'jaira-3f9a1c', view: 'logbook', board: 'Überprüfung 日本語', ticket: '', wide: false },
-  { repo: 'repo with space', view: 'roadmap', board: 'a&b=c?d#e/f%g', ticket: 'X', wide: false },
-  { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false },
-  { repo: 'k', view: 'settings', board: '+', ticket: '', wide: false },
-  { repo: 'k', view: 'notes', board: '', ticket: 'T1', wide: false },
+  { repo: 'jaira-3f9a1c', view: 'board', board: '', ticket: '', wide: false, q: '', me: false },
+  { repo: 'jaira-3f9a1c', view: 'board', board: 'my board', ticket: 'ABC123', wide: true, q: 'tag:ui "a b" x&y=#%', me: true },
+  { repo: 'jaira-3f9a1c', view: 'logbook', board: 'Überprüfung 日本語', ticket: '', wide: false, q: '', me: false },
+  { repo: 'repo with space', view: 'roadmap', board: 'a&b=c?d#e/f%g', ticket: 'X', wide: false, q: '', me: false },
+  { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false, q: '', me: false },
+  { repo: 'k', view: 'settings', board: '+', ticket: '', wide: false, q: '', me: false },
+  { repo: 'k', view: 'notes', board: '', ticket: 'T1', wide: false, q: '', me: false },
 ];
 
 test('format then parse round-trips every field', () => {
@@ -23,8 +23,8 @@ test('the browser percent-encodes the hash itself: still the same route', () => 
 
 test('unknown view, junk and empty hashes fall back to defaults', () => {
   assert.equal(parse('#/k/nonsense').view, DEFAULT_VIEW);
-  assert.deepEqual(parse(''), { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false });
-  assert.deepEqual(parse('#'), { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false });
+  assert.deepEqual(parse(''), { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false, q: '', me: false });
+  assert.deepEqual(parse('#'), { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false, q: '', me: false });
   assert.equal(parse('#/%E0%A4%A/board').repo, '%E0%A4%A'); // malformed escape does not throw
 });
 
@@ -42,7 +42,7 @@ test('stripRepo keeps the rest of the query', () => {
 
 test('only repo, board and view changes push history', () => {
   const a = cases[0];
-  assert.equal(pushes(a, { ...a, ticket: 'X', wide: false }), false);
+  assert.equal(pushes(a, { ...a, ticket: 'X', wide: false, q: '', me: false }), false);
   assert.equal(pushes(a, { ...a, board: 'b' }), true);
   assert.equal(pushes(a, { ...a, view: 'epics' }), true);
   assert.equal(pushes(a, { ...a, repo: 'z' }), true);
@@ -55,4 +55,13 @@ test('wide rides with an open ticket only, and opening it does not push history'
   assert.equal(parse('#/k/board?wide=1').wide, true);
   assert.equal(parse('#/k/board?ticket=T&wide=0').wide, false);
   assert.equal(pushes(a, { ...a, ticket: 'T', wide: true }), false);
+});
+
+test('another repo drops the filter, another board keeps it, a q change replaces the entry', () => {
+  const a = { ...cases[0], q: 'tag:ui', me: true };
+  assert.deepEqual([step(a, { repo: 'z' }).q, step(a, { repo: 'z' }).me], ['', false]);
+  assert.equal(step(a, { repo: 'z', q: 'x' }).q, 'x');
+  assert.equal(step(a, { board: 'b' }).q, 'tag:ui');
+  assert.equal(step(a, { repo: a.repo }).me, true);
+  assert.equal(pushes(a, { ...a, q: 'other', me: false }), false);
 });

@@ -502,9 +502,13 @@ test('with the panel open: a picking click does not open, a plain click does, Es
   await pick(ids[0]);
   // Meta first: the lane's order among these three varies, and Shift only adds.
   await card(ids[1]).click({ modifiers: ['Meta'] });
+  // The range takes whatever lies between: by the second a ticket was written, another may.
+  const order = await lane('todo').locator('li[data-id]:not([inert])').evaluateAll((l) => l.map((li) => li.getAttribute('data-id')!));
+  const [from, to] = [order.indexOf(ids[1]), order.indexOf(ids[2])].sort((x, y) => x - y);
   await card(ids[2]).click({ modifiers: ['Shift'] });
   assert.equal(await panel().count(), 0, 'a picking click opens no panel');
-  assert.equal(await picked().count(), 3);
+  const all = new Set([...ids, ...order.slice(from, to + 1)]).size;
+  assert.equal(await picked().count(), all);
   await card(ids[0]).locator('.handle').click();
   await panel().waitFor();
   // Loaded with the ticket in the address, the panel is on the page before the board.
@@ -841,6 +845,109 @@ test('typing in the panel fires no board key, and a move of that ticket keeps th
   await panel().getByRole('button', { name: 'Write mine' }).click();
   await until(() => show(id).goal === 'g typed', 'the picked text was not written');
   assert.equal(show(id).status, 'backlog', 'the save keeps the move');
+});
+
+// With the filter, the title box and the key map beside the drag.
+const filterBox = () => page.getByLabel('Filter tickets');
+const filtered = async (q: string, gone: string) => {
+  await filterBox().fill(q);
+  await card(gone).waitFor({ state: 'detached' });
+};
+const current = () => page.evaluate(() => document.activeElement?.closest('li')?.getAttribute('data-id'));
+const look = (id: string) => card(id).locator('.card').evaluate((c) => `${getComputedStyle(c).backgroundColor} ${getComputedStyle(c).outlineStyle}`);
+
+test('m moves the current card: the one clicked or stepped to, not one picked before', async () => {
+  const ids = [ticket('cursor one', 'in-progress'), ticket('cursor two', 'in-progress')];
+  for (const id of ids) await inLane(id, 'in-progress');
+  await card(ids[0]).locator('.handle').click();
+  await panel().waitFor();
+  await page.keyboard.press('Escape');
+  await panel().waitFor({ state: 'detached' });
+  assert.equal(await current(), ids[0]);
+  await page.keyboard.press('j');
+  if ((await current()) === ids[0]) await page.keyboard.press('k'); // it was the last one
+  const at = (await current())!;
+  assert.notEqual(at, ids[0]);
+  const other = ids[0];
+  await pick(other);
+  assert.equal(await panel().count(), 0);
+  assert.notEqual(await look(other), await look(at));
+  await page.keyboard.press('Escape');
+  assert.equal(await picked().count(), 0);
+  await page.keyboard.press('m'); // the focus left the card, the cursor did not
+  await picker().getByRole('button', { name: 'Backlog', exact: true }).click();
+  await onDisk(at, 'backlog');
+  assert.equal(show(other).status, 'in-progress');
+});
+
+test('Esc takes the picker, then the selection, then the filter; a card the filter hid is not moved', async () => {
+  const hidden = ticket('zebra hidden');
+  const seen = ticket('quokka seen');
+  await inLane(hidden, 'todo');
+  await pick(hidden);
+  await pick(seen);
+  await filtered('quokka', hidden);
+  await filterBox().blur();
+  await page.keyboard.press('m');
+  await picker().waitFor();
+  await page.keyboard.press('Escape');
+  await picker().waitFor({ state: 'detached' });
+  assert.equal(await picked().count(), 1);
+  await drag(seen, 'backlog'); // lands under the filter
+  await onDisk(seen, 'backlog');
+  await inLane(seen, 'backlog');
+  assert.deepEqual(sent.map((s) => s.ids), [[seen]]);
+  await pick(seen);
+  await page.keyboard.press('Escape');
+  assert.equal(await picked().count(), 0);
+  assert.equal(await filterBox().inputValue(), 'quokka');
+  await drag(seen, 'human'); // snaps back under the filter
+  await dialog().getByLabel('Question').waitFor();
+  await inLane(seen, 'backlog');
+  // Over the move dialog: no search, no picker, no filter.
+  for (const key of ['Control+k', 'm', '/', 'j']) await page.keyboard.press(key);
+  assert.equal(await page.getByRole('dialog').count(), 1);
+  await page.keyboard.press('Escape');
+  await dialog().waitFor({ state: 'detached' });
+  assert.equal(await filterBox().inputValue(), 'quokka');
+  await page.keyboard.press('Escape');
+  await until(() => !page.url().includes('quokka'), 'Esc did not clear the filter');
+  await card(hidden).waitFor();
+  assert.equal(show(hidden).status, 'todo');
+});
+
+test('the + and the title box of a lane take a drop, and a card just created drags', async () => {
+  const id = ticket('onto the box');
+  await inLane(id, 'todo');
+  const add = (l: string) => lane(l).getByRole('button', { name: /^New ticket in/ });
+  const box = page.getByLabel('Title of the new ticket');
+  const onto = async (over: ReturnType<typeof add>, to: string) => {
+    await card(id).hover();
+    await page.mouse.down();
+    await over.hover();
+    await over.hover();
+    await page.mouse.up();
+    await onDisk(id, to);
+    await inLane(id, to);
+  };
+  await onto(add('backlog'), 'backlog');
+  await add('in-progress').click();
+  await onto(box, 'in-progress');
+  await add('backlog').click();
+  await box.fill('born just now');
+  await page.keyboard.press('Enter');
+  await panel().waitFor();
+  const born = lane('backlog').locator('li[data-id]:not([inert])', { hasText: 'born just now' });
+  const made = (await born.getAttribute('data-id'))!;
+  await drag(made, 'todo'); // nothing but a title: the gate says so, force moves it
+  await button('Force (f)').click();
+  await button('Yes, force').click();
+  await onDisk(made, 'todo');
+  await inLane(made, 'todo');
+  await panel().getByRole('button', { name: 'Close panel' }).click(); // leaves the form: a moved ticket is kept
+  await panel().waitFor({ state: 'detached' });
+  await page.waitForTimeout(500);
+  assert.equal(show(made).status, 'todo');
 });
 
 test('no page error in any of it', () => assert.deepEqual(errors, []));

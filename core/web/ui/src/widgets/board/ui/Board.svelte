@@ -1,21 +1,27 @@
 <script lang="ts">
   import { flip } from 'svelte/animate';
   import { crossfade } from 'svelte/transition';
-  import { columns, type BoardData } from '@/entities/board';
+  import { cursor, type columns, type BoardData } from '@/entities/board';
+  import { create, openBox, TitleBox, type Draft } from '@/features/create-ticket';
   import { laneColour } from '@/entities/lane';
   import { BoardCard, cardFlags, milestoneColours, tagColours } from '@/entities/ticket';
   import { beginDrag, canDrag, carriesMove, dragged, endDrag, lanesOf, move, moveTo, range, startMoveDrag, toggle } from '@/features/move-ticket';
   import Icon, { type IconName } from '@/shared/ui/Icon.svelte';
 
-  let { data, widen, band, selected = '', onopen }: {
+  let { data, repo, cols, band, selected = '', onopen, oncreated }: {
     data: BoardData;
-    widen: boolean;
+    repo: string;
+    cols: ReturnType<typeof columns>;
+    oncreated: (d: Draft) => void;
     band: boolean;
     selected?: string;
     onopen: (id: string) => void;
   } = $props();
 
-  const cols = $derived(columns(data, widen));
+  const board = $derived(data.board === 'default' ? '' : data.board);
+  const boxLane = $derived(create.box && create.box.repo === repo && create.box.board === board ? create.box.lane : '');
+  // A ticket born in done would skip every gate, so no + there.
+  const takes = (l: BoardData['lanes'][number]) => l.kind !== 'terminal' && !l.unknown;
   const unsent = $derived(new Set(data.unsent ?? []));
   const KIND: Record<string, IconName> = { work: 'work', human: 'user', terminal: 'check', parking: 'pause' };
 
@@ -36,6 +42,12 @@
     if (!can) return;
     move.picked = e.shiftKey ? range(move.picked, lane, move.anchor, id) : toggle(move.picked, id);
     move.anchor = id;
+  }
+
+  // A click on the card makes it the current one, as a press of its button does.
+  function current(li: HTMLElement, key: string) {
+    cursor.id = key;
+    li.querySelector<HTMLElement>('button.title')?.focus({ preventScroll: true });
   }
 
   function start(e: DragEvent, id: string, title: string) {
@@ -67,9 +79,12 @@
 
 <div class="board">
   {#each cols as c (c.lane.id)}
-    {#if c.thin}
+    {#if c.thin && boxLane !== c.lane.id}
       <section class="lane thin" data-lane={c.lane.id} class:over={over === c.lane.id} aria-label="{c.title}, empty" style:--lane={laneColour(c.lane.id)}
         ondragover={(e) => dragover(e, c.lane.id, c.lane.unknown)} ondragleave={dragleave} ondrop={(e) => drop(e, c.lane.id)}>
+        {#if takes(c.lane)}
+          <button class="add" onclick={() => openBox(repo, board, c.lane.id)} aria-label="New ticket in {c.title}" title="New ticket">+</button>
+        {/if}
         <span class="vname">{c.title}</span>
       </section>
     {:else}
@@ -80,7 +95,11 @@
           <h2>{c.title}</h2>
           <span class="n">{c.count}</span>
           {#if c.lane.unknown}<span class="ro" title="No lane file installed for this lane">read-only</span>{/if}
+          {#if takes(c.lane)}
+            <button class="add end" onclick={() => openBox(repo, board, c.lane.id)} aria-label="New ticket in {c.title}" title="New ticket">+</button>
+          {/if}
         </header>
+        {#if boxLane === c.lane.id}<TitleBox {oncreated} />{/if}
         <ul class="cards">
           {#each c.cards as card (card.key)}
             {@const id = card.ticket.id}
@@ -88,7 +107,7 @@
             {@const picked = !card.filed && move.picked.includes(id)}
             <!-- The title button stays the control; the keyboard's drag is m. -->
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-            <li animate:flip={{ duration: glide }} in:receive={{ key: card.key }} out:send={{ key: card.key }}
+            <li data-card={card.key} onfocusin={() => (cursor.id = card.key)} onclick={(e) => current(e.currentTarget, card.key)} animate:flip={{ duration: glide }} in:receive={{ key: card.key }} out:send={{ key: card.key }}
               data-id={card.filed ? undefined : id} draggable={can} class:picked aria-label={picked ? `picked: ${card.ticket.title}` : undefined}
               onclickcapture={(e) => pick(e, id, c.cards.filter((x) => canDrag(x.ticket, x.filed, move.pending)).map((x) => x.ticket.id), can)}
               onmousedown={(e) => e.shiftKey && e.preventDefault()}
@@ -99,7 +118,7 @@
                 flags={cardFlags(card.ticket, c.lane, unsent)}
                 tagColours={tagColours(card.ticket, data.tags)} milestoneColours={milestoneColours(card.ticket, data.milestones)}
                 band={band && !card.filed ? (card.ticket.card?.band ?? '') : ''}
-                selected={selected === card.ticket.id} {onopen}
+                selected={selected === card.ticket.id} {onopen} marks={data.marks}
               />
             </li>
           {/each}
@@ -121,12 +140,17 @@
   .kind { display: grid; color: var(--lane); }
   h2 { margin: 0; font-size: 0.9rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .n { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+  .add { flex: none; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+  .add:hover { background: var(--hover); color: var(--text); }
+  .add.end { margin-left: auto; }
+  .lane.thin .add { margin-bottom: 0.4rem; }
   .ro { margin-left: auto; color: var(--waiting); font-size: 0.75rem; }
   .cards { list-style: none; margin: 0; padding: 0 0.55rem 0.6rem; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 0.45rem; }
   /* Two stacked cards are told apart by shade, in place of a frame. */
   .cards > li:nth-child(even) :global(.card:not(.selected)) { background: color-mix(in srgb, var(--card) 94%, var(--text)); }
   .cards > li { list-style: none; }
-  .cards > li.picked :global(.card) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  /* Picked is filled, the current card (focus) is ringed; a card can be both. */
+  .cards > li.picked :global(.card.card) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, var(--card)); }
   .lane.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--well)); }
   /* The drop line: the card lands on top. */
   .lane.over .cards { box-shadow: inset 0 3px 0 var(--accent); }

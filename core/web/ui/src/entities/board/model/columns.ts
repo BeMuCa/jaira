@@ -18,16 +18,27 @@ interface Column {
   thin: boolean;
 }
 
+// What is shown of the board: the filter's answer (card.hidden), and with
+// needsMe only what waits for a person - a person's lane or an open question.
+// The draft, a ticket just created, is shown whatever they say.
+export interface Shown {
+  needsMe?: boolean;
+  draft?: string;
+  open?: string; // the ticket in the panel, for stepping from it
+}
+
 // The lanes of the board as columns, in order. The logbook goes under the
 // terminal lane; a ticket whose lane the board lacks is never dropped: the
 // server adds a trailing unknown lane for it, drawn as '? <lane>'.
-export function columns(d: Pick<BoardData, 'lanes' | 'tickets' | 'logbook'>, widen = false): Column[] {
+export function columns(d: Pick<BoardData, 'lanes' | 'tickets' | 'logbook'>, widen = false, show: Shown = {}): Column[] {
   const terminal = d.lanes.find((l) => l.kind === 'terminal')?.id;
   return d.lanes.map((lane) => {
-    const own = d.tickets?.[lane.id] ?? [];
+    const shown = (t: BoardTicket) =>
+      t.id === show.draft || t.id === show.open || (!t.card?.hidden && (!show.needsMe || lane.kind === 'human' || !!t.question));
+    const own = (d.tickets?.[lane.id] ?? []).filter(shown);
     const cards: Card[] = own.map((ticket) => ({ key: ticket.id, ticket, filed: false }));
     if (lane.id === terminal) {
-      for (const ticket of d.logbook ?? []) cards.push({ key: `log:${ticket.id}`, ticket, filed: true });
+      for (const ticket of (d.logbook ?? []).filter(shown)) cards.push({ key: `log:${ticket.id}`, ticket, filed: true });
     }
     return {
       lane,

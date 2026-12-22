@@ -36,7 +36,7 @@
   }
 </script>
 
-<!-- The key is used up here, so the board's Esc does not clear its selection too. -->
+<!-- preventDefault: this press closed the panel and neither clears the selection nor the filter. -->
 <svelte:window onkeydown={(e) => closesPanel(e) && (e.preventDefault(), onclose())} />
 
 <aside class="panel" class:narrow class:wide style:width={narrow ? '100%' : wide ? undefined : `${width}px`} aria-label="Ticket {ticket?.handle ?? id}">

@@ -1,24 +1,32 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { nextBoard, boardView, toggleBand, toggleWiden, type BoardData } from '@/entities/board';
+  import {
+    boardView, columns, cursor, isCursorKey, moveCursor, nextBoard, toggleBand, toggleWiden, type BoardData, type Shown,
+  } from '@/entities/board';
   import { setLanes } from '@/entities/lane';
   import { Board } from '@/widgets/board';
   import { draggable, endDrag, LanePicker, lanesOf, move, MoveDialog, moveTo, overlay, prune, scope, settled } from '@/features/move-ticket';
-  import { boardKey, keyTaken } from '@/shared/lib/keys';
+  import type { Draft } from '@/features/create-ticket';
+  import { boardKey, closesPanel } from '@/shared/lib/keys';
 
   // The lanes of the selected board with their cards. The last board stays on
   // screen when a refresh fails or the live stream drops, with a mark saying
   // so; the store refetches by itself when the stream is back.
-  let { data, repo, hold, refresh, stale = '', notice = '', ticket = '', onopen, onboard }: {
+  let { data, repo, hold, refresh, show, filter = '', stale = '', notice = '', ticket = '', onopen, onboard, onaction, oncreated }: {
     data: BoardData;
     repo: string;
     hold: (on: boolean) => void;
     refresh: () => void;
+    // What the needs-me toggle and the just created ticket let through.
+    show: Shown;
+    filter?: string;
     stale?: string;
     notice?: string;
     ticket?: string;
     onopen: (id: string) => void;
     onboard: (name: string) => void;
+    onaction: (name: 'new' | 'filter' | 'people' | 'milestone' | 'tags' | 'needs-me' | 'clear') => void;
+    oncreated: (d: Draft) => void;
   } = $props();
 
   // Lane colours come from the board's order.
@@ -36,9 +44,17 @@
     const d = data;
     untrack(() => (move.pending = settled(move.pending, d)));
   });
+  const cols = $derived(columns(shown, boardView.widen, show));
+  const none = $derived(!!(filter || show.needsMe) && cols.every((c) => c.cards.length === 0));
+  // The cards a person can see and move: a filter hides, so it unpicks too.
+  const visible = () => draggable(
+    { tickets: Object.fromEntries(cols.map((c) => [c.lane.id, c.cards.filter((x) => !x.filed).map((x) => x.ticket)])) },
+    move.pending,
+  );
+
   // A picked card a refresh or filter took off the board is no longer picked.
   $effect(() => {
-    const on = draggable(shown, move.pending);
+    const on = visible();
     untrack(() => {
       const kept = prune(move.picked, on);
       if (kept.length !== move.picked.length) move.picked = kept;
@@ -47,28 +63,38 @@
   // A drag whose card left the page never says dragend.
   $effect(() => endDrag);
 
-  // m moves the picked cards, else the open ticket, else the focused card. With
-  // the panel open the focus may still be on the card j or k stepped away from.
-  function pick(e: KeyboardEvent) {
-    const focused = (e.target as Element | null)?.closest?.('li[data-id]')?.getAttribute('data-id');
-    const on = draggable(shown, move.pending);
-    const ids = prune(move.picked.length ? move.picked : [ticket || (focused ?? '')], on);
+  // m moves the picked cards, else the open ticket, else the current card (the
+  // keyboard cursor). The open ticket is in sight in its panel, filtered or not.
+  function pick() {
+    const ids = move.picked.length
+      ? prune(move.picked, visible())
+      : ticket ? prune([ticket], draggable(shown, move.pending)) : prune([cursor.id], visible());
     if (ids.length) move.picking = lanesOf(shown.tickets, ids);
   }
 
   function key(e: KeyboardEvent) {
-    if (e.key === 'Escape' && !keyTaken(e) && !ticket && move.picked.length) {
-      move.picked = [];
+    // Esc, after the dialog, the title box and the panel: the selection, then the filter.
+    if (closesPanel(e) && !ticket && (move.picked.length || filter)) {
       e.preventDefault();
+      if (move.picked.length) move.picked = [];
+      else onaction('clear');
       return;
     }
     const k = boardKey(e);
-    if (k === 'board' && ticket) return; // an open ticket's panel owns b: its first blocker
-    if (k === 'move') pick(e);
-    else if (k === 'widen') toggleWiden();
+    if (k === 'widen') toggleWiden();
+    else if (k === 'move') pick();
     else if (k === 'band') toggleBand();
+    else if (ticket) return; // an open ticket's panel owns the keys: b is its first blocker
     else if (k === 'board') onboard(untrack(() => nextBoard(data.boards, data.board)));
-    else return;
+    else if (k === 'new' || k === 'filter' || k === 'people' || k === 'milestone' || k === 'tags' || k === 'needs-me') onaction(k);
+    else if (isCursorKey(k)) {
+      const id = moveCursor(cols, cursor.id, k);
+      if (!id) return;
+      cursor.id = id;
+      const card = document.querySelector<HTMLElement>(`[data-card="${id}"]:not([inert]) button.title`); // not the crossfade twin
+      card?.focus({ preventScroll: true });
+      card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else return; // Enter is the focused card's own press
     e.preventDefault();
   }
 </script>
@@ -82,10 +108,11 @@
 {#if stale}
   <p class="mark stale" role="alert">Showing the last board that loaded. Updates are paused: {stale}</p>
 {/if}
+{#if none}<p class="mark" role="status">No ticket matches.</p>{/if}
 {#if data.lanes.length === 0}
   <p class="empty">No lanes are installed.</p>
 {:else}
-  <Board data={shown} widen={boardView.widen} band={boardView.band} selected={ticket} {onopen} />
+  <Board data={shown} {repo} {cols} band={boardView.band} selected={ticket} {onopen} {oncreated} />
 {/if}
 {#if move.picking}
   <LanePicker

@@ -2,11 +2,13 @@
   import { slots, type Band, type BoardTicket } from '@/entities/board';
   import { shortAssignee } from '../model/assignee';
   import { goalLine, type Flag } from '../model/card';
+  import { wordsFor, type Mark } from '@/shared/lib/marks';
+  import Marked from '@/shared/ui/Marked.svelte';
 
   // One card of the board: four rows (title, one-line goal, handle and
   // assignee, flags) between a bar of tag colours and a bar of milestone
   // colours. Everything of the ticket is drawn as text, never as markup.
-  let { ticket, flags, tagColours, milestoneColours, band = '', selected = false, filed = false, onopen }: {
+  let { ticket, flags, tagColours, milestoneColours, band = '', selected = false, filed = false, marks = [], onopen }: {
     ticket: BoardTicket;
     flags: Flag[];
     tagColours: (number | undefined)[];
@@ -14,6 +16,7 @@
     band?: Band;
     selected?: boolean;
     filed?: boolean;
+    marks?: Mark[];
     onopen: (id: string) => void;
   } = $props();
 
@@ -37,12 +40,12 @@
 <div class="card" class:selected class:filed class:band={band !== ''} data-band={band || undefined} title={ticket.title} onclick={() => onopen(ticket.id)}>
   {@render bar('left', left)}
   <div class="rows">
-    <button class="title">{ticket.title}</button>
-    {#if goal}<p class="goal">{goal}</p>{/if}
+    <button class="title"><Marked text={ticket.title} words={wordsFor(marks, 'title')} /></button>
+    {#if goal}<p class="goal"><Marked text={goal} words={wordsFor(marks, 'goal')} /></p>{/if}
     <p class="meta">
-      <span class="handle">{ticket.handle}</span>
+      <span class="handle"><Marked text={ticket.handle} words={wordsFor(marks, 'id')} /></span>
       {#if ticket.assignee}
-        <span class="who" class:other={!mine} title={ticket.assignee}>{mine ? '' : '@'}{shortAssignee(ticket.assignee)}</span>
+        <span class="who" class:other={!mine} title={ticket.assignee}>{mine ? '' : '@'}<Marked text={shortAssignee(ticket.assignee)} words={wordsFor(marks, 'assignee')} /></span>
       {/if}
     </p>
     {#if flags.length}

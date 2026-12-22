@@ -1,7 +1,7 @@
 ---
 id: 01MA7AB4MYB8N2TQ1GMJ8BKBNK
 title: "Web drag and drop: move tickets between lanes, one or many"
-status: critique
+status: optimize
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,14 +21,14 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-19T14:12:25Z
-updated-at: 2026-12-22T01:37:28Z
+updated-at: 2026-12-22T02:05:04Z
 updated-by: Kinan
 claimed-by: DZQ75T-1667167
 claimed-at: 2026-12-22T01:09:36Z
 outcome-what: "Web board: drag and drop, multi-select, m lane picker and force; every move names the lane the page showed (from); a Retry or Force answered with an error for the typed text (400, 500) now keeps the refusal, so the field, the text, Retry and Force stay, in single and bulk retries A retry answered with any error other than \"moved meanwhile\" (new field elsewhere) or 404 now keeps the typed text, Retry and Force and shows the new message."
 outcome-why: "Moving tickets in the browser needs the same gates as jaira move, must not undo another session's move, and must not throw away what the person typed"
 outcome-resolves: "DoD 1-9 are covered by core/web/ui/e2e/move.e2e.ts, moves.test.ts and the Go tests; DoD 10 is a person's check and is open. Checked for the fix: concurrency (moved meanwhile stays 409, no Retry), error paths (400, 500, 404, 409, request refused as a whole), unusual input (heading and checklist lines, control character), permissions (no new trust, error drawn as text) Critique round 7: moves.test.ts table, TestWebBulkMoveNamesElsewhereOnly, move.e2e.ts retry cases."
-review-summary: "blocker, DoD 9 (keeps what was already typed) and lost input, reproduced: core/web/ui/src/features/move-ticket/model/moves.ts merge() drops the refusal, and with it field, text, Retry and Force, for every 409 on a Retry or Force, though only 'moved meanwhile' means the ticket left; a corrected outcome (outcome_not_yours) and a file older than its ref (ErrStale) lose the typed text too - mark 'moved meanwhile' in the answer (MoveResult.Elsewhere, core/web/write.go, set in internal/cli/web_move.go MoveMany), keep the refusal for every other 409, and show its message in ui/MoveDialog.svelte:55, which hides 409 today"
+review-summary: "none"
 round: 8
 back-from: critique
 back-by: lane
@@ -345,3 +345,13 @@ Looked at and right:
 - Both merges: every changed line of either side is there, dist aside, also in files merged without a conflict (App.svelte, spec). styles.css keeps both blocks.
 Not run: the full e2e suite, Firefox, the Go tests, the dist rebuild.
 - **2026-12-22 01:37 · Kinan** — in-progress, critique round 7 closed: tickets/move answers elsewhere:true only for move.ErrElsewhere; merge() keeps the refusal (fields, text, Retry, Force) for every other per-ticket error and shows it as rejected. Only elsewhere, 404, moved, unchanged drop it; a new refusal replaces it and brings its own force_allowed (needs_note takes none). Whole-request errors, broken-off and unanswered retries never reach merge(): send() keeps the old rows. Seen red on HEAD: moves.test table, Go TestWebBulkMoveNamesElsewhereOnly, e2e corrected-outcome x2 and stale-file. The stale-file e2e needs its own 'jaira web' started after 'git remote add': a running one did not check freshness in time. Not changed: a dialog marked stale (repo/board switched) still hides fields, as decided earlier.
+- **2026-12-22 01:40 · Kinan** — Teamlead 2026-12-22: origin/feat/web-board is now 2018ff6d (YWGZM3: create flow, filter, pickers, search, key map). Merge it before testing so testing, hunt and review cover the merged head once; check that the drag and selection keys do not collide with the new key map. Dispatcher: critique round 8 is reading 11fb2b4f, so the merge starts when it ends and before optimize.
+- **2026-12-22 01:41 · Kinan** — critique round 8, only 11fb2b4f against the finding of round 7. No finding, the blocker is closed at its cause.
+- elsewhere is set in one place (MoveMany, internal/cli/web_move.go) from move.ErrElsewhere. Both checks, before the gate and inside the write, reach it: webErr wraps with %w. Two lanes for one ticket (400), a stale file, an ambiguous id, an outcome not yours and a gate refusal do not set it.
+- merge() in moves.ts drops the typed text only for elsewhere, 404, moved and already there. A request refused as a whole, broken off or never answered keeps the old rows in send().
+- The dialog shows the new answer (rejected) above the old reasons, beside the kept fields. A new refusal replaces both.
+- Nothing in it beyond the fix. The rest of the diff is tests, the spec row and the rebuilt dist.
+- Left alone: after a corrected outcome is refused, Retry and Force stay refused until the first wording is back in the field or the outcome is changed with 'jaira set', as the message says. No text is lost, so no reason for a round.
+- Run on 11fb2b4f: Go tests for web move and from (without -race), npm test 215/215, dist rebuilt identical, e2e Chromium 45/45 and Firefox 45/45. Full go test -race not run.
+- Next, per the teamlead note of 01:40: merge origin/feat/web-board 2018ff6d before optimize starts.
+- **2026-12-22 02:05 · Kinan** — Merged origin/feat/web-board 2018ff6d (YWGZM3) into feat/8bkbnk. Conflicts: keys.ts = YWGZM3's KEYS table (own m case dropped; row f added, m and Esc texts changed); keys.test.ts both; App and BoardPage both sides; Board.svelte both (thin lane: + and drop; li: cursor and drag); BoardCard keeps the unstretched title (Firefox drag) with Marked; PanelSlot comment; dist rebuilt. Changed to work together: one current card = cursor.id (a click sets it); picked and current pruned against the cards the filter leaves; Esc clears picked before filter; picked card filled, current ringed; cursor focus skips the inert crossfade twin (Firefox lost j there); spec and release note. Test fix: the Shift range in 'with the panel open' assumed three tickets adjacent, but a lane sorts by whole-second updated_at then id. Gates: go vet ok, go test -race ./... RC=0, npm test 428/428, dist no difference, e2e Chromium 48/48, Firefox 48/48. No YWGZM3-only fault found (its code was not reviewed beyond the merge). Open, no decision taken: m acts on the cursor card even while the focus ring is not shown, and the picker does not name the card.
