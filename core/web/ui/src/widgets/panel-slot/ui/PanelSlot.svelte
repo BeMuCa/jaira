@@ -39,7 +39,7 @@
 <!-- preventDefault: this press closed the panel and neither clears the selection nor the filter. -->
 <svelte:window onkeydown={(e) => closesPanel(e) && (e.preventDefault(), onclose())} />
 
-<aside class="panel" class:narrow class:wide style:width={narrow ? '100%' : wide ? undefined : `${width}px`} aria-label="Ticket {ticket?.handle ?? id}">
+<aside class="panel" data-ticket-panel class:narrow class:wide style:width={narrow ? '100%' : wide ? undefined : `${width}px`} aria-label="Ticket {ticket?.handle ?? id}">
   {#if !narrow && !wide}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <!-- A focusable separator is the ARIA pattern for a resizable split. -->

@@ -6,8 +6,14 @@
 // Rules, each with a test:
 //  - one load in flight per kind, a burst queues exactly one more;
 //  - an answer for a repo or board no longer selected is dropped;
-//  - the stream dying is retried with backoff 1s..30s and a reconnect reloads
-//    everything, since events were missed meanwhile;
+//  - the stream dying is retried with backoff 1s..30s;
+//  - every open of the stream rereads everything, the first one too: what
+//    changed before it was open is never sent again;
+//  - an event, r or an open of the stream that finds the shown repo or its
+//    board in error reads the board once more, also when it arrives before the
+//    error does; a 404's own list reread does not, so it cannot loop;
+//  - so does the list alone calling the shown repo broken: a newer one that
+//    says repaired reads its board;
 //  - while paused (a drag is on) nothing is applied; one reload on resume.
 
 import { message } from './message.ts';
@@ -78,8 +84,7 @@ export function correction<B>(s: LiveState<B>, want: { repo: string; board: stri
 // What a correction tells the reader: the repo is named when it is the one
 // that is gone (the board is dropped with it), the board only when it alone is.
 export function correctionNotice(fix: { repo: string; board: string }, want: { repo: string; board: string }): string {
-  if (want.repo === '') return ''; // no address asked for: nothing to blame
-  if (fix.repo !== want.repo) return `The repository "${want.repo}" does not exist; showing the first repository.`;
+  if (want.repo !== '' && fix.repo !== want.repo) return `The repository "${want.repo}" does not exist; showing the first repository.`;
   if (want.board !== '' && fix.board === '') return `The board "${want.board}" does not exist; showing the default board.`;
   return '';
 }
@@ -97,10 +102,10 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
   let wantQ = '';
   let running = false;
   let dirty = false; // something happened while paused
+  let recheck = false; // asked to look again, or the list alone decided; no board read started since
   let stream: Stream | null = null;
   let cancelRetry: (() => void) | null = null;
   let attempt = 0;
-  let dropped = false; // the stream failed at least once since it last opened
 
   const set = (p: Partial<LiveState<B>>) => {
     s = { ...s, ...p };
@@ -148,6 +153,8 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
     }
     set({ repos: (list as RepoInfo[]).filter((r) => !r.hidden), reposError: '', reposLoaded: true });
     reconcile();
+    // The board read may have looked at the list this one replaces.
+    if (recheck && (s.boardError || s.repos.find((r) => r.key === s.repo)?.error)) void loadBoard();
   });
 
   const loadBoard = coalesced(async () => {
@@ -158,10 +165,13 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
     const info = s.repos.find((r) => r.key === repo);
     if (!repo || !info) return;
     if (info.error) {
+      // Nothing was read, the list alone decided: a newer one may say repaired.
+      recheck = true;
       set({ data: null, boardError: info.error });
       return;
     }
     let data: unknown;
+    recheck = false;
     try {
       data = await deps.get(`/api/repos/${enc(repo)}/board?board=${enc(board)}${q ? `&q=${enc(q)}` : ''}`);
     } catch (e) {
@@ -178,6 +188,7 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
       }
       if (statusOf(e) === 404) void loadRepos(); // the repo itself went
       set({ boardError: message(e) });
+      if (recheck) void loadBoard();
       return;
     }
     if (stale()) return; // an older answer arriving after a newer question
@@ -188,7 +199,8 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
   // Settle which repo and board are shown from what is wanted and what exists.
   function reconcile() {
     const repo = s.repos.some((r) => r.key === wantRepo) ? wantRepo : (s.repos[0]?.key ?? '');
-    const board = repo === wantRepo ? wantBoard : '';
+    // No repo asked for keeps the board asked for; a repo that is gone does not.
+    const board = wantRepo === '' || repo === wantRepo ? wantBoard : '';
     if (repo === s.repo && board === s.board) return;
     wantRepo = repo;
     wantBoard = board;
@@ -197,6 +209,7 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
   }
 
   const reloadAll = () => {
+    recheck = true;
     void loadRepos();
     void loadBoard();
   };
@@ -206,7 +219,10 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
       dirty = true;
       return;
     }
-    if (kind === 'repos') return void loadRepos();
+    if (kind === 'repos') {
+      recheck = true;
+      return void loadRepos();
+    }
     let repo = '';
     try {
       repo = JSON.parse(data ?? '{}').repo ?? '';
@@ -215,7 +231,9 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
       return reloadAll();
     }
     void loadRepos(); // the open counts in the sidebar
-    if (repo === s.repo) void loadBoard();
+    if (repo !== s.repo) return;
+    recheck = true;
+    void loadBoard();
   }
 
   function connect() {
@@ -226,14 +244,10 @@ export function createLive<B>(deps: Deps, onState: (s: LiveState<B>) => void) {
     es.onopen = () => {
       attempt = 0;
       set({ connected: true });
-      if (dropped) {
-        dropped = false;
-        if (s.paused) dirty = true;
-        else reloadAll(); // events were missed while it was down
-      }
+      if (s.paused) dirty = true;
+      else reloadAll();
     };
     es.onerror = () => {
-      dropped = true;
       set({ connected: false });
       if (es.readyState === CLOSED && running) {
         es.close();
