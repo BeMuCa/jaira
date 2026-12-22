@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -20,8 +21,8 @@ func TestHeldTextNamesWhatSettlesIt(t *testing.T) {
 		t.Errorf("on the board:\n got %q\nwant %q", got, want)
 	}
 	r.Filed = "x.md"
-	want = "R0FRJ0 is held, not sent: goal changed on both sides; it is filed away (if rejected, note the reason first): 'jaira restore x.md', " +
-		settle + ", then 'jaira reject R0FRJ0 --why \"reason\" --force' if it was rejected (a person's call), 'jaira logbook R0FRJ0' if finished, else 'jaira archive R0FRJ0'"
+	want = "R0FRJ0 is held, not sent: goal changed on both sides; it is filed away (if rejected, note the reason and kind first): 'jaira restore x.md', " +
+		settle + ", then 'jaira reject R0FRJ0 --why \"reason\" --force' if it was rejected (a person's call; add '--kind obsolete' or '--duplicate-of <id>' if it had that), 'jaira logbook R0FRJ0' if finished, else 'jaira archive R0FRJ0'"
 	if got := r.TicketLine(); got != want {
 		t.Errorf("filed away:\n got %q\nwant %q", got, want)
 	}
@@ -31,10 +32,19 @@ func TestHeldTextNamesWhatSettlesIt(t *testing.T) {
 // two sides one is chosen, and of the ways to file again the one that fits.
 func TestFollowingTheHeldTextSendsTheChange(t *testing.T) {
 	quoted := regexp.MustCompile(`'jaira ([^']+)'`)
-	for _, where := range []string{"board", "logbook", "archive", "reject"} {
+	for _, where := range []string{"board", "logbook", "archive", "reject", "reject obsolete", "reject duplicate"} {
 		for _, side := range []string{"ours", "theirs"} {
 			t.Run(where+" "+side, func(t *testing.T) {
 				ada, grace, id := bothHoldATicket(t)
+				// where is how it was filed, then the rejection's kind if not wontfix.
+				where, kind, _ := strings.Cut(where, " ")
+				var flag []string // what gives the kind back
+				switch kind {
+				case "obsolete":
+					flag = []string{"--kind", "obsolete"}
+				case "duplicate":
+					flag = []string{"--duplicate-of", createTicket(t, ada, "Original", "--assignee", "ada")}
+				}
 				offline(t, ada, func() {
 					say(t, ada, "set", id, "goal=MINE")
 					say(t, ada, "set", id, "context=more")
@@ -53,7 +63,7 @@ func TestFollowingTheHeldTextSendsTheChange(t *testing.T) {
 					case "archive":
 						say(t, ada, "archive", id)
 					case "reject":
-						say(t, ada, "reject", id, "--why", "superseded", "--force")
+						say(t, ada, append([]string{"reject", id, "--why", "superseded", "--force"}, flag...)...)
 					}
 				})
 				say(t, grace, "set", id, "goal=TEAM")
@@ -74,6 +84,12 @@ func TestFollowingTheHeldTextSendsTheChange(t *testing.T) {
 					}
 					if i := slices.Index(args, `"reason"`); i >= 0 {
 						args[i] = "superseded"
+						if flag != nil {
+							if !strings.Contains(line, "'"+flag[0]+" ") {
+								t.Fatalf("the text does not say how to give %s back:\n%s", flag[0], line)
+							}
+							args = append(args, flag...)
+						}
 					}
 					say(t, ada, args...)
 					ran[args[0]] = true
@@ -86,7 +102,8 @@ func TestFollowingTheHeldTextSendsTheChange(t *testing.T) {
 				if got.Goal != want || got.Context != "more" {
 					t.Errorf("second clone has goal %q context %q, want %q\n%s", got.Goal, got.Context, want, line)
 				}
-				if where == "reject" && (got.Rejected.Kind != ticket.RejectWontfix || got.Rejected.Why != "superseded") {
+				if where == "reject" && (got.Rejected.Kind != cmp.Or(kind, ticket.RejectWontfix) || got.Rejected.Why != "superseded" ||
+					kind == "duplicate" && got.Rejected.DuplicateOf != flag[1]) {
 					t.Errorf("the remote lost the rejection: %+v\n%s", got.Rejected, line)
 				}
 				if s, err := ticket.At(ada); err != nil || (s.FiledAwayIDs()[got.ID] != "") != (where != "board") {

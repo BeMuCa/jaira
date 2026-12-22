@@ -21,19 +21,39 @@ related: []
 follows: 01MAEAH58VPDAJEHSXT6T6WC9A
 commits: []
 created-at: 2026-12-22T14:17:50Z
-updated-at: 2026-12-22T14:46:26Z
+updated-at: 2026-12-22T15:07:04Z
 updated-by: Kinan
-claimed-by: DZQ75T-3694204
-claimed-at: 2026-12-22T14:21:39Z
+claimed-by: DZQ75T-858943
+claimed-at: 2026-12-22T14:59:13Z
 question: ""
 outcome-what: "Both 'held, not sent' texts now say that 'jaira resolve <id>' shows both sides and name --take-ours and --take-theirs; the filed-away one lists restore first and ends with logbook if finished, else archive. README sentence and release note added."
 outcome-why: "The old texts named a bare 'jaira resolve', which only shows the sides, so the change stayed held; for an archived ticket they also named 'jaira logbook', which refuses it."
 outcome-resolves: "DoD 1: text test of each line. DoD 2: test runs the commands out of the printed text, board and filed away (logged, archived), and finds the change in the second clone. DoD 3: core/release/notes/R0FRJ0.md. Text only; gofmt, go vet, go test -race ./... green; core/web/ui/dist unchanged."
-review-summary: "082431a6: right for a ticket on the board, logged and archived. One blocker: for a rejected ticket the printed commands take the rejection off and file it as a plain archived one, for everybody (core/refsync/ticketmerge.go TicketLine). Two edges: 'this one' has nothing to refer to; four other texts still name a bare resolve. In the note."
-round: 2
-back-from: critique
+review-summary: "Only texts changed. The 'held, not sent' message now names the three commands: 'jaira resolve <id>' shows both sides, --take-ours keeps yours and sends it, --take-theirs takes theirs. For a ticket that is already filed away it starts with 'jaira restore <file>' and ends with reject, logbook or archive, depending on how it was filed. README, the command list and two unreleased release notes say the same. Seen by me in the built program for a ticket on the board, an archived one and a rejected one."
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-gaps: |-
+  note: edge: fix-now: a ticket rejected as obsolete or as a duplicate comes back as plain wontfix, without the link to the original, when a person types the printed commands: restore takes the rejection off and the text asks to note only the reason. The dispatcher decided that this is fixed as soon as the review sends anything back, which J4GSJ9 does. Fix: "note the reason and kind first" in core/refsync/ticketmerge.go TicketLine and in core/release/notes/R0FRJ0.md, same commit
+  note: limit: the message cannot know how a ticket was filed, so it names all three ways and the person picks
+  note: limit: the message for a filed ticket is long, one line of about 500 characters
+  note: elsewhere: SBS7R9 - a long line at the bottom of the terminal board can run two characters past the edge
+test-verdict: "pass: at 49807f82: gofmt, vet, go test -race ./... (two groups), npm test 477/477, build leaves dist unchanged, e2e Chromium 123/123 and Firefox 123/123, commit check red on 6e724f62 only; DoD 1-3; by hand, board, logbook, archive and reject, each ours and theirs: the printed commands exit 0 and a second clone has the chosen text; web PATCH answers 200 with the same line in push_error"
+hunt-verdict: "pass: bughunt done at 49807f82, 1 change edge accepted (a rejection's kind and duplicate target are lost by the printed commands), 0 pre-existing"
+review-verdict: "accept: all three definition-of-done items are met; one half sentence goes back once as fix-now together with J4GSJ9"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: fix-now: a ticket rejected as obsolete or as a duplicate comes back as plain wontfix, without the link to the original, when a person types the printed commands: restore takes the rejection off and the text asks to note only the reason. The dispatcher decided that this is fixed as soon as the review sends anything back, which J4GSJ9 does. Fix: "note the reason and kind first" in core/refsync/ticketmerge.go TicketLine and in core/release/notes/R0FRJ0.md, same commit
+  note: limit: the message cannot know how a ticket was filed, so it names all three ways and the person picks
+  note: limit: the message for a filed ticket is long, one line of about 500 characters
+  note: elsewhere: SBS7R9 - a long line at the bottom of the terminal board can run two characters past the edge
+review-check: |-
+  1. Use two clones and a throwaway ticket that both have as a file.
+  2. Clone A, network off: jaira set <id> goal=A. Clone B: jaira set <id> goal=B.
+  3. Clone A, network on: jaira fetch. You see "<id> is held, not sent: goal changed on both sides" and three commands.
+  4. Type the first one: it shows both goals. Type the one with --take-ours: no error.
+  5. Clone B: jaira fetch, jaira pull <id>, jaira show <id>. The goal is A.
 ---
 
 # The 'held, not sent' message names a jaira resolve that settles nothing
@@ -68,3 +88,11 @@ EDGE 1: 'shows both, ... sends this one, ... takes the other': the word 'sides' 
 EDGE 2: texts that still name a bare resolve as what settles it: docs/COMMANDS.md:172, README.md:1108, core/release/notes/J4GSJ9.md:3, core/release/notes/WTHAEG.md:2 (both notes unreleased). Add the two flags.
 Holds: every other printed command does what the text says, for board, logbook and archive, ours and theirs. internal/cli/web_late.go and core/role/jaira/SKILL.md are right. The web page gets the same line through push_error, the commands are complete there. Optimize not started; nothing seen that is worth a cut.
 - **2026-12-22 14:46 · Kinan** — Repair after critique: filed-away text names 'reject --why --force' (a person's call; reason to be noted before restore), 'keeps yours'/'takes theirs', 'shows both sides', four other texts name the flags. Footer: at 80 cells a filed-away line can still be 82 wide depending on the file name (older wrap defect, own ticket); the board text passes.
+- **2026-12-22 14:47 · Kinan** — critique and optimize of 49807f82 in one pass (text only): nothing to repair, nothing to cut. A rejected ticket keeps its rejection and reason on the ref, ours and theirs; board, logbook and archive as before. The four other texts are right. Footer tests of internal/tui green.
+Note, no finding: the printed 'jaira reject' always writes kind wontfix. A ticket rejected as obsolete or as a duplicate comes back as wontfix, and the link to the original is gone, unless the person adds --kind or --duplicate-of. The text only says to note the reason. '(note the reason and kind first)' would cover it.
+- **2026-12-22 14:48 · Kinan** — bughunt: change: (not a blocker) filed-away held text: following it for a ticket rejected with --kind obsolete or --duplicate-of leaves it rejected as wontfix with no duplicate target: restore takes the rejection off and the printed 'jaira reject <id> --why "reason" --force' names no --kind/--duplicate-of. Reproduced on 49807f82, both sides. The text asks to note only the reason; it should say kind and duplicate target too.
+- **2026-12-22 14:48 · Kinan** — hunt report: 1 change (non-blocker) | diff 5e76db70..49807f82, TicketLine whole, heldtext_test.go; printed commands typed through the CLI after a held fetch, ours and theirs: on board, archived, logbooked, rejected obsolete, rejected duplicate, both rejected, archived while teammate moved, logbooked while teammate moved, both archived - all reach the ref with the chosen goal, nothing left queued | not checked: TUI/web drawing of the line (footer width is SBS7R9), ticket filed twice, hand-named files (XB6RBA)
+- **2026-12-22 14:48 · Kinan** — bughunt: done at 49807f82 - 1 finding (1 change, 0 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/refsync/ticketmerge.go internal/cli/heldtext_test.go README.md docs/COMMANDS.md core/release/notes/R0FRJ0.md core/release/notes/J4GSJ9.md core/release/notes/WTHAEG.md
+- **2026-12-22 14:49 · Kinan** — Decision (dispatcher) on the hunt's change finding at 49807f82: accepted as an edge, no send-back on its own. Reason and rejection stay; the kind (obsolete, duplicate) and the duplicate's target are lost unless the person adds --kind or --duplicate-of. It needs a held change on an already rejected ticket. If the review sends anything back, the hint becomes 'note the reason and kind first' in the same commit. FOR SIGNOFF otherwise.
+- **2026-12-22 15:04 · Kinan** — review: done at 49807f82
+- **2026-12-22 15:05 · Kinan** — review: fix-now: 'note the reason and kind first' in TicketLine (core/refsync/ticketmerge.go) and in core/release/notes/R0FRJ0.md, as the dispatcher decided on 2026-12-22 14:49 for the case that the review sends something back. Same commit as J4GSJ9's release note line; run internal/cli heldtext_test.go and the footer tests of internal/tui.
