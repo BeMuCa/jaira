@@ -181,9 +181,12 @@ export function digest(text: string): { ticket: string; line: string } | undefin
   return out.length < said.length ? { ticket, line: out } : undefined
 }
 
-// A line that asks: a question mark ending a sentence, an "open question:"
-// without one, or a numbered option.
-const ASKED = /\?(?=[\s"'»“”)\]*]|$)|^(?:[-*]\s+)?(?:open question|offene frage|question|frage|вопрос)(?!\p{L}).*:|--question\s|^\d+[.)]\s/iu
+// A question mark that asks, whatever stands after it ("?!", "?,", "?…"): any
+// but one inside a word, as in an address (`?a=1`) or code (`a?.b`).
+export const QUESTION_MARK = /\?(?!\.?[\p{L}\p{N}])/u
+// A line that asks: with such a mark, an "open question:" without one, or a
+// numbered option.
+const ASKED = new RegExp(`${QUESTION_MARK.source}|${/^(?:[-*]\s+)?(?:open question|offene frage|question|frage|вопрос)(?!\p{L}).*:|--question\s|^\d+[.)]\s/.source}`, 'iu')
 const ASKED_LINES = 12
 
 function clip(s: string, n: number): string {

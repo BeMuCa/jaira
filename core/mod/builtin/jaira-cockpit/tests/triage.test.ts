@@ -27,6 +27,8 @@ const NEEDED = [
   { name: 'needs you', text: 'needs you: accept K7P2QX\nWaiting: bug hunt agent.' },
   { name: 'needs you inside a sentence', text: 'K7P2QX needs you at the dialog. Waiting: bug hunt agent.' },
   { name: 'a question', text: 'K7P2QX: keep the old flag? Waiting: bug hunt agent meanwhile.' },
+  ...['?!', '?,', '?…', '?_', '?—', '??', '?;', '?.', '?)', '?**'].map(end => ({ name: `a question ending in ${end}`, text: `K7P2QX in testing. Merge it${end} Waiting: fresh review agent.` })),
+  ...['?', '?!', '?)', '/?', '?a=1?'].map(end => ({ name: `a question at the end of an address: ${end}`, text: `K7P2QX in testing. Merge https://github.com/acme/app/pull/12${end} Waiting: fresh review agent.` })),
   { name: 'a question without its mark', text: 'K7P2QX: open question on the ticket, the old flag. Waiting: review agent.' },
   { name: 'numbered options', text: 'K7P2QX: the flag\n1) keep it (Recommended)\n2) drop it\nWaiting: bug hunt agent.' },
   { name: 'options in one line', text: 'K7P2QX, der Schalter: 1) behalten 2) entfernen. Warte auf den Hunt-Agenten.' },
@@ -105,6 +107,7 @@ const UNCLEAR = [
 ]
 
 describe('kindOf', () => {
+  test('a question mark inside an address asks nothing', () => expect(kindOf('K7P2QX in testing, see https://example.org/a?b=1&c. Waiting: bug hunt agent.')).toBe('interim'))
   for (const text of INTERIM) test(`interim: ${text.slice(0, 60)}`, () => expect(kindOf(text)).toBe('interim'))
   for (const c of NEEDED) test(`needed: ${c.name}`, () => expect(kindOf(c.text)).toBe('needed'))
   for (const text of CLEAN) test(`held back: ${text}`, () => expect(kindOf(`K7P2QX: ${text}`)).toBe('interim'))
@@ -115,7 +118,7 @@ describe('kindOf', () => {
 // An agent writes the text, and it may be any: no pattern may take longer on
 // it than reading it does.
 describe('a huge text is read in time', () => {
-  for (const unit of ['1. ', 'waiting: ', 'a ', '\n', ' \t', '`', '<a ', '? ', 'https://a/pull/1 ']) {
+  for (const unit of ['1. ', 'waiting: ', 'a ', '\n', ' \t', '`', '<a ', '? ', '?', 'https://a/pull/1 ', 'https://a?']) {
     test(JSON.stringify(unit), () => {
       const text = `K7P2QX ${unit.repeat(100_000 / unit.length)}`
       const start = performance.now()

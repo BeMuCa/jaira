@@ -173,8 +173,10 @@ let reapedAt: number | undefined
 const REAP_EVERY_MS = 10 * 60_000
 // What refreshBoard last read, for wakeForStalled: each board's lanes and
 // tickets as jaira printed them, and the Herdr tabs.
-// isWhole: no board was left out for a read that failed.
-let lastLook: { boards: { name?: string; lanes: string; list: string }[]; isWhole: boolean; tabs: Tab[] } | undefined
+// isWhole: no board was left out for a read that failed. at, asked: when it
+// was taken, and which questions were marked as told by then - what came after
+// it, it says nothing about.
+let lastLook: { boards: { name?: string; lanes: string; list: string }[]; isWhole: boolean; tabs: Tab[]; at: number; asked: string[] } | undefined
 const STALLED_PREFIX = 'stalled:'
 const ASKED_PREFIX = 'asked:'
 // Questions seen on the board and not told yet, and since when: the worker
@@ -255,15 +257,21 @@ function locked<T>(work: () => Promise<T>): Promise<T> {
   return run
 }
 
+// Sets key and moves it to the end of the store's insertion order, so that the
+// first keys are the ones heard from longest ago. Set before it is deleted: a
+// store that refuses the new value then still holds the old one.
+async function setLast($: EngineInterface, key: string, value: unknown): Promise<void> {
+  await $.store.set(key, value)
+  await $.store.delete(key)
+  await $.store.set(key, value)
+}
+
 function keep($: EngineInterface, ticket: string, report: Report): Promise<void> {
   return locked(async () => {
     const root = await project($)
     const key = keyOf(root, ticket)
     const before = await stored($, key)
-    // Delete first so the key moves to the end of the store's insertion order:
-    // the first keys are then the tickets heard from longest ago.
-    await $.store.delete(key)
-    await $.store.set(key, capped([{ ...report, text: clipReport(report.text) }, ...before]))
+    await setLast($, key, capped([{ ...report, text: clipReport(report.text) }, ...before]))
     const tickets = projectKeys(await $.store.keys(), root)
     for (const old of tickets.slice(0, Math.max(0, tickets.length - TICKETS))) await $.store.delete(old)
   })
@@ -534,6 +542,8 @@ async function refreshBoard($: EngineInterface): Promise<void> {
     return
   }
   await refreshRelease($)
+  const at = await $.clock.now()
+  const asked = await markedKeys($, await askedKey($, ''))
   const [lanes, list, boards] = await Promise.all([
     run($, ['jaira', 'lanes', '--json'], board.dir),
     run($, ['jaira', 'list', '--json'], board.dir),
@@ -572,7 +582,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
     view.counts.review += other.counts.review
     view.counts.person += other.counts.person
   }
-  lastLook = { boards: looked, isWhole, tabs }
+  lastLook = { boards: looked, isWhole, tabs, at, asked }
   await update($, boardAtom, () => view)
   await settleMoved($, b.dir, lists)
   // What an Explain chat wrote back onto the tickets the band shows, Explain
@@ -666,8 +676,7 @@ async function reapMerged($: EngineInterface): Promise<void> {
 async function wakeForStalled($: EngineInterface): Promise<void> {
   if (await carries($)) return
   if (!board || lastLook === undefined) return
-  const { boards, tabs } = lastLook
-  const now = await $.clock.now()
+  const { boards, tabs, at: now } = lastLook
   const records = await readRecords($).catch(() => [])
   const answeredAt = (id: string) => carrierOf(records, id)?.lastAnswerAt
   const root = await project($)
@@ -692,7 +701,7 @@ async function wakeForQuestions($: EngineInterface): Promise<void> {
   const open = lastLook.boards.flatMap(b => questionsOf(b.list, me))
   // Answered: the same question asked again later is a new one.
   const prefix = await askedKey($, '')
-  for (const k of lastLook.isWhole ? await markedKeys($, prefix) : []) {
+  for (const k of lastLook.isWhole ? lastLook.asked : []) {
     if (!open.some(a => k === `${prefix}${a.id}`)) await unmark($, k)
   }
   for (const id of [...unasked.keys()]) if (!open.some(a => a.id === id)) unasked.delete(id)
@@ -2004,12 +2013,10 @@ async function rephrased($: EngineInterface, key: string, language: string, text
   return shown
 }
 
-// A model's answer kept in the store under key: deleted first so the key
-// moves to the end of the store's insertion order, as keep() does, and the
-// tickets read longest ago under the same prefix drop out.
+// A model's answer kept in the store under key, the last one; the tickets read
+// longest ago under the same prefix drop out.
 async function storeNewest($: EngineInterface, prefix: string, key: string, value: unknown): Promise<void> {
-  await $.store.delete(key)
-  await $.store.set(key, value)
+  await setLast($, key, value)
   const keys = (await $.store.keys()).filter(k => k.startsWith(prefix))
   for (const old of keys.slice(0, Math.max(0, keys.length - REPHRASED_TICKETS))) await $.store.delete(old)
 }
@@ -2506,10 +2513,8 @@ async function fileTurn($: EngineInterface, human: string, answer: string): Prom
 // for you' pane draw from them.
 async function keepThreads($: EngineInterface): Promise<void> {
   const key = await threadsKey($)
-  // Delete first so the key moves to the end of the store's insertion order,
-  // as keep() does: session.start then drops the sessions heard from longest ago.
-  await $.store.delete(key)
-  await $.store.set(key, { turn, threads, done })
+  // Last, so that session.start drops the sessions heard from longest ago.
+  await setLast($, key, { turn, threads, done })
   await showThreads($)
 }
 

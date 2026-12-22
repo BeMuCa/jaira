@@ -69,6 +69,8 @@ type World = {
   storeRefuses?: string
   // The store fails altogether: no read, no write.
   storeFails?: boolean
+  // jaira list fails.
+  listFails?: boolean
   status: (string | undefined)[]
   // What a dry run of a move refuses, by code: a person's lane always refuses
   // needs_human, the exit Accept stands for.
@@ -382,6 +384,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'lanes' && on !== undefined) return ok(JSON.stringify({ lanes: on.lanes }))
     if (cmd === 'jaira' && args[0] === 'list' && on !== undefined) return ok(JSON.stringify({ count: on.tickets.length, tickets: on.tickets }))
     if (cmd === 'jaira' && args[0] === 'lanes') return ok(JSON.stringify(w.oldJaira ? { lanes: LANES.lanes.map(({ human_exit, requires_question, ...l }) => l) } : LANES))
+    if (cmd === 'jaira' && args[0] === 'list' && w.listFails) return refuse('jaira: timed out')
     if (cmd === 'jaira' && args[0] === 'list') return ok(JSON.stringify({ count: w.tickets.length, tickets: w.tickets }))
     if (cmd === 'jaira' && args[0] === 'move' && w.movedFirst && !args.includes('--dry-run')) return ok(`${args[1]} is already in ${args[3]}\n`)
     if (cmd === 'jaira' && args[0] === 'move' && args[3] === 'in-progress' && w.moveFails !== undefined) return { value: { exitCode: 3, stdout: '', stderr: w.moveFails, isStdoutTruncated: false, isStderrTruncated: false } }
@@ -3767,13 +3770,13 @@ describe('a ticket that waits for somebody', () => {
   for (const [name, breaks] of failures) {
     test(`a store that ${name}: the standstill and the question are still told, once each`, async ($, on) => {
       const w = world(on, { herdr: true })
-      w.tickets = [SIGNOFF, { handle: 'K7P2QX', title: 'still', status: 'critique', updated_at: '1970-01-01T00:16:00Z' }]
+      w.tickets = [SIGNOFF, { handle: 'K7P2QX', title: 'still', status: 'critique', updated_at: '1970-01-01T00:00:00Z' }]
       w.tabs = [{ tab_id: 'w1:t9', label: 'K7P2QX/worker', agent_status: 'idle' }]
       asks(w, { question: 'A or B?' })
       await startSession($)
       breaks(w)
       const still = () => w.submitted.filter(x => x.includes('K7P2QX stands still'))
-      await minutes(w, 40)
+      await minutes(w, 8)
       expect(asked(w)).toHaveLength(1)
       expect(still()).toHaveLength(1)
       // A new question is told as well, and so is the same one asked again.
@@ -3788,6 +3791,47 @@ describe('a ticket that waits for somebody', () => {
       expect(asked(w)).toHaveLength(3)
     })
   }
+
+  test('a store that takes no more: what was held before is still there', async ($, on) => {
+    const w = world(on, { herdr: true })
+    asks(w, {})
+    await startSession($)
+    await receive($, INTERIM)
+    w.storeRefuses = 'report:'
+    expect((await receive($, 'T8QS1Y: critique done. Waiting: bug hunt agent.')).text).toContain('critique done')
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y all', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(text).toContain(INTERIM)
+  })
+
+  test('a question told while the board was being read is not told again', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    await startSession($)
+    // The list is read, the tabs are not yet.
+    w.heldTabs = []
+    await minutes(w, 1)
+    asks(w, { question: 'A or B?' })
+    await receive($, INTERIM)
+    const held = w.heldTabs
+    w.heldTabs = undefined
+    expect(held.length).toBeGreaterThan(0)
+    for (const go of held) go()
+    await minutes(w, 8)
+    expect(asked(w)).toEqual([])
+  })
+
+  test('a board that is no longer read ages nobody into a standstill', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [{ handle: 'K7P2QX', title: 'still', status: 'critique', updated_at: '1970-01-01T00:16:00Z' }]
+    w.tabs = [{ tab_id: 'w1:t9', label: 'K7P2QX/worker', agent_status: 'idle' }]
+    await startSession($)
+    w.listFails = true
+    await minutes(w, 30)
+    expect(w.submitted).toEqual([])
+    w.listFails = false
+    await minutes(w, 1)
+    expect(w.submitted.filter(x => x.includes('K7P2QX stands still'))).toHaveLength(1)
+  })
 
   test('a question whose message arrived does not wake again', async ($, on) => {
     const w = world(on, { herdr: true })
