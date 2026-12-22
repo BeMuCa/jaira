@@ -4,7 +4,7 @@ title: Windows-Zip von jaira wird vom Virenscanner gemeldet
 status: backlog
 ready: true
 creator: Alexander Sacharov
-assignee: ""
+assignee: "Sascha"
 goal: "Die Windows-Ausgabe von jaira lässt sich beim Kunden herunterladen und starten, ohne dass ein Virenscanner sie meldet oder in Quarantäne schiebt."
 context: |-
   Was ist falsch:
@@ -18,18 +18,11 @@ definition-of-done: "Ursache ist benannt (Scanner, Fundname, warum das Binary au
 tags:
   - release
 blocked-by: []
-related:
-  - 01M7668DV84RT7ZT0A8Y32TTSS
+related: []
 commits: []
 created-at: 2026-11-01T17:41:46Z
-updated-at: 2026-11-23T13:16:50Z
-rejected-kind: duplicate
-rejected-why: "same Defender case, 32TTSS done"
-rejected-by: Alexander Sacharov
-rejected-at: "2026-11-23T13:16:50Z"
-rejected-duplicate-of: 01M7668DV84RT7ZT0A8Y32TTSS
-rejected-linked: "true"
-updated-by: Alexander Sacharov
+updated-at: 2026-12-22T19:56:02Z
+updated-by: Sascha
 ---
 
 # Windows-Zip von jaira wird vom Virenscanner gemeldet
@@ -50,4 +43,4 @@ updated-by: Alexander Sacharov
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-22 19:56 · Sascha** — Sascha pulled this ticket back; the rejection by Alexander Sacharov (duplicate: same Defender case, 32TTSS done) is taken off
