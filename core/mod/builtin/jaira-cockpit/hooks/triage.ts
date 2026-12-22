@@ -1,4 +1,3 @@
-import { pullRequestsIn } from './board.ts'
 import { endsAsking, isFailure, needsYouOf, QUESTION_MARK, statusLineOf } from './digest.ts'
 
 // Which message from another agent is worth a turn of the teamlead's model.
@@ -16,8 +15,8 @@ import { endsAsking, isFailure, needsYouOf, QUESTION_MARK, statusLineOf } from '
 // itself. unclear: neither is certain.
 export type Kind = 'needed' | 'interim' | 'unclear'
 
-// Where each kind goes, in this one place. unclear wakes the teamlead as
-// long as nobody cheaper reads it first.
+// Where each kind goes, in this one place. unclear wakes the teamlead unless
+// the person has Haiku read it first (haiku.ts) and it says to file it.
 export const ROUTE: Record<Kind, 'teamlead' | 'keep'> = { needed: 'teamlead', interim: 'keep', unclear: 'teamlead' }
 
 // What the person did in the cockpit and what came of it. The teamlead is
@@ -89,9 +88,28 @@ const BY_ITSELF = words('agent*, subagent*, агент*, субагент*, fres
 const BY_A_PERSON = words('person, human, maintainer*, teamlead, parent, answer*, reply, merge*, push, restart, mensch*, antwort*, neustart, человек*, ответ*, тимлид*, слияни*, перезапуск*')
 // "Now in critique", "Дальше critique": on to the next step, nobody asked.
 const GOES_ON = /(?<![\p{L}\p{N}])(?:now(?: in)?|moving on to|next:?|сейчас|дальше|ид[её]т|перехожу к|jetzt(?: in)?|weiter mit)\s+(?:the\s+)?(?:pre-process|in-progress|critique|optimize|testing|bug ?hunt|review)(?![\p{L}\p{N}])/iu
-// A pull request that is open and waits for its checks and its review: the
-// cockpit shows both.
-const PR_WAIT = words('CI, checks, review, merge')
+
+// A pull request that is open and waits for its checks, its review and its
+// merge, as jaira-role-pr reports it: the Overview shows all of that. Read off
+// the text as it was sent, every part of it has to be one of these two. Any
+// other message that names a pull request may hold an ask, and is never interim.
+const NAMES_PR = /(?<![\p{L}\p{N}])(?:PRs?|MRs?|(?:pull|merge)[ -]?requests?|пул+[ -]?реквест\p{L}*)(?![\p{L}\p{N}])|\/(?:pull|merge_requests)\/\d/iu
+// The ticket in front, told from a word ("Please:", "REVOKE:") by its digit; one
+// without a digit wakes.
+const PR_TICKET = /^(?=[A-Z]*[0-9])[0-9A-HJKMNP-TV-Z]{6}[\s:—–-]+/
+const PR_OPENED = /^(?:the )?(?:PR|MR|pull request|merge request)(\s+#\d+)?\s+(?:(?:is |ist )?(?:open(?:ed)?|offen|geöffnet)|открыт)[\s:—–-]*(https?:\/\/[^\s?#]+\/(?:pull|-\/merge_requests)\/\d+\/?)?$/iu
+const PR_WAITS = /^(?:waiting(?: on| for)?|waits (?:on|for)|wartet(?: noch)?(?: auf)?|жд[её]т|ожидает)(?!\p{L})[\s:]*/iu
+const PR_NEEDS = words('CI, check, checks, review, reviews, merge, ревью, мерж, мержа, мёрж, мёржа, слияние, слияния, проверка, проверки, проверку')
+const PR_FILLER = words('and, und, и, the, maintainer, maintainers')
+function isOpenedPr(text: string): boolean {
+  const [head = '', ...waits] = text.split(/[\n,;]|\.(?=\s|$)/).map(p => p.trim()).filter(p => p !== '')
+  const opened = PR_OPENED.exec(head.replace(PR_TICKET, ''))
+  if (opened === null || (opened[1] ?? opened[2]) === undefined || !PR_WAITS.test(waits[0] ?? '')) return false
+  return waits.every(p => {
+    const said = p.replace(PR_WAITS, '').replace(/['’]s\b/, '').split(/[\s/+&]+/)
+    return said.some(x => PR_NEEDS.test(x)) && said.every(x => /^\p{L}+$/u.test(x) && (PR_NEEDS.test(x) || PR_FILLER.test(x)))
+  })
+}
 
 // asks: the ticket itself waits for somebody (board.ts asksOfTicket). That goes
 // before any wording: a worker that set a question may still write like one
@@ -99,11 +117,11 @@ const PR_WAIT = words('CI, checks, review, merge')
 export function kindOf(text: string, asks = false): Kind {
   if (asks) return 'needed'
   if (needsYouOf(text) !== undefined || statusLineOf(text) !== undefined || isFailure(text)) return 'needed'
-  const pr = pullRequestsIn(text).length > 0
+  if (isOpenedPr(text)) return 'interim'
   // Code is quoted, not said, and so is an address.
   const said = text.replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, withoutAddress).replace(NO_QUESTIONS, ' ')
   if (hasOptions(said) || [ASKS, QUESTION_MARK, ADDRESSED, TROUBLE].some(sign => sign.test(said))) return 'needed'
-  if (said.length > INTERIM_CHARS) return 'unclear'
+  if (said.length > INTERIM_CHARS || NAMES_PR.test(text)) return 'unclear'
   // What is waited for may be a test; what stands after it in the same
   // sentence is said like anything else.
   const told = said.replace(EXIT_0, 'ok')
@@ -112,6 +130,6 @@ export function kindOf(text: string, asks = false): Kind {
   if (told.split(/\n|[.!](?=\s|$)/).some(isCounted)) return 'unclear'
   const waits = [...said.matchAll(WAITS)].map(m => m[1]!)
   if (waits.length === 0) return GOES_ON.test(said) ? 'interim' : 'unclear'
-  const isOwn = (wait: string) => (pr && PR_WAIT.test(wait)) || (BY_ITSELF.test(wait) && !BY_A_PERSON.test(wait))
+  const isOwn = (wait: string) => BY_ITSELF.test(wait) && !BY_A_PERSON.test(wait)
   return waits.every(isOwn) ? 'interim' : 'unclear'
 }

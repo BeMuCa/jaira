@@ -57,7 +57,8 @@ mixes committed content with scratch state.
   - Use case: answer a review finding in a few keys, with the answer kept on
     the ticket.
 - **Overview pane.** The cockpit's Overview button shows In work, Queue and Put
-  back. Its Log tab lists what was created or put back in the last seven days,
+  back, and above them the open pull requests: which wait for a person, where CI
+  runs, where it is red or a thread is open. Its Log tab lists what was created or put back in the last seven days,
   and filters by person, each person in their own colour.
   - Use case: see what runs, what is next and what was parked, in one place.
 - **Epics and `jaira web`.** `jaira epic create`, `add`, `ls` and `show` group
@@ -905,6 +906,13 @@ changes for anybody.
   it starts no turn of the model. The frame counts it under `Held back:`, a
   press on the ticket shows it. Questions, `needs you:`, failures, status lines
   and anything the mod is not sure about still reach the chat.
+- `"message-filter": "haiku"` in `~/.jaira/settings.json` lets the newest Haiku
+  read the messages the rules are not sure about, one small request each (under
+  3000 tokens, billed to your Claude account). Only its plain "file it" holds a
+  message back; unsure, an error, no network, no answer within ten seconds or a
+  message over 2000 bytes lets it through. `Held back:` counts what a rule and
+  what Haiku held, and `/cockpit report <id>` names the model. Off by default;
+  any other value, or taking the line out, switches it off at once.
 - Of what reaches the chat, short reports arrive whole; a long one is marked
   as shortened and keeps its first line, its questions and options, and where
   the work stands. `/cockpit report <id>` shows held and shortened ones whole.
@@ -938,7 +946,11 @@ changes for anybody.
   more as waiting for you. When a button fails, the error opens whole in a
   pane of its own.
 - The **Overview** button opens a board view with In work, Queue and Put back
-  columns; its Log tab filters by person, each person in their own colour.
+  sections. Above them stand the open pull requests (`jaira pr --all`), read
+  when the pane opens and every five minutes while it stays open: waiting for a
+  person, CI red or open threads, CI running. The number is a link to the pull
+  request. A worker's report that only says a pull request is open and waits for
+  its review and merge is held back. Its Log tab filters by person, each person in their own colour.
 - A verdict with a reservation gets **Explain**, an open question **Discuss**:
   each opens a Herdr tab of its own. The Explain chat writes its explanation
   onto the ticket and the frame offers it as **Read explanation**. The Discuss
@@ -962,6 +974,12 @@ changes for anybody.
 - After each of your turns a cheap model files it under a conversation
   thread; `/cockpit threads` shows which became a ticket, which wait for your
   answer and which were left lying.
+- `q` opens **Waiting for you**: the open questions of the project, whichever
+  session asked them. One written as a `needs you: <TICKET> | <question>`
+  block with numbered options, or asked with `AskUserQuestion`, stands there
+  word for word, copied without a model. Your answer is noted on the ticket as
+  `answer:`, and every question with its answer is kept on this machine under
+  `~/.jaira/questions/`.
 - `/cockpit ticket <id>` opens a pane with a ticket's reports and what its
   agents used (`~/.jaira/metrics.csv`, one row per session, in the columns of
   `scripts/lane-eval/metrics.sh`).

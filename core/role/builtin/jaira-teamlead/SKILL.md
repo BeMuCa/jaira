@@ -38,7 +38,10 @@ It closes every tab `spawn.sh` opened for a ticket whose pull request is
 merged — worker, dispatcher, lane and review agents alike — and removes that
 ticket's worktree and local branch. A merged ticket it keeps — not done, its
 branch past the merged head, or uncommitted changes in its worktree — comes
-with the reason. Tell the person, in one line each, what it `closed` and what
+with the reason. Where tickets change code in other repositories than the
+board's, a committed `.jaira/repos` names them, one path a line relative to the
+main checkout, and a merge there counts too (`reap.sh --help`); without it such
+a ticket stays `waiting` for good. Tell the person, in one line each, what it `closed` and what
 it `kept`; `waiting` lines are work in flight and not news; nothing either way:
 say nothing. `--dry-run` shows the same without doing it.
 
@@ -110,6 +113,40 @@ dispatcher answers them there, notes what was decided on the ticket and sends
 you one line about it. Take that line as settled: read the ticket's notes
 before you put a question to the person, and do not ask what a note already
 answers.
+
+## A question in the chat has one form
+
+A question you write into your answer instead of `AskUserQuestion` goes at the
+end of it, in this form, one block per question:
+
+```
+needs you: <TICKET> | <the question>
+<what the person has to know to answer it>
+1. <option> (Recommended)
+2. <option>
+```
+
+The numbered list with `(Recommended)` on one item becomes the buttons; without
+that mark every list stays text. The jaira-cockpit copies the block word for word into its `Waiting for you`
+pane, where it outlives this session, and notes the answer on the ticket as
+`answer:` - do not note it a second time. The line `open questions to the
+person: …` in your context is that list: do not ask those again. The files in
+the folder it names hold each question whole.
+
+## What the questions so far say
+
+Only when the person asks for it. Each question is one JSON file in
+`~/.jaira/questions/<YYYY-MM>/`. Read a month by the lines you need, not whole:
+
+```bash
+grep -hE '"(project|ticket|title|recommended|answer|followed|waited_min|settled)"' ~/.jaira/questions/2026-12/*.json
+```
+
+Say what is asked again and again, where the recommendation was not taken
+(`"followed": false`), and what waited long or was never answered (`"answer":
+null`). Propose what to change in a role, a rule or a lane - and change nothing
+yourself. What stands there may be private: none of it goes into a commit or a
+ticket.
 
 ## Three rounds of one lane: you decide first
 

@@ -141,8 +141,7 @@ export const SHORT_CHARS = 400
 // options in it, what waits for a person, and where the work stands - the
 // status line, else the report's last line. The agent's own words all of
 // them: a lane or a verdict picked out of free text was wrong often enough.
-export function digest(text: string): { ticket: string; line: string } | undefined {
-  const said = body(text)
+export function digest(text: string, said = body(text)): { ticket: string; line: string } | undefined {
   if (said.length <= SHORT_CHARS || isFailure(text)) return undefined
   const status = statusLineOf(said)
   const ticket = status?.ticket ?? ticketOf(text)
@@ -207,6 +206,6 @@ const TAG = /^<[^<>]*>$/
 const ELEMENT = /^<([a-z][\w-]*)(?:\s[^<>]*)?>[^<>]*<\/\1>$/i
 const tagsOnly = (line: string) => line.replace(/>\s*</g, '>\n<').split('\n').every(p => TAG.test(p) || ELEMENT.test(p))
 export function reportLine(text: string): string {
-  const body = /<result>([\s\S]*?)(?:<\/result>|$)/.exec(text)?.[1] ?? text
+  const body = /^\s*<task-notification>[\s\S]*?<result>([\s\S]*?)(?:<\/result>|$)/.exec(text)?.[1] ?? text
   return body.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).find(l => l !== '' && !tagsOnly(l)) ?? ''
 }

@@ -1,9 +1,10 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
-import { durationOf, stoneSize } from '../hooks/overview.ts'
-import { ANSWERED_MS, answer as answerThread, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
+import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
+import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
 
 // A world beneath the plugin: a repository at /repo with a board, jaira, git
 // and Herdr answering from memory, and every command the plugin runs
@@ -63,10 +64,17 @@ type World = {
   // When set, every cheap-model call waits here, in order, answering with
   // what w.model held when it was made.
   modelHeld?: (() => void)[]
+  // Haiku's answer about an unclear message, and the requests it was sent.
+  haiku?: (prompt: string) => object | Promise<object>
+  haikuAsked: Record<string, unknown>[]
   filled: string[]
   store: Map<string, unknown>
   // A key prefix whose writes the store refuses with an error.
   storeRefuses?: string
+  // The session's id, where /clear gave it another.
+  session?: string
+  // Run once, between a versioned read and the write that follows it.
+  beforeSet?: (store: Map<string, unknown>) => void
   // The store fails altogether: no read, no write.
   storeFails?: boolean
   // jaira list fails.
@@ -142,6 +150,8 @@ type World = {
   dryRunExit: number
   // The terminal has no room for a pane: $.ui.open places nothing.
   noRoom?: boolean
+  // When set, every `jaira pr` waits here until the test lets it go.
+  heldPrs?: (() => void)[]
   // When set, every `herdr tab list` waits here until the test lets it go.
   heldTabs?: (() => void)[]
   // Every `herdr tab list` fails with this on stderr (W80HNH).
@@ -227,6 +237,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     paneGone: false,
     paneStates: [],
     held: undefined,
+    haikuAsked: [],
     agents: [],
     oldJaira: false,
     boards: {},
@@ -276,18 +287,33 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   }
   const hasBoard = opts.board ?? true
   // The store, readable by the test; insertion order kept as the engine's is.
+  // A key's version is the write it last had; w.beforeSet is another session
+  // writing between this one's read and its write.
+  const versions = new Map<string, number>()
+  let writes = 0
+  const versionOf = (key: string) => (w.store.has(key) ? versions.get(key) ?? 1 : 0)
   const broken = () => {
     if (w.storeFails) throw new Error('store I/O')
   }
   on('store.get', ($, e) => {
     broken()
-    return { value: w.store.get(e.key) }
+    const value = w.store.get(e.key)
+    return { value, ...((e as { isVersioned?: true }).isVersioned ? { version: versionOf(e.key) } : {}) } as never
   })
   on('store.set', ($, e) => {
     broken()
     if (w.storeRefuses !== undefined && e.key.startsWith(w.storeRefuses)) throw new Error('store full')
-    w.store.set(e.key, e.value)
-    return { value: undefined } as never
+    const { ifVersion } = e as { ifVersion?: number }
+    if (ifVersion !== undefined && w.beforeSet !== undefined) {
+      const other = w.beforeSet
+      w.beforeSet = undefined
+      other(w.store)
+      versions.set(e.key, 1_000 + ++writes)
+    }
+    if (ifVersion !== undefined && ifVersion !== versionOf(e.key)) return { value: { isSet: false, version: versionOf(e.key) } } as never
+    w.store.set(e.key, JSON.parse(JSON.stringify(e.value)))
+    versions.set(e.key, 1_000 + ++writes)
+    return { value: ifVersion === undefined ? undefined : { isSet: true, version: versionOf(e.key) } } as never
   })
   on('store.delete', ($, e) => {
     broken()
@@ -335,7 +361,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('turn.complete', ($, e) => ({ text: e.answer, ...(e.usage ? { usage: e.usage } : {}) }))
   on('session.cwd', () => ({ value: '/repo' }))
   on('session.repo', () => ({ value: { root: '/repo', remote: null, internal: false, name: null } }))
-  on('session.id', () => ({ value: 'abcdef123456' }))
+  on('session.id', () => ({ value: w.session ?? 'abcdef123456' }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: w.usage.tokens, window: 1_000_000 }, rateLimits: w.usage.rateLimits } }))
   on('fs.exists', ($, e) => ({ value: (hasBoard && e.path === '/repo/.jaira') || (e.path === SPAWN && opts.spawn !== false) || (e.path === SOCKET && opts.socket !== false) || w.files.has(e.path) }))
   on('fs.read', ($, e) => (w.files.has(e.path) ? { value: w.files.get(e.path)! } : { deny: 'no such file' }))
@@ -346,6 +372,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('process.run', async ($, e) => {
     w.ran.push([...e.argv, `@${e.init?.cwd ?? ''}`])
     if (w.held && e.argv[0] === 'jaira' && e.argv[1] === 'move') await new Promise<void>(go => w.held!.push(go))
+    if (w.heldPrs && e.argv[0] === 'jaira' && e.argv[1] === 'pr') await new Promise<void>(go => w.heldPrs!.push(go))
     if (w.heldTabs && e.argv[1] === 'tab' && e.argv[2] === 'list') await new Promise<void>(go => w.heldTabs!.push(go))
     if (w.heldSpawn && e.argv[0] === 'bash' && e.argv[1] === SPAWN) await new Promise<void>(go => w.heldSpawn!.push(go))
     const ok = (stdout = '') => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
@@ -518,6 +545,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('agent.list', () => ({ value: w.agents }) as never)
   on('model.complete', async ($, e) => {
     const prompt = (e as { prompt: string }).prompt
+    if ((e as { system?: string }).system === HAIKU_RULES) {
+      w.haikuAsked.push(e as never)
+      return { value: await w.haiku!(prompt) } as never
+    }
     // Explain on one note is a call of its own, answered from its own field
     // and never held: the counts and the holds below are Translate's.
     if (prompt.startsWith('A person decides whether to accept')) {
@@ -1225,9 +1256,127 @@ describe('waiting for you', () => {
     expect(w.submitted).toEqual([])
     const ui = await $.ui.render(BAND)
     expect(JSON.stringify(ui)).toContain('Held back:')
-    expect(JSON.stringify(ui)).toContain('T8QS1Y 1')
+    expect(JSON.stringify(ui)).toContain('T8QS1Y 1 (1 by rule)')
     await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(JSON.stringify(await $.ui.render(BAND))).not.toContain('Held back:')
+  })
+
+  // DWWQMQ: what the rules leave unclear, Haiku reads - once the person's settings say so.
+  const UNCLEAR = 'T8QS1Y: the parser reads both forms, step 3 of 5 is done.'
+  const filed = (model = 'claude-haiku-5-5', text = 'FILE') => ({ isAnswered: true, text, model, usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } })
+  const switchOn = (w: World) => w.files.set('/home/a/.jaira/settings.json', '{"message-filter":"haiku"}')
+  const receive = ($: Test$, text: string) => $.session.receive({ origin: { kind: 'peer' } as never, text }) as Promise<{ consumed?: string }>
+
+  test('an unclear message Haiku files is held back, and says that Haiku did, by the model\'s name', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    w.haiku = () => filed()
+    await startSession($)
+    expect((await receive($, UNCLEAR)).consumed).toContain('T8QS1Y')
+    await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')
+    // One request of its own: the alias, the rules, the message, nothing else.
+    expect(w.haikuAsked).toHaveLength(1)
+    const { model, system, prompt, tools, from, maxTokens, timeoutMs } = w.haikuAsked[0]!
+    expect([model, system, prompt, tools, from, maxTokens, timeoutMs]).toEqual(['haiku', HAIKU_RULES, `<message>\n${UNCLEAR}\n</message>`, undefined, undefined, 16, 10_000])
+    expect(JSON.stringify(await $.ui.render(BAND))).toContain('T8QS1Y 2 (1 by rule, 1 by Haiku)')
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(text).toContain('held back by claude-haiku-5-5')
+    expect(text).toContain('held back by rule')
+    expect(text).toContain(UNCLEAR)
+  })
+
+  const wakes: [string, (prompt: string) => object][] = [
+    ['it says WAKE', () => filed(undefined, 'WAKE')],
+    ['it is unsure', () => filed(undefined, 'UNSURE')],
+    ['it says more than the word', () => filed(undefined, 'FILE, I think')],
+    ['it does not answer in time', () => ({ isAnswered: false, reason: 'aborted' })],
+    ['there is no network', () => ({ isAnswered: false, reason: 'api-error' })],
+    ['the call is refused', () => { throw new Error('blocked model') }],
+    ['Haiku 4.5 answered', () => filed('claude-haiku-4-5')],
+  ]
+  for (const [name, haiku] of wakes) {
+    test(`an unclear message wakes the teamlead where ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      switchOn(w)
+      w.haiku = haiku
+      await startSession($)
+      expect((await receive($, UNCLEAR)).consumed).toBeUndefined()
+      expect(w.haikuAsked).toHaveLength(1)
+    })
+  }
+
+  test('without the setting nobody is asked, and unclear wakes as before', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.haiku = () => filed()
+    await startSession($)
+    expect((await receive($, UNCLEAR)).consumed).toBeUndefined()
+    expect((await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')).consumed).toBeDefined()
+    expect(w.haikuAsked).toEqual([])
+  })
+
+  test('a message too long for Haiku wakes unasked, whatever stands in its middle', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    w.haiku = () => filed()
+    await startSession($)
+    const steps = (word: string) => Array.from({ length: 20 }, (_, i) => `${word} ${i}: the parser reads one more form and the notes say which.`).join('\n')
+    for (const middle of ['keep the old flag?', 'the work is paused here until Berk has merged VW1WB1 into master', 'the lexer is next']) {
+      const text = `T8QS1Y in work.\n${steps('step')}\n${middle}\n${steps('form')}\nThe parser goes on.`
+      expect(new TextEncoder().encode(text).length).toBeGreaterThan(MESSAGE_BYTES)
+      expect((await receive($, text)).consumed).toBeUndefined()
+    }
+    expect(w.haikuAsked).toEqual([])
+  })
+
+  test('what the rules or the ticket decide is never put to Haiku', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    w.haiku = () => filed()
+    await startSession($)
+    const about = (id: string) => UNCLEAR.replace('T8QS1Y', id)
+    for (const text of ['needs you: start the service for T8QS1Y', 'T8QS1Y: keep the old flag?', 'T8QS1Y: go test failed in core/move.', about('K7P2QX'), about('MG677R')]) {
+      expect((await receive($, text)).consumed).toBeUndefined()
+    }
+    expect(w.haikuAsked).toEqual([])
+  })
+
+  test('a message that waited for Haiku stays behind one that came after it', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    let answer: (() => void) | undefined
+    w.haiku = async () => {
+      await new Promise<void>(go => (answer = go))
+      return filed()
+    }
+    await startSession($)
+    const slow = receive($, UNCLEAR)
+    for (let i = 0; i < 20 && answer === undefined; i++) await w.clock.settle()
+    const came = Date.now()
+    while (Date.now() <= came) {}
+    await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')
+    answer!()
+    await slow
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(text!.indexOf('testing done')).toBeLessThan(text!.indexOf('step 3 of 5'))
+  })
+
+  test('two messages at once are each judged by their own answer', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    const answers: (() => void)[] = []
+    w.haiku = async prompt => {
+      await new Promise<void>(go => answers.push(go))
+      return filed(undefined, prompt.includes('step 3') ? 'FILE' : 'WAKE')
+    }
+    await startSession($)
+    const both = [receive($, UNCLEAR), receive($, 'T8QS1Y: the parser reads both forms, step 4 of 5 is done.')]
+    for (let i = 0; i < 20 && answers.length < 2; i++) await w.clock.settle()
+    expect(answers).toHaveLength(2)
+    answers[1]!()
+    answers[0]!()
+    const [first, second] = await Promise.all(both)
+    expect(first!.consumed).toBeDefined()
+    expect(second!.consumed).toBeUndefined()
   })
 
   test('a tab spawn.sh opened runs no reap.sh, though its role line comes only after the start', async ($, on) => {
@@ -4489,7 +4638,7 @@ describe('open questions with their ticket and options (1M3X77)', () => {
     const again = file(ts, f({ thread: 1, question: 'Welche Farbe?' }), 2)
     expect(asksOf(again)).toEqual([{ thread: 1, title: 'Release', question: 'Welche Farbe?', options: [] }])
     // Answered by a filing, or by a pick: nothing of it is left.
-    for (const done of [file(ts, f({ thread: 1, answered: [1] }), 2), answerThread(ts, 1, 2)]) {
+    for (const done of [file(ts, f({ thread: 1, answered: [1] }), 2), answerThread(ts, new Set([askKey(asksOf(ts)[0]!)]), 2)]) {
       expect(asksOf(done)).toEqual([])
       expect(Object.keys(done[0]!).sort()).toEqual(['id', 'lastTurn', 'lines', 'title'])
     }
@@ -4581,6 +4730,380 @@ describe('open questions with their ticket and options (1M3X77)', () => {
   })
 })
 
+describe('questions the teamlead writes, kept for the board (2AYQY0)', () => {
+  const LIST = 'questions:/repo'
+  const DIR = '/home/a/.jaira/questions/'
+  const QUIET = '{"thread": null, "title": "T", "line": "l", "ticket": null, "question": null, "answered": []}'
+  const Q = 'needs you: MG677R | Merge today?\nCI is green, one note is open.\n1. Yes (Recommended)\n2. Tomorrow'
+  const paneText = async ($: Test$) => {
+    const pane = await $.ui.mount(ASKS_PANE)
+    const text = (await pane.find({ type: 'Box' }))!.text
+    await pane.unmount()
+    return text
+  }
+  const records = (w: World) => [...w.files].filter(([k]) => k.startsWith(DIR)).map(([, v]) => JSON.parse(v) as Record<string, unknown>)
+  const says = async ($: Test$, w: World, text: string, reply: string) => {
+    await $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+    await answer($, reply)
+    await w.clock.settle()
+  }
+  const told = (w: World) => w.contexts.flat().filter(c => c.startsWith('open questions'))
+  const notes = (w: World, id = 'MG677R') => ran(w, 'jaira', 'note', id).map(r => r[3])
+
+  test('stands whole in the pane after an agent\'s turn too, without a model call; several are kept one by one', async ($, on) => {
+    const w = world(on)
+    w.shows['MG677R'] = { title: 'cache key' }
+    await startSession($)
+    await answer($, `Worker is done.\n\n${Q}\n\nneeds you: Popup or page?`)
+    await w.clock.settle()
+    expect(w.modelCalls).toBe(0)
+    const text = await paneText($)
+    for (const part of ['MG677R', 'cache key', 'Merge today?', 'CI is green, one note is open.', 'Yes (Recommended)', 'Tomorrow', 'Popup or page?']) expect(text).toContain(part)
+    expect(records(w).map(r => [r.ticket, r.title, r.question, r.recommended, r.answer])).toEqual([
+      [null, 'Popup or page?', 'Popup or page?', null, null],
+      ['MG677R', 'cache key', 'Merge today?\nCI is green, one note is open.', 'Yes (Recommended)', null],
+    ])
+  })
+
+  test('the cheap model reads only the rest of the answer, and still finds a question in another form', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    w.model = '{"thread": null, "title": "Logo", "line": "l", "ticket": null, "question": "Wie gross?", "answered": []}'
+    await says($, w, 'Und das Logo?', `Wie gross?\n\n${Q}`)
+    expect(w.modelCalls).toBe(1)
+    expect(w.prompts[0]).not.toContain('CI is green')
+    const text = await paneText($)
+    expect(text).toContain('Wie gross?')
+    expect(text).toContain('Merge today?')
+  })
+
+  test('a new session of the project shows them at once, with the last answers, and tells the model in one line', async ($, on) => {
+    const thread = { id: 4, title: 'Merge today?', lines: [], question: 'Merge today?', written: true, body: 'CI is green.', about: 'MG677R', aboutTitle: 'cache key', options: ['Yes', 'No'], askedAt: 900_000, lastTurn: 7, session: 'gone' }
+    const subject = { id: 5, title: 'talked about elsewhere', lines: [], lastTurn: 1, session: 'gone' }
+    const over = { thread: 3, title: 'Logo', question: 'Logo?', options: ['a'], answer: 'the blue one', answeredAt: 950_000, settled: 'answered' }
+    const w = world(on, { store: { [LIST]: { threads: [thread, subject], done: [over] } } })
+    w.model = QUIET
+    await startSession($)
+    const text = await paneText($)
+    for (const part of ['Merge today?', 'CI is green.', 'Yes', 'Logo?', 'the blue one']) expect(text).toContain(part)
+    expect((await $.command.run(typed('threads'))).text).not.toContain('talked about elsewhere')
+    await says($, w, 'Hallo', 'ok')
+    await says($, w, 'Und weiter?', 'ok')
+    // Once: the list has not changed since.
+    expect(told(w)).toEqual(['open questions to the person (whole in /home/a/.jaira/questions): MG677R Merge today?'])
+    const pane = await $.ui.mount(ASKS_PANE)
+    await pane.press({ key: 'ask-4-done' })
+    await w.clock.settle()
+    await says($, w, 'Gut', 'ok')
+    expect(told(w).slice(1)).toEqual(['open questions to the person: none'])
+    expect(records(w)).toMatchObject([{ answer: null, settled: 'dismissed' }])
+    expect(notes(w)).toEqual([])
+  })
+
+  test('a prompt that never entered did not tell the model', async ($, on) => {
+    const w = world(on)
+    w.model = QUIET
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    w.drops = true
+    await $.prompt.submit({ text: 'a', origin: { kind: 'composer' }, wait: false })
+    w.drops = false
+    await $.prompt.submit({ text: 'b', origin: { kind: 'composer' }, wait: false })
+    expect(told(w)).toHaveLength(2)
+  })
+
+  test('no question: nothing is added to a prompt', async ($, on) => {
+    const w = world(on)
+    w.model = QUIET
+    await startSession($)
+    await says($, w, 'Hallo', 'ok')
+    expect(told(w)).toEqual([])
+  })
+
+  for (const [name, reply, model, want] of [
+    ['by its number, as the cheap model quotes it', 'gut, 2 bitte', '{"thread": 1, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "2"}]}', 'Tomorrow'],
+    ['in words the model made up: the message itself', 'lieber nicht', '{"thread": 1, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}', 'lieber nicht'],
+    ['after the prompt\'s opening words, with no model needed', 'MG677R Merge today?: 1', 'broken', 'Yes (Recommended)'],
+  ] as const) {
+    test(`an answer in the chat goes onto the ticket and into the record: ${name}`, async ($, on) => {
+      const w = world(on)
+      await startSession($)
+      await answer($, Q)
+      await w.clock.settle()
+      await w.clock.advance(5 * 60_000)
+      w.model = model
+      await says($, w, reply, 'ok')
+      expect(notes(w)).toEqual([`answer: Merge today? -> ${want}`])
+      expect(records(w)).toMatchObject([{ answer: want, settled: 'answered', waited_min: 5 }])
+      expect(await paneText($)).toContain('No question is waiting for you.')
+    })
+  }
+
+  test('a pick in the pane is noted on the ticket and names the question to the session', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-1' })
+    await w.clock.settle()
+    expect(w.submitted).toContain('MG677R Merge today?: Tomorrow')
+    expect(notes(w)).toEqual(['answer: Merge today? -> Tomorrow'])
+    expect(records(w)).toMatchObject([{ answer: 'Tomorrow', followed: false }])
+  })
+
+  test('a question asked again in the turn that answered another stays open', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    w.model = '{"thread": 1, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "hm"}]}'
+    await says($, w, 'hm', Q)
+    expect(await paneText($)).toContain('? Merge today?')
+    expect(notes(w)).toEqual([])
+  })
+
+  const DIALOG = { tool: 'AskUserQuestion', questions: [{ question: 'Merge MG677R?', header: 'Merge', multiSelect: false, options: [{ label: 'Yes', description: 'today' }, { label: 'No', description: 'later' }] }] } as never
+  test('AskUserQuestion: what the person picked is recorded and noted', async ($, on) => {
+    const w = world(on)
+    w.answer = 'No'
+    await startSession($)
+    expect((await $.tool.call(DIALOG)).text).toBe('No')
+    await w.clock.settle()
+    expect(w.asked).toHaveLength(1)
+    expect(notes(w)).toEqual(['answer: Merge MG677R? -> No - later'])
+    expect(records(w)).toMatchObject([{ question: 'Merge MG677R?', options: ['Yes - today', 'No - later'], answer: 'No - later' }])
+    expect(await paneText($)).toContain('No question is waiting for you.')
+  })
+  test('AskUserQuestion dismissed: the question stays open in the pane', async ($, on) => {
+    const w = world(on)
+    w.answer = ''
+    await startSession($)
+    await $.tool.call(DIALOG)
+    await w.clock.settle()
+    expect(await paneText($)).toContain('? Merge MG677R?')
+  })
+  test('a worker asking in its own tab: recorded, on no list', async ($, on) => {
+    const w = world(on)
+    w.answer = 'Yes'
+    await startSession($)
+    await $.prompt.submit({ text: '/jaira-worker K7P2QX', origin: { kind: 'composer' }, wait: false })
+    await $.tool.call(DIALOG)
+    expect(records(w)).toMatchObject([{ ticket: 'MG677R', answer: 'Yes - today' }])
+    expect(w.store.has(LIST)).toBe(false)
+  })
+
+  test('two sessions writing at once: neither question is lost', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    w.beforeSet = store => store.set(LIST, { threads: [{ id: 1, title: 'theirs?', lines: [], question: 'theirs?', written: true, options: [], askedAt: 1, lastTurn: 1, session: 'other' }], done: [] })
+    await answer($, Q)
+    await w.clock.settle()
+    const { threads } = w.store.get(LIST) as { threads: { id: number; question: string }[] }
+    expect(threads.map(x => [x.id, x.question])).toEqual([[1, 'theirs?'], [2, 'Merge today?']])
+    expect(await paneText($)).toContain('theirs?')
+  })
+  test('what another session answered leaves this one\'s pane within the minute', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    w.store.set(LIST, { threads: [], done: [] })
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(await paneText($)).toContain('No question is waiting for you.')
+  })
+
+  // Another session settled the question, or put another one on its thread,
+  // since it was drawn or read here.
+  const changed: [string, unknown[]][] = [
+    ['gone', []],
+    ['replaced', [{ id: 1, title: 'Drop?', lines: [], question: 'Drop the table?', written: true, about: 'K7P2QX', aboutTitle: 'x', options: ['Yes (Recommended)', 'No'], askedAt: 2_000_000, lastTurn: 1, session: 'other' }]],
+  ]
+  for (const [how, threads] of changed) {
+    test(`a pick on a question ${how} by now answers nothing and says so`, async ($, on) => {
+      const w = world(on)
+      await startSession($)
+      await answer($, Q)
+      await w.clock.settle()
+      const pane = await $.ui.mount(ASKS_PANE)
+      w.store.set(LIST, { threads, done: [] })
+      await pane.press({ key: 'ask-1-0' })
+      await w.clock.settle()
+      expect(w.submitted).toEqual([])
+      expect(ran(w, 'jaira', 'note')).toEqual([])
+      expect(w.toasts.some(x => x.startsWith('That question is no longer open'))).toBe(true)
+      expect((w.store.get(LIST) as { threads: unknown[] }).threads).toHaveLength(threads.length)
+    })
+    test(`the chat's answer to a question ${how} while the model was asked is no other question's`, async ($, on) => {
+      const w = world(on)
+      await startSession($)
+      await answer($, Q)
+      await w.clock.settle()
+      w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "ja"}]}'
+      w.modelHeld = []
+      await $.prompt.submit({ text: 'ja', origin: { kind: 'composer' }, wait: false })
+      await answer($, 'ok')
+      await w.clock.settle()
+      w.store.set(LIST, { threads, done: [] })
+      w.modelHeld.splice(0).forEach(go => go())
+      await w.clock.settle()
+      expect(ran(w, 'jaira', 'note')).toEqual([])
+      expect(w.toasts.some(x => x.startsWith('That question is no longer open'))).toBe(true)
+      expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toHaveLength(threads.length)
+    })
+    for (const [form, text] of [['in the person\'s words', 'ja'], ['with the question named', 'MG677R Popup or page?: ja']] as const) {
+      test(`the chat's answer ${form} to a question ${how} during the turn is no other question's, and that is said`, async ($, on) => {
+        const w = world(on)
+        await startSession($)
+        await answer($, 'needs you: MG677R | Popup or page?')
+        await w.clock.settle()
+        w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "ja"}]}'
+        await $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+        w.store.set(LIST, { threads, done: [] })
+        await w.clock.advance(61_000)
+        await answer($, 'ok')
+        await w.clock.settle()
+        expect(ran(w, 'jaira', 'note')).toEqual([])
+        expect(w.toasts.some(x => x.startsWith('That question is no longer open'))).toBe(true)
+        expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toHaveLength(threads.length)
+      })
+    }
+  }
+  for (const text of ['yes', 'MG677R Accept?: yes']) {
+    test(`'${text}' in the chat, and the same turn moves the ticket on: the answer is kept`, async ($, on) => {
+      const w = world(on)
+      w.shows['MG677R'] = { status: 'signoff', title: 'x' }
+      await startSession($)
+      await answer($, 'needs you: MG677R | Accept?')
+      await w.clock.settle()
+      w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}'
+      await $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+      w.shows['MG677R'] = { status: 'done', title: 'x' }
+      w.tickets = w.tickets.filter(x => (x as { handle: string }).handle !== 'MG677R')
+      await answer($, 'Accepted.')
+      await w.clock.settle()
+      expect(notes(w)).toEqual(['answer: Accept? -> yes'])
+      expect(records(w)).toMatchObject([{ question: 'Accept?', answer: 'yes', settled: 'answered' }])
+      expect(w.toasts.filter(x => x.startsWith('That question'))).toEqual([])
+    })
+  }
+  test('answered in the chat and in a dialog of the same turn: the dialog\'s answer stands, and that is said', async ($, on) => {
+    const w = world(on)
+    w.answer = 'Yes'
+    await startSession($)
+    await answer($, 'needs you: MG677R | Merge now?')
+    await w.clock.settle()
+    w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}'
+    await $.prompt.submit({ text: 'yes', origin: { kind: 'composer' }, wait: false })
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [{ question: 'Merge now?', header: 'MG677R', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never)
+    await answer($, 'ok')
+    await w.clock.settle()
+    expect(notes(w)).toEqual(['answer: Merge now? -> Yes'])
+    expect(w.toasts.filter(x => x.startsWith('That question'))).toEqual(['That question already has an answer: Yes. A second one was not filed.'])
+  })
+  test('the reply asks another ticket the same words: the answer still settles the first', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await answer($, 'needs you: MG677R | Accept?')
+    await w.clock.settle()
+    w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "yes"}]}'
+    await says($, w, 'yes', 'needs you: K7P2QX | Accept?')
+    expect(notes(w)).toEqual(['answer: Accept? -> yes'])
+    expect(notes(w, 'K7P2QX')).toEqual([])
+  })
+  test('a dialog opened after the person wrote, and left open, is not answered by it', async ($, on) => {
+    const w = world(on)
+    w.model = '{"thread": null, "title": "T", "line": "l", "question": null, "answered": [{"thread": 1, "answer": "ja"}]}'
+    await startSession($)
+    await $.prompt.submit({ text: 'ja', origin: { kind: 'composer' }, wait: false })
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [{ question: 'Drop the table?', header: 'K7P2QX', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never)
+    await answer($, 'ok')
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'note')).toEqual([])
+    expect(await paneText($)).toContain('? Drop the table?')
+  })
+  test('AskUserQuestion answers its own question, not another ticket\'s in the same words', async ($, on) => {
+    const w = world(on)
+    w.answer = 'Yes'
+    await startSession($)
+    await answer($, 'needs you: K7P2QX | Merge now?')
+    await w.clock.settle()
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [{ question: 'Merge now?', header: 'MG677R', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never)
+    await w.clock.settle()
+    expect(notes(w, 'K7P2QX')).toEqual([])
+    expect(notes(w)).toEqual(['answer: Merge now? -> Yes'])
+    expect(await paneText($)).toContain('? Merge now?')
+  })
+  test('/clear starts another session: the model is reminded there', async ($, on) => {
+    const w = world(on)
+    w.model = QUIET
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    await says($, w, 'a', 'ok')
+    w.session = 'fedcba987654'
+    await says($, w, 'b', 'ok')
+    expect(told(w)).toHaveLength(2)
+  })
+
+  test('the store refusing: the question still shows here, is recorded, and the person is told', async ($, on) => {
+    const w = world(on)
+    w.storeRefuses = 'questions:'
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    expect(await paneText($)).toContain('Merge today?')
+    expect(records(w)).toHaveLength(1)
+    expect(w.toasts.some(x => x.includes('could not be stored'))).toBe(true)
+  })
+  test('a ticket that takes no note: the person is told, the answer is recorded', async ($, on) => {
+    const w = world(on)
+    w.worktrees = ''
+    w.disk['@/repo'] = 'ref-only'
+    w.pullFails = 'jaira: held by somebody else'
+    await startSession($)
+    await answer($, Q)
+    await w.clock.settle()
+    await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-0' })
+    await w.clock.settle()
+    expect(w.toasts.some(x => x.startsWith('Your answer is not on MG677R'))).toBe(true)
+    expect(records(w)).toMatchObject([{ followed: true }])
+  })
+
+  test('the list an older build kept for this session moves into the project\'s, numbered on', async ($, on) => {
+    const old = { id: 1, title: 'Alt', lines: [], question: 'alt?', lastTurn: 3 }
+    const theirs = { id: 1, title: 'Neu', lines: [], question: 'neu?', lastTurn: 1, session: 'x' }
+    const w = world(on, { store: { 'threads:abcdef12': { turn: 3, threads: [old] }, [LIST]: { threads: [theirs], done: [] } } })
+    await startSession($)
+    expect((w.store.get(LIST) as { threads: { id: number }[] }).threads.map(x => x.id)).toEqual([1, 2])
+    expect(w.store.get('threads:abcdef12')).toEqual({ turn: 3 })
+    const text = await paneText($)
+    expect(text).toContain('alt?')
+    expect(text).toContain('neu?')
+  })
+
+  test('the answer on a ticket\'s own question is recorded too', async ($, on) => {
+    const w = world(on)
+    w.shows['K7P2QX'] = { updated_at: new Date(1_000_000 - 30 * 60_000).toISOString() }
+    w.tickets = [SIGNOFF, { ...HUMAN, question: 'Figurenblatt ok? 1) ja, so (Recommended) 2) Variante B' }, WORKING]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    await (await $.ui.mount(EXPLANATION('Answer on K7P2QX'))).press({ key: 'pick-K7P2QX-2' })
+    await w.clock.settle()
+    expect(records(w)).toMatchObject([{ ticket: 'K7P2QX', question: 'Figurenblatt ok?', options: ['ja, so (Recommended)', 'Variante B'], answer: 'Variante B', followed: false, waited_min: 30 }])
+  })
+  test('a ticket\'s question that is options alone is recorded with all of them', async ($, on) => {
+    const w = world(on)
+    w.tickets = [SIGNOFF, { ...HUMAN, question: '1) red (Recommended) 2) blue' }, WORKING]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+    await (await $.ui.mount(EXPLANATION('Answer on K7P2QX'))).press({ key: 'pick-K7P2QX-1' })
+    await w.clock.settle()
+    expect(records(w)).toMatchObject([{ question: '1) red (Recommended) 2) blue', options: ['red (Recommended)', 'blue'], followed: true }])
+  })
+})
+
 describe('settling questions, their times and Translate (CSQXKR)', () => {
   const f = (o: Partial<Filing>): Filing => ({ thread: null, title: 'Release', line: '', ticket: null, question: null, about: null, options: [], answered: [], ...o })
   const NOW = new Date(2026, 10, 24, 9, 30).getTime()
@@ -4616,8 +5139,8 @@ describe('settling questions, their times and Translate (CSQXKR)', () => {
 
   test('what a change settled carries both times; a day later it is gone', () => {
     const before = file([], f({ question: 'a?', options: ['x'] }), 1, NOW - 60_000)
-    const done = settled(before, answerThread(before, 1, 2), NOW)
-    expect(done).toEqual([{ thread: 1, title: 'Release', question: 'a?', options: [], askedAt: NOW - 60_000, answeredAt: NOW }])
+    const done = settled(before, answerThread(before, new Set([askKey(asksOf(before)[0]!)]), 2), NOW)
+    expect(done).toEqual([{ thread: 1, title: 'Release', question: 'a?', options: ['x'], askedAt: NOW - 60_000, answeredAt: NOW }])
     // A new question on the same thread settles the one it replaces.
     expect(settled(before, file(before, f({ thread: 1, question: 'b?' }), 2, NOW), NOW).map(a => a.question)).toEqual(['a?'])
     expect(settled(before, before, NOW)).toEqual([])
@@ -5112,6 +5635,108 @@ describe('the overview', () => {
     expect(texts.filter(x => /MG677R|K7P2QX|D1D1D1|W2W2W2/.test(x))).toEqual([])
     await pane.press({ key: 'overview-close' })
     expect(w.closed).toContain('cockpit-overview')
+  })
+
+  const PR = (number: number, o: Record<string, unknown> = {}) => ({
+    number, title: `change ${number}`, state: 'open', url: `https://github.com/acme/repo/pull/${number}`, draft: false, tickets: ['T8QS1Y'],
+    threads: { waiting: 0, answered: 0, resolved: 3 }, ci: 'success', changes_requested: [], settled: true, unsettled: [], ...o,
+  })
+  const PRS = JSON.stringify({ prs: [
+    PR(1),
+    PR(2, { ci: 'pending', unsettled: ['CI running'] }),
+    PR(3, { ci: 'failure', unsettled: ['CI red'], tickets: ['T8QS1Y', 'K7P2QX'] }),
+    PR(4, { threads: { waiting: 0, answered: 1, resolved: 0 }, ci: 'pending', unsettled: ['1 open thread', 'CI running'] }),
+    PR(5, { ci: 'none', unsettled: ['review pending: berk'], tickets: [], draft: true, title: 'a title\non two lines' }),
+    PR(6, { changes_requested: ['berk'], unsettled: ['changes requested: berk'], url: 'javascript:alert(1)' }),
+  ] })
+  const textsOf = async (pane: { findAll: (q: { type: 'Text' }) => Promise<{ text: string }[]> }) => (await pane.findAll({ type: 'Text' })).map(x => x.text)
+
+  test('the open pull requests stand first, by whose turn it is, each with its link, tickets and title', async ($, on) => {
+    const w = world(on)
+    w.prReads = [PRS]
+    await startSession($)
+    w.ran = []
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(ran(w, 'jaira', 'pr')).toEqual([['jaira', 'pr', '--all', '--json', '@/repo']])
+    const pane = await $.ui.mount(OVERVIEW)
+    // The test kit writes a link's address before its text.
+    const lines = (await textsOf(pane)).map(x => x.replace(/^ {2}https:\S+(?=#)/, '  ')).filter(x => /^(Waiting for a person|CI )|^ {2}#/.test(x))
+    expect(lines).toEqual([
+      'Waiting for a person (2)',
+      '  #1 | T8QS1Y | change 1',
+      '  #5 | no ticket | a title on two lines | draft | review pending: berk',
+      'CI red or open threads (3)',
+      '  #3 | T8QS1Y, K7P2QX | change 3 | CI red',
+      '  #4 | T8QS1Y | change 4 | 1 open thread',
+      '  #6 | T8QS1Y | change 6 | changes requested: berk',
+      'CI running (1)',
+      '  #2 | T8QS1Y | change 2',
+    ])
+    // An address no browser opens is no link.
+    expect((await pane.findAll({ type: 'Link' } as never)).map(l => (l.props as { href: string }).href)).toEqual([1, 5, 3, 4, 2].map(n => `https://github.com/acme/repo/pull/${n}`))
+    await pane.press({ key: 'overview-fold-prs' })
+    expect((await textsOf(pane)).filter(x => x.startsWith('  #'))).toEqual([])
+    expect(w.modelCalls).toBe(0)
+  })
+
+  const NO_PRS = [
+    { name: 'none open', read: JSON.stringify({ prs: [] }), line: undefined },
+    { name: 'no forge', read: `!${JSON.stringify({ error: { code: 3, reason: 'no_forge', message: 'pr: no forge: this repository has no remote origin' } })}`, line: undefined },
+    { name: 'no network', read: `?${JSON.stringify({ error: { code: 1, reason: 'x', message: 'pr: gh: could not\nresolve host' } })}`, line: 'Pull requests could not be read: pr: gh: could not resolve host' },
+    { name: 'a jaira without the command', read: `!${OLDER}\nunknown command "pr" for "jaira"`, line: 'Pull requests could not be read: unknown command "pr" for "jaira"' },
+    { name: 'an answer that is no JSON', read: '<html>', line: 'Pull requests could not be read.' },
+  ]
+  for (const c of NO_PRS) {
+    test(`no pull requests to show, and the board all the same: ${c.name}`, async ($, on) => {
+      const w = world(on)
+      w.prReads = [c.read]
+      await startSession($)
+      await (await $.ui.mount(BAND)).press({ key: 'overview' })
+      const pane = await $.ui.mount(OVERVIEW)
+      const texts = await textsOf(pane)
+      expect(texts.filter(x => /^.?.?Pull requests/.test(x))).toEqual(c.line === undefined ? [] : [c.line])
+      expect(await pane.find({ key: 'overview-fold-working' })).toBeDefined()
+    })
+  }
+
+  test('a forge that does not answer holds up nothing, and is not asked twice at once', async ($, on) => {
+    const w = world(on)
+    w.heldPrs = []
+    w.prReads = [PRS]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    const pane = await $.ui.mount(OVERVIEW)
+    expect(await textsOf(pane)).toContain('Pull requests: reading …')
+    expect(await pane.find({ key: 'overview-fold-queue' })).toBeDefined()
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(1)
+    const release = w.heldPrs
+    w.heldPrs = undefined
+    for (const go of release) go()
+    await w.clock.advance(0)
+    expect(await textsOf(pane)).toContain('Waiting for a person (2)')
+  })
+
+  test('open, it asks again every five minutes; closed, never', async ($, on) => {
+    const w = world(on)
+    w.prReads = [PRS]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    await w.clock.advance(4 * 60_000)
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(1)
+    await w.clock.advance(60_000)
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(2)
+    await (await $.ui.mount(OVERVIEW)).press({ key: 'overview-close' })
+    await w.clock.advance(20 * 60_000)
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(2)
+  })
+
+  test('many pull requests are all listed', () => {
+    const { rows } = prsOf(JSON.stringify({ prs: Array.from({ length: 300 }, (_, i) => PR(i + 1, { title: 'x'.repeat(5000) })) }))
+    expect(rows).toHaveLength(300)
+    // Fields an older or a partial answer leaves out.
+    expect(prsOf(JSON.stringify({ prs: [{ number: 7, threads: null, changes_requested: null }, { title: 'no number' }] })).rows)
+      .toEqual([{ group: 'person', number: 7, url: '', tickets: [], title: '', draft: false, reason: '' }])
   })
 
   test('the history: created and put back over the last seven days, by day, newest first, with who', async ($, on) => {
