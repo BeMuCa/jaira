@@ -1,7 +1,7 @@
 ---
 id: 01MAFEK1AVF05V882NZBJ5PZMF
 title: "Die Knoepfe im Cockpit tun und melden, was wirklich passiert ist"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,30 +19,35 @@ tags:
   - cockpit
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 6e189682f53e67719a81d099f19f9aa17c57a6e7
+  - 2c534687d6d4dfd2ab61f0ea695cd1576d13ae33
+  - 519f931f9e6584c2f75594e948f638442f349baa
+  - 9e10f34c70d5cb638d0d351dcf901add532ee488
+  - 369701c66717113ae2d88eaa6c6734b61230d0a4
 created-at: 2026-12-22T18:00:33Z
-updated-at: 2026-12-22T20:10:16Z
+updated-at: 2026-12-22T21:15:48Z
 updated-by: Sascha
 claimed-by: NX2CFP-1252296
 claimed-at: 2026-12-22T20:04:38Z
 outcome-what: "Ein Druck schliesst nur das Acceptance-Fenster seines Tickets; nach einem Zeitlimit liest das Cockpit den Stand und sagt, ob der Move lief, und bei jeder Notiz ohne Antwort sagt es 'sieh auf dem Ticket nach' statt 'nicht geschrieben'; eine Antwort geht per session.send an die fragende Session; Accept folgt next_lanes, das jaira neu liefert; das Lesen der Worker-Marke wird bis zum Erfolg wiederholt, und bis dahin kommt auch eine Dialogfrage nicht auf die Projektliste"
 outcome-why: "Die Knoepfe verloren Eingaben, trafen die falsche Lane oder Session und meldeten Falsches"
 outcome-resolves: "Fenster, Zeitlimit, Antwortweg, Ziel-Lane und Worker-Erkennung je mit Test; beide Raender aus dem Give-back vom 22.12. mit Test; offen sind nur die beiden seen-by-a-person-Punkte. Geprueft: Nebenlaeufigkeit, Fehlerwege, ungewoehnliche Eingaben, Rechte"
-review-summary: "Volles Review des ganzen Diffs (Fix seit 6e189682f hat 54 Zeilen, also kein Delta). Ein Druck auf Execute schliesst nur noch das Acceptance-Fenster des bewegten Tickets; eine Absage, deren Fenster nicht mehr offen ist, kommt ins Nachrichtenfenster. Antwortet jaira beim Move nicht rechtzeitig, liest das Cockpit das Ticket und sagt: gelaufen (dann geht der Druck weiter), nicht gelaufen, oder unbekannt. Jede Frage traegt die volle Id ihrer Session, und die Antwort geht per session.send dorthin; ist sie nicht erreichbar, sagt das Cockpit es und ein Knopfdruck landet in der eigenen Session. Accept folgt hinter Freigabe-Lanes der neuen Liste next_lanes aus jaira. Das Lesen der Worker-Marke wird wiederholt, bis es gelingt; bis dahin gilt die Session als Worker. Beide fix-now-Punkte der ersten Runde sind beantwortet. Selbst gelaufen: Cockpit 1081 pass / 0 fail, go test core/... und internal/cli gruen, shipped-history --check ok."
+review-summary: "Voller Review des ganzen Diffs, nicht nur des letzten Fixes (132 Zeilen seit 2c534687d). Ein Druck auf Execute schliesst nur noch das Acceptance-Fenster seines eigenen Tickets; eine Absage, deren Fenster schon zu ist, steht im Nachrichtenfenster. Antwortet jaira auf einen Move nicht rechtzeitig, liest das Cockpit das Ticket und sagt: gelaufen, nicht gelaufen oder unbekannt. Bei Notizen, Haken und Fragen ohne Antwort sagt es 'sieh auf dem Ticket nach' statt 'nicht geschrieben'. Jede offene Frage traegt die Id der Session, die sie gestellt hat; dorthin geht die Antwort, und ist die Session zu, bleibt sie mit Hinweis beim Klickenden. jaira liefert neu next_lanes, den ganzen Weg eines Tickets; Accept folgt ihm hinter einer Freigabe-Lane und landet nicht mehr in der Frage-Lane. Ob eine Session einem Worker gehoert, wird gelesen, bis es klappt; bis dahin gilt sie als Worker, auch fuer Fragen aus dem Dialog."
 review-gaps: |-
-  note: edge: texts.ts noteLost, acceptNoteLost, questionNotCleared, answerNotNoted - laeuft jaira note oder jaira set ins Zeitlimit, sagt das Cockpit weiter fest "was not written" bzw. "stays on the ticket" und direkt dahinter "unknown whether it did it"; wer die Notiz dann von Hand nachtraegt, hat sie womoeglich doppelt, verloren geht nichts. Fix: bei isUnknown einen Satz "sieh auf dem Ticket nach", wie refusedUnsure
-  note: edge: register.tsx dialog() - scheitert das Lesen der Worker-Marke genau dann, wenn ein Worker per AskUserQuestion fragt, steht seine Frage auf der Projektliste wie die einer Personen-Session; nichts geht verloren, die Regel dafuer ist eine Entscheidung
   note: limit: ob $.session.send eine zweite laufende Session wirklich erreicht, zeigt kein Test, nur DoD 8 durch die Person
   note: limit: nach /clear hat die fragende Session eine neue Id und gilt als nicht erreichbar; die Antwort bleibt dann beim Klickenden, und das Cockpit sagt es
-test-verdict: "pass: Runde 2, nur der Fix: Cockpit 1081/0 (Claude Code 2.1.356), core/shipped, core/role, core/mod gruen, shipped-history --check ok; Zeitlimit bei 'jaira dod' fuer Punkt 2 und 5 gesehen, kein Move danach; ui.close-Test wird ohne die Zeile rot; kein neuer Schreibweg. Runde 1: go test ./... -race RC=0. DoD 7 und 8 bleiben der Person"
-hunt-verdict: "pass: bughunt done at 2c534687d, 0 change, 0 pre-existing"
-review-verdict: "accept: DoD 1-6 erfuellt und getestet, beide fix-now-Punkte beantwortet, kein Blocker; DoD 7 und 8 prueft die Person"
-review-round: 2
+  note: limit: bleibt die Worker-Marke bis zur Antwort unlesbar, steht eine Dialogfrage auch einer Personen-Session nur im Archiv unter ~/.jaira/questions, nicht auf der Liste
+  note: limit: register.tsx accepting() - bleibt nach gesetzten seen-by-a-person-Haken das Ergebnis des Moves unbekannt, nennt die Meldung nur den Move, nicht die schon gesetzten Haken; sie stehen auf dem Ticket, nichts Falsches wird gemeldet
+test-verdict: "pass: Cockpit-Suite 1091 pass / 0 fail (in 8 Teilen), go vet und go test -race core/{lane,shipped,mod,release} und internal/cli (Ahead|Next|JSON) RC=0, shipped-history --check ok; DoD 1-6 an ihren Tests geprueft; Fehlerweg: jede der 6 Schreibstellen ohne Antwort sagt 'sieh nach', Tests rot auf dem alten Code; Dialogfrage bei ungelesener Marke in 4 Faellen; zwei Schreiber: der Fix schreibt nur ueber die vorhandene Liste mit Versionspruefung; DoD 7 und 8 bleiben der Person"
+hunt-verdict: "pass: bughunt done at 519f931f9, 0 change, 0 pre-existing"
+review-verdict: "accept: DoD 1-6 erfuellt und getestet, beide Raender aus dem Give-back geschlossen, kein Blocker; Cockpit-Suite 1091 pass, Go-Tests gruen; DoD 7 und 8 prueft die Person"
+review-round: 3
 review-verdict-gaps: |-
-  note: edge: texts.ts noteLost, acceptNoteLost, questionNotCleared, answerNotNoted - laeuft jaira note oder jaira set ins Zeitlimit, sagt das Cockpit weiter fest "was not written" bzw. "stays on the ticket" und direkt dahinter "unknown whether it did it"; wer die Notiz dann von Hand nachtraegt, hat sie womoeglich doppelt, verloren geht nichts. Fix: bei isUnknown einen Satz "sieh auf dem Ticket nach", wie refusedUnsure
-  note: edge: register.tsx dialog() - scheitert das Lesen der Worker-Marke genau dann, wenn ein Worker per AskUserQuestion fragt, steht seine Frage auf der Projektliste wie die einer Personen-Session; nichts geht verloren, die Regel dafuer ist eine Entscheidung
   note: limit: ob $.session.send eine zweite laufende Session wirklich erreicht, zeigt kein Test, nur DoD 8 durch die Person
   note: limit: nach /clear hat die fragende Session eine neue Id und gilt als nicht erreichbar; die Antwort bleibt dann beim Klickenden, und das Cockpit sagt es
+  note: limit: bleibt die Worker-Marke bis zur Antwort unlesbar, steht eine Dialogfrage auch einer Personen-Session nur im Archiv unter ~/.jaira/questions, nicht auf der Liste
+  note: limit: register.tsx accepting() - bleibt nach gesetzten seen-by-a-person-Haken das Ergebnis des Moves unbekannt, nennt die Meldung nur den Move, nicht die schon gesetzten Haken; sie stehen auf dem Ticket, nichts Falsches wird gemeldet
 review-check: |-
   1. Im Terminal: cd /home/alex/projects/.worktrees/jaira-j5pzmf && mkdir -p ~/.cache/j5pzmf && go build -o ~/.cache/j5pzmf/jaira ./cmd/jaira - endet ohne Fehler.
   2. ~/.cache/j5pzmf/jaira show J5PZMF --json | grep -A6 next_lanes - eine Liste von Lanes, die erste ist dieselbe wie next_lane.
@@ -75,8 +80,10 @@ stop-after-fix: ""
   proof: board.test.ts: 'a worker stays one when the first reads after a reload fail', 'the line that starts a worker is heard while that read still fails'; register.tsx carries
 - [x] Release-Note in core/release/notes/<ID>.md
   proof: core/release/notes/J5PZMF.md
-- [ ] seen by a person: im installierten Cockpit mit 'message-filter: haiku' nennt 'Held back:' Haiku als Grund, und /cockpit report nennt das Modell (aus DWWQMQ)
-- [ ] seen by a person: zwei Sessions desselben Projekts offen; eine Frage der ersten im Cockpit der zweiten beantwortet - die Antwort kommt in der ersten an (die Tests stellen $.session.send nur nach)
+- [-] seen by a person: im installierten Cockpit mit 'message-filter: haiku' nennt 'Held back:' Haiku als Grund, und /cockpit report nennt das Modell (aus DWWQMQ)
+  proof: erst nach dem Release pruefbar; steht als Schritt nach done auf diesem Ticket (teamlead 2026-12-22)
+- [x] seen by a person: zwei Sessions desselben Projekts offen; eine Frage der ersten im Cockpit der zweiten beantwortet - die Antwort kommt in der ersten an (die Tests stellen $.session.send nur nach)
+  proof: seen by Sascha in the cockpit
 
 ## Options
 
@@ -118,3 +125,27 @@ stop-after-fix: ""
 - **2026-12-22 20:04 · Sascha** — cockpit: given back to a new worker - nothing recorded about the old worker session (cache and context unknown); branch feat/j5pzmf is the ticket's worktree's, worktree /home/alex/projects/.worktrees/jaira-j5pzmf; reports to uds:/run/user/1000/cc-socks/9143.sock, the ticket's parent session
 - **2026-12-22 20:05 · Sascha** — decision (worker): dialog() folgt derselben Regel wie carries(): solange die Worker-Marke nicht gelesen ist, gilt die Session als Worker - die Frage kommt nicht auf die Projektliste, nur ins Archiv. Keine neue Regel. Geschwister desselben Fehlers (Texte, die nach einem Zeitlimit 'nicht geschrieben' behaupten; Code, der carrying direkt liest) werden mit geprueft.
 - **2026-12-22 20:10 · Sascha** — beide Raender aus dem Give-back zu. (1) Klasse: jeder Schreibzugriff nach einem Druck, der ohne Antwort bleibt (Notiz, Accept-Notiz, Frage loeschen, Antwort-Notiz, Accepted-from-Notiz, git clean der Kopie) sagt 'sieh nach' statt 'nicht geschrieben'; Test je Fall, rot auf dem alten Code. (2) dialog(): ungelesene Marke = Worker, nur Archiv; nach der Antwort wird noch einmal gelesen und die Frage einer Personen-Session dann doch auf die Liste gesetzt. limit: bleibt der Store bis zur Antwort unlesbar, steht die Frage einer Personen-Session nur im Archiv. Metrik-Zeile 'teamlead' aus dem Bughunt ist nicht erreichbar: ohne gelesene Marke ist board undefined und writeMetrics schreibt nichts.
+- **2026-12-22 20:10 · Sascha** — critique: Runde 3, nur der Fix seit 2c534687d: beide Raender aus dem Give-back beantwortet, der Text entscheidet an einer Stelle je Satz ueber isUnknown aus Done, dialog() fragt nur carries(). Nichts zurueckzugeben.
+- **2026-12-22 20:10 · Sascha** — waiting: Bughunt Runde 3 (Subagent) seit 21:10
+- **2026-12-22 20:13 · Sascha** — hunt report: 0 new findings | read as a diff since 2c534687d: register.tsx, texts.ts, board.test.ts, J5PZMF.md, shipped.sha256, with dialog, fileAsks, settle, late, reach, record, refreshBoard, the tool.call hook, ticketHere, deciding, createFollowUps and givingBack around it; no file new to the change, nothing read whole; cockpit suite 1091 pass, go tests of core/shipped, core/mod, core/release pass (cached) | not checked: a store read that fails in a real session while a dialog is open, a real 30 s time limit on jaira note or jaira set (the tests only simulate both). The hunter had printed the whole ticket before the skill was loaded, so this was not a hunt blind to the story
+- **2026-12-22 20:13 · Sascha** — bughunt: done at 519f931f9 - 0 findings (0 change, 0 pre-existing) in 5 files changed since 2c534687d, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/next.go core/lane/next_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/cockpit.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/J5PZMF.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/json_test.go internal/cli/tickets.go
+- **2026-12-22 20:13 · Sascha** — waiting: review Runde 3 (neuer Agent) seit 21:13
+- **2026-12-22 20:18 · Sascha** — review: done at 519f931f9
+- **2026-12-22 20:19 · Sascha** — report: beide Raender aus dem Give-back geschlossen: Schreibzugriffe ohne Antwort sagen 'sieh nach', eine Dialogfrage wartet auf die Worker-Marke | signoff, context 186k of 1000k, cache warm 60 min nach der letzten Antwort | offen: DoD 7 und 8 durch die Person (review-check Schritte 3-7); Branch gepusht bis 519f931f9
+- **2026-12-22 20:26 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: ob $.session.send eine zweite laufende Session wirklich erreicht, zeigt kein Test, nur DoD 8 durch die Person
+- note: limit: nach /clear hat die fragende Session eine neue Id und gilt als nicht erreichbar; die Antwort bleibt dann beim Klickenden, und das Cockpit sagt es
+- note: limit: bleibt die Worker-Marke bis zur Antwort unlesbar, steht eine Dialogfrage auch einer Personen-Session nur im Archiv unter ~/.jaira/questions, nicht auf der Liste
+- note: limit: register.tsx accepting() - bleibt nach gesetzten seen-by-a-person-Haken das Ergebnis des Moves unbekannt, nennt die Meldung nur den Move, nicht die schon gesetzten Haken; sie stehen auf dem Ticket, nichts Falsches wird gemeldet
+- **2026-12-22 20:26 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-22 20:31 · Sascha** — pr role stopped before the push: nothing pushed, no pull request opened. Step 3, go test ./... -race -count=1 exit 1 at 9e10f34c7 (local merge of upstream/master a95b60dd2): only core/role TestEveryInstalledFileIsAShippedVersion fails. core/shipped/shipped.sha256 lacks fd94eb33... for core/role/builtin/jaira-teamlead/SKILL.md. Not from this ticket: upstream/master itself is red with it since #293. PR #294 (fix/9kx208-shipped-manifest) is open for exactly that. All other gates exit 0 (vet, Windows vet/build, build, ticket-commits, shipped --check, cockpit tests, web).
+Question: how to go on?
+1. (recommended) A person merges #294, then this role runs again: it merges master, repeats the suite, files the ticket, pushes and opens the PR.
+2. Add the missing manifest line on feat/j5pzmf as well and go on now; the same line then arrives twice, here and in #294.
+3. Push and open the PR now with the red test.
+- **2026-12-22 20:32 · Sascha** — decision (teamlead 2026-12-22): Variante 1 - auf PR #294 warten, dann master mergen, Suite wiederholen, ablegen, pushen, PR oeffnen.
+
+## After done
+
+- [-] Nach dem Release im installierten Cockpit ansehen: mit 'message-filter: haiku' nennt 'Held back:' Haiku als Grund, und /cockpit report nennt das Modell
+  proof: uebergeben an 0E2HAS, Schritt nach done; der Teamlead prueft es nach dem Release
