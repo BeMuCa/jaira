@@ -144,6 +144,8 @@ type Lane struct {
 	RequiresQuestion  bool `json:"requires_question,omitempty"`
 	RequiresHumanExit bool `json:"requires_human_exit,omitempty"`
 	Unknown           bool `json:"unknown,omitempty"`
+	// Default is the lane a new ticket enters.
+	Default bool `json:"default,omitempty"`
 }
 
 // Card is what a card says that needs a rule the page must not repeat: the
@@ -158,6 +160,9 @@ type Card struct {
 	PlanTotal   int    `json:"plan_total"`
 	DoDDone     int    `json:"dod_done"`
 	DoDTotal    int    `json:"dod_total"`
+	// Hidden says the board filter does not match this ticket. It stays in the
+	// answer: what needs a person, the open panel and the pickers read it.
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 // The kinds a Lane has.

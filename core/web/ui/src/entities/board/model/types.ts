@@ -1,4 +1,5 @@
 import type { RepoInfo } from '@/shared/lib/live';
+import type { Mark } from '@/shared/lib/marks';
 
 export type { RepoInfo };
 
@@ -13,6 +14,8 @@ export interface BoardLane {
   requires_human_exit?: boolean;
   // A lane the board has no file for: shown after the others, read-only.
   unknown?: boolean;
+  // The lane a new ticket enters.
+  default?: boolean;
 }
 
 export type Band = '' | 'agent' | 'review' | 'human';
@@ -29,6 +32,8 @@ export interface CardInfo {
   plan_total: number;
   dod_done: number;
   dod_total: number;
+  // The board filter does not match this ticket.
+  hidden?: boolean;
 }
 
 // A ticket as 'jaira list --json' prints it; the board and panel tickets read
@@ -84,6 +89,8 @@ export interface BoardData {
   warnings: string[];
   // How long a session may go without a checkpoint before it is dimmed.
   stale_after_ms: number;
+  // What the filter asked for that a card may highlight.
+  marks?: Mark[];
   logbook: BoardTicket[];
   to_file: number;
 }

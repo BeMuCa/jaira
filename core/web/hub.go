@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/filter"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/watch"
@@ -49,6 +51,8 @@ type Board struct {
 	// ToFile is how many finished tickets wait in the terminal lane, 0 below
 	// the number the terminal board starts to mention them at.
 	ToFile int `json:"to_file"`
+	// Marks is what the filter asked for that a card may highlight.
+	Marks []filter.Mark `json:"marks"`
 }
 
 // MilestoneInfo is one open milestone: its colour on a card and its tickets.
@@ -74,8 +78,9 @@ type Scanned struct {
 // BoardSource is one repository's board data.
 type BoardSource interface {
 	// Board reads the named board; "" is the default. An unknown name wraps
-	// ErrNotFound.
-	Board(name string) (*Board, error)
+	// ErrNotFound. q is the board filter: what does not match stays in the
+	// answer with card.hidden set.
+	Board(name, q string) (*Board, error)
 	// Detail is the ticket as 'jaira show --json' prints it.
 	Detail(id string) (map[string]any, error)
 	// Scan is cheap: the 2 s rescan runs it for every repository.
@@ -98,6 +103,10 @@ type Handle struct {
 	// Config takes the settings and lane editor of /api/repos/{repo}/settings
 	// and .../lane-editor...; nil answers them 404.
 	Config Config
+	// Search is this repository's part of GET /api/search: at most limit hits,
+	// newest first, and whether there were more. It gives up once ctx ends.
+	// nil is not searched.
+	Search func(ctx context.Context, q string, limit int) ([]SearchHit, bool, error)
 	// Root is the board root the repository resolved to when it is not the
 	// root asked for - Open walks up from a subdirectory. "" means as asked.
 	Root string
@@ -148,6 +157,9 @@ type Hub struct {
 	// NoWatch turns the file watchers off, leaving the rescan alone. For tests.
 	NoWatch bool
 	Log     *log.Logger
+	// SearchTimeout is how long one repository may take to answer a search; 0
+	// is 5 s. A test sets it.
+	SearchTimeout time.Duration
 
 	mu    sync.RWMutex
 	repos map[string]*repoEntry // by key
@@ -505,6 +517,7 @@ func (h *Hub) Handler() http.Handler {
 	mux.HandleFunc("GET /api/repos", h.handleRepos)
 	mux.HandleFunc("POST /api/repos", h.handleAddRepo)
 	mux.HandleFunc("GET /api/events", h.handleEvents)
+	mux.HandleFunc("GET /api/search", h.handleSearch)
 	mux.HandleFunc("GET /api/repos/{repo}/board", h.handleBoard)
 	mux.HandleFunc("GET /api/repos/{repo}/tickets/{id}", h.handleDetail)
 	mux.HandleFunc("GET /api/repos/{repo}/release", h.handleRelease)
@@ -709,7 +722,7 @@ func (h *Hub) handleBoard(w http.ResponseWriter, r *http.Request) {
 	if hd == nil {
 		return
 	}
-	b, err := hd.Board.Board(r.URL.Query().Get("board"))
+	b, err := hd.Board.Board(r.URL.Query().Get("board"), r.URL.Query().Get("q"))
 	if err != nil {
 		writeError(w, statusOf(err), err)
 		return

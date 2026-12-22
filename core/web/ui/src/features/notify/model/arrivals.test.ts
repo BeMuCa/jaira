@@ -45,3 +45,9 @@ test('a ticket created straight into a human lane arrives', () => {
   const before = snapshot(board({}));
   assert.equal(arrivals(before, board({ human: [t('new')] })).length, 1);
 });
+
+test('a filter hiding or showing cards raises nothing', () => {
+  const card = (hidden: boolean) => board({ human: [{ ...t('a', 'why?'), card: { hidden } }] as never });
+  assert.deepEqual(arrivals(snapshot(card(false)), card(true)), []);
+  assert.deepEqual(arrivals(snapshot(card(true)), card(false)), []);
+});
