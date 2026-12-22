@@ -22,7 +22,8 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-22T21:43:47Z
-updated-at: 2026-12-22T21:43:47Z
+updated-at: 2026-12-22T21:46:20Z
+updated-by: Sascha
 ---
 
 # Offene Tickets leben nur noch auf ihrem Ref; die Datei im Repo entsteht erst zum PR, nach signoff
