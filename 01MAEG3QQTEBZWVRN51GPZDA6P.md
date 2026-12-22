@@ -21,7 +21,7 @@ related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
 commits: []
 created-at: 2026-12-22T09:07:55Z
-updated-at: 2026-12-22T15:10:22Z
+updated-at: 2026-12-22T15:10:39Z
 updated-by: Sascha
 claimed-by: NX2CFP-2329707
 claimed-at: 2026-12-22T14:02:35Z
@@ -58,3 +58,4 @@ question: "laya als zweite Stimme einbauen? 1) Nein, ablehnen (Recommended) 2) H
 - **2026-12-22 15:09 · Sascha** — Ergebnis gegen die Person: 78 Pruefbefunde mit Entscheidung (beheben = blocker/edge, angenommen oder Folge-Ticket = limit/elsewhere). laya passt bei 50, das Review selbst bei 70. In den 8 Faellen, wo Review und Person auseinandergingen, war laya 1-mal auf Seite der Person: ein Widerspruch zeigt also nicht auf die Fehler. Anzeige im Cockpit: Widerspruch an 70 von 180 Review-Notizen, in 33 von 49 Tickets; mit Enthaltungen an 145 von 180. Grenzen: nur 3 der 78 wurden behoben; zu Blockern gibt es keine Entscheidung der Person; das Cockpit waehlt je Klasse vor, das hilft dem Review; die Klasse des Finders ist selbst nicht geprueft.
 - **2026-12-22 15:09 · Sascha** — Vergleich Haiku 5.5 untrainiert, 158 der Pruefbefunde, zehn je Aufruf: erkennt 27 von 31 Blockern, nennt aber 33 von 127 anderen faelschlich Blocker; gleiche Klasse 95 von 158. laya trainiert auf denselben 158: 104 gleiche Klasse. Kosten laya: Training 22 min bei ueberlastetem Rechner (Load um 100), 0,56 s je Befund, 7,5 GB Platte, GPU.
 - **2026-12-22 15:10 · Sascha** — Frage an Alex (DoD 2): laya als zweite Stimme einbauen? 1) Nein, Ticket ablehnen (Recommended): laya uebersieht 2 von 3 Blockern und widerspricht in 2 von 3 Tickets, meist zu Unrecht. 2) Haiku statt laya weiterverfolgen, als neues Ticket: findet 27 von 31 Blockern, schlaegt aber bei jedem vierten anderen Befund falschen Alarm. 3) Trotzdem laya einbauen, wie im Ticket beschrieben.
+- **2026-12-22 15:10 · Sascha** — Korrektur: 1) laya trainiert auf den 158 Haiku-Befunden: 105 gleiche Klasse, nicht 104. 2) Das Cockpit waehlt edge, limit und elsewhere alle mit 'annehmen' vor; das hilft nicht dem Review, sondern zieht die Entscheidungen zu 'angenommen' (75 von 78). Der Vergleich mit der Person sagt darum wenig; tragend ist die Zahl der uebersehenen Blocker. waiting: Antwort von Alex auf DoD 2 (parent) since 16:10
