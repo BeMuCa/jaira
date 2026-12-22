@@ -1,0 +1,84 @@
+---
+id: 01MAEEB7HA1E7XJGTN3MHN9YXE
+title: "Messen, ob laya, Haiku oder feste Regeln entscheiden koennen, welche Worker-Nachricht den Teamlead braucht"
+status: critique
+ready: true
+creator: Sascha
+assignee: Sascha
+goal: "Es liegt eine Messung an echten Nachrichten vor, mit der Alex entscheiden kann, ob und welches kleine Modell im Vorarbeiter sortieren darf."
+context: |-
+  Niemand weiss, ob ein kleines Modell zuverlaessig erkennt, welche Worker-Nachricht zum Teamlead muss. Uebersieht es eine Frage, wartet ein Worker still, und die Person erfaehrt es nicht.
+  Alex traut dem Vorarbeiter (XT42NY) deshalb vorerst keine Antworten zu und will zuerst messen.
+  Verglichen werden drei Wege: feste Regeln ohne Modell, Haiku und laya (https://github.com/nandhakishorm/laya).
+  laya laeuft lokal, waehlt nur unter festen Antworten, lernt aus Beispielen und kann sich enthalten (abstain). Bisher ist nur die README gelesen.
+  Entscheidungen Alex 22.12.2026: Installation ueber uv. Beispiele nur aus alten Sessions dieses Projekts (~/.claude/projects/-home-alex-projects-jaira). Opus markiert einmal, Alex prueft nur die strittigen. laya entscheidet erst echt, wenn die Pruefung bestanden ist und Alex zustimmt.
+  Es wird nur gemessen: nichts wird verschickt oder zurueckgehalten.
+  Grenze: die Nachrichten sind privat und koennen Namen anderer Projekte enthalten. Sie bleiben auf diesem Rechner ausserhalb des Repos; ins Repo und ans Ticket kommen nur Zahlen und erfundene Beispiele.
+definition-of-done: "Beispiele aus alten jaira-Sessions sind gesammelt, doppelte entfernt, und liegen ausserhalb des Repos; Zahl je Klasse steht am Ticket"
+tags:
+  - cockpit
+blocked-by: []
+related:
+  - 01MAECYV6X7JPTVMR5TYW4KK5T
+follows: 01MAECYZV0ETHTYEM3JRXT42NY
+commits: []
+created-at: 2026-12-22T08:37:03Z
+updated-at: 2026-12-22T09:01:28Z
+updated-by: Sascha
+claimed-by: NX2CFP-3391375
+claimed-at: 2026-12-22T08:37:29Z
+question: ""
+outcome-what: "docs/WORKER-MESSAGE-EVAL.md: rules, Haiku and laya measured on 260 real worker messages, with a recommendation"
+outcome-why: Nobody knew whether a small model misses questions; now there are numbers to decide W4KK5T and XT42NY on
+outcome-resolves: "Build the filter with rules and Haiku, no foreman, no laya"
+---
+
+# Messen, ob laya, Haiku oder feste Regeln entscheiden koennen, welche Worker-Nachricht den Teamlead braucht
+
+## Definition of Done
+
+- [x] Beispiele aus alten jaira-Sessions sind gesammelt, doppelte entfernt, und liegen ausserhalb des Repos; Zahl je Klasse steht am Ticket
+  proof: docs/WORKER-MESSAGE-EVAL.md section Data: 487 messages, 220/0/267; files in ~/.local/share/jaira-measure/hn9yxe
+- [x] Opus hat jedes Beispiel markiert: Teamlead noetig, Vorarbeiter reicht, oder nur ablegen; strittige sind getrennt, und Alex hat sie entschieden
+  proof: docs/WORKER-MESSAGE-EVAL.md section Data: 73 disputed; note 'decision (Alex 22.12.2026): A2 B1 C1'
+- [x] Trainings- und Pruefbeispiele sind getrennt; keine Nachricht desselben Tickets liegt in beiden
+  proof: split.py asserts no shared ticket; docs/WORKER-MESSAGE-EVAL.md section Data: 227 train, 260 test
+- [x] Regeln, Haiku und laya sind auf denselben Pruefbeispielen gemessen: uebersehene Fragen, unnoetige Weckrufe, Enthaltungen, Zeit, Token
+  proof: docs/WORKER-MESSAGE-EVAL.md section 'Result on the 260 test messages', both tables
+- [x] laya laeuft ueber uv in eigener Umgebung; Installationsschritte, Groesse der Modelldateien und Speicherbedarf stehen am Ticket
+  proof: docs/WORKER-MESSAGE-EVAL.md section 'laya setup' and the needs column; ticket note 'laya: uv venv'
+- [x] Empfehlung in wenigen Zeilen: welcher Weg, oder keiner; Pflicht ist keine uebersehene Frage, und die Zahl der Pruefbeispiele steht dabei
+  proof: docs/WORKER-MESSAGE-EVAL.md section Recommendation; note 'Empfehlung'
+- [x] Kein Text aus echten Nachrichten in Commit, Ticket oder Release-Note
+  proof: 6-word-overlap check of the doc against all 487 messages: none; no release note, nothing user-visible
+- [x] Haiku heisst immer die neueste Haiku-Version (heute 5.5, spaeter die naechste), ueber den Alias statt einer festen Versionsnummer; nie 4.5. Das tatsaechlich benutzte Modell steht im Ergebnis (Entscheidung Alex 22.12.2026)
+  proof: haiku.py uses --model haiku; modelUsage names claude-haiku-5-5 in all 520 answers; docs/WORKER-MESSAGE-EVAL.md table note
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] collect worker messages from the old main-checkout sessions, drop duplicates, store outside the repo
+- [x] write the label rules, let Opus label every message once and flag disputed ones
+- [x] split by ticket into train and test, check that no ticket is in both
+- [x] Alex decides the disputed messages (question via parent)
+- [x] write fixed rules on train only, then freeze them
+- [x] install laya with uv in its own environment, read its code for network and remote code first, train on train
+- [x] run rules, Haiku (alias, model checked in the answer) and laya on the same test messages
+- [x] write numbers and recommendation to docs and ticket, check commit and ticket for private text
+
+## Progress
+- **2026-12-22 08:37 · Sascha** — parent session: uds:/run/user/1000/cc-socks/1003991.sock
+- **2026-12-22 08:40 · Sascha** — decision: samples = every message another session sent into the teamlead sessions (cross-session-message), incl. full texts read back through cockpit reports in the same session files. task-notifications are left out: background commands and monitors, not workers. Data and scripts with private text live in ~/.local/share/jaira-measure/hn9yxe (mode 700)
+- **2026-12-22 08:44 · Sascha** — decision: Gemessen wird binaer mitgelesen: 487 Worker-Nachrichten von 109 Tickets (02.11.-22.12.2026), doppelte raus, liegen in ~/.local/share/jaira-measure/hn9yxe. Opus: 256 Teamlead, 0 Vorarbeiter, 231 ablegen; 73 davon strittig. Split nach Ticket (Hash): 227 Training (51 Tickets), 260 Pruefung (58 Tickets), kein Ticket in beiden.
+- **2026-12-22 08:44 · Sascha** — Frage an Alex (73 strittige, drei Muster): A) 36x 'PR ist offen, wartet auf Review/Merge': 1 Teamlead (Recommended, er muss Alex Bescheid sagen und CI beobachten) 2 nur ablegen (Cockpit zeigt PRs selbst). B) 29x 'arbeite weiter, habe aber selbst entschieden / einen alten Fehler gefunden / Umfang gewachsen': 1 nur ablegen (Recommended, steht als Notiz am Ticket, Review prueft es) 2 Teamlead. C) 8x 'warte auf Push/Neustart durch einen Menschen oder komme nicht weiter': 1 Teamlead (Recommended, Worker steht still) 2 Vorarbeiter.
+- **2026-12-22 08:44 · Sascha** — waiting: Antwort auf A/B/C (parent) since 09:44; Messlaeufe gehen parallel weiter
+- **2026-12-22 08:48 · Sascha** — decision (Alex 22.12.2026): A2 B1 C1. A: 'PR offen, wartet auf Review/Merge' nur ablegen; dem Teamlead gehoert nur, was ein Mensch noch tun oder beantworten muss, PRs und CI zeigt das Cockpit. Enthaelt so eine Nachricht eine Frage, rotes CI oder eine weitere Bitte, geht sie an den Teamlead. B: nur ablegen. C: Teamlead. Auftrag des Teamleads: Opus fand 0 Nachrichten fuer den Vorarbeiter; die Empfehlung sagt, ob es ihn ueberhaupt braucht.
+- **2026-12-22 08:59 · Sascha** — Ergebnis (260 Pruefnachrichten, 119 fuer den Teamlead, 49 mit wartender Arbeit, 141 ablegen). Uebersehen/49 wartend/unnoetige Weckrufe/Enthaltungen: Regeln 7/4/26/11; Haiku 5/4/5/0 und im 2. Lauf 7/5/4/0; laya 2/1/16/53; Regeln+Haiku 0/0/29 und 2/1/29. Ausdrueckliche Fragen: keiner uebersah eine (0 von 36). Zeit je Nachricht: Regeln <1 ms, Haiku 0,75 s, laya 0,34 s. Token: Haiku rund 1500 rein, 20 raus, sonst 0. Modell laut Antwort: claude-haiku-5-5 (alle 520 Antworten).
+- **2026-12-22 09:00 · Sascha** — Empfehlung: Filter W4KK5T bauen, zurueckhalten nur wenn Regeln UND Haiku 'ablegen' sagen. Vorarbeiter XT42NY nicht bauen: 0 von 487 Nachrichten sind fuer ihn. laya nicht: nicht besser als Haiku, braucht 7,5 GB und GPU. Kein Weg ist nachweislich fehlerfrei (0 von 36 laesst bis 8 % zu), deshalb bleiben Anzeige im Cockpit und Timer Pflicht. Wichtigster Hebel: die Zeile 'needs you:'; seit es sie gibt, 0 von 20 wartenden uebersehen.
+- **2026-12-22 09:00 · Sascha** — laya: uv venv --python 3.12 .venv; uv pip install --python .venv/bin/python laya==0.6.0. Umgebung 5,7 GB, Modelldateien 1,8 GB, GPU-Speicher 1,7 GB, RAM 2,4 GB, Training 3,5 min auf 227 Beispielen. Klassen am Ende: 220 Teamlead, 0 Vorarbeiter, 267 ablegen. Einschraenkung: die Regeln schrieb jemand, der beim Sortieren der strittigen auch Pruefnachrichten gesehen hatte.
