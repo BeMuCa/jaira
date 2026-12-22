@@ -70,13 +70,13 @@ function contextLimit(record: SessionRecord, sharePercent: number): number {
 export type Choice = { reuse: boolean; why: string }
 
 // Whom a ticket coming back for a new round goes to: the worker that carried
-// it while its tab lives, its cache is warm and its context under the limit;
+// it while it runs in its tab (tabAlive: claudeIn), its cache is warm and its context under the limit;
 // otherwise a new one. Give back asks it, and the teamlead reads its answer
 // off `workers` — one rule for both. The reason is written onto the ticket,
 // so it says what was measured.
 export function chooseWorker(input: { record?: SessionRecord; tabAlive: boolean; now: number; share: number }): Choice {
   const { record, tabAlive, now, share } = input
-  if (!tabAlive) return { reuse: false, why: 'the old worker has no Herdr tab open any more' }
+  if (!tabAlive) return { reuse: false, why: 'the old worker runs in no Herdr tab any more' }
   if (record === undefined) return { reuse: false, why: 'nothing recorded about the old worker session (cache and context unknown)' }
   const k = Math.round(record.tokens / 1000)
   const limit = contextLimit(record, share)
@@ -104,6 +104,14 @@ export function tabsOf(tabListJson: string): Tab[] {
 
 export function carrierTab(tabs: readonly Tab[], ticket: string): Tab | undefined {
   return tabs.find(t => t.label === `${ticket}/worker` || t.label === `${ticket}/dispatch`)
+}
+
+// Whether an agent runs in the tab. A tab outlives its claude: the shell stays
+// open, and what is typed there reaches nobody. '-' is how herdr-hc.sh prints
+// a terminal without one; plain Herdr says it of the pane (register.tsx
+// typeInto).
+export function claudeIn(tab: Tab | undefined): boolean {
+  return tab !== undefined && tab.agent_status !== '-'
 }
 
 const size = (tokens: number, window: number | undefined) =>
@@ -152,7 +160,7 @@ export function workerLines(input: {
       ? 'waits for approval: answer the dialog in its tab'
       : tab?.agent_status === 'working'
       ? 'working: nothing to decide'
-      : (c => `next round: ${c.reuse ? 'same worker' : 'new worker'} (${c.why})`)(chooseWorker({ record, tabAlive: tab !== undefined, now, share }))
+      : (c => `next round: ${c.reuse ? 'same worker' : 'new worker'} (${c.why})`)(chooseWorker({ record, tabAlive: claudeIn(tab), now, share }))
     lines.push(`${head} · ${size(record.tokens, record.window)} · ${cache} · ${next}`)
   }
   return lines

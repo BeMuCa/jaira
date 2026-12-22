@@ -19,7 +19,7 @@ import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, stoneOf, workerKey, workersOf } from './overview.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
-  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
+  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
 import { overviewWords, t } from './texts.ts'
@@ -1957,7 +1957,7 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
   const working = tab?.agent_status === 'working'
   const choice = working
     ? { reuse: true, why: 'the old worker is at work in its tab' }
-    : chooseWorker({ ...(record ? { record } : {}), tabAlive: tab !== undefined, now: await $.clock.now(), share })
+    : chooseWorker({ ...(record ? { record } : {}), tabAlive: claudeIn(tab), now: await $.clock.now(), share })
   let why = choice.why
   if (choice.reuse && record) {
     // The keys go to the recorded pane, which need not be the tab above,
@@ -1994,7 +1994,14 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
   const started = await spawnWorker($, script, id, place)
   const where = `${place.why}; ${started.parentWhy}`
   if (started.ok) return { who: 'new', why: `${why}; ${where}`, worker: `${id}/worker (${started.pane ? `pane ${started.pane}, ` : ''}on ${place.branch ?? 'a new branch'})` }
-  return nobody(`${why}; ${where}; spawn.sh failed: ${started.err.slice(-160)}`)
+  const failed = `spawn.sh failed: ${started.err.slice(-160)}`
+  // It may have failed, or run out of time, with its tab already up: a worker
+  // may be starting there, so nobody is told to start another beside it.
+  const after = await run($, [bin, 'tab', 'list'], dir)
+  const left = after?.exitCode === 0 ? carrierTab(tabsOf(after.stdout), id) : undefined
+  if (after?.exitCode === 0 && left === undefined) return nobody(`${why}; ${where}; ${failed}`)
+  const look = left === undefined ? 'whether a tab came up could not be read' : `tab ${left.label} is open`
+  return nobody(`${why}; ${where}; ${failed}; ${look}`, `none for sure: ${failed}; ${look} - look there before you start one`)
 }
 
 // Types text into the tab of the worker that carries a ticket, when one
@@ -2011,6 +2018,7 @@ async function toWorker($: EngineInterface, id: string, text: string, dir: strin
   if (tabs?.exitCode !== 0) return { held: 'the tab list could not be read' }
   const tab = carrierTab(tabsOf(tabs.stdout), id)
   if (tab === undefined) return { none: 'no worker tab' }
+  if (!claudeIn(tab)) return { none: `no claude runs in ${tab.label} any more` }
   if (tab.agent_status === 'blocked') return { held: `${tab.label} waits at an approval dialog` }
   const record = carrierOf(await readRecords($), id)
   if (record === undefined) return { held: `${tab.label} runs, but no pane is recorded for it` }
@@ -2026,23 +2034,29 @@ async function toWorker($: EngineInterface, id: string, text: string, dir: strin
 // worker its round: never into a pane at an approval dialog, where the
 // Enter would answer it for the person unseen, and Herdr is asked again
 // after the text, since a dialog can open in the second before the Enter.
-// 'gone': the pane took no text - it may have gone since the tab list.
+// 'gone': the pane took no text - it may have gone since the tab list, or
+// its claude ended and left the shell, where the text would run as a command.
 async function typeInto($: EngineInterface, bin: string, pane: string, text: string, dir: string): Promise<'typed' | 'dialog' | 'dialogBeforeEnter' | 'gone'> {
-  if (await paneBlocked($, bin, pane, dir)) return 'dialog'
+  const before = await paneState($, bin, pane, dir)
+  if (before === 'blocked') return 'dialog'
+  if (before === 'ended') return 'gone'
   const sent = await run($, [bin, 'pane', 'send-text', pane, text], dir)
   if (sent?.exitCode !== 0) return 'gone'
   await $.clock.sleep(1000)
-  if (await paneBlocked($, bin, pane, dir)) return 'dialogBeforeEnter'
+  if (await paneState($, bin, pane, dir) === 'blocked') return 'dialogBeforeEnter'
   await run($, [bin, 'pane', 'send-keys', pane, 'enter'], dir)
   return 'typed'
 }
 
 // Herdr's own word on one pane, as spawn.sh reads it: blocked is its state
-// for an approval dialog. A pane it cannot read is not called blocked; the
-// send-text after it finds out whether the pane is still there.
-async function paneBlocked($: EngineInterface, bin: string, pane: string, dir: string): Promise<boolean> {
+// for an approval dialog, ended a pane it names no claude in. A pane it
+// cannot read is neither; the send-text after it finds out whether the pane
+// is still there.
+async function paneState($: EngineInterface, bin: string, pane: string, dir: string): Promise<'blocked' | 'ended' | 'other'> {
   const got = await run($, [bin, 'pane', 'get', pane], dir)
-  return got?.exitCode === 0 && parse<{ result?: { pane?: { agent_status?: string } } }>(got.stdout)?.result?.pane?.agent_status === 'blocked'
+  const read = got?.exitCode === 0 ? parse<{ result?: { pane?: { agent?: string; agent_status?: string } } }>(got.stdout)?.result?.pane : undefined
+  if (read === undefined) return 'other'
+  return read.agent_status === 'blocked' ? 'blocked' : read.agent !== 'claude' ? 'ended' : 'other'
 }
 
 // Where a new worker for a ticket starts, and what spawn.sh is handed for
@@ -2107,7 +2121,7 @@ async function spawnWorker($: EngineInterface, script: string[], id: string, pla
   for (const tried of tries) {
     const r = await run($, [...script, ...place.args, ...tried.flags, place.slug, id, 'worker', place.root], place.root, 120_000)
     if (r?.exitCode === 0) return { ok: true, pane: r.stdout.trim().split('\n').at(-1) ?? '', parentWhy: tried.why }
-    err = (r?.stderr || r?.stdout || 'spawn.sh did not run').trim()
+    err = (r?.stderr || r?.stdout || 'spawn.sh did not run, or gave no answer in two minutes').trim()
     const refusedParent = r?.exitCode === 2 && tried.flags[0] === '--parent' && err.includes(`--parent ${tried.flags[1]}: no `)
     if (!refusedParent) return { ok: false, err, parentWhy: tried.why }
   }
