@@ -97,10 +97,15 @@ export function asideOf(rows: ReadonlyArray<readonly [string, Report[]]>, sessio
 // /cockpit report still has it.
 const HELD_SHOWN_MS = 24 * 60 * 60_000
 
+// Tickets by the time their newest report came. The store's order is when each
+// was written, and one that waited for Haiku is written late.
+type Rows = ReadonlyArray<readonly [string, Report[]]>
+const newestFirst = (rows: Rows) => [...rows].sort(([, a], [, b]) => (b[0]?.at ?? '').localeCompare(a[0]?.at ?? ''))
+
 // The band's row: how many held messages of each ticket nobody has read,
 // most recent ticket first, and how many of them the model held back.
-export function heldOf(rows: ReadonlyArray<readonly [string, Report[]]>, now: number): { id: string; n: number; byModel?: number }[] {
-  return rows
+export function heldOf(rows: Rows, now: number): { id: string; n: number; byModel?: number }[] {
+  return newestFirst(rows)
     .map(([k, reports]) => {
       const held = reports.filter(r => r.held === true && r.brief === undefined && r.seen !== true && now - Date.parse(r.at) < HELD_SHOWN_MS)
       return { id: ticketOfKey(k), n: held.length, byModel: held.filter(r => r.by !== undefined).length }
@@ -157,9 +162,9 @@ export function stamp(at: string): string {
 }
 
 // The tickets of this project that have reports, most recent first.
-export function listReports(rows: ReadonlyArray<readonly [string, Report[]]>): string {
+export function listReports(rows: Rows): string {
   if (rows.length === 0) return words.none
-  const lines = rows.map(([k, reports]) =>
+  const lines = newestFirst(rows).map(([k, reports]) =>
     `${ticketOfKey(k)}  ${words.count(reports.length)}, ${words.unread(reports.filter(r => r.seen !== true).length)}, ${words.last} ${stamp(reports[0]?.at ?? '?')}`)
   return `${words.list}\n${lines.join('\n')}\n\n${words.hint}`
 }

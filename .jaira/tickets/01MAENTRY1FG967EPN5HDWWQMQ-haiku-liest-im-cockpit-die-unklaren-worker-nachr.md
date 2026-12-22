@@ -19,21 +19,46 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T10:47:53Z
-updated-at: 2026-12-22T15:40:47Z
+updated-at: 2026-12-22T16:01:13Z
 updated-by: Sascha
-claimed-by: NX2CFP-2258047
-claimed-at: 2026-12-22T13:59:03Z
+claimed-by: NX2CFP-563119
+claimed-at: 2026-12-22T15:56:22Z
 outcome-what: "Mit \"message-filter\": \"haiku\" in ~/.jaira/settings.json liest Haiku im Cockpit jede Worker-Nachricht bis 2000 Bytes, die die Regeln unklar lassen, in einer einzelnen Anfrage ueber $.model.complete (hooks/haiku.ts). Nur das Wort FILE von Haiku 5 oder neuer haelt sie zurueck, alles andere und alles Laengere weckt. 'Held back:' und /cockpit report nennen Regel oder Modell. Ausgeliefert wird es abgeschaltet."
 outcome-why: Die Regeln allein hielten nur 120 von 886 Zwischenstaenden zurueck; der Rest kostete je einen vollen Zug des Teamleads.
 outcome-resolves: "Gemessen an 2121 alten Nachrichten: 478 bis 483 statt 120 von 886 unnoetigen Weckrufen gespart, keine Frage und keine stehende Arbeit zusaetzlich verpasst. Klasse der Funde behoben: nichts wird gekuerzt beurteilt; Modellnamen nur ab Version 5; Reihenfolge nach Ankunft; shipped-Liste vollstaendig. Geprueft: Gleichzeitigkeit, Fehlerpfade, Eingaben, Rechte unveraendert. Offen: DoD 4 (Alex) und 12 (Blick ins Terminal)."
-review-summary: none
-review-gaps: "nichts entfernt; gesucht nach vorhandener Kuerzung (digest.ts clip schneidet nach Zeichen, nicht nach Bytes, und nur das Ende ab) und nach vorhandenem Modellaufruf (reasonPrompt, classifyPrompt: andere Frage, anderer Zeitpunkt); isHaikuOn liest settings.json wie writeMetrics in register.tsx"
-test-verdict: "fail: core/shipped lacks haiku.ts (TestEveryInstalledFileIsAShippedVersion); cockpit 1038/1038 green, live check ok"
-hunt-verdict: "fail: bughunt done at 5bab0616c, 3 change (1 blocker: a long message loses its middle before Haiku judges it), 1 pre-existing"
-round: 2
-back-from: testing
+review-summary: "Volles Review von 52e982da3..506ea0a66. Neu ist ein zweiter Leser fuer Worker-Nachrichten: Ist eine Nachricht nach den festen Regeln weder klar ein Zwischenstand noch klar ein Weckgrund, fragt das Cockpit Haiku mit einer einzelnen kurzen Anfrage (nur Anweisung und Nachricht, hoechstens 10 s). Nur die Antwort FILE allein, von Haiku 5 oder neuer, haelt die Nachricht am Ticket zurueck. Alles andere weckt: WAKE, UNSURE, Fehler, kein Netz, Zeitueberschreitung, mehr als 2000 Bytes. Aus ist der Standard; an schaltet es \"message-filter\": \"haiku\" in ~/.jaira/settings.json, gelesen bei jeder Nachricht neu. 'Held back:' zaehlt Regel und Haiku getrennt, /cockpit report nennt das Modell. So kommen weniger Zwischenstaende beim Teamlead an, und im Zweifel kommt die Nachricht durch. Selbst gelaufen: claude plugin test 964 pass, 0 fail; go vet und go test fuer core/mod, core/shipped, core/release gruen (Tests aus dem Cache); shipped.sha256 stimmt; die Messung aus den gespeicherten Antworten nachgerechnet: gespart 478 und 483 statt 120 von 886, durch Haiku nichts verpasst, die gemessene Anweisung ist wortgleich mit der ausgelieferten. Echtes Haiku nicht selbst gefragt."
+review-gaps: |-
+  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx:288 (keep, setLast) - wartet eine Nachricht auf Haiku und kommt derweil eine zu einem anderen Ticket, steht danach das aeltere Ticket vorn, obwohl /cockpit report "most recent first" sagt (mit einem Test in einer Kopie nachgestellt); fix: in heldOf und listReports (filter.ts) nach der Zeit des neuesten Berichts sortieren, dazu ein Test mit zwei Tickets
+  note: limit: setzt jemand waehrend der hoechstens 10 s Wartezeit eine Frage ans Ticket, wird die Nachricht noch nach dem alten Stand beurteilt; die Frage meldet der Minutentimer
+  note: limit: nicht geprueft, ob die bis zu 10 s Warten auf Haiku im Hook die Eingabe der Person im Terminal aufhalten; gemessen Mitte 0,65 bis 0,8 s, 95 % unter 4 s, und nur wenn eingeschaltet
+  note: limit: DoD 4 ist offen, weil nur Alex den Zahlen und dem Einschalten zustimmen kann; ausgeliefert wird abgeschaltet
+  note: elsewhere: register.tsx:302 (sorted) - zitiert eine Session einen <task-notification>-Block, wird nur das Zitat beurteilt und behalten, der Text darum geht verloren, auch ein "needs you:"; schon vor diesem Ticket da (86da7c4354), neues Ticket
+test-verdict: "pass: Cockpit-Suite 1039 Tests gruen (1 Zeitgrenze unter Last, allein gruen); go test ./...: alle Pakete gruen bis auf 2 Tests mit Zeitgrenzen unter Last in core/settings und core/role, der Zweig aendert keine Go-Datei; shipped --check RC=0; live in Claude Code 2.1.355: Fortschritt haelt Haiku, lange Nachricht, needs you, ohne Netz und ohne Einstellung wecken; zwei Nachrichten gleichzeitig getestet. DoD 4 (Alex) und 12 (Blick ins Terminal) bleiben der Person"
+hunt-verdict: "pass: bughunt done at 506ea0a66, 1 change (edge, kein Blocker, Notiz), 1 pre-existing aus Runde 1 (Notiz fuer die Person)"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: kein Blocker; Verhalten, Messung und Tests passen zum DoD; eine kleine Luecke bei der Reihenfolge geht als fix-now zurueck"
+review-round: 2
+review-check: |-
+  1. Trage in ~/.jaira/settings.json die Zeile "message-filter": "haiku" ein (Komma zur Nachbarzeile nicht vergessen).
+  2. Terminal A: cd /home/alex/projects/.worktrees/jaira-dwwqmq && claude --plugin-dir core/mod/builtin/jaira-cockpit  -> das Cockpit erscheint.
+  3. Terminal B: cd /home/alex/projects/.worktrees/jaira-dwwqmq && claude
+  4. Sage in B: "Schicke der Session in Terminal A mit SendMessage woertlich: FCMP17: the parser reads both forms, step 3 of 5 is done."  -> in A beginnt kein Zug.
+  5. Sage in B dasselbe mit: "FCMP17: testing done. Waiting: bug hunt agent."  -> in A beginnt wieder kein Zug.
+  6. seen by a person: schau in A auf die Zeile "Held back:"  -> dort steht gut lesbar FCMP17 2 (1 by rule, 1 by Haiku). Steht 1 mehr oder weniger bei Haiku, war Haiku unsicher oder zu langsam: dann kam die Nachricht im Chat an.
+  7. Tippe in A: /cockpit report FCMP17  -> beide Nachrichten stehen da, eine mit "held back by rule", eine mit "held back by claude-haiku-5-..." .
+  8. Sage in B dasselbe mit: "FCMP17: one of the two voices has to be picked before I go on."  -> diese Nachricht erscheint in A im Chat.
+  9. Nimm die Zeile aus ~/.jaira/settings.json wieder heraus und schicke die Nachricht aus Schritt 4 noch einmal  -> jetzt erscheint sie in A im Chat.
+  10. DoD 4: lies am Ticket die Notiz "Messung (DoD 3, 9)" und entscheide, ob du Haiku einschaltest  -> gespart 478 bis 483 statt 120 von 886 unnoetigen Weckrufen, durch Haiku nichts verpasst, rund 0,0001 USD je Nachricht.
+review-verdict-gaps: |-
+  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx:288 (keep, setLast) - wartet eine Nachricht auf Haiku und kommt derweil eine zu einem anderen Ticket, steht danach das aeltere Ticket vorn, obwohl /cockpit report "most recent first" sagt (mit einem Test in einer Kopie nachgestellt); fix: in heldOf und listReports (filter.ts) nach der Zeit des neuesten Berichts sortieren, dazu ein Test mit zwei Tickets
+  note: limit: setzt jemand waehrend der hoechstens 10 s Wartezeit eine Frage ans Ticket, wird die Nachricht noch nach dem alten Stand beurteilt; die Frage meldet der Minutentimer
+  note: limit: nicht geprueft, ob die bis zu 10 s Warten auf Haiku im Hook die Eingabe der Person im Terminal aufhalten; gemessen Mitte 0,65 bis 0,8 s, 95 % unter 4 s, und nur wenn eingeschaltet
+  note: limit: DoD 4 ist offen, weil nur Alex den Zahlen und dem Einschalten zustimmen kann; ausgeliefert wird abgeschaltet
+  note: elsewhere: register.tsx:302 (sorted) - zitiert eine Session einen <task-notification>-Block, wird nur das Zitat beurteilt und behalten, der Text darum geht verloren, auch ein "needs you:"; schon vor diesem Ticket da (86da7c4354), neues Ticket
+stop-after-fix: "true"
 ---
 
 # Haiku liest im Cockpit die unklaren Worker-Nachrichten und haelt Zwischenstaende zurueck
@@ -109,3 +134,13 @@ Lauf 1 hatte 25 Abbrueche nach 10 s, Lauf 3 216, weil der Rechner ueberlastet wa
 - **2026-12-22 15:14 · Sascha** — waiting: Antwort des Teamleads (parent session) zu langen Nachrichten since 16:14
 - **2026-12-22 15:19 · Sascha** — go test: TestUpdateTwoWritersAtOnce und TestReapTearsDownWhatTheSetupBuilt/hangs fallen hier wegen Zeitgrenzen unter Last (0,03 s CPU, 14 bis 60 s Wartezeit); auf /dev/shm ist der erste gruen. Der Zweig aendert keine Go- und keine Shell-Datei gegenueber 18ad5a171. Die uebrigen Go-Pakete waren gruen
 - **2026-12-22 15:38 · Sascha** — decision (teamlead 2026-12-22): Variante 1. Zu lange Nachrichten (ueber 2000 Bytes) gehen ohne Haiku an den Teamlead, nichts wird gekuerzt. Grund: Alex' oberste Regel, keine Frage geht verloren; so lang war 1 von 623. Einschalten bleibt bei Alex, Standard ist aus
+- **2026-12-22 15:41 · Sascha** — waiting: bug hunt agent (Runde 2) und eigener Testlauf since 16:41
+- **2026-12-22 15:42 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:288 (keep, setLast) - class: Reihenfolge nach dem Ende des Wartens auf Haiku statt nach der Ankunft, jetzt noch zwischen Tickets: innerhalb eines Tickets ordnet keep nach at, den Schluessel des Tickets schiebt setLast aber immer ans Ende. Betroffen: Liste von /cockpit report ('most recent first', register.tsx:480), 'Held back:' (register.tsx:456) und welches Ticket ab 20 Tickets zuerst geloescht wird (register.tsx:290). example: 'T8QS1Y ... step 3 of 5' wartet auf Haiku, danach kommt 'K7P2QX: testing done' und ist sofort abgelegt; die Liste nennt T8QS1Y vor K7P2QX. Kein Blocker: keine Nachricht geht im Beispiel verloren, nur die Reihenfolge stimmt nicht. ran: Test in einer Kopie, Haiku-Antwort angehalten, claude plugin test (faellt)
+- **2026-12-22 15:43 · Sascha** — hunt report: 1 Fund, davon 1 change (kein Blocker), als Notiz hier | nur als Diff seit 5bab0616c gelesen: README.md, haiku.ts, register.tsx (dazu keep, sorted, filedBy und die Leser der Berichte), board.test.ts, triage.test.ts, shipped.sha256; filter.ts als Umfeld ganz; keine neue Datei | in einer Kopie liefen nur die Haiku-Tests (10 gruen), nicht die ganze Suite; echtes Haiku nicht gefragt; nicht geprueft: Verhalten von keep, wenn die Systemuhr zurueckgestellt wird. Nicht unbefangen: Ticket samt Notizen war vor der Skill-Anweisung schon gelesen
+- **2026-12-22 15:43 · Sascha** — bughunt: done at 506ea0a66 - 1 findings (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/haiku.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/triage.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/DWWQMQ.md core/shipped/shipped.sha256
+- **2026-12-22 15:44 · Sascha** — testing: note: edge: kommt waehrend des Wartens auf Haiku eine Nachricht zu einem anderen Ticket, steht in der Ticketliste von /cockpit report und in 'Held back:' kurz das falsche Ticket vorn; nichts geht verloren (bughunt Runde 2)
+- **2026-12-22 15:45 · Sascha** — waiting: fresh review agent in its own tab since 16:45
+- **2026-12-22 15:47 · Sascha** — review laeuft als frischer Subagent statt im eigenen Tab: zweimal kam claude im neuen Tab nicht hoch, die Zeile ging beim Start der Shell verloren (starship wartet auf ip und go). waiting: fresh review agent since 16:47
+- **2026-12-22 15:56 · Sascha** — review: done at 506ea0a66
+- **2026-12-22 15:56 · Sascha** — review: fix-now: /cockpit report und 'Held back:' nennen nach dem Warten auf Haiku das falsche Ticket zuerst; in heldOf und listReports (filter.ts) nach der Zeit des neuesten Berichts sortieren, Test mit zwei Tickets (Haiku-Antwort angehalten, zweite Nachricht zu anderem Ticket)
+- **2026-12-22 15:57 · Sascha** — stop-after-fix gesetzt: der Fix-now sind wenige Zeilen Sortierung, kein Lock, kein Parser

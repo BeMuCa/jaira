@@ -3,7 +3,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import { stalledOf } from '../hooks/board.ts'
 import { digest } from '../hooks/digest.ts'
 import { peerText } from '../hooks/frame.ts'
-import { capped, HELD_PER_TICKET, heldOf, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
+import { capped, HELD_PER_TICKET, heldOf, listReports, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
 import { fitsHaiku, HAIKU_ANSWER_TOKENS, HAIKU_RULES, haikuPrompt, isFiled, isHaikuOn, isMeasured, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { kindOf, ROUTE } from '../hooks/triage.ts'
 
@@ -297,6 +297,12 @@ describe('the kept messages', () => {
   test('short ones read whole never push out one the conversation was pointed at', () => {
     const kept = capped([...Array.from({ length: 30 }, (_, i) => ({ ...row(false, i), seen: true })), row(false, 99)])
     expect(kept.map(r => r.text)).toEqual([...Array.from({ length: REPORTS_PER_TICKET - 1 }, (_, i) => `${i}`), '99'])
+  })
+  test('tickets stand by when their newest report came, not by when it was written', () => {
+    const rows = [['report:/repo:T8QS1Y', [row(true, 1)]], ['report:/repo:K7P2QX', [{ ...row(true, 2), at: '2026-12-22T09:00:05Z' }, row(true, 3)]]] as const
+    expect(heldOf(rows as never, Date.parse(at) + 60_000).map(x => x.id)).toEqual(['K7P2QX', 'T8QS1Y'])
+    const list = listReports(rows as never)
+    expect(list.indexOf('K7P2QX')).toBeLessThan(list.indexOf('T8QS1Y'))
   })
   test('the band counts what is held, unread and of the last day', () => {
     const rows = [['report:/repo:K7P2QX', [row(true, 1), row(false, 2), { ...row(true, 3), seen: true }]], ['report:/repo:T8QS1Y', [row(false, 1)]]] as const
