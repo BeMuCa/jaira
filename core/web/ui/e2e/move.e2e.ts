@@ -109,9 +109,9 @@ const picked = () => page.locator('li.picked:not([inert])');
 const button = (name: string) => dialog().getByRole('button', { name, exact: true });
 
 // The page answers before the disk is read, so the disk is asked until it agrees.
-async function until(check: () => boolean, what: string) {
+async function until(check: () => boolean | Promise<boolean>, what: string) {
   for (let i = 0; i < 100; i++) {
-    if (check()) return;
+    if (await check()) return;
     await page.waitForTimeout(100);
   }
   assert.fail(`${what}; sent ${JSON.stringify(sent)}; dialog ${(await dialog().allInnerTexts()).join()}`);
@@ -422,6 +422,98 @@ test('signoff to done is accept', async () => {
   await onDisk(id, 'done');
   await inLane(id, 'done');
   assert.equal(await dialog().count(), 0);
+});
+
+const actions = () => page.getByRole('region', { name: 'Actions' });
+const act = (name: string) => actions().getByRole('button', { name, exact: true });
+
+// The ticket's panel, open on its Accept button.
+async function onAccept(title: string) {
+  const id = ticket(title, 'signoff');
+  await inLane(id, 'signoff');
+  await card(id).locator('.handle').click();
+  const accept = act('Accept');
+  await accept.waitFor();
+  return { id, accept };
+}
+
+test('Accept in the panel moves a ticket still in signoff to done', async () => {
+  const { id, accept } = await onAccept('accept in the panel');
+  await accept.click();
+  await onDisk(id, 'done');
+  await inLane(id, 'done');
+});
+
+test('Accept after another session sent the ticket back is refused beside the button', async () => {
+  const { id, accept } = await onAccept('sent back under Accept');
+  // The request is on its way while the panel shows signoff; the CLI is first.
+  await page.route('**/tickets/*/move', async (r) => {
+    jaira('move', id, '--to', 'in-progress');
+    await r.continue();
+  });
+  await accept.click();
+  await actions().getByRole('alert').getByText('it is in in-progress now, not signoff').waitFor();
+  assert.equal(show(id).status, 'in-progress');
+});
+
+const refused = (n: number) => until(async () => (await actions().getByRole('alert').filter({ hasText: 'you have unsaved text' }).count()) === n, `${n} refusals for unsaved text`);
+const onBoard = (id: string) => readdirSync(join(repo, '.jaira', 'tickets')).some((f) => f.startsWith(id));
+
+test('with unsent text Accept, Reject, File away and Archive stop; without it they go through', async () => {
+  const { id, accept } = await onAccept('unsent note');
+  const note = panel().getByLabel('New note');
+  const reason = panel().getByLabel('Reason to reject');
+  await note.fill('not sent yet');
+  await accept.click();
+  await refused(1);
+  await act('Archive').click();
+  await refused(2);
+  await reason.fill('duplicate');
+  await act('Reject').click();
+  await refused(3);
+  assert.equal(show(id).status, 'signoff');
+  assert.ok(onBoard(id));
+  await reason.fill('');
+  await note.fill('');
+  await accept.click();
+  await onDisk(id, 'done');
+  await note.fill('still not sent');
+  await act('File away').click();
+  await refused(2); // Archive's, from before, and now this one
+  assert.ok(onBoard(id));
+  await note.fill('');
+  await act('File away').click();
+  await until(() => !onBoard(id), 'not filed away');
+});
+
+test('Reject and Archive go through when the only text is the reason Reject sends', async () => {
+  for (const [title, press] of [['rejected', 'Reject'], ['archived', 'Archive']]) {
+    const id = ticket(title);
+    await inLane(id, 'todo');
+    await card(id).locator('.handle').click();
+    await panel().getByRole('article', { name: title }).waitFor();
+    if (press === 'Reject') await panel().getByLabel('Reason to reject').fill('duplicate');
+    await act(press).click();
+    await until(() => !onBoard(id), `${press} did not take it off the board`);
+  }
+});
+
+test('the save a press starts is waited for: it lands and Accept goes on, or it is refused and Accept stops', async () => {
+  const bad = await onAccept('save refused');
+  await page.route('**/tickets/*', (r) =>
+    r.request().method() === 'PATCH' ? r.fulfill({ status: 500, json: { error: 'disk full' } }) : r.continue());
+  await panel().getByLabel('Goal', { exact: true }).fill('lost if accepted');
+  // From inside the box: the press is what saves it.
+  await bad.accept.click();
+  await refused(1);
+  assert.equal(show(bad.id).status, 'signoff');
+  assert.equal(await panel().getByLabel('Goal', { exact: true }).inputValue(), 'lost if accepted');
+  await page.unrouteAll();
+  const good = await onAccept('save lands');
+  await panel().getByLabel('Goal', { exact: true }).fill('kept');
+  await good.accept.click();
+  await onDisk(good.id, 'done');
+  assert.equal(show(good.id).goal, 'kept');
 });
 
 test('Ctrl-clicked cards move together with a count; one refusal does not block the rest', async () => {

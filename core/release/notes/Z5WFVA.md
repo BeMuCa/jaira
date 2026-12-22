@@ -1,0 +1,1 @@
+- In the web panel, Accept is now refused when the ticket has left the lane the panel shows: read the refusal beside the button and look at the ticket again before accepting it.

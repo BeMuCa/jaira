@@ -306,5 +306,11 @@ export function createDrafts(server: Server, changed: () => void, saved: (repo: 
     },
     // Any other write of the ticket (a tag, a claim, a move), in the same line.
     run: queue,
+    // For a write that accepts, files or rejects the ticket, asked inside its
+    // line: the saves before it have landed by then, or their text is still
+    // here. except is the text that write itself sends.
+    requireSaved(repo: string, id: string, except = '') {
+      if (list(repo, id).some((d) => d.key !== except)) throw new Error('you have unsaved text');
+    },
   };
 }

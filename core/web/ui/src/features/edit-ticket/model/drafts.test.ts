@@ -564,3 +564,26 @@ test('typed text is on the server, in a draft, or was discarded: many sequences'
     check();
   }
 });
+
+test('a write that closes the ticket goes ahead after the save before it, not after a refused one', async () => {
+  const s = setup();
+  const close = (except?: string) => s.d.run('r', 'T1', async () => s.d.requireSaved('r', 'T1', except));
+  s.type('new goal');
+  const saving = s.save();
+  await close(); // the save is still in line ahead
+  await saving;
+  s.type('refused', 'new goal');
+  s.fail.push(http(400, 'no'));
+  void s.save();
+  await assert.rejects(close(), /you have unsaved text/);
+  s.d.discard('r', 'T1', 'field/goal');
+  s.type('mine', 'new goal');
+  s.other({ goal: 'theirs' });
+  await s.save();
+  assert.equal(s.goal()?.status, 'conflict');
+  await assert.rejects(close(), /you have unsaved text/);
+  await s.d.resolve('r', 'T1', 'field/goal', 'theirs');
+  s.d.type('r', 'T1', { kind: 'new', name: 'reject' }, 'duplicate', '');
+  await close('new/reject');
+  await assert.rejects(close(), /you have unsaved text/);
+});

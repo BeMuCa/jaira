@@ -26,6 +26,14 @@
   const NAMES = ['accept', 'archive', 'logbook', 'delete', 'restore'];
   const errors = $derived(NAMES.map((n) => refusalOf(repo, id, n)).filter(Boolean));
 
+  // Accept, File away and Archive: not while typed text would be left behind.
+  // repo and id are the ones at the click, as post takes them.
+  const close = (repo: string, id: string, name: string, path: string, body?: unknown) =>
+    act(repo, id, name, () => {
+      drafts.requireSaved(repo, id);
+      return send(repo, id, 'POST', path, body);
+    });
+
   const stillOn = (at: string, of: string) => repo === at && !!address && of.endsWith(address.toUpperCase());
 
   // The follow-up is a draft: nothing is written until Save.
@@ -86,16 +94,16 @@
   <h3>Actions</h3>
   <div class="row">
     {#if p.accept_to && takes(ticket, 'move')}
-      <button class="primary" disabled={busy('accept')} onclick={() => post(repo, id, 'accept', '/move', { to: p.accept_to })}>Accept</button>
+      <button class="primary" disabled={busy('accept')} onclick={() => close(repo, id, 'accept', '/move', { to: p.accept_to, from: ticket.status })}>Accept</button>
     {/if}
     {#if p.follow_up && takes(ticket, 'follow-up') && !open}
       <button onclick={raise}>Raise follow-up</button>
     {/if}
     {#if p.terminal && takes(ticket, 'archive')}
-      <button disabled={busy('logbook')} onclick={() => post(repo, id, 'logbook', '/logbook')}>File away</button>
+      <button disabled={busy('logbook')} onclick={() => close(repo, id, 'logbook', '/logbook')}>File away</button>
     {/if}
     {#if takes(ticket, 'archive')}
-      <button disabled={busy('archive')} onclick={() => post(repo, id, 'archive', '/archive')}>Archive</button>
+      <button disabled={busy('archive')} onclick={() => close(repo, id, 'archive', '/archive')}>Archive</button>
     {/if}
     {#if takes(ticket, 'delete')}
       <button class="danger" aria-expanded={deleting} onclick={() => ((deleting = !deleting), (handle = ''))}>Delete…</button>
@@ -116,7 +124,10 @@
   {#if takes(ticket, 'reject')}
     <div class="row">
       <NewText {repo} {id} name="reject" label="Reason to reject" placeholder="one line: why nobody will do this" button="Reject"
-        send={(r, i, why) => send(r, i, 'POST', '/reject', { why })} />
+        send={(r, i, why) => {
+          drafts.requireSaved(r, i, keyOf({ kind: 'new', name: 'reject' }));
+          return send(r, i, 'POST', '/reject', { why });
+        }} />
     </div>
   {/if}
 
