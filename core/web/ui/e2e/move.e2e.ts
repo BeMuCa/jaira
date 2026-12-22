@@ -2116,6 +2116,35 @@ test('a refused change sent again after a rename ends its line', async () => {
   assert.equal(await refusals().count(), 0);
 });
 
+for (const [end, lines] of [['lands', 0], ['is refused too', 1]] as const) {
+  test(`a refusal of an older send is dropped, and the newer one ${end}`, async () => {
+    const m = await roadmaps();
+    const held: ((refuse: boolean) => void)[] = [];
+    await page.route((u) => /\/milestones\/[^/]+$/.test(u.pathname), async (r) => {
+      if (r.request().method() !== 'PATCH') return r.fallback();
+      const refuse = await new Promise<boolean>((open) => held.push(open));
+      await (refuse ? r.fulfill({ status: 409, json: { error: 'refused' } }) : r.continue());
+    });
+    for (const name of [`${m.a}-one`, `${m.a}-two`]) {
+      await edit(m);
+      await page.getByLabel('Name', { exact: true }).fill(name);
+      await press('Save');
+      await page.keyboard.press('Escape');
+      await until(async () => (await modal().count()) === 0, 'Escape left the dialog open');
+    }
+    const answer = async (i: number, refuse: boolean) => {
+      const answered = page.waitForResponse((r) => r.request().method() === 'PATCH');
+      held[i](refuse);
+      await answered;
+      await page.waitForTimeout(500);
+    };
+    await answer(0, true);
+    assert.equal(await refusals().count(), 0);
+    await answer(1, end !== 'lands');
+    assert.equal(await refusals().count(), lines);
+  });
+}
+
 test('a repo switch clears the roadmap notice', async () => {
   const m = await roadmaps();
   const release = await holdBack('POST', /\/colour$/, true);

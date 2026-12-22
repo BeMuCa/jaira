@@ -39,6 +39,7 @@
   let plus = $state<Connectable & { where: string }>({ after: [], choices: [], where: '' });
   let dialogError = $state('');
   let turn = 0; // moves when another dialog is asked for: a late answer leaves that one alone
+  const asked: Record<string, number> = {}; // sends per key: the newest one decides what the page says
   let dlg = $state<HTMLDialogElement>();
   let graph = $state<{ focusTarget(t: Target, keep?: boolean): void }>();
   let closing = false; // the dialog giving focus back must not move the selection
@@ -118,13 +119,15 @@
   // refusal is thrown only while its dialog is open, and told on the page else.
   async function dialogWrite(key: string, what: string, fn: () => Promise<Written>): Promise<Written | null> {
     const mine = turn;
+    const k = `${repo}/${key}`;
+    const n = (asked[k] = (asked[k] ?? 0) + 1);
     delete refused[key];
     try {
       const w = await write(fn);
       return mine === turn ? w : null;
     } catch (e) {
       if (mine === turn) throw e;
-      refused[key] = { what, why: message(e) };
+      if (n === asked[k]) refused[key] = { what, why: message(e) };
       return null;
     }
   }
