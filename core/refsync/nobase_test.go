@@ -1,6 +1,7 @@
 package refsync_test
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -144,21 +145,23 @@ func stampOf(t *testing.T, content string) time.Time {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return at.Truncate(time.Second)
+	return at
 }
 
 // Every queued entry followed by every new one, over a file edited by hand, the
 // teammate writing before or after the queued one: their change goes only with
-// a delete or filing that had fetched it, the own write arrives or is held or
-// refused, and a removed ref stays removed. A file that left the board is
-// brought back as 'git checkout' does. 'logbook' stands for every filing: they
-// all queue through RecordFiled.
+// a delete that had fetched it, the own write arrives or is held or refused,
+// and a removed ref stays removed. A file that left the board is brought back
+// as 'git checkout' does. 'logbook' stands for every filing: they all queue
+// through RecordFiled. "merged" and "held" are a write the remote refused,
+// waiting with the teammate's change merged into it.
 func TestNoPairOfQueuedAndNewEntryLosesTheTeammate(t *testing.T) {
-	queuedKinds := []string{"write", "delete", "note+delete", "logbook", "note+logbook"}
+	queuedKinds := []string{"write", "delete", "note+delete", "logbook", "note+logbook",
+		"merged", "merged+delete", "merged+logbook", "held", "held+delete", "held+logbook"}
 	for _, queued := range queuedKinds {
 		for _, next := range []string{"write", "delete", "logbook"} {
 			for _, by := range []string{"same by", "other by"} {
-				for _, team := range []string{"same second", "later", "removed"} {
+				for _, team := range []string{"same stamp", "later", "removed"} {
 					for _, when := range []string{"fetched before the queued", "fetched after it", "unfetched"} {
 						name := queued + "/" + next + "/" + by + "/" + team + "/" + when
 						t.Run(name, func(t *testing.T) { pairRow(t, queued, next, by, team, when) })
@@ -170,24 +173,59 @@ func TestNoPairOfQueuedAndNewEntryLosesTheTeammate(t *testing.T) {
 }
 
 func pairRow(t *testing.T, queued, next, by, team, when string) {
+	before := when == "fetched before the queued"
 	// Older than this table: once the removal is fetched and nothing is queued,
 	// nothing says the ticket ever had a ref (QW6F9B).
-	if team == "removed" && when == "fetched before the queued" &&
-		(queued == "logbook" || queued == "delete" && next != "delete") {
+	if team == "removed" && before && (queued == "logbook" || queued == "delete" && next != "delete") {
 		t.Skip("QW6F9B: the next write brings the removed ticket back")
 	}
+	checks := 0
+	check := func(ok bool, format string, args ...any) {
+		t.Helper()
+		checks++
+		if !ok {
+			t.Errorf(format, args...)
+		}
+	}
+	defer func() {
+		if checks == 0 && !t.Failed() {
+			t.Error("the row asserted nothing")
+		}
+	}()
+
 	ada, grace, id, remote := bothHold(t)
 	path := ticketPath(t, ada, id)
+	first, after, _ := strings.Cut(queued, "+")
+	switch first {
+	case "note":
+		first = after
+	case "merged", "held":
+		field := "size"
+		if first == "held" {
+			field = "goal" // ada writes it too
+		}
+		onRef(t, grace, id, func(c string) string {
+			return fm(t, fm(t, c, field, "GRACE1"), ticket.FieldUpdatedBy, "grace")
+		})
+		setField(t, ada, id, "goal", "ADA1")
+		flush(t, ada)
+		if e, ok := ada.syncer.Pending(id); !ok || (first == "held") != (len(e.Held()) > 0) {
+			t.Fatalf("no %s entry waits: %v %+v", first, ok, e)
+		}
+		first = after
+	}
 	edited := fileOf(t, ada, id) + "- MINE\n"
 	if by == "other by" {
 		edited = fm(t, edited, ticket.FieldUpdatedBy, "somebody")
 	}
 	put(t, path, edited)
-	first, noted := strings.CutPrefix(queued, "note+")
-	if noted || first == "write" {
+	if queued == "write" || strings.HasPrefix(queued, "note+") {
 		write(t, ada, id, func(tk *ticket.Ticket) error {
 			return ticket.AppendNote(tk.Doc(), "n", time.Now(), "ada")
 		})
+	}
+	if first == "write" {
+		first = ""
 	}
 	teammate := func(seen string) {
 		if team == "removed" {
@@ -196,65 +234,84 @@ func pairRow(t *testing.T, queued, next, by, team, when string) {
 		}
 		at := stampOf(t, seen)
 		if team == "later" {
-			at = at.Add(time.Second)
+			at = at.Truncate(time.Second).Add(time.Second)
 		}
 		onRef(t, grace, id, func(c string) string {
 			c = fm(t, fm(t, c, "context", "TEAM"), ticket.FieldUpdatedBy, "grace")
-			return fm(t, c, ticket.FieldUpdatedAt, at.UTC().Format(time.RFC3339))
+			return fm(t, c, ticket.FieldUpdatedAt, ticket.FormatStamp(at))
 		})
 	}
-	if when == "fetched before the queued" {
+	if before {
 		teammate(fileOf(t, ada, id))
 		fetch(t, ada)
 	}
 	// What 'git checkout' brings back after the file left.
 	kept := fileOf(t, ada, id)
-	var later string
-	if first != "write" {
+	var filed string
+	if first != "" {
 		// A refusal leaves the file where it is.
-		if filed, err := entryOps[first](ada, id); err == nil && filed != "" {
-			later = filed
+		if p, err := entryOps[first](ada, id); err == nil {
+			filed = p
 		}
 	}
-	if when != "fetched before the queued" {
+	if !before {
 		teammate(kept)
 		if when == "fetched after it" {
 			fetch(t, ada)
 		}
 	}
-	if first != "write" {
-		if later != "" {
-			if err := os.Remove(later); err != nil {
+	if first != "" {
+		if filed != "" {
+			if err := os.Remove(filed); err != nil {
 				t.Fatal(err)
 			}
 		}
 		put(t, path, kept)
 	}
 
+	file := fileOf(t, ada, id)
 	_, refused := entryOps[next](ada, id)
-	held := settle(t, ada, id)
-
-	// A delete or filing that had the teammate's state takes it along, the
-	// queued delete too where the write after it is refused and it still goes.
-	knowingly := next != "write" && when != "unfetched" ||
-		refused != nil && strings.HasSuffix(queued, "delete") && when == "fetched before the queued"
-	if team == "removed" {
-		if onRemote(t, remote, id) {
-			t.Errorf("the removed ticket is back:\n%s", remoteOf(t, remote, id))
+	if refused != nil {
+		check(errors.Is(refused, ticket.ErrStale), "refused without the reason: %v", refused)
+		check(fileOf(t, ada, id) == file, "refused, and the file changed:\n%s", fileOf(t, ada, id))
+	}
+	held, deleteRefused := false, false
+	for range 4 {
+		for _, r := range flush(t, ada) {
+			held = held || r.Outcome == outbox.Held
+			deleteRefused = deleteRefused || r.Op == outbox.OpDelete && r.Outcome == outbox.Rejected
 		}
+		if _, ok := ada.syncer.Pending(id); !ok || held {
+			break
+		}
+	}
+	_, pending := ada.syncer.Pending(id)
+	check(held || !pending, "neither sent nor held: the entry still waits")
+
+	if team == "removed" {
+		check(!onRemote(t, remote, id), "the removed ticket is back")
 		return
 	}
+	// Only a delete takes the teammate's change along, and only one that had
+	// it: the new one, or the queued one where the write after it was refused.
+	mayDelete := next == "delete" && when != "unfetched" ||
+		refused != nil && strings.HasSuffix(queued, "delete") && before
 	if !onRemote(t, remote, id) {
-		if !knowingly {
-			t.Fatal("the ref is gone, with a change this clone had not seen or did not remove")
-		}
+		check(mayDelete, "the ref is gone, with a change this clone had not seen or did not delete")
 		return
 	}
 	ref := remoteOf(t, remote, id)
-	if !strings.Contains(ref, "TEAM") && !knowingly {
-		t.Errorf("the teammate's text is gone:\n%s", ref)
+	check(strings.Contains(ref, "TEAM"), "the teammate's text is gone:\n%s", ref)
+	if strings.HasPrefix(queued, "merged") || strings.HasPrefix(queued, "held") {
+		check(strings.Contains(ref, "GRACE1"), "the teammate's first change is gone:\n%s", ref)
 	}
-	if next == "write" && refused == nil && !held {
-		has(t, "the remote", ref, "MINE", "ADA")
+	switch {
+	case refused != nil || held:
+	case next == "delete":
+		check(deleteRefused, "the delete was neither carried out nor refused")
+	case next == "write":
+		check(strings.Contains(ref, "MINE") && strings.Contains(ref, "ADA"), "the own write did not arrive:\n%s", ref)
+	default:
+		check(strings.Contains(ref, "MINE"), "the filed ticket did not arrive:\n%s", ref)
 	}
 }
