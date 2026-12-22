@@ -1,7 +1,7 @@
 ---
 id: 01M5ZJ57ARFWR06TS7TJFYHJ39
 title: "Ein Lane-Schreibbefehl aus einem Worktree sagt einmal, wenn der Ref ihn nicht genommen hat, und was zu tun ist"
-status: critique
+status: testing
 ready: true
 creator: BeMuCa
 goal: "Nimmt der Ref einen Schreibbefehl nicht (jemand anders schrieb zuerst), sagt jaira es einmal, klar und mit dem naechsten Schritt (fetch und wiederholen); stimmt der Ref laengst mit der Datei ueberein, kommt keine Meldung."
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:17Z
-updated-at: 2026-12-22T20:35:15Z
+updated-at: 2026-12-22T20:35:58Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-1132898
@@ -31,7 +31,7 @@ round: 5
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "Runde 2: der Digest-Vergleich, DropMilestone im Store-losen Zweig und die doppelte Zeilenenden-Normalisierung sind weg (toLF/sameText); 'jaira pull' meldet ein verlorenes Rennen weiter ohne die neue Pruefung (nicht DoD)"
+review-gaps: "Round 4: forgetLostRace and tellLostRaces read, locked and rewrote lost-races.json each on their own; both go through takeLostRaces now. Left: the lease lookup in CheckFresh costs one git call and saves the one in Record."
 test-verdict: "pass: go test -race refsync/outbox/gitref/cli/tui/release RC=0 auf 92cbaabdd; volle Suite -race gruen auf 0a210ba19; 216 parallele Notizen ohne falsche Meldung"
 hunt-verdict: "fail: 92cbaabdd, 3 change, alle Blocker"
 question: ""

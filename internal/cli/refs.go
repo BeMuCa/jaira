@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -370,38 +369,47 @@ func keepLostRaces(s *ticket.Store, reports []refsync.Report) error {
 	return ticket.WriteAtomic(path, b)
 }
 
-// forgetLostRace takes the filed refusals of a ticket's writes in this tree
-// off the file: a fetch or a pull has just told how they ended, and the filed
-// advice would have the write made twice. Nothing else removes a line untold;
-// a refused delete stays too, for neither command says anything about it.
-func forgetLostRace(root, id string) {
+// takeLostRaces removes the filed refusals that match from the file and
+// returns them.
+func takeLostRaces(match func(refsync.Report) bool) []refsync.Report {
 	path := lostRacesFile()
 	if _, err := os.Stat(path); err != nil {
-		return
+		return nil
 	}
 	unlock, err := ticket.LockFile(path + ".lock")
 	if err != nil {
-		return // told once too often is better than not at all
+		return nil // still on file for the next command
 	}
 	defer unlock()
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return
+		return nil // another command has just told it
 	}
-	var lost []refsync.Report
-	if json.Unmarshal(b, &lost) != nil {
-		return
+	var all, taken, left []refsync.Report
+	_ = json.Unmarshal(b, &all) // an unreadable file goes: it can tell nobody
+	for _, r := range all {
+		if match(r) {
+			taken = append(taken, r)
+		} else {
+			left = append(left, r)
+		}
 	}
-	left := slices.DeleteFunc(lost, func(r refsync.Report) bool {
-		return r.Kind == outbox.KindTicket && r.Op == outbox.OpWrite && r.Root == root && r.ID == id
-	})
 	if len(left) == 0 {
 		_ = os.Remove(path)
-		return
-	}
-	if b, err = json.Marshal(left); err == nil {
+	} else if b, err = json.Marshal(left); err == nil && len(taken) > 0 {
 		_ = ticket.WriteAtomic(path, b)
 	}
+	return taken
+}
+
+// forgetLostRace drops the filed refusals of a ticket's writes in this tree: a
+// fetch or a pull has just told how they ended, and the filed advice would have
+// the write made twice. Nothing else removes a line untold; a refused delete
+// stays too, for neither command says anything about it.
+func forgetLostRace(root, id string) {
+	takeLostRaces(func(r refsync.Report) bool {
+		return r.Kind == outbox.KindTicket && r.Op == outbox.OpWrite && r.Root == root && r.ID == id
+	})
 }
 
 // refGoneLine is what a fetch and a pull say when they lift the refusal of a
@@ -418,24 +426,7 @@ func tellLostRaces() {
 	if openedStore == nil || refs.Usable() != nil || background || g.jsonOut {
 		return
 	}
-	path := lostRacesFile()
-	if _, err := os.Stat(path); err != nil {
-		return
-	}
-	unlock, err := ticket.LockFile(path + ".lock")
-	if err != nil {
-		return
-	}
-	defer unlock()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return // another command has just told it
-	}
-	var lost []refsync.Report
-	if json.Unmarshal(b, &lost) == nil {
-		printReports(lost)
-	}
-	_ = os.Remove(path)
+	printReports(takeLostRaces(func(refsync.Report) bool { return true }))
 }
 
 // refSubject names what an outbox report is about: the key an agent reading
