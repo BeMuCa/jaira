@@ -24,7 +24,11 @@ const at = (repo: string, id: string) => `${repo}/${id}`;
 // What an answer says about the remote; milestone is the one a write was of.
 function sent(repo: string, id: string, t: { push_error?: string; not_queued?: string }, milestone = '') {
   notePush(notices, repo, id, pushFailure(t));
-  if (milestone) noteQueue(queued, repo, id, milestone, t.not_queued);
+  if (milestone) {
+    noteQueue(queued, repo, id, milestone, t.not_queued);
+    // A queued write sends the whole milestone file, so it ends the roadmap's warning too.
+    if (!t.not_queued) noteUnqueued(repo, milestone);
+  }
 }
 
 function landed(repo: string, t: Answer, milestone?: string) {
@@ -78,6 +82,8 @@ export const busyOf = (repo: string, id: string, name: string) => !!under[`${at(
 export const refusalOf = (repo: string, id: string, name: string) => refusals[`${at(repo, id)}/${name}`] ?? '';
 export const noticeOf = (repo: string, id: string) => [moved[at(repo, id)], notices[at(repo, id)]].filter(Boolean).join(' ');
 
+// A write of the milestone itself (roadmap page) has no ticket: it stands under the empty id.
+export const noteUnqueued = (repo: string, milestone: string, message?: string) => noteQueue(queued, repo, '', milestone, message);
 export const unqueuedOf = (repo: string, id: string) => queuedOf(queued, repo, id);
 export const dismissUnqueued = (repo: string, id: string, milestone: string) => noteQueue(queued, repo, id, milestone);
 

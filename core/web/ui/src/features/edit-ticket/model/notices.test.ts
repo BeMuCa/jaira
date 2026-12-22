@@ -36,3 +36,15 @@ test('the failed-push part of an answer leaves out what was not queued', () => {
   assert.equal(pushFailure({ push_error: 'not queued', not_queued: 'not queued' }), '');
   assert.equal(pushFailure({ push_error: 'not queued; remote down', not_queued: 'not queued' }), 'remote down');
 });
+
+test('a roadmap warning, under the empty id, stays apart from the tickets of its repo', () => {
+  const q: Record<string, string> = {};
+  noteQueue(q, 'r', '', 'm1', 'a');
+  noteQueue(q, 'r', '', 'm2', 'b');
+  noteQueue(q, 'r', 'T1', 'm1', 'c');
+  assert.deepEqual(queuedOf(q, 'r', ''), [['m1', 'a'], ['m2', 'b']]);
+  assert.deepEqual(queuedOf(q, 'r', 'T1'), [['m1', 'c']]);
+  noteQueue(q, 'r', '', 'm1');
+  assert.deepEqual(queuedOf(q, 'r', ''), [['m2', 'b']]);
+  assert.deepEqual(queuedOf(q, 'r', 'T1'), [['m1', 'c']]);
+});

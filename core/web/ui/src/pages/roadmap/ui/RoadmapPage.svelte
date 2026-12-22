@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  // Roadmap writes sent, and per milestone the last one answered: of two writes
+  // of one milestone the one sent last decides about its not-queued warning.
+  // Module state like the warnings' store, so it outlives the page too.
+  const sends = { asked: 0, answered: {} as Record<string, number> };
+</script>
+
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import {
@@ -7,6 +14,7 @@
   import { controlOwns, keyTaken } from '@/shared/lib/keys';
   import { message } from '@/shared/lib/message';
   import { createShown } from '@/shared/lib/shown';
+  import { dismissUnqueued, noteUnqueued, pushFailure, unqueuedOf } from '@/features/edit-ticket';
   import { ChoosePlus, ConfirmRemove, ConnectPicker, MilestoneForm } from '@/features/edit-milestone';
   import { picture, same, settle, slotOf, step, targets, RoadmapGraph, type Dir, type Target } from '@/widgets/roadmap-graph';
 
@@ -95,8 +103,21 @@
   // then. A refusal throws; the roadmap is read again either way, because a
   // rename can land while the rest is refused.
   async function write(fn: () => Promise<Written>): Promise<Written | null> {
-    const w = await shown.write(fn);
-    if (w) notice = w.push_error ? `Saved here, but not pushed: ${w.push_error}` : '';
+    const r = repo;
+    const n = ++sends.asked;
+    // Noted inside: the warning is r's even when another repo is shown by then.
+    const w = await shown.write(async () => {
+      const a = await fn();
+      if (a.id && n > (sends.answered[a.id] ?? 0)) {
+        sends.answered[a.id] = n;
+        noteUnqueued(r, a.id, a.not_queued);
+      }
+      return a;
+    });
+    if (w) {
+      const failed = pushFailure(w);
+      notice = failed ? `Saved here, but not pushed: ${failed}` : '';
+    }
     return w;
   }
 
@@ -240,6 +261,9 @@
   {#if loadError}<p class="mark error" role="alert">The roadmap could not be read: {loadError}</p>{/if}
   {#each Object.entries(refused) as [what, why] (what)}
     <div class="mark error" role="alert">{what} failed: {why} <button class="dismiss" onclick={() => delete refused[what]}>Dismiss</button></div>
+  {/each}
+  {#each unqueuedOf(repo, '') as [milestone, text] (milestone)}
+    <div class="mark" role="status">{text} <button class="dismiss" onclick={() => dismissUnqueued(repo, '', milestone)}>Dismiss</button></div>
   {/each}
   {#if notice}<p class="mark" role="status">{notice}</p>{/if}
 

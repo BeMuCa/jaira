@@ -1757,6 +1757,139 @@ test('a refusal on the page outlives another write and goes when the change is s
   assert.equal(await refusals().count(), 0);
 });
 
+// Answers the writes on path as the server does when the ref could not be queued.
+const unqueue = (name: string, path: RegExp, push = '') =>
+  page.route((u) => path.test(u.pathname), async (r) => {
+    const response = await r.fetch();
+    const not_queued = `${name} could not be queued`;
+    await r.fulfill({ response, json: { ...(await response.json()), not_queued, push_error: push ? `${not_queued}; ${push}` : not_queued } });
+  });
+const warnings = () => page.locator('div.mark[role=status]');
+const warned = async () => (await warnings().allInnerTexts()).map((t) => t.replace(/\s*Dismiss$/, ''));
+// Presses Next colour on this milestone and waits for the answer to show.
+async function recolour(m: Road, name: string) {
+  await m.bubble(name).click();
+  const answered = page.waitForResponse((r) => r.url().endsWith('/colour'));
+  await press('Next colour');
+  await answered;
+  await page.waitForTimeout(500);
+}
+
+test('a roadmap warning of a change not queued stays until dismissed or its milestone is queued', async () => {
+  const m = await roadmaps();
+  await unqueue('first', /\/colour$/);
+  await recolour(m, m.a);
+  assert.deepEqual(await warned(), ['first could not be queued']);
+  await unqueue('second', /\/colour$/);
+  await recolour(m, m.b);
+  assert.deepEqual((await warned()).sort(), ['first could not be queued', 'second could not be queued']);
+  await page.unrouteAll();
+  await recolour(m, m.b);
+  assert.deepEqual(await warned(), ['first could not be queued']);
+  await m.bubble(m.b).click();
+  const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
+  await press('Edit');
+  await press('Save');
+  await saved;
+  await page.waitForTimeout(500);
+  assert.deepEqual(await warned(), ['first could not be queued'], 'a write of another milestone');
+  await recolour(m, m.a);
+  assert.deepEqual(await warned(), []);
+  await unqueue('third', /\/colour$/);
+  await recolour(m, m.a);
+  await press('Dismiss');
+  assert.deepEqual(await warned(), []);
+});
+
+test('a push failure beside a change not queued is told once each', async () => {
+  const m = await roadmaps();
+  await unqueue('it', /\/colour$/, 'remote is away');
+  await recolour(m, m.a);
+  assert.deepEqual(await page.locator('p.mark').allInnerTexts(), ['Saved here, but not pushed: remote is away']);
+  assert.deepEqual(await warned(), ['it could not be queued']);
+  assert.equal(await page.getByText('it could not be queued').count(), 1);
+  await page.unrouteAll();
+  await recolour(m, m.b);
+  assert.equal(await page.locator('p.mark').count(), 0);
+  assert.deepEqual(await warned(), ['it could not be queued']);
+  await press('Dismiss');
+  await page.route('**/colour', async (r) => {
+    const response = await r.fetch();
+    await r.fulfill({ response, json: { ...(await response.json()), push_error: 'remote is away' } });
+  });
+  await recolour(m, m.b);
+  assert.deepEqual(await page.locator('p.mark').allInnerTexts(), ['Saved here, but not pushed: remote is away']);
+  assert.deepEqual(await warned(), []);
+});
+
+test('a roadmap warning belongs to its repo', async () => {
+  const m = await roadmaps();
+  await unqueue('late', /\/colour$/);
+  let open = () => {};
+  const gate = new Promise<void>((r) => (open = r));
+  await page.route('**/colour', async (r) => {
+    await gate;
+    await r.fallback(); // on to unqueue; holdBack would go past it
+  });
+  await m.bubble(m.a).click();
+  await press('Next colour');
+  await m.toTwo();
+  const answered = page.waitForResponse((r) => r.url().endsWith('/colour'));
+  open();
+  await answered;
+  await m.untouched();
+  await page.goBack();
+  await m.bubble(m.a).waitFor();
+  assert.deepEqual(await warned(), ['late could not be queued']);
+  await page.evaluate(() => (location.hash = location.hash.replace('/roadmap', '/board')));
+  await page.locator('section.lane').first().waitFor();
+  await page.goBack();
+  await m.bubble(m.a).waitFor();
+  assert.deepEqual(await warned(), ['late could not be queued']);
+});
+
+for (const firstUnqueued of [false, true]) {
+  test(`a late answer of an older write ${firstUnqueued ? 'does not restore' : 'does not clear'} a newer warning`, async () => {
+    const m = await roadmaps();
+    let asked = 0;
+    let open = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    await page.route('**/colour', async (r) => {
+      const mine = ++asked;
+      const response = await r.fetch();
+      if (mine === 1) await gate;
+      const lost = (mine === 1) === firstUnqueued ? { not_queued: 'lost', push_error: 'lost' } : {};
+      await r.fulfill({ response, json: { ...(await response.json()), ...lost } });
+    });
+    const want = firstUnqueued ? [] : ['lost'];
+    await m.bubble(m.a).click();
+    await press('Next colour');
+    await until(() => asked === 1, 'the first write was not sent');
+    const second = page.waitForResponse((r) => r.url().endsWith('/colour'));
+    await press('Next colour');
+    await second;
+    await page.waitForTimeout(500);
+    assert.deepEqual(await warned(), want);
+    const first = page.waitForResponse((r) => r.url().endsWith('/colour'));
+    open();
+    await first;
+    await page.waitForTimeout(500);
+    assert.deepEqual(await warned(), want);
+  });
+}
+
+test('a milestone queued from the ticket panel ends its roadmap warning', async () => {
+  const id = ticket('roadmap member');
+  const m = await roadmaps();
+  await unqueue('panel', /\/colour$/);
+  await recolour(m, m.a);
+  assert.deepEqual(await warned(), ['panel could not be queued']);
+  await address(id);
+  await panel().getByRole('button', { name: 'Change milestones' }).click();
+  await panel().getByRole('checkbox', { name: m.a, exact: true }).click();
+  await until(async () => (await warnings().count()) === 0, 'the roadmap warning stayed');
+});
+
 test('a repo switch clears the roadmap notice', async () => {
   const m = await roadmaps();
   const release = await holdBack('POST', /\/colour$/, true);

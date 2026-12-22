@@ -14,12 +14,13 @@ export function pushFailure({ push_error, not_queued }: { push_error?: string; n
 // What could not be queued, under `${repo}/${id}/${milestone}`. Nothing sends it
 // later, so only a write of that milestone on that ticket that goes through (it
 // queues the whole file) or a dismiss, both with no message, clears it.
+// The id is empty for a write of the roadmap page, which is of no ticket.
 export function noteQueue(queued: Record<string, string>, repo: string, id: string, milestone: string, message?: string) {
   if (message) queued[`${repo}/${id}/${milestone}`] = message;
   else delete queued[`${repo}/${id}/${milestone}`];
 }
 
-// A ticket's not-queued warnings, as [milestone, message].
+// A ticket's not-queued warnings, as [milestone, message]; the roadmap page's under the id ''.
 export function queuedOf(queued: Record<string, string>, repo: string, id: string): [string, string][] {
   const under = `${repo}/${id}/`;
   return Object.entries(queued).flatMap(([k, v]) => (k.startsWith(under) ? [[k.slice(under.length), v]] : []));

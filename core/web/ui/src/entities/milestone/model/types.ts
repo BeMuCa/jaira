@@ -55,9 +55,12 @@ export interface Roadmap {
 
 // What every write answers: the fresh roadmap, the id the write was about, and
 // push_error when the remote could not be reached (the write stands).
+// not_queued says the write could not be queued at all; push_error holds that
+// text too, in front of a push failure.
 export interface Written extends Roadmap {
   id?: string;
   push_error?: string;
+  not_queued?: string;
 }
 
 export type Slot = 'right' | 'below' | 'far';
