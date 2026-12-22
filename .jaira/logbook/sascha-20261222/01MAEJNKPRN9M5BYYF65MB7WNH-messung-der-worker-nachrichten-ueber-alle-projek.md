@@ -1,7 +1,7 @@
 ---
 id: 01MAEJNKPRN9M5BYYF65MB7WNH
 title: "Messung der Worker-Nachrichten ueber alle Projekte mit jaira, nicht nur dieses"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,23 +18,43 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAEEB7HA1E7XJGTN3MHN9YXE
-commits: []
+commits:
+  - 3ee29c07a21bd794dedc0bda14d774904e576c36
+  - 667fef1b7af849531b1aaba4b45d2f13e7390da0
+  - 3da16ce0e1076ca9778be9f4113acbc4afc2dec1
 created-at: 2026-12-22T09:52:38Z
-updated-at: 2026-12-22T10:39:06Z
+updated-at: 2026-12-22T11:39:12Z
 updated-by: Sascha
-claimed-by: NX2CFP-2873607
-claimed-at: 2026-12-22T09:52:57Z
+claimed-by: NX2CFP-642317
+claimed-at: 2026-12-22T10:41:36Z
 outcome-what: "docs/WORKER-MESSAGE-EVAL.md: rules, Haiku and laya measured unchanged on 1634 worker messages of six more projects"
 outcome-why: "HN9YXE had measured this repository only, where rules and prompt were written"
 outcome-resolves: "No foreman (11 of 1634); filter only together with a mandatory needs you: line and the timer"
-review-summary: none
-review-gaps: "none: one page and private scripts outside the repo; old numbers kept on purpose (definition of done 8)"
-test-verdict: "pass: go test ./... green (RC=0); score.py reprints every number of both new tables; rules.py and rubric.md byte-identical to hn9yxe; haiku.py refuses an existing file (RC=1, file untouched); private-text check empty; the change writes nothing in the repo, so no two-writer test"
-hunt-verdict: "fail: 'work waits' leaves out 9 messages Opus marked blocked, 2 of them missed and without a cause; ticket-state line drops 2 likely catches"
+review-summary: "Only docs/WORKER-MESSAGE-EVAL.md changed. It now opens with a second measurement: 1634 old worker messages from six more projects (A-F), sorted by the unchanged rules, Haiku and laya and compared with labels from Opus. Only 11 were for a foreman, so it advises not to build one. Rules and Haiku together held back 14 to 18 of 395 messages where work waits, against 0 or 1 of 49 in this repository, so it advises that filter only with a mandatory 'needs you:' line and the timer. The causes of the misses are listed; the first measurement stays below, unchanged. Full review: all result tables recomputed from the private data and equal, the 18 missed messages read against their causes, left-out boards checked, no private text found."
+review-gaps: |-
+  note: limit: the labels come from Opus alone, no person checked the clear ones; the document says so
+  note: limit: "needs you: would have caught 12 of 18" assumes that every worker really writes the line; how often they would is not measured
+  note: limit: score.py does not print the two "all" columns of the project table; they come from the private sample.py, which rewrites raw.json with the same sample
+test-verdict: "pass: round 2, one page changed; go test ./... green in round 1 (RC=0); counts 581/20/15, 186=177+9 recomputed from the data; private-text check empty"
+hunt-verdict: "pass: bughunt done at 667fef1b7, 0 change, 0 pre-existing"
 round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+review-verdict: "accept: all eight definition-of-done items hold, the numbers recompute exactly, no blocker"
+review-round: 2
+review-verdict-gaps: |-
+  note: limit: the labels come from Opus alone, no person checked the clear ones; the document says so
+  note: limit: "needs you: would have caught 12 of 18" assumes that every worker really writes the line; how often they would is not measured
+  note: limit: score.py does not print the two "all" columns of the project table; they come from the private sample.py, which rewrites raw.json with the same sample
+review-check: |-
+  1. Open /home/alex/projects/.worktrees/jaira-mb7wnh/docs/WORKER-MESSAGE-EVAL.md and read "Recommendation": five points, the first says not to build the foreman (11 of 1634).
+  2. Run: cd ~/.local/share/jaira-measure/mb7wnh && python3 score.py | tail -7
+  3. The first line shows 1634 messages, teamlead 737, foreman 11, file 886, waiting 395.
+  4. The line rules+haiku-run1 shows missed 32, waiting 18, questions 6; rules+haiku-run2 shows 27, 14, 4. The same numbers stand in the table under "Result".
+  5. Read the table "Why messages were missed": eight causes that add up to 18, with no project name and no quoted message.
+  6. Scroll to "This repository alone (HN9YXE)": the old result (487 messages, 0 foreman) is still there.
+question: ""
 ---
 
 # Messung der Worker-Nachrichten ueber alle Projekte mit jaira, nicht nur dieses
@@ -95,3 +115,24 @@ back-count: 1
 - **2026-12-22 10:38 · Sascha** — hunt report: 2 findings, both change, 1 of them a blocker, as notes on MB7WNH | read whole: docs/WORKER-MESSAGE-EVAL.md, .jaira/lanes/in-progress.md (uncommitted, identical to core/lane/builtin/20-in-progress.md) and the private scripts the numbers come from; every number of the two result tables and the project table recomputed and equal; private.py finds nothing in document or ticket; no code in this change, so concurrency only concerns the scripts | not checked: the Opus labels themselves, and Haiku and laya were not run again; the hunter had seen the ticket text (jaira show run in full before the skill was read), so this hunt was not blind to the story
 - **2026-12-22 10:38 · Sascha** — bughunt: done at 3ee29c07a - 2 findings (2 change, 0 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md docs/WORKER-MESSAGE-EVAL.md
 - **2026-12-22 10:38 · Sascha** — fix after hunt 1: 'Arbeit wartet' ist jetzt im Dokument definiert (gleich wie HN9YXE, damit die Zahlen vergleichbar bleiben); die 186 uebrigen blockierten stehen daneben, ihre 2 uebersehenen mit Ursache (20 bzw. 15 von 581). Ticketzustand: 0 von 12 sicher, 2 weitere wahrscheinlich.
+- **2026-12-22 10:39 · Sascha** — waiting: bug hunt round 2 (subagent) since 11:39
+- **2026-12-22 10:40 · Sascha** — hunt report: 0 findings | read as a diff since 3ee29c07a: docs/WORKER-MESSAGE-EVAL.md, .jaira/lanes/in-progress.md (uncommitted, still identical to core/lane/builtin/20-in-progress.md); recounted from the private data and equal: 186 blocked outside the column (177 + 9), their misses 2 and 1, 20 and 15 of 581, 12 + 2 + 4 for the ticket state, and the lane of those 2 is one only a person moves on; private.py finds nothing private in document or ticket | not checked: the Opus labels themselves, and no model was run again; the hunter had seen the ticket text (jaira show ran in full beside loading the skill), so this hunt was not blind to the story
+- **2026-12-22 10:40 · Sascha** — bughunt: done at 667fef1b7 - 0 findings (0 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md docs/WORKER-MESSAGE-EVAL.md
+- **2026-12-22 10:41 · Sascha** — waiting: review (fresh agent, own tab) since 11:41
+- **2026-12-22 10:43 · Sascha** — review: done at 667fef1b7
+- **2026-12-22 10:43 · Sascha** — review: verdict accept, but the move to signoff is refused: .jaira/lanes/in-progress.md is uncommitted and the last hunt (667fef1b7) read it. The file is identical to core/lane/builtin/20-in-progress.md, jaira wrote it itself; the review did not touch it.
+1. (Recommended) put the file back to HEAD (git restore .jaira/lanes/in-progress.md), then jaira move MB7WNH --to signoff. Nothing is lost, jaira update writes the same text again; the board refresh does not belong to this ticket.
+2. commit it with MB7WNH in the subject, then move. It stays in the pull request as a foreign change, and the gate may ask for another hunt.
+3. a person moves it with --force. Quick, but passes the gate by.
+- **2026-12-22 10:44 · Sascha** — waiting: Freigabe eines Menschen, .jaira/lanes/in-progress.md auf HEAD zurueckzusetzen (Option 1); der Auto-Modus hat mir genau das verweigert. since 11:44
+- **2026-12-22 10:52 · Sascha** — report: docs/WORKER-MESSAGE-EVAL.md: 1634 Worker-Nachrichten aus sechs weiteren Projekten gemessen; kein Vorarbeiter (11 von 1634), Filter aus Regeln und Haiku nur mit Pflichtzeile 'needs you:' und Timer (14 bis 18 von 395 wartenden uebersehen) | signoff, context 254k of 1000k, cache warm 60 min after last answer; Branch gepusht, kein PR | offen fuer Alex: Ergebnis annehmen, XT42NY streichen, 'needs you:' zur Pflicht machen
+- **2026-12-22 11:07 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: the labels come from Opus alone, no person checked the clear ones; the document says so
+- note: limit: "needs you: would have caught 12 of 18" assumes that every worker really writes the line; how often they would is not measured
+- note: limit: score.py does not print the two "all" columns of the project table; they come from the private sample.py, which rewrites raw.json with the same sample
+- **2026-12-22 11:09 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-22 11:38 · Sascha** — pr: stopped at the full suite, nothing pushed, no pull request. Tree 3da16ce0e (upstream/master merged in locally, no conflict); the branch changes only docs/WORKER-MESSAGE-EVAL.md and its ticket file, so its Go code is master's.
+Red: core/settings TestUpdateTwoWritersAtOnce (5 s lock timeout) in the full race run and in a rerun of the package; alone 3 of 3 green. core/role TestReapTearsDownWhatTheSetupBuilt/hangs (42 s, limit 20 s) in the full run only; rerun of the package green. All other packages, vet, Windows vet and build, shipped manifest green. Machine load was 30 to 70 on 16 cores, which is the likely cause, not proven. CI on master is green, and CI runs no test job for this branch (ci-code-changed.sh: code=false); web-dist and cockpit were not run here for that reason.
+1. (Recommended) push and open the pull request anyway: a docs-only branch cannot have caused either failure.
+2. rerun the full suite when the machine is quiet, push only on exit 0.
+3. first a ticket for the two load-sensitive tests, then push.
