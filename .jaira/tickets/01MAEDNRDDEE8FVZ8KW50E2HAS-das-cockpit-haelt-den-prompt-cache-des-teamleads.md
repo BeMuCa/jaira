@@ -1,0 +1,81 @@
+---
+id: 01MAEDNRDDEE8FVZ8KW50E2HAS
+title: "Das Cockpit haelt den Prompt-Cache des Teamleads warm, solange Arbeit laeuft"
+status: in-progress
+ready: true
+creator: Sascha
+assignee: Sascha
+goal: "Teamlead und Vorarbeiter verlieren ihren Prompt-Cache nicht, waehrend Arbeit laeuft, und nutzen den Weckruf fuer einen kurzen Blick auf den Stand. Das kostet weniger als ein kalter Cache."
+context: |-
+  Schweigt der Teamlead laenger als eine Stunde, ist sein Prompt-Cache weg, und der naechste Zug schreibt den ganzen Kontext neu.
+  Mit dem Filter (W4KK5T) wecken ihn Worker seltener. Damit laeuft der Cache oefter ab als heute.
+  Idee von Alex 22.12.2026: das Cockpit prueft, wie lange der Cache noch lebt, und schickt bei etwa 10 Minuten Rest eine kleine Lagepruefung. Nicht intensiv.
+  Rechnung nach API-Preisen fuer Opus 5.6 mit 200k Kontext: einmal lesen rund 0,04 Dollar, kalt neu schreiben (1 Stunde TTL) rund 1,60 Dollar. Ein Weckruf ohne Werkzeuge lohnt sich also, auch mehrmals hintereinander. Jeder Werkzeugaufruf liest den Kontext noch einmal.
+  Darum sammelt das Cockpit die Lage selbst und legt sie in den Weckruf; der Agent antwortet kurz.
+  Beim Vorarbeiter auf Haiku kostet ein kalter Cache nur rund einen Cent. Wichtiger ist dort ein kleiner Kontext.
+  Was es gibt: core/mod/builtin/jaira-cockpit/hooks/cache.ts rechnet die Restzeit aus (Abo 60 Minuten, API-Key 5 Minuten), register.tsx hat einen Takt von 60 Sekunden, und guarded() warnt vor dem Schreiben auf einen kalten Cache.
+definition-of-done: "Bleiben dem Cache etwa 10 Minuten und laeuft Arbeit (ein Worker aktiv oder eine Weiterleitung offen), schickt das Cockpit genau einen Weckruf; jeder normale Zug setzt die Uhr zurueck; Test (Entscheidung Alex 22.12.2026)"
+tags:
+  - cockpit
+blocked-by: []
+related:
+  - 01MAECYV6X7JPTVMR5TYW4KK5T
+  - 01MAEDCP4HME4110PWX62AYQY0
+follows: 01MAECYZV0ETHTYEM3JRXT42NY
+commits: []
+created-at: 2026-12-22T08:25:20Z
+updated-at: 2026-12-22T19:58:38Z
+updated-by: Sascha
+claimed-by: NX2CFP-751626
+claimed-at: 2026-12-22T19:46:54Z
+---
+
+# Das Cockpit haelt den Prompt-Cache von Teamlead und Vorarbeiter warm, solange Arbeit laeuft
+
+## Definition of Done
+
+- [x] Bleiben dem Cache etwa 10 Minuten und laeuft Arbeit (ein Worker aktiv oder eine Weiterleitung offen), schickt das Cockpit genau einen Weckruf; jeder normale Zug setzt die Uhr zurueck; Test (Entscheidung Alex 22.12.2026)
+  proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'one wake at 10 minutes left, with the state in it, and none more for the same answer', 'every turn starts the clock over', 'an open question alone counts as work'
+- [x] Der Weckruf enthaelt die Lage schon: Tickets in Arbeit, stehende Worker, offene Fragen; der Agent braucht im Normalfall keinen Werkzeugaufruf und antwortet mit einer Zeile, wenn nichts zu tun ist
+  proof: texts.ts toSessionWarm; core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'one wake at 10 minutes left, with the state in it, ...'
+- [x] Kein Weckruf, wenn keine Arbeit laeuft, der Cache schon kalt ist oder die TTL nur 5 Minuten betraegt; Test
+  proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'no wake where nothing runs and nothing is asked', 'no wake where the cache lives five minutes', 'no wake once the cache is cold: ...'
+- [x] Eine Obergrenze fuer Weckrufe hintereinander ohne echte Arbeit ist gesetzt und einstellbar; Test
+  proof: plugin.json cacheWakes (Vorgabe 3); core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'at most three in a row; a turn of any other kind starts the count over'
+- [-] Gilt fuer Teamlead und Vorarbeiter, nicht fuer Worker, die auf eine Abnahme warten; Test
+  proof: Vorarbeiter XT42NY abgelehnt, 22.12.2026
+- [x] Der Weckruf stellt keine Frage an die Person neu und verdeckt keine offene
+  proof: texts.ts toSessionWarm sagt 'do not ask them again'; core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'no wake where a dialog waits for the person'
+- [x] Kosten gemessen und notiert: Cache-Lesen durch Weckrufe gegen vermiedenes Neuschreiben an einem Arbeitstag
+  proof: Notiz 'Messung vorher': 18.11.2026: 3 Weckrufe 0,11 Dollar gegen 1,01 Dollar vermiedenes Neuschreiben; nachgerechnet aus echten Transkripten
+- [x] Release-Note in core/release/notes/<ID>.md
+  proof: core/release/notes/0E2HAS.md
+- [x] Gilt nur fuer die Teamlead-Session, nicht fuer Worker, die auf eine Abnahme warten; Test
+  proof: register.tsx keepWarm (parentOf === eigene Adresse); core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'a session that carries a ticket is never kept warm', 'no wake where the ticket reports to another session'
+- [x] Kein Weckruf in einen laufenden Zug oder offenen Dialog, bei kleinem Kontext, bei ausgeschoepftem Abo-Fenster oder altem Blick aufs Board; im Zweifel kein Weckruf; Test
+  proof: cache.ts nudgeDue, register.tsx keepWarm; core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the wake that keeps the cache warm' > 'no wake where ...' (12 Faelle)
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] cache.ts: Regel nudgeDue (Restzeit, TTL, Kontextgroesse, Limit erreicht, Obergrenze)
+- [x] board.ts: laufende Tickets aus Tabs und Liste
+- [x] register.tsx: letzter Schritt der Minute, nur Eltern-Session, einmal pro Antwort, Zaehler
+- [x] texts.ts, plugin.json: Weckruf-Text und Einstellung cacheWakes
+- [x] Tests, Release-Note, Messung
+
+## Progress
+- **2026-12-22 10:54 · Sascha** — Der Vorarbeiter (XT42NY) ist seit 22.12.2026 abgelehnt. Alles in diesem Ticket gilt nur noch fuer den Teamlead. Startet nach KG1XQ3, weil beide dieselben Dateien des Cockpits aendern.
+- **2026-12-22 19:46 · Sascha** — start (teamlead 2026-12-22): Branch feat/0e2has sitzt auf feat/j5pzmf (signoff). Bughunt nur auf den eigenen Diff ab feat/j5pzmf. Ziel ist weniger Verbrauch: miss vorher und nachher und schreibe die Zahlen ans Ticket. Findet eine Lane zum zweiten Mal einen Nachbarn derselben Regel, wird die Regel kleiner statt laenger.
+- **2026-12-22 19:47 · Sascha** — parent session: uds:/run/user/1000/cc-socks/9143.sock
+- **2026-12-22 19:51 · Sascha** — decision (worker 2026-12-22): 'Weiterleitung offen' stammt vom abgelehnten Vorarbeiter. Gelesen als: eine Frage steht offen am Ticket (Feld question). Teamlead-Session heisst: ihre Adresse steht als 'parent session' am Ticket. Ohne solches Ticket kein Weckruf.
+- **2026-12-22 19:51 · Sascha** — decision (worker 2026-12-22): Obergrenze Vorgabe 3 (userConfig cacheWakes, 0 = aus). Gemessen an 13 Arbeitstagen: ab 3 bringt jeder weitere Weckruf fast nichts mehr.
+- **2026-12-22 19:51 · Sascha** — Messung vorher (simuliert aus echten Transkripten von drei Teamlead-Sessions, 17.11.-22.12.2026, 13 Tage mit Pausen ueber 60 min; Opus 5.6: Lesen 0,20, Schreiben 1h 8,00 Dollar je MTok). 35-mal lief der Cache ab. Nur wenn ein Worker arbeitet: 3 Weckrufe, 1 kalter Cache vermieden, Kosten 0,11, gespart 1,01 Dollar. Mit dem Filter W4KK5T als Obergrenze gerechnet (gar keine Worker-Nachricht weckt mehr): 10 Weckrufe, 4 vermieden, 0,43 gegen 5,98 Dollar. Grund: meist laeuft der Cache ab, wenn gar nichts laeuft und die Person weg ist. Bei jeder Stille wecken (nicht verlangt, DoD 3 verbietet es) haette bei Obergrenze 3 74 Weckrufe, 3,59 gegen 23,21 Dollar.
+- **2026-12-22 19:58 · Sascha** — Am echten Claude Code 2.1.356 geprueft (Probe-Mod, Haiku): session.info().state ist im Leerlauf 'idle', ein eigener prompt.submit startet einen Zug, und turn.complete kommt mit usage beim selben Mod an. Der Zaehler haengt daran.
+- **2026-12-22 19:58 · Sascha** — Bekannte Grenzen: 1) Startet der Teamlead neu, hat er eine neue Adresse; laufende Tickets nennen die alte, also kein Weckruf bis neue Worker starten. 2) Laeuft ein Subagent der Teamlead-Session selbst, meldet Claude Code 'busy', also kein Weckruf. 3) Ein Zug ohne usage (API-Fehler, Abbruch vor der Antwort) stellt die Cache-Uhr jetzt nicht mehr neu, auch nicht fuer Band und Cache-Waechter.

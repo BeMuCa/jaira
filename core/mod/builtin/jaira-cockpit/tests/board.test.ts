@@ -15,6 +15,8 @@ type World = {
   ran: string[][]
   files: Map<string, string>
   usage: { tokens: number; rateLimits: SessionRateLimit[] }
+  // What this session is doing, as $.session.info() says; idle unless set.
+  state?: 'busy' | 'waiting' | 'unknown'
   tickets: unknown[]
   tabs: { tab_id: string; label: string; agent_status?: string }[]
   // The old worker's pane went away after the tab list was read.
@@ -382,6 +384,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     return (w.sendFails === undefined ? { isDelivered: true } : { isDelivered: false, reason: w.sendFails }) as never
   })
   on('session.id', () => ({ value: w.session ?? 'abcdef123456' }))
+  on('session.info', () => ({ value: w.state === 'unknown' ? {} : { state: { status: w.state ?? 'idle' } } }) as never)
   on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: w.usage.tokens, window: 1_000_000 }, rateLimits: w.usage.rateLimits } }))
   on('fs.exists', ($, e) => ({ value: (hasBoard && e.path === '/repo/.jaira') || (e.path === SPAWN && opts.spawn !== false) || (e.path === SOCKET && opts.socket !== false) || w.files.has(e.path) }))
   on('fs.read', ($, e) => (w.files.has(e.path) ? { value: w.files.get(e.path)! } : { deny: 'no such file' }))
@@ -4408,6 +4411,135 @@ describe('context and cache', () => {
     await answer($)
     const again = await $.ui.mount(BAND)
     expect(await sessionLine(again)).toEqual({ text: 'context 320k | cache 5 min left | start a new session', colors: ['', '', 'error'] })
+  })
+})
+
+// 0E2HAS: the teamlead's cache is kept warm while its tickets are worked on.
+describe('the wake that keeps the cache warm', () => {
+  const OWN = `- **2026-12-22 10:00 · Alex** — parent session: uds:${SOCKET}\n`
+  const warm = (w: World) => w.submitted.filter(x => x.includes('keeps your prompt cache warm'))
+  const go = async (w: World, n: number) => {
+    for (let i = 0; i < n; i++) await w.clock.advance(60_000)
+  }
+  // The teamlead of T8QS1Y, whose worker is at work, after an answer.
+  async function lead($: Test$, on: On) {
+    const w = world(on, { herdr: true })
+    w.tickets = [WORKING]
+    w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'working' }]
+    w.bodies.T8QS1Y = OWN
+    w.usage.tokens = 200_000
+    await startSession($)
+    await answer($)
+    return w
+  }
+  const failed = ($: Test$) => $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 'e', reason: 'error' } as never)
+
+  test('one wake at 10 minutes left, with the state in it, and none more for the same answer', async ($, on) => {
+    const w = await lead($, on)
+    w.tickets.push({ handle: 'K7P2QX', title: 'popup', status: 'human', question: 'Popup or page?', review: {} })
+    w.tickets.push({ handle: 'A3K9QP', title: 'stands', status: 'critique', updated_at: '1970-01-01T00:16:00Z' })
+    w.tabs.push({ tab_id: 'w1:t8', label: 'A3K9QP/worker', agent_status: 'idle' })
+    w.bodies.K7P2QX = OWN
+    w.bodies.A3K9QP = OWN
+    // Both told before, long ago: only the cache is left to wake for.
+    await go(w, 25)
+    await answer($)
+    await go(w, 49)
+    expect(warm(w)).toEqual([])
+    await go(w, 1)
+    expect(warm(w)).toHaveLength(1)
+    expect(warm(w)[0]).toContain('In work: T8QS1Y in-progress\nStanding still: A3K9QP critique\nQuestions open: K7P2QX: Popup or page?\n')
+    expect(warm(w)[0]).toContain('do not ask them again')
+    expect(warm(w)[0]).toContain('call no tool')
+    await go(w, 30)
+    expect(warm(w)).toHaveLength(1)
+  })
+
+  test('every turn starts the clock over', async ($, on) => {
+    const w = await lead($, on)
+    await go(w, 40)
+    await answer($)
+    await go(w, 49)
+    expect(warm(w)).toEqual([])
+    await go(w, 1)
+    expect(warm(w)).toHaveLength(1)
+  })
+
+  test('an open question alone counts as work', async ($, on) => {
+    const w = await lead($, on)
+    w.tabs = []
+    w.tickets = [{ ...WORKING, status: 'human', question: 'A or B?' }]
+    await go(w, 5)
+    await answer($)
+    await go(w, 50)
+    expect(warm(w)).toHaveLength(1)
+  })
+
+  test('at most three in a row; a turn of any other kind starts the count over', async ($, on) => {
+    const w = await lead($, on)
+    for (let i = 0; i < 5; i++) {
+      await go(w, 50)
+      // The answer to a wake, where one came.
+      if (warm(w).length === i + 1) await answer($)
+    }
+    expect(warm(w)).toHaveLength(3)
+    await answer($)
+    await go(w, 50)
+    expect(warm(w)).toHaveLength(4)
+  })
+
+  test('a refused wake is not counted and comes again', async ($, on) => {
+    const w = await lead($, on)
+    w.drops = true
+    await go(w, 53)
+    w.drops = false
+    w.submitted.length = 0
+    await go(w, 1)
+    expect(warm(w)).toHaveLength(1)
+    await go(w, 5)
+    expect(warm(w)).toHaveLength(1)
+  })
+
+  const never: [string, (w: World) => unknown][] = [
+    ['nothing runs and nothing is asked', w => { w.tabs = [] }],
+    ['the worker only waits', w => { w.tabs[0]!.agent_status = 'idle' }],
+    ['only a chat the person opened is at work', w => { w.tabs[0]!.label = 'T8QS1Y/discuss' }],
+    ['the ticket reports to another session', w => { w.bodies.T8QS1Y = '- **2026-12-22 10:00 · Alex** — parent session: uds:/run/lead.sock\n' }],
+    ['the ticket names no parent session', w => { w.bodies.T8QS1Y = '' }],
+    ['the cache lives five minutes', w => { w.usage.rateLimits = [] }],
+    ['a window of the subscription is used up', w => { w.usage.rateLimits = [{ kind: 'five_hour', percentUsed: 100 }] }],
+    ['the context is small', w => { w.usage.tokens = 20_000 }],
+    ['a turn runs', w => { w.state = 'busy' }],
+    ['a dialog waits for the person', w => { w.state = 'waiting' }],
+    ['the engine does not say what the session does', w => { w.state = 'unknown' }],
+    ['the board cannot be read any more', w => { w.listFails = true }],
+  ]
+  for (const [name, set] of never) {
+    test(`no wake where ${name}`, async ($, on) => {
+      const w = await lead($, on)
+      set(w)
+      await go(w, 70)
+      expect(warm(w)).toEqual([])
+    })
+  }
+
+  test('no wake once the cache is cold: a turn that ran past the hour, or one the API never answered', async ($, on) => {
+    const w = await lead($, on)
+    w.state = 'busy'
+    await go(w, 55)
+    await failed($)
+    await go(w, 5)
+    w.state = undefined
+    await go(w, 60)
+    expect(warm(w)).toEqual([])
+  })
+
+  test('a session that carries a ticket is never kept warm', async ($, on) => {
+    const w = await lead($, on)
+    await $.prompt.submit({ text: '/jaira-worker T8QS1Y', origin: { kind: 'composer' } } as never)
+    await answer($)
+    await go(w, 70)
+    expect(warm(w)).toEqual([])
   })
 })
 

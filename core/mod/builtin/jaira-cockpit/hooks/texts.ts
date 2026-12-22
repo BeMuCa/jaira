@@ -369,6 +369,12 @@ export const t = {
     asks.question !== '' ? `question: ${inLine(asks.question, 600)}` : `needs you: ${id} waits in ${asks.lane}`,
   toSessionAsked: (asked: { id: string; question: string }[]) =>
     `jaira-cockpit: ${asked.length === 1 ? 'a question' : `${asked.length} questions`} set on the board and not told here yet - ask the person unless it is yours to decide:\n${asked.map(a => `${a.id}: question: ${inLine(a.question, 600)}`).join('\n')}`,
+  // Keeps the teamlead's cache warm: the state is in it, so it needs no call.
+  toSessionWarm: (x: { running: { id: string; lane: string }[]; still: { id: string; lane: string }[]; asked: { id: string; question: string }[] }) => {
+    const list = (rows: { id: string; lane: string }[]) => rows.map(r => `${r.id} ${r.lane}`).join(', ') || 'none'
+    const asked = x.asked.map(a => `${a.id}: ${inLine(a.question, 120)}`).join('; ') || 'none'
+    return `jaira-cockpit: a look at the board that keeps your prompt cache warm; nobody wrote.\nIn work: ${list(x.running)}\nStanding still: ${list(x.still)}\nQuestions open: ${asked}\nThe person knows the open questions: do not ask them again. Nothing to do: answer with one short line and call no tool.`
+  },
   // The line that wakes the teamlead for a worker nothing moves any more.
   toSessionStalled: (id: string, lane: string, how: string, minutes: number) =>
     `jaira-cockpit: ${id} stands still in ${lane}: its worker's tab is ${how} and nothing new came for ${minutes} min. Read its last note (jaira show ${id} --json), then tell the worker to go on or start a new one.`,
