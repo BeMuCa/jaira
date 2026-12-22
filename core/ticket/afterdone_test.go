@@ -93,7 +93,7 @@ func TestLogbookWaitsForTheAfterDoneChecklist(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = s.Logbook(id, "as-20261214")
+			_, err = s.Logbook(id, "as-20261214", nil)
 			var owes *AfterDoneOpenError
 			if c.refuse {
 				if !errors.As(err, &owes) {

@@ -695,7 +695,7 @@ func TestMilestoneDetail(t *testing.T) {
 	todo := titled(t, m, "Refactor auth middleware")
 	done := titled(t, m, "Add session test harness")
 	old := titled(t, m, "Decide on cookie SameSite policy")
-	if _, err := m.store.Logbook(old, "bc-20200101"); err != nil {
+	if _, err := m.store.Logbook(old, "bc-20200101", nil); err != nil {
 		t.Fatal(err)
 	}
 	ms := milestone.New("round", 45, nowish())

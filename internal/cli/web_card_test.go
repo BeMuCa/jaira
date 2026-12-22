@@ -112,7 +112,7 @@ func TestWebBoardBlockedFlagMeansWaitingOnly(t *testing.T) {
 	toDone(dep)
 	toDone(done)
 	toDone(filed)
-	if _, err := src.s.Logbook(filed, "ada-"+time.Now().Format("20060102")); err != nil {
+	if _, err := src.s.Logbook(filed, "ada-"+time.Now().Format("20060102"), nil); err != nil {
 		t.Fatal(err)
 	}
 	b, err := webSrc(t, dir).Board("", "")
@@ -142,7 +142,7 @@ func TestWebBoardLogbookCards(t *testing.T) {
 	src := webSrc(t, dir)
 	day := time.Now().Format("20060102")
 	for _, x := range []string{id, other} {
-		if _, err := src.s.Logbook(x, "ada-"+day); err != nil {
+		if _, err := src.s.Logbook(x, "ada-"+day, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

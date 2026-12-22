@@ -228,7 +228,18 @@ func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, leas
 	}
 	defer unlock()
 	if old, ok := b.pendingKind(kind, key); ok {
-		e.Lease, e.Base = old.Lease, old.Base
+		// Which lease wins: the queued one, the newer entry carries on from it.
+		// Two cases keep their own. A delete over an unknown base has no merge
+		// to settle it with. A ticket write over a delete has a file that came
+		// back from elsewhere, so its own check knows what it was built on; not
+		// where that found no ref (the write would bring a removed one back),
+		// nor after a merge (the merged file keeps the teammate's updated-by and
+		// can pass for their write).
+		ownLease := op == OpDelete && old.Lease == gitref.NoBase ||
+			kind == KindTicket && op == OpWrite && old.Op == OpDelete && lease != "" && !old.Merged
+		if !ownLease {
+			e.Lease, e.Base = old.Lease, old.Base
+		}
 		e.QueuedAt, e.Merged = old.QueuedAt, old.Merged
 		if e.Migration == nil && e.Lease == "" {
 			e.Migration = old.Migration

@@ -24,7 +24,7 @@ func fileIntoLogbook(t *testing.T, s *ticket.Store, title string, ago int) strin
 		t.Fatal(err)
 	}
 	folder := "as-" + time.Now().AddDate(0, 0, -ago).Format("20060102")
-	if _, err := s.Logbook(tk.ID, folder); err != nil {
+	if _, err := s.Logbook(tk.ID, folder, nil); err != nil {
 		t.Fatal(err)
 	}
 	return tk.ID

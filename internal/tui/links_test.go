@@ -43,7 +43,7 @@ func linksModel(t *testing.T) (*Model, string) {
 	shipped := mk("A child already shipped", "done", map[string]string{ticket.FieldParent: epic}, nil)
 	mk("A grandchild", "todo", map[string]string{ticket.FieldParent: child}, nil)
 	mk("Something it relates to", "todo", nil, map[string][]string{ticket.FieldRelated: {epic}})
-	if _, err := m.store.Logbook(shipped, "as-20260911"); err != nil {
+	if _, err := m.store.Logbook(shipped, "as-20260911", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -516,7 +516,7 @@ func TestAFiledBlockerDoesNotBlockOnTheBoard(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.store.Logbook(blocker.ID, "as-20260911"); err != nil {
+	if _, err := m.store.Logbook(blocker.ID, "as-20260911", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.reload(); err != nil {

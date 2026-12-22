@@ -55,6 +55,11 @@ the ref carries the whole ticket file, so it is readable with no checkout and
 nothing to merge. Refs are outside refs/heads, so the default refspec does not
 carry them and a teammate who does not use jaira sees none of this.
 
+It also sends what waits to be sent, a write made offline for one, and says on
+stderr what was merged or held, or that the remote was not reached. The
+automatic background fetch sends milestones only, and only while no ticket
+or epic waits.
+
 Two milestones that share a name are warned about on stderr, with the rename
 that ends it (--json: milestones_twins); nothing is refused for it.
 
@@ -73,6 +78,12 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			arrivals, err := refs.Incoming()
 			if err != nil {
 				return err
+			}
+			// A typed fetch also sends what waits, in the one flush after the
+			// command. The detached one must not: nobody reads what it merged
+			// or held.
+			if !g.milestonesOnly {
+				refs.SendWaiting()
 			}
 			// Newly assigned first, then everything else: the reason to run
 			// this command is the ticket somebody just handed you.

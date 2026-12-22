@@ -1461,7 +1461,7 @@ func nonZero(t time.Time) any {
 	if t.IsZero() {
 		return nil
 	}
-	return ticket.FormatTime(t)
+	return ticket.FormatStamp(t)
 }
 
 func truncate(s string, n int) string {

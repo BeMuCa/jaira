@@ -329,3 +329,50 @@ func TestWithWorktreeNamesTheWorktreeBesideTheCommitSource(t *testing.T) {
 		})
 	}
 }
+
+// onFiled runs hook when a ticket is filed: after one of a sweep has left and
+// before the next one is looked at.
+type onFiled struct{ hook func(id string) }
+
+func (onFiled) Record(string, []byte) error             { return nil }
+func (r onFiled) RecordFiled(id string, _ []byte) error { r.hook(id); return nil }
+func (onFiled) RecordDelete(string) error               { return nil }
+
+func toTodo(t *testing.T, s *Store, id string) {
+	t.Helper()
+	if _, err := s.Mutate(id, func(tk *Ticket) error { return tk.Doc().SetScalar(FieldStatus, "todo") }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The lane is read once for a whole sweep; a ticket that left it since stays.
+func TestASweepLeavesATicketThatLeftTheLane(t *testing.T) {
+	t.Run("FileLane", func(t *testing.T) {
+		s, ts := trimStore(t, 1)
+		out, kept, err := s.FileLane("done", "bc-20261222", func(tk *Ticket) error {
+			toTodo(t, s, tk.ID)
+			return nil
+		})
+		if err != nil || len(out) != 0 || len(kept) != 0 {
+			t.Fatalf("out %v, kept %v, err %v; want all empty", out, kept, err)
+		}
+		if _, err := os.Stat(ts[0].Path); err != nil {
+			t.Errorf("the moved ticket left the board: %v", err)
+		}
+	})
+	t.Run("TrimLane", func(t *testing.T) {
+		s, ts := trimStore(t, 3)
+		s.Recorder = onFiled{hook: func(id string) {
+			if id == ts[0].ID {
+				toTodo(t, s, ts[1].ID)
+			}
+		}}
+		out, kept, err := s.TrimLane("done", 1, "bc-20261222", "")
+		if err != nil || len(out) != 1 || out[0].ID != ts[0].ID || len(kept) != 0 {
+			t.Fatalf("out %v, kept %v, err %v; want only the oldest filed", out, kept, err)
+		}
+		if _, err := os.Stat(ts[1].Path); err != nil {
+			t.Errorf("the moved ticket left the board: %v", err)
+		}
+	})
+}

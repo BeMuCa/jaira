@@ -41,7 +41,7 @@ func TestLogbookMovesTicketIntoDatedFolder(t *testing.T) {
 	}
 	base := filepath.Base(tk.Path)
 
-	dst, err := s.Logbook(id, "as-20260823")
+	dst, err := s.Logbook(id, "as-20260823", nil)
 	if err != nil {
 		t.Fatalf("Logbook: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestLogbookRefusesNameCollision(t *testing.T) {
 	}
 	base := filepath.Base(tk.Path)
 
-	dst, err := s.Logbook(id, "as-20260823")
+	dst, err := s.Logbook(id, "as-20260823", nil)
 	if err != nil {
 		t.Fatalf("Logbook: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestLogbookRefusesNameCollision(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := s.Logbook(id, "as-20260823"); err == nil {
+	if _, err := s.Logbook(id, "as-20260823", nil); err == nil {
 		t.Fatal("expected Sync to refuse a name collision, got nil error")
 	} else if !strings.Contains(err.Error(), base) {
 		t.Errorf("collision error %q does not name the file %q", err, base)
@@ -107,7 +107,7 @@ func TestRestoreFindsArchivedTicket(t *testing.T) {
 
 func TestRestoreFindsLoggedTicket(t *testing.T) {
 	s, id := syncTestStore(t)
-	dst, err := s.Logbook(id, "as-20260823")
+	dst, err := s.Logbook(id, "as-20260823", nil)
 	if err != nil {
 		t.Fatalf("Logbook: %v", err)
 	}
@@ -141,7 +141,7 @@ func TestRestoreAmbiguousAcrossLogbookFoldersIsRefused(t *testing.T) {
 	}
 	base := filepath.Base(tk.Path)
 
-	dst, err := s.Logbook(id, "as-20260823")
+	dst, err := s.Logbook(id, "as-20260823", nil)
 	if err != nil {
 		t.Fatalf("Logbook: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestRestoreCannotEscapeStore(t *testing.T) {
 // board ticket.
 func TestPathsAndListIgnoreLogbookDir(t *testing.T) {
 	s, id := syncTestStore(t)
-	if _, err := s.Logbook(id, "as-20260823"); err != nil {
+	if _, err := s.Logbook(id, "as-20260823", nil); err != nil {
 		t.Fatalf("Logbook: %v", err)
 	}
 
@@ -277,7 +277,7 @@ func TestLoggedSinceReadsTheWindowNewestFirst(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Logbook(tk.ID, folder); err != nil {
+		if _, err := s.Logbook(tk.ID, folder, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

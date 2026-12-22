@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -154,5 +155,70 @@ func TestAnUnsentWriteIsNotShownAsBehind(t *testing.T) {
 	}
 	if _, err := ada.syncer.Pull(id, false); !errors.Is(err, refsync.ErrUnsent) {
 		t.Errorf("pull over the unsent write: %v, want ErrUnsent", err)
+	}
+}
+
+// pullWhileHeld pulls id while somebody holds its lock, renames from to to once
+// the pull waits for it or is back already, and lets go.
+func pullWhileHeld(t *testing.T, ada side, id, from, to string) error {
+	t.Helper()
+	unlock, err := ada.store.Lock(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := ada.syncer.Pull(id, false)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		done <- err
+	case <-time.After(2 * time.Second):
+	}
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+	unlock()
+	return <-done
+}
+
+// A pull that found the file behind waits for whoever holds the ticket. A file
+// filed away in that time is not written back beside the archived one.
+func TestAPullDoesNotWriteBackAFiledTicket(t *testing.T) {
+	ada, _, _ := twoSides(t)
+	id, file := sentTicket(t, ada, "filed beside")
+	moveRef(t, ada, id)
+	if err := os.MkdirAll(ada.store.ArchiveDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	err := pullWhileHeld(t, ada, id, file.Path, filepath.Join(ada.store.ArchiveDir(), filepath.Base(file.Path)))
+	if !errors.Is(err, ticket.ErrNotFound) {
+		t.Errorf("pull = %v, want ErrNotFound", err)
+	}
+	if _, err := os.Stat(file.Path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the ticket is back on the board (stat: %v)", err)
+	}
+}
+
+// A pull that waits for whoever holds the ticket finds the file again when it
+// was renamed in that time, as another pull does after a title change.
+func TestAPullFindsAFileRenamedWhileItWaited(t *testing.T) {
+	ada, _, _ := twoSides(t)
+	id, file := sentTicket(t, ada, "renamed beside")
+	moveRef(t, ada, id)
+	renamed := filepath.Join(filepath.Dir(file.Path), ticket.Filename(id, "another title"))
+	if err := pullWhileHeld(t, ada, id, file.Path, renamed); err != nil {
+		t.Fatalf("pull: %v", err)
+	}
+	got, err := ada.store.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "todo" || got.Path != file.Path {
+		t.Errorf("status %q at %s, want the ref's todo at %s", got.Status, got.Path, file.Path)
+	}
+	if _, err := os.Stat(renamed); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the renamed file is still there beside it (stat: %v)", err)
 	}
 }
