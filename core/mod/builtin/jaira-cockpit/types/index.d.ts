@@ -57,7 +57,7 @@ declare module 'claude-code' {
       upgrade: { from: string; to: string; preview: string } | null
       // Tickets with messages held back and not read yet: this mirrors
       // hooks/filter.ts heldOf.
-      held: { id: string; n: number }[]
+      held: { id: string; n: number; byModel?: number }[]
       // The last thing a button did, shown under the band until the next.
       notice: string | null
       // What the message pane shows: an error, or an explanation, whole.

@@ -16,8 +16,8 @@ import { endsAsking, isFailure, needsYouOf, QUESTION_MARK, statusLineOf } from '
 // itself. unclear: neither is certain.
 export type Kind = 'needed' | 'interim' | 'unclear'
 
-// Where each kind goes, in this one place. unclear wakes the teamlead as
-// long as nobody cheaper reads it first.
+// Where each kind goes, in this one place. unclear wakes the teamlead unless
+// the person has Haiku read it first (haiku.ts) and it says to file it.
 export const ROUTE: Record<Kind, 'teamlead' | 'keep'> = { needed: 'teamlead', interim: 'keep', unclear: 'teamlead' }
 
 // What the person did in the cockpit and what came of it. The teamlead is

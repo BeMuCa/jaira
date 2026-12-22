@@ -1,6 +1,7 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { HAIKU_RULES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { durationOf, stoneSize } from '../hooks/overview.ts'
 import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing } from '../hooks/threads.ts'
@@ -63,6 +64,9 @@ type World = {
   // When set, every cheap-model call waits here, in order, answering with
   // what w.model held when it was made.
   modelHeld?: (() => void)[]
+  // Haiku's answer about an unclear message, and the requests it was sent.
+  haiku?: (prompt: string) => object | Promise<object>
+  haikuAsked: Record<string, unknown>[]
   filled: string[]
   store: Map<string, unknown>
   // A key prefix whose writes the store refuses with an error.
@@ -231,6 +235,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     paneGone: false,
     paneStates: [],
     held: undefined,
+    haikuAsked: [],
     agents: [],
     oldJaira: false,
     boards: {},
@@ -537,6 +542,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('agent.list', () => ({ value: w.agents }) as never)
   on('model.complete', async ($, e) => {
     const prompt = (e as { prompt: string }).prompt
+    if ((e as { system?: string }).system === HAIKU_RULES) {
+      w.haikuAsked.push(e as never)
+      return { value: await w.haiku!(prompt) } as never
+    }
     // Explain on one note is a call of its own, answered from its own field
     // and never held: the counts and the holds below are Translate's.
     if (prompt.startsWith('A person decides whether to accept')) {
@@ -1244,9 +1253,93 @@ describe('waiting for you', () => {
     expect(w.submitted).toEqual([])
     const ui = await $.ui.render(BAND)
     expect(JSON.stringify(ui)).toContain('Held back:')
-    expect(JSON.stringify(ui)).toContain('T8QS1Y 1')
+    expect(JSON.stringify(ui)).toContain('T8QS1Y 1 (1 by rule)')
     await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(JSON.stringify(await $.ui.render(BAND))).not.toContain('Held back:')
+  })
+
+  // DWWQMQ: what the rules leave unclear, Haiku reads - once the person's settings say so.
+  const UNCLEAR = 'T8QS1Y: the parser reads both forms, step 3 of 5 is done.'
+  const filed = (model = 'claude-haiku-5-5', text = 'FILE') => ({ isAnswered: true, text, model, usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } })
+  const switchOn = (w: World) => w.files.set('/home/a/.jaira/settings.json', '{"message-filter":"haiku"}')
+  const receive = ($: Test$, text: string) => $.session.receive({ origin: { kind: 'peer' } as never, text }) as Promise<{ consumed?: string }>
+
+  test('an unclear message Haiku files is held back, and says that Haiku did, by the model\'s name', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    w.haiku = () => filed()
+    await startSession($)
+    expect((await receive($, UNCLEAR)).consumed).toContain('T8QS1Y')
+    await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')
+    // One request of its own: the alias, the rules, the message, nothing else.
+    expect(w.haikuAsked).toHaveLength(1)
+    const { model, system, prompt, tools, from, maxTokens, timeoutMs } = w.haikuAsked[0]!
+    expect([model, system, prompt, tools, from, maxTokens, timeoutMs]).toEqual(['haiku', HAIKU_RULES, `<message>\n${UNCLEAR}\n</message>`, undefined, undefined, 16, 10_000])
+    expect(JSON.stringify(await $.ui.render(BAND))).toContain('T8QS1Y 2 (1 by rule, 1 by Haiku)')
+    const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(text).toContain('held back by claude-haiku-5-5')
+    expect(text).toContain('held back by rule')
+    expect(text).toContain(UNCLEAR)
+  })
+
+  const wakes: [string, (prompt: string) => object][] = [
+    ['it says WAKE', () => filed(undefined, 'WAKE')],
+    ['it is unsure', () => filed(undefined, 'UNSURE')],
+    ['it says more than the word', () => filed(undefined, 'FILE, I think')],
+    ['it does not answer in time', () => ({ isAnswered: false, reason: 'aborted' })],
+    ['there is no network', () => ({ isAnswered: false, reason: 'api-error' })],
+    ['the call is refused', () => { throw new Error('blocked model') }],
+    ['Haiku 4.5 answered', () => filed('claude-haiku-4-5')],
+  ]
+  for (const [name, haiku] of wakes) {
+    test(`an unclear message wakes the teamlead where ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      switchOn(w)
+      w.haiku = haiku
+      await startSession($)
+      expect((await receive($, UNCLEAR)).consumed).toBeUndefined()
+      expect(w.haikuAsked).toHaveLength(1)
+    })
+  }
+
+  test('without the setting nobody is asked, and unclear wakes as before', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.haiku = () => filed()
+    await startSession($)
+    expect((await receive($, UNCLEAR)).consumed).toBeUndefined()
+    expect((await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')).consumed).toBeDefined()
+    expect(w.haikuAsked).toEqual([])
+  })
+
+  test('what the rules or the ticket decide is never put to Haiku', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    w.haiku = () => filed()
+    await startSession($)
+    const about = (id: string) => UNCLEAR.replace('T8QS1Y', id)
+    for (const text of ['needs you: start the service for T8QS1Y', 'T8QS1Y: keep the old flag?', 'T8QS1Y: go test failed in core/move.', about('K7P2QX'), about('MG677R')]) {
+      expect((await receive($, text)).consumed).toBeUndefined()
+    }
+    expect(w.haikuAsked).toEqual([])
+  })
+
+  test('two messages at once are each judged by their own answer', async ($, on) => {
+    const w = world(on, { herdr: true })
+    switchOn(w)
+    const answers: (() => void)[] = []
+    w.haiku = async prompt => {
+      await new Promise<void>(go => answers.push(go))
+      return filed(undefined, prompt.includes('step 3') ? 'FILE' : 'WAKE')
+    }
+    await startSession($)
+    const both = [receive($, UNCLEAR), receive($, 'T8QS1Y: the parser reads both forms, step 4 of 5 is done.')]
+    for (let i = 0; i < 20 && answers.length < 2; i++) await w.clock.settle()
+    expect(answers).toHaveLength(2)
+    answers[1]!()
+    answers[0]!()
+    const [first, second] = await Promise.all(both)
+    expect(first!.consumed).toBeDefined()
+    expect(second!.consumed).toBeUndefined()
   })
 
   test('a tab spawn.sh opened runs no reap.sh, though its role line comes only after the start', async ($, on) => {

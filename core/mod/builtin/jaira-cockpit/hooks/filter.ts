@@ -15,10 +15,11 @@ type SessionAppendInput = Args<'session.append'>
 // `seen` is set once /cockpit report or the report tool has shown it: read
 // once, in any session of the project, it is no longer news. Reports kept
 // before the flag existed have none and count as unseen. `held` is set on a
-// message that never reached the conversation (triage.ts); `brief` on one the
+// message that never reached the conversation (triage.ts), `by` the model that
+// held it back, absent where a rule did; `brief` on one the
 // cockpit wrote itself about a press of the person, as it is told later. `told`
 // is set once a later message carried word of it, and names that message.
-export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; brief?: string; told?: string }
+export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; by?: string; brief?: string; told?: string }
 
 const PREFIX = 'report:'
 // The store holds 4 MiB of JSON in all: 20 tickets of 10 reports of 12,000
@@ -97,12 +98,18 @@ export function asideOf(rows: ReadonlyArray<readonly [string, Report[]]>, sessio
 const HELD_SHOWN_MS = 24 * 60 * 60_000
 
 // The band's row: how many held messages of each ticket nobody has read,
-// most recent ticket first.
-export function heldOf(rows: ReadonlyArray<readonly [string, Report[]]>, now: number): { id: string; n: number }[] {
+// most recent ticket first, and how many of them the model held back.
+export function heldOf(rows: ReadonlyArray<readonly [string, Report[]]>, now: number): { id: string; n: number; byModel?: number }[] {
   return rows
-    .map(([k, reports]) => ({ id: ticketOfKey(k), n: reports.filter(r => r.held === true && r.brief === undefined && r.seen !== true && now - Date.parse(r.at) < HELD_SHOWN_MS).length }))
+    .map(([k, reports]) => {
+      const held = reports.filter(r => r.held === true && r.brief === undefined && r.seen !== true && now - Date.parse(r.at) < HELD_SHOWN_MS)
+      return { id: ticketOfKey(k), n: held.length, byModel: held.filter(r => r.by !== undefined).length }
+    })
     .filter(x => x.n > 0)
 }
+
+// Who held a message back, a rule or the model by its name; '' where nobody did.
+export const heldLabel = (r: Report) => (r.held !== true ? '' : r.brief !== undefined ? words.held : words.heldBy(r.by))
 
 export function clipReport(text: string): string {
   return text.length <= REPORT_CHARS ? text : `${text.slice(0, REPORT_CHARS)}\n[… cut at ${REPORT_CHARS} characters]`
@@ -174,7 +181,7 @@ export function showReport(ticket: string, kept: readonly Report[], all: boolean
   if (reports.length === 0) return words.nothingNew(ticket, kept.length)
   return reports
     .map((r, i) => {
-      const head = [ticket, `${i + 1} ${words.of} ${reports.length}`, stamp(r.at), r.origin, r.held === true ? words.held : '', r.session ? `session ${r.session}` : '']
+      const head = [ticket, `${i + 1} ${words.of} ${reports.length}`, stamp(r.at), r.origin, heldLabel(r), r.session ? `session ${r.session}` : '']
         .filter(p => p !== '')
         .join(' · ')
       return `── ${head} ──\n${body(r.text)}`

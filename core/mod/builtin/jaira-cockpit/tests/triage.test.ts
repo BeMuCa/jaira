@@ -4,6 +4,7 @@ import { stalledOf } from '../hooks/board.ts'
 import { digest } from '../hooks/digest.ts'
 import { peerText } from '../hooks/frame.ts'
 import { capped, HELD_PER_TICKET, heldOf, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
+import { cutForHaiku, HAIKU_ANSWER_TOKENS, HAIKU_RULES, haikuPrompt, isFiled, isHaikuOn, isMeasured, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { kindOf, ROUTE } from '../hooks/triage.ts'
 
 // What another session's message looks like when it arrives.
@@ -259,6 +260,35 @@ describe('peerText', () => {
   test('anything else is no such message', () => expect(peerText('K7P2QX: hello')).toBeUndefined())
 })
 
+describe('what Haiku is asked', () => {
+  const tokensAtMost = (text: string) => new TextEncoder().encode(HAIKU_RULES + haikuPrompt(text)).length
+  test('whatever a message is written in, the request stays under 3000 tokens', () => {
+    // A token is at least a byte, which bounds the message; the rules are plain
+    // English, where a token is more than three bytes.
+    expect(new TextEncoder().encode(HAIKU_RULES).length / 3 + MESSAGE_BYTES + 60 + HAIKU_ANSWER_TOKENS).toBeLessThan(3000)
+    for (const unit of ['a', 'ж', '漢', '🎉', 'x\r\n']) {
+      expect(tokensAtMost(unit.repeat(20_000)) - tokensAtMost('')).toBeLessThan(MESSAGE_BYTES + 1)
+    }
+  })
+  test('a long message keeps its beginning and its end, no character cut in half; a short one is whole', () => {
+    const cut = cutForHaiku(`BEGIN${'🎉'.repeat(5000)}END`)
+    expect(cut).toMatch(/^BEGIN🎉+\n\[\.\.\. middle left out \.\.\.\]\n🎉+END$/u)
+    for (const text of ['', 'a\r\nb', 'ж'.repeat(MESSAGE_BYTES / 2)]) expect(cutForHaiku(text)).toBe(text)
+  })
+  test('only the one word files a message', () => {
+    for (const yes of ['FILE', ' FILE\n', 'FILE.']) expect(isFiled(yes)).toBe(true)
+    for (const no of ['', 'WAKE', 'UNSURE', 'file', 'FILE or WAKE', 'WAKE\nFILE', 'FILE - it waits', 'PROFILE']) expect(isFiled(no)).toBe(false)
+  })
+  test('Haiku 4.5 and any other model file nothing, a later Haiku does', () => {
+    for (const yes of ['claude-haiku-5-5', 'claude-haiku-6', 'us.anthropic.claude-haiku-5-5-v1:0', 'claude-haiku-40']) expect(isMeasured(yes)).toBe(true)
+    for (const no of ['', 'claude-haiku-4-5', 'claude-haiku-4-5-20251001', 'claude-sonnet-5-6']) expect(isMeasured(no)).toBe(false)
+  })
+  test('it is asked only where the settings say so', () => {
+    expect(isHaikuOn('{"message-filter":"haiku"}')).toBe(true)
+    for (const no of [undefined, '', '{', 'null', '{}', '{"message-filter":"rules"}', '{"message-filter":true}']) expect(isHaikuOn(no)).toBe(false)
+  })
+})
+
 describe('the kept messages', () => {
   const at = '2026-12-22T09:00:00Z'
   const row = (held: boolean, n: number): Report => ({ at, origin: 'peer', session: '', text: `${n}`, ...(held ? { held } : {}) })
@@ -273,7 +303,7 @@ describe('the kept messages', () => {
   })
   test('the band counts what is held, unread and of the last day', () => {
     const rows = [['report:/repo:K7P2QX', [row(true, 1), row(false, 2), { ...row(true, 3), seen: true }]], ['report:/repo:T8QS1Y', [row(false, 1)]]] as const
-    expect(heldOf(rows as never, Date.parse(at) + 60_000)).toEqual([{ id: 'K7P2QX', n: 1 }])
+    expect(heldOf(rows as never, Date.parse(at) + 60_000)).toEqual([{ id: 'K7P2QX', n: 1, byModel: 0 }])
     expect(heldOf(rows as never, Date.parse(at) + 25 * 60 * 60_000)).toEqual([])
   })
 })

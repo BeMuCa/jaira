@@ -348,7 +348,7 @@ export const t = {
   // The band's row for messages kept without a turn, and what the chat says
   // where the engine shows a reason.
   heldTitle: 'Held back:',
-  heldCount: (id: string, n: number) => `${id} ${n}`,
+  heldCount: (id: string, n: number, byModel = 0) => `${id} ${n} (${[...(n > byModel ? [`${n - byModel} by rule`] : []), ...(byModel > 0 ? [`${byModel} by Haiku`] : [])].join(', ')})`,
   heldMore: (n: number) => `+${n} more: /cockpit report`,
   heldReason: (id: string) => `interim report on ${id} held back - /cockpit report ${id}`,
   // Leads a message about a ticket that waits for somebody.
@@ -374,6 +374,7 @@ export const filterWords = {
   marker: '[shortened by jaira-cockpit]',
   needsYou: 'needs you',
   held: 'held back',
+  heldBy: (model?: string) => `held back by ${model ?? 'rule'}`,
   aside: (items: string[]) => `[jaira-cockpit] Meanwhile, nothing for you to do: ${items.join('; ')}`,
   heldReports: (counts: string[]) => `interim reports held back (/cockpit report <id>): ${counts.join(', ')}`,
   fullReport: 'full report',

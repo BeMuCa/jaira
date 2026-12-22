@@ -11,18 +11,19 @@ import {
 import { cacheView, dollars, guard, isPersonsPrompt, ttlMs, windowsUsed } from './cache.ts'
 import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
 import {
-  agentName, AGENT_ORIGINS, asideOf, capped, clipReport, heldOf, DIGESTED, isAgentReport, isAside, isUnscoped, keyOf, listReports, NOTIFICATION,
+  agentName, AGENT_ORIGINS, asideOf, capped, clipReport, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnscoped, keyOf, listReports, NOTIFICATION,
   projectKeys, reportArgs, rewriteRow, showReport, stamp, TICKETS, type Report,
 } from './filter.ts'
 import { body, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, stoneOf, workerKey, workersOf } from './overview.ts'
+import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
   acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
-import { filterWords, overviewWords, t } from './texts.ts'
+import { overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf, type Written } from './asks.ts'
 import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
@@ -307,8 +308,10 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   }
   const asks = await asksOn($, ticket)
   // A background task that ended is no worker reporting on its way.
-  if (origin !== 'task-notification' && asks !== 'unread' && ROUTE[kindOf(body(said), asks !== undefined)] === 'keep') {
-    await keep($, ticket, { ...row, held: true })
+  const kind = origin === 'task-notification' || asks === 'unread' ? 'needed' : kindOf(body(said), asks !== undefined)
+  const by = kind === 'unclear' ? await filedBy($, body(said)) : undefined
+  if (by !== undefined || ROUTE[kind] === 'keep') {
+    await keep($, ticket, { ...row, held: true, ...(by === undefined ? {} : { by }) })
     await refreshHeld($)
     follow()
     return { held: ticket }
@@ -329,6 +332,19 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   const own = question === '' ? /^needs you: .*$/m.exec(line)?.[0] : undefined
   const rest = own === undefined ? line : line.replace(`${own}\n`, () => '')
   return { text: text.replace(said, () => `${own ?? t.asksFirst(ticket, { question, lane })}\n${rest}`) }
+}
+
+// Haiku's word on a message the rules leave unclear: the model that said to
+// file it, by the name the answer carries; undefined for anything else - not
+// switched on, unsure, no answer in time, no network - and the message wakes.
+async function filedBy($: EngineInterface, said: string): Promise<string | undefined> {
+  if (!isHaikuOn(await settingsJson($))) return undefined
+  try {
+    const r = await $.model.complete({ model: HAIKU, system: HAIKU_RULES, prompt: haikuPrompt(said), maxTokens: HAIKU_ANSWER_TOKENS, timeoutMs: HAIKU_TIMEOUT_MS })
+    return r.isAnswered && isMeasured(r.model ?? '') && isFiled(r.text) ? r.model : undefined
+  } catch {
+    return undefined
+  }
 }
 
 // What the ticket a message is about waits for by itself; undefined: nothing,
@@ -3271,7 +3287,7 @@ export const register: Register = (on, options) => {
           ? (
             <Box flexDirection="row">
               <Text dimColor>{t.heldTitle} </Text>
-              {held.slice(0, BAND_TICKETS).map(x => <Button key={`held-${x.id}`} label={t.heldCount(x.id, x.n)} onPress={() => void openTicket($, x.id)} />)}
+              {held.slice(0, BAND_TICKETS).map(x => <Button key={`held-${x.id}`} label={t.heldCount(x.id, x.n, x.byModel)} onPress={() => void openTicket($, x.id)} />)}
               {held.length > BAND_TICKETS ? <Text dimColor> {t.heldMore(held.length - BAND_TICKETS)}</Text> : null}
             </Box>
           )
@@ -3769,7 +3785,7 @@ export const register: Register = (on, options) => {
         {kept.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : null}
         {kept.map((r, i) => (
           <Box key={`r-${i}`} flexDirection="column">
-            <Text dimColor>── {stamp(r.at)} · {r.origin}{r.held === true ? ` · ${filterWords.held}` : ''} ──</Text>
+            <Text dimColor>── {stamp(r.at)} · {r.origin}{r.held === true ? ` · ${heldLabel(r)}` : ''} ──</Text>
             <Text>{body(r.text)}</Text>
           </Box>
         ))}
