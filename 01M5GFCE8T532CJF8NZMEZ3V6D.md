@@ -25,7 +25,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-10-22T00:15:11Z
-updated-at: 2026-12-22T08:13:07Z
+updated-at: 2026-12-22T08:13:12Z
 updated-by: Sascha
 ---
 
@@ -50,3 +50,4 @@ updated-by: Sascha
 
 ## Progress
 - **2026-12-22 08:13 · Sascha** — Sascha took this ticket over from Berk
+- **2026-12-22 08:13 · Sascha** — Entscheidung Alex 22.12.2026: Alex uebernimmt das Ticket von Berk; Start nach 1K3RA8, weil beide den Schreibweg in core/ticket aendern. Neuer Fall vom selben Tag: ein Teamlead legte ein Ticket an und wollte sofort DoD-Punkte und eine Entscheidung nachtragen. 'jaira dod --add' und 'jaira note' lehnten im Haupt-Checkout ab ('pull it first'). Ein pull dort legt eine Kopie an, die den Ref verdeckt. Bis die Worker selbst gepullt hatten, stand die Entscheidung nur im Chat, und sie begannen ohne sie.
