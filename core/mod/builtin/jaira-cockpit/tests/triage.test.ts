@@ -234,6 +234,13 @@ describe('what the teamlead reads', () => {
     expect(digest(`K7P2QX: ${LONG}Shall the second read go?`)!.line).toContain('Shall the second read go?')
   })
 
+  for (const end of ['?', '?!', '?)', '?…', '?**']) {
+    test(`a long question keeps its end: ${end}`, () => {
+      const { line } = digest(`K7P2QX: read once now.\n${LONG}\n${'the header is read and handed on, '.repeat(12)}so shall X be dropped${end}`)!
+      expect(line).toContain(`so shall X be dropped${end}`)
+    })
+  }
+
   test('a long report keeps its first line, where it stands and what needs a person', () => {
     const { line } = digest(`K7P2QX: the header is read once now.\n${LONG}\nneeds you: accept it\njaira: K7P2QX in-progress -> signoff · branch: feat/k7p2qx · commits: a..b (2) · gates: ok · notes: 1 · verdict: approve`)!
     expect(line).toBe('[shortened by jaira-cockpit] K7P2QX · in-progress → signoff · approve · feat/k7p2qx · commits a..b (2) · gates ok · notes 1\nK7P2QX: the header is read once now.\nneeds you: accept it\nfull report: /cockpit report K7P2QX')

@@ -1,5 +1,5 @@
 import { pullRequestsIn } from './board.ts'
-import { isFailure, needsYouOf, QUESTION_MARK, statusLineOf } from './digest.ts'
+import { endsAsking, isFailure, needsYouOf, QUESTION_MARK, statusLineOf } from './digest.ts'
 
 // Which message from another agent is worth a turn of the teamlead's model.
 // A turn costs its whole context, so an interim report ("testing done.
@@ -42,10 +42,7 @@ const NO_QUESTIONS = /(?:no (?:open )?questions?|keine (?:offenen )?fragen?|во
 const ASKS = words('question*, frage*, вопрос*, decision*, decide*, entscheid*, реши*, решени*')
 // An address is quoted, not said, but for the question it stands at the end of
 // ("merge https://…/pull/12?").
-const withoutAddress = (url: string) => {
-  const mark = url.lastIndexOf('?')
-  return mark >= 0 && !/[\p{L}\p{N}]/u.test(url.slice(mark)) ? ' ? ' : ' '
-}
+const withoutAddress = (url: string) => (endsAsking(url) ? ' ? ' : ' ')
 // Not said of anything: the ticket a phrase begins with.
 const HANDLE = /^\s*[0-9A-Z]{6}(?![\p{L}\p{N}])/u
 // Two searches and not one pattern across the text: that one would try every

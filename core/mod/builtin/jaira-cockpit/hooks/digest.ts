@@ -173,7 +173,7 @@ export function digest(text: string): { ticket: string; line: string } | undefin
   const out = [
     `${words.marker} ${[ticket, stands].filter(p => p !== undefined).join(' · ')}`,
     ...(core === '' ? [] : [core]),
-    ...asked.map(l => (l.length > 300 && l.endsWith('?') ? `…${l.slice(-299)}` : clip(l, 300))),
+    ...asked.map(l => (l.length > 300 && endsAsking(l) ? `…${l.slice(-299)}` : clip(l, 300))),
     ...(status === undefined && last !== undefined && !asked.includes(last) ? [clip(last, 200)] : []),
     ...(needs === undefined ? [] : [`${words.needsYou}: ${needs}`]),
     `${words.fullReport}: /cockpit report ${ticket}`,
@@ -184,6 +184,8 @@ export function digest(text: string): { ticket: string; line: string } | undefin
 // A question mark that asks, whatever stands after it ("?!", "?,", "?…"): any
 // but one inside a word, as in an address (`?a=1`) or code (`a?.b`).
 export const QUESTION_MARK = /\?(?!\.?[\p{L}\p{N}])/u
+// Whether nothing is said after the last question mark ("…dropped?**").
+export const endsAsking = (s: string) => s.includes('?') && !/[\p{L}\p{N}]/u.test(s.slice(s.lastIndexOf('?')))
 // A line that asks: with such a mark, an "open question:" without one, or a
 // numbered option.
 const ASKED = new RegExp(`${QUESTION_MARK.source}|${/^(?:[-*]\s+)?(?:open question|offene frage|question|frage|вопрос)(?!\p{L}).*:|--question\s|^\d+[.)]\s/.source}`, 'iu')

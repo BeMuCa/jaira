@@ -177,6 +177,9 @@ const REAP_EVERY_MS = 10 * 60_000
 // was taken, and which questions were marked as told by then - what came after
 // it, it says nothing about.
 let lastLook: { boards: { name?: string; lanes: string; list: string }[]; isWhole: boolean; tabs: Tab[]; at: number; asked: string[] } | undefined
+// The look wakeForQuestions judged last: where the board is no longer read, an
+// old one says nothing new about what is still asked.
+let judged: typeof lastLook
 const STALLED_PREFIX = 'stalled:'
 const ASKED_PREFIX = 'asked:'
 // Questions seen on the board and not told yet, and since when: the worker
@@ -696,7 +699,8 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
 // is to say goes as for a worker that stands still.
 async function wakeForQuestions($: EngineInterface): Promise<void> {
   if (await carries($)) return
-  if (!board || lastLook === undefined) return
+  if (!board || lastLook === undefined || lastLook === judged) return
+  judged = lastLook
   const now = await $.clock.now()
   const open = lastLook.boards.flatMap(b => questionsOf(b.list, me))
   // Answered: the same question asked again later is a new one.

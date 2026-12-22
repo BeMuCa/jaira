@@ -3820,6 +3820,31 @@ describe('a ticket that waits for somebody', () => {
     expect(asked(w)).toEqual([])
   })
 
+  test('a board that is no longer read asks nothing: not what was answered since, nor twice what was told', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    asks(w, { question: 'A or B?' })
+    await startSession($)
+    await minutes(w, 1)
+    w.listFails = true
+    await minutes(w, 5)
+    expect(asked(w)).toEqual([])
+    // Still open once the board is read again: told then, once.
+    w.listFails = false
+    await minutes(w, 5)
+    expect(asked(w)).toHaveLength(1)
+    // Answered, asked again in the same words and told by the worker, unread.
+    w.tickets = [SIGNOFF]
+    await minutes(w, 2)
+    w.listFails = true
+    asks(w, { question: 'A or B?' })
+    await receive($, INTERIM)
+    await minutes(w, 5)
+    w.listFails = false
+    await minutes(w, 5)
+    expect(asked(w)).toHaveLength(1)
+  })
+
   test('a board that is no longer read ages nobody into a standstill', async ($, on) => {
     const w = world(on, { herdr: true })
     w.tickets = [{ handle: 'K7P2QX', title: 'still', status: 'critique', updated_at: '1970-01-01T00:16:00Z' }]
