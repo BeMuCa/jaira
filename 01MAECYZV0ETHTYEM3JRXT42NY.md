@@ -1,6 +1,6 @@
 ---
 id: 01MAECYZV0ETHTYEM3JRXT42NY
-title: Ein Vorarbeiter auf Haiku sortiert unklare Worker-Nachrichten und beantwortet mechanische Fragen
+title: "Ein Vorarbeiter auf kleinem Modell entscheidet, ob eine unklare Worker-Nachricht den Teamlead weckt"
 status: backlog
 ready: true
 creator: Sascha
@@ -24,7 +24,7 @@ related: []
 follows: 01MAECYV6X7JPTVMR5TYW4KK5T
 commits: []
 created-at: 2026-12-22T08:12:53Z
-updated-at: 2026-12-22T08:30:45Z
+updated-at: 2026-12-22T08:30:53Z
 updated-by: Sascha
 ---
 
