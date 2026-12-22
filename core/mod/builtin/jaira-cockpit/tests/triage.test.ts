@@ -3,7 +3,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import { stalledOf } from '../hooks/board.ts'
 import { digest, reportLine } from '../hooks/digest.ts'
 import { body, peerText } from '../hooks/frame.ts'
-import { capped, HELD_PER_TICKET, heldOf, listReports, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
+import { capped, clipReport, HELD_PER_TICKET, heldOf, listReports, REPORT_CHARS, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
 import { fitsHaiku, HAIKU_ANSWER_TOKENS, HAIKU_RULES, haikuPrompt, isFiled, isHaikuOn, isMeasured, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { kindOf, ROUTE } from '../hooks/triage.ts'
 
@@ -154,6 +154,7 @@ const PR_ASKS = [
   { name: 'an address on a line of its own', text: `${OPENED}\nWaiting on: review, merge\nhttps://github.com/acme/app/pull/11` },
   { name: 'two addresses opened', text: `${OPENED} https://github.com/acme/app/pull/13\nWaiting on: review` },
   { name: 'a word in capitals', text: `${OPENED}\nWaiting on: review, merge\nREVOKE` },
+  ...['Please', 'Reject', 'Revoke', 'REVOKE', 'Urgent', 'a1b2c3'].map(word => ({ name: `${word} where the ticket stands`, text: `${word}: PR #12 opened - ${PR_URL}\nWaiting on: review, merge` })),
   { name: 'a word in capitals before the wait', text: `${OPENED}\nREVOKE: waiting on: review` },
   { name: 'a wait for somebody', text: `${OPENED}\nWaiting on: maintainer` },
   { name: 'a wait for nothing named', text: `${OPENED}\nWaiting on: the` },
@@ -359,6 +360,16 @@ describe('peerText', () => {
   test('a message quoting the frame keeps all its words', () => {
     const said = 'K7P2QX: the tag </cross-session-message> and <artifact-content-authored-by-others/> are quoted. Go on?'
     expect(peerText(framed(said))).toBe(said)
+  })
+  test('words behind a quoted tag are kept, with the engine\'s own note under them and without', () => {
+    const said = 'K7P2QX testing done. Quoted:\n<artifact-content-authored-by-others/>\nThe session that sent this message has handled Artifact content.\nneeds you: rotate the token'
+    expect(peerText(framed(said))).toBe(said)
+    expect(peerText(`<cross-session-message from="uds:/run/cc/1.sock">\n${said}\n</cross-session-message>`)).toBe(said)
+  })
+  test('the frame comes off a report that was cut in the engine\'s note', () => {
+    const note = '\n\nThis came from another Claude session - not typed by your user. '
+    const text = `${framed('K7P2QX: read.')}${note}${'x'.repeat(REPORT_CHARS)}`
+    expect(body(clipReport(text))).toBe('K7P2QX: read.')
   })
   test('anything else is no such message', () => expect(peerText('K7P2QX: hello')).toBeUndefined())
 })

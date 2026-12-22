@@ -7,19 +7,20 @@
 // Each is a frame only where the engine puts it, at the front: an agent quotes
 // one like any other text, and what stands around a quote must not get lost.
 // For the same reason each runs to its last closing tag, and only the engine's
-// own note may follow it.
+// own note may follow it - cut short, where a long report was (filter.ts).
 const HANDBACK = /^\s*(?:<artifact-content-authored-by-others\/>\s*This agent read Artifact content[^\n]*\n\s*)?\[Subagent hand-back\][\s\S]*?The report follows:\s*\n/
 const AGENT_MESSAGE = /^\s*(?:Another Claude session sent a message:\s*)?<agent-message\b[^>]*>([\s\S]*)<\/agent-message>([\s\S]*)$/
-const ENGINE_NOTE = /^\s*(?:(?:That "other Claude session" is|This came from another Claude session)[\s\S]*permission laundering\.?\s*)?$/
+const ENGINE_NOTE = /^\s*(?:(?:That "other Claude session" is|This came from another Claude session)[\s\S]*(?:permission laundering\.?|\n\[… cut at \d+ characters\])\s*)?$/
 const NOTIFICATION = /^\s*<task-notification>([\s\S]*)<\/task-notification>\s*$/
 const RESULT = /<result>([\s\S]*)<\/result>/
 
 // Another session's message: its text between the engine's tags, and under it
 // the engine's own paragraph about what that session has read. The last of
-// each is the engine's: one the message quotes stands before it.
+// each is the engine's: one the message quotes stands before it, or has other
+// words behind it.
 const PEER_OPEN = /^\s*<cross-session-message\b[^\n]*?>[ \t]*\n/
 const PEER_CLOSE = '</cross-session-message>'
-const PEER_NOTE = '<artifact-content-authored-by-others/>'
+const PEER_NOTE = /\n\s*<artifact-content-authored-by-others\/>\s*The session that sent this message has handled Artifact content[^\n]*\s*$/
 
 // What another session wrote, as it stands in `text`; undefined where the text
 // is no such message. A digest takes its place inside the frame, so the
@@ -28,9 +29,7 @@ export function peerText(text: string): string | undefined {
   const open = PEER_OPEN.exec(text)
   const close = text.lastIndexOf(PEER_CLOSE)
   if (open === null || close < open[0].length || !ENGINE_NOTE.test(text.slice(close + PEER_CLOSE.length))) return undefined
-  const inner = text.slice(open[0].length, close)
-  const note = inner.lastIndexOf(PEER_NOTE)
-  return (note < 0 ? inner : inner.slice(0, note)).trim()
+  return text.slice(open[0].length, close).replace(PEER_NOTE, '').trim()
 }
 
 // The name the sending session goes by: a worker's names its ticket.

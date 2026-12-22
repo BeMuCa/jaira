@@ -94,13 +94,16 @@ const GOES_ON = /(?<![\p{L}\p{N}])(?:now(?: in)?|moving on to|next:?|сейча�
 // the text as it was sent, every part of it has to be one of these two; a word
 // more - in backticks, a second address - may be an ask, and the message is
 // judged like any other.
-const PR_OPENED = /^(?:[0-9A-Z]{6}[\s:—–-]+)?(?:the )?(?:PR|MR|pull request|merge request)(\s+#\d+)?\s+(?:(?:is |ist )?(?:open(?:ed)?|offen|geöffnet)|открыт)[\s:—–-]*(https?:\/\/[^\s?#]+\/(?:pull|-\/merge_requests)\/\d+\/?)?$/iu
+// The ticket in front, told from a word ("Please:", "REVOKE:") by its digit; one
+// without a digit wakes.
+const PR_TICKET = /^(?=[A-Z]*[0-9])[0-9A-HJKMNP-TV-Z]{6}[\s:—–-]+/
+const PR_OPENED = /^(?:the )?(?:PR|MR|pull request|merge request)(\s+#\d+)?\s+(?:(?:is |ist )?(?:open(?:ed)?|offen|geöffnet)|открыт)[\s:—–-]*(https?:\/\/[^\s?#]+\/(?:pull|-\/merge_requests)\/\d+\/?)?$/iu
 const PR_WAITS = /^(?:waiting(?: on| for)?|waits (?:on|for)|wartet(?: noch)?(?: auf)?|жд[её]т|ожидает)(?!\p{L})[\s:]*/iu
 const PR_NEEDS = words('CI, check, checks, review, reviews, merge, ревью, мерж, мержа, мёрж, мёржа, слияние, слияния, проверка, проверки, проверку')
 const PR_FILLER = words('and, und, и, the, maintainer, maintainers')
 function isOpenedPr(text: string): boolean {
   const [head = '', ...waits] = text.split(/[\n,;]|\.(?=\s|$)/).map(p => p.trim()).filter(p => p !== '')
-  const opened = PR_OPENED.exec(head)
+  const opened = PR_OPENED.exec(head.replace(PR_TICKET, ''))
   if (opened === null || (opened[1] ?? opened[2]) === undefined || !PR_WAITS.test(waits[0] ?? '')) return false
   return waits.every(p => {
     const said = p.replace(PR_WAITS, '').replace(/['’]s\b/, '').split(/[\s/+&]+/)
