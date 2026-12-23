@@ -1,6 +1,6 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { answered, decisionLines, acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
@@ -3852,22 +3852,45 @@ describe('give back with the review notes', () => {
     expect((await pane.findAll({ type: 'Text' })).some(x => x.text.startsWith('What you gave back'))).toBe(false)
   })
 
+  test('a give-back by hand: the pane shows its words and says no answer matches, never the older list', async ($, on) => {
+    const w = withGaps(on, 'note: edge: the size')
+    w.bodies.MG677R = body(at('10:00', LISTED), at('11:00', 'review: given back 1: fixed - x'), at('12:00', 'Given back from signoff: the lock'), at('13:00', 'review: done at abc1234'))
+    await startSession($)
+    const all = (await (await openPane($)).findAll({ type: 'Text' })).map(x => x.text)
+    expect(all).toContain('No answers of the review can be matched to this give-back - see for yourself whether it is done: the lock')
+    expect(all.some(x => x.startsWith('✓ fixed:'))).toBe(false)
+  })
+
+  test('what Execute writes is what returnedOf reads: every note marked fix, then the words typed', () => {
+    const items = gapItems('blocker: a\nnote: edge: b\nnote: edge: b\nnote: limit: c').map((i, n): GapItem => ({ ...i, choice: n < 3 ? 'now' : 'accept' }))
+    const read = (extra: string) => returnedOf(JSON.stringify({ body: body(at('10:00', `Given back from signoff: ${decisionLines(items, new Map(), extra)}`)) }), false)?.points.map(p => p.text)
+    expect(read('and\n- the docs')).toEqual(['blocker: a', 'note: edge: b', 'note: edge: b', 'and - the docs'])
+    expect(read(answered('A or B?', 'A'))).toEqual(['blocker: a', 'note: edge: b', 'note: edge: b'])
+  })
+
   test('returnedOf reads the last give-back and only the review\'s own answers', () => {
     const read = (notes: string[], isOld = false) => {
       const r = returnedOf(JSON.stringify({ body: body(...notes) }), isOld)
-      return r && [r.points.map(p => `${p.text} = ${p.state}${p.why === '' ? '' : `: ${p.why}`}`), r.tellsNew, r.isStale]
+      return r && [r.unmatched ?? r.points.map(p => `${p.text} = ${p.state}${p.why === '' ? '' : `: ${p.why}`}`), r.tellsNew, r.isStale]
     }
     const one = at('10:00', 'Given back from signoff: beheben:\n- note: a')
     const says = (x: string) => at('11:00', `review: given back ${x}`)
     const TABLE: [string, string[], unknown][] = [
       ['never', [at('10:00', 'review: done at abc')], undefined],
-      ['own words', [at('10:00', 'Given back from human: the docs\nare missing')], [['the docs are missing = unclear'], false, false]],
+      ['own words', [at('10:00', 'Given back from human: the docs\nare missing')], ['the docs are missing', false, false]],
       ['a line twice', [at('10:00', 'Given back from signoff: beheben:\n- note: a\n- note: a\n- note: c'), says('2: fixed - x'), says('3: stays - y')], [['note: a = unclear', 'note: a = fixed: x', 'note: c = stays: y'], true, false]],
-      ['an option of the Explain pane', [at('10:00', 'decision: 1) add it'), at('10:00', 'Given back from signoff: 1) add it'), at('10:00', 'cockpit: given back to a new worker - x')], [['1) add it = unclear'], false, false]],
+      ['an option of the Explain pane', [at('10:00', 'decision: 1) add it'), at('10:00', 'Given back from signoff: 1) add it'), at('10:00', 'cockpit: given back to a new worker - x')], ['1) add it', false, false]],
       ['an answer', [at('10:00', 'Given back from human: answer to "A or B?": A')], undefined],
-      ['an answer with a list after a give-back', [one, says('1: stays - x'), at('12:00', 'Given back from human: beheben:\n- note: b\ndazu: answer to "A or B?": A')], [['note: a = stays: x'], true, false]],
+      ['a list and an answer, the last one', [one, says('1: fixed - x'), at('12:00', 'Given back from human: beheben:\n- note: b\ndazu: answer to "A or B?": A'), says('1: stays - y')], [['note: b = stays: y'], true, false]],
+      ['only an answer among accepted notes', [one, says('1: fixed - x'), at('12:00', 'Given back from human: beheben:\ndazu: answer to "A or B?": A\nangenommen:\n- note: b')], [['note: a = fixed: x'], true, false]],
+      ['words that quote an answer', [at('10:00', 'Given back from human: beheben:\ndazu: the answer to "how many" is wrong')], [['the answer to "how many" is wrong = unclear'], true, false]],
+      ['by hand after a list', [one, says('1: fixed - x'), at('12:00', 'Given back from signoff: the lock'), says('1: fixed - y')], ['the lock', false, false]],
+      ['a lane with words behind it', [one, at('12:00', 'Given back from signoff (by hand): b')], ['signoff (by hand): b', false, false]],
+      ['a numbered list by hand', [at('10:00', 'Given back from signoff: beheben:\n1. a\n2. b')], ['beheben: 1. a 2. b', false, false]],
+      ['a wrapped line by hand', [at('10:00', 'Given back from signoff: beheben:\n- a long\nsecond line\n- c'), says('2: fixed - x')], ['beheben: - a long second line - c', false, false]],
+      ['a line that opens with a number sign', [at('10:00', 'Given back from signoff: beheben:\n- a\n#79 too\n- c')], ['beheben: - a #79 too - c', false, false]],
       ['a plain answer after a give-back', [one, says('1: stays - x'), at('12:00', 'Given back from human: answer to "A or B?": A')], [['note: a = stays: x'], true, false]],
-      ['nothing to fix', [at('10:00', 'Given back from signoff: angenommen:\n- note: b')], [[], true, false]],
+      ['nothing to fix', [at('10:00', 'Given back from signoff: angenommen:\n- note: b')], ['angenommen: - note: b', false, false]],
       ['the last one counts', [one, says('1: fixed - x'), at('12:00', 'Given back from signoff: beheben:\n- note: b')], [['note: b = unclear'], true, false]],
       ['no reason', [one, says('1: stays')], [['note: a = stays'], true, false]],
       ['an unknown word', [one, says('1: fixed partly')], [['note: a = unclear: fixed partly'], true, false]],

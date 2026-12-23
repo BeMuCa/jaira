@@ -5,7 +5,7 @@ import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
-  clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, isSeenLimit, markNew, returnedOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
+  clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type NoteClass, type Option, type Waiting,
 } from './board.ts'
 import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
@@ -2327,7 +2327,7 @@ async function execute($: EngineInterface, w: Waiting, typed: string, share: num
   if (e.step === 'giveBack' || e.step === 'answer') {
     const words = typed.trim()
     const answers = waitsForAnswer(w) && words !== ''
-    const extra = answers ? t.answered(w.question, words) : words
+    const extra = answers ? answered(w.question, words) : words
     const first = answers ? (dir: string) => clearQuestion($, dir, w.id) : undefined
     // Without notes too, words alone go under 'beheben:': the next acceptance
     // reads off it that no note stood then (returnedOf).
@@ -2399,7 +2399,7 @@ async function translate($: EngineInterface, w: Waiting): Promise<void> {
   // The head as the pane draws it, fallbacks included.
   const head = [s?.title || w.title, s?.goal || w.goal, s?.what ?? '', s?.why ?? '', ...(reason === undefined ? [] : [t.lightReason(reason)])].filter(x => x !== '')
   const points = story?.returned?.points ?? []
-  const notes = [...new Set([...items.map(x => x.text), ...points.flatMap(p => [p.text, p.why])])].filter(x => x !== '')
+  const notes = [...new Set([...items.map(x => x.text), ...points.flatMap(p => [p.text, p.why]), story?.returned?.unmatched ?? ''])].filter(x => x !== '')
   const texts = [...head, ...notes]
   await update($, translatingAtom, () => w.id)
   const shown = await rephrased($, REPHRASED_PREFIX + w.id, language, texts, translatePrompt(language, head, notes))
@@ -3871,8 +3871,9 @@ export const register: Register = (on, options) => {
         {story_?.what ? field('what', t.done, 'success', tr(story_.what)) : null}
         {story_?.why ? field('why', t.why, 'warning', tr(story_.why)) : null}
         {w.question !== '' && !asking ? <Text key="question" color="warning" wrap="wrap">? {w.question}</Text> : null}
-        {returned !== undefined && (returned.isStale || returned.points.length > 0) ? section('returned-head', t.returnedHeading) : null}
+        {returned !== undefined && (returned.isStale || returned.points.length > 0 || returned.unmatched !== undefined) ? section('returned-head', t.returnedHeading) : null}
         {returned?.isStale ? <Text key="returned-stale" color="warning" wrap="wrap">{t.returnedStale}</Text> : null}
+        {returned?.unmatched !== undefined ? <Text key="returned-unmatched" wrap="wrap"><Text color="warning">{t.returnedUnmatched}</Text> {tr(returned.unmatched)}</Text> : null}
         {(returned?.points ?? []).map((p, i) => {
           const [label, colour, noWhy] = POINT[p.state]
           const why = p.why !== '' ? tr(p.why) : returned?.isStale ? '' : noWhy

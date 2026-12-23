@@ -1207,6 +1207,26 @@ export function decisionLines(items: readonly GapItem[], follows: ReadonlyMap<st
   return out.join('\n')
 }
 
+// The answer to the question a ticket waits on, as Execute writes it: what the
+// person typed, but nothing to fix.
+export const answered = (question: string, text: string): string => `answer to "${question}": ${text}`
+const ANSWERED = /^answer to ".*": /
+
+// What decisionLines wrote under 'beheben:', read back: the points to fix, in
+// order, and whether the question was answered. undefined where a line there
+// is not of its shape - a list written by hand is not guessed at.
+function askedIn(lines: readonly string[]): { points: string[]; isAnswer: boolean } | undefined {
+  const texts: string[] = []
+  let heading: string | undefined
+  for (const l of lines.filter(x => x !== '')) {
+    if (Object.values(HEADINGS).includes(l)) heading = l
+    else if (heading === undefined || !(l.startsWith('- ') || l.startsWith(EXTRA))) return undefined
+    else if (heading === HEADINGS.now) texts.push(l.slice(l.startsWith(EXTRA) ? EXTRA.length : 2))
+  }
+  const points = texts.filter(x => !ANSWERED.test(x))
+  return { points, isAnswer: points.length < texts.length }
+}
+
 // A note the cockpit wrote when a person gave a ticket back or accepted it
 // with decisions, in the shape decisionLines writes, after its first words.
 const DECIDED_LEAD = /^(?:Given back|Accepted) from [^:\s]+:\s*/
@@ -1249,13 +1269,16 @@ export function decisionsOf(showJson: string): Map<string, Decided> {
 // this text and a new note. why: the reason it gave.
 export type Point = { text: string; state: 'fixed' | 'stays' | 'unclear'; why: string }
 // The last give-back. tellsNew: its note lists the review notes that stood
-// then, so one in no decision is new. isStale: no review since.
-export type Returned = { points: Point[]; tellsNew: boolean; isStale: boolean }
+// then, so one in no decision is new. isStale: no review since. unmatched: the
+// text of one without points the cockpit wrote, which no answer can be
+// matched to.
+export type Returned = { points: Point[]; tellsNew: boolean; isStale: boolean; unmatched?: string }
 
 const REVIEWED = /^review: (?:done at |given back \d+:)/i
 const POINT_ANSWER = /^review: given back (\d+):\s*(.*)$/i
 const POINT_STATE = /^(fixed|stays|unclear)(?:\s+[-–—]\s+(.*))?$/i
-const GIVEN_FROM = /^Given back from [^:\s]+:\s*/
+// The lane goes with it only as the cockpit writes it: 'signoff (by hand): x' is a give-back too.
+const GIVEN_FROM = /^Given back from (?:[^:\s]+:\s*)?/
 
 // Every note of the ticket in order, each its lines, the stamp taken off.
 function notesIn(showJson: string): string[][] {
@@ -1265,16 +1288,16 @@ function notesIn(showJson: string): string[][] {
     if (NOTE_START.test(l)) {
       out.push([l.replace(NOTE_START, '').trim()])
       isIn = true
-    } else if (l.startsWith('#')) isIn = false
+    } else if (/^#+\s/.test(l)) isIn = false
     else if (isIn) out.at(-1)!.push(l.trim())
   }
   return out
 }
 
 // Read off the notes of `jaira show --json`: the newest 'Given back from' note
-// that answers no question. Its points are the lines under 'beheben:', each
-// '- ' line and the 'dazu:' line, as they stand; without that heading its
-// whole text is the one point. The review counts them by the same rule
+// with a point to fix (askedIn); one that only answers a question is passed
+// by, any other without points is said to be unmatched rather than an older
+// list shown in its place. The review counts by the same rule
 // (core/lane/builtin/40-review.md) and answers point n, from 1, with 'review:
 // given back <n>: fixed|stays|unclear - <why>', the newest winning. An answer
 // in any other form leaves its point unclear: wrongly unclear is better than
@@ -1283,20 +1306,15 @@ function notesIn(showJson: string): string[][] {
 export function returnedOf(showJson: string, isOldVerdict: boolean): Returned | undefined {
   const notes = notesIn(showJson)
   const isGiven = (n: string[]) => GIVEN_FROM.test(n[0]!)
-  const at = notes.findLastIndex(n => isGiven(n) && !n.some(l => l.includes('answer to "')))
+  const linesOf = ([first = '', ...rest]: string[]) => [first.replace(GIVEN_FROM, ''), ...rest]
+  const onlyAnswers = (lines: string[]) => ANSWERED.test(lines[0]!) || askedIn(lines)?.isAnswer === true
+  const at = notes.findLastIndex(n => isGiven(n) && ((askedIn(linesOf(n))?.points.length ?? 0) > 0 || !onlyAnswers(linesOf(n))))
   if (at < 0) return undefined
-  const [first = '', ...rest] = notes[at]!
-  const given = [first.replace(GIVEN_FROM, ''), ...rest]
-  const isHeading = (l: string) => Object.values(HEADINGS).includes(l)
-  const isListed = given.some(isHeading)
-  let isFix = false
-  const texts = isListed ? [] : [oneLine(given.join(' '))]
-  for (const l of isListed ? given : []) {
-    if (isHeading(l)) isFix = l === HEADINGS.now
-    else if (isFix && l.startsWith('- ')) texts.push(l.slice(2))
-    else if (isFix && l.startsWith(EXTRA)) texts.push(l.slice(EXTRA.length))
-  }
-  const points = texts.map((text): Point => ({ text, state: 'unclear', why: '' }))
+  const since = notes.slice(notes.findLastIndex(isGiven) + 1)
+  const isStale = isOldVerdict && !since.some(n => REVIEWED.test(n[0]!))
+  const lines = linesOf(notes[at]!)
+  const points = (askedIn(lines)?.points ?? []).map((text): Point => ({ text, state: 'unclear', why: '' }))
+  if (points.length === 0) return { points, tellsNew: false, isStale, unmatched: oneLine(lines.join(' ')) }
   for (const [head = ''] of notes.slice(at + 1)) {
     const [, n, said = ''] = POINT_ANSWER.exec(head) ?? []
     const point = points[Number(n) - 1]
@@ -1305,8 +1323,7 @@ export function returnedOf(showJson: string, isOldVerdict: boolean): Returned | 
     point.state = state.toLowerCase() as Point['state']
     point.why = why.trim()
   }
-  const since = notes.slice(notes.findLastIndex(isGiven) + 1)
-  return { points, tellsNew: isListed, isStale: isOldVerdict && !since.some(n => REVIEWED.test(n[0]!)) }
+  return { points, tellsNew: true, isStale }
 }
 
 // The notes with those marked that no earlier decision holds word for word.

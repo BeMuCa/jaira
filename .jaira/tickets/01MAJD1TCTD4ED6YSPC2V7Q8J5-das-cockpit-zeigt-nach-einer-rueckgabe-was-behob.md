@@ -1,7 +1,7 @@
 ---
 id: 01MAJD1TCTD4ED6YSPC2V7Q8J5
 title: "Das Cockpit zeigt nach einer Rueckgabe, was behoben, was geblieben und was neu ist"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -24,7 +24,7 @@ commits:
   - 2002c18cbb9602c60cf0421a0727e0ca972cdf91
   - 65063aad4ee41eeed0f287a5d0fdad75523ade42
 created-at: 2026-12-23T21:31:24Z
-updated-at: 2026-12-23T22:04:54Z
+updated-at: 2026-12-23T22:10:57Z
 updated-by: Sascha
 claimed-by: NX2CFP-3568617
 claimed-at: 2026-12-23T21:32:07Z
@@ -33,12 +33,13 @@ outcome-why: "After a give-back the pane listed the review notes without saying 
 outcome-resolves: "DoD 1-7 and 9-11 by board.ts returnedOf/markNew/isSeenLimit, the pane and the review lane text, with tests; DoD 8 is the person's: look at the pane of a ticket given back."
 review-summary: none
 review-gaps: none
-test-verdict: "pass: go test ./... and 1236 cockpit tests green"
-hunt-verdict: "fail: pane and review lane number the points by different rules, see bughunt: change notes"
-round: 3
+test-verdict: "pass: 5593493a6 - cockpit 1238 tests green, go test core/lane core/shipped core/mod core/release internal/cli green; DoD 8 left for the person"
+hunt-verdict: "fail: a give-back with an answer in it is skipped though it lists points to fix (board.ts:1286), third return from testing"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
+question: ""
 ---
 
 # Das Cockpit zeigt nach einer Rueckgabe, was behoben, was geblieben und was neu ist
@@ -106,3 +107,9 @@ back-count: 2
 - **2026-12-23 22:00 · Sascha** — testing: class: two sides work out the points by rules that differ; example: a line listed twice shifts every later answer; fix: one simple rule for both - the lines of one note, no merging, no guess from neighbouring notes
 - **2026-12-23 22:04 · Sascha** — decision (worker): Regel verkleinert statt ausgebaut: Fenster und review-Lane zaehlen die Zeilen einer einzigen Notiz, der letzten Rueckgabe ohne 'answer to'. Kein Zusammenfuehren, kein Ende durch Annahme, kein Raten aus Nachbarnotizen. Grenzen: Punkte, die mit der Antwort auf eine Frage zusammen zurueckgehen, stehen nicht in der Liste; nach einer Annahme bleiben die Punkte im naechsten Personen-Fenster stehen. Give back nur mit Worten schreibt sie jetzt unter 'beheben:' 'dazu:', damit neue Notizen sicher erkennbar sind; bei Freitext von Hand oder aus Explain sagt das Fenster, dass neue nicht markiert sind.
 - **2026-12-23 22:04 · Sascha** — waiting: Bugjagd (Agent) auf 65063aad4 since 23:04
+- **2026-12-23 22:08 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/board.ts:1286 (and GIVEN_FROM at :1258; same rule in core/lane/builtin/40-review.md:169-171 and .jaira/lanes/review.md) - class: the newest give-back is skipped without a word, and the pane shows an older one, or nothing, as "What you gave back". Example 1, the cockpit's own Execute with a note set to fix and the question answered: "Given back from human: beheben: - blocker: b / dazu: answer to "A?": A" after an older give-back [a] answered "1: fixed" shows only a = fixed, b nowhere; without an older one there is no section at all, and the review lane is told to answer no point. Example 2, the person's own words quote it: "beheben: / dazu: the answer to "how many" is wrong" is skipped too, and the review's answer to it lands on the older point. Example 3, by hand: "Given back from signoff (person, by hand): b" does not match GIVEN_FROM. Blocker because definition-of-done item 1 (each point of the last give-back stands there) is not met for example 1, reached by buttons alone; the notes themselves still show under the review notes if the review repeats them. ran: returnedOf on these note lists with node --experimental-strip-types
+- **2026-12-23 22:08 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/board.ts:1294-1298 and :1268 - class: under "beheben:" the pane counts only "- " and "dazu:" lines and stops the note at a line starting "#", while the review lane text (core/lane/builtin/40-review.md:171-172) counts the lines as they stand; a list written by hand loses points or shifts them. Examples: "1. a / 2. b" gives no point at all; "- a / #79 too / - c" loses c; "- a long / second line / - c" with answers 1 fixed, 2 fixed, 3 stays shows c = fixed. Edge, not a blocker: the cockpit writes only one-line "- " and "dazu:" lines, so it needs a hand-written list, and the wrong "fixed" also needs a review that counts the wrapped line. core/ticket/body.go:127 keeps a "#79" line inside its note. ran: returnedOf on these note lists with node --experimental-strip-types; how a model counts was read, not run
+- **2026-12-23 22:08 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), notes on V7Q8J5 | read as a diff since 2002c18cb: both review.md copies (identical), board.ts, register.tsx, texts.ts, board.test.ts, shipped.sha256; new: review.47327bdb5e800bef.md.gz (matches the lane file); the other files unchanged; claude plugin test: 1238 pass, 0 fail | not checked: the pane in a live session, go test, how a model counts the points; not a blind read: the hunter printed the whole ticket, notes and decisions included, before starting, and example 1 of the blocker is a limit the worker had written down as a decision
+- **2026-12-23 22:09 · Sascha** — bughunt: done at 5593493a6 - 2 findings (2 change, 0 pre-existing) in 7 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md README.md core/lane/builtin/40-review.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/V7Q8J5.md core/shipped/lanes/review.0c58717a818b1d78.md.gz core/shipped/lanes/review.1eae105642ca7c23.md.gz core/shipped/lanes/review.47327bdb5e800bef.md.gz core/shipped/shipped.sha256
+- **2026-12-23 22:09 · Sascha** — question an den Teamlead: testing schickt zum dritten Mal zurueck. Fund: eine Rueckgabe, die zugleich eine Frage beantwortet, wird uebersprungen, obwohl unter beheben: Punkte stehen; das Fenster zeigt dann eine aeltere oder gar keine (DoD 1). DoD ist richtig, die Regel war falsch gewaehlt: jede Runde traf dieselbe Frage, welche Notiz zaehlt. Noch eine Runde mit dieser Regel: es zaehlt die neueste Rueckgabe mit mindestens einem Punkt; Punkt = Zeile mit "- " oder "dazu:", die nicht mit answer to beginnt? 1) ja, diese Runde noch, danach Jagd (Recommended) 2) nein, so lassen und als bekannte Grenze der Person zeigen
+- **2026-12-23 22:09 · Sascha** — decision (teamlead 2026-12-23): eine letzte Runde. Es zaehlt die neueste Rueckgabe, unter der mindestens ein Punkt steht. Ein Punkt ist nur, was das Cockpit selbst unter 'beheben:' schreibt; Schreiben und Lesen benutzen dieselbe Stelle im Code (decisionLines), damit nichts aus Prosa geraten wird. Eine frei geschriebene Rueckgabe ohne solche Punkte ergibt keine Liste, und das Fenster sagt, dass es sie nicht zuordnen kann, statt eine aeltere zu zeigen. Findet die Jagd danach nur noch Kanten ohne Datenverlust, werden sie 'note: limit:' und das Ticket geht weiter; nur ein Blocker haelt es noch an.

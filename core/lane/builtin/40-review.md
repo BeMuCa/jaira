@@ -166,11 +166,14 @@ file format, parsing command output) gets the full review, whatever its
 size. Say in `review-summary` that it was a delta review and from which
 commit.
 
-**After a person gave the ticket back.** Look for the newest note that starts
-`Given back from <lane>:` and has no `answer to "` in it (`jaira show
-<handle>`). None: skip this part. Its points are the lines under `beheben:`,
-counted from 1 as they stand there, the `dazu:` line included; without a
-`beheben:`, `Folge-Ticket:` or `angenommen:` line the whole text is point 1.
+**After a person gave the ticket back.** Look at the notes that start `Given
+back from <lane>:` (`jaira show <handle>`), newest first. A point is a line
+under `beheben:` that starts with `- ` or `dazu:`; a `dazu: answer to "..."`
+line is none. The newest give-back with a point counts, its points numbered
+from 1 as they stand; pass by one that only answers a question. Meet one in
+any other form first - free words, a list by hand - and there is nothing to
+number: check that what it asks is done, and what is not goes into
+`review-gaps`. No give-back: skip this part.
 Judge each point by the code, not by what the implementer says of it, and
 write one note per point, before `review: done at`:
 

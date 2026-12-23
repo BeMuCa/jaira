@@ -101,7 +101,6 @@ export const t = {
   question: 'Question:',
   answerLabel: 'Your answer',
   answerPlaceholder: 'goes onto the ticket as a note and back to the worker',
-  answered: (question: string, text: string) => `answer to "${question}": ${text}`,
   answer: 'Answer',
   // isUnknown, here and below: jaira gave no answer, so the write may be on the
   // ticket. The line then says to look, never that it is not there (J5PZMF).
@@ -122,6 +121,7 @@ export const t = {
   // V7Q8J5: a ticket that comes back after a give-back.
   returnedHeading: 'What you gave back',
   returnedStale: 'No review since you gave it back: the notes below are from before.',
+  returnedUnmatched: 'No answers of the review can be matched to this give-back - see for yourself whether it is done:',
   pointFixed: '✓ fixed:',
   pointStays: '✗ stays:',
   pointUnclear: '? unclear:',
