@@ -967,7 +967,11 @@ changes for anybody.
 - The frame's last line shows the context size and how long the prompt cache
   stays warm, `/compact advised` and a cold cache in the warning colour; a
   prompt of yours onto a cold cache with a large context is held with a
-  choice: send, compact first, start over, cancel.
+  choice: send, compact first, start over, cancel. The dollars it names are the
+  list price of the model that runs, for a cache that lives as long as Claude
+  Code says; for a model the cockpit does not know they are counted at $5 per
+  million input tokens, and it says so. The plugin option `usdPerMTok` puts your
+  own input price before both.
 - About 10 minutes before the prompt cache runs out the teamlead's session gets
   one short look at the board, which keeps the cache warm: only while a ticket
   that names it as `parent session` is worked on or waits with a question,

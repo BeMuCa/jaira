@@ -15,6 +15,8 @@ type World = {
   ran: string[][]
   files: Map<string, string>
   usage: { tokens: number; rateLimits: SessionRateLimit[] }
+  // The model the session runs on.
+  runs: string
   // What the engine says of the prompt cache: `requestAt` is its last request,
   // moved by every answer; `isUnsaid` leaves the figure out.
   cache: { requestAt?: number; ttl: '5m' | '1h'; isCold?: boolean; isUnsaid?: boolean }
@@ -252,7 +254,8 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     ran: [],
     files: new Map(),
     usage: { tokens: 0, rateLimits: [{ kind: 'five_hour', percentUsed: 34 }] },
-    cache: { ttl: '1h' },
+      cache: { ttl: '1h' },
+    runs: 'claude-opus-5-6',
     tickets: [SIGNOFF, HUMAN, WORKING],
     tabs: [],
     paneGone: false,
@@ -394,6 +397,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     w.sent.push({ to: (e as { to: unknown }).to, text: e.text })
     return (w.sendFails === undefined ? { isDelivered: true } : { isDelivered: false, reason: w.sendFails }) as never
   })
+  on('session.model', () => ({ value: w.runs }))
   on('session.id', () => ({ value: w.session ?? 'abcdef123456' }))
   on('session.info', () => ({ value: w.state === 'unknown' ? {} : { state: { status: w.state ?? 'idle' } } }) as never)
   on('session.usage', () => {
@@ -4403,6 +4407,7 @@ describe("the cockpit's own words in a worker's pane", () => {
     await startSession($)
     w.usage.tokens = 40_000
     w.usage.rateLimits = []
+    w.cache.ttl = '5m'
     await answer($)
     await w.clock.advance(7 * 60_000)
     w.answer = 'Cancel'
@@ -4426,6 +4431,7 @@ describe('context and cache', () => {
     expect(await sessionLine(ui)).toEqual({ text: 'context 142k | cache 60 min left | /compact advised', colors: ['', '', 'warning'] })
     w.usage.tokens = 320_000
     w.usage.rateLimits = []
+    w.cache.ttl = '5m'
     await answer($)
     const again = await $.ui.mount(BAND)
     expect(await sessionLine(again)).toEqual({ text: 'context 320k | cache 5 min left | start a new session', colors: ['', '', 'error'] })
@@ -4630,6 +4636,7 @@ describe('the cache guard', () => {
     await answer($)
     // An API key's five minutes, and seven minutes go by.
     w.usage.rateLimits = []
+    w.cache.ttl = '5m'
     await answer($)
     void on
   }
@@ -4646,6 +4653,26 @@ describe('the cache guard', () => {
     expect(r.drop).toBe('Cancel')
     expect(w.filled).toEqual(['and now the tests'])
   })
+
+  for (const [name, options, runs, ttl, said] of [
+    ['the running model, an hour', {}, 'claude-opus-5-6', '1h', '(about $3.20)'],
+    ['the running model, five minutes', {}, 'claude-opus-5-6', '5m', '(about $2.00)'],
+    ["the person's own price", { usdPerMTok: 5 }, 'claude-opus-5-6', '1h', '(about $4.00)'],
+    ['a model it does not know', {}, 'claude-next-9', '1h', "(about $4.00 at the standard $5 per million input tokens, this model's own price is not known)"],
+  ] as const)
+    test(`names what the write costs: ${name}`, { options }, async ($, on) => {
+      const w = world(on, { board: false })
+      await startSession($)
+      w.usage.tokens = 400_000
+      w.runs = runs
+      w.cache.ttl = ttl
+      await answer($)
+      await w.clock.advance(61 * 60_000)
+      w.answer = 'Cancel'
+      await $.prompt.submit({ text: 'go on', origin: { kind: 'composer' }, wait: false })
+      expect(w.asked).toHaveLength(1)
+      expect(w.asked[0]).toContain(said)
+    })
 
   test('never holds an agent, a slash command, a small context or a warm cache', async ($, on) => {
     const w = world(on, { board: false })
@@ -5788,9 +5815,22 @@ describe('metrics and the pane', () => {
     await $.session.end({ reason: 'other' } as never)
     const csv = w.files.get('/home/a/.jaira/metrics.csv') ?? ''
     expect(csv.split('\n')[0]).toBe('arm,ticket,run,lane,input_tokens,cache_write_tokens,cache_read_tokens,output_tokens,cost_eq,peak_context,duration_ms,tool_uses,loops,verdict')
-    expect(csv.split('\n')[1]).toMatch(/^live,MG677R,abcdef12,critique,100,2000,500,20,2650,2620,\d+,0,,$/)
+    expect(csv.split('\n')[1]).toMatch(/^live,MG677R,abcdef12,critique,100,2000,500,20,2625,2620,\d+,0,,$/)
     const record = w.store.get('session:abcdef12')
     expect(record).toMatchObject({ ticket: 'MG677R', role: 'lane', lane: 'critique', pane: 'w1:p1', tokens: 30_000, ttl: 3_600_000 })
+  })
+
+  test('a new row leaves the rows before it as they were', async ($, on) => {
+    const w = world(on, { herdr: true })
+    const before = 'arm,ticket,run,lane,input_tokens,cache_write_tokens,cache_read_tokens,output_tokens,cost_eq,peak_context,duration_ms,tool_uses,loops,verdict\nlive,MG677R,old,worker,100,2000,500,20,2650,2620,1,0,,\n'
+    w.files.set('/home/a/.jaira/metrics.csv', before)
+    await startSession($)
+    await $.prompt.submit({ text: '/jaira-role-lane MG677R critique', origin: { kind: 'composer' }, wait: false })
+    await answer($, 'ok', 2000)
+    await $.session.end({ reason: 'other' } as never)
+    const csv = w.files.get('/home/a/.jaira/metrics.csv') ?? ''
+    expect(csv).toStartWith(before)
+    expect(csv.slice(before.length)).toMatch(/^live,MG677R,abcdef12,critique,.*\n$/)
   })
 
   test('/cockpit ticket opens a pane with the ticket\'s reports and usage', async ($, on) => {
