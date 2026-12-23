@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // newLanesDiffCmd shows what the shipped version of a lane gained since the
@@ -23,15 +23,15 @@ func newLanesDiffCmd() *cobra.Command {
 		Use:   "diff <id>",
 		Short: "Show what changed in the shipped version of a lane since the one this board's copy was made from",
 		Long: `Prints, as a patch, what jaira changed in the named lane since the version
-this board's copy was made from. Your own edits are not in it. Nothing is
-written.
+this board's copy was made from. Your own edits are not in it. No lane is
+written; the patch is also kept in a file outside the repository.
 
 The copy records no version, so it is taken to come from the release whose text
 is closest to it. With nothing newer to show, the command says so on stderr and
 prints no patch.
 
-To take the change over and keep your edits, pipe it into git apply at the root
-of the repository; the command to paste is printed on stderr. Where git refuses because you edited the same lines, copy the lines by hand.
+To take the change over and keep your edits, paste the git apply command printed
+on stderr; it reads that file. Where git refuses because you edited the same lines, copy the lines by hand.
 'jaira lanes use <id> --force' replaces the whole copy on today's board instead,
 your edits included.`,
 		Args: exactArgs(1),
@@ -69,7 +69,7 @@ your edits included.`,
 			if err != nil {
 				return err
 			}
-			var patch string
+			var patch, file string
 			root, path, inGit := gitrepo.Locate(l.Source)
 			if !inGit {
 				root, path = s.Root, l.ID+".md"
@@ -85,30 +85,45 @@ your edits included.`,
 				if patch, err = gitrepo.TextDiff(path, from, want); err != nil {
 					return err
 				}
+				if file, err = keepPatch(s, shown, l.ID, patch); err != nil {
+					return err
+				}
 			}
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
-				return emit(w, map[string]any{"lane": l.ID, "board": boardName, "path": l.Source, "newer": from != nil, "diff": patch})
+				return emit(w, map[string]any{"lane": l.ID, "board": boardName, "path": l.Source, "newer": from != nil, "diff": patch, "patch_file": file})
 			}
 			if from == nil {
 				fmt.Fprintf(os.Stderr, "jaira: no newer version ships for lane %s of board %s\n", l.ID, shown)
 				return nil
 			}
 			fmt.Fprint(w, patch)
-			// Both halves with -C: pasted elsewhere, jaira would read another
-			// board, and git apply leaves out paths outside its directory and
-			// still exits 0.
-			flag := ""
-			if boardName != "" {
-				flag = " --board " + boardName
-			}
-			fmt.Fprintf(os.Stderr, "jaira: to take this over and keep your edits: jaira -C %s lanes diff %s%s | git -C %s apply\n",
-				singleQuote(s.Root), l.ID, flag, singleQuote(root))
+			// From the file, not through a pipe: Windows PowerShell re-encodes
+			// what it pipes, and a dash would reach the lane as "???". With -C:
+			// git apply leaves out paths outside its directory and still exits
+			// 0. Double quotes are the ones sh, cmd.exe and PowerShell share; a
+			// path with a double quote, $ or backtick in it has to be quoted by
+			// hand.
+			fmt.Fprintf(os.Stderr, "jaira: to take this over and keep your edits: git -C \"%s\" apply \"%s\"\n", filepath.ToSlash(root), file)
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&boardName, "board", "", boardFlagUsage)
 	return cmd
+}
+
+// keepPatch writes the patch beside this working tree's other state, outside
+// the repository, one file per lane, and returns its absolute path with slashes,
+// which git reads on every system.
+func keepPatch(s *ticket.Store, board, id, patch string) (string, error) {
+	file, err := filepath.Abs(filepath.Join(s.StateDir(), "lanes-diff", board+"."+id+".patch"))
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return "", err
+	}
+	return filepath.ToSlash(file), ticket.WriteAtomic(file, []byte(patch))
 }
 
 // mostlyCRLF goes by the line end most lines have: one stray CR must not turn
@@ -119,10 +134,4 @@ func mostlyCRLF(b []byte) bool {
 
 func toCRLF(b []byte) []byte {
 	return bytes.ReplaceAll(bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))
-}
-
-// singleQuote quotes a path for pasting. Not shellQuote: its $'...' is bash's
-// alone, and plain sh and PowerShell take the $ as part of the path.
-func singleQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

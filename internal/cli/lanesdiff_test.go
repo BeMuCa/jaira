@@ -144,18 +144,15 @@ func TestLanesDiffRefusesWhatItCannotCompare(t *testing.T) {
 }
 
 // The command printed on stderr takes the change over from any directory, for
-// a lane with either line end, whatever the person's git config does to diffs.
+// a lane with either line end and dashes in it, whatever the person's git config
+// does to diffs. On Windows it runs in PowerShell, which re-encodes pipes.
 func TestLanesDiffPrintsACommandThatWorksAnywhere(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("runs the printed line in sh")
-	}
 	for _, crlf := range []bool{false, true} {
 		t.Run(fmt.Sprintf("crlf %v", crlf), func(t *testing.T) {
 			st := newStaleSetup(t)
 			mustWrite(t, filepath.Join(st.home, ".gitconfig"), []byte("[diff]\n\tcontext = 0\n\tnoprefix = true\n\tmnemonicPrefix = true\n[color]\n\tui = always\n[core]\n\tattributesFile = ~/attributes\n"))
 			mustWrite(t, filepath.Join(st.home, "attributes"), []byte("*.md -diff\n"))
-			// A directory the shell would expand in anything but single quotes.
-			odd := filepath.Join(t.TempDir(), "a$HOME `b` it's")
+			odd := filepath.Join(t.TempDir(), "a b it's")
 			if err := os.Rename(st.dir, odd); err != nil {
 				t.Fatal(err)
 			}
@@ -173,17 +170,26 @@ func TestLanesDiffPrintsACommandThatWorksAnywhere(t *testing.T) {
 			mustWrite(t, st.lan, ends(st.laneOld))
 			var patch string
 			_, stderr := captureStdio(t, func() { patch, _ = runCLI(t, st.dir, "lanes", "diff", "testing") })
-			_, line, ok := strings.Cut(stderr, "jaira -C "+singleQuote(st.dir)+" lanes diff testing | ")
+			if !strings.Contains(patch, "—") {
+				t.Fatal("the patch has no dash, so it shows nothing about encoding")
+			}
+			_, line, ok := strings.Cut(stderr, "keep your edits: ")
 			if !ok {
 				t.Fatalf("no command on stderr:\n%s", stderr)
 			}
 			apply := exec.Command("sh", "-c", line)
-			apply.Dir, apply.Stdin = t.TempDir(), strings.NewReader(patch)
+			if runtime.GOOS == "windows" {
+				apply = exec.Command("powershell", "-NoProfile", "-Command", line)
+			}
+			apply.Dir = t.TempDir()
 			if out, err := apply.CombinedOutput(); err != nil {
 				t.Fatalf("%s: %v\n%s", line, err, out)
 			}
 			if string(mustRead(t, st.lan)) != string(ends(shippedLane(t, "testing"))) {
 				t.Error("the lane is not the shipped version afterwards")
+			}
+			if _, file, _ := strings.Cut(line, " apply "); strings.HasPrefix(file, `"`+filepath.ToSlash(st.dir)) {
+				t.Errorf("the patch file lies in the repository: %s", file)
 			}
 		})
 	}
