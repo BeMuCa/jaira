@@ -103,6 +103,12 @@ type Entry struct {
 	// replaced Content in the meantime.
 	Migration *Migration `json:"migration,omitempty"`
 
+	// Contested is set on a write that waited in one of a tree's two outboxes
+	// while the other held a refusal of the same ticket, or for a delete anything
+	// about it (Adopt). Its lease may be the very write that won, so it is judged
+	// before it is pushed, and a delete is not pushed at all.
+	Contested bool `json:"contested,omitempty"`
+
 	QueuedAt  time.Time `json:"queued-at"`
 	UpdatedAt time.Time `json:"updated-at"`
 	By        string    `json:"by,omitempty"`
