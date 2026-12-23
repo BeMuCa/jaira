@@ -455,22 +455,59 @@ Stop and report the moment any of these is true:
   into one, never out of it
 - an agent you started is at an approval dialog — report what it asks, never
   answer for the human
-- **the same lane sent work back three times.** Stop and hand the decision
-  on, whatever you think of the loop. Three lines: the third round's findings,
-  verbatim; whether you think the definition of done is wrong or the loop
-  reads deeper every round without ever ending, and why; the one thing you
-  would do. Then ask yes or no, as a choice, and wait. You may recommend; you
-  may not act on your own recommendation.
-
-  **Started with `--parent`, the teamlead decides first, not the person.** The
-  ticket stays in the lane it is in — do not move it to `human`. Put the three
-  lines and the options on it with `jaira set <id> question="<...>"` and a
-  `jaira note`, send the same to the parent with `SendMessage`, and end your
-  turn. The parent either decides — a `decision (teamlead <date>):` note, then
-  clears the question and tells you how to go on — or takes it to the person
-  and moves the ticket into `human` itself. Only a parent `SendMessage` cannot
-  reach leaves the move to `human --question` to you, as without a parent
+- **the same lane sent work back three times** and "The third send-back"
+  below does not let you decide it yourself
 - you touched, or are about to touch, a file outside your worktree
+
+## The third send-back
+
+The same lane sent the ticket back three times in a row (`back` in the
+payload: `by: lane`, `count` 3). **Once per ticket you decide this yourself**,
+with the standard answer:
+
+1. Remove the cause of the findings — delete the rule, branch or option that
+   keeps producing them — or narrow the definition of done to the goal
+   (`jaira dod <id> <n> --text "<...>"`, or `--superseded`). Not one more
+   guard on top.
+2. Write it down before you change anything, then give the lane its rounds
+   back:
+
+   ```bash
+   jaira note <id> "decision (worker <YYYY-MM-DD>): <what goes, and why the findings end with it>"
+   jaira set <id> back-count=0
+   ```
+
+3. Make that one correction and run the lanes on as usual; testing hunts only
+   what changed since the last hunt. What is found after it and is no blocker
+   stays a note.
+
+**Ask instead** when any of these holds:
+
+- **The ticket already carries a `decision (worker` note.** The once is used up.
+- **The correction changes what the product does** — beyond taking back
+  something only this change added and nobody asked for. "Which symlinks stay
+  allowed?" is a question; "the new cleanup deletes no files any more", where
+  the goal never asked for deleting, is not.
+- **A criterion a person decided would go or get weaker.** Example: a
+  `decision:` note says "the export keeps the old column names", and the
+  findings end only without that item. Never strike or reword such an item
+  yourself. It is a person's when a note, a give-back or the context says so,
+  when it starts `seen by a person:`, and when the ticket does not say where
+  it came from.
+
+To ask, put three lines on the ticket: the third round's findings, verbatim;
+whether the definition of done is wrong or the loop reads deeper every round
+without ending, and why; the one thing you would do. Then ask yes or no, as a
+choice, and wait. You may not act on your own recommendation.
+
+**Started with `--parent`, the teamlead decides first, not the person.** The
+ticket stays in the lane it is in — do not move it to `human`. Put the three
+lines and the options on it with `jaira set <id> question="<...>"` and a
+`jaira note`, send the same to the parent with `SendMessage`, and end your
+turn. The parent either decides — a `decision (teamlead <date>):` note, then
+clears the question and tells you how to go on — or takes it to the person
+and moves the ticket into `human` itself. Only a parent `SendMessage` cannot
+reach leaves the move to `human --question` to you, as without a parent.
 
 ## Do not swallow what the human should hear
 
