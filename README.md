@@ -968,6 +968,12 @@ changes for anybody.
   stays warm, `/compact advised` and a cold cache in the warning colour; a
   prompt of yours onto a cold cache with a large context is held with a
   choice: send, compact first, start over, cancel.
+- About 10 minutes before the prompt cache runs out the teamlead's session gets
+  one short look at the board, which keeps the cache warm: only while a ticket
+  that names it as `parent session` is worked on or waits with a question,
+  only where Claude Code says the cache lives an hour (as on a subscription)
+  and is still warm, and at most three times in a row with nothing else in
+  between. The plugin option `cacheWakes` changes the three; 0 turns it off.
 - After each of your turns a cheap model files it under a conversation
   thread; `/cockpit threads` shows which became a ticket, which wait for your
   answer and which were left lying.
