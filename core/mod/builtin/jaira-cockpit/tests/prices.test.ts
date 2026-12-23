@@ -13,13 +13,13 @@ describe('the price table', () => {
     expect(PRICES.checked).toMatch(/^\d{4}-\d\d-\d\d$/)
   })
 
-  test('finds each of its own keys, bare, dated, with a window and as Bedrock spells it', () => {
+  test('finds each of its own keys, bare, dated, dotted, with a window and as Bedrock and Vertex spell it', () => {
     for (const [key, price] of Object.entries(PRICES.models))
-      for (const id of [key, `${key}-20260101`, `${key}[1m]`, `us.anthropic.${key}-20260101-v1:0`, `${key}@20260101`])
+      for (const id of [key, `${key}-20260101`, `${key}-latest`, `anthropic/${key.replace(/-(\d+)-(\d+)$/, '-$1.$2')}`, `${key}[1m]`, `us.anthropic.${key}-20260101-v1:0`, `${key}@20260101`])
         expect([id, priceOf(id)]).toEqual([id, price])
   })
 
-  for (const id of ['', 'opus', 'claude-opus-9', 'claude-opus-5-66', 'claude-3-5-haiku-20241022', 'gpt-5', 'constructor'])
+  for (const id of ['', 'opus', 'claude-opus-9', 'claude-opus-5-66', 'claude-opus-5.66', 'claude-opus-5.666', 'claude-opus-5_6', 'claude-opus-5-6-next', 'claude-opus-5.6.1', 'claude-sonnet-5x', 'claude-3-5-haiku-20241022', 'gpt-5', 'constructor'])
     test(`does not know ${JSON.stringify(id)}`, () => expect(priceOf(id)).toBeUndefined())
 })
 

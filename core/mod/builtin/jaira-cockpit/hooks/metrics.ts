@@ -1,6 +1,6 @@
 // What each agent used, one row per session in ~/.jaira/metrics.csv, in the
 // columns scripts/lane-eval/metrics.sh writes its metrics.csv in — so the
-// two can be read side by side. Pure; register.tsx sums the turns and writes.
+// two can be read side by side. Pure; register.tsx sums the answers and writes.
 
 import { costEq, type Usage } from './prices.ts'
 
@@ -12,9 +12,9 @@ export type Totals = {
   cacheWrite: number
   cacheRead: number
   output: number
-  // Input and cache in input-token prices, each turn at its own model's.
+  // Input and cache in input-token prices, each answer at its own model's.
   costEq: number
-  // Context of the last turn: input + cache read + cache write + output.
+  // Context of the last answer: input + cache read + cache write + output.
   peak: number
   tools: number
 }

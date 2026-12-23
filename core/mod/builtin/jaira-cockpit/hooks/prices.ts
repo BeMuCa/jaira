@@ -9,15 +9,17 @@
 // input: US dollars per million input tokens. over: the input price of a
 // prompt longer than that many tokens. read, write: times the input price, for
 // a cache read and for a cache write that lives five minutes or an hour.
-// model: finds the table's key in a model id, whatever stands around it - a
-// date, "[1m]", a Bedrock or Vertex spelling. unknown: what a model outside
+// model: finds the table's key in a model id: anything may stand before it, a
+// date, "[1m]" or a Bedrock or Vertex ending after it, and the version may be
+// written 5.6. Any other ending is a model the table does not have, never the
+// one whose name it starts with. unknown: what a model outside
 // the table is counted with; Anthropic's rule for "all other models" is the
 // read, the input price is the one Opus had when the guard was written.
 // Fast mode, twice the input price, is not counted: a mod is not told of it.
 export const PRICES = {
   "source": "https://platform.claude.com/docs/en/about-claude/pricing",
   "checked": "2026-12-23",
-  "model": "claude-[a-z]+-[0-9]+(-[0-9]{1,2})?(?![0-9])",
+  "model": "claude-[a-z]+-[0-9]+([-.][0-9]{1,2})?(?=$|[@:\\[]|-[0-9]{8}|-v[0-9]|-latest)",
   "write": { "5m": 1.25, "1h": 2 },
   "unknown": { "input": 5, "read": 0.1 },
   "models": {
@@ -51,7 +53,7 @@ export type Price = { input: number; read: number; over?: { tokens: number; inpu
 
 // The model's prices, or undefined for one the table does not have.
 export function priceOf(model: string): Price | undefined {
-  const key = new RegExp(PRICES.model).exec(model)?.[0] ?? ''
+  const key = new RegExp(PRICES.model).exec(model)?.[0].replace('.', '-') ?? ''
   return Object.hasOwn(PRICES.models, key) ? (PRICES.models as Record<string, Price>)[key] : undefined
 }
 

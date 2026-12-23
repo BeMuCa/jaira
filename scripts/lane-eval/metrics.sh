@@ -68,7 +68,7 @@ per_agent() {
     | ($turns | last | .u) as $last
     | ($turns | reduce .[] as $t ({}; .[$t.k] = $t.u) | [.[]]) as $us
     | def cost_eq: (.cache_creation.ephemeral_1h_input_tokens // 0) as $hour
-        | ([(.model // "") | match($prices.model).string] | first // "") as $key
+        | ([(.model // "") | match($prices.model).string | sub("\\."; "-")] | first // "") as $key
         | (.input_tokens // 0) + ((.cache_creation_input_tokens // 0) - $hour) * $prices.write["5m"] + $hour * $prices.write["1h"]
           + (.cache_read_input_tokens // 0) * ($prices.models[$key] // $prices.unknown).read;
       def sum(f): $us | map(f // 0) | add // 0;

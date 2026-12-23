@@ -17,6 +17,8 @@ type World = {
   usage: { tokens: number; rateLimits: SessionRateLimit[] }
   // The model the session runs on.
   runs: string
+  // What the answer of the next turn.step used.
+  used: unknown
   // What the engine says of the prompt cache: `requestAt` is its last request,
   // moved by every answer; `isUnsaid` leaves the figure out.
   cache: { requestAt?: number; ttl: '5m' | '1h'; isCold?: boolean; isUnsaid?: boolean }
@@ -256,6 +258,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     usage: { tokens: 0, rateLimits: [{ kind: 'five_hour', percentUsed: 34 }] },
       cache: { ttl: '1h' },
     runs: 'claude-opus-5-6',
+    used: null,
     tickets: [SIGNOFF, HUMAN, WORKING],
     tabs: [],
     paneGone: false,
@@ -396,6 +399,9 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('session.send', ($, e) => {
     w.sent.push({ to: (e as { to: unknown }).to, text: e.text })
     return (w.sendFails === undefined ? { isDelivered: true } : { isDelivered: false, reason: w.sendFails }) as never
+  })
+  on('turn.step', async function* ($, e) {
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: w.used } as never
   })
   on('session.model', () => ({ value: w.runs }))
   on('session.id', () => ({ value: w.session ?? 'abcdef123456' }))
@@ -716,6 +722,12 @@ async function answer($: Test$, text = 'ok', tokens = 0) {
     answer: text, durationMs: 10, isAborted: false, turnId: `t${Math.random()}`, reason: 'answer',
     usage: { input_tokens: 100, output_tokens: 20, cache_creation_input_tokens: tokens, cache_read_input_tokens: 500, model: 'claude-opus-5-5' },
   } as never)
+}
+
+// One request to the model inside a turn, and what its answer used.
+async function step($: Test$, w: World, model: string, cacheWrite: number, more: object = {}) {
+  w.used = { input_tokens: 100, output_tokens: 20, cache_creation_input_tokens: cacheWrite, cache_read_input_tokens: 500, model }
+  for await (const _ of $.turn.step({ turnId: 't', index: 0, model, messageCount: 1, ...more } as never));
 }
 
 // The band's head line beside its title: the board's counts and what was used.
@@ -5811,6 +5823,7 @@ describe('metrics and the pane', () => {
     await startSession($)
     await $.prompt.submit({ text: '/jaira-role-lane MG677R critique', origin: { kind: 'composer' }, wait: false })
     w.usage.tokens = 30_000
+    await step($, w, 'claude-opus-5-5', 2000)
     await answer($, 'ok', 2000)
     await $.session.end({ reason: 'other' } as never)
     const csv = w.files.get('/home/a/.jaira/metrics.csv') ?? ''
@@ -5820,12 +5833,27 @@ describe('metrics and the pane', () => {
     expect(record).toMatchObject({ ticket: 'MG677R', role: 'lane', lane: 'critique', pane: 'w1:p1', tokens: 30_000, ttl: 3_600_000 })
   })
 
+  test('a turn that changes models counts each answer at its own, and its context is the last answer alone', async ($, on) => {
+    const w = world(on, { herdr: true })
+    await startSession($)
+    await $.prompt.submit({ text: '/jaira-role-lane MG677R critique', origin: { kind: 'composer' }, wait: false })
+    await step($, w, 'claude-fable-5-2', 2000)
+    await step($, w, 'claude-opus-5', 0)
+    await step($, w, 'claude-opus-5', 9000, { agentId: 'a1' })
+    await answer($)
+    await $.session.end({ reason: 'other' } as never)
+    const csv = w.files.get('/home/a/.jaira/metrics.csv') ?? ''
+    // 100 + 2500 + 12.5, and 100 + 50.
+    expect(csv.split('\n')[1]).toMatch(/^live,MG677R,abcdef12,critique,200,2000,1000,40,2762,620,/)
+  })
+
   test('a new row leaves the rows before it as they were', async ($, on) => {
     const w = world(on, { herdr: true })
     const before = 'arm,ticket,run,lane,input_tokens,cache_write_tokens,cache_read_tokens,output_tokens,cost_eq,peak_context,duration_ms,tool_uses,loops,verdict\nlive,MG677R,old,worker,100,2000,500,20,2650,2620,1,0,,\n'
     w.files.set('/home/a/.jaira/metrics.csv', before)
     await startSession($)
     await $.prompt.submit({ text: '/jaira-role-lane MG677R critique', origin: { kind: 'composer' }, wait: false })
+    await step($, w, 'claude-opus-5-6', 2000)
     await answer($, 'ok', 2000)
     await $.session.end({ reason: 'other' } as never)
     const csv = w.files.get('/home/a/.jaira/metrics.csv') ?? ''

@@ -3290,10 +3290,17 @@ export const register: Register = (on, options) => {
   // literal, so the engine reads the doors off the source.
   on('session.append', { door: ['prompt', 'delivery'] }, ($, e, next) => next(rewriteRow(e, shortened))).catch(($, e, next) => next(e))
 
+  // Counted per answer, not per turn: a turn's usage is its answers' summed
+  // under the last one's model, and a turn can change models on the way.
+  on('turn.step', async function* ($, e, next) {
+    const result = yield* next(e)
+    if (e.agentId === undefined && result.usage !== null) totals = add(totals, result.usage)
+    return result
+  })
+
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
-    if (result.usage !== undefined) totals = add(totals, result.usage)
     lastAnswerAt = await $.clock.now()
     if (e.reason === 'answer') woken = false
     if (!nudging) nudges = 0
