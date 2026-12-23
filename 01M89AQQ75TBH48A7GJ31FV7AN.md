@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T17:13:19Z
+updated-at: 2026-12-23T17:21:55Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -65,3 +65,4 @@ test-verdict: "pass: go test ./... RC=0, go test -race -count=1 ./core/role RC=0
 - **2026-12-23 16:47 · Sascha** — Gemessen: neuer Test 10x hintereinander gruen auf echtem Windows 11 mit Git Bash (je ~20 s), 3x gruen unter Linux bei Last 42. DoD 2 (windows-latest) bleibt offen: ci.yaml faehrt Windows nur auf Pull Requests, die 3 Laeufe gehen erst dort.
 - **2026-12-23 16:48 · Sascha** — waiting: bug hunt (subagent) and full go test ./... behind the shared test lock since 17:48
 - **2026-12-23 17:13 · Sascha** — waiting: bug hunt (subagent, its test run queues behind the shared test lock) since 18:13; full suite done, green
+- **2026-12-23 17:21 · Sascha** — hunt report: 0 findings; TestSpawnOffsetLock 5/5 green on Linux at load ~37, and without 9>&- on 'git worktree add' (scratch copy) it fails with 'the lock outlived it' after 65 s | read whole: core/role/role_test.go, install.go, role.go, target.go, main_test.go; spawn.sh from line 200 on; reap_test.go only around its lock test; the other test files of core/role not read | not checked: Windows (no run there by this hunt). The hunter had read the whole ticket (goal, context, notes) before loading the role, so this was not a hunt without the ticket's story
