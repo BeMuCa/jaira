@@ -30,6 +30,12 @@ func withLine(b []byte, line string) []byte {
 	return []byte(string(b) + "\n" + line + "\n")
 }
 
+// withoutCRs drops the line ends git apply chose: with core.autocrlf=true, the
+// usual setting on Windows, it writes an LF lane back with CRLF. jaira takes
+// such a lane for the shipped version all the same (lane.Origin ignores line
+// ends), so nobody is told again that it is behind.
+func withoutCRs(b []byte) string { return strings.ReplaceAll(string(b), "\r\n", "\n") }
+
 // An edited lane is named with its board and the command that shows what is
 // new, on every board, in a real run and in a dry one, and never written.
 func TestUpdateLanesNamesAnEditedLaneThatMissesANewerVersion(t *testing.T) {
@@ -114,8 +120,11 @@ func TestLanesDiffIsThePatchToTheShippedVersion(t *testing.T) {
 			if out, err := apply.CombinedOutput(); err != nil {
 				t.Fatalf("git apply: %v\n%s\n%s", err, out, patch)
 			}
-			if string(mustRead(t, path)) != string(shippedLane(t, "testing")) {
+			if withoutCRs(mustRead(t, path)) != string(shippedLane(t, "testing")) {
 				t.Errorf("git apply did not bring the lane to the shipped version")
+			}
+			if out, err := runUpdate(t, st.dir, "--lanes"); err != nil {
+				t.Errorf("update still names the lane after taking the change over: %v\n%s", err, out)
 			}
 
 			raw, err := runCLI(t, st.dir, append(args, "--json")...)
@@ -185,7 +194,11 @@ func TestLanesDiffPrintsACommandThatWorksAnywhere(t *testing.T) {
 			if out, err := apply.CombinedOutput(); err != nil {
 				t.Fatalf("%s: %v\n%s", line, err, out)
 			}
-			if string(mustRead(t, st.lan)) != string(ends(shippedLane(t, "testing"))) {
+			got := string(mustRead(t, st.lan))
+			if !crlf {
+				got = withoutCRs([]byte(got))
+			}
+			if got != string(ends(shippedLane(t, "testing"))) {
 				t.Error("the lane is not the shipped version afterwards")
 			}
 			if _, file, _ := strings.Cut(line, " apply "); strings.HasPrefix(file, `"`+filepath.ToSlash(st.dir)) {
