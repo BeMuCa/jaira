@@ -236,7 +236,10 @@ and works outside a board too, for your personal skills only. A file that is an
 older version of one jaira shipped is replaced without `--force`. A file you
 edited is named and left alone, and the command exits 3; `jaira roles install
 --project --force` (or `--global --force`) or `jaira lanes use <id> --force`
-replaces it. `--dry-run` prints the
+replaces it. A lane you edited is named only when jaira ships a newer version
+than the one you edited: `jaira lanes diff <id>` (`--board <name>` for a named
+board) shows what is new, and `jaira lanes diff <id> | git apply` takes it over
+and keeps your edits. `--dry-run` prints the
 same lines as "would ..." with the same exit code and does not even stamp the
 version.
 

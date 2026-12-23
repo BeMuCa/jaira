@@ -1483,7 +1483,7 @@ The loop for building a lane or a default board by hand, no TUI required:
      every board; 'jaira lanes add <id>' puts it on this one.`,
 	}
 	cmd.AddCommand(
-		newLanesShowCmd(), newLanesPathCmd(), newLanesTemplateCmd(), newLanesSharedCmd(),
+		newLanesShowCmd(), newLanesDiffCmd(), newLanesPathCmd(), newLanesTemplateCmd(), newLanesSharedCmd(),
 		newLanesUseCmd(), newLanesPublishCmd(), newLanesAdoptCmd(), newLanesDefaultCmd(),
 		newLanesAddCmd(), newLanesRemoveCmd(), newLanesMoveCmd(), newLanesMarketCmd(),
 	)

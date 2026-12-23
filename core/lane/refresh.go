@@ -3,13 +3,16 @@ package lane
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/shipped"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// Results of RefreshShipped, the same words 'jaira roles install' uses.
+// Results of RefreshShipped, the same words 'jaira roles install' uses. A lane a
+// person edited is skipped when this binary ships a newer version than the one
+// it was made from, and unchanged when it does not: there is nothing to say.
 const (
 	RefreshUnchanged = "unchanged"
 	RefreshUpdated   = "updated"
@@ -25,8 +28,8 @@ type Refreshed struct {
 // RefreshShipped brings every lane file at root — today's board and every named board under
 // .jaira/boards — that is an older version of a lane this binary ships up to this binary's
 // version, verbatim. A file equal to the shipped one is
-// unchanged; one that is no version jaira ever shipped was edited by a person and is skipped,
-// untouched. Lanes jaira does not ship, and shipped lanes the board does not hold, are not
+// unchanged; one that is no version jaira ever shipped was edited by a person and is left
+// untouched: skipped when Origin finds that a newer version ships, unchanged otherwise. Lanes jaira does not ship, and shipped lanes the board does not hold, are not
 // visited: adding a lane is 'jaira lanes add'. dryRun reports and writes nothing.
 // Load has its usual side effects (see Load), also in a dry run.
 // The core that ticket 0S1A7M ('lanes use --all') can expose later with a force parameter.
@@ -89,11 +92,82 @@ func RefreshShipped(root string, dryRun bool) ([]Refreshed, error) {
 				}
 			}
 		default:
-			r.Action = RefreshSkipped
+			from, err := Origin(l.ID, have, want)
+			if err != nil {
+				return out, err
+			}
+			r.Action = RefreshUnchanged
+			if from != nil {
+				r.Action = RefreshSkipped
+			}
 		}
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+// Origin is the older shipped version of lane id that have, a lane file on a
+// board, was made from, or nil when nothing newer ships for it: it comes from
+// current, this binary's version, or from no shipped version at all.
+//
+// Nothing records what an edited file was made from, so it is the version that
+// differs from it in the fewest lines. Two rules keep a guess quiet, because a
+// notice that is wrong comes back on every update: a tie with current counts
+// as current, and a version of which less than half the lines are left in the
+// file is no origin. Taking the newer text over by hand brings the file closer
+// to current, which ends the notice.
+func Origin(id string, have, current []byte) ([]byte, error) {
+	versions, err := shipped.LaneVersions(id)
+	if err != nil {
+		return nil, err
+	}
+	mine := laneLines(have)
+	best, _ := lineDistance(mine, laneLines(current))
+	var origin []byte
+	for _, v := range versions {
+		theirs := laneLines(v)
+		d, shared := lineDistance(mine, theirs)
+		if d < best && 2*shared >= len(theirs) {
+			best, origin = d, v
+		}
+	}
+	return origin, nil
+}
+
+// ShippedVersion is this binary's version of the built-in lane id, nil when
+// jaira ships no such lane.
+func ShippedVersion(id string) ([]byte, error) {
+	builtins, err := Builtins()
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range builtins {
+		if b.ID == id {
+			return Bytes(b)
+		}
+	}
+	return nil, nil
+}
+
+// laneLines are b's lines without the blank ones, which every lane shares.
+func laneLines(b []byte) []string {
+	return slices.DeleteFunc(strings.Split(normaliseLaneFile(b), "\n"), func(l string) bool { return l == "" })
+}
+
+// lineDistance is the number of lines only one of a and b has, and the number
+// both have. Order does not count: a moved paragraph is no other version.
+func lineDistance(a, b []string) (distance, shared int) {
+	left := map[string]int{}
+	for _, l := range a {
+		left[l]++
+	}
+	for _, l := range b {
+		if left[l] > 0 {
+			left[l]--
+			shared++
+		}
+	}
+	return len(a) + len(b) - 2*shared, shared
 }
 
 // shippedKey is the path of a built-in lane in the jaira repository, the key its

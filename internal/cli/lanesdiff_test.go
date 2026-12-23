@@ -1,0 +1,142 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// namedTesting puts a testing lane with this content on a named board.
+func (st *staleSetup) namedTesting(t *testing.T, board string, content []byte) string {
+	t.Helper()
+	lanes := filepath.Join(st.dir, ticket.DirName, "boards", board, "lanes")
+	if err := os.MkdirAll(lanes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(lanes, "testing.md")
+	mustWrite(t, p, content)
+	mustWrite(t, filepath.Join(lanes, "order"), []byte("testing\n"))
+	return p
+}
+
+func withLine(b []byte, line string) []byte {
+	return []byte(string(b) + "\n" + line + "\n")
+}
+
+// An edited lane is named with its board and the command that shows what is
+// new, on every board, in a real run and in a dry one, and never written.
+func TestUpdateLanesNamesAnEditedLaneThatMissesANewerVersion(t *testing.T) {
+	for _, args := range [][]string{{"--lanes"}, {"--lanes", "--dry-run"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			st := newStaleSetup(t)
+			edited := withLine(st.laneOld, "mine")
+			mustWrite(t, st.lan, edited)
+			video := st.namedTesting(t, "video", edited)
+
+			out, err := runUpdate(t, st.dir, args...)
+			if exitCode(err) != ExitValidation {
+				t.Fatalf("exit = %d (%v), want %d\n%s", exitCode(err), err, ExitValidation, out)
+			}
+			for _, want := range []string{
+				"skipped " + st.lan + " (lane testing of board default was edited here, and a newer version ships; 'jaira lanes diff testing' shows what it changes)",
+				"skipped " + video + " (lane testing of board video was edited here, and a newer version ships; 'jaira lanes diff testing --board video' shows what it changes)",
+			} {
+				if !hasLine(setupOutput(out), want) {
+					t.Errorf("output lacks %q:\n%s", want, out)
+				}
+			}
+			for _, p := range []string{st.lan, video} {
+				if string(mustRead(t, p)) != string(edited) {
+					t.Errorf("%s was written", p)
+				}
+			}
+		})
+	}
+}
+
+// An edited lane with nothing newer to take over is no news: no line, no
+// exit 3, and nothing on the first command after an upgrade.
+func TestAnEditedLaneOfTheCurrentVersionIsNotMentioned(t *testing.T) {
+	st := newStaleSetup(t)
+	edited := withLine(shippedLane(t, "testing"), "mine")
+	mustWrite(t, st.lan, edited)
+	video := st.namedTesting(t, "video", edited)
+	for _, args := range [][]string{{"--lanes", "--dry-run"}, {"--lanes"}} {
+		out, err := runUpdate(t, st.dir, args...)
+		if err != nil {
+			t.Fatalf("update %v: %v\n%s", args, err, out)
+		}
+		if setup := setupOutput(out); strings.Contains(setup, "testing") || !strings.Contains(setup, " 0 skipped") {
+			t.Errorf("update %v mentions the lane:\n%s", args, setup)
+		}
+	}
+	st.upgrade(t)
+	_, stderr := captureStdio(t, func() { runCLI(t, st.dir, "list") })
+	if strings.Contains(stderr, "testing") {
+		t.Errorf("the first command after an upgrade mentions the lane:\n%s", stderr)
+	}
+	for _, p := range []string{st.lan, video} {
+		if string(mustRead(t, p)) != string(edited) {
+			t.Errorf("%s was written", p)
+		}
+	}
+}
+
+// 'jaira lanes diff' prints the same patch whether the copy was edited or not,
+// and git apply takes it as it is, from the repository root. The apply runs on
+// the unedited copy: whether an edit is in the way of a hunk is git's to say.
+func TestLanesDiffIsThePatchToTheShippedVersion(t *testing.T) {
+	for _, board := range []string{"", "video"} {
+		t.Run("board "+board, func(t *testing.T) {
+			st := newStaleSetup(t)
+			path, args := st.lan, []string{"lanes", "diff", "testing"}
+			if board != "" {
+				path, args = st.namedTesting(t, board, st.laneOld), append(args, "--board", board)
+			}
+			patch, err := runCLI(t, st.dir, args...)
+			if err != nil || patch == "" {
+				t.Fatalf("lanes diff: %v\n%s", err, patch)
+			}
+			mustWrite(t, path, withLine(st.laneOld, "mine"))
+			if edited, err := runCLI(t, st.dir, args...); err != nil || edited != patch {
+				t.Errorf("the edit changed the patch (%v):\n%s", err, edited)
+			}
+			mustWrite(t, path, st.laneOld)
+			apply := exec.Command("git", "apply")
+			apply.Dir, apply.Stdin = st.dir, strings.NewReader(patch)
+			if out, err := apply.CombinedOutput(); err != nil {
+				t.Fatalf("git apply: %v\n%s\n%s", err, out, patch)
+			}
+			if string(mustRead(t, path)) != string(shippedLane(t, "testing")) {
+				t.Errorf("git apply did not bring the lane to the shipped version")
+			}
+
+			raw, err := runCLI(t, st.dir, append(args, "--json")...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var m map[string]any
+			if err := json.Unmarshal([]byte(raw), &m); err != nil {
+				t.Fatalf("%v\n%s", err, raw)
+			}
+			if m["newer"] != false || m["diff"] != "" || m["board"] != board {
+				t.Errorf("after taking the change over: %v", m)
+			}
+		})
+	}
+}
+
+func TestLanesDiffRefusesWhatItCannotCompare(t *testing.T) {
+	st := newStaleSetup(t)
+	mustWrite(t, filepath.Join(filepath.Dir(st.lan), "mine.md"), []byte("---\nid: mine\nname: Mine\nafter: todo\n---\n"))
+	for _, args := range [][]string{{"nosuch"}, {"mine"}, {"testing", "--board", "nosuch"}, {"testing", "--board", "../x"}} {
+		if out, err := runCLI(t, st.dir, append([]string{"lanes", "diff"}, args...)...); exitCode(err) != ExitUsage {
+			t.Errorf("lanes diff %v: exit %d, want %d\n%s", args, exitCode(err), ExitUsage, out)
+		}
+	}
+}
