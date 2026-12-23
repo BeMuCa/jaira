@@ -316,7 +316,7 @@ async function keep($: EngineInterface, ticket: string, report: Report): Promise
     const tickets = projectKeys(await $.store.keys(), root)
     for (const old of tickets.slice(0, Math.max(0, tickets.length - TICKETS))) await $.store.delete(old)
   })
-  if (reportsOpen) $.clock.after(0, () => void followReports($))
+  if (reportsOpen) $.clock.after(0, () => void readShown($))
 }
 
 // What becomes of an agent's message: `held` names its ticket, and the message
@@ -508,35 +508,25 @@ async function openReports($: EngineInterface, view: string | null, shown = REPO
   reportsOpen = opened.isPlaced
   if (!opened.isPlaced) return $.ui.toast(t.noRoomReports)
   await readShown($)
-  if ((await read($, reportsShownAtom)).on) await translateReports($)
 }
 
 // What the window shows is read, and marked new for as long as this view
-// stands; true where there was something nobody had read.
-async function readShown($: EngineInterface): Promise<boolean> {
+// stands. Run as it opens and, while it is open, for a report that comes in:
+// at once where this session kept it, at the next minute where another did.
+async function readShown($: EngineInterface): Promise<void> {
   const { reports } = await reportsOf($, await read($, paneAtom), (await read($, reportsViewAtom)).shown)
   const unread = reports.filter(x => x.report.seen !== true)
   const fresh = unread.filter(x => isUnread(x.report)).map(x => reportId(x.ticket, x.report))
-  await update($, reportsViewAtom, v => ({ ...v, fresh: [...v.fresh, ...fresh], drawn: v.drawn + 1 }))
-  if (unread.length === 0) return false
+  await update($, reportsViewAtom, v => ({ ...v, fresh: [...new Set([...v.fresh, ...fresh])], drawn: v.drawn + 1 }))
+  if (unread.length === 0) return
   const ids = new Set(unread.map(x => reportId(x.ticket, x.report)))
   await changeReports($, (ticket, r) => (ids.has(reportId(ticket, r)) ? { ...r, seen: true } : r))
   await refreshHeld($)
-  return true
 }
 
 // Whether the Reports window is on screen: placed by its open, until it
-// closes. A report that comes in meanwhile - kept by this session, or by
-// another, seen at the next minute - is drawn into it like those it opened
-// with: new, read, and translated while the translation is shown.
+// closes.
 let reportsOpen = false
-async function followReports($: EngineInterface): Promise<void> {
-  if (!reportsOpen || !(await readShown($))) return
-  if (!(await read($, reportsShownAtom)).on) return
-  reportsPress++
-  await translateReports($)
-}
-
 function closeReports($: EngineInterface): void {
   reportsOpen = false
   void $.ui.close({ id: PANE })
@@ -570,22 +560,22 @@ async function changeReports($: EngineInterface, change: (ticket: string, r: Rep
 
 // Translate in the Reports window: every report shown, one call of the cheap
 // model each - together they do not fit one answer - a few at a time, and
-// each shown as it comes. Pressed again, the originals. What was translated
-// before is read off the report; one still out is waited for, not asked
-// twice. A report whose call failed stays as written, and a line says so.
+// each shown as it comes. Never without a press: one that comes in later
+// stands as written, and Translate stays beside Original for it. What was
+// translated before is read off the report; one still out is waited for, not
+// asked twice. A report whose call failed stays as written, and a line says so.
 let reportsPress = 0
 const TRANSLATE_AT_ONCE = 4
 const translatingReports = new Map<string, Promise<boolean>>()
 
-async function toggleReports($: EngineInterface): Promise<void> {
-  const { on } = await read($, reportsShownAtom)
+async function showOriginals($: EngineInterface): Promise<void> {
   reportsPress++
-  await update($, reportsShownAtom, s => ({ ...s, on: !on, busy: false, failed: 0 }))
-  if (!on) await translateReports($)
+  await update($, reportsShownAtom, s => ({ ...s, on: false, busy: false, failed: 0 }))
 }
 
 async function translateReports($: EngineInterface): Promise<void> {
-  const mine = reportsPress
+  const mine = ++reportsPress
+  await update($, reportsShownAtom, s => ({ ...s, on: true, busy: false, failed: 0 }))
   const { language } = await read($, reportsShownAtom)
   if (language === undefined) return
   const { reports } = await reportsOf($, await read($, paneAtom), (await read($, reportsViewAtom)).shown)
@@ -3384,7 +3374,7 @@ export const register: Register = (on, options) => {
     $.clock.every(60_000, () => {
       void eachMinute($, threshold, nudgeLimit)
       void refreshHeld($)
-      void followReports($)
+      if (reportsOpen) void readShown($)
       void refreshPrs($)
       void syncThreads($)
       void refreshCache($)
@@ -4133,11 +4123,14 @@ export const register: Register = (on, options) => {
     const usage = isAll ? [] : rowsOf(csv, view)
     const waiting = (await read($, boardAtom))?.waiting.find(w => w.id === view)
     const isNew = new Set(fresh)
+    const isTranslated = (r: Report) => r.translated !== undefined && r.translated.language === language
+    const canTranslate = language !== undefined && reports.length > 0
     return (
       <Box flexDirection="column">
         {headRow({ Box, Button }, 'ticket-head', close, [
           <Button key="reports-back" label={t.backToList} onPress={() => void openReports($, null)} />,
-          ...(language !== undefined && reports.length > 0 ? [<Button key="reports-translate" label={busy ? t.translating : isOn ? t.original : t.translate} onPress={() => void toggleReports($)} />] : []),
+          ...(canTranslate && (!isOn || busy || !reports.every(x => isTranslated(x.report))) ? [<Button key="reports-translate" label={busy ? t.translating : t.translate} onPress={() => void (busy ? undefined : translateReports($))} />] : []),
+          ...(canTranslate && isOn ? [<Button key="reports-original" label={t.original} onPress={() => void showOriginals($)} />] : []),
         ])}
         {waiting !== undefined ? <Text bold>{waiting.lane}{waiting.verdict !== '' ? ` · ${waiting.verdict}` : ''}</Text> : null}
         <Text bold>{isAll ? t.allReports : t.paneReports}</Text>
@@ -4146,7 +4139,7 @@ export const register: Register = (on, options) => {
         {reports.map(({ ticket, report: r }, i) => (
           <Box key={`r-${i}`} flexDirection="column">
             <Text dimColor>── {isAll ? <Text bold>{ticket} · </Text> : null}{stamp(r.at)} · {r.origin}{r.held === true ? ` · ${heldLabel(r)}` : ''}{isUnread(r) || isNew.has(reportId(ticket, r)) ? <Text bold color="warning"> · {t.reportNew}</Text> : null} ──</Text>
-            <Text>{isOn && r.translated?.language === language ? r.translated!.text : body(r.text)}</Text>
+            <Text>{isOn && isTranslated(r) ? r.translated!.text : body(r.text)}</Text>
           </Box>
         ))}
         {older > 0 ? <Box flexDirection="row"><Button key="reports-older" label={t.olderReports(older)} onPress={() => void openReports($, view, shown + REPORTS_SHOWN)} /></Box> : null}

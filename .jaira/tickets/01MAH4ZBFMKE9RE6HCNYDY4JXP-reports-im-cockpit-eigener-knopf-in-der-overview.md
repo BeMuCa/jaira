@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T09:51:00Z
-updated-at: 2026-12-23T10:37:03Z
+updated-at: 2026-12-23T10:48:20Z
 updated-by: Sascha
 claimed-by: NX2CFP-3279207
 claimed-at: 2026-12-23T10:11:18Z
@@ -27,13 +27,13 @@ outcome-what: "Reports-Knopf im Kopf der Overview oeffnet ein Fenster: Liste der
 outcome-why: "Das Fenster war nur ueber 'Held back:' erreichbar und danach nicht wiederzufinden, die Berichte standen in drei Sprachen, und das Band war zu hoch."
 outcome-resolves: "Die Person findet die Berichte jederzeit wieder, je Ticket oder alle, und liest sie in ihrer Sprache; das Band braucht 2 statt 6 bis 7 Zeilen."
 review-summary: none
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "made readReports' isTold required (its default lost its last caller); left reportsOf building the ticket list for every view (twenty tickets, cheap) and the two noRoom texts of the other panes alone"
+back-count: 2
+review-gaps: "made readReports' isTold required (its default lost its last caller); left reportsOf building the ticket list for every view (twenty tickets, cheap); round 2 over the fix: nothing to remove"
 test-verdict: "pass: whole cockpit suite green in 4 shards (exit 0), go build/vet and core/mod, core/release tests green; DoD 1-9 checked in the tree; live in a terminal: list, one ticket, all, Translate with Haiku, back, band measured at 80/120/200 columns; a store that refuses the translation leaves the original and says so; a report arriving while the model is asked and the translation both land"
-hunt-verdict: "fail: a report arriving while the window is open shows without 'new', unread and untranslated; a model call that never answers leaves 'translating' for good"
+hunt-verdict: "fail: translating arrivals without a press misses reports already read, and pays again each minute where the store refuses writes"
 ---
 
 # Reports im Cockpit: eigener Knopf in der Overview, je Ticket oder alle, mit Uebersetzung auf Knopfdruck
@@ -86,3 +86,9 @@ types/index.d.ts theirsOpen, texts.ts head comment, register.tsx head comment: s
 - **2026-12-23 10:35 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), as notes on DY4JXP | read whole: board.ts, filter.ts, overview-pane.tsx, register.tsx, texts.ts, types/index.d.ts, release note; tests/board.test.ts not whole: its helpers and the Reports and 'still at work' tests only | not checked: the full test suite was not run, no live terminal; the hunter had seen the ticket's text before starting (jaira show ran beside loading the role), so the eyes were not fully fresh
 - **2026-12-23 10:35 · Sascha** — bughunt: done at 764b2c5e0 - 2 findings (2 change, 0 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/DY4JXP.md
 - **2026-12-23 10:37 · Sascha** — fix after the hunt: what the window shows is worked out in one place (readShown), run when it opens, when this session keeps a report and each minute while it is open; every Translate has a 90 s limit, the older two panes too, since they share askHaiku
+- **2026-12-23 10:37 · Sascha** — waiting: full test run and second bug hunt since 11:37
+- **2026-12-23 10:47 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:534 (followReports) - edge. class: a report that is already marked read when the open window first sees it. followReports translates only when readShown found something unread, so such a report is drawn as written under a button that says "Original", with no sentence about it; only pressing Original and then Translate again fixes it. Two ways in: (1) sorted() keeps every message that passes whole with seen: true (register.tsx:355), so a short status line of a worker; (2) another session or a report call read it before the minute came round. example: T8QS1Y open and translated, "Ticket T8QS1Y: review -> signoff, review-verdict=..." arrives: it stands untranslated above the translated one. The existing test misses it because its message is a held one. Not marked blocker because the original is shown and nothing is lost, but it is the rest of the class of the first hunt's blocker (translation part); ran: scratch tests on a copy of the mod, session.receive and a store row with seen: true, clock +60 s (model calls stay 1, button "Original", new report as written)
+- **2026-12-23 10:47 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:534 (followReports) with :523 (readShown drops the false of changeReports) - edge. class: a store that refuses writes (full, I/O) while the window is open and translated. The report cannot be marked read, so every minute counts it as new again, and translateReport asks the model again because its answer could not be kept either: one paid call per such report per minute, without a press, until the window is closed. Needs at least one report already translated, else the switch goes off by itself. example: one translated report, one new one, store refuses report: keys; ran: scratch test with storeRefuses, 5 minutes on the clock (model calls 2, 3, 4, 5, 6)
+- **2026-12-23 10:47 · Sascha** — hunt report: 2 findings, both change, both edges, as notes on DY4JXP; both sit in followReports taking "unread" for "not translated yet" | read as a diff since 764b2c5e0: register.tsx (with the functions around it), tests/board.test.ts, types/index.d.ts; the other files are unchanged since | not checked: no live terminal, a real 90 s model timeout only through the type docs and the mock, a mod reload while the window is open (reportsOpen starts false again) not tried; of the mod only board.test.ts was run (732 pass, scratch tests included). The hunter had read the ticket text (jaira show ran beside loading the role), so the eyes were not fully fresh
+- **2026-12-23 10:47 · Sascha** — bughunt: done at 9624d19c2 - 2 findings (2 change, 0 pre-existing) in 8 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/DY4JXP.md
+- **2026-12-23 10:48 · Sascha** — decision: nothing is translated without a press any more (DoD 4 'nur auf Druck'). A report that arrives, or '+n older', stands as written; Translate stays beside Original as long as one shown report has no translation. That removes the rule both edges of the second hunt came from instead of adding another.

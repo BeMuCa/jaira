@@ -6028,8 +6028,8 @@ describe('the Reports window (DY4JXP)', () => {
     expect(w.prompts.at(-1)).toContain('into Русский')
     expect(await text(pane)).toContain('перевод, раз\nдва')
     expect(await text(pane)).not.toContain('third')
-    expect((await pane.find({ key: 'reports-translate' }))?.props.label).toBe('Original')
-    await pane.press({ key: 'reports-translate' })
+    expect(await labels(pane)).toEqual(['Back to list', 'Original', 'Close'])
+    await pane.press({ key: 'reports-original' })
     expect(await text(pane)).toContain('third, line one')
     // All reports: only the one not translated yet is paid for.
     await pane.press({ key: 'reports-back' })
@@ -6050,7 +6050,7 @@ describe('the Reports window (DY4JXP)', () => {
     void pane.press({ key: 'reports-translate' })
     await w.clock.settle()
     expect((await pane.find({ key: 'reports-translate' }))?.props.label).toBe('translating…')
-    await pane.press({ key: 'reports-translate' })
+    await pane.press({ key: 'reports-original' })
     expect(await text(pane)).toContain('second')
     void pane.press({ key: 'reports-translate' })
     await w.clock.settle()
@@ -6062,7 +6062,7 @@ describe('the Reports window (DY4JXP)', () => {
   })
 
   for (const [where, open_] of [['the ticket', 'reports-T8QS1Y'], ['all', 'reports-all']] as const) {
-    test(`a report that arrives while the window shows ${where} is drawn like the others: new, read, translated`, async ($, on) => {
+    test(`a report that arrives while the window shows ${where} is new and read, and translated only when pressed`, async ($, on) => {
       const w = world(on, { store: { [KEY('T8QS1Y')]: [kept(1, 'old one', { seen: true })] } })
       w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
       w.model = said('auf Deutsch')
@@ -6074,16 +6074,31 @@ describe('the Reports window (DY4JXP)', () => {
       await w.clock.advance(1)
       await w.clock.settle()
       expect((await text(pane)).match(/ · new/g)).toHaveLength(1)
+      expect(await text(pane)).toContain('testing done')
+      expect(w.modelCalls).toBe(1)
+      // Beside Original there is Translate again, for the one still as written.
+      expect((await labels(pane)).slice(0, 3)).toEqual(['Back to list', 'Translate', 'Original'])
+      await pane.press({ key: 'reports-translate' })
       expect((await text(pane)).match(/auf Deutsch/g)).toHaveLength(2)
       expect(w.modelCalls).toBe(2)
+      expect(await pane.find({ key: 'reports-translate' })).toBeUndefined()
       expect(reportsOf(w, 'T8QS1Y').every(r => r.seen)).toBe(true)
       expect(await drawn($)).not.toContain('Held back:')
-      // Another session's report shows at the next minute.
-      w.store.set(KEY('T8QS1Y'), [kept(59, 'from elsewhere'), ...reportsOf(w, 'T8QS1Y')])
+      // Another session's report shows at the next minute; one it had read
+      // already gets its Translate all the same.
+      w.store.set(KEY('T8QS1Y'), [kept(59, 'from elsewhere'), kept(58, 'read there', { seen: true }), ...reportsOf(w, 'T8QS1Y')])
       await w.clock.advance(60_000)
       await w.clock.settle()
       expect((await text(pane)).match(/ · new/g)).toHaveLength(2)
-      expect(w.modelCalls).toBe(3)
+      expect(w.modelCalls).toBe(2)
+      await pane.press({ key: 'reports-translate' })
+      expect((await text(pane)).match(/auf Deutsch/g)).toHaveLength(4)
+      // A store that refuses writes costs no call either, however long it stands.
+      w.storeRefuses = 'report:'
+      await w.clock.advance(300_000)
+      await w.clock.settle()
+      expect(w.modelCalls).toBe(4)
+      w.storeRefuses = undefined
       // Closed, it reads nothing any more.
       await pane.press({ key: 'ticket-close' })
       w.store.set(KEY('T8QS1Y'), [kept(59, 'unseen'), ...reportsOf(w, 'T8QS1Y')])
