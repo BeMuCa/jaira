@@ -1,7 +1,7 @@
 ---
 id: 01MAJD1TCTD4ED6YSPC2V7Q8J5
 title: "Das Cockpit zeigt nach einer Rueckgabe, was behoben, was geblieben und was neu ist"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,12 +19,18 @@ tags:
   - cockpit
 blocked-by: []
 related: []
-commits: []
+commits:
+  - d66f995277d589d05d1175b676a6f5f01d6df9d0
 created-at: 2026-12-23T21:31:24Z
-updated-at: 2026-12-23T21:47:24Z
+updated-at: 2026-12-23T21:48:06Z
 updated-by: Sascha
 claimed-by: NX2CFP-3568617
 claimed-at: 2026-12-23T21:32:07Z
+outcome-what: "The Acceptance pane shows for a ticket that was given back what became of each point (fixed, stays with the reason, unclear), marks new notes, folds limits accepted before into one line, and says when no review ran since. The review lane answers each point in a note of its own."
+outcome-why: "After a give-back the pane listed the review notes without saying which the person had asked to fix, so fixed points looked as if they were still open."
+outcome-resolves: "DoD 1-7 and 9-11 by board.ts returnedOf/markNew/isSeenLimit, the pane and the review lane text, with tests; DoD 8 is the person's: look at the pane of a ticket given back."
+review-summary: none
+review-gaps: none
 ---
 
 # Das Cockpit zeigt nach einer Rueckgabe, was behoben, was geblieben und was neu ist
@@ -73,3 +79,4 @@ claimed-at: 2026-12-23T21:32:07Z
 - **2026-12-23 21:32 · Sascha** — parent session: uds:/run/user/1000/cc-socks/4072.sock
 - **2026-12-23 21:34 · Sascha** — offene Entscheidungen: keine fuer die Person. decision (worker): (1) Quelle fuer 'behoben' ist je Punkt eine Notiz des Reviews, 'review: given back <n>: fixed|stays|unclear - <text>', n = Stelle in der letzten Notiz 'Given back from'. Eine Notiz statt eines Feldes: aeltere jaira- und Cockpit-Versionen lesen sie als gewoehnliche Notiz; in review-gaps waere sie dort ein neuer Befund. (2) 'neu' = steht in keiner frueheren Entscheidung Wort fuer Wort; die review-Lane sagt, dass alte Notizen woertlich uebernommen werden. Umformuliert erscheint sie als neu, also zu viel gezeigt statt zu wenig. (3) alte Liste = Urteil aus frueherer Runde (review_round < round) und seit der Rueckgabe keine Notiz 'review: done at' oder 'review: given back'. (4) zugeklappt werden nur Grenzen, die angenommen waren und auf ok stehen; eine auf fix oder ticket bliebe sonst unsichtbar wirksam.
 - **2026-12-23 21:47 · Sascha** — in-progress: Give back schreibt Freitext unveraendert; ein Versuch, ihn auch unter 'beheben:' zu stellen, brach 11 Tests und den Text an Worker und Teamlead, deshalb liest returnedOf beide Formen. Cockpit-Tests laufen in 4 Teilen in 1 min statt 2 (describe-Bloecke auf Kopien verteilt).
+- **2026-12-23 21:47 · Sascha** — critique: nichts offen. decisionsOf und returnedOf lesen beide die Rueckgabe-Notiz, bleiben aber getrennt: die eine fragt 'letzte Entscheidung je Wortlaut' ueber alle Notizen, die andere die nummerierten Punkte der letzten Rueckgabe.
