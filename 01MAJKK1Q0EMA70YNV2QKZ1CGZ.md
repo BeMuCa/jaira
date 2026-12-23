@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-23T23:26:12Z
+updated-at: 2026-12-23T23:26:16Z
 updated-by: Sascha
 ---
 
@@ -34,6 +34,7 @@ updated-by: Sascha
 - [ ] Execute wird nur mit gueltiger Unterschrift eines registrierten Passkeys angenommen, Nutzerpruefung (Face ID) verlangt; Tests: ohne, falscher Schluessel, falscher Host, ohne Nutzerpruefung
 - [ ] Die Unterschrift gilt einmal, kurz, und nur fuer dieses Ticket, diesen Commit und genau diese Auswahl; Wiederholen und veraenderter Inhalt werden abgelehnt; Test
 - [ ] Ein Handy wird nur mit einem Einmalcode registriert, den die Person am Rechner anfordert; der Code verfaellt nach wenigen Minuten und Versuchen; registrierte Handys lassen sich auflisten und entfernen; Test
+- [ ] Das Cockpit prueft die Unterschrift selbst noch einmal, bevor es ausfuehrt, fuehrt jede Entscheidung hoechstens einmal aus und schreibt Ergebnis oder Grund der Weigerung zurueck; Test
 
 ## Options
 
