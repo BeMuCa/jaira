@@ -1522,12 +1522,14 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   const ahead = subjects.stdout.split('\n').filter(Boolean).length
   if (ahead === 0) return { step: 'none', branch, hint: '' }
   const { boards, missing } = await readBoards($, b.dir, { timeoutMs: 30_000 })
-  // Filed on the branch is done, whatever this checkout still has of it.
+  // On no board and filed on the branch is done, though this checkout may not
+  // have the file yet. A board that lists it goes first, as in pr-gate: the
+  // branch still holds the file of a ticket just restored.
   const logbook = await run($, ['git', 'ls-tree', '-r', '--name-only', branch, '.jaira/logbook'], b.dir)
   const paths = logbook?.exitCode === 0 ? logbook.stdout : ''
-  const { pending, unknown } = pendingOf(boards, ticketsNamed(subjects.stdout).filter(x => !inLogbook(paths, x)), when)
+  const { pending, unknown } = pendingOf(boards, ticketsNamed(subjects.stdout), when)
   if (pending.length > 0) return { step: stepAfterAccept(ahead, pending, false), branch, hint: land ? t.landWaits(branch, pending) : t.prWaits(branch, pending), land, pending }
-  const doubts = await doubtsOf($, b.dir, unknown, missing)
+  const doubts = await doubtsOf($, b.dir, unknown.filter(x => !inLogbook(paths, x)), missing)
   if (doubts.length > 0) return doubts.join('\n')
   if (land && typeof asked === 'string') return t.cannotLand(asked)
   if (land && target === undefined) {

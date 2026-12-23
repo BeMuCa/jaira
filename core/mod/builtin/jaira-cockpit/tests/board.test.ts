@@ -7096,6 +7096,16 @@ describe('a repository with several boards', () => {
     expect(w.toasts.at(-1)).toBe('MG677R accepted; no pull request for feat/mg677r yet: V1V1V1 (video) not in done')
   })
 
+  test('Accept holds for a ticket restored and open again, though the branch still has its logbook file', async ($, on) => {
+    const w = world(on, { herdr: true })
+    video(w)
+    w.tickets = [SIGNOFF]
+    w.branchLogbook = '.jaira/logbook/alex-20261222/01M21PJ9TQZGG6XTHCPAV1V1V1-intro.md\n'
+    await accept($, w, 'V1V1V1')
+    expect(pull(w)).toEqual([])
+    expect(w.toasts.at(-1)).toContain('V1V1V1 (video) not in done')
+  })
+
   test('Accept takes a ticket in the last lane of its own board as finished, whatever that lane is called', async ($, on) => {
     const w = world(on, { herdr: true })
     video(w)
@@ -7129,7 +7139,6 @@ describe('a repository with several boards', () => {
     { name: 'filed away', set: () => {} },
     { name: 'rejected', set: w => { w.shows.XXXXXX = { filed_away: '/repo/.jaira/archive/01M21PJ9TQZGG6XTHCPAXXXXXX-x.md' } }, says: 'XXXXXX is rejected' },
     { name: 'filed on the branch alone, its board gone', set: w => { w.branchLogbook = FILED; w.showFails = { XXXXXX: { exitCode: 2, stderr: 'no such board "video"' } } } },
-    { name: 'filed on the branch, an old copy still open here', set: w => { w.branchLogbook = FILED; w.tickets = [SIGNOFF, { handle: 'XXXXXX', title: 'old', status: 'critique' }] } },
     { name: 'not filed, another one is', set: w => { w.branchLogbook = FILED.replace('XXXXXX', 'YYYYYY'); w.showFails = { XXXXXX: { exitCode: 5, stderr: 'not found' } } }, says: 'XXXXXX may still be open' },
   ]
   for (const c of UNLISTED) {

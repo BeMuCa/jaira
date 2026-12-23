@@ -23,25 +23,20 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T20:20:33Z
-updated-at: 2026-12-23T21:32:18Z
+updated-at: 2026-12-23T21:37:19Z
 updated-by: Sascha
 claimed-by: NX2CFP-3515532
 claimed-at: 2026-12-23T21:29:48Z
-outcome-what: "readBoards liest alle Boards des Repos an einer Stelle; Band, Overview, Workers, /cockpit workers und Accept benutzen es. Board-Name steht hinter der Lane, ein unlesbares Board wird genannt. Ein Ticket des Branches, das kein Board listet, haelt den Pull Request, ausser es ist abgelegt."
+outcome-what: "readBoards liest alle Boards des Repos an einer Stelle; Band, Overview, Workers, /cockpit workers und Accept benutzen es. Board-Name steht hinter der Lane, ein unlesbares Board wird genannt. Accept nimmt ein Ticket des Branches als fertig, wenn es in der letzten Lane seines Boards steht oder im Logbuch liegt, auch nur auf dem Branch; ein abgelehntes wird genannt."
 outcome-why: "In einem Repo mit mehreren Boards fehlten deren Tickets, und Accept uebersah offene Tickets auf einem anderen Board."
-outcome-resolves: DoD 1-9 mit Tests belegt; DoD 10 sieht eine Person im Overview an.
-review-summary: "Full review at a25f32e5a (the diff since 72e531969 is over the size of a delta). One function, readBoards, now reads lanes, tickets and startable tickets of every board; the band, the Overview, its Workers tab, /cockpit workers and Accept all use it. A ticket off the default board shows as 'lane (board)'; with one board nothing looks different. A board that fails to read is left out and named, the others stay. Accept measures each ticket the branch names against the last lane of its own board, and asks 'jaira show' about one no board lists: only a ticket jaira says is filed away counts as finished, anything else holds the pull request with the reason. That closes the blocker of the last review: a damaged ticket file now holds it. /cockpit workers names an unread board too."
-review-gaps: |-
-  note: edge: a rejected ticket counts as finished for Accept, because doubtsOf (register.tsx:1490) takes any filed_away, .jaira/archive too, while 'jaira roles pr-gate' lets only the logbook pass; the comment above it claims the same rule. So a pull request can carry a rejected ticket's work with nobody told. It was let through before as well. Fix: accept only a path under .jaira/logbook/, plus one test
-  note: edge: a finished ticket holds the pull request until 'git pull' when its logbook file is on the branch but not yet in the main checkout, and its ref is gone, because doubtsOf asks there and not in the branch's worktree; on the safe side, and the reason is shown
-  note: edge: a finished ticket whose board was removed or renamed holds every pull request of a branch naming it, because 'jaira show' exits 2 no_such_board; on the safe side, the pull request can be opened by hand
-  note: edge: while one board stays unreadable, the Workers tab drops no gone agent's colour, hat or first-seen time, so after six of them new agents can look alike; display only
-  note: limit: a commit scope that looks like a ticket but is none, docs(README), holds the pull request too, as pr-gate does; the release note says so
+outcome-resolves: DoD 1-9 und 11 mit Tests belegt; DoD 10 sieht eine Person im Overview an.
+review-summary: "none"
+review-gaps: none
 test-verdict: "pass: Mod-Suite 1222/0, Go-Pakete core/mod role shipped lane release und scripts rc=0; DoD 1-9 an Code und Tests geprueft; Fehlerwege: unlesbares Board, Exit 1/2/5 von jaira show; der Code schreibt nichts Neues. DoD 10 bleibt der Person"
-hunt-verdict: "pass: bughunt done at 31f2ac73d, 2 change ohne Blocker als Notiz; danach nur der Merge von upstream/master"
-round: 4
-back-from: signoff
-back-by: person
+hunt-verdict: "fail: ein wieder geoeffnetes Ticket galt als fertig, solange der Branch seine Logbuch-Datei noch hat"
+round: 5
+back-from: testing
+back-by: lane
 back-count: 1
 review-verdict: "accept: the definition of done is met and the last blocker is closed; four small edges, none a blocker; the panes still have to be seen by a person"
 review-round: 3
@@ -88,7 +83,7 @@ review-check: |-
   proof: doubtsOf in core/mod/builtin/jaira-cockpit/hooks/register.tsx; board.test.ts 'a repository with several boards' > Accept with a board unread (2) und Accept with a ticket of the branch (11 Faelle)
 - [ ] seen by a person: im Overview eines Repos mit zwei Boards steht der Board-Name hinter der Lane, in Queue, Log und Workers, und nichts bricht unschoen um
 - [x] Accept behandelt ein Ticket des Branches genau dann als fertig, wenn es in done steht oder im Logbuch des Branches abgelegt ist; ein abgelehntes wird genannt (Entscheidung der Person 2026-12-23)
-  proof: inLogbook in core/mod/builtin/jaira-cockpit/hooks/board.ts, benutzt in decideStep und doubtsOf (core/mod/builtin/jaira-cockpit/hooks/register.tsx); board.test.ts 'a repository with several boards' > Accept with a ticket of the branch: filed away, rejected, filed on the branch alone, an old copy still open here
+  proof: inLogbook in hooks/board.ts, benutzt in decideStep und doubtsOf (hooks/register.tsx); board.test.ts 'a repository with several boards' > Accept with a ticket of the branch: filed away, rejected, filed on the branch alone; Accept holds for a ticket restored and open again
 
 ## Options
 
@@ -144,3 +139,8 @@ review-check: |-
 - **2026-12-23 21:23 · Sascha** — report: Band, Overview, Workers, /cockpit workers und Accept lesen alle Boards ueber readBoards; Accept haelt den Pull Request bei jedem genannten Ticket, das nicht fertig oder abgelegt ist; gepusht nach origin feat/2qx7ew, kein Pull Request | signoff, context 322k of 1000k, cache warm 60 min | offen: DoD 10 (Panes ansehen, Schritte 1-9 in review-check), 4 Kanten und 1 Grenze in review-gaps, Ticketdatei im Worktree nicht committet
 - **2026-12-23 21:29 · Sascha** — Given back from signoff (person 2026-12-23: 'ich wuerde es beheben'): die vier Kanten aus review-gaps schliessen, eine Runde. 1. doubtsOf: nur eine Ablage unter .jaira/logbook/ gilt als fertig, ein abgelehntes Ticket haelt den PR und wird genannt. 2. Ein fertiges Ticket, dessen Logbuch-Datei nur auf dem Branch liegt, gilt als fertig: im Worktree des Branches fragen. 3. Ein fertiges Ticket eines entfernten oder umbenannten Boards haelt den PR nicht, wenn seine Logbuch-Datei da ist. 4. Workers vergisst Farbe, Hut und Zeit gegangener Agenten auch, wenn ein Board nicht lesbar ist, ausser bei Agenten dieses Boards. Kein neuer Mechanismus; geht 4 nicht in wenigen Zeilen, bleibt es Notiz. An denselben Worker.
 - **2026-12-23 21:32 · Sascha** — decision (worker): Logbuch des Branches wird mit 'git ls-tree <branch> .jaira/logbook' gelesen, nicht im Worktree: der kann fehlen, der Branch nicht. Zusaetzlich zaehlt jaira show mit einem Pfad unter .jaira/logbook, sonst hielte ein nicht geteiltes Board (kein .jaira in git) jedes abgelegte Ticket auf. Workers vergisst Agenten, deren Ticket ein lesbares Board listet. Rest: ein Agent, dessen Ticket schon abgelegt ist, bleibt gemerkt, solange ein Board unlesbar ist.
+- **2026-12-23 21:32 · Sascha** — waiting: vierte Jagd (Subagent, nur der Fix) und Go-Tests since 22:32
+- **2026-12-23 21:36 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1528 (decideStep, the filter with inLogbook before pendingOf) - class: a ticket that is open on a board that was read, while the branch still holds a logbook file of it, counts as finished and is named nowhere; the branch's file outranks the board. 'jaira roles pr-gate' has it the other way round (internal/cli/roles.go:341-367: the board first, the logbook only for a handle on no board). Example: a finished and filed ticket is brought back with 'jaira restore' and worked on in feat/x; restore only deletes the logbook file in the worktree, so until that deletion is committed the branch's tree keeps it. 'jaira list' says in-progress, Accept of another ticket on that branch opens the pull request over it. Before 33e0d97db pendingOf held it. A stale open copy in this checkout, which the filter is there for, looks the same to it: the two cases have to be told apart, or one of them given up; the done-when line 'or filed in the logbook of the branch' read literally allows this, the line 'names a ticket still open' does not. ran: scratch repo with a remote (restore, move to in-progress, commit f alone: ls-tree still lists the file, list says in-progress, pr-gate exits 3 '9FEEVJ (in-progress)'); that Accept opens the pull request in this state is asserted by board.test.ts 'filed on the branch, an old copy still open here'; the Accept press itself not run live
+- **2026-12-23 21:36 · Sascha** — hunt report: 1 finding, change, a blocker, as a note on 2QX7EW | read whole: none; read as a diff since 31f2ac73d: board.ts, register.tsx, texts.ts, board.test.ts, the release note; README.md, overview.ts, overview-pane.tsx, types/index.d.ts unchanged since; shipped.sha256 is a generated list, not read | not independent as meant: the hunter ran the full 'jaira show' before its role was loaded and so saw goal, notes and outcome. Not checked: Accept pressed in a live session, the panes in a real terminal, Windows. The mod's own tests: 1227 pass
+- **2026-12-23 21:36 · Sascha** — bughunt: done at 33e0d97db - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2QX7EW.md core/shipped/shipped.sha256
+- **2026-12-23 21:37 · Sascha** — decision (worker 2026-12-23): Board vor Logbuch, wie pr-gate. Ein Ticket, das ein Board listet, zaehlt nach seiner Lane; das Logbuch des Branches nur fuer eines, das kein Board listet. Grund: ein mit jaira restore wieder geoeffnetes Ticket darf nicht uebersehen werden. Preis: eine veraltete offene Kopie im Haupt-Checkout haelt den Pull Request bis zum git pull und wird genannt. DoD 11 ist so gelesen: 'im Logbuch abgelegt' heisst nicht mehr auf dem Board.
