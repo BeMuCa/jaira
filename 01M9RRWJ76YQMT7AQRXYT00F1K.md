@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:14:18Z
+updated-at: 2026-12-23T17:14:21Z
 updated-by: Berk
 outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
 outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
@@ -43,7 +43,7 @@ back-by: person
 back-count: 1
 review-gaps: "none"
 test-verdict: "pass at 4d52a4bdb: go build/vet RC=0; go test -race -p 1 -count=1 ./internal/tui ./core/role ./core/shipped all ok; DoD 18 and 19 verified in code, tests and in the running binary at 160x45, 120x35, 80x24 (jaira-reports/2026-12-23/t00f1k-v4): every box 15 columns, plain boxes 7 lines, agent blocks 3; short-window fallback covered by TestGraphArrowsMeetBoxesInTheMiddle; the change writes nothing, so no two-writers pass; DoD 6 left for the person"
-hunt-verdict: "fresh sonnet bughunt over 056a4b71: 4 findings, none a blocker; 2 fixed in 6711040d with tests that fail without the fix (wide-rune rail label, agentic Ideas stacked), 1 refuted by render (◀1 with Ideas in view), the rest noted as edges on the ticket."
+hunt-verdict: "pass: bughunt done at 4d52a4bdb, 1 change (edge, no blocker: a lane name longer than the terminal clips every box, a consequence of the one-width rule of DoD 18), 0 pre-existing"
 review-verdict: "pass (accept) - every DoD 10-17 item met in code and tests, no crash/wrong count/data loss; DoD 6 (seen by a person) open as intended"
 review-round: 9
 review-check: "read DoD 1-17 and round-4 notes, the full diff 135bd972..6711040d; go build, go vet ./internal/tui clean; go test -race -p 1 -count=1 -run 'TestGraph|TestGOpens|TestPipeline' ./internal/tui ok; scratch renders of the demo board's lanes (deleted). To see it: 1 cd /home/berk/jaira-reports/testboards/boardgraph && HOME=/home/berk/jaira-reports/testboards/home-graph JAIRA_HOME=/home/berk/jaira-reports/testboards/home-graph /home/berk/jaira-reports/bin/jaira-t00f1k board (120x35) 2 v does nothing, bottom line says 'G graph' 3 G: large boxes, full names, only dots/count and ◆n, nothing under the graph but the keys 4 → to Critique: 5 blocks, '● waiting', one arrow into each block's middle 5 → past Testing: HITL is a stick figure with 'human ●n' on a ┌──▲──┐ detour, the arrow runs on to Review 6 ← to the start: Feature Ideas stacked over Backlog with ▼ 7 + on an agentic lane: one confirmation line right over the keys 8 G back to the board 9 again at 80x24: scrolls with ◀n/n▶, Critique still 5 blocks 10 if right: jaira dod T00F1K 6 --done --proof 'seen on the demo board'"
