@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -151,6 +152,29 @@ func TestSyncTasksAnswersWhatTheLaneAsks(t *testing.T) {
 			sync(c.first, c.goal, c.context)
 			sync(c.then, c.goalThen, c.contextThen)
 		})
+	}
+}
+
+// What a task has news for is decided on the ticket as it is, so a title, goal
+// or context a person changed in between is judged as theirs.
+func TestTaskChanges(t *testing.T) {
+	for _, c := range []struct {
+		name                 string
+		title, goal, context string
+		task                 Task
+		want                 map[string]string
+	}{
+		{"nothing new", "s", "s", "s", Task{Subject: "s"}, map[string]string{}},
+		{"empty goal is seeded, empty context is not", "s", "", "", Task{Subject: "s", Description: "d"}, map[string]string{"goal": "d"}},
+		{"stand-ins give way", "s", "s", "s", Task{Subject: "s", Description: "d"}, map[string]string{"goal": "d", "context": "d"}},
+		{"a person's text stays", "s", "mine", "too", Task{Subject: "s", Description: "d"}, map[string]string{}},
+		{"stand-ins behind a retitled ticket", "Better", "s", "s", Task{Subject: "s", Description: "d"}, map[string]string{"title": "s", "goal": "d", "context": "d"}},
+		{"a renamed task", "s", "s", "", Task{Subject: "r"}, map[string]string{"title": "r", "goal": "r"}},
+	} {
+		got := c.task.changes(&ticket.Ticket{Title: c.title, Goal: c.goal, Context: c.context})
+		if !maps.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 

@@ -347,41 +347,15 @@ func (m *taskMap) update(s *ticket.Store, id string, task Task) (bool, error) {
 		m.remember(task, id)
 		return false, nil
 	}
-	desc := strings.TrimSpace(task.Description)
-	// Compared as the store writes it: a subject with a home path in it would
-	// otherwise differ from its own ticket on every sync.
-	titleSame := cur.Title == task.Subject || cur.Title == ticket.HideHomeIn(task.Subject)
-	// A task description may only SEED an empty goal. Once any goal exists —
-	// whether a person wrote it or an earlier sync did — an external list does not
-	// get to replace it. The earlier version of this rule protected only tickets
-	// that already passed the promotion gate, which left a half-written goal, the
-	// most vulnerable state, wide open.
-	// The one exception is a goal or context that only repeats the title: the
-	// subject stood in for a description the task did not have yet.
-	repeats := func(v string) bool { return v != "" && v == strings.TrimSpace(cur.Title) }
-	same := func(v string) bool { return v == task.text() || v == ticket.HideHomeIn(task.text()) }
-	goalSame := desc == "" || cur.Goal != ""
-	if repeats(cur.Goal) {
-		goalSame = same(cur.Goal)
-	}
-	contextSame := !repeats(cur.Context) || same(cur.Context)
-	if titleSame && goalSame && contextSame {
+	if len(task.changes(cur)) == 0 {
 		m.remember(task, id)
 		return false, nil
 	}
 	_, err = s.Mutate(id, func(t *ticket.Ticket) error {
-		if !titleSame {
-			if err := t.Doc().SetScalar(ticket.FieldTitle, task.Subject); err != nil {
-				return err
-			}
-		}
-		if !goalSame {
-			if err := t.Doc().SetScalar(ticket.FieldGoal, task.text()); err != nil {
-				return err
-			}
-		}
-		if !contextSame {
-			if err := t.Doc().SetScalar(ticket.FieldContext, task.text()); err != nil {
+		// Asked again of the ticket as it is under the lock: what a person
+		// wrote since cur was loaded is theirs and stays.
+		for field, v := range task.changes(t) {
+			if err := t.Doc().SetScalar(field, v); err != nil {
 				return err
 			}
 		}
@@ -392,6 +366,39 @@ func (m *taskMap) update(s *ticket.Store, id string, task Task) (bool, error) {
 	}
 	m.remember(task, id)
 	return true, nil
+}
+
+// changes are the fields of t, the task's ticket, that the task has news for.
+//
+// A task's text may only SEED an empty goal. Once any goal exists — whether a
+// person wrote it or an earlier sync did — an external list does not get to
+// replace it. The earlier version of this rule protected only tickets that
+// already passed the promotion gate, which left a half-written goal, the most
+// vulnerable state, wide open. The one exception is a goal or context that only
+// repeats the title: the subject stood in for a description the task did not
+// have yet.
+func (task Task) changes(t *ticket.Ticket) map[string]string {
+	// Compared as the store writes it: a subject with a home path in it would
+	// otherwise differ from its own ticket on every sync.
+	same := func(have, want string) bool { return have == want || have == ticket.HideHomeIn(want) }
+	subject := strings.TrimSpace(task.Subject)
+	standsIn := func(v string) bool {
+		return v != "" && (v == strings.TrimSpace(t.Title) || same(v, subject))
+	}
+	out := map[string]string{}
+	if !same(t.Title, task.Subject) {
+		out[ticket.FieldTitle] = task.Subject
+	}
+	if desc := strings.TrimSpace(task.Description); t.Goal == "" && desc != "" {
+		out[ticket.FieldGoal] = desc
+	}
+	if standsIn(t.Goal) && !same(t.Goal, task.text()) {
+		out[ticket.FieldGoal] = task.text()
+	}
+	if standsIn(t.Context) && !same(t.Context, task.text()) {
+		out[ticket.FieldContext] = task.text()
+	}
+	return out
 }
 
 // linkDependencies translates task-level blocking into ticket blocked-by, so the
@@ -418,19 +425,27 @@ func (m *taskMap) linkDependencies(s *ticket.Store, tasks []Task) error {
 		if err != nil {
 			continue
 		}
-		merged := append([]string{}, cur.BlockedBy...)
-		var added bool
-		for _, d := range deps {
-			if !contains(merged, d) {
-				merged = append(merged, d)
-				added = true
+		// merge adds deps to what t is blocked by now, nil when all are there.
+		merge := func(t *ticket.Ticket) []string {
+			merged := append([]string{}, t.BlockedBy...)
+			for _, d := range deps {
+				if !contains(merged, d) {
+					merged = append(merged, d)
+				}
 			}
+			if len(merged) == len(t.BlockedBy) {
+				return nil
+			}
+			return merged
 		}
-		if !added {
+		if merge(cur) == nil {
 			continue
 		}
 		if _, err := s.Mutate(id, func(t *ticket.Ticket) error {
-			return t.Doc().SetList(ticket.FieldBlockedBy, merged)
+			if merged := merge(t); merged != nil {
+				return t.Doc().SetList(ticket.FieldBlockedBy, merged)
+			}
+			return nil
 		}); err != nil {
 			return err
 		}
