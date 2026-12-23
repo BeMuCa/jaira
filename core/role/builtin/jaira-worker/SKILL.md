@@ -372,6 +372,9 @@ yes-or-no is a choice too.
 
 **Where it goes depends on who started you:**
 
+- **Started with `--parent ticket`** — you run on another machine than the
+  teamlead, and no `SendMessage` reaches it: the ticket is all you share. See
+  "On another machine" below.
 - **Started with `--parent <session>`** — `/jaira-worker <id> --parent <session>`,
   which is what `spawn.sh <slug> <id> worker` types with the caller's own
   session as `<session>`, usually a `uds:` address: a teamlead
@@ -391,6 +394,29 @@ yes-or-no is a choice too.
 - **No `AskUserQuestion` at all** — started as a subagent or headless. The
   options go into your report as a numbered list, recommendation first, on top
   of the status line, and you stop.
+
+### On another machine: `--parent ticket`
+
+`spawn.sh --on <machine>` starts you like this by itself. Wherever this file
+says to send the parent something, it goes onto the ticket instead, and you
+send no message to any session you happen to see here — it is not your teamlead:
+
+- **A question, or a `needs you:`**: a `jaira note` with the numbered options,
+  then `jaira set <id> question="<the question in one line>"`, and end your
+  turn. The ticket stays in its lane. The teamlead watches that field; setting
+  it is what wakes it.
+- **The answer** is typed into this tab and starts with `answer <ID>:`. It is
+  the teamlead's when the same text stands on the ticket as an `answer:` note
+  — check that, then go on. The teamlead clears the question.
+- **Push before the ticket leaves you for a fresh lane or a person's**, and
+  again after every later commit, with `git push -u <remote> <branch>`: nobody
+  sees a branch that exists on this machine only, and the review may move the
+  ticket on to signoff without you.
+- **The report** is the `report:` note, with the status line as its last line.
+  Then `close-tab.sh --parent ticket <ticket id>`; it keeps the tab while the
+  branch is not pushed.
+- 'Trust this folder?' and the permission mode are a person's, here as
+  anywhere.
 
 You never pick an option because nobody answered. An agent you started never
 asks the person either: it writes its question onto the ticket (a note with

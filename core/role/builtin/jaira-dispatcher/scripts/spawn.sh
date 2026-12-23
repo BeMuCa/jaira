@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
 # Worktree + Herdr pane + claude + role prompt for one jaira lane.
-# Usage: spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] <slug> <ticket-id> <lane> [repo-root]
+# Usage: spawn.sh [--on <machine>] [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] <slug> <ticket-id> <lane> [repo-root]
 # Prints the pane id on stdout; everything else goes to stderr.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
 spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] <slug> <ticket-id> <lane> [repo-root]
+spawn.sh --on <machine> <slug> <ticket-id> worker [repo-root]
 
+  --on <machine>  Start the ticket's worker on another machine, one the person
+                  allowed in "server" of ~/.jaira/settings.json: worktree,
+                  branch and tab are made there, by the spawn.sh installed
+                  there, and the ticket is what the two sides talk over. Only
+                  with the lane <worker> and without the other flags. Prints
+                  <machine>/<terminal>. See server.sh --help beside this file.
   --no-worktree   Start the worker in the repository directory itself: no
                   worktree, no branch of its own. For a one-lane job that
                   belongs on the branch already checked out. Two workers then
@@ -33,7 +40,13 @@ spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [-
                   the decision. Without it, <dispatch> and <worker> get the
                   session this script runs in. A name is passed on as its
                   uds: address, and one that names no running session stops
-                  the spawn before a tab is made.
+                  the spawn before a tab is made. The word 'ticket', only
+                  with <worker>, stands for a parent no socket reaches, on
+                  another machine: the worker puts its questions and its
+                  report on the ticket. Its request then goes onto claude's
+                  command line, so it is still there after a person has
+                  answered 'Trust this folder?' in the tab, and such a dialog
+                  is said on stderr instead of failing the spawn.
   --no-parent     No parent at all, not even this session: the dispatcher or
                   worker asks in its own tab. The cockpit passes it when its
                   own session has no messaging socket to hand on, and Give
@@ -99,10 +112,14 @@ no_worktree="${JAIRA_NO_WORKTREE:-}"
 parent=""
 no_parent=""
 want_branch=""
+machine=""
+others=""
 copy=""
 back="in-progress"
 while [ $# -gt 0 ]; do
+  case "$1" in --on|--|-h|--help) ;; -*) others="$others $1" ;; esac
   case "$1" in
+    --on)          machine="${2:?--on needs a machine name}"; shift 2 ;;
     --no-worktree) no_worktree=1; shift ;;
     --branch)      want_branch="${2:?--branch needs a branch name}"; shift 2 ;;
     --parent)      parent="${2:?--parent needs a session name}"; no_parent=""; shift 2 ;;
@@ -122,6 +139,16 @@ root="${4:-$PWD}"
 # root handed in as C:\... would otherwise reach .jaira/worktree-setup next to
 # a /c/... worktree. Where root already is an absolute path, nothing changes.
 root="$(cd "$root" && pwd)" || { echo "no such directory: ${4:-$PWD}" >&2; exit 1; }
+if [ -n "$machine" ]; then
+  [ "$lane" = worker ] && [ -z "$others" ] || {
+    echo "--on starts whole tickets only: spawn.sh --on $machine $slug $ticket worker, with no other flag" >&2
+    exit 2
+  }
+  exec "$(cd "$(dirname "$0")" && pwd)/server.sh" start "$machine" "$slug" "$ticket" "$root"
+fi
+if [ "$parent" = ticket ] && [ "$lane" != worker ]; then
+  echo "--parent ticket goes with the lane worker only" >&2; exit 2
+fi
 herdr="${HERDR_BIN_PATH:-herdr}"
 # Herdr App (herdr-core) sets no HERDR_ENV and has no herdr binary: its hc runs
 # the same calls through herdr-hc.sh beside this file. HC_TERMINAL_ID is what
@@ -162,7 +189,7 @@ if [ -z "$parent" ] && [ -z "$no_parent" ] && { [ "$lane" = dispatch ] || [ "$la
   parent="uds:$CLAUDE_CODE_MESSAGING_SOCKET"
 fi
 case "$parent" in
-  "") ;;
+  ""|ticket) ;;
   uds:*)
     [ -e "${parent#uds:}" ] || {
       echo "--parent $parent: no session listens there. Leave --parent out to" \
@@ -201,6 +228,20 @@ if [ "$no_worktree" = 1 ] \
   wt="$root"
 else
   wt="$(cd "$root/.." && pwd)/.worktrees/$(basename "$root")-$slug"
+fi
+
+# A ticket whose worker runs on another machine has its worktree and its commits
+# there: a second worker here would do the same work beside it.
+if { [ "$lane" = worker ] || [ "$lane" = dispatch ]; } \
+  && common="$(git -C "$root" rev-parse --git-common-dir 2>/dev/null)"; then
+  rec="$(cd "$root" && cd "$common" && pwd)/jaira/server/$(printf '%s' "$ticket" | tr '[:lower:]' '[:upper:]')"
+  if [ -f "$rec" ]; then
+    m="$(sed -n 's/^machine=//p' "$rec")"
+    echo "$ticket is worked on $m, its worktree is there: start it there again with" \
+         "spawn.sh --on $m, or write to its worker with server.sh answer. To go on here," \
+         "push its branch there, close it there, and remove $rec" >&2
+    exit 1
+  fi
 fi
 
 # One spawn.sh per ticket and lane at a time. A second one started while the
@@ -585,6 +626,18 @@ case "$on" in
   *)       start="cd '$cwd' && $claude" ;;
 esac
 
+# A parent on another machine: nobody is there to type the request again once a
+# person has answered the trust dialog, so claude gets it on its command line.
+by_ticket=""
+if [ "$parent" = ticket ]; then
+  by_ticket="/jaira-worker $ticket --parent ticket - every question goes onto the ticket, never to AskUserQuestion"
+  case "$on" in
+    windows) start="$start \"$by_ticket\"" ;;
+    wsl)     start="wsl.exe --cd '$wt' -- bash -lic \"$claude '$by_ticket'\"" ;;
+    *)       start="$start '$by_ticket'" ;;
+  esac
+fi
+
 "$herdr" pane run "$pane" "$start" >/dev/null 8>&-
 
 # The state hook reports idle a few seconds after startup.
@@ -595,7 +648,18 @@ for _ in $(seq 20); do
   pj="$("$herdr" pane get "$pane" 2>/dev/null)" || { st=""; continue; }
   st="$(jaira json get result.pane.agent --default - <<<"$pj") $(jaira json get result.pane.agent_status --default - <<<"$pj")"
   case "$st" in claude\ idle|claude\ done) break ;; esac
+  [ -z "$by_ticket" ] || case "$st" in claude\ working|claude\ blocked) break ;; esac
 done
+if [ -n "$by_ticket" ]; then
+  case "${st:-}" in
+    claude\ blocked) echo "claude waits at a dialog in $pane, 'Trust this folder?' or a permission:" \
+                          "a person answers it in that tab, then the worker goes on by itself" >&2 ;;
+    claude\ idle|claude\ done|claude\ working) ;;
+    *) echo "claude did not come up in pane $pane ($ticket/$lane): state '${st:-none}'" >&2; exit 1 ;;
+  esac
+  echo "$pane"
+  exit 0
+fi
 # Only the two states the loop breaks on may pass. Anything else — above all
 # Herdr's `blocked`, its state for a detected approval dialog — must stop here:
 # the send-keys below would answer that dialog on the human's behalf, and this

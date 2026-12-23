@@ -140,6 +140,62 @@ type Settings struct {
 	// (issue #79). Empty means python3. JAIRA_PYTHON in the environment wins
 	// over it. Read it through PythonCommand.
 	Python string `json:"python,omitempty"`
+
+	// Server allows a teamlead to start workers on another machine: which
+	// one, for which projects, and how many at once. It lives here and not on
+	// the board, because it is one person's machine and one person's
+	// permission. Kept as it stands in the file: an entry that does not parse
+	// allows nothing, costs none of the settings beside it, and is still there
+	// after a settings screen wrote the file. Read it through ServerFor.
+	Server json.RawMessage `json:"server,omitempty"`
+}
+
+// Server is the "server" entry, read.
+type Server struct {
+	// Machine is the name Herdr has for it ('hc machine ls').
+	Machine string `json:"machine"`
+	// MaxWorkers is how many worker tabs may be open there at once, over all
+	// projects.
+	MaxWorkers int `json:"max-workers"`
+	// Projects maps the folder name of a project's main checkout here to the
+	// path of its clone on the machine, absolute or starting with ~/.
+	Projects map[string]string `json:"projects"`
+}
+
+// ServerFor returns the machine, the clone there and the limit for the project
+// whose main checkout is the folder main, or why no worker of it may be
+// started on a server. An entry that is not whole allows nothing: a limit
+// nobody wrote down is not "no limit".
+func (s Settings) ServerFor(main string) (machine, clone string, max int, why string) {
+	refuse := func(format string, a ...any) (string, string, int, string) {
+		return "", "", 0, fmt.Sprintf(format, a...)
+	}
+	if len(s.Server) == 0 || string(s.Server) == "null" {
+		return refuse(`no "server" entry in %s`, Path())
+	}
+	var v Server
+	if err := json.Unmarshal(s.Server, &v); err != nil {
+		return refuse(`the "server" entry in %s does not parse: %v`, Path(), err)
+	}
+	if v.Machine == "" || word(v.Machine, "._-") != v.Machine || strings.HasPrefix(v.Machine, "-") {
+		return refuse(`"server" in %s names no machine: "machine" is a name from 'hc machine ls'`, Path())
+	}
+	if v.MaxWorkers < 1 {
+		return refuse(`"server" in %s allows no workers: set "max-workers" to 1 or more`, Path())
+	}
+	if main == "" {
+		return refuse("not in a board, so in no project the \"server\" entry of %s could name", Path())
+	}
+	name := filepath.Base(main)
+	clone = strings.TrimSpace(v.Projects[name])
+	if clone == "" {
+		return refuse(`project %q is not under "projects" in the "server" entry of %s`, name, Path())
+	}
+	// Paths on the machine, which is a Unix one: never filepath.
+	if !strings.HasPrefix(clone, "/") && !strings.HasPrefix(clone, "~/") || strings.ContainsAny(clone, "\n\r") {
+		return refuse(`the clone of %q in the "server" entry of %s has to be an absolute path or start with ~/, not %q`, name, Path(), clone)
+	}
+	return v.Machine, clone, v.MaxWorkers, ""
 }
 
 // PythonEnv overrides the python setting for one shell or one machine.

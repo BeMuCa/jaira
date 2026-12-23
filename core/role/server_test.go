@@ -1,0 +1,756 @@
+//go:build !windows
+
+// Not on Windows: the stubbed machine is this one, and the scripts there
+// compare POSIX paths, which Git Bash and git.exe spell differently.
+
+package role
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+)
+
+// serverRig is two machines in one temp directory: here, where a teamlead
+// starts a worker, and there, which the hc stub reaches by running the command
+// with there's HOME. Both have a clone of the same bare repository. hc and the
+// board are stubs; git and the scripts are real.
+type serverRig struct {
+	bash, tmp, scripts string
+	here, there, home  string // the main checkout here; the clone there, and the HOME it is in
+	env                []string
+}
+
+const serverHC = `#!/usr/bin/env bash
+# The hc here: it knows the machines in $RIG/machines and runs what is meant for them.
+case "$1" in
+  machine) printf '{"machines":['; sep=""
+           for m in $(cat "$RIG/machines"); do printf '%s{"name":"%s","state":"connected"}' "$sep" "$m"; sep=,; done
+           printf ']}\r\n'; exit 0 ;;
+  get)     echo '{"address":"t3","labels":{"herdr.space":"space-1"}}'; exit 0 ;;
+esac
+[ ! -e "$RIG/down" ] || { echo '{"error":{"kind":"unreachable"}}' >&2; exit 1; }
+case "$1" in
+  exec) while [ "$1" != -- ]; do shift; done; shift
+        [ ! -e "$RIG/cut" ] || { cat >/dev/null; exit 1; }
+        env -u GIT_CONFIG_GLOBAL -u HERDR_ENV -u HERDR_BIN_PATH -u HC_TERMINAL_ID -u HC_BIN HOME="$RIG/home" SIDE=there "$@" | sed 's/$/\r/'
+        exit "${PIPESTATUS[0]}" ;;
+  send) [ ! -e "$RIG/send-fails" ] || { echo '{"error":{"kind":"blocked"}}' >&2; exit 9; }
+        shift; [ "$1" = --json ] && shift
+        echo "$*" >> "$RIG/sent" ;;
+  *)    echo "unexpected hc $*" >&2; exit 2 ;;
+esac
+`
+
+const serverHCThere = `#!/usr/bin/env bash
+# The hc there: a folder per terminal, holding its label and what was typed.
+t="$RIG/terminals"; mkdir -p "$t"
+case "$1" in
+  ls)   want=""; while [ $# -gt 0 ]; do [ "$1" = --label ] && want="${2#jaira.tab=}"; shift; done
+        printf '{"terminals":['; sep=""
+        for d in "$t"/*; do
+          [ -d "$d" ] || continue
+          [ -z "$want" ] || [ "$(cat "$d/label")" = "$want" ] || continue
+          printf '%s{"address":"%s","status":"%s"}' "$sep" "${d##*/}" "$(sed 's/^none$//' "$d/status")"; sep=,
+        done; echo ']}' ;;
+  run)  [ ! -e "$RIG/run-fails" ] || { echo '{"error":{"kind":"spawn_failed"}}' >&2; exit 1; }
+        n=1; while ! mkdir "$t/t$n" 2>/dev/null; do n=$((n + 1)); done
+        echo "$*" >> "$RIG/ran"
+        while [ $# -gt 0 ]; do case "$2" in jaira.tab=*) echo "${2#jaira.tab=}" > "$t/t$n/label" ;; esac; shift; done
+        cat "$RIG/status" > "$t/t$n/status" 2>/dev/null || echo working > "$t/t$n/status"
+        echo "{\"address\":\"t$n\"}" ;;
+  get)  [ -d "$t/$2" ] || { echo '{"error":{"kind":"not_found"}}' >&2; exit 3; }
+        app=claude-code; st="$(cat "$t/$2/status")"; [ "$st" != none ] || { app=""; st=""; }
+        echo "{\"address\":\"$2\",\"labels\":{\"jaira.tab\":\"$(cat "$t/$2/label")\"},\"status\":{\"app\":\"$app\",\"state\":\"$st\"}}" ;;
+  send) echo "$3" >> "$t/$2/typed"; echo "$3" >> "$RIG/typed"
+        [ ! -e "$RIG/worker-writes" ] || echo work > "$(sed "s/^cd '//; s/' && .*//" <<<"$3")/found.txt" ;;
+  kill) ;;
+  rm)   rm -rf "${t:?}/$2" ;;
+  *)    echo "unexpected hc there $*" >&2; exit 2 ;;
+esac
+`
+
+// newServerRig installs the roles on both sides. realJaira answers what the
+// stub does not: 'json get', and 'roles list' off this test's settings.json.
+func newServerRig(t *testing.T) *serverRig {
+	t.Helper()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	if _, err := exec.LookPath("flock"); err != nil {
+		t.Skip("the machine needs flock, and this one stands in for it")
+	}
+	path := jairaPath(t)
+	tmp, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &serverRig{
+		bash: bash, tmp: tmp,
+		here: filepath.Join(tmp, "src", "shop"),
+		home: filepath.Join(tmp, "home"),
+	}
+	// A blank in the path there, and a ~ in the settings.
+	r.there = filepath.Join(r.home, "my projects", "shop")
+	r.scripts = filepath.Join(tmp, "skills", "jaira-dispatcher", "scripts")
+	for _, d := range []string{filepath.Join(tmp, "skills"), filepath.Join(r.home, ".claude", "skills")} {
+		if _, err := install(d, false, true, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	jaira := `#!/usr/bin/env bash
+s="$RIG/board"
+if [ "$1" = -C ]; then
+  case "$3" in
+    show)   cat "$s/shown" 2>/dev/null || exit 5; exit 0 ;;
+    lanes)  cat "$s/lanes"; exit 0 ;;
+    fetch)  exit 0 ;;
+    whoami) echo '{"remote":"origin"}'; exit 0 ;;
+    note)   echo "note $5" >> "$s/log"; exit 0 ;;
+    set)    echo "set $5" >> "$s/log"; echo '{"status":"in-progress"}' > "$s/shown"; exit 0 ;;
+    pull)   echo "pull $4" >> "$s/log"; cp "$s/ref" "$s/shown"; exit 0 ;;
+  esac
+fi
+exec "` + filepath.Join(strings.SplitN(path, string(os.PathListSeparator), 2)[0], "jaira") + `" "$@"
+`
+	r.write(t, "bin/hc", serverHC)
+	r.write(t, "bin/jaira", jaira)
+	r.write(t, "bin-there/hc", serverHCThere)
+	r.write(t, "bin-there/jaira", jaira)
+	r.write(t, "bin-there/claude", "#!/bin/sh\n")
+	r.write(t, "bin-there/docker", "#!/bin/sh\nexit 1\n")
+	r.write(t, "bin-there/gh", `#!/usr/bin/env bash
+case "$*" in
+  "repo view"*) echo '{"isFork":false,"nameWithOwner":"o/shop","url":"https://github.com/o/shop"}' ;;
+  *) cat "$RIG/merged" 2>/dev/null || echo '[]' ;;
+esac
+`)
+	// A login shell sets PATH anew, there as on a real machine.
+	r.write(t, "home/.profile", "echo 'Welcome to the machine'\nexport PATH='"+filepath.Join(tmp, "bin-there")+":"+path+"'\n")
+	r.write(t, "machines", "build\n")
+	r.write(t, "board/shown", `{"status":"in-progress","question":""}`)
+	r.write(t, "board/lanes", closeTabLanes)
+	r.write(t, "jaira-home/settings.json", `{"server":{"machine":"build","max-workers":2,"projects":{"shop":"~/my projects/shop"}}}`)
+
+	r.git(t, tmp, "init", "-q", "--bare", "-b", "master", "origin.git")
+	r.git(t, tmp, "clone", "-q", "origin.git", r.here)
+	r.write(t, "src/shop/README", "one\n")
+	r.git(t, r.here, "add", "README")
+	r.git(t, r.here, "commit", "-q", "-m", "one")
+	r.git(t, r.here, "push", "-q", "origin", "HEAD:master")
+	r.git(t, tmp, "clone", "-q", "origin.git", r.there)
+	// What the clone there lacks, and one thing it has already.
+	r.git(t, r.here, "config", "user.name", "Someone Ä")
+	r.git(t, r.here, "config", "user.email", "someone@example.com")
+	r.git(t, r.here, "config", "merge.jaira.driver", `"/here/bin/jaira" merge-driver %O %A %B`)
+	r.git(t, r.here, "config", "jaira.forge", "github")
+	r.git(t, r.there, "config", "user.email", "own@example.com")
+	// The board is where jaira finds its project; it is on no branch here.
+	for _, clone := range []string{"src/shop", "home/my projects/shop"} {
+		r.write(t, clone+"/.jaira/tickets/.keep", "")
+		r.write(t, clone+"/.git/info/exclude", ".jaira/\n")
+	}
+
+	r.env = append(os.Environ(), "RIG="+tmp, "JAIRA_HOME="+filepath.Join(tmp, "jaira-home"),
+		"JAIRA_NO_FETCH=1", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1", "JAIRA_WATCH_EVERY=0",
+		"WSL_DISTRO_NAME=", "HERDR_ENV=", "HERDR_BIN_PATH=", "HC_TERMINAL_ID=t3", "HC_BIN=", "JAIRA_BRANCH_PREFIX=",
+		"CLAUDE_CONFIG_DIR=", "HERDR_PANE_ID=", "TMPDIR="+tmp,
+		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com",
+		"PATH="+filepath.Join(tmp, "bin")+string(os.PathListSeparator)+path)
+	return r
+}
+
+// write puts a file under the rig's directory; what starts with #! can run.
+func (r *serverRig) write(t *testing.T, rel, body string) {
+	t.Helper()
+	p := filepath.Join(r.tmp, rel)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mode := os.FileMode(0o644)
+	if strings.HasPrefix(body, "#!") {
+		mode = 0o755
+	}
+	if err := os.WriteFile(p, []byte(body), mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (r *serverRig) read(rel string) string {
+	b, _ := os.ReadFile(filepath.Join(r.tmp, rel))
+	return string(b)
+}
+
+func (r *serverRig) git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func (r *serverRig) cmd(script string, args ...string) *exec.Cmd {
+	cmd := exec.Command(r.bash, append([]string{filepath.Join(r.scripts, script)}, args...)...)
+	cmd.Dir, cmd.Env = r.here, r.env
+	return cmd
+}
+
+// run returns what the script printed, both streams, and its exit code.
+func (r *serverRig) run(t *testing.T, script string, args ...string) (string, int) {
+	t.Helper()
+	cmd := r.cmd(script, args...)
+	out, err := cmd.CombinedOutput()
+	if err != nil && cmd.ProcessState == nil {
+		t.Fatal(err)
+	}
+	return string(out), cmd.ProcessState.ExitCode()
+}
+
+func (r *serverRig) start(t *testing.T, id string) (string, int) {
+	t.Helper()
+	return r.run(t, "spawn.sh", "--on", "build", strings.ToLower(id), id, "worker", r.here)
+}
+
+func (r *serverRig) worktree(slug string) string {
+	return filepath.Join(filepath.Dir(r.there), ".worktrees", "shop-"+slug)
+}
+
+func (r *serverRig) tabs() int {
+	l, _ := os.ReadDir(filepath.Join(r.tmp, "terminals"))
+	return len(l)
+}
+
+func (r *serverRig) recorded(id string) bool {
+	_, err := os.Stat(filepath.Join(r.here, ".git", "jaira", "server", id))
+	return err == nil
+}
+
+// nothingThere fails when a start left a tab, a worktree, a branch or a record.
+func (r *serverRig) nothingThere(t *testing.T) {
+	t.Helper()
+	if n := r.tabs(); n != 0 {
+		t.Errorf("%d tabs left there", n)
+	}
+	if _, err := os.Stat(r.worktree("ab12cd")); err == nil {
+		t.Error("the worktree is left there")
+	}
+	if b := r.git(t, r.there, "branch", "--list", "feat/*"); b != "" {
+		t.Errorf("branch left there: %s", b)
+	}
+	if r.recorded("AB12CD") {
+		t.Error("a record is left here")
+	}
+}
+
+// The worker starts there: worktree and branch from the remote's default
+// branch as it is now, a tab, and its request on claude's command line, with
+// the ticket for a parent. Nothing is made here but the record.
+func TestServerStartsAWorkerThere(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	r.write(t, "src/shop/README", "two\n")
+	r.git(t, r.here, "commit", "-qam", "two")
+	r.git(t, r.here, "push", "-q", "origin", "HEAD:master")
+	out, rc := r.start(t, "AB12CD")
+	if rc != 0 || !strings.HasSuffix(out, "build/t1\n") {
+		t.Fatalf("exit %d: %s", rc, out)
+	}
+	if !strings.Contains(out, "a person picks the mode") {
+		t.Errorf("nothing said about the permission mode: %s", out)
+	}
+	wt := r.worktree("ab12cd")
+	if got, want := r.git(t, wt, "rev-parse", "HEAD"), r.git(t, r.here, "rev-parse", "HEAD"); got != want {
+		t.Errorf("the worktree stands on %s, the default branch on %s", got, want)
+	}
+	if got := r.git(t, wt, "branch", "--show-current"); got != "feat/ab12cd" {
+		t.Errorf("branch %q", got)
+	}
+	if got := r.read("typed"); !strings.Contains(got, "claude '/jaira-worker AB12CD --parent ticket ") || strings.Count(got, "\n") != 1 {
+		t.Errorf("typed %q", got)
+	}
+	if !r.recorded("AB12CD") {
+		t.Error("no record here")
+	}
+	// Seen in the Herdr App: the space of the tab it was started from.
+	if got := r.read("ran"); !strings.Contains(got, "--outlive-parent") ||
+		!strings.Contains(got, "--label jaira.tab=AB12CD/worker --label herdr.space=space-1") {
+		t.Errorf("hc run there got %q", got)
+	}
+	// What the fresh clone lacked, in that clone alone; its own stays.
+	for k, want := range map[string]string{
+		"user.name": "Someone Ä", "user.email": "own@example.com", "jaira.forge": "github",
+		"merge.jaira.driver": `"` + filepath.Join(r.tmp, "bin-there", "jaira") + `" merge-driver %O %A %B`,
+	} {
+		if got := r.git(t, r.there, "config", "--local", k); got != want {
+			t.Errorf("%s there is %q, want %q", k, got, want)
+		}
+	}
+	if got := r.read("home/.gitconfig"); got != "" {
+		t.Errorf("the global git config there was written: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(r.here), ".worktrees")); err == nil {
+		t.Error("a worktree was made here")
+	}
+
+	// A second start finds the first one's worker, a local one the record.
+	if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "build/t1") || r.tabs() != 1 {
+		t.Errorf("second start: exit %d, %d tabs: %s", rc, r.tabs(), out)
+	}
+	cmd := r.cmd("spawn.sh", "ab12cd", "ab12cd", "worker", r.here)
+	cmd.Env = append(cmd.Env, "HERDR_ENV=1")
+	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "AB12CD is worked on build") && !strings.Contains(string(out), "is worked on build") {
+		t.Errorf("a second worker here: %v %s", err, out)
+	}
+
+	// The limit counts every worker tab there.
+	if out, rc := r.start(t, "EF34GH"); rc != 0 {
+		t.Fatalf("second ticket: exit %d: %s", rc, out)
+	}
+	if out, rc := r.start(t, "JK56MN"); rc != 3 || !strings.Contains(out, "2 of 2 workers are open there") || r.recorded("JK56MN") {
+		t.Errorf("past the limit: exit %d: %s", rc, out)
+	}
+}
+
+// Without the person's entry nothing starts there, and the reason is said.
+func TestServerStartNeedsThePersonsEntry(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	for name, c := range map[string]struct{ settings, says string }{
+		"no file":         {"", `no "server" entry`},
+		"no entry":        {`{"dispatch":"worker"}`, `no "server" entry`},
+		"another project": {`{"server":{"machine":"build","max-workers":2,"projects":{"other":"~/other"}}}`, `project "shop" is not under "projects"`},
+		"another machine": {`{"server":{"machine":"big","max-workers":2,"projects":{"shop":"~/shop"}}}`, `names the machine 'big', not 'build'`},
+		"no limit":        {`{"server":{"machine":"build","projects":{"shop":"~/shop"}}}`, `"max-workers"`},
+		"broken entry":    {`{"server":"build"}`, "does not parse"},
+	} {
+		r.write(t, "jaira-home/settings.json", c.settings)
+		out, rc := r.start(t, "AB12CD")
+		if rc != 3 || !strings.Contains(out, "not allowed: ") || !strings.Contains(out, c.says) {
+			t.Errorf("%s: exit %d, want 3 and %q: %s", name, rc, c.says, out)
+		}
+		r.nothingThere(t)
+	}
+	if out, rc := r.run(t, "spawn.sh", "--on", "build", "ab12cd", "AB12CD", "review", r.here); rc != 2 {
+		t.Errorf("a single lane there: exit %d: %s", rc, out)
+	}
+}
+
+// Everything missing there is named at once, and nothing is started.
+func TestServerStartNamesWhatIsMissingThere(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	for _, f := range []string{"bin-there/claude"} {
+		if err := os.Remove(filepath.Join(r.tmp, f)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// PATH without this machine's own claude, git and the rest linked in.
+	r.linkTools(t)
+	r.write(t, "bin-there/jaira", "#!/bin/sh\nexit 2\n")
+	r.write(t, "home/.claude/skills/jaira-dispatcher/scripts/spawn.sh", "#!/bin/sh\necho old\n")
+	r.git(t, r.there, "remote", "set-url", "origin", filepath.Join(r.tmp, "gone.git"))
+	out, rc := r.start(t, "AB12CD")
+	if rc != 3 {
+		t.Fatalf("exit %d: %s", rc, out)
+	}
+	for _, want := range []string{"missing there: ", "jaira (or it is too old)", "Claude Code (claude)", "roles as new as here",
+		"access to push to origin", "the right clone at", "nothing was installed or started"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("not named: %q in %s", want, out)
+		}
+	}
+	r.nothingThere(t)
+
+	r.write(t, "jaira-home/settings.json", `{"server":{"machine":"build","max-workers":2,"projects":{"shop":"~/nowhere"}}}`)
+	if out, _ := r.start(t, "AB12CD"); !strings.Contains(out, "a clone at "+r.home+"/nowhere") {
+		t.Errorf("no clone: %s", out)
+	}
+}
+
+// linkTools gives there a PATH of its own, of the tools the scripts call.
+func (r *serverRig) linkTools(t *testing.T) {
+	t.Helper()
+	for _, n := range strings.Fields("bash sh env git flock grep sed tr tail head cat ls mkdir rm mktemp dirname basename seq sleep cksum cut sort uname") {
+		p, err := exec.LookPath(n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(p, filepath.Join(r.tmp, "bin-there", n)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.write(t, "home/.profile", "export PATH='"+filepath.Join(r.tmp, "bin-there")+"'\n")
+	r.write(t, "home/.bashrc", "export PATH='"+filepath.Join(r.tmp, "bin-there")+"'\n")
+}
+
+// A step that fails there takes back what this start made. Work found in the
+// worktree is nowhere else: it stays, and is named.
+func TestServerStartLeavesNoHalfStart(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		file, body string
+		left       bool
+	}{
+		"no tab":                      {file: "run-fails"},
+		"claude does not come up":     {file: "status", body: "none\n"},
+		"setup of the worktree fails": {file: "home/my projects/shop/.jaira/worktree-setup", body: "#!/bin/sh\nexit 1\n"},
+		// hc ends what runs past its deadline; the start was told to stop
+		// while the worktree was made, and a tab opened after that.
+		"cut off halfway": {file: "home/my projects/shop/.jaira/worktree-setup",
+			body: "#!/bin/sh\nkill -TERM $(ps -o ppid= -p $PPID)\n"},
+		"claude down, work left there": {file: "status", body: "none\n", left: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newServerRig(t)
+			r.write(t, c.file, c.body)
+			if c.left {
+				r.write(t, "worker-writes", "")
+			}
+			out, rc := r.start(t, "AB12CD")
+			if rc != 1 {
+				t.Fatalf("exit %d: %s", rc, out)
+			}
+			if !c.left {
+				if !strings.Contains(out, "removed again") {
+					t.Errorf("said %s", out)
+				}
+				r.nothingThere(t)
+				return
+			}
+			if !strings.Contains(out, "still there, look at it: worktree "+r.worktree("ab12cd")+", which holds work") {
+				t.Errorf("said %s", out)
+			}
+			if _, err := os.Stat(filepath.Join(r.worktree("ab12cd"), "found.txt")); err != nil || !r.recorded("AB12CD") {
+				t.Errorf("work or record gone: %v", err)
+			}
+		})
+	}
+}
+
+// Two starts at once: of one ticket only one opens a tab, and the other takes
+// nothing of it away; of two tickets for the last place only one gets it.
+func TestServerStartsOneAtATime(t *testing.T) {
+	t.Parallel()
+	for name, ids := range map[string][2]string{"one ticket": {"AB12CD", "AB12CD"}, "one place": {"AB12CD", "EF34GH"}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newServerRig(t)
+			r.write(t, "jaira-home/settings.json", `{"server":{"machine":"build","max-workers":1,"projects":{"shop":"~/my projects/shop"}}}`)
+			codes := make(chan int, 2)
+			for _, id := range ids {
+				cmd := r.cmd("spawn.sh", "--on", "build", strings.ToLower(id), id, "worker", r.here)
+				go func() { _ = cmd.Run(); codes <- cmd.ProcessState.ExitCode() }()
+			}
+			if a, b := <-codes, <-codes; a+b != 3 || a*b != 0 {
+				t.Errorf("exits %d and %d, want 0 and 3", a, b)
+			}
+			wts, _ := filepath.Glob(r.worktree("*"))
+			if r.tabs() != 1 || len(wts) != 1 {
+				t.Errorf("%d tabs, worktrees %v", r.tabs(), wts)
+			}
+		})
+	}
+}
+
+// Work on the ticket that only this machine has stops a start there.
+func TestServerStartRefusesATicketWorkedOnHere(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	wt := filepath.Join(r.tmp, "wt")
+	r.git(t, r.here, "worktree", "add", "-q", wt, "-b", "feat/ab12cd")
+	if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "worked on here") {
+		t.Errorf("worktree here: exit %d: %s", rc, out)
+	}
+	r.git(t, wt, "commit", "-q", "--allow-empty", "-m", "work")
+	r.git(t, r.here, "worktree", "remove", wt)
+	if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "push it first") {
+		t.Errorf("commits here: exit %d: %s", rc, out)
+	}
+	r.nothingThere(t)
+	// Pushed, the worker there goes on from it.
+	r.git(t, r.here, "push", "-q", "origin", "feat/ab12cd")
+	if out, rc := r.start(t, "AB12CD"); rc != 0 {
+		t.Fatalf("pushed: exit %d: %s", rc, out)
+	}
+	if got, want := r.git(t, r.worktree("ab12cd"), "rev-parse", "HEAD"), r.git(t, r.here, "rev-parse", "feat/ab12cd"); got != want {
+		t.Errorf("there on %s, pushed was %s", got, want)
+	}
+}
+
+// 'Trust this folder?' is a person's: the tab stays, and the start says so.
+func TestServerStartLeavesTheTrustDialogToThePerson(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	r.write(t, "status", "blocked\n")
+	out, rc := r.start(t, "AB12CD")
+	if rc != 0 || !strings.Contains(out, "a person answers it in that tab") || r.tabs() != 1 {
+		t.Fatalf("exit %d, %d tabs: %s", rc, r.tabs(), out)
+	}
+	if got := r.read("typed"); strings.Count(got, "\n") != 1 {
+		t.Errorf("something was typed at the dialog: %q", got)
+	}
+}
+
+// An answer that is lost keeps the record: a worker may run there.
+func TestServerStartCutOffKeepsTheRecord(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	r.write(t, "cut", "")
+	out, rc := r.start(t, "AB12CD")
+	if rc != 1 || !strings.Contains(out, "is not known") || !r.recorded("AB12CD") {
+		t.Errorf("exit %d: %s", rc, out)
+	}
+}
+
+// Under WSL the machine is asked for at the Herdr App's hc.exe when the hc in
+// WSL does not know it; nowhere else.
+func TestServerFindsTheWindowsHcUnderWSL(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	r.write(t, "bin/hc.exe", serverHC)
+	r.write(t, "bin/hc", "#!/bin/sh\necho '{\"machines\":[]}'\n")
+	if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "no hc here knows a machine 'build'") {
+		t.Errorf("outside WSL: exit %d: %s", rc, out)
+	}
+	r.env = append(r.env, "WSL_DISTRO_NAME=Ubuntu")
+	if out, rc := r.start(t, "AB12CD"); rc != 0 || !strings.HasSuffix(out, "build/t1\n") {
+		t.Errorf("under WSL: exit %d: %s", rc, out)
+	}
+}
+
+// watchFor runs watch until it ends, or fails after a while.
+func (r *serverRig) watchFor(t *testing.T, args ...string) string {
+	t.Helper()
+	cmd := r.cmd("server.sh", append([]string{"watch"}, args...)...)
+	var out strings.Builder
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("watch: %v\n%s", err, out.String())
+		}
+	case <-time.After(60 * time.Second):
+		_ = cmd.Process.Kill()
+		<-done
+		t.Fatalf("watch did not end: %s", out.String())
+	}
+	return out.String()
+}
+
+// quiet fails when watch ends by itself within a few looks.
+func (r *serverRig) quiet(t *testing.T) {
+	t.Helper()
+	cmd := r.cmd("server.sh", "watch")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	var out strings.Builder
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case <-done:
+		t.Fatalf("watch ended with nothing new: %s", out.String())
+	case <-time.After(3 * time.Second):
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		<-done
+	}
+}
+
+// A question wakes the teamlead once; the answer goes onto the ticket, then to
+// the tab, and clears the question.
+func TestServerCarriesAQuestionAndItsAnswer(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	if out, rc := r.start(t, "AB12CD"); rc != 0 {
+		t.Fatal(out)
+	}
+	r.quiet(t)
+	r.write(t, "board/shown", `{"status":"in-progress","question":"red or blue?"}`)
+	if out := r.watchFor(t); !strings.HasPrefix(out, "needs you: AB12CD asks: red or blue?") {
+		t.Fatalf("watch said %q", out)
+	}
+	r.quiet(t)
+
+	r.write(t, "send-fails", "")
+	if out, rc := r.run(t, "server.sh", "answer", "AB12CD", "blue, über alles"); rc != 1 || !strings.Contains(out, "not delivered") {
+		t.Errorf("failed send: exit %d: %s", rc, out)
+	}
+	if got := r.read("board/log"); got != "note answer: blue, über alles\n" {
+		t.Errorf("after a failed send the board got %q; the question has to stay", got)
+	}
+	_ = os.Remove(filepath.Join(r.tmp, "send-fails"))
+	// Noted already: run again, it is only sent.
+	r.write(t, "board/shown", `{"status":"in-progress","question":"red or blue?","body":"- answer: blue, über alles\n"}`)
+	if out, rc := r.run(t, "server.sh", "answer", "ab12cd", "blue, über alles"); rc != 0 {
+		t.Fatalf("exit %d: %s", rc, out)
+	}
+	if got := r.read("sent"); got != "build/t1 -- answer AB12CD: blue, über alles\n" {
+		t.Errorf("sent %q", got)
+	}
+	if got := r.read("board/log"); got != "note answer: blue, über alles\nset question=\n" {
+		t.Errorf("board got %q", got)
+	}
+	// The same question asked again is news again.
+	r.quiet(t)
+	r.write(t, "board/shown", `{"status":"in-progress","question":"red or blue?"}`)
+	if out := r.watchFor(t, "ab12cd"); !strings.Contains(out, "red or blue?") {
+		t.Errorf("asked again: %q", out)
+	}
+
+	// A dialog, a tab that is gone, a machine that is off: nothing is sent or noted.
+	before := r.read("board/log")
+	r.write(t, "terminals/t1/status", "blocked\n")
+	if out, rc := r.run(t, "server.sh", "answer", "AB12CD", "x"); rc != 1 || !strings.Contains(out, "dialog") {
+		t.Errorf("dialog: exit %d: %s", rc, out)
+	}
+	// A shell would run the answer as a command.
+	r.write(t, "terminals/t1/status", "none\n")
+	if out, rc := r.run(t, "server.sh", "answer", "AB12CD", "x"); rc != 1 || !strings.Contains(out, "claude does not run in build/t1") {
+		t.Errorf("claude gone: exit %d: %s", rc, out)
+	}
+	r.write(t, "down", "")
+	if out, rc := r.run(t, "server.sh", "answer", "AB12CD", "x"); rc != 1 || !strings.Contains(out, "does not answer") {
+		t.Errorf("off: exit %d: %s", rc, out)
+	}
+	_ = os.Remove(filepath.Join(r.tmp, "down"))
+	_ = os.RemoveAll(filepath.Join(r.tmp, "terminals", "t1"))
+	if out, rc := r.run(t, "server.sh", "answer", "AB12CD", "x"); rc != 1 || !strings.Contains(out, "no tab") {
+		t.Errorf("gone: exit %d: %s", rc, out)
+	}
+	if r.read("board/log") != before {
+		t.Errorf("board got %q", r.read("board/log"))
+	}
+}
+
+// Beside a question, watch ends on a person's lane - naming a branch that is
+// not pushed -, a dialog and a tab that is gone. A ticket file here that is
+// behind its ref is brought up to it first: the worker writes the ref.
+func TestServerWatchSaysWhatNeedsSomebody(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		setup func(t *testing.T, r *serverRig)
+		says  string
+		not   string
+	}{
+		"signoff, not pushed": {func(t *testing.T, r *serverRig) {
+			r.git(t, r.worktree("ab12cd"), "commit", "-q", "--allow-empty", "-m", "work")
+			r.write(t, "board/shown", `{"status":"signoff"}`)
+		}, "AB12CD is in signoff; feat/ab12cd is not pushed", ""},
+		"signoff, pushed": {func(t *testing.T, r *serverRig) {
+			r.git(t, r.worktree("ab12cd"), "commit", "-q", "--allow-empty", "-m", "work")
+			r.git(t, r.worktree("ab12cd"), "push", "-q", "origin", "feat/ab12cd")
+			r.write(t, "board/shown", `{"status":"signoff"}`)
+		}, "AB12CD is in signoff", "pushed"},
+		"dialog": {func(t *testing.T, r *serverRig) {
+			r.write(t, "terminals/t1/status", "blocked\n")
+		}, "needs you: AB12CD waits at a dialog in build/t1", ""},
+		"claude ended": {func(t *testing.T, r *serverRig) {
+			r.write(t, "terminals/t1/status", "none\n")
+		}, "claude has ended in its tab build/t1", ""},
+		"tab gone": {func(t *testing.T, r *serverRig) {
+			_ = os.RemoveAll(filepath.Join(r.tmp, "terminals", "t1"))
+		}, "its tab on build is gone while it is in in-progress", ""},
+		"behind its ref": {func(t *testing.T, r *serverRig) {
+			r.write(t, "board/shown", `{"status":"in-progress","behind-ref":true}`)
+			r.write(t, "board/ref", `{"status":"in-progress","question":"which?"}`)
+		}, "asks: which?", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newServerRig(t)
+			if out, rc := r.start(t, "AB12CD"); rc != 0 {
+				t.Fatal(out)
+			}
+			c.setup(t, r)
+			out := r.watchFor(t)
+			if !strings.Contains(out, c.says) || c.not != "" && strings.Contains(out, c.not) {
+				t.Errorf("watch said %q, want %q", out, c.says)
+			}
+			r.quiet(t)
+		})
+	}
+}
+
+// reap.sh here clears away there by the rules of the reap.sh there, and a
+// machine that does not answer keeps everything.
+func TestReapClearsAwayThere(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	if out, rc := r.start(t, "AB12CD"); rc != 0 {
+		t.Fatal(out)
+	}
+	wt := r.worktree("ab12cd")
+	r.git(t, wt, "commit", "-q", "--allow-empty", "-m", "work")
+	r.git(t, wt, "push", "-q", "origin", "feat/ab12cd")
+	still := func(when string) {
+		t.Helper()
+		if _, err := os.Stat(wt); err != nil || r.tabs() != 1 || !r.recorded("AB12CD") {
+			t.Fatalf("%s: tab, worktree or record gone", when)
+		}
+	}
+	if out, rc := r.run(t, "reap.sh", r.here); rc != 0 || !strings.Contains(out, "build: waiting AB12CD: feat/ab12cd has no merged pull request") {
+		t.Errorf("not merged: exit %d: %s", rc, out)
+	}
+	still("not merged")
+
+	r.write(t, "merged", `[{"headRefOid":"`+r.git(t, wt, "rev-parse", "HEAD")+`"}]`)
+	r.write(t, "board/shown", `{"status":"done"}`)
+	r.write(t, "down", "")
+	if out, rc := r.run(t, "reap.sh", r.here); rc != 0 || out != "kept on build: it does not answer; its tabs, worktrees and branches stay\n" {
+		t.Errorf("off: exit %d: %q", rc, out)
+	}
+	still("off")
+	_ = os.Remove(filepath.Join(r.tmp, "down"))
+
+	if out, _ := r.run(t, "reap.sh", "--dry-run", r.here); !strings.Contains(out, "build: would remove "+wt) {
+		t.Errorf("--dry-run: %s", out)
+	}
+	still("--dry-run")
+
+	r.write(t, "home/my projects/.worktrees/shop-ab12cd/new.txt", "work\n")
+	if out, _ := r.run(t, "reap.sh", r.here); !strings.Contains(out, "build: kept AB12CD: "+wt+" has uncommitted changes") {
+		t.Errorf("uncommitted: %s", out)
+	}
+	still("uncommitted")
+	_ = os.Remove(filepath.Join(wt, "new.txt"))
+
+	out, rc := r.run(t, "reap.sh", r.here)
+	for _, want := range []string{"build: closed AB12CD/worker t1", "build: removed " + wt, "build: deleted branch feat/ab12cd"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("exit %d, not said %q: %s", rc, want, out)
+		}
+	}
+	r.nothingThere(t)
+}
+
+// The worker there closes its own tab by close-tab.sh, with the ticket for a
+// parent: only once its branch is on a remote.
+func TestCloseTabWithTheTicketForAParentWantsThePush(t *testing.T) {
+	t.Parallel()
+	r, _ := newCloseTabRig(t)
+	r.write(t, r.shown, `{"status":"done","question":""}`)
+	if out := r.closeTab(t, "p1", "--parent", "ticket", "AB12CD"); !strings.Contains(out, "kept AB12CD: the branch is not pushed") {
+		t.Fatalf("not pushed: %q", out)
+	}
+	r.git(t, r.wt, "update-ref", "refs/remotes/origin/feat/ab12cd", "HEAD")
+	if out := r.closeTab(t, "p1", "--parent", "ticket", "AB12CD"); !strings.Contains(out, "closing AB12CD tp1") {
+		t.Fatalf("pushed: %q", out)
+	}
+	r.waitClosed(t, "tp1")
+}

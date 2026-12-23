@@ -13,6 +13,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/role"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -59,6 +60,15 @@ And which command the roles run their Python scripts with: JAIRA_PYTHON first,
 then "python" in settings.json, else python3 — carried as python, and where it
 came from as python_source. A command, so "uv run python" works too.
 
+And whether workers of this project may run on another machine: the "server"
+entry in settings.json names the machine as Herdr knows it, how many workers
+may run there at once, and the clone there for each project, by the folder name
+of its main checkout here:
+  "server": {"machine": "build", "max-workers": 2,
+             "projects": {"shop": "~/projects/shop"}}
+Carried as server (machine, clone, max_workers, refused); refused says why not,
+and then the rest is empty. Without an entry everything runs here.
+
 And who touches the repository's version and changelog: "teamlead" when the
 board's .jaira/release says so — one line, committed, shared with everybody
 on the board — and "worker" otherwise, every ticket bringing its own as the
@@ -99,6 +109,8 @@ source says so. Without any base the disk is read, and the source says that.`,
 			chat, chatSource := cur.ChatModelFor(root)
 			py, pySource := cur.PythonCommand()
 			release, releaseSource := settings.ReleaseFor(root)
+			checkout := cmp.Or(gitwt.MainCheckout(root), root)
+			machine, clone, maxWorkers, serverWhy := cur.ServerFor(cmp.Or(gitwt.Top(checkout), checkout))
 			pr, prSource, reviewer, prWhen, prWhenSource, err := boardArrival(root, base)
 			if err != nil {
 				return err
@@ -118,6 +130,10 @@ source says so. Without any base the disk is read, and the source says that.`,
 					"release": release, "release_source": releaseSource,
 					"pr": pr, "pr_source": prSource, "pr_reviewer": reviewer,
 					"pr_when": prWhen, "pr_when_source": prWhenSource,
+					"server": map[string]any{
+						"machine": machine, "clone": clone,
+						"max_workers": maxWorkers, "refused": serverWhy,
+					},
 				})
 			}
 			fmt.Fprintf(w, "%-24s %s\n", "ID", "DESCRIPTION")
@@ -132,6 +148,14 @@ source says so. Without any base the disk is read, and the source says that.`,
 			fmt.Fprintf(w, "release: %s — who touches the version and the changelog (%s)\n", release, releaseSource)
 			fmt.Fprintf(w, "pr: %s — who opens a pull request (%s); reviewer: %s; opens in: %s (%s)\n",
 				pr, prSource, cmp.Or(reviewer, "none"), prWhen, prWhenSource)
+			// Said only to whoever wrote an entry: without one nothing changes.
+			switch {
+			case serverWhy == "":
+				fmt.Fprintf(w, "server: %s — up to %d workers may run there, clone %s (\"server\" in %s)\n",
+					machine, maxWorkers, clone, settings.Path())
+			case len(cur.Server) > 0:
+				fmt.Fprintf(w, "server: none for this project — %s\n", serverWhy)
+			}
 			return nil
 		},
 	}
