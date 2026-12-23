@@ -46,7 +46,6 @@ case "$1" in
   send) [ ! -e "$RIG/send-fails" ] || { echo '{"error":{"kind":"blocked"}}' >&2; exit 9; }
         shift; [ "$1" = --json ] && shift
         echo "$*" >> "$RIG/sent" ;;
-  kill|rm) "$RIG/bin-there/hc" "$1" "${2#build/}" ;;
   *)    echo "unexpected hc $*" >&2; exit 2 ;;
 esac
 `
@@ -67,6 +66,7 @@ case "$1" in
         echo "$*" >> "$RIG/ran"
         while [ $# -gt 0 ]; do case "$2" in jaira.tab=*) echo "${2#jaira.tab=}" > "$t/t$n/label" ;; esac; shift; done
         cat "$RIG/status" > "$t/t$n/status" 2>/dev/null || echo working > "$t/t$n/status"
+        [ ! -e "$RIG/slow" ] || { echo none > "$t/t$n/status"; (sleep 4; echo working > "$t/t$n/status") >/dev/null 2>&1 & }
         echo "{\"address\":\"t$n\"}" ;;
   get)  [ -d "$t/$2" ] || { echo '{"error":{"kind":"not_found"}}' >&2; exit 3; }
         app=claude-code; st="$(cat "$t/$2/status")"; [ "$st" != none ] || { app=""; st=""; }
@@ -308,7 +308,7 @@ func TestServerStartsAWorkerThere(t *testing.T) {
 	}
 
 	// A second start finds the first one's worker, a local one the record.
-	if out, rc := r.start(t, "AB12CD"); rc != 4 || !strings.Contains(out, "build/t1") || r.tabs() != 1 {
+	if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "build/t1") || r.tabs() != 1 {
 		t.Errorf("second start: exit %d, %d tabs: %s", rc, r.tabs(), out)
 	}
 	cmd := r.cmd("spawn.sh", "ab12cd", "ab12cd", "worker", r.here)
@@ -319,7 +319,7 @@ func TestServerStartsAWorkerThere(t *testing.T) {
 
 	// By its full id it is the same ticket, there and here.
 	const ulid = "01MAH6DX3J94921RAQF2AB12CD"
-	if out, rc := r.run(t, "spawn.sh", "--on", "build", "ab12cd", ulid, "worker", r.here); rc != 4 || !strings.Contains(out, "build/t1") || r.tabs() != 1 {
+	if out, rc := r.run(t, "spawn.sh", "--on", "build", "ab12cd", ulid, "worker", r.here); rc != 3 || !strings.Contains(out, "build/t1") || r.tabs() != 1 {
 		t.Errorf("by its full id: exit %d, %d tabs: %s", rc, r.tabs(), out)
 	}
 	cmd = r.cmd("spawn.sh", "ab12cd", ulid, "worker", r.here)
@@ -456,21 +456,18 @@ func TestServerStartLeavesNoHalfStart(t *testing.T) {
 // nothing of it away; of two tickets for the last place only one gets it.
 func TestServerStartsOneAtATime(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		ids  [2]string
-		exit int // of the one that lost
-	}{"one ticket": {[2]string{"AB12CD", "AB12CD"}, 4}, "one place": {[2]string{"AB12CD", "EF34GH"}, 3}} {
+	for name, ids := range map[string][2]string{"one ticket": {"AB12CD", "AB12CD"}, "one place": {"AB12CD", "EF34GH"}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newServerRig(t)
 			r.write(t, "jaira-home/settings.json", `{"server":{"machine":"build","max-workers":1,"projects":{"shop":"~/my projects/shop"}}}`)
 			codes := make(chan int, 2)
-			for _, id := range c.ids {
+			for _, id := range ids {
 				cmd := r.cmd("spawn.sh", "--on", "build", strings.ToLower(id), id, "worker", r.here)
 				go func() { _ = cmd.Run(); codes <- cmd.ProcessState.ExitCode() }()
 			}
-			if a, b := <-codes, <-codes; a+b != c.exit || a*b != 0 {
-				t.Errorf("exits %d and %d, want 0 and %d", a, b, c.exit)
+			if a, b := <-codes, <-codes; a+b != 3 || a*b != 0 {
+				t.Errorf("exits %d and %d, want 0 and 3", a, b)
 			}
 			wts, _ := filepath.Glob(r.worktree("*"))
 			if r.tabs() != 1 || len(wts) != 1 {
@@ -834,8 +831,8 @@ func TestServerTellsTheWorkerThere(t *testing.T) {
 				if fine != (rc == 0) || fine && !strings.HasSuffix(out, want+"\n") || !strings.Contains(out, want) {
 					t.Errorf("%v: exit %d: %s, want %q", args[0], rc, out, want)
 				}
-				// 3 says for sure that no worker runs there.
-				if sure := strings.HasPrefix(want, "no") && want != "not delivered to build/t1"; sure != (rc == 3) {
+				// 3 says for sure that no worker runs there, which no start does.
+				if sure := strings.HasPrefix(want, "no worker runs"); sure != (rc == 3) {
 					t.Errorf("%v: exit %d with %q", args[0], rc, out)
 				}
 			}
@@ -865,16 +862,19 @@ func TestServerTellsTheWorkerThere(t *testing.T) {
 		if out, rc := r.start(t, "AB12CD"); rc != 0 {
 			t.Fatal(out)
 		}
-		_ = os.RemoveAll(filepath.Join(r.tmp, "terminals", "t1"))
+		// Claude has left the tab, and takes its time to come up in the next.
+		r.write(t, "terminals/t1/status", "none\n")
+		r.write(t, "slow", "")
+		r.env = append(r.env, "JAIRA_SPAWN_PAUSE=1")
 		codes := make(chan int, 2)
-		for range 2 {
+		for i := range 2 {
+			time.Sleep(time.Duration(i) * 1500 * time.Millisecond)
 			cmd := r.cmd("server.sh", "tell", "--start", "AB12CD", text)
 			go func() { _ = cmd.Run(); codes <- cmd.ProcessState.ExitCode() }()
 		}
-		// The second finds the new worker, or loses the start to it: never 3,
-		// which says that none runs.
-		if a, b := <-codes, <-codes; a*b != 0 || a+b != 0 && a+b != 4 || r.tabs() != 1 {
-			t.Errorf("exits %d and %d, %d tabs", a, b, r.tabs())
+		// The second finds the new worker, or loses the start to it.
+		if a, b := <-codes, <-codes; a*b != 0 || a+b > 1 || r.tabs() != 1 || strings.Count(r.read("ran"), "\n") != 2 {
+			t.Errorf("exits %d and %d, %d tabs, starts: %s", a, b, r.tabs(), r.read("ran"))
 		}
 	})
 	r := newServerRig(t)

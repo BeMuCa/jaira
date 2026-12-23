@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T10:16:25Z
-updated-at: 2026-12-23T13:22:50Z
+updated-at: 2026-12-23T13:31:15Z
 updated-by: Sascha
 goal: "Der Teamlead kann einen Worker auf einem Server starten, den die Person in ihren Einstellungen erlaubt hat, seine Fragen erhalten und beantworten und hinterher dort aufraeumen, ohne dass sich ohne diese Einstellung etwas aendert."
 claimed-by: NX2CFP-1802600
@@ -30,13 +30,13 @@ outcome-what: "spawn.sh --on <maschine> startet einen Worker auf einem erlaubten
 outcome-why: "schwere Tests und Nachtarbeit sollen vom eigenen Rechner weg, ohne dass sich ohne Einstellung etwas aendert; die vier offenen Befunde der Abnahme sind geschlossen"
 outcome-resolves: "alle Punkte mit nachgestelltem hc getestet, 19 bis 22 neu; der Blick auf den echten Server steht unter after-done"
 review-summary: "none"
-round: 12
+round: 13
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: "none: der Trockenlauf nutzt cmd_start und there_start mit, keine zweite Pruefliste"
-test-verdict: "pass: ganze Suite gruen (go test ./..., RC=0), Cockpit 1122/1122; DoD 19 bis 22 im Baum geprueft, Gegenprobe zu 19 und 20 faellt ohne die Korrektur; tell am nachgestellten hc: Worker lebt, Tab weg, Claude beendet, Dialog, Maschine aus (Exit 1, nichts gesendet, nichts am Ticket); zwei Starts zugleich deckt TestServerStartsOneAtATime"
-hunt-verdict: "fail: bughunt done at fa7334a6c, 2 change, beides Kanten, werden geschlossen"
+back-count: 1
+review-gaps: "none"
+test-verdict: "pass: go test core/role, shipped, mod, release gruen an b06225049 (RC=0), Cockpit 1126/1126 an fa7334a6c (danach unveraendert), ganze Suite gruen an 7184d4de7; DoD 19 bis 22 im Baum geprueft; am nachgestellten hc: Worker lebt, Tab weg, Claude beendet, kein Platz, nicht erlaubt, Dialog, Maschine aus, zwei tell zugleich (ein Tab, Exit 0 und 4)"
+hunt-verdict: "fail: bughunt done at b06225049, 2 change, beides Kanten ohne Blocker; Entscheidung beim Teamlead"
 review-verdict: "accept: der Blocker zu DoD 17 ist behoben und mit geteiltem Board getestet; kein neuer Blocker, zwei Kanten offen"
 review-round: 9
 review-verdict-gaps: |-
@@ -105,7 +105,7 @@ question: ""
 - [x] Geht die Maschine nach signoff aus und wieder an, meldet watch denselben Stand nicht noch einmal; Test (Entscheidung Alex 23.12.2026)
   proof: server.sh look (gemerkter Stand ohne 'does not answer'); TestServerWatchBringsTheBranchHereForAccepting (Maschine und origin aus und an)
 - [x] Give back im Cockpit gibt auch ein Ticket von der Maschine zurueck: an den Worker dort, oder ueber spawn.sh --on an einen neuen; ist die Maschine nicht erreichbar, bleibt das Ticket in signoff und eine Zeile sagt es; Test (Entscheidung Alex 23.12.2026)
-  proof: server.sh cmd_tell, register.tsx thereFor/givingBack/handOver; TestServerTellsTheWorkerThere, board.test.ts 'a ticket that runs on another machine goes back to ...', 'a machine that does not answer keeps the ticket in signoff'
+  proof: server.sh cmd_tell, register.tsx thereFor/whyNotThere/givingBack/handOver; TestServerTellsTheWorkerThere, board.test.ts 'a ticket that runs on another machine goes back to ...', 'a machine that does not answer keeps the ticket in signoff', 'decided elsewhere while the machine was asked'
 - [x] Remote-URLs mit IPv6-Adresse in Klammern werden ueber https und ssh als derselbe Klon erkannt; der Satz dazu im README faellt weg; Test (Entscheidung Alex 23.12.2026)
   proof: server.sh url_id; TestServerKnowsARemoteByAnyOfItsURLs; Satz im README entfernt
 
@@ -247,6 +247,16 @@ Optionen:
 - **2026-12-23 13:20 · Sascha** — hunt report: 2 findings, both change, neither a blocker, as notes on 20VJQ3 | read whole: none; read as a diff since 7184d4de7 with the surrounding functions: server.sh, register.tsx, board.test.ts, server_test.go, release note, shipped.sha256; the other 13 files are unchanged since then | not checked: a real second machine with hc (only the stubbed rig), the cockpit side of finding 1 was read and not run, the cockpit tests were not run; the opening jaira show was printed by mistake and showed the goal and the start of the context
 - **2026-12-23 13:20 · Sascha** — bughunt: done at fa7334a6c - 2 findings (2 change, 0 pre-existing) in 19 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
 - **2026-12-23 13:21 · Sascha** — testing: zwei Kanten der Jagd an fa7334a6c, keine Blocker; gehen trotzdem zurueck, weil die Person alle offenen Befunde geschlossen haben will (decision 23.12.2026): Exit 3 auch bei fremdem Start desselben Tickets; dry als Argument des oeffentlichen start
+- **2026-12-23 13:23 · Sascha** — waiting: Bughunt (Agent, nur Delta seit fa7334a6c) und Suite core/role since 14:23
+- **2026-12-23 13:27 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/server.sh:605 - class: a tab without an agent state is read as one claude has left, but a tab whose claude is still coming up (spawn.sh there waits up to 40 s for it) looks the same, and cmd_tell kills it outside the start lock; example: tell --start A opens t1, tell --start B half a second later sees t1 with state '-', kills and removes it: A waits out its 40 s and exits 1 'claude did not come up ... removed again', B starts a second worker (neither gets the new exit 4). In the end one worker runs, nothing is lost: an edge, no blocker. The test 'two at once' misses it, its stub claude is up at once. Blame: 7184d4de7; ran: scratch test in a copy of HEAD, JAIRA_SPAWN_PAUSE=2, stub claude up 5 s after its tab (log: run, kill t1, rm t1, run 41 s later; exits 1 and 0)
+- **2026-12-23 13:27 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/server.sh:210 - class: a refusal that did not get to know whether a worker runs still exits 3, which tell's reader (register.tsx:1624, none) takes as 'surely no worker runs there'; only 'runs' and 'busy' got exit 4. By reading also the refusals before the lock (missing there: line 199, no hc knows the machine: find_hc in cmd_start), when another start opens the tab meanwhile; example: two tell --start at once, one starts the worker, then hc ls there fails once for the other: exit 3 'hc there does not answer', while the worker runs. The cockpit then says nobody has the ticket instead of 'look there first'; a start after that is refused by the running tab, so no second worker: an edge, no blocker. Blame: 51a0c5ef2, exit codes b06225049; ran: scratch test in a copy of HEAD, hc ls there failing once t1 exists (exits 0 and 3, 1 tab)
+- **2026-12-23 13:28 · Sascha** — hunt report: 2 findings, both change, both edges, as notes on 20VJQ3 | read whole: none; read as a diff since fa7334a6c: server.sh, server_test.go, shipped.sha256, with the surrounding start/tell/reap functions, spawn.sh's wait for claude and the cockpit's reader of the exit codes; the other files are unchanged since; go test ./core/role -run TestServer -count=3 and ./core/shipped pass | not checked: a real hc and a real second machine, only the test rig's stubs. The hunter ran jaira show once before reading its role and saw the start of the ticket's goal and context; the findings rest on the code alone
+- **2026-12-23 13:28 · Sascha** — bughunt: done at b06225049 - 2 findings (2 change, 0 pre-existing) in 19 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
+- **2026-12-23 13:28 · Sascha** — Frage an den Teamlead: Jagd 3 an b06225049 fand zwei Kanten, kein Blocker. (a) server.sh:605 tell --start schliesst einen Tab ohne Agent-Status ausserhalb der Startsperre; kommt Claude dort gerade erst hoch, faellt der erste Start aus und der zweite uebernimmt, am Ende laeuft ein Worker. (b) server.sh:210 eine Ablehnung, die den Stand dort nicht kennt, endet mit Exit 3, das Cockpit sagt dann 'kein Worker' statt 'erst dort nachsehen'. Die DoD stimmt; jede Runde findet Naechstes an derselben Regel, den Exit-Codes von tell, das spricht fuer weniger statt mehr.
+Optionen:
+1) (empfohlen) Eine letzte Runde mit kleinerem Entwurf: Exit 4 faellt weg, Exit 3 gibt nur noch tell selbst, jeder gescheiterte Start heisst im Cockpit 'erst dort nachsehen'; der tote Tab wird erst in there_start unter der Sperre geschlossen. Dazu eine Jagd nur ueber dieses Delta; was dann kein Blocker ist, wird Notiz.
+2) So lassen: testing geht durch, beide Kanten stehen als Notiz in der Abnahme.
+- **2026-12-23 13:29 · Sascha** — decision (teamlead 2026-12-23): Variante 1, letzte Runde mit kleinerem Entwurf: Exit 4 faellt weg, nur tell selbst endet mit 3, jeder gescheiterte Start heisst im Cockpit 'dort zuerst nachsehen', der tote Tab wird unter der Startsperre geschlossen. Die Korrektur soll Code entfernen. Danach eine Jagd nur ueber dieses Delta neben dem Delta-Review; was kein Blocker ist, wird Notiz, keine weitere Runde.
 
 ## After done
 
