@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-23T23:26:08Z
+updated-at: 2026-12-23T23:26:12Z
 updated-by: Sascha
 ---
 
@@ -33,6 +33,7 @@ updated-by: Sascha
 - [ ] Karte mit ok / fix / ticket je Notiz, Textfeld und Execute; Vorauswahl, Zeile vor dem Knopf und Weigerungen folgen executionOf des Cockpits; Test an denselben Beispielen
 - [ ] Execute wird nur mit gueltiger Unterschrift eines registrierten Passkeys angenommen, Nutzerpruefung (Face ID) verlangt; Tests: ohne, falscher Schluessel, falscher Host, ohne Nutzerpruefung
 - [ ] Die Unterschrift gilt einmal, kurz, und nur fuer dieses Ticket, diesen Commit und genau diese Auswahl; Wiederholen und veraenderter Inhalt werden abgelehnt; Test
+- [ ] Ein Handy wird nur mit einem Einmalcode registriert, den die Person am Rechner anfordert; der Code verfaellt nach wenigen Minuten und Versuchen; registrierte Handys lassen sich auflisten und entfernen; Test
 
 ## Options
 
