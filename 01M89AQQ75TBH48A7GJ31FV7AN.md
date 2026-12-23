@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T20:29:54Z
+updated-at: 2026-12-23T20:29:59Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-3431363
@@ -98,3 +98,4 @@ angenommen:
 - **2026-12-23 20:16 · Sascha** — waiting: windows-latest 0/3 of PR #305, run 51424668725 attempt 2 (attempt 1 green, job 158901953294) since 21:16
 - **2026-12-23 20:20 · Sascha** — waiting: windows-latest 0/3 of PR #305, run 51424668725 attempt 3 (attempts 1 and 2 green, jobs 158901953294 and 158912543315) since 21:20
 - **2026-12-23 20:29 · Sascha** — decision: straight from in-progress to signoff, as the teamlead asked: no code changed since review and bug hunt at eb74f448d. The review verdict and its DoD 2 note were written before the three runs; DoD 2 is now ticked. upstream/master (#303, #304) not merged in: all three runs tested the merge with it (48995fd68), and a merge would only move the reviewed head.
+- **2026-12-23 20:29 · Sascha** — parent session: uds:/run/user/1000/cc-socks/4072.sock
