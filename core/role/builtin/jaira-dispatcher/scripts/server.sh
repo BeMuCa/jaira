@@ -461,6 +461,7 @@ look() {
   # ticket either way.
   known=""; case "$said_before" in "$line"*) known=1 ;; esac
   if [ "$2" = 1 ] || { [ -n "$kind" ] && [ -z "$known" ]; }; then
+    said=""
     if find_hc "$machine" && remote "$machine" 30 there_state "$clone" "$ticket" "$branch"; then
       read -r tab tabst <<<"$(sed -n 's/^tab //p' <<<"$said")"
       if [ -n "$kind" ]; then
@@ -470,10 +471,11 @@ look() {
       elif [ -z "$line" ] && [ "$tabst" = blocked ]; then line="needs you: $ticket waits at a dialog in $machine/$tab, which only a person answers"
       elif [ -z "$line" ] && grep -qx idle <<<"$said"; then line="$ticket: its worker in $machine/$tab has been idle for 30 minutes while it is in $lane"
       fi
-    elif [ -n "$known" ] && [ "$kind$q" != person ]; then return 1
+    elif [ "$kind$q" = person ]; then late="; $machine does not answer, so it may hold commits that are not pushed"
+    elif [ -n "$known" ]; then return 1
     fi
     # The branch comes from origin, whether the machine answers or not.
-    if [ -z "$late" ] && [ "$kind$q" = person ] && ! bring_here; then late="; $branch could not be brought here, so it cannot be accepted yet: $why"; fi
+    if [ "$kind$q" = person ] && ! grep -qx unpushed <<<"$said" && ! bring_here; then late="$late; $branch could not be brought here, so it cannot be accepted yet: $why"; fi
     line="$line$late"
   elif [ -n "$known" ]; then
     # Back at work: a next question or signoff is news, the same words or not.

@@ -279,7 +279,7 @@ func TestServerStartsAWorkerThere(t *testing.T) {
 	if got := r.git(t, wt, "branch", "--show-current"); got != "feat/ab12cd" {
 		t.Errorf("branch %q", got)
 	}
-	if got := r.read("typed"); !strings.Contains(got, "claude '/jaira-worker AB12CD --parent ticket ") || strings.Count(got, "\n") != 1 {
+	if got := r.read("typed"); !strings.Contains(got, "claude '/jaira-worker AB12CD --parent ticket ") || !strings.Contains(got, "; push the branch after every commit, never with force, ") || strings.Count(got, "\n") != 1 {
 		t.Errorf("typed %q", got)
 	}
 	if !r.recorded("AB12CD") {
@@ -803,7 +803,7 @@ func TestServerWatchSaysWhatNeedsSomebody(t *testing.T) {
 		"signoff, never pushed, the machine off": {func(t *testing.T, r *serverRig) {
 			r.write(t, "board/shown", `{"status":"signoff"}`)
 			r.write(t, "down", "")
-		}, "AB12CD is in signoff; feat/ab12cd could not be brought here", ""},
+		}, "; feat/ab12cd could not be brought here", ""},
 		"signoff, its copy here in the way": {func(t *testing.T, r *serverRig) {
 			r.git(t, r.worktree("ab12cd"), "push", "-q", "origin", "feat/ab12cd")
 			r.write(t, "src/.worktrees/shop-ab12cd/mine", "x\n")
@@ -860,19 +860,19 @@ func TestServerWatchBringsTheBranchHereForAccepting(t *testing.T) {
 		t.Fatal(out)
 	}
 	there, copied := r.worktree(slug), filepath.Join(r.tmp, "src", ".worktrees", "shop-"+slug)
-	round := func(msg string) {
+	round := func(msg, more string) {
 		t.Helper()
 		r.git(t, there, "commit", "-q", "--allow-empty", "-m", "feat("+id+"): "+msg)
 		r.git(t, there, "push", "-q", "origin", "feat/"+slug)
 		r.write(t, "board/shown", `{"status":"signoff"}`)
-		if out := r.watchFor(t); out != id+" is in signoff\n" {
+		if out := r.watchFor(t); out != id+" is in signoff"+more+"\n" {
 			t.Fatalf("watch said %q", out)
 		}
 		if got, want := r.git(t, copied, "rev-parse", "feat/"+slug, "HEAD"), r.git(t, there, "rev-parse", "HEAD", "HEAD"); got != want {
 			t.Fatalf("here on %s, there on %s", got, want)
 		}
 	}
-	round("one")
+	round("one", "")
 	if out, err := exec.Command("cp", "-r", filepath.Join(r.here, ".jaira"), copied).CombinedOutput(); err != nil {
 		t.Fatal(string(out))
 	}
@@ -891,8 +891,15 @@ func TestServerWatchBringsTheBranchHereForAccepting(t *testing.T) {
 	r.watchForget(t, id)
 	// The branch is on origin: the machine may be off by now.
 	r.write(t, "down", "")
-	round("two")
+	round("two", "; build does not answer, so it may hold commits that are not pushed")
+	r.quiet(t)
+	// It answers again, and what it holds is told apart.
 	_ = os.Remove(filepath.Join(r.tmp, "down"))
+	r.git(t, there, "commit", "-q", "--allow-empty", "-m", "three")
+	if out := r.watchFor(t); !strings.Contains(out, "is in signoff; feat/"+slug+" is not pushed") {
+		t.Errorf("a commit left there: %q", out)
+	}
+	round("four", "")
 
 	r.write(t, "bin/gh", r.read("bin-there/gh"))
 	r.write(t, "merged", `[{"headRefOid":"`+r.git(t, there, "rev-parse", "HEAD")+`"}]`)

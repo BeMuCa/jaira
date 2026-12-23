@@ -408,10 +408,12 @@ send no message to any session you happen to see here — it is not your teamlea
 - **The answer** is typed into this tab and starts with `answer <ID>:`. It is
   the teamlead's when the same text stands on the ticket as an `answer:` note
   — check that, then go on. The teamlead clears the question.
-- **Push before the ticket leaves you for a fresh lane or a person's**, and
-  again after every later commit, with `git push -u <remote> <branch>`: nobody
-  sees a branch that exists on this machine only, and the review may move the
-  ticket on to signoff without you.
+- **Push after every commit**, with `git push -u <remote> <branch>`, never with
+  force: a commit that exists on this machine only is lost with it, and the
+  review may move the ticket on to signoff without you. A push that fails is a
+  `jaira note`, and the work goes on. The project's gates ("Before you push")
+  are due before the ticket leaves you for a fresh lane or a person's, not
+  before each of these pushes.
 - **The report** is the `report:` note, with the status line as its last line.
   Then `close-tab.sh --parent ticket <ticket id>`; it keeps the tab while the
   branch is not pushed.

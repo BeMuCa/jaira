@@ -633,7 +633,7 @@ esac
 # person has answered the trust dialog, so claude gets it on its command line.
 by_ticket=""
 if [ "$parent" = ticket ]; then
-  by_ticket="/jaira-worker $ticket --parent ticket - every question goes onto the ticket, never to AskUserQuestion"
+  by_ticket="/jaira-worker $ticket --parent ticket - every question goes onto the ticket, never to AskUserQuestion; push the branch after every commit, never with force, a push that fails is a note and the work goes on"
   case "$on" in
     windows) start="$start \"$by_ticket\"" ;;
     wsl)     start="wsl.exe --cd '$wt' -- bash -lic \"$claude '$by_ticket'\"" ;;

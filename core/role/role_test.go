@@ -2179,7 +2179,7 @@ func TestRolesCarryAWorkerOnAnotherMachine(t *testing.T) {
 		"jaira-worker": {
 			"**Started with `--parent ticket`**",
 			"`jaira set <id> question=",
-			"**Push before the ticket leaves you for a fresh lane or a person's**",
+			"**Push after every commit**",
 			"close-tab.sh --parent ticket",
 		},
 		"jaira-teamlead": {

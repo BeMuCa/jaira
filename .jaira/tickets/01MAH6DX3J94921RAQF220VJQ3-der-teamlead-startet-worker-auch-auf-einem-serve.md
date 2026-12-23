@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T10:16:25Z
-updated-at: 2026-12-23T12:14:45Z
+updated-at: 2026-12-23T12:21:42Z
 updated-by: Sascha
 goal: "Der Teamlead kann einen Worker auf einem Server starten, den die Person in ihren Einstellungen erlaubt hat, seine Fragen erhalten und beantworten und hinterher dort aufraeumen, ohne dass sich ohne diese Einstellung etwas aendert."
 claimed-by: NX2CFP-2314485
@@ -30,13 +30,13 @@ outcome-what: "spawn.sh --on <maschine> startet einen Worker auf einem erlaubten
 outcome-why: "schwere Tests und Nachtarbeit sollen vom eigenen Rechner weg, ohne dass sich ohne Einstellung etwas aendert"
 outcome-resolves: alle Punkte mit nachgestelltem hc getestet; der Blick auf den echten Server steht unter after-done
 review-summary: "none"
-round: 7
+round: 8
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "Runde 5: Pruefung des Eintrags in cmd_start vorgezogen statt verdoppelt; nichts weiter zu streichen"
-test-verdict: "fail: Tests auf 84dbcd871 abgebrochen, zurueck wegen des Funds der Jagd"
-hunt-verdict: "fail: bughunt done at 84dbcd871, 1 change blocker: antwortet die Maschine nicht, meldet watch signoff ohne die Kopie hier nachzuziehen"
+back-count: 2
+review-gaps: "Runde 6: nichts zu streichen"
+test-verdict: "fail: core/role, core/shipped, core/release, scripts RC=0 auf ddf45c696; zurueck wegen des Funds der Jagd und des neuen Punkts 18"
+hunt-verdict: "fail: bughunt done at ddf45c696, 1 change blocker: bei stummer Maschine verschweigt watch, dass dort ungepushte Commits liegen koennen"
 review-verdict: "send-back: DoD 6 - Accept im Cockpit lehnt ein Ticket vom Server ab, weil dessen Commits hier nur auf dem Remote-Branch liegen; der Pull Request geht nie auf"
 review-round: 5
 review-verdict-gaps: |-
@@ -73,7 +73,7 @@ review-check: |-
 - [x] Eine Frage des Workers erreicht den Teamlead ueber das Feld question, durch ein Skript, das nur bei einer Aenderung weckt und dazwischen keine Token kostet; die Antwort geht per hc send zurueck und steht als Notiz am Ticket; Test
   proof: server.sh watch und answer; TestServerCarriesAQuestionAndItsAnswer
 - [x] Der Worker auf dem Server pusht seinen Branch, bevor das Ticket signoff erreicht, damit Accept im Cockpit den Pull Request oeffnen kann; Test oder Pruefung im Skript
-  proof: jaira-worker 'On another machine' verlangt den Push vor der frischen Lane; geprueft von close-tab.sh (TestCloseTabWithTheTicketForAParentWantsThePush) und server.sh watch (TestServerWatchSaysWhatNeedsSomebody, 'signoff, not pushed')
+  proof: jaira-worker 'On another machine' verlangt den Push nach jedem Commit; geprueft von close-tab.sh (TestCloseTabWithTheTicketForAParentWantsThePush) und server.sh watch (TestServerWatchSaysWhatNeedsSomebody, 'signoff, not pushed'); Accept: TestServerWatchBringsTheBranchHereForAccepting
 - [x] reap.sh und close-tab.sh raeumen Tab, Worktree und Branch auch auf der Maschine auf, nach denselben Regeln wie lokal; ist die Maschine nicht erreichbar, bleibt alles stehen und eine Zeile sagt es; Test
   proof: reap.sh elsewhere, server.sh there_reap; TestReapClearsAwayThere (auch nicht erreichbar)
 - [x] Die Rolle Teamlead nennt die Wahl als geordnete Regeln (Wort der Person; nicht erlaubt oder kein Platz: lokal; Bildschirm, Windows oder lebendes Cockpit noetig: lokal; eigener Rechner ueberlastet oder Arbeit ueber Nacht: Server; sonst lokal) und sagt der Person in einer Zeile, wo und warum
@@ -96,6 +96,8 @@ review-check: |-
   proof: jaira-worker 'On another machine: --parent ticket', spawn.sh by_ticket; TestServerStartsAWorkerThere, TestRolesCarryAWorkerOnAnotherMachine
 - [x] Erreicht das Ticket signoff, liegen Branch und Worktree hier, und Accept geht durch: 'jaira move --to done --dry-run' meldet kein needs_commits; Test mit einem Branch, der zuvor nur auf origin lag (Entscheidung Teamlead 23.12.2026)
   proof: server.sh bring_here; TestServerWatchBringsTheBranchHereForAccepting: im Haupt-Checkout needs_commits, im Worktree hier nicht; zweite Runde und reap.sh inbegriffen
+- [x] Ein Worker auf der Maschine pusht seinen Branch nach jedem Commit, nicht erst vor signoff; scheitert der Push, steht das als Notiz am Ticket, und die Arbeit geht weiter; Test, dass der Startauftrag die Regel mitgibt (Wunsch Alex 23.12.2026, ueberbracht von der Sitzung des Versuchs)
+  proof: spawn.sh by_ticket, jaira-worker 'Push after every commit'; TestServerStartsAWorkerThere (Startauftrag), TestRolesCarryAWorkerOnAnotherMachine
 
 ## Options
 
@@ -179,6 +181,12 @@ TESTS: 17. Dort fehlen je nach Rechner node, go, jq; Tickets, die sie brauchen, 
 - **2026-12-23 12:12 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), as notes on 20VJQ3 | read whole: none, follow-up hunt; read as a diff since 8186ffd61: README.md, core/release/notes/20VJQ3.md, server.sh, jaira-teamlead/SKILL.md, core/role/server_test.go, core/shipped/shipped.sha256, with server.sh, reap.sh, close-tab.sh and person-lane.sh around it; the other files of the list have no change since | not checked: a real second machine, all runs went against the stubbed hc of serverRig; only the status_ms format and the not_found answer were checked against the real hc here
 - **2026-12-23 12:12 · Sascha** — bughunt: done at 84dbcd871 - 2 findings (2 change, 0 pre-existing) in 17 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
 - **2026-12-23 12:14 · Sascha** — Fund der fuenften Jagd behoben: der Branch kommt jetzt auch dann hierher, wenn die Maschine nicht antwortet; klappt das nicht, sagt watch es und versucht es wieder (Tests: zweite Runde mit ausgeschalteter Maschine; nie gepusht und Maschine aus). Der zweite Fund bleibt ein Rand: liegt in der Kopie hier eine geaenderte Ticket-Datei, die der neue Push auch aendert, zieht git nicht nach; die Meldung nennt jetzt Worktree und Datei.
+- **2026-12-23 12:15 · Sascha** — waiting: Bughunt Runde 6 (nur letzter Fix) und Tests von core/role (Agent, go test hinter der Sperre) since 13:15
+- **2026-12-23 12:19 · Sascha** — bughunt: change: blocker: core/role/builtin/jaira-dispatcher/scripts/server.sh:473-477 - class: a machine that does not answer (off, hc does not know it, call failed) is treated like one that said the branch is pushed; whether it holds unpushed commits is unknown there, yet look() brings the origin branch here and says a plain '<ID> is in signoff'. Two ways in, same lines: (a) example: the branch was pushed at commit 'one', the worker commits 'two' without a push, ticket in signoff; watch says 'feat/ab12cd is not pushed: its worker has to push it before anybody accepts'; the machine goes off; the next watch says 'AB12CD is in signoff' - the warning is taken back though nothing was pushed, and the worktree here stands on 'one'; (b) example: the same with the machine off from the start: only 'AB12CD is in signoff', never that the push could not be checked. A person then accepts a branch that lacks commit 'two'. Before ddf45c696 case (a) stayed silent and kept the warning. blame: 473, 475-477 are ddf45c696 (this ticket); ran: scratch test on newServerRig via go test -overlay (push one, commit two, signoff, watch, down, watch), both cases, worktree here on 'one' each time
+- **2026-12-23 12:19 · Sascha** — hunt report: 1 finding, 1 change (blocker), note on 20VJQ3 | read whole: none; read as a diff since 84dbcd871: server.sh (look, bring_here with their callers), server_test.go, shipped.sha256; the other 14 files are unchanged since | not confirmed: git's https error carries 'after N ms' and is part of the state watch remembers, so with origin unreachable a changing N could make watch say the same state again; 60 fetches and 25 watches against a closed local port always gave 0 ms, so not seen here. No real second machine was used, only the test rig. The hunter had seen the ticket's goal and context before reading the rule not to
+- **2026-12-23 12:19 · Sascha** — bughunt: done at ddf45c696 - 1 finding (1 change, 0 pre-existing) in 17 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
+- **2026-12-23 12:19 · Sascha** — decision (teamlead 2026-12-23): Push nach jedem Commit, denn die Tickets leben auf ihren Refs, der Code aber nur im Worktree auf der Maschine; faellt sie aus, waeren die Commits weg. Form: ein Satz im Startauftrag und in jaira-worker beim Fall ohne erreichbaren parent. Kein post-commit-Hook: das Repo kann eigene Hooks oder core.hooksPath haben. Nie mit force.
+- **2026-12-23 12:21 · Sascha** — Fund der sechsten Jagd behoben: antwortet die Maschine nicht, sagt watch, dass dort ungepushte Commits liegen koennen, und holt trotzdem, was auf origin liegt; antwortet sie wieder, sagt es, was gilt. Neuer Punkt: Push nach jedem Commit steht im Startauftrag und in jaira-worker.
 
 ## After done
 
