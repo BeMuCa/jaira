@@ -232,8 +232,8 @@ func TestAWriteTheTreeHasMovedOnFromIsNotSentOverTheNewerOne(t *testing.T) {
 		flushSent(t, wt)
 
 		now := at(t, link.dir)
-		if _, err := now.syncer.Flush(); err != nil {
-			t.Fatal(err)
+		if got, err := now.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
+			t.Fatalf("%s: want it told as refused, got %+v, %v", op, got, err)
 		}
 		if !strings.Contains(onRemote(t, remote, id), "later") {
 			t.Errorf("%s: the older write went over the newer one", op)
@@ -311,6 +311,61 @@ func TestAWriteOfARemovedTreeIsFoundWhateverItWasEnteredThrough(t *testing.T) {
 	}
 	if !strings.Contains(onRemote(t, remote, id), "waiting") {
 		t.Error("the waiting write was not sent")
+	}
+}
+
+// A file with a record per ticket or task is united, the newer record standing; a
+// stamp is the newer file's.
+func TestFilesBesideTheOutboxAreTakenOver(t *testing.T) {
+	const old, now = `{"by_task_id":{"1":"A","2":"old"},"by_hash":null,"last_digest":"old"}`, `{"by_task_id":{"2":"B"},"by_hash":{"h":"B"},"last_digest":"new"}`
+	for name, tc := range map[string]struct{ file, old, now, want string }{
+		"task map":        {"sessions/task-map.json", old, now, `{"by_hash":{"h":"B"},"by_task_id":{"1":"A","2":"B"},"last_digest":"new"}`},
+		"seen refs":       {"refs-seen.json", `{"x":"1","y":"1"}`, `{"y":"2"}`, `{"x":"1","y":"2"}`},
+		"one side only":   {"refs-seen.json", `{"x":"1"}`, "", `{"x":"1"}`},
+		"unreadable side": {"refs-seen.json", `{"x"`, `{"y":"2"}`, `{"y":"2"}`},
+		"session":         {"sessions/s.json", `{"id":"s","ticket_id":"T"}`, `{"id":"s"}`, `{"id":"s"}`},
+		"stamp":           {"version", "1", "2", "2"},
+	} {
+		for _, oldIsNewer := range []bool{false, true} {
+			t.Run(name, func(t *testing.T) {
+				from, to := t.TempDir(), t.TempDir()
+				older, newer := from, to
+				if oldIsNewer {
+					older, newer = to, from
+				}
+				for dir, text := range map[string]string{older: tc.old, newer: tc.now} {
+					path := filepath.Join(dir, filepath.FromSlash(tc.file))
+					if text == "" {
+						continue
+					}
+					if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					if dir == older {
+						past := time.Now().Add(-time.Hour)
+						if err := os.Chtimes(path, past, past); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+				if err := outbox.Adopt(from, to, nil); err != nil {
+					t.Fatal(err)
+				}
+				b, err := os.ReadFile(filepath.Join(to, filepath.FromSlash(tc.file)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := strings.Join(strings.Fields(string(b)), ""); got != tc.want {
+					t.Errorf("got %s, want %s", got, tc.want)
+				}
+				if _, err := os.Stat(filepath.Join(from, filepath.FromSlash(tc.file))); !os.IsNotExist(err) {
+					t.Errorf("the old file is still there: %v", err)
+				}
+			})
+		}
 	}
 }
 

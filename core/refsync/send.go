@@ -50,7 +50,9 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 	var sha, tip string
 	var now []byte
 	var err error
-	if e, ok := s.y.Box.Pending(id); ok && e.Contested {
+	e, ok := s.y.Box.Pending(id)
+	contested := ok && e.Contested
+	if contested {
 		// Pushed on its lease it could go over the write that won.
 		if now, tip, err = s.current(id); err != nil {
 			return "", err
@@ -73,7 +75,7 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 	if s.superseded(id, op, content) {
 		return "", outbox.ErrSuperseded
 	}
-	ours := s.y.Box.Held(id, now)
+	ours := !contested && s.y.Box.Held(id, now)
 	if op == outbox.OpWrite {
 		ours = s.y.Box.HeldBefore(id, now, content)
 	}

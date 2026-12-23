@@ -1,11 +1,15 @@
 package outbox
 
 import (
+	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // Adopt moves the state in from into to: one working tree's state directory
@@ -16,7 +20,8 @@ import (
 // ticket stands on the older one's lease (see Queue), except that the older text
 // is kept, because the file may have been replaced in between without this box
 // being asked. An epic has no file, so mergeEpic unites two edits of one.
-// Anything beside the outbox is a stamp or a session: the newer file stands.
+// Beside the outbox a stamp or a session is the newer file's, and a file with a
+// record per ticket or task is united.
 //
 // Every step writes to before it removes from, so a run that dies halfway is
 // finished by the next. The folder of refused versions stays: messages and
@@ -80,7 +85,7 @@ func (b *Box) adopt(old *Box, mergeEpic func(older, newer Entry) []byte) error {
 			return err
 		}
 	}
-	// After the writes: whether a delete still counts is read off a track's age.
+	// After the writes: whether a delete is contested is read off a track's age.
 	tracks, err := os.ReadDir(filepath.Join(old.Dir, trackDir))
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -103,11 +108,9 @@ func (b *Box) adoptEntry(e Entry, mergeEpic func(older, newer Entry) []byte) err
 	cur, both := b.pendingKind(e.Kind, e.ID)
 	if !both {
 		if e.Op == OpDelete {
-			// The file was written again after it was deleted, and that has been
-			// sent or refused already: the delete is the older word.
-			if fi, err := os.Stat(b.trackPath(e.ID)); err == nil && fi.ModTime().After(e.UpdatedAt) {
-				return nil
-			}
+			// Something happened to the ticket here after the delete: it may
+			// have been written again and sent.
+			e.Contested = e.Contested || modTime(b.trackPath(e.ID)) > e.UpdatedAt.UnixNano()
 		}
 		e.Contested = e.Contested || e.Kind == KindTicket && b.Refused(e.ID) != ""
 		return b.writeEntry(e)
@@ -200,6 +203,9 @@ func adoptFiles(from, to string) {
 			return nil
 		}
 		dst := filepath.Join(to, rel)
+		if slices.Contains(collections, filepath.ToSlash(rel)) && !unite(path, dst) {
+			return nil
+		}
 		if modTime(dst) >= modTime(path) {
 			_ = os.Remove(path)
 		} else if os.MkdirAll(filepath.Dir(dst), 0o755) == nil {
@@ -210,6 +216,46 @@ func adoptFiles(from, to string) {
 	for _, d := range slices.Backward(dirs) {
 		_ = os.Remove(d) // only when empty
 	}
+}
+
+// collections are the files beside the outbox that hold one record per ticket or
+// task, so that neither side's may stand for both.
+var collections = []string{"refs-seen.json", ticket.SessionsSubdir + "/task-map.json"}
+
+// unite writes the records of both files to dst, the newer file's where both
+// have one. It is false when dst could not be written. A side that does not read
+// as JSON, or is not there, leaves dst as it is.
+func unite(path, dst string) bool {
+	older, newer := path, dst
+	if modTime(path) > modTime(dst) {
+		older, newer = dst, path
+	}
+	var o, n map[string]any
+	for file, into := range map[string]*map[string]any{older: &o, newer: &n} {
+		b, err := os.ReadFile(file)
+		if err != nil || json.Unmarshal(b, into) != nil {
+			return true
+		}
+	}
+	b, err := json.MarshalIndent(uniteMaps(o, n), "", "  ")
+	return err == nil && ticket.WriteAtomic(dst, append(b, '\n')) == nil
+}
+
+func uniteMaps(older, newer map[string]any) map[string]any {
+	out := maps.Clone(older)
+	if out == nil {
+		out = map[string]any{}
+	}
+	for k, v := range newer {
+		o, both := out[k].(map[string]any)
+		if n, ok := v.(map[string]any); ok && both {
+			v = uniteMaps(o, n)
+		} else if v == nil && out[k] != nil {
+			continue
+		}
+		out[k] = v
+	}
+	return out
 }
 
 func isEntry(d fs.DirEntry) bool { return !d.IsDir() && strings.HasSuffix(d.Name(), ".json") }
