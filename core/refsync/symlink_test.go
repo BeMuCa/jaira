@@ -308,8 +308,8 @@ func TestAMarkUnderTheOldKeyIsFollowedAndRemoved(t *testing.T) {
 	if err := os.WriteFile(mark, []byte(link.dir+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := main.syncer.FlushAll(); err != nil {
-		t.Fatal(err)
+	if _, others, err := main.syncer.FlushAll(); err != nil || others != nil {
+		t.Fatal(err, others)
 	}
 	if !strings.Contains(onRemote(t, remote, id), "waiting") {
 		t.Error("the waiting write was not sent")
@@ -332,8 +332,8 @@ func TestAWriteOfARemovedTreeIsFoundWhateverItWasEnteredThrough(t *testing.T) {
 	if err := os.RemoveAll(wt.dir); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := main.syncer.FlushAll(); err != nil {
-		t.Fatal(err)
+	if _, others, err := main.syncer.FlushAll(); err != nil || others != nil {
+		t.Fatal(err, others)
 	}
 	if !strings.Contains(onRemote(t, remote, id), "waiting") {
 		t.Error("the waiting write was not sent")
@@ -542,6 +542,57 @@ func TestAnUnreadableOldOutboxHoldsEveryWrite(t *testing.T) {
 				t.Errorf("readable again: want a refusal, got %+v, %v", got, err)
 			}
 			hasAdas(t, remote, id)
+		})
+	}
+}
+
+// A tree whose old outbox cannot be read keeps its own writes and nobody else's,
+// whichever tree the command runs in, and is named once.
+func TestATreeThatCannotSendHoldsNoOtherOne(t *testing.T) {
+	for _, from := range []string{"main", "the broken tree"} {
+		t.Run(from, func(t *testing.T) {
+			main, wt, id, remote := twoTrees(t)
+			dir := filepath.Join(filepath.Dir(main.dir), "zz") // its mark is read after wt's
+			run(t, main.dir, "git", "worktree", "add", "--quiet", "-b", "feat/z", dir)
+			later := at(t, dir)
+			if _, err := later.store.Init(); err != nil {
+				t.Fatal(err)
+			}
+			link := olderBuild(t, linked(t, wt))
+			setGoal(t, link, id, "waiting")
+			theirs := create(t, later, "theirs")
+
+			waiting := filepath.Join(main.syncer.RepoState(), "waiting")
+			if err := os.MkdirAll(waiting, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			broken := filepath.Join(waiting, filepath.Base(link.store.OldStateDir()))
+			for mark, root := range map[string]string{broken: link.dir, filepath.Join(waiting, filepath.Base(later.store.StateDir())): dir} {
+				if err := os.WriteFile(mark, []byte(root+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			locked(t, link.syncer.Box.Dir)
+
+			s := main
+			if from != "main" {
+				s = at(t, link.dir)
+			}
+			got, others, err := s.syncer.FlushAll()
+			if len(got) != 1 || got[0].ID != theirs || got[0].Outcome != outbox.Sent {
+				t.Errorf("want the third tree's write sent, got %+v", got)
+			}
+			onRemote(t, remote, theirs)
+			failed, quiet := others, err
+			if from != "main" {
+				failed, quiet = err, others
+			}
+			if failed == nil || strings.Count(failed.Error(), "taking over") != 1 || quiet != nil {
+				t.Errorf("want the broken tree named once, got others %v, own %v", others, err)
+			}
+			if _, err := os.Stat(broken); err != nil {
+				t.Errorf("the mark of the write that still waits is gone: %v", err)
+			}
 		})
 	}
 }

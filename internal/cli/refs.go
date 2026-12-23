@@ -264,11 +264,22 @@ func flushRefs() {
 	if !refs.Dirty() {
 		return
 	}
-	reports, err := refs.FlushAll()
+	reports, others, err := refs.FlushAll()
 	printReports(reports)
+	warnOtherTrees(others)
 	if err != nil {
 		warnRef(map[string]any{"error": err.Error()},
 			"jaira: warning: the ticket could not be sent to the remote: %v\n  it stays queued; %s", err, whenSent)
+	}
+}
+
+// warnOtherTrees says which other working trees of this clone could not send what
+// waits in them. This tree's own writes are not concerned, so no command fails
+// for it.
+func warnOtherTrees(err error) {
+	if err != nil {
+		warnRef(map[string]any{"error": err.Error()},
+			"jaira: warning: writes waiting in another worktree could not be sent: %v\n  they stay queued; %s", err, whenSent)
 	}
 }
 

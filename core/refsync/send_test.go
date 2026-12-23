@@ -210,14 +210,14 @@ func TestAnUnsentWriteGoesOutFromAnotherTree(t *testing.T) {
 		if !main.syncer.Waiting() {
 			t.Fatal("the other tree does not know that a write waits")
 		}
-		if got, err := main.syncer.FlushAll(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Unsent {
+		if got, _, err := main.syncer.FlushAll(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Unsent {
 			t.Fatalf("still offline: %+v, %v", got, err)
 		}
 		run(t, wt.dir, "git", "remote", "set-url", "origin", remote)
 		if removed {
 			run(t, main.dir, "git", "worktree", "remove", "--force", wt.dir)
 		}
-		got, err = main.syncer.FlushAll()
+		got, _, err = main.syncer.FlushAll()
 		if err != nil || len(got) != 1 || got[0].Outcome != outbox.Sent {
 			t.Fatalf("want it sent from the main checkout, got %+v, %v", got, err)
 		}
@@ -314,7 +314,7 @@ func TestARefusedWriteOfARemovedTreeIsKept(t *testing.T) {
 	run(t, wt.dir, "git", "remote", "set-url", "origin", remote)
 	run(t, main.dir, "git", "worktree", "remove", "--force", wt.dir)
 	setGoal(t, main, id, "ada's")
-	got, err := main.syncer.FlushAll()
+	got, _, err := main.syncer.FlushAll()
 	if err != nil || len(got) != 2 || got[1].Outcome != outbox.Rejected || !got[1].Gone {
 		t.Fatalf("want ada's sent and bob's refused, got %+v, %v", got, err)
 	}
@@ -335,8 +335,8 @@ func TestAWaitingMarkOfAnEmptyQueueIsRemoved(t *testing.T) {
 	if err := wt.syncer.Box.Drop(id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := main.syncer.FlushAll(); err != nil {
-		t.Fatal(err)
+	if _, others, err := main.syncer.FlushAll(); err != nil || others != nil {
+		t.Fatal(err, others)
 	}
 	if main.syncer.Waiting() {
 		t.Error("the mark outlived the queue")

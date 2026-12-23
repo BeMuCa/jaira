@@ -188,30 +188,37 @@ func (y *Syncer) Waiting() bool {
 
 // FlushAll is Flush for every working tree of this clone: this one first, then
 // each other one with a write waiting. A report about another tree carries its
-// Root. It stops at an unreachable remote, which is unreachable for all.
-func (y *Syncer) FlushAll() ([]Report, error) {
-	reports, err := y.Flush()
-	if err != nil || y == nil || y.Usable() != nil || unreachable(reports) {
-		return reports, err
+// Root. It stops at an unreachable remote, which is unreachable for all, and at
+// nothing else: a tree that cannot send keeps no other one from it. err is this
+// tree's own failure, others are those of the other trees, each with its Root.
+func (y *Syncer) FlushAll() (reports []Report, others, err error) {
+	reports, err = y.Flush()
+	if y == nil || y.Usable() != nil || unreachable(reports) {
+		return reports, nil, err
 	}
-	entries, err := os.ReadDir(y.waitingDir())
-	if err != nil {
-		return reports, nil // nobody has ever waited here
+	entries, rerr := os.ReadDir(y.waitingDir())
+	if rerr != nil {
+		return reports, nil, err // nobody has ever waited here
 	}
+	var failed []error
 	for _, e := range entries {
-		data, err := os.ReadFile(filepath.Join(y.waitingDir(), e.Name()))
+		data, rerr := os.ReadFile(filepath.Join(y.waitingDir(), e.Name()))
 		root := strings.TrimSpace(string(data))
-		if err != nil || root == "" || e.Name() == y.markName() {
+		if rerr != nil || root == "" || e.Name() == y.markName() {
 			continue
 		}
 		other := y.inTree(root)
-		got, err := other.Flush()
+		if err != nil && other.markName() == y.markName() {
+			continue // this tree under its old key, and it has just failed
+		}
+		got, ferr := other.Flush()
 		for i := range got {
 			got[i].Root, got[i].Gone = root, other.Store == nil
 		}
 		reports = append(reports, got...)
-		if err != nil {
-			return reports, err
+		if ferr != nil {
+			failed = append(failed, fmt.Errorf("%s: %w", root, ferr))
+			continue // its mark stays: the writes still wait there
 		}
 		if e.Name() != other.markName() {
 			// Left under the key an older build gave the tree. Its outbox has been
@@ -222,7 +229,7 @@ func (y *Syncer) FlushAll() ([]Report, error) {
 			break
 		}
 	}
-	return reports, nil
+	return reports, errors.Join(failed...), err
 }
 
 // inTree is this syncer for another working tree of the same clone. Git runs
