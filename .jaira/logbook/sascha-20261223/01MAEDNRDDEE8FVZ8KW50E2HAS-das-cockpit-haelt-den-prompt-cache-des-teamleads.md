@@ -1,7 +1,7 @@
 ---
 id: 01MAEDNRDDEE8FVZ8KW50E2HAS
 title: "Das Cockpit haelt den Prompt-Cache des Teamleads warm, solange Arbeit laeuft"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,33 +22,48 @@ related:
   - 01MAECYV6X7JPTVMR5TYW4KK5T
   - 01MAEDCP4HME4110PWX62AYQY0
 follows: 01MAECYZV0ETHTYEM3JRXT42NY
-commits: []
+commits:
+  - f8b3c9f202191c3e9f072fe64ecb689c1e5419b0
+  - a96e906aafd8e4699055f5a927cdeeaa2150a702
+  - 859546aed7fc5dd704e3abe3baf044e91d82190e
+  - 8c303244e4d4ec8dad13b94b679a72e33e44b655
+  - 62888f3fb4ef84231343f6ed413651719f9323ec
+  - f2e50c0f9748930f61f4718396af7b1168fba58c
+  - 2b8e0ae0a3c5819f557806fea856eed62def8303
+  - b7a832b417022e08ec03f00dd17299ef9b9ba284
 created-at: 2026-12-22T08:25:20Z
-updated-at: 2026-12-22T22:50:21Z
+updated-at: 2026-12-23T07:47:49Z
 updated-by: Sascha
-claimed-by: NX2CFP-1650697
-claimed-at: 2026-12-22T22:05:07Z
+claimed-by: NX2CFP-2785196
+claimed-at: 2026-12-22T22:54:39Z
 outcome-what: "Das Cockpit schickt der Teamlead-Session etwa 10 Minuten vor Ablauf des Prompt-Caches einen Weckruf mit der Lage, hoechstens drei hintereinander (cacheWakes)"
 outcome-why: "Ein Cache-Lesen kostet bei 200k Kontext 0,04 Dollar, das Neuschreiben 1,60"
 outcome-resolves: "Der Teamlead verliert seinen Cache nicht mehr, waehrend seine Worker laufen oder eine Frage offen ist"
-review-summary: "Volle Review bei 2b8e0ae0a, eigener Diff gegen upstream/master. Das Cockpit prüft jede Minute, ob die Teamlead-Session still ist, Claude Code ihren Prompt-Cache als warm mit 1 Stunde TTL meldet und davon noch 1 bis 10 Minuten übrig sind. Läuft dann ein Ticket, das diese Session als parent session nennt, oder wartet eines mit einer schon gesagten Frage, schickt es eine Zeile mit der Lage. Das hält den Cache eine weitere Stunde warm. Höchstens ein Weckruf je Antwort und drei in Folge (Option cacheWakes, 0 = aus). Direkt vor dem Senden wird noch einmal geprüft, ob die Session still ist und nichts anderes sie geweckt hat. Der Blocker der letzten Review ist behoben: Restzeit und TTL kommen aus session.usage().promptCache, nicht mehr aus einer Schätzung."
+review-summary: "Volle Review (65 geänderte Zeilen seit 2b8e0ae0a, also kein Delta). Das Cockpit schickt der Teamlead-Session rund 10 Minuten vor Ablauf ihres Prompt-Caches eine kurze Zeile mit der Lage: Tickets in Arbeit, stehende Worker, schon gesagte offene Fragen. Diese eine Anfrage hält den Cache eine weitere Stunde warm. Sie geht nur raus, wenn ein Ticket mit dieser Session als 'parent session' läuft oder eine Frage offen hat, die Session still ist und Claude Code selbst den Cache als warm mit 1 h meldet. Höchstens drei hintereinander, einstellbar mit cacheWakes. Die Bedingungen werden direkt vor dem Senden noch einmal geprüft. Neu seit der letzten Review: nur Tests, die jetzt nur die letzten Minuten durchlaufen; das fix-now ist damit beantwortet."
 round: 5
 back-from: review
 back-by: lane
 back-count: 2
 review-gaps: |-
-  note: edge: fix-now: core/mod/builtin/jaira-cockpit/tests/board.test.ts, Block 'the wake that keeps the cache warm' - die Tests laufen 50 bis 120 Minuten einzeln durch und liegen nah an der Grenze von 5 s je Test: auf einer stark belegten Maschine (Load 73 auf 16 Kernen) liefen 18 von 25 in den Timeout, mit höherer Grenze waren alle 25 grün; das kann die CI ohne echten Fehler rot machen. Lösung: wie der Helfer due() im Obergrenzen-Test w.cache.requestAt zurücksetzen und nur die letzten Minuten laufen, vor allem in der Liste never (14 Fälle mit go(w, 70))
-  note: limit: startet der Teamlead neu, hat er eine neue Adresse; laufende Tickets nennen die alte, also kein Weckruf, bis neue Worker starten (steht so in den Notizen)
-  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/cache.ts:12 ttlMs - Band und Cache-Wächter schätzen die TTL weiter aus rateLimits statt aus promptCache.ttl; war vor dieser Änderung schon so
-test-verdict: "pass: go build, go vet ./core/..., go test ./... gelaufen; claude plugin test 1118 pass, 0 fail; DoD 1-10 (ohne 5) im Baum geprueft. Live auf 2.1.356 mit verkuerztem Fenster: ttl 1h drei Weckrufe, kein vierter, je rund 35k aus dem Cache gelesen; mit FORCE_PROMPT_CACHING_5M in zwei Minuten keiner. Fehlerweg: verweigerter Weckruf zaehlt nicht (Test). Zwei Zeilen in einer Minute: nur eine geht raus (Test)"
-hunt-verdict: "pass: bughunt done at f2e50c0f9, 0 change, 0 pre-existing; danach nur upstream/master 8d8c9d3e5 eingemergt, das allein Release-Notes verschiebt"
-review-verdict: "accept: DoD erfüllt, der Blocker der letzten Review ist behoben, kein Defekt gefunden; ein fix-now an den Tests"
-review-round: 4
+  note: edge: DoD 4 - kein Test setzt cacheWakes, nur die Vorgabe 3 ist getestet; je ein Test mit 0 und 1 genügt (Probe in einer Kopie: 0 ergibt keinen, 1 genau einen Weckruf)
+  note: limit: startet der Teamlead neu, nennen laufende Tickets seine alte Adresse; bis neue Worker starten, kommt kein Weckruf
+  note: elsewhere: tests/board.test.ts, cockpit.test.ts - bei Load um 90 laufen quer durch die Suite Tests in das Zeitlimit von 5 s, auch viele ohne Bezug zum Weckruf; mit höherem Limit alle grün; new ticket
+test-verdict: "pass: Cockpit-Tests bei Load 113 mit Zeitlimit 90 s: 1115 pass, 1 fail; der eine ist 'a huge text is read in time' (triage, nicht von diesem Ticket, misst Wanduhr; am selben Abend bei weniger Last gruen). Mit dem ueblichen Limit von 5 s sind im Wake-Block 0 Timeouts, in fremden Tests neun. Fuenf Mutationen gefangen. Mod-Code seit f2e50c0f9 unveraendert"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 5; seit bughunt f2e50c0f9 nur Tests und Release-Notes-Umzug"
+review-verdict: "accept: alle geltenden DoD-Punkte am Code bestätigt, kein Blocker gefunden"
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: fix-now: core/mod/builtin/jaira-cockpit/tests/board.test.ts, Block 'the wake that keeps the cache warm' - die Tests laufen 50 bis 120 Minuten einzeln durch und liegen nah an der Grenze von 5 s je Test: auf einer stark belegten Maschine (Load 73 auf 16 Kernen) liefen 18 von 25 in den Timeout, mit höherer Grenze waren alle 25 grün; das kann die CI ohne echten Fehler rot machen. Lösung: wie der Helfer due() im Obergrenzen-Test w.cache.requestAt zurücksetzen und nur die letzten Minuten laufen, vor allem in der Liste never (14 Fälle mit go(w, 70))
-  note: limit: startet der Teamlead neu, hat er eine neue Adresse; laufende Tickets nennen die alte, also kein Weckruf, bis neue Worker starten (steht so in den Notizen)
-  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/cache.ts:12 ttlMs - Band und Cache-Wächter schätzen die TTL weiter aus rateLimits statt aus promptCache.ttl; war vor dieser Änderung schon so
-review-check: "1. cd /home/alex/projects/.worktrees/jaira-0e2has/core/mod/builtin/jaira-cockpit  2. claude plugin test . auf einer ruhigen Maschine (rund 2 Minuten): am Ende steht 0 fail  3. Teamlead-Session mit claude --plugin-dir /home/alex/projects/.worktrees/jaira-0e2has/core/mod/builtin/jaira-cockpit starten; ihr Kontext muss über 30000 Token liegen  4. Von dort einen Worker starten, der länger als 50 Minuten arbeitet  5. Nach der letzten Antwort 50 Minuten nichts tippen: es erscheint genau eine Zeile 'jaira-cockpit: a look at the board that keeps your prompt cache warm' mit dem Ticket hinter 'In work', und der Teamlead antwortet mit einer kurzen Zeile ohne Werkzeug  6. Im Band steht danach wieder rund 60 Minuten Cache-Restzeit  7. Gegenprobe: ohne laufenden Worker und ohne offene Frage 50 Minuten warten: es erscheint keine solche Zeile"
+  note: edge: DoD 4 - kein Test setzt cacheWakes, nur die Vorgabe 3 ist getestet; je ein Test mit 0 und 1 genügt (Probe in einer Kopie: 0 ergibt keinen, 1 genau einen Weckruf)
+  note: limit: startet der Teamlead neu, nennen laufende Tickets seine alte Adresse; bis neue Worker starten, kommt kein Weckruf
+  note: elsewhere: tests/board.test.ts, cockpit.test.ts - bei Load um 90 laufen quer durch die Suite Tests in das Zeitlimit von 5 s, auch viele ohne Bezug zum Weckruf; mit höherem Limit alle grün; new ticket
+review-check: |-
+  1. Im Terminal: cd /home/alex/projects/.worktrees/jaira-0e2has
+  2. Teamlead mit diesem Stand starten: claude --plugin-dir /home/alex/projects/.worktrees/jaira-0e2has/core/mod/builtin/jaira-cockpit und dort /jaira-teamlead eingeben (Abo nötig, Kontext ab 30k Token)
+  3. Von dort einen Worker für ein Ticket starten, der länger als eine Stunde arbeitet
+  4. Den Teamlead nach seiner letzten Antwort 50 Minuten nicht anfassen, keine andere Meldung darf ihn wecken
+  5. Zu sehen: genau eine Zeile "jaira-cockpit: a look at the board that keeps your prompt cache warm" mit dem Ticket unter "In work"; der Teamlead antwortet mit einer kurzen Zeile ohne Werkzeug
+  6. Zu sehen im Band: der Cache steht wieder bei rund 60 Minuten
+  7. Ohne Warten: die Tests in core/mod/builtin/jaira-cockpit/tests/board.test.ts, Block "the wake that keeps the cache warm", decken jede Bedingung ab: claude plugin test core/mod/builtin/jaira-cockpit (auf belegter Maschine über 10 Minuten)
 stop-after-fix: "true"
 ---
 
@@ -130,7 +145,23 @@ stop-after-fix: "true"
 - **2026-12-22 22:28 · Sascha** — review: fix-now: board.test.ts, Block 'the wake that keeps the cache warm': nicht mehr 50 bis 120 Minuten einzeln durchlaufen, sondern w.cache.requestAt zurücksetzen (wie due()) und nur die letzten Minuten laufen; sonst Timeout bei 5 s auf belegter Maschine. Kein neues Verhalten.
 - **2026-12-22 22:30 · Sascha** — stop-after-fix gesetzt (worker): nur das fix-now der Review an den Tests, kein Code der Mod, unter 50 Zeilen.
 - **2026-12-22 22:50 · Sascha** — fix-now der Review behoben, nur tests/board.test.ts: der Helfer quiet() setzt die letzte Anfrage zurueck und laeuft nur die letzten Minuten. Gegengeprueft mit fuenf Mutationen (ttl, isWarm, idle, alter Blick aufs Board, woken): jede macht mindestens einen Test rot. Zeilen: 34 dazu, 31 weg, alles Tests.
+- **2026-12-22 22:52 · Sascha** — waiting: review (run-lane.sh) since 23:52
+- **2026-12-22 23:02 · Sascha** — review: Tests: Suite in 7 Kopien geteilt, Load um 90: 1067 pass, 49 über dem Zeitlimit von 5 s; dieselben 49 mit höherem Limit alle grün. Zwei Kopien meldeten dazu 'the file ran to its end' (state.get nach Testende), im zweiten Lauf nicht mehr. go test core/shipped core/mod core/release ok (aus dem Cache).
+- **2026-12-22 23:02 · Sascha** — review: done at b7a832b41
+- **2026-12-22 23:05 · Sascha** — Der eine rote Test 'a huge text is read in time' (triage.test.ts) misst Wanduhr und faellt bei Load 55-90 auch auf reinem upstream/master (2 von 2 Laeufen); mit diesem Branch 1 von 3 gruen. Dieser Branch aendert triage.ts und triage.test.ts nicht.
+- **2026-12-22 23:05 · Sascha** — report: das Cockpit weckt den Teamlead rund 10 min vor Ablauf seines Prompt-Caches mit der Lage, hoechstens dreimal in Folge (cacheWakes); Restzeit und TTL kommen von Claude Code selbst | signoff, context 249k of 1000k, cache 60 min nach der letzten Antwort | offen: Abnahme durch die Person; gemessen lohnt es wenig (13 Tage: 3 Weckrufe, 1 kalter Cache vermieden, 0,11 gegen 1,01 Dollar), weil der Cache meist ablaeuft, wenn gar nichts laeuft; kein Test mit cacheWakes 0/1; Branch nicht gepusht
+- **2026-12-23 07:41 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: DoD 4 - kein Test setzt cacheWakes, nur die Vorgabe 3 ist getestet; je ein Test mit 0 und 1 genügt (Probe in einer Kopie: 0 ergibt keinen, 1 genau einen Weckruf)
+- note: limit: startet der Teamlead neu, nennen laufende Tickets seine alte Adresse; bis neue Worker starten, kommt kein Weckruf
+- note: elsewhere: tests/board.test.ts, cockpit.test.ts - bei Load um 90 laufen quer durch die Suite Tests in das Zeitlimit von 5 s, auch viele ohne Bezug zum Weckruf; mit höherem Limit alle grün; new ticket
+- **2026-12-23 07:42 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-23 07:47 · Sascha** — 0E2HAS: question: Push und PR warten, 'jaira logbook' verweigert (exit 3): ein After-done-Schritt ist offen - im installierten Cockpit ansehen, dass bei 'Held back:' Haiku als Grund steht und /cockpit report das Modell nennt. jaira 0.6.14 ist installiert, message-filter steht auf haiku.
+1. (empfohlen) Die Person sieht jetzt nach; passt es: jaira dod 0E2HAS 1 --after-done --done --proof "<was zu sehen war>", dann mache ich weiter.
+2. An ein anderes Ticket abgeben: jaira dod 0E2HAS 1 --after-done --superseded --proof "<ID>", dann mache ich weiter.
+3. PR jetzt oeffnen, das Ticket unabgelegt lassen und spaeter ablegen.
+Stand: Scan sauber, Basis upstream/master aktuell, go test -race und 1116 Cockpit-Tests gruen, PR-Text fertig. Nichts gepusht.
 
 ## After done
 
-- [ ] Nach dem Release 0.6.14 (uebernommen von J5PZMF): im installierten Cockpit ansehen, dass mit 'message-filter: haiku' bei 'Held back:' Haiku als Grund steht und /cockpit report das Modell nennt
+- [-] Nach dem Release 0.6.14 (uebernommen von J5PZMF): im installierten Cockpit ansehen, dass mit 'message-filter: haiku' bei 'Held back:' Haiku als Grund steht und /cockpit report das Modell nennt
+  proof: uebergeben an ZZG7V8; das Modell im Bericht ist gesehen (claude-haiku-5-5, /cockpit report FYHJ39, 23.12.2026), der Blick auf 'Held back:' steht noch aus
