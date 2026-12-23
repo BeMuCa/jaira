@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:48:10Z
+updated-at: 2026-12-23T16:48:15Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -27,6 +27,7 @@ outcome-what: "TestSpawnOffsetLock toetet spawn.sh erst, wenn dessen Checkout-Ho
 outcome-why: Der Kill traf auf Windows manchmal bash mitten im fork; das fork-Kind haelt dann den Lock 300 s (Cygwin FORK_WAIT_TIMEOUT).
 outcome-resolves: "DoD 1, 3, 4 belegt; DoD 2 braucht den Pull Request. Geprueft: Nebenlaeufigkeit (Kill nie im fork), Fehlerpfade (Hook endet nach 60 s von selbst, Test wartet darauf), Pfade mit Leerzeichen und Windows, Rechte nicht betroffen."
 review-summary: none
+review-gaps: "none; the 5 s limit on the 'cannot open the lock' step was there before and stays"
 ---
 
 # Windows-CI: TestSpawnOffsetLock wartet 5 Minuten nach einem getöteten spawn.sh
