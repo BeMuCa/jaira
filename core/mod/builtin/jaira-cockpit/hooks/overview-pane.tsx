@@ -7,7 +7,8 @@
 
 import type { ElementTable, RenderChildren } from 'claude-code'
 import { clockOf, COLORS, durationOf, HATS, HISTORY_DAYS, passes, PR_GROUPS, slotOf, SPINNER, stoneOf, stoneSize, workerKey, type Event, type Filter, type Overview, type Prs, type Row, type Worker } from './overview.ts'
-import { overviewWords as w } from './texts.ts'
+import type { Waiting } from './board.ts'
+import { overviewWords as w, t } from './texts.ts'
 
 const SEP = ' | '
 
@@ -184,6 +185,9 @@ type OverviewState = { tab: OverviewTab; folded: Record<string, boolean>; people
 type OverviewActions = {
   close: () => void
   tab: (tab: OverviewTab) => void
+  reports: () => void
+  theirs: () => void
+  discuss: (w: Waiting) => void
   fold: (key: string) => void
   person: (name: string) => void
   everybody: () => void
@@ -196,7 +200,7 @@ type OverviewActions = {
 // each is one line high and hit anywhere on its brackets. The host's own ×
 // stays beside it; a mod cannot size it, so Close is the one to aim at. The
 // row never wraps: the Overview budgets it one row (OVERVIEW_ROWS), and its
-// widest head, the three tabs and Close, fits an 80-column terminal.
+// widest head, the three tabs, Reports and Close, fits an 80-column terminal.
 export function headRow({ Box, Button }: Pick<ElementTable, 'Box' | 'Button'>, key: string, close: { key: string; label: string; onPress: () => void }, left: unknown[] = []) {
   return (
     <Box key={key} flexDirection="row" flexWrap="nowrap" justifyContent="space-between">
@@ -207,10 +211,13 @@ export function headRow({ Box, Button }: Pick<ElementTable, 'Box' | 'Button'>, k
 }
 
 // `view` null: the board could not be read. `prs` null: not read yet.
-export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Overview | null, prs: Prs | null, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
+// `theirs`: the tickets that wait for somebody else, folded until pressed.
+export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Overview | null, prs: Prs | null, theirs: { rows: Waiting[]; open: boolean }, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
   const person = (who: string) => <Text key="who" color={personColor(who)}>{who}</Text>
   const close = { key: 'overview-close', label: w.close, onPress: act.close }
-  if (view === null) return <Box flexDirection="column">{headRow({ Box, Button }, 'overview-top-row', close)}<Text dimColor>{w.unread}</Text></Box>
+  // Not a tab: the Reports window opens beside this one, reports there or not.
+  const reports = <Button key="overview-reports" label={t.paneReports} onPress={act.reports} />
+  if (view === null) return <Box flexDirection="column">{headRow({ Box, Button }, 'overview-top-row', close, [reports])}<Text dimColor>{w.unread}</Text></Box>
   // The open tab is drawn as the primary button, in the theme's accent; the
   // others are dimmed.
   const tabButton = (tab: OverviewTab, label: string) => (
@@ -259,7 +266,27 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
       ]
     }))
   }
+  // What waits for somebody else: talked through from here, never accepted.
+  const others = () => (theirs.rows.length === 0 ? null : (
+    <Box key="theirs" flexDirection="column" marginTop={1}>
+      <Box flexDirection="row">
+        <Button key="overview-theirs" label={t.theirs(theirs.rows.length, [...new Set(theirs.rows.map(x => x.assignee))])} onPress={act.theirs} />
+      </Box>
+      {theirs.open
+        ? theirs.rows.map(x => (
+          <Box key={`their-${x.id}`} flexDirection="column">
+            <Box flexDirection="row">
+              <Text wrap="truncate-end"><Text bold>{x.id}</Text><Text dimColor>{SEP}{x.lane}{SEP}</Text>{person(x.assignee)}{x.verdict !== '' ? <Text dimColor>{SEP}{x.verdict}</Text> : null}{' '}</Text>
+              {x.question !== '' ? <Button key={`discuss-${x.id}`} label={t.discuss} onPress={() => act.discuss(x)} /> : null}
+            </Box>
+            {x.question !== '' ? <Text dimColor wrap="truncate-end">  ? {x.question}</Text> : null}
+          </Box>
+        ))
+        : null}
+    </Box>
+  ))
   const queue = [
+    others(),
     pulls(),
     // Only where something is owed: an empty section here would be a
     // heading on every board that has never used the checklist.
@@ -350,7 +377,7 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
   }
   return (
     <Box flexDirection="column">
-      {headRow({ Box, Button }, 'overview-top-row', close, [tabButton('queue', w.tabQueue), tabButton('log', w.tabLog), tabButton('workers', w.tabWorkers)])}
+      {headRow({ Box, Button }, 'overview-top-row', close, [tabButton('queue', w.tabQueue), tabButton('log', w.tabLog), tabButton('workers', w.tabWorkers), reports])}
       {state.tab === 'queue' ? queue : state.tab === 'log' ? log : workers()}
     </Box>
   )

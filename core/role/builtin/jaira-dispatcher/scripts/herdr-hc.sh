@@ -87,7 +87,11 @@ case "$cmd" in
     # caller's prompt; the roles report through SendMessage and the ticket.
     [ -z "$cwd" ] || args+=(--cwd "$cwd")
     [ -z "$label" ] || args+=(--label "jaira.tab=$label")
-    if [ -n "${HC_TERMINAL_ID:-}" ]; then
+    # JAIRA_HERDR_SPACE: a tab started from another machine (server.sh), which
+    # has no terminal here to copy the label from.
+    if [ -n "${JAIRA_HERDR_SPACE:-}" ]; then
+      args+=(--label "herdr.space=$JAIRA_HERDR_SPACE")
+    elif [ -n "${HC_TERMINAL_ID:-}" ]; then
       space="$(labelof "$(bounded get "$HC_TERMINAL_ID" --json 2>/dev/null || true)" herdr.space)"
       [ -z "$space" ] || args+=(--label "herdr.space=$space")
     fi

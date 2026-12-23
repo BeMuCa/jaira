@@ -1355,15 +1355,16 @@ export function translatePrompt(language: string, head: readonly string[], notes
 
 // The model's answer as one shown text per note, or undefined when it is no
 // array of exactly that many non-empty strings: a note shown wrong, or two
-// notes swapped, is worse than the original text.
-export function rephrasedOf(answer: string, n: number): string[] | undefined {
+// notes swapped, is worse than the original text. Each on one line, unless
+// keepsLines: a report's lines are part of it.
+export function rephrasedOf(answer: string, n: number, keepsLines = false): string[] | undefined {
   const start = answer.indexOf('[')
   const end = answer.lastIndexOf(']')
   if (start < 0 || end <= start) return undefined
   const out = parse<unknown>(answer.slice(start, end + 1))
   if (!Array.isArray(out) || out.length !== n) return undefined
   if (!out.every(x => typeof x === 'string' && oneLine(x) !== '')) return undefined
-  return out.map(x => oneLine(x as string))
+  return out.map(x => (keepsLines ? (x as string).trim() : oneLine(x as string)))
 }
 
 // ── the Acceptance pane ─────────────────────────────────────────────────

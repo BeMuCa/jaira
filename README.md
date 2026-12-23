@@ -886,6 +886,33 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   `.jaira/summary.md` (or `~/.jaira/summary.md`) says in your own words what
   your reader's system needs: its markup, a comment per day, hours split by
   customer.
+- A teamlead can run single workers on another machine that Herdr reaches
+  (`hc machine ls`), so heavy tests stay off your computer and work goes on
+  while it is off. Nothing leaves your computer until you allow it in
+  `~/.jaira/settings.json`: the machine, how many workers may run there at
+  once, and for each project — the folder name of its main checkout here — the
+  clone there:
+
+  ```json
+  "server": {
+    "machine": "build",
+    "max-workers": 2,
+    "projects": { "shop": "~/projects/shop" }
+  }
+  ```
+
+  The machine needs git, flock, hc, Claude Code, jaira with
+  `jaira roles install --global`, and a clone it can push from; a start names
+  everything that is missing and installs nothing. The worker's questions
+  reach the teamlead over the ticket, and `reap.sh` clears away there too,
+  which needs `gh` or `glab` logged in there. Answering 'Trust this folder?'
+  and choosing the permission mode there stay with you. The tab, and the tabs
+  the worker opens itself, carry the label `herdr.space` of the tab the
+  teamlead runs in, by which the Herdr App shows them; started outside the
+  app, they are found with `hc attach <machine>/<terminal>` only. The
+  clone there is recognised by its remotes, over https or ssh alike. The
+  cockpit's Give back hands such a ticket to its worker there, or starts a new
+  one there; while the machine does not answer, the ticket stays where it is.
 - Every question either of them puts to you comes as a choice of two to four
   options, the recommended one first, rather than a paragraph to answer.
 - `jaira roles list` shows the roles the binary you run carries.
@@ -944,16 +971,22 @@ changes for anybody.
   what is missing, notes it, moves it to in-progress and hands it to the
   worker that carried it while that is still cheaper, else to a new one).
   Three show at first; **+N more** opens the rest with their buttons, **show
-  fewer** closes them. Your teammates' tickets sit in one line (`2 waiting for
-  Berk, Carla`) that opens to show them, with **Discuss** only, and count no
-  more as waiting for you. When a button fails, the error opens whole in a
-  pane of its own.
+  fewer** closes them. When a button fails, the error opens whole in a pane of
+  its own.
 - The **Overview** button opens a board view with In work, Queue and Put back
   sections. Above them stand the open pull requests (`jaira pr --all`), read
   when the pane opens and every five minutes while it stays open: waiting for a
   person, CI red or open threads, CI running. The number is a link to the pull
   request. A worker's report that only says a pull request is open and waits for
   its review and merge is held back. Its Log tab filters by person, each person in their own colour.
+  Your teammates' tickets sit in one line on top of its Queue tab (`2 waiting
+  for Berk, Carla`) that opens to show them, with **Discuss** only.
+- **Reports**, in the Overview's head, opens the workers' reports, held back or
+  shortened ones too: a list of the tickets that have some, one ticket's, or
+  all of them, newest first; those nobody had read are marked `new`.
+  **+n older** goes on to the older ones, **Newest** back.
+  **Translate** shows them in the `language` set in `~/.jaira/settings.json`
+  (none set: no button). It asks Haiku only when pressed, once per report.
 - A verdict with a reservation gets **Explain**, an open question **Discuss**:
   each opens a Herdr tab of its own. The Explain chat writes its explanation
   onto the ticket and the frame offers it as **Read explanation**. The Discuss

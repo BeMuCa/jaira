@@ -74,7 +74,7 @@ func TestBuiltinsAreTheShippedRoles(t *testing.T) {
 var roleFiles = map[string][]string{
 	// run-lane.sh is what the dispatcher starts in the background to wait out
 	// a lane.
-	"jaira-dispatcher": {"scripts/spawn.sh", "scripts/run-lane.sh"},
+	"jaira-dispatcher": {"scripts/spawn.sh", "scripts/run-lane.sh", "scripts/server.sh", "scripts/person-lane.sh"},
 	// pr-round.sh answers one round of review comments when the board lets an
 	// agent open the pull request (JG3REW); pre-push-scan.sh looks for what
 	// must not leave the machine before every push (AX8K02).
@@ -2157,6 +2157,40 @@ func TestThirdSendBackGoesToTheTeamleadFirst(t *testing.T) {
 			"`jaira set <id> back-count=0` beside the decision note",
 			"`--force` does not reset the count",
 			"started by the person directly — still moves the",
+		},
+	} {
+		b, err := File(role, skillFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range want {
+			if !strings.Contains(string(b), w) {
+				t.Errorf("%s does not say %q", role, w)
+			}
+		}
+	}
+}
+
+// A worker on another machine has no parent it can reach: its prompt says that
+// the ticket stands in for one, and the teamlead's says when to start one
+// there and how to answer it.
+func TestRolesCarryAWorkerOnAnotherMachine(t *testing.T) {
+	for role, want := range map[string][]string{
+		"jaira-worker": {
+			"**Started with `--parent ticket`**",
+			"`jaira set <id> question=",
+			"**Push after every commit**",
+			"close-tab.sh --parent ticket",
+		},
+		"jaira-teamlead": {
+			"1. The person said where: there.",
+			"2. `server.refused` is not empty, or the start says `no room`: here.",
+			"3. The ticket needs a screen, Windows, a live cockpit",
+			"4. This computer is overloaded, or the work runs through the night",
+			"5. Otherwise: here.",
+			"Tell the person in one line where and why",
+			"server.sh watch",
+			"server.sh answer <ticket-id>",
 		},
 	} {
 		b, err := File(role, skillFile)
