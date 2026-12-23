@@ -66,7 +66,8 @@ reap    What reap.sh runs: reap.sh on the machine, for every clone a worker
         everything, said in one line.
 
 Exit 0; 1 when it did not work; 2 on a usage error; 3 when start is refused,
-or tell finds no worker, and none was started.
+or tell finds no worker, and none was started; 4 when start is refused because
+another start gave the ticket its worker, or may be about to.
 
 Environment: HC_BIN; JAIRA_WATCH_EVERY (seconds between two looks at the
 board, default 15).
@@ -78,6 +79,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 die() { echo "server.sh: $*" >&2; exit 1; }
 refuse() { echo "server.sh: $*" >&2; exit 3; }
+taken() { echo "server.sh: $*" >&2; exit 4; }
 field() { sed -n "s/^$1=//p" "$2" 2>/dev/null | head -1; }
 # A remote's URL without scheme, port, user and .git: https and ssh name one
 # repository. An IPv6 host stands in brackets, its colons are no port.
@@ -204,7 +206,7 @@ there_start() {
   # may keep the lock.
   mkdir -p "$HOME/.jaira"
   exec 9>>"$HOME/.jaira/server-start.lock"
-  flock -w 120 9 || no "another worker has been starting there for two minutes; try again"
+  flock -w 120 9 || { say busy; no "another worker has been starting there for two minutes; try again"; }
   there_tab "$ticket" 9>&- || no "hc there does not answer, so its workers cannot be counted"
   if [ -n "$tab" ] && [ -z "$dry" ]; then say "runs $tab"; exit 3; fi
   list="$("$HERDR_BIN_PATH" tab list 2>/dev/null 9>&-)" || no "hc there does not list its tabs, so its workers cannot be counted"
@@ -342,7 +344,7 @@ read_record() {
   machine="$(field machine "$rec")"; clone="$(field clone "$rec")"; branch="$(field branch "$rec")"
 }
 
-# With a fifth argument it asks all that could refuse the start and makes
+# With dry set it asks all that could refuse the start and makes
 # nothing; a tab of the ticket that claude has left is in nobody's way then.
 cmd_start() {
   [ $# -ge 3 ] || { usage >&2; exit 2; }
@@ -404,7 +406,7 @@ cmd_start() {
   [ -f "$records/$ticket" ] || made=1
   record() { printf 'ticket=%s\nmachine=%s\nclone=%s\nbranch=%s\n' "$ticket" "$machine" "$clone" "$branch" >"$records/$ticket"; }
   record
-  remote "$machine" 585 there_start "$clone" "$ticket" "$slug" "$branch" "$max" "$urls" "$conf" "$space" "${5:-}" || rc=$?
+  remote "$machine" 585 there_start "$clone" "$ticket" "$slug" "$branch" "$max" "$urls" "$conf" "$space" "$dry" || rc=$?
   sed -n 's/^note //p' <<<"$said" | sed "s/^/$ticket on $machine: /" >&2
   # Again: a reap.sh that ran meanwhile found no tab there yet and took the
   # record away. The two ends below that leave nothing there drop it.
@@ -412,11 +414,12 @@ cmd_start() {
   addr="$(sed -n 's/^ok //p' <<<"$said")"
   if [ -n "$addr" ]; then echo "$machine/$addr"; return 0; fi
   addr="$(sed -n 's/^runs //p' <<<"$said")"
-  [ -z "$addr" ] || refuse "$ticket has its worker on $machine already, in $machine/$addr: write to it with server.sh answer"
+  [ -z "$addr" ] || taken "$ticket has its worker on $machine already, in $machine/$addr: write to it with server.sh answer"
   why="$(sed -n 's/^refused //p' <<<"$said")"
   if [ -n "$why" ]; then
     # Only its own: a start of the same ticket beside this one has the tab.
     [ -z "$made" ] || rm -f "$records/$ticket"
+    ! grep -qx busy <<<"$said" || taken "$machine: $why"
     refuse "$machine: $why"
   fi
   why="$(sed -n 's/^failed //p' <<<"$said")"
@@ -595,7 +598,7 @@ cmd_tell() {
   fi
   [ -n "$how" ] || refuse "no worker runs on $machine for $ticket any more: start it again with spawn.sh --on $machine"
   if [ "$how" = --check ]; then
-    (JAIRA_BRANCH_PREFIX="${branch%/*}" cmd_start "$machine" "${branch##*/}" "$ticket" "$main" dry >/dev/null) || exit $?
+    (dry=1; JAIRA_BRANCH_PREFIX="${branch%/*}" cmd_start "$machine" "${branch##*/}" "$ticket" "$main" >/dev/null) || exit $?
     echo "$machine"; return 0
   fi
   # The shell claude left: its tab is still the ticket's, and a start finds it.
@@ -641,7 +644,7 @@ cmd_reap() {
   rm -f "$mark"
 }
 
-said=""; err=""; at=""
+said=""; err=""; at=""; dry=""
 cmd="${1:-}"; [ $# -eq 0 ] || shift
 case "$cmd" in
   watch|answer|tell) if [ "${1:-}" = --root ]; then at="${2:?--root needs a directory}"; shift 2; fi ;;

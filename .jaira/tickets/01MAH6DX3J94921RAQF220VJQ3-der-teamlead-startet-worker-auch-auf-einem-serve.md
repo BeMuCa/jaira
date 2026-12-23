@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T10:16:25Z
-updated-at: 2026-12-23T13:17:53Z
+updated-at: 2026-12-23T13:22:50Z
 updated-by: Sascha
 goal: "Der Teamlead kann einen Worker auf einem Server starten, den die Person in ihren Einstellungen erlaubt hat, seine Fragen erhalten und beantworten und hinterher dort aufraeumen, ohne dass sich ohne diese Einstellung etwas aendert."
 claimed-by: NX2CFP-1802600
@@ -30,13 +30,13 @@ outcome-what: "spawn.sh --on <maschine> startet einen Worker auf einem erlaubten
 outcome-why: "schwere Tests und Nachtarbeit sollen vom eigenen Rechner weg, ohne dass sich ohne Einstellung etwas aendert; die vier offenen Befunde der Abnahme sind geschlossen"
 outcome-resolves: "alle Punkte mit nachgestelltem hc getestet, 19 bis 22 neu; der Blick auf den echten Server steht unter after-done"
 review-summary: "none"
-round: 11
+round: 12
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "none: ask_there und send_there teilen answer und tell schon; toter oder doppelter Code im Delta nicht gefunden"
+back-count: 2
+review-gaps: "none: der Trockenlauf nutzt cmd_start und there_start mit, keine zweite Pruefliste"
 test-verdict: "pass: ganze Suite gruen (go test ./..., RC=0), Cockpit 1122/1122; DoD 19 bis 22 im Baum geprueft, Gegenprobe zu 19 und 20 faellt ohne die Korrektur; tell am nachgestellten hc: Worker lebt, Tab weg, Claude beendet, Dialog, Maschine aus (Exit 1, nichts gesendet, nichts am Ticket); zwei Starts zugleich deckt TestServerStartsOneAtATime"
-hunt-verdict: "fail: bughunt done at 7184d4de7, 3 change, 2 davon Blocker (tell ohne Worker als 'laeuft noch' gemeldet; Lane nach der Pruefung der Maschine nicht neu gelesen)"
+hunt-verdict: "fail: bughunt done at fa7334a6c, 2 change, beides Kanten, werden geschlossen"
 review-verdict: "accept: der Blocker zu DoD 17 ist behoben und mit geteiltem Board getestet; kein neuer Blocker, zwei Kanten offen"
 review-round: 9
 review-verdict-gaps: |-
@@ -240,7 +240,15 @@ Optionen:
 - **2026-12-23 13:12 · Sascha** — hunt report: 3 findings, all change, 2 of them blockers, 0 pre-existing, as notes on 20VJQ3 | read whole: jaira-cockpit/hooks/register.tsx (new to the change), server.sh again for context; read as a diff since 29fde2223: README.md, release note, server.sh, teamlead and worker SKILL.md, server_test.go, shipped.sha256; tests/board.test.ts is new to the list but only its diff was read, not its 9000 lines; the other listed files have no change since | not checked: a real second machine over hc (the server.sh stub and the Go rig stood in for it), macOS and Windows; go test ./core/role -run TestServer passes
 - **2026-12-23 13:12 · Sascha** — bughunt: done at 7184d4de7 - 3 findings (3 change, 0 pre-existing) in 19 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
 - **2026-12-23 13:17 · Sascha** — Bughunt-Runde behoben: Exit 3 von server.sh heisst sicher 'kein Worker, keiner gestartet', das Cockpit sagt dann 'no worker'; --check fragt jetzt alles ab, was einen neuen Worker dort ablehnen wuerde (gleicher Code wie der Start, Trockenlauf); nach der Pruefung wird die Lane neu gelesen; Accept in eine Agenten-Lane prueft ebenso vor dem Verschieben.
+- **2026-12-23 13:18 · Sascha** — waiting: Bughunt (Agent, nur Delta seit 7184d4de7) since 14:18
+- **2026-12-23 13:19 · Sascha** — after-done 1 auf Wunsch des Teamleads an 3YJ3PM uebergeben (dort Punkt 2). git merge-tree feat/dy4jxp mit fa7334a6c: kein Konflikt, nicht zusammengefuehrt.
+- **2026-12-23 13:20 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/server.sh:426 (with cmd_tell --start :606 and register.tsx:1624, :2450) - class: exit 3 is documented and read by the cockpit as "no worker runs there, and none was started", but every refusal of cmd_start exits 3, also those that mean another start of the same ticket won or is under way: "has its worker on <machine> already" (:426) and "another worker has been starting there for two minutes" (:207, through :431); example: tell --start finds the tab gone, a second start of the ticket (second press, or spawn.sh --on after the watch line) opens the tab first, and this one exits 3: handOver returns none, so the cockpit notes "given back to" nobody and "no worker started" while build/t1 runs, and the round text reaches nobody. Before fa7334a6c the same answer was read as unsure. Not marked blocker: needs two starts within seconds, no second worker comes up, and the reason in the same line names the running tab; ran: two parallel server.sh tell --start AB12CD in the server_test.go rig (one exit 0 "new build/t1", one exit 3 "has its worker on build already", 1 tab, nothing sent); cockpit side read
+- **2026-12-23 13:20 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/server.sh:407 - class: the internal dry flag is a positional argument of the public command "start", so any surplus argument turns a start into a check that reports success; example: server.sh start build ab12cd AB12CD <root> extra prints "build/-" and exits 0, no tab is started, and a record stays that makes a start here say the ticket is worked on build. Not marked blocker: spawn.sh passes exactly four arguments, only a call by hand gets there; ran: that command in the server_test.go rig (exit 0, 0 tabs, record present)
+- **2026-12-23 13:20 · Sascha** — hunt report: 2 findings, both change, neither a blocker, as notes on 20VJQ3 | read whole: none; read as a diff since 7184d4de7 with the surrounding functions: server.sh, register.tsx, board.test.ts, server_test.go, release note, shipped.sha256; the other 13 files are unchanged since then | not checked: a real second machine with hc (only the stubbed rig), the cockpit side of finding 1 was read and not run, the cockpit tests were not run; the opening jaira show was printed by mistake and showed the goal and the start of the context
+- **2026-12-23 13:20 · Sascha** — bughunt: done at fa7334a6c - 2 findings (2 change, 0 pre-existing) in 19 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
+- **2026-12-23 13:21 · Sascha** — testing: zwei Kanten der Jagd an fa7334a6c, keine Blocker; gehen trotzdem zurueck, weil die Person alle offenen Befunde geschlossen haben will (decision 23.12.2026): Exit 3 auch bei fremdem Start desselben Tickets; dry als Argument des oeffentlichen start
 
 ## After done
 
-- [ ] seen by a person: ein echter Start auf dem Server aus den eigenen Einstellungen - der Tab steht in der Herdr App beim Projekt (Label herdr.space), ebenso Review- und Bughunt-Tabs des Workers; eine Frage kommt an, die Antwort kommt zurueck; reap.sh raeumt nach dem Merge auf
+- [-] seen by a person: ein echter Start auf dem Server aus den eigenen Einstellungen - der Tab steht in der Herdr App beim Projekt (Label herdr.space), ebenso Review- und Bughunt-Tabs des Workers; eine Frage kommt an, die Antwort kommt zurueck; reap.sh raeumt nach dem Merge auf
+  proof: uebergeben an 3YJ3PM

@@ -308,7 +308,7 @@ func TestServerStartsAWorkerThere(t *testing.T) {
 	}
 
 	// A second start finds the first one's worker, a local one the record.
-	if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "build/t1") || r.tabs() != 1 {
+	if out, rc := r.start(t, "AB12CD"); rc != 4 || !strings.Contains(out, "build/t1") || r.tabs() != 1 {
 		t.Errorf("second start: exit %d, %d tabs: %s", rc, r.tabs(), out)
 	}
 	cmd := r.cmd("spawn.sh", "ab12cd", "ab12cd", "worker", r.here)
@@ -319,7 +319,7 @@ func TestServerStartsAWorkerThere(t *testing.T) {
 
 	// By its full id it is the same ticket, there and here.
 	const ulid = "01MAH6DX3J94921RAQF2AB12CD"
-	if out, rc := r.run(t, "spawn.sh", "--on", "build", "ab12cd", ulid, "worker", r.here); rc != 3 || !strings.Contains(out, "build/t1") || r.tabs() != 1 {
+	if out, rc := r.run(t, "spawn.sh", "--on", "build", "ab12cd", ulid, "worker", r.here); rc != 4 || !strings.Contains(out, "build/t1") || r.tabs() != 1 {
 		t.Errorf("by its full id: exit %d, %d tabs: %s", rc, r.tabs(), out)
 	}
 	cmd = r.cmd("spawn.sh", "ab12cd", ulid, "worker", r.here)
@@ -456,18 +456,21 @@ func TestServerStartLeavesNoHalfStart(t *testing.T) {
 // nothing of it away; of two tickets for the last place only one gets it.
 func TestServerStartsOneAtATime(t *testing.T) {
 	t.Parallel()
-	for name, ids := range map[string][2]string{"one ticket": {"AB12CD", "AB12CD"}, "one place": {"AB12CD", "EF34GH"}} {
+	for name, c := range map[string]struct {
+		ids  [2]string
+		exit int // of the one that lost
+	}{"one ticket": {[2]string{"AB12CD", "AB12CD"}, 4}, "one place": {[2]string{"AB12CD", "EF34GH"}, 3}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newServerRig(t)
 			r.write(t, "jaira-home/settings.json", `{"server":{"machine":"build","max-workers":1,"projects":{"shop":"~/my projects/shop"}}}`)
 			codes := make(chan int, 2)
-			for _, id := range ids {
+			for _, id := range c.ids {
 				cmd := r.cmd("spawn.sh", "--on", "build", strings.ToLower(id), id, "worker", r.here)
 				go func() { _ = cmd.Run(); codes <- cmd.ProcessState.ExitCode() }()
 			}
-			if a, b := <-codes, <-codes; a+b != 3 || a*b != 0 {
-				t.Errorf("exits %d and %d, want 0 and 3", a, b)
+			if a, b := <-codes, <-codes; a+b != c.exit || a*b != 0 {
+				t.Errorf("exits %d and %d, want 0 and %d", a, b, c.exit)
 			}
 			wts, _ := filepath.Glob(r.worktree("*"))
 			if r.tabs() != 1 || len(wts) != 1 {
@@ -856,7 +859,29 @@ func TestServerTellsTheWorkerThere(t *testing.T) {
 			}
 		})
 	}
+	t.Run("two at once", func(t *testing.T) {
+		t.Parallel()
+		r := newServerRig(t)
+		if out, rc := r.start(t, "AB12CD"); rc != 0 {
+			t.Fatal(out)
+		}
+		_ = os.RemoveAll(filepath.Join(r.tmp, "terminals", "t1"))
+		codes := make(chan int, 2)
+		for range 2 {
+			cmd := r.cmd("server.sh", "tell", "--start", "AB12CD", text)
+			go func() { _ = cmd.Run(); codes <- cmd.ProcessState.ExitCode() }()
+		}
+		// The second finds the new worker, or loses the start to it: never 3,
+		// which says that none runs.
+		if a, b := <-codes, <-codes; a*b != 0 || a+b != 0 && a+b != 4 || r.tabs() != 1 {
+			t.Errorf("exits %d and %d, %d tabs", a, b, r.tabs())
+		}
+	})
 	r := newServerRig(t)
+	// One argument too many is no dry run.
+	if out, rc := r.run(t, "server.sh", "start", "build", "ef34gh", "EF34GH", r.here, "more"); rc != 0 || r.tabs() != 1 {
+		t.Errorf("surplus argument: exit %d, %d tabs: %s", rc, r.tabs(), out)
+	}
 	if out, rc := r.run(t, "server.sh", "tell", "--check", "AB12CD"); rc != 1 || !strings.Contains(out, "not started on a machine") {
 		t.Errorf("no record: exit %d: %s", rc, out)
 	}
