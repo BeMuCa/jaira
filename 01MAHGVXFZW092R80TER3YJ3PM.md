@@ -18,7 +18,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T13:18:50Z
-updated-at: 2026-12-23T13:18:50Z
+updated-at: 2026-12-23T16:23:56Z
+updated-by: Sascha
 ---
 
 # Nach dem Release 0.6.15 im echten Betrieb ansehen: Haiku-Vermerk im Cockpit und der erste Worker auf dem Server
