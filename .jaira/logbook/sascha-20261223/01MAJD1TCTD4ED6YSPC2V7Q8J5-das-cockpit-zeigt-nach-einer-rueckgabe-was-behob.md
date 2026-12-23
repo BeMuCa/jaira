@@ -1,7 +1,7 @@
 ---
 id: 01MAJD1TCTD4ED6YSPC2V7Q8J5
 title: "Das Cockpit zeigt nach einer Rueckgabe, was behoben, was geblieben und was neu ist"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -21,25 +21,45 @@ blocked-by: []
 related: []
 commits:
   - d66f995277d589d05d1175b676a6f5f01d6df9d0
+  - 792fa40d1404dcb3813311659b47537e1628ca00
+  - 6a1b21e15b53590e341dbacb0013f28dad6ce8af
+  - 3155b80029d78f32a10fbb209c6e5eda2a43b24d
   - 2002c18cbb9602c60cf0421a0727e0ca972cdf91
   - 65063aad4ee41eeed0f287a5d0fdad75523ade42
+  - e6587d700926eb8426545c2fff23863448b3e18c
+  - 5593493a6fe53e291287455f5b0703985406a005
+  - ce4418021fc230bef05a490f861630abdcb21517
+  - d137d9d6613f5f31b521a5e2639f8d2296fe7a90
+  - 30030b627f3e3102846c79c30f1f6de89acf7d45
 created-at: 2026-12-23T21:31:24Z
-updated-at: 2026-12-23T22:10:57Z
+updated-at: 2026-12-23T22:40:24Z
 updated-by: Sascha
-claimed-by: NX2CFP-3568617
-claimed-at: 2026-12-23T21:32:07Z
-outcome-what: "The Acceptance pane shows for a ticket that was given back what became of each point (fixed, stays with the reason, unclear), marks new notes, folds limits accepted before into one line, and says when no review ran since. The review lane answers each point in a note of its own. Words typed without any note go onto the ticket under beheben:/dazu:."
+claimed-by: NX2CFP-2220423
+claimed-at: 2026-12-23T22:17:44Z
+outcome-what: "The Acceptance pane shows for a ticket that was given back what became of each point (fixed, stays with the reason, unclear), marks new notes, folds limits accepted before into one line, and says when no review ran since. The review lane answers each point in a note of its own. A give-back the cockpit did not write as a list is shown with its words as not matched. Words typed without any note go onto the ticket under beheben:/dazu:."
 outcome-why: "After a give-back the pane listed the review notes without saying which the person had asked to fix, so fixed points looked as if they were still open."
-outcome-resolves: "DoD 1-7 and 9-11 by board.ts returnedOf/markNew/isSeenLimit, the pane and the review lane text, with tests; DoD 8 is the person's: look at the pane of a ticket given back."
-review-summary: none
-review-gaps: none
-test-verdict: "pass: 5593493a6 - cockpit 1238 tests green, go test core/lane core/shipped core/mod core/release internal/cli green; DoD 8 left for the person"
-hunt-verdict: "fail: a give-back with an answer in it is skipped though it lists points to fix (board.ts:1286), third return from testing"
+outcome-resolves: "DoD 1-7 and 9-11 by board.ts askedIn/returnedOf/markNew/isSeenLimit, the pane and the review lane text, with tests; DoD 8 is the person's: look at the pane of a ticket given back."
+review-summary: "When a ticket comes back after a person gave it back, the cockpit's Acceptance pane now has a section 'What you gave back'. It lists each point the person asked to fix as fixed, stays (with the reason) or unclear. These words come only from numbered notes the review lane now writes ('review: given back <n>: fixed|stays|unclear - <why>'); without such a note a point reads unclear, it is never guessed from similar wording. Review notes that stood in no earlier decision are marked 'new', limits accepted before fold into one line that opens on a press, and the pane says when no review ran since. A give-back that is not in the cockpit's own list form is shown with its words as not matched. Words typed without any note are now written under 'beheben: / dazu:' so they become a point too. A ticket never given back looks as before. Full review of the ticket's own diff; the merged branches 2QX7EW and RWTD9G in this branch are their tickets' work."
+review-gaps: |-
+  note: edge: board.ts returnedOf - an answer from an earlier review keeps standing when a later review after the same give-back writes none: "given back 1: fixed", sent back for a blocker, second review silent, the pane still says fixed. The lane text asks every review to answer, so it needs a review that skips it; fix: count only the answers written since the review before the newest "review: done at"
+  note: limit: a give-back list written by hand with a line the cockpit never writes ("# ...", a wrapped line) is read only in part or shown as not matched (decision teamlead 2026-12-23)
+  note: limit: after an acceptance in one person lane the points still stand in the next person lane's pane, on purpose
+  note: elsewhere: register.tsx openAcceptance - two Acceptance panes opened shortly after each other can mix their tickets, there before this change, ticket GD4CZA
+test-verdict: "pass: d137d9d66 - cockpit 1240 tests green, go test core/lane core/shipped core/mod core/release internal/cli green, go test ./... green on 3155b8002, shipped-history --check ok; real jaira notes read right on a scratch board, two parallel notes both kept, unreadable show gives no section; DoD 8 left for the person"
+hunt-verdict: "pass: bughunt done at d137d9d66, 1 change (edge, noted as limit), 0 blocker"
 round: 4
 back-from: testing
 back-by: lane
 back-count: 1
 question: ""
+review-verdict: "accept: DoD 1-7 and 9-11 are met by the code and its tests, no blocker; one edge open, DoD 8 is the person's"
+review-round: 4
+review-check: "1. Make a throwaway board with a returned ticket. Paste this whole block into a terminal:\n\ncd ~ && git init -q jaira-demo-v7q8j5 && cd jaira-demo-v7q8j5 && git commit -q --allow-empty -m start && jaira init\njaira create \"Demo\" --goal \"see the pane\" --context \"demo\" --dod \"x works\"\nH=$(jaira list --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"tickets\"][0][\"handle\"])'); jaira claim $H\njaira set $H review-summary=\"demo\" review-gaps=$'note: edge: the docs\\nnote: edge: a new one\\nnote: limit: the clock' review-verdict=\"accept: demo\" review-check=\"1. look\"\njaira note $H $'Given back from signoff: beheben:\\n- note: edge: the size\\n- note: edge: the docs\\ndazu: and the name\\nangenommen:\\n- note: limit: the clock'\njaira note $H \"review: given back 1: fixed - size.go checks it\"; jaira note $H \"review: given back 2: stays - needs a new flag\"; jaira note $H \"review: done at abc1234\"\njaira dod $H 1 --done --proof demo; jaira move $H --to signoff --what a --why b --resolves c\n\n   You see: the last line says \"-> signoff\".\n2. In the same folder start: claude --plugin-dir ~/projects/.worktrees/jaira-v7q8j5/core/mod/builtin/jaira-cockpit\n   You see: the cockpit band with the ticket \"Demo\".\n3. Press Acceptance on that ticket.\n   You see (seen by a person, DoD 8): a section \"What you gave back\" with three points: \"fixed: note: edge: the size\" with why, \"stays: note: edge: the docs\" with \"why: needs a new flag\", \"unclear: and the name\" with \"why: the review does not say\". Is it clear at a glance?\n4. Look at the review notes below it.\n   You see: \"a new one\" carries the word \"new\", \"the docs\" does not.\n5. Press the line \"1 known limit you accepted before - show\".\n   You see: \"note: limit: the clock\" opens; a second press hides it.\n6. Press Close, leave claude, and remove the board: rm -rf ~/jaira-demo-v7q8j5"
+review-verdict-gaps: |-
+  note: edge: board.ts returnedOf - an answer from an earlier review keeps standing when a later review after the same give-back writes none: "given back 1: fixed", sent back for a blocker, second review silent, the pane still says fixed. The lane text asks every review to answer, so it needs a review that skips it; fix: count only the answers written since the review before the newest "review: done at"
+  note: limit: a give-back list written by hand with a line the cockpit never writes ("# ...", a wrapped line) is read only in part or shown as not matched (decision teamlead 2026-12-23)
+  note: limit: after an acceptance in one person lane the points still stand in the next person lane's pane, on purpose
+  note: elsewhere: register.tsx openAcceptance - two Acceptance panes opened shortly after each other can mix their tickets, there before this change, ticket GD4CZA
 ---
 
 # Das Cockpit zeigt nach einer Rueckgabe, was behoben, was geblieben und was neu ist
@@ -60,7 +80,8 @@ question: ""
   proof: test 'a ticket never given back has no such section, no new mark and folds nothing'
 - [x] Release-Note unter core/release/notes/<ID>.md
   proof: core/release/notes/V7Q8J5.md
-- [ ] seen by a person: das Acceptance-Fenster eines zurueckgegebenen Tickets ist verstaendlich
+- [x] seen by a person: das Acceptance-Fenster eines zurueckgegebenen Tickets ist verstaendlich
+  proof: seen by Sascha in the cockpit
 - [x] Abnahmeregel: ein Punkt zu Unrecht als unklar oder eine Notiz zu Unrecht als neu ist besser als ein Punkt zu Unrecht als behoben oder eine versteckte Notiz
   proof: test 'returnedOf reads the last give-back', board.test.ts: every unclear row; isSeenLimit keeps a limit turned to fix in sight
 - [x] Eingaben, je ein Testfall: Rueckgabe mit Liste, mit dazu:, nur Freitext, als Antwort auf eine Frage; mehrere Rueckgaben (die letzte zaehlt); Antwort ohne Grund, mit unbekanntem Wort, mit Nummer ausserhalb der Liste, zweimal zum selben Punkt (die letzte zaehlt); Ticket nicht lesbar
@@ -113,3 +134,20 @@ question: ""
 - **2026-12-23 22:09 · Sascha** — bughunt: done at 5593493a6 - 2 findings (2 change, 0 pre-existing) in 7 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md README.md core/lane/builtin/40-review.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/V7Q8J5.md core/shipped/lanes/review.0c58717a818b1d78.md.gz core/shipped/lanes/review.1eae105642ca7c23.md.gz core/shipped/lanes/review.47327bdb5e800bef.md.gz core/shipped/shipped.sha256
 - **2026-12-23 22:09 · Sascha** — question an den Teamlead: testing schickt zum dritten Mal zurueck. Fund: eine Rueckgabe, die zugleich eine Frage beantwortet, wird uebersprungen, obwohl unter beheben: Punkte stehen; das Fenster zeigt dann eine aeltere oder gar keine (DoD 1). DoD ist richtig, die Regel war falsch gewaehlt: jede Runde traf dieselbe Frage, welche Notiz zaehlt. Noch eine Runde mit dieser Regel: es zaehlt die neueste Rueckgabe mit mindestens einem Punkt; Punkt = Zeile mit "- " oder "dazu:", die nicht mit answer to beginnt? 1) ja, diese Runde noch, danach Jagd (Recommended) 2) nein, so lassen und als bekannte Grenze der Person zeigen
 - **2026-12-23 22:09 · Sascha** — decision (teamlead 2026-12-23): eine letzte Runde. Es zaehlt die neueste Rueckgabe, unter der mindestens ein Punkt steht. Ein Punkt ist nur, was das Cockpit selbst unter 'beheben:' schreibt; Schreiben und Lesen benutzen dieselbe Stelle im Code (decisionLines), damit nichts aus Prosa geraten wird. Eine frei geschriebene Rueckgabe ohne solche Punkte ergibt keine Liste, und das Fenster sagt, dass es sie nicht zuordnen kann, statt eine aeltere zu zeigen. Findet die Jagd danach nur noch Kanten ohne Datenverlust, werden sie 'note: limit:' und das Ticket geht weiter; nur ein Blocker haelt es noch an.
+- **2026-12-23 22:12 · Sascha** — critique: Schreiber (decisionLines, answered) und Leser (askedIn) stehen nebeneinander in board.ts; kein neuer Punkt. optimize: nichts zu streichen.
+- **2026-12-23 22:12 · Sascha** — waiting: Bugjagd (Agent) auf d137d9d66 since 23:12
+- **2026-12-23 22:16 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/board.ts:1291 (and askedIn at :1224; the other side is core/lane/builtin/40-review.md:169-176, same text in .jaira/lanes/review.md) - class: a give-back list written by hand with one line that is not of the cockpit's shape is still read by two rules, so what the review says stays does not reach the pane. Place 1, a line starting "# ": notesIn ends the note there, though jaira itself ends the notes only at a "## " heading (core/ticket/body.go, Notes), and the points behind it vanish without a word. Example: "beheben:" / "- a" / "# why" / "- c", answered "given back 1: fixed" and "given back 2: stays - broken": the pane shows only "fixed: a", c and its "stays" are nowhere. Place 2, a wrapped line: "- a long" / "second" / "- c": the pane calls the whole list unmatched and drops the answers, while the lane text says a point is any "- " line and the newest give-back with a point counts, so read literally the review numbers two points and writes "stays" as an answer only, not into review-gaps. Not a blocker: the cockpit itself writes neither line, only a list typed by hand has them. ran: returnedOf on both notes with node, and jaira note on a scratch board (keeps the "# why" line as it is); the lane side: read
+- **2026-12-23 22:16 · Sascha** — hunt report: 1 finding, change, an edge, as a note on V7Q8J5 | read as a diff since 5593493a6: both review lane files, board.ts, register.tsx, texts.ts, types/index.d.ts, board.test.ts, the release note, shipped.sha256; README.md has no change since; read whole: the new review.a9471a16359d3629.md.gz (same as the lane, hash matches its name); claude plugin test: 1240 pass, 0 fail | not checked: the pane in a live session, and how a review agent really reads the lane text on such a list. The edge noted at 21:51 "a give-back is never over" is open in the code again: 65063aad4 took out the handling of "Accepted from" and its tests, so after an acceptance the points still show; whether on purpose is not in the commit message. One frame break: the start of jaira show, with goal, context and three DoD items, was seen before the hunt rules were loaded
+- **2026-12-23 22:16 · Sascha** — bughunt: done at d137d9d66 - 1 finding (1 change, 0 pre-existing) in 8 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md README.md core/lane/builtin/40-review.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/V7Q8J5.md core/shipped/lanes/review.0c58717a818b1d78.md.gz core/shipped/lanes/review.1eae105642ca7c23.md.gz core/shipped/lanes/review.47327bdb5e800bef.md.gz core/shipped/lanes/review.a9471a16359d3629.md.gz core/shipped/shipped.sha256
+- **2026-12-23 22:17 · Sascha** — testing: note: limit: eine von Hand geschriebene Liste mit einer Zeile, die das Cockpit nicht so schreibt ('# ' oder ein Umbruch), wird im Fenster nicht oder nur zum Teil gelesen; das Cockpit schreibt solche Zeilen nie (decision teamlead 2026-12-23: Kante ohne Datenverlust ist eine Grenze)
+- **2026-12-23 22:17 · Sascha** — testing: note: limit: nach einer Annahme in einer Personen-Lane bleiben die Punkte im naechsten Personen-Fenster stehen; mit Absicht, die Regel dafuer wurde wieder gestrichen
+- **2026-12-23 22:17 · Sascha** — waiting: review (frischer Agent) since 23:17
+- **2026-12-23 22:22 · Sascha** — review: done at d137d9d66
+- **2026-12-23 22:23 · Sascha** — report: das Acceptance-Fenster zeigt nach einer Rueckgabe je Punkt behoben, geblieben (mit Grund) oder unklar, markiert neue Notizen, klappt gesehene Grenzen ein und sagt, wenn seitdem kein Review lief; die review-Lane beantwortet jeden Punkt | signoff, context 309k of 1000k, cache warm while it works and 60 min after its last answer | offen fuer die Person: DoD 8 (Fenster ansehen, review-check Schritte 1-6) und 4 Notizen (1 Kante, 2 Grenzen, 1 anderes Ticket GD4CZA); Branch gepusht, PR nicht geoeffnet
+- **2026-12-23 22:28 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: board.ts returnedOf - an answer from an earlier review keeps standing when a later review after the same give-back writes none: "given back 1: fixed", sent back for a blocker, second review silent, the pane still says fixed. The lane text asks every review to answer, so it needs a review that skips it; fix: count only the answers written since the review before the newest "review: done at"
+- note: limit: a give-back list written by hand with a line the cockpit never writes ("# ...", a wrapped line) is read only in part or shown as not matched (decision teamlead 2026-12-23)
+- note: limit: after an acceptance in one person lane the points still stand in the next person lane's pane, on purpose
+- note: elsewhere: register.tsx openAcceptance - two Acceptance panes opened shortly after each other can mix their tickets, there before this change, ticket GD4CZA
+- **2026-12-23 22:29 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-23 22:31 · Sascha** — answer: Слить и V7Q8J5 после RWTD9G, без ожидания macOS, чтобы он вошёл в 0.6.15? -> довести все PR до маин
