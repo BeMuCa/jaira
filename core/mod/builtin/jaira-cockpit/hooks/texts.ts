@@ -198,6 +198,10 @@ export const t = {
   acceptedNoPr: (id: string, hint: string) => `${id} accepted; ${hint}`,
   prWaits: (branch: string, pending: string[]) => `no pull request for ${branch} yet: ${pending.join(', ')} not in done`,
   prUnchecked: (why: string) => `pull requests not checked (${why})`,
+  // A ticket the branch names that no board lists and that is not filed away.
+  mayBePending: (id: string, why: string) => `${id} may still be open: ${why}`,
+  isRejected: (id: string) => `${id} is rejected, and the branch still carries its work`,
+  onNoList: 'no board lists it',
   noForge: (branch: string) => `${branch} has commits to propose, but no pull request can be opened from here: this repository needs an origin on GitHub or GitLab, or git config jaira.forge github (or gitlab).`,
   noRemoteFor: (repo: string) => `Pull requests go to ${repo}, and no remote here points at it: add it with git remote add upstream <its URL>.`,
   landStarted: (id: string, branch: string) => `${id}: landing ${branch} on the default branch in a Herdr tab (no pull requests on this board)`,
@@ -461,6 +465,9 @@ export const overviewWords = {
   putBack: 'put back',
   by: ' by ',
   unread: 'The board could not be read (jaira lanes, list or next failed).',
+  // A board whose tickets are missing from the pane; '' : jaira could not say
+  // which boards there are besides the default one.
+  boardUnread: (name: string, why: string) => `${name === '' ? 'Other boards' : `Board ${name}`} could not be read: ${why}`,
   noRoom: 'No room for a pane here: widen the terminal and press Overview again.',
   close: 'Close',
 }

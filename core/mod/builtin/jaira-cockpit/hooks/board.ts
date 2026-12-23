@@ -8,6 +8,8 @@ import { carrierTab, type Tab } from './sessions.ts'
 
 export type Waiting = {
   id: string
+  // The board it is on; absent on the default board.
+  board?: string
   title: string
   // What the ticket is for, so a pane about it starts with the why.
   goal: string
@@ -156,6 +158,29 @@ export function otherBoardsOf(boardsJson: string): string[] {
   return boards.map(b => (b.name ?? '').trim()).filter(n => n !== '' && n !== 'default')
 }
 
+// One board as jaira printed it: its lanes, its tickets and, where asked for,
+// `next --all` ('' elsewhere). name is absent on the default board.
+export type Board = { name?: string; lanes: string; list: string; next: string }
+// A board that could not be read, and what jaira said.
+export type Missing = { name: string; why: string }
+export type Boards = { boards: Board[]; missing: Missing[] }
+
+// Why a jaira command failed, off what it printed without its warnings: the
+// error --json gives, else the text itself, in one line.
+export function errorOf(said: string): { message: string; reason?: string } {
+  const text = withoutWarnings(said)
+  const error = parse<{ error?: { message?: string; reason?: string } } | null>(text)?.error
+  return { message: oneLine(error?.message ?? text).slice(0, 200), ...(error?.reason === undefined ? {} : { reason: error.reason }) }
+}
+
+// What picks a board in a jaira command: nothing for the default one, so a
+// jaira that knows no boards still reads that.
+export const boardArgs = (name: string | undefined): string[] => (name === undefined ? [] : ['--board', name])
+
+// A ticket's lane, or handle, with its board behind it where that is not the
+// default one.
+export const withBoard = (what: string, board: string | undefined): string => (board === undefined ? what : `${what} (${board})`)
+
 export type Agent = { description: string; name?: string; status: string }
 
 // The chats a person opens from the band are theirs, not an agent at work.
@@ -261,6 +286,7 @@ export function snapshotOf(
   tabs: readonly Tab[],
   agents: readonly Agent[],
   me?: readonly string[],
+  board?: string,
 ): { waiting: Waiting[]; theirs: Waiting[]; counts: Counts } {
   const isMineOr = mineOr(me)
   const lanes = parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []
@@ -298,6 +324,7 @@ export function snapshotOf(
     const verdict = oneLine(t.review?.verdict)
     into.push({
       id: t.handle,
+      ...(board === undefined ? {} : { board }),
       title: t.title,
       goal: (t.goal ?? '').trim(),
       lane: t.status,
@@ -897,18 +924,26 @@ export function commitNaming(log: string, id: string): string | undefined {
   return undefined
 }
 
-// Which of those are not in the terminal lane yet — or, given several lanes,
-// in none of them (signoff up to done, where .jaira/pr-when says signoff) —
-// off `jaira list --json`. A handle the board does not list is filed away in the logbook — past done
-// — or no ticket of this board, and holds nothing up.
-export function pendingOf(listJson: string, named: readonly string[], arrived: string | readonly string[]): string[] {
-  const tickets = parse<{ tickets?: { handle?: string; status?: string }[] }>(withoutWarnings(listJson))?.tickets ?? []
-  const lanes = typeof arrived === 'string' ? [arrived] : arrived
-  return named.filter(id => {
-    const status = tickets.find(t => t.handle === id)?.status
-    return status !== undefined && !lanes.includes(status)
-  })
+// Which of those have not arrived yet: not in their own board's terminal lane
+// — or, from signoff on (.jaira/pr-when says signoff), in no lane from signoff
+// up to it, where their board has one — as 'jaira roles pr-gate' reads them.
+// unknown: the ones no board lists. Such a handle is filed away in the
+// logbook — past done — or no ticket at all, or on a board that was not read:
+// jaira has to be asked.
+export function pendingOf(boards: readonly Board[], named: readonly string[], when: 'signoff' | 'done'): { pending: string[]; unknown: string[] } {
+  const found = new Map<string, string | undefined>()
+  for (const b of boards) {
+    const terminal = parse<{ lanes?: Lane[] }>(withoutWarnings(b.lanes))?.lanes?.find(l => l.terminal === true)?.id
+    const arrived = terminal === undefined ? [] : [terminal, ...(when === 'signoff' ? lanesBetween(b.lanes, 'signoff', terminal) : [])]
+    for (const t of parse<{ tickets?: { handle?: string; status?: string }[] }>(withoutWarnings(b.list))?.tickets ?? []) {
+      if (t.handle !== undefined && named.includes(t.handle)) found.set(t.handle, arrived.includes(t.status ?? '') ? undefined : withBoard(t.handle, b.name))
+    }
+  }
+  return { pending: named.flatMap(id => found.get(id) ?? []), unknown: named.filter(id => !found.has(id)) }
 }
+
+// Whether a ticket's file is among these logbook paths: filed there from done.
+export const inLogbook = (paths: string, id: string): boolean => new RegExp(`(^"?|[\\\\/])\\.jaira[\\\\/]logbook[\\\\/].*[0-9A-Z]{20}${id}[-.]`, 'm').test(paths)
 
 // The forge jaira-role-pr would open a pull request on: `git config
 // jaira.forge` where it is set, else the host of origin. undefined where

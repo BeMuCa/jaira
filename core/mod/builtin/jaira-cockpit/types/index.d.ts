@@ -1,6 +1,6 @@
 // Self-contained, as a contract must be: these mirror hooks/board.ts.
 export type Waiting = {
-  id: string; title: string; lane: string; verdict: string; question: string; acceptTo: string | null; assignee: string
+  id: string; board?: string; title: string; lane: string; verdict: string; question: string; acceptTo: string | null; assignee: string
 }
 export type Counts = { worker: number; review: number; person: number }
 
@@ -12,11 +12,15 @@ export type ThreadTally = { questions: number; stale: number }
 // One open question of the session's threads: this mirrors hooks/threads.ts Ask.
 export type Ask = { thread: number; ticket?: string; title: string; question: string; options: string[]; askedAt?: number; body?: string; written?: true; askedBy?: string; answeredAt?: number; settled?: 'answered' | 'dismissed' | 'moved' | 'replaced'; answer?: string }
 // What the Overview pane draws: these mirror hooks/overview.ts.
-export type OverviewRow = { id: string; lane: string; title: string; who: string; reason: string }
+export type OverviewRow = { id: string; lane: string; board?: string; title: string; who: string; reason: string }
 export type OverviewEvent = OverviewRow & { kind: 'created' | 'parked'; at: string }
 export type Overview = {
   working: OverviewRow[]; queue: OverviewRow[]; parked: OverviewRow[]; history: { day: string; events: OverviewEvent[] }[]; lanes: string[]
+  missing: MissingBoard[]
 }
+// A board that could not be read, '' for any besides the default one: this
+// mirrors hooks/board.ts Missing.
+export type MissingBoard = { name: string; why: string }
 
 // The open pull requests the Overview pane lists, or why they could not be
 // read: this mirrors hooks/overview.ts Prs.
@@ -26,7 +30,7 @@ export type OverviewPrs = {
 }
 
 // What the Workers tab draws: these mirror hooks/overview.ts.
-export type Worker = { id: string; role: string; state: 'working' | 'idle' | 'question' | 'blocked'; lane: string; title: string; open: number }
+export type Worker = { id: string; role: string; state: 'working' | 'idle' | 'question' | 'blocked'; lane: string; board?: string; title: string; open: number }
 
 declare module 'claude-code' {
   interface PluginState {
@@ -129,7 +133,7 @@ declare module 'claude-code' {
       // not yet done its part, each with when, so a late end frees only its own.
       busy: Record<string, number>
       // The board the Overview pane shows, read when its button was pressed;
-      // null when that read failed.
+      // null when no board could be read.
       overview: Overview | null
       // The open pull requests, null until first read.
       overviewPrs: OverviewPrs | null
@@ -147,6 +151,8 @@ declare module 'claude-code' {
       // report; the frame the stone last lost a chunk (-1: never); and the
       // frame the animation is at.
       workers: Worker[] | null
+      // The boards that read left out.
+      workersMissing: MissingBoard[]
       workersColors: Record<string, string>
       workersHats: Record<string, string>
       workersSince: Record<string, number>
