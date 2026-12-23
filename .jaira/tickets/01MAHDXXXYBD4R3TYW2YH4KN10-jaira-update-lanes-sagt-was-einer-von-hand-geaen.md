@@ -1,7 +1,7 @@
 ---
 id: 01MAHDXXXYBD4R3TYW2YH4KN10
 title: "jaira update --lanes sagt, was einer von Hand geaenderten Lane gegenueber der ausgelieferten fehlt"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,41 +16,46 @@ tags:
   - lanes
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 73ca4c6cb4c734c577db3731a397b48c861071e2
+  - f90889fa5d8901f35bbf30e151acaad38147b207
+  - dc063750008c9c2650b176f2c50cd37c18b851db
+  - 85a6a46e25f5e2dc84fff4637d616ac13bf7ffa4
+  - eb1b904c1747b431de07f995766076c649ee33f2
+  - ecb0da03d4a3a8322f72b2514682aafc64927943
 created-at: 2026-12-23T12:27:31Z
-updated-at: 2026-12-23T16:17:21Z
+updated-at: 2026-12-23T16:37:23Z
 updated-by: Sascha
 claimed-by: NX2CFP-3427191
 claimed-at: 2026-12-23T16:16:09Z
 outcome-what: "jaira update --lanes names an edited lane only when a newer version of it ships, with its board and the new command 'jaira lanes diff <id> [--board]'. That command prints what jaira changed since the version the copy was made from, keeps the patch in a file in the working tree's state directory, and prints on stderr the git apply command that takes it over from that file. Where that file cannot be written, the patch is printed all the same and a warning replaces the command. The lane versions of every release are archived gzipped in core/shipped/lanes; scripts/shipped-history.sh writes and checks them."
 outcome-why: "An edited lane was reported as skipped forever, whether or not it missed anything, so nobody saw a missing rule."
 outcome-resolves: "DoD 1-6, see proofs. The edge given back from signoff is closed: an unwritable state directory no longer hides the patch. Checked for it: error paths (directory and file blocked, --json), permissions (read-only home), an older patch left in the file (no command is printed). Limit by decision: a root or state path with a double quote, $ or backtick has to be quoted by hand."
-review-summary: "Full review of all five commits (77 lines since 85a6a46e2, over the delta limit). 'jaira update --lanes' used to say 'skipped' for every edited lane. It now names one only when a newer version ships than the one the copy was made from, with lane, board and the command 'jaira lanes diff <id> [--board <name>]'; an edited lane that is current stays silent and no longer causes exit 3. Which version a copy came from is worked out by comparing lines and words with every released version, now stored gzipped in the binary. 'lanes diff' prints only what jaira changed, never the person's own edits, keeps that patch in a file outside the repository and prints a git apply command that reads the file, so no shell pipe can damage dashes or line ends any more. No lane is written by either command. shipped-history.sh --check fails when a released lane version is missing from the archive."
+review-summary: "Full review of the whole change at ecb0da03d. The binary now carries the text of every lane version a release shipped. For a lane somebody edited, 'jaira update --lanes' works out which version it was made from and names it (lane, board, command, exit 3) only when a newer one ships; an edited lane that is current is silent. The new 'jaira lanes diff <id> [--board]' prints what jaira changed since that version, without the person's own edits, keeps the patch in a file outside the repository and prints the git apply command that takes it over. New since the last review: where that file cannot be written, the patch is still printed, with a warning in place of the command and exit 0. shipped-history.sh archives the lane versions and --check fails when a tag's version is missing."
 round: 6
 back-from: signoff
 back-by: person
 back-count: 1
 review-gaps: |-
-  note: edge: internal/cli/lanesdiff.go:87 keepPatch - when ~/.jaira/state cannot be written, 'lanes diff' exits 1 and shows no patch although it is already computed (reproduced); fix: print the patch first and only warn that the file could not be kept
-  note: limit: internal/cli/lanesdiff.go:107 - a repository or home path with a double quote, $, backtick or (interactive bash) ! has to be quoted by hand; decided by the teamlead on 2026-12-23
-  note: limit: core/lane/refresh.go Origin - deleting exactly what the newest version added reads as a copy from before it and is reported; the rule in the definition of done accepts it
-test-verdict: "pass: whole suite green at eb1b904c1 (go test ./... RC=0), vet and shipped-history --check clean; DoD 1-6 verified; tried on real Windows with jaira.exe: a CRLF lane with dashes and an own line, the printed command run in PowerShell 5.1 and in cmd.exe, result byte-identical to the shipped version plus the own line; failure path: unwritable state directory exits 1 (note); writes no lane, the patch file is replaced atomically"
-hunt-verdict: "pass: bughunt done at eb1b904c1, 0 blocker, 2 change edges as notes (unwritable state directory hides the patch; $, backtick and ! in the path, a limit by the teamlead's decision), 0 pre-existing"
-review-verdict: "accept: all six criteria met; the pipe blocker is closed, the printed command took an old edited review lane over and kept the own line; tests of the touched packages and shipped-history --check are green; no blocker. Windows was not rerun in this review"
-review-round: 5
+  note: limit: internal/cli/lanesdiff.go:123 - a repository or home path with a double quote, $, backtick or (interactive bash) ! has to be quoted by hand; accepted by the person at the give-back on 2026-12-23
+  note: limit: core/lane/refresh.go Origin - deleting exactly what the newest version added reads as a copy from before it and is reported; the rule in the definition of done accepts it, and so did the person at the give-back
+test-verdict: "pass: round after a fix; internal/cli complete, 509 tests in 4 shards RC=0; go vet ./... and GOOS=windows vet clean; shipped-history --check green; scratch board: normal case prints patch and command and it applies, read-only state dir prints the same patch with a warning, exit 0; four parallel runs leave one whole patch file. Not run on Windows this round"
+hunt-verdict: "pass: bughunt done at ecb0da03d, 0 change, 0 pre-existing"
+review-verdict: "accept: all six criteria met and the given-back edge is closed (reproduced: unwritable directory, patch printed, warning, exit 0); tests of core/lane, core/shipped, core/gitrepo, internal/cli, scripts and shipped-history --check green; the printed command kept the own line on default board, named board with CRLF and outside git. Not run on Windows in this review"
+review-round: 6
 review-check: |-
   1. cd /home/alex/projects/.worktrees/jaira-h4kn10 && go build -o /tmp/jaira-h4kn10 ./cmd/jaira   -> no output
   2. T=$(mktemp -d) && git -C "$T" init && cd "$T" && /tmp/jaira-h4kn10 init   -> a new test board
   3. git -C /home/alex/projects/.worktrees/jaira-h4kn10 show v0.6.2:core/lane/builtin/$(ls /home/alex/projects/.worktrees/jaira-h4kn10/core/lane/builtin | grep -- -review.md) > .jaira/lanes/review.md && echo mine >> .jaira/lanes/review.md   -> no output; the board now has an old review lane with your own last line
-  4. /tmp/jaira-h4kn10 update --lanes --dry-run | grep skipped   -> one line names lane review of board default, says a newer version ships, and gives 'jaira lanes diff review'
+  4. /tmp/jaira-h4kn10 update --lanes --dry-run | grep skipped   -> one line names lane review of board default, says a newer version ships, and gives "jaira lanes diff review"
   5. /tmp/jaira-h4kn10 lanes diff review   -> a patch without your line "mine"; the last line ends in: git -C "<test board>" apply "<file ending in default.review.patch>"
-  6. Copy that git command from "git -C" to the end and run it   -> no output, no error
-  7. tail -n 1 .jaira/lanes/review.md   -> still "mine"
-  8. /tmp/jaira-h4kn10 update --lanes > /dev/null; echo $?   -> 0, the review lane is no longer reported
+  6. D=<the folder of that patch file, without the file name>; chmod a-w "$D"; /tmp/jaira-h4kn10 lanes diff review; echo $?; chmod u+w "$D"   -> the same patch, then a warning that it could not be kept in a file, no git command, and 0
+  7. Copy the git command from step 5, from "git -C" to the end, and run it   -> no output, no error
+  8. tail -n 1 .jaira/lanes/review.md   -> still "mine"
+  9. /tmp/jaira-h4kn10 update --lanes > /dev/null; echo $?   -> 0, the review lane is no longer reported
 review-verdict-gaps: |-
-  note: edge: internal/cli/lanesdiff.go:87 keepPatch - when ~/.jaira/state cannot be written, 'lanes diff' exits 1 and shows no patch although it is already computed (reproduced); fix: print the patch first and only warn that the file could not be kept
-  note: limit: internal/cli/lanesdiff.go:107 - a repository or home path with a double quote, $, backtick or (interactive bash) ! has to be quoted by hand; decided by the teamlead on 2026-12-23
-  note: limit: core/lane/refresh.go Origin - deleting exactly what the newest version added reads as a copy from before it and is reported; the rule in the definition of done accepts it
+  note: limit: internal/cli/lanesdiff.go:123 - a repository or home path with a double quote, $, backtick or (interactive bash) ! has to be quoted by hand; accepted by the person at the give-back on 2026-12-23
+  note: limit: core/lane/refresh.go Origin - deleting exactly what the newest version added reads as a copy from before it and is reported; the rule in the definition of done accepts it, and so did the person at the give-back
 stop-after-fix: ""
 ---
 
@@ -140,3 +145,19 @@ angenommen:
 - note: limit: core/lane/refresh.go Origin - deleting exactly what the newest version added reads as a copy from before it and is reported; the rule in the definition of done accepts it
 - **2026-12-23 16:16 · Sascha** — cockpit: given back to a new worker - nothing recorded about the old worker session (cache and context unknown); branch feat/h4kn10 is the ticket's worktree's, worktree /home/alex/projects/.worktrees/jaira-h4kn10; reports to uds:/run/user/1000/cc-socks/4072.sock, the ticket's parent session
 - **2026-12-23 16:17 · Sascha** — Rueckgabe behoben: lanes diff druckt den Patch immer; kann die Datei nicht geschrieben werden, steht statt des git-apply-Befehls eine Warnung auf stderr, Exit 0, patch_file in --json leer. Die Warnung kommt nach dem Patch, sonst scrollt sie weg. Kein Befehl in diesem Fall: die Datei koennte einen aelteren Patch enthalten. Nachgestellt mit schreibgeschuetztem HOME.
+- **2026-12-23 16:17 · Sascha** — critique: Delta seit eb1b904c1 (Rueckgabe-Fix) gelesen: nichts offen. Die Warnung steht an der Stelle des Befehls, eine Verzweigung fuer Text und --json.
+- **2026-12-23 16:18 · Sascha** — waiting: Bughunt-Agent Runde 4 und internal/cli-Tests (Hintergrundlauf dieser Session) since 17:18
+- **2026-12-23 16:18 · Sascha** — waiting: nur noch Bughunt-Agent Runde 4 since 17:18; internal/cli-Tests sind durch
+- **2026-12-23 16:18 · Sascha** — hunt report: 0 findings | read as a diff since eb1b904c1: docs/COMMANDS.md, internal/cli/lanesdiff.go, internal/cli/lanesdiff_test.go; nothing new to read whole. Ran: the lanes tests in internal/cli, and lanes diff on a scratch board with a read-only state directory (patch printed, warning, exit 0, patch_file empty), 20 in parallel, and the printed git apply | not checked: Windows, no machine here
+- **2026-12-23 16:18 · Sascha** — bughunt: done at ecb0da03d - 0 findings (0 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .gitattributes README.md core/gitrepo/textdiff.go core/lane/refresh.go core/lane/refresh_test.go core/release/notes/H4KN10.md core/shipped/history_test.go core/shipped/lanes.go core/shipped/lanes/backlog.0d7addf8b729a05a.md.gz core/shipped/lanes/blocked.42a119137a13a210.md.gz core/shipped/lanes/brainstorm.c244f36f541edcf0.md.gz core/shipped/lanes/critique.1a5497ad8cde416f.md.gz core/shipped/lanes/critique.37d32fbd2fe80053.md.gz core/shipped/lanes/critique.597c94e8138664ed.md.gz core/shipped/lanes/critique.7d3e33a062df131c.md.gz core/shipped/lanes/critique.9532957a8c333e69.md.gz core/shipped/lanes/critique.dabf76d9aa42f539.md.gz core/shipped/lanes/done.1d6320cdbc5e47e5.md.gz core/shipped/lanes/done.bae3e93afc7533c4.md.gz core/shipped/lanes/done.e17906f20ff914b7.md.gz core/shipped/lanes/human.672f47cd99b0c07f.md.gz core/shipped/lanes/in-progress.27f67d99ce9332b2.md.gz core/shipped/lanes/in-progress.4766a5d4739f4bc7.md.gz core/shipped/lanes/in-progress.62e41668f63c5603.md.gz core/shipped/lanes/in-progress.93e0d59858945614.md.gz core/shipped/lanes/in-progress.bb95dbf47f246880.md.gz core/shipped/lanes/in-progress.d3170152c9fb77c5.md.gz core/shipped/lanes/in-progress.e3eb5dfec3b72941.md.gz core/shipped/lanes/optimize.04212e036c61800c.md.gz core/shipped/lanes/optimize.430c375348fd618c.md.gz core/shipped/lanes/optimize.7118f4ba21aaff36.md.gz core/shipped/lanes/pre-process.659575a3123612d8.md.gz core/shipped/lanes/pre-process.9ea4cf853aa8a637.md.gz core/shipped/lanes/pre-process.aacc5039da9541eb.md.gz core/shipped/lanes/pre-process.bf873fe4d064498d.md.gz core/shipped/lanes/review.44fec037f7594d65.md.gz core/shipped/lanes/review.4aa88b5217c02cab.md.gz core/shipped/lanes/review.768daff4340c748e.md.gz core/shipped/lanes/review.9eac34beffc8eac8.md.gz core/shipped/lanes/review.ae89d798d9213e35.md.gz core/shipped/lanes/review.c47f111f15d65c85.md.gz core/shipped/lanes/review.d4ec71124a3c3459.md.gz core/shipped/lanes/review.d7c3299c16b800b8.md.gz core/shipped/lanes/review.e9ebd8a78680ce79.md.gz core/shipped/lanes/signoff.592326d745bd007b.md.gz core/shipped/lanes/testing.0b12cce56410588d.md.gz core/shipped/lanes/testing.39c281ab32c7f8ca.md.gz core/shipped/lanes/testing.77386c90f82cd529.md.gz core/shipped/lanes/testing.80d1c0b15fa88576.md.gz core/shipped/lanes/testing.8ca7a24ed296e0de.md.gz core/shipped/lanes/testing.be2e6669132c25c4.md.gz core/shipped/lanes/testing.d6a9528cf268a1f7.md.gz core/shipped/lanes/testing.ec553a06d261c426.md.gz core/shipped/lanes/testing.fd7239d62183ea99.md.gz core/shipped/lanes/todo.eecdbd58e5790c4a.md.gz docs/COMMANDS.md internal/cli/lanesdiff.go internal/cli/lanesdiff_test.go internal/cli/tickets.go internal/cli/update.go internal/cli/updateauto_test.go internal/cli/updatesetup.go scripts/shipped-history.sh
+- **2026-12-23 16:19 · Sascha** — waiting: Review-Agent Runde 4 since 17:19
+- **2026-12-23 16:22 · Sascha** — review: done at ecb0da03d
+- **2026-12-23 16:23 · Sascha** — report: lanes diff zeigt den Patch auch, wenn er nicht als Datei abgelegt werden kann (Warnung statt Befehl, Exit 0), mit Test und Doku; Hunt und Review auf ecb0da03d ohne Fund, gepusht | signoff, context 134k of 1000k, cache warm | offen: Annahme durch die Person; zwei bereits angenommene Grenzen
+- **2026-12-23 16:24 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: internal/cli/lanesdiff.go:123 - a repository or home path with a double quote, $, backtick or (interactive bash) ! has to be quoted by hand; accepted by the person at the give-back on 2026-12-23
+- note: limit: core/lane/refresh.go Origin - deleting exactly what the newest version added reads as a copy from before it and is reported; the rule in the definition of done accepts it, and so did the person at the give-back
+- **2026-12-23 16:24 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-23 16:37 · Sascha** — pr: nicht gepusht, kein Pull Request. go test ./... -race ist nach dem Merge von upstream/master (9cd0ba318, nur lokal) rot: TestOriginKnowsEveryReleasedVersion (core/lane). Grund: master hat pre-process und review geaendert, ihre heutigen Fassungen fehlen in core/shipped/lanes. Alle anderen Pakete und CI-Pruefungen sind gruen.
+Frage: wie weiter?
+1. (empfohlen) scripts/shipped-history.sh --write laufen lassen, die zwei neuen Dateien pre-process.3e28dc7fb1f7224e.md.gz und review.a9e07cad4225f560.md.gz als fix(H4KN10) committen, voller Testlauf, dann pushen und den Pull Request oeffnen. In einem Klon ausprobiert: genau diese zwei Dateien, core/lane, core/shipped und --check gruen.
+2. Ticket zurueck nach in-progress, ein Worker macht dasselbe mit Review.
