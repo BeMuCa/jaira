@@ -261,7 +261,7 @@ export function durationOf(ms: number): string {
   return `${Math.floor(min / 60)}h${two(min % 60)}`
 }
 
-// One filter row of the Log, people or lanes: the values chosen and the values
+// One filter row of the Log, people, lanes or kinds: the values chosen and the values
 // left out. Both empty: the row filters nothing.
 export type Filter = { only: string[]; not: string[] }
 export const NO_FILTER: Filter = { only: [], not: [] }

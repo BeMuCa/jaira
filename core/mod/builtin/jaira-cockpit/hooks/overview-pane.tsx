@@ -181,9 +181,9 @@ function workerLines(Text: ElementTable['Text'], scene: WorkersScene, workers: W
 // another, and shifts every column after it.
 const KIND_SIGN: Record<Event['kind'], string> = { created: '🆕', parked: '🔙' }
 
-// `people`: the names the Log is filtered to, `lanes` the lanes, each chosen
-// and left out; both empty shows all.
-type OverviewState = { tab: OverviewTab; folded: Record<string, boolean>; people: Filter; lanes: Filter }
+// `people`: the names the Log is filtered to, `lanes` the lanes, `kinds` the
+// kinds of event, each chosen and left out; all empty shows all.
+type OverviewState = { tab: OverviewTab; folded: Record<string, boolean>; people: Filter; lanes: Filter; kinds: Filter }
 type OverviewActions = {
   close: () => void
   tab: (tab: OverviewTab) => void
@@ -195,6 +195,8 @@ type OverviewActions = {
   everybody: () => void
   lane: (id: string) => void
   allLanes: () => void
+  kind: (kind: string) => void
+  allKinds: () => void
 }
 
 // The head of a pane: one row of buttons as the terminal draws every Button,
@@ -297,10 +299,10 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
     section('queue', w.queue, view.queue),
     section('parked', w.parked, view.parked),
   ]
-  // The Log filters to the people chosen and to the lanes chosen — the lane a
-  // ticket stands in now — several of each at once, as `u` does on the board,
-  // and leaves out the ones left out; both rows hold together, and a day left
-  // with nothing drops out.
+  // The Log filters to the people chosen, to the lanes chosen — the lane a
+  // ticket stands in now — and to the kinds chosen, several of each at once, as
+  // `u` does on the board, and leaves out the ones left out; all rows hold
+  // together, and a day left with nothing drops out.
   const events = view.history.flatMap(d => d.events)
   // A button for every value in today's events and for every value chosen or
   // left out: one with no event left (the ticket moved on, the events aged
@@ -312,12 +314,12 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
   // lanes were read) goes last, so no event is left without its button.
   const order = view.lanes ?? []
   const laneIds = [...order.filter(l => present.has(l)), ...[...present].filter(l => !order.includes(l)).sort()]
-  const chosen = (ev: Event) => passes(state.people, ev.who) && passes(state.lanes, ev.lane)
+  const chosen = (ev: Event) => passes(state.people, ev.who) && passes(state.lanes, ev.lane) && passes(state.kinds, ev.kind)
   const days = view.history.map(d => ({ ...d, events: d.events.filter(chosen) })).filter(d => d.events.length > 0)
   // A chip cycles on each press: off (dimmed), chosen (primary), left out
   // (`✕ name` in the theme's error colour), off again. All is lit only while
   // its row neither chooses nor leaves out anything, and clears both.
-  const filterRow = (key: string, prefix: string, allKey: string, f: Filter, all: () => void, items: string[], pick: (id: string) => void, look: (id: string) => string | undefined) => {
+  const filterRow = (key: string, prefix: string, allKey: string, f: Filter, all: () => void, items: string[], pick: (id: string) => void, look: (id: string) => string | undefined, say: (id: string) => string = id => id) => {
     const idle = f.only.length === 0 && f.not.length === 0
     return (
       <Box key={key} flexDirection="row" flexWrap="wrap" columnGap={2} marginTop={1}>
@@ -325,7 +327,7 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
         {items.map(id => {
           const on = f.only.includes(id)
           const out = f.not.includes(id)
-          const label = out ? `✕ ${id}` : id
+          const label = out ? `✕ ${say(id)}` : say(id)
           return (
             <Button key={`${prefix}-${id}`} label={label} variant={on ? 'primary' : undefined} dimColor={!on && !out} onPress={() => pick(id)}>
               <Text color={out ? 'error' : look(id)}>{label}</Text>
@@ -338,6 +340,8 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
   const log = [
     filterRow('people', 'overview-person', 'overview-people-all', state.people, act.everybody, names, act.person, personColor),
     filterRow('lanes', 'overview-lane', 'overview-lanes-all', state.lanes, act.allLanes, laneIds, act.lane, () => undefined),
+    // Both kinds always have their button: there are only the two.
+    filterRow('kinds', 'overview-kind', 'overview-kinds-all', state.kinds, act.allKinds, Object.keys(KIND_SIGN), act.kind, k => (k === 'parked' ? GROUP.parked : undefined), k => `${KIND_SIGN[k as Event['kind']]} ${k === 'created' ? w.created : w.putBack}`),
     <Box key="history" marginTop={1}><Text bold>{w.history(HISTORY_DAYS)}</Text></Box>,
     days.length === 0 ? <Text key="history-none" dimColor>{w.none}</Text> : null,
     ...days.map(d => (

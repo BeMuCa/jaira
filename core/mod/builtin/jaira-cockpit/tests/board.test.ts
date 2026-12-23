@@ -6695,7 +6695,7 @@ describe('the overview', () => {
     expect(await pane.find({ key: 'overview-people-all' })).toBeUndefined()
     await pane.press({ key: 'overview-tab-log' })
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', 'All', 'Alex', 'Berk', 'Carla', 'All', 'backlog'])
+    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', 'All', 'Alex', 'Berk', 'Carla', 'All', 'backlog', 'All', '🆕 created', '🔙 put back'])
     // A name button is drawn in that person's colour.
     expect((await pane.find({ type: 'Text', text: /^Berk$/ }))?.props.color).toBeDefined()
     const handles = async () => (await pane.findAll({ type: 'Text', text: LOG_LINE })).map(x => x.text.replace(LOG_LINE, '').slice(0, 6))
@@ -6822,6 +6822,60 @@ describe('the overview', () => {
     await pane.press({ key: 'overview-person-Berk' })
     expect(await chip()).toEqual({ label: 'Berk', variant: null, dimColor: true })
     expect(await handles()).toEqual(['A1A1A1', 'B1B1B1'])
+  })
+
+  test('the Log filters by kind, created or put back: chosen, left out, All, together with the other rows, and outlives closing the pane', async ($, on) => {
+    const w = world(on)
+    w.tickets = [
+      { handle: 'N1N1N1', title: 'new', status: 'backlog', creator: 'Alex', updated_by: 'Alex', created_at: ago(0.01), updated_at: ago(0.01) },
+      // Created three days ago and put back today: a line of each kind.
+      { handle: 'B1B1B1', title: 'stuck', status: 'blocked', creator: 'Alex', updated_by: 'Berk', blocked_reason: 'x', created_at: ago(3), updated_at: ago(0.02) },
+    ]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    let pane = await $.ui.mount(OVERVIEW)
+    await pane.press({ key: 'overview-tab-log' })
+    const lines = async () => (await pane.findAll({ type: 'Text', text: LOG_LINE })).map(x => `${[...x.text][0]} ${x.text.replace(LOG_LINE, '').slice(0, 6)}`)
+    const days = async () => (await pane.findAll({ type: 'Text', text: /^── / })).length
+    const chip = async (key: string) => {
+      const p = (await pane.find({ key }))!.props as { label: string; variant?: string; dimColor?: boolean }
+      return [p.label, p.variant ?? null, p.dimColor ?? false]
+    }
+    const all = ['🆕 N1N1N1', '🔙 B1B1B1', '🆕 B1B1B1']
+    expect(await lines()).toEqual(all)
+    for (const [key, label, only, rest] of [
+      ['overview-kind-created', '🆕 created', ['🆕 N1N1N1', '🆕 B1B1B1'], ['🔙 B1B1B1']],
+      ['overview-kind-parked', '🔙 put back', ['🔙 B1B1B1'], ['🆕 N1N1N1', '🆕 B1B1B1']],
+    ] as const) {
+      expect(await chip(key)).toEqual([label, null, true])
+      await pane.press({ key })
+      expect(await chip(key)).toEqual([label, 'primary', false])
+      expect(await chip('overview-kinds-all')).toEqual(['All', null, true])
+      expect(await lines()).toEqual([...only])
+      await pane.press({ key })
+      expect(await chip(key)).toEqual([`✕ ${label}`, null, false])
+      expect(await lines()).toEqual([...rest])
+      await pane.press({ key })
+      expect(await chip(key)).toEqual([label, null, true])
+      expect(await chip('overview-kinds-all')).toEqual(['All', 'primary', false])
+      expect(await lines()).toEqual(all)
+    }
+    // Only put back: the day B1B1B1 was created on has no line left.
+    await pane.press({ key: 'overview-kind-parked' })
+    expect(await days()).toBe(1)
+    await pane.press({ key: 'overview-close' })
+    await pane.unmount()
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    pane = await $.ui.mount(OVERVIEW)
+    expect(await lines()).toEqual(['🔙 B1B1B1'])
+    // All three rows hold at once; All clears its own only.
+    await pane.press({ key: 'overview-lane-blocked' })
+    await pane.press({ key: 'overview-person-Alex' })
+    expect(await lines()).toEqual([])
+    await pane.press({ key: 'overview-kinds-all' })
+    expect(await lines()).toEqual(['🆕 B1B1B1'])
+    await pane.press({ key: 'overview-lanes-all' })
+    expect(await lines()).toEqual(['🆕 N1N1N1', '🆕 B1B1B1'])
   })
 
   test('left out alone, the Log shows everything else, several left out at once', async ($, on) => {

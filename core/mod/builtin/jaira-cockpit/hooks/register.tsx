@@ -85,6 +85,7 @@ const overviewTabAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewTab' } as 
 const overviewFoldedAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewFolded' } as const, {})
 const overviewPeopleAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewPeopleFilter' } as const, NO_FILTER)
 const overviewLanesAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewLanesFilter' } as const, NO_FILTER)
+const overviewKindsAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewKindsFilter' } as const, NO_FILTER)
 const releaseAtom = atom({ plugin: 'jaira-cockpit', key: 'release' } as const, null)
 const upgradeAtom = atom({ plugin: 'jaira-cockpit', key: 'upgrade' } as const, null)
 const workersAtom = atom({ plugin: 'jaira-cockpit', key: 'workers' } as const, null)
@@ -4121,7 +4122,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: OVERVIEW }, async ($, e) =>
-    drawOverview($.ui.resolve(e), await read($, overviewAtom), await read($, overviewPrsAtom), { rows: (await read($, boardAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom) }, {
+    drawOverview($.ui.resolve(e), await read($, overviewAtom), await read($, overviewPrsAtom), { rows: (await read($, boardAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
       close: () => {
         overviewOpen = false
         stopFrames()
@@ -4136,6 +4137,8 @@ export const register: Register = (on, options) => {
       everybody: () => void update($, overviewPeopleAtom, () => NO_FILTER),
       lane: id => void update($, overviewLanesAtom, l => cycled(l, id)),
       allLanes: () => void update($, overviewLanesAtom, () => NO_FILTER),
+      kind: kind => void update($, overviewKindsAtom, k => cycled(k, kind)),
+      allKinds: () => void update($, overviewKindsAtom, () => NO_FILTER),
     }, {
       workers: await read($, workersAtom),
       missing: await read($, workersMissingAtom),

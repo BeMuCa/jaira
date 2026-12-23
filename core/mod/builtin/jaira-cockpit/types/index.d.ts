@@ -145,6 +145,7 @@ declare module 'claude-code' {
       overviewFolded: Record<string, boolean>
       overviewPeopleFilter: { only: string[]; not: string[] }
       overviewLanesFilter: { only: string[]; not: string[] }
+      overviewKindsFilter: { only: string[]; not: string[] }
       // The Workers tab: its agents, read while it is open; each ticket's
       // colour and hat, kept while it stays on the board; when each agent
       // (<id>/<kind>) was first seen; the first line of each ticket's last
