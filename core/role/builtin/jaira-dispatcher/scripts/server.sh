@@ -68,9 +68,9 @@ export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 die() { echo "server.sh: $*" >&2; exit 1; }
 refuse() { echo "server.sh: $*" >&2; exit 3; }
 field() { sed -n "s/^$1=//p" "$2" 2>/dev/null | head -1; }
-# A remote's URL without scheme, user and .git: https and ssh name one repository.
+# A remote's URL without scheme, port, user and .git: https and ssh name one repository.
 url_id() {
-  sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#^([^/:]+):#\1/#; s#/*$##; s#\.git$##' <<<"$1" | tr '[:upper:]' '[:lower:]'
+  sed -E 's#^[a-z+]+://([^@/]*@)?([^/:]*)(:[0-9]+)?/#\2/#; s#^[^@/]*@##; s#^([^/:]+):#\1/#; s#/*$##; s#\.git$##' <<<"$1" | tr '[:upper:]' '[:lower:]'
 }
 # A ticket's handle, also from its full id, whose last six characters it is.
 handle() {
@@ -235,8 +235,9 @@ there_start() {
   # without it. Only what is not set there, and only in this clone.
   while IFS='=' read -r u e; do
     [ -n "$u" ] && [ -z "$(git -C "$clone" config "$u" 2>/dev/null)" ] || continue
-    # The driver names jaira by its path, which is another one there.
-    [ "$u" != merge.jaira.driver ] || e="\"$(command -v jaira)\" ${e#*jaira\" }"
+    # The driver names jaira by its path, which is another one there, and by
+    # jaira.exe where it comes from Windows.
+    [ "$u" != merge.jaira.driver ] || e="\"$(command -v jaira)\" merge-driver ${e##*merge-driver }"
     git -C "$clone" config --local "$u" "$e" || no "git config $u failed there"
   done <<<"$conf"
 
@@ -345,10 +346,11 @@ cmd_start() {
     refuse "$branch has commits here that no remote holds: push it first"
   fi
   # Under whatever branch or none: by the commits that name the ticket, as
-  # jaira counts them - anywhere in the message, in any case, handle or full id
-  # - and by the tabs spawn.sh recorded here for it. A chat works nothing.
-  r="$(git -C "$root" log -1 --format='%h %s' -i -F --grep="$ticket" --branches \
-    $(git -C "$root" worktree list --porcelain | sed -n 's/^HEAD //p') --not --remotes)"
+  # jaira counts them (namesTicket in core/gitrepo) - anywhere in the message,
+  # in any case, handle or full id, but not inside a longer word - and by the
+  # tabs spawn.sh recorded here for it. A chat works nothing.
+  r="$(git -C "$root" log -1 --format='%h %s' -i -E --grep="(^|[^0-9A-Za-z])([0-9A-Za-z]{20})?$ticket([^0-9A-Za-z]|\$)" --branches \
+    $(git -C "$root" worktree list --porcelain | sed -n '/^HEAD 0*$/d; s/^HEAD //p') --not --remotes)"
   [ -z "$r" ] || refuse "$ticket has commits here that no remote holds ($r): push their branch first"
   for r in "${records%/server}"/panes/*; do
     [ -f "$r" ] && [ "$(handle "$(field ticket "$r")")" = "$ticket" ] || continue
@@ -493,7 +495,7 @@ cmd_answer() {
 }
 
 cmd_reap() {
-  local dry="" f places why t mark
+  local dry="" f places why t mark open
   mark="$(mktemp)"
   if [ "${1:-}" = --dry-run ]; then dry=1; shift; fi
   here_repo "${1:-$PWD}"
@@ -512,13 +514,14 @@ cmd_reap() {
     fi
     sed -n "s#^out #$machine: #p" <<<"$said"
     [ -z "$dry" ] || continue
+    open="$(sed -n 's/^open //p' <<<"$said" | while read -r t; do handle "$t"; echo; done)"
     for f in "$records"/*; do
       [ "$(field machine "$f")" = "$machine" ] && [ "$(field clone "$f")" = "$clone" ] || continue
       t="${f##*/}"
       # A start that finished meanwhile wrote it anew.
       [ "$mark" -nt "$f" ] || continue
       # No tab of it is on record there any more: it is cleared away.
-      sed -n 's/^open //p' <<<"$said" | tr '[:lower:]' '[:upper:]' | grep -qx "$t" || rm -f "$f" "$records-seen/$t"
+      grep -qx "$t" <<<"$open" || rm -f "$f" "$records-seen/$t"
     done
   done <<<"$places"
   rm -f "$mark"

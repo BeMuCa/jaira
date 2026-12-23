@@ -21,22 +21,51 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T10:16:25Z
-updated-at: 2026-12-23T11:35:45Z
+updated-at: 2026-12-23T11:51:56Z
 updated-by: Sascha
 goal: "Der Teamlead kann einen Worker auf einem Server starten, den die Person in ihren Einstellungen erlaubt hat, seine Fragen erhalten und beantworten und hinterher dort aufraeumen, ohne dass sich ohne diese Einstellung etwas aendert."
-claimed-by: NX2CFP-516763
-claimed-at: 2026-12-23T11:00:38Z
+claimed-by: NX2CFP-2314485
+claimed-at: 2026-12-23T11:39:26Z
 outcome-what: "spawn.sh --on <maschine> startet einen Worker auf einem erlaubten Server; server.sh watch/answer tragen Fragen und Antworten ueber das Ticket; reap.sh raeumt dort auf; Eintrag server in settings.json"
 outcome-why: "schwere Tests und Nachtarbeit sollen vom eigenen Rechner weg, ohne dass sich ohne Einstellung etwas aendert"
 outcome-resolves: alle Punkte mit nachgestelltem hc getestet; der Blick auf den echten Server steht unter after-done
-review-summary: "none"
-round: 4
-back-from: testing
+review-summary: "Ein Teamlead kann ein ganzes Ticket auf einem zweiten Rechner laufen lassen. In ~/.jaira/settings.json steht unter \"server\" der Rechner, die Hoechstzahl der Worker und je Projekt der Klon dort; ohne Eintrag bleibt alles lokal. spawn.sh --on <maschine> ruft das neue server.sh: es lehnt ab, wenn das Ticket hier schon Arbeit hat, prueft dort ueber hc exec Werkzeuge, Klon und Push-Zugang, zaehlt unter einer Sperre die Worker, legt den Branch an und laesst das dortige spawn.sh Worktree und Tab machen; ein Fehler nimmt nur zurueck, was dieser Start gemacht hat. Der Worker startet mit --parent ticket, Fragen laufen ueber das Feld question: server.sh watch wartet ohne Token, server.sh answer notiert, sendet und leert die Frage. reap.sh ruft am Ende das reap.sh dort auf, close-tab.sh haelt den Tab, solange der Branch nicht gepusht ist. Voller Review, kein Delta."
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "Runde 2: Sonderregel gegen doppelte answer-Notes entfernt statt verfeinert. Aus Runde 1: Lane-Regel nach person-lane.sh gezogen statt verdoppelt. Belassen: hcx neben bounded() in herdr-hc.sh, bounded haelt ein Budget fuer mehrere Aufrufe, hcx reicht stdin durch"
-test-verdict: "fail: volle Suite wartet noch auf die Sperre, zurueck wegen des Funds der Jagd"
-hunt-verdict: "fail: bughunt done at 2d7192709, 1 change blocker: die volle ULID gilt als anderes Ticket"
+back-count: 1
+review-gaps: |-
+  blocker: DoD 15 - server.sh there_start (Zeile mit ${e#*jaira\" }) baut den Merge-Treiber fuer die Maschine nur richtig, wenn das Programm hier genau jaira heisst; von Windows aus ("C:\\...\\jaira.exe" merge-driver ...) steht dort danach "<pfad>/jaira" "C:\\...\\jaira.exe" merge-driver %O %A %B, also scheitert jeder Ticket-Merge, und jaira share ersetzt einen gesetzten Treiber nie; im newServerRig ausgefuehrt, Start endet trotzdem mit Exit 0. Fix: alles bis zum schliessenden Anfuehrungszeichen des Programms ersetzen oder den Teil ab merge-driver nehmen, Test mit jaira.exe
+  note: edge: fix-now: server.sh:350 - ein Worktree ohne Commit (git worktree add --orphan) hier, von irgendeinem Ticket, beendet jeden Start mit Exit 128 und "fatal: bad object 0000..."; im newServerRig ausgefuehrt. Fix: HEAD-Zeilen nur aus Nullen auslassen, Test
+  note: edge: fix-now: server.sh:350 - das Handle wird als blosser Teilstring gesucht, jaira selbst zaehlt es nur zwischen Nicht-Buchstaben und Nicht-Ziffern (core/gitrepo/derive.go namesTicket); ein Handle innerhalb eines Commit-Hashes in einer Nachricht lehnt den Start zu Unrecht ab. Fix: dieselbe Begrenzung, Test
+  note: edge: fix-now: server.sh cmd_reap - die von der Maschine gemeldeten open-Tickets werden nur gross geschrieben, nicht mit handle() gekuerzt; ein dort von Hand mit voller ID gestarteter Worker verliert hier seinen Eintrag, waehrend er laeuft. Fix: handle() auf jede Zeile, Test
+  note: edge: fix-now: server.sh url_id - ssh://git@host:2222/o/shop.git wird host/2222/o/shop, https://host/o/shop wird host/o/shop: derselbe Klon wird mit "the right clone" abgelehnt; ausgefuehrt. Fix: einen Port hinter dem Host entfernen, Test
+  note: edge: server.sh look - ein Worker, der ohne Frage in einer Agenten-Lane stehen bleibt (Zustand idle, etwa nach einem API-Fehler oder Nutzungslimit), wird von watch nie gemeldet; braucht eine Regel, ab wann idle nicht mehr Warten auf einen Hintergrundjob ist
+  note: limit: echter Server, Herdr App mit herdr.space einer anderen Maschine und macOS sind nur ueber das nachgestellte hc geprueft; der Blick der Person steht unter after-done
+  note: limit: Give back im Cockpit startet lokal und wird fuer ein Ticket auf der Maschine mit Grund abgelehnt; der Weg ist server.sh answer oder spawn.sh --on
+test-verdict: "pass: go test ./... auf 2858115ac RC=0, settings und roles mit -race, go vet (auch windows), gofmt, shipped-history --check und check-ticket-commits gruen; Punkte 2-12 und 14-16 gegen Code und Tests geprueft; Ablauf mit nachgestelltem hc: Start, Frage, Antwort, Aufraeumen; Fehlerwege (Abbruch, Maschine weg, etwas fehlt) ohne halben Start; zwei Starts zugleich: der zweite wird abgelehnt. In Runde 1 von Hand mit echtem hc.exe gegen den eigenen Rechner. Offen fuer die Person: echter Start auf dem Server (after-done)"
+hunt-verdict: "pass: bughunt done at 2858115ac, 3 change, alle Randfaelle ohne Blocker (verwaister Worktree beendet den Start mit rohem git-Fehler; Handle als Teil eines laengeren Worts lehnt ab; Neustart von Hand auf der Maschine mit voller ULID), 0 pre-existing"
+review-verdict: "send-back: DoD 15 - von Windows aus bekommt der frische Klon auf der Maschine einen kaputten Merge-Treiber"
+review-round: 4
+review-verdict-gaps: |-
+  blocker: DoD 15 - server.sh there_start (Zeile mit ${e#*jaira\" }) baut den Merge-Treiber fuer die Maschine nur richtig, wenn das Programm hier genau jaira heisst; von Windows aus ("C:\\...\\jaira.exe" merge-driver ...) steht dort danach "<pfad>/jaira" "C:\\...\\jaira.exe" merge-driver %O %A %B, also scheitert jeder Ticket-Merge, und jaira share ersetzt einen gesetzten Treiber nie; im newServerRig ausgefuehrt, Start endet trotzdem mit Exit 0. Fix: alles bis zum schliessenden Anfuehrungszeichen des Programms ersetzen oder den Teil ab merge-driver nehmen, Test mit jaira.exe
+  note: edge: fix-now: server.sh:350 - ein Worktree ohne Commit (git worktree add --orphan) hier, von irgendeinem Ticket, beendet jeden Start mit Exit 128 und "fatal: bad object 0000..."; im newServerRig ausgefuehrt. Fix: HEAD-Zeilen nur aus Nullen auslassen, Test
+  note: edge: fix-now: server.sh:350 - das Handle wird als blosser Teilstring gesucht, jaira selbst zaehlt es nur zwischen Nicht-Buchstaben und Nicht-Ziffern (core/gitrepo/derive.go namesTicket); ein Handle innerhalb eines Commit-Hashes in einer Nachricht lehnt den Start zu Unrecht ab. Fix: dieselbe Begrenzung, Test
+  note: edge: fix-now: server.sh cmd_reap - die von der Maschine gemeldeten open-Tickets werden nur gross geschrieben, nicht mit handle() gekuerzt; ein dort von Hand mit voller ID gestarteter Worker verliert hier seinen Eintrag, waehrend er laeuft. Fix: handle() auf jede Zeile, Test
+  note: edge: fix-now: server.sh url_id - ssh://git@host:2222/o/shop.git wird host/2222/o/shop, https://host/o/shop wird host/o/shop: derselbe Klon wird mit "the right clone" abgelehnt; ausgefuehrt. Fix: einen Port hinter dem Host entfernen, Test
+  note: edge: server.sh look - ein Worker, der ohne Frage in einer Agenten-Lane stehen bleibt (Zustand idle, etwa nach einem API-Fehler oder Nutzungslimit), wird von watch nie gemeldet; braucht eine Regel, ab wann idle nicht mehr Warten auf einen Hintergrundjob ist
+  note: limit: echter Server, Herdr App mit herdr.space einer anderen Maschine und macOS sind nur ueber das nachgestellte hc geprueft; der Blick der Person steht unter after-done
+  note: limit: Give back im Cockpit startet lokal und wird fuer ein Ticket auf der Maschine mit Grund abgelehnt; der Weg ist server.sh answer oder spawn.sh --on
+review-check: |-
+  1. In ~/.jaira/settings.json den Eintrag "server" anlegen (Beispiel im README, Abschnitt Rollen), mit deiner Maschine und dem Klon dieses Projekts dort.
+  2. Im Projekt: jaira roles list - die letzte Zeile nennt "server: <maschine> - up to N workers may run there".
+  3. In einem Tab der Herdr App: .claude/skills/jaira-dispatcher/scripts/spawn.sh --on <maschine> <slug> <ID> worker (global installiert: ~/.claude/skills/...) - es druckt <maschine>/<terminal>.
+  4. In die Herdr App sehen: der Tab steht beim Projekt. Fragt er "Trust this folder?", dort selbst antworten.
+  5. server.sh watch im selben Ordner starten - sobald der Worker fragt, endet es mit "needs you: <ID> asks: ...".
+  6. server.sh answer <ID> "1" - der Worker laeuft weiter, jaira show <ID> zeigt die Note "answer: 1" und keine offene Frage.
+  7. Startet der Worker Review oder Bughunt: auch diese Tabs stehen beim Projekt.
+  8. Nach Merge und done: reap.sh - Zeilen "<maschine>: closed ...", "removed ...", "deleted branch ..."; Tab und Worktree sind dort weg.
+  Ohne Server: go test ./core/role -run "TestServer|TestReapClearsAwayThere|TestCloseTab" ist gruen.
 ---
 
 # Der Teamlead startet Worker auch auf einem Server, ueber Herdr und git
@@ -72,7 +101,7 @@ hunt-verdict: "fail: bughunt done at 2d7192709, 1 change blocker: die volle ULID
 - [x] Der Tab des Workers und die Tabs, die er dort selbst oeffnet, erscheinen in der Herdr App beim Projekt; geht das fuer die eigenen Tabs des Workers mit hc nicht, steht es als Grenze in der Doku; Test der uebergebenen Angaben
   proof: JAIRA_HERDR_SPACE in herdr-hc.sh und server.sh; TestServerStartsAWorkerThere prueft die Labels; README nennt den Fall ohne App; Blick der Person unter after-done
 - [x] Ein frischer Klon auf der Maschine bekommt Autor, Merge-Treiber und jaira.forge wie der lokale Klon, bevor der Worker startet; nichts Globales wird dort geaendert; Test
-  proof: server.sh there_start (conf); TestServerStartsAWorkerThere prueft Autor, Treiber, jaira.forge und dass ~/.gitconfig leer bleibt
+  proof: server.sh there_start (conf); TestServerStartsAWorkerThere prueft Autor, Treiber, jaira.forge und dass ~/.gitconfig leer bleibt; TestServerStartTakesTheDriverOfAnExe den Treiber mit jaira.exe
 - [x] jaira-worker kennt den Start ohne erreichbaren parent: Fragen und Bericht gehen dann ueber das Ticket, und spawn.sh gibt das selbst mit; Test
   proof: jaira-worker 'On another machine: --parent ticket', spawn.sh by_ticket; TestServerStartsAWorkerThere, TestRolesCarryAWorkerOnAnotherMachine
 
@@ -133,6 +162,16 @@ TESTS: 17. Dort fehlen je nach Rechner node, go, jq; Tickets, die sie brauchen, 
 - **2026-12-23 11:33 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), as notes on 20VJQ3 | read whole: none new; read as a diff since 9a4bef4a9: server.sh (with its start path and helpers around it), server_test.go; shipped.sha256 changed by one checksum line, not verified; the other 14 files are unchanged | not checked: a real machine over hc, only the test rig; the finding's local-start half in spawn.sh was read, not run
 - **2026-12-23 11:33 · Sascha** — bughunt: done at 2d7192709 - 2 findings (2 change, 0 pre-existing) in 17 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
 - **2026-12-23 11:35 · Sascha** — Funde der zweiten Jagd behoben: die volle ULID wird ueberall auf den Handle gekuerzt (handle() in server.sh, ebenso die Pruefung in spawn.sh); Commits hier zaehlen, wie jaira selbst sie zaehlt: Handle irgendwo in der Nachricht, jede Schreibweise, auch auf losgeloestem HEAD. Folge: ein ungepushter Commit eines anderen Tickets, der dieses nur nennt, lehnt den Start mit 'push first' ab; lieber das als doppelte Arbeit.
+- **2026-12-23 11:37 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/server.sh:350 - class: a worktree whose HEAD names no commit is passed to git log as a revision; example: an orphan worktree here (git worktree add --orphan), of any ticket, is listed as HEAD 0000000000000000000000000000000000000000, git log ends with 'fatal: bad object' and set -e ends every start in this repository with exit 128 and that raw line instead of a start or a refusal (exit 3). Nothing is made there. Edge, no blocker; ran: the same git log line under set -euo pipefail in a scratch repo with such a worktree (git 2.43, rc 128)
+- **2026-12-23 11:37 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/server.sh:350 - class: the ticket's handle is searched as a bare substring, while jaira counts it only bounded by non-alphanumerics (namesTicket, core/gitrepo/derive.go:124), so the comment 'as jaira counts them' does not hold; example: an unpushed commit of other work with 'This reverts commit 9f01a2b3c4d5...' in its message refuses the start of ticket 1A2B3C with 'has commits here that no remote holds'. Only handles that happen to sit inside a longer word or sha; nothing is lost. Edge, no blocker; ran: both git log patterns on such a commit (substring finds it, namesTicket's pattern does not)
+- **2026-12-23 11:37 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/server.sh:521 - class: a ticket id read back on the machine is compared without handle(), also there_tab (lines 196, 253, 293: label jaira.tab=<handle>/worker); example: a person on the machine restarts the worker with its full id, its tab record there says ticket=01MAH6DX3J94921RAQF2AB12CD, reap here does not match it with the record AB12CD and removes that record while the worker runs, and spawn.sh --on does not see that tab and would start a second one. Needs a start by hand on the machine; server.sh itself passes the handle. Edge, no blocker; ran: the comparison of line 521 with a full id (no match, record dropped); the there_tab part read
+- **2026-12-23 11:37 · Sascha** — hunt report: 3 findings, all change, none a blocker, as notes on 20VJQ3 | read whole: none; as a diff since 2d7192709: server.sh, spawn.sh, server_test.go, shipped.sha256 (the other files did not change) | go test ./core/role -run TestServer passes; not checked: a real second machine over hc, macOS. The hunter saw the first lines of the ticket's goal and context through a full jaira show before reading the code
+- **2026-12-23 11:37 · Sascha** — bughunt: done at 2858115ac - 3 findings (3 change, 0 pre-existing) in 17 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
+- **2026-12-23 11:39 · Sascha** — waiting: Review durch einen neuen Agenten (run-lane.sh review) since 12:39
+- **2026-12-23 11:49 · Sascha** — review: done at 2858115ac
+- **2026-12-23 11:49 · Sascha** — review: fix-now: vier Kanten in server.sh, Einzelheiten in review-gaps: Worktree ohne Commit (Exit 128), Handle als Teilstring, open-Liste in cmd_reap ohne handle(), Port in url_id; je mit Test
+- **2026-12-23 11:49 · Sascha** — review: DoD 15 - there_start uebernimmt den Merge-Treiber falsch, wenn das Programm hier nicht genau jaira heisst (jaira.exe unter Windows): auf der Maschine steht danach "<pfad>/jaira" "C:\\...\\jaira.exe" merge-driver ..., jeder Ticket-Merge dort scheitert. Mit newServerRig nachgestellt. Fix samt Test mit jaira.exe
+- **2026-12-23 11:51 · Sascha** — Review-Befunde behoben, je mit Test: Treiber ab merge-driver uebernommen (TestServerStartTakesTheDriverOfAnExe); Port in url_id (TestServerKnowsARemoteByAnyOfItsURLs); Handle begrenzt wie namesTicket und Worktree ohne Commit (TestServerStartRefusesATicketWorkedOnHere); open-Liste mit handle() (TestReapClearsAwayThere). Kein stop-after-fix: es war ein Blocker dabei.
 
 ## After done
 

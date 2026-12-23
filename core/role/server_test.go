@@ -505,7 +505,12 @@ func TestServerStartRefusesATicketWorkedOnHere(t *testing.T) {
 		t.Errorf("commits on no branch: exit %d: %s", rc, out)
 	}
 	r.git(t, wt, "checkout", "-q", "feat/colour")
+	// Neither stands in the way of the start below: the handle inside a longer
+	// word, and a worktree that has no commit yet.
+	r.git(t, wt, "commit", "-q", "--allow-empty", "-m", "This reverts commit 9f0ab12cd3c4d5.")
 	r.git(t, r.here, "worktree", "remove", wt)
+	r.git(t, r.here, "worktree", "add", "-q", "--detach", wt)
+	r.git(t, wt, "checkout", "-q", "--orphan", "empty")
 	// A tab here works it without a branch of its own; a chat about it does not.
 	for _, lane := range []string{"worker", "review", "discuss"} {
 		r.write(t, "src/shop/.git/jaira/panes/p1", "pane=p1\nticket=ab12cd\nlane="+lane+"\nworktree="+r.here+"\n")
@@ -522,6 +527,41 @@ func TestServerStartRefusesATicketWorkedOnHere(t *testing.T) {
 	}
 	if got, want := r.git(t, r.worktree("ab12cd"), "rev-parse", "HEAD"), r.git(t, r.here, "rev-parse", "feat/ab12cd"); got != want {
 		t.Errorf("there on %s, pushed was %s", got, want)
+	}
+}
+
+// Started from Windows, the merge driver here names jaira.exe.
+func TestServerStartTakesTheDriverOfAnExe(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	r.git(t, r.here, "config", "merge.jaira.driver", `"C:\\Users\\some one\\bin\\jaira.exe" merge-driver %O %A %B`)
+	if out, rc := r.start(t, "AB12CD"); rc != 0 {
+		t.Fatalf("exit %d: %s", rc, out)
+	}
+	want := `"` + filepath.Join(r.tmp, "bin-there", "jaira") + `" merge-driver %O %A %B`
+	if got := r.git(t, r.there, "config", "merge.jaira.driver"); got != want {
+		t.Errorf("driver there: %s, want %s", got, want)
+	}
+}
+
+// One repository is one repository however its remote is written.
+func TestServerKnowsARemoteByAnyOfItsURLs(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	for url, want := range map[string]string{
+		"https://host/o/Shop.git":                 "host/o/shop",
+		"https://host:8443/o/shop":                "host/o/shop",
+		"https://someone:secret@host:8443/o/shop": "host/o/shop",
+		"git@host:o/shop.git":                     "host/o/shop",
+		"ssh://git@host/o/shop.git":               "host/o/shop",
+		"ssh://git@host:2222/o/shop.git/":         "host/o/shop",
+		"git@host:2222/shop.git":                  "host/2222/shop", // a group, not a port
+	} {
+		out, err := exec.Command(r.bash, "-c", `eval "$(sed -n '/^url_id() {/,/^}/p' "$1")"; url_id "$2"`, "-",
+			filepath.Join(r.scripts, "server.sh"), url).CombinedOutput()
+		if got := strings.TrimSpace(string(out)); err != nil || got != want {
+			t.Errorf("%s: %q (%v), want %s", url, got, err, want)
+		}
 	}
 }
 
@@ -819,6 +859,28 @@ func TestReapClearsAwayThere(t *testing.T) {
 		t.Errorf("not merged: exit %d: %s", rc, out)
 	}
 	still("not merged")
+
+	// Started again by hand there, by its full id, it is the same ticket.
+	panes, err := filepath.Glob(filepath.Join(r.there, ".git", "jaira", "panes", "*"))
+	if err != nil || len(panes) != 1 {
+		t.Fatalf("tab records there: %v %v", panes, err)
+	}
+	rec, err := os.ReadFile(panes[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := strings.Replace(string(rec), "ticket=AB12CD", "ticket=01MAH6DX3J94921RAQF2AB12CD", 1)
+	if byID == string(rec) {
+		t.Fatalf("no ticket in the tab record: %s", rec)
+	}
+	if err := os.WriteFile(panes[0], []byte(byID), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.run(t, "reap.sh", r.here)
+	still("by its full id")
+	if err := os.WriteFile(panes[0], rec, 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	r.write(t, "merged", `[{"headRefOid":"`+r.git(t, wt, "rev-parse", "HEAD")+`"}]`)
 	r.write(t, "board/shown", `{"status":"done"}`)
