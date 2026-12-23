@@ -21,41 +21,48 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T10:16:25Z
-updated-at: 2026-12-23T12:21:42Z
+updated-at: 2026-12-23T12:34:56Z
 updated-by: Sascha
 goal: "Der Teamlead kann einen Worker auf einem Server starten, den die Person in ihren Einstellungen erlaubt hat, seine Fragen erhalten und beantworten und hinterher dort aufraeumen, ohne dass sich ohne diese Einstellung etwas aendert."
-claimed-by: NX2CFP-2314485
-claimed-at: 2026-12-23T11:39:26Z
+claimed-by: NX2CFP-740947
+claimed-at: 2026-12-23T12:28:17Z
 outcome-what: "spawn.sh --on <maschine> startet einen Worker auf einem erlaubten Server; server.sh watch/answer tragen Fragen und Antworten ueber das Ticket; reap.sh raeumt dort auf; Eintrag server in settings.json"
 outcome-why: "schwere Tests und Nachtarbeit sollen vom eigenen Rechner weg, ohne dass sich ohne Einstellung etwas aendert"
 outcome-resolves: alle Punkte mit nachgestelltem hc getestet; der Blick auf den echten Server steht unter after-done
-review-summary: "none"
-round: 8
-back-from: testing
+review-summary: "Vollstaendiges Review. Ein Eintrag \"server\" in ~/.jaira/settings.json erlaubt eine zweite Maschine fuer genannte Projekte, mit Hoechstzahl; ohne ihn bleibt alles lokal, und jaira roles list sagt, was gilt. spawn.sh --on startet ueber hc einen Worker dort: server.sh prueft in einer Meldung, was fehlt, legt Branch, Worktree und Tab an und nimmt bei einem Fehler zurueck, was es angelegt hat, ausser Arbeit. Fragen und Bericht laufen ueber das Ticket: server.sh watch endet erst, wenn jemand gebraucht wird, answer notiert die Antwort und schickt sie in den Tab. Der Worker pusht nach jedem Commit. Erreicht das Ticket signoff, holt watch den Branch von origin in einen Worktree hier, damit Accept und Pull Request wie bei lokaler Arbeit gehen; reap.sh raeumt auch dort auf."
+round: 9
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "Runde 6: nichts zu streichen"
-test-verdict: "fail: core/role, core/shipped, core/release, scripts RC=0 auf ddf45c696; zurueck wegen des Funds der Jagd und des neuen Punkts 18"
-hunt-verdict: "fail: bughunt done at ddf45c696, 1 change blocker: bei stummer Maschine verschweigt watch, dass dort ungepushte Commits liegen koennen"
-review-verdict: "send-back: DoD 6 - Accept im Cockpit lehnt ein Ticket vom Server ab, weil dessen Commits hier nur auf dem Remote-Branch liegen; der Pull Request geht nie auf"
-review-round: 5
+back-count: "0"
+review-gaps: |-
+  blocker: DoD 17 - nach einem Zurueckgeben kommt die zweite Runde auf einem geteilten Board nicht hierher, und Accept geht nicht durch: bring_here (server.sh) ruft in der Kopie git pull --ff-only auf, dort ist die Ticket-Datei aber geaendert, weil Notiz und Zurueckgeben (oder das jaira pull des Cockpits) sie schreiben, und der Worker committet dieselbe Datei mit dem Code der zweiten Runde. git bricht ab (would be overwritten by merge), watch meldet "could not be brought here", bei jeder weiteren Runde wieder, bis jemand von Hand aufraeumt. Accept trotzdem: das Ticket geht nach done, seine Commit-Liste enthaelt nur die erste Runde, und git push des Branches wird als non-fast-forward abgelehnt. Mit echtem jaira, geteiltem Board und der echten bring_here ausgefuehrt. Fix: meldet uncommitted.sh fuer die Kopie nichts (so hier, der Stand liegt auf dem Ref), die Ticket-Dateien vor dem Pull mit git checkout zuruecksetzen und danach jaira pull; sonst wie heute melden. Test: der vorhandene Test haelt .jaira/ aus git heraus und sieht den Fall nicht, er braucht ein geteiltes Board mit committeter Ticket-Datei
+  note: edge: server.sh look - geht die Maschine nach signoff an und aus, meldet watch denselben Stand jedes Mal neu und weckt den Teamlead ohne Anlass. Fix: den Zusatz "does not answer" nicht in den gemerkten Stand nehmen, solange er nur wechselt
+  note: limit: echter Server, echte Herdr App und macOS sind nur ueber das nachgestellte hc geprueft; der Blick der Person steht unter after-done
+  note: limit: Remote-URLs mit IPv6-Adresse muessen auf beiden Seiten gleich geschrieben sein, steht im README
+  note: limit: Give back im Cockpit startet lokal und wird fuer ein Ticket auf der Maschine mit Grund abgelehnt; der Weg ist server.sh answer oder spawn.sh --on
+test-verdict: "pass: volle Suite go test ./... auf 6081277fc RC=0, go vet, gofmt, shipped-history --check, check-ticket-commits gruen, Branch gepusht; Punkte 6, 17 und 18 gegen Code und Tests geprueft; Fehlerwege: Maschine stumm, nie gepusht, Kopie hier im Weg. Offen fuer die Person: echter Start auf dem Server (after-done)"
+hunt-verdict: "pass: bughunt done at 6081277fc, 1 change ohne Blocker (geht die Maschine nach signoff an und aus, meldet watch denselben Stand mehrmals), 0 pre-existing"
+review-verdict: "send-back: DoD 17 - nach einem Zurueckgeben laesst sich die Kopie hier auf einem geteilten Board nicht nachziehen, die zweite Runde ist nicht annehmbar"
+review-round: 8
 review-verdict-gaps: |-
-  blocker: DoD 6 - Accept im Cockpit kann ein Ticket vom Server weder annehmen noch dessen Pull Request oeffnen, auch wenn der Branch gepusht ist: der Branch ist hier nur refs/remotes/origin/feat/<id>. accepting() (register.tsx) prueft zuerst jaira move --to done --dry-run im Haupt-Checkout, und das lehnt mit needs_commits ab, weil jaira Commits nur ab HEAD zaehlt; mit echtem jaira in einem Wegwerf-Repo ausgefuehrt (Branch nur auf origin: needs_commits; mit lokalem Worktree: nur needs_human). Danach faende ticketBranch() ihn auch nicht (nur git branch --list und git log --branches), decideStep endet still ohne Pull Request; gelesen. Fix: den gepushten Branch hier bekannt machen, wenn das Ticket signoff erreicht, oder das Cockpit Remote-Branches lesen lassen; ein lokaler Branch ohne Worktree reicht fuer das Gate nicht. Test: Accept mit einem Branch, der nur auf origin liegt
-  note: edge: server.sh url_id - eine Remote-URL mit IPv6-Adresse in Klammern (https://[fd00::1]/o/s.git) behaelt Schema und Benutzer, derselbe Klon ueber ssh wird dann mit "the right clone" abgelehnt; zwei gleiche URLs passen weiter. Fix: im Muster fuer den Host auch \[...\] zulassen, Test
-  note: edge: server.sh look - ein Worker, der ohne Frage in einer Agenten-Lane stehen bleibt (Zustand idle, etwa nach einem API-Fehler oder Nutzungslimit), wird von watch nie gemeldet; braucht eine Regel, ab wann idle nicht mehr Warten auf einen Hintergrundjob ist
-  note: limit: echter Server, Herdr App mit herdr.space einer anderen Maschine und macOS sind nur ueber das nachgestellte hc geprueft; der Blick der Person steht unter after-done
+  blocker: DoD 17 - nach einem Zurueckgeben kommt die zweite Runde auf einem geteilten Board nicht hierher, und Accept geht nicht durch: bring_here (server.sh) ruft in der Kopie git pull --ff-only auf, dort ist die Ticket-Datei aber geaendert, weil Notiz und Zurueckgeben (oder das jaira pull des Cockpits) sie schreiben, und der Worker committet dieselbe Datei mit dem Code der zweiten Runde. git bricht ab (would be overwritten by merge), watch meldet "could not be brought here", bei jeder weiteren Runde wieder, bis jemand von Hand aufraeumt. Accept trotzdem: das Ticket geht nach done, seine Commit-Liste enthaelt nur die erste Runde, und git push des Branches wird als non-fast-forward abgelehnt. Mit echtem jaira, geteiltem Board und der echten bring_here ausgefuehrt. Fix: meldet uncommitted.sh fuer die Kopie nichts (so hier, der Stand liegt auf dem Ref), die Ticket-Dateien vor dem Pull mit git checkout zuruecksetzen und danach jaira pull; sonst wie heute melden. Test: der vorhandene Test haelt .jaira/ aus git heraus und sieht den Fall nicht, er braucht ein geteiltes Board mit committeter Ticket-Datei
+  note: edge: server.sh look - geht die Maschine nach signoff an und aus, meldet watch denselben Stand jedes Mal neu und weckt den Teamlead ohne Anlass. Fix: den Zusatz "does not answer" nicht in den gemerkten Stand nehmen, solange er nur wechselt
+  note: limit: echter Server, echte Herdr App und macOS sind nur ueber das nachgestellte hc geprueft; der Blick der Person steht unter after-done
+  note: limit: Remote-URLs mit IPv6-Adresse muessen auf beiden Seiten gleich geschrieben sein, steht im README
   note: limit: Give back im Cockpit startet lokal und wird fuer ein Ticket auf der Maschine mit Grund abgelehnt; der Weg ist server.sh answer oder spawn.sh --on
 review-check: |-
   1. In ~/.jaira/settings.json den Eintrag "server" anlegen (Beispiel im README, Abschnitt Rollen), mit deiner Maschine und dem Klon dieses Projekts dort.
-  2. Im Projekt: jaira roles list - die letzte Zeile nennt "server: <maschine> - up to N workers may run there".
+  2. Im Projekt: jaira roles list - eine Zeile nennt "server: <maschine> - up to N workers may run there".
   3. In einem Tab der Herdr App: ~/.claude/skills/jaira-dispatcher/scripts/spawn.sh --on <maschine> <slug> <ID> worker - es druckt <maschine>/<terminal>.
-  4. In die Herdr App sehen: der Tab steht beim Projekt. Fragt er "Trust this folder?", dort selbst antworten.
-  5. ~/.claude/skills/jaira-dispatcher/scripts/server.sh watch im Projektordner starten - sobald der Worker fragt, endet es mit "needs you: <ID> asks: ...".
-  6. server.sh answer <ID> "1" - der Worker laeuft weiter, jaira show <ID> zeigt die Note "answer: 1" und keine offene Frage.
-  7. Startet der Worker Review oder Bughunt: auch diese Tabs stehen beim Projekt.
-  8. Steht das Ticket in signoff: im Cockpit Accept druecken - es geht nach done und der Pull Request geht auf. Heute kommt stattdessen "requires the commits that carry this change" (der Blocker).
-  9. Nach dem Merge: reap.sh - Zeilen "<maschine>: closed ...", "removed ...", "deleted branch ..."; Tab und Worktree sind dort weg.
+  4. In die Herdr App sehen: der Tab steht beim Projekt, spaeter auch die Review- und Bughunt-Tabs des Workers. Fragt er "Trust this folder?", dort selbst antworten.
+  5. ~/.claude/skills/jaira-dispatcher/scripts/server.sh watch im Projektordner starten - fragt der Worker, endet es mit "needs you: <ID> asks: ...".
+  6. server.sh answer <ID> "1" - der Worker laeuft weiter, jaira show <ID> zeigt die Notiz "answer: 1" und keine offene Frage.
+  7. watch neu starten. In signoff endet es mit "<ID> is in signoff", und ../.worktrees/<projekt>-<slug> liegt hier.
+  8. Das Ticket einmal zurueckgeben, den Worker eine zweite Runde machen lassen, watch neu starten - es darf nicht "could not be brought here" sagen (heute sagt es das, der Blocker), und git log in der Kopie zeigt den Commit der zweiten Runde.
+  9. Im Cockpit Accept druecken - das Ticket geht nach done, der Pull Request geht auf.
+  10. Nach dem Merge reap.sh - Zeilen "<maschine>: ..." nennen Tab, Worktree und Branch, dort und hier sind sie weg.
   Ohne Server: go test ./core/role -run "TestServer|TestReapClearsAwayThere|TestCloseTab" ist gruen.
+question: ""
 ---
 
 # Der Teamlead startet Worker auch auf einem Server, ueber Herdr und git
@@ -95,7 +102,7 @@ review-check: |-
 - [x] jaira-worker kennt den Start ohne erreichbaren parent: Fragen und Bericht gehen dann ueber das Ticket, und spawn.sh gibt das selbst mit; Test
   proof: jaira-worker 'On another machine: --parent ticket', spawn.sh by_ticket; TestServerStartsAWorkerThere, TestRolesCarryAWorkerOnAnotherMachine
 - [x] Erreicht das Ticket signoff, liegen Branch und Worktree hier, und Accept geht durch: 'jaira move --to done --dry-run' meldet kein needs_commits; Test mit einem Branch, der zuvor nur auf origin lag (Entscheidung Teamlead 23.12.2026)
-  proof: server.sh bring_here; TestServerWatchBringsTheBranchHereForAccepting: im Haupt-Checkout needs_commits, im Worktree hier nicht; zweite Runde und reap.sh inbegriffen
+  proof: server.sh bring_here und reset_ticket; TestServerWatchBringsTheBranchHereForAccepting (Haupt-Checkout needs_commits, Worktree hier nicht), TestServerWatchBringsTheRoundAfterAGiveBack (geteiltes Board, zweite Runde nach Zurueckgeben; nicht gesendete Aenderung bleibt)
 - [x] Ein Worker auf der Maschine pusht seinen Branch nach jedem Commit, nicht erst vor signoff; scheitert der Push, steht das als Notiz am Ticket, und die Arbeit geht weiter; Test, dass der Startauftrag die Regel mitgibt (Wunsch Alex 23.12.2026, ueberbracht von der Sitzung des Versuchs)
   proof: spawn.sh by_ticket, jaira-worker 'Push after every commit'; TestServerStartsAWorkerThere (Startauftrag), TestRolesCarryAWorkerOnAnotherMachine
 
@@ -187,6 +194,24 @@ TESTS: 17. Dort fehlen je nach Rechner node, go, jq; Tickets, die sie brauchen, 
 - **2026-12-23 12:19 · Sascha** — bughunt: done at ddf45c696 - 1 finding (1 change, 0 pre-existing) in 17 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
 - **2026-12-23 12:19 · Sascha** — decision (teamlead 2026-12-23): Push nach jedem Commit, denn die Tickets leben auf ihren Refs, der Code aber nur im Worktree auf der Maschine; faellt sie aus, waeren die Commits weg. Form: ein Satz im Startauftrag und in jaira-worker beim Fall ohne erreichbaren parent. Kein post-commit-Hook: das Repo kann eigene Hooks oder core.hooksPath haben. Nie mit force.
 - **2026-12-23 12:21 · Sascha** — Fund der sechsten Jagd behoben: antwortet die Maschine nicht, sagt watch, dass dort ungepushte Commits liegen koennen, und holt trotzdem, was auf origin liegt; antwortet sie wieder, sagt es, was gilt. Neuer Punkt: Push nach jedem Commit steht im Startauftrag und in jaira-worker.
+- **2026-12-23 12:22 · Sascha** — waiting: Bughunt Runde 7 (nur letzter Fix) und Tests von core/role (Agent, go test hinter der Sperre) since 13:22
+- **2026-12-23 12:23 · Sascha** — Testlaeufe (Teamlead 2026-12-23): die Person arbeitet ab etwa 13:35 an diesem Rechner. Die volle Suite laeuft einmal, durch den Worker, auf dem letzten Commit; Bughunt und Review starten keine eigene volle Suite, sie lesen das Ergebnis in test-verdict. Einzelne Tests: nice -n 19, GOMAXPROCS=4, go test -p 2, unter der Sperre.
+- **2026-12-23 12:23 · Sascha** — waiting: Bughunt Runde 7 (Agent), danach die volle Suite since 13:23
+- **2026-12-23 12:24 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/server.sh:474 - class: whether the machine answered at that moment is part of the remembered line (compared with != against only the last one), so a machine that comes and goes makes a state already said news again, although watch promises to say each state once; example: AB12CD is in signoff, fully pushed, the machine sleeps, wakes, or one call runs into its deadline: watch ends with "AB12CD is in signoff; build does not answer, ...", then again with "AB12CD is in signoff", and so on, at each deep look (start of watch, then every 20th) that finds the other state; each one wakes the teamlead with nothing to do. Before 6081277fc a machine falling silent after signoff was said stayed quiet (read). Edge, not a blocker: the text is true each time, no data is touched; blame: 6081277fc; ran: scratch test in a copy, signoff + 3x machine off/on = 6 watch ends
+- **2026-12-23 12:24 · Sascha** — hunt report: 1 finding, 1 of them change (an edge, no blocker), as a note on 20VJQ3 | nothing read whole; read as a diff since ddf45c696: server.sh (look and what it calls), spawn.sh, jaira-worker/SKILL.md, role_test.go, server_test.go, shipped.sha256; the other files did not change | not checked: a real second machine and a real hc, only the test rig; go test ./core/role ./core/shipped is green on a copy of HEAD
+- **2026-12-23 12:24 · Sascha** — bughunt: done at 6081277fc - 1 finding (1 change, 0 pre-existing) in 17 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
+- **2026-12-23 12:25 · Sascha** — waiting: volle Testsuite auf 6081277fc (go test hinter der Sperre, gedrosselt) since 13:25
+- **2026-12-23 12:27 · Sascha** — waiting: Review durch einen neuen Agenten (run-lane.sh review) since 13:27
+- **2026-12-23 12:31 · Sascha** — review: done at 6081277fc
+- **2026-12-23 12:31 · Sascha** — review: DoD 17 - bring_here in server.sh: nach einem Zurueckgeben ist die Ticket-Datei in der Kopie hier geaendert, der Worker committet sie mit der zweiten Runde, und git pull --ff-only bricht ab. Der bekannte Rand aus der fuenften Jagd ist auf einem geteilten Board also der Normalfall jeder Rueckgabe: Accept nimmt dann den alten Stand (Commit-Liste ohne Runde zwei, push abgelehnt). Fix: gibt uncommitted.sh fuer die Kopie nichts aus, Ticket-Dateien zuruecksetzen, ziehen, jaira pull; Test mit geteiltem Board und committeter Ticket-Datei
+- **2026-12-23 12:31 · Sascha** — review hat zum dritten Mal zurueckgegeben, Entscheidung beim Teamlead.
+Befund (Runde 3): DoD 17 - nach einem Zurueckgeben ist die Ticket-Datei in der Kopie hier geaendert, der Worker committet sie mit der zweiten Runde, und git pull --ff-only bricht ab; Accept nimmt dann den alten Stand.
+Einschaetzung: die Definition of Done stimmt, der Fund ist echt und auf geteilten Boards der Normalfall. Kein endloses Tieferlesen: Runde 2 und 3 betreffen beide die Kopie hier, die erst seit Runde 2 dazugehoert.
+Optionen:
+1) (empfohlen) Kleiner Fix in bring_here: gibt uncommitted.sh fuer die Kopie nichts aus, Ticket-Dateien zuruecksetzen (ihr Stand liegt auf dem Ref), ziehen, jaira pull; Test mit geteiltem Board und committeter Ticket-Datei. Dazu eine Jagd und ein Delta-Review.
+2) So lassen, als Grenze dokumentieren: watch nennt Worktree und Datei, die Person raeumt vor der zweiten Runde von Hand auf. DoD 17 waere dann nur fuer die erste Runde erfuellt.
+- **2026-12-23 12:32 · Sascha** — decision (teamlead 2026-12-23): Variante 1. bring_here setzt in der Kopie hier nur die Datei dieses einen Tickets zurueck, und nur, wenn uncommitted.sh sonst nichts meldet und ihr Stand schon auf dem Ref liegt; dann pull --ff-only und jaira pull. Trifft eines davon nicht zu, bleibt alles stehen und watch nennt es wie bisher. Test: zweite Runde nach Zurueckgeben, danach nimmt Accept den neuen Stand; und: eine nicht gesendete Aenderung am Ticket geht nicht verloren. Danach eine Jagd nur ueber diese Korrektur neben dem Delta-Review; was kein Blocker aus dieser Korrektur ist, wird Notiz.
+- **2026-12-23 12:34 · Sascha** — Blocker aus Review 3 behoben nach Entscheidung des Teamleads: scheitert das Nachziehen, setzt reset_ticket nur die Datei dieses Tickets zurueck, wenn uncommitted.sh sonst nichts meldet und genau dieser Stand der Datei in der Geschichte ihres Refs liegt; dann pull --ff-only und jaira pull. Gegenprobe: ohne die Korrektur faellt Runde zwei, ohne die Pruefung am Ref geht die nicht gesendete Aenderung verloren.
 
 ## After done
 

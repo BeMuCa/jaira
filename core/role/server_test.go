@@ -109,7 +109,7 @@ func newServerRig(t *testing.T) *serverRig {
 	}
 	jaira := `#!/usr/bin/env bash
 s="$RIG/board"
-if [ "$1" = -C ]; then
+if [ "$1" = -C ] && [ ! -e "$RIG/real-board" ]; then
   case "$3" in
     show)   cat "$s/shown" 2>/dev/null || exit 5; exit 0 ;;
     lanes)  cat "$s/lanes"; exit 0 ;;
@@ -912,6 +912,106 @@ func TestServerWatchBringsTheBranchHereForAccepting(t *testing.T) {
 	if _, gone := os.Stat(copied); err != nil || gone == nil || r.recorded(id) || r.git(t, r.here, "branch", "--list", "feat/"+slug) != "" {
 		t.Errorf("reap: %v, worktree, branch or record left here: %s", err, said)
 	}
+}
+
+// On a shared board a give-back changes the ticket file in the worktree here,
+// and the worker commits the same file with its second round. Both boards are
+// real ones here, and the ticket travels on its ref.
+func TestServerWatchBringsTheRoundAfterAGiveBack(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	r.write(t, "real-board", "")
+	jaira := func(dir string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command(filepath.Join(r.tmp, "bin", "jaira"), args...)
+		cmd.Dir, cmd.Env = dir, r.env
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("jaira %v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	for _, clone := range []string{r.here, r.there} {
+		_ = os.RemoveAll(filepath.Join(clone, ".jaira"))
+		_ = os.Remove(filepath.Join(clone, ".git", "info", "exclude"))
+	}
+	jaira(r.here, "init")
+	jaira(r.here, "share")
+	r.write(t, "src/shop/.jaira/tickets/.keep", "")
+	r.git(t, r.here, "add", "-A")
+	r.git(t, r.here, "commit", "-q", "--allow-empty", "-m", "board")
+	r.git(t, r.here, "push", "-q", "origin", "HEAD:master")
+	r.git(t, r.there, "pull", "-q", "origin", "master")
+	out := jaira(r.here, "create", "x", "--goal", "g", "--context", "c", "--dod", "d", "--assignee", "Someone Ä", "--json")
+	var made struct{ Handle string }
+	if err := json.Unmarshal([]byte(out[strings.Index(out, "{"):]), &made); err != nil || made.Handle == "" {
+		t.Fatalf("create: %v %s", err, out)
+	}
+	id, slug := made.Handle, strings.ToLower(made.Handle)
+	if out, rc := r.start(t, id); rc != 0 {
+		t.Fatal(out)
+	}
+	there, copied := r.worktree(slug), filepath.Join(r.tmp, "src", ".worktrees", "shop-"+slug)
+	round := func(msg string) string {
+		t.Helper()
+		jaira(there, "fetch")
+		jaira(there, "pull", id)
+		jaira(there, "note", id, msg)
+		r.git(t, there, "add", "-A")
+		r.git(t, there, "commit", "-q", "--allow-empty", "-m", "feat("+id+"): "+msg)
+		r.git(t, there, "push", "-q", "origin", "feat/"+slug)
+		jaira(there, "move", id, "--to", "human", "--question", "ok?")
+		jaira(there, "set", id, "question=")
+		return r.watchFor(t)
+	}
+	if out := round("one"); out != id+" is in human\n" {
+		t.Fatalf("round one: %q", out)
+	}
+	giveBack := func() {
+		jaira(copied, "pull", id)
+		jaira(copied, "note", id, "given back")
+		jaira(copied, "move", id, "--to", "backlog")
+	}
+	giveBack()
+	r.watchForget(t, id)
+	if out := round("two"); out != id+" is in human\n" {
+		t.Fatalf("round two: %q", out)
+	}
+	if got, want := r.git(t, copied, "rev-parse", "HEAD"), r.git(t, there, "rev-parse", "HEAD"); got != want {
+		t.Errorf("here on %s, there on %s", got, want)
+	}
+	if file := r.ticketFile(t, copied); !strings.Contains(file, "given back") || !strings.Contains(file, "two") {
+		t.Errorf("the ticket here lacks a note: %s", file)
+	}
+
+	// What no ref holds stays, and watch says that the branch did not come.
+	giveBack()
+	r.watchForget(t, id)
+	files, _ := filepath.Glob(filepath.Join(copied, ".jaira", "tickets", "*.md"))
+	mine := r.ticketFile(t, copied) + "\nnot sent\n"
+	if err := os.WriteFile(files[0], []byte(mine), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out := round("three"); !strings.Contains(out, "could not be brought here") {
+		t.Errorf("round three: %q", out)
+	}
+	if got := r.ticketFile(t, copied); got != mine {
+		t.Errorf("an edit that was not sent is gone: %s", got)
+	}
+}
+
+// ticketFile is the one ticket file of a clone.
+func (r *serverRig) ticketFile(t *testing.T, dir string) string {
+	t.Helper()
+	files, _ := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*.md"))
+	if len(files) != 1 {
+		t.Fatalf("ticket files in %s: %v", dir, files)
+	}
+	b, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 // One watch over a whole round: back at work the ticket's last state is

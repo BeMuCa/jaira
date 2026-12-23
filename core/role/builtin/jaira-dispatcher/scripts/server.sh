@@ -416,6 +416,20 @@ cmd_start() {
   die "$machine gave no answer to the end (${err:-exit $rc}): whether a worker runs there is not known. The same command again is safe, it starts no second one"
 }
 
+# Puts the ticket's own file in the worktree $1 back to what is committed there.
+# A give-back wrote it, the worker commits the same file, and git merges over
+# no changed file. Only where nothing is lost: the worktree holds no other
+# change, and the ticket's ref holds this very state of the file.
+reset_ticket() {
+  local id f rest
+  id="$(jaira json get id <<<"$shown")" || return 1
+  f="$(cd "$1" && ls ".jaira/tickets/$id"*.md 2>/dev/null)" && [ -f "$1/$f" ] || return 1
+  rest="$("$here/uncommitted.sh" "$1")" && [ -z "$rest" ] || return 1
+  grep -q "^$(git -C "$1" hash-object "$f") " <<<"$(git -C "$1" rev-list --objects "refs/jaira/tickets/$id" 2>/dev/null)" || return 1
+  git -C "$1" reset -q -- "$f"
+  git -C "$1" checkout -q -- "$f" 2>/dev/null || rm -f "$1/$f"
+}
+
 # The pushed branch of a ticket that waits for a person, in the worktree here
 # spawn.sh would have made, or brought up to date there: accepting it, its pull
 # request and reap.sh go by that worktree. The record names a tab that never
@@ -425,7 +439,13 @@ bring_here() {
   local wt e
   wt="$(git -C "$main" worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0==b{print w}')"
   if [ -n "$wt" ]; then
-    e="$(git -C "$wt" pull -q --ff-only origin "$branch" 2>&1)" || { why="$wt: $(tr -s '\n\t' ' ' <<<"$e")"; return 1; }
+    if ! e="$(git -C "$wt" pull -q --ff-only origin "$branch" 2>&1)"; then
+      if reset_ticket "$wt"; then
+        e="$(git -C "$wt" pull -q --ff-only origin "$branch" 2>&1)" && e="" || true
+        jaira -C "$wt" pull "$ticket" >/dev/null 2>&1 || true
+      fi
+      [ -z "$e" ] || { why="$wt: $(tr -s '\n\t' ' ' <<<"$e")"; return 1; }
+    fi
   else
     wt="$(cd "$main/.." && pwd)/.worktrees/$(basename "$main")-${branch##*/}"
     e="$(git -C "$main" fetch -q origin "$branch:$branch" 2>&1 && git -C "$main" worktree add "$wt" "$branch" 2>&1)" \
