@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T21:07:44Z
+updated-at: 2026-12-23T21:08:26Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-3431363
@@ -28,7 +28,6 @@ outcome-why: Der Kill traf auf Windows manchmal bash mitten im fork; das fork-Ki
 outcome-resolves: "DoD 1, 3, 4 belegt; DoD 2 braucht den Pull Request. Geprueft: Nebenlaeufigkeit (Kill nie im fork), Fehlerpfade (Hook endet nach 60 s von selbst, Test wartet darauf), Pfade mit Leerzeichen und Windows, Rechte nicht betroffen."
 review-summary: "Only the test TestSpawnOffsetLock changes, spawn.sh does not. Before, the test killed spawn.sh as soon as the worktree folder appeared, which on Windows can hit bash in the middle of starting git; the half-started child then keeps the lock for 300 s. Now the checkout hook writes a file when it starts, the test kills only after that, and then checks that the next spawn.sh finishes while the hook is still running. The 3 s limit is gone. At the end the test releases the hook and waits for it to finish. Checked in this review: 3 of 3 green on Linux; with 9>&- taken off 'git worktree add' the test fails as it should."
 review-gaps: |-
-  note: edge: DoD 2 is still open - 3 green runs in a row on windows-latest need the pull request, ci.yaml runs Windows nowhere else; tick it from those runs before done
   note: limit: the hook ends by itself after about 60 s, so a next spawn.sh slower than that would fail the test without a held lock; it takes seconds
   note: limit: spawn.sh itself is unchanged - on Windows a kill exactly while bash starts a child can still hold the lock up to 300 s, the next spawn waits (limit 600 s) and goes on
   note: elsewhere: core/role/role_test.go:1919 keeps a fixed 5 s limit on the "cannot open the lock" step, there before this change
