@@ -1,7 +1,7 @@
 ---
 id: 01MAFNW7HWEBMSZHQTHGZTP6AP
 title: "Neue Tickets entstehen nur in dafuer freigegebenen Lanes, und der Teamlead weiss, in welche"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -21,43 +21,54 @@ tags:
   - roles
 blocked-by: []
 related: []
-commits: []
+commits:
+  - e91ec66ee0fbfed6b2aef2e89be86f70ed75ed29
+  - e686d3563436cc2f100d7685bcc4bb2deda3346a
+  - ce8a7c69d86170b5821b6559c52354f07f7ae9c2
+  - b19f3465e27432d34e708063e2cdc829f9ceffbf
+  - 1d61c51c896aaa8d6125f22fd231bbea5d38c6b9
+  - 298f69a324c9e1a5df6079bcd8f640f8cdc96149
+  - 9d09d546482c4c7c1ba5851c412211f40772c135
+  - 20ac1373b83dedf3b0688e158886ed28f03f8e05
 created-at: 2026-12-22T20:07:55Z
-updated-at: 2026-12-23T20:35:02Z
+updated-at: 2026-12-23T21:18:48Z
 updated-by: Sascha
 claimed-by: NX2CFP-3438525
 claimed-at: 2026-12-23T20:16:15Z
 outcome-what: "Neue Tickets entstehen nur in Lanes, die das Board dafuer freigibt (Datei new-tickets, Taste S); jaira-teamlead schlaegt erst Tickets vor und legt nach dem Ja an. Rueckgabe: Schreibfehler bei lanes remove, Aufgaben ohne Beschreibung und gleichzeitiges Aendern der Regel behoben; sync-tasks ueberschreibt nichts, was ein Mensch gleichzeitig setzt."
 outcome-why: "create --lane done legte ein Ticket an allen Pruefungen vorbei an, und nirgends stand, was nach ideas und was in den Backlog gehoert."
 outcome-resolves: "Eine Regel in core/gate, durch die create, sync-tasks und das Terminal-Board anlegen; Vorgabe ideas (context) und backlog; fuenf Kriterien fuer den Schnitt im Teamlead-Text; DoD 11-13 fuer die Rueckgabe."
-review-summary: "none"
+review-summary: "Volle Review (Sperre und Dateiformat betroffen, ueber 50 Zeilen seit b19f3465e). Jeder Weg zu einem neuen Ticket - create, n und Follow-up im Terminal-Board, sync-tasks - geht jetzt durch gate.Create. Die Funktion fragt das Board, ob die Lane neue Tickets nimmt und was dort Pflicht ist; sonst wird nichts geschrieben und die erlaubten Lanes werden genannt. Die Regel steht in der Datei new-tickets neben order, ohne Datei gilt ideas (Beschreibung) und backlog, sonst die erste Lane. Unter S, New tickets schaltet man sie um; Lesen und Speichern laufen unter einer Sperre. sync-tasks fuellt Pflichtfelder mit der Beschreibung oder dem Betreff und entscheidet am Ticket unter der Sperre. lanes remove nimmt die Zeile der Lane mit und lehnt die letzte offene ab. Teamlead- und Brainstorm-Text beschreiben Vorschlag, fuenf Kriterien und Groesse."
 round: 6
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "weg: Zweig refused/Not mirrored in sync-tasks (nicht mehr erreichbar), doppelte Pruefung bei --dry-run, doppeltes Laden-Aendern-Speichern in Remove und im Terminal-Board; gelassen: CheckNew bleibt fuer model.go und signoff.go"
-test-verdict: "fail: core/shipped/shipped.sha256 kennt die zusammengefuehrte Fassung von jaira-teamlead nicht (TestEveryInstalledFileIsAShippedVersion)"
-hunt-verdict: "fail: bughunt done at 1d61c51c8, 2 change, 1 Blocker: sync-tasks ueberschreibt eine gleichzeitig gesetzte goal/context"
-review-verdict: "accept: DoD 1-9 am Code und mit der gebauten Binary geprueft, go vet sowie die Tests von core/lane, core/gate, core/ticket, core/release, core/shipped, internal/cli und internal/tui gruen, kein Blocker; ein kleiner Rand bleibt als Notiz; DoD 10 bleibt fuer den Menschen offen"
-review-round: 4
+review-gaps: |-
+  note: edge: internal/cli/sync.go:387 - benennt eine Person das Ticket um und bekommt die Aufgabe danach neuen Betreff und Beschreibung zugleich, bleibt der alte Betreff als Ziel stehen und die Beschreibung fehlt; Loesung: den Platzhalter-Text am Ticket merken (neues Feld, deshalb nicht fix-now)
+  note: limit: internal/cli/sync.go:387 - ein eigenes Ziel, das wortgleich dem Titel ist, gilt als Platzhalter und wird durch die Beschreibung ersetzt
+  note: elsewhere: internal/cli/sync.go:362 - ready wird in Mutate vor dem Schreiben der Felder berechnet, die Datei kann ready: false behalten, obwohl jaira show true sagt; vor diesem Ticket da, neues Ticket
+  note: elsewhere: internal/cli/sync.go:207 - bricht sync-tasks mitten in der Liste ab (etwa ErrNotRecorded nach geschriebener Datei), ist die Zuordnung nicht gespeichert und der naechste Lauf legt diese Tickets doppelt an; nur gelesen, vor diesem Ticket da, neues Ticket
+test-verdict: "pass: am Stand 9d09d5464 internal/cli (4 Teile), core/role, core/shipped, core/lane, core/gate, core/release, vet, Windows-Build und shipped-history --check gruen; internal/tui und die uebrigen Pakete gruen bei 1d61c51c8, seither unveraendert; DoD 1-9 und 11-13 im Baum geprueft, 10 bleibt fuer die Person; Probe-Board: Aufgabe ohne Beschreibung gespiegelt, Schreibfehler exit 1 reason error ohne Rest, zwei remove der letzten offenen Lanes: rc 0 und rc 3; 100 Runden jaira set neben sync-tasks: 0 verloren"
+hunt-verdict: "pass: bughunt done at 9d09d5464, 1 change (edge, kein Blocker), 1 pre-existing, beide als Notizen fuer die Person"
+review-verdict: "accept: alle DoD-Punkte ausser dem der Person sind erfuellt, kein Blocker; go test ./... gruen, auf Probe-Boards nachgestellt (70 von 70 Runden jaira set neben sync-tasks ohne Verlust); das Terminal-Board habe ich nur gelesen und ueber die Tests geprueft"
+review-round: 6
 review-verdict-gaps: |-
-  note: edge: core/lane/order.go:405 mit internal/cli/lanes.go:181, Klasse: Schreibfehler als Ablehnung gemeldet - ist .jaira/lanes nicht beschreibbar, meldet lanes remove einer leeren Lane exit 3, reason lane_occupied und den Rat, eine andere Lane zu oeffnen (nachgestellt); nichts geht verloren, die echte Ursache steht in der Meldung. Fix: nur ErrNoNewTicketLane so einkleiden, jeden anderen Fehler unveraendert zurueckgeben
-  note: limit: sync-tasks spiegelt eine Aufgabe ohne Beschreibung nicht, wenn die Lane Kontext oder Ziel verlangt; sie wird bei jedem Lauf als Not mirrored genannt, so steht es in der Release-Note
-  note: limit: speichern zwei Personen die Regel im selben Augenblick, gewinnt die letzte; die Datei hat keine Sperre
-  note: elsewhere: internal/cli/sync.go:214, neues Ticket - ist ein Ticket geschrieben, aber nicht an den Ausgang uebergeben, endet der Lauf vor dem Speichern der Zuordnung, und der naechste legt es nochmal an; war vor diesem Ticket so
-  note: elsewhere: core/lane/order.go:361, neues Ticket - lanes remove zaehlt auch Tickets anderer Boards mit und lehnt dann zu Unrecht ab; war vor diesem Ticket so
+  note: edge: internal/cli/sync.go:387 - benennt eine Person das Ticket um und bekommt die Aufgabe danach neuen Betreff und Beschreibung zugleich, bleibt der alte Betreff als Ziel stehen und die Beschreibung fehlt; Loesung: den Platzhalter-Text am Ticket merken (neues Feld, deshalb nicht fix-now)
+  note: limit: internal/cli/sync.go:387 - ein eigenes Ziel, das wortgleich dem Titel ist, gilt als Platzhalter und wird durch die Beschreibung ersetzt
+  note: elsewhere: internal/cli/sync.go:362 - ready wird in Mutate vor dem Schreiben der Felder berechnet, die Datei kann ready: false behalten, obwohl jaira show true sagt; vor diesem Ticket da, neues Ticket
+  note: elsewhere: internal/cli/sync.go:207 - bricht sync-tasks mitten in der Liste ab (etwa ErrNotRecorded nach geschriebener Datei), ist die Zuordnung nicht gespeichert und der naechste Lauf legt diese Tickets doppelt an; nur gelesen, vor diesem Ticket da, neues Ticket
 review-check: |-
-  1. Im Worktree dieses Branches: go build -o /tmp/jz ./cmd/jaira
-  2. Probe-Board anlegen: git init /tmp/zt && (cd /tmp/zt && /tmp/jz init) && cp .jaira/lanes/* /tmp/zt/.jaira/lanes/ ; eine Meldung "omitting directory corrections" ist harmlos
-  3. cd /tmp/zt
-  4. /tmp/jz create Probe --lane done -> abgelehnt, die Meldung nennt ideas und backlog, "Nothing was written"
-  5. /tmp/jz create Idee --lane ideas -> abgelehnt, die Meldung nennt --context
+  1. cd ~/projects/.worktrees/jaira-ztp6ap && go build -o /tmp/jz ./cmd/jaira
+  2. rm -rf /tmp/probe-ztp && mkdir /tmp/probe-ztp && cp .jaira/lanes/ideas.md /tmp/probe-ztp/ && cd /tmp/probe-ztp && git init && /tmp/jz init
+  3. mv ideas.md .jaira/lanes/ && sed -i "1i ideas" .jaira/lanes/order
+  4. /tmp/jz create Probe --lane done -> abgelehnt, die Meldung nennt ideas, backlog und "Nothing was written"
+  5. /tmp/jz create Idee --lane ideas -> abgelehnt: "add --context"
   6. /tmp/jz create Idee --lane ideas --context "was waere wenn" -> "Created ..."
-  7. /tmp/jz starten, das Board zt oeffnen, S druecken, mit j bis "New tickets", enter
-  8. (seen by a person, DoD 10) Jede Lane steht in einer Zeile: [x] nimmt neue Tickets, [ ] nicht. Neben ideas steht "needs title, context", neben backlog "needs title". Ist das gut lesbar?
-  9. Auf Backlog g druecken -> sofort "needs title, goal". Auf Todo enter -> sofort [x]
-  10. Zweimal esc, dann n, einen Titel tippen, enter -> der Editor oeffnet sich, weil das Ziel fehlt. ctrl+s ohne Ziel -> Meldung "needs goal", esc fuehrt zurueck in den Entwurf
-  11. Aufraeumen: rm -rf /tmp/zt /tmp/jz
+  7. /tmp/jz starten, S druecken, mit j auf "New tickets", enter -> alle Lanes in einer Liste, [x] bei ideas (needs title, context) und backlog (needs title), sonst [ ]. Ist das lesbar? (DoD 10)
+  8. mit j auf Todo, enter -> sofort [x] Todo, needs title; dann g -> needs title, goal (DoD 10)
+  9. zweites Terminal: cd /tmp/probe-ztp && /tmp/jz create Neu --lane todo -> abgelehnt: "add --goal"; mit --goal x -> "Created ..."
+  10. wieder auf dem Board: enter auf Todo -> [ ] Todo; der Befehl aus Schritt 9 mit --goal x wird jetzt abgelehnt
+  11. beide anderen Lanes ausschalten versuchen: die letzte offene bleibt an, unten steht "at least one lane has to take new tickets"
 ---
 
 # Neue Tickets entstehen nur in dafuer freigegebenen Lanes, und der Teamlead weiss, in welche
@@ -82,7 +93,8 @@ review-check: |-
   proof: core/role/builtin/jaira-teamlead/SKILL.md, 'Cut by these five, in this order'
 - [x] Randfaelle der Datei new-tickets: fehlt, leer, nur Kommentare, CRLF, unbekannte Lane, unbekanntes Feld, benanntes Board; jeder ergibt eine benutzbare Regel und bei Tippfehlern eine Warnung; Test
   proof: core/lane/newtickets_test.go TestNewTicketLanes, je Fall fuer default und benanntes Board
-- [ ] seen by a person: im Terminal-Board S, dann New tickets: Lanes mit an/aus und Pflichtfeldern sind lesbar, Umschalten wirkt sofort
+- [x] seen by a person: im Terminal-Board S, dann New tickets: Lanes mit an/aus und Pflichtfeldern sind lesbar, Umschalten wirkt sofort
+  proof: seen by Sascha in the cockpit
 - [x] Rueckgabe 23.12.: lanes remove meldet einen Lese- oder Schreibfehler der Regel als das, was er ist, nicht als Ablehnung; Test
   proof: internal/cli/createlane_test.go TestRemoveALaneWhoseRuleCannotBeSaved; core/lane/order.go Remove
 - [x] Rueckgabe 23.12.: sync-tasks laesst keine Aufgabe aus: ohne Beschreibung steht der Betreff in den Pflichtfeldern der Lane, bis eine Beschreibung kommt; Test
@@ -171,3 +183,18 @@ angenommen:
 - **2026-12-23 20:32 · Sascha** — hunt report: 2 findings, both change, 1 blocker, as notes on ZTP6AP | read whole: none, no new file since b19f3465e; read as a diff since b19f3465e: core/gate/create_test.go, core/lane/newtickets.go, newtickets_test.go, order.go, the release note, jaira-teamlead/SKILL.md, shipped.sha256, docs/COMMANDS.md, internal/cli/createlane_test.go, sync.go, tickets.go, internal/tui/newtickets.go; go test of core/lane, core/gate, internal/cli, internal/tui green, the new-tickets tests in core/lane green 10x with -race | not checked: Windows, and the TUI by hand; part of the ticket's story came into view, because its text was printed once before the skill's rules were loaded
 - **2026-12-23 20:32 · Sascha** — bughunt: done at 1d61c51c8 - 2 findings (2 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/gate/create.go core/gate/create_test.go core/lane/boards.go core/lane/lane.go core/lane/newtickets.go core/lane/newtickets_test.go core/lane/order.go core/release/notes/ZTP6AP.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/createlane_test.go internal/cli/lanes.go internal/cli/sync.go internal/cli/tags_test.go internal/cli/tickets.go internal/tui/fitwindow_test.go internal/tui/followup.go internal/tui/model.go internal/tui/newtickets.go internal/tui/newtickets_test.go internal/tui/returnto_test.go internal/tui/settings.go internal/tui/signoff.go scripts/lane-eval/clone.sh
 - **2026-12-23 20:34 · Sascha** — in-progress Runde 6: beide Funde der Jagd an der Ursache behoben - was eine Aufgabe am Ticket aendert, entscheidet Task.changes jetzt in Mutate, also am Stand unter der Sperre; ein Platzhalter wird auch am Betreff der Aufgabe erkannt, nicht nur am Titel. linkDependencies hatte dasselbe Muster (Liste vor der Sperre gebildet) und ist mit behoben. Gemessen: 100 Runden jaira set neben sync-tasks, 0 Ziele verloren, 0 Fehler (vorher 90 von 200). shipped.sha256 nach dem Merge neu geschrieben. Bleibt: ein eigenes Ziel, das wortgleich dem Titel ist, gilt als Platzhalter.
+- **2026-12-23 20:35 · Sascha** — critique Runde 6: beide Funde der Jagd beantwortet, nichts Neues.
+- **2026-12-23 20:35 · Sascha** — waiting: Bug-Hunt-Agent since 21:35
+- **2026-12-23 20:40 · Sascha** — bughunt: change: internal/cli/sync.go:387 - class: a goal or context that only stood in for a missing description is recognised by the ticket title or the task subject as they are NOW, so the older subject is lost once both moved on; example: task "Alpha" gives title and goal "Alpha", a person retitles the ticket "Mine", the task becomes "Gamma" with description "dd": the title becomes "Gamma", the goal stays "Alpha" and "dd" never reaches the ticket. An edge, not a blocker: needs a retitle by a person and a renamed task together. ran: sync-tasks / set title / sync-tasks on a scratch board (exit 0, goal kept the old subject)
+- **2026-12-23 20:40 · Sascha** — bughunt: pre-existing: internal/cli/sync.go:362 - class: ready is worked out from the ticket decoded before the fields were written in the same Mutate, so it describes the state before this sync; every other writer that changes a field ready depends on uses a second Mutate (tickets.go:1331, checklist.go:201 and 278, tui/edit.go:79, tui/external.go:100); example: a mirrored ticket with context and definition of done but no goal gets its goal from the task description, the file keeps "ready: false" while jaira show --json says true. Small: the binary computes readiness live, only a reader of the file sees it. blame: 8081e7daf (before the ticket); ran: sync-tasks with a description on such a ticket, then read the file
+- **2026-12-23 20:40 · Sascha** — hunt report: 2 findings, 1 change (edge, no blocker) and 1 pre-existing, both as notes on ZTP6AP | read whole: none; read as a diff since 1d61c51c8: internal/cli/sync.go, internal/cli/createlane_test.go, core/shipped/shipped.sha256, the other files did not change; go test of internal/cli, core/gate, core/lane, core/shipped passes | not checked: a real parallel edit between Load and the lock, only read; the hunter ran jaira show once unfiltered before loading the skill and saw goal and context in the preview, so this read was not fully blind
+- **2026-12-23 20:40 · Alexander Sacharov** — bughunt: done at 9d09d5464 - 2 findings (1 change, 1 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/gate/create.go core/gate/create_test.go core/lane/boards.go core/lane/lane.go core/lane/newtickets.go core/lane/newtickets_test.go core/lane/order.go core/release/notes/ZTP6AP.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/createlane_test.go internal/cli/lanes.go internal/cli/sync.go internal/cli/tags_test.go internal/cli/tickets.go internal/tui/fitwindow_test.go internal/tui/followup.go internal/tui/model.go internal/tui/newtickets.go internal/tui/newtickets_test.go internal/tui/returnto_test.go internal/tui/settings.go internal/tui/signoff.go scripts/lane-eval/clone.sh
+- **2026-12-23 20:41 · Sascha** — waiting: review lane, neuer Agent since 21:41
+- **2026-12-23 20:46 · Sascha** — review: done at 9d09d5464
+- **2026-12-23 20:47 · Sascha** — report: die drei Rueckgabe-Punkte behoben (Schreibfehler bei lanes remove, Aufgaben ohne Beschreibung in sync-tasks, Sperre fuer die Regel), dazu der Blocker der Jagd: sync-tasks ueberschrieb eine gleichzeitig gesetzte goal/context; upstream/master eingemischt, Branch nach origin gepusht | signoff, context 208k of 1000k, cache warm 60 min | offen, Person: DoD 10 im Terminal ansehen (review-check Schritte 7-11), vier Notizen in review-gaps abwaegen (1 edge, 1 limit, 2 elsewhere)
+- **2026-12-23 21:06 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: internal/cli/sync.go:387 - benennt eine Person das Ticket um und bekommt die Aufgabe danach neuen Betreff und Beschreibung zugleich, bleibt der alte Betreff als Ziel stehen und die Beschreibung fehlt; Loesung: den Platzhalter-Text am Ticket merken (neues Feld, deshalb nicht fix-now)
+- note: limit: internal/cli/sync.go:387 - ein eigenes Ziel, das wortgleich dem Titel ist, gilt als Platzhalter und wird durch die Beschreibung ersetzt
+- note: elsewhere: internal/cli/sync.go:362 - ready wird in Mutate vor dem Schreiben der Felder berechnet, die Datei kann ready: false behalten, obwohl jaira show true sagt; vor diesem Ticket da, neues Ticket
+- note: elsewhere: internal/cli/sync.go:207 - bricht sync-tasks mitten in der Liste ab (etwa ErrNotRecorded nach geschriebener Datei), ist die Zuordnung nicht gespeichert und der naechste Lauf legt diese Tickets doppelt an; nur gelesen, vor diesem Ticket da, neues Ticket
+- **2026-12-23 21:06 · Sascha** — cockpit: accepted by the person, signoff -> done
