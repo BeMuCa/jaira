@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T20:20:10Z
+updated-at: 2026-12-23T20:29:36Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-3431363
@@ -54,7 +54,8 @@ back-count: 1
 
 - [x] Ursache der ~300 s Wartezeit gefunden und als Notiz am Ticket
   proof: Notiz 'Ursache bestaetigt'; Repro auf Windows: held for 5m0.1067481s; Kommentar in core/role/role_test.go TestSpawnOffsetLock
-- [ ] TestSpawnOffsetLock auf windows-latest 3 Läufe hintereinander grün
+- [x] TestSpawnOffsetLock auf windows-latest 3 Läufe hintereinander grün
+  proof: test (windows-latest 0/3) auf PR #305 dreimal hintereinander gruen, Paket core/role ok: https://github.com/BeMuCa/jaira/actions/runs/51424668725/job/158901953294 https://github.com/BeMuCa/jaira/actions/runs/51424668725/job/158912543315 https://github.com/BeMuCa/jaira/actions/runs/51424668725/job/158917533052
 - [x] Der Test toetet spawn.sh erst, wenn der Checkout-Hook nachweislich laeuft, und prueft ohne feste Sekundengrenze, dass der naechste Spawn nicht auf den Hook wartet
   proof: core/role/role_test.go TestSpawnOffsetLock: waitFor(started) vor Process.Kill, danach Stat(ended) statt '> 3 s'
 - [x] Gegenprobe: ohne 9>&- an 'git worktree add' faellt der Test weiterhin
