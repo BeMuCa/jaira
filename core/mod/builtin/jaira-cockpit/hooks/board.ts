@@ -239,6 +239,13 @@ export function stalledOf(lanesJson: string, listJson: string, tabs: readonly Ta
   return out
 }
 
+// The tickets an agent works on right now, by their Herdr tabs; a chat the
+// person opened from the band is no work.
+export function runningOf(listJson: string, tabs: readonly Tab[]): { id: string; lane: string }[] {
+  const busy = new Set(tabs.filter(x => x.agent_status === 'working').map(x => x.label.split('/')).filter(([, kind = '']) => !PERSONS_TABS.has(kind)).map(([id]) => id))
+  return (parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []).filter(x => busy.has(x.handle)).map(x => ({ id: x.handle, lane: x.status }))
+}
+
 // The tickets waiting in a lane a person owns: those of the person this
 // session is (`me`, their name and aliases from `jaira whoami`) or of nobody,
 // counted as waiting for them, and the teammates' apart. Without `me` all

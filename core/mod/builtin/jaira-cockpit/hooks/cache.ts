@@ -86,6 +86,34 @@ export function guard(input: {
   }
 }
 
+// How long before the cache runs out the teamlead is woken to keep it warm,
+// and the least that must be left: a wake that arrives late writes it all anew.
+const NUDGE_AT_MS = 10 * 60_000
+const NUDGE_LATEST_MS = 60_000
+// Wakes in a row with nothing else in between; 0 is none at all.
+export const DEFAULT_NUDGES = 3
+
+// Whether to wake the session now so that its cache lives on. When in doubt
+// not: a wake saved costs one cache write, a wake onto a cold cache is one.
+// `cache` is what the engine itself says of it; each request moves its expiry.
+// A used-up window means the hour is not certain (past it the engine caches
+// for five minutes) and no answer may come at all.
+export function nudgeDue(input: {
+  now: number
+  cache: { isWarm: boolean; expiresAt?: number; ttl: string } | undefined
+  tokens: number
+  threshold: number
+  percentUsed: readonly number[]
+  sent: number
+  limit: number
+}): boolean {
+  const { now, cache, tokens, threshold, percentUsed, sent, limit } = input
+  if (!cache?.isWarm || cache.expiresAt === undefined || cache.ttl !== '1h') return false
+  if (tokens < threshold || sent >= limit || percentUsed.some(p => p >= 100)) return false
+  const left = cache.expiresAt - now
+  return left <= NUDGE_AT_MS && left > NUDGE_LATEST_MS
+}
+
 export function dollars(usd: number): string {
   return usd < 0.01 ? '<$0.01' : `$${usd.toFixed(2)}`
 }

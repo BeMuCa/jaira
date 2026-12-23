@@ -2,13 +2,13 @@ import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResult, Register } from 'claude-code'
 import type { BoardView, CacheState, ThreadTally } from '../types'
 import {
-  acceptTreeFor, asksOfTicket, type Asks, questionsOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
+  acceptTreeFor, asksOfTicket, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type NoteClass, type Option, type Waiting,
 } from './board.ts'
-import { cacheView, dollars, guard, isPersonsPrompt, ttlMs, windowsUsed } from './cache.ts'
+import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
 import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
 import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnscoped, keyOf, listReports, NOTIFICATION,
@@ -146,6 +146,12 @@ let installed: string | undefined
 // The ticket this session carries, read off the line that started it.
 let carrying: { ticket: string; role: Role; lane: string } | undefined
 let lastAnswerAt: number | undefined
+// Whether a line of the cockpit's own woke the session since its last answer:
+// one is enough to keep its cache warm. And the wakes sent for the cache alone
+// since a turn of any other kind, with whether the next turn to end is one.
+let woken = false
+let nudges = 0
+let nudging = false
 let startedAt = 0
 let totals: Totals = emptyTotals()
 let turn = 0
@@ -446,11 +452,15 @@ async function takeAside($: EngineInterface): Promise<{ line: string; undo: () =
 // this mod on it, so what went by meanwhile is added here.
 // undo: what was marked as said for this line, taken back where it never entered.
 async function wake($: EngineInterface, text: string, undo?: () => Promise<void>): Promise<void> {
+  // Before any wait, so that keepWarm sends none beside it.
+  const before = woken
+  woken = true
   const aside = await takeAside($)
   try {
     const r = await $.prompt.submit({ text: aside === undefined ? text : `${text}\n${aside.line}` })
     if (r.drop === undefined) return
   } catch {}
+  woken = before
   await aside?.undo()
   await undo?.().catch(() => undefined)
 }
@@ -772,19 +782,75 @@ async function wakeForQuestions($: EngineInterface): Promise<void> {
   })
 }
 
+// Wakes the teamlead shortly before its prompt cache runs out, while a ticket
+// it is the parent session of is worked on or waits with a question: reading
+// the cache once more costs far less than writing it anew. Only an idle
+// session: a turn that runs reads the cache itself, and an open dialog is the
+// person's.
+async function keepWarm($: EngineInterface, threshold: number, limit: number): Promise<void> {
+  if (await carries($)) return
+  const look = lastLook
+  const at = await $.clock.now()
+  // A board that could not be read says nothing about what runs now.
+  if (!board || look === undefined || at - look.at > 2 * 60_000 || !(await isNudgeDue($, threshold, limit))) return
+  const { dir } = board
+  const own = `uds:${await $.env.get('CLAUDE_CODE_MESSAGING_SOCKET')}`
+  const mine = async <T extends { id: string }>(rows: T[]) => {
+    const parents = await Promise.all(rows.map(x => parentOf($, dir, x.id)))
+    return rows.filter((_, i) => parents[i] === own)
+  }
+  const running = await mine(look.boards.flatMap(b => runningOf(b.list, look.tabs)))
+  // Only a question told here before: a new one comes by its own line.
+  const asked: { id: string; question: string }[] = []
+  for (const a of await mine(look.boards.flatMap(b => questionsOf(b.list, me)))) {
+    if (await isMarked($, await askedKey($, a.id), told => told === a.question)) asked.push(a)
+  }
+  if (running.length + asked.length === 0) return
+  const records = await readRecords($).catch(() => [])
+  const still = await mine(look.boards.flatMap(b => stalledOf(b.lanes, b.list, look.tabs, at, id => carrierOf(records, id)?.lastAnswerAt)))
+  // Asked again last, with no wait between it and the sending: meanwhile the
+  // person may have started a turn, or another line may have woken the session.
+  if (!(await isNudgeDue($, threshold, limit))) return
+  const before = woken
+  woken = true
+  nudges++
+  nudging = true
+  const r = await $.prompt.submit({ text: t.toSessionWarm({ running, still, asked }) }).catch(() => undefined)
+  if (r !== undefined && r.drop === undefined) return
+  woken = before
+  nudges--
+  nudging = false
+}
+
+async function isNudgeDue($: EngineInterface, threshold: number, limit: number): Promise<boolean> {
+  const usage = await $.session.usage()
+  const now = await $.clock.now()
+  const { state } = await $.session.info()
+  return state?.status === 'idle' && !woken && nudgeDue({
+    now, cache: usage.promptCache, threshold, limit, sent: nudges,
+    tokens: usage.context.tokens ?? 0, percentUsed: usage.rateLimits.map(w => w.percentUsed),
+  })
+}
+
 // The minute's steps, one after the other: one that fails does not take the
 // next with it.
-async function eachMinute($: EngineInterface): Promise<void> {
+async function eachMinute($: EngineInterface, threshold: number, nudgeLimit: number): Promise<void> {
   await refreshBoard($).catch(() => undefined)
   await wakeForStalled($).catch(() => undefined)
   await wakeForQuestions($).catch(() => undefined)
+  await keepWarm($, threshold, nudgeLimit).catch(() => undefined)
   await reapMerged($).catch(() => undefined)
+}
+
+// The address of the session a ticket reports to; '' for none.
+async function parentOf($: EngineInterface, dir: string, id: string): Promise<string> {
+  return (await noteOn($, dir, id, 'parent session'))?.text.split(/\s/)[0]?.replace(/`/g, '') ?? ''
 }
 
 // Whether the ticket's parent session is another one and still listens: what
 // the board shows about the ticket is then that session's to hear.
 async function othersToTell($: EngineInterface, dir: string, id: string): Promise<boolean> {
-  const parent = (await noteOn($, dir, id, 'parent session'))?.text.split(/\s/)[0]?.replace(/`/g, '') ?? ''
+  const parent = await parentOf($, dir, id)
   const socket = parent.replace(/^uds:/, '')
   return parent.startsWith('uds:') && socket !== (await $.env.get('CLAUDE_CODE_MESSAGING_SOCKET')) && await $.fs.exists(socket).catch(() => false)
 }
@@ -2529,7 +2595,7 @@ async function workPlace($: EngineInterface, b: { dir: string; repo: string }, i
 async function spawnWorker($: EngineInterface, script: string[], id: string, place: Place): Promise<{ ok: true; pane: string; parentWhy: string } | { ok: false; err: string; parentWhy: string }> {
   // The newest 'parent session: <address>' note — what a worker writes the
   // first time it reads its --parent — names the ticket's teamlead.
-  const noted = (await noteOn($, place.root, id, 'parent session'))?.text.split(/\s/)[0]?.replace(/`/g, '') || undefined
+  const noted = (await parentOf($, place.root, id)) || undefined
   // This session only by a socket whose file is still there (T5QN9P).
   const socket = await $.env.get('CLAUDE_CODE_MESSAGING_SOCKET')
   const own = socket && await $.fs.exists(socket).catch(() => false) ? socket : undefined
@@ -3097,6 +3163,7 @@ const PLUGIN = 'jaira-cockpit'
 export const register: Register = (on, options) => {
   const threshold = typeof options.cacheGuardTokens === 'number' ? options.cacheGuardTokens : 30_000
   const usdPerMTok = typeof options.usdPerMTok === 'number' ? options.usdPerMTok : 5
+  const nudgeLimit = typeof options.cacheWakes === 'number' ? options.cacheWakes : DEFAULT_NUDGES
   // The share of a model's window, in percent, past which a ticket's next
   // round goes to a new worker.
   const share = typeof options.workerContextShare === 'number' ? options.workerContextShare : DEFAULT_CONTEXT_SHARE
@@ -3156,7 +3223,7 @@ export const register: Register = (on, options) => {
     await refreshHeld($)
     // The board moves while nobody types; the countdown moves with the clock.
     $.clock.every(60_000, () => {
-      void eachMinute($)
+      void eachMinute($, threshold, nudgeLimit)
       void refreshHeld($)
       void refreshPrs($)
       void syncThreads($)
@@ -3225,6 +3292,9 @@ export const register: Register = (on, options) => {
     if (e.agentId !== undefined) return result
     if (result.usage !== undefined) totals = add(totals, result.usage)
     lastAnswerAt = await $.clock.now()
+    if (e.reason === 'answer') woken = false
+    if (!nudging) nudges = 0
+    nudging = false
     turn++
     await writeRecord($)
     if (await carries($)) return result
