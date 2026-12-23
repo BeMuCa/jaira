@@ -883,6 +883,33 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   `.jaira/summary.md` (or `~/.jaira/summary.md`) says in your own words what
   your reader's system needs: its markup, a comment per day, hours split by
   customer.
+- A teamlead can run single workers on another machine that Herdr reaches
+  (`hc machine ls`), so heavy tests stay off your computer and work goes on
+  while it is off. Nothing leaves your computer until you allow it in
+  `~/.jaira/settings.json`: the machine, how many workers may run there at
+  once, and for each project — the folder name of its main checkout here — the
+  clone there:
+
+  ```json
+  "server": {
+    "machine": "build",
+    "max-workers": 2,
+    "projects": { "shop": "~/projects/shop" }
+  }
+  ```
+
+  The machine needs git, flock, hc, Claude Code, jaira with
+  `jaira roles install --global`, and a clone it can push from; a start names
+  everything that is missing and installs nothing. The worker's questions
+  reach the teamlead over the ticket, and `reap.sh` clears away there too,
+  which needs `gh` or `glab` logged in there. Answering 'Trust this folder?'
+  and choosing the permission mode there stay with you. The tab, and the tabs
+  the worker opens itself, carry the label `herdr.space` of the tab the
+  teamlead runs in, by which the Herdr App shows them; started outside the
+  app, they are found with `hc attach <machine>/<terminal>` only. The
+  clone there is recognised by its remotes, over https or ssh alike. The
+  cockpit's Give back hands such a ticket to its worker there, or starts a new
+  one there; while the machine does not answer, the ticket stays where it is.
 - Every question either of them puts to you comes as a choice of two to four
   options, the recommended one first, rather than a paragraph to answer.
 - `jaira roles list` shows the roles the binary you run carries.

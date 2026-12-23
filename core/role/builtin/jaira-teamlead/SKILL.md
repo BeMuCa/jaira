@@ -281,6 +281,51 @@ Several tickets means several dispatchers, each in its own tab or started in one
 message so they run at once. Two dispatchers must never be given tickets that
 share files.
 
+## Here, or on the person's server
+
+The person can allow a second machine in `~/.jaira/settings.json`.
+`jaira roles list --json` says whether for this project: `server.machine` names
+it, `server.refused` says why not. Read it per ticket. The first rule that fits
+decides:
+
+1. The person said where: there. A machine that is not allowed stays refused;
+   say so.
+2. `server.refused` is not empty, or the start says `no room`: here.
+3. The ticket needs a screen, Windows, a live cockpit, or a tool the machine
+   lacks: here.
+4. This computer is overloaded, or the work runs through the night: the
+   machine.
+5. Otherwise: here.
+
+Tell the person in one line where and why: "AB12CD runs on <machine>, because
+the work goes on overnight".
+
+```bash
+S=.claude/skills/jaira-dispatcher/scripts      # ~/.claude/skills/... when installed globally
+$S/spawn.sh --on <machine> <slug> <ticket-id> worker   # prints <machine>/<terminal>
+$S/server.sh watch                                     # with run_in_background
+$S/server.sh answer <ticket-id> "<the answer>"
+```
+
+- It starts a `jaira-worker`, whatever `dispatch` says. Give the person
+  `<machine>/<terminal>`, and every line the start wrote on stderr that asks
+  something of them. 'Trust this folder?' and the permission mode there are
+  theirs: never type into that dialog.
+- Missing tools are named in one message. Installing them is the person's call.
+- `watch` ends when a worker asks, waits at a dialog, reaches a person's lane,
+  loses its tab or stands idle for 30 minutes, and costs nothing until then.
+  In a person's lane it brings the pushed branch into a worktree here: accept,
+  pull request and `reap.sh` go on from that one. Act on its line, then start
+  it again. After a restart of your session, start it again too, and look at
+  the tickets' `question` once yourself: it says each thing only once.
+- A question there is yours to answer or to take to the person, as any other.
+  `answer` puts it on the ticket, sends it and clears the question.
+- `reap.sh` clears away there as well; `kept on <machine>` is a line for the
+  person.
+- The cockpit's Give back hands the ticket to its worker there, or starts a new
+  one there, and says which. One you send back yourself: move it, then `answer`
+  while the tab lives; once the tab is gone, `spawn.sh --on` again.
+
 ## No code reaches signoff without a bug hunt
 
 Before a ticket that changed code goes to its review and on to a person, a

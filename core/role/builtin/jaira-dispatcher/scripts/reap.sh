@@ -59,6 +59,11 @@ whose forge does not answer, keeps every ticket: 'kept <ticket>: <repo>:
 <reason>'. Under .jaira/pr none, landing on the default branch is what counts
 there too.
 
+Workers started with 'spawn.sh --on <machine>' have their tabs, worktrees and
+branches there: this then runs the reap.sh installed there, by the same rules,
+and prints its lines as '<machine>: ...'. A machine that does not answer keeps
+everything: 'kept on <machine>: ...'.
+
   --dry-run   Print what would be closed and removed, change nothing. With
               .jaira/repos also 'merged <ticket>: <repo>, ...', the
               repositories whose merge counted.
@@ -136,8 +141,14 @@ if [ "${HERDR_ENV:-}" != 1 ] && [ -n "${HC_TERMINAL_ID:-}" ] \
 fi
 common="$(git -C "$root" rev-parse --git-common-dir)"
 panes="$(cd "$root" && cd "$common" && pwd -P)/jaira/panes"
+# Workers started on another machine (spawn.sh --on) are cleared away there, by
+# the reap.sh there. Last, and with the lock let go: a slow machine holds up
+# nothing here.
+elsewhere() {
+  if ls "${panes%/panes}/server"/* >/dev/null 2>&1; then "$here/server.sh" reap ${dry:+--dry-run} "$root" || true; fi
+}
 # No record, nothing to ask the forge about: the round costs nothing.
-ls "$panes"/* >/dev/null 2>&1 || exit 0
+ls "$panes"/* >/dev/null 2>&1 || { elsewhere; exit 0; }
 # One run at a time per repository: every person's cockpit and every teamlead
 # start this, and two runs ask the forge twice and race each other over
 # 'git worktree remove'. The lock is flock on reap.lock, held through fd 9 for
@@ -843,4 +854,6 @@ for t in $tickets; do
   [ -n "$dry$failed" ] || rm -f "${gone[@]+"${gone[@]}"}"
 done
 } 9>&-
+[ -n "$dry" ] || exec 9>&-
+elsewhere
 exit 0

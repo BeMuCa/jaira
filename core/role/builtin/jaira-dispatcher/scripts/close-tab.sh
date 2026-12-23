@@ -31,7 +31,10 @@ finishes.
 It closes only when all of these hold, and otherwise prints
 'kept <ticket>: <reason>' and closes nothing:
   - --parent names a session: without one the report is in this tab, and
-    closing it would take the report with it. A uds: address must exist.
+    closing it would take the report with it. A uds: address must exist. The
+    word 'ticket' - a worker started from another machine, whose report is on
+    the ticket - asks that HEAD is on a remote instead: nobody there sees a
+    branch that only this machine has.
   - the ticket sits in a lane a person owns (one that takes a question, or
     one only a person moves work out of) or in the terminal lane,
   - the ticket has no open question: a worker waiting for an answer stays,
@@ -90,6 +93,7 @@ fi
 window="${JAIRA_CACHE_WINDOW:-3600}"
 case "$window" in ''|*[!0-9]*) echo "JAIRA_CACHE_WINDOW must be seconds, not '$window'" >&2; exit 2 ;; esac
 
+here="$(cd "$(dirname "$0")" && pwd)"
 kept() { echo "kept $t: $*"; exit 0; }
 # What this script did not foresee - a 'jaira json get' that refuses (an older
 # jaira without --default), a tool that is gone - keeps the tab too, instead of
@@ -105,6 +109,9 @@ if [ -z "$reap" ]; then
 fi
 
 root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || kept "$dir is not in a git repository"
+if [ "$parent" = ticket ] && [ -z "$(git -C "$root" for-each-ref --contains HEAD refs/remotes)" ]; then
+  kept "the branch is not pushed: push it, then run this again"
+fi
 
 rc=0; shown="$(jaira -C "$root" show "$t" --json 2>/dev/null)" || rc=$?
 # Filed away by 'jaira logbook': off the board, which is done for reap.
@@ -116,23 +123,14 @@ board="$(jaira json get board --default "" <<<"$shown")"
 question="$(jaira json get question --default "" <<<"$shown")"
 [ -z "$question" ] || kept "the ticket has an open question"
 
-# The lane's kind, off the ticket's own board.
-lanes="$(jaira -C "$root" lanes ${board:+--board "$board"} --json 2>/dev/null)" || kept "jaira lanes failed"
-persons=""; terminal="$filed"
-for i in $(seq 0 99); do
-  [ -z "$filed" ] || break
-  id="$(jaira json get "lanes.$i.id" --default "" <<<"$lanes")"
-  [ -n "$id" ] || break
-  [ "$id" = "$lane" ] || continue
-  for k in human_exit requires_question terminal; do
-    [ "$(jaira json get "lanes.$i.$k" --default false <<<"$lanes")" = true ] || continue
-    persons=1; [ "$k" != terminal ] || terminal=1
-  done
-  break
-done
-[ -n "$persons$terminal" ] || kept "the ticket is in $lane, not with a person"
+terminal="$filed"
+if [ -z "$filed" ]; then
+  # In quotes and before the kept below: a failure here is no lane's answer.
+  kind="$("$here/person-lane.sh" "$root" "$board" "$lane")" || kept "jaira lanes failed"
+  [ "$kind" != terminal ] || terminal=1
+  [ -n "$kind" ] || kept "the ticket is in $lane, not with a person"
+fi
 
-here="$(cd "$(dirname "$0")" && pwd)"
 d="$("$here/uncommitted.sh" "$root")" || kept "git status failed in $root"
 [ -z "$d" ] || kept "uncommitted changes: $d"
 

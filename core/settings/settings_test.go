@@ -608,3 +608,57 @@ func TestUpdateDropsAKnownKeyInAnyCase(t *testing.T) {
 		t.Fatalf("after emptying: %+v, want no language and remote upstream", s)
 	}
 }
+
+// The server entry allows a machine for the projects it names and nothing
+// else; one that is not whole allows nothing and says why. Whatever it holds,
+// the settings beside it are read, and a settings screen leaves it as it was.
+func TestServerForAllowsOnlyWhatTheEntryNames(t *testing.T) {
+	for name, c := range map[string]struct{ entry, main, clone, why string }{
+		"allowed":            {`{"machine":"build","max-workers":2,"projects":{"my.shop":"~/a b/shop"}}`, "/src/my.shop", "~/a b/shop", ""},
+		"no entry":           {`null`, "/src/shop", "", `no "server" entry`},
+		"other project":      {`{"machine":"build","max-workers":2,"projects":{"a":"~/a"}}`, "/src/shop", "", `project "shop" is not under`},
+		"no project":         {`{"machine":"build","max-workers":2,"projects":{"":"~/a",".":"~/a"}}`, "", "", "not in a board"},
+		"no limit":           {`{"machine":"build","projects":{"shop":"~/a"}}`, "/src/shop", "", "allows no workers"},
+		"no machine":         {`{"max-workers":2,"projects":{"shop":"~/a"}}`, "/src/shop", "", "names no machine"},
+		"machine is a flag":  {`{"machine":"--on","max-workers":2,"projects":{"shop":"~/a"}}`, "/src/shop", "", "names no machine"},
+		"machine with space": {`{"machine":"a b","max-workers":2,"projects":{"shop":"~/a"}}`, "/src/shop", "", "names no machine"},
+		"relative clone":     {`{"machine":"build","max-workers":2,"projects":{"shop":"a"}}`, "/src/shop", "", "absolute path"},
+		"wrong type":         {`"build"`, "/src/shop", "", "does not parse"},
+		"limit is a word":    {`{"machine":"build","max-workers":"two","projects":{"shop":"~/a"}}`, "/src/shop", "", "does not parse"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("JAIRA_HOME", home)
+			path := filepath.Join(home, "settings.json")
+			if err := os.WriteFile(path, []byte(`{"remote":"upstream","server":`+c.entry+`}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := settings.Load()
+			if s.Remote != "upstream" {
+				t.Fatalf("the entry cost the remote: %q", s.Remote)
+			}
+			machine, clone, max, why := s.ServerFor(c.main)
+			if clone != c.clone || c.why == "" && (machine != "build" || max != 2 || why != "") ||
+				c.why != "" && (machine != "" || max != 0 || !strings.Contains(why, c.why)) {
+				t.Errorf("got %q %q %d %q", machine, clone, max, why)
+			}
+			if _, err := settings.Update(func(s *settings.Settings) { s.Dispatch = settings.DispatchWorker }); err != nil {
+				t.Fatal(err)
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var now map[string]json.RawMessage
+			var got, want any
+			if err := json.Unmarshal(b, &now); err != nil {
+				t.Fatal(err)
+			}
+			_ = json.Unmarshal(now["server"], &got)
+			_ = json.Unmarshal([]byte(c.entry), &want)
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("after Update the entry is %s, was %s", now["server"], c.entry)
+			}
+		})
+	}
+}

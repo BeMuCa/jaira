@@ -218,6 +218,9 @@ type World = {
   // What went to another session, and why it is refused there.
   sent: { to: unknown; text: string }[]
   sendFails?: string
+  // What server.sh answers to its arguments; '!' + text fails.
+  // '!3 ' + text exits 3: no worker runs there.
+  server?: (args: string[]) => string
   // Parents spawn.sh refuses as no session listening there (exit 2).
   deadParents?: string[]
 }
@@ -249,6 +252,7 @@ const MESSAGE = (title: string) =>
 // as well, without the ticket on its disk: every press must pass it by.
 const WORKTREES = 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n\nworktree /.herdr/worktrees/repo/review-feat-mg677r\nHEAD 2\nbranch refs/heads/review/feat/mg677r\n\nworktree /.worktrees/repo-mg677r\nHEAD 2\nbranch refs/heads/feat/mg677r\n'
 const SPAWN = '/repo/.claude/skills/jaira-dispatcher/scripts/spawn.sh'
+const SERVER = SPAWN.replace('spawn.sh', 'server.sh')
 // The release cache jaira writes under ~/.jaira, HOME being /home/a.
 const CACHE = '/home/a/.jaira/update-check.json'
 
@@ -458,6 +462,11 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       return { value: { exitCode: 2, stdout: '', stderr: `--parent ${p}: no session listens there. Leave --parent out`, isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (args[0] === SPAWN) return ok('w1:p42\n')
+    if (args[0] === SERVER) {
+      const a = w.server?.(args.slice(1)) ?? ''
+      if (a.startsWith('!3 ')) return { value: { ...refuse(a.slice(3)).value, exitCode: 3 } }
+      return a.startsWith('!') ? refuse(a.slice(1)) : ok(a)
+    }
     const diskId = w.diskId ?? 'MG677R'
     if (cmd === 'jaira' && ['move', 'note', 'set', 'dod'].includes(args[0]!) && args[1] === diskId && w.disk[here] === 'ref-only') return refuse(`jaira: ${diskId}: ticket: on its ref and not on your disk; pull it first`)
     if (cmd === 'jaira' && ['move', 'note', 'set', 'dod'].includes(args[0]!) && args[1] === diskId && w.disk[here] === 'behind') return refuse(`jaira: ${diskId}: the file here is older than its ref (stale_file); jaira pull ${diskId}`)
@@ -2809,6 +2818,78 @@ describe('give back', () => {
     expect(await pane.find({ type: 'Text', text: /MG677R moved to in-progress, but the note with your reason was not written: jaira: ticket file is locked/ })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: /jaira note MG677R 'Given back from signoff: der Branch fehlt im Schluessel'/ })).toBeDefined()
     expect(ran(w, 'herdr', 'pane', 'send-text', 'w1:p9')).toHaveLength(1)
+  })
+
+  // By the record spawn.sh --on left, its worker runs on another machine: the
+  // local tabs are never asked, and server.sh alone finds or starts it there.
+  const THERE = '/repo/.git/jaira/server/MG677R'
+  for (const [name, answer, whom] of [['its worker there', 'old build/t1', 'the old worker'], ['a new worker there', 'AB: a note\nnew build/t2', 'a new worker']] as const) {
+    test(`a ticket that runs on another machine goes back to ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      w.files.set(THERE, 'machine=build\n')
+      w.server = args => (args.includes('--check') ? 'build' : `${answer}\n`)
+      await startSession($)
+      await giveBack($, w)
+      const told = ran(w, 'bash', SERVER)
+      expect(told.map(r => r.slice(2, 7))).toEqual([['tell', '--root', '/repo', '--check', 'MG677R'], ['tell', '--root', '/repo', '--start', 'MG677R']])
+      expect(told[1]?.[7]).toStartWith('[jaira-cockpit] Ticket MG677R came back from signoff to in-progress. Reason: der Branch fehlt im Schluessel')
+      // Asked before the move, told after the note.
+      const at = (what: (r: string[]) => boolean) => w.ran.findIndex(what)
+      expect(at(r => r[1] === SERVER)).toBeLessThan(at(r => r[0] === 'jaira' && r[1] === 'move'))
+      expect(at(r => r.includes('--start'))).toBeGreaterThan(at(r => r[0] === 'jaira' && r[1] === 'note'))
+      expect(ran(w, 'bash', SPAWN)).toEqual([])
+      expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
+      const where = answer.split(' ').at(-1)
+      expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toBe(`cockpit: given back to ${whom} - its worker runs on another machine, in ${where}`)
+    })
+  }
+
+  test('a machine that does not answer keeps the ticket in signoff, and one line says so', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.files.set(THERE, 'machine=build\n')
+    w.server = () => '!server.sh: build does not answer (unreachable): nothing noted, nothing sent'
+    await startSession($)
+    await giveBack($, w)
+    expect(ran(w, 'jaira', 'move', 'MG677R')).toEqual([])
+    expect(ran(w, 'jaira', 'note')).toEqual([])
+    expect(w.opened.at(-1)).toEqual({ id: 'cockpit-message', title: 'Give back MG677R failed', focus: true })
+    const pane = await $.ui.mount(MESSAGE('Give back MG677R failed'))
+    expect(await pane.find({ type: 'Text', text: /build does not answer \(unreachable\)/ })).toBeDefined()
+  })
+
+  test('decided elsewhere while the machine was asked: the ticket is not moved again', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.files.set(THERE, 'machine=build\n')
+    w.server = () => {
+      w.tickets = [{ ...SIGNOFF, status: 'done' }, HUMAN, WORKING]
+      return 'build'
+    }
+    await startSession($)
+    await giveBack($, w)
+    expect(ran(w, 'bash', SERVER)).toHaveLength(1)
+    expect(ran(w, 'jaira', 'move', 'MG677R')).toEqual([])
+    expect(ran(w, 'jaira', 'note')).toEqual([])
+    const pane = await $.ui.mount(MESSAGE('Give back MG677R failed'))
+    expect(await pane.find({ type: 'Text', text: /no longer in signoff but in done/ })).toBeDefined()
+  })
+
+  test('refused there after all: nobody has it, and that is said for sure', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.files.set(THERE, 'machine=build\n')
+    w.server = args => (args.includes('--check') ? 'build' : '!3 server.sh: build: no room: 2 of 2 workers are open there')
+    await startSession($)
+    await giveBack($, w)
+    expect(w.toasts.at(-1)).toBe('MG677R back in in-progress; no worker started: build: no room: 2 of 2 workers are open there')
+  })
+
+  test('a worker there not reached after the move: told to look there first, nobody started here', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.files.set(THERE, 'machine=build\n')
+    w.server = args => (args.includes('--check') ? 'build' : '!server.sh: not delivered to build/t1 (blocked)')
+    await startSession($)
+    await giveBack($, w)
+    expect(ran(w, 'bash', SPAWN)).toEqual([])
+    expect(w.toasts.at(-1)).toBe('MG677R back in in-progress; not delivered to build/t1 (blocked) - look there before you start a worker')
   })
 
   test('past half of its window a new worker takes the round', async ($, on) => {
@@ -8873,6 +8954,20 @@ describe('Accept in the middle of the board hands the ticket to a worker', () =>
     }
   }
 
+  test('a ticket on another machine: Accept into a lane an agent works asks the machine first', async ($, on) => {
+    const w = midBoard(on)
+    w.files.set('/repo/.git/jaira/server/K7P2QX', 'machine=build\n')
+    w.server = () => '!server.sh: build does not answer'
+    await startSession($)
+    await acceptIt($, w)
+    expect(ran(w, 'jaira', 'move').filter(r => !r.includes('--dry-run'))).toEqual([])
+    expect(spawns(w)).toEqual([])
+    w.server = args => (args.includes('--check') ? 'build' : 'old build/t1')
+    await acceptIt($, w)
+    expect(ran(w, 'jaira', 'move').filter(r => !r.includes('--dry-run'))).toHaveLength(1)
+    expect(note(w)).toContain('goes on with the old worker - its worker runs on another machine, in build/t1')
+  })
+
   test('a spawn.sh that fails with its tab up: everybody is told to look there first, nobody that no worker runs', async ($, on) => {
     const w = midBoard(on)
     w.spawnFails = 'claude did not come up'
@@ -9091,6 +9186,23 @@ describe('answering an open question on the card (6E52FW)', () => {
     expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
     expect(w.submitted.at(-1)).toContain('no worker runs - carry it on')
   })
+
+  for (const [name, answer, line] of [['typed into its tab there', 'old build/t1', 'typed into build/t1; forward nothing'], ['not reached there', '!server.sh: build does not answer', 'its worker still runs but was not reached (build does not answer)'], ['none runs there', '!3 server.sh: no worker runs on build', 'no worker runs - carry it on']] as const) {
+    test(`an answer for a worker on another machine: ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      w.files.set('/repo/.git/jaira/server/K7P2QX', 'machine=build\n')
+      w.server = () => answer
+      await startSession($)
+      await (await $.ui.mount(BAND)).press({ key: 'answer-K7P2QX' })
+      await (await $.ui.mount(EXPLANATION('Answer on K7P2QX'))).press({ key: 'pick-K7P2QX-1' })
+      await w.clock.settle()
+      const told = ran(w, 'bash', SERVER)
+      expect(told).toHaveLength(1)
+      expect(told[0]?.slice(2, 6)).toEqual(['tell', '--root', '/repo', 'K7P2QX'])
+      expect(told[0]?.[6]).toContain('the person answered your question: 1) Yes')
+      expect([...w.submitted, ...inPassing(w)].join('\n')).toContain(line)
+    })
+  }
 
   test('a worker at an approval dialog is never typed into', async ($, on) => {
     const w = world(on, { herdr: true, store: carrier })
