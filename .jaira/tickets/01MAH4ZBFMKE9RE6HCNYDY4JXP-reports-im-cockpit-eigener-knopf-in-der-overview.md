@@ -1,7 +1,7 @@
 ---
 id: 01MAH4ZBFMKE9RE6HCNYDY4JXP
 title: "Reports im Cockpit: eigener Knopf in der Overview, je Ticket oder alle, mit Uebersetzung auf Knopfdruck"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,40 +17,57 @@ tags:
   - cockpit
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 832b0ab8110d136356ff89c0d84447dcc5c90635
+  - 0630b68f37fc24472c44612a24a670209f7885fa
+  - 764b2c5e0fb5ce7c36a6bbbfd3398458f5e547b9
+  - 9624d19c260e768898bc948f9fa103d8b28d4070
+  - 7f086347815c2fa826a7b15201b76bd55e6e05b7
+  - 1031199f7091873c26ce22745bad7e2c1f5bdb0e
+  - b45645881e69f295fcfda7d6ff317f56db429be8
+  - fda55501866696da80f5271edf57c3d9ad524fbf
+  - fd62df252c691534197d264f1e37e6ad2da7429b
 created-at: 2026-12-23T09:51:00Z
-updated-at: 2026-12-23T13:04:37Z
+updated-at: 2026-12-23T13:27:26Z
 updated-by: Sascha
-claimed-by: NX2CFP-915003
-claimed-at: 2026-12-23T12:34:14Z
+claimed-by: NX2CFP-3604861
+claimed-at: 2026-12-23T13:12:37Z
 outcome-what: "Reports-Knopf im Kopf der Overview oeffnet ein Fenster: Liste der Tickets mit Berichten, ein Ticket oder alle (neueste zuerst, zehn auf einmal, hoechstens so viel wie die Engine zeichnet; '+n older' blaettert weiter, 'Newest' zurueck), ungelesene mit 'new', Translate je Bericht auf Knopfdruck, die Uebersetzung liegt am Bericht; je Projekt bleiben hoechstens 500.000 Zeichen Uebersetzungen, die zuletzt gemachten. '<n> waiting for <Person>' steht in der Overview statt im Band. Das Band hat keine Leerzeilen und keine Ueberschrift mehr, jede Zeile bleibt eine Zeile. 'Execute still at work' verschwindet, sobald das Ticket die Lane wechselt oder Execute endet."
 outcome-why: "Das Fenster war nur ueber 'Held back:' erreichbar und danach nicht wiederzufinden, die Berichte standen in drei Sprachen, und das Band war zu hoch. Die Uebersetzungen zaehlten in keiner Grenze des Speichers mit und konnten ihn fuellen."
 outcome-resolves: "Die Person findet die Berichte jederzeit wieder, je Ticket oder alle, und liest sie in ihrer Sprache, ohne dass Uebersetzungen einen neuen Bericht verdraengen; das Band braucht 2 statt 6 bis 7 Zeilen."
-review-summary: "none"
+review-summary: "Full review of the whole diff at fd62df252 (189 changed lines since the last review, too many for a delta). The Overview's head has a Reports button, there with or without reports. It opens a window with the list of tickets that have reports, one ticket's reports, or all of them, newest first, read ones too; unread ones say 'new'. Translate asks Haiku once per report, only on a press, and keeps the answer on the report; Original brings the text back, a failed call leaves the original and a line says so. New since the last review: a project keeps at most 500,000 characters of translations, the latest made, and makes room before it writes, so translations no longer fill the store. A view holds at most 60,000 characters of originals, so the engine draws what is marked read; '+n older' goes on to the next ones and 'Newest' leads back. The band above the prompt lost its blank lines, its heading and the teammates' button (now in the Overview's Queue tab), and 'Execute still at work' leaves once the ticket changed lane or the step ended."
 round: 9
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: none
-test-verdict: "pass: at fda555018 the whole cockpit suite green (1187 tests in 5 parallel parts, exit 0), go build and the core/mod, core/release, core/shipped tests green; DoD 10 checked in the tree; both new tests fail when their fix is taken out. Exercised: a full store that takes the new translation once the old ones are gone, one ticket with 30 reports of 15,000 translated characters (30 calls, all kept); round before: a store that refuses, a report arriving while translations are dropped. No live terminal this round"
-hunt-verdict: "fail: a view of more than 100,000 characters is not drawn whole, yet all its reports count as read, and '+n older' at its end cannot be reached"
-review-verdict: "accept: every definition-of-done item is met, both edges of the last review are closed, and there is no blocker"
-review-round: 6
+review-gaps: |-
+  note: edge: register.tsx:513 olderReports - where '+n older' goes on to other reports instead of adding some, the line '4 reports could not be translated and stand here as written' and 'translating…' of the ones before stay, over reports nobody asked to translate; the originals stand and nothing is lost; fix: reset busy and failed and raise reportsPress where it goes on
+  note: edge: filter.ts:131 VIEW_CHARS - a view is measured by its originals, so translations more than about 1.6 times as long (Chinese into German) run past the 100,000 characters drawn, and the last lines with '+n older' are missing until Original is pressed; between European languages it fits; needs a choice: a smaller VIEW_CHARS, or accept it
+  note: limit: the 500,000 characters of translations are per project, while the 4 MiB store is one for all projects on the machine
+  note: limit: a report that arrives while the Reports window shows its place in the view is marked read at once, so the teamlead's next report call answers "Nothing new"; what the window shows counts as read, as the ticket decided
+  note: limit: a report kept by another session appears as new and read in the open window at the next minute, not at once
+  note: elsewhere: README.md "The cockpit" still says a waiting ticket has Accept and Give back in the frame; since 2V50Y5 the row has one button, Acceptance; new ticket
+test-verdict: "pass: at fd62df252 the whole cockpit suite green (1191 tests in 8 parallel parts, exit 0), go build and the core/mod, core/release, core/shipped tests green; DoD 10 and 11 checked in the tree. Exercised: all reports and one ticket with 12 reports of 12,000 and 30 of 4,000 characters, every one reached, read only once drawn, views under 100,000 characters also translated; a full store; earlier this round: a store that refuses, a report arriving while translations are dropped. No live terminal this round"
+hunt-verdict: "pass: bughunt done at fd62df252, 2 change (both edges, no blocker, notes for the review), 0 pre-existing"
+review-verdict: "accept: every definition-of-done item is met, the returned store-size finding is closed, and there is no blocker; two small edges are left"
+review-round: 9
 review-check: |-
   1. In a terminal at least 120 columns wide run: cd /home/alex/projects/.worktrees/jaira-dy4jxp && claude --plugin-dir core/mod/builtin/jaira-cockpit
   2. Look at the frame above the prompt: no blank lines, no heading "Waiting for you", no "<n> waiting for Berk".
-  3. Press Overview. The head shows Queue, Log, Workers, Reports, Close; if a teammate has waiting tickets, the Queue tab starts with "<n> waiting for <name>". Press that line: the tickets unfold.
-  4. Press Reports. You see one row per ticket with its number of reports, or "No agent reports kept for this project yet."
+  3. Press Overview. The head shows Queue, Log, Workers, Reports, Close. If a teammate has waiting tickets, the Queue tab starts with "<n> waiting for <name>"; press it and the tickets unfold.
+  4. Press Reports. You see one row per ticket with its number of reports, or a sentence that none are kept yet.
   5. Press a ticket. Its reports show whole, unread ones with a yellow "new". Press Back to list: the row no longer says "new".
-  6. Press All reports. Newest is on top; with more than ten there is "+n older" at the end.
-  7. Press Translate (needs "language" in ~/.jaira/settings.json; without it there is no button). While it says "translating…", press "+n older": the translations still appear, and the older reports stand as written with Translate beside Original.
-  8. Press Original: the first text is back. Press Translate again: what was translated is there at once.
-  9. The failed translation and the vanishing "still at work" line cannot be forced by hand; tests cover them: cd core/mod/builtin/jaira-cockpit && claude plugin test . ends with 0 fail (about 3 minutes).
+  6. Press All reports. The newest is on top. If "+n older" stands at the end, press it: older reports come. If the button Newest appears in the head, press it: the newest are back.
+  7. Press Translate (needs "language" in ~/.jaira/settings.json; without it there is no button). The reports turn into your language one after another.
+  8. Press Original: the first text is back. Press Translate again: the translations are there at once.
+  9. The size limits, a failed translation and the vanishing "still at work" line are hard to force by hand; tests cover them: cd core/mod/builtin/jaira-cockpit && claude plugin test . ends with "0 fail" (about 3 minutes).
 review-verdict-gaps: |-
-  note: edge: filter.ts:27 - a translation is stored beside its report and can double its size, but the counts that keep the 4 MiB store from filling (20 tickets, 30 reports, 12,000 characters) do not count it; a full store refuses the next report. Only with very many long translated reports; needs a choice, e.g. drop the translations of older reports first
-  note: limit: a report that arrives shortened while the Reports window shows its ticket or all reports is marked read at once, so the teamlead's next report call answers "Nothing new" and names the "all" form that still shows it; what the window shows counts as read, as the ticket decided
-  note: limit: a report kept by another session shows as read and new in the open window at the next minute, not at once
-  note: elsewhere: README.md "The cockpit" still says a waiting ticket has Accept and Give back in the frame; since 2V50Y5 the row has one button, Acceptance, and both are chosen in its pane; new ticket
+  note: edge: register.tsx:513 olderReports - where '+n older' goes on to other reports instead of adding some, the line '4 reports could not be translated and stand here as written' and 'translating…' of the ones before stay, over reports nobody asked to translate; the originals stand and nothing is lost; fix: reset busy and failed and raise reportsPress where it goes on
+  note: edge: filter.ts:131 VIEW_CHARS - a view is measured by its originals, so translations more than about 1.6 times as long (Chinese into German) run past the 100,000 characters drawn, and the last lines with '+n older' are missing until Original is pressed; between European languages it fits; needs a choice: a smaller VIEW_CHARS, or accept it
+  note: limit: the 500,000 characters of translations are per project, while the 4 MiB store is one for all projects on the machine
+  note: limit: a report that arrives while the Reports window shows its place in the view is marked read at once, so the teamlead's next report call answers "Nothing new"; what the window shows counts as read, as the ticket decided
+  note: limit: a report kept by another session appears as new and read in the open window at the next minute, not at once
+  note: elsewhere: README.md "The cockpit" still says a waiting ticket has Accept and Give back in the frame; since 2V50Y5 the row has one button, Acceptance; new ticket
 ---
 
 # Reports im Cockpit: eigener Knopf in der Overview, je Ticket oder alle, mit Uebersetzung auf Knopfdruck
@@ -151,7 +168,28 @@ angenommen:
 - **2026-12-23 13:01 · Sascha** — hunt report: 2 findings, beide change (1 Blocker, 1 Kante), als Notizen auf DY4JXP | nur als Diff seit b45645881 gelesen: filter.ts, register.tsx, board.test.ts, die Release Note, mit den Funktionen drumherum; ganz gelesen: nichts, keine neue Datei; die Testsuite der Mod ist gruen bis auf die Scratch-Tests | nicht geprueft: ob der Store seine 4 MiB in Zeichen oder Bytes zaehlt und wie er sich mit mehreren Projekten fuellt; das Zeichenlimit nur im Testlaeufer der Engine 2.1.357, nicht im echten Terminal. Der erste Aufruf von jaira show zeigte mir versehentlich Ziel und Kontext des Tickets
 - **2026-12-23 13:01 · Sascha** — bughunt: done at fda555018 - 2 findings (2 change, 0 pre-existing) in 9 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/DY4JXP.md
 - **2026-12-23 13:02 · Sascha** — testing: decision: one change closes both findings of the second hunt. The engine draws 100,000 characters of a pane, so a view holds 60,000 characters of originals (room for a longer translation), one ticket's too. '+n older' adds ten while they fit and otherwise goes on to the next ones; 'Newest' leads back. Only what a view holds is read and translated, so one press never needs more than the 500,000 characters kept. Not chosen: cutting by the translated length - reports would leave the view while their translation comes in.
+- **2026-12-23 13:04 · Sascha** — critique+optimize over the delta since fda555018 (paging in reportsIn, its state in ViewAt, olderReports): nothing left. Two reads of the store per '+n older' press are kept: a press is rare, and the second one says whether anything more fits
+- **2026-12-23 13:05 · Sascha** — waiting: bug hunt (background agent) since 14:05
+- **2026-12-23 13:11 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:519 - class: the state of a Translate (failed, busy) belongs to the reports of one view, but '+n older' now goes on to other reports and takes it along; example: 12 reports of 12,000 characters, Translate fails for the 4 shown, '+8 older': the next 4, never asked for, stand under '4 reports could not be translated and stand here as written' (drawn at register.tsx:4153); by the same path a Translate still at work keeps the next view's button on 'translating', and it does nothing until the old reports are done (read); ran: scratch copy of the cockpit with a probe test, claude plugin test . (the line is still there after reports-older); an edge, no blocker
+- **2026-12-23 13:11 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/filter.ts:131 - class: a view is measured by its originals alone (VIEW_CHARS 60,000), so translations more than about 1.6 times as long go past the 100,000 characters the engine draws; the end of the last report, '+n older' and the usage are then not drawn until Original is pressed; example: reports in Chinese or Japanese put into German; ran: probe test with 5 reports of 10,000 characters shown and an answer of 24,000 each: 'ui.render (Pane): 120309 characters of text are drawn up to the first 100000'; between European languages the room is enough; an edge, no blocker
+- **2026-12-23 13:11 · Sascha** — hunt report: 2 findings, both change and both edges, no blocker, as notes on DY4JXP | read whole: none; read as a diff since fda555018: README.md, filter.ts, register.tsx, texts.ts, board.test.ts, types/index.d.ts; unchanged since then: board.ts, overview-pane.tsx, the release note | not checked: the window in a live terminal (only the plugin test runner); the first finding says register.tsx:4153, the line is 4152
+- **2026-12-23 13:11 · Sascha** — bughunt: done at fd62df252 - 2 findings (2 change, 0 pre-existing) in 9 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/DY4JXP.md
+- **2026-12-23 13:12 · Sascha** — testing: note: edge: when '+n older' goes on to other reports, the failure line and 'translating…' of the ones before stay; fix: olderReports resets busy and failed where it goes on instead of growing
+- **2026-12-23 13:12 · Sascha** — testing: note: edge: translations more than 1.6 times as long as the originals (Chinese into German) run past what is drawn; fix: a smaller VIEW_CHARS, or accept as a limit
+- **2026-12-23 13:12 · Sascha** — waiting: review by a fresh agent since 14:12
+- **2026-12-23 13:16 · Sascha** — review: done at fd62df252
+- **2026-12-23 13:17 · Sascha** — report: translations kept beside the reports are limited to 500,000 characters per project, the latest made, and room is made before the write; found on the way and fixed: the window marked reports as read that the engine never drew, now a view holds what is drawn, '+n older' goes on, 'Newest' leads back; 3 commits b45645881..fd62df252, pushed to origin feat/dy4jxp | signoff, context 183k of 1000k, cache warm 60 min | open: a person accepts (steps in review-check); no acceptance page made, small ticket; 6 review notes: 2 edges (failure line stays when '+n older' goes on; translations over 1.6 times as long), 3 limits, 1 elsewhere (README, new ticket)
+- **2026-12-23 13:18 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: register.tsx:513 olderReports - where '+n older' goes on to other reports instead of adding some, the line '4 reports could not be translated and stand here as written' and 'translating…' of the ones before stay, over reports nobody asked to translate; the originals stand and nothing is lost; fix: reset busy and failed and raise reportsPress where it goes on
+- note: edge: filter.ts:131 VIEW_CHARS - a view is measured by its originals, so translations more than about 1.6 times as long (Chinese into German) run past the 100,000 characters drawn, and the last lines with '+n older' are missing until Original is pressed; between European languages it fits; needs a choice: a smaller VIEW_CHARS, or accept it
+- note: limit: the 500,000 characters of translations are per project, while the 4 MiB store is one for all projects on the machine
+- note: limit: a report that arrives while the Reports window shows its place in the view is marked read at once, so the teamlead's next report call answers "Nothing new"; what the window shows counts as read, as the ticket decided
+- note: limit: a report kept by another session appears as new and read in the open window at the next minute, not at once
+- note: elsewhere: README.md "The cockpit" still says a waiting ticket has Accept and Give back in the frame; since 2V50Y5 the row has one button, Acceptance; new ticket
+- **2026-12-23 13:18 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-23 13:27 · Sascha** — PR angehalten, nichts gepusht: 'go test ./... -race -count=1' ist rot, ein Test: TestEveryInstalledFileIsAShippedVersion (core/role/shipped_test.go:74). core/shipped/shipped.sha256 fehlen die Pruefsummen von 6 geaenderten Cockpit-Dateien (hooks/board.ts, filter.ts, overview-pane.tsx, register.tsx, texts.ts, types/index.d.ts). Alle anderen lokal gelaufenen Pruefungen sind gruen, upstream/master ist lokal eingemischt. Frage: 1) (empfohlen) scripts/shipped-history.sh --write laufen lassen, als fix(DY4JXP) committen, Suite wiederholen, dann ablegen, pushen, PR oeffnen. 2) Ticket zurueck nach in-progress, ein Worker traegt die Pruefsummen nach.
 
 ## After done
 
-- [ ] Von ZZG7V8 uebernommen: die Person sieht im installierten Cockpit bei 'Held back:' oder in der neuen Reports-Ansicht, dass Haiku den Bericht zurueckgehalten hat
+- [-] Von ZZG7V8 uebernommen: die Person sieht im installierten Cockpit bei 'Held back:' oder in der neuen Reports-Ansicht, dass Haiku den Bericht zurueckgehalten hat
+  proof: uebergeben an 3YJ3PM, das alle Blicke nach dem Release sammelt
