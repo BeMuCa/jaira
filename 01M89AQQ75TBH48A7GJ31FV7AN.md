@@ -1,7 +1,7 @@
 ---
 id: 01M89AQQ75TBH48A7GJ31FV7AN
 title: "Windows-CI: TestSpawnOffsetLock wartet 5 Minuten nach einem getöteten spawn.sh"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "TestSpawnOffsetLock läuft auf windows-latest zuverlässig grün, oder der Test sagt, warum er dort nicht gilt."
@@ -18,11 +18,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:47:47Z
+updated-at: 2026-12-23T16:47:51Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
 claimed-at: 2026-12-23T16:30:26Z
+outcome-what: "TestSpawnOffsetLock toetet spawn.sh erst, wenn dessen Checkout-Hook laeuft, und prueft, dass der naechste Spawn fertig ist, bevor der Hook endet."
+outcome-why: Der Kill traf auf Windows manchmal bash mitten im fork; das fork-Kind haelt dann den Lock 300 s (Cygwin FORK_WAIT_TIMEOUT).
+outcome-resolves: "DoD 1, 3, 4 belegt; DoD 2 braucht den Pull Request. Geprueft: Nebenlaeufigkeit (Kill nie im fork), Fehlerpfade (Hook endet nach 60 s von selbst, Test wartet darauf), Pfade mit Leerzeichen und Windows, Rechte nicht betroffen."
 ---
 
 # Windows-CI: TestSpawnOffsetLock wartet 5 Minuten nach einem getöteten spawn.sh
