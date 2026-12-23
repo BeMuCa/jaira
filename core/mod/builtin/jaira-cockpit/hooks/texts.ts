@@ -1,8 +1,9 @@
 // Every text the cockpit shows a person, in English whatever language the
 // person speaks with Claude: one set of words, the same on every machine.
 // The ticket's own texts are the one exception: they come from the ticket,
-// and the Acceptance pane's Translate shows them in the "language" the person
-// set in their own settings.json (register.tsx translate).
+// and Translate in a pane shows them, the open questions and the workers'
+// reports in the "language" the person set in their own settings.json
+// (register.tsx translate, translateAsks, translateReports).
 
 import { type LightReason, oneLine, type Reached } from './board.ts'
 import { PRICES } from './prices.ts'
@@ -32,7 +33,6 @@ function removeCopy(copy: string | undefined): string {
 }
 
 export const t = {
-  waiting: 'Waiting for you',
   accept: 'Accept',
   giveBack: 'Give back',
   // The Acceptance pane (2V50Y5): one window for Accept, Give back and the
@@ -368,7 +368,6 @@ export const t = {
   // where the engine shows a reason.
   heldTitle: 'Held back:',
   heldCount: (id: string, n: number, byModel = 0) => `${id} ${n} (${[...(n > byModel ? [`${n - byModel} by rule`] : []), ...(byModel > 0 ? [`${byModel} by Haiku`] : [])].join(', ')})`,
-  heldMore: (n: number) => `+${n} more: /cockpit report`,
   heldReason: (id: string) => `interim report on ${id} held back - /cockpit report ${id}`,
   // Leads a message about a ticket that waits for somebody.
   asksFirst: (id: string, asks: { question: string; lane?: string }) =>
@@ -386,6 +385,15 @@ export const t = {
     `jaira-cockpit: ${id} stands still in ${lane}: its worker's tab is ${how} and nothing new came for ${minutes} min. Read its last note (jaira show ${id} --json), then tell the worker to go on or start a new one.`,
   stalledHow: (status: string) => (status === 'blocked' ? 'held at an approval dialog' : status === '-' ? 'open but its claude has ended' : 'idle'),
   paneReports: 'Reports',
+  // The Reports window: the tickets that have some, one ticket's, or all.
+  allReports: 'All reports',
+  backToList: 'Back to list',
+  reportCount: (n: number, unread: number, last: string) => `${n} report${n === 1 ? '' : 's'}${unread > 0 ? `, ${unread} new` : ''}, last ${last}`,
+  reportNew: 'new',
+  newestReports: 'Newest',
+  olderReports: (n: number) => `+${n} older`,
+  reportsNotTranslated: (failed: number) => `${failed === 1 ? 'One report' : `${failed} reports`} could not be translated and ${failed === 1 ? 'stands' : 'stand'} here as written.`,
+  noRoomReports: 'No room for a pane here: widen the terminal and press Reports again.',
   paneUsage: 'Usage per agent',
   paneNothing: 'nothing recorded yet',
   usageText:
