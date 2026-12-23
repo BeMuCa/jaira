@@ -6044,6 +6044,43 @@ describe('the Reports window (DY4JXP)', () => {
   })
 
   // Two tickets, so that what goes is counted over the project and not per ticket.
+  // The engine draws 100,000 characters of a pane: what is behind that is
+  // neither seen nor to be pressed, and must not count as read.
+  for (const [where, open_, n, chars, first] of [
+    ['all, long ones', 'reports-all', 12, 12_000, 4],
+    ['one ticket, long ones', 'reports-T8QS1Y', 12, 12_000, 4],
+    ['all, middling ones', 'reports-all', 30, 4_000, 10],
+    ['one ticket, middling ones', 'reports-T8QS1Y', 30, 4_000, 14],
+  ] as const) {
+    test(`a view holds no more than is drawn, and +n older reaches every report: ${where}`, async ($, on) => {
+      const w = world(on, { store: { [KEY('T8QS1Y')]: Array.from({ length: n }, (_, i) => kept(59 - i, `m${i}.`.padEnd(chars, 'x'), i < 20 ? { held: true } : {})) } })
+      w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+      w.model = said('ü'.repeat(chars * 1.4))
+      const pane = await open($)
+      await pane.press({ key: open_ })
+      const read = () => reportsOf(w, 'T8QS1Y').filter(r => r.seen).length
+      expect(read()).toBe(first)
+      const seen = new Set<string>()
+      for (let press = 0; press < 20; press++) {
+        const shown = await text(pane)
+        expect(shown.length).toBeLessThan(100_000)
+        for (const m of shown.match(/m\d+\./g) ?? []) seen.add(m)
+        // Read is what was drawn, no more.
+        expect(read()).toBe(seen.size)
+        if ((await pane.find({ key: 'reports-older' })) === undefined) break
+        await pane.press({ key: 'reports-older' })
+      }
+      expect(seen.size).toBe(n)
+      await pane.press({ key: 'reports-translate' })
+      expect((await text(pane)).length).toBeLessThan(100_000)
+      expect(await pane.find({ key: 'reports-translate' })).toBeUndefined()
+      // Back at the newest in one press.
+      await pane.press({ key: 'reports-newest' })
+      expect(await text(pane)).toContain('m0.')
+      expect(await pane.find({ key: 'reports-newest' })).toBeUndefined()
+    })
+  }
+
   test('the translations kept have a limit: the ones made longest ago go, the reports and the new translation stay', async ($, on) => {
     const long = (at: string | undefined, language = 'Deutsch') => ({ translated: { language, text: 'x'.repeat(170_000), ...(at === undefined ? {} : { at }) } })
     const w = world(on, { store: {

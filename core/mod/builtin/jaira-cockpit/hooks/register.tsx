@@ -12,7 +12,7 @@ import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, t
 import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
 import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
-  ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, type Report, type Reports,
+  ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
 } from './filter.ts'
 import { body, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
@@ -57,7 +57,7 @@ const givingAtom = atom({ plugin: 'jaira-cockpit', key: 'giving' } as const, nul
 const choosingAtom = atom({ plugin: 'jaira-cockpit', key: 'choosing' } as const, null)
 const seenAtom = atom({ plugin: 'jaira-cockpit', key: 'seen' } as const, null)
 const paneAtom = atom({ plugin: 'jaira-cockpit', key: 'paneTicket' } as const, null)
-const reportsViewAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsView' } as const, { shown: REPORTS_SHOWN, fresh: [], drawn: 0 })
+const reportsViewAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsView' } as const, { ...VIEW_START, fresh: [], drawn: 0 })
 const reportsShownAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsShown' } as const, { on: false, busy: false, failed: 0 })
 const minuteAtom = atom({ plugin: 'jaira-cockpit', key: 'minute' } as const, 0)
 const heldAtom = atom({ plugin: 'jaira-cockpit', key: 'held' } as const, [])
@@ -497,7 +497,7 @@ async function refreshHeld($: EngineInterface): Promise<void> {
 // the original.
 async function openReports($: EngineInterface, view: string | null): Promise<void> {
   const language = languageOf(await settingsJson($))
-  await update($, reportsViewAtom, v => ({ shown: REPORTS_SHOWN, fresh: [], drawn: v.drawn + 1 }))
+  await update($, reportsViewAtom, v => ({ ...VIEW_START, fresh: [], drawn: v.drawn + 1 }))
   await update($, reportsShownAtom, () => ({ ...(language !== undefined ? { language } : {}), on: false, busy: false, failed: 0 }))
   reportsPress++
   await update($, paneAtom, () => view)
@@ -508,9 +508,15 @@ async function openReports($: EngineInterface, view: string | null): Promise<voi
   await readShown($)
 }
 
-// More of the view that stands: a Translate at work or failed is left alone.
+// More of the view that stands, or the next ones where no more fit beside
+// them: a Translate at work or failed is left alone.
 async function olderReports($: EngineInterface): Promise<void> {
-  await update($, reportsViewAtom, v => ({ ...v, shown: v.shown + REPORTS_SHOWN }))
+  const view = await read($, paneAtom)
+  const { from, shown } = await read($, reportsViewAtom)
+  const more = { from, shown: shown + REPORTS_SHOWN }
+  const now = (await reportsOf($, view, { from, shown })).reports.length
+  const grows = (await reportsOf($, view, more)).reports.length > now
+  await update($, reportsViewAtom, v => ({ ...v, ...(grows ? more : { ...VIEW_START, from: from + now }) }))
   await readShown($)
 }
 
@@ -518,7 +524,7 @@ async function olderReports($: EngineInterface): Promise<void> {
 // stands. Run as it opens and, while it is open, for a report that comes in:
 // at once where this session kept it, at the next minute where another did.
 async function readShown($: EngineInterface): Promise<void> {
-  const { reports } = await reportsOf($, await read($, paneAtom), (await read($, reportsViewAtom)).shown)
+  const { reports } = await reportsOf($, await read($, paneAtom), await read($, reportsViewAtom))
   const unread = reports.filter(x => x.report.seen !== true)
   const fresh = unread.filter(x => isUnread(x.report)).map(x => reportId(x.ticket, x.report))
   await update($, reportsViewAtom, v => ({ ...v, fresh: [...new Set([...v.fresh, ...fresh])], drawn: v.drawn + 1 }))
@@ -537,10 +543,10 @@ function closeReports($: EngineInterface): void {
 }
 
 // Best-effort: a store that cannot be read shows no reports.
-async function reportsOf($: EngineInterface, view: string | null, shown: number): Promise<{ reports: Reports; older: number; tickets: ReturnType<typeof reportTickets> }> {
+async function reportsOf($: EngineInterface, view: string | null, at: ViewAt): Promise<{ reports: Reports; older: number; tickets: ReturnType<typeof reportTickets> }> {
   try {
     const rows = await locked(async () => keptRows($, await project($)))
-    return { ...(view === null ? { reports: [], older: 0 } : reportsIn(rows, view, shown)), tickets: reportTickets(rows) }
+    return { ...(view === null ? { reports: [], older: 0 } : reportsIn(rows, view, at)), tickets: reportTickets(rows) }
   } catch {
     return { reports: [], older: 0, tickets: [] }
   }
@@ -586,7 +592,7 @@ async function translateReports($: EngineInterface): Promise<void> {
   await update($, reportsShownAtom, s => ({ ...s, on: true, busy: false, failed: 0 }))
   const { language } = await read($, reportsShownAtom)
   if (language === undefined) return
-  const { reports } = await reportsOf($, await read($, paneAtom), (await read($, reportsViewAtom)).shown)
+  const { reports } = await reportsOf($, await read($, paneAtom), await read($, reportsViewAtom))
   const todo = reports.filter(x => x.report.translated?.language !== language)
   if (todo.length === 0) return
   await update($, reportsShownAtom, s => ({ ...s, busy: true }))
@@ -4102,10 +4108,10 @@ export const register: Register = (on, options) => {
   // drawn here; openReports marks what it shows as read.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const view = await read($, paneAtom)
-    const { shown, fresh } = await read($, reportsViewAtom)
+    const { from, shown, fresh } = await read($, reportsViewAtom)
     const { language, on: isOn, busy, failed } = await read($, reportsShownAtom)
     const { Box, Button, Text } = $.ui.resolve(e)
-    const { reports, older, tickets } = await reportsOf($, view, shown)
+    const { reports, older, tickets } = await reportsOf($, view, { from, shown })
     const close = { key: 'ticket-close', label: t.close, onPress: () => closeReports($) }
     if (view === null) {
       return (
@@ -4137,6 +4143,7 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column">
         {headRow({ Box, Button }, 'ticket-head', close, [
           <Button key="reports-back" label={t.backToList} onPress={() => void openReports($, null)} />,
+          ...(from > 0 ? [<Button key="reports-newest" label={t.newestReports} onPress={() => void openReports($, view)} />] : []),
           ...(canTranslate && (!isOn || busy || !reports.every(x => isTranslated(x.report))) ? [<Button key="reports-translate" label={busy ? t.translating : t.translate} onPress={() => void (busy ? undefined : translateReports($))} />] : []),
           ...(canTranslate && isOn ? [<Button key="reports-original" label={t.original} onPress={() => void showOriginals($)} />] : []),
         ])}

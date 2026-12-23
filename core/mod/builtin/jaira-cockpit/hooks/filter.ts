@@ -34,7 +34,8 @@ export const HELD_PER_TICKET = 20
 export const TICKETS = 20
 export const REPORT_CHARS = 12_000
 // The translations beside a project's reports, together: room for all of one
-// ticket's at their longest, so that a press never drops its own. They must
+// ticket's at their longest, more than a view holds, so that a press never
+// drops its own. They must
 // never fill the store, which then refuses the next report.
 export const TRANSLATED_CHARS = 500_000
 
@@ -124,14 +125,28 @@ export const isUnread = (r: Report) => r.seen !== true && r.brief === undefined
 
 export const reportId = (ticket: string, r: Report) => `${ticket} ${r.at} ${r.text}`
 
-// The reports of that view, newest first: a ticket's own whole, all tickets'
-// the first `shown`; `older` is how many are left.
-export function reportsIn(rows: Rows, view: string, shown: number): { reports: Reports; older: number } {
+// The engine draws 100,000 characters of a pane and drops the rest, buttons
+// too. A view holds this many of the originals, their header lines counted in,
+// so that their translations, which run longer, still fit.
+const VIEW_CHARS = 60_000
+const HEADER_CHARS = 100
+
+// Where a view stands: `from` is the first report it holds, `shown` how many
+// of all tickets' it asks for; one ticket's are asked for whole.
+export type ViewAt = { from: number; shown: number }
+export const VIEW_START: ViewAt = { from: 0, shown: REPORTS_SHOWN }
+
+// The reports of that view, newest first, as many as fit and one at least;
+// `older` is how many are left after them.
+export function reportsIn(rows: Rows, view: string, { from, shown }: ViewAt): { reports: Reports; older: number } {
   const all = rows
     .filter(([k]) => view === ALL_REPORTS || ticketOfKey(k) === view)
     .flatMap(([k, reports]) => reports.map(report => ({ ticket: ticketOfKey(k), report })))
     .sort((a, b) => b.report.at.localeCompare(a.report.at))
-  const reports = view === ALL_REPORTS ? all.slice(0, shown) : all
+    .slice(from)
+  let chars = 0
+  const over = all.findIndex((x, i) => (chars += x.report.text.length + HEADER_CHARS) > VIEW_CHARS && i > 0)
+  const reports = all.slice(0, Math.min(over < 0 ? all.length : over, view === ALL_REPORTS ? shown : all.length))
   return { reports, older: all.length - reports.length }
 }
 

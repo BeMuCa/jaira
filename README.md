@@ -951,6 +951,7 @@ changes for anybody.
 - **Reports**, in the Overview's head, opens the workers' reports, held back or
   shortened ones too: a list of the tickets that have some, one ticket's, or
   all of them, newest first; those nobody had read are marked `new`.
+  **+n older** goes on to the older ones, **Newest** back.
   **Translate** shows them in the `language` set in `~/.jaira/settings.json`
   (none set: no button). It asks Haiku only when pressed, once per report.
 - A verdict with a reservation gets **Explain**, an open question **Discuss**:

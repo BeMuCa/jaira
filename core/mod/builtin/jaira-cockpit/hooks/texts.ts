@@ -390,6 +390,7 @@ export const t = {
   backToList: 'Back to list',
   reportCount: (n: number, unread: number, last: string) => `${n} report${n === 1 ? '' : 's'}${unread > 0 ? `, ${unread} new` : ''}, last ${last}`,
   reportNew: 'new',
+  newestReports: 'Newest',
   olderReports: (n: number) => `+${n} older`,
   reportsNotTranslated: (failed: number) => `${failed === 1 ? 'One report' : `${failed} reports`} could not be translated and ${failed === 1 ? 'stands' : 'stand'} here as written.`,
   noRoomReports: 'No room for a pane here: widen the terminal and press Reports again.',
