@@ -2306,7 +2306,7 @@ async function writeRecord($: EngineInterface): Promise<void> {
     ...(lastAnswerAt !== undefined ? { lastAnswerAt } : {}),
     tokens: usage.context.tokens ?? 0,
     ...(usage.context.window ? { window: usage.context.window } : {}),
-    ttl: ttlMs(usage.rateLimits),
+    ttl: ttlMs(usage),
     updatedAt: await $.clock.now(),
   }
   await $.store.set(RECORD_PREFIX + id, record)
@@ -2621,7 +2621,7 @@ async function workers($: EngineInterface, share: number): Promise<string> {
   let self = ''
   try {
     const usage = await $.session.usage()
-    self = selfLine(usage.context.tokens ?? 0, usage.context.window, ttlMs(usage.rateLimits))
+    self = selfLine(usage.context.tokens ?? 0, usage.context.window, ttlMs(usage))
   } catch {}
   // A worker asking never looked for the board: it draws nothing.
   if (board === undefined) board = await findBoard($)
@@ -2650,7 +2650,7 @@ async function refreshCache($: EngineInterface): Promise<void> {
   } catch {
     return
   }
-  const state: CacheState = { tokens: usage.context.tokens ?? 0, lastAnswerAt: lastAnswerAt ?? null, ttl: ttlMs(usage.rateLimits) }
+  const state: CacheState = { tokens: usage.context.tokens ?? 0, lastAnswerAt: lastAnswerAt ?? null, ttl: ttlMs(usage) }
   await update($, cacheAtom, () => state)
   // What the person used: the five-hour and seven-day windows on a
   // subscription, else what this session cost. The band's head line shows
@@ -3103,7 +3103,7 @@ async function writeMetrics($: EngineInterface): Promise<void> {
 // Hold a person's prompt onto a cold cache with a large context: send it,
 // compact first, start over, or cancel. Answers the event's result when it
 // holds the prompt back; undefined lets it go on.
-async function guarded($: EngineInterface, text: string, origin: string, threshold: number, usdPerMTok: number) {
+async function guarded($: EngineInterface, text: string, origin: string, threshold: number, usdPerMTok: number | undefined) {
   const cache = await read($, cacheAtom)
   const held = guard({
     origin,
@@ -3113,13 +3113,14 @@ async function guarded($: EngineInterface, text: string, origin: string, thresho
     lastAnswerAt: lastAnswerAt,
     ttl: cache.ttl,
     threshold,
-    usdPerMTok,
+    model: await $.session.model().catch(() => ''),
+    ...(usdPerMTok === undefined ? {} : { usdPerMTok }),
   })
   if (held === undefined) return undefined
   const options = [t.guardSend, t.guardCompact, t.guardClear, t.guardCancel]
   let choice: string
   try {
-    choice = await $.ui.ask(t.guardQuestion(held.k, held.coldMinutes, dollars(held.usd)), { options, header: t.guardHeader })
+    choice = await $.ui.ask(t.guardQuestion(held.k, held.coldMinutes, dollars(held.usd), held.isGuess), { options, header: t.guardHeader })
   } catch {
     // Nobody to ask (a -p run) or the question dismissed: send, as without
     // the guard.
@@ -3162,7 +3163,9 @@ const PLUGIN = 'jaira-cockpit'
 
 export const register: Register = (on, options) => {
   const threshold = typeof options.cacheGuardTokens === 'number' ? options.cacheGuardTokens : 30_000
-  const usdPerMTok = typeof options.usdPerMTok === 'number' ? options.usdPerMTok : 5
+  // Without a default in the manifest, so that a price the person set can be
+  // told from none.
+  const usdPerMTok = typeof options.usdPerMTok === 'number' ? options.usdPerMTok : undefined
   const nudgeLimit = typeof options.cacheWakes === 'number' ? options.cacheWakes : DEFAULT_NUDGES
   // The share of a model's window, in percent, past which a ticket's next
   // round goes to a new worker.
@@ -3287,10 +3290,17 @@ export const register: Register = (on, options) => {
   // literal, so the engine reads the doors off the source.
   on('session.append', { door: ['prompt', 'delivery'] }, ($, e, next) => next(rewriteRow(e, shortened))).catch(($, e, next) => next(e))
 
+  // Counted per answer, not per turn: a turn's usage is its answers' summed
+  // under the last one's model, and a turn can change models on the way.
+  on('turn.step', async function* ($, e, next) {
+    const result = yield* next(e)
+    if (e.agentId === undefined && result.usage !== null) totals = add(totals, result.usage)
+    return result
+  })
+
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
-    if (result.usage !== undefined) totals = add(totals, result.usage)
     lastAnswerAt = await $.clock.now()
     if (e.reason === 'answer') woken = false
     if (!nudging) nudges = 0

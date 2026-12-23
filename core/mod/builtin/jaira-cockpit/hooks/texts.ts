@@ -5,6 +5,7 @@
 // set in their own settings.json (register.tsx translate).
 
 import { type LightReason, oneLine, type Reached } from './board.ts'
+import { PRICES } from './prices.ts'
 import type { Who } from './sessions.ts'
 
 // A write that failed, as register.tsx's Done says it.
@@ -328,7 +329,7 @@ export const t = {
   cacheCold: 'cache cold',
   hintCompact: '/compact advised',
   hintNew: 'start a new session',
-  guardQuestion: (k: number, min: number, usd: string) => `The prompt cache went cold ${min} min ago. Sending writes ${k}k tokens to it again (about ${usd}). What now?`,
+  guardQuestion: (k: number, min: number, usd: string, isGuess: boolean) => `The prompt cache went cold ${min} min ago. Sending writes ${k}k tokens to it again (about ${usd}${isGuess ? ` at the standard $${PRICES.unknown.input} per million input tokens, this model's own price is not known` : ''}). What now?`,
   guardSend: 'Send',
   guardCompact: 'Compact first',
   guardClear: 'Start over (/clear)',
