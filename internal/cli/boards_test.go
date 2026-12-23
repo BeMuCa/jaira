@@ -14,8 +14,13 @@ import (
 // board but done.
 func newTwoBoards(t *testing.T) string {
 	t.Helper()
+	return addVideoBoard(t, t.TempDir())
+}
+
+// addVideoBoard sets up both boards of newTwoBoards in dir.
+func addVideoBoard(t *testing.T, dir string) string {
+	t.Helper()
 	t.Setenv("JAIRA_USER", "berk")
-	dir := t.TempDir()
 	s, err := ticket.At(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -371,5 +376,30 @@ func TestCreateNamesNoBoardWhereThereIsOne(t *testing.T) {
 	out, err := runCLI(t, dir, "create", "found", "--follows", parent)
 	if err != nil || strings.Contains(out, "board default") {
 		t.Errorf("err %v, output:\n%s", err, out)
+	}
+}
+
+// The followed ticket's file can be older than its ref; its board is the
+// ref's, as list and show give it.
+func TestCreateReadsTheFollowedTicketsBoardFromItsRef(t *testing.T) {
+	dir := addVideoBoard(t, cloneWithRemotes(t, ""))
+	parent := createTicket(t, dir, "intro")
+	if out, err := runAndSend(t, dir, "pull", parent); err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	path := jsonOf(t, dir, "show", parent)["path"].(string)
+	old, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAndSend(t, dir, "set", parent, "board=video"); err != nil {
+		t.Fatalf("set board=video: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(path, old, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runAndSend(t, dir, "create", "found", "--follows", parent)
+	if err != nil || !strings.Contains(out, "which it follows, is on video") {
+		t.Errorf("err %v; create read the board off the stale file:\n%s", err, out)
 	}
 }

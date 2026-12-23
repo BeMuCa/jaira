@@ -196,16 +196,20 @@ func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, chosen bool) string 
 	}
 	board := lane.BoardOf(t)
 	src, err := s.Load(t.Follows)
-	if err != nil || lane.BoardOf(src) == board {
+	if err != nil {
+		return ""
+	}
+	src = s.Newest(src)
+	there := lane.BoardOf(src)
+	if there == board {
 		return ""
 	}
 	why := ""
 	if board == "" && !chosen {
 		why = " because no --board was given"
 	}
-	there := cmp.Or(lane.BoardOf(src), lane.DefaultBoardName)
-	return fmt.Sprintf("jaira: %s is on board %s%s; %s, which it follows, is on %s. 'jaira set %s board=%s' moves it there",
-		ticket.Handle(t.ID), cmp.Or(board, lane.DefaultBoardName), why, ticket.Handle(src.ID), there, ticket.Handle(t.ID), there)
+	return fmt.Sprintf("jaira: %s is on board %s%s; %s, which it follows, is on %s",
+		ticket.Handle(t.ID), cmp.Or(board, lane.DefaultBoardName), why, ticket.Handle(src.ID), cmp.Or(there, lane.DefaultBoardName))
 }
 
 func newCreateCmd() *cobra.Command {
