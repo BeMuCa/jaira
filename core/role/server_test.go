@@ -6,6 +6,8 @@
 package role
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -67,7 +69,7 @@ case "$1" in
         echo "{\"address\":\"t$n\"}" ;;
   get)  [ -d "$t/$2" ] || { echo '{"error":{"kind":"not_found"}}' >&2; exit 3; }
         app=claude-code; st="$(cat "$t/$2/status")"; [ "$st" != none ] || { app=""; st=""; }
-        echo "{\"address\":\"$2\",\"labels\":{\"jaira.tab\":\"$(cat "$t/$2/label")\"},\"status\":{\"app\":\"$app\",\"state\":\"$st\"}}" ;;
+        echo "{\"address\":\"$2\",\"status_ms\":$(cat "$RIG/since" 2>/dev/null || date +%s000),\"labels\":{\"jaira.tab\":\"$(cat "$t/$2/label")\"},\"status\":{\"app\":\"$app\",\"state\":\"$st\"}}" ;;
   send) echo "$3" >> "$t/$2/typed"; echo "$3" >> "$RIG/typed"
         [ ! -e "$RIG/worker-writes" ] || echo work > "$(sed "s/^cd '//; s/' && .*//" <<<"$3")/found.txt" ;;
   kill) ;;
@@ -666,6 +668,15 @@ func (r *serverRig) watchFor(t *testing.T, args ...string) string {
 	return out.String()
 }
 
+// watchForget lets a watch see the ticket back at work once.
+func (r *serverRig) watchForget(t *testing.T, id string) {
+	t.Helper()
+	r.quiet(t)
+	if _, err := os.Stat(filepath.Join(r.here, ".git", "jaira", "server-seen", id)); err == nil {
+		t.Fatal("what was said before is still remembered")
+	}
+}
+
 // quiet fails when watch ends by itself within a few looks.
 func (r *serverRig) quiet(t *testing.T) {
 	t.Helper()
@@ -779,6 +790,21 @@ func TestServerWatchSaysWhatNeedsSomebody(t *testing.T) {
 		"claude ended": {func(t *testing.T, r *serverRig) {
 			r.write(t, "terminals/t1/status", "none\n")
 		}, "claude has ended in its tab build/t1", ""},
+		"idle for long": {func(t *testing.T, r *serverRig) {
+			r.write(t, "terminals/t1/status", "idle\n")
+			r.write(t, "since", fmt.Sprint(time.Now().Add(-31*time.Minute).UnixMilli()))
+		}, "its worker in build/t1 has been idle for 30 minutes", ""},
+		"idle, then a question": {func(t *testing.T, r *serverRig) {
+			r.write(t, "terminals/t1/status", "idle\n")
+			r.write(t, "since", fmt.Sprint(time.Now().Add(-29*time.Minute).UnixMilli()))
+			r.quiet(t)
+			r.write(t, "board/shown", `{"status":"in-progress","question":"which?"}`)
+		}, "asks: which?", "idle"},
+		"signoff, its copy here in the way": {func(t *testing.T, r *serverRig) {
+			r.git(t, r.worktree("ab12cd"), "push", "-q", "origin", "feat/ab12cd")
+			r.write(t, "src/.worktrees/shop-ab12cd/mine", "x\n")
+			r.write(t, "board/shown", `{"status":"signoff"}`)
+		}, "AB12CD is in signoff; feat/ab12cd could not be brought here", ""},
 		"tab gone": {func(t *testing.T, r *serverRig) {
 			_ = os.RemoveAll(filepath.Join(r.tmp, "terminals", "t1"))
 		}, "its tab on build is gone while it is in in-progress", ""},
@@ -800,6 +826,77 @@ func TestServerWatchSaysWhatNeedsSomebody(t *testing.T) {
 			}
 			r.quiet(t)
 		})
+	}
+}
+
+// In signoff the branch, until then on origin only, is in a worktree here: the
+// move to done finds its commits, a second round brings it up to date, the
+// machine can still be started on, and reap.sh takes the copy away again.
+func TestServerWatchBringsTheBranchHereForAccepting(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	jaira := func(dir string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command(filepath.Join(strings.SplitN(jairaPath(t), string(os.PathListSeparator), 2)[0], "jaira"), args...)
+		cmd.Dir, cmd.Env = dir, r.env
+		out, _ := cmd.CombinedOutput()
+		return string(out)
+	}
+	// A real board beside the stub that answers the scripts.
+	_ = os.RemoveAll(filepath.Join(r.here, ".jaira"))
+	jaira(r.here, "init")
+	var made struct{ Handle string }
+	out := jaira(r.here, "create", "x", "--goal", "g", "--context", "c", "--dod", "d", "--assignee", "t", "--json")
+	if err := json.Unmarshal([]byte(out[strings.Index(out, "{"):]), &made); err != nil || made.Handle == "" {
+		t.Fatalf("create: %v %s", err, out)
+	}
+	id := made.Handle
+	slug := strings.ToLower(id)
+	if out, rc := r.start(t, id); rc != 0 {
+		t.Fatal(out)
+	}
+	there, copied := r.worktree(slug), filepath.Join(r.tmp, "src", ".worktrees", "shop-"+slug)
+	round := func(msg string) {
+		t.Helper()
+		r.git(t, there, "commit", "-q", "--allow-empty", "-m", "feat("+id+"): "+msg)
+		r.git(t, there, "push", "-q", "origin", "feat/"+slug)
+		r.write(t, "board/shown", `{"status":"signoff"}`)
+		if out := r.watchFor(t); out != id+" is in signoff\n" {
+			t.Fatalf("watch said %q", out)
+		}
+		if got, want := r.git(t, copied, "rev-parse", "feat/"+slug, "HEAD"), r.git(t, there, "rev-parse", "HEAD", "HEAD"); got != want {
+			t.Fatalf("here on %s, there on %s", got, want)
+		}
+	}
+	round("one")
+	if out, err := exec.Command("cp", "-r", filepath.Join(r.here, ".jaira"), copied).CombinedOutput(); err != nil {
+		t.Fatal(string(out))
+	}
+	if out := jaira(r.here, "move", id, "--to", "done", "--dry-run", "--json"); !strings.Contains(out, "needs_commits") {
+		t.Errorf("the main checkout does not have the commits, and the move there says: %s", out)
+	}
+	if out := jaira(copied, "move", id, "--to", "done", "--dry-run", "--json"); !strings.Contains(out, id) || strings.Contains(out, "needs_commits") {
+		t.Errorf("move in the worktree here: %s", out)
+	}
+	// Given back: its tab is gone, it is started there again.
+	r.write(t, "board/shown", `{"status":"in-progress"}`)
+	_ = os.RemoveAll(filepath.Join(r.tmp, "terminals", "t1"))
+	if out, rc := r.start(t, id); rc != 0 {
+		t.Fatalf("started again: exit %d: %s", rc, out)
+	}
+	r.watchForget(t, id)
+	round("two")
+
+	r.write(t, "bin/gh", r.read("bin-there/gh"))
+	r.write(t, "merged", `[{"headRefOid":"`+r.git(t, there, "rev-parse", "HEAD")+`"}]`)
+	r.write(t, "board/shown", `{"status":"done"}`)
+	reap := r.cmd("reap.sh", r.here)
+	reap.Env = append(reap.Env, "HERDR_BIN_PATH="+filepath.Join(r.tmp, "bin", "herdr"))
+	r.write(t, "bin/herdr", "#!/bin/sh\n[ \"$1 $2\" = \"tab list\" ] && echo '{}' && exit 0\necho '{\"error\":{\"code\":\"pane_not_found\"}}' >&2; exit 1\n")
+	reap.Env = append(reap.Env, "HC_TERMINAL_ID=")
+	said, err := reap.CombinedOutput()
+	if _, gone := os.Stat(copied); err != nil || gone == nil || r.recorded(id) || r.git(t, r.here, "branch", "--list", "feat/"+slug) != "" {
+		t.Errorf("reap: %v, worktree, branch or record left here: %s", err, said)
 	}
 }
 

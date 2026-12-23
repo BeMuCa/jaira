@@ -312,8 +312,10 @@ $S/server.sh answer <ticket-id> "<the answer>"
   something of them. 'Trust this folder?' and the permission mode there are
   theirs: never type into that dialog.
 - Missing tools are named in one message. Installing them is the person's call.
-- `watch` ends when a worker asks, waits at a dialog, reaches a person's lane
-  or loses its tab, and costs nothing until then. Act on its line, then start
+- `watch` ends when a worker asks, waits at a dialog, reaches a person's lane,
+  loses its tab or stands idle for 30 minutes, and costs nothing until then.
+  In a person's lane it brings the pushed branch into a worktree here: accept,
+  pull request and `reap.sh` go on from that one. Act on its line, then start
   it again. After a restart of your session, start it again too, and look at
   the tickets' `question` once yourself: it says each thing only once.
 - A question there is yours to answer or to take to the person, as any other.

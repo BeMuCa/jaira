@@ -43,11 +43,13 @@ start   What 'spawn.sh --on <machine>' runs. Refused, with nothing made: a
         <machine>/<terminal>; what a person has to do there goes to stderr.
 watch   Waits, and ends with one line per ticket that needs somebody: a
         question on the ticket, a lane a person owns reached, a dialog in the
-        worker's tab, the tab or the claude in it gone. Run it in the background: it costs
-        nothing until it ends. It says each state once; start it again after
-        acting on it. Without tickets it watches all that run on a machine.
-        When a ticket reaches a person it also says so if the branch there
-        is not pushed.
+        worker's tab, the tab or the claude in it gone, the worker idle for 30
+        minutes. Run it in the background: it costs nothing until it ends. It
+        says each state once; start it again after acting on it. Without
+        tickets it watches all that run on a machine. When a ticket reaches a
+        person it fetches the pushed branch from origin into a worktree here,
+        as spawn.sh makes one, so it can be accepted here; it says so if the
+        branch is not pushed.
 answer  Notes 'answer: <text>' on the ticket, sends it to the worker's tab and
         clears the question. A tab that is gone, that claude has left or that
         waits at a dialog gets nothing, and the question stays.
@@ -289,10 +291,15 @@ there_start() {
 
 # The state of one ticket there: its tab, and whether its branch is on a remote.
 there_state() {
-  local clone scripts tab tabst tip b="refs/heads/$3"
+  local clone scripts tab tabst tip since b="refs/heads/$3"
   there_env "$1"
   there_tab "$2" || exit 1
   say "tab ${tab:-none} ${tabst:--}"
+  # hc says since when: nothing has to be looked at in between.
+  case "$tabst" in idle|done)
+    since="$(hc get "$tab" --json | jaira json get status_ms --default 0)" || since=0
+    [ "${since:-0}" = 0 ] || [ $(($(date +%s) - since / 1000)) -lt 1800 ] || say idle ;;
+  esac
   tip="$(git -C "$clone" rev-parse -q --verify "$b")" || exit 0
   [ -n "$(git -C "$clone" for-each-ref --contains "$tip" refs/remotes)" ] || say unpushed
 }
@@ -325,7 +332,7 @@ read_record() {
 
 cmd_start() {
   [ $# -ge 3 ] || { usage >&2; exit 2; }
-  local machine="$1" slug="$2" ticket branch cfg clone max w r urls="" conf="" space="" made="" rc=0 why addr left rec there want
+  local machine="$1" slug="$2" ticket branch cfg clone max w r urls="" conf="" space="" made="" rc=0 why addr left rec there want started=""
   ticket="$(handle "$3")"
   case "$slug$ticket" in *[!A-Za-z0-9._-]*|-*) echo "server.sh: slug and ticket take letters, digits and . _ -" >&2; exit 2 ;; esac
   here_repo "${4:-$PWD}"
@@ -338,9 +345,17 @@ cmd_start() {
   [ "$w" = "$machine" ] || refuse "not allowed: \"server\" in settings.json names the machine '$w', not '$machine'"
   clone="$(jaira json get server.clone <<<"$cfg")"; there="$clone"; want="$branch"; max="$(jaira json get server.max_workers <<<"$cfg")"
 
-  # Work on the ticket that only this machine has.
+  # Its worker there may still run, and the record is the only way to it.
+  if read_record "$ticket"; then
+    [ "$machine|$clone|$branch" = "$1|$there|$want" ] \
+      || refuse "$ticket was started on $machine already, in $clone on $branch: go on there, or clear that away and remove $rec"
+    started=1
+  fi
+  machine="$1"; clone="$there"; branch="$want"
+  # Work on the ticket that only this machine has. A worktree here of one that
+  # was started there is the copy bring_here made for the person.
   w="$(git -C "$root" worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0==b{print w}')"
-  [ -z "$w" ] || refuse "$ticket is worked on here: $w has $branch checked out"
+  [ -z "$w" ] || [ -n "$started" ] || refuse "$ticket is worked on here: $w has $branch checked out"
   if r="$(git -C "$root" rev-parse -q --verify "refs/heads/$branch")" \
     && [ -z "$(git -C "$root" for-each-ref --contains "$r" refs/remotes)" ]; then
     refuse "$branch has commits here that no remote holds: push it first"
@@ -353,16 +368,11 @@ cmd_start() {
     $(git -C "$root" worktree list --porcelain | sed -n '/^HEAD 0*$/d; s/^HEAD //p') --not --remotes)"
   [ -z "$r" ] || refuse "$ticket has commits here that no remote holds ($r): push their branch first"
   for r in "${records%/server}"/panes/*; do
-    [ -f "$r" ] && [ "$(handle "$(field ticket "$r")")" = "$ticket" ] || continue
+    [ -z "$started" ] && [ -f "$r" ] && [ "$(handle "$(field ticket "$r")")" = "$ticket" ] || continue
     case "$(field lane "$r")" in explain|discuss|pr) continue ;; esac
     w="$(field worktree "$r")"
     [ ! -d "$w" ] || refuse "$ticket is worked on here, in $w: finish it there, or close its tab and remove $r"
   done
-  # Its worker there may still run, and the record is the only way to it.
-  if read_record "$ticket" && [ "$machine|$clone|$branch" != "$1|$there|$want" ]; then
-    refuse "$ticket was started on $machine already, in $clone on $branch: go on there, or clear that away and remove $rec"
-  fi
-  machine="$1"; clone="$there"; branch="$want"
   for r in $(git -C "$root" remote); do urls="$urls${urls:+|}$(url_id "$(git -C "$root" remote get-url "$r")")"; done
   for r in user.name user.email merge.jaira.name merge.jaira.driver jaira.forge; do
     ! w="$(git -C "$root" config "$r" 2>/dev/null)" || conf="$conf$r=$w"$'\n'
@@ -406,6 +416,25 @@ cmd_start() {
   die "$machine gave no answer to the end (${err:-exit $rc}): whether a worker runs there is not known. The same command again is safe, it starts no second one"
 }
 
+# The pushed branch of a ticket that waits for a person, in the worktree here
+# spawn.sh would have made, or brought up to date there: accepting it, its pull
+# request and reap.sh go by that worktree. The record names a tab that never
+# was, which reap.sh reads as closed. No .jaira/worktree-setup: nobody works
+# here.
+bring_here() {
+  local wt e
+  wt="$(git -C "$main" worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0==b{print w}')"
+  if [ -n "$wt" ]; then
+    e="$(git -C "$wt" pull -q --ff-only origin "$branch" 2>&1)" || { why="$(tail -1 <<<"$e")"; return 1; }
+  else
+    wt="$(cd "$main/.." && pwd)/.worktrees/$(basename "$main")-${branch##*/}"
+    e="$(git -C "$main" fetch -q origin "$branch:$branch" 2>&1 && git -C "$main" worktree add "$wt" "$branch" 2>&1)" \
+      || { why="$(tail -1 <<<"$e")"; return 1; }
+  fi
+  mkdir -p "${records%/server}/panes"
+  printf 'pane=server-%s\nticket=%s\nlane=worker\nworktree=%s\n' "$ticket" "$ticket" "$wt" >"${records%/server}/panes/server-$ticket"
+}
+
 # Prints what is new about a ticket and remembers it, or fails.
 look() {
   local shown rc=0 lane="" kind="" q line="" seen said_before known tab tabst why
@@ -435,10 +464,12 @@ look() {
     if find_hc "$machine" && remote "$machine" 30 there_state "$clone" "$ticket" "$branch"; then
       read -r tab tabst <<<"$(sed -n 's/^tab //p' <<<"$said")"
       if [ -n "$kind" ]; then
-        ! grep -qx unpushed <<<"$said" || line="$line; $branch is not pushed: its worker has to push it before anybody accepts"
+        if grep -qx unpushed <<<"$said"; then line="$line; $branch is not pushed: its worker has to push it before anybody accepts"
+        elif [ "$kind$q" = person ] && ! bring_here; then line="$line; $branch could not be brought here, so it cannot be accepted yet: $why"; fi
       elif [ -z "$line" ] && [ "$tab" = none ]; then line="$ticket: its tab on $machine is gone while it is in $lane; start it again with spawn.sh --on $machine"
       elif [ -z "$line" ] && [ "$tabst" = - ]; then line="$ticket: claude has ended in its tab $machine/$tab while it is in $lane; close that tab (hc kill, hc rm) and start it again with spawn.sh --on $machine"
       elif [ -z "$line" ] && [ "$tabst" = blocked ]; then line="needs you: $ticket waits at a dialog in $machine/$tab, which only a person answers"
+      elif [ -z "$line" ] && grep -qx idle <<<"$said"; then line="$ticket: its worker in $machine/$tab has been idle for 30 minutes while it is in $lane"
       fi
     elif [ -n "$known" ]; then return 1
     fi

@@ -903,7 +903,9 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   and choosing the permission mode there stay with you. The tab, and the tabs
   the worker opens itself, carry the label `herdr.space` of the tab the
   teamlead runs in, by which the Herdr App shows them; started outside the
-  app, they are found with `hc attach <machine>/<terminal>` only.
+  app, they are found with `hc attach <machine>/<terminal>` only. The
+  clone there is recognised by its remotes, over https or ssh alike; a remote
+  written with an IPv6 address has to be the same text on both sides.
 - Every question either of them puts to you comes as a choice of two to four
   options, the recommended one first, rather than a paragraph to answer.
 - `jaira roles list` shows the roles the binary you run carries.
