@@ -1,7 +1,7 @@
 ---
 id: 01MAJ903FZ6VEQGSECKB2QX7EW
 title: "Overview, Workers und Accept im Cockpit lesen alle Boards des Repos, nicht nur das Standard-Board"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -21,42 +21,42 @@ tags:
   - cockpit
 blocked-by: []
 related: []
-commits: []
+commits:
+  - cae04a0ee73b3874db63b9904a60e4cea846df8d
+  - 72e531969aec9ae60a4718c936df24be2a284aea
+  - 31f2ac73d7e4f6f57b5489fdd143a94d983f8a35
+  - a25f32e5ab6c6b05f25a0a3020e60947291f2e91
+  - 33e0d97db100f1a332b3623e5b4c589fa4ea6258
+  - 4837489bda24f77d33529debe76af04ffe2d18a2
+  - a37cea9aefe27caf5aac2ac656023bd178ead188
+  - 9de895ed184b34d32101a50cca631d443d8dc8ff
+  - 7fa4e23caafffe298a5ca03fc8e3077f1b21154b
 created-at: 2026-12-23T20:20:33Z
-updated-at: 2026-12-23T21:56:17Z
+updated-at: 2026-12-23T22:35:31Z
 updated-by: Sascha
-claimed-by: NX2CFP-3515532
-claimed-at: 2026-12-23T21:29:48Z
+claimed-by: NX2CFP-1998390
+claimed-at: 2026-12-23T22:08:41Z
 outcome-what: "readBoards liest alle Boards des Repos an einer Stelle; Band, Overview, Workers, /cockpit workers und Accept benutzen es. Board-Name steht hinter der Lane, ein unlesbares Board wird genannt. Accept nimmt ein Ticket des Branches als fertig, wenn es in der letzten Lane seines Boards steht oder im Logbuch liegt, auch nur auf dem Branch; ein abgelehntes wird genannt."
 outcome-why: "In einem Repo mit mehreren Boards fehlten deren Tickets, und Accept uebersah offene Tickets auf einem anderen Board."
 outcome-resolves: DoD 1-9 und 11 mit Tests belegt; DoD 10 sieht eine Person im Overview an.
-review-summary: "none"
-review-gaps: none
-test-verdict: "pass: Mod-Suite 1222/0, Go-Pakete core/mod role shipped lane release und scripts rc=0; DoD 1-9 an Code und Tests geprueft; Fehlerwege: unlesbares Board, Exit 1/2/5 von jaira show; der Code schreibt nichts Neues. DoD 10 bleibt der Person"
-hunt-verdict: "fail: Logbuch-Datei zaehlte nach dem Branch-Inhalt statt nach der Platte"
+review-summary: "Full review at 7fa4e23ca (master was merged in since the last one). The cockpit now has one function that reads every board of the repository (readBoards); the band, the Overview, the Workers tab, /cockpit workers and Accept all use it. Each ticket is judged by the lanes of its own board, and a ticket off the default board shows its board behind the lane, like 'draft (video)'. A board that cannot be read is named in a yellow line while the others stay. Accept looks at every ticket the branch's commits name: one listed on a board must have reached that board's own last lane; one on no board counts as finished only when it is in the logbook. Anything else - rejected, damaged file, unread board, a scope that is no ticket - stops the pull request and is named. So an open ticket on another board no longer slips through."
+review-gaps: |-
+  note: limit: while one board stays unreadable for a long time, the Workers tab keeps the colour, hat and time of agents whose ticket was filed away meanwhile, and the stone does not shrink - display only, decided on the ticket
+  note: limit: where the branch has no worktree, Accept reads the logbook from the committed branch, so a ticket restored there but not committed and unreadable for jaira still counts as filed - decided on the ticket
+  note: elsewhere: core/lane/boards.go:56-70 - jaira itself drops a board whose lanes directory cannot be opened from "jaira boards" and exits 0, so the Overview cannot name it; Accept still holds, because "jaira show" fails for its tickets. There before this change, new ticket
+test-verdict: "pass: an 7fa4e23ca Mod-Suite gruen (1231, 0 fail), go test core/mod role shipped lane release scripts rc=0, shipped-history --check rc=0; ganze Go-Suite core+internal+scripts rc=0 an a37cea9ae, danach nur Cockpit-Hooks und Tests geaendert. Nicht geprueft: Panes im echten Terminal, Windows"
+hunt-verdict: "pass: siebte Jagd an 7fa4e23ca ohne Fund"
 round: 7
 back-from: testing
 back-by: lane
 back-count: 1
-review-verdict: "accept: the definition of done is met and the last blocker is closed; four small edges, none a blocker; the panes still have to be seen by a person"
-review-round: 3
+review-verdict: "accept: the diff meets the criteria, no blocker and no open edge; DoD 10 waits for the person"
+review-round: 7
 review-verdict-gaps: |-
-  note: edge: a rejected ticket counts as finished for Accept, because doubtsOf (register.tsx:1490) takes any filed_away, .jaira/archive too, while 'jaira roles pr-gate' lets only the logbook pass; the comment above it claims the same rule. So a pull request can carry a rejected ticket's work with nobody told. It was let through before as well. Fix: accept only a path under .jaira/logbook/, plus one test
-  note: edge: a finished ticket holds the pull request until 'git pull' when its logbook file is on the branch but not yet in the main checkout, and its ref is gone, because doubtsOf asks there and not in the branch's worktree; on the safe side, and the reason is shown
-  note: edge: a finished ticket whose board was removed or renamed holds every pull request of a branch naming it, because 'jaira show' exits 2 no_such_board; on the safe side, the pull request can be opened by hand
-  note: edge: while one board stays unreadable, the Workers tab drops no gone agent's colour, hat or first-seen time, so after six of them new agents can look alike; display only
-  note: limit: a commit scope that looks like a ticket but is none, docs(README), holds the pull request too, as pr-gate does; the release note says so
-review-check: |-
-  1. Make a throwaway repository with two boards, in a terminal: export JAIRA_HOME=$(mktemp -d); cd $(mktemp -d); git init -b master; git commit --allow-empty -m init; jaira init; mkdir -p .jaira/boards/video; cp -r .jaira/lanes .jaira/boards/video/lanes
-  2. Run: jaira boards - you see two lines, default and video
-  3. Run: jaira create "a normal ticket" --goal g --context c --dod d
-  4. Run: jaira create "a video ticket with a rather long title that has to wrap" --board video --goal g --context c --dod d - note the six-character ID it prints
-  5. Run: jaira claim <ID>; jaira move <ID> --to in-progress
-  6. In the same terminal start: claude --plugin-dir ~/projects/.worktrees/jaira-2qx7ew/core/mod/builtin/jaira-cockpit
-  7. (seen by a person) Press Overview in the band - the video ticket reads "<ID> | in-progress (video) | ...", the normal one shows "backlog" with no board name; long lines wrap cleanly
-  8. (seen by a person) Press the Log tab - the same "(video)" stands behind the lane, and nothing wraps badly
-  9. (seen by a person) Ask Claude: start a background subagent with the description "<ID> wait" that sleeps two minutes. Press Overview, then Workers - its row reads "<ID>  in-progress (video)  subagent", in straight columns
-  10. An unread board and a held pull request have no quick path by hand; in core/mod/builtin/jaira-cockpit run: claude plugin test . (about 3 minutes) - it ends with 0 fail. The tests "a board that cannot be read is named" and "Accept with a ticket of the branch" cover them
+  note: limit: while one board stays unreadable for a long time, the Workers tab keeps the colour, hat and time of agents whose ticket was filed away meanwhile, and the stone does not shrink - display only, decided on the ticket
+  note: limit: where the branch has no worktree, Accept reads the logbook from the committed branch, so a ticket restored there but not committed and unreadable for jaira still counts as filed - decided on the ticket
+  note: elsewhere: core/lane/boards.go:56-70 - jaira itself drops a board whose lanes directory cannot be opened from "jaira boards" and exits 0, so the Overview cannot name it; Accept still holds, because "jaira show" fails for its tickets. There before this change, new ticket
+review-check: "1. Make a small test repository with two boards: mkdir -p ~/two-boards && cd ~/two-boards && git init && jaira init && mkdir -p .jaira/boards/video && cp -r .jaira/lanes .jaira/boards/video/  2. jaira boards - you see two lines, default and video  3. File two video tickets: run jaira create \"Video ticket A\" --board video --goal g --context c --dod d and the same with \"Video ticket B\"; write down both ids (a hint about a missing remote is fine)  4. Ticket A goes to the queue: jaira claim <A> and then jaira move <A> --to todo  5. Ticket B goes to work: jaira claim <B>, jaira move <B> --to todo, jaira dod <B> --add p --plan, jaira move <B> --to in-progress  6. Start the cockpit of this branch: claude --plugin-dir ~/projects/.worktrees/jaira-2qx7ew/core/mod/builtin/jaira-cockpit  7. Type: start a subagent in the background with the description '<B> worker' that runs sleep 300  8. Press Overview. DoD 10, Queue tab: the row of A reads '<A> | todo (video) | Video ticket A'  9. DoD 10, Log tab: both tickets stand under today with (video) behind the lane  10. DoD 10, Workers tab: the row of B reads '<B>  in-progress (video)  subagent'; the columns line up  11. Make the terminal narrow, about 80 columns, and look at the three tabs again: nothing overlaps and no row breaks in the middle of the board name  12. Accept, and boards that cannot be read, need a forge and a broken board, so tests cover them: cd ~/projects/.worktrees/jaira-2qx7ew/core/mod/builtin/jaira-cockpit && claude plugin test . - ends with 1232 pass, 0 fail (about 2 minutes)  13. Clean up: rm -r ~/two-boards"
 question: ""
 ---
 
@@ -82,7 +82,8 @@ question: ""
   proof: board.test.ts 'a repository with several boards': 26 Tests, dazu 'what holds a pull request, by each board's own lanes'
 - [x] Regel fuer Accept: lieber keinen Pull Request oeffnen und das unlesbare Board nennen als ein offenes Ticket uebersehen; nur wenn ein im Branch genanntes Ticket auf keinem lesbaren Board liegt
   proof: doubtsOf in core/mod/builtin/jaira-cockpit/hooks/register.tsx; board.test.ts 'a repository with several boards' > Accept with a board unread (2) und Accept with a ticket of the branch (11 Faelle)
-- [ ] seen by a person: im Overview eines Repos mit zwei Boards steht der Board-Name hinter der Lane, in Queue, Log und Workers, und nichts bricht unschoen um
+- [x] seen by a person: im Overview eines Repos mit zwei Boards steht der Board-Name hinter der Lane, in Queue, Log und Workers, und nichts bricht unschoen um
+  proof: seen by Sascha in the cockpit
 - [x] Accept behandelt ein Ticket des Branches genau dann als fertig, wenn es in done steht oder im Logbuch des Branches abgelegt ist; ein abgelehntes wird genannt (Entscheidung der Person 2026-12-23)
   proof: logbookOf und doubtsOf in hooks/register.tsx mit inLogbook aus hooks/board.ts; board.test.ts 'a repository with several boards' > Accept with a ticket of the branch (13 Faelle), Accept with a ticket jaira cannot read, its logbook file on disk / gone from its worktree, Accept holds for a ticket restored and open again
 
@@ -157,3 +158,15 @@ question: ""
 - **2026-12-23 21:52 · Sascha** — question to parent (third send-back of testing): Befund siehe letzte 'bughunt: change: blocker' (register.tsx:1493). DoD 11 ist nicht falsch; die Schleife liest an derselben Regel immer tiefer, weil 'Datei liegt im Branch' nicht 'Ticket ist abgelegt' heisst: jaira restore loescht sie nur im Worktree. 1) Noch eine Runde (Recommended): Logbuch-Dateien, die im Worktree des Branches geloescht sind, zaehlen nicht (git diff --name-only --diff-filter=D <branch> -- .jaira/logbook), etwa 5 Zeilen plus Test. 2) Als bekannte Grenze annehmen: braucht wieder geoeffnet UND fuer jaira unlesbar UND nicht committet. 3) Branch-Regel streichen: dann haelt ein nur auf dem Branch abgelegtes Ticket oder eines ohne Board den Pull Request wieder (Kanten 2 und 3 der Person bleiben offen).
 - **2026-12-23 21:52 · Sascha** — decision (teamlead 2026-12-23): eine letzte Runde. Die Logbuch-Datei zaehlt nur, wenn sie im Worktree des Branches wirklich auf der Platte liegt; diese eine Frage ersetzt die nach dem Branch-Inhalt, sie kommt nicht als zweite Regel daneben. Findet die Jagd danach nur noch Kanten ohne Datenverlust, werden sie 'note: limit:' und das Ticket geht weiter; nur ein Blocker haelt es noch an.
 - **2026-12-23 21:56 · Sascha** — umgesetzt (Entscheidung teamlead): logbookOf fragt, ob die Logbuch-Datei im Worktree des Branches auf der Platte liegt; nur ohne Worktree zaehlt weiter der Branch-Inhalt. An echtem git geprueft: ls-files --cached --others listet auch geloeschte, ignorierte und Umlaut-Namen, darum folgt die Frage nach der Platte.
+- **2026-12-23 21:57 · Sascha** — waiting: siebte Jagd (Subagent, nur der Fix) und Go-Tests since 22:57
+- **2026-12-23 22:01 · Sascha** — hunt report: no findings | read whole: none; read as a diff since 9de895ed1: register.tsx (logbookOf, doubtsOf, decideStep and their callees in board.ts), board.test.ts, shipped.sha256; ran: claude plugin test . (1232 pass), the ls-files call in a scratch repository after a jaira restore (index still lists the file, the disk check drops it) and over 80000 ignored files (0.12s) | not checked: native Windows paths, and Accept pressed in a live cockpit
+- **2026-12-23 22:01 · Sascha** — bughunt: done at 7fa4e23ca - 0 findings (0 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2QX7EW.md core/shipped/shipped.sha256
+- **2026-12-23 22:08 · Sascha** — waiting: review (fresh agent, herdr tab) since 23:08
+- **2026-12-23 22:14 · Sascha** — review: checked at 7fa4e23ca: mod suite 1232 pass, go test ./core/... ./internal/... ./cmd/... ok. With the real jaira in a scratch repository: a broken lane file keeps 'jaira boards' and every --board read at exit 0; a lanes directory without read permission makes the board vanish from 'jaira boards'. Panes not seen in a real terminal.
+- **2026-12-23 22:14 · Sascha** — review: done at 7fa4e23ca
+- **2026-12-23 22:15 · Sascha** — report: die vier Kanten der Person geschlossen; Accept: Board vor jaira show vor Logbuch-Datei auf der Platte im Worktree des Branches, ein abgelehntes Ticket haelt und wird genannt; Workers vergisst gegangene Agenten auch bei unlesbarem Board; gepusht nach origin feat/2qx7ew (7fa4e23ca), kein Pull Request | signoff, context 130k of 1000k, cache warm 60 min | offen: DoD 10 (Panes ansehen, Schritte in review-check), 3 note-Zeilen in review-gaps (2 limit, 1 elsewhere: neues Ticket noetig, nicht angelegt), Ticketdatei im Worktree nicht committet
+- **2026-12-23 22:22 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: while one board stays unreadable for a long time, the Workers tab keeps the colour, hat and time of agents whose ticket was filed away meanwhile, and the stone does not shrink - display only, decided on the ticket
+- note: limit: where the branch has no worktree, Accept reads the logbook from the committed branch, so a ticket restored there but not committed and unreadable for jaira still counts as filed - decided on the ticket
+- note: elsewhere: core/lane/boards.go:56-70 - jaira itself drops a board whose lanes directory cannot be opened from "jaira boards" and exits 0, so the Overview cannot name it; Accept still holds, because "jaira show" fails for its tickets. There before this change, new ticket
+- **2026-12-23 22:22 · Sascha** — cockpit: accepted by the person, signoff -> done
