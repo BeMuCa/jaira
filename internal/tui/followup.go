@@ -55,6 +55,13 @@ func (m *Model) startFollowUp() {
 		return
 	}
 	fields, lists, body := m.followUpFields(src, "Follows on from "+ticket.Handle(src.ID)+".")
+	m.openDraft(src, fields, lists, body)
+}
+
+// openDraft opens the field editor on a ticket not written yet, beside src
+// where it follows from one. A new ticket the board refuses with only a title
+// starts here too, with src nil: the editor is where the missing fields go.
+func (m *Model) openDraft(src *ticket.Ticket, fields map[string]string, lists map[string][]string, body string) {
 	m.follow = &follow{
 		src: src,
 		// The predecessor keeps the position it was being read at.
@@ -98,6 +105,9 @@ func (m *Model) saveFollowUp() {
 		return
 	}
 	f.draft = nil
+	if f.src == nil {
+		m.follow = nil
+	}
 	m.detail = full
 	m.detailScroll = 0
 	m.editBuf = ""
@@ -117,6 +127,9 @@ func (m *Model) closeFollowUp() {
 	m.detailScroll = f.srcScroll
 	m.editBuf = ""
 	m.mode = modeDetail
+	if f.src == nil {
+		m.mode = modeBoard
+	}
 }
 
 // scrollFocused moves whichever pane tab has focused, or the open ticket when
@@ -201,7 +214,7 @@ func (m *Model) renderSplit() string {
 	if f == nil {
 		return m.renderBoard()
 	}
-	if m.width < splitMinWidth || m.height < splitMinHeight {
+	if f.src == nil || m.width < splitMinWidth || m.height < splitMinHeight {
 		// One readable column beats two unreadable ones, and a pane too short to
 		// hold the editor is not a pane.
 		if f.draft != nil {

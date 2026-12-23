@@ -23,13 +23,15 @@ const newTicketsFileName = "new-tickets"
 
 const newTicketsHeader = `# The lanes new tickets may be created in, one per line; every other lane
 # refuses them. After a colon, what a ticket needs there from the start besides
-# its title: goal, context, definition-of-done, assignee. Without this file:
+# its title: goal, context, assignee. Without this file:
 # "ideas: context" and "backlog".
 `
 
 // NewTicketFields are the fields a lane can ask of a new ticket, in the order
-// they are listed: the ones the promotion gate asks for before work starts.
-var NewTicketFields = []string{ticket.FieldGoal, ticket.FieldContext, ticket.FieldDoD, ticket.FieldAssignee}
+// they are listed. Only what every way of creating one can supply: the
+// definition of done is a checklist in the body, which the board's editor does
+// not write, and the promotion gate asks for it before work starts anyway.
+var NewTicketFields = []string{ticket.FieldGoal, ticket.FieldContext, ticket.FieldAssignee}
 
 // newTicketsDefault is the rule of a board whose file is absent or names none
 // of its lanes. An idea is described and no more; the backlog takes a title.
@@ -53,9 +55,8 @@ func (s *Set) readNewTickets(path string) {
 	}
 	rule := map[string][]string{}
 	for _, line := range strings.Split(strings.TrimPrefix(string(b), "\ufeff"), "\n") {
-		line, _, _ = strings.Cut(line, "#")
-		id, fields, _ := strings.Cut(line, ":")
-		if id = strings.TrimSpace(id); id == "" {
+		id, fields := newTicketsLine(line)
+		if id == "" {
 			continue
 		}
 		if _, ok := s.byID[id]; !ok {
@@ -79,6 +80,13 @@ func (s *Set) readNewTickets(path string) {
 	if len(rule) > 0 {
 		s.newTickets = rule
 	}
+}
+
+// newTicketsLine reads one line of the file; id is "" for a comment or a blank.
+func newTicketsLine(line string) (id, fields string) {
+	line, _, _ = strings.Cut(line, "#")
+	id, fields, _ = strings.Cut(line, ":")
+	return strings.TrimSpace(id), fields
 }
 
 // TakesNew reports whether a ticket may be created in lane id, and the fields
@@ -129,26 +137,50 @@ func (s *Set) NewTicketLane() string {
 }
 
 // SaveNewTickets writes which lanes of set, board name's lanes, take new
-// tickets: rule maps a lane id to the fields it needs. A rule naming no lane
-// is refused, because its file would read as the default again.
+// tickets: rule maps a lane id to the fields it needs. Lines about anything
+// else — a comment, a lane set does not have — stay as they are: a person may
+// have written them. A rule naming no lane is refused, because its file would
+// read as the default again.
 func SaveNewTickets(root, name string, set *Set, rule map[string][]string) error {
-	var sb strings.Builder
-	sb.WriteString(newTicketsHeader)
-	n := 0
-	for _, l := range set.Lanes {
-		needs, ok := rule[l.ID]
-		if !ok {
-			continue
-		}
-		n++
-		sb.WriteString(l.ID)
-		if len(needs) > 0 {
-			sb.WriteString(": " + strings.Join(needs, ", "))
-		}
-		sb.WriteByte('\n')
-	}
-	if n == 0 {
+	if !slices.ContainsFunc(set.Lanes, func(l *Lane) bool { _, ok := rule[l.ID]; return ok }) {
 		return fmt.Errorf("at least one lane has to take new tickets")
 	}
-	return ticket.WriteAtomic(NewTicketsPath(root, name), []byte(sb.String()))
+	path := NewTicketsPath(root, name)
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		b = []byte(newTicketsHeader)
+	} else if err != nil {
+		return err
+	}
+	written := map[string]bool{}
+	entry := func(id string) string {
+		written[id] = true
+		if needs := rule[id]; len(needs) > 0 {
+			return id + ": " + strings.Join(needs, ", ")
+		}
+		return id
+	}
+	var out []string
+	for _, line := range strings.Split(strings.TrimRight(string(b), "\r\n"), "\n") {
+		line = strings.TrimRight(line, "\r")
+		id, _ := newTicketsLine(strings.TrimPrefix(line, "\ufeff"))
+		if _, onBoard := set.byID[id]; !onBoard {
+			out = append(out, line)
+			continue
+		}
+		if _, takes := rule[id]; !takes || written[id] {
+			continue
+		}
+		next := entry(id)
+		if _, comment, ok := strings.Cut(line, "#"); ok {
+			next += " #" + comment
+		}
+		out = append(out, next)
+	}
+	for _, l := range set.Lanes {
+		if _, takes := rule[l.ID]; takes && !written[l.ID] {
+			out = append(out, entry(l.ID))
+		}
+	}
+	return ticket.WriteAtomic(path, []byte(strings.Join(out, "\n")+"\n"))
 }

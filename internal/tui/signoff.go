@@ -247,6 +247,11 @@ func (m *Model) followUp() {
 	src := m.detail
 	fields, lists, body := m.followUpFields(src, "Raised from the review of "+ticket.Handle(src.ID)+".")
 
+	if gate.CheckNew(m.lanes, fields, lists, body) != nil {
+		// The board asks for more than a follow-up starts with.
+		m.openDraft(src, fields, lists, body)
+		return
+	}
 	t, err := gate.Create(m.store, m.lanes, fields, lists, body)
 	if err != nil {
 		m.notify(err.Error(), true)

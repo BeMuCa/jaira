@@ -209,8 +209,7 @@ nothing more; a board with neither takes them in its first lane. Every other
 lane refuses a new ticket, and no flag overrides that.
 
 `S` on the board, then "New tickets", edits it: `enter` switches a lane on or
-off, `g` `c` `d` `a` switch goal, context, definition of done and assignee. It
-is the file `new-tickets` beside the board's `order`
+off, `g` `c` `a` switch goal, context and assignee. It is the file `new-tickets` beside the board's `order`
 (`.jaira/lanes/new-tickets`, `.jaira/boards/<name>/lanes/new-tickets`), one lane
 per line:
 

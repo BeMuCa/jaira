@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -186,6 +187,11 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 						ticket.FieldUpdatedAt: ticket.FormatTime(now),
 						"source":              "agent-task",
 						"source-task-id":      task.ID,
+					}
+					// A task has one text. Where the lane asks for the context,
+					// as ideas does, that text is it.
+					if needs, _ := lanes.TakesNew(fields[ticket.FieldStatus]); slices.Contains(needs, ticket.FieldContext) {
+						fields[ticket.FieldContext] = fields[ticket.FieldGoal]
 					}
 					lists := map[string][]string{
 						ticket.FieldBlockedBy: nil,

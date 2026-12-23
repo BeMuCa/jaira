@@ -1,6 +1,9 @@
 - ! `jaira create --lane <lane>` now refuses every lane the board has not opened for new tickets (exit 3, `lane_takes_no_new_tickets`, nothing written) and names the ones it has: `ideas` and `backlog`, or the first lane on a board with neither. Create there and move the ticket on, or open a lane under `S`, "New tickets".
 - An idea needs its description and nothing else: `jaira create "<title>" --lane ideas --context "<the idea>"`; without `--context` it is refused (exit 3, `new_ticket_incomplete`), and a goal or a definition of done you already have is kept.
-- Choose per lane whether new tickets may be created there and what they need: press `S` on the board, then "New tickets", or write `.jaira/lanes/new-tickets`, one lane per line such as `ideas: context`.
+- Choose per lane whether new tickets may be created there and which of goal, context and assignee they need: press `S` on the board, then "New tickets", or write `.jaira/lanes/new-tickets`, one lane per line such as `ideas: context`.
 - Read `takes_new` and `new_requires` in `jaira lanes --json` to see where a ticket may be created; `jaira lanes` prints the same as "New tickets: ...".
 - `jaira sync-tasks` creates under the same rule: it names a task the board refuses as "Not mirrored" (`refused` in `--json`), mirrors the others, and tries that task again on the next run.
 - Bring the teamlead an idea and it answers with the tickets it would create - title, lane, rough size, why cut there - and creates them only after your yes.
+- Press `n` on a board whose lane needs more than a title and the field editor opens on a draft; `ctrl+s` creates the ticket, `esc` drops it.
+- `jaira lanes remove <lane>` refuses the last lane that new tickets may be created in; open another one first.
+- A `board:` line in `.jaira/template.md` now puts a new ticket into a lane of that board, as `--board` does; `--board` on the command line wins over it.

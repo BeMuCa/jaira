@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // newTicketsBoard writes a board with the given lanes and new-tickets file
@@ -106,5 +108,68 @@ func TestSaveNewTicketsReadsBack(t *testing.T) {
 	needs, ok := set.TakesNew("todo")
 	if !ok || !slices.Equal(needs, []string{"goal"}) || !slices.Equal(set.NewTicketLanes(), []string{"todo"}) {
 		t.Errorf("read back %v, todo needs %v", set.NewTicketLanes(), needs)
+	}
+}
+
+// One switch changes one line: what a person wrote around it stays.
+func TestSaveNewTicketsKeepsOtherLines(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(root); err != nil { // writes the board's lanes
+		t.Fatal(err)
+	}
+	path := NewTicketsPath(root, "")
+	if err := os.WriteFile(path, []byte("# team rule\r\nbacklog: goal # because of X\r\nfuture: context\r\ntodo\r\nbacklog\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	set, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveNewTickets(root, "", set, map[string][]string{"backlog": {"goal", "context"}, "review": nil}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	if want := "# team rule\nbacklog: goal, context # because of X\nfuture: context\nreview\n"; string(b) != want {
+		t.Errorf("file = %q, want %q", b, want)
+	}
+}
+
+// A lane taken off the board takes its line along, and the last lane that
+// takes new tickets does not leave.
+func TestRemoveALaneNamedInNewTickets(t *testing.T) {
+	root := t.TempDir()
+	store := &ticket.Store{Root: root}
+	if err := os.MkdirAll(store.TicketsDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	set, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveNewTickets(root, "", set, map[string][]string{"backlog": nil, "todo": nil}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"todo", "backlog"} {
+		if set, err = Load(root); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Remove(root, set, store, id)
+		if (err != nil) != (id == "backlog") {
+			t.Errorf("remove %s: %v", id, err)
+		}
+	}
+	if set, err = Load(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := set.Get("backlog"); !ok || !slices.Equal(set.NewTicketLanes(), []string{"backlog"}) {
+		t.Errorf("new tickets go to %v, want backlog", set.NewTicketLanes())
+	}
+	for _, w := range set.Warnings {
+		if strings.Contains(w, "new-tickets") {
+			t.Errorf("warning left behind: %s", w)
+		}
 	}
 }

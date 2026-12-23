@@ -2032,6 +2032,12 @@ func (m *Model) notify(msg string, isErr bool) {
 		// Back to the prompt with what was typed: the send-back keeps its
 		// own way back in sendingBack.
 		m.returnTo = modeSendBack
+	case modeEdit:
+		// A draft is on no disk: a refused save goes back to what was typed.
+		m.returnTo = modeBoard
+		if m.editDraft() != nil {
+			m.returnTo = modeEdit
+		}
 	default:
 		m.returnTo = modeBoard
 	}
@@ -2454,6 +2460,10 @@ func (m *Model) createTicket(title string) {
 	// tickets created against it.
 	db, _ := lane.LoadDefaultBoard()
 	body := ticket.NewBody(title, nil, lane.ResolveOptions(m.lanes, db))
+	if gate.CheckNew(m.lanes, fields, lists, body) != nil {
+		m.openDraft(nil, fields, lists, body)
+		return
+	}
 	t, err := gate.Create(m.store, m.lanes, fields, lists, body)
 	if err != nil {
 		m.notify(err.Error(), true)

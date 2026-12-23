@@ -20,7 +20,7 @@ type newTicketsScreen struct {
 
 // newTicketsKeys are the keys that switch a required field.
 var newTicketsKeys = map[string]string{
-	"g": ticket.FieldGoal, "c": ticket.FieldContext, "d": ticket.FieldDoD, "a": ticket.FieldAssignee,
+	"g": ticket.FieldGoal, "c": ticket.FieldContext, "a": ticket.FieldAssignee,
 }
 
 func openNewTickets(root, board string) (*newTicketsScreen, error) {
@@ -113,7 +113,7 @@ func (n *newTicketsScreen) render(w, height int) string {
 	if n.err != "" {
 		foot = append(foot, styErr.Render(wrap(n.err, w, 0)))
 	}
-	for _, l := range wrapHints([]string{"enter on/off", "g goal", "c context", "d definition of done", "a assignee", "esc back"}, max(1, w)) {
+	for _, l := range wrapHints([]string{"enter on/off", "g goal", "c context", "a assignee", "esc back"}, max(1, w)) {
 		foot = append(foot, styMeta.Render(l))
 	}
 	rows := make([]string, 0, len(n.set.Lanes))
@@ -133,17 +133,21 @@ func (n *newTicketsScreen) render(w, height int) string {
 	return strings.Join(slices.Concat(head, keepInView(rows, n.idx, room), []string{""}, foot), "\n")
 }
 
-// keepInView drops blocks from the front of a list until the one at idx fits
-// into height lines with those before it, so the cursor never leaves a short
-// terminal.
+// keepInView cuts a list of blocks to height lines around the one at idx, so
+// neither the cursor nor what stands below the list leaves a short terminal.
 func keepInView(blocks []string, idx, height int) []string {
-	first, lines := idx, 0
-	for i := idx; i >= 0; i-- {
-		lines += strings.Count(blocks[i], "\n") + 1
-		if i < idx && lines > height {
-			break
-		}
-		first = i
+	if idx >= len(blocks) {
+		return blocks
 	}
-	return blocks[min(first, len(blocks)):]
+	size := func(i int) int { return strings.Count(blocks[i], "\n") + 1 }
+	first, end, room := idx, idx+1, height-size(idx)
+	for first > 0 && size(first-1) <= room {
+		first--
+		room -= size(first)
+	}
+	for end < len(blocks) && size(end) <= room {
+		room -= size(end)
+		end++
+	}
+	return blocks[first:end]
 }

@@ -33,10 +33,9 @@ func TestSettingsNewTickets(t *testing.T) {
 	if out := screen(); !strings.Contains(out, "at least one lane") || !strings.Contains(out, "[x] Backlog") {
 		t.Errorf("the last lane was switched off:\n%s", out)
 	}
-	m.key(key("d"))
 	m.key(key("g"))
-	if out := screen(); !strings.Contains(out, "[x] Backlog  needs title, goal, definition-of-done") {
-		t.Errorf("g and d did not add the fields:\n%s", out)
+	if out := screen(); !strings.Contains(out, "[x] Backlog  needs title, goal") {
+		t.Errorf("g did not add the goal:\n%s", out)
 	}
 	m.key(key("esc"))
 	if m.mode != modeSettings {
@@ -44,14 +43,67 @@ func TestSettingsNewTickets(t *testing.T) {
 	}
 	m.key(key("esc"))
 
-	// The board follows the new rule at once, without a restart.
+	// The board follows the new rule at once: the title alone is not enough,
+	// so the editor opens on a draft, and saving it too early keeps it.
 	before := len(m.tickets)
 	m.createTicket("only a title")
-	if m.mode != modeMessage || !strings.Contains(m.message, "needs goal, definition-of-done") {
-		t.Errorf("message = %q, want the missing fields", m.message)
+	if m.mode != modeEdit || m.editDraft() == nil || len(m.tickets) != before {
+		t.Fatalf("mode %v, draft %v, %d new ticket(s); want the editor on a draft", m.mode, m.editDraft(), len(m.tickets)-before)
 	}
-	if len(m.tickets) != before {
-		t.Error("a refused ticket was created")
+	m.key(save())
+	if m.mode != modeMessage || !strings.Contains(m.message, "needs goal") {
+		t.Fatalf("message = %q, want the missing goal", m.message)
+	}
+	m.key(key("esc"))
+	if m.mode != modeEdit || m.editDraft() == nil {
+		t.Fatalf("mode %v, draft %v; want the draft back after a refused save", m.mode, m.editDraft())
+	}
+	m.editBuf = "why it exists"
+	m.key(save())
+	if m.mode != modeDetail || m.follow != nil || m.detail == nil || m.detail.Goal != "why it exists" || m.detail.Title != "only a title" {
+		t.Errorf("mode %v, detail %+v; want the written ticket open", m.mode, m.detail)
+	}
+}
+
+// Discarding a draft that follows from nothing goes back to the board.
+func TestDiscardingANewTicketDraft(t *testing.T) {
+	m := newTestModel(t, 100, 24)
+	if err := os.WriteFile(lane.NewTicketsPath(m.store.Root, ""), []byte("backlog: context\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	before := len(m.tickets)
+	m.createTicket("a thought")
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "a thought") {
+		t.Errorf("the draft is not on screen:\n%s", out)
+	}
+	m.key(key("esc"))
+	if m.mode != modeBoard || m.follow != nil || len(m.tickets) != before {
+		t.Errorf("mode %v, follow %v, %d new ticket(s); want the board as it was", m.mode, m.follow, len(m.tickets)-before)
+	}
+	_ = m.View()
+}
+
+// The refusal and the keys stand below the list on any height.
+func TestNewTicketsFooterStaysOnAShortTerminal(t *testing.T) {
+	m := newTestModel(t, 80, 12)
+	n, err := openNewTickets(m.store.Root, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.idx = max(0, n.set.Index("backlog"))
+	n.key("enter")
+	for range n.set.Lanes {
+		out := stripANSI(n.render(80, 12))
+		if lines := strings.Count(out, "\n") + 1; lines > 12 || !strings.Contains(out, "▌") || !strings.Contains(out, "esc back") {
+			t.Errorf("row %d: %d lines:\n%s", n.idx, lines, out)
+		}
+		n.idx = min(n.idx+1, len(n.set.Lanes)-1)
+	}
+	if !strings.Contains(stripANSI(n.render(80, 12)), "at least one lane") {
+		t.Error("the refusal is not on screen")
 	}
 }
 

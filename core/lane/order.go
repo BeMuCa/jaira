@@ -2,6 +2,7 @@ package lane
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -389,6 +390,15 @@ func Remove(root string, set *Set, store *ticket.Store, id string) (string, erro
 	l, ok := set.Get(id)
 	if !ok {
 		return "", fmt.Errorf("no lane %q is part of this project", id)
+	}
+	// Its line in new-tickets goes with it. Saved first: the last lane that
+	// takes new tickets is refused there, before anything is removed.
+	if _, named := set.newTickets[id]; named {
+		rule := maps.Clone(set.newTickets)
+		delete(rule, id)
+		if err := SaveNewTickets(root, "", set, rule); err != nil {
+			return "", fmt.Errorf("lane %q cannot be removed: %w; open another one in %s first", id, err, NewTicketsPath(root, ""))
+		}
 	}
 	path := filepath.Join(ProjectLanesDir(root), l.ID+".md")
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {

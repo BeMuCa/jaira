@@ -50,15 +50,10 @@ func TestCheckNew(t *testing.T) {
 	if no := check("done", "", nil); no == nil || !slices.Equal(no.Allowed, []string{"backlog", "todo"}) || no.Missing != nil {
 		t.Errorf("done: %+v, want a refusal naming backlog and todo", no)
 	}
-	// A blank value is no value, and a checklist in the body is a definition
-	// of done.
-	no := check("todo", "## Definition of Done\n\n- [ ] it works\n", map[string]string{ticket.FieldGoal: "g", ticket.FieldContext: "  "})
+	// A blank value is no value.
+	no := check("todo", "", map[string]string{ticket.FieldGoal: "g", ticket.FieldContext: "  "})
 	if no == nil || !slices.Equal(no.Missing, []string{ticket.FieldContext, ticket.FieldAssignee}) {
 		t.Errorf("todo: %+v, want context and assignee missing", no)
-	}
-	no = check("todo", ticket.NewBody("x", nil, nil), map[string]string{ticket.FieldGoal: "g", ticket.FieldContext: "c", ticket.FieldAssignee: "a"})
-	if no == nil || !slices.Equal(no.Missing, []string{ticket.FieldDoD}) {
-		t.Errorf("todo with a seeded body: %+v, want the definition of done missing", no)
 	}
 }
 

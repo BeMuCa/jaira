@@ -106,6 +106,43 @@ func TestSyncTasksFollowsTheRuleForNewTickets(t *testing.T) {
 	}
 }
 
+// On a board with ideas and no backlog a task's text is the idea.
+func TestSyncTasksIntoIdeas(t *testing.T) {
+	dir := emptyStore(t)
+	openForNew(t, dir, "todo: context\n")
+	payload := filepath.Join(t.TempDir(), "tasks.json")
+	if err := os.WriteFile(payload, []byte(`{"tasks":[{"id":"1","subject":"s","description":"what if"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if p := jsonCLI(t, dir, "sync-tasks", "--file", payload); len(p["created"].([]any)) != 1 {
+		t.Errorf("sync-tasks = %v, want the task mirrored", p)
+	}
+}
+
+// A template's board decides the lanes like --board does, and --board wins.
+func TestCreateTakesTheBoardFromTheTemplate(t *testing.T) {
+	dir := emptyStore(t)
+	openForNew(t, dir, "")
+	video := filepath.Join(dir, ".jaira", "boards", "video", "lanes")
+	if err := os.MkdirAll(video, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for p, body := range map[string]string{
+		filepath.Join(video, "script.md"):           "---\nid: script\n---\n",
+		filepath.Join(dir, ".jaira", "template.md"): "---\nboard: video\n---\n# x\n",
+	} {
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if p := jsonCLI(t, dir, "create", "a film"); p["board"] != "video" || p["status"] != "script" {
+		t.Errorf("board %v, lane %v; want video, script", p["board"], p["status"])
+	}
+	if p := jsonCLI(t, dir, "create", "a fix", "--board", "default"); p["board"] != "" || p["status"] != "backlog" {
+		t.Errorf("board %v, lane %v; want today's, backlog", p["board"], p["status"])
+	}
+}
+
 // Creating straight into a later lane needs the board to open it, and it has to say what it
 // skipped and which of the target lane's inputs are empty because of it: a
 // ticket created into in-progress has no plan, and in-progress is told to

@@ -2,7 +2,6 @@ package gate
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/lane"
@@ -52,9 +51,6 @@ func CheckNew(set *lane.Set, fields map[string]string, lists map[string][]string
 	if err != nil {
 		return err
 	}
-	// The criterion a new body is seeded with, "<A checkable statement ...>",
-	// is a place for one and no definition of done.
-	t.DoDItems = slices.DeleteFunc(t.DoDItems, func(it ticket.DoDItem) bool { return strings.HasPrefix(it.Text, "<") })
 	var missing []string
 	for _, f := range needs {
 		if !fieldFilled(t, f) {

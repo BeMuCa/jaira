@@ -230,6 +230,13 @@ already know it is yours; --assignee wins over it.`,
 			if title == "" {
 				title = strings.Join(args, " ")
 			}
+			tplBody, tplFields, tplLists, hasTemplate := templateBody(s, title)
+			// A template may name the board. Taken here rather than with its
+			// other fields, because the board decides which lanes there are.
+			if !cmd.Flags().Changed("board") && body == "" {
+				board = tplFields[ticket.FieldBoard]
+			}
+			delete(tplFields, ticket.FieldBoard)
 			lanes, err := boardLanes(s, board)
 			if err != nil {
 				return err
@@ -301,7 +308,6 @@ already know it is yours; --assignee wins over it.`,
 
 			now := time.Now()
 			me := identity()
-			tplBody, tplFields, tplLists, hasTemplate := templateBody(s, title)
 			// A captured ticket belongs to nobody: capturing and claiming are two
 			// acts, and the claim happens when someone pulls the ticket into work
 			// (the move assigns the mover, see the move command). A board template
@@ -630,14 +636,7 @@ func createRefused(err error) error {
 	if len(no.Missing) == 0 {
 		return fail(ExitValidation, "lane_takes_no_new_tickets", "%v. Nothing was written", no)
 	}
-	flags := make([]string, 0, len(no.Missing))
-	for _, f := range no.Missing {
-		if f == ticket.FieldDoD {
-			f = "dod"
-		}
-		flags = append(flags, "--"+f)
-	}
-	return fail(ExitValidation, "new_ticket_incomplete", "%v: add %s. Nothing was written", no, strings.Join(flags, ", "))
+	return fail(ExitValidation, "new_ticket_incomplete", "%v: add --%s. Nothing was written", no, strings.Join(no.Missing, ", --"))
 }
 
 func missingFields(t *ticket.Ticket) []string {
