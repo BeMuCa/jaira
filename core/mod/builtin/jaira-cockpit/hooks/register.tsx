@@ -12,7 +12,7 @@ import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, t
 import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
 import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
-  ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, TICKETS, type Report, type Reports,
+  ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, type Report, type Reports,
 } from './filter.ts'
 import { body, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
@@ -23,7 +23,7 @@ import {
   acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
-import { overviewWords, t } from './texts.ts'
+import { filterWords, overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf, type Written } from './asks.ts'
 import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
@@ -36,7 +36,7 @@ import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, a
 // one shortened, /cockpit report);
 // the band above the prompt (tickets waiting for a person with Accept / Give
 // back / Explain / Discuss, context and cache, conversation threads); the
-// cache guard; the status line; the pane per ticket; the message pane for an
+// cache guard; the status line; the Reports window; the message pane for an
 // error or an explanation; metrics per session. Whatever needs a board — a
 // .jaira/ and jaira on PATH — stays out of sight without one; the rest works
 // in any project.
@@ -533,7 +533,7 @@ async function changeReports($: EngineInterface, change: (ticket: string, r: Rep
   try {
     await locked(async () => {
       for (const [key, kept] of await keptRows($, await project($))) {
-        const next = kept.map(r => change(key.slice(key.lastIndexOf(':') + 1), r))
+        const next = kept.map(r => change(ticketOfKey(key), r))
         if (next.some((r, i) => r !== kept[i])) await $.store.set(key, next)
       }
     })
@@ -4084,7 +4084,7 @@ export const register: Register = (on, options) => {
       return (
         <Box flexDirection="column">
           {headRow({ Box, Button }, 'ticket-head', close, tickets.length > 0 ? [<Button key="reports-all" label={t.allReports} onPress={() => void openReports($, ALL_REPORTS)} />] : [])}
-          {tickets.length === 0 ? <Text dimColor>{t.reportsNone}</Text> : null}
+          {tickets.length === 0 ? <Text dimColor>{filterWords.none}</Text> : null}
           {tickets.map(x => (
             <Box key={`reports-row-${x.id}`} flexDirection="row">
               <Button key={`reports-${x.id}`} label={x.id} onPress={() => void openReports($, x.id)} />

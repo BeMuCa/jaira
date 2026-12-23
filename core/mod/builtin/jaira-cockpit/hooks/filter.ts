@@ -57,7 +57,7 @@ export function agentName(e: PromptSubmitInput): string | undefined {
 }
 
 export const keyOf = (project: string, ticket: string) => `${PREFIX}${project}:${ticket}`
-const ticketOfKey = (key: string) => key.slice(key.lastIndexOf(':') + 1)
+export const ticketOfKey = (key: string) => key.slice(key.lastIndexOf(':') + 1)
 
 export function projectKeys(keys: readonly string[], project: string): string[] {
   const prefix = `${PREFIX}${project}:`

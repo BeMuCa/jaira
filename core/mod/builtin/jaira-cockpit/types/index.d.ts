@@ -123,7 +123,7 @@ declare module 'claude-code' {
       used: string
       // Whether the band shows every waiting ticket, not the first three.
       expanded: boolean
-      // Whether the band shows the teammates' waiting tickets one by one.
+      // Whether the Overview shows the teammates' waiting tickets one by one.
       theirsOpen: boolean
       // The tickets whose Accept, Give back or Explain was pressed and has
       // not yet done its part, each with when, so a late end frees only its own.

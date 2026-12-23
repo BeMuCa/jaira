@@ -216,7 +216,7 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
   const person = (who: string) => <Text key="who" color={personColor(who)}>{who}</Text>
   const close = { key: 'overview-close', label: w.close, onPress: act.close }
   // Not a tab: the Reports window opens beside this one, reports there or not.
-  const reports = <Button key="overview-reports" label={w.reports} onPress={act.reports} />
+  const reports = <Button key="overview-reports" label={t.paneReports} onPress={act.reports} />
   if (view === null) return <Box flexDirection="column">{headRow({ Box, Button }, 'overview-top-row', close, [reports])}<Text dimColor>{w.unread}</Text></Box>
   // The open tab is drawn as the primary button, in the theme's accent; the
   // others are dimmed.

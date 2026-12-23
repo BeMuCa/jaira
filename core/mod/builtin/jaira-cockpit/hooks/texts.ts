@@ -1,8 +1,9 @@
 // Every text the cockpit shows a person, in English whatever language the
 // person speaks with Claude: one set of words, the same on every machine.
 // The ticket's own texts are the one exception: they come from the ticket,
-// and the Acceptance pane's Translate shows them in the "language" the person
-// set in their own settings.json (register.tsx translate).
+// and Translate in a pane shows them, the open questions and the workers'
+// reports in the "language" the person set in their own settings.json
+// (register.tsx translate, translateAsks, translateReports).
 
 import { type LightReason, oneLine, type Reached } from './board.ts'
 import { PRICES } from './prices.ts'
@@ -385,7 +386,6 @@ export const t = {
   stalledHow: (status: string) => (status === 'blocked' ? 'held at an approval dialog' : status === '-' ? 'open but its claude has ended' : 'idle'),
   paneReports: 'Reports',
   // The Reports window: the tickets that have some, one ticket's, or all.
-  reportsNone: 'No agent reports kept for this project yet.',
   allReports: 'All reports',
   backToList: 'Back to list',
   reportCount: (n: number, unread: number, last: string) => `${n} report${n === 1 ? '' : 's'}${unread > 0 ? `, ${unread} new` : ''}, last ${last}`,
@@ -445,7 +445,6 @@ export const overviewWords = {
   tabQueue: 'Queue',
   tabLog: 'Log',
   tabWorkers: 'Workers',
-  reports: 'Reports',
   // What an agent on the Workers tab is doing, on its line in so many words.
   states: { working: 'working', idle: 'resting', question: 'waits for an answer', blocked: 'waits for approval' },
   noWorkers: 'No agent on the board right now.',

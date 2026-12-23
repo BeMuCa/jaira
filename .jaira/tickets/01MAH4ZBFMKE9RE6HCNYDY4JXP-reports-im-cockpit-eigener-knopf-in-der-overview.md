@@ -19,10 +19,22 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T09:51:00Z
-updated-at: 2026-12-23T10:30:44Z
+updated-at: 2026-12-23T10:31:16Z
 updated-by: Sascha
 claimed-by: NX2CFP-3279207
 claimed-at: 2026-12-23T10:11:18Z
+outcome-what: "Reports-Knopf im Kopf der Overview oeffnet ein Fenster: Liste der Tickets mit Berichten, ein Ticket oder alle (neueste zuerst, zehn auf einmal), ungelesene mit 'new', Translate je Bericht auf Knopfdruck, die Uebersetzung liegt am Bericht. '<n> waiting for <Person>' steht in der Overview statt im Band. Das Band hat keine Leerzeilen und keine Ueberschrift mehr, jede Zeile bleibt eine Zeile. 'Execute still at work' verschwindet, sobald das Ticket die Lane wechselt oder Execute endet."
+outcome-why: "Das Fenster war nur ueber 'Held back:' erreichbar und danach nicht wiederzufinden, die Berichte standen in drei Sprachen, und das Band war zu hoch."
+outcome-resolves: "Die Person findet die Berichte jederzeit wieder, je Ticket oder alle, und liest sie in ihrer Sprache; das Band braucht 2 statt 6 bis 7 Zeilen."
+review-summary: |-
+  register.tsx changeReports: cuts the ticket out of the key by hand; filter.ts ticketOfKey does that - export and use it
+  texts.ts reportsNone: the same sentence as filterWords.none - use that one
+  texts.ts overviewWords.reports: the same word as t.paneReports, which overview-pane.tsx can import - use that one
+  types/index.d.ts theirsOpen, texts.ts head comment, register.tsx head comment: still say the band shows the teammates' tickets, that only the Acceptance pane translates, and 'the pane per ticket' - say what is true now
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Reports im Cockpit: eigener Knopf in der Overview, je Ticket oder alle, mit Uebersetzung auf Knopfdruck
@@ -64,3 +76,7 @@ claimed-at: 2026-12-23T10:11:18Z
 - **2026-12-23 10:11 · Sascha** — parent session: uds:/run/user/1000/cc-socks/4072.sock
 - **2026-12-23 10:15 · Sascha** — decisions before the work: 1) one window for all reports: the existing ticket pane shows list / all / one ticket; 'Reports' in the Overview's head opens it, so there is one drawing and one Translate. 2) What the window shows in full counts as read, as before; the list alone marks nothing. 3) A translation is kept on the report itself in the store: it lives as long as the report and is never paid twice; one Haiku call per report, since all of them in one answer do not fit. 4) '<n> waiting for <person>' goes on top of the Overview's Queue tab, folded. 5) Only the 'still at work' line clears itself (ticket changed lane, or Execute ended); other notices may ask for something and stay until the next.
 - **2026-12-23 10:30 · Sascha** — in-progress: the heading 'Waiting for you' went too (the head line already says '<n> waiting for you'); the per-ticket 'by rule / by Haiku' split stays, because DWWQMQ and ZZG7V8 check it - on a narrow band fewer tickets are named and the rest sit behind '+n more', which opens the Reports list. A press of the person kept as a brief line is not counted as new. Checked live in tmux with --plugin-dir (its own store, not the installed cockpit's).
+- **2026-12-23 10:31 · Sascha** — critique round 1: register.tsx changeReports: cuts the ticket out of the key by hand; filter.ts ticketOfKey does that - export and use it
+texts.ts reportsNone: the same sentence as filterWords.none - use that one
+texts.ts overviewWords.reports: the same word as t.paneReports, which overview-pane.tsx can import - use that one
+types/index.d.ts theirsOpen, texts.ts head comment, register.tsx head comment: still say the band shows the teammates' tickets, that only the Acceptance pane translates, and 'the pane per ticket' - say what is true now
