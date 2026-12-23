@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:48:20Z
+updated-at: 2026-12-23T16:48:40Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -62,3 +62,4 @@ review-gaps: "none; the 5 s limit on the 'cannot open the lock' step was there b
 - **2026-12-23 16:32 · Sascha** — decision: nur der Test wird geaendert, nicht spawn.sh. Er toetet spawn.sh erst, wenn der Checkout-Hook laeuft (Marke vom Hook), also nie mitten in einem fork. Statt '< 3 s' prueft er, dass der naechste Spawn fertig ist, waehrend der Hook noch laeuft - keine Zeitgrenze, die unter Last kippt. Restfall in spawn.sh auf Windows: ein Kill genau im fork haelt den Lock bis 300 s; der naechste Spawn wartet das ab (Limit 600 s) und laeuft dann durch.
 - **2026-12-23 16:42 · Sascha** — Ursache bestaetigt auf Windows (Git Bash 3.6.12): bash mit dem Lock auf fd 9, 8 ms nach dem mkdir getoetet -> der naechste perl-flock bekam den Lock nach 300,1 s. Das fork-Kind des getoeteten bash wartet FORK_WAIT_TIMEOUT (300 s, Cygwin fork.cc:32) auf sein Elternteil und haelt fd 9 offen. Trifft der Kill nicht den fork, sind es 0 s - darum Flake.
 - **2026-12-23 16:47 · Sascha** — Gemessen: neuer Test 10x hintereinander gruen auf echtem Windows 11 mit Git Bash (je ~20 s), 3x gruen unter Linux bei Last 42. DoD 2 (windows-latest) bleibt offen: ci.yaml faehrt Windows nur auf Pull Requests, die 3 Laeufe gehen erst dort.
+- **2026-12-23 16:48 · Sascha** — waiting: bug hunt (subagent) and full go test ./... behind the shared test lock since 17:48
