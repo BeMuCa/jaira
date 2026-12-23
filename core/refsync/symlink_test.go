@@ -1,0 +1,383 @@
+package refsync_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/epic"
+	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// linked is s's working tree entered through a symlink.
+func linked(t *testing.T, s side) side {
+	t.Helper()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(s.dir, link); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	return at(t, link)
+}
+
+func at(t *testing.T, dir string) side {
+	t.Helper()
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Actor = "bob"
+	y := refsync.New(s, "origin", "bob")
+	s.Recorder = y
+	return side{store: s, syncer: y, dir: dir}
+}
+
+// olderBuild is s as a build that keyed the state by the spelling used it.
+func olderBuild(t *testing.T, s side) side {
+	t.Helper()
+	old := s.store.OldStateDir()
+	if old == "" {
+		t.Fatal("the tree has no second spelling")
+	}
+	s.syncer.Box = &outbox.Box{Dir: filepath.Join(old, "outbox")}
+	return s
+}
+
+func adaWrites(t *testing.T, main side, id string) {
+	t.Helper()
+	if _, err := main.store.Mutate(id, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(ticket.FieldContext, "ada's context")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	flushSent(t, main)
+}
+
+func hasAdas(t *testing.T, remote, id string) {
+	t.Helper()
+	if !strings.Contains(onRemote(t, remote, id), "ada's context") {
+		t.Error("ada's change is gone from the remote")
+	}
+}
+
+// kept reports whether a queued or a refused version of the ticket holds text.
+func kept(t *testing.T, box *outbox.Box, id, text string) bool {
+	t.Helper()
+	if e, ok := box.Pending(id); ok && strings.Contains(e.Content, text) {
+		return true
+	}
+	files, err := filepath.Glob(filepath.Join(box.Dir, "refused", id+"-*.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if b, err := os.ReadFile(f); err == nil && strings.Contains(string(b), text) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestAWriteWaitsInOneOutboxUnderBothSpellings(t *testing.T) {
+	_, wt, id, _ := twoTrees(t)
+	link := linked(t, wt)
+	if link.store.StateDir() != wt.store.StateDir() {
+		t.Fatalf("two state dirs:\n%s\n%s", link.store.StateDir(), wt.store.StateDir())
+	}
+	setGoal(t, link, id, "through the link")
+	if _, ok := wt.syncer.Pending(id); !ok {
+		t.Error("the write is not waiting under the real path")
+	}
+}
+
+func TestARefusedWriteDoesNotGoOutUnderTheOtherSpelling(t *testing.T) {
+	main, wt, id, remote := twoTrees(t)
+	link := linked(t, wt)
+	conflict(t, main, link, id)
+	if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(ticket.FieldGoal, "repeated")
+	}); err == nil {
+		_, _ = wt.syncer.Flush()
+		t.Error("the repeated write was taken")
+	}
+	hasAdas(t, remote, id)
+}
+
+// The refusal lies in the outbox an older build left, and the repeated write
+// waits in the other, whichever way round: it is judged, not sent.
+func TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther(t *testing.T) {
+	for _, refusedInOld := range []bool{true, false} {
+		main, wt, id, remote := twoTrees(t)
+		link := olderBuild(t, linked(t, wt))
+		first, second := link, wt
+		if !refusedInOld {
+			first, second = wt, link
+		}
+		conflict(t, main, first, id)
+		setGoal(t, second, id, "repeated")
+
+		now := at(t, link.dir)
+		got, err := now.syncer.Flush()
+		if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
+			t.Fatalf("refused in old %v: want a refusal, got %+v, %v", refusedInOld, got, err)
+		}
+		hasAdas(t, remote, id)
+		if !kept(t, now.syncer.Box, id, "repeated") {
+			t.Error("the refused text is gone")
+		}
+		if b, err := os.ReadFile(got[0].Kept); err != nil || !strings.Contains(string(b), "repeated") {
+			t.Errorf("the refusal names %q: %v", got[0].Kept, err)
+		}
+	}
+}
+
+func TestAnOldOutboxIsTakenOver(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
+	link := olderBuild(t, linked(t, wt))
+	setGoal(t, link, id, "waiting")
+	stamp := filepath.Join(link.store.OldStateDir(), "sessions", "s1.json")
+	if err := os.MkdirAll(filepath.Dir(stamp), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stamp, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	now := at(t, link.dir)
+	if _, err := os.Stat(filepath.Join(wt.store.SessionsDir(), "s1.json")); err != nil {
+		t.Errorf("the session was left behind: %v", err)
+	}
+	if _, ok := link.syncer.Pending(id); ok {
+		t.Error("the write is still in the old outbox")
+	}
+	flushSent(t, now)
+	if !strings.Contains(onRemote(t, remote, id), "waiting") {
+		t.Error("the waiting write was not sent")
+	}
+}
+
+// Both outboxes hold a write of the one file: the newer goes out and carries the
+// older. After a teammate's write it is refused, although only the older one's
+// lease says so.
+func TestTwoWritesOfOneTicketBecomeOne(t *testing.T) {
+	for _, oldFirst := range []bool{true, false} {
+		for _, raced := range []bool{false, true} {
+			main, wt, id, remote := twoTrees(t)
+			link := olderBuild(t, linked(t, wt))
+			first, second := link, wt
+			if !oldFirst {
+				first, second = wt, link
+			}
+			setGoal(t, first, id, "earlier")
+			if raced {
+				adaWrites(t, main, id)
+			}
+			// As a build that saw no waiting write leased it.
+			f, err := second.store.Load(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tip, err := second.syncer.Repo.SHA(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			text := strings.Replace(string(f.Doc().Bytes()), "earlier", "later", 1)
+			if err := second.syncer.Box.Queue(id, outbox.OpWrite, []byte(text), tip, "bob"); err != nil {
+				t.Fatal(err)
+			}
+
+			now := at(t, link.dir)
+			want := outbox.Sent
+			if raced {
+				want = outbox.Rejected
+			}
+			got, err := now.syncer.Flush()
+			if err != nil || len(got) != 1 || got[0].Outcome != want {
+				t.Fatalf("old first %v, raced %v: got %+v, %v", oldFirst, raced, got, err)
+			}
+			if raced {
+				hasAdas(t, remote, id)
+			} else if !strings.Contains(onRemote(t, remote, id), "later") {
+				t.Error("the older write went out")
+			}
+			if !kept(t, now.syncer.Box, id, "earlier") {
+				t.Error("the older text is gone")
+			}
+		}
+	}
+}
+
+// The tree wrote on and sent through the other spelling while a write waited in
+// the old outbox. Sent now it would take the newer state off the ref.
+func TestAWriteTheTreeHasMovedOnFromIsNotSentOverTheNewerOne(t *testing.T) {
+	for _, op := range []outbox.Op{outbox.OpWrite, outbox.OpDelete} {
+		_, wt, id, remote := twoTrees(t)
+		link := olderBuild(t, linked(t, wt))
+		tip, err := link.syncer.Repo.SHA(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if op == outbox.OpWrite {
+			setGoal(t, link, id, "earlier")
+		} else if err := link.syncer.Box.Queue(id, op, nil, tip, "bob"); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(20 * time.Millisecond) // a track's age decides
+		setGoal(t, wt, id, "later")
+		flushSent(t, wt)
+
+		now := at(t, link.dir)
+		if _, err := now.syncer.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(onRemote(t, remote, id), "later") {
+			t.Errorf("%s: the older write went over the newer one", op)
+		}
+		if op == outbox.OpWrite && !kept(t, now.syncer.Box, id, "earlier") {
+			t.Error("the older text is gone")
+		}
+	}
+}
+
+func TestTwoEditsOfOneEpicAreUnited(t *testing.T) {
+	_, wt, id, _ := twoTrees(t)
+	link := olderBuild(t, linked(t, wt))
+	other := ticket.NewID(time.Now())
+	edit := func(s side, member string) {
+		e := epic.FromBytes("feature", []byte("# Feature\n"))
+		e.Add(member)
+		if err := s.syncer.RecordEpic("feature", e.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit(link, id)
+	edit(wt, other)
+	now := at(t, link.dir)
+	flushSent(t, now)
+	b, _, err := now.syncer.Repo.ReadEpic("feature")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := epic.FromBytes("feature", b); !e.Has(id) || !e.Has(other) {
+		t.Errorf("a member is gone:\n%s", b)
+	}
+}
+
+// A command in the main checkout finds a write waiting under the old key through
+// its mark, sends it, and leaves no mark that would keep every command sending.
+func TestAMarkUnderTheOldKeyIsFollowedAndRemoved(t *testing.T) {
+	main, wt, id, remote := twoTrees(t)
+	link := olderBuild(t, linked(t, wt))
+	setGoal(t, link, id, "waiting")
+	dir := filepath.Join(main.syncer.RepoState(), "waiting")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mark := filepath.Join(dir, filepath.Base(link.store.OldStateDir()))
+	if err := os.WriteFile(mark, []byte(link.dir+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := main.syncer.FlushAll(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(onRemote(t, remote, id), "waiting") {
+		t.Error("the waiting write was not sent")
+	}
+	if main.syncer.Waiting() {
+		t.Error("the mark outlived the queue")
+	}
+}
+
+// A write that waits in a tree entered through a symlink is still found once the
+// tree is gone and the symlink leads nowhere.
+func TestAWriteOfARemovedTreeIsFoundWhateverItWasEnteredThrough(t *testing.T) {
+	main, wt, id, remote := twoTrees(t)
+	link := linked(t, wt)
+	setGoal(t, link, id, "waiting")
+	url := strings.TrimSpace(run(t, main.dir, "git", "remote", "get-url", "origin"))
+	run(t, main.dir, "git", "remote", "set-url", "origin", filepath.Join(main.dir, "nowhere"))
+	_, _ = link.syncer.Flush() // leaves the mark
+	run(t, main.dir, "git", "remote", "set-url", "origin", url)
+	if err := os.RemoveAll(wt.dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := main.syncer.FlushAll(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(onRemote(t, remote, id), "waiting") {
+		t.Error("the waiting write was not sent")
+	}
+}
+
+func TestTakingOverAtOnceOrAgainLosesNothing(t *testing.T) {
+	_, wt, id, _ := twoTrees(t)
+	link := olderBuild(t, linked(t, wt))
+	setGoal(t, link, id, "waiting")
+	path := filepath.Join(link.syncer.Box.Dir, "tickets", id+".json")
+	entry, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if err := outbox.Adopt(link.store.OldStateDir(), wt.store.StateDir(), nil); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if e, ok := wt.syncer.Pending(id); !ok || !strings.Contains(e.Content, "waiting") {
+		t.Fatalf("the write is gone: %+v", e)
+	}
+	// A run that died after filing the write and before removing it.
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, entry, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	now := at(t, link.dir)
+	if l, err := now.syncer.Box.List(); err != nil || len(l) != 1 {
+		t.Fatalf("want the one write, got %+v, %v", l, err)
+	}
+	flushSent(t, now)
+	if _, err := now.syncer.Repo.SHA(id); err != nil {
+		t.Fatalf("%s: %v", gitref.RefName(id), err)
+	}
+}
+
+// What cannot be taken over may hold a refusal, so nothing is written past it.
+func TestNothingIsWrittenWhileTheOldStateCannotBeTakenOver(t *testing.T) {
+	_, wt, id, _ := twoTrees(t)
+	link := olderBuild(t, linked(t, wt))
+	setGoal(t, link, id, "waiting")
+	block := wt.syncer.Box.Dir
+	if err := os.RemoveAll(block); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(block, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	now := at(t, link.dir)
+	write := func() error {
+		_, err := now.store.Mutate(id, func(tk *ticket.Ticket) error {
+			return tk.Doc().SetScalar(ticket.FieldGoal, "past it")
+		})
+		return err
+	}
+	if err := write(); err == nil || !strings.Contains(err.Error(), "taking over") {
+		t.Fatalf("want a refusal that says why, got %v", err)
+	}
+	if err := os.Remove(block); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(); err != nil {
+		t.Fatalf("the cause is gone: %v", err)
+	}
+}

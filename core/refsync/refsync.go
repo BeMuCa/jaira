@@ -111,6 +111,15 @@ type Syncer struct {
 	// removed tree has a box and no store.
 	root string
 
+	// realRoot is root with its symlinks resolved (ticket.Store.RealRoot), taken
+	// while the tree is there: the name its outbox is found under once it is not.
+	realRoot string
+
+	// adoptMu guards adoptErr: why the state an older build kept under another
+	// spelling of root could not be taken over yet. See adopted.
+	adoptMu  sync.Mutex
+	adoptErr error
+
 	// repoState is RepoState's answer, asked of git once.
 	repoStateOnce sync.Once
 	repoState     string
@@ -145,15 +154,42 @@ func (y *Syncer) Usable() error {
 // need to branch.
 func New(s *ticket.Store, remote, actor string) *Syncer {
 	repo := &gitref.Repo{Dir: s.Root, Remote: remote, AuthorName: actor}
-	return &Syncer{
+	y := &Syncer{
 		Repo:     repo,
 		Box:      outbox.At(s),
 		Actor:    actor,
 		Store:    s,
 		root:     s.Root,
+		realRoot: s.RealRoot(),
 		filed:    &sync.Map{},
 		SeenPath: filepath.Join(s.StateDir(), "refs-seen.json"),
 	}
+	// Here because every command and the board build a syncer before they read
+	// any of that state.
+	y.adoptErr = y.adopt(s)
+	return y
+}
+
+// adopt takes over what an older build kept for this tree under the symlink it
+// was entered through.
+func (y *Syncer) adopt(s *ticket.Store) error {
+	err := outbox.Adopt(s.OldStateDir(), s.StateDir(), y.mergeEpics)
+	if err != nil {
+		return fmt.Errorf("taking over the unsent writes in %s: %w", s.OldStateDir(), err)
+	}
+	return nil
+}
+
+// adopted is nil once nothing is left to take over, trying again when it failed
+// before. Until then nothing is sent or written on: a refusal may still lie on
+// the other side.
+func (y *Syncer) adopted() error {
+	y.adoptMu.Lock()
+	defer y.adoptMu.Unlock()
+	if y.adoptErr != nil && y.Store != nil {
+		y.adoptErr = y.adopt(y.Store)
+	}
+	return y.adoptErr
 }
 
 // Record queues the ticket's current bytes for its ref. It satisfies
@@ -878,6 +914,9 @@ func (y *Syncer) Flush() ([]Report, error) {
 	if y == nil || y.Usable() != nil {
 		return nil, nil
 	}
+	if err := y.adopted(); err != nil {
+		return nil, err
+	}
 	entries, err := listBox(y.Box)
 	if err != nil {
 		return nil, err
@@ -1575,6 +1614,9 @@ func sameText(a, b []byte) bool { return bytes.Equal(toLF(a), toLF(b)) }
 func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	if y == nil || t == nil || y.Usable() != nil {
 		return nil
+	}
+	if err := y.adopted(); err != nil {
+		return err
 	}
 	// Read before the content and the mark: whatever moves the ref after this
 	// makes the lease too old, never too new. A write still waiting has the

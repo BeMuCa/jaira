@@ -47,13 +47,22 @@ func (s sender) push(id string, op outbox.Op, content []byte, lease string) (str
 // ErrSuperseded when it is no longer the queued one; any other error leaves it
 // queued.
 func (s sender) send(id string, op outbox.Op, content []byte, lease string) (string, error) {
-	sha, err := s.push(id, op, content, lease)
-	if !errors.Is(err, gitref.ErrRaceLost) {
-		return sha, err
-	}
-	now, tip, err := s.refused(id, lease, err)
-	if err != nil {
-		return "", err
+	var sha, tip string
+	var now []byte
+	var err error
+	if e, ok := s.y.Box.Pending(id); ok && e.Contested {
+		// Pushed on its lease it could go over the write that won.
+		if now, tip, err = s.current(id); err != nil {
+			return "", err
+		}
+	} else {
+		sha, err = s.push(id, op, content, lease)
+		if !errors.Is(err, gitref.ErrRaceLost) {
+			return sha, err
+		}
+		if now, tip, err = s.refused(id, lease, err); err != nil {
+			return "", err
+		}
 	}
 	if op == outbox.OpDelete && tip == "" {
 		return "", nil // gone already
@@ -64,7 +73,11 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 	if s.superseded(id, op, content) {
 		return "", outbox.ErrSuperseded
 	}
-	if tip != "" && s.y.Box.Held(id, now) {
+	ours := s.y.Box.Held(id, now)
+	if op == outbox.OpWrite {
+		ours = s.y.Box.HeldBefore(id, now, content)
+	}
+	if tip != "" && ours {
 		// The ref holds an earlier state of this tree's own file. Lost again,
 		// it is judged again at the next send rather than here.
 		sha, err = s.push(id, op, content, tip)
@@ -100,15 +113,24 @@ func reason(err error) string {
 // server refused the push for a reason of its own — and that comes back as an
 // error that keeps the write queued, as does a remote gone in the meantime.
 func (s sender) refused(id, lease string, cause error) ([]byte, string, error) {
+	now, tip, err := s.current(id)
+	if err != nil {
+		return nil, "", err
+	}
+	if tip == lease {
+		return nil, "", fmt.Errorf("the remote refused it: %s", reason(cause))
+	}
+	return now, tip, nil
+}
+
+// current is what the remote's ref holds now, both empty when there is none.
+func (s sender) current(id string) ([]byte, string, error) {
 	if err := s.y.fetch(); err != nil {
 		return nil, "", err
 	}
 	now, tip, err := s.Repo.Read(id)
 	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
 		return nil, "", err
-	}
-	if tip == lease {
-		return nil, "", fmt.Errorf("the remote refused it: %s", reason(cause))
 	}
 	return now, tip, nil
 }
@@ -132,10 +154,13 @@ func (y *Syncer) RepoState() string {
 	return y.repoState
 }
 
+// markName is the name of this tree's file in waitingDir.
+func (y *Syncer) markName() string { return filepath.Base(filepath.Dir(y.Box.Dir)) }
+
 // noteWaiting brings this tree's file in waitingDir in line with its outbox.
 func (y *Syncer) noteWaiting() {
 	dir := y.waitingDir()
-	mark := filepath.Join(dir, filepath.Base(filepath.Dir(y.Box.Dir)))
+	mark := filepath.Join(dir, y.markName())
 	entries, err := y.Box.List()
 	if err != nil {
 		return
@@ -145,7 +170,7 @@ func (y *Syncer) noteWaiting() {
 		return
 	}
 	if os.MkdirAll(dir, 0o755) == nil {
-		_ = ticket.WriteAtomic(mark, []byte(y.root+"\n"))
+		_ = ticket.WriteAtomic(mark, []byte(y.realRoot+"\n"))
 	}
 }
 
@@ -174,7 +199,7 @@ func (y *Syncer) FlushAll() ([]Report, error) {
 	for _, e := range entries {
 		data, err := os.ReadFile(filepath.Join(y.waitingDir(), e.Name()))
 		root := strings.TrimSpace(string(data))
-		if err != nil || root == "" || root == y.root {
+		if err != nil || root == "" || e.Name() == y.markName() {
 			continue
 		}
 		other := y.inTree(root)
@@ -185,6 +210,11 @@ func (y *Syncer) FlushAll() ([]Report, error) {
 		reports = append(reports, got...)
 		if err != nil {
 			return reports, err
+		}
+		if e.Name() != other.markName() {
+			// Left under the key an older build gave the tree. Its outbox has been
+			// taken over, and what still waits there is marked under the new one.
+			_ = os.Remove(filepath.Join(y.waitingDir(), e.Name()))
 		}
 		if unreachable(got) {
 			break

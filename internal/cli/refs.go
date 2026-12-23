@@ -436,7 +436,7 @@ func rejectedAdvice(r refsync.Report) string {
 		return "the ticket is still there, 'jaira show " + h + "' prints their version; to delete it all the same, take it first: 'jaira pull " + h + "', with --steal when it is somebody else's"
 	}
 	where := ""
-	if r.Root != "" && (openedStore == nil || r.Root != openedStore.Root) {
+	if r.Root != "" && (openedStore == nil || (&ticket.Store{Root: r.Root}).RealRoot() != openedStore.RealRoot()) {
 		where = " in " + r.Root
 	}
 	return "run 'jaira fetch'" + where + " to take their version into your file, then repeat your command" + kept

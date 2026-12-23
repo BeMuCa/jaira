@@ -1,0 +1,215 @@
+package outbox
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// Adopt moves the state in from into to: one working tree's state directory
+// under the symlink an older build knew the tree by, and the one it has now.
+//
+// Both may hold something, and the tree had one set of ticket and milestone
+// files all along. So the rules are those of one outbox: the newer write of a
+// ticket stands on the older one's lease (see Queue), except that the older text
+// is kept, because the file may have been replaced in between without this box
+// being asked. An epic has no file, so mergeEpic unites two edits of one.
+// Anything beside the outbox is a stamp or a session: the newer file stands.
+//
+// Every step writes to before it removes from, so a run that dies halfway is
+// finished by the next. The folder of refused versions stays: messages and
+// tracks name files in it by their path.
+func Adopt(from, to string, mergeEpic func(older, newer Entry) []byte) error {
+	if from == "" || from == to {
+		return nil
+	}
+	if _, err := os.Stat(from); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	old, box := &Box{Dir: filepath.Join(from, "outbox")}, &Box{Dir: filepath.Join(to, "outbox")}
+	if old.any() {
+		if err := box.adopt(old, mergeEpic); err != nil {
+			return err
+		}
+	}
+	adoptFiles(from, to)
+	return nil
+}
+
+// boxDirs are the folders of a box Adopt empties.
+var boxDirs = []string{string(KindTicket), milestoneDir, string(KindMilestone), string(KindEpic), trackDir}
+
+// any reports whether the box holds a write or a track.
+func (b *Box) any() bool {
+	for _, d := range append([]string{""}, boxDirs...) {
+		if m, _ := os.ReadDir(filepath.Join(b.Dir, d)); slices.ContainsFunc(m, isEntry) {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *Box) adopt(old *Box, mergeEpic func(older, newer Entry) []byte) error {
+	// Always in this order, old before new, so two processes cannot block each
+	// other. Nothing else takes both.
+	unlockOld, err := old.lock()
+	if err != nil {
+		return err
+	}
+	defer unlockOld()
+	unlock, err := b.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	entries, err := old.List()
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := b.adoptEntry(e, mergeEpic); err != nil {
+			return err
+		}
+		if err := old.dropKind(e.Kind, e.ID); err != nil {
+			return err
+		}
+	}
+	// After the writes: whether a delete still counts is read off a track's age.
+	tracks, err := os.ReadDir(filepath.Join(old.Dir, trackDir))
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	for _, de := range tracks {
+		if id, ok := strings.CutSuffix(de.Name(), ".json"); ok {
+			if err := b.adoptTrack(old, id); err != nil {
+				return err
+			}
+		}
+	}
+	for _, d := range boxDirs {
+		_ = os.Remove(filepath.Join(old.Dir, d)) // only when empty
+	}
+	return nil
+}
+
+// adoptEntry files one write of the other outbox here. The caller holds the lock.
+func (b *Box) adoptEntry(e Entry, mergeEpic func(older, newer Entry) []byte) error {
+	cur, both := b.pendingKind(e.Kind, e.ID)
+	if !both {
+		if e.Op == OpDelete {
+			// The file was written again after it was deleted, and that has been
+			// sent or refused already: the delete is the older word.
+			if fi, err := os.Stat(b.trackPath(e.ID)); err == nil && fi.ModTime().After(e.UpdatedAt) {
+				return nil
+			}
+		}
+		e.Contested = e.Contested || e.Kind == KindTicket && b.Refused(e.ID) != ""
+		return b.writeEntry(e)
+	}
+	if sameWrite(cur, e) {
+		return nil
+	}
+	older, newer := e, cur
+	if cur.UpdatedAt.Before(e.UpdatedAt) {
+		older, newer = cur, e
+	}
+	if e.Kind == KindEpic {
+		newer.Content, newer.Lease = string(mergeEpic(older, newer)), older.Lease
+		return b.writeEntry(newer)
+	}
+	if older.Op == OpWrite && older.Content != newer.Content {
+		if _, err := b.Keep(older.ID, []byte(older.Content)); err != nil {
+			return err
+		}
+	}
+	first := older
+	if newer.QueuedAt.Before(older.QueuedAt) {
+		first = newer
+	}
+	newer.Lease, newer.QueuedAt = first.Lease, first.QueuedAt
+	if newer.Migration == nil && newer.Lease == "" {
+		newer.Migration = older.Migration
+	}
+	newer.Contested = newer.Contested || older.Contested
+	return b.writeEntry(newer)
+}
+
+// adoptTrack unites what both boxes know about one ticket's file. The caller
+// holds both locks.
+func (b *Box) adoptTrack(old *Box, id string) error {
+	was, now := old.track(id), b.track(id)
+	if e, ok := b.Pending(id); ok && was.Refused != "" && !e.Contested {
+		e.Contested = true
+		if err := b.writeEntry(e); err != nil {
+			return err
+		}
+	}
+	first, last := was.Held, now.Held
+	if modTime(old.trackPath(id)) > modTime(b.trackPath(id)) {
+		first, last = last, first
+	}
+	err := b.editTrackLocked(id, func(t *track) {
+		t.Held = slices.DeleteFunc(slices.Clone(first), func(h string) bool { return slices.Contains(last, h) })
+		t.Held = append(t.Held, last...)
+		if n := len(t.Held) - heldMax; n > 0 {
+			t.Held = t.Held[n:]
+		}
+		// The names end in the time of the refusal.
+		if filepath.Base(was.Refused) > filepath.Base(t.Refused) {
+			t.Refused = was.Refused
+		}
+	})
+	if err != nil {
+		return err
+	}
+	return os.Remove(old.trackPath(id))
+}
+
+func modTime(path string) int64 {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return 0
+	}
+	return fi.ModTime().UnixNano()
+}
+
+// adoptFiles moves everything beside the outbox and the locks. What cannot be
+// moved now, a log a running server holds open on Windows, stays for the next
+// command: no unsent write depends on it.
+func adoptFiles(from, to string) {
+	var dirs []string
+	_ = filepath.WalkDir(from, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		rel, err := filepath.Rel(from, path)
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if rel == "outbox" || rel == "locks" {
+				return fs.SkipDir
+			}
+			dirs = append(dirs, path)
+			return nil
+		}
+		dst := filepath.Join(to, rel)
+		if modTime(dst) >= modTime(path) {
+			_ = os.Remove(path)
+		} else if os.MkdirAll(filepath.Dir(dst), 0o755) == nil {
+			_ = os.Rename(path, dst)
+		}
+		return nil
+	})
+	for _, d := range slices.Backward(dirs) {
+		_ = os.Remove(d) // only when empty
+	}
+}
+
+func isEntry(d fs.DirEntry) bool { return !d.IsDir() && strings.HasSuffix(d.Name(), ".json") }
