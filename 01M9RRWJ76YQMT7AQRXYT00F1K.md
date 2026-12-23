@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:17:14Z
+updated-at: 2026-12-23T17:17:34Z
 updated-by: Berk
 outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
 outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
@@ -53,7 +53,7 @@ test-verdict: "pass at 4d52a4bdb: go build/vet RC=0; go test -race -p 1 -count=1
 hunt-verdict: "pass: bughunt done at 4d52a4bdb, 1 change (edge, no blocker: a lane name longer than the terminal clips every box, a consequence of the one-width rule of DoD 18), 0 pre-existing"
 review-verdict: "accept: DoD 18 and 19 are met in code, tests and the running binary; no blocker found. DoD 6 stays open for the person"
 review-round: 10
-review-check: "1. Make the terminal 120 columns wide and 35 lines high.\n2. Run: cd /home/berk/jaira-reports/testboards/boardgraph && HOME=/home/berk/jaira-reports/testboards/home-graph JAIRA_HOME=/home/berk/jaira-reports/testboards/home-graph /home/berk/jaira-reports/bin/jaira-t00f1k board\n   You see the demo board.\n3. Press G. You see 5 boxes side by side and Feature Ideas on top of Backlog. All boxes are equally wide, just wide enough for the name Feature Ideas. Backlog is 7 lines high.\n4. Look at the arrows. Each one hits a box on its middle line.\n5. Press the right arrow key 6 times. Critique is highlighted and shows 5 small blocks of 3 lines, each with its own arrow. A line under the row leads back to Implementing and ends with a x3 mark.\n6. Press the right arrow key 4 more times. Between Testing and Review you see a stick figure with the word human under it; the arrow runs on past it.\n7. Press q twice to leave. Make the terminal 80 columns wide and 24 lines high and repeat steps 2 to 6. Fewer boxes fit, names stay complete, and numbers at the left and right edge count the hidden lanes.\n8. Decide: is the size right now? This is DoD 6 (seen by a person). If yes: jaira dod T00F1K 6 --done --proof \"seen on the demo board\"\nPictures instead of the terminal: /home/berk/jaira-reports/2026-12-23/t00f1k-v4/*.png"
+review-check: ""
 review-verdict-gaps: |-
   note: edge: graph.go:335 boxWidth has no upper bound - one lane name longer than the window (about 72 letters at 80 columns) now cuts the right side of every box, and from about 150 letters the counts are out of view too; before, only that lane's own box was affected. Needs a rule (a cap or a shortened name), so not a quick fix
   note: edge: graph.go:316 the rail limit text counts as graph width - a long text (loops with different limits name their lanes) can switch to scrolling although the lanes fit; known from the round-4 review, unchanged
