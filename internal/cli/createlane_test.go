@@ -5,10 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // openForNew writes the board's new-tickets file.
@@ -85,27 +87,6 @@ func TestLanesSayWhichTakeNewTickets(t *testing.T) {
 	}
 }
 
-// The task mirror creates under the same rule: a task it refuses is named and
-// left out, the others are mirrored, and the same payload is tried again.
-func TestSyncTasksFollowsTheRuleForNewTickets(t *testing.T) {
-	dir := emptyStore(t)
-	openForNew(t, dir, "todo: goal\n")
-	payload := filepath.Join(t.TempDir(), "tasks.json")
-	if err := os.WriteFile(payload, []byte(`{"tasks":[{"id":"1","subject":"bare"},{"id":"2","subject":"full","description":"g"}]}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	p := jsonCLI(t, dir, "sync-tasks", "--file", payload)
-	created, _ := p["created"].([]any)
-	refused, _ := p["refused"].([]any)
-	if len(created) != 1 || len(refused) != 1 || len(ticketFiles(t, dir)) != 1 {
-		t.Fatalf("created %v, refused %v, %d file(s); want one each", created, refused, len(ticketFiles(t, dir)))
-	}
-	openForNew(t, dir, "todo\n")
-	if p = jsonCLI(t, dir, "sync-tasks", "--file", payload); len(p["created"].([]any)) != 1 || len(ticketFiles(t, dir)) != 2 {
-		t.Errorf("after the lane was opened further: %v, %d file(s); want the refused task mirrored", p, len(ticketFiles(t, dir)))
-	}
-}
-
 // An empty lane refused because it is the last open one is not "occupied".
 func TestRemoveTheLastLaneForNewTickets(t *testing.T) {
 	dir := emptyStore(t)
@@ -117,16 +98,59 @@ func TestRemoveTheLastLaneForNewTickets(t *testing.T) {
 	}
 }
 
-// On a board with ideas and no backlog a task's text is the idea.
-func TestSyncTasksIntoIdeas(t *testing.T) {
+// A rule that cannot be written is a failure, not a refusal: nothing about the
+// lane is wrong, and opening another one would not help.
+func TestRemoveALaneWhoseRuleCannotBeSaved(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a directory this user cannot write")
+	}
 	dir := emptyStore(t)
-	openForNew(t, dir, "todo: context\n")
-	payload := filepath.Join(t.TempDir(), "tasks.json")
-	if err := os.WriteFile(payload, []byte(`{"tasks":[{"id":"1","subject":"s","description":"what if"}]}`), 0o644); err != nil {
+	openForNew(t, dir, "todo\nreview\n")
+	lanes := filepath.Dir(lane.NewTicketsPath(dir, ""))
+	if err := os.Chmod(lanes, 0o555); err != nil {
 		t.Fatal(err)
 	}
-	if p := jsonCLI(t, dir, "sync-tasks", "--file", payload); len(p["created"].([]any)) != 1 {
-		t.Errorf("sync-tasks = %v, want the task mirrored", p)
+	t.Cleanup(func() { os.Chmod(lanes, 0o755) })
+	_, err := runCLI(t, dir, "lanes", "remove", "review")
+	var ce *codedError
+	if err == nil || errors.As(err, &ce) || strings.Contains(err.Error(), "open another one") {
+		t.Errorf("lanes remove review: %#v, want the write error as it is", err)
+	}
+}
+
+// A task has one text, its description or else its subject, and that answers
+// whatever the lane asks for. A description that arrives later replaces a
+// subject that stood in for it, and nothing a person wrote.
+func TestSyncTasksAnswersWhatTheLaneAsks(t *testing.T) {
+	for _, c := range []struct{ rule, first, goal, context, then, goalThen, contextThen string }{
+		{"todo", `"subject":"s"`, "", "", `"subject":"s","description":"d"`, "d", ""},
+		{"todo: context", `"subject":"s","description":"d"`, "d", "d", `"subject":"s","description":"e"`, "d", "d"},
+		{"todo: context", `"subject":"s"`, "", "s", `"subject":"s","description":"d"`, "d", "d"},
+		{"todo: goal", `"subject":"s"`, "s", "", `"subject":"s","description":"d"`, "d", ""},
+		{"todo: goal, context", `"subject":"s"`, "s", "s", `"subject":"r"`, "r", "r"},
+		{"todo: goal, context, assignee", `"subject":" s ","owner":" "`, "s", "s", `"subject":" s ","owner":" "`, "s", "s"},
+	} {
+		t.Run(c.rule+"/"+c.first, func(t *testing.T) {
+			dir := emptyStore(t)
+			openForNew(t, dir, c.rule+"\n")
+			payload := filepath.Join(t.TempDir(), "tasks.json")
+			sync := func(task, goal, context string) {
+				t.Helper()
+				if err := os.WriteFile(payload, []byte(`{"tasks":[{"id":"1",`+task+`}]}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				p := jsonCLI(t, dir, "sync-tasks", "--file", payload)
+				all, err := (&ticket.Store{Root: dir}).List()
+				if err != nil || len(all) != 1 {
+					t.Fatalf("sync-tasks = %v; %d ticket(s), %v; want one", p, len(all), err)
+				}
+				if all[0].Goal != goal || all[0].Context != context {
+					t.Errorf("goal %q, context %q; want %q, %q", all[0].Goal, all[0].Context, goal, context)
+				}
+			}
+			sync(c.first, c.goal, c.context)
+			sync(c.then, c.goalThen, c.contextThen)
+		})
 	}
 }
 

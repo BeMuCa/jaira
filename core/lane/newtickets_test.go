@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -97,10 +98,10 @@ func TestSaveNewTicketsReadsBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveNewTickets(root, "", set, nil); err == nil {
+	if err := saveNewTickets(root, "", set, nil); err == nil {
 		t.Error("a rule with no lane was saved")
 	}
-	if err := SaveNewTickets(root, "", set, map[string][]string{"todo": {"goal"}}); err != nil {
+	if err := saveNewTickets(root, "", set, map[string][]string{"todo": {"goal"}}); err != nil {
 		t.Fatal(err)
 	}
 	if set, err = Load(root); err != nil {
@@ -129,7 +130,7 @@ func TestSaveNewTicketsKeepsOtherLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveNewTickets(root, "", set, map[string][]string{"backlog": {"goal", "context"}, "review": nil}); err != nil {
+	if err := saveNewTickets(root, "", set, map[string][]string{"backlog": {"goal", "context"}, "review": nil}); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(path)
@@ -150,14 +151,14 @@ func TestRemoveALaneNamedInNewTickets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveNewTickets(root, "", set, map[string][]string{"backlog": nil, "todo": nil}); err != nil {
+	if err := saveNewTickets(root, "", set, map[string][]string{"backlog": nil, "todo": nil}); err != nil {
 		t.Fatal(err)
 	}
 	if set, err = Load(root); err != nil {
 		t.Fatal(err)
 	}
 	// Somebody else's change after set was loaded has to survive the removal.
-	if err := SaveNewTickets(root, "", set, map[string][]string{"backlog": {"goal"}, "todo": nil}); err != nil {
+	if err := saveNewTickets(root, "", set, map[string][]string{"backlog": {"goal"}, "todo": nil}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Remove(root, set, store, "todo"); err != nil {
@@ -181,6 +182,42 @@ func TestRemoveALaneNamedInNewTickets(t *testing.T) {
 	for _, w := range set.Warnings {
 		if strings.Contains(w, "new-tickets") {
 			t.Errorf("warning left behind: %s", w)
+		}
+	}
+}
+
+// Changes made at the same moment all arrive: each reads the rule the one
+// before it saved.
+func TestUpdateNewTicketsAtOnce(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	set, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for _, l := range set.Lanes {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			err := UpdateNewTickets(root, "", func(_ *Set, rule map[string][]string) bool {
+				rule[l.ID] = []string{ticket.FieldGoal}
+				return true
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if set, err = Load(root); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range set.Lanes {
+		if needs, _ := set.TakesNew(l.ID); !slices.Equal(needs, []string{ticket.FieldGoal}) {
+			t.Errorf("%s needs %v, want goal", l.ID, needs)
 		}
 	}
 }

@@ -23,7 +23,12 @@ func TestCheckNew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := lane.SaveNewTickets(root, "", set, map[string][]string{"backlog": nil, "todo": lane.NewTicketFields}); err != nil {
+	err = lane.UpdateNewTickets(root, "", func(_ *lane.Set, rule map[string][]string) bool {
+		clear(rule)
+		rule["backlog"], rule["todo"] = nil, lane.NewTicketFields
+		return true
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if set, err = lane.Load(root); err != nil {

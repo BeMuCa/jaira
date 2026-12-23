@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -155,7 +154,7 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 			}
 
 			me := identity()
-			var created, updated, refused []string
+			var created, updated []string
 			lanes, err := boardLanes(s, "")
 			if err != nil {
 				return err
@@ -169,9 +168,13 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 				id := m.resolve(s, task)
 
 				if id == "" {
+					if dryRun {
+						created = append(created, task.Subject)
+						continue
+					}
 					tid := ticket.NewID(now)
 					now = now.Add(time.Millisecond) // keep ULIDs ordered within a burst
-					owner := task.Owner
+					owner := strings.TrimSpace(task.Owner)
 					if owner == "" {
 						owner = me
 					}
@@ -188,35 +191,22 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 						"source":              "agent-task",
 						"source-task-id":      task.ID,
 					}
-					// A task has one text. Where the lane asks for the context,
-					// as ideas does, that text is it.
-					if needs, _ := lanes.TakesNew(fields[ticket.FieldStatus]); slices.Contains(needs, ticket.FieldContext) {
-						fields[ticket.FieldContext] = fields[ticket.FieldGoal]
+					// A task has one text: its description, or its subject where
+					// it has none. What the lane asks for, that text answers.
+					text := task.text()
+					needs, _ := lanes.TakesNew(fields[ticket.FieldStatus])
+					for _, f := range []string{ticket.FieldGoal, ticket.FieldContext} {
+						if slices.Contains(needs, f) {
+							fields[f] = text
+						}
 					}
 					lists := map[string][]string{
 						ticket.FieldBlockedBy: nil,
 						ticket.FieldCommits:   nil,
 					}
-					// A task the board's rule for new tickets refuses is named
-					// and left out; the others are still mirrored.
-					var t *ticket.Ticket
-					var err error
-					if dryRun {
-						err = gate.CheckNew(lanes, fields, lists, "")
-					} else {
-						t, err = gate.Create(s, lanes, fields, lists, "")
-					}
-					var no *gate.NotCreated
-					if errors.As(err, &no) {
-						refused = append(refused, fmt.Sprintf("%s: %v", task.Subject, no))
-						continue
-					}
+					t, err := gate.Create(s, lanes, fields, lists, "")
 					if err != nil {
 						return err
-					}
-					if dryRun {
-						created = append(created, task.Subject)
-						continue
 					}
 					m.remember(task, t.ID)
 					created = append(created, ticket.Handle(t.ID))
@@ -242,28 +232,19 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 				if err := m.linkDependencies(s, p.Tasks); err != nil {
 					return err
 				}
-				// With a task refused the payload is not done: the same one is
-				// tried again next time, when the rule may have changed.
-				if len(refused) == 0 {
-					m.LastDigest = digest
-				}
+				m.LastDigest = digest
 				if err := m.save(mapPath); err != nil {
 					return err
 				}
 			}
 
 			if g.jsonOut {
-				payload := map[string]any{"created": created, "updated": updated, "unchanged": false}
-				if len(refused) > 0 {
-					payload["refused"] = refused
-				}
-				return emit(cmd.OutOrStdout(), payload)
+				return emit(cmd.OutOrStdout(), map[string]any{
+					"created": created, "updated": updated, "unchanged": false,
+				})
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Mirrored %d task(s): %d created, %d updated.\n",
 				len(p.Tasks), len(created), len(updated))
-			for _, r := range refused {
-				fmt.Fprintf(cmd.OutOrStdout(), "Not mirrored: %s\n", r)
-			}
 			if len(created) > 0 {
 				fmt.Fprintf(cmd.OutOrStdout(),
 					"New tickets are in %s and need a definition of done before they can start.\n", lanes.NewTicketLane())
@@ -274,6 +255,15 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 	cmd.Flags().StringVar(&file, "file", "", "read the payload from a file instead of stdin")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "report what would change without writing")
 	return cmd
+}
+
+// text is what a task says about itself: its description, or its subject where
+// it has none.
+func (t Task) text() string {
+	if d := strings.TrimSpace(t.Description); d != "" {
+		return d
+	}
+	return strings.TrimSpace(t.Subject)
 }
 
 func digestOf(tasks []Task) string {
@@ -366,8 +356,16 @@ func (m *taskMap) update(s *ticket.Store, id string, task Task) (bool, error) {
 	// get to replace it. The earlier version of this rule protected only tickets
 	// that already passed the promotion gate, which left a half-written goal, the
 	// most vulnerable state, wide open.
+	// The one exception is a goal or context that only repeats the title: the
+	// subject stood in for a description the task did not have yet.
+	repeats := func(v string) bool { return v != "" && v == strings.TrimSpace(cur.Title) }
+	same := func(v string) bool { return v == task.text() || v == ticket.HideHomeIn(task.text()) }
 	goalSame := desc == "" || cur.Goal != ""
-	if titleSame && goalSame {
+	if repeats(cur.Goal) {
+		goalSame = same(cur.Goal)
+	}
+	contextSame := !repeats(cur.Context) || same(cur.Context)
+	if titleSame && goalSame && contextSame {
 		m.remember(task, id)
 		return false, nil
 	}
@@ -378,7 +376,12 @@ func (m *taskMap) update(s *ticket.Store, id string, task Task) (bool, error) {
 			}
 		}
 		if !goalSame {
-			if err := t.Doc().SetScalar(ticket.FieldGoal, desc); err != nil {
+			if err := t.Doc().SetScalar(ticket.FieldGoal, task.text()); err != nil {
+				return err
+			}
+		}
+		if !contextSame {
+			if err := t.Doc().SetScalar(ticket.FieldContext, task.text()); err != nil {
 				return err
 			}
 		}

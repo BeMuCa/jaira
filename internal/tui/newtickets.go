@@ -80,23 +80,15 @@ func (n *newTicketsScreen) change(fn func(rule map[string][]string, id string) b
 		return
 	}
 	id := n.set.Lanes[n.idx].ID
-	set, err := lane.LoadBoard(n.root, n.board)
+	err := lane.UpdateNewTickets(n.root, n.board, func(_ *lane.Set, rule map[string][]string) bool {
+		return fn(rule, id)
+	})
 	if err != nil {
 		n.err = err.Error()
 		return
 	}
-	rule := map[string][]string{}
-	for _, l := range set.NewTicketLanes() {
-		rule[l], _ = set.TakesNew(l)
-	}
-	if !fn(rule, id) {
-		return
-	}
-	if err := lane.SaveNewTickets(n.root, n.board, set, rule); err != nil {
-		n.err = err.Error()
-		return
-	}
-	if set, err = lane.LoadBoard(n.root, n.board); err != nil {
+	set, err := lane.LoadBoard(n.root, n.board)
+	if err != nil {
 		n.err = err.Error()
 		return
 	}

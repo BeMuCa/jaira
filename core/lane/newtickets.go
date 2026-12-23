@@ -140,12 +140,36 @@ func (s *Set) NewTicketLane() string {
 	return ""
 }
 
-// SaveNewTickets writes which lanes of set, board name's lanes, take new
+// UpdateNewTickets changes which lanes of board name take new tickets. change
+// gets the board and its rule as the files have them now, a lane id to the
+// fields it needs, and reports whether it changed the rule. Reading and saving
+// happen under one lock, so two people changing it at once lose neither change.
+func UpdateNewTickets(root, name string, change func(set *Set, rule map[string][]string) bool) error {
+	unlock, err := (&ticket.Store{Root: root}).Lock(newTicketsFileName)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	set, err := LoadBoard(root, name)
+	if err != nil {
+		return err
+	}
+	rule := map[string][]string{}
+	for _, id := range set.NewTicketLanes() {
+		rule[id], _ = set.TakesNew(id)
+	}
+	if !change(set, rule) {
+		return nil
+	}
+	return saveNewTickets(root, name, set, rule)
+}
+
+// saveNewTickets writes which lanes of set, board name's lanes, take new
 // tickets: rule maps a lane id to the fields it needs. Lines about anything
 // else — a comment, a lane set does not have — stay as they are: a person may
 // have written them. A rule naming no lane is refused, because its file would
 // read as the default again.
-func SaveNewTickets(root, name string, set *Set, rule map[string][]string) error {
+func saveNewTickets(root, name string, set *Set, rule map[string][]string) error {
 	if !slices.ContainsFunc(set.Lanes, func(l *Lane) bool { _, ok := rule[l.ID]; return ok }) {
 		return ErrNoNewTicketLane
 	}
