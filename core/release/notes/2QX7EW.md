@@ -1,0 +1,2 @@
+- In a repository with several boards, read the cockpit's Overview, its Workers tab and `/cockpit workers` for all of them: they now show the tickets of every board, a ticket off the default board with its board behind the lane (`draft (video)`), and name a board that could not be read.
+- After Accept, stop checking the other boards by hand: a ticket of the branch that is still open on another board now holds the pull request and is named with its board; where a board cannot be read and a ticket of the branch may be on it, no pull request opens and the cockpit says why.

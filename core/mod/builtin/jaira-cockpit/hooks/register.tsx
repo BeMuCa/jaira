@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResult, Register } from 'claude-code'
 import type { BoardView, CacheState, ThreadTally } from '../types'
 import {
-  acceptTreeFor, asksOfTicket, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
+  acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
@@ -88,6 +88,7 @@ const overviewLanesAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewLanesFil
 const releaseAtom = atom({ plugin: 'jaira-cockpit', key: 'release' } as const, null)
 const upgradeAtom = atom({ plugin: 'jaira-cockpit', key: 'upgrade' } as const, null)
 const workersAtom = atom({ plugin: 'jaira-cockpit', key: 'workers' } as const, null)
+const workersMissingAtom = atom({ plugin: 'jaira-cockpit', key: 'workersMissing' } as const, [])
 const workersSinceAtom = atom({ plugin: 'jaira-cockpit', key: 'workersSince' } as const, {})
 const workersReportsAtom = atom({ plugin: 'jaira-cockpit', key: 'workersReports' } as const, {})
 const workersFellAtom = atom({ plugin: 'jaira-cockpit', key: 'workersFell' } as const, -1)
@@ -200,7 +201,7 @@ const REAP_EVERY_MS = 10 * 60_000
 // isWhole: no board was left out for a read that failed. at, asked: when it
 // was taken, and which questions were marked as told by then - what came after
 // it, it says nothing about.
-let lastLook: { boards: { name?: string; lanes: string; list: string }[]; isWhole: boolean; tabs: Tab[]; at: number; asked: string[] } | undefined
+let lastLook: { boards: Board[]; isWhole: boolean; tabs: Tab[]; at: number; asked: string[] } | undefined
 // The look wakeForQuestions judged last: where the board is no longer read, an
 // old one says nothing new about what is still asked.
 let judged: typeof lastLook
@@ -718,6 +719,34 @@ async function agentsOf($: EngineInterface, dir: string): Promise<{ bin: string 
   return { bin, tabs: listed?.exitCode === 0 ? tabsOf(listed.stdout) : [], listed: listed?.exitCode === 0, agents }
 }
 
+// Every board of the repository, the default one first, each with its own
+// lanes: a ticket on another board waits in a lane the default one may not
+// have. The one way the cockpit reads boards. A board whose read fails is
+// named in missing and left out, not the others with it. One missing under ''
+// says that jaira could not list the boards; a jaira too old for the command
+// has only the default one.
+async function readBoards($: EngineInterface, dir: string, o: { next?: boolean; timeoutMs?: number } = {}): Promise<Boards> {
+  const missing: Missing[] = []
+  const readOne = async (name?: string): Promise<Board | undefined> => {
+    const on = [...boardArgs(name), '--json']
+    const reads = await Promise.all([['lanes'], ['list'], ...(o.next ? [['next', '--all']] : [])].map(async cmd => ({ cmd, r: await run($, ['jaira', ...cmd, ...on], dir, o.timeoutMs) })))
+    const failed = reads.find(({ r }) => r?.exitCode !== 0)
+    if (failed !== undefined) {
+      missing.push({ name: name ?? 'default', why: `jaira ${failed.cmd[0]}: ${saidBy(failed.r)}` })
+      return undefined
+    }
+    const [lanes = '', list = '', next = ''] = reads.map(({ r }) => r!.stdout)
+    return { ...(name === undefined ? {} : { name }), lanes, list, next }
+  }
+  const [first, listed] = await Promise.all([readOne(), run($, ['jaira', 'boards', '--json'], dir, o.timeoutMs)])
+  if (listed?.exitCode !== 0 && !/unknown command/.test(output(listed))) missing.push({ name: '', why: `jaira boards: ${saidBy(listed)}` })
+  const others = await Promise.all((listed?.exitCode === 0 ? otherBoardsOf(listed.stdout) : []).map(readOne))
+  return { boards: [first, ...others].filter(b => b !== undefined), missing }
+}
+
+// What a failed jaira said, in one line.
+const saidBy = (r: Awaited<ReturnType<typeof run>>) => errorOf(output(r)).message || 'no reason given'
+
 async function refreshBoard($: EngineInterface): Promise<void> {
   if (await carries($)) return
   if (board === undefined) {
@@ -731,48 +760,29 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   await refreshRelease($)
   const at = await $.clock.now()
   const asked = await markedKeys($, await askedKey($, ''))
-  const [lanes, list, boards] = await Promise.all([
-    run($, ['jaira', 'lanes', '--json'], board.dir),
-    run($, ['jaira', 'list', '--json'], board.dir),
-    run($, ['jaira', 'boards', '--json'], board.dir),
-  ])
-  if (lanes?.exitCode !== 0 || list?.exitCode !== 0) return
+  const { boards, missing } = await readBoards($, board.dir)
+  // Without the default board the band keeps what it last showed.
+  if (missing.some(m => m.name === 'default')) return
   const { bin, tabs, agents } = await agentsOf($, board.dir)
   if (!meAsked) {
     meAsked = true
     const who = await run($, ['jaira', 'whoami', '--json'], board.dir)
     me = who?.exitCode === 0 ? whoOf(who.stdout) : undefined
   }
-  const view: BoardView = snapshotOf(lanes.stdout, list.stdout, tabs, agents, me)
-  const lists = [list.stdout]
-  const looked: { name?: string; lanes: string; list: string }[] = [{ lanes: lanes.stdout, list: list.stdout }]
-  let isWhole = boards?.exitCode === 0
-  // Every other board of the repository, each by its own lanes: a ticket
-  // there waits in a lane today's board may not have. A board whose read
-  // fails — a jaira whose lanes take no --board — is left out, not the band.
-  const b = board
-  for (const name of boards?.exitCode === 0 ? otherBoardsOf(boards.stdout) : []) {
-    const [l, li] = await Promise.all([
-      run($, ['jaira', 'lanes', '--board', name, '--json'], b.dir),
-      run($, ['jaira', 'list', '--board', name, '--json'], b.dir),
-    ])
-    if (l?.exitCode !== 0 || li?.exitCode !== 0) {
-      isWhole = false
-      continue
-    }
-    lists.push(li.stdout)
-    looked.push({ name, lanes: l.stdout, list: li.stdout })
-    const other = snapshotOf(l.stdout, li.stdout, tabs, agents, me)
+  const view: BoardView = { waiting: [], theirs: [], counts: { worker: 0, review: 0, person: 0 } }
+  const isWhole = missing.length === 0
+  for (const b of boards) {
+    const other = snapshotOf(b.lanes, b.list, tabs, agents, me, b.name)
     view.waiting.push(...other.waiting)
     view.theirs.push(...other.theirs)
     view.counts.worker += other.counts.worker
     view.counts.review += other.counts.review
     view.counts.person += other.counts.person
   }
-  lastLook = { boards: looked, isWhole, tabs, at, asked }
+  lastLook = { boards, isWhole, tabs, at, asked }
   await update($, boardAtom, () => view)
-  await settleNotice($, looked, isWhole)
-  await settleMoved($, b.dir, lists)
+  await settleNotice($, boards, isWhole)
+  await settleMoved($, board.dir, boards.map(b => b.list))
   // What an Explain chat wrote back onto the tickets the band shows, Explain
   // or not: an explanation stays readable after a later round, only asking
   // for a new one waits for that round's verdict.
@@ -1320,7 +1330,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
       : undefined
     await say($, h === undefined ? head : h.said ?? t.acceptedBy(head, h.who))
     // A pull request or a landing follows only the move that ends the work.
-    const next = w.acceptEnds ? await afterAccept($, w.id, to, dir) : { said: [], outcome: {} }
+    const next = w.acceptEnds ? await afterAccept($, w.id, dir) : { said: [], outcome: {} }
     // On the ticket first: a teamlead in another session reads it there, where the cockpit's own session is not its own.
     const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}${h === undefined ? '' : `; goes on with ${t.whom(h.who)} - ${h.why}`}`])
     if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted))
@@ -1365,13 +1375,12 @@ async function heldInSignoff($: EngineInterface, w: Waiting, dir: string): Promi
   // everywhere for the few boards that say signoff.
   const roles = await run($, ['jaira', 'roles', 'list', '--json'], b.dir, 30_000)
   if (roles?.exitCode !== 0 || prWhenOf(roles.stdout) !== 'signoff') return false
-  const lanes = await run($, ['jaira', 'lanes', '--json'], b.dir)
+  const lanes = await run($, ['jaira', 'lanes', ...boardArgs(w.board), '--json'], b.dir)
   if (lanes?.exitCode !== 0) return hold(`jaira lanes: ${output(lanes)}`)
-  const arrived = lanesBetween(lanes.stdout, 'signoff', w.acceptTo)
-  if (arrived.length === 0) return false
+  if (lanesBetween(lanes.stdout, 'signoff', w.acceptTo).length === 0) return false
   const trees = await run($, ['git', 'worktree', 'list', '--porcelain'], b.dir)
   const porcelain = trees?.exitCode === 0 ? trees.stdout : ''
-  const decided = await decideStep($, b, w.id, arrived, porcelain)
+  const decided = await decideStep($, b, w.id, 'signoff', porcelain)
   if (typeof decided === 'string') return hold(decided)
   const { step, branch, hint, land, pending, has } = decided
   if (land) return false
@@ -1465,7 +1474,7 @@ async function pullTarget($: EngineInterface, repoDir: string): Promise<Target |
 // The step is the same 'pr' and `land` says which of the two it is.
 type Decided = { step: StepAfterAccept; branch?: string; hint: string; land?: boolean; pending?: string[]; has?: boolean }
 
-async function decideStep($: EngineInterface, b: { dir: string; repo: string }, id: string, arrived: string | readonly string[], porcelain: string): Promise<Decided | string> {
+async function decideStep($: EngineInterface, b: { dir: string; repo: string }, id: string, when: 'signoff' | 'done', porcelain: string): Promise<Decided | string> {
   const found = branchesFor(porcelain, id)
   const asked = await pullTarget($, b.repo)
   // Under none a reason is held until there is something to land: a branch
@@ -1491,10 +1500,10 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   if (subjects?.exitCode !== 0) return `git log ${base}..${branch}: ${output(subjects)}`
   const ahead = subjects.stdout.split('\n').filter(Boolean).length
   if (ahead === 0) return { step: 'none', branch, hint: '' }
-  const list = await run($, ['jaira', 'list', '--json'], b.dir, 30_000)
-  if (list?.exitCode !== 0) return `jaira list: ${withoutWarnings(list?.stderr ?? '') || 'no answer in time'}`
-  const pending = pendingOf(list.stdout, ticketsNamed(subjects.stdout), arrived)
+  const { boards, missing } = await readBoards($, b.dir, { timeoutMs: 30_000 })
+  const { pending, unknown } = pendingOf(boards, ticketsNamed(subjects.stdout), when)
   if (pending.length > 0) return { step: stepAfterAccept(ahead, pending, false), branch, hint: land ? t.landWaits(branch, pending) : t.prWaits(branch, pending), land, pending }
+  if (missing.length > 0 && unknown.length > 0) return t.mayBePending(unknown, missing.map(m => overviewWords.boardUnread(m.name, m.why)))
   if (land && typeof asked === 'string') return t.cannotLand(asked)
   if (land && target === undefined) {
     const origin = await run($, ['git', 'remote', 'get-url', 'origin'], b.repo)
@@ -1521,12 +1530,12 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
 // Accept hands this session, and what of it the teamlead has to act on: a pull
 // request that is not there, tickets that waited for this one, and steps the
 // ticket owes after done.
-async function afterAccept($: EngineInterface, id: string, terminal: string, dir: string): Promise<{ said: string[]; outcome: Outcome }> {
+async function afterAccept($: EngineInterface, id: string, dir: string): Promise<{ said: string[]; outcome: Outcome }> {
   if (!board) return { said: [], outcome: {} }
-  const step = await prAfterAccept($, board, id, terminal)
+  const step = await prAfterAccept($, board, id)
   // next reads one board, and a ticket may wait for one on another.
   const waited = await Promise.all((lastLook?.boards ?? [{ name: undefined, lanes: '' }]).map(async b => {
-    const next = await run($, ['jaira', 'next', '--all', ...(b.name === undefined ? [] : ['--board', b.name]), '--json'], dir, 30_000)
+    const next = await run($, ['jaira', 'next', '--all', ...boardArgs(b.name), '--json'], dir, 30_000)
     return next?.exitCode === 0 ? unblockedBy(next.stdout, b.lanes, id) : undefined
   }))
   const isRead = lastLook?.isWhole !== false && !waited.includes(undefined)
@@ -1544,9 +1553,9 @@ async function afterAccept($: EngineInterface, id: string, terminal: string, dir
   }
 }
 
-async function prAfterAccept($: EngineInterface, b: { dir: string; repo: string }, id: string, terminal: string): Promise<{ said: string; wrong: boolean }> {
+async function prAfterAccept($: EngineInterface, b: { dir: string; repo: string }, id: string): Promise<{ said: string; wrong: boolean }> {
   const trees = await run($, ['git', 'worktree', 'list', '--porcelain'], b.dir)
-  const decided = await decideStep($, b, id, terminal, trees?.exitCode === 0 ? trees.stdout : '')
+  const decided = await decideStep($, b, id, 'done', trees?.exitCode === 0 ? trees.stdout : '')
   const stuck = async (why: string) => {
     await fail($, t.afterAccept(id), `${why}\n${t.staysDone(id)}`)
     return { said: t.afterAcceptFailed(id), wrong: true }
@@ -1878,16 +1887,12 @@ async function toggleMore($: EngineInterface, open: boolean): Promise<void> {
 }
 
 // The Overview pane, on the board as it is now: read afresh at each press.
-// A command that failed leaves the pane saying so, not half a board.
+// A board that could not be read is named there, and its tickets are missing;
+// with none read the pane says only that.
 async function openOverview($: EngineInterface, dir: string): Promise<void> {
   overviewDir = dir
-  const [lanes, list, next] = await Promise.all([
-    run($, ['jaira', 'lanes', '--json'], dir),
-    run($, ['jaira', 'list', '--json'], dir),
-    run($, ['jaira', 'next', '--all', '--json'], dir),
-  ])
-  const ok = lanes?.exitCode === 0 && list?.exitCode === 0 && next?.exitCode === 0
-  const view = ok ? overviewOf(lanes.stdout, list.stdout, next.stdout, await $.clock.now()) : null
+  const all = await readBoards($, dir, { next: true })
+  const view = all.boards.length > 0 ? overviewOf(all, await $.clock.now()) : null
   await update($, overviewAtom, () => view)
   const opened = await $.ui.open({ id: OVERVIEW, title: overviewWords.title, focus: true, closeOnEscape: true })
   // Unplaced, the pane is not drawn and hears no close: no frames for it.
@@ -1966,7 +1971,7 @@ async function lastReports($: EngineInterface, ids: readonly string[]): Promise<
   })
 }
 
-// Who is on the board: its tickets, Herdr's tabs and this session's
+// Who is on the boards: their tickets, Herdr's tabs and this session's
 // subagents. A ticket seen before keeps its colour and its hat, an agent
 // the time it was first seen; one gone drops out. The stone loses a chunk
 // when the open work at it is less than at the read before.
@@ -1975,13 +1980,14 @@ async function readWorkers($: EngineInterface): Promise<void> {
   if (dir === undefined || reading) return
   reading = true
   try {
-    const [lanes, list] = await Promise.all([run($, ['jaira', 'lanes', '--json'], dir), run($, ['jaira', 'list', '--json'], dir)])
-    if (lanes?.exitCode !== 0 || list?.exitCode !== 0) {
+    const { boards, missing } = await readBoards($, dir)
+    await update($, workersMissingAtom, () => missing)
+    if (boards.length === 0) {
       await update($, workersAtom, () => null)
       return
     }
     const { tabs, agents } = await agentsOf($, dir)
-    const workers = workersOf(lanes.stdout, list.stdout, tabs, agents)
+    const workers = workersOf(boards, tabs, agents)
     const ids = [...new Set(workers.map(f => f.id))]
     const keys = [...new Set(workers.map(workerKey))]
     const now = await $.clock.now()
@@ -2835,14 +2841,14 @@ async function workers($: EngineInterface, share: number): Promise<string> {
   // A worker asking never looked for the board: it draws nothing.
   if (board === undefined) board = await findBoard($)
   if (board === null) return [self, t.workersNoBoard].filter(Boolean).join('\n')
-  const list = await run($, ['jaira', 'list', '--json'], board.dir)
+  const { boards } = await readBoards($, board.dir)
   const bin = await herdr($)
   const tabs = bin === undefined ? undefined : await run($, [bin, 'tab', 'list'], board.dir)
   const lines = workerLines({
     records: await readRecords($),
     repo: await project($),
     ...(tabs?.exitCode === 0 ? { tabs: tabsOf(tabs.stdout) } : {}),
-    lanes: lanesOf(list?.exitCode === 0 ? list.stdout : ''),
+    lanes: new Map(boards.flatMap(b => [...lanesOf(b.list)].map(([id, lane]) => [id, withBoard(lane, b.name)] as const))),
     now: await $.clock.now(),
     share,
   })
@@ -4088,6 +4094,7 @@ export const register: Register = (on, options) => {
       allLanes: () => void update($, overviewLanesAtom, () => NO_FILTER),
     }, {
       workers: await read($, workersAtom),
+      missing: await read($, workersMissingAtom),
       colors: await read($, workersColorsAtom),
       hats: await read($, workersHatsAtom),
       since: await read($, workersSinceAtom),

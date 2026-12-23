@@ -7,7 +7,7 @@
 
 import type { ElementTable, RenderChildren } from 'claude-code'
 import { clockOf, COLORS, durationOf, HATS, HISTORY_DAYS, passes, PR_GROUPS, slotOf, SPINNER, stoneOf, stoneSize, workerKey, type Event, type Filter, type Overview, type Prs, type Row, type Worker } from './overview.ts'
-import type { Waiting } from './board.ts'
+import { withBoard, type Missing, type Waiting } from './board.ts'
 import { overviewWords as w, t } from './texts.ts'
 
 const SEP = ' | '
@@ -23,13 +23,15 @@ function personColor(name: string): string {
 }
 
 export type OverviewTab = 'queue' | 'log' | 'workers'
-// The Workers tab: its agents (null: the board could not be read), each
+// The Workers tab: its agents (null: no board could be read), the boards
+// missing from that read, each
 // ticket's colour and hat, when each agent was first seen (by workerKey),
 // the first line of each ticket's last report, the time now, how many
 // frames ago the stone last lost a chunk (-1: none falling), the frame the
 // animation is at, and the pane's room, in cells.
 type WorkersScene = {
   workers: Worker[] | null
+  missing: Missing[]
   colors: Record<string, string>
   hats: Record<string, string>
   since: Record<string, number>
@@ -154,7 +156,7 @@ function sceneRows(scene: WorkersScene, workers: Worker[], room: number): Cell[]
 // of its ticket's last report — the title, dimmed, where none came yet.
 function workerLines(Text: ElementTable['Text'], scene: WorkersScene, workers: Worker[]) {
   const pad = (pick: (f: Worker) => string) => Math.max(...workers.map(f => pick(f).length))
-  const lane = pad(f => f.lane)
+  const lane = pad(f => withBoard(f.lane, f.board))
   const role = pad(f => f.role)
   const state = pad(f => w.states[f.state])
   return workers.map((f, k) => {
@@ -164,7 +166,7 @@ function workerLines(Text: ElementTable['Text'], scene: WorkersScene, workers: W
     return (
       <Text key={`worker-${k}`} wrap="truncate">
         <Text bold color={scene.colors[f.id]}>{f.id}</Text>
-        {`  ${f.lane.padEnd(lane)}  ${f.role.padEnd(role)}  `}
+        {`  ${withBoard(f.lane, f.board).padEnd(lane)}  ${f.role.padEnd(role)}  `}
         <Text color={f.state === 'question' || f.state === 'blocked' ? 'warning' : undefined} dimColor={f.state === 'idle'}>{w.states[f.state].padEnd(state)}</Text>
         {`  ${dur.padStart(5)}  `}
         {report !== '' ? report : <Text dimColor>{f.title}</Text>}
@@ -210,7 +212,7 @@ export function headRow({ Box, Button }: Pick<ElementTable, 'Box' | 'Button'>, k
   )
 }
 
-// `view` null: the board could not be read. `prs` null: not read yet.
+// `view` null: no board could be read. `prs` null: not read yet.
 // `theirs`: the tickets that wait for somebody else, folded until pressed.
 export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Overview | null, prs: Prs | null, theirs: { rows: Waiting[]; open: boolean }, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
   const person = (who: string) => <Text key="who" color={personColor(who)}>{who}</Text>
@@ -238,7 +240,7 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
   }
   const section = (key: Exclude<keyof typeof GROUP, 'prs'>, heading: string, rows: Row[]) => folding(key, heading, rows.length, () => (rows.length === 0 ? [<Text key="none" dimColor>{w.none}</Text>] : rows.map(r => (
     <Box key={`${key}-${r.id}`} flexDirection="column">
-      <Text wrap="wrap"><Text bold color={GROUP[key]}>{r.id}</Text><Text dimColor>{SEP}{r.lane}{SEP}</Text>{r.title}</Text>
+      <Text wrap="wrap"><Text bold color={GROUP[key]}>{r.id}</Text><Text dimColor>{SEP}{withBoard(r.lane, r.board)}{SEP}</Text>{r.title}</Text>
       {r.who !== '' || r.reason !== ''
         ? <Text wrap="wrap">  {r.who !== '' ? person(r.who) : null}{r.reason !== '' ? <Text dimColor>{r.who !== '' ? ': ' : ''}{r.reason}</Text> : null}</Text>
         : null}
@@ -276,7 +278,7 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
         ? theirs.rows.map(x => (
           <Box key={`their-${x.id}`} flexDirection="column">
             <Box flexDirection="row">
-              <Text wrap="truncate-end"><Text bold>{x.id}</Text><Text dimColor>{SEP}{x.lane}{SEP}</Text>{person(x.assignee)}{x.verdict !== '' ? <Text dimColor>{SEP}{x.verdict}</Text> : null}{' '}</Text>
+              <Text wrap="truncate-end"><Text bold>{x.id}</Text><Text dimColor>{SEP}{withBoard(x.lane, x.board)}{SEP}</Text>{person(x.assignee)}{x.verdict !== '' ? <Text dimColor>{SEP}{x.verdict}</Text> : null}{' '}</Text>
               {x.question !== '' ? <Button key={`discuss-${x.id}`} label={t.discuss} onPress={() => act.discuss(x)} /> : null}
             </Box>
             {x.question !== '' ? <Text dimColor wrap="truncate-end">  ? {x.question}</Text> : null}
@@ -343,7 +345,7 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
         <Text dimColor>── {d.day} ──</Text>
         {d.events.map(ev => (
           <Text key={`${d.day}-${ev.kind}-${ev.id}`} wrap="wrap">
-            {KIND_SIGN[ev.kind]} {clockOf(ev.at)}  <Text bold>{ev.id}</Text><Text dimColor>{SEP}{ev.lane}{SEP}</Text>{ev.title}<Text dimColor>{SEP}</Text>
+            {KIND_SIGN[ev.kind]} {clockOf(ev.at)}  <Text bold>{ev.id}</Text><Text dimColor>{SEP}{withBoard(ev.lane, ev.board)}{SEP}</Text>{ev.title}<Text dimColor>{SEP}</Text>
             {ev.kind === 'created' ? w.created : <Text color={GROUP.parked}>{w.putBack}</Text>}
             {ev.who !== '' ? [w.by, person(ev.who)] : null}
           </Text>
@@ -358,7 +360,7 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
     const all = scene.workers
     if (all === null) return [<Text key="workers-unread" dimColor>{w.unread}</Text>]
     if (all.length === 0) return [<Text key="workers-none" dimColor>{w.noWorkers}</Text>]
-    const picture = sceneRows(scene, all, scene.rows - all.length).map((row, y) => {
+    const picture = sceneRows(scene, all, scene.rows - all.length - scene.missing.length).map((row, y) => {
       const runs: { text: string; style: Style }[] = []
       for (const { ch, ...style } of row) {
         const last = runs.at(-1)
@@ -375,9 +377,12 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
     })
     return [...picture, ...workerLines(Text, scene, all)]
   }
+  // The boards whose tickets are not in what stands beneath, one row each.
+  const missing = state.tab === 'workers' ? scene.missing : view.missing ?? []
   return (
     <Box flexDirection="column">
       {headRow({ Box, Button }, 'overview-top-row', close, [tabButton('queue', w.tabQueue), tabButton('log', w.tabLog), tabButton('workers', w.tabWorkers), reports])}
+      {missing.map(m => <Text key={`missing-${m.name}`} color="warning" wrap="truncate-end">{w.boardUnread(m.name, m.why)}</Text>)}
       {state.tab === 'queue' ? queue : state.tab === 'log' ? log : workers()}
     </Box>
   )

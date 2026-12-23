@@ -1,6 +1,6 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
@@ -45,6 +45,8 @@ type World = {
   // The repository's boards besides today's, as `jaira boards --json` names
   // them; one without lanes is a board whose `lanes --board` read fails.
   boards: Record<string, { lanes?: unknown[]; tickets: unknown[]; next?: (string | object)[] }>
+  // What `jaira boards` says when it fails.
+  boardsFail?: string
   asked: string[]
   answer: string
   model: string
@@ -479,8 +481,9 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       const code = a.startsWith('!') ? 3 : a.startsWith('?') ? 1 : 0
       return code ? { value: { exitCode: code, stdout: '', stderr: a.slice(1), isStdoutTruncated: false, isStderrTruncated: false } } : ok(a)
     }
+    if (cmd === 'jaira' && args[0] === 'boards' && w.boardsFail !== undefined) return refuse(w.boardsFail)
     if (cmd === 'jaira' && args[0] === 'boards') return ok(JSON.stringify({ boards: ['default', ...Object.keys(w.boards)].map(name => ({ name })) }))
-    if (cmd === 'jaira' && args.includes('--board') && (on === undefined || (args[0] === 'lanes' && on.lanes === undefined))) return failed('jaira: unknown flag: --board')
+    if (cmd === 'jaira' && args.includes('--board') && (on === undefined || (args[0] === 'lanes' && on.lanes === undefined))) return refuse('jaira: unknown flag: --board')
     if (cmd === 'jaira' && args[0] === 'lanes' && on !== undefined) return ok(JSON.stringify({ lanes: on.lanes }))
     if (cmd === 'jaira' && args[0] === 'list' && on !== undefined) return ok(JSON.stringify({ count: on.tickets.length, tickets: on.tickets }))
     if (cmd === 'jaira' && args[0] === 'lanes') return ok(JSON.stringify(w.oldJaira ? { lanes: LANES.lanes.map(({ human_exit, requires_question, ...l }) => l) } : LANES))
@@ -6955,6 +6958,170 @@ describe('the overview', () => {
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     expect(await (await $.ui.mount(OVERVIEW)).find({ type: 'Text', text: /could not be read/ })).toBeDefined()
+  })
+})
+
+// 2QX7EW: what the Overview, its Workers tab, /cockpit workers and Accept
+// show of the repository's other boards.
+describe('a repository with several boards', () => {
+  // Its lanes are not the default board's: 'draft' an agent's, 'approve' a
+  // person's, the terminal one called 'published'. 'critique' is on both, an
+  // agent's on the default board and a person's here.
+  const VIDEO_LANES = [
+    { id: 'backlog', agentic: false, context: '' },
+    { id: 'draft', agentic: true, context: '' },
+    { id: 'critique', agentic: false, context: '', human_exit: true },
+    { id: 'approve', agentic: false, context: '', human_exit: true },
+    { id: 'published', agentic: false, context: '', terminal: true },
+  ]
+  const video = (w: World) => {
+    w.tickets = [{ ...WORKING, assignee: 'Alex', updated_at: ago(0.2) }, { handle: 'C1C1C1', title: 'judged', status: 'critique', assignee: 'Alex', updated_at: ago(0.2) }]
+    w.boards.video = {
+      lanes: VIDEO_LANES,
+      tickets: [
+        { handle: 'V1V1V1', title: 'intro', status: 'draft', assignee: 'Alex', updated_at: ago(0.1) },
+        { handle: 'V2V2V2', title: 'outro', status: 'draft', assignee: '', updated_at: ago(0.1) },
+        { handle: 'V3V3V3', title: 'credits', status: 'backlog', creator: 'Berk', created_at: ago(0.3), updated_at: ago(0.3) },
+        { handle: 'V4V4V4', title: 'trailer', status: 'published', assignee: 'Alex', updated_at: ago(0.1), after_done_items: [{ n: 1, done: false, state: 'todo', text: 'announce it' }] },
+        { handle: 'V5V5V5', title: 'teaser', status: 'critique', assignee: 'Alex', updated_at: ago(0.1) },
+        { handle: 'V6V6V6', title: 'poster', status: 'approve', assignee: 'Berk', question: 'blue or red?', updated_at: ago(0.1) },
+      ],
+      next: ['V2V2V2'],
+    }
+  }
+  const overview = async ($: Test$) => {
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    return $.ui.mount(OVERVIEW)
+  }
+  const textsOf = async (pane: { findAll: (q: { type: 'Text' }) => Promise<{ text: string }[]> }) => (await pane.findAll({ type: 'Text' })).map(x => x.text)
+
+  test('every section holds the tickets of all of them, each by its own board\'s lanes and with its board named', async ($, on) => {
+    const w = world(on)
+    w.me = { identity: 'Alex', aliases: [] }
+    video(w)
+    await startSession($)
+    const pane = await overview($)
+    await pane.press({ key: 'overview-theirs' })
+    const rows = (await textsOf(pane)).filter(x => /^[A-Z0-9]{6} \| /.test(x))
+    expect(rows).toEqual([
+      'V6V6V6 | approve (video) | Berk ',
+      'V4V4V4 | published (video) | trailer',
+      // The last touched first, whatever board it is on; V5V5V5 is a person's there.
+      'V1V1V1 | draft (video) | intro',
+      'T8QS1Y | in-progress | filter',
+      'C1C1C1 | critique | judged',
+      'V2V2V2 | draft (video) | outro',
+      'V3V3V3 | backlog (video) | credits',
+    ])
+    await pane.press({ key: 'overview-tab-log' })
+    expect((await textsOf(pane)).some(x => x.includes('V3V3V3 | backlog (video) | credits'))).toBe(true)
+    expect((await textsOf(pane)).filter(x => x.includes('could not be read'))).toEqual([])
+  })
+
+  test('the Workers tab and /cockpit workers name the agents on every board', async ($, on) => {
+    const w = world(on, { herdr: true })
+    video(w)
+    w.tabs = ['T8QS1Y', 'V1V1V1', 'V6V6V6'].map((id, i) => ({ tab_id: `w1:t${i}`, label: `${id}/worker`, agent_status: 'working' }))
+    await startSession($)
+    const pane = await overview($)
+    await pane.press({ key: 'overview-tab-workers' })
+    const lines = (await textsOf(pane)).filter(x => /^[A-Z0-9]{6}  /.test(x)).map(x => x.split(/ {2,}/).slice(0, 3))
+    expect(lines).toEqual([['T8QS1Y', 'in-progress', 'worker'], ['V1V1V1', 'draft (video)', 'worker'], ['V6V6V6', 'approve (video)', 'worker']])
+    expect((await $.command.run(typed('workers'))).text).toContain('V1V1V1 · draft (video) · worker')
+  })
+
+  const UNREAD: { name: string; set: (w: World) => void; says: string[]; shows: string[] }[] = [
+    { name: 'another one', set: w => { delete w.boards.video!.lanes }, says: ['Board video could not be read: jaira lanes: jaira: unknown flag: --board'], shows: ['T8QS1Y'] },
+    { name: 'the default one', set: w => { w.listFails = true }, says: ['Board default could not be read: jaira list: jaira: timed out'], shows: ['V1V1V1'] },
+    { name: 'the list of them', set: w => { w.boardsFail = `${OLDER}\n${JSON.stringify({ error: { code: 1, message: 'a lanes\ndirectory is unreadable' } })}` }, says: ['Other boards could not be read: jaira boards: a lanes directory is unreadable'], shows: ['T8QS1Y'] },
+    { name: 'none: a jaira that knows no boards has one', set: w => { w.boardsFail = `${OLDER}\njaira: unknown command "boards" for "jaira"` }, says: [], shows: ['T8QS1Y'] },
+  ]
+  for (const c of UNREAD) {
+    test(`a board that cannot be read is named, the others stay: ${c.name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      video(w)
+      w.tabs = ['T8QS1Y', 'V1V1V1'].map((id, i) => ({ tab_id: `w1:t${i}`, label: `${id}/worker`, agent_status: 'working' }))
+      await startSession($)
+      c.set(w)
+      const pane = await overview($)
+      for (const tab of ['queue', 'log', 'workers']) {
+        await pane.press({ key: `overview-tab-${tab}` })
+        expect((await textsOf(pane)).filter(x => x.includes('could not be read'))).toEqual(c.says)
+      }
+      expect((await textsOf(pane)).filter(x => /^[A-Z0-9]{6}  /.test(x)).map(x => x.slice(0, 6))).toEqual(c.shows)
+    })
+  }
+
+  test('with none of them readable the Overview says only that', async ($, on) => {
+    const w = world(on)
+    video(w)
+    await startSession($)
+    w.listFails = true
+    delete w.boards.video!.lanes
+    expect((await textsOf(await overview($))).filter(x => x.includes('could not be read'))).toEqual(['The board could not be read (jaira lanes, list or next failed).'])
+  })
+
+  const accept = async ($: Test$, w: World, on: string) => {
+    w.ahead = 2
+    w.subjects = ['feat(MG677R): cache key', `feat(${on}): intro`]
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+  }
+  const pull = (w: World) => ran(w, 'bash', SPAWN).filter(r => r.includes('pr'))
+
+  test('Accept names a ticket of the branch still open on another board', async ($, on) => {
+    const w = world(on, { herdr: true })
+    video(w)
+    w.tickets = [SIGNOFF]
+    await accept($, w, 'V1V1V1')
+    expect(pull(w)).toEqual([])
+    expect(w.toasts.at(-1)).toBe('MG677R accepted; no pull request for feat/mg677r yet: V1V1V1 (video) not in done')
+  })
+
+  test('Accept takes a ticket in the last lane of its own board as finished, whatever that lane is called', async ($, on) => {
+    const w = world(on, { herdr: true })
+    video(w)
+    w.tickets = [SIGNOFF]
+    await accept($, w, 'V4V4V4')
+    expect(pull(w)).toHaveLength(1)
+  })
+
+  for (const [name, ticket, opens] of [['is on no board that was read', 'V1V1V1', 0], ['is on a board that was read', 'D1D1D1', 1]] as const) {
+    test(`Accept with a board unread, where the branch's other ticket ${name}: ${opens === 1 ? 'the pull request opens' : 'none opens, and it says which board'}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      video(w)
+      w.tickets = [SIGNOFF, { handle: 'D1D1D1', title: 'finished', status: 'done' }]
+      delete w.boards.video!.lanes
+      await accept($, w, ticket)
+      expect(pull(w)).toHaveLength(opens)
+      const said = await textsOf(await $.ui.mount(MESSAGE('Next step after MG677R')))
+      expect(said.some(x => x.includes('V1V1V1 may still be open: Board video could not be read'))).toBe(opens === 0)
+    })
+  }
+
+  // .jaira/pr-when says signoff: a ticket has arrived from its own board's
+  // signoff on, and only in the last lane of a board without one.
+  test('what holds a pull request, by each board\'s own lanes', () => {
+    const board = (name: string | undefined, lanes: object[], tickets: object[]) => ({ ...(name === undefined ? {} : { name }), lanes: JSON.stringify({ lanes }), list: JSON.stringify({ tickets }), next: '' })
+    const boards = [
+      board(undefined, LANES.lanes, [{ handle: 'AAAAAA', status: 'signoff' }, { handle: 'BBBBBB', status: 'done' }]),
+      board('video', VIDEO_LANES, [{ handle: 'CCCCCC', status: 'approve' }, { handle: 'DDDDDD', status: 'published' }]),
+      board('odd', [{ id: 'done', agentic: false, context: '' }], [{ handle: 'EEEEEE', status: 'done' }]),
+    ]
+    const named = ['AAAAAA', 'BBBBBB', 'CCCCCC', 'DDDDDD', 'EEEEEE', 'FFFFFF']
+    expect(pendingOf(boards, named, 'done')).toEqual({ pending: ['AAAAAA', 'CCCCCC (video)', 'EEEEEE (odd)'], unknown: ['FFFFFF'] })
+    expect(pendingOf(boards, named, 'signoff')).toEqual({ pending: ['CCCCCC (video)', 'EEEEEE (odd)'], unknown: ['FFFFFF'] })
+  })
+
+  test('.jaira/pr-when says signoff: a ticket on another board is held by that board\'s signoff', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.prWhen = 'signoff'
+    w.tickets = []
+    w.shows.MG677R = { status: 'signoff', board: 'video' }
+    w.boards.video = { lanes: [{ id: 'signoff', agentic: false, context: '', human_exit: true }, { id: 'published', agentic: false, context: '', terminal: true }], tickets: [{ ...SIGNOFF, next_lane: 'published' }] }
+    await accept($, w, 'MG677R')
+    expect(ran(w, 'jaira', 'move').filter(r => r.includes('--force'))).toEqual([])
+    expect(w.toasts.at(-1)).toContain('MG677R stays in signoff: opening the pull request for feat/mg677r')
   })
 })
 

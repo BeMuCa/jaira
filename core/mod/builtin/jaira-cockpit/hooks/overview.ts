@@ -5,12 +5,14 @@
 // a session: so it is the same after a night, a restart or another session.
 // register.tsx runs the commands; this file only reads what they printed.
 
-import { isOpen, isPersons, oneLine, openOf, parse, PERSONS_TABS, pullRequestsOf, withoutWarnings, WORKING, type Agent, type Item, type Lane, type PullRequest } from './board.ts'
+import { errorOf, isOpen, isPersons, oneLine, openOf, parse, PERSONS_TABS, pullRequestsOf, WORKING, type Agent, type Board, type Boards, type Item, type Lane, type Missing, type PullRequest } from './board.ts'
 import type { Tab } from './sessions.ts'
 
 export type Row = {
   id: string
   lane: string
+  // The board it is on; absent on the default board.
+  board?: string
   title: string
   // Who holds it, created it or put it back; '' for nobody.
   who: string
@@ -21,12 +23,13 @@ export type Row = {
 export type Event = Row & { kind: 'created' | 'parked'; at: string }
 export type Day = { day: string; events: Event[] }
 
-// `lanes`: the board's lanes in its own order, so the Log's lane filter
-// reads as the board does.
+// `lanes`: every board's lanes in its own order, one after the other, so the
+// Log's lane filter reads as the board does.
+// `missing`: the boards that could not be read, whose tickets are not here.
 // `owed`: accepted tickets — in the terminal lane — whose after-done checklist
 // still has open steps: what was promised after acceptance and is not kept
 // yet, and what 'jaira logbook' waits for.
-export type Overview = { owed: Row[]; working: Row[]; queue: Row[]; parked: Row[]; history: Day[]; lanes: string[] }
+export type Overview = { owed: Row[]; working: Row[]; queue: Row[]; parked: Row[]; history: Day[]; lanes: string[]; missing: Missing[] }
 
 // How far back the history reaches: a weekend and a day off on top of the
 // night a person slept through.
@@ -49,6 +52,9 @@ type Ticket = {
   dod_items?: Item[]
   after_done_items?: Item[]
 }
+
+const lanesIn = (b: Board) => parse<{ lanes: Lane[] | null }>(b.lanes)?.lanes ?? []
+const ticketsIn = (b: Board) => parse<{ tickets: Ticket[] | null }>(b.list)?.tickets ?? []
 
 const two = (n: number) => String(n).padStart(2, '0')
 
@@ -75,14 +81,16 @@ const time = (at: string) => (Number.isNaN(Date.parse(at)) ? -Infinity : Date.pa
 // blocked. Each list the last touched first. The history: every ticket
 // created in the last HISTORY_DAYS, and every one put back since then on a
 // later day than it was created — jaira keeps no time a ticket changed
-// lanes, so its last change stands for it.
-export function overviewOf(lanesJson: string, listJson: string, nextJson: string, now: number): Overview {
-  const lanes = new Map((parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []).map(l => [l.id, l]))
-  const tickets = parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []
-  const startable = new Set((parse<{ tickets: { handle: string }[] }>(nextJson)?.tickets ?? []).map(t => t.handle))
-  const row = (t: Ticket, who: string | undefined): Row => ({
+// lanes, so its last change stands for it. Each ticket is read against the
+// lanes of its own board.
+export function overviewOf({ boards, missing }: Boards, now: number): Overview {
+  const read = boards.map(b => ({ board: b.name, lanes: lanesIn(b) }))
+  const tickets = boards.flatMap((b, i) => ticketsIn(b).map(t => ({ ...t, ...read[i]! })))
+  const startable = new Set(boards.flatMap(b => (parse<{ tickets: { handle: string }[] }>(b.next)?.tickets ?? []).map(t => t.handle)))
+  const row = (t: Ticket & { board?: string }, who: string | undefined): Row => ({
     id: t.handle,
     lane: t.status,
+    ...(t.board === undefined ? {} : { board: t.board }),
     title: oneLine(t.title),
     who: oneLine(who),
     reason: t.status === 'blocked' ? oneLine(t.blocked_reason) : '',
@@ -93,7 +101,7 @@ export function overviewOf(lanesJson: string, listJson: string, nextJson: string
   const parked: Row[] = []
   const newestFirst = (a: string, b: string) => time(b) - time(a)
   for (const t of [...tickets].sort((a, b) => newestFirst(a.updated_at ?? '', b.updated_at ?? ''))) {
-    const lane = lanes.get(t.status)
+    const lane = t.lanes.find(l => l.id === t.status)
     // Owed only once accepted: before the terminal lane the steps are not due.
     const open = (t.after_done_items ?? []).filter(isOpen).map(i => oneLine(i.text))
     if (lane?.terminal === true && open.length > 0) owed.push({ ...row(t, t.assignee), reason: open.join('; ') })
@@ -119,7 +127,7 @@ export function overviewOf(lanesJson: string, listJson: string, nextJson: string
     if (history.at(-1)?.day !== day) history.push({ day, events: [] })
     history.at(-1)!.events.push(e)
   }
-  return { owed, working, queue, parked, history, lanes: [...lanes.keys()] }
+  return { owed, working, queue, parked, history, lanes: [...new Set(read.flatMap(b => b.lanes.map(l => l.id)))], missing }
 }
 
 // ── the open pull requests ────────────────────────────────────────────────
@@ -143,9 +151,8 @@ const groupOf = (p: PullRequest): PrGroup =>
 export function prsOf(prJson: string, said?: string): Prs {
   const open = said === undefined ? pullRequestsOf(prJson) : undefined
   if (open === undefined) {
-    const why = withoutWarnings(said ?? '')
-    const error = parse<{ error?: { message?: string; reason?: string } }>(why)?.error
-    return error?.reason === 'no_forge' ? { rows: [] } : { rows: [], failed: oneLine(error?.message ?? why).slice(0, 200) }
+    const why = errorOf(said ?? '')
+    return why.reason === 'no_forge' ? { rows: [] } : { rows: [], failed: why.message }
   }
   return {
     rows: open.map(p => ({
@@ -172,13 +179,14 @@ export type WorkerState = 'working' | 'idle' | 'question' | 'blocked'
 // its Herdr tab's label after the slash, or `subagent`), the lane its ticket
 // is in, its title, and how many definition-of-done items that ticket still
 // has open — what it adds to the stone.
-export type Worker = { id: string; role: string; state: WorkerState; lane: string; title: string; open: number }
+// `board`: the ticket's, absent on the default board.
+export type Worker = { id: string; role: string; state: WorkerState; lane: string; board?: string; title: string; open: number }
 
 // What a subagent is called on the Workers tab, having no tab label.
 export const SUBAGENT = 'subagent'
 
-// Every agent on the board, in board order of its ticket's lane, then by
-// handle and kind. The lanes an agent is counted in are the ones something
+// Every agent on the boards, board by board, in board order of its ticket's
+// lane, then by handle and kind. The lanes an agent is counted in are the ones something
 // happens in: every agent's lane and every person's; backlog, todo, blocked
 // and done are not. A Herdr tab spawn.sh labelled `<id>/<kind>` is an agent,
 // at work while Herdr says so and resting otherwise; a subagent of this
@@ -186,11 +194,15 @@ export const SUBAGENT = 'subagent'
 // between turns and gone once it ended. A Discuss or Explain tab is the
 // person's own chat, not an agent. A ticket with an open question and no
 // agent is nobody at work: the band already lists it as waiting.
-export function workersOf(lanesJson: string, listJson: string, tabs: readonly Tab[], agents: readonly Agent[]): Worker[] {
-  const order = (parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? [])
+export function workersOf(boards: readonly Board[], tabs: readonly Tab[], agents: readonly Agent[]): Worker[] {
+  return boards.flatMap(b => workersOn(b, tabs, agents))
+}
+
+function workersOn(b: Board, tabs: readonly Tab[], agents: readonly Agent[]): Worker[] {
+  const order = lanesIn(b)
     .filter(l => l.terminal !== true && (l.agentic || isPersons(l)))
     .map(l => l.id)
-  const tickets = (parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? [])
+  const tickets = ticketsIn(b)
     .filter(t => order.includes(t.status))
     .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.handle.localeCompare(b.handle))
   const workers: Worker[] = []
@@ -201,6 +213,7 @@ export function workersOf(lanesJson: string, listJson: string, tabs: readonly Ta
       role,
       state: status === 'blocked' ? 'blocked' : status === 'working' ? 'working' : asks ? 'question' : 'idle',
       lane: t.status,
+      ...(b.name === undefined ? {} : { board: b.name }),
       title: oneLine(t.title),
       open: openOf(t.dod_items),
     })

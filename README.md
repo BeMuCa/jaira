@@ -974,7 +974,9 @@ changes for anybody.
   fewer** closes them. When a button fails, the error opens whole in a pane of
   its own.
 - The **Overview** button opens a board view with In work, Queue and Put back
-  sections. Above them stand the open pull requests (`jaira pr --all`), read
+  sections. In a repository with several boards it holds the tickets of all of
+  them, each off the default board with its board behind the lane, and names a
+  board it could not read. Above them stand the open pull requests (`jaira pr --all`), read
   when the pane opens and every five minutes while it stays open: waiting for a
   person, CI red or open threads, CI running. The number is a link to the pull
   request. A worker's report that only says a pull request is open and waits for
