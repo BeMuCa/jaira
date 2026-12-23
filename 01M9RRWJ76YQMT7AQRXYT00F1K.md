@@ -31,12 +31,12 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:10:52Z
+updated-at: 2026-12-23T17:11:01Z
 updated-by: Berk
 outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
 outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
 outcome-resolves: "boxWidth measures all drawn boxes once and layoutGraph gives every box that width; graphSizes start at 7/3 and stay odd so arrows meet the middle; tests pin both"
-review-summary: "review round 4 (fresh opus) at 6711040d: DoD 10-17 met, each with a named test and seen in renders at 420x45/420x26/160x45/120x35/80x24 - boxes ceil(1.7x) wide, 13/5-line odd heights centred on the row, blocks before rows at every size (5 Critique blocks at 120x35 and 80x24), only m.tuned under the graph right over the keys, G only (v unbound, gone from help/hints/docs/shotgen), AsksPerson lane as stick figure with 'human ●n' on a detour, Ideas over Backlog by id, boxes show count and ◆n only. DoD 1-5, 8, 9 still hold; release note 7 lines, one '- !'."
+review-summary: "none"
 round: 10
 back-from: signoff
 back-by: person
