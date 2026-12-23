@@ -47,13 +47,24 @@ func (s sender) push(id string, op outbox.Op, content []byte, lease string) (str
 // ErrSuperseded when it is no longer the queued one; any other error leaves it
 // queued.
 func (s sender) send(id string, op outbox.Op, content []byte, lease string) (string, error) {
-	sha, err := s.push(id, op, content, lease)
-	if !errors.Is(err, gitref.ErrRaceLost) {
-		return sha, err
-	}
-	now, tip, err := s.refused(id, lease, err)
-	if err != nil {
-		return "", err
+	var sha, tip string
+	var now []byte
+	var err error
+	e, ok := s.y.Box.Pending(id)
+	contested := ok && e.Contested
+	if contested {
+		// Pushed on its lease it could go over the write that won.
+		if now, tip, err = s.current(id); err != nil {
+			return "", err
+		}
+	} else {
+		sha, err = s.push(id, op, content, lease)
+		if !errors.Is(err, gitref.ErrRaceLost) {
+			return sha, err
+		}
+		if now, tip, err = s.refused(id, lease, err); err != nil {
+			return "", err
+		}
 	}
 	if op == outbox.OpDelete && tip == "" {
 		return "", nil // gone already
@@ -64,7 +75,11 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 	if s.superseded(id, op, content) {
 		return "", outbox.ErrSuperseded
 	}
-	if tip != "" && s.y.Box.Held(id, now) {
+	ours := !contested && s.y.Box.Held(id, now)
+	if op == outbox.OpWrite {
+		ours = s.y.Box.HeldBefore(id, now, content)
+	}
+	if tip != "" && ours {
 		// The ref holds an earlier state of this tree's own file. Lost again,
 		// it is judged again at the next send rather than here.
 		sha, err = s.push(id, op, content, tip)
@@ -100,15 +115,24 @@ func reason(err error) string {
 // server refused the push for a reason of its own — and that comes back as an
 // error that keeps the write queued, as does a remote gone in the meantime.
 func (s sender) refused(id, lease string, cause error) ([]byte, string, error) {
+	now, tip, err := s.current(id)
+	if err != nil {
+		return nil, "", err
+	}
+	if tip == lease {
+		return nil, "", fmt.Errorf("the remote refused it: %s", reason(cause))
+	}
+	return now, tip, nil
+}
+
+// current is what the remote's ref holds now, both empty when there is none.
+func (s sender) current(id string) ([]byte, string, error) {
 	if err := s.y.fetch(); err != nil {
 		return nil, "", err
 	}
 	now, tip, err := s.Repo.Read(id)
 	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
 		return nil, "", err
-	}
-	if tip == lease {
-		return nil, "", fmt.Errorf("the remote refused it: %s", reason(cause))
 	}
 	return now, tip, nil
 }
@@ -132,10 +156,13 @@ func (y *Syncer) RepoState() string {
 	return y.repoState
 }
 
+// markName is the name of this tree's file in waitingDir.
+func (y *Syncer) markName() string { return filepath.Base(filepath.Dir(y.Box.Dir)) }
+
 // noteWaiting brings this tree's file in waitingDir in line with its outbox.
 func (y *Syncer) noteWaiting() {
 	dir := y.waitingDir()
-	mark := filepath.Join(dir, filepath.Base(filepath.Dir(y.Box.Dir)))
+	mark := filepath.Join(dir, y.markName())
 	entries, err := y.Box.List()
 	if err != nil {
 		return
@@ -145,7 +172,7 @@ func (y *Syncer) noteWaiting() {
 		return
 	}
 	if os.MkdirAll(dir, 0o755) == nil {
-		_ = ticket.WriteAtomic(mark, []byte(y.root+"\n"))
+		_ = ticket.WriteAtomic(mark, []byte(y.realRoot+"\n"))
 	}
 }
 
@@ -161,36 +188,87 @@ func (y *Syncer) Waiting() bool {
 
 // FlushAll is Flush for every working tree of this clone: this one first, then
 // each other one with a write waiting. A report about another tree carries its
-// Root. It stops at an unreachable remote, which is unreachable for all.
-func (y *Syncer) FlushAll() ([]Report, error) {
-	reports, err := y.Flush()
-	if err != nil || y == nil || y.Usable() != nil || unreachable(reports) {
-		return reports, err
+// Root. It stops when the remote fails, which fails for all, and at nothing else:
+// a tree that cannot send keeps no other one from it. err is the remote's or this
+// tree's own failure, others are those of the other trees, each with its Root.
+func (y *Syncer) FlushAll() (reports []Report, others, err error) {
+	if y == nil || y.Usable() != nil {
+		return nil, nil, nil
 	}
-	entries, err := os.ReadDir(y.waitingDir())
-	if err != nil {
-		return reports, nil // nobody has ever waited here
+	type mark struct {
+		file, root string
+		tree       *Syncer
 	}
+	var marks []mark
+	entries, _ := os.ReadDir(y.waitingDir()) // none: nobody has ever waited here
 	for _, e := range entries {
-		data, err := os.ReadFile(filepath.Join(y.waitingDir(), e.Name()))
-		root := strings.TrimSpace(string(data))
-		if err != nil || root == "" || root == y.root {
-			continue
-		}
-		other := y.inTree(root)
-		got, err := other.Flush()
-		for i := range got {
-			got[i].Root, got[i].Gone = root, other.Store == nil
-		}
-		reports = append(reports, got...)
-		if err != nil {
-			return reports, err
-		}
-		if unreachable(got) {
-			break
+		file := filepath.Join(y.waitingDir(), e.Name())
+		data, rerr := os.ReadFile(file)
+		if root := strings.TrimSpace(string(data)); rerr == nil && root != "" {
+			marks = append(marks, mark{file, root, y.inTree(root)})
 		}
 	}
-	return reports, nil
+
+	// A tree has two marks when an older build knew it by a symlink as well, and
+	// its old outbox may hold a refusal of what waits in the new one. So all are
+	// taken over before anything is sent, and each tree is sent once.
+	own := y.markName()
+	sent := map[string]bool{} // by tree; false for one that failed
+	var failed []error
+	fail := func(m mark, cause error) {
+		name := m.tree.markName()
+		if name == own {
+			err = cause
+		} else {
+			failed = append(failed, fmt.Errorf("%s: %w", m.root, cause))
+		}
+		sent[name] = false
+	}
+	for _, m := range marks {
+		if cause := m.tree.adopted(); cause != nil {
+			fail(m, cause)
+		}
+	}
+
+	if _, broken := sent[own]; !broken {
+		reports, err = y.Flush()
+		sent[own] = err == nil
+		if remoteFailed(reports, err) {
+			return reports, errors.Join(failed...), err
+		}
+	}
+	for _, m := range marks {
+		name := m.tree.markName()
+		if _, seen := sent[name]; !seen {
+			got, cause := m.tree.Flush()
+			for i := range got {
+				got[i].Root, got[i].Gone = m.root, m.tree.Store == nil
+			}
+			reports = append(reports, got...)
+			if remoteFailed(got, cause) {
+				return reports, errors.Join(failed...), errors.Join(err, cause)
+			}
+			sent[name] = true
+			if cause != nil {
+				fail(m, cause)
+			}
+		}
+		if sent[name] && filepath.Base(m.file) != name {
+			// Left under the key an older build gave the tree. Its outbox has been
+			// taken over, and what still waits there is marked under the new one.
+			_ = os.Remove(m.file)
+		}
+	}
+	return reports, errors.Join(failed...), err
+}
+
+// fetchError is a failure of the remote, which every working tree shares.
+type fetchError struct{ error }
+
+func (e fetchError) Unwrap() error { return e.error }
+
+func remoteFailed(reports []Report, err error) bool {
+	return unreachable(reports) || errors.As(err, new(fetchError))
 }
 
 // inTree is this syncer for another working tree of the same clone. Git runs

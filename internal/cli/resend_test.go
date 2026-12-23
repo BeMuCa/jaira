@@ -99,7 +99,13 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 	secondWriter(t, bare, root, id, strings.Replace(f, "goal: g", "goal: grace's goal", 1))
 	ok("ada", main, "fetch", "--background")
 	_, stderr = ok("ada", main, "list")
-	if !strings.Contains(stderr, h+" was not sent: ") || !strings.Contains(stderr, "run 'jaira fetch' in "+wt) ||
+	// jaira names the resolved path; the temp dir is a symlink on macOS and a
+	// short name on Windows.
+	realWT, err := filepath.EvalSymlinks(wt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stderr, h+" was not sent: ") || !strings.Contains(stderr, "run 'jaira fetch' in "+realWT) ||
 		!strings.Contains(stderr, "then repeat your command") {
 		t.Errorf("the conflict is not told with the next step:\n%s", stderr)
 	}

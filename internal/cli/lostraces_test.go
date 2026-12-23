@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -459,5 +460,42 @@ func TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill(t *testing.T)
 		if n := len(filed(t)); n != 0 {
 			t.Errorf("breaks=%v: %d told and still on file", breaks, n)
 		}
+	}
+}
+
+// A worktree whose queue cannot be read fails its own fetch and no other one's.
+func TestAFetchSurvivesAnotherWorktreeThatCannotSend(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("file modes do not keep this user out")
+	}
+	main := cloneWithRemotes(t, "")
+	h := ticketIn(t, main, "shared")
+	gitRun(t, main, "commit", "--quiet", "--allow-empty", "-m", "start")
+	wt := filepath.Join(filepath.Dir(main), "wt")
+	gitRun(t, main, "worktree", "add", "--quiet", "-b", "feat/x", wt)
+	mustCLI(t, wt, "init")
+	mustCLI(t, wt, "pull", h)
+	bare := strings.TrimSpace(gitOut(t, main, "remote", "get-url", "origin"))
+	gitRun(t, main, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
+	mustCLI(t, wt, "note", h, "written offline")
+	mustCLI(t, wt, "fetch") // marks the tree as one with a write waiting
+	gitRun(t, main, "remote", "set-url", "origin", bare)
+
+	s, err := ticket.At(wt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box := filepath.Join(s.StateDir(), "outbox")
+	if err := os.Chmod(box, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(box, 0o755) })
+
+	stderr := stderrOf(t, func() { mustCLI(t, main, "fetch") })
+	if strings.Count(stderr, "another worktree could not be sent: "+s.RealRoot()) != 1 {
+		t.Errorf("the tree that could not send is not named once:\n%s", stderr)
+	}
+	if out, err := runCLI(t, wt, "fetch"); err == nil {
+		t.Errorf("the broken tree's own fetch says nothing:\n%s", out)
 	}
 }
