@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:06:25Z
+updated-at: 2026-12-23T17:06:28Z
 updated-by: Berk
 outcome-what: "Graph view reworked per Berk 15.12.: boxes ~70% larger with arrows meeting every box mid-line, one block per agent without a cap (rows only when height runs out), no text under the graph except the setting confirmation over the keys, G only (v gone), person lane as stick-figure detour above the row, Ideas stacked over Backlog, boxes show count and agents only"
 outcome-why: "Berk looked at 135bd9725 on 15.12.2026: too small, arrows off-centre, agent cap of 3, useless text under the graph, ticket lists without run state"
@@ -71,7 +71,7 @@ review-verdict-gaps: "edge core/release/notes/WFHPZT.md:2 (unreleased, other tic
   proof: internal/tui/graph_test.go TestGraphNeverOverflowsTheTerminal (9 variants incl. no lanes and no tickets x widths 30..250 x heights 16..60 x every focus)
 - [x] Jeder sichtbare Lane-Kasten zeigt den vollen Lane-Namen lesbar; passt nicht alles in die Breite, wird gescrollt statt auf 3-6 Buchstaben geschrumpft; die Kaesten sind gross genug, dass man Anzahl und Agenten darin erkennt; Test
   proof: internal/tui/graph_test.go TestGraphShowsFullNamesThenScrolls, TestGraphBoxesShowOnlyCountAndAgents
-- [x] Der ganze Graph ist rund 70% größer als in 135bd9725 (Kästen breiter und höher, Abstände mit); Test misst Kastenmaße
+- [-] Der ganze Graph ist rund 70% größer als in 135bd9725 (Kästen breiter und höher, Abstände mit); Test misst Kastenmaße
   proof: internal/tui/graph.go graphSizes/boxWidth/graphGap; TestGraphIsSeventyPercentLarger
 - [x] Pfeile verbinden die Kästen immer mittig (Pfeil trifft die vertikale Mitte des Kastens); Test
   proof: internal/tui/graph.go layoutGraph (odd box heights centred on y 0); TestGraphArrowsMeetBoxesInTheMiddle
