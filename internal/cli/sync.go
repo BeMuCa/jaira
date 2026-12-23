@@ -325,7 +325,9 @@ func (m *taskMap) update(s *ticket.Store, id string, task Task) (bool, error) {
 		return false, nil
 	}
 	desc := strings.TrimSpace(task.Description)
-	titleSame := cur.Title == task.Subject
+	// Compared as the store writes it: a subject with a home path in it would
+	// otherwise differ from its own ticket on every sync.
+	titleSame := cur.Title == task.Subject || cur.Title == ticket.HideHomeIn(task.Subject)
 	// A task description may only SEED an empty goal. Once any goal exists —
 	// whether a person wrote it or an earlier sync did — an external list does not
 	// get to replace it. The earlier version of this rule protected only tickets

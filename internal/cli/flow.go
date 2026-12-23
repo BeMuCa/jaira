@@ -931,7 +931,8 @@ func guardOutcome(t *ticket.Ticket, lanes *lane.Set, incoming map[string]string)
 	}
 	for _, field := range []string{ticket.FieldOutcomeWhat, ticket.FieldOutcomeWhy, ticket.FieldOutcomeResolves} {
 		val, have := incoming[field], fieldValue(t, field)
-		if val == "" || have == "" || val == have || slices.Contains(produces, field) {
+		// The store holds ~ where the same text was typed with the home path.
+		if val == "" || have == "" || val == have || ticket.HideHomeIn(val) == have || slices.Contains(produces, field) {
 			continue
 		}
 		return &codedError{
