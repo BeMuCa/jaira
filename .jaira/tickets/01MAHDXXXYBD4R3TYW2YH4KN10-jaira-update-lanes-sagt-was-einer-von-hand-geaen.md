@@ -18,13 +18,18 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T12:27:31Z
-updated-at: 2026-12-23T14:44:15Z
+updated-at: 2026-12-23T14:50:58Z
 updated-by: Sascha
 claimed-by: NX2CFP-644209
 claimed-at: 2026-12-23T14:36:16Z
 outcome-what: "jaira update --lanes names an edited lane only when a newer version of it ships, with its board and the new command 'jaira lanes diff <id> [--board]'. That command prints what jaira changed since the version the copy was made from, as a patch git apply takes. The lane versions of every release are archived gzipped in core/shipped/lanes; scripts/shipped-history.sh writes and checks them."
 outcome-why: "An edited lane was reported as skipped forever, whether or not it missed anything, so nobody saw a missing rule."
-outcome-resolves: "DoD 1-6, see proofs. Checked by hand on a board in a subdirectory with the review lane of v0.6.3: named, diff applied with git apply, own line kept, then quiet. Concurrency: reads only. Errors: an unreadable archive fails the update instead of staying quiet. Permissions: temp files 0600."
+outcome-resolves: "DoD 1-6, see proofs. Critique round 1 closed: archive step of the script simplified (25s to 8s, same 47 files), trimEOL gone, comments wrapped. Checked by hand with the review lane of v0.6.3 on a board in a subdirectory: named, git apply took the diff, own line kept, then quiet."
+review-summary: "scripts/shipped-history.sh keep_lane: Temp-Datei, zweite Hash-Rechnung und zweiter trap sind unnoetig; der Dateiname kommt schon aus hashed|archived, gzip direkt dorthin, und nur Lane-Blobs hashen. core/gitrepo/textdiff.go trimEOL: strings.TrimRight reicht. core/lane/refresh.go, internal/cli/update.go: Kommentare umbrechen."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # jaira update --lanes sagt, was einer von Hand geaenderten Lane gegenueber der ausgelieferten fehlt
@@ -64,3 +69,5 @@ outcome-resolves: "DoD 1-6, see proofs. Checked by hand on a board in a subdirec
 - **2026-12-23 14:36 · Sascha** — parent session: uds:/run/user/1000/cc-socks/4072.sock
 - **2026-12-23 14:38 · Sascha** — decision: woher die Lane stammt, steht nirgends. Git-Historie der Lane scheidet aus: private Boards (Standard nach jaira init) haben keine. Ein Merker beim Schreiben scheidet aus: schon geaenderte Lanes haetten keinen. Deshalb liegen die ausgelieferten Lane-Fassungen aller Release-Tags gezippt im Binary (~45 Dateien, ~100 KB), und die naechste gilt als Abstammung. Wer den neuen Text von Hand uebernimmt, liegt damit der heutigen naeher und wird nicht mehr gemeldet.
 - **2026-12-23 14:38 · Sascha** — decision: neuer Befehl 'jaira lanes diff <id> [--board <name>]' zeigt, was sich von der Abstammung zur ausgelieferten Fassung geaendert hat, ohne die eigenen Aenderungen dazwischen. Eine geaenderte, aber aktuelle Lane wird nicht mehr genannt und macht auch keinen Exit 3 mehr.
+- **2026-12-23 14:44 · Sascha** — critique: scripts/shipped-history.sh keep_lane: Temp-Datei, zweite Hash-Rechnung und zweiter trap sind unnoetig; der Dateiname kommt schon aus hashed|archived, gzip direkt dorthin, und nur Lane-Blobs hashen. core/gitrepo/textdiff.go trimEOL: strings.TrimRight reicht. core/lane/refresh.go, internal/cli/update.go: Kommentare umbrechen.
+- **2026-12-23 14:46 · Sascha** — waiting: Test-Sperre heavy-tests.lock, dann core/shipped, core/lane, core/gitrepo (Hintergrundlauf dieser Session) since 15:46

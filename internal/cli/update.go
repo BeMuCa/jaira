@@ -90,9 +90,9 @@ func nudgeIfStale(s *ticket.Store) {
 // for a person to commit.
 //
 // It returns the one line to print, "" when nothing on disk changed. A lane
-// somebody edited is never replaced, only named when a newer version ships. An error leaves the
-// lanes-refreshed stamp unset, so the next command tries again, and still
-// comes with the line for what was written before it.
+// somebody edited is never replaced, only named when a newer version ships. An
+// error leaves the lanes-refreshed stamp unset, so the next command tries
+// again, and still comes with the line for what was written before it.
 //
 // The lock makes two processes started at once do the work once: the second
 // waits, finds the stamp the first wrote, and returns "". The stamp is what

@@ -86,22 +86,6 @@ tagged() {
 	done | awk -F'\t' '{ split($1, m, " ") } m[2] == "blob" { print m[3], $2 }' | sort -u
 }
 
-# Adds the content on stdin to the archive, as the version of the lane at $1.
-# A file already there stays as it is, so a second run changes nothing.
-keep_lane() {
-	local tmp sum file _
-	tmp=$(mktemp "$archive/.new.XXXXXX")
-	cat >"$tmp" || exit 1
-	sum=$(sha256sum <"$tmp") || exit 1
-	read -r file _ < <(printf '%s  %s\n' "${sum%% *}" "$1" | archived)
-	if [ ! -e "$file" ]; then
-		gzip -n9 <"$tmp" >"$tmp.gz"
-		chmod 644 "$tmp.gz"
-		mv "$tmp.gz" "$file"
-	fi
-	rm -f "$tmp"
-}
-
 if [ "${1:-}" = --check ]; then
 	tags=$(git tag -l 'v*')
 	if [ -z "$tags" ]; then
@@ -165,14 +149,21 @@ if [ "${1:-}" = --write ]; then
 	chmod 644 "$tmp"
 	mv "$tmp" "$manifest"
 	mkdir -p "$archive"
-	trap 'rm -f "$tmp" "$archive"/.new.*' EXIT
-	listing=$(tagged)
+	# hashed has read each blob before it is written here, so a blob git cannot
+	# read stops the script without leaving a file. One already there stays.
+	listing=$(tagged | grep -E ' (core/lane/builtin|lanes)/' || true)
 	printf '%s\n' "$listing" | while read -r blob path; do
 		file=$(printf '%s %s\n' "$blob" "$path" | hashed | installed | archived)
-		[ -n "$file" ] || continue
-		git cat-file blob "$blob" | keep_lane "${file#* }"
+		file=${file%% *}
+		[ -z "$file" ] || [ -e "$file" ] || git cat-file blob "$blob" | gzip -n9 >"$file"
 	done
-	embedded | { grep '^core/lane/builtin/' || true; } | while read -r f; do keep_lane "$f" <"$f"; done
+	# the working tree's own, whose lines generate has just put in the manifest
+	for path in core/lane/builtin/*.md; do
+		[ -e "$path" ] || continue
+		sum=$(sha256sum <"$path")
+		file=$(printf '%s  %s\n' "${sum%% *}" "$path" | archived)
+		[ -e "${file%% *}" ] || gzip -n9 <"$path" >"${file%% *}"
+	done
 	echo "shipped-history: wrote $manifest ($(grep -cv '^#' "$manifest") versions)"
 	exit 0
 fi

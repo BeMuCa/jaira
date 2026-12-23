@@ -29,8 +29,8 @@ type Refreshed struct {
 // .jaira/boards — that is an older version of a lane this binary ships up to this binary's
 // version, verbatim. A file equal to the shipped one is
 // unchanged; one that is no version jaira ever shipped was edited by a person and is left
-// untouched: skipped when Origin finds that a newer version ships, unchanged otherwise. Lanes jaira does not ship, and shipped lanes the board does not hold, are not
-// visited: adding a lane is 'jaira lanes add'. dryRun reports and writes nothing.
+// untouched: skipped when Origin finds that a newer version ships, unchanged otherwise.
+// Lanes jaira does not ship, and shipped lanes the board does not hold, are not visited: adding a lane is 'jaira lanes add'. dryRun reports and writes nothing.
 // Load has its usual side effects (see Load), also in a dry run.
 // The core that ticket 0S1A7M ('lanes use --all') can expose later with a force parameter.
 func RefreshShipped(root string, dryRun bool) ([]Refreshed, error) {

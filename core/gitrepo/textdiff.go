@@ -3,6 +3,7 @@ package gitrepo
 import (
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // TextDiff is the patch that turns before into after, headed as a change of
@@ -39,12 +40,5 @@ func PathOf(file, fallback string) string {
 		return fallback
 	}
 	// Only git's own line end: a directory's name may end in a space.
-	return trimEOL(prefix) + filepath.Base(file)
-}
-
-func trimEOL(s string) string {
-	for len(s) > 0 && (s[len(s)-1] == '\n' || s[len(s)-1] == '\r') {
-		s = s[:len(s)-1]
-	}
-	return s
+	return strings.TrimRight(prefix, "\r\n") + filepath.Base(file)
 }
