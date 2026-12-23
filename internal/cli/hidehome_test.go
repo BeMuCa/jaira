@@ -30,7 +30,7 @@ func TestEveryWritingCommandHidesTheHomeDirectory(t *testing.T) {
 			return []string{"create", p + " is broken", "--goal", "g " + p, "--context", "c " + p + "\nsecond " + p, "--dod", "d " + p}
 		}},
 		{"note", func(id, p string) []string { return []string{"note", id, "see " + p} }},
-		{"set", func(id, p string) []string { return []string{"set", id, "goal=read " + p, "review-check=1. cat " + p} }},
+		{"set", func(id, p string) []string { return []string{"set", id, "goal=read " + p} }},
 		{"set --append", func(id, p string) []string { return []string{"set", id, "--append", "review-gaps=note: " + p} }},
 		{"dod --add", func(id, p string) []string { return []string{"dod", id, "--add", "read " + p} }},
 		{"dod --proof", func(id, p string) []string { return []string{"dod", id, "1", "--done", "--proof", p + ":12"} }},
@@ -188,5 +188,27 @@ func TestPullingARejectedTicketHidesTheHomeDirectory(t *testing.T) {
 	}
 	if body := remoteTicket(t, creator, id).Doc().Body(); strings.Contains(body, path) || !strings.Contains(body, "lies in ~") {
 		t.Errorf("the note on the ref:\n%s", body)
+	}
+}
+
+func TestSetRefusesAHomePathInReviewCheck(t *testing.T) {
+	dir, id := dodTestStore(t)
+	home := homeOf(t)
+	out, err := runCLI(t, dir, "set", id, "goal=other", "review-check=cat "+filepath.Join(home, "x"))
+	if err == nil {
+		t.Fatalf("a home path in review-check was taken:\n%s", out)
+	}
+	if code, reason := classify(err); code != ExitValidation || reason != "home_in_review_check" {
+		t.Errorf("exit %d, reason %q (%v)", code, reason, err)
+	}
+	if !strings.Contains(err.Error(), "~/...") {
+		t.Errorf("the refusal does not say what to write: %v", err)
+	}
+	s, serr := ticket.At(dir)
+	if serr != nil {
+		t.Fatal(serr)
+	}
+	if tk, lerr := s.Load(id); lerr != nil || tk.Goal != "" || tk.ReviewCheck != "" {
+		t.Errorf("the refused command wrote something: %+v (%v)", tk, lerr)
 	}
 }

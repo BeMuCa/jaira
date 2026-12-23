@@ -127,10 +127,10 @@ Write four things, in this order:
    "run the tests", no jargon and no preamble. Name what they should see, not
    only what to press: a step whose outcome is unstated cannot be failed.
 
-   Write a path relative to the repository, or starting with `~/` and outside
-   quotes: `cat ~/notes/"a b.md"`. The ticket is public, and `/home/<name>/...`
-   puts a person's name on it; jaira writes the home directory as `~`, or as
-   `$HOME` where a shell would not expand `~`.
+   Write a path relative to the repository, starting with `~/` outside quotes,
+   or as `"$HOME/a b.md"` inside double quotes. The ticket is public, and
+   `/home/<name>/...` puts a person's name on it: jaira refuses your home
+   directory in this field.
 
    Every definition-of-done item that starts with `seen by a person:` is a
    step of this flow, with what to look at and where. Such an item is the

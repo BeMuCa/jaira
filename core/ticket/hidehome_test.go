@@ -1,8 +1,8 @@
 package ticket
 
 import (
+	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -57,47 +57,48 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 	}
 }
 
-// Each command is run by a shell before and after: what a person copies out of
-// review-check has to name the same path.
-func TestACommandInReviewCheckStaysRunnable(t *testing.T) {
-	bash, err := exec.LookPath("bash")
-	if err != nil || os.PathSeparator == '\\' {
-		t.Skip("needs a posix bash")
+// What stands for the home directory in a command depends on the quoting around
+// it, so review-check takes none, however it is written, and keeps what it had.
+func TestReviewCheckRefusesTheHomeDirectory(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	s, err := At(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
 	}
-	h := newHome("/home/ann")
-	for _, arg := range []string{
-		"/home/ann", "/home/ann/x", `"/home/ann/a b"`, `'/home/ann/a b'`, `'/home/ann'`, `"/home/ann"`,
-		"--out=/home/ann/x", "/home/ann:/mnt", "/home/ann/x:/mnt", "@/home/ann/x", "/home/ann/{a,b}",
-		"{/home/ann/a,/home/ann/b}", `$(echo /home/ann/x)`, "`echo /home/ann/x`", `"$(echo '/home/ann/x')"`,
-		`"open('/home/ann/x')"`, `"see /home/ann/x"`, `'see /home/ann/x'`, `a\ /home/ann/x`, `'{"p":"/home/ann/x"}'`,
-		"/a,/home/ann/x", "/home/ann,/b", `"don't /home/ann/x"`, `"a \" /home/ann/x"`, `"$(echo "/home/ann/x") /home/ann/y"`,
-		`--out='/home/ann/a b'`, `'a'"/home/ann/x"'/home/ann/y'`, `$( (echo '/home/ann/x') )`,
-		"/home/ann; echo /home/ann&&echo /home/ann", "file:///home/ann/x",
+	if _, err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	old := "cat " + filepath.Join(home, "old")
+	id := NewID(time.Now())
+	path := filepath.Join(s.TicketsDir(), Filename(id, "t"))
+	if err := os.WriteFile(path, NewDoc(map[string]string{
+		FieldID: id, FieldTitle: "t", FieldStatus: "backlog", FieldReviewCheck: old,
+		"conflict-theirs-review-check": "ls " + home,
+	}, nil, "").Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	set := func(check string) error {
+		_, err := s.Mutate(id, func(t *Ticket) error { return t.Doc().SetScalar(FieldReviewCheck, check) })
+		return err
+	}
+	x := filepath.Join(home, "x")
+	for _, check := range []string{
+		"cat " + x, `cat "` + x + `"`, "cat '" + x + "'", "python3 -c \"\nopen('" + x + "')\n\"", "cat <<'EOF'\n" + x + "\nEOF", old + "\ncat " + x,
 	} {
-		cmd := "echo " + arg
-		hidden := h.inCommand(cmd)
-		if strings.Contains(hidden, "ann") {
-			t.Errorf("%s still names the person: %s", cmd, hidden)
+		before, _ := os.ReadFile(path)
+		if err := set(check); !errors.Is(err, ErrHomeInCheck) {
+			t.Errorf("%q: %v, want ErrHomeInCheck", check, err)
 		}
-		run := func(line string) string {
-			c := exec.Command(bash, "-c", line)
-			c.Env = append(os.Environ(), "HOME=/home/ann")
-			out, err := c.CombinedOutput()
-			if err != nil {
-				t.Errorf("%s: %v\n%s", line, err, out)
-			}
-			return string(out)
-		}
-		if want, got := run(cmd), run(hidden); got != want {
-			t.Errorf("%s became %s, which prints %q, want %q", cmd, hidden, got, want)
+		if after, _ := os.ReadFile(path); string(after) != string(before) {
+			t.Errorf("%q was refused and still changed the file:\n%s", check, after)
 		}
 	}
-	for in, want := range map[string]string{
-		"1. cd /home/ann/p && go test ./...": "1. cd ~/p && go test ./...",
-		"1) don't skip: cat /home/ann/p":     "1) don't skip: cat ~/p",
-	} {
-		if got := h.inCommand(in); got != want {
-			t.Errorf("%s became %s, want %s", in, got, want)
+	// The last is what a merge parked beside the field: on the ticket already.
+	for _, check := range []string{old + "\ncat ~/x", `cat "$HOME/a b"`, home + "a/x", "ls " + home} {
+		if err := set(check); err != nil {
+			t.Errorf("%q: %v", check, err)
 		}
 	}
 }

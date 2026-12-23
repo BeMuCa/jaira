@@ -151,6 +151,8 @@ func classify(err error) (code int, reason string) {
 		// The same kind of refusal: nothing is wrong with the ticket, the
 		// copy here is behind, and 'jaira pull' brings it up.
 		return ExitValidation, "stale_file"
+	case errors.Is(err, ticket.ErrHomeInCheck):
+		return ExitValidation, "home_in_review_check"
 	case errors.Is(err, ticket.ErrNoStore):
 		return ExitError, "no_store"
 	case errors.Is(err, ticket.ErrUnsafeYAML):
