@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T13:18:50Z
-updated-at: 2026-12-23T22:31:45Z
+updated-at: 2026-12-23T22:31:48Z
 updated-by: Sascha
 ---
 
@@ -40,3 +40,4 @@ updated-by: Sascha
 
 ## Progress
 - **2026-12-23 16:23 · Sascha** — Vorab gesehen am 2026-12-23 (Person, Herdr App): ein von Hand mit --label herdr.space gestarteter Tab auf dem Server steht nach 3 s unter der Maschine und in Agents, benannt nach seinem Ordner, nicht nach --name. Unter dem Teamlead haengt er nicht: hc nimmt ein Terminal aus WSL nicht als parent fuer eine andere Maschine. 'Trust this folder?' kommt je Ordner; ist dort einmal ~/projects bestaetigt, sollten die Worktrees darunter nicht mehr fragen (hier lokal so, auf dem Server noch nicht geprueft). Noch offen: Start ueber spawn.sh --on, Frage und Antwort, Accept, Give back, reap.
+- **2026-12-23 22:31 · Sascha** — answer: От вас нужен ответ: слить в master PR для 2QX7EW, затем RWTD9G, а также K58ZK7, когда пройдут Linux и Windows, не дожидаясь macOS? -> довести все PR до маин
