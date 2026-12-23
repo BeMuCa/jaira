@@ -18,9 +18,11 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:29:42Z
+updated-at: 2026-12-23T16:30:26Z
 assignee: Sascha
 updated-by: Sascha
+claimed-by: NX2CFP-143254
+claimed-at: 2026-12-23T16:30:26Z
 ---
 
 # Windows-CI: TestSpawnOffsetLock wartet 5 Minuten nach einem getöteten spawn.sh
