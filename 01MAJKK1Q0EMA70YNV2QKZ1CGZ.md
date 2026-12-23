@@ -1,0 +1,44 @@
+---
+id: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
+title: "jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt"
+status: backlog
+ready: true
+creator: Sascha
+assignee: Sascha
+goal: "Eine Person entscheidet am Handy ueber ein wartendes Ticket (ok / fix / ticket je Notiz, Text, Execute), und das Cockpit auf dem Server fuehrt genau das aus. Ein Agent kann auf der Seite nicht fuer sie entscheiden."
+context: |-
+  Die Seite aus ATDBN1 zeigt nur an; entscheiden kann man am Handy nicht.
+  Entschieden von Alex am 2026-12-24:
+  - Die Seite loest das Cockpit aus: sie legt die Entscheidung lokal ab, das Cockpit fuehrt sein eigenes Execute aus (Worker- und PR-Tab inbegriffen) und schreibt das Ergebnis zurueck. Die Regeln bleiben an einer Stelle.
+  - Jede Entscheidung wird mit einem Passkey (WebAuthn, Face ID) unterschrieben. Ein Knopf allein reicht nicht: ein Agent koennte ihn druecken, eine Unterschrift kann er nicht erzeugen.
+  Verworfen: PIN (laesst sich mitlesen oder raten), einmalige Kopplung per Code (ein Agent auf demselben Rechner kann den gespeicherten Zugang lesen), Name aus dem privaten Netz allein (lokal faelschbar).
+  Bekannte Grenze: ein Agent unter demselben Benutzer kann weiter 'jaira move --force' aufrufen oder Dateien von jaira austauschen. Das schliesst nur ein eigener Benutzer fuer die Agenten; nicht hier.
+  Voraussetzung: Passkeys brauchen HTTPS und einen festen Namen; ein privater Proxy wie tailscale serve liefert beides, --allow-host aus ATDBN1 laesst den Namen zu.
+definition-of-done: "Karte mit ok / fix / ticket je Notiz, Textfeld und Execute; Vorauswahl, Zeile vor dem Knopf und Weigerungen folgen executionOf des Cockpits; Test an denselben Beispielen"
+tags: []
+blocked-by:
+  - 01MAJJX1VPY1GJF0VW6RATDBN1
+related: []
+follows: 01MAJJX1VPY1GJF0VW6RATDBN1
+commits: []
+created-at: 2026-12-23T23:25:40Z
+updated-at: 2026-12-23T23:25:40Z
+---
+
+# jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt
+
+## Definition of Done
+
+- [ ] Karte mit ok / fix / ticket je Notiz, Textfeld und Execute; Vorauswahl, Zeile vor dem Knopf und Weigerungen folgen executionOf des Cockpits; Test an denselben Beispielen
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
