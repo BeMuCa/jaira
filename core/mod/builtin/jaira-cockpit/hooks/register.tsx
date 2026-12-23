@@ -1095,7 +1095,7 @@ async function accept($: EngineInterface, w: Waiting, share: number, after?: (di
     return
   }
   try {
-    const stopped = before === undefined ? undefined : await before(here.dir)
+    const stopped = (w.acceptWakes ? await whyNotThere($, w.id, w.lane) : undefined) ?? await before?.(here.dir)
     if (stopped !== undefined) {
       await (refused !== undefined ? refused(stopped) : fail($, `${t.accept} ${w.id}`, stopped))
       return
@@ -1610,7 +1610,8 @@ async function herdr($: EngineInterface): Promise<string | undefined> {
 
 // server.sh for a ticket whose worker runs on another machine, by the record
 // spawn.sh --on leaves beside the pane records; undefined for one worked here.
-type There = (args: string[], timeoutMs: number) => Promise<{ ok: true; out: string } | { ok: false; why: string }>
+// none: server.sh says for sure that no worker runs there and none started.
+type There = (args: string[], timeoutMs: number) => Promise<{ ok: true; out: string } | { ok: false; why: string; none?: boolean }>
 async function thereFor($: EngineInterface, id: string): Promise<There | undefined> {
   const repo = board?.repo
   if (!repo || !(await $.fs.exists(`${repo}/.git/jaira/server/${id}`).catch(() => false))) return undefined
@@ -1620,8 +1621,23 @@ async function thereFor($: EngineInterface, id: string): Promise<There | undefin
     const r = await run($, [script[0]!, script[1]!.replace(/spawn\.sh$/, 'server.sh'), 'tell', '--root', repo, ...args], repo, timeoutMs)
     if (r?.exitCode === 0) return { ok: true, out: r.stdout.trim().split('\n').at(-1) ?? '' }
     const last = (r?.stderr || r?.stdout || '').trim().split('\n').at(-1)
-    return { ok: false, why: r === undefined ? 'server.sh gave no answer in time' : last?.replace(/^server\.sh: /, '') || 'server.sh failed' }
+    return { ok: false, why: r === undefined ? 'server.sh gave no answer in time' : last?.replace(/^server\.sh: /, '') || 'server.sh failed', none: r?.exitCode === 3 }
   }
+}
+
+// Before a move that hands a ticket to its worker on another machine: why it
+// could not get there - the machine off, a dialog, no room for a new worker -
+// for moved, the ticket would lie in its lane with nobody at it. The answer
+// can take longer than the press holds its row, so the lane is read again.
+// undefined: go on, as for every ticket worked here.
+async function whyNotThere($: EngineInterface, id: string, lane: string): Promise<string | undefined> {
+  const there = await thereFor($, id)
+  if (there === undefined || !board) return undefined
+  const asked = await there(['--check', id], 300_000)
+  if (!asked.ok) return asked.why
+  const shown = await run($, ['jaira', 'show', id, '--json'], await ticketDir($, board, id))
+  const stand = shown?.exitCode === 0 ? standOf(shown.stdout) : undefined
+  return stand?.status === lane ? undefined : stand?.status === undefined ? output(shown) : t.movedMeanwhile(id, lane, stand.status)
 }
 
 // The parent a tab this mod starts reports to: this session, by its
@@ -2368,10 +2384,11 @@ async function giveBack($: EngineInterface, id: string, lane: string, to: string
 
 async function givingBack($: EngineInterface, id: string, lane: string, to: string, given: string | ((dir: string) => Promise<string>), share: number, dir: string, onMoved?: () => Promise<void>): Promise<void> {
   if (!board) return
-  // A machine that is off, or a dialog there, is found out before the move:
-  // moved, the ticket would lie in `to` with nobody at it.
-  const reached = await (await thereFor($, id))?.(['--check', id], 90_000)
-  if (reached?.ok === false) return fail($, `${t.giveBack} ${id}`, reached.why)
+  const away = await whyNotThere($, id, lane)
+  if (away !== undefined) {
+    await fail($, `${t.giveBack} ${id}`, away)
+    return refreshBoard($)
+  }
   // Back to an earlier lane needs no --force since jaira 0.3.7 (MIN_JAIRA),
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
@@ -2430,7 +2447,7 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
     // ten are the most the engine gives a command. One that failed, or was cut
     // off, may still have left a worker.
     const r = await there(['--start', id, round.text], 600_000)
-    if (!r.ok) return unsure(r.why, r.why)
+    if (!r.ok) return r.none ? none(r.why) : unsure(r.why, r.why)
     const [who, where = ''] = r.out.split(' ')
     return { who: who === 'old' ? 'old' : 'new', why: `its worker runs on another machine, in ${where}`, worker: `${where} (another machine: keep server.sh watch running)` }
   }
@@ -2523,7 +2540,7 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
 // a worker and never presses Enter into a dialog, as Give back does not.
 async function toWorker($: EngineInterface, id: string, text: string, dir: string): Promise<Reached> {
   const there = await (await thereFor($, id))?.([id, text], 200_000)
-  if (there !== undefined) return there.ok ? { to: there.out.replace(/^old /, '') } : { held: there.why }
+  if (there !== undefined) return there.ok ? { to: there.out.replace(/^old /, '') } : there.none ? { none: there.why } : { held: there.why }
   const bin = await herdr($)
   if (bin === undefined) return { none: 'no Herdr in this session' }
   const tabs = await run($, [bin, 'tab', 'list'], dir)

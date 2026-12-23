@@ -57,14 +57,16 @@ answer  Notes 'answer: <text>' on the ticket, sends it to the worker's tab and
 tell    What the cockpit runs: types text into the worker's tab and writes
         nothing on the ticket. With --start a tab that is gone, or that claude
         has left, is replaced by a new worker, which reads the ticket. With
-        --check nothing is sent: it fails when the machine does not answer or
-        the tab waits at a dialog. Prints old or new and
+        --check nothing is sent or started: it fails where --start would,
+        when the machine does not answer, the tab waits at a dialog or a new
+        worker needed there is refused. Prints old or new and
         <machine>/<terminal>, with --check the machine.
 reap    What reap.sh runs: reap.sh on the machine, for every clone a worker
         was started in from here. A machine that does not answer keeps
         everything, said in one line.
 
-Exit 0; 1 when it did not work; 2 on a usage error; 3 when start is refused.
+Exit 0; 1 when it did not work; 2 on a usage error; 3 when start is refused,
+or tell finds no worker, and none was started.
 
 Environment: HC_BIN; JAIRA_WATCH_EVERY (seconds between two looks at the
 board, default 15).
@@ -159,7 +161,7 @@ there_tab() {
 }
 
 there_start() {
-  local ticket="$2" slug="$3" branch="$4" max="$5" urls="$6" conf="$7"
+  local ticket="$2" slug="$3" branch="$4" max="$5" urls="$6" conf="$7" dry="$9"
   # herdr-hc.sh there puts the tab into this space of the Herdr App; without
   # the label the app hides it. The worker's own tabs copy it from there.
   export JAIRA_HERDR_SPACE="$8"
@@ -204,9 +206,9 @@ there_start() {
   exec 9>>"$HOME/.jaira/server-start.lock"
   flock -w 120 9 || no "another worker has been starting there for two minutes; try again"
   there_tab "$ticket" 9>&- || no "hc there does not answer, so its workers cannot be counted"
-  if [ -n "$tab" ]; then say "runs $tab"; exit 3; fi
+  if [ -n "$tab" ] && [ -z "$dry" ]; then say "runs $tab"; exit 3; fi
   list="$("$HERDR_BIN_PATH" tab list 2>/dev/null 9>&-)" || no "hc there does not list its tabs, so its workers cannot be counted"
-  list="$(grep -oE "\"label\":\"[^\"/]*/$lane\"" <<<"$list" | cut -d'"' -f4 | cut -d/ -f1 || true)"
+  list="$(grep -oE "\"label\":\"[^\"/]*/$lane\"" <<<"$list" | cut -d'"' -f4 | cut -d/ -f1 | grep -vx "$ticket" || true)"
   n="$(grep -c . <<<"$list" || true)"
   [ "$n" -lt "$max" ] || no "no room: $n of $max workers are open there ($(tr '\n' ' ' <<<"$list" | sed 's/ $//'))"
 
@@ -240,6 +242,8 @@ there_start() {
     fi
     made_branch=1
   fi
+
+  if [ -n "$dry" ]; then say "ok -"; return 0; fi
 
   # A fresh clone has none of this, and the first commit or ticket merge fails
   # without it. Only what is not set there, and only in this clone.
@@ -338,6 +342,8 @@ read_record() {
   machine="$(field machine "$rec")"; clone="$(field clone "$rec")"; branch="$(field branch "$rec")"
 }
 
+# With a fifth argument it asks all that could refuse the start and makes
+# nothing; a tab of the ticket that claude has left is in nobody's way then.
 cmd_start() {
   [ $# -ge 3 ] || { usage >&2; exit 2; }
   local machine="$1" slug="$2" ticket branch cfg clone max w r urls="" conf="" space="" made="" rc=0 why addr left rec there want started=""
@@ -398,7 +404,7 @@ cmd_start() {
   [ -f "$records/$ticket" ] || made=1
   record() { printf 'ticket=%s\nmachine=%s\nclone=%s\nbranch=%s\n' "$ticket" "$machine" "$clone" "$branch" >"$records/$ticket"; }
   record
-  remote "$machine" 585 there_start "$clone" "$ticket" "$slug" "$branch" "$max" "$urls" "$conf" "$space" || rc=$?
+  remote "$machine" 585 there_start "$clone" "$ticket" "$slug" "$branch" "$max" "$urls" "$conf" "$space" "${5:-}" || rc=$?
   sed -n 's/^note //p' <<<"$said" | sed "s/^/$ticket on $machine: /" >&2
   # Again: a reap.sh that ran meanwhile found no tab there yet and took the
   # record away. The two ends below that leave nothing there drop it.
@@ -581,13 +587,17 @@ cmd_tell() {
   here_repo "$at"
   read_record "$1" || die "$(handle "$1") was not started on a machine from here"
   ask_there
-  if [ "$how" = --check ]; then echo "$machine"; return 0; fi
   if [ "$tab" != none ] && [ "$tabst" != - ]; then
+    if [ "$how" = --check ]; then echo "$machine"; return 0; fi
     send_there "$2" || die "not delivered to $machine/$tab ($err)"
     rm -f "$records-seen/$ticket"
     echo "old $machine/$tab"; return 0
   fi
-  [ "$how" = --start ] || die "no worker runs on $machine for $ticket any more: start it again with spawn.sh --on $machine"
+  [ -n "$how" ] || refuse "no worker runs on $machine for $ticket any more: start it again with spawn.sh --on $machine"
+  if [ "$how" = --check ]; then
+    (JAIRA_BRANCH_PREFIX="${branch%/*}" cmd_start "$machine" "${branch##*/}" "$ticket" "$main" dry >/dev/null) || exit $?
+    echo "$machine"; return 0
+  fi
   # The shell claude left: its tab is still the ticket's, and a start finds it.
   if [ "$tab" != none ]; then
     hcx 30 kill "$machine/$tab" </dev/null >/dev/null 2>&1 || true

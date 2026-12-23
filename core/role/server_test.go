@@ -795,6 +795,18 @@ func TestServerTellsTheWorkerThere(t *testing.T) {
 		"tab gone": {func(t *testing.T, r *serverRig) {
 			_ = os.RemoveAll(filepath.Join(r.tmp, "terminals", "t1"))
 		}, "build", "new build/t1", "no worker runs on build", 0, 2},
+		"claude ended, no other room": {func(t *testing.T, r *serverRig) {
+			r.write(t, "terminals/t1/status", "none\n")
+			r.write(t, "jaira-home/settings.json", `{"server":{"machine":"build","max-workers":1,"projects":{"shop":"~/my projects/shop"}}}`)
+		}, "build", "new build/t1", "no worker runs on build", 0, 2},
+		"tab gone, no longer allowed": {func(t *testing.T, r *serverRig) {
+			r.write(t, "terminals/t1/label", "ZZ99ZZ/worker\n")
+			r.write(t, "jaira-home/settings.json", `{}`)
+		}, "not allowed", "not allowed", "no worker runs on build", 0, 1},
+		"tab gone, no room": {func(t *testing.T, r *serverRig) {
+			r.write(t, "terminals/t1/label", "ZZ99ZZ/worker\n")
+			r.write(t, "jaira-home/settings.json", `{"server":{"machine":"build","max-workers":1,"projects":{"shop":"~/my projects/shop"}}}`)
+		}, "no room", "no room", "no worker runs on build", 0, 1},
 		"dialog": {func(t *testing.T, r *serverRig) {
 			r.write(t, "terminals/t1/status", "blocked\n")
 		}, "waits at a dialog", "waits at a dialog", "waits at a dialog", 0, 1},
@@ -819,10 +831,14 @@ func TestServerTellsTheWorkerThere(t *testing.T) {
 				if fine != (rc == 0) || fine && !strings.HasSuffix(out, want+"\n") || !strings.Contains(out, want) {
 					t.Errorf("%v: exit %d: %s, want %q", args[0], rc, out, want)
 				}
+				// 3 says for sure that no worker runs there.
+				if sure := strings.HasPrefix(want, "no") && want != "not delivered to build/t1"; sure != (rc == 3) {
+					t.Errorf("%v: exit %d with %q", args[0], rc, out)
+				}
 			}
 			says(c.check, "--check", "AB12CD")
-			if got := r.read("sent"); got != "" {
-				t.Errorf("--check sent %q", got)
+			if got := r.read("sent"); got != "" || strings.Count(r.read("ran"), "\n") != 1 {
+				t.Errorf("--check sent %q or started a worker", got)
 			}
 			says(c.tell, "AB12CD", text)
 			says(c.start, "--start", "AB12CD", text)
