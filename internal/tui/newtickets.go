@@ -18,8 +18,7 @@ type newTicketsScreen struct {
 	err         string
 }
 
-// newTicketsKeys are the keys that switch a required field, in the order the
-// fields are listed.
+// newTicketsKeys are the keys that switch a required field.
 var newTicketsKeys = map[string]string{
 	"g": ticket.FieldGoal, "c": ticket.FieldContext, "d": ticket.FieldDoD, "a": ticket.FieldAssignee,
 }
@@ -42,22 +41,23 @@ func (n *newTicketsScreen) key(k string) bool {
 	case "k", "up":
 		n.idx = max(n.idx-1, 0)
 	case "enter", "space":
-		n.change(func(rule map[string][]string, id string) {
+		n.change(func(rule map[string][]string, id string) bool {
 			if _, on := rule[id]; on {
 				delete(rule, id)
 			} else {
 				rule[id] = nil
 			}
+			return true
 		})
 	default:
 		field, ok := newTicketsKeys[k]
 		if !ok {
 			return false
 		}
-		n.change(func(rule map[string][]string, id string) {
+		n.change(func(rule map[string][]string, id string) bool {
 			needs, on := rule[id]
 			if !on {
-				return // nothing is created here, so nothing is needed
+				return false // nothing is created here, so nothing is needed
 			}
 			var next []string
 			for _, f := range lane.NewTicketFields {
@@ -66,14 +66,15 @@ func (n *newTicketsScreen) key(k string) bool {
 				}
 			}
 			rule[id] = next
+			return true
 		})
 	}
 	return false
 }
 
 // change applies fn to the rule as the file has it now, not as it was when the
-// screen opened, and saves it.
-func (n *newTicketsScreen) change(fn func(rule map[string][]string, id string)) {
+// screen opened, and saves it when fn reports a change.
+func (n *newTicketsScreen) change(fn func(rule map[string][]string, id string) bool) {
 	n.err = ""
 	if n.idx >= len(n.set.Lanes) {
 		return
@@ -88,7 +89,9 @@ func (n *newTicketsScreen) change(fn func(rule map[string][]string, id string)) 
 	for _, l := range set.NewTicketLanes() {
 		rule[l], _ = set.TakesNew(l)
 	}
-	fn(rule, id)
+	if !fn(rule, id) {
+		return
+	}
 	if err := lane.SaveNewTickets(n.root, n.board, set, rule); err != nil {
 		n.err = err.Error()
 		return

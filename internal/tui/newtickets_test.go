@@ -23,6 +23,12 @@ func TestSettingsNewTickets(t *testing.T) {
 	if out := screen(); !strings.Contains(out, "▌ [x] Backlog  needs title") || !strings.Contains(out, "[ ] Done") {
 		t.Fatalf("the default rule is not shown:\n%s", out)
 	}
+	m.key(key("j"))
+	m.key(key("g")) // a lane that takes no tickets needs nothing from them
+	if _, err := os.Stat(lane.NewTicketsPath(m.store.Root, "")); !os.IsNotExist(err) {
+		t.Errorf("a key that changes nothing wrote the file: %v", err)
+	}
+	m.key(key("k"))
 	m.key(key("enter")) // the only lane that takes any
 	if out := screen(); !strings.Contains(out, "at least one lane") || !strings.Contains(out, "[x] Backlog") {
 		t.Errorf("the last lane was switched off:\n%s", out)

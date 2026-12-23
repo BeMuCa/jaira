@@ -1,7 +1,7 @@
 ---
 id: 01MAFNW7HWEBMSZHQTHGZTP6AP
 title: "Neue Tickets entstehen nur in dafuer freigegebenen Lanes, und der Teamlead weiss, in welche"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -23,10 +23,18 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-22T20:07:55Z
-updated-at: 2026-12-23T16:53:17Z
+updated-at: 2026-12-23T16:55:27Z
 updated-by: Sascha
 claimed-by: NX2CFP-142055
 claimed-at: 2026-12-23T16:30:24Z
+outcome-what: "Neue Tickets entstehen nur in Lanes, die das Board dafuer freigibt (Datei new-tickets, Taste S); jaira-teamlead schlaegt erst Tickets vor und legt nach dem Ja an."
+outcome-why: "create --lane done legte ein Ticket an allen Pruefungen vorbei an, und nirgends stand, was nach ideas und was in den Backlog gehoert."
+outcome-resolves: "Eine Regel in core/gate, durch die create, sync-tasks und das Terminal-Board anlegen; Vorgabe ideas (context) und backlog; fuenf Kriterien fuer den Schnitt im Teamlead-Text."
+review-summary: "internal/cli/tickets.go: die Lane wird vor gate.Create noch einmal geprueft - die Regel steht damit zweimal; die Vorabpruefung streichen. internal/cli/sync.go: CheckNew und danach Create prueft doppelt; bei --dry-run CheckNew, sonst Create, eine Fehlerbehandlung. internal/tui/newtickets.go: g/c/d/a auf einer ausgeschalteten Lane schreibt trotzdem die Datei und macht aus der Vorgabe eine feste Regel; nichts schreiben. Ebenda: der Kommentar an newTicketsKeys verspricht eine Reihenfolge, die eine map nicht hat."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Neue Tickets entstehen nur in dafuer freigegebenen Lanes, und der Teamlead weiss, in welche
@@ -77,3 +85,4 @@ claimed-at: 2026-12-23T16:30:24Z
 - **2026-12-23 16:32 · Sascha** — decision (worker): offene Punkte selbst gesetzt, keiner fuer die Person. (1) Die Einstellung liegt in einer Datei neben 'order' und 'description': .jaira/lanes/new-tickets (benanntes Board: .jaira/boards/<name>/lanes/new-tickets), eine Zeile je Lane, 'ideas: context'. Nicht im Frontmatter der Lane: eine geaenderte Lane-Datei gilt als selbst bearbeitet und bekaeme von 'jaira update --lanes' keine Neuerungen mehr. (2) 'Beschreibung der Idee' ist das Feld context (--context); in ideas ist es beim Anlegen Pflicht, in backlog bleibt es beim Titel. (3) Datei fehlt oder nennt keine Lane dieses Boards: die Vorgabe gilt, so nimmt ein Board immer irgendwo Tickets an. (4) Es gibt kein --force beim Anlegen, also nichts, was die Regel aufhebt; oeffnen kann eine Lane nur die Einstellung. (5) Regel in core/gate als eine Funktion, durch die jeder Weg anlegt (create, sync, Terminal-Board, Follow-up).
 - **2026-12-23 16:37 · Sascha** — waiting: go test ./... unter heavy-tests.lock (eigene Session) since 16:37
 - **2026-12-23 16:37 · Sascha** — Fund beim Probieren: 'create --lane ideas' meldete 'Skipped on the way to ideas: backlog ... done', wenn ideas in der Reihenfolge hinten steht; wird nach dem Testlauf ueber die precedence behoben. Fuer E06PWN: Zahlen (800 Zeilen, 8 DoD-Punkte, 300 Zeilen) stehen jetzt in jaira-teamlead und jaira-role-brainstorm; offen bleibt dort die Pruefung auf dem Scratch-Board.
+- **2026-12-23 16:54 · Sascha** — critique: internal/cli/tickets.go: die Lane wird vor gate.Create noch einmal geprueft - die Regel steht damit zweimal; die Vorabpruefung streichen. internal/cli/sync.go: CheckNew und danach Create prueft doppelt; bei --dry-run CheckNew, sonst Create, eine Fehlerbehandlung. internal/tui/newtickets.go: g/c/d/a auf einer ausgeschalteten Lane schreibt trotzdem die Datei und macht aus der Vorgabe eine feste Regel; nichts schreiben. Ebenda: der Kommentar an newTicketsKeys verspricht eine Reihenfolge, die eine map nicht hat.

@@ -242,11 +242,6 @@ already know it is yours; --assignee wins over it.`,
 			if _, ok := lanes.Get(target); !ok {
 				return fail(ExitUsage, "no_such_lane", "no lane %q is installed; available: %s", target, strings.Join(lanes.IDs(), ", "))
 			}
-			// Asked here as well as in gate.Create, so a lane that takes no
-			// new tickets is the first thing said, not a dead link in a flag.
-			if _, ok := lanes.TakesNew(target); !ok {
-				return createRefused(&gate.NotCreated{Lane: target, Allowed: lanes.NewTicketLanes()})
-			}
 
 			// A follows: link is only worth writing if it resolves: a dead
 			// reference is worse than none, because it looks like a trail exists.

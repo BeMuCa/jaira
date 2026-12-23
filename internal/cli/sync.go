@@ -193,7 +193,13 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 					}
 					// A task the board's rule for new tickets refuses is named
 					// and left out; the others are still mirrored.
-					err := gate.CheckNew(lanes, fields, lists, "")
+					var t *ticket.Ticket
+					var err error
+					if dryRun {
+						err = gate.CheckNew(lanes, fields, lists, "")
+					} else {
+						t, err = gate.Create(s, lanes, fields, lists, "")
+					}
 					var no *gate.NotCreated
 					if errors.As(err, &no) {
 						refused = append(refused, fmt.Sprintf("%s: %v", task.Subject, no))
@@ -205,10 +211,6 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 					if dryRun {
 						created = append(created, task.Subject)
 						continue
-					}
-					t, err := gate.Create(s, lanes, fields, lists, "")
-					if err != nil {
-						return err
 					}
 					m.remember(task, t.ID)
 					created = append(created, ticket.Handle(t.ID))
