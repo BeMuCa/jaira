@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:13:32Z
+updated-at: 2026-12-23T17:13:35Z
 updated-by: Berk
 outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
 outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
@@ -164,3 +164,4 @@ review-verdict-gaps: "edge core/release/notes/WFHPZT.md:2 (unreleased, other tic
 - **2026-12-23 17:11 · Berk** — critique round 5: none - one width measured once instead of a per-lane factor; the detour rule moved into detours() because the width must know the figures before a box is placed, no second copy of it. The stacked pair's own width rule went away with it.
 - **2026-12-23 17:11 · Berk** — optimize round 5: nothing to remove - boxInner, the 17/10 factor and the stacked width/height mins are gone with no orphan (grep boxInner, 17+9 clean); stackedH stays as the one named number.
 - **2026-12-23 17:13 · Berk** — bughunt: change: internal/tui/graph.go:335 (boxWidth), seen at graph.go:762 - class: one lane name longer than the view (terminal width minus 6) now clips the box of EVERY lane, before it clipped only the lane that carries it; the right frame falls off, and from about twice the view the centred ticket count is off screen too; example: at 80 columns a Todo name of 80 characters cuts Backlog's right frame, one of 160 characters also hides Backlog's ●●; not a blocker: follows from the one-width rule and needs an absurdly long name; ran: go test ./internal/tui -run TestGraph with a scratch test (deleted)
+- **2026-12-23 17:13 · Berk** — hunt report: 1 finding, change, no blocker, noted on T00F1K | read as a diff since b6550b33: graph.go, graph_test.go, release note, plus the rest of graph.go for context; a scratch fuzz of 20000 random boards at every box size and 40-400 columns found no overlap, no overwide line and no lost name, count, agent or handle | not checked: the running TUI (not started here, it has a remote); the previous closing line has no files: list, so the other files of the change, unchanged since b6550b33, were taken as already hunted
