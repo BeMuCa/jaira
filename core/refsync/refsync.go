@@ -945,7 +945,7 @@ func (y *Syncer) Flush() ([]Report, error) {
 		// A remote that exists but is not a repository is the opposite case:
 		// no amount of waiting fixes it, and staying quiet would leave every
 		// write queued with nobody told why.
-		return nil, err
+		return nil, fetchError{err}
 	}
 
 	if err := y.tidyMilestoneEntries(); err != nil {

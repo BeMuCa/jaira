@@ -188,48 +188,87 @@ func (y *Syncer) Waiting() bool {
 
 // FlushAll is Flush for every working tree of this clone: this one first, then
 // each other one with a write waiting. A report about another tree carries its
-// Root. It stops at an unreachable remote, which is unreachable for all, and at
-// nothing else: a tree that cannot send keeps no other one from it. err is this
+// Root. It stops when the remote fails, which fails for all, and at nothing else:
+// a tree that cannot send keeps no other one from it. err is the remote's or this
 // tree's own failure, others are those of the other trees, each with its Root.
 func (y *Syncer) FlushAll() (reports []Report, others, err error) {
-	reports, err = y.Flush()
-	if y == nil || y.Usable() != nil || unreachable(reports) {
-		return reports, nil, err
+	if y == nil || y.Usable() != nil {
+		return nil, nil, nil
 	}
-	entries, rerr := os.ReadDir(y.waitingDir())
-	if rerr != nil {
-		return reports, nil, err // nobody has ever waited here
+	type mark struct {
+		file, root string
+		tree       *Syncer
 	}
-	var failed []error
+	var marks []mark
+	entries, _ := os.ReadDir(y.waitingDir()) // none: nobody has ever waited here
 	for _, e := range entries {
-		data, rerr := os.ReadFile(filepath.Join(y.waitingDir(), e.Name()))
-		root := strings.TrimSpace(string(data))
-		if rerr != nil || root == "" || e.Name() == y.markName() {
-			continue
+		file := filepath.Join(y.waitingDir(), e.Name())
+		data, rerr := os.ReadFile(file)
+		if root := strings.TrimSpace(string(data)); rerr == nil && root != "" {
+			marks = append(marks, mark{file, root, y.inTree(root)})
 		}
-		other := y.inTree(root)
-		if err != nil && other.markName() == y.markName() {
-			continue // this tree under its old key, and it has just failed
+	}
+
+	// A tree has two marks when an older build knew it by a symlink as well, and
+	// its old outbox may hold a refusal of what waits in the new one. So all are
+	// taken over before anything is sent, and each tree is sent once.
+	own := y.markName()
+	sent := map[string]bool{} // by tree; false for one that failed
+	var failed []error
+	fail := func(m mark, cause error) {
+		name := m.tree.markName()
+		if name == own {
+			err = cause
+		} else {
+			failed = append(failed, fmt.Errorf("%s: %w", m.root, cause))
 		}
-		got, ferr := other.Flush()
-		for i := range got {
-			got[i].Root, got[i].Gone = root, other.Store == nil
+		sent[name] = false
+	}
+	for _, m := range marks {
+		if cause := m.tree.adopted(); cause != nil {
+			fail(m, cause)
 		}
-		reports = append(reports, got...)
-		if ferr != nil {
-			failed = append(failed, fmt.Errorf("%s: %w", root, ferr))
-			continue // its mark stays: the writes still wait there
+	}
+
+	if _, broken := sent[own]; !broken {
+		reports, err = y.Flush()
+		sent[own] = err == nil
+		if remoteFailed(reports, err) {
+			return reports, errors.Join(failed...), err
 		}
-		if e.Name() != other.markName() {
+	}
+	for _, m := range marks {
+		name := m.tree.markName()
+		if _, seen := sent[name]; !seen {
+			got, cause := m.tree.Flush()
+			for i := range got {
+				got[i].Root, got[i].Gone = m.root, m.tree.Store == nil
+			}
+			reports = append(reports, got...)
+			if remoteFailed(got, cause) {
+				return reports, errors.Join(failed...), errors.Join(err, cause)
+			}
+			sent[name] = true
+			if cause != nil {
+				fail(m, cause)
+			}
+		}
+		if sent[name] && filepath.Base(m.file) != name {
 			// Left under the key an older build gave the tree. Its outbox has been
 			// taken over, and what still waits there is marked under the new one.
-			_ = os.Remove(filepath.Join(y.waitingDir(), e.Name()))
-		}
-		if unreachable(got) {
-			break
+			_ = os.Remove(m.file)
 		}
 	}
 	return reports, errors.Join(failed...), err
+}
+
+// fetchError is a failure of the remote, which every working tree shares.
+type fetchError struct{ error }
+
+func (e fetchError) Unwrap() error { return e.error }
+
+func remoteFailed(reports []Report, err error) bool {
+	return unreachable(reports) || errors.As(err, new(fetchError))
 }
 
 // inTree is this syncer for another working tree of the same clone. Git runs

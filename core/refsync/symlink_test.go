@@ -1,7 +1,10 @@
 package refsync_test
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -562,16 +565,9 @@ func TestATreeThatCannotSendHoldsNoOtherOne(t *testing.T) {
 			setGoal(t, link, id, "waiting")
 			theirs := create(t, later, "theirs")
 
-			waiting := filepath.Join(main.syncer.RepoState(), "waiting")
-			if err := os.MkdirAll(waiting, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			broken := filepath.Join(waiting, filepath.Base(link.store.OldStateDir()))
-			for mark, root := range map[string]string{broken: link.dir, filepath.Join(waiting, filepath.Base(later.store.StateDir())): dir} {
-				if err := os.WriteFile(mark, []byte(root+"\n"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
+			markWaiting(t, main, link.store.OldStateDir(), link.dir)
+			markWaiting(t, main, later.store.StateDir(), dir)
+			broken := filepath.Join(main.syncer.RepoState(), "waiting", filepath.Base(link.store.OldStateDir()))
 			locked(t, link.syncer.Box.Dir)
 
 			s := main
@@ -594,6 +590,73 @@ func TestATreeThatCannotSendHoldsNoOtherOne(t *testing.T) {
 				t.Errorf("the mark of the write that still waits is gone: %v", err)
 			}
 		})
+	}
+}
+
+// A tree marked under both keys has its old outbox taken over before anything of
+// it is sent, whichever mark is read first and whichever tree sends; where that
+// fails, nothing of it goes out.
+func TestATreeMarkedUnderBothKeysIsTakenOverBeforeItIsSent(t *testing.T) {
+	for _, name := range []string{"aa", "zz"} { // before and after "wt"
+		for _, from := range []string{"main", "wt"} {
+			for _, broken := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s from %s, broken %v", name, from, broken), func(t *testing.T) {
+					main, wt, id, remote := twoTrees(t)
+					path := filepath.Join(t.TempDir(), name)
+					if err := os.Symlink(wt.dir, path); err != nil {
+						t.Skipf("no symlinks here: %v", err)
+					}
+					link := olderBuild(t, at(t, path))
+					conflict(t, main, link, id)
+					queueEdit(t, wt, id, "bob's second", "repeated")
+					markWaiting(t, main, link.store.OldStateDir(), link.dir)
+					markWaiting(t, main, wt.store.StateDir(), wt.dir)
+					if broken {
+						locked(t, filepath.Join(link.syncer.Box.Dir, "tracks"))
+					}
+
+					s := main
+					if from == "wt" {
+						s = wt
+					}
+					got, others, err := s.syncer.FlushAll()
+					hasAdas(t, remote, id)
+					if failed := errors.Join(others, err); broken != (failed != nil) || (broken && strings.Count(failed.Error(), "taking over") != 1) {
+						t.Errorf("want the tree named once if broken, got others %v, own %v", others, err)
+					}
+					if !broken && (len(got) != 1 || got[0].Outcome != outbox.Rejected) {
+						t.Errorf("want one refusal, got %+v", got)
+					}
+				})
+			}
+		}
+	}
+}
+
+// A remote that fails for one tree fails for all: it is asked and told once.
+func TestAFailingRemoteIsToldOnce(t *testing.T) {
+	main, wt, id, _ := twoTrees(t)
+	setGoal(t, wt, id, "waiting")
+	markWaiting(t, main, wt.store.StateDir(), wt.dir)
+	markWaiting(t, main, main.store.StateDir(), main.dir)
+	create(t, main, "mine")
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	run(t, main.dir, "git", "remote", "set-url", "origin", srv.URL+"/gone.git")
+	if _, others, err := main.syncer.FlushAll(); err == nil || others != nil {
+		t.Errorf("want one failure, got others %v, own %v", others, err)
+	}
+}
+
+// markWaiting leaves the mark a tree with that state directory leaves.
+func markWaiting(t *testing.T, main side, state, root string) {
+	t.Helper()
+	dir := filepath.Join(main.syncer.RepoState(), "waiting")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, filepath.Base(state)), []byte(root+"\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
 

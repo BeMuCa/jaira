@@ -279,7 +279,7 @@ func flushRefs() {
 func warnOtherTrees(err error) {
 	if err != nil {
 		warnRef(map[string]any{"error": err.Error()},
-			"jaira: warning: writes waiting in another worktree could not be sent: %v\n  they stay queued; %s", err, whenSent)
+			"jaira: warning: writes waiting in another worktree could not be sent: %v\n  what waits there stays queued; %s", err, whenSent)
 	}
 }
 
