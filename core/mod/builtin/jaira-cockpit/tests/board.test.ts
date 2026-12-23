@@ -1,6 +1,6 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { answered, decisionLines, acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
@@ -2786,7 +2786,7 @@ describe('give back', () => {
     const w = world(on)
     await startSession($)
     await giveBack($, w)
-    expect(ran(w, 'jaira', 'note', 'MG677R')[0]?.[3]).toBe('Given back from signoff: der Branch fehlt im Schluessel')
+    expect(ran(w, 'jaira', 'note', 'MG677R')[0]?.[3]).toBe('Given back from signoff: beheben:\ndazu: der Branch fehlt im Schluessel')
     expect(ran(w, 'jaira', 'move', 'MG677R')[0]).toEqual(['jaira', 'move', 'MG677R', '--to', 'in-progress', '@/.worktrees/repo-mg677r'])
     // The move first: the note is written only once the ticket went back.
     const at = (verb: string) => w.ran.findIndex(r => r[0] === 'jaira' && r[1] === verb && r[2] === 'MG677R')
@@ -2829,7 +2829,7 @@ describe('give back', () => {
     expect(w.opened.at(-1)).toEqual({ id: 'cockpit-message', title: 'Note on MG677R failed', focus: true })
     const pane = await $.ui.mount(MESSAGE('Note on MG677R failed'))
     expect(await pane.find({ type: 'Text', text: /MG677R moved to in-progress, but the note with your reason was not written: jaira: ticket file is locked/ })).toBeDefined()
-    expect(await pane.find({ type: 'Text', text: /jaira note MG677R 'Given back from signoff: der Branch fehlt im Schluessel'/ })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /jaira note MG677R 'Given back from signoff: beheben:\ndazu: der Branch fehlt im Schluessel'/ })).toBeDefined()
     expect(ran(w, 'herdr', 'pane', 'send-text', 'w1:p9')).toHaveLength(1)
   })
 
@@ -2845,7 +2845,7 @@ describe('give back', () => {
       await giveBack($, w)
       const told = ran(w, 'bash', SERVER)
       expect(told.map(r => r.slice(2, 7))).toEqual([['tell', '--root', '/repo', '--check', 'MG677R'], ['tell', '--root', '/repo', '--start', 'MG677R']])
-      expect(told[1]?.[7]).toStartWith('[jaira-cockpit] Ticket MG677R came back from signoff to in-progress. Reason: der Branch fehlt im Schluessel')
+      expect(told[1]?.[7]).toStartWith('[jaira-cockpit] Ticket MG677R came back from signoff to in-progress. Reason: beheben: dazu: der Branch fehlt im Schluessel')
       // Asked before the move, told after the note.
       const at = (what: (r: string[]) => boolean) => w.ran.findIndex(what)
       expect(at(r => r[1] === SERVER)).toBeLessThan(at(r => r[0] === 'jaira' && r[1] === 'move'))
@@ -2950,7 +2950,7 @@ describe('give back', () => {
     expect(spawned(w)).toEqual([['--no-worktree', '--parent', 'uds:/run/lead.sock', 'mg677r', 'MG677R', 'worker', '/.worktrees/repo-mg677r']])
     expect(lastNote(w)).toContain("reports to uds:/run/lead.sock, the ticket's parent session")
     expect(w.submitted).toEqual([])
-    expect(inPassing(w)).toEqual(['jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel, worker new MG677R/worker (pane w1:p42, on feat/mg677r) (Person, Cockpit; signoff -> in-progress)'])
+    expect(inPassing(w)).toEqual(['jaira-cockpit: MG677R given back: beheben: dazu: der Branch fehlt im Schluessel, worker new MG677R/worker (pane w1:p42, on feat/mg677r) (Person, Cockpit; signoff -> in-progress)'])
   })
 
   test('a parent session that is gone: this session takes the reports, never no parent at once', async ($, on) => {
@@ -3046,7 +3046,7 @@ describe('give back', () => {
     expect(spawned(w)).toEqual([])
     expect(lastNote(w)).toContain('tell it in tab MG677R/worker - no second worker started')
     // The teamlead hears there is one, so it starts none either.
-    expect(w.submitted).toEqual(['jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel, worker MG677R/worker at work, not reached: type the decision into its tab, start no other (Person, Cockpit; signoff -> in-progress)'])
+    expect(w.submitted).toEqual(['jaira-cockpit: MG677R given back: beheben: dazu: der Branch fehlt im Schluessel, worker MG677R/worker at work, not reached: type the decision into its tab, start no other (Person, Cockpit; signoff -> in-progress)'])
   })
 
   test('a worker at an approval dialog gets nothing typed and no Enter, is not replaced, and the person hears which tab waits', async ($, on) => {
@@ -3061,7 +3061,7 @@ describe('give back', () => {
     expect(spawned(w)).toEqual([])
     expect(lastNote(w)).toBe('cockpit: given back to nobody (no worker started) - the old worker waits at an approval dialog in tab MG677R/worker; no Enter pressed, no second worker started')
     expect(w.toasts.at(-1)).toBe('MG677R back in in-progress; its worker waits at an approval dialog in tab MG677R/worker - answer it there, then type the decision into it. No Enter was pressed for you.')
-    expect(w.submitted).toEqual(['jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel, worker tab MG677R/worker waits at an approval dialog: answer it there, then type the decision into it (Person, Cockpit; signoff -> in-progress)'])
+    expect(w.submitted).toEqual(['jaira-cockpit: MG677R given back: beheben: dazu: der Branch fehlt im Schluessel, worker tab MG677R/worker waits at an approval dialog: answer it there, then type the decision into it (Person, Cockpit; signoff -> in-progress)'])
   })
 
   test('the recorded pane at a dialog while its tab looks idle: Herdr is asked about the pane itself, and nothing is typed', async ($, on) => {
@@ -3795,6 +3795,118 @@ describe('give back with the review notes', () => {
     expect(await rows(await openPane($))).toEqual(['[accept] 🟡 note: the size (decided before)', '[accept] 🟡 note: the docs'])
   })
 
+  // V7Q8J5: a ticket that comes back after a give-back.
+  const at = (time: string, text: string) => `- **2026-12-23 ${time} · Alex** — ${text}`
+  const LISTED = ['Given back from signoff: beheben:', '- note: edge: the size', '- note: edge: the docs', 'dazu: and the name', 'angenommen:', '- note: limit: the clock', '- note: limit: the lock'].join('\n')
+  const body = (...notes: string[]) => ['## Progress', ...notes, ''].join('\n')
+
+  test('after a give-back each point stands as the review answered it, a new note is marked, limits accepted before fold into one line', async ($, on) => {
+    const w = withGaps(on, 'note: edge: the docs\nnote: edge: the sizes of all\nnote: limit: the clock\nnote: limit: the lock')
+    w.bodies.MG677R = body(at('10:00', LISTED), at('11:00', 'review: given back 1: fixed - size.ts:3 checks it'), at('11:00', 'review: given back 2: stays - needs a new flag'), at('11:01', 'review: done at abc1234'))
+    await startSession($)
+    const pane = await openPane($)
+    const texts = async () => (await pane.findAll({ type: 'Text' })).map(x => x.text)
+    const all = await texts()
+    for (const line of ['✓ fixed: note: edge: the size', '  why: size.ts:3 checks it', '✗ stays: note: edge: the docs', '  why: needs a new flag', '? unclear: and the name', '  why: the review does not say']) expect(all).toContain(line)
+    expect(all.some(x => x.startsWith('No review since'))).toBe(false)
+    expect(all).toContain('🟡 new note: edge: the sizes of all')
+    expect(all).toContain('🟡 note: edge: the docs (decided before)')
+    expect(all.filter(x => x.startsWith('⚪'))).toEqual([])
+    expect((await pane.find({ key: 'limits-MG677R' }))?.text).toBe('▸ 2 known limits you accepted before - show')
+    await pane.press({ key: 'limits-MG677R' })
+    expect((await texts()).filter(x => x.startsWith('⚪'))).toEqual(['⚪ note: limit: the clock (decided before)', '⚪ note: limit: the lock (decided before)'])
+    // One turned to fix stays in sight when the line folds again.
+    await pane.press({ key: 'now-MG677R-2' })
+    await pane.press({ key: 'limits-MG677R' })
+    expect((await texts()).filter(x => x.startsWith('⚪'))).toEqual(['⚪ note: limit: the clock (decided before)'])
+    expect((await pane.find({ key: 'limits-MG677R' }))?.text).toBe('▸ 1 known limit you accepted before - show')
+  })
+
+  test('only folded limits: the line takes the keyboard, and Accept still writes them', async ($, on) => {
+    const w = withGaps(on, 'note: limit: the clock')
+    w.bodies.MG677R = body(at('10:00', LISTED), at('11:01', 'review: done at abc1234'))
+    await startSession($)
+    const pane = await openPane($)
+    expect((await pane.find({ key: 'limits-MG677R' }))?.props.autoFocus).toBe(true)
+    await pane.press({ key: 'execute-MG677R' })
+    expect(notes(w)[0]).toBe('Accepted from signoff: angenommen:\n- note: limit: the clock')
+  })
+
+  test('no review since the give-back: the pane says the notes are from before, every point is unclear, nothing is new', async ($, on) => {
+    const w = withGaps(on, 'none', { round: 2, review_round: 1, review: { verdict: SIGNOFF.review.verdict, gaps: 'none', verdict_gaps: 'note: edge: the size\nnote: edge: added by hand' } })
+    w.bodies.MG677R = body(at('09:00', 'review: done at abc1234'), at('10:00', LISTED))
+    await startSession($)
+    const all = (await (await openPane($)).findAll({ type: 'Text' })).map(x => x.text)
+    expect(all).toContain('No review since you gave it back: the notes below are from before.')
+    expect(all).toContain('? unclear: note: edge: the size')
+    expect(all).toContain('🟡 note: edge: added by hand')
+  })
+
+  test('a ticket never given back has no such section, no new mark and folds nothing', async ($, on) => {
+    const w = withGaps(on, 'note: edge: the size\nnote: limit: the clock')
+    w.bodies.MG677R = body(at('10:00', 'Accepted from human: angenommen:\n- note: limit: the clock'), at('11:00', 'review: given back 1: fixed - x'))
+    await startSession($)
+    const pane = await openPane($)
+    expect(await rows(pane)).toEqual(['[accept] 🟡 note: edge: the size', '[accept] ⚪ note: limit: the clock (decided before)'])
+    expect(await pane.find({ key: 'limits-MG677R' })).toBeUndefined()
+    expect((await pane.findAll({ type: 'Text' })).some(x => x.text.startsWith('What you gave back'))).toBe(false)
+  })
+
+  test('a give-back by hand: the pane shows its words and says no answer matches, never the older list', async ($, on) => {
+    const w = withGaps(on, 'note: edge: the size')
+    w.bodies.MG677R = body(at('10:00', LISTED), at('11:00', 'review: given back 1: fixed - x'), at('12:00', 'Given back from signoff: the lock'), at('13:00', 'review: done at abc1234'))
+    await startSession($)
+    const all = (await (await openPane($)).findAll({ type: 'Text' })).map(x => x.text)
+    expect(all).toContain('No answers of the review can be matched to this give-back - see for yourself whether it is done: the lock')
+    expect(all.some(x => x.startsWith('✓ fixed:'))).toBe(false)
+  })
+
+  test('what Execute writes is what returnedOf reads: every note marked fix, then the words typed', () => {
+    const items = gapItems('blocker: a\nnote: edge: b\nnote: edge: b\nnote: limit: c').map((i, n): GapItem => ({ ...i, choice: n < 3 ? 'now' : 'accept' }))
+    const read = (extra: string) => returnedOf(JSON.stringify({ body: body(at('10:00', `Given back from signoff: ${decisionLines(items, new Map(), extra)}`)) }), false)?.points.map(p => p.text)
+    expect(read('and\n- the docs')).toEqual(['blocker: a', 'note: edge: b', 'note: edge: b', 'and - the docs'])
+    expect(read(answered('A or B?', 'A'))).toEqual(['blocker: a', 'note: edge: b', 'note: edge: b'])
+  })
+
+  test('returnedOf reads the last give-back and only the review\'s own answers', () => {
+    const read = (notes: string[], isOld = false) => {
+      const r = returnedOf(JSON.stringify({ body: body(...notes) }), isOld)
+      return r && [r.unmatched ?? r.points.map(p => `${p.text} = ${p.state}${p.why === '' ? '' : `: ${p.why}`}`), r.tellsNew, r.isStale]
+    }
+    const one = at('10:00', 'Given back from signoff: beheben:\n- note: a')
+    const says = (x: string) => at('11:00', `review: given back ${x}`)
+    const TABLE: [string, string[], unknown][] = [
+      ['never', [at('10:00', 'review: done at abc')], undefined],
+      ['own words', [at('10:00', 'Given back from human: the docs\nare missing')], ['the docs are missing', false, false]],
+      ['a line twice', [at('10:00', 'Given back from signoff: beheben:\n- note: a\n- note: a\n- note: c'), says('2: fixed - x'), says('3: stays - y')], [['note: a = unclear', 'note: a = fixed: x', 'note: c = stays: y'], true, false]],
+      ['an option of the Explain pane', [at('10:00', 'decision: 1) add it'), at('10:00', 'Given back from signoff: 1) add it'), at('10:00', 'cockpit: given back to a new worker - x')], ['1) add it', false, false]],
+      ['an answer', [at('10:00', 'Given back from human: answer to "A or B?": A')], undefined],
+      ['a list and an answer, the last one', [one, says('1: fixed - x'), at('12:00', 'Given back from human: beheben:\n- note: b\ndazu: answer to "A or B?": A'), says('1: stays - y')], [['note: b = stays: y'], true, false]],
+      ['only an answer among accepted notes', [one, says('1: fixed - x'), at('12:00', 'Given back from human: beheben:\ndazu: answer to "A or B?": A\nangenommen:\n- note: b')], [['note: a = fixed: x'], true, false]],
+      ['words that quote an answer', [at('10:00', 'Given back from human: beheben:\ndazu: the answer to "how many" is wrong')], [['the answer to "how many" is wrong = unclear'], true, false]],
+      ['by hand after a list', [one, says('1: fixed - x'), at('12:00', 'Given back from signoff: the lock'), says('1: fixed - y')], ['the lock', false, false]],
+      ['a lane with words behind it', [one, at('12:00', 'Given back from signoff (by hand): b')], ['signoff (by hand): b', false, false]],
+      ['a numbered list by hand', [at('10:00', 'Given back from signoff: beheben:\n1. a\n2. b')], ['beheben: 1. a 2. b', false, false]],
+      ['a wrapped line by hand', [at('10:00', 'Given back from signoff: beheben:\n- a long\nsecond line\n- c'), says('2: fixed - x')], ['beheben: - a long second line - c', false, false]],
+      ['a line that opens with a number sign', [at('10:00', 'Given back from signoff: beheben:\n- a\n#79 too\n- c')], ['beheben: - a #79 too - c', false, false]],
+      ['a plain answer after a give-back', [one, says('1: stays - x'), at('12:00', 'Given back from human: answer to "A or B?": A')], [['note: a = stays: x'], true, false]],
+      ['nothing to fix', [at('10:00', 'Given back from signoff: angenommen:\n- note: b')], ['angenommen: - note: b', false, false]],
+      ['the last one counts', [one, says('1: fixed - x'), at('12:00', 'Given back from signoff: beheben:\n- note: b')], [['note: b = unclear'], true, false]],
+      ['no reason', [one, says('1: stays')], [['note: a = stays'], true, false]],
+      ['an unknown word', [one, says('1: fixed partly')], [['note: a = unclear: fixed partly'], true, false]],
+      ['not fixed', [one, says('1: not fixed - x')], [['note: a = unclear: not fixed - x'], true, false]],
+      ['out of range', [one, says('0: fixed - x'), says('2: fixed - x')], [['note: a = unclear'], true, false]],
+      ['the newest answer', [one, says('1: fixed - x'), says('1: stays - y')], [['note: a = stays: y'], true, false]],
+      ['another note that says fixed', [one, at('11:00', 'note: a is fixed'), at('11:00', 'report: given back 1: fixed - x')], [['note: a = unclear'], true, false]],
+    ]
+    for (const [name, notes, want] of TABLE) expect([name, read(notes)]).toEqual([name, want])
+    expect(read([one], true)).toEqual([['note: a = unclear'], true, true])
+    expect(read([one, at('11:00', 'review: done at abc')], true)).toEqual([['note: a = unclear'], true, false])
+    // An answered question is a give-back too: a review before it is old.
+    expect(read([one, at('11:00', 'review: done at abc'), at('12:00', 'Given back from human: answer to "A?": A')], true)).toEqual([['note: a = unclear'], true, true])
+    expect(returnedOf('not json', false)).toBeUndefined()
+  })
+
   // The input classes of the ticket, one row each.
   test('no notes: the pane asks what is missing, as before', async ($, on) => {
     withGaps(on, 'none')
@@ -3957,7 +4069,7 @@ describe('what a press costs the teamlead', () => {
     await (await $.ui.mount(BAND)).press({ key: 'acceptance-MG677R' })
     await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'fehlt' })
     await w.clock.settle()
-    expect(w.submitted).toEqual([expect.stringMatching(/^jaira-cockpit: MG677R given back: fehlt/)])
+    expect(w.submitted).toEqual([expect.stringMatching(/^jaira-cockpit: MG677R given back: beheben: dazu: fehlt/)])
     expect(inPassing(w)).toEqual([])
   })
 
@@ -4264,7 +4376,7 @@ describe('the line a press hands this session', () => {
     await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'der Branch\nfehlt   im Schluessel ' + 'x'.repeat(200) })
     expect(w.submitted).toEqual([])
     const line = inPassing(w)[0]!
-    expect(line.startsWith('jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel xx')).toBe(true)
+    expect(line.startsWith('jaira-cockpit: MG677R given back: beheben: dazu: der Branch fehlt im Schluessel xx')).toBe(true)
     expect(line).not.toContain('\n')
     expect(line.endsWith('…, worker new MG677R/worker (pane w1:p42, on feat/mg677r) (Person, Cockpit; signoff -> in-progress)')).toBe(true)
   })
@@ -4273,8 +4385,8 @@ describe('the line a press hands this session', () => {
     const w = world(on)
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'acceptance-MG677R' })
-    // 118 characters, then emoji: the cut at 119 falls inside a surrogate pair by UTF-16 index.
-    await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'x'.repeat(118) + '\u{1F44D}\u{1F44D}\u{1F44D} passt nicht' })
+    // 118 characters with the heading, then emoji: the cut at 119 falls inside a surrogate pair by UTF-16 index.
+    await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'x'.repeat(118 - 'beheben: dazu: '.length) + '\u{1F44D}\u{1F44D}\u{1F44D} passt nicht' })
     const line = w.submitted[0]!
     expect(line).toContain('x\u{1F44D}…, worker')
     expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(line)).toBe(false)
@@ -8909,6 +9021,7 @@ describe('the Acceptance pane', () => {
     await startSession($)
     const all = await texts(await acceptancePane($, await $.ui.mount(BAND), 'MG677R'))
     expect(all).toContain('🟡 note: the size')
+    expect(all).toContain('Your give-back did not list the notes that stood then, so new ones are not marked.')
   })
 })
 

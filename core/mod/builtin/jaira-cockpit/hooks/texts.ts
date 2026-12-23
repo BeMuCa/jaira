@@ -101,7 +101,6 @@ export const t = {
   question: 'Question:',
   answerLabel: 'Your answer',
   answerPlaceholder: 'goes onto the ticket as a note and back to the worker',
-  answered: (question: string, text: string) => `answer to "${question}": ${text}`,
   answer: 'Answer',
   // isUnknown, here and below: jaira gave no answer, so the write may be on the
   // ticket. The line then says to look, never that it is not there (J5PZMF).
@@ -119,6 +118,19 @@ export const t = {
   reasonLabel: 'What is missing?',
   reasonPlaceholder: 'goes onto the ticket as a note',
   decidedBefore: '(decided before)',
+  // V7Q8J5: a ticket that comes back after a give-back.
+  returnedHeading: 'What you gave back',
+  returnedStale: 'No review since you gave it back: the notes below are from before.',
+  returnedUnmatched: 'No answers of the review can be matched to this give-back - see for yourself whether it is done:',
+  pointFixed: '✓ fixed:',
+  pointStays: '✗ stays:',
+  pointUnclear: '? unclear:',
+  pointWhy: 'why:',
+  staysNoWhy: 'the review names no reason',
+  unclearNoWhy: 'the review does not say',
+  isNew: 'new',
+  newUnknown: 'Your give-back did not list the notes that stood then, so new ones are not marked.',
+  seenLimits: (n: number, isOpen: boolean) => `${isOpen ? '▾' : '▸'} ${n} known limit${n === 1 ? '' : 's'} you accepted before - ${isOpen ? 'hide' : 'show'}`,
   moreLabel: 'Anything else?',
   morePlaceholder: 'optional, goes onto the ticket with the notes',
   blockerNeedsWhy: (id: string) => `${id}: a blocker is not marked fix - type why it is accepted anyway, or mark it fix`,

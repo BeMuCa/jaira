@@ -51,7 +51,7 @@ declare module 'claude-code' {
       giving: string | null
       // The review notes that pane lists, each with what the person chose
       // for it (fix now, follow-up, accept).
-      choosing: { id: string; items: { text: string; cls: 'blocker' | 'edge' | 'limit' | 'elsewhere'; choice: 'now' | 'later' | 'accept'; earlier?: 'now' | 'later' | 'accept'; follow?: string }[] } | null
+      choosing: { id: string; items: { text: string; cls: 'blocker' | 'edge' | 'limit' | 'elsewhere'; choice: 'now' | 'later' | 'accept'; earlier?: 'now' | 'later' | 'accept'; follow?: string; isNew?: true }[] } | null
       // The definition-of-done items only a person ticks ('seen by a
       // person: ...'), open on the ticket the Acceptance pane shows, each
       // with whether the person ticked it there (board.ts SeenItem).
@@ -100,6 +100,10 @@ declare module 'claude-code' {
         language?: string
         release: string[]
         pr: boolean
+        // What became of the last give-back (board.ts Returned), and whether
+        // the limits accepted before are unfolded.
+        returned?: { points: { text: string; state: 'fixed' | 'stays' | 'unclear'; why: string }[]; tellsNew: boolean; isStale: boolean; unmatched?: string }
+        showsLimits?: boolean
       } | null
       // What the person typed into the Acceptance pane's field so far.
       typed: string
