@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T12:38:16Z
-updated-at: 2026-12-23T13:45:21Z
+updated-at: 2026-12-23T13:50:16Z
 updated-by: Sascha
 claimed-by: NX2CFP-3625247
 claimed-at: 2026-12-23T13:13:40Z
@@ -27,13 +27,13 @@ outcome-what: "Create, Mutate, die Absage und Pull schreiben das Home der Person
 outcome-why: "Der Ref ist mit dem Schreiben oeffentlich, und absolute Pfade tragen den Benutzernamen"
 outcome-resolves: "DoD 1-6, je mit Test. Geprueft: gleichzeitige Schreiber (laeuft unter dem Ticket-Lock), Fehlerwege (ein Fehler verhindert das Schreiben), ungewoehnliche Eingaben (Tabelle im Test), Rechte (betrifft nicht)"
 review-summary: "none"
-round: 9
+round: 10
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "none"
-test-verdict: "fail: der Hunt auf aa4c409d5 fand still veraenderten Text"
-hunt-verdict: "fail: bughunt done at aa4c409d5, 2 change (Blocker nach dem Wortlaut): URL-Host wird in seltenen Formen ersetzt, Pfad hinter '://' bleibt in seltenen Formen stehen"
+back-count: 2
+review-gaps: "Delta durchgesehen, nichts zu entfernen: unicode und utf8 sind nicht mehr importiert, inName ist weg. Der Blick auf 64 Bytes vor dem Treffer bleibt, sonst waechst die Suche in einer langen Logzeile quadratisch"
+test-verdict: "fail: Tests gruen, aber der Hunt fand still veraenderten Text"
+hunt-verdict: "fail: bughunt done at 1934476ff, 4 change (Blocker): Zeichen, die einen Pfad oeffnen oder beenden, aber auch mitten in einem anderen stehen"
 review-verdict: "accept: alle acht Punkte der DoD sind erfüllt, go test ./... ist grün, kein Blocker gefunden"
 review-round: 6
 review-check: "1. cd ~/projects/.worktrees/jaira-6xm7r2 && go build -o /tmp/jaira-6xm7r2 ./cmd/jaira\n   Keine Ausgabe: das Programm ist gebaut.\n2. mkdir -p /tmp/board-6xm7r2 && cd /tmp/board-6xm7r2 && git init -q . && /tmp/jaira-6xm7r2 init\n   Du siehst \"Initialized jaira in /tmp/board-6xm7r2/.jaira\".\n3. /tmp/jaira-6xm7r2 create \"probe\" --goal \"read $HOME/notes.md\"\n   Du siehst \"Created\", eine Kennung und \"probe\".\n4. grep goal: .jaira/tickets/*.md\n   Du siehst \"goal: read ~/notes.md\", nicht deinen Benutzernamen.\n5. ID=$(basename .jaira/tickets/*.md | cut -c1-26)\n   Keine Ausgabe.\n6. /tmp/jaira-6xm7r2 note $ID \"see $HOME/x and ${HOME}a/x\"; tail -n 1 .jaira/tickets/*.md\n   Der erste Pfad ist ~/x. Der zweite steht ganz da: das ist ein anderes Home.\n7. /tmp/jaira-6xm7r2 set $ID \"review-check=cat $HOME/x\"; echo \"exit $?\"\n   Du siehst \"review-check names your home directory\" und \"exit 3\".\n8. /tmp/jaira-6xm7r2 set $ID 'review-check=cat ~/x'; echo \"exit $?\"\n   Du siehst \"Updated\" und \"exit 0\".\n9. ln -s \"$HOME\" /tmp/home-6xm7r2; REAL=$HOME; HOME=/tmp/home-6xm7r2 /tmp/jaira-6xm7r2 note $ID \"real $REAL/x link /tmp/home-6xm7r2/x\"; tail -n 1 .jaira/tickets/*.md\n   Du siehst \"real ~/x link ~/x\": beide Wege zum Home sind versteckt.\n10. rm /tmp/home-6xm7r2 /tmp/jaira-6xm7r2; rm -rf /tmp/board-6xm7r2\n   Aufgeräumt."
@@ -67,7 +67,7 @@ blocker-rule: silently changed text is a blocker; a home path left standing in a
 - [x] Ist $HOME ein Symlink, wird auch der aufgeloeste Pfad ersetzt; ein Fehler beim Aufloesen heisst: nur $HOME; Test
   proof: core/ticket/hidehome.go personsHome; TestASymlinkedHomeIsHiddenUnderBothPaths
 - [x] Was auch etwas anderes heissen kann (Host einer URL, "$ROOT"/home/ann, /home/ann$X), bleibt unveraendert stehen; Test
-  proof: core/ticket/hidehome.go opensPath, endsName; core/ticket/hidehome_test.go TestWhatMayBeSomethingElseIsLeftAlone
+  proof: core/ticket/hidehome.go opensPath, endsHome, closesQuote; core/ticket/hidehome_test.go TestWhatMayBeSomethingElseIsLeftAlone
 
 ## Options
 
@@ -158,3 +158,12 @@ blocker-rule: silently changed text is a blocker; a home path left standing in a
 3. Kein Code mehr, beide Befunde als Grenze. Preis: seltene URLs werden weiter still geaendert, gegen die Entscheidung von 13:34.
 - **2026-12-23 13:42 · Sascha** — decision (teamlead 2026-12-23): Variante 1. beforeHost faellt ganz weg; ein Pfad beginnt nie direkt nach einem Schraegstrich, ausser nach file:// (jede Schreibweise) und bei einem WSL-Pfad am Wortanfang. Still verfaelschter Text ist ein Blocker; ein Home-Pfad in ungewoehnlicher Schreibweise, der stehen bleibt (//home/ann/x), ist eine Grenze.
 - **2026-12-23 13:45 · Sascha** — Variante 1 umgesetzt und zu Ende gedacht: beforeHost und die Regel fuer '//' sind weg. Nach der neuen blocker-rule waren auch "$ROOT"/home/ann/x, <root>/home/ann und /home/ann$X still veraendert worden; darum nennt das Muster jetzt, was vor und hinter einem Pfad stehen darf, statt was nicht. Gegenprobe am echten Text: von 201 Home-Pfaden unter .jaira dieses Repos werden alle 201 ersetzt.
+- **2026-12-23 13:45 · Sascha** — critique (Delta seit a637647aa gelesen): zwei Muster mit je einem Leser ersetzen startsPath/endsName/inName und beforeHost; eine Aufzaehlung des Erlaubten ist die einfachere Form, weil ein unbekanntes Zeichen stehen laesst statt veraendert. Die Sonderzeile fuer http://wsl.localhost ist noetig, weil nur dort der Treffer selbst mit // beginnt. Kein Befund.
+- **2026-12-23 13:45 · Sascha** — waiting: bughunt auf 1934476ff (Agent) und Tests since 14:45
+- **2026-12-23 13:47 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:203 (endsName) - class: text that directly continues the last name is taken for its end when it starts with a quote, a backtick, '<' or a backslash, so another directory is rewritten; the same directory written /home/ann$SUFFIX/x is left alone. Examples with home /home/ann: /home/ann"$N"/x becomes ~"$N"/x; "/home/ann"2/x becomes "~"2/x; /home/ann'2'/x, /home/ann`date`/x, /home/ann<n>/x and /home/ann-<n>/x likewise; /home/ann\_2/x (markdown-escaped /home/ann_2, someone else's home) becomes ~\_2/x; /home/ann\-old, /home/ann\$X/x. Older than the last round (same result on aa4c409d5), brought in by this ticket. ran: scratch test on newHome(...).inText via go test -overlay
+- **2026-12-23 13:47 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:196 (opensPath) - class: an opener that is also the middle of a longer path or pattern. Examples with home /home/ann: glob **/home/ann/*.go (any depth) becomes **~/*.go, because ** counts as markdown bold; placeholder <disk2>/home/ann/x becomes <disk2>~/x, because a digit before > counts as a redirect even inside a word (<root>/home/ann/x is left alone); brace expansion /backup{/etc,/home/ann}/x becomes /backup{/etc,~}/x, also /mnt{/home/ann,/etc}; a closing quote or an escaped space after a space: "my disk "/home/ann/x becomes "my disk "~/x, /mnt/my\ /home/ann/x becomes /mnt/my\ ~/x. Older than the last round (same result on aa4c409d5), brought in by this ticket. ran: scratch test on newHome(...).inText via go test -overlay
+- **2026-12-23 13:47 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:208 (startsPath) - class: a wsl.localhost URL whose slashes are JSON-escaped; the URL guard asks only for a match starting with //, while the pattern in newHome also takes \/\/. Example with home /home/ann: http:\/\/wsl.localhost\/Ubuntu\/home\/ann\/x becomes http:~\/x; unescaped it is left alone. Rare input. ran: scratch test on newHome(...).inText via go test -overlay
+- **2026-12-23 13:47 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:212 (startsPath) - class: the 64-byte window cuts the text and ^ in opensPath then matches at the cut, not at the start of the text; needs 64 bytes of only quotes or emphasis marks in front of the path. Example with home /home/ann: x, 64 underscores, /home/ann/x is rewritten; with 63 underscores it is left alone. New since aa4c409d5, which left both alone. A blocker by the letter of the ticket's rule; very rare input. ran: scratch test on newHome(...).inText via go test -overlay
+- **2026-12-23 13:47 · Sascha** — hunt report: 4 findings, all change, all blocker by the ticket's rule, as notes on 6XM7R2; the first two are the likely ones, the last two rare | read whole: none; read as a diff since aa4c409d5: core/ticket/hidehome.go, core/ticket/hidehome_test.go, core/release/notes/6XM7R2.md | not settled: a path after a colon (scp server:/home/ann/x, docker -v ~/x:/home/ann/x) can mean another machine or a container, but looks the same as a PATH entry, so it is no finding
+- **2026-12-23 13:47 · Sascha** — bughunt: done at 1934476ff - 4 findings (4 change, 4 blocker, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/pre-process.md .jaira/lanes/review.md core/lane/builtin/15-pre-process.md core/lane/builtin/40-review.md core/refsync/refsync.go core/release/notes/6XM7R2.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/hidehome.go core/ticket/hidehome_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/flow.go internal/cli/hidehome_test.go internal/cli/root.go internal/cli/sync.go
+- **2026-12-23 13:50 · Sascha** — Die vier Befunde des Hunts auf 1934476ff behoben, alle Beispiele stehen im Test und waren sonst rot. Statt Ausnahmen dazuzunehmen, ist die Liste kuerzer: **, _, @, ^, #!, ausgeschriebenes \n, Komma, | und { oeffnen keinen Pfad mehr; ein schliessendes Anfuehrungszeichen auch nicht. Preis, als Grenze nach der blocker-rule: '**/home/ann/x**', '@/home/ann/x', 'a,/home/ann/x' behalten den Namen. Die 201 echten Home-Pfade unter .jaira werden weiter alle ersetzt. Nicht unterscheidbar und so gelassen: ohne Anfuehrungszeichen 'C:\Users\ann lee' gegen 'C:\Users\ann ist'.

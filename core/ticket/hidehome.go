@@ -175,7 +175,7 @@ func (h home) inText(s string) string {
 		var out strings.Builder
 		done := 0
 		for _, m := range path.FindAllStringIndex(s, -1) {
-			if startsPath(s[:m[0]], s[m[0]:m[1]]) && endsName.MatchString(s[m[1]:]) {
+			if startsPath(s[:m[0]], s[m[0]:m[1]]) && endsHome(s[:m[0]], s[m[0]:m[1]], s[m[1]:]) {
 				out.WriteString(s[done:m[0]] + "~")
 				done = m[1]
 			}
@@ -185,30 +185,53 @@ func (h home) inText(s string) string {
 	return s
 }
 
-// opensPath is text a path begins after. It names what may stand there and not
-// what may not: where the text could mean something else — the host in
-// http://home/ann, the rest of "$ROOT"/home/ann — it has to stay as it is,
-// because a path left standing is the smaller mistake.
-//
-// That is the start of the text, a space, a separator or an opening bracket, a
-// redirect, a line break written as \n, or a compiler flag (-I/home/ann), each
-// with quotes or markdown emphasis behind it; and a file URL.
+// opensPath is text a path begins after, and endsName text the last name of the
+// home directory is over before. Both name the few forms that mean nothing
+// else, and whatever they do not name stays as it is: a path left standing is a
+// smaller mistake than a changed one. So the host in http://home/ann stays, and
+// so do **/home/ann (any folder), {/etc,/home/ann} and /home/ann"$N", which are
+// parts of another path. Before adding a form, look for the path it is part of.
 var opensPath = regexp.MustCompile(`(?:` +
-	`(?:^|[\s=:,;|&<\p{Ps}\p{Pi}]|(?:^|[\s\d&>])>|\\[nrt]|(?:^|[\s"'=\x60])-[A-Za-z])(?:\\?["'\x60]|\*\*|[_@^]|#!|\\\\\?\\)*` +
+	`(?:^|(?:^|[^\\])\s|[=:]|(?:^|[\s\]])\(|(?:^|\s)[\d&]?>{1,2}|(?:^|\s)<|(?:^|\s)-[IL])(?:\\?["'\x60]|[„«])?(?:\\\\\?\\)?` +
+	`|[(\[]\\?["'\x60]` +
 	`|(?:^|[^\pL\pM\pN.+-])(?:(?i:file)://(?:localhost)?/?|vscode://file/?)` +
 	`)$`)
 
-// endsName is text behind the last name of the home directory: a separator, the
-// end, or punctuation and then either. /home/anna, /home/ann.old and
-// /home/ann$X are other directories, and so is /home/ann\ lee.
-var endsName = regexp.MustCompile(`^(?:/|\\(?:[^\s]|$)|(?:[._!?$-]|\*\*)*(?:$|[\s"'\x60>|&;:,<\p{Pe}\p{Pf}\p{Pi}—–…]))`)
+var endsName = regexp.MustCompile(`^(?:/|:[/~$]|\\?["'\x60](?:[/,:;)}\]]|$)|(?:\\?["'\x60]|[.,;:!…)\]“”»])*(?:\s|$))`)
 
 // startsPath reports whether match, a spelling of the home directory, begins a
 // path where it stands behind before.
 func startsPath(before, match string) bool {
-	if strings.HasPrefix(match, "//") && strings.HasSuffix(before, ":") {
+	if strings.IndexAny(match[1:], `/\`) == 0 && strings.HasSuffix(before, ":") {
 		return false // http://wsl.localhost/... is a URL
 	}
 	// Whatever opens a path is short, and a pasted log can be one long line.
-	return opensPath.MatchString(before[max(0, len(before)-64):])
+	return opensPath.MatchString(before[max(0, len(before)-64):]) && !closesQuote(before)
+}
+
+// closesQuote reports whether before ends with a quote that ends a quoted text,
+// as in "my disk "/home/ann, and does not begin one.
+func closesQuote(before string) bool {
+	if before == "" || !strings.ContainsRune("\"'`", rune(before[len(before)-1])) {
+		return false
+	}
+	quote := before[len(before)-1:]
+	escaped := strings.Count(before, `\`+quote)
+	if strings.HasSuffix(before, `\`+quote) {
+		return escaped%2 == 0
+	}
+	return (strings.Count(before, quote)-escaped)%2 == 0
+}
+
+// endsHome reports whether match is over where after begins. A backslash goes
+// on only in a path written with backslashes, and a quoted name may hold a
+// space: "C:\Users\ann lee" is somebody else's.
+func endsHome(before, match, after string) bool {
+	if strings.HasPrefix(after, `\`) && strings.Contains(match, `\`) {
+		return true
+	}
+	if before != "" && strings.ContainsRune("\"'`", rune(before[len(before)-1])) && strings.TrimLeft(after, " \t") != after {
+		return false
+	}
+	return endsName.MatchString(after)
 }

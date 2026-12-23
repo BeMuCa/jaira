@@ -26,9 +26,9 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 		{posix, "/home/ann-old /home/ann_2 /home/ann.bak /home/ann@corp", "/home/ann-old /home/ann_2 /home/ann.bak /home/ann@corp"},
 		{posix, "/home/bob/x", "/home/bob/x"},
 		{posix, "/mnt/old/home/ann/x ./home/ann/x ~/home/ann $R/home/ann ${R}/home/ann", "/mnt/old/home/ann/x ./home/ann/x ~/home/ann $R/home/ann ${R}/home/ann"},
-		{posix, `a\n/home/ann/x {\"p\":\"/home/ann/x\"}`, `a\n~/x {\"p\":\"~/x\"}`},
+		{posix, `{\"p\":\"/home/ann/x\", \"q\": \"/home/ann\"}`, `{\"p\":\"~/x\", \"q\": \"~\"}`},
 		{posix, "vscode://file/home/ann/x file://localhost/home/ann/x", "vscode://file~/x file://localhost~/x"},
-		{posix, "-I/home/ann/inc _/home/ann/x_ ^/home/ann$ /home/ann- _/home/ann_", "-I~/inc _~/x_ ^~$ ~- _~_"},
+		{posix, "-I/home/ann/inc cat </home/ann/x >>/home/ann/y", "-I~/inc cat <~/x >>~/y"},
 		{posix, "/home/ann-/x /home/ann_/x a-I/home/ann a//home/ann", "/home/ann-/x /home/ann_/x a-I/home/ann a//home/ann"},
 		{posix, "https://example.org/home/ann/x ssh://box/home/ann", "https://example.org/home/ann/x ssh://box/home/ann"},
 		{windows, `\\?\C:\Users\ann\x`, `\\?\~\x`},
@@ -38,8 +38,10 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 		{posix, `\\wsl.localhost\Ubuntu\home\anna\x`, `\\wsl.localhost\Ubuntu\home\anna\x`},
 
 		{posix, "file:///home/ann FILE:///home/ann/x", "file://~ FILE://~/x"},
-		{posix, "a **/home/ann** „/home/ann“ [x](/home/ann/x) |/home/ann| <b>x</b> 2>/home/ann/log #!/home/ann/sh", "a **~** „~“ [x](~/x) |~| <b>x</b> 2>~/log #!~/sh"},
-		{posix, "curl -d @/home/ann/x; ls /home/ann:/mnt /home/ann, /home/ann; '/home/ann'", "curl -d @~/x; ls ~:/mnt ~, ~; '~'"},
+		{posix, "„/home/ann“ [x](/home/ann/x) (/home/ann) 2>/home/ann/log", "„~“ [x](~/x) (~) 2>~/log"},
+		{posix, "ls /home/ann:/mnt /home/ann, /home/ann; '/home/ann' \"/home/ann\"/x {\"p\":\"/home/ann\",\"q\":1}", "ls ~:/mnt ~, ~; '~' \"~\"/x {\"p\":\"~\",\"q\":1}"},
+		{windows, `"C:\Users\ann lee\x" "C:\Users\ann" x`, `"C:\Users\ann lee\x" "~" x`},
+		{posix, `open('/home/ann/x') ["/home/ann"]`, `open('~/x') ["~"]`},
 		{"/root/ann", "/root/ann/x /root/x", "~/x /root/x"},
 
 		{windows, `C:\Users\ann\x`, `~\x`},
@@ -187,6 +189,13 @@ func TestWhatMayBeSomethingElseIsLeftAlone(t *testing.T) {
 		{"/home/ann", "<root>/home/ann/x"}, {"/home/ann", "*/home/ann/x"}, {"/home/ann", "a%/home/ann/x"}, {"/home/ann", "x?/home/ann/x"},
 		{"/home/ann", "/home/ann$SUFFIX/x"}, {"/home/ann", "/home/ann${N}"}, {"/home/ann", "/home/ann{a,b}"}, {"/home/ann", "/home/ann*"},
 		{"/home/ann", "/home/ann%20lee/x"}, {"/home/ann", `/home/ann\ lee/x`}, {"/home/ann", "/home/ann?x"}, {"/home/ann", "/home/ann+x"},
+		{"/home/ann", `/home/ann"$N"/x`}, {"/home/ann", `"/home/ann"2/x`}, {"/home/ann", "/home/ann`date`/x"}, {"/home/ann", "/home/ann<n>/x"},
+		{"/home/ann", `/home/ann\_2/x`}, {"/home/ann", "/home/ann-<n>/x"}, {"/home/ann", "/home/ann,old"}, {"/home/ann", "/home/ann)2"},
+		{"/home/ann", "**/home/ann/*.go"}, {"/home/ann", "<disk2>/home/ann/x"}, {"/home/ann", "/backup{/etc,/home/ann}/x"},
+		{"/home/ann", "/mnt{/home/ann,/etc}"}, {"/home/ann", "(/etc|/home/ann)/x"}, {"/home/ann", "/mnt(/home/ann|/etc)"},
+		{"/home/ann", `"my disk "/home/ann/x`}, {"/home/ann", `/mnt/my\ /home/ann/x`}, {"/home/ann", `x="a"/home/ann`},
+		{"/home/ann", `http:\/\/wsl.localhost\/Ubuntu\/home\/ann\/x`}, {"/home/ann", "x" + strings.Repeat("_", 64) + "/home/ann/x"},
+		{"/home/ann", "x " + strings.Repeat(`"`, 64) + "/home/ann/x"}, {"/home/ann", "@/home/ann/x"}, {"/home/ann", "grep ^/home/ann$"},
 		{`C:\Users\ann`, "http://c/Users/ann/x"}, {`C:\Users\ann`, "abc:/Users/ann"}, {`C:\Users\ann`, `"$R"/c/Users/ann`},
 	} {
 		if got := newHome(c.home).inText(c.in); got != c.in {
