@@ -10,7 +10,7 @@
 </script>
 
 <article class={card.light.color}>
-  <button class="head" aria-expanded={open} aria-controls="card-{card.id}" onclick={ontoggle}>
+  <button class="head" aria-expanded={open} aria-controls="card-{card.key}" onclick={ontoggle}>
     <span class="light"><span aria-hidden="true">●</span> {lightText(card.light)}</span>
     <span class="title">{card.title}</span>
     <span class="meta">
@@ -22,7 +22,7 @@
     </span>
   </button>
   {#if open}
-    <div class="body" id="card-{card.id}">
+    <div class="body" id="card-{card.key}">
       {#if card.isAsking}<p><b class="asks">Question:</b> {card.question}</p>{/if}
       {#if card.goal}<p><b class="goal">Goal:</b> {card.goal}</p>{/if}
       {#if card.what}<p><b class="done">Done:</b> {card.what}</p>{/if}

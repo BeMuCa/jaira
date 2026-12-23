@@ -42,7 +42,9 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 	createTicket(t, ada, "Not there yet", "--mine")
 	film := createTicket(t, ada, "Film", "--mine", "--board", "video")
 	lost := createTicket(t, ada, "Lost", "--mine")
-	for _, id := range []string{mine, asks, theirs, film, lost} {
+	lost2 := createTicket(t, ada, "Lost too", "--mine")
+	astray := createTicket(t, ada, "In no lane", "--mine")
+	for _, id := range []string{mine, asks, theirs, film, lost, lost2, astray} {
 		run("pull", id)
 	}
 	run("note", mine, "a long story nobody needs on a phone")
@@ -87,6 +89,23 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 	edit(mine, "updated-at", "2036-01-03T10:00:00Z")
 	edit(theirs, "assignee", "grace")
 	edit(lost, "board", "gone")
+	edit(lost2, "board", "gone")
+	edit(astray, "status", "nolane")
+	// The same ticket in a second file, an older state of it.
+	_, path, err := s.LoadAnywhere(mine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	older := strings.Replace(string(raw), "2036-01-03T10:00:00Z", "2035-01-03T10:00:00Z", 1)
+	for _, name := range []string{"0-copy.md", "z-copy.md"} {
+		if err := os.WriteFile(filepath.Join(filepath.Dir(path), name), []byte(older), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	var got web.Waiting
 	webGet(t, (&web.Server{Source: newWebSource(s)}).Handler(), "/api/waiting", &got)
@@ -100,8 +119,10 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 	if got.Me != "ada" || len(got.Lanes["video"]) != 2 || len(got.Lanes[""]) == 0 {
 		t.Errorf("me %q, lanes %v", got.Me, got.Lanes)
 	}
-	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0], ticket.Handle(lost)) {
-		t.Errorf("problems = %v; want the ticket on the board that is gone", got.Problems)
+	for _, want := range []string{ticket.Handle(lost), ticket.Handle(lost2), ticket.Handle(astray), "copy.md"} {
+		if !strings.Contains(strings.Join(got.Problems, "\n"), want) {
+			t.Errorf("problems = %v; want one naming %s", got.Problems, want)
+		}
 	}
 	if q := got.Tickets[1].Ticket["question"]; q != "A or B?" {
 		t.Errorf("question = %v", q)
@@ -116,47 +137,71 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 }
 
 func TestTicketsTree(t *testing.T) {
-	const main = "/r/shop"
 	trees := []worktree{
-		{main, "master"}, {"/r/review", "review/feat/a3k9qp"}, {"/r/.worktrees/shop-b3k9qp", ""},
-		{"/r/.worktrees/x y", "feat/a3k9qp"}, {"/r/other", "feat/xa3k9qp"},
+		{"/r/shop", "main", "master"}, {"/r/review", "review", "review/feat/a3k9qp"}, {"/r/.worktrees/shop-b3k9qp", "detached", ""},
+		{"/r/.worktrees/x y", "own", "feat/a3k9qp"}, {"/r/other", "other", "feat/xa3k9qp"},
 	}
-	for handle, want := range map[string]string{"A3K9QP": "/r/.worktrees/x y", "B3K9QP": "/r/.worktrees/shop-b3k9qp", "C3K9QP": main} {
-		if got := ticketsTree(trees, handle, main); got != want {
-			t.Errorf("%s: %s; want %s", handle, got, want)
+	for handle, want := range map[string]string{"A3K9QP": "own", "B3K9QP": "detached", "C3K9QP": ""} {
+		if got := ticketsTree(trees, handle); got != want {
+			t.Errorf("%s: %q; want %q", handle, got, want)
 		}
 	}
 }
 
-// A hunt is judged in the ticket's own worktree. Where no checkout here holds
-// its commit, jaira's fail says nothing about the code, and the page is told
-// that nobody knows.
-func TestHuntForReadsTheTicketsOwnWorktree(t *testing.T) {
-	dir := t.TempDir()
-	repo := filepath.Join(dir, "shop")
-	gitRun(t, dir, "init", "-q", "-b", "master", repo)
-	gitRun(t, repo, "config", "user.name", "ada")
-	gitRun(t, repo, "config", "user.email", "ada@example.test")
-	gitRun(t, repo, "commit", "-q", "--allow-empty", "-m", "start")
-	own := filepath.Join(dir, "own")
-	gitRun(t, repo, "worktree", "add", "-q", "-b", "feat/a3k9qp", own)
-	gitRun(t, own, "commit", "-q", "--allow-empty", "-m", "feat(A3K9QP): work")
-	raw, err := exec.Command("git", "-C", own, "rev-parse", "--short", "HEAD").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	tk := &ticket.Ticket{ID: "01M11YYQZQ4HW090F77EA3K9QP", Body: ticket.NoteHeading + "\n- **2026-12-20 10:00 · ada** — bughunt: done at " + strings.TrimSpace(string(raw)) + " - 0 findings\n"}
+// A hunt is judged in the ticket's own worktree, in the board's directory
+// there: from anywhere else the ticket's own file counts as code and a hunt
+// that holds reads as stale. Where a checkout does not hold the hunt's commit,
+// jaira's fail says nothing about the code, and nobody knows.
+func TestHuntIsReadInTheBoardsDirectoryOfTheTicketsWorktree(t *testing.T) {
+	for _, sub := range []string{".", "app", "a b/c"} {
+		t.Run(sub, func(t *testing.T) {
+			dir := t.TempDir()
+			repo := filepath.Join(dir, "shop")
+			gitRun(t, dir, "init", "-q", "-b", "master", repo)
+			gitRun(t, repo, "config", "user.name", "ada")
+			gitRun(t, repo, "config", "user.email", "ada@example.test")
+			commit := func(top, name, msg string) string {
+				t.Helper()
+				file := filepath.Join(top, filepath.FromSlash(name))
+				if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(file, []byte(msg), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				gitRun(t, top, "add", ".")
+				gitRun(t, top, "commit", "-q", "-m", msg)
+				sha, err := exec.Command("git", "-C", top, "rev-parse", "--short", "HEAD").Output()
+				if err != nil {
+					t.Fatal(err)
+				}
+				return strings.TrimSpace(string(sha))
+			}
+			board := sub + "/.jaira/tickets/a3k9qp.md"
+			commit(repo, board, "start")
+			own := filepath.Join(dir, "own")
+			gitRun(t, repo, "worktree", "add", "-q", "-b", "feat/a3k9qp", own)
+			at := commit(own, sub+"/a.go", "feat(A3K9QP): work")
+			commit(own, board, "docs(A3K9QP): the ticket alone")
 
-	if h, known := huntFor(tk, worktrees(repo), repo); !known || h == nil || h.State != gitrepo.HuntOK {
-		t.Errorf("own worktree: %+v, %v; want ok", h, known)
-	}
-	gitRun(t, repo, "worktree", "remove", own)
-	if h, known := huntFor(tk, worktrees(repo), repo); known {
-		t.Errorf("without it: %+v; want unknown", h)
-	}
-	tk.Body = ""
-	if h, known := huntFor(tk, worktrees(repo), repo); !known || h != nil {
-		t.Errorf("no hunt: %+v, %v; want none, known", h, known)
+			root := filepath.Join(repo, filepath.FromSlash(sub))
+			tree := ticketsTree(worktrees(root), "A3K9QP")
+			tk := &ticket.Ticket{ID: "01M11YYQZQ4HW090F77EA3K9QP", Body: ticket.NoteHeading + "\n- **2026-12-20 10:00 · ada** — bughunt: done at " + at + " - 0 findings\n"}
+			if h, known := huntIn(tree, tk); !known || h == nil || h.State != gitrepo.HuntOK {
+				t.Errorf("own worktree %s: %+v, %v; want ok", tree, h, known)
+			}
+			if h, known := huntIn(root, tk); known {
+				t.Errorf("checkout without the commit: %+v; want unknown", h)
+			}
+			commit(own, sub+"/a.go", "fix(A3K9QP): code after the hunt")
+			if h, known := huntIn(tree, tk); !known || h == nil || h.State != gitrepo.HuntFail {
+				t.Errorf("code after the hunt: %+v, %v; want fail", h, known)
+			}
+			tk.Body = ""
+			if h, known := huntIn(tree, tk); !known || h != nil {
+				t.Errorf("no hunt: %+v, %v; want none, known", h, known)
+			}
+		})
 	}
 }
 

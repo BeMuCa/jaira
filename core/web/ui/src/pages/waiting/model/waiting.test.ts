@@ -17,7 +17,7 @@ const HUNTED = { state: 'ok', at: 'abc1234' };
 
 function ticket(over: Record<string, unknown> = {}) {
   return {
-    handle: 'AAAAAA', title: 'Login', goal: 'Sign in', status: 'signoff', assignee: 'ada', question: '',
+    id: '01AAAAAA', handle: 'AAAAAA', title: 'Login', goal: 'Sign in', status: 'signoff', assignee: 'ada', question: '',
     dod_complete: true, dod_items: [done], next_lane: 'done', next_lanes: ['done'],
     outcome: { what: 'a form', why: 'nobody could sign in' }, review: { verdict: 'approve', gaps: 'none', verdict_gaps: '' },
     round: 1, review_round: 1, updated_at: '2026-12-20T10:00:00Z', body: '## Progress\n', bughunt: HUNTED, ...over,

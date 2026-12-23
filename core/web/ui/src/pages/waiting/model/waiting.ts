@@ -15,11 +15,13 @@ export type { GapItem, NoteClass };
 export interface Answer {
   me: string;
   lanes: Record<string, unknown[]>;
-  tickets: { board: string; ticket: { handle: string; updated_at?: string | null } & Record<string, unknown> }[];
+  tickets: { board: string; ticket: { id: string; handle: string; updated_at?: string | null } & Record<string, unknown> }[];
   problems: string[];
 }
 
 export interface Card {
+  // The ticket's whole id: two tickets may end in the same six characters.
+  key: string;
   id: string;
   board: string;
   lane: string;
@@ -56,7 +58,7 @@ export function cardsOf(answer: Answer): Card[] {
     notes.sort((a, b) => CLASS_ORDER.indexOf(a.cls) - CLASS_ORDER.indexOf(b.cls));
     const hunt = huntOf(show);
     return [{
-      id: w.id, board, lane: w.lane, title: w.title, since: ticket.updated_at ?? undefined,
+      key: ticket.id, id: w.id, board, lane: w.lane, title: w.title, since: ticket.updated_at ?? undefined,
       light: lightOf(w, hunt, notes.map((n) => n.cls)),
       goal: story.goal, what: story.what, why: story.why,
       question: w.question, isAsking: waitsForAnswer(w),

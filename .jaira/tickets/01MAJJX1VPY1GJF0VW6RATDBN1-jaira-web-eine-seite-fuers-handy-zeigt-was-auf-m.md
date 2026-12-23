@@ -19,13 +19,25 @@ context: |-
 tags: []
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 644dd1b773546a339bbd70c7786f63b704cfb74b
 created-at: 2026-12-23T23:13:39Z
-updated-at: 2026-12-23T23:30:50Z
+updated-at: 2026-12-23T23:50:38Z
 updated-by: Sascha
 goal: "Eine Person oeffnet am Handy eine Seite von jaira web und sieht, welche Tickets auf sie warten, mit Notizen und Empfehlung. Erster Schnitt: nur lesen."
 claimed-by: NX2CFP-4150571
 claimed-at: 2026-12-23T23:17:20Z
+outcome-what: "jaira web hat unter /waiting eine Handy-Seite 'Waiting for me': eigene Tickets in Personen-Lanes aller Boards mit Ampel, Ziel, Was, Warum, Notizen, Empfehlung und Frage; --allow-host <name> laesst einen privaten Proxy lesen."
+outcome-why: "Am Handy war nicht zu sehen, was auf eine Person wartet; das Cockpit zeichnet nur im Terminal."
+outcome-resolves: "Punkte 2-9: eigene Adresse, Filter, Karten, Ampel ueber die Funktionen des Cockpits, nur lesend, Tests je Punkt. Geprueft: parallele Anfragen (git ausserhalb der Sperre), kaputte Tickets und fehlende Boards werden genannt, Host/Origin/Proxy."
+review-summary: none
+review-gaps: "nothing removed; core/board/gitignore.go worktrees() lists only paths, the new one needs the branches, so the two stay apart"
+test-verdict: "pass: suite -race gruen (2 Shards RC=0), npm test 45/45, dist gleich; DoD 2-9 am Baum geprueft; Scratch-Board: kaputte Datei genannt, belegter Port exit 1, falscher Hostname exit 2, Schreiben 403; die Aenderung schreibt nichts"
+hunt-verdict: "fail: bughunt done at 644dd1b77, 4 change, 2 davon Blocker (doppelte Ticketdatei leert die Seite; Bughunt-Stand falsch bei Board im Unterordner)"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: eine Seite fuers Handy zeigt, was auf mich wartet, mit Accept und Give back
@@ -81,3 +93,12 @@ claimed-at: 2026-12-23T23:17:20Z
 3. Nur vormerken: die Seite schreibt eine Notiz, ausgefuehrt wird am Rechner. Kein Rechteproblem, aber nichts geht ohne Rechner weiter.
 Offen in jedem Fall: wer nach Accept den Pull Request und nach Give back den Worker startet, heute tut das nur das Cockpit.
 - **2026-12-23 23:29 · Sascha** — Grenzen: 'waits' zaehlt ab der letzten Aenderung des Tickets, jaira haelt nicht fest, wann es in die Lane kam; eine spaetere Notiz setzt die Zeit zurueck. Ein Ticket ohne assignee zeigt das Cockpit, diese Seite nicht (DoD: 'der Person zugewiesen'). Auf einem Server ohne den Worktree des Tickets heisst die Bughunt-Pruefung 'unknown', die Ampel ist dann hoechstens gelb, wie im Cockpit.
+- **2026-12-23 23:31 · Sascha** — critique: nichts offen. Bewusst stehen gelassen: ticketsTree in Go wiederholt worktreeFor aus board.ts, weil der Bughunt-Stand auf dem Server im Worktree des Tickets berechnet werden muss; der proxied-Check greift nur mit --allow-host.
+- **2026-12-23 23:44 · Sascha** — waiting: Bughunt (Subagent) und Testsuite since 00:44
+- **2026-12-23 23:48 · Sascha** — bughunt: change: blocker: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte:79 (with internal/cli/web_waiting.go:52) - class: two entries with the same handle in /api/waiting break the keyed each block, and no card at all is drawn; example: one ticket lying in two files under .jaira/tickets (store.List reports the duplicate but returns both) - the page throws each_key_duplicate, says 'All 2' and stays on 'Loading…', every other waiting ticket is gone too. /api/waiting must name a ticket once, or the page needs a key that is unique; ran: copied a ticket file to <name>-copy.md, opened /waiting in headless Chrome (console: Uncaught Error each_key_duplicate; with the copy moved away the card is back)
+- **2026-12-23 23:48 · Sascha** — bughunt: change: blocker: internal/cli/web_waiting.go:169-171 - class: a board in a subdirectory of the repository, ticket with a worktree of its own: the hunt is judged from the worktree's root instead of the board's directory in it, so <sub>/.jaira/... counts as code (gitrepo anyCode goes by --show-prefix) and a hunt that holds is reported stale; example: board in app/, hunt done, then a commit of the ticket that carries only app/.jaira/tickets/<id>.md - 'jaira show --brief' in <worktree>/app says bughunt ok, /api/waiting says fail, and by lightOf a fail with a commit is a red light 'bughunt not on HEAD'; ran: both commands on a scratch repository
+- **2026-12-23 23:48 · Sascha** — bughunt: change: internal/cli/web_waiting.go:65-75 - class: a ticket of mine is missing from the page and nothing names it; examples: (1) two tickets on a board that does not exist: only the first is in problems, the second is skipped by 'set == nil' without a word; (2) a ticket whose status is no lane of its board (lane renamed or removed) is dropped by set.Get with no problem line, while 'jaira list' shows it as 'unrecognized lane'. The comment on Waiting.Problems promises the opposite; ran: board: gone on two tickets and status: nolane on a third, curl /api/waiting (1 problem, 3 tickets missing)
+- **2026-12-23 23:48 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte:28-39,64 - class: failed background fetches are not shown on this page: it reads only /api/waiting, never /api/sync, and prints 'read <now>' on every refresh; example: the remote is unreachable - /api/sync carries fetch_error, /waiting shows the old list as just read, with no hint; the page at / shows it through SyncStatus. Tickets that began to wait since then are missing unnoticed; ran: moved the remote away, waited one fetch, compared /api/sync (fetch_error set) with /api/waiting (no problem line); the page's code: read
+- **2026-12-23 23:48 · Sascha** — hunt report: 4 findings, all change (2 blockers, 2 edges), notes on ATDBN1 | read whole: core/web/web.go, core/web/waiting.go, internal/cli/web.go, web_source.go, web_waiting.go and its test, the waiting page, ReviewPage, App.svelte, styles.css; read as a diff only: internal/cli/tickets.go (lanesJSON moved out unchanged, plus ticketJSON), core/web/web_test.go, README.md, docs/COMMANDS.md, the release note; the imported cockpit rules in board.ts in the parts the page calls | not checked: the built files in ui/dist were run in Chrome, not read or rebuilt; no real phone or tailscale; no test suite, no -race run. The hunter had printed the whole ticket before reading that a hunt must not, so this hunt was not blind to its story
+- **2026-12-23 23:48 · Sascha** — bughunt: done at 644dd1b77 - 4 findings (4 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/ATDBN1.md core/web/ui/dist/assets/index-3B2XKSBt.js core/web/ui/dist/assets/index-BnS-AZyc.css core/web/ui/dist/assets/index-D5OzgEeO.css core/web/ui/dist/assets/index-JL5MHJeB.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/app/styles.css core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/pages/waiting/api/waiting.ts core/web/ui/src/pages/waiting/index.ts core/web/ui/src/pages/waiting/model/waiting.test.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/waiting.go core/web/web.go core/web/web_test.go docs/COMMANDS.md internal/cli/tickets.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_waiting.go internal/cli/web_waiting_test.go
+- **2026-12-23 23:50 · Sascha** — Runde 2, die vier Bughunt-Punkte: (1) ein Ticket in zwei Dateien erscheint einmal, neuester Stand, Karten haben die volle id als Schluessel; (2) der Bughunt wird im Verzeichnis des Boards im Worktree gelesen, auch bei Board im Unterordner; (3) jedes nicht zuordenbare eigene Ticket wird genannt, auch bei unbekannter Lane; (4) ein fehlgeschlagener fetch steht auf der Seite. Zu (2): das Cockpit selbst fragt im Wurzelverzeichnis des Worktrees (register.tsx, worktreeFor) und hat denselben Fehler weiter; gehoert nicht zu diesem Ticket.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { fetchSync } from '@/entities/sync';
   import { clock } from '@/shared/lib';
   import { fetchWaiting } from '../api/waiting';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
@@ -12,6 +13,9 @@
   let me = $state('');
   let problems = $state<string[]>([]);
   let error = $state('');
+  // Why the command last failed to fetch: the list is then only as new as
+  // this clone, however often it is read.
+  let fetchError = $state('');
   // When the list on screen was read; undefined until the first answer.
   let readAt = $state<string>();
   let now = $state(Date.now());
@@ -20,7 +24,7 @@
   let chosen = $state<string | null>();
 
   const shown = $derived(cards.filter((c) => passes(c, show)));
-  const open = $derived(chosen === undefined ? shown[0]?.id : chosen);
+  const open = $derived(chosen === undefined ? shown[0]?.key : chosen);
 
   // Only the load started last may write the page: a slow older answer would
   // put back what the newer one replaced.
@@ -28,11 +32,12 @@
   async function load() {
     const n = ++loads;
     try {
-      const answer = await fetchWaiting();
+      const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync()]);
       if (n !== loads) return;
       cards = cardsOf(answer);
       me = answer.me;
       problems = answer.problems;
+      fetchError = sync.fetch_error ?? '';
       readAt = new Date().toISOString();
       error = '';
     } catch (e) {
@@ -65,7 +70,10 @@
   {#if error}
     <p class="error" role="alert">jaira web did not answer: {error}.{readAt ? ' The list below may be out of date.' : ''}</p>
   {/if}
-  {#each problems as problem}<p class="error" role="alert">Not in this list: {problem}</p>{/each}
+  {#if fetchError}
+    <p class="error" role="alert">The remote was not reached, so what others wrote since is missing here: {fetchError}</p>
+  {/if}
+  {#each problems as problem, i (i)}<p class="error" role="alert">Not in this list: {problem}</p>{/each}
 
   <nav aria-label="Filter">
     {#each TABS as [key, label] (key)}
@@ -76,8 +84,8 @@
   </nav>
 
   <main>
-    {#each shown as card (card.id)}
-      <WaitingCard {card} {now} open={open === card.id} ontoggle={() => (chosen = open === card.id ? null : card.id)} />
+    {#each shown as card (card.key)}
+      <WaitingCard {card} {now} open={open === card.key} ontoggle={() => (chosen = open === card.key ? null : card.key)} />
     {:else}
       {#if readAt}<p class="empty">{cards.length === 0 ? 'Nothing waits for you.' : 'Nothing of this kind.'}</p>{:else if !error}<p class="empty">Loading…</p>{/if}
     {/each}

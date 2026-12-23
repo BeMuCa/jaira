@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -23,9 +25,13 @@ func (w *webSource) Waiting() (web.Waiting, error) {
 	}
 	// Outside mu: git is asked several times per ticket, and a drop on the
 	// other page must not wait for that.
-	trees := worktrees(w.s.WorkTree())
+	trees := worktrees(w.s.Root)
 	for i, t := range found {
-		if hunt, known := huntFor(t, trees, w.s.WorkTree()); known {
+		dir := w.s.WorkTree()
+		if own := ticketsTree(trees, ticket.Handle(t.ID)); own != "" {
+			dir = own
+		}
+		if hunt, known := huntIn(dir, t); known {
 			out.Tickets[i].Ticket["bughunt"] = hunt
 		}
 	}
@@ -47,7 +53,17 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 		}
 		out.Problems = append(out.Problems, pe.Error())
 	}
-	boards := map[string]*lane.Set{}
+	// Every ticket of mine this cannot place is named, each one: a list that
+	// is short without saying so is what the person would act on.
+	missing := func(t *ticket.Ticket, why any) {
+		out.Problems = append(out.Problems, fmt.Sprintf("%s: %v", ticket.Handle(t.ID), why))
+	}
+	type board struct {
+		lanes *lane.Set
+		err   error
+	}
+	boards := map[string]board{}
+	at := map[string]int{} // where in found a ticket stands, by id
 	var found []*ticket.Ticket
 	for _, t := range all {
 		assignee := who.Canonical(t.Assignee)
@@ -57,29 +73,43 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 		// Not BoardOf: a board line no board can have would read as today's.
 		name, err := lane.NormalizeBoard(t.Board)
 		if err != nil {
-			out.Problems = append(out.Problems, fmt.Sprintf("%s: %v", ticket.Handle(t.ID), err))
+			missing(t, err)
 			continue
 		}
-		set, seen := boards[name]
+		b, seen := boards[name]
 		if !seen {
-			if set, err = lane.LoadBoard(w.s.Root, name); err != nil {
-				out.Problems = append(out.Problems, fmt.Sprintf("%s: %v", ticket.Handle(t.ID), err))
-			}
-			boards[name] = set
+			b.lanes, b.err = lane.LoadBoard(w.s.Root, name)
+			boards[name] = b
 		}
-		if set == nil {
+		if b.err != nil {
+			missing(t, b.err)
 			continue
 		}
-		if l, ok := set.Get(t.Status); ok && personsLane(l) {
-			found = append(found, t)
+		l, ok := b.lanes.Get(t.Status)
+		if !ok {
+			missing(t, fmt.Sprintf("its lane %q is not on its board", t.Status))
+			continue
 		}
+		if !personsLane(l) {
+			continue
+		}
+		// One ticket in two files is listed twice, and List has named both
+		// files above: the page shows it once, as last written.
+		if i, twice := at[t.ID]; twice {
+			if t.UpdatedAt.After(found[i].UpdatedAt) {
+				found[i] = t
+			}
+			continue
+		}
+		at[t.ID] = len(found)
+		found = append(found, t)
 	}
 	// By the last change: jaira does not record when a ticket entered its lane.
 	sort.SliceStable(found, func(i, j int) bool { return found[i].UpdatedAt.Before(found[j].UpdatedAt) })
 	for _, t := range found {
 		name := lane.BoardOf(t)
 		if out.Lanes[name] == nil {
-			out.Lanes[name] = lanesJSON(boards[name])
+			out.Lanes[name] = lanesJSON(boards[name].lanes)
 			for _, l := range out.Lanes[name] {
 				// The prompt is most of the answer, the source a path on this
 				// machine; the page shows neither.
@@ -87,7 +117,7 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 				delete(l, "source")
 			}
 		}
-		j := ticketJSON(t, boards[name])
+		j := ticketJSON(t, boards[name].lanes)
 		j["assignee"] = out.Me
 		j["body"] = decisionNotes(t.Body)
 		for _, long := range []string{"context", "plan_items", "commits"} {
@@ -118,20 +148,27 @@ func decisionNotes(body string) string {
 	return b.String()
 }
 
-type worktree struct{ path, branch string }
+type worktree struct{ top, dir, branch string }
 
-// worktrees lists the checkouts of the repository dir is in, none when git
-// cannot say.
-func worktrees(dir string) []worktree {
-	raw, err := exec.Command("git", "-C", dir, "worktree", "list", "--porcelain").Output()
+// worktrees lists the checkouts of the repository the board at root is in,
+// each by the directory the board has there: a board may live in a
+// subdirectory, and gitrepo tells its files from code by the directory it is
+// asked in. None when git cannot say.
+func worktrees(root string) []worktree {
+	raw, err := exec.Command("git", "-C", root, "worktree", "list", "--porcelain").Output()
 	if err != nil {
 		return nil
 	}
+	_, probe, ok := gitrepo.Locate(filepath.Join(root, "x"))
+	if !ok {
+		return nil
+	}
+	sub := path.Dir(probe)
 	var out []worktree
 	for _, line := range strings.Split(string(raw), "\n") {
 		line = strings.TrimSuffix(line, "\r")
-		if path, ok := strings.CutPrefix(line, "worktree "); ok {
-			out = append(out, worktree{path: path})
+		if top, ok := strings.CutPrefix(line, "worktree "); ok {
+			out = append(out, worktree{top: top, dir: filepath.Join(filepath.FromSlash(top), filepath.FromSlash(sub))})
 		} else if ref, ok := strings.CutPrefix(line, "branch "); ok && len(out) > 0 {
 			out[len(out)-1].branch = strings.TrimPrefix(ref, "refs/heads/")
 		}
@@ -139,16 +176,16 @@ func worktrees(dir string) []worktree {
 	return out
 }
 
-// ticketsTree is the worktree a ticket's code is in, fallback where it has
-// none: the choice worktreeFor makes in the cockpit's board.ts. A review
+// ticketsTree is the board's directory in the worktree a ticket's code is in,
+// "" where it has none: the choice worktreeFor makes in the cockpit's board.ts. A review
 // checkout's branch, review/feat/<id>, ends in the id too, so the branch with
 // the fewest parts wins; a detached tree ranks between the two.
-func ticketsTree(trees []worktree, handle, fallback string) string {
+func ticketsTree(trees []worktree, handle string) string {
 	slug := strings.ToLower(handle)
-	best, bestParts := fallback, 0.0
+	best, bestParts := "", 0.0
 	for _, w := range trees {
 		onBranch := strings.HasSuffix(w.branch, "/"+slug) //wintrap:ok a git refname
-		if !onBranch && !strings.HasSuffix(w.path, "-"+slug) {
+		if !onBranch && !strings.HasSuffix(w.top, "-"+slug) {
 			continue
 		}
 		parts := 2.5
@@ -156,18 +193,16 @@ func ticketsTree(trees []worktree, handle, fallback string) string {
 			parts = float64(strings.Count(w.branch, "/") + 1)
 		}
 		if bestParts == 0 || parts < bestParts {
-			best, bestParts = w.path, parts
+			best, bestParts = w.dir, parts
 		}
 	}
 	return best
 }
 
-// huntFor is the newest bug hunt judged against the checkout the ticket's code
-// is in, nil when none finished. known is false where that checkout does not
+// huntIn is the newest bug hunt judged against the checkout dir is in, nil when none finished. known is false where that checkout does not
 // hold the hunt's commit: jaira says fail there, which says nothing about the
 // code, and the cockpit shows it as unknown.
-func huntFor(t *ticket.Ticket, trees []worktree, fallback string) (hunt *gitrepo.Hunt, known bool) {
-	dir := ticketsTree(trees, ticket.Handle(t.ID), fallback)
+func huntIn(dir string, t *ticket.Ticket) (hunt *gitrepo.Hunt, known bool) {
 	hunt = (&gitrepo.Repo{Dir: dir}).LastHunt(t)
 	if hunt != nil && hunt.State == gitrepo.HuntFail && hunt.At != "" &&
 		exec.Command("git", "-C", dir, "merge-base", "--is-ancestor", hunt.At, "HEAD").Run() != nil {
