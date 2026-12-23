@@ -1,7 +1,7 @@
 ---
 id: 01M9RRWJ76YQMT7AQRXYT00F1K
 title: "Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -31,11 +31,11 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:10:49Z
+updated-at: 2026-12-23T17:10:52Z
 updated-by: Berk
-outcome-what: "Graph view reworked per Berk 15.12.: boxes ~70% larger with arrows meeting every box mid-line, one block per agent without a cap (rows only when height runs out), no text under the graph except the setting confirmation over the keys, G only (v gone), person lane as stick-figure detour above the row, Ideas stacked over Backlog, boxes show count and agents only"
-outcome-why: "Berk looked at 135bd9725 on 15.12.2026: too small, arrows off-centre, agent cap of 3, useless text under the graph, ticket lists without run state"
-outcome-resolves: "DoD 10-17; DoD 3/4/9 reworded to match"
+outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
+outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
+outcome-resolves: "boxWidth measures all drawn boxes once and layoutGraph gives every box that width; graphSizes start at 7/3 and stay odd so arrows meet the middle; tests pin both"
 review-summary: "review round 4 (fresh opus) at 6711040d: DoD 10-17 met, each with a named test and seen in renders at 420x45/420x26/160x45/120x35/80x24 - boxes ceil(1.7x) wide, 13/5-line odd heights centred on the row, blocks before rows at every size (5 Critique blocks at 120x35 and 80x24), only m.tuned under the graph right over the keys, G only (v unbound, gone from help/hints/docs/shotgen), AsksPerson lane as stick figure with 'human ●n' on a detour, Ideas over Backlog by id, boxes show count and ◆n only. DoD 1-5, 8, 9 still hold; release note 7 lines, one '- !'."
 round: 10
 back-from: signoff
