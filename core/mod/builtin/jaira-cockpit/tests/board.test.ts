@@ -47,6 +47,8 @@ type World = {
   boards: Record<string, { lanes?: unknown[]; tickets: unknown[]; next?: (string | object)[] }>
   // What `jaira boards` says when it fails.
   boardsFail?: string
+  // What `jaira show` says of a ticket it refuses, with its exit code.
+  showFails?: Record<string, { exitCode: number; stderr: string }>
   asked: string[]
   answer: string
   model: string
@@ -243,6 +245,8 @@ const HUMAN = { handle: 'K7P2QX', title: 'tags popup', status: 'human', next_lan
 const WORKING = { handle: 'T8QS1Y', title: 'filter', status: 'in-progress', question: '', review: {} }
 
 const OLDER = "jaira: this board was set up by an older version of jaira — run 'jaira update' to bring it up to date"
+// What a jaira without a command answers it, `jaira boards --json` before 0.5.3.
+const NO_COMMAND = `${OLDER}\n${JSON.stringify({ error: { code: 2, message: 'jaira takes no arguments, received 1\n\nUsage: jaira [flags]', reason: 'usage' } })}`
 const EXPLANATION = (title: string) =>
   ({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-explanation', props: { title, isFocused: true, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } }) as never
 const ANSWER = (title: string) =>
@@ -481,7 +485,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       const code = a.startsWith('!') ? 3 : a.startsWith('?') ? 1 : 0
       return code ? { value: { exitCode: code, stdout: '', stderr: a.slice(1), isStdoutTruncated: false, isStderrTruncated: false } } : ok(a)
     }
-    if (cmd === 'jaira' && args[0] === 'boards' && w.boardsFail !== undefined) return refuse(w.boardsFail)
+    if (cmd === 'jaira' && args[0] === 'boards' && w.boardsFail !== undefined) return { value: { ...refuse(w.boardsFail).value, exitCode: w.boardsFail === NO_COMMAND ? 2 : 1 } }
     if (cmd === 'jaira' && args[0] === 'boards') return ok(JSON.stringify({ boards: ['default', ...Object.keys(w.boards)].map(name => ({ name })) }))
     if (cmd === 'jaira' && args.includes('--board') && (on === undefined || (args[0] === 'lanes' && on.lanes === undefined))) return refuse('jaira: unknown flag: --board')
     if (cmd === 'jaira' && args[0] === 'lanes' && on !== undefined) return ok(JSON.stringify({ lanes: on.lanes }))
@@ -537,6 +541,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       const id = args[1]!
       return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ id, ...(id in w.hunts ? { bughunt: w.hunts[id] } : {}) }))
     }
+    if (cmd === 'jaira' && args[0] === 'show' && w.showFails?.[args[1]!] !== undefined) return { value: { ...refuse(w.showFails[args[1]!]!.stderr).value, exitCode: w.showFails[args[1]!]!.exitCode } }
     if (cmd === 'jaira' && args[0] === 'show' && w.showExit?.[args[1]!] !== undefined) {
       return { value: { exitCode: w.showExit[args[1]!]!, stdout: '', stderr: 'jaira: show failed', isStdoutTruncated: false, isStderrTruncated: false } }
     }
@@ -7034,7 +7039,7 @@ describe('a repository with several boards', () => {
     { name: 'another one', set: w => { delete w.boards.video!.lanes }, says: ['Board video could not be read: jaira lanes: jaira: unknown flag: --board'], shows: ['T8QS1Y'] },
     { name: 'the default one', set: w => { w.listFails = true }, says: ['Board default could not be read: jaira list: jaira: timed out'], shows: ['V1V1V1'] },
     { name: 'the list of them', set: w => { w.boardsFail = `${OLDER}\n${JSON.stringify({ error: { code: 1, message: 'a lanes\ndirectory is unreadable' } })}` }, says: ['Other boards could not be read: jaira boards: a lanes directory is unreadable'], shows: ['T8QS1Y'] },
-    { name: 'none: a jaira that knows no boards has one', set: w => { w.boardsFail = `${OLDER}\njaira: unknown command "boards" for "jaira"` }, says: [], shows: ['T8QS1Y'] },
+    { name: 'none: a jaira that knows no boards has one', set: w => { w.boardsFail = NO_COMMAND }, says: [], shows: ['T8QS1Y'] },
   ]
   for (const c of UNREAD) {
     test(`a board that cannot be read is named, the others stay: ${c.name}`, async ($, on) => {
@@ -7098,6 +7103,51 @@ describe('a repository with several boards', () => {
       expect(said.some(x => x.includes('V1V1V1 may still be open: Board video could not be read'))).toBe(opens === 0)
     })
   }
+
+  // A handle no board lists: jaira itself says what became of it.
+  const UNLISTED: { name: string; set: (w: World) => void; says?: string }[] = [
+    { name: 'on a board this checkout does not have', set: w => { w.showFails = { XXXXXX: { exitCode: 2, stderr: JSON.stringify({ error: { code: 2, message: 'no such board "video"; boards here: default', reason: 'no_such_board' } }) } } }, says: 'XXXXXX may still be open: jaira show: no such board "video"; boards here: default' },
+    { name: 'jaira gives no answer for', set: w => { w.showFails = { XXXXXX: { exitCode: 1, stderr: 'jaira: timed out' } } }, says: 'XXXXXX may still be open: jaira show: jaira: timed out' },
+    { name: 'jaira does not know', set: w => { w.showFails = { XXXXXX: { exitCode: 5, stderr: 'jaira: not found' } } } },
+    { name: 'filed away, on a jaira without boards', set: w => { w.boardsFail = NO_COMMAND } },
+    { name: 'filed away, with a board unread', set: w => { w.shows.XXXXXX = { status: 'done', filed_away: 'logbook' }; w.boards.video = { tickets: [] } } },
+  ]
+  for (const c of UNLISTED) {
+    test(`Accept with a ticket of the branch ${c.name}: ${c.says === undefined ? 'the pull request opens' : 'none opens, and it says why'}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      w.tickets = [SIGNOFF]
+      c.set(w)
+      await accept($, w, 'XXXXXX')
+      expect(pull(w)).toHaveLength(c.says === undefined ? 1 : 0)
+      if (c.says !== undefined) expect((await textsOf(await $.ui.mount(MESSAGE('Next step after MG677R')))).join('\n')).toContain(c.says)
+    })
+  }
+
+  test('a board missing from one read of the Workers tab costs its agents neither their time nor the stone a chunk', async ($, on) => {
+    const w = world(on, { herdr: true })
+    video(w)
+    ;(w.boards.video!.tickets[0] as { dod_items?: unknown }).dod_items = [{ done: false, state: 'todo' }]
+    w.tabs = ['T8QS1Y', 'V1V1V1'].map((id, i) => ({ tab_id: `w1:t${i}`, label: `${id}/worker`, agent_status: 'working' }))
+    await startSession($)
+    const pane = await overview($)
+    const lines = async () => (await textsOf(pane)).filter(x => /^[A-Z0-9]{6}  /.test(x)).map(x => x.trim())
+    // Showing the tab reads the boards; on another tab no frame runs.
+    const read = async () => {
+      await pane.press({ key: 'overview-tab-queue' })
+      await pane.press({ key: 'overview-tab-workers' })
+    }
+    await read()
+    await pane.press({ key: 'overview-tab-queue' })
+    await w.clock.advance(65_000)
+    const lanes = w.boards.video!.lanes
+    delete w.boards.video!.lanes
+    await read()
+    expect((await lines()).map(x => x.slice(0, 6))).toEqual(['T8QS1Y'])
+    expect((await textsOf(pane)).some(x => x.includes('▞'))).toBe(false)
+    w.boards.video!.lanes = lanes
+    await read()
+    expect((await lines()).find(x => x.startsWith('V1V1V1'))).toContain(' 1m ')
+  })
 
   // .jaira/pr-when says signoff: a ticket has arrived from its own board's
   // signoff on, and only in the last lane of a board without one.

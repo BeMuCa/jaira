@@ -928,8 +928,8 @@ export function commitNaming(log: string, id: string): string | undefined {
 // — or, from signoff on (.jaira/pr-when says signoff), in no lane from signoff
 // up to it, where their board has one — as 'jaira roles pr-gate' reads them.
 // unknown: the ones no board lists. Such a handle is filed away in the
-// logbook — past done — or no ticket at all, and holds nothing up, unless a
-// board is missing it could be on.
+// logbook — past done — or no ticket at all, or on a board that was not read:
+// jaira has to be asked.
 export function pendingOf(boards: readonly Board[], named: readonly string[], when: 'signoff' | 'done'): { pending: string[]; unknown: string[] } {
   const found = new Map<string, string | undefined>()
   for (const b of boards) {

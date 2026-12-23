@@ -198,8 +198,8 @@ export const t = {
   acceptedNoPr: (id: string, hint: string) => `${id} accepted; ${hint}`,
   prWaits: (branch: string, pending: string[]) => `no pull request for ${branch} yet: ${pending.join(', ')} not in done`,
   prUnchecked: (why: string) => `pull requests not checked (${why})`,
-  // A ticket the branch names may still be open on a board nobody could read.
-  mayBePending: (unknown: string[], missing: string[]) => `${unknown.join(', ')} may still be open: ${missing.join('; ')}`,
+  // A ticket the branch names that no board lists and that is not filed away.
+  mayBePending: (id: string, why: string) => `${id} may still be open: ${why}`,
   noForge: (branch: string) => `${branch} has commits to propose, but no pull request can be opened from here: this repository needs an origin on GitHub or GitLab, or git config jaira.forge github (or gitlab).`,
   noRemoteFor: (repo: string) => `Pull requests go to ${repo}, and no remote here points at it: add it with git remote add upstream <its URL>.`,
   landStarted: (id: string, branch: string) => `${id}: landing ${branch} on the default branch in a Herdr tab (no pull requests on this board)`,

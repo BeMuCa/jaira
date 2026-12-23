@@ -739,7 +739,9 @@ async function readBoards($: EngineInterface, dir: string, o: { next?: boolean; 
     return { ...(name === undefined ? {} : { name }), lanes, list, next }
   }
   const [first, listed] = await Promise.all([readOne(), run($, ['jaira', 'boards', '--json'], dir, o.timeoutMs)])
-  if (listed?.exitCode !== 0 && !/unknown command/.test(output(listed))) missing.push({ name: '', why: `jaira boards: ${saidBy(listed)}` })
+  // jaira answers a command it does not know as a wrong use of itself.
+  const isUnknown = listed?.exitCode === 2 && errorOf(output(listed)).reason === 'usage'
+  if (listed?.exitCode !== 0 && !isUnknown) missing.push({ name: '', why: `jaira boards: ${saidBy(listed)}` })
   const others = await Promise.all((listed?.exitCode === 0 ? otherBoardsOf(listed.stdout) : []).map(readOne))
   return { boards: [first, ...others].filter(b => b !== undefined), missing }
 }
@@ -1474,6 +1476,21 @@ async function pullTarget($: EngineInterface, repoDir: string): Promise<Target |
 // The step is the same 'pr' and `land` says which of the two it is.
 type Decided = { step: StepAfterAccept; branch?: string; hint: string; land?: boolean; pending?: string[]; has?: boolean }
 
+// Which tickets no board lists may still be open, each with why: jaira itself
+// is asked. One filed away, or that it does not know, is past done. One on a
+// board that could not be read, or that this checkout does not have - the
+// branch may bring it - is not, nor is one jaira gives no answer for.
+async function doubtsOf($: EngineInterface, dir: string, ids: readonly string[], missing: readonly Missing[]): Promise<string[]> {
+  const doubts = await Promise.all(ids.map(async id => {
+    const shown = await run($, ['jaira', 'show', id, '--json'], dir, 30_000)
+    if (shown?.exitCode === 5) return []
+    if (shown?.exitCode !== 0) return [t.mayBePending(id, `jaira show: ${saidBy(shown)}`)]
+    const isFiled = (parse<{ filed_away?: string }>(withoutWarnings(shown.stdout))?.filed_away ?? '') !== ''
+    return isFiled || missing.length === 0 ? [] : [t.mayBePending(id, missing.map(m => overviewWords.boardUnread(m.name, m.why)).join('; '))]
+  }))
+  return doubts.flat()
+}
+
 async function decideStep($: EngineInterface, b: { dir: string; repo: string }, id: string, when: 'signoff' | 'done', porcelain: string): Promise<Decided | string> {
   const found = branchesFor(porcelain, id)
   const asked = await pullTarget($, b.repo)
@@ -1503,7 +1520,8 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   const { boards, missing } = await readBoards($, b.dir, { timeoutMs: 30_000 })
   const { pending, unknown } = pendingOf(boards, ticketsNamed(subjects.stdout), when)
   if (pending.length > 0) return { step: stepAfterAccept(ahead, pending, false), branch, hint: land ? t.landWaits(branch, pending) : t.prWaits(branch, pending), land, pending }
-  if (missing.length > 0 && unknown.length > 0) return t.mayBePending(unknown, missing.map(m => overviewWords.boardUnread(m.name, m.why)))
+  const doubts = await doubtsOf($, b.dir, unknown, missing)
+  if (doubts.length > 0) return doubts.join('\n')
   if (land && typeof asked === 'string') return t.cannotLand(asked)
   if (land && target === undefined) {
     const origin = await run($, ['git', 'remote', 'get-url', 'origin'], b.repo)
@@ -1973,7 +1991,8 @@ async function lastReports($: EngineInterface, ids: readonly string[]): Promise<
 
 // Who is on the boards: their tickets, Herdr's tabs and this session's
 // subagents. A ticket seen before keeps its colour and its hat, an agent
-// the time it was first seen; one gone drops out. The stone loses a chunk
+// the time it was first seen; one gone drops out, unless a board is missing
+// from this read, which says nothing about its agents. The stone loses a chunk
 // when the open work at it is less than at the read before.
 async function readWorkers($: EngineInterface): Promise<void> {
   const dir = overviewDir
@@ -1990,16 +2009,17 @@ async function readWorkers($: EngineInterface): Promise<void> {
     const workers = workersOf(boards, tabs, agents)
     const ids = [...new Set(workers.map(f => f.id))]
     const keys = [...new Set(workers.map(workerKey))]
+    const known = (now: string[], kept: Readonly<Record<string, unknown>>) => (missing.length === 0 ? now : [...new Set([...now, ...Object.keys(kept)])])
     const now = await $.clock.now()
     const frameNow = await read($, workersFrameAtom)
     const before = await read($, workersAtom)
     const reports = await lastReports($, ids)
     await update($, workersReportsAtom, () => reports)
     await update($, workersAtom, () => workers)
-    await update($, workersColorsAtom, kept => pickOf(ids, kept, COLORS))
-    await update($, workersHatsAtom, kept => pickOf(ids, kept, Object.keys(HATS)))
-    await update($, workersSinceAtom, kept => Object.fromEntries(keys.map(k => [k, kept[k] ?? now])))
-    if (before !== null && stoneOf(workers) < stoneOf(before)) await update($, workersFellAtom, () => frameNow)
+    await update($, workersColorsAtom, kept => pickOf(known(ids, kept), kept, COLORS))
+    await update($, workersHatsAtom, kept => pickOf(known(ids, kept), kept, Object.keys(HATS)))
+    await update($, workersSinceAtom, kept => Object.fromEntries(known(keys, kept).map(k => [k, kept[k] ?? now])))
+    if (before !== null && missing.length === 0 && stoneOf(workers) < stoneOf(before)) await update($, workersFellAtom, () => frameNow)
   } finally {
     reading = false
   }
