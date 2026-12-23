@@ -39,12 +39,12 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 	mine := createTicket(t, ada, "Mine", "--mine")
 	asks := createTicket(t, ada, "Asks", "--mine")
 	theirs := createTicket(t, ada, "Theirs", "--mine")
-	createTicket(t, ada, "Not there yet", "--mine")
+	back := createTicket(t, ada, "Not there yet", "--mine")
 	film := createTicket(t, ada, "Film", "--mine", "--board", "video")
 	lost := createTicket(t, ada, "Lost", "--mine")
 	lost2 := createTicket(t, ada, "Lost too", "--mine")
 	astray := createTicket(t, ada, "In no lane", "--mine")
-	for _, id := range []string{mine, asks, theirs, film, lost, lost2, astray} {
+	for _, id := range []string{mine, asks, theirs, film, lost, lost2, astray, back} {
 		run("pull", id)
 	}
 	run("note", mine, "a long story nobody needs on a phone")
@@ -91,7 +91,8 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 	edit(lost, "board", "gone")
 	edit(lost2, "board", "gone")
 	edit(astray, "status", "nolane")
-	// The same ticket in a second file, an older state of it.
+	// Tickets in a second file: an older state of one that waits, and one that
+	// waited before it was worked on again.
 	_, path, err := s.LoadAnywhere(mine)
 	if err != nil {
 		t.Fatal(err)
@@ -105,6 +106,10 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(filepath.Dir(path), name), []byte(older), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	again := strings.NewReplacer(mine, back, "2036-01-03T10:00:00Z", "2020-01-03T10:00:00Z").Replace(string(raw))
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "back-copy.md"), []byte(again), 0o644); err != nil {
+		t.Fatal(err)
 	}
 
 	var got web.Waiting

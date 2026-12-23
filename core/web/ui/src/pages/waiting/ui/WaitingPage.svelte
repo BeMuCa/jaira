@@ -73,7 +73,7 @@
   {#if fetchError}
     <p class="error" role="alert">The remote was not reached, so what others wrote since is missing here: {fetchError}</p>
   {/if}
-  {#each problems as problem, i (i)}<p class="error" role="alert">Not in this list: {problem}</p>{/each}
+  {#each problems as problem, i (i)}<p class="error" role="alert">This list may be incomplete: {problem}</p>{/each}
 
   <nav aria-label="Filter">
     {#each TABS as [key, label] (key)}

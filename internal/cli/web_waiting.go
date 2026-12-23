@@ -63,9 +63,20 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 		err   error
 	}
 	boards := map[string]board{}
-	at := map[string]int{} // where in found a ticket stands, by id
+	// One ticket in two files is listed twice, and List has named both files
+	// above. Only the one written last counts, before anything else is asked:
+	// the older may still say signoff of a ticket that is done.
+	last := map[string]*ticket.Ticket{}
+	for _, t := range all {
+		if l := last[t.ID]; l == nil || t.UpdatedAt.After(l.UpdatedAt) {
+			last[t.ID] = t
+		}
+	}
 	var found []*ticket.Ticket
 	for _, t := range all {
+		if last[t.ID] != t {
+			continue
+		}
 		assignee := who.Canonical(t.Assignee)
 		if assignee == "" || !strings.EqualFold(assignee, out.Me) {
 			continue
@@ -93,15 +104,6 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 		if !personsLane(l) {
 			continue
 		}
-		// One ticket in two files is listed twice, and List has named both
-		// files above: the page shows it once, as last written.
-		if i, twice := at[t.ID]; twice {
-			if t.UpdatedAt.After(found[i].UpdatedAt) {
-				found[i] = t
-			}
-			continue
-		}
-		at[t.ID] = len(found)
 		found = append(found, t)
 	}
 	// By the last change: jaira does not record when a ticket entered its lane.
@@ -177,9 +179,10 @@ func worktrees(root string) []worktree {
 }
 
 // ticketsTree is the board's directory in the worktree a ticket's code is in,
-// "" where it has none: the choice worktreeFor makes in the cockpit's board.ts. A review
-// checkout's branch, review/feat/<id>, ends in the id too, so the branch with
-// the fewest parts wins; a detached tree ranks between the two.
+// "" where it has none: the choice worktreeFor makes in the cockpit's
+// board.ts. A review checkout's branch, review/feat/<id>, ends in the id too,
+// so the branch with the fewest parts wins; a detached tree ranks between the
+// two.
 func ticketsTree(trees []worktree, handle string) string {
 	slug := strings.ToLower(handle)
 	best, bestParts := "", 0.0
@@ -199,9 +202,10 @@ func ticketsTree(trees []worktree, handle string) string {
 	return best
 }
 
-// huntIn is the newest bug hunt judged against the checkout dir is in, nil when none finished. known is false where that checkout does not
-// hold the hunt's commit: jaira says fail there, which says nothing about the
-// code, and the cockpit shows it as unknown.
+// huntIn is the newest bug hunt judged against the checkout dir is in, nil
+// when none finished. known is false where that checkout does not hold the
+// hunt's commit: jaira says fail there, which says nothing about the code, and
+// the cockpit shows it as unknown.
 func huntIn(dir string, t *ticket.Ticket) (hunt *gitrepo.Hunt, known bool) {
 	hunt = (&gitrepo.Repo{Dir: dir}).LastHunt(t)
 	if hunt != nil && hunt.State == gitrepo.HuntFail && hunt.At != "" &&
