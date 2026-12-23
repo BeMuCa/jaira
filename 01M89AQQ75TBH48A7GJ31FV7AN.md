@@ -1,7 +1,7 @@
 ---
 id: 01M89AQQ75TBH48A7GJ31FV7AN
 title: "Windows-CI: TestSpawnOffsetLock wartet 5 Minuten nach einem getöteten spawn.sh"
-status: review
+status: signoff
 ready: true
 creator: Sascha
 goal: "TestSpawnOffsetLock läuft auf windows-latest zuverlässig grün, oder der Test sagt, warum er dort nicht gilt."
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T17:39:34Z
+updated-at: 2026-12-23T17:39:40Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-2915180
