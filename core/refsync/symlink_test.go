@@ -1,8 +1,10 @@
 package refsync_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -476,31 +478,71 @@ func TestADeleteTakenOverInTwoRunsIsStillSent(t *testing.T) {
 	}
 }
 
+// locked takes the rights off path until the test ends.
+func locked(t *testing.T, path string) {
+	t.Helper()
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("file modes do not keep this user out")
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, fi.Mode()) })
+}
+
 // A collection that cannot be read now is neither replaced nor removed.
 func TestAnUnreadableCollectionIsLeftForTheNextRun(t *testing.T) {
 	for _, blocked := range []int{0, 1} {
 		dirs := []string{t.TempDir(), t.TempDir()}
 		for i, d := range dirs {
-			path := filepath.Join(d, "refs-seen.json")
-			var err error
-			if i == blocked {
-				err = os.Mkdir(path, 0o755) // a read of it fails, for root too
-			} else {
-				err = os.WriteFile(path, []byte(`{"x":"1"}`), 0o644)
-			}
-			if err != nil {
+			if err := os.WriteFile(filepath.Join(d, "refs-seen.json"), fmt.Appendf(nil, `{"side":"%d"}`, i), 0o644); err != nil {
 				t.Fatal(err)
 			}
 		}
+		path := filepath.Join(dirs[blocked], "refs-seen.json")
+		locked(t, path)
 		if err := outbox.Adopt(dirs[0], dirs[1], nil); err != nil {
 			t.Fatal(err)
 		}
-		if blocked == 0 {
-			dirs[0], dirs[1] = dirs[1], dirs[0]
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatalf("blocked %d: %v", blocked, err)
 		}
-		if b, err := os.ReadFile(filepath.Join(dirs[0], "refs-seen.json")); err != nil || string(b) != `{"x":"1"}` {
-			t.Errorf("blocked %d: the readable side is %q, %v", blocked, b, err)
+		for i, d := range dirs {
+			if b, err := os.ReadFile(filepath.Join(d, "refs-seen.json")); err != nil || string(b) != fmt.Sprintf(`{"side":"%d"}`, i) {
+				t.Errorf("blocked %d: side %d is %q, %v", blocked, i, b, err)
+			}
 		}
+	}
+}
+
+// A refusal that cannot be read is not a refusal that is not there.
+func TestAnUnreadableOldOutboxHoldsEveryWrite(t *testing.T) {
+	for _, part := range []string{"", "tracks", "tracks/%s.json"} {
+		t.Run(part, func(t *testing.T) {
+			main, wt, id, remote := twoTrees(t)
+			link := olderBuild(t, linked(t, wt))
+			conflict(t, main, link, id)
+			queueEdit(t, wt, id, "bob's second", "repeated")
+			path := filepath.Join(link.syncer.Box.Dir, filepath.FromSlash(strings.Replace(part, "%s", id, 1)))
+			locked(t, path)
+
+			now := at(t, link.dir)
+			if _, err := now.syncer.Flush(); err == nil || !strings.Contains(err.Error(), "taking over") {
+				t.Errorf("want an error that says why, got %v", err)
+			}
+			hasAdas(t, remote, id)
+			if err := os.Chmod(path, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := now.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
+				t.Errorf("readable again: want a refusal, got %+v, %v", got, err)
+			}
+			hasAdas(t, remote, id)
+		})
 	}
 }
 

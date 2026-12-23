@@ -37,7 +37,11 @@ func Adopt(from, to string, mergeEpic func(older, newer Entry) []byte) error {
 		return err
 	}
 	old, box := &Box{Dir: filepath.Join(from, "outbox")}, &Box{Dir: filepath.Join(to, "outbox")}
-	if old.any() {
+	files, err := old.files()
+	if err != nil {
+		return err
+	}
+	if len(files) > 0 {
 		if err := box.adopt(old, mergeEpic); err != nil {
 			return err
 		}
@@ -49,14 +53,35 @@ func Adopt(from, to string, mergeEpic func(older, newer Entry) []byte) error {
 // boxDirs are the folders of a box Adopt empties.
 var boxDirs = []string{string(KindTicket), milestoneDir, string(KindMilestone), string(KindEpic), trackDir}
 
-// any reports whether the box holds a write or a track.
-func (b *Box) any() bool {
+// files lists every write and track of the box.
+func (b *Box) files() ([]string, error) {
+	var out []string
 	for _, d := range append([]string{""}, boxDirs...) {
-		if m, _ := os.ReadDir(filepath.Join(b.Dir, d)); slices.ContainsFunc(m, isEntry) {
-			return true
+		dir := filepath.Join(b.Dir, d)
+		entries, err := os.ReadDir(dir)
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+				out = append(out, filepath.Join(dir, e.Name()))
+			}
 		}
 	}
-	return false
+	return out, nil
+}
+
+// readable fails on the first file that cannot be read. Everything else in this
+// package takes such a file for one that is not there, and here that would drop
+// a refusal.
+func (b *Box) readable() error {
+	files, err := b.files()
+	for _, f := range files {
+		if _, err := os.ReadFile(f); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return err
 }
 
 func (b *Box) adopt(old *Box, mergeEpic func(older, newer Entry) []byte) error {
@@ -73,6 +98,11 @@ func (b *Box) adopt(old *Box, mergeEpic func(older, newer Entry) []byte) error {
 	}
 	defer unlock()
 
+	for _, side := range []*Box{old, b} {
+		if err := side.readable(); err != nil {
+			return err
+		}
+	}
 	entries, err := old.List()
 	if err != nil {
 		return err
@@ -302,5 +332,3 @@ func uniteMaps(older, newer map[string]any) map[string]any {
 	}
 	return out
 }
-
-func isEntry(d fs.DirEntry) bool { return !d.IsDir() && strings.HasSuffix(d.Name(), ".json") }

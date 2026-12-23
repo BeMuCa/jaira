@@ -19,22 +19,37 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T11:25:10Z
-updated-at: 2026-12-23T17:55:19Z
+updated-at: 2026-12-23T18:12:13Z
 updated-by: Sascha
-claimed-by: NX2CFP-142523
-claimed-at: 2026-12-23T16:30:25Z
-outcome-what: "Die Ablage eines Worktrees haengt am aufgeloesten Pfad; was eine aeltere jaira unter dem Symlink abgelegt hat, uebernimmt outbox.Adopt beim ersten Befehl ueber ihn, Sammeldateien daneben werden vereint, ein strittiges Loeschen wird gemeldet statt gesendet."
+claimed-by: NX2CFP-532193
+claimed-at: 2026-12-23T18:02:22Z
+outcome-what: "Die Ablage eines Worktrees haengt am aufgeloesten Pfad; was eine aeltere jaira unter dem Symlink abgelegt hat, uebernimmt outbox.Adopt beim ersten Befehl ueber ihn, Sammeldateien daneben werden vereint, ein strittiges Loeschen wird gemeldet statt gesendet. Ist die alte Ablage nicht lesbar, wird nichts geschrieben oder gesendet."
 outcome-why: "Zwei Schreibweisen ergaben zwei Outboxen: eine Ablehnung in der einen war der anderen unbekannt, und die Wiederholung ging ueber die fremde Aenderung."
 outcome-resolves: "Ein Worktree hat genau eine Ablage, ueber echten Pfad wie Symlink; ungesendete und abgelehnte Aenderungen bleiben erhalten."
-review-summary: none
-review-gaps: "none: dritte Runde liest nur die Behebung; contests() ersetzt zwei Pruefungen an zwei Stellen"
-test-verdict: "fail: TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther ist zeitabhaengig rot (4 von 80)"
-hunt-verdict: "fail: bughunt done at 00c8c62fe, 1 Blocker (nur der Test), 2 kleine Kanten"
-round: 4
-back-from: testing
+review-summary: "Der Ordner, in dem jaira ungesendete und abgelehnte Änderungen eines Checkouts ablegt, heißt jetzt nach dem aufgelösten Pfad. Echter Pfad und Symlink treffen deshalb dieselbe Ablage, und eine Ablehnung gilt unter beiden. Was eine ältere jaira unter dem Symlink abgelegt hat, übernimmt der erste Befehl über diesen Symlink (core/outbox/adopt.go): bei zwei Änderungen an einem Ticket bleibt die jüngere mit dem älteren Vergleichsstand, der ältere Text liegt unter outbox/refused; Epics und Sammeldateien werden vereint. Lag in einer Ablage eine Ablehnung und wartete in der anderen eine Änderung, wird diese vor dem Senden mit dem Remote verglichen statt einfach gesendet. Scheitert die Übernahme mit einem Fehler, schreibt und sendet jaira nichts."
+review-gaps: |-
+  note: edge: fix-now: core/outbox/adopt.go any() und adoptTrack, core/outbox/track.go track() - ein Lesefehler in der alten Ablage gilt als "nichts da". Ist der alte Ordner outbox, sein Ordner tracks oder die Track-Datei nicht lesbar (z.B. nach einem Lauf mit sudo), geht die Ablehnung verloren, die Track-Datei wird sogar gelöscht, und die in der anderen Ablage wartende Änderung überschreibt die fremde auf dem Remote. Mit chmod 000 in allen drei Fällen nachgestellt: sent, fremde Änderung weg. Kein Blocker, weil es drei Dinge zugleich braucht: Ablagen einer älteren jaira unter beiden Pfaden, eine offene Ablehnung und falsche Dateirechte. Behebung: in Adopt jeden Lesefehler außer "fehlt" zurückgeben; adopted() hält dann schon heute alles an. Test je Fall.
+  note: edge: fix-now: core/refsync/symlink_test.go TestAnUnreadableCollectionIsLeftForTheNextRun bleibt grün, auch wenn die Prüfung in unite fehlt, weil ein Ordner statt einer unlesbaren Datei benutzt wird. Behebung: eine Datei mit Rechten 000, übersprungen für root und Windows.
+  note: limit: Läuft der erste Befehl nach dem Upgrade über den echten Pfad, kennt jaira den Symlink nicht; eine dort liegende Ablehnung wird erst beim ersten Befehl über den Symlink übernommen. Die Release-Note sagt das.
+  note: limit: Windows und macOS sind nicht ausgeführt, nur go vet für Windows; die CI prüft sie.
+  note: elsewhere: core/refsync/refsync.go mergeRefused - ein älterer wartender Meilenstein-Stand wird in den Ref gemischt, auch wenn derselbe Checkout ihn schon überholt hat; vor dieser Änderung da, new ticket
+test-verdict: "pass: core, cmd, scripts und internal gruen auf c58e57585 (RC=0), -race fuer outbox/refsync/ticket gruen, die vier Uebernahme-Tests 120-mal ohne Fehler, vet fuer Linux, Windows, macOS; DoD 1-6 geprueft; echtes Binary auf e1ef4076e: ueber den Symlink abgelehnt, ueber den echten Pfad rc=3, fremde Aenderung bleibt auf dem Remote, zwei gleichzeitige Notizen ueber beide Pfade kommen an"
+hunt-verdict: "pass: bughunt done at c58e57585, 0 Blocker, 1 change (Kante in einem Test, Notiz), 0 pre-existing"
+round: 5
+back-from: review
 back-by: lane
 back-count: 1
 question: ""
+review-verdict: "accept: DoD 1 bis 6 erfüllt, alle Tests grün, kein Blocker; zwei kleine Kanten gehen vorher einmal zurück (fix-now)"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: core/outbox/adopt.go any() und adoptTrack, core/outbox/track.go track() - ein Lesefehler in der alten Ablage gilt als "nichts da". Ist der alte Ordner outbox, sein Ordner tracks oder die Track-Datei nicht lesbar (z.B. nach einem Lauf mit sudo), geht die Ablehnung verloren, die Track-Datei wird sogar gelöscht, und die in der anderen Ablage wartende Änderung überschreibt die fremde auf dem Remote. Mit chmod 000 in allen drei Fällen nachgestellt: sent, fremde Änderung weg. Kein Blocker, weil es drei Dinge zugleich braucht: Ablagen einer älteren jaira unter beiden Pfaden, eine offene Ablehnung und falsche Dateirechte. Behebung: in Adopt jeden Lesefehler außer "fehlt" zurückgeben; adopted() hält dann schon heute alles an. Test je Fall.
+  note: edge: fix-now: core/refsync/symlink_test.go TestAnUnreadableCollectionIsLeftForTheNextRun bleibt grün, auch wenn die Prüfung in unite fehlt, weil ein Ordner statt einer unlesbaren Datei benutzt wird. Behebung: eine Datei mit Rechten 000, übersprungen für root und Windows.
+  note: limit: Läuft der erste Befehl nach dem Upgrade über den echten Pfad, kennt jaira den Symlink nicht; eine dort liegende Ablehnung wird erst beim ersten Befehl über den Symlink übernommen. Die Release-Note sagt das.
+  note: limit: Windows und macOS sind nicht ausgeführt, nur go vet für Windows; die CI prüft sie.
+  note: elsewhere: core/refsync/refsync.go mergeRefused - ein älterer wartender Meilenstein-Stand wird in den Ref gemischt, auch wenn derselbe Checkout ihn schon überholt hat; vor dieser Änderung da, new ticket
+review-check: "1. Im Worktree dieses Tickets: D=$(mktemp -d); go build -o $D/jaira ./cmd/jaira; export JAIRA_HOME=$D/home  2. git init -q --bare $D/remote.git; git clone -q $D/remote.git $D/real; ln -s $D/real $D/link  3. cd $D/real; $D/jaira init; git remote set-url origin $D/weg.git (der Remote ist jetzt nicht erreichbar)  4. cd $D/link; $D/jaira create \"Probe\" - jaira meldet, dass das Ticket nicht gesendet wurde und wartet  5. ls $D/home/state - genau ein Ordner, real-..., keiner mit link-...  6. cd $D/real; git remote set-url origin $D/remote.git; $D/jaira fetch  7. git ls-remote $D/remote.git - eine Zeile refs/jaira/tickets/...: die über den Symlink geschriebene Änderung ging über den echten Pfad hinaus  8. unset JAIRA_HOME  9. Die Ablehnung und die Übernahme einer alten Ablage brauchen zwei Personen und eine alte jaira, dafür im Worktree: go test ./core/refsync -run \"Refus|TakenOver|TakingOver|Spelling\" - Ausgabe ok"
+stop-after-fix: ""
 ---
 
 # Ein Worktree unter zwei Pfadschreibweisen hat zwei Outboxen, und eine abgelehnte Aenderung ueberschreibt beim zweiten Versuch die fremde
@@ -50,9 +65,9 @@ question: ""
 - [x] Release-Note in core/release/notes/<ID>.md
   proof: core/release/notes/W09T8X.md
 - [x] Annahmeregel: eine unnoetige Ablehnung ist besser als ein stilles Ueberschreiben; der Text einer ungesendeten Aenderung bleibt immer in der Queue oder unter outbox/refused
-  proof: core/outbox/adopt.go adoptEntry (Keep, Contested), core/refsync/send.go send; core/refsync/symlink_test.go TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther
+  proof: core/outbox/adopt.go adoptEntry (Keep), contests, readable; core/refsync/send.go send; core/refsync/symlink_test.go TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther, TestAnUnreadableOldOutboxHoldsEveryWrite
 - [x] Randfaelle der Uebernahme haben Tests: Abbruch auf halbem Weg und zweiter Lauf, zwei Prozesse gleichzeitig, offene Ablehnung in der einen und wartender Eintrag in der anderen Ablage, Epics in beiden, ueber die andere Schreibweise schon weitergeschriebener Stand
-  proof: core/refsync/symlink_test.go TestTakingOverAtOnceOrAgainLosesNothing, TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther, TestTwoEditsOfOneEpicAreUnited, TestAWriteTheTreeHasMovedOnFromIsNotSentOverTheNewerOne, TestFilesBesideTheOutboxAreTakenOver
+  proof: core/refsync/symlink_test.go TestTakingOverAtOnceOrAgainLosesNothing, TestADeleteTakenOverInTwoRunsIsStillSent, TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther, TestTwoEditsOfOneEpicAreUnited, TestAWriteTheTreeHasMovedOnFromIsNotSentOverTheNewerOne, TestFilesBesideTheOutboxAreTakenOver
 
 ## Options
 
@@ -99,3 +114,13 @@ question: ""
 - **2026-12-23 17:49 · Sascha** — bughunt: done at 00c8c62fe - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/outbox/adopt.go core/outbox/outbox.go core/outbox/track.go core/refsync/epic.go core/refsync/refsync.go core/refsync/send.go core/refsync/symlink_test.go core/release/notes/W09T8X.md core/ticket/store.go internal/cli/refs.go
 - **2026-12-23 17:50 · Sascha** — Frage an den Teamlead, dritte Rueckgabe aus testing. Fund der dritten Runde: BLOCKER symlink_test.go:122, der Test ist rot, wenn beide Writes in verschiedene Sekunden fallen (4 von 80), der Produktcode ist dort richtig; KANTE adopt.go:85, nach Abbruch auf halbem Weg wird ein Loeschen unnoetig abgelehnt; KANTE adopt.go:241, eine nur gerade nicht lesbare Sammeldatei gilt als kaputt. Einschaetzung: die Schleife endet, die DoD stimmt; je Runde weniger, zuletzt kein Fehler im Produktcode, der etwas verliert. 1) (Recommended) eine Runde: Test ohne Sekundenabhaengigkeit, beide Kanten in wenigen Zeilen, Jagd nur ueber diese Behebung. 2) nur den Test beheben, die Kanten bleiben Notizen. 3) an die Person.
 - **2026-12-23 17:50 · Sascha** — decision (teamlead 2026-12-23): eine letzte kleine Runde. 1. Der Test haengt nicht mehr von der Uhr ab. 2. adopt.go:241: nur eine fehlende oder nicht lesbar geparste Datei gilt als leer, bei jedem anderen Lesefehler bleiben beide Seiten unveraendert liegen und der naechste Lauf versucht es wieder. 3. adopt.go:85: nur beheben, wenn es durch Umstellen der Schritte oder wenige Zeilen geht, sonst bleibt es als 'note: limit:', denn es braucht einen Abbruch genau zwischen zwei Schritten einer einmaligen Uebernahme und verliert nichts. Kein neuer Mechanismus. Findet die Jagd danach nur noch Kanten in adopt.go ohne Datenverlust, werden sie Notizen und das Ticket geht weiter; nur ein Blocker haelt es noch an.
+- **2026-12-23 17:55 · Sascha** — waiting: letzte Bugjagd und voller Testlauf since 18:55
+- **2026-12-23 18:00 · Sascha** — bughunt: change: core/refsync/symlink_test.go:479 - class: a test whose stand-in for an unreadable file is a directory never reaches the guard it is meant to hold; example: TestAnUnreadableCollectionIsLeftForTheNextRun passes with the adopt.go from before the fix as well: with blocked 0 WalkDir (adopt.go:222) walks into the directory, unite is never called and the empty directory is removed, with blocked 1 the old code's os.Rename onto a directory failed anyway; the product code is right (an old refs-seen.json of mode 000 stays, the one here is unchanged), but a return of the fault would not be noticed; an edge, no wrong result; blame: c58e57585; ran: in a scratch copy the test against adopt.go of 00c8c62fe (PASS) and with the errFrom guard removed (PASS, while a mode-000 file is then deleted)
+- **2026-12-23 18:00 · Sascha** — hunt report: 1 finding, 1 change (an edge in a test, no blocker), as a note on W09T8X | nothing read whole, follow-up hunt: diff since 00c8c62fe in core/outbox/adopt.go and core/refsync/symlink_test.go, with track.go, outbox.go and send.go for the call paths; the other listed files have no diff; the takeover and refusal tests ran 8 times without a failure, TestADeleteTakenOverInTwoRunsIsStillSent is red on the old adopt.go as it should be | not checked: Windows and macOS, only Linux here; the full suite and -race were not run; the hunter ran jaira show unfiltered before the skill was loaded and knew the goal, the outcome and the earlier findings, so the look was not unbiased
+- **2026-12-23 18:00 · Sascha** — bughunt: done at c58e57585 - 1 findings (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/outbox/adopt.go core/outbox/outbox.go core/outbox/track.go core/refsync/epic.go core/refsync/refsync.go core/refsync/send.go core/refsync/symlink_test.go core/release/notes/W09T8X.md core/ticket/store.go internal/cli/refs.go
+- **2026-12-23 18:01 · Sascha** — testing: note: edge: core/refsync/symlink_test.go TestAnUnreadableCollectionIsLeftForTheNextRun haelt die Pruefung in unite nicht fest (gruen auch ohne sie); der Produktcode ist richtig. Bleibt nach der Entscheidung des Teamleads eine Notiz.
+- **2026-12-23 18:01 · Sascha** — waiting: Review (frischer Agent) since 19:01
+- **2026-12-23 18:09 · Sascha** — review: done at c58e57585
+- **2026-12-23 18:09 · Sascha** — review: fix-now: 1. core/outbox/adopt.go any()/adoptTrack: jeden Lesefehler der alten Ablage außer 'fehlt' zurückgeben (Ordner outbox, Ordner tracks, einzelne Track-Datei) statt ihn als leer zu lesen; sonst geht die Ablehnung verloren und die wartende Änderung überschreibt die fremde. Nachgestellt in core/refsync: conflict() über den Symlink, queueEdit über den echten Pfad, chmod 000, Flush meldet sent. 2. TestAnUnreadableCollectionIsLeftForTheNextRun mit einer Datei ohne Leserechte statt eines Ordners, damit er ohne die Prüfung in unite rot wird.
+- **2026-12-23 18:10 · Sascha** — stop-after-fix gesetzt: die Behebung der zwei fix-now-Notizen ist klein und aendert weder Sperren noch einen Parser, nur die Weitergabe von Lesefehlern.
+- **2026-12-23 18:11 · Sascha** — stop-after-fix wieder geloescht: der Teamlead verlangt die Jagd nach dem letzten Code-Commit, sie laeuft also auch ueber diese Behebung.
