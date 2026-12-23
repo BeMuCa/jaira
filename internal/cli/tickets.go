@@ -190,10 +190,11 @@ func branchTicket(s *ticket.Store) (id, branch string) {
 // it follows, or nothing. A follow-up does not inherit the board, since its
 // subject decides that, but a wrong one runs through lanes written for other
 // work, and nobody notices until they look at that board.
-func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, board string, chosen bool) string {
+func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, chosen bool) string {
 	if t.Follows == "" || len(lane.Boards(s.Root)) == 0 {
 		return ""
 	}
+	board := lane.BoardOf(t)
 	src, err := s.Load(t.Follows)
 	if err != nil || lane.BoardOf(src) == board {
 		return ""
@@ -449,7 +450,7 @@ follows is on another one.`,
 			targetLane, _ := lanes.Get(target)
 			skipped, emptyInputs := skippedByCreate(lanes, t, targetLane)
 			// On stderr, so an agent reading --json is told as well.
-			if note := followsAcrossBoards(s, t, board, cmd.Flags().Changed("board")); note != "" {
+			if note := followsAcrossBoards(s, t, cmd.Flags().Changed("board")); note != "" {
 				fmt.Fprintln(cmd.ErrOrStderr(), note)
 			}
 			if g.jsonOut {

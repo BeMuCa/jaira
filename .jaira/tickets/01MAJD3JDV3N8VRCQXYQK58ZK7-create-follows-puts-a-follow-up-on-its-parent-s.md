@@ -1,7 +1,7 @@
 ---
 id: 01MAJD3JDV3N8VRCQXYQK58ZK7
 title: "jaira create says nothing about the board, so follow-ups pile up on the wrong one"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 goal: "A ticket created with --follows lands on the board its subject belongs to, and the person sees which board it went to and why; a repo with a code board and a docs board does not silently fill the docs board with code bugs."
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T21:32:21Z
-updated-at: 2026-12-23T21:49:34Z
+updated-at: 2026-12-23T21:50:21Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-3642598
@@ -26,6 +26,8 @@ claimed-at: 2026-12-23T21:35:07Z
 outcome-what: "jaira create names the board in its confirmation where the repo has several, and says on stderr when a follow-up is on another board than the ticket it follows, with the set line that moves it; seven skills/lane prompts tell agents to choose the board by subject"
 outcome-why: "--follows does not carry the board over and create said nothing about the board, so follow-ups piled up on the wrong one unnoticed"
 outcome-resolves: "1: followsAcrossBoards on stderr, --json too; 2: [board x] in the Created line; 3: worker, bughunt, dispatcher, signoff, acceptance, jaira skills and testing lane; 4: core/release/notes/K58ZK7.md. Checked: errors (unloadable parent gives no note, ticket is written), input (explicit default, one board, no parent); concurrency and permissions unchanged"
+review-summary: none
+review-gaps: "followsAcrossBoards reads the board off the ticket instead of taking it as a parameter; kept the skills' sentence repeated per file, each is loaded on its own"
 ---
 
 # create --follows puts a follow-up on its parent's board, so code findings pile up on a docs board
