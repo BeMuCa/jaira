@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:32:58Z
+updated-at: 2026-12-23T16:33:03Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -45,6 +45,7 @@ claimed-at: 2026-12-23T16:30:26Z
 
 - [ ] Ursache auf echtem Windows nachstellen und Haltezeit messen
 - [ ] TestSpawnOffsetLock auf Hook-Marken umstellen
+- [ ] Test unter Linux und auf Windows (Git Bash) laufen lassen, Gegenprobe ohne 9>&-
 
 ## Progress
 - **2026-12-23 11:12 · Sascha** — Wieder aufgetreten am 2026-12-23 in PR #298 (test (windows-latest 0/3), Job 158525276546): role_test.go:1877, spawn.sh wartete 5m1.5s nach einem getoeteten spawn.sh. Der PR aendert spawn.sh nicht, die Ursache ist also aelter.
