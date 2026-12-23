@@ -207,6 +207,8 @@ type Sync struct {
 	FetchError string    `json:"fetch_error,omitzero"`
 	LastPush   time.Time `json:"last_push,omitzero"`
 	PushError  string    `json:"push_error,omitzero"`
+	// Refused are the writes somebody else beat, a line each with what to do.
+	Refused []string `json:"refused,omitempty"`
 }
 
 // Server serves the API and the embedded page.
@@ -216,6 +218,9 @@ type Server struct {
 	// queued. Either may be nil on a board with no remote.
 	Fetch func() error
 	Push  func() error
+	// Refused lists the writes the remote refused that nobody has dealt with;
+	// nil on a board with no remote. Asked for with every sync record.
+	Refused func() []string
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -230,8 +235,12 @@ type Server struct {
 // SyncState returns a copy of the sync record.
 func (s *Server) SyncState() Sync {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.sync
+	st := s.sync
+	s.mu.Unlock()
+	if s.Refused != nil {
+		st.Refused = s.Refused()
+	}
+	return st
 }
 
 // FetchNow runs one fetch and records its outcome. It is what the background

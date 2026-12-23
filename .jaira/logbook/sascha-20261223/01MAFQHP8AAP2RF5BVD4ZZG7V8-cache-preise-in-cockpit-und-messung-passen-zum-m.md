@@ -1,7 +1,7 @@
 ---
 id: 01MAFQHP8AAP2RF5BVD4ZZG7V8
 title: "Cache-Preise in Cockpit und Messung passen zum Modell, das gerade laeuft"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,23 +18,42 @@ tags:
   - cockpit
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 792276c839f20331a1a9f6d06bcb2e8e97c52d8e
+  - 1fead7211e33b7071044401496c37ae0ce6fc68c
 created-at: 2026-12-22T20:37:06Z
-updated-at: 2026-12-23T09:57:58Z
+updated-at: 2026-12-23T10:59:07Z
 updated-by: Sascha
-claimed-by: NX2CFP-2049175
-claimed-at: 2026-12-23T09:30:20Z
+claimed-by: NX2CFP-3170469
+claimed-at: 2026-12-23T10:05:21Z
 outcome-what: Kalt-Cache-Frage im Cockpit rechnet mit Listenpreis des laufenden Modells und der erkannten Cache-Laufzeit; cost_eq in Cockpit und metrics.sh rechnet Lesen nach Modell und Schreiben nach Laufzeit; beides aus einer Tabelle hooks/prices.ts
 outcome-why: "Feste Zahlen (5 Dollar, 1,25, 0,1) passten zu keinem aktuellen Modell: die Warnung nannte zu wenig, Cache-Lesen erschien doppelt so teuer"
 outcome-resolves: "DoD 1-7; geprueft: Modellnamen in allen Schreibweisen, unbekanntes Modell, fehlende Laufzeit, alte Zeilen unveraendert, fehlende Tabelle bricht metrics.sh ab"
-review-summary: none
-review-gaps: "Vier Durchgaenge ueber den Diff: nichts entfernt. Usage-Typ liegt nur noch in prices.ts; metrics.sh zaehlt in jq noch einmal, was costEq in TypeScript zaehlt - bewusst, ein Mod-Modul laeuft nicht in jq; gemeinsame Tabelle und gemeinsame Fallliste halten beide zusammen. Schon vorher da und liegen gelassen: doppelter Schluessel in hooks/texts.ts:279."
-test-verdict: "pass: go test -count=1 -race ./... und claude plugin test (1157) gruen (Ergebnis siehe Lauf), DoD 1-7 im Baum geprueft; metrics.sh auf echtem Opus-5.6-Transkript: 24+95918*1,25+858381*0,05 = 162840 wie erwartet; ohne oder mit leerer Preistabelle Exit 1, alte metrics.csv unveraendert; zwei Schreiber: das Schreiben von metrics.csv selbst ist nicht geaendert"
-hunt-verdict: "fail: 2 change-Blocker (Modell-Id mit Punkt trifft das Hauptmodell; Zug mit mehreren Modellen zaehlt ganz am letzten)"
+review-summary: "Das Cockpit fragt vor dem Senden in einen kalten Cache jetzt mit einem Betrag, der zum laufenden Modell passt: Listenpreis des Modells mal 2 bei einer Stunde Cache-Laufzeit, mal 1,25 bei fuenf Minuten. Die Laufzeit meldet Claude Code selbst. Ein selbst gesetztes usdPerMTok geht vor; bei einem unbekannten Modell rechnet es mit 5 Dollar und sagt das dazu. cost_eq in ~/.jaira/metrics.csv und in scripts/lane-eval/metrics.sh zaehlt jede Antwort mit dem Lesefaktor ihres Modells und dem Schreibfaktor ihrer Laufzeit. Alle Zahlen stehen in einer Tabelle, hooks/prices.ts, die beide lesen, und eine gemeinsame Fallliste prueft beide. Alte Zeilen bleiben stehen."
+review-gaps: |-
+  note: limit: Fast Mode (doppelter Preis) zaehlt nicht mit, weil Claude Code das einem Mod nicht meldet; steht so in hooks/prices.ts
+  note: limit: der hoehere Preis von Haiku 5.5 ueber 100.000 Token gilt nur fuer den Betrag in der Warnung, nicht fuer cost_eq; steht so in docs/LANE-EVAL.md
+  note: elsewhere: hooks/register.tsx session.end - totals wird nie zurueckgesetzt, nach /clear zaehlt die naechste Zeile in metrics.csv die alte Sitzung noch einmal mit; vor diesem Ticket da, new ticket
+  note: elsewhere: hooks/register.tsx writeMetrics - liest und schreibt ~/.jaira/metrics.csv ohne Sperre, und jeder Lesefehler gilt als leere Datei; zwei zugleich endende Sitzungen verlieren eine Zeile, ein Lesefehler die ganze Historie; vor diesem Ticket da, new ticket
+test-verdict: "pass: Runde 2: claude plugin test 1168 gruen (RC=0), go test scripts, core/mod, core/shipped gruen, Runde 1 voller go test -race gruen (RC=0); DoD 1-7 im Baum geprueft; metrics.sh auf echtem Opus-5.6-Transkript 162840 wie von Hand gerechnet, ohne oder mit leerer Preistabelle Exit 1 und alte metrics.csv unveraendert; turn.step live mit claude -p: zwei Antworten, Summe gleich dem Zug; das Schreiben von metrics.csv selbst ist nicht geaendert"
+hunt-verdict: "pass: bughunt done at 1fead7211, 0 change, 0 pre-existing; aus Runde 1 bleiben 2 pre-existing als Notiz fuer die Person (/clear zaehlt doppelt, gleichzeitiges Schreiben von metrics.csv)"
 round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+review-verdict: "accept: DoD 1-7 erfuellt, kein Defekt in der Aenderung gefunden; alle Preise am 23.12.2026 gegen die Preisseite geprueft"
+review-round: 2
+review-check: |-
+  1. cd /home/alex/projects/.worktrees/jaira-zzg7v8
+  2. claude plugin test core/mod/builtin/jaira-cockpit 2>&1 | grep -E "names what the write costs|pass$|fail$" - vier Zeilen (pass) "names what the write costs", darunter 0 fail. Dauert gut eine Minute. Die Tests vergleichen den Text der Frage: 400.000 Token auf Opus 5.6 kosten 3,20 Dollar bei einer Stunde und 2,00 Dollar bei fuenf Minuten.
+  3. go test -count=1 ./scripts -run TestLaneEvalCostEq - Ausgabe beginnt mit ok: metrics.sh rechnet jeden Fall wie das Cockpit.
+  4. https://platform.claude.com/docs/en/about-claude/pricing oeffnen und die Zeile Opus 5.6 ansehen: Input 4 Dollar, 1h Cache Write 8 Dollar. Dieselbe 4 steht bei claude-opus-5-6 in core/mod/builtin/jaira-cockpit/hooks/prices.ts.
+  Die Frage selbst laesst sich nicht schnell von Hand ausloesen: der Cache muss auf einem Abo erst eine Stunde kalt werden.
+review-verdict-gaps: |-
+  note: limit: Fast Mode (doppelter Preis) zaehlt nicht mit, weil Claude Code das einem Mod nicht meldet; steht so in hooks/prices.ts
+  note: limit: der hoehere Preis von Haiku 5.5 ueber 100.000 Token gilt nur fuer den Betrag in der Warnung, nicht fuer cost_eq; steht so in docs/LANE-EVAL.md
+  note: elsewhere: hooks/register.tsx session.end - totals wird nie zurueckgesetzt, nach /clear zaehlt die naechste Zeile in metrics.csv die alte Sitzung noch einmal mit; vor diesem Ticket da, new ticket
+  note: elsewhere: hooks/register.tsx writeMetrics - liest und schreibt ~/.jaira/metrics.csv ohne Sperre, und jeder Lesefehler gilt als leere Datei; zwei zugleich endende Sitzungen verlieren eine Zeile, ein Lesefehler die ganze Historie; vor diesem Ticket da, new ticket
 ---
 
 # Cache-Preise in Cockpit und Messung passen zum Modell, das gerade laeuft
@@ -91,7 +110,20 @@ back-count: 1
 - **2026-12-23 09:52 · Sascha** — hunt report: 5 findings, 2 of them change (both blocker by the rule: a wrong result), all as notes on ZZG7V8 | read whole: prices.ts, cache.ts, metrics.ts, register.tsx, plugin.json, metrics.sh, lane_eval_metrics_test.go, cost-cases.ts, prices.test.ts, the release note; read as a diff only: README.md, docs/LANE-EVAL.md, texts.ts, board.test.ts, shipped.sha256 (by its test). Price table compared with the pricing page of 23.12.2026: every row matches. claude plugin test 1157 pass, TestLaneEvalCostEq ok | not checked: a live turn with a model fallback, a live gateway with a dotted model id, two sessions ending at once. The hunter saw the ticket text (jaira show in full) before the role was loaded, so this was not a hunt blind to the story
 - **2026-12-23 09:53 · Sascha** — bughunt: done at 792276c83 - 5 findings (2 change, 3 pre-existing) in 15 files, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/.claude-plugin/plugin.json core/mod/builtin/jaira-cockpit/hooks/cache.ts core/mod/builtin/jaira-cockpit/hooks/metrics.ts core/mod/builtin/jaira-cockpit/hooks/prices.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/cost-cases.ts core/mod/builtin/jaira-cockpit/tests/prices.test.ts core/release/notes/ZZG7V8.md core/shipped/shipped.sha256 docs/LANE-EVAL.md scripts/lane-eval/metrics.sh scripts/lane_eval_metrics_test.go
 - **2026-12-23 09:57 · Sascha** — Runde 2, beide change-Funde der Bug-Suche behoben: (1) Modell-Id: Version auch mit Punkt; nach dem Schluessel sind nur bekannte Endungen erlaubt (Datum, [1m], @, :, -v1, -latest), alles andere gilt als unbekannt und die Frage sagt es. (2) Verbrauch zaehlt jetzt pro Antwort (turn.step) statt pro Zug. Live mit claude -p geprueft: zwei Antworten, je eigenes Modell und eigene Laufzeit-Aufteilung, Summe gleich dem Zug. Nebenbei behoben: peak_context (Fund pre-existing metrics.ts:35), der Wert ist jetzt die letzte Antwort allein. Offen fuer die Person: /clear zaehlt die alte Sitzung noch einmal, und zwei gleichzeitig endende Sitzungen koennen eine Zeile in metrics.csv verlieren - beides vor diesem Ticket da.
+- **2026-12-23 09:58 · Sascha** — waiting: second bug hunt (subagent) since 10:58
+- **2026-12-23 10:04 · Sascha** — hunt report: 0 findings in the changes since 792276c83 | no file read whole this round (no new file); read as a diff: metrics.ts, prices.ts, register.tsx (turn.step, turn.complete), board.test.ts, cost-cases.ts, prices.test.ts, the release note, metrics.sh; shipped.sha256 only by its test. claude plugin test 1168 pass, go tests of scripts (LaneEval), core/shipped, core/mod, core/release ok; 14 model ids resolve the same in the table's pattern under node and jq | not checked: a live turn with a model fallback or an interrupted answer (only the claude-code types 2.1.357 read), a live gateway with a dotted id. The hunter saw the ticket text (jaira show in full) before the role was loaded, so this was not a hunt blind to the story
+- **2026-12-23 10:04 · Sascha** — bughunt: done at 1fead7211 - 0 findings (0 change, 0 pre-existing) in 8 files read as a diff, follow-up hunt since 792276c83; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/.claude-plugin/plugin.json core/mod/builtin/jaira-cockpit/hooks/cache.ts core/mod/builtin/jaira-cockpit/hooks/metrics.ts core/mod/builtin/jaira-cockpit/hooks/prices.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/cost-cases.ts core/mod/builtin/jaira-cockpit/tests/prices.test.ts core/release/notes/ZZG7V8.md core/shipped/shipped.sha256 docs/LANE-EVAL.md scripts/lane-eval/metrics.sh scripts/lane_eval_metrics_test.go
+- **2026-12-23 10:04 · Sascha** — waiting: review (fresh agent) since 11:04
+- **2026-12-23 10:10 · Sascha** — review: done at 1fead7211
+- **2026-12-23 10:10 · Sascha** — report: Kalt-Cache-Warnung und cost_eq rechnen mit Modell und Cache-Laufzeit aus einer Tabelle (hooks/prices.ts); peak_context stimmt jetzt auch | signoff, context 245k of 1000k, cache warm 60 min | offen: Annahme durch die Person; 2 Notizen vor diesem Ticket da (/clear zaehlt doppelt, metrics.csv ohne Sperre), kein Ticket angelegt; After-done-Punkt 'by Haiku' ansehen
+- **2026-12-23 10:50 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: Fast Mode (doppelter Preis) zaehlt nicht mit, weil Claude Code das einem Mod nicht meldet; steht so in hooks/prices.ts
+- note: limit: der hoehere Preis von Haiku 5.5 ueber 100.000 Token gilt nur fuer den Betrag in der Warnung, nicht fuer cost_eq; steht so in docs/LANE-EVAL.md
+- note: elsewhere: hooks/register.tsx session.end - totals wird nie zurueckgesetzt, nach /clear zaehlt die naechste Zeile in metrics.csv die alte Sitzung noch einmal mit; vor diesem Ticket da, new ticket
+- note: elsewhere: hooks/register.tsx writeMetrics - liest und schreibt ~/.jaira/metrics.csv ohne Sperre, und jeder Lesefehler gilt als leere Datei; zwei zugleich endende Sitzungen verlieren eine Zeile, ein Lesefehler die ganze Historie; vor diesem Ticket da, new ticket
+- **2026-12-23 10:50 · Sascha** — cockpit: accepted by the person, signoff -> done
 
 ## After done
 
-- [ ] Von 0E2HAS uebernommen: die Person sieht im installierten Cockpit bei 'Held back:' den Zusatz 'by Haiku'. Die andere Haelfte ist belegt: /cockpit report FYHJ39 nannte am 23.12.2026 claude-haiku-5-5
+- [-] Von 0E2HAS uebernommen: die Person sieht im installierten Cockpit bei 'Held back:' den Zusatz 'by Haiku'. Die andere Haelfte ist belegt: /cockpit report FYHJ39 nannte am 23.12.2026 claude-haiku-5-5
+  proof: uebergeben an DY4JXP, das dieselbe Anzeige umbaut; der Blick der Person steht noch aus
