@@ -195,6 +195,52 @@ func TestLanesDiffPrintsACommandThatWorksAnywhere(t *testing.T) {
 	}
 }
 
+// The patch is shown even where it cannot be kept: the directory cannot be made,
+// or the file in it cannot be written. No command is printed then, since the
+// file it names may be missing or hold an older patch.
+func TestLanesDiffShowsThePatchItCannotKeep(t *testing.T) {
+	for _, blocked := range []string{"the directory", "the file"} {
+		t.Run(blocked, func(t *testing.T) {
+			st := newStaleSetup(t)
+			want, err := runCLI(t, st.dir, "lanes", "diff", "testing")
+			if err != nil || want == "" {
+				t.Fatalf("lanes diff: %v\n%s", err, want)
+			}
+			s, err := ticket.Discover(st.dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := filepath.Join(s.StateDir(), "lanes-diff")
+			if err := os.RemoveAll(dir); err != nil {
+				t.Fatal(err)
+			}
+			if blocked == "the directory" {
+				mustWrite(t, dir, []byte("in the way"))
+			} else if err := os.MkdirAll(filepath.Join(dir, "default.testing.patch", "in the way"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			var out string
+			_, stderr := captureStdio(t, func() { out, err = runCLI(t, st.dir, "lanes", "diff", "testing") })
+			if err != nil || out != want {
+				t.Errorf("err %v, patch:\n%s", err, out)
+			}
+			if !strings.Contains(stderr, "could not be kept") || strings.Contains(stderr, "git -C") {
+				t.Errorf("stderr:\n%s", stderr)
+			}
+
+			_, stderr = captureStdio(t, func() { out, err = runCLI(t, st.dir, "lanes", "diff", "testing", "--json") })
+			var m map[string]any
+			if err != nil || json.Unmarshal([]byte(out), &m) != nil {
+				t.Fatalf("--json: %v\n%s", err, out)
+			}
+			if m["diff"] != want || m["patch_file"] != "" || !strings.Contains(stderr, "could not be kept") {
+				t.Errorf("--json: %v\nstderr: %s", m, stderr)
+			}
+		})
+	}
+}
+
 func TestOneStrayLineEndDoesNotTurnThePatch(t *testing.T) {
 	for in, want := range map[string]bool{"": false, "a\nb\nc\n": false, "a\r\nb\nc\n": false, "a\r\nb\r\nc\n": true, "a\r\nb\r\n": true} {
 		if got := mostlyCRLF([]byte(in)); got != want {
