@@ -2212,8 +2212,16 @@ func TestThirdSendBackRuleReadsTheSameEverywhere(t *testing.T) {
 			t.Errorf("jaira-worker does not say %q", w)
 		}
 	}
-	if !strings.Contains(texts["jaira-dispatcher"], `"The third send-back"`) {
-		t.Error("jaira-dispatcher does not point at the worker's section")
+	// The last two: "How you ask" sends questions up, and names the exception
+	// both times, or it contradicts the rule further down.
+	for _, w := range []string{
+		`"The third send-back"`,
+		"except a third send-back you may decide yourself",
+		"a third send-back you may not decide yourself",
+	} {
+		if !strings.Contains(texts["jaira-dispatcher"], w) {
+			t.Errorf("jaira-dispatcher does not say %q", w)
+		}
 	}
 	lanes, err := lane.Builtins()
 	if err != nil {

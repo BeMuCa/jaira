@@ -212,7 +212,8 @@ lists come on top of the status line, not in place of it.
 asks the person: it writes its question onto the ticket — a `jaira note` with
 numbered options and the one-line `question` field — and stops in its lane.
 `run-lane.sh` notices that and exits 5. Read the note, then handle it exactly
-like a question of your own, by the rules above. When the answer is on the
+like a question of your own, by the rules above — except a third send-back you
+may decide yourself, see "When to stop and hand back". When the answer is on the
 ticket, clear the field with `jaira set <id> question=` and run the same lane
 again with a fresh worker; it reads the answer off the ticket.
 
@@ -223,7 +224,8 @@ other: `jaira note` it onto the ticket, and, when you have a parent, send it
 one line with `SendMessage` — what was decided, on which ticket. Otherwise the
 teamlead works from a stale picture and asks the person the same thing again.
 A question that comes out of your own work — a worker that stopped, a third
-round of one lane — still goes to the parent, not into the tab.
+send-back you may not decide yourself — still goes to the parent, not into the
+tab.
 
 The answer is a decision, so it goes onto the ticket with `jaira note` before
 anything acts on it — the same rule as step 4 above.
