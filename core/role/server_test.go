@@ -314,6 +314,17 @@ func TestServerStartsAWorkerThere(t *testing.T) {
 		t.Errorf("a second worker here: %v %s", err, out)
 	}
 
+	// By its full id it is the same ticket, there and here.
+	const ulid = "01MAH6DX3J94921RAQF2AB12CD"
+	if out, rc := r.run(t, "spawn.sh", "--on", "build", "ab12cd", ulid, "worker", r.here); rc != 3 || !strings.Contains(out, "build/t1") || r.tabs() != 1 {
+		t.Errorf("by its full id: exit %d, %d tabs: %s", rc, r.tabs(), out)
+	}
+	cmd = r.cmd("spawn.sh", "ab12cd", ulid, "worker", r.here)
+	cmd.Env = append(cmd.Env, "HERDR_ENV=1")
+	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "is worked on build") {
+		t.Errorf("a second worker here by its full id: %v %s", err, out)
+	}
+
 	// The limit counts every worker tab there.
 	if out, rc := r.start(t, "EF34GH"); rc != 0 {
 		t.Fatalf("second ticket: exit %d: %s", rc, out)
@@ -480,14 +491,21 @@ func TestServerStartRefusesATicketWorkedOnHere(t *testing.T) {
 	r.nothingThere(t)
 	// Under another branch it is the ticket's all the same.
 	r.git(t, r.here, "worktree", "add", "-q", wt, "-b", "feat/colour")
-	r.git(t, wt, "commit", "-q", "--allow-empty", "-m", "feat(EF34GH, AB12CD): work")
-	if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "has commits here") {
-		t.Errorf("commits on another branch: exit %d: %s", rc, out)
-	}
-	r.git(t, wt, "push", "-q", "origin", "feat/colour")
-	r.git(t, r.here, "worktree", "remove", wt)
-	// Pushed, the worker there goes on from it.
 	r.git(t, r.here, "push", "-q", "origin", "feat/ab12cd")
+	for _, msg := range []string{"feat(EF34GH, AB12CD): work", "Fix(ab12cd): x", "fix: x\n\nRefs 01MAH6DX3J94921RAQF2AB12CD"} {
+		r.git(t, wt, "commit", "-q", "--allow-empty", "-m", msg)
+		if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "has commits here") {
+			t.Errorf("%q on another branch: exit %d: %s", msg, rc, out)
+		}
+		r.git(t, wt, "reset", "-q", "--hard", "HEAD~1")
+	}
+	r.git(t, wt, "checkout", "-q", "--detach")
+	r.git(t, wt, "commit", "-q", "--allow-empty", "-m", "fix(AB12CD): x")
+	if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "has commits here") {
+		t.Errorf("commits on no branch: exit %d: %s", rc, out)
+	}
+	r.git(t, wt, "checkout", "-q", "feat/colour")
+	r.git(t, r.here, "worktree", "remove", wt)
 	// A tab here works it without a branch of its own; a chat about it does not.
 	for _, lane := range []string{"worker", "review", "discuss"} {
 		r.write(t, "src/shop/.git/jaira/panes/p1", "pane=p1\nticket=ab12cd\nlane="+lane+"\nworktree="+r.here+"\n")
@@ -498,6 +516,7 @@ func TestServerStartRefusesATicketWorkedOnHere(t *testing.T) {
 			t.Errorf("a %s tab here: exit %d: %s", lane, rc, out)
 		}
 	}
+	// Pushed, the worker there goes on from it.
 	if out, rc := r.start(t, "AB12CD"); rc != 0 {
 		t.Fatalf("pushed: exit %d: %s", rc, out)
 	}

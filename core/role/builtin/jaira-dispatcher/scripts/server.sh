@@ -72,7 +72,12 @@ field() { sed -n "s/^$1=//p" "$2" 2>/dev/null | head -1; }
 url_id() {
   sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#^([^/:]+):#\1/#; s#/*$##; s#\.git$##' <<<"$1" | tr '[:upper:]' '[:lower:]'
 }
-upper() { printf '%s' "$1" | tr '[:lower:]' '[:upper:]'; }
+# A ticket's handle, also from its full id, whose last six characters it is.
+handle() {
+  local t; t="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
+  [ "${#t}" != 26 ] || t="${t:20}"
+  printf '%s' "$t"
+}
 
 # hc under a deadline of its own: a machine that is off can hold the
 # connection open. perl's alarm outlives exec, and macOS ships no timeout(1).
@@ -312,7 +317,7 @@ here_repo() {
 }
 # Sets rec, machine, clone and branch from a ticket's record.
 read_record() {
-  ticket="$(upper "$1")"; rec="$records/$ticket"
+  ticket="$(handle "$1")"; rec="$records/$ticket"
   [ -f "$rec" ] || return 1
   machine="$(field machine "$rec")"; clone="$(field clone "$rec")"; branch="$(field branch "$rec")"
 }
@@ -320,7 +325,7 @@ read_record() {
 cmd_start() {
   [ $# -ge 3 ] || { usage >&2; exit 2; }
   local machine="$1" slug="$2" ticket branch cfg clone max w r urls="" conf="" space="" made="" rc=0 why addr left rec there want
-  ticket="$(upper "$3")"
+  ticket="$(handle "$3")"
   case "$slug$ticket" in *[!A-Za-z0-9._-]*|-*) echo "server.sh: slug and ticket take letters, digits and . _ -" >&2; exit 2 ;; esac
   here_repo "${4:-$PWD}"
   branch="${JAIRA_BRANCH_PREFIX:-feat}/$slug"
@@ -339,12 +344,14 @@ cmd_start() {
     && [ -z "$(git -C "$root" for-each-ref --contains "$r" refs/remotes)" ]; then
     refuse "$branch has commits here that no remote holds: push it first"
   fi
-  # Under whatever branch: by the commits that name the ticket, and by the tabs
-  # spawn.sh recorded here for it. A chat about the ticket works nothing.
-  r="$(git -C "$root" log -1 --format='%h %s' -E --grep="^[a-z]+\\(([^)]*[, ])?$ticket([, ][^)]*)?\\)" --branches --not --remotes)"
+  # Under whatever branch or none: by the commits that name the ticket, as
+  # jaira counts them - anywhere in the message, in any case, handle or full id
+  # - and by the tabs spawn.sh recorded here for it. A chat works nothing.
+  r="$(git -C "$root" log -1 --format='%h %s' -i -F --grep="$ticket" --branches \
+    $(git -C "$root" worktree list --porcelain | sed -n 's/^HEAD //p') --not --remotes)"
   [ -z "$r" ] || refuse "$ticket has commits here that no remote holds ($r): push their branch first"
   for r in "${records%/server}"/panes/*; do
-    [ -f "$r" ] && [ "$(upper "$(field ticket "$r")")" = "$ticket" ] || continue
+    [ -f "$r" ] && [ "$(handle "$(field ticket "$r")")" = "$ticket" ] || continue
     case "$(field lane "$r")" in explain|discuss|pr) continue ;; esac
     w="$(field worktree "$r")"
     [ ! -d "$w" ] || refuse "$ticket is worked on here, in $w: finish it there, or close its tab and remove $r"
@@ -400,7 +407,7 @@ cmd_start() {
 # Prints what is new about a ticket and remembers it, or fails.
 look() {
   local shown rc=0 lane="" kind="" q line="" seen said_before known tab tabst why
-  read_record "$1" || { echo "$(upper "$1"): no longer on a machine"; return 0; }
+  read_record "$1" || { echo "$(handle "$1"): no longer on a machine"; return 0; }
   shown="$(jaira -C "$main" show "$ticket" --json 2>/dev/null)" || rc=$?
   if [ "$rc" = 0 ] && [ "$(jaira json get behind-ref --default false <<<"$shown")" = true ]; then
     # A file of the ticket here hides its ref, which is what the worker writes.
@@ -450,7 +457,7 @@ cmd_watch() {
   local every="${JAIRA_WATCH_EVERY:-15}" n=0 t news deep list
   case "$every" in ''|*[!0-9]*) echo "server.sh: JAIRA_WATCH_EVERY must be seconds" >&2; exit 2 ;; esac
   here_repo "$at"
-  for t in "$@"; do read_record "$t" || die "$(upper "$t") was not started on a machine from here"; done
+  for t in "$@"; do read_record "$t" || die "$(handle "$t") was not started on a machine from here"; done
   while :; do
     jaira -C "$main" fetch --quiet >/dev/null 2>&1 || true
     if [ $# -gt 0 ]; then list="$*"; else list="$(ls "$records" 2>/dev/null || true)"; fi
@@ -467,7 +474,7 @@ cmd_answer() {
   [ $# -eq 2 ] && [ -n "$2" ] || { usage >&2; exit 2; }
   local why tab tabst text="$2"
   here_repo "$at"
-  read_record "$1" || die "$(upper "$1") was not started on a machine from here"
+  read_record "$1" || die "$(handle "$1") was not started on a machine from here"
   find_hc "$machine" || die "$why"
   remote "$machine" 30 there_state "$clone" "$ticket" "$branch" || die "$machine does not answer (${err:-no message}): nothing noted, nothing sent"
   read -r tab tabst <<<"$(sed -n 's/^tab //p' <<<"$said")"

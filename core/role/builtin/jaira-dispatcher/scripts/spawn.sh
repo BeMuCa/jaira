@@ -234,7 +234,10 @@ fi
 # there: a second worker here would do the same work beside it.
 if { [ "$lane" = worker ] || [ "$lane" = dispatch ]; } \
   && common="$(git -C "$root" rev-parse --git-common-dir 2>/dev/null)"; then
-  rec="$(cd "$root" && cd "$common" && pwd)/jaira/server/$(printf '%s' "$ticket" | tr '[:lower:]' '[:upper:]')"
+  # The record is named by the handle, the last six characters of a full id.
+  rec="$(printf '%s' "$ticket" | tr '[:lower:]' '[:upper:]')"
+  [ "${#rec}" != 26 ] || rec="${rec:20}"
+  rec="$(cd "$root" && cd "$common" && pwd)/jaira/server/$rec"
   if [ -f "$rec" ]; then
     m="$(sed -n 's/^machine=//p' "$rec")"
     echo "$ticket is worked on $m, its worktree is there: start it there again with" \

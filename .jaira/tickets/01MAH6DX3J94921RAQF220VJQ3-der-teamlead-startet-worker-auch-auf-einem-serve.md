@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T10:16:25Z
-updated-at: 2026-12-23T11:30:50Z
+updated-at: 2026-12-23T11:35:45Z
 updated-by: Sascha
 goal: "Der Teamlead kann einen Worker auf einem Server starten, den die Person in ihren Einstellungen erlaubt hat, seine Fragen erhalten und beantworten und hinterher dort aufraeumen, ohne dass sich ohne diese Einstellung etwas aendert."
 claimed-by: NX2CFP-516763
@@ -30,13 +30,13 @@ outcome-what: "spawn.sh --on <maschine> startet einen Worker auf einem erlaubten
 outcome-why: "schwere Tests und Nachtarbeit sollen vom eigenen Rechner weg, ohne dass sich ohne Einstellung etwas aendert"
 outcome-resolves: alle Punkte mit nachgestelltem hc getestet; der Blick auf den echten Server steht unter after-done
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "Lane-Regel aus close-tab.sh nach person-lane.sh gezogen statt verdoppelt; url_id und die Remote-Auswahl je einmal; ein ungenutzter Schalter und eine Schleife ueber ein Element im Test entfernt. Belassen: hcx neben bounded() in herdr-hc.sh - bounded haelt ein Budget fuer mehrere hc-Aufrufe und schreibt in Dateien, hcx reicht stdin durch"
-test-verdict: "fail: volle Suite noch nicht gelaufen (wartete auf die Sperre), zurueck wegen der drei Funde der Jagd"
-hunt-verdict: "fail: bughunt done at 9a4bef4a9, 3 change blocker: Antwort nicht notiert, Eintrag ueberschrieben, Arbeit hier unter anderem Branch nicht erkannt"
+back-count: 2
+review-gaps: "Runde 2: Sonderregel gegen doppelte answer-Notes entfernt statt verfeinert. Aus Runde 1: Lane-Regel nach person-lane.sh gezogen statt verdoppelt. Belassen: hcx neben bounded() in herdr-hc.sh, bounded haelt ein Budget fuer mehrere Aufrufe, hcx reicht stdin durch"
+test-verdict: "fail: volle Suite wartet noch auf die Sperre, zurueck wegen des Funds der Jagd"
+hunt-verdict: "fail: bughunt done at 2d7192709, 1 change blocker: die volle ULID gilt als anderes Ticket"
 ---
 
 # Der Teamlead startet Worker auch auf einem Server, ueber Herdr und git
@@ -127,6 +127,12 @@ TESTS: 17. Dort fehlen je nach Rechner node, go, jq; Tickets, die sie brauchen, 
 - **2026-12-23 11:28 · Sascha** — hunt report: 3 findings, alle change und blocker, als Notes an 20VJQ3 | ganz gelesen: server.sh, spawn.sh, person-lane.sh, close-tab.sh, reap.sh, herdr-hc.sh, core/settings/settings.go, internal/cli/roles.go, core/role/server_test.go; nur als Diff: README, Release-Note, SKILL.md von teamlead und worker, role_test.go, settings_test.go, roles_test.go | nicht geprueft: echter Server, hc exec mit Abbruch durch --timeout, macOS und Git Bash (kein Zugriff, nur nachgestelltes hc); shipped.sha256 nicht gelesen (Pruefsummen); volle Testsuite nicht gelaufen. Der Hunter hat vor dem Lesen der Rolle einmal jaira show ausgefuehrt und kannte daher die Geschichte des Tickets; die Funde sind am Code und durch Ausfuehren belegt
 - **2026-12-23 11:29 · Sascha** — bughunt: done at 9a4bef4a9 - 3 findings (3 change, 0 pre-existing) in 17 files, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
 - **2026-12-23 11:30 · Sascha** — Funde der Jagd behoben, je an der Ursache: (1) answer notiert immer, die Pruefung auf 'steht schon da' ist weg; nach einem fehlgeschlagenen Senden steht die Antwort zweimal, das ist hingenommen. (2) Ein Eintrag mit anderer Maschine, anderem Klon oder Branch lehnt den Start ab, bevor etwas geschrieben wird. (3) Arbeit hier wird auch an Commits erkannt, die das Ticket nennen und auf keinem Remote liegen, und an den Tab-Akten in jaira/panes (Chats zaehlen nicht).
+- **2026-12-23 11:31 · Sascha** — waiting: Bughunt Runde 2 und volle Testsuite (Agent, go test hinter der Sperre) since 12:31
+- **2026-12-23 11:33 · Sascha** — bughunt: change: blocker: core/role/builtin/jaira-dispatcher/scripts/server.sh:323 - class: a ticket named by its full ULID (the "id" of 'jaira list --json') is taken for another ticket than its handle: the key is only upper-cased, never reduced to the handle, so every check that keys on it misses - the commits here (server.sh:344), the tabs here (:347), the record of a running worker (:353, read_record :315) and the tab label there (there_tab :139); spawn.sh reads the record of a remote worker by the same raw key (its 'worked on' check before a local start; read, not run). example: AB12CD runs on build, then 'spawn.sh --on build ab12cd 01MAH6DX3J94921RAQF2AB12CD worker' opens a second worker for the same ticket on the same branch and writes a second record; ran: scratch tests on the server_test.go rig: exit 0 and 2 tabs with the same slug and with another slug, exit 0 with a worker tab recorded here, exit 0 with an unpushed 'fix(AB12CD): x' here (by handle the last two are refused with exit 3)
+- **2026-12-23 11:33 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/server.sh:344 - class: unpushed commits here that jaira itself counts as the ticket's (namesTicket, core/gitrepo/derive.go:124: handle or ULID anywhere in the message, any case) but that are not written '<lowercase type>(<HANDLE>)', and commits on a detached HEAD, which --branches does not list; the start is not refused and the worker there begins without that work. example: 'fix(ab12cd): x', 'Fix(AB12CD): x', 'AB12CD: x', 'fix: x' with 'Refs AB12CD' in the body, 'fix(<ULID>): x', each on branch feat/colour, and 'fix(AB12CD): x' in a detached worktree; ran: scratch test on the server_test.go rig, each one exit 0 with a tab opened, where 'fix(AB12CD): x' on a branch gives exit 3. An edge: the board's own rule is the refused form, and the commits here are not lost
+- **2026-12-23 11:33 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), as notes on 20VJQ3 | read whole: none new; read as a diff since 9a4bef4a9: server.sh (with its start path and helpers around it), server_test.go; shipped.sha256 changed by one checksum line, not verified; the other 14 files are unchanged | not checked: a real machine over hc, only the test rig; the finding's local-start half in spawn.sh was read, not run
+- **2026-12-23 11:33 · Sascha** — bughunt: done at 2d7192709 - 2 findings (2 change, 0 pre-existing) in 17 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
+- **2026-12-23 11:35 · Sascha** — Funde der zweiten Jagd behoben: die volle ULID wird ueberall auf den Handle gekuerzt (handle() in server.sh, ebenso die Pruefung in spawn.sh); Commits hier zaehlen, wie jaira selbst sie zaehlt: Handle irgendwo in der Nachricht, jede Schreibweise, auch auf losgeloestem HEAD. Folge: ein ungepushter Commit eines anderen Tickets, der dieses nur nennt, lehnt den Start mit 'push first' ab; lieber das als doppelte Arbeit.
 
 ## After done
 
