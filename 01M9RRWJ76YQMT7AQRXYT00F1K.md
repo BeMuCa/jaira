@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:17:12Z
+updated-at: 2026-12-23T17:17:14Z
 updated-by: Berk
 outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
 outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
@@ -180,3 +180,4 @@ review-verdict-gaps: |-
 - **2026-12-23 17:13 · Berk** — bughunt: change: internal/tui/graph.go:335 (boxWidth), seen at graph.go:762 - class: one lane name longer than the view (terminal width minus 6) now clips the box of EVERY lane, before it clipped only the lane that carries it; the right frame falls off, and from about twice the view the centred ticket count is off screen too; example: at 80 columns a Todo name of 80 characters cuts Backlog's right frame, one of 160 characters also hides Backlog's ●●; not a blocker: follows from the one-width rule and needs an absurdly long name; ran: go test ./internal/tui -run TestGraph with a scratch test (deleted)
 - **2026-12-23 17:13 · Berk** — hunt report: 1 finding, change, no blocker, noted on T00F1K | read as a diff since b6550b33: graph.go, graph_test.go, release note, plus the rest of graph.go for context; a scratch fuzz of 20000 random boards at every box size and 40-400 columns found no overlap, no overwide line and no lost name, count, agent or handle | not checked: the running TUI (not started here, it has a remote); the previous closing line has no files: list, so the other files of the change, unchanged since b6550b33, were taken as already hunted
 - **2026-12-23 17:13 · Berk** — bughunt: done at 4d52a4bdb - 1 finding (1 change, 0 pre-existing, 0 blockers) in 1 module, follow-up hunt since b6550b33; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/T00F1K.md docs/AGENTS.md docs/COMMANDS.md internal/tui/graph.go internal/tui/graph_test.go internal/tui/hints_test.go internal/tui/lanefocus.go internal/tui/model.go internal/tui/pipeline.go internal/tui/pipeline_test.go internal/tui/qback_test.go internal/tui/view.go internal/tui/workers_test.go scripts/shotgen/main.go
+- **2026-12-23 17:17 · Berk** — review: done at 4d52a4bdb
