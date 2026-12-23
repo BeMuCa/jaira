@@ -48,6 +48,27 @@ func olderBuild(t *testing.T, s side) side {
 	return s
 }
 
+// queueEdit queues s's file with old replaced by text, leased on the ref as it
+// stands: what a box that knows nothing of the other one does.
+func queueEdit(t *testing.T, s side, id, old, text string) {
+	t.Helper()
+	f, err := s.store.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(f.Doc().Bytes()), old) {
+		t.Fatalf("the file does not say %q", old)
+	}
+	tip, err := s.syncer.Repo.SHA(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := strings.Replace(string(f.Doc().Bytes()), old, text, 1)
+	if err := s.syncer.Box.Queue(id, outbox.OpWrite, []byte(b), tip, "bob"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func adaWrites(t *testing.T, main side, id string) {
 	t.Helper()
 	if _, err := main.store.Mutate(id, func(tk *ticket.Ticket) error {
@@ -119,7 +140,9 @@ func TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther(t *testing.T) {
 			first, second = wt, link
 		}
 		conflict(t, main, first, id)
-		setGoal(t, second, id, "repeated")
+		// Queued past the freshness check, which lets the write through only
+		// while both writes fall into one second.
+		queueEdit(t, second, id, "bob's second", "repeated")
 
 		now := at(t, link.dir)
 		got, err := now.syncer.Flush()
@@ -177,19 +200,7 @@ func TestTwoWritesOfOneTicketBecomeOne(t *testing.T) {
 			if raced {
 				adaWrites(t, main, id)
 			}
-			// As a build that saw no waiting write leased it.
-			f, err := second.store.Load(id)
-			if err != nil {
-				t.Fatal(err)
-			}
-			tip, err := second.syncer.Repo.SHA(id)
-			if err != nil {
-				t.Fatal(err)
-			}
-			text := strings.Replace(string(f.Doc().Bytes()), "earlier", "later", 1)
-			if err := second.syncer.Box.Queue(id, outbox.OpWrite, []byte(text), tip, "bob"); err != nil {
-				t.Fatal(err)
-			}
+			queueEdit(t, second, id, "earlier", "later")
 
 			now := at(t, link.dir)
 			want := outbox.Sent
@@ -418,6 +429,78 @@ func TestTakingOverAtOnceOrAgainLosesNothing(t *testing.T) {
 	flushSent(t, now)
 	if _, err := now.syncer.Repo.SHA(id); err != nil {
 		t.Fatalf("%s: %v", gitref.RefName(id), err)
+	}
+}
+
+// A run that died between any two steps of taking over a delete does not read
+// the delete's own track as something that speaks against it.
+func TestADeleteTakenOverInTwoRunsIsStillSent(t *testing.T) {
+	for name, left := range map[string][]string{
+		"before the track": {"tickets", "tracks"},
+		"before the entry": {"tickets"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, wt, id, _ := twoTrees(t)
+			link := olderBuild(t, linked(t, wt))
+			setGoal(t, link, id, "mine")
+			if err := link.syncer.Box.Drop(id); err != nil {
+				t.Fatal(err)
+			}
+			tip, err := link.syncer.Repo.SHA(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := link.syncer.Box.Queue(id, outbox.OpDelete, nil, tip, "bob"); err != nil {
+				t.Fatal(err)
+			}
+			files := map[string][]byte{}
+			for _, d := range left {
+				path := filepath.Join(link.syncer.Box.Dir, d, id+".json")
+				if files[path], err = os.ReadFile(path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := outbox.Adopt(link.store.OldStateDir(), wt.store.StateDir(), nil); err != nil {
+				t.Fatal(err)
+			}
+			for path, b := range files {
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, b, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			flushSent(t, at(t, link.dir))
+		})
+	}
+}
+
+// A collection that cannot be read now is neither replaced nor removed.
+func TestAnUnreadableCollectionIsLeftForTheNextRun(t *testing.T) {
+	for _, blocked := range []int{0, 1} {
+		dirs := []string{t.TempDir(), t.TempDir()}
+		for i, d := range dirs {
+			path := filepath.Join(d, "refs-seen.json")
+			var err error
+			if i == blocked {
+				err = os.Mkdir(path, 0o755) // a read of it fails, for root too
+			} else {
+				err = os.WriteFile(path, []byte(`{"x":"1"}`), 0o644)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := outbox.Adopt(dirs[0], dirs[1], nil); err != nil {
+			t.Fatal(err)
+		}
+		if blocked == 0 {
+			dirs[0], dirs[1] = dirs[1], dirs[0]
+		}
+		if b, err := os.ReadFile(filepath.Join(dirs[0], "refs-seen.json")); err != nil || string(b) != `{"x":"1"}` {
+			t.Errorf("blocked %d: the readable side is %q, %v", blocked, b, err)
+		}
 	}
 }
 

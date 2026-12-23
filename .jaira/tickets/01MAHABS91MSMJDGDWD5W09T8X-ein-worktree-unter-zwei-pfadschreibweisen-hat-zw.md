@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T11:25:10Z
-updated-at: 2026-12-23T17:42:55Z
+updated-at: 2026-12-23T17:55:19Z
 updated-by: Sascha
 claimed-by: NX2CFP-142523
 claimed-at: 2026-12-23T16:30:25Z
@@ -27,13 +27,14 @@ outcome-what: "Die Ablage eines Worktrees haengt am aufgeloesten Pfad; was eine 
 outcome-why: "Zwei Schreibweisen ergaben zwei Outboxen: eine Ablehnung in der einen war der anderen unbekannt, und die Wiederholung ging ueber die fremde Aenderung."
 outcome-resolves: "Ein Worktree hat genau eine Ablage, ueber echten Pfad wie Symlink; ungesendete und abgelehnte Aenderungen bleiben erhalten."
 review-summary: none
-review-gaps: "none: zweite Runde liest nur die Behebung; nichts doppelt oder ungenutzt"
-test-verdict: "fail: wartendes Loeschen in der neuen Ablage nimmt einen spaeteren Stand vom Remote"
-hunt-verdict: "fail: bughunt done at e3773b047, 1 Blocker (adoptTrack, Loeschen)"
-round: 3
+review-gaps: "none: dritte Runde liest nur die Behebung; contests() ersetzt zwei Pruefungen an zwei Stellen"
+test-verdict: "fail: TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther ist zeitabhaengig rot (4 von 80)"
+hunt-verdict: "fail: bughunt done at 00c8c62fe, 1 Blocker (nur der Test), 2 kleine Kanten"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
+question: ""
 ---
 
 # Ein Worktree unter zwei Pfadschreibweisen hat zwei Outboxen, und eine abgelehnte Aenderung ueberschreibt beim zweiten Versuch die fremde
@@ -90,3 +91,11 @@ back-count: 2
 - **2026-12-23 17:40 · Sascha** — hunt report: 2 Funde, beide change (1 Blocker), als Notizen auf W09T8X | nichts neu ganz gelesen, Folgejagd: Diff seit e1ef4076e in core/outbox/adopt.go, core/outbox/outbox.go, core/refsync/send.go, core/refsync/symlink_test.go und der Release-Note, mit den Aufrufern (internal/cli/sync.go, Departed/ForgetDeparted, Flush, lost.go) | nicht geprueft: Windows und macOS, nur Linux vorhanden; volle Testsuite nicht gelaufen, nur die Wegwerf-Tests; der Jaeger hat vor dem Laden des Skills jaira show ungefiltert gelesen und kannte Ziel, Outcome und die Funde der ersten Jagd, der Blick war also nicht unvoreingenommen
 - **2026-12-23 17:40 · Sascha** — bughunt: done at e3773b047 - 2 findings (2 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/outbox/adopt.go core/outbox/outbox.go core/outbox/track.go core/refsync/epic.go core/refsync/refsync.go core/refsync/send.go core/refsync/symlink_test.go core/release/notes/W09T8X.md core/ticket/store.go internal/cli/refs.go
 - **2026-12-23 17:41 · Sascha** — Regel verkleinert statt nachgebessert: ob ein uebernommenes Loeschen ueberholt ist, entscheidet kein Zeitstempel mehr. Kennt die andere Ablage das Ticket, gilt es als strittig und wird gemeldet statt gesendet, gleich in welcher Ablage es wartet. Sammeldateien: vereinen, wenn beide lesbar sind, sonst bleibt die lesbare; auch dort entscheidet keine mtime mehr, welche Datei wegfaellt.
+- **2026-12-23 17:43 · Sascha** — waiting: dritte Bugjagd ueber die Behebung since 18:43
+- **2026-12-23 17:49 · Sascha** — bughunt: change: blocker: core/refsync/symlink_test.go:122 - class: a test that writes a ticket from a box that knows no refusal, after a teammate's write, passes only while both writes carry the same updated second; example: conflict() lets ada write at second T+1 while bob's file says T, so setGoal(second, 'repeated') is refused by CheckFresh/isStale (refsync.go:1539) as 'older than its ref' and TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther fails: go test ./... is red at random; the product code is right here, the test is not; blame: e1ef4076e; ran: go test ./core/refsync (failed on the first full run), -run TestARefusalInOneOutbox -count=20 four times (4 of 80 fail), and a scratch copy with a 1.1s sleep before ada's write (that setGoal is refused)
+- **2026-12-23 17:49 · Sascha** — bughunt: change: core/outbox/adopt.go:85 and :126 - class: a takeover that died halfway and is run again reads the old box's own leftover track as the other box's knowledge; example: the old box holds a delete and that ticket's track, the first run files the delete here (not contested) and dies before adoptTrack; the rerun finds the delete in b.List(), old.contests(it) is true through its own track, and the uncontested delete is refused as 'somebody else wrote it' and taken off the queue, so the ticket stays on its ref; Adopt's comment promises a run that dies halfway is finished by the next; an edge: needs a kill or an I/O error between the two steps, nothing is lost; blame: 00c8c62fe; ran: scratch test restoring the old track after the first Adopt (contested=false, then true, Flush gives rejected)
+- **2026-12-23 17:49 · Sascha** — bughunt: change: core/outbox/adopt.go:241-256 - class: unite takes every failed read for a torn file, and replaces or deletes the side it could not read; example: refs-seen.json here is newer but not readable at that moment (mode 000), it is overwritten by the older file and its records are gone; the same way line 256 removes an old file that could not be read; e3773b047 left the unreadable file here as it was; only a parse error or a missing file says a side has nothing; an edge: these two files hold bookkeeping (seen refs, task map), the cost is a repeated notice or a duplicate mirrored ticket; blame: 00c8c62fe; ran: scratch test, Adopt with {x:1} old and a mode-000 {y:2} here (result {x:1}, no error)
+- **2026-12-23 17:49 · Sascha** — hunt report: 3 findings, 3 change (1 blocker, 2 edges), all as notes on W09T8X | read as a diff since e3773b047: core/outbox/adopt.go, core/outbox/outbox.go, core/refsync/symlink_test.go, with send.go, track.go and CheckFresh/Flush for the call paths; no module new to the change; the other listed files have no diff | not checked: Windows (a file held open by another process during the takeover); go test ./... beyond core/outbox and core/refsync was not run; -race on those two reported no race
+- **2026-12-23 17:49 · Sascha** — bughunt: done at 00c8c62fe - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/outbox/adopt.go core/outbox/outbox.go core/outbox/track.go core/refsync/epic.go core/refsync/refsync.go core/refsync/send.go core/refsync/symlink_test.go core/release/notes/W09T8X.md core/ticket/store.go internal/cli/refs.go
+- **2026-12-23 17:50 · Sascha** — Frage an den Teamlead, dritte Rueckgabe aus testing. Fund der dritten Runde: BLOCKER symlink_test.go:122, der Test ist rot, wenn beide Writes in verschiedene Sekunden fallen (4 von 80), der Produktcode ist dort richtig; KANTE adopt.go:85, nach Abbruch auf halbem Weg wird ein Loeschen unnoetig abgelehnt; KANTE adopt.go:241, eine nur gerade nicht lesbare Sammeldatei gilt als kaputt. Einschaetzung: die Schleife endet, die DoD stimmt; je Runde weniger, zuletzt kein Fehler im Produktcode, der etwas verliert. 1) (Recommended) eine Runde: Test ohne Sekundenabhaengigkeit, beide Kanten in wenigen Zeilen, Jagd nur ueber diese Behebung. 2) nur den Test beheben, die Kanten bleiben Notizen. 3) an die Person.
+- **2026-12-23 17:50 · Sascha** — decision (teamlead 2026-12-23): eine letzte kleine Runde. 1. Der Test haengt nicht mehr von der Uhr ab. 2. adopt.go:241: nur eine fehlende oder nicht lesbar geparste Datei gilt als leer, bei jedem anderen Lesefehler bleiben beide Seiten unveraendert liegen und der naechste Lauf versucht es wieder. 3. adopt.go:85: nur beheben, wenn es durch Umstellen der Schritte oder wenige Zeilen geht, sonst bleibt es als 'note: limit:', denn es braucht einen Abbruch genau zwischen zwei Schritten einer einmaligen Uebernahme und verliert nichts. Kein neuer Mechanismus. Findet die Jagd danach nur noch Kanten in adopt.go ohne Datenverlust, werden sie Notizen und das Ticket geht weiter; nur ein Blocker haelt es noch an.

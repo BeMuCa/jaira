@@ -82,6 +82,9 @@ func (b *Box) adopt(old *Box, mergeEpic func(older, newer Entry) []byte) error {
 		return err
 	}
 	for _, e := range mine {
+		if was, ok := old.Pending(e.ID); ok && e.Kind == KindTicket && sameWrite(was, e) {
+			continue // filed here by a run that died before it took the track
+		}
 		if !e.Contested && old.contests(e) {
 			e.Contested = true
 			if err := b.writeEntry(e); err != nil {
@@ -94,11 +97,18 @@ func (b *Box) adopt(old *Box, mergeEpic func(older, newer Entry) []byte) error {
 		if err := b.adoptEntry(e, mergeEpic); err != nil {
 			return err
 		}
+		// The track before the entry goes: left behind alone it would read as
+		// what the other box knows against this very write.
+		if e.Kind == KindTicket {
+			if err := b.adoptTrack(old, e.ID); err != nil {
+				return err
+			}
+		}
 		if err := old.dropKind(e.Kind, e.ID); err != nil {
 			return err
 		}
 	}
-	// After the writes, which are contested by what the tracks say.
+	// The tracks of tickets with no write waiting there.
 	tracks, err := os.ReadDir(filepath.Join(old.Dir, trackDir))
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -163,6 +173,9 @@ func (b *Box) adoptEntry(e Entry, mergeEpic func(older, newer Entry) []byte) err
 // adoptTrack unites what both boxes know about one ticket's file. The caller
 // holds both locks.
 func (b *Box) adoptTrack(old *Box, id string) error {
+	if modTime(old.trackPath(id)) == 0 {
+		return nil
+	}
 	was, now := old.track(id), b.track(id)
 	first, last := was.Held, now.Held
 	if modTime(old.trackPath(id)) > modTime(b.trackPath(id)) {
@@ -235,11 +248,15 @@ func adoptFiles(from, to string) {
 var collections = []string{"refs-seen.json", ticket.SessionsSubdir + "/task-map.json"}
 
 // unite moves the records in path to dst, keeping the newer file's where both
-// have one. Where only one of the two reads as JSON, that one stands.
+// have one. A file that is missing or torn has none, and the other one stands; one
+// that cannot be read now leaves both as they are, for the next command.
 func unite(path, dst string) {
-	from, errFrom := records(path)
-	to, errTo := records(dst)
-	if errFrom == nil && errTo == nil {
+	from, okFrom, errFrom := records(path)
+	to, okTo, errTo := records(dst)
+	if errFrom != nil || errTo != nil {
+		return
+	}
+	if okFrom && okTo {
 		if modTime(path) > modTime(dst) {
 			from, to = to, from
 		}
@@ -247,7 +264,7 @@ func unite(path, dst string) {
 		if err != nil || ticket.WriteAtomic(dst, append(b, '\n')) != nil {
 			return
 		}
-	} else if errFrom == nil {
+	} else if okFrom {
 		if os.MkdirAll(filepath.Dir(dst), 0o755) == nil {
 			_ = os.Rename(path, dst)
 		}
@@ -256,14 +273,17 @@ func unite(path, dst string) {
 	_ = os.Remove(path)
 }
 
-func records(path string) (map[string]any, error) {
+// records reads a collection. ok is false when it is missing or torn.
+func records(path string) (m map[string]any, ok bool, err error) {
 	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
+	if os.IsNotExist(err) {
+		return nil, false, nil
 	}
-	var m map[string]any
-	err = json.Unmarshal(b, &m)
-	return m, err
+	if err != nil {
+		return nil, false, err
+	}
+	ok = json.Unmarshal(b, &m) == nil
+	return m, ok, nil
 }
 
 func uniteMaps(older, newer map[string]any) map[string]any {
