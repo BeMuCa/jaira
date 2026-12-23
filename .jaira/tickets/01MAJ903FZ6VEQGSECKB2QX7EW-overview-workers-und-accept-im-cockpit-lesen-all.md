@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T20:20:33Z
-updated-at: 2026-12-23T21:37:19Z
+updated-at: 2026-12-23T21:46:40Z
 updated-by: Sascha
 claimed-by: NX2CFP-3515532
 claimed-at: 2026-12-23T21:29:48Z
@@ -33,11 +33,11 @@ outcome-resolves: DoD 1-9 und 11 mit Tests belegt; DoD 10 sieht eine Person im O
 review-summary: "none"
 review-gaps: none
 test-verdict: "pass: Mod-Suite 1222/0, Go-Pakete core/mod role shipped lane release und scripts rc=0; DoD 1-9 an Code und Tests geprueft; Fehlerwege: unlesbares Board, Exit 1/2/5 von jaira show; der Code schreibt nichts Neues. DoD 10 bleibt der Person"
-hunt-verdict: "fail: ein wieder geoeffnetes Ticket galt als fertig, solange der Branch seine Logbuch-Datei noch hat"
-round: 5
+hunt-verdict: "fail: die Logbuch-Datei des Branches galt vor der Antwort von jaira show"
+round: 6
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-verdict: "accept: the definition of done is met and the last blocker is closed; four small edges, none a blocker; the panes still have to be seen by a person"
 review-round: 3
 review-verdict-gaps: |-
@@ -83,7 +83,7 @@ review-check: |-
   proof: doubtsOf in core/mod/builtin/jaira-cockpit/hooks/register.tsx; board.test.ts 'a repository with several boards' > Accept with a board unread (2) und Accept with a ticket of the branch (11 Faelle)
 - [ ] seen by a person: im Overview eines Repos mit zwei Boards steht der Board-Name hinter der Lane, in Queue, Log und Workers, und nichts bricht unschoen um
 - [x] Accept behandelt ein Ticket des Branches genau dann als fertig, wenn es in done steht oder im Logbuch des Branches abgelegt ist; ein abgelehntes wird genannt (Entscheidung der Person 2026-12-23)
-  proof: inLogbook in hooks/board.ts, benutzt in decideStep und doubtsOf (hooks/register.tsx); board.test.ts 'a repository with several boards' > Accept with a ticket of the branch: filed away, rejected, filed on the branch alone; Accept holds for a ticket restored and open again
+  proof: doubtsOf in hooks/register.tsx mit inLogbook aus hooks/board.ts; board.test.ts 'a repository with several boards' > Accept with a ticket of the branch (13 Faelle: abgelegt, abgelehnt, nur auf dem Branch abgelegt, wieder geoeffnet) und Accept holds for a ticket restored and open again
 
 ## Options
 
@@ -144,3 +144,8 @@ review-check: |-
 - **2026-12-23 21:36 · Sascha** — hunt report: 1 finding, change, a blocker, as a note on 2QX7EW | read whole: none; read as a diff since 31f2ac73d: board.ts, register.tsx, texts.ts, board.test.ts, the release note; README.md, overview.ts, overview-pane.tsx, types/index.d.ts unchanged since; shipped.sha256 is a generated list, not read | not independent as meant: the hunter ran the full 'jaira show' before its role was loaded and so saw goal, notes and outcome. Not checked: Accept pressed in a live session, the panes in a real terminal, Windows. The mod's own tests: 1227 pass
 - **2026-12-23 21:36 · Sascha** — bughunt: done at 33e0d97db - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2QX7EW.md core/shipped/shipped.sha256
 - **2026-12-23 21:37 · Sascha** — decision (worker 2026-12-23): Board vor Logbuch, wie pr-gate. Ein Ticket, das ein Board listet, zaehlt nach seiner Lane; das Logbuch des Branches nur fuer eines, das kein Board listet. Grund: ein mit jaira restore wieder geoeffnetes Ticket darf nicht uebersehen werden. Preis: eine veraltete offene Kopie im Haupt-Checkout haelt den Pull Request bis zum git pull und wird genannt. DoD 11 ist so gelesen: 'im Logbuch abgelegt' heisst nicht mehr auf dem Board.
+- **2026-12-23 21:38 · Sascha** — waiting: fuenfte Jagd (Subagent, nur der Fix) und Go-Suite nach dem Merge since 22:38
+- **2026-12-23 21:44 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1532 - class: a ticket on no board that was read, whose old logbook file is still committed on the branch, is dropped from the check before doubtsOf asks jaira, so whatever became of it since the logbook is never seen; Accept then opens the pull request. Examples, both restored from the logbook with the branch not committed since: (a) then rejected - 'jaira show' says filed_away in .jaira/archive, yet the pull request opens, where 'jaira roles pr-gate' (internal/cli/roles.go:361) holds it as archive; (b) open on board video while that board cannot be read - the pull request opens, though without the branch file the same press says 'may still be open: Board video could not be read'. The 4837489bd fix covers only the case where a board that was read lists the ticket. Before the ticket Accept did not look at unlisted tickets at all, so it opened there too; marked change because the filter line is this ticket's. ran: claude plugin test . on a scratch copy with two cases added to UNLISTED (branchLogbook = FILED plus archive path / plus unread video): both expect 0 pull requests, received 1; the other 1227 pass
+- **2026-12-23 21:44 · Sascha** — hunt report: 1 finding, 1 change (blocker), 0 pre-existing, as a note on 2QX7EW | read whole: none; read as a diff since 33e0d97db: register.tsx, board.test.ts, shipped.sha256 (the other files of the list did not change) | not tried against a live board and forge: the finding is shown with the mod's test world, not with a real restore, reject and Accept
+- **2026-12-23 21:44 · Sascha** — bughunt: done at a37cea9ae - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2QX7EW.md core/shipped/shipped.sha256
+- **2026-12-23 21:45 · Sascha** — decision (worker 2026-12-23): feste Reihenfolge fuer ein Ticket des Branches: 1. ein Board listet es, dann zaehlt seine Lane; 2. jaira show antwortet, dann zaehlt nur ein Pfad im Logbuch; 3. nur wenn jaira nichts weiss, zaehlt die Logbuch-Datei des Branches. Bekannte Grenze: wieder geoeffnet UND jaira kann es nicht lesen UND alte Datei noch auf dem Branch gilt als fertig.

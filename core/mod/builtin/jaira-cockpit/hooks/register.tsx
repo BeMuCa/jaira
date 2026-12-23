@@ -1481,13 +1481,16 @@ type Decided = { step: StepAfterAccept; branch?: string; hint: string; land?: bo
 // Which tickets no board lists may still be open, each with why. Past done is
 // only what is in the logbook, as 'jaira roles pr-gate' has it: a rejected
 // ticket is filed away too, in the archive, and holds.
+// Where jaira has no answer, the logbook files on the branch (logbook) give it:
+// this checkout may not have the file yet, or no longer the ticket's board.
+// Only there: that file is still on the branch once the ticket is restored.
 // Everything else holds: a ticket on a board not read or not in this checkout,
 // one whose file here is damaged - jaira then finds none - and a scope that is
 // no ticket.
-async function doubtsOf($: EngineInterface, dir: string, ids: readonly string[], missing: readonly Missing[]): Promise<string[]> {
+async function doubtsOf($: EngineInterface, dir: string, ids: readonly string[], logbook: string, missing: readonly Missing[]): Promise<string[]> {
   const doubts = await Promise.all(ids.map(async id => {
     const shown = await run($, ['jaira', 'show', id, '--json'], dir, 30_000)
-    if (shown?.exitCode !== 0) return [t.mayBePending(id, `jaira show: ${saidBy(shown)}`)]
+    if (shown?.exitCode !== 0) return inLogbook(logbook, id) ? [] : [t.mayBePending(id, `jaira show: ${saidBy(shown)}`)]
     const away = parse<{ filed_away?: string }>(withoutWarnings(shown.stdout))?.filed_away
     if (away) return inLogbook(away, id) ? [] : [t.isRejected(id)]
     return [t.mayBePending(id, missing.map(unread).join('; ') || t.onNoList)]
@@ -1522,14 +1525,10 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   const ahead = subjects.stdout.split('\n').filter(Boolean).length
   if (ahead === 0) return { step: 'none', branch, hint: '' }
   const { boards, missing } = await readBoards($, b.dir, { timeoutMs: 30_000 })
-  // On no board and filed on the branch is done, though this checkout may not
-  // have the file yet. A board that lists it goes first, as in pr-gate: the
-  // branch still holds the file of a ticket just restored.
-  const logbook = await run($, ['git', 'ls-tree', '-r', '--name-only', branch, '.jaira/logbook'], b.dir)
-  const paths = logbook?.exitCode === 0 ? logbook.stdout : ''
   const { pending, unknown } = pendingOf(boards, ticketsNamed(subjects.stdout), when)
   if (pending.length > 0) return { step: stepAfterAccept(ahead, pending, false), branch, hint: land ? t.landWaits(branch, pending) : t.prWaits(branch, pending), land, pending }
-  const doubts = await doubtsOf($, b.dir, unknown.filter(x => !inLogbook(paths, x)), missing)
+  const filed = await run($, ['git', 'ls-tree', '-r', '--name-only', branch, '.jaira/logbook'], b.dir)
+  const doubts = await doubtsOf($, b.dir, unknown, filed?.exitCode === 0 ? filed.stdout : '', missing)
   if (doubts.length > 0) return doubts.join('\n')
   if (land && typeof asked === 'string') return t.cannotLand(asked)
   if (land && target === undefined) {

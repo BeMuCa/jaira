@@ -7139,6 +7139,9 @@ describe('a repository with several boards', () => {
     { name: 'filed away', set: () => {} },
     { name: 'rejected', set: w => { w.shows.XXXXXX = { filed_away: '/repo/.jaira/archive/01M21PJ9TQZGG6XTHCPAXXXXXX-x.md' } }, says: 'XXXXXX is rejected' },
     { name: 'filed on the branch alone, its board gone', set: w => { w.branchLogbook = FILED; w.showFails = { XXXXXX: { exitCode: 2, stderr: 'no such board "video"' } } } },
+    { name: 'restored from the logbook and then rejected', set: w => { w.branchLogbook = FILED; w.shows.XXXXXX = { filed_away: '/repo/.jaira/archive/01M21PJ9TQZGG6XTHCPAXXXXXX-x.md' } }, says: 'XXXXXX is rejected' },
+    { name: 'restored from the logbook onto a board unread', set: w => { w.branchLogbook = FILED; w.boards.video = { tickets: [{ handle: 'XXXXXX', status: 'draft' }] } }, says: 'XXXXXX may still be open: Board video could not be read' },
+    { name: 'filed on the branch, its file not here yet', set: w => { w.branchLogbook = FILED; w.showFails = { XXXXXX: { exitCode: 5, stderr: 'not found' } } } },
     { name: 'not filed, another one is', set: w => { w.branchLogbook = FILED.replace('XXXXXX', 'YYYYYY'); w.showFails = { XXXXXX: { exitCode: 5, stderr: 'not found' } } }, says: 'XXXXXX may still be open' },
   ]
   for (const c of UNLISTED) {
