@@ -20,8 +20,11 @@ commits:
   - 4e707bfd7cebc21bfff60c8fe9287416f9812a41
   - ddbc14a085eb1077aa714c8484d0fa6028f4eb05
   - a85913c763d161c40f0ed065b5966d845cc62dd9
+  - fa6aa4fc212e678163c9ddf4a15c71f6a57733f9
+  - 82653155270b9b751a25485c6939d807e77052aa
+  - 0e594c371aeac541e027b0fcb179d968cc382285
 created-at: 2026-12-23T21:18:53Z
-updated-at: 2026-12-23T21:33:50Z
+updated-at: 2026-12-23T22:31:00Z
 updated-by: Sascha
 claimed-by: NX2CFP-3083418
 claimed-at: 2026-12-23T21:19:18Z
@@ -80,3 +83,4 @@ review-check: |-
 - **2026-12-23 21:33 · Sascha** — Accepted from signoff: angenommen:
 - note: limit: both kind buttons are always there, also when the last seven days hold no line of that kind; the people and lane rows only show values that occur. Said so in the code and in the ticket's notes.
 - **2026-12-23 21:33 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-23 21:34 · Sascha** — report: third filter row in the Log (created / put back); origin/feat/2qx7ew taken in at 33e0d97db, manifest rewritten, pushed fa6aa4fc2, cockpit tests 1228 pass | done (accepted by the person in the cockpit 21:33), context 130k of 1000k, cache warm 60 min | open: 2QX7EW is still in testing, a later commit there has to be taken in again; not looked at in a real terminal by an agent
