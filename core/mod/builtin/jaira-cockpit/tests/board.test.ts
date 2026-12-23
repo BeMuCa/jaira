@@ -6135,6 +6135,43 @@ describe('the Reports window (DY4JXP)', () => {
     expect((await pane.find({ key: 'reports-translate' }))?.props.label).toBe('Translate')
   })
 
+  for (const [how, answers] of [['answers', true], ['fails', false]] as const) {
+    test(`+n older leaves a Translate at work alone: it ${how}, and that shows`, async ($, on) => {
+      const w = world(on, { store: { [KEY('T8QS1Y')]: Array.from({ length: 12 }, (_, i) => kept(59 - i, `m${i}.`)) } })
+      w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+      w.model = answers ? said('auf Deutsch') : 'no array'
+      w.modelHeld = []
+      const pane = await open($)
+      await pane.press({ key: 'reports-all' })
+      void pane.press({ key: 'reports-translate' })
+      await w.clock.settle()
+      await pane.press({ key: 'reports-older' })
+      expect((await pane.find({ key: 'reports-translate' }))?.props.label).toBe('translating…')
+      const go = w.modelHeld!
+      w.modelHeld = undefined
+      go.forEach(f => f())
+      await w.clock.settle()
+      const shown = await text(pane)
+      expect(shown.match(/auf Deutsch/g) ?? []).toHaveLength(answers ? 10 : 0)
+      expect(shown.includes('10 reports could not be translated')).toBe(!answers)
+      // The two older ones stand as written, with Translate for them.
+      expect(shown).toContain('m11.')
+      expect((await pane.find({ key: 'reports-translate' }))?.props.label).toBe('Translate')
+    })
+  }
+
+  test('+n older after a failed Translate keeps the line that says so', async ($, on) => {
+    const w = world(on, { store: { [KEY('T8QS1Y')]: Array.from({ length: 12 }, (_, i) => kept(59 - i, `m${i}.`)) } })
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+    w.model = 'no array'
+    const pane = await open($)
+    await pane.press({ key: 'reports-all' })
+    await pane.press({ key: 'reports-translate' })
+    await pane.press({ key: 'reports-older' })
+    expect(await text(pane)).toContain('10 reports could not be translated')
+    expect(await text(pane)).toContain('m11.')
+  })
+
   test('no language set: no Translate', async ($, on) => {
     const w = world(on, { store: TWO })
     const pane = await open($)

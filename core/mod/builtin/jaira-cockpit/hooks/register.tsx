@@ -495,18 +495,22 @@ async function refreshHeld($: EngineInterface): Promise<void> {
 // ones too, or every ticket's (ALL_REPORTS). What it shows in full counts as
 // read, as after report; the list alone marks nothing. Every view starts on
 // the original.
-async function openReports($: EngineInterface, view: string | null, shown = REPORTS_SHOWN): Promise<void> {
+async function openReports($: EngineInterface, view: string | null): Promise<void> {
   const language = languageOf(await settingsJson($))
-  // More of the same view keeps what it marked new and its translation.
-  const isMore = view !== null && view === (await read($, paneAtom)) && shown > REPORTS_SHOWN
-  await update($, reportsViewAtom, v => ({ shown, fresh: isMore ? v.fresh : [], drawn: v.drawn + 1 }))
-  await update($, reportsShownAtom, s => ({ ...(language !== undefined ? { language } : {}), on: isMore && s.on, busy: false, failed: 0 }))
+  await update($, reportsViewAtom, v => ({ shown: REPORTS_SHOWN, fresh: [], drawn: v.drawn + 1 }))
+  await update($, reportsShownAtom, () => ({ ...(language !== undefined ? { language } : {}), on: false, busy: false, failed: 0 }))
   reportsPress++
   await update($, paneAtom, () => view)
   const title = view === null || view === ALL_REPORTS ? t.paneReports : t.paneTitle(view)
   const opened = await $.ui.open({ id: PANE, title, focus: true, closeOnEscape: true })
   reportsOpen = opened.isPlaced
   if (!opened.isPlaced) return $.ui.toast(t.noRoomReports)
+  await readShown($)
+}
+
+// More of the view that stands: a Translate at work or failed is left alone.
+async function olderReports($: EngineInterface): Promise<void> {
+  await update($, reportsViewAtom, v => ({ ...v, shown: v.shown + REPORTS_SHOWN }))
   await readShown($)
 }
 
@@ -4142,7 +4146,7 @@ export const register: Register = (on, options) => {
             <Text>{isOn && isTranslated(r) ? r.translated!.text : body(r.text)}</Text>
           </Box>
         ))}
-        {older > 0 ? <Box flexDirection="row"><Button key="reports-older" label={t.olderReports(older)} onPress={() => void openReports($, view, shown + REPORTS_SHOWN)} /></Box> : null}
+        {older > 0 ? <Box flexDirection="row"><Button key="reports-older" label={t.olderReports(older)} onPress={() => void olderReports($)} /></Box> : null}
         {isAll ? null : <Text bold>{t.paneUsage}</Text>}
         {isAll ? null : usage.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : usage.map((u, i) => <Text key={`u-${i}`}>{u}</Text>)}
       </Box>
