@@ -49,7 +49,8 @@ Each resulting ticket must be able to answer, on its own:
 - **context** — what is wrong today, what triggered it, what is ruled out.
   Written for someone who was not here and reads it weeks from now: what is
   wrong first, short concrete lines with one point each, names and paths rather
-  than adjectives. If acting on it needs a question answered first, it is not
+  than adjectives — a path relative to the repository or starting with `~/`,
+  never `/home/<name>/...`. If acting on it needs a question answered first, it is not
   finished.
 - **definition of done** — checkable. "Works well" is not a criterion; "`t`
   draws the list over the board, the board stays visible, `go test ./... -race`

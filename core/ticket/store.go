@@ -1656,11 +1656,15 @@ func (s *Store) Create(fields map[string]string, lists map[string][]string, body
 	if id == "" {
 		return nil, errors.New("ticket: cannot create without an id")
 	}
-	path := filepath.Join(s.TicketsDir(), Filename(id, fields[FieldTitle]))
+	// The title names the file, so the home directory leaves it here as well.
+	path := filepath.Join(s.TicketsDir(), Filename(id, HideHomeIn(fields[FieldTitle])))
 	if _, err := os.Stat(path); err == nil {
 		return nil, fmt.Errorf("ticket: %s already exists", filepath.Base(path))
 	}
 	d := NewDoc(fields, lists, body)
+	if err := HideHome(nil, d); err != nil {
+		return nil, err
+	}
 	if err := WriteAtomic(path, d.Bytes()); err != nil {
 		return nil, err
 	}
@@ -1717,6 +1721,9 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 		return nil, err
 	}
 	if err := fn(t); err != nil {
+		return nil, err
+	}
+	if err := HideHome(raw, t.doc); err != nil {
 		return nil, err
 	}
 	if err := Touch(t.doc, time.Now()); err != nil {

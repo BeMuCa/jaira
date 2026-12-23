@@ -373,7 +373,8 @@ plus `blocked`.
   or `"send-back: ..."` (your conclusion; the word decides where the ticket may
   go — `send-back` lets it go back to in-progress only), and `jaira set <handle> review-check="..."` — how a person checks
   this themselves, as a flow: numbered steps, one action each, exact commands and
-  exact paths, and what they should see. Every other field is an account of what
+  exact paths — relative to the repository or starting with `~/`, never
+  `/home/<name>/...` — and what they should see. Every other field is an account of what
   happened; the check is the only one the reader can act on. All four are
   required before the ticket can leave this lane.
 - **done** — requires the definition-of-done checklist to be fully marked, the

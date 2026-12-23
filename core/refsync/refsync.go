@@ -1814,6 +1814,9 @@ func (y *Syncer) Reject(id, kind, why, duplicateOf string, now time.Time) (rejec
 	if err := ticket.StampRejection(t, kind, why, y.Actor, duplicateOf, now); err != nil {
 		return nil, "", err
 	}
+	if err := ticket.HideHome(content, d); err != nil {
+		return nil, "", err
+	}
 	if err := d.SetScalar(ticket.FieldAssignee, ""); err != nil {
 		return nil, "", err
 	}
