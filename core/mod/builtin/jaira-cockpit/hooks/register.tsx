@@ -218,26 +218,37 @@ async function project($: EngineInterface): Promise<string> {
   }
 }
 
-async function sessionId($: EngineInterface): Promise<string> {
+// The session's whole id, which $.session.send takes; undefined where unread.
+async function fullId($: EngineInterface): Promise<string | undefined> {
   try {
-    return (await $.session.id()).slice(0, 8)
+    return (await $.session.id()) || undefined
   } catch {
-    return ''
+    return undefined
   }
 }
+
+const sessionId = async ($: EngineInterface): Promise<string> => (await fullId($))?.slice(0, 8) ?? ''
 
 // Whether this session carries a ticket. The line that started it comes once;
 // a reload of the mod — a new install, a hot reload — starts the module over,
 // so what that line said is kept in the store under the session's id and
-// read back once.
+// read back once. Until that read worked the session counts as carrying one:
+// taken for a person's, a worker would have its reports held back and be
+// woken; a person's session only waits for the next look (J5PZMF).
 const CARRYING_PREFIX = 'carrying:'
 let carryingRead = false
 
 async function carries($: EngineInterface): Promise<boolean> {
   if (!carryingRead) {
-    carryingRead = true
-    const kept = (await $.store.get(CARRYING_PREFIX + (await sessionId($)))) as typeof carrying
-    if (carrying === undefined && kept !== undefined) carrying = kept
+    try {
+      const id = await sessionId($)
+      if (id === '') return true
+      const kept = (await $.store.get(CARRYING_PREFIX + id)) as typeof carrying
+      if (carrying === undefined && kept !== undefined) carrying = kept
+      carryingRead = true
+    } catch {
+      return true
+    }
   }
   return carrying !== undefined
 }
@@ -923,18 +934,34 @@ async function ticketHere($: EngineInterface, b: { dir: string; repo: string }, 
       const r = await run($, ['git', 'clean', '-fqx', '--', path], dir)
       // A line beside the band, never the message pane: that already holds
       // what the press itself had to say (a refusal, a note that was lost).
-      if (r?.exitCode !== 0) await say($, t.copyNotRemoved(id, path, output(r)))
+      if (r?.exitCode !== 0) await say($, t.copyNotRemoved(id, path, { why: output(r), isUnknown: r === undefined }))
     },
   }
 }
 
-type Done = { ok: true; out: string } | { ok: false; why: string }
+// isUnknown: jaira was still running at its time limit, or never started - the
+// host does not say which - so it may have done its work.
+type Done = { ok: true; out: string } | { ok: false; why: string; isUnknown?: true }
 
 async function jaira($: EngineInterface, cwd: string, args: string[]): Promise<Done> {
   const r = await run($, ['jaira', ...args], cwd, 30_000)
-  if (r === undefined) return { ok: false, why: 'jaira did not run' }
+  if (r === undefined) return { ok: false, why: t.noAnswer, isUnknown: true }
   if (r.exitCode !== 0) return { ok: false, why: withoutWarnings(r.stderr || r.stdout) || `jaira exited ${r.exitCode}` }
   return { ok: true, out: withoutWarnings(r.stdout) }
+}
+
+// A press's move. Where jaira gave no answer the ticket says whether it went
+// through: in `to` it did, and the press goes on from there (J5PZMF).
+async function moveTo($: EngineInterface, dir: string, id: string, to: string, ...flags: string[]): Promise<Done> {
+  const done = await jaira($, dir, ['move', id, '--to', to, ...flags])
+  if (done.ok || done.isUnknown !== true) return done
+  await say($, t.moveUnknown(id, to))
+  const shown = await run($, ['jaira', 'show', id, '--json'], dir)
+  const now = shown?.exitCode === 0 ? standOf(shown.stdout).status : undefined
+  if (now === undefined) return { ...done, why: t.moveUnread(id, to) }
+  if (now !== to) return { ok: false, why: t.moveNot(id, to, now) }
+  await say($, t.moveWent(id, to))
+  return { ok: true, out: '' }
 }
 
 // Whether a press's move found the ticket moved by another session first:
@@ -994,7 +1021,7 @@ type Refused = (why: string) => Promise<void>
 // counts them; a reason it gives stops the press as a gate's refusal does.
 // onMoved: as for Give back, called once the ticket moved - the Acceptance
 // pane closes then, and does not wait for a new worker to start.
-async function accept($: EngineInterface, w: Waiting, share: number, after?: (dir: string) => Promise<void>, refused?: Refused, before?: (dir: string) => Promise<string | undefined>, onMoved?: () => void): Promise<void> {
+async function accept($: EngineInterface, w: Waiting, share: number, after?: (dir: string) => Promise<void>, refused?: Refused, before?: (dir: string) => Promise<string | undefined>, onMoved?: () => Promise<void>): Promise<void> {
   if (!board || w.acceptTo === null) return
   const here = await ticketHere($, board, w.id, w.acceptTo)
   if (!here.ok) {
@@ -1013,7 +1040,7 @@ async function accept($: EngineInterface, w: Waiting, share: number, after?: (di
   }
 }
 
-async function accepting($: EngineInterface, w: Waiting, to: string, share: number, dir: string, after?: (dir: string) => Promise<void>, onRefused?: Refused, onMoved?: () => void): Promise<void> {
+async function accepting($: EngineInterface, w: Waiting, to: string, share: number, dir: string, after?: (dir: string) => Promise<void>, onRefused?: Refused, onMoved?: () => Promise<void>): Promise<void> {
   // The approval lanes on the way first, one move each, so each records its
   // own approval: a gate refusing one of them stops the press there, and
   // the ticket waits in that lane for the person, its earlier approvals kept.
@@ -1026,9 +1053,10 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
     void wake($, t.toSessionAccepted(w.id, w.lane, at, end))
     await refreshBoard($)
   }
-  const stopped = async (why: string) => {
+  // onRefused says nothing was changed: only while that is so.
+  const stopped = async (why: string, isUnknown = false) => {
     await partly(`${t.stoppedBefore(to)}: ${why}`)
-    await (onRefused !== undefined ? onRefused(why) : fail($, `${t.accept} ${w.id}`, why))
+    await (onRefused !== undefined && at === w.lane && !isUnknown ? onRefused(why) : fail($, `${t.accept} ${w.id}`, why))
   }
   // Where there are approval lanes to pass, the signoff hold comes before
   // any move - it says nothing was moved, and that must stay true - and
@@ -1038,7 +1066,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   // are not there yet, so that refusal is left to the step that writes them.
   const refusalTo = async (lane: string, also: readonly string[] = []) => {
     const dry = await run($, ['jaira', 'move', w.id, '--to', lane, '--dry-run', '--json'], dir, 30_000)
-    return dry === undefined ? 'jaira did not run' : dry.exitCode === 0 ? undefined : otherRefusal(dry.stderr || dry.stdout, also)
+    return dry === undefined ? t.gatesUnread : dry.exitCode === 0 ? undefined : otherRefusal(dry.stderr || dry.stdout, also)
   }
   const chained = (w.acceptVia ?? []).length > 0
   if (chained) {
@@ -1051,8 +1079,8 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   for (const via of w.acceptVia ?? []) {
     const stop = await refusalTo(via)
     if (stop !== undefined) return stopped(stop)
-    const moved = await jaira($, dir, ['move', w.id, '--to', via, '--force'])
-    if (!moved.ok) return stopped(moved.why)
+    const moved = await moveTo($, dir, w.id, via, '--force')
+    if (!moved.ok) return stopped(moved.why, moved.isUnknown)
     at = via
   }
   const refused = await refusalTo(to)
@@ -1060,14 +1088,14 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   // After the gates, never before: a ticket an open definition-of-done item
   // still refuses opens no pull request either.
   if (!chained && await heldInSignoff($, w, dir)) return
-  const done = await jaira($, dir, ['move', w.id, '--to', to, '--force'])
+  const done = await moveTo($, dir, w.id, to, '--force')
   if (movedBefore(done, w.id, to)) {
     await partly(`${w.id} was already in ${to}`)
     await movedFirst($, t.accept, w.id, to)
     return
   }
   if (done.ok) {
-    onMoved?.()
+    await onMoved?.()
     // What the person decided on the review's notes goes onto the ticket once
     // it is accepted, as Give back writes it once the ticket went back: a
     // refused or failed Accept writes nothing and creates no follow-up.
@@ -1084,7 +1112,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
     const next = w.acceptEnds ? await afterAccept($, w.id, to, dir) : { said: [], outcome: {} }
     // On the ticket first: a teamlead in another session reads it there, where the cockpit's own session is not its own.
     const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}${h === undefined ? '' : `; goes on with ${t.whom(h.who)} - ${h.why}`}`])
-    if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted.why))
+    if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted))
     // This session, the teamlead's, hears of it once the press has done all it
     // does: at once where it has to go on from there, else in passing. A lane
     // nobody works by itself is left to it too.
@@ -1163,9 +1191,10 @@ async function heldInSignoff($: EngineInterface, w: Waiting, dir: string): Promi
 }
 
 // What a command said when it failed, for the message pane: its error, else
-// its output, else that it never ran.
+// its output, else that it gave no answer: still running at its time limit, or
+// never started.
 function output(r: Awaited<ReturnType<typeof run>>): string {
-  return (r?.stderr || r?.stdout || 'did not run').trim()
+  return (r?.stderr || r?.stdout || 'no answer in time').trim()
 }
 
 // The repository a pull request of this board goes to and the branch it
@@ -1252,7 +1281,7 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   const ahead = subjects.stdout.split('\n').filter(Boolean).length
   if (ahead === 0) return { step: 'none', branch, hint: '' }
   const list = await run($, ['jaira', 'list', '--json'], b.dir, 30_000)
-  if (list?.exitCode !== 0) return `jaira list: ${withoutWarnings(list?.stderr ?? '') || 'did not run'}`
+  if (list?.exitCode !== 0) return `jaira list: ${withoutWarnings(list?.stderr ?? '') || 'no answer in time'}`
   const pending = pendingOf(list.stdout, ticketsNamed(subjects.stdout), arrived)
   if (pending.length > 0) return { step: stepAfterAccept(ahead, pending, false), branch, hint: land ? t.landWaits(branch, pending) : t.prWaits(branch, pending), land, pending }
   if (land && typeof asked === 'string') return t.cannotLand(asked)
@@ -1975,7 +2004,12 @@ async function execute($: EngineInterface, w: Waiting, typed: string, share: num
   const seen = await seenOf($, w.id)
   const unticked = seen.filter(x => !x.checked)
   const e = executionOf(items, typed, w.acceptTo, unticked.length, waitsForAnswer(w))
-  const refuse = async (text: string) => void await update($, refusalAtom, () => ({ id: w.id, text }))
+  // In the pane while it is still this ticket's, else in the message pane: a
+  // refusal nobody sees reads as a move that went through.
+  const refuse = async (text: string) => {
+    if ((await read($, givingAtom)) !== w.id) return fail($, t.acceptanceOf(w.id), text)
+    await update($, refusalAtom, () => ({ id: w.id, text }))
+  }
   await update($, refusalAtom, () => null)
   if (e.step === 'noNext') return refuse(t.noNext(w.id, w.lane))
   if (e.step === 'needAnswer') return refuse(canType ? t.needAnswer(w.id, w.lane) : t.needAnswerUntyped(w.id, w.lane))
@@ -1992,15 +2026,15 @@ async function execute($: EngineInterface, w: Waiting, typed: string, share: num
     const answers = waitsForAnswer(w) && words !== ''
     const extra = answers ? t.answered(w.question, words) : words
     const first = answers ? (dir: string) => clearQuestion($, dir, w.id) : undefined
-    if (items.length === 0) return giveBack($, w.id, w.lane, w.backTo, async dir => (await first?.(dir), extra), share, () => closeAcceptance($))
-    return giveBackWith($, w, items, extra, share, () => closeAcceptance($), first)
+    if (items.length === 0) return giveBack($, w.id, w.lane, w.backTo, async dir => (await first?.(dir), extra), share, () => closeAcceptance($, w.id))
+    return giveBackWith($, w, items, extra, share, () => closeAcceptance($, w.id), first)
   }
-  await acceptWith($, w, items, e.asksWhy ? typed : '', share, (why, ticked) => refuse(`${ticked.length === 0 ? t.refused(w.id) : t.refusedTicked(w.id, ticked)}\n${why}`), seen, () => closeAcceptance($))
+  await acceptWith($, w, items, e.asksWhy ? typed : '', share, (why, ticked, unsure) => refuse(`${unsure !== undefined ? t.refusedUnsure(w.id, ticked, unsure) : ticked.length === 0 ? t.refused(w.id) : t.refusedTicked(w.id, ticked)}\n${why}`), seen, () => closeAcceptance($, w.id))
 }
 
 async function clearQuestion($: EngineInterface, dir: string, id: string): Promise<void> {
   const cleared = await jaira($, dir, ['set', id, 'question='])
-  if (!cleared.ok) await fail($, `${t.answer} ${id}`, t.questionNotCleared(id, cleared.why))
+  if (!cleared.ok) await fail($, `${t.answer} ${id}`, t.questionNotCleared(id, cleared))
 }
 
 // The 'seen by a person' items the Acceptance pane lists for this ticket.
@@ -2009,7 +2043,11 @@ async function seenOf($: EngineInterface, id: string): Promise<SeenItem[]> {
   return s?.id === id ? s.items : []
 }
 
-function closeAcceptance($: EngineInterface): void {
+// of: the ticket a press moved, which closes its own pane alone - the person
+// may have another ticket's open by now, with marks and words in it (J5PZMF).
+// Without it, the pane's own Close.
+async function closeAcceptance($: EngineInterface, of?: string): Promise<void> {
+  if (of !== undefined && (await read($, givingAtom)) !== of) return
   void update($, givingAtom, () => null)
   void update($, choosingAtom, () => null)
   void update($, seenAtom, () => null)
@@ -2133,7 +2171,7 @@ async function createFollowUps($: EngineInterface, dir: string, id: string, onBo
     const r = await run($, ['jaira', 'create', `--context=${i.text}`, `--follows=${id}`, ...(onBoard ? [`--board=${onBoard}`] : []), '--json', '--', followTitle(i.text)], dir, 30_000)
     const handle = r?.exitCode === 0 ? createdHandle(r.stdout) : undefined
     if (handle === undefined) lost.push(i.text)
-    out.set(i.text, handle ?? `(not created: ${oneLine(withoutWarnings(output(r))).slice(0, 120).replace(/[()]/g, '')})`)
+    out.set(i.text, handle ?? (r === undefined ? `(unknown whether created: ${t.noAnswer})` : `(not created: ${oneLine(withoutWarnings(output(r))).slice(0, 120).replace(/[()]/g, '')})`))
   }
   // Not only in the note: the person hears it, as for a note that was lost.
   if (lost.length > 0) await fail($, t.followUpsOf(id), t.followUpsLost(id, lost))
@@ -2141,7 +2179,7 @@ async function createFollowUps($: EngineInterface, dir: string, id: string, onBo
 }
 
 // first: written once the ticket moved, before the decisions are.
-async function giveBackWith($: EngineInterface, w: Waiting, items: readonly GapItem[], extra: string, share: number, onMoved?: () => void, first?: (dir: string) => Promise<void>): Promise<void> {
+async function giveBackWith($: EngineInterface, w: Waiting, items: readonly GapItem[], extra: string, share: number, onMoved?: () => Promise<void>, first?: (dir: string) => Promise<void>): Promise<void> {
   const stand = await stillIn($, w, t.giveBack)
   if (stand === undefined) return
   await giveBack($, w.id, w.lane, w.backTo, async dir => (await first?.(dir), decisionLines(items, await createFollowUps($, dir, w.id, stand.board, items), extra)), share, onMoved)
@@ -2151,26 +2189,31 @@ async function giveBackWith($: EngineInterface, w: Waiting, items: readonly GapI
 // the ticket as a decision of its own.
 // seen: the 'seen by a person' items the person ticked, each ticked on the
 // ticket before the gates run, the person named in its proof (DKMG91);
-// refused hears which of them were ticked before a later gate said no.
-async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapItem[], why: string, share: number, refused: (why: string, ticked: readonly number[]) => Promise<void>, seen: readonly SeenItem[] = [], onMoved?: () => void): Promise<void> {
+// refused hears which of them were ticked before a later gate said no, and the
+// one (unsure) jaira gave no answer about.
+async function acceptWith($: EngineInterface, w: Waiting, items: readonly GapItem[], why: string, share: number, refused: (why: string, ticked: readonly number[], unsure?: number) => Promise<void>, seen: readonly SeenItem[] = [], onMoved?: () => Promise<void>): Promise<void> {
   const stand = await stillIn($, w, t.accept)
   if (stand === undefined) return
   const done: number[] = []
+  let unsure: number | undefined
   await accept($, w, share, async dir => {
     const lines = decisionLines(items, await createFollowUps($, dir, w.id, stand.board, items))
     const notes = [...(lines === '' ? [] : [`Accepted from ${w.lane}: ${lines}`]), ...(why.trim() === '' ? [] : [`decision: ${t.acceptedDespite}: ${oneLine(why)}`])]
     for (const note of notes) {
       const noted = await jaira($, dir, ['note', w.id, note])
-      if (!noted.ok) await fail($, t.noteOn(w.id), t.noteLost(w.id, noted.why, note, w.acceptTo ?? ''))
+      if (!noted.ok) await fail($, t.noteOn(w.id), t.noteLost(w.id, noted, note, w.acceptTo ?? ''))
     }
-  }, why => refused(why, done), seen.length === 0 ? undefined : async dir => {
+  }, why => refused(why, done, unsure), seen.length === 0 ? undefined : async dir => {
     const shown = await jaira($, dir, ['show', w.id, '--json'])
     if (!shown.ok) return shown.why
     const { tick, changed } = seenToTick(seen, shown.out)
     if (changed.length > 0) return t.seenChanged(changed)
     for (const n of tick) {
       const ticked = await jaira($, dir, ['dod', w.id, String(n), '--done', '--proof', seenProof(me?.[0])])
-      if (!ticked.ok) return ticked.why
+      if (!ticked.ok) {
+        if (ticked.isUnknown) unsure = n
+        return ticked.why
+      }
       done.push(n)
     }
     return undefined
@@ -2230,7 +2273,7 @@ async function readRecords($: EngineInterface): Promise<SessionRecord[]> {
 // shipped board, another lane on a board without one (PGXJG0).
 // onMoved: called once the ticket is back in `to` - the Acceptance
 // pane closes then, and keeps the person's marks on any refusal before it.
-async function giveBack($: EngineInterface, id: string, lane: string, to: string, given: string | ((dir: string) => Promise<string>), share: number, onMoved?: () => void): Promise<void> {
+async function giveBack($: EngineInterface, id: string, lane: string, to: string, given: string | ((dir: string) => Promise<string>), share: number, onMoved?: () => Promise<void>): Promise<void> {
   if (!board) return
   const here = await ticketHere($, board, id)
   if (!here.ok) return fail($, `${t.giveBack} ${id}`, here.why)
@@ -2241,15 +2284,15 @@ async function giveBack($: EngineInterface, id: string, lane: string, to: string
   }
 }
 
-async function givingBack($: EngineInterface, id: string, lane: string, to: string, given: string | ((dir: string) => Promise<string>), share: number, dir: string, onMoved?: () => void): Promise<void> {
+async function givingBack($: EngineInterface, id: string, lane: string, to: string, given: string | ((dir: string) => Promise<string>), share: number, dir: string, onMoved?: () => Promise<void>): Promise<void> {
   if (!board) return
   // Back to an earlier lane needs no --force since jaira 0.3.7 (MIN_JAIRA),
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
-  const moved = await jaira($, dir, ['move', id, '--to', to])
+  const moved = await moveTo($, dir, id, to)
   if (movedBefore(moved, id, to)) return movedFirst($, t.giveBack, id, to)
   if (!moved.ok) return fail($, `${t.giveBack} ${id}`, moved.why)
-  onMoved?.()
+  await onMoved?.()
   // Decisions on the review's notes are written out only now: a follow-up
   // ticket is created for a ticket that really went back.
   const reason = typeof given === 'string' ? given : await given(dir)
@@ -2258,7 +2301,7 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   // sits in `to`, and nothing here could hand it out again.
   const note = `Given back from ${lane}: ${reason}`
   const noted = await jaira($, dir, ['note', id, note])
-  if (!noted.ok) await fail($, t.noteOn(id), t.noteLost(id, noted.why, note, to))
+  if (!noted.ok) await fail($, t.noteOn(id), t.noteLost(id, noted, note, to))
   const h = await handOver($, id, { text: backMessage(id, lane, to, reason), head: t.backIn(id, to), handed: t.returnedTo(id, 'old'), what: 'the decision' }, share, dir)
   // Who got it, as it happened: the note and the toast say only that.
   const told = await jaira($, dir, ['note', id, `cockpit: given back to ${t.whom(h.who)} - ${h.why}`])
@@ -2604,14 +2647,16 @@ async function classify($: EngineInterface, known: Thread[], saw: Thread[], aske
     return words !== undefined && human.includes(words) ? words : human
   }
   const me = await sessionId($)
+  const asker = await fullId($)
   const answers = new Map(read.answered.flatMap(id => { const a = open.get(id); return a === undefined ? [] : [[askKey(a), said(id)] as const] }))
   // Read against the list as it is now: a question another session put on the
   // thread since is not the one answered, and one that is gone is said.
   let still: number[] = []
-  await change($, (ts, now) => {
+  const over = await change($, (ts, now) => {
     still = asksOf(ts).filter(a => answers.has(askKey(a))).map(a => a.thread)
-    return file(ts, { ...filing, answered: still }, turn, now, me)
+    return file(ts, { ...filing, answered: still }, turn, now, me, asker)
   }, 'replaced', answers)
+  await reach($, over)
   const met = new Set(still.map(id => askKey(open.get(id)!)))
   await late($, new Map([...answers].filter(([key]) => !met.has(key))))
 }
@@ -2619,7 +2664,8 @@ async function classify($: EngineInterface, known: Thread[], saw: Thread[], aske
 async function fileAsks($: EngineInterface, asks: readonly Written[]): Promise<void> {
   if (asks.length === 0) return
   const me = await sessionId($)
-  await change($, (ts, now) => filed(ts, asks, turn, now, me))
+  const asker = await fullId($)
+  await change($, (ts, now) => filed(ts, asks, turn, now, me, asker))
 }
 
 // Without a board a question is about no ticket.
@@ -2646,31 +2692,34 @@ async function lookTitles($: EngineInterface): Promise<void> {
 // The model's own question dialog: its questions are filed before it opens,
 // so one that is dismissed, or a session that ends under it, leaves them open,
 // and settled with what the person picked. A worker asking in its own tab has
-// no list; its questions are recorded only.
+// no list; its questions are recorded only. A session whose mark could not be
+// read counts as one (carries) and is looked at again once the answer is in.
 async function dialog($: EngineInterface, input: unknown): Promise<(result: unknown) => Promise<void>> {
-  const worker = await carries($) ? carrying : undefined
-  const asks = worker === undefined ? onBoard(dialogQuestions(input)) : dialogQuestions(input)
   const askedAt = await $.clock.now()
-  let keys = new Map<string, string>()
-  if (worker === undefined) {
+  const file = async () => {
+    // A session whose mark was just read has not looked for its board yet.
+    if (board === undefined) await refreshBoard($)
+    const asks = onBoard(dialogQuestions(input))
     await fileAsks($, asks)
+    $.clock.after(0, () => void lookTitles($))
     // Its own questions alone: another ticket may have one in the same words.
-    keys = new Map(threads.flatMap(x => {
+    return new Map(threads.flatMap(x => {
       const a = asks.find(q => isSame(x, q))
       return a === undefined ? [] : [[a.title, askKey(asksOf([x])[0]!)] as const]
     }))
-    $.clock.after(0, () => void lookTitles($))
   }
+  const filed = await carries($) ? undefined : await file()
   return async result => {
     const answers = dialogAnswers(result)
-    if (worker === undefined) {
+    const keys = filed ?? (await carries($) ? undefined : await file())
+    if (keys !== undefined) {
       await late($, await settle($, new Map([...answers].flatMap(([title, said]) => (keys.has(title) ? [[keys.get(title)!, said] as const] : [])))))
       return
     }
     const answeredAt = await $.clock.now()
-    for (const [i, a] of asks.entries()) {
+    for (const [i, a] of dialogQuestions(input).entries()) {
       const said = answers.get(a.title)
-      await record($, { ticket: worker.ticket, ...a, thread: i + 1, question: a.title, askedAt, ...(said !== undefined ? { answeredAt, answer: chosen(a.options, said), settled: 'answered' as const } : {}) })
+      await record($, { ...(carrying === undefined ? {} : { ticket: carrying.ticket }), ...a, thread: i + 1, question: a.title, askedAt, ...(said !== undefined ? { answeredAt, answer: chosen(a.options, said), settled: 'answered' as const } : {}) })
     }
   }
 }
@@ -2739,10 +2788,34 @@ async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thre
 
 // The person's words as the answer to exactly these questions (askKey).
 // Answers with those that are no longer open.
-async function settle($: EngineInterface, answers: ReadonlyMap<string, string>): Promise<Map<string, string>> {
+// isPick: given by a button, so no session has read it yet.
+async function settle($: EngineInterface, answers: ReadonlyMap<string, string>, isPick = false): Promise<Map<string, string>> {
   if (answers.size === 0) return new Map()
-  const over = new Set((await change($, ts => answerThread(ts, answers, turn), 'answered', answers)).map(askKey))
-  return new Map([...answers].filter(([key]) => !over.has(key)))
+  const over = await change($, ts => answerThread(ts, answers, turn), 'answered', answers)
+  await reach($, over, isPick)
+  const met = new Set(over.map(askKey))
+  return new Map([...answers].filter(([key]) => !met.has(key)))
+}
+
+// Every answer to the session that asked (J5PZMF): this one has the words
+// already, unless a button gave them (isPick), and another gets them as a
+// message. One that is not running, or refuses it, is said, and a pick goes
+// into this session then. The other session reads a peer's message, not the
+// person's own prompt: a sender's name is only claimed, so its cockpit lets
+// the line through whole and makes no more of it.
+async function reach($: EngineInterface, over: readonly Ask[], isPick = false): Promise<void> {
+  const me = await fullId($)
+  for (const a of over) {
+    if (a.answer === undefined) continue
+    const line = answerLine(a, a.answer)
+    let isSent = false
+    if (a.askedBy !== undefined && me !== undefined && a.askedBy !== me) {
+      const sent = await $.session.send({ to: { sessionId: a.askedBy }, text: t.toAsker(line) }).catch(e => ({ isDelivered: false as const, reason: String(e) }))
+      isSent = sent.isDelivered
+      await say($, sent.isDelivered ? t.askSent : t.askerGone(sent.reason))
+    }
+    if (isPick && !isSent) void wake($, line)
+  }
 }
 
 // What the person said in the session to questions no longer open. One that
@@ -2759,6 +2832,7 @@ async function late($: EngineInterface, answers: ReadonlyMap<string, string>): P
   if (over.length > 0) await showThreads($)
   for (const a of over) await record($, a)
   noteAnswers($, over)
+  await reach($, over)
   const filedNow = new Set(over.map(askKey))
   for (const key of answers.keys()) {
     if (filedNow.has(key)) continue
@@ -2789,10 +2863,10 @@ function noteAnswers($: EngineInterface, asks: readonly Ask[]): void {
 async function noteAnswer($: EngineInterface, a: Ask): Promise<void> {
   if (!board || a.ticket === undefined) return
   const here = await ticketHere($, board, a.ticket)
-  if (!here.ok) return say($, t.answerNotNoted(a.ticket, here.why))
+  if (!here.ok) return say($, t.answerNotNoted(a.ticket, here))
   try {
     const noted = await jaira($, here.dir, ['note', a.ticket, answerNote(a)])
-    if (!noted.ok) await say($, t.answerNotNoted(a.ticket, noted.why))
+    if (!noted.ok) await say($, t.answerNotNoted(a.ticket, noted))
   } finally {
     await here.leave()
   }
@@ -2909,15 +2983,15 @@ async function translateAsks($: EngineInterface): Promise<void> {
   if (after.on && after.language === language && current.some(x => after.texts[x] === undefined)) await translateAsks($)
 }
 
-// A pick is the person's answer: sent into the session as their message -
+// A pick is the person's answer: sent into the session that asked (reach),
+// into this one as their message -
 // queued behind a turn still running, never waiting for it - and the
 // question leaves the list at once rather than after the next filing.
 // The turn it starts is not filed: the engine runs no hook of this mod on
 // what the mod submits itself, and hands back no answer for it, so nothing
 // tells that turn apart from an agent's (1M3X77, a known limit).
 async function answerAsk($: EngineInterface, a: Ask, choice: string): Promise<void> {
-  if ((await settle($, new Map([[askKey(a), choice]]))).size > 0) return say($, t.askGone)
-  void wake($, answerLine(a, choice))
+  if ((await settle($, new Map([[askKey(a), choice]]), true)).size > 0) return say($, t.askGone)
 }
 
 // x: settled without a word into the session - decided elsewhere, in the
@@ -3018,6 +3092,7 @@ async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptS
 // ── the hooks ────────────────────────────────────────────────────────────
 
 const USAGE_COMMAND = 'cockpit'
+const PLUGIN = 'jaira-cockpit'
 
 export const register: Register = (on, options) => {
   const threshold = typeof options.cacheGuardTokens === 'number' ? options.cacheGuardTokens : 30_000
@@ -3093,7 +3168,8 @@ export const register: Register = (on, options) => {
 
   on('session.receive', async ($, e, next) => {
     if (await carries($)) return next(e)
-    if (!isAgentReport(e)) {
+    // An answer another session's cockpit passed on arrives whole.
+    if (!isAgentReport(e) || (e.origin as { plugin?: string }).plugin === PLUGIN) {
       untouched.add(e.text)
       return next(e)
     }
@@ -3107,7 +3183,10 @@ export const register: Register = (on, options) => {
 
   on('prompt.submit', async ($, e, next) => {
     if (untouched.delete(e.text)) return enter($, e, next)
-    if (await carries($)) return next(e)
+    // The line that starts a worker comes once: heard even while the read of
+    // what this session carries still fails.
+    const isStart = carrying === undefined && !AGENT_ORIGINS.has(e.origin.kind) && startOf(e.text) !== undefined
+    if (!isStart && await carries($)) return next(e)
     if (AGENT_ORIGINS.has(e.origin.kind)) {
       // A background task of this session always reports in its own block.
       if (e.origin.kind === 'task-notification' && !NOTIFICATION.test(e.text)) return enter($, e, next)
@@ -3385,7 +3464,7 @@ export const register: Register = (on, options) => {
     const table = $.ui.resolve(e)
     const { Box, Button, Text } = table
     const Input = 'Input' in table ? table.Input : undefined
-    if (w === undefined) return nothingPane(table, 'acceptance-head', { key: 'acceptance-close', onPress: () => closeAcceptance($) })
+    if (w === undefined) return nothingPane(table, 'acceptance-head', { key: 'acceptance-close', onPress: () => void closeAcceptance($) })
     const choosing = await read($, choosingAtom)
     const items = choosing?.id === w.id ? choosing.items : []
     const seen = await seenOf($, w.id)
@@ -3445,7 +3524,7 @@ export const register: Register = (on, options) => {
     )
     return (
       <Box flexDirection="column">
-        {headRow({ Box, Button }, 'acceptance-head', { key: 'acceptance-close', label: t.close, onPress: () => closeAcceptance($) })}
+        {headRow({ Box, Button }, 'acceptance-head', { key: 'acceptance-close', label: t.close, onPress: () => void closeAcceptance($) })}
         <Text key="light" wrap="wrap">
           <Text bold color={LIGHT_COLOUR[light.color]}>● {t.light[light.color]}</Text>
           : {first === undefined ? t.lightAccept : tr(t.lightReason(first))}{light.reasons.length > 1 ? t.lightMore(light.reasons.length - 1) : ''}
@@ -3755,6 +3834,8 @@ export const register: Register = (on, options) => {
       overviewOpen = false
       stopFrames()
     }
+    // Closed by key: what a press still has to say no longer fits in it.
+    if (e.id === ACCEPTANCE) await update($, givingAtom, () => null)
     return next(e)
   }).catch(($, e, next) => next(e))
 

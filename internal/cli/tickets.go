@@ -1764,6 +1764,19 @@ func nextLaneID(t *ticket.Ticket, lanes *lane.Set) string {
 	return ""
 }
 
+// nextLaneIDs is Set.Ahead as a JSON value: next_lane and every lane after it
+// on the ticket's path, never null.
+func nextLaneIDs(t *ticket.Ticket, lanes *lane.Set) []string {
+	ids := []string{}
+	if lanes == nil {
+		return ids
+	}
+	for _, l := range lanes.Ahead(t) {
+		ids = append(ids, l.ID)
+	}
+	return ids
+}
+
 // backJSON is the last send-back as jaira recorded it, as show --json and
 // the --for-lane payload both print it.
 func backJSON(t *ticket.Ticket) map[string]any {
@@ -1837,6 +1850,7 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		// Empty and 0 until a ticket is first sent back.
 		"back":       backJSON(t),
 		"next_lane":  nextLaneID(t, lanes),
+		"next_lanes": nextLaneIDs(t, lanes),
 		"created_at": nonZero(t.CreatedAt),
 		"updated_at": nonZero(t.UpdatedAt),
 		"updated_by": shownName(t.UpdatedBy),

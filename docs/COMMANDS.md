@@ -34,7 +34,8 @@ Every ticket in a `--json` payload carries `next_lane`: where it goes when the
 step it is in is finished, with the ticket's own Options applied and parking and
 question lanes left out. Empty means there is nowhere left to go, and also
 whenever the ticket is parked or waiting on an answer: such a ticket resumes
-where it stopped, which the board does not record. It is a
+where it stopped, which the board does not record. `next_lanes` lists the whole
+way ahead, `next_lane` first. It is a
 convenience, not a rail — `jaira move` re-checks the gates whatever route the
 caller took. The same payload carries `review` (`summary`, `gaps`, `verdict`,
 `check`), so a reader can be handed the review without opening the board.

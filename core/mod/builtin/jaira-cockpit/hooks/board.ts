@@ -87,6 +87,9 @@ type Ticket = {
   dod_complete?: boolean
   dod_items?: Item[]
   next_lane?: string
+  // next_lane and every lane after it on this ticket's own path; absent from
+  // a jaira before J5PZMF.
+  next_lanes?: string[]
   question?: string
   assignee?: string
   // verdict_gaps: review-gaps as the review left them beside its verdict,
@@ -269,11 +272,17 @@ export function snapshotOf(
     if (isMine) counts.person++
     // Through every approval lane in a row, to the first lane after them.
     // An approval lane is one a lane's requires-approval names: a person's
-    // hold no gate reads - signoff - is never passed on the way.
+    // hold no gate reads - signoff - is never passed on the way. Which lane
+    // comes after is jaira's to say (next_lanes): a lane that only takes a
+    // question, or one the ticket opted out of, is on no path. A jaira that
+    // does not say it leaves the next lane that takes more than a question.
     const via: string[] = []
     let next = t.next_lane === undefined ? undefined : byId.get(t.next_lane)
     while (next !== undefined && next.human_exit === true && next.terminal !== true && approvals.has(next.id) && !via.includes(next.id)) {
-      const after = lanes[lanes.indexOf(next) + 1]
+      const at = next
+      const after = t.next_lanes !== undefined
+        ? byId.get(t.next_lanes[t.next_lanes.indexOf(at.id) + 1] ?? '')
+        : lanes.slice(lanes.indexOf(at) + 1).find(l => l.requires_question !== true)
       if (after === undefined) break
       via.push(next.id)
       next = after
