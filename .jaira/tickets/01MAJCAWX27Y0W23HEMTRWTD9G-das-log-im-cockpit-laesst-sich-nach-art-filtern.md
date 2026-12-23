@@ -1,7 +1,7 @@
 ---
 id: 01MAJCAWX27Y0W23HEMTRWTD9G
 title: "Das Log im Cockpit laesst sich nach Art filtern: neu angelegt oder zurueckgelegt"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,13 +17,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T21:18:53Z
-updated-at: 2026-12-23T21:23:53Z
+updated-at: 2026-12-23T21:24:29Z
 updated-by: Sascha
 claimed-by: NX2CFP-3083418
 claimed-at: 2026-12-23T21:19:18Z
 outcome-what: "Third filter row in the Overview's Log: created / put back, with sign and word, own session state (overviewKindsFilter)"
 outcome-why: Created and put-back tickets stood mixed in one list
 outcome-resolves: "One press shows only one kind, the next leaves it out, the third resets; holds together with people and lanes. Checked: concurrency (atom update functions as in the other rows), error paths (none new), unusual input (no event of a kind: empty day drops, 'none' shown), permissions (none)"
+review-summary: none
+review-gaps: "README.md:62 named the person filter only: lane and kind added. Left: the created/put back word is picked in the chip and in the line, two one-line ternaries, one of them with the colour."
 ---
 
 # Das Log im Cockpit laesst sich nach Art filtern: neu angelegt oder zurueckgelegt
