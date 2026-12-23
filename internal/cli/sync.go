@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -153,7 +154,11 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 			}
 
 			me := identity()
-			var created, updated []string
+			var created, updated, refused []string
+			lanes, err := boardLanes(s, "")
+			if err != nil {
+				return err
+			}
 			now := time.Now()
 
 			for _, task := range p.Tasks {
@@ -163,10 +168,6 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 				id := m.resolve(s, task)
 
 				if id == "" {
-					if dryRun {
-						created = append(created, task.Subject)
-						continue
-					}
 					tid := ticket.NewID(now)
 					now = now.Add(time.Millisecond) // keep ULIDs ordered within a burst
 					owner := task.Owner
@@ -176,7 +177,7 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 					fields := map[string]string{
 						ticket.FieldID:        tid,
 						ticket.FieldTitle:     task.Subject,
-						ticket.FieldStatus:    "backlog",
+						ticket.FieldStatus:    lanes.NewTicketLane(),
 						ticket.FieldReady:     "false",
 						ticket.FieldCreator:   me,
 						ticket.FieldAssignee:  owner,
@@ -190,7 +191,22 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 						ticket.FieldBlockedBy: nil,
 						ticket.FieldCommits:   nil,
 					}
-					t, err := s.Create(fields, lists, "")
+					// A task the board's rule for new tickets refuses is named
+					// and left out; the others are still mirrored.
+					err := gate.CheckNew(lanes, fields, lists, "")
+					var no *gate.NotCreated
+					if errors.As(err, &no) {
+						refused = append(refused, fmt.Sprintf("%s: %v", task.Subject, no))
+						continue
+					}
+					if err != nil {
+						return err
+					}
+					if dryRun {
+						created = append(created, task.Subject)
+						continue
+					}
+					t, err := gate.Create(s, lanes, fields, lists, "")
 					if err != nil {
 						return err
 					}
@@ -218,22 +234,31 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 				if err := m.linkDependencies(s, p.Tasks); err != nil {
 					return err
 				}
-				m.LastDigest = digest
+				// With a task refused the payload is not done: the same one is
+				// tried again next time, when the rule may have changed.
+				if len(refused) == 0 {
+					m.LastDigest = digest
+				}
 				if err := m.save(mapPath); err != nil {
 					return err
 				}
 			}
 
 			if g.jsonOut {
-				return emit(cmd.OutOrStdout(), map[string]any{
-					"created": created, "updated": updated, "unchanged": false,
-				})
+				payload := map[string]any{"created": created, "updated": updated, "unchanged": false}
+				if len(refused) > 0 {
+					payload["refused"] = refused
+				}
+				return emit(cmd.OutOrStdout(), payload)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Mirrored %d task(s): %d created, %d updated.\n",
 				len(p.Tasks), len(created), len(updated))
+			for _, r := range refused {
+				fmt.Fprintf(cmd.OutOrStdout(), "Not mirrored: %s\n", r)
+			}
 			if len(created) > 0 {
 				fmt.Fprintf(cmd.OutOrStdout(),
-					"New tickets are in the backlog and need a definition of done before they can start.\n")
+					"New tickets are in %s and need a definition of done before they can start.\n", lanes.NewTicketLane())
 			}
 			return nil
 		},

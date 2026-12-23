@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -195,7 +196,12 @@ func newCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create <title>",
 		Short: "Create a ticket",
-		Long: `Creates a ticket in the backlog.
+		Long: `Creates a ticket in the backlog, or in another lane that takes new tickets.
+
+The board says which lanes take them and what a ticket needs there: ideas, for
+which the context is enough, and the backlog, unless .jaira/lanes/new-tickets
+says otherwise (S on the board edits it, 'jaira lanes --json' lists it as
+takes_new). Any other lane refuses the ticket, and no flag overrides that.
 
 Only a title is required — capture should be cheap. A ticket cannot leave the
 backlog until it has a goal, a definition of done, the context it came from, and
@@ -231,10 +237,15 @@ already know it is yours; --assignee wins over it.`,
 			board, _ = lane.NormalizeBoard(board)
 			target := laneID
 			if target == "" {
-				target = lanes.Default().ID
+				target = lanes.NewTicketLane()
 			}
 			if _, ok := lanes.Get(target); !ok {
 				return fail(ExitUsage, "no_such_lane", "no lane %q is installed; available: %s", target, strings.Join(lanes.IDs(), ", "))
+			}
+			// Asked here as well as in gate.Create, so a lane that takes no
+			// new tickets is the first thing said, not a dead link in a flag.
+			if _, ok := lanes.TakesNew(target); !ok {
+				return createRefused(&gate.NotCreated{Lane: target, Allowed: lanes.NewTicketLanes()})
 			}
 
 			// A follows: link is only worth writing if it resolves: a dead
@@ -395,9 +406,9 @@ already know it is yours; --assignee wins over it.`,
 					body = ticket.NewBody(title, dods, lane.ResolveOptions(lanes, db))
 				}
 			}
-			t, err := s.Create(fields, lists, body)
+			t, err := gate.Create(s, lanes, fields, lists, body)
 			if err != nil {
-				return err
+				return createRefused(err)
 			}
 			added, _, err := registerTags(s, tagNames, -1)
 			if err != nil {
@@ -440,8 +451,8 @@ already know it is yours; --assignee wins over it.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "Follows %s, from branch %s; --follows %s leaves it off\n",
 					ticket.Handle(followsID), fromBranch, followsNone)
 			}
-			// Creating straight into a later lane is a legitimate shortcut,
-			// so this says what it cost rather than refusing it: without it a
+			// Creating straight into a later lane is a legitimate shortcut on a
+			// board that opened it, so this says what it cost: without it a
 			// ticket sat in Implementing with a placeholder for a plan and
 			// nobody was told.
 			if len(skipped) > 0 {
@@ -493,7 +504,7 @@ already know it is yours; --assignee wins over it.`,
 	f.StringVar(&contextV, "context", "", "why this ticket exists: what is wrong now, what triggered it, what is already known")
 	f.StringVar(&assignee, "assignee", "", "human who owns the outcome (otherwise set when someone pulls the ticket into work)")
 	f.BoolVar(&mine, "mine", false, "assign the ticket to you now; --assignee wins over it")
-	f.StringVar(&laneID, "lane", "", "lane to create in (default: backlog)")
+	f.StringVar(&laneID, "lane", "", "lane to create in; only lanes the board opened for new tickets (default: backlog)")
 	f.StringVar(&board, "board", "", boardFlagUsage)
 	f.StringVar(&tier, "tier", "", "model tier alias for agentic lanes")
 	f.StringVar(&body, "body", "", "markdown body")
@@ -599,7 +610,9 @@ func skippedByCreate(set *lane.Set, t *ticket.Ticket, target *lane.Lane) (skippe
 		return nil, nil
 	}
 	from, to := set.Index(set.Default().ID), set.Index(target.ID)
-	if to <= from {
+	// A lane that ranks before the default one, ideas say, skips nothing
+	// wherever its column stands.
+	if to <= from || target.Precedence < set.Default().Precedence {
 		return nil, nil
 	}
 	empty = gate.InputMissing(target, t)
@@ -610,6 +623,26 @@ func skippedByCreate(set *lane.Set, t *ticket.Ticket, target *lane.Lane) (skippe
 		}
 	}
 	return skipped, empty
+}
+
+// createRefused words gate.Create's refusal for the command line; any other
+// error passes through.
+func createRefused(err error) error {
+	var no *gate.NotCreated
+	if !errors.As(err, &no) {
+		return err
+	}
+	if len(no.Missing) == 0 {
+		return fail(ExitValidation, "lane_takes_no_new_tickets", "%v. Nothing was written", no)
+	}
+	flags := make([]string, 0, len(no.Missing))
+	for _, f := range no.Missing {
+		if f == ticket.FieldDoD {
+			f = "dod"
+		}
+		flags = append(flags, "--"+f)
+	}
+	return fail(ExitValidation, "new_ticket_incomplete", "%v: add %s. Nothing was written", no, strings.Join(flags, ", "))
 }
 
 func missingFields(t *ticket.Ticket) []string {
@@ -1414,6 +1447,10 @@ func newLanesCmd() *cobra.Command {
 						"input_requires": l.InputRequires, "output_produces": l.OutputProduces,
 						"source": l.Source, "prompt": l.Prompt, "creator": l.Creator,
 					})
+					// Whether a ticket may be created here, and what it needs then.
+					needs, takesNew := lanes.TakesNew(l.ID)
+					arr[len(arr)-1]["takes_new"] = takesNew
+					arr[len(arr)-1]["new_requires"] = append([]string{}, needs...)
 					// Only for a lane that declares its verdict words, as in the
 					// --for-lane payload: the cockpit's verdict light reads which
 					// way a review-verdict sends the ticket off these, not off
@@ -1458,6 +1495,13 @@ func newLanesCmd() *cobra.Command {
 			if invalid {
 				fmt.Fprintf(w, "! %s\n", invalidContextNote)
 			}
+			takes := lanes.NewTicketLanes()
+			for i, id := range takes {
+				if needs, _ := lanes.TakesNew(id); len(needs) > 0 {
+					takes[i] += " (needs " + strings.Join(needs, ", ") + ")"
+				}
+			}
+			fmt.Fprintf(w, "\nNew tickets: %s\n", strings.Join(takes, ", "))
 			if len(available) > 0 {
 				fmt.Fprintf(w, "\nShipped with this binary, not on this board — no network needed:\n")
 				for _, l := range available {

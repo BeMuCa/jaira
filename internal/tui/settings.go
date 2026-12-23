@@ -29,6 +29,9 @@ const (
 	// settingsActionLanguage steps the notes language through its choices
 	// in place, the same way.
 	settingsActionLanguage = "language"
+	// settingsActionNewTickets opens the lanes new tickets may be created in,
+	// inside this screen.
+	settingsActionNewTickets = "new-tickets"
 )
 
 // settingsEntry is one row in the menu: a name, what pressing enter on it
@@ -70,6 +73,11 @@ var settingsEntries = []settingsEntry{
 		desc:   "the language the cockpit shows a review's notes in, rewritten short by a cheap model, for you only (language in settings.json on this machine); none shows them as the ticket has them. enter steps through Deutsch, English, Русский and none; any other by hand",
 		action: settingsActionLanguage,
 	},
+	{
+		name:   "New tickets",
+		desc:   "which lanes of this board new tickets may be created in, and what they need there (new-tickets beside the lane files)",
+		action: settingsActionNewTickets,
+	},
 }
 
 // settingsScreen is the menu behind S: one door into both the lane screen and
@@ -106,11 +114,17 @@ type settingsScreen struct {
 	// none, and languageErr what went wrong saving the last step.
 	language    string
 	languageErr string
+
+	// board is the board shown, whose lanes New tickets is about; newTickets
+	// is that screen while it is open, newTicketsErr why it did not open.
+	board         string
+	newTickets    *newTicketsScreen
+	newTicketsErr string
 }
 
-func newSettingsScreen(root string) *settingsScreen {
+func newSettingsScreen(root, board string) *settingsScreen {
 	cur := settings.Load()
-	s := &settingsScreen{days: cur.LogbookWindow(), dispatch: cur.DispatchMode(), root: root, language: string(cur.Language)}
+	s := &settingsScreen{days: cur.LogbookWindow(), dispatch: cur.DispatchMode(), root: root, board: board, language: string(cur.Language)}
 	s.readChatModel(cur)
 	return s
 }
@@ -249,6 +263,14 @@ func (s *settingsScreen) key(k string) string {
 	if s.editing {
 		return s.editKey(k)
 	}
+	if s.newTickets != nil {
+		if s.newTickets.key(k) {
+			s.newTickets = nil
+			// Saved: 'n' on the board has to follow the new rule.
+			return settingsActionSaved
+		}
+		return settingsActionNone
+	}
 	switch k {
 	case "esc", "q":
 		return settingsActionBack
@@ -271,6 +293,15 @@ func (s *settingsScreen) key(k string) string {
 		if a == settingsActionLanguage {
 			return s.stepLanguage()
 		}
+		if a == settingsActionNewTickets {
+			s.newTicketsErr = ""
+			if n, err := openNewTickets(s.root, s.board); err != nil {
+				s.newTicketsErr = err.Error()
+			} else {
+				s.newTickets = n
+			}
+			return settingsActionNone
+		}
 		if a != settingsActionLogbookDays {
 			return a
 		}
@@ -281,11 +312,18 @@ func (s *settingsScreen) key(k string) string {
 
 func (s *settingsScreen) render(width, height int) string {
 	w := max(20, width)
-	var sb strings.Builder
-	sb.WriteString(styLaneTitle.Render("Settings") + "\n")
-	sb.WriteString(styBar.Render(strings.Repeat("─", w)) + "\n")
+	if s.newTickets != nil {
+		return s.newTickets.render(w, height)
+	}
+	hints := []string{"enter open", "esc back"}
+	if s.editing {
+		hints = []string{"0-9 days", "enter save", "esc cancel"}
+	}
+	foot := wrapHints(hints, max(1, w))
 
+	entries := make([]string, 0, len(settingsEntries))
 	for i, e := range settingsEntries {
+		var sb strings.Builder
 		lead := "  "
 		name := e.name
 		if i == s.idx {
@@ -322,13 +360,17 @@ func (s *settingsScreen) render(width, height int) string {
 		if e.action == settingsActionLanguage && s.languageErr != "" {
 			sb.WriteString(styErr.Render("      "+s.languageErr) + "\n")
 		}
+		if e.action == settingsActionNewTickets && s.newTicketsErr != "" {
+			sb.WriteString(styErr.Render("      "+s.newTicketsErr) + "\n")
+		}
+		entries = append(entries, strings.TrimSuffix(sb.String(), "\n"))
 	}
 
-	hints := []string{"enter open", "esc back"}
-	if s.editing {
-		hints = []string{"0-9 days", "enter save", "esc cancel"}
-	}
-	for _, l := range wrapHints(hints, max(1, w)) {
+	var sb strings.Builder
+	sb.WriteString(styLaneTitle.Render("Settings") + "\n")
+	sb.WriteString(styBar.Render(strings.Repeat("─", w)) + "\n")
+	sb.WriteString(strings.Join(keepInView(entries, s.idx, height-3-len(foot)), "\n") + "\n")
+	for _, l := range foot {
 		sb.WriteString("\n" + styMeta.Render(l))
 	}
 	return sb.String()

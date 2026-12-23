@@ -1882,7 +1882,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.notify("Reloaded", false)
 		}
 	case "S":
-		m.settingsScreen = newSettingsScreen(m.store.Root)
+		m.settingsScreen = newSettingsScreen(m.store.Root, m.boardName)
 		m.mode = modeSettings
 	}
 	return m, nil
@@ -2426,15 +2426,14 @@ func (m *Model) finishMove(id string) {
 	m.detail = full
 }
 
-// createTicket adds a ticket to the default lane straight from the board.
+// createTicket adds a ticket to the lane new ones go to straight from the board.
 func (m *Model) createTicket(title string) {
 	now := time.Now()
 	me := identity.Current(m.store.Root)
-	def := m.lanes.Default()
 	fields := map[string]string{
 		ticket.FieldID:      ticket.NewID(now),
 		ticket.FieldTitle:   title,
-		ticket.FieldStatus:  def.ID,
+		ticket.FieldStatus:  m.lanes.NewTicketLane(),
 		ticket.FieldReady:   "false",
 		ticket.FieldCreator: me,
 		// Unassigned on purpose, same as the CLI's create: capturing and
@@ -2455,7 +2454,7 @@ func (m *Model) createTicket(title string) {
 	// tickets created against it.
 	db, _ := lane.LoadDefaultBoard()
 	body := ticket.NewBody(title, nil, lane.ResolveOptions(m.lanes, db))
-	t, err := m.store.Create(fields, lists, body)
+	t, err := gate.Create(m.store, m.lanes, fields, lists, body)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return

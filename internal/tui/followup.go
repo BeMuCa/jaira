@@ -77,7 +77,7 @@ func (m *Model) saveFollowUp() {
 		return
 	}
 	d := f.draft
-	t, err := m.store.Create(d.fields, d.lists, d.body)
+	t, err := gate.Create(m.store, m.lanes, d.fields, d.lists, d.body)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -172,12 +172,10 @@ func (m *Model) editDraft() *draft {
 func (m *Model) followUpFields(src *ticket.Ticket, lead string) (map[string]string, map[string][]string, string) {
 	now := time.Now()
 	me := identity.Current(m.store.Root)
-	def := m.lanes.Default()
-
 	fields := map[string]string{
 		ticket.FieldID:        ticket.NewID(now),
 		ticket.FieldTitle:     "Follow-up: " + src.Title,
-		ticket.FieldStatus:    def.ID,
+		ticket.FieldStatus:    m.lanes.NewTicketLane(),
 		ticket.FieldReady:     "false",
 		ticket.FieldCreator:   me,
 		ticket.FieldAssignee:  firstNonEmpty(src.Assignee, me),

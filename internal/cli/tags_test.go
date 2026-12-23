@@ -276,6 +276,7 @@ func TestTagsListsCountsAndUncolouredNames(t *testing.T) {
 // "open" has to mean outstanding work, or the number is not worth printing.
 func TestTagsCountSkipsTheTerminalLane(t *testing.T) {
 	dir := emptyStore(t)
+	openForNew(t, dir, "done\n")
 	if out, err := runCLI(t, dir, "create", "shipped", "--lane", "done", "--tag", "ui"); err != nil {
 		t.Fatalf("create: %v\n%s", err, out)
 	}
