@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T20:16:41Z
+updated-at: 2026-12-23T20:20:10Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-3431363
@@ -95,3 +95,4 @@ angenommen:
 - note: elsewhere: core/role/role_test.go:1919 keeps a fixed 5 s limit on the "cannot open the lock" step, there before this change
 - **2026-12-23 20:16 · Sascha** — cockpit: given back to a new worker - the old worker runs in no Herdr tab any more; branch feat/1fv7an is the ticket's worktree's, worktree /home/alex/projects/.worktrees/jaira-1fv7an; reports to this session (no parent session noted on the ticket)
 - **2026-12-23 20:16 · Sascha** — waiting: windows-latest 0/3 of PR #305, run 51424668725 attempt 2 (attempt 1 green, job 158901953294) since 21:16
+- **2026-12-23 20:20 · Sascha** — waiting: windows-latest 0/3 of PR #305, run 51424668725 attempt 3 (attempts 1 and 2 green, jobs 158901953294 and 158912543315) since 21:20
