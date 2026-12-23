@@ -289,7 +289,9 @@ It runs in your directory; while it runs you write nothing. A `change` finding
 sends the ticket back to `in-progress`, and the loop runs to silence with a
 new hunt before it leaves again; a `pre-existing` one you sort the way the
 testing lane does — same subject as the goal, a note for the person; another
-subject, `jaira create ... --follows <id>`.
+subject, `jaira create ... --follows <id>`. Where `jaira boards` lists more than
+one board, pass `--board <name>` too: the board its subject belongs to, not the
+one the ticket it follows is on.
 
 ## The fresh lane
 
