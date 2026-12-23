@@ -1,7 +1,7 @@
 ---
 id: 01MAHABS91MSMJDGDWD5W09T8X
 title: "Ein Worktree unter zwei Pfadschreibweisen hat zwei Outboxen, und eine abgelehnte Aenderung ueberschreibt beim zweiten Versuch die fremde"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,40 +17,54 @@ tags:
   - concurrency
 blocked-by: []
 related: []
-commits: []
+commits:
+  - e1ef4076e25aa2ec490f1513262bc2dfe4db35fe
+  - e3773b04771dc1bbee400886c0c299c47be728a4
+  - 00c8c62fef332abdd9ca4a7d91103109a669e605
+  - c58e57585ea5e70c3bbbe30cb9e13556851f4492
+  - 447206428d1c6b25d99a25c7f36cda030dd22255
+  - d3558ec46585dcacf5f97a144e431858e202dc4e
+  - 23ccd70999d3c915c52bf97f51b89acd3ec8c663
+  - 7805ab7f30295013a7831cf774e8e5e632223afc
+  - f183370fd85d612259143f646cc45548a7bd3cbf
 created-at: 2026-12-23T11:25:10Z
-updated-at: 2026-12-23T20:26:49Z
+updated-at: 2026-12-23T21:12:14Z
 updated-by: Sascha
 claimed-by: NX2CFP-3438274
 claimed-at: 2026-12-23T20:16:15Z
 outcome-what: "Die Ablage eines Worktrees haengt am aufgeloesten Pfad; was eine aeltere jaira unter dem Symlink abgelegt hat, uebernimmt outbox.Adopt beim ersten Befehl ueber ihn, Sammeldateien daneben werden vereint, ein strittiges Loeschen wird gemeldet statt gesendet. Ist die alte Ablage nicht lesbar, wird aus diesem Baum nichts geschrieben oder gesendet; die anderen Baeume senden weiter, und ihr jaira fetch warnt nur."
 outcome-why: "Zwei Schreibweisen ergaben zwei Outboxen: eine Ablehnung in der einen war der anderen unbekannt, und die Wiederholung ging ueber die fremde Aenderung."
 outcome-resolves: "Ein Worktree hat genau eine Ablage, ueber echten Pfad wie Symlink; ungesendete und abgelehnte Aenderungen bleiben erhalten."
-review-summary: "none"
-review-gaps: none
-test-verdict: "pass: go vet, Windows-vet, shipped-history gruen; Binary: fetch im Hauptcheckout RC 0 mit Warnung, RC 1 im kaputten Baum, nach Reparatur gehen beide hinaus"
-hunt-verdict: "fail: bughunt done at d3558ec46, 1 blocker (zwei Marken eines Baums), 1 Kante"
+review-summary: "Vollstaendige Pruefung auf 7805ab7f3 (nicht nur die letzte Runde). Der Ordner fuer ungesendete Aenderungen unter ~/.jaira/state haengt jetzt am aufgeloesten Pfad: echter Pfad und Symlink benutzen denselben, eine Ablehnung gilt unter beiden. Liegt noch ein alter Ordner unter dem Symlink-Namen, uebernimmt ihn der erste Befehl ueber den Symlink: wartende Aenderungen, Ablehnungen, Epics, Sessions und Stempel. Haben beide Ordner eine Aenderung desselben Tickets, geht die neuere hinaus und der aeltere Text bleibt unter outbox/refused; spricht der andere Ordner dagegen, wird zuerst der Stand auf dem Remote gelesen statt gesendet. Laesst sich der alte Ordner nicht lesen, wird aus diesem Baum nichts gesendet oder geschrieben, bis es geht; die anderen Arbeitsbaeume senden weiter, und jaira nennt den Pfad."
+review-gaps: |-
+  note: edge: core/refsync/send.go:249 - faellt der Remote erst aus, waehrend ein anderer Arbeitsbaum sendet, meldet internal/cli/refs.go:271 das eigene Ticket als nicht gesendet, obwohl es hinausging; nichts geht verloren; Behebung: diesen Fehler unter others zurueckgeben, wenn der eigene Flush gelungen ist
+  note: limit: eine Ablehnung, die ein aelteres jaira unter dem Symlink abgelegt hat, ist erst nach dem ersten Befehl ueber diesen Symlink bekannt (der Ordnername ist ein Hash), oder wenn eine Marke in waiting ihn nennt; die Release-Note sagt es
+  note: limit: eine offene Ablehnung aus dem alten Ordner sperrt nach der Uebernahme auch das Schreiben ueber den echten Pfad bis fetch oder pull, selbst wenn sie dort schon erledigt war (DoD 5)
+  note: elsewhere: core/refsync/refsync.go mergeRefused - ein aelterer wartender Meilenstein-Write wird in den Ref gemischt, obwohl derselbe Baum ihn schon ueberholt hat; vorher so, neues Ticket
+  note: elsewhere: core/ticket/store.go:1021 mit core/refsync/send.go:227 - ein geloeschter Arbeitsbaum mit wartenden Aenderungen unter beiden Schreibweisen wird als zwei Baeume gesendet, eine abgelehnte Aenderung kann so ueber die fremde gehen; auf master genauso, neues Ticket
+  note: elsewhere: core/role/server_test.go:1129 TestServerWatchLeavesTheTicketFileWhereItIsNotInTheWay - einmal rot im vollen Lauf unter Last, allein zweimal gruen; core/role ist hier nicht geaendert, neues Ticket
+test-verdict: "pass: ganze Suite auf d3558ec46 RC 0; auf 7805ab7f3 internal/cli, outbox, role RC 0, refsync mit -race RC 0, vet, Windows-vet, shipped-history gruen; DoD 1-7 an Tests geprueft; Binary: fetch RC 0 mit Warnung, wenn ein anderer Baum nicht lesbar ist, RC 1 im kaputten Baum, nach Reparatur senden zwei gleichzeitige fetch alles"
+hunt-verdict: "pass: bughunt done at 7805ab7f3, 1 change (Kante, Notiz), 1 pre-existing (Notiz fuer die Person)"
 round: 7
 back-from: testing
 back-by: lane
 back-count: 1
 question: ""
-review-verdict: "accept: all six definition-of-done items hold in the code and in tests that turn red without the change; no blocker, one edge left (one unreadable old outbox stops sending for the other trees of the clone)"
-review-round: 5
+review-verdict: "accept: alle sieben Punkte erfuellt, kein Blocker; alter Fehler mit dem Build von master nachgestellt, mit diesem Build weg"
+review-round: 7
 review-verdict-gaps: |-
-  note: edge: core/refsync/send.go:213 - FlushAll stops at the first working tree whose old outbox cannot be taken over, so one unreadable file there keeps the waiting writes of the trees after it unsent and ends jaira fetch with an error in every tree of the clone; nothing is lost and the error names the file; fix: collect the error, go on with the next tree and return the errors at the end
-  note: limit: a refusal an older jaira filed under the symlink is known only after the first command through that symlink (the folder name is a hash); the release note says to run one
-  note: limit: a refusal open in the old outbox holds writes under the real path too after the takeover, until fetch or pull, even where the tree had already settled it there; an unneeded refusal is preferred to a silent overwrite (DoD 5)
-  note: elsewhere: core/refsync/refsync.go:1024 mergeRefused, there before this change - an older waiting milestone write is merged into the ref although the same tree has since overtaken it; new ticket
+  note: edge: core/refsync/send.go:249 - faellt der Remote erst aus, waehrend ein anderer Arbeitsbaum sendet, meldet internal/cli/refs.go:271 das eigene Ticket als nicht gesendet, obwohl es hinausging; nichts geht verloren; Behebung: diesen Fehler unter others zurueckgeben, wenn der eigene Flush gelungen ist
+  note: limit: eine Ablehnung, die ein aelteres jaira unter dem Symlink abgelegt hat, ist erst nach dem ersten Befehl ueber diesen Symlink bekannt (der Ordnername ist ein Hash), oder wenn eine Marke in waiting ihn nennt; die Release-Note sagt es
+  note: limit: eine offene Ablehnung aus dem alten Ordner sperrt nach der Uebernahme auch das Schreiben ueber den echten Pfad bis fetch oder pull, selbst wenn sie dort schon erledigt war (DoD 5)
+  note: elsewhere: core/refsync/refsync.go mergeRefused - ein aelterer wartender Meilenstein-Write wird in den Ref gemischt, obwohl derselbe Baum ihn schon ueberholt hat; vorher so, neues Ticket
+  note: elsewhere: core/ticket/store.go:1021 mit core/refsync/send.go:227 - ein geloeschter Arbeitsbaum mit wartenden Aenderungen unter beiden Schreibweisen wird als zwei Baeume gesendet, eine abgelehnte Aenderung kann so ueber die fremde gehen; auf master genauso, neues Ticket
+  note: elsewhere: core/role/server_test.go:1129 TestServerWatchLeavesTheTicketFileWhereItIsNotInTheWay - einmal rot im vollen Lauf unter Last, allein zweimal gruen; core/role ist hier nicht geaendert, neues Ticket
 review-check: |-
-  1. In the checkout of feat/w09t8x, in one bash terminal, paste: D=$(mktemp -d); go build -o $D/jaira ./cmd/jaira; export JAIRA_HOME=$D/home; cd $D; git init -q --bare -b master r.git; git clone -q r.git ada; cd ada; ../jaira init; ../jaira share; git add -A; git commit -qm init; git push -q origin HEAD:master; ../jaira create Demo --goal g --context c --dod d; cd ..; git clone -q r.git bob; ./jaira -C bob init; ln -s bob boblink. You see "Created" with a six-character id.
-  2. Put that id in place of XXXXXX: ID=XXXXXX; ./jaira -C bob pull $ID; ./jaira -C ada pull $ID --steal. Both say "is yours".
-  3. Bob writes offline through the symlink: git -C bob remote set-url origin $D/nowhere; ./jaira -C boblink set $ID goal="from bob". You see "could not be sent ... it stays queued".
-  4. Ada writes, then Bob is online again: ./jaira -C ada set $ID goal="from ada"; git -C bob remote set-url origin $D/r.git; ./jaira -C boblink list; sleep 3.
-  5. Bob writes again through the real path: ./jaira -C bob set $ID goal="again from bob"; echo exit $?. You see "ada wrote it first" (or your own name instead of ada), "was not sent" and exit 3. Before this change it went out over the other version.
-  6. ls home/state. You see one ada-... folder and one bob-... folder, and no boblink-... folder.
-  7. ./jaira -C ada fetch; ./jaira -C ada show $ID | grep "from ada". The line is still there.
-  8. The takeover of an old outbox needs an older build, so a test shows it: open a new terminal in the checkout and run: go test ./core/refsync -run 'OldOutbox|OneOutbox|TwoWrites|TakingOver|TwoRuns|BesideTheOutbox'. You see "ok".
+  1. Im Worktree dieses Branches: go build -o /tmp/jaira-w09 ./cmd/jaira
+  2. D=$(mktemp -d); mkdir $D/home; git init -q $D/repo; ln -s $D/repo $D/link
+  3. (cd $D/repo && HOME=$D/home /tmp/jaira-w09 init); (cd $D/link && HOME=$D/home /tmp/jaira-w09 init)
+  4. ls $D/home/.jaira/state - es steht genau EIN Ordner da, repo-...; mit dem jaira von master sind es zwei, link-... und repo-...
+  5. go test ./core/refsync -count=1 -v -run "TestARefusedWriteDoesNotGoOutUnderTheOtherSpelling|TestAnOldOutboxIsTakenOver|TestATreeThatCannotSendHoldsNoOtherOne" - drei Zeilen mit --- PASS: abgelehnt bleibt abgelehnt, der alte Ordner wird uebernommen, ein kaputter Baum haelt die anderen nicht auf
 stop-after-fix: ""
 ---
 
@@ -150,3 +164,21 @@ angenommen:
 - **2026-12-23 20:24 · Sascha** — hunt report: 2 findings, both change, 1 of them a blocker, both as notes here | read whole: core/refsync/send_test.go internal/cli/fetch.go internal/cli/lostraces_test.go; as a diff since 447206428: core/refsync/send.go core/refsync/symlink_test.go internal/cli/refs.go core/release/notes/W09T8X.md; the other files are unchanged since | not checked: Windows and macOS; how often both marks exist in real use; the hunter saw goal, context and definition of done because jaira show ran before the role was loaded, so this hunt was not fully blind
 - **2026-12-23 20:24 · Sascha** — bughunt: done at d3558ec46 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/outbox/adopt.go core/outbox/outbox.go core/outbox/track.go core/refsync/epic.go core/refsync/refsync.go core/refsync/send.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/W09T8X.md core/ticket/store.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/refs.go
 - **2026-12-23 20:26 · Sascha** — Behebung der Jagd auf d3558ec46: FlushAll uebernimmt zuerst alle alten Outboxen, die eine Marke nennt, und sendet danach jeden Baum einmal; misslingt die Uebernahme, geht aus diesem Baum nichts hinaus. Das schliesst auch den eigenen Baum ein, wenn er ueber den echten Pfad laeuft und die Marke den Symlink nennt. Ein Fehler des Remotes gilt wieder fuer alle und wird einmal gesagt. Die neuen Tests sind auf d3558ec46 rot.
+- **2026-12-23 20:27 · Sascha** — waiting: Bugjagd (Agent) ueber die Behebung since 21:27
+- **2026-12-23 20:31 · Sascha** — bughunt: change: core/refsync/send.go:249 - class: a remote failure met while sending ANOTHER tree is returned as this tree's own err, although this tree's Flush succeeded; the caller internal/cli/refs.go:271 then prints 'the ticket could not be sent to the remote ... it stays queued', which is false (d3558ec46 put it under others); example: own write sent, then the fetch for the second waiting tree fails with 'repository not found' (remote or credentials fail between two fetches): report says Sent, own outbox is empty, err is set. Edge, not a blocker: nothing is lost, only the warning is wrong; ran: scratch test with a git wrapper that fails every fetch after the first
+- **2026-12-23 20:31 · Sascha** — bughunt: pre-existing: core/ticket/store.go:1021 (RealRoot falls back to the spelling) with core/refsync/send.go:227 - class: a REMOVED working tree marked under both spellings is not taken over, the dangling symlink no longer resolves, so OldStateDir is empty and the two outboxes are sent as two trees; example: write refused through the symlink, repeated through the real path and left queued, worktree removed, then FlushAll from the main tree sends the repeat and the teammate's change is gone from the remote; same result on upstream/master without this ticket's code, so not brought in by it; ran: scratch test on HEAD (older-build outbox plus both marks) and on upstream/master (real writes through both spellings), both lose the teammate's change
+- **2026-12-23 20:31 · Sascha** — hunt report: 2 findings (1 change, an edge; 1 pre-existing), both notes on W09T8X | no module read whole; core/refsync/refsync.go, core/refsync/send.go, core/refsync/symlink_test.go, internal/cli/refs.go read as a diff since d3558ec46, the other files are unchanged since; go test -race -count=2 on core/refsync and core/outbox green | not checked: Windows and macOS, and an older build running at the same time as this one
+- **2026-12-23 20:32 · Sascha** — bughunt: done at 7805ab7f3 - 2 findings (1 change, 1 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/outbox/adopt.go core/outbox/outbox.go core/outbox/track.go core/refsync/epic.go core/refsync/refsync.go core/refsync/send.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/W09T8X.md core/ticket/store.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/refs.go
+- **2026-12-23 20:32 · Sascha** — testing: note: edge: core/refsync/send.go:249, der Remote faellt zwischen zwei Fetches desselben Befehls aus: die Warnung nennt das eigene Ticket als nicht gesendet, obwohl es hinausging; nichts geht verloren. note: elsewhere: ein entfernter Baum mit Marken unter beiden Schreibweisen (Jagdnotiz pre-existing, auf master genauso) bleibt fuer die Person.
+- **2026-12-23 20:32 · Sascha** — waiting: Review (frischer Agent) since 21:32
+- **2026-12-23 20:41 · Sascha** — review: gesehen mit echten Binaries (48995fd68 gegen 7805ab7f3), zwei Klone: ueber den Symlink abgelehnt, ueber den echten Pfad wiederholt. master: goal der Kollegin auf dem Remote ueberschrieben; hier: abgewiesen, ihres bleibt; auch wenn die Ablehnung noch vom alten Build stammt. go test ./...: alles gruen ausser core/role TestServerWatch... (einmal rot, allein 2x gruen, Paket nicht geaendert); -race auf core/refsync gruen; Windows nur mit go vet
+- **2026-12-23 20:41 · Sascha** — review: done at 7805ab7f3
+- **2026-12-23 20:42 · Sascha** — report: ein Baum, der nicht senden kann, haelt die anderen nicht mehr auf, ihr jaira fetch warnt nur; dazu nimmt FlushAll jede alte Outbox vor dem ersten Senden mit | signoff, context 179k of 1000k, cache warm while it works and 60 min after its last answer | offen fuer die Person: Abnahme und 6 Notizen (1 Kante, 2 schon angenommene Grenzen, 3 andere Tickets: mergeRefused, geloeschter Baum unter zwei Schreibweisen, TestServerWatch einmal rot unter Last); upstream/master hineingenommen, Branch auf origin gepusht, PR nicht geoeffnet
+- **2026-12-23 21:06 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: core/refsync/send.go:249 - faellt der Remote erst aus, waehrend ein anderer Arbeitsbaum sendet, meldet internal/cli/refs.go:271 das eigene Ticket als nicht gesendet, obwohl es hinausging; nichts geht verloren; Behebung: diesen Fehler unter others zurueckgeben, wenn der eigene Flush gelungen ist
+- note: limit: eine Ablehnung, die ein aelteres jaira unter dem Symlink abgelegt hat, ist erst nach dem ersten Befehl ueber diesen Symlink bekannt (der Ordnername ist ein Hash), oder wenn eine Marke in waiting ihn nennt; die Release-Note sagt es
+- note: limit: eine offene Ablehnung aus dem alten Ordner sperrt nach der Uebernahme auch das Schreiben ueber den echten Pfad bis fetch oder pull, selbst wenn sie dort schon erledigt war (DoD 5)
+- note: elsewhere: core/refsync/refsync.go mergeRefused - ein aelterer wartender Meilenstein-Write wird in den Ref gemischt, obwohl derselbe Baum ihn schon ueberholt hat; vorher so, neues Ticket
+- note: elsewhere: core/ticket/store.go:1021 mit core/refsync/send.go:227 - ein geloeschter Arbeitsbaum mit wartenden Aenderungen unter beiden Schreibweisen wird als zwei Baeume gesendet, eine abgelehnte Aenderung kann so ueber die fremde gehen; auf master genauso, neues Ticket
+- note: elsewhere: core/role/server_test.go:1129 TestServerWatchLeavesTheTicketFileWhereItIsNotInTheWay - einmal rot im vollen Lauf unter Last, allein zweimal gruen; core/role ist hier nicht geaendert, neues Ticket
+- **2026-12-23 21:06 · Sascha** — cockpit: accepted by the person, signoff -> done
