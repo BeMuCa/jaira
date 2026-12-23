@@ -1404,6 +1404,47 @@ its end. Review fields keep their history across loop rounds that way.`,
 	return cmd
 }
 
+// lanesJSON is what 'lanes --json' prints per lane; the page 'jaira web' serves
+// for a phone reads the same.
+func lanesJSON(lanes *lane.Set) []map[string]any {
+	arr := make([]map[string]any, 0, len(lanes.Lanes))
+	for _, l := range lanes.Lanes {
+		arr = append(arr, map[string]any{
+			"id": l.ID, "name": l.Name, "precedence": l.Precedence,
+			"agentic": l.Agentic, "terminal": l.Terminal,
+			"model_tier": l.ModelTier, "builtin": l.Builtin,
+			"context": l.Context, "context_implied": l.ContextImplied, "context_invalid": l.ContextInvalid,
+			// Whose lane it is: human_exit where a person alone moves work
+			// out (signoff), requires_question where work waits for a
+			// person's answer (human). The cockpit mod's "waiting for you"
+			// band reads both rather than knowing lane names.
+			"human_exit":        l.RequiresHumanExit,
+			"requires_question": l.RequiresQuestion,
+			// The lane a person must have approved the ticket out
+			// of before it enters this one; "" for none.
+			"requires_approval": l.RequiresApproval,
+			// Where a loop lane sends work back to: the cockpit's Give
+			// back walks back from a person's lane and follows it to
+			// the lane that does the work (PGXJG0).
+			"rejects_to":     l.RejectsTo,
+			"input_requires": l.InputRequires, "output_produces": l.OutputProduces,
+			"source": l.Source, "prompt": l.Prompt, "creator": l.Creator,
+		})
+		// Whether a ticket may be created here, and what it needs then.
+		needs, takesNew := lanes.TakesNew(l.ID)
+		arr[len(arr)-1]["takes_new"] = takesNew
+		arr[len(arr)-1]["new_requires"] = append([]string{}, needs...)
+		// Only for a lane that declares its verdict words, as in the
+		// --for-lane payload: the cockpit's verdict light reads which
+		// way a review-verdict sends the ticket off these, not off
+		// words of its own.
+		if l.DeclaresVerdicts() {
+			arr[len(arr)-1]["verdicts"] = map[string][]string{"accept": l.VerdictAccept, "send_back": l.VerdictSendBack}
+		}
+	}
+	return arr
+}
+
 func newLanesCmd() *cobra.Command {
 	var board string
 	cmd := &cobra.Command{
@@ -1457,41 +1498,6 @@ func newLanesCmd() *cobra.Command {
 				}
 			}
 			if g.jsonOut {
-				arr := make([]map[string]any, 0, len(lanes.Lanes))
-				for _, l := range lanes.Lanes {
-					arr = append(arr, map[string]any{
-						"id": l.ID, "name": l.Name, "precedence": l.Precedence,
-						"agentic": l.Agentic, "terminal": l.Terminal,
-						"model_tier": l.ModelTier, "builtin": l.Builtin,
-						"context": l.Context, "context_implied": l.ContextImplied, "context_invalid": l.ContextInvalid,
-						// Whose lane it is: human_exit where a person alone moves work
-						// out (signoff), requires_question where work waits for a
-						// person's answer (human). The cockpit mod's "waiting for you"
-						// band reads both rather than knowing lane names.
-						"human_exit":        l.RequiresHumanExit,
-						"requires_question": l.RequiresQuestion,
-						// The lane a person must have approved the ticket out
-						// of before it enters this one; "" for none.
-						"requires_approval": l.RequiresApproval,
-						// Where a loop lane sends work back to: the cockpit's Give
-						// back walks back from a person's lane and follows it to
-						// the lane that does the work (PGXJG0).
-						"rejects_to":     l.RejectsTo,
-						"input_requires": l.InputRequires, "output_produces": l.OutputProduces,
-						"source": l.Source, "prompt": l.Prompt, "creator": l.Creator,
-					})
-					// Whether a ticket may be created here, and what it needs then.
-					needs, takesNew := lanes.TakesNew(l.ID)
-					arr[len(arr)-1]["takes_new"] = takesNew
-					arr[len(arr)-1]["new_requires"] = append([]string{}, needs...)
-					// Only for a lane that declares its verdict words, as in the
-					// --for-lane payload: the cockpit's verdict light reads which
-					// way a review-verdict sends the ticket off these, not off
-					// words of its own.
-					if l.DeclaresVerdicts() {
-						arr[len(arr)-1]["verdicts"] = map[string][]string{"accept": l.VerdictAccept, "send_back": l.VerdictSendBack}
-					}
-				}
 				avail := make([]map[string]any, 0, len(available))
 				for _, l := range available {
 					avail = append(avail, map[string]any{
@@ -1501,7 +1507,7 @@ func newLanesCmd() *cobra.Command {
 					})
 				}
 				return emit(cmd.OutOrStdout(), map[string]any{
-					"lanes": arr, "available": avail, "warnings": warnings})
+					"lanes": lanesJSON(lanes), "available": avail, "warnings": warnings})
 			}
 			w := cmd.OutOrStdout()
 			// CREATOR is not a column here: the table is already six columns wide,

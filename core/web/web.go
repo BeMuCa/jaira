@@ -23,6 +23,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -188,6 +189,8 @@ type Source interface {
 	Unassigned(all bool) ([]Ticket, error)
 	Ticket(id string) (TicketDetail, error)
 	Lanes() ([]Lane, error)
+	// Waiting is what waits for the person this command runs as.
+	Waiting() (Waiting, error)
 	CreateEpic(name, title, description string) error
 	SetEpic(name string, edit EpicEdit) error
 	// Assign puts a ticket into epic; with from set it takes it out of that
@@ -221,6 +224,10 @@ type Server struct {
 	// Refused lists the writes the remote refused that nobody has dealt with;
 	// nil on a board with no remote. Asked for with every sync record.
 	Refused func() []string
+	// AllowHost is one more host name GET requests may name, for a private
+	// proxy on this machine that passes the page on. It never writes. Empty:
+	// loopback only.
+	AllowHost string
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -306,7 +313,9 @@ func errText(err error) string {
 // machines out, but not a web page in the same browser: through DNS
 // rebinding a foreign site can reach a port on loopback under its own host
 // name. Checking Host refuses that, and checking Origin on writes refuses a
-// cross-site form post.
+// cross-site form post. AllowHost widens the first check by exactly one name,
+// and for reading only: whoever reaches the proxy in front of it is not known
+// here, so nothing that comes through it may write.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/epics", s.handleEpics)
@@ -320,29 +329,81 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/epics/{name}/close", s.handleClose)
 	mux.HandleFunc("POST /api/epics/{name}/reopen", s.handleReopen)
 	mux.HandleFunc("GET /api/sync", s.handleSync)
+	mux.HandleFunc("GET /api/waiting", s.handleWaiting)
 	dist, err := fs.Sub(distFS, "ui/dist")
 	if err != nil {
 		panic(err)
 	}
 	mux.Handle("GET /", http.FileServerFS(dist))
-	return s.logged(guard(mux))
+	// One build serves both pages; it picks by the path.
+	mux.HandleFunc("GET /waiting", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, dist, "index.html")
+	})
+	return s.logged(s.guard(mux))
 }
 
-func guard(next http.Handler) http.Handler {
+func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reads := r.Method == http.MethodGet || r.Method == http.MethodHead
 		if !loopbackHost(r.Host) {
-			http.Error(w, "jaira web answers only on 127.0.0.1", http.StatusForbidden)
-			return
+			if !s.allowedHost(r.Host) {
+				http.Error(w, "jaira web answers only on 127.0.0.1", http.StatusForbidden)
+				return
+			}
+			if !reads {
+				writeError(w, http.StatusForbidden, errReadOnlyHost)
+				return
+			}
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if !reads {
 			if o := r.Header.Get("Origin"); o != "" && !loopbackHost(strings.TrimPrefix(strings.TrimPrefix(o, "http://"), "https://")) {
 				http.Error(w, "cross-origin write refused", http.StatusForbidden)
+				return
+			}
+			// A proxy may put its upstream's name, 127.0.0.1, into Host. What
+			// it adds beside it still says the request came through one.
+			if s.AllowHost != "" && proxied(r) {
+				writeError(w, http.StatusForbidden, errReadOnlyHost)
 				return
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
 }
+
+var errReadOnlyHost = errors.New("this address only reads; change the board where 'jaira web' runs")
+
+func proxied(r *http.Request) bool {
+	for _, h := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip"} {
+		if r.Header.Get(h) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) allowedHost(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = hostport
+	}
+	return s.AllowHost != "" && strings.EqualFold(strings.TrimSuffix(host, "."), s.AllowHost)
+}
+
+// ParseAllowHost checks the name for Server.AllowHost: a bare host name or IP
+// address, without scheme, port, path or wildcard.
+func ParseAllowHost(raw string) (string, error) {
+	name := strings.TrimSuffix(raw, ".")
+	if ip := net.ParseIP(name); ip != nil && ip.To4() != nil {
+		return name, nil
+	}
+	if !hostNameRe.MatchString(name) {
+		return "", fmt.Errorf("%q is no host name: want one name like board.example.ts.net, without http://, port, path or *", raw)
+	}
+	return name, nil
+}
+
+var hostNameRe = regexp.MustCompile(`^(?i)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
 
 func loopbackHost(hostport string) bool {
 	host, _, err := net.SplitHostPort(hostport)

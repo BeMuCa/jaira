@@ -65,7 +65,10 @@ mixes committed content with scratch state.
   tickets into features and count done X of Y, follow-ups included. `jaira web`
   opens a page on 127.0.0.1: drag tickets onto epics, click one to read its
   goal, context, definition of done and notes. Epics need a repository with a
-  remote.
+  remote. Its page `/waiting` is made for a phone: the tickets of every board
+  that wait for you, with the cockpit's light and the review's notes, to read
+  only. `--allow-host <name>` lets a private proxy on the same machine, such as
+  `tailscale serve`, pass it on; every write through that name is refused.
   - Use case: sort a backlog into features with the mouse, then see how far
     each feature is.
 - **Lanes are agent steps.** A lane can carry a prompt, a model tier and the
@@ -1108,7 +1111,7 @@ grows by one with every send-back (parking in blocked does not count);
 ```
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
-jaira web                  the page in the browser: sort tickets into epics, read a ticket and its notes
+jaira web                  the page in the browser: sort tickets into epics, read a ticket and its notes; /waiting: what waits for you
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository
 jaira update               re-apply setup after upgrading

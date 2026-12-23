@@ -166,6 +166,7 @@
 
 <header class="top">
   <h1>jaira</h1>
+  <a href="/waiting">Waiting for me</a>
   <SyncStatus {sync} />
 </header>
 {#if lostSince}
@@ -204,6 +205,7 @@
 <style>
   .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
   h1 { margin: 0; font-size: 1.25rem; }
+  .top a { margin-right: auto; padding: 0.7rem 0.25rem; color: var(--accent); }
   main { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem; }
   @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
   .error { color: var(--error); }

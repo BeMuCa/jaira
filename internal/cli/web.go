@@ -29,6 +29,7 @@ const webFetchEvery = time.Minute
 func newWebCmd() *cobra.Command {
 	var port int
 	var noOpen bool
+	var allowHost string
 	cmd := &cobra.Command{
 		Use:   "web",
 		Short: "Open the review portal in the browser: epics, their progress, and the tickets in none",
@@ -68,16 +69,39 @@ it at once; every minute the command fetches, so what a teammate sorted arrives
 without a reload. The page shows when it last synchronised. A push that fails
 stays queued and goes out with the next change.
 
+"Waiting for me", linked at the top and at /waiting, is a page of its own made
+for a phone: every ticket on any board that is assigned to you and sits in a
+lane a person moves on, the longest waiting first. Each shows what the cockpit's
+Acceptance pane shows: the light with its first reason, goal, what was done and
+why, the definition of done, the review's notes by class, the recommendation of
+its explanation and the question it waits on. It only reads. "Waits" counts from
+the ticket's last change.
+
 Every answer with an error, every failed fetch or push and every crash is
 written with its time and cause to a log outside the repository; the command
 prints its path when it starts.
 
-The page answers only on loopback and only to requests that name a loopback
-host, so neither another machine nor another web site can reach it.
+The page listens only on loopback and answers only requests that name a
+loopback host, so neither another machine nor another web site can reach it.
+--allow-host <name> answers one more name, for reading only, so that a private
+proxy on the same machine can pass the page on to a phone:
+
+  jaira web --no-open --port 7420 --allow-host board.example.ts.net
+  tailscale serve --bg 7420
+
+Everybody who reaches that proxy can read the whole board; every change that
+comes through it is refused.
 
 Stop it with Ctrl-C.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if cmd.Flags().Changed("allow-host") {
+				name, err := web.ParseAllowHost(allowHost)
+				if err != nil {
+					return fail(ExitUsage, "usage", "--allow-host: %v", err)
+				}
+				allowHost = name
+			}
 			s, err := openStore()
 			if err != nil {
 				return err
@@ -99,7 +123,7 @@ Stop it with Ctrl-C.`,
 				logger = web.NewLogger(logFile)
 			}
 			src := newWebSource(s)
-			srv := &web.Server{Source: src, Log: logger}
+			srv := &web.Server{Source: src, Log: logger, AllowHost: allowHost}
 			if refs.Usable() == nil {
 				root := s.Root
 				srv.Fetch = func() error { return fetchInChild(root) }
@@ -108,6 +132,9 @@ Stop it with Ctrl-C.`,
 			}
 			url := "http://" + l.Addr().String() + "/"
 			fmt.Fprintf(cmd.OutOrStdout(), "jaira web: %s  (Ctrl-C to stop)\n", url)
+			if allowHost != "" {
+				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: also answers requests for %s, read only; what waits for you: /waiting\n", allowHost)
+			}
 			if logPath != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: log %s\n", logPath)
 			}
@@ -145,6 +172,7 @@ Stop it with Ctrl-C.`,
 	}
 	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 to listen on (default: a free one)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the address but do not open a browser")
+	cmd.Flags().StringVar(&allowHost, "allow-host", "", "one more host name to answer, for reading only: the name a private proxy on this machine passes on")
 	return cmd
 }
 
