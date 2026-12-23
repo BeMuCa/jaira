@@ -85,6 +85,15 @@ Write four things, in this order:
    earlier `review: fix-now:` line; after one, every review — delta or full —
    writes plain notes, so the round for fix-now happens at most once.
 
+   The bug hunt and the testing lane leave small edges as notes and send
+   nothing back for them. Once you have your own findings, list those notes:
+
+       jaira show <handle> | grep -E -- "— (bughunt: change:|testing: note: edge:)"
+
+   One the code still has is a line of yours like any other, marked by the
+   rule above: `note: edge: fix-now:` when a few lines close it, and only in
+   the one round that may mark fix-now. One that is fixed gets no line.
+
    If you found nothing, write `none` explicitly — an empty field means nobody
    looked, and "none" is you saying you looked and found nothing.
 
