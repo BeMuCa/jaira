@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T17:39:40Z
+updated-at: 2026-12-23T17:40:19Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-2915180
@@ -82,3 +82,4 @@ review-check: "1. In the repository run: go test ./core/role -run TestSpawnOffse
 - **2026-12-23 17:21 · Sascha** — bughunt: done at eb74f448d - 0 findings (0 change, 0 pre-existing) in 1 module, first hunt; concurrency, error paths, input, permissions checked; files: core/role/role_test.go
 - **2026-12-23 17:22 · Sascha** — waiting: fresh review agent in its own tab since 18:22
 - **2026-12-23 17:39 · Sascha** — review: done at eb74f448d
+- **2026-12-23 17:40 · Sascha** — report: only TestSpawnOffsetLock changed: it kills spawn.sh once the checkout hook runs; cause of the 300 s found and reproduced on Windows; branch pushed at eb74f448d, upstream/master had nothing new, shipped-history --check green | signoff, context 156k of 1000k, cache warm 60 min after the last answer | open: DoD 2 (3 green windows-latest runs) needs the pull request, which a person opens
