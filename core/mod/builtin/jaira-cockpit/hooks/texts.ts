@@ -200,6 +200,7 @@ export const t = {
   prUnchecked: (why: string) => `pull requests not checked (${why})`,
   // A ticket the branch names that no board lists and that is not filed away.
   mayBePending: (id: string, why: string) => `${id} may still be open: ${why}`,
+  isRejected: (id: string) => `${id} is rejected, and the branch still carries its work`,
   onNoList: 'no board lists it',
   noForge: (branch: string) => `${branch} has commits to propose, but no pull request can be opened from here: this repository needs an origin on GitHub or GitLab, or git config jaira.forge github (or gitlab).`,
   noRemoteFor: (repo: string) => `Pull requests go to ${repo}, and no remote here points at it: add it with git remote add upstream <its URL>.`,

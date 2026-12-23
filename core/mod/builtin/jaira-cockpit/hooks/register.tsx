@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResult, Register } from 'claude-code'
 import type { BoardView, CacheState, ThreadTally } from '../types'
 import {
-  acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
+  acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
@@ -1479,7 +1479,8 @@ async function pullTarget($: EngineInterface, repoDir: string): Promise<Target |
 type Decided = { step: StepAfterAccept; branch?: string; hint: string; land?: boolean; pending?: string[]; has?: boolean }
 
 // Which tickets no board lists may still be open, each with why. Past done is
-// only what jaira itself says is filed away, as 'jaira roles pr-gate' has it.
+// only what is in the logbook, as 'jaira roles pr-gate' has it: a rejected
+// ticket is filed away too, in the archive, and holds.
 // Everything else holds: a ticket on a board not read or not in this checkout,
 // one whose file here is damaged - jaira then finds none - and a scope that is
 // no ticket.
@@ -1487,7 +1488,8 @@ async function doubtsOf($: EngineInterface, dir: string, ids: readonly string[],
   const doubts = await Promise.all(ids.map(async id => {
     const shown = await run($, ['jaira', 'show', id, '--json'], dir, 30_000)
     if (shown?.exitCode !== 0) return [t.mayBePending(id, `jaira show: ${saidBy(shown)}`)]
-    if (parse<{ filed_away?: string }>(withoutWarnings(shown.stdout))?.filed_away) return []
+    const away = parse<{ filed_away?: string }>(withoutWarnings(shown.stdout))?.filed_away
+    if (away) return inLogbook(away, id) ? [] : [t.isRejected(id)]
     return [t.mayBePending(id, missing.map(unread).join('; ') || t.onNoList)]
   }))
   return doubts.flat()
@@ -1520,7 +1522,10 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   const ahead = subjects.stdout.split('\n').filter(Boolean).length
   if (ahead === 0) return { step: 'none', branch, hint: '' }
   const { boards, missing } = await readBoards($, b.dir, { timeoutMs: 30_000 })
-  const { pending, unknown } = pendingOf(boards, ticketsNamed(subjects.stdout), when)
+  // Filed on the branch is done, whatever this checkout still has of it.
+  const logbook = await run($, ['git', 'ls-tree', '-r', '--name-only', branch, '.jaira/logbook'], b.dir)
+  const paths = logbook?.exitCode === 0 ? logbook.stdout : ''
+  const { pending, unknown } = pendingOf(boards, ticketsNamed(subjects.stdout).filter(x => !inLogbook(paths, x)), when)
   if (pending.length > 0) return { step: stepAfterAccept(ahead, pending, false), branch, hint: land ? t.landWaits(branch, pending) : t.prWaits(branch, pending), land, pending }
   const doubts = await doubtsOf($, b.dir, unknown, missing)
   if (doubts.length > 0) return doubts.join('\n')
@@ -1994,7 +1999,7 @@ async function lastReports($: EngineInterface, ids: readonly string[]): Promise<
 // Who is on the boards: their tickets, Herdr's tabs and this session's
 // subagents. A ticket seen before keeps its colour and its hat, an agent
 // the time it was first seen; one gone drops out, unless a board is missing
-// from this read, which says nothing about its agents. The stone loses a chunk
+// from this read and no other lists its ticket. The stone loses a chunk
 // when the open work at it is less than at the read before.
 async function readWorkers($: EngineInterface): Promise<void> {
   const dir = overviewDir
@@ -2011,7 +2016,8 @@ async function readWorkers($: EngineInterface): Promise<void> {
     const workers = workersOf(boards, tabs, agents)
     const ids = [...new Set(workers.map(f => f.id))]
     const keys = [...new Set(workers.map(workerKey))]
-    const known = (now: string[], kept: Readonly<Record<string, unknown>>) => (missing.length === 0 ? now : [...new Set([...now, ...Object.keys(kept)])])
+    const listed = new Set(boards.flatMap(b => [...lanesOf(b.list).keys()]))
+    const known = (now: string[], kept: Readonly<Record<string, unknown>>) => (missing.length === 0 ? now : [...new Set([...now, ...Object.keys(kept).filter(k => !listed.has(k.split('/')[0]!))])])
     const now = await $.clock.now()
     const frameNow = await read($, workersFrameAtom)
     const before = await read($, workersAtom)
