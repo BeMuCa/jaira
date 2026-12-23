@@ -166,6 +166,24 @@ file format, parsing command output) gets the full review, whatever its
 size. Say in `review-summary` that it was a delta review and from which
 commit.
 
+**After a person gave the ticket back.** Look for the newest note that starts
+`Given back from <lane>:` (`jaira show <handle>`). None: skip this part. Its
+points are the lines under `beheben:` in their order, then the `dazu:` line;
+without a `beheben:` heading the whole text is point 1. An `answer to "..."`
+is no point. Judge each point by the code, not by what the implementer says of
+it, and write one note per point, before `review: done at`:
+
+    jaira note <handle> "review: given back 1: fixed - <what in the code fixes it>"
+    jaira note <handle> "review: given back 2: stays - <why it was not fixed>"
+    jaira note <handle> "review: given back 3: unclear - <what you could not check>"
+
+The person's pane shows these answers and nothing else as what became of the
+points: one without an answer in exactly this form reads as unclear. Every
+review after the give-back writes them, a delta review too. A finding that
+note already lists, under any of its headings, and that still holds goes into
+`review-gaps` word for word as it stands there: one in other words is shown
+to the person as new.
+
 Judge against the definition of done and against the code it ships. `none`
 is an answer you have to earn: write it only after you have read the touched
 modules whole and looked along all four lines above — then a change that meets

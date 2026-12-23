@@ -970,6 +970,9 @@ changes for anybody.
   by the rule Give back follows) and **Give back** (asks in a pane of its own
   what is missing, notes it, moves it to in-progress and hands it to the
   worker that carried it while that is still cheaper, else to a new one).
+  On a ticket you gave back before, the Acceptance pane says for each point
+  whether the new review calls it fixed, staying (and why) or unclear, marks
+  the notes that are new, and folds limits you accepted before into one line.
   Three show at first; **+N more** opens the rest with their buttons, **show
   fewer** closes them. When a button fails, the error opens whole in a pane of
   its own.

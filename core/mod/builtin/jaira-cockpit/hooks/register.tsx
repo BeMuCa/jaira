@@ -5,7 +5,7 @@ import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
-  clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
+  clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, isSeenLimit, markNew, returnedOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type NoteClass, type Option, type Waiting,
 } from './board.ts'
 import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
@@ -2160,14 +2160,15 @@ async function openAcceptance($: EngineInterface, w: Waiting): Promise<void> {
   const dir = await ticketDir($, board, w.id)
   const shown = await run($, ['jaira', 'show', w.id, '--json'], dir)
   const json = shown?.exitCode === 0 ? shown.stdout : undefined
-  const items = itemsOf(w, json)
+  const returned = json === undefined ? undefined : returnedOf(json, w.reviewedIn !== undefined)
+  const items = markNew(itemsOf(w, json), returned)
   await update($, choosingAtom, () => (items.length === 0 ? null : { id: w.id, items }))
   // PYR4JK: a ticket waiting on its question is not at its end - what only a
   // person can tick is checked there, not while the work still asks.
   const seen = json === undefined || waitsForAnswer(w) ? [] : seenItemsOf(json)
   await update($, seenAtom, () => (seen.length === 0 ? null : { id: w.id, items: seen }))
   const story = json === undefined ? undefined : storyOf(json)
-  await update($, storyAtom, () => ({ id: w.id, ...(story !== undefined ? { story } : {}), ...(language !== undefined ? { language } : {}), release: [], pr: false }))
+  await update($, storyAtom, () => ({ id: w.id, ...(story !== undefined ? { story } : {}), ...(language !== undefined ? { language } : {}), ...(returned !== undefined ? { returned } : {}), release: [], pr: false }))
   const opened = await $.ui.open({ id: ACCEPTANCE, title: t.acceptanceOf(w.id), focus: true, closeOnEscape: true })
   if (!opened.isPlaced) return fail($, t.acceptanceOf(w.id), t.noRoom)
   // The rest fills in while the pane is up, outside the row's lock: Execute
@@ -2373,7 +2374,8 @@ async function translate($: EngineInterface, w: Waiting): Promise<void> {
   const reason = lightOf(w, (await read($, huntsAtom))[w.id], items.map(x => x.cls)).reasons[0]
   // The head as the pane draws it, fallbacks included.
   const head = [s?.title || w.title, s?.goal || w.goal, s?.what ?? '', s?.why ?? '', ...(reason === undefined ? [] : [t.lightReason(reason)])].filter(x => x !== '')
-  const notes = items.map(x => x.text)
+  const points = story?.returned?.points ?? []
+  const notes = [...new Set([...items.map(x => x.text), ...points.flatMap(p => [p.text, p.why])])].filter(x => x !== '')
   const texts = [...head, ...notes]
   await update($, translatingAtom, () => w.id)
   const shown = await rephrased($, REPHRASED_PREFIX + w.id, language, texts, translatePrompt(language, head, notes))
@@ -3796,6 +3798,15 @@ export const register: Register = (on, options) => {
     // A choice's button: the chosen one bold in its colour, the others dim.
     const CHOICES: [GapItem['choice'], string, 'success' | 'error' | 'suggestion'][] = [['accept', t.choiceOk, 'success'], ['now', t.choiceFix, 'error'], ['later', t.choiceTicket, 'suggestion']]
     const story_ = s?.story
+    // V7Q8J5: what became of the points the person gave back, and the limits
+    // they accepted before folded into one line. A ticket never given back
+    // has neither.
+    const returned = s?.returned
+    const folds = (x: GapItem) => returned !== undefined && isSeenLimit(x)
+    const limits = items.filter(folds).length
+    const isDrawn = (x: GapItem) => s?.showsLimits === true || !folds(x)
+    const firstDrawn = items.findIndex(isDrawn)
+    const POINT = { fixed: [t.pointFixed, 'success', ''], stays: [t.pointStays, 'error', t.staysNoWhy], unclear: [t.pointUnclear, 'warning', t.unclearNoWhy] } as const
     // What the ticket went through is side information, drawn dim; the line
     // that says where it stands - DoD, bug hunt, review - stays bright.
     const history: { line: string; dim: boolean }[] = [
@@ -3836,6 +3847,18 @@ export const register: Register = (on, options) => {
         {story_?.what ? field('what', t.done, 'success', tr(story_.what)) : null}
         {story_?.why ? field('why', t.why, 'warning', tr(story_.why)) : null}
         {w.question !== '' && !asking ? <Text key="question" color="warning" wrap="wrap">? {w.question}</Text> : null}
+        {returned !== undefined && (returned.isStale || returned.points.length > 0) ? section('returned-head', t.returnedHeading) : null}
+        {returned?.isStale ? <Text key="returned-stale" color="warning" wrap="wrap">{t.returnedStale}</Text> : null}
+        {(returned?.points ?? []).map((p, i) => {
+          const [label, colour, noWhy] = POINT[p.state]
+          const why = p.why !== '' ? tr(p.why) : returned?.isStale ? '' : noWhy
+          return (
+            <Box key={`point-${w.id}-${i}`} flexDirection="column">
+              <Text wrap="wrap"><Text bold color={colour}>{label}</Text> {tr(p.text)}</Text>
+              {why !== '' ? <Text wrap="wrap">{`  ${t.pointWhy} ${why}`}</Text> : null}
+            </Box>
+          )
+        })}
         {section('history-head', t.historyHeading)}
         <Text key="history-where" dimColor wrap="wrap">{[w.id, w.lane, ...(w.reviewedIn !== undefined ? [t.reviewedIn(w.reviewedIn)] : [])].join(SEP)}</Text>
         {history.map(({ line, dim }, i) => <Text key={`history-${i}`} wrap="wrap" dimColor={dim}>{line}</Text>)}
@@ -3851,15 +3874,15 @@ export const register: Register = (on, options) => {
         ))}
         {items.length > 0 ? section('notes-head', t.notesChoose) : null}
         {!w.findingsKnown ? <Text dimColor wrap="wrap">{t.notesNotKept}</Text> : null}
-        {items.map((x, i) => (
-          <Box key={`note-${w.id}-${i}`} flexDirection="column" marginTop={i > 0 ? 1 : 0}>
+        {items.map((x, i) => !isDrawn(x) ? null : (
+          <Box key={`note-${w.id}-${i}`} flexDirection="column" marginTop={i > firstDrawn ? 1 : 0}>
             <Text key={`text-${w.id}-${i}`} wrap="wrap">
-              {`${NOTE_MARK[x.cls]} `}{tr(x.text)}
+              {`${NOTE_MARK[x.cls]} `}{x.isNew ? <Text bold color="warning">{`${t.isNew} `}</Text> : null}{tr(x.text)}
               {x.earlier !== undefined ? <Text dimColor>{` ${t.decidedBefore}`}</Text> : null}
             </Text>
             <Box flexDirection="row">
               {CHOICES.map(([c, label, colour], j) => (
-                <Button key={`${c}-${w.id}-${i}`} label={label} plain {...(i === 0 && j === 0 && seen.length === 0 && !asking ? { autoFocus: true as const } : {})} onPress={() => choose(i, c)}>
+                <Button key={`${c}-${w.id}-${i}`} label={label} plain {...(i === firstDrawn && j === 0 && seen.length === 0 && !asking ? { autoFocus: true as const } : {})} onPress={() => choose(i, c)}>
                   <Text {...(x.choice === c ? { bold: true, color: colour } : { dimColor: true })}>{x.choice === c ? `[•${label}]` : `[ ${label} ]`}</Text>
                 </Button>
               ))}
@@ -3868,6 +3891,15 @@ export const register: Register = (on, options) => {
             {reasons[x.text] !== undefined ? <Text dimColor wrap="wrap">{`  ${reasons[x.text] === '' ? t.explaining : reasons[x.text]}`}</Text> : null}
           </Box>
         ))}
+        {limits > 0
+          ? (
+            <Box marginTop={firstDrawn < 0 ? 0 : 1}>
+              <Button key={`limits-${w.id}`} label={t.seenLimits(limits, s?.showsLimits === true)} plain {...(firstDrawn < 0 && seen.length === 0 && !asking ? { autoFocus: true as const } : {})} onPress={() => void update($, storyAtom, x => (x?.id !== w.id ? x : { ...x, showsLimits: x.showsLimits !== true }))}>
+                <Text dimColor wrap="wrap">{t.seenLimits(limits, s?.showsLimits === true)}</Text>
+              </Button>
+            </Box>
+          )
+          : null}
         <Box marginTop={1}><Text bold wrap="wrap">{t.summary(exec.step, exec.fix, exec.followUps, w.acceptTo ?? '', w.acceptEnds)}</Text></Box>
         {refusal?.id === w.id ? <Text key="refusal" color="error" wrap="wrap">{refusal.text}</Text> : null}
         {Input !== undefined

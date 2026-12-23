@@ -1117,7 +1117,8 @@ export function upgradeCheckOf(json: string): { current: string; latest: string;
 export type Choice = 'now' | 'later' | 'accept'
 // follow: the ticket an earlier follow-up decision already created, so a
 // second acceptance that keeps it a follow-up creates no second ticket.
-export type GapItem = { text: string; cls: NoteClass; choice: Choice; earlier?: Choice; follow?: string }
+// isNew: written since the person last gave the ticket back (markNew).
+export type GapItem = { text: string; cls: NoteClass; choice: Choice; earlier?: Choice; follow?: string; isNew?: true }
 export type Decided = { choice: Choice; follow?: string }
 
 // A finding as the review lane writes it: 'blocker:' or 'note:', bare or in
@@ -1236,6 +1237,72 @@ export function decisionsOf(showJson: string): Map<string, Decided> {
     } else if (!line.startsWith(EXTRA)) inNote = false
   }
   return out
+}
+
+// ── what became of a give-back (V7Q8J5) ─────────────────────────────────
+
+// One point the person gave back, and what the review after it says became
+// of it: only the review's own word makes it fixed, never a likeness between
+// this text and a new note. why: the reason it gave.
+export type Point = { text: string; state: 'fixed' | 'stays' | 'unclear'; why: string }
+// The last give-back. tellsNew: whether a note in no decision is new since -
+// not after an option picked in the Explain pane, which moves the ticket
+// without listing the notes that stood then. isStale: no review since.
+export type Returned = { points: Point[]; tellsNew: boolean; isStale: boolean }
+
+const REVIEWED = /^review: (?:done at |given back \d+:)/
+const POINT_ANSWER = /^review: given back (\d+):\s*(.*)$/i
+const POINT_STATE = /^(fixed|stays|unclear)(?:\s+[-–—]\s+(.*))?$/i
+
+// Read off `jaira show --json`: the newest 'Given back from' note, its points
+// - each line under 'beheben:', then 'dazu:'; the whole text of one in the
+// person's own words - and the review's 'review: given back <n>: fixed|
+// stays|unclear - <why>' notes after it, n counting the points from 1, the
+// newest per point winning. The answer to a ticket's question is no point to
+// fix. An answer in any other form leaves its point unclear: a point wrongly
+// unclear is better than one wrongly fixed. isOldVerdict: the verdict is an
+// earlier round's (Waiting.reviewedIn). undefined: never given back.
+export function returnedOf(showJson: string, isOldVerdict: boolean): Returned | undefined {
+  const lines = (parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? '').split(/\r?\n/)
+  const at = lines.findLastIndex(l => GIVEN_BACK.test(l))
+  if (at < 0) return undefined
+  const after = lines.slice(at + 1)
+  const end = after.findIndex(l => NOTE_START.test(l) || l.startsWith('#'))
+  const given = [lines[at]!.replace(NOTE_START, '').replace(DECIDED_LEAD, ''), ...(end < 0 ? after : after.slice(0, end))].map(l => l.trim())
+  const isHeading = (l: string) => Object.values(HEADINGS).includes(l)
+  const isListed = given.some(isHeading)
+  const fix = given.indexOf(HEADINGS.now)
+  const next = given.findIndex((l, i) => i > fix && isHeading(l))
+  const texts = !isListed
+    ? [oneLine(given.join(' '))]
+    : fix < 0 ? [] : given.slice(fix + 1, next < 0 ? undefined : next).map(l => (l.startsWith(EXTRA) ? l.slice(EXTRA.length) : l.replace(/^- /, '')))
+  const points = texts.filter(x => x !== '' && !x.startsWith('answer to "')).map((text): Point => ({ text, state: 'unclear', why: '' }))
+  const notes = after.filter(l => NOTE_START.test(l)).map(l => l.replace(NOTE_START, ''))
+  for (const note of notes) {
+    const [, n, said = ''] = POINT_ANSWER.exec(note) ?? []
+    const point = points[Number(n) - 1]
+    if (point === undefined) continue
+    const [, state = 'unclear', why = ''] = POINT_STATE.exec(said.trim()) ?? [, 'unclear', said]
+    point.state = state.toLowerCase() as Point['state']
+    point.why = why.trim()
+  }
+  // The Explain pane writes the option as a 'decision:' note right before it.
+  const before = lines.slice(0, at).findLast(l => NOTE_START.test(l))?.replace(NOTE_START, '')
+  const tellsNew = isListed || oneLine(before) !== `decision: ${texts[0]}`
+  return { points, tellsNew, isStale: isOldVerdict && !notes.some(n => REVIEWED.test(n)) }
+}
+
+// The notes with those marked that no earlier decision holds word for word.
+// One the review worded anew reads as new: shown once too often, not hidden.
+export function markNew(items: readonly GapItem[], returned: Returned | undefined): GapItem[] {
+  if (returned === undefined || !returned.tellsNew || returned.isStale) return [...items]
+  return items.map(i => (i.earlier === undefined ? { ...i, isNew: true } : i))
+}
+
+// Whether a note folds into the line of limits seen before: accepted then,
+// and still. One turned to fix or ticket stays in sight, for Execute acts on it.
+export function isSeenLimit(i: GapItem): boolean {
+  return i.cls === 'limit' && i.earlier === 'accept' && i.choice === 'accept'
 }
 
 // The handle `jaira create --json` printed, for the follow-up line.
