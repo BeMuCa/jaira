@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T20:15:36Z
+updated-at: 2026-12-23T20:15:40Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-2915180
@@ -87,3 +87,9 @@ back-count: 1
 - **2026-12-23 17:22 · Sascha** — waiting: fresh review agent in its own tab since 18:22
 - **2026-12-23 17:39 · Sascha** — review: done at eb74f448d
 - **2026-12-23 17:40 · Sascha** — report: only TestSpawnOffsetLock changed: it kills spawn.sh once the checkout hook runs; cause of the 300 s found and reproduced on Windows; branch pushed at eb74f448d, upstream/master had nothing new, shipped-history --check green | signoff, context 156k of 1000k, cache warm 60 min after the last answer | open: DoD 2 (3 green windows-latest runs) needs the pull request, which a person opens
+- **2026-12-23 20:15 · Sascha** — Given back from signoff: beheben:
+- note: edge: DoD 2 is still open - 3 green runs in a row on windows-latest need the pull request, ci.yaml runs Windows nowhere else; tick it from those runs before done
+angenommen:
+- note: limit: the hook ends by itself after about 60 s, so a next spawn.sh slower than that would fail the test without a held lock; it takes seconds
+- note: limit: spawn.sh itself is unchanged - on Windows a kill exactly while bash starts a child can still hold the lock up to 300 s, the next spawn waits (limit 600 s) and goes on
+- note: elsewhere: core/role/role_test.go:1919 keeps a fixed 5 s limit on the "cannot open the lock" step, there before this change
