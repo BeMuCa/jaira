@@ -129,10 +129,9 @@ func newHome(dir string) home {
 		return home{regexp.MustCompile(`(?i)(?:` + drive + `:|/(?:mnt/|cygdrive/)?` + drive + `)` +
 			slashes + strings.Join(segs[1:], slashes))}
 	case strings.HasPrefix(dir, "/") && len(segs) > 1:
-		// /home/ann, which Windows calls \\wsl.localhost\Ubuntu\home\ann when
-		// it lies in WSL.
-		return home{regexp.MustCompile(`/` + strings.Join(segs, `/`) +
-			`|(?i:[\\/]{2,}wsl(?:\.localhost|\$)` + slashes + `[^\\/\s]+)` + slashes + strings.Join(segs, slashes))}
+		// Not \\wsl.localhost\Debian\home\ann: another distribution has a home
+		// of the same name.
+		return home{regexp.MustCompile(`/` + strings.Join(segs, `/`))}
 	}
 	return nil
 }
@@ -190,8 +189,9 @@ func (h home) inText(s string) string {
 }
 
 // opensPath is text a path begins after: the start of the line, a space, an
-// opening bracket, and an opening quote behind one of these. endsName is text
-// the last name of the home directory is over before.
+// opening bracket that is not part of a word, and an opening quote behind one of
+// these or behind any bracket, as in open('/home/ann/x'). endsName is text the
+// last name of the home directory is over before.
 //
 // Both name the few forms that hardly mean anything else, and whatever they do
 // not name stays as it is, because a path left standing is a smaller mistake
@@ -200,6 +200,6 @@ func (h home) inText(s string) string {
 // Before adding a form, look for the path it is part of. Two are taken for the
 // home directory although they may not be: /home/ann lee, a name with a space,
 // and "my disk "/home/ann, where a quote behind a space closes.
-var opensPath = regexp.MustCompile(`(?:^|(?:^|[^\\])\s|[(\[])(?:\\?["'\x60]|[„«])?$`)
+var opensPath = regexp.MustCompile(`(?:(?:^|(?:^|[^\\])\s|(?:^|[\s\](\[])[(\[])(?:\\?["'\x60]|[„«])?|[(\[]\\?["'\x60])$`)
 
 var endsName = regexp.MustCompile(`^(?:/|:[/~$]|\\?["'\x60](?:[/,:;)}\]]|$)|(?:\\?["'\x60]|[.,;:!…)\]“”»])*(?:\s|$))`)

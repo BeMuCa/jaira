@@ -19,29 +19,38 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T12:38:16Z
-updated-at: 2026-12-23T13:55:45Z
+updated-at: 2026-12-23T14:08:13Z
 updated-by: Sascha
-claimed-by: NX2CFP-3625247
-claimed-at: 2026-12-23T13:13:40Z
+claimed-by: NX2CFP-2762073
+claimed-at: 2026-12-23T14:06:44Z
 outcome-what: "Create, Mutate, die Absage und Pull schreiben das Home der Person in neuen Zeilen als ~; review-check lehnt es ab (Exit 3, nichts geschrieben) und sagt, was man schreibt; Lanes und Rollen verlangen Pfade relativ zum Repo oder mit ~/"
 outcome-why: "Der Ref ist mit dem Schreiben oeffentlich, und absolute Pfade tragen den Benutzernamen"
 outcome-resolves: "DoD 1-6, je mit Test. Geprueft: gleichzeitige Schreiber (laeuft unter dem Ticket-Lock), Fehlerwege (ein Fehler verhindert das Schreiben), ungewoehnliche Eingaben (Tabelle im Test), Rechte (betrifft nicht)"
-review-summary: "none"
-round: 11
-back-from: testing
+review-summary: "Volles Review auf 12c892444 (das Delta seit a637647aa hat über 50 Zeilen). Schreibt jaira ein Ticket, ersetzt es das Home der Person in den neuen Zeilen durch ~; alte Zeilen bleiben. Das sitzt in Store.Create und Store.Mutate, also gilt es für alle Befehle und das Board; die Absage und das Zurückholen auf dem Ref tun es selbst. Ersetzt wird nur am Zeilenanfang, nach Leerraum oder nach einem öffnenden Zeichen; ein Home direkt unter der Wurzel nie; bei einem Symlink-Home beide Pfade. In review-check wird nichts ersetzt, sondern mit Exit 3 abgelehnt, weil dort Befehle zum Kopieren stehen. Lanes und Rollen verlangen jetzt Pfade relativ zum Repo oder mit ~/."
+round: 12
+back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "none"
-test-verdict: "pass: core/ticket, core/refsync, core/release, internal/cli, vet, Manifest und Commit-Pruefung gruen auf a08763cf4"
-hunt-verdict: "fail: bughunt done at a08763cf4, 3 change (Blocker nach der blocker-rule), wartet auf Entscheidung des teamlead"
-review-verdict: "accept: alle acht Punkte der DoD sind erfüllt, go test ./... ist grün, kein Blocker gefunden"
-review-round: 6
-review-check: "1. cd ~/projects/.worktrees/jaira-6xm7r2 && go build -o /tmp/jaira-6xm7r2 ./cmd/jaira\n   Keine Ausgabe: das Programm ist gebaut.\n2. mkdir -p /tmp/board-6xm7r2 && cd /tmp/board-6xm7r2 && git init -q . && /tmp/jaira-6xm7r2 init\n   Du siehst \"Initialized jaira in /tmp/board-6xm7r2/.jaira\".\n3. /tmp/jaira-6xm7r2 create \"probe\" --goal \"read $HOME/notes.md\"\n   Du siehst \"Created\", eine Kennung und \"probe\".\n4. grep goal: .jaira/tickets/*.md\n   Du siehst \"goal: read ~/notes.md\", nicht deinen Benutzernamen.\n5. ID=$(basename .jaira/tickets/*.md | cut -c1-26)\n   Keine Ausgabe.\n6. /tmp/jaira-6xm7r2 note $ID \"see $HOME/x and ${HOME}a/x\"; tail -n 1 .jaira/tickets/*.md\n   Der erste Pfad ist ~/x. Der zweite steht ganz da: das ist ein anderes Home.\n7. /tmp/jaira-6xm7r2 set $ID \"review-check=cat $HOME/x\"; echo \"exit $?\"\n   Du siehst \"review-check names your home directory\" und \"exit 3\".\n8. /tmp/jaira-6xm7r2 set $ID 'review-check=cat ~/x'; echo \"exit $?\"\n   Du siehst \"Updated\" und \"exit 0\".\n9. ln -s \"$HOME\" /tmp/home-6xm7r2; REAL=$HOME; HOME=/tmp/home-6xm7r2 /tmp/jaira-6xm7r2 note $ID \"real $REAL/x link /tmp/home-6xm7r2/x\"; tail -n 1 .jaira/tickets/*.md\n   Du siehst \"real ~/x link ~/x\": beide Wege zum Home sind versteckt.\n10. rm /tmp/home-6xm7r2 /tmp/jaira-6xm7r2; rm -rf /tmp/board-6xm7r2\n   Aufgeräumt."
+review-gaps: |-
+  blocker: DoD 2 und blocker-rule - core/ticket/hidehome.go:151: der WSL-Zweig nimmt jeden Distro-Namen ([^\\/\s]+). Auf Ubuntu mit HOME=/home/ann wird \\wsl$\Debian\home\ann\x still zu ~\x, das ist aber das Home in einer anderen Distro. Nachgestellt mit jaira note, exit 0. Kleinster Fix: den WSL-Zweig streichen (der Pfad bleibt dann stehen, das ist eine Grenze) oder nur $WSL_DISTRO_NAME annehmen; Test mit einer fremden Distro
+  note: edge: core/ticket/hidehome.go:203 - eine Klammer öffnet einen Pfad auch mitten im Wort: /mnt(/home/ann/x) wird /mnt(~/x). Der Test hält nur /mnt(/home/ann|/etc) fest. Die Klammer ist laut Entscheidung 13:54 gewollt; Fix wäre: nicht direkt hinter einem Pfadzeichen, [x](/home/ann/a.md) muss weiter gehen
+  note: limit: nach einem Leerzeichen wird auch ein gleich lautender Pfad auf einem anderen Rechner ersetzt (ssh box ls /home/ann/x, docker exec web ls /home/ann/x); am Text nicht zu unterscheiden, folgt aus der Entscheidung 13:54
+  note: limit: hinter =, :, / und in **...** bleibt der Home-Pfad stehen, und review-check lehnt ihn dort nicht ab (A=/home/ann/x, file:///home/ann/x); Entscheidung 13:54
+  note: limit: core/ticket/hidehome.go:97 - bei einer Kette von Symlinks kennt jaira nur $HOME und das Endziel (Notiz 13:21)
+  note: limit: Epics und Milestones gehen nicht durch den Ticket-Store und behalten einen Home-Pfad (Notiz 12:48)
+test-verdict: "pass: go test ./... auf 12c892444 gruen (38 Pakete), vet, Manifest und Commit-Pruefung gruen; Binary auf einem Probe-Board geprueft; ohne -race, npm- und Plugin-Tests"
+hunt-verdict: "bughunt done at a08763cf4, 3 change; docker/scp/URL-Fall behoben in 12c892444, die anderen zwei sind Grenzen; auf 12c892444 kein Hunt, Entscheidung des teamlead von 13:54"
+review-verdict: "send-back: DoD 2 - das gleich lautende Home in einer anderen WSL-Distro wird still zu ~; sonst alles erfüllt, go test ./... grün"
+review-round: 11
+review-check: "1. cd ~/projects/.worktrees/jaira-6xm7r2 && go build -o /tmp/jaira-6xm7r2 ./cmd/jaira\n   Keine Ausgabe: das Programm ist gebaut.\n2. mkdir /tmp/board-6xm7r2 && cd /tmp/board-6xm7r2 && git init -q . && /tmp/jaira-6xm7r2 init\n   Du siehst \"Initialized jaira in /tmp/board-6xm7r2/.jaira\".\n3. /tmp/jaira-6xm7r2 create \"probe\" --goal \"read $HOME/notes.md\"; grep goal: .jaira/tickets/*.md\n   Du siehst \"goal: read ~/notes.md\", nicht deinen Benutzernamen.\n4. ID=$(basename .jaira/tickets/*.md | cut -c1-26)\n   Keine Ausgabe.\n5. /tmp/jaira-6xm7r2 note $ID \"see $HOME/x and ${HOME}a/x and A=$HOME/x\"; tail -n 1 .jaira/tickets/*.md\n   Nur der erste Pfad ist ~/x. Die zwei anderen stehen unverändert da.\n6. /tmp/jaira-6xm7r2 set $ID \"review-check=cat $HOME/x\"; echo \"exit $?\"\n   Du siehst \"review-check names your home directory\" und \"exit 3\".\n7. /tmp/jaira-6xm7r2 set $ID 'review-check=cat ~/x'; echo \"exit $?\"\n   Du siehst \"Updated\" und \"exit 0\".\n8. /tmp/jaira-6xm7r2 note $ID \"//wsl.localhost/Debian$HOME/x\"; tail -n 1 .jaira/tickets/*.md\n   Der Pfad muss ganz stehen bleiben, solange dein WSL nicht Debian ist. Auf 12c892444 wird daraus \"~/x\": das ist der Blocker.\n9. rm /tmp/jaira-6xm7r2; rm -rf /tmp/board-6xm7r2\n   Aufgeräumt."
 review-verdict-gaps: |-
-  note: limit: core/ticket/hidehome.go:97 - bei einer Kette von Symlinks kennt jaira nur $HOME und das Endziel; Zwischenglieder und ein Symlink auf ein schon aufgelöstes $HOME bleiben stehen (Notiz 13:21)
-  note: limit: ein Benutzername in einem Ordnernamen (-home-ann-projects), hinter /home/ann-wort oder das Windows-Home aus WSL heraus bleibt stehen (Notizen 12:48 und 12:54)
-  note: limit: Epics und Milestones gehen nicht durch den Ticket-Store und behalten einen Home-Pfad; laut Notiz 12:44 nicht Teil dieses Tickets
-stop-after-fix: ""
+  blocker: DoD 2 und blocker-rule - core/ticket/hidehome.go:151: der WSL-Zweig nimmt jeden Distro-Namen ([^\\/\s]+). Auf Ubuntu mit HOME=/home/ann wird \\wsl$\Debian\home\ann\x still zu ~\x, das ist aber das Home in einer anderen Distro. Nachgestellt mit jaira note, exit 0. Kleinster Fix: den WSL-Zweig streichen (der Pfad bleibt dann stehen, das ist eine Grenze) oder nur $WSL_DISTRO_NAME annehmen; Test mit einer fremden Distro
+  note: edge: core/ticket/hidehome.go:203 - eine Klammer öffnet einen Pfad auch mitten im Wort: /mnt(/home/ann/x) wird /mnt(~/x). Der Test hält nur /mnt(/home/ann|/etc) fest. Die Klammer ist laut Entscheidung 13:54 gewollt; Fix wäre: nicht direkt hinter einem Pfadzeichen, [x](/home/ann/a.md) muss weiter gehen
+  note: limit: nach einem Leerzeichen wird auch ein gleich lautender Pfad auf einem anderen Rechner ersetzt (ssh box ls /home/ann/x, docker exec web ls /home/ann/x); am Text nicht zu unterscheiden, folgt aus der Entscheidung 13:54
+  note: limit: hinter =, :, / und in **...** bleibt der Home-Pfad stehen, und review-check lehnt ihn dort nicht ab (A=/home/ann/x, file:///home/ann/x); Entscheidung 13:54
+  note: limit: core/ticket/hidehome.go:97 - bei einer Kette von Symlinks kennt jaira nur $HOME und das Endziel (Notiz 13:21)
+  note: limit: Epics und Milestones gehen nicht durch den Ticket-Store und behalten einen Home-Pfad (Notiz 12:48)
+stop-after-fix: "true"
 question: ""
 blocker-rule: "silently changed text is a blocker, except for a space in somebody's home name or an unpaired quote; a home path left standing is a limit"
 ---
@@ -180,3 +189,10 @@ blocker-rule: "silently changed text is a blocker, except for a space in somebod
 3. Kein Code mehr, alle drei als Grenze. Preis: docker- und scp-Befehle in Notizen werden still falsch.
 - **2026-12-23 13:54 · Sascha** — decision (teamlead 2026-12-23): Variante 1, noch kleiner. Ein Home-Pfad wird nur ersetzt, wenn er am Zeilenanfang, nach Leerraum oder nach einem oeffnenden Zeichen steht (Anfuehrungszeichen, Backtick, Klammer). Nach ':' und '=' nie, auch nicht nach A= oder --x=: dort loest die Shell ~ nicht sicher auf. Kein Zaehlen von Anfuehrungszeichen, soweit es sich streichen laesst. Grenzen: ein fremdes Home mit Leerzeichen im Namen, ein einzelnes Anfuehrungszeichen, jede andere Schreibweise, in der der Pfad stehen bleibt. Danach Tests und Delta-Review, keine weitere Jagd: die drei letzten haben immer dieselbe Regel getroffen, und das Review liest das Delta.
 - **2026-12-23 13:55 · Sascha** — Umgesetzt wie um 13:54 entschieden: 49 Zeilen weg, 17 dazu, startsPath, closesQuote und endsHome gibt es nicht mehr. Ein oeffnendes Anfuehrungszeichen zaehlt nur am Zeilenanfang, nach Leerraum oder Klammer. Preis, gezaehlt am echten Text: von 201 Home-Pfaden unter .jaira bleiben 3 stehen (nach =), sonst nichts. Grenzen: '"my disk "/home/ann/x' (schliessendes Anfuehrungszeichen nach einem Leerzeichen) wird ersetzt; file:///home/ann, A=/home/ann, 2>/home/ann/log und kompaktes JSON behalten den Namen, auch in review-check, das sie dann nicht ablehnt.
+- **2026-12-23 13:55 · Sascha** — critique und optimize (Delta seit a08763cf4 gelesen): zwei Muster und eine Bedingung in inText sind alles, was von der Grenzpruefung bleibt; jede gestrichene Schreibweise steht jetzt als 'bleibt stehen' im Test. Kein Befund, nichts mehr zu entfernen.
+- **2026-12-23 13:56 · Sascha** — waiting: Tests auf 12c892444 since 14:56
+- **2026-12-23 14:02 · Sascha** — waiting: review (neuer Agent, Delta) since 15:02
+- **2026-12-23 14:06 · Sascha** — review: done at 12c892444
+- **2026-12-23 14:06 · Sascha** — review: blocker: core/ticket/hidehome.go:151 - der WSL-Zweig prüft den Distro-Namen nicht: auf Ubuntu wird ein Pfad in das gleich lautende Home der Distro Debian still zu ~ (nachgestellt, exit 0). DoD 2: andere Homes bleiben. Kleinster Fix: den Zweig streichen oder nur $WSL_DISTRO_NAME annehmen, dazu ein Test mit fremder Distro. Die edge-Notiz zur Klammer mitten im Wort (Zeile 203) passt in dieselbe Runde.
+- **2026-12-23 14:07 · Sascha** — Blocker aus dem Review behoben: der WSL-Zweig ist gestrichen, \\wsl.localhost\<distro>\home\ann bleibt als Grenze stehen, auch in der eigenen Distro. Edge-Notiz mit erledigt: eine Klammer mitten im Wort (/mnt(/home/ann/x)) oeffnet keinen Pfad mehr, [x](/home/ann/a.md) und open('/home/ann/x') weiter schon. Beides im Test.
+- **2026-12-23 14:08 · Sascha** — stop-after-fix gesetzt: die Runde streicht einen Zweig und aendert ein Muster, unter 50 Zeilen, keine Sperre, kein Parser.

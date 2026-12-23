@@ -34,7 +34,7 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 		{windows, `\\?\C:\Users\ann\x`, `\\?\C:\Users\ann\x`},
 		{posix, "/HOME/ANN/x", "/HOME/ANN/x"},
 		{posix, `C:\Users\ann\x`, `C:\Users\ann\x`},
-		{posix, `\\wsl.localhost\Ubuntu\home\ann\x \\wsl$\Ubuntu\home\ann`, `~\x ~`},
+		{posix, `\\wsl.localhost\Debian\home\ann\x \\wsl$\Debian\home\ann //wsl.localhost/Debian/home/ann`, `\\wsl.localhost\Debian\home\ann\x \\wsl$\Debian\home\ann //wsl.localhost/Debian/home/ann`},
 		{posix, `\\wsl.localhost\Ubuntu\home\anna\x`, `\\wsl.localhost\Ubuntu\home\anna\x`},
 
 		{posix, "file:///home/ann FILE:///home/ann/x", "file:///home/ann FILE:///home/ann/x"},
@@ -192,7 +192,7 @@ func TestWhatMayBeSomethingElseIsLeftAlone(t *testing.T) {
 		{"/home/ann", `/home/ann"$N"/x`}, {"/home/ann", `"/home/ann"2/x`}, {"/home/ann", "/home/ann`date`/x"}, {"/home/ann", "/home/ann<n>/x"},
 		{"/home/ann", `/home/ann\_2/x`}, {"/home/ann", "/home/ann-<n>/x"}, {"/home/ann", "/home/ann,old"}, {"/home/ann", "/home/ann)2"},
 		{"/home/ann", "**/home/ann/*.go"}, {"/home/ann", "<disk2>/home/ann/x"}, {"/home/ann", "/backup{/etc,/home/ann}/x"},
-		{"/home/ann", "/mnt{/home/ann,/etc}"}, {"/home/ann", "(/etc|/home/ann)/x"}, {"/home/ann", "/mnt(/home/ann|/etc)"},
+		{"/home/ann", "/mnt{/home/ann,/etc}"}, {"/home/ann", "(/etc|/home/ann)/x"}, {"/home/ann", "/mnt(/home/ann|/etc)"}, {"/home/ann", "/mnt(/home/ann/x)"}, {"/home/ann", "/mnt[/home/ann/x]"},
 		{"/home/ann", `/mnt/my\ /home/ann/x`}, {"/home/ann", `x="a"/home/ann`},
 		{"/home/ann", `http:\/\/wsl.localhost\/Ubuntu\/home\/ann\/x`}, {"/home/ann", "x" + strings.Repeat("_", 64) + "/home/ann/x"},
 		{"/home/ann", "x " + strings.Repeat(`"`, 64) + "/home/ann/x"}, {"/home/ann", "@/home/ann/x"}, {"/home/ann", "grep ^/home/ann$"},
