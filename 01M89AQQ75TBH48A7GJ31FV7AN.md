@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:43:02Z
+updated-at: 2026-12-23T16:43:08Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -45,7 +45,7 @@ claimed-at: 2026-12-23T16:30:26Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] Ursache auf echtem Windows nachstellen und Haltezeit messen
-- [ ] TestSpawnOffsetLock auf Hook-Marken umstellen
+- [x] TestSpawnOffsetLock auf Hook-Marken umstellen
 - [ ] Test unter Linux und auf Windows (Git Bash) laufen lassen, Gegenprobe ohne 9>&-
 
 ## Progress
