@@ -1,7 +1,7 @@
 ---
 id: 01M89AQQ75TBH48A7GJ31FV7AN
 title: "Windows-CI: TestSpawnOffsetLock wartet 5 Minuten nach einem getöteten spawn.sh"
-status: signoff
+status: in-progress
 ready: true
 creator: Sascha
 goal: "TestSpawnOffsetLock läuft auf windows-latest zuverlässig grün, oder der Test sagt, warum er dort nicht gilt."
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T20:30:22Z
+updated-at: 2026-12-23T21:07:06Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-3431363
@@ -42,7 +42,7 @@ review-verdict-gaps: |-
   note: limit: spawn.sh itself is unchanged - on Windows a kill exactly while bash starts a child can still hold the lock up to 300 s, the next spawn waits (limit 600 s) and goes on
   note: elsewhere: core/role/role_test.go:1919 keeps a fixed 5 s limit on the "cannot open the lock" step, there before this change
 review-check: "1. In the repository run: go test ./core/role -run TestSpawnOffsetLock -count=3 -v  -> three lines '--- PASS: TestSpawnOffsetLock', a few seconds each.  2. Open the pull request for feat/1fv7an and wait for the three 'test (windows-latest ...)' jobs -> all green.  3. Press 'Re-run all jobs' on that run, wait, then do it once more -> the windows-latest jobs are green all three times and no log says 'the lock outlived it'.  4. Tick the open item: jaira dod 1FV7AN 2 --done --proof '<links of the three runs>' -> jaira show 1FV7AN lists no open definition-of-done item."
-round: 2
+round: 3
 back-from: signoff
 back-by: person
 back-count: 1
