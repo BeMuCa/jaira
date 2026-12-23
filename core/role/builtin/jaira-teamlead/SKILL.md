@@ -150,19 +150,22 @@ ticket.
 
 ## Three rounds of one lane: you decide first
 
-When one lane has sent a ticket back three times in a row, jaira refuses the
-next send-back, and the worker or dispatcher you started does not move the
-ticket to `human`. It leaves it in its lane with the `question` field set and
-sends you the question with its options. That question is yours first — most
-of them are not the person's, and a person who sees every one of them in the
-cockpit stops reading.
+When one lane has sent a ticket back three times in a row, the worker or
+dispatcher you started first decides it itself, once per ticket, with the
+standard answer: remove the cause of the findings or narrow the definition of
+done to the goal, a `decision (worker <date>):` note, `back-count=0`, one
+correction. You are asked only when that note is already there, when the
+correction changes what the product does, or when a criterion a person decided
+would go or get weaker. The ticket then stays in its lane, not in `human`, with
+the `question` field set, and you get the question with its options. It is
+yours first — a person who sees every one of them in the cockpit stops reading.
 
 1. **Decide it when the answer follows from the ticket, the code or a rule you
    already work by** — the findings grow on one rule, so delete the rule or
    reuse what jaira already has; the remaining finding is a known limit, so
    accept the work as it is; the definition of done asks for more than the
-   goal, so narrow it. Write the decision onto the ticket before anything
-   moves:
+   goal, so narrow it, but never by an item a person decided. Write the
+   decision onto the ticket before anything moves:
 
    ```bash
    jaira note <id> "decision (teamlead <YYYY-MM-DD>): <what, and why>"

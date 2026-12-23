@@ -90,9 +90,9 @@ func nudgeIfStale(s *ticket.Store) {
 // for a person to commit.
 //
 // It returns the one line to print, "" when nothing on disk changed. A lane
-// somebody edited is never replaced, only named. An error leaves the
-// lanes-refreshed stamp unset, so the next command tries again, and still
-// comes with the line for what was written before it.
+// somebody edited is never replaced, only named when a newer version ships. An
+// error leaves the lanes-refreshed stamp unset, so the next command tries
+// again, and still comes with the line for what was written before it.
 //
 // The lock makes two processes started at once do the work once: the second
 // waits, finds the stamp the first wrote, and returns "". The stamp is what
@@ -147,10 +147,8 @@ func refreshedLine(results []lane.Refreshed, written, newer []string) string {
 		parts = append(parts, "left the jaira section alone, a newer jaira wrote it: "+strings.Join(newer, ", "))
 	}
 	if len(skipped) > 0 {
-		// An older jaira cannot tell an edited lane from one a newer jaira
-		// shipped: both are no version it knows.
-		parts = append(parts, "left alone, not a version this jaira shipped (edited, or from a newer jaira): "+
-			strings.Join(skipped, ", ")+" — 'jaira update --lanes' names them")
+		parts = append(parts, "left alone, edited here though a newer version ships: "+
+			strings.Join(skipped, ", ")+" — 'jaira update --lanes' says how to see what is new")
 	}
 	if len(parts) == 0 {
 		return ""
@@ -194,7 +192,9 @@ every lane file of this repository's boards that is an older version of a lane
 jaira ships. The first command after an upgrade does the same by itself, and
 rewrites the jaira section where it stands, unless it was given --dry-run.
 A file you edited — one that is no version jaira ever shipped — is never
-replaced: it is named, and the command exits 3. Without --roles or --lanes only
+replaced: it is named, and the command exits 3. An edited lane is named only
+when jaira ships a newer version than the one it was made from, with the
+'jaira lanes diff' that shows what is new. Without --roles or --lanes only
 the jaira section is written, as before, and it says when roles or lanes are
 behind.
 
