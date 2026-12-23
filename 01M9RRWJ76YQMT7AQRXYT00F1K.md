@@ -31,12 +31,12 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:14:24Z
+updated-at: 2026-12-23T17:17:05Z
 updated-by: Berk
 outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
 outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
 outcome-resolves: "boxWidth measures all drawn boxes once and layoutGraph gives every box that width; graphSizes start at 7/3 and stay odd so arrows meet the middle; tests pin both"
-review-summary: "none"
+review-summary: "Judged b6550b33..4d52a4bdb, with internal/tui/graph.go read whole; the earlier diff was judged at b6550b33. All boxes in the graph now share one width: the longest lane name shown in a box plus the frame (15 columns on the demo board, where Feature Ideas is longest). Only a tier line, an agent row or a ticket count longer than every name makes them wider, and then all alike. A plain box is 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3; on a short terminal plain boxes go to 5 and 3 lines. All heights are odd, so arrows still meet the middle line. The 5-column arrows are unchanged. More lanes fit: 5 columns of boxes at 120 columns, 3 at 80. Two tests pin width and height; the release note says the new width."
 round: 10
 back-from: signoff
 back-by: person
