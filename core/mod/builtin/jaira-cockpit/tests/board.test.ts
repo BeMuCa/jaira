@@ -86,6 +86,8 @@ type World = {
   store: Map<string, unknown>
   // A key prefix whose writes the store refuses with an error.
   storeRefuses?: string
+  // How many characters of JSON the store takes in all.
+  storeHolds?: number
   // The session's id, where /clear gave it another.
   session?: string
   // Run once, between a versioned read and the write that follows it.
@@ -338,6 +340,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('store.set', ($, e) => {
     broken()
     if (w.storeRefuses !== undefined && e.key.startsWith(w.storeRefuses)) throw new Error('store full')
+    if (w.storeHolds !== undefined && JSON.stringify([...new Map(w.store).set(e.key, e.value)]).length > w.storeHolds) throw new Error('store full')
     const { ifVersion } = e as { ifVersion?: number }
     if (ifVersion !== undefined && w.beforeSet !== undefined) {
       const other = w.beforeSet
@@ -6042,7 +6045,7 @@ describe('the Reports window (DY4JXP)', () => {
 
   // Two tickets, so that what goes is counted over the project and not per ticket.
   test('the translations kept have a limit: the ones made longest ago go, the reports and the new translation stay', async ($, on) => {
-    const long = (at: string | undefined, language = 'Deutsch') => ({ translated: { language, text: 'x'.repeat(100_000), ...(at === undefined ? {} : { at }) } })
+    const long = (at: string | undefined, language = 'Deutsch') => ({ translated: { language, text: 'x'.repeat(170_000), ...(at === undefined ? {} : { at }) } })
     const w = world(on, { store: {
       [KEY('MG677R')]: [kept(50, 'made second', { seen: true, ...long('2026-12-23T10:02:00.000Z') }), kept(10, 'made last', { seen: true, ...long('2026-12-23T10:03:00.000Z') })],
       [KEY('T8QS1Y')]: [kept(40, 'made first', { seen: true, ...long('2026-12-23T10:01:00.000Z') }), kept(30, 'without a time', { seen: true, ...long(undefined, 'Русский') })],
@@ -6051,10 +6054,13 @@ describe('the Reports window (DY4JXP)', () => {
     } })
     w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
     w.model = said('auf Deutsch')
+    // Full: it takes the new translation only once the old ones are gone.
+    w.storeHolds = JSON.stringify([...w.store]).length
     const pane = await open($)
     await pane.press({ key: 'reports-K7P2QX' })
     await pane.press({ key: 'reports-translate' })
     expect(await text(pane)).toContain('auf Deutsch')
+    w.storeHolds = undefined
     const all = ['MG677R', 'T8QS1Y', 'K7P2QX'].flatMap(id => reportsOf(w, id))
     expect(all.map(r => r.text)).toEqual(['made second', 'made last', 'made first', 'without a time', 'oldest'])
     expect(all.filter(r => r.translated !== undefined).map(r => r.text)).toEqual(['made second', 'made last', 'oldest'])
@@ -6065,6 +6071,19 @@ describe('the Reports window (DY4JXP)', () => {
     await pane.press({ key: 'reports-translate' })
     expect(w.modelCalls).toBe(3)
     expect((await text(pane)).match(/auf Deutsch/g)).toHaveLength(2)
+  })
+
+  test('one ticket with as many reports as it keeps, all at their longest: a press keeps every translation', async ($, on) => {
+    const w = world(on, { store: { [KEY('T8QS1Y')]: Array.from({ length: 30 }, (_, i) => kept(59 - i, `m${i}.`, { seen: true, ...(i < 20 ? { held: true } : {}) })) } })
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+    // Longer than the 12,000 characters of the original, as a translation is.
+    w.model = said('ü'.repeat(15_000))
+    const pane = await open($)
+    await pane.press({ key: 'reports-T8QS1Y' })
+    await pane.press({ key: 'reports-translate' })
+    expect(w.modelCalls).toBe(30)
+    expect(reportsOf(w, 'T8QS1Y').every(r => r.translated !== undefined)).toBe(true)
+    expect(await pane.find({ key: 'reports-translate' })).toBeUndefined()
   })
 
   test('pressed off and on again while the model is asked: the call that is out is waited for, not paid twice', async ($, on) => {

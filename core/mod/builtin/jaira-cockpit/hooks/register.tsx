@@ -553,9 +553,12 @@ async function changeReports($: EngineInterface, change: (ticket: string, r: Rep
     await locked(async () => {
       const rows = await keptRows($, await project($))
       const next = fitTranslations(rows.map(([key, kept]) => [key, kept.map(r => change(ticketOfKey(key), r))] as const))
-      for (const [i, [key, reports]] of next.entries()) {
-        if (reports.some((r, j) => r !== rows[i]![1][j])) await $.store.set(key, reports)
-      }
+      const changed = next.flatMap(([key, reports], i) => {
+        const kept = rows[i]![1]
+        return reports.some((r, j) => r !== kept[j]) ? [{ key, reports, grows: JSON.stringify(reports).length - JSON.stringify(kept).length }] : []
+      })
+      // What makes room first: a store nearly full takes the new one after it.
+      for (const { key, reports } of changed.sort((a, b) => a.grows - b.grows)) await $.store.set(key, reports)
     })
     return true
   } catch {

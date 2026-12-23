@@ -33,9 +33,10 @@ export const REPORTS_PER_TICKET = 10
 export const HELD_PER_TICKET = 20
 export const TICKETS = 20
 export const REPORT_CHARS = 12_000
-// The translations beside a project's reports, together: room for the 25
-// longest. They must never fill the store, which then refuses the next report.
-export const TRANSLATED_CHARS = 300_000
+// The translations beside a project's reports, together: room for all of one
+// ticket's at their longest, so that a press never drops its own. They must
+// never fill the store, which then refuses the next report.
+export const TRANSLATED_CHARS = 500_000
 
 // Deliveries an agent sent: a background task's notification, another
 // session's or agent's message. They reach the session two ways: a relayed
