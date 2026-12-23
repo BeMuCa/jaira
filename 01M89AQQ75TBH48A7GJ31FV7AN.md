@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:47:33Z
+updated-at: 2026-12-23T16:47:38Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -34,7 +34,8 @@ claimed-at: 2026-12-23T16:30:26Z
 - [ ] TestSpawnOffsetLock auf windows-latest 3 Läufe hintereinander grün
 - [x] Der Test toetet spawn.sh erst, wenn der Checkout-Hook nachweislich laeuft, und prueft ohne feste Sekundengrenze, dass der naechste Spawn nicht auf den Hook wartet
   proof: core/role/role_test.go TestSpawnOffsetLock: waitFor(started) vor Process.Kill, danach Stat(ended) statt '> 3 s'
-- [ ] Gegenprobe: ohne 9>&- an 'git worktree add' faellt der Test weiterhin
+- [x] Gegenprobe: ohne 9>&- an 'git worktree add' faellt der Test weiterhin
+  proof: Windows, spawn.sh ohne 9>&-: FAIL 'spawn.sh waited for the checkout hook of a killed spawn.sh'
 
 ## Options
 
