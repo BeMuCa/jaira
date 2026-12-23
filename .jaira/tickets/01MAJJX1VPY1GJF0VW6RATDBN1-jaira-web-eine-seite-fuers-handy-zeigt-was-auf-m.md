@@ -22,21 +22,22 @@ related: []
 commits:
   - 644dd1b773546a339bbd70c7786f63b704cfb74b
   - ef5c2b19d656bbda753bc84def6cf8db5b4f5aed
+  - bd07add3febb8e923cb3721b0518a5e1c62c2a07
 created-at: 2026-12-23T23:13:39Z
-updated-at: 2026-12-23T23:51:14Z
+updated-at: 2026-12-23T23:54:42Z
 updated-by: Sascha
 goal: "Eine Person oeffnet am Handy eine Seite von jaira web und sieht, welche Tickets auf sie warten, mit Notizen und Empfehlung. Erster Schnitt: nur lesen."
 claimed-by: NX2CFP-4150571
 claimed-at: 2026-12-23T23:17:20Z
 outcome-what: "jaira web hat unter /waiting eine Handy-Seite 'Waiting for me': eigene Tickets in Personen-Lanes aller Boards mit Ampel, Ziel, Was, Warum, Notizen, Empfehlung und Frage; was fehlt, wird genannt. --allow-host <name> laesst einen privaten Proxy lesen."
 outcome-why: "Am Handy war nicht zu sehen, was auf eine Person wartet; das Cockpit zeichnet nur im Terminal."
-outcome-resolves: "Punkte 2-9: eigene Adresse, Filter, Karten, Ampel ueber die Funktionen des Cockpits, nur lesend, Tests je Punkt. Runde 2 schliesst die vier Bughunt-Funde, je mit Test oder Browserlauf."
-review-summary: "internal/cli/web_waiting.go: Doppelte erst vor der Lane-Pruefung aussortieren, sonst zeigt die Seite die alte Kopie eines Tickets, dessen neuere schon in done liegt; WaitingPage.svelte: 'Not in this list' stimmt fuer Doppelte nicht, neutral formulieren"
-review-gaps: "nothing removed; core/board/gitignore.go worktrees() lists only paths, the new one needs the branches, so the two stay apart"
-test-verdict: "pass: suite -race gruen (2 Shards RC=0), npm test 45/45, dist gleich; DoD 2-9 am Baum geprueft; Scratch-Board: kaputte Datei genannt, belegter Port exit 1, falscher Hostname exit 2, Schreiben 403; die Aenderung schreibt nichts"
-hunt-verdict: "fail: bughunt done at 644dd1b77, 4 change, 2 davon Blocker (doppelte Ticketdatei leert die Seite; Bughunt-Stand falsch bei Board im Unterordner)"
-round: 3
-back-from: critique
+outcome-resolves: "Punkte 2-9: eigene Adresse, Filter, Karten, Ampel ueber die Funktionen des Cockpits, nur lesend, Tests je Punkt. Runde 2 schliesst die Bughunt- und Critique-Funde."
+review-summary: "none"
+review-gaps: "nothing removed; core/board/gitignore.go worktrees() lists only paths, the new one needs branches and the board's directory, so the two stay apart"
+test-verdict: "pass: Delta seit 644dd1b77: vet, core/web, wintrap, internal/cli Web/Lanes/Brief mit -race gruen, npm test 45/45, Windows-Build"
+hunt-verdict: "fail: bughunt done at bd07add3f, 1 change (Blocker): Store.List gibt fuer mehrere Kopien denselben Zeiger, die Seite bricht weiter"
+round: 4
+back-from: testing
 back-by: lane
 back-count: 1
 ---
@@ -104,3 +105,9 @@ Offen in jedem Fall: wer nach Accept den Pull Request und nach Give back den Wor
 - **2026-12-23 23:48 · Sascha** — bughunt: done at 644dd1b77 - 4 findings (4 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/ATDBN1.md core/web/ui/dist/assets/index-3B2XKSBt.js core/web/ui/dist/assets/index-BnS-AZyc.css core/web/ui/dist/assets/index-D5OzgEeO.css core/web/ui/dist/assets/index-JL5MHJeB.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/app/styles.css core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/pages/waiting/api/waiting.ts core/web/ui/src/pages/waiting/index.ts core/web/ui/src/pages/waiting/model/waiting.test.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/waiting.go core/web/web.go core/web/web_test.go docs/COMMANDS.md internal/cli/tickets.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_waiting.go internal/cli/web_waiting_test.go
 - **2026-12-23 23:50 · Sascha** — Runde 2, die vier Bughunt-Punkte: (1) ein Ticket in zwei Dateien erscheint einmal, neuester Stand, Karten haben die volle id als Schluessel; (2) der Bughunt wird im Verzeichnis des Boards im Worktree gelesen, auch bei Board im Unterordner; (3) jedes nicht zuordenbare eigene Ticket wird genannt, auch bei unbekannter Lane; (4) ein fehlgeschlagener fetch steht auf der Seite. Zu (2): das Cockpit selbst fragt im Wurzelverzeichnis des Worktrees (register.tsx, worktreeFor) und hat denselben Fehler weiter; gehoert nicht zu diesem Ticket.
 - **2026-12-23 23:51 · Sascha** — critique: internal/cli/web_waiting.go: Doppelte erst vor der Lane-Pruefung aussortieren, sonst zeigt die Seite die alte Kopie eines Tickets, dessen neuere schon in done liegt; WaitingPage.svelte: 'Not in this list' stimmt fuer Doppelte nicht, neutral formulieren
+- **2026-12-23 23:51 · Sascha** — critique Runde 3: beide Punkte geschlossen, nichts offen.
+- **2026-12-23 23:51 · Sascha** — waiting: Bughunt Runde 2 (Subagent) since 00:51
+- **2026-12-23 23:53 · Sascha** — bughunt: change: blocker: internal/cli/web_waiting.go:77 - class: a ticket in two or more files where at least one of them is behind its ref; Store.List (core/ticket/store.go:1441-1446, newest) then puts the SAME pointer in place of every copy, so the filter last[t.ID] != t, which tells copies apart by pointer, lets all of them through; /api/waiting carries the ticket once per file, and WaitingPage.svelte:87 keys its list by ticket.id, so Svelte throws each_key_duplicate, no card is drawn at all and the page stays on "Loading…" while the tabs count the copies; example: a pulled ticket whose file was copied to z-copy.md and then moved to signoff: the page shows none of the waiting tickets, the other ones included. TestWebWaitingListsMyTicketsOfEveryBoard misses it because it dates the copies 2035, newer than the ref (the one dated 2020 is not in a persons lane on its ref). ran: scratch Go test via go test -overlay (3 entries for 2 tickets, both copies behind-ref=true) and headless Chrome on the committed bundle ("Uncaught Error: each_key_duplicate", main holds only "Loading…")
+- **2026-12-23 23:53 · Sascha** — hunt report: 1 finding, 1 change (blocker), a note on ATDBN1 | read whole: none; read as a diff since 644dd1b77: internal/cli/web_waiting.go and its test, the waiting page (model, card, page), with their callers Store.List, refsync Ahead, HuntCoverage and /api/sync; the committed bundle was compared with a fresh build | not checked: Windows paths in the worktree list, no Windows here
+- **2026-12-23 23:53 · Sascha** — bughunt: done at bd07add3f - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/ATDBN1.md core/web/ui/dist/assets/index-3B2XKSBt.js core/web/ui/dist/assets/index-BnS-AZyc.css core/web/ui/dist/assets/index-C9ftKLd7.js core/web/ui/dist/assets/index-CRQE5koy.js core/web/ui/dist/assets/index-JL5MHJeB.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/app/styles.css core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/pages/waiting/api/waiting.ts core/web/ui/src/pages/waiting/index.ts core/web/ui/src/pages/waiting/model/waiting.test.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/waiting.go core/web/web.go core/web/web_test.go docs/COMMANDS.md internal/cli/tickets.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_waiting.go internal/cli/web_waiting_test.go
+- **2026-12-23 23:54 · Sascha** — Runde 4: oncePerTicket entscheidet nach id statt nach Zeiger (Store.List gibt fuer Dateien hinter dem Ref denselben Zeiger mehrfach). Beispiel des Hunters auf einem Scratch-Board mit Remote nachgestellt: eine Karte statt keiner.

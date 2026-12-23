@@ -4,8 +4,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -138,6 +140,28 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 	}
 	if hunt, ok := got.Tickets[2].Ticket["bughunt"]; !ok || hunt != nil {
 		t.Errorf("bughunt = %v, %v; want null: none finished", hunt, ok)
+	}
+}
+
+// One entry per id, whatever List made of the copies: two states, equal
+// states, or one and the same ticket for several files.
+func TestOncePerTicket(t *testing.T) {
+	at := func(id string, day int) *ticket.Ticket {
+		return &ticket.Ticket{ID: id, UpdatedAt: time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC)}
+	}
+	a, old, twin, b, undated := at("A", 5), at("A", 1), at("A", 5), at("B", 2), &ticket.Ticket{ID: "A"}
+	for name, c := range map[string]struct{ in, want []*ticket.Ticket }{
+		"none":               {nil, nil},
+		"apart":              {[]*ticket.Ticket{a, b}, []*ticket.Ticket{a, b}},
+		"older first":        {[]*ticket.Ticket{old, b, a}, []*ticket.Ticket{a, b}},
+		"older last":         {[]*ticket.Ticket{a, b, old}, []*ticket.Ticket{a, b}},
+		"equal times":        {[]*ticket.Ticket{a, twin, b}, []*ticket.Ticket{a, b}},
+		"the same ticket":    {[]*ticket.Ticket{a, a, b, a}, []*ticket.Ticket{a, b}},
+		"same, and an older": {[]*ticket.Ticket{old, a, a, undated}, []*ticket.Ticket{a}},
+	} {
+		if got := oncePerTicket(c.in); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v; want %v", name, got, c.want)
+		}
 	}
 }
 

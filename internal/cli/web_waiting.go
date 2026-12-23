@@ -63,20 +63,8 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 		err   error
 	}
 	boards := map[string]board{}
-	// One ticket in two files is listed twice, and List has named both files
-	// above. Only the one written last counts, before anything else is asked:
-	// the older may still say signoff of a ticket that is done.
-	last := map[string]*ticket.Ticket{}
-	for _, t := range all {
-		if l := last[t.ID]; l == nil || t.UpdatedAt.After(l.UpdatedAt) {
-			last[t.ID] = t
-		}
-	}
 	var found []*ticket.Ticket
-	for _, t := range all {
-		if last[t.ID] != t {
-			continue
-		}
+	for _, t := range oncePerTicket(all) {
 		assignee := who.Canonical(t.Assignee)
 		if assignee == "" || !strings.EqualFold(assignee, out.Me) {
 			continue
@@ -128,6 +116,26 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 		out.Tickets = append(out.Tickets, web.WaitingTicket{Board: name, Ticket: j})
 	}
 	return out, found, nil
+}
+
+// oncePerTicket is all with one entry per id, in the same order. A ticket in
+// two files is listed twice, and List names both files; the one written last
+// counts, whatever lane the older still says. By id alone: List may put the
+// very same ticket, the state on its ref, in place of several files.
+func oncePerTicket(all []*ticket.Ticket) []*ticket.Ticket {
+	at := map[string]int{}
+	var out []*ticket.Ticket
+	for _, t := range all {
+		i, twice := at[t.ID]
+		switch {
+		case !twice:
+			at[t.ID] = len(out)
+			out = append(out, t)
+		case t.UpdatedAt.After(out[i].UpdatedAt):
+			out[i] = t
+		}
+	}
+	return out
 }
 
 // personsLane is a lane work leaves only through a person, as the agent block
