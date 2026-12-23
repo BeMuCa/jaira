@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:17:07Z
+updated-at: 2026-12-23T17:17:10Z
 updated-by: Berk
 outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
 outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
@@ -51,10 +51,17 @@ review-gaps: |-
   note: elsewhere: core/release/notes/WFHPZT.md:1-2 (ticket WFHPZT, unreleased) still tells users that v opens the graph, against this ticket's own note that v does nothing; a person decides
 test-verdict: "pass at 4d52a4bdb: go build/vet RC=0; go test -race -p 1 -count=1 ./internal/tui ./core/role ./core/shipped all ok; DoD 18 and 19 verified in code, tests and in the running binary at 160x45, 120x35, 80x24 (jaira-reports/2026-12-23/t00f1k-v4): every box 15 columns, plain boxes 7 lines, agent blocks 3; short-window fallback covered by TestGraphArrowsMeetBoxesInTheMiddle; the change writes nothing, so no two-writers pass; DoD 6 left for the person"
 hunt-verdict: "pass: bughunt done at 4d52a4bdb, 1 change (edge, no blocker: a lane name longer than the terminal clips every box, a consequence of the one-width rule of DoD 18), 0 pre-existing"
-review-verdict: "pass (accept) - every DoD 10-17 item met in code and tests, no crash/wrong count/data loss; DoD 6 (seen by a person) open as intended"
-review-round: 9
+review-verdict: "accept: DoD 18 and 19 are met in code, tests and the running binary; no blocker found. DoD 6 stays open for the person"
+review-round: 10
 review-check: "read DoD 1-17 and round-4 notes, the full diff 135bd972..6711040d; go build, go vet ./internal/tui clean; go test -race -p 1 -count=1 -run 'TestGraph|TestGOpens|TestPipeline' ./internal/tui ok; scratch renders of the demo board's lanes (deleted). To see it: 1 cd /home/berk/jaira-reports/testboards/boardgraph && HOME=/home/berk/jaira-reports/testboards/home-graph JAIRA_HOME=/home/berk/jaira-reports/testboards/home-graph /home/berk/jaira-reports/bin/jaira-t00f1k board (120x35) 2 v does nothing, bottom line says 'G graph' 3 G: large boxes, full names, only dots/count and ◆n, nothing under the graph but the keys 4 → to Critique: 5 blocks, '● waiting', one arrow into each block's middle 5 → past Testing: HITL is a stick figure with 'human ●n' on a ┌──▲──┐ detour, the arrow runs on to Review 6 ← to the start: Feature Ideas stacked over Backlog with ▼ 7 + on an agentic lane: one confirmation line right over the keys 8 G back to the board 9 again at 80x24: scrolls with ◀n/n▶, Critique still 5 blocks 10 if right: jaira dod T00F1K 6 --done --proof 'seen on the demo board'"
-review-verdict-gaps: "edge core/release/notes/WFHPZT.md:2 (unreleased, other ticket) still says v opens the graph - contradicts T00F1K's ! line, Berk decides; edge graph.go:313 rail-limit column counts toward layout width, a long differing-limit label can force the scroll window and gets clipped; edge graph.go:504/515 rails from/to a detour lane end under the arrow, unattached (default board has none); fixed edge model.go:1852 stale 'every worktree's workers' comment; limit Ideas stacking only for ids ideas+backlog; limit the detour shows 'human', not the lane's own name (HITL); limit at 1.7x a default board scrolls even at 160 cols (~6 lanes); limit pre-existing: the ◀ for a rail off the left edge stands apart from the rail line by the centring pad"
+review-verdict-gaps: |-
+  note: edge: graph.go:335 boxWidth has no upper bound - one lane name longer than the window (about 72 letters at 80 columns) now cuts the right side of every box, and from about 150 letters the counts are out of view too; before, only that lane's own box was affected. Needs a rule (a cap or a shortened name), so not a quick fix
+  note: edge: graph.go:316 the rail limit text counts as graph width - a long text (loops with different limits name their lanes) can switch to scrolling although the lanes fit; known from the round-4 review, unchanged
+  note: edge: graph.go:529 and 541 a loop from or to the stick-figure lane would end under the arrow, not at the figure; no shipped lane does this; known from the round-4 review, unchanged
+  note: limit: DoD 18 says not wider than the longest name - on a board with very short names a longer tier line, agent row or count still widens all boxes, or it would be cut; does not happen with the default lane names
+  note: limit: the stick-figure lane's own name does not count for the width, because it is not drawn in a box
+  note: limit: the default board still scrolls below about 182 columns
+  note: elsewhere: core/release/notes/WFHPZT.md:1-2 (ticket WFHPZT, unreleased) still tells users that v opens the graph, against this ticket's own note that v does nothing; a person decides
 ---
 
 # Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter
