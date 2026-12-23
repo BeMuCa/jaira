@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T20:30:10Z
+updated-at: 2026-12-23T20:30:22Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-3431363
@@ -100,3 +100,4 @@ angenommen:
 - **2026-12-23 20:29 · Sascha** — decision: straight from in-progress to signoff, as the teamlead asked: no code changed since review and bug hunt at eb74f448d. The review verdict and its DoD 2 note were written before the three runs; DoD 2 is now ticked. upstream/master (#303, #304) not merged in: all three runs tested the merge with it (48995fd68), and a merge would only move the reviewed head.
 - **2026-12-23 20:29 · Sascha** — parent session: uds:/run/user/1000/cc-socks/4072.sock
 - **2026-12-23 20:30 · Sascha** — report: no code changed; DoD 2 proven by three green windows-latest 0/3 runs in a row on PR #305 | signoff, context unknown | open: macOS never got a GitHub runner (cancelled in all attempts), so PR #305 shows a cancelled check; does not concern this ticket
+- **2026-12-23 20:30 · Sascha** — report, context added: context 104k of 1000k, cache warm 60 min after the last answer
