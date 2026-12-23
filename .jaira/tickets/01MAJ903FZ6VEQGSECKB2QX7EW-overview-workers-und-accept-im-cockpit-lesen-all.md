@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T20:20:33Z
-updated-at: 2026-12-23T21:46:40Z
+updated-at: 2026-12-23T21:56:17Z
 updated-by: Sascha
 claimed-by: NX2CFP-3515532
 claimed-at: 2026-12-23T21:29:48Z
@@ -33,11 +33,11 @@ outcome-resolves: DoD 1-9 und 11 mit Tests belegt; DoD 10 sieht eine Person im O
 review-summary: "none"
 review-gaps: none
 test-verdict: "pass: Mod-Suite 1222/0, Go-Pakete core/mod role shipped lane release und scripts rc=0; DoD 1-9 an Code und Tests geprueft; Fehlerwege: unlesbares Board, Exit 1/2/5 von jaira show; der Code schreibt nichts Neues. DoD 10 bleibt der Person"
-hunt-verdict: "fail: die Logbuch-Datei des Branches galt vor der Antwort von jaira show"
-round: 6
+hunt-verdict: "fail: Logbuch-Datei zaehlte nach dem Branch-Inhalt statt nach der Platte"
+round: 7
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 review-verdict: "accept: the definition of done is met and the last blocker is closed; four small edges, none a blocker; the panes still have to be seen by a person"
 review-round: 3
 review-verdict-gaps: |-
@@ -57,6 +57,7 @@ review-check: |-
   8. (seen by a person) Press the Log tab - the same "(video)" stands behind the lane, and nothing wraps badly
   9. (seen by a person) Ask Claude: start a background subagent with the description "<ID> wait" that sleeps two minutes. Press Overview, then Workers - its row reads "<ID>  in-progress (video)  subagent", in straight columns
   10. An unread board and a held pull request have no quick path by hand; in core/mod/builtin/jaira-cockpit run: claude plugin test . (about 3 minutes) - it ends with 0 fail. The tests "a board that cannot be read is named" and "Accept with a ticket of the branch" cover them
+question: ""
 ---
 
 # Overview, Workers und Accept im Cockpit lesen alle Boards des Repos, nicht nur das Standard-Board
@@ -83,7 +84,7 @@ review-check: |-
   proof: doubtsOf in core/mod/builtin/jaira-cockpit/hooks/register.tsx; board.test.ts 'a repository with several boards' > Accept with a board unread (2) und Accept with a ticket of the branch (11 Faelle)
 - [ ] seen by a person: im Overview eines Repos mit zwei Boards steht der Board-Name hinter der Lane, in Queue, Log und Workers, und nichts bricht unschoen um
 - [x] Accept behandelt ein Ticket des Branches genau dann als fertig, wenn es in done steht oder im Logbuch des Branches abgelegt ist; ein abgelehntes wird genannt (Entscheidung der Person 2026-12-23)
-  proof: doubtsOf in hooks/register.tsx mit inLogbook aus hooks/board.ts; board.test.ts 'a repository with several boards' > Accept with a ticket of the branch (13 Faelle: abgelegt, abgelehnt, nur auf dem Branch abgelegt, wieder geoeffnet) und Accept holds for a ticket restored and open again
+  proof: logbookOf und doubtsOf in hooks/register.tsx mit inLogbook aus hooks/board.ts; board.test.ts 'a repository with several boards' > Accept with a ticket of the branch (13 Faelle), Accept with a ticket jaira cannot read, its logbook file on disk / gone from its worktree, Accept holds for a ticket restored and open again
 
 ## Options
 
@@ -149,3 +150,10 @@ review-check: |-
 - **2026-12-23 21:44 · Sascha** — hunt report: 1 finding, 1 change (blocker), 0 pre-existing, as a note on 2QX7EW | read whole: none; read as a diff since 33e0d97db: register.tsx, board.test.ts, shipped.sha256 (the other files of the list did not change) | not tried against a live board and forge: the finding is shown with the mod's test world, not with a real restore, reject and Accept
 - **2026-12-23 21:44 · Sascha** — bughunt: done at a37cea9ae - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2QX7EW.md core/shipped/shipped.sha256
 - **2026-12-23 21:45 · Sascha** — decision (worker 2026-12-23): feste Reihenfolge fuer ein Ticket des Branches: 1. ein Board listet es, dann zaehlt seine Lane; 2. jaira show antwortet, dann zaehlt nur ein Pfad im Logbuch; 3. nur wenn jaira nichts weiss, zaehlt die Logbuch-Datei des Branches. Bekannte Grenze: wieder geoeffnet UND jaira kann es nicht lesen UND alte Datei noch auf dem Branch gilt als fertig.
+- **2026-12-23 21:47 · Sascha** — waiting: sechste Jagd (Subagent, nur der Fix) und Go-Tests since 22:47
+- **2026-12-23 21:51 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1493 - class: every failure of 'jaira show' (time limit, never started, unreadable file, board not here), not only 'this checkout has no file of it', lets the logbook file on the branch count as finished, though that file stays on the branch while a restore is not committed; the comment above (a damaged file here holds, 'Only there: that file is still on the branch once the ticket is restored') promises the opposite. Example: ticket filed and committed on the branch, then 'jaira restore' + move to backlog, its file in .jaira/tickets broken (invalid YAML, conflict marker or empty): no board lists it, show exits 5 not_found, the branch still has the logbook file, so Accept of another ticket opens the pull request over an open ticket. Same with show timing out while the ticket's board is unread, and with a restored ticket on a board missing here (show exits 2); 'jaira roles pr-gate master' refuses the damaged one (exit 3) and the missing board (exit 2). ran: real binary built from 9de895ed1 in a scratch repo for show, list, ls-tree and pr-gate; claude plugin test on a scratch copy with 2 added UNLISTED cases (branchLogbook set + show exit 5; + show 'timed out' with the board unread): both open the pull request, the other 1230 tests pass. Note: exit 5 not_found alone does not tell a damaged file here from one not here yet, which the existing test 'filed on the branch, its file not here yet' wants to pass. blame: line 1493 is 9de895ed1
+- **2026-12-23 21:51 · Sascha** — hunt report: 1 finding, 1 change (blocker), as a note on 2QX7EW | read whole: none; read as a diff since a37cea9ae: register.tsx (doubtsOf, decideStep with callers), board.test.ts, shipped.sha256; the other listed files are unchanged since then | not checked: the press in a live cockpit with a real forge - the hook ran only against the test world, jaira itself for real; under .jaira/pr none the pr lane's own pr-gate should still stop the landing, read in its help, not run
+- **2026-12-23 21:51 · Sascha** — bughunt: done at 9de895ed1 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/2QX7EW.md core/shipped/shipped.sha256
+- **2026-12-23 21:52 · Sascha** — question to parent (third send-back of testing): Befund siehe letzte 'bughunt: change: blocker' (register.tsx:1493). DoD 11 ist nicht falsch; die Schleife liest an derselben Regel immer tiefer, weil 'Datei liegt im Branch' nicht 'Ticket ist abgelegt' heisst: jaira restore loescht sie nur im Worktree. 1) Noch eine Runde (Recommended): Logbuch-Dateien, die im Worktree des Branches geloescht sind, zaehlen nicht (git diff --name-only --diff-filter=D <branch> -- .jaira/logbook), etwa 5 Zeilen plus Test. 2) Als bekannte Grenze annehmen: braucht wieder geoeffnet UND fuer jaira unlesbar UND nicht committet. 3) Branch-Regel streichen: dann haelt ein nur auf dem Branch abgelegtes Ticket oder eines ohne Board den Pull Request wieder (Kanten 2 und 3 der Person bleiben offen).
+- **2026-12-23 21:52 · Sascha** — decision (teamlead 2026-12-23): eine letzte Runde. Die Logbuch-Datei zaehlt nur, wenn sie im Worktree des Branches wirklich auf der Platte liegt; diese eine Frage ersetzt die nach dem Branch-Inhalt, sie kommt nicht als zweite Regel daneben. Findet die Jagd danach nur noch Kanten ohne Datenverlust, werden sie 'note: limit:' und das Ticket geht weiter; nur ein Blocker haelt es noch an.
+- **2026-12-23 21:56 · Sascha** — umgesetzt (Entscheidung teamlead): logbookOf fragt, ob die Logbuch-Datei im Worktree des Branches auf der Platte liegt; nur ohne Worktree zaehlt weiter der Branch-Inhalt. An echtem git geprueft: ls-files --cached --others listet auch geloeschte, ignorierte und Umlaut-Namen, darum folgt die Frage nach der Platte.
