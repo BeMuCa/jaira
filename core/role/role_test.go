@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -2167,6 +2168,68 @@ func TestThirdSendBackGoesToTheTeamleadFirst(t *testing.T) {
 			if !strings.Contains(string(b), w) {
 				t.Errorf("%s does not say %q", role, w)
 			}
+		}
+	}
+}
+
+// The third send-back is decided by whoever carries the ticket, once, and only
+// where the product and a person's criteria stay as they are. The worker holds
+// the rule; the dispatcher, the teamlead and the in-progress lane name the same
+// mark, reset and three reasons to ask, or one of them waits for an answer the
+// other no longer gives.
+func TestThirdSendBackRuleReadsTheSameEverywhere(t *testing.T) {
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	texts := map[string]string{}
+	for _, role := range []string{"jaira-worker", "jaira-dispatcher", "jaira-teamlead"} {
+		b, err := File(role, skillFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts[role] = flat(string(b))
+	}
+	for role, s := range texts {
+		for _, w := range []string{
+			"once per ticket",
+			"decision (worker <",
+			"back-count=0",
+			"standard answer",
+			"correction changes what the product does",
+			"criterion a person decided would go or get weaker",
+		} {
+			if !strings.Contains(strings.ToLower(s), w) {
+				t.Errorf("%s does not say %q", role, w)
+			}
+		}
+	}
+	for _, w := range []string{
+		"## The third send-back",
+		"Which symlinks stay allowed?",
+		"the export keeps the old column names",
+		"Never strike or reword such an item yourself",
+		"when the ticket does not say where it came from",
+	} {
+		if !strings.Contains(texts["jaira-worker"], w) {
+			t.Errorf("jaira-worker does not say %q", w)
+		}
+	}
+	// The last two: "How you ask" sends questions up, and names the exception
+	// both times, or it contradicts the rule further down.
+	for _, w := range []string{
+		`"The third send-back"`,
+		"except a third send-back you may decide yourself",
+		"a third send-back you may not decide yourself",
+	} {
+		if !strings.Contains(texts["jaira-dispatcher"], w) {
+			t.Errorf("jaira-dispatcher does not say %q", w)
+		}
+	}
+	lanes, err := lane.Builtins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range lanes {
+		if l.ID == "in-progress" && !strings.Contains(flat(l.Prompt), `"The third send-back" in that role`) {
+			t.Error("the in-progress lane stops the worker without pointing at its rule")
 		}
 	}
 }
