@@ -1608,6 +1608,22 @@ async function herdr($: EngineInterface): Promise<string | undefined> {
   return script?.[1]?.replace(/spawn\.sh$/, 'herdr-hc.sh')
 }
 
+// server.sh for a ticket whose worker runs on another machine, by the record
+// spawn.sh --on leaves beside the pane records; undefined for one worked here.
+type There = (args: string[], timeoutMs: number) => Promise<{ ok: true; out: string } | { ok: false; why: string }>
+async function thereFor($: EngineInterface, id: string): Promise<There | undefined> {
+  const repo = board?.repo
+  if (!repo || !(await $.fs.exists(`${repo}/.git/jaira/server/${id}`).catch(() => false))) return undefined
+  const script = await spawnScript($)
+  return async (args, timeoutMs) => {
+    if (script === undefined) return { ok: false, why: 'its worker runs on another machine, and no server.sh was found here (jaira roles install)' }
+    const r = await run($, [script[0]!, script[1]!.replace(/spawn\.sh$/, 'server.sh'), 'tell', '--root', repo, ...args], repo, timeoutMs)
+    if (r?.exitCode === 0) return { ok: true, out: r.stdout.trim().split('\n').at(-1) ?? '' }
+    const last = (r?.stderr || r?.stdout || '').trim().split('\n').at(-1)
+    return { ok: false, why: r === undefined ? 'server.sh gave no answer in time' : last?.replace(/^server\.sh: /, '') || 'server.sh failed' }
+  }
+}
+
 // The parent a tab this mod starts reports to: this session, by its
 // messaging socket — the address spawn.sh and SendMessage take, as a
 // teamlead's spawn.sh hands its workers. A question or a report then arrives
@@ -2352,6 +2368,10 @@ async function giveBack($: EngineInterface, id: string, lane: string, to: string
 
 async function givingBack($: EngineInterface, id: string, lane: string, to: string, given: string | ((dir: string) => Promise<string>), share: number, dir: string, onMoved?: () => Promise<void>): Promise<void> {
   if (!board) return
+  // A machine that is off, or a dialog there, is found out before the move:
+  // moved, the ticket would lie in `to` with nobody at it.
+  const reached = await (await thereFor($, id))?.(['--check', id], 90_000)
+  if (reached?.ok === false) return fail($, `${t.giveBack} ${id}`, reached.why)
   // Back to an earlier lane needs no --force since jaira 0.3.7 (MIN_JAIRA),
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
@@ -2404,6 +2424,16 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
   // start one before looking there.
   const unsure = (why: string, reason: string): Handed => ({ who: 'unsure', why, worker: `none for sure: ${reason} - look there before you start one`, said: t.lookFirst(round.head, reason) })
   if (!board) return none('no board here')
+  const there = await thereFor($, id)
+  if (there !== undefined) {
+    // server.sh finds the worker there, or starts one, which can take minutes:
+    // ten are the most the engine gives a command. One that failed, or was cut
+    // off, may still have left a worker.
+    const r = await there(['--start', id, round.text], 600_000)
+    if (!r.ok) return unsure(r.why, r.why)
+    const [who, where = ''] = r.out.split(' ')
+    return { who: who === 'old' ? 'old' : 'new', why: `its worker runs on another machine, in ${where}`, worker: `${where} (another machine: keep server.sh watch running)` }
+  }
   const bin = await herdr($)
   // No Herdr: nobody to hand it to from here; the board says where it is.
   if (bin === undefined) return none('no Herdr in this session')
@@ -2492,6 +2522,8 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
 // so no second one may start beside it; none: no worker runs. Never starts
 // a worker and never presses Enter into a dialog, as Give back does not.
 async function toWorker($: EngineInterface, id: string, text: string, dir: string): Promise<Reached> {
+  const there = await (await thereFor($, id))?.([id, text], 200_000)
+  if (there !== undefined) return there.ok ? { to: there.out.replace(/^old /, '') } : { held: there.why }
   const bin = await herdr($)
   if (bin === undefined) return { none: 'no Herdr in this session' }
   const tabs = await run($, [bin, 'tab', 'list'], dir)

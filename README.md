@@ -904,8 +904,9 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   the worker opens itself, carry the label `herdr.space` of the tab the
   teamlead runs in, by which the Herdr App shows them; started outside the
   app, they are found with `hc attach <machine>/<terminal>` only. The
-  clone there is recognised by its remotes, over https or ssh alike; a remote
-  written with an IPv6 address has to be the same text on both sides.
+  clone there is recognised by its remotes, over https or ssh alike. The
+  cockpit's Give back hands such a ticket to its worker there, or starts a new
+  one there; while the machine does not answer, the ticket stays where it is.
 - Every question either of them puts to you comes as a choice of two to four
   options, the recommended one first, rather than a paragraph to answer.
 - `jaira roles list` shows the roles the binary you run carries.

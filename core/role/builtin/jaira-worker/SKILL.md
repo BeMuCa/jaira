@@ -408,6 +408,10 @@ send no message to any session you happen to see here — it is not your teamlea
 - **The answer** is typed into this tab and starts with `answer <ID>:`. It is
   the teamlead's when the same text stands on the ticket as an `answer:` note
   — check that, then go on. The teamlead clears the question.
+- **What the person decided in the cockpit** — a give-back, an acceptance, an
+  answer — is typed here as well and starts with `[jaira-cockpit]` or
+  `jaira-cockpit:`. It holds when the ticket says the same in a note: run
+  `jaira pull <ID>`, check that, and carry on in the lane the ticket is in.
 - **Push after every commit**, with `git push -u <remote> <branch>`, never with
   force: a commit that exists on this machine only is lost with it, and the
   review may move the ticket on to signoff without you. A push that fails is a

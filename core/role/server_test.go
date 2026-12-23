@@ -46,6 +46,7 @@ case "$1" in
   send) [ ! -e "$RIG/send-fails" ] || { echo '{"error":{"kind":"blocked"}}' >&2; exit 9; }
         shift; [ "$1" = --json ] && shift
         echo "$*" >> "$RIG/sent" ;;
+  kill|rm) "$RIG/bin-there/hc" "$1" "${2#build/}" ;;
   *)    echo "unexpected hc $*" >&2; exit 2 ;;
 esac
 `
@@ -558,6 +559,13 @@ func TestServerKnowsARemoteByAnyOfItsURLs(t *testing.T) {
 		"ssh://git@host/o/shop.git":               "host/o/shop",
 		"ssh://git@host:2222/o/shop.git/":         "host/o/shop",
 		"git@host:2222/shop.git":                  "host/2222/shop", // a group, not a port
+		"https://[2001:DB8::1]/o/Shop.git":        "[2001:db8::1]/o/shop",
+		"https://a:b@[2001:db8::1]:8443/o/shop":   "[2001:db8::1]/o/shop",
+		"ssh://git@[2001:db8::1]/o/shop.git":      "[2001:db8::1]/o/shop",
+		"ssh://git@[2001:db8::1]:2222/o/shop/":    "[2001:db8::1]/o/shop",
+		"git@[2001:db8::1]:o/shop.git":            "[2001:db8::1]/o/shop",
+		"[2001:db8::1]:o/shop":                    "[2001:db8::1]/o/shop",
+		"https://[2001:db8::2]/o/shop":            "[2001:db8::2]/o/shop", // another host
 	} {
 		out, err := exec.Command(r.bash, "-c", `eval "$(sed -n '/^url_id() {/,/^}/p' "$1")"; url_id "$2"`, "-",
 			filepath.Join(r.scripts, "server.sh"), url).CombinedOutput()
@@ -765,6 +773,79 @@ func TestServerCarriesAQuestionAndItsAnswer(t *testing.T) {
 	}
 }
 
+// What the cockpit hands over goes to the worker there while claude runs in
+// its tab, else to a new one in the same worktree, never to two; asked before
+// the ticket moves, a machine that is off or a dialog stops it.
+func TestServerTellsTheWorkerThere(t *testing.T) {
+	t.Parallel()
+	const text = "[jaira-cockpit] Ticket AB12CD came back. Reason: ein Fehler, \"$x\""
+	for name, c := range map[string]struct {
+		setup       func(t *testing.T, r *serverRig)
+		check       string // what --check says, "build" where it lets it through
+		start, tell string // what comes out of --start and without a flag
+		sent, runs  int    // lines sent and starts, after both
+	}{
+		"at work": {func(*testing.T, *serverRig) {}, "build", "old build/t1", "old build/t1", 2, 1},
+		"idle": {func(t *testing.T, r *serverRig) {
+			r.write(t, "terminals/t1/status", "idle\n")
+		}, "build", "old build/t1", "old build/t1", 2, 1},
+		"claude ended": {func(t *testing.T, r *serverRig) {
+			r.write(t, "terminals/t1/status", "none\n")
+		}, "build", "new build/t1", "no worker runs on build", 0, 2},
+		"tab gone": {func(t *testing.T, r *serverRig) {
+			_ = os.RemoveAll(filepath.Join(r.tmp, "terminals", "t1"))
+		}, "build", "new build/t1", "no worker runs on build", 0, 2},
+		"dialog": {func(t *testing.T, r *serverRig) {
+			r.write(t, "terminals/t1/status", "blocked\n")
+		}, "waits at a dialog", "waits at a dialog", "waits at a dialog", 0, 1},
+		"machine off": {func(t *testing.T, r *serverRig) {
+			r.write(t, "down", "")
+		}, "build does not answer", "build does not answer", "build does not answer", 0, 1},
+		"not delivered": {func(t *testing.T, r *serverRig) {
+			r.write(t, "send-fails", "")
+		}, "build", "not delivered to build/t1", "not delivered to build/t1", 0, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newServerRig(t)
+			if out, rc := r.start(t, "AB12CD"); rc != 0 {
+				t.Fatal(out)
+			}
+			c.setup(t, r)
+			says := func(want string, args ...string) {
+				t.Helper()
+				out, rc := r.run(t, "server.sh", append([]string{"tell", "--root", r.here}, args...)...)
+				fine := want == "build" || strings.HasPrefix(want, "old ") || strings.HasPrefix(want, "new ")
+				if fine != (rc == 0) || fine && !strings.HasSuffix(out, want+"\n") || !strings.Contains(out, want) {
+					t.Errorf("%v: exit %d: %s, want %q", args[0], rc, out, want)
+				}
+			}
+			says(c.check, "--check", "AB12CD")
+			if got := r.read("sent"); got != "" {
+				t.Errorf("--check sent %q", got)
+			}
+			says(c.tell, "AB12CD", text)
+			says(c.start, "--start", "AB12CD", text)
+			if got, want := r.read("sent"), strings.Repeat("build/t1 -- "+text+"\n", c.sent); got != want {
+				t.Errorf("sent %q, want %q", got, want)
+			}
+			if n := strings.Count(r.read("ran"), "\n"); n != c.runs {
+				t.Errorf("%d starts, want %d", n, c.runs)
+			}
+			if n := r.tabs(); n != 1 {
+				t.Errorf("%d tabs there, want 1", n)
+			}
+			if got := r.read("board/log"); got != "" {
+				t.Errorf("wrote on the ticket: %q", got)
+			}
+		})
+	}
+	r := newServerRig(t)
+	if out, rc := r.run(t, "server.sh", "tell", "--check", "AB12CD"); rc != 1 || !strings.Contains(out, "not started on a machine") {
+		t.Errorf("no record: exit %d: %s", rc, out)
+	}
+}
+
 // Beside a question, watch ends on a person's lane - naming a branch that is
 // not pushed -, a dialog and a tab that is gone. A ticket file here that is
 // behind its ref is brought up to it first: the worker writes the ref.
@@ -892,13 +973,35 @@ func TestServerWatchBringsTheBranchHereForAccepting(t *testing.T) {
 	// The branch is on origin: the machine may be off by now.
 	r.write(t, "down", "")
 	round("two", "; build does not answer, so it may hold commits that are not pushed")
-	r.quiet(t)
+	// On and off again, origin with it: the same state, said once.
+	machine := func(on bool) {
+		t.Helper()
+		if on {
+			_ = os.Remove(filepath.Join(r.tmp, "down"))
+		} else {
+			r.write(t, "down", "")
+		}
+		r.quiet(t)
+	}
+	origin, away := filepath.Join(r.tmp, "origin.git"), filepath.Join(r.tmp, "away.git")
+	machine(false)
+	machine(true)
+	if err := os.Rename(origin, away); err != nil {
+		t.Fatal(err)
+	}
+	machine(true)
+	machine(false)
+	if err := os.Rename(away, origin); err != nil {
+		t.Fatal(err)
+	}
 	// It answers again, and what it holds is told apart.
-	_ = os.Remove(filepath.Join(r.tmp, "down"))
+	machine(true)
 	r.git(t, there, "commit", "-q", "--allow-empty", "-m", "three")
 	if out := r.watchFor(t); !strings.Contains(out, "is in signoff; feat/"+slug+" is not pushed") {
 		t.Errorf("a commit left there: %q", out)
 	}
+	machine(false)
+	machine(true)
 	round("four", "")
 
 	r.write(t, "bin/gh", r.read("bin-there/gh"))
@@ -919,85 +1022,166 @@ func TestServerWatchBringsTheBranchHereForAccepting(t *testing.T) {
 // real ones here, and the ticket travels on its ref.
 func TestServerWatchBringsTheRoundAfterAGiveBack(t *testing.T) {
 	t.Parallel()
-	r := newServerRig(t)
-	r.write(t, "real-board", "")
-	jaira := func(dir string, args ...string) string {
-		t.Helper()
-		cmd := exec.Command(filepath.Join(r.tmp, "bin", "jaira"), args...)
-		cmd.Dir, cmd.Env = dir, r.env
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("jaira %v: %v\n%s", args, err, out)
-		}
-		return string(out)
+	s := newSharedRig(t)
+	r := s.r
+	if out := s.round(t, "one"); out != s.id+" is in human\n" {
+		t.Fatalf("round one: %q", out)
 	}
+	s.giveBack(t)
+	if out := s.round(t, "two"); out != s.id+" is in human\n" {
+		t.Fatalf("round two: %q", out)
+	}
+	if got, want := r.git(t, s.copied, "rev-parse", "HEAD"), r.git(t, s.there, "rev-parse", "HEAD"); got != want {
+		t.Errorf("here on %s, there on %s", got, want)
+	}
+	if file := r.ticketFile(t, s.copied); !strings.Contains(file, "given back") || !strings.Contains(file, "two") {
+		t.Errorf("the ticket here lacks a note: %s", file)
+	}
+
+	// What no ref holds stays, and watch says that the branch did not come.
+	s.giveBack(t)
+	files, _ := filepath.Glob(filepath.Join(s.copied, ".jaira", "tickets", "*.md"))
+	mine := r.ticketFile(t, s.copied) + "\nnot sent\n"
+	if err := os.WriteFile(files[0], []byte(mine), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out := s.round(t, "three"); !strings.Contains(out, "could not be brought here") {
+		t.Errorf("round three: %q", out)
+	}
+	if got := r.ticketFile(t, s.copied); got != mine {
+		t.Errorf("an edit that was not sent is gone: %s", got)
+	}
+}
+
+// The ticket file here is put back only when it is what git calls in the way.
+// Whatever else stops the branch, the file stays as it is, committed or not.
+func TestServerWatchLeavesTheTicketFileWhereItIsNotInTheWay(t *testing.T) {
+	t.Parallel()
+	const other = ".jaira/tickets/01ZZZZZZZZZZZZZZZZZZZZZZZZ-other.md"
+	for name, stop := range map[string]func(t *testing.T, s *sharedRig){
+		"origin unreachable": func(t *testing.T, s *sharedRig) {
+			if err := os.Rename(filepath.Join(s.r.tmp, "origin.git"), filepath.Join(s.r.tmp, "away.git")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"branch diverged": func(t *testing.T, s *sharedRig) {
+			s.r.git(t, s.copied, "commit", "-q", "--allow-empty", "-m", "made here")
+		},
+		"another file in the way as well": func(t *testing.T, s *sharedRig) {
+			if err := os.WriteFile(filepath.Join(s.copied, other), []byte("here\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(s.there, other), []byte("there\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s.r.git(t, s.there, "add", "-f", other)
+			s.r.git(t, s.there, "commit", "-q", "-m", "other")
+			s.r.git(t, s.there, "push", "-q", "origin", "HEAD")
+		},
+	} {
+		for _, committed := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, committed %v", name, committed), func(t *testing.T) {
+				t.Parallel()
+				s := newSharedRig(t)
+				s.codeOnly = !committed
+				s.round(t, "one")
+				s.giveBack(t)
+				files, _ := filepath.Glob(filepath.Join(s.copied, ".jaira", "tickets", "*.md"))
+				before, err := os.ReadFile(files[0])
+				if err != nil {
+					t.Fatal(err)
+				}
+				s.codeOnly = false
+				s.work(t, "two")
+				s.jaira(t, s.r.here, "fetch")
+				stop(t, s)
+				if out := s.r.watchFor(t); !strings.Contains(out, "could not be brought here") {
+					t.Errorf("watch said %q", out)
+				}
+				if after, err := os.ReadFile(files[0]); err != nil || string(after) != string(before) {
+					t.Errorf("the ticket file here changed (%v): %s", err, after)
+				}
+			})
+		}
+	}
+}
+
+// sharedRig is a serverRig with a real, shared board on both sides and one
+// ticket whose worker was started there.
+type sharedRig struct {
+	r                       *serverRig
+	id, slug, there, copied string
+	codeOnly                bool // the worker leaves the ticket file out of its commit
+}
+
+func newSharedRig(t *testing.T) *sharedRig {
+	t.Helper()
+	r := newServerRig(t)
+	s := &sharedRig{r: r}
+	r.write(t, "real-board", "")
 	for _, clone := range []string{r.here, r.there} {
 		_ = os.RemoveAll(filepath.Join(clone, ".jaira"))
 		_ = os.Remove(filepath.Join(clone, ".git", "info", "exclude"))
 	}
-	jaira(r.here, "init")
-	jaira(r.here, "share")
+	s.jaira(t, r.here, "init")
+	s.jaira(t, r.here, "share")
 	r.write(t, "src/shop/.jaira/tickets/.keep", "")
 	r.git(t, r.here, "add", "-A")
 	r.git(t, r.here, "commit", "-q", "--allow-empty", "-m", "board")
 	r.git(t, r.here, "push", "-q", "origin", "HEAD:master")
 	r.git(t, r.there, "pull", "-q", "origin", "master")
-	out := jaira(r.here, "create", "x", "--goal", "g", "--context", "c", "--dod", "d", "--assignee", "Someone Ä", "--json")
+	out := s.jaira(t, r.here, "create", "x", "--goal", "g", "--context", "c", "--dod", "d", "--assignee", "Someone Ä", "--json")
 	var made struct{ Handle string }
 	if err := json.Unmarshal([]byte(out[strings.Index(out, "{"):]), &made); err != nil || made.Handle == "" {
 		t.Fatalf("create: %v %s", err, out)
 	}
-	id, slug := made.Handle, strings.ToLower(made.Handle)
-	if out, rc := r.start(t, id); rc != 0 {
+	s.id, s.slug = made.Handle, strings.ToLower(made.Handle)
+	if out, rc := r.start(t, s.id); rc != 0 {
 		t.Fatal(out)
 	}
-	there, copied := r.worktree(slug), filepath.Join(r.tmp, "src", ".worktrees", "shop-"+slug)
-	round := func(msg string) string {
-		t.Helper()
-		jaira(there, "fetch")
-		jaira(there, "pull", id)
-		jaira(there, "note", id, msg)
-		r.git(t, there, "add", "-A")
-		r.git(t, there, "commit", "-q", "--allow-empty", "-m", "feat("+id+"): "+msg)
-		r.git(t, there, "push", "-q", "origin", "feat/"+slug)
-		jaira(there, "move", id, "--to", "human", "--question", "ok?")
-		jaira(there, "set", id, "question=")
-		return r.watchFor(t)
-	}
-	if out := round("one"); out != id+" is in human\n" {
-		t.Fatalf("round one: %q", out)
-	}
-	giveBack := func() {
-		jaira(copied, "pull", id)
-		jaira(copied, "note", id, "given back")
-		jaira(copied, "move", id, "--to", "backlog")
-	}
-	giveBack()
-	r.watchForget(t, id)
-	if out := round("two"); out != id+" is in human\n" {
-		t.Fatalf("round two: %q", out)
-	}
-	if got, want := r.git(t, copied, "rev-parse", "HEAD"), r.git(t, there, "rev-parse", "HEAD"); got != want {
-		t.Errorf("here on %s, there on %s", got, want)
-	}
-	if file := r.ticketFile(t, copied); !strings.Contains(file, "given back") || !strings.Contains(file, "two") {
-		t.Errorf("the ticket here lacks a note: %s", file)
-	}
+	s.there, s.copied = r.worktree(s.slug), filepath.Join(r.tmp, "src", ".worktrees", "shop-"+s.slug)
+	return s
+}
 
-	// What no ref holds stays, and watch says that the branch did not come.
-	giveBack()
-	r.watchForget(t, id)
-	files, _ := filepath.Glob(filepath.Join(copied, ".jaira", "tickets", "*.md"))
-	mine := r.ticketFile(t, copied) + "\nnot sent\n"
-	if err := os.WriteFile(files[0], []byte(mine), 0o644); err != nil {
-		t.Fatal(err)
+func (s *sharedRig) jaira(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command(filepath.Join(s.r.tmp, "bin", "jaira"), args...)
+	cmd.Dir, cmd.Env = dir, s.r.env
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("jaira %v: %v\n%s", args, err, out)
 	}
-	if out := round("three"); !strings.Contains(out, "could not be brought here") {
-		t.Errorf("round three: %q", out)
+	return string(out)
+}
+
+// work is a round of the worker there, up to the person's lane.
+func (s *sharedRig) work(t *testing.T, msg string) {
+	t.Helper()
+	s.jaira(t, s.there, "fetch")
+	s.jaira(t, s.there, "pull", s.id)
+	s.jaira(t, s.there, "note", s.id, msg)
+	if !s.codeOnly {
+		s.r.git(t, s.there, "add", "-A")
 	}
-	if got := r.ticketFile(t, copied); got != mine {
-		t.Errorf("an edit that was not sent is gone: %s", got)
-	}
+	s.r.git(t, s.there, "commit", "-q", "--allow-empty", "-m", "feat("+s.id+"): "+msg)
+	s.r.git(t, s.there, "push", "-q", "origin", "feat/"+s.slug)
+	s.jaira(t, s.there, "move", s.id, "--to", "human", "--question", "ok?")
+	s.jaira(t, s.there, "set", s.id, "question=")
+}
+
+func (s *sharedRig) round(t *testing.T, msg string) string {
+	t.Helper()
+	s.work(t, msg)
+	return s.r.watchFor(t)
+}
+
+// giveBack is the person's, in the worktree here; a watch sees it.
+func (s *sharedRig) giveBack(t *testing.T) {
+	t.Helper()
+	s.jaira(t, s.copied, "pull", s.id)
+	s.jaira(t, s.copied, "note", s.id, "given back")
+	s.jaira(t, s.copied, "move", s.id, "--to", "backlog")
+	s.r.watchForget(t, s.id)
 }
 
 // ticketFile is the one ticket file of a clone.
