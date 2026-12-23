@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:32:48Z
+updated-at: 2026-12-23T16:32:53Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -42,6 +42,8 @@ claimed-at: 2026-12-23T16:30:26Z
 ## Plan
 
 <Steps, in order — filled in by the pre-process step, or by you.>
+
+- [ ] Ursache auf echtem Windows nachstellen und Haltezeit messen
 
 ## Progress
 - **2026-12-23 11:12 · Sascha** — Wieder aufgetreten am 2026-12-23 in PR #298 (test (windows-latest 0/3), Job 158525276546): role_test.go:1877, spawn.sh wartete 5m1.5s nach einem getoeteten spawn.sh. Der PR aendert spawn.sh nicht, die Ursache ist also aelter.
