@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:13:37Z
+updated-at: 2026-12-23T17:14:18Z
 updated-by: Berk
 outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
 outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
@@ -42,7 +42,7 @@ back-from: signoff
 back-by: person
 back-count: 1
 review-gaps: "none"
-test-verdict: "pass at 6711040d: go build ./... ok; go vet ./internal/tui ./scripts/shotgen clean; go test -race -p 1 ./internal/tui ./core/role ./core/shipped: ok internal/tui 181.929s, ok core/role (cached, 70.015s at 056a4b71), ok core/shipped (cached, 7.709s at 056a4b71). DoD 10-17 each proved by a named test in internal/tui/graph_test.go or pipeline_test.go; DoD 1-5, 8, 9 tests updated and passing; DoD 6 is the person's. Function seen on the boardgraph demo board in tmux at 160x45, 120x35 and 80x24 with a dev build (5 Critique blocks at 160 and 120, rows never needed there; figure 'human ●1' over the arrow; Ideas over Backlog; nothing under the graph)."
+test-verdict: "pass at 4d52a4bdb: go build/vet RC=0; go test -race -p 1 -count=1 ./internal/tui ./core/role ./core/shipped all ok; DoD 18 and 19 verified in code, tests and in the running binary at 160x45, 120x35, 80x24 (jaira-reports/2026-12-23/t00f1k-v4): every box 15 columns, plain boxes 7 lines, agent blocks 3; short-window fallback covered by TestGraphArrowsMeetBoxesInTheMiddle; the change writes nothing, so no two-writers pass; DoD 6 left for the person"
 hunt-verdict: "fresh sonnet bughunt over 056a4b71: 4 findings, none a blocker; 2 fixed in 6711040d with tests that fail without the fix (wide-rune rail label, agentic Ideas stacked), 1 refuted by render (◀1 with Ideas in view), the rest noted as edges on the ticket."
 review-verdict: "pass (accept) - every DoD 10-17 item met in code and tests, no crash/wrong count/data loss; DoD 6 (seen by a person) open as intended"
 review-round: 9
