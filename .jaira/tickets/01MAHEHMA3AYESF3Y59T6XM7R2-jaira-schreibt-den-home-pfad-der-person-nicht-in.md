@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T12:38:16Z
-updated-at: 2026-12-23T13:50:16Z
+updated-at: 2026-12-23T13:55:45Z
 updated-by: Sascha
 claimed-by: NX2CFP-3625247
 claimed-at: 2026-12-23T13:13:40Z
@@ -27,13 +27,13 @@ outcome-what: "Create, Mutate, die Absage und Pull schreiben das Home der Person
 outcome-why: "Der Ref ist mit dem Schreiben oeffentlich, und absolute Pfade tragen den Benutzernamen"
 outcome-resolves: "DoD 1-6, je mit Test. Geprueft: gleichzeitige Schreiber (laeuft unter dem Ticket-Lock), Fehlerwege (ein Fehler verhindert das Schreiben), ungewoehnliche Eingaben (Tabelle im Test), Rechte (betrifft nicht)"
 review-summary: "none"
-round: 10
+round: 11
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: "Delta durchgesehen, nichts zu entfernen: unicode und utf8 sind nicht mehr importiert, inName ist weg. Der Blick auf 64 Bytes vor dem Treffer bleibt, sonst waechst die Suche in einer langen Logzeile quadratisch"
-test-verdict: "fail: Tests gruen, aber der Hunt fand still veraenderten Text"
-hunt-verdict: "fail: bughunt done at 1934476ff, 4 change (Blocker): Zeichen, die einen Pfad oeffnen oder beenden, aber auch mitten in einem anderen stehen"
+back-count: 1
+review-gaps: "none"
+test-verdict: "pass: core/ticket, core/refsync, core/release, internal/cli, vet, Manifest und Commit-Pruefung gruen auf a08763cf4"
+hunt-verdict: "fail: bughunt done at a08763cf4, 3 change (Blocker nach der blocker-rule), wartet auf Entscheidung des teamlead"
 review-verdict: "accept: alle acht Punkte der DoD sind erfüllt, go test ./... ist grün, kein Blocker gefunden"
 review-round: 6
 review-check: "1. cd ~/projects/.worktrees/jaira-6xm7r2 && go build -o /tmp/jaira-6xm7r2 ./cmd/jaira\n   Keine Ausgabe: das Programm ist gebaut.\n2. mkdir -p /tmp/board-6xm7r2 && cd /tmp/board-6xm7r2 && git init -q . && /tmp/jaira-6xm7r2 init\n   Du siehst \"Initialized jaira in /tmp/board-6xm7r2/.jaira\".\n3. /tmp/jaira-6xm7r2 create \"probe\" --goal \"read $HOME/notes.md\"\n   Du siehst \"Created\", eine Kennung und \"probe\".\n4. grep goal: .jaira/tickets/*.md\n   Du siehst \"goal: read ~/notes.md\", nicht deinen Benutzernamen.\n5. ID=$(basename .jaira/tickets/*.md | cut -c1-26)\n   Keine Ausgabe.\n6. /tmp/jaira-6xm7r2 note $ID \"see $HOME/x and ${HOME}a/x\"; tail -n 1 .jaira/tickets/*.md\n   Der erste Pfad ist ~/x. Der zweite steht ganz da: das ist ein anderes Home.\n7. /tmp/jaira-6xm7r2 set $ID \"review-check=cat $HOME/x\"; echo \"exit $?\"\n   Du siehst \"review-check names your home directory\" und \"exit 3\".\n8. /tmp/jaira-6xm7r2 set $ID 'review-check=cat ~/x'; echo \"exit $?\"\n   Du siehst \"Updated\" und \"exit 0\".\n9. ln -s \"$HOME\" /tmp/home-6xm7r2; REAL=$HOME; HOME=/tmp/home-6xm7r2 /tmp/jaira-6xm7r2 note $ID \"real $REAL/x link /tmp/home-6xm7r2/x\"; tail -n 1 .jaira/tickets/*.md\n   Du siehst \"real ~/x link ~/x\": beide Wege zum Home sind versteckt.\n10. rm /tmp/home-6xm7r2 /tmp/jaira-6xm7r2; rm -rf /tmp/board-6xm7r2\n   Aufgeräumt."
@@ -43,7 +43,7 @@ review-verdict-gaps: |-
   note: limit: Epics und Milestones gehen nicht durch den Ticket-Store und behalten einen Home-Pfad; laut Notiz 12:44 nicht Teil dieses Tickets
 stop-after-fix: ""
 question: ""
-blocker-rule: silently changed text is a blocker; a home path left standing in an unusual spelling is a limit
+blocker-rule: "silently changed text is a blocker, except for a space in somebody's home name or an unpaired quote; a home path left standing is a limit"
 ---
 
 # jaira schreibt den Home-Pfad der Person nicht in Tickets, sondern ~
@@ -67,7 +67,7 @@ blocker-rule: silently changed text is a blocker; a home path left standing in a
 - [x] Ist $HOME ein Symlink, wird auch der aufgeloeste Pfad ersetzt; ein Fehler beim Aufloesen heisst: nur $HOME; Test
   proof: core/ticket/hidehome.go personsHome; TestASymlinkedHomeIsHiddenUnderBothPaths
 - [x] Was auch etwas anderes heissen kann (Host einer URL, "$ROOT"/home/ann, /home/ann$X), bleibt unveraendert stehen; Test
-  proof: core/ticket/hidehome.go opensPath, endsHome, closesQuote; core/ticket/hidehome_test.go TestWhatMayBeSomethingElseIsLeftAlone
+  proof: core/ticket/hidehome.go opensPath, endsName; core/ticket/hidehome_test.go TestWhatMayBeSomethingElseIsLeftAlone
 
 ## Options
 
@@ -167,3 +167,16 @@ blocker-rule: silently changed text is a blocker; a home path left standing in a
 - **2026-12-23 13:47 · Sascha** — hunt report: 4 findings, all change, all blocker by the ticket's rule, as notes on 6XM7R2; the first two are the likely ones, the last two rare | read whole: none; read as a diff since aa4c409d5: core/ticket/hidehome.go, core/ticket/hidehome_test.go, core/release/notes/6XM7R2.md | not settled: a path after a colon (scp server:/home/ann/x, docker -v ~/x:/home/ann/x) can mean another machine or a container, but looks the same as a PATH entry, so it is no finding
 - **2026-12-23 13:47 · Sascha** — bughunt: done at 1934476ff - 4 findings (4 change, 4 blocker, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/pre-process.md .jaira/lanes/review.md core/lane/builtin/15-pre-process.md core/lane/builtin/40-review.md core/refsync/refsync.go core/release/notes/6XM7R2.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/hidehome.go core/ticket/hidehome_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/flow.go internal/cli/hidehome_test.go internal/cli/root.go internal/cli/sync.go
 - **2026-12-23 13:50 · Sascha** — Die vier Befunde des Hunts auf 1934476ff behoben, alle Beispiele stehen im Test und waren sonst rot. Statt Ausnahmen dazuzunehmen, ist die Liste kuerzer: **, _, @, ^, #!, ausgeschriebenes \n, Komma, | und { oeffnen keinen Pfad mehr; ein schliessendes Anfuehrungszeichen auch nicht. Preis, als Grenze nach der blocker-rule: '**/home/ann/x**', '@/home/ann/x', 'a,/home/ann/x' behalten den Namen. Die 201 echten Home-Pfade unter .jaira werden weiter alle ersetzt. Nicht unterscheidbar und so gelassen: ohne Anfuehrungszeichen 'C:\Users\ann lee' gegen 'C:\Users\ann ist'.
+- **2026-12-23 13:50 · Sascha** — critique und optimize (Delta seit 1934476ff gelesen, 74 Zeilen Code und Test): closesQuote und endsHome haben je einen Aufrufer und stehen fuer je einen Befund (schliessendes Anfuehrungszeichen, fremder Ordner mit Leerzeichen); die Muster selbst wurden kuerzer. Kein Befund.
+- **2026-12-23 13:50 · Sascha** — waiting: bughunt auf a08763cf4 (Agent) und Tests since 14:50
+- **2026-12-23 13:52 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:233 - class: a home directory whose name goes on after a space (somebody else's "ann lee") is only recognised when a straight quote stands directly before the path and the space directly after the name; every other delimited spelling is rewritten. Places: endsHome:233 (looks only at the last byte before the path, only at " ' `) and endsName:200 (quote or punctuation, then a space, counts as the end). Examples, HOME=/home/ann: „/home/ann lee/x“ -> „~ lee/x“ (also «...»); "path=/home/ann lee/x" -> "path=~ lee/x"; "file:///home/ann lee/x" -> "file://~ lee/x"; "see C:\Users\ann lee\x" -> "see ~ lee\x"; "/home/ann. lee/x" -> "~. lee/x"; /home/ann" lee"/x -> ~" lee"/x; [x](/home/ann lee/x) -> [x](~ lee/x). blame: a08763cf4; ran: scratch test on inText, and the first and third through 'jaira note' on a throwaway board (exit 0, text changed)
+- **2026-12-23 13:53 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:214 - class: closesQuote decides by the parity of all equal quote characters before the path on the line, so a character that is no quote (an apostrophe, an inch sign) flips the answer; the closing quote is then taken for an opening one and the rest of another path is rewritten. Example, HOME=/home/ann: it's 'my disk '/home/ann/x -> it's 'my disk '~/x, while the same text without "it's" stays. The flip the other way only leaves a path standing (don't use '/home/ann/x'), which is a limit. blame: a08763cf4; ran: 'jaira note' on a throwaway board (exit 0, text changed)
+- **2026-12-23 13:53 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:195 - class: [=:] opens a path whatever stands before it, also where the part before : or = says that the path is not on this machine or is no file path. Examples, HOME=/home/ann: C:/home/ann/x -> C:~/x (a folder on the Windows drive); docker run -v /srv:/home/ann/x img -> /srv:~/x (a path inside the container, where ~ is not expanded); https://x.org/?next=/home/ann/x -> ?next=~/x and http://box:/home/ann/x -> http://box:~/x (URLs); scp bob@box:/home/ann/x . -> bob@box:~/x (there ~ is bob's home). The colon rule is older than the last fix but came with this ticket; line rewritten in a08763cf4; ran: scratch test on inText, and the docker, C: and ?next= cases through 'jaira note' on a throwaway board (exit 0, text changed)
+- **2026-12-23 13:53 · Sascha** — hunt report: 3 findings, all change and blocker, as notes on 6XM7R2 | read as a diff since 1934476ff: core/ticket/hidehome.go, core/ticket/hidehome_test.go, core/release/notes/6XM7R2.md; no other file changed, none read whole | not checked: behaviour on a real Windows machine, Windows spellings only through the pattern test on Linux
+- **2026-12-23 13:53 · Sascha** — bughunt: done at a08763cf4 - 3 findings (3 change, 3 blocker, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/pre-process.md .jaira/lanes/review.md core/lane/builtin/15-pre-process.md core/lane/builtin/40-review.md core/refsync/refsync.go core/release/notes/6XM7R2.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/hidehome.go core/ticket/hidehome_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/flow.go internal/cli/hidehome_test.go internal/cli/root.go internal/cli/sync.go
+- **2026-12-23 13:53 · Sascha** — Frage an den teamlead (dritte Runde). Befunde auf a08763cf4: (1) fremdes Home mit Leerzeichen: '[x](/home/ann lee/x)' wird '~ lee/x'; (2) ein Apostroph davor dreht die Zaehlung: it's 'my disk '/home/ann/x; (3) ':' und '=': 'docker -v /srv:/home/ann/x', 'scp bob@box:/home/ann/x', '?next=/home/ann/x'. Die blocker-rule ist so nicht erfuellbar: '/home/ann lee' kann in Prosa beides heissen, also findet jeder Hunt den naechsten Fall.
+1. (Recommended) Nur (3) beheben: ':' oeffnet keinen Pfad mehr, '=' nur nach einem Namen am Wortanfang (A=, --x=). (1) und (2) werden Grenzen, die blocker-rule bekommt den Zusatz 'ausser bei Leerzeichen im Namen oder unpaarigem Anfuehrungszeichen'. Danach Tests und Delta-Review, kein Hunt mehr. Preis: 'PATH=/usr/bin:/home/ann/bin' behaelt den Namen.
+2. Nirgends ersetzen, ueberall ablehnen wie in review-check. Preis: nie veraenderter Text, aber jeder Aufruf mit Home-Pfad muss wiederholt werden, und Goal und DoD aendern sich.
+3. Kein Code mehr, alle drei als Grenze. Preis: docker- und scp-Befehle in Notizen werden still falsch.
+- **2026-12-23 13:54 · Sascha** — decision (teamlead 2026-12-23): Variante 1, noch kleiner. Ein Home-Pfad wird nur ersetzt, wenn er am Zeilenanfang, nach Leerraum oder nach einem oeffnenden Zeichen steht (Anfuehrungszeichen, Backtick, Klammer). Nach ':' und '=' nie, auch nicht nach A= oder --x=: dort loest die Shell ~ nicht sicher auf. Kein Zaehlen von Anfuehrungszeichen, soweit es sich streichen laesst. Grenzen: ein fremdes Home mit Leerzeichen im Namen, ein einzelnes Anfuehrungszeichen, jede andere Schreibweise, in der der Pfad stehen bleibt. Danach Tests und Delta-Review, keine weitere Jagd: die drei letzten haben immer dieselbe Regel getroffen, und das Review liest das Delta.
+- **2026-12-23 13:55 · Sascha** — Umgesetzt wie um 13:54 entschieden: 49 Zeilen weg, 17 dazu, startsPath, closesQuote und endsHome gibt es nicht mehr. Ein oeffnendes Anfuehrungszeichen zaehlt nur am Zeilenanfang, nach Leerraum oder Klammer. Preis, gezaehlt am echten Text: von 201 Home-Pfaden unter .jaira bleiben 3 stehen (nach =), sonst nichts. Grenzen: '"my disk "/home/ann/x' (schliessendes Anfuehrungszeichen nach einem Leerzeichen) wird ersetzt; file:///home/ann, A=/home/ann, 2>/home/ann/log und kompaktes JSON behalten den Namen, auch in review-check, das sie dann nicht ablehnt.
