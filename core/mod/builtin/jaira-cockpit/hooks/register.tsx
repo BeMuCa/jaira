@@ -509,9 +509,9 @@ async function openReports($: EngineInterface, view: string | null, shown = REPO
   const title = view === null || view === ALL_REPORTS ? t.paneReports : t.paneTitle(view)
   const opened = await $.ui.open({ id: PANE, title, focus: true, closeOnEscape: true })
   if (!opened.isPlaced) return $.ui.toast(t.noRoomReports)
-  if (fresh.length > 0) {
-    const shownNow = new Set(fresh)
-    await changeReports($, (ticket, r) => (shownNow.has(reportId(ticket, r)) ? { ...r, seen: true } : r))
+  const unread = new Set(reports.filter(x => x.report.seen !== true).map(x => reportId(x.ticket, x.report)))
+  if (unread.size > 0) {
+    await changeReports($, (ticket, r) => (unread.has(reportId(ticket, r)) ? { ...r, seen: true } : r))
     await refreshHeld($)
   }
   if (isMore && (await read($, reportsShownAtom)).on) await translateReports($)
@@ -628,7 +628,7 @@ async function toldBy($: EngineInterface, all: boolean): Promise<(r: Report) => 
 // reports, which then come again on the next read.
 // isTold: which of them this conversation reads here, so that no later message
 // tells of them.
-async function readReports($: EngineInterface, key: string, isTold: (r: Report) => boolean = () => false): Promise<Report[]> {
+async function readReports($: EngineInterface, key: string, isTold: (r: Report) => boolean): Promise<Report[]> {
   const kept = await stored($, key)
   if (kept.some(r => r.seen !== true || isTold(r))) {
     try {

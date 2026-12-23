@@ -19,20 +19,16 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T09:51:00Z
-updated-at: 2026-12-23T10:31:16Z
+updated-at: 2026-12-23T10:32:10Z
 updated-by: Sascha
 claimed-by: NX2CFP-3279207
 claimed-at: 2026-12-23T10:11:18Z
 outcome-what: "Reports-Knopf im Kopf der Overview oeffnet ein Fenster: Liste der Tickets mit Berichten, ein Ticket oder alle (neueste zuerst, zehn auf einmal), ungelesene mit 'new', Translate je Bericht auf Knopfdruck, die Uebersetzung liegt am Bericht. '<n> waiting for <Person>' steht in der Overview statt im Band. Das Band hat keine Leerzeilen und keine Ueberschrift mehr, jede Zeile bleibt eine Zeile. 'Execute still at work' verschwindet, sobald das Ticket die Lane wechselt oder Execute endet."
 outcome-why: "Das Fenster war nur ueber 'Held back:' erreichbar und danach nicht wiederzufinden, die Berichte standen in drei Sprachen, und das Band war zu hoch."
 outcome-resolves: "Die Person findet die Berichte jederzeit wieder, je Ticket oder alle, und liest sie in ihrer Sprache; das Band braucht 2 statt 6 bis 7 Zeilen."
-review-summary: |-
-  register.tsx changeReports: cuts the ticket out of the key by hand; filter.ts ticketOfKey does that - export and use it
-  texts.ts reportsNone: the same sentence as filterWords.none - use that one
-  texts.ts overviewWords.reports: the same word as t.paneReports, which overview-pane.tsx can import - use that one
-  types/index.d.ts theirsOpen, texts.ts head comment, register.tsx head comment: still say the band shows the teammates' tickets, that only the Acceptance pane translates, and 'the pane per ticket' - say what is true now
-round: 2
-back-from: critique
+review-summary: none
+round: 3
+back-from: optimize
 back-by: lane
 back-count: 1
 ---
@@ -80,3 +76,4 @@ back-count: 1
 texts.ts reportsNone: the same sentence as filterWords.none - use that one
 texts.ts overviewWords.reports: the same word as t.paneReports, which overview-pane.tsx can import - use that one
 types/index.d.ts theirsOpen, texts.ts head comment, register.tsx head comment: still say the band shows the teammates' tickets, that only the Acceptance pane translates, and 'the pane per ticket' - say what is true now
+- **2026-12-23 10:32 · Sascha** — optimize round 1: openReports marks only what it shows as 'new', so a line the cockpit kept about the person's own press stays unread for /cockpit report, unlike before; mark every report shown. Not a cleanup, so back once.

@@ -5926,7 +5926,7 @@ const REPORTS = { plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane
 
 describe('the Reports window (DY4JXP)', () => {
   const SETTINGS = '/home/a/.jaira/settings.json'
-  type Kept = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; translated?: { language: string; text: string } }
+  type Kept = { brief?: string; at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; translated?: { language: string; text: string } }
   const kept = (minute: number, text: string, more: Partial<Kept> = {}): Kept => ({ at: `2026-12-23T09:${String(minute).padStart(2, '0')}:00.000Z`, origin: 'peer', session: 's1', text, ...more })
   const KEY = (id: string) => `report:/repo:${id}`
   const reportsOf = (w: World, id: string) => w.store.get(KEY(id)) as Kept[]
@@ -5979,6 +5979,15 @@ describe('the Reports window (DY4JXP)', () => {
     await pane.press({ key: 'reports-back' })
     expect(await labels(pane)).toEqual(['All reports', 'Close', 'MG677R', 'K7P2QX'])
     expect(await text(pane)).toContain('2 reports, last')
+  })
+
+  test('a line kept about the person\'s own press is no news, and is read with the rest', async ($, on) => {
+    const w = world(on, { store: { [KEY('MG677R')]: [kept(5, 'accepted', { held: true, brief: 'accepted MG677R' })] } })
+    const pane = await open($)
+    expect(await text(pane)).toContain('1 report, last')
+    await pane.press({ key: 'reports-MG677R' })
+    expect(await text(pane)).not.toContain(' · new')
+    expect(reportsOf(w, 'MG677R')[0]!.seen).toBe(true)
   })
 
   test('all reports, newest first across tickets, ten at a time; only what was shown is read', async ($, on) => {
