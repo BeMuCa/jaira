@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:42:51Z
+updated-at: 2026-12-23T16:42:56Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -29,7 +29,8 @@ claimed-at: 2026-12-23T16:30:26Z
 
 ## Definition of Done
 
-- [ ] Ursache der ~300 s Wartezeit gefunden und als Notiz am Ticket
+- [x] Ursache der ~300 s Wartezeit gefunden und als Notiz am Ticket
+  proof: Notiz 'Ursache bestaetigt'; Repro auf Windows: held for 5m0.1067481s; Kommentar in core/role/role_test.go TestSpawnOffsetLock
 - [ ] TestSpawnOffsetLock auf windows-latest 3 Läufe hintereinander grün
 - [ ] Der Test toetet spawn.sh erst, wenn der Checkout-Hook nachweislich laeuft, und prueft ohne feste Sekundengrenze, dass der naechste Spawn nicht auf den Hook wartet
 - [ ] Gegenprobe: ohne 9>&- an 'git worktree add' faellt der Test weiterhin
