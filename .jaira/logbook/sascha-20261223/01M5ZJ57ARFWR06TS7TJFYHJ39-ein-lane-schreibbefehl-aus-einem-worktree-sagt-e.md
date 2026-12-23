@@ -1,7 +1,7 @@
 ---
 id: 01M5ZJ57ARFWR06TS7TJFYHJ39
 title: "Ein Lane-Schreibbefehl aus einem Worktree sagt einmal, wenn der Ref ihn nicht genommen hat, und was zu tun ist"
-status: testing
+status: done
 ready: true
 creator: BeMuCa
 goal: "Nimmt der Ref einen Schreibbefehl nicht (jemand anders schrieb zuerst), sagt jaira es einmal, klar und mit dem naechsten Schritt (fetch und wiederholen); stimmt der Ref laengst mit der Datei ueberein, kommt keine Meldung."
@@ -16,41 +16,76 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 167b6ea18fa3457affab055939a37bd69d468083
+  - 7492144342cb2b86deb194176c9bd5bfb57da23d
+  - 0a210ba19aa9c1903d29d013f8baaa0ffb104f8b
+  - e341d613e89d38f5af470dc89649f49d4155420c
+  - 92cbaabdd7145899a08eb7bd562b4664ecfaa122
+  - e4f648b131ded7a7c84d26bc8116e89b7660d180
+  - 03d3e5844f2f4b40b8349c9a39556bf63bebcc53
+  - be69e58e4049172bb58f563165a81a55f8580797
+  - eabfb444297d355432b61bc955a5218ffba2bee7
+  - 3c2a706c20ad5b97a1f6c07e74f7236a2a4fedc8
+  - 1d4bda48be3cd3e3387d708c7af5a5841757e39d
+  - 16c927660252ca965f8068b7ff27f2743a9a59de
+  - 39488e600300d4e3afd2a9e2df9f67fb77fdab83
+  - 00bba17ce4a41ab21116645572a8cf1a975baeec
+  - 912fd8d8c8a2a35820a9be2b48764470d2540960
+  - 05d02482d1dfe470e92365dc9b9bd5761f65ed65
+  - 43bff2ba30e63e949e123978d13f8ffe60d36082
+  - 91bd2712d4e4c7623edaafde2558b6eca7605573
+  - b08984671e529815efa259649eff663671ccb306
+  - 084d4430448bb3808543ad955c0f22cff12ab322
+  - 73d2d80d43b7d33f7019fd084da009b07c10b4a0
+  - 0cc3b160123e214bbcf02422d48a0cd9d2f9ade4
+  - 262dd61bcd7488ed73721b85ebc99841e8f0fe16
+  - fba6f55a26bc87091c4d2fe0480ad951872ffd6b
+  - 0b4c1939f7b99f1d50333aa9dcca754fb333b692
+  - ed01779fe1ec4aee55ad27f1b676bfa6f54cf37b
+  - b39a76b9c3246e5d290bc4f83dd79be8e9d51bba
+  - 587aa957ef34688da92ca5d6c6008e3899b7d98f
 created-at: 2026-10-27T20:52:17Z
-updated-at: 2026-12-22T23:10:31Z
+updated-at: 2026-12-23T11:02:02Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NX2CFP-1031259
-claimed-at: 2026-12-22T21:49:19Z
+claimed-by: NX2CFP-3152405
+claimed-at: 2026-12-22T23:14:33Z
 outcome-what: "Round 10: delete is refused on a file older than its ref; the advice after a refused delete works for any holder and any tree; a refusal shows git's line and all the server said"
 outcome-why: "Hunt: delete took a teammate's newer version off the remote, and three edges in round 9's texts"
 outcome-resolves: "Item 9 and the three edges, with tests. Checked: concurrency (lease of the check), error paths, unusual input (greeting and silent hooks), permissions (ticket held by somebody else)"
-review-summary: "none"
+review-summary: "Volles Review (Delta seit ed01779fe hat 254 Zeilen, also kein Delta-Review). Lehnt das Remote einen Schreibvorgang ab, holt jaira jetzt erst den Ref und urteilt dann: steht der Inhalt schon dort, bleibt es still; steht dort ein früherer Stand desselben Worktrees, wird darauf aufgesetzt und noch einmal gesendet; lehnt der Server aus eigenem Grund ab, bleibt der Schreibvorgang in der Schlange und der Grund wird genannt. Nur wenn wirklich jemand anders schrieb, ist es ein Konflikt. Dann wird die eigene Fassung aufgehoben, der Konflikt in eine eigene Datei gelegt und erst danach aus der Schlange genommen; der nächste Befehl druckt ihn mit Namen und nächstem Schritt und löscht nur, was er gedruckt hat. Bis 'jaira fetch' oder 'jaira pull' die fremde Fassung geholt hat, werden weitere Schreibbefehle auf dem Ticket abgelehnt, auch 'jaira delete'. Ohne Netz sagt der Befehl das einmal, und der nächste jaira-Befehl aus irgendeinem Worktree sendet nach. Board und Webseite zeigen offene Konflikte an."
 round: 11
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "Round 10: the rule that picked one server line is gone; nothing else to remove."
+review-gaps: |-
+  note: edge: internal/tui/view.go:1202 - die Konfliktzeile des Boards wird erst gefärbt, dann gekürzt; ist sie breiter als das Terminal (zwei Tickets bei 80 Spalten), fehlt das Farb-Ende. Fix: erst kürzen, dann färben
+  note: limit: 'jaira delete' nach einer abgelehnten Schreibung, deren Ticket jemand vom Ref genommen hat, wird mit einem Text für Schreibbefehle abgelehnt ('writing on would put it back'); nach 'jaira fetch' geht das Löschen durch, verloren geht nichts
+  note: limit: war der Worktree des Konflikts schon gelöscht, rät die Meldung zu 'jaira fetch'; eine alte Ticket-Datei in einem anderen Worktree bringt erst 'jaira pull <ID>' auf Stand, das nennt der nächste abgelehnte Schreibbefehl
+  note: elsewhere: core/refsync/refsync.go:207 (RecordDelete), älter als dieses Ticket, neues Ticket - ohne Netz angelegt und gleich gelöscht: der wartende Schreibvorgang bleibt in der Schlange, das gelöschte Ticket erscheint beim nächsten Senden wieder
+  note: limit: offen - nicht gepusht, lokaler Kopf 587aa957e, origin/feat/fyhj39 steht auf fba6f55a2. Alex entscheidet ueber force-push: 91bd2712d traegt nur die Ticket-Datei und macht das Gate ticket-commits rot; bei Ja wird er in den naechsten Code-Commit gefaltet (Sicherungsbranch, gleicher Baum)
 test-verdict: "pass: go test -race of the whole tree RC=0, vet 0 (also GOOS=windows); the delete test fails without the check; DoD 1-9 checked against the named tests; binary: 0 of 60 teammate writes lost beside a parallel note, 24 of 24 parallel notes land"
-hunt-verdict: "fail: bughunt done at b39a76b9c, 3 change (edges: the advice after a refused delete, a server's progress line told as the reason), 1 pre-existing (data loss: delete removes a teammate's newer version)"
+hunt-verdict: "pass: bughunt done at 587aa957e, 1 change (edge: a delete refused because somebody took the ticket off its ref is told in the words of a write; 'jaira pull' or 'jaira fetch' and it goes through), 1 pre-existing (a ticket created and deleted without a network comes back at the next send; before this ticket, commit d66fcad47)"
 question: ""
-review-verdict: "send-back: DoD 7 - ein zweiter Konflikt geht verloren, wenn die Ausgabe von 'jaira fetch' steht"
-review-round: 9
+review-verdict: "accept: alle neun DoD-Punkte erfüllt, kein Blocker; der Blocker und die zwei Kanten des letzten Reviews sind behoben"
+review-round: 11
 review-check: |-
-  Erst nach der Korrektur. Zwei Klone A und B eines Test-Remotes, in beiden laeuft jaira, B hat einen anderen git user.name.
-  1. In A: jaira create test --goal g --context c --dod d, dann jaira pull <ID>.
-  2. In A: git remote get-url origin (Adresse merken), git remote set-url origin http://127.0.0.1:1/none, dann jaira note <ID> mine. Zu sehen: einmal "the remote was not reached" und wann es nachgesendet wird.
-  3. In B: jaira fetch, jaira pull <ID> --steal, jaira note <ID> theirs.
-  4. In A: git remote set-url origin <gemerkte Adresse>, dann jaira create zwei --goal g --context c --dod d. Zu sehen: "<ID> was not sent: <Name aus B> wrote it first" mit 'jaira fetch' als naechstem Schritt.
+  Zwei Klone A und B eines Test-Remotes, in beiden lief 'jaira init'. In B vorher: export JAIRA_USER=grace. <ID> ist das Kürzel aus Schritt 1.
+  1. In A: jaira create test --goal g --context c --dod d, dann jaira pull <ID>. Zu sehen: "<ID> is yours".
+  2. In A: git remote get-url origin (Adresse merken), dann git remote set-url origin http://127.0.0.1:1/none, dann jaira note <ID> mine. Zu sehen: einmal "the remote was not reached" und "it goes out with the next jaira command".
+  3. In B: jaira fetch, jaira pull <ID> --steal, jaira note <ID> theirs. Zu sehen: "Noted on <ID>".
+  4. In A: git remote set-url origin <gemerkte Adresse>, dann jaira create zwei --goal g --context c --dod d. Zu sehen: "<ID> was not sent: grace wrote it first", darunter "run 'jaira fetch'" und wo die eigene Fassung liegt.
   5. In A: jaira list. Zu sehen: die Meldung kommt nicht noch einmal.
-  6. In A: jaira note <ID> mine. Zu sehen: abgelehnt, exit 3.
+  6. In A: jaira note <ID> mine, dann jaira delete <ID> --force. Zu sehen: beides abgelehnt, exit 3.
   7. In A: jaira fetch, dann jaira note <ID> mine, dann jaira show <ID>. Zu sehen: beide Notizen, theirs und mine.
-  8. Stehende Ausgabe geht von Hand schlecht: dafuer der neue Test, den die Korrektur mitbringt.
+  8. Abgebrochene und stehende Ausgabe geht von Hand schlecht: go test ./internal/cli -run 'TestNoFiledConflictIsLost|TestAFetchOrPullTellsFirst'. Zu sehen: ok.
 review-verdict-gaps: |-
-  blocker: DoD 7 - ein zweiter Konflikt auf demselben Ticket wird ungedruckt geloescht, wenn die Ausgabe von 'jaira fetch' steht: forgetLostRace (internal/cli/refs.go, gerufen aus fetch.go und pull.go) liest die Ablage erst nach dem Drucken neu und loescht alles zu diesem Ticket, auch was inzwischen dazukam. Mit dem gebauten Binary nachgestellt: abgelegte Datei weg, keine Zeile. Fix: LostRaces vor TakeRefused bzw. Pull lesen und nur diese loeschen; Test mit stehender Ausgabe
-  note: edge: fix-now: core/refsync/send.go reason() zeigt bei einer Server-Ablehnung ohne eigene remote-Zeile nur "To <url>" statt der Ursache, die Release-Notiz verspricht aber den Grund (nachgestellt mit einem stummen pre-receive-Hook). Fix: die Zeile mit "rejected" nehmen, Test dazu
-  note: edge: fix-now: rejectedAdvice (internal/cli/refs.go) sagt nach einem abgelehnten 'jaira delete' "fetch, dann wiederholen", aber die Datei ist weg und das Wiederholen endet mit exit 3 "pull it first". Fix: bei OpDelete 'jaira pull <ID>' nennen, Test dazu
+  note: edge: internal/tui/view.go:1202 - die Konfliktzeile des Boards wird erst gefärbt, dann gekürzt; ist sie breiter als das Terminal (zwei Tickets bei 80 Spalten), fehlt das Farb-Ende. Fix: erst kürzen, dann färben
+  note: limit: 'jaira delete' nach einer abgelehnten Schreibung, deren Ticket jemand vom Ref genommen hat, wird mit einem Text für Schreibbefehle abgelehnt ('writing on would put it back'); nach 'jaira fetch' geht das Löschen durch, verloren geht nichts
+  note: limit: war der Worktree des Konflikts schon gelöscht, rät die Meldung zu 'jaira fetch'; eine alte Ticket-Datei in einem anderen Worktree bringt erst 'jaira pull <ID>' auf Stand, das nennt der nächste abgelehnte Schreibbefehl
+  note: elsewhere: core/refsync/refsync.go:207 (RecordDelete), älter als dieses Ticket, neues Ticket - ohne Netz angelegt und gleich gelöscht: der wartende Schreibvorgang bleibt in der Schlange, das gelöschte Ticket erscheint beim nächsten Senden wieder
+  note: limit: offen - nicht gepusht, lokaler Kopf 587aa957e, origin/feat/fyhj39 steht auf fba6f55a2. Alex entscheidet ueber force-push: 91bd2712d traegt nur die Ticket-Datei und macht das Gate ticket-commits rot; bei Ja wird er in den naechsten Code-Commit gefaltet (Sicherungsbranch, gleicher Baum)
 ---
 
 # Ein Lane-Schreibbefehl aus einem Worktree sagt einmal, wenn der Ref ihn nicht genommen hat, und was zu tun ist
@@ -187,3 +222,25 @@ review-verdict-gaps: |-
 - **2026-12-22 22:32 · Sascha** — decision (worker, im Rahmen vom Teamlead 2026-12-22): der aeltere Befund 'delete entfernt eine neuere fremde Version' kommt hier hinein (DoD 9) statt in ein eigenes Ticket: die Release-Notiz verspricht, dass nach einer Ablehnung weitere Schreibbefehle abgelehnt werden, delete hielt das nicht; es fehlt nur der Aufruf von CheckFresh. Alle drei Kanten gehen mit.
 - **2026-12-22 22:38 · Sascha** — waiting: voller Testlauf Runde 10 (eigener Hintergrundbefehl) since 23:38. Hunt Runde 9 ohne Blocker; die drei Kanten und delete auf alter Datei (DoD 9) sind geschrieben, nicht committet.
 - **2026-12-22 23:09 · Sascha** — Runde 10: delete prueft wie jede Schreibung, ob die Datei so neu ist wie der Ref, und nimmt das Lease dieser Pruefung; auch mit --force. Rat nach abgelehntem delete: 'jaira show' (geht aus jedem Baum, aendert nichts), zum Loeschen erst 'jaira pull', mit --steal wenn es jemand anderem gehoert. gitref.rejection waehlt keine Zeile mehr aus: Gits Statuszeile, dann alles, was der Server sagt.
+- **2026-12-22 23:10 · Sascha** — waiting: bughunt Runde 10 (subagent) since 00:10
+- **2026-12-22 23:12 · Sascha** — bughunt: change: core/ticket/store.go:552 (Text aus core/refsync/refsync.go:1451) - Klasse: Delete ruft jetzt CheckFresh und bekommt dessen Absagen, die nur für Schreibbefehle formuliert sind; Beispiel: Notiz abgelehnt, weil jemand das Ticket vom Ref genommen hat, danach 'jaira delete <id> --force' - wird abgelehnt mit 'writing on would put it back ... run jaira fetch first; the write after that puts it back', obwohl es keinen Ref mehr gibt, den das Löschen treffen könnte, und das Löschen nichts zurücklegt. Nach 'jaira pull <id>' geht dasselbe delete durch, es geht nichts verloren. Kein Blocker. ran: Scratch-Test in internal/cli (filedConflict mit note, Ref im bare gelöscht, dann delete / pull / delete)
+- **2026-12-22 23:13 · Sascha** — bughunt: pre-existing: core/refsync/refsync.go:207 - Klasse: RecordDelete kehrt bei fehlendem lokalem Ref zurück, ohne einen noch wartenden Schreibeintrag aus der Outbox zu nehmen; Beispiel: ohne Netz 'jaira create ghost', dann 'jaira delete <id> --force' ('Deleted'), Netz wieder da, 'jaira fetch' - der alte Eintrag wird gesendet, das gelöschte Ticket liegt auf dem Remote und steht wieder in 'jaira list'. blame: d66fcad47 (8566KF, vor diesem Ticket). ran: Scratch-Test in internal/cli (Remote auf 127.0.0.1:1, create, delete, Remote zurück, fetch, ls-remote zeigt den Ref)
+- **2026-12-22 23:13 · Sascha** — hunt report: 2 findings (1 change, kein Blocker; 1 pre-existing), beide als Notiz auf FYHJ39 | nur als Diff seit b39a76b9c gelesen, mit den umgebenden Funktionen: core/gitref/gitref.go core/refsync/refsync.go core/ticket/store.go internal/cli/refs.go internal/tui/refs.go und Tests; kein Modul ganz | core/ticket/store.go ist neu in der Änderung und wurde auf Auftrag nur als Diff gelesen, darum fehlt es unten in files:; nur die betroffenen Tests liefen, keine ganze Suite
+- **2026-12-22 23:13 · Sascha** — bughunt: done at 587aa957e - 2 findings (1 change, 1 pre-existing) in 5 modules, follow-up hunt since b39a76b9c; concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md README.md core/gitref/gitref.go core/gitref/rejection_test.go core/outbox/outbox.go core/outbox/track.go core/refsync/export_test.go core/refsync/lost.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/refsync/send_test.go core/release/notes/FYHJ39.md core/web/ui/dist/assets/index-BppOAc_B.js core/web/ui/dist/assets/index-D5OzgEeO.css core/web/ui/dist/assets/index-JL5MHJeB.js core/web/ui/dist/index.html core/web/ui/src/entities/sync/model/types.ts core/web/ui/src/widgets/sync-status/ui/SyncStatus.svelte core/web/web.go docs/COMMANDS.md internal/cli/epics_test.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/milestoneref_test.go internal/cli/pull.go internal/cli/refs.go internal/cli/resend_test.go internal/cli/web.go internal/tui/model.go internal/tui/refs.go internal/tui/refused_test.go internal/tui/view.go
+- **2026-12-22 23:13 · Sascha** — Beide Befunde der Hunt Runde 10 bleiben als Notiz fuer die Abnahme: der erste ist nur der Wortlaut in einem seltenen Fall, der zweite ist aelter und eine andere Sache (nie gesendetes Ticket), kein verlorener Schreibvorgang.
+- **2026-12-22 23:13 · Sascha** — waiting: review (neuer Agent, run-lane) since 00:13
+- **2026-12-22 23:25 · Sascha** — Review geprüft bei 587aa957e: go vet, alle Tests, -race auf core/refsync, core/outbox, core/gitref; UI-Build gleich dem eingecheckten dist; mit dem Binary: Konfliktablauf in zwei Klonen, delete auf alter Datei, stummer Server-Hook, gelöschter Worktree mit Ticket und Milestone, sechs Notizen gleichzeitig (alle auf dem Remote). Konfliktfrei mit upstream/master (lokaler Stand 8d8c9d3e5). Nicht geprüft: Windows, echte Server, Browser und Board von Hand.
+- **2026-12-22 23:25 · Sascha** — review: done at 587aa957e
+- **2026-12-22 23:25 · Sascha** — report: abgelehnte Schreibungen werden in jedem Fall abgelegt, einmal gemeldet (Befehl, Board, Webseite) und nur nach dem Drucken geloescht; delete lehnt auf alter Datei ab | signoff, context 169k of 1000k, cache warm 60 min nach der letzten Antwort | offen: Alex entscheidet ueber force-push (Kopf 587aa957e ist nur lokal, Gate ticket-commits rot wegen 91bd2712d); keine Abnahmeseite angelegt, die Schritte stehen in review-check
+- **2026-12-23 07:41 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: internal/tui/view.go:1202 - die Konfliktzeile des Boards wird erst gefärbt, dann gekürzt; ist sie breiter als das Terminal (zwei Tickets bei 80 Spalten), fehlt das Farb-Ende. Fix: erst kürzen, dann färben
+- note: limit: 'jaira delete' nach einer abgelehnten Schreibung, deren Ticket jemand vom Ref genommen hat, wird mit einem Text für Schreibbefehle abgelehnt ('writing on would put it back'); nach 'jaira fetch' geht das Löschen durch, verloren geht nichts
+- note: limit: war der Worktree des Konflikts schon gelöscht, rät die Meldung zu 'jaira fetch'; eine alte Ticket-Datei in einem anderen Worktree bringt erst 'jaira pull <ID>' auf Stand, das nennt der nächste abgelehnte Schreibbefehl
+- note: limit: offen - nicht gepusht, lokaler Kopf 587aa957e, origin/feat/fyhj39 steht auf fba6f55a2. Alex entscheidet ueber force-push: 91bd2712d traegt nur die Ticket-Datei und macht das Gate ticket-commits rot; bei Ja wird er in den naechsten Code-Commit gefaltet (Sicherungsbranch, gleicher Baum)
+- note: elsewhere: core/refsync/refsync.go:207 (RecordDelete), älter als dieses Ticket, neues Ticket - ohne Netz angelegt und gleich gelöscht: der wartende Schreibvorgang bleibt in der Schlange, das gelöschte Ticket erscheint beim nächsten Senden wieder
+- **2026-12-23 07:41 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-23 10:56 · Sascha** — answer: Переписать историю ветки `feat/fyhj39` в вашем форке через force-push, а потом слить PR для FYHJ39 и ZZG7V8, когда всё, кроме отменённой проверки macOS, будет зелёным? -> да, перепиши FYHJ39 и слей оба PR
+- **2026-12-23 10:56 · Sascha** — answer: Переписать историю ветки `feat/fyhj39` в вашем форке через force-push и слить его PR, когда всё, кроме отменённой проверки macOS, будет зелёным? -> да, перепиши FYHJ39 и слей оба PR
+- **2026-12-23 10:56 · Sascha** — answer: Переписать историю ветки `feat/fyhj39` в вашем форке через force-push и слить его PR, когда всё, кроме отменённой проверки macOS, будет зелёным? -> да, перепиши FYHJ39 и слей оба PR
+- **2026-12-23 10:56 · Sascha** — answer: Переписать историю ветки `feat/fyhj39` в вашем форке через force-push и слить его PR, когда всё, кроме отменённой проверки macOS, будет зелёным? -> да, перепиши FYHJ39 и слей оба PR
+- **2026-12-23 11:01 · Sascha** — branch rewritten: 91bd2712d folded into e4f648b13, same tree before and after; new head 43bff2ba3 with upstream/master merged, all CI gates green locally; old head kept as local branch backup/fyhj39-before-fold
