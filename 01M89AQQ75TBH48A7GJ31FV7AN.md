@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T17:39:18Z
+updated-at: 2026-12-23T17:39:23Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-2915180
@@ -34,6 +34,13 @@ review-gaps: |-
   note: elsewhere: core/role/role_test.go:1919 keeps a fixed 5 s limit on the "cannot open the lock" step, there before this change
 test-verdict: "pass: go test ./... RC=0, go test -race -count=1 ./core/role RC=0, vet (Linux and Windows) and shipped manifest green at eb74f448d. TestSpawnOffsetLock 10x in a row green on real Windows 11 with Git Bash; failure path: without 9>&- it fails as it should; parallel spawns get different offsets. DoD 1, 3, 4 verified; DoD 2 (windows-latest) open: CI runs Windows only on a pull request"
 hunt-verdict: "pass: bughunt done at eb74f448d, 0 change, 0 pre-existing"
+review-verdict: "accept: DoD 1, 3 and 4 are met and no defect found; DoD 2 (3 green runs on windows-latest) is not proven yet and can only be proven on the pull request"
+review-round: 1
+review-verdict-gaps: |-
+  note: edge: DoD 2 is still open - 3 green runs in a row on windows-latest need the pull request, ci.yaml runs Windows nowhere else; tick it from those runs before done
+  note: limit: the hook ends by itself after about 60 s, so a next spawn.sh slower than that would fail the test without a held lock; it takes seconds
+  note: limit: spawn.sh itself is unchanged - on Windows a kill exactly while bash starts a child can still hold the lock up to 300 s, the next spawn waits (limit 600 s) and goes on
+  note: elsewhere: core/role/role_test.go:1919 keeps a fixed 5 s limit on the "cannot open the lock" step, there before this change
 ---
 
 # Windows-CI: TestSpawnOffsetLock wartet 5 Minuten nach einem getöteten spawn.sh
