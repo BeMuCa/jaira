@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T17:39:29Z
+updated-at: 2026-12-23T17:39:34Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-2915180
@@ -81,3 +81,4 @@ review-check: "1. In the repository run: go test ./core/role -run TestSpawnOffse
 - **2026-12-23 17:21 · Sascha** — hunt report: 0 findings; TestSpawnOffsetLock 5/5 green on Linux at load ~37, and without 9>&- on 'git worktree add' (scratch copy) it fails with 'the lock outlived it' after 65 s | read whole: core/role/role_test.go, install.go, role.go, target.go, main_test.go; spawn.sh from line 200 on; reap_test.go only around its lock test; the other test files of core/role not read | not checked: Windows (no run there by this hunt). The hunter had read the whole ticket (goal, context, notes) before loading the role, so this was not a hunt without the ticket's story
 - **2026-12-23 17:21 · Sascha** — bughunt: done at eb74f448d - 0 findings (0 change, 0 pre-existing) in 1 module, first hunt; concurrency, error paths, input, permissions checked; files: core/role/role_test.go
 - **2026-12-23 17:22 · Sascha** — waiting: fresh review agent in its own tab since 18:22
+- **2026-12-23 17:39 · Sascha** — review: done at eb74f448d
