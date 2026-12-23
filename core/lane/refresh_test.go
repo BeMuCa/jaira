@@ -316,3 +316,42 @@ func TestRefreshShippedIsQuietAboutAnEditOfTheCurrentVersion(t *testing.T) {
 		t.Error("an edited lane file was touched")
 	}
 }
+
+// An edit of any one line of the current version is still an edit of the
+// current version, also where an older version lacks that very line.
+func TestOriginIsQuietAboutAnyEditedLineOfTheCurrentVersion(t *testing.T) {
+	bs, err := Builtins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range bs {
+		t.Run(b.ID, func(t *testing.T) {
+			t.Parallel()
+			current, err := Bytes(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := strings.Split(string(current), "\n")
+			for i, l := range lines {
+				words := strings.Fields(l)
+				if len(words) < 2 {
+					continue // one word changed is the whole line: no trace is left of which
+				}
+				for name, edited := range map[string]string{
+					"last word changed": strings.Join(append(append([]string{}, words[:len(words)-1]...), "mine"), " "),
+					"word added":        l + " mine",
+				} {
+					lines[i] = edited
+					from, err := Origin(b.ID, []byte(strings.Join(lines, "\n")), current)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if from != nil {
+						t.Errorf("%s line %d, %s (%q): taken for an older version", b.ID, i+1, name, edited)
+					}
+				}
+				lines[i] = l
+			}
+		})
+	}
+}

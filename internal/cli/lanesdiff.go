@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,11 +29,8 @@ The copy records no version, so it is taken to come from the release whose text
 is closest to it. With nothing newer to show, the command says so on stderr and
 prints no patch.
 
-To take the change over and keep your edits, in this repository:
-
-  jaira lanes diff review | git apply
-
-Where git refuses because you edited the same lines, copy the lines by hand.
+To take the change over and keep your edits, pipe it into git apply at the root
+of the repository; the command to paste is printed on stderr. Where git refuses because you edited the same lines, copy the lines by hand.
 'jaira lanes use <id> --force' replaces the whole copy on today's board instead,
 your edits included.`,
 		Args: exactArgs(1),
@@ -71,12 +69,19 @@ your edits included.`,
 				return err
 			}
 			var patch string
-			if from != nil {
-				rel, err := filepath.Rel(s.Root, l.Source)
-				if err != nil {
-					rel = filepath.Base(l.Source)
+			root, path, inGit := gitrepo.Locate(l.Source)
+			if !inGit {
+				root, path = s.Root, l.ID+".md"
+				if rel, err := filepath.Rel(s.Root, l.Source); err == nil {
+					path = filepath.ToSlash(rel)
 				}
-				if patch, err = gitrepo.TextDiff(gitrepo.PathOf(l.Source, filepath.ToSlash(rel)), from, want); err != nil {
+			}
+			if from != nil {
+				// git apply matches line ends, so the patch carries the file's.
+				if bytes.Contains(have, []byte("\r\n")) {
+					from, want = toCRLF(from), toCRLF(want)
+				}
+				if patch, err = gitrepo.TextDiff(path, from, want); err != nil {
 					return err
 				}
 			}
@@ -89,9 +94,20 @@ your edits included.`,
 				return nil
 			}
 			fmt.Fprint(w, patch)
+			// Always with -C: git apply run in another directory leaves out the
+			// paths outside it and still exits 0.
+			flag := ""
+			if boardName != "" {
+				flag = " --board " + boardName
+			}
+			fmt.Fprintf(os.Stderr, "jaira: to take this over and keep your edits: jaira lanes diff %s%s | git -C %q apply\n", l.ID, flag, root)
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&boardName, "board", "", boardFlagUsage)
 	return cmd
+}
+
+func toCRLF(b []byte) []byte {
+	return bytes.ReplaceAll(bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))
 }

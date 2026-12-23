@@ -111,24 +111,29 @@ func RefreshShipped(root string, dryRun bool) ([]Refreshed, error) {
 // current, this binary's version, or from no shipped version at all.
 //
 // Nothing records what an edited file was made from, so it is the version that
-// differs from it in the fewest lines. Two rules keep a guess quiet, because a
-// notice that is wrong comes back on every update: a tie with current counts
-// as current, and a version of which less than half the lines are left in the
-// file is no origin. Taking the newer text over by hand brings the file closer
-// to current, which ends the notice.
+// differs from it in the fewest words. A notice that is wrong comes back on
+// every update, so in doubt there is none: an older version counts only when it
+// is nearer than current in lines and in words, and at least half its lines are
+// left in the file. Lines alone take an edit of a line that only current has
+// for a version without that line; words alone take a deleted section for one
+// from before it. Taking the newer text over by hand brings the file closer to
+// current, which ends the notice.
 func Origin(id string, have, current []byte) ([]byte, error) {
 	versions, err := shipped.LaneVersions(id)
 	if err != nil {
 		return nil, err
 	}
-	mine := laneLines(have)
-	best, _ := lineDistance(mine, laneLines(current))
+	words, lines := strings.Fields(string(have)), laneLines(have)
+	nearest := distance(words, strings.Fields(string(current)))
+	currentLines := distance(lines, laneLines(current))
 	var origin []byte
 	for _, v := range versions {
 		theirs := laneLines(v)
-		d, shared := lineDistance(mine, theirs)
-		if d < best && 2*shared >= len(theirs) {
-			best, origin = d, v
+		if distance(lines, theirs) >= currentLines || 2*shared(lines, theirs) < len(theirs) {
+			continue
+		}
+		if d := distance(words, strings.Fields(string(v))); d < nearest {
+			nearest, origin = d, v
 		}
 	}
 	return origin, nil
@@ -154,20 +159,24 @@ func laneLines(b []byte) []string {
 	return slices.DeleteFunc(strings.Split(normaliseLaneFile(b), "\n"), func(l string) bool { return l == "" })
 }
 
-// lineDistance is the number of lines only one of a and b has, and the number
-// both have. Order does not count: a moved paragraph is no other version.
-func lineDistance(a, b []string) (distance, shared int) {
+// distance is the number of entries only one of a and b has. Order does not
+// count: a moved paragraph is no other version.
+func distance(a, b []string) int { return len(a) + len(b) - 2*shared(a, b) }
+
+// shared is the number of entries a and b have in common.
+func shared(a, b []string) int {
 	left := map[string]int{}
-	for _, l := range a {
-		left[l]++
+	for _, e := range a {
+		left[e]++
 	}
-	for _, l := range b {
-		if left[l] > 0 {
-			left[l]--
-			shared++
+	n := 0
+	for _, e := range b {
+		if left[e] > 0 {
+			left[e]--
+			n++
 		}
 	}
-	return len(a) + len(b) - 2*shared, shared
+	return n
 }
 
 // shippedKey is the path of a built-in lane in the jaira repository, the key its

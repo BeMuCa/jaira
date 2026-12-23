@@ -2,9 +2,11 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -138,5 +140,40 @@ func TestLanesDiffRefusesWhatItCannotCompare(t *testing.T) {
 		if out, err := runCLI(t, st.dir, append([]string{"lanes", "diff"}, args...)...); exitCode(err) != ExitUsage {
 			t.Errorf("lanes diff %v: exit %d, want %d\n%s", args, exitCode(err), ExitUsage, out)
 		}
+	}
+}
+
+// The command printed on stderr takes the change over from any directory, for
+// a lane with either line end, whatever the person's git config does to diffs.
+func TestLanesDiffPrintsACommandThatWorksAnywhere(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("runs the printed line in sh")
+	}
+	for _, crlf := range []bool{false, true} {
+		t.Run(fmt.Sprintf("crlf %v", crlf), func(t *testing.T) {
+			st := newStaleSetup(t)
+			mustWrite(t, filepath.Join(st.home, ".gitconfig"), []byte("[diff]\n\tcontext = 0\n\tnoprefix = true\n\tmnemonicPrefix = true\n[color]\n\tui = always\n"))
+			ends := func(b []byte) []byte {
+				if crlf {
+					return toCRLF(b)
+				}
+				return b
+			}
+			mustWrite(t, st.lan, ends(st.laneOld))
+			var patch string
+			_, stderr := captureStdio(t, func() { patch, _ = runCLI(t, st.dir, "lanes", "diff", "testing") })
+			_, line, ok := strings.Cut(stderr, "jaira lanes diff testing | ")
+			if !ok {
+				t.Fatalf("no command on stderr:\n%s", stderr)
+			}
+			apply := exec.Command("sh", "-c", line)
+			apply.Dir, apply.Stdin = t.TempDir(), strings.NewReader(patch)
+			if out, err := apply.CombinedOutput(); err != nil {
+				t.Fatalf("%s: %v\n%s", line, err, out)
+			}
+			if string(mustRead(t, st.lan)) != string(ends(shippedLane(t, "testing"))) {
+				t.Error("the lane is not the shipped version afterwards")
+			}
+		})
 	}
 }
