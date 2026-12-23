@@ -1,7 +1,7 @@
 ---
 id: 01MAJD1TCTD4ED6YSPC2V7Q8J5
 title: "Das Cockpit zeigt nach einer Rueckgabe, was behoben, was geblieben und was neu ist"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,12 +22,13 @@ related: []
 commits:
   - d66f995277d589d05d1175b676a6f5f01d6df9d0
   - 2002c18cbb9602c60cf0421a0727e0ca972cdf91
+  - 65063aad4ee41eeed0f287a5d0fdad75523ade42
 created-at: 2026-12-23T21:31:24Z
-updated-at: 2026-12-23T22:04:21Z
+updated-at: 2026-12-23T22:04:54Z
 updated-by: Sascha
 claimed-by: NX2CFP-3568617
 claimed-at: 2026-12-23T21:32:07Z
-outcome-what: "The Acceptance pane shows for a ticket that was given back what became of each point (fixed, stays with the reason, unclear), marks new notes, folds limits accepted before into one line, and says when no review ran since. The review lane answers each point in a note of its own."
+outcome-what: "The Acceptance pane shows for a ticket that was given back what became of each point (fixed, stays with the reason, unclear), marks new notes, folds limits accepted before into one line, and says when no review ran since. The review lane answers each point in a note of its own. Words typed without any note go onto the ticket under beheben:/dazu:."
 outcome-why: "After a give-back the pane listed the review notes without saying which the person had asked to fix, so fixed points looked as if they were still open."
 outcome-resolves: "DoD 1-7 and 9-11 by board.ts returnedOf/markNew/isSeenLimit, the pane and the review lane text, with tests; DoD 8 is the person's: look at the pane of a ticket given back."
 review-summary: none
@@ -62,7 +63,7 @@ back-count: 2
 - [x] Abnahmeregel: ein Punkt zu Unrecht als unklar oder eine Notiz zu Unrecht als neu ist besser als ein Punkt zu Unrecht als behoben oder eine versteckte Notiz
   proof: test 'returnedOf reads the last give-back', board.test.ts: every unclear row; isSeenLimit keeps a limit turned to fix in sight
 - [x] Eingaben, je ein Testfall: Rueckgabe mit Liste, mit dazu:, nur Freitext, als Antwort auf eine Frage; mehrere Rueckgaben (die letzte zaehlt); Antwort ohne Grund, mit unbekanntem Wort, mit Nummer ausserhalb der Liste, zweimal zum selben Punkt (die letzte zaehlt); Ticket nicht lesbar
-  proof: test 'returnedOf reads the last give-back', board.test.ts, table over the inputs
+  proof: test 'returnedOf reads the last give-back and only the review's own answers', table over the inputs, a line listed twice among them
 - [x] Die review-Lane sagt, wie jeder zurueckgegebene Punkt beantwortet wird, im mitgelieferten Text und in .jaira/lanes gleich
   proof: core/lane/builtin/40-review.md and .jaira/lanes/review.md, 'After a person gave the ticket back', files identical
 
@@ -104,3 +105,4 @@ back-count: 2
 - **2026-12-23 21:59 · Sascha** — bughunt: done at 2002c18cb - 2 findings (2 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md README.md core/lane/builtin/40-review.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/V7Q8J5.md core/shipped/lanes/review.0c58717a818b1d78.md.gz core/shipped/lanes/review.1eae105642ca7c23.md.gz core/shipped/shipped.sha256
 - **2026-12-23 22:00 · Sascha** — testing: class: two sides work out the points by rules that differ; example: a line listed twice shifts every later answer; fix: one simple rule for both - the lines of one note, no merging, no guess from neighbouring notes
 - **2026-12-23 22:04 · Sascha** — decision (worker): Regel verkleinert statt ausgebaut: Fenster und review-Lane zaehlen die Zeilen einer einzigen Notiz, der letzten Rueckgabe ohne 'answer to'. Kein Zusammenfuehren, kein Ende durch Annahme, kein Raten aus Nachbarnotizen. Grenzen: Punkte, die mit der Antwort auf eine Frage zusammen zurueckgehen, stehen nicht in der Liste; nach einer Annahme bleiben die Punkte im naechsten Personen-Fenster stehen. Give back nur mit Worten schreibt sie jetzt unter 'beheben:' 'dazu:', damit neue Notizen sicher erkennbar sind; bei Freitext von Hand oder aus Explain sagt das Fenster, dass neue nicht markiert sind.
+- **2026-12-23 22:04 · Sascha** — waiting: Bugjagd (Agent) auf 65063aad4 since 23:04
