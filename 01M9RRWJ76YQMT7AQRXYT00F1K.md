@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:06:28Z
+updated-at: 2026-12-23T17:06:30Z
 updated-by: Berk
 outcome-what: "Graph view reworked per Berk 15.12.: boxes ~70% larger with arrows meeting every box mid-line, one block per agent without a cap (rows only when height runs out), no text under the graph except the setting confirmation over the keys, G only (v gone), person lane as stick-figure detour above the row, Ideas stacked over Backlog, boxes show count and agents only"
 outcome-why: "Berk looked at 135bd9725 on 15.12.2026: too small, arrows off-centre, agent cap of 3, useless text under the graph, ticket lists without run state"
@@ -157,3 +157,4 @@ review-verdict-gaps: "edge core/release/notes/WFHPZT.md:2 (unreleased, other tic
 - **2026-12-15 12:49 · Berk** — review: done at 6711040d - pass; stale model.go comment fixed in the same commit as this lane change
 - **2026-12-15 12:51 · Berk** — bughunt: done at f18bf594 - 1 finding (1 change, 0 pre-existing) in 1 module (internal/tui/graph.go), fresh sonnet follow-up hunt since 056a4b71: railLabel left a missing target's rejects-to id unsanitised, the sibling of the wide-rune name fix; fixed with cellText(r.toID), TestGraphRailLabelKeepsOneCellPerRune now covers it and fails without the fix; concurrency, error paths, input, permissions checked
 - **2026-12-15 12:51 · Berk** — bughunt: done at b6550b33 - 0 blocking findings (1 cosmetic, pre-existing: an empty rejects-to id renders '→  ×3' with a double space) in 1 module, fresh sonnet follow-up hunt since f18bf594; concurrency, error paths, input, permissions checked
+- **2026-12-23 17:06 · Berk** — Given back from signoff: Berk 23.12.2026: 'The Graph is way to big now, i reconsidered, lets make it so that the boxes are as wide as the longest lane name, and the height can be cut by 50%'. DoD 10 (70% groesser) ist damit ueberholt, neu sind 18 und 19.
