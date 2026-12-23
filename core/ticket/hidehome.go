@@ -115,8 +115,7 @@ func personsHome() home {
 const slashes = `[\\/]+`
 
 // newHome is nil for a directory that names nobody: none at all, a relative
-// one, the root, or one right below it such as /root, which every container
-// has as well.
+// one, the root, or /root, which every container has as well.
 func newHome(dir string) home {
 	segs := strings.FieldsFunc(dir, func(r rune) bool { return r == '/' || r == '\\' })
 	for i, s := range segs {
@@ -129,7 +128,7 @@ func newHome(dir string) home {
 		drive := dir[:1]
 		return home{regexp.MustCompile(`(?i)(?:` + drive + `:|/(?:mnt/|cygdrive/)?` + drive + `)` +
 			slashes + strings.Join(segs[1:], slashes))}
-	case strings.HasPrefix(dir, "/") && len(segs) > 1:
+	case strings.HasPrefix(dir, "/") && len(segs) > 0 && !slices.Equal(segs, []string{"root"}):
 		// /home/ann, which Windows calls \\wsl.localhost\Ubuntu\home\ann when
 		// it lies in WSL.
 		return home{regexp.MustCompile(`/` + strings.Join(segs, `/`) +

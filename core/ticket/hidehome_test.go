@@ -37,6 +37,9 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 		{posix, `\\wsl.localhost\Ubuntu\home\ann\x \\wsl$\Ubuntu\home\ann`, `~\x ~`},
 		{posix, `\\wsl.localhost\Ubuntu\home\anna\x`, `\\wsl.localhost\Ubuntu\home\anna\x`},
 
+		{"/ann", "/ann/x /anna/x /home/ann", "~/x /anna/x /home/ann"},
+		{"/root/ann", "/root/ann/x /root/x", "~/x /root/x"},
+
 		{windows, `C:\Users\ann\x`, `~\x`},
 		{windows, `c:/users/Ann/x`, `~/x`},
 		{windows, `"C:\\Users\\ann\\x"`, `"~\\x"`},
