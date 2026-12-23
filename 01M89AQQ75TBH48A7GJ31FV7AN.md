@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:31:54Z
+updated-at: 2026-12-23T16:32:39Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -45,3 +45,4 @@ claimed-at: 2026-12-23T16:30:26Z
 - **2026-12-23 11:12 · Sascha** — Wieder aufgetreten am 2026-12-23 in PR #298 (test (windows-latest 0/3), Job 158525276546): role_test.go:1877, spawn.sh wartete 5m1.5s nach einem getoeteten spawn.sh. Der PR aendert spawn.sh nicht, die Ursache ist also aelter.
 - **2026-12-23 16:29 · Sascha** — teamlead 2026-12-23: der Branch geht von upstream/master ab (mit #300 bis #302). Klein halten: findet die Jagd immer neue Faelle derselben Regel, die Regel verkleinern. Die Jagd laeuft nach dem letzten Code-Commit, ihre Notiz nennt den Kopf des Branches. Als letzter Schritt vor signoff: git fetch upstream, upstream/master hineinnehmen, scripts/shipped-history.sh --write. Tests mit nice -n 19 und GOMAXPROCS=4 go test -p 2, einzeln unter flock -o -w 1200 -E 75 /tmp/claude-1000/locks/heavy-tests.lock.
 - **2026-12-23 16:31 · Sascha** — Verdacht mit Fundstelle: Cygwin/MSYS2 winsup/cygwin/fork.cc:32 FORK_WAIT_TIMEOUT = 300 s. Ein fork-Kind, dessen Elternprozess mitten im fork getoetet wird, wartet so lange auf ihn und haelt dabei das geerbte fd 9 (das 9>&- laeuft erst nach dem fork). Der Test toetet bash, sobald das Verzeichnis da ist - genau dann forkt bash fuer 'git worktree add'. Wird jetzt auf echtem Windows nachgestellt.
+- **2026-12-23 16:32 · Sascha** — decision: nur der Test wird geaendert, nicht spawn.sh. Er toetet spawn.sh erst, wenn der Checkout-Hook laeuft (Marke vom Hook), also nie mitten in einem fork. Statt '< 3 s' prueft er, dass der naechste Spawn fertig ist, waehrend der Hook noch laeuft - keine Zeitgrenze, die unter Last kippt. Restfall in spawn.sh auf Windows: ein Kill genau im fork haelt den Lock bis 300 s; der naechste Spawn wartet das ab (Limit 600 s) und laeuft dann durch.
