@@ -800,6 +800,10 @@ func TestServerWatchSaysWhatNeedsSomebody(t *testing.T) {
 			r.quiet(t)
 			r.write(t, "board/shown", `{"status":"in-progress","question":"which?"}`)
 		}, "asks: which?", "idle"},
+		"signoff, never pushed, the machine off": {func(t *testing.T, r *serverRig) {
+			r.write(t, "board/shown", `{"status":"signoff"}`)
+			r.write(t, "down", "")
+		}, "AB12CD is in signoff; feat/ab12cd could not be brought here", ""},
 		"signoff, its copy here in the way": {func(t *testing.T, r *serverRig) {
 			r.git(t, r.worktree("ab12cd"), "push", "-q", "origin", "feat/ab12cd")
 			r.write(t, "src/.worktrees/shop-ab12cd/mine", "x\n")
@@ -885,7 +889,10 @@ func TestServerWatchBringsTheBranchHereForAccepting(t *testing.T) {
 		t.Fatalf("started again: exit %d: %s", rc, out)
 	}
 	r.watchForget(t, id)
+	// The branch is on origin: the machine may be off by now.
+	r.write(t, "down", "")
 	round("two")
+	_ = os.Remove(filepath.Join(r.tmp, "down"))
 
 	r.write(t, "bin/gh", r.read("bin-there/gh"))
 	r.write(t, "merged", `[{"headRefOid":"`+r.git(t, there, "rev-parse", "HEAD")+`"}]`)

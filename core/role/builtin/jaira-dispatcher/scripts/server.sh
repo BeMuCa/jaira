@@ -425,11 +425,11 @@ bring_here() {
   local wt e
   wt="$(git -C "$main" worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0==b{print w}')"
   if [ -n "$wt" ]; then
-    e="$(git -C "$wt" pull -q --ff-only origin "$branch" 2>&1)" || { why="$(tail -1 <<<"$e")"; return 1; }
+    e="$(git -C "$wt" pull -q --ff-only origin "$branch" 2>&1)" || { why="$wt: $(tr -s '\n\t' ' ' <<<"$e")"; return 1; }
   else
     wt="$(cd "$main/.." && pwd)/.worktrees/$(basename "$main")-${branch##*/}"
     e="$(git -C "$main" fetch -q origin "$branch:$branch" 2>&1 && git -C "$main" worktree add "$wt" "$branch" 2>&1)" \
-      || { why="$(tail -1 <<<"$e")"; return 1; }
+      || { why="$(tr -s '\n\t' ' ' <<<"$e")"; return 1; }
   fi
   mkdir -p "${records%/server}/panes"
   printf 'pane=server-%s\nticket=%s\nlane=worker\nworktree=%s\n' "$ticket" "$ticket" "$wt" >"${records%/server}/panes/server-$ticket"
@@ -437,7 +437,7 @@ bring_here() {
 
 # Prints what is new about a ticket and remembers it, or fails.
 look() {
-  local shown rc=0 lane="" kind="" q line="" seen said_before known tab tabst why
+  local shown rc=0 lane="" kind="" q line="" seen said_before known tab tabst why late=""
   read_record "$1" || { echo "$(handle "$1"): no longer on a machine"; return 0; }
   shown="$(jaira -C "$main" show "$ticket" --json 2>/dev/null)" || rc=$?
   if [ "$rc" = 0 ] && [ "$(jaira json get behind-ref --default false <<<"$shown")" = true ]; then
@@ -464,15 +464,17 @@ look() {
     if find_hc "$machine" && remote "$machine" 30 there_state "$clone" "$ticket" "$branch"; then
       read -r tab tabst <<<"$(sed -n 's/^tab //p' <<<"$said")"
       if [ -n "$kind" ]; then
-        if grep -qx unpushed <<<"$said"; then line="$line; $branch is not pushed: its worker has to push it before anybody accepts"
-        elif [ "$kind$q" = person ] && ! bring_here; then line="$line; $branch could not be brought here, so it cannot be accepted yet: $why"; fi
+        ! grep -qx unpushed <<<"$said" || late="; $branch is not pushed: its worker has to push it before anybody accepts"
       elif [ -z "$line" ] && [ "$tab" = none ]; then line="$ticket: its tab on $machine is gone while it is in $lane; start it again with spawn.sh --on $machine"
       elif [ -z "$line" ] && [ "$tabst" = - ]; then line="$ticket: claude has ended in its tab $machine/$tab while it is in $lane; close that tab (hc kill, hc rm) and start it again with spawn.sh --on $machine"
       elif [ -z "$line" ] && [ "$tabst" = blocked ]; then line="needs you: $ticket waits at a dialog in $machine/$tab, which only a person answers"
       elif [ -z "$line" ] && grep -qx idle <<<"$said"; then line="$ticket: its worker in $machine/$tab has been idle for 30 minutes while it is in $lane"
       fi
-    elif [ -n "$known" ]; then return 1
+    elif [ -n "$known" ] && [ "$kind$q" != person ]; then return 1
     fi
+    # The branch comes from origin, whether the machine answers or not.
+    if [ -z "$late" ] && [ "$kind$q" = person ] && ! bring_here; then late="; $branch could not be brought here, so it cannot be accepted yet: $why"; fi
+    line="$line$late"
   elif [ -n "$known" ]; then
     # Back at work: a next question or signoff is news, the same words or not.
     # What was said about the tab holds until the tab is looked at again.
