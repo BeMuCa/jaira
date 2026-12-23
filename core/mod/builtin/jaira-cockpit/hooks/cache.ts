@@ -1,3 +1,4 @@
+import { writeCost, type CacheTtl } from './prices.ts'
 import { TYPED_BY_COCKPIT } from './sessions.ts'
 
 // The context and prompt-cache rules: how long the cache stays warm, what the
@@ -9,8 +10,11 @@ import { TYPED_BY_COCKPIT } from './sessions.ts'
 export const SUBSCRIPTION_TTL_MS = 60 * 60_000
 export const API_KEY_TTL_MS = 5 * 60_000
 
-export function ttlMs(rateLimits: readonly unknown[]): number {
-  return rateLimits.length > 0 ? SUBSCRIPTION_TTL_MS : API_KEY_TTL_MS
+// Once the session has had an answer the engine says itself how long its cache
+// lives (`promptCache`), and that goes first.
+export function ttlMs(usage: { rateLimits: readonly unknown[]; promptCache?: { ttl: CacheTtl } }): number {
+  if (usage.promptCache !== undefined) return usage.promptCache.ttl === '1h' ? SUBSCRIPTION_TTL_MS : API_KEY_TTL_MS
+  return usage.rateLimits.length > 0 ? SUBSCRIPTION_TTL_MS : API_KEY_TTL_MS
 }
 
 // The subscription windows the status line shows, by the `kind` the engine
@@ -60,7 +64,8 @@ export function isPersonsPrompt(origin: string, text: string): boolean {
   return PERSON.has(origin) && !lead.startsWith('/') && !lead.startsWith(TYPED_BY_COCKPIT)
 }
 
-export type Guard = { coldMinutes: number; k: number; usd: number }
+// isGuess: the model's price is not known, usd is counted with the standard one.
+export type Guard = { coldMinutes: number; k: number; usd: number; isGuess: boolean }
 
 // Whether to hold this prompt, and what to say if so: the cache went cold
 // and the context it would write again is at least `threshold` tokens.
@@ -72,7 +77,8 @@ export function guard(input: {
   lastAnswerAt: number | undefined
   ttl: number
   threshold: number
-  usdPerMTok: number
+  model: string
+  usdPerMTok?: number
 }): Guard | undefined {
   if (!isPersonsPrompt(input.origin, input.text)) return undefined
   if (input.lastAnswerAt === undefined || input.tokens < input.threshold) return undefined
@@ -81,8 +87,7 @@ export function guard(input: {
   return {
     coldMinutes: Math.max(1, Math.round(coldFor / 60_000)),
     k: Math.round(input.tokens / 1000),
-    // A cache write costs 1.25 times the input price.
-    usd: (input.tokens * 1.25 * input.usdPerMTok) / 1_000_000,
+    ...writeCost({ ...input, ttl: input.ttl > API_KEY_TTL_MS ? '1h' : '5m' }),
   }
 }
 

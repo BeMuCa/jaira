@@ -30,6 +30,7 @@ import (
 	"os/exec"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Prefix is the ref namespace. It is outside refs/heads deliberately: the
@@ -999,7 +1000,7 @@ func classify(stderr string, err error) error {
 		strings.Contains(s, "non-fast-forward"),
 		strings.Contains(s, "fetch first"),
 		strings.Contains(s, "rejected"):
-		return fmt.Errorf("%w: %s", ErrRaceLost, firstLine(stderr))
+		return fmt.Errorf("%w: %s", ErrRaceLost, rejection(stderr))
 	case strings.Contains(s, "not a git repository"),
 		strings.Contains(s, "does not appear to be a git repository"),
 		strings.Contains(s, "no such remote"):
@@ -1018,6 +1019,32 @@ func classify(stderr string, err error) error {
 		return fmt.Errorf("gitref: %s", msg)
 	}
 	return fmt.Errorf("gitref: %w", err)
+}
+
+// rejection is why a push was refused: git's own line about the ref, then
+// everything the server said. Which of a server's lines is the reason and which
+// is progress cannot be told from outside, so none is picked. The first line of
+// the output is neither, it names the remote ("To <url>").
+func rejection(stderr string) string {
+	status := ""
+	var said []string
+	for _, line := range strings.Split(stderr, "\n") {
+		line = strings.TrimSpace(line)
+		if s, ok := strings.CutPrefix(line, "remote:"); ok {
+			if strings.ContainsFunc(s, unicode.IsLetter) {
+				said = append(said, strings.TrimSpace(s))
+			}
+		} else if status == "" && strings.Contains(line, "rejected]") {
+			status = strings.TrimSpace(strings.TrimPrefix(line, "!"))
+		}
+	}
+	if status == "" {
+		status = firstLine(stderr)
+	}
+	if len(said) == 0 {
+		return status
+	}
+	return status + ": " + strings.Join(said, "; ")
 }
 
 func firstLine(s string) string {

@@ -98,6 +98,22 @@ type Syncer struct {
 	// of the two does, so a steady board runs no git for it.
 	hadMu    sync.Mutex
 	hadCache map[string]bool
+
+	// judged is the lease CheckFresh found for a ticket's file when it passed
+	// it, by id, until Record queues the write with it.
+	judged sync.Map
+
+	// filed are the files of the refusals this process met (FiledHere), shared
+	// with the syncers of the other trees it sends for.
+	filed *sync.Map
+
+	// root is the working tree Box belongs to, kept beside Store because a
+	// removed tree has a box and no store.
+	root string
+
+	// repoState is RepoState's answer, asked of git once.
+	repoStateOnce sync.Once
+	repoState     string
 }
 
 type extraEntry struct {
@@ -134,6 +150,8 @@ func New(s *ticket.Store, remote, actor string) *Syncer {
 		Box:      outbox.At(s),
 		Actor:    actor,
 		Store:    s,
+		root:     s.Root,
+		filed:    &sync.Map{},
 		SeenPath: filepath.Join(s.StateDir(), "refs-seen.json"),
 	}
 }
@@ -146,6 +164,11 @@ func New(s *ticket.Store, remote, actor string) *Syncer {
 // to us", which is what a compare-and-swap has to be checked against. A ticket
 // with no ref yet leases the empty string, meaning "I expect this ref not to
 // exist".
+//
+// After a freshness check the lease is the one that check found, not the SHA the
+// ref has by now: a fetch or a refusal in another process can move the ref in
+// between, and leased on that, a write that never saw the teammate's version
+// would go over it. Leased on the older SHA it is refused and judged instead.
 func (y *Syncer) Record(id string, content []byte) error {
 	if y == nil || y.Usable() != nil {
 		// A board without a repository or without a remote does not carry
@@ -154,9 +177,14 @@ func (y *Syncer) Record(id string, content []byte) error {
 		// would show "unsent" forever.
 		return nil
 	}
-	lease, err := y.Repo.SHA(id)
-	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
-		return err
+	var lease string
+	if sha, ok := y.judged.LoadAndDelete(id); ok {
+		lease = sha.(string)
+	} else {
+		var err error
+		if lease, err = y.Repo.SHA(id); err != nil && !errors.Is(err, gitref.ErrNoRef) {
+			return err
+		}
 	}
 	if err := y.Box.Queue(id, outbox.OpWrite, content, lease, y.Actor); err != nil {
 		return err
@@ -173,6 +201,7 @@ func (y *Syncer) RecordDelete(id string) error {
 	if y == nil || y.Usable() != nil {
 		return nil
 	}
+	judged, ok := y.judged.LoadAndDelete(id)
 	lease, err := y.Repo.SHA(id)
 	if err != nil {
 		if errors.Is(err, gitref.ErrNoRef) {
@@ -180,6 +209,9 @@ func (y *Syncer) RecordDelete(id string) error {
 			return nil
 		}
 		return err
+	}
+	if ok { // see Record
+		lease = judged.(string)
 	}
 	if err := y.Box.Queue(id, outbox.OpDelete, nil, lease, y.Actor); err != nil {
 		return err
@@ -676,6 +708,11 @@ func (y *Syncer) OldRefHad(name string, content []byte) bool {
 // fetch is Repo.Fetch, remembering whether it reached the remote.
 func (y *Syncer) fetch() error {
 	err := y.Repo.Fetch()
+	if err != nil && !isOffline(err) && !errors.Is(err, gitref.ErrNoRepo) {
+		// A send beside this one moved a ref while git was updating it, which
+		// git reports as a failed fetch. The second one finds it moved.
+		err = y.Repo.Fetch()
+	}
 	y.fetched.Store(err == nil)
 	return err
 }
@@ -807,6 +844,13 @@ func (w Winner) Holds() string {
 type Report struct {
 	outbox.Result
 	Winner *Winner `json:"winner,omitempty"`
+	// Root is the working tree the write was made in, when that is another
+	// one than this syncer's (FlushAll).
+	Root string `json:"root,omitempty"`
+	// Gone is set when that working tree has been removed since.
+	Gone bool `json:"gone,omitempty"`
+	// Kept is the file a refused write is kept in, for one that left the queue.
+	Kept string `json:"kept,omitempty"`
 	// Merged is set on a refused milestone write whose edit was merged into
 	// the version that won, and queued again; Conflicts are the fields both
 	// sides changed, where the winner's value was kept.
@@ -826,6 +870,10 @@ var listBox = (*outbox.Box).List
 // for a race that has in fact already been resolved on the remote. Fetching
 // also makes the winner readable, which is the difference between "you lost"
 // and "Grace moved it to review".
+//
+// Every refused write is on file by the time this returns (LostRaces), a
+// ticket's before it leaves the queue: a caller may show its reports or not,
+// but it need not, and no caller can lose one.
 func (y *Syncer) Flush() ([]Report, error) {
 	if y == nil || y.Usable() != nil {
 		return nil, nil
@@ -835,14 +883,25 @@ func (y *Syncer) Flush() ([]Report, error) {
 		return nil, err
 	}
 	if len(entries) == 0 {
+		// Emptied by a process that was killed before it could say so.
+		y.noteWaiting()
 		return nil, nil
 	}
+	// Before the network as well as after it: a command killed while it waits
+	// for a dead connection leaves its write for the others to find.
+	y.noteWaiting()
+	defer y.noteWaiting()
 	if err := y.fetch(); err != nil {
 		// An unreachable remote is not an error here: it is the state the
-		// outbox exists for. The queue stays as it is and the next command
-		// tries again.
-		if errors.Is(err, gitref.ErrOffline) || errors.Is(err, gitref.ErrNoGit) {
-			return nil, nil
+		// outbox exists for. The queue stays as it is, the next command tries
+		// again, and every entry says so.
+		if isOffline(err) {
+			reports := make([]Report, 0, len(entries))
+			for _, e := range entries {
+				reports = append(reports, Report{Result: outbox.Result{
+					ID: e.ID, Kind: e.Kind, Op: e.Op, File: e.File, Outcome: outbox.Unsent, Err: err}})
+			}
+			return reports, nil
 		}
 		// A remote that exists but is not a repository is the opposite case:
 		// no amount of waiting fixes it, and staying quiet would leave every
@@ -866,7 +925,7 @@ func (y *Syncer) Flush() ([]Report, error) {
 			queued[e.ID] = e
 		}
 	}
-	results, err := y.Box.Flush(y.Repo)
+	results, err := y.Box.Flush(sender{y.Repo, y})
 	if err != nil {
 		return nil, err
 	}
@@ -877,7 +936,18 @@ func (y *Syncer) Flush() ([]Report, error) {
 		}
 		rep := Report{Result: r}
 		if r.Outcome == outbox.Rejected && r.Kind == outbox.KindMilestone {
-			if e, ok := queued[r.ID]; ok {
+			if e, ok := queued[r.ID]; ok && y.Store == nil {
+				// Its working tree is gone, and with it the file to merge into.
+				if rep.Kept, err = y.Box.Keep(e.ID, []byte(e.Content)); err != nil {
+					return reports, err
+				}
+				if err := y.fileLost(rep); err != nil {
+					return reports, err
+				}
+				if err := y.Box.Settle(e); err != nil {
+					return reports, err
+				}
+			} else if ok {
 				rep.Merged, rep.Conflicts = y.mergeRefused(e)
 			}
 		}
@@ -887,6 +957,10 @@ func (y *Syncer) Flush() ([]Report, error) {
 			if w, err := y.winner(r.ID); err == nil {
 				rep.Winner = w
 			}
+			rep.Kept = y.Box.Refused(r.ID)
+		} else if r.Outcome == outbox.Rejected && rep.Kept == "" {
+			// Still queued, so nothing is lost when this fails.
+			_ = y.fileLost(rep)
 		}
 		reports = append(reports, rep)
 	}
@@ -909,10 +983,6 @@ func (y *Syncer) Flush() ([]Report, error) {
 // a write another session queued since is the newer state and is what gets
 // merged. On any failure the file is left as it is and the entry stays queued.
 func (y *Syncer) mergeRefused(e outbox.Entry) (bool, []milestone.Conflict) {
-	if y.Store == nil {
-		_ = y.Box.DropMilestone(e.ID)
-		return false, nil
-	}
 	unlock, err := y.Store.Lock(milestone.LockName)
 	if err != nil {
 		return false, nil
@@ -1372,10 +1442,22 @@ func (y *Syncer) Reconcile(id string, lanes *lane.Set) (*Reconciled, error) {
 type StaleError struct {
 	ID        string
 	File, Ref *ticket.Ticket
+	// Refused is set when the file is not old but lost a race: its last write
+	// was not sent because somebody else had written the ticket.
+	Refused bool
 }
 
 func (e *StaleError) Error() string {
 	h := ticket.Handle(e.ID)
+	if e.Ref == nil {
+		return fmt.Sprintf("%s: the last write here was not sent, because somebody else had taken the ticket off its ref; writing on would put it back\n"+
+			"  run 'jaira fetch' first; the write after that puts it back, if that is what you want", h)
+	}
+	if e.Refused {
+		return fmt.Sprintf("%s: the last write here was not sent, because somebody else had written the ticket; writing on would undo their change\n"+
+			"  file: %s\n  ref:  %s\n  run 'jaira pull %s' to take their version (yours is kept beside it, and named), then repeat your writes",
+			h, stateOf(e.File), stateOf(e.Ref), h)
+	}
 	return fmt.Sprintf("%s: the ticket file here is older than its ref; writing it would put that old state back on the ref\n"+
 		"  file: %s\n  ref:  %s\n  run 'jaira pull %s' to bring the file up to the ref, then run this again",
 		h, stateOf(e.File), stateOf(e.Ref), h)
@@ -1416,7 +1498,15 @@ func (y *Syncer) refTicket(id string) (*ticket.Ticket, []byte) {
 // are a state the ref has carried before is behind it. refContent is the
 // ref's bytes.
 func (y *Syncer) isStale(file, ref *ticket.Ticket, refContent []byte) bool {
-	if ref == nil || file.UpdatedAt.IsZero() || ref.UpdatedAt.IsZero() {
+	if ref == nil {
+		return false
+	}
+	// A version the remote refused never became part of the ref, whatever its
+	// stamp says: writing on from it would put it over the write that won.
+	if file.Doc() != nil && y.Box.Refused(file.ID) != "" {
+		return !sameText(file.Doc().Bytes(), refContent)
+	}
+	if file.UpdatedAt.IsZero() || ref.UpdatedAt.IsZero() {
 		return false
 	}
 	if !ref.UpdatedAt.Equal(file.UpdatedAt) {
@@ -1433,10 +1523,10 @@ func (y *Syncer) isStale(file, ref *ticket.Ticket, refContent []byte) bool {
 // every ticket with CRLF while the ref holds LF, and that is the same ticket.
 // The answer is cached per pair of contents.
 func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
-	lf := bytes.ReplaceAll(file, []byte("\r\n"), []byte("\n"))
-	if bytes.Equal(lf, bytes.ReplaceAll(ref, []byte("\r\n"), []byte("\n"))) {
+	if sameText(file, ref) {
 		return false
 	}
+	lf := toLF(file)
 	f, r := sha256.Sum256(file), sha256.Sum256(ref)
 	key := id + string(f[:]) + string(r[:])
 	y.hadMu.Lock()
@@ -1446,6 +1536,14 @@ func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
 		return v
 	}
 	v = y.Repo.Had(id, file) || (len(lf) != len(file) && y.Repo.Had(id, lf))
+	if v {
+		// The history is the ref's as it is now, and another process may have
+		// sent this very file since ref was read: then it is what the ref
+		// holds, not something it held before.
+		if now, _, err := y.Repo.Read(id); err == nil && !bytes.Equal(now, ref) {
+			return y.hadBefore(id, file, now)
+		}
+	}
 	y.hadMu.Lock()
 	if y.hadCache == nil {
 		y.hadCache = map[string]bool{}
@@ -1454,6 +1552,11 @@ func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
 	y.hadMu.Unlock()
 	return v
 }
+
+func toLF(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
+
+// sameText reports whether two files differ in nothing but line endings.
+func sameText(a, b []byte) bool { return bytes.Equal(toLF(a), toLF(b)) }
 
 // CheckFresh refuses a write whose file is older than the ticket's ref. It
 // satisfies ticket.FreshnessChecker, so every write through the store asks it.
@@ -1473,9 +1576,24 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 	if y == nil || t == nil || y.Usable() != nil {
 		return nil
 	}
-	if ref, content := y.refTicket(t.ID); y.isStale(t, ref, content) {
-		return &StaleError{ID: t.ID, File: t, Ref: ref}
+	// Read before the content and the mark: whatever moves the ref after this
+	// makes the lease too old, never too new. A write still waiting has the
+	// older lease, and this one builds on it: it may be refused, and gone from
+	// the queue, before this one is queued. The mark is set before it goes.
+	lease, err := y.Repo.SHA(t.ID)
+	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
+		return err
 	}
+	if e, ok := y.Box.Pending(t.ID); ok {
+		lease = e.Lease
+	}
+	refused := y.Box.Refused(t.ID) != ""
+	// Refused with no ref: what won was taking the ticket off. A fetch says so
+	// and lifts this, and the write after it puts the ticket back knowingly.
+	if ref, content := y.refTicket(t.ID); y.isStale(t, ref, content) || (refused && ref == nil) {
+		return &StaleError{ID: t.ID, File: t, Ref: ref, Refused: refused}
+	}
+	y.judged.Store(t.ID, lease)
 	return nil
 }
 
@@ -1508,6 +1626,14 @@ type Pulled struct {
 	// claim on the ticket does either.
 	Was string `json:"was,omitempty"`
 	Now string `json:"now,omitempty"`
+
+	// Kept is where the version that was in the file went, when the remote had
+	// refused it: it holds writes the ref does not.
+	Kept string `json:"kept,omitempty"`
+
+	// RefGone is set when the refused write lost to somebody taking the ticket
+	// off its ref: there is no version to take, and the file is left as it is.
+	RefGone bool `json:"ref-gone,omitempty"`
 
 	// TakenFrom names who the ticket was taken from, when it was taken with
 	// --steal. A silent steal would leave the other person's board saying the
@@ -1546,14 +1672,30 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	out.Title = file.Title
 	ref, content := y.refTicket(id)
 	if !y.isStale(file, ref, content) {
-		return out, nil
+		out.RefGone = ref == nil && y.Box.Refused(id) != ""
+		return out, y.Box.ClearRefused(id)
 	}
 	if _, pending := y.Pending(id); pending {
 		return out, fmt.Errorf("%w: nothing was overwritten, and the ref has moved on since (%s here, %s on the ref)",
 			ErrUnsent, stateOf(file), stateOf(ref))
 	}
+	// A file that lost a race holds what the ref does not: every write since
+	// the last one sent, and whatever was added by hand after the refusal.
+	refused := y.Box.Refused(id) != ""
+	if refused {
+		have, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		if out.Kept, err = y.Box.Keep(id, have); err != nil {
+			return nil, err
+		}
+	}
 	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, ref.Title))
 	if err := ticket.WriteAtomic(dst, content); err != nil {
+		return nil, err
+	}
+	if err := y.Box.Hold(id, content); err != nil {
 		return nil, err
 	}
 	// A title changed on the ref changes the filename; the old one would be a
@@ -1676,6 +1818,9 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	// document: what is on the board here and what the team sees on the ref are
 	// then the same file, byte for byte.
 	if err := ticket.WriteAtomic(path, taken); err != nil {
+		return nil, err
+	}
+	if err := y.Box.Hold(id, taken); err != nil {
 		return nil, err
 	}
 	return &Pulled{ID: id, Title: title, Path: path, TakenFrom: stolenFrom, Unrejected: unrejected}, nil
