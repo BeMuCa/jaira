@@ -535,8 +535,11 @@ merge, and the message names who was quicker and where the ticket now is.
 **Writing works offline.** A write is queued, not pushed: sending happens
 after the command, and only in a process that actually wrote something, so
 `jaira list` never waits for a remote. If there is no route, the ticket is
-correct locally, the card says `unsent`, and it goes out with your next
-command. This is also why the board and the git merge driver can write tickets
+correct locally, the card says `unsent`, the command says so once, and it goes
+out with the next jaira command in any worktree of the repository — a command
+that only reads sends it from a detached `jaira fetch`. If somebody else wrote
+the ticket first, the command names them: run `jaira fetch`, which takes their
+version into your file, then repeat your command. This is also why the board and the git merge driver can write tickets
 at all — neither may block on a network.
 
 **The ticket file stays in the code commit as well**, and the two answer
@@ -994,7 +997,11 @@ changes for anybody.
 - The frame's last line shows the context size and how long the prompt cache
   stays warm, `/compact advised` and a cold cache in the warning colour; a
   prompt of yours onto a cold cache with a large context is held with a
-  choice: send, compact first, start over, cancel.
+  choice: send, compact first, start over, cancel. The dollars it names are the
+  list price of the model that runs, for a cache that lives as long as Claude
+  Code says; for a model the cockpit does not know they are counted at $5 per
+  million input tokens, and it says so. The plugin option `usdPerMTok` puts your
+  own input price before both.
 - About 10 minutes before the prompt cache runs out the teamlead's session gets
   one short look at the board, which keeps the cache warm: only while a ticket
   that names it as `parent session` is worked on or waits with a question,

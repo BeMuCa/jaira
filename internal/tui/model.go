@@ -286,6 +286,9 @@ type Model struct {
 	// unsent holds the ids whose write has not reached the remote yet,
 	// refreshed from disk on every reload, never from the network.
 	unsent map[string]bool
+	// refused is the line about writes a teammate's beat, "" when none is on
+	// file (refusedLine).
+	refused string
 
 	// flashMsg is a line about something that arrived on its own, shown on the
 	// board itself rather than as a screen to dismiss, and forgotten after

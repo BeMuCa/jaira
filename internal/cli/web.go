@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/web"
@@ -103,6 +104,7 @@ Stop it with Ctrl-C.`,
 				root := s.Root
 				srv.Fetch = func() error { return fetchInChild(root) }
 				srv.Push = src.push
+				srv.Refused = webRefused
 			}
 			url := "http://" + l.Addr().String() + "/"
 			fmt.Fprintf(cmd.OutOrStdout(), "jaira web: %s  (Ctrl-C to stop)\n", url)
@@ -159,7 +161,10 @@ func webPush() error {
 		return err
 	}
 	for _, r := range reports {
-		if r.Outcome != outbox.Sent {
+		// What found no network is counted below, once for all of them, and a
+		// refused ticket is no failed push that is retried: webRefused shows it.
+		refused := r.Outcome == outbox.Rejected && r.Kind == outbox.KindTicket
+		if r.Outcome != outbox.Sent && !refused && !errors.Is(r.Err, gitref.ErrOffline) {
 			_, name := refSubject(r.Kind, r.ID, r.File)
 			if r.Merged {
 				return fmt.Errorf("%s: someone else wrote it first; the change was merged into theirs and goes out with the next send", name)
@@ -176,6 +181,20 @@ func webPush() error {
 	return nil
 }
 
+// webRefused is what the page shows of the refused writes on file. It only shows
+// them: a page nobody looks at has told nobody, so they stay on file until a
+// command has printed them or a fetch has taken the other version in.
+func webRefused() []string {
+	var out []string
+	for _, l := range refs.LostRaces() {
+		if l.Unsent() {
+			_, text := lostLine(l.Report)
+			out = append(out, strings.TrimPrefix(text, "jaira: "))
+		}
+	}
+	return out
+}
+
 // fetchInChild runs 'jaira fetch' as its own process, exactly as the
 // background fetch after every command does. The child is what writes what a
 // fetch brings and raises the notifications, so the page's fetch and a typed
@@ -186,7 +205,7 @@ func fetchInChild(root string) error {
 	if err != nil {
 		return err
 	}
-	c := exec.Command(exe, "-C", root, "fetch")
+	c := exec.Command(exe, "-C", root, "fetch", "--background")
 	// The child would otherwise schedule a background fetch of its own.
 	c.Env = append(os.Environ(), refsync.FetchDisableEnv+"=1")
 	var stderr bytes.Buffer

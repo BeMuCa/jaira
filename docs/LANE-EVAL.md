@@ -95,8 +95,22 @@ arm,ticket,run,lane,input_tokens,cache_write_tokens,cache_read_tokens,output_tok
   what the agent consumed: each assistant message counted once (the transcript
   repeats it per content block, under one message id), summed over all turns.
 - `cost_eq` is the column to compare arms by: `input + cache_write × 1.25 +
-  cache_read × 0.1`, the consumption in input-token prices. Output is left out;
-  it is small and listed on its own.
+  cache_read × <the model's factor>`, the consumption in input-token prices. A
+  cache write that lives an hour counts 2 instead of 1.25. Reading costs 0.025
+  to 0.1 of the input price, by the model that gave the answer; a model the
+  table does not know counts 0.1. The table, with its source and the day it was
+  checked, is `PRICES` in `core/mod/builtin/jaira-cockpit/hooks/prices.ts`; the
+  cockpit counts the `cost_eq` of `~/.jaira/metrics.csv` with the same one.
+  Output is left out; it is small and listed on its own. So is the dearer input
+  of Haiku 5.5 past 100,000 tokens: the unit is the model's own input token, so
+  compare arms that ran on the same models.
+- `cost_eq` is counted this way since 2026-12-23 (ZZG7V8), in
+  `~/.jaira/metrics.csv` since the first jaira release after 0.6.14. Before
+  that every write counted 1.25 and every read 0.1, whatever the model. Rows
+  already written stay as they are; an old one is known by its `cost_eq` being
+  exactly `input + cache_write × 1.25 + cache_read × 0.1`, rounded down. Do not
+  compare one with a new row: count the old eval again by running `metrics.sh`
+  on its `<out>` and transcripts, which writes that `<out>/metrics.csv` anew.
 - `peak_context` is the context of the agent's last turn, what the Agent tool
   reports as `total_tokens`. It is a size, not a cost: a long single session has
   one large peak but pays for its whole context again on every turn, so summing
