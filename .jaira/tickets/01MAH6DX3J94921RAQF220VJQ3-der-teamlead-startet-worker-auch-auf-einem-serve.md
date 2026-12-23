@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T10:16:25Z
-updated-at: 2026-12-23T11:23:09Z
+updated-at: 2026-12-23T11:24:56Z
 updated-by: Sascha
 goal: "Der Teamlead kann einen Worker auf einem Server starten, den die Person in ihren Einstellungen erlaubt hat, seine Fragen erhalten und beantworten und hinterher dort aufraeumen, ohne dass sich ohne diese Einstellung etwas aendert."
 claimed-by: NX2CFP-516763
@@ -29,6 +29,11 @@ claimed-at: 2026-12-23T11:00:38Z
 outcome-what: "spawn.sh --on <maschine> startet einen Worker auf einem erlaubten Server; server.sh watch/answer tragen Fragen und Antworten ueber das Ticket; reap.sh raeumt dort auf; Eintrag server in settings.json"
 outcome-why: "schwere Tests und Nachtarbeit sollen vom eigenen Rechner weg, ohne dass sich ohne Einstellung etwas aendert"
 outcome-resolves: alle Punkte mit nachgestelltem hc getestet; der Blick auf den echten Server steht unter after-done
+review-summary: "server.sh: cmd_reap loescht den Eintrag eines Starts, der gerade laeuft; look() verschluckt ein zweites signoff innerhalb von 20 Runden; there_start verlangt Push auf jeden Remote, auch auf einen nur lesbaren"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Der Teamlead startet Worker auch auf einem Server, ueber Herdr und git
@@ -110,6 +115,7 @@ TESTS: 17. Dort fehlen je nach Rechner node, go, jq; Tickets, die sie brauchen, 
 - **2026-12-23 11:13 · Sascha** — Korrektur 2026-12-23 zu Problem 7 des Versuchs: der parent war in beiden Laeufen leer, auch ohne --no-parent; Label war nur jaira.tab. Dass der Tab dadurch sichtbar wurde, ist nicht belegt. Beobachtet: Terminals, die die Person selbst in der Herdr App geoeffnet hat, haben bei hc get ein gesetztes 'where', die per hc run gestarteten nicht. Vermutung: 'where' entscheidet, wo die App den Tab zeigt.
 - **2026-12-23 11:13 · Sascha** — Sichtbarkeit in der Herdr App: 'herdr-app --skill' sagt: 'A terminal started with hc opts into the window with herdr.space=<id>. Workers without a label or a pane stay hidden.' Das erklaert die unsichtbaren Tabs des Versuchs. Ein parent geht ueber Maschinen nicht: hc dort nimmt nur eigene Terminals ('this core only runs local terminals'), mit hc.exe gegen den eigenen Rechner geprueft. Also reicht server.sh das Label herdr.space durch, und herdr-hc.sh vererbt es dort an die Tabs, die der Worker oeffnet. Ob die App das fuer eine andere Maschine im selben Space zeigt, ist ungeprueft und steht unter after-done.
 - **2026-12-23 11:23 · Sascha** — Handprobe mit dem echten hc.exe gegen den eigenen Rechner als Maschine (Wegwerf-Klon): Start in 8 s, Tab stand in der Herdr App im Space des Teamleads (where gesetzt), 'Trust this repository?' erkannt und nicht angefasst, watch meldete es, answer lehnte ab. Dabei gefunden und behoben: ist claude im Tab beendet, haette die Shell die Antwort als Befehl ausgefuehrt; answer lehnt das jetzt ab. Bekannte Grenze: Give back im Cockpit startet lokal und wird fuer ein Ticket auf der Maschine von spawn.sh mit Grund abgelehnt; der Weg ist server.sh answer oder spawn.sh --on.
+- **2026-12-23 11:24 · Sascha** — critique: drei Befunde in server.sh. 1) reap waehrend eines Starts findet dort noch keine Tab-Akte und loescht den Eintrag hier: Eintrag nach dem Start neu schreiben, reap laesst juengere stehen. 2) look() vergisst Gesagtes nur jede 20. Runde: sobald das Ticket wieder in einer Agenten-Lane ohne Frage ist, sofort vergessen. 3) Zugang nur fuer den Remote der Tafel und origin pruefen, nicht fuer jeden. Form sonst belassen: person-lane.sh ist die eine Regel fuer close-tab.sh und server.sh; auf der Maschine laufen die vorhandenen Skripte.
 
 ## After done
 

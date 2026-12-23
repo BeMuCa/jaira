@@ -36,8 +36,10 @@ esac
 [ ! -e "$RIG/down" ] || { echo '{"error":{"kind":"unreachable"}}' >&2; exit 1; }
 case "$1" in
   exec) while [ "$1" != -- ]; do shift; done; shift
+        # Another reap.sh finishes while this start is under way.
+        [ ! -e "$RIG/reaped" ] || rm -f "$RIG"/src/shop/.git/jaira/server/*
         [ ! -e "$RIG/cut" ] || { cat >/dev/null; exit 1; }
-        env -u GIT_CONFIG_GLOBAL -u HERDR_ENV -u HERDR_BIN_PATH -u HC_TERMINAL_ID -u HC_BIN HOME="$RIG/home" SIDE=there "$@" | sed 's/$/\r/'
+        env -u GIT_CONFIG_GLOBAL -u HERDR_ENV -u HERDR_BIN_PATH -u HC_TERMINAL_ID -u HC_BIN HOME="$RIG/home" "$@" | sed 's/$/\r/'
         exit "${PIPESTATUS[0]}" ;;
   send) [ ! -e "$RIG/send-fails" ] || { echo '{"error":{"kind":"blocked"}}' >&2; exit 9; }
         shift; [ "$1" = --json ] && shift
@@ -150,6 +152,8 @@ esac
 	r.git(t, r.here, "config", "merge.jaira.driver", `"/here/bin/jaira" merge-driver %O %A %B`)
 	r.git(t, r.here, "config", "jaira.forge", "github")
 	r.git(t, r.there, "config", "user.email", "own@example.com")
+	// A remote nobody can reach is no reason to stop.
+	r.git(t, r.there, "remote", "add", "old", filepath.Join(tmp, "gone.git"))
 	// The board is where jaira finds its project; it is on no branch here.
 	for _, clone := range []string{"src/shop", "home/my projects/shop"} {
 		r.write(t, clone+"/.jaira/tickets/.keep", "")
@@ -347,10 +351,8 @@ func TestServerStartNeedsThePersonsEntry(t *testing.T) {
 func TestServerStartNamesWhatIsMissingThere(t *testing.T) {
 	t.Parallel()
 	r := newServerRig(t)
-	for _, f := range []string{"bin-there/claude"} {
-		if err := os.Remove(filepath.Join(r.tmp, f)); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.Remove(filepath.Join(r.tmp, "bin-there", "claude")); err != nil {
+		t.Fatal(err)
 	}
 	// PATH without this machine's own claude, git and the rest linked in.
 	r.linkTools(t)
@@ -483,6 +485,17 @@ func TestServerStartRefusesATicketWorkedOnHere(t *testing.T) {
 	}
 	if got, want := r.git(t, r.worktree("ab12cd"), "rev-parse", "HEAD"), r.git(t, r.here, "rev-parse", "feat/ab12cd"); got != want {
 		t.Errorf("there on %s, pushed was %s", got, want)
+	}
+}
+
+// A reap.sh that ends while a start is under way finds no tab there yet; the
+// record it takes away is written again.
+func TestServerStartOutlivesAReapBesideIt(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	r.write(t, "reaped", "")
+	if out, rc := r.start(t, "AB12CD"); rc != 0 || !r.recorded("AB12CD") {
+		t.Errorf("exit %d, recorded %v: %s", rc, r.recorded("AB12CD"), out)
 	}
 }
 
@@ -684,6 +697,41 @@ func TestServerWatchSaysWhatNeedsSomebody(t *testing.T) {
 			}
 			r.quiet(t)
 		})
+	}
+}
+
+// One watch over a whole round: back at work the ticket's last state is
+// forgotten at the next look, so the second signoff is said as well.
+func TestServerWatchForgetsWhenTheTicketIsBackAtWork(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	if out, rc := r.start(t, "AB12CD"); rc != 0 {
+		t.Fatal(out)
+	}
+	signoff, work := `{"status":"signoff"}`, `{"status":"in-progress"}`
+	r.write(t, "board/shown", signoff)
+	r.watchFor(t)
+	cmd := r.cmd("server.sh", "watch")
+	cmd.Env = append(cmd.Env, "JAIRA_WATCH_EVERY=1")
+	var out strings.Builder
+	cmd.Stdout = &out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second)
+	r.write(t, "board/shown", work)
+	seen := filepath.Join(r.here, ".git", "jaira", "server-seen", "AB12CD")
+	for i := 0; i < 100; i++ {
+		if _, err := os.Stat(seen); err != nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	r.write(t, "board/shown", signoff)
+	timer := time.AfterFunc(30*time.Second, func() { _ = cmd.Process.Kill() })
+	defer timer.Stop()
+	if err := cmd.Wait(); err != nil || !strings.Contains(out.String(), "AB12CD is in signoff") {
+		t.Errorf("second signoff: %v, said %q", err, out.String())
 	}
 }
 

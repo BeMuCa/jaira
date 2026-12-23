@@ -149,7 +149,7 @@ there_start() {
   # the label the app hides it. The worker's own tabs copy it from there.
   export JAIRA_HERDR_SPACE="$8"
   local miss="" u r have="" wt base tip out e rc=0 list n made_branch="" made_wt="" tab tabst left=""
-  local clone scripts lane=worker
+  local clone scripts lane=worker home="" used=""
   there_env "$1"
   lack() { miss="$miss${miss:+; }$1"; }
   no() { say "refused $*"; exit 3; }
@@ -166,9 +166,14 @@ there_start() {
   if command -v git >/dev/null 2>&1; then
     if [ ! -d "$clone/.git" ]; then lack "a clone at $clone"
     else
+      # The tickets go to the board's remote, the branch to origin. Any other
+      # may be read-only or gone, and is nobody's concern here.
+      home="$(jaira -C "$clone" whoami --json 2>/dev/null | jaira json get remote --default origin 2>/dev/null)" || home=origin
       for r in $(git -C "$clone" remote); do
         u="$(url_id "$(git -C "$clone" remote get-url "$r")")"
         case "|$urls|" in *"|$u|"*) have=1 ;; esac
+        [ "$r" = "$home" ] || [ "$r" = origin ] || continue
+        used="$used $r"
         e="$(git -C "$clone" push --dry-run --no-verify "$r" HEAD:refs/heads/jaira-access-probe 2>&1)" \
           || lack "access to push to $r ($(tail -1 <<<"$e"))"
       done
@@ -190,7 +195,7 @@ there_start() {
   n="$(grep -c . <<<"$list" || true)"
   [ "$n" -lt "$max" ] || no "no room: $n of $max workers are open there ($(tr '\n' ' ' <<<"$list" | sed 's/ $//'))"
 
-  for r in $(git -C "$clone" remote); do
+  for r in $used; do
     e="$(git -C "$clone" fetch -q "$r" 2>&1 9>&-)" || no "git fetch $r failed there: $(tail -1 <<<"$e")"
   done
   jaira -C "$clone" fetch --quiet >/dev/null 2>&1 9>&- || no "'jaira fetch' failed there"
@@ -213,11 +218,10 @@ there_start() {
     fi
   else
     if [ -z "$base" ]; then
-      r="$(jaira -C "$clone" whoami --json 2>/dev/null 9>&- | jaira json get remote --default origin)"
       for u in HEAD main master; do
-        if git -C "$clone" rev-parse -q --verify "refs/remotes/$r/$u" >/dev/null; then base="refs/remotes/$r/$u"; break; fi
+        if git -C "$clone" rev-parse -q --verify "refs/remotes/$home/$u" >/dev/null; then base="refs/remotes/$home/$u"; break; fi
       done
-      [ -n "$base" ] || no "cannot tell the default branch of $r there: run 'git remote set-head $r --auto' in $clone"
+      [ -n "$base" ] || no "cannot tell the default branch of $home there: run 'git remote set-head $home --auto' in $clone"
     fi
     made_branch=1
   fi
@@ -349,15 +353,21 @@ cmd_start() {
   # Written before the machine is asked: when its answer is lost, a worker may
   # run there, and only a record brings watch and reap.sh back to it.
   mkdir -p "$records"
-  if ( set -C; printf 'ticket=%s\nmachine=%s\nclone=%s\nbranch=%s\n' "$ticket" "$machine" "$clone" "$branch" >"$records/$ticket" ) 2>/dev/null; then made=1; fi
+  [ -f "$records/$ticket" ] || made=1
+  record() { printf 'ticket=%s\nmachine=%s\nclone=%s\nbranch=%s\n' "$ticket" "$machine" "$clone" "$branch" >"$records/$ticket"; }
+  record
   remote "$machine" 585 there_start "$clone" "$ticket" "$slug" "$branch" "$max" "$urls" "$conf" "$space" || rc=$?
   sed -n 's/^note //p' <<<"$said" | sed "s/^/$ticket on $machine: /" >&2
+  # Again: a reap.sh that ran meanwhile found no tab there yet and took the
+  # record away. The two ends below that leave nothing there drop it.
+  record
   addr="$(sed -n 's/^ok //p' <<<"$said")"
   if [ -n "$addr" ]; then echo "$machine/$addr"; return 0; fi
   addr="$(sed -n 's/^runs //p' <<<"$said")"
   [ -z "$addr" ] || refuse "$ticket has its worker on $machine already, in $machine/$addr: write to it with server.sh answer"
   why="$(sed -n 's/^refused //p' <<<"$said")"
   if [ -n "$why" ]; then
+    # Only its own: a start of the same ticket beside this one has the tab.
     [ -z "$made" ] || rm -f "$records/$ticket"
     refuse "$machine: $why"
   fi
@@ -408,7 +418,11 @@ look() {
       fi
     elif [ -n "$known" ]; then return 1
     fi
-  elif [ -n "$known" ]; then return 1
+  elif [ -n "$known" ]; then
+    # Back at work: a next question or signoff is news, the same words or not.
+    # What was said about the tab holds until the tab is looked at again.
+    case "$line|$said_before" in "|$ticket is in "*|"|needs you: $ticket asks: "*) rm -f "$seen" ;; esac
+    return 1
   fi
   if [ -z "$line" ]; then rm -f "$seen"; return 1; fi
   [ "$said_before" != "$line" ] || return 1
@@ -458,7 +472,8 @@ cmd_answer() {
 }
 
 cmd_reap() {
-  local dry="" f places p why t
+  local dry="" f places why t mark
+  mark="$(mktemp)"
   if [ "${1:-}" = --dry-run ]; then dry=1; shift; fi
   here_repo "${1:-$PWD}"
   places="$(for f in "$records"/*; do [ ! -f "$f" ] || printf '%s\t%s\n' "$(field machine "$f")" "$(field clone "$f")"; done | sort -u)"
@@ -470,6 +485,7 @@ cmd_reap() {
     if ! hcx 20 exec --on "$machine" --timeout 15 -- true </dev/null >/dev/null 2>&1; then
       echo "kept on $machine: it does not answer; its tabs, worktrees and branches stay"; continue
     fi
+    touch "$mark"
     if ! remote "$machine" 585 there_reap "$clone" "$dry" || ! grep -qx "done" <<<"$said"; then
       echo "kept on $machine: clearing away there did not finish: $(sed -n 's/^out //p' <<<"$said" | tail -1)${err:+ $err}"; continue
     fi
@@ -478,10 +494,13 @@ cmd_reap() {
     for f in "$records"/*; do
       [ "$(field machine "$f")" = "$machine" ] && [ "$(field clone "$f")" = "$clone" ] || continue
       t="${f##*/}"
+      # A start that finished meanwhile wrote it anew.
+      [ "$mark" -nt "$f" ] || continue
       # No tab of it is on record there any more: it is cleared away.
       sed -n 's/^open //p' <<<"$said" | tr '[:lower:]' '[:upper:]' | grep -qx "$t" || rm -f "$f" "$records-seen/$t"
     done
   done <<<"$places"
+  rm -f "$mark"
 }
 
 said=""; err=""; at=""
