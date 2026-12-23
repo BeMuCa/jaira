@@ -189,8 +189,9 @@ func (h home) inText(s string) string {
 
 // opensPath is text a path begins after although its last character could belong
 // to a name or a longer path: a file URL (file:///home/ann, vscode://file/...),
-// a doubled slash but not the one of http://, a line break written as \n, a compiler flag (-I/home/ann),
-// markdown emphasis, and the \\?\ in front of a long Windows path.
+// a doubled slash but not the one of http://, a line break written as \n, a
+// compiler flag (-I/home/ann), markdown emphasis, and the \\?\ in front of a
+// long Windows path.
 var opensPath = regexp.MustCompile(`(?:file://(?:localhost)?/?|://file/?|\\[nrt]|(?:^|[\s"'=\x60])-[A-Za-z]|` +
 	`(?:^|[^\pL\pM\pN_./\\~}):-])[_/]|\\\\\?\\)$`)
 

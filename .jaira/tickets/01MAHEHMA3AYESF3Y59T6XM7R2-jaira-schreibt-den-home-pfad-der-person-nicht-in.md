@@ -1,7 +1,7 @@
 ---
 id: 01MAHEHMA3AYESF3Y59T6XM7R2
 title: "jaira schreibt den Home-Pfad der Person nicht in Tickets, sondern ~"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,22 +19,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T12:38:16Z
-updated-at: 2026-12-23T13:35:59Z
+updated-at: 2026-12-23T13:36:46Z
 updated-by: Sascha
 claimed-by: NX2CFP-3625247
 claimed-at: 2026-12-23T13:13:40Z
 outcome-what: "Create, Mutate, die Absage und Pull schreiben das Home der Person in neuen Zeilen als ~; review-check lehnt es ab (Exit 3, nichts geschrieben) und sagt, was man schreibt; Lanes und Rollen verlangen Pfade relativ zum Repo oder mit ~/"
 outcome-why: "Der Ref ist mit dem Schreiben oeffentlich, und absolute Pfade tragen den Benutzernamen"
 outcome-resolves: "DoD 1-6, je mit Test. Geprueft: gleichzeitige Schreiber (laeuft unter dem Ticket-Lock), Fehlerwege (ein Fehler verhindert das Schreiben), ungewoehnliche Eingaben (Tabelle im Test), Rechte (betrifft nicht)"
-review-summary: "Volle Review (111 geänderte Zeilen seit fa04e3e73, zu viel für ein Delta). Jeder Schreibvorgang auf ein Ticket geht durch Store.Create oder Store.Mutate; dort ersetzt jaira jetzt das Home der Person durch ~, bevor die Datei und der Ref geschrieben werden. Ersetzt werden nur Zeilen, die vorher nicht auf dem Ticket standen, und nur ganze Pfadanfänge. Die Absage und das Zurückholen, die direkt auf den Ref schreiben, tun dasselbe. Ist $HOME ein Symlink, gelten beide Pfade; /root bleibt stehen. In review-check ersetzt jaira nichts, sondern lehnt den Home-Pfad mit Exit 3 ab und schreibt nichts, weil ein umgeschriebener Befehl kaputtgehen kann. Vergleiche mit getipptem Text (sync-tasks, move --what) kennen das ~. Lanes, Rollen, COMMANDS.md und Release-Note sagen, wie man Pfade schreibt."
+review-summary: "none"
 round: 7
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: |-
-  note: limit: core/ticket/hidehome.go:97 - bei einer Kette von Symlinks kennt jaira nur $HOME und das Endziel; Zwischenglieder und ein Symlink auf ein schon aufgelöstes $HOME bleiben stehen (Notiz 13:21)
-  note: limit: ein Benutzername in einem Ordnernamen (-home-ann-projects), hinter /home/ann-wort oder das Windows-Home aus WSL heraus bleibt stehen (Notizen 12:48 und 12:54)
-  note: limit: Epics und Milestones gehen nicht durch den Ticket-Store und behalten einen Home-Pfad; laut Notiz 12:44 nicht Teil dieses Tickets
+review-gaps: "ueberlangen Kommentar an opensPath umbrochen, sonst nichts zu entfernen"
 test-verdict: "pass: core/ticket, core/refsync, core/release, internal/cli auf a637647aa RC=0, go vet, Manifest- und Commit-Pruefung gruen; am Binary: /ann wird ~ und in review-check abgelehnt (Exit 3), /root bleibt, ein verlinktes Home verschwindet unter beiden Pfaden, zwei gleichzeitige Notizen kommen an"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 6; der Hunt auf 3eecb250c fand 1 Blocker (behoben in a637647aa) und 1 Rand (Kette von Symlinks, als Grenze notiert)"
 review-verdict: "accept: alle acht Punkte der DoD sind erfüllt, go test ./... ist grün, kein Blocker gefunden"
@@ -139,3 +136,4 @@ stop-after-fix: ""
 - **2026-12-23 13:34 · Sascha** — bughunt: done at a637647aa - 1 findings (1 change, 1 blocker, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/pre-process.md .jaira/lanes/review.md core/lane/builtin/15-pre-process.md core/lane/builtin/40-review.md core/refsync/refsync.go core/release/notes/6XM7R2.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/hidehome.go core/ticket/hidehome_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/flow.go internal/cli/hidehome_test.go internal/cli/root.go internal/cli/sync.go
 - **2026-12-23 13:34 · Sascha** — decision (teamlead 2026-12-23): jedes Unix-Home mit nur einem Ordner wird nicht ersetzt, wie zuerst entschieden, nicht nur /root. Ein Name wie /app oder /ann kommt auch in URLs, Import-Pfaden und Routen vor; still verfaelschter Text ist schlimmer als der seltene Fall, dass ein Home direkt unter der Wurzel liegt. Das ist eine Grenze und steht als solche in Kommentar und Release-Note. Test ueber die Klasse: http://app:3000, @/app/page, GET /app/users und /tmp/log bleiben bei HOME=/app und HOME=/tmp unveraendert. Danach Jagd nur ueber diese Zeilen und Delta-Review.
 - **2026-12-23 13:35 · Sascha** — Umgesetzt wie entschieden, meine Abweichung von 13:21 ist damit zurueckgenommen. Dazu dieselbe Klasse bei zwei Ordnern: der doppelte Schraegstrich einer URL (https://home/ann/x bei HOME=/home/ann) beginnt keinen Pfad mehr, file:// weiter schon. Die Tests waren vorher rot. stop-after-fix leer: die Jagd laeuft nach dem letzten Code-Commit.
+- **2026-12-23 13:36 · Sascha** — critique und optimize in einem Durchgang (Delta seit a637647aa, unter 50 Zeilen): die Regel ist wieder eine Laengenpruefung statt einer Namensliste, die URL-Ausnahme ein Zeichen in der vorhandenen Klasse. Kein Befund; in optimize nur einen ueberlangen Kommentar umbrochen.
