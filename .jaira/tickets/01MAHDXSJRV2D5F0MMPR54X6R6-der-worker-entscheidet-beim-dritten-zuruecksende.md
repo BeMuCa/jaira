@@ -1,7 +1,7 @@
 ---
 id: 01MAHDXSJRV2D5F0MMPR54X6R6
 title: "Der Worker entscheidet beim dritten Zuruecksenden selbst, solange sich am Produkt nichts aendert"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,13 +20,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T12:27:26Z
-updated-at: 2026-12-23T14:20:28Z
+updated-at: 2026-12-23T14:21:02Z
 updated-by: Sascha
 claimed-by: NX2CFP-3140014
 claimed-at: 2026-12-23T14:15:32Z
 outcome-what: "The worker (and dispatcher) decides the third send-back of one lane itself, once per ticket: remove the cause or narrow the definition of done, a decision (worker) note, back-count=0. It asks when that is used up, the product would change, or a person's criterion would go. The review marks open small edges from the hunt and testing as fix-now."
 outcome-why: "The teamlead's answer to a third send-back was nearly always the same, and small hunt edges came back from signoff as an extra round."
 outcome-resolves: "The teamlead is woken only for a real design question, and small edges are closed in the one round before signoff."
+review-summary: none
+review-gaps: "dispatcher: the long argument for stopping at three rounds went, the rule stands once in jaira-worker; test: one needless lower-casing removed. Left: the 'to ask' lines stand in worker and dispatcher both, as before this change, because each runs without the other's file open"
 ---
 
 # Der Worker entscheidet beim dritten Zuruecksenden selbst, solange sich am Produkt nichts aendert

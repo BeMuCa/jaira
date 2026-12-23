@@ -2194,9 +2194,9 @@ func TestThirdSendBackRuleReadsTheSameEverywhere(t *testing.T) {
 			"back-count=0",
 			"standard answer",
 			"correction changes what the product does",
-			"riterion a person decided would go or get weaker",
+			"criterion a person decided would go or get weaker",
 		} {
-			if !strings.Contains(strings.ToLower(s), strings.ToLower(w)) {
+			if !strings.Contains(strings.ToLower(s), w) {
 				t.Errorf("%s does not say %q", role, w)
 			}
 		}
