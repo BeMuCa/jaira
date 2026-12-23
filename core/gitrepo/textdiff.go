@@ -28,7 +28,7 @@ func TextDiff(path string, before, after []byte) (string, error) {
 	// The rest shuts out what the person's git config does to a patch.
 	r := &Repo{Dir: tmp}
 	return r.runTolerating(1, "-c", "core.quotePath=false", "-c", "core.autocrlf=false", "diff", "--no-index",
-		"-U3", "--inter-hunk-context=0", "--no-prefix", "--no-ext-diff", "--no-textconv", "--no-color", "--", "a/"+path, "b/"+path)
+		"-U3", "--inter-hunk-context=0", "--no-prefix", "--no-ext-diff", "--no-textconv", "--text", "--no-color", "--", "a/"+path, "b/"+path)
 }
 
 // Locate splits file into the root of the working tree it lies in and its

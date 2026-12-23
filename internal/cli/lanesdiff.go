@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -78,7 +79,7 @@ your edits included.`,
 			}
 			if from != nil {
 				// git apply matches line ends, so the patch carries the file's.
-				if bytes.Contains(have, []byte("\r\n")) {
+				if mostlyCRLF(have) {
 					from, want = toCRLF(from), toCRLF(want)
 				}
 				if patch, err = gitrepo.TextDiff(path, from, want); err != nil {
@@ -94,13 +95,15 @@ your edits included.`,
 				return nil
 			}
 			fmt.Fprint(w, patch)
-			// Always with -C: git apply run in another directory leaves out the
-			// paths outside it and still exits 0.
+			// Both halves with -C: pasted elsewhere, jaira would read another
+			// board, and git apply leaves out paths outside its directory and
+			// still exits 0.
 			flag := ""
 			if boardName != "" {
 				flag = " --board " + boardName
 			}
-			fmt.Fprintf(os.Stderr, "jaira: to take this over and keep your edits: jaira lanes diff %s%s | git -C %q apply\n", l.ID, flag, root)
+			fmt.Fprintf(os.Stderr, "jaira: to take this over and keep your edits: jaira -C %s lanes diff %s%s | git -C %s apply\n",
+				singleQuote(s.Root), l.ID, flag, singleQuote(root))
 			return nil
 		},
 	}
@@ -108,6 +111,18 @@ your edits included.`,
 	return cmd
 }
 
+// mostlyCRLF goes by the line end most lines have: one stray CR must not turn
+// the whole patch.
+func mostlyCRLF(b []byte) bool {
+	return 2*bytes.Count(b, []byte("\r\n")) > bytes.Count(b, []byte("\n"))
+}
+
 func toCRLF(b []byte) []byte {
 	return bytes.ReplaceAll(bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))
+}
+
+// singleQuote quotes a path for pasting. Not shellQuote: its $'...' is bash's
+// alone, and plain sh and PowerShell take the $ as part of the path.
+func singleQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

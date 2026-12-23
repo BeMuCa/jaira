@@ -152,7 +152,18 @@ func TestLanesDiffPrintsACommandThatWorksAnywhere(t *testing.T) {
 	for _, crlf := range []bool{false, true} {
 		t.Run(fmt.Sprintf("crlf %v", crlf), func(t *testing.T) {
 			st := newStaleSetup(t)
-			mustWrite(t, filepath.Join(st.home, ".gitconfig"), []byte("[diff]\n\tcontext = 0\n\tnoprefix = true\n\tmnemonicPrefix = true\n[color]\n\tui = always\n"))
+			mustWrite(t, filepath.Join(st.home, ".gitconfig"), []byte("[diff]\n\tcontext = 0\n\tnoprefix = true\n\tmnemonicPrefix = true\n[color]\n\tui = always\n[core]\n\tattributesFile = ~/attributes\n"))
+			mustWrite(t, filepath.Join(st.home, "attributes"), []byte("*.md -diff\n"))
+			// A directory the shell would expand in anything but single quotes.
+			odd := filepath.Join(t.TempDir(), "a$HOME `b` it's")
+			if err := os.Rename(st.dir, odd); err != nil {
+				t.Fatal(err)
+			}
+			st.lan, st.dir = strings.Replace(st.lan, st.dir, odd, 1), odd
+			// The first command here refreshes the moved board; the next leaves the lane alone.
+			if out, err := runCLI(t, st.dir, "list"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
 			ends := func(b []byte) []byte {
 				if crlf {
 					return toCRLF(b)
@@ -162,7 +173,7 @@ func TestLanesDiffPrintsACommandThatWorksAnywhere(t *testing.T) {
 			mustWrite(t, st.lan, ends(st.laneOld))
 			var patch string
 			_, stderr := captureStdio(t, func() { patch, _ = runCLI(t, st.dir, "lanes", "diff", "testing") })
-			_, line, ok := strings.Cut(stderr, "jaira lanes diff testing | ")
+			_, line, ok := strings.Cut(stderr, "jaira -C "+singleQuote(st.dir)+" lanes diff testing | ")
 			if !ok {
 				t.Fatalf("no command on stderr:\n%s", stderr)
 			}
@@ -175,5 +186,13 @@ func TestLanesDiffPrintsACommandThatWorksAnywhere(t *testing.T) {
 				t.Error("the lane is not the shipped version afterwards")
 			}
 		})
+	}
+}
+
+func TestOneStrayLineEndDoesNotTurnThePatch(t *testing.T) {
+	for in, want := range map[string]bool{"": false, "a\nb\nc\n": false, "a\r\nb\nc\n": false, "a\r\nb\r\nc\n": true, "a\r\nb\r\n": true} {
+		if got := mostlyCRLF([]byte(in)); got != want {
+			t.Errorf("mostlyCRLF(%q) = %v, want %v", in, got, want)
+		}
 	}
 }
