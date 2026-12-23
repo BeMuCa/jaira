@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T17:13:13Z
+updated-at: 2026-12-23T17:13:19Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -64,3 +64,4 @@ test-verdict: "pass: go test ./... RC=0, go test -race -count=1 ./core/role RC=0
 - **2026-12-23 16:42 · Sascha** — Ursache bestaetigt auf Windows (Git Bash 3.6.12): bash mit dem Lock auf fd 9, 8 ms nach dem mkdir getoetet -> der naechste perl-flock bekam den Lock nach 300,1 s. Das fork-Kind des getoeteten bash wartet FORK_WAIT_TIMEOUT (300 s, Cygwin fork.cc:32) auf sein Elternteil und haelt fd 9 offen. Trifft der Kill nicht den fork, sind es 0 s - darum Flake.
 - **2026-12-23 16:47 · Sascha** — Gemessen: neuer Test 10x hintereinander gruen auf echtem Windows 11 mit Git Bash (je ~20 s), 3x gruen unter Linux bei Last 42. DoD 2 (windows-latest) bleibt offen: ci.yaml faehrt Windows nur auf Pull Requests, die 3 Laeufe gehen erst dort.
 - **2026-12-23 16:48 · Sascha** — waiting: bug hunt (subagent) and full go test ./... behind the shared test lock since 17:48
+- **2026-12-23 17:13 · Sascha** — waiting: bug hunt (subagent, its test run queues behind the shared test lock) since 18:13; full suite done, green
