@@ -57,8 +57,8 @@ declare module 'claude-code' {
       paneTicket: string | null
       // The window's reports as it was opened on this view: how many of all
       // tickets' it shows, and which nobody had read before (filter.ts
-      // reportId).
-      reportsView: { shown: number; fresh: string[] }
+      // reportId). drawn moves when the store has something else to show.
+      reportsView: { shown: number; fresh: string[]; drawn: number }
       // Its Translate: the person's language, read when it opened (none: no
       // button); whether the translation is shown, a call is out, and how many
       // reports the last press could not translate.

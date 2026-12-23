@@ -49,6 +49,9 @@ type World = {
   answer: string
   model: string
   modelCalls: number
+  // The time limit each of those calls was given, and whether it ran out.
+  timeouts?: (number | undefined)[]
+  modelThrows?: boolean
   // The prompts the cheap model was handed, in order.
   prompts: string[]
   // The cheap model gives no answer: offline, or the call failed.
@@ -617,7 +620,9 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     w.prompts.push(prompt)
     if (w.modelDown) return { value: { isAnswered: false } } as never
     const text = w.translations === undefined || !prompt.startsWith('Translate each text') ? w.model : JSON.stringify((JSON.parse(prompt.slice(prompt.lastIndexOf('\n') + 1)) as string[]).map(x => w.translations![x] ?? x))
+    ;(w.timeouts ??= []).push((e as { timeoutMs?: number }).timeoutMs)
     if (w.modelHeld) await new Promise<void>(go => w.modelHeld!.push(go))
+    if (w.modelThrows) throw new Error('no answer in time')
     return { value: { isAnswered: true, text, usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } }
   })
   return w
@@ -6054,6 +6059,65 @@ describe('the Reports window (DY4JXP)', () => {
     await w.clock.settle()
     expect(await text(pane)).toContain('zweiter')
     expect(w.modelCalls).toBe(1)
+  })
+
+  for (const [where, open_] of [['the ticket', 'reports-T8QS1Y'], ['all', 'reports-all']] as const) {
+    test(`a report that arrives while the window shows ${where} is drawn like the others: new, read, translated`, async ($, on) => {
+      const w = world(on, { store: { [KEY('T8QS1Y')]: [kept(1, 'old one', { seen: true })] } })
+      w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+      w.model = said('auf Deutsch')
+      const pane = await open($)
+      await pane.press({ key: open_ })
+      await pane.press({ key: 'reports-translate' })
+      expect(w.modelCalls).toBe(1)
+      await $.session.receive({ origin: { kind: 'peer' } as never, text: 'T8QS1Y: testing done. Waiting: bug hunt agent.' })
+      await w.clock.advance(1)
+      await w.clock.settle()
+      expect((await text(pane)).match(/ · new/g)).toHaveLength(1)
+      expect((await text(pane)).match(/auf Deutsch/g)).toHaveLength(2)
+      expect(w.modelCalls).toBe(2)
+      expect(reportsOf(w, 'T8QS1Y').every(r => r.seen)).toBe(true)
+      expect(await drawn($)).not.toContain('Held back:')
+      // Another session's report shows at the next minute.
+      w.store.set(KEY('T8QS1Y'), [kept(59, 'from elsewhere'), ...reportsOf(w, 'T8QS1Y')])
+      await w.clock.advance(60_000)
+      await w.clock.settle()
+      expect((await text(pane)).match(/ · new/g)).toHaveLength(2)
+      expect(w.modelCalls).toBe(3)
+      // Closed, it reads nothing any more.
+      await pane.press({ key: 'ticket-close' })
+      w.store.set(KEY('T8QS1Y'), [kept(59, 'unseen'), ...reportsOf(w, 'T8QS1Y')])
+      await w.clock.advance(60_000)
+      await w.clock.settle()
+      expect(reportsOf(w, 'T8QS1Y')[0]!.seen).toBeUndefined()
+    })
+  }
+
+  test('the open list counts a report that arrives, and reads nothing', async ($, on) => {
+    const w = world(on, { store: { [KEY('T8QS1Y')]: [kept(1, 'old one', { seen: true })] } })
+    const pane = await open($)
+    await $.session.receive({ origin: { kind: 'peer' } as never, text: 'T8QS1Y: testing done. Waiting: bug hunt agent.' })
+    await w.clock.advance(1)
+    await w.clock.settle()
+    expect(await text(pane)).toContain('2 reports, 1 new')
+    expect(reportsOf(w, 'T8QS1Y')[0]!.seen).toBeUndefined()
+  })
+
+  test('every Translate has a time limit, so a model that never answers counts as failed', async ($, on) => {
+    const w = world(on, { store: TWO })
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+    w.modelHeld = []
+    const pane = await open($)
+    await pane.press({ key: 'reports-K7P2QX' })
+    void pane.press({ key: 'reports-translate' })
+    await w.clock.settle()
+    expect(w.timeouts).toEqual([90_000])
+    // What the engine does at the limit: it throws.
+    w.modelThrows = true
+    w.modelHeld.shift()!()
+    await w.clock.settle()
+    expect(await text(pane)).toContain('could not be translated')
+    expect((await pane.find({ key: 'reports-translate' }))?.props.label).toBe('Translate')
   })
 
   test('no language set: no Translate', async ($, on) => {

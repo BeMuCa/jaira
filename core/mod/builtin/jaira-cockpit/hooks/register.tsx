@@ -57,7 +57,7 @@ const givingAtom = atom({ plugin: 'jaira-cockpit', key: 'giving' } as const, nul
 const choosingAtom = atom({ plugin: 'jaira-cockpit', key: 'choosing' } as const, null)
 const seenAtom = atom({ plugin: 'jaira-cockpit', key: 'seen' } as const, null)
 const paneAtom = atom({ plugin: 'jaira-cockpit', key: 'paneTicket' } as const, null)
-const reportsViewAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsView' } as const, { shown: REPORTS_SHOWN, fresh: [] })
+const reportsViewAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsView' } as const, { shown: REPORTS_SHOWN, fresh: [], drawn: 0 })
 const reportsShownAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsShown' } as const, { on: false, busy: false, failed: 0 })
 const minuteAtom = atom({ plugin: 'jaira-cockpit', key: 'minute' } as const, 0)
 const heldAtom = atom({ plugin: 'jaira-cockpit', key: 'held' } as const, [])
@@ -304,8 +304,8 @@ async function setLast($: EngineInterface, key: string, value: unknown): Promise
   await $.store.set(key, value)
 }
 
-function keep($: EngineInterface, ticket: string, report: Report): Promise<void> {
-  return locked(async () => {
+async function keep($: EngineInterface, ticket: string, report: Report): Promise<void> {
+  await locked(async () => {
     const root = await project($)
     const key = keyOf(root, ticket)
     const before = await stored($, key)
@@ -316,6 +316,7 @@ function keep($: EngineInterface, ticket: string, report: Report): Promise<void>
     const tickets = projectKeys(await $.store.keys(), root)
     for (const old of tickets.slice(0, Math.max(0, tickets.length - TICKETS))) await $.store.delete(old)
   })
+  if (reportsOpen) $.clock.after(0, () => void followReports($))
 }
 
 // What becomes of an agent's message: `held` names its ticket, and the message
@@ -496,25 +497,49 @@ async function refreshHeld($: EngineInterface): Promise<void> {
 // the original.
 async function openReports($: EngineInterface, view: string | null, shown = REPORTS_SHOWN): Promise<void> {
   const language = languageOf(await settingsJson($))
-  const { reports } = await reportsOf($, view, shown)
-  const before = await read($, paneAtom)
-  const seen = await read($, reportsViewAtom)
   // More of the same view keeps what it marked new and its translation.
-  const isMore = view !== null && view === before && shown > REPORTS_SHOWN
-  const fresh = reports.filter(x => isUnread(x.report)).map(x => reportId(x.ticket, x.report))
-  await update($, reportsViewAtom, () => ({ shown, fresh: isMore ? [...seen.fresh, ...fresh] : fresh }))
+  const isMore = view !== null && view === (await read($, paneAtom)) && shown > REPORTS_SHOWN
+  await update($, reportsViewAtom, v => ({ shown, fresh: isMore ? v.fresh : [], drawn: v.drawn + 1 }))
   await update($, reportsShownAtom, s => ({ ...(language !== undefined ? { language } : {}), on: isMore && s.on, busy: false, failed: 0 }))
   reportsPress++
   await update($, paneAtom, () => view)
   const title = view === null || view === ALL_REPORTS ? t.paneReports : t.paneTitle(view)
   const opened = await $.ui.open({ id: PANE, title, focus: true, closeOnEscape: true })
+  reportsOpen = opened.isPlaced
   if (!opened.isPlaced) return $.ui.toast(t.noRoomReports)
-  const unread = new Set(reports.filter(x => x.report.seen !== true).map(x => reportId(x.ticket, x.report)))
-  if (unread.size > 0) {
-    await changeReports($, (ticket, r) => (unread.has(reportId(ticket, r)) ? { ...r, seen: true } : r))
-    await refreshHeld($)
-  }
-  if (isMore && (await read($, reportsShownAtom)).on) await translateReports($)
+  await readShown($)
+  if ((await read($, reportsShownAtom)).on) await translateReports($)
+}
+
+// What the window shows is read, and marked new for as long as this view
+// stands; true where there was something nobody had read.
+async function readShown($: EngineInterface): Promise<boolean> {
+  const { reports } = await reportsOf($, await read($, paneAtom), (await read($, reportsViewAtom)).shown)
+  const unread = reports.filter(x => x.report.seen !== true)
+  const fresh = unread.filter(x => isUnread(x.report)).map(x => reportId(x.ticket, x.report))
+  await update($, reportsViewAtom, v => ({ ...v, fresh: [...v.fresh, ...fresh], drawn: v.drawn + 1 }))
+  if (unread.length === 0) return false
+  const ids = new Set(unread.map(x => reportId(x.ticket, x.report)))
+  await changeReports($, (ticket, r) => (ids.has(reportId(ticket, r)) ? { ...r, seen: true } : r))
+  await refreshHeld($)
+  return true
+}
+
+// Whether the Reports window is on screen: placed by its open, until it
+// closes. A report that comes in meanwhile - kept by this session, or by
+// another, seen at the next minute - is drawn into it like those it opened
+// with: new, read, and translated while the translation is shown.
+let reportsOpen = false
+async function followReports($: EngineInterface): Promise<void> {
+  if (!reportsOpen || !(await readShown($))) return
+  if (!(await read($, reportsShownAtom)).on) return
+  reportsPress++
+  await translateReports($)
+}
+
+function closeReports($: EngineInterface): void {
+  reportsOpen = false
+  void $.ui.close({ id: PANE })
 }
 
 // Best-effort: a store that cannot be read shows no reports.
@@ -2311,11 +2336,13 @@ async function rephrased($: EngineInterface, key: string, language: string, text
   return shown
 }
 
-// The cheap model's answer as n texts; undefined where the call fails or the
-// answer does not fit.
+// The cheap model's answer as n texts; undefined where the call fails, gives no
+// answer in time, or the answer does not fit. The longest report takes about a
+// minute.
+const TRANSLATE_TIMEOUT_MS = 90_000
 async function askHaiku($: EngineInterface, prompt: string, n: number, maxTokens: number, keepsLines = false): Promise<string[] | undefined> {
   try {
-    const result = await $.model.complete({ model: 'haiku', prompt, maxTokens })
+    const result = await $.model.complete({ model: 'haiku', prompt, maxTokens, timeoutMs: TRANSLATE_TIMEOUT_MS })
     return result.isAnswered ? rephrasedOf(result.text, n, keepsLines) : undefined
   } catch {
     return undefined
@@ -3357,6 +3384,7 @@ export const register: Register = (on, options) => {
     $.clock.every(60_000, () => {
       void eachMinute($, threshold, nudgeLimit)
       void refreshHeld($)
+      void followReports($)
       void refreshPrs($)
       void syncThreads($)
       void refreshCache($)
@@ -4025,6 +4053,7 @@ export const register: Register = (on, options) => {
       overviewOpen = false
       stopFrames()
     }
+    if (e.id === PANE) reportsOpen = false
     // Closed by key: what a press still has to say no longer fits in it.
     if (e.id === ACCEPTANCE) await update($, givingAtom, () => null)
     return next(e)
@@ -4079,7 +4108,7 @@ export const register: Register = (on, options) => {
     const { language, on: isOn, busy, failed } = await read($, reportsShownAtom)
     const { Box, Button, Text } = $.ui.resolve(e)
     const { reports, older, tickets } = await reportsOf($, view, shown)
-    const close = { key: 'ticket-close', label: t.close, onPress: () => void $.ui.close({ id: PANE }) }
+    const close = { key: 'ticket-close', label: t.close, onPress: () => closeReports($) }
     if (view === null) {
       return (
         <Box flexDirection="column">
@@ -4116,7 +4145,7 @@ export const register: Register = (on, options) => {
         {reports.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : null}
         {reports.map(({ ticket, report: r }, i) => (
           <Box key={`r-${i}`} flexDirection="column">
-            <Text dimColor>── {isAll ? <Text bold>{ticket} · </Text> : null}{stamp(r.at)} · {r.origin}{r.held === true ? ` · ${heldLabel(r)}` : ''}{isNew.has(reportId(ticket, r)) ? <Text bold color="warning"> · {t.reportNew}</Text> : null} ──</Text>
+            <Text dimColor>── {isAll ? <Text bold>{ticket} · </Text> : null}{stamp(r.at)} · {r.origin}{r.held === true ? ` · ${heldLabel(r)}` : ''}{isUnread(r) || isNew.has(reportId(ticket, r)) ? <Text bold color="warning"> · {t.reportNew}</Text> : null} ──</Text>
             <Text>{isOn && r.translated?.language === language ? r.translated!.text : body(r.text)}</Text>
           </Box>
         ))}

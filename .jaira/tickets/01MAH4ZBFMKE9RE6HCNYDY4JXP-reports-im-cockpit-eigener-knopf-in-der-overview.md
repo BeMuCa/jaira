@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T09:51:00Z
-updated-at: 2026-12-23T10:32:10Z
+updated-at: 2026-12-23T10:37:03Z
 updated-by: Sascha
 claimed-by: NX2CFP-3279207
 claimed-at: 2026-12-23T10:11:18Z
@@ -27,10 +27,13 @@ outcome-what: "Reports-Knopf im Kopf der Overview oeffnet ein Fenster: Liste der
 outcome-why: "Das Fenster war nur ueber 'Held back:' erreichbar und danach nicht wiederzufinden, die Berichte standen in drei Sprachen, und das Band war zu hoch."
 outcome-resolves: "Die Person findet die Berichte jederzeit wieder, je Ticket oder alle, und liest sie in ihrer Sprache; das Band braucht 2 statt 6 bis 7 Zeilen."
 review-summary: none
-round: 3
-back-from: optimize
+round: 4
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "made readReports' isTold required (its default lost its last caller); left reportsOf building the ticket list for every view (twenty tickets, cheap) and the two noRoom texts of the other panes alone"
+test-verdict: "pass: whole cockpit suite green in 4 shards (exit 0), go build/vet and core/mod, core/release tests green; DoD 1-9 checked in the tree; live in a terminal: list, one ticket, all, Translate with Haiku, back, band measured at 80/120/200 columns; a store that refuses the translation leaves the original and says so; a report arriving while the model is asked and the translation both land"
+hunt-verdict: "fail: a report arriving while the window is open shows without 'new', unread and untranslated; a model call that never answers leaves 'translating' for good"
 ---
 
 # Reports im Cockpit: eigener Knopf in der Overview, je Ticket oder alle, mit Uebersetzung auf Knopfdruck
@@ -77,3 +80,9 @@ texts.ts reportsNone: the same sentence as filterWords.none - use that one
 texts.ts overviewWords.reports: the same word as t.paneReports, which overview-pane.tsx can import - use that one
 types/index.d.ts theirsOpen, texts.ts head comment, register.tsx head comment: still say the band shows the teammates' tickets, that only the Acceptance pane translates, and 'the pane per ticket' - say what is true now
 - **2026-12-23 10:32 · Sascha** — optimize round 1: openReports marks only what it shows as 'new', so a line the cockpit kept about the person's own press stays unread for /cockpit report, unlike before; mark every report shown. Not a cleanup, so back once.
+- **2026-12-23 10:32 · Sascha** — waiting: full test run and bug hunt (background agents of this session) since 11:32
+- **2026-12-23 10:35 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:497 (openReports) with :4076 (render of the Reports window) - class: a report that comes in while the window is open. 'new', 'read' and the translation are worked out once in openReports, but the render reads the store afresh, so the next redraw (within a minute, the board refresh) draws the report without all three; example: T8QS1Y's reports (or All reports) open and translated, a held-back report arrives: it stands on top as written, without 'new', under a button that says 'Original'; it is not marked read, so the band still says 'Held back: T8QS1Y 1'. The person cannot tell it from one read before. Before this change the render itself marked it read (readReports). Same cause: the open list is not redrawn at all and still says '1 report' a minute later while the store has two; ran: scratch tests on a copy of the mod, session.receive with the window open, clock +60 s (one ticket and All: no ' · new', seen unset; list: old count)
+- **2026-12-23 10:35 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2316 (askHaiku) with :584 (translateReport) - edge. class: a model call that never answers; $.model.complete has no timeout unless timeoutMs is given, and none is (filedBy gives one). example: the call for one report hangs: the window says 'translating…' for good and no sentence says it failed; closing the view, coming back and pressing Translate again asks nothing, because translatingReports still holds the hung call, until the mod is reloaded. The Acceptance pane's Translate had no timeout before either, but asks again on the next press; the questions pane (translateAsks) stays busy the same way, that part is older; ran: scratch test, model held, clock +1 h, window left and opened again, Translate pressed (still 'translating…', 1 model call in all)
+- **2026-12-23 10:35 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), as notes on DY4JXP | read whole: board.ts, filter.ts, overview-pane.tsx, register.tsx, texts.ts, types/index.d.ts, release note; tests/board.test.ts not whole: its helpers and the Reports and 'still at work' tests only | not checked: the full test suite was not run, no live terminal; the hunter had seen the ticket's text before starting (jaira show ran beside loading the role), so the eyes were not fully fresh
+- **2026-12-23 10:35 · Sascha** — bughunt: done at 764b2c5e0 - 2 findings (2 change, 0 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/DY4JXP.md
+- **2026-12-23 10:37 · Sascha** — fix after the hunt: what the window shows is worked out in one place (readShown), run when it opens, when this session keeps a report and each minute while it is open; every Translate has a 90 s limit, the older two panes too, since they share askHaiku
