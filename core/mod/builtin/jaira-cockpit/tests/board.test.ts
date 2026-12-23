@@ -547,9 +547,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     }
     if (cmd === 'jaira' && args[0] === 'show') {
       const status = (w.tickets.find(x => (x as { handle: string }).handle === args[1]) as { status?: string } | undefined)?.status
+      const isListed = [w, ...Object.values(w.boards)].some(b => b.tickets.some(x => (x as { handle: string }).handle === args[1]))
       const disk = args[1] === (w.diskId ?? 'MG677R') ? w.disk[here] : undefined
       const file = disk === 'ref-only' ? {} : { path: `${e.init?.cwd ?? ''}/.jaira/tickets/01${args[1]}-cache-key.md` }
-      return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ handle: args[1], body: w.bodies[args[1]!] ?? '', ...(status !== undefined ? { status, board: '' } : {}), ...w.shows[args[1]!], 'on-ref-only': disk === 'ref-only', 'behind-ref': disk === 'behind', ...file }))
+      return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ handle: args[1], filed_away: isListed ? '' : `/repo/.jaira/logbook/x/${args[1]}.md`, body: w.bodies[args[1]!] ?? '', ...(status !== undefined ? { status, board: '' } : {}), ...w.shows[args[1]!], 'on-ref-only': disk === 'ref-only', 'behind-ref': disk === 'behind', ...file }))
     }
     if (cmd === 'git' && args[0] === 'rev-parse' && args[1] === '--abbrev-ref') return w.originHead === undefined ? { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } } : ok(`${w.originHead}\n`)
     if (cmd === 'git' && args[0] === 'rev-parse') return ok('/repo/.git\n')
@@ -7035,6 +7036,15 @@ describe('a repository with several boards', () => {
     expect((await $.command.run(typed('workers'))).text).toContain('V1V1V1 · draft (video) · worker')
   })
 
+  test('/cockpit workers names a board that could not be read', async ($, on) => {
+    const w = world(on, { herdr: true })
+    video(w)
+    w.tabs = [{ tab_id: 'w1:t1', label: 'V1V1V1/worker', agent_status: 'working' }]
+    delete w.boards.video!.lanes
+    await startSession($)
+    expect((await $.command.run(typed('workers'))).text).toContain('Board video could not be read: jaira lanes: jaira: unknown flag: --board')
+  })
+
   const UNREAD: { name: string; set: (w: World) => void; says: string[]; shows: string[] }[] = [
     { name: 'another one', set: w => { delete w.boards.video!.lanes }, says: ['Board video could not be read: jaira lanes: jaira: unknown flag: --board'], shows: ['T8QS1Y'] },
     { name: 'the default one', set: w => { w.listFails = true }, says: ['Board default could not be read: jaira list: jaira: timed out'], shows: ['V1V1V1'] },
@@ -7108,9 +7118,11 @@ describe('a repository with several boards', () => {
   const UNLISTED: { name: string; set: (w: World) => void; says?: string }[] = [
     { name: 'on a board this checkout does not have', set: w => { w.showFails = { XXXXXX: { exitCode: 2, stderr: JSON.stringify({ error: { code: 2, message: 'no such board "video"; boards here: default', reason: 'no_such_board' } }) } } }, says: 'XXXXXX may still be open: jaira show: no such board "video"; boards here: default' },
     { name: 'jaira gives no answer for', set: w => { w.showFails = { XXXXXX: { exitCode: 1, stderr: 'jaira: timed out' } } }, says: 'XXXXXX may still be open: jaira show: jaira: timed out' },
-    { name: 'jaira does not know', set: w => { w.showFails = { XXXXXX: { exitCode: 5, stderr: 'jaira: not found' } } } },
+    { name: 'whose file here is damaged, or that is no ticket', set: w => { w.showFails = { XXXXXX: { exitCode: 5, stderr: JSON.stringify({ error: { code: 5, message: 'ticket: not found: XXXXXX', reason: 'not_found' } }) } } }, says: 'XXXXXX may still be open: jaira show: ticket: not found: XXXXXX' },
+    { name: 'jaira shows and no board lists', set: w => { w.shows.XXXXXX = { status: 'todo', filed_away: '' } }, says: 'XXXXXX may still be open: no board lists it' },
     { name: 'filed away, on a jaira without boards', set: w => { w.boardsFail = NO_COMMAND } },
     { name: 'filed away, with a board unread', set: w => { w.shows.XXXXXX = { status: 'done', filed_away: 'logbook' }; w.boards.video = { tickets: [] } } },
+    { name: 'filed away', set: () => {} },
   ]
   for (const c of UNLISTED) {
     test(`Accept with a ticket of the branch ${c.name}: ${c.says === undefined ? 'the pull request opens' : 'none opens, and it says why'}`, async ($, on) => {

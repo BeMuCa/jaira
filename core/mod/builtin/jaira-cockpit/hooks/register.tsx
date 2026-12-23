@@ -746,6 +746,8 @@ async function readBoards($: EngineInterface, dir: string, o: { next?: boolean; 
   return { boards: [first, ...others].filter(b => b !== undefined), missing }
 }
 
+const unread = (m: Missing) => overviewWords.boardUnread(m.name, m.why)
+
 // What a failed jaira said, in one line.
 const saidBy = (r: Awaited<ReturnType<typeof run>>) => errorOf(output(r)).message || 'no reason given'
 
@@ -1476,17 +1478,17 @@ async function pullTarget($: EngineInterface, repoDir: string): Promise<Target |
 // The step is the same 'pr' and `land` says which of the two it is.
 type Decided = { step: StepAfterAccept; branch?: string; hint: string; land?: boolean; pending?: string[]; has?: boolean }
 
-// Which tickets no board lists may still be open, each with why: jaira itself
-// is asked. One filed away, or that it does not know, is past done. One on a
-// board that could not be read, or that this checkout does not have - the
-// branch may bring it - is not, nor is one jaira gives no answer for.
+// Which tickets no board lists may still be open, each with why. Past done is
+// only what jaira itself says is filed away, as 'jaira roles pr-gate' has it.
+// Everything else holds: a ticket on a board not read or not in this checkout,
+// one whose file here is damaged - jaira then finds none - and a scope that is
+// no ticket.
 async function doubtsOf($: EngineInterface, dir: string, ids: readonly string[], missing: readonly Missing[]): Promise<string[]> {
   const doubts = await Promise.all(ids.map(async id => {
     const shown = await run($, ['jaira', 'show', id, '--json'], dir, 30_000)
-    if (shown?.exitCode === 5) return []
     if (shown?.exitCode !== 0) return [t.mayBePending(id, `jaira show: ${saidBy(shown)}`)]
-    const isFiled = (parse<{ filed_away?: string }>(withoutWarnings(shown.stdout))?.filed_away ?? '') !== ''
-    return isFiled || missing.length === 0 ? [] : [t.mayBePending(id, missing.map(m => overviewWords.boardUnread(m.name, m.why)).join('; '))]
+    if (parse<{ filed_away?: string }>(withoutWarnings(shown.stdout))?.filed_away) return []
+    return [t.mayBePending(id, missing.map(unread).join('; ') || t.onNoList)]
   }))
   return doubts.flat()
 }
@@ -2861,7 +2863,7 @@ async function workers($: EngineInterface, share: number): Promise<string> {
   // A worker asking never looked for the board: it draws nothing.
   if (board === undefined) board = await findBoard($)
   if (board === null) return [self, t.workersNoBoard].filter(Boolean).join('\n')
-  const { boards } = await readBoards($, board.dir)
+  const { boards, missing } = await readBoards($, board.dir)
   const bin = await herdr($)
   const tabs = bin === undefined ? undefined : await run($, [bin, 'tab', 'list'], board.dir)
   const lines = workerLines({
@@ -2872,7 +2874,7 @@ async function workers($: EngineInterface, share: number): Promise<string> {
     now: await $.clock.now(),
     share,
   })
-  return [self, lines.length === 0 ? t.workersNone : t.workersTitle, ...lines].filter(Boolean).join('\n')
+  return [self, lines.length === 0 ? t.workersNone : t.workersTitle, ...lines, ...missing.map(unread)].filter(Boolean).join('\n')
 }
 
 // ── context, cache, what was used ──────────────────────────────────────────
