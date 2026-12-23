@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-23T23:26:21Z
+updated-at: 2026-12-23T23:26:25Z
 updated-by: Sascha
 ---
 
@@ -36,6 +36,7 @@ updated-by: Sascha
 - [ ] Ein Handy wird nur mit einem Einmalcode registriert, den die Person am Rechner anfordert; der Code verfaellt nach wenigen Minuten und Versuchen; registrierte Handys lassen sich auflisten und entfernen; Test
 - [ ] Das Cockpit prueft die Unterschrift selbst noch einmal, bevor es ausfuehrt, fuehrt jede Entscheidung hoechstens einmal aus und schreibt Ergebnis oder Grund der Weigerung zurueck; Test
 - [ ] Hat sich das Ticket seit dem Anzeigen geaendert (Lane, Commit, Notizen), wird nichts ausgefuehrt und die Seite sagt es; laeuft kein Cockpit, bleibt die Entscheidung liegen und die Seite sagt es; Test
+- [ ] Ohne --allow-host und ohne registrierten Passkey aendert sich an jaira web nichts; Hilfe, Release-Notiz und kurze Anleitung nennen auch die bekannte Grenze (jaira move --force)
 
 ## Options
 
