@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:17:05Z
+updated-at: 2026-12-23T17:17:07Z
 updated-by: Berk
 outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
 outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
@@ -41,7 +41,14 @@ round: 10
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: "none"
+review-gaps: |-
+  note: edge: graph.go:335 boxWidth has no upper bound - one lane name longer than the window (about 72 letters at 80 columns) now cuts the right side of every box, and from about 150 letters the counts are out of view too; before, only that lane's own box was affected. Needs a rule (a cap or a shortened name), so not a quick fix
+  note: edge: graph.go:316 the rail limit text counts as graph width - a long text (loops with different limits name their lanes) can switch to scrolling although the lanes fit; known from the round-4 review, unchanged
+  note: edge: graph.go:529 and 541 a loop from or to the stick-figure lane would end under the arrow, not at the figure; no shipped lane does this; known from the round-4 review, unchanged
+  note: limit: DoD 18 says not wider than the longest name - on a board with very short names a longer tier line, agent row or count still widens all boxes, or it would be cut; does not happen with the default lane names
+  note: limit: the stick-figure lane's own name does not count for the width, because it is not drawn in a box
+  note: limit: the default board still scrolls below about 182 columns
+  note: elsewhere: core/release/notes/WFHPZT.md:1-2 (ticket WFHPZT, unreleased) still tells users that v opens the graph, against this ticket's own note that v does nothing; a person decides
 test-verdict: "pass at 4d52a4bdb: go build/vet RC=0; go test -race -p 1 -count=1 ./internal/tui ./core/role ./core/shipped all ok; DoD 18 and 19 verified in code, tests and in the running binary at 160x45, 120x35, 80x24 (jaira-reports/2026-12-23/t00f1k-v4): every box 15 columns, plain boxes 7 lines, agent blocks 3; short-window fallback covered by TestGraphArrowsMeetBoxesInTheMiddle; the change writes nothing, so no two-writers pass; DoD 6 left for the person"
 hunt-verdict: "pass: bughunt done at 4d52a4bdb, 1 change (edge, no blocker: a lane name longer than the terminal clips every box, a consequence of the one-width rule of DoD 18), 0 pre-existing"
 review-verdict: "pass (accept) - every DoD 10-17 item met in code and tests, no crash/wrong count/data loss; DoD 6 (seen by a person) open as intended"
