@@ -16,9 +16,9 @@ related: []
 commits:
   - a780e3fca9d45d977c7495252e356612ee0ebc1c
 created-at: 2026-10-23T15:26:09Z
-updated-at: 2026-11-23T01:11:07Z
+updated-at: 2026-12-23T17:05:58Z
 assignee: BeMuCa
-updated-by: BeMuCa
+updated-by: Berk
 claimed-by: ""
 claimed-at: ""
 outcome-what: "Vier Rollen-Skills (jaira-worker, jaira-dispatcher, jaira-role-lane, jaira-role-acceptance) bekommen je einen Absatz: ein Ergebnis fuer eine Person (Vergleichsseite, Bericht, Screenshot, Abnahmeseite) liegt unter <repo>/.jaira/deliverables/<ticket-handle>/, nie unter /tmp oder im Scratchpad, und der Pfad kommt per jaira note ans Ticket. Release-Notiz core/release/notes/SZFTQD.md."
@@ -67,3 +67,4 @@ Left alone: four verbatim copies (the brief asks for one paragraph per skill); t
 - **2026-10-27 00:20 · BeMuCa** — Driver: an human gegeben, weil critique (pass 1) eine echte Entscheidung fand (Ablageort, siehe question). Funde 1-4 sind klar und warten auf in-progress, damit die vier Absaetze nur einmal angefasst werden. Ticket-Datei bleibt untracked im Worktree; der naechste Code-Commit nimmt sie mit. Hinweis: mehrere Schreibvorgaenge meldeten 'was not sent: BeMuCa wrote it first' - der Ref hing hinter der Datei.
 - **2026-10-27 20:53 · BeMuCa** — Aus O6 (27.10.2026): nicht nur Ergebnisse fuer eine Person, auch Session-Zustand lag unter /tmp und ging mit dem WSL-Absturz verloren - Backup-Bundle, SHA-Map der History-Umschreibung, review-check-Dateien. Welcher stabile Pfad auch immer gewaehlt wird: er muss auch fuer solche Zwischenstaende eines Drivers gelten, nicht nur fuer Deliverables.
 - **2026-11-23 01:11 · BeMuCa** — Entscheidung Berk 2026-11-23: Variante (a). Ergebnisse fuer eine Person liegen unter <repo>/.jaira/deliverables/<ID>/, gitignored (core/board/gitignore.go neben /.jaira/lanes/), und verschwinden mit dem Worktree. Begruendung: Ziel der erzeugten Arbeit ist, das Ticket nach done zu bringen; danach braucht niemand die Seite mehr. Das Board-Setting 'deliverables' wird nicht gebaut - die Rollen nennen nur den festen Pfad. Danach die Funde 1-4 aus review-summary.
+- **2026-12-23 17:05 · Berk** — Berk 23.12.2026: findet ~/jaira-reports/<datum>/ sehr gut, weil alle Artefakte an einem Ort liegen, und will es fuer jedes Projekt: ~/jaira-reports/<projekt-name>/<datum>/... mit einem festen Projektnamen. Das widerspricht seiner Entscheidung vom 23.11. (Variante a: <repo>/.jaira/deliverables/<ID>/, gitignored, verschwindet mit dem Worktree). Offen: welche gilt. Zum Namen: der Ordnername taugt nicht, jeder Worktree heisst anders (~/.jaira/state hat fuer dieses eine Repo ueber 30 Ordner jAIra-<id>-<hash>); RepoStateDir (core/ticket/store.go) ist fuer alle Worktrees gleich, haengt aber am Pfad des Checkouts.
