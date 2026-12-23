@@ -82,13 +82,16 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			}
 			// Sent before read, for every worktree of this clone: a write that
 			// found no network is what makes the remote's answer wrong.
-			sent, err := refs.FlushAll()
+			sent, others, err := refs.FlushAll()
+			if !background {
+				printReports(sent)
+				warnOtherTrees(others)
+			}
 			if err != nil {
 				return err
 			}
 			var taken []*refsync.Pulled
 			if !background {
-				printReports(sent)
 				tellLostRaces(true)
 				// Only here, where somebody asked for it: it replaces what
 				// the refused command wrote into the file.

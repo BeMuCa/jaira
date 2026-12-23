@@ -1479,16 +1479,34 @@ async function pullTarget($: EngineInterface, repoDir: string): Promise<Target |
 // The step is the same 'pr' and `land` says which of the two it is.
 type Decided = { step: StepAfterAccept; branch?: string; hint: string; land?: boolean; pending?: string[]; has?: boolean }
 
+// The logbook files of these tickets as they lie on disk in the branch's
+// worktree: a restore takes the file away there before any commit says so.
+// Without a worktree, as the branch holds them.
+async function logbookOf($: EngineInterface, dir: string, branch: string, porcelain: string, ids: readonly string[]): Promise<string> {
+  const wt = worktreeOfBranch(porcelain, branch)
+  const isThere = async (path: string) => await $.fs.exists(path).catch(() => false)
+  if (wt === undefined || !(await isThere(wt))) {
+    const held = await run($, ['git', 'ls-tree', '-r', '--name-only', branch, '.jaira/logbook'], dir)
+    return held?.exitCode === 0 ? held.stdout : ''
+  }
+  const listed = await run($, ['git', 'ls-files', '-z', '--cached', '--others', '--', ':(glob)**/.jaira/logbook/**'], wt)
+  const files = (listed?.exitCode === 0 ? listed.stdout : '').split('\0').filter(f => ids.some(id => inLogbook(f, id)))
+  const onDisk = await Promise.all(files.map(f => isThere(`${wt}/${f}`)))
+  return files.filter((_, i) => onDisk[i]).join('\n')
+}
+
 // Which tickets no board lists may still be open, each with why. Past done is
 // only what is in the logbook, as 'jaira roles pr-gate' has it: a rejected
 // ticket is filed away too, in the archive, and holds.
+// Where jaira has no answer, the branch's logbook files (logbook) give it: this
+// checkout may not have the file yet, or no longer the ticket's board.
 // Everything else holds: a ticket on a board not read or not in this checkout,
 // one whose file here is damaged - jaira then finds none - and a scope that is
 // no ticket.
-async function doubtsOf($: EngineInterface, dir: string, ids: readonly string[], missing: readonly Missing[]): Promise<string[]> {
+async function doubtsOf($: EngineInterface, dir: string, ids: readonly string[], logbook: string, missing: readonly Missing[]): Promise<string[]> {
   const doubts = await Promise.all(ids.map(async id => {
     const shown = await run($, ['jaira', 'show', id, '--json'], dir, 30_000)
-    if (shown?.exitCode !== 0) return [t.mayBePending(id, `jaira show: ${saidBy(shown)}`)]
+    if (shown?.exitCode !== 0) return inLogbook(logbook, id) ? [] : [t.mayBePending(id, `jaira show: ${saidBy(shown)}`)]
     const away = parse<{ filed_away?: string }>(withoutWarnings(shown.stdout))?.filed_away
     if (away) return inLogbook(away, id) ? [] : [t.isRejected(id)]
     return [t.mayBePending(id, missing.map(unread).join('; ') || t.onNoList)]
@@ -1523,12 +1541,10 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   const ahead = subjects.stdout.split('\n').filter(Boolean).length
   if (ahead === 0) return { step: 'none', branch, hint: '' }
   const { boards, missing } = await readBoards($, b.dir, { timeoutMs: 30_000 })
-  // Filed on the branch is done, whatever this checkout still has of it.
-  const logbook = await run($, ['git', 'ls-tree', '-r', '--name-only', branch, '.jaira/logbook'], b.dir)
-  const paths = logbook?.exitCode === 0 ? logbook.stdout : ''
-  const { pending, unknown } = pendingOf(boards, ticketsNamed(subjects.stdout).filter(x => !inLogbook(paths, x)), when)
+  const { pending, unknown } = pendingOf(boards, ticketsNamed(subjects.stdout), when)
   if (pending.length > 0) return { step: stepAfterAccept(ahead, pending, false), branch, hint: land ? t.landWaits(branch, pending) : t.prWaits(branch, pending), land, pending }
-  const doubts = await doubtsOf($, b.dir, unknown, missing)
+  const logbook = unknown.length === 0 ? '' : await logbookOf($, b.dir, branch, porcelain, unknown)
+  const doubts = await doubtsOf($, b.dir, unknown, logbook, missing)
   if (doubts.length > 0) return doubts.join('\n')
   if (land && typeof asked === 'string') return t.cannotLand(asked)
   if (land && target === undefined) {

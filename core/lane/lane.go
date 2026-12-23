@@ -214,6 +214,9 @@ type Set struct {
 	// is not installed, for instance) so the caller can surface them without
 	// failing to draw a board.
 	Warnings []string
+	// newTickets is the board's rule for new tickets, lane id to the fields it
+	// needs; nil when the board has written none. See TakesNew.
+	newTickets map[string][]string
 }
 
 // Get returns a lane by ID.
@@ -279,7 +282,8 @@ func (s *Set) Terminal() *Lane {
 	return nil
 }
 
-// Default is the lane new tickets enter.
+// Default is the board's entry lane: where new tickets go unless the board
+// says otherwise (see NewTicketLane).
 func (s *Set) Default() *Lane {
 	if l, ok := s.byID["backlog"]; ok {
 		return l
@@ -638,7 +642,11 @@ func Load(root string) (*Set, error) {
 		warnings = append(warnings, w...)
 	}
 	orderIDs, _ := LoadOrder(root)
-	return assemble(lanes, orderIDs, warnings), nil
+	set := assemble(lanes, orderIDs, warnings)
+	if root != "" {
+		set.readNewTickets(NewTicketsPath(root, ""))
+	}
+	return set, nil
 }
 
 // assemble orders lanes and applies the board-wide rules every board shares,

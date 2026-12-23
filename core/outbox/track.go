@@ -89,6 +89,15 @@ func (b *Box) Held(id string, content []byte) bool {
 	return slices.Contains(b.track(id).Held, digest(content))
 }
 
+// HeldBefore reports whether this tree's file was in the state now before it was
+// in the state content. Held alone is not enough for a write taken over from a
+// second outbox: the ref may hold what this tree wrote after it.
+func (b *Box) HeldBefore(id string, now, content []byte) bool {
+	held := b.track(id).Held
+	i := slices.Index(held, digest(now))
+	return i >= 0 && i < slices.Index(held, digest(content))
+}
+
 // Refuse keeps the version of a ticket the remote refused because somebody
 // else had written it, and marks the ticket until ClearRefused. It returns the
 // file the version is kept in. The mark is on the ticket and not on those
