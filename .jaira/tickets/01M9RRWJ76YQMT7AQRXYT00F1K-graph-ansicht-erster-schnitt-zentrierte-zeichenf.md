@@ -1,7 +1,7 @@
 ---
 id: 01M9RRWJ76YQMT7AQRXYT00F1K
 title: "Graph-Ansicht erster Schnitt: zentrierte Zeichenflaeche, Loop-Schiene, Fan-out-Bloecke, Schrumpfen und Scrollen, Filter"
-status: review
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -31,13 +31,13 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-15T12:51:00Z
+updated-at: 2026-12-23T17:10:52Z
 updated-by: Berk
-outcome-what: "Graph view reworked per Berk 15.12.: boxes ~70% larger with arrows meeting every box mid-line, one block per agent without a cap (rows only when height runs out), no text under the graph except the setting confirmation over the keys, G only (v gone), person lane as stick-figure detour above the row, Ideas stacked over Backlog, boxes show count and agents only"
-outcome-why: "Berk looked at 135bd9725 on 15.12.2026: too small, arrows off-centre, agent cap of 3, useless text under the graph, ticket lists without run state"
-outcome-resolves: "DoD 10-17; DoD 3/4/9 reworded to match"
+outcome-what: "Every box in the graph has one width: the longest lane name in a box plus the frame; plain boxes are 7 lines instead of 13, an agent's block 3 instead of 5, Ideas over Backlog 3 instead of 5"
+outcome-why: "Berk 23.12.2026: the graph at +70% was way too big"
+outcome-resolves: "boxWidth measures all drawn boxes once and layoutGraph gives every box that width; graphSizes start at 7/3 and stay odd so arrows meet the middle; tests pin both"
 review-summary: "review round 4 (fresh opus) at 6711040d: DoD 10-17 met, each with a named test and seen in renders at 420x45/420x26/160x45/120x35/80x24 - boxes ceil(1.7x) wide, 13/5-line odd heights centred on the row, blocks before rows at every size (5 Critique blocks at 120x35 and 80x24), only m.tuned under the graph right over the keys, G only (v unbound, gone from help/hints/docs/shotgen), AsksPerson lane as stick figure with 'human ●n' on a detour, Ideas over Backlog by id, boxes show count and ◆n only. DoD 1-5, 8, 9 still hold; release note 7 lines, one '- !'."
-round: 9
+round: 10
 back-from: signoff
 back-by: person
 back-count: 1
@@ -71,7 +71,7 @@ review-verdict-gaps: "edge core/release/notes/WFHPZT.md:2 (unreleased, other tic
   proof: internal/tui/graph_test.go TestGraphNeverOverflowsTheTerminal (9 variants incl. no lanes and no tickets x widths 30..250 x heights 16..60 x every focus)
 - [x] Jeder sichtbare Lane-Kasten zeigt den vollen Lane-Namen lesbar; passt nicht alles in die Breite, wird gescrollt statt auf 3-6 Buchstaben geschrumpft; die Kaesten sind gross genug, dass man Anzahl und Agenten darin erkennt; Test
   proof: internal/tui/graph_test.go TestGraphShowsFullNamesThenScrolls, TestGraphBoxesShowOnlyCountAndAgents
-- [x] Der ganze Graph ist rund 70% größer als in 135bd9725 (Kästen breiter und höher, Abstände mit); Test misst Kastenmaße
+- [-] Der ganze Graph ist rund 70% größer als in 135bd9725 (Kästen breiter und höher, Abstände mit); Test misst Kastenmaße
   proof: internal/tui/graph.go graphSizes/boxWidth/graphGap; TestGraphIsSeventyPercentLarger
 - [x] Pfeile verbinden die Kästen immer mittig (Pfeil trifft die vertikale Mitte des Kastens); Test
   proof: internal/tui/graph.go layoutGraph (odd box heights centred on y 0); TestGraphArrowsMeetBoxesInTheMiddle
@@ -87,6 +87,10 @@ review-verdict-gaps: "edge core/release/notes/WFHPZT.md:2 (unreleased, other tic
   proof: internal/tui/graph.go stacks(); TestGraphStacksIdeasOverBacklog
 - [x] Kästen zeigen keine Ticket-Liste mehr, nur Anzahl und Agenten (Berk 15.12.: Tickets ohne Laufzustand bringen nichts); Test
   proof: internal/tui/graph.go handleRows and pipelineStep.handles removed; TestGraphBoxesShowOnlyCountAndAgents
+- [x] Alle Kaesten sind gleich breit: so breit wie der laengste Lane-Name des Boards plus Rahmen, nicht mehr (Berk 23.12., ersetzt die Breite aus 10); Test
+  proof: internal/tui/graph.go boxWidth/layoutGraph; internal/tui/graph_test.go TestGraphBoxesAreAsWideAsTheLongestName
+- [x] Die Kaesten sind halb so hoch wie in b6550b33 (13 -> 7 Zeilen, Agenten-Block 5 -> 3), Pfeile treffen weiter die Mitte (Berk 23.12., ersetzt die Hoehe aus 10); Test
+  proof: internal/tui/graph.go graphSizes/stackedH; internal/tui/graph_test.go TestGraphBoxesAreHalfAsTall, TestGraphArrowsMeetBoxesInTheMiddle
 
 ## Options
 
@@ -154,3 +158,6 @@ review-verdict-gaps: "edge core/release/notes/WFHPZT.md:2 (unreleased, other tic
 - **2026-12-15 12:44 · Berk** — bughunt: done at 056a4b71 - 4 findings (4 change, 0 pre-existing) in 2 modules (internal/tui/graph.go, internal/tui/pipeline.go), fresh sonnet hunt of the round-4 diff; concurrency, error paths, input, permissions checked; 2 fixed in 6711040d
 - **2026-12-15 12:49 · Berk** — review: done at 6711040d - pass; stale model.go comment fixed in the same commit as this lane change
 - **2026-12-15 12:51 · Berk** — bughunt: done at f18bf594 - 1 finding (1 change, 0 pre-existing) in 1 module (internal/tui/graph.go), fresh sonnet follow-up hunt since 056a4b71: railLabel left a missing target's rejects-to id unsanitised, the sibling of the wide-rune name fix; fixed with cellText(r.toID), TestGraphRailLabelKeepsOneCellPerRune now covers it and fails without the fix; concurrency, error paths, input, permissions checked
+- **2026-12-15 12:51 · Berk** — bughunt: done at b6550b33 - 0 blocking findings (1 cosmetic, pre-existing: an empty rejects-to id renders '→  ×3' with a double space) in 1 module, fresh sonnet follow-up hunt since f18bf594; concurrency, error paths, input, permissions checked
+- **2026-12-23 17:06 · Berk** — Given back from signoff: Berk 23.12.2026: 'The Graph is way to big now, i reconsidered, lets make it so that the boxes are as wide as the longest lane name, and the height can be cut by 50%'. DoD 10 (70% groesser) ist damit ueberholt, neu sind 18 und 19.
+- **2026-12-23 17:10 · Berk** — in-progress round 5 (Berk 23.12.): one width for every box, computed over the drawn boxes before placing them (so detours() is worked out first); foot, agent row (free or a held handle), and the count in its short form ●n ◆m may widen all boxes, the dot row does not (it falls back to ●n). A held handle counts too although Berk's list named only free: cut handles would make a fan-out unreadable. graphSizes {7,3},{5,3},{3,3}, stackedH 3. The figure now stands higher than a 7-line box, so its head is the graph's first line. Row of the default test board fits from 182 columns (before: over 200).

@@ -89,8 +89,8 @@ func TestGraphDrawsLanesAsBoxesWithArrowsCentred(t *testing.T) {
 		t.Errorf("row is not centred: %d columns left, %d right", left, right)
 	}
 	// And down: the blank lines over the graph and under it differ by one
-	// at most.
-	first := indexOf(lines, top)
+	// at most. The figure's head is the graph's first line.
+	first := indexOf(lines, lineWith(lines, " O "))
 	above := 0
 	for i := first - 1; i >= 0 && strings.TrimSpace(lines[i]) == ""; i-- {
 		above++
@@ -251,7 +251,7 @@ func TestGraphShowsFullNamesThenScrolls(t *testing.T) {
 	for _, c := range []struct {
 		w      int
 		scroll bool
-	}{{300, false}, {260, false}, {200, true}, {120, true}, {80, true}, {50, true}} {
+	}{{300, false}, {182, false}, {181, true}, {120, true}, {80, true}, {50, true}} {
 		m := pipelineModel(t, c.w, 30)
 		m.laneIdx = 0
 		lines := graphLinesOf(m)
@@ -641,22 +641,71 @@ func boxAt(t *testing.T, lines []string, edge string) (w, h, gap int) {
 	return
 }
 
-// DoD 10: the graph is about 70% larger than at 135bd9725, where a Backlog
-// box was 12 columns wide and 7 lines tall, the arrow between two boxes 3
-// columns and an agent's block 3 lines.
-func TestGraphIsSeventyPercentLarger(t *testing.T) {
-	grown := func(old int) int { return (old*17 + 5) / 10 }
+// DoD 18: every box is as wide as the longest lane name in a box plus the
+// frame, whatever its own name. Only a foot, an agent's row or a count longer
+// than every name widens them, all alike; the figure's name does not count.
+func TestGraphBoxesAreAsWideAsTheLongestName(t *testing.T) {
+	widths := func(m *Model) map[int]bool {
+		steps := m.pipelineSteps()
+		got := map[int]bool{}
+		for _, n := range layoutGraph(steps, graphSizes[0], true).nodes {
+			if !n.detour {
+				got[n.w] = true
+			}
+		}
+		return got
+	}
+	only := func(what string, got map[int]bool, inner int) {
+		t.Helper()
+		if len(got) != 1 || !got[inner+2] {
+			t.Errorf("%s: box widths %v, want only %d", what, got, inner+2)
+		}
+	}
+
+	m := pipelineModel(t, 300, 60)
+	m.laneIdx = 0
+	pipelineLane(t, m, "review").Agents = 5
+	pipelineLane(t, m, "human").Name = "A person lane with a long name"
+	only("default lanes", widths(m), len("Human Review"))
+	lines := graphLinesOf(m)
+	for _, edge := range []string{"┏Backlog", "╭Implementing", "╭Review", "╭Human Review"} {
+		if w, _, _ := boxAt(t, lines, edge); w != len("Human Review")+2 {
+			t.Errorf("%s is drawn %d wide, want %d:\n%s", edge, w, len("Human Review")+2, strings.Join(lines, "\n"))
+		}
+	}
+
+	pipelineLane(t, m, "todo").Name = "A lane with a longer name"
+	only("one longer name", widths(m), len("A lane with a longer name"))
+
+	// Names shorter than what stands in the boxes.
+	for _, l := range m.lanes.Lanes {
+		l.Name = "X"
+	}
+	only("foot 5×strong", widths(m), len([]rune("5×strong")))
+	pipelineLane(t, m, "review").Agents = 1
+	only("foot Person", widths(m), len("Person"))
+	steps := []pipelineStep{{name: "X", tickets: 1234, agents: 12}, {name: "Y"}}
+	if w := boxWidth(steps, []bool{false, false}); w != len([]rune("●1234 ◆12"))+2 {
+		t.Errorf("a count longer than the names: width %d", w)
+	}
+	steps = []pipelineStep{{name: "X", who: "s", agentic: true, planned: 2}}
+	if w := boxWidth(steps, []bool{false}); w != len([]rune("· free"))+2 {
+		t.Errorf("a free agent longer than the names: width %d", w)
+	}
+}
+
+// DoD 19: a plain box is 7 lines and an agent's block 3, half of b6550b33's
+// 13 and 5; the arrow between two boxes keeps its 5 columns.
+func TestGraphBoxesAreHalfAsTall(t *testing.T) {
 	m := pipelineModel(t, 300, 60)
 	m.laneIdx = 0
 	pipelineLane(t, m, "review").Agents = 2
 	lines := graphLinesOf(m)
-	w, h, gap := boxAt(t, lines, "┏Backlog")
-	if w < grown(12) || h < grown(7) || gap < grown(3) {
-		t.Errorf("Backlog box %dx%d with a %d-column arrow, want at least %dx%d and %d:\n%s",
-			w, h, gap, grown(12), grown(7), grown(3), strings.Join(lines, "\n"))
+	if _, h, gap := boxAt(t, lines, "┏Backlog"); h != 7 || gap != 5 {
+		t.Errorf("Backlog box is %d lines with a %d-column arrow, want 7 and 5:\n%s", h, gap, strings.Join(lines, "\n"))
 	}
-	if _, bh, _ := boxAt(t, lines, "╭Review"); bh < grown(3) {
-		t.Errorf("an agent's block is %d lines, want at least %d", bh, grown(3))
+	if _, h, _ := boxAt(t, lines, "╭Review"); h != 3 {
+		t.Errorf("an agent's block is %d lines, want 3", h)
 	}
 }
 

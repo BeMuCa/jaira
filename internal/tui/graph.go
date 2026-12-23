@@ -15,27 +15,23 @@ import (
 // by cell rather than joining lipgloss blocks is what lets the loop rails run
 // under the row and an agent fan-out branch off it.
 
-// A lane's box is as wide as its full name, never narrower than boxInner
-// cells inside, and then 70% wider than that (Berk, 15.12.2026: the boxes of
-// 135bd9725 were too small to read at a glance). Where the row is wider than
-// the terminal the graph scrolls around the focused lane; it never cuts a name.
-const (
-	boxInner = 10
-	graphGap = 5 // the arrow between two lanes, 3 before the 70%
-)
+// graphGap is the arrow between two lanes. Every box is as wide as the
+// longest lane name needs (boxWidth). Where the row is wider than the terminal
+// the graph scrolls around the focused lane; it never cuts a name.
+const graphGap = 5
 
 // graphSize is one step of fitting the graph to the terminal's height: how
 // many lines a plain box takes and how many one agent's block of a fan-out.
 // Both are odd, so an arrow meets a box on its middle line.
 type graphSize struct{ box, block int }
 
-// graphSizes run from the largest, 70% over 135bd9725 (a box 7 lines tall
-// became 13, a block 3 became 5), down to what a 24-line terminal holds.
-var graphSizes = []graphSize{{13, 5}, {11, 5}, {9, 5}, {7, 3}, {5, 3}, {3, 3}}
+// graphSizes run from the largest (Berk, 23.12.2026: half the 13 and 5 lines
+// of b6550b33) down to what a 24-line terminal holds.
+var graphSizes = []graphSize{{7, 3}, {5, 3}, {3, 3}}
 
-// stackedH is the most lines the lane stacked over the next one takes: it
-// sits above the row, where every line is taken from the boxes' height.
-const stackedH = 5
+// stackedH is the lines the lane stacked over the next one takes: it sits
+// above the row, where every line is taken from the boxes' height.
+const stackedH = 3
 
 // humanFigure is drawn for a lane a person answers in, with "human" under it.
 var humanFigure = []string{" O ", "/|\\", "/ \\"}
@@ -235,23 +231,33 @@ func detourLabel(s pipelineStep) string {
 	return "human"
 }
 
+// detours marks the lanes drawn as a figure above the arrow. A lane a person
+// answers in is passed by unless a ticket carries a question, so it is a way
+// off the arrow and back, not a step on it. Not at either end, where there is
+// no arrow to leave, and not right after another one, whose way back would
+// end in this one's.
+func detours(steps []pipelineStep, stack bool) []bool {
+	out := make([]bool, len(steps))
+	for i, s := range steps {
+		out[i] = s.asksPerson && i > 0 && i < len(steps)-1 && !out[i-1] && !(stack && i == 1)
+	}
+	return out
+}
+
 // layoutGraph places every lane at size sz. blocks false draws every fan-out
 // as rows, the shape for a terminal too short for blocks.
 func layoutGraph(steps []pipelineStep, sz graphSize, blocks bool) graphLayout {
 	lay := graphLayout{rails: graphRails(steps)}
 	stack := stacks(steps)
+	detour := detours(steps, stack)
+	w := boxWidth(steps, detour)
 	x := 0
 	for i, s := range steps {
-		n := graphNode{w: (boxWidth(s)*17 + 9) / 10, block: sz.block}
+		n := graphNode{w: w, block: sz.block, detour: detour[i]}
 		if s.agentic && s.planned >= 2 {
 			n.fan = max(s.planned, len(s.held))
 			n.rows = !blocks
 		}
-		// A lane a person answers in is passed by unless a ticket carries a
-		// question, so it is a way off the arrow and back, not a step on it.
-		// Not at either end, where there is no arrow to leave, and not right
-		// after another one, whose way back would end in this one's.
-		n.detour = s.asksPerson && i > 0 && i < len(steps)-1 && !lay.nodes[i-1].detour && !(stack && i == 1)
 		waiting := 0
 		if s.unheld() > 0 {
 			waiting = 1
@@ -278,14 +284,11 @@ func layoutGraph(steps []pipelineStep, sz graphSize, blocks bool) graphLayout {
 		case stack && i == 0:
 			n.stacked = true
 		case stack && i == 1:
-			// Backlog under Ideas: one column, as wide as the wider of the
-			// two, with Ideas' box just over Backlog's and an arrow down.
+			// Backlog under Ideas: one column, with Ideas' box just over
+			// Backlog's and an arrow down.
 			up := &lay.nodes[0]
-			up.w = max(up.w, n.w)
-			n.w = up.w
-			h := min(sz.box, stackedH)
 			up.bottom = n.top - 2
-			up.top = up.bottom - h + 1
+			up.top = up.bottom - stackedH + 1
 		case i > 0:
 			// A branching arrow needs a column for its trunk on each side
 			// it branches, and one for the head.
@@ -326,10 +329,32 @@ func (l graphLayout) labelX() int {
 	return x
 }
 
-// boxWidth is a lane's box before the 70%: its full name or its foot, never
-// under boxInner.
-func boxWidth(s pipelineStep) int {
-	return 2 + max(boxInner, max(len([]rune(s.name)), len([]rune(tierFoot(s)))))
+// boxWidth is the one width every box has: the longest lane name in a box
+// plus the frame (Berk, 23.12.2026). Only a foot, an agent's row or a count
+// longer than every name makes it wider. A figure is no box.
+func boxWidth(steps []pipelineStep, detour []bool) int {
+	inner := 0
+	need := func(t string) { inner = max(inner, len([]rune(t))) }
+	for i, s := range steps {
+		if detour[i] {
+			continue
+		}
+		need(s.name)
+		need(tierFoot(s))
+		if s.agentic && s.planned >= 2 {
+			for j := range max(s.planned, len(s.held)) {
+				need(agentRow(s, j))
+			}
+			need(fmt.Sprintf("●%d", s.unheld()))
+			continue
+		}
+		count := fmt.Sprintf("●%d", s.tickets)
+		if s.agents > 0 {
+			count += fmt.Sprintf(" ◆%d", s.agents)
+		}
+		need(count)
+	}
+	return 2 + inner
 }
 
 // graphCanvas draws the lanes, the arrows and the rails. The returned line
