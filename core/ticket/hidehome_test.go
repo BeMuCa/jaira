@@ -37,7 +37,7 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 		{posix, `\\wsl.localhost\Ubuntu\home\ann\x \\wsl$\Ubuntu\home\ann`, `~\x ~`},
 		{posix, `\\wsl.localhost\Ubuntu\home\anna\x`, `\\wsl.localhost\Ubuntu\home\anna\x`},
 
-		{"/ann", "/ann/x /anna/x /home/ann", "~/x /anna/x /home/ann"},
+		{posix, "curl http://home/ann/x https://home/ann", "curl http://home/ann/x https://home/ann"},
 		{"/root/ann", "/root/ann/x /root/x", "~/x /root/x"},
 
 		{windows, `C:\Users\ann\x`, `~\x`},
@@ -53,7 +53,7 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 			t.Errorf("home %s: %q became %q, want %q", c.home, c.in, got, c.want)
 		}
 	}
-	for _, dir := range []string{"", "/", `C:\`, "home/ann", "/root", "/root/"} {
+	for _, dir := range []string{"", "/", `C:\`, "home/ann", "/root", "/root/", "/ann"} {
 		if newHome(dir) != nil {
 			t.Errorf("%q counts as a home directory", dir)
 		}
@@ -169,6 +169,23 @@ func TestAWriteLeavesWhatWasInTheTicketAlone(t *testing.T) {
 	for _, want := range []string{"- [x] read " + old + "\n", "## Progress\n- note " + old + "\n", "see " + short(mine) + "\n- note " + short(old) + "\n"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body misses %q:\n%s", want, body)
+		}
+	}
+}
+
+// A home right below the root is called like hosts, routes and system folders
+// (HOME=/app in a container): text that means one of those must not change.
+func TestAHomeRightBelowTheRootChangesNoText(t *testing.T) {
+	for _, dir := range []string{"/app", "/tmp", "/root", "/ann"} {
+		t.Setenv("HOME", dir)
+		t.Setenv("USERPROFILE", dir)
+		for _, text := range []string{
+			"curl http:/" + dir + ":3000/health", "https:/" + dir + "/x", `import x from "` + dir + `/lib/x"`,
+			"GET " + dir + "/users", "docker exec web ls " + dir, "see " + dir + "/log", "@" + dir + "/page", "/" + dir + "/share", "/tmp/log", "`" + dir + "`",
+		} {
+			if got := HideHomeIn(text); got != text {
+				t.Errorf("HOME=%s: %q became %q", dir, text, got)
+			}
 		}
 	}
 }

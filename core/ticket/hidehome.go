@@ -114,8 +114,10 @@ func personsHome() home {
 // doubled where the path was escaped for JSON or a shell.
 const slashes = `[\\/]+`
 
-// newHome is nil for a directory that names nobody: none at all, a relative
-// one, the root, or /root, which every container has as well.
+// newHome is nil for no directory at all, a relative one and the root. It is
+// nil for a Unix one right below the root as well: /root, /app and /tmp name
+// nobody, and /app is also a host in http://app, a route and an import path.
+// A person's /ann stays visible that way; text changed in silence is worse.
 func newHome(dir string) home {
 	segs := strings.FieldsFunc(dir, func(r rune) bool { return r == '/' || r == '\\' })
 	for i, s := range segs {
@@ -128,7 +130,7 @@ func newHome(dir string) home {
 		drive := dir[:1]
 		return home{regexp.MustCompile(`(?i)(?:` + drive + `:|/(?:mnt/|cygdrive/)?` + drive + `)` +
 			slashes + strings.Join(segs[1:], slashes))}
-	case strings.HasPrefix(dir, "/") && len(segs) > 0 && !slices.Equal(segs, []string{"root"}):
+	case strings.HasPrefix(dir, "/") && len(segs) > 1:
 		// /home/ann, which Windows calls \\wsl.localhost\Ubuntu\home\ann when
 		// it lies in WSL.
 		return home{regexp.MustCompile(`/` + strings.Join(segs, `/`) +
@@ -187,10 +189,10 @@ func (h home) inText(s string) string {
 
 // opensPath is text a path begins after although its last character could belong
 // to a name or a longer path: a file URL (file:///home/ann, vscode://file/...),
-// a doubled slash, a line break written as \n, a compiler flag (-I/home/ann),
+// a doubled slash but not the one of http://, a line break written as \n, a compiler flag (-I/home/ann),
 // markdown emphasis, and the \\?\ in front of a long Windows path.
 var opensPath = regexp.MustCompile(`(?:file://(?:localhost)?/?|://file/?|\\[nrt]|(?:^|[\s"'=\x60])-[A-Za-z]|` +
-	`(?:^|[^\pL\pM\pN_./\\~})-])[_/]|\\\\\?\\)$`)
+	`(?:^|[^\pL\pM\pN_./\\~}):-])[_/]|\\\\\?\\)$`)
 
 // startsPath reports whether a path can begin after before: /mnt/old/home/ann
 // and ./home/ann do not lead into the home directory.

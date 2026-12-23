@@ -19,30 +19,32 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T12:38:16Z
-updated-at: 2026-12-23T13:21:37Z
+updated-at: 2026-12-23T13:35:59Z
 updated-by: Sascha
 claimed-by: NX2CFP-3625247
 claimed-at: 2026-12-23T13:13:40Z
 outcome-what: "Create, Mutate, die Absage und Pull schreiben das Home der Person in neuen Zeilen als ~; review-check lehnt es ab (Exit 3, nichts geschrieben) und sagt, was man schreibt; Lanes und Rollen verlangen Pfade relativ zum Repo oder mit ~/"
 outcome-why: "Der Ref ist mit dem Schreiben oeffentlich, und absolute Pfade tragen den Benutzernamen"
 outcome-resolves: "DoD 1-6, je mit Test. Geprueft: gleichzeitige Schreiber (laeuft unter dem Ticket-Lock), Fehlerwege (ein Fehler verhindert das Schreiben), ungewoehnliche Eingaben (Tabelle im Test), Rechte (betrifft nicht)"
-review-summary: "none"
-round: 6
-back-from: testing
-back-by: lane
+review-summary: "Volle Review (111 geänderte Zeilen seit fa04e3e73, zu viel für ein Delta). Jeder Schreibvorgang auf ein Ticket geht durch Store.Create oder Store.Mutate; dort ersetzt jaira jetzt das Home der Person durch ~, bevor die Datei und der Ref geschrieben werden. Ersetzt werden nur Zeilen, die vorher nicht auf dem Ticket standen, und nur ganze Pfadanfänge. Die Absage und das Zurückholen, die direkt auf den Ref schreiben, tun dasselbe. Ist $HOME ein Symlink, gelten beide Pfade; /root bleibt stehen. In review-check ersetzt jaira nichts, sondern lehnt den Home-Pfad mit Exit 3 ab und schreibt nichts, weil ein umgeschriebener Befehl kaputtgehen kann. Vergleiche mit getipptem Text (sync-tasks, move --what) kennen das ~. Lanes, Rollen, COMMANDS.md und Release-Note sagen, wie man Pfade schreibt."
+round: 7
+back-from: signoff
+back-by: person
 back-count: 1
-review-gaps: "none: Delta 3eecb250c durchgesehen. Die Hilfsfunktion in() hat einen Aufrufer und bleibt, sie erspart das Parsen des alten Tickets, wenn kein Home darin steht. EvalSymlinks laeuft einmal je Schreibvorgang"
-test-verdict: "fail: Tests abgebrochen, der Hunt fand einen Blocker"
-hunt-verdict: "fail: bughunt done at 3eecb250c, 2 change, davon 1 Blocker (HOME=/ann wird nicht mehr ersetzt)"
-review-verdict: "accept: der fix-now-Punkt der letzten Review ist behoben, Doku und Programm stimmen überein; kein Blocker"
-review-round: 4
-review-check: "1. cd ~/projects/.worktrees/jaira-6xm7r2 && go build -o /tmp/jaira-6xm7r2 ./cmd/jaira\n   Keine Ausgabe: das Programm ist gebaut.\n2. mkdir -p /tmp/board-6xm7r2 && cd /tmp/board-6xm7r2 && git init -q . && /tmp/jaira-6xm7r2 init\n   Du siehst \"Initialized jaira in /tmp/board-6xm7r2/.jaira\".\n3. /tmp/jaira-6xm7r2 create \"probe\" --goal \"read $HOME/notes.md\"\n   Du siehst \"Created\", eine Kennung und \"probe\".\n4. grep goal: .jaira/tickets/*.md\n   Du siehst \"goal: read ~/notes.md\", nicht deinen Benutzernamen.\n5. ID=$(basename .jaira/tickets/*.md | cut -c1-26)\n   Keine Ausgabe.\n6. /tmp/jaira-6xm7r2 note $ID \"see $HOME/x and ${HOME}a/x\"\n   Du siehst \"Noted on\" und die Kennung.\n7. tail -n 1 .jaira/tickets/*.md\n   Der erste Pfad ist ~/x. Der zweite steht ganz da: das ist ein anderes Home.\n8. /tmp/jaira-6xm7r2 set $ID \"review-check=cat $HOME/x\"; echo \"exit $?\"\n   Du siehst \"review-check names your home directory\" und \"exit 3\".\n9. /tmp/jaira-6xm7r2 set $ID 'review-check=cat ~/x'; echo \"exit $?\"\n   Du siehst \"Updated\" und \"exit 0\".\n10. rm -r /tmp/board-6xm7r2 /tmp/jaira-6xm7r2\n   Aufgeräumt."
+review-gaps: |-
+  note: limit: core/ticket/hidehome.go:97 - bei einer Kette von Symlinks kennt jaira nur $HOME und das Endziel; Zwischenglieder und ein Symlink auf ein schon aufgelöstes $HOME bleiben stehen (Notiz 13:21)
+  note: limit: ein Benutzername in einem Ordnernamen (-home-ann-projects), hinter /home/ann-wort oder das Windows-Home aus WSL heraus bleibt stehen (Notizen 12:48 und 12:54)
+  note: limit: Epics und Milestones gehen nicht durch den Ticket-Store und behalten einen Home-Pfad; laut Notiz 12:44 nicht Teil dieses Tickets
+test-verdict: "pass: core/ticket, core/refsync, core/release, internal/cli auf a637647aa RC=0, go vet, Manifest- und Commit-Pruefung gruen; am Binary: /ann wird ~ und in review-check abgelehnt (Exit 3), /root bleibt, ein verlinktes Home verschwindet unter beiden Pfaden, zwei gleichzeitige Notizen kommen an"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 6; der Hunt auf 3eecb250c fand 1 Blocker (behoben in a637647aa) und 1 Rand (Kette von Symlinks, als Grenze notiert)"
+review-verdict: "accept: alle acht Punkte der DoD sind erfüllt, go test ./... ist grün, kein Blocker gefunden"
+review-round: 6
+review-check: "1. cd ~/projects/.worktrees/jaira-6xm7r2 && go build -o /tmp/jaira-6xm7r2 ./cmd/jaira\n   Keine Ausgabe: das Programm ist gebaut.\n2. mkdir -p /tmp/board-6xm7r2 && cd /tmp/board-6xm7r2 && git init -q . && /tmp/jaira-6xm7r2 init\n   Du siehst \"Initialized jaira in /tmp/board-6xm7r2/.jaira\".\n3. /tmp/jaira-6xm7r2 create \"probe\" --goal \"read $HOME/notes.md\"\n   Du siehst \"Created\", eine Kennung und \"probe\".\n4. grep goal: .jaira/tickets/*.md\n   Du siehst \"goal: read ~/notes.md\", nicht deinen Benutzernamen.\n5. ID=$(basename .jaira/tickets/*.md | cut -c1-26)\n   Keine Ausgabe.\n6. /tmp/jaira-6xm7r2 note $ID \"see $HOME/x and ${HOME}a/x\"; tail -n 1 .jaira/tickets/*.md\n   Der erste Pfad ist ~/x. Der zweite steht ganz da: das ist ein anderes Home.\n7. /tmp/jaira-6xm7r2 set $ID \"review-check=cat $HOME/x\"; echo \"exit $?\"\n   Du siehst \"review-check names your home directory\" und \"exit 3\".\n8. /tmp/jaira-6xm7r2 set $ID 'review-check=cat ~/x'; echo \"exit $?\"\n   Du siehst \"Updated\" und \"exit 0\".\n9. ln -s \"$HOME\" /tmp/home-6xm7r2; REAL=$HOME; HOME=/tmp/home-6xm7r2 /tmp/jaira-6xm7r2 note $ID \"real $REAL/x link /tmp/home-6xm7r2/x\"; tail -n 1 .jaira/tickets/*.md\n   Du siehst \"real ~/x link ~/x\": beide Wege zum Home sind versteckt.\n10. rm /tmp/home-6xm7r2 /tmp/jaira-6xm7r2; rm -rf /tmp/board-6xm7r2\n   Aufgeräumt."
 review-verdict-gaps: |-
-  note: edge: core/ticket/hidehome.go newHome - ein Home, das niemanden nennt (/root im Container), gilt auch als Home der Person: review-check mit einem Container-Pfad /root/... wird abgelehnt, eine Notiz dazu auf ~ umgeschrieben; eine Ausnahme dafür ist eine neue Regel
-  note: edge: core/ticket/hidehome.go personsHome - ist $HOME ein Symlink, bleibt der aufgelöste Pfad mit dem Benutzernamen stehen; filepath.EvalSymlinks als zweite Schreibweise wäre neues Verhalten
-  note: limit: das Windows-Home aus WSL heraus, der Name in Ordnern wie -home-<name>-projects sowie Epics und Milestones werden nicht ersetzt (Notizen 12:44 und 12:48)
-  note: elsewhere: Y2MJG3, FKW2GF und XGAJ8Z tragen die drei älteren Fehler aus dem bughunt (release verliert eine wartende Notiz, umbenannte Ticket-Datei, zwei gleichzeitige Moves)
-stop-after-fix: "true"
+  note: limit: core/ticket/hidehome.go:97 - bei einer Kette von Symlinks kennt jaira nur $HOME und das Endziel; Zwischenglieder und ein Symlink auf ein schon aufgelöstes $HOME bleiben stehen (Notiz 13:21)
+  note: limit: ein Benutzername in einem Ordnernamen (-home-ann-projects), hinter /home/ann-wort oder das Windows-Home aus WSL heraus bleibt stehen (Notizen 12:48 und 12:54)
+  note: limit: Epics und Milestones gehen nicht durch den Ticket-Store und behalten einen Home-Pfad; laut Notiz 12:44 nicht Teil dieses Tickets
+stop-after-fix: ""
 ---
 
 # jaira schreibt den Home-Pfad der Person nicht in Tickets, sondern ~
@@ -61,8 +63,8 @@ stop-after-fix: "true"
   proof: core/release/notes/6XM7R2.md
 - [x] Auch die Absage eines Tickets, das nur auf seinem Ref liegt (refsync.Reject, geht nicht durch den Store), schreibt ~; Test
   proof: core/ticket/store.go StampRejection; internal/cli/hidehome_test.go TestARejectionOnTheRefHidesTheHomeDirectory
-- [x] /root nennt niemanden und wird nicht ersetzt, auch nicht als Ziel eines Symlinks; ein anderes Home direkt unter der Wurzel (/ann) schon; Test
-  proof: core/ticket/hidehome.go newHome; TestHideHomeReplacesOnlyAWholePathStart (/root, /root/, /ann, /root/ann)
+- [x] Ein Unix-Home mit nur einem Ordner (/root, /app, /ann) wird nicht ersetzt, und URL, Import-Pfad, Route und /tmp/log bleiben bei HOME=/app und HOME=/tmp unveraendert; Test
+  proof: core/ticket/hidehome.go newHome; core/ticket/hidehome_test.go TestAHomeRightBelowTheRootChangesNoText
 - [x] Ist $HOME ein Symlink, wird auch der aufgeloeste Pfad ersetzt; ein Fehler beim Aufloesen heisst: nur $HOME; Test
   proof: core/ticket/hidehome.go personsHome; TestASymlinkedHomeIsHiddenUnderBothPaths
 
@@ -127,3 +129,13 @@ stop-after-fix: "true"
 - **2026-12-23 13:21 · Sascha** — Abweichung von der Entscheidung des teamlead (13:15, Punkt 1): ausgenommen ist nur /root, nicht jedes Home mit einem Ordner. Grund ist der Blocker des bughunt: HOME=/ann haette den Namen wieder auf den Ref geschrieben.
 - **2026-12-23 13:21 · Sascha** — Grenze, nicht behoben: bei einer Kette von Symlinks kennt jaira $HOME und das Endziel, nicht die Glieder dazwischen, und keinen Symlink, der auf ein schon aufgeloestes $HOME zeigt (/home/ann bei HOME=/var/home/ann).
 - **2026-12-23 13:21 · Sascha** — stop-after-fix gesetzt: die Korrektur ist eine Bedingung in newHome, und der teamlead wollte eine Jagd fuer diese Runde; sie lief auf 3eecb250c. Berichtigung zum Testurteil davor: die Tests waren nicht abgebrochen, sondern fertig.
+- **2026-12-23 13:21 · Sascha** — critique und optimize in einem Durchgang (Delta 3eecb250c..a637647aa, 10 Zeilen): die Ausnahme nennt jetzt den einen Pfad, um den es geht, statt der Tiefe; Kommentar und Release-Note passen dazu; der Test fuer /ann war vorher rot. Kein Befund.
+- **2026-12-23 13:22 · Sascha** — waiting: Tests der betroffenen Pakete auf a637647aa since 14:22
+- **2026-12-23 13:26 · Sascha** — waiting: review (neuer Agent, Delta) since 14:26
+- **2026-12-23 13:31 · Sascha** — review: done at a637647aa
+- **2026-12-23 13:32 · Sascha** — report: beide Kanten geschlossen (verlinktes Home, /root), Blocker aus der Jagd darueber behoben | signoff, context 312k of 1000k, cache warm while it works and 60 min after its last answer | offen: nur drei Grenzen, keine Kante. Abweichung vom teamlead: ausgenommen ist nur /root, nicht jedes Home mit einem Ordner. Der Branch sitzt auf feat/20vjq3 und muss nachgezogen werden, wenn 20VJQ3 fertig ist. Gates: go test der betroffenen Pakete, vet, Manifest gruen; ohne -race und npm
+- **2026-12-23 13:34 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:131 (with opensPath/startsPath, same file) - class: text that is no path in the home directory is rewritten once the home has a single segment, because "/name" also occurs in URLs, import aliases and routes; opensPath lets a match begin after the first slash of "://". Example: HOME=/app (usual in containers), jaira create --context "curl http://app:3000/health fails" stores "curl http:/~:3000/health fails", silently, exit 0. Same class: "@/app/page" -> "@~/page", "GET /app/users" -> "GET ~/users", "//app/share" -> "/~/share", HOME=/ann "https://ann/x" -> "https:/~/x"; HOME=/tmp also turns the shared /tmp/log into ~/log. All of these were left alone at 3eecb250c; the URL slip alone exists there for two segments, too ("https://home/ann/x"), but needs a host called home. By reading: in review-check the same match refuses the command. ran: go test with a scratch test on HideHomeIn, at a637647aa and with hidehome.go from 3eecb250c; built jaira, create in a scratch repo with HOME=/app
+- **2026-12-23 13:34 · Sascha** — hunt report: 1 finding, 1 change (blocker), note on 6XM7R2 | read whole: core/ticket/hidehome.go; read as a diff since 3eecb250c: core/release/notes/6XM7R2.md, core/ticket/hidehome_test.go; the other files are unchanged since then and were not read again | not checked: a real container or Windows; the refusal in review-check for a single-segment home was read, not run
+- **2026-12-23 13:34 · Sascha** — bughunt: done at a637647aa - 1 findings (1 change, 1 blocker, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/pre-process.md .jaira/lanes/review.md core/lane/builtin/15-pre-process.md core/lane/builtin/40-review.md core/refsync/refsync.go core/release/notes/6XM7R2.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/hidehome.go core/ticket/hidehome_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/flow.go internal/cli/hidehome_test.go internal/cli/root.go internal/cli/sync.go
+- **2026-12-23 13:34 · Sascha** — decision (teamlead 2026-12-23): jedes Unix-Home mit nur einem Ordner wird nicht ersetzt, wie zuerst entschieden, nicht nur /root. Ein Name wie /app oder /ann kommt auch in URLs, Import-Pfaden und Routen vor; still verfaelschter Text ist schlimmer als der seltene Fall, dass ein Home direkt unter der Wurzel liegt. Das ist eine Grenze und steht als solche in Kommentar und Release-Note. Test ueber die Klasse: http://app:3000, @/app/page, GET /app/users und /tmp/log bleiben bei HOME=/app und HOME=/tmp unveraendert. Danach Jagd nur ueber diese Zeilen und Delta-Review.
+- **2026-12-23 13:35 · Sascha** — Umgesetzt wie entschieden, meine Abweichung von 13:21 ist damit zurueckgenommen. Dazu dieselbe Klasse bei zwei Ordnern: der doppelte Schraegstrich einer URL (https://home/ann/x bei HOME=/home/ann) beginnt keinen Pfad mehr, file:// weiter schon. Die Tests waren vorher rot. stop-after-fix leer: die Jagd laeuft nach dem letzten Code-Commit.
