@@ -1,7 +1,7 @@
 ---
 id: 01MAH6DX3J94921RAQF220VJQ3
 title: "Der Teamlead startet Worker auch auf einem Server, ueber Herdr und git"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,44 +19,65 @@ tags:
   - concurrency
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 51a0c5ef220bcbfd93bf76d8cb652c60840bca7c
+  - 9a4bef4a9a71e9a4f30b484a8f9836661a84b2c9
+  - 2d71927094d7bab218139e75a982b2b7bccb85cd
+  - 2858115ac92273d8f325132dc456f98db8e28a64
+  - 8186ffd61519f78aa1212a832c574ea41b2c3361
+  - 84dbcd87124cb9fdcc2e555e43d091eac3d4e232
+  - ddf45c6966626e3c07dedfe87b8b2293f5d8fe87
+  - 6081277fc6f1d11cb574088060010f7fdd0dc27a
+  - 29fde22231c0a31fbea100f52bee02ef9c998c5f
+  - 7184d4de74c4ceaff509bb16483e1b35b3be104c
+  - fa7334a6c455b097b0e18a0b65b3282f273d81d1
+  - b06225049c6cee1bffdc8bcc881f4e23ca80037e
+  - 73fe6e74d761ec3c38553d86014a852bd2ee2f54
+  - f17b5d666a5cc83d8bcf20c18fd2b31a37943bc4
+  - b21048f74c5bf38020c435f85a4db2c6e80dbab8
+  - 47226de02bc6c88c4f528bb2902113bf81ee2e46
+  - 7ab8cf6ed5c3c6e9f109b03527a12466ee86c5b4
 created-at: 2026-12-23T10:16:25Z
-updated-at: 2026-12-23T13:31:15Z
+updated-at: 2026-12-23T14:43:23Z
 updated-by: Sascha
 goal: "Der Teamlead kann einen Worker auf einem Server starten, den die Person in ihren Einstellungen erlaubt hat, seine Fragen erhalten und beantworten und hinterher dort aufraeumen, ohne dass sich ohne diese Einstellung etwas aendert."
-claimed-by: NX2CFP-1802600
-claimed-at: 2026-12-23T12:47:40Z
+claimed-by: NX2CFP-1697311
+claimed-at: 2026-12-23T13:40:09Z
 outcome-what: "spawn.sh --on <maschine> startet einen Worker auf einem erlaubten Server; server.sh watch/answer/tell tragen Fragen, Antworten und Zurueckgegebenes; das Cockpit gibt auch ein Ticket von der Maschine zurueck; reap.sh raeumt dort auf; Eintrag server in settings.json"
 outcome-why: "schwere Tests und Nachtarbeit sollen vom eigenen Rechner weg, ohne dass sich ohne Einstellung etwas aendert; die vier offenen Befunde der Abnahme sind geschlossen"
 outcome-resolves: "alle Punkte mit nachgestelltem hc getestet, 19 bis 22 neu; der Blick auf den echten Server steht unter after-done"
-review-summary: "none"
+review-summary: "Volles Review an f17b5d666 (das Delta seit 29fde2223 hat 650 Zeilen). Der Teamlead kann ein Ticket mit spawn.sh --on <maschine> auf einem erlaubten Server starten. Das neue Skript server.sh prueft dort alles vorab, legt Branch, Worktree und Tab an und nimmt einen gescheiterten Start zurueck, ausser es steckt Arbeit darin. server.sh watch meldet Fragen, Dialoge, tote Tabs und signoff je einmal und holt den gepushten Branch in einen Worktree hierher; answer schreibt die Antwort ans Ticket und in den Tab; reap.sh raeumt auch dort auf. Neu seit dem letzten Review: Give back, Accept in eine Agenten-Lane und die Antwort im Cockpit gehen ueber server.sh tell an den Worker dort oder an einen neuen. Vor dem Verschieben fragt das Cockpit die Maschine; antwortet sie nicht oder ist kein Platz, bleibt das Ticket stehen. Die Ticket-Datei hier wird nur zurueckgesetzt, wenn git genau sie als Hindernis nennt, eine aus- und eingeschaltete Maschine weckt nicht erneut, IPv6-Remotes werden erkannt. Ohne den Eintrag server in settings.json bleibt alles lokal."
 round: 13
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "none"
-test-verdict: "pass: go test core/role, shipped, mod, release gruen an b06225049 (RC=0), Cockpit 1126/1126 an fa7334a6c (danach unveraendert), ganze Suite gruen an 7184d4de7; DoD 19 bis 22 im Baum geprueft; am nachgestellten hc: Worker lebt, Tab weg, Claude beendet, kein Platz, nicht erlaubt, Dialog, Maschine aus, zwei tell zugleich (ein Tab, Exit 0 und 4)"
-hunt-verdict: "fail: bughunt done at b06225049, 2 change, beides Kanten ohne Blocker; Entscheidung beim Teamlead"
-review-verdict: "accept: der Blocker zu DoD 17 ist behoben und mit geteiltem Board getestet; kein neuer Blocker, zwei Kanten offen"
-review-round: 9
+review-gaps: |-
+  note: edge: server.sh:248 schliesst jemand den toten Tab auf der Maschine von Hand, waehrend tell --start dort noch git fetch laeuft, gilt er als nicht schliessbar (hc rm meldet not_found, herdr-hc.sh "tab close" gibt das weiter). Das Ticket ist dann schon verschoben, kein Worker laeuft, das Cockpit sagt "look there"; spawn.sh --on noch einmal hilft. Fix: in herdr-hc.sh "tab close" not_found als geschlossen werten
+  note: limit: echter Server, echtes hc, echte Herdr App und macOS sind nur ueber das nachgestellte hc geprueft; der echte Start steht in 3YJ3PM Punkt 2
+  note: limit: ein neuer Worker dort bekommt den Text aus dem Cockpit nicht getippt, er liest den Grund als Notiz am Ticket; so in server.sh --help beschrieben
+test-verdict: "pass: ganze Suite gruen an f17b5d666 (go build, vet, test ./..., RC=0), Cockpit 1126/1126 an fa7334a6c (danach unveraendert); DoD 19 bis 22 im Baum geprueft; am nachgestellten hc: Worker lebt, Tab weg, Claude beendet, kein Platz, nicht erlaubt, Dialog, Maschine aus, zwei tell zugleich bei langsam startendem Claude (ein Worker, kein zweiter Start)"
+hunt-verdict: "pass: bughunt done at f17b5d666, 0 Blocker, 1 change als Kante (server.sh:248, ein inzwischen von Hand geschlossener Tab laesst den Start einmal scheitern; derselbe Aufruf noch einmal geht), 0 pre-existing; Kante bleibt Notiz nach Entscheidung des Teamleads"
+review-verdict: "accept: kein Blocker; alle Punkte der Definition of Done sind im Code und durch Tests belegt, eine kleine Kante offen"
+review-round: 13
 review-verdict-gaps: |-
-  note: edge: server.sh:443 reset_ticket laeuft nach jedem gescheiterten git pull, auch wenn origin nicht erreichbar ist oder der Branch auseinanderlief; eine nie committete Ticket-Datei fehlt dann in der Kopie hier, weil auch jaira pull das Netz braucht und sein Fehler verschluckt wird. Kein Verlust, der Stand liegt nachweislich auf dem Ref; jaira pull <ID> holt ihn zurueck. Fix: nur zuruecksetzen, wenn git die Ticket-Datei als Hindernis nennt
-  note: edge: server.sh:494 geht die Maschine nach signoff aus und an, meldet watch denselben Stand jedes Mal neu und weckt den Teamlead ohne Anlass. Fix: den Zusatz "does not answer" beim Vergleich mit dem gemerkten Stand weglassen
-  note: limit: echter Server, echte Herdr App und macOS sind nur ueber das nachgestellte hc geprueft; der Blick der Person steht unter after-done
-  note: limit: Remote-URLs mit IPv6-Adresse muessen auf beiden Seiten gleich geschrieben sein, steht im README
-  note: limit: Give back im Cockpit startet lokal und wird fuer ein Ticket auf der Maschine mit Grund abgelehnt; der Weg ist server.sh answer oder spawn.sh --on
+  note: edge: server.sh:248 schliesst jemand den toten Tab auf der Maschine von Hand, waehrend tell --start dort noch git fetch laeuft, gilt er als nicht schliessbar (hc rm meldet not_found, herdr-hc.sh "tab close" gibt das weiter). Das Ticket ist dann schon verschoben, kein Worker laeuft, das Cockpit sagt "look there"; spawn.sh --on noch einmal hilft. Fix: in herdr-hc.sh "tab close" not_found als geschlossen werten
+  note: limit: echter Server, echtes hc, echte Herdr App und macOS sind nur ueber das nachgestellte hc geprueft; der echte Start steht in 3YJ3PM Punkt 2
+  note: limit: ein neuer Worker dort bekommt den Text aus dem Cockpit nicht getippt, er liest den Grund als Notiz am Ticket; so in server.sh --help beschrieben
 review-check: |-
-  1. In ~/.jaira/settings.json den Eintrag "server" anlegen (Beispiel im README, Abschnitt Rollen), mit deiner Maschine und dem Klon dieses Projekts dort.
-  2. Im Projekt: jaira roles list - eine Zeile nennt "server: <maschine> - up to N workers may run there".
-  3. In einem Tab der Herdr App: ~/.claude/skills/jaira-dispatcher/scripts/spawn.sh --on <maschine> <slug> <ID> worker - es druckt <maschine>/<terminal>.
-  4. In die Herdr App sehen: der Tab steht beim Projekt, spaeter auch die Review- und Bughunt-Tabs des Workers. Fragt er "Trust this folder?", dort selbst antworten.
-  5. Im Projektordner ~/.claude/skills/jaira-dispatcher/scripts/server.sh watch starten - fragt der Worker, endet es mit "needs you: <ID> asks: ...".
-  6. ~/.claude/skills/jaira-dispatcher/scripts/server.sh answer <ID> "1" - der Worker laeuft weiter, am Ticket steht die Notiz "answer: 1", die Frage ist leer.
-  7. watch neu starten. In signoff endet es mit "<ID> is in signoff", und ../.worktrees/<projekt>-<slug> liegt hier.
-  8. Das Ticket einmal zurueckgeben, den Worker eine zweite Runde machen lassen, watch neu starten - es sagt nicht "could not be brought here", und git log in der Kopie zeigt den Commit der zweiten Runde.
-  9. Im Cockpit Accept druecken - das Ticket geht nach done, der Pull Request geht auf.
-  10. Nach dem Merge ~/.claude/skills/jaira-dispatcher/scripts/reap.sh - Zeilen "<maschine>: ..." nennen Tab, Worktree und Branch, dort und hier sind sie weg.
-  Ohne Server: go test ./core/role -run "TestServer|TestReapClearsAwayThere|TestCloseTab" ist gruen.
+  Ohne Server, im Worktree /home/alex/projects/.worktrees/jaira-20vjq3:
+  1. go test ./core/role -run "TestServer|TestCloseTab|TestReapClears" - nach rund 90 Sekunden steht dort "ok".
+  2. cd core/mod/builtin/jaira-cockpit && claude plugin test . - nach rund 3 Minuten "0 fail".
+  Mit Server (erst nach dem Release, steht als Punkt 2 in 3YJ3PM):
+  3. In ~/.jaira/settings.json den Eintrag "server" anlegen, Beispiel im README bei den Rollen. Auf der Maschine jaira roles install --global ausfuehren.
+  4. Im Projekt jaira roles list - eine Zeile beginnt mit "server: <maschine>".
+  5. In einem Tab der Herdr App ~/.claude/skills/jaira-dispatcher/scripts/spawn.sh --on <maschine> <slug> <ID> worker - es druckt <maschine>/<terminal>, der Tab steht in der App beim Projekt. "Trust this folder?" dort selbst beantworten.
+  6. ~/.claude/skills/jaira-dispatcher/scripts/server.sh watch - fragt der Worker, endet es mit "needs you: <ID> asks: ...".
+  7. ~/.claude/skills/jaira-dispatcher/scripts/server.sh answer <ID> "1" - am Ticket steht "answer: 1", der Worker laeuft weiter.
+  8. watch neu starten - in signoff endet es mit "<ID> is in signoff", der Worktree ../.worktrees/<projekt>-<slug> liegt hier.
+  9. Im Cockpit Give back druecken - das Ticket geht nach in-progress, die Notiz nennt <maschine>/<terminal>.
+  10. Wieder in signoff: die Verbindung zur Maschine trennen und Give back druecken - das Ticket bleibt in signoff, eine Meldung sagt "does not answer".
+  11. Verbindung wieder an, Accept druecken - das Ticket geht nach done, der Pull Request geht auf.
+  12. Nach dem Merge ~/.claude/skills/jaira-dispatcher/scripts/reap.sh - Zeilen "<maschine>: ..." nennen Tab, Worktree und Branch, dort sind sie weg.
 question: ""
 ---
 
@@ -257,6 +278,24 @@ Optionen:
 1) (empfohlen) Eine letzte Runde mit kleinerem Entwurf: Exit 4 faellt weg, Exit 3 gibt nur noch tell selbst, jeder gescheiterte Start heisst im Cockpit 'erst dort nachsehen'; der tote Tab wird erst in there_start unter der Sperre geschlossen. Dazu eine Jagd nur ueber dieses Delta; was dann kein Blocker ist, wird Notiz.
 2) So lassen: testing geht durch, beide Kanten stehen als Notiz in der Abnahme.
 - **2026-12-23 13:29 · Sascha** — decision (teamlead 2026-12-23): Variante 1, letzte Runde mit kleinerem Entwurf: Exit 4 faellt weg, nur tell selbst endet mit 3, jeder gescheiterte Start heisst im Cockpit 'dort zuerst nachsehen', der tote Tab wird unter der Startsperre geschlossen. Die Korrektur soll Code entfernen. Danach eine Jagd nur ueber dieses Delta neben dem Delta-Review; was kein Blocker ist, wird Notiz, keine weitere Runde.
+- **2026-12-23 13:31 · Sascha** — waiting: letzte Jagd (Agent, nur Delta seit b06225049) und ganze Suite since 14:31
+- **2026-12-23 13:35 · Sascha** — bughunt: change: edge, no blocker: core/role/builtin/jaira-dispatcher/scripts/server.sh:248 - class: a tab that is already gone counts as one that could not be closed, because 'hc rm' exits 3 (not_found) and herdr-hc.sh 'tab close' passes that on; same pattern in undo, server.sh:272, where the window is far shorter. Example: claude has left t1, tell --start (Give back) reads the tab at :208, then runs git fetch and jaira fetch; a person closes t1 in that time, as the watch line at :510 asks them to. The start is refused with 'the tab could not be closed: hc kill, hc rm', exit 1, no worker runs, and the cockpit has moved the ticket already. The same call again works, nothing is lost. ran: scratch test on the server_test.go rig with an hc rm that exits 3 for a missing terminal, as the real 'hc rm t99999' does (the rig's stub always exits 0): exit 1, 0 tabs; control without the vanished tab: exit 0, new build/t1
+- **2026-12-23 13:35 · Sascha** — hunt report: 1 finding, 1 of them change (an edge, no blocker), as a note on 20VJQ3 | no module read whole; read as a diff since b06225049: server.sh (with the functions around it, and its callers in register.tsx, spawn.sh, herdr-hc.sh), server_test.go, shipped.sha256; the other 16 files are unchanged since; go test ./core/role -run TestServer -count=2 and ./core/shipped pass | not checked: a real second machine with a real hc and claude, only the test rig stands in for it
+- **2026-12-23 13:35 · Sascha** — bughunt: done at f17b5d666 - 1 finding (1 change, 0 pre-existing) in 19 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/20VJQ3.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/person-lane.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/role_test.go core/role/server_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 internal/cli/roles.go internal/cli/roles_test.go
+- **2026-12-23 13:35 · Sascha** — waiting: ganze Suite an f17b5d666 (go test ./...) since 14:35
+- **2026-12-23 13:39 · Sascha** — waiting: Delta-Review durch einen neuen Agenten (run-lane.sh review) since 14:39
+- **2026-12-23 13:46 · Sascha** — review: done at f17b5d666
+- **2026-12-23 13:47 · Sascha** — report: DoD 19 bis 22 fertig: Give back, Accept und Antworten im Cockpit erreichen den Worker auf der Maschine ueber server.sh tell; watch meldet eine aus- und eingeschaltete Maschine nicht erneut; Ticket-Datei nur bei echtem Hindernis zurueckgesetzt; IPv6-Remotes | signoff, context 292k of 1000k, cache warm 60 min nach der letzten Antwort | offen: Abnahme durch die Person; eine Kante (server.sh:248) und zwei Grenzen in review-gaps; echter Start in 3YJ3PM; Branch gepusht bis f17b5d666, Pull Request nicht geoeffnet; keine Abnahmeseite, der Blick in der App geht erst nach dem Release
+- **2026-12-23 14:29 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: server.sh:248 schliesst jemand den toten Tab auf der Maschine von Hand, waehrend tell --start dort noch git fetch laeuft, gilt er als nicht schliessbar (hc rm meldet not_found, herdr-hc.sh "tab close" gibt das weiter). Das Ticket ist dann schon verschoben, kein Worker laeuft, das Cockpit sagt "look there"; spawn.sh --on noch einmal hilft. Fix: in herdr-hc.sh "tab close" not_found als geschlossen werten
+- note: limit: echter Server, echtes hc, echte Herdr App und macOS sind nur ueber das nachgestellte hc geprueft; der echte Start steht in 3YJ3PM Punkt 2
+- note: limit: ein neuer Worker dort bekommt den Text aus dem Cockpit nicht getippt, er liest den Grund als Notiz am Ticket; so in server.sh --help beschrieben
+- **2026-12-23 14:30 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-23 14:34 · Sascha** — Frage aus jaira-role-pr: nichts gepusht, kein Pull Request. go test ./... -race -count=1 endet mit Exit 1 an b21048f74 (lokaler Merge von upstream/master in feat/20vjq3, ohne Konflikt).
+Einziger roter Test: core/role TestEveryInstalledFileIsAShippedVersion. Beide Seiten haben register.tsx des Cockpits geaendert; die zusammengefuehrte Fassung (5b3e75e7...) fehlt in core/shipped/shipped.sha256. Alle uebrigen Gates sind gruen, auch 1178 Cockpit-Tests und die Webseite; der Scan vor dem Merge fand nichts.
+Optionen:
+1) (empfohlen) Diese Rolle fuehrt scripts/shipped-history.sh --write aus, committet nur shipped.sha256 als chore(20VJQ3), laesst die Suite noch einmal laufen, legt das Ticket ins Logbuch, pusht und oeffnet den Pull Request gegen BeMuCa/jaira.
+2) Ein Worker traegt die Zeile nach; danach wird /jaira-role-pr 20VJQ3 neu gestartet.
 
 ## After done
 
