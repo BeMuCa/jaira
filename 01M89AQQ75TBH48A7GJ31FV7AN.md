@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T21:07:06Z
+updated-at: 2026-12-23T21:07:12Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-3431363
@@ -101,3 +101,9 @@ angenommen:
 - **2026-12-23 20:29 · Sascha** — parent session: uds:/run/user/1000/cc-socks/4072.sock
 - **2026-12-23 20:30 · Sascha** — report: no code changed; DoD 2 proven by three green windows-latest 0/3 runs in a row on PR #305 | signoff, context unknown | open: macOS never got a GitHub runner (cancelled in all attempts), so PR #305 shows a cancelled check; does not concern this ticket
 - **2026-12-23 20:30 · Sascha** — report, context added: context 104k of 1000k, cache warm 60 min after the last answer
+- **2026-12-23 21:07 · Sascha** — Given back from signoff: beheben:
+- note: edge: DoD 2 is still open - 3 green runs in a row on windows-latest need the pull request, ci.yaml runs Windows nowhere else; tick it from those runs before done
+angenommen:
+- note: limit: the hook ends by itself after about 60 s, so a next spawn.sh slower than that would fail the test without a held lock; it takes seconds
+- note: limit: spawn.sh itself is unchanged - on Windows a kill exactly while bash starts a child can still hold the lock up to 300 s, the next spawn waits (limit 600 s) and goes on
+- note: elsewhere: core/role/role_test.go:1919 keeps a fixed 5 s limit on the "cannot open the lock" step, there before this change
