@@ -19,7 +19,7 @@ related: []
 commits:
   - eb74f448d5f852b252db9e4b35085da0b0b5607d
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T21:16:25Z
+updated-at: 2026-12-23T21:16:30Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-3431363
@@ -110,3 +110,8 @@ angenommen:
 - **2026-12-23 21:07 · Sascha** — cockpit: given back to nobody (no worker started) - herdr tab list failed: herdr-hc.sh: tab list incomplete: hc get gave no answer for t3cs; the tab state could not be read, so no worker started and nothing typed
 - **2026-12-23 21:07 · Sascha** — teamlead 2026-12-23: PR #305 wurde von der Person um 21:06 UTC gemerged (81aec47d7), die Rueckgabe kam eine Minute spaeter ohne Grund und ohne Worker. Kein Code offen, alle Punkte der Definition of Done erfuellt; zurueck nach signoff, damit die Person annehmen kann.
 - **2026-12-23 21:08 · Sascha** — teamlead 2026-12-23: die Notiz 'edge: DoD 2 is still open' aus review-gaps genommen, sie war ueberholt: windows-latest 0/3 war dreimal hintereinander gruen (Lauf 51424668725, Versuche 1 bis 3).
+- **2026-12-23 21:16 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: DoD 2 is still open - 3 green runs in a row on windows-latest need the pull request, ci.yaml runs Windows nowhere else; tick it from those runs before done
+- note: limit: the hook ends by itself after about 60 s, so a next spawn.sh slower than that would fail the test without a held lock; it takes seconds
+- note: limit: spawn.sh itself is unchanged - on Windows a kill exactly while bash starts a child can still hold the lock up to 300 s, the next spawn waits (limit 600 s) and goes on
+- note: elsewhere: core/role/role_test.go:1919 keeps a fixed 5 s limit on the "cannot open the lock" step, there before this change
