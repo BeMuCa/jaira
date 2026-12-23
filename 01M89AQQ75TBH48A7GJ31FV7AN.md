@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:48:40Z
+updated-at: 2026-12-23T17:13:13Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -28,6 +28,7 @@ outcome-why: Der Kill traf auf Windows manchmal bash mitten im fork; das fork-Ki
 outcome-resolves: "DoD 1, 3, 4 belegt; DoD 2 braucht den Pull Request. Geprueft: Nebenlaeufigkeit (Kill nie im fork), Fehlerpfade (Hook endet nach 60 s von selbst, Test wartet darauf), Pfade mit Leerzeichen und Windows, Rechte nicht betroffen."
 review-summary: none
 review-gaps: "none; the 5 s limit on the 'cannot open the lock' step was there before and stays"
+test-verdict: "pass: go test ./... RC=0, go test -race -count=1 ./core/role RC=0, vet (Linux and Windows) and shipped manifest green at eb74f448d. TestSpawnOffsetLock 10x in a row green on real Windows 11 with Git Bash; failure path: without 9>&- it fails as it should; parallel spawns get different offsets. DoD 1, 3, 4 verified; DoD 2 (windows-latest) open: CI runs Windows only on a pull request"
 ---
 
 # Windows-CI: TestSpawnOffsetLock wartet 5 Minuten nach einem getöteten spawn.sh
