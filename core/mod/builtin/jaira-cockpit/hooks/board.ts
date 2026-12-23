@@ -1248,51 +1248,85 @@ export function decisionsOf(showJson: string): Map<string, Decided> {
 // of it: only the review's own word makes it fixed, never a likeness between
 // this text and a new note. why: the reason it gave.
 export type Point = { text: string; state: 'fixed' | 'stays' | 'unclear'; why: string }
-// The last give-back. tellsNew: whether a note in no decision is new since -
-// not after an option picked in the Explain pane, which moves the ticket
-// without listing the notes that stood then. isStale: no review since.
+// The give-back still open. tellsNew: whether a note in no decision is new
+// since - only where the give-back shows which notes stood then. isStale: no
+// review since.
 export type Returned = { points: Point[]; tellsNew: boolean; isStale: boolean }
 
-const REVIEWED = /^review: (?:done at |given back \d+:)/
+const REVIEWED = /^review: (?:done at |given back \d+:)/i
 const POINT_ANSWER = /^review: given back (\d+):\s*(.*)$/i
 const POINT_STATE = /^(fixed|stays|unclear)(?:\s+[-–—]\s+(.*))?$/i
+const GIVEN_FROM = /^Given back from ([^:\s]+):\s*/
+const ACCEPTED_FROM = /^(?:Accepted from |cockpit: accepted by the person, )([^:\s]+)/
+const ANSWER = 'answer to "'
 
-// Read off `jaira show --json`: the newest 'Given back from' note, its points
-// - each line under 'beheben:', then 'dazu:'; the whole text of one in the
-// person's own words - and the review's 'review: given back <n>: fixed|
-// stays|unclear - <why>' notes after it, n counting the points from 1, the
-// newest per point winning. The answer to a ticket's question is no point to
-// fix. An answer in any other form leaves its point unclear: a point wrongly
-// unclear is better than one wrongly fixed. isOldVerdict: the verdict is an
-// earlier round's (Waiting.reviewedIn). undefined: never given back.
-export function returnedOf(showJson: string, isOldVerdict: boolean): Returned | undefined {
-  const lines = (parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? '').split(/\r?\n/)
-  const at = lines.findLastIndex(l => GIVEN_BACK.test(l))
-  if (at < 0) return undefined
-  const after = lines.slice(at + 1)
-  const end = after.findIndex(l => NOTE_START.test(l) || l.startsWith('#'))
-  const given = [lines[at]!.replace(NOTE_START, '').replace(DECIDED_LEAD, ''), ...(end < 0 ? after : after.slice(0, end))].map(l => l.trim())
+// Every note of the ticket in order, each its lines, the stamp taken off.
+function notesIn(showJson: string): string[][] {
+  const out: string[][] = []
+  let isIn = false
+  for (const l of (parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? '').split(/\r?\n/)) {
+    if (NOTE_START.test(l)) out.push([l.replace(NOTE_START, '').trim()])
+    else if (isIn && !l.startsWith('#')) out.at(-1)!.push(l.trim())
+    isIn = NOTE_START.test(l) || (isIn && !l.startsWith('#'))
+  }
+  return out
+}
+
+// What a 'Given back from' note asks to fix: each line under 'beheben:', then
+// 'dazu:'; the whole text of one in the person's own words. The answer to a
+// ticket's question is nothing to fix.
+function askedIn(note: readonly string[]): { texts: string[]; isListed: boolean; isAnswer: boolean } {
+  const given = [note[0]!.replace(GIVEN_FROM, ''), ...note.slice(1)]
   const isHeading = (l: string) => Object.values(HEADINGS).includes(l)
   const isListed = given.some(isHeading)
   const fix = given.indexOf(HEADINGS.now)
   const next = given.findIndex((l, i) => i > fix && isHeading(l))
-  const texts = !isListed
+  const all = !isListed
     ? [oneLine(given.join(' '))]
     : fix < 0 ? [] : given.slice(fix + 1, next < 0 ? undefined : next).map(l => (l.startsWith(EXTRA) ? l.slice(EXTRA.length) : l.replace(/^- /, '')))
-  const points = texts.filter(x => x !== '' && !x.startsWith('answer to "')).map((text): Point => ({ text, state: 'unclear', why: '' }))
-  const notes = after.filter(l => NOTE_START.test(l)).map(l => l.replace(NOTE_START, ''))
-  for (const note of notes) {
-    const [, n, said = ''] = POINT_ANSWER.exec(note) ?? []
-    const point = points[Number(n) - 1]
-    if (point === undefined) continue
+  const texts = all.filter(x => x !== '' && !x.startsWith(ANSWER))
+  return { texts, isListed, isAnswer: all.some(x => x.startsWith(ANSWER)) }
+}
+
+// Read off the notes of `jaira show --json`, in order. A give-back starts the
+// points anew; one that answers a question only adds what it asks to fix. The
+// review's 'review: given back <n>: fixed|stays|unclear - <why>' answers point
+// n, counted from 1, the newest winning; in any other form the point is
+// unclear: wrongly unclear is better than wrongly fixed. Accepted in the lane
+// it was given back from, it is over. isOldVerdict: the verdict is an earlier
+// round's (Waiting.reviewedIn). undefined: no give-back open.
+export function returnedOf(showJson: string, isOldVerdict: boolean): Returned | undefined {
+  const notes = notesIn(showJson)
+  let open: Returned | undefined
+  let lane = ''
+  notes.forEach((note, i) => {
+    const head = note[0]!
+    const from = GIVEN_FROM.exec(head)?.[1]
+    if (from !== undefined) {
+      const { texts, isListed, isAnswer } = askedIn(note)
+      const kept = isAnswer ? open : undefined
+      if (kept === undefined) lane = from
+      // In place, so the numbers of the points before stay as they were.
+      const points = (kept?.points ?? []).map((p): Point => (texts.includes(p.text) ? { text: p.text, state: 'unclear', why: '' } : p))
+      for (const text of texts) if (!points.some(p => p.text === text)) points.push({ text, state: 'unclear', why: '' })
+      // Without a list only the pane's own words say no note stood then: an
+      // option of the Explain pane has its 'decision:' note right before it, a
+      // give-back by hand no 'cockpit:' note after it.
+      const isPanes = notes[i + 1]?.[0]!.startsWith('cockpit: given back to ') === true && oneLine(notes[i - 1]?.join(' ')) !== `decision: ${texts[0]}`
+      open = { points, tellsNew: isListed || isPanes || kept?.tellsNew === true, isStale: isOldVerdict }
+      return
+    }
+    if (open === undefined) return
+    if (ACCEPTED_FROM.exec(head)?.[1] === lane) return void (open = undefined)
+    if (REVIEWED.test(head)) open.isStale = false
+    const [, n, said = ''] = POINT_ANSWER.exec(head) ?? []
+    const point = open.points[Number(n) - 1]
+    if (point === undefined) return
     const [, state = 'unclear', why = ''] = POINT_STATE.exec(said.trim()) ?? [, 'unclear', said]
     point.state = state.toLowerCase() as Point['state']
     point.why = why.trim()
-  }
-  // The Explain pane writes the option as a 'decision:' note right before it.
-  const before = lines.slice(0, at).findLast(l => NOTE_START.test(l))?.replace(NOTE_START, '')
-  const tellsNew = isListed || oneLine(before) !== `decision: ${texts[0]}`
-  return { points, tellsNew, isStale: isOldVerdict && !notes.some(n => REVIEWED.test(n)) }
+  })
+  return open
 }
 
 // The notes with those marked that no earlier decision holds word for word.

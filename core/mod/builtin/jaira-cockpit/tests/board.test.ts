@@ -3791,7 +3791,7 @@ describe('give back with the review notes', () => {
       '- note: the size',
     ].join('\n')
     await startSession($)
-    expect(await rows(await openPane($))).toEqual(['[accept] 🟡 note: the size (decided before)', '[accept] 🟡 new note: the docs'])
+    expect(await rows(await openPane($))).toEqual(['[accept] 🟡 note: the size (decided before)', '[accept] 🟡 note: the docs'])
   })
 
   // V7Q8J5: a ticket that comes back after a give-back.
@@ -3860,9 +3860,14 @@ describe('give back with the review notes', () => {
     const says = (x: string) => at('11:00', `review: given back ${x}`)
     const TABLE: [string, string[], unknown][] = [
       ['never', [at('10:00', 'review: done at abc')], undefined],
-      ['own words', [at('10:00', 'Given back from human: the docs\nare missing')], [['the docs are missing = unclear'], true, false]],
-      ['an option of the Explain pane', [at('10:00', 'decision: 1) add it'), at('10:00', 'Given back from signoff: 1) add it')], [['1) add it = unclear'], false, false]],
-      ['an answer', [at('10:00', 'Given back from human: answer to "A or B?": A')], [[], true, false]],
+      ['own words', [at('10:00', 'Given back from human: the docs\nare missing')], [['the docs are missing = unclear'], false, false]],
+      ['own words in the pane', [at('10:00', 'Given back from signoff: the docs'), at('10:00', 'cockpit: given back to a new worker - x')], [['the docs = unclear'], true, false]],
+      ['an option of the Explain pane', [at('10:00', 'decision: 1) add it'), at('10:00', 'Given back from signoff: 1) add it'), at('10:00', 'cockpit: given back to a new worker - x')], [['1) add it = unclear'], false, false]],
+      ['an answer', [at('10:00', 'Given back from human: answer to "A or B?": A')], [[], false, false]],
+      ['an answer after a give-back', [at('10:00', 'Given back from signoff: beheben:\n- note: a\ndazu: the name'), says('1: fixed - x'), says('2: fixed - x'), at('12:00', 'Given back from human: beheben:\n- note: a\n- note: b\ndazu: answer to "A or B?": A'), says('3: stays - y')], [['note: a = unclear', 'the name = fixed: x', 'note: b = stays: y'], true, false]],
+      ['a plain answer after a give-back', [one, says('1: stays - x'), at('12:00', 'Given back from human: answer to "A or B?": A')], [['note: a = stays: x'], true, false]],
+      ['accepted in its lane', [one, at('12:00', 'cockpit: accepted by the person, signoff -> done')], undefined],
+      ['accepted in another lane', [one, at('12:00', 'Accepted from human: angenommen:\n- note: b')], [['note: a = unclear'], true, false]],
       ['a list and an answer', [at('10:00', 'Given back from human: beheben:\n- note: a\ndazu: answer to "A or B?": A')], [['note: a = unclear'], true, false]],
       ['nothing to fix', [at('10:00', 'Given back from signoff: angenommen:\n- note: b')], [[], true, false]],
       ['the last one counts', [one, says('1: fixed - x'), at('12:00', 'Given back from signoff: beheben:\n- note: b')], [['note: b = unclear'], true, false]],
@@ -8980,7 +8985,7 @@ describe('the Acceptance pane', () => {
     w.bodies.MG677R = '## Progress\n- **2026-11-22 10:00 · Alex** — explain: Status: ok\n[known limit] the size\n- **2026-11-22 10:05 · Alex** — Given back from signoff: dazu: more\n'
     await startSession($)
     const all = await texts(await acceptancePane($, await $.ui.mount(BAND), 'MG677R'))
-    expect(all).toContain('🟡 new note: the size')
+    expect(all).toContain('🟡 note: the size')
   })
 })
 

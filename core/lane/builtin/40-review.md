@@ -170,7 +170,9 @@ commit.
 `Given back from <lane>:` (`jaira show <handle>`). None: skip this part. Its
 points are the lines under `beheben:` in their order, then the `dazu:` line;
 without a `beheben:` heading the whole text is point 1. An `answer to "..."`
-is no point. Judge each point by the code, not by what the implementer says of
+is no point, and a give-back note that carries one ends nothing: count the
+points of the give-back before it, then its own that are not among them. An
+`Accepted from` the same lane after it: skip this part. Judge each point by the code, not by what the implementer says of
 it, and write one note per point, before `review: done at`:
 
     jaira note <handle> "review: given back 1: fixed - <what in the code fixes it>"
