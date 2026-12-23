@@ -478,8 +478,26 @@ func TestServerStartRefusesATicketWorkedOnHere(t *testing.T) {
 		t.Errorf("commits here: exit %d: %s", rc, out)
 	}
 	r.nothingThere(t)
+	// Under another branch it is the ticket's all the same.
+	r.git(t, r.here, "worktree", "add", "-q", wt, "-b", "feat/colour")
+	r.git(t, wt, "commit", "-q", "--allow-empty", "-m", "feat(EF34GH, AB12CD): work")
+	if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "has commits here") {
+		t.Errorf("commits on another branch: exit %d: %s", rc, out)
+	}
+	r.git(t, wt, "push", "-q", "origin", "feat/colour")
+	r.git(t, r.here, "worktree", "remove", wt)
 	// Pushed, the worker there goes on from it.
 	r.git(t, r.here, "push", "-q", "origin", "feat/ab12cd")
+	// A tab here works it without a branch of its own; a chat about it does not.
+	for _, lane := range []string{"worker", "review", "discuss"} {
+		r.write(t, "src/shop/.git/jaira/panes/p1", "pane=p1\nticket=ab12cd\nlane="+lane+"\nworktree="+r.here+"\n")
+		if lane == "discuss" {
+			break
+		}
+		if out, rc := r.start(t, "AB12CD"); rc != 3 || !strings.Contains(out, "is worked on here, in "+r.here) {
+			t.Errorf("a %s tab here: exit %d: %s", lane, rc, out)
+		}
+	}
 	if out, rc := r.start(t, "AB12CD"); rc != 0 {
 		t.Fatalf("pushed: exit %d: %s", rc, out)
 	}
@@ -511,6 +529,31 @@ func TestServerStartLeavesTheTrustDialogToThePerson(t *testing.T) {
 	if got := r.read("typed"); strings.Count(got, "\n") != 1 {
 		t.Errorf("something was typed at the dialog: %q", got)
 	}
+}
+
+// The record of a worker that runs is the only way to it: a start with another
+// slug, machine or clone is refused before it, and leaves it as it was.
+func TestServerStartKeepsTheRecordOfARunningWorker(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	if out, rc := r.start(t, "AB12CD"); rc != 0 {
+		t.Fatal(out)
+	}
+	const rec = "src/shop/.git/jaira/server/AB12CD"
+	before := r.read(rec)
+	r.write(t, "machines", "build\nbig\n")
+	refused := func(what string, args ...string) {
+		t.Helper()
+		out, rc := r.run(t, "spawn.sh", append([]string{"--on"}, args...)...)
+		if rc != 3 || !strings.Contains(out, "was started on build already") || r.read(rec) != before || r.tabs() != 1 {
+			t.Errorf("%s: exit %d, %d tabs, record %q: %s", what, rc, r.tabs(), r.read(rec), out)
+		}
+	}
+	refused("another slug", "build", "other", "AB12CD", "worker", r.here)
+	r.write(t, "jaira-home/settings.json", `{"server":{"machine":"build","max-workers":2,"projects":{"shop":"~/other"}}}`)
+	refused("another clone", "build", "ab12cd", "AB12CD", "worker", r.here)
+	r.write(t, "jaira-home/settings.json", `{"server":{"machine":"big","max-workers":2,"projects":{"shop":"~/my projects/shop"}}}`)
+	refused("another machine", "big", "ab12cd", "AB12CD", "worker", r.here)
 }
 
 // An answer that is lost keeps the record: a worker may run there.
@@ -608,8 +651,9 @@ func TestServerCarriesAQuestionAndItsAnswer(t *testing.T) {
 		t.Errorf("after a failed send the board got %q; the question has to stay", got)
 	}
 	_ = os.Remove(filepath.Join(r.tmp, "send-fails"))
-	// Noted already: run again, it is only sent.
-	r.write(t, "board/shown", `{"status":"in-progress","question":"red or blue?","body":"- answer: blue, über alles\n"}`)
+	_ = os.Remove(filepath.Join(r.tmp, "board", "log"))
+	// Noted whatever the ticket holds already: "1" is part of an older answer.
+	r.write(t, "board/shown", `{"status":"in-progress","question":"red or blue?","body":"- answer: blue, über alles 1\n"}`)
 	if out, rc := r.run(t, "server.sh", "answer", "ab12cd", "blue, über alles"); rc != 0 {
 		t.Fatalf("exit %d: %s", rc, out)
 	}

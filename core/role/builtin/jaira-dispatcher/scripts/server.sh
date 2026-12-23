@@ -319,7 +319,7 @@ read_record() {
 
 cmd_start() {
   [ $# -ge 3 ] || { usage >&2; exit 2; }
-  local machine="$1" slug="$2" ticket branch cfg clone max w r urls="" conf="" space="" made="" rc=0 why addr left
+  local machine="$1" slug="$2" ticket branch cfg clone max w r urls="" conf="" space="" made="" rc=0 why addr left rec there want
   ticket="$(upper "$3")"
   case "$slug$ticket" in *[!A-Za-z0-9._-]*|-*) echo "server.sh: slug and ticket take letters, digits and . _ -" >&2; exit 2 ;; esac
   here_repo "${4:-$PWD}"
@@ -330,7 +330,7 @@ cmd_start() {
   [ -z "$why" ] || refuse "not allowed: $why"
   w="$(jaira json get server.machine <<<"$cfg")"
   [ "$w" = "$machine" ] || refuse "not allowed: \"server\" in settings.json names the machine '$w', not '$machine'"
-  clone="$(jaira json get server.clone <<<"$cfg")"; max="$(jaira json get server.max_workers <<<"$cfg")"
+  clone="$(jaira json get server.clone <<<"$cfg")"; there="$clone"; want="$branch"; max="$(jaira json get server.max_workers <<<"$cfg")"
 
   # Work on the ticket that only this machine has.
   w="$(git -C "$root" worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0==b{print w}')"
@@ -339,6 +339,21 @@ cmd_start() {
     && [ -z "$(git -C "$root" for-each-ref --contains "$r" refs/remotes)" ]; then
     refuse "$branch has commits here that no remote holds: push it first"
   fi
+  # Under whatever branch: by the commits that name the ticket, and by the tabs
+  # spawn.sh recorded here for it. A chat about the ticket works nothing.
+  r="$(git -C "$root" log -1 --format='%h %s' -E --grep="^[a-z]+\\(([^)]*[, ])?$ticket([, ][^)]*)?\\)" --branches --not --remotes)"
+  [ -z "$r" ] || refuse "$ticket has commits here that no remote holds ($r): push their branch first"
+  for r in "${records%/server}"/panes/*; do
+    [ -f "$r" ] && [ "$(upper "$(field ticket "$r")")" = "$ticket" ] || continue
+    case "$(field lane "$r")" in explain|discuss|pr) continue ;; esac
+    w="$(field worktree "$r")"
+    [ ! -d "$w" ] || refuse "$ticket is worked on here, in $w: finish it there, or close its tab and remove $r"
+  done
+  # Its worker there may still run, and the record is the only way to it.
+  if read_record "$ticket" && [ "$machine|$clone|$branch" != "$1|$there|$want" ]; then
+    refuse "$ticket was started on $machine already, in $clone on $branch: go on there, or clear that away and remove $rec"
+  fi
+  machine="$1"; clone="$there"; branch="$want"
   for r in $(git -C "$root" remote); do urls="$urls${urls:+|}$(url_id "$(git -C "$root" remote get-url "$r")")"; done
   for r in user.name user.email merge.jaira.name merge.jaira.driver jaira.forge; do
     ! w="$(git -C "$root" config "$r" 2>/dev/null)" || conf="$conf$r=$w"$'\n'
@@ -450,7 +465,7 @@ cmd_watch() {
 
 cmd_answer() {
   [ $# -eq 2 ] && [ -n "$2" ] || { usage >&2; exit 2; }
-  local why shown tab tabst text="$2"
+  local why tab tabst text="$2"
   here_repo "$at"
   read_record "$1" || die "$(upper "$1") was not started on a machine from here"
   find_hc "$machine" || die "$why"
@@ -460,10 +475,9 @@ cmd_answer() {
   # Claude gone, the tab's shell would run the text as a command.
   [ "$tabst" != - ] || die "claude does not run in $machine/$tab any more: nothing noted, nothing sent. Close it (hc kill, hc rm) and start $ticket again with spawn.sh --on $machine"
   [ "$tabst" != blocked ] || die "$machine/$tab waits at a dialog, which only a person answers: nothing noted, nothing sent"
-  # On the ticket before it is sent: the worker checks it there. Not twice
-  # when this is run again after a send that failed.
-  shown="$(jaira -C "$main" show "$ticket" --json 2>/dev/null | jaira json get body --default "")" || shown=""
-  case "$shown" in *"answer: $text"*) ;; *) jaira -C "$main" note "$ticket" "answer: $text" >/dev/null || die "jaira note failed: nothing sent" ;; esac
+  # On the ticket before it is sent: the worker checks it there. Run again
+  # after a send that failed, it stands there twice, which misleads nobody.
+  jaira -C "$main" note "$ticket" "answer: $text" >/dev/null || die "jaira note failed: nothing sent"
   err="$(hcx 90 send --json "$machine/$tab" -- "answer $ticket: $text" </dev/null 2>&1 >/dev/null)" \
     || die "noted on $ticket, but not delivered to $machine/$tab ($(tail -1 <<<"$err" | tr -d '\r')): run this again"
   jaira -C "$main" set "$ticket" question= >/dev/null || die "delivered, but the question could not be cleared: jaira set $ticket question="
