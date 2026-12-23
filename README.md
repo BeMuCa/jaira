@@ -980,7 +980,8 @@ changes for anybody.
   when the pane opens and every five minutes while it stays open: waiting for a
   person, CI red or open threads, CI running. The number is a link to the pull
   request. A worker's report that only says a pull request is open and waits for
-  its review and merge is held back. Its Log tab filters by person, each person in their own colour.
+  its review and merge is held back. Its Log tab filters by person, each person in their own colour,
+  by lane and by kind (created or put back).
   Your teammates' tickets sit in one line on top of its Queue tab (`2 waiting
   for Berk, Carla`) that opens to show them, with **Discuss** only.
 - **Reports**, in the Overview's head, opens the workers' reports, held back or
