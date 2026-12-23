@@ -19,21 +19,21 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T11:25:10Z
-updated-at: 2026-12-23T17:38:01Z
+updated-at: 2026-12-23T17:42:55Z
 updated-by: Sascha
 claimed-by: NX2CFP-142523
 claimed-at: 2026-12-23T16:30:25Z
-outcome-what: "Die Ablage eines Worktrees haengt am aufgeloesten Pfad; was eine aeltere jaira unter dem Symlink abgelegt hat, uebernimmt outbox.Adopt beim ersten Befehl ueber ihn, Sammeldateien daneben werden vereint."
+outcome-what: "Die Ablage eines Worktrees haengt am aufgeloesten Pfad; was eine aeltere jaira unter dem Symlink abgelegt hat, uebernimmt outbox.Adopt beim ersten Befehl ueber ihn, Sammeldateien daneben werden vereint, ein strittiges Loeschen wird gemeldet statt gesendet."
 outcome-why: "Zwei Schreibweisen ergaben zwei Outboxen: eine Ablehnung in der einen war der anderen unbekannt, und die Wiederholung ging ueber die fremde Aenderung."
 outcome-resolves: "Ein Worktree hat genau eine Ablage, ueber echten Pfad wie Symlink; ungesendete und abgelehnte Aenderungen bleiben erhalten."
 review-summary: none
-review-gaps: "none: current() ist aus refused() herausgezogen statt verdoppelt; writeEntry, dropKind, Keep, editTrackLocked und epic.Merge werden wiederverwendet; nichts Ungenutztes gefunden"
-test-verdict: "fail: Aufgaben-Zuordnung in task-map.json geht bei zwei Ablagen verloren"
-hunt-verdict: "fail: bughunt done at e1ef4076e, 1 Blocker (adopt.go, Sammlungen neben der Outbox)"
-round: 2
+review-gaps: "none: zweite Runde liest nur die Behebung; nichts doppelt oder ungenutzt"
+test-verdict: "fail: wartendes Loeschen in der neuen Ablage nimmt einen spaeteren Stand vom Remote"
+hunt-verdict: "fail: bughunt done at e3773b047, 1 Blocker (adoptTrack, Loeschen)"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Ein Worktree unter zwei Pfadschreibweisen hat zwei Outboxen, und eine abgelehnte Aenderung ueberschreibt beim zweiten Versuch die fremde
@@ -84,3 +84,9 @@ back-count: 1
 - **2026-12-23 17:34 · Sascha** — hunt report: 4 Funde, 3 davon change (1 Blocker), alle als Notizen auf W09T8X | ganz gelesen: core/outbox (adopt, outbox, track), core/refsync (refsync, send, epic, lost, schedule, symlink_test), internal/cli/refs.go; core/ticket/store.go nur State-, Lock-, Discover- und Delete-Teile, nicht die ganze Datei und nicht den Rest des Pakets; nichts nur als Diff | nicht geprueft: Windows und macOS (Aufloesung von Laufwerken, Gross-/Kleinschreibung, offene Logdateien), nur Linux vorhanden; Ziel, Kontext und DoD des Tickets waren vor der Jagd durch ein zu frueh gestartetes jaira show sichtbar, der Blick war also nicht ganz unvoreingenommen
 - **2026-12-23 17:34 · Sascha** — bughunt: done at e1ef4076e - 4 findings (3 change, 1 pre-existing) in 4 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/outbox/adopt.go core/outbox/outbox.go core/outbox/track.go core/refsync/epic.go core/refsync/refsync.go core/refsync/send.go core/refsync/symlink_test.go core/release/notes/W09T8X.md core/ticket/store.go internal/cli/refs.go
 - **2026-12-23 17:36 · Sascha** — Behoben nach der ersten Jagd: refs-seen.json und task-map.json werden vereint (adopt.go unite); ein uebernommenes Loeschen, nach dem am Ticket noch etwas geschah, wird gemeldet statt weggelassen. Nicht geaendert: eine unter dem Symlink offene Ablehnung gilt nach der Uebernahme auch ueber den echten Pfad, bis zum naechsten Senden oder fetch (Annahmeregel).
+- **2026-12-23 17:38 · Sascha** — waiting: zweite Bugjagd ueber die Behebung since 18:38
+- **2026-12-23 17:40 · Sascha** — bughunt: change: blocker: core/outbox/adopt.go:150 - class: ob ein wartendes Loeschen ueberholt ist, wird nur geprueft, wenn es in der alten Ablage liegt (adoptEntry, Zeile 113); liegt es in der neuen und der Baum hat das Ticket danach ueber den Symlink weitergeschrieben, setzt adoptTrack Contested nicht (nur bei was.Refused), uebernimmt aber die Held-Staende der alten Ablage, und send.go:78 haelt den spaeteren Stand deshalb fuer den eigenen aelteren und loescht ihn; example: Loeschen wartet unter dem echten Pfad, danach ueber den Symlink mit einem aelteren Build geschrieben und gesendet, dann Uebernahme und Flush: Ergebnis sent, der Ref mit dem neueren Stand ist vom Remote weg; ran: Wegwerf-Test in core/refsync (ohne Uebernahme: rejected, Ref steht; mit Uebernahme: contested=false, sent, "no ref for this ticket")
+- **2026-12-23 17:40 · Sascha** — bughunt: change: core/outbox/adopt.go:206 - class: nach unite entscheidet weiter allein die mtime, welche Datei bleibt, auch wenn nichts vereint wurde oder das Vereinte in dst schon steht; die andere wird geloescht oder ueberschrieben; example 1: die neuere task-map.json ist leer oder abgeschnitten (taskMap.save schreibt mit os.WriteFile, nicht atomar), die aeltere lesbar: es bleibt die unlesbare, die lesbare ist weg, in beiden Richtungen, entgegen dem Kommentar "leaves dst as it is"; example 2: die alte Datei hat eine mtime in der Zukunft: das vereinte dst wird durch os.Rename mit der alten Datei ueberschrieben. Folge: Zuordnungen von Aufgaben zu Tickets fehlen, sync-tasks kann ein zweites Ticket anlegen (gelesen, nicht ausgefuehrt). Nicht als Blocker markiert, weil es einen abgebrochenen Schreibvorgang oder eine verstellte Uhr braucht und kein ungesendeter Ticket-Text betroffen ist; ran: Wegwerf-Test mit outbox.Adopt, alle drei Faelle
+- **2026-12-23 17:40 · Sascha** — hunt report: 2 Funde, beide change (1 Blocker), als Notizen auf W09T8X | nichts neu ganz gelesen, Folgejagd: Diff seit e1ef4076e in core/outbox/adopt.go, core/outbox/outbox.go, core/refsync/send.go, core/refsync/symlink_test.go und der Release-Note, mit den Aufrufern (internal/cli/sync.go, Departed/ForgetDeparted, Flush, lost.go) | nicht geprueft: Windows und macOS, nur Linux vorhanden; volle Testsuite nicht gelaufen, nur die Wegwerf-Tests; der Jaeger hat vor dem Laden des Skills jaira show ungefiltert gelesen und kannte Ziel, Outcome und die Funde der ersten Jagd, der Blick war also nicht unvoreingenommen
+- **2026-12-23 17:40 · Sascha** — bughunt: done at e3773b047 - 2 findings (2 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/outbox/adopt.go core/outbox/outbox.go core/outbox/track.go core/refsync/epic.go core/refsync/refsync.go core/refsync/send.go core/refsync/symlink_test.go core/release/notes/W09T8X.md core/ticket/store.go internal/cli/refs.go
+- **2026-12-23 17:41 · Sascha** — Regel verkleinert statt nachgebessert: ob ein uebernommenes Loeschen ueberholt ist, entscheidet kein Zeitstempel mehr. Kennt die andere Ablage das Ticket, gilt es als strittig und wird gemeldet statt gesendet, gleich in welcher Ablage es wartet. Sammeldateien: vereinen, wenn beide lesbar sind, sonst bleibt die lesbare; auch dort entscheidet keine mtime mehr, welche Datei wegfaellt.

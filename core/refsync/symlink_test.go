@@ -216,30 +216,43 @@ func TestTwoWritesOfOneTicketBecomeOne(t *testing.T) {
 // the old outbox. Sent now it would take the newer state off the ref.
 func TestAWriteTheTreeHasMovedOnFromIsNotSentOverTheNewerOne(t *testing.T) {
 	for _, op := range []outbox.Op{outbox.OpWrite, outbox.OpDelete} {
-		_, wt, id, remote := twoTrees(t)
-		link := olderBuild(t, linked(t, wt))
-		tip, err := link.syncer.Repo.SHA(id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if op == outbox.OpWrite {
-			setGoal(t, link, id, "earlier")
-		} else if err := link.syncer.Box.Queue(id, op, nil, tip, "bob"); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(20 * time.Millisecond) // a track's age decides
-		setGoal(t, wt, id, "later")
-		flushSent(t, wt)
+		for _, waitsInOld := range []bool{true, false} {
+			_, wt, id, remote := twoTrees(t)
+			link := olderBuild(t, linked(t, wt))
+			waits, sent := link, wt
+			if !waitsInOld {
+				waits, sent = wt, link
+			}
+			tip, err := waits.syncer.Repo.SHA(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if op == outbox.OpWrite {
+				setGoal(t, waits, id, "earlier")
+			} else if err := waits.syncer.Box.Queue(id, op, nil, tip, "bob"); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(20 * time.Millisecond) // a track's age orders the states
+			setGoal(t, sent, id, "later")
+			// Sent past Flush, which would take the other outbox over first.
+			e, _ := sent.syncer.Pending(id)
+			if _, err := sent.syncer.Repo.Write(id, []byte(e.Content), e.Lease); err != nil {
+				t.Fatal(err)
+			}
+			if err := sent.syncer.Box.Drop(id); err != nil {
+				t.Fatal(err)
+			}
 
-		now := at(t, link.dir)
-		if got, err := now.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
-			t.Fatalf("%s: want it told as refused, got %+v, %v", op, got, err)
-		}
-		if !strings.Contains(onRemote(t, remote, id), "later") {
-			t.Errorf("%s: the older write went over the newer one", op)
-		}
-		if op == outbox.OpWrite && !kept(t, now.syncer.Box, id, "earlier") {
-			t.Error("the older text is gone")
+			now := at(t, link.dir)
+			if got, err := now.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
+				t.Fatalf("%s, in old %v: want it told as refused, got %+v, %v", op, waitsInOld, got, err)
+			}
+			if !strings.Contains(onRemote(t, remote, id), "later") {
+				t.Errorf("%s, in old %v: the older write went over the newer one", op, waitsInOld)
+			}
+			if op == outbox.OpWrite && !kept(t, now.syncer.Box, id, "earlier") {
+				t.Error("the older text is gone")
+			}
 		}
 	}
 }
@@ -319,12 +332,13 @@ func TestAWriteOfARemovedTreeIsFoundWhateverItWasEnteredThrough(t *testing.T) {
 func TestFilesBesideTheOutboxAreTakenOver(t *testing.T) {
 	const old, now = `{"by_task_id":{"1":"A","2":"old"},"by_hash":null,"last_digest":"old"}`, `{"by_task_id":{"2":"B"},"by_hash":{"h":"B"},"last_digest":"new"}`
 	for name, tc := range map[string]struct{ file, old, now, want string }{
-		"task map":        {"sessions/task-map.json", old, now, `{"by_hash":{"h":"B"},"by_task_id":{"1":"A","2":"B"},"last_digest":"new"}`},
-		"seen refs":       {"refs-seen.json", `{"x":"1","y":"1"}`, `{"y":"2"}`, `{"x":"1","y":"2"}`},
-		"one side only":   {"refs-seen.json", `{"x":"1"}`, "", `{"x":"1"}`},
-		"unreadable side": {"refs-seen.json", `{"x"`, `{"y":"2"}`, `{"y":"2"}`},
-		"session":         {"sessions/s.json", `{"id":"s","ticket_id":"T"}`, `{"id":"s"}`, `{"id":"s"}`},
-		"stamp":           {"version", "1", "2", "2"},
+		"task map":      {"sessions/task-map.json", old, now, `{"by_hash":{"h":"B"},"by_task_id":{"1":"A","2":"B"},"last_digest":"new"}`},
+		"seen refs":     {"refs-seen.json", `{"x":"1","y":"1"}`, `{"y":"2"}`, `{"x":"1","y":"2"}`},
+		"one side only": {"refs-seen.json", `{"x":"1"}`, "", `{"x":"1"}`},
+		"older torn":    {"refs-seen.json", `{"x"`, `{"y":"2"}`, `{"y":"2"}`},
+		"newer torn":    {"sessions/task-map.json", `{"x":"1"}`, `{"y"`, `{"x":"1"}`},
+		"session":       {"sessions/s.json", `{"id":"s","ticket_id":"T"}`, `{"id":"s"}`, `{"id":"s"}`},
+		"stamp":         {"version", "1", "2", "2"},
 	} {
 		for _, oldIsNewer := range []bool{false, true} {
 			t.Run(name, func(t *testing.T) {

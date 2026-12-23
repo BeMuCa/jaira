@@ -77,7 +77,20 @@ func (b *Box) adopt(old *Box, mergeEpic func(older, newer Entry) []byte) error {
 	if err != nil {
 		return err
 	}
+	mine, err := b.List()
+	if err != nil {
+		return err
+	}
+	for _, e := range mine {
+		if !e.Contested && old.contests(e) {
+			e.Contested = true
+			if err := b.writeEntry(e); err != nil {
+				return err
+			}
+		}
+	}
 	for _, e := range entries {
+		e.Contested = e.Contested || b.contests(e)
 		if err := b.adoptEntry(e, mergeEpic); err != nil {
 			return err
 		}
@@ -85,7 +98,7 @@ func (b *Box) adopt(old *Box, mergeEpic func(older, newer Entry) []byte) error {
 			return err
 		}
 	}
-	// After the writes: whether a delete is contested is read off a track's age.
+	// After the writes, which are contested by what the tracks say.
 	tracks, err := os.ReadDir(filepath.Join(old.Dir, trackDir))
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -103,16 +116,20 @@ func (b *Box) adopt(old *Box, mergeEpic func(older, newer Entry) []byte) error {
 	return nil
 }
 
+// contests reports whether what this box knows of a ticket speaks against a
+// write waiting in the tree's other one: a refusal, and for a delete anything at
+// all, because the ticket may have been written here again after it.
+func (b *Box) contests(e Entry) bool {
+	if e.Kind != KindTicket {
+		return false
+	}
+	return b.Refused(e.ID) != "" || e.Op == OpDelete && modTime(b.trackPath(e.ID)) != 0
+}
+
 // adoptEntry files one write of the other outbox here. The caller holds the lock.
 func (b *Box) adoptEntry(e Entry, mergeEpic func(older, newer Entry) []byte) error {
 	cur, both := b.pendingKind(e.Kind, e.ID)
 	if !both {
-		if e.Op == OpDelete {
-			// Something happened to the ticket here after the delete: it may
-			// have been written again and sent.
-			e.Contested = e.Contested || modTime(b.trackPath(e.ID)) > e.UpdatedAt.UnixNano()
-		}
-		e.Contested = e.Contested || e.Kind == KindTicket && b.Refused(e.ID) != ""
 		return b.writeEntry(e)
 	}
 	if sameWrite(cur, e) {
@@ -147,12 +164,6 @@ func (b *Box) adoptEntry(e Entry, mergeEpic func(older, newer Entry) []byte) err
 // holds both locks.
 func (b *Box) adoptTrack(old *Box, id string) error {
 	was, now := old.track(id), b.track(id)
-	if e, ok := b.Pending(id); ok && was.Refused != "" && !e.Contested {
-		e.Contested = true
-		if err := b.writeEntry(e); err != nil {
-			return err
-		}
-	}
 	first, last := was.Held, now.Held
 	if modTime(old.trackPath(id)) > modTime(b.trackPath(id)) {
 		first, last = last, first
@@ -203,7 +214,8 @@ func adoptFiles(from, to string) {
 			return nil
 		}
 		dst := filepath.Join(to, rel)
-		if slices.Contains(collections, filepath.ToSlash(rel)) && !unite(path, dst) {
+		if slices.Contains(collections, filepath.ToSlash(rel)) {
+			unite(path, dst)
 			return nil
 		}
 		if modTime(dst) >= modTime(path) {
@@ -222,23 +234,36 @@ func adoptFiles(from, to string) {
 // task, so that neither side's may stand for both.
 var collections = []string{"refs-seen.json", ticket.SessionsSubdir + "/task-map.json"}
 
-// unite writes the records of both files to dst, the newer file's where both
-// have one. It is false when dst could not be written. A side that does not read
-// as JSON, or is not there, leaves dst as it is.
-func unite(path, dst string) bool {
-	older, newer := path, dst
-	if modTime(path) > modTime(dst) {
-		older, newer = dst, path
-	}
-	var o, n map[string]any
-	for file, into := range map[string]*map[string]any{older: &o, newer: &n} {
-		b, err := os.ReadFile(file)
-		if err != nil || json.Unmarshal(b, into) != nil {
-			return true
+// unite moves the records in path to dst, keeping the newer file's where both
+// have one. Where only one of the two reads as JSON, that one stands.
+func unite(path, dst string) {
+	from, errFrom := records(path)
+	to, errTo := records(dst)
+	if errFrom == nil && errTo == nil {
+		if modTime(path) > modTime(dst) {
+			from, to = to, from
 		}
+		b, err := json.MarshalIndent(uniteMaps(from, to), "", "  ")
+		if err != nil || ticket.WriteAtomic(dst, append(b, '\n')) != nil {
+			return
+		}
+	} else if errFrom == nil {
+		if os.MkdirAll(filepath.Dir(dst), 0o755) == nil {
+			_ = os.Rename(path, dst)
+		}
+		return
 	}
-	b, err := json.MarshalIndent(uniteMaps(o, n), "", "  ")
-	return err == nil && ticket.WriteAtomic(dst, append(b, '\n')) == nil
+	_ = os.Remove(path)
+}
+
+func records(path string) (map[string]any, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]any
+	err = json.Unmarshal(b, &m)
+	return m, err
 }
 
 func uniteMaps(older, newer map[string]any) map[string]any {
