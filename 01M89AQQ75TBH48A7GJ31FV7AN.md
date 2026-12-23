@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T16:32:43Z
+updated-at: 2026-12-23T16:32:48Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-143254
@@ -32,6 +32,7 @@ claimed-at: 2026-12-23T16:30:26Z
 - [ ] Ursache der ~300 s Wartezeit gefunden und als Notiz am Ticket
 - [ ] TestSpawnOffsetLock auf windows-latest 3 Läufe hintereinander grün
 - [ ] Der Test toetet spawn.sh erst, wenn der Checkout-Hook nachweislich laeuft, und prueft ohne feste Sekundengrenze, dass der naechste Spawn nicht auf den Hook wartet
+- [ ] Gegenprobe: ohne 9>&- an 'git worktree add' faellt der Test weiterhin
 
 ## Options
 
