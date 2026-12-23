@@ -37,7 +37,9 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 		{posix, `\\wsl.localhost\Ubuntu\home\ann\x \\wsl$\Ubuntu\home\ann`, `~\x ~`},
 		{posix, `\\wsl.localhost\Ubuntu\home\anna\x`, `\\wsl.localhost\Ubuntu\home\anna\x`},
 
-		{posix, "curl http://home/ann/x https://home/ann", "curl http://home/ann/x https://home/ann"},
+		{posix, "PATH=/usr/bin://home/ann/bin:/opt/x.y://home/ann see:_/home/ann/x_", "PATH=/usr/bin:/~/bin:/opt/x.y:/~ see:_~/x_"},
+		{windows, "see:_/c/Users/ann/x_ a: //c/Users/ann", "see:_~/x_ a: /~"},
+		{posix, "file:/home/ann file://home/ann/x", "file:~ file:/~/x"},
 		{"/root/ann", "/root/ann/x /root/x", "~/x /root/x"},
 
 		{windows, `C:\Users\ann\x`, `~\x`},
@@ -169,6 +171,18 @@ func TestAWriteLeavesWhatWasInTheTicketAlone(t *testing.T) {
 	for _, want := range []string{"- [x] read " + old + "\n", "## Progress\n- note " + old + "\n", "see " + short(mine) + "\n- note " + short(old) + "\n"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body misses %q:\n%s", want, body)
+		}
+	}
+}
+
+// The host of a URL is no folder, whatever stands in front of the URL.
+func TestAURLIsLeftAlone(t *testing.T) {
+	for _, c := range []struct{ home, host string }{{"/home/ann", "home/ann"}, {`C:\Users\ann`, "c/Users/ann"}} {
+		for _, before := range []string{"http://", "curl https://", `"http://`, "(ftp://", "_http://", "url=git+ssh://", "a:http://", "`s3://", "HTTP://"} {
+			text := before + c.host + "/x"
+			if got := newHome(c.home).inText(text); got != text {
+				t.Errorf("home %s: %q became %q", c.home, text, got)
+			}
 		}
 	}
 }

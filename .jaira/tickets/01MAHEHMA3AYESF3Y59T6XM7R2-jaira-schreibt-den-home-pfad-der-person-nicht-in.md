@@ -1,7 +1,7 @@
 ---
 id: 01MAHEHMA3AYESF3Y59T6XM7R2
 title: "jaira schreibt den Home-Pfad der Person nicht in Tickets, sondern ~"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T12:38:16Z
-updated-at: 2026-12-23T13:36:46Z
+updated-at: 2026-12-23T13:39:38Z
 updated-by: Sascha
 claimed-by: NX2CFP-3625247
 claimed-at: 2026-12-23T13:13:40Z
@@ -27,13 +27,13 @@ outcome-what: "Create, Mutate, die Absage und Pull schreiben das Home der Person
 outcome-why: "Der Ref ist mit dem Schreiben oeffentlich, und absolute Pfade tragen den Benutzernamen"
 outcome-resolves: "DoD 1-6, je mit Test. Geprueft: gleichzeitige Schreiber (laeuft unter dem Ticket-Lock), Fehlerwege (ein Fehler verhindert das Schreiben), ungewoehnliche Eingaben (Tabelle im Test), Rechte (betrifft nicht)"
 review-summary: "none"
-round: 7
-back-from: signoff
-back-by: person
+round: 8
+back-from: testing
+back-by: lane
 back-count: 1
 review-gaps: "ueberlangen Kommentar an opensPath umbrochen, sonst nichts zu entfernen"
-test-verdict: "pass: core/ticket, core/refsync, core/release, internal/cli auf a637647aa RC=0, go vet, Manifest- und Commit-Pruefung gruen; am Binary: /ann wird ~ und in review-check abgelehnt (Exit 3), /root bleibt, ein verlinktes Home verschwindet unter beiden Pfaden, zwei gleichzeitige Notizen kommen an"
-hunt-verdict: "pass: stop-after-fix, no hunt in round 6; der Hunt auf 3eecb250c fand 1 Blocker (behoben in a637647aa) und 1 Rand (Kette von Symlinks, als Grenze notiert)"
+test-verdict: "fail: Testlauf nach dem Hunt abgebrochen, ein Pfad hinter ':/' bleibt sichtbar"
+hunt-verdict: "fail: bughunt done at b26456343, 1 change (Blocker: PATH=/usr/bin://home/ann/bin bleibt stehen)"
 review-verdict: "accept: alle acht Punkte der DoD sind erfüllt, go test ./... ist grün, kein Blocker gefunden"
 review-round: 6
 review-check: "1. cd ~/projects/.worktrees/jaira-6xm7r2 && go build -o /tmp/jaira-6xm7r2 ./cmd/jaira\n   Keine Ausgabe: das Programm ist gebaut.\n2. mkdir -p /tmp/board-6xm7r2 && cd /tmp/board-6xm7r2 && git init -q . && /tmp/jaira-6xm7r2 init\n   Du siehst \"Initialized jaira in /tmp/board-6xm7r2/.jaira\".\n3. /tmp/jaira-6xm7r2 create \"probe\" --goal \"read $HOME/notes.md\"\n   Du siehst \"Created\", eine Kennung und \"probe\".\n4. grep goal: .jaira/tickets/*.md\n   Du siehst \"goal: read ~/notes.md\", nicht deinen Benutzernamen.\n5. ID=$(basename .jaira/tickets/*.md | cut -c1-26)\n   Keine Ausgabe.\n6. /tmp/jaira-6xm7r2 note $ID \"see $HOME/x and ${HOME}a/x\"; tail -n 1 .jaira/tickets/*.md\n   Der erste Pfad ist ~/x. Der zweite steht ganz da: das ist ein anderes Home.\n7. /tmp/jaira-6xm7r2 set $ID \"review-check=cat $HOME/x\"; echo \"exit $?\"\n   Du siehst \"review-check names your home directory\" und \"exit 3\".\n8. /tmp/jaira-6xm7r2 set $ID 'review-check=cat ~/x'; echo \"exit $?\"\n   Du siehst \"Updated\" und \"exit 0\".\n9. ln -s \"$HOME\" /tmp/home-6xm7r2; REAL=$HOME; HOME=/tmp/home-6xm7r2 /tmp/jaira-6xm7r2 note $ID \"real $REAL/x link /tmp/home-6xm7r2/x\"; tail -n 1 .jaira/tickets/*.md\n   Du siehst \"real ~/x link ~/x\": beide Wege zum Home sind versteckt.\n10. rm /tmp/home-6xm7r2 /tmp/jaira-6xm7r2; rm -rf /tmp/board-6xm7r2\n   Aufgeräumt."
@@ -137,3 +137,8 @@ stop-after-fix: ""
 - **2026-12-23 13:34 · Sascha** — decision (teamlead 2026-12-23): jedes Unix-Home mit nur einem Ordner wird nicht ersetzt, wie zuerst entschieden, nicht nur /root. Ein Name wie /app oder /ann kommt auch in URLs, Import-Pfaden und Routen vor; still verfaelschter Text ist schlimmer als der seltene Fall, dass ein Home direkt unter der Wurzel liegt. Das ist eine Grenze und steht als solche in Kommentar und Release-Note. Test ueber die Klasse: http://app:3000, @/app/page, GET /app/users und /tmp/log bleiben bei HOME=/app und HOME=/tmp unveraendert. Danach Jagd nur ueber diese Zeilen und Delta-Review.
 - **2026-12-23 13:35 · Sascha** — Umgesetzt wie entschieden, meine Abweichung von 13:21 ist damit zurueckgenommen. Dazu dieselbe Klasse bei zwei Ordnern: der doppelte Schraegstrich einer URL (https://home/ann/x bei HOME=/home/ann) beginnt keinen Pfad mehr, file:// weiter schon. Die Tests waren vorher rot. stop-after-fix leer: die Jagd laeuft nach dem letzten Code-Commit.
 - **2026-12-23 13:36 · Sascha** — critique und optimize in einem Durchgang (Delta seit a637647aa, unter 50 Zeilen): die Regel ist wieder eine Laengenpruefung statt einer Namensliste, die URL-Ausnahme ein Zeichen in der vorhandenen Klasse. Kein Befund; in optimize nur einen ueberlangen Kommentar umbrochen.
+- **2026-12-23 13:36 · Sascha** — waiting: bughunt auf dem letzten Commit (Agent) und Tests since 14:36
+- **2026-12-23 13:38 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:196 - class: the home directory after a colon plus one more opening character (":/" or ":_") is no longer hidden, because b84cc3887 excludes ":" before every "/" and "_" and not only in a URL "scheme://"; the user name reaches the ref with exit 0, and review-check accepts the command instead of refusing it with exit 3. Examples for home /home/ann: "PATH=/usr/bin://home/ann/bin" (what PATH=/usr/bin:/$HOME/bin expands to) and "see:_/home/ann/x_" stay as they are; the "_" half hits a Windows home too (see:_/c/Users/ann/x_). At a637647aa all three were hidden. How likely: a doubled slash or an emphasis mark directly after a colon is uncommon; "PATH=/usr/bin:/home/ann/bin" and "see: _/home/ann/x_" are still hidden. Blocker by the letter of the rule: the first definition-of-done item is not met for this input. ran: the same scratch test on a637647aa and b26456343, and a built binary in a throwaway repository: jaira note (exit 0, name in the file), jaira set review-check= (exit 0; with the single slash exit 3)
+- **2026-12-23 13:38 · Sascha** — hunt report: 1 finding, 1 change (blocker), 0 pre-existing, as a note on 6XM7R2 | no module read whole; as a diff since a637647aa: core/ticket/hidehome.go (read in full around it), core/ticket/hidehome_test.go, core/release/notes/6XM7R2.md; the other 15 files are unchanged since then | not checked: a run on real Windows or macOS, Windows spellings only through the pattern on Linux
+- **2026-12-23 13:38 · Sascha** — bughunt: done at b26456343 - 1 findings (1 change, 1 blocker, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/pre-process.md .jaira/lanes/review.md core/lane/builtin/15-pre-process.md core/lane/builtin/40-review.md core/refsync/refsync.go core/release/notes/6XM7R2.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/hidehome.go core/ticket/hidehome_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/flow.go internal/cli/hidehome_test.go internal/cli/root.go internal/cli/sync.go
+- **2026-12-23 13:39 · Sascha** — Blocker von 13:38 behoben: ':' ist kein Ausschluss mehr, nur der Host hinter einem echten Schema (beforeHost) beginnt keinen Pfad. Test ueber die Klasse in beide Richtungen: TestAURLIsLeftAlone und die Zeilen mit PATH=/usr/bin://home/ann in der Tabelle, vorher rot. Bewusste Grenze: 'bin://home/ann' am Wortanfang ist von einem Schema nicht zu unterscheiden und bleibt stehen; veraenderter Text ist schlimmer (Entscheidung 13:34).

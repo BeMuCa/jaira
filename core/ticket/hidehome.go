@@ -189,17 +189,23 @@ func (h home) inText(s string) string {
 
 // opensPath is text a path begins after although its last character could belong
 // to a name or a longer path: a file URL (file:///home/ann, vscode://file/...),
-// a doubled slash but not the one of http://, a line break written as \n, a
-// compiler flag (-I/home/ann), markdown emphasis, and the \\?\ in front of a
-// long Windows path.
+// a doubled slash, a line break written as \n, a compiler flag (-I/home/ann),
+// markdown emphasis, and the \\?\ in front of a long Windows path.
 var opensPath = regexp.MustCompile(`(?:file://(?:localhost)?/?|://file/?|\\[nrt]|(?:^|[\s"'=\x60])-[A-Za-z]|` +
-	`(?:^|[^\pL\pM\pN_./\\~}):-])[_/]|\\\\\?\\)$`)
+	`(?:^|[^\pL\pM\pN_./\\~})-])[_/]|\\\\\?\\)$`)
+
+// beforeHost is a URL up to the slash its host follows: in http://home/ann the
+// host is called home. A scheme begins a word, so the bin of
+// PATH=/usr/bin://home/ann is none. Of file: URLs it is not asked: file://home/ann
+// is a path somebody wrote with a slash too few.
+var beforeHost = regexp.MustCompile(`(?:^|[^\pL\pM\pN/\\.+-])[A-Za-z][A-Za-z0-9+.-]*:/$`)
 
 // startsPath reports whether a path can begin after before: /mnt/old/home/ann
 // and ./home/ann do not lead into the home directory.
 func startsPath(before string) bool {
 	r, _ := utf8.DecodeLastRuneInString(before)
-	return before == "" || !inName(r) && !strings.ContainsRune(`/\.~})`, r) || opensPath.MatchString(before)
+	return before == "" || !inName(r) && !strings.ContainsRune(`/\.~})`, r) ||
+		opensPath.MatchString(before) && (strings.HasSuffix(before, "file:/") || !beforeHost.MatchString(before))
 }
 
 // endsName reports whether the last name of the home directory is over where
