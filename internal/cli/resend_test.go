@@ -30,7 +30,9 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 		var o, e bytes.Buffer
 		cmd := exec.Command(bin, args...)
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "JAIRA_USER="+who, "JAIRA_NO_FETCH="+noFetch, "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1")
+		// PWD as a shell sets it, or a symlinked temp dir (/var on macOS) is
+		// another path to the binary than the one asked for below.
+		cmd.Env = append(os.Environ(), "PWD="+dir, "JAIRA_USER="+who, "JAIRA_NO_FETCH="+noFetch, "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1")
 		cmd.Stdout, cmd.Stderr = &o, &e
 		err = cmd.Run()
 		return o.String(), e.String(), err

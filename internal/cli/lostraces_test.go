@@ -327,11 +327,13 @@ func TestTheWebPageShowsARefusedWrite(t *testing.T) {
 	}
 }
 
-// binCmd is a command of the real binary that starts nothing detached.
+// binCmd is a command of the real binary that starts nothing detached. PWD is
+// what a shell sets: without it the binary sees dir with its symlinks resolved
+// (/var on macOS), and that spelling of the path has an outbox of its own.
 func binCmd(bin, dir string, stderr io.Writer, args ...string) *exec.Cmd {
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "JAIRA_NO_FETCH=1", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1")
+	cmd.Env = append(os.Environ(), "PWD="+dir, "JAIRA_NO_FETCH=1", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1")
 	cmd.Stderr = stderr
 	return cmd
 }
