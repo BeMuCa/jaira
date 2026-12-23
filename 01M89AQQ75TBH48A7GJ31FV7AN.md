@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-25T12:26:22Z
-updated-at: 2026-12-23T20:15:40Z
+updated-at: 2026-12-23T20:16:01Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NX2CFP-2915180
@@ -93,3 +93,4 @@ angenommen:
 - note: limit: the hook ends by itself after about 60 s, so a next spawn.sh slower than that would fail the test without a held lock; it takes seconds
 - note: limit: spawn.sh itself is unchanged - on Windows a kill exactly while bash starts a child can still hold the lock up to 300 s, the next spawn waits (limit 600 s) and goes on
 - note: elsewhere: core/role/role_test.go:1919 keeps a fixed 5 s limit on the "cannot open the lock" step, there before this change
+- **2026-12-23 20:16 · Sascha** — cockpit: given back to a new worker - the old worker runs in no Herdr tab any more; branch feat/1fv7an is the ticket's worktree's, worktree /home/alex/projects/.worktrees/jaira-1fv7an; reports to this session (no parent session noted on the ticket)
