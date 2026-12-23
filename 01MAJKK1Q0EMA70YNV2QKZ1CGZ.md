@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-23T23:26:42Z
+updated-at: 2026-12-23T23:26:47Z
 updated-by: Sascha
 ---
 
@@ -48,4 +48,4 @@ updated-by: Sascha
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-23 23:26 · Sascha** — Alex 2026-12-24: Face ID einmal beim Oeffnen der Seite, nicht bei jedem Execute; das ersetzt 'jede Entscheidung wird mit dem Passkey unterschrieben' im Kontext. Teamlead: kein blosses Sitzungs-Cookie, sonst koennte ein Agent auf dem Rechner eine Entscheidung direkt ablegen. Der Passkey unterschreibt den Sitzungsschluessel, der Sitzungsschluessel die Entscheidung; das Cockpit prueft beide. 12 Stunden sind der Vorschlag des Teamleads.
