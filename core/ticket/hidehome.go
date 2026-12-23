@@ -8,17 +8,14 @@ import (
 	"unicode/utf8"
 )
 
-// HideHome replaces the home directory of whoever runs jaira with ~ in what a
+// hideHome replaces the home directory of whoever runs jaira with ~ in what a
 // command wrote into d. A ticket is public the moment it is on its ref, and an
 // absolute path carries the person's user name.
 //
 // before is the document as it stood before the command, nil for a new one.
 // Only what is not in there yet is changed: rewriting a line nobody touched
 // would turn one note into a diff over the whole ticket.
-//
-// Store.Create and Store.Mutate call it; code that writes a ticket past the
-// store has to call it itself.
-func HideHome(before []byte, d *Doc) error {
+func hideHome(before []byte, d *Doc) error {
 	h := personsHome()
 	if h == nil || !h.path.MatchString(d.String()) {
 		return nil
@@ -51,7 +48,13 @@ func HideHome(before []byte, d *Doc) error {
 		if key == FieldReviewCheck {
 			hide = h.inCommand
 		}
-		was, _, _ := old.Scalar(key)
+		from := key
+		if key == FieldReviewVerdictGaps {
+			// jaira's own copy of review-gaps, compared with it later: a line
+			// that was left alone there has to be left alone here.
+			from = FieldReviewGaps
+		}
+		was, _, _ := old.Scalar(from)
 		lines := strings.Split(val, "\n")
 		if h.hideNew(strings.Split(was, "\n"), lines, hide) {
 			if err := d.SetScalar(key, strings.Join(lines, "\n")); err != nil {
@@ -66,8 +69,8 @@ func HideHome(before []byte, d *Doc) error {
 	return nil
 }
 
-// HideHomeIn is what HideHome makes of one line of text, for a caller that
-// compares what it was given with what a ticket already carries.
+// HideHomeIn is what hideHome makes of one line of text, for a caller that
+// writes past the store or compares its text with what a ticket carries.
 func HideHomeIn(text string) string {
 	h := personsHome()
 	if h == nil {
@@ -143,65 +146,102 @@ func (h *home) hideNew(was, now []string, hide func(string) string) bool {
 
 // inText writes ~ for the home directory wherever a path starts with it.
 func (h *home) inText(s string) string {
-	return h.replace(s, func(before, _ string) (string, string) { return before, "~" })
+	return h.replace(s, func(_, _ string) string { return "~" })
 }
 
 // inCommand is inText for text a person copies into a shell. A shell expands ~
 // only at the start of an unquoted word; anywhere else — "~/a b", --out=~/x,
-// ~:/mnt — it would take it literally, so $HOME stands there.
+// ~:/mnt — it takes it literally, so $HOME stands there. Single quotes keep
+// $HOME literal too and are closed around it.
 func (h *home) inCommand(s string) string {
-	const wordStart, wordEnd = " \t\r(<>;&|`{,", " \t\r)<>;&|`},./\\"
-	return h.replace(s, func(before, after string) (string, string) {
-		starts := before == "" || strings.ContainsRune(wordStart, rune(before[len(before)-1]))
-		ends := after == "" || strings.ContainsRune(wordEnd, rune(after[0]))
+	const breaks = " \t\r;&|()<>`"
+	return h.replace(s, func(before, after string) string {
+		switch openQuote(before) {
+		case '\'':
+			return `'"$HOME"'`
+		case '"':
+			return "$HOME"
+		}
+		n := len(before)
+		starts := n == 0 || strings.IndexByte(breaks, before[n-1]) >= 0 && (n == 1 || before[n-2] != '\\')
+		ends := after == "" || strings.IndexByte(breaks+`/\`, after[0]) >= 0 && !strings.HasPrefix(after, `\ `)
 		if starts && ends {
-			return before, "~"
+			return "~"
 		}
-		// Single quotes keep $HOME literal too, so it goes in front of them.
-		if quoted, ok := strings.CutSuffix(before, "'"); ok &&
-			(quoted == "" || strings.ContainsRune(wordStart, rune(quoted[len(quoted)-1]))) {
-			return quoted, `"$HOME"'`
-		}
-		return before, "$HOME"
+		return "$HOME"
 	})
 }
 
+// openQuote is the shell quote still open at the end of s, 0 for none. A
+// parenthesis starts afresh: in "$(cat 'x')" the x is in single quotes. An
+// apostrophe behind a letter is one in prose, as in don't, and opens nothing.
+func openQuote(s string) byte {
+	var quote byte
+	var outer []byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case quote == '\'':
+			if c == '\'' {
+				quote = 0
+			}
+		case c == '\\':
+			i++
+		case c == '"':
+			quote ^= '"'
+		case c == '(' && (quote == 0 || s[i-1] == '$'):
+			outer, quote = append(outer, quote), 0
+		case quote != 0:
+		case c == ')' && len(outer) > 0:
+			outer, quote = outer[:len(outer)-1], outer[len(outer)-1]
+		case c == '\'':
+			if r, _ := utf8.DecodeLastRuneInString(s[:i]); !unicode.IsLetter(r) {
+				quote = c
+			}
+		}
+	}
+	return quote
+}
+
 // replace puts with's answer in place of every home directory in s that is a
-// whole path start. with gets the text since the last replacement and the text
-// behind the match, and returns the former with what to write after it.
-func (h *home) replace(s string, with func(before, after string) (string, string)) string {
+// whole path start. with gets the text before and behind the match.
+func (h *home) replace(s string, with func(before, after string) string) string {
 	var out strings.Builder
 	done := 0
 	for _, m := range h.path.FindAllStringIndex(s, -1) {
-		if !startsPath(s[:m[0]]) || !endsName(s[m[1]:]) {
-			continue
+		before, after := s[:m[0]], s[m[1]:]
+		if startsPath(before) && endsName(after) {
+			out.WriteString(s[done:m[0]] + with(before, after))
+			done = m[1]
 		}
-		before, repl := with(s[done:m[0]], s[m[1]:])
-		out.WriteString(before + repl)
-		done = m[1]
 	}
 	return out.String() + s[done:]
 }
 
+// opensPath is text a path begins after although its last character could belong
+// to a name or a longer path: a file URL (file:///home/ann, vscode://file/...),
+// a doubled slash, a line break written as \n, a compiler flag (-I/home/ann),
+// markdown emphasis, and the \\?\ in front of a long Windows path.
+var opensPath = regexp.MustCompile(`(?:file://(?:localhost)?/?|://file/?|\\[nrt]|(?:^|[\s"'=\x60])-[A-Za-z]|` +
+	`(?:^|[^\pL\pM\pN_./\\~})-])[_/]|\\\\\?\\)$`)
+
 // startsPath reports whether a path can begin after before: /mnt/old/home/ann
-// and ./home/ann do not lead into the home directory. A file:// URL does.
+// and ./home/ann do not lead into the home directory.
 func startsPath(before string) bool {
-	if strings.HasSuffix(before, "file://") || strings.HasSuffix(before, "file:///") {
-		return true
-	}
 	r, _ := utf8.DecodeLastRuneInString(before)
-	return before == "" || !inName(r) && !strings.ContainsRune(`/\.~})`, r)
+	return before == "" || !inName(r) && !strings.ContainsRune(`/\.~})`, r) || opensPath.MatchString(before)
 }
 
 // endsName reports whether the last name of the home directory is over where
-// after begins: /home/anna and /home/ann.old are other directories, while the
-// full stop in "it is in /home/ann." is not part of the name.
+// after begins: /home/anna, /home/ann.old and /home/ann-2 are other
+// directories, while the full stop in "it is in /home/ann." is punctuation.
 func endsName(after string) bool {
-	r, _ := utf8.DecodeRuneInString(strings.TrimLeft(after, "."))
-	if strings.HasPrefix(after, ".") && (r == '/' || r == '\\') {
+	rest := strings.TrimLeft(after, "._-")
+	r, _ := utf8.DecodeRuneInString(rest)
+	if rest != after && (r == '/' || r == '\\') {
 		return false
 	}
-	return strings.Trim(after, ".") == "" || !inName(r) && !strings.ContainsRune("~+@$", r)
+	return rest == "" || !inName(r) && !strings.ContainsRune("~+@", r)
 }
 
 func inName(r rune) bool {

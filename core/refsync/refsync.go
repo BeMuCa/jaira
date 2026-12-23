@@ -1641,7 +1641,7 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 		if _, err := ticket.Unreject(d); err != nil {
 			return nil, err
 		}
-		if err := ticket.AppendNote(d, fmt.Sprintf("%s pulled this ticket back; the rejection by %s (%s: %s) is taken off", y.Actor, r.By, r.Kind, r.Why), time.Now(), y.Actor); err != nil {
+		if err := ticket.AppendNote(d, fmt.Sprintf("%s pulled this ticket back; the rejection by %s (%s: %s) is taken off", y.Actor, r.By, r.Kind, ticket.HideHomeIn(r.Why)), time.Now(), y.Actor); err != nil {
 			return nil, err
 		}
 	}
@@ -1812,9 +1812,6 @@ func (y *Syncer) Reject(id, kind, why, duplicateOf string, now time.Time) (rejec
 	}
 	heldBy = y.name(strings.TrimSpace(t.Assignee))
 	if err := ticket.StampRejection(t, kind, why, y.Actor, duplicateOf, now); err != nil {
-		return nil, "", err
-	}
-	if err := ticket.HideHome(content, d); err != nil {
 		return nil, "", err
 	}
 	if err := d.SetScalar(ticket.FieldAssignee, ""); err != nil {

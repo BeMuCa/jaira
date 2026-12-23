@@ -495,7 +495,10 @@ func StampRejection(t *Ticket, kind, why, by, duplicateOf string, now time.Time)
 	// One line, however it was typed: the archive listing prints the reason
 	// indented under its file, and a second line would read as an entry of
 	// its own.
-	why = strings.Join(strings.Fields(why), " ")
+	//
+	// The home directory is hidden here and not only in Mutate: a rejection on
+	// the ref never passes the store.
+	why = HideHomeIn(strings.Join(strings.Fields(why), " "))
 	if duplicateOf != "" {
 		kind = RejectDuplicate
 	}
@@ -1662,7 +1665,7 @@ func (s *Store) Create(fields map[string]string, lists map[string][]string, body
 		return nil, fmt.Errorf("ticket: %s already exists", filepath.Base(path))
 	}
 	d := NewDoc(fields, lists, body)
-	if err := HideHome(nil, d); err != nil {
+	if err := hideHome(nil, d); err != nil {
 		return nil, err
 	}
 	if err := WriteAtomic(path, d.Bytes()); err != nil {
@@ -1723,7 +1726,7 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	if err := fn(t); err != nil {
 		return nil, err
 	}
-	if err := HideHome(raw, t.doc); err != nil {
+	if err := hideHome(raw, t.doc); err != nil {
 		return nil, err
 	}
 	if err := Touch(t.doc, time.Now()); err != nil {

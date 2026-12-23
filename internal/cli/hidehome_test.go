@@ -112,3 +112,81 @@ func TestSyncTasksKnowsASubjectWithAHomePathAgain(t *testing.T) {
 		t.Errorf("%d tickets, want the fixture's and one from the task", len(all))
 	}
 }
+
+// The same outcome typed again is no replacement, though the store holds ~.
+func TestMoveTakesAnOutcomeWithAHomePathTwice(t *testing.T) {
+	dir, id := dodTestStore(t)
+	home := homeOf(t)
+	what := "wrote " + filepath.Join(home, "x")
+	if out, err := runCLI(t, dir, "set", id, "outcome-what="+what); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runCLI(t, dir, "move", id, "--to", "todo", "--force", "--what", what); err != nil {
+		t.Errorf("%v\n%s", err, out)
+	}
+	if out, err := runCLI(t, dir, "move", id, "--to", "backlog", "--force", "--what", what+"2"); err == nil {
+		t.Errorf("another outcome was let through:\n%s", out)
+	}
+}
+
+// review-verdict-gaps is a copy of review-gaps; a path from before this rule
+// that stays in the one stays in the other, or they read as two rounds.
+func TestTheCopyOfReviewGapsStaysTheSame(t *testing.T) {
+	dir, id := dodTestStore(t)
+	home := homeOf(t)
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := "note: edge: " + filepath.Join(home, "old")
+	tk, err := s.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tk.Doc().SetScalar(ticket.FieldReviewGaps, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(tk); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"set", id, "review-verdict=accept: fine"},
+		{"set", id, "--append", "review-gaps=note: edge: " + filepath.Join(home, "new")},
+	} {
+		if out, err := runCLI(t, dir, args...); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		if tk, err = s.Load(id); err != nil {
+			t.Fatal(err)
+		}
+		gaps, _, _ := tk.Doc().Scalar(ticket.FieldReviewGaps)
+		kept, _, _ := tk.Doc().Scalar(ticket.FieldReviewVerdictGaps)
+		if gaps != kept || !strings.HasPrefix(gaps, old) {
+			t.Errorf("after %v: review-gaps %q, copy %q", args, gaps, kept)
+		}
+	}
+}
+
+// Pulling a rejected ticket back copies the reason into a note on the ref.
+func TestPullingARejectedTicketHidesTheHomeDirectory(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	creator := cloneWithRemotes(t, "origin")
+	h := ticketIn(t, creator, "nobody needs this")
+	other := secondClone(t, creator)
+	id := onlyRefID(t, creator)
+	path := filepath.Join(homeOf(t), "p")
+	// Rejected before jaira hid it: under another home the path is not ours.
+	mine := os.Getenv("HOME")
+	homeOf(t)
+	if out, err := runCLI(t, other, "reject", h, "--why", "lies in "+path, "--force"); err != nil {
+		t.Fatalf("reject: %v\n%s", err, out)
+	}
+	t.Setenv("HOME", mine)
+	t.Setenv("USERPROFILE", mine)
+	if out, err := runCLI(t, other, "pull", h); err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	if body := remoteTicket(t, creator, id).Doc().Body(); strings.Contains(body, path) || !strings.Contains(body, "lies in ~") {
+		t.Errorf("the note on the ref:\n%s", body)
+	}
+}

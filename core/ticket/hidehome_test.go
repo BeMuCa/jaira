@@ -26,6 +26,12 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 		{posix, "/home/ann-old /home/ann_2 /home/ann.bak /home/ann@corp", "/home/ann-old /home/ann_2 /home/ann.bak /home/ann@corp"},
 		{posix, "/home/bob/x", "/home/bob/x"},
 		{posix, "/mnt/old/home/ann/x ./home/ann/x ~/home/ann $R/home/ann ${R}/home/ann", "/mnt/old/home/ann/x ./home/ann/x ~/home/ann $R/home/ann ${R}/home/ann"},
+		{posix, `a\n/home/ann/x //home/ann/x`, `a\n~/x /~/x`},
+		{posix, "vscode://file/home/ann/x file://localhost/home/ann/x", "vscode://file~/x file://localhost~/x"},
+		{posix, "-I/home/ann/inc _/home/ann/x_ ^/home/ann$ /home/ann- _/home/ann_", "-I~/inc _~/x_ ^~$ ~- _~_"},
+		{posix, "/home/ann-/x /home/ann_/x a-I/home/ann a//home/ann", "/home/ann-/x /home/ann_/x a-I/home/ann a//home/ann"},
+		{posix, "https://example.org/home/ann/x ssh://box/home/ann", "https://example.org/home/ann/x ssh://box/home/ann"},
+		{windows, `\\?\C:\Users\ann\x`, `\\?\~\x`},
 		{posix, "/HOME/ANN/x", "/HOME/ANN/x"},
 		{posix, `C:\Users\ann\x`, `C:\Users\ann\x`},
 		{posix, `\\wsl.localhost\Ubuntu\home\ann\x \\wsl$\Ubuntu\home\ann`, `~\x ~`},
@@ -63,6 +69,9 @@ func TestACommandInReviewCheckStaysRunnable(t *testing.T) {
 		"/home/ann", "/home/ann/x", `"/home/ann/a b"`, `'/home/ann/a b'`, `'/home/ann'`, `"/home/ann"`,
 		"--out=/home/ann/x", "/home/ann:/mnt", "/home/ann/x:/mnt", "@/home/ann/x", "/home/ann/{a,b}",
 		"{/home/ann/a,/home/ann/b}", `$(echo /home/ann/x)`, "`echo /home/ann/x`", `"$(echo '/home/ann/x')"`,
+		`"open('/home/ann/x')"`, `"see /home/ann/x"`, `'see /home/ann/x'`, `a\ /home/ann/x`, `'{"p":"/home/ann/x"}'`,
+		"/a,/home/ann/x", "/home/ann,/b", `"don't /home/ann/x"`, `"a \" /home/ann/x"`, `"$(echo "/home/ann/x") /home/ann/y"`,
+		`--out='/home/ann/a b'`, `'a'"/home/ann/x"'/home/ann/y'`, `$( (echo '/home/ann/x') )`,
 		"/home/ann; echo /home/ann&&echo /home/ann", "file:///home/ann/x",
 	} {
 		cmd := "echo " + arg
@@ -83,8 +92,13 @@ func TestACommandInReviewCheckStaysRunnable(t *testing.T) {
 			t.Errorf("%s became %s, which prints %q, want %q", cmd, hidden, got, want)
 		}
 	}
-	if got := h.inCommand("1. cd /home/ann/p && go test ./..."); got != "1. cd ~/p && go test ./..." {
-		t.Errorf("a plain path is not written as ~: %s", got)
+	for in, want := range map[string]string{
+		"1. cd /home/ann/p && go test ./...": "1. cd ~/p && go test ./...",
+		"1) don't skip: cat /home/ann/p":     "1) don't skip: cat ~/p",
+	} {
+		if got := h.inCommand(in); got != want {
+			t.Errorf("%s became %s, want %s", in, got, want)
+		}
 	}
 }
 
