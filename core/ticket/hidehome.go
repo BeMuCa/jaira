@@ -3,7 +3,9 @@ package ticket
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -26,7 +28,7 @@ var ErrHomeInCheck = errors.New("ticket: review-check names your home directory,
 // replaces nothing and returns ErrHomeInCheck.
 func hideHome(before []byte, d *Doc) error {
 	h := personsHome()
-	if h == nil || !h.path.MatchString(d.String()) {
+	if !h.in(d.String()) {
 		return nil
 	}
 	old := NewDoc(nil, nil, "")
@@ -82,22 +84,30 @@ func hideHome(before []byte, d *Doc) error {
 // HideHomeIn is what hideHome makes of one line of text, for a caller that
 // writes past the store or compares its text with what a ticket carries.
 func HideHomeIn(text string) string {
-	h := personsHome()
-	if h == nil {
-		return text
-	}
-	return h.inText(text)
+	return personsHome().inText(text)
 }
 
-// home finds one home directory in text, in every spelling it has.
-type home struct{ path *regexp.Regexp }
+// home finds one home directory in text: a pattern per path that leads to it,
+// each for every spelling of that path. Empty, it finds nothing.
+type home []*regexp.Regexp
 
-func personsHome() *home {
+// personsHome is $HOME and, where that is a symlink, the directory behind it,
+// which is what git and 'pwd -P' print.
+func personsHome() home {
 	dir, err := os.UserHomeDir()
 	if err != nil {
 		return nil
 	}
-	return newHome(dir)
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil || resolved == dir {
+		return newHome(dir)
+	}
+	// The longer first: one may lie in the other, and what the shorter leaves
+	// of it could be the name.
+	if len(resolved) > len(dir) {
+		dir, resolved = resolved, dir
+	}
+	return append(newHome(dir), newHome(resolved)...)
 }
 
 // slashes is a separator as Windows paths carry it: either way round, and
@@ -105,8 +115,9 @@ func personsHome() *home {
 const slashes = `[\\/]+`
 
 // newHome is nil for a directory that names nobody: none at all, a relative
-// one, or the root.
-func newHome(dir string) *home {
+// one, the root, or one right below it such as /root, which every container
+// has as well.
+func newHome(dir string) home {
 	segs := strings.FieldsFunc(dir, func(r rune) bool { return r == '/' || r == '\\' })
 	for i, s := range segs {
 		segs[i] = regexp.QuoteMeta(s)
@@ -116,12 +127,12 @@ func newHome(dir string) *home {
 		// C:\Users\ann, which Git Bash calls /c/Users/ann, Cygwin
 		// /cygdrive/c/Users/ann and WSL /mnt/c/Users/ann.
 		drive := dir[:1]
-		return &home{regexp.MustCompile(`(?i)(?:` + drive + `:|/(?:mnt/|cygdrive/)?` + drive + `)` +
+		return home{regexp.MustCompile(`(?i)(?:` + drive + `:|/(?:mnt/|cygdrive/)?` + drive + `)` +
 			slashes + strings.Join(segs[1:], slashes))}
-	case strings.HasPrefix(dir, "/") && len(segs) > 0:
+	case strings.HasPrefix(dir, "/") && len(segs) > 1:
 		// /home/ann, which Windows calls \\wsl.localhost\Ubuntu\home\ann when
 		// it lies in WSL.
-		return &home{regexp.MustCompile(`/` + strings.Join(segs, `/`) +
+		return home{regexp.MustCompile(`/` + strings.Join(segs, `/`) +
 			`|(?i:[\\/]{2,}wsl(?:\.localhost|\$)` + slashes + `[^\\/\s]+)` + slashes + strings.Join(segs, slashes))}
 	}
 	return nil
@@ -130,7 +141,7 @@ func newHome(dir string) *home {
 // hideNew applies inText to every line of now that was does not hold, and
 // reports whether that changed any. A checklist item counts by its text, so
 // ticking an old one does not reword it.
-func (h *home) hideNew(was, now []string) bool {
+func (h home) hideNew(was, now []string) bool {
 	text := func(line string) string {
 		if item, ok := parseCheckbox(strings.TrimSpace(line)); ok {
 			return item.Text
@@ -154,17 +165,25 @@ func (h *home) hideNew(was, now []string) bool {
 	return changed
 }
 
+// in reports whether s can hold the home directory at all.
+func (h home) in(s string) bool {
+	return slices.ContainsFunc(h, func(path *regexp.Regexp) bool { return path.MatchString(s) })
+}
+
 // inText writes ~ for the home directory wherever a path starts with it.
-func (h *home) inText(s string) string {
-	var out strings.Builder
-	done := 0
-	for _, m := range h.path.FindAllStringIndex(s, -1) {
-		if startsPath(s[:m[0]]) && endsName(s[m[1]:]) {
-			out.WriteString(s[done:m[0]] + "~")
-			done = m[1]
+func (h home) inText(s string) string {
+	for _, path := range h {
+		var out strings.Builder
+		done := 0
+		for _, m := range path.FindAllStringIndex(s, -1) {
+			if startsPath(s[:m[0]]) && endsName(s[m[1]:]) {
+				out.WriteString(s[done:m[0]] + "~")
+				done = m[1]
+			}
 		}
+		s = out.String() + s[done:]
 	}
-	return out.String() + s[done:]
+	return s
 }
 
 // opensPath is text a path begins after although its last character could belong

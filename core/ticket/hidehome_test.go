@@ -50,7 +50,7 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 			t.Errorf("home %s: %q became %q, want %q", c.home, c.in, got, c.want)
 		}
 	}
-	for _, dir := range []string{"", "/", `C:\`, "home/ann"} {
+	for _, dir := range []string{"", "/", `C:\`, "home/ann", "/root", "/root/"} {
 		if newHome(dir) != nil {
 			t.Errorf("%q counts as a home directory", dir)
 		}
@@ -167,5 +167,43 @@ func TestAWriteLeavesWhatWasInTheTicketAlone(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("body misses %q:\n%s", want, body)
 		}
+	}
+}
+
+// A home directory behind a symlink has two paths, and pwd -P or git print the
+// one that is not in $HOME.
+func TestASymlinkedHomeIsHiddenUnderBothPaths(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ link, target string }{
+		{"link", "ann"}, {"ann", "ann-real"}, {"ann-link", "ann"}, {"up/ann", "up"},
+	} {
+		base := filepath.Join(dir, "from-"+filepath.Base(c.link))
+		link, target := filepath.Join(base, c.link), filepath.Join(base, c.target)
+		if err := os.MkdirAll(target, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, link); err != nil {
+			t.Skipf("no symlinks here: %v", err)
+		}
+		t.Setenv("HOME", link)
+		t.Setenv("USERPROFILE", link)
+		sep := string(filepath.Separator)
+		in := link + sep + "x " + target + sep + "x " + target + "a " + link + "a"
+		want := "~" + sep + "x ~" + sep + "x " + target + "a " + link + "a"
+		if c.target == "up" { // the link lies in the directory it leads to
+			want = "~" + sep + "x ~" + sep + "x " + target + "a ~" + sep + "anna"
+		}
+		if got := HideHomeIn(in); got != want {
+			t.Errorf("%s -> %s: %q became %q, want %q", c.link, c.target, in, got, want)
+		}
+	}
+	gone := filepath.Join(dir, "gone", "ann")
+	t.Setenv("HOME", gone)
+	t.Setenv("USERPROFILE", gone)
+	if got := HideHomeIn(gone); got != "~" {
+		t.Errorf("a home that cannot be resolved is not hidden: %q", got)
 	}
 }

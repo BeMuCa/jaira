@@ -19,36 +19,34 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T12:38:16Z
-updated-at: 2026-12-23T13:12:16Z
+updated-at: 2026-12-23T13:17:33Z
 updated-by: Sascha
-claimed-by: NX2CFP-1528310
-claimed-at: 2026-12-23T12:41:24Z
+claimed-by: NX2CFP-3625247
+claimed-at: 2026-12-23T13:13:40Z
 outcome-what: "Create, Mutate, die Absage und Pull schreiben das Home der Person in neuen Zeilen als ~; review-check lehnt es ab (Exit 3, nichts geschrieben) und sagt, was man schreibt; Lanes und Rollen verlangen Pfade relativ zum Repo oder mit ~/"
 outcome-why: "Der Ref ist mit dem Schreiben oeffentlich, und absolute Pfade tragen den Benutzernamen"
 outcome-resolves: "DoD 1-6, je mit Test. Geprueft: gleichzeitige Schreiber (laeuft unter dem Ticket-Lock), Fehlerwege (ein Fehler verhindert das Schreiben), ungewoehnliche Eingaben (Tabelle im Test), Rechte (betrifft nicht)"
-review-summary: "Volle Review. Bevor jaira ein Ticket anlegt oder ändert, sucht es in den neuen Zeilen nach dem Home-Verzeichnis der Person und schreibt dafür ~, auch im Dateinamen aus dem Titel, in Windows- und WSL-Schreibweise und bei einer Absage oder einem Zurückholen, das nur den Ref schreibt. Zeilen, die schon im Ticket standen, bleiben wie sie sind; ähnliche Namen (/home/anna) und fremde Homes auch. In review-check wird nichts ersetzt: ein Home-Pfad dort wird mit Exit 3 abgelehnt und nichts geschrieben, damit ein kopierter Befehl nie still kaputtgeht. Vergleiche von getipptem mit gespeichertem Text (sync-tasks, move, Kopie von review-gaps) kennen das ~. Lane-, Rollen- und Skilltexte verlangen Pfade relativ zum Repo oder mit ~/."
-round: 4
-back-from: review
-back-by: lane
+review-summary: "Delta-Review ab e51c3dd05: seitdem kam nur ein Satz in docs/COMMANDS.md dazu. Er sagt bei 'jaira set', dass das Home-Verzeichnis als ~ geschrieben und in review-check mit Exit 3 (home_in_review_check) abgelehnt wird; mit dem gebauten Programm nachgestellt, die Datei blieb unverändert. Die ganze Änderung: jaira ersetzt das Home der Person in neu geschriebenen Zeilen eines Tickets durch ~, auch in der Absage auf dem Ref; alte Zeilen und andere Homes bleiben stehen."
+round: 5
+back-from: signoff
+back-by: person
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: docs/COMMANDS.md:146 (jaira set) nennt die Ablehnung einer malformed pr#, aber nicht die neue: ein Home-Pfad in review-check endet mit Exit 3 (home_in_review_check); ein Satz in dieser Zeile schliesst es
-  note: edge: core/ticket/hidehome.go newHome - ein Home, das niemanden nennt (/root im Container), gilt auch als Home der Person: review-check mit einem Container-Pfad /root/... wird abgelehnt, eine Notiz dazu auf ~ umgeschrieben; eine Ausnahme dafuer ist eine neue Regel
-  note: edge: core/ticket/hidehome.go personsHome - ist $HOME ein Symlink, bleibt der aufgeloeste Pfad mit dem Benutzernamen stehen (mit dem Binary nachgestellt: HOME=.../annlink zeigt auf .../real, .../real/x bleibt); filepath.EvalSymlinks als zweite Schreibweise waere neues Verhalten
+  note: edge: core/ticket/hidehome.go newHome - ein Home, das niemanden nennt (/root im Container), gilt auch als Home der Person: review-check mit einem Container-Pfad /root/... wird abgelehnt, eine Notiz dazu auf ~ umgeschrieben; eine Ausnahme dafür ist eine neue Regel
+  note: edge: core/ticket/hidehome.go personsHome - ist $HOME ein Symlink, bleibt der aufgelöste Pfad mit dem Benutzernamen stehen; filepath.EvalSymlinks als zweite Schreibweise wäre neues Verhalten
   note: limit: das Windows-Home aus WSL heraus, der Name in Ordnern wie -home-<name>-projects sowie Epics und Milestones werden nicht ersetzt (Notizen 12:44 und 12:48)
-  note: elsewhere: Y2MJG3, FKW2GF und XGAJ8Z tragen die drei aelteren Fehler aus dem bughunt (release verliert eine wartende Notiz, umbenannte Ticket-Datei, zwei gleichzeitige Moves)
-test-verdict: "pass: go test ./... auf e51c3dd05 RC=0 (38 Pakete), Manifest-Pruefung und go vet gruen; DoD 1-6 im Baum geprueft; am gebauten Binary: Titel, Notiz und Ziel tragen ~, review-check mit Home-Pfad endet mit Exit 3 und laesst die Datei unveraendert, zwei gleichzeitige Notizen kommen beide an"
-hunt-verdict: "pass: bughunt done at e51c3dd05, 1 change (kein Blocker: Home /root wird auch ersetzt, Notiz fuer review), 0 pre-existing; aus den Runden davor Y2MJG3, FKW2GF, XGAJ8Z angelegt"
-review-verdict: "accept: alle sechs DoD-Punkte sind im Code und durch Tests erfüllt, go test ./... ist grün; kein Blocker, eine kleine Doku-Lücke als fix-now"
-review-round: 3
+  note: elsewhere: Y2MJG3, FKW2GF und XGAJ8Z tragen die drei älteren Fehler aus dem bughunt (release verliert eine wartende Notiz, umbenannte Ticket-Datei, zwei gleichzeitige Moves)
+test-verdict: "pass: Runde 4 aendert nur docs/COMMANDS.md; TestEveryCommandIsDocumented, core/board, scripts und die Home-Tests gruen, go vet, Manifest- und Commit-Pruefung RC=0; der volle Lauf war gruen auf e51c3dd05, seitdem kein Code"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
+review-verdict: "accept: der fix-now-Punkt der letzten Review ist behoben, Doku und Programm stimmen überein; kein Blocker"
+review-round: 4
 review-check: "1. cd ~/projects/.worktrees/jaira-6xm7r2 && go build -o /tmp/jaira-6xm7r2 ./cmd/jaira\n   Keine Ausgabe: das Programm ist gebaut.\n2. mkdir -p /tmp/board-6xm7r2 && cd /tmp/board-6xm7r2 && git init -q . && /tmp/jaira-6xm7r2 init\n   Du siehst \"Initialized jaira in /tmp/board-6xm7r2/.jaira\".\n3. /tmp/jaira-6xm7r2 create \"probe\" --goal \"read $HOME/notes.md\"\n   Du siehst \"Created\", eine Kennung und \"probe\".\n4. grep goal: .jaira/tickets/*.md\n   Du siehst \"goal: read ~/notes.md\", nicht deinen Benutzernamen.\n5. ID=$(basename .jaira/tickets/*.md | cut -c1-26)\n   Keine Ausgabe.\n6. /tmp/jaira-6xm7r2 note $ID \"see $HOME/x and ${HOME}a/x\"\n   Du siehst \"Noted on\" und die Kennung.\n7. tail -n 1 .jaira/tickets/*.md\n   Der erste Pfad ist ~/x. Der zweite steht ganz da: das ist ein anderes Home.\n8. /tmp/jaira-6xm7r2 set $ID \"review-check=cat $HOME/x\"; echo \"exit $?\"\n   Du siehst \"review-check names your home directory\" und \"exit 3\".\n9. /tmp/jaira-6xm7r2 set $ID 'review-check=cat ~/x'; echo \"exit $?\"\n   Du siehst \"Updated\" und \"exit 0\".\n10. rm -r /tmp/board-6xm7r2 /tmp/jaira-6xm7r2\n   Aufgeräumt."
 review-verdict-gaps: |-
-  note: edge: fix-now: docs/COMMANDS.md:146 (jaira set) nennt die Ablehnung einer malformed pr#, aber nicht die neue: ein Home-Pfad in review-check endet mit Exit 3 (home_in_review_check); ein Satz in dieser Zeile schliesst es
-  note: edge: core/ticket/hidehome.go newHome - ein Home, das niemanden nennt (/root im Container), gilt auch als Home der Person: review-check mit einem Container-Pfad /root/... wird abgelehnt, eine Notiz dazu auf ~ umgeschrieben; eine Ausnahme dafuer ist eine neue Regel
-  note: edge: core/ticket/hidehome.go personsHome - ist $HOME ein Symlink, bleibt der aufgeloeste Pfad mit dem Benutzernamen stehen (mit dem Binary nachgestellt: HOME=.../annlink zeigt auf .../real, .../real/x bleibt); filepath.EvalSymlinks als zweite Schreibweise waere neues Verhalten
+  note: edge: core/ticket/hidehome.go newHome - ein Home, das niemanden nennt (/root im Container), gilt auch als Home der Person: review-check mit einem Container-Pfad /root/... wird abgelehnt, eine Notiz dazu auf ~ umgeschrieben; eine Ausnahme dafür ist eine neue Regel
+  note: edge: core/ticket/hidehome.go personsHome - ist $HOME ein Symlink, bleibt der aufgelöste Pfad mit dem Benutzernamen stehen; filepath.EvalSymlinks als zweite Schreibweise wäre neues Verhalten
   note: limit: das Windows-Home aus WSL heraus, der Name in Ordnern wie -home-<name>-projects sowie Epics und Milestones werden nicht ersetzt (Notizen 12:44 und 12:48)
-  note: elsewhere: Y2MJG3, FKW2GF und XGAJ8Z tragen die drei aelteren Fehler aus dem bughunt (release verliert eine wartende Notiz, umbenannte Ticket-Datei, zwei gleichzeitige Moves)
-stop-after-fix: "true"
+  note: elsewhere: Y2MJG3, FKW2GF und XGAJ8Z tragen die drei älteren Fehler aus dem bughunt (release verliert eine wartende Notiz, umbenannte Ticket-Datei, zwei gleichzeitige Moves)
+stop-after-fix: ""
 ---
 
 # jaira schreibt den Home-Pfad der Person nicht in Tickets, sondern ~
@@ -67,6 +65,10 @@ stop-after-fix: "true"
   proof: core/release/notes/6XM7R2.md
 - [x] Auch die Absage eines Tickets, das nur auf seinem Ref liegt (refsync.Reject, geht nicht durch den Store), schreibt ~; Test
   proof: core/ticket/store.go StampRejection; internal/cli/hidehome_test.go TestARejectionOnTheRefHidesTheHomeDirectory
+- [x] Ein Unix-Home mit nur einem Ordner (/root) nennt niemanden und wird nicht ersetzt; Test
+  proof: core/ticket/hidehome.go newHome; TestHideHomeReplacesOnlyAWholePathStart (/root, /root/)
+- [x] Ist $HOME ein Symlink, wird auch der aufgeloeste Pfad ersetzt; ein Fehler beim Aufloesen heisst: nur $HOME; Test
+  proof: core/ticket/hidehome.go personsHome; TestASymlinkedHomeIsHiddenUnderBothPaths
 
 ## Options
 
@@ -114,3 +116,9 @@ stop-after-fix: "true"
 - **2026-12-23 13:11 · Sascha** — review: done at e51c3dd05
 - **2026-12-23 13:11 · Sascha** — review: fix-now: docs/COMMANDS.md:146 (jaira set) um einen Satz ergänzen: ein Home-Pfad in review-check wird mit Exit 3 (home_in_review_check) abgelehnt, nichts wird geschrieben. Die anderen zwei edge-Notizen brauchen eine neue Regel und bleiben für die Person stehen.
 - **2026-12-23 13:12 · Sascha** — stop-after-fix gesetzt: die Runde aendert nur einen Satz in docs/COMMANDS.md, kein Code, keine Sperre, kein Parser.
+- **2026-12-23 13:12 · Sascha** — critique und optimize in einem Durchgang (1 Zeile in docs/COMMANDS.md): der Satz steht in der Zeile von 'jaira set', Exit-Code und Grund stimmen mit classify in internal/cli/root.go:154 ueberein. Kein Befund.
+- **2026-12-23 13:13 · Sascha** — waiting: review Runde 2 (neuer Agent, Delta) since 14:13
+- **2026-12-23 13:14 · Sascha** — review: done at fa04e3e73
+- **2026-12-23 13:15 · Sascha** — report: jaira schreibt das Home der Person auf Tickets als ~, review-check lehnt es ab (Exit 3) | signoff, context 285k of 1000k, cache warm while it works and 60 min after its last answer | offen fuer die Person: zwei edge-Notizen (Home /root, Home als Symlink), beide braeuchten eine neue Regel; der Branch sitzt auf feat/20vjq3, und 20VJQ3 steht wieder in in-progress, also danach nachziehen. Gates: go test ./... auf e51c3dd05 gruen, danach nur Doku; ohne -race und ohne die npm- und Plugin-Tests der CI. Keine Abnahmeseite angelegt, review-check hat 10 Schritte im Terminal
+- **2026-12-23 13:15 · Sascha** — decision (teamlead 2026-12-23): beide Kanten jetzt schliessen, bevor die Person es sieht. 1. Ein Unix-Home mit nur einem Ordner (/root) nennt niemanden: newHome gibt dafuer nil zurueck, wie fuer die Wurzel. 2. personsHome sucht neben $HOME auch dessen aufgeloesten Pfad (filepath.EvalSymlinks), wenn er abweicht; ein Fehler dabei heisst: nur $HOME. Je ein Test, der vorher rot ist. Sonst nichts Neues; danach Jagd nur ueber diese Korrektur und Delta-Review, was kein Blocker aus ihr ist, wird Notiz.
+- **2026-12-23 13:17 · Sascha** — Beide Kanten geschlossen, beide Tests waren vorher rot. Die zwei Pfade eines verlinkten Homes laufen nacheinander, der laengere zuerst: in einem gemeinsamen Muster verdeckt der laengere Treffer einen gueltigen kuerzeren (Home /home/ann/x, Text /home/ann/xy). stop-after-fix wieder leer, weil diese Runde gejagt wird.
