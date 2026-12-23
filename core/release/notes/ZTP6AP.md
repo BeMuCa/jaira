@@ -5,5 +5,5 @@
 - `jaira sync-tasks` creates under the same rule: it names a task the board refuses as "Not mirrored" (`refused` in `--json`), mirrors the others, and tries that task again on the next run.
 - Bring the teamlead an idea and it answers with the tickets it would create - title, lane, rough size, why cut there - and creates them only after your yes.
 - Press `n` on a board whose lane needs more than a title and the field editor opens on a draft; `ctrl+s` creates the ticket, `esc` drops it.
-- `jaira lanes remove <lane>` refuses the last lane that new tickets may be created in; open another one first.
+- `jaira lanes remove <lane>` refuses the last lane that new tickets may be created in (exit 3, `last_new_ticket_lane`); open another one first.
 - A `board:` line in `.jaira/template.md` now puts a new ticket into a lane of that board, as `--board` does; `--board` on the command line wins over it.

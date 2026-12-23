@@ -85,22 +85,26 @@ func (m *Model) saveFollowUp() {
 	}
 	d := f.draft
 	t, err := gate.Create(m.store, m.lanes, d.fields, d.lists, d.body)
+	if t == nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	// The file is written from here on, whatever err says about handing it
+	// on: going back into the draft would write the same ticket twice.
+	if err == nil {
+		_, err = m.store.Mutate(t.ID, func(x *ticket.Ticket) error {
+			return ticket.SetReady(x.Doc(), gate.Ready(x))
+		})
+	}
+	if rerr := m.reload(); err == nil {
+		err = rerr
+	}
+	var full *ticket.Ticket
+	if err == nil {
+		full, err = m.store.Load(t.ID)
+	}
 	if err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	if _, err := m.store.Mutate(t.ID, func(x *ticket.Ticket) error {
-		return ticket.SetReady(x.Doc(), gate.Ready(x))
-	}); err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	full, err := m.store.Load(t.ID)
-	if err != nil {
+		m.closeFollowUp()
 		m.notify(err.Error(), true)
 		return
 	}

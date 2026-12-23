@@ -106,6 +106,17 @@ func TestSyncTasksFollowsTheRuleForNewTickets(t *testing.T) {
 	}
 }
 
+// An empty lane refused because it is the last open one is not "occupied".
+func TestRemoveTheLastLaneForNewTickets(t *testing.T) {
+	dir := emptyStore(t)
+	openForNew(t, dir, "review\n")
+	_, err := runCLI(t, dir, "lanes", "remove", "review")
+	var ce *codedError
+	if !errors.As(err, &ce) || ce.code != ExitValidation || ce.reason != "last_new_ticket_lane" {
+		t.Errorf("lanes remove review: %#v, want reason last_new_ticket_lane", err)
+	}
+}
+
 // On a board with ideas and no backlog a task's text is the idea.
 func TestSyncTasksIntoIdeas(t *testing.T) {
 	dir := emptyStore(t)

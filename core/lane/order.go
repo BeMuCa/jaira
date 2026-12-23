@@ -393,10 +393,15 @@ func Remove(root string, set *Set, store *ticket.Store, id string) (string, erro
 	}
 	// Its line in new-tickets goes with it. Saved first: the last lane that
 	// takes new tickets is refused there, before anything is removed.
-	if _, named := set.newTickets[id]; named {
-		rule := maps.Clone(set.newTickets)
+	// Read again rather than taken from set, which may be older than the file.
+	now, err := Load(root)
+	if err != nil {
+		return "", err
+	}
+	if _, named := now.newTickets[id]; named {
+		rule := maps.Clone(now.newTickets)
 		delete(rule, id)
-		if err := SaveNewTickets(root, "", set, rule); err != nil {
+		if err := SaveNewTickets(root, "", now, rule); err != nil {
 			return "", fmt.Errorf("lane %q cannot be removed: %w; open another one in %s first", id, err, NewTicketsPath(root, ""))
 		}
 	}

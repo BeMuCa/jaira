@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 func TestSettingsNewTickets(t *testing.T) {
@@ -122,5 +124,32 @@ func TestNewTicketGoesToTheLaneTheBoardOpened(t *testing.T) {
 	fields, _, _ := m.followUpFields(m.detail, "")
 	if fields["status"] != "todo" {
 		t.Errorf("a follow-up goes to %q, want todo", fields["status"])
+	}
+}
+
+// failingRecorder refuses to hand a written ticket on, as a full disk under
+// the outbox does.
+type failingRecorder struct{ ticket.WriteRecorder }
+
+func (failingRecorder) Record(string, []byte) error { return errors.New("outbox is full") }
+
+// Once the file is written the draft is over, whatever failed after it: saving
+// it again would write the ticket twice.
+func TestADraftWrittenButNotRecordedIsNotKept(t *testing.T) {
+	m := newTestModel(t, 100, 24)
+	before := len(m.tickets)
+	m.detail = m.tickets[0]
+	m.startFollowUp()
+	m.store.Recorder = failingRecorder{}
+	m.key(save())
+	if m.mode != modeMessage || !strings.Contains(m.message, "outbox is full") {
+		t.Fatalf("mode %v, message %q; want what failed", m.mode, m.message)
+	}
+	m.key(key("esc"))
+	if m.editDraft() != nil || m.mode == modeEdit {
+		t.Errorf("mode %v: back in the draft of a written ticket", m.mode)
+	}
+	if len(m.tickets) != before+1 {
+		t.Errorf("%d new ticket(s) on the board, want the written one", len(m.tickets)-before)
 	}
 }

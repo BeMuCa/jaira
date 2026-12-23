@@ -1,6 +1,7 @@
 package lane
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -152,14 +153,24 @@ func TestRemoveALaneNamedInNewTickets(t *testing.T) {
 	if err := SaveNewTickets(root, "", set, map[string][]string{"backlog": nil, "todo": nil}); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"todo", "backlog"} {
-		if set, err = Load(root); err != nil {
-			t.Fatal(err)
-		}
-		_, err := Remove(root, set, store, id)
-		if (err != nil) != (id == "backlog") {
-			t.Errorf("remove %s: %v", id, err)
-		}
+	if set, err = Load(root); err != nil {
+		t.Fatal(err)
+	}
+	// Somebody else's change after set was loaded has to survive the removal.
+	if err := SaveNewTickets(root, "", set, map[string][]string{"backlog": {"goal"}, "todo": nil}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Remove(root, set, store, "todo"); err != nil {
+		t.Errorf("remove todo: %v", err)
+	}
+	if set, err = Load(root); err != nil {
+		t.Fatal(err)
+	}
+	if needs, _ := set.TakesNew("backlog"); !slices.Equal(needs, []string{"goal"}) {
+		t.Errorf("backlog needs %v after the removal, want goal", needs)
+	}
+	if _, err := Remove(root, set, store, "backlog"); !errors.Is(err, ErrNoNewTicketLane) {
+		t.Errorf("remove backlog: %v, want ErrNoNewTicketLane", err)
 	}
 	if set, err = Load(root); err != nil {
 		t.Fatal(err)

@@ -1,6 +1,7 @@
 package lane
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -36,6 +37,9 @@ var NewTicketFields = []string{ticket.FieldGoal, ticket.FieldContext, ticket.Fie
 // newTicketsDefault is the rule of a board whose file is absent or names none
 // of its lanes. An idea is described and no more; the backlog takes a title.
 var newTicketsDefault = map[string][]string{"ideas": {ticket.FieldContext}, "backlog": nil}
+
+// ErrNoNewTicketLane is a rule for new tickets that would leave them nowhere.
+var ErrNoNewTicketLane = errors.New("at least one lane has to take new tickets")
 
 // NewTicketsPath is where board name says which lanes take new tickets,
 // whether or not the file is there.
@@ -143,7 +147,7 @@ func (s *Set) NewTicketLane() string {
 // read as the default again.
 func SaveNewTickets(root, name string, set *Set, rule map[string][]string) error {
 	if !slices.ContainsFunc(set.Lanes, func(l *Lane) bool { _, ok := rule[l.ID]; return ok }) {
-		return fmt.Errorf("at least one lane has to take new tickets")
+		return ErrNoNewTicketLane
 	}
 	path := NewTicketsPath(root, name)
 	b, err := os.ReadFile(path)
