@@ -129,6 +129,7 @@ export const t = {
   staysNoWhy: 'the review names no reason',
   unclearNoWhy: 'the review does not say',
   isNew: 'new',
+  newUnknown: 'Your give-back did not list the notes that stood then, so new ones are not marked.',
   seenLimits: (n: number, isOpen: boolean) => `${isOpen ? '▾' : '▸'} ${n} known limit${n === 1 ? '' : 's'} you accepted before - ${isOpen ? 'hide' : 'show'}`,
   moreLabel: 'Anything else?',
   morePlaceholder: 'optional, goes onto the ticket with the notes',

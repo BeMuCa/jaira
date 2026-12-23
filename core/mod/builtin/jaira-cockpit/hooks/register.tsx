@@ -2314,7 +2314,9 @@ async function execute($: EngineInterface, w: Waiting, typed: string, share: num
     const answers = waitsForAnswer(w) && words !== ''
     const extra = answers ? t.answered(w.question, words) : words
     const first = answers ? (dir: string) => clearQuestion($, dir, w.id) : undefined
-    if (items.length === 0) return giveBack($, w.id, w.lane, w.backTo, async dir => (await first?.(dir), extra), share, () => closeAcceptance($, w.id))
+    // Without notes too, words alone go under 'beheben:': the next acceptance
+    // reads off it that no note stood then (returnedOf).
+    if (items.length === 0) return giveBack($, w.id, w.lane, w.backTo, async dir => (await first?.(dir), answers ? extra : decisionLines([], new Map(), extra)), share, () => closeAcceptance($, w.id))
     return giveBackWith($, w, items, extra, share, () => closeAcceptance($, w.id), first)
   }
   await acceptWith($, w, items, e.asksWhy ? typed : '', share, (why, ticked, unsure) => refuse(`${unsure !== undefined ? t.refusedUnsure(w.id, ticked, unsure) : ticked.length === 0 ? t.refused(w.id) : t.refusedTicked(w.id, ticked)}\n${why}`), seen, () => closeAcceptance($, w.id))
@@ -3880,6 +3882,7 @@ export const register: Register = (on, options) => {
           </Button>
         ))}
         {items.length > 0 ? section('notes-head', t.notesChoose) : null}
+        {returned !== undefined && !returned.tellsNew && !returned.isStale && items.length > 0 ? <Text key="new-unknown" dimColor wrap="wrap">{t.newUnknown}</Text> : null}
         {!w.findingsKnown ? <Text dimColor wrap="wrap">{t.notesNotKept}</Text> : null}
         {items.map((x, i) => !isDrawn(x) ? null : (
           <Box key={`note-${w.id}-${i}`} flexDirection="column" marginTop={i > firstDrawn ? 1 : 0}>

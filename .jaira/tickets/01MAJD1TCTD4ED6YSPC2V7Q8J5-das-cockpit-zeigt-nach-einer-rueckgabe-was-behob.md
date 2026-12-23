@@ -21,8 +21,9 @@ blocked-by: []
 related: []
 commits:
   - d66f995277d589d05d1175b676a6f5f01d6df9d0
+  - 2002c18cbb9602c60cf0421a0727e0ca972cdf91
 created-at: 2026-12-23T21:31:24Z
-updated-at: 2026-12-23T21:54:41Z
+updated-at: 2026-12-23T22:04:21Z
 updated-by: Sascha
 claimed-by: NX2CFP-3568617
 claimed-at: 2026-12-23T21:32:07Z
@@ -31,12 +32,12 @@ outcome-why: "After a give-back the pane listed the review notes without saying 
 outcome-resolves: "DoD 1-7 and 9-11 by board.ts returnedOf/markNew/isSeenLimit, the pane and the review lane text, with tests; DoD 8 is the person's: look at the pane of a ticket given back."
 review-summary: none
 review-gaps: none
-test-verdict: "pass: cockpit 1236 tests green, real jaira notes read right on a scratch board; go test ./... runs again after the fix"
-hunt-verdict: "fail: a give-back answered or accepted after it is read wrong, see bughunt: change notes"
-round: 2
+test-verdict: "pass: go test ./... and 1236 cockpit tests green"
+hunt-verdict: "fail: pane and review lane number the points by different rules, see bughunt: change notes"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Das Cockpit zeigt nach einer Rueckgabe, was behoben, was geblieben und was neu ist
@@ -95,3 +96,11 @@ back-count: 1
 - **2026-12-23 21:51 · Sascha** — bughunt: done at 3155b8002 - 4 findings (3 change, 1 pre-existing) in 11 modules, first hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md README.md core/lane/builtin/40-review.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/V7Q8J5.md core/shipped/lanes/review.0c58717a818b1d78.md.gz core/shipped/shipped.sha256
 - **2026-12-23 21:53 · Sascha** — testing: class: a give-back is read from its newest note alone, not from what follows; example: an answer to a question hides the points given back before; fix: read the notes in order in one pass, test over the sequences
 - **2026-12-23 21:54 · Sascha** — bughunt-Fund openAcceptance (zwei Fenster mischen sich) ist ein anderes Thema: GD4CZA. decision (worker): eine Rueckgabe bleibt offen, bis sie in derselben Lane angenommen ist; eine Rueckgabe, die eine Frage beantwortet, ergaenzt die offenen Punkte nur. Freitext von Hand (ohne Liste) markiert nichts als neu, weil niemand weiss, welche Notizen damals dastanden.
+- **2026-12-23 21:54 · Sascha** — critique: die drei bughunt-change-Funde sind an der Ursache behoben, ein Durchlauf ueber die Notizen in Reihenfolge; kein neuer Punkt.
+- **2026-12-23 21:55 · Sascha** — waiting: Bugjagd (Agent) und Go-Tests auf 2002c18cb since 22:55
+- **2026-12-23 21:59 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/board.ts:1308-1314 - class: the pane numbers the points by other rules than the review lane prompt does (core/lane/builtin/40-review.md:170-175, same text in .jaira/lanes/review.md), so an answer lands on the wrong point and an open one reads "fixed". Place 1, a line that stands twice under beheben: (gapItems does not drop duplicates): the pane merges it, the prompt counts every line; example: beheben: X, X, c with answers 1 fixed, 2 fixed, 3 stays shows c = fixed. Place 2, a give-back accepted in its lane and later one that answers a question: the pane starts at 1 (open is undefined), the prompt says to count the points of the give-back before it, accepted or not; example: Given back from human [a], Accepted from human, Given back from human [b + answer to], answers 1 fixed (a), 2 stays (b) shows b = fixed. Place 3, which lane ends it: the pane keeps the lane of the first give-back, the prompt takes the lane of the newest; example: Given back from signoff [a], Given back from human [b + answer to], Accepted from human - the review skips the part, the pane shows a and b as unclear. ran: returnedOf on these note lists with node --experimental-strip-types (all three as described); the prompt side read, not run with a model
+- **2026-12-23 21:59 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/board.ts:1318 - class: isPanes takes the notes directly before and after the give-back as the cockpit's own, but other sessions write notes in between (register.tsx givingBack runs handOver between its two notes, deciding pulls and moves between its decision: and the give-back); example 1: a worker note between "Given back from signoff: the docs" and "cockpit: given back to ..." gives tellsNew false, so new notes lose their "new" mark; example 2: a note between "decision: 1) add it" and its give-back gives tellsNew true, so old notes read as new. Only the mark is wrong, no point or state; ran: returnedOf on both note lists with node --experimental-strip-types; the timing itself read, not reproduced live
+- **2026-12-23 21:59 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), notes on V7Q8J5 | read as a diff since 3155b8002: both review.md copies, board.ts, board.test.ts, shipped.sha256; read new: review.1eae105642ca7c23.md.gz (matches the lane file and its hash); no change since in the other files; claude plugin test: 1236 pass, 0 fail | not checked: the pane in a live session, and how a model numbers the points from the prompt
+- **2026-12-23 21:59 · Sascha** — bughunt: done at 2002c18cb - 2 findings (2 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md README.md core/lane/builtin/40-review.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/V7Q8J5.md core/shipped/lanes/review.0c58717a818b1d78.md.gz core/shipped/lanes/review.1eae105642ca7c23.md.gz core/shipped/shipped.sha256
+- **2026-12-23 22:00 · Sascha** — testing: class: two sides work out the points by rules that differ; example: a line listed twice shifts every later answer; fix: one simple rule for both - the lines of one note, no merging, no guess from neighbouring notes
+- **2026-12-23 22:04 · Sascha** — decision (worker): Regel verkleinert statt ausgebaut: Fenster und review-Lane zaehlen die Zeilen einer einzigen Notiz, der letzten Rueckgabe ohne 'answer to'. Kein Zusammenfuehren, kein Ende durch Annahme, kein Raten aus Nachbarnotizen. Grenzen: Punkte, die mit der Antwort auf eine Frage zusammen zurueckgehen, stehen nicht in der Liste; nach einer Annahme bleiben die Punkte im naechsten Personen-Fenster stehen. Give back nur mit Worten schreibt sie jetzt unter 'beheben:' 'dazu:', damit neue Notizen sicher erkennbar sind; bei Freitext von Hand oder aus Explain sagt das Fenster, dass neue nicht markiert sind.

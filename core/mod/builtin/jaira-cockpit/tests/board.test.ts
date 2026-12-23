@@ -2785,7 +2785,7 @@ describe('give back', () => {
     const w = world(on)
     await startSession($)
     await giveBack($, w)
-    expect(ran(w, 'jaira', 'note', 'MG677R')[0]?.[3]).toBe('Given back from signoff: der Branch fehlt im Schluessel')
+    expect(ran(w, 'jaira', 'note', 'MG677R')[0]?.[3]).toBe('Given back from signoff: beheben:\ndazu: der Branch fehlt im Schluessel')
     expect(ran(w, 'jaira', 'move', 'MG677R')[0]).toEqual(['jaira', 'move', 'MG677R', '--to', 'in-progress', '@/.worktrees/repo-mg677r'])
     // The move first: the note is written only once the ticket went back.
     const at = (verb: string) => w.ran.findIndex(r => r[0] === 'jaira' && r[1] === verb && r[2] === 'MG677R')
@@ -2828,7 +2828,7 @@ describe('give back', () => {
     expect(w.opened.at(-1)).toEqual({ id: 'cockpit-message', title: 'Note on MG677R failed', focus: true })
     const pane = await $.ui.mount(MESSAGE('Note on MG677R failed'))
     expect(await pane.find({ type: 'Text', text: /MG677R moved to in-progress, but the note with your reason was not written: jaira: ticket file is locked/ })).toBeDefined()
-    expect(await pane.find({ type: 'Text', text: /jaira note MG677R 'Given back from signoff: der Branch fehlt im Schluessel'/ })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /jaira note MG677R 'Given back from signoff: beheben:\ndazu: der Branch fehlt im Schluessel'/ })).toBeDefined()
     expect(ran(w, 'herdr', 'pane', 'send-text', 'w1:p9')).toHaveLength(1)
   })
 
@@ -2844,7 +2844,7 @@ describe('give back', () => {
       await giveBack($, w)
       const told = ran(w, 'bash', SERVER)
       expect(told.map(r => r.slice(2, 7))).toEqual([['tell', '--root', '/repo', '--check', 'MG677R'], ['tell', '--root', '/repo', '--start', 'MG677R']])
-      expect(told[1]?.[7]).toStartWith('[jaira-cockpit] Ticket MG677R came back from signoff to in-progress. Reason: der Branch fehlt im Schluessel')
+      expect(told[1]?.[7]).toStartWith('[jaira-cockpit] Ticket MG677R came back from signoff to in-progress. Reason: beheben: dazu: der Branch fehlt im Schluessel')
       // Asked before the move, told after the note.
       const at = (what: (r: string[]) => boolean) => w.ran.findIndex(what)
       expect(at(r => r[1] === SERVER)).toBeLessThan(at(r => r[0] === 'jaira' && r[1] === 'move'))
@@ -2949,7 +2949,7 @@ describe('give back', () => {
     expect(spawned(w)).toEqual([['--no-worktree', '--parent', 'uds:/run/lead.sock', 'mg677r', 'MG677R', 'worker', '/.worktrees/repo-mg677r']])
     expect(lastNote(w)).toContain("reports to uds:/run/lead.sock, the ticket's parent session")
     expect(w.submitted).toEqual([])
-    expect(inPassing(w)).toEqual(['jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel, worker new MG677R/worker (pane w1:p42, on feat/mg677r) (Person, Cockpit; signoff -> in-progress)'])
+    expect(inPassing(w)).toEqual(['jaira-cockpit: MG677R given back: beheben: dazu: der Branch fehlt im Schluessel, worker new MG677R/worker (pane w1:p42, on feat/mg677r) (Person, Cockpit; signoff -> in-progress)'])
   })
 
   test('a parent session that is gone: this session takes the reports, never no parent at once', async ($, on) => {
@@ -3045,7 +3045,7 @@ describe('give back', () => {
     expect(spawned(w)).toEqual([])
     expect(lastNote(w)).toContain('tell it in tab MG677R/worker - no second worker started')
     // The teamlead hears there is one, so it starts none either.
-    expect(w.submitted).toEqual(['jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel, worker MG677R/worker at work, not reached: type the decision into its tab, start no other (Person, Cockpit; signoff -> in-progress)'])
+    expect(w.submitted).toEqual(['jaira-cockpit: MG677R given back: beheben: dazu: der Branch fehlt im Schluessel, worker MG677R/worker at work, not reached: type the decision into its tab, start no other (Person, Cockpit; signoff -> in-progress)'])
   })
 
   test('a worker at an approval dialog gets nothing typed and no Enter, is not replaced, and the person hears which tab waits', async ($, on) => {
@@ -3060,7 +3060,7 @@ describe('give back', () => {
     expect(spawned(w)).toEqual([])
     expect(lastNote(w)).toBe('cockpit: given back to nobody (no worker started) - the old worker waits at an approval dialog in tab MG677R/worker; no Enter pressed, no second worker started')
     expect(w.toasts.at(-1)).toBe('MG677R back in in-progress; its worker waits at an approval dialog in tab MG677R/worker - answer it there, then type the decision into it. No Enter was pressed for you.')
-    expect(w.submitted).toEqual(['jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel, worker tab MG677R/worker waits at an approval dialog: answer it there, then type the decision into it (Person, Cockpit; signoff -> in-progress)'])
+    expect(w.submitted).toEqual(['jaira-cockpit: MG677R given back: beheben: dazu: der Branch fehlt im Schluessel, worker tab MG677R/worker waits at an approval dialog: answer it there, then type the decision into it (Person, Cockpit; signoff -> in-progress)'])
   })
 
   test('the recorded pane at a dialog while its tab looks idle: Herdr is asked about the pane itself, and nothing is typed', async ($, on) => {
@@ -3861,14 +3861,11 @@ describe('give back with the review notes', () => {
     const TABLE: [string, string[], unknown][] = [
       ['never', [at('10:00', 'review: done at abc')], undefined],
       ['own words', [at('10:00', 'Given back from human: the docs\nare missing')], [['the docs are missing = unclear'], false, false]],
-      ['own words in the pane', [at('10:00', 'Given back from signoff: the docs'), at('10:00', 'cockpit: given back to a new worker - x')], [['the docs = unclear'], true, false]],
+      ['a line twice', [at('10:00', 'Given back from signoff: beheben:\n- note: a\n- note: a\n- note: c'), says('2: fixed - x'), says('3: stays - y')], [['note: a = unclear', 'note: a = fixed: x', 'note: c = stays: y'], true, false]],
       ['an option of the Explain pane', [at('10:00', 'decision: 1) add it'), at('10:00', 'Given back from signoff: 1) add it'), at('10:00', 'cockpit: given back to a new worker - x')], [['1) add it = unclear'], false, false]],
-      ['an answer', [at('10:00', 'Given back from human: answer to "A or B?": A')], [[], false, false]],
-      ['an answer after a give-back', [at('10:00', 'Given back from signoff: beheben:\n- note: a\ndazu: the name'), says('1: fixed - x'), says('2: fixed - x'), at('12:00', 'Given back from human: beheben:\n- note: a\n- note: b\ndazu: answer to "A or B?": A'), says('3: stays - y')], [['note: a = unclear', 'the name = fixed: x', 'note: b = stays: y'], true, false]],
+      ['an answer', [at('10:00', 'Given back from human: answer to "A or B?": A')], undefined],
+      ['an answer with a list after a give-back', [one, says('1: stays - x'), at('12:00', 'Given back from human: beheben:\n- note: b\ndazu: answer to "A or B?": A')], [['note: a = stays: x'], true, false]],
       ['a plain answer after a give-back', [one, says('1: stays - x'), at('12:00', 'Given back from human: answer to "A or B?": A')], [['note: a = stays: x'], true, false]],
-      ['accepted in its lane', [one, at('12:00', 'cockpit: accepted by the person, signoff -> done')], undefined],
-      ['accepted in another lane', [one, at('12:00', 'Accepted from human: angenommen:\n- note: b')], [['note: a = unclear'], true, false]],
-      ['a list and an answer', [at('10:00', 'Given back from human: beheben:\n- note: a\ndazu: answer to "A or B?": A')], [['note: a = unclear'], true, false]],
       ['nothing to fix', [at('10:00', 'Given back from signoff: angenommen:\n- note: b')], [[], true, false]],
       ['the last one counts', [one, says('1: fixed - x'), at('12:00', 'Given back from signoff: beheben:\n- note: b')], [['note: b = unclear'], true, false]],
       ['no reason', [one, says('1: stays')], [['note: a = stays'], true, false]],
@@ -3881,6 +3878,8 @@ describe('give back with the review notes', () => {
     for (const [name, notes, want] of TABLE) expect([name, read(notes)]).toEqual([name, want])
     expect(read([one], true)).toEqual([['note: a = unclear'], true, true])
     expect(read([one, at('11:00', 'review: done at abc')], true)).toEqual([['note: a = unclear'], true, false])
+    // An answered question is a give-back too: a review before it is old.
+    expect(read([one, at('11:00', 'review: done at abc'), at('12:00', 'Given back from human: answer to "A?": A')], true)).toEqual([['note: a = unclear'], true, true])
     expect(returnedOf('not json', false)).toBeUndefined()
   })
 
@@ -4046,7 +4045,7 @@ describe('what a press costs the teamlead', () => {
     await (await $.ui.mount(BAND)).press({ key: 'acceptance-MG677R' })
     await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'fehlt' })
     await w.clock.settle()
-    expect(w.submitted).toEqual([expect.stringMatching(/^jaira-cockpit: MG677R given back: fehlt/)])
+    expect(w.submitted).toEqual([expect.stringMatching(/^jaira-cockpit: MG677R given back: beheben: dazu: fehlt/)])
     expect(inPassing(w)).toEqual([])
   })
 
@@ -4353,7 +4352,7 @@ describe('the line a press hands this session', () => {
     await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'der Branch\nfehlt   im Schluessel ' + 'x'.repeat(200) })
     expect(w.submitted).toEqual([])
     const line = inPassing(w)[0]!
-    expect(line.startsWith('jaira-cockpit: MG677R given back: der Branch fehlt im Schluessel xx')).toBe(true)
+    expect(line.startsWith('jaira-cockpit: MG677R given back: beheben: dazu: der Branch fehlt im Schluessel xx')).toBe(true)
     expect(line).not.toContain('\n')
     expect(line.endsWith('…, worker new MG677R/worker (pane w1:p42, on feat/mg677r) (Person, Cockpit; signoff -> in-progress)')).toBe(true)
   })
@@ -4362,8 +4361,8 @@ describe('the line a press hands this session', () => {
     const w = world(on)
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'acceptance-MG677R' })
-    // 118 characters, then emoji: the cut at 119 falls inside a surrogate pair by UTF-16 index.
-    await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'x'.repeat(118) + '\u{1F44D}\u{1F44D}\u{1F44D} passt nicht' })
+    // 118 characters with the heading, then emoji: the cut at 119 falls inside a surrogate pair by UTF-16 index.
+    await (await $.ui.mount(ACCEPT('Acceptance of MG677R'))).input({ key: 'typed-MG677R', text: 'x'.repeat(118 - 'beheben: dazu: '.length) + '\u{1F44D}\u{1F44D}\u{1F44D} passt nicht' })
     const line = w.submitted[0]!
     expect(line).toContain('x\u{1F44D}…, worker')
     expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(line)).toBe(false)
@@ -8986,6 +8985,7 @@ describe('the Acceptance pane', () => {
     await startSession($)
     const all = await texts(await acceptancePane($, await $.ui.mount(BAND), 'MG677R'))
     expect(all).toContain('🟡 note: the size')
+    expect(all).toContain('Your give-back did not list the notes that stood then, so new ones are not marked.')
   })
 })
 
