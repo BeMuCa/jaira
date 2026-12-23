@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T13:18:50Z
-updated-at: 2026-12-23T16:23:56Z
+updated-at: 2026-12-23T16:23:59Z
 updated-by: Sascha
 ---
 
@@ -39,4 +39,4 @@ updated-by: Sascha
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-23 16:23 · Sascha** — Vorab gesehen am 2026-12-23 (Person, Herdr App): ein von Hand mit --label herdr.space gestarteter Tab auf dem Server steht nach 3 s unter der Maschine und in Agents, benannt nach seinem Ordner, nicht nach --name. Unter dem Teamlead haengt er nicht: hc nimmt ein Terminal aus WSL nicht als parent fuer eine andere Maschine. 'Trust this folder?' kommt je Ordner; ist dort einmal ~/projects bestaetigt, sollten die Worktrees darunter nicht mehr fragen (hier lokal so, auf dem Server noch nicht geprueft). Noch offen: Start ueber spawn.sh --on, Frage und Antwort, Accept, Give back, reap.
