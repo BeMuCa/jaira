@@ -47,6 +47,8 @@ type World = {
   boards: Record<string, { lanes?: unknown[]; tickets: unknown[]; next?: (string | object)[] }>
   // What `jaira boards` says when it fails.
   boardsFail?: string
+  // The logbook files the ticket's branch holds, as git ls-tree lists them.
+  branchLogbook?: string
   // What `jaira show` says of a ticket it refuses, with its exit code.
   showFails?: Record<string, { exitCode: number; stderr: string }>
   asked: string[]
@@ -550,11 +552,12 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       const isListed = [w, ...Object.values(w.boards)].some(b => b.tickets.some(x => (x as { handle: string }).handle === args[1]))
       const disk = args[1] === (w.diskId ?? 'MG677R') ? w.disk[here] : undefined
       const file = disk === 'ref-only' ? {} : { path: `${e.init?.cwd ?? ''}/.jaira/tickets/01${args[1]}-cache-key.md` }
-      return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ handle: args[1], filed_away: isListed ? '' : `/repo/.jaira/logbook/x/${args[1]}.md`, body: w.bodies[args[1]!] ?? '', ...(status !== undefined ? { status, board: '' } : {}), ...w.shows[args[1]!], 'on-ref-only': disk === 'ref-only', 'behind-ref': disk === 'behind', ...file }))
+      return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ handle: args[1], filed_away: isListed ? '' : `/repo/.jaira/logbook/x/01M21PJ9TQZGG6XTHCPA${args[1]}-x.md`, body: w.bodies[args[1]!] ?? '', ...(status !== undefined ? { status, board: '' } : {}), ...w.shows[args[1]!], 'on-ref-only': disk === 'ref-only', 'behind-ref': disk === 'behind', ...file }))
     }
     if (cmd === 'git' && args[0] === 'rev-parse' && args[1] === '--abbrev-ref') return w.originHead === undefined ? { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } } : ok(`${w.originHead}\n`)
     if (cmd === 'git' && args[0] === 'rev-parse') return ok('/repo/.git\n')
     if (cmd === 'git' && args[0] === '--exec-path') return ok('C:\\Program Files\\Git\\mingw64\\libexec\\git-core\n')
+    if (cmd === 'git' && args[0] === 'ls-tree') return ok(w.branchLogbook ?? '')
     if (cmd === 'git' && args[0] === 'worktree') return ok(w.worktrees ?? WORKTREES)
     if (cmd === 'git' && args[0] === 'merge-base' && args[1] === '--is-ancestor') {
       return (w.contains[`@${e.init?.cwd ?? ''}`] ?? []).includes(args[2]!) ? ok('') : { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -7233,6 +7236,16 @@ describe('a repository with several boards', () => {
     expect(w.toasts.at(-1)).toBe('MG677R accepted; no pull request for feat/mg677r yet: V1V1V1 (video) not in done')
   })
 
+  test('Accept holds for a ticket restored and open again, though the branch still has its logbook file', async ($, on) => {
+    const w = world(on, { herdr: true })
+    video(w)
+    w.tickets = [SIGNOFF]
+    w.branchLogbook = '.jaira/logbook/alex-20261222/01M21PJ9TQZGG6XTHCPAV1V1V1-intro.md\n'
+    await accept($, w, 'V1V1V1')
+    expect(pull(w)).toEqual([])
+    expect(w.toasts.at(-1)).toContain('V1V1V1 (video) not in done')
+  })
+
   test('Accept takes a ticket in the last lane of its own board as finished, whatever that lane is called', async ($, on) => {
     const w = world(on, { herdr: true })
     video(w)
@@ -7255,14 +7268,21 @@ describe('a repository with several boards', () => {
   }
 
   // A handle no board lists: jaira itself says what became of it.
+  const FILED = '.jaira/logbook/alex-20261222/01M21PJ9TQZGG6XTHCPAXXXXXX-intro.md\n'
   const UNLISTED: { name: string; set: (w: World) => void; says?: string }[] = [
     { name: 'on a board this checkout does not have', set: w => { w.showFails = { XXXXXX: { exitCode: 2, stderr: JSON.stringify({ error: { code: 2, message: 'no such board "video"; boards here: default', reason: 'no_such_board' } }) } } }, says: 'XXXXXX may still be open: jaira show: no such board "video"; boards here: default' },
     { name: 'jaira gives no answer for', set: w => { w.showFails = { XXXXXX: { exitCode: 1, stderr: 'jaira: timed out' } } }, says: 'XXXXXX may still be open: jaira show: jaira: timed out' },
     { name: 'whose file here is damaged, or that is no ticket', set: w => { w.showFails = { XXXXXX: { exitCode: 5, stderr: JSON.stringify({ error: { code: 5, message: 'ticket: not found: XXXXXX', reason: 'not_found' } }) } } }, says: 'XXXXXX may still be open: jaira show: ticket: not found: XXXXXX' },
     { name: 'jaira shows and no board lists', set: w => { w.shows.XXXXXX = { status: 'todo', filed_away: '' } }, says: 'XXXXXX may still be open: no board lists it' },
     { name: 'filed away, on a jaira without boards', set: w => { w.boardsFail = NO_COMMAND } },
-    { name: 'filed away, with a board unread', set: w => { w.shows.XXXXXX = { status: 'done', filed_away: 'logbook' }; w.boards.video = { tickets: [] } } },
+    { name: 'filed away, with a board unread', set: w => { w.shows.XXXXXX = { status: 'done', filed_away: 'C:\\repo\\.jaira\\logbook\\x\\01M21PJ9TQZGG6XTHCPAXXXXXX-x.md' }; w.boards.video = { tickets: [] } } },
     { name: 'filed away', set: () => {} },
+    { name: 'rejected', set: w => { w.shows.XXXXXX = { filed_away: '/repo/.jaira/archive/01M21PJ9TQZGG6XTHCPAXXXXXX-x.md' } }, says: 'XXXXXX is rejected' },
+    { name: 'filed on the branch alone, its board gone', set: w => { w.branchLogbook = FILED; w.showFails = { XXXXXX: { exitCode: 2, stderr: 'no such board "video"' } } } },
+    { name: 'restored from the logbook and then rejected', set: w => { w.branchLogbook = FILED; w.shows.XXXXXX = { filed_away: '/repo/.jaira/archive/01M21PJ9TQZGG6XTHCPAXXXXXX-x.md' } }, says: 'XXXXXX is rejected' },
+    { name: 'restored from the logbook onto a board unread', set: w => { w.branchLogbook = FILED; w.boards.video = { tickets: [{ handle: 'XXXXXX', status: 'draft' }] } }, says: 'XXXXXX may still be open: Board video could not be read' },
+    { name: 'filed on the branch, its file not here yet', set: w => { w.branchLogbook = FILED; w.showFails = { XXXXXX: { exitCode: 5, stderr: 'not found' } } } },
+    { name: 'not filed, another one is', set: w => { w.branchLogbook = FILED.replace('XXXXXX', 'YYYYYY'); w.showFails = { XXXXXX: { exitCode: 5, stderr: 'not found' } } }, says: 'XXXXXX may still be open' },
   ]
   for (const c of UNLISTED) {
     test(`Accept with a ticket of the branch ${c.name}: ${c.says === undefined ? 'the pull request opens' : 'none opens, and it says why'}`, async ($, on) => {
@@ -7296,9 +7316,14 @@ describe('a repository with several boards', () => {
     await read()
     expect((await lines()).map(x => x.slice(0, 6))).toEqual(['T8QS1Y'])
     expect((await textsOf(pane)).some(x => x.includes('▞'))).toBe(false)
+    const gone = w.tabs.splice(0, 1)
+    await read()
     w.boards.video!.lanes = lanes
+    w.tabs = w.tabs.concat(gone)
     await read()
     expect((await lines()).find(x => x.startsWith('V1V1V1'))).toContain(' 1m ')
+    // Its board was read all along: it was gone, and starts anew.
+    expect((await lines()).find(x => x.startsWith('T8QS1Y'))).toContain(' <1m ')
   })
 
   // .jaira/pr-when says signoff: a ticket has arrived from its own board's

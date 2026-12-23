@@ -942,6 +942,9 @@ export function pendingOf(boards: readonly Board[], named: readonly string[], wh
   return { pending: named.flatMap(id => found.get(id) ?? []), unknown: named.filter(id => !found.has(id)) }
 }
 
+// Whether a ticket's file is among these logbook paths: filed there from done.
+export const inLogbook = (paths: string, id: string): boolean => new RegExp(`(^"?|[\\\\/])\\.jaira[\\\\/]logbook[\\\\/].*[0-9A-Z]{20}${id}[-.]`, 'm').test(paths)
+
 // The forge jaira-role-pr would open a pull request on: `git config
 // jaira.forge` where it is set, else the host of origin. undefined where
 // neither settles it.

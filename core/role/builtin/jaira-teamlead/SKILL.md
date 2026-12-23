@@ -191,6 +191,42 @@ yours first — a person who sees every one of them in the cockpit stops reading
 A worker with no parent — started by the person directly — still moves the
 ticket to `human` itself; this section is about the ones you started.
 
+## A new idea: think it through, propose the tickets, create after the yes
+
+When the person brings an idea or a task, work it out at once and answer with
+the tickets you would create. Create none before they say yes. Per ticket, one
+line each:
+
+- **title**
+- **lane** — `backlog` when its goal and definition of done are clear and a
+  worker could start; `ideas` when something is still open, with the open
+  question as part of its `--context`
+- **rough size** — changed lines and definition-of-done items, as a guess
+- **why cut here** — one sentence
+
+Cut by these five, in this order:
+
+1. Every piece has a result of its own that the user can see.
+2. A definition of done can be written for every piece; one without goes to
+   `ideas`.
+3. Size: cut from about 800 changed lines or 8 definition-of-done items on;
+   merge pieces under 300 lines that need no acceptance of their own.
+4. Pieces that change the same files stay together, or run one after the other
+   (`--blocked-by`).
+5. Risky work, such as writing data, is kept apart from harmless work.
+
+1 and 2 decide; 3 is only a guide. One ticket is a fine answer.
+
+A finding about work already on the board is no new ticket: it goes onto the
+ticket it belongs to, as a note or a definition-of-done item.
+
+The board says which lanes take new tickets and what each needs from the start:
+`takes_new` and `new_requires` in `jaira lanes --json`. `ideas` asks for the
+context only. Every other lane refuses `jaira create --lane`, and you do not
+open one yourself: that is the person's setting (`S` on the board, "New
+tickets"). A board without `ideas` keeps the unclear piece in the lane it does
+have, with the open question in its context.
+
 ## A new ticket goes on the board its subject belongs to
 
 A repository can have several boards, each with lanes of its own — code on

@@ -1004,11 +1004,34 @@ func (s *Store) StateDir() string { return s.stateDir() }
 //
 // Keyed by working tree rather than by repository: two clones of the same project
 // are two separate sets of in-flight work, and a session focused on one has
-// nothing to say about the other.
+// nothing to say about the other. The key is the resolved path: under two
+// spellings one tree had two outboxes, and a write refused in the one went out
+// from the other, over the write that had won.
 func (s *Store) stateDir() string {
 	home, ok := s.stateHome()
 	if !ok {
 		return home
+	}
+	return filepath.Join(home, "state", stateKey(s.RealRoot()))
+}
+
+// RealRoot is Root with its symlinks resolved: the one name a working tree has
+// however it was entered. A tree that cannot be resolved, because it has been
+// removed, keeps the name it is known by.
+func (s *Store) RealRoot() string {
+	if real, err := filepath.EvalSymlinks(s.Root); err == nil {
+		return real
+	}
+	return s.Root
+}
+
+// OldStateDir is where an older build kept this tree's state when it was entered
+// through a symlink: that build keyed the directory by the path as spelled. It is
+// "" when Root is spelled without one. outbox.Adopt takes over what lies there.
+func (s *Store) OldStateDir() string {
+	home, ok := s.stateHome()
+	if !ok || s.RealRoot() == s.Root {
+		return ""
 	}
 	return filepath.Join(home, "state", stateKey(s.Root))
 }
