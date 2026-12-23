@@ -6955,7 +6955,6 @@ describe('the overview', () => {
     }
     const all = ['🆕 N1N1N1', '🔙 B1B1B1', '🆕 B1B1B1']
     expect(await lines()).toEqual(all)
-    const allDays = await days()
     for (const [key, label, only, rest] of [
       ['overview-kind-created', '🆕 created', ['🆕 N1N1N1', '🆕 B1B1B1'], ['🔙 B1B1B1']],
       ['overview-kind-parked', '🔙 put back', ['🔙 B1B1B1'], ['🆕 N1N1N1', '🆕 B1B1B1']],
@@ -6975,7 +6974,7 @@ describe('the overview', () => {
     }
     // Only put back: the day B1B1B1 was created on has no line left.
     await pane.press({ key: 'overview-kind-parked' })
-    expect(await days()).toBe(allDays - 1)
+    expect(await days()).toBe(1)
     await pane.press({ key: 'overview-close' })
     await pane.unmount()
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
