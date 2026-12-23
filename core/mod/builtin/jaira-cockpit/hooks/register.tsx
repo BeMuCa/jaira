@@ -11,8 +11,8 @@ import {
 import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
 import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
 import {
-  agentName, AGENT_ORIGINS, asideOf, capped, clipReport, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnscoped, keyOf, listReports, NOTIFICATION,
-  projectKeys, reportArgs, rewriteRow, showReport, stamp, TICKETS, type Report,
+  agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
+  ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
 } from './filter.ts'
 import { body, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
@@ -23,7 +23,7 @@ import {
   acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
-import { overviewWords, t } from './texts.ts'
+import { filterWords, overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf, type Written } from './asks.ts'
 import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
@@ -36,7 +36,7 @@ import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, a
 // one shortened, /cockpit report);
 // the band above the prompt (tickets waiting for a person with Accept / Give
 // back / Explain / Discuss, context and cache, conversation threads); the
-// cache guard; the status line; the pane per ticket; the message pane for an
+// cache guard; the status line; the Reports window; the message pane for an
 // error or an explanation; metrics per session. Whatever needs a board — a
 // .jaira/ and jaira on PATH — stays out of sight without one; the rest works
 // in any project.
@@ -57,9 +57,12 @@ const givingAtom = atom({ plugin: 'jaira-cockpit', key: 'giving' } as const, nul
 const choosingAtom = atom({ plugin: 'jaira-cockpit', key: 'choosing' } as const, null)
 const seenAtom = atom({ plugin: 'jaira-cockpit', key: 'seen' } as const, null)
 const paneAtom = atom({ plugin: 'jaira-cockpit', key: 'paneTicket' } as const, null)
+const reportsViewAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsView' } as const, { ...VIEW_START, fresh: [], drawn: 0 })
+const reportsShownAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsShown' } as const, { on: false, busy: false, failed: 0 })
 const minuteAtom = atom({ plugin: 'jaira-cockpit', key: 'minute' } as const, 0)
 const heldAtom = atom({ plugin: 'jaira-cockpit', key: 'held' } as const, [])
 const noticeAtom = atom({ plugin: 'jaira-cockpit', key: 'notice' } as const, null)
+const noticeOfAtom = atom({ plugin: 'jaira-cockpit', key: 'noticeOf' } as const, null)
 const messageAtom = atom({ plugin: 'jaira-cockpit', key: 'message' } as const, null)
 const explainedAtom = atom({ plugin: 'jaira-cockpit', key: 'explained' } as const, {})
 const decidedAtom = atom({ plugin: 'jaira-cockpit', key: 'decided' } as const, {})
@@ -301,8 +304,8 @@ async function setLast($: EngineInterface, key: string, value: unknown): Promise
   await $.store.set(key, value)
 }
 
-function keep($: EngineInterface, ticket: string, report: Report): Promise<void> {
-  return locked(async () => {
+async function keep($: EngineInterface, ticket: string, report: Report): Promise<void> {
+  await locked(async () => {
     const root = await project($)
     const key = keyOf(root, ticket)
     const before = await stored($, key)
@@ -313,6 +316,7 @@ function keep($: EngineInterface, ticket: string, report: Report): Promise<void>
     const tickets = projectKeys(await $.store.keys(), root)
     for (const old of tickets.slice(0, Math.max(0, tickets.length - TICKETS))) await $.store.delete(old)
   })
+  if (reportsOpen) $.clock.after(0, () => void readShown($))
 }
 
 // What becomes of an agent's message: `held` names its ticket, and the message
@@ -482,18 +486,145 @@ async function tell($: EngineInterface, id: string, line: string, brief: string,
 async function refreshHeld($: EngineInterface): Promise<void> {
   try {
     const now = await $.clock.now()
-    const held = await locked(async () => {
-      const keys = projectKeys(await $.store.keys(), await project($)).reverse()
-      return heldOf(await Promise.all(keys.map(async k => [k, await stored($, k)] as const)), now)
-    })
+    const held = await locked(async () => heldOf(await keptRows($, await project($)), now))
     await update($, heldAtom, () => held)
   } catch {}
 }
 
-// The ticket pane: its reports, held ones too.
-async function openTicket($: EngineInterface, id: string): Promise<void> {
-  await update($, paneAtom, () => id)
-  await $.ui.open({ id: PANE, title: t.paneTitle(id) })
+// The Reports window: the list of tickets (null), one ticket's reports, held
+// ones too, or every ticket's (ALL_REPORTS). What it shows in full counts as
+// read, as after report; the list alone marks nothing. Every view starts on
+// the original.
+async function openReports($: EngineInterface, view: string | null): Promise<void> {
+  const language = languageOf(await settingsJson($))
+  await update($, reportsViewAtom, v => ({ ...VIEW_START, fresh: [], drawn: v.drawn + 1 }))
+  await update($, reportsShownAtom, () => ({ ...(language !== undefined ? { language } : {}), on: false, busy: false, failed: 0 }))
+  reportsPress++
+  await update($, paneAtom, () => view)
+  const title = view === null || view === ALL_REPORTS ? t.paneReports : t.paneTitle(view)
+  const opened = await $.ui.open({ id: PANE, title, focus: true, closeOnEscape: true })
+  reportsOpen = opened.isPlaced
+  if (!opened.isPlaced) return $.ui.toast(t.noRoomReports)
+  await readShown($)
+}
+
+// More of the view that stands, or the next ones where no more fit beside
+// them: a Translate at work or failed is left alone.
+async function olderReports($: EngineInterface): Promise<void> {
+  const view = await read($, paneAtom)
+  const { from, shown } = await read($, reportsViewAtom)
+  const more = { from, shown: shown + REPORTS_SHOWN }
+  const now = (await reportsOf($, view, { from, shown })).reports.length
+  const grows = (await reportsOf($, view, more)).reports.length > now
+  await update($, reportsViewAtom, v => ({ ...v, ...(grows ? more : { ...VIEW_START, from: from + now }) }))
+  await readShown($)
+}
+
+// What the window shows is read, and marked new for as long as this view
+// stands. Run as it opens and, while it is open, for a report that comes in:
+// at once where this session kept it, at the next minute where another did.
+async function readShown($: EngineInterface): Promise<void> {
+  const { reports } = await reportsOf($, await read($, paneAtom), await read($, reportsViewAtom))
+  const unread = reports.filter(x => x.report.seen !== true)
+  const fresh = unread.filter(x => isUnread(x.report)).map(x => reportId(x.ticket, x.report))
+  await update($, reportsViewAtom, v => ({ ...v, fresh: [...new Set([...v.fresh, ...fresh])], drawn: v.drawn + 1 }))
+  if (unread.length === 0) return
+  const ids = new Set(unread.map(x => reportId(x.ticket, x.report)))
+  await changeReports($, (ticket, r) => (ids.has(reportId(ticket, r)) ? { ...r, seen: true } : r))
+  await refreshHeld($)
+}
+
+// Whether the Reports window is on screen: placed by its open, until it
+// closes.
+let reportsOpen = false
+function closeReports($: EngineInterface): void {
+  reportsOpen = false
+  void $.ui.close({ id: PANE })
+}
+
+// Best-effort: a store that cannot be read shows no reports.
+async function reportsOf($: EngineInterface, view: string | null, at: ViewAt): Promise<{ reports: Reports; older: number; tickets: ReturnType<typeof reportTickets> }> {
+  try {
+    const rows = await locked(async () => keptRows($, await project($)))
+    return { ...(view === null ? { reports: [], older: 0 } : reportsIn(rows, view, at)), tickets: reportTickets(rows) }
+  } catch {
+    return { reports: [], older: 0, tickets: [] }
+  }
+}
+
+// Writes over kept reports, each ticket's in its place, and lets go of the
+// translations there is no room for; false where the store refused one.
+async function changeReports($: EngineInterface, change: (ticket: string, r: Report) => Report): Promise<boolean> {
+  try {
+    await locked(async () => {
+      const rows = await keptRows($, await project($))
+      const next = fitTranslations(rows.map(([key, kept]) => [key, kept.map(r => change(ticketOfKey(key), r))] as const))
+      const changed = next.flatMap(([key, reports], i) => {
+        const kept = rows[i]![1]
+        return reports.some((r, j) => r !== kept[j]) ? [{ key, reports, grows: JSON.stringify(reports).length - JSON.stringify(kept).length }] : []
+      })
+      // What makes room first: a store nearly full takes the new one after it.
+      for (const { key, reports } of changed.sort((a, b) => a.grows - b.grows)) await $.store.set(key, reports)
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Translate in the Reports window: every report shown, one call of the cheap
+// model each - together they do not fit one answer - a few at a time, and
+// each shown as it comes. Never without a press: one that comes in later
+// stands as written, and Translate stays beside Original for it. What was
+// translated before is read off the report; one still out is waited for, not
+// asked twice. A report whose call failed stays as written, and a line says so.
+let reportsPress = 0
+const TRANSLATE_AT_ONCE = 4
+const translatingReports = new Map<string, Promise<boolean>>()
+
+async function showOriginals($: EngineInterface): Promise<void> {
+  reportsPress++
+  await update($, reportsShownAtom, s => ({ ...s, on: false, busy: false, failed: 0 }))
+}
+
+async function translateReports($: EngineInterface): Promise<void> {
+  const mine = ++reportsPress
+  await update($, reportsShownAtom, s => ({ ...s, on: true, busy: false, failed: 0 }))
+  const { language } = await read($, reportsShownAtom)
+  if (language === undefined) return
+  const { reports } = await reportsOf($, await read($, paneAtom), await read($, reportsViewAtom))
+  const todo = reports.filter(x => x.report.translated?.language !== language)
+  if (todo.length === 0) return
+  await update($, reportsShownAtom, s => ({ ...s, busy: true }))
+  let failed = 0
+  for (let i = 0; i < todo.length && mine === reportsPress; i += TRANSLATE_AT_ONCE) {
+    const said = await Promise.all(todo.slice(i, i + TRANSLATE_AT_ONCE).map(x => translateReport($, language, x.ticket, x.report)))
+    failed += said.filter(ok => !ok).length
+    // A later press, or another view, has its own state.
+    if (mine === reportsPress) await update($, reportsShownAtom, s => ({ ...s, failed }))
+  }
+  if (mine === reportsPress) await update($, reportsShownAtom, s => ({ ...s, busy: false, on: failed < reports.length }))
+}
+
+// One report into that language, kept on it; false where the call failed, its
+// answer does not fit, or the store refused it.
+function translateReport($: EngineInterface, language: string, ticket: string, report: Report): Promise<boolean> {
+  const key = `${language} ${reportId(ticket, report)}`
+  const out = translatingReports.get(key)
+  if (out !== undefined) return out
+  const call = (async () => {
+    const text = (await askHaiku($, reportTranslatePrompt(language, body(report.text)), 1, 8000, true))?.[0]
+    const id = reportId(ticket, report)
+    return text !== undefined && changeReports($, (of, r) => (reportId(of, r) === id ? { ...r, translated: { language, text, at: new Date().toISOString() } } : r))
+  })().finally(() => translatingReports.delete(key))
+  translatingReports.set(key, call)
+  return call
+}
+
+// Every ticket's kept reports, the one written last first. Under the lock.
+async function keptRows($: EngineInterface, root: string): Promise<(readonly [string, Report[]])[]> {
+  const keys = projectKeys(await $.store.keys(), root).reverse()
+  return Promise.all(keys.map(async k => [k, await stored($, k)] as const))
 }
 
 async function stored($: EngineInterface, key: string): Promise<Report[]> {
@@ -506,10 +637,7 @@ async function reports($: EngineInterface, args: string): Promise<string> {
   const { ticket, all } = reportArgs(args)
   const shown = await locked(async () => {
     const root = await project($)
-    if (ticket === '') {
-      const keys = projectKeys(await $.store.keys(), root).reverse()
-      return listReports(await Promise.all(keys.map(async k => [k, await stored($, k)] as const)))
-    }
+    if (ticket === '') return listReports(await keptRows($, root))
     return showReport(ticket, await readReports($, keyOf(root, ticket), await toldBy($, all)), all)
   })
   await refreshHeld($)
@@ -529,7 +657,7 @@ async function toldBy($: EngineInterface, all: boolean): Promise<(r: Report) => 
 // reports, which then come again on the next read.
 // isTold: which of them this conversation reads here, so that no later message
 // tells of them.
-async function readReports($: EngineInterface, key: string, isTold: (r: Report) => boolean = () => false): Promise<Report[]> {
+async function readReports($: EngineInterface, key: string, isTold: (r: Report) => boolean): Promise<Report[]> {
   const kept = await stored($, key)
   if (kept.some(r => r.seen !== true || isTold(r))) {
     try {
@@ -643,6 +771,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   }
   lastLook = { boards: looked, isWhole, tabs, at, asked }
   await update($, boardAtom, () => view)
+  await settleNotice($, looked, isWhole)
   await settleMoved($, b.dir, lists)
   // What an Explain chat wrote back onto the tickets the band shows, Explain
   // or not: an explanation stays readable after a later round, only asking
@@ -1050,6 +1179,22 @@ async function say($: EngineInterface, text: string): Promise<void> {
   $.ui.toast(text)
 }
 
+// A notice that is over leaves the band, unless another took its place.
+async function dropNotice($: EngineInterface, text: string): Promise<void> {
+  await update($, noticeAtom, n => (n === text ? null : n))
+  await update($, noticeOfAtom, n => (n?.text === text ? null : n))
+}
+
+// 'Execute still at work' is over once its ticket left the lane it was
+// pressed in, whether or not that Execute ever comes back. A ticket on no
+// board is filed away - where every board could be read.
+async function settleNotice($: EngineInterface, boards: { list: string }[], isWhole: boolean): Promise<void> {
+  const of = await read($, noticeOfAtom)
+  if (of === null) return
+  const lane = boards.flatMap(b => parse<{ tickets?: { handle: string; status: string }[] }>(withoutWarnings(b.list))?.tickets ?? []).find(x => x.handle === of.id)?.status
+  if (lane === undefined ? isWhole : lane !== of.lane) await dropNotice($, of.text)
+}
+
 // Text a person reads whole, an error or an explanation: a pane of its own
 // with a heading, the text wrapped, and Close. Where no pane fits, a toast
 // carries it.
@@ -1095,7 +1240,7 @@ async function accept($: EngineInterface, w: Waiting, share: number, after?: (di
     return
   }
   try {
-    const stopped = before === undefined ? undefined : await before(here.dir)
+    const stopped = (w.acceptWakes ? await whyNotThere($, w.id, w.lane) : undefined) ?? await before?.(here.dir)
     if (stopped !== undefined) {
       await (refused !== undefined ? refused(stopped) : fail($, `${t.accept} ${w.id}`, stopped))
       return
@@ -1544,7 +1689,7 @@ let presses = 0
 // would send it twice. late: what to say when BUSY_MS frees the row while the
 // action is still at work - Execute's, so the person sees why it wakes
 // (N5ZZP6); other rows, the release row among them, stay silent.
-async function once($: EngineInterface, id: string, action: () => Promise<void | 'hold'>, late?: string): Promise<void> {
+async function once($: EngineInterface, id: string, action: () => Promise<void | 'hold'>, late?: { text: string; lane: string }): Promise<void> {
   const at = `${await $.clock.now()}:${++presses}`
   let took = false
   await update($, busyAtom, busy => {
@@ -1562,7 +1707,14 @@ async function once($: EngineInterface, id: string, action: () => Promise<void |
     return rest
   })
   let ended = false
-  $.clock.after(BUSY_MS, () => void free().then(() => (freed && !ended && late !== undefined ? say($, late) : undefined)))
+  let isSaid = false
+  $.clock.after(BUSY_MS, () => void free().then(async () => {
+    if (!freed || ended || late === undefined) return
+    isSaid = true
+    await update($, noticeOfAtom, () => ({ ...late, id }))
+    await say($, late.text)
+    if (ended) await dropNotice($, late.text)
+  }))
   let held = false
   try {
     held = (await action()) === 'hold'
@@ -1570,6 +1722,7 @@ async function once($: EngineInterface, id: string, action: () => Promise<void |
     // A held action is done; only its lock waits for BUSY_MS.
     ended = true
     if (!held) await free()
+    if (isSaid) await dropNotice($, late!.text)
   }
 }
 
@@ -1606,6 +1759,38 @@ async function herdr($: EngineInterface): Promise<string | undefined> {
   if (!(await $.env.get('HC_TERMINAL_ID'))) return undefined
   const script = await spawnScript($)
   return script?.[1]?.replace(/spawn\.sh$/, 'herdr-hc.sh')
+}
+
+// server.sh for a ticket whose worker runs on another machine, by the record
+// spawn.sh --on leaves beside the pane records; undefined for one worked here.
+// none: server.sh says for sure that no worker runs there and none started.
+type There = (args: string[], timeoutMs: number) => Promise<{ ok: true; out: string } | { ok: false; why: string; none?: boolean }>
+async function thereFor($: EngineInterface, id: string): Promise<There | undefined> {
+  const repo = board?.repo
+  if (!repo || !(await $.fs.exists(`${repo}/.git/jaira/server/${id}`).catch(() => false))) return undefined
+  const script = await spawnScript($)
+  return async (args, timeoutMs) => {
+    if (script === undefined) return { ok: false, why: 'its worker runs on another machine, and no server.sh was found here (jaira roles install)' }
+    const r = await run($, [script[0]!, script[1]!.replace(/spawn\.sh$/, 'server.sh'), 'tell', '--root', repo, ...args], repo, timeoutMs)
+    if (r?.exitCode === 0) return { ok: true, out: r.stdout.trim().split('\n').at(-1) ?? '' }
+    const last = (r?.stderr || r?.stdout || '').trim().split('\n').at(-1)
+    return { ok: false, why: r === undefined ? 'server.sh gave no answer in time' : last?.replace(/^server\.sh: /, '') || 'server.sh failed', none: r?.exitCode === 3 }
+  }
+}
+
+// Before a move that hands a ticket to its worker on another machine: why it
+// could not get there - the machine off, a dialog, no room for a new worker -
+// for moved, the ticket would lie in its lane with nobody at it. The answer
+// can take longer than the press holds its row, so the lane is read again.
+// undefined: go on, as for every ticket worked here.
+async function whyNotThere($: EngineInterface, id: string, lane: string): Promise<string | undefined> {
+  const there = await thereFor($, id)
+  if (there === undefined || !board) return undefined
+  const asked = await there(['--check', id], 300_000)
+  if (!asked.ok) return asked.why
+  const shown = await run($, ['jaira', 'show', id, '--json'], await ticketDir($, board, id))
+  const stand = shown?.exitCode === 0 ? standOf(shown.stdout) : undefined
+  return stand?.status === lane ? undefined : stand?.status === undefined ? output(shown) : t.movedMeanwhile(id, lane, stand.status)
 }
 
 // The parent a tab this mod starts reports to: this session, by its
@@ -2181,16 +2366,23 @@ async function untranslate($: EngineInterface, id: string): Promise<void> {
 async function rephrased($: EngineInterface, key: string, language: string, texts: readonly string[], prompt: string): Promise<string[] | undefined> {
   const kept = (await $.store.get(key)) as { language: string; source: string[]; shown: string[] } | undefined
   if (kept?.language === language && kept.source.length === texts.length && kept.source.every((x, i) => x === texts[i])) return kept.shown
-  let shown: string[] | undefined
-  try {
-    const result = await $.model.complete({ model: 'haiku', prompt, maxTokens: 4000 })
-    shown = result.isAnswered ? rephrasedOf(result.text, texts.length) : undefined
-  } catch {
-    return undefined
-  }
+  const shown = await askHaiku($, prompt, texts.length, 4000)
   if (shown === undefined) return undefined
   await storeNewest($, REPHRASED_PREFIX, key, { language, source: [...texts], shown })
   return shown
+}
+
+// The cheap model's answer as n texts; undefined where the call fails, gives no
+// answer in time, or the answer does not fit. The longest report takes about a
+// minute.
+const TRANSLATE_TIMEOUT_MS = 90_000
+async function askHaiku($: EngineInterface, prompt: string, n: number, maxTokens: number, keepsLines = false): Promise<string[] | undefined> {
+  try {
+    const result = await $.model.complete({ model: 'haiku', prompt, maxTokens, timeoutMs: TRANSLATE_TIMEOUT_MS })
+    return result.isAnswered ? rephrasedOf(result.text, n, keepsLines) : undefined
+  } catch {
+    return undefined
+  }
 }
 
 // A model's answer kept in the store under key, the last one; the tickets read
@@ -2306,7 +2498,7 @@ async function writeRecord($: EngineInterface): Promise<void> {
     ...(lastAnswerAt !== undefined ? { lastAnswerAt } : {}),
     tokens: usage.context.tokens ?? 0,
     ...(usage.context.window ? { window: usage.context.window } : {}),
-    ttl: ttlMs(usage.rateLimits),
+    ttl: ttlMs(usage),
     updatedAt: await $.clock.now(),
   }
   await $.store.set(RECORD_PREFIX + id, record)
@@ -2352,6 +2544,11 @@ async function giveBack($: EngineInterface, id: string, lane: string, to: string
 
 async function givingBack($: EngineInterface, id: string, lane: string, to: string, given: string | ((dir: string) => Promise<string>), share: number, dir: string, onMoved?: () => Promise<void>): Promise<void> {
   if (!board) return
+  const away = await whyNotThere($, id, lane)
+  if (away !== undefined) {
+    await fail($, `${t.giveBack} ${id}`, away)
+    return refreshBoard($)
+  }
   // Back to an earlier lane needs no --force since jaira 0.3.7 (MIN_JAIRA),
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
@@ -2404,6 +2601,16 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
   // start one before looking there.
   const unsure = (why: string, reason: string): Handed => ({ who: 'unsure', why, worker: `none for sure: ${reason} - look there before you start one`, said: t.lookFirst(round.head, reason) })
   if (!board) return none('no board here')
+  const there = await thereFor($, id)
+  if (there !== undefined) {
+    // server.sh finds the worker there, or starts one, which can take minutes:
+    // ten are the most the engine gives a command. One that failed, or was cut
+    // off, may still have left a worker.
+    const r = await there(['--start', id, round.text], 600_000)
+    if (!r.ok) return r.none ? none(r.why) : unsure(r.why, r.why)
+    const [who, where = ''] = r.out.split(' ')
+    return { who: who === 'old' ? 'old' : 'new', why: `its worker runs on another machine, in ${where}`, worker: `${where} (another machine: keep server.sh watch running)` }
+  }
   const bin = await herdr($)
   // No Herdr: nobody to hand it to from here; the board says where it is.
   if (bin === undefined) return none('no Herdr in this session')
@@ -2492,6 +2699,8 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
 // so no second one may start beside it; none: no worker runs. Never starts
 // a worker and never presses Enter into a dialog, as Give back does not.
 async function toWorker($: EngineInterface, id: string, text: string, dir: string): Promise<Reached> {
+  const there = await (await thereFor($, id))?.([id, text], 200_000)
+  if (there !== undefined) return there.ok ? { to: there.out.replace(/^old /, '') } : there.none ? { none: there.why } : { held: there.why }
   const bin = await herdr($)
   if (bin === undefined) return { none: 'no Herdr in this session' }
   const tabs = await run($, [bin, 'tab', 'list'], dir)
@@ -2621,7 +2830,7 @@ async function workers($: EngineInterface, share: number): Promise<string> {
   let self = ''
   try {
     const usage = await $.session.usage()
-    self = selfLine(usage.context.tokens ?? 0, usage.context.window, ttlMs(usage.rateLimits))
+    self = selfLine(usage.context.tokens ?? 0, usage.context.window, ttlMs(usage))
   } catch {}
   // A worker asking never looked for the board: it draws nothing.
   if (board === undefined) board = await findBoard($)
@@ -2650,7 +2859,7 @@ async function refreshCache($: EngineInterface): Promise<void> {
   } catch {
     return
   }
-  const state: CacheState = { tokens: usage.context.tokens ?? 0, lastAnswerAt: lastAnswerAt ?? null, ttl: ttlMs(usage.rateLimits) }
+  const state: CacheState = { tokens: usage.context.tokens ?? 0, lastAnswerAt: lastAnswerAt ?? null, ttl: ttlMs(usage) }
   await update($, cacheAtom, () => state)
   // What the person used: the five-hour and seven-day windows on a
   // subscription, else what this session cost. The band's head line shows
@@ -3103,7 +3312,7 @@ async function writeMetrics($: EngineInterface): Promise<void> {
 // Hold a person's prompt onto a cold cache with a large context: send it,
 // compact first, start over, or cancel. Answers the event's result when it
 // holds the prompt back; undefined lets it go on.
-async function guarded($: EngineInterface, text: string, origin: string, threshold: number, usdPerMTok: number) {
+async function guarded($: EngineInterface, text: string, origin: string, threshold: number, usdPerMTok: number | undefined) {
   const cache = await read($, cacheAtom)
   const held = guard({
     origin,
@@ -3113,13 +3322,14 @@ async function guarded($: EngineInterface, text: string, origin: string, thresho
     lastAnswerAt: lastAnswerAt,
     ttl: cache.ttl,
     threshold,
-    usdPerMTok,
+    model: await $.session.model().catch(() => ''),
+    ...(usdPerMTok === undefined ? {} : { usdPerMTok }),
   })
   if (held === undefined) return undefined
   const options = [t.guardSend, t.guardCompact, t.guardClear, t.guardCancel]
   let choice: string
   try {
-    choice = await $.ui.ask(t.guardQuestion(held.k, held.coldMinutes, dollars(held.usd)), { options, header: t.guardHeader })
+    choice = await $.ui.ask(t.guardQuestion(held.k, held.coldMinutes, dollars(held.usd), held.isGuess), { options, header: t.guardHeader })
   } catch {
     // Nobody to ask (a -p run) or the question dismissed: send, as without
     // the guard.
@@ -3162,7 +3372,9 @@ const PLUGIN = 'jaira-cockpit'
 
 export const register: Register = (on, options) => {
   const threshold = typeof options.cacheGuardTokens === 'number' ? options.cacheGuardTokens : 30_000
-  const usdPerMTok = typeof options.usdPerMTok === 'number' ? options.usdPerMTok : 5
+  // Without a default in the manifest, so that a price the person set can be
+  // told from none.
+  const usdPerMTok = typeof options.usdPerMTok === 'number' ? options.usdPerMTok : undefined
   const nudgeLimit = typeof options.cacheWakes === 'number' ? options.cacheWakes : DEFAULT_NUDGES
   // The share of a model's window, in percent, past which a ticket's next
   // round goes to a new worker.
@@ -3225,6 +3437,7 @@ export const register: Register = (on, options) => {
     $.clock.every(60_000, () => {
       void eachMinute($, threshold, nudgeLimit)
       void refreshHeld($)
+      if (reportsOpen) void readShown($)
       void refreshPrs($)
       void syncThreads($)
       void refreshCache($)
@@ -3287,10 +3500,17 @@ export const register: Register = (on, options) => {
   // literal, so the engine reads the doors off the source.
   on('session.append', { door: ['prompt', 'delivery'] }, ($, e, next) => next(rewriteRow(e, shortened))).catch(($, e, next) => next(e))
 
+  // Counted per answer, not per turn: a turn's usage is its answers' summed
+  // under the last one's model, and a turn can change models on the way.
+  on('turn.step', async function* ($, e, next) {
+    const result = yield* next(e)
+    if (e.agentId === undefined && result.usage !== null) totals = add(totals, result.usage)
+    return result
+  })
+
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
-    if (result.usage !== undefined) totals = add(totals, result.usage)
     lastAnswerAt = await $.clock.now()
     if (e.reason === 'answer') woken = false
     if (!nudging) nudges = 0
@@ -3337,7 +3557,7 @@ export const register: Register = (on, options) => {
     if (sub === 'threads') return { text: listThreads(threads, turn, t.threadsTitle, t.threadsNone) }
     if (sub === 'ticket' && rest[0]) {
       const id = rest[0].toUpperCase()
-      await openTicket($, id)
+      await openReports($, id)
       return { text: t.paneTitle(id) }
     }
     return { text: t.usageText }
@@ -3354,14 +3574,12 @@ export const register: Register = (on, options) => {
     const decided = await read($, decidedAtom)
     const used = await read($, usedAtom)
     const expanded = await read($, expandedAtom)
-    const theirsOpen = await read($, theirsOpenAtom)
     const busy = await read($, busyAtom)
     const release = await read($, releaseAtom)
     const hunts = await read($, huntsAtom)
     await read($, minuteAtom)
     const now = await $.clock.now()
     const waiting = view?.waiting ?? []
-    const theirs = view?.theirs ?? []
     const decisions = Object.entries(decided)
     const c = cacheView(cache.tokens, now, cache.lastAnswerAt ?? undefined, cache.ttl)
     const hasCache = cache.tokens > 0
@@ -3371,7 +3589,7 @@ export const register: Register = (on, options) => {
       ...(view !== null ? [t.workers(view.counts.worker), t.reviews(view.counts.review), t.waitingFor(view.counts.person)] : []),
       ...(used !== '' ? [used] : []),
     ]
-    if (head.length === 0 && waiting.length === 0 && theirs.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null) return next(e)
+    if (head.length === 0 && waiting.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null) return next(e)
     const table = $.ui.resolve(e)
     const { Box, Button, Text } = table
     const plain = e.surface === 'terminal' ? true : undefined
@@ -3383,6 +3601,11 @@ export const register: Register = (on, options) => {
       ...(c.minutesLeft !== undefined ? [{ text: t.cacheLeft(c.minutesLeft) }] : cache.lastAnswerAt !== null ? [{ text: t.cacheCold, color: 'warning' as const }] : []),
       ...(c.hint === 'new' ? [{ text: t.hintNew, color: 'error' as const }] : c.hint === 'compact' ? [{ text: t.hintCompact, color: 'warning' as const }] : []),
     ]
+    // As many of the held tickets as fit on one line, one at least; the rest
+    // are a press away. 4: the frame's own columns, and a button's brackets.
+    const heldRoom = e.props.bodyColumns - 4 - t.heldTitle.length - 1
+    const heldWidth = (rows: typeof held) => rows.reduce((n, x) => n + t.heldCount(x.id, x.n, x.byModel).length + 4, 0) + (held.length > rows.length ? t.more(held.length - rows.length).length + 4 : 0)
+    const heldShown = [BAND_TICKETS, 2, 1].map(n => held.slice(0, n)).find(rows => rows.length <= 1 || heldWidth(rows) <= heldRoom)!
     const shown = expanded ? waiting : waiting.slice(0, BAND_TICKETS)
     // A ticket's marks, in the theme's colours: a green tick or a red cross
     // per check, a dim '?' where nobody can tell, the review's blockers red.
@@ -3406,12 +3629,14 @@ export const register: Register = (on, options) => {
     return (
       <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
         <Box flexDirection="row">
-          <Text bold color="claude">{t.bandTitle}</Text>
+          <Box flexShrink={0}><Text bold color="claude">{t.bandTitle}</Text></Box>
           {head.length > 0 ? <Text dimColor wrap="truncate-end">{'   '}{head.join(SEP)}</Text> : null}
           {board ? <Button key="overview" label={overviewWords.button} onPress={() => void openOverview($, board!.dir)} /> : null}
         </Box>
-        {/* What just happened on top, this person's own work below it, the
-            teammates' tickets last of all lists. */}
+        {/* What just happened on top, this person's own work below it. No
+            blank line and no heading between: a mod's height is limited, and
+            the head line says how many wait. The teammates' tickets are in
+            the Overview. */}
         {notice !== null ? <Text dimColor wrap="truncate-end">{notice}</Text> : null}
         {release !== null && board
           ? (
@@ -3422,7 +3647,6 @@ export const register: Register = (on, options) => {
             </Box>
           )
           : null}
-        {waiting.length > 0 ? <Box marginTop={1}><Text bold>{t.waiting}</Text></Box> : null}
         {/* One row per ticket: its marks say whether it can be accepted, the
             verdict, the notes and the question are a press on Verdict away. */}
         {shown.map(w => (
@@ -3470,48 +3694,23 @@ export const register: Register = (on, options) => {
         {held.length > 0
           ? (
             <Box flexDirection="row">
-              <Text dimColor>{t.heldTitle} </Text>
-              {held.slice(0, BAND_TICKETS).map(x => <Button key={`held-${x.id}`} label={t.heldCount(x.id, x.n, x.byModel)} onPress={() => void openTicket($, x.id)} />)}
-              {held.length > BAND_TICKETS ? <Text dimColor> {t.heldMore(held.length - BAND_TICKETS)}</Text> : null}
+              <Box flexShrink={0}><Text dimColor>{t.heldTitle} </Text></Box>
+              {heldShown.map(x => <Button key={`held-${x.id}`} label={t.heldCount(x.id, x.n, x.byModel)} onPress={() => void openReports($, x.id)} />)}
+              {held.length > heldShown.length ? <Button key="held-more" label={t.more(held.length - heldShown.length)} onPress={() => void openReports($, null)} /> : null}
             </Box>
           )
-          : null}
-        {theirs.length > 0
-          ? (
-            <Box flexDirection="row" marginTop={1}>
-              <Button
-                key="theirs"
-                label={t.theirs(theirs.length, [...new Set(theirs.map(w => w.assignee))])}
-                onPress={() => void update($, theirsOpenAtom, open => !open)}
-              />
-            </Box>
-          )
-          : null}
-        {theirsOpen
-          ? theirs.map(w => (
-            <Box key={`their-${w.id}`} flexDirection="column">
-              <Box flexDirection="row">
-                <Text dimColor wrap="truncate-end">
-                  {w.id}{SEP}{w.lane}{SEP}{w.assignee}{w.verdict !== '' ? `${SEP}${w.verdict}` : ''}{' '}
-                </Text>
-                {w.question !== ''
-                  ? <Button key={`discuss-${w.id}`} label={t.discuss} onPress={() => void once($, w.id, () => openChat($, w.id, 'discuss', w.backTo))} />
-                  : null}
-              </Box>
-              {w.question !== '' ? <Text dimColor wrap="truncate-end">  ? {w.question}</Text> : null}
-            </Box>
-          ))
           : null}
         {hasCache || hasThreads
           ? (
-            <Box marginTop={1} flexDirection="row">
-              {session.flatMap((part, i) => [
-                ...(i > 0 ? [<Text key={`sep-${i}`} dimColor>{SEP}</Text>] : []),
-                part.color !== undefined
-                  ? <Text key={`part-${i}`} color={part.color}>{part.text}</Text>
-                  : <Text key={`part-${i}`} dimColor>{part.text}</Text>,
-              ])}
-              {hasThreads ? <Text key="threads-sep" dimColor>{SEP}</Text> : null}
+            <Box flexDirection="row">
+              {/* One text, cut at its end: parts of their own wrap each by itself. */}
+              <Text wrap="truncate-end">
+                {session.flatMap((part, i) => [
+                  ...(i > 0 ? [<Text key={`sep-${i}`} dimColor>{SEP}</Text>] : []),
+                  <Text key={`part-${i}`} color={part.color} dimColor={part.color === undefined}>{part.text}</Text>,
+                ])}
+                {hasThreads ? <Text key="threads-sep" dimColor>{SEP}</Text> : null}
+              </Text>
               {/* The open questions are a press - or q - away: the 'Waiting
                   for you' pane lists them and answers them. Left lying alone
                   is only said. */}
@@ -3563,7 +3762,7 @@ export const register: Register = (on, options) => {
     // or Enter in the field does nothing (N5ZZP6): the label is the answer.
     const busy = (await read($, busyAtom))[w.id] !== undefined
     const executeLabel = busy ? t.running : t.execute
-    const late = t.stillRunning(w.id, BUSY_MS / 1000)
+    const late = { text: t.stillRunning(w.id, BUSY_MS / 1000), lane: w.lane }
     const go = () => void once($, w.id, async () => execute($, w, await read($, typedAtom), share, Input !== undefined), late)
     // A choice's button: the chosen one bold in its colour, the others dim.
     const CHOICES: [GapItem['choice'], string, 'success' | 'error' | 'suggestion'][] = [['accept', t.choiceOk, 'success'], ['now', t.choiceFix, 'error'], ['later', t.choiceTicket, 'suggestion']]
@@ -3872,13 +4071,16 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: OVERVIEW }, async ($, e) =>
-    drawOverview($.ui.resolve(e), await read($, overviewAtom), await read($, overviewPrsAtom), { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom) }, {
+    drawOverview($.ui.resolve(e), await read($, overviewAtom), await read($, overviewPrsAtom), { rows: (await read($, boardAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom) }, {
       close: () => {
         overviewOpen = false
         stopFrames()
         void $.ui.close({ id: OVERVIEW })
       },
       tab: tab => void showTab($, tab),
+      reports: () => void openReports($, null),
+      theirs: () => void update($, theirsOpenAtom, open => !open),
+      discuss: w => void once($, w.id, () => openChat($, w.id, 'discuss', w.backTo)),
       fold: key => void update($, overviewFoldedAtom, f => ({ ...f, [key]: !f[key] })),
       person: name => void update($, overviewPeopleAtom, p => cycled(p, name)),
       everybody: () => void update($, overviewPeopleAtom, () => NO_FILTER),
@@ -3904,6 +4106,7 @@ export const register: Register = (on, options) => {
       overviewOpen = false
       stopFrames()
     }
+    if (e.id === PANE) reportsOpen = false
     // Closed by key: what a press still has to say no longer fits in it.
     if (e.id === ACCEPTANCE) await update($, givingAtom, () => null)
     return next(e)
@@ -3950,33 +4153,62 @@ export const register: Register = (on, options) => {
     )
   })
 
+  // The Reports window: the list, one ticket's reports or everybody's. Only
+  // drawn here; openReports marks what it shows as read.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const id = await read($, paneAtom)
+    const view = await read($, paneAtom)
+    const { from, shown, fresh } = await read($, reportsViewAtom)
+    const { language, on: isOn, busy, failed } = await read($, reportsShownAtom)
     const { Box, Button, Text } = $.ui.resolve(e)
-    if (id === null) return nothingPane({ Box, Button, Text }, 'ticket-head', { key: 'ticket-close', onPress: () => void $.ui.close({ id: PANE }) })
-    // Opening a ticket reads its reports: they count as read, as after report.
-    const kept = await locked(async () => readReports($, keyOf(await project($), id)))
-    if (kept.some(r => r.held === true && r.seen !== true)) $.clock.after(0, () => void refreshHeld($))
+    const { reports, older, tickets } = await reportsOf($, view, { from, shown })
+    const close = { key: 'ticket-close', label: t.close, onPress: () => closeReports($) }
+    if (view === null) {
+      return (
+        <Box flexDirection="column">
+          {headRow({ Box, Button }, 'ticket-head', close, tickets.length > 0 ? [<Button key="reports-all" label={t.allReports} onPress={() => void openReports($, ALL_REPORTS)} />] : [])}
+          {tickets.length === 0 ? <Text dimColor>{filterWords.none}</Text> : null}
+          {tickets.map(x => (
+            <Box key={`reports-row-${x.id}`} flexDirection="row">
+              <Button key={`reports-${x.id}`} label={x.id} onPress={() => void openReports($, x.id)} />
+              <Text bold={x.unread > 0} dimColor={x.unread === 0} wrap="truncate-end"> {t.reportCount(x.n, x.unread, x.last)}</Text>
+            </Box>
+          ))}
+        </Box>
+      )
+    }
+    const isAll = view === ALL_REPORTS
     let csv = ''
-    try {
-      csv = await $.fs.read(`${await home($)}/.jaira/metrics.csv`)
-    } catch {}
-    const usage = rowsOf(csv, id)
-    const waiting = (await read($, boardAtom))?.waiting.find(w => w.id === id)
+    if (!isAll) {
+      try {
+        csv = await $.fs.read(`${await home($)}/.jaira/metrics.csv`)
+      } catch {}
+    }
+    const usage = isAll ? [] : rowsOf(csv, view)
+    const waiting = (await read($, boardAtom))?.waiting.find(w => w.id === view)
+    const isNew = new Set(fresh)
+    const isTranslated = (r: Report) => r.translated !== undefined && r.translated.language === language
+    const canTranslate = language !== undefined && reports.length > 0
     return (
       <Box flexDirection="column">
-        {headRow({ Box, Button }, 'ticket-head', { key: 'ticket-close', label: t.close, onPress: () => void $.ui.close({ id: PANE }) })}
+        {headRow({ Box, Button }, 'ticket-head', close, [
+          <Button key="reports-back" label={t.backToList} onPress={() => void openReports($, null)} />,
+          ...(from > 0 ? [<Button key="reports-newest" label={t.newestReports} onPress={() => void openReports($, view)} />] : []),
+          ...(canTranslate && (!isOn || busy || !reports.every(x => isTranslated(x.report))) ? [<Button key="reports-translate" label={busy ? t.translating : t.translate} onPress={() => void (busy ? undefined : translateReports($))} />] : []),
+          ...(canTranslate && isOn ? [<Button key="reports-original" label={t.original} onPress={() => void showOriginals($)} />] : []),
+        ])}
         {waiting !== undefined ? <Text bold>{waiting.lane}{waiting.verdict !== '' ? ` · ${waiting.verdict}` : ''}</Text> : null}
-        <Text bold>{t.paneReports}</Text>
-        {kept.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : null}
-        {kept.map((r, i) => (
+        <Text bold>{isAll ? t.allReports : t.paneReports}</Text>
+        {failed > 0 ? <Text color="warning">{t.reportsNotTranslated(failed)}</Text> : null}
+        {reports.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : null}
+        {reports.map(({ ticket, report: r }, i) => (
           <Box key={`r-${i}`} flexDirection="column">
-            <Text dimColor>── {stamp(r.at)} · {r.origin}{r.held === true ? ` · ${heldLabel(r)}` : ''} ──</Text>
-            <Text>{body(r.text)}</Text>
+            <Text dimColor>── {isAll ? <Text bold>{ticket} · </Text> : null}{stamp(r.at)} · {r.origin}{r.held === true ? ` · ${heldLabel(r)}` : ''}{isUnread(r) || isNew.has(reportId(ticket, r)) ? <Text bold color="warning"> · {t.reportNew}</Text> : null} ──</Text>
+            <Text>{isOn && isTranslated(r) ? r.translated!.text : body(r.text)}</Text>
           </Box>
         ))}
-        <Text bold>{t.paneUsage}</Text>
-        {usage.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : usage.map((u, i) => <Text key={`u-${i}`}>{u}</Text>)}
+        {older > 0 ? <Box flexDirection="row"><Button key="reports-older" label={t.olderReports(older)} onPress={() => void olderReports($)} /></Box> : null}
+        {isAll ? null : <Text bold>{t.paneUsage}</Text>}
+        {isAll ? null : usage.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : usage.map((u, i) => <Text key={`u-${i}`}>{u}</Text>)}
       </Box>
     )
   })

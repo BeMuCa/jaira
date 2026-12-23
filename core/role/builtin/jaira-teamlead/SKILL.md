@@ -325,8 +325,9 @@ $S/server.sh answer <ticket-id> "<the answer>"
   `answer` puts it on the ticket, sends it and clears the question.
 - `reap.sh` clears away there as well; `kept on <machine>` is a line for the
   person.
-- A give-back while the tab lives goes through `answer`, after you moved the
-  ticket; once the tab is gone, `spawn.sh --on` again.
+- The cockpit's Give back hands the ticket to its worker there, or starts a new
+  one there, and says which. One you send back yourself: move it, then `answer`
+  while the tab lives; once the tab is gone, `spawn.sh --on` again.
 
 ## No code reaches signoff without a bug hunt
 

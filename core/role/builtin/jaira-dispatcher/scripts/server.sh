@@ -9,6 +9,7 @@ usage() {
 server.sh start <machine> <slug> <ticket> [repo-root]
 server.sh watch [--root <repo-root>] [ticket...]
 server.sh answer [--root <repo-root>] <ticket> <text>
+server.sh tell [--root <repo-root>] [--check | --start] <ticket> [text]
 server.sh reap [--dry-run] [repo-root]
 
 A person allows a machine in ~/.jaira/settings.json; without that entry nothing
@@ -53,11 +54,19 @@ watch   Waits, and ends with one line per ticket that needs somebody: a
 answer  Notes 'answer: <text>' on the ticket, sends it to the worker's tab and
         clears the question. A tab that is gone, that claude has left or that
         waits at a dialog gets nothing, and the question stays.
+tell    What the cockpit runs: types text into the worker's tab and writes
+        nothing on the ticket. With --start a tab that is gone, or that claude
+        has left, is replaced by a new worker, which reads the ticket. With
+        --check nothing is sent or started: it fails where --start would,
+        when the machine does not answer, the tab waits at a dialog or a new
+        worker needed there is refused. Prints old or new and
+        <machine>/<terminal>, with --check the machine.
 reap    What reap.sh runs: reap.sh on the machine, for every clone a worker
         was started in from here. A machine that does not answer keeps
         everything, said in one line.
 
-Exit 0; 1 when it did not work; 2 on a usage error; 3 when start is refused.
+Exit 0; 1 when it did not work; 2 on a usage error; 3 when start is refused,
+or when tell without --start finds no worker.
 
 Environment: HC_BIN; JAIRA_WATCH_EVERY (seconds between two looks at the
 board, default 15).
@@ -70,9 +79,10 @@ export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 die() { echo "server.sh: $*" >&2; exit 1; }
 refuse() { echo "server.sh: $*" >&2; exit 3; }
 field() { sed -n "s/^$1=//p" "$2" 2>/dev/null | head -1; }
-# A remote's URL without scheme, port, user and .git: https and ssh name one repository.
+# A remote's URL without scheme, port, user and .git: https and ssh name one
+# repository. An IPv6 host stands in brackets, its colons are no port.
 url_id() {
-  sed -E 's#^[a-z+]+://([^@/]*@)?([^/:]*)(:[0-9]+)?/#\2/#; s#^[^@/]*@##; s#^([^/:]+):#\1/#; s#/*$##; s#\.git$##' <<<"$1" | tr '[:upper:]' '[:lower:]'
+  sed -E 's#^[a-z+]+://([^@/]*@)?(\[[^]/]*\]|[^/:]*)(:[0-9]+)?/#\2/#; s#^[^@/]*@##; s#^(\[[^]/]*\]|[^][/:]+):#\1/#; s#/*$##; s#\.git$##' <<<"$1" | tr '[:upper:]' '[:lower:]'
 }
 # A ticket's handle, also from its full id, whose last six characters it is.
 handle() {
@@ -151,7 +161,7 @@ there_tab() {
 }
 
 there_start() {
-  local ticket="$2" slug="$3" branch="$4" max="$5" urls="$6" conf="$7"
+  local ticket="$2" slug="$3" branch="$4" max="$5" urls="$6" conf="$7" mode="$9"
   # herdr-hc.sh there puts the tab into this space of the Herdr App; without
   # the label the app hides it. The worker's own tabs copy it from there.
   export JAIRA_HERDR_SPACE="$8"
@@ -196,9 +206,10 @@ there_start() {
   exec 9>>"$HOME/.jaira/server-start.lock"
   flock -w 120 9 || no "another worker has been starting there for two minutes; try again"
   there_tab "$ticket" 9>&- || no "hc there does not answer, so its workers cannot be counted"
-  if [ -n "$tab" ]; then say "runs $tab"; exit 3; fi
+  # Under the lock no start is waiting for claude in it: it has left the tab.
+  if [ -n "$tab" ] && { [ -n "$tabst" ] || [ -z "$mode" ]; }; then say "runs $tab"; exit 3; fi
   list="$("$HERDR_BIN_PATH" tab list 2>/dev/null 9>&-)" || no "hc there does not list its tabs, so its workers cannot be counted"
-  list="$(grep -oE "\"label\":\"[^\"/]*/$lane\"" <<<"$list" | cut -d'"' -f4 | cut -d/ -f1 || true)"
+  list="$(grep -oE "\"label\":\"[^\"/]*/$lane\"" <<<"$list" | cut -d'"' -f4 | cut -d/ -f1 | grep -vx "$ticket" || true)"
   n="$(grep -c . <<<"$list" || true)"
   [ "$n" -lt "$max" ] || no "no room: $n of $max workers are open there ($(tr '\n' ' ' <<<"$list" | sed 's/ $//'))"
 
@@ -232,6 +243,9 @@ there_start() {
     fi
     made_branch=1
   fi
+
+  if [ "$mode" = dry ]; then say "ok -"; return 0; fi
+  [ -z "$tab" ] || "$HERDR_BIN_PATH" tab close "$tab" >/dev/null 2>&1 9>&- || no "claude has left $tab there, and the tab could not be closed: hc kill, hc rm"
 
   # A fresh clone has none of this, and the first commit or ticket merge fails
   # without it. Only what is not set there, and only in this clone.
@@ -330,6 +344,8 @@ read_record() {
   machine="$(field machine "$rec")"; clone="$(field clone "$rec")"; branch="$(field branch "$rec")"
 }
 
+# mode is tell's: dry asks all that could refuse the start and makes nothing,
+# replace closes a tab of the ticket that claude has left.
 cmd_start() {
   [ $# -ge 3 ] || { usage >&2; exit 2; }
   local machine="$1" slug="$2" ticket branch cfg clone max w r urls="" conf="" space="" made="" rc=0 why addr left rec there want started=""
@@ -390,7 +406,7 @@ cmd_start() {
   [ -f "$records/$ticket" ] || made=1
   record() { printf 'ticket=%s\nmachine=%s\nclone=%s\nbranch=%s\n' "$ticket" "$machine" "$clone" "$branch" >"$records/$ticket"; }
   record
-  remote "$machine" 585 there_start "$clone" "$ticket" "$slug" "$branch" "$max" "$urls" "$conf" "$space" || rc=$?
+  remote "$machine" 585 there_start "$clone" "$ticket" "$slug" "$branch" "$max" "$urls" "$conf" "$space" "$mode" || rc=$?
   sed -n 's/^note //p' <<<"$said" | sed "s/^/$ticket on $machine: /" >&2
   # Again: a reap.sh that ran meanwhile found no tab there yet and took the
   # record away. The two ends below that leave nothing there drop it.
@@ -418,12 +434,14 @@ cmd_start() {
 
 # Puts the ticket's own file in the worktree $1 back to what is committed there.
 # A give-back wrote it, the worker commits the same file, and git merges over
-# no changed file. Only where nothing is lost: the worktree holds no other
-# change, and the ticket's ref holds this very state of the file.
+# no changed file. Only when that file is all that git's message $2 names as in
+# the way, and nothing is lost: the worktree holds no other change, and the
+# ticket's ref holds this very state of the file.
 reset_ticket() {
   local id f rest
   id="$(jaira json get id <<<"$shown")" || return 1
   f="$(cd "$1" && ls ".jaira/tickets/$id"*.md 2>/dev/null)" && [ -f "$1/$f" ] || return 1
+  [ "$(sed -n $'s/^\t//p' <<<"$2")" = "$f" ] || return 1
   rest="$("$here/uncommitted.sh" "$1")" && [ -z "$rest" ] || return 1
   grep -q "^$(git -C "$1" hash-object "$f") " <<<"$(git -C "$1" rev-list --objects "refs/jaira/tickets/$id" 2>/dev/null)" || return 1
   git -C "$1" reset -q -- "$f"
@@ -434,21 +452,23 @@ reset_ticket() {
 # spawn.sh would have made, or brought up to date there: accepting it, its pull
 # request and reap.sh go by that worktree. The record names a tab that never
 # was, which reap.sh reads as closed. No .jaira/worktree-setup: nobody works
-# here.
+# here. Fails with 2 when origin gave nothing, and what is here stays as it is.
 bring_here() {
   local wt e
   wt="$(git -C "$main" worktree list --porcelain | awk -v b="branch refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0==b{print w}')"
   if [ -n "$wt" ]; then
-    if ! e="$(git -C "$wt" pull -q --ff-only origin "$branch" 2>&1)"; then
-      if reset_ticket "$wt"; then
-        e="$(git -C "$wt" pull -q --ff-only origin "$branch" 2>&1)" && e="" || true
+    e="$(git -C "$wt" fetch -q origin "$branch" 2>&1)" || { why="$wt: $(tr -s '\n\t' ' ' <<<"$e")"; return 2; }
+    if ! e="$(LC_ALL=C git -C "$wt" merge -q --ff-only FETCH_HEAD 2>&1)"; then
+      if reset_ticket "$wt" "$e"; then
+        e="$(git -C "$wt" merge -q --ff-only FETCH_HEAD 2>&1)" && e="" || true
         jaira -C "$wt" pull "$ticket" >/dev/null 2>&1 || true
       fi
       [ -z "$e" ] || { why="$wt: $(tr -s '\n\t' ' ' <<<"$e")"; return 1; }
     fi
   else
     wt="$(cd "$main/.." && pwd)/.worktrees/$(basename "$main")-${branch##*/}"
-    e="$(git -C "$main" fetch -q origin "$branch:$branch" 2>&1 && git -C "$main" worktree add "$wt" "$branch" 2>&1)" \
+    e="$(git -C "$main" fetch -q origin "$branch:$branch" 2>&1)" || { why="$(tr -s '\n\t' ' ' <<<"$e")"; return 2; }
+    e="$(git -C "$main" worktree add "$wt" "$branch" 2>&1)" \
       || { why="$(tr -s '\n\t' ' ' <<<"$e")"; return 1; }
   fi
   mkdir -p "${records%/server}/panes"
@@ -457,7 +477,7 @@ bring_here() {
 
 # Prints what is new about a ticket and remembers it, or fails.
 look() {
-  local shown rc=0 lane="" kind="" q line="" seen said_before known tab tabst why late=""
+  local shown rc=0 lane="" kind="" q line="" seen said_before known tab tabst why late="" off="" b=0
   read_record "$1" || { echo "$(handle "$1"): no longer on a machine"; return 0; }
   shown="$(jaira -C "$main" show "$ticket" --json 2>/dev/null)" || rc=$?
   if [ "$rc" = 0 ] && [ "$(jaira json get behind-ref --default false <<<"$shown")" = true ]; then
@@ -478,7 +498,7 @@ look() {
   seen="$records-seen/$ticket"; said_before="$(cat "$seen" 2>/dev/null || true)"
   # The machine is asked now and then, and when the ticket reaches a person.
   # One that does not answer says nothing about the worker: git carries the
-  # ticket either way.
+  # ticket either way, and what was said before still stands.
   known=""; case "$said_before" in "$line"*) known=1 ;; esac
   if [ "$2" = 1 ] || { [ -n "$kind" ] && [ -z "$known" ]; }; then
     said=""
@@ -491,11 +511,17 @@ look() {
       elif [ -z "$line" ] && [ "$tabst" = blocked ]; then line="needs you: $ticket waits at a dialog in $machine/$tab, which only a person answers"
       elif [ -z "$line" ] && grep -qx idle <<<"$said"; then line="$ticket: its worker in $machine/$tab has been idle for 30 minutes while it is in $lane"
       fi
-    elif [ "$kind$q" = person ]; then late="; $machine does not answer, so it may hold commits that are not pushed"
+    elif [ "$kind$q" = person ]; then
+      case "$said_before" in "$line"*" is not pushed: "*) bring_here || true; return 1 ;; esac
+      off="; $machine does not answer, so it may hold commits that are not pushed"
     elif [ -n "$known" ]; then return 1
     fi
     # The branch comes from origin, whether the machine answers or not.
-    if [ "$kind$q" = person ] && ! grep -qx unpushed <<<"$said" && ! bring_here; then late="$late; $branch could not be brought here, so it cannot be accepted yet: $why"; fi
+    if [ "$kind$q" = person ] && ! grep -qx unpushed <<<"$said"; then
+      bring_here || b=$?
+      [ "$b" != 2 ] || [ -z "$known" ] || return 1
+      [ "$b" = 0 ] || late="; $branch could not be brought here, so it cannot be accepted yet: $why"
+    fi
     line="$line$late"
   elif [ -n "$known" ]; then
     # Back at work: a next question or signoff is news, the same words or not.
@@ -507,7 +533,7 @@ look() {
   [ "$said_before" != "$line" ] || return 1
   mkdir -p "$records-seen"
   printf '%s\n' "$line" >"$seen"
-  echo "$line"
+  echo "$line$off"
 }
 
 cmd_watch() {
@@ -527,26 +553,57 @@ cmd_watch() {
   done
 }
 
-cmd_answer() {
-  [ $# -eq 2 ] && [ -n "$2" ] || { usage >&2; exit 2; }
-  local why tab tabst text="$2"
-  here_repo "$at"
-  read_record "$1" || die "$(handle "$1") was not started on a machine from here"
+# Sets tab and tabst for the ticket whose record was read, or stops: the
+# machine does not answer, or only a person can go on in that tab.
+ask_there() {
+  local why
   find_hc "$machine" || die "$why"
   remote "$machine" 30 there_state "$clone" "$ticket" "$branch" || die "$machine does not answer (${err:-no message}): nothing noted, nothing sent"
   read -r tab tabst <<<"$(sed -n 's/^tab //p' <<<"$said")"
+  [ "$tabst" != blocked ] || die "$machine/$tab waits at a dialog, which only a person answers: nothing noted, nothing sent"
+}
+send_there() { err="$(hcx 90 send --json "$machine/$tab" -- "$1" </dev/null 2>&1 >/dev/null)" || { err="$(tail -1 <<<"$err" | tr -d '\r')"; return 1; }; }
+
+cmd_answer() {
+  [ $# -eq 2 ] && [ -n "$2" ] || { usage >&2; exit 2; }
+  local tab tabst text="$2"
+  here_repo "$at"
+  read_record "$1" || die "$(handle "$1") was not started on a machine from here"
+  ask_there
   [ "$tab" != none ] || die "$ticket has no tab on $machine any more: jaira note the answer, clear the question and start it again with spawn.sh --on $machine"
   # Claude gone, the tab's shell would run the text as a command.
   [ "$tabst" != - ] || die "claude does not run in $machine/$tab any more: nothing noted, nothing sent. Close it (hc kill, hc rm) and start $ticket again with spawn.sh --on $machine"
-  [ "$tabst" != blocked ] || die "$machine/$tab waits at a dialog, which only a person answers: nothing noted, nothing sent"
   # On the ticket before it is sent: the worker checks it there. Run again
   # after a send that failed, it stands there twice, which misleads nobody.
   jaira -C "$main" note "$ticket" "answer: $text" >/dev/null || die "jaira note failed: nothing sent"
-  err="$(hcx 90 send --json "$machine/$tab" -- "answer $ticket: $text" </dev/null 2>&1 >/dev/null)" \
-    || die "noted on $ticket, but not delivered to $machine/$tab ($(tail -1 <<<"$err" | tr -d '\r')): run this again"
+  send_there "answer $ticket: $text" || die "noted on $ticket, but not delivered to $machine/$tab ($err): run this again"
   jaira -C "$main" set "$ticket" question= >/dev/null || die "delivered, but the question could not be cleared: jaira set $ticket question="
   rm -f "$records-seen/$ticket"
   echo "answered $ticket in $machine/$tab"
+}
+
+cmd_tell() {
+  local how="" tab tabst
+  case "${1:-}" in --check|--start) how="$1"; shift ;; esac
+  [ $# -eq 2 ] || { [ $# -eq 1 ] && [ "$how" = --check ]; } || { usage >&2; exit 2; }
+  here_repo "$at"
+  read_record "$1" || die "$(handle "$1") was not started on a machine from here"
+  ask_there
+  if [ "$tab" != none ] && [ "$tabst" != - ]; then
+    if [ "$how" = --check ]; then echo "$machine"; return 0; fi
+    send_there "$2" || die "not delivered to $machine/$tab ($err)"
+    rm -f "$records-seen/$ticket"
+    echo "old $machine/$tab"; return 0
+  fi
+  [ -n "$how" ] || refuse "no worker runs on $machine for $ticket any more: start it again with spawn.sh --on $machine"
+  if [ "$how" = --check ]; then
+    (mode=dry; JAIRA_BRANCH_PREFIX="${branch%/*}" cmd_start "$machine" "${branch##*/}" "$ticket" "$main" >/dev/null) || exit 1
+    echo "$machine"; return 0
+  fi
+  rm -f "$records-seen/$ticket"
+  # Refused or failed, a worker may run there all the same: never 3.
+  tab="$(mode=replace; JAIRA_BRANCH_PREFIX="${branch%/*}" cmd_start "$machine" "${branch##*/}" "$ticket" "$main")" || exit 1
+  echo "new $tab"
 }
 
 cmd_reap() {
@@ -582,13 +639,13 @@ cmd_reap() {
   rm -f "$mark"
 }
 
-said=""; err=""; at=""
+said=""; err=""; at=""; mode=""
 cmd="${1:-}"; [ $# -eq 0 ] || shift
 case "$cmd" in
-  watch|answer) if [ "${1:-}" = --root ]; then at="${2:?--root needs a directory}"; shift 2; fi ;;
+  watch|answer|tell) if [ "${1:-}" = --root ]; then at="${2:?--root needs a directory}"; shift 2; fi ;;
 esac
 case "$cmd" in
-  start|watch|answer|reap) "cmd_$cmd" "$@" ;;
+  start|watch|answer|tell|reap) "cmd_$cmd" "$@" ;;
   -h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

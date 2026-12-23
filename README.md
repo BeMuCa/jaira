@@ -535,8 +535,11 @@ merge, and the message names who was quicker and where the ticket now is.
 **Writing works offline.** A write is queued, not pushed: sending happens
 after the command, and only in a process that actually wrote something, so
 `jaira list` never waits for a remote. If there is no route, the ticket is
-correct locally, the card says `unsent`, and it goes out with your next
-command. This is also why the board and the git merge driver can write tickets
+correct locally, the card says `unsent`, the command says so once, and it goes
+out with the next jaira command in any worktree of the repository — a command
+that only reads sends it from a detached `jaira fetch`. If somebody else wrote
+the ticket first, the command names them: run `jaira fetch`, which takes their
+version into your file, then repeat your command. This is also why the board and the git merge driver can write tickets
 at all — neither may block on a network.
 
 **The ticket file stays in the code commit as well**, and the two answer
@@ -904,8 +907,9 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   the worker opens itself, carry the label `herdr.space` of the tab the
   teamlead runs in, by which the Herdr App shows them; started outside the
   app, they are found with `hc attach <machine>/<terminal>` only. The
-  clone there is recognised by its remotes, over https or ssh alike; a remote
-  written with an IPv6 address has to be the same text on both sides.
+  clone there is recognised by its remotes, over https or ssh alike. The
+  cockpit's Give back hands such a ticket to its worker there, or starts a new
+  one there; while the machine does not answer, the ticket stays where it is.
 - Every question either of them puts to you comes as a choice of two to four
   options, the recommended one first, rather than a paragraph to answer.
 - `jaira roles list` shows the roles the binary you run carries.
@@ -964,16 +968,22 @@ changes for anybody.
   what is missing, notes it, moves it to in-progress and hands it to the
   worker that carried it while that is still cheaper, else to a new one).
   Three show at first; **+N more** opens the rest with their buttons, **show
-  fewer** closes them. Your teammates' tickets sit in one line (`2 waiting for
-  Berk, Carla`) that opens to show them, with **Discuss** only, and count no
-  more as waiting for you. When a button fails, the error opens whole in a
-  pane of its own.
+  fewer** closes them. When a button fails, the error opens whole in a pane of
+  its own.
 - The **Overview** button opens a board view with In work, Queue and Put back
   sections. Above them stand the open pull requests (`jaira pr --all`), read
   when the pane opens and every five minutes while it stays open: waiting for a
   person, CI red or open threads, CI running. The number is a link to the pull
   request. A worker's report that only says a pull request is open and waits for
   its review and merge is held back. Its Log tab filters by person, each person in their own colour.
+  Your teammates' tickets sit in one line on top of its Queue tab (`2 waiting
+  for Berk, Carla`) that opens to show them, with **Discuss** only.
+- **Reports**, in the Overview's head, opens the workers' reports, held back or
+  shortened ones too: a list of the tickets that have some, one ticket's, or
+  all of them, newest first; those nobody had read are marked `new`.
+  **+n older** goes on to the older ones, **Newest** back.
+  **Translate** shows them in the `language` set in `~/.jaira/settings.json`
+  (none set: no button). It asks Haiku only when pressed, once per report.
 - A verdict with a reservation gets **Explain**, an open question **Discuss**:
   each opens a Herdr tab of its own. The Explain chat writes its explanation
   onto the ticket and the frame offers it as **Read explanation**. The Discuss
@@ -993,7 +1003,11 @@ changes for anybody.
 - The frame's last line shows the context size and how long the prompt cache
   stays warm, `/compact advised` and a cold cache in the warning colour; a
   prompt of yours onto a cold cache with a large context is held with a
-  choice: send, compact first, start over, cancel.
+  choice: send, compact first, start over, cancel. The dollars it names are the
+  list price of the model that runs, for a cache that lives as long as Claude
+  Code says; for a model the cockpit does not know they are counted at $5 per
+  million input tokens, and it says so. The plugin option `usdPerMTok` puts your
+  own input price before both.
 - About 10 minutes before the prompt cache runs out the teamlead's session gets
   one short look at the board, which keeps the cache warm: only while a ticket
   that names it as `parent session` is worked on or waits with a question,
