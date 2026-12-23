@@ -20,9 +20,9 @@ type SessionAppendInput = Args<'session.append'>
 // cockpit wrote itself about a press of the person, as it is told later. `told`
 // is set once a later message carried word of it, and names that message.
 // `translated` is what the Reports window's Translate was told, in the
-// language it was asked in: on the report itself, so it is paid for once and
-// goes when the report goes.
-export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; by?: string; brief?: string; told?: string; translated?: { language: string; text: string } }
+// language it was asked in and when: on the report itself, so it is paid for
+// once and goes when the report goes, or before it (fitTranslations).
+export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; by?: string; brief?: string; told?: string; translated?: { language: string; text: string; at?: string } }
 
 const PREFIX = 'report:'
 // The store holds 4 MiB of JSON in all: 20 tickets of 10 reports of 12,000
@@ -33,6 +33,9 @@ export const REPORTS_PER_TICKET = 10
 export const HELD_PER_TICKET = 20
 export const TICKETS = 20
 export const REPORT_CHARS = 12_000
+// The translations beside a project's reports, together: room for the 25
+// longest. They must never fill the store, which then refuses the next report.
+export const TRANSLATED_CHARS = 300_000
 
 // Deliveries an agent sent: a background task's notification, another
 // session's or agent's message. They reach the session two ways: a relayed
@@ -149,6 +152,20 @@ export function reportTranslatePrompt(language: string, text: string): string {
     '',
     JSON.stringify([text]),
   ].join('\n')
+}
+
+// The same rows with no more translations than fit, the ones made last: what
+// the person has just asked for stays, whatever the age of its report.
+export function fitTranslations(rows: Rows): Rows {
+  const made = rows.flatMap(([, reports]) => reports.filter(r => r.translated !== undefined))
+    .sort((a, b) => (b.translated!.at ?? '').localeCompare(a.translated!.at ?? ''))
+  let chars = 0
+  const gone = new Set(made.filter(r => (chars += r.translated!.text.length) > TRANSLATED_CHARS))
+  return rows.map(([k, reports]) => [k, reports.map(r => {
+    if (!gone.has(r)) return r
+    const { translated: _, ...rest } = r
+    return rest
+  })] as const)
 }
 
 // The band's row: how many held messages of each ticket nobody has read,

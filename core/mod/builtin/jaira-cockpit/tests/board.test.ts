@@ -6040,6 +6040,33 @@ describe('the Reports window (DY4JXP)', () => {
     expect(reportsOf(w, 'MG677R')[0]).toMatchObject({ text: 'third, line one\nline two', seen: true, translated: { language: 'Русский' } })
   })
 
+  // Two tickets, so that what goes is counted over the project and not per ticket.
+  test('the translations kept have a limit: the ones made longest ago go, the reports and the new translation stay', async ($, on) => {
+    const long = (at: string | undefined, language = 'Deutsch') => ({ translated: { language, text: 'x'.repeat(100_000), ...(at === undefined ? {} : { at }) } })
+    const w = world(on, { store: {
+      [KEY('MG677R')]: [kept(50, 'made second', { seen: true, ...long('2026-12-23T10:02:00.000Z') }), kept(10, 'made last', { seen: true, ...long('2026-12-23T10:03:00.000Z') })],
+      [KEY('T8QS1Y')]: [kept(40, 'made first', { seen: true, ...long('2026-12-23T10:01:00.000Z') }), kept(30, 'without a time', { seen: true, ...long(undefined, 'Русский') })],
+      // The oldest report of all, translated now.
+      [KEY('K7P2QX')]: [kept(1, 'oldest', { seen: true })],
+    } })
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+    w.model = said('auf Deutsch')
+    const pane = await open($)
+    await pane.press({ key: 'reports-K7P2QX' })
+    await pane.press({ key: 'reports-translate' })
+    expect(await text(pane)).toContain('auf Deutsch')
+    const all = ['MG677R', 'T8QS1Y', 'K7P2QX'].flatMap(id => reportsOf(w, id))
+    expect(all.map(r => r.text)).toEqual(['made second', 'made last', 'made first', 'without a time', 'oldest'])
+    expect(all.filter(r => r.translated !== undefined).map(r => r.text)).toEqual(['made second', 'made last', 'oldest'])
+    // One let go stands as written and is asked for again, only on a press.
+    await pane.press({ key: 'reports-back' })
+    await pane.press({ key: 'reports-T8QS1Y' })
+    expect(w.modelCalls).toBe(1)
+    await pane.press({ key: 'reports-translate' })
+    expect(w.modelCalls).toBe(3)
+    expect((await text(pane)).match(/auf Deutsch/g)).toHaveLength(2)
+  })
+
   test('pressed off and on again while the model is asked: the call that is out is waited for, not paid twice', async ($, on) => {
     const w = world(on, { store: TWO })
     w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))

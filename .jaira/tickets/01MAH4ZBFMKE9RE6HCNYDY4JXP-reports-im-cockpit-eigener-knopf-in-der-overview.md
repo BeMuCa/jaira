@@ -1,7 +1,7 @@
 ---
 id: 01MAH4ZBFMKE9RE6HCNYDY4JXP
 title: "Reports im Cockpit: eigener Knopf in der Overview, je Ticket oder alle, mit Uebersetzung auf Knopfdruck"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,27 +19,27 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T09:51:00Z
-updated-at: 2026-12-23T11:02:27Z
+updated-at: 2026-12-23T12:37:46Z
 updated-by: Sascha
-claimed-by: NX2CFP-4161506
-claimed-at: 2026-12-23T10:53:36Z
-outcome-what: "Reports-Knopf im Kopf der Overview oeffnet ein Fenster: Liste der Tickets mit Berichten, ein Ticket oder alle (neueste zuerst, zehn auf einmal), ungelesene mit 'new', Translate je Bericht auf Knopfdruck, die Uebersetzung liegt am Bericht. '<n> waiting for <Person>' steht in der Overview statt im Band. Das Band hat keine Leerzeilen und keine Ueberschrift mehr, jede Zeile bleibt eine Zeile. 'Execute still at work' verschwindet, sobald das Ticket die Lane wechselt oder Execute endet."
-outcome-why: "Das Fenster war nur ueber 'Held back:' erreichbar und danach nicht wiederzufinden, die Berichte standen in drei Sprachen, und das Band war zu hoch."
-outcome-resolves: "Die Person findet die Berichte jederzeit wieder, je Ticket oder alle, und liest sie in ihrer Sprache; das Band braucht 2 statt 6 bis 7 Zeilen."
-review-summary: "Full review at 7f0863478. The cockpit's Overview has a Reports button in its head, always there. It opens one window: a list of the tickets that have kept reports (count, how many new, last time), a ticket's own reports, or All reports newest first, ten at a time. What is shown in full is marked read in the store and keeps a yellow 'new' while that view stands; the list marks nothing. Translate sends each shown report without a translation to Haiku, four at a time, and keeps the answer on the report itself, so it is paid once; Original switches back; no language set, no button. '<n> waiting for <teammate>' moved from the band to the top of the Overview's Queue tab. The band lost its blank lines and its heading, held tickets keep to one line, and 'Execute still at work' goes away once the ticket changed lane or the step ended."
-round: 6
-back-from: review
-back-by: lane
+claimed-by: NX2CFP-915003
+claimed-at: 2026-12-23T12:34:14Z
+outcome-what: "Reports-Knopf im Kopf der Overview oeffnet ein Fenster: Liste der Tickets mit Berichten, ein Ticket oder alle (neueste zuerst, zehn auf einmal), ungelesene mit 'new', Translate je Bericht auf Knopfdruck, die Uebersetzung liegt am Bericht; je Projekt bleiben hoechstens 300.000 Zeichen Uebersetzungen, die zuletzt gemachten. '<n> waiting for <Person>' steht in der Overview statt im Band. Das Band hat keine Leerzeilen und keine Ueberschrift mehr, jede Zeile bleibt eine Zeile. 'Execute still at work' verschwindet, sobald das Ticket die Lane wechselt oder Execute endet."
+outcome-why: "Das Fenster war nur ueber 'Held back:' erreichbar und danach nicht wiederzufinden, die Berichte standen in drei Sprachen, und das Band war zu hoch. Die Uebersetzungen zaehlten in keiner Grenze des Speichers mit und konnten ihn fuellen."
+outcome-resolves: "Die Person findet die Berichte jederzeit wieder, je Ticket oder alle, und liest sie in ihrer Sprache, ohne dass Uebersetzungen einen neuen Bericht verdraengen; das Band braucht 2 statt 6 bis 7 Zeilen."
+review-summary: "Full review of all six commits at 1031199f7 (the change since the last review is 66 lines, over the delta limit). The Overview has a Reports button in its head, on every tab and also when the board cannot be read. It opens one window with three views: the list of tickets that have reports, one ticket, or all reports, newest first and ten at a time. What a view shows in full counts as read and carries a yellow 'new' while the view stands; Back to list leads out. Translate asks Haiku only on a press, one call per report, stores the answer on the report, leaves the original where a call fails and says how many failed; Original brings the text back. Since the last review '+n older' has a function of its own, so it no longer stops a running Translate or removes the failure line, and the README describes the Reports window and the teammates' line. The band lost its blank lines, its heading and the teammates' button, which is now on top of the Overview's Queue tab. 'Execute still at work' goes away once the ticket leaves the lane or Execute ends. Checked here: 1185 cockpit tests pass, go build, core vet and the core/mod, core/release and core/shipped tests pass; no live terminal in this review."
+round: 7
+back-from: signoff
+back-by: person
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: register.tsx openReports - "+n older" resets the Translate state: pressed while calls are out, the run stops after the four in flight, their answers are not drawn and a failure is never told; pressed after a failed run, the sentence "could not be translated" goes while the report still stands as written (all three reproduced with scratch tests). Fix: a function of its own that only raises shown and calls readShown; openReports loses isMore; one test for each case
-  note: edge: fix-now: README.md "The cockpit" - still says the teammates' tickets sit in one line of the frame, and names neither the Reports window nor its Translate. Fix: move that sentence to the Overview point and add one for Reports
-  note: edge: filter.ts:27 - a translation is stored beside its report and can double its size, but the counts that keep the 4 MiB store from filling (20 tickets, 30 reports, 12,000 characters) do not count it; a full store refuses the next report, a held one then reaches the conversation. Only with very many long translated reports; needs a choice, e.g. drop translations of older reports first
-  note: limit: another session's report shows in the open window at the next minute, not at once
-test-verdict: "pass: whole cockpit suite green in 4 shards at 7f0863478 (1182 tests, exit 0), go build/vet, core/mod and core/release tests green; DoD 1-9 checked in the tree; live in a terminal: list, one ticket, all, Translate with Haiku, back, band measured at 80/120/200 columns; a store that refuses writes leaves the original, says so and costs no further call; a report arriving while the model is asked and the translation both land"
-hunt-verdict: "pass: bughunt done at 7f0863478, 1 change (edge, no blocker: '+n older' resets a running Translate's state, note for the review), 0 pre-existing"
-review-verdict: "accept: every definition-of-done item is met and there is no blocker; two small edges go back once to be closed"
-review-round: 5
+  note: edge: filter.ts:27 - a translation is stored beside its report and can double its size, but the counts that keep the 4 MiB store from filling (20 tickets, 30 reports, 12,000 characters) do not count it; a full store refuses the next report. Only with very many long translated reports; needs a choice, e.g. drop the translations of older reports first
+  note: limit: a report that arrives shortened while the Reports window shows its ticket or all reports is marked read at once, so the teamlead's next report call answers "Nothing new" and names the "all" form that still shows it; what the window shows counts as read, as the ticket decided
+  note: limit: a report kept by another session shows as read and new in the open window at the next minute, not at once
+  note: elsewhere: README.md "The cockpit" still says a waiting ticket has Accept and Give back in the frame; since 2V50Y5 the row has one button, Acceptance, and both are chosen in its pane; new ticket
+test-verdict: "pass: whole cockpit suite green in 4 shards at 1031199f7 (exit 0), go build/vet, core/mod and core/release tests green; DoD 1-9 checked in the tree; '+n older' during a running Translate that answers or fails, and after a failed one, covered by three new tests; earlier rounds: live in a terminal, refusing store, two writers"
+hunt-verdict: "pass: bughunt done at 1031199f7, 0 change, 1 pre-existing (README still names the frame's old buttons; note for the person)"
+review-verdict: "accept: every definition-of-done item is met, both edges of the last review are closed, and there is no blocker"
+review-round: 6
 review-check: |-
   1. In a terminal at least 120 columns wide run: cd /home/alex/projects/.worktrees/jaira-dy4jxp && claude --plugin-dir core/mod/builtin/jaira-cockpit
   2. Look at the frame above the prompt: no blank lines, no heading "Waiting for you", no "<n> waiting for Berk".
@@ -47,13 +47,14 @@ review-check: |-
   4. Press Reports. You see one row per ticket with its number of reports, or "No agent reports kept for this project yet."
   5. Press a ticket. Its reports show whole, unread ones with a yellow "new". Press Back to list: the row no longer says "new".
   6. Press All reports. Newest is on top; with more than ten there is "+n older" at the end.
-  7. Press Translate (needs "language" in ~/.jaira/settings.json; without it there is no button). The texts change to your language one after the other. Press Original: the first text is back. Press Translate again: it is there at once.
-  8. The failed translation and the vanishing "still at work" line cannot be forced by hand; tests cover them: cd core/mod/builtin/jaira-cockpit && claude plugin test . ends with 0 fail.
+  7. Press Translate (needs "language" in ~/.jaira/settings.json; without it there is no button). While it says "translating…", press "+n older": the translations still appear, and the older reports stand as written with Translate beside Original.
+  8. Press Original: the first text is back. Press Translate again: what was translated is there at once.
+  9. The failed translation and the vanishing "still at work" line cannot be forced by hand; tests cover them: cd core/mod/builtin/jaira-cockpit && claude plugin test . ends with 0 fail (about 3 minutes).
 review-verdict-gaps: |-
-  note: edge: fix-now: register.tsx openReports - "+n older" resets the Translate state: pressed while calls are out, the run stops after the four in flight, their answers are not drawn and a failure is never told; pressed after a failed run, the sentence "could not be translated" goes while the report still stands as written (all three reproduced with scratch tests). Fix: a function of its own that only raises shown and calls readShown; openReports loses isMore; one test for each case
-  note: edge: fix-now: README.md "The cockpit" - still says the teammates' tickets sit in one line of the frame, and names neither the Reports window nor its Translate. Fix: move that sentence to the Overview point and add one for Reports
-  note: edge: filter.ts:27 - a translation is stored beside its report and can double its size, but the counts that keep the 4 MiB store from filling (20 tickets, 30 reports, 12,000 characters) do not count it; a full store refuses the next report, a held one then reaches the conversation. Only with very many long translated reports; needs a choice, e.g. drop translations of older reports first
-  note: limit: another session's report shows in the open window at the next minute, not at once
+  note: edge: filter.ts:27 - a translation is stored beside its report and can double its size, but the counts that keep the 4 MiB store from filling (20 tickets, 30 reports, 12,000 characters) do not count it; a full store refuses the next report. Only with very many long translated reports; needs a choice, e.g. drop the translations of older reports first
+  note: limit: a report that arrives shortened while the Reports window shows its ticket or all reports is marked read at once, so the teamlead's next report call answers "Nothing new" and names the "all" form that still shows it; what the window shows counts as read, as the ticket decided
+  note: limit: a report kept by another session shows as read and new in the open window at the next minute, not at once
+  note: elsewhere: README.md "The cockpit" still says a waiting ticket has Accept and Give back in the frame; since 2V50Y5 the row has one button, Acceptance, and both are chosen in its pane; new ticket
 ---
 
 # Reports im Cockpit: eigener Knopf in der Overview, je Ticket oder alle, mit Uebersetzung auf Knopfdruck
@@ -78,6 +79,8 @@ review-verdict-gaps: |-
   proof: live terminal, lines inside the frame before -> after at 200/120/80 columns: one waiting ticket 6/6/7 -> 2/2/2; everything at once (notice, held, threads) 10/12/13 -> 5/5/5; tests 'the band reads top down ... with no blank line between' and 'held tickets stay on one line'
 - [x] Eine Meldung im Band, die sich erledigt hat, verschwindet von selbst: '<ID>: Execute still at work after 20 s' steht nicht mehr da, sobald das Ticket die Lane gewechselt hat; Test
   proof: register.tsx settleNotice/dropNotice; tests 'still at work leaves the band once the ticket is in done|filed away'
+- [x] Uebersetzungen koennen den Speicher nicht fuellen: je Projekt bleiben hoechstens 300.000 Zeichen, die zuletzt gemachten; Berichte gehen dafuer nie verloren; Test (zurueckgegeben von Alex 23.12.2026)
+  proof: hooks/filter.ts fitTranslations, called in register.tsx changeReports; test 'the translations kept have a limit: the ones made longest ago go, the reports and the new translation stay'
 
 ## Options
 
@@ -120,6 +123,22 @@ types/index.d.ts theirsOpen, texts.ts head comment, register.tsx head comment: s
 - **2026-12-23 10:53 · Sascha** — waiting: review by a fresh agent (tab DY4JXP/review) since 11:53
 - **2026-12-23 11:02 · Sascha** — review: done at 7f0863478
 - **2026-12-23 11:02 · Sascha** — review: fix-now: 1) register.tsx openReports: "+n older" must not reset a running or failed Translate - own function that raises shown and calls readShown, tests for both cases; 2) README.md "The cockpit": teammates' tickets are in the Overview now, and the Reports window with Translate is not described
+- **2026-12-23 11:04 · Sascha** — waiting: full test run and fourth bug hunt since 12:04
+- **2026-12-23 11:07 · Sascha** — bughunt: pre-existing: README.md:932 - class: the README still describes the buttons the frame had before the Acceptance pane, also in README.md:46 and the Explain/Discuss point of 'The cockpit'; example: it says each waiting ticket has Accept and Give back in the frame, but the row draws one button 'Acceptance' (register.tsx:3605) and both are chosen in its pane, which the README never names; text only, no wrong behaviour; blame: 4b2c370182, 5c34676b3e (before the ticket), drawing changed by f0424c458 (2V50Y5); read
+- **2026-12-23 11:07 · Sascha** — hunt report: 1 finding, pre-existing, 0 change, as a note on DY4JXP; olderReports leaves a running and a failed Translate alone, the earlier finding is closed | read as a diff since 7f0863478: register.tsx (with the Reports functions and the window's drawing around it), tests/board.test.ts; README.md is new to the list: its cockpit parts read, the rest of the file not; the other six files are unchanged since | not checked: no live terminal, so where the keyboard focus goes when '+n older' or Translate disappears after its press is open; go tests not run; claude plugin test on a copy: 1185 pass, 0 fail. The hunter had read the ticket text and earlier findings (jaira show ran beside loading the role), so the eyes were not fresh
+- **2026-12-23 11:07 · Sascha** — bughunt: done at 1031199f7 - 1 finding (0 change, 1 pre-existing) in 9 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/DY4JXP.md
+- **2026-12-23 11:12 · Sascha** — waiting: second review by a fresh agent since 12:12
+- **2026-12-23 11:19 · Sascha** — review: done at 1031199f7
+- **2026-12-23 11:19 · Sascha** — report: Reports window in the Overview (list, one ticket, all, Translate on press), band 6-7 lines -> 2, '<n> waiting for' moved to the Overview, 'still at work' clears itself; 6 commits, pushed to feat/dy4jxp, which sits on feat/zzg7v8 | signoff, context 349k of 1000k, cache warm 60 min | open: a person accepts (steps in review-check); no acceptance page made, small ticket; 4 review notes: 1 edge (store size), 2 limits, 1 elsewhere (README names the frame's old buttons)
+- **2026-12-23 12:34 · Sascha** — Given back from signoff: beheben:
+- note: edge: filter.ts:27 - a translation is stored beside its report and can double its size, but the counts that keep the 4 MiB store from filling (20 tickets, 30 reports, 12,000 characters) do not count it; a full store refuses the next report. Only with very many long translated reports; needs a choice, e.g. drop the translations of older reports first
+angenommen:
+- note: limit: a report that arrives shortened while the Reports window shows its ticket or all reports is marked read at once, so the teamlead's next report call answers "Nothing new" and names the "all" form that still shows it; what the window shows counts as read, as the ticket decided
+- note: limit: a report kept by another session shows as read and new in the open window at the next minute, not at once
+- note: elsewhere: README.md "The cockpit" still says a waiting ticket has Accept and Give back in the frame; since 2V50Y5 the row has one button, Acceptance, and both are chosen in its pane; new ticket
+- **2026-12-23 12:34 · Sascha** — cockpit: given back to a new worker - the old worker runs in no Herdr tab any more; branch feat/dy4jxp is the ticket's worktree's, worktree /home/alex/projects/.worktrees/jaira-dy4jxp; reports to uds:/run/user/1000/cc-socks/4072.sock, the ticket's parent session
+- **2026-12-23 12:34 · Sascha** — parent session: uds:/run/user/1000/cc-socks/4072.sock
+- **2026-12-23 12:37 · Sascha** — decision: the limit goes by when a translation was made, not by the age of its report: by report age, a Translate pressed on old reports would drop its own answers right after paying for them. Per project, like the counts of the reports themselves; not machine-wide, because dropping in another project's keys would write over a report another session is just keeping there. 300,000 characters is room for the 25 longest. Known limit: one press on more than that in one view drops its own first answers; those stand as written with Translate beside them.
 
 ## After done
 

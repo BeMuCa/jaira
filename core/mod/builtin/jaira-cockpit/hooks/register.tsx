@@ -11,7 +11,7 @@ import {
 import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
 import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
 import {
-  agentName, AGENT_ORIGINS, asideOf, capped, clipReport, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
+  agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
   ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, type Report, type Reports,
 } from './filter.ts'
 import { body, peerName, peerText, source } from './frame.ts'
@@ -546,14 +546,15 @@ async function reportsOf($: EngineInterface, view: string | null, shown: number)
   }
 }
 
-// Writes over kept reports, each ticket's in its place; false where the store
-// refused one.
+// Writes over kept reports, each ticket's in its place, and lets go of the
+// translations there is no room for; false where the store refused one.
 async function changeReports($: EngineInterface, change: (ticket: string, r: Report) => Report): Promise<boolean> {
   try {
     await locked(async () => {
-      for (const [key, kept] of await keptRows($, await project($))) {
-        const next = kept.map(r => change(ticketOfKey(key), r))
-        if (next.some((r, i) => r !== kept[i])) await $.store.set(key, next)
+      const rows = await keptRows($, await project($))
+      const next = fitTranslations(rows.map(([key, kept]) => [key, kept.map(r => change(ticketOfKey(key), r))] as const))
+      for (const [i, [key, reports]] of next.entries()) {
+        if (reports.some((r, j) => r !== rows[i]![1][j])) await $.store.set(key, reports)
       }
     })
     return true
@@ -605,7 +606,7 @@ function translateReport($: EngineInterface, language: string, ticket: string, r
   const call = (async () => {
     const text = (await askHaiku($, reportTranslatePrompt(language, body(report.text)), 1, 8000, true))?.[0]
     const id = reportId(ticket, report)
-    return text !== undefined && changeReports($, (of, r) => (reportId(of, r) === id ? { ...r, translated: { language, text } } : r))
+    return text !== undefined && changeReports($, (of, r) => (reportId(of, r) === id ? { ...r, translated: { language, text, at: new Date().toISOString() } } : r))
   })().finally(() => translatingReports.delete(key))
   translatingReports.set(key, call)
   return call
