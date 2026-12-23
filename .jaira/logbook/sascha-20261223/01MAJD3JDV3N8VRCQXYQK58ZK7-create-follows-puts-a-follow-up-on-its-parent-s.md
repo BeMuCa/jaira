@@ -1,7 +1,7 @@
 ---
 id: 01MAJD3JDV3N8VRCQXYQK58ZK7
 title: "jaira create says nothing about the board, so follow-ups pile up on the wrong one"
-status: testing
+status: done
 ready: true
 creator: Sascha
 goal: "A ticket created with --follows lands on the board its subject belongs to, and the person sees which board it went to and why; a repo with a code board and a docs board does not silently fill the docs board with code bugs."
@@ -16,24 +16,45 @@ definition-of-done: "jaira create --follows <parent> without --board either uses
 tags: []
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 350427fadb3bfdd4a2de1b9cd56d32af778e8cb0
+  - e919509f32ac57b99d3148b3fc87fc5d9b6f7794
+  - b791c5cdc90d964b9d5843c5ebdb81514b8e2fd1
 created-at: 2026-12-23T21:32:21Z
-updated-at: 2026-12-23T21:56:33Z
+updated-at: 2026-12-23T22:31:17Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NX2CFP-3642598
-claimed-at: 2026-12-23T21:35:07Z
+claimed-by: NX2CFP-1783883
+claimed-at: 2026-12-23T22:06:20Z
 outcome-what: "jaira create names the board in its confirmation where the repo has several, and says on stderr when a follow-up is on another board than the ticket it follows; seven skills/lane prompts tell agents to choose the board by subject"
 outcome-why: "--follows does not carry the board over and create said nothing about the board, so follow-ups piled up on the wrong one unnoticed"
 outcome-resolves: "1: followsAcrossBoards on stderr, --json too, parent's board read from its ref; 2: [board x] in the Created line; 3: worker, bughunt, dispatcher, signoff, acceptance, jaira skills and testing lane; 4: core/release/notes/K58ZK7.md. Checked: errors (unloadable parent gives no note, ticket is written), input (explicit default, one board, no parent, stale parent file); concurrency and permissions unchanged"
-review-summary: none
-review-gaps: "followsAcrossBoards reads the board off the ticket instead of taking it as a parameter; the unrunnable 'jaira set' hint is gone; kept the skills' sentence repeated per file, each is loaded on its own"
-hunt-verdict: "fail: the 'jaira set' line in the note cannot run while the ticket is only on its ref; the parent's board is read from a possibly stale file"
-test-verdict: "fail: suite not run on this round, stopped for the fix; DoD 1-4 seen in the built binary, bad --follows exits 5 and bad --board exits 2 with nothing written, two parallel creates both land"
+review-summary: "jaira create now ends its 'Created' line with [board <name>] when the repository has more than one board. When the new ticket sits on another board than the ticket it follows, create also prints one line on stderr naming both boards, and 'because no --board was given' when it fell back to today's board; this appears with --json and when the link came from the branch name too. The followed ticket's board is read from its ref when the local file is older. Where a ticket lands is unchanged: --follows never carried the board over. Worker, dispatcher, bughunt, signoff, acceptance and jaira skills and the testing lane tell agents to pass --board by subject; help, docs/COMMANDS.md and the release note say the same."
+review-gaps: |-
+  note: limit: create does not compare the subject with the board descriptions; it only names the boards, as the ticket's decision note says
+  note: limit: the cockpit and the terminal board still file a follow-up on the parent's board, on purpose, because a person chooses there
+  note: elsewhere: internal/cli/tickets.go:445 a tag file that cannot be read makes create exit 1 after the ticket was written, without naming it, so a retry files a duplicate; there before this change
+hunt-verdict: "pass: bughunt done at b791c5cdc, 0 findings in the follow-up hunt (that hunter had read the ticket, so not blind; the first one found 3, 2 of them fixed), 1 pre-existing left as a note for the person"
+test-verdict: "pass: whole suite green (RC=0, without -race: nothing concurrent changed), vet and shipped-history --check green, DoD 1-4 verified in the tree; built binary: board named, stderr note with and without --json, bad --follows exits 5 and bad --board exits 2 with nothing written, two parallel creates both land"
 round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+review-verdict: "accept: all four criteria are met; no defect found in the change; tests of the touched packages pass and the printed lines were checked in a scratch repository"
+review-round: 2
+review-check: |-
+  1. In the worktree of branch feat/k58zk7 run: go build -o /tmp/jk58 ./cmd/jaira  -> no output
+  2. Make a scratch repository: mkdir /tmp/k58 && cd /tmp/k58 && git init -q && /tmp/jk58 init
+  3. Give it a second board: mkdir -p .jaira/boards/docs/lanes && cp .jaira/lanes/*.md .jaira/boards/docs/lanes/
+  4. /tmp/jk58 create Handbook --board docs  -> the first line ends with [board docs]; copy the six-character id in it
+  5. /tmp/jk58 create Bug --follows <that id>  -> one line says the new ticket is on board default because no --board was given, and that <that id>, which it follows, is on docs; the Created line ends with [board default]
+  6. /tmp/jk58 create Bug2 --follows <that id> --board docs  -> [board docs], and no line about two boards
+  7. rm -r .jaira/boards && /tmp/jk58 create Bug3  -> the Created line names no board
+  8. Clean up: cd / && rm -rf /tmp/k58 /tmp/jk58
+review-verdict-gaps: |-
+  note: limit: create does not compare the subject with the board descriptions; it only names the boards, as the ticket's decision note says
+  note: limit: the cockpit and the terminal board still file a follow-up on the parent's board, on purpose, because a person chooses there
+  note: elsewhere: internal/cli/tickets.go:445 a tag file that cannot be read makes create exit 1 after the ticket was written, without naming it, so a retry files a duplicate; there before this change
 ---
 
 # create --follows puts a follow-up on its parent's board, so code findings pile up on a docs board
@@ -70,3 +91,14 @@ back-count: 1
 - **2026-12-23 21:54 · Sascha** — hunt report: 3 findings, 2 of them change (1 blocker), all as notes on K58ZK7 | read whole: internal/cli/tickets.go, internal/cli/boards_test.go, core/lane/boards.go; of the skills, testing lane, COMMANDS.md, release note and shipped.sha256 only the ticket's hunks, hashes checked against the files | not checked: the rest of package internal/cli was not read whole, only the called parts of root.go and refs.go; the hunter ran 'jaira show' in parallel with loading the skill and saw the goal, the start of the context and two ticked DoD items, so this hunt was not fully blind
 - **2026-12-23 21:54 · Sascha** — bughunt: done at e919509f3 - 3 findings (2 change, 1 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/testing.md core/lane/builtin/27-testing.md core/release/notes/K58ZK7.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/testing.a997dfd38061eb25.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/boards_test.go internal/cli/tickets.go
 - **2026-12-23 21:55 · Sascha** — decision (worker): der Hinweis nennt nur noch die Tatsache, kein 'jaira set'-Kommando: auf einem Board mit Remote liegt das neue Ticket nur auf seinem Ref, das Kommando verlangte erst ein pull samt claim. Board des Parents kommt aus s.Newest. Der pre-existing Fund (create scheitert nach dem Schreiben, ohne das Ticket zu nennen) bleibt als Notiz fuer die Person, kein eigenes Ticket.
+- **2026-12-23 21:56 · Sascha** — waiting: zweite Jagd (Subagent) und volle Suite (Hintergrundlauf) since 22:56
+- **2026-12-23 22:05 · Sascha** — hunt report: 0 findings | read only as a diff since e919509f3: internal/cli/tickets.go, internal/cli/boards_test.go, core/release/notes/K58ZK7.md, with the functions they call (Store.Load, Store.Newest, lane.BoardOf); nothing read whole, no new file; ran: go test ./internal/cli -run TestCreate -count=3 (exit 0), and a built binary in a scratch repo with a bare remote: stale parent file, parent only on its ref, explicit --board docs and default, all correct | not blind: the hunter ran 'jaira show' in parallel with loading the skill and saw the whole ticket, earlier findings and decisions included; not checked: full suite
+- **2026-12-23 22:05 · Sascha** — bughunt: done at b791c5cdc - 0 findings (0 change, 0 pre-existing) in 3 modules, follow-up hunt since e919509f3; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/testing.md core/lane/builtin/27-testing.md core/release/notes/K58ZK7.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/testing.a997dfd38061eb25.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/boards_test.go internal/cli/tickets.go
+- **2026-12-23 22:06 · Sascha** — waiting: review (eigener Tab, run-lane.sh) since 23:06
+- **2026-12-23 22:11 · Sascha** — review: done at b791c5cdc
+- **2026-12-23 22:12 · Sascha** — report: jaira create names the board and says on stderr when a follow-up is on another board than its parent; skills and testing lane choose the board by subject; branch pushed | signoff, context 167k of 1000k, cache warm 60 min | open: acceptance by a person; one pre-existing fault (create exits 1 after writing the ticket without naming it) has no ticket yet
+- **2026-12-23 22:22 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: create does not compare the subject with the board descriptions; it only names the boards, as the ticket's decision note says
+- note: limit: the cockpit and the terminal board still file a follow-up on the parent's board, on purpose, because a person chooses there
+- note: elsewhere: internal/cli/tickets.go:445 a tag file that cannot be read makes create exit 1 after the ticket was written, without naming it, so a retry files a duplicate; there before this change
+- **2026-12-23 22:22 · Sascha** — cockpit: accepted by the person, signoff -> done
