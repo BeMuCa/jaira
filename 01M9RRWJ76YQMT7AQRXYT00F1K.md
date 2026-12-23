@@ -31,7 +31,7 @@ related: []
 follows: 01M857RDEP36JX7Y3S52WFHPZT
 commits: []
 created-at: 2026-12-13T22:37:59Z
-updated-at: 2026-12-23T17:10:44Z
+updated-at: 2026-12-23T17:10:47Z
 updated-by: Berk
 outcome-what: "Graph view reworked per Berk 15.12.: boxes ~70% larger with arrows meeting every box mid-line, one block per agent without a cap (rows only when height runs out), no text under the graph except the setting confirmation over the keys, G only (v gone), person lane as stick-figure detour above the row, Ideas stacked over Backlog, boxes show count and agents only"
 outcome-why: "Berk looked at 135bd9725 on 15.12.2026: too small, arrows off-centre, agent cap of 3, useless text under the graph, ticket lists without run state"
@@ -89,7 +89,8 @@ review-verdict-gaps: "edge core/release/notes/WFHPZT.md:2 (unreleased, other tic
   proof: internal/tui/graph.go handleRows and pipelineStep.handles removed; TestGraphBoxesShowOnlyCountAndAgents
 - [x] Alle Kaesten sind gleich breit: so breit wie der laengste Lane-Name des Boards plus Rahmen, nicht mehr (Berk 23.12., ersetzt die Breite aus 10); Test
   proof: internal/tui/graph.go boxWidth/layoutGraph; internal/tui/graph_test.go TestGraphBoxesAreAsWideAsTheLongestName
-- [ ] Die Kaesten sind halb so hoch wie in b6550b33 (13 -> 7 Zeilen, Agenten-Block 5 -> 3), Pfeile treffen weiter die Mitte (Berk 23.12., ersetzt die Hoehe aus 10); Test
+- [x] Die Kaesten sind halb so hoch wie in b6550b33 (13 -> 7 Zeilen, Agenten-Block 5 -> 3), Pfeile treffen weiter die Mitte (Berk 23.12., ersetzt die Hoehe aus 10); Test
+  proof: internal/tui/graph.go graphSizes/stackedH; internal/tui/graph_test.go TestGraphBoxesAreHalfAsTall, TestGraphArrowsMeetBoxesInTheMiddle
 
 ## Options
 
