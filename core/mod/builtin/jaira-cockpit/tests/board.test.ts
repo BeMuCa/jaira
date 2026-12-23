@@ -557,6 +557,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'git' && args[0] === 'rev-parse' && args[1] === '--abbrev-ref') return w.originHead === undefined ? { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } } : ok(`${w.originHead}\n`)
     if (cmd === 'git' && args[0] === 'rev-parse') return ok('/repo/.git\n')
     if (cmd === 'git' && args[0] === '--exec-path') return ok('C:\\Program Files\\Git\\mingw64\\libexec\\git-core\n')
+    if (cmd === 'git' && args[0] === 'ls-files') return ok((w.branchLogbook ?? '').replaceAll('\n', '\0'))
     if (cmd === 'git' && args[0] === 'ls-tree') return ok(w.branchLogbook ?? '')
     if (cmd === 'git' && args[0] === 'worktree') return ok(w.worktrees ?? WORKTREES)
     if (cmd === 'git' && args[0] === 'merge-base' && args[1] === '--is-ancestor') {
@@ -7239,6 +7240,19 @@ describe('a repository with several boards', () => {
     expect(pull(w)).toEqual([])
     expect(w.toasts.at(-1)).toBe('MG677R accepted; no pull request for feat/mg677r yet: V1V1V1 (video) not in done')
   })
+
+  for (const isOnDisk of [true, false]) {
+    test(`Accept with a ticket jaira cannot read, its logbook file ${isOnDisk ? 'on disk in the branch\'s worktree: the pull request opens' : 'on the branch and gone from its worktree, as after a restore: none opens'}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      w.tickets = [SIGNOFF]
+      w.branchLogbook = '.jaira/logbook/alex-20261222/01M21PJ9TQZGG6XTHCPAXXXXXX-intro.md\n'
+      w.showFails = { XXXXXX: { exitCode: 5, stderr: 'not found' } }
+      w.files.set('/.worktrees/repo-mg677r', '')
+      if (isOnDisk) w.files.set(`/.worktrees/repo-mg677r/${w.branchLogbook.trim()}`, '')
+      await accept($, w, 'XXXXXX')
+      expect(pull(w)).toHaveLength(isOnDisk ? 1 : 0)
+    })
+  }
 
   test('Accept holds for a ticket restored and open again, though the branch still has its logbook file', async ($, on) => {
     const w = world(on, { herdr: true })
