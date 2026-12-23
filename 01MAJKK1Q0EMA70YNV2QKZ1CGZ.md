@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-23T23:25:52Z
+updated-at: 2026-12-23T23:25:54Z
 updated-by: Sascha
 ---
 
@@ -31,6 +31,7 @@ updated-by: Sascha
 ## Definition of Done
 
 - [ ] Karte mit ok / fix / ticket je Notiz, Textfeld und Execute; Vorauswahl, Zeile vor dem Knopf und Weigerungen folgen executionOf des Cockpits; Test an denselben Beispielen
+- [ ] Execute wird nur mit gueltiger Unterschrift eines registrierten Passkeys angenommen, Nutzerpruefung (Face ID) verlangt; Tests: ohne, falscher Schluessel, falscher Host, ohne Nutzerpruefung
 
 ## Options
 
