@@ -760,7 +760,6 @@ describe('waiting for you', () => {
     // Not the first Box: Claude Code 2.1.329 mounts the band inside one of its own.
     expect((await ui.findAll({ type: 'Box' })).some(x => x.props.borderStyle === 'round')).toBe(true)
     expect(await ui.find({ type: 'Text', text: 'jaira-cockpit' })).toBeDefined()
-    expect((await ui.find({ text: 'Waiting for you' }))).toBeDefined()
     expect((await ui.find({ type: 'Text', text: /MG677R \| signoff \| DoD/ }))).toBeDefined()
     expect((await ui.find({ type: 'Text', text: /K7P2QX \| human/ }))).toBeDefined()
     // The verdict is a press on Verdict away, not in the row.
@@ -1070,11 +1069,40 @@ describe('waiting for you', () => {
     await w.clock.settle()
     expect(await executeLabel(pane)).toEqual({ label: 'Execute', text: 'Execute', dim: false })
     expect(w.toasts.filter(x => x.includes('still at work'))).toEqual(['MG677R: Execute still at work after 20 s - it takes a press again; look at the ticket before you press once more'])
-    // The late end says nothing more.
+    expect(await drawn($)).toContain('still at work')
+    // The late end says nothing more, and takes the line off the band.
     await release(w)
     await release(w)
     expect(w.toasts.filter(x => x.includes('still at work'))).toHaveLength(1)
+    expect(await drawn($)).not.toContain('still at work')
   })
+
+  for (const [where, after] of [['in done', [{ ...SIGNOFF, status: 'done' }, HUMAN]], ['filed away', [HUMAN]]] as const) {
+    test(`still at work leaves the band once the ticket is ${where}, though the step never ends (DY4JXP)`, async ($, on) => {
+      const w = world(on)
+      w.held = []
+      await startSession($)
+      const pane = await quietly($, await $.ui.mount(BAND), 'MG677R', w)
+      void pane.press({ key: 'execute-MG677R' })
+      await w.clock.advance(20_000)
+      await w.clock.settle()
+      expect(await drawn($)).toContain('MG677R: Execute still at work')
+      // Still in signoff at the next look: it stays.
+      await w.clock.advance(60_000)
+      await w.clock.settle()
+      expect(await drawn($)).toContain('MG677R: Execute still at work')
+      w.tickets = [...after]
+      await w.clock.advance(60_000)
+      await w.clock.settle()
+      expect(await drawn($)).not.toContain('still at work')
+      // The step ends with the test, or it goes on in an engine that is gone.
+      const go = w.held!
+      w.held = undefined
+      go.forEach(f => f())
+      await w.clock.settle()
+      await pane.unmount()
+    })
+  }
 
   // M5JSE9: a person's lane mid-board accepts into the lane after it, and the
   // pane says where, so nobody reads the press as done.
@@ -1323,6 +1351,24 @@ describe('waiting for you', () => {
     expect(JSON.stringify(ui)).toContain('T8QS1Y 1 (1 by rule)')
     await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(JSON.stringify(await $.ui.render(BAND))).not.toContain('Held back:')
+  })
+
+  test('held tickets stay on one line: as many as the width takes, the rest behind a button to the Reports list (DY4JXP)', async ($, on) => {
+    // The band counts a day from its own clock, near zero here.
+    const held = (n: number) => Array.from({ length: n }, (_, i) => ({ at: new Date(900_000 + i).toISOString(), origin: 'peer', session: 's1', text: `x${i}`, held: true }))
+    const w = world(on, { store: Object.fromEntries(['AA11AA', 'BB22BB', 'CC33CC', 'DD44DD'].map(id => [`report:/repo:${id}`, held(3)])) })
+    await startSession($)
+    for (const [bodyColumns, shown] of [[195, 3], [115, 3], [75, 2], [40, 1]] as const) {
+      const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns } } as never)
+      const buttons = (await ui.findAll({ type: 'Button' })).map(b => b.props.label as string)
+      const row = [...buttons.filter(l => / by rule/.test(l)), ...buttons.filter(l => /^\+\d+ more$/.test(l))]
+      expect(row).toHaveLength(shown + 1)
+      expect(row.at(-1)).toBe(`+${4 - shown} more`)
+      if (shown > 1) expect('Held back: '.length + row.reduce((n, l) => n + l.length + 4, 0)).toBeLessThanOrEqual(bodyColumns - 4)
+      if (shown === 1) await ui.press({ key: 'held-more' })
+      await ui.unmount()
+    }
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-ticket', title: 'Reports' })
   })
 
   // DWWQMQ: what the rules leave unclear, Haiku reads - once the person's settings say so.
@@ -2018,7 +2064,7 @@ describe('waiting for you', () => {
     expect(ran(w, 'herdr', 'tab', 'close')).toEqual([['herdr', 'tab', 'close', 'w1:t5', '@/repo']])
   })
 
-  test('only the person\'s own and nobody\'s tickets get buttons and count; the teammates\' sit in one line that opens', async ($, on) => {
+  test('only the person\'s own and nobody\'s tickets get buttons and count; the teammates\' sit in one line of the Overview that opens', async ($, on) => {
     const w = world(on)
     w.me = { identity: 'Alexander Sacharov', aliases: ['Alexander Sacharov', 'alex@example.org'] }
     w.tickets = [
@@ -2035,9 +2081,12 @@ describe('waiting for you', () => {
     expect(await ui.find({ key: 'acceptance-AB12CD' })).toBeDefined()
     expect(await ui.find({ key: 'acceptance-EF34GH' })).toBeUndefined()
     expect(await ui.find({ key: 'discuss-K7P2QX' })).toBeUndefined()
-    expect((await ui.find({ key: 'theirs' }))?.props.label).toBe('2 waiting for Berk, Carla')
-    await ui.press({ key: 'theirs' })
-    const open = await $.ui.mount(BAND)
+    expect(await drawn($)).not.toContain('Berk')
+    await ui.press({ key: 'overview' })
+    const open = await $.ui.mount(OVERVIEW)
+    expect((await open.find({ key: 'overview-theirs' }))?.props.label).toBe('2 waiting for Berk, Carla')
+    expect(await open.find({ type: 'Text', text: /EF34GH/ })).toBeUndefined()
+    await open.press({ key: 'overview-theirs' })
     expect(await open.find({ type: 'Text', text: /EF34GH \| signoff \| Berk/ })).toBeDefined()
     // A teammate's ticket: talked through, never accepted or given back from here.
     expect(await open.find({ key: 'discuss-K7P2QX' })).toBeDefined()
@@ -2053,8 +2102,10 @@ describe('waiting for you', () => {
     w.tickets = [SIGNOFF, { ...HUMAN, assignee: 'Carla' }, WORKING]
     w.tabs = [{ tab_id: 'w1:t5', label: 'K7P2QX/discuss', agent_status: 'idle' }]
     await startSession($)
-    await (await $.ui.mount(BAND)).press({ key: 'theirs' })
-    await (await $.ui.mount(BAND)).press({ key: 'discuss-K7P2QX' })
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    const pane = await $.ui.mount(OVERVIEW)
+    await pane.press({ key: 'overview-theirs' })
+    await pane.press({ key: 'discuss-K7P2QX' })
     await w.clock.advance(60_000)
     await w.clock.advance(60_000)
     expect(ran(w, 'herdr', 'tab', 'close')).toEqual([])
@@ -2068,7 +2119,8 @@ describe('waiting for you', () => {
     w.tickets = [{ ...SIGNOFF, assignee: 'Berk' }, HUMAN, WORKING]
     await startSession($)
     expect(await headLine($)).toBe('0 worker | 0 review | 2 waiting for you | 5h 34%')
-    expect(await (await $.ui.mount(BAND)).find({ key: 'theirs' })).toBeUndefined()
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(await (await $.ui.mount(OVERVIEW)).find({ key: 'overview-theirs' })).toBeUndefined()
   })
 
   test('+N more opens every waiting ticket with its buttons, and show fewer closes them again', async ($, on) => {
@@ -2094,7 +2146,7 @@ describe('waiting for you', () => {
     expect(await closed.find({ key: 'more' })).toBeDefined()
   })
 
-  test('the band reads top down: head, notice, waiting for you, decisions, the teammates\' tickets, the session line', async ($, on) => {
+  test('the band reads top down: head, notice, waiting for you, decisions, the session line - with no blank line between', async ($, on) => {
     const w = world(on, { herdr: true })
     w.me = { identity: 'Alexander Sacharov', aliases: ['Alexander Sacharov'] }
     const BERK = { ...SIGNOFF, handle: 'EF34GH', assignee: 'Berk' }
@@ -2114,29 +2166,13 @@ describe('waiting for you', () => {
     await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
     w.usage.tokens = 80_000
     await answer($)
-    await (await $.ui.mount(BAND)).press({ key: 'theirs' })
     const band = await drawn($)
-    const at = ['jaira-cockpit', 'MG677R accepted', 'Waiting for you', 'AB12CD | signoff', 'K7P2QX | decided', '1 waiting for Berk', 'EF34GH | signoff | Berk', 'context 80k'].map(part => band.indexOf(part))
+    expect(band).not.toContain('Berk')
+    const boxes = await (await $.ui.mount(BAND)).findAll({ type: 'Box' })
+    expect(boxes.filter(b => (b.props as { marginTop?: number }).marginTop !== undefined)).toEqual([])
+    const at = ['jaira-cockpit', 'MG677R accepted', 'AB12CD | signoff', 'K7P2QX | decided', 'context 80k'].map(part => band.indexOf(part))
     expect(at.every(i => i >= 0)).toBe(true)
     expect(at).toEqual([...at].sort((a, b) => a - b))
-  })
-
-  test('opened by +N more, the person\'s own tickets still sit above the teammates\'', async ($, on) => {
-    const w = world(on)
-    w.me = { identity: 'Alexander Sacharov', aliases: ['Alexander Sacharov'] }
-    const own = ['MG677R', 'AB12CD', 'CD34EF', 'GH56JK']
-    w.tickets = [...own.map(handle => ({ ...SIGNOFF, handle })), { ...SIGNOFF, handle: 'QR34ST', assignee: 'Berk' }]
-    await startSession($)
-    await (await $.ui.mount(BAND)).press({ key: 'more' })
-    await (await $.ui.mount(BAND)).press({ key: 'theirs' })
-    const band = await drawn($)
-    const theirs = band.indexOf('1 waiting for Berk')
-    for (const id of own) {
-      expect(band.indexOf(id)).toBeGreaterThanOrEqual(0)
-      expect(band.indexOf(id)).toBeLessThan(theirs)
-    }
-    expect(band.indexOf('show fewer')).toBeLessThan(theirs)
-    expect(band.indexOf('QR34ST | signoff | Berk')).toBeGreaterThan(theirs)
   })
 
   test('a ticket nobody explained yet offers no explanation to read', async ($, on) => {
@@ -2623,7 +2659,7 @@ describe('the head of every pane', () => {
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     const pane = await $.ui.mount(OVERVIEW)
     const { left, width } = await headOf(pane, 'overview-top-row')
-    expect(left).toEqual(['Queue', 'Log', 'Workers'])
+    expect(left).toEqual(['Queue', 'Log', 'Workers', 'Reports'])
     expect(width).toBeLessThanOrEqual(80)
   })
 
@@ -2652,7 +2688,7 @@ describe('the head of every pane', () => {
       const pane = await open()
       await first(pane as never, `${name}-head`)
       const { left, width } = await headOf(pane as never, `${name}-head`)
-      expect(left).toEqual([])
+      expect(left).toEqual(name === 'ticket' ? ['Back to list'] : [])
       expect(width).toBeLessThanOrEqual(80)
       await pane.press({ key: `${name}-close` })
       expect(w.closed.at(-1)).toBe(id)
@@ -2668,7 +2704,6 @@ describe('the head of every pane', () => {
     const panes: [string, unknown, string][] = [
       ['acceptance', ACCEPT('Acceptance of MG677R'), 'cockpit-acceptance'],
       ['explanation', EXPLANATION('Explanation of MG677R'), 'cockpit-explanation'],
-      ['ticket', { plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Ticket MG677R', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } }, 'cockpit-ticket'],
     ]
     for (const [name, element, id] of panes) {
       const pane = await $.ui.mount(element as never)
@@ -5886,6 +5921,157 @@ describe('metrics and the pane', () => {
   })
 })
 
+// DY4JXP: the Reports window, opened from the Overview.
+const REPORTS = { plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Reports', isFocused: true, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never
+
+describe('the Reports window (DY4JXP)', () => {
+  const SETTINGS = '/home/a/.jaira/settings.json'
+  type Kept = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; translated?: { language: string; text: string } }
+  const kept = (minute: number, text: string, more: Partial<Kept> = {}): Kept => ({ at: `2026-12-23T09:${String(minute).padStart(2, '0')}:00.000Z`, origin: 'peer', session: 's1', text, ...more })
+  const KEY = (id: string) => `report:/repo:${id}`
+  const reportsOf = (w: World, id: string) => w.store.get(KEY(id)) as Kept[]
+  const labels = async (pane: { findAll: (q: { type: 'Button' }) => Promise<{ props: Record<string, unknown> }[]> }) => (await pane.findAll({ type: 'Button' })).map(b => b.props.label)
+  const text = async (pane: { find: (q: { type: 'Box' }) => Promise<{ text: string } | undefined> }) => (await pane.find({ type: 'Box' }))!.text
+  const said = (x: string) => JSON.stringify([x])
+  async function open($: Test$) {
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    const overview = await $.ui.mount(OVERVIEW)
+    await overview.press({ key: 'overview-reports' })
+    await overview.unmount()
+    return $.ui.mount(REPORTS)
+  }
+  const TWO = {
+    [KEY('MG677R')]: [kept(30, 'third, line one\nline two'), kept(10, 'first', { seen: true })],
+    [KEY('K7P2QX')]: [kept(20, 'second', { held: true, seen: true })],
+  }
+
+  test('the button is there with nothing kept, on every tab and on a board that cannot be read', async ($, on) => {
+    const w = world(on)
+    const pane = await open($)
+    expect(w.opened.at(-1)).toEqual({ id: 'cockpit-ticket', title: 'Reports', focus: true })
+    expect(await text(pane)).toContain('No agent reports kept for this project yet.')
+    expect(await labels(pane)).toEqual(['Close'])
+    const overview = await $.ui.mount(OVERVIEW)
+    for (const tab of ['log', 'workers', 'queue']) {
+      await overview.press({ key: `overview-tab-${tab}` })
+      expect(await overview.find({ key: 'overview-reports' })).toBeDefined()
+    }
+    w.listFails = true
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(await overview.find({ key: 'overview-reports' })).toBeDefined()
+  })
+
+  test('lists the tickets, newest first, read ones too; a ticket shows its reports and leads back', async ($, on) => {
+    const w = world(on, { store: TWO })
+    const pane = await open($)
+    expect(await labels(pane)).toEqual(['All reports', 'Close', 'MG677R', 'K7P2QX'])
+    expect(await text(pane)).toContain('2 reports, 1 new, last 2026-12-23 09:30')
+    expect(await text(pane)).toContain('1 report, last 2026-12-23 09:20')
+    // The list alone reads nothing.
+    expect(reportsOf(w, 'MG677R')[0]!.seen).toBeUndefined()
+    await pane.press({ key: 'reports-MG677R' })
+    const one = await text(pane)
+    expect(one).toContain('third, line one\nline two')
+    expect(one.match(/ · new/g)).toHaveLength(1)
+    expect(one).not.toContain('second')
+    expect(reportsOf(w, 'MG677R').every(r => r.seen)).toBe(true)
+    await pane.press({ key: 'reports-back' })
+    expect(await labels(pane)).toEqual(['All reports', 'Close', 'MG677R', 'K7P2QX'])
+    expect(await text(pane)).toContain('2 reports, last')
+  })
+
+  test('all reports, newest first across tickets, ten at a time; only what was shown is read', async ($, on) => {
+    const many = Array.from({ length: 9 }, (_, i) => kept(59 - i, `m${i}.`))
+    const w = world(on, { store: { ...TWO, [KEY('T8QS1Y')]: many } })
+    const pane = await open($)
+    await pane.press({ key: 'reports-all' })
+    const all = await text(pane)
+    const at = ['m0.', 'm8.', 'third'].map(x => all.indexOf(x))
+    expect(at.every(i => i >= 0)).toBe(true)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    expect(all).not.toContain('second')
+    expect(all).toContain('MG677R · ')
+    await pane.press({ key: 'reports-older' })
+    const more = await text(pane)
+    expect(more.indexOf('second')).toBeGreaterThan(more.indexOf('third'))
+    expect(more).toContain('first')
+    // What the first ten showed as new still is, one page on.
+    expect(more.match(/ · new/g)).toHaveLength(10)
+    expect(await pane.find({ key: 'reports-older' })).toBeUndefined()
+    expect(reportsOf(w, 'T8QS1Y').every(r => r.seen)).toBe(true)
+  })
+
+  test('Translate asks only when pressed, once per report, keeps the lines, and goes back to the original', async ($, on) => {
+    const w = world(on, { store: TWO })
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Русский' }))
+    w.model = said('перевод, раз\nдва')
+    const pane = await open($)
+    await pane.press({ key: 'reports-MG677R' })
+    expect(w.modelCalls).toBe(0)
+    await pane.press({ key: 'reports-translate' })
+    expect(w.modelCalls).toBe(2)
+    expect(w.prompts.at(-1)).toContain('into Русский')
+    expect(await text(pane)).toContain('перевод, раз\nдва')
+    expect(await text(pane)).not.toContain('third')
+    expect((await pane.find({ key: 'reports-translate' }))?.props.label).toBe('Original')
+    await pane.press({ key: 'reports-translate' })
+    expect(await text(pane)).toContain('third, line one')
+    // All reports: only the one not translated yet is paid for.
+    await pane.press({ key: 'reports-back' })
+    await pane.press({ key: 'reports-all' })
+    expect(await text(pane)).toContain('third, line one')
+    await pane.press({ key: 'reports-translate' })
+    expect(w.modelCalls).toBe(3)
+    expect(reportsOf(w, 'MG677R')[0]).toMatchObject({ text: 'third, line one\nline two', seen: true, translated: { language: 'Русский' } })
+  })
+
+  test('pressed off and on again while the model is asked: the call that is out is waited for, not paid twice', async ($, on) => {
+    const w = world(on, { store: TWO })
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+    w.model = said('zweiter')
+    w.modelHeld = []
+    const pane = await open($)
+    await pane.press({ key: 'reports-K7P2QX' })
+    void pane.press({ key: 'reports-translate' })
+    await w.clock.settle()
+    expect((await pane.find({ key: 'reports-translate' }))?.props.label).toBe('translating…')
+    await pane.press({ key: 'reports-translate' })
+    expect(await text(pane)).toContain('second')
+    void pane.press({ key: 'reports-translate' })
+    await w.clock.settle()
+    expect(w.modelHeld).toHaveLength(1)
+    w.modelHeld.shift()!()
+    await w.clock.settle()
+    expect(await text(pane)).toContain('zweiter')
+    expect(w.modelCalls).toBe(1)
+  })
+
+  test('no language set: no Translate', async ($, on) => {
+    const w = world(on, { store: TWO })
+    const pane = await open($)
+    await pane.press({ key: 'reports-MG677R' })
+    expect(await labels(pane)).toEqual(['Back to list', 'Close'])
+    expect(w.modelCalls).toBe(0)
+  })
+
+  test('a translation that fails leaves the original and says so; the next press asks again', async ($, on) => {
+    const w = world(on, { store: TWO })
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+    w.model = 'no array'
+    const pane = await open($)
+    await pane.press({ key: 'reports-K7P2QX' })
+    await pane.press({ key: 'reports-translate' })
+    expect(await text(pane)).toContain('One report could not be translated and stands here as written.')
+    expect(await text(pane)).toContain('second')
+    expect((await pane.find({ key: 'reports-translate' }))?.props.label).toBe('Translate')
+    w.model = said('zweiter')
+    await pane.press({ key: 'reports-translate' })
+    expect(await text(pane)).toContain('zweiter')
+    expect(await text(pane)).not.toContain('could not be translated')
+  })
+})
+
 const OVERVIEW = { plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-overview', props: { title: 'Board overview', isFocused: true, bodyColumns: 160, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never
 
 // An instant `days` before the test clock's now, as jaira writes it.
@@ -5929,7 +6115,7 @@ describe('the overview', () => {
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     // Queue is the open tab: one section beneath the other, each heading a fold button with its count.
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Close', '▾ In work (1)', '▾ Queue (1)', '▾ Put back (2)'])
+    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', '▾ In work (1)', '▾ Queue (1)', '▾ Put back (2)'])
     expect((await pane.findAll({ type: 'Box' })).filter(b => 'width' in b.props)).toEqual([])
     expect(texts).not.toContain('Created and put back, last 7 days')
     expect(texts).toContain('T8QS1Y | in-progress | filter')
@@ -6090,7 +6276,7 @@ describe('the overview', () => {
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     const pane = await $.ui.mount(OVERVIEW)
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels.slice(4)).toEqual(['▾ Owed after done (1)', '▾ In work (1)', '▾ Queue (0)', '▾ Put back (0)'])
+    expect(labels.slice(5)).toEqual(['▾ Owed after done (1)', '▾ In work (1)', '▾ Queue (0)', '▾ Put back (0)'])
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     expect(texts).toContain('D1D1D1 | done | finished')
     expect(texts).toContain('  Alex: upload the video; announce it')
@@ -6207,7 +6393,7 @@ describe('the overview', () => {
     expect(await pane.find({ key: 'overview-people-all' })).toBeUndefined()
     await pane.press({ key: 'overview-tab-log' })
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Close', 'All', 'Alex', 'Berk', 'Carla', 'All', 'backlog'])
+    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', 'All', 'Alex', 'Berk', 'Carla', 'All', 'backlog'])
     // A name button is drawn in that person's colour.
     expect((await pane.find({ type: 'Text', text: /^Berk$/ }))?.props.color).toBeDefined()
     const handles = async () => (await pane.findAll({ type: 'Text', text: LOG_LINE })).map(x => x.text.replace(LOG_LINE, '').slice(0, 6))
@@ -6430,7 +6616,7 @@ describe('the overview', () => {
       expect(await pane.find({ key: 'overview-close-frame' })).toBeUndefined()
       expect(await pane.find({ key: `overview-tab-${tab}-frame` })).toBeUndefined()
       const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-      expect(labels.slice(0, 4)).toEqual(['Queue', 'Log', 'Workers', 'Close'])
+      expect(labels.slice(0, 5)).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close'])
       // The open tab, and only it, is the primary button; the others are
       // dimmed. Close is never a tab.
       for (const other of ['queue', 'log', 'workers']) {

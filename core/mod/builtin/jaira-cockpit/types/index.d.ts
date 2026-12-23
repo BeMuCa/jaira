@@ -52,8 +52,17 @@ declare module 'claude-code' {
       // person: ...'), open on the ticket the Acceptance pane shows, each
       // with whether the person ticked it there (board.ts SeenItem).
       seen: { id: string; items: { n: number; text: string; checked: boolean }[] } | null
-      // The ticket the pane shows.
+      // What the Reports window shows: a ticket, '*' for every ticket's
+      // reports, null for the list of tickets.
       paneTicket: string | null
+      // The window's reports as it was opened on this view: how many of all
+      // tickets' it shows, and which nobody had read before (filter.ts
+      // reportId).
+      reportsView: { shown: number; fresh: string[] }
+      // Its Translate: the person's language, read when it opened (none: no
+      // button); whether the translation is shown, a call is out, and how many
+      // reports the last press could not translate.
+      reportsShown: { language?: string; on: boolean; busy: boolean; failed: number }
       // Moves once a minute, so the cache countdown redraws.
       minute: number
       // A newer jaira release the band offers Update and Dismiss for, with
@@ -67,6 +76,9 @@ declare module 'claude-code' {
       held: { id: string; n: number; byModel?: number }[]
       // The last thing a button did, shown under the band until the next.
       notice: string | null
+      // The ticket a notice speaks of while its Execute is at work, with the
+      // lane it was pressed in: once either is over, so is the notice.
+      noticeOf: { text: string; id: string; lane: string } | null
       // What the message pane shows: an error, or an explanation, whole.
       message: { title: string; text: string } | null
       // The explanation the explanation pane shows, with its ticket, and
