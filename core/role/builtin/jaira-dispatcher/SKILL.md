@@ -291,7 +291,9 @@ and nothing else:
 A `change` finding sends the ticket back to `in-progress` and the loop runs to
 silence again, with a new hunt before it leaves; a `pre-existing` one goes to
 the person as a note when it is the ticket's own subject, or into a ticket of
-its own with `--follows <id>` when it is not.
+its own with `--follows <id>` when it is not. Where `jaira boards` lists more
+than one board, pass `--board <name>` too: the board its subject belongs to, not
+the one the ticket it follows is on.
 
 ## Transports: a tab if Herdr is here, otherwise fall back
 

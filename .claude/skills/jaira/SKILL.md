@@ -51,7 +51,9 @@ jaira create "Retry the export on a dropped connection" \
 Without it a follow-up looks like an unrelated ticket, and the chain of why is
 gone. It must resolve to a real ticket, so a typo exits 5 rather than writing a
 dead link. `jaira show` and the board's detail pane display it, and it rides in
-`--json` as `follows`.
+`--json` as `follows`. It does not carry the board over: where `jaira boards`
+lists more than one, pass `--board <name>`, the board the new ticket's subject
+belongs to, not the one the ticket it follows is on.
 
 Write the `--context` yourself from the conversation that produced the ticket.
 That field is the whole point: it is what makes the ticket comprehensible later.

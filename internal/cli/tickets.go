@@ -186,6 +186,32 @@ func branchTicket(s *ticket.Store) (id, branch string) {
 	return "", ""
 }
 
+// followsAcrossBoards says that t was filed on another board than the ticket
+// it follows, or nothing. A follow-up does not inherit the board, since its
+// subject decides that, but a wrong one runs through lanes written for other
+// work, and nobody notices until they look at that board.
+func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, chosen bool) string {
+	if t.Follows == "" || len(lane.Boards(s.Root)) == 0 {
+		return ""
+	}
+	board := lane.BoardOf(t)
+	src, err := s.Load(t.Follows)
+	if err != nil {
+		return ""
+	}
+	src = s.Newest(src)
+	there := lane.BoardOf(src)
+	if there == board {
+		return ""
+	}
+	why := ""
+	if board == "" && !chosen {
+		why = " because no --board was given"
+	}
+	return fmt.Sprintf("jaira: %s is on board %s%s; %s, which it follows, is on %s",
+		ticket.Handle(t.ID), cmp.Or(board, lane.DefaultBoardName), why, ticket.Handle(src.ID), cmp.Or(there, lane.DefaultBoardName))
+}
+
 func newCreateCmd() *cobra.Command {
 	var (
 		title, goalV, contextV, assignee, laneID, tier, body, follows, parent, board string
@@ -220,7 +246,12 @@ after the first two.
 A new ticket belongs to nobody. Capturing and claiming are two acts, and the
 claim is what happens when someone pulls the ticket into work — moving an
 unassigned ticket assigns the mover. --mine is the opt-in for the case where you
-already know it is yours; --assignee wins over it.`,
+already know it is yours; --assignee wins over it.
+
+Where the repository has several boards, the confirmation names the one the
+ticket is on. --follows does not carry the board over: without --board a
+follow-up lands on today's board, and create says on stderr when the ticket it
+follows is on another one.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -422,6 +453,10 @@ already know it is yours; --assignee wins over it.`,
 			firePlugins("create", s, t, "", lanes)
 			targetLane, _ := lanes.Get(target)
 			skipped, emptyInputs := skippedByCreate(lanes, t, targetLane)
+			// On stderr, so an agent reading --json is told as well.
+			if note := followsAcrossBoards(s, t, cmd.Flags().Changed("board")); note != "" {
+				fmt.Fprintln(cmd.ErrOrStderr(), note)
+			}
 			if g.jsonOut {
 				payload := ticketJSON(t, lanes)
 				payload["on-ref-only"] = onRefOnly
@@ -447,7 +482,11 @@ already know it is yours; --assignee wins over it.`,
 			for _, n := range tagNotes {
 				fmt.Fprintln(cmd.OutOrStdout(), n)
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Created %s  %s\n", ticket.Handle(t.ID), t.Title)
+			onBoard := ""
+			if len(lane.Boards(s.Root)) > 0 {
+				onBoard = "  [board " + cmp.Or(board, lane.DefaultBoardName) + "]"
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Created %s  %s%s\n", ticket.Handle(t.ID), t.Title, onBoard)
 			if fromBranch != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "Follows %s, from branch %s; --follows %s leaves it off\n",
 					ticket.Handle(followsID), fromBranch, followsNone)

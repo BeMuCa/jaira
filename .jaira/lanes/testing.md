@@ -97,7 +97,9 @@ already and are no reason to send the ticket back. Every finding is marked:
   the note where it is, for the person who accepts the ticket to decide on
   (`dod --add` is their call, not yours); another subject — file it with
   `jaira create <title> --goal ... --context ... --dod ... --follows <handle>`
-  and say so in a note naming the new ticket.
+  and say so in a note naming the new ticket. Where `jaira boards` lists more
+  than one board, pass `--board <name>` too: the board its subject belongs to,
+  not the one this ticket is on.
 
 Then write `hunt-verdict`:
 

@@ -230,6 +230,9 @@ The follow-up for rule 2, ready to paste and naming the ticket it follows:
 jaira create "<what is still missing, as a fact>" --follows <id> --goal "<...>" --context "<the 🟡 rows, each in one line, and that <id> was accepted with them after two returns>" --dod "<...>" --assignee "<who owns <id>>"
 ```
 
+Where `jaira boards` lists more than one board, add `--board <name>` to that
+line: the board the follow-up's subject belongs to, not the one `<id>` is on.
+
 ## The report
 
 Per ticket: the status line, the table, the recommendation in bold, the two (or
