@@ -26,7 +26,7 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 		{posix, "/home/ann-old /home/ann_2 /home/ann.bak /home/ann@corp", "/home/ann-old /home/ann_2 /home/ann.bak /home/ann@corp"},
 		{posix, "/home/bob/x", "/home/bob/x"},
 		{posix, "/mnt/old/home/ann/x ./home/ann/x ~/home/ann $R/home/ann ${R}/home/ann", "/mnt/old/home/ann/x ./home/ann/x ~/home/ann $R/home/ann ${R}/home/ann"},
-		{posix, `a\n/home/ann/x //home/ann/x`, `a\n~/x /~/x`},
+		{posix, `a\n/home/ann/x {\"p\":\"/home/ann/x\"}`, `a\n~/x {\"p\":\"~/x\"}`},
 		{posix, "vscode://file/home/ann/x file://localhost/home/ann/x", "vscode://file~/x file://localhost~/x"},
 		{posix, "-I/home/ann/inc _/home/ann/x_ ^/home/ann$ /home/ann- _/home/ann_", "-I~/inc _~/x_ ^~$ ~- _~_"},
 		{posix, "/home/ann-/x /home/ann_/x a-I/home/ann a//home/ann", "/home/ann-/x /home/ann_/x a-I/home/ann a//home/ann"},
@@ -37,9 +37,9 @@ func TestHideHomeReplacesOnlyAWholePathStart(t *testing.T) {
 		{posix, `\\wsl.localhost\Ubuntu\home\ann\x \\wsl$\Ubuntu\home\ann`, `~\x ~`},
 		{posix, `\\wsl.localhost\Ubuntu\home\anna\x`, `\\wsl.localhost\Ubuntu\home\anna\x`},
 
-		{posix, "PATH=/usr/bin://home/ann/bin:/opt/x.y://home/ann see:_/home/ann/x_", "PATH=/usr/bin:/~/bin:/opt/x.y:/~ see:_~/x_"},
-		{windows, "see:_/c/Users/ann/x_ a: //c/Users/ann", "see:_~/x_ a: /~"},
-		{posix, "file:/home/ann file://home/ann/x", "file:~ file:/~/x"},
+		{posix, "file:///home/ann FILE:///home/ann/x", "file://~ FILE://~/x"},
+		{posix, "a **/home/ann** „/home/ann“ [x](/home/ann/x) |/home/ann| <b>x</b> 2>/home/ann/log #!/home/ann/sh", "a **~** „~“ [x](~/x) |~| <b>x</b> 2>~/log #!~/sh"},
+		{posix, "curl -d @/home/ann/x; ls /home/ann:/mnt /home/ann, /home/ann; '/home/ann'", "curl -d @~/x; ls ~:/mnt ~, ~; '~'"},
 		{"/root/ann", "/root/ann/x /root/x", "~/x /root/x"},
 
 		{windows, `C:\Users\ann\x`, `~\x`},
@@ -175,14 +175,22 @@ func TestAWriteLeavesWhatWasInTheTicketAlone(t *testing.T) {
 	}
 }
 
-// The host of a URL is no folder, whatever stands in front of the URL.
-func TestAURLIsLeftAlone(t *testing.T) {
-	for _, c := range []struct{ home, host string }{{"/home/ann", "home/ann"}, {`C:\Users\ann`, "c/Users/ann"}} {
-		for _, before := range []string{"http://", "curl https://", `"http://`, "(ftp://", "_http://", "url=git+ssh://", "a:http://", "`s3://", "HTTP://"} {
-			text := before + c.host + "/x"
-			if got := newHome(c.home).inText(text); got != text {
-				t.Errorf("home %s: %q became %q", c.home, text, got)
-			}
+// Text changed in silence is worse than a path left standing: what only might be
+// the home directory stays, a URL's host and a path behind a variable included.
+func TestWhatMayBeSomethingElseIsLeftAlone(t *testing.T) {
+	for _, c := range []struct{ home, in string }{
+		{"/home/ann", "http://home/ann/x"}, {"/home/ann", "curl -xhttp://home/ann/x"}, {"/home/ann", `\nhttp://home/ann/x`},
+		{"/home/ann", "https://web.archive.org/web/2020/http://home/ann/x"}, {"/home/ann", "profile://home/ann/x"},
+		{"/home/ann", "profile:///home/ann/x"}, {"/home/ann", "http://file/home/ann/x"}, {"/home/ann", "https://[::1]/home/ann/x"},
+		{"/home/ann", "http://wsl.localhost/Ubuntu/home/ann/x"}, {"/home/ann", "PATH=/usr/bin://home/ann/bin"}, {"/home/ann", "//home/ann/x"},
+		{"/home/ann", `"$ROOT"/home/ann/x`}, {"/home/ann", "'a b'/home/ann/x"}, {"/home/ann", "`pwd`/home/ann/x"}, {"/home/ann", "$(pwd)/home/ann"},
+		{"/home/ann", "<root>/home/ann/x"}, {"/home/ann", "*/home/ann/x"}, {"/home/ann", "a%/home/ann/x"}, {"/home/ann", "x?/home/ann/x"},
+		{"/home/ann", "/home/ann$SUFFIX/x"}, {"/home/ann", "/home/ann${N}"}, {"/home/ann", "/home/ann{a,b}"}, {"/home/ann", "/home/ann*"},
+		{"/home/ann", "/home/ann%20lee/x"}, {"/home/ann", `/home/ann\ lee/x`}, {"/home/ann", "/home/ann?x"}, {"/home/ann", "/home/ann+x"},
+		{`C:\Users\ann`, "http://c/Users/ann/x"}, {`C:\Users\ann`, "abc:/Users/ann"}, {`C:\Users\ann`, `"$R"/c/Users/ann`},
+	} {
+		if got := newHome(c.home).inText(c.in); got != c.in {
+			t.Errorf("home %s: %q became %q", c.home, c.in, got)
 		}
 	}
 }

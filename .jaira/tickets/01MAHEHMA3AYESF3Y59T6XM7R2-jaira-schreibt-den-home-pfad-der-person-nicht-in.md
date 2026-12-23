@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-23T12:38:16Z
-updated-at: 2026-12-23T13:39:38Z
+updated-at: 2026-12-23T13:45:21Z
 updated-by: Sascha
 claimed-by: NX2CFP-3625247
 claimed-at: 2026-12-23T13:13:40Z
@@ -27,13 +27,13 @@ outcome-what: "Create, Mutate, die Absage und Pull schreiben das Home der Person
 outcome-why: "Der Ref ist mit dem Schreiben oeffentlich, und absolute Pfade tragen den Benutzernamen"
 outcome-resolves: "DoD 1-6, je mit Test. Geprueft: gleichzeitige Schreiber (laeuft unter dem Ticket-Lock), Fehlerwege (ein Fehler verhindert das Schreiben), ungewoehnliche Eingaben (Tabelle im Test), Rechte (betrifft nicht)"
 review-summary: "none"
-round: 8
+round: 9
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "ueberlangen Kommentar an opensPath umbrochen, sonst nichts zu entfernen"
-test-verdict: "fail: Testlauf nach dem Hunt abgebrochen, ein Pfad hinter ':/' bleibt sichtbar"
-hunt-verdict: "fail: bughunt done at b26456343, 1 change (Blocker: PATH=/usr/bin://home/ann/bin bleibt stehen)"
+review-gaps: "none"
+test-verdict: "fail: der Hunt auf aa4c409d5 fand still veraenderten Text"
+hunt-verdict: "fail: bughunt done at aa4c409d5, 2 change (Blocker nach dem Wortlaut): URL-Host wird in seltenen Formen ersetzt, Pfad hinter '://' bleibt in seltenen Formen stehen"
 review-verdict: "accept: alle acht Punkte der DoD sind erfüllt, go test ./... ist grün, kein Blocker gefunden"
 review-round: 6
 review-check: "1. cd ~/projects/.worktrees/jaira-6xm7r2 && go build -o /tmp/jaira-6xm7r2 ./cmd/jaira\n   Keine Ausgabe: das Programm ist gebaut.\n2. mkdir -p /tmp/board-6xm7r2 && cd /tmp/board-6xm7r2 && git init -q . && /tmp/jaira-6xm7r2 init\n   Du siehst \"Initialized jaira in /tmp/board-6xm7r2/.jaira\".\n3. /tmp/jaira-6xm7r2 create \"probe\" --goal \"read $HOME/notes.md\"\n   Du siehst \"Created\", eine Kennung und \"probe\".\n4. grep goal: .jaira/tickets/*.md\n   Du siehst \"goal: read ~/notes.md\", nicht deinen Benutzernamen.\n5. ID=$(basename .jaira/tickets/*.md | cut -c1-26)\n   Keine Ausgabe.\n6. /tmp/jaira-6xm7r2 note $ID \"see $HOME/x and ${HOME}a/x\"; tail -n 1 .jaira/tickets/*.md\n   Der erste Pfad ist ~/x. Der zweite steht ganz da: das ist ein anderes Home.\n7. /tmp/jaira-6xm7r2 set $ID \"review-check=cat $HOME/x\"; echo \"exit $?\"\n   Du siehst \"review-check names your home directory\" und \"exit 3\".\n8. /tmp/jaira-6xm7r2 set $ID 'review-check=cat ~/x'; echo \"exit $?\"\n   Du siehst \"Updated\" und \"exit 0\".\n9. ln -s \"$HOME\" /tmp/home-6xm7r2; REAL=$HOME; HOME=/tmp/home-6xm7r2 /tmp/jaira-6xm7r2 note $ID \"real $REAL/x link /tmp/home-6xm7r2/x\"; tail -n 1 .jaira/tickets/*.md\n   Du siehst \"real ~/x link ~/x\": beide Wege zum Home sind versteckt.\n10. rm /tmp/home-6xm7r2 /tmp/jaira-6xm7r2; rm -rf /tmp/board-6xm7r2\n   Aufgeräumt."
@@ -42,6 +42,8 @@ review-verdict-gaps: |-
   note: limit: ein Benutzername in einem Ordnernamen (-home-ann-projects), hinter /home/ann-wort oder das Windows-Home aus WSL heraus bleibt stehen (Notizen 12:48 und 12:54)
   note: limit: Epics und Milestones gehen nicht durch den Ticket-Store und behalten einen Home-Pfad; laut Notiz 12:44 nicht Teil dieses Tickets
 stop-after-fix: ""
+question: ""
+blocker-rule: silently changed text is a blocker; a home path left standing in an unusual spelling is a limit
 ---
 
 # jaira schreibt den Home-Pfad der Person nicht in Tickets, sondern ~
@@ -64,6 +66,8 @@ stop-after-fix: ""
   proof: core/ticket/hidehome.go newHome; core/ticket/hidehome_test.go TestAHomeRightBelowTheRootChangesNoText
 - [x] Ist $HOME ein Symlink, wird auch der aufgeloeste Pfad ersetzt; ein Fehler beim Aufloesen heisst: nur $HOME; Test
   proof: core/ticket/hidehome.go personsHome; TestASymlinkedHomeIsHiddenUnderBothPaths
+- [x] Was auch etwas anderes heissen kann (Host einer URL, "$ROOT"/home/ann, /home/ann$X), bleibt unveraendert stehen; Test
+  proof: core/ticket/hidehome.go opensPath, endsName; core/ticket/hidehome_test.go TestWhatMayBeSomethingElseIsLeftAlone
 
 ## Options
 
@@ -142,3 +146,15 @@ stop-after-fix: ""
 - **2026-12-23 13:38 · Sascha** — hunt report: 1 finding, 1 change (blocker), 0 pre-existing, as a note on 6XM7R2 | no module read whole; as a diff since a637647aa: core/ticket/hidehome.go (read in full around it), core/ticket/hidehome_test.go, core/release/notes/6XM7R2.md; the other 15 files are unchanged since then | not checked: a run on real Windows or macOS, Windows spellings only through the pattern on Linux
 - **2026-12-23 13:38 · Sascha** — bughunt: done at b26456343 - 1 findings (1 change, 1 blocker, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/pre-process.md .jaira/lanes/review.md core/lane/builtin/15-pre-process.md core/lane/builtin/40-review.md core/refsync/refsync.go core/release/notes/6XM7R2.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/hidehome.go core/ticket/hidehome_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/flow.go internal/cli/hidehome_test.go internal/cli/root.go internal/cli/sync.go
 - **2026-12-23 13:39 · Sascha** — Blocker von 13:38 behoben: ':' ist kein Ausschluss mehr, nur der Host hinter einem echten Schema (beforeHost) beginnt keinen Pfad. Test ueber die Klasse in beide Richtungen: TestAURLIsLeftAlone und die Zeilen mit PATH=/usr/bin://home/ann in der Tabelle, vorher rot. Bewusste Grenze: 'bin://home/ann' am Wortanfang ist von einem Schema nicht zu unterscheiden und bleibt stehen; veraenderter Text ist schlimmer (Entscheidung 13:34).
+- **2026-12-23 13:39 · Sascha** — critique und optimize in einem Durchgang (Delta seit a637647aa, 54 Zeilen, davon 40 Test): beforeHost sagt, was eine URL ist, statt ein Zeichen in opensPath zu verbieten; beide Muster haben genau einen Leser, startsPath. Kein Befund, nichts zu entfernen.
+- **2026-12-23 13:40 · Sascha** — waiting: bughunt auf aa4c409d5 (Agent) und Tests since 14:40
+- **2026-12-23 13:41 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:201 (beforeHost), :208 (startsPath), :155 (wsl-Zweig in newHome) - class: der Host einer URL wird als Home-Pfad ersetzt, wenn vor dem Schema ein Zeichen aus / \ . - + steht (beforeHost laesst diese nicht als Wortanfang zu), wenn das Schema auf "file" endet (HasSuffix "file:/" prueft keinen Wortanfang), oder wenn der wsl-Zweig schon ab "//" passt und beforeHost nie gefragt wird; example: Home /home/ann, "https://web.archive.org/web/2020/http://home/ann/x" wird zu ".../2020/http:/~/x"; ebenso "curl -xhttp://home/ann/x", "\nhttp://home/ann/x" mit ausgeschriebenem \n, "profile://home/ann/x"; "http://wsl.localhost/Ubuntu/home/ann/x" wird zu "http:~/x". Rueckschritt seit b26456343: dort blieben alle ausser dem wsl-Fall stehen. Selten, weil der Host wie der erste Ordner des Home heissen muss; Blocker nach dem Wortlaut der Regel (falsches Ergebnis, Text still geaendert). ran: go test -overlay mit Probetest auf HEAD und auf b26456343
+- **2026-12-23 13:41 · Sascha** — bughunt: change: blocker: core/ticket/hidehome.go:195 (opensPath), :201 (beforeHost) - class: ein echter Home-Pfad nach "://" bleibt mit dem Benutzernamen stehen, weil das Wort vor dem Doppelpunkt als URL-Schema gilt, obwohl es keines sein kann, oder weil das Schema file nur kleingeschrieben erkannt wird; example: Home /home/ann, "PATH=$PATH://home/ann/bin" bleibt unveraendert (davor steht $, eine Variable), "PATH=${PATH}://home/ann/bin" wird dagegen ersetzt; ebenso bleiben "scp me@host://home/ann/x ." (davor @) und "FILE:///home/ann/x". Nicht gemeint: "root://home/ann", das ist wirklich mehrdeutig. Bestand schon auf b26456343, die Datei stammt aber ganz aus diesem Ticket. Blocker, weil der Name damit auf den oeffentlichen Ref kommt. ran: go test -overlay mit Probetest auf HEAD und auf b26456343
+- **2026-12-23 13:41 · Sascha** — hunt report: 2 findings, beide change und blocker, als Notizen auf 6XM7R2 | ganz gelesen: core/ticket/hidehome.go; als Diff seit b26456343: core/ticket/hidehome_test.go; die uebrigen Dateien der Liste sind seither unveraendert und wurden nicht neu gelesen | nicht geprueft: Lauf auf echtem Windows und der Weg ueber die CLI, die Probe rief inText direkt auf; ausserdem lief vor dem Lesen der Rolle einmal "jaira show", Ziel, Kontext und DoD waren also bekannt
+- **2026-12-23 13:41 · Sascha** — bughunt: done at aa4c409d5 - 2 findings (2 change, 2 blocker, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/pre-process.md .jaira/lanes/review.md core/lane/builtin/15-pre-process.md core/lane/builtin/40-review.md core/refsync/refsync.go core/release/notes/6XM7R2.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/hidehome.go core/ticket/hidehome_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/flow.go internal/cli/hidehome_test.go internal/cli/root.go internal/cli/sync.go
+- **2026-12-23 13:42 · Sascha** — Frage an den teamlead (Schleife ohne Ende). Befunde der letzten Runde: (a) 'https://web.archive.org/web/2020/http://home/ann/x', 'curl -xhttp://home/ann/x', 'profile://home/ann/x', 'http://wsl.localhost/Ubuntu/home/ann/x' werden still geaendert; (b) 'PATH=$PATH://home/ann/bin', 'scp me@host://home/ann/x', 'FILE:///home/ann/x' behalten den Namen. Die Definition of Done ist nicht falsch, ihr fehlt die Regel, welcher Fehler der kleinere ist: jede Korrektur in die eine Richtung oeffnet die andere.
+1. (Recommended) Die Regel fuer '//' streichen, beforeHost faellt ganz weg: hinter einem Schraegstrich beginnt kein Pfad, ausser hinter file:// (auch FILE://) und im WSL-Pfad am Wortanfang. Dazu blocker-rule: 'still veraenderter Text ist ein Blocker; ein Home-Pfad, der in ungewoehnlicher Schreibweise stehen bleibt, ist eine Grenze'. Preis: //home/ann/x bleibt sichtbar. Weniger Code, und die Jagd kann enden.
+2. beforeHost nachbessern. Preis: mehr Muster, die naechste Jagd findet wahrscheinlich das naechste Beispiel.
+3. Kein Code mehr, beide Befunde als Grenze. Preis: seltene URLs werden weiter still geaendert, gegen die Entscheidung von 13:34.
+- **2026-12-23 13:42 · Sascha** — decision (teamlead 2026-12-23): Variante 1. beforeHost faellt ganz weg; ein Pfad beginnt nie direkt nach einem Schraegstrich, ausser nach file:// (jede Schreibweise) und bei einem WSL-Pfad am Wortanfang. Still verfaelschter Text ist ein Blocker; ein Home-Pfad in ungewoehnlicher Schreibweise, der stehen bleibt (//home/ann/x), ist eine Grenze.
+- **2026-12-23 13:45 · Sascha** — Variante 1 umgesetzt und zu Ende gedacht: beforeHost und die Regel fuer '//' sind weg. Nach der neuen blocker-rule waren auch "$ROOT"/home/ann/x, <root>/home/ann und /home/ann$X still veraendert worden; darum nennt das Muster jetzt, was vor und hinter einem Pfad stehen darf, statt was nicht. Gegenprobe am echten Text: von 201 Home-Pfaden unter .jaira dieses Repos werden alle 201 ersetzt.

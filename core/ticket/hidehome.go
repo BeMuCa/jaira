@@ -7,8 +7,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 )
 
 // ErrHomeInCheck refuses a review-check that names the home directory. It holds
@@ -177,7 +175,7 @@ func (h home) inText(s string) string {
 		var out strings.Builder
 		done := 0
 		for _, m := range path.FindAllStringIndex(s, -1) {
-			if startsPath(s[:m[0]]) && endsName(s[m[1]:]) {
+			if startsPath(s[:m[0]], s[m[0]:m[1]]) && endsName.MatchString(s[m[1]:]) {
 				out.WriteString(s[done:m[0]] + "~")
 				done = m[1]
 			}
@@ -187,39 +185,30 @@ func (h home) inText(s string) string {
 	return s
 }
 
-// opensPath is text a path begins after although its last character could belong
-// to a name or a longer path: a file URL (file:///home/ann, vscode://file/...),
-// a doubled slash, a line break written as \n, a compiler flag (-I/home/ann),
-// markdown emphasis, and the \\?\ in front of a long Windows path.
-var opensPath = regexp.MustCompile(`(?:file://(?:localhost)?/?|://file/?|\\[nrt]|(?:^|[\s"'=\x60])-[A-Za-z]|` +
-	`(?:^|[^\pL\pM\pN_./\\~})-])[_/]|\\\\\?\\)$`)
+// opensPath is text a path begins after. It names what may stand there and not
+// what may not: where the text could mean something else — the host in
+// http://home/ann, the rest of "$ROOT"/home/ann — it has to stay as it is,
+// because a path left standing is the smaller mistake.
+//
+// That is the start of the text, a space, a separator or an opening bracket, a
+// redirect, a line break written as \n, or a compiler flag (-I/home/ann), each
+// with quotes or markdown emphasis behind it; and a file URL.
+var opensPath = regexp.MustCompile(`(?:` +
+	`(?:^|[\s=:,;|&<\p{Ps}\p{Pi}]|(?:^|[\s\d&>])>|\\[nrt]|(?:^|[\s"'=\x60])-[A-Za-z])(?:\\?["'\x60]|\*\*|[_@^]|#!|\\\\\?\\)*` +
+	`|(?:^|[^\pL\pM\pN.+-])(?:(?i:file)://(?:localhost)?/?|vscode://file/?)` +
+	`)$`)
 
-// beforeHost is a URL up to the slash its host follows: in http://home/ann the
-// host is called home. A scheme begins a word, so the bin of
-// PATH=/usr/bin://home/ann is none. Of file: URLs it is not asked: file://home/ann
-// is a path somebody wrote with a slash too few.
-var beforeHost = regexp.MustCompile(`(?:^|[^\pL\pM\pN/\\.+-])[A-Za-z][A-Za-z0-9+.-]*:/$`)
+// endsName is text behind the last name of the home directory: a separator, the
+// end, or punctuation and then either. /home/anna, /home/ann.old and
+// /home/ann$X are other directories, and so is /home/ann\ lee.
+var endsName = regexp.MustCompile(`^(?:/|\\(?:[^\s]|$)|(?:[._!?$-]|\*\*)*(?:$|[\s"'\x60>|&;:,<\p{Pe}\p{Pf}\p{Pi}—–…]))`)
 
-// startsPath reports whether a path can begin after before: /mnt/old/home/ann
-// and ./home/ann do not lead into the home directory.
-func startsPath(before string) bool {
-	r, _ := utf8.DecodeLastRuneInString(before)
-	return before == "" || !inName(r) && !strings.ContainsRune(`/\.~})`, r) ||
-		opensPath.MatchString(before) && (strings.HasSuffix(before, "file:/") || !beforeHost.MatchString(before))
-}
-
-// endsName reports whether the last name of the home directory is over where
-// after begins: /home/anna, /home/ann.old and /home/ann-2 are other
-// directories, while the full stop in "it is in /home/ann." is punctuation.
-func endsName(after string) bool {
-	rest := strings.TrimLeft(after, "._-")
-	r, _ := utf8.DecodeRuneInString(rest)
-	if rest != after && (r == '/' || r == '\\') {
-		return false
+// startsPath reports whether match, a spelling of the home directory, begins a
+// path where it stands behind before.
+func startsPath(before, match string) bool {
+	if strings.HasPrefix(match, "//") && strings.HasSuffix(before, ":") {
+		return false // http://wsl.localhost/... is a URL
 	}
-	return rest == "" || !inName(r) && !strings.ContainsRune("~+@", r)
-}
-
-func inName(r rune) bool {
-	return r == '_' || r == '-' || unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsDigit(r)
+	// Whatever opens a path is short, and a pasted log can be one long line.
+	return opensPath.MatchString(before[max(0, len(before)-64):])
 }
