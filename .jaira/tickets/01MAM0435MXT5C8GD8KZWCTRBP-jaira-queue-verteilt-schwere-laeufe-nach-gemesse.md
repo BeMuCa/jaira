@@ -1,7 +1,7 @@
 ---
 id: 01MAM0435MXT5C8GD8KZWCTRBP
 title: "jaira queue verteilt schwere Laeufe nach gemessener Last statt einzeln"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,7 +16,7 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-24T15:23:19Z
+updated-at: 2026-12-24T15:31:49Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
 claimed-by: NVV6MG-872276
@@ -25,13 +25,12 @@ question: ""
 outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds; cores measured on a crowded machine only raise the plan"
 outcome-why: "one line for every heavy run was the bottleneck: small runs waited up to 19 minutes on a machine with free cores"
 outcome-resolves: "all ten items, see their proofs; both critique findings answered. Open: macOS and Windows are vetted, not run"
-review-summary: |-
-  core/queue/learn.go learn: cores measured while other programs filled the machine are what the run was given, not what it wants; a video that got one core is planned with one and three start together. Do not lower (or first-learn) cores from a run on a crowded machine
-  core/queue/run_unix.go Run: the Getpriority check is not needed, the kernel already refuses to raise a priority; call Setpriority alone
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "loads.json now goes through ticket.WriteAtomic/ReadAtomic instead of a copy of that dance; left load_other.go (9 lines): without it the package no longer builds where jaira is not released; left Acquire's two callbacks: the reason for a remembered command has to be said before the wait; nothing else here reads cores or memory"
 ---
 
 # Kleine Testlaeufe warten nicht hinter grossen: zweite, leichte Spur in 'jaira queue'
@@ -94,3 +93,4 @@ back-count: 1
 - **2026-12-24 15:18 · Sascha** — Existing flaw, not of this change and not fixed: TestServerWatch* in core/role fail on a loaded machine, because quiet() (server_test.go:689) gives the watch 3 seconds. Same code: red beside half the package, green twice each on their own.
 - **2026-12-24 15:19 · Sascha** — critique: 1) core/queue/learn.go learn: cores measured while other programs filled the machine are what the run was given, not what it wants; a video that got one core is planned with one and three start together. Do not lower (or first-learn) cores from a run on a crowded machine. 2) core/queue/run_unix.go Run: the Getpriority check is not needed, the kernel already refuses to raise a priority; call Setpriority alone
 - **2026-12-24 15:20 · Sascha** — critique round 1 answered: cores from a run that shared a full machine for more than half of its looks only ever raise the plan (learn.go crowded). Accepted limit: after ten minutes a heavy run with no other heavy one beside it starts even without enough free memory, because nobody may wait for ever. waiting: race run of core/queue and the TestQueue part of internal/cli (background tasks of this session) since 15:20
+- **2026-12-24 15:24 · Sascha** — waiting: core/queue and TestQueue after the optimize edit (background tasks of this session) since 15:24; then commit, then testing

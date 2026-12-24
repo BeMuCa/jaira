@@ -2,9 +2,10 @@ package queue
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // known is loads.json: what the runs on this machine have taken so far.
@@ -38,7 +39,7 @@ func heavy(l Load, m Machine) bool {
 
 // readKnown never fails: a file nobody can read is measured anew.
 func readKnown(dir string) (k known) {
-	if b, err := os.ReadFile(filepath.Join(dir, "loads.json")); err == nil {
+	if b, err := ticket.ReadAtomic(filepath.Join(dir, "loads.json")); err == nil {
 		_ = json.Unmarshal(b, &k)
 	}
 	if k.Kinds == nil {
@@ -55,11 +56,7 @@ func (k known) write(dir string) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(dir, "loads.json")
-	if err := os.WriteFile(path+".new", append(b, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(path+".new", path)
+	return ticket.WriteAtomic(filepath.Join(dir, "loads.json"), append(b, '\n'))
 }
 
 // expect fills in what e is going to take.
