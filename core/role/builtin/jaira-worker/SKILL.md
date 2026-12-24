@@ -247,6 +247,14 @@ nothing else removes it. A job still running with its working directory in
 the worktree, or a one-off container with it mounted, keeps it as well;
 the lock is for the time between them, and for a job started elsewhere.
 
+### Which tests you run
+
+`tests_rule` in every lane's payload says it, and the board chose it
+(`.jaira/tests`). Under `tests: affected` you never start the whole suite, not
+in testing and not before a push. An item that asks for it stays open; your
+report says `whole suite: not run yet` in its "what is open" part, and you call
+nothing finished.
+
 ### Before you push
 
 Run the project's own gates locally before every push — the checks its CI runs
