@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:46:22Z
+updated-at: 2026-12-24T00:46:26Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -106,3 +106,4 @@ core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen
 - **2026-12-24 00:41 · Sascha** — Runde 3: Marken bleiben an ihrer Notiz (decide.ts carried), nach einer Aenderung sperrt Execute, bis die Person 'I have looked' drueckt; Sperren gilt in allen Tabs (isOpen liest IndexedDB); Geschwister gefunden und geschlossen: beim Auffrischen klappte die erste Karte von selbst auf, also konnte ein anderes Ticket unter den Finger rutschen. e2e: 32 Pruefungen in Chrome gruen.
 - **2026-12-24 00:42 · Sascha** — waiting: bug hunt round 3 (subagent) since 01:42
 - **2026-12-24 00:46 · Sascha** — bughunt: change: blocker: core/web/ui/src/pages/waiting/model/decide.ts:32 - class: carried() keeps the old preselection of a note nobody touched, as if the person had chosen it, so whatever changes the preselection under the same note text (a review class given by an explain: note, a decision written meanwhile) is lost; the card folded and untouched also gets isChanged false, so nothing warns; example 1: notes 'edge: a' and 'edge: b' loaded, then a 'Given back from signoff' note decides a=beheben, b=Folge-Ticket and the ticket is back in signoff before the phone reads again (page was in the background): the page shows ok/ok and 'Execute: done', a fresh load shows 'give back with 1 note to fix + 1 follow-up ticket'; example 2: an explain: note classes an unprefixed gap as [blocker]: the page keeps ok on the blocker instead of fix. Only a choice that differs from the old card's own preselection is the person's; ran: node --experimental-strip-types on carried/cardsOf/planOf with both bodies (carried [accept, accept], fresh [now, later] and [now, accept])
+- **2026-12-24 00:46 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/model/decide.ts:38 - class: ticks are carried by text alone, without counting, unlike the notes four lines above; two open 'seen by a person:' items with the same words are one to it; example: items 3 and 5 both read 'seen by a person: the page on a phone', the person ticks 3, the ticket changes, and 3 and 5 are ticked and would be signed; same when 3 is closed meanwhile: its tick moves to 5. An edge: it needs two identical items, and the ticks are on screen before 'I have looked'; ran: carried() with seen [3] returns [3,5]
