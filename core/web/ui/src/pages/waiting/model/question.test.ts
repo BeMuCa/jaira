@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { listedAsks, phoneReplyOf } from '../../../../../../mod/builtin/jaira-cockpit/hooks/asks.ts';
-import { answerOf, drafted, draftOf, isChanged, looked, questionKey, questionsIn, recommendedOf, replyText } from './question.ts';
+import { answerOf, drafted, draftOf, isChanged, leftOver, looked, questionKey, questionsIn, recommendedOf, replyText } from './question.ts';
 
 const ASK = { thread: 1, title: 'cache key', ticket: 'MG677R', question: 'Merge "today"?', body: 'CI is green.\nOne note.', options: ['Yes (Recommended)', 'No'], askedAt: 900_000, askedBy: 'session' };
 const BARE = { thread: 2, title: 'Logo', question: 'Welches Logo — да?', options: [] };
@@ -24,6 +24,17 @@ test('a question that reads differently under an answer begun stops it until the
   // Going on with it does not hide the change; an answer begun on the new text has none.
   const on = drafted(red, begun, { typed: 'later' });
   assert.deepEqual([isChanged(merge!, begun), isChanged(red, begun), isChanged(red, on), isChanged(red, looked(red, on)), isChanged(red, drafted(red, draftOf(merge!), { typed: 'x' }))], [false, true, true, false, false]);
+});
+
+test('an answer begun is kept when its question is answered elsewhere or asked in other words', () => {
+  const key = questionKey(merge!);
+  const reworded = { ...merge!, ask: { ...merge!.ask, question: 'Merge now, CI is red?' } };
+  for (const to of [{ typed: ' a long answer ' }, { picked: 'No', typed: '' }]) {
+    const drafts = { [key]: drafted(merge!, draftOf(merge!), to), [questionKey(logo!)]: draftOf(logo!) };
+    for (const open of [[logo!], [logo!, reworded]]) assert.deepEqual(leftOver(drafts, open), [{ key, ask: merge!.ask, answer: to.picked ?? 'a long answer' }]);
+    assert.deepEqual(leftOver(drafts, [merge!, logo!]), []);
+  }
+  assert.deepEqual(leftOver({ [key]: draftOf(merge!) }, []).map((x) => x.answer), ['']);
 });
 
 test('what is signed is the question as shown, and the cockpit reads it back the same', () => {

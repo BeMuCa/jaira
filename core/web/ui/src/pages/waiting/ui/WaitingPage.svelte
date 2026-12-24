@@ -10,7 +10,7 @@
   import { carried, decidedText, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
   import * as passkey from '../model/passkey';
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
-  import { draftOf, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
+  import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
   import DecideForm from './DecideForm.svelte';
   import PhoneBar from './PhoneBar.svelte';
@@ -201,10 +201,13 @@
     if (a.kind === 'questions' && a.state === 'done') {
       questions = questionsIn(a.answer);
       for (const q of questions) drafts[questionKey(q)] ??= draftOf(q);
-      for (const key of Object.keys(drafts)) if (!questions.some((q) => questionKey(q) === key)) delete drafts[key];
+      for (const { key, answer } of leftOver(drafts, questions)) if (answer === '') delete drafts[key];
     }
     // Without it, an older cockpit for one, each press asks as before.
     if (a.kind === 'prepared' && a.state === 'done') prepared = JSON.parse(a.answer) as Prepared;
+    // What arrived is no draft any more.
+    const sent = sentAnswers[key];
+    if (a.kind === 'answer' && a.state === 'done' && sent) drafts[questionKey(sent)] = draftOf(sent);
     // The list says whether the question is still open.
     if (a.kind === 'answer') void askQuestions();
   }
@@ -226,6 +229,7 @@
   let sentAnswers = $state<Record<string, Question>>({});
   const answerKey = (q: Question) => keyOf('answer', '', questionKey(q));
   const gone = $derived(Object.entries(sentAnswers).filter(([key]) => asks[key] && !questions?.some((q) => answerKey(q) === key)).reverse());
+  const left = $derived(questions ? leftOver(drafts, questions).filter((x) => x.answer !== '' && asks[keyOf('answer', '', x.key)]?.state !== 'asking') : []);
   function send(q: Question, answer: string) {
     sentAnswers[answerKey(q)] = q;
     void ask('answer', '', questionKey(q), replyText(q, answer));
@@ -342,6 +346,13 @@
       {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}
         <p class="decided" class:warn={asks[key]!.state === 'failed'} role="status"><b>{q.ask.ticket ?? NO_TICKET}</b> {q.ask.question}: {asks[key]!.state === 'asking' ? 'your answer is on its way…' : asks[key]!.answer}</p>
       {/each}
+      {#each left as { key, ask, answer } (key)}
+        <div class="decided warn" role="status">
+          <b>{ask.ticket ?? NO_TICKET}</b> {ask.question}: this question is no longer open in these words. Your answer to it is not known to have arrived:
+          <p class="kept">{answer}</p>
+          <button class="again" onclick={() => delete drafts[key]}>Discard it</button>
+        </div>
+      {/each}
       {#if asks[QUESTIONS]?.state === 'failed'}
         <p class="error" role="alert">{questions ? 'The questions below may be out of date.' : 'The open questions of the chats are not known.'} {asks[QUESTIONS].answer}</p>
         <button class="again" onclick={askQuestions}>Read the questions again</button>
@@ -388,6 +399,7 @@
   .muted { color: var(--muted); }
   .error { color: var(--error); }
   .decided { white-space: pre-line; }
+  .kept { margin: 0.4rem 0; color: var(--text, inherit); overflow-wrap: anywhere; user-select: text; }
   .warn { color: var(--waiting); }
   .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
   .again { min-height: 44px; margin-bottom: 0.6rem; padding: 0.4rem 1rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
