@@ -22,10 +22,10 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:18:40Z
+updated-at: 2026-12-24T01:23:39Z
 updated-by: Sascha
-claimed-by: NX2CFP-1920988
-claimed-at: 2026-12-24T00:35:28Z
+claimed-by: NX2CFP-2318367
+claimed-at: 2026-12-24T01:23:39Z
 outcome-what: "Auf /waiting kann ein registriertes Handy entscheiden: ok/fix/ticket je Notiz, Text, Execute. Face ID oeffnet die Seite fuer 12 Stunden und unterschreibt einen Sitzungsschluessel, der jedes Execute unterschreibt. jaira web prueft und legt die Entscheidung ab, das Cockpit nimmt sie einmal, laesst sie noch einmal pruefen, fuehrt sein eigenes Execute aus und schreibt das Ergebnis zurueck. Neu: jaira web phone add|ls|rm, core/phone, docs/PHONE.md. Registrieren in zwei Schritten: Check code, dann Register with Face ID."
 outcome-why: Am Handy konnte man wartende Tickets nur lesen; ein blosser Knopf haette auch einem Agenten gehoert.
 outcome-resolves: "DoD 1-7: siehe Proofs. Geprueft: Nebenlaeufigkeit (12 gleichzeitige Cockpits, eines bekommt sie), Fehlerwege (Cockpit stirbt mittendrin: 'unclear', nie doppelt), ungewoehnliche Eingaben (Pfad als Id, fremde Notizen, kaputte Schluessel), Rechte (Herkunft, Host, Unterschrift, Terminal fuer phone add). Ganzer Weg in Chrome mit virtuellem Authenticator: 24 Pruefungen gruen. Offen: echtes Face ID auf dem iPhone."
