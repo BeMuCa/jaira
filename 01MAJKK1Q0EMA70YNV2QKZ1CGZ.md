@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:24:42Z
+updated-at: 2026-12-24T01:25:11Z
 updated-by: Sascha
 claimed-by: NX2CFP-2318367
 claimed-at: 2026-12-24T01:23:39Z
@@ -144,3 +144,4 @@ core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen
 - **2026-12-24 01:24 · Sascha** — review: ran green at 81f87003c: go tests core/phone and core/web (-race), core/shipped, core/mod, core/release, internal/cli (Web|Phone|Waiting|Decision|Stand|Commit), 68 ui tests, 1255 cockpit tests; a fresh vite build equals ui/dist. Whole way in Chrome with a virtual passkey against a real jaira web on a throwaway board: wrong code, register, unlock, reload, fix, changed ticket, stale stand refused, Execute, 'decisions take' gives it once and nothing the second time, words cleared, Lock, removed phone refused. The carrying out by a live cockpit was read, not run. The three edges are plain, not fix-now: that one round is spent.
 - **2026-12-24 01:24 · Sascha** — review: done at 81f87003c
 - **2026-12-24 01:24 · Sascha** — report: alle vier Punkte der Rueckgabe erledigt (Face ID direkt im Tippen mit zwei Knoepfen, gedrueckte Notizen gemerkt, Lock zeigt Fehler, Text nach Ausfuehrung leer) | signoff, context 212k of 1000k, cache warm 60 min | offen, Person: echtes iPhone mit Safari, tailscale serve und echtem Cockpit (review-check); 3 kleine Kanten in review-gaps. Zweig gepusht, kein PR
+- **2026-12-24 01:25 · Sascha** — live run: noch nicht gelaufen. Ein echtes Cockpit in einem Wegwerf-Repo haelt an der Frage 'Trust this folder?' von Claude Code; die beantwortet eine Person, kein Agent (nicht umgangen). Board liegt bereit, ohne Remote: ein Ticket ohne Notiz, eines mit einer Notiz, beide in signoff.
