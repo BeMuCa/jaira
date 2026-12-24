@@ -1,7 +1,7 @@
 ---
 id: 01MAMHS19TA0PY979EXJRQ4TKC
 title: "Handy-Seite: oben auf jeder Karte stehen Ticketnummer und Runde"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,10 +20,18 @@ related: []
 follows: 01MAKHBB6NQHJKNMGA72WKMZ1K
 commits: []
 created-at: 2026-12-24T17:32:28Z
-updated-at: 2026-12-24T19:36:23Z
+updated-at: 2026-12-24T20:53:24Z
 updated-by: Sascha
 claimed-by: NVV6MG-599015
 claimed-at: 2026-12-24T18:35:03Z
+outcome-what: "Every card on /waiting and the cockpit's Acceptance window open with ticket number and round, below it why it last went back; every message of the page is a small card with a sign, a few words, the way and the full text under details; a second bare return at a terminal counts too"
+outcome-why: "The person accepting on a phone could not tell which ticket a card was, how often it had come back, or what a long text wanted of them"
+outcome-resolves: "Number, round and outcome are read at a glance; what is not known reads Unclear"
+review-summary: "core/move/move.go lacksGivenBack: two bare returns at a terminal with no note between count once, because the first one's own 'no reason was typed' passes for the announcement of the second; that text is only ever written by a move, so let it not count as one"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Handy-Seite: oben auf jeder Karte stehen Ticketnummer und Runde
@@ -33,10 +41,11 @@ claimed-at: 2026-12-24T18:35:03Z
 - [x] Die erste Zeile jeder Karte zeigt die Ticketnummer gross und daneben die Runde, z.B. 'DPRT1V · round 3'; auch bei Fragen steht die Ticketnummer oben; Test
   proof: core/web/ui/src/pages/waiting/ui/WaitingCard.svelte first line, QuestionCard.svelte number on top; waiting.test.ts 'the round of a ticket ...'; screenshots at 390 px
 - [x] Die Runde wird aus dem Ticket berechnet und stimmt fuer Rueckgaben aus Cockpit, Handy und CLI; ein Ticket, das ein Agent selbst zurueckholt, bevor eine Person entschied, zaehlt nicht weiter; Test
-  proof: board.ts turnOf; waiting.test.ts 'the round of a ticket ...' (cockpit, phone, by hand, terminal, board, agent, question); loopbrake_test.go TestMoveBackOutOfSignoffSaysThePersonGaveItBack
+  proof: board.ts turnOf; waiting.test.ts 'the round of a ticket ...' (cockpit, phone, by hand, terminal, board, agent, question); loopbrake_test.go TestMoveBackOutOfSignoffSaysThePersonGaveItBack (once, twice in a row, after a note, through a pipe)
 - [x] Ab Runde 2 steht darunter in einer Zeile, warum es zuletzt zurueckging, wenn ein Grund am Ticket steht
   proof: WaitingCard.svelte line 'Last given back:'; waiting.test.ts checks lastBack in every round case; register.tsx key last-back
-- [ ] Das Acceptance-Fenster des Cockpits zeigt Nummer und Runde ebenso oben
+- [x] Das Acceptance-Fenster des Cockpits zeigt Nummer und Runde ebenso oben
+  proof: board.test.ts 'the first line names the ticket and its round, the next why it last went back'; register.tsx keys turn and last-back in the Acceptance pane
 - [x] Bei 390 px lesbar ohne seitliches Scrollen, mit Screenshot geprueft; core/release/notes/<ID>.md
   proof: screenshots light and dark at 390 px: scrollWidth 390, no element past the edge; core/release/notes/RQ4TKC.md
 - [x] Was aus einer Entscheidung wurde, steht auf /waiting nicht als Fliesstext, sondern als kleine Karte: Zeichen und Farbe (angenommen, zurueckgegeben, laeuft noch, fehlgeschlagen), Ticketnummer, ein kurzes Wort, der Weg 'signoff -> in-progress' als Marken und die Uhrzeit; nie nur Farbe; Test (decision Alex 2026-12-24)
@@ -83,3 +92,6 @@ A kind missing here follows the same pattern; details keep today's full sentence
 - **2026-12-24 19:14 · Sascha** — answer: Создать эти три тикета для 0.7.0 и начать с первого сразу после RQ4TKC? -> Да, все три в 0.7.0 (Recommended)
 - **2026-12-24 19:32 · Sascha** — decision (teamlead 2026-12-24): no more CSS polish, N5Q921 moves the page to shadcn-svelte; words, outcome parts and round stay. Go and page tests green; plugin tests: board.test.ts not run to its end yet, load makes tests hit their 5 s limit
 - **2026-12-24 19:36 · Sascha** — waiting: all plugin tests in 9 parts, 40 s limit per test, in the heavy queue (this session) since 19:36
+- **2026-12-24 20:37 · Sascha** — waiting: refs and fetch tests of internal/cli after the merge of upstream/master, in the heavy queue (this session) since 20:37; all 9 plugin test parts passed, 4 load or outdated failures after a second run
+- **2026-12-24 20:48 · Sascha** — critique: core/move/move.go lacksGivenBack: two bare returns at a terminal with no note between count once, because the first one's own 'no reason was typed' passes for the announcement of the second; that text is only ever written by a move, so let it not count as one. Looked at and let stand: a kind on every refusal (the words live in phone-words.ts alone); the cockpit moves from no terminal, so its return is not counted twice
+- **2026-12-24 20:49 · Sascha** — waiting: move tests after the critique's fix, in the heavy queue (this session) since 20:49

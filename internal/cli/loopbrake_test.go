@@ -257,11 +257,13 @@ func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
 		name     string
 		terminal bool
 		note     string
+		times    int
 		want     int
 	}{
-		{"at a terminal", true, "", 1},
-		{"at a terminal, after a note", true, "Given back from signoff: the size is missing", 1},
-		{"through a pipe", false, "", 0},
+		{"at a terminal", true, "", 1, 1},
+		{"at a terminal, twice", true, "", 2, 2},
+		{"at a terminal, after a note", true, "Given back from signoff: the size is missing", 1, 1},
+		{"through a pipe", false, "", 1, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			was := atATerminal
@@ -277,8 +279,15 @@ func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
 					t.Fatalf("note: %v\n%s", err, out)
 				}
 			}
-			if out, err := runCLI(t, dir, "move", h, "--to", "in-progress"); err != nil {
-				t.Fatalf("move back: %v\n%s", err, out)
+			for i := range tc.times {
+				if i > 0 {
+					if out, err := runCLI(t, dir, "move", h, "--to", "signoff", "--force"); err != nil {
+						t.Fatalf("move again: %v\n%s", err, out)
+					}
+				}
+				if out, err := runCLI(t, dir, "move", h, "--to", "in-progress"); err != nil {
+					t.Fatalf("move back: %v\n%s", err, out)
+				}
 			}
 			body, _ := jsonCLI(t, dir, "show", h)["body"].(string)
 			if got := strings.Count(body, "Given back from signoff: "); got != tc.want {

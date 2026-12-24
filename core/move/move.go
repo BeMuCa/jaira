@@ -179,7 +179,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 				return err
 			}
 			if note == "" && byPerson && lacksGivenBack(t, env.Lanes) {
-				note = "Given back from " + t.Status + ": no reason was typed"
+				note = "Given back from " + t.Status + noReason
 			}
 		}
 		if err := t.Doc().SetScalar(ticket.FieldStatus, req.To); err != nil {
@@ -268,14 +268,21 @@ func recordBack(t *ticket.Ticket, lanes *lane.Set, from string, byPerson bool) e
 // person may leave, whose newest note does not say so yet. How often a ticket
 // was given back is read off those notes (turnOf in the cockpit's board.ts):
 // the cockpit and jaira-role-signoff write theirs, a bare 'jaira move' typed
-// at a terminal writes none, and that return would not count.
+// at a terminal writes none, and that return would not count. The note such a
+// move left announces that move alone, never the next.
 func lacksGivenBack(t *ticket.Ticket, lanes *lane.Set) bool {
 	if l, ok := lanes.Get(t.Status); !ok || !l.RequiresHumanExit {
 		return false
 	}
 	notes := ticket.Notes(t.Doc().Body())
-	return len(notes) == 0 || !strings.HasPrefix(notes[len(notes)-1].Text, "Given back from "+t.Status)
+	if len(notes) == 0 {
+		return true
+	}
+	last := strings.TrimSpace(notes[len(notes)-1].Text)
+	return !strings.HasPrefix(last, "Given back from "+t.Status) || strings.HasSuffix(last, noReason)
 }
+
+const noReason = ": no reason was typed"
 
 // recordApproval keeps the ticket's approved list in step with the move,
 // written by the move itself so every path - the board, the cockpit's Accept,
