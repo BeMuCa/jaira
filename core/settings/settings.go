@@ -155,7 +155,8 @@ type Settings struct {
 // limit. It reads the file itself rather than through Load, whose defaults for
 // a file that does not parse would be "no limit" here. why says what is wrong
 // with an entry nobody can read, and whoever starts workers stops there. A file
-// that does not parse and never names the setting is no limit, as ever.
+// that does not parse and does not name the setting, or names only that of
+// "server", is no limit, as ever.
 func WorkerLimit() (max int, why string) {
 	b, err := os.ReadFile(Path())
 	if os.IsNotExist(err) || Path() == "" {
@@ -170,7 +171,7 @@ func WorkerLimit() (max int, why string) {
 		Max json.RawMessage `json:"max-workers"`
 	}
 	if err := json.Unmarshal(b, &file); err != nil {
-		if !strings.Contains(strings.ToLower(string(b)), `"max-workers"`) {
+		if !mayNameLimit(string(b)) {
 			return 0, ""
 		}
 		return 0, fmt.Sprintf(`"max-workers" cannot be read, %s does not parse: %v`, Path(), err)
@@ -183,6 +184,37 @@ func WorkerLimit() (max int, why string) {
 		return 0, fmt.Sprintf(`"max-workers" in %s has to be a whole number of 1 or more, not %s`, Path(), v)
 	}
 	return max, ""
+}
+
+// mayNameLimit says whether a file that does not parse may set "max-workers" at
+// its top level. It says no only when every mention is certain to be inside
+// another entry: with a bracket or a quote missing, nobody can tell where one
+// ends.
+func mayNameLimit(file string) bool {
+	const name = `"max-workers"`
+	file = strings.ToLower(file)
+	depth, nested := 0, 0
+	for i := 0; i < len(file); i++ {
+		switch file[i] {
+		case '{', '[':
+			depth++
+		case '}', ']':
+			depth--
+		case '"':
+			if depth > 1 && strings.HasPrefix(file[i:], name) {
+				nested++
+			}
+			for i++; i < len(file) && file[i] != '"' && file[i] != '\n'; i++ {
+				if file[i] == '\\' {
+					i++
+				}
+			}
+			if i >= len(file) || file[i] == '\n' {
+				depth = -1 << 30 // a string that never ends
+			}
+		}
+	}
+	return strings.Contains(file, name) && (depth != 0 || nested < strings.Count(file, name))
 }
 
 // WorkersDir is where spawn.sh writes down who holds one of those places.

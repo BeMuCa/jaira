@@ -30,10 +30,11 @@ const grace = 10 * time.Second
 // everything the command started: a test run is a tree, and ending only its
 // root left the tests running beside whoever came next. That holds for kill -9
 // too: guard is the command line of a process that calls Guard, to which the
-// command's process id is added. It holds slot's turn along with this process,
-// so the next one waits until the tree is gone. slot is nil inside another run.
-// At a terminal the command stays in the group the terminal sends Ctrl-C to,
-// which it could not read from otherwise, and there is no guard.
+// command's process id is added. It holds slot's turn and entry along with this
+// process, so the next one waits, and sees for whom, until the tree is gone.
+// slot is nil inside another run. At a terminal the command stays in the group
+// the terminal sends Ctrl-C to, which it could not read from otherwise; it is
+// stopped by its process id then.
 func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	sigs := make(chan os.Signal, 4)
 	defer signal.Stop(sigs)
@@ -59,10 +60,8 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 		return 0, err
 	}
 	pid := cmd.Process.Pid
-	if !atTerminal {
-		if end := startGuard(guard, pid, slot); end != nil {
-			defer end()
-		}
+	if end := startGuard(guard, pid, slot); end != nil {
+		defer end()
 	}
 
 	done := make(chan error, 1)
@@ -71,12 +70,10 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	for {
 		select {
 		case sig := <-sigs:
-			if atTerminal {
-				// Ctrl-C reaches the command by itself.
-				if sig != syscall.SIGINT {
-					_ = cmd.Process.Signal(sig)
-				}
-			} else if stopped == nil {
+			if atTerminal && sig == syscall.SIGINT {
+				continue // Ctrl-C reaches the command by itself
+			}
+			if stopped == nil {
 				stopped = make(chan struct{})
 				go func() { endTree(pid, sig.(syscall.Signal)); close(stopped) }()
 			}
@@ -106,7 +103,7 @@ func startGuard(line []string, command int, slot *Slot) (end func()) {
 	g.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if slot != nil {
 		// A lock belongs to the open file, whoever has it open.
-		g.ExtraFiles = []*os.File{slot.run}
+		g.ExtraFiles = []*os.File{slot.run, slot.entry}
 	}
 	in, err := g.StdinPipe()
 	if err != nil || g.Start() != nil {
@@ -133,23 +130,30 @@ func Guard(in io.Reader, command int) {
 // whose parent has ended is no longer below root; found once, it is remembered.
 // What left the tree before the stop, a daemon, is not part of the run.
 func endTree(root int, sig syscall.Signal) {
+	// At a terminal root leads no group and is meant alone.
+	send := func(sig syscall.Signal) error {
+		if syscall.Kill(-root, sig) == nil {
+			return nil
+		}
+		return syscall.Kill(root, sig)
+	}
 	found := map[int]bool{root: true}
 	first := true
 	for end := time.Now().Add(grace); ; time.Sleep(100 * time.Millisecond) {
 		// Read before the first signal: that one takes the tree apart.
 		alive, added := below(root, found)
 		if first {
-			_ = syscall.Kill(-root, sig)
+			_ = send(sig)
 			first = false
 		}
 		for _, pid := range added {
 			_ = syscall.Kill(pid, sig)
 		}
-		if len(alive) == 0 && syscall.Kill(-root, 0) != nil {
+		if len(alive) == 0 && send(0) != nil {
 			return
 		}
 		if time.Now().After(end) {
-			_ = syscall.Kill(-root, syscall.SIGKILL)
+			_ = send(syscall.SIGKILL)
 			for _, pid := range alive {
 				_ = syscall.Kill(pid, syscall.SIGKILL)
 			}

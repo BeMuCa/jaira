@@ -679,6 +679,16 @@ func TestWorkerLimit(t *testing.T) {
 		`{"max-workers":0}`:              {0, "whole number"},
 		`{"Max-Workers":3,}`:             {0, "does not parse"},
 		`{"dispatch":"worker",}`:         {0, ""},
+		// Broken, and only another machine's limit in it.
+		`{"server":{"max-workers":2},}`:                    {0, ""},
+		`{"server":{"max-workers":2,}}`:                    {0, ""},
+		`{"dispatch" "worker","server":{"Max-Workers":2}}`: {0, ""},
+		// Broken, and both, or nobody can tell which.
+		`{"server":{"max-workers":2,},"max-workers":3}`:    {0, "does not parse"},
+		`{"server":{"projects":{"a":"b"},"max-workers":3}`: {0, "does not parse"},
+		`{"dispatch":"worker, "max-workers":3}`:            {0, "does not parse"},
+		"{\"dispatch\":\"worker,\n\"max-workers\":3}":      {0, "does not parse"},
+		`{"a":"x, "max-workers":3, "b":y"}`:                {0, "does not parse"},
 	} {
 		home := t.TempDir()
 		t.Setenv("JAIRA_HOME", home)

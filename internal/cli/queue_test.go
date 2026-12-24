@@ -219,26 +219,50 @@ func TestQueueRunsOneAtATimeOverAllRepositories(t *testing.T) {
 	}
 }
 
+// atTerminal is c with a terminal as its input, made by script(1). The shell
+// around it stays, or the end of the terminal would stop the command as well.
+func atTerminal(t *testing.T, c *exec.Cmd) *exec.Cmd {
+	t.Helper()
+	line := "'" + strings.Join(c.Args, "' '") + "'; sleep 60"
+	s := exec.Command("script", "-q", "/dev/null", "sh", "-c", line)
+	if runtime.GOOS == "linux" {
+		s = exec.Command("script", "-q", "-c", line, "/dev/null")
+	}
+	s.Dir, s.Env = c.Dir, c.Env
+	if _, err := s.StdinPipe(); err != nil { // open until the test ends
+		t.Fatal(err)
+	}
+	return s
+}
+
 // Stopping the run ends what its command started, not only the command.
 func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 	r := newQueueRig(t)
 	type stop struct {
-		sig  os.Signal
-		tree string
+		sig      os.Signal
+		tree     string
+		terminal bool
 	}
-	stops := map[string]stop{"kill -9": {os.Kill, "tree"}}
+	stops := map[string]stop{"kill -9": {os.Kill, "tree", false}}
 	if runtime.GOOS != "windows" {
-		stops["SIGTERM"] = stop{syscall.SIGTERM, "tree"}
+		stops["SIGTERM"] = stop{syscall.SIGTERM, "tree", false}
 		// As timeout(1), setsid and a shell with job control do it.
 		if _, err := exec.LookPath("bash"); err == nil {
-			stops["kill -9, a group of its own"] = stop{os.Kill, "owngroup"}
-			stops["SIGTERM, a group of its own"] = stop{syscall.SIGTERM, "owngroup"}
+			stops["kill -9, a group of its own"] = stop{os.Kill, "owngroup", false}
+			stops["SIGTERM, a group of its own"] = stop{syscall.SIGTERM, "owngroup", false}
+		}
+		if _, err := exec.LookPath("script"); err == nil {
+			stops["kill -9 at a terminal"] = stop{os.Kill, "tree", true}
+			stops["SIGTERM at a terminal"] = stop{syscall.SIGTERM, "tree", true}
 		}
 	}
 	for name, s := range stops {
 		beat := filepath.Join(t.TempDir(), "beat")
 		read := func() string { b, _ := os.ReadFile(beat); return string(b) }
 		c := r.run(0, s.tree+"="+beat)
+		if s.terminal {
+			c = atTerminal(t, c)
+		}
 		start(t, c)
 		for i := 0; read() == ""; i++ {
 			if i == 300 {
@@ -246,10 +270,16 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
-		if err := c.Process.Signal(s.sig); err != nil {
+		run := c.Process
+		if s.terminal {
+			run, _ = os.FindProcess(r.state(t).Running.PID)
+		}
+		if err := run.Signal(s.sig); err != nil {
 			t.Fatal(err)
 		}
-		_ = c.Wait()
+		if !s.terminal {
+			_ = c.Wait()
+		}
 		still := true
 		for i := 0; still && i < 20; i++ {
 			before := read()
@@ -263,14 +293,15 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 }
 
 // A command that does not end on SIGTERM keeps the turn after a kill -9 of
-// 'queue run' until it is gone, so the next one never runs beside it.
+// 'queue run' until it is gone, so the next one never runs beside it, and both
+// the state and the one waiting say so.
 func TestQueueTurnLastsUntilTheKilledRunIsGone(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the job object ends it at once there")
 	}
 	r := newQueueRig(t)
 	beat := filepath.Join(t.TempDir(), "beat")
-	c := r.run(0, "stubborn="+beat)
+	c := r.run(0, "stubborn="+beat, "--ticket", "ab12cd")
 	start(t, c)
 	for i := 0; ; i++ {
 		if _, err := os.Stat(beat); err == nil {
@@ -283,12 +314,19 @@ func TestQueueTurnLastsUntilTheKilledRunIsGone(t *testing.T) {
 	}
 	_ = c.Process.Kill()
 	_ = c.Wait()
+	if s := r.state(t); s.Running == nil || s.Running.Ticket != "AB12CD" {
+		t.Errorf("the killed run holds the turn, and the state says %+v", s)
+	}
 	next := r.run(1, "exit7")
-	next.Stdin = strings.NewReader("input")
+	var said bytes.Buffer
+	next.Stdin, next.Stderr = strings.NewReader("input"), &said
 	_ = next.Run()
 	at := time.Now()
 	if next.ProcessState.ExitCode() != 7 {
 		t.Fatalf("the next one: %v", next.ProcessState)
+	}
+	if !strings.Contains(said.String(), "waiting, 1 ahead; first AB12CD") {
+		t.Errorf("the next one said %q", said.String())
 	}
 	time.Sleep(300 * time.Millisecond)
 	if st, err := os.Stat(beat); err != nil || st.ModTime().After(at) {

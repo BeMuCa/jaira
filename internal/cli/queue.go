@@ -51,7 +51,7 @@ queue run <command>' joins it.
 pid, ticket, repo, command, queued_at and started_at.
 
 There is no service: the line is ~/.jaira/queue, and a place in it belongs to a
-living process. One that was killed is out of it at once.`,
+living process. One that was killed is out of it as soon as its command is gone.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			line, err := queue.List(settings.QueueDir())
